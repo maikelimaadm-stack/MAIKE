@@ -1,5 +1,14 @@
 import React from "react";
-import { ArrowRightLeft, Baby, CircleX, Combine, History, Scale, Tags, Truck } from "lucide-react";
+import { History } from "lucide-react";
+import {
+  IconeJuntarLotes,
+  IconeMorte,
+  IconeMoverAnimais,
+  IconeMudarCategoria,
+  IconeNascimento,
+  IconePesar,
+  IconeSaida,
+} from "../IconesManejo";
 import IconeLancarSuplementacao from "../IconeLancarSuplementacao";
 import { TextoDeslizante } from "./blocos";
 import "@/styles/mk-dp-historico.css";
@@ -25,15 +34,15 @@ import "@/styles/mk-dp-tl-acoes.css";
 /** @typedef {import("./historicoDoPasto").DiaHistorico} DiaHistorico */
 /** @typedef {import("./historicoDoPasto").IconeHistorico} IconeHistorico */
 
-/** @type {Record<IconeHistorico, import("lucide-react").LucideIcon>} */
+/** @type {Record<IconeHistorico, React.ComponentType<any>>} */
 const ICONES = {
-  movimentacao: ArrowRightLeft,
-  pesagem: Scale,
-  nascimento: Baby,
-  morte: CircleX,
-  saida: Truck,
-  mudanca: Tags,
-  juncao: Combine,
+  movimentacao: IconeMoverAnimais,
+  pesagem: IconePesar,
+  nascimento: IconeNascimento,
+  morte: IconeMorte,
+  saida: IconeSaida,
+  mudanca: IconeMudarCategoria,
+  juncao: IconeJuntarLotes,
   suplementacao: IconeLancarSuplementacao,
   registro: History,
 };

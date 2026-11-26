@@ -1,1 +1,1 @@
-export { IconeSaida, IconeNascimento, IconeJuntarLotes, IconePesar, IconeMorte, IconeEditarInformacao, IconeMoverAnimais, IconeMudarCategoria, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao } from "./IconesManejoEnviados";
+export { IconeSaida, IconeNascimento, IconeJuntarLotes, IconePesar, IconeMorte, IconeEditarInformacao, IconeMoverAnimais, IconeMudarCategoria, IconeCulturaForragem, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao } from "./IconesManejoEnviados";

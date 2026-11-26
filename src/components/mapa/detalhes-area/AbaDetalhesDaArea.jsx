@@ -1,6 +1,7 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Sprout } from "lucide-react";
+import { IconeCulturaForragem } from "@/components/mapa/IconesManejo";
 import { B1MenuAcoesDaLinha } from "@/components/cadastro/base1/B1AcoesDaLinha";
 import { Cartao, Celula, Chip, Grade, Linha, SecaoDetalhe, Vazio } from "@/components/mapa/detalhes-lote/blocos";
 import { useEmpresaRealSelecionadaId, useFusoDaFazenda } from "@/hooks/useLancamentoAtividadesSessao";
@@ -179,7 +180,7 @@ export default function AbaDetalhesDaArea({ area, ocupada = null, verAtividades,
   return (
     <div className="mk-dp-area-organizada mk-dp-d13">
       <Cartao
-        icone={Sprout}
+        icone={IconeCulturaForragem}
         titulo={cultura || area.nome}
         sub={cultura ? "Cultura / forragem" : undefined}
         chip={situacao ? <Chip tom={ocupada ? "ok" : "neutro"} className="mk-dp-d13-status">{situacao}</Chip> : null}

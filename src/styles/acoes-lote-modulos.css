@@ -34,27 +34,27 @@
 }
 .mk-al.mk-acoes-modulos .mk-al__quadros:not(#mk-padrao) {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 .mk-al.mk-acoes-modulos .mk-al__quadro:not(#mk-padrao) {
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
-  min-height: 112px;
+  min-height: 72px;
   margin: 0;
-  padding: 12px 6px;
+  padding: 10px;
   border: 1px solid #eef0f2 !important;
-  border-radius: 6px;
+  border-radius: 14px;
   background: #fff !important;
   color: #1f2328 !important;
   box-shadow: 0 2px 3px rgb(20 20 19 / 7%) !important;
   font: inherit;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
   transform: none;
   -webkit-tap-highlight-color: transparent;
@@ -73,23 +73,25 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
-/* Ícone: caixa 44 × 44 com o desenho em 36 px (Mover: 68 × 44), azul */
-.mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone:not(#mk-padrao) {
+/* Ícone: caixa 42 × 42 com fundo suave e o desenho em 28 px (Mover: 38 × 28) — igual ao modelo mobile em todos os modos */
+.mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone:not(#mk-padrao),
+.mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone:has(.mk-al__img--mover):not(#mk-padrao) {
   display: flex;
-  flex: 0 0 44px;
+  flex: 0 0 42px;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border: 0;
-  background: transparent;
+  border-radius: 12px;
+  background: #ecfaff;
 }
 .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone :is(svg, img):not(#mk-padrao) {
   display: block;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-  max-width: 36px;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  max-width: 28px;
   margin: 0;
   object-fit: contain;
   color: #3db5c9 !important;
@@ -98,17 +100,11 @@
 .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__img g:not(#mk-padrao) {
   color: inherit;
 }
-.mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone:has(.mk-al__img--mover):not(#mk-padrao) {
-  width: 68px;
-}
-/* Mover: o v12 desenha a imagem como fundo `contain` na caixa 68 × 44, o que dá
-   56,6 × 31,5 px de desenho, centrado. O svg do ícone (120 × 64, com folga dos
-   lados) chega no mesmo tamanho com 59,15 px de largura. */
 .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone .mk-al__img--mover:not(#mk-padrao) {
-  flex: 0 0 59.15px !important;
-  width: 59.15px !important;
+  flex: 0 0 38px !important;
+  width: 38px !important;
   max-width: none !important;
-  height: 44px;
+  height: 28px;
 }
 .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__nome:not(#mk-padrao) {
   min-width: 0;
@@ -116,18 +112,20 @@
   color: #1f2328 !important;
   font-size: 13px;
   font-weight: 500;
-  line-height: 1.3;
-  text-align: center;
+  line-height: 1.2;
+  text-align: left;
   white-space: normal;
   overflow-wrap: break-word;
   word-break: normal;
   text-wrap: pretty;
 }
 
-/* ── v13: nome + frase simples; no celular, 2 por linha com o ícone à esquerda ── */
+/* ── v13: nome + frase simples; 2 por linha com o ícone à esquerda em todos os modos (mobile, tablet e desktop) ── */
 .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__texto:not(#mk-padrao) {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
+  align-items: flex-start;
   gap: 2px;
   min-width: 0;
   max-width: 100%;
@@ -136,6 +134,7 @@
 .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__nome:not(#mk-padrao) {
   padding: 0;
   font-weight: 600;
+  text-align: left;
 }
 .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__frase:not(#mk-padrao) {
   min-width: 0;
@@ -145,53 +144,8 @@
   font-size: 11.5px;
   font-weight: 400;
   line-height: 1.25;
-  text-align: center;
+  text-align: left;
   white-space: normal;
   overflow-wrap: break-word;
   text-wrap: pretty;
-}
-@media (max-width: 767px) {
-  .mk-al.mk-acoes-modulos .mk-al__quadros:not(#mk-padrao) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .mk-al.mk-acoes-modulos .mk-al__quadro:not(#mk-padrao) {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    min-height: 72px;
-    padding: 10px;
-    border-radius: 14px;
-    text-align: left;
-  }
-  .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone:not(#mk-padrao),
-  .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone:has(.mk-al__img--mover):not(#mk-padrao) {
-    flex: 0 0 42px;
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
-    background: #ecfaff;
-  }
-  .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone :is(svg, img):not(#mk-padrao) {
-    flex: 0 0 28px;
-    width: 28px;
-    height: 28px;
-    max-width: 28px;
-  }
-  .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__icone .mk-al__img--mover:not(#mk-padrao) {
-    flex: 0 0 38px !important;
-    width: 38px !important;
-    height: 28px;
-  }
-  .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__texto:not(#mk-padrao) {
-    flex: 1 1 0;
-    align-items: flex-start;
-  }
-  .mk-al.mk-acoes-modulos .mk-al__quadro :is(.mk-al__nome, .mk-al__frase):not(#mk-padrao) {
-    text-align: left;
-  }
-  .mk-al.mk-acoes-modulos .mk-al__quadro .mk-al__nome:not(#mk-padrao) {
-    font-size: 13px;
-    line-height: 1.2;
-  }
 }

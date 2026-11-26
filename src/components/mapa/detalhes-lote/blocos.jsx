@@ -105,8 +105,8 @@ const textoDe = (no) => (typeof no === "string" || typeof no === "number" ? Stri
  * @param {{ children: React.ReactNode, permitirFoco?: boolean }} props
  */
 export function TextoDeslizante({ children, permitirFoco = true }) {
-  const caixa = React.useRef(/** @type {HTMLSpanElement | null} */ (null));
-  const texto = React.useRef(/** @type {HTMLSpanElement | null} */ (null));
+  const caixa = React.useRef(/** @type {HTMLSpanElement | null} */(null));
+  const texto = React.useRef(/** @type {HTMLSpanElement | null} */(null));
   const [excede, setExcede] = React.useState(false);
   React.useLayoutEffect(() => {
     const medir = () => {
@@ -181,7 +181,7 @@ const temBadgeAba = (badge) => badge != null && badge !== "" && badge !== false 
 export function Abas({ abas, ativa, onMudar, idBase, rotulo = "Seções do pasto", className }) {
   const idAuto = React.useId();
   const base = idBase || `mk-dp-${idAuto.replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const botoes = React.useRef(/** @type {Record<string, HTMLButtonElement | null>} */ ({}));
+  const botoes = React.useRef(/** @type {Record<string, HTMLButtonElement | null>} */({}));
   const lista = Array.isArray(abas) ? abas : [];
   const temAtiva = lista.some((a) => a.id === ativa);
 
@@ -303,7 +303,7 @@ export function SecaoDetalhe({ titulo, id, className, children }) {
  * Cartão branco (sombra, raio 12). Cabeçalho opcional: ícone lucide 32 px teal
  * OU imagem 36 px (tamanhos da D-PROD-224), título, sub e chip. Os filhos são as partes (`Grade`,
  * `Linha`); as divisórias entre elas vêm do CSS.
- * @param {{ icone?: IconeLucide, imagem?: React.ReactNode, titulo?: React.ReactNode, sub?: React.ReactNode, chip?: React.ReactNode, children?: React.ReactNode, className?: string } & Record<string, any>} props
+ * @param {{ icone?: IconeLucide | React.ComponentType<any>, imagem?: React.ReactNode, titulo?: React.ReactNode, sub?: React.ReactNode, chip?: React.ReactNode, children?: React.ReactNode, className?: string } & Record<string, any>} props
  */
 export function Cartao({ icone: Icone, imagem, titulo, sub, chip, children, className, ...resto }) {
   const temCab = Boolean(titulo || sub || Icone || imagem || chip);
@@ -824,7 +824,7 @@ export const BotaoFiltro = React.forwardRef(BotaoFiltroRender);
 BotaoFiltro.displayName = "BotaoFiltro";
 
 /**
- * @typedef {{ chave?: string, rotulo: string, icone?: IconeLucide, onClick?: () => void, desabilitado?: boolean, title?: string, principal?: boolean }} Pilula
+ * @typedef {{ chave?: string, rotulo: string, icone?: IconeLucide | React.ComponentType<any>, onClick?: () => void, desabilitado?: boolean, title?: string, principal?: boolean }} Pilula
  */
 
 /**
@@ -847,8 +847,14 @@ export function RodapePilulas({ itens, rotulo = "Ações", className }) {
             title={p.title}
             onClick={off ? undefined : p.onClick}
           >
-            {Icone ? <Icone size={16} aria-hidden="true" /> : null}
-            <span>{p.rotulo}</span>
+            {Icone ? (
+              <span className="mk-dp-pilula__ic" aria-hidden="true">
+                <Icone size={24} />
+              </span>
+            ) : null}
+            <span className="mk-dp-pilula__txt">
+              <span className="mk-dp-pilula__nome">{p.rotulo}</span>
+            </span>
           </button>
         );
       })}

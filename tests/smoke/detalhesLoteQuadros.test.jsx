@@ -96,16 +96,11 @@ describe("Detalhes do Lote: Manejos e Históricos em quadros (D-PROD-119)", () =
     expect(historico).toHaveBeenCalledTimes(1);
   });
 
-  it("v12/v13: 3 colunas no tablet e no computador; no celular 2 por linha com o ícone à esquerda; desabilitado a 45%", () => {
+  it("v13: 2 colunas em todos os modos (mobile, tablet e desktop) com o ícone à esquerda; desabilitado a 45%", () => {
     const css = readFileSync("src/styles/acoes-lote-modulos.css", "utf8");
-    expect(css).toMatch(/\.mk-al__quadros:not\(#mk-padrao\) \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);[^}]*gap: 10px;/);
-    // v13: só o celular muda a grade (2 por linha, ícone num quadrado claro à esquerda).
-    expect(css.match(/@media[^{]*\{/g)).toEqual(["@media (max-width: 767px) {"]);
-    const celular = css.slice(css.indexOf("@media (max-width: 767px)"));
-    expect(celular).toMatch(/\.mk-al__quadros:not\(#mk-padrao\) \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    expect(celular).toMatch(/\.mk-al__quadro:not\(#mk-padrao\) \{[^}]*flex-direction: row;/);
-    expect(celular).toMatch(/\.mk-al__icone[^{]*\{[^}]*background: #ecfaff;/);
-    expect(css).toMatch(/\.mk-al__quadro:not\(#mk-padrao\) \{[^}]*min-height: 112px;[^}]*border-radius: 6px;[^}]*background: #fff !important;/);
+    expect(css).toMatch(/\.mk-al__quadros:not\(#mk-padrao\) \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*gap: 8px;/);
+    expect(css).toMatch(/\.mk-al__quadro:not\(#mk-padrao\) \{[^}]*flex-direction: row;[^}]*min-height: 72px;[^}]*border-radius: 14px;[^}]*background: #fff !important;/);
+    expect(css).toMatch(/\.mk-al__icone[^{]*\{[^}]*background: #ecfaff;/);
     expect(css).toMatch(/\.mk-al__quadro:not\(#mk-padrao\):disabled \{[^}]*opacity: 0\.45;/);
   });
 

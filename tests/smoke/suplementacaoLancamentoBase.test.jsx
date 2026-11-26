@@ -121,7 +121,7 @@ describe("D-PROD-201 — rebanho e peso do lançamento", () => {
     // 30 cab × 400 kg (projetado) → 400 kg; o LOTE B (sem peso) não puxa para 240.
     expect(screen.getByText(/Peso médio:/).textContent).toMatch(/400,0 kg/);
     expect(screen.getByTestId("suplementacao-sem-peso").textContent).toMatch(/20 cabeça\(s\) sem peso \(LOTE B\)/);
-    expect(screen.getByTestId("suplementacao-peso-origem").textContent).toMatch(/peso projetado de hoje/);
+    expect(screen.queryByTestId("suplementacao-peso-origem")).toBeNull();
 
     await act(async () => { fireEvent.change(campoKg(), { target: { value: "200" } }); });
     await salvar();
@@ -293,7 +293,8 @@ describe("D-PROD-203 — formulação obrigatória no lançamento", () => {
     // 10 × 450 × 0,15% = 6,75; bezerros 0; 20 × 400 × 0,1% = 8; sem peso: média (10×450+8×120+20×400)/38 ≈ 354,21 × 0,15% × 5 ≈ 2,6566.
     const media = (10 * 450 + 8 * 120 + 20 * 400) / 38;
     const esperado = 6.75 + 8 + media * 0.0015 * 5;
-    expect(screen.getByTestId("suplementacao-nao-consomem").textContent).toMatch(/8 cabeça\(s\) não consomem/);
+    expect(screen.queryByTestId("suplementacao-painel-pv")).toBeNull();
+    expect(screen.queryByTestId("suplementacao-nao-consomem")).toBeNull();
     await act(async () => { fireEvent.change(campoKg(), { target: { value: "300" } }); });
     await salvar();
     expect(lancar).toHaveBeenCalledTimes(1);
@@ -314,7 +315,7 @@ describe("D-PROD-203 — formulação obrigatória no lançamento", () => {
     // O SAL MINERAL tem saldo (5.000 kg); o PROTEINADO, não, e não é o padrão do cocho.
     estado.formulacoes = [{ ...FORMULACAO, id: "f-mix", nome: "PROTEINADO", tipo: "BATELADA", produto_id: "prod-mix", produto_nome: "PROTEINADO DA FAZENDA" }, FORMULACAO];
     await montar();
-    await waitFor(() => expect(screen.getByTestId("suplementacao-produto-da-formulacao").textContent).toMatch(/SAL MINERAL/));
+    await waitFor(() => expect(screen.queryByTestId("suplementacao-produto-da-formulacao")).toBeNull());
     await act(async () => { fireEvent.change(campoKg(), { target: { value: "200" } }); });
     await salvar();
     expect(saida).toHaveBeenCalledTimes(1);
@@ -364,7 +365,7 @@ describe("D-PROD-206 — o lançamento grava o que o fechamento do consumo preci
     await montar();
     expect(sobraCampo().value).toBe("");
     expect(sobraCampo().placeholder).toBe("Não medida");
-    expect(screen.getByTestId("suplementacao-sobra-nao-medida").textContent).toMatch(/aproximado/);
+    expect(screen.queryByTestId("suplementacao-sobra-nao-medida")).toBeNull();
     await act(async () => { fireEvent.change(campoKg(), { target: { value: "200" } }); });
     await salvar();
     expect(fechar).toHaveBeenCalledTimes(1);
@@ -438,11 +439,9 @@ describe("D-PROD-210 — lançamento numa formulação da base g/cab/dia", () =>
       posicao("pb", "BOIS SEM PESO", 20, { categoria_manejo_id: "cat-boi", peso_medio_kg: null }),
     ];
     await montar();
-    // 10 × 1500 g + 20 × 80 g = 16,6 kg/dia; os 8 bezerros ficam fora; o lote sem peso conta (meta fixa).
-    expect(screen.getByTestId("suplementacao-painel-g")).toBeTruthy();
+    // Painéis de consumo esperado ficam ocultos no lançamento, mas o cálculo enviado ao salvar continua intacto.
+    expect(screen.queryByTestId("suplementacao-painel-g")).toBeNull();
     expect(screen.queryByTestId("suplementacao-painel-pv")).toBeNull();
-    expect(screen.getByTestId("suplementacao-esperado-grupo").textContent).toBe("16,6 kg");
-    expect(screen.getByTestId("suplementacao-meta-g").textContent).toBe("553 g");
     expect(screen.queryByTestId("suplementacao-sem-peso")).toBeNull();
     expect(screen.getByText(/SAL MINERAL G/).textContent).toMatch(/80 g\/cab\/dia/);
     expect(screen.getByText(/SAL MINERAL G/).textContent).not.toMatch(/% PV/);
