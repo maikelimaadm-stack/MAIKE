@@ -469,6 +469,9 @@ export const deletePendingTarefa = async (offlineId) => {
   return deleteItem(STORES.PENDING_TAREFAS, offlineId);
 };
 
+/** D-PROD-319: regrava a tarefa guardada (o id do aparelho e as fotos já enviadas, para não repetir). */
+export const putPendingTarefa = async (item) => putItem(STORES.PENDING_TAREFAS, item);
+
 // Salva blob de imagem vinculado a uma tarefa offline
 export const saveTarefaImageOffline = async (tarefaOfflineId, file) => {
   const buffer = await file.arrayBuffer();
@@ -488,6 +491,9 @@ export const getTarefaImagesOffline = async (tarefaOfflineId) => {
 export const deleteTarefaImageOffline = async (imgId) => {
   return deleteItem(STORES.PENDING_TAREFA_IMAGES, imgId);
 };
+
+/** D-PROD-324: regrava a foto guardada (o endereço já enviado, para não subir de novo). */
+export const putTarefaImageOffline = async (registro) => putItem(STORES.PENDING_TAREFA_IMAGES, registro);
 
 export const getAllPendingTarefaImages = async () => {
   return getAllItems(STORES.PENDING_TAREFA_IMAGES);

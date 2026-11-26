@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Check, CircleX, ClipboardList, FileText, History, MapPin, MessageSquare, MessageSquarePlus, Plus, Repeat, SquarePen } from "lucide-react";
-import { atualizarTarefa, enviarAnexo } from "@/services/tarefasMapaService";
+import { Check, CircleX, ClipboardList, FileText, History, MapPin, MessageSquare, MessageSquarePlus, Plus, Repeat, SquarePen, Trash2 } from "lucide-react";
+import { atualizarTarefa, enviarAnexo, excluirTarefa } from "@/services/tarefasMapaService";
+import { confirmarExclusao } from "@/lib/maikeConfirmar";
+import { excluirFotoGuardada, guardarFotosDaTarefa } from "@/services/fotosDeTarefaAguardandoService";
+import useFotosGuardadasDaTarefa from "@/hooks/useFotosGuardadasDaTarefa";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { toast } from "sonner";
@@ -11,7 +15,7 @@ import { LancLoteDialogo, LancLoteForm, LancLoteRodape, LancLoteSegmento, LL_CTL
 import LancField from "@/components/cadastro/base1/LancField";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import LinhaDoTempo from "@/components/mapa/detalhes-lote/LinhaDoTempo";
-import { Cartao, Celula, Chip, Grade, Linha, RodapePilulas, TituloBloco, Vazio } from "@/components/mapa/detalhes-lote/blocos";
+import { Cartao, Celula, Chip, Grade, Linha, Nota, RodapePilulas, TituloBloco, Vazio } from "@/components/mapa/detalhes-lote/blocos";
 import { VAZIO, rotuloDoDia } from "@/components/mapa/detalhes-lote/historicoDoPasto";
 import { TONS } from "@/components/mapa/detalhes-lote/catalogo";
 import FormularioTarefaMapa, { normalizeTaskPriority } from "./FormularioTarefaMapa";
@@ -175,12 +179,23 @@ const coordenada = (v) => (typeof v === "number" && Number.isFinite(v) ? v.toFix
  *   `hoje`: dia civil da fazenda (AAAA-MM-DD), o mesmo do mapa, para o prazo
  *   vencido; sem ele, o dia do relógio do aparelho.
  */
-export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLocation, hoje = null }) {
+/**
+ * D-PROD-321: `onExcluida` — a tarefa foi excluída aqui (o "Excluir" saiu da grade antiga para os detalhes).
+ */
+export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLocation, hoje = null, onExcluida = null }) {
   const queryClient = useQueryClient();
   const [currentTarefa, setCurrentTarefa] = useState(tarefa);
   const diaDoAparelho = useDiaCivil(null);
   const podeExcluirEvento = usePodeExcluirEventoTarefa();
   const [showEdit, setShowEdit] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  // D-PROD-324: fotos desta tarefa tiradas sem internet, guardadas no aparelho esperando a internet: aparecem na
+  // galeria (abrem em tela cheia) e podem ser excluídas antes de subir.
+  const fotosGuardadas = useFotosGuardadasDaTarefa(tarefa?.id);
+  const excluirGuardada = async (chave) => {
+    const ok = await confirmarExclusao("Excluir esta foto? Ela ainda não foi enviada e sai do celular.");
+    if (ok) await excluirFotoGuardada(chave);
+  };
   const [showEvento, setShowEvento] = useState(false);
   const [showHistorico, setShowHistorico] = useState(false);
   const [eventoTipo, setEventoTipo] = useState(tarefa.status === "Em Andamento" ? "Registro" : "Em Andamento");
@@ -254,9 +269,12 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const updateMutation = useMutation({
     /** @param {{ id: string, data: any, pendingImageFiles?: File[] }} variaveis */
     mutationFn: async ({ id, data, pendingImageFiles = [] }) => {
+      // D-PROD-324: sem internet a alteração vai para a fila e as fotos novas ficam guardadas no aparelho (sobem
+      // sozinhas quando a internet voltar).
+      const guardar = pendingImageFiles.length > 0 && typeof navigator !== "undefined" && navigator.onLine === false;
       // Upload de novas imagens antes de salvar
       const uploadedUrls = [];
-      for (const file of pendingImageFiles) {
+      for (const file of guardar ? [] : pendingImageFiles) {
         const { file_url } = await enviarAnexo({ file });
         uploadedUrls.push(file_url);
       }
@@ -283,12 +301,14 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       mudouStatus ?
       `Status alterado para ${finalData.status}.` :
       "Tarefa editada.";
-      return atualizarTarefa(id, {
+      const atualizada = await atualizarTarefa(id, {
         ...finalData,
         historico_evento: evento,
         historico_descricao: descricao,
         historico_data_evento: new Date().toISOString(),
       });
+      if (guardar) await guardarFotosDaTarefa(id, pendingImageFiles);
+      return atualizada;
     },
     onSuccess: (updated) => {
       // Otimista no mapa e nas listas
@@ -388,6 +408,26 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const ultimosDias = diasDosEventos(historico.slice(0, ULTIMOS_EVENTOS));
 
   const motivoEncerrada = status === "Concluída" ? "A tarefa já está concluída." : "A tarefa está cancelada.";
+  // D-PROD-321: excluir a tarefa (antes, só pela grade antiga da Gestão de Tarefas).
+  const excluir = async () => {
+    if (excluindo) return;
+    const ok = await confirmarExclusao(`Excluir a tarefa "${titulo || "Tarefa"}"? O histórico dela também sai.`);
+    if (!ok) return;
+    setExcluindo(true);
+    try {
+      await excluirTarefa(currentTarefa.id);
+      queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
+      queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
+      queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
+      window.dispatchEvent(new CustomEvent("atualizar-mapa"));
+      toast.success("Tarefa excluída.");
+      onExcluida?.(currentTarefa);
+    } catch (erro) {
+      toast.error(`Erro ao excluir: ${getApiErrorMessage(erro, "Tente novamente")}`);
+    } finally {
+      setExcluindo(false);
+    }
+  };
   const semTipoDeEvento = opcoesEvento.length === 0;
   const concluirPermitido = opcoesEvento.some((o) => o.value === "Concluída");
   const rodape = (
@@ -412,6 +452,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
           desabilitado: !concluirPermitido,
           title: concluirPermitido ? "Concluir tarefa" : motivoEncerrada,
         },
+        { chave: "excluir", rotulo: "Excluir", icone: Trash2, onClick: excluir, desabilitado: excluindo, title: "Excluir tarefa" },
       ]}
     />
   );
@@ -483,12 +524,17 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
           {obsConclusao ? <Linha rotulo="Obs. conclusão" valor={obsConclusao} quebra /> : null}
         </Cartao>
 
-        {temFotos ? (
+        {temFotos || fotosGuardadas.length > 0 ? (
           <>
             <TituloBloco>Fotos</TituloBloco>
             <div className="mk-dp-tarefa__fotos">
-              <FotosTarefaGaleria tarefa={currentTarefa} />
+              <FotosTarefaGaleria tarefa={currentTarefa} guardadas={fotosGuardadas} onExcluirGuardada={excluirGuardada} />
             </div>
+            {fotosGuardadas.length > 0 ? (
+              <Nota data-mk-fotos-guardadas="">
+                {fotosGuardadas.length === 1 ? "1 foto aguardando envio" : `${fotosGuardadas.length} fotos aguardando envio`} — sobe quando a internet voltar.
+              </Nota>
+            ) : null}
           </>
         ) : null}
 

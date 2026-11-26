@@ -9779,4 +9779,276 @@ Origem `ajuste_estoque` (`ajuste_sobra`, `ajuste_falta`, `estorno_ajuste_sobra`,
   - Backend: `exclusaoMovimentacaoLedger` (EX-C reescrito, com a nutrição posterior na origem), `certificacaoManejosExclusoes` (CERT-3/4/5/9 na regra nova), `r2eR5ComandosLedgerConvertidos` (K3) e `r2eR6CutoverAtomicoVinculos` (D2).
   - App: `tests/smoke/soOUltimoDaSequencia.test.js` (NU-01, ES-01, CA-01, TR-01..02, NL-01), `motorSincronizacao` (MS-10, MS-10b, MS-26), `lancamentoCochoOffline` (LCO-12) e `exclusaoMovimentacao` (3b).
 
-<!-- Próxima decisão: D-PROD-312 -->
+## D-PROD-312 — Saída manual com lote numa unidade de conversão: os lotes conferem na unidade de estoque
+
+**Data:** 2026-11-25 · **Origem:** achado da D-PROD-310, correção autorizada pelo proprietário ("Pode corrigir") · **Branch:** `claude/saida-lote-unidade-convertida` · **Relatório:** [`MAIKE-SAIDA-LOTE-UNIDADE-CONVERTIDA-REPORT.md`](./MAIKE-SAIDA-LOTE-UNIDADE-CONVERTIDA-REPORT.md)
+
+- **Contexto:** na Saída manual do Estoque, o campo "Lote" (`CampoLotesSaida`) e a conferência antes de gravar (`erroDosLotes`, `lotesUsados`) calculavam a quantidade na unidade de estoque por `quantidadeDeEstoque`. Essa conta só conhecia o SACO legado (peso do saco). Quando a linha estava numa unidade de conversão do cadastro (D-PROD-288, por exemplo 3 SC de 25 kg), os lotes, que são sempre em kg ou L, eram comparados com a quantidade digitada (3). A tela sugeria e conferia o total errado, e o servidor recusava com `lotes_nao_somam`.
+- **Decisão:**
+  - `quantidadeDeEstoque` converte a unidade de conversão ATIVA do produto pela mesma conta do servidor: multiplica ou divide pelo fator, com 4 casas, arredondado uma vez (HALF_UP). Uma conversão SACO do cadastro vale antes do peso do saco legado, como em `emUnidadeDeEstoque`.
+  - Sem conversão, nada muda: unidade de estoque como está e SACO legado pelo peso.
+  - `dividirArredondar` passou para `dinheiroDecimal`, para as regras de lote (que o Node carrega sem o alias `@/`) usarem a mesma divisão. `estoqueEntradasRegras` continua exportando a função.
+- **Migration:** nenhuma. **Constituição:** sem mudança.
+- **Testes:** `tests/smoke/saidaLoteUnidadeConvertida.test.js` (4 casos; 3 vermelhos no código da `main`): multiplica (3 SC = 75 kg e a soma confere), divide (10 CX ÷ 4 = 2,5 L), SACO do cadastro antes do legado, e os casos de sempre.
+
+## D-PROD-313 — A unidade digitada aparece na lista de movimentos do Estoque e no histórico do depósito
+
+**Data:** 2026-11-25 · **Origem:** pendência registrada na D-PROD-310, pedida pelo proprietário ("pode ser") · **Branch:** `claude/unidade-digitada-historico` · **Relatório:** [`MAIKE-UNIDADE-DIGITADA-HISTORICO-REPORT.md`](./MAIKE-UNIDADE-DIGITADA-HISTORICO-REPORT.md)
+
+- **Contexto:** desde a D-PROD-310, o cocho, as transferências e a linha de produto da atividade gravam no movimento a unidade em que a quantidade foi digitada (`unidade_lancamento`), a quantidade digitada e o fator. As telas de consulta mostravam só a quantidade na unidade de estoque (75 kg), sem dizer que foram 3 SC. A lista do Estoque (`GET /estoque/movimentos` e o detalhe) nem recebia as colunas: a resposta é uma lista fechada de campos.
+- **Decisão:**
+  - `GET /estoque/movimentos` e `GET /estoque/movimentos/:id` passam a devolver `unidade_lancamento`, `quantidade_lancamento` e `fator_lancamento` (texto canônico de 4 casas; nulos sem conversão), pela mesma `unidadePublica` da linha da atividade. Só leitura; nada muda no que é gravado.
+  - Na grade de Movimentos do Estoque, a quantidade fica "− 75 kg (3 SC)"; na janela do movimento, uma linha "Digitado como: 3 SC". Sem conversão, nada muda.
+  - No histórico do depósito no mapa, o cartão ganha "Digitado como: 3 SC" depois da unidade; no cartão curto do detalhe do depósito, "3 SC" fica no lugar dos sacos calculados pelo peso do saco do cadastro (e no "Saíram 75,00 kg, 3 SC" para o leitor de tela).
+  - O que ainda espera envio (feito sem internet) também mostra a digitada: `historicoAguardandoEnvioService` copia a unidade e a quantidade digitada do corpo guardado (o fator só o servidor grava).
+  - A quantidade que vale continua sendo a da unidade de estoque; a digitada é só informação.
+- **Migration:** nenhuma. **Constituição:** sem mudança.
+- **Testes:** `backend/tests/estoqueConsulta.test.mjs` ("unidade digitada (D-PROD-313)", vermelho sem a mudança), `tests/smoke/unidadeDigitadaHistorico.test.js` (novo), e casos novos em `estoqueTela`, `historicosMapaEstiloManejo`, `detalhesV12Deposito` e `depositoTransferenciaOffline` (ET-09).
+
+## D-PROD-314 — Estoque: só o último sai; o registro que já foi usado depois não pode ser excluído (substitui a exclusão com recálculo da D-PROD-273)
+
+**Data:** 2026-11-25 · **Origem:** pedido do proprietário ("não posso de forma alguma excluir registros posteriores que vincularam algo"), depois da D-PROD-311 (lote e cocho) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SO-O-ULTIMO-ESTOQUE-D314-REPORT.md`](./SO-O-ULTIMO-ESTOQUE-D314-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-313 (a `main` `4d90d4df` indicava `Próxima decisão: D-PROD-312`, reservada pela PR #398). A #398 levou a D-PROD-312 (`1fa95ff5`) e a #401 (unidade digitada na lista de movimentos, `4d01f13d`) a D-PROD-313; a `main` passou a indicar `Próxima decisão: D-PROD-314`, que é esta (`node scripts/dev/proxima-decisao.mjs`). O marcador passa a D-PROD-315. Conferir de novo antes do merge (regra A5).
+
+- **Regra do proprietário:** no estoque vale a mesma regra do lote (D-PROD-311): um movimento só sai (é excluído ou cancelado) se nada que ainda vale foi lançado DEPOIS dele no mesmo produto e no mesmo depósito. Exclui-se sempre o mais recente primeiro. Na transferência, valem a origem E o destino.
+- **O que muda:** a D-PROD-273 deixava excluir qualquer movimento com algo depois e recalculava o custo médio de tudo o que veio depois (e dos valores copiados dele: cocho, atividade, abastecimento, venda, transferência). Agora isso é **recusado**: o registro posterior foi lançado com o saldo e o médio que incluíam o movimento excluído. A parte "excluir e recalcular" da D-PROD-273 e a emenda dela na Constituição deixam de valer para quem tem registro posterior; o "some das telas", o replay e a trilha continuam.
+- **Decisão — servidor (um ponto só):**
+  1. `buscarRegistroPosteriorValendo` (`estoqueFisico/movimentoPosterior.js`): o registro mais recente do produto, no(s) depósito(s) do movimento (origem ou destino), depois dele pelo critério fail-closed de sempre (`createdAt`, número provisório ou número maior). **Não contam**, porque não vinculam nada: o par já excluído com recálculo (a marca `exclusao_recalculo:`), o original 'Estornada' com o estorno dele e o estorno `estorno_*` de um original 'Estornada'. Qualquer outro conta: cocho, saída manual, venda, atividade, abastecimento, transferência, entrada, compra e ajuste.
+  2. `planejarExclusaoComRecalculo`, por onde passam todas as exclusões e cancelamentos de estoque (saída manual, cocho, atividade, abastecimento, venda e compra do financeiro, entrada documentada, ajuste de inventário e transferência), recusa antes de qualquer escrita com 409 `ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR` (`posterior_id`, `posterior_numero`, `posterior_tipo`, `posterior_origem`, `posterior_data`, `local_estoque_id`, `local_nome`). O estorno exato como saída (abastecimento, atividade, venda, camada intocada) também não vale mais quando há registro posterior.
+  3. Quando depois só há pares já excluídos, a exclusão segue como antes. Se nada veio depois, ela é o estorno exato. Se o que veio depois são só pares excluídos, o recálculo de sempre tira o par da sequência, sem mudar o custo de nada que vale.
+  4. A prévia (`GET /estoque/movimentos/:id/exclusao/previa`) e a elegibilidade do cancelamento do cocho devolvem a mesma recusa, então o botão já mostra qual registro excluir antes.
+  5. Mantém-se a recusa com contagem de inventário posterior (2026-11-23) e todas as outras.
+- **Decisão — app:** `mensagemRecalculoDaExclusao` traduz o código novo em todas as telas de exclusão do estoque, do cocho, do depósito, da atividade e do patrimônio: "Há registro lançado depois deste no depósito X. Exclua primeiro o mais recente: o lançamento no cocho nº 42 de 12/11. Nada foi alterado."
+- **Escolhas do proprietário (2026-11-25, "vou seguir sua sugestão"):**
+  1. **Edição da linha de produto da atividade:** segue a mesma regra. Com registro posterior que ainda vale no depósito da linha, a edição é recusada com o mesmo 409, antes de qualquer escrita (`estornarLinhasProduto` sem `recalcular`). Antes, a edição fazia o estorno exato e relançava a linha. A edição da entrada e da saída manual (D-PROD-271) já exigia "nada depois", e o abastecimento só se cancela.
+  2. **Cancelar a atividade ou o apontamento:** a cascata que cancela os abastecimentos e as linhas ligados é recusada se houver consumo posterior no mesmo tanque ou depósito. Para corrigir uma atividade antiga, exclui-se antes o que veio depois naquele depósito. Isso confirma a regra, sem mudança de código.
+
+## D-PROD-315 — Índices da sincronização incremental (EXPAND, só CREATE INDEX)
+
+**Data:** 2026-11-25 · **Origem:** a revisão da D-PROD-309 (Etapa 2 da sincronização) e o plano das 5 etapas aprovado pelo proprietário ("isso vai virar um saas com milhões de registros") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** `20261126300000_sincronizacao_incremental_indices` (EXPAND) · **Relatório:** [`MAIKE-SINCRONIZACAO-INDICES-REPORT.md`](./MAIKE-SINCRONIZACAO-INDICES-REPORT.md) · **Runbook:** [`MAIKE-SINCRONIZACAO-INDICES-RUNBOOK-RELEASE.md`](./MAIKE-SINCRONIZACAO-INDICES-RUNBOOK-RELEASE.md)
+
+> **Numeração:** a `main` (`efb23995`) indica `Próxima decisão: D-PROD-315`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-316. O número não está no `migration.sql` (checksum inalterado). Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** `GET /…/mudancas` (D-PROD-309) lê `WHERE cliente_id AND "updatedAt" >= desde ORDER BY "updatedAt", id` nas 4 listas (lotes, pontos, leituras de cocho, lançamentos) e as exclusões do período no `AuditLog` (`entidade`, `acao = 'delete'`, `"createdAt" >= desde`). Sem índice, cada sincronização lia toda a tabela do cliente.
+- **Decisão (banco, EXPAND, aplicar antes do merge):** 5 `CREATE INDEX` não-únicos, tenant primeiro (R10): `(cliente_id, updatedAt, id)` em `Lote`, `PontoSuplementacao`, `LEITURACOCHO` e `SuplementacaoEvento`; `(cliente_id, entidade, acao, createdAt, id)` em `AuditLog`. Sem `CONCURRENTLY`, que o classificador não aceita. Ordem das travas: domínio primeiro e `AuditLog` por último, como os comandos. Nenhuma tabela, coluna, constraint, dado, RLS ou GRANT muda; nenhum código de aplicação muda.
+- **Governança:** checksum `a1cdcd2f…fc3c` no manifesto; B47a/b/c; contagens e posições dos testes pinados atualizadas; espelhos dos "dias" antigos sem os índices (`schemaSemIndicesDaSincronizacao`). O preflight de schema do deploy não muda, porque o código funciona sem os índices.
+- **Prova:** `EXPLAIN` das 5 consultas usa os índices novos (MU-09); `prisma migrate diff` vazio.
+- **Produção:** aplicada em 2026-11-25 pelo caminho B, com o GO do proprietário ("Pode aplicar por favor"), antes do merge. Pós-checagem: 82 concluídas e 0 ruins, a nova com `a1cdcd2f…fc3c`, os 5 índices válidos.
+- **Fora:** índices para as outras listas, quando entrarem na sincronização incremental (Etapa 5).
+
+## D-PROD-316 — Sincronização, Etapa 3: versão do registro e quem alterou (lote e cocho)
+
+**Data:** 2026-11-25 · **Origem:** o plano de 5 etapas da sincronização aprovado pelo proprietário ("isso vai virar um saas com milhões de registros, clientes, vários usuários") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SINCRONIZACAO-ETAPA3-D316-REPORT.md`](./SINCRONIZACAO-ETAPA3-D316-REPORT.md)
+
+> **Numeração:** a `main` (`8090e2d0`) indica `Próxima decisão: D-PROD-316`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-317. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** duas pessoas ou dois aparelhos editando o mesmo lote ou cocho; a última gravação apagava a outra em silêncio.
+- **Decisão — a versão é o `updatedAt`:** o Prisma atualiza esse campo em toda gravação, inclusive as internas (D-PROD-309), e o app já o recebe como `updated_date`. Não há migration nem "incremento" a lembrar em cada caminho de escrita.
+- **Decisão — servidor:**
+  1. `PATCH /lotes/:id` e `PATCH /pontos-suplementacao/:id` aceitam `versao_esperada`, que é a versão vista. Sob a trava da linha (o ponto passou a travar com `FOR NO KEY UPDATE`), se a versão for diferente da atual o servidor responde 409 `REGISTRO_VERSAO_CONFLITO` e não grava nada. Os detalhes trazem `versao_atual`, `alterado_por_nome`, `alterado_por_id` e `alterado_em`, lidos da última auditoria do registro.
+  2. Formato inválido dá 400.
+  3. Sem versão (app antigo, cascatas internas), grava como antes.
+- **Decisão — app:**
+  1. As telas mandam a versão do registro aberto: cadastro de lotes, Renomear lote e o cocho ou depósito no mapa. Na gravação em dois passos, o segundo vai com a versão nova.
+  2. **Fila sem internet:**
+     - a versão vai só no PATCH, nunca no registro guardado nem numa criação na fila;
+     - edições juntadas ficam com a versão da primeira;
+     - com internet e uma edição do mesmo registro ainda na fila, a nova vai como item próprio logo depois, sem versão, e a fila é enviada (antes ia direto, fora de ordem);
+     - conflito ao enviar: a edição fica retida com a mensagem, e a seguinte do mesmo registro espera.
+  3. **Mensagem:** "Este lote foi alterado por Maria em 25/11/2026 14:30, depois que você o abriu. Abra de novo, confira e refaça a alteração. Nada foi gravado."
+- **Fora:**
+  - duas gravações no mesmo milissegundo, que a trava da linha torna raras;
+  - os lançamentos de cocho, que são comandos com as próprias regras;
+  - as outras entidades, que ficam para a Etapa 5;
+  - o "alterado por" fora do conflito, que exigiria guardar o autor no registro.
+
+## D-PROD-317 — Textos visíveis: "jato" passa a "implemento" (só a tela)
+
+**Data:** 2026-11-26 · **Origem:** fase 1 do Diário da máquina, aprovada pelo proprietário ("perfeito vamos fazer com o claude ok") · **Branch:** `feat/diario-implemento-textos`
+
+> **Numeração:** a `main` (`701f6ca8b`) indicava `Próxima decisão: D-PROD-317`, que é esta; a `main` a manteve reservada para esta PR enquanto levou D-PROD-318 a D-PROD-321 (PRs #407 a #410). Conferir de novo antes do merge (regra A5).
+
+- **Contexto:** no lançamento de atividades e no cadastro do implemento, a tela chamava de "jato" o tanque/implemento cheio (número do dia, cartões, totais, resumo ao finalizar a área). O termo não é o que a operação usa no campo. A troca é só de texto visível, primeira fase do Diário da máquina; o comportamento e o contrato não mudam.
+- **Decisão:**
+  - Nas strings da tela, "jato"/"Jato"/"jatos" passam a "implemento" com plural e concordância naturais: "Implementos cheios de hoje", "Implemento N", "igual ao implemento M", "+ Implemento cheio" / "+ Implemento diferente", "1 implemento cheio" / "N implementos cheios", "Implemento nº", "o implemento cheio do dia… (em branco: nenhum)", e no bem: "contado por implemento cheio (tanque cheio)".
+  - Não mudam coluna, campo Prisma, chave de API, enum `forma_produto` `'JATO'`, nomes de variável/função/arquivo, classes CSS (`b1-jato*`), `data-testid` nem migrations.
+- **Migration:** nenhuma. **Constituição:** sem mudança.
+- **Testes:** `tests/smoke/jatosDoDia.test.jsx`, `fechamentoArea.test.jsx`, `servicoVariosDias.test.jsx` (asserções de texto da UI). Os demais smoke do fluxo (`registroDeCampoVariasLinhas`, `estoqueLoteAtividade`, `bensPatrimoniais`) não assertam essas strings.
+
+## D-PROD-318 — Sincronização, Etapa 4: a tela nunca "pisca"
+
+**Data:** 2026-11-26 · **Origem:** o plano de 5 etapas da sincronização aprovado pelo proprietário (Etapa 4: "pode sim") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SINCRONIZACAO-ETAPA4-D318-REPORT.md`](./SINCRONIZACAO-ETAPA4-D318-REPORT.md)
+
+> **Numeração:** a `main` (`701f6ca8b`) indica `Próxima decisão: D-PROD-317`, mas esse número está reservado pela PR #406 (`node scripts/dev/proxima-decisao.mjs`); esta é a D-PROD-318 e o marcador passa a D-PROD-319. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** entre "salvo no aparelho" e "confirmado pelo servidor", as telas decidiam o que mostrar pelo **estado da fila**, cada uma a seu modo:
+  - o lançamento recém-confirmado sumia da lista do cocho até a lista ser relida;
+  - a baixa que já tinha tentado subir sumia do histórico do depósito;
+  - o saldo voltava ao de antes depois da primeira tentativa e pulava de novo (100 → 70 → 100 → 70);
+  - o cancelamento recém-confirmado deixava o original reaparecer.
+- **Decisão — casar pelo id, não pelo estado da fila.** A fila guarda o confirmado por 30 minutos (`JANELA_CONFIRMADO_NA_TELA_MS`), com a resposta do servidor. `registrosDoAparelhoDoTipo` devolve o que espera e o que foi confirmado há pouco, com a hora da 1ª tentativa (`tentado_em`, nova no item da fila).
+  1. **Lista do cocho:** o confirmado aparece com o evento que o servidor devolveu (id real) até a lista do servidor trazê-lo; depois, uma vez só.
+  2. **Histórico do depósito:** a transferência e a baixa confirmadas aparecem com as movimentações devolvidas pelo servidor. A baixa já feita, com o lançamento ainda na fila, aparece com o id real dela. `comMovimentacoesDoAparelho` não repete o que a lista do servidor já tem.
+  3. **Tentou sem resposta** (`mostrarComoAguardando`): sem internet aparece "aguardando", porque a lista guardada é de antes e não pode tê-lo. Com internet não aparece, porque a lista do servidor pode já tê-lo e não há como casar os dois; a próxima passada confirma em segundos. O recusado ("precisa de atenção") continua na lista do cocho, como antes, e não vale no saldo nem no histórico.
+  4. **Cancelamento:** o confirmado há pouco continua escondendo o original até a lista ser relida.
+- **Decisão — o saldo pela hora da cópia.** O que já tentou subir só é descontado se a lista de lotes é de **antes** da 1ª tentativa, quando o servidor não podia tê-lo. As duas horas são do relógio do aparelho, sem diferença com o do servidor.
+  - A hora da lista é a da saída do pedido que a trouxe. O `nativeRequest` a registra para cada leitura (`horaDasRespostas`) e a grava junto da cópia guardada (`pedido_em`), para valer depois de reabrir o app.
+  - Hora desconhecida (cópia antiga): como antes, só o que nunca tentou.
+- **Fora:**
+  - o instante exato em que o servidor lê a lista. Uma leitura que sai antes do envio e é atendida depois pode contar o registro duas vezes até a próxima leitura (janela de milissegundos);
+  - as outras entidades e a limpeza dos recibos, que ficam para a Etapa 5.
+
+## D-PROD-319 — Sincronização, Etapa 5a: id do aparelho na medição, na tarefa e no evento de suplementação; as tarefas presas voltam a subir
+
+**Data:** 2026-11-26 · **Origem:** Etapa 5 do plano de sincronização aprovado pelo proprietário ("vamos prosseguir") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SINCRONIZACAO-ETAPA5A-D319-REPORT.md`](./SINCRONIZACAO-ETAPA5A-D319-REPORT.md)
+
+> **Numeração:** a `main` (`51d02590`) indica `Próxima decisão: D-PROD-319`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-320. Conferir de novo antes do merge (regra A5).
+
+- **Problema:**
+  1. A criação feita sem internet (ou com a rede caindo no meio) da medição de forragem, da tarefa do mapa e do evento de suplementação da chegada do gado não levava um id do aparelho. Repetir o envio depois de uma resposta perdida gravava o registro duas vezes; na tarefa, também o histórico.
+  2. A tarefa criada ou editada no mapa **sem internet** ia para um armazenamento antigo do aparelho (`pending_tarefas` e `pending_tarefa_images`) que **nada mais enviava** ao servidor: o envio saiu na redução do escopo, e a tela continuava dizendo "sincronizará ao conectar".
+- **Decisão — servidor:** os três `POST` aceitam o `id` gerado no aparelho (UUID) e criam com `criarComIdDoAparelho` (D-PROD-308):
+  - repetir devolve o mesmo registro;
+  - o mesmo id em outro tenant dá 409 `ID_DO_APARELHO_EM_USO`;
+  - o já excluído dá 409 `ID_DO_APARELHO_EXCLUIDO`. A medição e a tarefa usam o histórico de exclusão; o evento conta como excluído quando está cancelado.
+  - Na medição e na tarefa (corpo fechado), o `id` entra no schema. No evento (corpo aberto), o id que não é UUID segue ignorado, como antes.
+- **Decisão — app:**
+  1. As três portas ligam `idDoAparelho` e mandam o id.
+  2. A tarefa do mapa sem internet vai pela fila de cadastros, como os outros registros. As fotos precisam de internet: sem ela, a tela pede para salvar sem as fotos novas e anexá-las depois, no painel e nos detalhes da tarefa.
+  2a. O evento do histórico (`historico_evento`, `historico_descricao`, `historico_data_evento`) vai ao servidor na criação e na edição.
+     - Antes, a porta do app descartava esses campos. O histórico feito pelo mapa (Criação, Conclusão, Mudança de Status) nunca era gravado.
+     - O "Registro" mandava um corpo vazio e era recusado.
+  3. **Resgate:** a cada passada da sincronização com internet (`registrarPassadaExtra`), as tarefas presas no armazenamento antigo sobem (`tarefasGuardadasNoAparelhoService`):
+     - cada uma ganha um id do aparelho, gravado antes de enviar;
+     - as fotos sobem uma vez, e os endereços ficam gravados;
+     - a criação vai pela porta de sempre. Sem resposta, entra na fila com o mesmo id;
+     - só então a tarefa sai do armazenamento antigo;
+     - a recusada fica guardada, e o servidor decide a conta.
+- **Fora (próximas partes da Etapa 5):**
+  - 5b: desenhos do mapa com numeração (área, ponto de referência, linha, bebedouro, depósito);
+  - 5c: cadastros administrativos;
+  - 5d: sincronização incremental das outras listas;
+  - 5e: versão do registro nas outras entidades;
+  - 5f: limpeza dos recibos. Hoje há 163 recibos, e o cancelamento e a conciliação leem recibos antigos.
+
+## D-PROD-320 — Tarefas, parte 1: lançamento simples (setor, tipo opcional, menos campos)
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário ("quero um jeito mais simples de lançamento de tarefas"; "deixamos só o tipo… se a pessoa não encontrar o tipo ela pode deixar sem e depois eu mudo"; "mudaria o nome de fazenda para setor"), com o desenho aprovado em imagens · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`TAREFAS-LANCAMENTO-SIMPLES-D320-REPORT.md`](./TAREFAS-LANCAMENTO-SIMPLES-D320-REPORT.md)
+
+> **Numeração:** a `main` (`93f8ea297`) indica `Próxima decisão: D-PROD-320`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-321. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** o formulário tinha 16 campos e exigia grupo, tipo e data do pedido. O grupo e o tipo precisavam estar cadastrados antes, e uma pessoa com pouca familiaridade com o celular travava.
+- **Decisão — formulário:**
+  - Ficam: Título (o único obrigatório), **Setor** (o antigo rótulo "Fazenda", que já escolhia o setor), Local/pasto, **Tipo de tarefa (opcional)**, Responsável, Prioridade, Prazo previsto, **Descrição/observações**, ponto no mapa e fotos.
+  - O tipo lista todos os tipos ativos, e o grupo vem do próprio tipo.
+  - Saem: Grupo de atividade, Solicitante, Status, Data do pedido, Data de conclusão e Observações internas.
+  - O andamento (Em andamento, Concluída, Cancelada, Registro) continua nos eventos dos detalhes, que mostram todos os campos. Na edição, o que estava gravado fica.
+- **Decisão — servidor (sem mudar o banco):**
+  - `POST /lancamentos-tarefa` exige só `empresa_id` e `titulo`.
+  - Sem `tipo_tarefa_id`, a tarefa recebe o tipo **"SEM TIPO"** do cliente, no grupo padrão **"GERAL"** (o mesmo das operações, D-PROD-258).
+    - Os dois são criados na primeira vez, auditados, numa transação curta própria.
+    - Duas tarefas ao mesmo tempo usam o mesmo tipo: a unique do banco decide e a que perde relê.
+    - O administrador troca pelo tipo certo depois, na edição.
+  - Sem `tipo` base, vale "Outro". Sem `data_pedido`, vale o dia de hoje em São Paulo. Sem `solicitante`, vale quem está lançando.
+  - O que vier no corpo vale, como antes.
+- **Fora (próximas partes):**
+  - parte 2: a aba Tarefas no mapa, com resumo em cartões e "Nova tarefa" com o local de onde se está, no lugar da tabela;
+  - parte 3: tarefas sem internet.
+
+## D-PROD-321 — Tarefas, parte 2: aba Tarefas no mapa, resumo em cartões e "Nova tarefa" onde a pessoa está
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário ("as tarefas atualmente abrem uma tabela no mapa… muito feio… queria um resumo… do lado de pontos vamos colocar tarefas… botão de novo… automaticamente ela já sabe onde eu to"), com o desenho aprovado em imagens · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`TAREFAS-MAPA-RESUMO-D321-REPORT.md`](./TAREFAS-MAPA-RESUMO-D321-REPORT.md)
+
+> **Numeração:** a `main` (`5f68cc60c`) indica `Próxima decisão: D-PROD-321`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-322. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** a lista de tarefas do mapa era a grade de cadastro, com cards configuráveis, busca e seleção, e destoava dos detalhes do lote. O segmento "Tarefas" estava escondido da barra, e a "Nova tarefa" não sabia onde a pessoa estava.
+- **Decisão — barra e mapa:**
+  - "Tarefas" volta à barra: **Lotes · Pontos · Tarefas**, com a mesma permissão das tarefas no mapa.
+  - O toque só muda o foco: o mapa mostra os alfinetes das tarefas, mesmo com "ícones de tarefa" desligado nos filtros, e esconde lotes e cochos.
+  - No foco Tarefas, o **cartão de baixo** mostra "N tarefas abertas · M atrasadas" e abre a lista.
+  - O botão **Nova tarefa** fica acima do cartão:
+    - pega a **posição do celular**;
+    - dentro de um pasto, a tarefa já vem com o pasto e o ponto;
+    - sem posição (sem permissão ou sem GPS em 8 s), abre sem local, e a pessoa escolhe setor e pasto.
+- **Decisão — lista:** a grade sai e entra o **resumo em cartões** (`ResumoTarefasMapa`), na casca v12 dos detalhes do lote.
+  - Abas: **Abertas** e **Concluídas**.
+  - Números do topo: Pendentes, Andamento e Atrasadas (ou Concluídas e Canceladas).
+  - Um cartão por tarefa, com título, local, prazo, responsável, situação e selo da prioridade.
+  - Ordem: atrasadas primeiro, depois a prioridade e o prazo.
+  - O toque abre os **detalhes** (os de hoje), e "Nova tarefa" fica no rodapé.
+  - A janela abre como os detalhes do lote: `largo somenteLeitura popupDesde="tablet"`.
+- **Decisão — excluir:** o "Excluir" da grade antiga passa para os **detalhes da tarefa** (pílula no rodapé, com confirmação).
+  - A exclusão em massa por seleção sai junto com a grade.
+  - Saem `TarefasCardsMapa`, `TarefaDetalhesDialog` e o teste deles.
+- **Fora:** tarefas sem internet (parte 3).
+
+## D-PROD-322 — Diário da máquina, fase 2: R$ só para o administrador e "Iniciar atividade" no pasto (só tela)
+
+**Data:** 2026-11-26 · **Origem:** plano do Diário da máquina aprovado pelo proprietário ("perfeito vamos fazer com o claude ok"; tudo na mesma PR #406) · **Branch:** `feat/diario-implemento-textos`
+
+> **Numeração:** nasceu D-PROD-318. Antes do merge, a `main` (`b4dcc1e8b`) levou D-PROD-318 a D-PROD-321 (PRs #407 a #410) e passou a indicar `Próxima decisão: D-PROD-322`, que é esta (renumerada pela regra A5).
+
+- **Decisão:**
+  - `podeVerCusto(permissao)` (`src/lib/verCustoRegras.js`) = permissão efetiva com `is_admin === true` (o administrador da fazenda recebe o registro efetivo com `is_admin`). O `VerCustoContext` (padrão `true`) é passado pelo Lançamento de Atividades e pela janela do pasto no mapa.
+  - Sem `podeVerCusto`, as telas de lançamento escondem os valores em R$ (lista, cartões, linhas, resumo das áreas, totalizador, serviço, conclusão do serviço, da atividade e da reforma, barra da reforma, aba de custos do pasto). O custo continua sendo gravado e calculado no servidor; os campos que o operador PRECISA digitar (custo do terceiro, valor do serviço) continuam visíveis.
+  - Janela do pasto (aba Manejos): botão "Iniciar atividade" abre a Nova realização (`JanelaRegistroDeCampo`) presa a este pasto; só com permissão de lançar e fuso da fazenda.
+- **Migration:** nenhuma. **Constituição:** sem mudança.
+- **Testes:** `tests/smoke/diarioFase2.test.jsx`; testes que conferem R$ passam a simular o administrador.
+
+## D-PROD-323 — Diário da máquina, fases 3 a 7 (backend): mistura no implemento, aplicação, sobra, resumo e quantidade padrão
+
+**Data:** 2026-11-26 · **Origem:** plano do Diário da máquina aprovado pelo proprietário (protótipo v5) · **Branch:** `feat/diario-implemento-textos` (PR #406)
+
+> **Numeração:** nasceu D-PROD-319; renumerada para D-PROD-323 pela regra A5 (a `main` `b4dcc1e8b` levou D-PROD-318 a D-PROD-321 e esta PR usa D-PROD-317 e D-PROD-322). O marcador passa a D-PROD-324.
+
+- **Contexto:** o diário da máquina precisa de uma mistura que existe DENTRO do implemento (o que foi colocado na caixa, na capacidade do bem, com o saldo que ainda não saiu), de uma aplicação no pasto que baixe o estoque só do que foi aplicado, e de um destino para a sobra. Hoje cada "jato" é só um número que agrupa linhas de produto: não há mistura, não há saldo e a sobra não existe.
+- **Decisão:**
+  - **Passo 1 — "Implemento cheio"** (`POST /atividades/:id/misturas`): cria a mistura ABERTA com capacidade e unidade (L|KG) do bem quando não vêm no corpo, a área onde o implemento está, os produtos com a quantidade POR IMPLEMENTO CHEIO e o local de estoque. **Não baixa estoque.** Recusa mistura ABERTA com saldo > 0 do mesmo implemento na atividade (409 `MISTURA_ABERTA`).
+  - **Passo 2 — "Aplicar no pasto"** (`POST …/apontamentos/:apontamentoId/misturas/:misturaId/aplicar`): `volume = esvaziou ? saldo : saldo − sobra` (0 ≤ sobra < saldo, senão 422 `MISTURA_SOBRA_INVALIDA`). Cada produto sai como `quantidade = item × volume ÷ capacidade` (4 casas, meio para cima), pela linha de produto da atividade (`criarLinhasProduto`), que chama o `estoqueFisicoMotor`. A linha grava `mistura_id`, `volume_aplicado` e `jato` = número da mistura (até 999), para o resumo antigo continuar contando. Saldo 0 → `ACABOU`. Grava movimento `APLICACAO`.
+  - **Sobra** (`POST /atividades/:id/misturas/:misturaId/sobra`), três tipos:
+    - `TRANSFERENCIA`: para outra área da atividade; muda `area_id`, saldo igual, grava horímetro de saída e de chegada no movimento (trajeto **sem custo**, sem linha de produto).
+    - `DEVOLUCAO`: saldo → 0, status `DEVOLVIDA`. **Nenhum movimento de estoque**: o não aplicado nunca saiu do depósito. Só o movimento fica no histórico.
+    - `PERDA`: exige motivo (3 a 500) e lançamento; baixa proporcional ao saldo pelo motor, na linha da atividade com observação `Perda: <motivo>`. As linhas de perda **não** levam `jato` nem `mistura_id`, para não contar como aplicação. Saldo → 0, status `PERDA`.
+  - **Resumo do dia** (`GET /atividades/:id/diario-resumo?empresa_id=&dia=`): por área, volume aplicado, implementos cheios (misturas aplicadas no dia naquela área), produtos somados, horas de máquina (`HORIMETRO`), sobra atual e onde está. **`custo_total` só para o administrador da fazenda** (`acessoTotal(carregarAutorizacao)`: `papel_tenant = administrador` ou `is_admin` efetivo). Para os outros, os campos de custo não existem na resposta.
+  - **Produto:** `quantidade_padrao` (texto decimal > 0, 4 casas, ou nulo) e `quantidade_padrao_unidade` (L|KG|nulo), opcionais. Número no campo → 400, antes da coerção do AJV.
+  - **Padrões escolhidos** (perguntas em aberto do plano): quantidade padrão por implemento cheio; R$ só para o administrador (com `is_admin`); sobra devolvida como não aplicada (sem movimento); perda com motivo e baixa proporcional; trajeto sem custo; distribuidor em kg com a mesma lógica (só a unidade muda); lançamentos antigos por jato só para leitura.
+  - **Códigos novos** (`errorCodes.js`): `MISTURA_NOT_FOUND` (404), `MISTURA_ABERTA` (409), `MISTURA_STATUS_INVALIDO` (409), `MISTURA_AREA_DIFERENTE` (409), `MISTURA_INVALIDA` (422), `MISTURA_SOBRA_INVALIDA` (422), `MISTURA_MOVIMENTO_INVALIDO` (422).
+  - **Idempotência:** `operation_id` de cada escrita; reenvio igual → 200 com `replay: true`; payload diferente → 409 `IDEMPOTENCY_CONFLICT`.
+  - **Guardas:** as da tela de apontamentos (`GUARDAS.atividadeApontamentos`): leitura com `ver`, escrita com `criar` (`lancar_apontamento`).
+- **Migration:** `20261127100000_diario_maquina` — EXPAND: duas colunas anuláveis em `Produto` e duas em `AtividadeApontamentoProduto` (`mistura_id`, `volume_aplicado`), três tabelas novas (`AtividadeMistura`, `AtividadeMisturaItem`, `AtividadeMisturaMovimento`) com tenant primeiro, CHECKs, FKs compostas e RLS. Sem DROP, sem ALTER COLUMN, sem DML. Checksum no manifesto de `scripts/deploy/premergeMigrateLib.mjs`, bloco DO de RLS aprovado por hash. **Não aplicada em produção**: ver `MAIKE-DIARIO-MAQUINA-RUNBOOK-RELEASE.md`.
+- **Constituição:** sem mudança.
+- **Testes:** `backend/tests/diarioMaquina.test.mjs` 24/24 contra PostgreSQL LOCAL de teste (15 regras puras + 9 de integração: mistura sem baixa, 409, aplicar com sobra e baixa proporcional pelo motor, replay, transferência, devolução sem movimento, perda com motivo, resumo com/sem custo, quantidade padrão do produto); `test:gates` 1097/1097; smoke `diarioMaquina`, `diarioMaquinaService`, `implementoRegras`; smoke completo 4435/4435.
+- **Release:** `SCHEMA_APPLIED_PROD: SIM`: aplicada em produção em 2026-11-26, antes do merge, pelo caminho B com o GO do proprietário ("Sim, pode criar as tabelas no banco e fazer o merge"); 83 concluídas, 0 ruins, 3 tabelas com RLS, 4 colunas (ver o registro no runbook).
+
+## D-PROD-324 — Tarefas, parte 3: tarefas sem internet, com as fotos guardadas no aparelho
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário (tarefas funcionando sem internet), com a escolha dele: "Guardar e subir depois" as fotos tiradas sem internet · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`TAREFAS-SEM-INTERNET-D324-REPORT.md`](./TAREFAS-SEM-INTERNET-D324-REPORT.md)
+
+> **Numeração:** a `main` (`4e55caa43`) indica `Próxima decisão: D-PROD-324`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-325. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** a tarefa já ia pela fila sem internet, com o id do aparelho (D-PROD-319). As fotos não: a tela pedia para salvar sem elas e anexá-las depois.
+- **Decisão — fotos guardadas (`fotosDeTarefaAguardandoService`):**
+  - Sem internet, a tarefa (criação ou edição) vai pela fila sem as fotos novas. As fotos ficam no IndexedDB do aparelho, ligadas ao id da tarefa (`pending_tarefa_images`, `tarefa_offline_id = "tarefa:<id>"`).
+  - A cada passada da sincronização com internet (`registrarPassadaExtra`):
+    1. a foto espera a **criação** da tarefa chegar ao servidor;
+    2. sobe **uma vez**, e o endereço fica gravado na própria foto;
+    3. entra nas fotos que a tarefa já tem, gravada pela porta de sempre, com um evento "Edição" no histórico;
+    4. só então sai do aparelho.
+  - A tarefa que falha não impede as outras.
+- **Decisão — telas:**
+  - O painel (nova ou editar) e os detalhes (editar) usam isso no lugar do aviso de recusa. A mensagem diz "salva no aparelho com as fotos".
+  - Os detalhes mostram "N fotos aguardando envio".
+  - O resumo marca a tarefa feita sem internet e ainda não enviada com "aguardando envio".
+- **Decisão — a foto guardada se vê e se mexe** (pedido do proprietário: "o certo era a foto aparecer e eu poder… excluir a foto e tirar de novo… clicar nela e abrir"):
+  - Nos detalhes (galeria) e na edição (formulário), a foto guardada aparece em miniatura com o selo "Aguardando envio".
+  - Toda foto abre em **tela cheia** ao tocar: a enviada, a guardada e a nova do formulário. É o `VisualizadorDeFotos`, separado da galeria.
+  - O ✕ exclui a foto guardada do celular depois de confirmar. Para tirar de novo, é só adicionar outra.
+  - O ✕ fica sempre visível; no celular não há "passar o mouse".
+  - **Duas opções para pôr foto** (pedido do proprietário: "tem que ter opções de tirar e subir"):
+    - **Tirar foto** abre a câmera direto (`<input capture="environment">`);
+    - **Galeria** escolhe as fotos já tiradas, várias de uma vez.
+    - O APK já tem a permissão de câmera e o `FileProvider`, então não precisa de APK novo: a mudança chega pela atualização automática.
+- **Fora:** a tarefa recusada pelo servidor: a foto dela fica guardada até a tarefa ser corrigida ou descartada.
+
+<!-- Próxima decisão: D-PROD-325 -->

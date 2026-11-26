@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { listarTodosGrupos, listarTodosTipos, listarUsuarios, listarPermissoes } from "@/services/tarefasMapaService";
+import { listarTodosTipos, listarUsuarios, listarPermissoes } from "@/services/tarefasMapaService";
 import { getCurrentUser } from "@/services/sessionService";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Crosshair, MapPin, ImagePlus, X, WifiOff } from "lucide-react";
+import { Camera, Crosshair, MapPin, ImagePlus, X, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import TaskLocationPickerDialog from "./TaskLocationPickerDialog";
 import useSetorAreas from "@/hooks/useSetorAreas";
@@ -15,6 +15,11 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import LancField from "@/components/cadastro/base1/LancField";
+import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
+import { ROTULO_FOTO_GUARDADA } from "@/components/tarefas/FotosTarefaGaleria";
+import useFotosGuardadasDaTarefa from "@/hooks/useFotosGuardadasDaTarefa";
+import { excluirFotoGuardada } from "@/services/fotosDeTarefaAguardandoService";
+import { confirmarExclusao } from "@/lib/maikeConfirmar";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -26,7 +31,10 @@ export const normalizeTaskPriority = (value) => {
   return "Baixa";
 };
 
-const REQUIRED_FIELDS = ["titulo", "grupo_atividade_id", "tipo_tarefa_id", "data_pedido"];
+// D-PROD-320: lançamento simples — só o título é obrigatório. Sem tipo, o servidor usa "SEM TIPO" (o
+// administrador troca depois); o grupo vem do tipo; status, datas e quem pediu ficam com o servidor e com os
+// eventos dos detalhes da tarefa.
+const REQUIRED_FIELDS = ["titulo"];
 
 /**
  * Contas oferecidas em Responsável/Solicitante, em ordem de nome de exibição.
@@ -85,15 +93,6 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
   const [setorSelecionadoId, setSetorSelecionadoId] = useState("");
 
   const { setores, areas, getAreasBySetor } = useSetorAreas(empresaSelecionadaId);
-
-  const { data: gruposAtividade = [] } = useQuery({
-    queryKey: ["grupos-atividade-mapa-form"],
-    queryFn: async () => {
-      const all = await listarTodosGrupos();
-      return all.filter((grupo) => grupo.ativo !== false);
-    },
-    initialData: []
-  });
 
   const { data: tiposTarefa = [] } = useQuery({
     queryKey: ["tipos-tarefa-mapa-form"],
@@ -160,6 +159,10 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     setPendingImageFiles((prev) => prev.filter((_, i) => i !== index));
     setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
   };
+
+  // D-PROD-324: fotos desta tarefa guardadas no celular (tiradas sem internet), na edição.
+  const fotosGuardadas = useFotosGuardadasDaTarefa(tarefa?.id || null);
+  const [fotoAberta, setFotoAberta] = useState(/** @type {number | null} */ (null));
 
   const removeSavedImage = (url) => {
     setFormData((prev) => ({ ...prev, fotos: (prev.fotos || []).filter((f) => f !== url) }));
@@ -232,9 +235,11 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
   }, [formData.area_id, formData.area_nome, formData.setor_nome, areas, setores, setorSelecionadoId]);
 
   const areasDoSetor = setorSelecionadoId ? getAreasBySetor(setorSelecionadoId) : [];
-  const tiposTarefaFiltrados = formData.grupo_atividade_id ?
-  tiposTarefa.filter((tipo) => tipo.grupo_atividade_id === formData.grupo_atividade_id) :
-  [];
+  // D-PROD-320: todos os tipos de uma vez (o grupo saiu da tela; ele vem do próprio tipo).
+  const tiposTarefaOrdenados = useMemo(
+    () => [...tiposTarefa].sort((a, b) => String(a.nome_tipo || "").localeCompare(String(b.nome_tipo || ""), "pt-BR", { sensitivity: "base" })),
+    [tiposTarefa]
+  );
 
   useEffect(() => {
     if (!formData.tipo_tarefa_id && formData.tipo_tarefa_nome && tiposTarefa.length) {
@@ -255,6 +260,20 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     [usuariosSistema, permissoesUsuarios]
   );
 
+  /** Todas as fotos do formulário, na ordem da tela: enviadas, guardadas no celular e novas. */
+  const miniaturas = [
+    ...(formData.fotos || []).map((url, i) => ({ chave: `salva-${i}-${url}`, url, tipo: "salva", remover: () => removeSavedImage(url) })),
+    ...fotosGuardadas.map((g) => ({
+      chave: `guardada-${g.chave}`,
+      url: g.url,
+      tipo: "guardada",
+      remover: async () => {
+        if (await confirmarExclusao("Excluir esta foto? Ela ainda não foi enviada e sai do celular.")) await excluirFotoGuardada(g.chave);
+      },
+    })),
+    ...previewUrls.map((url, i) => ({ chave: `nova-${i}-${url}`, url, tipo: "nova", remover: () => removeNewImage(i) })),
+  ];
+
   const getFieldClassName = (field, baseClass) => {
     return `${baseClass} ${errors[field] ? "border-red-500 bg-red-50 focus-visible:ring-red-500" : ""}`.trim();
   };
@@ -267,10 +286,6 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
         nextErrors[field] = true;
       }
     });
-
-    if (formData.status === "Concluída" && !String(formData.data_conclusao || "").trim()) {
-      nextErrors.data_conclusao = true;
-    }
 
     setErrors(nextErrors);
 
@@ -291,33 +306,16 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     setFormData((prev) => ({ ...prev, area_id: selectedAreaId, area_nome: selectedArea?.nome || "", setor_nome: selectedArea?.setor_nome || prev.setor_nome, coordenadas: center || null }));
   };
 
-  const handleGrupoAtividadeChange = (selectedGrupoId) => {
-    const grupoSelecionado = gruposAtividade.find((grupo) => grupo.id === selectedGrupoId);
-    setErrors((prev) => ({ ...prev, grupo_atividade_id: false, tipo_tarefa_id: false }));
-    setFormData((prev) => ({
-      ...prev,
-      grupo_atividade_id: selectedGrupoId,
-      grupo_atividade_nome: grupoSelecionado?.nome_grupo || "",
-      tipo_tarefa_id: "",
-      tipo_tarefa_nome: "",
-      tipo: inferirTipoBase("", grupoSelecionado?.nome_grupo || "")
-    }));
-  };
-
   const handleTipoTarefaChange = (selectedTipoId) => {
-    const selectedTipo = tiposTarefaFiltrados.find((tipo) => tipo.id === selectedTipoId);
-    setErrors((prev) => ({ ...prev, tipo_tarefa_id: false }));
+    const selectedTipo = tiposTarefa.find((tipo) => tipo.id === selectedTipoId);
     setFormData((prev) => ({
       ...prev,
       tipo_tarefa_id: selectedTipoId,
       tipo_tarefa_nome: selectedTipo?.nome_tipo || "",
-      tipo: inferirTipoBase(selectedTipo?.nome_tipo, prev.grupo_atividade_nome || selectedTipo?.grupo_atividade_nome)
+      grupo_atividade_id: selectedTipo?.grupo_atividade_id || "",
+      grupo_atividade_nome: selectedTipo?.grupo_atividade_nome || "",
+      tipo: inferirTipoBase(selectedTipo?.nome_tipo, selectedTipo?.grupo_atividade_nome)
     }));
-  };
-
-  const handleSolicitanteChange = (selectedSolicitante) => {
-    setErrors((prev) => ({ ...prev, solicitante: false }));
-    setFormData((prev) => ({ ...prev, solicitante: selectedSolicitante, responsavel_geral: selectedSolicitante }));
   };
 
   const handleResponsavelChange = (selectedResponsavelId) => {
@@ -334,8 +332,11 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
 
     setIsSubmitting(true);
     try {
+      // Sem tipo escolhido: não manda o campo (o servidor usa "SEM TIPO"); na edição, o tipo gravado fica.
+      const { tipo_tarefa_id: tipoEscolhido, ...semTipo } = formData;
       onSubmit({
-        ...formData,
+        ...semTipo,
+        ...(tipoEscolhido ? { tipo_tarefa_id: tipoEscolhido } : {}),
         titulo: formData.titulo.trim(),
         prioridade: normalizeTaskPriority(formData.prioridade),
         solicitante: formData.solicitante || "",
@@ -356,7 +357,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
             </FL>
 
       <div className="mk-ll__grade mk-ll__grade--4">
-        <FL label="Fazenda">
+        <FL label="Setor">
           <B1Select value={setorSelecionadoId || ""} onChange={(e) => { const value = e.target.value; const setor = setores.find((item) => item.id === value); setSetorSelecionadoId(value); setFormData((prev) => ({ ...prev, setor_nome: setor?.nome || "", area_id: areaId || loteId ? prev.area_id : "", area_nome: areaId || loteId ? prev.area_nome : "" })); }} disabled={Boolean(areaId || loteId)} className={LL_CTL}>
               {setores.map((setor) => <option key={setor.id} value={setor.id}>{(setor.nome || "").toUpperCase()}</option>)}
           </B1Select>
@@ -372,23 +373,13 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           </FL>
         }
 
-        <FL label="Grupo de atividade" required error={errors.grupo_atividade_id} dataField="grupo_atividade_id">
-          <B1Select value={formData.grupo_atividade_id ?? ""} onChange={(e) => handleGrupoAtividadeChange(e.target.value)} className={LL_CTL}>{gruposAtividade.map((grupo) => <option key={grupo.id} value={grupo.id}>{(grupo.nome_grupo || "").toUpperCase()}</option>)}
-          </B1Select>
-        </FL>
-
-        <FL label="Tipo de tarefa" required error={errors.tipo_tarefa_id} dataField="tipo_tarefa_id">
-          <B1Select value={formData.tipo_tarefa_id ?? ""} onChange={(e) => handleTipoTarefaChange(e.target.value)} disabled={!formData.grupo_atividade_id} className={LL_CTL}>{tiposTarefaFiltrados.map((tipo) => <option key={tipo.id} value={tipo.id}>{(tipo.nome_tipo || "").toUpperCase()}</option>)}
+        <FL label="Tipo de tarefa (opcional)" dataField="tipo_tarefa_id">
+          <B1Select value={formData.tipo_tarefa_id ?? ""} onChange={(e) => handleTipoTarefaChange(e.target.value)} className={LL_CTL}>{tiposTarefaOrdenados.map((tipo) => <option key={tipo.id} value={tipo.id}>{(tipo.nome_tipo || "").toUpperCase()}</option>)}
           </B1Select>
         </FL>
 
         <FL label="Responsável" dataField="responsavel_id">
           <B1Select value={formData.responsavel_id ?? ""} onChange={(e) => handleResponsavelChange(e.target.value)} className={LL_CTL}>{usuariosOrdenados.map((item) => { const permissao = permissoesUsuarios.find((registro) => (registro.user_email || registro.data?.user_email) === item.email); return <option key={item.id} value={item.id}>{getPermissionDisplayName(permissao?.data || permissao, item).toUpperCase()}</option>; })}
-          </B1Select>
-        </FL>
-
-        <FL label="Solicitante" dataField="solicitante">
-          <B1Select value={formData.solicitante ?? ""} onChange={(e) => handleSolicitanteChange(e.target.value)} className={LL_CTL}>{usuariosOrdenados.map((item) => { const permissao = permissoesUsuarios.find((registro) => (registro.user_email || registro.data?.user_email) === item.email); const nome = getPermissionDisplayName(permissao?.data || permissao, item); return <option key={item.id} value={nome}>{nome.toUpperCase()}</option>; })}
           </B1Select>
         </FL>
 
@@ -400,34 +391,14 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           </B1Select>
         </FL>
 
-        <FL label="Status">
-          <B1Select value={formData.status ?? ""} onChange={(e) => { const value = e.target.value; setErrors((prev) => ({ ...prev, data_conclusao: false })); setFormData((prev) => ({ ...prev, status: value })); }} className={LL_CTL}>
-              <option value="Pendente">PENDENTE</option>
-              <option value="Em Andamento">EM ANDAMENTO</option>
-              <option value="Concluída">CONCLUÍDA</option>
-              <option value="Cancelada">CANCELADA</option>
-          </B1Select>
+        <FL label="Prazo previsto">
+          <Input type="date" value={formData.data_prevista} onChange={(e) => setFormData((prev) => ({ ...prev, data_prevista: e.target.value }))} className={LL_CTL} />
         </FL>
         </div>
 
-        <div className="mk-ll__grade mk-ll__grade--3">
-          <FL label="Data do pedido" required error={errors.data_pedido} dataField="data_pedido">
-            <Input type="date" value={formData.data_pedido} onChange={(e) => { setErrors((prev) => ({ ...prev, data_pedido: false })); setFormData((prev) => ({ ...prev, data_pedido: e.target.value })); }} className={LL_CTL} />
-          </FL>
-          <FL label="Prazo previsto">
-            <Input type="date" value={formData.data_prevista} onChange={(e) => setFormData((prev) => ({ ...prev, data_prevista: e.target.value }))} className={LL_CTL} />
-          </FL>
-          <FL label={`Data de conclusão${formData.status === "Concluída" ? "" : ""}`} required={formData.status === "Concluída"} error={errors.data_conclusao} dataField="data_conclusao">
-            <Input type="date" value={formData.data_conclusao} onChange={(e) => { setErrors((prev) => ({ ...prev, data_conclusao: false })); setFormData((prev) => ({ ...prev, data_conclusao: e.target.value })); }} className={LL_CTL} />
-          </FL>
-        </div>
-
         <div className="mk-ll__grade">
-          <FL label="Descrição da tarefa">
-            <Textarea value={formData.descricao} onChange={(e) => setFormData((prev) => ({ ...prev, descricao: e.target.value }))} placeholder="DESCREVA O QUE PRECISA SER FEITO" className="text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} rows={2} />
-          </FL>
-          <FL label="Observações internas">
-            <Textarea value={formData.observacoes} onChange={(e) => setFormData((prev) => ({ ...prev, observacoes: e.target.value }))} placeholder="OBSERVAÇÕES GERAIS..." className="text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} rows={2} />
+          <FL label="Descrição / observações">
+            <Textarea value={formData.descricao} onChange={(e) => setFormData((prev) => ({ ...prev, descricao: e.target.value }))} placeholder="O QUE PRECISA SER FEITO, DETALHES…" className="text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} rows={3} />
           </FL>
         </div>
 
@@ -449,33 +420,41 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
             <div className="mk-ll__item-titulo">Fotos da tarefa</div>
             {isOffline && <span className="flex items-center gap-1 text-[10px] text-amber-600"><WifiOff className="w-3 h-3" />Offline — fotos salvas localmente</span>}
           </div>
+          {/* D-PROD-324: toda foto abre em tela cheia ao tocar; o ✕ fica sempre visível (no celular não há "passar o
+              mouse"); editando, as fotos tiradas sem internet e guardadas no celular aparecem com "Aguardando envio". */}
           <div className="flex flex-wrap gap-2">
-            {/* Fotos já salvas */}
-            {(formData.fotos || []).map((url, idx) => (
-              <div key={`saved-${idx}`} className="relative w-16 h-16 rounded-md overflow-hidden border border-slate-300 group">
-                <img src={url} alt="" className="w-full h-full object-cover" />
-                <button type="button" onClick={() => removeSavedImage(url)} className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full w-4 h-4 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <X className="w-2.5 h-2.5" />
+            {miniaturas.map((m, idx) => (
+              <div key={m.chave} className={`relative w-16 h-16 rounded-md overflow-hidden border ${m.tipo === "nova" ? "border-2 border-emerald-400" : m.tipo === "guardada" ? "border-2 border-amber-400" : "border-slate-300"}`} data-mk-miniatura={m.tipo}>
+                <button type="button" onClick={() => setFotoAberta(idx)} aria-label={`Abrir foto ${idx + 1}`} className="w-full h-full">
+                  <img src={m.url} alt="" className="w-full h-full object-cover" />
                 </button>
+                <button type="button" onClick={m.remover} aria-label={`Remover foto ${idx + 1}`} className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center">
+                  <X className="w-3 h-3" />
+                </button>
+                {m.tipo === "nova" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-emerald-500/80 text-white text-[8px] text-center leading-tight py-0.5">NOVA</div> : null}
+                {m.tipo === "guardada" ? <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-amber-500/90 text-white text-[7px] text-center leading-tight py-0.5">{ROTULO_FOTO_GUARDADA.toUpperCase()}</div> : null}
               </div>
             ))}
-            {/* Novos previews */}
-            {previewUrls.map((url, idx) => (
-              <div key={`new-${idx}`} className="relative w-16 h-16 rounded-md overflow-hidden border-2 border-emerald-400 group">
-                <img src={url} alt="" className="w-full h-full object-cover" />
-                <button type="button" onClick={() => removeNewImage(idx)} className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full w-4 h-4 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <X className="w-2.5 h-2.5" />
-                </button>
-                <div className="absolute bottom-0 left-0 right-0 bg-emerald-500/80 text-white text-[8px] text-center leading-tight py-0.5">NOVA</div>
-              </div>
-            ))}
-            {/* Botão adicionar */}
-            <label className="w-16 h-16 rounded-md border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 transition-colors">
+            {/* D-PROD-324: duas opções — tirar a foto na hora (câmera: `capture` abre a câmera do celular direto) ou
+                escolher uma já tirada (galeria). */}
+            <label className="w-16 h-16 rounded-md border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 transition-colors" data-mk-foto-camera="">
+              <Camera className="w-5 h-5 text-slate-400" />
+              <span className="text-[9px] text-slate-400 mt-0.5">Tirar foto</span>
+              <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="Tirar foto com a câmera" onChange={handleImageSelect} />
+            </label>
+            <label className="w-16 h-16 rounded-md border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 transition-colors" data-mk-foto-galeria="">
               <ImagePlus className="w-5 h-5 text-slate-400" />
-              <span className="text-[9px] text-slate-400 mt-0.5">Adicionar</span>
-              <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageSelect} />
+              <span className="text-[9px] text-slate-400 mt-0.5">Galeria</span>
+              <input type="file" accept="image/*" multiple className="hidden" aria-label="Escolher fotos da galeria" onChange={handleImageSelect} />
             </label>
           </div>
+          <VisualizadorDeFotos
+            fotos={miniaturas.map((m) => m.url)}
+            legendas={miniaturas.map((m) => (m.tipo === "guardada" ? ROTULO_FOTO_GUARDADA : m.tipo === "nova" ? "Nova (sobe ao salvar)" : null))}
+            indice={fotoAberta}
+            onMudar={setFotoAberta}
+            onFechar={() => setFotoAberta(null)}
+          />
           {pendingImageFiles.length > 0 && (
             <p className="text-[10px] text-emerald-700 pl-1">{pendingImageFiles.length} foto(s) nova(s) {isOffline ? '— serão enviadas ao sincronizar' : '— serão enviadas ao salvar'}</p>
           )}

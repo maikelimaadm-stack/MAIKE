@@ -50,6 +50,7 @@
  */
 
 import { aplicarExclusaoComRecalculo, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
+import { buscarRegistroPosteriorValendo, recusaRegistroPosterior } from '../estoqueFisico/movimentoPosterior.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import {
   AppError,
@@ -166,7 +167,8 @@ export const aceiteDeCombustivelQueVale = (clienteId, produtoId) => ({
  * unidade: o fator e a quantidade de estoque da linha editada (nunca entra no fingerprint nem na resposta).
  * @typedef {{ produto_id: string, local_estoque_id: string, quantidade?: string, observacao: string|null, vc_percentual?: string, jato?: number,
  *   lotes?: Array<{ estoque_lote_nota_id: string, quantidade: string }>, lotesDaLinhaAnterior?: Array<{ estoque_lote_nota_id: string, quantidade: string }>,
- *   unidade_lancamento?: string, quantidade_lancamento?: string, gravado?: { unidade: string, fator: any, quantidade_lancamento: string, quantidade: string } }} DadosDaLinha
+ *   unidade_lancamento?: string, quantidade_lancamento?: string, gravado?: { unidade: string, fator: any, quantidade_lancamento: string, quantidade: string },
+ *   mistura_id?: string, volume_aplicado?: string }} DadosDaLinha
  */
 
 /** MAIKE-ENTREGA2 (D-PROD-274) — o VC (%) da semente: texto decimal com até 2 casas, maior que 0 e até 100. */
@@ -460,6 +462,8 @@ const gravarLinha = async (tx, contexto, { clienteId, empresaId, atividade, apon
     ...(dados.vc_percentual ? { vc_percentual: dados.vc_percentual } : {}),
     // D-PROD-283: o número do jato (só na linha que o trouxe).
     ...(dados.jato ? { jato: dados.jato } : {}),
+    // D-PROD-323: a linha que sai de uma mistura no implemento (Passo 2) leva a mistura e o volume aplicado.
+    ...(dados.mistura_id ? { mistura_id: dados.mistura_id, volume_aplicado: dados.volume_aplicado } : {}),
     criado_por_usuario_id: auth.usuarioId ?? null,
   });
   await inserirFatias(
@@ -519,6 +523,7 @@ const traduzirErroDoEstorno = (erro, linhas) => {
  * mesma unidade efetiva, movimento original 'Ativa' e sem filho, fatias que
  * somam a quantidade. Os produtos têm de estar travados por quem chama (ou
  * são travados aqui, todos de uma vez). Números PROVISÓRIOS: quem chama numera.
+ * D-PROD-314: sem `recalcular` (a EDIÇÃO), registro posterior que ainda vale no depósito → 409, como na exclusão.
  * D-PROD-273 (fatia 4): com `recalcular` (o CANCELAMENTO da linha, do apontamento ou da atividade; nunca a edição),
  * se o produto teve outro movimento no depósito depois da linha, a exclusão recalcula o custo médio de tudo que veio
  * depois (`estoqueExclusaoRecalculo`: prova antes do estorno, recálculo e dependentes depois dele, mesma transação).
@@ -561,6 +566,23 @@ export const estornarLinhasProduto = async (tx, contexto, { empresaId, atividade
     if (original.status !== 'Ativa' || original.movimento_filho_id) throw atividadeEstornoBloqueado('movimento_estornado', base);
     const fatias = linha.consumos ?? [];
     if (!fatias.length || !somar(fatias.map((/** @type {any} */ f) => f.quantidade)).eq(dec(linha.quantidade))) throw atividadeEstornoBloqueado('fatias_inconsistentes', base);
+  }
+  // D-PROD-314 (escolha do proprietário, 2026-11-25): a EDIÇÃO também segue "só o último". Com registro posterior que
+  // ainda vale no depósito da linha, a edição é recusada (409), como a exclusão; antes, estornava pelo valor exato e
+  // relançava, sem recalcular o que veio depois.
+  if (!recalcular) {
+    const refs = new Map((await tx.movimentacaoEstoque.findMany({
+      where: { cliente_id: cli, id: { in: movimentoIds } }, select: { id: true, numero_movimentacao: true, createdAt: true },
+    })).map((m) => [m.id, m]));
+    for (const linha of linhas) {
+      const ref = refs.get(linha.movimentacao_estoque_id);
+      if (!ref) continue;
+      const valendo = await buscarRegistroPosteriorValendo(tx, cli, {
+        empresaId, produtoId: linha.produto_id, locais: [linha.local_estoque_id], ignorarIds: movimentoIds,
+        desde: { createdAt: ref.createdAt, numero: ref.numero_movimentacao },
+      });
+      if (valendo) throw recusaRegistroPosterior(valendo, { movimento_id: ref.id, linha_id: linha.id });
+    }
   }
   const planos = recalcular
     ? await planejarExclusaoComRecalculo(tx, cli, { empresaId, movimentos: linhas.map((l) => ({ id: l.movimentacao_estoque_id, produtoId: l.produto_id, localId: l.local_estoque_id })), estornoExatoSeInviavel: true })

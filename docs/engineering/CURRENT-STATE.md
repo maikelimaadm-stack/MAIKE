@@ -1,6 +1,6 @@
 # Estado Atual
 
-**Atualizado em:** 2026-11-25 (missão ativa D-PROD-311; antes D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
+**Atualizado em:** 2026-11-26 (missão ativa D-PROD-324; antes D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
 dados e SDK Base44 fora do runtime; Supabase `_prisma_migrations` **14/14** e **38**
 tabelas de app alinhadas ao Prisma — ver
 [`GAP-AUDIT-POS-BASE44-2026-10-27.md`](./GAP-AUDIT-POS-BASE44-2026-10-27.md) e
@@ -9,7 +9,88 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-11-25) — MAIKE-SO-O-ULTIMO: exclusão só do mais recente e revisão geral de lote, nutrição e depósito (D-PROD-311)
+## Missão ativa (2026-11-26) — MAIKE-TAREFAS-SEM-INTERNET: tarefas sem internet, com as fotos guardadas (D-PROD-324)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-324**: fotos de tarefa tiradas sem internet ficam no aparelho e sobem sozinhas quando a internet volta (depois da criação da tarefa, uma vez cada, juntando às fotos que a tarefa já tem); detalhes mostram "fotos aguardando envio"; resumo marca "aguardando envio" |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`TAREFAS-SEM-INTERNET-D324-REPORT.md`](./TAREFAS-SEM-INTERNET-D324-REPORT.md) |
+| Próximas | a escolher com o proprietário |
+
+## Missão anterior (2026-11-26) — MAIKE-TAREFAS-MAPA-RESUMO: aba Tarefas no mapa e resumo em cartões (D-PROD-321)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-321**: "Tarefas" na barra do mapa (só foco); cartão de baixo com abertas/atrasadas que abre a lista; "Nova tarefa" com a posição do celular (pasto e ponto); lista em cartões (casca v12) no lugar da grade; "Excluir" nos detalhes |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`TAREFAS-MAPA-RESUMO-D321-REPORT.md`](./TAREFAS-MAPA-RESUMO-D321-REPORT.md) |
+| Próximas | parte 3 (tarefas sem internet) |
+
+## Missão anterior (2026-11-26) — MAIKE-TAREFAS-LANCAMENTO-SIMPLES: lançamento de tarefa simples (D-PROD-320)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-320**: formulário da tarefa com Título (único obrigatório), Setor, Local, Tipo opcional, Responsável, Prioridade, Prazo, Descrição/observações; sem tipo, o servidor usa "SEM TIPO" (grupo GERAL); data do pedido e quem pediu automáticos |
+| Banco | sem migration |
+| Relatório | [`TAREFAS-LANCAMENTO-SIMPLES-D320-REPORT.md`](./TAREFAS-LANCAMENTO-SIMPLES-D320-REPORT.md) |
+| Próximas | parte 2 (aba Tarefas no mapa, resumo em cartões); parte 3 (tarefas sem internet); a Etapa 5 da sincronização (5b–5f) fica para depois, a pedido do proprietário |
+
+## Missão anterior (2026-11-26) — MAIKE-SINCRONIZACAO-ETAPA5A: id do aparelho na medição, na tarefa e no evento de suplementação (D-PROD-319)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-319**: `POST` da medição de forragem, da tarefa e do evento de suplementação aceitam o id do aparelho (repetir não duplica); a tarefa do mapa sem internet vai pela fila de cadastros; as tarefas presas no armazenamento antigo do aparelho voltam a subir |
+| Banco | sem migration |
+| Relatório | [`SINCRONIZACAO-ETAPA5A-D319-REPORT.md`](./SINCRONIZACAO-ETAPA5A-D319-REPORT.md) |
+| Próximas | 5b (desenhos do mapa com numeração), 5c (cadastros administrativos), 5d (incremental nas outras listas), 5e (versão nas outras entidades), 5f (limpeza dos recibos) |
+
+## Missão anterior (2026-11-26) — MAIKE-SINCRONIZACAO-ETAPA4: a tela nunca "pisca" (D-PROD-318)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-318**: o registro do aparelho casa com o do servidor pelo id (o confirmado há pouco aparece com o id real até a lista trazê-lo; nem buraco, nem em dobro); o saldo desconta o que já tentou subir só se a lista de lotes é de antes da 1ª tentativa (hora do pedido, no relógio do aparelho) |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`SINCRONIZACAO-ETAPA4-D318-REPORT.md`](./SINCRONIZACAO-ETAPA4-D318-REPORT.md) |
+| Próximas | Etapa 5 (limpeza dos recibos e as outras entidades) |
+
+## Missão anterior (2026-11-25) — MAIKE-SINCRONIZACAO-ETAPA3: versão do registro e quem alterou (D-PROD-316)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-316**: o PATCH do lote e do cocho aceita `versao_esperada` (o `updatedAt` visto); diferente → 409 `REGISTRO_VERSAO_CONFLITO` com quem e quando, nada gravado; a fila do aparelho guarda a versão da primeira edição e segura a seguinte após um conflito |
+| Banco | sem migration |
+| Relatório | [`SINCRONIZACAO-ETAPA3-D316-REPORT.md`](./SINCRONIZACAO-ETAPA3-D316-REPORT.md) |
+| Próximas | Etapa 4 (a tela nunca "pisca"); Etapa 5 (manutenção e as outras entidades) |
+
+## Missão anterior (2026-11-25) — MAIKE-SINCRONIZACAO-INDICES: índices da sincronização incremental (D-PROD-315)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-315**: 5 índices não-únicos, tenant primeiro: `(cliente_id, updatedAt, id)` em Lote, PontoSuplementacao, LEITURACOCHO e SuplementacaoEvento, e `(cliente_id, entidade, acao, createdAt, id)` em AuditLog |
+| Banco | migration EXPAND `20261126300000_sincronizacao_incremental_indices`; **aplicada em produção em 2026-11-25** (caminho B, GO do proprietário; pós-checagem 82/0, os 5 índices válidos) |
+| Relatório | [`MAIKE-SINCRONIZACAO-INDICES-REPORT.md`](./MAIKE-SINCRONIZACAO-INDICES-REPORT.md) · runbook [`MAIKE-SINCRONIZACAO-INDICES-RUNBOOK-RELEASE.md`](./MAIKE-SINCRONIZACAO-INDICES-RUNBOOK-RELEASE.md) |
+| Próximas | Etapa 3 da sincronização (versão por registro e quem alterou) |
+
+## Missão anterior (2026-11-25) — MAIKE-SO-O-ULTIMO-ESTOQUE: no depósito também só o último sai (D-PROD-314)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-314**: movimento de estoque só sai sem registro posterior que ainda vale no mesmo produto e depósito (transferência: origem e destino); 409 `ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR` diz qual excluir antes; substitui a "exclusão com recálculo" da D-PROD-273 (emenda constitucional nova); pares já excluídos saem da conta junto |
+| Banco | sem migration |
+| Relatório | [`SO-O-ULTIMO-ESTOQUE-D314-REPORT.md`](./SO-O-ULTIMO-ESTOQUE-D314-REPORT.md) |
+| Próximas | índices da sincronização incremental; Etapa 3 (a edição da linha da atividade já segue a regra, por escolha do proprietário) |
+
+## Missão anterior (2026-11-25) — MAIKE-UNIDADE-DIGITADA-HISTORICO: a unidade digitada na lista de movimentos e no histórico do depósito (D-PROD-313)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-313**: `GET /estoque/movimentos` (lista e detalhe) devolve a unidade digitada, a quantidade digitada e o fator; a grade mostra "− 75 kg (3 SC)", a janela "Digitado como"; o histórico do depósito no mapa e o que espera envio mostram "3 SC" |
+| Banco | sem migration (só leitura das colunas da D-PROD-310) |
+| Branch | `claude/unidade-digitada-historico` (PR em rascunho) |
+| Relatório | [`MAIKE-UNIDADE-DIGITADA-HISTORICO-REPORT.md`](./MAIKE-UNIDADE-DIGITADA-HISTORICO-REPORT.md) |
+
+## Missão anterior (2026-11-25) — MAIKE-SO-O-ULTIMO: exclusão só do mais recente e revisão geral de lote, nutrição e depósito (D-PROD-311)
 
 | Item | Estado |
 |---|---|
@@ -24,10 +105,10 @@ rollout pausado **D-PROD-41**)
 |---|---|
 | Decisão | **D-PROD-310**: emenda da Constituição **aprovada pelo proprietário** (2026-11-25) e aplicada; o cocho, as duas transferências (mapa e tela Estoque) e a linha de produto da atividade aceitam `unidade_lancamento` + `quantidade_lancamento`; o servidor converte pelo cadastro (o motor da compra do financeiro) e grava unidade, quantidade digitada e fator; editar/reenviar mantém o fator gravado; 422 `UNIDADE_LANCAMENTO_INVALIDA`; o abastecimento continua sem conversão |
 | Telas | seletor "Unidade" ao lado da quantidade e a conta "= 250 kg" embaixo; lotes na unidade de estoque; produto sem conversão: nada novo; 390 px |
-| Banco | migration EXPAND `20261126200000_unidade_convertida_lancamentos` (6 colunas anuláveis em `MovimentacaoEstoque` e `AtividadeApontamentoProduto`) — **NÃO aplicada em produção** (GO separado do proprietário) |
-| Branch | `claude/unidade-convertida-lancamentos` (PR em rascunho) |
+| Banco | migration EXPAND `20261126200000_unidade_convertida_lancamentos` (6 colunas anuláveis em `MovimentacaoEstoque` e `AtividadeApontamentoProduto`) — **aplicada em produção em 2026-11-25** (caminho B, GO do proprietário, antes do merge; runbook §7) |
+| Branch | `claude/unidade-convertida-lancamentos` (PR #396, mergeada) |
 | Relatório | [`MAIKE-UNIDADE-CONVERTIDA-LANCAMENTOS-REPORT.md`](./MAIKE-UNIDADE-CONVERTIDA-LANCAMENTOS-REPORT.md) · runbook [`MAIKE-UNIDADE-CONVERTIDA-LANCAMENTOS-RUNBOOK-RELEASE.md`](./MAIKE-UNIDADE-CONVERTIDA-LANCAMENTOS-RUNBOOK-RELEASE.md) |
-| Próximas | aplicar a migration (GO); mostrar a unidade digitada na lista de movimentos e no histórico do depósito |
+| Próximas | mostrar a unidade digitada na lista de movimentos e no histórico do depósito: feito na D-PROD-313 |
 
 ## Missão anterior (2026-11-25) — MAIKE-SINCRONIZACAO-ETAPA2: só o que mudou (D-PROD-309)
 
