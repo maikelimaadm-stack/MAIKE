@@ -12,12 +12,14 @@ Este documento é um índice dos arquivos reais do sistema. As tabelas indicam *
 | Desenho do depósito | `src/assets/icones/deposito-sal.js` → `MODELO`, `CORPO`, `desenhoAjustado` |
 | Bolinha branca e ponteira de cocho/depósito | `cocho-descoberto.js` → `envolverMarcadorSvg` |
 | Tamanho dos bois no mapa | `src/assets/icones/lotes/quadradinho.js` → `LARGURA_MARCADOR_PX` (44) |
-| Tamanho dos cochos, depósitos e tarefas no mapa | `src/components/mapa/useMapRenderer.jsx` → `baseSize` nas funções `syncPontosSuplementacao`, `syncTarefas` |
+| Tamanho dos cochos, depósitos, pontos e tarefas no mapa | `src/lib/maplibre/pontosNoMapa.js` → `TAMANHO_SUPL_PX` (36), `TAMANHO_PONTO_PX` (40), `TAMANHO_TAREFA_PX` (40); sem figura, `RAIO_CIRCULO_PX` (D-PROD-353: desenhados pelo próprio mapa) |
+| Selo "?"/"!" e farol do cocho; indicador da tarefa | `src/lib/maplibre/pontosNoMapa.js` → `SELO_SUPL`, `CORES_SELO_SUPLEMENTACAO`, `FAROL_SUPL`, `INDICADOR_TAREFA` (pintados na imagem por `desenharImagemPonto`) |
 | Número de cabeças: tamanho da letra | `src/lib/maplibre/contagemLote.js` → `FONTE_CONTAGEM_PX` |
-| Número de cabeças: posição e cor | Altura: centro da faixa reservada à contagem, `CONTAGEM_TOPO_PCT` (`src/assets/icones/lotes/index.js`, calculado de `CARD_FRAC` e `FAIXA_CONTAGEM`). Cor e centro na horizontal: o `badge` em `syncLotes` (`left:50%`, `color:#6b7280`) |
-| Avisos dos bois no canto superior direito | `useMapRenderer.jsx` → `ind.style.cssText` em `syncLotes` |
-| Nomes dos pastos e hectares: tamanho | `src/lib/maplibre/mapaGeralRender.js` → `fontesRotuloPorZoom` |
-| Nomes dos pastos: aparência e posição | `useMapRenderer.jsx` → `syncLabels` e atualização dos rótulos |
+| Número de cabeças: posição e cor | Altura: centro da faixa reservada à contagem, `CONTAGEM_TOPO_PCT` (`src/assets/icones/lotes/index.js`, calculado de `CARD_FRAC` e `FAIXA_CONTAGEM`). Cor (`#6b7280`), halo e centro na horizontal: `desenharImagemLote` em `src/lib/maplibre/lotesNoMapa.js` (a contagem é escrita na imagem do lote, D-PROD-349) |
+| Avisos dos bois no canto superior direito | `src/lib/maplibre/lotesNoMapa.js` → `desenharImagemIdent`, `DIAMETRO_IDENT_PX`, `DESLOC_IDENT_PX`; piscar: `PISCAR_MS`, `OPACIDADE_PISCAR` |
+| Nomes dos pastos e hectares: tamanho | `src/lib/maplibre/nomesNoMapa.js` → `fontesRotuloPorZoom` (letra 10 → 12 px por zoom) e `escalaRotulo` (encaixe no pasto, mínimo 60%); viram o `icon-size` da camada (`tamanhosPorZoom`, `expressaoTamanhoNome`) — D-PROD-354: desenhados pelo próprio mapa |
+| Nomes dos pastos: letra, cores e posição | `src/lib/maplibre/nomesNoMapa.js` → `FAMILIA_NOME`, `COR_NOME`, `OPACIDADE_HA`, `COR_EXTRA`, `ALTURA_LINHA`, `estiloDaLinha`, `desenharImagemNome`; com lote, `DESLOC_NOME_COM_LOTE_PX` ([0, 10]); camadas em `camadasNomes` |
+| Nomes dos pastos: nível (nome + ha, só o nome, sigla) | `useMapRenderer.jsx` → `arrumarNomes` (com `escolherModoRotulos` e `siglaDaArea` de `mapaGeralRender.js`) |
 | Cores e linhas das áreas/cercas | `src/lib/maplibre/estiloAreas.js` e funções `paint*` em `mapaGeralRender.js` |
 | Posição da barra do topo, dos botões e do resumo do mapa | `src/styles/mapa-geral.css` → `.mk-mapa-barra` (barra ⚙ · Lotes · Pastos · Tarefas), `.mk-mapa-dir`, `.mk-mapa-resumo` |
 | Estilo final dos botões e painéis | `src/styles/mk-mapa-superficie.css` (sobrescreve parte dos estilos anteriores) |
@@ -62,7 +64,7 @@ Quem escolhe a imagem no mapa: `src/lib/maplibre/mapaGeralRender.js`:
 
 - `resolverIconeLote`: não lê mais o cadastro. Chama a cascata do código (`resolverFiguraDoPasto`, em `src/assets/icones/lotes/index.js`) e sempre devolve um desenho.
 - `resolverIconePonto`: usa o vínculo do ponto com a configuração ou sua categoria/tipo.
-- `resolverIconeTarefa`: procura `Prioridade Tarefa` e usa `CORES_PRIORIDADE` para a cor de fallback.
+- `resolverIconeTarefa`: mantém o upload de `Prioridade Tarefa` quando cadastrado; sem upload, usa os quatro SVGs locais de `src/assets/icones/tarefas.js`. O gerenciador oferece **Usar modelo de tarefa SVG** para trocar um upload antigo pelo desenho padrão.
 - `resolverIconeSuplementacao`: cochos e depósitos usam os SVGs dinâmicos embutidos. Enviar outro ícone pelo gerenciador não substitui essa geometria dinâmica.
 
 O serviço desse cadastro é `src/services/configuracaoIconeService.js`.
@@ -81,20 +83,21 @@ As imagens publicadas são assets com URLs versionadas. Para trocar a imagem ofi
 
 ## 3. Tamanhos e posições dos marcadores
 
-Arquivo: `src/components/mapa/useMapRenderer.jsx`.
+Arquivo: `src/components/mapa/useMapRenderer.jsx`; os lotes (desenhados pelo próprio mapa desde a D-PROD-349), em `src/lib/maplibre/lotesNoMapa.js`; cochos, depósitos, pontos de referência e tarefas (desenhados pelo próprio mapa desde a D-PROD-353), em `src/lib/maplibre/pontosNoMapa.js`; os nomes dos pastos (desenhados pelo próprio mapa desde a D-PROD-354), em `src/lib/maplibre/nomesNoMapa.js`.
 
 | Elemento | Referência no código |
 | --- | --- |
-| Gado/lotes | `LARGURA_MARCADOR_PX` (44), em `src/assets/icones/lotes/quadradinho.js`, usado por `syncLotes` |
-| Cochos e depósitos | `baseSize` de 36, em `syncPontosSuplementacao` |
-| Pontos de referência | `baseSize: 40`, em `syncPontos` |
-| Tarefas | `baseSize: 28`, em `syncTarefas` |
-| Deslocamento do gado em relação ao ponto | `OFFSET_LOTE_PX = [0, -26]` |
-| Contagem dentro do ícone do gado | `left:50%`, `top: CONTAGEM_TOPO_PCT%` (centro da faixa reservada, ≈ 73,46%), com `translate(-50%,-50%)` |
-| Avisos no alto à direita do gado | `left:calc(50% + 22px)`, `top:calc(50% - 24px)` |
-| Selo neutro/excesso de suplementação | Função `aplicarTextoESeloSuplementacao` e seu `style.cssText` |
+| Gado/lotes | `LARGURA_MARCADOR_PX` (44), em `src/assets/icones/lotes/quadradinho.js`, usado por `desenharImagemLote` (`lotesNoMapa.js`) |
+| Cochos e depósitos | `TAMANHO_SUPL_PX` (36), em `pontosNoMapa.js` (usado por `syncPontosSuplementacao`) |
+| Pontos de referência | `TAMANHO_PONTO_PX` (40), em `pontosNoMapa.js` (usado por `syncPontos`) |
+| Tarefas | `TAMANHO_TAREFA_PX` (40), em `pontosNoMapa.js` (usado por `syncTarefas`); indicador de 22 px (`INDICADOR_TAREFA`) independente do desenho |
+| Ordem entre eles | `ORDEM_CLICAVEIS` em `pontosNoMapa.js` e `ensureMgLayers` em `mapaGeralRender.js`: cocho < ponto < lote < tarefa (Urgente por cima pelo `symbol-sort-key`) < nomes dos pastos (D-PROD-354, sem clique) |
+| Deslocamento do gado em relação ao ponto | `OFFSET_LOTE_PX = [0, -26]`; com o nome do pasto embaixo, `OFFSET_LOTE_COM_NOME_PX = [0, -14]` (`lotesNoMapa.js`, `icon-offset` da camada `mg-lotes`) |
+| Contagem dentro do ícone do gado | no meio da largura, a `CONTAGEM_TOPO_PCT` da altura (centro da faixa reservada, ≈ 73,46%), escrita no canvas em `desenharImagemLote` |
+| Avisos no alto à direita do gado | `DESLOC_IDENT_PX = [22, -24]` a partir do centro do ícone (camada `mg-lotes-ident`) |
+| Selo neutro/excesso de suplementação | `SELO_SUPL` e `CORES_SELO_SUPLEMENTACAO` em `pontosNoMapa.js`; farol: `FAROL_SUPL` |
 
-Altere o tamanho tanto na criação quanto na atualização do marcador quando houver duas chamadas. A função `iconeSemAchatar` em `mapaGeralRender.js` preserva a proporção: `baseSize` é o tamanho de referência, não uma ordem para esticar a imagem em um quadrado.
+Os pontos são imagens no cache: a chave inclui o tamanho, então mudar a constante gera imagens novas sozinho. A função `iconeSemAchatar` em `mapaGeralRender.js` preserva a proporção: `baseSize` é o tamanho de referência, não uma ordem para esticar a imagem em um quadrado.
 
 `left` positivo move para a direita; `top` positivo move para baixo. Em um offset `[x, y]`, `y` negativo sobe. Ao mudar a posição dos avisos ou do número de cabeças, confira ícones de proporções diferentes e números como 9, 120 e 5.000.
 
@@ -107,10 +110,10 @@ O gado tem moldura própria: o "quadradinho" branco com ponteira, em `src/assets
 ## 4. Letras, nomes e números
 
 - Cabeças: `FONTE_CONTAGEM_PX = 9.5` em `src/lib/maplibre/contagemLote.js`. A formatação dos milhares também está nesse arquivo.
-- Cor, peso, família e sombra da contagem: `badge.style.cssText` em `syncLotes`.
-- Tamanho de nomes/hectares por zoom: `fontesRotuloPorZoom` em `mapaGeralRender.js`. O código interpola o tamanho conforme o zoom; os hectares ficam menores.
-- Cor, sombra e família dos rótulos de áreas: criação dos elementos em `useMapRenderer.jsx`.
-- Organização/escala dos rótulos: `escalaRotulo` e regras de espaço disponível em `mapaGeralRender.js`/`useMapRenderer.jsx`.
+- Cor, peso, família e halo da contagem: `desenharImagemLote` em `src/lib/maplibre/lotesNoMapa.js` (não há `text-field` do mapa: o estilo sem internet não tem fonte de letras).
+- Tamanho de nomes/hectares por zoom: `fontesRotuloPorZoom` em `nomesNoMapa.js` (também exportada por `mapaGeralRender.js`). A imagem do nome é desenhada em 12 px; o mapa reduz pelo `icon-size` (paradas `s8`…`s22` de cada pasto na fonte `mg-nomes`); os hectares ficam 1 px menores.
+- Cor, peso e família dos nomes das áreas (sem sombra): `estiloDaLinha` e `desenharImagemNome` em `nomesNoMapa.js` (não há `text-field`: o estilo sem internet não tem fonte de letras; a Inter é esperada com `document.fonts.load`, sem ela Arial).
+- Organização/escala dos nomes: `escalaRotulo` (encaixe no pasto) em `nomesNoMapa.js`; nível único para todos em `arrumarNomes` (`useMapRenderer.jsx`) com `escolherModoRotulos` (`mapaGeralRender.js`).
 - Texto do painel de detalhes: `src/styles/mk-mapa-superficie.css` e classes `.mk-map-details`; os componentes `DetalhesLote.jsx`, `DetalhesPontoSuplementacao.jsx` e `DetalhesDepositoSuplementacao.jsx` organizam o conteúdo.
 - Fonte do sistema: `index.html`, `src/index.css` e os estilos compartilhados do motor. Os marcadores DOM podem declarar sua própria `font-family`, como Inter/Arial; mudar a fonte global não necessariamente muda esses marcadores.
 
@@ -174,3 +177,21 @@ Confira: números grandes no gado, mistura de categorias, zoom alto/baixo, área
 Guia específico do cocho/depósito: [src/assets/icones/README.md](../../src/assets/icones/README.md).
 
 Guia específico do ícone do lote: [src/assets/icones/lotes/README.md](../../src/assets/icones/lotes/README.md).
+
+
+## Marcadores de tarefas por prioridade e prazo
+
+- `src/lib/tarefas/prioridade.js`: nomes e cores compartilhados por formulário, detalhes, resumo e mapa.
+  **Baixa** (cinza, um sinal), **Média** (azul, dois sinais), **Alta** (âmbar, três sinais) e **Urgente**
+  (vermelho, exclamação). O nome legado **Normal** vira **Média**; Urgente não vira Alta.
+- `src/assets/icones/tarefas.js`: moldura quadrada arredondada com ponteira e fundo branco, SVG nativo.
+  São só quatro URLs locais em cache. Não dependem de upload, API ou imagem externa.
+- `src/lib/tarefas/marcador.js`: selo separado do ícone (inclusive quando o desenho é um upload).
+  Dias até o prazo; no dia, `0d`; depois dele, dias de atraso. Acima de 99, `99+` e o valor completo na descrição.
+  Pendente: cinza; em andamento: azul; atrasada: vermelho. Sem prazo: `…` ou `▶`, respectivamente.
+  Encerradas: `✓` verde ou `×` cinza, sem contador de atraso. O filtro do mapa continua mostrando só abertas.
+- O dia vem do `useDiaCivil` da fazenda. A virada do dia, mudança de prazo ou status atualiza o selo no mesmo
+  marcador; título/`aria-label` informam prioridade, andamento e prazo completo. O toque abre os detalhes.
+- Tanto o mapa geral quanto o seletor de localização usam o mesmo resolver e o mesmo indicador.
+- Backend: `backend/src/modules/lancamentosTarefa/lancamentoTarefaService.js` aceita Urgente no contrato HTTP.
+  A coluna já é texto de 32 caracteres: não há migration nem alteração de registros existentes.

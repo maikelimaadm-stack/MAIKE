@@ -1,25 +1,22 @@
-import React, { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import React from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Sprout } from "lucide-react";
 import { IconeCulturaForragem } from "@/components/mapa/IconesManejo";
 import { B1MenuAcoesDaLinha } from "@/components/cadastro/base1/B1AcoesDaLinha";
-import JanelaRegistroDeCampo from "@/components/lancamento-atividades/RegistroDeCampo";
 import { VerCustoContext, useVerCusto } from "@/components/lancamento-atividades/VerCusto";
 import { Cartao, Celula, Chip, Grade, Linha, SecaoDetalhe, Vazio } from "@/components/mapa/detalhes-lote/blocos";
 import { useAcoesTelaAtividades, useEmpresaRealSelecionadaId, useFusoDaFazenda } from "@/hooks/useLancamentoAtividadesSessao";
 import { podeVerCusto } from "@/lib/verCustoRegras";
-import { RAIZ_CONSULTAS_ATIVIDADES } from "@/lib/atividadeApontamentoRegras";
 import { iconeDoTipoAtividade } from "@/lib/iconesTipoAtividade";
 import { formatarMoedaAtividade } from "@/lib/atividadeLinhasRegras";
 import { formatarDiaAtividade } from "@/lib/lancamentoAtividadesRegras";
 import { QUERY_ATIVIDADES_DA_AREA, rotuloDoMesCurto } from "@/lib/registroDeCampoRegras";
 import { STATUS_AREA } from "@/lib/atividadeAreasRegras";
+import { chaveApontamentos, itensDaLista } from "@/lib/atividadeApontamentoRegras";
+import { frentesDosApontamentos, resumoDasFrentes, textoDasMaquinasEmCampo } from "@/lib/aberturaServicoRegras";
 import { textoDaReformaNaArea } from "@/lib/reformaRegras";
-import { definirFazendaDaTela, obterResumoDaArea } from "@/services/lancamentoAtividadesService";
-import DiarioDaMaquina from "@/components/lancamento-atividades/DiarioDaMaquina";
-import { notifyWarning } from "@/lib/maikeNotify";
-import { mensagemDeErroAtividade } from "@/lib/lancamentoAtividadesRegras";
-import { lerAtividadeParaAcoes, useAcoesDaAtividadeDaArea } from "./AcoesDaAtividadeDaArea";
+import { definirFazendaDaTela, listarApontamentos, obterResumoDaArea } from "@/services/lancamentoAtividadesService";
+import { useAcoesDaAtividadeDaArea } from "./AcoesDaAtividadeDaArea";
 
 import "@/styles/mk-dp-detalhes-v13.css";
 import "@/styles/mk-dp-area-v13.css";
@@ -35,8 +32,8 @@ import "@/styles/mk-dp-area-v13.css";
  * "Em reforma desde 10/09" (o início previsto; ainda no futuro, "Reforma prevista para 10/09") e o nome dela embaixo.
  *
  * MAIKE-MAPA-ATIVIDADE-ACOES (D-PROD-278): com permissão de lançar ou de concluir, a linha da atividade é tocável e abre o
- * menu das ações rápidas (o do ⚡ da lista: janela presa à linha no computador, folha de baixo no celular) — "+ Lançar
- * dia", "Só máquina / mão de obra / insumo / serviço de terceiro" (presos nesta área) e "Concluir"
+ * menu das ações rápidas (o do ⚡ da lista: janela presa à linha no computador, folha de baixo no celular) — "+ Lançamento"
+ * (o Diário das atividades do pasto, já na atividade), "Só máquina / mão de obra / serviço de terceiro" (presos nesta área) e "Concluir"
  * (`AcoesDaAtividadeDaArea`). Sem permissão, a linha fica como era (só leitura).
  *
  * MAIKE-AREA-V13 (D-PROD-289): a mesma aba agora serve três seções (`secao`), cada uma com um assunto só, no visual v13
@@ -82,6 +79,18 @@ const subDaAtividade = (a) => {
 };
 
 /**
+ * D-PROD-348 (item 2): o `subDaAtividade` e, com frente aberta, "N máquinas em campo" (o mesmo texto do cartão da atividade
+ * no Diário). `frentes` nulo (lendo ou com erro) ou sem frente aberta → só o texto de antes.
+ * @param {any} a uma atividade do resumo
+ * @param {any[] | null} frentes as frentes lidas da atividade (`frentesDosApontamentos`), ou nulo
+ */
+const subDaAtividadeComMaquinas = (a, frentes) => {
+  const abertas = frentes ? resumoDasFrentes(frentes).abertas : 0;
+  const base = subDaAtividade(a);
+  return abertas > 0 ? `${base} · ${textoDasMaquinasEmCampo(abertas)}` : base;
+};
+
+/**
  * @param {{ area: any, setorNome?: string, ocupada?: boolean | null, verAtividades: boolean, tipos?: any[], secao?: "detalhes" | "manejos" | "custos", onIrAba?: (aba: string) => void }} props
  *   `tipos`: as operações ativas (as que os Detalhes da área já leem), para as ações da atividade.
  */
@@ -100,14 +109,6 @@ export default function AbaDetalhesDaArea(props) {
 function ConteudoAbaDetalhesDaArea({ area, ocupada = null, verAtividades, tipos = [], secao = "detalhes", onIrAba }) {
   const empresaId = useEmpresaRealSelecionadaId();
   const verCusto = useVerCusto();
-  const queryClient = useQueryClient();
-  const acoesTela = useAcoesTelaAtividades();
-  const { fusoOk } = useFusoDaFazenda(empresaId);
-  // "Iniciar atividade": a Nova realização com ESTE pasto já escolhido (a mesma janela do "Registrar" dos Detalhes).
-  const [iniciando, setIniciando] = useState(false);
-  const [abrindoDiario, setAbrindoDiario] = useState(false);
-  const [diarioAberto, setDiarioAberto] = useState(/** @type {{ atividade: any, chave: number } | null} */ (null));
-  const podeIniciar = Boolean(empresaId) && fusoOk && acoesTela.lancarApontamento === true;
   definirFazendaDaTela(empresaId);
   const resumo = useQuery({
     queryKey: [QUERY_ATIVIDADES_DA_AREA, "resumo", empresaId, area.id],
@@ -116,6 +117,24 @@ function ConteudoAbaDetalhesDaArea({ area, ocupada = null, verAtividades, tipos 
     staleTime: 15 * 1000,
   });
   const atividades = resumo.data?.atividades ?? [];
+  // D-PROD-348 (item 2): as máquinas em campo de cada atividade EM ANDAMENTO (a linha diz "N máquinas em campo"). Lê os
+  // apontamentos com a MESMA chave e o MESMO serviço do Diário das atividades (sem chamada a mais, o cache é o mesmo).
+  // Lendo ou com erro, a linha fica como era (`frentesPorAtividade` não tem a atividade → sem trecho).
+  const emAndamentoLista = atividades.filter((a) => a.area_status !== STATUS_AREA.CONCLUIDA && a.area_status !== STATUS_AREA.PLANEJADA);
+  const frentesLidas = useQueries({
+    queries: emAndamentoLista.map((a) => ({
+      queryKey: chaveApontamentos(empresaId, String(a.atividade_id)),
+      queryFn: () => listarApontamentos(String(a.atividade_id)),
+      enabled: Boolean(empresaId && verAtividades && a.atividade_id),
+      staleTime: 15 * 1000,
+    })),
+  });
+  /** @type {Map<string, any[]>} */
+  const frentesPorAtividade = new Map();
+  emAndamentoLista.forEach((a, i) => {
+    const consulta = frentesLidas[i];
+    if (consulta?.isSuccess) frentesPorAtividade.set(String(a.atividade_id), frentesDosApontamentos(itensDaLista(consulta.data)));
+  });
   const custos = resumo.data?.custos ?? null;
   const mes = rotuloDoMesCurto(resumo.data?.mes);
   const cultura = texto(area.tipo_cultura) !== "Infraestrutura" ? texto(area.cultura?.nome || area.tipo_pastagem) : "";
@@ -135,7 +154,7 @@ function ConteudoAbaDetalhesDaArea({ area, ocupada = null, verAtividades, tipos 
           textoAutomatico: true,
           icone: iconeDoTipoAtividade({ nome_tipo: a.tipo_atividade_nome }),
           rotulo: a.nome,
-          sub: subDaAtividade(a),
+          sub: subDaAtividadeComMaquinas(a, frentesPorAtividade.get(String(a.atividade_id)) ?? null),
           valor: <Chip tom={s.tom}>{s.rotulo}</Chip>,
         };
         const grupos = acoesDaAtividade.gruposDe(a);
@@ -178,66 +197,12 @@ function ConteudoAbaDetalhesDaArea({ area, ocupada = null, verAtividades, tipos 
     <Vazio icone={Sprout}>Nenhuma atividade nesta área agora.</Vazio>
   );
 
-  // Diário da máquina (D-PROD-314): com uma atividade EM ANDAMENTO nesta área, abre o diário dela (só com permissão de lançar).
-  const atividadeEmAndamento = atividades.find((a) => a.area_status === STATUS_AREA.EM_ANDAMENTO) ?? null;
-  const podeDiario = Boolean(empresaId) && fusoOk && acoesTela.lancarApontamento === true && Boolean(atividadeEmAndamento);
-  const abrirDiario = async () => {
-    if (abrindoDiario || !atividadeEmAndamento) return;
-    setAbrindoDiario(true);
-    try {
-      const atividade = await lerAtividadeParaAcoes(String(atividadeEmAndamento.atividade_id), String(area.id));
-      setDiarioAberto({ atividade, chave: Date.now() });
-    } catch (erro) {
-      notifyWarning("Não foi possível abrir o diário", mensagemDeErroAtividade(erro, "Confira a conexão e tente de novo."));
-    } finally {
-      setAbrindoDiario(false);
-    }
-  };
-  const janelaDiario = diarioAberto ? (
-    <DiarioDaMaquina
-      key={`diario-${diarioAberto.chave}`}
-      atividade={diarioAberto.atividade}
-      areaId={String(area.id)}
-      areaNome={area?.nome ?? ""}
-      tipos={tipos}
-      onFechar={() => setDiarioAberto(null)}
-      onGravou={() => {
-        void queryClient.invalidateQueries({ queryKey: [QUERY_ATIVIDADES_DA_AREA] });
-        void queryClient.invalidateQueries({ queryKey: [RAIZ_CONSULTAS_ATIVIDADES] });
-      }}
-    />
-  ) : null;
-
-  const janelaIniciar = iniciando ? (
-    <JanelaRegistroDeCampo
-      key="iniciar-atividade"
-      tipos={tipos}
-      area={area}
-      onGravou={() => {
-        void queryClient.invalidateQueries({ queryKey: [QUERY_ATIVIDADES_DA_AREA] });
-        void queryClient.invalidateQueries({ queryKey: [RAIZ_CONSULTAS_ATIVIDADES] });
-      }}
-      onFechar={() => setIniciando(false)}
-    />
-  ) : null;
-
+  // D-PROD-341: o diário das atividades (a pílula "Manejos" do rodapé e a ação de linha) é o DiarioDoPasto; não há botão aqui.
   if (secao === "manejos") {
     return (
       <div className="mk-dp-area-organizada mk-dp-d13">
-        {pronto && podeIniciar ? (
-          <button type="button" className="tb-btn tb-btn-green" data-testid="area-iniciar-atividade" onClick={() => setIniciando(true)}>
-            Iniciar atividade
-          </button>
-        ) : null}
-        {pronto && podeDiario ? (
-          <button type="button" className="tb-btn" data-testid="area-diario-maquina" onClick={() => void abrirDiario()} disabled={abrindoDiario}>
-            Diário da máquina
-          </button>
-        ) : null}
         {pronto ? <SecaoDetalhe titulo="Em andamento e planejado">{listaDeAtividades}</SecaoDetalhe> : null}
         {acoesDaAtividade.janelas}
-        {janelaIniciar}
-        {janelaDiario}
       </div>
     );
   }

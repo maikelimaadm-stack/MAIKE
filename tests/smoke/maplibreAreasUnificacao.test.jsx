@@ -149,7 +149,10 @@ describe("V — visualização das áreas cadastradas", () => {
     const c = centroideArea(area("a"));
     expect(c.lat).toBeCloseTo(-0.005, 9);
     expect(c.lng).toBeCloseTo(0.005, 9);
-    expect(readFileSync("src/components/mapa/useMapRenderer.jsx", "utf8")).toMatch(/offset: OFFSET_LOTE_PX/);
+    // D-PROD-349: o lote é desenhado pelo mapa; o deslocamento em px é o `icon-offset` da camada.
+    const lotesNoMapa = readFileSync("src/lib/maplibre/lotesNoMapa.js", "utf8");
+    expect(lotesNoMapa).toMatch(/export const OFFSET_LOTE_PX = \/\*\* @type \{\[number, number\]\} \*\/ \(\[0, -26\]\);/);
+    expect(lotesNoMapa).toMatch(/\["literal", soma\(OFFSET_LOTE_PX, desloc\)\]/);
     // Sem ConfiguracaoIcone: sempre há figura, a data URL do SVG montado no código.
     const dataSvg = /^data:image\/svg\+xml;base64,/;
     const semCategoria = resolverIconeLote([{ categoria: "boi" }]);
@@ -460,8 +463,8 @@ vi.mock("@/lib/maplibre/lifecycle.js", async (orig) => {
     getElement() {
       return this.el;
     }
-    setDraggable(v) {
-      this.draggable = v;
+    setOffset(o) {
+      this.offset = o;
       return this;
     }
     on(ev, fn) {
@@ -512,10 +515,16 @@ describe("V03 — renderer MapLibre preserva o contrato do Mapa Geral", () => {
       getCanvas: () => ({ style: {} }),
       setFeatureState: vi.fn(),
       queryRenderedFeatures: () => [],
+      project: () => ({ x: 0, y: 0 }),
+      unproject: ([x, y]) => ({ lng: x, lat: y }),
+      addImage: vi.fn(),
+      hasImage: () => false,
     };
   };
 
   it("áreas/rótulos/lotes/pontos/tarefas/usuário; clique e arrasto; clearAll limpa tudo", async () => {
+    const { instalarCanvasFalso } = await import("./helpers/canvasLotesFalso.js");
+    instalarCanvasFalso();
     marcadores.length = 0;
     const { default: useMapRenderer } = await import("@/components/mapa/useMapRenderer.jsx");
     const map = mkMap();
@@ -529,13 +538,20 @@ describe("V03 — renderer MapLibre preserva o contrato do Mapa Geral", () => {
     clickArea({ features: [{ properties: { id: "a1" } }], lngLat: { lat: 0, lng: 0 } });
     expect(onArea).toHaveBeenCalledWith(expect.objectContaining({ id: "a1" }), { lat: 0, lng: 0 });
 
+    // D-PROD-354: os nomes são desenhados pelo mapa (fonte mg-nomes); nenhum elemento HTML, texto só pintado no canvas
     r.syncLabels([area("a1"), area("a2", { nome: '<img src=x onerror="window.__x=1">' })], true, (a) => (a.id === "a1" ? "Ocupado 3d" : null), true);
-    const labels = map.container.querySelectorAll(".mg-area-label");
-    expect(labels).toHaveLength(2);
-    expect(labels[0].textContent).toContain("Área a1");
-    expect(labels[0].textContent).toContain("ha 12,50");
-    expect(labels[0].textContent).toContain("Ocupado 3d");
-    expect(labels[1].querySelector("img")).toBeNull();
+    for (let i = 0; i < 3; i += 1) {
+      await new Promise((res) => requestAnimationFrame(() => res(undefined)));
+      for (let j = 0; j < 8; j += 1) await new Promise((res) => setTimeout(res, 0));
+    }
+    expect(map.container.querySelector(".mg-area-label")).toBeNull();
+    const nomes = map.data.get("mg-nomes").features;
+    expect(nomes).toHaveLength(2);
+    // o mapa falso põe tudo no mesmo ponto (área sem tamanho na tela): o nível é a sigla, igual para os dois
+    expect(nomes[0].properties).toMatchObject({ id: "a1", nome: "Área a1", nivel: "sigla" });
+    expect(nomes[1].properties.nivel).toBe("sigla");
+    expect(nomes[1].properties.nome).toBe('<img src=x onerror="window.__x=1">');
+    expect(map.container.querySelector("img")).toBeNull();
     expect(/** @type {any} */ (window).__x).toBeUndefined();
 
     const onLotes = vi.fn();
@@ -545,38 +561,58 @@ describe("V03 — renderer MapLibre preserva o contrato do Mapa Geral", () => {
       { id: "l2", area_atual_id: "a1", quantidade_cabecas: 12, categoria: "BOI" },
     ];
     // 4º argumento: as Categorias de Manejo (D-PROD-191); vazio, o ícone sai mesmo assim.
-    r.syncLotes(lotes, [area("a1")], true, [], onLotes, onDrag, true, false);
-    const loteMarker = marcadores.find((m) => m.el.querySelector(".mg-lote-count"));
-    expect(loteMarker.el.querySelector("img").getAttribute("src")).toMatch(/^data:image\/svg\+xml;base64,/);
-    expect(loteMarker.el.querySelector(".mg-lote-count").textContent).toBe("42");
-    expect(loteMarker.el.querySelector(".mg-lote-ident").textContent).toBe("AB");
-    expect(loteMarker.opts.draggable).toBe(true);
-    loteMarker.el.click();
+    // D-PROD-349: o lote é um ponto na fonte `mg-lotes`, desenhado pela camada symbol (nenhum marcador HTML).
+    await r.syncLotes(lotes, [area("a1")], true, [], onLotes, onDrag, true, false);
+    expect(marcadores.find((m) => m.el.querySelector(".mg-lote-count"))).toBeUndefined();
+    const [loteF] = map.data.get("mg-lotes").features;
+    expect(loteF.properties).toMatchObject({ areaId: "a1", contagem: "42", ident: "mg-lote-ident|#f00|AB" });
+    const naCamada = (ev) => map.handlers.find((h) => h[0] === ev && h[1] === "mg-lotes")[2];
+    naCamada("click")({ features: [{ properties: { areaId: "a1" } }] });
     expect(onLotes).toHaveBeenCalledWith(lotes);
-    loteMarker.handlers.dragstart();
-    loteMarker.ll = { lat: -0.5, lng: 0.5 };
-    loteMarker.handlers.dragend();
-    expect(onDrag).toHaveBeenCalledWith({ lat: -0.5, lng: 0.5 }, lotes, "a1", [area("a1")]);
+    naCamada("mousedown")({ type: "mousedown", point: { x: 0, y: 0 }, features: [{ properties: { areaId: "a1" } }], preventDefault: vi.fn() });
+    const doMapa = (ev) => map.handlers.find((h) => h[0] === ev && typeof h[1] === "function")[1];
+    doMapa("mousemove")({ point: { x: 10, y: -5 } });
+    doMapa("mouseup")({ point: { x: 10, y: -5 } });
+    expect(onDrag).toHaveBeenCalledWith({ lat: -5, lng: 10 }, lotes, "a1", [area("a1")]);
 
+    // D-PROD-353: cocho, ponto e tarefa desenhados pelo mapa (fontes mg-supl/mg-pontos/mg-tarefas), clique pela camada.
+    const naCamadaDe = (camada, ev) => map.handlers.find((h) => h[0] === ev && h[1] === camada)[2];
     const onSupl = vi.fn();
-    r.syncPontosSuplementacao([{ id: "c1", nome_ponto: "Cocho", coordenadas: { lat: 0, lng: 0 } }], true, [], onSupl);
-    const cocho = marcadores.find((m) => m.el.title === "Cocho");
-    expect(cocho).toBeTruthy();
-    cocho.el.click();
-    expect(onSupl).toHaveBeenCalled();
+    await r.syncPontosSuplementacao([{ id: "c1", nome_ponto: "Cocho", coordenadas: { lat: 0, lng: 0 } }], true, [], onSupl);
+    const [cochoF] = map.data.get("mg-supl").features;
+    expect(cochoF.properties).toMatchObject({ id: "c1", titulo: "Cocho" });
+    expect(marcadores.find((m) => m.el.title === "Cocho")).toBeUndefined(); // nenhum marcador HTML
+    naCamadaDe("mg-supl", "click")({ point: { x: 0, y: 0 }, features: [{ properties: { id: "c1" } }] });
+    expect(onSupl).toHaveBeenCalledWith(expect.objectContaining({ id: "c1" }));
 
-    r.syncTarefas([{ id: "t1", titulo: "Cerca", prioridade: "Urgente", area_id: "a1" }], [area("a1")], [], vi.fn());
-    expect(marcadores.some((m) => m.el.title === "Cerca")).toBe(true);
+    const tarefa = { id: "t1", titulo: "Cerca", prioridade: "Urgente", area_id: "a1", status: "Pendente", data_prevista: "2026-11-29" };
+    const onTarefa = vi.fn();
+    await r.syncTarefas([tarefa], [area("a1")], [], onTarefa, "2026-11-26");
+    const [tarefaF] = map.data.get("mg-tarefas").features;
+    expect(tarefaF.properties.titulo).toMatch(/^Cerca — prioridade Urgente —/);
+    expect(tarefaF.properties.imagem).toContain("|3d~"); // o indicador "3d" pintado na imagem
+    expect(tarefaF.properties.urgente).toBe(true); // por cima das outras tarefas (era o z-index 3000)
+    const tarefaEmAndamento = { ...tarefa, status: "Em Andamento" };
+    await r.syncTarefas([tarefaEmAndamento], [area("a1")], [], onTarefa, "2026-11-30");
+    const tarefasF = map.data.get("mg-tarefas").features;
+    expect(tarefasF).toHaveLength(1);
+    expect(tarefasF[0].properties.imagem).toContain("|1d~");
+    expect(tarefasF[0].properties.titulo).toContain('Em andamento, 1 dia(s) de atraso');
+    naCamadaDe("mg-tarefas", "click")({ point: { x: 0, y: 0 }, features: [{ properties: { id: "t1" } }] });
+    expect(onTarefa).toHaveBeenLastCalledWith(tarefaEmAndamento);
     r.syncUserLocation({ lat: 0, lng: 0 }, true);
     expect(map.data.get("mg-user").features).toHaveLength(1);
 
-    // filtro esconde pontos: remove só o grupo
-    r.syncPontosSuplementacao([], false, [], onSupl);
-    expect(cocho.removed).toBe(true);
-    expect(loteMarker.removed).toBe(false);
+    // filtro esconde pontos: esvazia só o grupo
+    await r.syncPontosSuplementacao([], false, [], onSupl);
+    expect(map.data.get("mg-supl").features).toHaveLength(0);
+    expect(map.data.get("mg-tarefas").features).toHaveLength(1);
+    expect(map.data.get("mg-lotes").features).toHaveLength(1);
 
     r.clearAll();
     expect(marcadores.every((m) => m.removed)).toBe(true);
+    expect(map.data.get("mg-lotes").features).toHaveLength(0);
+    expect(map.data.get("mg-tarefas").features).toHaveLength(0);
     expect(map.handlers.filter((h) => typeof h[1] === "string")).toHaveLength(0);
   });
 
@@ -650,5 +686,131 @@ describe("GEO-11 — coordenadas e casos de borda", () => {
     expect(buildMgAreasCollection(lixo).features).toHaveLength(0);
     expect(centroideArea(area("y", { coordenadas: null }))).toBeNull();
     expect(() => buildDesenhoCollection([{ lat: NaN, lng: 0 }], "area")).not.toThrow();
+  });
+});
+
+describe("D-PROD-360 — com o satélite pronto, o mapa de ruas por baixo dele não é mais desenhado", () => {
+  beforeEach(() => vi.resetModules());
+  afterEach(() => vi.unstubAllEnvs());
+
+  const mapaComRuas = () => {
+    const map = fakeMap();
+    map.layers.splice(0, map.layers.length,
+      { id: "fundo", type: "background" },
+      { id: "agua", type: "fill", source: "openmaptiles" },
+      { id: "estrada", type: "line", source: "openmaptiles" },
+      { id: "ja-escondida", type: "line", source: "openmaptiles", layout: { visibility: "none" } },
+      { id: "nome-cidade", type: "symbol", source: "openmaptiles" },
+      { id: "mg-areas-fill", type: "fill", source: "mg-areas" },
+      { id: "mg-nomes", type: "symbol", source: "mg-nomes" },
+    );
+    // a visibilidade que o mapa devolve no getStyle acompanha o setLayoutProperty
+    const setLayout = map.setLayoutProperty;
+    map.setLayoutProperty = (id, k, v) => {
+      setLayout(id, k, v);
+      const l = map.layers.find((x) => x.id === id);
+      if (l) l.layout = { ...(l.layout || {}), visibility: v };
+    };
+    // fonte do satélite carregada na tela (o `idle` só esconde com ela carregada)
+    map.satCarregado = true;
+    map.isSourceLoaded = (id) => (id === "maike-basemap-satelite" ? map.satCarregado : true);
+    return map;
+  };
+
+  it("SR-01 escondidas só com o satélite carregado na tela (idle); o fundo, o negócio e o que já estava escondido ficam; Mapa devolve igual", async () => {
+    vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "chave-teste");
+    const { createBasemapController } = await import("@/lib/maplibre/basemapController.js");
+    const { descartarSessoesMapTiles } = await import("@/lib/maplibre/googleMapTiles.js");
+    descartarSessoesMapTiles();
+    const fetchImpl = vi.fn(async (url) =>
+      String(url).includes("createSession") ? resp(200, { session: "SESS", expiry: "9999999999", tileWidth: 256 }) : resp(200, { copyright: "©X" })
+    );
+    const map = mapaComRuas();
+    const states = [];
+    const c = createBasemapController(/** @type {any} */ (map), { fetchImpl, onState: (s) => states.push(s) });
+    const vis = (id) => map.layers.find((l) => l.id === id)?.layout?.visibility ?? "visible";
+    c.setBasemap("satelite");
+    await vi.waitFor(() => expect(map.layout.get("maike-basemap-satelite")).toBe("visible"));
+    // carregando: as ruas continuam (até a primeira imagem do satélite chegar)
+    expect(vis("estrada")).toBe("visible");
+    map.fire("sourcedata", { sourceId: "maike-basemap-satelite", tile: {} });
+    expect(states.at(-1).status).toBe("pronto");
+    // um tile só não basta: as ruas continuam até o satélite cobrir a tela
+    expect(vis("estrada")).toBe("visible");
+    map.satCarregado = false;
+    map.fire("idle");
+    expect(vis("estrada")).toBe("visible");
+    map.satCarregado = true;
+    map.fire("idle");
+    expect(["agua", "estrada", "nome-cidade"].map(vis)).toEqual(["none", "none", "none"]);
+    expect(["fundo", "mg-areas-fill", "mg-nomes", "maike-basemap-satelite"].map(vis)).toEqual(["visible", "visible", "visible", "visible"]);
+    // volta para Mapa: cada camada como estava (a que já estava escondida continua escondida)
+    c.setBasemap("ruas");
+    expect(["agua", "estrada", "nome-cidade"].map(vis)).toEqual(["visible", "visible", "visible"]);
+    expect(vis("ja-escondida")).toBe("none");
+    // satélite de novo, mesma sessão: escondidas outra vez
+    c.setBasemap("satelite");
+    await vi.waitFor(() => expect(map.layout.get("maike-basemap-satelite")).toBe("visible"));
+    map.fire("sourcedata", { sourceId: "maike-basemap-satelite", tile: {} });
+    map.fire("idle");
+    expect(vis("estrada")).toBe("none");
+    c.dispose();
+    expect(map.handlers.has("idle")).toBe(false);
+  });
+
+  it("SR-02 satélite que falha devolve as ruas", async () => {
+    vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "chave-teste");
+    const { createBasemapController } = await import("@/lib/maplibre/basemapController.js");
+    const { descartarSessoesMapTiles } = await import("@/lib/maplibre/googleMapTiles.js");
+    descartarSessoesMapTiles();
+    const fetchImpl = vi.fn(async (url) =>
+      String(url).includes("createSession") ? resp(200, { session: "S9", expiry: "9999999999" }) : resp(200, { copyright: "©X" })
+    );
+    const map = mapaComRuas();
+    const states = [];
+    const c = createBasemapController(/** @type {any} */ (map), { fetchImpl, onState: (s) => states.push(s) });
+    const vis = (id) => map.layers.find((l) => l.id === id)?.layout?.visibility ?? "visible";
+    c.setBasemap("satelite");
+    await vi.waitFor(() => expect(map.layout.get("maike-basemap-satelite")).toBe("visible"));
+    map.fire("sourcedata", { sourceId: "maike-basemap-satelite", tile: {} });
+    map.fire("idle");
+    expect(vis("estrada")).toBe("none");
+    map.fire("error", { sourceId: "maike-basemap-satelite", error: { status: 429 } });
+    expect(states.at(-1).status).toBe("erro");
+    expect(states.at(-1).basemapId).toBe("ruas");
+    expect(vis("estrada")).toBe("visible");
+    c.dispose();
+  });
+
+  it("SR-03 sessão renovada (401): as ruas voltam enquanto a fonte nova carrega e somem de novo no idle", async () => {
+    vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "chave-teste");
+    const { createBasemapController } = await import("@/lib/maplibre/basemapController.js");
+    const { descartarSessoesMapTiles } = await import("@/lib/maplibre/googleMapTiles.js");
+    descartarSessoesMapTiles();
+    let n = 0;
+    const fetchImpl = vi.fn(async (url) => {
+      if (String(url).includes("createSession")) {
+        n += 1;
+        return resp(200, { session: `R${n}`, expiry: "9999999999" });
+      }
+      return resp(200, { copyright: "©X" });
+    });
+    const map = mapaComRuas();
+    const states = [];
+    const c = createBasemapController(/** @type {any} */ (map), { fetchImpl, onState: (s) => states.push(s) });
+    const vis = (id) => map.layers.find((l) => l.id === id)?.layout?.visibility ?? "visible";
+    c.setBasemap("satelite");
+    await vi.waitFor(() => expect(map.layout.get("maike-basemap-satelite")).toBe("visible"));
+    map.fire("sourcedata", { sourceId: "maike-basemap-satelite", tile: {} });
+    map.fire("idle");
+    expect(vis("estrada")).toBe("none");
+    map.fire("error", { sourceId: "maike-basemap-satelite", error: { status: 401 } });
+    await vi.waitFor(() => expect(n).toBe(2));
+    await vi.waitFor(() => expect(map.sources.get("maike-basemap-satelite")?.tiles?.[0]).toMatch(/session=R2/));
+    expect(vis("estrada")).toBe("visible");
+    map.fire("sourcedata", { sourceId: "maike-basemap-satelite", tile: {} });
+    map.fire("idle");
+    expect(vis("estrada")).toBe("none");
+    c.dispose();
   });
 });

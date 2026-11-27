@@ -5,12 +5,14 @@
  * agregado. Sem fallback para a Base44.
  */
 
+import { eIdDoAparelho } from '@/lib/offline/idDoAparelho';
 import { nativeRequest } from '../_core/nativeHttpClient.js';
 import {
   createOfflineEntityAdapter,
   offlineStorageDisponivel,
 } from '@/lib/offline/offlineEntityRuntime';
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { ordemPorCriacaoCrescente, registrarListaIncremental } from '@/lib/offline/sincronizacaoIncremental';
 
 const valorDeEnvio = (valor) => {
   if (valor === undefined) return undefined;
@@ -116,7 +118,8 @@ const operacoesPonto = Object.freeze({
       '/pontos-referencia',
       {
         method: 'POST',
-        body: corpoDeEnvio(dados, CAMPOS_PONTO_CRIACAO),
+        // D-PROD-355: o id gerado no aparelho vai junto.
+        body: { ...corpoDeEnvio(dados, CAMPOS_PONTO_CRIACAO), ...(eIdDoAparelho(/** @type {any} */ (dados)?.id) ? { id: /** @type {any} */ (dados).id } : {}) },
         autenticado: true,
       },
       { operation: 'createPonto', resource: 'PontoReferencia' }
@@ -126,7 +129,8 @@ const operacoesPonto = Object.freeze({
       `/pontos-referencia/${encodeURIComponent(id)}`,
       {
         method: 'PATCH',
-        body: corpoDeEnvio(dados, CAMPOS_PONTO_ATUALIZACAO),
+        // D-PROD-344: a versão que a pessoa viu vai junto; o servidor confere.
+        body: corpoDeEnvio(dados, [...CAMPOS_PONTO_ATUALIZACAO, 'versao_esperada']),
         autenticado: true,
       },
       { operation: 'updatePonto', resource: 'PontoReferencia' }
@@ -144,6 +148,8 @@ export const pontoReferenciaPort = createOfflineEntityAdapter({
   operations: operacoesPonto,
   enabled: offlineStorageDisponivel(),
   tenantScoped: true,
+  // D-PROD-355: nasce com o id definitivo (UUID).
+  idDoAparelho: true,
 });
 
 // ── LinhaGeografica ───────────────────────────────────────────────────────
@@ -177,7 +183,8 @@ const operacoesLinha = Object.freeze({
       '/linhas-geograficas',
       {
         method: 'POST',
-        body: corpoDeEnvio(dados, CAMPOS_LINHA_CRIACAO),
+        // D-PROD-355: o id gerado no aparelho vai junto.
+        body: { ...corpoDeEnvio(dados, CAMPOS_LINHA_CRIACAO), ...(eIdDoAparelho(/** @type {any} */ (dados)?.id) ? { id: /** @type {any} */ (dados).id } : {}) },
         autenticado: true,
       },
       { operation: 'createLinha', resource: 'LinhaGeografica' }
@@ -187,7 +194,8 @@ const operacoesLinha = Object.freeze({
       `/linhas-geograficas/${encodeURIComponent(id)}`,
       {
         method: 'PATCH',
-        body: corpoDeEnvio(dados, CAMPOS_LINHA_ATUALIZACAO),
+        // D-PROD-344: a versão que a pessoa viu vai junto; o servidor confere.
+        body: corpoDeEnvio(dados, [...CAMPOS_LINHA_ATUALIZACAO, 'versao_esperada']),
         autenticado: true,
       },
       { operation: 'updateLinha', resource: 'LinhaGeografica' }
@@ -199,6 +207,8 @@ export const linhaGeograficaPort = createOfflineEntityAdapter({
   operations: operacoesLinha,
   enabled: offlineStorageDisponivel(),
   tenantScoped: true,
+  // D-PROD-355: nasce com o id definitivo (UUID).
+  idDoAparelho: true,
 });
 
 // D-PROD-294: leituras que as telas deste módulo fazem ao abrir — baixadas antes
@@ -208,3 +218,7 @@ registrarLeiturasOffline([
   '/linhas-geograficas',
   '/pontos-referencia',
 ]);
+
+// D-PROD-345: as listas inteiras (sem filtros) sincronizam só o que mudou desde a última vez.
+registrarListaIncremental('/pontos-referencia', { mudancas: '/pontos-referencia/mudancas', ordem: ordemPorCriacaoCrescente });
+registrarListaIncremental('/linhas-geograficas', { mudancas: '/linhas-geograficas/mudancas', ordem: ordemPorCriacaoCrescente });

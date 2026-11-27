@@ -10051,4 +10051,968 @@ Origem `ajuste_estoque` (`ajuste_sobra`, `ajuste_falta`, `estorno_ajuste_sobra`,
     - O APK já tem a permissão de câmera e o `FileProvider`, então não precisa de APK novo: a mudança chega pela atualização automática.
 - **Fora:** a tarefa recusada pelo servidor: a foto dela fica guardada até a tarefa ser corrigida ou descartada.
 
-<!-- Próxima decisão: D-PROD-325 -->
+## D-PROD-325 — Tarefa numa janela só: lista, detalhes e formulário sem tela atrás
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário ("quando clico para abrir tarefa já me aparece uma tela de fundo junto também, isso é ruim… fica aparecendo toda hora") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`TAREFA-JANELA-UNICA-D325-REPORT.md`](./TAREFA-JANELA-UNICA-D325-REPORT.md)
+
+**Problema.** Tocar numa tarefa da lista abria os detalhes numa segunda janela por cima da lista; "Nova tarefa" abria o formulário numa janela por cima da lista. Cada janela tem a sua sombra e a sua entrada, então a tela de trás aparecia toda vez (e ficava aberta ao fechar a de cima).
+
+**Decisão.**
+- No Mapa Geral, lista, detalhes e formulário da tarefa são **uma janela só** (`LancLoteDialogo` aberto com `showTarefas || showDetalhesTarefa`); o conteúdo troca dentro dela. Ao fechar, a janela some com a última tela (sem mostrar a lista no caminho).
+- Pela lista: os detalhes entram no lugar dela, deslizando (`anim` "empurrar"), com **‹ Voltar** no cabeçalho, que volta para a lista ("voltar"). Pelo alfinete no mapa: só os detalhes, sem ‹; ao fechar, volta para o mapa.
+- O formulário (nova/editar) aparece **no lugar da lista** (`TarefasMapaPanel` não abre mais um diálogo próprio). Quem tem a janela guarda o formulário aberto (`formulario` + `onFormularioChange`, `{ tarefa, voltarParaLista }`), e o cabeçalho troca para ✕ · ✓ no mesmo instante. "Nova tarefa" pela lista volta para a lista ao sair, mantendo o recorte dela; pelo botão verde do mapa (ou pelo ponto marcado no mapa) o formulário abre sozinho e ao sair fecha tudo.
+- Fora do escopo: os diálogos de dentro dos detalhes (Editar, Registrar evento, Histórico) seguem como as ações dos detalhes do lote.
+
+> **Numeração:** a `main` (`3cbab18d5`) indica `Próxima decisão: D-PROD-325`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-326. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-326 — Mapa Geral: cada aba com as suas camadas e os seus filtros (Lotes · Pontos · Tarefas)
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário ("nos filtros e camadas … vai de acordo onde eu tiver, se é em lotes, ou pontos ou tarefas, eles não vão se misturar … cada um com suas coisas e seus filtros") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`MAPA-FILTROS-POR-ABA-D326-REPORT.md`](./MAPA-FILTROS-POR-ABA-D326-REPORT.md)
+
+**Decisão.**
+- O painel de filtro (⚙) mostra só o que é da aba (`painelDoFoco` em `src/lib/mapaFoco.js`):
+
+  | Aba | Mostrar no mapa | Filtros |
+  |---|---|---|
+  | Lotes | áreas, detalhes, hectares, pontos de referência, linhas, lotes, alertas, localização | áreas (setor, cultura, pastagem) e categorias de manejo |
+  | Pontos | áreas, detalhes, hectares, pontos de referência, linhas, cochos, depósitos, localização | áreas (setor, cultura, pastagem) |
+  | Tarefas | áreas, detalhes, pontos de referência, linhas, localização | tarefas: setor, situação (pendente / em andamento), prioridade, responsável, prazo ("só atrasadas") |
+
+- O mapa segue a mesma regra: a aba **Lotes deixa de desenhar cochos/depósitos e tarefas** (`camadasDoFoco('lotes')`). Cochos e depósitos ficam na aba Pontos e as tarefas na aba Tarefas. A chave "Tarefas" sai do painel, porque as tarefas têm a sua aba.
+- Um filtro que a aba não mostra também não vale nela: os filtros de lote só na aba Lotes (na aba Pontos o resumo de baixo conta todos os lotes das áreas filtradas); na aba Tarefas, das áreas só vale o setor; os filtros de tarefa só na aba Tarefas. O "limpar" do painel limpa só os filtros da aba.
+- Os filtros de tarefa são salvos com as outras preferências do mapa, por usuário (`filtroTarefaStatus`, `filtroTarefaPrioridade`, `filtroTarefaResponsavel`, `filtroTarefaPrazo`; multisseleção). Sem a permissão de filtros, valem o padrão (D-PROD-137). "Atrasada" é a mesma regra do resumo: o dia do prazo já passou.
+- A prioridade usa a regra e a lista da `main` (`src/lib/tarefas/prioridade.js`, PR #413: Baixa, Média, Alta, Urgente).
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-326` depois da D-PROD-325 (PR #414), que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-327. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-327 — Tarefa com foto salva: a foto é reduzida no celular e o servidor aceita a tarefa com fotos
+
+**Data:** 2026-11-26 · **Origem:** teste do proprietário ("tarefas sem imagens ela salva e com imagem não salva") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`TAREFA-FOTO-SALVA-D327-REPORT.md`](./TAREFA-FOTO-SALVA-D327-REPORT.md)
+
+**Causa.** A foto vai dentro da tarefa, como endereço `data:` devolvido por `/arquivos/upload`. A foto da câmera tem de 2 a 5 MB, e as rotas da tarefa (`POST` e `PATCH /lancamentos-tarefa`) usavam o limite padrão do Fastify, de 1 MB. Com isso, a tarefa com foto voltava 413 e não era gravada, e a foto grande passava também do limite do próprio upload. Sem internet, a mesma foto ficava tentando subir para sempre.
+
+**Decisão.**
+- O app reduz a foto antes de subir (`src/lib/imagens/reduzirFoto.js`):
+  - o lado maior passa a no máximo 1600 px, em JPEG com qualidade 0,75;
+  - foto já pequena (até 400 KB e dentro do tamanho) sobe como está;
+  - sem canvas, com imagem que o aparelho não abre ou quando a reduzida não fica menor, sobe a original (nunca piora).
+- A redução vale para todo envio de foto de tarefa (`enviarAnexo` em `tarefasMapaService`): na hora, a guardada sem internet (D-PROD-324) e a da fila antiga.
+- As rotas `POST` e `PATCH /lancamentos-tarefa` aceitam até 4 MB, abaixo do teto da função serverless (4,5 MB), como no upload (D-PROD-79). Com as fotos reduzidas, cabem cerca de 10 por tarefa.
+- No smoke, o jsdom passa a se comportar como aparelho sem canvas (`getContext` devolve `null`), sem o aviso "Not implemented".
+
+> **Numeração:** a `main` (`727a8ac61`) indica `Próxima decisão: D-PROD-327`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-328. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-328 — Fila única da sincronização: tudo que espera envio, com o que aconteceu, e nada preso sem saída
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário ("as filas de sincronização está confuso demais e outra tem uma fila que não sai de jeito algum … as filas eu tenho como ver o que aconteceu e excluir ele ou tentar repetir o lançamento") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`FILA-UNICA-SINCRONIZACAO-D328-REPORT.md`](./FILA-UNICA-SINCRONIZACAO-D328-REPORT.md)
+
+**Problema.** Havia três filas no aparelho, e a janela "Sincronização" mostrava só parte delas:
+- O motor (cochos, depósitos) aparecia.
+- Da fila antiga de cadastros, só os recusados apareciam; o resto era um número.
+- As tarefas e fotos guardadas não apareciam.
+
+Vários itens ficavam presos para sempre, sem botão:
+- foto ou tarefa recusada pelo servidor, que tentava de novo sem fim e sem aparecer;
+- registro do motor "confirmando" (tentou e o servidor não respondeu);
+- exclusão retida da fila antiga;
+- cadastro esperando, que só aparecia como número.
+
+**Decisão.**
+- Uma **fila única** (`lerFilaDeEnvio` em `sincronizacaoService`) junta as quatro origens:
+  - `motor`;
+  - `cadastro:<n>`, a fila antiga, agora **toda** ela, com `listarItensDaFilaDeEntidades`;
+  - `foto:<tarefa>`, as fotos de uma tarefa;
+  - `tarefa-antiga:<chave>`.
+
+  Cada item tem:
+  - rótulo com o nome do registro;
+  - "Feito em";
+  - situação: aguardando, confirmando, esperando outro registro ou precisa de atenção;
+  - motivo, em palavras simples;
+  - tentativas com erro e a última tentativa;
+  - o conteúdo em linhas simples (`detalhesDoConteudo`, sem campos internos nem fotos em `data:`).
+- Todo item tem **Ver detalhes**, **Excluir** (com confirmação e o aviso do que acontece) e **Tentar de novo**. O único caso sem "Tentar de novo" é o retido pela regra da entidade, como a exclusão que só pode ser feita com internet.
+  - Excluir uma **criação** da fila antiga leva junto as alterações do mesmo registro e tira o registro do aparelho.
+  - O registro do motor "confirmando" também pode sair (`descartarDaFila(id, { mesmoSemResposta: true })`), com o aviso de que pode já ter chegado ao sistema. O id do aparelho impede a duplicata.
+  - Continua a regra da D-PROD-311: com um registro posterior que depende deste, exclui-se primeiro o mais recente.
+- O **último erro** fica guardado no item:
+  - na fila antiga: `ultimo_erro`, também nos erros passageiros;
+  - nas fotos e nas tarefas antigas: `tentativas` e `ultimo_erro`.
+- Foto e tarefa antiga que falham **3 vezes** com resposta do servidor param de tentar sozinhas e pedem a pessoa. Falta de rede ou sessão vencida não conta.
+- Primeiro aparece o que precisa da pessoa, depois o resto, do mais antigo para o mais novo.
+
+> **Numeração:** depois da D-PROD-327 (PR #417), a `main` indica `Próxima decisão: D-PROD-328`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-329. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-329 — Sincronização automática nos dois sentidos, com a porcentagem num círculo no canto
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário ("a sincronização tem que ser automática ao voltar, tanto sincronizando os dados do sistema para o apk e do apk para o sistema, tem que aparecer uma tela de progresso de porcentagem redondo"); escolha dele: "Círculo pequeno no canto" · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SINCRONIZACAO-DOIS-SENTIDOS-D329-REPORT.md`](./SINCRONIZACAO-DOIS-SENTIDOS-D329-REPORT.md)
+
+**Problema.** Ao voltar a internet, o app só **enviava**. A **baixa** (sistema → celular) só rodava se a última tinha mais de 6 h. Nenhuma porcentagem aparecia: só o aviso de texto "Enviando N registros…" e a barra dentro da janela, no "Sincronizar agora".
+
+**Decisão.**
+- `sincronizarNosDoisSentidos` (`src/services/sincronizacaoCompletaService.js`) faz, nesta ordem:
+  1. **envia** o que está no celular (`sincronizarTudo`);
+  2. **baixa** do sistema mapa, cadastros e telas (`baixarDadosParaOffline`).
+
+  Uma de cada vez: quem pede durante uma recebe a mesma. O andamento sai em porcentagem (`EVENTO_PROGRESSO_DA_SINCRONIA`): envio 0–25 %, mapa 25–55 %, cadastros 55–80 %, telas 80–100 %. A porcentagem só sobe.
+- **Quando sincroniza sozinho**, no app do celular já preparado (`deveSincronizarSozinho`):
+  - quando a internet **volta**, sempre;
+  - ao **abrir ou voltar** ao app, se a última baixa tem mais de 10 min;
+  - com o app aberto, a cada 6 h;
+  - com os dados no formato antigo, na hora.
+
+  No navegador nada é automático. O "Sincronizar agora" da janela usa a mesma função.
+- **Círculo pequeno no canto** (`CirculoDeSincronizacao`):
+  - fica embaixo, à direita, acima dos cartões do mapa e abaixo das janelas;
+  - mostra a porcentagem enquanto sincroniza, e a pessoa continua usando o app;
+  - tocar abre a janela "Sincronização";
+  - no fim mostra ✓, ou ! se parte não veio, e some em 2,5 s.
+- Com o círculo na tela, o aviso de texto não repete "Enviando…" nem "Tudo enviado". O aviso de "precisa de atenção" continua.
+
+> **Numeração:** depois da D-PROD-328 (PR #418), a `main` indica `Próxima decisão: D-PROD-329`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-330. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-330 — Tarefa sem internet: aparece no mapa, e a foto não derruba a tarefa com o sinal fraco
+
+**Data:** 2026-11-26 · **Origem:** teste do proprietário, sem internet: "a parte da imagem ainda de tarefa não funciona … quando eu lanço a tarefa aparece na listagem mas não no mapa" · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`TAREFA-SEM-INTERNET-MAPA-FOTO-D330-REPORT.md`](./TAREFA-SEM-INTERNET-MAPA-FOTO-D330-REPORT.md)
+
+**Causas.**
+- **Mapa.** O mapa lê as tarefas da cópia do servidor (`mapaCacheService`, chave `tarefas`), sem a fila de cadastros. A tarefa criada sem internet fica na fila, por isso aparecia só na lista, que lê a porta da entidade com a fila.
+- **Foto.** O app só guardava a foto quando `navigator.onLine` dizia "sem internet". No campo, com sinal fraco ou Wi-Fi sem dados, o celular "acha" que tem internet: o envio da foto falhava sem resposta e a tarefa inteira dava erro, antes mesmo de chegar à fila.
+
+**Decisão.**
+- **Mapa.** A leitura da chave `tarefas` passa a aplicar a fila de cadastros por cima da cópia do servidor (`comTarefasDaFila`, a mesma "visão do que espera envio" da D-PROD-296):
+  - a criação entra com "Pendente" e `_isOffline`;
+  - a alteração se mistura à tarefa;
+  - a exclusão tira a tarefa;
+  - o recusado pelo servidor não entra.
+
+  O cruzamento é pelo id do aparelho, sem buraco nem duplicata. Continua valendo o filtro de sempre: só tarefas com ponto, abertas e desta fazenda.
+- **Foto.** `enviarOuSepararFotos` (em `fotosDeTarefaAguardandoService`):
+  - sem internet, todas as fotos ficam guardadas;
+  - com internet, tenta subir uma por uma; se uma falha por falta de rede (`classificarFalhaDeEnvio` = "rede"), ela e as seguintes ficam guardadas no aparelho e sobem sozinhas depois (D-PROD-324), e a tarefa salva do mesmo jeito;
+  - a recusa do servidor continua sendo erro.
+
+  Vale para a criação e a edição no painel e para a edição pelos detalhes.
+
+> **Numeração:** a `main` (`08eb45f91`) indica `Próxima decisão: D-PROD-330`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-331. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-331 — A sincronização num cartão no meio da tela (o app continua livre)
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário ("a sincronização tem que aparecer no meio da tela"); escolha dele: "Cartão no meio, app livre" · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SINCRONIZACAO-NO-MEIO-D331-REPORT.md`](./SINCRONIZACAO-NO-MEIO-D331-REPORT.md)
+
+**Decisão.** O círculo pequeno do canto (D-PROD-329) vira um **cartão no meio da tela**, ainda no componente `CirculoDeSincronizacao`.
+- O cartão traz:
+  - o círculo grande com a porcentagem;
+  - o título "Sincronizando";
+  - a etapa ("Enviando o que foi feito no celular", "Baixando: Cadastros"…).
+- Não há fundo escuro: a pessoa continua mexendo no app em volta.
+- Tocar no cartão abre a janela "Sincronização".
+- No fim, o cartão mostra ✓ e "Tudo sincronizado" (ou ! e "Sincronizado em parte") e some sozinho.
+- O resto da D-PROD-329 (quando sincroniza, a ordem envio → baixa, a porcentagem) não muda.
+
+> **Numeração:** depois da D-PROD-330 (PR #421), a `main` indica `Próxima decisão: D-PROD-331`, que é esta; o marcador passa a D-PROD-332. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-332 — Diário das atividades, parte 1: abertura do serviço (tipo → máquina, implemento, horímetro e responsável), do zero
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário (maquete v4 "Diário das atividades"): começar o serviço pelo pasto, com a máquina, o implemento, o horímetro inicial e o responsável · **Branch:** `feat/atividades-abertura` · **Migration:** nenhuma · **Relatório:** [`ATIVIDADES-ABERTURA-REPORT.md`](./ATIVIDADES-ABERTURA-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` (`0df374b61`, com as D-PROD-325 a 331) indica D-PROD-332, que é esta; o marcador passa a D-PROD-333. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** o "Iniciar atividade" e o "Diário da máquina" eram duas janelas separadas, e o começo do serviço pedia a Nova realização inteira (áreas, insumos, equipe) antes de a máquina ser registrada.
+- **Decisão — um botão, um diário do zero:** a área (Detalhes, Manejos) tem um botão só, "Diário das atividades". O diário novo (`DiarioDasAtividades`) faz só a **abertura** nesta parte:
+  1. **Tipo:** os 7 tipos fixos em cartões (como a Nova realização);
+  2. **Abrir:** Máquina \*, Implemento (opcional), Horímetro inicial \* e Responsável \*; com mais de uma operação do tipo, a **Operação** \* vem antes (com uma só, ela é usada sozinha; com nenhuma, aviso e o botão não envia);
+  3. **Serviço iniciado:** o cabeçalho do serviço (tipo, máquina, implemento, responsável, pasto e horímetro inicial). Encher implemento, Trocar pasto, Trocar implemento, Mais e Encerrar o dia **não** estão aqui: chegam nas próximas etapas.
+- **Decisão — a abertura acontece ao INICIAR um serviço:** com uma atividade em andamento no pasto, o botão abre direto no cabeçalho dela; sem ela, abre no tipo.
+- **Decisão — horímetro:** o campo é pt-BR (ponto = milhar, vírgula = decimal). Na troca de máquina, vem preenchido com a última leitura até hoje (`obterMedidorDoBem`); a pessoa pode mudar. Digitando, a leitura não sobrescreve mais, salvo ao trocar de máquina. Não há "hora de início".
+- **Decisão — guardar sem migration:** a abertura vai como PRIMEIRA LINHA da observação do apontamento do dia, no formato `[abertura-servico bem=… impl=… hor=… resp=… bemn=… impln=… respn=…]` (`src/lib/aberturaServicoRegras.js`). Os nomes vão `encodeURIComponent`; campo vazio sai da linha; o texto depois da linha é da pessoa e é preservado.
+  - **Limite:** é texto. Editar a linha à mão pode apagá-la, e a tela então mostra "Abertura não registrada neste serviço". Os números reais do horímetro (inicial e final, por máquina) chegam com o "Encerrar o dia", em tabela própria, numa etapa futura.
+- **Decisão — envio:** um só, `registrarCampo` (`POST /atividades/registrar`), com `area_id`, `tipo_atividade_id`, `data_operacional` (hoje na fazenda), `operador_usuario_id` (o responsável) e a observação com a linha. O servidor acha ou abre a atividade e cria o apontamento do dia. Sem id de volta, a tela avisa e não avança.
+- **Permissão:** só com `lancarApontamento` e fuso configurado; senão, o mesmo aviso da Nova realização.
+- **Fora:** a Nova realização (`RegistroDeCampo`) e o "Diário da máquina" (`DiarioDaMaquina`) continuam no código, sem a entrada no pasto. O "Diário da máquina" da linha de ação (`AcoesDaAtividadeDaArea`) não mudou.
+- **Emenda — tela do serviço aberto (maquete 05):** o passo "Serviço iniciado" deixa de ser um cabeçalho com "em breve" e vira a tela 05 da maquete v4 (`05-servico-aberto-menu-*`). Continua o cabeçalho verde (tipo e "● Aberto", máquina, implemento, responsável, pasto e horímetro inicial). Abaixo:
+  1. **Sete opções em cartões**, duas colunas no celular e no desktop (a última, "Outros custos", ocupa a linha): Insumo, Máquina, Abastecimento, Trocar pasto, Mão de obra, Serviço de terceiro e Outros custos, cada uma com ícone (lucide), título e linha de apoio da maquete. No desktop, aparece a seta. São `<button>` com `data-testid` `servico-opcao-<chave>`.
+  2. **"Lançado hoje"**: as LINHAS CONFIRMADAS de hoje (produto, máquina, mão de obra e serviço de terceiro), na ordem do horário no fuso da fazenda, com a quantidade e a unidade ("1.000 L", "8 h"). Vêm das rotas que já existem: `listarApontamentos` (a lista já traz `produtos`, `maquinas`, `mao_obra` e `servicos`), filtrada por `confirmadosDoDia`; a regra é `lancamentosDoDia` (`src/lib/aberturaServicoRegras.js`). Sem apontamento de hoje, "Nada lançado ainda". O "Abastecimento" ainda não aparece na lista: o apontamento não traz os abastecimentos (vêm de outro cadastro).
+  3. **Sem R$ nem custo** em tela nenhuma desta parte: a tela de campo não mostra valor.
+  4. **Opções e "Encerrar serviço" são "Em breve" por enquanto:** tocar numa opção (ou em "Encerrar serviço") troca o corpo da janela por um painel com o título e o texto "Em breve: esta parte ainda vai ser feita.", e o rodapé mostra só "Voltar ao serviço". Não há pop-up nem rota nova. O "Encerrar serviço" da tela 05 é o botão do rodapé; o "Fechar" antigo saiu (o ✕ fecha a janela).
+  5. Depois de "Iniciar serviço", o apontamento novo entra na lista (invalidação da consulta). A abertura gravada continua sendo a fonte do cabeçalho; sem ela, o cabeçalho lê a da consulta.
+
+- **Emenda — correções da abertura (review Codex):** três correções de P2 na abertura, sem migration e sem mudar a numeração:
+  1. **Plantio pede o capim:** no Plantio de pastagem, a tela 02 mostra "Capim" (`abertura-capim`), depois do Responsável, obrigatório ("Escolha o capim."). As opções são as culturas ATIVAS de pastagem/capineira do cadastro (`listarCulturas` + `capinsDoCadastro`). O envio leva `plantio: { cultura_id }` e só isso (forma, cobertura e consórcio ficam de fora). Nos outros tipos o campo não aparece nem vai no envio. O capim não entra na observação nem no cabeçalho. Trocar de tipo limpa o capim.
+  2. **Máquina no contrato, sem linha de uso:** `POST /atividades/registrar` aceita `bem_id` opcional. Ele vira o `bem_id` da atividade CRIADA (ordem: `bem_id`, depois a 1ª linha de `maquinas[]`, depois nulo) e NÃO cria linha de uso; a tela de abertura não envia `maquinas`. Vale a validação do `abrirNa` (inexistente, inativo ou de outra fazenda → 422, como sempre). O `bem_id` entra no fingerprint só quando vem (sem ele, o fingerprint é o de antes, byte a byte; sem bump de versão). **Fallback:** o front tenta com `bem_id`; se o servidor recusar o campo desconhecido (`REQUEST_VALIDATION_FAILED`, `unknown_field`, campo `bem_id`, lido por `ehCampoDesconhecido` com `lerErroGestao`), repete UMA vez sem `bem_id` (`enviarAbertura`, dentro da tela, não no `registrarCampo` compartilhado). A máquina continua na observação. Limite: sem o backend novo, a atividade nasce sem `bem_id`, e tipo com `exige_maquina` continua recusado (422) até o deploy.
+  3. **Todas as páginas das opções:** máquinas, implementos e operadores são lidos com `lerTodasAsPaginas` (segue `next_cursor` enquanto `has_more`, até 40 páginas), não só a 1ª de 50 itens.
+  - **Migration:** nenhuma (`Atividade.bem_id` já existe). **Testes:** `tests/smoke/aberturaServicoRegras.test.js` (`validarAbertura` com capim, `lerTodasAsPaginas`, `ehCampoDesconhecido`), `tests/smoke/diarioDasAtividades.test.jsx` (capim, plantio, `bem_id` sem `maquinas`, páginas, fallback) e `backend/tests/atividadeRegistro.test.mjs` (`bem_id` sem linha de uso, `bem_id` com `maquinas[]`, `bem_id` inexistente → 422). Os de backend pedem `DATABASE_URL` (CI).
+
+## D-PROD-333 — O cadastro do mapa no celular: igual ao Mapa Geral, "+" na aba Pontos e "Usar minha localização"
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário, com as imagens aprovadas ("Pode implementar por favor") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`CADASTRO-MAPA-CELULAR-D333-REPORT.md`](./CADASTRO-MAPA-CELULAR-D333-REPORT.md)
+
+**Decisão.**
+1. **O mapa do cadastro (áreas, pontos e linhas) fica igual ao Mapa Geral.**
+   - Abre no satélite.
+   - Mostra o ponto azul da localização com o círculo da precisão real, usando o mesmo GPS do Mapa Geral (`useLocalizacaoNoMapa`, alta precisão, o ponto anda junto). O hook novo é `useMinhaLocalizacaoNoEditor`.
+   - O botão de localizar do topo centraliza nessa posição.
+2. **Tocar numa lista do formulário lateral não fecha mais o formulário.**
+   - As listas do celular (`B1Select` → `MobileSheet`) abriam fora do painel lateral, e o toque nelas contava como "fora" e fechava o painel.
+   - Agora elas abrem num lugar dentro do painel (`MobileSheetPortalCtx`, o mesmo arranjo do painel de filtros do Mapa Geral). Isso vale nos três formulários.
+   - Com uma lista aberta, o Esc fecha só a lista.
+3. **Botão redondo "+" ("Novo ponto") na aba Pontos do Mapa Geral.**
+   - Leva direto ao cadastro de ponto (`/mapacadastro?novo=ponto`), sem escolher nada no Cadastro do Mapa.
+   - Aparece só para quem pode cadastrar no mapa (`pec-mapa-cadastro`, ação `novo`, ou acesso total).
+   - O pedido sai do endereço depois de usado. Fechar o editor volta ao Mapa Geral.
+4. **No cadastro de ponto, tocar no mapa só marca o ponto.**
+   - O botão redondo azul "Usar minha localização" põe o ponto na posição do GPS e centraliza nela.
+   - A pessoa pode arrastar o ponto, tocar de novo e desfazer.
+   - O botão de baixo passa a se chamar "Continuar" e é ele que abre o formulário. Antes, o toque abria o formulário na hora.
+
+> **Numeração:** nasceu D-PROD-332 (a `main` `0df374b61` indicava `Próxima decisão: D-PROD-332`). Antes do merge, a `main` deu a D-PROD-332 ao diário das atividades, parte 1 (PR #420, `2361f850f`) e passou a indicar `Próxima decisão: D-PROD-333`, que é esta (`node scripts/dev/proxima-decisao.mjs`, regra A5); o marcador passa a D-PROD-334.
+
+## D-PROD-334 — Diário das atividades: Insumo por carga (a "Carga de insumo" do serviço aberto)
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário (maquete v4, tela 06 "Insumo"): o insumo colocado no implemento é contado por carga, não por "jato" · **Branch:** `feat/atividades-insumo` · **Migration:** nenhuma · **Backend:** sem mudança · **Relatório:** [`ATIVIDADES-INSUMO-REPORT.md`](./ATIVIDADES-INSUMO-REPORT.md)
+
+> **Numeração:** a `main` (com a D-PROD-333 da PR #423 já mesclada) indica `Próxima decisão: D-PROD-334`, que é esta; o marcador passa a D-PROD-335. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** a opção "Insumo" do serviço aberto ainda abria o painel "Em breve". Além disso, a palavra "jato" aparecia na tela; para o operador, o que conta é a carga colocada no implemento.
+- **Decisão — a carga, não o jato:** a tela se chama **"Carga de insumo"**, com o título "Carga N" (numerada por serviço e por dia: a próxima é a maior carga das linhas de produto CONFIRMADAS de hoje, mais 1; `proximaCarga`). Só a PALAVRA visível mudou. O campo que a carga usa no fio é o `jato` que a linha de produto já tem (D-PROD-283/293): o nome do campo não muda, e a linha de "Lançado hoje" diz "Insumo · Carga N".
+- **Decisão — a unidade é a do cadastro, sem conversão:** a unidade aparece como rótulo fixo, somente leitura, ao lado da quantidade (L, ou kg para o produto cujo estoque é em quilos; o rótulo vem de `rotuloDaUnidade`). Não há seletor de unidade nem conversão (D-PROD-310 não se aplica aqui): a quantidade digitada já é na unidade de estoque.
+- **Decisão — Mistura é vários produtos reais na mesma carga:** não existe cadastro de "misturas de insumo" no sistema (a Formulação é de suplementação e tem outra permissão). Então "Mistura" são **dois ou mais produtos** dentro da MESMA carga, cada um com o seu produto, o seu local e a sua quantidade (até 10 blocos). Todas as linhas gravam o mesmo número de carga.
+- **Decisão — horímetro opcional por carga:** um campo só por carga, no fim. Preenchido, o valor canônico vai no marcador `[carga hor=<valor>]` no início da OBSERVAÇÃO de cada linha da carga (`marcadorDaCarga`, `lerCarga`, `src/lib/cargaInsumoRegras.js`). Sem migration. **Não há conferência de salto** contra a leitura da máquina nesta tela.
+- **Decisão — gravação pelas rotas que já existem:**
+  - com o apontamento CONFIRMADO de hoje, `adicionarLinha("produtos", …)` UMA linha por produto, em sequência (a `versao` de cada resposta vai para a seguinte);
+  - sem ele (serviço aberto em dia anterior), UM `criarApontamento` com `produtos[]` e, quando a atividade tem áreas, o `atividade_area_id` do pasto.
+  - **Estoque:** só o servidor baixa (o motor de estoque físico). O cliente não calcula nem grava saldo. O produto que controla lote **não tem tela de lote aqui**: o servidor aplica o FEFO na baixa.
+- **Decisão — a Mistura não é atômica na sequência:** com o apontamento de hoje, cada produto é uma chamada. O progresso (produtos já gravados DEFINITIVAMENTE e a última `versao`) fica num ref. Na retentativa de um envio incerto, o que já saiu não é reenviado e a pendente vai com o mesmo corpo e a mesma `versao`. Numa falha no meio, a tela diz "N de M produtos já foram lançados na Carga X; revise e salve de novo para lançar os restantes", tira do formulário os produtos que já saíram e mantém o número da carga. "Consultar" relê o dia: o que já aparece gravado com o número da carga conta como gravado. (Com o `criarApontamento`, a gravação é atômica.)
+- **Decisão — escolha do local:** um local com saldo, sozinho; mais de um, entra o de MAIOR disponível, e aparece o campo "Local do estoque" para trocar. Sem saldo, o aviso de sempre, sem liberar o envio.
+- **Fora:** a sobra (o que sobrou do produto no implemento, a devolução ao estoque) fica para depois, com a sua própria decisão. Também fica para depois a conferência do horímetro da carga contra a máquina, e a tela de lote.
+- **Permissão e fuso:** os mesmos da abertura (`lancarApontamento` e fuso configurado).
+- **Sem backend e sem migration.** Testes: `tests/smoke/diarioDasAtividades.test.jsx` (opção Insumo, unidade, gravação, Mistura, saldo insuficiente, horímetro e a seta de voltar) e `tests/smoke/cargaInsumoRegras.test.js` (a próxima carga, o marcador, as linhas e o local).
+
+- **Revisão do Codex (PR #424):** (1) atividade com VÁRIAS áreas: o destino e a numeração da carga são só do apontamento de hoje DO PASTO aberto (`atividade_area_id`); sem ele, `criarApontamento` cria o do pasto; (2) mexer no formulário depois de uma falha esquece o envio guardado (`esquecerUltimo`), e a pendência pergunta antes de abandonar um envio incerto; (3) enquanto a carga sai, o voltar e o fechar da janela ficam travados.
+
+## D-PROD-335 — Sem internet, Grupo 1: nada se perde, nada duplica, nenhuma foto se apaga
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário ("Verifique os bugs offiline"). A varredura achou 21 defeitos confirmados, e ele escolheu corrigir primeiro o Grupo 1 ("Grupo 1 primeiro (Recomendado)") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SEM-INTERNET-GRUPO1-D335-REPORT.md`](./SEM-INTERNET-GRUPO1-D335-REPORT.md)
+
+**Decisão.** São seis correções; os Grupos 2 e 3 ficam para depois e estão no relatório.
+
+1. **Quem envia carrega antes da passada.**
+   - O que estava errado: o lançamento e o cancelamento do cocho e a transferência e o cancelamento do depósito só se registravam no motor quando a tela de um lote ou de um cocho carregava. O mesmo valia para as portas de Marca, Unidade, Categoria e Tipo de atividade. Depois de o Android fechar o app, a passada deixava esses registros parados (e mostrava "Tudo sincronizado").
+   - O que muda: a passada confere se a fila tem algo que ninguém sabe enviar (`temTipoSemRegistroNaFila`, `temEntidadeSemPortaNaFila`) e, nesse caso, carrega esses módulos antes de enviar (`prepararTiposDeEnvio`).
+2. **Uma passada por vez na fila de cadastros.** `syncOfflineEntityQueue` passa a fazer uma passada só por vez: quem pede durante uma passada recebe ela e mais uma volta em seguida. Antes, duas passadas ao mesmo tempo criavam o cadastro duas vezes no servidor.
+3. **Item em envio é intocável.**
+   - Na fila de cadastros: uma edição ou exclusão feita enquanto a criação do registro vai ao servidor (`EM_ENVIO`) vira um item próprio, depois dela. Antes, ela entrava no item que já estava subindo e se perdia, ou o apagava e o registro voltava.
+   - A edição nova também não entra numa edição recusada.
+   - No motor: o resultado do envio só é gravado se o item ainda está na fila. Antes, "Excluir" feito durante o envio era desfeito e o registro ia assim mesmo.
+4. **Lote manda a versão.** A edição do lote leva `versao_esperada` (D-PROD-316), que a porta descartava. Sem ela, a edição feita sem internet apagava, sem aviso, o que outra pessoa tinha mudado.
+5. **Fotos de tarefa são somadas no servidor.**
+   - `PATCH /lancamentos-tarefa/:id` aceita `fotos_adicionar`. O servidor trava a tarefa e soma essas fotos às que ela tem, sem repetir; com `fotos` junto, a soma é sobre a lista enviada.
+   - A passada das fotos manda só as novas. Antes ela mandava a lista inteira lida da cópia do aparelho, e uma cópia antiga ou de outra fazenda apagava as fotos da tarefa.
+   - A passada também:
+     - pula a foto excluída durante o envio;
+     - espera a criação ou edição da tarefa que está na fila;
+     - só apaga a foto do aparelho com a resposta do servidor.
+   - Quando a foto sobe, a tela de detalhes aberta passa a mostrá-la.
+   - Uma edição aberta antes não a apaga (`atualizarTarefa(..., { fotosDaTela })`). Se a pessoa tirar a foto de propósito, ela sai.
+6. **O lançamento do cocho que tentou subir não some.**
+   - O servidor grava `operation_id` no lançamento, fora do fingerprint, então o replay não muda.
+   - O lançamento que tentou subir sem resposta continua na lista com e sem internet, até a lista do servidor trazer o mesmo código.
+   - Antes ele sumia sempre que o celular dizia ter internet, e a pessoa lançava de novo.
+
+> **Numeração:** a `main` (`471ad9c9d`) indicava `Próxima decisão: D-PROD-334`, reservada pela PR #424. Antes do merge, a #424 levou a D-PROD-334 (`dd8d4525a`) e a `main` passou a indicar `Próxima decisão: D-PROD-335`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-336. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-337 — Sem internet, Grupo 2: sem travas escondidas e sem aviso que engana
+
+**Data:** 2026-11-26 · **Origem:** pedido do proprietário ("Continue corrigindo bugs"), depois do Grupo 1 (D-PROD-335) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SEM-INTERNET-GRUPO2-D337-REPORT.md`](./SEM-INTERNET-GRUPO2-D337-REPORT.md)
+
+**Decisão.**
+1. **A espera por falta de rede acaba quando a rede volta.**
+   - Antes: com o celular mostrando sinal mas sem dados, as falhas se acumulavam e "Enviar agora" não mandava nada por até 10 min.
+   - Agora: a falha de rede fica marcada no item (`ultimo_erro.falha = 'rede'`). A volta da internet, a volta ao app, a abertura do app, "Enviar agora" e a sincronização nos dois sentidos liberam essa espera (`liberarEsperaDeRede`).
+   - A espera depois de erro do servidor continua.
+   - Uma espera maior que a maior possível é relógio do celular que voltou e não segura o item.
+2. **"Tudo sincronizado" só quando nada ficou no celular.**
+   - Antes: o cartão olhava só a baixa dos dados.
+   - Agora: com registros na fila (aguardando ou precisando de atenção), o fim mostra "N registros ficaram no celular".
+3. **A leitura do cocho parada não trava o cocho.**
+   - Antes: uma leitura recusada deixava os lançamentos do mesmo cocho "aguardando" para sempre.
+   - Agora: o tipo `independente` (leitura) não espera nem segura ninguém pelo recurso, nem na passada nem no envio direto.
+4. **O valor recusado não aparece como salvo.** A edição ou exclusão que o servidor recusou não é mais aplicada por cima da lista do servidor. Ela espera a pessoa decidir na janela Sincronização.
+5. **Cada fazenda vê só a sua fila no mapa.**
+   - Antes: a tarefa da fazenda A editada sem internet aparecia no mapa da fazenda B.
+   - Agora: a fila de cadastros informa a fazenda de cada item (`empresaId`), e o mapa usa só a fila da fazenda selecionada.
+6. **"Excluir" a tarefa criada no aparelho limpa tudo.** As fotos guardadas dela saem junto e o mapa relê na hora. Quando os cadastros feitos sem internet chegam ao servidor, o mapa também relê e tira a marca "aguardando envio".
+7. **Sessão vencida diz o motivo.** O item fica com o motivo "O acesso deste celular venceu: saia e entre de novo para enviar." Antes ficava "aguardando" sem explicação.
+
+**Fica para uma missão com mudança no servidor:**
+- A transferência do depósito que tentou subir com sinal fraco ainda some do histórico, porque a movimentação de estoque não guarda o código da operação.
+- A edição de cadastro com sinal fraco ainda dá erro em vez de ir para a fila. O PATCH precisa reconhecer o pedido repetido, senão a versão (D-PROD-316) acusaria um conflito falso.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica D-PROD-336, mas a D-PROD-335 está nas PRs #425 (Grupo 1) e #426 (diário), e uma delas vai passar a D-PROD-336. Esta é a D-PROD-337 e o marcador passa a D-PROD-338. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-338 — Sem internet, Grupo 3: os limites (ordem, armazenamento, fotos, usuários, fazendas)
+
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário ("Vamos continuar nas partes de offline, de ajuste, de bug, correções de bug") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SEM-INTERNET-GRUPO3-D338-REPORT.md`](./SEM-INTERNET-GRUPO3-D338-REPORT.md)
+
+**Decisão.**
+1. **A fila de cadastros anda na ordem em que os itens entraram.** A ordem passa a ser a chave crescente do armazenamento, não a hora do celular. Antes, com o relógio corrigido para trás, o lote podia subir antes da área que ele cita.
+2. **Armazenamento cheio não finge que salvou.**
+   - Na criação sem internet, a fila é gravada antes da cópia.
+   - Na edição, a cópia volta ao valor de antes quando a fila não grava.
+   - Nos dois casos a tela recebe o erro. Antes o registro aparecia como salvo sem estar em fila nenhuma.
+3. **Guardar a foto no celular nunca derruba o salvar da tarefa.** `guardarFotosDaTarefa` não lança mais e devolve quantas fotos couberam. As que não couberam viram aviso. Antes a tela mostrava "Erro ao salvar tarefa", e salvar de novo criava outra tarefa.
+4. **A foto é conferida na hora da escolha.**
+   - A foto HEIC é recusada com uma explicação.
+   - A foto sem tipo ganha o tipo pela extensão.
+   - Arquivo que não é foto é recusado.
+   - A foto é reduzida já na escolha, então a guardada sem internet também fica pequena.
+   - A soma das fotos (salvas, guardadas no celular e novas) não passa de 3,5 MB. O servidor aceita 4 MB por tarefa.
+   - As miniaturas são liberadas ao sair do formulário.
+5. **As cópias de leitura são de quem entrou.** Quando outra pessoa entra no mesmo celular, as cópias de leitura e a cópia do mapa daquele cliente são apagadas antes de ela usar o app. Antes ficavam até alguém tocar em "Sair", e a pessoa seguinte via, sem internet, as listas da anterior, inclusive as que só um administrador vê.
+6. **Trocar de fazenda sem internet não mostra tudo vazio.** As listas do servidor são do cliente inteiro. Sem cópia própria da fazenda selecionada, a lista usa os registros dela (pelo `empresa_id`) que estão nas cópias das outras fazendas.
+
+> **Numeração:** a `main` (`0b482ce35`) indica `Próxima decisão: D-PROD-338`, que é esta (`node scripts/dev/proxima-decisao.mjs`); o marcador passa a D-PROD-339. A D-PROD-336 continua com a PR #426. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-340 — Fechar o cadastro do mapa não derruba o app; o "+" de Pontos na coluna da direita, sem a lista no meio
+
+**Data:** 2026-11-27 · **Origem:** defeitos relatados pelo proprietário: "quando eu clico em cadastrar ponto … leva para o mapa de cadastro e depois volta" e "quando eu abro o mapa, eu vou fechar de cadastro … ele trava tudo", na web e no app. Os dois foram reproduzidos num navegador real (Chromium + WebGL) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`CADASTRO-MAPA-FECHAR-D340-REPORT.md`](./CADASTRO-MAPA-FECHAR-D340-REPORT.md)
+
+**Decisão.**
+1. **`setSourceData` não lança com o mapa já removido.**
+   - O que acontecia: ao fechar o editor do cadastro (`MapaDesenho`), a limpeza do cursor e a do arrasto rodavam DEPOIS da limpeza que remove o mapa (o React desmonta os efeitos na ordem em que foram declarados). Nesse ponto, `map.getSource` lançava.
+   - Por que virava tela branca: o app não tem ErrorBoundary, então o React desmontava a raiz inteira. Era o "trava tudo".
+   - Quando acontecia:
+     - sempre, ao fechar uma área ou linha nova;
+     - ao fechar um ponto já marcado, caso que ficou alcançável com a D-PROD-333, em que o toque só marca o ponto.
+   - O que muda: a leitura da fonte dentro de `setSourceData` fica protegida, e isso vale para todos os mapas que usam essa função.
+2. **O "+" (Novo ponto) da aba Pontos fica DENTRO da coluna da direita**, acima de Atualizar, Localizar e Mover. Fica como `acimaDaPilha` no `MapaControlesMobile`. Antes ele ficava por baixo dessa coluna: só uma faixa de 14 px pegava o toque, e o resto caía em "Atualizar mapa".
+3. **Aberto pelo "+", o cadastro já nasce no editor de ponto.** O estado inicial vem de `?novo=ponto`. Ao fechar, ele volta direto ao Mapa Geral. Antes, a lista do cadastro aparecia por um instante na ida e na volta, e parecia que a tela ia e voltava.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica D-PROD-339 na `main` (`db40842a6`, depois da #428). A PR #426 (diário, outra sessão) perdeu de novo o número para uma PR mergeada antes (agora a D-PROD-338) e deve passar à 339. Para não colidir, esta é a **D-PROD-340**, e o marcador passa a D-PROD-341. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-341 — Abertura do Diário das atividades: pasto com serviço antigo e máquina no envio
+
+**Causa (defeito 1).** Um pasto com uma atividade EM ANDAMENTO que não tem a linha `[abertura-servico ...]` na observação dos apontamentos (as criadas pelo fluxo antigo, como Gradagem e Combate à cigarrinha) abria o Diário direto no cabeçalho, com "Abertura não registrada neste serviço.". Não havia tela de tipo nem de abertura, então o usuário não conseguia iniciar nada.
+
+**Correção.**
+- Com a atividade recebida, lida a abertura com sucesso e sem ela, o Diário vai ao passo "abrir" com o tipo fixo e a operação da atividade já escolhidos (`tipoFixoDaOperacao`, `operacaoEscolhidaId`). Uma linha de ajuda diz "Este pasto já tem o serviço <nome> em andamento, sem abertura. Preencha para iniciar.".
+- Enquanto a abertura carrega, aparece só "Carregando…" (sem cabeçalho nem menu). Com abertura gravada, começa no cabeçalho como antes. Se a leitura falhar, o comportamento de antes continua.
+- "Iniciar serviço" manda o `tipo_atividade_id` da atividade aberta. O servidor reaproveita essa atividade e grava o apontamento de abertura nela.
+- Voltar leva ao passo "tipo". A mensagem "Abertura não registrada neste serviço." saiu (ficou sem uso).
+
+**Causa (defeito 2).** `bem_id` não estava em `CAMPOS_DO_REGISTRO_DE_CAMPO` (`src/apis/atividades/lancamentoAtividadePort.js`), então `registrar()` o descartava antes do envio. A atividade criada ficava sem máquina, só com ela na observação, contra o que a D-PROD-332 (emenda) diz. Não havia outro filtro no caminho (`registrarCampo` → `registerAtividadeDeCampo` → porta).
+
+**Correção.** `bem_id` entra na allowlist, com comentário. O backend não muda: ele já aceita `bem_id`. Sem migration.
+
+**Testes.** `tests/smoke/diarioDasAtividades.test.jsx` (f2 e f3: o formulário com o tipo e a operação do serviço, e o `tipo_atividade_id` no envio; 1: "Carregando…" sem cabeçalho; 3: falha na leitura mantém o cabeçalho) e `tests/smoke/lancamentoAtividades.test.jsx` (LA-PORTA-BEM: `registrar()` leva `bem_id` no corpo).
+
+**Escolher atividade em andamento (pedido do dono, mesma entrada).** Com uma ou mais atividades abertas no pasto (as de `atividades` do resumo da área cujo `area_status` não é CONCLUIDA, ou seja, EM_ANDAMENTO ou PLANEJADA), o Diário abre na tela "Em andamento neste pasto": uma lista com o nome, o início (dd/mm) e a etiqueta "Com abertura" ou "Sem abertura", e o botão "Nova atividade", que leva à tela do tipo. A etiqueta vem dos apontamentos de cada atividade (uma consulta por linha; "…" enquanto lê). Tocar numa linha lê a atividade inteira (`lerAtividadeParaAcoes`, passado ao diário como `lerAtividade`, para o diário não importar a pasta do mapa): com abertura, vai ao cabeçalho do serviço; sem ela, cai no formulário de abertura do defeito 1 (tipo e operação já escolhidos). Sem atividade aberta, abre no tipo, como antes. Do tipo, o Voltar volta à lista. Quando o tipo escolhido já tem uma atividade aberta no pasto, aparece "Já existe <nome> em andamento neste pasto: iniciar entra nela." (só aviso, não bloqueia). Testes: `tests/smoke/diarioEmAndamentoNoPasto.test.jsx` (7) e `tests/smoke/diarioFase2.test.jsx` (a lista pela aba, sem ler no clique).
+
+**Uma abertura por máquina + implemento (frentes, pedido do dono).** Vários tratores e implementos trabalham no mesmo pasto, no mesmo tipo de atividade, ao mesmo tempo. Cada um precisa do seu serviço aberto, com a sua abertura (máquina, implemento, horímetro, responsável), lançado separado. **Decisão:** a frente é o conjunto de apontamentos de UMA atividade cuja linha de abertura tem a mesma chave `bemId|implementoId` (implemento vazio vale como chave própria). Não há atividade nova: o servidor já reaproveita a atividade aberta do tipo e área e grava um apontamento por chamada, então cada "Iniciar serviço" vira um apontamento com a abertura da sua frente, dentro da mesma atividade. Sem backend e sem migration (`chaveDaFrente`, `frentesDosApontamentos` e `apontamentosDaFrente` em `aberturaServicoRegras.js`; `aberturaDosApontamentos` não mudou).
+
+No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (máquina + implemento, responsável, início). Tocar abre só aquela frente: o cabeçalho, o "Lançado hoje" e a carga usam só os apontamentos dela, e a numeração da carga e o "apontamento de hoje" são por frente. A carga que cria o apontamento do dia leva a linha de abertura da frente na observação, então o dia seguinte continua na frente certa. "Nova atividade" do mesmo tipo com outra máquina ou implemento envia normalmente e entra como mais uma frente (o aviso diz isso). A trava: a mesma máquina com o mesmo implemento não abre uma segunda frente no pasto; não envia, o botão fica desabilitado e a ajuda manda tocar no serviço na lista.
+
+**Como casa com o modelo futuro:** uma atividade por área e tipo, com várias frentes dentro, cada uma com a sua abertura, horímetro, responsável, insumo e encerramento. A frente já é a unidade que o modelo vai guardar; hoje a chave mora na observação do apontamento, depois terá registro próprio.
+
+**Limites:** "Encerrar serviço" ainda é "Em breve", então uma frente aberta não fecha. Frentes não aparecem fora do Diário: o Lançamento de Atividades continua vendo uma atividade só. Apontamentos de dias anteriores gravados antes desta emenda (sem a linha de abertura) não entram em frente nenhuma. Uma atividade aberta parada há mais de 30 dias segue respondendo 409 `ATIVIDADE_SERVICO_PARADO`, e o Diário não grava (a escolha fica na Nova realização).
+
+**Revisão do Codex (PR #426, P1):** continuar uma atividade sem abertura, com mais de uma atividade aberta do mesmo tipo no pasto, deixava o servidor escolher a mais recente, e a abertura podia cair em outra. Agora não envia (aviso e botão desabilitado): conclua uma delas e tente de novo.
+
+**Testes:** `aberturaServicoRegras.test.js` (frentes), `diarioEmAndamentoNoPasto.test.jsx` (b, c, e, f, f2, g, g2), `diarioDasAtividades.test.jsx` (carga por frente, d1 e d2).
+
+**Uma entrada só (pedido do dono).** Os Detalhes da área tinham três entradas de diário: a pílula "Manejos" do rodapé (abria a "Nova realização"), o botão verde "Diário das atividades" no topo da aba Manejos (D-PROD-332, PR #420) e a ação de linha "Diário da máquina" (a tela antiga `DiarioDaMaquina`). Agora a entrada é uma só, o "Diário das atividades" (`DiarioDoPasto`), aberto pela pílula "Manejos" do rodapé e pela ação de linha, que passa a se chamar "Diário das atividades". Religadas: a pílula "Manejos" (antes `JanelaRegistroDeCampo`) e a ação de linha (antes `DiarioDaMaquina`). Removida: o botão do topo da aba Manejos. Os arquivos `DiarioDaMaquina.jsx` e `RegistroDeCampo.jsx` continuam: a página Lançamento de Atividades segue usando os dois. Nos Detalhes da área, a "Nova realização" ainda abre pela ação de linha "+ Lançamento" (presa à atividade, D-PROD-278); só a pílula "Manejos" deixou de abri-la. Sem migration e sem backend. (Esta frase sobre a página foi superada pela "Organização das entradas" abaixo: a página deixou de usar a `DiarioDaMaquina`.)
+
+**Organização das entradas (pedido do dono, mesma D-PROD-341).** Lista final das entradas do diário:
+1. Pílula "Manejos" do rodapé da área (Detalhes da área): `DiarioDoPasto` sem atividade (lista "Em andamento neste pasto" ou, sem atividade aberta, o tipo).
+2. Ação de linha "Diário das atividades" da atividade em andamento na área (⚡ na aba Manejos): `DiarioDoPasto` com a atividade.
+3. Ação de linha "Diário das atividades" na página Lançamento de Atividades (⚡ de atividade ABERTA com pasto em andamento; abre no primeiro pasto em andamento): `DiarioDoPasto` com a atividade lida. A lista da página relê ao gravar (prop `aoGravar`).
+
+*Religado e removido:* a ação "Diário da máquina" da página virou "Diário das atividades" e abre o `DiarioDoPasto`; a `DiarioDaMaquina` saiu da página (import e uso). Não há mais "Diário da máquina" em menu nenhum. Os arquivos da tela antiga (`DiarioDaMaquina.jsx`, `DiarioSecoes.jsx`, `implementoRegras.js`, `diarioMaquinaService.js` e seus testes) foram removidos porque ficaram sem uso (o gate `source-closure` exige); `RegistroDeCampo.jsx`, a porta, o backend (rotas do diário da máquina), as tabelas e os dados ficam intactos.
+
+*Sobrou e por quê:*
+- "Nova realização" (`RegistroDeCampo`): na página (criar pela barra e pelos cartões dos 7 tipos) e nos Detalhes da área (ação "+ Lançamento" e "Só <tipo>"). É o lançamento completo por área e tipo (máquina, mão de obra, insumo, serviço); o diário ainda não cobre isso (no serviço aberto, "Encerrar serviço" e as outras opções seguem "Em breve").
+- "Planejar" e "Nova atividade" da página: planejamento da atividade, não registro de campo.
+- Pílula "Manejos" e a ação de linha da área abrem o mesmo diário por caminhos diferentes (no rodapé, sem atividade escolhida; na linha, com ela). Ficam as duas porque a lista do dono as nomeia. Se o dono quiser uma só, a ação de linha de `AcoesDaAtividadeDaArea.jsx` sai numa linha: é decisão dele.
+- "Iniciar serviço" é o botão de dentro do diário, não uma entrada. "Iniciar atividade" não existe mais no código.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` (`471ad9c9d`) indicou D-PROD-334. A PR #424 (Insumo) reservou o 334, então esta correção é a D-PROD-341, e o marcador passa a D-PROD-342. A PR #428 (offline, Grupo 3) mergeou antes com a D-PROD-338 e a #429 com a D-PROD-340, por isso esta passou de 338 a 341.
+
+## D-PROD-342 — Sinal fraco: a edição vai para a fila, o servidor reconhece a mesma edição repetida e a transferência não some do histórico
+
+**Data:** 2026-11-27 · **Origem:** os dois itens "com mudança no servidor" das D-PROD-337/338, liberados pelo proprietário ("pode continuar com os itens do servidor") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SINAL-FRACO-D342-REPORT.md`](./SINAL-FRACO-D342-REPORT.md)
+
+**Decisão.**
+1. **A edição de cadastro sem resposta vai para a fila.** Sinal fraco, Wi-Fi sem dados ou sessão vencida deixam o `adapter.update` sem resposta. A edição entra na fila de cadastros com a versão que a pessoa viu, como a criação já entrava (D-PROD-308), e a tela mostra o valor editado. Antes dava erro e a pessoa refazia. A recusa do servidor, quando ele responde, continua voltando para a tela.
+2. **A mesma edição repetida não é conflito.** O servidor ganhou `pedidoJaAplicado` em `versaoDoRegistro.js`, usado no lote e no cocho/depósito. Uma edição com `versao_esperada` antiga, mas cujos campos já estão exatamente como no registro, é aceita: é a mesma edição chegando de novo depois que a resposta se perdeu. Uma edição diferente com versão antiga continua 409. O pedido vazio nunca conta como aplicado. A comparação segue o tipo do que está gravado:
+   - texto como texto exato ("01" ≠ "1"; a chave de 44 dígitos nunca vira número);
+   - Decimal arredondado às 4 casas da coluna;
+   - data como instante;
+   - objeto (jsonb) com as chaves em ordem.
+3. **A tarefa repetida não duplica o histórico.** A mesma edição da tarefa chegando de novo, por exemplo a "Conclusão" ou a foto que subiu sem resposta, não grava outra linha no histórico. O registro só de histórico, sem campos (como "Registro"), continua gravando a cada envio.
+4. **A transferência do depósito e a baixa do cocho que tentaram subir são confirmadas na hora.** Ao ler o histórico com internet, a confirmação é pedida logo (`sincronizarTudo`, no máximo uma vez a cada 20 s). O servidor deduplica pelo código da operação, e o lançamento volta com os ids reais em segundos. Antes ficava fora até a passada seguinte. Ela continua sem aparecer como "aguardando" enquanto confirma, porque a lista do servidor pode já tê-la e sem como casar apareceria duas vezes. Sem internet, aparece como aguardando.
+5. **A fila não junta nada a um envio que ficou sem resposta.** O item que foi ao servidor e não teve resposta passa a contar como já tentado (`ja_tentado`), seja a edição com internet, seja o envio da fila. O que a pessoa fizer depois entra na fila como item próprio:
+   - a correção de uma edição já tentada vai depois dela e sem versão. Juntar as duas faria a repetição levar a versão velha com valores novos, e a edição daria conflito consigo mesma;
+   - a edição de uma criação já tentada vai depois da criação. O servidor devolve o que já tem para o mesmo id, e a edição somada à criação se perderia.
+6. **A exclusão que recebe "não existe" conta como feita.** Ela chegou numa tentativa sem resposta, ou outra pessoa excluiu. Antes ficava em "precisa de atenção".
+7. **O fechamento do período do cocho não entra na fila de cadastros.** As portas de `SuplementacaoEvento` e `SuplementacaoLote` pedem `edicaoSemResposta: 'erro'`, porque o motor de sincronização repete o lançamento inteiro. Na fila antiga, o fechamento iria fora de ordem.
+
+> **Numeração:** nasceu D-PROD-341. A PR #426 (diário, outra sessão) levou a D-PROD-341 para a `main` (`6aa675672`), que passou a indicar `Próxima decisão: D-PROD-342`, que é esta (`node scripts/dev/proxima-decisao.mjs`). O marcador passa a D-PROD-343. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-343 — Sincronização, Fase 1 (proteção): o feito sem internet aparece no mapa, a baixa não segura o envio e não engana
+
+**Data:** 2026-11-27 · **Origem:** plano de sincronização aprovado pelo proprietário ("fazer as implementações para melhorar"), a partir da auditoria do lado da baixa · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SINCRONIZACAO-FASE1-D343-REPORT.md`](./SINCRONIZACAO-FASE1-D343-REPORT.md)
+
+**Decisão.**
+1. **O cocho, o depósito, a área, o ponto e a linha feitos sem internet aparecem no mapa já.** A fila de cadastros é aplicada na leitura da cópia do mapa (`comFilaDaEntidade`), como já era com as tarefas (D-PROD-330). Antes eles só apareciam no cadastro: no pasto, o cocho novo não podia ser tocado para lançar a leitura. Valem as mesmas regras das tarefas: só a fila da fazenda; o recusado não entra; o excluído sai.
+2. **A volta da internet só baixa de novo se a última baixa tem mais de 3 min.** Com o sinal piscando, cada volta baixava tudo de novo: dezenas de listas inteiras a cada vez. O envio não espera, porque a volta da rede sempre envia (`gatilhosDeSincronizacao`).
+3. **A baixa toma a vez da sincronia por parte (mapa, cadastros, telas), não pela baixa inteira.** O envio pedido no meio passa entre uma parte e outra. Antes, a baixa (minutos, no sinal fraco) segurava a vez, e o que se fazia nesse tempo não subia.
+4. **A baixa das telas não engana e não demora à toa.**
+   - O erro do servidor (5xx) e a sessão recusada contam como falha: antes a parte aparecia como "baixada".
+   - Quando o servidor diz que algo não existe mais (404), a cópia sai do aparelho: antes o lote excluído abria sem internet.
+   - Depois de 6 faltas de rede seguidas a baixa para, e o que faltou conta como falha. Antes, cada caminho esperava 20 s.
+   - Sem permissão (403) continua não sendo falha.
+5. **A resposta do pedido mais antigo não apaga a do mais novo.** Ao guardar uma leitura, fica a do pedido mais recente (`pedido_em`, na mesma transação). Antes, a leitura lenta da sincronização chegava depois da releitura feita ao salvar e apagava o registro novo da cópia.
+6. **As telas abertas se atualizam ao terminar a sincronização.** O mapa relê a cópia nova sem pedir de novo ao servidor (`atualizar-mapa` com `jaBuscado`), e as outras telas abertas releem.
+7. **O armazenamento do app fica protegido.** O app pede `navigator.storage.persist()` ao abrir, para que o sistema não apague o que espera envio quando o celular fica sem espaço. Se o sistema negar, tudo segue como antes.
+
+**Ficou de fora, de propósito:**
+- **Dono por pessoa na fila de cadastros.** Pular os itens de outra pessoa faria o registro dela esperar até ela entrar de novo, talvez nunca. Hoje eles sobem com a conta de quem está no celular. Fica para decidir com o proprietário.
+- **O servidor recusar um app desatualizado.** Exige o app mandar a versão em todo pedido; vai junto da Fase 4 (APK novo).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` indica a D-PROD-342 enquanto a PR da D-PROD-342 não entra; esta é a seguinte. O marcador passa a D-PROD-344. Conferir de novo antes do merge (regra A5).
+
+## D-PROD-344 — Sincronização, Fase 2: a versão do registro também em área, ponto de referência, linha e tarefa
+
+**Data:** 2026-11-27 · **Origem:** plano de sincronização aprovado pelo proprietário; auditoria do servidor (D8: só lote e cocho conferiam a versão) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SINCRONIZACAO-FASE2-D344-REPORT.md`](./SINCRONIZACAO-FASE2-D344-REPORT.md)
+
+**Decisão.**
+1. **O servidor confere a versão (`versao_esperada`) na edição de área, ponto de referência, linha e tarefa**, como no lote e no cocho (D-PROD-316). A conferência é feita sob a trava da linha. Com a versão velha e outra edição, a resposta é 409 `REGISTRO_VERSAO_CONFLITO` e nada é gravado. A mesma edição repetida não é conflito (D-PROD-342). Sem versão, grava como antes, o que mantém compatível o app antigo e a cascata interna.
+2. **Na tarefa, só a edição de campos confere a versão.** Somar fotos e registrar no histórico não apagam o que outra pessoa fez, então não conferem.
+3. **A repetição compara o valor já tratado pelo servidor.** A altura digitada "30,5" repetida conta como a mesma edição. As colunas Decimal com outra escala informam as próprias casas (`escalas`).
+4. **O app manda a versão nos formulários de área, ponto e linha** (o `updated_date` do registro aberto). As portas repassam o campo. A fila sem internet segue as regras da D-PROD-316: vale a versão da primeira edição, e a continuação vai sem versão.
+5. **A tela da tarefa ainda não manda a versão.** As fotos tiradas sem internet sobem sozinhas depois de salvar e mudam a versão; com a versão, a edição seguinte na mesma tela daria um falso "alterado por outra pessoa". O servidor já aceita a versão; o app passa a mandá-la quando a tela reler a tarefa depois das fotos.
+
+> **Numeração:** depois da D-PROD-343 (Fase 1). O marcador passa a D-PROD-345. Conferir antes do merge (regra A5).
+
+## D-PROD-345 — Sincronização, Fase 3: pontos de referência, linhas e tarefas baixam só o que mudou
+
+**Data:** 2026-11-27 · **Origem:** plano de sincronização aprovado pelo proprietário; auditoria da baixa (H1: quase tudo vinha inteiro a cada sincronização) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **Relatório:** [`SINCRONIZACAO-FASE3-D345-REPORT.md`](./SINCRONIZACAO-FASE3-D345-REPORT.md)
+
+**Decisão.**
+1. **`GET /pontos-referencia/mudancas`, `/linhas-geograficas/mudancas` e `/lancamentos-tarefa/mudancas`** seguem o mesmo contrato da D-PROD-309 (`consultarMudancas`):
+   - `desde`, cursor e páginas;
+   - a mesma forma pública da listagem;
+   - as exclusões vêm da auditoria;
+   - a mesma permissão da listagem;
+   - o tenant vem do auth_context.
+   A linha não é excluída: sai com `ativo: false`, que volta como item alterado.
+2. **O app registra as três listas como incrementais**, cada uma com a ordem da listagem do servidor:
+   - pontos e linhas: criação crescente;
+   - tarefas: alteração decrescente.
+   `nativeRequest` junta pelo id com a cópia do aparelho, e quem chama não percebe diferença. Nas tarefas, que trazem as fotos dentro e cresciam a cada baixa, é o ganho maior.
+3. **A área fica de fora de propósito.** A listagem da área traz a ocupação (o gado dentro), que muda com as movimentações sem mudar a área. Uma lista "só o que mudou" mostraria a ocupação velha.
+4. **Índice:** `PontoReferencia` e `LinhaGeografica` não têm `(cliente_id, updatedAt)`, e a consulta usa `(cliente_id, …)` e ordena. Com poucos registros por cliente, a diferença é pequena. Se crescer, uma migration futura cria os dois índices; esta missão não cria. `LancamentoTarefa` já tem o índice.
+
+> **Numeração:** depois da D-PROD-344 (Fase 2). O marcador passa a D-PROD-346. Conferir antes do merge (regra A5).
+
+## D-PROD-346 — Sincronização, Fase 4: com o app fechado, o Android avisa o que espera envio (APK 1.0.5)
+
+**Data:** 2026-11-27 · **Origem:** o proprietário pediu a Fase 4 ("Quero continue", "Não pare") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** 1.0.5 (código 6) · **Relatório:** [`SINCRONIZACAO-FASE4-D346-REPORT.md`](./SINCRONIZACAO-FASE4-D346-REPORT.md)
+
+**Decisão.**
+1. **Aviso com o app fechado, sem enviar sozinho.** As filas vivem dentro do app, e só o código do app sabe enviá-las na ordem certa, com idempotência e versão. Reescrever isso na parte nativa seria refazer a sincronização inteira, com risco alto.
+   - O plugin próprio `AvisoDeEnvio` (Java, em `android/app`) recebe do app a quantidade que ainda não chegou ao servidor: as que estão aguardando e as que precisam de atenção.
+   - Com algo pendente, o Android roda `AvisoDeEnvioWorker` a cada 15 minutos (WorkManager), só com internet. Se o app está fora de uso há pelo menos 10 minutos, aparece "N registros esperando envio — toque para enviar".
+   - O aviso é um só: substitui o anterior e não toca de novo. O toque abre o app, que envia na hora (o app já envia ao abrir e ao voltar).
+   - Com a fila vazia, o trabalho é cancelado e o aviso sai.
+   - A permissão de avisos (Android 13 em diante) é pedida na primeira pendência.
+2. **Ao sair do app, o que espera envio tenta já** (evento `pause`). Antes só tentava ao voltar. Isto chega pela atualização automática, também no APK 1.0.4.
+3. **O pacote novo continua chegando ao APK 1.0.4.** `app-version.json` ganha `nativoMinimo` (5). O código confere se o plugin existe (`Capacitor.isPluginAvailable`) e, sem ele (APK antigo, iPhone, web), não liga nada. Antes, subir o `versionCode` cortaria a atualização automática de quem não instalou o APK novo.
+
+**Ficou de fora, de propósito:** o envio de verdade com o app fechado, porque exigiria duplicar as filas na parte nativa. E o iPhone, que não tem o plugin e onde nada muda.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` (`a33ede1b6`) indicou D-PROD-346. A D-PROD-347 (mapa leve, PR #436) e a D-PROD-348 (diário, PR #434) entraram na `main` antes, deixando a 346 para esta; o marcador continua D-PROD-349.
+
+## D-PROD-347 — Mapa leve, etapa 1: medir e tirar a trava do zoom nos nomes das áreas
+
+**Data:** 2026-11-27 · **Origem:** proprietário: deixar o Mapa Geral tão rápido quanto o do AgriWebb sem trocar o mapa; autorizou fazer tudo sozinho, "sempre tentando ao máximo deixar igual o atual" · **Relatório:** [`MAPA-LEVE-D347-REPORT.md`](./MAPA-LEVE-D347-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` deu D-PROD-347 (a D-PROD-346 está reservada pela PR #434). O marcador passa a D-PROD-348.
+
+- **Medição (nova):** `tests/e2e/harness/run-perf.cjs` abre o harness com uma fazenda grande (`?grande=200`: 200 pastos, 200 lotes, 50 cochos), num celular emulado com CPU 4× mais lenta, e mede abertura, arrastar e zoom (quadros, layout, estilo). O harness voltou a abrir o Mapa Geral (stub de `AuthContext`).
+- **Causa da trava no zoom:** no fim de `arrumarRotulos`, cada nome era lido (`getBoundingClientRect`) e logo escalado, um por um — cada leitura depois de uma escrita recalculava a página inteira. 200 nomes = 200 recálculos por revisão, e a revisão roda a cada 120 ms durante o zoom (D-PROD-129).
+- **Decisão (comportamento igual):**
+  - a última passada lê todos os nomes e só depois escala todos (duas passadas);
+  - durante o zoom, a revisão mexe só nos pastos que estão na tela (com folga de ¼); o `moveend` revê todos, como antes.
+- **Resultado (200 pastos, CPU 4×):** zoom de 2,5 → 8,5 quadros/s; layout no gesto de 36 s → 0,05 s; quadro mais lento de 1,2 s → 0,22 s. Arrastar sem mudança (≈ 9 quadros/s): o custo que resta são os ~400 marcadores HTML reposicionados a cada quadro — próximas etapas (pontos e lotes desenhados pelo próprio mapa).
+
+## D-PROD-348 — Diário das atividades: o modelo de frentes (uma atividade por pasto e tipo, máquinas dentro)
+
+**Decisão.** No pasto, cada tipo de atividade é UMA atividade (a atividade do pasto). As máquinas em campo são as FRENTES dela (máquina + implemento): cada frente tem a sua abertura, o horímetro inicial e final, o seu operador e os seus lançamentos. A frente continua sendo lida dos apontamentos (D-PROD-341, emenda); o que muda é que o encerramento também é um apontamento.
+
+**O que muda.**
+- **Passos do Diário.** `escolher` (Em andamento neste pasto): UM cartão por atividade, com "N máquinas em campo" e o início; tocar abre `atividade`. `atividade` (novo): o cabeçalho (Pasto, Início, Máquinas), um cartão por frente (máquina, implemento, operador, horímetro inicial e "Hoje"; a encerrada mostra "Encerrado" e o horímetro final e não toca), "Adicionar máquina" (abre `abrir` com o título "Adicionar máquina" e o tipo e a operação da atividade já escolhidos) e "Encerrar atividade". "Iniciar serviço" volta a `atividade`. Tocar numa frente aberta abre `iniciado`: o serviço dela (7 opções, "Lançado hoje" só com os lançamentos dela) e "Encerrar serviço".
+- **Encerrar serviço (uma frente).** Painel com "Horímetro final" obrigatório, que não pode ser menor que o inicial (pt-BR, como a abertura). Grava um apontamento do dia com a observação `[encerramento-servico bem=<id> impl=<id> hor=<decimal> bemn=<enc> impln=<enc>]`: ordem fixa; implemento e nomes opcionais; campo vazio não entra. Não envia `operador_usuario_id` (o operador é opcional no apontamento, e o responsável da abertura pode estar desativado). Depois a frente vira "Encerrado".
+- **Encerrar atividade.** Painel com o "Horímetro final" de cada frente aberta. Grava um encerramento por frente (na ordem do início), relê a atividade para pegar a `versao` e chama `concluirAtividade` com `data_conclusao` de hoje. Se uma máquina falha, para e diz qual. Se a conclusão falha depois dos encerramentos, avisa, e a nova tentativa só conclui: as frentes já encerradas não entram de novo. Exige EDITAR a atividade (`acoes.editar`, a checagem do "Concluir" da Lançamento, `g.editar` do concluir no backend): sem ela o botão fica desabilitado com o aviso e a função recusa sem gravar nada. "Encerrar serviço" segue só com lançar apontamento.
+- **Trava de duplicidade.** A mesma máquina com o mesmo implemento não abre outra frente no pasto, aberta OU encerrada. Cada caso tem a sua mensagem.
+- **Leitura.** `frentesDosApontamentos` reconhece o encerramento: vale o encerramento com a mesma chave cujo dia é o da abertura mais recente da frente ou depois dela (uma máquina reaberta depois não é fechada pelo encerramento antigo). Novas funções em `aberturaServicoRegras.js`: `lerEncerramento`, `marcadorDoEncerramento`, `observacaoComEncerramento`, `validarEncerramento`, `resumoDasFrentes`, `textoDasMaquinasEmCampo`. `textoDaObservacao` tira também a linha de encerramento.
+
+**O que NÃO muda.** Sem backend, sem migration, dados intactos. A abertura continua sendo a linha `[abertura-servico …]`; o encerramento é um apontamento a mais, com uma linha na observação. Nenhuma tabela nova. Permissão, fuso e as rotas (`criarApontamento`, `concluirAtividade`, `registrarCampo`) são as que já existiam. O horímetro segue como texto na observação, como na abertura.
+
+**Limites conhecidos.**
+- A atividade nasce junto com a 1ª máquina: os tipos que exigem máquina pedem `bem_id` ao criar (`registrarCampo`). Por isso "Adicionar máquina" só existe depois da primeira.
+- "Hoje" do cartão conta lançamentos do dia, não horas.
+- Frente encerrada não reabre nesta atividade. Depois de concluída, a atividade sai da lista do pasto, e uma nova do mesmo tipo começa do zero.
+- Conclusão de um tipo que exige produção pode ser recusada pelo servidor. O aviso sai na tela com a mensagem dele, e as máquinas já encerradas ficam encerradas.
+- A lista "Atividades em andamento" dos Detalhes da área ainda não mostra "N máquinas em campo" (só o Diário mostra).
+
+**Testes.** `tests/smoke/diarioFrentes.test.jsx` (12 testes, (a) a (h): lista, passo da atividade, Adicionar máquina e as travas, serviço da frente, encerrar serviço, encerrar atividade com a falha no concluir, atividade sem frente, duplo clique). `diarioDasAtividades.test.jsx` e `diarioEmAndamentoNoPasto.test.jsx` foram ao passo novo, com as asserções do corpo enviado mantidas. `aberturaServicoRegras.test.js` cobre o encerramento. `lancamentoAtividades.test.jsx` (LD-1) cobre a atividade sem frente.
+
+**Correção no caminho.** O formulário de "Adicionar máquina" mostrava "já tem serviço aberto" também para a frente encerrada. Agora a frente encerrada tem a sua frase (`MSG_FRENTE_ENCERRADA`), no mesmo ponto em que a trava já decidia.
+
+> **Numeração:** nasceu D-PROD-342 (`node scripts/dev/proxima-decisao.mjs` na `main` `6aa675672`). Antes do merge, a `main` levou as D-PROD-342 a D-PROD-345 (sem internet e sincronização, PRs #430 a #433); esta passou a D-PROD-348 e o marcador a D-PROD-349 (a D-PROD-346 é da PR #435, ainda aberta, e a D-PROD-347 da PR #436, já mesclada).
+
+## D-PROD-349 — Mapa leve, etapa 2: lotes desenhados pelo próprio mapa
+
+**Data:** 2026-11-27 · **Origem:** proprietário, continuação da D-PROD-347: "sempre tentando ao máximo deixar igual o atual" · **Relatório:** [`MAPA-LEVE-D349-REPORT.md`](./MAPA-LEVE-D349-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-348; a `main` deu a D-PROD-348 ao Diário das atividades (PR #434, `dcdea1947`) e passou a indicar `Próxima decisão: D-PROD-349`, que é esta (`node scripts/dev/proxima-decisao.mjs`, regra A5). O marcador passa a D-PROD-352.
+
+- **Problema:** depois da etapa 1, o arrastar continuava pesado. Com 200 pastos, cada quadro reposicionava ~400 marcadores HTML (lotes e nomes) e recalculava o estilo deles.
+- **Decisão:** o ícone do lote deixa de ser marcador HTML e passa a ser desenhado pelo mapa.
+  - Fonte GeoJSON `mg-lotes`, com a camada `symbol` `mg-lotes` (ícone) e, por cima, a `mg-lotes-ident` (identificador). Elas ficam acima das áreas e linhas, nunca somem por colisão e são recriadas com as outras camadas (`ensureMgLayers`).
+  - A imagem é a mesma figura do motor (D-PROD-191) com a contagem escrita dentro, num canvas no `devicePixelRatio`:
+    - mesma posição, cor, letra e halo;
+    - milhar com ponto;
+    - sem `text-field`: o estilo sem internet não tem fonte de letras.
+  - Cache por desenho + contagem: a mesma chave nunca é redesenhada. Na troca de estilo, as imagens voltam pelo `ensureLayers` e pelo `styleimagemissing`.
+  - Posição pelo atributo `comRotulo` da fonte: `[0,-26]` sozinho, `[0,-14]` com o nome embaixo. Para desviar do lote, os nomes usam caixas calculadas (ponto na tela + deslocamento + tamanho), sem medir elemento.
+  - Clique pela camada. O clique na área ou na linha por baixo é ignorado quando há lote no ponto, e o `hitArea` enxerga o lote.
+  - Arrastar pelos eventos da camada: o mapa não desliza, uma cópia HTML aparece só durante o arrasto, e `onDragLotes` recebe os mesmos argumentos de antes. Abaixo de 4 px é clique.
+  - Piscar do alerta: `icon-opacity` da camada do identificador, todos juntos.
+- **Fica em HTML nesta etapa:** nomes das áreas, pontos, cochos, tarefas e localização. Por isso o lote agora fica abaixo deles quando se encostam.
+- **Resultado (200 pastos, CPU 4×):**
+  - recálculo de estilo no arrastar: ≈ 9,5 s → ≈ 5 s;
+  - na densidade 1, o arrastar foi de 21 para 33 quadros/s;
+  - na densidade do Pixel 7, ≈ 9 → ≈ 10 quadros/s. Ali o harness é limitado pela pintura do mapa na CPU (SwiftShader), mesmo sem nenhum marcador HTML;
+  - o zoom quase não muda: o custo dele são os nomes.
+- **Riscos:**
+  - medir em celular de verdade;
+  - conferir no app (Android e iOS) que o canvas lê os pixels da figura SVG;
+  - imagens por contagem acumulam na sessão.
+
+- **Correções da revisão independente (antes do merge):**
+  - o piscar do alerta muda só o `feature-state` dos lotes que piscam (antes trocava a pintura da camada e o mapa refazia todos os lotes a cada 550 ms);
+  - arrasto com mouse encerra se o botão for solto fora do mapa (`buttons === 0`, `mouseup`/`blur` na janela);
+  - toque longo não começa em cima de um lote, e o clique que encerra um toque longo não abre os lotes (`deveComecarToqueLongo`, `acaoDoCliqueNoLote`, `hitLote`); `queryRenderedFeatures` recebe `[x, y]` (com `{x, y}` o MapLibre consultava a tela inteira);
+  - imagem que falha usa a reserva (círculo verde antigo, sem a contagem), avisa uma vez e tenta de novo até 3 vezes;
+  - imagens que nenhum lote usa saem do mapa e do cache (não com os lotes escondidos pelo filtro);
+  - devicePixelRatio relido no `resize`.
+
+## D-PROD-350 — Celular de mais de uma pessoa: o que ficou para enviar sobe com a conta da fazenda (como o AgriWebb)
+
+**Data:** 2026-11-27 · **Origem:** o proprietário escolheu fazer como o AgriWebb ("faz assim, o AgriWebb funciona como?") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`CELULAR-COMPARTILHADO-D350-REPORT.md`](./CELULAR-COMPARTILHADO-D350-REPORT.md)
+
+**Como o AgriWebb faz** (lido no próprio app): os dados ficam por fazenda baixada no celular, não por pessoa. Ao sair, ele só lembra que vai precisar de internet para entrar de novo. Antes de tirar uma fazenda do celular, ele confere o que não foi sincronizado e avisa que isso seria descartado.
+
+**Decisão.**
+1. **O dono da fila do motor é a conta da fazenda (cliente), não a pessoa.** Isso vale para a leitura de cocho, o lançamento e a transferência. O que um peão lançou sem internet sobe quando qualquer pessoa da mesma conta entrar com internet. Antes esperava a mesma pessoa voltar, e podia nunca subir. A fila de cadastros já era assim. O registro de outra conta continua nunca indo com esta sessão. A pessoa que lançou continua gravada no item (`usuario_id`). No servidor, o registro fica com a conta de quem estava no celular na hora do envio.
+2. **Sair da conta com registros pendentes:**
+   - o app confere a fila na hora, não o número que a tela tinha;
+   - com internet, tenta enviar antes, por até 20 s;
+   - só então avisa quantos ficaram, com o texto certo: "ficam guardados aqui e sobem quando alguém desta fazenda entrar com internet". Antes dizia "só com esta mesma conta", o que só valia para parte da fila.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` (`dcc7d46a6`) indicou D-PROD-350. O marcador passa a D-PROD-351. Conferir antes do merge (regra A5).
+
+## D-PROD-351 — Mapa leve: no zoom, o nome da área é ampliado, sem refazer o texto a cada quadro
+
+**Data:** 2026-11-27 · **Origem:** proprietário, testando num tablet fraco depois da D-PROD-349: "antes passar os dedos no mapa travava, agora não trava; o que pega ainda é apenas o zoom, que trava muito" · **Relatório:** [`MAPA-LEVE-D347-REPORT.md`](./MAPA-LEVE-D347-REPORT.md) (seção D-PROD-351)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` `dcc7d46a6` deu D-PROD-351 (a D-PROD-350 está reservada pela PR #438). O marcador passa a D-PROD-352.
+
+- **Causa (perfil do zoom, 200 pastos):** a cada quadro do zoom, os 200 nomes mudavam o tamanho da letra (`fontesRotuloPorZoom`, D-PROD-129), e o navegador refazia o texto de todos. Também havia um `getBoundingClientRect` do canvas depois de escritas na revisão dos nomes.
+- **Decisão (visual igual no fim do zoom):** durante o zoom, `escalarNome` amplia o nome já pronto na razão `fontesRotuloPorZoom(z).nome / fonte0` e só então aplica o encaixe no pasto (D-PROD-130). O tamanho real da letra é aplicado no `arrumarRotulos` completo (fim do zoom) e ao criar o nome. O retângulo do canvas é lido antes de qualquer escrita.
+- **Resultado (harness, 200 pastos, CPU 4×):** zoom de ≈ 5 para ≈ 6,2 quadros/s; recálculo de estilo no zoom de ≈ 20 s para ≈ 14 s; arrastar de ≈ 8 para ≈ 10,8 quadros/s.
+- **Diferença visível:** durante o zoom o nome é uma ampliação do texto, não o texto refeito (diferença de no máximo ¼ px na letra); no fim do zoom fica idêntico ao de antes.
+- **Próximo:** os nomes desenhados pelo próprio mapa (camadas `symbol`), que tiram o custo restante do zoom.
+
+## D-PROD-352 — Diário das atividades: acertos depois das frentes (horas, máquinas em campo, um caminho só, reabrir, produção)
+
+**Decisão.** Cinco acertos pequenos no Diário das atividades, todos só de tela (sem backend, sem migration, dados intactos), na ordem em que a D-PROD-348 os deixou como "limites conhecidos".
+
+**O que muda.**
+- **"Hoje" em horas.** O cartão da frente mostra as horas trabalhadas no dia ("4,5 h"; sem leitura, "Nada hoje"), não a contagem de lançamentos. `horasDaFrenteNoDia` (`aberturaServicoRegras.js`): com linhas de máquina do dia (leitura final − inicial), soma; senão, o maior horímetro lido hoje (`[carga hor=]` e leituras) menos o último lido antes do dia, ou o inicial da abertura. Medidor que anda para trás não entra. O ENCERRAMENTO anterior da frente (com dia antes de hoje) entra como base, junto com as leituras e as aberturas da frente nesses dias: a reabertura não traz horímetro, então sem ele a frente reaberta hoje partia da abertura antiga (1000 em vez de 1050, 60 h em vez de 10 h). Um encerramento de hoje não é base.
+- **"N máquinas em campo" nos Detalhes da área.** A linha da atividade em andamento lê as frentes dela (mesma chave de cache do Diário) e mostra o texto de `textoDasMaquinasEmCampo`; lendo ou com erro, a linha fica como era.
+- **Um caminho só.** "+ Lançamento" (ação da atividade no mapa) abre o Diário na atividade; saiu "Diário das atividades" (repetia a mesma ação). "Só insumo" FICOU (mantido, D-PROD-352): uma atividade SEM máquina não abre o Diário (ele exige máquina, horímetro inicial e responsável na abertura), e a janela de um lançamento de insumo é o único caminho de lançar insumo nela. Na Lançamento de Atividades, "+ Lançamento" do card abre o Diário quando a atividade tem uma área só (`areaUnicaDaAtividade`); com várias áreas segue a Nova realização, que continua sendo o caminho de várias áreas e de reforma. "Só máquina / mão de obra / serviço de terceiro" ficam, porque essas opções ainda são "Em breve" no Diário.
+- **Reabrir frente.** A frente encerrada ganha o botão "Reabrir" (com permissão de lançar e atividade aberta), que grava um apontamento só com `[reabertura-servico bem= impl=]`. A frente está encerrada só se o ÚLTIMO marcador dela (abertura, encerramento ou reabertura, em ordem) for um encerramento. A reabertura não é lançamento do dia, não traz horímetro nem operador e mantém a abertura original no cartão.
+- **Produção exigida.** Se o servidor recusa o "Encerrar atividade" porque o tipo exige produção (`ATIVIDADE_EXIGIDA_PELO_TIPO`, campo `quantidade_produzida`), a atividade segue aberta e o painel mostra "Este tipo de atividade exige informar a produção. Informe a quantidade produzida para encerrar." com o campo da quantidade (unidade de produção da atividade, quando houver). A nova tentativa grava a produção num apontamento (uma vez só) e conclui de novo. A produção leva a observação `[producao-encerramento chave=<chave>]` (uma linha só): a chave é a da TENTATIVA de encerramento, mantida enquanto a produção não é confirmada, zerada quando a conclusão é recusada pela produção e quando a atividade conclui. Antes de gravar de novo, o Diário relê os apontamentos (fresco); se já há um não cancelado com essa chave (a resposta do POST se perdeu), não grava outra vez e conclui. A linha não é lançamento do dia nem horas, e sai do texto da observação. Sem backend: o servidor soma `quantidade_produzida_dia`, então a chave é a única defesa contra a dobra.
+
+**Riscos e limites.** O Insumo do Diário não confere `permite_produto` da operação (o "Só insumo" conferia). "+ Lançamento" numa área planejada agora abre o Diário (adicionar máquina inicia a área). Na Lançamento de Atividades, o "+ Lançar dia" da tabela e o ⚡ seguem pelo caminho antigo.
+
+**Testes.** `aberturaServicoRegras.test.js` (horas, reabertura e ordem dos marcadores), `diarioFrentes.test.jsx` (Reabrir, produção exigida, horas no cartão), `abaDetalhesMaquinasEmCampo.test.jsx`, `mapaAtividadeAcoes.test.jsx`, `lancamentoAtividades.test.jsx` (LD-3, LD-4), `atividadeAreas.test.jsx`, `encerramentoProducaoExigida.test.js`.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` indicou D-PROD-351, que a PR #439 (aberta) já usa; esta ficou com D-PROD-352 e o marcador passa a D-PROD-353.
+
+## D-PROD-353 — Mapa leve, etapa 3: cochos, pontos e tarefas desenhados pelo próprio mapa
+
+**Data:** 2026-11-27 · **Origem:** proprietário, continuação da D-PROD-349: "sempre tentando ao máximo deixar igual o atual" · **Relatório:** [`MAPA-LEVE-D353-REPORT.md`](./MAPA-LEVE-D353-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-350 e passou a D-PROD-352; a `main` deu a D-PROD-350 ao celular compartilhado (PR #438) e a D-PROD-352 ao Diário das atividades (PR #440), e passou a indicar `Próxima decisão: D-PROD-353`, que é esta (`node scripts/dev/proxima-decisao.mjs`, regra A5). O marcador passa a D-PROD-354.
+
+- **Problema:** depois da etapa 2, cochos/depósitos, pontos de referência (bebedouro incluído) e tarefas continuavam marcadores HTML. Com 200 pastos, eram 50 a 100 marcadores a mais, reposicionados a cada quadro do arrastar.
+- **Decisão:** os três grupos passam a ser desenhados pelo mapa, no mesmo padrão dos lotes (`src/lib/maplibre/pontosNoMapa.js`).
+  - Uma fonte GeoJSON e uma camada `symbol` por grupo: `mg-supl`, `mg-pontos`, `mg-tarefas`. Nunca somem por colisão e são recriadas com as outras camadas (`ensureMgLayers`).
+  - A imagem é montada num canvas no `devicePixelRatio`, igual ao marcador: figura sem achatar (36 px no cocho e no depósito, 40 no ponto e na tarefa) ou o círculo da cor; selo "?"/"!" e farol do cocho; indicador do prazo da tarefa. Mesmas posições, cores, bordas e sombras.
+  - Chave da imagem = o que ela desenha (resumo da URL da figura, tamanho, cor, selo, farol, indicador). Cache, fila em fatias, limite de tentativas e poda são os dos lotes (a poda é por grupo).
+  - Reserva por ponto (`coalesce`): o círculo da cor com os mesmos enfeites. Figura de link `http(s)` é pedida com CORS; sem CORS, fica a reserva, e um canvas sujo é trocado por um novo (nada quebra). A tarefa cujo ícone não carrega usa o modelo local da prioridade.
+  - Ordem = z-index de antes: cocho < ponto < lote < identificador < tarefa; Urgente por cima das outras tarefas (`symbol-sort-key`). A localização continua HTML, por cima de tudo.
+  - Clique pela camada, com os callbacks de antes. Só age quem está por cima no ponto tocado (`iconeNoTopo`): tarefa sobre lote abre a tarefa (o lote não abre nem arrasta). A área e a linha por baixo não abrem. `hitArea` e o novo `hitPonto` enxergam os pontos; o toque longo não começa em cima deles (`deveComecarToqueLongo` com `sobrePonto`). O clique ao soltar um lote arrastado não abre o ponto embaixo.
+  - O `title`/`aria-label` vira o `titulo` do ponto na fonte e aparece como título do canvas no mouse.
+- **Diferenças registradas:** o nome do pasto (HTML) fica por cima do ponto quando se encostam; bordas e texto podem variar meio pixel; o leitor de tela não lê mais o nível do cocho no mapa — o texto está no detalhe que abre ao tocar.
+- **Resultado (200 pastos, CPU 4×, densidade 1, antes e depois alternados):**
+  - foco Pontos: arrastar 31 – 33 → 36 – 37 quadros/s; quadros acima de 50 ms ≈ 88 → 29 – 51; recálculo de estilo ≈ 5,9 s → ≈ 4,3 s;
+  - foco Tarefas: arrastar ≈ 36 → ≈ 40 quadros/s; quadros acima de 50 ms ≈ 50 → ≈ 22;
+  - foco Lotes (só 50 pontos saíram do HTML): dentro do ruído;
+  - densidade do Pixel 7: arrastar igual (≈ 11 quadros/s, limitado pela pintura do SwiftShader); zoom quase igual (o custo são os nomes).
+- **Riscos:** medir em celular de verdade; conferir no app (Android/iOS) que o canvas lê os SVGs; ícone antigo gravado como link de outro servidor sem CORS aparece como o círculo da cor (o envio do app grava `data:` URL).
+- **Correções da revisão independente (antes do merge):**
+  - a figura do ponto é carregada fora da fila de desenho (a fila é a mesma dos lotes), com tempo-limite de 8 s; a falha de um link é lembrada por 2 minutos; o grupo publica em no máximo 250 ms com a reserva no que faltar e troca quando a imagem chega;
+  - sobrepostos abrem o de cima: a Urgente e o lote com alerta vão no fim dos dados (o MapLibre devolve o clique na ordem inversa dos dados) e o `iconeNoTopo` escolhe o de maior prioridade;
+  - o clique entrega o objeto novo na hora, mesmo com a imagem nova pendente;
+  - o toque na margem transparente da imagem é da área por baixo (meia largura/altura do ícone visível na fonte); a área de toque volta a ser a de antes.
+
+## D-PROD-354 — Mapa leve, etapa 4: nomes dos pastos desenhados pelo próprio mapa
+
+**Data:** 2026-11-27 · **Origem:** proprietário, num tablet fraco: "arrastar ficou bom; o zoom ainda trava" · **Relatório:** [`MAPA-LEVE-D354-REPORT.md`](./MAPA-LEVE-D354-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-354 (regra A5). Com esta PR aberta, a `main` deixou a D-PROD-354 reservada para ela, deu a D-PROD-355 ao código do aparelho nos cadastros do mapa (PR #442) e passou a indicar `Próxima decisão: D-PROD-356`, que fica.
+
+- **Problema:** depois das etapas 1 a 3, o custo do zoom era quase todo dos ~200 nomes dos pastos, que ainda eram marcadores HTML: a cada quadro o navegador reposicionava e reescalava 200 elementos (recálculo de estilo ≈ 13 a 16 s e layout ≈ 3 s num zoom de 200 pastos).
+- **Decisão:** os nomes passam a ser desenhados pelo mapa, no padrão dos lotes e dos pontos (`src/lib/maplibre/nomesNoMapa.js`).
+  - Fonte GeoJSON `mg-nomes` e duas camadas `symbol`: `mg-nomes` (pasto sem lote: nome centrado no ponto, `icon-anchor: center`) e `mg-nomes-lote` (pasto com lote: topo do nome 10 px abaixo do ponto, `icon-anchor: top` + `icon-translate [0, 10]` em px da tela — o `icon-offset` seria multiplicado pelo `icon-size`). Por cima de todas as camadas do Mapa Geral; sem clique (o clique continua da camada das áreas); nunca somem por colisão do mapa (o nível global resolve).
+  - A imagem é o texto escrito num canvas no `devicePixelRatio`, na letra máxima (12 px): nome 700 branco, "ha" 400 branco a 95%, extra 600 `#fef08a`, `line-height` 1,15, centralizado, sem sombra nem contorno (como o rótulo HTML). Nada de `text-field` (o estilo sem internet não tem glyphs). A Inter é esperada com `document.fonts.load` (até 3 s); sem ela, Arial.
+  - Chave da imagem = linhas desenhadas + cores. Cache, fila em fatias, limite de tentativas, `styleimagemissing`/troca de estilo e densidade da tela são os dos lotes. A poda tira só imagens de textos que não existem mais; as dos outros níveis do texto atual ficam (trocar de nível não redesenha).
+  - **Tamanho no zoom pelo próprio mapa:** `icon-size` = interpolação exponencial de base 2 entre paradas por pasto (`s8`…`s22` na fonte), cada uma = (letra do zoom ÷ 12) × encaixe no pasto (`escalaRotulo` com a folga de `pontoEFolga`, mínimo 60%) — a conta de antes. Durante o zoom não roda JavaScript por quadro para os nomes. O mapa só interpola entre os dois níveis inteiros em volta do zoom; por isso, a cada publicação, as duas paradas em volta do zoom atual são acertadas para o tamanho exato (`tamanhosAcertadosNoZoom`).
+  - **Nível global (nome + ha, só o nome, sigla) sem DOM:** `escolherModoRotulos` com a caixa de cada nome (tamanho conhecido da imagem na letra do zoom + posição da camada, via `map.project`) e a da área (cantos na tela); ícones de lote de outros pastos são obstáculos (o do próprio pasto não conta). No `moveend` decide por todos; durante o zoom, no máximo a cada 120 ms e só pelos pastos na tela, publica só se o nível mudar (D-PROD-129/347).
+  - Saíram do renderer o marcador HTML do nome, `arrumarRotulos`, `escalarNome`, `aplicarFonteRotulo` e `PAR_LOTE`. `fontesRotuloPorZoom` e `escalaRotulo` mudaram para `nomesNoMapa.js` (reexportadas por `mapaGeralRender.js`).
+- **Diferenças registradas:** bordas e linhas podem variar ½ a 1 px; a letra fica um pouco mais suave quando reduzida (imagem escalada pela placa de vídeo); o "ha" e a extra, reduzidos junto com o nome, ficam até ≈ 0,2 px maiores que antes na letra de 10 px; durante o zoom, no pasto cujo nome está chegando ao mínimo de 60% ou ao tamanho normal, o nome pode ficar até ≈ 17% fora do tamanho exato no meio de um nível (parado, é exato); o nível revisto durante o zoom troca a fonte do mapa (o worker refaz os ladrilhos dos nomes nesse instante). Na abertura, os nomes aparecem depois de desenhadas as 200 imagens (≈ 0,3 a 1,7 s depois do mapa, contra 0,1 a 0,8 s antes).
+- **Resultado (200 pastos, CPU 4×, SwiftShader, antes e depois alternados no mesmo harness):**
+  - densidade 1, zoom: 7,0 – 7,2 → 38 – 40 quadros/s; quadros acima de 50 ms 101 – 107 → 8 – 9; recálculo de estilo ≈ 15 s → 0; layout ≈ 3,3 s → 0; script ≈ 7,6 s → 2,4 – 3,1 s;
+  - densidade 1, arrastar: 33 – 38 → 44 – 48 quadros/s; acima de 50 ms 40 – 71 → 3 – 4;
+  - densidade do Pixel 7 (2,625), zoom: 5,5 – 6,7 → 8,8 – 10,1 quadros/s; p95 383 – 483 ms → 183 – 233 ms; estilo 12,6 – 16,4 s → 0 (o resto é o SwiftShader pintando na CPU); o "antes" perdia passos da rodinha (terminava em zoom 11,2 – 11,6 em vez de 11,46);
+  - densidade do Pixel 7, arrastar: 9,4 – 11,4 → 12,4 – 13,1 quadros/s; estilo ≈ 4,3 – 5,4 s → 0,02 s.
+- **Revisão independente:** duas corridas de severidade baixa corrigidas. (1) Uma publicação que ainda esperava imagens quando o mapa era refeito (`clearAll` + mapa novo) escrevia os nomes velhos no mapa novo: agora ela confere se o objeto de estado ainda é o atual. (2) Uma publicação que ainda esperava imagens quando o texto mudava (por exemplo, a coloração do mapa) publicava nomes cuja imagem não estava no mapa: agora as imagens que ela publica contam como em uso. Testes N354-7 novos, que falham sem a correção.
+- **Riscos:** medir no tablet de verdade; conferir no app (Android/iOS) a letra Inter e a nitidez do texto reduzido; o primeiro desenho dos 200 nomes na abertura.
+
+## D-PROD-355 — O código do aparelho também em área, ponto de referência, linha e setor: com o sinal fraco, nada em dobro
+
+**Data:** 2026-11-27 · **Origem:** pendência da sincronização (auditoria do servidor, D2), pedida pelo proprietário ("consegue ir resolvendo todos esses bugs sem parar?") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`ID-DO-APARELHO-CADASTROS-D355-REPORT.md`](./ID-DO-APARELHO-CADASTROS-D355-REPORT.md)
+
+**Decisão.**
+1. **A criação de área, ponto de referência, linha e setor aceita o id gerado no aparelho** (UUID, `criarComIdDoAparelho`, como o lote e o cocho na D-PROD-308):
+   - a mesma criação repetida devolve o registro já criado, com o mesmo número;
+   - o mesmo id em outra conta dá 409 `ID_DO_APARELHO_EM_USO`, sem dizer de quem;
+   - criado e depois excluído dá 409 `ID_DO_APARELHO_EXCLUIDO` e não recria;
+   - sem id, o servidor gera o id, como antes.
+2. **No app, as quatro portas pedem o id do aparelho** (`idDoAparelho: true`) e o mandam na criação. Antes, com o sinal fraco, a resposta da criação se perdia, o app mandava de novo e o servidor gravava um segundo registro.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` (`bafa269b2`) indicou D-PROD-353. A D-PROD-353 (mapa leve, etapa 3, PR #441) entrou antes e a D-PROD-354 está reservada pela PR #443 (mapa leve, etapa 4); esta passou a D-PROD-355. O marcador passa a D-PROD-356. Conferir antes do merge (regra A5).
+
+## D-PROD-357 — As fotos tiradas sem internet sobem em partes que cabem no envio
+
+**Data:** 2026-11-27 · **Origem:** pendência da sincronização (auditoria do servidor, D5), pedida pelo proprietário · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`FOTOS-EM-PARTES-D357-REPORT.md`](./FOTOS-EM-PARTES-D357-REPORT.md)
+
+**Decisão.**
+1. **As fotos guardadas no celular sobem em partes de no máximo `LIMITE_DAS_FOTOS_NA_TAREFA`** (3,5 MB, com folga dentro dos 4 MB que o servidor aceita por tarefa enviada).
+   - Cada parte é uma soma própria (`fotos_adicionar`), com o seu registro no histórico.
+   - As fotos de uma parte só saem do aparelho com a resposta dela. Se uma parte fica sem resposta, as fotos dela continuam guardadas e sobem depois, sem repetir as anteriores.
+   - A foto maior que o limite vai sozinha.
+   Antes, todas iam num pedido só. Muitas fotos passavam do limite, o servidor recusava e elas ficavam em "precisa de atenção".
+2. **A conferência na hora da escolha** (D-PROD-338, `fotosCabemNaTarefa`) continua. Esta divisão protege as fotos guardadas antes dela e os casos que escapam dela.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-357 (354 reservado pela PR #443, 355 da PR #442, 356 reservado pela PR #444). O marcador passa a D-PROD-358. Conferir antes do merge (regra A5).
+
+## D-PROD-358 — A tela da tarefa manda a versão que a pessoa viu (sem falso "alterado por outra pessoa")
+
+**Data:** 2026-11-27 · **Origem:** pendência da D-PROD-344 (o servidor já conferia, a tela não mandava), pedida pelo proprietário · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`VERSAO-NA-TAREFA-D358-REPORT.md`](./VERSAO-NA-TAREFA-D358-REPORT.md)
+
+**Decisão.**
+1. **A tela de detalhes da tarefa e a lista de tarefas mandam `versao_esperada`** ao salvar a edição e ao mudar o status. O registro só de histórico não confere, como na D-PROD-344. Antes, duas pessoas editando a mesma tarefa, uma delas sem internet, apagavam a edição uma da outra sem aviso.
+2. **A foto que sobe com a tela aberta atualiza a versão da tela.** O aviso das fotos enviadas (D-PROD-335) passa a levar também o `updated_date` da tarefa. A lista guarda essa versão para o formulário aberto. Era isso que segurava a D-PROD-344: sem esse cuidado, a edição seguinte daria um falso conflito.
+3. **A cópia montada sem internet não manda versão** (`versaoVista`: `_isOffline` → nada). A hora dela é local, e mandá-la daria um falso conflito depois que a fila sobe. A fila sem internet já cuida da ordem (D-PROD-316). A mesma regra passa a valer nos formulários de área, ponto e linha (D-PROD-344).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-358 (356 reservado pela PR #444, 357 pela PR #445). O marcador passa a D-PROD-359. Conferir antes do merge (regra A5).
+
+## D-PROD-356 — Caminho único do Diário: "+ Lançamento" em toda a Lançamento de Atividades, e Insumo só com `permite_produto`
+
+**Data:** 2026-11-27 · **Origem:** acerto do caminho único do Diário das atividades (fecha os limites da D-PROD-352)
+
+> **Numeração:** D-PROD-354 (PR aberta), D-PROD-355 e D-PROD-357 já estão na `main`; esta é a D-PROD-356, reservada para a PR #444 e o marcador continua D-PROD-359 (a 357 e a 358 já estão na `main`).
+
+**Decisão.** Dois acertos de tela, sem backend, sem migration e sem mudança de dados.
+
+**O que muda.**
+- **Um só "+ Lançamento" numa atividade em andamento (Lançamento de Atividades).** A coluna Situação da tabela, o botão do card do celular, o card "Atividades em andamento" e o ⚡ da linha usam o mesmo caminho (`lancarNaAtividade`): com UMA área na atividade, abre o Diário das atividades dessa área já na atividade; com VÁRIAS áreas (ou nenhuma), segue a Nova realização preenchida, como antes. Se a atividade não puder ser lida e o diário não abre, a Nova realização também abre (com o aviso). No ⚡, o rótulo "Diário das atividades" saiu: a entrada é "+ Lançamento", só com a permissão de lançar numa atividade aberta; com várias áreas, abre no primeiro pasto em andamento, e sem nenhum, segue a Nova realização. A Nova realização continua sendo o caminho de criar, de várias áreas e de reforma.
+- **Insumo só com `permite_produto`.** A opção "Insumo" (Carga de insumo) do serviço no Diário só aparece quando a operação da atividade permite produto. É a mesma flag do "Só insumo" do mapa (`flagsDoTipoDaAtividade`, em `atividadeLinhasRegras.js`, reaproveitada sem cópia). A flag fecha por padrão: enquanto as operações carregam, ou se a leitura delas falha, o Insumo não aparece, e a carga não abre. A flag da própria atividade, quando vem, vale sobre a lista de operações. As outras seis opções seguem como estavam.
+
+**O que NÃO muda.** Os "+" por tipo dentro da atividade aberta (`LancamentosDaArea`, a janela de um lançamento por tipo e por área) seguem como estão: o Diário ainda mostra Máquina, Mão de obra e Serviço de terceiro como "Em breve", e desviá-los para o Diário tiraria um caminho que funciona hoje. O mapa ("Só máquina / mão de obra / insumo / serviço") também segue igual.
+
+**Riscos e limites.** A regra do Insumo depende de a operação chegar à tela: o Diário recebe as operações pela mesma lista da `DetalhesArea` e da Lançamento de Atividades. Operação inativa e fora dessa lista esconde o Insumo (fechado por padrão).
+
+**Testes.** `lancamentoAtividades.test.jsx` (LD-1, LD-2, LD-2b, LD-5 a LD-9, LA-RAIO-1), `diarioDasAtividades.test.jsx` (fixture com `permite_produto`; bloco m1 a m6 do Insumo).
+
+## D-PROD-359 — O abastecimento dentro da frente: a tela real na mesma janela do serviço, com o registro do dia
+
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (PR B do Diário das atividades, depois da D-PROD-348 e da D-PROD-356): a opção "Abastecimento" do serviço abria "Em breve" · **Branch:** `feat/diario-abastecimento` · **Migration:** nenhuma · **APK:** a conferir (só front-end)
+
+**Decisão.** A opção "Abastecimento" do serviço de uma frente abre a tela de abastecimento NA MESMA janela do serviço, como a Carga de insumo (D-PROD-334): sem wizard e sem popup sobre popup. Grava pelo fluxo que já existe (a prévia no servidor, a confirmação com `operation_id` persistente e a baixa do estoque pela tabela de abastecimentos). Nenhuma rota, tabela, migration ou serviço de gravação novo.
+
+**O que muda.**
+- **A tela.** Cartão "Abastecimento" com "Abastecer o <máquina da frente>"; origem "Tanque da fazenda" (padrão) ou "Posto externo" (as origens `ESTOQUE`/`EXTERNO`). Tanque da fazenda: o Produto (das opções "Produtos aceitos" do tanque da máquina; um só já vem escolhido, com o nome real do estoque), o tanque (só se a máquina tem mais de um que aceita o Produto), o local do estoque com "Disponível neste local" na unidade do cadastro do Produto, a quantidade com a unidade do Produto (sem seletor), o contador da máquina (Horímetro, Odômetro ou Ciclos, quando a máquina tem) com a última leitura, e o Responsável só para leitura (é o da frente). Posto externo: o valor total da nota (R$) e o número da nota ou cupom; sem local e sem baixa de estoque.
+- **Salvar.** Valida; cria ou acha o registro de hoje da frente (o `apontamento_id`); pede a prévia; sem bloqueio, confirma direto. Com bloqueio (saldo insuficiente, por exemplo), ou se o envio falhar, a revisão aparece NA MESMA tela, com "Confirmar abastecimento" (ou "Repetir o mesmo envio", no resultado incerto) e "Corrigir os dados". O envio incerto usa o mesmo envio compartilhado da janela de abastecimento da área (repetir e consultar). Voltar e fechar ficam travados enquanto a gravação sai.
+- **O registro do dia.** O abastecimento precisa de um apontamento. Usa o CONFIRMADO de hoje da frente (o mesmo que a carga usa). Sem ele, cria um apontamento vazio, com a abertura da frente na observação, e guarda o id: uma nova tentativa não cria outro.
+- **Permissão e estado.** A opção só aparece com a permissão de lançar apontamento e a de criar abastecimento; some na frente encerrada. As outras cinco opções seguem "Em breve".
+- **"Lançado hoje".** Entram os abastecimentos CONFIRMADOS de hoje da máquina da frente (o cancelado não entra): ícone de bomba, título "Abastecimento", "Produto · local" (ou "Posto externo") e a quantidade, como "80 L". `lancamentosDoDia` e o cálculo das horas não mudam: a junção é feita depois, em `abastecimentoNaFrenteRegras.js`.
+- **Compartilhado.** `useOpcoesDoAbastecimento` (novo) reúne as consultas de Produtos do bem e de locais e as regras da escolha (um Produto ou local único já vem escolhido; a escolha que saiu das opções é avisada). O `FormularioAbastecimento` passou a usar o hook, sem mudança de comportamento; a tela nova usa o mesmo. No `useFluxoAbastecimento`, a prévia aceita o registro do dia como complemento, e a confirmação lê a prévia mais recente por ref (quem confirma logo depois da prévia não usa a versão antiga).
+- **Layout.** O fim do conteúdo rolável da janela do Diário ganha um respiro igual à altura do rodapé, para a última linha de "Lançado hoje" não ficar atrás do botão. Vale para carga, abastecimento e serviço.
+
+**O que NÃO muda.** Backend, banco, rotas, a tela Abastecimentos e a janela de abastecimento da área (D-PROD-252). A baixa de estoque e o FEFO continuam sendo do servidor. O corpo do abastecimento de estoque segue sem `origem` (o servidor assume ESTOQUE, como o formulário de sempre).
+
+**Riscos e limites.** "Completou o tanque?" não aparece (o mockup aprovado não o tem; o valor enviado é "Não"). Lote vencido e escolha de lotes são decididos no campo de lotes ANTES da prévia; a revisão mostra só os bloqueios. O respiro do rodapé não foi conferido em celular real.
+
+**Testes.** `diarioAbastecimento.test.jsx` (a a h: a tela, tanque da fazenda com o corpo enviado, registro do dia criado uma vez, posto externo, revisão com bloqueio na mesma tela, "Lançado hoje" com "80 L", permissão e frente encerrada), `abastecimentoNaFrenteRegras.test.js`, `diarioDasAtividades.test.jsx` e `diarioFrentes.test.jsx` (com a permissão de abastecimento mockada), e os de `FormularioAbastecimento` e abastecimento (`patrimonio*`, `*bastecimento*`, `lancamentoAtividadesLinhas`).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-359 (a 354 é de uma PR aberta; 355, 357 e 358 já estão na `main`). Esta ficou com D-PROD-359, e o marcador passa a D-PROD-360.
+
+## D-PROD-360 — Mapa leve, etapa 5: com o satélite, o mapa de ruas por baixo dele não é mais desenhado
+
+**Data:** 2026-11-27 · **Origem:** depois da etapa 4, o proprietário pediu o próximo passo ("Siga com próximo passo então"): o que sobra no zoom com o satélite · **Relatório:** [`MAPA-LEVE-D360-REPORT.md`](./MAPA-LEVE-D360-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-360 (regra A5). Com esta PR aberta, a `main` deixou a D-PROD-360 reservada para ela, deu a D-PROD-361 ao cadastro no mapa (PR #449) e passou a indicar `Próxima decisão: D-PROD-362`, que fica.
+
+- **Problema:** o satélite (Google no site, MapTiler no app) é uma camada raster posta por cima do estilo de ruas (OpenFreeMap Liberty, ~110 camadas: estradas, rios, nomes de cidades). O satélite cobre a tela inteira, mas o MapLibre continuava baixando, processando e desenhando o mapa de ruas embaixo dele a cada passo do zoom e do arrasto. No app, a limpeza do cache do satélite (até 4.000 imagens lidas uma a uma) rodava a cada 200 imagens novas, justamente durante o zoom.
+- **Decisão:**
+  - Quando o satélite fica **pronto** e **carregado na tela** (evento `idle` do mapa com a fonte do satélite carregada), as camadas do estilo-base **abaixo** do satélite são escondidas (`visibility: none`), menos o `background` e as de negócio (`PREFIXOS_FONTES_NEGOCIO`). Sem camada visível, a fonte de ruas deixa de ser usada e o MapLibre para de pedir os tiles dela.
+  - A visibilidade de cada camada é guardada e volta igual quando o usuário volta para **Mapa** ou quando o satélite falha (camada que já estava escondida continua escondida).
+  - Enquanto o satélite carrega (inclusive quando a fonte é trocada: sessão renovada, nova tentativa), as ruas aparecem, como antes.
+  - App: depois de 200 imagens guardadas, e uma vez ao abrir o app, a limpeza do cache fica marcada e só roda quando o mapa passa 20 s sem gravar imagem nova (`MS_SOSSEGO_LIMPEZA`), no máximo 2 min depois de marcada (`MS_TETO_ADIAMENTO`).
+- **Diferença visível:** o crédito do mapa de ruas no rodapé (OpenFreeMap, OpenMapTiles) sai no satélite, porque esses dados deixam de ser mostrados; fica o crédito do satélite (Google ou MapTiler + OpenStreetMap). Fora isso, a tela é idêntica (comparação de pixels no harness). Se faltar uma imagem do satélite (área nova, sinal fraco), aparece o fundo liso do mapa no lugar das ruas.
+- **Resultado (harness, 200 pastos, CPU 4×, densidade do Pixel 7, satélite simulado por servidor local, página nova a cada rodada, zoom e arrasto por áreas novas, três rodadas alternadas):**
+  - tiles de ruas baixados: 9 → 0;
+  - quadros/s: 7,7 · 9,7 · 10,3 → 7,8 · 12,2 · 11,9;
+  - quadros acima de 100 ms: 194 · 169 · 157 → 188 · 108 · 115;
+  - trabalho do processador principal: 9,1 · 8,7 · 8,0 s → 8,5 · 7,2 · 7,0 s.
+- **Revisão independente:** quatro achados corrigidos.
+  - (1) Os atalhos de "pronto" confiavam em `isSourceLoaded`, que vale `true` para fonte ainda sem uso, e escondiam as ruas antes de qualquer imagem da área nova.
+  - (3) Esconder no primeiro tile deixava o resto da tela piscar no fundo.
+  - Correção de (1) e (3): esconder só no `idle`, com a fonte do satélite carregada.
+  - (2) Com a sessão renovada (401/403) ou numa nova tentativa, as ruas ficavam escondidas enquanto a fonte nova carregava. Agora elas voltam até lá.
+  - (4) A limpeza podia nunca rodar com o mapa sempre em uso ou com o app fechado antes. Correção: teto de 2 min e uma limpeza por abertura do app.
+- **Testes:**
+  - `maplibreAreasUnificacao.test.jsx`:
+    - SR-01: um tile só não esconde; `idle` com o satélite carregado esconde; fundo, negócio e camada já escondida ficam; Mapa devolve igual; satélite de novo esconde de novo.
+    - SR-02: satélite que falha devolve as ruas.
+    - SR-03: sessão renovada devolve as ruas até o próximo `idle`.
+  - `sateliteGuardadoApp.test.js`:
+    - SG-06: a limpeza espera 20 s sem imagem nova.
+    - SG-07: com imagens novas a cada 10 s, ela roda no máximo 2 min depois de marcada.
+  - Todos falham sem a mudança.
+
+## D-PROD-361 — Cadastrar no mapa como no AgriWebb, etapa 1: "+" com pasto, ponto e linha e editor no dedo
+
+**Data:** 2026-11-27 · **Origem:** o proprietário pediu cadastrar pastos, pontos e linhas no mapa como no AgriWebb, também sem internet · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA1-D361-REPORT.md`](./MAPA-CADASTRO-ETAPA1-D361-REPORT.md)
+
+**Contexto.** O editor do Cadastro do Mapa já desenha pasto e linha por toque, arrasta vértice e ponto, insere no meio, remove, desfaz, tem ímã nas divisas, "minha localização" e grava sem internet (fila com `versao_esperada`, D-PROD-344/358). Faltava chegar a ele pelo Mapa Geral e usá-lo bem no dedo. As outras lacunas frente ao AgriWebb (mira no centro, caminhar gravando o contorno, régua, excluir sem internet, KMZ, dividir/juntar pastos) ficam para as etapas seguintes.
+
+**Decisão.**
+1. **O "+" da aba Pontos do Mapa Geral abre a escolha Novo pasto · Novo ponto · Nova linha** (`NovoCadastroMapaBotao`). Cada opção vai a `MapaCadastro?novo=area|ponto|linha`, que abre direto o editor certo e, ao fechar, volta ao Mapa Geral (como o ponto na D-PROD-333/340). Um valor desconhecido abre a lista, como antes. A permissão é a mesma: `novo` em `pec-mapa-cadastro`.
+2. **No dedo, o alvo do vértice e do meio passa de 14 para 22 px** (`EDITOR_VISUAL.acerto.toque`). O toque é reconhecido também pelo pointer `touch`/`pen` do WebView (`eToque`), não só pelo `touchstart`. No modo Mover, a linha fina pega a 16 px no dedo (6 px no mouse).
+3. **Botões do editor com alvo de 44 px em tela de toque** (`@media (pointer: coarse)`): fechar, barra de cima (Mapa · Satélite · minha localização · ímã · régua) e barra de baixo. No mouse o desenho segue a referência.
+4. **A barra de baixo não passa mais da tela.** Presa em `left: 50%`, ela tinha meia tela de largura e "Reiniciar"/"Salvar" ficavam cortados no celular. Agora ocupa até a tela inteira e quebra em duas linhas.
+5. **Na linha, o botão Mover diz "Mover linha inteira"** (antes "Mover área inteira").
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-361 (359 na `main`, 360 reservado pela PR #448). O marcador passa a D-PROD-362. Conferir antes do merge (regra A5).
+
+## D-PROD-362 — Cadastrar no mapa como no AgriWebb, etapa 2: mira no centro, seguir minha posição e seta de direção
+
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (cadastrar no mapa como no AgriWebb, "movendo o ponto ou clicando para redirecionar na minha localização") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA2-D362-REPORT.md`](./MAPA-CADASTRO-ETAPA2-D362-REPORT.md)
+
+**Decisão.**
+1. **Mira fixa no centro** (botão ⌖ "Mira no centro", na coluna da direita do editor).
+   - A pessoa move o mapa por baixo da mira e toca **"Marcar aqui"**, um botão verde grande acima da barra de baixo.
+   - No dedo é mais preciso que tocar no lugar, porque o dedo cobre o ponto.
+   - O que "Marcar aqui" faz vem de `acaoDaMira` (`src/lib/maplibre/miraDoEditor.js`):
+     - no ponto, marca (ou move) o ponto no centro;
+     - no pasto ou linha em desenho, põe o próximo vértice, com o mesmo ímã e o mesmo fechamento do toque;
+     - com um vértice escolhido (Editar → tocar no ponto), leva esse vértice para a mira ("Levar ponto N para a mira");
+     - pasto fechado sem vértice escolhido: o botão fica cinza, com a dica de como escolher.
+   - Tudo entra no desfazer.
+   - Com a mira ligada, o toque no mapa só move o mapa, para não criar ponto sem querer. As medidas sobem para não cobrir a mira.
+2. **Seguir minha posição** (botão ➤). Cada leitura nova do GPS recentra o mapa, sem mudar o zoom. Com a mira ligada, ela fica em cima de onde a pessoa está, e "Marcar aqui" marca o lugar onde ela pisa. Arrastar o mapa com o dedo para de seguir, como no AgriWebb. O Mapa Geral continua sem seguir: lá o proprietário quer só o ponto andando (D-PROD-302).
+3. **Seta de direção no ponto azul.** A seta mostra para onde o celular aponta (`useRumoDoAparelho`):
+   - vem da bússola, por `deviceorientationabsolute` no Android e `webkitCompassHeading` no iPhone;
+   - andando (≥ 0,7 m/s), o rumo do GPS vale mais (`rumo`/`velocidade` passam a vir em `PosicaoGps`);
+   - sem bússola nem rumo, a seta some.
+4. **Sem internet:** nada muda no caminho de gravar. A mira só escolhe o lugar, e o cadastro segue o mesmo caminho (cópia local + fila com `versao_esperada`).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-362 (361 é a etapa 1, PR #449). O marcador passa a D-PROD-363. Conferir antes do merge (regra A5).
+
+## D-PROD-363 — Cadastrar no mapa como no AgriWebb, etapa 3: caminhar com o GPS gravando o contorno sozinho
+
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (cadastrar pastos e linhas como no AgriWebb, também sem internet) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA3-D363-REPORT.md`](./MAPA-CADASTRO-ETAPA3-D363-REPORT.md)
+
+**Decisão.**
+1. **Gravar caminhando** na captura por GPS de pasto e de linha (`CapturaGPSPoligono`), como o "walk the boundary" do AgriWebb.
+   - Gravando, cada leitura do GPS com precisão ≤ 25 m e a ≥ 5 m do último ponto vira ponto (`deveGravar`, `src/lib/maplibre/gravacaoCaminhando.js`).
+   - Leitura velha ou ruim não grava, e a tela avisa "Sinal do GPS fraco".
+   - **Pausar/Continuar**; **Canto** marca um canto exato no meio da gravação; **Terminar** enxuga a trilha.
+   - Antes, só dava para tocar "Marcar ponto N" em cada canto, e isso continua disponível.
+2. **Enxugar a trilha** (`simplificarTrilha`, Douglas-Peucker em metros, tolerância 1,5 m). Tira os pontos no meio das retas e mantém a primeira, a última e os cantos marcados à mão (`fixo`, que não vai ao servidor). Confirmar no meio da gravação termina e enxuga antes de salvar.
+3. **Tela acesa enquanto grava** (`navigator.wakeLock`): com a tela apagada, o celular para o GPS do app.
+4. **A captura abre no satélite** com o controle do editor (`useBasemap`). No app, o satélite fica guardado para usar sem internet (D-PROD-294). Antes ela abria nas ruas, e o satélite usava o provedor antigo ("Satélite não configurado"). Os **pastos e linhas já cadastrados** aparecem por baixo da trilha.
+5. **A captura abre no `body`** (portal). Ela é aberta de dentro do formulário lateral, e a janela com `transform` podia cortá-la.
+6. **Sem internet:** a gravação usa só o GPS do aparelho. O pasto ou a linha salvos seguem o caminho de sempre: cópia local + fila, com o id do aparelho (D-PROD-355).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-363 (362 é a etapa 2, PR #450). O marcador passa a D-PROD-364. Conferir antes do merge (regra A5).
+
+## D-PROD-364 — Cadastrar no mapa como no AgriWebb, etapa 4: régua para medir distância e área sem gravar
+
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (o mapa como no AgriWebb) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA4-D364-REPORT.md`](./MAPA-CADASTRO-ETAPA4-D364-REPORT.md)
+
+**Decisão.**
+1. **Botão "Medir no mapa"** (régua) na coluna da direita do Mapa Geral, em qualquer aba e sem permissão especial, porque só mede e não grava. Ele abre o editor do mapa no modo `soMedir`, carregado só quando a pessoa toca (`React.lazy`), para o Mapa Geral continuar leve.
+2. **Modo `soMedir` do editor** (`MapaDesenho`).
+   - Escolha **Distância · Área**.
+   - Mede ao vivo: o comprimento na distância; a área e o perímetro na área, já com ela aberta.
+   - Usa as mesmas ferramentas do cadastro: toque, mira (D-PROD-362), ímã, Editar e Mover.
+   - Sem Terminar/Salvar e sem formulário. Na área, só "Fechar área" para ajustar a forma fechada.
+   - Fechar a régua nunca pergunta, porque não há nada a perder. Fora da régua, o editor continua perguntando ao sair com desenho.
+3. **Sem internet:** funciona igual, porque só usa o mapa e o GPS do aparelho.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-364 (362 etapa 2, PR #450; 363 etapa 3, ainda local). O marcador passa a D-PROD-365. Conferir antes do merge (regra A5).
+
+## D-PROD-366 — Mapa do Google no Mapa Geral, etapa 1: nativo no app, Maps JavaScript API no site, em teste por aparelho
+
+**Data:** 2026-11-27 · **Origem:** o proprietário comparou com o AgriWebb e com o MAKGESTAO antigo e pediu o mapa do Google no app (Android e iOS) e no site ("vamos usar o mapa nativo do google", "já ajuste assim o meu mapa do aplicativo e da web") · **Relatório:** [`MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md`](./MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md) · **Migration:** nenhuma · **APK:** 1.0.6 (código 7)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-366: a D-PROD-364 foi da PR #452 e a D-PROD-365 está reservada pela PR #453 (regra A5). A `main` deu a D-PROD-367 ao cadastro no mapa, etapa 5 (PR #455), e passou a indicar `Próxima decisão: D-PROD-368`, que fica.
+
+- **Problema:**
+  - O satélite do Mapa Geral é o MapLibre com a Map Tiles API do Google, que conta **cada imagem** baixada (faixa grátis de 100 mil por mês) e não deixa guardar imagem no aparelho. O consumo estava chegando à cobrança.
+  - O APK do AgriWebb usa o Google Maps **nativo** do Android (`com.google.android.gms.maps`). O Google não cobra pelo mapa nativo e o SDK guarda as imagens já vistas.
+  - O MAKGESTAO antigo e o outro sistema mostrado pelo proprietário usam o Google Maps **do navegador** (Maps JavaScript API), que conta **aberturas de mapa** (faixa grátis de cerca de 10 mil por mês), não imagens.
+- **Decisão:** o Mapa Geral passa a ter o mapa do Google, pelo plugin oficial `@capacitor/google-maps` 8.0.1. Um código só serve os dois lados:
+  - no app Android/iOS, o mapa **nativo**;
+  - no site, a versão web do mesmo plugin (**Maps JavaScript API**).
+  As etapas seguintes (marcadores, nomes, coloração) valem para os dois. A troca é por etapas; a etapa 1 fica atrás de uma escolha por aparelho:
+  1. **Escolha:** Mapa Geral → Visualização → "Mapa do Google (teste)".
+     - No app, só aparece com o plugin instalado (APK 1.0.6). No site, com a chave do Google configurada.
+     - APK antigo recebendo o pacote novo e testes seguem no MapLibre. Trocar a escolha recarrega a página.
+  2. **O que o mapa do Google mostra:**
+     - satélite do Google (foto limpa) ou mapa, conforme o tipo do Mapa Geral, já na criação;
+     - as áreas como polígonos, com **a mesma cor do MapLibre**: a da coloração ou, no modo padrão, a cor salva da área, com o mesmo clareamento de 5%, sempre `#rrggbb`;
+     - o estilo do pasto: Cheio 78%, Suave 40%, Contorno 8% com a divisa na cor da área;
+     - o toque na área abre o mesmo detalhe;
+     - no site, um dedo arrasta (`greedy`), sem os botões e ícones clicáveis do Google.
+  3. **Vista:**
+     - centro e zoom ficam na mesma chave do MapLibre, com o zoom convertido: Google = MapLibre + 1, porque os ladrilhos são de 256 contra 512 px;
+     - sem vista salva, enquadra a fazenda; sem áreas, grava a vista como está.
+  4. **App — mapa atrás da página:**
+     - o plugin põe o mapa nativo atrás da WebView. Com o Mapa Geral à vista, os fundos entre o mapa e a raiz ficam transparentes e o mapa recebe o toque;
+     - escondido (D-PROD-305), os fundos voltam e o mapa larga o toque (`disableTouch`);
+     - os botões e painéis por cima continuam com o toque, porque o plugin confere o elemento sob o dedo;
+     - os avisos "Carregando mapa salvo…" e "Mapa indisponível" do MapLibre não aparecem com o mapa do Google.
+  5. **Ciclo de vida:**
+     - cada mapa criado tem um id novo;
+     - a troca da escolha **destrói o mapa antes de recarregar**, porque recarregar não roda a limpeza do React e o mapa nativo ficaria pegando os toques;
+     - o id do último mapa fica guardado, e um mapa órfão é destruído na abertura seguinte;
+     - as trocas de polígonos rodam uma de cada vez, e a seguinte tira o que a anterior pôs.
+  6. **Unidades no Android:** linha e margem multiplicadas pela densidade da tela, porque o Android as lê em pixels físicos.
+  7. **Falha:** se o mapa do Google não abrir, o app avisa, desliga a escolha, destrói o mapa e volta ao mapa de sempre.
+  8. **Chaves:** uma chave só, a `VITE_GOOGLE_MAPS_API_KEY`, que já está na Vercel e nos segredos do GitHub, serve o site, o Android e o iPhone.
+     - Android: vai ao `AndroidManifest` pelo `build.gradle`. Na falta de `GOOGLE_MAPS_ANDROID_KEY`, o workflow usa essa.
+     - iPhone: vai pelo código. Na falta de `VITE_GOOGLE_MAPS_IOS_KEY`, usa essa.
+     - Para o app, ela **não pode** estar restrita a "Sites" (referrer HTTP). Restrita assim, o mapa do Google fica cinza no app e a pessoa volta ao mapa de sempre.
+     - O workflow mostra a impressão SHA-1 do certificado, para quem preferir uma chave própria restrita ao app.
+  9. **iOS:** o pacote Swift do plugin entrou em `ios/App/CapApp-SPM/Package.swift`. O app de iPhone só é gerado num Mac com Xcode.
+- **Próximas etapas:**
+  - 2: lotes, cochos, pontos e tarefas como marcadores, com as imagens das etapas 2 e 3 do mapa leve.
+  - 3: nomes dos pastos, com as imagens da etapa 4.
+  - 4: coloração por situação, forragem e farol; focos; arrastar lote; minha localização; local da tarefa pelo toque no mapa.
+  - Depois disso, o mapa do Google vira o padrão no app e no site e a Map Tiles API sai.
+  - O editor de áreas continua no MapLibre até haver pedido.
+- **Revisão independente:** um crítico e três altos corrigidos:
+  - toques presos depois de desligar (o destroy antes de recarregar e a limpeza do órfão);
+  - aviso "Carregando…" fixo no centro;
+  - áreas cinza no modo padrão;
+  - polígonos órfãos em trocas seguidas.
+  E também: mapa nativo visível e pegando toques em outras telas (`ativo`); destroy atrasado derrubando o mapa novo (id por mapa); zoom ±1; unidades do Android; tipo do mapa na criação; vista sem áreas.
+- **Testes:** `tests/smoke/mapaGoogleNativoD366.test.jsx`, 18 testes com o plugin falso:
+  - cor igual à do MapLibre (modo padrão sem cinza, `#rrggbb`), estilos, escala do Android;
+  - caixa e tipo; escolha no app (só com o plugin) e no site (só com a chave); opções de criação;
+  - vista salva com o zoom convertido, janela transparente, toque → área, vista gravada, enquadramento;
+  - trocas sem polígono órfão; `ativo`; destroy antes de recarregar; id novo por mapa;
+  - no site, a página não fica transparente e a chave é a do site; falha;
+  - a escolha no painel.
+  O teste AE-03 (D-PROD-346) passou a conferir `nativoMinimo` 5 em vez da versão exata do app.
+
+## D-PROD-367 — Cadastrar no mapa como no AgriWebb, etapa 5: KMZ e exclusão sem internet que não fica pela metade
+
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (o mapa como no AgriWebb, também sem internet) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA5-D367-REPORT.md`](./MAPA-CADASTRO-ETAPA5-D367-REPORT.md)
+
+**Decisão.**
+1. **A importação de áreas aceita KMZ**, o KML compactado que o Google Earth e o AgriWebb exportam.
+   - `kmlDoKmz` (`src/lib/geografia/kmz.js`, com `fflate`, que já era dependência) abre o ZIP no aparelho e lê o `doc.kml` (ou o KML da raiz) como o `.kml` solto.
+   - Só arquivos `.kml` são abertos, e o KML aberto não passa do limite de 10 MB da importação, o que protege de um ZIP pequeno escondendo um arquivo enorme.
+   - KMZ sem KML ou danificado dá mensagem clara.
+2. **Excluir pasto sem internet avisa que precisa de conexão** (`OFFLINE_DELETE_FORBIDDEN`: "Exclusão só com conexão: nada foi enviado nem guardado para depois").
+   - O motivo: a regra de exclusão confere as movimentações antigas da área, que só o servidor tem, e o servidor não confere de novo na desativação.
+   - Antes, sem internet, a consulta do histórico falhava com um erro genérico.
+   - Ponto ligado a cocho, depósito ou bebedouro ativo segue a mesma regra (a elegibilidade deles é consultada no servidor).
+   - **Ponto simples e linha continuam excluídos sem internet**, pela fila.
+3. **Fica para depois, com decisão do proprietário:**
+   - a conferência dos vínculos no servidor ao desativar a área, que permitiria guardar a exclusão do pasto para depois;
+   - dividir e juntar pastos, que mexe no gado de dentro e no histórico.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-367 (363 e 364 são as etapas 3 e 4, PRs #451 e #452; 365 e 366 estão reservados pelas PRs #453 e #454). O marcador passa a D-PROD-368. Conferir antes do merge (regra A5).
+
+## D-PROD-365 — A opção "Máquina" da frente: as horas do dia na mesma janela do serviço
+
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (depois da D-PROD-359 e da D-PROD-363): a opção "Máquina" do serviço abria "Em breve"; o mockup aprovado é "Horas do dia" (`a-maquina-horas-do-dia`) · **Branch:** `feat/diario-maquina` · **Migration:** nenhuma · **APK:** a conferir (só front-end)
+
+**Decisão.** A opção "Máquina" do serviço de uma frente abre a tela de HORAS DO DIA na MESMA janela do serviço, como a Carga de insumo (D-PROD-334) e o Abastecimento (D-PROD-359): sem wizard e sem popup sobre popup. Esta etapa é só "Horas do dia": sem abas, sem "Parada", sem trocar implemento e sem corrigir horímetro (essas continuam fora desta tela). Grava a linha de máquina que já existe (`AtividadeApontamentoMaquina`) pelo fluxo que já existe. Nenhuma rota, tabela, migration ou serviço de gravação novo.
+
+**O que muda.**
+- **A tela** (`MaquinaDaFrente.jsx`). Cabeçalho "Máquina" com "Lançar as horas do <máquina da frente>". "Horímetro inicial do dia" só para leitura, com a linha "Último horímetro lido: … (abertura do serviço | último lançamento | encerramento anterior | leitura do medidor)". O inicial é o MAIOR entre a leitura vigente do medidor do bem na data e o último horímetro lido pela frente (`ultimoHorimetroLidoDaFrente`). "Horímetro final do dia" obrigatório. "Horas trabalhadas: 4,5 h (3.131,5 - 3.127,0)", calculada. "Responsável" só para leitura (o da frente). Botão do rodapé "Salvar horas".
+- **Gravação.** Com o apontamento CONFIRMADO de hoje da frente, `adicionarLinha(LINHA_MAQUINA)` com a `versao` dele; sem ele, um `criarApontamento` com `maquinas[]` (o dia e a linha nascem juntos, atômico, como a carga faz com `produtos`). A observação leva a abertura da frente. O corpo sai de `formularioMaquinaVazio`, `validarLinhaMaquina` e `corpoDaLinhaMaquina`, com bem = máquina da frente e implemento = o da frente. Idempotência como a carga: `operation_id` persistente, "Repetir o mesmo envio" e "Consultar".
+- **Máquina sem contador** (ou sem medidor): em vez das duas leituras, um campo "Horas trabalhadas" (uso maior que zero) com `sem_medidor: true`.
+- **Salto.** Passou do teto do tipo (`passaDoTeto`) ou o servidor recusa com `ATIVIDADE_SALTO_MEDIDOR`: o campo "Justificativa do salto" aparece e o envio repete com `justificativa_salto`. As recusas do servidor aparecem na própria janela (`mensagemDeErroLinha`), sem popup.
+- **"Lançado hoje" e "Hoje".** A linha de máquina com as duas leituras mostra "3.127,0 → 3.131,5" no lugar do nome do bem (sem leituras, o nome segue). O "Hoje" do cartão da frente já somava (final − inicial) dessas linhas (`horasDaFrenteNoDia`); a nova linha entra nele sem mudança de cálculo.
+- **Base do horímetro.** A lógica de "base" que `horasDaFrenteNoDia` já tinha foi movida para `baseDoHorimetroDaFrente` (exportada, sem mudar o resultado). O último horímetro lido soma também as leituras da frente já confirmadas HOJE, para a 2ª linha do dia não contar a 1ª de novo.
+- **Permissão e estado.** A opção só aparece com a permissão de lançar apontamento e com a frente aberta (não encerrada). Remove o "Em breve" da Máquina; as demais opções seguem "Em breve". O sub da opção vira "Horas trabalhadas e horímetro do dia".
+
+**Custo de máquina (achado).** O servidor calcula `custo_total = quantidade_uso × custo_unitario_uso` em cada linha de máquina (snapshot do bem; nulo se o bem não tem custo de uso), conferido em `atividadeApontamentoMaquinaService.js`. O `/totais` da atividade soma as linhas CONFIRMADAS. Logo, as horas lançadas por esta tela PASSAM A GERAR CUSTO DE MÁQUINA para o bem que tiver custo de uso cadastrado. O encerramento da frente (a tag com o horímetro) NÃO gera linha de máquina, então não conta em dobro. **Limite conhecido:** as horas entre a leitura final da última linha e o horímetro do encerramento, no mesmo dia, não geram custo (não há linha para elas).
+
+**O que NÃO muda.** Backend, banco, rotas e migrations. O cálculo do custo é o do servidor, como sempre. A linha de máquina que o Lançamento de Atividades já criava segue como estava.
+
+**Riscos e limites.** "Parada", troca de implemento e correção de horímetro continuam fora desta tela. O campo "Horímetro quebrado?" do formulário antigo não está aqui: a máquina sem contador usa o campo "Horas trabalhadas". O inicial é só leitura: para corrigir uma leitura errada, o caminho continua sendo o Lançamento de Atividades. O rótulo do contador é o nome sem a unidade ("Horímetro", "Odômetro", "Ciclos"), como no Abastecimento da frente.
+
+**Testes.** `diarioMaquina.test.jsx` (a tela; sem apontamento de hoje, `criarApontamento` com `maquinas[0]`; com apontamento de hoje, `adicionarLinha` com a versão dele; final menor que a inicial; salto com justificativa; "Lançado hoje" com "3.127,0 → 3.131,5" e "4,5 h" e o "Hoje" do cartão; permissão; máquina sem medidor). `diarioAbastecimento.test.jsx` (regressão do registro do dia entre atividades: abastece na A e na B com a mesma máquina e implemento; cada uma cria o seu registro; a confirmação leva o id certo). `aberturaServicoRegras.test.js` (último horímetro lido, a 2ª linha do dia e o "Lançado hoje" com as leituras). `diarioDasAtividades.test.jsx` (a opção Máquina sem "Em breve").
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-364, mas a PR #452 (mapa, etapa 4) já a reservou; esta ficou com D-PROD-365 e o marcador passa a D-PROD-366. Conferir antes do merge (regra A5).
+
+## D-PROD-368 — Cadastro de produto: "Conversão de unidades" no padrão Base1
+
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário ("a tela tá bugada, os campos não seguem o padrão do modelo Base1"; a aba "Unidades" precisa de outro nome) · **Branch:** `claude/produto-tela-base1` · **Relatório:** [`MAIKE-PRODUTO-TELA-BASE1-REPORT.md`](./MAIKE-PRODUTO-TELA-BASE1-REPORT.md)
+
+- **Contexto:** a aba "Unidades" (D-PROD-288) montava cada conversão com rótulos soltos em cima de controles crus: os campos ficavam um embaixo do outro, o valor desalinhado ("MULTIPLICA" no meio da linha, o fator na ponta), as caixas de Compra/Saída fora do padrão e a lixeira solta. Na aba "Unidade de Estoque", a "Quantidade por implemento cheio" punha o seletor kg/L dentro da mesma caixa, e o rótulo ficava por cima dele.
+- **Decisão:**
+  - A aba passa a se chamar **"Conversão de unidades"** (escolha do proprietário).
+  - Cada conversão usa os campos do Base1 (`B1Field`): Unidade, Conta e Fator, mais as chaves Compra e Saída (`B1ChaveRow`). Embaixo ficam a prévia ("1 SC = 25 KG") e o botão "Remover". No computador, a grade do Base1 segue com 4 campos por linha.
+  - A unidade da "Quantidade por implemento cheio" ganha uma caixa própria ("Unidade do implemento").
+  - Só a tela muda: o que é enviado ao servidor e as regras são os mesmos.
+- **Fora:** guardar o estoque na unidade escolhida no cadastro (SC, UN, CX), que o proprietário também pediu. Exige emenda da Constituição e vai em missão e PR próprias, depois da aprovação da proposta.
+- **Migration:** nenhuma. **Constituição:** sem mudança.
+- **Testes:** `tests/smoke/produtoUnidadesConversao.test.jsx` com o nome novo da aba; os testes do cadastro de produtos passam (7 arquivos, 49 testes); capturas em 1280 e 390 px sem rolagem lateral.
+
+<!-- Próxima decisão: D-PROD-369 -->

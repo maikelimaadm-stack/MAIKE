@@ -24,6 +24,12 @@
 
         </activity>
 
+        <!-- D-PROD-366: mapa nativo do Google (Maps SDK for Android). A chave vem do segredo GOOGLE_MAPS_ANDROID_KEY
+             no build do APK (app/build.gradle) e é restrita ao pacote e à assinatura do app no Google Cloud. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${googleMapsKey}" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -42,6 +48,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- D-PROD-346: aviso de registros esperando envio com o app fechado (Android 13+ pede a permissão). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

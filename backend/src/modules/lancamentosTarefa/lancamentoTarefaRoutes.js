@@ -2,10 +2,13 @@
  * Rotas de LancamentoTarefa e histórico (P5.3, D-PROD-49).
  */
 
+import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
+import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 import {
   listar,
+  mudancas,
   criar,
   atualizar,
   excluir,
@@ -53,6 +56,8 @@ const CAMPOS_HISTORICO_MAPA = Object.freeze({
 const CAMPOS_LANCAMENTO_ATUALIZACAO = Object.freeze({
   ...Object.fromEntries(Object.entries(CAMPOS_LANCAMENTO_CRIACAO).filter(([campo]) => campo !== 'empresa_id')),
   ...CAMPOS_HISTORICO_MAPA,
+  // D-PROD-335: fotos para SOMAR às que a tarefa já tem no servidor (a foto tirada sem internet que sobe depois).
+  fotos_adicionar: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string', minLength: 1 } },
 });
 
 const CAMPOS_LANCAMENTO_CRIACAO_COM_HISTORICO = Object.freeze({
@@ -82,7 +87,8 @@ const ATUALIZAR_LANCAMENTO_SCHEMA = {
     type: 'object',
     minProperties: 1,
     additionalProperties: false,
-    properties: { ...CAMPOS_LANCAMENTO_ATUALIZACAO },
+    // D-PROD-344: a versão da tarefa que a pessoa viu; diferente da atual → 409, nada gravado (só na edição de campos).
+    properties: { ...CAMPOS_LANCAMENTO_ATUALIZACAO, versao_esperada: SCHEMA_VERSAO_ESPERADA },
   },
 };
 
@@ -137,6 +143,13 @@ const LISTAR_HISTORICO_SCHEMA = {
 /** @param {unknown} corpo @returns {Record<string, unknown>} */
 const corpoValidado = (corpo) => /** @type {Record<string, unknown>} */ (corpo);
 
+/**
+ * D-PROD-327: as fotos vão dentro da tarefa (endereço `data:`), e o padrão do Fastify (1 MB) recusava a tarefa com
+ * uma foto só. 4 MB fica abaixo do teto da função serverless (4,5 MB), como no upload (D-PROD-79); o app reduz cada
+ * foto (~300 KB) antes de subir.
+ */
+const LIMITE_CORPO_TAREFA = 4 * 1024 * 1024;
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarLancamentoTarefaRoutes = async (app) => {
   app.get('/lancamentos-tarefa', { onRequest: [app.autenticar] }, async (request) => {
@@ -144,9 +157,15 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
     return listar(request.contexto);
   });
 
+  // D-PROD-345: o que mudou desde a última sincronização (mesma permissão da listagem).
+  app.get('/lancamentos-tarefa/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return mudancas(request.contexto, /** @type {any} */ (request.query ?? {}));
+  });
+
   app.post(
     '/lancamentos-tarefa',
-    { onRequest: [app.autenticar], preHandler: [GUARDAS.tarefa], schema: CRIAR_LANCAMENTO_SCHEMA },
+    { onRequest: [app.autenticar], preHandler: [GUARDAS.tarefa], bodyLimit: LIMITE_CORPO_TAREFA, schema: CRIAR_LANCAMENTO_SCHEMA },
     async (request, reply) => {
       exigirAuthContext(request.contexto.auth);
       const lancamento = await criar(request.contexto, corpoValidado(request.body));
@@ -156,7 +175,7 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
 
   app.patch(
     '/lancamentos-tarefa/:id',
-    { onRequest: [app.autenticar], preHandler: [GUARDAS.tarefa], schema: ATUALIZAR_LANCAMENTO_SCHEMA },
+    { onRequest: [app.autenticar], preHandler: [GUARDAS.tarefa], bodyLimit: LIMITE_CORPO_TAREFA, schema: ATUALIZAR_LANCAMENTO_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
       const { id } = /** @type {{id: string}} */ (request.params);

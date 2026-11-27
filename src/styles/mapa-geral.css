@@ -554,3 +554,76 @@
 }
 .mk-mapa-nova-tarefa:disabled { opacity: 0.75; cursor: progress; }
 .mk-mapa-nova-tarefa:focus-visible { outline: 2px solid #166534; outline-offset: 2px; }
+
+/* D-PROD-333/340 — o "+" redondo da aba Pontos (novo ponto): dentro da coluna da direita (.mk-mapa-dir), logo acima
+   de Atualizar/Localizar/Mover. Solto no mapa (position absolute) ele ficava por baixo da coluna. */
+.mk-mapa-novo-ponto {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: #3fbf5f;
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 6px 18px rgba(15, 23, 42, 0.22);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.mk-mapa-novo-ponto:focus-visible { outline: 2px solid #166534; outline-offset: 2px; }
+
+/* D-PROD-361 — o "+" abre a escolha Novo pasto · Novo ponto · Nova linha, à esquerda do botão (a coluna fica na
+   borda direita da tela). */
+.mk-mapa-novo-cadastro { position: relative; display: inline-flex; pointer-events: auto; }
+.mk-mapa-novo-menu {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 8px 24px rgba(15, 23, 42, 0.25);
+  z-index: 5;
+}
+.mk-mapa-novo-opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mk-mapa-novo-opcao:hover, .mk-mapa-novo-opcao:active { background: #f1f5f9; }
+.mk-mapa-novo-opcao svg { color: #16a34a; }
+
+/* D-PROD-364 — a régua (medir distância ou área sem gravar), acima do "+" na coluna da direita, em qualquer aba. */
+.mk-mapa-regua {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.18);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.mk-mapa-regua:focus-visible { outline: 2px solid #166534; outline-offset: 2px; }

@@ -1,6 +1,6 @@
 # Estado Atual
 
-**Atualizado em:** 2026-11-26 (missão ativa D-PROD-324; antes D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
+**Atualizado em:** 2026-11-27 (missões ativas D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
 dados e SDK Base44 fora do runtime; Supabase `_prisma_migrations` **14/14** e **38**
 tabelas de app alinhadas ao Prisma — ver
 [`GAP-AUDIT-POS-BASE44-2026-10-27.md`](./GAP-AUDIT-POS-BASE44-2026-10-27.md) e
@@ -9,7 +9,307 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-11-26) — MAIKE-TAREFAS-SEM-INTERNET: tarefas sem internet, com as fotos guardadas (D-PROD-324)
+## Missão ativa (2026-11-27) — MAIKE-PRODUTO-TELA-BASE1: "Conversão de unidades" no padrão Base1 (D-PROD-368)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-368**: aba "Unidades" do produto vira "Conversão de unidades", com os campos do Base1; a unidade da quantidade por implemento ganha caixa própria |
+| Banco | sem migration |
+| Branch | `claude/produto-tela-base1` (PR em rascunho) |
+| Relatório | [`MAIKE-PRODUTO-TELA-BASE1-REPORT.md`](./MAIKE-PRODUTO-TELA-BASE1-REPORT.md) |
+| Próximas | estoque na unidade do cadastro (SC, UN, CX): proposta de emenda da Constituição para o proprietário aprovar |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-GOOGLE: etapa 1, mapa do Google no app (nativo) e no site, em teste (D-PROD-366)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-366**: mapa do Google no Mapa Geral pelo `@capacitor/google-maps` 8.0.1 — nativo no app Android/iOS (grátis), Maps JavaScript API no site (por abertura); atrás da escolha "Mapa do Google (teste)"; satélite e áreas com as cores do Mapa Geral; toque abre o detalhe |
+| Banco | sem migration |
+| App | **APK 1.0.6 (código 7)**, `nativoMinimo` 5 |
+| Chave | uma só: `VITE_GOOGLE_MAPS_API_KEY` (Vercel e GitHub), sem a restrição "Sites" para servir o app |
+| Relatório | [`MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md`](./MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md) |
+| Próximas | 2 marcadores; 3 nomes; 4 coloração, focos, arrastar lote, localização; depois vira o padrão e a Map Tiles API sai |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-CADASTRO: etapa 5, KMZ e exclusão sem internet (D-PROD-367)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-367**: importação aceita KMZ (aberto no aparelho); sem internet, excluir pasto ou ponto ligado a cocho/depósito/bebedouro avisa que precisa de conexão (nada pela metade); ponto simples e linha seguem pela fila |
+| Banco | sem migration; sem APK novo |
+| Pendente (decisão do proprietário) | conferência de vínculos no servidor ao desativar a área (para guardar a exclusão do pasto sem internet); dividir e juntar pastos |
+| Relatório | [`MAPA-CADASTRO-ETAPA5-D367-REPORT.md`](./MAPA-CADASTRO-ETAPA5-D367-REPORT.md) |
+
+## Missão anterior (2026-11-27) — MAIKE-MAPA-CADASTRO: etapa 4, régua (D-PROD-364)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-364**: "Medir no mapa" no Mapa Geral (qualquer aba) abre o editor só para medir: Distância · Área, ao vivo, sem Salvar nem formulário; fechar não pergunta |
+| Banco | sem migration; sem APK novo |
+| Relatório | [`MAPA-CADASTRO-ETAPA4-D364-REPORT.md`](./MAPA-CADASTRO-ETAPA4-D364-REPORT.md) |
+
+## Missão anterior (2026-11-27) — MAIKE-MAPA-CADASTRO: etapa 3, caminhar gravando o contorno (D-PROD-363)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-363**: gravar caminhando (um ponto a cada 5 m com precisão ≤ 25 m), Pausar/Canto/Terminar, trilha enxugada sem perder os cantos; tela acesa; captura no satélite com os pastos por baixo |
+| Banco | sem migration; sem APK novo |
+| Relatório | [`MAPA-CADASTRO-ETAPA3-D363-REPORT.md`](./MAPA-CADASTRO-ETAPA3-D363-REPORT.md) |
+
+## Missão anterior (2026-11-27) — MAIKE-MAPA-CADASTRO: etapa 2, mira no centro, seguir posição e seta (D-PROD-362)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-362**: mira fixa no centro com "Marcar aqui" (ponto, vértice novo, levar vértice escolhido); seguir minha posição (arrastar para de seguir); seta de direção no ponto azul (bússola/rumo do GPS) |
+| Banco | sem migration; sem APK novo |
+| Relatório | [`MAPA-CADASTRO-ETAPA2-D362-REPORT.md`](./MAPA-CADASTRO-ETAPA2-D362-REPORT.md) |
+
+## Missão anterior (2026-11-27) — MAIKE-MAPA-CADASTRO: cadastrar no mapa como no AgriWebb, etapa 1 (D-PROD-361)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-361**: "+" do Mapa Geral com Novo pasto · Novo ponto · Nova linha; editor com alvo de toque de 22 px nos vértices e 44 px nos botões; barra de baixo cabendo na tela |
+| Banco | sem migration; sem APK novo |
+| Próximas etapas | 2 mira no centro + seguir posição; 3 caminhar gravando o contorno; 4 régua; 5 excluir sem internet + KMZ |
+| Relatório | [`MAPA-CADASTRO-ETAPA1-D361-REPORT.md`](./MAPA-CADASTRO-ETAPA1-D361-REPORT.md) |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-LEVE: etapa 5, satélite sem o mapa de ruas por baixo (D-PROD-360)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-360**: com o satélite pronto, as camadas do estilo de ruas abaixo dele ficam escondidas (a fonte de ruas deixa de ser baixada); a visibilidade volta igual no Mapa ou se o satélite falhar; no app, a limpeza do cache do satélite espera 20 s sem imagem nova |
+| Banco | sem migration; sem APK novo |
+| Relatório | [`MAPA-LEVE-D360-REPORT.md`](./MAPA-LEVE-D360-REPORT.md) |
+| Próximas | medir no tablet do proprietário com o satélite |
+
+## Missão anterior (2026-11-27) — MAIKE-VERSAO-NA-TAREFA: a tela da tarefa manda a versão (D-PROD-358)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-358**: detalhes e lista da tarefa mandam `versao_esperada`; a foto que sobe atualiza a versão da tela; cópia sem internet não manda versão (`versaoVista`) |
+| Banco | sem migration; sem APK novo |
+| Relatório | [`VERSAO-NA-TAREFA-D358-REPORT.md`](./VERSAO-NA-TAREFA-D358-REPORT.md) |
+
+## Missão anterior (2026-11-27) — MAIKE-FOTOS-EM-PARTES: fotos sem internet sobem em partes (D-PROD-357)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-357**: as fotos guardadas sobem em partes de até 3,5 MB; cada parte só sai do aparelho com a resposta dela |
+| Banco | sem migration; sem APK novo |
+| Relatório | [`FOTOS-EM-PARTES-D357-REPORT.md`](./FOTOS-EM-PARTES-D357-REPORT.md) |
+
+## Missão anterior (2026-11-27) — MAIKE-ID-DO-APARELHO-CADASTROS: nada em dobro com o sinal fraco (D-PROD-355)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-355**: área, ponto de referência, linha e setor criados com o id do aparelho (criação repetida devolve o mesmo registro) |
+| Banco | sem migration; sem APK novo |
+| Relatório | [`ID-DO-APARELHO-CADASTROS-D355-REPORT.md`](./ID-DO-APARELHO-CADASTROS-D355-REPORT.md) |
+
+## Missão anterior (2026-11-27) — MAIKE-MAPA-LEVE: etapa 4, nomes dos pastos desenhados pelo próprio mapa (D-PROD-354)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-354**: os nomes dos pastos viram a fonte `mg-nomes` e duas camadas `symbol` (sem lote, centrado; com lote, 10 px abaixo do ponto) com a imagem do texto (canvas, Inter/Arial); tamanho no zoom pelo `icon-size` (paradas por pasto = letra ÷ 12 × encaixe, mínimo 60%); nível global (nome + ha, nome, sigla) por colisão sem DOM, com os lotes como obstáculos |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`MAPA-LEVE-D354-REPORT.md`](./MAPA-LEVE-D354-REPORT.md); capturas `d354-*` em `evidencias/mapa-leve/` |
+| Próximas | medir no tablet do proprietário; conferir a letra e a nitidez no app (Android/iOS) |
+
+## Missão anterior (2026-11-27) — MAIKE-MAPA-LEVE: etapa 3, cochos, pontos e tarefas desenhados pelo próprio mapa (D-PROD-353)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-353**: cochos/depósitos, pontos de referência (bebedouro incluído) e tarefas viram fontes `mg-supl`/`mg-pontos`/`mg-tarefas` e camadas `symbol` (figura, selo, farol e indicador pintados no canvas; reserva por ponto); ordem = z-index de antes (cocho < ponto < lote < tarefa); clique pela camada, quem está por cima ganha; `hitPonto` e toque longo |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`MAPA-LEVE-D353-REPORT.md`](./MAPA-LEVE-D353-REPORT.md); capturas `d352-*` em `evidencias/mapa-leve/` |
+| Próximas | medir num celular; conferir o canvas no app (Android/iOS); nomes das áreas desenhados pelo mapa |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-LEVE: zoom sem refazer o texto dos nomes (D-PROD-351)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-351**: durante o zoom o nome é ampliado na razão da fonte; a letra real só no fim do zoom |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`MAPA-LEVE-D347-REPORT.md`](./MAPA-LEVE-D347-REPORT.md) (seção D-PROD-351) |
+| Próximas | etapa 3 (pontos pelo mapa, em andamento); nomes desenhados pelo mapa |
+## Missão ativa (2026-11-27) — MAIKE-CELULAR-COMPARTILHADO: o pendente sobe com a conta da fazenda (D-PROD-350)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-350**: dono da fila do motor = conta da fazenda (como o AgriWebb); sair confere a fila na hora, tenta enviar e avisa o que ficou |
+| Banco | sem migration; sem APK novo |
+| Relatório | [`CELULAR-COMPARTILHADO-D350-REPORT.md`](./CELULAR-COMPARTILHADO-D350-REPORT.md) |
+
+## Missão anterior (2026-11-27) — MAIKE-MAPA-LEVE: etapa 2, lotes desenhados pelo próprio mapa (D-PROD-349)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-349**: lote vira ponto da fonte `mg-lotes` e camadas `symbol` (imagem com a contagem no canvas, identificador em camada própria que pisca); clique e arrastar pela camada; nomes desviam por caixa calculada |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`MAPA-LEVE-D349-REPORT.md`](./MAPA-LEVE-D349-REPORT.md); capturas em `evidencias/mapa-leve/` |
+| Próximas | medir num celular; conferir o canvas no app (Android/iOS); nomes, cochos e pontos desenhados pelo mapa |
+
+## Missão ativa (2026-11-27, paralela) — MAIKE-SINCRONIZACAO-FASE4: aviso com o app fechado, APK 1.0.5 (D-PROD-346)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-346**: plugin nativo `AvisoDeEnvio` + WorkManager (15 min, só com internet): "N registros esperando envio — toque para enviar"; ao sair do app, tenta enviar já; `nativoMinimo` 5 mantém a atualização automática no APK 1.0.4 |
+| App | **APK 1.0.5 (código 6)** — publicado pelo workflow `app-android` ao mergear |
+| Banco | sem migration |
+| Relatório | [`SINCRONIZACAO-FASE4-D346-REPORT.md`](./SINCRONIZACAO-FASE4-D346-REPORT.md) |
+## Missão anterior (2026-11-27) — MAIKE-MAPA-LEVE: etapa 1, medir e tirar a trava do zoom nos nomes (D-PROD-347)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-347**: nomes das áreas lidos e escalados em duas passadas; durante o zoom só os da tela; medição `run-perf.cjs` |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`MAPA-LEVE-D347-REPORT.md`](./MAPA-LEVE-D347-REPORT.md) |
+| Próximas | pontos e lotes desenhados pelo próprio mapa (camadas `symbol`), medir de novo |
+
+## Missão anterior (2026-11-27) — MAIKE-SINCRONIZACAO-FASE3: baixar só o que mudou em pontos, linhas e tarefas (D-PROD-345)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-345**: `/pontos-referencia/mudancas`, `/linhas-geograficas/mudancas`, `/lancamentos-tarefa/mudancas` (contrato da D-PROD-309) e o app usando as três; a área fica de fora (ocupação muda sem mudar a área) |
+| Banco | sem migration; índice `(cliente_id, updatedAt)` em PontoReferencia e LinhaGeografica anotado para quando crescer |
+| Relatório | [`SINCRONIZACAO-FASE3-D345-REPORT.md`](./SINCRONIZACAO-FASE3-D345-REPORT.md) |
+| Próximas | Fase 4 (sincronização com o app fechado, APK novo) — só com decisão do proprietário |
+
+## Missão anterior (2026-11-27) — MAIKE-SINCRONIZACAO-FASE2: versão em área, ponto, linha e tarefa (D-PROD-344)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-344**: o servidor confere `versao_esperada` (sob trava) na edição de área, ponto de referência, linha e tarefa (só campos); o app manda a versão nos formulários de área, ponto e linha |
+| Banco | sem migration |
+| Relatório | [`SINCRONIZACAO-FASE2-D344-REPORT.md`](./SINCRONIZACAO-FASE2-D344-REPORT.md) |
+| Próximas | a tela da tarefa mandar a versão; Fase 3 (baixar só o que mudou) |
+
+## Missão anterior (2026-11-27) — MAIKE-SINCRONIZACAO-FASE1: proteção da sincronização (D-PROD-343)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-343**: cocho/área/ponto/linha feitos sem internet aparecem no mapa; a volta da internet só baixa de novo depois de 3 min; a baixa toma a vez por parte; a baixa das telas conta erro do servidor como falha, tira o que não existe mais e para depois de 6 faltas de rede seguidas; a resposta mais antiga não apaga a mais nova; as telas abertas se atualizam no fim; armazenamento protegido |
+| Banco | sem migration, sem mudança no servidor |
+| Relatório | [`SINCRONIZACAO-FASE1-D343-REPORT.md`](./SINCRONIZACAO-FASE1-D343-REPORT.md) |
+| Próximas | Fase 2 (versão em todos os cadastros), Fase 3 (baixar só o que mudou) |
+
+## Missão anterior (2026-11-27) — MAIKE-SINAL-FRACO: edição na fila, servidor reconhece a repetição, transferência não some (D-PROD-342)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-342**: a edição de cadastro sem resposta vai para a fila; o servidor aceita a MESMA edição repetida com a versão antiga (`pedidoJaAplicado`, lote e cocho/depósito, comparando pelo tipo gravado) e não duplica o histórico da tarefa; nada é juntado a um envio sem resposta (`ja_tentado`); a exclusão que recebe "não existe" conta como feita; a transferência que tentou subir é confirmada na hora |
+| Banco | sem migration. Backend: `pedidoJaAplicado` em `versaoDoRegistro.js`; `lancamentoTarefaService.atualizar` |
+| Relatório | [`SINAL-FRACO-D342-REPORT.md`](./SINAL-FRACO-D342-REPORT.md) |
+| Próximas | Fases 1–3 da sincronização (proteção, versão em tudo, baixar só o que mudou) |
+
+## Missão anterior (2026-11-27) — MAIKE-CADASTRO-MAPA-FECHAR: fechar o cadastro do mapa não derruba o app (D-PROD-340)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-340**: `setSourceData` não lança com o mapa removido (fim da tela branca ao fechar o cadastro); o "+" de Pontos fica dentro da coluna da direita; aberto pelo "+", o cadastro nasce no editor e volta direto ao Mapa Geral |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`CADASTRO-MAPA-FECHAR-D340-REPORT.md`](./CADASTRO-MAPA-FECHAR-D340-REPORT.md) |
+| Próximas | ErrorBoundary nas rotas (um erro numa tela não derruba o app todo); os dois itens com mudança no servidor; GPS |
+
+## Missão anterior (2026-11-27) — MAIKE-SEM-INTERNET-GRUPO3: os limites (D-PROD-338)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-338**: a fila de cadastros na ordem de entrada; o armazenamento cheio não finge que salvou; a foto que não cabe no celular não duplica a tarefa; a foto é conferida na escolha (HEIC, tipo, 3,5 MB por tarefa); as cópias de leitura saem quando outra pessoa entra; trocar de fazenda sem internet mostra os registros dela |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`SEM-INTERNET-GRUPO3-D338-REPORT.md`](./SEM-INTERNET-GRUPO3-D338-REPORT.md) |
+| Próximas | os dois itens com mudança no servidor (histórico da transferência e edição com sinal fraco); os defeitos do "+" e do travamento ao fechar o cadastro; GPS |
+
+## Missão anterior (2026-11-26) — MAIKE-SEM-INTERNET-GRUPO2: sem travas escondidas e sem aviso que engana (D-PROD-337)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-337**: a espera de rede acaba quando a rede volta; "Tudo sincronizado" só sem nada na fila; a leitura do cocho parada não trava o cocho; o valor recusado não aparece como salvo; cada fazenda vê só a sua fila no mapa; "Excluir" a tarefa leva as fotos; a sessão vencida diz o motivo |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`SEM-INTERNET-GRUPO2-D337-REPORT.md`](./SEM-INTERNET-GRUPO2-D337-REPORT.md) |
+| Próximas | Grupo 3 (limites) e os dois itens que pedem mudança no servidor; GPS |
+
+## Missão anterior (2026-11-26) — MAIKE-SEM-INTERNET-GRUPO1: nada se perde, nada duplica, nenhuma foto se apaga (D-PROD-335)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-335**: cochos e depósitos sobem depois de o app reabrir; a fila de cadastros roda uma passada por vez, e o item em envio fica intocável; o lote manda a versão; as fotos de tarefa são somadas no servidor; o lançamento do cocho que tentou subir não some |
+| Banco | sem migration. Backend: `fotos_adicionar` no PATCH da tarefa; `operation_id` gravado no lançamento do cocho |
+| Relatório | [`SEM-INTERNET-GRUPO1-D335-REPORT.md`](./SEM-INTERNET-GRUPO1-D335-REPORT.md), com a varredura inteira e os Grupos 2 e 3 pendentes |
+| Próximas | Grupo 2 (travas e avisos enganosos) e Grupo 3 (limites), a escolher com o proprietário |
+
+## Missão anterior (2026-11-26) — MAIKE-CADASTRO-MAPA-CELULAR: o cadastro do mapa no celular (D-PROD-333)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-333**: o cadastro do mapa abre no satélite com o ponto azul; as listas não fecham o formulário lateral; "+" redondo na aba Pontos abre o cadastro de ponto; "Usar minha localização" põe o ponto no GPS e "Continuar" abre o formulário |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`CADASTRO-MAPA-CELULAR-D333-REPORT.md`](./CADASTRO-MAPA-CELULAR-D333-REPORT.md) |
+| Próximas | a escolher com o proprietário |
+
+## Missão anterior (2026-11-26) — MAIKE-SINCRONIA-NO-MEIO: a sincronização num cartão no meio da tela (D-PROD-331)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-331**: o andamento da sincronização num cartão no meio da tela (círculo grande, %, etapa), sem fundo escuro; toque abre a "Sincronização"; ✓ no fim e some |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`SINCRONIZACAO-NO-MEIO-D331-REPORT.md`](./SINCRONIZACAO-NO-MEIO-D331-REPORT.md) |
+| Próximas | a escolher com o proprietário |
+
+## Missão anterior (2026-11-26) — MAIKE-TAREFA-SEM-INTERNET-MAPA-FOTO: tarefa sem internet no mapa e foto com sinal fraco (D-PROD-330)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-330**: a tarefa feita sem internet aparece no mapa (a fila por cima da cópia do mapa); com o sinal fraco, a foto que não sobe fica guardada e a tarefa salva |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`TAREFA-SEM-INTERNET-MAPA-FOTO-D330-REPORT.md`](./TAREFA-SEM-INTERNET-MAPA-FOTO-D330-REPORT.md) |
+| Próximas | D-PROD-331 (a sincronização no meio da tela) |
+
+## Missão anterior (2026-11-26) — MAIKE-SINCRONIA-DOIS-SENTIDOS: sincronização automática nos dois sentidos com o círculo (D-PROD-329)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-329**: ao voltar a internet (e ao abrir depois de 10 min), o app envia e depois baixa, com a porcentagem num círculo pequeno no canto; tocar abre a "Sincronização" |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`SINCRONIZACAO-DOIS-SENTIDOS-D329-REPORT.md`](./SINCRONIZACAO-DOIS-SENTIDOS-D329-REPORT.md) |
+| Próximas | a escolher com o proprietário |
+
+## Missão anterior (2026-11-26) — MAIKE-FILA-UNICA: fila única da sincronização (D-PROD-328)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-328**: uma lista com tudo que espera envio (cochos/depósitos, cadastros, tarefas e fotos), com situação, motivo e detalhes; "Ver detalhes", "Tentar de novo" e "Excluir" em todo item; foto e tarefa antiga param depois de 3 falhas |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`FILA-UNICA-SINCRONIZACAO-D328-REPORT.md`](./FILA-UNICA-SINCRONIZACAO-D328-REPORT.md) |
+| Próximas | sincronização automática nos dois sentidos com o círculo de porcentagem no canto |
+
+## Missão anterior (2026-11-26) — MAIKE-TAREFA-FOTO-SALVA: tarefa com foto salva (D-PROD-327)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-327**: a foto da tarefa é reduzida no celular (1600 px, JPEG) antes de subir; as rotas da tarefa aceitam até 4 MB (antes 1 MB, e a tarefa com foto voltava 413) |
+| Banco | sem migration |
+| Relatório | [`TAREFA-FOTO-SALVA-D327-REPORT.md`](./TAREFA-FOTO-SALVA-D327-REPORT.md) |
+| Próximas | fila única de sincronização (ver detalhes, tentar de novo, excluir); sincronização automática nos dois sentidos com o círculo de porcentagem no canto |
+
+## Missão anterior (2026-11-26) — MAIKE-MAPA-FILTROS-POR-ABA: cada aba com as suas camadas e os seus filtros (D-PROD-326)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-326**: o painel de filtro e o mapa mostram só o que é da aba (Lotes: lotes; Pontos: cochos e depósitos; Tarefas: tarefas, com filtros de situação, prioridade, responsável e prazo); filtro escondido não vale |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`MAPA-FILTROS-POR-ABA-D326-REPORT.md`](./MAPA-FILTROS-POR-ABA-D326-REPORT.md) |
+| Próximas | a escolher com o proprietário |
+
+## Missão anterior (2026-11-26) — MAIKE-TAREFA-JANELA-UNICA: a tarefa abre numa janela só (D-PROD-325)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-325**: lista, detalhes e formulário da tarefa numa janela só no Mapa Geral (sem a tela de trás aparecendo); pela lista, ‹ Voltar; "Nova tarefa" no lugar da lista |
+| Banco | sem migration; backend sem mudança |
+| Relatório | [`TAREFA-JANELA-UNICA-D325-REPORT.md`](./TAREFA-JANELA-UNICA-D325-REPORT.md) |
+| Próximas | D-PROD-326 (filtros e camadas por aba) |
+
+## Missão anterior (2026-11-26) — MAIKE-TAREFAS-SEM-INTERNET: tarefas sem internet, com as fotos guardadas (D-PROD-324)
 
 | Item | Estado |
 |---|---|

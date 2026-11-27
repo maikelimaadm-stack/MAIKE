@@ -1,8 +1,10 @@
+import { CORES_PRIORIDADE_TAREFA } from "@/lib/tarefas/prioridade";
+import { versaoVista } from "@/lib/offline/versaoVista";
 import React, { useEffect, useState } from "react";
 import { Check, CircleX, ClipboardList, FileText, History, MapPin, MessageSquare, MessageSquarePlus, Plus, Repeat, SquarePen, Trash2 } from "lucide-react";
-import { atualizarTarefa, enviarAnexo, excluirTarefa } from "@/services/tarefasMapaService";
+import { atualizarTarefa, excluirTarefa } from "@/services/tarefasMapaService";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
-import { excluirFotoGuardada, guardarFotosDaTarefa } from "@/services/fotosDeTarefaAguardandoService";
+import { excluirFotoGuardada, guardarFotosDaTarefa, enviarOuSepararFotos, EVENTO_TAREFA_COM_FOTOS_ENVIADAS, avisoDeFotosQueNaoCouberam } from "@/services/fotosDeTarefaAguardandoService";
 import useFotosGuardadasDaTarefa from "@/hooks/useFotosGuardadasDaTarefa";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,11 +62,8 @@ const CLASSE_DO_STATUS = {
   Cancelada: "mk-dp-tarefa__status--cancelada",
 };
 
-/**
- * Bolinha da prioridade (v12 `COR_PRIORIDADE`). A chave é a prioridade de
- * `normalizeTaskPriority`, que hoje junta "Urgente" com "Alta".
- */
-const COR_PRIORIDADE = { Urgente: "#dc2626", Alta: "#f59e0b", Média: "#0ea5e9", Baixa: "#64748b" };
+/** Mesma paleta dos marcadores e do resumo. */
+const COR_PRIORIDADE = CORES_PRIORIDADE_TAREFA;
 
 /** Prazo vencido de tarefa em aberto (v12: o valor do Prazo em vermelho). */
 // O vermelho de atraso do v12 (COR_INVESTIGAR), o mesmo da pesagem atrasada do Detalhes do Lote.
@@ -182,7 +181,7 @@ const coordenada = (v) => (typeof v === "number" && Number.isFinite(v) ? v.toFix
 /**
  * D-PROD-321: `onExcluida` — a tarefa foi excluída aqui (o "Excluir" saiu da grade antiga para os detalhes).
  */
-export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLocation, hoje = null, onExcluida = null }) {
+export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLocation, hoje = null, onExcluida = null, onVoltar = null, anim = null }) {
   const queryClient = useQueryClient();
   const [currentTarefa, setCurrentTarefa] = useState(tarefa);
   const diaDoAparelho = useDiaCivil(null);
@@ -205,6 +204,25 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   useEffect(() => {
     setCurrentTarefa(tarefa);
   }, [tarefa]);
+
+  // D-PROD-335: a foto guardada subiu com a tela aberta: ela sai da galeria "aguardando envio" e entra nas fotos da
+  // tarefa (antes sumia da tela, e editar em seguida a apagava do servidor).
+  useEffect(() => {
+    const aoEnviar = (/** @type {any} */ evento) => {
+      const nova = (evento?.detail?.tarefas ?? []).find((t) => t?.id && t.id === tarefa?.id);
+      // D-PROD-358: e a versão nova (a foto que subiu mudou a tarefa no servidor); senão a edição seguinte nesta tela
+      // daria um falso "alterado por outra pessoa".
+      if (nova) {
+        setCurrentTarefa((atual) => ({
+          ...atual,
+          fotos: Array.isArray(nova.fotos) ? nova.fotos : atual?.fotos,
+          ...(typeof nova.updated_date === 'string' && !nova._isOffline ? { updated_date: nova.updated_date } : {}),
+        }));
+      }
+    };
+    window.addEventListener(EVENTO_TAREFA_COM_FOTOS_ENVIADAS, aoEnviar);
+    return () => window.removeEventListener(EVENTO_TAREFA_COM_FOTOS_ENVIADAS, aoEnviar);
+  }, [tarefa?.id]);
 
   const { data: historico = [], isLoading: loadingHistorico, isError: erroHistorico, error: causaErroHistorico, refetch: refetchHistorico } = useQuery({
     queryKey: ["historico-tarefa-detalhe", currentTarefa.id],
@@ -271,13 +289,8 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     mutationFn: async ({ id, data, pendingImageFiles = [] }) => {
       // D-PROD-324: sem internet a alteração vai para a fila e as fotos novas ficam guardadas no aparelho (sobem
       // sozinhas quando a internet voltar).
-      const guardar = pendingImageFiles.length > 0 && typeof navigator !== "undefined" && navigator.onLine === false;
-      // Upload de novas imagens antes de salvar
-      const uploadedUrls = [];
-      for (const file of guardar ? [] : pendingImageFiles) {
-        const { file_url } = await enviarAnexo({ file });
-        uploadedUrls.push(file_url);
-      }
+      // D-PROD-330: com o sinal fraco (o envio da foto falha por falta de rede), a foto também fica guardada.
+      const { urls: uploadedUrls, paraGuardar } = await enviarOuSepararFotos(pendingImageFiles);
       const finalData = uploadedUrls.length > 0
         ? { ...data, fotos: [...(data.fotos || []), ...uploadedUrls] }
         : data;
@@ -301,14 +314,22 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       mudouStatus ?
       `Status alterado para ${finalData.status}.` :
       "Tarefa editada.";
-      const atualizada = await atualizarTarefa(id, {
-        ...finalData,
-        historico_evento: evento,
-        historico_descricao: descricao,
-        historico_data_evento: new Date().toISOString(),
-      });
-      if (guardar) await guardarFotosDaTarefa(id, pendingImageFiles);
-      return atualizada;
+      const atualizada = await atualizarTarefa(
+        id,
+        {
+          ...finalData,
+          // D-PROD-358: a versão da tarefa que a pessoa viu; o servidor só grava se ela ainda está nela.
+          ...versaoVista(currentTarefa),
+          historico_evento: evento,
+          historico_descricao: descricao,
+          historico_data_evento: new Date().toISOString(),
+        },
+        // D-PROD-335: a foto que subiu sozinha enquanto a tela estava aberta não é apagada.
+        { fotosDaTela: currentTarefa?.fotos }
+      );
+      // D-PROD-338: as fotos que não couberam no celular viram aviso (a tarefa já foi salva).
+      const guardadas = paraGuardar.length ? await guardarFotosDaTarefa(id, paraGuardar) : 0;
+      return { ...atualizada, _fotosPerdidas: paraGuardar.length - guardadas };
     },
     onSuccess: (updated) => {
       // Otimista no mapa e nas listas
@@ -320,9 +341,12 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
       queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
       queryClient.invalidateQueries({ queryKey: ["historico-tarefa-detalhe", updated.id] });
-      setCurrentTarefa(updated);
+      const { _fotosPerdidas: fotosPerdidas, ...semMarca } = updated ?? {};
+      setCurrentTarefa(semMarca);
       window.dispatchEvent(new CustomEvent("atualizar-mapa"));
       toast.success("Tarefa atualizada.");
+      const avisoFotos = avisoDeFotosQueNaoCouberam(fotosPerdidas ?? 0);
+      if (avisoFotos) toast.warning(avisoFotos);
       setShowEdit(false);
       onSaved?.(updated);
     },
@@ -357,6 +381,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
         const evento = novoStatus === "Concluída" ? "Conclusão" : novoStatus === "Cancelada" ? "Cancelamento" : "Mudança de Status";
         registroAtualizado = await atualizarTarefa(currentTarefa.id, {
           ...payload,
+          ...versaoVista(currentTarefa),
           historico_evento: evento,
           historico_descricao: eventoDescricao || `Status alterado para ${novoStatus}.`,
           historico_data_evento: dataEventoIso,
@@ -478,7 +503,8 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
 
   return (
     <>
-      <CascaDetalhe titulo={titulo} sub="Detalhes da tarefa" rodape={rodape} className="mk-dp-tarefa">
+      {/* D-PROD-325: aberta pela lista, a tarefa entra na MESMA janela (sem a lista atrás) e o ‹ volta para ela. */}
+      <CascaDetalhe titulo={titulo} sub="Detalhes da tarefa" rodape={rodape} className="mk-dp-tarefa" onVoltar={onVoltar} anim={anim}>
         <Cartao
           icone={ClipboardList}
           titulo={titulo || "Tarefa"}

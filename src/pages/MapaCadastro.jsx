@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 import { cn } from "@/lib/utils";
 import FormularioArea, { FORMULARIO_AREA_ID } from "../components/mapa/FormularioArea";
 import FormularioPonto, { FORMULARIO_PONTO_ID } from "../components/mapa/FormularioPonto";
@@ -62,6 +64,10 @@ function AbasCadastroMapa({ ativa, onTrocar }) {
   );
 }
 
+/** D-PROD-361 — o que o "+" do Mapa Geral pede pelo endereço (`?novo=area|ponto|linha`) e a aba de cada um. */
+const ABA_DO_TIPO = Object.freeze({ area: "areas", ponto: "pontos", linha: "linhas" });
+const tipoNovoDoEndereco = (valor) => (Object.prototype.hasOwnProperty.call(ABA_DO_TIPO, valor) ? valor : null);
+
 /** Vértices gravados ([lat, lng] ou {lat, lng}) no formato que os formulários de área e linha recebem. */
 const verticesDoItem = (item) => item?.coordenadas?.coords?.map((c) => ({ lat: c[0] || c.lat, lng: c[1] || c.lng }));
 
@@ -72,9 +78,14 @@ const verticesDoItem = (item) => item?.coordenadas?.coords?.map((c) => ({ lat: c
  * para áreas, as ações em lote (setor, cor, códigos).
  */
 export default function MapaCadastro() {
-  const [modo, setModo] = useState("listagem");
-  const [abaAtiva, setAbaAtiva] = useState("areas");
-  const [tipoDesenho, setTipoDesenho] = useState(null);
+  // D-PROD-340: aberto pelo "+" da aba Pontos (`?novo=ponto`), já nasce no editor de ponto — antes a lista do cadastro
+  // aparecia por um instante antes do editor (e de novo ao voltar), e parecia que a tela ia e voltava.
+  const [parametros, setParametros] = useSearchParams();
+  // D-PROD-361: o "+" também abre pasto (`?novo=area`) e linha (`?novo=linha`).
+  const [abertoPeloMais] = useState(() => tipoNovoDoEndereco(parametros.get("novo")));
+  const [modo, setModo] = useState(abertoPeloMais ? "mapa" : "listagem");
+  const [abaAtiva, setAbaAtiva] = useState(abertoPeloMais ? ABA_DO_TIPO[abertoPeloMais] : "areas");
+  const [tipoDesenho, setTipoDesenho] = useState(abertoPeloMais || null);
   const [usarGPS, setUsarGPS] = useState(false);
   const [itemEditando, setItemEditando] = useState(null);
   const [showImportarAreas, setShowImportarAreas] = useState(false);
@@ -85,6 +96,9 @@ export default function MapaCadastro() {
   const queryClient = useQueryClient();
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const empresaAnteriorRef = useRef(empresaSelecionadaId);
+  const navigate = useNavigate();
+  // D-PROD-333: aberto pelo botão "+" do Mapa Geral (aba Pontos): ao terminar ou cancelar, volta para o mapa.
+  const voltarAoMapaGeralRef = useRef(false);
 
   useEffect(() => {
     const anterior = empresaAnteriorRef.current;
@@ -185,11 +199,32 @@ export default function MapaCadastro() {
   };
 
   const voltarParaLista = () => {
+    // D-PROD-340: aberto pelo "+": volta direto ao Mapa Geral, sem mostrar a lista do cadastro no meio do caminho.
+    if (voltarAoMapaGeralRef.current) {
+      voltarAoMapaGeralRef.current = false;
+      navigate(createPageUrl("MapaGeral"));
+      return;
+    }
     setModo("listagem");
     setTipoDesenho(null);
     setUsarGPS(false);
     setItemEditando(null);
   };
+
+  // D-PROD-333: `?novo=ponto` (o botão "+" da aba Pontos do Mapa Geral) abre direto a marcação de um ponto novo.
+  useEffect(() => {
+    const tipo = tipoNovoDoEndereco(parametros.get("novo"));
+    if (!tipo) return;
+    voltarAoMapaGeralRef.current = true;
+    setAbaAtiva(ABA_DO_TIPO[tipo]);
+    setTipoDesenho(tipo);
+    setUsarGPS(false);
+    setItemEditando(null);
+    setModo("mapa");
+    const resto = new URLSearchParams(parametros);
+    resto.delete("novo");
+    setParametros(resto, { replace: true });
+  }, [parametros, setParametros]);
 
   const carregarAreas = useCallback(() => mapaService.listarAreasAtivas(empresaSelecionadaId), [empresaSelecionadaId]);
   const carregarLinhas = useCallback(() => mapaService.listarLinhasAtivas(empresaSelecionadaId), [empresaSelecionadaId]);

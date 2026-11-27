@@ -33,6 +33,8 @@
  * possível do campo seja o setor lido no servidor.
  */
 
+import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
+import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { listar, criar, atualizar, renumerar } from './areaPastagemService.js';
 import { exigirParametrosSemCoercao } from '../culturas/culturaService.js';
@@ -100,7 +102,8 @@ const CRIAR_SCHEMA = {
     type: 'object',
     required: ['empresa_id', 'setor_id', 'nome', 'tamanho_hectares'],
     additionalProperties: false,
-    properties: { ...CAMPOS },
+    // D-PROD-355: o id gerado no aparelho (repetir a criação devolve a mesma área).
+    properties: { ...CAMPOS, id: SCHEMA_ID_DO_APARELHO },
   },
 };
 
@@ -127,7 +130,8 @@ const ATUALIZAR_SCHEMA = {
     type: 'object',
     minProperties: 1,
     additionalProperties: false,
-    properties: { ...CAMPOS_EDITAVEIS },
+    // D-PROD-344: a versão da área que a pessoa viu (o `updated_date`); diferente da atual → 409, nada gravado.
+    properties: { ...CAMPOS_EDITAVEIS, versao_esperada: SCHEMA_VERSAO_ESPERADA },
   },
 };
 

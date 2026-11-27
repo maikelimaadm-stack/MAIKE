@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CalendarPlus, CircleCheck, Copy, List, Pencil, RotateCcw, Tractor } from "lucide-react";
+import { Ban, CalendarPlus, CircleCheck, Copy, List, Pencil, Plus, RotateCcw } from "lucide-react";
 import { FiltrosDaTelaContext, opcoesDeOrdenacao } from "@/components/cadastro/base1/FiltrosRapidos";
 import { B1MenuAcoesDaLinha } from "@/components/cadastro/base1/B1AcoesDaLinha";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
@@ -31,8 +31,8 @@ import JanelaRegistroDeCampo from "@/components/lancamento-atividades/RegistroDe
 import { VerCustoContext, useVerCusto } from "@/components/lancamento-atividades/VerCusto";
 import { podeVerCusto } from "@/lib/verCustoRegras";
 import JanelaLancamentoPorTipo, { lancamentoDoTipo } from "@/components/lancamento-atividades/JanelaLancamentoPorTipo";
-import DiarioDaMaquina from "@/components/lancamento-atividades/DiarioDaMaquina";
-import { areasDaAtividade, areasEmAndamento, rotuloDaAreaDaAtividade, textoDaColunaArea } from "@/lib/atividadeAreasRegras";
+import DiarioDoPasto from "@/components/mapa/detalhes-area/DiarioDoPasto";
+import { areaUnicaDaAtividade, areasDaAtividade, areasEmAndamento, rotuloDaAreaDaAtividade, textoDaColunaArea } from "@/lib/atividadeAreasRegras";
 import { situacaoDaAtividade, textoProgressoAreas } from "@/lib/atividadeFluxoCampo";
 import {
   OPCOES_DA_SITUACAO,
@@ -324,12 +324,12 @@ function LancamentoAtividadesTela() {
   /** Janela de UM tipo de lançamento (D-PROD-233), aberta pelo menu ⚡ da lista sobre a atividade da linha. */
   /** D-PROD-254: "Registrar serviço" — registrar trabalho de campo escolhendo área e tipo (o planejar é a "Nova atividade"). */
   const [registrando, setRegistrando] = useState(false);
-  /** D-PROD-267: "+ Lançar dia" (a Nova realização preenchida com o serviço) e o "Concluir" da linha. */
+  /** D-PROD-267: a Nova realização preenchida com o serviço (o fallback do "+ Lançamento") e o "Concluir" da linha. */
   const [lancandoDia, setLancandoDia] = useState(/** @type {any|null} */ (null));
   const [concluindoServico, setConcluindoServico] = useState(/** @type {any|null} */ (null));
   const [lancando, setLancando] = useState(/** @type {{ atividade: any, tipo: string, aba: 'lista'|'dados', areaId?: string|null, chave: number } | null} */ (null));
-  // Diário da máquina (D-PROD-314): a atividade e a área (pasto) em que ele abre.
-  const [diario, setDiario] = useState(/** @type {{ atividade: any, areaId: string, areaNome: string, chave: number } | null} */ (null));
+  // Diário das atividades (D-PROD-341): a atividade lida e o pasto (a área) em que ele abre.
+  const [diario, setDiario] = useState(/** @type {{ atividade: any, area: any, chave: number } | null} */ (null));
   const celular = useCelular();
   const { clienteId } = useAuth();
   // Escopo da pendência de `operation_id` (cliente e login): o mesmo da lista de lançamentos.
@@ -794,17 +794,10 @@ function LancamentoAtividadesTela() {
     const ac = acoesDaAtividade(a, acoes);
     const gravar = podeGravar && Number.isInteger(a?.versao);
     const abrirItem = [{ key: "abrir", label: "Abrir atividade", icon: <List size={16} strokeWidth={1.75} />, onSelect: () => controller.handleEdit(a) }];
-    // Diário da máquina: numa atividade ABERTA com pasto em andamento, abre no primeiro deles (só com permissão de lançar).
-    const pastoEmAndamento = gravar && ac.lancarApontamento ? areasEmAndamento(a)[0] ?? null : null;
-    const diarioItem = pastoEmAndamento
-      ? [
-          {
-            key: "diario",
-            label: "Diário da máquina",
-            icon: <Tractor size={16} strokeWidth={1.75} />,
-            onSelect: () => void abrirDiario(a, pastoEmAndamento),
-          },
-        ]
+    // D-PROD-356: o "+ Lançamento" da linha é a ÚNICA entrada de lançar numa atividade ABERTA (com permissão de lançar): o
+    // mesmo caminho do "+ Lançamento" da tabela e do card (o diário no pasto; sem pasto, a Nova realização de antes).
+    const lancarItem = gravar && ac.lancarApontamento
+      ? [{ key: "lancar", label: "+ Lançamento", icon: <Plus size={16} strokeWidth={1.75} />, onSelect: () => void lancarPeloMenu(a) }]
       : [];
     const gerir = gravar
       ? [
@@ -817,18 +810,53 @@ function LancamentoAtividadesTela() {
           ac.cancelar ? { key: "cancelar", label: "Cancelar atividade", icon: <Ban size={16} strokeWidth={1.75} />, danger: true, onSelect: () => abrirDialogo("cancelar", a) } : null,
         ].filter((x) => x !== null)
       : [];
-    return [abrirItem, diarioItem, /** @type {any[]} */ (gerir)];
+    return [abrirItem, lancarItem, /** @type {any[]} */ (gerir)];
   };
 
-  /** Abre o diário da máquina da atividade no pasto dado (a atividade lida inteira, com as áreas). @param {any} a @param {any} pasto */
+  /**
+   * Abre o Diário das atividades (o mesmo do mapa, `DiarioDoPasto`) da atividade no pasto dado: a atividade lida inteira,
+   * e a área no formato que o diário lê (id, nome e, se o servidor trouxer, o tamanho). @returns {Promise<boolean>} se abriu.
+   * @param {any} a @param {any} pasto
+   */
   const abrirDiario = async (a, pasto) => {
     try {
       const atividade = await obterAtividade(String(a.id));
-      setDiario({ atividade, areaId: String(pasto.area_id ?? pasto.area?.id ?? ""), areaNome: rotuloDaAreaDaAtividade(pasto), chave: Date.now() });
+      const area = {
+        id: String(pasto.area_id ?? pasto.area?.id ?? ""),
+        nome: rotuloDaAreaDaAtividade(pasto),
+        tamanho_hectares: pasto.area?.tamanho_hectares ?? undefined,
+      };
+      setDiario({ atividade, area, chave: Date.now() });
+      return true;
     } catch (erro) {
       notifyWarning("Não foi possível abrir o diário", mensagemDeErroAtividade(erro, "Confira a conexão e tente de novo."));
+      return false;
     }
   };
+
+  /**
+   * O "+ Lançamento" (D-PROD-356): abre o Diário das atividades no pasto dado, já na atividade. Sem pasto, ou se o diário
+   * não abre, segue a Nova realização preenchida com o serviço (o fluxo de antes).
+   * @param {any} item @param {any} pasto
+   */
+  const lancarNaAtividade = async (item, pasto) => {
+    if (!pasto || !(await abrirDiario(item, pasto))) setLancandoDia(item);
+  };
+
+  /**
+   * "+ Lançamento" da linha da tabela, do card do celular e do card "Atividades em andamento" (D-PROD-281): com UMA área na
+   * atividade, o Diário dessa área já na atividade (o mesmo caminho do mapa, D-PROD-348); com mais de uma (ou nenhuma), a
+   * Nova realização de sempre.
+   * @param {any} item
+   */
+  const lancarNoCard = (item) => void lancarNaAtividade(item, areaUnicaDaAtividade(item));
+
+  /**
+   * O "+ Lançamento" do ⚡ da linha (D-PROD-356): a área única; com várias, o primeiro pasto em andamento (como o Diário
+   * sempre abriu pelo menu); sem nenhum, a Nova realização.
+   * @param {any} a
+   */
+  const lancarPeloMenu = (a) => lancarNaAtividade(a, areaUnicaDaAtividade(a) ?? areasEmAndamento(a)[0] ?? null);
 
   /** O ⚡ da linha (grade e cards). @param {any} a */
   const renderAcoesDaLinha = (a) => (
@@ -903,7 +931,7 @@ function LancamentoAtividadesTela() {
           hoje={hoje}
           podeLancar={podeLancarDia}
           podeFinalizar={podeConcluirServico}
-          onLancar={setLancandoDia}
+          onLancar={lancarNoCard}
           onFinalizar={setConcluindoServico}
         />
       ) : null}
@@ -1131,7 +1159,7 @@ function LancamentoAtividadesTela() {
           item={item}
           podeLancar={podeLancarDia(item)}
           podeConcluir={podeConcluirServico(item) && situacaoDoServico(item) === "EM_ANDAMENTO"}
-          onLancarDia={setLancandoDia}
+          onLancarDia={lancarNoCard}
           onConcluir={setConcluindoServico}
         />
       );
@@ -1146,7 +1174,7 @@ function LancamentoAtividadesTela() {
       comAcoes={Boolean(empresaId && acoes.ver)}
       podeLancar={podeLancarDia(item)}
       podeConcluir={podeConcluirServico(item) && situacaoDoServico(item) === "EM_ANDAMENTO"}
-      onLancarDia={setLancandoDia}
+      onLancarDia={lancarNoCard}
       onConcluir={setConcluindoServico}
     />
   );
@@ -1362,14 +1390,13 @@ function LancamentoAtividadesTela() {
         ) : null}
 
         {diario ? (
-          <DiarioDaMaquina
+          <DiarioDoPasto
             key={`diario-${diario.chave}`}
+            area={diario.area}
             atividade={diario.atividade}
-            areaId={diario.areaId}
-            areaNome={diario.areaNome}
             tipos={/** @type {any[]} */ (tipos)}
             onFechar={() => setDiario(null)}
-            onGravou={() => {
+            aoGravar={() => {
               invalidarLista();
               invalidarTotais();
             }}

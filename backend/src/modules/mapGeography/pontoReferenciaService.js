@@ -1,4 +1,7 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
+import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
+import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
@@ -81,8 +84,19 @@ export const listar = async (contexto) => {
   return registros.map(comoPontoPublico);
 };
 
+/**
+ * D-PROD-345 — o que mudou nos pontos de referência desde a última sincronização do aparelho (como o cocho, D-PROD-309).
+ * @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{desde?: string, cursor?: string, limite?: number}} query
+ */
+export const mudancas = async (contexto, query) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  return consultarMudancas({ clienteId: auth.clienteId, query, modelo: 'pontoReferencia', entidadeAuditoria: 'PontoReferencia', publico: comoPontoPublico });
+};
+
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
-export const criar = async (contexto, entrada) => {
+/** @param {any} contexto @param {Record<string, unknown>} entrada @param {string|null} idDoAparelho */
+const criarComId = async (contexto, entrada, idDoAparelho) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
 
@@ -95,6 +109,7 @@ export const criar = async (contexto, entrada) => {
     });
 
     const registro = await inserirPonto(tx, {
+      ...(idDoAparelho ? { id: idDoAparelho } : {}),
       ...campos,
       cliente_id: auth.clienteId,
       numero_ponto: String(numero),
@@ -114,14 +129,41 @@ export const criar = async (contexto, entrada) => {
   });
 };
 
+/**
+ * D-PROD-355 — cria com o id gerado no aparelho (como lote e cocho, D-PROD-308): repetir a MESMA criação (resposta
+ * perdida com o sinal fraco, app fechado no meio) devolve o registro já criado em vez de gravar outro em dobro.
+ * Sem id do aparelho, o servidor gera o id, como antes.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {Record<string, unknown>} entrada
+ */
+export const criar = async (contexto, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: 'PontoReferencia',
+    buscar: async (id) => {
+      const registro = await getPrismaClient().pontoReferencia.findUnique({ where: { id } });
+      if (registro) return { cliente_id: registro.cliente_id, registro: registro.cliente_id === auth.clienteId ? comoPontoPublico(registro) : null };
+      return (await foiExcluidoNoHistorico(auth.clienteId, 'PontoReferencia', id)) ? { cliente_id: auth.clienteId, excluido: true, registro: null } : null;
+    },
+    criar: (id) => criarComId(contexto, entrada, id),
+  });
+  return registro;
+};
+
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} entrada */
 export const atualizar = async (contexto, id, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
 
   return prisma.$transaction(async (tx) => {
+    const { versaoEsperada } = separarVersaoEsperada(entrada);
+    // D-PROD-344: versão conferida sob a trava da linha (como no lote, D-PROD-316).
+    if (versaoEsperada) await tx.$queryRaw`SELECT id FROM "PontoReferencia" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR NO KEY UPDATE`;
     const anterior = await buscarPonto(auth.clienteId, id, tx);
     if (!anterior) throw pontoReferenciaNotFound();
+    await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'PontoReferencia', registro: anterior, versaoEsperada, rotulo: 'O ponto', pedido: camposDe(entrada) });
 
     const campos = camposDe(entrada);
     const registro = Object.keys(campos).length

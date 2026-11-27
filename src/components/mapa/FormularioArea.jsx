@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { versaoVista } from "@/lib/offline/versaoVista";
 import { listarSetoresAtivos, criarArea, atualizarArea } from "@/services/mapaService";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -147,6 +148,8 @@ export default function FormularioArea({
       if (item) {
         return atualizarArea(item.id, {
           ...data,
+          // D-PROD-344: a versão da área que a pessoa abriu; o servidor só grava se ela ainda está nela.
+          ...versaoVista(item),
           coordenadas: {
             coords: toPersistedCoords(coordenadasGPS || coordenadas || item.coordenadas?.coords),
             cor: data.cor,

@@ -2,8 +2,8 @@
  * Diário da máquina, Fase 2 (só tela, sem banco):
  *  - `podeVerCusto(permissao)`: R$ só com a permissão efetiva de administrador da fazenda (`is_admin === true`);
  *  - as telas de lançamento do operador escondem os valores em R$ (o envio e o custo gravado não mudam);
- *  - "Iniciar atividade" na janela do pasto (Detalhes da área do Mapa): abre a Nova realização já com ESTE pasto,
- *    só com permissão de lançar e fuso da fazenda.
+ *  - o "Diário das atividades" do pasto (Detalhes da área do Mapa, D-PROD-332/335): é a pílula "Manejos" do rodapé e a
+ *    ação de linha; a aba Manejos não tem mais o botão do topo.
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -40,11 +40,9 @@ vi.mock("@/services/lancamentoAtividadesService", async (importOriginal) => ({
   obterResumoDaArea: sessao.resumo,
   obterAtividade: vi.fn(),
   listarAtividades: vi.fn(async () => ({ items: [] })),
+  listarApontamentos: vi.fn(async () => ({ items: [] })),
 }));
 vi.mock("@/components/mapa/HistoricoAbateCurral", () => ({ default: () => null }));
-vi.mock("@/components/lancamento-atividades/RegistroDeCampo", () => ({
-  default: ({ area }) => <div data-testid="janela-registro" data-area={area?.id ?? ""} />,
-}));
 
 const TUDO = { ver: true, criar: true, editar: true, cancelar: true, reabrir: true, lancarApontamento: true, editarApontamento: true, cancelarApontamento: true };
 const ADMIN = { is_admin: true, modulos_permitidos: [], permissoes_telas: [] };
@@ -138,7 +136,7 @@ describe("R$ escondido para o operador", () => {
   });
 });
 
-describe("Iniciar atividade no pasto (Detalhes da área)", () => {
+describe("Diário das atividades no pasto (Detalhes da área, D-PROD-332, D-PROD-341)", () => {
   const PASTO = { id: "area-A", nome: "PASTO A", tipo_cultura: "Pastagem", tamanho_hectares: "22.0000" };
   const RESUMO_VAZIO = { area_id: "area-A", mes: "2026-11", atividades: [], custos: null, planejamentos: [] };
   const RESUMO_COM_CUSTO = {
@@ -157,29 +155,11 @@ describe("Iniciar atividade no pasto (Detalhes da área)", () => {
     );
   };
 
-  it("com permissão de lançar e fuso ok, o botão abre a Nova realização com este pasto", async () => {
-    await montar("manejos");
-    const botao = await screen.findByTestId("area-iniciar-atividade");
-    expect(botao).toHaveClass("tb-btn", "tb-btn-green");
-    expect(botao).toHaveTextContent("Iniciar atividade");
-    expect(screen.queryByTestId("janela-registro")).toBeNull();
-    fireEvent.click(botao);
-    expect(screen.getByTestId("janela-registro")).toHaveAttribute("data-area", "area-A");
-  });
-
-  it("sem permissão de lançar, o botão não aparece", async () => {
-    sessao.acoes = { ...TUDO, lancarApontamento: false };
-    await montar("manejos");
-    await waitFor(() => expect(sessao.resumo).toHaveBeenCalled());
-    await screen.findByText("Nenhuma atividade nesta área agora.");
-    expect(screen.queryByTestId("area-iniciar-atividade")).toBeNull();
-  });
-
-  it("sem fuso da fazenda, o botão não aparece", async () => {
-    sessao.fusoOk = false;
+  it("D-PROD-341: a aba Manejos não tem mais o botão \"Diário das atividades\" (a entrada é a pílula Manejos do rodapé e a ação de linha)", async () => {
     await montar("manejos");
     await screen.findByText("Nenhuma atividade nesta área agora.");
-    expect(screen.queryByTestId("area-iniciar-atividade")).toBeNull();
+    expect(screen.queryByTestId("area-diario-atividades")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Diário das atividades" })).toBeNull();
   });
 
   it("operador não vê a seção de custos (R$); o administrador vê", async () => {
@@ -194,5 +174,26 @@ describe("Iniciar atividade no pasto (Detalhes da área)", () => {
     sessao.permissaoEfetiva = ADMIN;
     const admin = await montar("custos", RESUMO_COM_CUSTO);
     expect(await within(admin.container).findByText("Custo total")).toBeTruthy();
+  });
+
+  it("D-PROD-341: o diário do pasto (DiarioDoPasto, a pílula e a ação de linha) abre a lista das abertas sem ler nada no clique; tocar numa lê a atividade", async () => {
+    const { obterAtividade } = await import("@/services/lancamentoAtividadesService");
+    const DiarioDoPasto = (await import("@/components/mapa/detalhes-area/DiarioDoPasto")).default;
+    const ABERTA = { atividade_id: "at-1", numero: 10, nome: "Aplicação · nov/26", tipo_atividade_id: "op-1", tipo_atividade_nome: "Aplicação", status: "ABERTA", area_status: "EM_ANDAMENTO", data_inicio: "2026-11-02" };
+    const CONCLUIDA = { ...ABERTA, atividade_id: "at-9", nome: "Roçada · out/26", area_status: "CONCLUIDA" };
+    sessao.resumo.mockResolvedValue({ ...RESUMO_VAZIO, atividades: [ABERTA, CONCLUIDA] });
+    render(
+      <QueryClientProvider client={novoCliente()}>
+        <DiarioDoPasto area={PASTO} tipos={[]} onFechar={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId("diario-atividades-escolher")).toBeInTheDocument();
+    expect(screen.getByTestId("diario-atividade-aberta-at-1")).toBeInTheDocument();
+    // A concluída não entra na lista.
+    expect(screen.queryByTestId("diario-atividade-aberta-at-9")).toBeNull();
+    // Abrir o diário não lê a atividade: só o toque numa linha lê.
+    expect(obterAtividade).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("diario-atividade-aberta-at-1"));
+    await waitFor(() => expect(obterAtividade).toHaveBeenCalledWith("at-1"));
   });
 });
