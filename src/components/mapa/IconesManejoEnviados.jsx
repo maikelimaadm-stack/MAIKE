@@ -42,6 +42,28 @@ export const IconeMudarCategoria = ({ className = "" }) => (<svg viewBox="0 0 64
 /** @param {{ size?: number, className?: string }} props */
 export const IconeCulturaForragem = ({ size = 40, className = "" }) => (<svg viewBox="0 0 64 64" width={size} height={size} fill="none" aria-hidden="true" focusable="false" className={`mk-al__img ${className}`.trim()} style={{ color: "#3db5c9" }}><g transform="translate(2.597 8.537) scale(0.104026)"><g role="img" aria-label="Tipo de Pastagem" transform="matrix(4.8738932609558105 0 0 4.8738932609558105 -100.52882167441567 63.27636999102833)"><g transform="translate(9 0) scale(0.95)"><path d="M6 62Q5 48-4 42Q9 43 15 61Q16 34 9 23Q26 33 28 59Q28 30 43 15Q34 38 36 60Q43 37 58 32Q45 47 45 62Q50 48 65 44Q55 51 54 63" fill="none" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" transform="matrix(1.6245599740654768 0 0 1.6245599740654768 23.73222001364242 -28.304962497186523)"/></g></g></g></svg>);
 
+/** @param {{ size?: number, className?: string }} props */
+export const IconeEntradaDeposito = ({ size = 24, className = "" }) => (
+  <svg viewBox="0 0 64 64" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" className={`mk-al__img ${className}`.trim()} style={{ color: "#3db5c9" }}>
+    <path d="M10 26h11M43 26h11" />
+    <path d="M23 16h-5l-8 10v22a5 5 0 0 0 5 5h34a5 5 0 0 0 5-5V26l-8-10h-5" />
+    <path d="M25 41h14" />
+    <path d="M32 10v21" />
+    <path d="M24 23l8 8 8-8" />
+  </svg>
+);
+
+/** @param {{ size?: number, className?: string }} props */
+export const IconeSaidaDeposito = ({ size = 24, className = "" }) => (
+  <svg viewBox="0 0 64 64" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" className={`mk-al__img ${className}`.trim()} style={{ color: "#3db5c9" }}>
+    <path d="M10 26h11M43 26h11" />
+    <path d="M23 16h-5l-8 10v22a5 5 0 0 0 5 5h34a5 5 0 0 0 5-5V26l-8-10h-5" />
+    <path d="M25 41h14" />
+    <path d="M32 32V11" />
+    <path d="M24 19l8-8 8 8" />
+  </svg>
+);
+
 /** @param {{ className?: string }} props */
 export const IconeHistoricoMovimentacao = ({ className = "" }) => (<svg viewBox="0 0 90 70" width="24" height="24" fill="none" aria-hidden="true" focusable="false" className={`mk-al__img ${className}`.trim()} style={{ color: "#3db5c9" }}><g transform="translate(3 1)" stroke="currentColor" strokeWidth="2.061" strokeLinecap="round" strokeLinejoin="round" fill="none"><path d="M23.5 29.5 C24.5 22 30.4 18 38.6 18 H44 V13.1 C44 10.6 46.2 9.7 47.8 11.3 L58.1 21.9 C59.5 23.3 59.5 25.1 58.1 26.5 L47.8 37.1 C46.2 38.7 44 37.8 44 35.3 V30.8 H23.5"></path><path d="M40.5 34.5 C39.5 42 33.6 46 25.4 46 H20 V50.9 C20 53.4 17.8 54.3 16.2 52.7 L5.9 42.1 C4.5 40.7 4.5 38.9 5.9 37.5 L16.2 26.9 C17.8 25.3 20 26.2 20 28.7 V33.2 H40.5"></path></g><g transform="translate(74 49) scale(1.25) translate(-74 -49)"><circle cx="74" cy="49" r="11.1" fill="currentColor"></circle><path d="M74 42.8 V49.1 H80.0" stroke="#FFFFFF" strokeWidth="2.447" strokeLinecap="round" strokeLinejoin="round"></path></g></svg>);
 
