@@ -24,7 +24,7 @@ rollout pausado **D-PROD-41**)
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-383**: saem as atividades e lançamentos, os tipos de atividade, os Serviços, a reforma de pastagem e o Diário/ações no mapa, no código e no banco; os grupos de atividade ficam só para as tarefas |
-| Banco | migration CONTRACT `20261128100000_remover_atividades` (16 tabelas + 2 colunas do `AbastecimentoBem`); em produção **antes do merge**, só com GO escrito (`MIGRATION_CONTRACT_AUTORIZADO=D-PROD-383`) |
+| Banco | migration CONTRACT `20261128100000_remover_atividades` (16 tabelas + 2 colunas do `AbastecimentoBem`); o merge pode vir antes (o código novo não usa as tabelas antigas); em produção só com GO escrito (`MIGRATION_CONTRACT_AUTORIZADO=D-PROD-383`) |
 | App | sem APK novo |
 | PR | rascunho, sem merge até o proprietário pedir |
 | Relatório | [`REMOVER-ATIVIDADES-D383-REPORT.md`](./REMOVER-ATIVIDADES-D383-REPORT.md) |

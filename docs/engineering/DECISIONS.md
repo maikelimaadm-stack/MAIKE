@@ -11349,8 +11349,8 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Permissões antigas** das telas removidas ficam inertes: estão gravadas, mas não liberam nada.
 - **Consequências e release:**
   - A migration é CONTRACT e apaga dados sem volta.
-  - Em produção, ela vai **antes do merge**: preflight somente leitura, GO escrito do proprietário, depois `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-383` ou o SQL do Supabase como na UE-1 (D-PROD-371).
-  - O código novo não lê mais as colunas do abastecimento.
+  - O merge pode vir **antes** da migration: o código novo não lê nem grava as tabelas e as 2 colunas antigas, e o CHECK do abastecimento aceita as duas vazias. Ensaio: os testes de abastecimento, bem, estoque, tarefas e unidades passam com o código novo num banco igual ao de produção (todas as migrations menos esta).
+  - Em produção, a migration só com o GO escrito do proprietário: preflight somente leitura, depois `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-383` (workflow manual `release-migrate`) ou o SQL do Supabase como na UE-1 (D-PROD-371). Até lá o preflight acusa esta migration como pendente, e o próximo `release-migrate` para nela.
 - **Gates:** `gate:tarefa-cadastro-native` reprova se o model `TipoAtividade` voltar e continua proibindo as 11 flags no `TipoTarefa`. `gate:product-scope` fica com 3 páginas a menos.
 - **Testes:** os testes das telas e do servidor só de atividades saem; os mistos perdem só os casos de atividade. Novos:
   - `scope.test.jsx` (D-PROD-383): as 3 páginas fora;

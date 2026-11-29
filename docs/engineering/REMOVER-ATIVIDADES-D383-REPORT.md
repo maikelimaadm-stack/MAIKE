@@ -49,12 +49,14 @@ Escolhas dele:
 
 ## Como aplicar em produção (só com autorização escrita do proprietário)
 
-1. **Antes do merge**, porque a Vercel publica a `main` sozinha e o código novo não lê mais as colunas do abastecimento:
-   - preflight somente leitura (impressão das tabelas, contagem de linhas, nenhum abastecimento ligado);
-   - GO escrito do proprietário;
-   - aplicar com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-383`, pelo `premerge-migrate`, ou pelo SQL do Supabase como na UE-1 (D-PROD-371).
-2. Conferir: as 16 tabelas sumiram, `AbastecimentoBem` sem as 2 colunas, `_prisma_migrations` com a linha nova.
-3. Só então fazer o merge.
+O merge pode vir antes: o merge não mexe no banco (as migrations de produção só rodam pelo workflow manual `release-migrate`), e o código novo funciona com o banco de hoje. Ele não lê nem grava as tabelas e as 2 colunas antigas, e o CHECK do abastecimento aceita as duas vazias. Ensaio: os testes de abastecimento, bem, estoque, tarefas e unidades passam com o código novo num banco igual ao de produção (todas as migrations menos esta).
+
+1. Preflight somente leitura: impressão das tabelas, contagem de linhas, nenhum abastecimento ligado.
+2. GO escrito do proprietário.
+3. Aplicar com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-383` (workflow `release-migrate`) ou pelo SQL do Supabase como na UE-1 (D-PROD-371).
+4. Conferir: as 16 tabelas sumiram, `AbastecimentoBem` sem as 2 colunas, `_prisma_migrations` com a linha nova.
+
+Até a aplicação, o preflight acusa esta migration como pendente, e o próximo `release-migrate` para nela.
 
 **Os dados das atividades são apagados e não voltam.** Se o proprietário quiser guardar uma cópia, ela precisa ser exportada antes do passo 1.
 
