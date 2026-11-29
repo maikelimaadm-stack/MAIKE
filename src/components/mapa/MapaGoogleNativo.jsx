@@ -77,14 +77,16 @@ function abrirJanelaParaOMapa(el) {
 /** D-PROD-385: a cor do rascunho do editor no mapa (a mesma do desenho no cadastro, `COR_DESENHO`). */
 export const COR_DO_DESENHO = "#f5a01b";
 
-/** A imagem de um ponto do rascunho (bolinha branca, borda laranja; maior quando selecionado). */
+/** A imagem de um ponto do rascunho (bolinha branca, borda laranja; maior quando selecionado). Com `tocavel`, a
+ *  imagem tem uma margem transparente em volta: o dedo acerta o ponto com folga. */
 const imagensDoPonto = new Map();
-function imagemDoPontoDoDesenho(selecionado) {
-  const k = selecionado ? "sel" : "normal";
+function imagemDoPontoDoDesenho(selecionado, tocavel) {
+  const k = `${selecionado ? "sel" : "normal"}${tocavel ? "-toque" : ""}`;
   if (imagensDoPonto.has(k)) return imagensDoPonto.get(k);
   if (typeof document === "undefined") return null;
   const pr = Math.max(1, Math.min(4, Number(globalThis.devicePixelRatio) || 1));
-  const lado = selecionado ? 22 : 16;
+  const bolinha = selecionado ? 22 : tocavel ? 20 : 16;
+  const lado = tocavel ? 40 : bolinha;
   const c = document.createElement("canvas");
   c.width = Math.round(lado * pr);
   c.height = Math.round(lado * pr);
@@ -92,7 +94,7 @@ function imagemDoPontoDoDesenho(selecionado) {
   if (!ctx) return null;
   ctx.scale(pr, pr);
   ctx.beginPath();
-  ctx.arc(lado / 2, lado / 2, lado / 2 - (selecionado ? 3 : 2.5), 0, Math.PI * 2);
+  ctx.arc(lado / 2, lado / 2, bolinha / 2 - (selecionado ? 3 : 2.5), 0, Math.PI * 2);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
   ctx.lineWidth = selecionado ? 4 : 3;
@@ -103,13 +105,20 @@ function imagemDoPontoDoDesenho(selecionado) {
   return r;
 }
 
-/** Os pontos do rascunho como marcadores (por cima de tudo, sem pegar o toque). @param {any[]} pontos @param {number} [selecionado] */
-export function marcadoresDoDesenho(pontos, selecionado) {
+/**
+ * Os pontos do rascunho como marcadores, por cima de tudo. Com `aoTocar` (edição da forma), cada ponto recebe o toque.
+ * @param {any[]} pontos @param {number | null} [selecionado] @param {null | ((i: number) => void)} [aoTocar]
+ */
+export function marcadoresDoDesenho(pontos, selecionado, aoTocar = null) {
   const lista = [];
   (pontos || []).forEach((p, i) => {
-    const img = imagemDoPontoDoDesenho(i === selecionado);
+    const img = imagemDoPontoDoDesenho(i === selecionado, Boolean(aoTocar));
     if (!img) return;
-    lista.push({ id: `desenho-${i}`, lat: p.lat, lng: p.lng, url: img.url, w: img.lado, h: img.lado, z: 4000, semToque: true });
+    /** @type {any} */
+    const m = { id: `desenho-${i}`, lat: p.lat, lng: p.lng, url: img.url, w: img.lado, h: img.lado, z: 4000 };
+    if (aoTocar) m.onClick = () => aoTocar(i);
+    else m.semToque = true;
+    lista.push(m);
   });
   return lista;
 }
@@ -123,7 +132,7 @@ export function precisaEndireitar(e) {
   return Math.min(giro, 360 - giro) > 0.5 || Math.abs(Number(e?.tilt) || 0) > 0.5;
 }
 
-export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao, desenho = null }) {
+export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao, desenho = null, onTocarPontoDoDesenho = null }) {
   const elRef = useRef(/** @type {HTMLElement | null} */ (null));
   const mapaRef = useRef(/** @type {GoogleMap | null} */ (null));
   const idsRef = useRef(/** @type {string[]} */ ([]));
@@ -157,6 +166,8 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
   const definirRef = useRef(/** @type {null | ((grupo: string, lista: any[]) => any)} */ (null));
   const linhaRef = useRef(onClickLinha);
   // D-PROD-385: o rascunho do editor no mapa (linha, preenchimento e pontos), trocado inteiro a cada mudança
+  const tocarPontoRef = useRef(onTocarPontoDoDesenho);
+  tocarPontoRef.current = onTocarPontoDoDesenho;
   const desenhoIdsRef = useRef(/** @type {{ linhas: string[], areas: string[] }} */ ({ linhas: [], areas: [] }));
   linhaRef.current = onClickLinha;
   const [pronto, setPronto] = useState(false);
@@ -525,7 +536,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
     const areasNovas = ehArea && pontos.length >= 3
       ? [{ paths: pontos, fillColor: COR_DO_DESENHO, fillOpacity: 0.22, strokeWeight: 0, strokeColor: COR_DO_DESENHO, clickable: false, zIndex: 49, tag: "desenho" }]
       : [];
-    void definirRef.current?.("desenho", marcadoresDoDesenho(pontos, d?.selecionado));
+    void definirRef.current?.("desenho", marcadoresDoDesenho(pontos, d?.selecionado, d?.tocavel ? (i) => tocarPontoRef.current?.(i) : null));
     filaRef.current = filaRef.current.then(async () => {
       if (mapaRef.current !== mapa) return;
       try {

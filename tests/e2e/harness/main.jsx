@@ -51,14 +51,42 @@ function App() {
 function EditorHarness() {
   const [area, setArea] = React.useState(null);
   const [desenho, setDesenho] = React.useState(null);
+  const [, redesenhar] = React.useReducer((n) => n + 1, 0);
+  const toqueRef = React.useRef(null);
+  const m = () => (window.__E2E_MAPS__ || []).at(-1);
   window.__E2E__.desenho = desenho;
-  window.__E2E__.tocarArea = () => setArea(AREAS[0]);
-  const mapa = { centro: () => { const m = (window.__E2E_MAPS__ || []).at(-1); const c = m?.getCenter?.(); return c ? { lat: c.lat, lng: c.lng } : null; } };
+  window.__E2E__.tocarArea = (i = 0) => setArea(AREAS[i]);
+  // o mesmo contrato do mapa do Google (`centro`, `centrar`, `aoMudarCamera`), em cima do mapa do harness
+  const mapa = React.useMemo(() => ({
+    centro: () => { const c = m()?.getCenter?.(); return c ? { lat: c.lat, lng: c.lng } : null; },
+    centrar: (lat, lng) => m()?.jumpTo({ center: [lng, lat] }),
+    aoMudarCamera: (f) => {
+      const h = () => f({ final: true });
+      m()?.on("moveend", h);
+      h();
+      return () => m()?.off("moveend", h);
+    },
+  }), []);
+  React.useEffect(() => {
+    const t = setInterval(() => { const mp = m(); if (mp && !mp.__ed) { mp.__ed = true; mp.on("move", redesenhar); } }, 300);
+    return () => clearInterval(t);
+  }, []);
+  const px = (p) => { const q = m()?.project?.([p.lng, p.lat]); return q ? [q.x, q.y] : [0, 0]; };
+  const pts = (desenho?.pontos || []).map(px);
   return (
     <div className="mk-mapa--editando" style={{ height: "100vh", position: "relative" }}>
       <MapaGeral />
-      <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-        <EditorNoMapa mapa={mapa} onFechar={() => {}} onDesenho={setDesenho} areaTocada={area} onLimparAreaTocada={() => setArea(null)} />
+      <div style={{ position: "absolute", left: 0, right: 0, top: 55, bottom: 0, pointerEvents: "none" }}>
+        {/* o rascunho, que no app é o próprio mapa do Google quem desenha */}
+        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 39 }}>
+          {desenho?.tipo === "area" && pts.length >= 3 && <polygon points={pts.map((q) => q.join(",")).join(" ")} fill="#f5a01b" fillOpacity="0.22" stroke="#f5a01b" strokeWidth="3" />}
+          {(desenho?.tipo !== "area" || pts.length < 3) && pts.length >= 2 && <polyline points={pts.map((q) => q.join(",")).join(" ")} fill="none" stroke="#f5a01b" strokeWidth="3" />}
+          {pts.map(([x, y], i) => (
+            <circle key={i} data-testid={`ponto-do-desenho-${i}`} cx={x} cy={y} r={i === desenho?.selecionado ? 8 : 6.5} fill="#fff" stroke="#f5a01b" strokeWidth={i === desenho?.selecionado ? 4 : 3}
+              style={{ pointerEvents: desenho?.tocavel ? "auto" : "none", cursor: "pointer" }} onClick={() => toqueRef.current?.(i)} />
+          ))}
+        </svg>
+        <EditorNoMapa mapa={mapa} onFechar={() => {}} onDesenho={setDesenho} areaTocada={area} onLimparAreaTocada={() => setArea(null)} toqueNoPontoRef={toqueRef} />
       </div>
     </div>
   );

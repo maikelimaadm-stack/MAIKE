@@ -78,6 +78,8 @@ export default function FormularioArea({
   formId = FORMULARIO_AREA_ID,
   readOnly = false,
   onSalvandoChange = null,
+  /** D-PROD-385 (editor no mapa): na área nova, a pastejada já vem igual à área total do desenho (a pessoa pode mudar) */
+  pastejadaIgualTotal = false,
 }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const [mostrarCapturaGPS, setMostrarCapturaGPS] = useState(usarGPS);
@@ -181,7 +183,11 @@ export default function FormularioArea({
     const coords = parseVertices(coordenadasGPS || coordenadas);
     if (coords.length >= 3) {
       const areaHa = areaHectares(coords);
-      setFormData((prev) => ({ ...prev, area_total: formatHa(areaHa) }));
+      setFormData((prev) => ({
+        ...prev,
+        area_total: formatHa(areaHa),
+        ...(pastejadaIgualTotal && !item && !prev.area_pastejada ? { area_pastejada: formatHa(areaHa) } : {}),
+      }));
     }
   }, [coordenadasGPS, coordenadas]);
 

@@ -300,6 +300,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [editorAberto, setEditorAberto] = useState(false);
   const [areaNoEditor, setAreaNoEditor] = useState(/** @type {any} */ (null));
   const [desenhoNoEditor, setDesenhoNoEditor] = useState(/** @type {any} */ (null));
+  const toqueNoPontoDoDesenhoRef = useRef(/** @type {null | ((i: number) => void)} */ (null));
 
   const podeUsarTarefasMapa = useMemo(() => {
     if (acessoTotalTelas) return mapaGeralPermissions.visualizar_tarefas;
@@ -1625,7 +1626,8 @@ export default function MapaGeral({ ativo = true } = {}) {
           linhas={mapaGeralPermissions.visualizar_linhas && showLinhas ? linhas : SEM_LINHAS}
           onClickLinha={mostrarLinhaNoGoogle}
           localizacao={mapaGeralPermissions.visualizar_localizacao && showUserLocation ? userLocation : null}
-          desenho={editorAberto ? desenhoNoEditor : null} /> :
+          desenho={editorAberto ? desenhoNoEditor : null}
+          onTocarPontoDoDesenho={(i) => toqueNoPontoDoDesenhoRef.current?.(i)} /> :
         <div ref={mapRef} data-testid="mapa-geral-maplibre" style={{ height: '100%', width: '100%', backgroundColor: 'var(--mk-sup-fundo)', touchAction: 'none', isolation: 'isolate', visibility: aguardandoEnquadrar ? 'hidden' : 'visible' }} />
         }
 
@@ -1637,7 +1639,7 @@ export default function MapaGeral({ ativo = true } = {}) {
               onDesenho={setDesenhoNoEditor}
               areaTocada={areaNoEditor}
               onLimparAreaTocada={() => setAreaNoEditor(null)}
-              onEditarForma={(area) => navigate(`${createPageUrl('MapaCadastro')}?editarArea=${encodeURIComponent(area.id)}`)} />
+              toqueNoPontoRef={toqueNoPontoDoDesenhoRef} />
           </Suspense>
         }
 
