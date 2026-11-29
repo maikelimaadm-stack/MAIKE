@@ -1,8 +1,8 @@
 /**
  * D-PROD-384 — os nomes dos pastos no mapa do app por TABELA, sem conta de encaixe.
  *
- * O nome é um marcador de tamanho fixo na tela (como os nomes do próprio mapa do Google). Cada pasto decide sozinho,
- * pelo tamanho dele e pelo zoom em que o mapa PAROU, se o nome aparece inteiro, vira sigla ou some. Nada de "a mesma
+ * O nome é um marcador de tamanho fixo na tela (como os nomes do próprio mapa do Google). Pelo zoom em que o mapa
+ * PAROU: o nome inteiro, por pasto (pelo tamanho dele); antes disso a sigla, todas as siglas juntas; de longe, nada. Nada de "a mesma
  * letra para todos", de caber no pasto nem de desviar de ícone: só consultas a tabelas fixas, as mesmas em qualquer
  * fazenda. Perto (zoom 17 em diante) a letra cresce em degraus.
  *
@@ -10,23 +10,28 @@
  */
 
 /**
- * Faixas de tamanho do pasto (ha), do maior para o menor, e o zoom de cada regra:
- * - `aparece`: a partir deste zoom o nome aparece;
- * - `apareceComMuitos`: o mesmo, na fazenda com mais de MUITOS_PASTOS pastos (os nomes pequenos esperam mais);
- * - `siglaAbaixoDe`: abaixo deste zoom, o nome que aparece é a sigla.
- * @type {ReadonlyArray<Readonly<{ acimaDe: number, aparece: number, apareceComMuitos: number, siglaAbaixoDe: number }>>}
+ * Faixas de tamanho do pasto (ha), do maior para o menor: `nomeAPartirDe` é o zoom em que o nome inteiro (com os
+ * hectares) aparece. Pasto grande mostra o nome de longe; pasto pequeno, só de perto.
+ * @type {ReadonlyArray<Readonly<{ acimaDe: number, nomeAPartirDe: number }>>}
  */
 export const FAIXAS_DOS_PASTOS = Object.freeze([
-  Object.freeze({ acimaDe: 30000, aparece: 8, apareceComMuitos: 8, siglaAbaixoDe: 9 }),
-  Object.freeze({ acimaDe: 20000, aparece: 8, apareceComMuitos: 8, siglaAbaixoDe: 10 }),
-  Object.freeze({ acimaDe: 5000, aparece: 9, apareceComMuitos: 9, siglaAbaixoDe: 10 }),
-  Object.freeze({ acimaDe: 1000, aparece: 11, apareceComMuitos: 13, siglaAbaixoDe: 12 }),
-  Object.freeze({ acimaDe: 100, aparece: 13, apareceComMuitos: 15, siglaAbaixoDe: 14 }),
-  Object.freeze({ acimaDe: 10, aparece: 13, apareceComMuitos: 15, siglaAbaixoDe: 15 }),
-  Object.freeze({ acimaDe: -Infinity, aparece: 13, apareceComMuitos: 16.5, siglaAbaixoDe: 16 }),
+  Object.freeze({ acimaDe: 30000, nomeAPartirDe: 9 }),
+  Object.freeze({ acimaDe: 20000, nomeAPartirDe: 10 }),
+  Object.freeze({ acimaDe: 5000, nomeAPartirDe: 10 }),
+  Object.freeze({ acimaDe: 1000, nomeAPartirDe: 12 }),
+  Object.freeze({ acimaDe: 100, nomeAPartirDe: 14 }),
+  Object.freeze({ acimaDe: 10, nomeAPartirDe: 15 }),
+  Object.freeze({ acimaDe: -Infinity, nomeAPartirDe: 16 }),
 ]);
 
-/** Fazenda com mais pastos do que isto: os nomes dos pastos menores esperam um zoom mais perto. */
+/**
+ * As siglas aparecem TODAS JUNTAS a partir deste zoom (ou nenhuma): no pasto que ainda não mostra o nome inteiro, a
+ * sigla. Na fazenda com mais de MUITOS_PASTOS pastos, a partir de ZOOM_DAS_SIGLAS_COM_MUITOS.
+ */
+export const ZOOM_DAS_SIGLAS = 13;
+export const ZOOM_DAS_SIGLAS_COM_MUITOS = 15;
+
+/** Fazenda com mais pastos do que isto: as siglas esperam um zoom mais perto. */
 export const MUITOS_PASTOS = 450;
 
 /** Letra do nome e da linha de baixo (hectares), em px, no tamanho normal. */
@@ -65,15 +70,15 @@ export function faixaDoPasto(hectares) {
 }
 
 /**
- * O que o nome do pasto mostra neste zoom.
+ * O que o nome do pasto mostra neste zoom: o nome inteiro quando o pasto já chegou ao zoom dele; senão a sigla, se as
+ * siglas já aparecem (todas juntas); senão nada.
  * @param {number | null | undefined} hectares @param {number} zoomGoogle @param {boolean} [muitosPastos]
  * @returns {EstadoDoNome}
  */
 export function estadoDoNome(hectares, zoomGoogle, muitosPastos = false) {
   if (!Number.isFinite(zoomGoogle)) return "oculto";
-  const f = faixaDoPasto(hectares);
-  if (zoomGoogle < (muitosPastos ? f.apareceComMuitos : f.aparece)) return "oculto";
-  return zoomGoogle < f.siglaAbaixoDe ? "sigla" : "nome";
+  if (zoomGoogle >= faixaDoPasto(hectares).nomeAPartirDe) return "nome";
+  return zoomGoogle >= (muitosPastos ? ZOOM_DAS_SIGLAS_COM_MUITOS : ZOOM_DAS_SIGLAS) ? "sigla" : "oculto";
 }
 
 /** O fator da letra neste zoom (1 longe; em degraus a partir do zoom 17). @param {number} zoomGoogle */

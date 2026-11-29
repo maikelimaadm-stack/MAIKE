@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { itensDaSuplementacao, itensDasTarefas, itensDosLotes, itensDosPontos } from "@/lib/maplibre/itensDoMapaGeral.js";
 import { NIVEIS, colocacaoDoNome, montarNomes, nivelDosNomes } from "@/lib/mapaNativo/nomesGoogle.js";
-import { DESLOC_NOME_COM_LOTE_PX, avisarFalhaNome, esperarFonteDosNomes, pedidoImagemNome } from "@/lib/maplibre/nomesNoMapa.js";
+import { avisarFalhaNome, esperarFonteDosNomes, pedidoImagemNome } from "@/lib/maplibre/nomesNoMapa.js";
 import { centroideArea, siglaDaArea } from "@/lib/maplibre/mapaGeralRender.js";
 import { MS_ESPERA_PARADO, MUITOS_PASTOS, estadoDoNome, fatorDaLetra, hectaresDoPasto, nomeNoMapa, textoDaArea } from "@/lib/mapaNativo/regrasDosNomes.js";
 import { chaveDaImagemDoNome, linhasDaImagem, pedidoDaImagemDoNome } from "@/lib/mapaNativo/imagemDoNome.js";
@@ -29,6 +29,8 @@ import { avisarFalhaPonto } from "@/lib/maplibre/pontosNoMapa.js";
  */
 /** O nome do pasto fica POR BAIXO dos ícones (D-PROD-382: no site, a letra cobria lote, cocho e ponto). */
 export const ORDEM_GOOGLE = Object.freeze({ supl: 500, pontos: 800, lote: 1000, loteComAlerta: 1001, ident: 1002, tarefa: 2500, urgente: 3000, nome: 100 });
+/** App (D-PROD-384): com lote, o topo do nome fica isto (px) abaixo da ponta do ícone (que está no ponto do pasto). */
+export const NOME_ABAIXO_DA_PONTA_PX = 2;
 /** Durante o movimento o nível dos nomes é revisto no máximo a cada tanto (ms), só pelos pastos à vista (D-PROD-347). */
 export const MS_NIVEL_NO_MOVIMENTO = 120;
 
@@ -180,8 +182,8 @@ export default function useMarcadoresGoogle(mapa) {
         () => {
           const lista = [];
           for (const { p, estado, comLote, nome, sigla } of itens) {
-            // sem lote, o nome no meio do ponto do pasto; com lote, o topo do nome logo abaixo do ícone
-            const posicao = comLote ? { dy: DESLOC_NOME_COM_LOTE_PX[1], ancora: /** @type {const} */ ("topo") } : { dy: 0, ancora: /** @type {const} */ ("centro") };
+            // sem lote, o nome no meio do ponto do pasto; com lote, o topo do nome logo abaixo da ponta do ícone
+            const posicao = comLote ? { dy: NOME_ABAIXO_DA_PONTA_PX, ancora: /** @type {const} */ ("topo") } : { dy: 0, ancora: /** @type {const} */ ("centro") };
             const kNome = chaveDaImagemDoNome(nome);
             const kSigla = chaveDaImagemDoNome(sigla);
             const mNome = marcador({ id: p.id, lngLat: [p.lng, p.lat], r: imagemPronta(kNome, pr), chave: kNome, z: ORDEM_GOOGLE.nome, semToque: true, ...posicao });
@@ -312,8 +314,9 @@ export default function useMarcadoresGoogle(mapa) {
             const pronta = imagemPronta(item.imagem, pr);
             const r = pronta || desenharImagemReserva(pr);
             const aoClicar = () => onClickLotes?.(l.lotesNaArea);
-            // pasto com nome: o par ícone + nome (o ícone sobe, D-PROD-128/349)
-            const [dx, dy] = nomesRef.current.has(areaId) ? OFFSET_LOTE_COM_NOME_PX : OFFSET_LOTE_PX;
+            // site: pasto com nome, o par ícone + nome (o ícone sobe, D-PROD-128/349). App (D-PROD-384): a ponta do
+            // ícone SEMPRE no ponto do pasto (não pula quando o nome aparece ou some); o nome fica logo abaixo dela
+            const [dx, dy] = !nomesFixos && nomesRef.current.has(areaId) ? OFFSET_LOTE_COM_NOME_PX : OFFSET_LOTE_PX;
             if (r) info.set(areaId, { lat: item.lngLat[1], lng: item.lngLat[0], tamanho: { w: r.w, h: r.h } });
             lista.push(
               marcador({

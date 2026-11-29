@@ -1,6 +1,6 @@
 /**
  * D-PROD-384 — os nomes dos pastos no mapa do app por TABELA (marcadores de tamanho fixo).
- *  T1. As regras (regrasDosNomes.js): faixa do pasto, nome/sigla/oculto pelo zoom, degraus da letra, corte e hectares.
+ *  T1. As regras (regrasDosNomes.js): faixa do pasto, nome por pasto e siglas todas juntas, degraus, corte e hectares.
  *  T2. A imagem (imagemDoNome.js): letra do degrau, chave, margem da sombra.
  *  T3. O hook no app: revisto só com o mapa parado (e depois da espera); cada pasto por si; com lote, abaixo do ícone;
  *      nada muda, nada é publicado; de perto, a letra do degrau.
@@ -27,6 +27,8 @@ import {
   FAIXAS_DOS_PASTOS,
   MS_ESPERA_PARADO,
   MUITOS_PASTOS,
+  ZOOM_DAS_SIGLAS,
+  ZOOM_DAS_SIGLAS_COM_MUITOS,
   estadoDoNome,
   faixaDoPasto,
   fatorDaLetra,
@@ -35,7 +37,8 @@ import {
   textoDaArea,
 } from "@/lib/mapaNativo/regrasDosNomes.js";
 import { MARGEM_DA_SOMBRA_PX, chaveDaImagemDoNome, linhasDaImagem, medirImagemDoNome } from "@/lib/mapaNativo/imagemDoNome.js";
-import useMarcadoresGoogle, { pastosDoApp } from "@/components/mapa/useMarcadoresGoogle.js";
+import useMarcadoresGoogle, { NOME_ABAIXO_DA_PONTA_PX, pastosDoApp } from "@/components/mapa/useMarcadoresGoogle.js";
+import { OFFSET_LOTE_PX } from "@/lib/maplibre/lotesNoMapa.js";
 
 /** Pasto quadrado com o tamanho dado (ha). */
 const pasto = (id, lat, lng, hectares, nome = `Pasto ${id}`, lado = 0.01) => ({
@@ -86,9 +89,15 @@ describe("T1 — as regras da tabela", () => {
     expect(faixaDoPasto(null)).toBe(FAIXAS_DOS_PASTOS.at(-1));
   });
 
-  it("cada pasto decide sozinho: o grande aparece de longe, o pequeno só de perto; antes do nome, a sigla", () => {
+  it("o nome inteiro por pasto (o grande de longe, o pequeno de perto); antes dele, a sigla — todas as siglas juntas", () => {
     expect(estadoDoNome(1500, 10)).toBe("oculto");
-    expect(estadoDoNome(1500, 11)).toBe("sigla");
+    expect(estadoDoNome(1500, 11)).toBe("oculto");
+    expect(estadoDoNome(40000, 9)).toBe("nome");
+    // as siglas: todas do mesmo zoom em diante, qualquer que seja o tamanho do pasto
+    for (const ha of [0, 5, 50, 500]) {
+      expect(estadoDoNome(ha, ZOOM_DAS_SIGLAS - 0.1)).toBe("oculto");
+      expect(estadoDoNome(ha, ZOOM_DAS_SIGLAS)).toBe("sigla");
+    }
     expect(estadoDoNome(1500, 12)).toBe("nome");
     expect(estadoDoNome(50, 12)).toBe("oculto");
     expect(estadoDoNome(50, 13)).toBe("sigla");
@@ -98,12 +107,11 @@ describe("T1 — as regras da tabela", () => {
     expect(estadoDoNome(50, Number.NaN)).toBe("oculto");
   });
 
-  it(`com mais de ${MUITOS_PASTOS} pastos, os nomes dos pastos menores esperam um zoom mais perto`, () => {
+  it(`com mais de ${MUITOS_PASTOS} pastos, as siglas esperam um zoom mais perto`, () => {
     expect(estadoDoNome(50, 14, false)).toBe("sigla");
     expect(estadoDoNome(50, 14, true)).toBe("oculto");
+    expect(estadoDoNome(5, ZOOM_DAS_SIGLAS_COM_MUITOS, true)).toBe("sigla");
     expect(estadoDoNome(50, 15, true)).toBe("nome");
-    expect(estadoDoNome(5, 16, true)).toBe("oculto");
-    expect(estadoDoNome(5, 16.5, true)).toBe("nome");
   });
 
   it("a letra: normal até o zoom 17; de perto, em degraus", () => {
@@ -226,7 +234,7 @@ describe("T3 — o hook no app", () => {
     expect(ultimaLista(definirMarcadores)[0].url).toBe(urlLonge); // a imagem do teste é a mesma; o que muda é a chave
   });
 
-  it("com lote: o nome abaixo do ícone (âncora no topo, 10 px abaixo do ponto); sem lote, no meio do ponto", async () => {
+  it("com lote: a ponta do ícone no ponto (não pula com o nome) e o nome logo abaixo; sem lote, no meio do ponto", async () => {
     vi.useFakeTimers();
     const definirMarcadores = vi.fn();
     const { result } = renderHook(() => useMarcadoresGoogle({ definirMarcadores, nomesFixos: true }));
@@ -235,7 +243,9 @@ describe("T3 — o hook no app", () => {
     result.current.revisarNomes(camera(15, true));
     act(() => vi.advanceTimersByTime(MS_ESPERA_PARADO));
     const porId = new Map(ultimaLista(definirMarcadores).map((m) => [m.id, m]));
-    expect(porId.get("g")).toMatchObject({ ancora: "topo", dy: 10 });
+    expect(porId.get("g")).toMatchObject({ ancora: "topo", dy: NOME_ABAIXO_DA_PONTA_PX });
+    const lote = definirMarcadores.mock.calls.filter(([x]) => x === "lotes").at(-1)[1].find((m) => m.id === "g");
+    expect(lote.dy).toBe(OFFSET_LOTE_PX[1]);
     expect(porId.get("p").ancora).toBe("centro");
     expect(porId.get("p").dy).toBe(0);
   });
