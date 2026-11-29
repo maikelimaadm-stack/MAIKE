@@ -15,7 +15,7 @@ O proprietário testou o mapa do Google no celular pelo canal de teste (D-PROD-3
 
 | Onde | Mudança |
 |---|---|
-| `src/lib/mapaNativo/regrasDosNomes.js` (novo) | a tabela: faixa do pasto pelo tamanho, zoom do nome inteiro por faixa, siglas todas juntas do zoom 13 (15 com mais de 450 pastos), degraus da letra de perto, corte do nome, texto dos hectares |
+| `src/lib/mapaNativo/regrasDosNomes.js` (novo) | a tabela: faixa do pasto pelo tamanho, zoom do nome inteiro por faixa, siglas todas juntas do zoom 13 (15 com mais de 450 pastos), a letra sempre do mesmo tamanho, corte do nome, texto dos hectares |
 | `src/lib/mapaNativo/imagemDoNome.js` (novo) | a imagem do nome: branca, negrito, sombra preta; nome 12 px e linha de baixo 10 px; margem igual dos quatro lados para a sombra |
 | `useMarcadoresGoogle.js` | no mapa com `nomesFixos` (app e site no Google), os nomes saem da tabela, revistos só com o mapa parado (250 ms) e só se mudou; nome e sigla de cada pasto ficam no mapa (o que não vale agora, escondido). No app, a ponta do lote sempre no ponto e o nome logo abaixo |
 | `MapaGoogleNativo.jsx` | sem os nomes no chão; o mapa volta ao norte e à vista reta quando para girado ou inclinado; fundo escuro enquanto abre |

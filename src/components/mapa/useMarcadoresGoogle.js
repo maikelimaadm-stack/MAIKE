@@ -10,7 +10,7 @@ import { itensDaSuplementacao, itensDasTarefas, itensDosLotes, itensDosPontos } 
 import { NIVEIS, colocacaoDoNome, montarNomes, nivelDosNomes } from "@/lib/mapaNativo/nomesGoogle.js";
 import { avisarFalhaNome, esperarFonteDosNomes, pedidoImagemNome } from "@/lib/maplibre/nomesNoMapa.js";
 import { centroideArea, siglaDaArea } from "@/lib/maplibre/mapaGeralRender.js";
-import { MS_ESPERA_PARADO, MUITOS_PASTOS, estadoDoNome, fatorDaLetra, hectaresDoPasto, nomeNoMapa, textoDaArea } from "@/lib/mapaNativo/regrasDosNomes.js";
+import { MS_ESPERA_PARADO, MUITOS_PASTOS, estadoDoNome, hectaresDoPasto, nomeNoMapa, textoDaArea } from "@/lib/mapaNativo/regrasDosNomes.js";
 import { MARGEM_DA_SOMBRA_PX, chaveDaImagemDoNome, linhasDaImagem, pedidoDaImagemDoNome } from "@/lib/mapaNativo/imagemDoNome.js";
 import {
   DESLOC_IDENT_PX,
@@ -153,7 +153,7 @@ export default function useMarcadoresGoogle(mapa) {
     const nomesFixos = Boolean(mapa?.nomesFixos);
     /**
      * App (D-PROD-384): cada pasto, pelo tamanho e pelo zoom em que o mapa parou, mostra o nome, a sigla ou nada
-     * (`estadoDoNome`); a letra cresce em degraus de perto (`fatorDaLetra`). O nome e a sigla de cada pasto ficam no
+     * (`estadoDoNome`), sempre na mesma letra. O nome e a sigla de cada pasto ficam no
      * mapa, o que não é do estado de agora escondido: trocar é só mostrar e esconder. Só publica se algo mudou.
      */
     const publicarNomesApp = () => {
@@ -161,7 +161,7 @@ export default function useMarcadoresGoogle(mapa) {
       const pastos = /** @type {Map<string, PastoDoApp>} */ (/** @type {any} */ (nomesRef.current));
       const zoom = camera ? camera.zoom + 1 : NaN;
       const muitos = pastos.size > MUITOS_PASTOS;
-      const fator = fatorDaLetra(zoom);
+      const fator = 1;
       const pr = pixelRatioDaTela();
       const itens = [];
       const pedidos = [];

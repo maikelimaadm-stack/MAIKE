@@ -4,7 +4,8 @@
  * O nome é um marcador de tamanho fixo na tela (como os nomes do próprio mapa do Google). Pelo zoom em que o mapa
  * PAROU: o nome inteiro, por pasto (pelo tamanho dele); antes disso a sigla, todas as siglas juntas; de longe, nada. Nada de "a mesma
  * letra para todos", de caber no pasto nem de desviar de ícone: só consultas a tabelas fixas, as mesmas em qualquer
- * fazenda. Perto (zoom 17 em diante) a letra cresce em degraus.
+ * fazenda. A letra tem sempre o mesmo tamanho: no zoom nenhuma imagem nova é feita, só se mostra e esconde (imagem nova
+ * no meio do zoom fazia o Android redesenhar todos os ícones, que pareciam piscar).
  *
  * O zoom aqui é o do mapa do Google (o do MapLibre + 1).
  */
@@ -38,17 +39,6 @@ export const MUITOS_PASTOS = 450;
 export const LETRA_DO_NOME_PX = 12;
 export const LETRA_DA_AREA_PX = 10;
 
-/** Degraus da letra perto do chão: a partir do zoom, a letra × o fator (do mais perto para o mais longe). */
-export const DEGRAUS_DA_LETRA = Object.freeze([
-  [20, 19 / 12],
-  [19.5, 18 / 12],
-  [19, 17 / 12],
-  [18.5, 16 / 12],
-  [18, 15 / 12],
-  [17.5, 14 / 12],
-  [17, 13 / 12],
-]);
-
 /** Nome com mais letras do que isto é cortado em CORTE_DO_NOME + "...". */
 export const MAXIMO_DE_LETRAS = 23;
 export const CORTE_DO_NOME = 20;
@@ -79,12 +69,6 @@ export function estadoDoNome(hectares, zoomGoogle, muitosPastos = false) {
   if (!Number.isFinite(zoomGoogle)) return "oculto";
   if (zoomGoogle >= faixaDoPasto(hectares).nomeAPartirDe) return "nome";
   return zoomGoogle >= (muitosPastos ? ZOOM_DAS_SIGLAS_COM_MUITOS : ZOOM_DAS_SIGLAS) ? "sigla" : "oculto";
-}
-
-/** O fator da letra neste zoom (1 longe; em degraus a partir do zoom 17). @param {number} zoomGoogle */
-export function fatorDaLetra(zoomGoogle) {
-  const d = DEGRAUS_DA_LETRA.find(([z]) => zoomGoogle >= z);
-  return d ? d[1] : 1;
 }
 
 /** O nome como vai no mapa: sem espaços nas pontas e cortado se for comprido demais. @param {string} nome */

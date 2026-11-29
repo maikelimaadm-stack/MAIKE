@@ -1,9 +1,9 @@
 /**
  * D-PROD-384 — os nomes dos pastos no mapa do app por TABELA (marcadores de tamanho fixo).
- *  T1. As regras (regrasDosNomes.js): faixa do pasto, nome por pasto e siglas todas juntas, degraus, corte e hectares.
+ *  T1. As regras (regrasDosNomes.js): faixa do pasto, nome por pasto e siglas todas juntas, corte e hectares.
  *  T2. A imagem (imagemDoNome.js): letra do degrau, chave, margem da sombra.
  *  T3. O hook no app: revisto só com o mapa parado (e depois da espera); cada pasto por si; com lote, abaixo do ícone;
- *      nada muda, nada é publicado; de perto, a letra do degrau.
+ *      nada muda, nada é publicado; de perto, nenhuma imagem nova.
  *  T4. O site segue como antes; o componente não usa mais os nomes no chão; remendos que continuam valendo.
  */
 import { readFileSync } from "node:fs";
@@ -23,7 +23,6 @@ vi.mock("@/lib/maplibre/lotesNoMapa.js", async (orig) => {
 });
 
 import {
-  DEGRAUS_DA_LETRA,
   FAIXAS_DOS_PASTOS,
   MS_ESPERA_PARADO,
   MUITOS_PASTOS,
@@ -31,7 +30,6 @@ import {
   ZOOM_DAS_SIGLAS_COM_MUITOS,
   estadoDoNome,
   faixaDoPasto,
-  fatorDaLetra,
   hectaresDoPasto,
   nomeNoMapa,
   textoDaArea,
@@ -112,14 +110,6 @@ describe("T1 — as regras da tabela", () => {
     expect(estadoDoNome(50, 14, true)).toBe("oculto");
     expect(estadoDoNome(5, ZOOM_DAS_SIGLAS_COM_MUITOS, true)).toBe("sigla");
     expect(estadoDoNome(50, 15, true)).toBe("nome");
-  });
-
-  it("a letra: normal até o zoom 17; de perto, em degraus", () => {
-    expect(fatorDaLetra(16.9)).toBe(1);
-    expect(fatorDaLetra(17)).toBeCloseTo(13 / 12);
-    expect(fatorDaLetra(18.2)).toBeCloseTo(15 / 12);
-    expect(fatorDaLetra(21)).toBeCloseTo(19 / 12);
-    expect(DEGRAUS_DA_LETRA.map(([z]) => z)).toEqual([...DEGRAUS_DA_LETRA.map(([z]) => z)].sort((a, b) => b - a));
   });
 
   it("nome comprido cortado; hectares: nada até 0,5, uma casa até 10, inteiro acima", () => {
@@ -216,7 +206,7 @@ describe("T3 — o hook no app", () => {
     expect(ultimaLista(definirMarcadores).map((m) => [m.id, Boolean(m.oculto)])).toEqual([["s", false], ["s|sg", true]]);
   });
 
-  it("nada mudou (mesmo estado e mesma letra): nada é publicado; de perto, a letra do degrau entra", async () => {
+  it("nada mudou (mesmo estado): nada é publicado; de perto, a mesma imagem (o zoom não faz imagem nova)", async () => {
     vi.useFakeTimers();
     const definirMarcadores = vi.fn();
     const { result } = renderHook(() => useMarcadoresGoogle({ definirMarcadores, nomesFixos: true }));
@@ -227,11 +217,9 @@ describe("T3 — o hook no app", () => {
     result.current.revisarNomes(camera(15.6, true));
     act(() => vi.advanceTimersByTime(MS_ESPERA_PARADO));
     expect(nomes(definirMarcadores).length).toBe(n);
-    const urlLonge = ultimaLista(definirMarcadores)[0].url;
-    result.current.revisarNomes(camera(18, true));
+    result.current.revisarNomes(camera(19, true));
     act(() => vi.advanceTimersByTime(MS_ESPERA_PARADO));
-    expect(nomes(definirMarcadores).length).toBe(n + 1);
-    expect(ultimaLista(definirMarcadores)[0].url).toBe(urlLonge); // a imagem do teste é a mesma; o que muda é a chave
+    expect(nomes(definirMarcadores).length).toBe(n);
   });
 
   it("com lote: a ponta do ícone no ponto (não pula com o nome) e o nome logo abaixo; sem lote, no meio do ponto", async () => {
