@@ -10,17 +10,21 @@ import FormularioArea, { FORMULARIO_AREA_ID } from "./FormularioArea";
 import FormularioPonto, { FORMULARIO_PONTO_ID } from "./FormularioPonto";
 import FormularioLinha, { FORMULARIO_LINHA_ID } from "./FormularioLinha";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
-import { areaHectares, comprimentoMetros, perimetroMetros, validatePolygonForSave } from "@/lib/geografia/medidas.js";
+import { areaHectares, comprimentoMetros, perimetroMetros, validateLineForSave, validatePolygonForSave } from "@/lib/geografia/medidas.js";
+import { anelSeAutoIntersecta } from "@/lib/geografia/topologia.js";
 import { parseVertices, stripClosingVertex, toPersistedCoords } from "@/lib/geografia/coords.js";
 import { atualizarArea, atualizarLinha, excluirArea, excluirLinha, excluirPontoComCascata } from "@/services/mapaService";
 import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
 import { versaoVista } from "@/lib/offline/versaoVista";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { COR_DESENHO } from "@/lib/maplibre/estiloAreas.js";
-import { VISUAL, alvosDoIma, grudar } from "@/lib/mapaNativo/editorNoMapa.js";
+import { VISUAL, alvosDoIma, cabeNaTela, grudar, hectaresDepoisDaForma, mesmosPontos } from "@/lib/mapaNativo/editorNoMapa.js";
 import "@/styles/editor-no-mapa.css";
 
 const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "mapa-pontos-supl"];
+/** O que o Mapa Geral relê depois de cada gravação daqui: só o que mudou (e não as doze leituras do mapa). */
+const RELER = { area: ["areas"], linha: ["linhas"], ponto: ["pontos", "pontosSuplementacao"] };
+const TUDO_LIBERADO = Object.freeze({ novo: true, editar: true, excluir: true });
 
 /**
  * D-PROD-385 — o editor do mapa EM CIMA do Mapa Geral: tudo acontece no mesmo mapa (não troca de tela, de imagem, de
@@ -48,7 +52,10 @@ const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "map
  *   tipoMapa?: string,
  *   onTrocarTipoMapa?: ((tipo: string) => void) | null,
  *   soRegua?: boolean,
- * }} props `soRegua`: abre direto na régua e fecha ao concluir ou descartar (a régua das abas do Mapa Geral); `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
+ *   pontosDoMapa?: any[],
+ *   pode?: { novo?: boolean, editar?: boolean, excluir?: boolean },
+ * }} props `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
+ *   permissão do Cadastro do Mapa deixa fazer aqui (sem ela, a ação não aparece); `soRegua`: abre direto na régua e fecha ao concluir ou descartar (a régua das abas do Mapa Geral); `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
  *   o que já existe no mapa (os alvos do ímã)
  */
 export default function EditorNoMapa({
@@ -63,6 +70,8 @@ export default function EditorNoMapa({
   tipoMapa = "satellite",
   onTrocarTipoMapa = null,
   soRegua = false,
+  pontosDoMapa = [],
+  pode = TUDO_LIBERADO,
 }) {
   const queryClient = useQueryClient();
   const empresaId = useEmpresaSelecionadaId();
@@ -75,10 +84,16 @@ export default function EditorNoMapa({
   /** a janela dos dados: de um desenho novo ou de um item que já existe (`item`) */
   const [janela, setJanela] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto", item?: any }} */ (null));
   /** a forma de um pasto ou de uma linha em edição no mapa */
-  const [forma, setForma] = useState(/** @type {null | { tipo: "area" | "linha", item: any, selecionado: number | null, estendendo: boolean, inicio: number }} */ (null));
+  const [forma, setForma] = useState(/** @type {null | { tipo: "area" | "linha", item: any, selecionado: number | null, estendendo: boolean, inicio: number, original?: Array<{ lat: number, lng: number }> }} */ (null));
   const [excluindo, setExcluindo] = useState(/** @type {null | { tipo: "area" | "ponto" | "linha", item: any }} */ (null));
   const [salvando, setSalvando] = useState(false);
   const [ima, setIma] = useState(true);
+  /** edição da forma: como o desenho estava antes de cada mudança (o Desfazer volta uma) */
+  const [historico, setHistorico] = useState(/** @type {Array<Array<{ lat: number, lng: number }>>} */ ([]));
+  /** pedido de confirmação antes de jogar fora o que foi desenhado */
+  const [descartando, setDescartando] = useState(false);
+  /** o mapa já chegou ao ponto selecionado: dali em diante a mira é o lugar do ponto */
+  const armadoRef = useRef(false);
   const [alvoFolha, setAlvoFolha] = useState(/** @type {HTMLElement | null} */ (null));
   const adicionarOutraRef = useRef(false);
   const cameraRef = useRef(/** @type {any} */ (null));
@@ -124,6 +139,7 @@ export default function EditorNoMapa({
         const b = pontos[(alvo.i + 1) % pontos.length];
         if (!a || !b) return;
         const novo = { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 };
+        setHistorico((h) => [...h, pontos]);
         setPontos((v) => [...v.slice(0, alvo.i + 1), novo, ...v.slice(alvo.i + 1)]);
         setForma((f) => (f ? { ...f, selecionado: alvo.i + 1 } : f));
         mapa?.centrar?.(novo.lat, novo.lng);
@@ -131,6 +147,7 @@ export default function EditorNoMapa({
       }
       const p = pontos[alvo?.i];
       if (!p) return;
+      setHistorico((h) => [...h, pontos]);
       setForma((f) => (f ? { ...f, selecionado: alvo.i } : f));
       mapa?.centrar?.(p.lat, p.lng);
     };
@@ -147,17 +164,17 @@ export default function EditorNoMapa({
   useEffect(() => {
     if (selecionado == null || !mapa?.aoMudarCamera) return undefined;
     const alvo = pontos[selecionado];
-    let armado = false;
+    armadoRef.current = false;
     const espera = setTimeout(() => {
-      armado = true;
+      armadoRef.current = true;
     }, 1500);
     const desligar = mapa.aoMudarCamera((/** @type {any} */ c) => {
       if (!c?.final) return;
       cameraRef.current = c;
       const centro = mapa.centro?.();
       if (!centro) return;
-      if (!armado) {
-        if (alvo && Math.abs(centro.lat - alvo.lat) < 3e-5 && Math.abs(centro.lng - alvo.lng) < 3e-5) armado = true;
+      if (!armadoRef.current) {
+        if (alvo && Math.abs(centro.lat - alvo.lat) < 3e-5 && Math.abs(centro.lng - alvo.lng) < 3e-5) armadoRef.current = true;
         return;
       }
       const p = pontoDaMiraRef.current();
@@ -165,6 +182,7 @@ export default function EditorNoMapa({
     });
     return () => {
       clearTimeout(espera);
+      armadoRef.current = false;
       desligar?.();
     };
     // só quando muda o ponto selecionado: os pontos mudam a cada parada do mapa
@@ -185,7 +203,30 @@ export default function EditorNoMapa({
     setForma(null);
     setPontos([]);
     setJanela(null);
+    setHistorico([]);
+    setDescartando(false);
   }, [soRegua]);
+
+  /** O registro mais novo do item (a lista do mapa se atualiza depois de cada gravação): é a versão dele que o
+   *  servidor confere ao gravar. Sem ele na lista, o que foi tocado. */
+  const maisNovo = useCallback((tipo, item) => {
+    const lista = tipo === "area" ? areas : tipo === "linha" ? linhas : pontosDoMapa;
+    return (lista || []).find((x) => x?.id != null && x.id === item?.id) || item;
+  }, [areas, linhas, pontosDoMapa]);
+
+  /** Depois de gravar área ou linha, ou de excluir: o mapa mostra na hora o que mudou e relê do servidor só aquilo. */
+  const aposGravar = useCallback((tipo, registro, idExcluido = null) => {
+    const chave = tipo === "area" ? "areas" : tipo === "linha" ? "linhas" : "pontos";
+    if (empresaId && (registro?.id != null || idExcluido != null)) {
+      queryClient.setQueriesData({ queryKey: ["mapa-cache", chave, empresaId] }, (/** @type {any} */ lista) => {
+        if (!Array.isArray(lista)) return lista;
+        if (idExcluido != null) return lista.filter((x) => x?.id !== idExcluido);
+        return lista.some((x) => x?.id === registro.id) ? lista.map((x) => (x?.id === registro.id ? { ...x, ...registro } : x)) : [...lista, registro];
+      });
+    }
+    invalidarCachesDoMapa(queryClient, tipo === "area" ? ["areas"] : tipo === "linha" ? ["linhas"] : CHAVES_DOS_PONTOS);
+    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: RELER[tipo] } }));
+  }, [queryClient, empresaId]);
 
   const adicionar = () => {
     const p = pontoDaMira();
@@ -202,6 +243,28 @@ export default function EditorNoMapa({
   };
   const minimo = modo?.tipo === "area" ? 3 : 2;
   const podeSalvar = Boolean(modo && (modo.tipo === "area" || modo.tipo === "linha") && pontos.length >= minimo);
+  /** Salvar do desenho novo: confere o desenho ANTES de abrir os dados (e não depois de a pessoa preencher tudo). */
+  const abrirDadosDoDesenho = () => {
+    if (!modo || !podeSalvar) return;
+    if (modo.tipo === "area") {
+      const confere = validatePolygonForSave(pontos);
+      if (!confere.ok) {
+        toast.error(confere.reason || "O desenho não fecha uma área válida.");
+        return;
+      }
+      if (anelSeAutoIntersecta(pontos)) {
+        toast.error("As divisas do desenho se cruzam. Desfaça o último ponto e ajuste antes de salvar.");
+        return;
+      }
+    } else {
+      const confere = validateLineForSave(pontos);
+      if (!confere.ok) {
+        toast.error(confere.reason || "A linha precisa de pelo menos 2 pontos em lugares diferentes.");
+        return;
+      }
+    }
+    setJanela({ tipo: /** @type {"area" | "linha"} */ (modo.tipo) });
+  };
   const fixarPonto = () => {
     const p = pontoDaMira();
     if (!p) {
@@ -214,7 +277,8 @@ export default function EditorNoMapa({
   };
 
   // ─── a forma de um pasto ou de uma linha ───
-  const editarForma = (tipo, item) => {
+  const editarForma = (tipo, tocadoAgora) => {
+    const item = maisNovo(tipo, tocadoAgora);
     const lidos = parseVertices(item?.coordenadas?.coords);
     const vertices = (tipo === "area" ? stripClosingVertex(lidos) : lidos).map((p) => ({ lat: p.lat, lng: p.lng }));
     if (vertices.length < (tipo === "area" ? 3 : 2)) {
@@ -222,63 +286,115 @@ export default function EditorNoMapa({
       return;
     }
     setPontos(vertices);
-    setForma({ tipo, item, selecionado: null, estendendo: false, inicio: vertices.length });
-    // o desenho vai para o meio da tela: todos os pontos à vista
-    mapa?.centrar?.(vertices.reduce((s, p) => s + p.lat, 0) / vertices.length, vertices.reduce((s, p) => s + p.lng, 0) / vertices.length);
+    setHistorico([]);
+    setForma({ tipo, item, selecionado: null, estendendo: false, inicio: vertices.length, original: vertices });
+    // o desenho inteiro já está à vista: o mapa não sai do lugar. Senão, o mapa enquadra o desenho (ou, sem isso,
+    // leva o meio dele ao meio da tela)
+    if (cabeNaTela(vertices, cameraRef.current)) return;
+    if (typeof mapa?.enquadrar === "function") mapa.enquadrar(vertices);
+    else mapa?.centrar?.(vertices.reduce((t, q) => t + q.lat, 0) / vertices.length, vertices.reduce((t, q) => t + q.lng, 0) / vertices.length);
+  };
+  /** Solta o ponto selecionado onde a mira está AGORA (mesmo que o mapa ainda não tenha avisado que parou). */
+  const confirmarPonto = () => {
+    if (!forma || forma.selecionado == null) return;
+    const i = forma.selecionado;
+    const p = armadoRef.current ? pontoDaMira() : null;
+    const novos = p ? pontos.map((q, k) => (k === i ? p : q)) : pontos;
+    if (p) setPontos(novos);
+    // nada mudou (tocou e confirmou no mesmo lugar): não fica um passo vazio no Desfazer
+    setHistorico((h) => (h.length && mesmosPontos(h[h.length - 1], novos) ? h.slice(0, -1) : h));
+    setForma((f) => (f ? { ...f, selecionado: null } : f));
+  };
+  const tirarPonto = () => {
+    if (!forma || forma.selecionado == null) return;
+    const i = forma.selecionado;
+    const novos = pontos.filter((_, k) => k !== i);
+    setPontos(novos);
+    // tirar o ponto que acabou de entrar pelo pontinho do meio é voltar a como estava
+    setHistorico((h) => (h.length && mesmosPontos(h[h.length - 1], novos) ? h.slice(0, -1) : h));
+    setForma((f) => (f ? { ...f, selecionado: null } : f));
+  };
+  const comecarAEstender = () => {
+    setHistorico((h) => [...h, pontos]);
+    setForma((f) => (f ? { ...f, estendendo: true, inicio: pontos.length } : f));
+  };
+  const confirmarExtensao = () => {
+    setHistorico((h) => (h.length && mesmosPontos(h[h.length - 1], pontos) ? h.slice(0, -1) : h));
+    setForma((f) => (f ? { ...f, estendendo: false } : f));
+  };
+  /** Desfazer na edição da forma: volta a última mudança (mover, incluir, excluir ponto ou estender). */
+  const desfazerNaForma = () => {
+    const antes = historico[historico.length - 1];
+    if (!antes) return;
+    setPontos(antes);
+    setHistorico((h) => h.slice(0, -1));
   };
   const concluirForma = async () => {
     if (!forma || salvando) return;
+    // nada mudou: não grava (gravar de novo só mudaria a versão do registro à toa)
+    if (!historico.length || mesmosPontos(forma.original || [], pontos)) {
+      sairDoDesenho();
+      return;
+    }
+    const infraestrutura = forma.tipo === "area" && forma.item?.tipo_cultura === "Infraestrutura";
     if (forma.tipo === "area") {
       const confere = validatePolygonForSave(pontos);
-      if (!confere.ok) {
+      // a infraestrutura (curral, sede…) não tem área mínima, como no formulário
+      if (!confere.ok && !infraestrutura) {
         toast.error(confere.reason || "O desenho do pasto não fecha uma área válida.");
+        return;
+      }
+      // um desenho que já se cruzava (importado assim) continua editável; o que passou a se cruzar agora, não
+      if (anelSeAutoIntersecta(pontos) && !anelSeAutoIntersecta(forma.original || [])) {
+        toast.error("As divisas do desenho se cruzam. Ajuste os pontos (ou toque em Desfazer) antes de salvar.");
+        return;
+      }
+    } else {
+      const confere = validateLineForSave(pontos);
+      if (!confere.ok) {
+        toast.error(confere.reason || "A linha precisa de pelo menos 2 pontos em lugares diferentes.");
         return;
       }
     }
     setSalvando(true);
     try {
       const cor = forma.item.cor || forma.item.coordenadas?.cor;
+      const coordenadas = { coords: toPersistedCoords(pontos), cor };
       if (forma.tipo === "area") {
-        const hectares = parseFloat(areaHectares(pontos).toFixed(2));
-        const pastejada = Number(forma.item.area_pastejada);
-        await atualizarArea(forma.item.id, {
-          ...versaoVista(forma.item),
-          coordenadas: { coords: toPersistedCoords(pontos), cor },
-          tamanho_hectares: hectares,
-          // a pastejada nunca passa da área total (a mesma regra do formulário)
-          ...(Number.isFinite(pastejada) && pastejada > hectares ? { area_pastejada: hectares } : {}),
-        });
-        toast.success("Forma do pasto atualizada!");
-        invalidarCachesDoMapa(queryClient, ["areas"]);
+        const medidas = hectaresDepoisDaForma(forma.item, areaHectares(pontos));
+        const gravada = await atualizarArea(forma.item.id, { ...versaoVista(forma.item), coordenadas, ...medidas });
+        toast.success(infraestrutura ? "Forma atualizada!" : `Forma do pasto atualizada: ${medidas.tamanho_hectares.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha`);
+        aposGravar("area", { ...forma.item, coordenadas, ...medidas, ...(gravada && typeof gravada === "object" ? gravada : {}) });
       } else {
-        await atualizarLinha(forma.item.id, {
-          ...versaoVista(forma.item),
-          comprimento_metros: comprimentoMetros(pontos),
-          coordenadas: { coords: toPersistedCoords(pontos), cor },
-        });
+        const comprimento_metros = comprimentoMetros(pontos);
+        const gravada = await atualizarLinha(forma.item.id, { ...versaoVista(forma.item), comprimento_metros, coordenadas });
         toast.success("Traçado da linha atualizado!");
-        invalidarCachesDoMapa(queryClient, ["linhas"]);
+        aposGravar("linha", { ...forma.item, coordenadas, comprimento_metros, ...(gravada && typeof gravada === "object" ? gravada : {}) });
       }
-      window.dispatchEvent(new CustomEvent("atualizar-mapa"));
       sairDoDesenho();
     } catch (erro) {
-      toast.error(getApiErrorMessage(erro, "Erro ao salvar o desenho"));
+      // conflito de versão, permissão, validação: a mensagem vem do sistema; o desenho continua aqui para tentar de novo
+      toast.error(getApiErrorMessage(erro, "Não foi possível salvar o desenho. Tente de novo."));
     } finally {
       setSalvando(false);
     }
   };
+  const excluindoAgoraRef = useRef(false);
   const excluir = async ({ tipo, item }) => {
+    if (excluindoAgoraRef.current) return;
+    excluindoAgoraRef.current = true;
     try {
       if (tipo === "area") await excluirArea(item.id, empresaId);
       else if (tipo === "linha") await excluirLinha(item.id);
       else await excluirPontoComCascata(item.id, empresaId, item);
       toast.success(tipo === "area" ? "Área excluída!" : tipo === "linha" ? "Linha excluída!" : "Ponto excluído!");
-      invalidarCachesDoMapa(queryClient, tipo === "area" ? ["areas"] : tipo === "linha" ? ["linhas"] : CHAVES_DOS_PONTOS);
-      window.dispatchEvent(new CustomEvent("atualizar-mapa"));
+      aposGravar(tipo, null, item.id);
     } catch (erro) {
       // o bloqueio (lote dentro, histórico, ligação) vem do sistema, com a mensagem dele
       if (hasApiErrorCode(erro, API_ERROR_CODES.MAPA_DELETE_BLOCKED)) toast.error(getApiErrorMessage(erro));
-      else toast.error(getApiErrorMessage(erro, "Erro ao excluir"));
+      else toast.error(getApiErrorMessage(erro, "Não foi possível excluir. Tente de novo."));
+    } finally {
+      excluindoAgoraRef.current = false;
     }
   };
 
@@ -295,9 +411,9 @@ export default function EditorNoMapa({
     return lista;
   }, [modo, forma, pontos]);
 
-  const aoSalvarJanela = (chaves) => {
-    invalidarCachesDoMapa(queryClient, chaves);
-    window.dispatchEvent(new CustomEvent("atualizar-mapa"));
+  const aoSalvarJanela = (tipo, gravada) => {
+    // o formulário do ponto já avisa o mapa (ele grava o ponto e o cocho/depósito/bebedouro ligado a ele)
+    if (tipo !== "ponto") aposGravar(tipo, gravada && typeof gravada === "object" ? gravada : null);
     setSalvando(false);
     if (adicionarOutraRef.current && modo && !modo.mover) {
       // salvar e adicionar outra: volta ao desenho do mesmo tipo
@@ -338,10 +454,12 @@ export default function EditorNoMapa({
     : modo?.tipo === "medir" ? "Régua" : modo?.mover ? "Mover ponto" : modo ? `Adicionar ${nomes[modo.tipo]}` : "Editor do mapa";
   const dica = forma
     ? forma.selecionado != null
-      ? "Arraste o mapa para levar o ponto ao lugar certo e toque em Salvar ponto."
+      ? "Arraste o mapa para levar o ponto ao lugar certo e toque em Confirmar ponto."
       : forma.estendendo
         ? "Arraste o mapa e toque em Adicionar para incluir pontos."
-        : "Toque num ponto para movê-lo, ou num pontinho do meio para incluir um ponto ali."
+        : historico.length
+          ? "Toque em Salvar para gravar as mudanças, ou continue ajustando os pontos."
+          : "Toque num ponto para movê-lo, ou num pontinho do meio para incluir um ponto ali."
     : modo?.tipo === "ponto"
       ? "Arraste o mapa para posicionar a mira e toque em Fixar ponto."
       : modo
@@ -354,8 +472,35 @@ export default function EditorNoMapa({
   const comMira = Boolean(modo || (forma && (forma.estendendo || forma.selecionado != null)));
   const parado = !modo && !forma;
   const idFormulario = janela?.tipo === "area" ? FORMULARIO_AREA_ID : janela?.tipo === "linha" ? FORMULARIO_LINHA_ID : FORMULARIO_PONTO_ID;
-  const tocado = parado && !menu ? itemTocado : null;
+  const podeMexer = Boolean(pode?.editar || pode?.excluir);
+  const tocado = parado && !menu && !janela && podeMexer ? itemTocado : null;
   const minimoDaForma = forma?.tipo === "area" ? 3 : 2;
+
+  // Toque num pasto, ponto ou linha FORA de hora (desenhando, medindo, com a janela dos dados ou um menu aberto) não
+  // fica guardado: sem isto, as ações dele apareciam sozinhas quando o desenho terminava.
+  useEffect(() => {
+    if (itemTocado && !tocado) onLimparItemTocado();
+  }, [itemTocado, tocado, onLimparItemTocado]);
+
+  const passoAtras = Boolean(forma && (forma.selecionado != null || forma.estendendo));
+  /** O ✕ do cabeçalho volta UM passo: o ponto em mãos, os pontos da extensão, o desenho (com confirmação) e o editor. */
+  const voltar = () => {
+    if (passoAtras) {
+      const antes = historico[historico.length - 1];
+      if (antes) setPontos(antes);
+      setHistorico((h) => h.slice(0, -1));
+      setForma((f) => (f ? { ...f, selecionado: null, estendendo: false } : f));
+      return;
+    }
+    if (parado) {
+      onFechar();
+      return;
+    }
+    const temTrabalho = forma ? historico.length > 0 : modo?.tipo !== "medir" && modo?.tipo !== "ponto" && pontos.length > 0;
+    if (temTrabalho) setDescartando(true);
+    else sairDoDesenho();
+  };
+  const rotuloDoVoltar = passoAtras ? "Cancelar" : parado ? "Fechar editor" : soRegua ? "Fechar régua" : "Descartar";
 
   const ferramentas = (
     <>
@@ -382,7 +527,7 @@ export default function EditorNoMapa({
     <div className="mk-editor-mapa" data-testid="editor-no-mapa">
       {/* cabeçalho dos formulários do sistema: ✕ à esquerda, título no meio */}
       <div className="mk-mhdr mk-mhdr--edit mk-editor-mapa__cab">
-        <button type="button" className="mk-mhdr__round" aria-label={parado ? "Fechar editor" : soRegua ? "Fechar régua" : "Descartar"} title={parado ? "Fechar editor" : soRegua ? "Fechar régua" : "Descartar"} onClick={() => (parado ? onFechar() : sairDoDesenho())}>
+        <button type="button" className="mk-mhdr__round" aria-label={rotuloDoVoltar} title={rotuloDoVoltar} onClick={voltar} data-testid="editor-voltar">
           <X size={20} aria-hidden />
         </button>
         <div className="mk-mhdr__center">
@@ -418,12 +563,18 @@ export default function EditorNoMapa({
                 <Opcao icone={<Spline size={22} aria-hidden />} texto="Linha" onClick={() => comecar("linha")} />
               </div>
             )}
-            <button type="button" className="mk-mapa-novo-ponto" aria-label={menu === "mais" ? "Fechar" : "Adicionar no mapa"} aria-expanded={menu === "mais"} data-testid="editor-mais"
-              onClick={() => setMenu((m) => (m === "mais" ? null : "mais"))}>
-              {menu === "mais" ? <X size={24} strokeWidth={2.4} aria-hidden /> : <Plus size={26} strokeWidth={2.4} aria-hidden />}
-            </button>
+            {pode?.novo && (
+              <button type="button" className="mk-mapa-novo-ponto" aria-label={menu === "mais" ? "Fechar" : "Adicionar no mapa"} aria-expanded={menu === "mais"} data-testid="editor-mais"
+                onClick={() => setMenu((m) => (m === "mais" ? null : "mais"))}>
+                {menu === "mais" ? <X size={24} strokeWidth={2.4} aria-hidden /> : <Plus size={26} strokeWidth={2.4} aria-hidden />}
+              </button>
+            )}
           </div>
-          {menu !== "mais" && <div className="mk-editor-mapa__rodape mk-editor-mapa__rodape--aviso">Toque num pasto, ponto ou linha para editar</div>}
+          {menu !== "mais" && (
+            <div className="mk-editor-mapa__rodape mk-editor-mapa__rodape--aviso">
+              {podeMexer ? `Toque num pasto, ponto ou linha para ${pode?.editar ? "editar" : "excluir"}` : "Toque no + para adicionar ao mapa"}
+            </div>
+          )}
         </>
       )}
 
@@ -438,13 +589,17 @@ export default function EditorNoMapa({
       {/* tocou num pasto, num ponto ou numa linha: as ações dele, na folha de baixo */}
       {tocado && (
         <Folha titulo={tocado.item?.nome || tocado.item?.nome_ponto || (tocado.tipo === "area" ? "Pasto" : tocado.tipo === "linha" ? "Linha" : "Ponto")} onFechar={onLimparItemTocado} testId="editor-acoes">
-          <Bloco icone={<FileText size={24} aria-hidden />} texto="Editar detalhes" onClick={() => { const t = tocado; onLimparItemTocado(); setJanela({ tipo: t.tipo, item: t.item }); }} />
-          {tocado.tipo === "ponto" ? (
-            <Bloco icone={<Move size={24} aria-hidden />} texto="Mover" onClick={() => { const t = tocado; onLimparItemTocado(); comecar("ponto", { mover: t.item }); const c = t.item?.coordenadas; if (c) mapa?.centrar?.(Number(c.lat), Number(c.lng)); }} />
+{pode?.editar && (
+            <Bloco icone={<FileText size={24} aria-hidden />} texto="Editar detalhes" onClick={() => { const t = tocado; onLimparItemTocado(); setJanela({ tipo: t.tipo, item: maisNovo(t.tipo, t.item) }); }} />
+          )}
+          {pode?.editar && (tocado.tipo === "ponto" ? (
+            <Bloco icone={<Move size={24} aria-hidden />} texto="Mover" onClick={() => { const t = tocado; const item = maisNovo("ponto", t.item); onLimparItemTocado(); comecar("ponto", { mover: item }); const c = item?.coordenadas; if (c) mapa?.centrar?.(Number(c.lat), Number(c.lng)); }} />
           ) : (
             <Bloco icone={<PenLine size={24} aria-hidden />} texto={tocado.tipo === "area" ? "Editar forma" : "Editar traçado"} onClick={() => { const t = tocado; onLimparItemTocado(); editarForma(t.tipo, t.item); }} />
+          ))}
+          {pode?.excluir && (
+            <Bloco icone={<Trash2 size={24} aria-hidden />} texto="Excluir" perigo onClick={() => { const t = tocado; onLimparItemTocado(); setExcluindo({ tipo: t.tipo, item: maisNovo(t.tipo, t.item) }); }} />
           )}
-          <Bloco icone={<Trash2 size={24} aria-hidden />} texto="Excluir" perigo onClick={() => { const t = tocado; onLimparItemTocado(); setExcluindo(t); }} />
         </Folha>
       )}
 
@@ -471,7 +626,7 @@ export default function EditorNoMapa({
                     <Check size={16} aria-hidden /> Concluir
                   </button>
                 ) : (
-                  <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={() => setJanela({ tipo: /** @type {"area" | "linha"} */ (modo.tipo) })} disabled={!podeSalvar} data-testid="editor-salvar">
+                  <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={abrirDadosDoDesenho} disabled={!podeSalvar} data-testid="editor-salvar">
                     <Check size={16} aria-hidden /> Salvar
                   </button>
                 )}
@@ -479,24 +634,26 @@ export default function EditorNoMapa({
             )}
             {forma && forma.selecionado == null && !forma.estendendo && (
               <>
-                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={() => setForma((f) => (f ? { ...f, estendendo: true, inicio: pontos.length } : f))} data-testid="editor-estender">
+                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={comecarAEstender} disabled={salvando} data-testid="editor-estender">
                   <Plus size={16} aria-hidden /> Estender
                 </button>
+                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={desfazerNaForma} disabled={!historico.length || salvando} data-testid="editor-desfazer-forma">
+                  <Undo2 size={16} aria-hidden /> Desfazer
+                </button>
                 <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={concluirForma} disabled={salvando} data-testid="editor-concluir">
-                  {salvando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Concluir
+                  {salvando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} {salvando ? "Salvando…" : "Salvar"}
                 </button>
               </>
             )}
             {forma && forma.selecionado != null && (
               <>
                 {pontos.length > minimoDaForma && (
-                  <button type="button" className="tb-btn tb-btn-red mk-editor-mapa__bt" data-testid="editor-tirar-ponto"
-                    onClick={() => { const i = forma.selecionado; setPontos((v) => v.filter((_, k) => k !== i)); setForma((f) => (f ? { ...f, selecionado: null } : f)); }}>
+                  <button type="button" className="tb-btn tb-btn-red mk-editor-mapa__bt" data-testid="editor-tirar-ponto" onClick={tirarPonto}>
                     <Trash2 size={16} aria-hidden /> Excluir ponto
                   </button>
                 )}
-                <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={() => setForma((f) => (f ? { ...f, selecionado: null } : f))} data-testid="editor-salvar-ponto">
-                  <Check size={16} aria-hidden /> Salvar ponto
+                <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={confirmarPonto} data-testid="editor-salvar-ponto">
+                  <Check size={16} aria-hidden /> Confirmar ponto
                 </button>
               </>
             )}
@@ -508,8 +665,8 @@ export default function EditorNoMapa({
                 <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={() => setPontos((v) => (v.length > forma.inicio ? v.slice(0, -1) : v))} disabled={pontos.length <= forma.inicio}>
                   <Undo2 size={16} aria-hidden /> Desfazer
                 </button>
-                <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={() => setForma((f) => (f ? { ...f, estendendo: false } : f))}>
-                  <Check size={16} aria-hidden /> Salvar
+                <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={confirmarExtensao} data-testid="editor-confirmar-extensao">
+                  <Check size={16} aria-hidden /> Confirmar
                 </button>
               </>
             )}
@@ -536,15 +693,15 @@ export default function EditorNoMapa({
             <MobileSheetPortalCtx.Provider value={alvoFolha}>
               {janela.tipo === "area" && (
                 <FormularioArea layout="registro" coordenadas={janela.item ? undefined : pontos} item={janela.item} pastejadaIgualTotal
-                  onSalvandoChange={setSalvando} onSave={() => aoSalvarJanela(["areas"])} onCancel={descartarJanela} />
+                  onSalvandoChange={setSalvando} onSave={(gravada) => aoSalvarJanela("area", gravada)} onCancel={descartarJanela} />
               )}
               {janela.tipo === "linha" && (
                 <FormularioLinha layout="registro" coordenadas={janela.item ? undefined : pontos} item={janela.item} onSalvandoChange={setSalvando}
-                  onSave={() => aoSalvarJanela(["linhas"])} onCancel={descartarJanela} />
+                  onSave={(gravada) => aoSalvarJanela("linha", gravada)} onCancel={descartarJanela} />
               )}
               {janela.tipo === "ponto" && (
                 <FormularioPonto layout="registro" coordenadas={pontos[0] || undefined} item={janela.item || null} tipoInicial={modo?.tipoPonto || ""} onSalvandoChange={setSalvando}
-                  onSave={() => aoSalvarJanela(CHAVES_DOS_PONTOS)} onCancel={descartarJanela} />
+                  onSave={() => aoSalvarJanela("ponto")} onCancel={descartarJanela} />
               )}
             </MobileSheetPortalCtx.Provider>
             {!janela.item && (
@@ -566,6 +723,16 @@ export default function EditorNoMapa({
         description={`Tem certeza que deseja excluir ${excluindo?.tipo === "linha" ? "esta linha" : excluindo?.tipo === "ponto" ? "este ponto" : "esta área"}? Esta ação não pode ser desfeita.`}
         variant="destructive"
         onConfirm={() => { const e = excluindo; if (e) void excluir(e); }}
+      />
+      <ConfirmDialog
+        open={descartando}
+        onOpenChange={(aberto) => { if (!aberto) setDescartando(false); }}
+        title={forma ? "Descartar as mudanças?" : "Descartar o desenho?"}
+        description={forma ? "As mudanças no desenho ainda não foram salvas e serão perdidas." : "Os pontos que você colocou no mapa serão perdidos."}
+        confirmText="Descartar"
+        cancelText="Continuar editando"
+        variant="destructive"
+        onConfirm={sairDoDesenho}
       />
     </div>
   );

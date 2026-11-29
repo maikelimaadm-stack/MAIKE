@@ -8,6 +8,10 @@
  *      mapa até ele, arrastar o mapa move o ponto, Concluir grava a divisa.
  *  E5. Excluir confirma aqui e chama a exclusão do sistema.
  *  E6. Os botões são os do sistema; o editor não navega para o cadastro.
+ *  E10. Revisão da lógica: toque fora de hora não fica guardado; Confirmar ponto vale onde a mira está; o ✕ volta um
+ *       passo e pede confirmação antes de jogar fora; Desfazer na forma; sem mudança não grava; hectares e pastejada
+ *       pelas regras do formulário; desenho que se cruza não passa; permissões; registro mais novo; o mapa só sai do
+ *       lugar se o desenho não couber; depois de gravar, o mapa mostra na hora e relê só o que mudou.
  */
 import { readFileSync } from "node:fs";
 import React from "react";
@@ -49,7 +53,7 @@ function montar(props = {}) {
   const toqueNoPontoRef = { current: null };
   const qc = new QueryClient();
   const util = render(<QueryClientProvider client={qc}><EditorNoMapa mapa={mapa} onFechar={vi.fn()} onDesenho={onDesenho} toqueNoDesenhoRef={toqueNoPontoRef} {...props} /></QueryClientProvider>);
-  return { mapa, onDesenho, toqueNoPontoRef, ...util };
+  return { mapa, onDesenho, toqueNoPontoRef, qc, ...util };
 }
 const item = (texto) => screen.getByRole("menuitem", { name: texto });
 
@@ -126,8 +130,8 @@ describe("E4 — tocar num pasto e editar a forma no mapa", () => {
     fireEvent.click(screen.getByText("Editar forma"));
     expect(onDesenho).toHaveBeenLastCalledWith(expect.objectContaining({ tipo: "area", tocavel: true, selecionado: null }));
     expect(onDesenho.mock.calls.at(-1)[0].pontos).toHaveLength(4);
-    // o pasto vai para o meio da tela
-    expect(mapa.centrar).toHaveBeenCalled();
+    // o pasto inteiro já está à vista: o mapa não sai do lugar
+    expect(mapa.centrar).not.toHaveBeenCalled();
     act(() => toqueNoPontoRef.current({ tipo: "ponto", i: 2 }));
     expect(mapa.centrar).toHaveBeenLastCalledWith(-15.01, -46.99);
     expect(onDesenho).toHaveBeenLastCalledWith(expect.objectContaining({ selecionado: 2, tocavel: false }));
@@ -144,6 +148,8 @@ describe("E4 — tocar num pasto e editar a forma no mapa", () => {
     expect(dados.coordenadas.cor).toBe("#0d67ad");
     expect(dados.coordenadas.coords[2]).toEqual([-15.02, -46.98]);
     expect(dados.tamanho_hectares).toBeGreaterThan(0);
+    // a pastejada era igual à total: continua igual à total nova
+    expect(dados.area_pastejada).toBe(dados.tamanho_hectares);
   });
 
   it("Estender inclui pontos pela mira e Desfazer só tira os incluídos agora", () => {
@@ -324,5 +330,201 @@ describe("E9 — o desenho igual ao do cadastro e os botões do mesmo tamanho", 
     expect(fonte).toContain("if (!pronto || !cameraAoVivo || !ehMapaGoogleNativo()) return undefined;");
     expect(readFileSync("src/pages/MapaGeral.jsx", "utf8")).toContain("cameraAoVivo={editorAberto}");
     expect(readFileSync("src/components/mapa/MapaControlesMobile.jsx", "utf8")).toContain("<Navigation size={22} aria-hidden />");
+  });
+});
+
+describe("E10 — revisão da lógica do editor", () => {
+  const escutarMapa = () => {
+    const avisos = [];
+    const ouvir = (e) => avisos.push(e.detail || null);
+    window.addEventListener("atualizar-mapa", ouvir);
+    return { avisos, parar: () => window.removeEventListener("atualizar-mapa", ouvir) };
+  };
+
+  it("toque num pasto fora de hora (medindo) não fica guardado nem abre as ações", () => {
+    const onLimparItemTocado = vi.fn();
+    montar({ soRegua: true, itemTocado: { tipo: "area", item: AREA }, onLimparItemTocado });
+    expect(onLimparItemTocado).toHaveBeenCalled();
+    expect(screen.queryByTestId("editor-acoes")).toBeNull();
+  });
+
+  it("Confirmar ponto vale onde a mira está, mesmo sem o mapa ter avisado que parou", async () => {
+    const { mapa, onDesenho, toqueNoPontoRef } = montar({ itemTocado: { tipo: "area", item: AREA } });
+    fireEvent.click(screen.getByText("Editar forma"));
+    act(() => toqueNoPontoRef.current({ tipo: "ponto", i: 2 }));
+    // o mapa andou, mas o aviso de "parou" ainda não chegou
+    act(() => mapa.mover(-15.03, -46.97));
+    expect(onDesenho.mock.calls.at(-1)[0].pontos[2]).toEqual({ lat: -15.01, lng: -46.99 });
+    fireEvent.click(screen.getByTestId("editor-salvar-ponto"));
+    expect(onDesenho.mock.calls.at(-1)[0].pontos[2]).toEqual({ lat: -15.03, lng: -46.97 });
+    expect(onDesenho.mock.calls.at(-1)[0].selecionado).toBeNull();
+  });
+
+  it("o ✕ com um ponto em mãos só cancela o ponto; com mudanças pede confirmação; sem mudanças sai direto", () => {
+    const { mapa, onDesenho, toqueNoPontoRef } = montar({ itemTocado: { tipo: "area", item: AREA } });
+    fireEvent.click(screen.getByText("Editar forma"));
+    act(() => toqueNoPontoRef.current({ tipo: "ponto", i: 2 }));
+    act(() => mapa.parar(-15.02, -46.98));
+    expect(screen.getByTestId("editor-voltar").getAttribute("aria-label")).toBe("Cancelar");
+    fireEvent.click(screen.getByTestId("editor-voltar"));
+    // o ponto volta para onde estava e a edição da forma continua
+    expect(onDesenho.mock.calls.at(-1)[0].pontos[2]).toEqual({ lat: -15.01, lng: -46.99 });
+    expect(screen.getByTestId("editor-concluir")).toBeTruthy();
+    expect(screen.getByTestId("editor-desfazer-forma").disabled).toBe(true);
+
+    // agora com uma mudança confirmada: o ✕ pergunta antes de jogar fora
+    act(() => toqueNoPontoRef.current({ tipo: "ponto", i: 2 }));
+    act(() => mapa.parar(-15.02, -46.98));
+    fireEvent.click(screen.getByTestId("editor-salvar-ponto"));
+    fireEvent.click(screen.getByTestId("editor-voltar"));
+    expect(screen.getByTestId("confirmar-exclusao").textContent).toBe("Descartar as mudanças?");
+    expect(screen.getByTestId("editor-concluir")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("confirmar-exclusao"));
+    expect(screen.queryByTestId("editor-concluir")).toBeNull();
+  });
+
+  it("desenho novo: o ✕ com pontos no mapa pede confirmação; sem pontos sai direto", () => {
+    montar();
+    fireEvent.click(screen.getByTestId("editor-mais"));
+    fireEvent.click(item("Área"));
+    fireEvent.click(screen.getByTestId("editor-voltar"));
+    expect(screen.queryByTestId("confirmar-exclusao")).toBeNull();
+    expect(screen.getByTestId("editor-mais")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("editor-mais"));
+    fireEvent.click(item("Área"));
+    fireEvent.click(screen.getByTestId("editor-adicionar"));
+    fireEvent.click(screen.getByTestId("editor-voltar"));
+    expect(screen.getByTestId("confirmar-exclusao").textContent).toBe("Descartar o desenho?");
+  });
+
+  it("Desfazer na forma volta a última mudança; sem mudança, Salvar não grava nada", async () => {
+    const { mapa, onDesenho, toqueNoPontoRef } = montar({ itemTocado: { tipo: "area", item: AREA } });
+    fireEvent.click(screen.getByText("Editar forma"));
+    act(() => toqueNoPontoRef.current({ tipo: "ponto", i: 2 }));
+    act(() => mapa.parar(-15.02, -46.98));
+    fireEvent.click(screen.getByTestId("editor-salvar-ponto"));
+    expect(onDesenho.mock.calls.at(-1)[0].pontos[2]).toEqual({ lat: -15.02, lng: -46.98 });
+    fireEvent.click(screen.getByTestId("editor-desfazer-forma"));
+    expect(onDesenho.mock.calls.at(-1)[0].pontos[2]).toEqual({ lat: -15.01, lng: -46.99 });
+    fireEvent.click(screen.getByTestId("editor-concluir"));
+    await act(async () => {});
+    expect(servico.atualizarArea).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("editor-concluir")).toBeNull();
+  });
+
+  it("hectares depois de mudar a forma: infraestrutura fica 0; pastejada igual à total acompanha; menor só não passa da total", async () => {
+    const { hectaresDepoisDaForma, mesmosPontos, cabeNaTela } = await import("@/lib/mapaNativo/editorNoMapa.js");
+    expect(hectaresDepoisDaForma({ tipo_cultura: "Infraestrutura", tamanho_hectares: 0, area_pastejada: 0 }, 1.234)).toEqual({ tamanho_hectares: 0 });
+    expect(hectaresDepoisDaForma({ tipo_cultura: "Pastagem", tamanho_hectares: 18.4, area_pastejada: 18.4 }, 25.304)).toEqual({ tamanho_hectares: 25.3, area_pastejada: 25.3 });
+    expect(hectaresDepoisDaForma({ tipo_cultura: "Pastagem", tamanho_hectares: 18.4, area_pastejada: "10" }, 25.304)).toEqual({ tamanho_hectares: 25.3 });
+    expect(hectaresDepoisDaForma({ tipo_cultura: "Pastagem", tamanho_hectares: 18.4, area_pastejada: 10 }, 8)).toEqual({ tamanho_hectares: 8, area_pastejada: 8 });
+    expect(hectaresDepoisDaForma({ tipo_cultura: "Reserva", tamanho_hectares: 18.4, area_pastejada: null }, 8)).toEqual({ tamanho_hectares: 8 });
+    expect(mesmosPontos([{ lat: 1, lng: 2 }], [{ lat: 1, lng: 2 }])).toBe(true);
+    expect(mesmosPontos([{ lat: 1, lng: 2 }], [{ lat: 1, lng: 2.1 }])).toBe(false);
+    const camera = { largura: 400, altura: 800, projetar: (lat, lng) => ({ x: lng, y: lat }) };
+    expect(cabeNaTela([{ lat: 100, lng: 100 }, { lat: 700, lng: 300 }], camera)).toBe(true);
+    expect(cabeNaTela([{ lat: 100, lng: 100 }, { lat: 790, lng: 300 }], camera)).toBe(false);
+    expect(cabeNaTela([{ lat: 100, lng: 100 }], null)).toBe(false);
+  });
+
+  it("curral (infraestrutura): mudar a forma grava 0 ha", async () => {
+    const CURRAL = { ...AREA, id: "c1", nome: "CURRAL", tipo_cultura: "Infraestrutura", tamanho_hectares: 0, area_pastejada: 0 };
+    const { mapa, toqueNoPontoRef } = montar({ itemTocado: { tipo: "area", item: CURRAL } });
+    fireEvent.click(screen.getByText("Editar forma"));
+    act(() => toqueNoPontoRef.current({ tipo: "ponto", i: 2 }));
+    act(() => mapa.parar(-15.02, -46.98));
+    fireEvent.click(screen.getByTestId("editor-salvar-ponto"));
+    fireEvent.click(screen.getByTestId("editor-concluir"));
+    await waitFor(() => expect(servico.atualizarArea).toHaveBeenCalledTimes(1));
+    expect(servico.atualizarArea.mock.calls[0][1].tamanho_hectares).toBe(0);
+    expect(servico.atualizarArea.mock.calls[0][1]).not.toHaveProperty("area_pastejada");
+  });
+
+  it("área nova com as divisas se cruzando: Salvar avisa e não abre os dados", () => {
+    const { mapa } = montar();
+    fireEvent.click(screen.getByTestId("editor-mais"));
+    fireEvent.click(item("Área"));
+    for (const [lat, lng] of [[-15, -47], [-15, -46.99], [-15.01, -47], [-15.01, -46.99]]) {
+      mapa.centroFixo = { lat, lng };
+      fireEvent.click(screen.getByTestId("editor-adicionar"));
+    }
+    fireEvent.click(screen.getByTestId("editor-salvar"));
+    expect(screen.queryByTestId("editor-janela")).toBeNull();
+    expect(screen.getByTestId("editor-adicionar")).toBeTruthy();
+  });
+
+  it("permissões do Cadastro do Mapa: sem 'novo' não há +; as ações do item seguem editar e excluir", () => {
+    const a = montar({ pode: { novo: false, editar: true, excluir: false }, itemTocado: { tipo: "area", item: AREA } });
+    expect([...screen.getByTestId("editor-acoes").querySelectorAll(".mk-editor-mapa__bloco")].map((b) => b.textContent)).toEqual(["Editar detalhes", "Editar forma"]);
+    a.unmount();
+    const b = montar({ pode: { novo: false, editar: false, excluir: true }, itemTocado: { tipo: "ponto", item: PONTO } });
+    expect([...screen.getByTestId("editor-acoes").querySelectorAll(".mk-editor-mapa__bloco")].map((x) => x.textContent)).toEqual(["Excluir"]);
+    b.unmount();
+    const onLimparItemTocado = vi.fn();
+    montar({ pode: { novo: true, editar: false, excluir: false }, itemTocado: { tipo: "area", item: AREA }, onLimparItemTocado });
+    expect(screen.queryByTestId("editor-acoes")).toBeNull();
+    expect(onLimparItemTocado).toHaveBeenCalled();
+    expect(screen.getByTestId("editor-mais")).toBeTruthy();
+  });
+
+  it("abre sempre o registro mais novo da lista do mapa (a versão que o servidor confere)", () => {
+    const NOVA = { ...AREA, nome: "PASTO 01 B", updated_date: "2026-11-29T12:00:00Z" };
+    montar({ itemTocado: { tipo: "area", item: AREA }, areas: [NOVA] });
+    fireEvent.click(screen.getByText("Editar detalhes"));
+    expect(recebidos.area.item).toBe(NOVA);
+  });
+
+  it("Editar forma de um pasto que não cabe na tela: o mapa enquadra o desenho", () => {
+    const LONGE = { ...AREA, id: "a9", coordenadas: { cor: "#0d67ad", coords: [[-15.2, -47.2], [-15.2, -47.1], [-15.3, -47.1], [-15.3, -47.2]] } };
+    const { mapa } = montar({ itemTocado: { tipo: "area", item: LONGE } });
+    mapa.enquadrar = vi.fn();
+    fireEvent.click(screen.getByText("Editar forma"));
+    expect(mapa.enquadrar).toHaveBeenCalledTimes(1);
+    expect(mapa.enquadrar.mock.calls[0][0]).toHaveLength(4);
+    expect(mapa.centrar).not.toHaveBeenCalled();
+  });
+
+  it("depois de gravar a área: o mapa mostra na hora e relê só as áreas; o ponto não avisa de novo (o formulário dele já avisa)", () => {
+    const mapaOuvido = escutarMapa();
+    const { qc } = montar();
+    qc.setQueryData(["mapa-cache", "areas", "emp-1", "default"], [AREA]);
+    fireEvent.click(screen.getByTestId("editor-mais"));
+    fireEvent.click(item("Área"));
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByTestId("editor-adicionar"));
+    fireEvent.click(screen.getByTestId("editor-salvar"));
+    act(() => recebidos.area.onSave({ id: "nova", nome: "PASTO NOVO" }));
+    expect(qc.getQueryData(["mapa-cache", "areas", "emp-1", "default"]).map((a) => a.id)).toEqual(["a1", "nova"]);
+    expect(mapaOuvido.avisos).toEqual([{ cacheKeys: ["areas"] }]);
+    // ponto: só fecha a janela
+    fireEvent.click(screen.getByTestId("editor-mais"));
+    fireEvent.click(item("Ponto"));
+    fireEvent.click(screen.getByText("Ponto de referência"));
+    fireEvent.click(screen.getByTestId("editor-fixar"));
+    act(() => recebidos.ponto.onSave());
+    expect(mapaOuvido.avisos).toHaveLength(1);
+    expect(screen.queryByTestId("editor-janela")).toBeNull();
+    mapaOuvido.parar();
+  });
+
+  it("excluir: o mapa tira na hora e relê só o que mudou", async () => {
+    const mapaOuvido = escutarMapa();
+    const { qc } = montar({ itemTocado: { tipo: "area", item: AREA } });
+    qc.setQueryData(["mapa-cache", "areas", "emp-1", "default"], [AREA, { id: "a2" }]);
+    fireEvent.click(screen.getByText("Excluir"));
+    fireEvent.click(screen.getByTestId("confirmar-exclusao"));
+    await waitFor(() => expect(mapaOuvido.avisos).toEqual([{ cacheKeys: ["areas"] }]));
+    expect(qc.getQueryData(["mapa-cache", "areas", "emp-1", "default"]).map((a) => a.id)).toEqual(["a2"]);
+    mapaOuvido.parar();
+  });
+
+  it("formulário da área: os hectares gravados entram no formato da tela (o número cru seria lido como milhar)", async () => {
+    const { lerHectaresDigitados } = await import("@/domain/areas/regrasCadastroArea");
+    expect(lerHectaresDigitados("18.437"), "o defeito: número cru com 3 casas").toBe(18437);
+    expect(lerHectaresDigitados("18,437")).toBe(18.437);
+    const fonte = readFileSync("src/components/mapa/FormularioArea.jsx", "utf8");
+    expect(fonte).toContain("formatHa(item.tamanho_hectares, 4)");
+    expect(fonte).not.toContain("item?.tamanho_hectares?.toString()");
+    expect(fonte).toContain("getApiErrorMessage(erro, item ? \"Erro ao atualizar área\" : \"Erro ao cadastrar área\")");
+    expect(readFileSync("src/components/mapa/FormularioLinha.jsx", "utf8")).toContain("getApiErrorMessage(erro, item ? 'Erro ao atualizar linha' : 'Erro ao cadastrar linha')");
   });
 });

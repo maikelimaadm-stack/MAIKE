@@ -35,6 +35,8 @@ import { APK_CAMADA_NATIVA, camadaNativaDisponivel, criarCamadaNativa } from "@/
 const CENTRO_PADRAO = { lat: -15.78, lng: -47.93 };
 /** Margem em volta da fazenda ao enquadrar (px da página). */
 const MARGEM_ENQUADRAR = 40;
+/** Margem em volta de um desenho ao enquadrá-lo para editar (px da página): sobra para a barra de baixo e a dica. */
+const MARGEM_ENQUADRAR_DESENHO = 80;
 
 /**
  * O mapa nativo fica ATRÁS da página (o plugin deixa a WebView transparente): todo elemento entre o mapa e a raiz
@@ -409,6 +411,11 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
                   mapa
                     .setCamera({ coordinate: { lat, lng }, ...(Number.isFinite(zoom) ? { zoom: zoomDoGoogle(zoom) } : {}), animate: false })
                     ?.catch?.(() => {}),
+                /** D-PROD-385: enquadra um desenho (os pontos dele) na tela, com folga para a barra e a dica do editor. */
+                enquadrar: (/** @type {Array<{ lat: number, lng: number }>} */ pts) => {
+                  const caixa = caixaDosPoligonos(/** @type {any} */ ([{ paths: pts || [] }]));
+                  return caixa ? mapa.fitBounds(/** @type {any} */ (caixa), MARGEM_ENQUADRAR_DESENHO * escalaDoMapaGoogle())?.catch?.(() => {}) : undefined;
+                },
                 /** @param {(c: any) => void} f */
                 aoMudarCamera: (f) => {
                   ouvintesCamera.add(f);

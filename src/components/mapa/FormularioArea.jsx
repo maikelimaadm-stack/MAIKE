@@ -11,6 +11,7 @@ import {
 } from "@/lib/geografia";
 
 import { toast } from "sonner";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
@@ -91,7 +92,8 @@ export default function FormularioArea({
     numero_area: item?.numero_area || "",
     setor_id: item?.setor_id || "",
     setor_nome: item?.setor_nome || "",
-    area_total: item?.tamanho_hectares?.toString() || "",
+    // No formato da tela ("18,437"): o número cru "18.437" seria lido como 18.437 hectares (ponto de milhar) ao gravar.
+    area_total: item?.tamanho_hectares != null && item?.tamanho_hectares !== "" ? formatHa(item.tamanho_hectares, 4) : "",
     area_pastejada: item?.area_pastejada != null && item?.area_pastejada !== "" ? formatHa(item.area_pastejada, 4) : "",
     aproveitamento: item?.aproveitamento_classificacao || "Média",
     tipo_cultura: item?.tipo_cultura || "Pastagem",
@@ -170,7 +172,8 @@ export default function FormularioArea({
       });
     },
     onSuccess: (gravada) => { toast.success(item ? "Área atualizada!" : "Área cadastrada!"); onSave(gravada); },
-    onError: () => { toast.error(item ? "Erro ao atualizar área" : "Erro ao cadastrar área"); },
+    // O motivo vem do servidor quando ele diz qual é (outra pessoa alterou a área, nome repetido, sem permissão…).
+    onError: (erro) => { toast.error(getApiErrorMessage(erro, item ? "Erro ao atualizar área" : "Erro ao cadastrar área")); },
   });
 
   useEffect(() => {

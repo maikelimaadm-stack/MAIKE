@@ -89,3 +89,47 @@ export function alvosDoIma(areas, linhas, parseVertices, idFora = null) {
   }
   return alvos;
 }
+
+/**
+ * Os dois desenhos têm os mesmos pontos, na mesma ordem? (Nada mudou: não há o que gravar nem o que desfazer.)
+ * @param {LatLng[]} a @param {LatLng[]} b
+ */
+export function mesmosPontos(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  return a.every((p, i) => Math.abs(p.lat - b[i].lat) < 1e-9 && Math.abs(p.lng - b[i].lng) < 1e-9);
+}
+
+/**
+ * O desenho inteiro está à vista, com folga das bordas? Se está, o mapa não precisa sair do lugar para editá-lo.
+ * @param {LatLng[]} pontos
+ * @param {{ largura?: number, altura?: number, projetar?: (lat: number, lng: number) => ({ x: number, y: number } | null) } | null} camera
+ * @param {number} [folga] px
+ */
+export function cabeNaTela(pontos, camera, folga = 56) {
+  if (!camera?.projetar || !(Number(camera.largura) > 0) || !(Number(camera.altura) > 0) || !pontos?.length) return false;
+  return pontos.every((p) => {
+    const q = camera.projetar?.(p.lat, p.lng);
+    return Boolean(q) && q.x >= folga && q.x <= Number(camera.largura) - folga && q.y >= folga && q.y <= Number(camera.altura) - folga;
+  });
+}
+
+/**
+ * Os hectares de um pasto depois de mudar a forma dele no mapa, pelas regras do formulário da área:
+ * - infraestrutura (curral, sede…) não tem hectares: fica 0;
+ * - a área total é a do desenho;
+ * - a pastejada que era IGUAL à total continua igual à total nova; a que era menor fica como está, sem passar da
+ *   total nova.
+ * @param {{ tipo_cultura?: string, tamanho_hectares?: unknown, area_pastejada?: unknown }} item
+ * @param {number} hectaresDoDesenho
+ * @returns {{ tamanho_hectares: number, area_pastejada?: number }}
+ */
+export function hectaresDepoisDaForma(item, hectaresDoDesenho) {
+  if (item?.tipo_cultura === "Infraestrutura") return { tamanho_hectares: 0 };
+  const total = Number.isFinite(hectaresDoDesenho) ? parseFloat(hectaresDoDesenho.toFixed(2)) : 0;
+  const totalAntes = Number(item?.tamanho_hectares);
+  const pastejada = item?.area_pastejada == null || item.area_pastejada === "" ? NaN : Number(item.area_pastejada);
+  if (!Number.isFinite(pastejada)) return { tamanho_hectares: total };
+  if (Number.isFinite(totalAntes) && totalAntes > 0 && Math.abs(pastejada - totalAntes) < 0.005) return { tamanho_hectares: total, area_pastejada: total };
+  if (pastejada > total) return { tamanho_hectares: total, area_pastejada: total };
+  return { tamanho_hectares: total };
+}

@@ -278,6 +278,13 @@ export async function criarMapaGoogleWeb({ element, config }) {
     async fitBounds(caixa, margem = 0) {
       mapa.fitBounds(new g.LatLngBounds(caixa.southwest, caixa.northeast), margem);
     },
+    /** D-PROD-385: enquadra um desenho (os pontos dele) na tela, com folga para a barra e a dica do editor. @param {Array<{ lat: number, lng: number }>} pts */
+    enquadrar(pts) {
+      if (!pts?.length) return;
+      const caixa = new g.LatLngBounds();
+      for (const q of pts) caixa.extend({ lat: q.lat, lng: q.lng });
+      mapa.fitBounds(caixa, 80);
+    },
     /** @param {(e: { polygonId: string, tag?: string }) => void} cb */
     async setOnPolygonClickListener(cb) {
       aoClicarPoligono = cb;

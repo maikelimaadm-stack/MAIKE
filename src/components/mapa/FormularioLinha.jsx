@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/cadastro/base1/SelectDoMotor";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { Check, X } from "lucide-react";
 import CapturaGPSPoligono from "./CapturaGPSPoligono";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -94,7 +95,8 @@ export default function FormularioLinha({
       });
     },
     onSuccess: (gravada) => { toast.success(item ? 'Linha atualizada!' : 'Linha cadastrada!'); onSave(gravada); },
-    onError: () => { toast.error(item ? 'Erro ao atualizar linha' : 'Erro ao cadastrar linha'); },
+    // O motivo vem do servidor quando ele diz qual é (outra pessoa alterou a linha, sem permissão…).
+    onError: (erro) => { toast.error(getApiErrorMessage(erro, item ? 'Erro ao atualizar linha' : 'Erro ao cadastrar linha')); },
   });
 
   useEffect(() => {

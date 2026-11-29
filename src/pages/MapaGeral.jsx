@@ -15,7 +15,7 @@ import { MAPA_GERAL_ACESSO_TOTAL, normalizeMapaGeralPermissions } from "@/lib/ma
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import MapaFiltrosPainel from "@/components/mapa/MapaFiltrosPainel";
 import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@/domain/mapa/cliqueArea";
 import { resolverPontoReferenciaDaSuplementacao } from "@/domain/mapa/ligacaoPontoReferencia";
@@ -297,6 +297,14 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // D-PROD-333: o "+" da aba Pontos abre o cadastro de pontos — só para quem pode cadastrar no Cadastro do Mapa.
   const podeCadastrarPonto = acessoTotalTelas || canPerformAction(permissaoAtual, 'pec-mapa-cadastro', 'mapa', 'novo');
+  // D-PROD-385: o editor no mapa segue as ações do Cadastro do Mapa (novo, editar, excluir): o que a pessoa não pode
+  // fazer não aparece; sem nenhuma das três, o editor nem abre.
+  const podeNoEditor = useMemo(() => ({
+    novo: podeCadastrarPonto,
+    editar: acessoTotalTelas || canPerformAction(permissaoAtual, 'pec-mapa-cadastro', 'mapa', 'editar'),
+    excluir: acessoTotalTelas || canPerformAction(permissaoAtual, 'pec-mapa-cadastro', 'mapa', 'excluir'),
+  }), [podeCadastrarPonto, acessoTotalTelas, permissaoAtual]);
+  const podeAbrirEditor = podeNoEditor.novo || podeNoEditor.editar || podeNoEditor.excluir;
   // D-PROD-364: a régua aberta ('linha' = distância, 'area' = área) ou fechada.
   const [medindo, setMedindo] = useState(/** @type {'linha'|'area'|null} */ (null));
   // D-PROD-385: o editor no próprio mapa do Google (cadastro sem trocar de tela), o pasto tocado nele e o rascunho
@@ -1621,12 +1629,12 @@ export default function MapaGeral({ ativo = true } = {}) {
               }}>
               <Ruler size={22} aria-hidden />
             </button>
-            {focoAtivo === 'pastos' && podeCadastrarPonto ?
+            {focoAtivo === 'pastos' && (mapaGoogle ? podeAbrirEditor : podeCadastrarPonto) ?
             (mapaGoogle ?
               // D-PROD-385: no mapa do Google, o "+" abre o editor no próprio mapa (sem trocar de tela)
               <button type="button" className="mk-mapa-novo-ponto" aria-label="Editar o mapa" title="Adicionar e editar pastos, pontos e linhas" data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
                 onClick={() => { setEditorSoRegua(false); setEditorAberto(true); }}>
-                <Plus size={30} strokeWidth={2.6} aria-hidden />
+                {podeNoEditor.novo ? <Plus size={30} strokeWidth={2.6} aria-hidden /> : <Pencil size={24} aria-hidden />}
               </button> :
               <NovoCadastroMapaBotao onEscolher={(tipo) => navigate(`${createPageUrl('MapaCadastro')}?novo=${tipo}`)} />) :
             null}
@@ -1682,6 +1690,8 @@ export default function MapaGeral({ ativo = true } = {}) {
             <EditorNoMapa
               mapa={mapaGoogleWeb}
               soRegua={editorSoRegua}
+              pontosDoMapa={pontos}
+              pode={podeNoEditor}
               onFechar={() => { setEditorAberto(false); setEditorSoRegua(false); setItemNoEditor(null); setDesenhoNoEditor(null); }}
               onDesenho={setDesenhoNoEditor}
               itemTocado={itemNoEditor}
