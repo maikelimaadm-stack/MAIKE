@@ -146,6 +146,8 @@ export default function FormularioPonto({
   formId = FORMULARIO_PONTO_ID,
   readOnly = false,
   onSalvandoChange = null,
+  /** D-PROD-385: o tipo já escolhido no editor do mapa (ex.: "Cocho"); a pessoa pode trocar */
+  tipoInicial = "",
 }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const queryClient = useQueryClient();
@@ -156,7 +158,7 @@ export default function FormularioPonto({
   const [coordenadasGPS, setCoordenadasGPS] = useState(coordenadas || item?.coordenadas || null);
   const tipoAtual = item?.tipo || "";
   const [progresso, setProgresso] = useState({ show: false, atual: 0, total: 0, mensagem: "" });
-  const [formData, setFormData] = useState(createEmptyForm());
+  const [formData, setFormData] = useState(() => ({ ...createEmptyForm(), tipo: item ? "" : tipoInicial || "" }));
   const [selecionouSetorManualmente, setSelecionouSetorManualmente] = useState(false);
   const [selecionouAreasManualmente, setSelecionouAreasManualmente] = useState(false);
 
@@ -246,7 +248,8 @@ export default function FormularioPonto({
   // Ponto novo: o formulário só volta ao vazio quando o item MUDA — não quando
   // as áreas ou os cochos terminam de carregar (isso apagava o que já fora digitado).
   useEffect(() => {
-    if (!item) setFormData(createEmptyForm());
+    if (!item) setFormData({ ...createEmptyForm(), tipo: tipoInicial || "" });
+    // o tipo inicial só vale ao abrir (a pessoa pode trocar depois)
   }, [item]);
 
   useEffect(() => {

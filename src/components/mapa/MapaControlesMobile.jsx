@@ -3,13 +3,16 @@
  * - Faixa branca acima do mapa (D-PROD-285): trilho filtro (ícone) · Lotes · Pontos · Visualização (ícone).
  *   Os segmentos e o que cada foco mostra vêm de src/lib/mapaFoco.js.
  * - Visualização fica no fim da barra escura (D-PROD-235).
- * - Pílula em pé no canto de baixo à direita: Atualizar, Minha localização e Mover.
+ * - Canto de baixo à direita: a ação da aba (régua, "+") e Mover lotes (só na aba Lotes), verde quando ligado.
+ * - Canto de cima à direita do mapa (MapaBotoesLocalizacao): Minha localização liga e desliga (verde quando
+ *   ligada); ligada, aparece embaixo o botão de centralizar o mapa em mim.
+ * - Não há botão Atualizar: o mapa se atualiza sozinho ao voltar para a tela (D-PROD-385).
  * Posição e espaçamento: mapa-controles-v13.css (por cima de mapa-geral.css e mk-mapa-superficie.css).
  * Índice completo: docs/design/GUIA-MAPA-E-ICONES.md
  */
 import React from "react";
 import MapaFiltrosPainel from "./MapaFiltrosPainel";
-import { Filter, Map, Move, RefreshCw, Target } from "lucide-react";
+import { Filter, LocateFixed, Map, Move, Navigation } from "lucide-react";
 import { FOCOS_MAPA } from "@/lib/mapaFoco";
 import "@/styles/mapa-controles-v13.css";
 
@@ -45,11 +48,11 @@ function andarNaBarra(event) {
  *     Tarefas só muda o foco (D-PROD-321): a lista abre pelo cartão de baixo do mapa.
  *   - Visualização fecha a barra, inclusive quando só Lotes está liberado.
  * - Visualização (tipo, estilo e cores — `painel`) fica no fim da barra.
- * - À direita, abaixo dela: Atualizar, Minha localização e Mover lotes.
+ * - À direita, embaixo: a ação da aba (`acimaDaPilha`) e Mover lotes.
  */
 export default function MapaControlesMobile({
   mapType, setMapType,
-  onRefresh, onLocate, onToggleDrag,
+  onToggleDrag,
   dragEnabled = false,
   onOpenTarefas, onOpenFiltros,
   showFiltrosButton = true,
@@ -58,11 +61,10 @@ export default function MapaControlesMobile({
   // Fecha por padrão: Pastos e Tarefas só entram com a permissão (D-PROD-218, B2).
   focosPermitidos = ["lotes"],
   // Fecha por padrão (D-PROD-137, PREF-04): sem a permissão, Mover só mudaria
-  // uma preferência gravada sem efeito e Localizar ligaria uma camada proibida.
-  showLocalizarButton = false,
+  // uma preferência gravada sem efeito.
   showMoverButton = false,
   painel = null,
-  // D-PROD-340: ação principal da aba (o "+" de Pontos), na coluna da direita, acima de Atualizar/Localizar/Mover.
+  // D-PROD-340: ação principal da aba (a régua e o "+" de Pontos), na coluna da direita, acima de Mover.
   acimaDaPilha = null
 }) {
   const [camadasAberto, setCamadasAberto] = React.useState(false);
@@ -128,31 +130,51 @@ export default function MapaControlesMobile({
 
       <div className="mk-mapa-dir">
         {acimaDaPilha}
-        <div className="mk-mapa-pilha mk13-pilha">
-          <button type="button" className="mk13-btn" onClick={onRefresh} aria-label="Atualizar mapa" title="Atualizar mapa">
-            <RefreshCw size={19} aria-hidden />
-          </button>
-          {showLocalizarButton ? (
-            <button type="button" className="mk13-btn" onClick={onLocate} aria-label="Minha localização" title="Minha localização">
-              <Target size={19} aria-hidden />
-            </button>
-          ) : null}
-          {showMoverButton ? (
+        {showMoverButton ? (
+          <div className="mk-mapa-pilha mk13-pilha">
             <button
               type="button"
               className={`mk13-btn${dragEnabled ? " is-on" : ""}`}
               onClick={onToggleDrag}
               aria-pressed={dragEnabled}
               aria-label={dragEnabled ? "Arrasto ativo" : "Ativar arrasto"}
-              title={dragEnabled ? "Arrasto ativo" : "Ativar arrasto"}>
+              title={dragEnabled ? "Mover lotes: ligado" : "Mover lotes"}>
               <Move size={19} aria-hidden />
             </button>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
       <MapaFiltrosPainel open={camadasAberto} onOpenChange={setCamadasAberto} side="right" titulo="Visualização" fecharLabel="Fechar visualização">
         {conteudoCamadas}
       </MapaFiltrosPainel>
     </>
+  );
+}
+
+
+/**
+ * D-PROD-385 — a localização fica no alto do mapa, à direita, fora da coluna das ações.
+ * O primeiro botão LIGA e DESLIGA a minha localização (verde quando ligada). Ligada, aparece embaixo dele o botão de
+ * centralizar o mapa em mim: ligar não tira o mapa do lugar.
+ * @param {{ ligada?: boolean, onAlternar: () => void, onCentralizar: () => void }} p
+ */
+export function MapaBotoesLocalizacao({ ligada = false, onAlternar, onCentralizar }) {
+  return (
+    <div className="mk-mapa-local" data-testid="mapa-localizacao">
+      <button
+        type="button"
+        className={`mk13-btn${ligada ? " is-on" : ""}`}
+        onClick={onAlternar}
+        aria-pressed={ligada}
+        aria-label="Minha localização"
+        title={ligada ? "Minha localização: ligada" : "Ligar minha localização"}>
+        <Navigation size={22} aria-hidden />
+      </button>
+      {ligada ? (
+        <button type="button" className="mk13-btn" onClick={onCentralizar} aria-label="Centralizar na minha localização" title="Centralizar na minha localização">
+          <LocateFixed size={22} aria-hidden />
+        </button>
+      ) : null}
+    </div>
   );
 }

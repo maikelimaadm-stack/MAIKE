@@ -11381,4 +11381,25 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fica:** os remendos nativos que já funcionam (marcadores juntos, mostrar e esconder, ícone nítido), agora marcados D-PROD-384. Sem o APK novo, o app oficial funciona igual pelo caminho de antes (troca refazendo o marcador, um pouco menos liso).
 - **Testes:** `mapaGoogleNomesPorTabelaD384.test.jsx` (tabela, imagem, hook no app, posição com lote, mapa reto, fundo escuro, site, remendo nítido); `mapaGoogleNativoD366` (os estilos dos pastos como eram).
 
-<!-- Próxima decisão: D-PROD-385 -->
+## D-PROD-385 — Editor no próprio Mapa Geral (app e site): adicionar, editar e excluir pastos, pontos e linhas sem trocar de tela; régua e medição; botões do mapa; APK 1.0.10
+
+**Data:** 2026-11-29 · **Origem:** o proprietário, testando no celular pelo canal de teste (TESTE 30 a 37): o cadastro trocava de tela e o mapa "mudava" ao cadastrar; pediu o cadastro no mesmo mapa, a mesma lógica no app e no site, os botões do padrão do sistema e, depois, a revisão da lógica de salvar.
+
+- **Decisão:** o Mapa Geral tem um **editor em cima do próprio mapa** (`EditorNoMapa.jsx`). Nada leva à tela do Cadastro do Mapa; o mapa não muda de imagem, posição nem zoom ao abrir o editor.
+  - **Adicionar:** o "+" da aba Pontos abre o editor; o "+" dele sobe Área · Ponto · Linha (Ponto: ponto de referência ou cocho/depósito). O desenho é pela **mira fixa no meio**: arrastar o mapa e tocar em Adicionar. Barra de baixo Adicionar · Desfazer · Salvar. Uma linha tracejada liga o último ponto à mira enquanto o mapa anda.
+  - **Dados:** Salvar confere o desenho (área válida, divisas que não se cruzam, linha com comprimento) e abre a **janela dos dados** por cima do mapa (✕ Descartar · título · ✓ Salvar) com os formulários de sempre (`layout="registro"`); "Salvar e adicionar outra".
+  - **O que já existe:** tocar num pasto, ponto ou linha abre as ações (Editar detalhes · Editar forma/traçado ou Mover · Excluir). A forma é editada no mapa: tocar num ponto leva o mapa até ele e arrastar o mapa move o ponto ("Confirmar ponto"); o pontinho do meio inclui um ponto; Estender inclui pontos no fim; Desfazer volta uma mudança; Salvar grava. Excluir confirma aqui mesmo, com a conferência de sempre do sistema.
+  - **O ✕ volta um passo** (o ponto em mãos, a extensão, o desenho, o editor) e pede confirmação antes de jogar fora um desenho ou mudanças não salvas.
+  - **Ferramentas:** régua, imagem (satélite/mapa) e ímã (a mira gruda em ponto ou divisa que já existe), todos redondos de 52 px.
+  - **Régua** em qualquer aba (Lotes, Pontos, Tarefas) abre a mesma régua no próprio mapa: só distância, em metros (km com os metros embaixo); a metragem de cada lado no meio dele e a do lado até a mira ao vivo. No desenho de área, área e perímetro.
+- **Regras ao gravar a forma:** a área total é a do desenho; a pastejada que era igual à total acompanha a total nova, a menor fica (sem passar da total); infraestrutura fica com 0 ha. Sem mudança, nada é gravado. Abre sempre o registro mais novo da lista do mapa (a versão que o servidor confere, D-PROD-344).
+- **Depois de gravar ou excluir:** o mapa mostra na hora o que mudou e relê do servidor só aquilo (`atualizar-mapa` com `cacheKeys`).
+- **Permissões:** o editor segue as ações do Cadastro do Mapa (`pec-mapa-cadastro`: novo, editar, excluir); o que a pessoa não pode fazer não aparece; sem nenhuma das três, o botão não aparece.
+- **App e site:** no mapa do Google (app nativo e site) o rascunho é desenhado pelo próprio mapa, com a câmera a cada quadro só com o editor aberto; no site sem o Google (MapLibre), o mesmo editor usa `mapaDoEditorMapLibre` (o mesmo contrato `centro`/`centrar`/`enquadrar`/`aoMudarCamera`) e o rascunho é desenhado por cima do mapa (`DesenhoNaTela`). No computador a janela dos dados é um painel à direita com dois campos por linha.
+- **Botões do Mapa Geral:** todos redondos, 52 px; ligado = o verde do sistema. Sai o botão **Atualizar** (o mapa relê sozinho ao voltar para a tela, no máximo uma vez a cada 15 s). **Minha localização** foi para o alto do mapa, liga e desliga, e ligada mostra o botão de centralizar em mim. **Mover lotes** só na aba Lotes.
+- **Formulários:** a área mostra os hectares gravados no formato da tela ("18.437" cru era lido como 18 mil ha ao gravar); área e linha mostram o motivo do erro do servidor.
+- **Sai do Mapa Geral:** a régua antiga (`MapaDesenho soMedir`) e o "+" que levava à tela de cadastro (a tela do Cadastro do Mapa continua no menu).
+- **App:** APK oficial **1.0.10** (código 11, `nativoMinimo` 5: o pacote novo roda no APK anterior).
+- **Testes:** `editorNoMapaD385.test.jsx` (E1–E10), `mapaControlesV13`, `mapaFocoBarraV12` (BARRA-9 a 11), `mapaPreferenciasIntegrada` (localização liga/desliga e centralizar).
+
+<!-- Próxima decisão: D-PROD-386 -->

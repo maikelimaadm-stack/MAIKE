@@ -3,6 +3,8 @@ import { GoogleMap } from "@capacitor/google-maps";
 
 import { getGoogleMapsApiKey, getGoogleMapsIosKey } from "@/config/runtimeConfig";
 import { lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
+import { COR_DESENHO, COR_VERTICE_FILL, COR_VERTICE_STROKE, EDITOR_VISUAL, OPACIDADE_FILL_DESENHO } from "@/lib/maplibre/estiloAreas.js";
+import { pontosDoMeio } from "@/lib/mapaNativo/editorNoMapa.js";
 import {
   areaNoPonto,
   caixaDosPoligonos,
@@ -33,6 +35,8 @@ import { APK_CAMADA_NATIVA, camadaNativaDisponivel, criarCamadaNativa } from "@/
 const CENTRO_PADRAO = { lat: -15.78, lng: -47.93 };
 /** Margem em volta da fazenda ao enquadrar (px da página). */
 const MARGEM_ENQUADRAR = 40;
+/** Margem em volta de um desenho ao enquadrá-lo para editar (px da página): sobra para a barra de baixo e a dica. */
+const MARGEM_ENQUADRAR_DESENHO = 80;
 
 /**
  * O mapa nativo fica ATRÁS da página (o plugin deixa a WebView transparente): todo elemento entre o mapa e a raiz
@@ -74,6 +78,82 @@ function abrirJanelaParaOMapa(el) {
  *   localizacao?: { lat: number, lng: number, accuracy?: number | null } | null,
  * }} props `linhas` e `localizacao` (D-PROD-375): as linhas do Mapa Geral e o ponto azul com o círculo da precisão.
  */
+/** D-PROD-385: a cor do rascunho do editor no mapa (a mesma do desenho no cadastro, `COR_DESENHO`). */
+export const COR_DO_DESENHO = COR_DESENHO;
+
+/**
+ * As imagens dos pontos do rascunho, no mesmo desenho do cadastro (`EDITOR_VISUAL`): o ponto (branco, borda laranja), o
+ * ponto selecionado (maior, com o anel) e o pontinho do meio de cada lado (laranja). Com `tocavel`, a imagem tem uma
+ * margem transparente em volta: o dedo acerta com folga (alvo de 44 px).
+ */
+const imagensDoPonto = new Map();
+function imagemDoPontoDoDesenho(tipo, tocavel) {
+  const k = `${tipo}${tocavel ? "-toque" : ""}`;
+  if (imagensDoPonto.has(k)) return imagensDoPonto.get(k);
+  if (typeof document === "undefined") return null;
+  const pr = Math.max(1, Math.min(4, Number(globalThis.devicePixelRatio) || 1));
+  const v = EDITOR_VISUAL;
+  const visivel = tipo === "selecionado" ? 2 * (v.selecao.raio + v.selecao.borda) : tipo === "meio" ? 2 * (v.meio.raio + 1) : 2 * (v.vertice.raio + v.vertice.borda / 2);
+  const lado = Math.ceil(tocavel ? Math.max(44, visivel) : visivel) + 2;
+  const c = document.createElement("canvas");
+  c.width = Math.round(lado * pr);
+  c.height = Math.round(lado * pr);
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  ctx.scale(pr, pr);
+  const m = lado / 2;
+  if (tipo === "meio") {
+    ctx.beginPath();
+    ctx.arc(m, m, v.meio.raio, 0, Math.PI * 2);
+    ctx.fillStyle = COR_DESENHO;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+  } else {
+    if (tipo === "selecionado") {
+      ctx.beginPath();
+      ctx.arc(m, m, v.selecao.raio, 0, Math.PI * 2);
+      ctx.lineWidth = v.selecao.borda;
+      ctx.strokeStyle = COR_DESENHO;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(m, m, tipo === "selecionado" ? v.vertice.raioAtivo : v.vertice.raio, 0, Math.PI * 2);
+    ctx.fillStyle = COR_VERTICE_FILL;
+    ctx.fill();
+    ctx.lineWidth = v.vertice.borda;
+    ctx.strokeStyle = COR_VERTICE_STROKE;
+    ctx.stroke();
+  }
+  const r = { url: c.toDataURL("image/png"), lado };
+  imagensDoPonto.set(k, r);
+  return r;
+}
+
+/**
+ * Os pontos do rascunho como marcadores, por cima de tudo. Com `aoTocar` (edição da forma), cada ponto e cada
+ * pontinho do meio recebe o toque.
+ * @param {any[]} pontos @param {number | null} [selecionado]
+ * @param {null | ((alvo: { tipo: "ponto" | "meio", i: number }) => void)} [aoTocar]
+ * @param {Array<{ lat: number, lng: number, depoisDe: number }>} [meios]
+ */
+export function marcadoresDoDesenho(pontos, selecionado, aoTocar = null, meios = []) {
+  const lista = [];
+  const por = (id, p, tipo, z, alvo) => {
+    const img = imagemDoPontoDoDesenho(tipo, Boolean(aoTocar));
+    if (!img) return;
+    /** @type {any} */
+    const m = { id, lat: p.lat, lng: p.lng, url: img.url, w: img.lado, h: img.lado, z };
+    if (aoTocar) m.onClick = () => aoTocar(alvo);
+    else m.semToque = true;
+    lista.push(m);
+  };
+  (meios || []).forEach((p) => por(`desenho-m${p.depoisDe}`, p, "meio", 3990, { tipo: "meio", i: p.depoisDe }));
+  (pontos || []).forEach((p, i) => por(`desenho-${i}`, p, i === selecionado ? "selecionado" : "ponto", 4000, { tipo: "ponto", i }));
+  return lista;
+}
+
 /** D-PROD-384: a cor do fundo enquanto o mapa do app abre. */
 export const COR_MAPA_CARREGANDO = "#1f2937";
 
@@ -83,7 +163,7 @@ export function precisaEndireitar(e) {
   return Math.min(giro, 360 - giro) > 0.5 || Math.abs(Number(e?.tilt) || 0) > 0.5;
 }
 
-export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao }) {
+export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao, desenho = null, onTocarDesenho = null, cameraAoVivo = false }) {
   const elRef = useRef(/** @type {HTMLElement | null} */ (null));
   const mapaRef = useRef(/** @type {GoogleMap | null} */ (null));
   const idsRef = useRef(/** @type {string[]} */ ([]));
@@ -116,6 +196,12 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
   const circuloIdsRef = useRef(/** @type {string[]} */ ([]));
   const definirRef = useRef(/** @type {null | ((grupo: string, lista: any[]) => any)} */ (null));
   const linhaRef = useRef(onClickLinha);
+  // D-PROD-385: o rascunho do editor no mapa (linha, preenchimento e pontos), trocado inteiro a cada mudança
+  const tocarDesenhoRef = useRef(onTocarDesenho);
+  tocarDesenhoRef.current = onTocarDesenho;
+  // D-PROD-385: com o editor aberto, a câmera chega a cada quadro (a linha elástica e o ímã acompanham o mapa)
+  const aoMoverRef = useRef(/** @type {null | ((e: any) => void)} */ (null));
+  const desenhoIdsRef = useRef(/** @type {{ linhas: string[], areas: string[] }} */ ({ linhas: [], areas: [] }));
   linhaRef.current = onClickLinha;
   const [pronto, setPronto] = useState(false);
 
@@ -197,6 +283,18 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
         // aparecem ao abrir o mapa, sem esperar o primeiro toque (o mapa só avisa a câmera quando para de mexer).
         /** @type {any} */
         let ultimaParada = { latitude: config.center.lat, longitude: config.center.lng, zoom: config.zoom, bearing: 0 };
+        // D-PROD-385: a câmera de agora (a cada quadro com o editor aberto; senão, a da última parada)
+        /** @type {any} */
+        let cameraViva = null;
+        let quadroVivo = 0;
+        aoMoverRef.current = (e) => {
+          cameraViva = e;
+          if (quadroVivo) return;
+          quadroVivo = requestAnimationFrame(() => {
+            quadroVivo = 0;
+            if (cameraViva) avisarCamera(cameraViva, false);
+          });
+        };
         /** @param {any} camera @param {boolean} final */
         const avisarCamera = (camera, final) => {
           if (final && Number.isFinite(camera?.latitude)) ultimaParada = camera;
@@ -303,11 +401,21 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
                 definirMarcadores: (/** @type {string} */ g, /** @type {any[]} */ l) => alvoDosMarcadores.definir(g, l),
                 // D-PROD-379/384: nos marcadores do mapa nativo, o nome tem tamanho fixo e segue a tabela (regrasDosNomes.js)
                 nomesFixos: Boolean(nativos),
+                /** D-PROD-385: o ponto do mapa no meio da tela (a mira do editor), da última vez que o mapa parou. */
+                centro: () => {
+                  const c = Number.isFinite(cameraViva?.latitude) ? cameraViva : ultimaParada;
+                  return Number.isFinite(c?.latitude) ? { lat: c.latitude, lng: c.longitude } : null;
+                },
                 /** "Localizar" (D-PROD-375): centraliza num ponto, no zoom do MapLibre. */
                 centrar: (/** @type {number} */ lat, /** @type {number} */ lng, /** @type {number} */ zoom) =>
                   mapa
                     .setCamera({ coordinate: { lat, lng }, ...(Number.isFinite(zoom) ? { zoom: zoomDoGoogle(zoom) } : {}), animate: false })
                     ?.catch?.(() => {}),
+                /** D-PROD-385: enquadra um desenho (os pontos dele) na tela, com folga para a barra e a dica do editor. */
+                enquadrar: (/** @type {Array<{ lat: number, lng: number }>} */ pts) => {
+                  const caixa = caixaDosPoligonos(/** @type {any} */ ([{ paths: pts || [] }]));
+                  return caixa ? mapa.fitBounds(/** @type {any} */ (caixa), MARGEM_ENQUADRAR_DESENHO * escalaDoMapaGoogle())?.catch?.(() => {}) : undefined;
+                },
                 /** @param {(c: any) => void} f */
                 aoMudarCamera: (f) => {
                   ouvintesCamera.add(f);
@@ -334,6 +442,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
           quadro = 0;
           ultimaCamera = null;
           mostrarNaCamera(e);
+          if (Number.isFinite(e?.latitude)) cameraViva = e;
           if (nativos) nativos.aoParar(zoomDoMapLibre(e?.zoom));
           avisarCamera(e, true);
           // D-PROD-384: no app o mapa fica sempre com o norte para cima e reto; parou girado ou inclinado, volta
@@ -355,6 +464,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
     })();
     return () => {
       cancelado = true;
+      aoMoverRef.current = null;
       setPronto(false);
       idsRef.current = [];
       poligonosNoMapaRef.current = new Map();
@@ -392,6 +502,28 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
     mapa?.enableTouch().catch(() => {});
     return fechar;
   }, [pronto, ativo]);
+
+  // D-PROD-385: com o editor aberto, o app pede a câmera a cada quadro (só então: fora do editor ela não é pedida,
+  // para o mapa não pagar por isso). No site a câmera já chega no arrasto.
+  useEffect(() => {
+    if (!pronto || !cameraAoVivo || !ehMapaGoogleNativo()) return undefined;
+    const idDoMapa = /** @type {any} */ (mapaRef.current)?.id;
+    /** @type {{ remove: () => any } | null} */
+    let ouvinte = null;
+    let vivo = true;
+    Promise.resolve(pluginDoMapaGoogle().addListener("onCameraMove", (/** @type {any} */ e) => {
+      if (e?.mapId === idDoMapa) aoMoverRef.current?.(e);
+    })).then((o) => {
+      if (vivo) ouvinte = o;
+      else o?.remove?.();
+    }).catch(() => {
+      /* APK sem o evento: a mira vale pela câmera da última parada */
+    });
+    return () => {
+      vivo = false;
+      ouvinte?.remove?.();
+    };
+  }, [pronto, cameraAoVivo]);
 
   // satélite ou mapa
   useEffect(() => {
@@ -464,6 +596,43 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
       superada = true;
     };
   }, [pronto, linhas]);
+
+  // D-PROD-385: o rascunho do editor no mapa — a linha que liga os pontos, o preenchimento da área (3 pontos ou mais) e
+  // os pontos como marcadores (bolinha branca de borda laranja). Na mesma fila dos polígonos: o novo entra, o velho sai.
+  const desenhoChave = desenho ? JSON.stringify(desenho) : "";
+  useEffect(() => {
+    const mapa = mapaRef.current;
+    if (!pronto || !mapa) return;
+    const d = desenhoChave ? JSON.parse(desenhoChave) : null;
+    const pontos = Array.isArray(d?.pontos) ? d.pontos.filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)) : [];
+    const escala = escalaDoMapaGoogle();
+    const ehArea = d?.tipo === "area";
+    const fechado = ehArea && pontos.length >= 3;
+    // o mesmo desenho do cadastro: linha de 2,2 px, preenchimento leve, pontos brancos de borda laranja
+    const linhasNovas = pontos.length >= 2
+      ? [{ path: fechado ? [...pontos, pontos[0]] : pontos, strokeColor: COR_DESENHO, strokeOpacity: 1, strokeWeight: EDITOR_VISUAL.linha * escala, clickable: false, zIndex: 50, tag: "desenho" }]
+      : [];
+    const areasNovas = fechado
+      ? [{ paths: pontos, fillColor: COR_DESENHO, fillOpacity: OPACIDADE_FILL_DESENHO, strokeWeight: 0, strokeColor: COR_DESENHO, clickable: false, zIndex: 49, tag: "desenho" }]
+      : [];
+    void definirRef.current?.(
+      "desenho",
+      marcadoresDoDesenho(pontos, d?.selecionado, d?.tocavel ? (alvo) => tocarDesenhoRef.current?.(alvo) : null, d?.tocavel ? pontosDoMeio(pontos, fechado) : [])
+    );
+    filaRef.current = filaRef.current.then(async () => {
+      if (mapaRef.current !== mapa) return;
+      try {
+        const velhos = desenhoIdsRef.current;
+        const linhasIds = linhasNovas.length && typeof mapa.addPolylines === "function" ? await mapa.addPolylines(/** @type {any} */ (linhasNovas)) : [];
+        const areasIds = areasNovas.length ? await mapa.addPolygons(/** @type {any} */ (areasNovas)) : [];
+        desenhoIdsRef.current = { linhas: (linhasIds || []).map(String), areas: (areasIds || []).map(String) };
+        if (velhos.linhas.length) await mapa.removePolylines(velhos.linhas);
+        if (velhos.areas.length) await mapa.removePolygons(velhos.areas);
+      } catch {
+        /* mapa fechado no meio */
+      }
+    });
+  }, [pronto, desenhoChave]);
 
   // minha localização (D-PROD-375): o ponto azul (marcador, por cima de tudo) e o círculo da precisão. O círculo novo
   // entra antes do velho sair (não pisca a cada leitura do GPS).

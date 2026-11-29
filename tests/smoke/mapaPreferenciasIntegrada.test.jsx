@@ -285,12 +285,24 @@ describe('PREF-02 — sem "Ver filtros e camadas": mostra o PADRÃO e guarda a p
     expect(lotesDesenhados().arrastaveis).toBe(true);
     expect(ler(chave('emp-1'))?.dragLotesEnabled).toBe(true);
 
+    // D-PROD-385: "Minha localização" liga e desliga; o botão de centralizar só aparece com ela ligada.
     let responder;
     navigator.geolocation.getCurrentPosition.mockImplementation((ok) => { responder = ok; });
+    expect(screen.queryByRole('button', { name: 'Centralizar na minha localização' })).toBeNull();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Minha localização' })); });
+    expect(screen.getByRole('button', { name: 'Minha localização' })).toHaveAttribute('aria-pressed', 'true');
+    expect(ler(chave('emp-1'))?.showUserLocation).toBe(true);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Centralizar na minha localização' })); });
     await act(async () => { responder({ coords: { latitude: -15.005, longitude: -47.005 } }); });
     await assentar();
     expect(desenho.ultimo.localizacao).toEqual([{ lat: -15.005, lng: -47.005 }, true]);
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Minha localização' })); });
+    await assentar();
+    expect(screen.getByRole('button', { name: 'Minha localização' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'Centralizar na minha localização' })).toBeNull();
+    expect(ler(chave('emp-1'))?.showUserLocation).toBe(false);
+    expect(desenho.ultimo.localizacao?.[1]).toBe(false);
   });
 });
 
@@ -298,7 +310,7 @@ describe('PREF-04 — controles só com a permissão que os faz funcionar', () =
   it('operador sem mover_lotes, sem visualizar_localizacao e sem a tela de Tarefas: sem Mover, sem Localizar, sem a chave Tarefas', async () => {
     sessao.permissoes = linha({ visualizar_localizacao: false });
     await abrir();
-    expect(screen.getByRole('button', { name: 'Atualizar mapa' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Atualizar mapa' }), 'D-PROD-385: sem botão Atualizar').toBeNull();
     expect(screen.queryByRole('button', { name: 'Ativar arrasto' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Arrasto ativo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Minha localização' })).toBeNull();
@@ -383,27 +395,33 @@ describe('D-PROD-302 — o mapa abre direto na fazenda', () => {
 });
 
 describe('PREF-07 — GPS que responde depois da troca de escopo', () => {
+  // D-PROD-385: ligar é na hora (grava na fazenda do toque); quem espera o GPS é o "Centralizar".
   it('pedido na emp-1, resposta já na emp-2: a emp-2 NÃO ganha Localização ligada nem pulo de mapa', async () => {
     let responder;
     navigator.geolocation.getCurrentPosition.mockImplementation((ok) => { responder = ok; });
     await abrir();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Minha localização' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Centralizar na minha localização' })); });
     await trocarEmpresa('emp-2');
     const pulosAntes = mapa.atual.jumps.length;
 
     await act(async () => { responder({ coords: { latitude: -21.5, longitude: -51.5 } }); });
     await assentar();
     expect(ler(chave('emp-2'))?.showUserLocation, 'preferência da emp-2 intacta').toBe(false);
-    expect(ler(chave('emp-1'))?.showUserLocation).toBe(false);
+    expect(ler(chave('emp-1'))?.showUserLocation, 'a emp-1, onde o botão foi tocado, ficou ligada').toBe(true);
     expect(desenho.ultimo.localizacao?.[1]).toBe(false);
     expect(mapa.atual.jumps.slice(pulosAntes).some((j) => j.center[1] === -21.5)).toBe(false);
   });
 
-  it('controle: resposta no MESMO escopo liga a localização, pula para a posição e grava', async () => {
+  it('controle: ligar não tira o mapa do lugar; Centralizar, com a resposta no MESMO escopo, pula para a posição', async () => {
     let responder;
     navigator.geolocation.getCurrentPosition.mockImplementation((ok) => { responder = ok; });
     await abrir();
+    const pulosAntes = mapa.atual.jumps.length;
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Minha localização' })); });
+    await assentar();
+    expect(mapa.atual.jumps.length, 'ligar não pula').toBe(pulosAntes);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Centralizar na minha localização' })); });
     await act(async () => { responder({ coords: { latitude: -15.005, longitude: -47.005 } }); });
     await assentar();
     expect(ler(chave('emp-1'))?.showUserLocation).toBe(true);

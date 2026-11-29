@@ -783,7 +783,10 @@ export default function useMapRenderer(mapInstanceRef) {
   }, [mapInstanceRef]);
 
   // ─── Linhas geográficas ───
-  const syncLinhas = useCallback((linhas, show) => {
+  /** `onClick` (D-PROD-385): quem decide o que o toque na linha faz (o editor no mapa); sem ele, o balão com nome e tipo. */
+  const linhaCliqueRef = useRef(/** @type {null | ((linha: any) => boolean | void)} */ (null));
+  const syncLinhas = useCallback((linhas, show, onClick = null) => {
+    linhaCliqueRef.current = onClick;
     const map = getMap();
     if (!map) return;
     ensureMgLayers(map);
@@ -798,6 +801,7 @@ export default function useMapRenderer(mapInstanceRef) {
         const f = e.features?.[0];
         const linha = linhasByIdRef.current.get(String(f?.properties?.id ?? f?.id));
         if (!linha) return;
+        if (linhaCliqueRef.current?.(linha) === true) return;
         abrirPopup([e.lngLat.lng, e.lngLat.lat], linha.nome, linha.tipo);
       };
       map.on("click", MG_LAYER_IDS.LINHAS, onClick);

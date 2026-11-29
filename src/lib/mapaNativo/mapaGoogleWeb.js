@@ -193,10 +193,13 @@ export async function criarMapaGoogleWeb({ element, config }) {
       };
       const l1 = mapa.addListener("zoom_changed", () => avisar(false));
       const l2 = mapa.addListener("idle", () => avisar(true));
+      // D-PROD-385: também no arrasto (a linha elástica e o ímã do editor acompanham o mapa)
+      const l3 = mapa.addListener("center_changed", () => avisar(false));
       avisar(true);
       return () => {
         l1?.remove?.();
         l2?.remove?.();
+        l3?.remove?.();
       };
     },
     /** @param {string} tipo */
@@ -275,6 +278,13 @@ export async function criarMapaGoogleWeb({ element, config }) {
     async fitBounds(caixa, margem = 0) {
       mapa.fitBounds(new g.LatLngBounds(caixa.southwest, caixa.northeast), margem);
     },
+    /** D-PROD-385: enquadra um desenho (os pontos dele) na tela, com folga para a barra e a dica do editor. @param {Array<{ lat: number, lng: number }>} pts */
+    enquadrar(pts) {
+      if (!pts?.length) return;
+      const caixa = new g.LatLngBounds();
+      for (const q of pts) caixa.extend({ lat: q.lat, lng: q.lng });
+      mapa.fitBounds(caixa, 80);
+    },
     /** @param {(e: { polygonId: string, tag?: string }) => void} cb */
     async setOnPolygonClickListener(cb) {
       aoClicarPoligono = cb;
@@ -295,6 +305,11 @@ export async function criarMapaGoogleWeb({ element, config }) {
     definirMarcadores(grupo, lista) {
       // D-PROD-384: no site o marcador escondido não entra (aqui pôr e tirar é barato; no app ele fica guardado)
       camada.definir(grupo, lista.filter((m) => !m.oculto));
+    },
+    /** D-PROD-385: o ponto do mapa no meio da tela (a mira do editor). */
+    centro() {
+      const c = mapa.getCenter?.();
+      return c ? { lat: c.lat(), lng: c.lng() } : null;
     },
     /** D-PROD-384: os nomes dos pastos no site seguem a mesma tabela do app (tamanho fixo, letra com sombra). */
     nomesFixos: true,
