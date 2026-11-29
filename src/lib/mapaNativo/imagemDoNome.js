@@ -8,8 +8,11 @@ import { baseDoTexto, contextoDeDesenho, lerPixelsDoCanvas } from "@/lib/maplibr
 import { LETRA_DA_AREA_PX, LETRA_DO_NOME_PX } from "./regrasDosNomes.js";
 
 export const COR_DA_LETRA = "#ffffff";
-/** A sombra da letra: preta, deslocada para baixo e para a direita, espalhada. */
-export const SOMBRA_DA_LETRA = Object.freeze({ cor: "rgba(0, 0, 0, 1)", dx: 2, dy: 2, espalha: 4 });
+/**
+ * A sombra da letra: preta, um pouco para baixo e para a direita, espalhada. Suave (55%, perto da letra): a sombra
+ * preta cheia fazia um contorno granulado ("ruído") em volta das letras em cima do satélite.
+ */
+export const SOMBRA_DA_LETRA = Object.freeze({ cor: "rgba(0, 0, 0, 0.55)", dx: 1, dy: 1, espalha: 3 });
 /** Margem em volta do texto (px) para a sombra não ser cortada; igual dos quatro lados (o meio da imagem é o do texto). */
 export const MARGEM_DA_SOMBRA_PX = SOMBRA_DA_LETRA.espalha + Math.max(SOMBRA_DA_LETRA.dx, SOMBRA_DA_LETRA.dy);
 /** Altura de cada linha = letra × isto. */
@@ -30,7 +33,8 @@ export function linhasDaImagem(texto, embaixo, fator) {
 
 /** A chave da imagem: o que ela desenha. @param {ReturnType<typeof linhasDaImagem>} linhas */
 export function chaveDaImagemDoNome(linhas) {
-  return `mg-nome-app|${COR_DA_LETRA}|${JSON.stringify(linhas.map((l) => [l.texto, l.px]))}`;
+  const sombra = `${SOMBRA_DA_LETRA.cor}|${SOMBRA_DA_LETRA.dx}|${SOMBRA_DA_LETRA.dy}|${SOMBRA_DA_LETRA.espalha}`;
+  return `mg-nome-app|${COR_DA_LETRA}|${sombra}|${JSON.stringify(linhas.map((l) => [l.texto, l.px]))}`;
 }
 
 /**
