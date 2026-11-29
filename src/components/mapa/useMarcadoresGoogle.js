@@ -12,7 +12,6 @@ import { DESLOC_NOME_COM_LOTE_PX, avisarFalhaNome, esperarFonteDosNomes, pedidoI
 import { centroideArea, siglaDaArea } from "@/lib/maplibre/mapaGeralRender.js";
 import { MS_ESPERA_PARADO, MUITOS_PASTOS, estadoDoNome, fatorDaLetra, hectaresDoPasto, nomeNoMapa, textoDaArea } from "@/lib/mapaNativo/regrasDosNomes.js";
 import { chaveDaImagemDoNome, linhasDaImagem, pedidoDaImagemDoNome } from "@/lib/mapaNativo/imagemDoNome.js";
-import { ZOOM_SEM_GRUPO, agruparLotes, chaveDoGrupo, idDoGrupo, pedidoDaImagemDoGrupo, zoomQueSepara } from "@/lib/mapaNativo/agrupamentoDosLotes.js";
 import {
   DESLOC_IDENT_PX,
   OFFSET_LOTE_COM_NOME_PX,
@@ -29,7 +28,7 @@ import { avisarFalhaPonto } from "@/lib/maplibre/pontosNoMapa.js";
  * cocho 500 < ponto 800 < lote 1000 (com alerta por cima) < identificador < tarefa 2500 < tarefa Urgente 3000.
  */
 /** O nome do pasto fica POR BAIXO dos ícones (D-PROD-382: no site, a letra cobria lote, cocho e ponto). */
-export const ORDEM_GOOGLE = Object.freeze({ supl: 500, pontos: 800, lote: 1000, loteComAlerta: 1001, ident: 1002, grupo: 1003, tarefa: 2500, urgente: 3000, nome: 100 });
+export const ORDEM_GOOGLE = Object.freeze({ supl: 500, pontos: 800, lote: 1000, loteComAlerta: 1001, ident: 1002, tarefa: 2500, urgente: 3000, nome: 100 });
 /** Durante o movimento o nível dos nomes é revisto no máximo a cada tanto (ms), só pelos pastos à vista (D-PROD-347). */
 export const MS_NIVEL_NO_MOVIMENTO = 120;
 
@@ -141,9 +140,6 @@ export default function useMarcadoresGoogle(mapa) {
   const ultimaRevisaoRef = useRef(0);
   // D-PROD-384 (app): a assinatura dos nomes publicados (só publica de novo se ela mudar) e a espera do mapa parado
   const assinaturaAppRef = useRef("");
-  // D-PROD-384 (app): os marcadores dos lotes (todos, sem grupo), o ponto de cada lote e a assinatura dos grupos
-  const lotesAppRef = useRef(/** @type {{ lista: any[], pontos: import('@/lib/mapaNativo/agrupamentoDosLotes.js').PontoDoLote[], versao: number }} */ ({ lista: [], pontos: [], versao: 0 }));
-  const assinaturaGruposRef = useRef("");
   const esperaParadoRef = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
 
   const api = useMemo(() => {
@@ -207,57 +203,6 @@ export default function useMarcadoresGoogle(mapa) {
           // um nome que não pôde ser desenhado: na próxima vez tenta de novo
           assinaturaAppRef.current = "";
           avisarFalhaNome();
-        },
-        [],
-        pr
-      );
-    };
-    /** Os grupos (de 2 ou mais lotes) no zoom inteiro da última câmera; sem câmera ou bem perto, nenhum. */
-    const gruposAgora = (/** @type {import('@/lib/mapaNativo/agrupamentoDosLotes.js').PontoDoLote[]} */ pontos) => {
-      const camera = cameraRef.current;
-      const zoom = camera ? Math.floor(camera.zoom + 1) : NaN;
-      const grupos = Number.isFinite(zoom) && zoom < ZOOM_SEM_GRUPO ? agruparLotes(pontos, zoom).filter((g) => g.ids.length > 1) : [];
-      return { zoom, grupos };
-    };
-    /** Os marcadores dos lotes com os que estão num grupo escondidos (o lote e o identificador dele). */
-    const esconderNoGrupo = (/** @type {any[]} */ lista, /** @type {any[]} */ grupos) => {
-      const noGrupo = new Set(grupos.flatMap((g) => g.ids));
-      return lista.map((m) => (noGrupo.has(String(m.id).split("|")[0]) ? { ...m, oculto: true } : m));
-    };
-    /**
-     * App (D-PROD-384): os lotes perto um do outro, no zoom inteiro em que o mapa parou, viram um grupo (a bolinha com
-     * o total de cabeças); os lotes do grupo ficam no mapa, escondidos. Do ZOOM_SEM_GRUPO em diante, nenhum grupo.
-     * Só publica se os grupos mudaram.
-     */
-    const publicarGrupos = () => {
-      if (!nomesFixos || !temMarcadores) return Promise.resolve();
-      const { lista, pontos, versao } = lotesAppRef.current;
-      const { zoom, grupos } = gruposAgora(pontos);
-      const assinatura = `${versao}|${grupos.map((g) => `${g.ids.join(",")}:${g.cabecas}`).join(";")}`;
-      if (assinatura === assinaturaGruposRef.current) return Promise.resolve();
-      assinaturaGruposRef.current = assinatura;
-      // os lotes: os mesmos marcadores; os que estão num grupo, escondidos (voltam sem ser refeitos)
-      mapa.definirMarcadores("lotes", esconderNoGrupo(lista, grupos));
-      const pr = pixelRatioDaTela();
-      const porId = new Map(pontos.map((p) => [p.id, p]));
-      return publicar(
-        "grupos",
-        grupos.map((g) => pedidoDaImagemDoGrupo(g.cabecas, pr)),
-        () =>
-          grupos.map((g) => {
-            const membros = g.ids.map((id) => porId.get(id)).filter(Boolean);
-            return marcador({
-              id: idDoGrupo(g),
-              lngLat: [g.lng, g.lat],
-              r: imagemPronta(chaveDoGrupo(g.cabecas), pr),
-              chave: chaveDoGrupo(g.cabecas),
-              z: ORDEM_GOOGLE.grupo,
-              // o toque aproxima até o zoom em que o grupo se separa (o `centrar` é no zoom do MapLibre)
-              onClick: () => mapa.centrar?.(g.lat, g.lng, zoomQueSepara(/** @type {any[]} */ (membros), zoom) - 1),
-            });
-          }),
-        () => {
-          assinaturaGruposRef.current = "";
         },
         [],
         pr
@@ -401,13 +346,6 @@ export default function useMarcadoresGoogle(mapa) {
           const mudou = [...info.keys()].sort().join(",") !== [...lotesInfoRef.current.keys()].sort().join(",");
           lotesInfoRef.current = info;
           if (mudou && nomesRef.current.size) queueMicrotask(() => void publicarNomes());
-          if (nomesFixos) {
-            // app: os grupos são refeitos com os lotes novos (os do grupo vão escondidos já nesta publicação)
-            const pontos = [...itens.values()].map(({ item }) => ({ id: item.areaId, lat: item.lngLat[1], lng: item.lngLat[0], cabecas: item.cabecas }));
-            lotesAppRef.current = { lista, pontos, versao: lotesAppRef.current.versao + 1 };
-            queueMicrotask(() => void publicarGrupos());
-            return esconderNoGrupo(lista, gruposAgora(pontos).grupos);
-          }
           return lista;
         });
       },
@@ -456,19 +394,17 @@ export default function useMarcadoresGoogle(mapa) {
        */
       revisarNomes(camera) {
         cameraRef.current = camera;
-        if (!temMarcadores) return;
+        if (!temMarcadores || !nomesRef.current.size) return;
         if (nomesFixos) {
           // app (D-PROD-384): só com o mapa parado, e só depois de MS_ESPERA_PARADO parado (um toque rápido não refaz nada)
           if (!camera.final) return;
           if (esperaParadoRef.current) clearTimeout(esperaParadoRef.current);
           esperaParadoRef.current = setTimeout(() => {
             esperaParadoRef.current = null;
-            if (nomesRef.current.size) void publicarNomesApp();
-            void publicarGrupos();
+            void publicarNomesApp();
           }, MS_ESPERA_PARADO);
           return;
         }
-        if (!nomesRef.current.size) return;
         const agora = typeof performance !== "undefined" ? performance.now() : Date.now();
         if (!camera.final && agora - ultimaRevisaoRef.current < MS_NIVEL_NO_MOVIMENTO) return;
         ultimaRevisaoRef.current = agora;
@@ -488,7 +424,6 @@ export default function useMarcadoresGoogle(mapa) {
       if (esperaParadoRef.current) clearTimeout(esperaParadoRef.current);
       esperaParadoRef.current = null;
       assinaturaAppRef.current = "";
-      assinaturaGruposRef.current = "";
     };
   }, [mapa, api]);
 

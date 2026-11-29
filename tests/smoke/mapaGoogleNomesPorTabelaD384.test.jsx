@@ -5,7 +5,6 @@
  *  T3. O hook no app: revisto só com o mapa parado (e depois da espera); cada pasto por si; com lote, abaixo do ícone;
  *      nada muda, nada é publicado; de perto, a letra do degrau.
  *  T4. O site segue como antes; o componente não usa mais os nomes no chão; remendos que continuam valendo.
- *  T5. Os lotes perto um do outro viram um grupo (por zoom inteiro, só com o mapa parado); o toque aproxima.
  */
 import { readFileSync } from "node:fs";
 import { act, renderHook } from "@testing-library/react";
@@ -37,7 +36,6 @@ import {
 } from "@/lib/mapaNativo/regrasDosNomes.js";
 import { MARGEM_DA_SOMBRA_PX, chaveDaImagemDoNome, linhasDaImagem, medirImagemDoNome } from "@/lib/mapaNativo/imagemDoNome.js";
 import useMarcadoresGoogle, { pastosDoApp } from "@/components/mapa/useMarcadoresGoogle.js";
-import { RAIO_DO_GRUPO_PX, ZOOM_SEM_GRUPO, agruparLotes, idDoGrupo, pixelNoMundo, textoDoGrupo, zoomQueSepara } from "@/lib/mapaNativo/agrupamentoDosLotes.js";
 
 /** Pasto quadrado com o tamanho dado (ha). */
 const pasto = (id, lat, lng, hectares, nome = `Pasto ${id}`, lado = 0.01) => ({
@@ -271,64 +269,5 @@ describe("T4 — o site, o componente e os remendos", () => {
     const kt = readFileSync("node_modules/@capacitor/google-maps/android/src/main/java/com/capacitorjs/plugins/googlemaps/CapacitorGoogleMap.kt", "utf8");
     expect(kt).toContain(MARCA_NITIDO);
     expect(kt).toContain("Bitmap.createScaledBitmap(bitmap, maikeLargura, maikeAltura, true)");
-  });
-});
-
-describe("T5 — os lotes perto um do outro viram um grupo", () => {
-  // dois pontos a 0,01° de longitude (~1 km): ~29 px no zoom 12, ~58 no 13, ~116 no 14
-  const a = { id: "a", lat: -15, lng: -47, cabecas: 30 };
-  const b = { id: "b", lat: -15, lng: -46.99, cabecas: 10 };
-
-  it("juntos de longe, separados de perto; o lugar do grupo pesa as cabeças", () => {
-    const d = (z) => pixelNoMundo(b.lat, b.lng, z).x - pixelNoMundo(a.lat, a.lng, z).x;
-    expect(d(13)).toBeLessThanOrEqual(RAIO_DO_GRUPO_PX);
-    expect(d(14)).toBeGreaterThan(RAIO_DO_GRUPO_PX);
-    const [g] = agruparLotes([b, a], 12);
-    expect(g.ids).toEqual(["a", "b"]);
-    expect(g.cabecas).toBe(40);
-    expect(g.lng).toBeCloseTo(-47 + 0.01 * 0.25, 6);
-    expect(agruparLotes([a, b], 14)).toHaveLength(2);
-    expect(zoomQueSepara([a, b], 12)).toBe(14);
-    expect(idDoGrupo(g)).toBe("grupo|a,b");
-    expect(textoDoGrupo(1234)).toBe("1.234");
-  });
-
-  it("no hook: de longe, uma bolinha e os lotes escondidos; perto, os lotes de volta; o toque aproxima", async () => {
-    vi.useFakeTimers();
-    const definirMarcadores = vi.fn();
-    const centrar = vi.fn();
-    const areas = [pasto("a", -15, -47, 100), pasto("b", -15, -46.99, 100)];
-    const { result } = renderHook(() => useMarcadoresGoogle({ definirMarcadores, centrar, nomesFixos: true }));
-    const grupo = (g) => definirMarcadores.mock.calls.filter(([x]) => x === g).at(-1)?.[1] || [];
-    result.current.revisarNomes(camera(12, true));
-    act(() => vi.advanceTimersByTime(MS_ESPERA_PARADO));
-    await result.current.syncLotes(
-      [
-        { id: "l1", area_atual_id: "a", quantidade_cabecas: 30 },
-        { id: "l2", area_atual_id: "b", quantidade_cabecas: 10 },
-      ],
-      areas,
-      true,
-      [],
-      vi.fn(),
-      null,
-      false,
-      false
-    );
-    await Promise.resolve();
-    expect(grupo("lotes").filter((m) => !m.oculto)).toHaveLength(0);
-    expect(grupo("grupos").map((m) => m.id)).toEqual(["grupo|a,b"]);
-    grupo("grupos")[0].onClick();
-    expect(centrar).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 13);
-    // perto: sem grupo, os lotes aparecem
-    result.current.revisarNomes(camera(ZOOM_SEM_GRUPO, true));
-    act(() => vi.advanceTimersByTime(MS_ESPERA_PARADO));
-    expect(grupo("grupos")).toHaveLength(0);
-    expect(grupo("lotes").filter((m) => !m.oculto).map((m) => m.id).sort()).toEqual(["a", "b"]);
-    // a mesma câmera de novo: nada publicado
-    const n = definirMarcadores.mock.calls.length;
-    result.current.revisarNomes(camera(ZOOM_SEM_GRUPO + 0.4, true));
-    act(() => vi.advanceTimersByTime(MS_ESPERA_PARADO));
-    expect(definirMarcadores.mock.calls.length).toBe(n);
   });
 });
