@@ -408,7 +408,11 @@ export default function EditorNoMapa({
       lista.push({ rotulo: "Área", valor: `${ha.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha` });
     }
     if (tipo === "area") lista.push({ rotulo: "Perímetro", valor: metros(perimetroMetros(pontos)) });
-    else lista.unshift({ rotulo: tipo === "medir" ? "Distância" : "Comprimento", valor: metros(comprimentoMetros(pontos)) });
+    else {
+      const m = comprimentoMetros(pontos);
+      // passou de 1 km: o km e, embaixo, os metros
+      lista.unshift({ rotulo: tipo === "medir" ? "Distância" : "Comprimento", valor: metros(m), extra: m >= 1000 ? `${Math.round(m).toLocaleString("pt-BR")} m` : null });
+    }
     return lista;
   }, [modo, forma, pontos]);
 
@@ -448,6 +452,14 @@ export default function EditorNoMapa({
     if (fechado && pontos.length >= 2) lista.push(pontos[0]);
     return lista;
   }, [janela, forma, modo, pontos, fechado]);
+
+  // os lados do desenho, cada um com a metragem no meio (o lado que fecha a área também)
+  const trechos = useMemo(() => {
+    if (janela || pontos.length < 2 || (!forma && (!modo || modo.tipo === "ponto"))) return [];
+    const lista = pontos.slice(1).map((b, i) => [pontos[i], b]);
+    if (fechado && pontos.length >= 3) lista.push([pontos[pontos.length - 1], pontos[0]]);
+    return lista;
+  }, [janela, pontos, forma, modo, fechado]);
 
   const nomes = { area: "área", linha: "linha", ponto: modo?.tipoPonto === "Cocho" ? "cocho ou depósito" : "ponto" };
   const titulo = forma
@@ -537,7 +549,7 @@ export default function EditorNoMapa({
         <span className="mk-mhdr__round-gap" aria-hidden />
       </div>
 
-      {!janela && <Elastico mapa={mapa} ancoras={ancoras} alvos={ima && comMira ? alvos : null} />}
+      {!janela && <Elastico mapa={mapa} ancoras={ancoras} alvos={ima && comMira ? alvos : null} trechos={trechos} medirAoVivo={Boolean(comMira && ancoras.length)} />}
       {dica && !janela && <div className="mk-editor-mapa__dica" role="status"><span>{dica}</span></div>}
       {medida && !janela && (
         <div className="mk-editor-mapa__medida" data-testid="editor-medida">
@@ -545,6 +557,7 @@ export default function EditorNoMapa({
             <div key={m.rotulo}>
               <span>{m.rotulo}</span>
               <b>{m.valor}</b>
+              {m.extra && <small data-testid="editor-medida-metros">{m.extra}</small>}
             </div>
           ))}
         </div>
@@ -750,13 +763,13 @@ function metros(m) {
  * (o lado que está sendo desenhado) e o anel do ímã quando a mira gruda num ponto ou numa divisa.
  * @param {{ mapa: any, ancoras: Array<{ lat: number, lng: number }>, alvos: any[] | null }} p
  */
-function Elastico({ mapa, ancoras, alvos }) {
+function Elastico({ mapa, ancoras, alvos, trechos = [], medirAoVivo = false }) {
   const [camera, setCamera] = useState(/** @type {any} */ (null));
   useEffect(() => {
     if (!mapa?.aoMudarCamera) return undefined;
     return mapa.aoMudarCamera((/** @type {any} */ c) => setCamera(c));
   }, [mapa]);
-  if (!camera?.projetar || !(camera.largura > 0) || (!ancoras.length && !alvos)) return null;
+  if (!camera?.projetar || !(camera.largura > 0) || (!ancoras.length && !alvos && !trechos.length)) return null;
   const mira = { x: camera.largura / 2, y: camera.altura / 2 };
   const preso = alvos ? grudar(mira, alvos, camera.projetar) : null;
   const fim = preso || mira;
@@ -768,8 +781,41 @@ function Elastico({ mapa, ancoras, alvos }) {
         if (!a) return null;
         return <line key={i} x1={a.x} y1={a.y} x2={fim.x} y2={fim.y} stroke={COR_DESENHO} strokeWidth={v.linha} strokeDasharray="6 5" strokeLinecap="round" opacity={i === 0 ? 1 : 0.6} />;
       })}
+      {trechos.map(([a, b], i) => {
+        const pa = camera.projetar(a.lat, a.lng);
+        const pb = camera.projetar(b.lat, b.lng);
+        return pa && pb ? <Etiqueta key={`t${i}`} x={(pa.x + pb.x) / 2} y={(pa.y + pb.y) / 2} texto={metrosCurto(comprimentoMetros([a, b]))} /> : null;
+      })}
+      {medirAoVivo && ancoras[0] && (() => {
+        // o lado que está sendo desenhado: do último ponto até a mira, ao vivo
+        const a = camera.projetar(ancoras[0].lat, ancoras[0].lng);
+        // o lugar da mira pela própria projeção (escala local em volta do ponto), sem pedir nada ao mapa a cada quadro
+        const d = 0.001;
+        const q = camera.projetar(ancoras[0].lat + d, ancoras[0].lng + d);
+        const c = preso || (a && q && q.x !== a.x && q.y !== a.y
+          ? { lat: ancoras[0].lat + ((fim.y - a.y) * d) / (q.y - a.y), lng: ancoras[0].lng + ((fim.x - a.x) * d) / (q.x - a.x) }
+          : null);
+        if (!a || !c || !Number.isFinite(c.lat)) return null;
+        return <Etiqueta x={(a.x + fim.x) / 2} y={(a.y + fim.y) / 2} texto={metrosCurto(comprimentoMetros([ancoras[0], { lat: c.lat, lng: c.lng }]))} aoVivo />;
+      })()}
       {preso && <circle data-testid="editor-anel-do-ima" cx={preso.x} cy={preso.y} r={v.ima.anel} fill="none" stroke={COR_DESENHO} strokeWidth={v.ima.anelBorda} opacity={v.ima.anelOpacidade} />}
     </svg>
+  );
+}
+
+/** @param {number} m metragem de um lado: sempre em metros (km com metros só no total) */
+function metrosCurto(m) {
+  return `${Math.round(m > 0 ? m : 0).toLocaleString("pt-BR")} m`;
+}
+
+/** A metragem de um lado, numa pílula branca no meio dele. @param {{ x: number, y: number, texto: string, aoVivo?: boolean }} p */
+function Etiqueta({ x, y, texto, aoVivo = false }) {
+  const largura = texto.length * 7 + 12;
+  return (
+    <g data-testid={aoVivo ? "editor-trecho-ao-vivo" : "editor-trecho"} transform={`translate(${x}, ${y})`}>
+      <rect x={-largura / 2} y={-10} width={largura} height={20} rx={10} fill={aoVivo ? COR_DESENHO : "#fff"} opacity={0.95} />
+      <text textAnchor="middle" dominantBaseline="central" fontSize="12" fontWeight="700" fill={aoVivo ? "#fff" : "#1e293b"}>{texto}</text>
+    </g>
   );
 }
 

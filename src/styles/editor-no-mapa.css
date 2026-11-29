@@ -69,6 +69,7 @@
 }
 .mk-editor-mapa__medida div + div { margin-top: 6px; }
 .mk-editor-mapa__medida span { display: block; color: #6b7280; }
+.mk-editor-mapa__medida small { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; color: #475569; }
 .mk-editor-mapa__medida b { display: block; font-size: 17px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
 
 /* A mira fixa no meio da área do mapa (entre o cabeçalho e a barra de baixo fica o mapa; o centro do mapa é o da tela

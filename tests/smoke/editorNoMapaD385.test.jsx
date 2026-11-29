@@ -202,6 +202,11 @@ describe("E7 — ferramentas: régua, imagem, ímã e a linha que acompanha o ma
     expect(screen.getByTestId("editor-medida").textContent).toMatch(/Distância/);
     fireEvent.click(screen.getByTestId("editor-adicionar"));
     expect(screen.getByTestId("editor-medida").textContent, "régua: só metros, sem hectares").not.toMatch(/ha|Área/);
+    // cada lado com a metragem, e o lado até a mira ao vivo
+    expect(screen.getAllByTestId("editor-trecho")).toHaveLength(2);
+    expect(screen.getAllByTestId("editor-trecho")[0].textContent).toMatch(/^[\d.]+ m$/);
+    expect(screen.getByTestId("editor-medida").textContent).toMatch(/km/);
+    expect(screen.getByTestId("editor-medida-metros").textContent).toMatch(/^[\d.]+ m$/);
     fireEvent.click(screen.getByTestId("editor-concluir-medida"));
     expect(screen.queryByTestId("editor-janela")).toBeNull();
     expect(screen.queryByTestId("editor-mira")).toBeNull();
