@@ -11,7 +11,7 @@ import { NIVEIS, colocacaoDoNome, montarNomes, nivelDosNomes } from "@/lib/mapaN
 import { avisarFalhaNome, esperarFonteDosNomes, pedidoImagemNome } from "@/lib/maplibre/nomesNoMapa.js";
 import { centroideArea, siglaDaArea } from "@/lib/maplibre/mapaGeralRender.js";
 import { MS_ESPERA_PARADO, MUITOS_PASTOS, estadoDoNome, fatorDaLetra, hectaresDoPasto, nomeNoMapa, textoDaArea } from "@/lib/mapaNativo/regrasDosNomes.js";
-import { chaveDaImagemDoNome, linhasDaImagem, pedidoDaImagemDoNome } from "@/lib/mapaNativo/imagemDoNome.js";
+import { MARGEM_DA_SOMBRA_PX, chaveDaImagemDoNome, linhasDaImagem, pedidoDaImagemDoNome } from "@/lib/mapaNativo/imagemDoNome.js";
 import {
   DESLOC_IDENT_PX,
   OFFSET_LOTE_COM_NOME_PX,
@@ -29,8 +29,11 @@ import { avisarFalhaPonto } from "@/lib/maplibre/pontosNoMapa.js";
  */
 /** O nome do pasto fica POR BAIXO dos ícones (D-PROD-382: no site, a letra cobria lote, cocho e ponto). */
 export const ORDEM_GOOGLE = Object.freeze({ supl: 500, pontos: 800, lote: 1000, loteComAlerta: 1001, ident: 1002, tarefa: 2500, urgente: 3000, nome: 100 });
-/** App (D-PROD-384): com lote, o topo do nome fica isto (px) abaixo da ponta do ícone (que está no ponto do pasto). */
-export const NOME_ABAIXO_DA_PONTA_PX = 2;
+/**
+ * App (D-PROD-384): com lote, onde fica o topo da IMAGEM do nome em relação à ponta do ícone (px). A imagem tem em cima
+ * a margem da sombra (transparente): descontada, a letra começa 1 px abaixo da ponta, colada no ícone.
+ */
+export const NOME_ABAIXO_DA_PONTA_PX = 1 - MARGEM_DA_SOMBRA_PX;
 /** Durante o movimento o nível dos nomes é revisto no máximo a cada tanto (ms), só pelos pastos à vista (D-PROD-347). */
 export const MS_NIVEL_NO_MOVIMENTO = 120;
 

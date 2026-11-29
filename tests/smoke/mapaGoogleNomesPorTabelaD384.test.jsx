@@ -244,6 +244,8 @@ describe("T3 — o hook no app", () => {
     act(() => vi.advanceTimersByTime(MS_ESPERA_PARADO));
     const porId = new Map(ultimaLista(definirMarcadores).map((m) => [m.id, m]));
     expect(porId.get("g")).toMatchObject({ ancora: "topo", dy: NOME_ABAIXO_DA_PONTA_PX });
+    // a letra (depois da margem da sombra) começa 1 px abaixo da ponta do ícone
+    expect(NOME_ABAIXO_DA_PONTA_PX + MARGEM_DA_SOMBRA_PX).toBe(1);
     const lote = definirMarcadores.mock.calls.filter(([x]) => x === "lotes").at(-1)[1].find((m) => m.id === "g");
     expect(lote.dy).toBe(OFFSET_LOTE_PX[1]);
     expect(porId.get("p").ancora).toBe("centro");
