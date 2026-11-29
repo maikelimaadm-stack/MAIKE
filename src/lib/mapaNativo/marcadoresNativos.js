@@ -71,6 +71,9 @@ export async function imagemComAncora(url, w, h, ax, ay) {
   return pronta ? { url: pronta, w: L, h: A, ax: ax - esquerda, ay: ay - topo } : null;
 }
 
+/** D-PROD-384: os grupos pedidos dentro deste tempo (ms) vão para o mapa juntos (os ícones não aparecem um por um). */
+export const MS_JUNTAR_GRUPOS = 24;
+
 /**
  * Tamanho e âncora (px da imagem) de um marcador no zoom.
  * @param {Marcador} m @param {number} zoom zoom do MapLibre
@@ -86,19 +89,29 @@ export function geometriaNoZoom(m, zoom) {
   return { w, h, ax, ay };
 }
 
+/** D-PROD-384: a passagem (ms) de quem aparece e some no mapa. */
+export const MS_PASSAGEM = 110;
+/** D-PROD-384: quantos marcadores escondidos ficam guardados no mapa para voltar sem refazer. */
+export const LIMITE_GUARDADOS = 1500;
+/** D-PROD-384: depois de uma troca, a espera (ms) para pôr no mapa, escondidos, os outros níveis dos nomes. */
+export const MS_AQUECER = 350;
+
 /**
  * A camada de marcadores nativos sobre um mapa do plugin (`GoogleMap`).
  * @param {{ addMarkers: (m: any[]) => Promise<string[]>, removeMarkers: (ids: string[]) => Promise<void> }} mapa
+ * @param {{ mostrar?: (mostrar: string[], esconder: string[], ms: number) => Promise<any> }} [opcoes] `mostrar`: o
+ *   método nativo que mostra e esconde marcadores que já estão no mapa (APK com o remendo D-PROD-384)
  */
-export function criarMarcadoresNativos(mapa) {
-  /** @type {Map<string, { m: Marcador, idNativo: string | null, assinatura: string }>} */
+export function criarMarcadoresNativos(mapa, { mostrar } = {}) {
+  /** @type {Map<string, { m: Marcador, idNativo: string | null, assinatura: string, visivel: boolean, naLista: boolean }>} */
   const itens = new Map();
+  // o APK sabe mostrar e esconder? (uma chamada vazia: o APK anterior responde que não tem o método)
+  /** @type {Promise<boolean>} */
+  const suporte = mostrar ? Promise.resolve().then(() => mostrar([], [], 0)).then(() => true, () => false) : Promise.resolve(false);
   /** @type {Map<string, string>} idNativo → chave */
   const porNativo = new Map();
   /** @type {Map<string, Marcador[]>} a última lista de cada grupo (para refazer os nomes no zoom) */
   const listas = new Map();
-  /** @type {Record<string, number>} */
-  const seq = {};
   /** @type {Map<string, number>} o zoom em que cada grupo foi posto (o tamanho dos nomes) */
   const zoomDoGrupo = new Map();
   let zoom = 14;
@@ -126,59 +139,234 @@ export function criarMarcadoresNativos(mapa) {
     };
   };
 
+  /** D-PROD-384: os grupos pedidos em seguida (lotes, cochos, pontos, tarefas, nomes) esperando a próxima troca */
+  /** @type {Map<string, Marcador[]>} */
+  const pendentes = new Map();
+  /** @type {Promise<void> | null} */
+  let agendada = null;
+
+  /** Marcadores trocados que saem do mapa depois da passagem (ids nativos). @type {Set<string>} */
+  const lixo = new Set();
+  const esvaziarLixo = () => {
+    if (!lixo.size) return Promise.resolve();
+    const ids = [...lixo];
+    lixo.clear();
+    return mapa.removeMarkers(ids).catch(() => {});
+  };
+
   /**
-   * Troca os marcadores de um grupo: o que entrou ou mudou entra no mapa e SÓ DEPOIS o que saiu ou mudou sai (sem
-   * buraco: o nome refeito no zoom não pisca). Uma troca de cada vez; uma chamada mais nova do mesmo grupo descarta a
-   * anterior que ainda não rodou.
+   * Uma troca no mapa (D-PROD-384). Todos os grupos do lote vão numa chamada só ao mapa: os ícones aparecem juntos.
+   *
+   * Com o APK que sabe mostrar e esconder (`liso`): nada que já está no mapa é refeito. O marcador que sai da lista ou
+   * fica `oculto` é só ESCONDIDO (e guardado); o que volta é só MOSTRADO; os novos entram escondidos e aparecem na
+   * mesma passagem curta. Trocar o nível dos nomes ou um filtro vira uma chamada pequena, sem imagem nenhuma.
+   *
+   * Sem isso (APK anterior): o que entrou ou mudou entra e só depois o que saiu sai; o nome que troca de texto no
+   * mesmo lugar sai antes de o novo entrar.
+   * @param {Map<string, Marcador[]>} lote
+   */
+  const trocar = async (lote) => {
+    if (!vivo) return;
+    const liso = await suporte;
+    if (!vivo) return;
+    const zoomDaTroca = zoom;
+    /** @type {Set<string>} chaves cujo marcador sai do mapa */
+    const tirar = new Set();
+    /** @type {Array<[string, Marcador, string]>} */
+    const por = [];
+    /** @type {string[]} */
+    const mostrarK = [];
+    /** @type {string[]} */
+    const esconderK = [];
+    let frios = 0;
+    for (const [grupo, lista] of lote) {
+      const novos = new Map(lista.map((m) => [`${grupo}|${m.id}`, m]));
+      for (const [k, it] of itens) {
+        if (!k.startsWith(`${grupo}|`)) continue;
+        const m = novos.get(k);
+        if (m && assinatura(m) !== it.assinatura) {
+          tirar.add(k); // outro desenho ou lugar: o novo entra (se é para aparecer) e este sai
+          continue;
+        }
+        if (m) it.m = m; // mesmo desenho e lugar: só o clique e o resto dos dados
+        it.naLista = Boolean(m);
+        const querVisivel = Boolean(m && !m.oculto);
+        if (!liso) {
+          if (!querVisivel) tirar.add(k);
+        } else if (querVisivel && !it.visivel) mostrarK.push(k);
+        else if (!querVisivel && it.visivel) esconderK.push(k);
+      }
+      for (const [k, m] of novos) {
+        if (itens.has(k) && !tirar.has(k)) continue;
+        if (m.oculto) frios += 1;
+        else por.push([k, m, assinatura(m)]);
+      }
+    }
+    // guardados demais (saíram da lista e ficaram escondidos): os mais antigos saem do mapa
+    if (liso) {
+      let guardados = 0;
+      for (const it of itens.values()) if (!it.naLista) guardados += 1;
+      for (const [k, it] of itens) {
+        if (guardados <= LIMITE_GUARDADOS) break;
+        if (it.naLista || tirar.has(k)) continue;
+        tirar.add(k);
+        guardados -= 1;
+      }
+    }
+    const prontos = await Promise.all(por.map(([, m]) => paraNativo(m)));
+    if (!vivo) return;
+    for (const grupo of lote.keys()) zoomDoGrupo.set(grupo, zoomDaTroca);
+    try {
+      const validos = por.filter((_, i) => prontos[i]);
+      const paraOMapa = /** @type {any[]} */ (prontos.filter(Boolean));
+      const entraDeNovo = new Set(validos.map(([k]) => k));
+      // o que está à vista e só muda de desenho ou de lugar (a contagem do lote, o nome puxado para o lado): troca seca,
+      // sem passagem (dois desenhos quase iguais se misturando parecem "carregando")
+      /** @type {Set<string>} */
+      const trocaSeca = new Set();
+      if (liso) for (const k of tirar) if (entraDeNovo.has(k) && itens.get(k)?.visivel) trocaSeca.add(k);
+      // liso: os novos entram escondidos e aparecem na passagem, junto com os que voltam
+      if (liso) validos.forEach(([k], i) => void (paraOMapa[i].opacity = trocaSeca.has(k) ? 1 : 0));
+      /** @type {string[]} */
+      const tirarJa = [];
+      /** @type {string[]} */
+      const tirarAntes = [];
+      /** @type {string[]} */
+      const tirarDepois = [];
+      /** @type {string[]} */
+      const somem = [];
+      for (const k of tirar) {
+        const it = itens.get(k);
+        if (it?.idNativo) {
+          porNativo.delete(it.idNativo);
+          if (trocaSeca.has(k)) tirarJa.push(it.idNativo);
+          else if (!liso && it.m.semToque && entraDeNovo.has(k)) tirarAntes.push(it.idNativo);
+          else {
+            tirarDepois.push(it.idNativo);
+            if (it.visivel) somem.push(it.idNativo);
+          }
+        }
+        itens.delete(k);
+      }
+      if (tirarAntes.length) await mapa.removeMarkers(tirarAntes);
+      const ids = paraOMapa.length ? await mapa.addMarkers(paraOMapa) : [];
+      /** @type {string[]} */
+      const aparecem = [];
+      validos.forEach(([k, m, a], i) => {
+        const idNativo = ids?.[i] != null ? String(ids[i]) : null;
+        itens.set(k, { m, idNativo, assinatura: a, visivel: true, naLista: true });
+        if (idNativo) {
+          porNativo.set(idNativo, k);
+          if (!trocaSeca.has(k)) aparecem.push(idNativo);
+        }
+      });
+      if (tirarJa.length) await mapa.removeMarkers(tirarJa);
+      if (!liso) {
+        if (tirarDepois.length) await mapa.removeMarkers(tirarDepois);
+      } else {
+        for (const k of mostrarK) {
+          const it = itens.get(k);
+          if (!it) continue;
+          it.visivel = true;
+          if (it.idNativo) aparecem.push(it.idNativo);
+        }
+        for (const k of esconderK) {
+          const it = itens.get(k);
+          if (!it) continue;
+          it.visivel = false;
+          if (it.idNativo) somem.push(it.idNativo);
+        }
+        if ((aparecem.length || somem.length) && mostrar) {
+          // uns saem e outros entram no mesmo lugar (sigla ↔ nome): troca seca — dois textos se misturando parecem defeito.
+          // Só aparecer ou só sumir: com a passagem curta.
+          const ms = aparecem.length && somem.length ? 0 : MS_PASSAGEM;
+          // se a chamada falhar, tenta de novo sem passagem: um ícone novo nunca fica invisível no mapa
+          await mostrar(aparecem, somem, ms).catch(() => mostrar(aparecem, somem, 0).catch(() => {}));
+        }
+        // os trocados saem do mapa depois da passagem (já estão invisíveis)
+        if (tirarDepois.length) {
+          for (const id of tirarDepois) lixo.add(id);
+          setTimeout(() => void esvaziarLixo(), MS_PASSAGEM + 80);
+        }
+      }
+    } catch {
+      /* mapa fechado no meio */
+    }
+    // o mapa parou num zoom novo enquanto as imagens eram preparadas: refaz no zoom de agora
+    if (vivo && zoom !== zoomDaTroca) for (const grupo of lote.keys()) if (!pendentes.has(grupo)) revisarGrupo(grupo);
+    // os escondidos que ainda não existem (os outros níveis dos nomes): entram depois, sem pressa, já escondidos
+    if (vivo && liso && frios) agendarFrios();
+  };
+
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let esperaFrios = null;
+  const agendarFrios = () => {
+    if (esperaFrios) clearTimeout(esperaFrios);
+    esperaFrios = setTimeout(() => {
+      esperaFrios = null;
+      fila = fila.then(aquecer);
+    }, MS_AQUECER);
+  };
+  /**
+   * Põe no mapa, escondidos, os marcadores `oculto` que ainda não existem (a sigla e os hectares de cada pasto):
+   * a primeira troca de nível também vira só mostrar e esconder. Para se uma troca de verdade está esperando.
+   */
+  const aquecer = async () => {
+    if (!vivo || pendentes.size || !(await suporte)) return;
+    let escondidos = 0;
+    for (const it of itens.values()) if (!it.visivel) escondidos += 1;
+    /** @type {Array<[string, Marcador, string]>} */
+    const por = [];
+    for (const [grupo, lista] of listas) {
+      for (const m of lista) {
+        const k = `${grupo}|${m.id}`;
+        if (!m.oculto || itens.has(k)) continue;
+        if (escondidos + por.length >= LIMITE_GUARDADOS) break;
+        por.push([k, m, assinatura(m)]);
+      }
+    }
+    if (!por.length) return;
+    const prontos = await Promise.all(por.map(([, m]) => paraNativo(m)));
+    if (!vivo || pendentes.size) return;
+    try {
+      const validos = por.filter((_, i) => prontos[i]);
+      const paraOMapa = /** @type {any[]} */ (prontos.filter(Boolean));
+      for (const n of paraOMapa) n.opacity = 0;
+      const ids = paraOMapa.length ? await mapa.addMarkers(paraOMapa) : [];
+      validos.forEach(([k, m, a], i) => {
+        const idNativo = ids?.[i] != null ? String(ids[i]) : null;
+        // a lista pode ter mudado no meio: o que já entrou por outro caminho fica com o dele
+        if (itens.has(k)) {
+          if (idNativo) lixo.add(idNativo);
+          return;
+        }
+        itens.set(k, { m, idNativo, assinatura: a, visivel: false, naLista: true });
+        if (idNativo) porNativo.set(idNativo, k);
+      });
+      await esvaziarLixo();
+    } catch {
+      /* mapa fechado no meio */
+    }
+  };
+
+  /**
+   * Troca os marcadores de um grupo. Os pedidos que chegam juntos (no mesmo `MS_JUNTAR_GRUPOS`) vão numa troca só; um
+   * pedido mais novo do mesmo grupo substitui o anterior que ainda não foi para o mapa.
    * @param {string} grupo @param {Marcador[]} lista
    */
   const definir = (grupo, lista) => {
     listas.set(grupo, lista);
-    const minha = (seq[grupo] = (seq[grupo] || 0) + 1);
-    fila = fila.then(async () => {
-      if (!vivo || seq[grupo] !== minha) return;
-      const zoomDaTroca = zoom;
-      const novos = new Map(lista.map((m) => [`${grupo}|${m.id}`, m]));
-      /** @type {Set<string>} */
-      const sair = new Set();
-      for (const [k, it] of itens) {
-        if (!k.startsWith(`${grupo}|`)) continue;
-        const m = novos.get(k);
-        if (!m || assinatura(m) !== it.assinatura) sair.add(k);
-        else it.m = m; // mesmo desenho e lugar: só o clique e o resto dos dados
-      }
-      /** @type {Array<[string, Marcador, string]>} */
-      const por = [];
-      for (const [k, m] of novos) if (!itens.has(k) || sair.has(k)) por.push([k, m, assinatura(m)]);
-      const prontos = await Promise.all(por.map(([, m]) => paraNativo(m)));
-      if (!vivo) return;
-      zoomDoGrupo.set(grupo, zoomDaTroca);
-      try {
-        const validos = por.filter((_, i) => prontos[i]);
-        const ids = validos.length ? await mapa.addMarkers(prontos.filter(Boolean)) : [];
-        /** @type {string[]} */
-        const tirar = [];
-        for (const k of sair) {
-          const it = itens.get(k);
-          if (it?.idNativo) {
-            tirar.push(it.idNativo);
-            porNativo.delete(it.idNativo);
-          }
-          itens.delete(k);
-        }
-        validos.forEach(([k, m, a], i) => {
-          const idNativo = ids?.[i] != null ? String(ids[i]) : null;
-          itens.set(k, { m, idNativo, assinatura: a });
-          if (idNativo) porNativo.set(idNativo, k);
-        });
-        if (tirar.length) await mapa.removeMarkers(tirar);
-      } catch {
-        /* mapa fechado no meio */
-      }
-      // o mapa parou num zoom novo enquanto as imagens eram preparadas: refaz no zoom de agora
-      if (vivo && zoom !== zoomDaTroca && seq[grupo] === minha) revisarGrupo(grupo);
-    });
-    return fila;
+    pendentes.set(grupo, lista);
+    if (!agendada) {
+      agendada = new Promise((r) => setTimeout(r, MS_JUNTAR_GRUPOS)).then(() => {
+        agendada = null;
+        const lote = new Map(pendentes);
+        pendentes.clear();
+        fila = fila.then(() => trocar(lote));
+        return fila;
+      });
+    }
+    return agendada;
   };
 
   /**
@@ -201,6 +389,8 @@ export function criarMarcadoresNativos(mapa) {
 
   return {
     definir,
+    /** O APK sabe mostrar e esconder (D-PROD-384)? @type {Promise<boolean>} */
+    liso: suporte,
     /** O toque num marcador nativo: devolve o marcador (o clique é de quem chama). @param {string} idNativo */
     marcadorDoToque(idNativo) {
       const k = porNativo.get(String(idNativo));
@@ -218,7 +408,9 @@ export function criarMarcadoresNativos(mapa) {
     /** Tira todos os marcadores. */
     async limpar() {
       vivo = false;
-      const ids = [...porNativo.keys()];
+      if (esperaFrios) clearTimeout(esperaFrios);
+      const ids = [...porNativo.keys(), ...lixo];
+      lixo.clear();
       itens.clear();
       porNativo.clear();
       listas.clear();

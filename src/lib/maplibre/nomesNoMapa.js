@@ -52,7 +52,7 @@ const FOLGA_LATERAL_PX = 1;
  * nuvem), como os rótulos dos mapas. A imagem ganha esta margem em cada lado para o contorno não ser cortado.
  */
 export const CONTORNO_NOME_PX = 3;
-export const COR_CONTORNO_NOME = "rgba(0, 0, 0, 0.6)";
+export const COR_CONTORNO_NOME = "rgba(0, 0, 0, 0.35)";
 export const MARGEM_CONTORNO_PX = 2;
 /**
  * Paradas de zoom do `icon-size` (uma por nível; o mapa só interpola entre duas paradas que cobrem o nível do
