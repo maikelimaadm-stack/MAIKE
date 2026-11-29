@@ -1,5 +1,5 @@
 import { filtroInclui, filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
-import React, { useState, useRef, useEffect, useCallback, useMemo, lazy, Suspense } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { EVENTO_PERMISSOES_ATUALIZADAS, carregarPermissaoEfetiva, ehAdministrador, getCurrentUser } from "@/services/sessionService";
@@ -9,8 +9,6 @@ import {
   bebedouroDoPonto, calcularSituacaoPasto, filtrarLotesPorArea, filtrarPontosSuplementacaoPorArea,
   filtrarTarefasPorArea, filtrarTarefasDoMapa, responsaveisDasTarefas, filtroDeAreaAtivo, statusOcupacaoPorArea } from "@/domain/mapa/mapaGeralDerivados";
 import { canAccessPage, canPerformAction } from "@/lib/permissions";
-import { useNavigate } from "react-router-dom";
-import { createPageUrl } from "@/utils";
 import { MAPA_GERAL_ACESSO_TOTAL, normalizeMapaGeralPermissions } from "@/lib/mapaGeralPermissions";
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
 import { Button } from "@/components/ui/button";
@@ -21,11 +19,10 @@ import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@
 import { resolverPontoReferenciaDaSuplementacao } from "@/domain/mapa/ligacaoPontoReferencia";
 import { LancLoteDialogo } from "../components/lotes/LancamentoLoteUi";
 import MapaControlesMobile, { MapaBotoesLocalizacao } from "../components/mapa/MapaControlesMobile";
-import NovoCadastroMapaBotao from "@/components/mapa/NovoCadastroMapaBotao";
+import { DesenhoNaTela, mapaDoEditorMapLibre } from "@/components/mapa/editorNoMapaLibre.jsx";
 import { Ruler } from "lucide-react";
 // D-PROD-364: a régua abre o editor do mapa só para medir; carregado quando a pessoa toca em Medir (o Mapa Geral
 // continua leve).
-const MapaDesenho = lazy(() => import("@/components/mapa/MapaDesenho"));
 import MapaFiltrosAvancados, {
   CORES_TIPO_CULTURA, CORES_APROVEITAMENTO, CORES_OCUPACAO, CORES_CATEGORIA_GADO,
   CORES_UA_HA, CORES_SITUACAO_PASTO } from
@@ -86,7 +83,6 @@ const MS_ENTRE_ATUALIZACOES = 15_000;
  *   e, ao voltar, ajusta o tamanho do mapa ao espaço da tela.
  */
 export default function MapaGeral({ ativo = true } = {}) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   // ─── State ───
   const [mapReady, setMapReady] = useState(false);
@@ -306,7 +302,6 @@ export default function MapaGeral({ ativo = true } = {}) {
   }), [podeCadastrarPonto, acessoTotalTelas, permissaoAtual]);
   const podeAbrirEditor = podeNoEditor.novo || podeNoEditor.editar || podeNoEditor.excluir;
   // D-PROD-364: a régua aberta ('linha' = distância, 'area' = área) ou fechada.
-  const [medindo, setMedindo] = useState(/** @type {'linha'|'area'|null} */ (null));
   // D-PROD-385: o editor no próprio mapa do Google (cadastro sem trocar de tela), o pasto tocado nele e o rascunho
   const [editorAberto, setEditorAberto] = useState(false);
   // D-PROD-385: a régua de qualquer aba abre o editor no mapa só para medir (sem trocar de tela)
@@ -1318,7 +1313,17 @@ export default function MapaGeral({ ativo = true } = {}) {
     return () => window.cancelAnimationFrame(id);
   }, [ativo, mapReady]);
 
+  // D-PROD-385: o editor no mapa usa o mapa do Google ou, no site sem ele, o MapLibre (o mesmo contrato)
+  const mapaLibreDoEditor = useMemo(() => mapaDoEditorMapLibre(() => mapInstanceRef.current), [mapEpoch]);
+  const mapaDoEditor = mapaGoogle ? mapaGoogleWeb : mapaLibreDoEditor;
+
   // D-PROD-375: o toque na linha do mapa do Google mostra o nome e o tipo (no MapLibre, um balão no ponto)
+  // D-PROD-385: no MapLibre, com o editor aberto, o toque na linha abre as ações dela (sem o balão)
+  const tocarLinhaNoEditor = useCallback((linha) => {
+    if (!editorAbertoRef.current) return false;
+    setItemNoEditor({ tipo: 'linha', item: linha });
+    return true;
+  }, []);
   const mostrarLinhaNoGoogle = useCallback((linha) => {
     if (editorAbertoRef.current) {
       setItemNoEditor({ tipo: 'linha', item: linha });
@@ -1537,7 +1542,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   }, [pontos]);
 
   useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncPontos(pontosFiltrados, mapaGeralPermissions.visualizar_pontos_referencia && showPontos, iconesConfig, handleClickPontoReferencia);}, [pontosFiltrados, showPontos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_pontos_referencia, handleClickPontoReferencia]);
-  useEffect(() => {if (mapReady) renderer.syncLinhas(linhas, mapaGeralPermissions.visualizar_linhas && showLinhas);}, [linhas, showLinhas, mapReady, mapaGeralPermissions.visualizar_linhas]);
+  useEffect(() => {if (mapReady) renderer.syncLinhas(linhas, mapaGeralPermissions.visualizar_linhas && showLinhas, tocarLinhaNoEditor);}, [linhas, showLinhas, mapReady, mapaGeralPermissions.visualizar_linhas, tocarLinhaNoEditor]);
   useEffect(() => {
     const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;
     if (!alvo) return;
@@ -1600,7 +1605,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const totalAlertas = lotesFiltrados.filter((l) => l.alertas.length > 0).length;
 
   return (
-    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-white${editorAberto && mapaGoogle ? ' mk-mapa--editando' : ''}`} translate="no">
+    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-white${editorAberto ? ' mk-mapa--editando' : ''}`} translate="no">
         {/* Controles Mobile */}
         <MapaControlesMobile
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
@@ -1625,18 +1630,17 @@ export default function MapaGeral({ ativo = true } = {}) {
             <button type="button" className="mk-mapa-regua" aria-label="Medir no mapa" title="Medir distância ou área" data-mk-regua=""
               onClick={() => {
                 // D-PROD-385: no mapa do Google, a régua mede no próprio mapa (a mesma do editor), em qualquer aba
-                if (mapaGoogle) { setEditorSoRegua(true); setEditorAberto(true); } else setMedindo('linha');
+                // D-PROD-385: a régua mede no próprio mapa (a mesma do editor), em qualquer aba, no app e no site
+                setEditorSoRegua(true); setEditorAberto(true);
               }}>
               <Ruler size={22} aria-hidden />
             </button>
-            {focoAtivo === 'pastos' && (mapaGoogle ? podeAbrirEditor : podeCadastrarPonto) ?
-            (mapaGoogle ?
-              // D-PROD-385: no mapa do Google, o "+" abre o editor no próprio mapa (sem trocar de tela)
+            {focoAtivo === 'pastos' && podeAbrirEditor ?
+              // D-PROD-385: o "+" abre o editor no próprio mapa (sem trocar de tela), no app e no site
               <button type="button" className="mk-mapa-novo-ponto" aria-label="Editar o mapa" title="Adicionar e editar pastos, pontos e linhas" data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
                 onClick={() => { setEditorSoRegua(false); setEditorAberto(true); }}>
                 {podeNoEditor.novo ? <Plus size={30} strokeWidth={2.6} aria-hidden /> : <Pencil size={24} aria-hidden />}
               </button> :
-              <NovoCadastroMapaBotao onEscolher={(tipo) => navigate(`${createPageUrl('MapaCadastro')}?novo=${tipo}`)} />) :
             null}
           </>}
           onOpenFiltros={() => {if (!mapaGeralPermissions.visualizar_filtros_camadas) return;setShowFiltros(true);}}
@@ -1650,11 +1654,6 @@ export default function MapaGeral({ ativo = true } = {}) {
           } />
 
       <div className="mk-mapa-area relative min-h-0 w-full flex-1">
-        {medindo &&
-        <Suspense fallback={null}>
-            <MapaDesenho key={medindo} tipoDesenho={medindo} soMedir onTrocarMedida={setMedindo} onCancelar={() => setMedindo(null)} />
-          </Suspense>
-        }
         {/* `isolation: isolate` confina o z-index dos marcadores (até 10000) ao
             mapa: sem isso eles atravessavam janelas e pop-ups abertos por cima. */}
         {mapaGoogle ?
@@ -1685,10 +1684,14 @@ export default function MapaGeral({ ativo = true } = {}) {
         <MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate} />
         }
 
-        {editorAberto && mapaGoogle &&
+        {/* D-PROD-385: no mapa do site sem o Google, o rascunho do editor é desenhado por cima do mapa */}
+        {editorAberto && !mapaGoogle && mapReady &&
+        <DesenhoNaTela mapa={mapaDoEditor} desenho={desenhoNoEditor} aoTocar={(alvo) => toqueNoDesenhoRef.current?.(alvo)} />
+        }
+        {editorAberto && (mapaGoogle ? Boolean(mapaGoogleWeb) : mapReady) &&
         <Suspense fallback={null}>
             <EditorNoMapa
-              mapa={mapaGoogleWeb}
+              mapa={mapaDoEditor}
               soRegua={editorSoRegua}
               pontosDoMapa={pontos}
               pode={podeNoEditor}

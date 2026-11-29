@@ -134,12 +134,11 @@ vi.mock('@/lib/maplibre/lifecycle.js', async (importOriginal) => {
     },
   };
 });
-// D-PROD-364: a régua abre o editor do mapa só para medir (carregado sob demanda); aqui, um falso que mostra as props.
-vi.mock('@/components/mapa/MapaDesenho', () => ({
+// D-PROD-385: a régua e o "+" abrem o editor no próprio mapa (carregado sob demanda); aqui, um falso que mostra as props.
+vi.mock('@/components/mapa/EditorNoMapa.jsx', () => ({
   default: (p) => (
-    <div data-testid="regua-aberta" data-tipo={p.tipoDesenho} data-so-medir={String(!!p.soMedir)}>
-      <button type="button" onClick={() => p.onTrocarMedida?.('area')}>medir área</button>
-      <button type="button" onClick={p.onCancelar}>fechar régua</button>
+    <div data-testid="editor-aberto" data-so-regua={String(!!p.soRegua)} data-pode={JSON.stringify(p.pode)} data-tem-mapa={String(typeof p.mapa?.aoMudarCamera === 'function')}>
+      <button type="button" onClick={p.onFechar}>fechar editor</button>
     </div>
   ),
 }));
@@ -674,18 +673,23 @@ describe('BARRA-8 — D-PROD-326: cada aba com as suas camadas e os seus filtros
   });
 });
 
-describe('BARRA-9 — D-PROD-333/359: botão redondo "+" na aba Pontos (novo pasto, ponto ou linha)', () => {
-  // D-PROD-361: o "+" abre a escolha Novo pasto · Novo ponto · Nova linha (antes ia direto ao ponto).
-  const novoPonto = () => screen.queryByRole('button', { name: 'Novo cadastro no mapa' });
+describe('BARRA-9 — D-PROD-333/359/385: botão redondo "+" na aba Pontos abre o editor no próprio mapa', () => {
+  const novoPonto = () => screen.queryByRole('button', { name: 'Editar o mapa' });
 
-  it('só aparece na aba Pontos e cada opção leva direto ao editor dela', async () => {
+  it('só aparece na aba Pontos e abre o editor no mapa do site, sem trocar de tela', async () => {
     await abrir();
     expect(novoPonto(), 'na aba Lotes não aparece').toBeNull();
     await tocar('Pontos');
     expect(novoPonto()).toBeInTheDocument();
+    const rotaAntes = rota.atual;
     await act(async () => { fireEvent.click(novoPonto()); });
-    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Novo ponto' })); });
-    expect(rota.atual).toBe('/mapacadastro?novo=ponto');
+    const editor = await screen.findByTestId('editor-aberto');
+    expect(editor).toHaveAttribute('data-so-regua', 'false');
+    expect(editor, 'o mapa do site no mesmo contrato do mapa do Google').toHaveAttribute('data-tem-mapa', 'true');
+    expect(JSON.parse(editor.getAttribute('data-pode'))).toEqual({ novo: true, editar: true, excluir: true });
+    expect(rota.atual, 'não troca de tela').toBe(rotaAntes);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'fechar editor' })); });
+    expect(screen.queryByTestId('editor-aberto')).toBeNull();
   });
 
   it('sem permissão de cadastrar no mapa, o botão não aparece', async () => {
@@ -730,19 +734,15 @@ describe('BARRA-11 — D-PROD-385: o mapa se atualiza sozinho ao voltar para a t
   });
 });
 
-describe('BARRA-10 — D-PROD-364: régua no Mapa Geral', () => {
-  it('aparece em qualquer aba, abre o editor só para medir (distância) e troca para área; fechar volta ao mapa', async () => {
+describe('BARRA-10 — D-PROD-364/385: régua no Mapa Geral', () => {
+  it('aparece em qualquer aba e abre a régua no próprio mapa (também no mapa do site); fechar volta ao mapa', async () => {
     await abrir();
     const regua = () => screen.getByRole('button', { name: 'Medir no mapa' });
     expect(regua(), 'na aba Lotes').toBeInTheDocument();
     await act(async () => { fireEvent.click(regua()); });
-    const aberta = await screen.findByTestId('regua-aberta');
-    expect(aberta).toHaveAttribute('data-tipo', 'linha');
-    expect(aberta).toHaveAttribute('data-so-medir', 'true');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'medir área' })); });
-    expect(await screen.findByTestId('regua-aberta')).toHaveAttribute('data-tipo', 'area');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'fechar régua' })); });
-    expect(screen.queryByTestId('regua-aberta')).toBeNull();
+    expect(await screen.findByTestId('editor-aberto')).toHaveAttribute('data-so-regua', 'true');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'fechar editor' })); });
+    expect(screen.queryByTestId('editor-aberto')).toBeNull();
     await tocar('Pontos');
     expect(regua(), 'na aba Pontos também').toBeInTheDocument();
   });

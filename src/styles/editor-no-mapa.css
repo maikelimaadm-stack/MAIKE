@@ -158,6 +158,8 @@
   pointer-events: auto;
 }
 .mk-editor-mapa__rodape--aviso {
+  /* só texto: o toque passa (nunca tampa um botão) */
+  pointer-events: none;
   justify-content: center;
   align-items: center;
   min-height: 60px;
@@ -227,6 +229,8 @@
   .mk-editor-mapa__folha { left: auto; right: 16px; bottom: 16px; width: 420px; border-radius: 20px; }
   .mk-editor-mapa__rodape:not(.mk-editor-mapa__rodape--aviso) { left: 50%; right: auto; bottom: 16px; width: 480px; transform: translateX(-50%); border: 0; border-radius: 999px; padding: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); }
   .mk-editor-mapa__coluna { bottom: 24px; }
+  /* o aviso vira uma pílula no meio de baixo: a faixa de lado a lado cobria o "+" da coluna */
+  .mk-editor-mapa__rodape--aviso { left: 50%; right: auto; bottom: 16px; min-height: 44px; padding: 0 22px; transform: translateX(-50%); border: 0; border-radius: 999px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); white-space: nowrap; }
 }
 
 /* A janela dos dados: por cima do mapa, a tela inteira no celular (entra de baixo, como as folhas); no computador,
@@ -268,3 +272,19 @@
 .mk-mapa--editando .mk-mapa-dir,
 .mk-mapa--editando .mk-mapa-resumo,
 .mk-mapa--editando .mk-mapa-legenda { display: none !important; }
+
+/* O rascunho no mapa do site sem o Google (DesenhoNaTela): por cima do mapa e abaixo do editor; só os pontos e os
+   pontinhos do meio pegam o toque (o resto deixa arrastar o mapa). */
+.mk-editor-mapa__desenho { position: absolute; left: 0; top: 0; z-index: 39; pointer-events: none; overflow: visible; }
+.mk-editor-mapa__desenho .mk-editor-mapa__alvo { pointer-events: auto; cursor: pointer; }
+
+/* No computador a janela dos dados é um painel de 440 px: dois campos por linha (a grade dos cadastros põe quatro a
+   partir de 768 px de tela e o nome dos campos era cortado). Os campos das linhas inteiras continuam inteiros. */
+@media (min-width: 768px) {
+  .mk-editor-janela .cadastro-b1 .mg-b1-form-grid:not(#mk-padrao):not(#mk-b):not(#mk-c),
+  .mk-editor-janela .cadastro-b1 form.b1.grid:not(#mk-padrao):not(#mk-b):not(#mk-c),
+  .mk-editor-janela.cadastro-b1 .mg-b1-form-grid:not(#mk-padrao):not(#mk-b):not(#mk-c),
+  .mk-editor-janela .mg-b1-form-grid:not(#mk-padrao):not(#mk-b):not(#mk-c) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
