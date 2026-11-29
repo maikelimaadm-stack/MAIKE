@@ -226,6 +226,31 @@ export default function MapaCadastro() {
     setParametros(resto, { replace: true });
   }, [parametros, setParametros]);
 
+  // D-PROD-385: `?editarArea=<id>` (o "Editar forma" do editor no Mapa Geral) abre direto a forma daquele pasto e volta
+  // ao Mapa Geral ao salvar ou cancelar.
+  useEffect(() => {
+    const id = parametros.get("editarArea");
+    if (!id || !empresaSelecionadaId) return undefined;
+    let vivo = true;
+    mapaService.listarAreasAtivas(empresaSelecionadaId).then((lista) => {
+      if (!vivo) return;
+      const area = (lista || []).find((a) => String(a.id) === String(id));
+      const resto = new URLSearchParams(parametros);
+      resto.delete("editarArea");
+      setParametros(resto, { replace: true });
+      if (!area) return;
+      voltarAoMapaGeralRef.current = true;
+      setAbaAtiva(ABA_DO_TIPO.area);
+      setTipoDesenho("area");
+      setUsarGPS(false);
+      setItemEditando(area);
+      setModo("mapa");
+    }).catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [parametros, setParametros, empresaSelecionadaId]);
+
   const carregarAreas = useCallback(() => mapaService.listarAreasAtivas(empresaSelecionadaId), [empresaSelecionadaId]);
   const carregarLinhas = useCallback(() => mapaService.listarLinhasAtivas(empresaSelecionadaId), [empresaSelecionadaId]);
   const carregarPontos = useCallback(async () => {

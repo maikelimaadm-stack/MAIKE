@@ -74,6 +74,46 @@ function abrirJanelaParaOMapa(el) {
  *   localizacao?: { lat: number, lng: number, accuracy?: number | null } | null,
  * }} props `linhas` e `localizacao` (D-PROD-375): as linhas do Mapa Geral e o ponto azul com o círculo da precisão.
  */
+/** D-PROD-385: a cor do rascunho do editor no mapa (a mesma do desenho no cadastro, `COR_DESENHO`). */
+export const COR_DO_DESENHO = "#f5a01b";
+
+/** A imagem de um ponto do rascunho (bolinha branca, borda laranja; maior quando selecionado). */
+const imagensDoPonto = new Map();
+function imagemDoPontoDoDesenho(selecionado) {
+  const k = selecionado ? "sel" : "normal";
+  if (imagensDoPonto.has(k)) return imagensDoPonto.get(k);
+  if (typeof document === "undefined") return null;
+  const pr = Math.max(1, Math.min(4, Number(globalThis.devicePixelRatio) || 1));
+  const lado = selecionado ? 22 : 16;
+  const c = document.createElement("canvas");
+  c.width = Math.round(lado * pr);
+  c.height = Math.round(lado * pr);
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  ctx.scale(pr, pr);
+  ctx.beginPath();
+  ctx.arc(lado / 2, lado / 2, lado / 2 - (selecionado ? 3 : 2.5), 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.lineWidth = selecionado ? 4 : 3;
+  ctx.strokeStyle = COR_DO_DESENHO;
+  ctx.stroke();
+  const r = { url: c.toDataURL("image/png"), lado };
+  imagensDoPonto.set(k, r);
+  return r;
+}
+
+/** Os pontos do rascunho como marcadores (por cima de tudo, sem pegar o toque). @param {any[]} pontos @param {number} [selecionado] */
+export function marcadoresDoDesenho(pontos, selecionado) {
+  const lista = [];
+  (pontos || []).forEach((p, i) => {
+    const img = imagemDoPontoDoDesenho(i === selecionado);
+    if (!img) return;
+    lista.push({ id: `desenho-${i}`, lat: p.lat, lng: p.lng, url: img.url, w: img.lado, h: img.lado, z: 4000, semToque: true });
+  });
+  return lista;
+}
+
 /** D-PROD-384: a cor do fundo enquanto o mapa do app abre. */
 export const COR_MAPA_CARREGANDO = "#1f2937";
 
@@ -83,7 +123,7 @@ export function precisaEndireitar(e) {
   return Math.min(giro, 360 - giro) > 0.5 || Math.abs(Number(e?.tilt) || 0) > 0.5;
 }
 
-export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao }) {
+export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao, desenho = null }) {
   const elRef = useRef(/** @type {HTMLElement | null} */ (null));
   const mapaRef = useRef(/** @type {GoogleMap | null} */ (null));
   const idsRef = useRef(/** @type {string[]} */ ([]));
@@ -116,6 +156,8 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
   const circuloIdsRef = useRef(/** @type {string[]} */ ([]));
   const definirRef = useRef(/** @type {null | ((grupo: string, lista: any[]) => any)} */ (null));
   const linhaRef = useRef(onClickLinha);
+  // D-PROD-385: o rascunho do editor no mapa (linha, preenchimento e pontos), trocado inteiro a cada mudança
+  const desenhoIdsRef = useRef(/** @type {{ linhas: string[], areas: string[] }} */ ({ linhas: [], areas: [] }));
   linhaRef.current = onClickLinha;
   const [pronto, setPronto] = useState(false);
 
@@ -303,6 +345,8 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
                 definirMarcadores: (/** @type {string} */ g, /** @type {any[]} */ l) => alvoDosMarcadores.definir(g, l),
                 // D-PROD-379/384: nos marcadores do mapa nativo, o nome tem tamanho fixo e segue a tabela (regrasDosNomes.js)
                 nomesFixos: Boolean(nativos),
+                /** D-PROD-385: o ponto do mapa no meio da tela (a mira do editor), da última vez que o mapa parou. */
+                centro: () => (Number.isFinite(ultimaParada?.latitude) ? { lat: ultimaParada.latitude, lng: ultimaParada.longitude } : null),
                 /** "Localizar" (D-PROD-375): centraliza num ponto, no zoom do MapLibre. */
                 centrar: (/** @type {number} */ lat, /** @type {number} */ lng, /** @type {number} */ zoom) =>
                   mapa
@@ -464,6 +508,38 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
       superada = true;
     };
   }, [pronto, linhas]);
+
+  // D-PROD-385: o rascunho do editor no mapa — a linha que liga os pontos, o preenchimento da área (3 pontos ou mais) e
+  // os pontos como marcadores (bolinha branca de borda laranja). Na mesma fila dos polígonos: o novo entra, o velho sai.
+  const desenhoChave = desenho ? JSON.stringify(desenho) : "";
+  useEffect(() => {
+    const mapa = mapaRef.current;
+    if (!pronto || !mapa) return;
+    const d = desenhoChave ? JSON.parse(desenhoChave) : null;
+    const pontos = Array.isArray(d?.pontos) ? d.pontos.filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)) : [];
+    const escala = escalaDoMapaGoogle();
+    const ehArea = d?.tipo === "area";
+    const linhasNovas = pontos.length >= 2
+      ? [{ path: ehArea && pontos.length >= 3 ? [...pontos, pontos[0]] : pontos, strokeColor: COR_DO_DESENHO, strokeOpacity: 1, strokeWeight: 3 * escala, clickable: false, zIndex: 50, tag: "desenho" }]
+      : [];
+    const areasNovas = ehArea && pontos.length >= 3
+      ? [{ paths: pontos, fillColor: COR_DO_DESENHO, fillOpacity: 0.22, strokeWeight: 0, strokeColor: COR_DO_DESENHO, clickable: false, zIndex: 49, tag: "desenho" }]
+      : [];
+    void definirRef.current?.("desenho", marcadoresDoDesenho(pontos, d?.selecionado));
+    filaRef.current = filaRef.current.then(async () => {
+      if (mapaRef.current !== mapa) return;
+      try {
+        const velhos = desenhoIdsRef.current;
+        const linhasIds = linhasNovas.length && typeof mapa.addPolylines === "function" ? await mapa.addPolylines(/** @type {any} */ (linhasNovas)) : [];
+        const areasIds = areasNovas.length ? await mapa.addPolygons(/** @type {any} */ (areasNovas)) : [];
+        desenhoIdsRef.current = { linhas: (linhasIds || []).map(String), areas: (areasIds || []).map(String) };
+        if (velhos.linhas.length) await mapa.removePolylines(velhos.linhas);
+        if (velhos.areas.length) await mapa.removePolygons(velhos.areas);
+      } catch {
+        /* mapa fechado no meio */
+      }
+    });
+  }, [pronto, desenhoChave]);
 
   // minha localização (D-PROD-375): o ponto azul (marcador, por cima de tudo) e o círculo da precisão. O círculo novo
   // entra antes do velho sair (não pisca a cada leitura do GPS).

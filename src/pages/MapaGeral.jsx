@@ -72,6 +72,7 @@ const DetalhesBebedouro = componenteSobDemanda(() => import("../components/bebed
 const TarefasMapaPanel = componenteSobDemanda(() => import("../components/mapa/TarefasMapaPanel"));
 const DetalhesTarefaMapa = componenteSobDemanda(() => import("../components/mapa/DetalhesTarefaMapa"));
 const MapaInsights = componenteSobDemanda(() => import("../components/mapa/MapaInsights"));
+const EditorNoMapa = componenteSobDemanda(() => import("@/components/mapa/EditorNoMapa.jsx"));
 /** Linhas escondidas no mapa do Google (D-PROD-375): a mesma lista vazia a cada render, sem refazer as linhas. */
 const SEM_LINHAS = Object.freeze([]);
 
@@ -295,6 +296,10 @@ export default function MapaGeral({ ativo = true } = {}) {
   const podeCadastrarPonto = acessoTotalTelas || canPerformAction(permissaoAtual, 'pec-mapa-cadastro', 'mapa', 'novo');
   // D-PROD-364: a régua aberta ('linha' = distância, 'area' = área) ou fechada.
   const [medindo, setMedindo] = useState(/** @type {'linha'|'area'|null} */ (null));
+  // D-PROD-385: o editor no próprio mapa do Google (cadastro sem trocar de tela), o pasto tocado nele e o rascunho
+  const [editorAberto, setEditorAberto] = useState(false);
+  const [areaNoEditor, setAreaNoEditor] = useState(/** @type {any} */ (null));
+  const [desenhoNoEditor, setDesenhoNoEditor] = useState(/** @type {any} */ (null));
 
   const podeUsarTarefasMapa = useMemo(() => {
     if (acessoTotalTelas) return mapaGeralPermissions.visualizar_tarefas;
@@ -1082,9 +1087,16 @@ export default function MapaGeral({ ativo = true } = {}) {
     });
   }, [rascunhoTarefa, abrirLancamentoTarefa]);
 
+  const editorAbertoRef = useRef(false);
+  editorAbertoRef.current = editorAberto;
   const handleClickArea = useCallback((area, coords) => {
     // D-PROD-94a: qualquer área (com ou sem lote) abre detalhes com o Histórico
     // da Área; seleção de local de tarefa e toque longo têm precedência.
+    // D-PROD-385: no editor do mapa, o toque no pasto abre as ações dele (editar forma, detalhes, excluir)
+    if (editorAbertoRef.current) {
+      setAreaNoEditor(area);
+      return;
+    }
     const acao = acaoDoCliqueNaArea({
       area,
       selecionandoLocalTarefa,
@@ -1282,6 +1294,12 @@ export default function MapaGeral({ ativo = true } = {}) {
       },
     });
   }, [localizarNoMapa]);
+  // D-PROD-385: o botão de localização do editor no mapa usa o mesmo "Minha localização" do Mapa Geral
+  useEffect(() => {
+    const ouvir = () => handleLocate();
+    window.addEventListener('maike:localizar', ouvir);
+    return () => window.removeEventListener('maike:localizar', ouvir);
+  }, [handleLocate]);
 
   const handleRequestSelectTaskLocation = useCallback((draft) => {
     if (!podeUsarTarefasMapa) return;
@@ -1534,7 +1552,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const totalAlertas = lotesFiltrados.filter((l) => l.alertas.length > 0).length;
 
   return (
-    <div className="mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-white" translate="no">
+    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-white${editorAberto && mapaGoogle ? ' mk-mapa--editando' : ''}`} translate="no">
         {/* Controles Mobile */}
         <MapaControlesMobile
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
@@ -1563,7 +1581,13 @@ export default function MapaGeral({ ativo = true } = {}) {
               <Ruler size={22} aria-hidden />
             </button>
             {focoAtivo === 'pastos' && podeCadastrarPonto ?
-            <NovoCadastroMapaBotao onEscolher={(tipo) => navigate(`${createPageUrl('MapaCadastro')}?novo=${tipo}`)} /> :
+            (mapaGoogle ?
+              // D-PROD-385: no mapa do Google, o "+" abre o editor no próprio mapa (sem trocar de tela)
+              <button type="button" className="mk-mapa-novo-ponto" aria-label="Editar o mapa" title="Adicionar e editar pastos, pontos e linhas" data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
+                onClick={() => setEditorAberto(true)}>
+                <Plus size={30} strokeWidth={2.6} aria-hidden />
+              </button> :
+              <NovoCadastroMapaBotao onEscolher={(tipo) => navigate(`${createPageUrl('MapaCadastro')}?novo=${tipo}`)} />) :
             null}
           </>}
           onOpenFiltros={() => {if (!mapaGeralPermissions.visualizar_filtros_camadas) return;setShowFiltros(true);}}
@@ -1600,8 +1624,21 @@ export default function MapaGeral({ ativo = true } = {}) {
           onMapa={setMapaGoogleWeb}
           linhas={mapaGeralPermissions.visualizar_linhas && showLinhas ? linhas : SEM_LINHAS}
           onClickLinha={mostrarLinhaNoGoogle}
-          localizacao={mapaGeralPermissions.visualizar_localizacao && showUserLocation ? userLocation : null} /> :
+          localizacao={mapaGeralPermissions.visualizar_localizacao && showUserLocation ? userLocation : null}
+          desenho={editorAberto ? desenhoNoEditor : null} /> :
         <div ref={mapRef} data-testid="mapa-geral-maplibre" style={{ height: '100%', width: '100%', backgroundColor: 'var(--mk-sup-fundo)', touchAction: 'none', isolation: 'isolate', visibility: aguardandoEnquadrar ? 'hidden' : 'visible' }} />
+        }
+
+        {editorAberto && mapaGoogle &&
+        <Suspense fallback={null}>
+            <EditorNoMapa
+              mapa={mapaGoogleWeb}
+              onFechar={() => { setEditorAberto(false); setAreaNoEditor(null); setDesenhoNoEditor(null); }}
+              onDesenho={setDesenhoNoEditor}
+              areaTocada={areaNoEditor}
+              onLimparAreaTocada={() => setAreaNoEditor(null)}
+              onEditarForma={(area) => navigate(`${createPageUrl('MapaCadastro')}?editarArea=${encodeURIComponent(area.id)}`)} />
+          </Suspense>
         }
 
         <BasemapAtribuicao atribuicao={basemap.atribuicao} status={basemap.status} mensagem={basemap.mensagem} onRetry={basemap.retry} />

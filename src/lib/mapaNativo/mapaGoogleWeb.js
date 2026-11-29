@@ -296,6 +296,11 @@ export async function criarMapaGoogleWeb({ element, config }) {
       // D-PROD-384: no site o marcador escondido não entra (aqui pôr e tirar é barato; no app ele fica guardado)
       camada.definir(grupo, lista.filter((m) => !m.oculto));
     },
+    /** D-PROD-385: o ponto do mapa no meio da tela (a mira do editor). */
+    centro() {
+      const c = mapa.getCenter?.();
+      return c ? { lat: c.lat(), lng: c.lng() } : null;
+    },
     /** D-PROD-384: os nomes dos pastos no site seguem a mesma tabela do app (tamanho fixo, letra com sombra). */
     nomesFixos: true,
     async destroy() {

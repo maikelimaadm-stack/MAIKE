@@ -7,6 +7,7 @@ import "../../../src/index.css";
 import MapaDesenho from "@/components/mapa/MapaDesenho";
 import CapturaGPSPoligono from "@/components/mapa/CapturaGPSPoligono";
 import MapaGeral from "@/pages/MapaGeral";
+import EditorNoMapa from "@/components/mapa/EditorNoMapa";
 import HistoricoMovimentacoes from "@/components/lotes/HistoricoMovimentacoes";
 import { AREAS } from "./dados.js";
 import { lerAreasSalvas } from "./stubs/mapaService.js";
@@ -31,6 +32,8 @@ function App() {
   // D-PROD-123 (H2): histórico por ocorrência, larguras 390/412/768/1440.
   if (cena === "historico") return <div style={{ padding: 8 }}><HistoricoMovimentacoes lotes={[{ id: "l1", nome: "Lote A", area_atual_id: "a1" }]} areaId="a1" /></div>;
   if (cena === "geral") return <div style={{ height: "100vh" }}><MapaGeral /></div>;
+  // D-PROD-385: o editor no mapa por cima do Mapa Geral (a mira lê o centro do mapa do harness).
+  if (cena === "editor") return <EditorHarness />;
   // D-PROD-363: captura por GPS (gravar caminhando), com a posição dada pelo Playwright.
   if (cena === "captura") return <CapturaGPSPoligono tipo="area" onSalvar={(p) => { window.__E2E__.capturados = p; setFechado("salvo"); }} onCancelar={() => setFechado("cancelado")} />;
   if (fechado) return <div data-testid="harness-listagem">listagem ({fechado})</div>;
@@ -43,6 +46,21 @@ function App() {
       onSalvar={() => { window.__E2E__.salvos += 1; setFechado("salvo"); }}
       onCancelar={() => { window.__E2E__.cancelados += 1; setFechado("cancelado"); }}
     />
+  );
+}
+function EditorHarness() {
+  const [area, setArea] = React.useState(null);
+  const [desenho, setDesenho] = React.useState(null);
+  window.__E2E__.desenho = desenho;
+  window.__E2E__.tocarArea = () => setArea(AREAS[0]);
+  const mapa = { centro: () => { const m = (window.__E2E_MAPS__ || []).at(-1); const c = m?.getCenter?.(); return c ? { lat: c.lat, lng: c.lng } : null; } };
+  return (
+    <div className="mk-mapa--editando" style={{ height: "100vh", position: "relative" }}>
+      <MapaGeral />
+      <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        <EditorNoMapa mapa={mapa} onFechar={() => {}} onDesenho={setDesenho} areaTocada={area} onLimparAreaTocada={() => setArea(null)} />
+      </div>
+    </div>
   );
 }
 createRoot(document.getElementById("root")).render(<MemoryRouter><QueryClientProvider client={qc}><App /><Toaster /></QueryClientProvider></MemoryRouter>);
