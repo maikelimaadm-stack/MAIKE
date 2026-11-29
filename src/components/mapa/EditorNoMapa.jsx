@@ -402,7 +402,8 @@ export default function EditorNoMapa({
     const tipo = forma ? forma.tipo : modo?.tipo;
     if (!tipo || tipo === "ponto" || pontos.length < 2) return null;
     const lista = [];
-    if (tipo === "area" || (tipo === "medir" && pontos.length >= 3)) {
+    // a régua mede só distância (metros); hectares só no desenho de área
+    if (tipo === "area") {
       const ha = pontos.length >= 3 ? areaHectares(pontos) : 0;
       lista.push({ rotulo: "Área", valor: `${ha.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha` });
     }
