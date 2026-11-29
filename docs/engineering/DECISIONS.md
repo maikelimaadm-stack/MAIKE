@@ -11325,7 +11325,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - `estoqueEntradas.test.mjs`: a linha do kardex traz a origem e o id da entrada.
 - **Limite conhecido:** num produto com estoque fora de KG ou L (por exemplo LT), a tela do movimento ainda escreve "kg" no rótulo da quantidade. O que é gravado está certo. Isso é a UE-2 (D-PROD-371), pausada pelo proprietário.
 
-## D-PROD-384 — Mapa do Google: nomes dos pastos por tabela, ícone e nome presos ao ponto, pastos translúcidos
+## D-PROD-384 — Mapa do Google: nomes dos pastos por tabela, ícone e nome presos ao ponto, mapa do app reto
 
 **Data:** 2026-11-29 · **Origem:** o proprietário, testando no celular pelo canal de teste (D-PROD-381): os nomes e as letras ficavam fora dos pastos e pareciam bugados, e cada ajuste pedia mais código de correção. Pedido: um modelo simples, com menos código e menos correção, e o mapa sem precisar de APK novo para cada ajuste.
 
@@ -11338,12 +11338,11 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **As siglas, todas juntas**, a partir do zoom 13 (15 em fazenda com mais de 450 pastos), no pasto que ainda não mostra o nome inteiro. A sigla vai sem os hectares.
   - **A letra:** branca, negrito, sombra preta (2 px, 2 px, 4 px); nome 12 px, linha de baixo 10 px; do zoom 17 em diante cresce em degraus até 19/12. Nome com mais de 23 letras é cortado em 20 + "...". Hectares: nada até 0,5 ha, uma casa até 10, inteiro acima. A linha de baixo é a extra do modo de cor (lotação, situação) quando ligada.
   - **Posição:** o ponto do pasto continua o de dentro (D-PROD-127). No app, a ponta do ícone do lote fica **sempre** no ponto (não pula quando o nome aparece ou some) e, com lote, a letra começa 1 px abaixo da ponta (`NOME_ABAIXO_DA_PONTA_PX`, descontada a margem da sombra); sem lote, o nome fica centrado no ponto. Cocho, ponto e tarefa são selos presos pelo meio e já ficavam no ponto.
-  - **Pastos** no estilo padrão ("cheio") do Google: preenchimento a 38% e borda da cor do próprio pasto (`OPACIDADE_PASTO_GOOGLE`). "Suave" e "Contorno" seguem como eram. O MapLibre não muda.
   - **Mapa do app** sempre com o norte para cima e reto: parou girado ou inclinado, volta (`precisaEndireitar` + `setCamera`), sem remendo nativo. Fundo escuro (`#1f2937`) por cima do mapa enquanto ele abre.
   - **Site (mapa do Google):** a mesma tabela (`nomesFixos: true`); lá o marcador escondido simplesmente não entra.
 - **Sai:** os nomes no chão do mapa (`nomesNoChao.js` e o remendo nativo `maikeChao`), a conta de "quanto cabe", "a mesma letra para todos", "todos juntos" e o desvio dos ícones (`nomesFixosNaCamera`).
-- **Testado e descartado:** os lotes perto um do outro viravam uma bolinha com o total de cabeças; o proprietário não gostou no celular e o commit foi revertido.
+- **Testado e descartado:** os lotes perto um do outro viravam uma bolinha com o total de cabeças (revertido); e o estilo "Cheio" dos pastos a 38% com a borda da cor (voltou a 78% com a borda branca: o proprietário já escolhe entre Suave, Cheio e Contorno).
 - **Fica:** os remendos nativos que já funcionam (marcadores juntos, mostrar e esconder, ícone nítido), agora marcados D-PROD-384. Sem o APK novo, o app oficial funciona igual pelo caminho de antes (troca refazendo o marcador, um pouco menos liso).
-- **Testes:** `mapaGoogleNomesPorTabelaD384.test.jsx` (tabela, imagem, hook no app, posição com lote, mapa reto, fundo escuro, site, remendo nítido); `mapaGoogleNativoD366` (pastos translúcidos com a borda da cor).
+- **Testes:** `mapaGoogleNomesPorTabelaD384.test.jsx` (tabela, imagem, hook no app, posição com lote, mapa reto, fundo escuro, site, remendo nítido); `mapaGoogleNativoD366` (os estilos dos pastos como eram).
 
 <!-- Próxima decisão: D-PROD-385 -->

@@ -1,4 +1,4 @@
-# MAIKE — Mapa do Google: nomes por tabela, ícone e nome presos ao ponto, pastos translúcidos (D-PROD-384)
+# MAIKE — Mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto (D-PROD-384)
 
 **Data:** 2026-11-29 · **Decisão:** [D-PROD-384](./DECISIONS.md) · **Branch:** `claude/kind-knuth-tztu1v` · **Migration:** nenhuma
 
@@ -19,14 +19,13 @@ O proprietário testou o mapa do Google no celular pelo canal de teste (D-PROD-3
 | `src/lib/mapaNativo/imagemDoNome.js` (novo) | a imagem do nome: branca, negrito, sombra preta; nome 12 px e linha de baixo 10 px; margem igual dos quatro lados para a sombra |
 | `useMarcadoresGoogle.js` | no mapa com `nomesFixos` (app e site no Google), os nomes saem da tabela, revistos só com o mapa parado (250 ms) e só se mudou; nome e sigla de cada pasto ficam no mapa (o que não vale agora, escondido). No app, a ponta do lote sempre no ponto e o nome logo abaixo |
 | `MapaGoogleNativo.jsx` | sem os nomes no chão; o mapa volta ao norte e à vista reta quando para girado ou inclinado; fundo escuro enquanto abre |
-| `mapaGoogleNativo.js` | estilo padrão dos pastos: 38% e borda da cor do pasto |
 | `mapaGoogleWeb.js` | o site usa a mesma tabela; o marcador escondido não entra |
 | `nomesGoogle.js` | sai a parte dos nomes de tamanho fixo com desvio (`nomesFixosNaCamera`) |
 | `nomesNoChao.js` | removido |
 | `scripts/app/remendar-google-maps.mjs` | sai o remendo dos nomes no chão (`maikeChao`); os outros passam a D-PROD-384 |
 | `SeloDeTeste.jsx` | "· tabela" quando os nomes estão no modelo novo |
 
-Testado e descartado: os lotes perto um do outro virando uma bolinha com o total de cabeças. O proprietário não gostou no celular e o commit foi revertido.
+Testado e descartado: os lotes perto um do outro virando uma bolinha com o total de cabeças (revertido) e o estilo "Cheio" a 38% com a borda da cor (voltou a 78% com a borda branca; o proprietário já escolhe entre Suave, Cheio e Contorno).
 
 ## 4. Testes
 
@@ -36,7 +35,6 @@ Testado e descartado: os lotes perto um do outro virando uma bolinha com o total
   - a posição com lote (ponta no ponto, letra 1 px abaixo);
   - o mapa reto, o fundo escuro e o site;
   - o remendo do ícone nítido.
-- `mapaGoogleNativoD366.test.jsx`: pastos a 38% com a borda da cor.
 - Saem `mapaGoogleNomesFixosD382` e `mapaGoogleNomesNoChaoD382`, que testavam o modelo antigo. O que ainda valia deles (câmera ao abrir, remendo nítido, site) foi para o arquivo novo.
 - Os testes do mapa (36 arquivos) e `npm run verify:all` antes do PR.
 

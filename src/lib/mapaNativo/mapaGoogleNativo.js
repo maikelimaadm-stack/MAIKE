@@ -18,7 +18,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { getGoogleMapsApiKey } from "@/config/runtimeConfig";
 
 import { parseVertices } from "@/lib/geografia/coords.js";
-import { COR_LINHA_AREA, corExibidaNoMapa } from "@/lib/maplibre/estiloAreas.js";
+import { COR_LINHA_AREA, OPACIDADE_FILL_AREA, corExibidaNoMapa } from "@/lib/maplibre/estiloAreas.js";
 import { corDaAreaNoMapaGeral } from "@/lib/maplibre/mapaGeralRender.js";
 
 /** Nome com que o plugin `@capacitor/google-maps` se registra. */
@@ -102,9 +102,6 @@ export function tipoDoMapaGoogle(tipo) {
   return tipo === "satellite" ? "Satellite" : "Normal";
 }
 
-/** D-PROD-384: o preenchimento do pasto no estilo padrão ("cheio") do mapa do Google. */
-export const OPACIDADE_PASTO_GOOGLE = 0.38;
-
 /**
  * Preenchimento e contorno de cada estilo de pasto (Cheio, Suave, Contorno), os mesmos do MapLibre
  * (`paintEstiloPasto`): Cheio 78%, Suave 40%, Contorno 8% com a divisa na cor da área.
@@ -114,8 +111,7 @@ export const OPACIDADE_PASTO_GOOGLE = 0.38;
 export function estiloDoPoligono(estilo, cor) {
   if (estilo === "contorno") return { fillOpacity: 0.08, strokeColor: cor, strokeWeight: 2 };
   if (estilo === "suave") return { fillOpacity: 0.4, strokeColor: COR_LINHA_AREA, strokeWeight: 1 };
-  // D-PROD-384: o pasto translúcido (o satélite aparece por baixo) e a borda da cor do próprio pasto
-  return { fillOpacity: OPACIDADE_PASTO_GOOGLE, strokeColor: cor, strokeWeight: 1 };
+  return { fillOpacity: OPACIDADE_FILL_AREA, strokeColor: COR_LINHA_AREA, strokeWeight: 1 };
 }
 
 /**

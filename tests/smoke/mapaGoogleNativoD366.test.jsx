@@ -120,7 +120,7 @@ describe("G366-1 — polígonos das áreas", () => {
     const A2_COM_COR = { ...A2, coordenadas: { ...A2.coordenadas, cor: "#abc" } };
     const p = poligonosDasAreas([A1, A2, SEM_CONTORNO, A2_COM_COR], cor, "cheio");
     expect(p.map((x) => x.tag)).toEqual(["a1", "a2", "a2"]);
-    expect(p[0]).toMatchObject({ fillColor: corExibidaNoMapa("#22c55e"), fillOpacity: 0.38, strokeColor: corExibidaNoMapa("#22c55e"), strokeWeight: 1, clickable: true });
+    expect(p[0]).toMatchObject({ fillColor: corExibidaNoMapa("#22c55e"), fillOpacity: 0.78, strokeColor: "#ffffff", strokeWeight: 1, clickable: true });
     // modo padrão (coloração sem cor): a cor salva, ou o azul de reserva do Mapa Geral — não o cinza
     expect(p[1].fillColor).toBe(corExibidaNoMapa("#61aad9"));
     expect(p[2].fillColor).toMatch(/^#[0-9a-f]{6}$/);
@@ -144,8 +144,7 @@ describe("G366-1 — polígonos das áreas", () => {
   it("Suave 40%, Contorno 8% com a divisa na cor da área (os mesmos do MapLibre)", () => {
     expect(estiloDoPoligono("suave", "#123456")).toEqual({ fillOpacity: 0.4, strokeColor: "#ffffff", strokeWeight: 1 });
     expect(estiloDoPoligono("contorno", "#123456")).toEqual({ fillOpacity: 0.08, strokeColor: "#123456", strokeWeight: 2 });
-    // D-PROD-384: o padrão translúcido (38%), com a borda da cor do próprio pasto
-    expect(estiloDoPoligono(undefined, "#123456")).toEqual({ fillOpacity: 0.38, strokeColor: "#123456", strokeWeight: 1 });
+    expect(estiloDoPoligono(undefined, "#123456").fillOpacity).toBe(0.78);
   });
 });
 
