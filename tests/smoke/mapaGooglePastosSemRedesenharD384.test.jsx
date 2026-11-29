@@ -1,5 +1,5 @@
 /**
- * D-PROD-382 (canal de teste) — os pastos e as linhas do mapa do Google não são redesenhados ao abrir o mapa, trocar um
+ * D-PROD-384 (canal de teste) — os pastos e as linhas do mapa do Google não são redesenhados ao abrir o mapa, trocar um
  * filtro ou chegar um dado novo: só o que mudou sai e entra, e o novo entra ANTES do velho sair (nada pisca).
  *
  *  G382-3. `planejarPoligonos`: o que não mudou fica; o que mudou de cor/contorno troca; o que saiu do filtro sai;

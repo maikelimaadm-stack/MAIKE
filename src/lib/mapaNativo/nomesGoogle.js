@@ -30,7 +30,7 @@ export const NIVEIS = ["tudo", "nome", "sigla"];
  *   caixa: { oeste: number, sul: number, leste: number, norte: number } | null,
  *   niveis: Record<NivelNome, { linhas: any[], chave: string, medida: { w: number, h: number } }>,
  *   detalhe: { linhas: any[], chave: string, medida: { w: number, h: number } },
- * }} NomeDoPasto `detalhe` (D-PROD-382): só as linhas abaixo do nome (hectares e a extra), para o app mostrar e tirar
+ * }} NomeDoPasto `detalhe` (D-PROD-384): só as linhas abaixo do nome (hectares e a extra), para o app mostrar e tirar
  *   os hectares sem refazer o nome
  */
 

@@ -1,5 +1,5 @@
 /**
- * D-PROD-382 — o APK de teste roda mesmo o pacote de teste:
+ * D-PROD-384 — o APK de teste roda mesmo o pacote de teste:
  *
  *  CT382-1. O workflow `app-teste` dá ao APK de teste um número de versão próprio (o do oficial + 1, nome "-teste"),
  *           ANTES do build do Android. Com o mesmo número do oficial, o atualizador não percebe a troca de APK e segue

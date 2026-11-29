@@ -71,7 +71,7 @@ export async function imagemComAncora(url, w, h, ax, ay) {
   return pronta ? { url: pronta, w: L, h: A, ax: ax - esquerda, ay: ay - topo } : null;
 }
 
-/** D-PROD-382: os grupos pedidos dentro deste tempo (ms) vão para o mapa juntos (os ícones não aparecem um por um). */
+/** D-PROD-384: os grupos pedidos dentro deste tempo (ms) vão para o mapa juntos (os ícones não aparecem um por um). */
 export const MS_JUNTAR_GRUPOS = 24;
 
 /**
@@ -89,18 +89,18 @@ export function geometriaNoZoom(m, zoom) {
   return { w, h, ax, ay };
 }
 
-/** D-PROD-382: a passagem (ms) de quem aparece e some no mapa. */
+/** D-PROD-384: a passagem (ms) de quem aparece e some no mapa. */
 export const MS_PASSAGEM = 110;
-/** D-PROD-382: quantos marcadores escondidos ficam guardados no mapa para voltar sem refazer. */
+/** D-PROD-384: quantos marcadores escondidos ficam guardados no mapa para voltar sem refazer. */
 export const LIMITE_GUARDADOS = 1500;
-/** D-PROD-382: depois de uma troca, a espera (ms) para pôr no mapa, escondidos, os outros níveis dos nomes. */
+/** D-PROD-384: depois de uma troca, a espera (ms) para pôr no mapa, escondidos, os outros níveis dos nomes. */
 export const MS_AQUECER = 350;
 
 /**
  * A camada de marcadores nativos sobre um mapa do plugin (`GoogleMap`).
  * @param {{ addMarkers: (m: any[]) => Promise<string[]>, removeMarkers: (ids: string[]) => Promise<void> }} mapa
  * @param {{ mostrar?: (mostrar: string[], esconder: string[], ms: number) => Promise<any> }} [opcoes] `mostrar`: o
- *   método nativo que mostra e esconde marcadores que já estão no mapa (APK com o remendo D-PROD-382)
+ *   método nativo que mostra e esconde marcadores que já estão no mapa (APK com o remendo D-PROD-384)
  */
 export function criarMarcadoresNativos(mapa, { mostrar } = {}) {
   /** @type {Map<string, { m: Marcador, idNativo: string | null, assinatura: string, visivel: boolean, naLista: boolean }>} */
@@ -139,7 +139,7 @@ export function criarMarcadoresNativos(mapa, { mostrar } = {}) {
     };
   };
 
-  /** D-PROD-382: os grupos pedidos em seguida (lotes, cochos, pontos, tarefas, nomes) esperando a próxima troca */
+  /** D-PROD-384: os grupos pedidos em seguida (lotes, cochos, pontos, tarefas, nomes) esperando a próxima troca */
   /** @type {Map<string, Marcador[]>} */
   const pendentes = new Map();
   /** @type {Promise<void> | null} */
@@ -155,7 +155,7 @@ export function criarMarcadoresNativos(mapa, { mostrar } = {}) {
   };
 
   /**
-   * Uma troca no mapa (D-PROD-382). Todos os grupos do lote vão numa chamada só ao mapa: os ícones aparecem juntos.
+   * Uma troca no mapa (D-PROD-384). Todos os grupos do lote vão numa chamada só ao mapa: os ícones aparecem juntos.
    *
    * Com o APK que sabe mostrar e esconder (`liso`): nada que já está no mapa é refeito. O marcador que sai da lista ou
    * fica `oculto` é só ESCONDIDO (e guardado); o que volta é só MOSTRADO; os novos entram escondidos e aparecem na
@@ -389,7 +389,7 @@ export function criarMarcadoresNativos(mapa, { mostrar } = {}) {
 
   return {
     definir,
-    /** O APK sabe mostrar e esconder (D-PROD-382)? @type {Promise<boolean>} */
+    /** O APK sabe mostrar e esconder (D-PROD-384)? @type {Promise<boolean>} */
     liso: suporte,
     /** O toque num marcador nativo: devolve o marcador (o clique é de quem chama). @param {string} idNativo */
     marcadorDoToque(idNativo) {

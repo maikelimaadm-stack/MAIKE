@@ -6,7 +6,7 @@ import { canalDoApp } from "@/lib/app/canalDoApp";
  * D-PROD-381 — o selo "TESTE" no canto da tela do APK de teste: quem usa sabe que está na versão de teste (as
  * atualizações dele vêm do canal de teste, não do oficial). No app oficial e no site, nada.
  *
- * D-PROD-382: o selo mostra também o número da atualização de teste que está rodando ("TESTE 3"), para conferir no
+ * D-PROD-384: o selo mostra também o número da atualização de teste que está rodando ("TESTE 3"), para conferir no
  * celular que a última chegou.
  */
 export const numeroDoTeste = (versao) => {

@@ -27,7 +27,7 @@ import { avisarFalhaPonto } from "@/lib/maplibre/pontosNoMapa.js";
  * Ordem dos marcadores (maior por cima), a mesma das camadas do MapLibre e dos z-index de antes:
  * cocho 500 < ponto 800 < lote 1000 (com alerta por cima) < identificador < tarefa 2500 < tarefa Urgente 3000.
  */
-/** O nome do pasto fica POR BAIXO dos ícones (D-PROD-382: no site, a letra cobria lote, cocho e ponto). */
+/** O nome do pasto fica POR BAIXO dos ícones (D-PROD-384: no site, a letra cobria lote, cocho e ponto). */
 export const ORDEM_GOOGLE = Object.freeze({ supl: 500, pontos: 800, lote: 1000, loteComAlerta: 1001, ident: 1002, tarefa: 2500, urgente: 3000, nome: 100 });
 /**
  * App (D-PROD-384): com lote, onde fica o topo da IMAGEM do nome em relação à ponta do ícone (px). A imagem tem em cima
@@ -41,7 +41,7 @@ export const MS_NIVEL_NO_MOVIMENTO = 120;
 const urls = new Map();
 /** Quanto um grupo de pontos espera as figuras antes de sair com a reserva no que faltar (ms), como no MapLibre. */
 export const MS_ESPERA_IMAGENS = 250;
-/** No app (marcadores do mapa nativo), a espera pela figura antes de pôr a reserva (D-PROD-382). */
+/** No app (marcadores do mapa nativo), a espera pela figura antes de pôr a reserva (D-PROD-384). */
 export const MS_ESPERA_IMAGENS_APP = 1500;
 /** Passou disso, o cache de URLs recomeça (as imagens em uso são refeitas na próxima publicação). */
 const MAX_URLS = 600;
@@ -237,7 +237,7 @@ export default function useMarcadoresGoogle(mapa) {
         aplicar();
         return Promise.resolve();
       }
-      // no app (D-PROD-382) espera mais a figura certa: o ícone entra uma vez, sem a troca reserva → figura
+      // no app (D-PROD-384) espera mais a figura certa: o ícone entra uma vez, sem a troca reserva → figura
       const prazo = () => new Promise((r) => setTimeout(r, nomesFixos ? MS_ESPERA_IMAGENS_APP : MS_ESPERA_IMAGENS));
       return (esperaReservas || Promise.resolve())
         .then(() => (esperaImagens && reservas.length ? Promise.race([esperaImagens, prazo()]) : esperaImagens))

@@ -254,6 +254,22 @@ describe("T3 — o hook no app", () => {
 });
 
 describe("T4 — o site, o componente e os remendos", () => {
+  it("o mapa do app volta ao norte e à vista reta quando para girado ou inclinado (sem APK novo)", async () => {
+    const { precisaEndireitar } = await import("@/components/mapa/MapaGoogleNativo.jsx");
+    expect(precisaEndireitar({ bearing: 0, tilt: 0 })).toBe(false);
+    expect(precisaEndireitar({ bearing: 359.8, tilt: 0.2 })).toBe(false);
+    expect(precisaEndireitar({ bearing: 30, tilt: 0 })).toBe(true);
+    expect(precisaEndireitar({ bearing: 0, tilt: 45 })).toBe(true);
+    const fonte = readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8");
+    expect(fonte).toContain("mapa.setCamera({ bearing: 0, angle: 0, animate: true })");
+  });
+
+  it("o fundo escuro cobre o mapa enquanto ele abre e some quando fica pronto", () => {
+    const fonte = readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8");
+    expect(fonte).toContain('data-testid="mapa-google-carregando"');
+    expect(fonte).toContain("opacity: pronto ? 0 : 1");
+  });
+
   it("no site (sem `nomesFixos`): como antes, o tamanho segue o zoom (`escala`)", async () => {
     const definirMarcadores = vi.fn();
     const { result } = renderHook(() => useMarcadoresGoogle({ definirMarcadores }));
@@ -261,6 +277,12 @@ describe("T4 — o site, o componente e os remendos", () => {
     const lista = visiveis(definirMarcadores);
     expect(lista.map((m) => m.id).sort()).toEqual(["a", "b"]);
     expect(typeof lista[0].escala).toBe("function");
+  });
+
+  it("o mapa do Google do site usa a mesma tabela e não põe os marcadores escondidos", () => {
+    const fonte = readFileSync("src/lib/mapaNativo/mapaGoogleWeb.js", "utf8");
+    expect(fonte).toContain("nomesFixos: true,");
+    expect(fonte).toContain("camada.definir(grupo, lista.filter((m) => !m.oculto));");
   });
 
   it("o componente não desenha mais nomes no chão do mapa", () => {

@@ -74,11 +74,20 @@ function abrirJanelaParaOMapa(el) {
  *   localizacao?: { lat: number, lng: number, accuracy?: number | null } | null,
  * }} props `linhas` e `localizacao` (D-PROD-375): as linhas do Mapa Geral e o ponto azul com o círculo da precisão.
  */
+/** D-PROD-384: a cor do fundo enquanto o mapa do app abre. */
+export const COR_MAPA_CARREGANDO = "#1f2937";
+
+/** D-PROD-384: a câmera parou girada ou inclinada (mais do que um resto de arredondamento)? @param {any} e */
+export function precisaEndireitar(e) {
+  const giro = Math.abs(Number(e?.bearing) || 0);
+  return Math.min(giro, 360 - giro) > 0.5 || Math.abs(Number(e?.tilt) || 0) > 0.5;
+}
+
 export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao }) {
   const elRef = useRef(/** @type {HTMLElement | null} */ (null));
   const mapaRef = useRef(/** @type {GoogleMap | null} */ (null));
   const idsRef = useRef(/** @type {string[]} */ ([]));
-  /** D-PROD-382: o que está no mapa, chave do polígono → id nativo (para trocar só o que mudou) */
+  /** D-PROD-384: o que está no mapa, chave do polígono → id nativo (para trocar só o que mudou) */
   const poligonosNoMapaRef = useRef(/** @type {Map<string, string>} */ (new Map()));
   const linhasNoMapaRef = useRef(/** @type {Map<string, string>} */ (new Map()));
   // as trocas de polígonos rodam uma de cada vez: a seguinte sempre tira o que a anterior pôs
@@ -171,7 +180,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
         }
         camadaNativaRef.current = camadaNativa;
         const nativos = nativo && !camadaNativa && apk >= APK_MARCADORES_NATIVOS ? criarMarcadoresNativos(mapa, {
-              // D-PROD-382: mostrar e esconder o que já está no mapa (o APK anterior não tem o método: recusa)
+              // D-PROD-384: mostrar e esconder o que já está no mapa (o APK anterior não tem o método: recusa)
               mostrar: async (entram, saem, ms) => /** @type {any} */ (pluginDoMapaGoogle()).maikeMostrar({ id: mapa.id, mostrar: entram, esconder: saem, ms }),
             })
           : null;
@@ -184,7 +193,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
         /** @type {ReturnType<typeof projetarNaCamera>} */
         let projecao = null;
         let recebeMovimento = false;
-        // D-PROD-382: a câmera em que o mapa abriu. Quem começa a ouvir a câmera a recebe na hora: os nomes dos pastos
+        // D-PROD-384: a câmera em que o mapa abriu. Quem começa a ouvir a câmera a recebe na hora: os nomes dos pastos
         // aparecem ao abrir o mapa, sem esperar o primeiro toque (o mapa só avisa a câmera quando para de mexer).
         /** @type {any} */
         let ultimaParada = { latitude: config.center.lat, longitude: config.center.lng, zoom: config.zoom, bearing: 0 };
@@ -221,7 +230,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
           if (!ultimaCamera) return;
           mostrarNaCamera(ultimaCamera);
           // com os ícones no mapa nativo, os nomes são revistos no meio do gesto só com o APK que mostra e esconde
-          // (D-PROD-382: a troca é leve); no APK anterior, só quando o mapa para
+          // (D-PROD-384: a troca é leve); no APK anterior, só quando o mapa para
           if (camada || aoVivo) avisarCamera(ultimaCamera, false);
         };
         if (nativo) {
@@ -230,8 +239,8 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
             if (camadaEl && camada && !recebeMovimento) camadaEl.style.visibility = "hidden";
           });
           // a câmera a cada quadro serve aos ícones por cima do mapa (APK antigo) e, com o APK que mostra e esconde
-          // (D-PROD-382), aos nomes: eles se ajustam enquanto o mapa mexe. Os marcadores do mapa andam sozinhos.
-          // desligado (D-PROD-382, teste no celular): rever os nomes no meio do gesto travava o zoom; só quando o mapa para
+          // (D-PROD-384), aos nomes: eles se ajustam enquanto o mapa mexe. Os marcadores do mapa andam sozinhos.
+          // desligado (D-PROD-384, teste no celular): rever os nomes no meio do gesto travava o zoom; só quando o mapa para
           aoVivo = false;
           if (cancelado) return;
           if (camada || aoVivo) {
@@ -327,6 +336,8 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
           mostrarNaCamera(e);
           if (nativos) nativos.aoParar(zoomDoMapLibre(e?.zoom));
           avisarCamera(e, true);
+          // D-PROD-384: no app o mapa fica sempre com o norte para cima e reto; parou girado ou inclinado, volta
+          if (nativo && precisaEndireitar(e)) mapa.setCamera({ bearing: 0, angle: 0, animate: true })?.catch?.(() => {});
           if (!enquadrouRef.current || !Number.isFinite(e?.latitude)) return;
           try {
             localStorage.setItem(
@@ -404,7 +415,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
       // uma troca mais nova já está na fila: ela põe os polígonos dela
       if (superada) return;
       try {
-        // D-PROD-382: só o pasto que mudou sai e entra; o novo entra ANTES do velho sair (nada pisca)
+        // D-PROD-384: só o pasto que mudou sai e entra; o novo entra ANTES do velho sair (nada pisca)
         const { entram, saem, ficam } = planejarPoligonos(poligonosNoMapaRef.current, poligonos);
         areasPorIdRef.current = new Map(lista.map((a) => [String(a.id), a]));
         poligonosRef.current = poligonos;
@@ -435,7 +446,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
       if (mapaRef.current !== mapa) return;
       if (superada) return;
       try {
-        // D-PROD-382: como nos pastos, só a linha que mudou sai e entra (a nova antes da velha sair)
+        // D-PROD-384: como nos pastos, só a linha que mudou sai e entra (a nova antes da velha sair)
         const { entram, saem, ficam } = planejarPoligonos(linhasNoMapaRef.current, polilinhas);
         linhasPorIdRef.current = new Map(lista.map((l) => [String(l.id), l]));
         if (entram.length) {
@@ -510,6 +521,12 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
         ref={camadaElRef}
         data-testid="mapa-google-marcadores-app"
         style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}
+      />
+      {/* D-PROD-384: fundo escuro enquanto o mapa abre (em vez do claro); some quando o mapa fica pronto */}
+      <div
+        data-testid="mapa-google-carregando"
+        aria-hidden="true"
+        style={{ position: "absolute", inset: 0, pointerEvents: "none", background: COR_MAPA_CARREGANDO, opacity: pronto ? 0 : 1, transition: "opacity 250ms ease-out" }}
       />
     </div>
   ) : (
