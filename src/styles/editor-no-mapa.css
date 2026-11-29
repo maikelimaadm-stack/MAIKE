@@ -40,7 +40,8 @@
   top: 12px;
   display: flex;
   justify-content: center;
-  padding: 0 10px;
+  /* a pílula para antes dos botões da localização, no alto à direita (e fica no meio: a mesma folga dos dois lados) */
+  padding: 0 calc(20px + var(--mk-mapa-botao, 52px));
 }
 .mk-editor-mapa__dica span {
   max-width: 420px;
@@ -54,10 +55,10 @@
   text-align: center;
   box-shadow: 0 8px 12px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.15);
 }
-/* A medida ao vivo: cartão branco, abaixo da dica, à direita. */
+/* A medida ao vivo: cartão branco, abaixo da dica, à esquerda (à direita ficam os botões da localização). */
 .mk-editor-mapa__medida {
   position: absolute;
-  right: 10px;
+  left: 10px;
   top: 72px;
   padding: 9px 12px;
   border-radius: 14px;
@@ -262,6 +263,7 @@
 
 /* Com o editor aberto, os controles do Mapa Geral saem da frente (a barra de cima, o resumo e a coluna da direita). */
 .mk-mapa--editando .mk-mapa-faixa { visibility: hidden; }
+/* só a localização fica: no alto do mapa, a mesma do Mapa Geral */
 .mk-mapa--editando .mk-mapa-dir,
 .mk-mapa--editando .mk-mapa-resumo,
 .mk-mapa--editando .mk-mapa-legenda { display: none !important; }

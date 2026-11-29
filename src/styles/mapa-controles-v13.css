@@ -4,7 +4,7 @@
  *  - .mk-mapa-faixa: faixa branca FIXA acima do mapa (fora da área do mapa) com o
  *    trilho segmentado Filtro (ícone) · Lotes · Pontos · Visualização (ícone);
  *  - .mk-mapa-resumo: animais · peso · áreas numa linha, canto de baixo à esquerda;
- *  - .mk-mapa-dir: Atualizar · Minha localização · Mover numa pílula em pé,
+ *  - .mk-mapa-dir: a ação da aba e Mover (D-PROD-385: sem Atualizar; a localização foi para .mk-mapa-local),
  *    canto de baixo à direita.
  * Trilho #f1f1f2 arredondado, botões de 36 px dentro de 3 px (controle de 42 px);
  * selecionado = pílula branca com sombra leve (estilo "Chat | Work").
@@ -223,10 +223,10 @@
 }
 
 /* ── D-PROD-385: botões do mapa num padrão só ─────────────────────────────
- * Régua, "+", Atualizar, Minha localização e Mover: todos REDONDOS, do MESMO TAMANHO
+ * Régua, "+", Minha localização e Mover: todos REDONDOS, do MESMO TAMANHO
  * (--mk-mapa-botao, 52 px), com a mesma sombra, um embaixo do outro com 10 px entre
- * eles. Brancos com o ícone escuro; ligado (Mover ou ímã ativos) = fundo escuro e
- * ícone branco; o "+" é o verde do sistema. Antes a régua tinha 44 px, o "+" 58 px e
+ * eles. Brancos com o ícone escuro; ligado (Mover, Minha localização ou ímã) = o verde
+ * do sistema com o ícone branco; o "+" é o verde do sistema. Sem botão Atualizar. Antes a régua tinha 44 px, o "+" 58 px e
  * Atualizar/Localizar/Mover ficavam numa pílula cinza de 36 px. */
 .mk-mapa--v13 { --mk-mapa-botao: 52px; }
 .mk-mapa--v13 .mk-mapa-dir:not(#mk13a):not(#mk13b) { gap: 10px; }
@@ -250,12 +250,31 @@
 .mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) svg { width: 26px; height: 26px; }
 .mk-mapa--v13 .mk13-btn + .mk13-btn::before { display: none; }
 .mk-mapa--v13 .mk13-btn:hover:not(#mk13a) { background: #f8fafc; }
+/* Ligado (Mover, Minha localização, ímã) = o verde dos botões do sistema, com o ícone branco. */
 .mk-mapa--v13 .mk13-btn[aria-pressed="true"]:not(#mk13a),
 .mk-mapa--v13 .mk13-btn.is-on:not(#mk13a),
 .mk-mapa--v13 .mk-mapa-regua[aria-pressed="true"]:not(#mk13a) {
-  background: #0f172a;
+  background: var(--mk-action-positive-bg, #40de63);
   color: #fff;
 }
+.mk-mapa--v13 .mk13-btn[aria-pressed="true"]:hover:not(#mk13a),
+.mk-mapa--v13 .mk13-btn.is-on:hover:not(#mk13a) { background: var(--mk-action-positive-bg, #40de63); }
+/* Minha localização: no alto do mapa, à direita, fora da coluna das ações. Liga/desliga em cima; ligada, o botão de
+   centralizar em mim aparece embaixo. Fica abaixo do editor no mapa (40): o fundo escuro das opções passa por cima. */
+.mk-mapa--v13 .mk-mapa-local {
+  position: absolute;
+  z-index: 35;
+  top: 10px;
+  right: calc(10px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mk-mapa--v13 .mk-mapa-local .mk13-btn + .mk13-btn { animation: mk-mapa-local-entra 0.16s ease-out; }
+@keyframes mk-mapa-local-entra { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mk-mapa--v13 .mk-mapa-local .mk13-btn + .mk13-btn { animation: none; } }
+/* o aviso do satélite para antes dos botões da localização */
+.mk-mapa--v13:has(.mk-mapa-local) .mk-mapa-aviso:not(#mk13a) { max-width: calc(100% - 2 * (20px + var(--mk-mapa-botao))); }
 /* A atribuição do mapa fica à esquerda da coluna de botões. */
 .mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) { right: calc(10px + var(--mk-mapa-botao) + 10px + env(safe-area-inset-right)); }
 .mk-mapa--v13 .maplibregl-ctrl-bottom-right:not(#mk13a) { right: calc(10px + var(--mk-mapa-botao) + 6px); }

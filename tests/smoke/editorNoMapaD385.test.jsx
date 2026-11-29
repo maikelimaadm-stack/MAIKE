@@ -199,6 +199,30 @@ describe("E7 — ferramentas: régua, imagem, ímã e a linha que acompanha o ma
     expect(screen.queryByTestId("editor-mira")).toBeNull();
   });
 
+  it("régua das abas (soRegua): abre direto medindo; Concluir e o ✕ fecham, sem passar pelo editor parado", () => {
+    const onFechar = vi.fn();
+    montar({ soRegua: true, onFechar });
+    expect(screen.getByTestId("editor-mira")).toBeInTheDocument();
+    expect(screen.queryByTestId("editor-mais")).toBeNull();
+    fireEvent.click(screen.getByTestId("editor-adicionar"));
+    fireEvent.click(screen.getByTestId("editor-adicionar"));
+    expect(screen.getByTestId("editor-medida").textContent).toMatch(/Distância/);
+    fireEvent.click(screen.getByTestId("editor-concluir-medida"));
+    expect(onFechar).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar régua" }));
+    expect(onFechar).toHaveBeenCalledTimes(2);
+  });
+
+  it("no Mapa Geral, com o mapa do Google a régua de qualquer aba abre a régua do editor; a localização saiu da coluna do editor", () => {
+    const geral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
+    expect(geral).toContain("if (mapaGoogle) { setEditorSoRegua(true); setEditorAberto(true); } else setMedindo('linha');");
+    expect(geral).toContain("soRegua={editorSoRegua}");
+    expect(geral).toContain("<MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate} />");
+    const editor = readFileSync("src/components/mapa/EditorNoMapa.jsx", "utf8");
+    expect(editor).not.toContain("maike:localizar");
+    expect(geral).not.toContain("maike:localizar");
+  });
+
   it("imagem: troca satélite e mapa pelo Mapa Geral", () => {
     const onTrocarTipoMapa = vi.fn();
     montar({ tipoMapa: "satellite", onTrocarTipoMapa });
@@ -295,10 +319,10 @@ describe("E9 — o desenho igual ao do cadastro e os botões do mesmo tamanho", 
     expect(css).toContain(".mk-mapa--v13 .mk13-btn:not(#mk13a),\n.mk-mapa--v13 .mk-mapa-regua:not(#mk13a),\n.mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) {\n  width: var(--mk-mapa-botao);");
   });
 
-  it("a câmera a cada quadro só é pedida com o editor aberto; minha localização com o ícone novo", () => {
+  it("a câmera a cada quadro só é pedida com o editor aberto; minha localização com o ícone novo, no alto do mapa", () => {
     const fonte = readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8");
     expect(fonte).toContain("if (!pronto || !cameraAoVivo || !ehMapaGoogleNativo()) return undefined;");
     expect(readFileSync("src/pages/MapaGeral.jsx", "utf8")).toContain("cameraAoVivo={editorAberto}");
-    expect(readFileSync("src/components/mapa/MapaControlesMobile.jsx", "utf8")).toContain("<Navigation size={19} aria-hidden />");
+    expect(readFileSync("src/components/mapa/MapaControlesMobile.jsx", "utf8")).toContain("<Navigation size={22} aria-hidden />");
   });
 });

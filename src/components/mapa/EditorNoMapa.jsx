@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { X, Plus, Check, Hexagon, MapPin, Spline, Undo2, Navigation, Package, Flag, PenLine, FileText, Trash2, Loader2, Ruler, Magnet, Layers, Move } from "lucide-react";
+import { X, Plus, Check, Hexagon, MapPin, Spline, Undo2, Package, Flag, PenLine, FileText, Trash2, Loader2, Ruler, Magnet, Layers, Move } from "lucide-react";
 import { toast } from "sonner";
 
 import { MobileSheetPortalCtx } from "@/components/common/MobileSheet";
@@ -30,7 +30,7 @@ const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "map
  * - Desenho pela MIRA fixa no meio: arrasta o mapa e toca em Adicionar. Uma linha tracejada liga o último ponto à mira
  *   enquanto o mapa anda. Barra de baixo: Adicionar · Desfazer · Salvar; a medida aparece ao vivo.
  * - Ferramentas à direita, todas do mesmo tamanho: régua (medir sem gravar), imagem (satélite ou mapa), ímã (a mira
- *   gruda em ponto ou divisa que já existe) e minha localização.
+ *   gruda em ponto ou divisa que já existe). A minha localização fica no alto do mapa, a mesma do Mapa Geral.
  * - Salvar abre a janela dos dados por cima do mapa (✕ Descartar · título · ✓ Salvar) com o formulário de sempre.
  * - Tocar num pasto, num ponto ou numa linha: as ações dele. A forma do pasto e da linha é editada no próprio mapa
  *   (tocar num ponto e arrastar o mapa; tocar num pontinho do meio inclui um ponto ali; Estender inclui pontos no
@@ -47,7 +47,8 @@ const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "map
  *   linhas?: any[],
  *   tipoMapa?: string,
  *   onTrocarTipoMapa?: ((tipo: string) => void) | null,
- * }} props `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
+ *   soRegua?: boolean,
+ * }} props `soRegua`: abre direto na régua e fecha ao concluir ou descartar (a régua das abas do Mapa Geral); `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
  *   o que já existe no mapa (os alvos do ímã)
  */
 export default function EditorNoMapa({
@@ -61,12 +62,15 @@ export default function EditorNoMapa({
   linhas = [],
   tipoMapa = "satellite",
   onTrocarTipoMapa = null,
+  soRegua = false,
 }) {
   const queryClient = useQueryClient();
   const empresaId = useEmpresaSelecionadaId();
   const [menu, setMenu] = useState(/** @type {null | "mais" | "pontos"} */ (null));
   /** o que está sendo desenhado (ou medido); `mover`: o ponto que já existe e está sendo levado a outro lugar */
-  const [modo, setModo] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto" | "medir", tipoPonto?: string, mover?: any }} */ (null));
+  const [modo, setModo] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto" | "medir", tipoPonto?: string, mover?: any }} */ (soRegua ? { tipo: "medir" } : null));
+  const onFecharRef = useRef(onFechar);
+  onFecharRef.current = onFechar;
   const [pontos, setPontos] = useState(/** @type {Array<{ lat: number, lng: number }>} */ ([]));
   /** a janela dos dados: de um desenho novo ou de um item que já existe (`item`) */
   const [janela, setJanela] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto", item?: any }} */ (null));
@@ -172,11 +176,16 @@ export default function EditorNoMapa({
     setModo({ tipo, ...extra });
   };
   const sairDoDesenho = useCallback(() => {
+    // a régua das abas não tem "editor parado" para onde voltar: sair fecha
+    if (soRegua) {
+      onFecharRef.current();
+      return;
+    }
     setModo(null);
     setForma(null);
     setPontos([]);
     setJanela(null);
-  }, []);
+  }, [soRegua]);
 
   const adicionar = () => {
     const p = pontoDaMira();
@@ -366,9 +375,6 @@ export default function EditorNoMapa({
           <Magnet size={22} aria-hidden />
         </button>
       )}
-      <button type="button" className="mk-mapa-regua" aria-label="Minha localização" title="Minha localização" onClick={() => window.dispatchEvent(new CustomEvent("maike:localizar"))}>
-        <Navigation size={22} aria-hidden />
-      </button>
     </>
   );
 
@@ -376,7 +382,7 @@ export default function EditorNoMapa({
     <div className="mk-editor-mapa" data-testid="editor-no-mapa">
       {/* cabeçalho dos formulários do sistema: ✕ à esquerda, título no meio */}
       <div className="mk-mhdr mk-mhdr--edit mk-editor-mapa__cab">
-        <button type="button" className="mk-mhdr__round" aria-label={parado ? "Fechar editor" : "Descartar"} title={parado ? "Fechar editor" : "Descartar"} onClick={() => (parado ? onFechar() : sairDoDesenho())}>
+        <button type="button" className="mk-mhdr__round" aria-label={parado ? "Fechar editor" : soRegua ? "Fechar régua" : "Descartar"} title={parado ? "Fechar editor" : soRegua ? "Fechar régua" : "Descartar"} onClick={() => (parado ? onFechar() : sairDoDesenho())}>
           <X size={20} aria-hidden />
         </button>
         <div className="mk-mhdr__center">

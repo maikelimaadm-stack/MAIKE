@@ -10,7 +10,7 @@
  *          liga o foco (D-PROD-321: a lista abre pelo cartão de baixo do mapa), setas.
  * BARRA-3  MapaGeral: argumentos dos renderer.sync* em Lotes, Pastos e Tarefas;
  *          movimentações lidas só quando o foco/cor pedem e relidas no servidor
- *          pelo "Atualizar mapa" no foco Pastos.
+ *          pela atualização do mapa no foco Pastos.
  * BARRA-4  rótulo do foco Pastos: "x,x UA (y,yy/ha)", "x,x UA", "Descanso Nd".
  * BARRA-5  perdeu a permissão do foco atual → volta para Lotes.
  */
@@ -252,8 +252,9 @@ const tocar = async (nome) => {
   await act(async () => { fireEvent.click(barra().getByRole('button', { name: nome })); });
   await assentar();
 };
+// D-PROD-385: o botão "Atualizar mapa" saiu; o mapa relê o servidor sozinho. Aqui, pelo mesmo aviso das gravações.
 const atualizarMapa = async () => {
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Atualizar mapa' })); });
+  await act(async () => { window.dispatchEvent(new CustomEvent('atualizar-mapa')); });
   await assentar();
 };
 
@@ -319,7 +320,7 @@ describe('BARRA-1 — regra pura do foco (src/lib/mapaFoco.js)', () => {
 describe('BARRA-2 — barra do topo (MapaControlesMobile)', () => {
   const montar = (extra = {}) => {
     const props = {
-      mapType: 'roadmap', setMapType: vi.fn(), onRefresh: vi.fn(), onLocate: vi.fn(), onToggleDrag: vi.fn(),
+      mapType: 'roadmap', setMapType: vi.fn(), onToggleDrag: vi.fn(),
       onOpenTarefas: vi.fn(), onOpenFiltros: vi.fn(), onFoco: vi.fn(),
       focosPermitidos: ['lotes', 'pastos', 'tarefas'], ...extra,
     };
@@ -363,11 +364,12 @@ describe('BARRA-2 — barra do topo (MapaControlesMobile)', () => {
     expect(barra().getByRole('button', { name: /Visualização do mapa:/ })).toBeInTheDocument();
     // Os botões da direita continuam iguais.
     expect(screen.getByRole('button', { name: 'Visualização do mapa: Mapa' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Atualizar mapa' })).toBeInTheDocument();
+    // D-PROD-385: sem botão Atualizar (o mapa se atualiza sozinho ao voltar para a tela).
+    expect(screen.queryByRole('button', { name: 'Atualizar mapa' })).toBeNull();
   });
 
   it('padrão fechado: sem focosPermitidos só existe Lotes; os chips antigos sumiram', () => {
-    render(<MapaControlesMobile mapType="roadmap" setMapType={() => {}} onRefresh={() => {}} onLocate={() => {}} onToggleDrag={() => {}} onOpenTarefas={() => {}} onOpenFiltros={() => {}} />);
+    render(<MapaControlesMobile mapType="roadmap" setMapType={() => {}} onToggleDrag={() => {}} onOpenTarefas={() => {}} onOpenFiltros={() => {}} />);
     expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Visualização do mapa: Mapa']);
     expect(document.querySelector('.mk-mapa-chip, .mk-mapa-topo')).toBeNull();
     // Classes próprias: nada do !important de .mk-mapa-btn/.mk-mapa-card na barra.
@@ -425,18 +427,18 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
     expect(within(screen.getByRole('dialog', { name: 'Filtro' })).getByRole('checkbox', { name: 'Lotes' })).toBeInTheDocument();
   });
 
-  it('as movimentações (dias de descanso) só são lidas quando o foco Pastos ou a cor "Situação do Pasto" pedem; no foco Pastos, "Atualizar mapa" relê no servidor', async () => {
+  it('as movimentações (dias de descanso) só são lidas quando o foco Pastos ou a cor "Situação do Pasto" pedem; no foco Pastos, a atualização do mapa relê no servidor', async () => {
     await abrir();
     expect(dados.pedidas).not.toContain('movimentacoes');
     await atualizarMapa();
-    expect(dados.pedidas, 'foco Lotes: nem o "Atualizar mapa" lê').not.toContain('movimentacoes');
+    expect(dados.pedidas, 'foco Lotes: nem a atualização lê').not.toContain('movimentacoes');
 
     await tocar('Pontos');
     await waitFor(() => expect(dados.pedidas).toContain('movimentacoes'));
     await waitFor(() => expect(rotulo(A2)).toBe('Descanso 21d'));
     expect(rotulo(A3)).toBeNull();
 
-    // Sem `force` a leitura devolveria a cópia local: o "Atualizar mapa" tem de
+    // Sem `force` a leitura devolveria a cópia local: a atualização tem de
     // ir ao servidor E reler a consulta para o rótulo do A3 mudar.
     dados.porEmpresa['emp-1'].movimentacoes = [...MOVIMENTACOES, SAIDA_DO_A3];
     dados.forcadas = [];
@@ -700,6 +702,31 @@ describe('BARRA-9 — D-PROD-333/359: botão redondo "+" na aba Pontos (novo pas
     await abrir();
     await tocar('Pontos');
     expect(novoPonto()).toBeInTheDocument();
+  });
+});
+
+describe('BARRA-11 — D-PROD-385: o mapa se atualiza sozinho ao voltar para a tela', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('app de volta à frente: relê o servidor sem aviso; não repete antes do intervalo', async () => {
+    await abrir();
+    expect(screen.queryByRole('button', { name: 'Atualizar mapa' })).toBeNull();
+    const voltar = async () => {
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+      await assentar();
+    };
+    dados.forcadas = [];
+    await voltar();
+    expect(dados.forcadas, 'acabou de abrir: ainda não').toEqual([]);
+
+    const agora = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(agora + 60_000);
+    await voltar();
+    expect(dados.forcadas, 'voltou depois do intervalo: vai ao servidor').toEqual(expect.arrayContaining(['lotes', 'areas']));
+
+    dados.forcadas = [];
+    await voltar();
+    expect(dados.forcadas, 'de novo em seguida: não repete').toEqual([]);
   });
 });
 

@@ -110,7 +110,8 @@ function EditorHarness() {
           ))}
         </svg>
         <EditorNoMapa mapa={mapa} onFechar={() => {}} onDesenho={setDesenho} itemTocado={item} onLimparItemTocado={() => setItem(null)} toqueNoDesenhoRef={toqueRef}
-          areas={AREAS} linhas={LINHAS} tipoMapa="satellite" onTrocarTipoMapa={() => {}} />
+          areas={AREAS} linhas={LINHAS} tipoMapa="satellite" onTrocarTipoMapa={() => {}}
+          soRegua={new URLSearchParams(location.search).get("regua") === "1"} />
       </div>
     </div>
   );
