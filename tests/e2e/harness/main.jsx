@@ -9,7 +9,7 @@ import CapturaGPSPoligono from "@/components/mapa/CapturaGPSPoligono";
 import MapaGeral from "@/pages/MapaGeral";
 import EditorNoMapa from "@/components/mapa/EditorNoMapa";
 import HistoricoMovimentacoes from "@/components/lotes/HistoricoMovimentacoes";
-import { AREAS } from "./dados.js";
+import { AREAS, LINHAS } from "./dados.js";
 import { lerAreasSalvas } from "./stubs/mapaService.js";
 import maplibregl from "maplibre-gl";
 
@@ -49,22 +49,37 @@ function App() {
   );
 }
 function EditorHarness() {
-  const [area, setArea] = React.useState(null);
+  const [item, setItem] = React.useState(null);
   const [desenho, setDesenho] = React.useState(null);
   const [, redesenhar] = React.useReducer((n) => n + 1, 0);
   const toqueRef = React.useRef(null);
   const m = () => (window.__E2E_MAPS__ || []).at(-1);
   window.__E2E__.desenho = desenho;
-  window.__E2E__.tocarArea = (i = 0) => setArea(AREAS[i]);
-  // o mesmo contrato do mapa do Google (`centro`, `centrar`, `aoMudarCamera`), em cima do mapa do harness
+  window.__E2E__.tocarArea = (i = 0) => setItem({ tipo: "area", item: AREAS[i] });
+  window.__E2E__.tocarLinha = () => setItem({ tipo: "linha", item: LINHAS[0] });
+  // o mesmo contrato do mapa do Google (`centro`, `centrar`, `aoMudarCamera` a cada quadro), em cima do mapa do harness
   const mapa = React.useMemo(() => ({
     centro: () => { const c = m()?.getCenter?.(); return c ? { lat: c.lat, lng: c.lng } : null; },
     centrar: (lat, lng) => m()?.jumpTo({ center: [lng, lat] }),
     aoMudarCamera: (f) => {
-      const h = () => f({ final: true });
-      m()?.on("moveend", h);
-      h();
-      return () => m()?.off("moveend", h);
+      const avisar = (final) => {
+        const mp = m();
+        if (!mp) return;
+        const el = mp.getContainer();
+        f({ final, largura: el.clientWidth, altura: el.clientHeight, projetar: (lat, lng) => mp.project([lng, lat]) });
+      };
+      const aoMover = () => avisar(false);
+      const aoParar = () => avisar(true);
+      let ligado = null;
+      const t = setInterval(() => {
+        const mp = m();
+        if (!mp || ligado) return;
+        ligado = mp;
+        mp.on("move", aoMover);
+        mp.on("moveend", aoParar);
+        avisar(true);
+      }, 200);
+      return () => { clearInterval(t); ligado?.off("move", aoMover); ligado?.off("moveend", aoParar); };
     },
   }), []);
   React.useEffect(() => {
@@ -73,20 +88,29 @@ function EditorHarness() {
   }, []);
   const px = (p) => { const q = m()?.project?.([p.lng, p.lat]); return q ? [q.x, q.y] : [0, 0]; };
   const pts = (desenho?.pontos || []).map(px);
+  const fechado = desenho?.tipo === "area" && pts.length >= 3;
+  const meios = desenho?.tocavel ? pts.map((q, i) => (i + 1 < pts.length || fechado ? [(q[0] + pts[(i + 1) % pts.length][0]) / 2, (q[1] + pts[(i + 1) % pts.length][1]) / 2, i] : null)).filter(Boolean) : [];
   return (
     <div className="mk-mapa--editando" style={{ height: "100vh", position: "relative" }}>
       <MapaGeral />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 55, bottom: 0, pointerEvents: "none" }}>
-        {/* o rascunho, que no app é o próprio mapa do Google quem desenha */}
+      <div className="mk-mapa--v13" style={{ position: "absolute", left: 0, right: 0, top: 55, bottom: 0, pointerEvents: "none" }}>
+        {/* o rascunho, que no app é o próprio mapa do Google quem desenha (mesmas medidas do EDITOR_VISUAL) */}
         <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 39 }}>
-          {desenho?.tipo === "area" && pts.length >= 3 && <polygon points={pts.map((q) => q.join(",")).join(" ")} fill="#f5a01b" fillOpacity="0.22" stroke="#f5a01b" strokeWidth="3" />}
-          {(desenho?.tipo !== "area" || pts.length < 3) && pts.length >= 2 && <polyline points={pts.map((q) => q.join(",")).join(" ")} fill="none" stroke="#f5a01b" strokeWidth="3" />}
+          {fechado && <polygon points={pts.map((q) => q.join(",")).join(" ")} fill="#f5a01b" fillOpacity="0.18" stroke="#f5a01b" strokeWidth="2.2" />}
+          {!fechado && pts.length >= 2 && <polyline points={pts.map((q) => q.join(",")).join(" ")} fill="none" stroke="#f5a01b" strokeWidth="2.2" />}
+          {meios.map(([x, y, i]) => (
+            <circle key={`m${i}`} data-testid={`meio-do-desenho-${i}`} cx={x} cy={y} r="2.8" fill="#f5a01b" stroke="#fff" strokeWidth="1" style={{ pointerEvents: "auto", cursor: "pointer" }} onClick={() => toqueRef.current?.({ tipo: "meio", i })} />
+          ))}
           {pts.map(([x, y], i) => (
-            <circle key={i} data-testid={`ponto-do-desenho-${i}`} cx={x} cy={y} r={i === desenho?.selecionado ? 8 : 6.5} fill="#fff" stroke="#f5a01b" strokeWidth={i === desenho?.selecionado ? 4 : 3}
-              style={{ pointerEvents: desenho?.tocavel ? "auto" : "none", cursor: "pointer" }} onClick={() => toqueRef.current?.(i)} />
+            <g key={i} data-testid={`ponto-do-desenho-${i}`} style={{ pointerEvents: desenho?.tocavel ? "auto" : "none", cursor: "pointer" }} onClick={() => toqueRef.current?.({ tipo: "ponto", i })}>
+              {i === desenho?.selecionado && <circle cx={x} cy={y} r="8" fill="none" stroke="#f5a01b" strokeWidth="1.6" />}
+              <circle cx={x} cy={y} r={i === desenho?.selecionado ? 5.6 : 5} fill="#fff" stroke="#f5a01b" strokeWidth="2.4" />
+              <circle cx={x} cy={y} r="14" fill="transparent" />
+            </g>
           ))}
         </svg>
-        <EditorNoMapa mapa={mapa} onFechar={() => {}} onDesenho={setDesenho} areaTocada={area} onLimparAreaTocada={() => setArea(null)} toqueNoPontoRef={toqueRef} />
+        <EditorNoMapa mapa={mapa} onFechar={() => {}} onDesenho={setDesenho} itemTocado={item} onLimparItemTocado={() => setItem(null)} toqueNoDesenhoRef={toqueRef}
+          areas={AREAS} linhas={LINHAS} tipoMapa="satellite" onTrocarTipoMapa={() => {}} />
       </div>
     </div>
   );

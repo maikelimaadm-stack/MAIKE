@@ -90,12 +90,16 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 12px;
+  gap: 10px;
   pointer-events: auto;
 }
+/* os botões da coluna seguem o tamanho único do mapa (--mk-mapa-botao, em mapa-controles-v13.css) */
 .mk-editor-mapa__coluna .mk-mapa-regua,
 .mk-editor-mapa__coluna .mk-mapa-novo-ponto { margin: 0; }
-.mk-editor-mapa__opcoes { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; padding-right: 5px; }
+
+/* A linha tracejada que acompanha o mapa e o anel do ímã: por cima do mapa, sem pegar o toque. */
+.mk-editor-mapa__elastico { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.mk-editor-mapa__opcoes { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .mk-editor-mapa__opcao {
   display: flex;
   align-items: center;
@@ -118,8 +122,8 @@
   box-shadow: 0 3px 5px -1px rgba(0, 0, 0, 0.2), 0 6px 10px rgba(0, 0, 0, 0.14);
 }
 .mk-editor-mapa__opcao i {
-  width: 48px;
-  height: 48px;
+  width: var(--mk-mapa-botao, 52px);
+  height: var(--mk-mapa-botao, 52px);
   display: grid;
   place-items: center;
   border-radius: 999px;

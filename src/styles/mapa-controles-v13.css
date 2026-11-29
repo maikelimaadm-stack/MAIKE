@@ -223,11 +223,12 @@
 }
 
 /* ── D-PROD-385: botões do mapa num padrão só ─────────────────────────────
- * Régua, "+", Atualizar, Minha localização e Mover: cada um um botão REDONDO
- * BRANCO de 44 px com a mesma sombra (a da régua), um embaixo do outro com 10 px
- * entre eles; ligado (Mover ativo) = fundo escuro e ícone branco. O "+" segue
- * verde e maior (58 px), por ser a ação principal. Antes Atualizar/Localizar/
- * Mover ficavam numa pílula cinza em pé, num tamanho diferente da régua. */
+ * Régua, "+", Atualizar, Minha localização e Mover: todos REDONDOS, do MESMO TAMANHO
+ * (--mk-mapa-botao, 52 px), com a mesma sombra, um embaixo do outro com 10 px entre
+ * eles. Brancos com o ícone escuro; ligado (Mover ou ímã ativos) = fundo escuro e
+ * ícone branco; o "+" é o verde do sistema. Antes a régua tinha 44 px, o "+" 58 px e
+ * Atualizar/Localizar/Mover ficavam numa pílula cinza de 36 px. */
+.mk-mapa--v13 { --mk-mapa-botao: 52px; }
 .mk-mapa--v13 .mk-mapa-dir:not(#mk13a):not(#mk13b) { gap: 10px; }
 .mk-mapa--v13 .mk-mapa-dir .mk13-pilha:not(#mk13a) {
   gap: 10px;
@@ -235,23 +236,26 @@
   background: transparent;
   box-shadow: none;
 }
-.mk-mapa--v13 .mk13-btn:not(#mk13a) {
-  width: 44px;
-  height: 44px;
-  background: #fff;
-  color: #0f172a;
+.mk-mapa--v13 .mk13-btn:not(#mk13a),
+.mk-mapa--v13 .mk-mapa-regua:not(#mk13a),
+.mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) {
+  width: var(--mk-mapa-botao);
+  height: var(--mk-mapa-botao);
+  margin: 0;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.18);
 }
-.mk-mapa--v13 .mk13-btn:not(#mk13a) svg { width: 22px; height: 22px; }
+.mk-mapa--v13 .mk13-btn:not(#mk13a) { background: #fff; color: #0f172a; }
+.mk-mapa--v13 .mk13-btn:not(#mk13a) svg,
+.mk-mapa--v13 .mk-mapa-regua:not(#mk13a) svg { width: 22px; height: 22px; }
+.mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) svg { width: 26px; height: 26px; }
 .mk-mapa--v13 .mk13-btn + .mk13-btn::before { display: none; }
 .mk-mapa--v13 .mk13-btn:hover:not(#mk13a) { background: #f8fafc; }
 .mk-mapa--v13 .mk13-btn[aria-pressed="true"]:not(#mk13a),
-.mk-mapa--v13 .mk13-btn.is-on:not(#mk13a) {
+.mk-mapa--v13 .mk13-btn.is-on:not(#mk13a),
+.mk-mapa--v13 .mk-mapa-regua[aria-pressed="true"]:not(#mk13a) {
   background: #0f172a;
   color: #fff;
 }
-.mk-mapa--v13 .mk-mapa-regua:not(#mk13a),
-.mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) { margin-bottom: 0; }
-/* A atribuição do mapa fica à esquerda da coluna de botões de 44 px. */
-.mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) { right: calc(10px + 44px + 10px + env(safe-area-inset-right)); }
-.mk-mapa--v13 .maplibregl-ctrl-bottom-right:not(#mk13a) { right: calc(10px + 44px + 6px); }
+/* A atribuição do mapa fica à esquerda da coluna de botões. */
+.mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) { right: calc(10px + var(--mk-mapa-botao) + 10px + env(safe-area-inset-right)); }
+.mk-mapa--v13 .maplibregl-ctrl-bottom-right:not(#mk13a) { right: calc(10px + var(--mk-mapa-botao) + 6px); }

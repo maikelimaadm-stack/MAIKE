@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import MapaFiltrosPainel from "@/components/mapa/MapaFiltrosPainel";
 import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@/domain/mapa/cliqueArea";
+import { resolverPontoReferenciaDaSuplementacao } from "@/domain/mapa/ligacaoPontoReferencia";
 import { LancLoteDialogo } from "../components/lotes/LancamentoLoteUi";
 import MapaControlesMobile from "../components/mapa/MapaControlesMobile";
 import NovoCadastroMapaBotao from "@/components/mapa/NovoCadastroMapaBotao";
@@ -298,9 +299,9 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [medindo, setMedindo] = useState(/** @type {'linha'|'area'|null} */ (null));
   // D-PROD-385: o editor no próprio mapa do Google (cadastro sem trocar de tela), o pasto tocado nele e o rascunho
   const [editorAberto, setEditorAberto] = useState(false);
-  const [areaNoEditor, setAreaNoEditor] = useState(/** @type {any} */ (null));
+  const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha', item: any }} */ (null));
   const [desenhoNoEditor, setDesenhoNoEditor] = useState(/** @type {any} */ (null));
-  const toqueNoPontoDoDesenhoRef = useRef(/** @type {null | ((i: number) => void)} */ (null));
+  const toqueNoDesenhoRef = useRef(/** @type {null | ((alvo: any) => void)} */ (null));
 
   const podeUsarTarefasMapa = useMemo(() => {
     if (acessoTotalTelas) return mapaGeralPermissions.visualizar_tarefas;
@@ -1090,12 +1091,14 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   const editorAbertoRef = useRef(false);
   editorAbertoRef.current = editorAberto;
+  const pontosRef = useRef(pontos);
+  pontosRef.current = pontos;
   const handleClickArea = useCallback((area, coords) => {
     // D-PROD-94a: qualquer área (com ou sem lote) abre detalhes com o Histórico
     // da Área; seleção de local de tarefa e toque longo têm precedência.
     // D-PROD-385: no editor do mapa, o toque no pasto abre as ações dele (editar forma, detalhes, excluir)
     if (editorAbertoRef.current) {
-      setAreaNoEditor(area);
+      setItemNoEditor({ tipo: 'area', item: area });
       return;
     }
     const acao = acaoDoCliqueNaArea({
@@ -1144,12 +1147,23 @@ export default function MapaGeral({ ativo = true } = {}) {
   }, [selecionandoLocalTarefa, handleSelectTaskLocation]);
 
   const handleClickPontoSupl = useCallback((p) => {
+    // D-PROD-385: no editor do mapa, o toque no cocho ou depósito abre as ações do ponto dele
+    if (editorAbertoRef.current) {
+      const ligado = resolverPontoReferenciaDaSuplementacao(p, pontosRef.current);
+      if (ligado.registro && !ligado.ambiguo) setItemNoEditor({ tipo: 'ponto', item: ligado.registro });
+      else toast('Não achei o ponto deste cocho ou depósito para editar aqui.');
+      return;
+    }
     if (!mapaGeralPermissions.visualizar_detalhes_cochos) return;
     setSelectedPontoSupl(p);
     setShowDetalhesPontoSupl(true);
   }, [mapaGeralPermissions.visualizar_detalhes_cochos]);
 
   const handleClickPontoReferencia = useCallback(async (ponto) => {
+    if (editorAbertoRef.current) {
+      setItemNoEditor({ tipo: 'ponto', item: ponto });
+      return;
+    }
     if (!normalizeText(ponto?.tipo).includes("BEBEDOURO")) return;
 
     // Online busca a lista atual pelo service; offline reaproveita o que
@@ -1277,6 +1291,10 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // D-PROD-375: o toque na linha do mapa do Google mostra o nome e o tipo (no MapLibre, um balão no ponto)
   const mostrarLinhaNoGoogle = useCallback((linha) => {
+    if (editorAbertoRef.current) {
+      setItemNoEditor({ tipo: 'linha', item: linha });
+      return;
+    }
     toast(linha?.nome || 'Linha', linha?.tipo ? { description: linha.tipo } : undefined);
   }, []);
 
@@ -1627,7 +1645,8 @@ export default function MapaGeral({ ativo = true } = {}) {
           onClickLinha={mostrarLinhaNoGoogle}
           localizacao={mapaGeralPermissions.visualizar_localizacao && showUserLocation ? userLocation : null}
           desenho={editorAberto ? desenhoNoEditor : null}
-          onTocarPontoDoDesenho={(i) => toqueNoPontoDoDesenhoRef.current?.(i)} /> :
+          onTocarDesenho={(alvo) => toqueNoDesenhoRef.current?.(alvo)}
+          cameraAoVivo={editorAberto} /> :
         <div ref={mapRef} data-testid="mapa-geral-maplibre" style={{ height: '100%', width: '100%', backgroundColor: 'var(--mk-sup-fundo)', touchAction: 'none', isolation: 'isolate', visibility: aguardandoEnquadrar ? 'hidden' : 'visible' }} />
         }
 
@@ -1635,11 +1654,15 @@ export default function MapaGeral({ ativo = true } = {}) {
         <Suspense fallback={null}>
             <EditorNoMapa
               mapa={mapaGoogleWeb}
-              onFechar={() => { setEditorAberto(false); setAreaNoEditor(null); setDesenhoNoEditor(null); }}
+              onFechar={() => { setEditorAberto(false); setItemNoEditor(null); setDesenhoNoEditor(null); }}
               onDesenho={setDesenhoNoEditor}
-              areaTocada={areaNoEditor}
-              onLimparAreaTocada={() => setAreaNoEditor(null)}
-              toqueNoPontoRef={toqueNoPontoDoDesenhoRef} />
+              itemTocado={itemNoEditor}
+              onLimparItemTocado={() => setItemNoEditor(null)}
+              toqueNoDesenhoRef={toqueNoDesenhoRef}
+              areas={areas}
+              linhas={linhas}
+              tipoMapa={mapType}
+              onTrocarTipoMapa={setMapType} />
           </Suspense>
         }
 

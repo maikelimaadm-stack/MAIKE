@@ -193,10 +193,13 @@ export async function criarMapaGoogleWeb({ element, config }) {
       };
       const l1 = mapa.addListener("zoom_changed", () => avisar(false));
       const l2 = mapa.addListener("idle", () => avisar(true));
+      // D-PROD-385: também no arrasto (a linha elástica e o ímã do editor acompanham o mapa)
+      const l3 = mapa.addListener("center_changed", () => avisar(false));
       avisar(true);
       return () => {
         l1?.remove?.();
         l2?.remove?.();
+        l3?.remove?.();
       };
     },
     /** @param {string} tipo */

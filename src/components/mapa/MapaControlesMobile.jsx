@@ -9,7 +9,7 @@
  */
 import React from "react";
 import MapaFiltrosPainel from "./MapaFiltrosPainel";
-import { Filter, Map, Move, RefreshCw, Target } from "lucide-react";
+import { Filter, Map, Move, Navigation, RefreshCw } from "lucide-react";
 import { FOCOS_MAPA } from "@/lib/mapaFoco";
 import "@/styles/mapa-controles-v13.css";
 
@@ -134,7 +134,7 @@ export default function MapaControlesMobile({
           </button>
           {showLocalizarButton ? (
             <button type="button" className="mk13-btn" onClick={onLocate} aria-label="Minha localização" title="Minha localização">
-              <Target size={19} aria-hidden />
+              <Navigation size={19} aria-hidden />
             </button>
           ) : null}
           {showMoverButton ? (
