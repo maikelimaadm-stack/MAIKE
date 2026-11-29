@@ -226,9 +226,10 @@ describe("E7 — ferramentas: régua, imagem, ímã e a linha que acompanha o ma
     expect(onFechar).toHaveBeenCalledTimes(2);
   });
 
-  it("no Mapa Geral, com o mapa do Google a régua de qualquer aba abre a régua do editor; a localização saiu da coluna do editor", () => {
+  it("no Mapa Geral, a régua de qualquer aba abre a régua do editor (app e site); a localização saiu da coluna do editor", () => {
     const geral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
-    expect(geral).toContain("if (mapaGoogle) { setEditorSoRegua(true); setEditorAberto(true); } else setMedindo('linha');");
+    expect(geral).toContain("setEditorSoRegua(true); setEditorAberto(true);");
+    expect(geral, "a régua antiga saiu do Mapa Geral").not.toContain("MapaDesenho");
     expect(geral).toContain("soRegua={editorSoRegua}");
     expect(geral).toContain("<MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate} />");
     const editor = readFileSync("src/components/mapa/EditorNoMapa.jsx", "utf8");

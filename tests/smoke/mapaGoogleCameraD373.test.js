@@ -83,10 +83,10 @@ describe("G373-2 — o remendo", () => {
 });
 
 describe("G373-3 — postinstall e versão do APK", () => {
-  it("o postinstall roda o remendo; APK 1.0.9 (código 10, D-PROD-376); nativoMinimo segue 5 (o site funciona no APK antigo)", () => {
+  it("o postinstall roda o remendo; APK 1.0.10 (código 11, D-PROD-385); nativoMinimo segue 5 (o site funciona no APK antigo)", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8"));
     expect(pkg.scripts.postinstall).toBe("node scripts/app/remendar-google-maps.mjs");
     const versao = JSON.parse(readFileSync("app-version.json", "utf8"));
-    expect(versao).toEqual({ versionName: "1.0.9", versionCode: 10, nativoMinimo: 5 });
+    expect(versao).toEqual({ versionName: "1.0.10", versionCode: 11, nativoMinimo: 5 });
   });
 });

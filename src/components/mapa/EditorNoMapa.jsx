@@ -761,7 +761,8 @@ function metros(m) {
 /**
  * O que acompanha o mapa a cada quadro, sem refazer nada no mapa: a linha tracejada que liga os pontos de antes à mira
  * (o lado que está sendo desenhado) e o anel do ímã quando a mira gruda num ponto ou numa divisa.
- * @param {{ mapa: any, ancoras: Array<{ lat: number, lng: number }>, alvos: any[] | null }} p
+ * Com `trechos`, a metragem de cada lado no meio dele; com `medirAoVivo`, a do lado que vai até a mira.
+ * @param {{ mapa: any, ancoras: Array<{ lat: number, lng: number }>, alvos: any[] | null, trechos?: Array<Array<{ lat: number, lng: number }>>, medirAoVivo?: boolean }} p
  */
 function Elastico({ mapa, ancoras, alvos, trechos = [], medirAoVivo = false }) {
   const [camera, setCamera] = useState(/** @type {any} */ (null));
