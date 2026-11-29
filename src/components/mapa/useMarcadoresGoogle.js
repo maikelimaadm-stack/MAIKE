@@ -165,7 +165,8 @@ export default function useMarcadoresGoogle(mapa) {
         const estado = estadoDoNome(p.hectares, zoom, muitos);
         const comLote = lotesInfoRef.current.has(p.id);
         const nome = linhasDaImagem(p.nome, p.embaixo, fator);
-        const sigla = linhasDaImagem(p.sigla, p.embaixo, fator);
+        // a sigla vai sozinha, sem a linha de baixo (hectares ou extra): só o nome inteiro leva os hectares
+        const sigla = linhasDaImagem(p.sigla, null, fator);
         itens.push({ p, estado, comLote, nome, sigla });
         pedidos.push(pedidoDaImagemDoNome(nome, pr), pedidoDaImagemDoNome(sigla, pr));
         partes.push(`${p.id}:${estado}:${comLote ? 1 : 0}:${chaveDaImagemDoNome(nome)}:${chaveDaImagemDoNome(sigla)}`);

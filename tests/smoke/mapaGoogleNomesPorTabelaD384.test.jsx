@@ -172,10 +172,26 @@ describe("T3 — o hook no app", () => {
     act(() => vi.advanceTimersByTime(1));
     // zoom 12: o pasto grande com o nome; o pequeno, nada
     expect(visiveis(definirMarcadores).map((m) => m.id)).toEqual(["g"]);
-    // zoom 13: o pequeno com a sigla ("Pasto 7" não tem sigla própria: o mesmo marcador do nome)
+    // zoom 13: o pequeno com a sigla — sem os hectares, então um marcador à parte do nome com hectares
     result.current.revisarNomes(camera(13, true));
     act(() => vi.advanceTimersByTime(MS_ESPERA_PARADO));
-    expect(visiveis(definirMarcadores).map((m) => m.id).sort()).toEqual(["g", "p"]);
+    expect(visiveis(definirMarcadores).map((m) => m.id).sort()).toEqual(["g", "p|sg"]);
+  });
+
+  it("a sigla nunca leva os hectares; o nome inteiro, sim", async () => {
+    vi.useFakeTimers();
+    const definirMarcadores = vi.fn();
+    const { result } = renderHook(() => useMarcadoresGoogle({ definirMarcadores, nomesFixos: true }));
+    await result.current.syncLabels([pasto("p", -15.2, -47, 50, "Pasto 7")], true, null, true);
+    result.current.revisarNomes(camera(13, true));
+    act(() => vi.advanceTimersByTime(MS_ESPERA_PARADO));
+    const [nome, sigla] = ultimaLista(definirMarcadores);
+    expect(nome).toMatchObject({ id: "p", oculto: true });
+    expect(sigla.id).toBe("p|sg");
+    expect(sigla.oculto).toBeUndefined();
+    const chaves = vi.mocked((await import("@/lib/maplibre/lotesNoMapa.js")).imagemPronta).mock.calls.map(([k]) => String(k));
+    expect(chaves).toContain(chaveDaImagemDoNome(linhasDaImagem("Pasto 7", "50 ha", 1)));
+    expect(chaves).toContain(chaveDaImagemDoNome(linhasDaImagem("Pasto 7", null, 1)));
   });
 
   it("a sigla diferente do nome é um marcador à parte (`<id>|sg`), escondido até o estado 'sigla'", async () => {
