@@ -11466,7 +11466,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 **Data:** 2026-11-30 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA, com a ORIGEM guardada por trás" (5 etapas, uma PR por etapa, nada muda nos números que já existem) · **Migration:** nenhuma (etapa só de documento)
 
-> **Numeração:** o prompt citou a D-PROD-385 como a última. `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-389: a D-PROD-386 está na `main`, a D-PROD-387 está reservada pela PR #478 e a D-PROD-388 pela PR #479. O marcador passa a D-PROD-390.
+> **Numeração:** o prompt citou a D-PROD-385 como a última. `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-389: a D-PROD-386 está na `main`, a D-PROD-387 está reservada pela PR #478 e a D-PROD-388 pela PR #479. O marcador passa a D-PROD-390 (e, com a D-PROD-390 da PR #481 já na `main`, a D-PROD-391).
 
 - **Plano:** [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md). O levantamento foi feito em 4 frentes: motor; comandos e telas; quem cita lote/posição; offline.
 - **Modelo:**
@@ -11494,4 +11494,17 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - o sem-internet do rebanho primeiro entraria nas etapas 2 e 4; depois o proprietário mudou: **"sem internet ainda, offline é depois"**. As etapas 2 a 5 ficam online e o offline vira missão própria depois da etapa 5;
   - a tarefa fica **só no grupo do pasto**.
 
-<!-- Próxima decisão: D-PROD-390 -->
+## D-PROD-390 — Estoque: Movimentos mostram o produto pelo cadastro de hoje (nome, código e categoria)
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "no cadastro de produtos mudei algumas informações do produto, mas ela não atualiza lá [...]"; à sugestão de atualizar em todas as telas, "pode ser então, inclusive alguma outra informação também" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-390 (a D-PROD-389 está reservada pela PR #480). O marcador passa a D-PROD-391.
+
+- **Problema:** o Saldo e o relatório impresso leem o cadastro do produto na hora; a lista de Movimentos mostrava a cópia do nome e do código gravada no movimento no dia do lançamento. Mudar o cadastro deixava as telas diferentes entre si.
+- **Decisão:** a lista e o detalhe de Movimentos mostram **nome, código e categoria do cadastro atual** do produto. A busca acha pelo nome novo e pelo antigo.
+  - **Não muda:** quantidade, unidade, valores, custos, saldos e data, que são os do lançamento. A unidade faz parte da quantidade.
+  - **Nada é regravado:** o movimento continua com a cópia do dia; só a leitura mudou. Sem o produto no cadastro, vale a cópia.
+  - A categoria e o código viram colunas opcionais da lista e linhas do detalhe.
+- **Testes:** `estoqueConsulta.test.mjs` (mudar o cadastro muda lista, busca e detalhe; o gravado fica igual).
+
+<!-- Próxima decisão: D-PROD-391 -->

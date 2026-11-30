@@ -14,7 +14,7 @@ import {
   rotuloSituacao,
 } from "@/lib/estoqueConsultaRegras";
 
-export const MOVIMENTOS_ESTOQUE_STORAGE_KEY = "colunas_estoque_movimentos_v1";
+export const MOVIMENTOS_ESTOQUE_STORAGE_KEY = "colunas_estoque_movimentos_v2";
 
 /** Kardex: Data | Nº | Produto | Tipo | Depósito | Quantidade | Saldo. O resto é opcional. */
 export const MOVIMENTOS_ESTOQUE_COLUNAS = [
@@ -29,6 +29,9 @@ export const MOVIMENTOS_ESTOQUE_COLUNAS = [
   { id: "valor_unitario", label: "Custo", default: false, sortable: true, align: "right", width: 110 },
   { id: "valor_total", label: "Valor", default: false, sortable: true, align: "right", width: 120 },
   { id: "origem", label: "Origem", default: false, sortable: true, width: 150 },
+  // D-PROD-390: do cadastro ATUAL do produto (opcionais).
+  { id: "categoria", label: "Categoria", default: false, sortable: true, width: 170 },
+  { id: "codigo", label: "Código", default: false, sortable: true, width: 100 },
 ];
 
 /**
@@ -59,6 +62,8 @@ export const valorDoCampoMovimento = (item, id) => {
   if (id === "data") return formatarDia(item.data);
   if (id === "numero") return String(item.numero ?? "");
   if (id === "produto") return String(item.produto_nome ?? "");
+  if (id === "categoria") return String(item.produto_categoria ?? "");
+  if (id === "codigo") return String(item.produto_codigo ?? "");
   if (id === "tipo") return rotuloDoMovimento(item);
   if (id === "deposito") return depositoDoMovimento(item);
   if (id === "quantidade") return quantidadeComDigitada(item);

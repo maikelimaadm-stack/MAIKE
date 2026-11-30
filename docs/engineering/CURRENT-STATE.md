@@ -17,6 +17,13 @@ rollout pausado **D-PROD-41**)
 | Banco | sem migration nesta etapa |
 | Plano | [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) |
 | Próximas | etapa 2 (entrada de animais por categoria + compra); as 6 confirmações da seção 7 foram dadas |
+## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-MOVIMENTOS: produto pelo cadastro de hoje (D-PROD-390)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-390**: a lista e o detalhe de Movimentos mostram nome, código e categoria do cadastro atual do produto; quantidade, unidade e valores continuam os do lançamento |
+| Banco | sem migration (só leitura) |
+| Relatório | [`MAIKE-ESTOQUE-MOVIMENTOS-PRODUTO-ATUAL-D390-REPORT.md`](./MAIKE-ESTOQUE-MOVIMENTOS-PRODUTO-ATUAL-D390-REPORT.md) |
 
 ## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-RELATORIO: impressão pelo Saldo, categoria principal e subcategoria, cartão (D-PROD-388)
 
