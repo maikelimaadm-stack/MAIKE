@@ -22,8 +22,8 @@ rollout pausado **D-PROD-41**)
 
 | Item | Estado |
 |---|---|
-| Decisão | **D-PROD-391**: cartão do Saldo em três linhas (produto e quantidade; depósito e valor; custo médio), sem o ⚡ |
-| Banco | sem migration (só tela) |
+| Decisão | **D-PROD-391**: cartões do Saldo em três linhas (produto e quantidade; subcategoria · depósito e valor; custo médio), divididos por categoria principal com subtotal e total no topo, sem o ⚡ |
+| Banco | sem migration (tela e leitura do Saldo) |
 | Relatório | [`MAIKE-ESTOQUE-SALDO-CARTAO-D391-REPORT.md`](./MAIKE-ESTOQUE-SALDO-CARTAO-D391-REPORT.md) |
 
 ## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-MOVIMENTOS: produto pelo cadastro de hoje (D-PROD-390)

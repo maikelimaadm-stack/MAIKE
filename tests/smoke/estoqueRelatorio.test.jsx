@@ -203,6 +203,35 @@ describe('D-PROD-391 — cartão do Saldo no desenho do "Cartão 1"', () => {
   });
 });
 
+describe('D-PROD-391 — cartões do Saldo divididos por categoria', () => {
+  const L = (nome, categoria, subcategoria, valor) => ({ produto_nome: nome, categoria, subcategoria, local_estoque_nome: 'Galpão', quantidade: '1.0000', unidade: 'L', custo_medio: valor, valor });
+  it('ordem: categoria principal primeiro, "Sem categoria" por último; título com subtotal e total no topo', async () => {
+    const { compararSaldoEmCartoes, separadorDosCartoesSaldo, corpoDoCartaoSaldo } = await import('@/components/estoque/TabelaSaldoEstoque');
+    const { render: desenhar } = await import('@testing-library/react');
+    const linhas = [L('Ureia', 'Nutrição animal', 'Suplementos', '600.0000'), L('LI 700', null, null, '2060.0000'), L('Glifosato', 'Insumos agrícolas', 'Herbicidas', '100.0000'), L('2,4-D', 'Insumos agrícolas', 'Herbicidas', '50.5000')];
+    const ordenadas = [...linhas].sort((a, b) => compararSaldoEmCartoes(a, b, 'produto'));
+    expect(ordenadas.map((l) => l.produto_nome)).toEqual(['2,4-D', 'Glifosato', 'Ureia', 'LI 700']);
+    const sep = separadorDosCartoesSaldo(ordenadas, true);
+    expect(sep(ordenadas[1], ordenadas[0])).toBeNull();
+    const topo = desenhar(<div>{sep(ordenadas[0], null)}</div>);
+    expect(topo.getByTestId('saldo-cartoes-total').textContent).toMatch(/Valor em estoque · 4 itens.*2\.810,50/);
+    expect(topo.getByTestId('saldo-cartoes-categoria').textContent).toMatch(/Insumos agrícolas.*150,50/);
+    topo.unmount();
+    const ultimo = desenhar(<div>{sep(ordenadas[3], ordenadas[2])}</div>);
+    expect(ultimo.queryByTestId('saldo-cartoes-total')).toBeNull();
+    expect(ultimo.getByTestId('saldo-cartoes-categoria').textContent).toMatch(/Sem categoria.*2\.060,00/);
+    ultimo.unmount();
+    // Com mais páginas por carregar: só o nome da categoria, sem valores.
+    const parcial = desenhar(<div>{separadorDosCartoesSaldo(ordenadas, false)(ordenadas[0], null)}</div>);
+    expect(parcial.queryByTestId('saldo-cartoes-total')).toBeNull();
+    expect(parcial.getByTestId('saldo-cartoes-categoria').textContent).toBe('Insumos agrícolas');
+    parcial.unmount();
+    // A subcategoria vai na frente do depósito.
+    const cartao = desenhar(corpoDoCartaoSaldo(ordenadas[0]));
+    expect([...cartao.getByTestId('saldo-cartao').children][1].children[0].textContent).toBe('Herbicidas · Galpão');
+  });
+});
+
 describe('D-PROD-386/388 — regras do relatório', () => {
   it('números no padrão brasileiro, porcentagem, filtros e o cabeçalho da empresa', () => {
     expect(formatarSaldo('4250.0000')).toBe('4.250');

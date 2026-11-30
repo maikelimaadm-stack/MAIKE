@@ -155,6 +155,7 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
             onOpen={abrir}
             renderAcoesDaLinha={renderAcoesDaLinha}
             isLoading={controller.isLoading}
+            temMais={Boolean(controller.chromeFooter?.hasMore)}
             showConfigColunas={controller.showConfigColunas}
             setShowConfigColunas={controller.setShowConfigColunas}
             matchesSearch={controller.matchesSearch}
