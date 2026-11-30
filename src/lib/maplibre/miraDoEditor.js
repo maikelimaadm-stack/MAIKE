@@ -1,5 +1,5 @@
 /**
- * D-PROD-362 — a mira fixa no centro da tela do editor do mapa, como no AgriWebb: a pessoa move o MAPA por baixo
+ * D-PROD-362 — a mira fixa no centro da tela do editor do mapa: a pessoa move o MAPA por baixo
  * da mira e toca "Marcar aqui". No dedo é mais preciso que tocar no ponto (o dedo cobre o lugar), e com "Seguir
  * minha posição" a mira fica em cima de onde a pessoa está.
  *

@@ -1,5 +1,5 @@
 /**
- * D-PROD-361 — cadastrar no mapa como no AgriWebb, etapa 1:
+ * D-PROD-361 — cadastrar no mapa, etapa 1:
  *  - o "+" da aba Pontos oferece Novo pasto · Novo ponto · Nova linha;
  *  - `/mapacadastro?novo=area|linha` abre direto o editor certo (antes só `ponto`);
  *  - no dedo, o vértice e a linha têm folga de toque maior e os botões do editor têm alvo de 44px.

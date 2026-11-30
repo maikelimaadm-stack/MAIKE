@@ -68,3 +68,8 @@ Toda missão termina com relatório em `docs/engineering/`. Sem relatório, a mi
 | A13 | Alterar o desenho de um schema em `base44/` (excluir fora do escopo é permitido por D-PROD-02) |
 | A14 | Fazer commit direto na `main` |
 | A15 | Continuar após falha de gate sem reportar |
+| A16 | Citar o nome de outro aplicativo, sistema ou empresa de software usado como referência — nem em comentário, relatório, nome de arquivo, mensagem de commit ou texto de PR. Ao estudar uma referência, descrever só o funcionamento, como "app de referência"; nunca copiar código, texto, ícone, imagem, cor ou layout dela, nem guardar no repositório arquivo tirado dela (R13, D-PROD-393) |
+
+> **Nota (D-PROD-393):** a linha A16 foi pedida pelo proprietário em 2026-11-30 ("não deixei nome nenhum de outro
+> aplicativo, coloque isso na regra, sem referências externas"). Texto redigido pelo agente; vale com a aprovação
+> explícita do proprietário no merge manual (`00-CONSTITUICAO.md` §4).

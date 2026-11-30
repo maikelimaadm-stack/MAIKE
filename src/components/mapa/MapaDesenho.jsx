@@ -1324,7 +1324,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
   };
 
   // Seguindo: cada leitura nova do GPS recentra o mapa (sem mudar o zoom). Com a mira ligada, ela fica em cima de
-  // onde a pessoa está. Arrastar o mapa com o dedo para de seguir, como no AgriWebb.
+  // onde a pessoa está. Arrastar o mapa com o dedo para de seguir.
   useEffect(() => {
     const map = mapInstanceRef.current;
     const p = minhaLocalizacao.posicao;

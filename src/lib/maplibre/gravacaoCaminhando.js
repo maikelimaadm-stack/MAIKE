@@ -1,5 +1,5 @@
 /**
- * D-PROD-363 — caminhar com o GPS gravando o contorno sozinho, como no AgriWebb ("walk the boundary").
+ * D-PROD-363 — caminhar com o GPS gravando o contorno sozinho ("walk the boundary").
  *
  * Antes, a captura por GPS só marcava um ponto quando a pessoa tocava "Marcar ponto N" em cada canto. Agora,
  * gravando, cada leitura boa do GPS a pelo menos `passoM` metros da última vira um ponto. No fim, a trilha é
