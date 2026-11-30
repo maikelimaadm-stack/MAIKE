@@ -1,6 +1,6 @@
 /**
- * D-PROD-367 — cadastrar no mapa como no AgriWebb, etapa 5:
- *  - KMZ (KML compactado do Google Earth/AgriWebb) abre no aparelho e importa como o KML;
+ * D-PROD-367 — cadastrar no mapa, etapa 5:
+ *  - KMZ (KML compactado do Google Earth e de outros apps de mapa) abre no aparelho e importa como o KML;
  *  - sem internet, excluir pasto (e ponto ligado a cocho/depósito/bebedouro) não faz nada pela metade: avisa que
  *    precisa de conexão (o histórico só o servidor tem); ponto simples e linha continuam indo para a fila.
  */

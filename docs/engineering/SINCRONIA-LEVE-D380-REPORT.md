@@ -1,11 +1,11 @@
-# Sincronização como no AgriWebb: leve e por baixo (D-PROD-380)
+# Sincronização: leve e por baixo (D-PROD-380)
 
 **Data:** 2026-11-28 · **Decisão:** [D-PROD-380](./DECISIONS.md) · **Migration:** nenhuma · **APK:** nenhum novo
 
 ## Pedido
 
 "Toda hora que estou entrando no meu sistema parece que fica sincronizando, aí mostra sincronizando, telas etc.
-Olha o AgriWebb, veja como funciona tudo isso e faça igual." O proprietário escolheu fazer primeiro a Etapa 1
+Olha o app de referência, veja como funciona tudo isso e faça igual." O proprietário escolheu fazer primeiro a Etapa 1
 (comportamento e avisos) e deixar o SQLite para a Etapa 2.
 
 ## Como estava
@@ -17,17 +17,13 @@ Olha o AgriWebb, veja como funciona tudo isso e faça igual." O proprietário es
 | App aberto | o mesmo a cada 6 h |
 | Na tela | cartão "Sincronizando %" no meio; aviso "Sincronizando — Enviando N registro(s)…"; ícone do topo girando até sem nada a enviar |
 
-## Como o AgriWebb faz (fontes públicas)
+## Como o app de referência faz (fontes públicas)
 
 - Sincroniza sozinho ao abrir o app com internet e, com a "sincronização em segundo plano", uns 5 s depois de cada
   registro salvo. Na tela: uma faixa com quantos registros faltam enviar e "Sincronizar agora".
-  <https://help.agriwebb.com/en/articles/6828757-syncing-the-mobile-app-best-practice>
 - Guarda os dados da fazenda no aparelho ("farms currently on the device", "Reset Sync Status").
-  <http://help.agriwebb.com/en/articles/3285378-mobile-app-settings>
 - Não resolve conflito sozinho (o mesmo lote mexido em dois celulares sem internet aparece duplicado); orienta um
-  login por pessoa. <https://www.agriwebb.com/blog/5-trending-questions-for-our-support-team/>
-- Banco local: provavelmente SQLite (repositórios públicos `android-sqlite-*` da AgriWebb), sem fonte que confirme.
-  <https://github.com/orgs/agriwebb/repositories>
+- Banco local: provavelmente SQLite (repositórios públicos `android-sqlite-*` do app de referência), sem fonte que confirme.
 
 ## O que mudou
 

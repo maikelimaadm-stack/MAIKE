@@ -49,6 +49,7 @@ low-code ou intelligence engines (D-PROD-03).
 | R6 | Governança vive em `docs/`, sem SSOT duplicado na raiz | `gate:governance-paths` |
 | R7 | 1 missão = 1 PR. Sem misturar missões | revisão humana |
 | R8 | Toda missão termina com relatório em `docs/engineering/` | revisão humana |
+| R13 | **Sem referências externas:** nenhum nome de outro aplicativo, sistema ou empresa de software em código, testes, scripts, documentos, nomes de arquivo, commits ou PRs. Para uma referência, escreva "app de referência", sem nome nem endereço. Fontes técnicas (ex.: pesquisa pública de pastagens) e as ferramentas usadas por dentro ficam fora (D-PROD-393) | `gate:sem-referencias-externas` |
 
 Desde a **P3** as regras de backend deixaram de ser futuras e têm gate próprio:
 

@@ -55,6 +55,11 @@ Violação exige **rollback**, não flexibilização da regra.
 | D24 | Copiar Studio, MDP/MMM, marketplace ou low-code do PROJETOMG | Copiar só a disciplina (D-PROD-03) |
 | D25 | Hardcodar chave ou segredo em `src/` | Variável de ambiente + `.env.example` |
 | D26 | Criar segunda fonte de menu ou de rota | SSOT em `src/lib/menuConfig.js` e `src/pages.config.js` |
+| D27 | Escrever o nome de outro aplicativo, sistema ou empresa de software (concorrente ou referência de produto) em código, teste, script, documento, nome de arquivo, commit ou PR | "app de referência" ou "outro app de pecuária", sem nome nem endereço; fonte técnica e ferramenta usada por dentro podem ser citadas (R13, `gate:sem-referencias-externas`, D-PROD-393) |
+
+> **Nota (D-PROD-393):** a linha D27 foi pedida pelo proprietário em 2026-11-30 ("não deixei nome nenhum de outro
+> aplicativo, coloque isso na regra, sem referências externas"). Texto redigido pelo agente; vale com a aprovação
+> explícita do proprietário no merge manual (`00-CONSTITUICAO.md` §4).
 
 > **Nota (D-PROD-155):** a Central Única de Lançamentos (`LancamentosFinanceiros`)
 > é a única exceção financeira autorizada, nos limites da decisão. Continua

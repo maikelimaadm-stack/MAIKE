@@ -1,10 +1,10 @@
-# Relatório: cadastrar no mapa como no AgriWebb, etapa 2 (D-PROD-362)
+# Relatório: cadastrar no mapa, etapa 2 (D-PROD-362)
 
 **Data:** 2026-11-27 · **Branch:** `claude/nifty-feynman-rh0kdn` · **Decisão:** [D-PROD-362](./DECISIONS.md)
 
 ## Pedido
 
-O proprietário pediu cadastrar no mapa como no AgriWebb, "movendo o ponto ou clicando para redirecionar na minha localização". A etapa 1 (D-PROD-361) levou o "+" com pasto, ponto e linha ao Mapa Geral e deixou o editor confortável no dedo. Esta etapa traz:
+O proprietário pediu cadastrar no mapa, "movendo o ponto ou clicando para redirecionar na minha localização". A etapa 1 (D-PROD-361) levou o "+" com pasto, ponto e linha ao Mapa Geral e deixou o editor confortável no dedo. Esta etapa traz:
 - a mira fixa no centro;
 - seguir a posição;
 - a seta de direção.

@@ -84,6 +84,7 @@ Todos os scripts vivem em `scripts/gates/`.
 | Fechamento de código | `npm run gate:source-closure` | Nenhum arquivo executável órfão em `src/` |
 | Integridade de imports | `npm run gate:import-integrity` | Nenhum import quebrado em `src/` |
 | Segredos | `npm run gate:no-secrets` | Nenhum segredo em arquivo versionado; nenhum `.env` |
+| Sem referências externas | `npm run gate:sem-referencias-externas` | Nenhum nome de outro aplicativo ou empresa de software (R13) |
 | Base44 | `npm run gate:base44` | Acoplamento só diminui (10 eixos) |
 | Contrato base pecuário | `npm run gate:modelobase1-pecuario` | O contrato de persistência e domínio da P2 (D-PROD-21) — **absoluto**, sem baseline |
 | Tenancy | `npm run gate:tenancy` | Schema Prisma e backend cumprem a tenancy — **absoluto** |
