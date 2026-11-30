@@ -1,4 +1,4 @@
-# ETAPA 2 — Entrada de animais · branch claude/rebanho-etapa2-entrada-animais · PR #PR_NUMERO
+# ETAPA 2 — Entrada de animais · branch claude/rebanho-etapa2-entrada-animais · PR #486
 
 Decisão: **D-PROD-396**. Plano: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md). Runbook da migration: [`REBANHO-ENTRADA-ANIMAIS-RUNBOOK-RELEASE.md`](./REBANHO-ENTRADA-ANIMAIS-RUNBOOK-RELEASE.md).
 
