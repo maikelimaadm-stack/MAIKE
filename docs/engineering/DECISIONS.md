@@ -11442,11 +11442,11 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - `estoqueTela.test.jsx` (abas).
 - **Fora:** relatórios por depósito com lotes, estoque mínimo e folha de contagem. Esses foram mostrados como modelos e ficam para quando o proprietário pedir.
 
-## D-PROD-388 — Rebanho por PASTO × CATEGORIA com a ORIGEM guardada por trás: levantamento e plano (etapa 1 de 5)
+## D-PROD-389 — Rebanho por PASTO × CATEGORIA com a ORIGEM guardada por trás: levantamento e plano (etapa 1 de 5)
 
 **Data:** 2026-11-30 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA, com a ORIGEM guardada por trás" (5 etapas, uma PR por etapa, nada muda nos números que já existem) · **Migration:** nenhuma (etapa só de documento)
 
-> **Numeração:** o prompt citou a D-PROD-385 como a última. `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-388, porque a D-PROD-386 está na `main` e a D-PROD-387 está reservada pela PR #478. O marcador passa a D-PROD-389.
+> **Numeração:** o prompt citou a D-PROD-385 como a última. `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-389: a D-PROD-386 está na `main`, a D-PROD-387 está reservada pela PR #478 e a D-PROD-388 pela PR #479. O marcador passa a D-PROD-390.
 
 - **Plano:** [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md). O levantamento foi feito em 4 frentes: motor; comandos e telas; quem cita lote/posição; offline.
 - **Modelo:**
@@ -11474,4 +11474,4 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - offline novo;
   - tarefas só na posição.
 
-<!-- Próxima decisão: D-PROD-389 -->
+<!-- Próxima decisão: D-PROD-390 -->

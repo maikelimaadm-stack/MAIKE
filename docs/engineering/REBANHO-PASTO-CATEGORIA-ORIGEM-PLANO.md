@@ -1,6 +1,6 @@
 ETAPA 1 — Levantamento e decisão escrita · branch `claude/rebanho-etapa1-levantamento` · PR (número no título da PR)
 
-# Rebanho por PASTO × CATEGORIA, com a ORIGEM guardada por trás — plano (D-PROD-388)
+# Rebanho por PASTO × CATEGORIA, com a ORIGEM guardada por trás — plano (D-PROD-389)
 
 **Data:** 2026-11-30 · **Missão:** REBANHO POR PASTO × CATEGORIA (5 etapas, uma PR por etapa) · **Esta etapa:** só levantamento e plano, sem código de produto e sem migration.
 
@@ -12,7 +12,7 @@ Levantamento feito por quatro frentes em paralelo:
 
 Os caminhos citados são do repositório em `origin/main` `d57ed9fbb`.
 
-> **Numeração.** O prompt cita a D-PROD-385 como a última registrada. Na `main` a D-PROD-386 já está registrada e a D-PROD-387 está reservada pela PR #478. `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-388**.
+> **Numeração.** O prompt cita a D-PROD-385 como a última registrada. Na `main` a D-PROD-386 já está registrada; a D-PROD-387 está reservada pela PR #478 e a D-PROD-388 pela PR #479. `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-389**.
 
 ---
 
@@ -322,7 +322,7 @@ ETAPA 1 — Levantamento e decisão escrita · branch `claude/rebanho-etapa1-lev
   | Onde | O quê |
   |---|---|
   | `docs/engineering/REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md` | este plano |
-  | `DECISIONS.md` | D-PROD-388 |
+  | `DECISIONS.md` | D-PROD-389 |
   | `CURRENT-STATE.md` | missão ativa |
 
 - **Conferência da garantia:** não se aplica (sem dado migrado nesta etapa); o método está na seção 4.2.
