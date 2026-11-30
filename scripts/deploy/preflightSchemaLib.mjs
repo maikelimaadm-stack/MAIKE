@@ -137,6 +137,18 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // atividade saíram com ela.)
   ['Produto', 'quantidade_padrao'],
   ['Produto', 'quantidade_padrao_unidade'],
+  // D-PROD-396 (MAIKE-REBANHO-PASTO-CATEGORIA, etapa 2): a entrada de animais lê e grava as linhas por categoria e toda
+  // leitura do Lote traz as 8 colunas da compra; sem a migration `20261201100000_entrada_animais_linhas`, a entrada de
+  // animais e as telas que leem o lote respondem 500.
+  ['CADANIMAISLINHA', 'cabecas'],
+  ['Lote', 'peso_origem_total_kg'],
+  ['Lote', 'peso_chegada_total_kg'],
+  ['Lote', 'preco_forma'],
+  ['Lote', 'preco_valor'],
+  ['Lote', 'valor_comissao'],
+  ['Lote', 'valor_outras_despesas'],
+  ['Lote', 'divisor_arroba'],
+  ['Lote', 'operacao_financeira_id'],
 ]);
 
 /**

@@ -94,6 +94,16 @@ const COLUNAS_OK = [
   // D-PROD-323: a quantidade padrão do produto.
   { table_name: 'Produto', column_name: 'quantidade_padrao' },
   { table_name: 'Produto', column_name: 'quantidade_padrao_unidade' },
+  // D-PROD-396: as linhas da entrada de animais e as 8 colunas da compra no Lote.
+  { table_name: 'CADANIMAISLINHA', column_name: 'cabecas' },
+  { table_name: 'Lote', column_name: 'peso_origem_total_kg' },
+  { table_name: 'Lote', column_name: 'peso_chegada_total_kg' },
+  { table_name: 'Lote', column_name: 'preco_forma' },
+  { table_name: 'Lote', column_name: 'preco_valor' },
+  { table_name: 'Lote', column_name: 'valor_comissao' },
+  { table_name: 'Lote', column_name: 'valor_outras_despesas' },
+  { table_name: 'Lote', column_name: 'divisor_arroba' },
+  { table_name: 'Lote', column_name: 'operacao_financeira_id' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };
