@@ -11402,6 +11402,46 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **App:** APK oficial **1.0.10** (código 11, `nativoMinimo` 5: o pacote novo roda no APK anterior).
 - **Testes:** `editorNoMapaD385.test.jsx` (E1–E10), `mapaControlesV13`, `mapaFocoBarraV12` (BARRA-9 a 11), `mapaPreferenciasIntegrada` (localização liga/desliga e centralizar).
 
+## D-PROD-386 — Estoque: relatório "Estoque atual" por categoria (aba Relatório)
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "agora preciso de um relatório para estoque", "queria saber apenas de estoque atual", "analise meu sistema [...] meu repositório makgestão [...] cabeçalhos com nome da empresa, logo e organização [...] pegue modelos de estoque como do Aegro" e, depois de três rodadas sobre os modelos, "perfeito [...] pode construir no sistema" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-386. O marcador passa a D-PROD-387.
+
+- **Modelo aprovado.** Foram três rodadas de prévia com o proprietário até a folha final:
+  - **Cabeçalho**, no padrão da ficha do produto e do `RelatorioBase` do MAKGESTÃO:
+    - logo da empresa;
+    - apelido como título;
+    - nome e local embaixo;
+    - "Posição em" e "Emitido em" à direita.
+  - Título "Estoque atual".
+  - Cada **categoria** como uma seção, com a quantidade de produtos e o subtotal.
+  - Colunas **Cód., Produto, Un., Saldo, Custo médio (R$) e Valor (R$)**.
+  - **Total geral** no mesmo estilo das seções, e rodapé com a data de impressão.
+  - **Ficou de fora, a pedido dele:**
+    - filtros;
+    - números do topo;
+    - gráfico;
+    - coluna de situação;
+    - cores por categoria;
+    - total em caixa preta;
+    - faixa verde.
+- **Servidor:** `GET /estoque/relatorio/estoque-atual?empresa_id=`.
+  - Usa a guarda da tela `sup-estoque` (`visualizar`), e a querystring é fechada.
+  - Fonte e conta são as mesmas do Saldo: as camadas `EstoqueLoteNota` disponíveis, com custo médio = valor ÷ saldo.
+  - Lista **só produtos com saldo**, somando os depósitos, em categorias por ordem alfabética, com "Sem categoria" por último.
+  - Tem subtotal e total como texto decimal, mais o cabeçalho da empresa: nome, apelido, endereço, cidade, estado e logotipo.
+  - Acima de 5.000 produtos com saldo, responde 400 em vez de cortar em silêncio.
+- **Tela:** a aba **Relatório** em Estoque, ao lado de Saldo e Movimentos.
+  - "Imprimir" e "Salvar PDF" abrem a impressão do navegador só com a folha, em A4 retrato (no PDF, "Salvar como PDF").
+  - "Excel" baixa a planilha em CSV com ponto e vírgula e vírgula decimal, que o Excel em português abre direto. Ela traz cada produto, o subtotal de cada categoria e o total geral.
+  - No celular a folha não rola para o lado.
+- **Testes:**
+  - `estoqueRelatorioAtual.test.mjs` (PG, 4): agrupamento, soma dos depósitos, estornado e saldo zero fora, subtotais, total, cabeçalho, fazenda vazia, isolamento, querystring fechada, 401 e 403.
+  - `estoqueRelatorio.test.jsx` (9): a chamada, a folha, o desenho aprovado, Imprimir e PDF, o Excel, vazio, erro, 390 px e regras.
+  - `estoqueTela.test.jsx` (abas).
+- **Fora:** relatórios por depósito com lotes, estoque mínimo e folha de contagem. Esses foram mostrados como modelos e ficam para quando o proprietário pedir.
+
 ## D-PROD-387 — Tarefas sem internet: o ponto marcado no mapa, as fotos, o histórico e a fila revistos
 
 > **Numeração:** nasceu D-PROD-386 (os testes no celular, TESTE 38 a 40, saíram com esse número), mas a PR #477 (estoque, aberta antes) já reservava a D-PROD-386. Esta é a **D-PROD-387**.
@@ -11438,4 +11478,21 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - no envio seguro o MAIKE já está acima (operation_id, "precisa de atenção", recusa por versão, envio em segundo plano); a lacuna do offline é a apresentação (Fatia 5).
 - **Ramo:** a pedido do proprietário, as fatias seguem no ramo de teste dele (`claude/bold-hypatia-xvovry`), uma depois da outra, cada uma com a sua decisão e o seu relatório; os PRs são abertos por fatia quando ele aprovar no celular.
 
-<!-- Próxima decisão: D-PROD-389 -->
+## D-PROD-389 — Tarefas no servidor: estados com pausa, ações com a regra no servidor, responsáveis, prazo com hora, comentários e áudio (FATIA 2 de 6)
+
+**Data:** 2026-11-30 · **Origem:** missão "tarefas no padrão do app de campo" (D-PROD-388), fatia 2: modelo e servidor · **Migration:** `20261130200000_tarefas_padrao_campo` (EXPAND)
+
+- **Estados:** Pendente · Em Andamento · **Pausada** · Concluída · Cancelada (a grafia de sempre). A troca de estado sai do PATCH e vai para `POST /lancamentos-tarefa/:id/acoes` (iniciar, pausar, retomar, concluir, reabrir, cancelar), com a regra no SERVIDOR (antes qualquer PATCH mudava qualquer status), `operation_id` (`tipoOperacao 'tarefa.acao'`), versão opcional e histórico na mesma transação. Concluir pede a observação; reabrir e cancelar pedem o motivo; pausar aceita motivo.
+- **App antigo:** o PATCH com `status` vira a ação equivalente quando a transição existe (o app instalado continua funcionando); sem transição, o status é ignorado.
+- **Tempo trabalhado:** `trabalhado_segundos` + `em_andamento_desde`, mantidos pelas ações (nunca digitados); `tempoTrabalhadoDosEventos` refaz a conta a partir do histórico.
+- **Prazo e atrasada:** `hora_prevista` (HH:MM); `atrasada` calculada no servidor no fuso da fazenda (prazo passou e não está concluída/cancelada). Mudar o prazo grava "Prazo alterado".
+- **Responsáveis:** tabela `TarefaResponsavel` (0 a 10 por tarefa); `responsaveis_ids` na criação/edição; "Responsável incluído/removido" no histórico. Até a fatia 2b, `responsavel_id`/`responsavel` seguem = o primeiro (o app antigo lê). Script `scripts/ops/tarefas-responsaveis-dados.mjs` copia os responsáveis de hoje (simula por padrão).
+- **Comentários e anexos:** tabelas `ComentarioTarefa` e `AnexoTarefa` (foto e ÁUDIO: até 180 s e 2 MB; 3 por comentário; 10 por tarefa, fora as fotos da tarefa); idempotentes por `operation_id`; `/comentarios-tarefa/mudancas` e `/anexos-tarefa/mudancas` para o aparelho.
+- **Histórico com autor:** `autor_id`/`autor_nome` em cada evento, do `auth_context`.
+- **Permissão (antes só acesso total gravava):** quem gerencia (acesso total ou `editar` na tela de tarefas) faz tudo; criar pede `novo`; excluir de vez pede `excluir` e só sem execução (senão `TAREFA_COM_EXECUCAO`: cancelar no lugar); o **responsável** age, comenta e anexa nas tarefas dele.
+- **Erros novos:** `TAREFA_TRANSICAO_INVALIDA`, `TAREFA_SEM_PERMISSAO`, `TAREFA_COM_EXECUCAO`, `TAREFA_ANEXO_LIMITE`, `TAREFA_MOTIVO_OBRIGATORIO`, `TAREFA_OBSERVACAO_OBRIGATORIA`.
+- **Release:** a migration é EXPAND (tabelas e colunas novas, sem apagar nada) e entra em produção pelo `release-migrate` com o GO do proprietário. A saída de `responsavel_id`/`responsavel` (CONTRACT) é a **fatia 2b**, isolada, depois do script dos responsáveis.
+- **Testes:** `tarefaAcoesD389` (19), `tarefaResponsaveisPrazoD389` (9), `tarefaComentariosAnexosD389` (9), `tarefaPermissoesD389` (8), mais os de tarefas, permissões e migrations existentes.
+- **Relatório:** [`MAIKE-TAREFAS-SERVIDOR-D389-REPORT.md`](./MAIKE-TAREFAS-SERVIDOR-D389-REPORT.md)
+
+<!-- Próxima decisão: D-PROD-390 -->
