@@ -61,8 +61,36 @@ export const compararSaldoParaOrdenar = (a, b, colId) => {
 /** @param {any} item */
 export const textoBuscaSaldo = (item) => [item.produto_nome, item.produto_codigo, item.local_estoque_nome].filter(Boolean).join(" ");
 
+/**
+ * D-PROD-391 — o corpo do cartão do Saldo, no desenho do "Cartão 1" aprovado e no visual da casa: o produto com a
+ * quantidade em verde; o depósito com o valor; e o custo médio. Sem selo, sem rótulos empilhados e sem ações.
+ * @param {any} item
+ */
+export const corpoDoCartaoSaldo = (item) => {
+  const linha = "flex items-baseline justify-between gap-3";
+  const apagado = "min-w-0 truncate text-[12.5px] text-[var(--mg-text-3,#6b6c66)]";
+  const numero = "shrink-0 whitespace-nowrap text-[12.5px] tabular-nums";
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="saldo-cartao">
+      <div className={`${linha} pr-7`}>
+        <span className="min-w-0 truncate text-[14px] font-semibold" title={valorDoCampoSaldo(item, "produto")}>{valorDoCampoSaldo(item, "produto") || "–"}</span>
+        <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[#1f8a47]" data-testid="saldo-quantidade">{valorDoCampoSaldo(item, "quantidade") || "–"}</span>
+      </div>
+      <div className={linha}>
+        <span className={apagado} title={valorDoCampoSaldo(item, "deposito")}>{valorDoCampoSaldo(item, "deposito") || "–"}</span>
+        <span className={numero}>{valorDoCampoSaldo(item, "valor") || "–"}</span>
+      </div>
+      <div className={linha}>
+        <span className={apagado}>Custo médio</span>
+        <span className={numero}>{valorDoCampoSaldo(item, "custo") || "–"}</span>
+      </div>
+    </div>
+  );
+};
+
 /** @param {any} props */
 export default function TabelaSaldoEstoque(props) {
+  const emCartoes = props.viewMode === "cards";
   // D-PROD-388: a quantidade em verde e destaque (como no cartão aprovado); o resto, texto simples.
   const renderCell = useCallback((/** @type {any} */ item, /** @type {string} */ colId) => {
     const texto = valorDoCampoSaldo(item, colId) || "–";
@@ -82,7 +110,8 @@ export default function TabelaSaldoEstoque(props) {
       emptyText={props.emptyText}
       isLoading={props.isLoading}
       onOpen={props.onOpen}
-      renderAcoesDaLinha={props.renderAcoesDaLinha}
+      renderAcoesDaLinha={emCartoes ? undefined : props.renderAcoesDaLinha}
+      cardsBody={corpoDoCartaoSaldo}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}
       searchQuery=""

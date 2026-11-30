@@ -11507,4 +11507,16 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - A categoria e o código viram colunas opcionais da lista e linhas do detalhe.
 - **Testes:** `estoqueConsulta.test.mjs` (mudar o cadastro muda lista, busca e detalhe; o gravado fica igual).
 
-<!-- Próxima decisão: D-PROD-391 -->
+## D-PROD-391 — Estoque: cartão do Saldo no desenho do "Cartão 1", sem ações
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "preciso ajustar os cartões agora para ficar [...] do estilo do cartão 1 mas o modelo visual o nosso"; "tira aquelas ações dos cartões também" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-391. O marcador passa a D-PROD-392.
+
+- **Decisão:** no modo cartões da aba Saldo, cada cartão tem três linhas, no visual do Base1: produto e quantidade (em verde); depósito e valor; "Custo médio" e o custo. Saem o selo com as iniciais e os rótulos empilhados.
+  - **Sem ações no cartão:** o ⚡ sai dos cartões. O toque duplo continua abrindo os Movimentos do produto naquele depósito. "Ver lotes e validade" fica na tabela.
+  - **Não muda:** a tabela, os filtros, a impressão e os dados (um cartão por produto e depósito).
+  - **Fora desta decisão:** os títulos de categoria com subtotal e o total no topo do "Cartão 1".
+- **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (as três linhas do cartão; sem dado, travessão).
+
+<!-- Próxima decisão: D-PROD-392 -->

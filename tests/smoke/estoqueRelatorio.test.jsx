@@ -186,6 +186,23 @@ describe('D-PROD-388 — cartão do Saldo com as informações do "Cartão 3"', 
   });
 });
 
+describe('D-PROD-391 — cartão do Saldo no desenho do "Cartão 1"', () => {
+  it('produto e quantidade em verde; depósito e valor; custo médio; sem dado, travessão', async () => {
+    const { corpoDoCartaoSaldo } = await import('@/components/estoque/TabelaSaldoEstoque');
+    const { render: desenhar } = await import('@testing-library/react');
+    const { getByTestId, unmount } = desenhar(corpoDoCartaoSaldo({ produto_nome: 'Diesel S10', local_estoque_nome: 'Tanque', quantidade: '3820.0000', unidade: 'L', custo_medio: '5.9200', valor: '22614.4000' }));
+    const linhas = [...getByTestId('saldo-cartao').children].map((l) => [...l.children].map((c) => c.textContent));
+    expect(linhas[0]).toEqual(['Diesel S10', '3.820 L']);
+    expect(linhas[1][0]).toBe('Tanque');
+    expect(linhas[1][1]).toMatch(/R\$\s22\.614,40/);
+    expect(linhas[2][0]).toBe('Custo médio');
+    expect(linhas[2][1]).toMatch(/5,92/);
+    unmount();
+    const vazio = desenhar(corpoDoCartaoSaldo({ produto_nome: 'Vacina', local_estoque_nome: 'Farmácia', quantidade: '0.0000', unidade: 'UN', custo_medio: null, valor: '0.0000' }));
+    expect([...vazio.getByTestId('saldo-cartao').children][2].children[1].textContent).toBe('–');
+  });
+});
+
 describe('D-PROD-386/388 — regras do relatório', () => {
   it('números no padrão brasileiro, porcentagem, filtros e o cabeçalho da empresa', () => {
     expect(formatarSaldo('4250.0000')).toBe('4.250');
