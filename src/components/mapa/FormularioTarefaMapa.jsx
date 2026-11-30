@@ -130,8 +130,11 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     });
   }, [nomeUsuarioAtual]);
 
-  const [pendingImageFiles, setPendingImageFiles] = useState([]); // File[] aguardando upload
-  const [previewUrls, setPreviewUrls] = useState([]); // URLs de preview local
+  // D-PROD-387: ao voltar de "Marcar/Alterar ponto no mapa", as fotos novas escolhidas antes voltam junto (antes eram
+  // perdidas sem aviso: o formulário fecha enquanto a pessoa toca no mapa)
+  const fotosQueVoltaram = /** @type {File[]} */ (tarefa?._fotosNovas || initialDraft?._fotosNovas || []);
+  const [pendingImageFiles, setPendingImageFiles] = useState(fotosQueVoltaram); // File[] aguardando upload
+  const [previewUrls, setPreviewUrls] = useState(() => fotosQueVoltaram.map((f) => URL.createObjectURL(f))); // URLs de preview local
   // D-PROD-338: as miniaturas das fotos novas são liberadas ao sair do formulário (antes ficavam na memória).
   const previewUrlsRef = useRef(previewUrls);
   previewUrlsRef.current = previewUrls;
@@ -175,6 +178,17 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     setPendingImageFiles((prev) => [...prev, ...aceitas]);
     setPreviewUrls((prev) => [...prev, ...aceitas.map((f) => URL.createObjectURL(f))]);
   };
+
+  /**
+   * D-PROD-387: o que vai para o mapa enquanto a pessoa marca o ponto e volta depois: o formulário, as fotos novas e a
+   * tarefa como estava (`_original`: a versão que o servidor confere e o ponto de antes, para o histórico dizer
+   * "Mudança de Local"). Nas voltas seguintes, o `_original` da primeira vez continua.
+   */
+  const rascunhoParaOMapa = () => ({
+    ...formData,
+    _fotosNovas: pendingImageFiles,
+    _original: tarefa?._original || initialDraft?._original || (tarefa?.id ? tarefa : null),
+  });
 
   const removeNewImage = (index) => {
     URL.revokeObjectURL(previewUrls[index]);
@@ -433,7 +447,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           <div className="space-y-2">
             {(formData.area_nome || formData.lote_nome) && <div className="text-xs text-slate-600"><span className="font-medium">VINCULADO A:</span> {formData.area_nome || formData.lote_nome}</div>}
             {formData.coordenadas ? <div className="text-xs text-slate-600 flex items-center gap-2"><MapPin className="w-3.5 h-3.5" />{formData.coordenadas.lat.toFixed(6)}, {formData.coordenadas.lng.toFixed(6)}</div> : <div className="text-xs text-slate-500">MARQUE O PONTO EXATO NO MAPA PARA FACILITAR A EXECUÇÃO.</div>}
-            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (onRequestSelectLocation) { onRequestSelectLocation(formData); return; } setShowLocationPicker(true); }}>
+            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (onRequestSelectLocation) { onRequestSelectLocation(rascunhoParaOMapa()); return; } setShowLocationPicker(true); }}>
               <Crosshair className="w-3.5 h-3.5" />
               {formData.coordenadas ? "Alterar ponto no mapa" : "Marcar ponto no mapa"}
             </Button>

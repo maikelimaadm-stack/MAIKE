@@ -11442,6 +11442,28 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - `estoqueTela.test.jsx` (abas).
 - **Fora:** relatórios por depósito com lotes, estoque mínimo e folha de contagem. Esses foram mostrados como modelos e ficam para quando o proprietário pedir.
 
+## D-PROD-387 — Tarefas sem internet: o ponto marcado no mapa, as fotos, o histórico e a fila revistos
+
+> **Numeração:** nasceu D-PROD-386 (os testes no celular, TESTE 38 a 40, saíram com esse número), mas a PR #477 (estoque, aberta antes) já reservava a D-PROD-386. Esta é a **D-PROD-387**.
+
+**Data:** 2026-11-30 · **Origem:** o proprietário, usando o app sem internet: "não altera ponto, não salva com imagem, não mostra histórico"; pediu a revisão de tudo, comparando com o jeito de trabalhar offline do app de referência (só a lógica).
+
+- **Referência estudada (só a lógica):** grava primeiro no celular e a tela lê do celular; id gerado no aparelho; cada comentário/evento é um registro próprio, mostrado na hora; foto com miniatura e arquivo guardado à parte, que sobe depois do registro e só sai do celular com a resposta; envio disparado por vários sinais (gravação, volta da rede, volta do app, de tempos em tempos); quantidade esperando à vista. O MAIKE já tinha a maior parte disso (D-PROD-296 a 343); os defeitos estavam nos pontos abaixo.
+- **A causa principal de "não salva" (achada no TESTE 39):** o React Query PAUSAVA toda gravação assim que o celular avisava que perdeu a rede (modo avião) e só a soltava quando a internet voltava (`networkMode: 'online'`, o padrão das mutations). A tela ficava "Salvando…" para sempre e a fila do aparelho nem era chamada. As leituras já rodavam sem internet (D-PROD-301); agora as gravações também (`mutations.networkMode: 'always'` em `src/lib/query-client.js`): o que tem fila guarda no celular, o que só vai com internet recusa com aviso. Não tem a ver com o tipo de banco do celular: o IndexedDB guarda tudo sem internet, como o SQLite do app de referência.
+- **Ponto da tarefa no mapa:**
+  - no mapa do Google o toque não levava o lugar: a tarefa ficava com o ponto antigo (só o pasto mudava) e o toque fora de pasto não fazia nada. Agora todo toque, marcando o ponto, vai com o lugar do dedo (`onTocarMapa`; no site também o pasto, a linha e o mapa vazio; no app o marcador tocado);
+  - no mapa do site (MapLibre) o toque em cima de um ícone era ignorado; marcando o ponto, agora vale o lugar do dedo em qualquer toque, e o ícone tocado não abre o detalhe dele.
+- **Rascunho da tarefa:** "Marcar/Alterar ponto no mapa" perdia as fotos novas escolhidas antes (sem aviso) e, na volta, o "antes" era o rascunho com o ponto novo: o histórico dizia "Edição" e não ia a versão (D-PROD-358). O rascunho agora leva as fotos novas e a tarefa original (`_original`).
+- **Histórico:**
+  - cada edição com evento feita sem internet vai como item próprio na fila (opção `campoDoEvento` do adaptador): antes Criação → Mudança de Local → Conclusão chegavam ao servidor como um evento só;
+  - os eventos que esperam envio aparecem nos detalhes e no histórico, com o selo "Aguardando envio" (`eventosDeTarefaNaFila`);
+  - depois de gravar, o histórico é relido do servidor na hora (com internet); o histórico entra na sincronização leve do dia a dia.
+- **Fotos:** sessão vencida também guarda a foto (antes a tarefa inteira dava erro); fotos guardadas sozinhas disparam o envio de minuto em minuto (`registrarEsperaExtra`); excluir a tarefa apaga as fotos guardadas dela; tarefa com exclusão na fila não recebe fotos.
+- **Fila:** a edição de um registro que não está na cópia do celular não grava ali um registro "em branco"; a edição somada a uma criação pendente soma aos dados da criação.
+- **Avisos:** "Alteração/Evento salvo no aparelho" quando ficou para depois; falha ao registrar evento avisa (antes nada).
+- **Testes:** `tarefasOfflineD387.test.js` (TO-01 a TO-07); `detalhesV12Tarefa` (histórico relido do servidor); `fotosEmPartesD357` (mocks).
+- **Fica para depois:** fotos presas atrás de uma edição recusada (esperam a pessoa decidir na Sincronização); histórico por tarefa no servidor (hoje os 500 mais novos do cliente).
+
 ## D-PROD-388 — Estoque: relatório impresso pelo "Imprimir" do Saldo, com categoria principal e subcategoria; cartão do Saldo
 
 **Data:** 2026-11-30 · **Origem:** o proprietário, depois de ver os modelos: "inclua esse relatório C [...] não preciso que crie agora uma aba de relatório, você pode colocar lá na impressão do saldo, no botão de mais opções tem lá imprimir, ele vai imprimir de acordo com o filtro da tabela, e meu card você vai ajustar para ficar com as informações do cartão 3" · **Migration:** nenhuma
@@ -11506,6 +11528,41 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Nada é regravado:** o movimento continua com a cópia do dia; só a leitura mudou. Sem o produto no cadastro, vale a cópia.
   - A categoria e o código viram colunas opcionais da lista e linhas do detalhe.
 - **Testes:** `estoqueConsulta.test.mjs` (mudar o cadastro muda lista, busca e detalhe; o gravado fica igual).
+
+## D-PROD-391 — Tarefas e offline no padrão do app de campo de referência: levantamento (FATIA 1 de 6)
+
+**Data:** 2026-11-30 · **Origem:** o proprietário pediu tarefas no padrão do app de campo de referência ("simples, mas melhor") e o offline no mesmo nível ou acima, em 6 fatias; a primeira é só o levantamento. Pediu também seguir no ramo de teste dele (o APK de teste), em vez de uma branch por fatia.
+
+> **Numeração:** nasceu D-PROD-388 (depois de a PR #477 levar a D-PROD-386). Antes do merge, a `main` deu a D-PROD-388 ao relatório impresso do estoque (PR #479), a D-PROD-389 ao rebanho por pasto × categoria (PR #480) e a D-PROD-390 aos movimentos do estoque (PR #481), e passou a indicar `Próxima decisão: D-PROD-391`, que é esta (`node scripts/dev/proxima-decisao.mjs`, regra A5).
+
+- **Decisão:** comparar a referência (só o funcionamento; nada copiado, APK fora do repositório) com o MAIKE e registrar as lacunas em [`REF-APP-CAMPO-TAREFAS-OFFLINE.md`](./REF-APP-CAMPO-TAREFAS-OFFLINE.md), com a fatia que resolve cada uma.
+- **Achados que mudam o plano:**
+  - hoje só quem tem acesso total grava tarefa no servidor (`GUARDAS.tarefa = porAcessoTotal`): a Fatia 2 cria a permissão do responsável (age na própria tarefa) e a de quem gerencia;
+  - o servidor não confere as mudanças de estado (qualquer PATCH muda o status): a Fatia 2 traz comandos com a regra no servidor, `operation_id` e versão;
+  - a referência tem UM responsável e pausa como "impedimento"; o MAIKE terá 1 ou mais responsáveis e pausa com motivo opcional;
+  - o histórico não grava quem fez: a Fatia 2 grava o autor;
+  - o "notificar em" da referência vira o aviso "vence em breve" (Fatia 4);
+  - no envio seguro o MAIKE já está acima (operation_id, "precisa de atenção", recusa por versão, envio em segundo plano); a lacuna do offline é a apresentação (Fatia 5).
+- **Ramo:** a pedido do proprietário, as fatias seguem no ramo de teste dele (`claude/bold-hypatia-xvovry`), uma depois da outra, cada uma com a sua decisão e o seu relatório; os PRs são abertos por fatia quando ele aprovar no celular.
+
+## D-PROD-392 — Tarefas no servidor: estados com pausa, ações com a regra no servidor, responsáveis, prazo com hora, comentários e áudio (FATIA 2 de 6)
+
+**Data:** 2026-11-30 · **Origem:** missão "tarefas no padrão do app de campo" (D-PROD-391), fatia 2: modelo e servidor · **Migration:** `20261130200000_tarefas_padrao_campo` (EXPAND)
+
+> **Numeração:** nasceu D-PROD-389, que a `main` deu ao rebanho por pasto × categoria (PR #480); esta é a **D-PROD-392**. O número não está no `migration.sql`, então o checksum (`4c4b4720…96fd`) não muda, nem o registro já aplicado em produção, que guarda só o nome e o checksum. O GO do proprietário para aplicar foi dado com o número D-PROD-389; é a mesma decisão.
+
+- **Estados:** Pendente · Em Andamento · **Pausada** · Concluída · Cancelada (a grafia de sempre). A troca de estado sai do PATCH e vai para `POST /lancamentos-tarefa/:id/acoes` (iniciar, pausar, retomar, concluir, reabrir, cancelar), com a regra no SERVIDOR (antes qualquer PATCH mudava qualquer status), `operation_id` (`tipoOperacao 'tarefa.acao'`), versão opcional e histórico na mesma transação. Concluir pede a observação; reabrir e cancelar pedem o motivo; pausar aceita motivo.
+- **App antigo:** o PATCH com `status` vira a ação equivalente quando a transição existe (o app instalado continua funcionando); sem transição, o status é ignorado.
+- **Tempo trabalhado:** `trabalhado_segundos` + `em_andamento_desde`, mantidos pelas ações (nunca digitados); `tempoTrabalhadoDosEventos` refaz a conta a partir do histórico.
+- **Prazo e atrasada:** `hora_prevista` (HH:MM); `atrasada` calculada no servidor no fuso da fazenda (prazo passou e não está concluída/cancelada). Mudar o prazo grava "Prazo alterado".
+- **Responsáveis:** tabela `TarefaResponsavel` (0 a 10 por tarefa); `responsaveis_ids` na criação/edição; "Responsável incluído/removido" no histórico. Até a fatia 2b, `responsavel_id`/`responsavel` seguem = o primeiro (o app antigo lê). Script `scripts/ops/tarefas-responsaveis-dados.mjs` copia os responsáveis de hoje (simula por padrão).
+- **Comentários e anexos:** tabelas `ComentarioTarefa` e `AnexoTarefa` (foto e ÁUDIO: até 180 s e 2 MB; 3 por comentário; 10 por tarefa, fora as fotos da tarefa); idempotentes por `operation_id`; `/comentarios-tarefa/mudancas` e `/anexos-tarefa/mudancas` para o aparelho.
+- **Histórico com autor:** `autor_id`/`autor_nome` em cada evento, do `auth_context`.
+- **Permissão (antes só acesso total gravava):** quem gerencia (acesso total ou `editar` na tela de tarefas) faz tudo; criar pede `novo`; excluir de vez pede `excluir` e só sem execução (senão `TAREFA_COM_EXECUCAO`: cancelar no lugar); o **responsável** age, comenta e anexa nas tarefas dele.
+- **Erros novos:** `TAREFA_TRANSICAO_INVALIDA`, `TAREFA_SEM_PERMISSAO`, `TAREFA_COM_EXECUCAO`, `TAREFA_ANEXO_LIMITE`, `TAREFA_MOTIVO_OBRIGATORIO`, `TAREFA_OBSERVACAO_OBRIGATORIA`.
+- **Release:** a migration é EXPAND (tabelas e colunas novas, sem apagar nada). **Aplicada em produção em 2026-11-30** com o GO do proprietário ("pode aplicar o banco"), pelo SQL do Supabase numa transação só, como na UE-1 (D-PROD-371): ensaio com ROLLBACK, depois COMMIT, logo após a D-PROD-383. Conferido: 86 migrations concluídas, nenhuma com falha, 102 tabelas, as 5 colunas novas, RLS e política nas 3 tabelas novas, e as 4 tarefas intactas. Enquanto esta PR não entra na `main`, o `release-migrate` da `main` acusa esta migration como "no banco e fora da branch": não rodar o `release-migrate` antes do merge. A saída de `responsavel_id`/`responsavel` (CONTRACT) é a **fatia 2b**, isolada, depois do script dos responsáveis.
+- **Testes:** `tarefaAcoesD392` (19), `tarefaResponsaveisPrazoD392` (9), `tarefaComentariosAnexosD392` (9), `tarefaPermissoesD392` (8), mais os de tarefas, permissões e migrations existentes.
+- **Relatório:** [`MAIKE-TAREFAS-SERVIDOR-D392-REPORT.md`](./MAIKE-TAREFAS-SERVIDOR-D392-REPORT.md)
 
 ## D-PROD-393 — Sem referências externas: nenhum nome de outro aplicativo no repositório (regra R13 e gate)
 
