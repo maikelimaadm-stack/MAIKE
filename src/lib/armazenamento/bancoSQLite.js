@@ -86,8 +86,6 @@ let sqliteInjetado = null;
 let arquivosInjetado = null;
 /** @type {Promise<{conexao: any, executor: Executor}>|null} */
 let abrindo = null;
-/** @type {Promise<unknown>} */
-let cadeia = Promise.resolve();
 /** O que deu ao ligar o modo WAL e a espera de trava (para diagnóstico). */
 let pragmas = { wal: /** @type {string|null} */ (null), busy_timeout: /** @type {string|null} */ (null) };
 
@@ -101,7 +99,6 @@ export const definirSQLiteDeTeste = (plugins = {}) => {
   sqliteInjetado = plugins.sqlite ?? null;
   arquivosInjetado = plugins.arquivos ?? null;
   abrindo = null;
-  cadeia = Promise.resolve();
   pragmas = { wal: null, busy_timeout: null };
 };
 
@@ -275,14 +272,49 @@ const conexaoPronta = () => {
  * @param {(executor: Executor) => Promise<T>} fn
  * @returns {Promise<T>}
  */
-export const naFilaDoBanco = (fn) => {
-  const vez = cadeia.then(async () => {
-    const { executor } = await conexaoPronta();
-    return fn(executor);
-  });
-  cadeia = vez.catch(() => {});
-  return vez;
+/**
+ * A fila tem duas vezes: 'alta' (o padrão: leituras das telas, a fila de envio, os cadastros guardados) e 'baixa'
+ * (gravar por trás as cópias das leituras do servidor, que podem ter vários MB). Continua uma operação de cada vez,
+ * mas, entre uma e outra, a de vez alta passa na frente: abrir o mapa não espera gravar a cópia de uma lista grande.
+ * Dentro da mesma vez, a ordem é a de chegada.
+ * @type {{alta: Array<() => Promise<void>>, baixa: Array<() => Promise<void>>}}
+ */
+const esperando = { alta: [], baixa: [] };
+let rodando = false;
+
+const rodarAFila = async () => {
+  if (rodando) return;
+  rodando = true;
+  try {
+    for (;;) {
+      const proxima = esperando.alta.shift() ?? esperando.baixa.shift();
+      if (!proxima) break;
+      await proxima();
+    }
+  } finally {
+    rodando = false;
+  }
 };
+
+/**
+ * @template T
+ * @param {(executor: Executor) => Promise<T>} fn
+ * @param {{prioridade?: 'alta'|'baixa'}} [opcoes]
+ * @returns {Promise<T>}
+ */
+export const naFilaDoBanco = (fn, opcoes = {}) =>
+  new Promise((resolve, reject) => {
+    const vez = opcoes.prioridade === 'baixa' ? 'baixa' : 'alta';
+    esperando[vez].push(async () => {
+      try {
+        const { executor } = await conexaoPronta();
+        resolve(await fn(executor));
+      } catch (erro) {
+        reject(erro);
+      }
+    });
+    void rodarAFila();
+  });
 
 /**
  * Roda `fn` numa transação, na fila única: tudo ou nada.
@@ -291,7 +323,7 @@ export const naFilaDoBanco = (fn) => {
  * @param {(executor: Executor) => Promise<T>} fn
  * @returns {Promise<T>}
  */
-export const emTransacao = (fn) => naFilaDoBanco((executor) => executor.transacao(() => fn(executor)));
+export const emTransacao = (fn, opcoes = {}) => naFilaDoBanco((executor) => executor.transacao(() => fn(executor)), opcoes);
 
 /** Abre o banco e aplica o esquema (lança se o plugin falhar). */
 export const abrirBanco = async () => {

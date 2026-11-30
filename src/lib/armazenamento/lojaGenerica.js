@@ -73,7 +73,7 @@ const soltarArquivos = async (ex, banco, loja, chave) => {
  * @param {(ex: import('./bancoSQLite.js').Executor, arquivos: {novos: string[], antigos: string[]}) => Promise<T>} operacao
  * @returns {Promise<T>}
  */
-const gravacao = (operacao) =>
+const gravacao = (operacao, opcoes = {}) =>
   naFilaDoBanco(async (ex) => {
     const arquivos = { novos: /** @type {string[]} */ ([]), antigos: /** @type {string[]} */ ([]) };
     let resultado;
@@ -87,7 +87,7 @@ const gravacao = (operacao) =>
       await apagarArquivo(caminho).catch((erro) => console.warn('[armazenamento] arquivo antigo não apagado:', caminho, erro));
     }
     return resultado;
-  });
+  }, opcoes);
 
 /**
  * Serializa gravando os arquivos e anotando os caminhos novos.
@@ -187,12 +187,12 @@ export const adicionar = (/** @type {string} */ banco, /** @type {string} */ loj
   });
 
 /** `put` do IndexedDB: cria ou substitui. Devolve a chave. */
-export const gravar = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {any} */ valor) =>
+export const gravar = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {any} */ valor, opcoes = {}) =>
   gravacao(async (ex, arquivos) => {
     const { guardar, chave, forma } = await prepararChave(ex, banco, loja, valor);
     await porRegistro(ex, arquivos, banco, loja, forma, guardar);
     return chave;
-  });
+  }, opcoes);
 
 /**
  * Vários `put` numa transação só: tudo ou nada. Chave inválida recusa antes de gravar qualquer um;
@@ -338,7 +338,7 @@ export const contar = (/** @type {string} */ banco, /** @type {string} */ loja) 
  * @param {string} banco @param {string} loja @param {unknown} chave
  * @param {(atual: any) => any} decidir
  */
-export const lerEGravar = (banco, loja, chave, decidir) => {
+export const lerEGravar = (banco, loja, chave, decidir, opcoes = {}) => {
   definicaoDaLoja(banco, loja);
   const forma = formaDaChave(chave);
   return gravacao(async (ex, arquivos) => {
@@ -352,7 +352,7 @@ export const lerEGravar = (banco, loja, chave, decidir) => {
     const preparado = await prepararChave(ex, banco, loja, novo);
     await porRegistro(ex, arquivos, banco, loja, preparado.forma, preparado.guardar);
     return true;
-  });
+  }, opcoes);
 };
 
 /**
@@ -456,7 +456,8 @@ export const espelharLoja = (banco, loja, pares) => {
 
 /**
  * Apaga da pasta do app os arquivos que nenhum registro usa (sobra de gravação interrompida). Roda
- * sozinho na fila do banco, então não pega arquivo de gravação em andamento. Nunca lança.
+ * sozinho na fila do banco, então não pega arquivo de gravação em andamento. Vai na vez baixa: não atrasa a
+ * abertura nem as telas. Nunca lança.
  * @returns {Promise<number>} quantos apagou
  */
 export const limparArquivosSoltos = () =>
@@ -475,7 +476,7 @@ export const limparArquivosSoltos = () =>
       );
     }
     return apagados;
-  }).catch((erro) => {
+  }, { prioridade: 'baixa' }).catch((erro) => {
     console.warn('[armazenamento] limpeza de arquivos soltos falhou:', erro);
     return 0;
   });

@@ -82,11 +82,8 @@ const decidir = async () => {
     return 'indexeddb';
   }
   marcarQuePassou();
-  try {
-    await limparArquivosSoltos();
-  } catch (erro) {
-    console.warn('[armazenamento] limpeza de arquivos soltos falhou (sem efeito nos dados):', erro);
-  }
+  // Por trás, na vez baixa do banco: a abertura não espera a limpeza (ela nunca lança).
+  void limparArquivosSoltos();
   return 'sqlite';
 };
 

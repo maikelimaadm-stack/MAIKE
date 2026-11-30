@@ -327,6 +327,37 @@ describe('SQLite etapa 1 — respostas guardadas', () => {
     expect(dbs.filter((d) => d.version > 0).map((d) => d.name)).toEqual([]);
   });
 
+  it('SQ-05b a cópia vai para a memória na hora e para o SQLite por trás; várias do mesmo caminho viram uma', async () => {
+    const { respostas } = await carregar(true);
+    await respostas.lerResposta('cli_1', '/aquecer');
+    const gravacoes = () => falso.consultar("SELECT COUNT(*) AS n FROM registros WHERE banco = 'maike_respostas_offline'")[0].n;
+    await respostas.guardarResposta('cli_1', '/areas', [{ id: 'v1' }], { pedido_em: 1 });
+    await respostas.guardarResposta('cli_1', '/areas', [{ id: 'v2' }], { pedido_em: 2 });
+    await respostas.guardarResposta('cli_1', '/areas', [{ id: 'v3' }], { pedido_em: 3 });
+    // a tela já lê a mais nova, sem esperar o SQLite
+    expect(await respostas.lerResposta('cli_1', '/areas')).toMatchObject({ corpo: [{ id: 'v3' }] });
+    await respostas.esperarGravacoesPorTras();
+    expect(gravacoes()).toBe(1);
+    // "fecha e abre o app": a memória some, o SQLite tem a mais nova
+    const m2 = await reabrirApp(true);
+    expect(await m2.respostas.lerResposta('cli_1', '/areas')).toMatchObject({ corpo: [{ id: 'v3' }], pedido_em: 3 });
+  });
+
+  it('SQ-05c a leitura das telas passa na frente das gravações por trás (vez alta × vez baixa)', async () => {
+    const { banco } = await carregar(true);
+    await banco.abrirBanco();
+    const ordem = [];
+    const baixa = (n) => banco.naFilaDoBanco(async () => { ordem.push(`baixa${n}`); }, { prioridade: 'baixa' });
+    const p1 = baixa(1);
+    const p2 = baixa(2);
+    const p3 = baixa(3);
+    const alta = banco.naFilaDoBanco(async () => { ordem.push('alta'); });
+    await Promise.all([p1, p2, p3, alta]);
+    // a primeira baixa já podia ter começado; a alta passa na frente das que ainda esperavam
+    expect(ordem.indexOf('alta')).toBeLessThan(ordem.indexOf('baixa2'));
+    expect(ordem.filter((o) => o.startsWith('baixa'))).toEqual(['baixa1', 'baixa2', 'baixa3']);
+  });
+
   it('SQ-06 poda: acima do teto, as mais antigas saem primeiro', async () => {
     const { respostas, loja } = await carregar(true);
     // enche direto (rápido) acima do teto de 3000 e dispara a poda pela 50ª gravação
@@ -336,6 +367,8 @@ describe('SQLite etapa 1 — respostas guardadas', () => {
     }));
     await loja.espelharLoja('maike_respostas_offline', 'respostas', pares);
     for (let i = 0; i < 50; i += 1) await respostas.guardarResposta('cli_2', `/n${i}`, i);
+    // as cópias vão para o SQLite por trás; a poda roda depois delas
+    await respostas.esperarGravacoesPorTras();
     expect(await loja.contar('maike_respostas_offline', 'respostas')).toBe(3000);
     expect(await respostas.lerResposta('cli_1', '/r0')).toBeUndefined();
     expect(await respostas.lerResposta('cli_1', '/r59')).toBeUndefined();
