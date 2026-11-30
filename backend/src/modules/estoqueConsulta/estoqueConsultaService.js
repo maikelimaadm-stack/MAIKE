@@ -447,6 +447,8 @@ const comoMovimentoResumo = (m, ajuste = null) => ({
   produto_id: m.produto_id,
   produto_nome: m.produto_nome ?? null,
   produto_codigo: m.produto_codigo ?? null,
+  // D-PROD-390: a categoria (como o nome e o código) é a do CADASTRO de hoje; o movimento guarda só a cópia do dia.
+  produto_categoria: m.produto_categoria ?? null,
   quantidade: texto(m.quantidade, CASAS_QUANTIDADE),
   unidade: m.unidade_medida,
   valor_unitario: textoOuNulo(m.valor_unitario, CASAS_CUSTO),
@@ -465,11 +467,20 @@ const comoMovimentoResumo = (m, ajuste = null) => ({
   ...unidadePublica(m),
 });
 
-/** Colunas lidas na listagem (nada de JSON de camadas nem observações); `createdAt` só para a ordem canônica. */
+/**
+ * Colunas lidas na listagem (nada de JSON de camadas nem observações); `createdAt` só para a ordem canônica.
+ * D-PROD-390: nome, código e categoria do produto vêm do CADASTRO atual (`p`, ver `JUNCAO_PRODUTO`); a cópia gravada
+ * no movimento só vale se o produto não existir mais. Quantidade, unidade e valores continuam os do lançamento.
+ */
 const COLUNAS_RESUMO = Prisma.sql`m.id, m.numero_movimentacao, m.data_movimentacao, m.tipo_movimentacao, m.tipo_detalhado, m.origem_sistema,
-  m.status, m.produto_id, m.produto_nome, m.produto_codigo, m.quantidade, m.unidade_medida, m.valor_unitario, m.valor_total,
+  m.status, m.produto_id, COALESCE(p.nome_produto, m.produto_nome) AS produto_nome,
+  COALESCE(NULLIF(p.codigo_interno, ''), NULLIF(p.codigo_barras, ''), m.produto_codigo) AS produto_codigo,
+  COALESCE(p.categoria, m.produto_categoria) AS produto_categoria, m.quantidade, m.unidade_medida, m.valor_unitario, m.valor_total,
   m.local_estoque_origem, m.local_origem, m.local_estoque_destino, m.local_destino, m.saldo_antes, m.saldo_depois,
   m.movimento_pai_id, m.movimento_filho_id, m.lancamento_origem_id, m.unidade_lancamento, m.quantidade_lancamento, m.fator_lancamento, m."createdAt"`;
+
+/** D-PROD-390: o produto do movimento, pelo cadastro de hoje (mesmo tenant). */
+const JUNCAO_PRODUTO = Prisma.sql`LEFT JOIN "Produto" p ON p.cliente_id = m.cliente_id AND p.id = m.produto_id`;
 
 /** Campos do parente no detalhe. */
 const SELECT_RESUMO = Object.freeze({
@@ -521,7 +532,7 @@ export const movimentos = async (contexto, query = {}) => {
   if (ate) filtros.push(Prisma.sql`m.data_movimentacao < ${comoTimestamp(new Date(new Date(`${ate}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000))}`);
   if (q) {
     const padrao = `%${q}%`;
-    filtros.push(Prisma.sql`(m.numero_movimentacao ILIKE ${padrao} OR m.produto_nome ILIKE ${padrao} OR m.numero_documento ILIKE ${padrao} OR m.motivo_movimentacao ILIKE ${padrao})`);
+    filtros.push(Prisma.sql`(m.numero_movimentacao ILIKE ${padrao} OR m.produto_nome ILIKE ${padrao} OR p.nome_produto ILIKE ${padrao} OR m.numero_documento ILIKE ${padrao} OR m.motivo_movimentacao ILIKE ${padrao})`);
   }
   if (!incluirExcluidos) filtros.push(Prisma.sql`m.id NOT IN ${IDS_EXCLUIDOS}`);
   const where = Prisma.join(filtros, ' AND ');
@@ -531,10 +542,10 @@ export const movimentos = async (contexto, query = {}) => {
 
   const pares = paresExcluidosCte(cli, empresaId, query.produto_id || null);
   const [contagem, registros, ajustes] = await emTransacao(LEITURA, async (tx) => {
-    const c = await tx.$queryRaw(Prisma.sql`${pares} SELECT COUNT(*)::int AS total FROM "MovimentacaoEstoque" m WHERE ${where}`);
+    const c = await tx.$queryRaw(Prisma.sql`${pares} SELECT COUNT(*)::int AS total FROM "MovimentacaoEstoque" m ${JUNCAO_PRODUTO} WHERE ${where}`);
     const r = /** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`${pares}
       SELECT ${COLUNAS_RESUMO}, ${incluirExcluidos ? Prisma.sql`(m.id IN ${IDS_EXCLUIDOS})` : Prisma.sql`false`} AS excluido
-        FROM "MovimentacaoEstoque" m
+        FROM "MovimentacaoEstoque" m ${JUNCAO_PRODUTO}
        WHERE ${where} ${depoisDoCursor}
        ORDER BY m.data_movimentacao DESC, m.id DESC
        LIMIT ${limite + 1}`));
@@ -613,7 +624,17 @@ export const movimento = async (contexto, id, query = {}) => {
     if (!m) throw new AppError('MOVIMENTACAO_ESTOQUE_NOT_FOUND', 'MovimentacaoEstoque não encontrado');
     // D-PROD-273 (fatia 2): o detalhe diz se o movimento é de um par excluído e mostra o mesmo saldo da lista.
     const [marca] = /** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`${paresExcluidosCte(cli, empresaId, m.produto_id)} SELECT (${m.id} IN ${IDS_EXCLUIDOS}) AS excluido`));
-    const comMarca = { ...m, excluido: marca?.excluido === true };
+    // D-PROD-390: nome, código e categoria pelo cadastro de hoje (a cópia do movimento só vale sem o produto).
+    const atual = m.produto_id
+      ? await tx.produto.findFirst({ where: { cliente_id: cli, id: m.produto_id }, select: { nome_produto: true, codigo_interno: true, codigo_barras: true, categoria: true } })
+      : null;
+    const comMarca = {
+      ...m,
+      produto_nome: atual?.nome_produto ?? m.produto_nome,
+      produto_codigo: atual?.codigo_interno || atual?.codigo_barras || m.produto_codigo,
+      produto_categoria: atual ? atual.categoria : m.produto_categoria,
+      excluido: marca?.excluido === true,
+    };
     const ajuste = (await ajustesDeSaldoSemExcluidos(tx, cli, empresaId, [comMarca])).get(m.id) ?? null;
     const ids = [m.movimento_pai_id, m.movimento_filho_id].filter(Boolean);
     const parentes = ids.length

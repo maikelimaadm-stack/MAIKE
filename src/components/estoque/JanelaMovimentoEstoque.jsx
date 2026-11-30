@@ -95,6 +95,8 @@ export default function JanelaMovimentoEstoque({ movimento, empresaId, onFechar,
             <Linha rotulo="Data" valor={formatarDia(m.data)} testId="movimento-data" />
             <Linha rotulo="Tipo" valor={rotuloDoMovimento(m)} testId="movimento-tipo" />
             <Linha rotulo="Produto" valor={m.produto_nome} />
+            <Linha rotulo="Código" valor={m.produto_codigo || null} testId="movimento-codigo" />
+            <Linha rotulo="Categoria" valor={m.produto_categoria || null} testId="movimento-categoria" />
             <Linha rotulo="Quantidade" valor={quantidadeComSinal(m)} testId="movimento-quantidade" />
             <Linha rotulo="Digitado como" valor={textoDaUnidadeDigitada(m) || null} testId="movimento-digitado" />
             <Linha rotulo="Depósito" valor={depositoDoMovimento(m)} />
