@@ -95,7 +95,13 @@ const OPCOES_LOCAIS = { querystring: { type: 'object', additionalProperties: fal
 
 /** D-PROD-386: relatório do estoque atual (só a fazenda). */
 const RELATORIO = {
-  querystring: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } },
+  querystring: {
+    type: 'object',
+    required: ['empresa_id'],
+    additionalProperties: false,
+    // D-PROD-388: os mesmos filtros da aba Saldo (depósito, busca, com/sem saldo).
+    properties: { empresa_id: ID, local_estoque_id: ID, q: BUSCA, somente_com_saldo: { type: 'boolean', default: true } },
+  },
 };
 
 /** @param {import('fastify').FastifyInstance} app */

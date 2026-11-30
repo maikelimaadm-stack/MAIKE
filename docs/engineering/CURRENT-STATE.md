@@ -9,6 +9,14 @@ rollout pausado **D-PROD-41**)
 
 ---
 
+## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-RELATORIO: impressão pelo Saldo, categoria principal e subcategoria, cartão (D-PROD-388)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-388**: sai a aba Relatório; o "Imprimir" do Saldo imprime o "Estoque atual" com os filtros da tabela (categoria principal em seções, subcategoria na linha, resumo por categoria); cartão do Saldo com quantidade, custo médio, valor e depósito |
+| Banco | sem migration |
+| Relatório | [`MAIKE-ESTOQUE-RELATORIO-SALDO-D388-REPORT.md`](./MAIKE-ESTOQUE-RELATORIO-SALDO-D388-REPORT.md) |
+
 ## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-RELATORIO: relatório "Estoque atual" por categoria (D-PROD-386)
 
 | Item | Estado |
