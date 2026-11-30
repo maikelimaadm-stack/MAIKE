@@ -253,7 +253,10 @@ Fatos lançados **depois** da ativação também voltam, porque cada partida tem
 
 ---
 
-## 5. Sem internet (regra 6)
+## 5. Sem internet (regra 6) — **adiado pelo proprietário para depois da etapa 5**
+
+> 2026-11-30: "sem internet ainda ok, offline é depois". Nas etapas 2 a 5 os comandos ficam online, como os do rebanho já são hoje (`MANEJO_REBANHO_OFFLINE`). O plano abaixo fica guardado para a missão do offline.
+
 
 Hoje os comandos do rebanho são só online (achado 1). Plano:
 
@@ -301,7 +304,7 @@ As regras do repositório (`docs/constitution/08-REGRAS-DE-IA.md` §4) pedem par
 | 2 | Campo do identificador | **a sigla** | identidade da posição usa `upper(trim(identificador_sigla))` e, sem sigla, `upper(trim(identificador_nome))` |
 | 3 | Desempate do proporcional | **compra mais antiga** | maiores restos; desempate pela entrada mais antiga, depois `numero_entrada`, depois `id` (seção 2) |
 | 4 | `nome` da entrada | **sai de vez** | sem coluna `nome`; rótulo automático calculado (1.4); a observação continua |
-| 5 | Sem internet | **incluir nas etapas 2 e 4** | tipos `rebanho.*` na fila única (seção 5) |
+| 5 | Sem internet | primeiro "incluir nas etapas 2 e 4"; depois (2026-11-30): **"sem internet ainda, offline é depois"** | as etapas 2 a 5 ficam **online** (como os comandos do rebanho já são hoje); os tipos `rebanho.*` na fila única (seção 5) viram **missão própria depois da etapa 5**. O formato novo já nasce pronto para isso: `operation_id` vindo do cliente e comandos idempotentes |
 | 6 | Tarefas | **só o grupo do pasto** | `LancamentoTarefa.lote_id` e `lote_nome` saem; tarefa só em `posicao_id` (etapa 5) |
 
 Nas seções 1 a 6, onde está escrito `EntradaAnimais` e `EntradaAnimaisLinha`, os nomes físicos são `CADANIMAIS` e `CADANIMAISLINHA`.
@@ -310,9 +313,9 @@ Nas seções 1 a 6, onde está escrito `EntradaAnimais` e `EntradaAnimaisLinha`,
 
 ## 8. Ajustes nas etapas 2 a 5 (vindos do levantamento)
 
-- **Etapa 2:** inclui o tipo `rebanho.entrada` na fila única (offline), a troca de `RegistroAnexo(entidade='Lote')` e a aceitação de `/lotes` antigo. A remoção física das colunas velhas do `Lote` fica para a etapa 3.
+- **Etapa 2:** (o tipo `rebanho.entrada` da fila única fica para a missão do offline) a troca de `RegistroAnexo(entidade='Lote')` e a aceitação de `/lotes` antigo. A remoção física das colunas velhas do `Lote` fica para a etapa 3.
 - **Etapa 3:** inclui `RebanhoPosicaoMigrada`, as rotas de simulação, ativação e volta, e as entradas `NASCIMENTO` para nascimentos legados.
-- **Etapa 4:** remove também a rota morta `manejo-lote`; inclui os tipos offline das movimentações.
+- **Etapa 4:** remove também a rota morta `manejo-lote` (os tipos offline das movimentações ficam para a missão do offline).
 - **Etapa 5:** inclui corrigir as três inconsistências que já existem (tarefas, fechamento do cocho, bebedouro).
 
 ---

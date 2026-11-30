@@ -11491,7 +11491,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - o identificador é pela **sigla**;
   - o desempate do proporcional vai para a **compra mais antiga**;
   - o `nome` da entrada **sai de vez**;
-  - o sem-internet do rebanho **entra nas etapas 2 e 4**;
+  - o sem-internet do rebanho primeiro entraria nas etapas 2 e 4; depois o proprietário mudou: **"sem internet ainda, offline é depois"**. As etapas 2 a 5 ficam online e o offline vira missão própria depois da etapa 5;
   - a tarefa fica **só no grupo do pasto**.
 
 <!-- Próxima decisão: D-PROD-390 -->
