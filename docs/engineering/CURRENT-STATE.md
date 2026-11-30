@@ -17,6 +17,7 @@ rollout pausado **D-PROD-41**)
 | Banco | sem migration nesta etapa |
 | Plano | [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) |
 | Próximas | etapa 2 (entrada de animais por categoria + compra); as 6 confirmações da seção 7 foram dadas |
+
 ## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-MOVIMENTOS: produto pelo cadastro de hoje (D-PROD-390)
 
 | Item | Estado |
