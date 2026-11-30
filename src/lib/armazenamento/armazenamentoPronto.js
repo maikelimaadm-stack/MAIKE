@@ -11,11 +11,18 @@
  *   continuar sem abrir, fica 'sqlite' e a gravação dá erro na tela, em vez de ir para o lugar errado.
  *   A marca de "já copiou" fica no localStorage (lida sem abrir o SQLite) e também no próprio SQLite.
  *
+ * Etapa 1b:
+ * - SQLite que não abre depois da cópia: tenta algumas vezes e DESISTE nesta abertura (`desistirDoBanco`): cada
+ *   leitura ou gravação falha na hora, sem tentar abrir de novo a cada chamada.
+ * - Cerca contra pacote antigo: no lado SQLite, os bancos do IndexedDB vão para uma versão que pacote anterior não
+ *   abre (ver `levantarCercaNoIndexedDB`). Uma vez por aparelho (são três aberturas rápidas do IndexedDB), antes de
+ *   dizer 'sqlite': nada mais abre o IndexedDB enquanto ela sobe.
+ *
  * As portas esperam esta resposta antes de qualquer leitura ou gravação.
  */
 import { usaSQLite } from './plataforma.js';
-import { abrirBanco } from './bancoSQLite.js';
-import { migracaoFeita, migrarDoIndexedDB } from './migrarDoIndexedDB.js';
+import { abrirBanco, desistirDoBanco } from './bancoSQLite.js';
+import { levantarCercaNoIndexedDB, migracaoFeita, migrarDoIndexedDB } from './migrarDoIndexedDB.js';
 import { limparArquivosSoltos } from './lojaGenerica.js';
 
 /** @typedef {'sqlite'|'indexeddb'} LadoDoArmazenamento */
@@ -25,6 +32,8 @@ let decidindo = null;
 
 /** Marca, fora do SQLite, de que o aparelho já passou para o SQLite (a cópia valeu). */
 export const MARCA_JA_NO_SQLITE = 'maike_armazenamento_sqlite';
+/** Marca de que a cerca contra pacote antigo já está de pé no IndexedDB deste aparelho. */
+export const MARCA_DA_CERCA = 'maike_cerca_indexeddb';
 /** Esperas entre as tentativas de abrir o SQLite (ms). */
 const ESPERAS_PARA_ABRIR_MS = [300, 1000, 3000];
 
@@ -43,6 +52,26 @@ const marcarQuePassou = () => {
   }
 };
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** A cerca não pode prender a abertura: se o IndexedDB não responder neste tempo, segue (e tenta na próxima). */
+const ESPERA_MAXIMA_DA_CERCA_MS = 3000;
+
+/** Levanta a cerca no IndexedDB (uma vez por aparelho). Nunca lança e nunca demora mais que a espera máxima. */
+const cercarOIndexedDB = async () => {
+  try {
+    if (globalThis.localStorage?.getItem(MARCA_DA_CERCA)) return;
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    let relogio;
+    const desistir = new Promise((resolve) => {
+      relogio = setTimeout(() => resolve(false), ESPERA_MAXIMA_DA_CERCA_MS);
+    });
+    const dePe = await Promise.race([levantarCercaNoIndexedDB(), desistir]);
+    clearTimeout(relogio);
+    if (dePe) globalThis.localStorage?.setItem(MARCA_DA_CERCA, new Date().toISOString());
+  } catch (erro) {
+    console.warn('[armazenamento] cerca no IndexedDB não ficou de pé (tenta de novo na próxima abertura):', erro);
+  }
+};
 
 const abrirComTentativas = async () => {
   let ultimoErro;
@@ -66,6 +95,7 @@ const decidir = async () => {
   } catch (erro) {
     if (jaPassou) {
       console.warn('[armazenamento] SQLite não abriu; o IndexedDB é cópia velha e não é usado — gravar no aparelho vai dar erro nesta abertura:', erro);
+      desistirDoBanco(erro);
       return 'sqlite';
     }
     console.warn('[armazenamento] SQLite não abriu; esta abertura segue no IndexedDB:', erro);
@@ -82,6 +112,7 @@ const decidir = async () => {
     return 'indexeddb';
   }
   marcarQuePassou();
+  await cercarOIndexedDB();
   // Por trás, na vez baixa do banco: a abertura não espera a limpeza (ela nunca lança).
   void limparArquivosSoltos();
   return 'sqlite';

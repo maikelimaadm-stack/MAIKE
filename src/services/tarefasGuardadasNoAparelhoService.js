@@ -20,6 +20,7 @@ import {
   deleteTarefaImageOffline,
   getPendingTarefas,
   getTarefaImagesOffline,
+  getTarefaImagesOfflineSemArquivos,
   putPendingTarefa,
 } from '@/components/offline/IndexedDBManager';
 import { registrarPassadaExtra } from '@/lib/offline/sincronizacao/gatilhosDeSincronizacao';
@@ -73,7 +74,7 @@ const enviarUma = async (item) => {
       historico_data_evento: atual._offlineTimestamp || new Date().toISOString(),
     });
   }
-  for (const img of await getTarefaImagesOffline(atual._offlineId)) await deleteTarefaImageOffline(img._imgId);
+  for (const img of await getTarefaImagesOfflineSemArquivos(atual._offlineId)) await deleteTarefaImageOffline(img._imgId);
   await deletePendingTarefa(atual._offlineId);
 };
 
@@ -136,7 +137,7 @@ export const listarTarefasGuardadasNoAparelho = async () => {
   const lista = [];
   for (const item of itens) {
     const tentativas = Number(item._tentativas ?? 0);
-    const fotos = Array.isArray(item._fotos_enviadas) ? item._fotos_enviadas.length : (await getTarefaImagesOffline(item._offlineId).catch(() => [])).length;
+    const fotos = Array.isArray(item._fotos_enviadas) ? item._fotos_enviadas.length : (await getTarefaImagesOfflineSemArquivos(item._offlineId).catch(() => [])).length;
     lista.push({
       chave: item._offlineId,
       titulo: String(item.titulo || 'Tarefa'),
@@ -164,7 +165,7 @@ export const tentarDeNovoTarefaGuardada = async (chave) => {
 
 /** D-PROD-328 — "Excluir": a tarefa (e as fotos dela) saem do aparelho sem ir ao sistema. @param {string|number} chave */
 export const excluirTarefaGuardadaNoAparelho = async (chave) => {
-  for (const img of await getTarefaImagesOffline(chave).catch(() => [])) await deleteTarefaImageOffline(img._imgId);
+  for (const img of await getTarefaImagesOfflineSemArquivos(chave).catch(() => [])) await deleteTarefaImageOffline(img._imgId);
   await deletePendingTarefa(chave);
   return true;
 };

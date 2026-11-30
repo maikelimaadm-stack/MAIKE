@@ -28,6 +28,7 @@ await import('./envioSemPerdaSemDuplicar.test.js');
 it('SQM-02 os cenários acima rodaram mesmo com a fila no SQLite', () => {
   const falsos = /** @type {any[]} */ (/** @type {any} */ (globalThis).__filasSQLiteEnvioEtapa1 ?? []);
   expect(falsos.length).toBeGreaterThan(5);
-  const gravacoes = falsos.flatMap((f) => f.comandos).filter((c) => c.startsWith('INSERT OR REPLACE INTO registros'));
+  // etapa 1b: a fila do motor tem tabela própria (`fila_envio`)
+  const gravacoes = falsos.flatMap((f) => f.comandos).filter((c) => c.startsWith('INSERT OR REPLACE INTO fila_envio'));
   expect(gravacoes.length).toBeGreaterThan(5);
 });

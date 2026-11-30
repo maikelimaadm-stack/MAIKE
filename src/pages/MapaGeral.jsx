@@ -520,16 +520,16 @@ export default function MapaGeral({ ativo = true } = {}) {
     placeholderData: []
   });
 
-  const { data: areasBase = [], refetch: refetchAreas, isPlaceholderData: areasAindaCarregando } = useQuery(createMapaQuery('areas'));
-  const { data: pontos = [], refetch: refetchPontosRef } = useQuery(createMapaQuery('pontos'));
+  const { data: areasBase = [], isPlaceholderData: areasAindaCarregando } = useQuery(createMapaQuery('areas'));
+  const { data: pontos = [] } = useQuery(createMapaQuery('pontos'));
   const { data: bebedouros = [] } = useBebedouros(empresaSelecionadaId);
   const { data: pontosSuplementacao = [], refetch: refetchPontosSupl } = useQuery(createMapaQuery('pontosSuplementacao'));
-  const { data: linhas = [], refetch: refetchLinhas } = useQuery(createMapaQuery('linhas'));
+  const { data: linhas = [] } = useQuery(createMapaQuery('linhas'));
   const { data: lotesBase = [], refetch: refetchLotes } = useQuery(createMapaQuery('lotes', { staleTime: 15 * 1000, refetchOnWindowFocus: true }));
   const { data: iconesConfig = [] } = useQuery(createMapaQuery('icones', { enabled: true, staleTime: 10 * 60 * 1000 }));
   // D-PROD-191: o ícone do lote vem do código, pela faixa de idade da Categoria de
   // Manejo de cada posição; a lista fica no cache do mapa e o ícone sai offline.
-  const { data: categoriasManejo = [], refetch: refetchCategoriasManejo } = useQuery(createMapaQuery('categoriasManejo'));
+  const { data: categoriasManejo = [] } = useQuery(createMapaQuery('categoriasManejo'));
 
   useEffect(() => {
     iconesConfig.forEach((icone) => {
@@ -547,8 +547,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // entra em nada do mapa — alertas, marcadores, detalhes e insights contam igual. Mesma identidade sem excluído.
   const eventosSupl = useMemo(() => semExcluidos(eventosSuplBrutos), [eventosSuplBrutos]);
   // D-PROD-205: leituras de cocho — o farol do cocho (vermelho/verde/azul/cinza).
-  const { data: leiturasCocho = [], refetch: refetchLeiturasCocho } = useQuery(createMapaQuery('leiturasCocho'));
-  const { data: estoqueLotes = [], refetch: refetchEstoqueLotes } = useQuery(createMapaQuery('estoqueLotes'));
+  const { data: leiturasCocho = [] } = useQuery(createMapaQuery('leiturasCocho'));
+  const { data: estoqueLotes = [] } = useQuery(createMapaQuery('estoqueLotes'));
   const { data: produtos = [] } = useQuery(createMapaQuery('produtos'));
   const { data: tarefasMapa = [], refetch: refetchTarefas } = useQuery(createMapaQuery('tarefas', { enabled: !!empresaSelecionadaId && podeUsarTarefasMapa, enabledKey: podeUsarTarefasMapa ? 'on' : 'off' }));
 
@@ -609,11 +609,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   // dias de descanso no rótulo do foco Pastos (D-PROD-218). Chave estável
   // on/off: trocar a cor ou o foco não abre outra entrada de cache.
   const precisaMovimentacoes = modoColoracao === 'situacao_pasto' || camadasFoco.lotacaoNoRotulo;
-  const { data: movimentacoes = [], refetch: refetchMovimentacoes } = useQuery(createMapaQuery('movimentacoes', { enabled: !!empresaSelecionadaId && precisaMovimentacoes, enabledKey: precisaMovimentacoes ? 'on' : 'off' }));
+  const { data: movimentacoes = [] } = useQuery(createMapaQuery('movimentacoes', { enabled: !!empresaSelecionadaId && precisaMovimentacoes, enabledKey: precisaMovimentacoes ? 'on' : 'off' }));
   // D-PROD-221: medições de forragem só quando o modo "Forragem" está ligado.
-  const { data: medicoesForragem = [], refetch: refetchMedicoesForragem } = useQuery(createMapaQuery('medicoesForragem', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
+  const { data: medicoesForragem = [] } = useQuery(createMapaQuery('medicoesForragem', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
   // D-PROD-223: ocupação e última saída de lote por pasto, para o farol estimado pelos dias de descanso.
-  const { data: descansoPastos = [], refetch: refetchDescansoPastos } = useQuery(createMapaQuery('descansoPastos', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
+  const { data: descansoPastos = [] } = useQuery(createMapaQuery('descansoPastos', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
 
   // ─── Dados derivados ───
   const alertasMapa = useMemo(() => buildMapaAlertasSuplementacao({
@@ -1265,36 +1265,36 @@ export default function MapaGeral({ ativo = true } = {}) {
     toast.error('Solte sobre outra área');
   }, [mapaGeralPermissions.mover_lotes, dragLotesEnabled]);
 
+  /**
+   * Relê as listas do mapa e põe o resultado direto nas consultas da tela: UMA leitura por chave (etapa 1b do SQLite:
+   * antes invalidava todas as consultas do mapa — cada uma lia a cópia e disparava outra leitura —, relia cada chave e
+   * ainda refazia a consulta, umas 4 leituras de MB por chave).
+   *  - `cacheKeys` (o evento disse o que mudou): só essas chaves;
+   *  - sem `cacheKeys`: as chaves de sempre e as que estão na tela agora (as consultas do mapa abertas nesta fazenda).
+   */
   const executarRefreshMapa = useCallback(async (showToast = true, force = false, cacheKeys = null) => {
-    await queryClient.invalidateQueries({ queryKey: ['mapa-cache'] });
-
     const refreshOptions = force ? { force: true } : {};
-    const keysToRefresh = cacheKeys?.length ? cacheKeys : ['lotes', 'areas', 'eventosSuplementacao', 'leiturasCocho', 'pontosSuplementacao', 'pontos', 'linhas', 'estoqueLotes', 'categoriasManejo'];
-    const refreshTasks = keysToRefresh.map((key) => refreshMapaCacheEntry(key, empresaSelecionadaId, refreshOptions));
-
-    if (precisaMovimentacoes && !keysToRefresh.includes('movimentacoes')) refreshTasks.push(refreshMapaCacheEntry('movimentacoes', empresaSelecionadaId, refreshOptions));
-    if (modoColoracao === 'forragem' && !keysToRefresh.includes('medicoesForragem')) refreshTasks.push(refreshMapaCacheEntry('medicoesForragem', empresaSelecionadaId, refreshOptions));
-    if (modoColoracao === 'forragem' && !keysToRefresh.includes('descansoPastos')) refreshTasks.push(refreshMapaCacheEntry('descansoPastos', empresaSelecionadaId, refreshOptions));
-    if (podeUsarTarefasMapa && !keysToRefresh.includes('tarefas') && !cacheKeys?.length) refreshTasks.push(refreshMapaCacheEntry('tarefas', empresaSelecionadaId, refreshOptions));
-    await Promise.all(refreshTasks);
-
-    const refetchTasks = [];
-    if (keysToRefresh.includes('lotes')) refetchTasks.push(refetchLotes());
-    if (keysToRefresh.includes('areas')) refetchTasks.push(refetchAreas());
-    if (keysToRefresh.includes('eventosSuplementacao')) refetchTasks.push(refetchEventosSupl());
-    if (keysToRefresh.includes('leiturasCocho')) refetchTasks.push(refetchLeiturasCocho());
-    if (keysToRefresh.includes('pontosSuplementacao')) refetchTasks.push(refetchPontosSupl());
-    if (keysToRefresh.includes('pontos')) refetchTasks.push(refetchPontosRef());
-    if (keysToRefresh.includes('linhas')) refetchTasks.push(refetchLinhas());
-    if (keysToRefresh.includes('estoqueLotes')) refetchTasks.push(refetchEstoqueLotes());
-    // D-PROD-191: a faixa da Categoria de Manejo muda o desenho do lote.
-    if (keysToRefresh.includes('categoriasManejo')) refetchTasks.push(refetchCategoriasManejo());
-    await Promise.all(refetchTasks);
-    if (precisaMovimentacoes) await refetchMovimentacoes();
-    if (modoColoracao === 'forragem') await Promise.all([refetchMedicoesForragem(), refetchDescansoPastos()]);
-    if (podeUsarTarefasMapa && (!cacheKeys?.length || keysToRefresh.includes('tarefas'))) await refetchTarefas();
+    const chaves = new Set(cacheKeys?.length ? cacheKeys : ['lotes', 'areas', 'eventosSuplementacao', 'leiturasCocho', 'pontosSuplementacao', 'pontos', 'linhas', 'estoqueLotes', 'categoriasManejo']);
+    if (!cacheKeys?.length) {
+      if (precisaMovimentacoes) chaves.add('movimentacoes');
+      if (modoColoracao === 'forragem') {
+        chaves.add('medicoesForragem');
+        chaves.add('descansoPastos');
+      }
+      if (podeUsarTarefasMapa) chaves.add('tarefas');
+      for (const consulta of queryClient.getQueryCache().findAll({ queryKey: ['mapa-cache'], type: 'active' })) {
+        const [, chave, empresa] = consulta.queryKey;
+        if (typeof chave === 'string' && empresa === empresaSelecionadaId) chaves.add(chave);
+      }
+    }
+    await Promise.all([...chaves].map(async (chave) => {
+      // Buscada agora com `force`: a marca "buscar no servidor depois do cadastro" desta chave fica atendida.
+      if (force) mapaPrecisaBuscarNoServidor(chave);
+      const dados = await refreshMapaCacheEntry(chave, empresaSelecionadaId, refreshOptions).catch(() => null);
+      if (Array.isArray(dados)) queryClient.setQueriesData({ queryKey: ['mapa-cache', chave, empresaSelecionadaId] }, dados);
+    }));
     if (showToast) toast.success('Mapa atualizado');
-  }, [empresaSelecionadaId, modoColoracao, precisaMovimentacoes, podeUsarTarefasMapa, queryClient, refetchAreas, refetchCategoriasManejo, refetchEstoqueLotes, refetchEventosSupl, refetchLeiturasCocho, refetchLinhas, refetchLotes, refetchDescansoPastos, refetchMedicoesForragem, refetchMovimentacoes, refetchPontosRef, refetchPontosSupl, refetchTarefas]);
+  }, [empresaSelecionadaId, modoColoracao, precisaMovimentacoes, podeUsarTarefasMapa, queryClient]);
 
   // D-PROD-385: sem botão Atualizar. O mapa já lê o servidor ao abrir (createMapaQuery) e a cada gravação
   // ('atualizar-mapa'); aqui ele relê sozinho ao VOLTAR para a tela: de outro menu (`ativo`) ou com o app/aba de volta

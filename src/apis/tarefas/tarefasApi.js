@@ -12,7 +12,9 @@ import {
   comAcoesDoAparelho,
   comentarioDaFila,
   comentariosDoAparelho,
+  previaDoArquivo,
 } from './tarefaAcoesNativePort.js';
+import { eBlob } from '@/lib/arquivos/conteudoBinario';
 import { ApiError, API_ERROR_CODES, getApiErrorMessage, isApiError } from '../_core/ApiError.js';
 import { enviarOuGuardar } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { TIPO_ACAO_TAREFA, TIPO_COMENTARIO_TAREFA } from '@/lib/offline/sincronizacao/tiposDeEnvio';
@@ -43,8 +45,15 @@ export const HISTORICO_DEFAULT_LIMIT = 500;
  */
 export { comAcoesDoAparelho };
 
-export const listLancamentos = async (_opcoes = {}) =>
-  comAcoesDoAparelho(comoLista(await runProviderCall(() => lancamentoTarefaPort.list(), ctx('listLancamentos'))));
+export const listLancamentos = async (_opcoes = {}) => comAcoesDoAparelho(await listLancamentosDoServidor());
+
+/**
+ * A lista como o servidor (ou a cópia guardada dele) respondeu, SEM as ações do aparelho. É a que vai para a cópia do
+ * mapa: a cópia guarda só o que o servidor disse, e as ações que esperam envio entram na visão (achado 3.3 da revisão
+ * do SQLite: com elas gravadas na cópia, a 2ª ação da mesma tarefa não aparecia até o servidor responder).
+ */
+export const listLancamentosDoServidor = async () =>
+  comoLista(await runProviderCall(() => lancamentoTarefaPort.list(), ctx('listLancamentos')));
 
 export const createLancamento = async (dados) => {
   const contexto = ctx('createLancamento');
@@ -246,8 +255,9 @@ const textoOuNull = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
  * Depois de 'enviado', quem chama relê as consultas (`relerDepoisDaTarefa`).
  *
  * @param {Record<string, any>} tarefa a tarefa como a tela a tem (id, status, titulo, empresa_id…)
- * @param {{ acao: string, motivo?: string|null, observacao?: string|null, fotos_adicionar?: string[] }} dados
- *   `fotos_adicionar`: endereços das fotos (data:) para SOMAR às da tarefa (ex.: as fotos da conclusão)
+ * @param {{ acao: string, motivo?: string|null, observacao?: string|null, fotos_adicionar?: Array<Blob|string> }} dados
+ *   `fotos_adicionar`: as fotos para SOMAR às da tarefa (ex.: as fotos da conclusão) — o arquivo (Blob), que fica
+ *   guardado como arquivo na fila e vira `data:` só no envio; endereço em texto também vale
  * @returns {Promise<{ estado: 'enviado'|'aguardando', tarefa: Record<string, any>, operationId: string }>}
  */
 export const executarAcaoTarefa = async (tarefa, dados) => {
@@ -273,7 +283,7 @@ export const executarAcaoTarefa = async (tarefa, dados) => {
   if (exige.obrigatorio && exige.campo === 'observacao' && !observacao) {
     throw erroDaTarefa('TAREFA_OBSERVACAO_OBRIGATORIA', 'para concluir a tarefa, escreva o que foi feito', contexto.operation);
   }
-  const fotos = Array.isArray(dados.fotos_adicionar) ? dados.fotos_adicionar.filter((f) => typeof f === 'string' && f) : [];
+  const fotos = Array.isArray(dados.fotos_adicionar) ? dados.fotos_adicionar.filter((f) => (typeof f === 'string' && f) || eBlob(f)) : [];
   const payload = {
     tarefa_id: tarefa.id,
     empresa_id: tarefa.empresa_id ?? null,
@@ -292,7 +302,9 @@ export const executarAcaoTarefa = async (tarefa, dados) => {
   if (r.estado === 'enviado' && isObjeto(r.resultado)) {
     return { estado: 'enviado', tarefa: /** @type {Record<string, any>} */ (r.resultado), operationId: r.operationId };
   }
-  const local = { ...aplicarAcaoLocal({ ...tarefa, status }, payload) };
+  // Na tela, as fotos da conclusão aparecem já (a foto guardada vira uma prévia; ver `previaDoArquivo`).
+  const fotosNaTela = fotos.map((f, i) => (typeof f === 'string' ? f : previaDoArquivo(`${r.operationId}:${i}`, f))).filter(Boolean);
+  const local = { ...aplicarAcaoLocal({ ...tarefa, status }, { ...payload, fotos_adicionar: fotosNaTela }) };
   if (r.estado === 'enviado') return { estado: 'enviado', tarefa: local, operationId: r.operationId };
   return {
     estado: 'aguardando',
@@ -382,7 +394,10 @@ export const listarComentariosTarefa = async (tarefaId) => {
  * para mostrar o comentário que ainda espera envio; o servidor grava o autor pela sessão.
  *
  * @param {Record<string, any>} tarefa
- * @param {{ texto?: string|null, anexos?: Array<{ tipo: 'foto'|'audio', url: string, nome?: string|null,
+ * Cada anexo leva o ARQUIVO (`arquivo`: o Blob da foto ou do áudio), que fica guardado como arquivo na fila e vira
+ * `data:` só no envio; `url` em texto (endereço pronto) também vale.
+ *
+ * @param {{ texto?: string|null, anexos?: Array<{ tipo: 'foto'|'audio', arquivo?: Blob, url?: string, nome?: string|null,
  *   duracao_segundos?: number|null, tamanho_bytes?: number|null, mime?: string|null }>,
  *   autor_id?: string|null, autor_nome?: string|null }} dados
  * @returns {Promise<{ estado: 'enviado'|'aguardando', comentario: Comentario, operationId: string }>}
@@ -392,15 +407,17 @@ export const comentarTarefa = async (tarefa, dados) => {
   assertArgument(isObjeto(tarefa) && isId(tarefa.id), 'tarefa', contexto);
   assertArgument(isObjeto(dados), 'dados', contexto);
   const texto = textoOuNull(dados.texto);
+  /** @param {unknown} v */
+  const inteiroOuNull = (v) => (v !== null && v !== undefined && Number.isFinite(Number(v)) ? Math.round(Number(v)) : null);
   const anexos = (Array.isArray(dados.anexos) ? dados.anexos : [])
-    .filter((a) => isObjeto(a) && (a.tipo === 'foto' || a.tipo === 'audio') && typeof a.url === 'string' && a.url)
+    .filter((a) => isObjeto(a) && (a.tipo === 'foto' || a.tipo === 'audio') && (eBlob(a.arquivo) || (typeof a.url === 'string' && a.url)))
     .map((a) => ({
       tipo: a.tipo,
-      url: a.url,
+      ...(eBlob(a.arquivo) ? { arquivo: a.arquivo } : { url: a.url }),
       nome: textoOuNull(a.nome),
-      duracao_segundos: Number.isFinite(Number(a.duracao_segundos)) && a.duracao_segundos !== null ? Math.round(Number(a.duracao_segundos)) : null,
-      tamanho_bytes: Number.isFinite(Number(a.tamanho_bytes)) && a.tamanho_bytes !== null ? Math.round(Number(a.tamanho_bytes)) : null,
-      mime: textoOuNull(a.mime),
+      duracao_segundos: inteiroOuNull(a.duracao_segundos),
+      tamanho_bytes: inteiroOuNull(a.tamanho_bytes) ?? (eBlob(a.arquivo) ? a.arquivo.size : null),
+      mime: textoOuNull(a.mime) ?? (eBlob(a.arquivo) ? textoOuNull(a.arquivo.type) : null),
     }));
   if (!texto && anexos.length === 0) {
     throw erroDaTarefa('TAREFA_COMENTARIO_VAZIO', 'escreva o comentário ou mande uma foto ou um áudio', contexto.operation);

@@ -288,7 +288,7 @@ describe("TT-03 janelas das ações que pedem texto", () => {
     expect(chipStatus()).toBe("Concluída");
   });
 
-  it("Concluir com foto: a foto vai como endereço data: em fotos_adicionar", async () => {
+  it("Concluir com foto: a foto vai como arquivo em fotos_adicionar (vira data: só no envio)", async () => {
     api.executarAcaoTarefa.mockImplementation(async (t) => ({ estado: "enviado", tarefa: { ...t, status: "Concluída" } }));
     montar({ tarefa: EM_ANDAMENTO });
     await esperarEventos();
@@ -309,7 +309,8 @@ describe("TT-03 janelas das ações que pedem texto", () => {
     const pedido = api.executarAcaoTarefa.mock.calls[0][1];
     expect(pedido.acao).toBe("concluir");
     expect(pedido.fotos_adicionar).toHaveLength(1);
-    expect(pedido.fotos_adicionar[0]).toMatch(/^data:image\/jpeg;base64,/);
+    expect(pedido.fotos_adicionar[0]).toBeInstanceOf(Blob);
+    expect(pedido.fotos_adicionar[0].type).toBe("image/jpeg");
   });
 
   it("Pausar: 'Por que parou? (opcional)' — sem texto vai sem motivo", async () => {
@@ -516,7 +517,7 @@ describe("TT-07 comentários", () => {
     await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith("Salvo no aparelho, envia quando tiver internet"));
   });
 
-  it("foto no comentário: vai como anexo foto com endereço data:", async () => {
+  it("foto no comentário: vai como anexo foto com o arquivo (vira data: só no envio)", async () => {
     api.comentarTarefa.mockResolvedValue({ estado: "enviado", comentario: { id: "c9" } });
     montar();
     await screen.findByRole("textbox", { name: "Escreva um comentário" });
@@ -533,7 +534,8 @@ describe("TT-07 comentários", () => {
     expect(corpo.texto).toBeUndefined();
     expect(corpo.anexos).toHaveLength(1);
     expect(corpo.anexos[0]).toMatchObject({ tipo: "foto", mime: "image/png", nome: "cocho.png" });
-    expect(corpo.anexos[0].url).toMatch(/^data:image\/png;base64,/);
+    expect(corpo.anexos[0].arquivo).toBeInstanceOf(Blob);
+    expect(corpo.anexos[0]).not.toHaveProperty("url");
   });
 
   it("excluir anexo: só o autor (ou quem gerencia), só com internet, com confirmação", async () => {
@@ -676,7 +678,7 @@ describe("TT-09 useGravadorDeAudio", () => {
     expect(gravadorMod.escolherTipoDeAudio(undefined)).toBe("");
   });
 
-  it("grava e para: devolve o áudio com data:, duração, tipo e tamanho; desliga o microfone", async () => {
+  it("grava e para: devolve o áudio (Blob, sem ler os bytes), duração, tipo e tamanho; desliga o microfone", async () => {
     instalarMicrofone();
     pararFaixa.mockClear();
     const { result } = renderHook(() => useGravadorDeAudio());
@@ -691,7 +693,7 @@ describe("TT-09 useGravadorDeAudio", () => {
       audio = await result.current.parar();
     });
     expect(audio).toMatchObject({ mime: "audio/mp4", tamanho_bytes: 3, duracao_segundos: 1 });
-    expect(audio.dataUrl).toMatch(/^data:audio\/mp4;base64,/);
+    expect(audio).not.toHaveProperty("dataUrl");
     expect(audio.blob).toBeInstanceOf(Blob);
     expect(result.current.gravando).toBe(false);
     expect(pararFaixa).toHaveBeenCalled();
@@ -782,7 +784,9 @@ describe("TT-10 comentário com áudio", () => {
     expect(corpo.anexos).toHaveLength(1);
     expect(corpo.anexos[0]).toMatchObject({ tipo: "audio", mime: "audio/mp4", nome: "Áudio", tamanho_bytes: 3 });
     expect(corpo.anexos[0].duracao_segundos).toBeGreaterThanOrEqual(1);
-    expect(corpo.anexos[0].url).toMatch(/^data:audio\/mp4;base64,/);
+    expect(corpo.anexos[0].arquivo).toBeInstanceOf(Blob);
+    expect(corpo.anexos[0].arquivo.type).toBe("audio/mp4");
+    expect(corpo.anexos[0]).not.toHaveProperty("url");
   });
 
   it("sem permissão: o aviso aparece na tela", async () => {

@@ -21,6 +21,10 @@ import { mensagemDaRecusa } from "./AcoesTarefa";
  * Escrever: só quem gerencia ou um dos responsáveis (a regra do servidor). Até 3 anexos por comentário; a foto é
  * conferida e reduzida como no formulário da tarefa; o áudio é toque para começar e toque para parar, até 3 minutos.
  * Excluir um anexo: o autor ou quem gerencia, e só com internet.
+ *
+ * Etapa 1b do SQLite: a foto e o áudio vão para o comentário como ARQUIVO (o Blob) — não são lidos para virar `data:`
+ * aqui. Guardado sem internet, o arquivo fica no aparelho; só o envio o transforma no formato do servidor. A prévia
+ * na tela é um endereço local do arquivo (solto quando o anexo sai).
  */
 
 export const CHAVE_COMENTARIOS = "comentarios-tarefa";
@@ -29,14 +33,12 @@ export const AVISO_FEITO = "Feito";
 export const AVISO_GUARDADO = "Salvo no aparelho, envia quando tiver internet";
 const SEM_INTERNET_EXCLUIR = "Sem internet: só dá para excluir com internet.";
 
-/** @param {Blob} arquivo @returns {Promise<string>} */
-const comoDataUrl = (arquivo) =>
-  new Promise((resolve, reject) => {
-    const leitor = new FileReader();
-    leitor.onload = () => resolve(typeof leitor.result === "string" ? leitor.result : "");
-    leitor.onerror = () => reject(leitor.error);
-    leitor.readAsDataURL(arquivo);
-  });
+/** Endereço local para mostrar o arquivo antes de enviar ("" onde o navegador não cria). @param {Blob} arquivo */
+const urlDaPrevia = (arquivo) => (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(arquivo) : "");
+/** @param {string} url */
+const soltarPrevia = (url) => {
+  if (url && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
+};
 
 /**
  * Os anexos cabem num comentário? Mesma conta das fotos da tarefa (o envio tem o mesmo limite de 4 MB no servidor).
@@ -78,7 +80,8 @@ const useOnline = () => {
 };
 
 /**
- * @typedef {{ chave: string, tipo: 'foto'|'audio', url: string, nome?: string, duracao_segundos?: number, tamanho_bytes?: number, mime?: string, tamanhoBlob: number }} AnexoNovo
+ * @typedef {{ chave: string, tipo: 'foto'|'audio', arquivo: Blob, previa: string, nome?: string, duracao_segundos?: number, tamanho_bytes?: number, mime?: string, tamanhoBlob: number }} AnexoNovo
+ *   `previa`: endereço local do arquivo, só para mostrar antes de enviar
  */
 
 /**
@@ -127,6 +130,11 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
 
   const cheio = anexos.length >= MAX_ANEXOS_POR_COMENTARIO;
 
+  // As prévias dos anexos que ainda não foram enviados saem com a tela.
+  const anexosRef = useRef(anexos);
+  anexosRef.current = anexos;
+  useEffect(() => () => anexosRef.current.forEach((a) => soltarPrevia(a.previa)), []);
+
   /** @param {AnexoNovo} anexo */
   const juntarAnexo = (anexo) => {
     if (anexos.length >= MAX_ANEXOS_POR_COMENTARIO) {
@@ -137,7 +145,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
   };
 
   const audioPronto = async (/** @type {any} */ audio) => {
-    if (!audio?.dataUrl) return;
+    if (!audio?.blob) return;
     const cabe = cabemNoComentario([...anexos.map((a) => a.tamanhoBlob), Number(audio.tamanho_bytes) || 0]);
     if (!cabe.cabe) {
       toast.error("O áudio não cabe junto com os outros anexos. Envie em outro comentário.");
@@ -146,7 +154,8 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
     juntarAnexo({
       chave: novaChave(),
       tipo: "audio",
-      url: audio.dataUrl,
+      arquivo: audio.blob,
+      previa: urlDaPrevia(audio.blob),
       nome: "Áudio",
       duracao_segundos: audio.duracao_segundos,
       tamanho_bytes: audio.tamanho_bytes,
@@ -199,19 +208,16 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
         toast.error(avisoDeFotosDemais(cabe.total));
         break;
       }
-      try {
-        aceitas.push({
-          chave: novaChave(),
-          tipo: "foto",
-          url: await comoDataUrl(reduzida),
-          nome: String(/** @type {any} */ (reduzida).name || "Foto"),
-          tamanho_bytes: reduzida.size,
-          mime: reduzida.type || "image/jpeg",
-          tamanhoBlob: reduzida.size,
-        });
-      } catch {
-        toast.error("Não deu para ler a foto. Tire de novo.");
-      }
+      aceitas.push({
+        chave: novaChave(),
+        tipo: "foto",
+        arquivo: reduzida,
+        previa: urlDaPrevia(reduzida),
+        nome: String(/** @type {any} */ (reduzida).name || "Foto"),
+        tamanho_bytes: reduzida.size,
+        mime: reduzida.type || "image/jpeg",
+        tamanhoBlob: reduzida.size,
+      });
     }
     if (aceitas.length) setAnexos((antes) => [...antes, ...aceitas].slice(0, MAX_ANEXOS_POR_COMENTARIO));
   };
@@ -225,9 +231,9 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
         ...(limpo ? { texto: limpo } : {}),
         ...(anexos.length
           ? {
-              anexos: anexos.map(({ tipo, url, nome, duracao_segundos, tamanho_bytes, mime }) => ({
+              anexos: anexos.map(({ tipo, arquivo, nome, duracao_segundos, tamanho_bytes, mime }) => ({
                 tipo,
-                url,
+                arquivo,
                 ...(nome ? { nome } : {}),
                 ...(duracao_segundos != null ? { duracao_segundos } : {}),
                 ...(tamanho_bytes != null ? { tamanho_bytes } : {}),
@@ -239,6 +245,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
       const estado = resposta?.estado === "aguardando" ? "aguardando" : "enviado";
       toast.success(estado === "aguardando" ? AVISO_GUARDADO : AVISO_FEITO);
       setTexto("");
+      anexos.forEach((a) => soltarPrevia(a.previa));
       setAnexos([]);
       await queryClient.invalidateQueries({ queryKey: [CHAVE_COMENTARIOS, tarefaId] });
       onComentou?.(estado);
@@ -388,7 +395,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               {anexos.map((a) => (
                 <li key={a.chave} className="relative">
                   {a.tipo === "foto" ? (
-                    <img src={a.url} alt="Foto para enviar" className="h-16 w-16 rounded-md border border-slate-200 object-cover" />
+                    <img src={a.previa || undefined} alt="Foto para enviar" className="h-16 w-16 rounded-md border border-slate-200 object-cover" />
                   ) : (
                     <span className="flex h-16 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">
                       <Mic className="h-4 w-4" aria-hidden />
@@ -397,7 +404,10 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
                   )}
                   <button
                     type="button"
-                    onClick={() => setAnexos((antes) => antes.filter((x) => x.chave !== a.chave))}
+                    onClick={() => {
+                      soltarPrevia(a.previa);
+                      setAnexos((antes) => antes.filter((x) => x.chave !== a.chave));
+                    }}
                     aria-label={a.tipo === "foto" ? "Tirar a foto" : "Tirar o áudio"}
                     className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white shadow"
                   >

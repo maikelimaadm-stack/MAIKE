@@ -13,15 +13,53 @@
  * fila antiga de entidades: mudar um não obriga a migrar o outro.
  *
  * SQLite no app (etapa 1): no app com os plugins novos a mesma porta guarda no
- * SQLite (`criarFilaSQLite`, banco `maike_fila_envio`, loja `itens`, mesmas
- * chaves). O site, os testes e o APK antigo continuam no IndexedDB.
+ * SQLite (`criarFilaSQLite`, mesmas chaves). O site, os testes e o APK antigo
+ * continuam no IndexedDB.
+ *
+ * Etapa 1b (TESTE 42: a fila era lida inteira, com fotos e áudios, muitas vezes por minuto):
+ *  - `listarResumo()`: os itens SEM o payload — para contar, mostrar e decidir a ordem. O item do resumo leva a
+ *    marca `SEM_PAYLOAD` e a porta recusa gravá-lo (apagaria o payload);
+ *  - `listar({semArquivos, tipo, semEnviados})` e `ler(id, {semArquivos})`: com `semArquivos`, foto e áudio do
+ *    payload ficam como `ArquivoGuardado` (tipo e tamanho, sem os bytes); gravar de volta mantém o mesmo arquivo;
+ *  - no SQLite a fila tem tabela própria (`fila_envio`), e cada um desses pedidos é resolvido no banco.
+ * No IndexedDB a superfície é a mesma: o Blob guardado lá não traz os bytes até alguém lê-los, então `semArquivos`
+ * não muda nada, e o resumo é a lista sem o payload.
  */
 import { usaSQLite } from '../../armazenamento/plataforma.js';
 import { armazenamentoPronto } from '../../armazenamento/armazenamentoPronto.js';
-import * as lojaSQLite from '../../armazenamento/lojaGenerica.js';
+import { SEM_PAYLOAD, criarFilaNoSQLite } from '../../armazenamento/filaNoSQLite.js';
+
+export { SEM_PAYLOAD };
 
 const BANCO = 'maike_fila_envio';
 const LOJA = 'itens';
+
+/**
+ * Cópia de um valor guardado na fila: o que o JSON guardaria (datas viram texto, `undefined` some), mas Blob, File,
+ * bytes e qualquer objeto que não seja um objeto simples seguem como estão (a foto e o áudio do payload).
+ * @param {unknown} valor
+ */
+export const copiaComoNaFila = (valor) => {
+  /** @type {unknown[]} */
+  const guardados = [];
+  const marca = `\u0000fila-binario-${Math.random().toString(36).slice(2)}`;
+  const texto = JSON.stringify(valor, function trocar(chave) {
+    const v = /** @type {any} */ (this)[chave];
+    if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+      const proto = Object.getPrototypeOf(v);
+      if (proto !== Object.prototype && proto !== null && !(v instanceof Date)) {
+        guardados.push(v);
+        return { [marca]: guardados.length - 1 };
+      }
+    }
+    return v instanceof Date ? v.toJSON() : v;
+  });
+  if (texto === undefined) return undefined;
+  if (!guardados.length) return JSON.parse(texto);
+  return JSON.parse(texto, (_chave, v) =>
+    v !== null && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, marca) ? guardados[v[marca]] : v,
+  );
+};
 const VERSAO_DO_BANCO = 1;
 
 /**
@@ -35,7 +73,7 @@ const VERSAO_DO_BANCO = 1;
  *   cliente_id: string,
  *   usuario_id: string|null,
  *   empresa_id: string|null,
- *   payload: unknown,
+ *   payload?: unknown,
  *   recursos: string[],
  *   referencias: string[],
  *   rotulo: string,
@@ -55,13 +93,31 @@ const VERSAO_DO_BANCO = 1;
  *   reserva_de?: number,
  * }} ItemDaFila
  *
+ * @typedef {{semArquivos?: boolean, tipo?: string, semEnviados?: boolean}} OpcoesDeListar
+ *   `semArquivos`: foto/áudio do payload sem os bytes; `tipo`: só deste tipo; `semEnviados`: sem os confirmados
+ *
  * @typedef {{
- *   listar: () => Promise<ItemDaFila[]>,
- *   ler: (id: string) => Promise<ItemDaFila|undefined>,
+ *   listar: (opcoes?: OpcoesDeListar) => Promise<ItemDaFila[]>,
+ *   listarResumo: () => Promise<ItemDaFila[]>,
+ *   ler: (id: string, opcoes?: {semArquivos?: boolean}) => Promise<ItemDaFila|undefined>,
  *   gravar: (item: ItemDaFila) => Promise<void>,
  *   remover: (id: string) => Promise<void>,
  * }} PortaDaFila
  */
+
+/** O item sem o payload, marcado como resumo. @param {ItemDaFila} item @returns {ItemDaFila} */
+const comoResumo = (item) => {
+  const { payload: _payload, ...resto } = item;
+  return /** @type {ItemDaFila} */ ({ ...resto, [SEM_PAYLOAD]: true });
+};
+
+/** Filtro de `listar` (tipo e "sem os enviados") para quem filtra em memória. @param {OpcoesDeListar} [opcoes] */
+const filtroDeListar = (opcoes = {}) => (/** @type {ItemDaFila} */ i) =>
+  (opcoes.tipo === undefined || i.tipo === opcoes.tipo) && (!opcoes.semEnviados || i.estado !== 'enviado');
+
+const recusarResumo = (/** @type {any} */ item) => {
+  if (item?.[SEM_PAYLOAD]) throw new Error('item da fila sem o payload (veio do resumo): não pode ser gravado');
+};
 
 /** @type {Promise<IDBDatabase|null>|null} */
 let abrindo = null;
@@ -118,37 +174,33 @@ const naLoja = async (modo, operar) => {
 export const filaDeEnvioDisponivel = () => usaSQLite() || (typeof indexedDB !== 'undefined' && indexedDB !== null);
 
 /** @returns {PortaDaFila} */
-export const criarFilaIndexedDB = () => ({
-  listar: async () => {
+export const criarFilaIndexedDB = () => {
+  const todos = async () => {
     const itens = await naLoja('readonly', (loja) => loja.getAll());
     return Array.isArray(itens) ? /** @type {ItemDaFila[]} */ (itens) : [];
-  },
-  ler: (id) => naLoja('readonly', (loja) => loja.get(id)),
-  gravar: async (item) => {
-    await naLoja('readwrite', (loja) => loja.put(item));
-  },
-  remover: async (id) => {
-    await naLoja('readwrite', (loja) => loja.delete(id));
-  },
-});
+  };
+  return {
+    listar: async (opcoes) => (await todos()).filter(filtroDeListar(opcoes)),
+    listarResumo: async () => (await todos()).map(comoResumo),
+    ler: (id) => naLoja('readonly', (loja) => loja.get(id)),
+    gravar: async (item) => {
+      recusarResumo(item);
+      await naLoja('readwrite', (loja) => loja.put(item));
+    },
+    remover: async (id) => {
+      await naLoja('readwrite', (loja) => loja.delete(id));
+    },
+  };
+};
 
 /**
  * A mesma porta sobre o SQLite (mesmos métodos e semântica: `listar` na ordem
  * das chaves, como o IndexedDB; `ler` devolve undefined quando não há; erro de
- * gravação chega a quem gravou).
+ * gravação chega a quem gravou). Ver `lib/armazenamento/filaNoSQLite.js`.
  *
  * @returns {PortaDaFila}
  */
-export const criarFilaSQLite = () => ({
-  listar: async () => /** @type {ItemDaFila[]} */ (await lojaSQLite.lerTodos(BANCO, LOJA)),
-  ler: async (id) => /** @type {ItemDaFila|undefined} */ (await lojaSQLite.ler(BANCO, LOJA, id)),
-  gravar: async (item) => {
-    await lojaSQLite.gravar(BANCO, LOJA, item);
-  },
-  remover: async (id) => {
-    await lojaSQLite.apagar(BANCO, LOJA, id);
-  },
-});
+export const criarFilaSQLite = () => /** @type {PortaDaFila} */ (criarFilaNoSQLite());
 
 /**
  * Porta do app que tem SQLite: espera a migração terminar e usa o SQLite; se
@@ -161,8 +213,9 @@ export const criarFilaDoAparelho = () => {
   const idb = criarFilaIndexedDB();
   const porta = async () => ((await armazenamentoPronto()) === 'sqlite' ? sqlite : idb);
   return {
-    listar: async () => (await porta()).listar(),
-    ler: async (id) => (await porta()).ler(id),
+    listar: async (opcoes) => (await porta()).listar(opcoes),
+    listarResumo: async () => (await porta()).listarResumo(),
+    ler: async (id, opcoes) => (await porta()).ler(id, opcoes),
     gravar: async (item) => (await porta()).gravar(item),
     remover: async (id) => (await porta()).remover(id),
   };
@@ -177,11 +230,15 @@ export const criarFilaDoAparelho = () => {
 export const criarFilaEmMemoria = () => {
   /** @type {Map<string, ItemDaFila>} */
   const itens = new Map();
-  const copia = (/** @type {any} */ v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+  // Cópia como a do JSON, mas foto e áudio (Blob, bytes) seguem como estão, como no IndexedDB.
+  const copia = (/** @type {any} */ v) => (v === undefined ? v : copiaComoNaFila(v));
+  const ordenados = () => [...itens.values()].sort((a, b) => (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0));
   return {
-    listar: async () => [...itens.values()].map(copia),
+    listar: async (opcoes) => ordenados().filter(filtroDeListar(opcoes)).map(copia),
+    listarResumo: async () => ordenados().map((i) => comoResumo(copia(i))),
     ler: async (id) => copia(itens.get(id)),
     gravar: async (item) => {
+      recusarResumo(item);
       itens.set(item.id, copia(item));
     },
     remover: async (id) => {

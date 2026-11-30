@@ -1,9 +1,9 @@
 /**
- * SQLite no app — etapa 1: transforma o registro em texto (JSON) para a coluna `dados`, e de volta.
+ * SQLite no app: transforma o registro em texto (JSON) para o banco, e de volta.
  *
  * O IndexedDB guardava o objeto "como era" (cópia estruturada). Para o SQLite devolver a mesma coisa:
  * - Blob, File, ArrayBuffer e Uint8Array (e demais vetores de bytes) viram ARQUIVO na pasta do app;
- *   no JSON fica `{"__arquivo__": caminho, tipo, nome, tamanho, forma}`. Ao ler, volta Blob (com o
+ *   no JSON fica `{"__arquivo__": caminho, forma, tipo, nome, tamanho}`. Ao ler, volta Blob (com o
  *   tipo), File (com o nome) ou ArrayBuffer, como era.
  * - Date vira `{"__data__": iso}`.
  * - undefined dentro de objeto some (ler o campo dá undefined do mesmo jeito); dentro de lista vira
@@ -12,9 +12,21 @@
  * - Objeto do próprio app que por acaso tenha um campo com o nome de uma marca é embrulhado, para não
  *   ser confundido com ela.
  * Função, símbolo e referência circular são recusados, como o IndexedDB recusa.
+ *
+ * Etapa 1b (TESTE 42: a tela travava): as duas pontas são SÍNCRONAS. Antes cada nó do registro custava um `await`
+ * (uma lista de pastos com o desenho tem centenas de milhares de nós); agora é um `JSON.stringify` com troca de
+ * valores e um `JSON.parse`. Os bytes dos arquivos não passam pela recursão: a serialização só ANOTA cada arquivo
+ * (com o caminho já escolhido) e quem grava escreve os arquivos depois; a leitura só busca arquivo quando o texto tem
+ * a marca de arquivo. O formato das marcas é o mesmo de antes (o que já está gravado no celular continua valendo).
+ *
+ * Leitura "sem arquivos": a marca do arquivo volta como `ArquivoGuardado` (caminho, tipo, nome e tamanho, sem os
+ * bytes). Gravar de volta um registro com ele mantém o MESMO arquivo, sem ler nem escrever os bytes de novo.
  */
+import { eBlob, etiqueta } from '../arquivos/conteudoBinario.js';
 
-const MARCAS = ['__arquivo__', '__data__', '__numero__', '__indefinido__', '__bigint__', '__mapa__', '__conjunto__', '__objeto__'];
+const MARCAS = new Set(['__arquivo__', '__data__', '__numero__', '__indefinido__', '__bigint__', '__mapa__', '__conjunto__', '__objeto__']);
+/** Alguma marca no texto? (Sem nenhuma, o `JSON.parse` já é o registro.) */
+const TEM_MARCA = /"__(?:arquivo|data|numero|indefinido|bigint|mapa|conjunto|objeto)__"/;
 
 const VETORES = [
   'Int8Array',
@@ -36,129 +48,172 @@ const recusa = (/** @type {string} */ motivo) => {
   return erro;
 };
 
-const etiqueta = (/** @type {unknown} */ v) => Object.prototype.toString.call(v).slice(8, -1);
+/**
+ * Um arquivo já guardado no aparelho, lido "sem arquivos": diz onde está, o tipo, o nome e o tamanho, sem os bytes.
+ * Tem `size`/`type`/`name` (como o Blob) e `byteLength` (como o ArrayBuffer) para quem só quer contar ou mostrar.
+ * Só a leitura do SQLite cria este objeto; gravá-lo de volta no MESMO registro mantém o arquivo.
+ */
+export class ArquivoGuardado {
+  /** @param {Record<string, any>} marca a marca `{__arquivo__, forma, tipo, nome, tamanho, modificado_em?}` */
+  constructor(marca) {
+    this.caminho = String(marca.__arquivo__);
+    this.forma = String(marca.forma || 'Blob');
+    this.tipo = typeof marca.tipo === 'string' ? marca.tipo : '';
+    this.nome = marca.nome ?? null;
+    this.tamanho = Number(marca.tamanho) || 0;
+    if (Number.isFinite(marca.modificado_em)) this.modificado_em = marca.modificado_em;
+    Object.freeze(this);
+  }
 
-const eBlob = (/** @type {any} */ v) =>
-  v !== null && typeof v === 'object' && (etiqueta(v) === 'Blob' || etiqueta(v) === 'File') && typeof v.size === 'number';
+  get size() {
+    return this.tamanho;
+  }
 
-/** Bytes de um Blob (com reserva para navegador sem `arrayBuffer`). @param {Blob} blob */
-const bytesDoBlob = async (blob) => {
-  if (typeof blob.arrayBuffer === 'function') return new Uint8Array(await blob.arrayBuffer());
-  return new Promise((resolve, reject) => {
-    const leitor = new FileReader();
-    leitor.onload = () => resolve(new Uint8Array(/** @type {ArrayBuffer} */ (leitor.result)));
-    leitor.onerror = () => reject(leitor.error);
-    leitor.readAsArrayBuffer(blob);
-  });
-};
+  get byteLength() {
+    return this.tamanho;
+  }
+
+  get type() {
+    return this.tipo;
+  }
+
+  get name() {
+    return this.nome ?? '';
+  }
+
+  /** A marca gravada no JSON (a mesma de quando o arquivo foi guardado). */
+  marca() {
+    return {
+      __arquivo__: this.caminho,
+      forma: this.forma,
+      tipo: this.tipo,
+      nome: this.nome,
+      tamanho: this.tamanho,
+      ...(Number.isFinite(this.modificado_em) ? { modificado_em: this.modificado_em } : {}),
+    };
+  }
+}
+
+/** @param {unknown} v @returns {v is ArquivoGuardado} */
+export const eArquivoGuardado = (v) => v instanceof ArquivoGuardado;
 
 /**
- * @typedef {{caminho: string, tipo: string|null, tamanho: number}} ArquivoGravado
- * @typedef {(bytes: Uint8Array) => Promise<string>} GravarArquivo
- * @typedef {(caminho: string) => Promise<Uint8Array>} LerArquivo
+ * @typedef {{caminho: string, conteudo: any, tipo: string|null, tamanho: number}} ArquivoNovo
+ *   arquivo a escrever: `conteudo` é o Blob/File/ArrayBuffer/vetor original (os bytes saem dele na hora de escrever)
+ * @typedef {{json: string, novos: ArquivoNovo[], mantidos: string[]}} Serializado
+ *   `novos`: arquivos que ainda precisam ser escritos; `mantidos`: arquivos já guardados que o registro continua usando
+ * @typedef {{novoCaminho: () => string, caminhos?: Map<object, string>}} OpcoesDeSerializar
+ *   `caminhos`: conteúdo → caminho já escolhido (serializar de novo o mesmo conteúdo não cria outro arquivo)
  */
 
+/** Tamanho em bytes de um conteúdo binário, sem ler os bytes. @param {any} v */
+const tamanhoDe = (v) => (eBlob(v) ? v.size : Number(v.byteLength) || 0);
+
 /**
- * Registro → texto JSON. Grava os arquivos pelo caminho e devolve a lista deles (para o banco
- * saber quais apagar quando o registro sair).
+ * Registro → texto JSON, numa passada síncrona. Os arquivos NÃO são escritos aqui: cada conteúdo binário ganha um
+ * caminho (`novoCaminho`) e entra em `novos`, para quem grava escrever depois, fora da recursão.
  *
  * @param {unknown} valor
- * @param {GravarArquivo} gravarArquivo
- * @returns {Promise<{json: string, arquivos: ArquivoGravado[]}>}
+ * @param {OpcoesDeSerializar} opcoes
+ * @returns {Serializado}
  */
-export const serializar = async (valor, gravarArquivo) => {
-  /** @type {ArquivoGravado[]} */
-  const arquivos = [];
-  /** @type {Set<object>} */
-  const caminhoAtual = new Set();
+export const serializar = (valor, opcoes) => {
+  const caminhos = opcoes.caminhos ?? new Map();
+  /** @type {ArquivoNovo[]} */
+  const novos = [];
+  const jaNovos = new Set();
+  const mantidos = new Set();
+  /** Cópias embrulhadas em `__objeto__`: ao passar por elas de novo, seguem pelas chaves. */
+  const embrulhados = new WeakSet();
+  let raiz = true;
 
-  /** @param {Uint8Array} bytes @param {string|null} tipo */
-  const guardarBytes = async (bytes, tipo) => {
-    const caminho = await gravarArquivo(bytes);
-    arquivos.push({ caminho, tipo, tamanho: bytes.byteLength });
-    return caminho;
+  /** @param {any} v */
+  const marcaDeArquivo = (v) => {
+    let caminho = caminhos.get(v);
+    if (!caminho) {
+      caminho = opcoes.novoCaminho();
+      caminhos.set(v, caminho);
+    }
+    const tipoDoValor = etiqueta(v);
+    const eArquivo = tipoDoValor === 'File';
+    const forma = eBlob(v) ? (eArquivo ? 'File' : 'Blob') : tipoDoValor;
+    const tipo = eBlob(v) ? v.type || '' : '';
+    const tamanho = tamanhoDe(v);
+    if (!jaNovos.has(caminho)) {
+      jaNovos.add(caminho);
+      novos.push({ caminho, conteudo: v, tipo: tipo || null, tamanho });
+    }
+    return {
+      __arquivo__: caminho,
+      forma,
+      tipo,
+      nome: eArquivo ? v.name : null,
+      tamanho,
+      ...(eArquivo && Number.isFinite(v.lastModified) ? { modificado_em: v.lastModified } : {}),
+    };
   };
 
-  /** @param {any} v @returns {Promise<any>} */
-  const codificar = async (v) => {
+  /** @this {any} @param {string} chave */
+  function trocar(chave) {
+    const v = this[chave];
+    const ehRaiz = raiz;
+    raiz = false;
     if (v === null) return null;
-    const tipo = typeof v;
-    if (tipo === 'string' || tipo === 'boolean') return v;
-    if (tipo === 'number') {
-      if (Number.isFinite(v)) return v;
-      return { __numero__: Number.isNaN(v) ? 'NaN' : v > 0 ? 'Infinity' : '-Infinity' };
+    switch (typeof v) {
+      case 'string':
+      case 'boolean':
+        return v;
+      case 'number':
+        return Number.isFinite(v) ? v : { __numero__: Number.isNaN(v) ? 'NaN' : v > 0 ? 'Infinity' : '-Infinity' };
+      case 'undefined':
+        // No objeto o campo some (como antes); na lista (e sozinho) vira marca.
+        return ehRaiz || Array.isArray(this) ? { __indefinido__: 1 } : undefined;
+      case 'bigint':
+        return { __bigint__: String(v) };
+      case 'function':
+      case 'symbol':
+        throw recusa(typeof v);
+      default:
+        break;
     }
-    if (tipo === 'undefined') return { __indefinido__: 1 };
-    if (tipo === 'bigint') return { __bigint__: String(v) };
-    if (tipo === 'function' || tipo === 'symbol') throw recusa(tipo);
-
-    if (caminhoAtual.has(v)) throw recusa('referência circular');
-    caminhoAtual.add(v);
-    try {
-      if (v instanceof Date || etiqueta(v) === 'Date') {
-        const ms = v.getTime();
-        return { __data__: Number.isNaN(ms) ? null : v.toISOString() };
-      }
-      if (eBlob(v)) {
-        const bytes = await bytesDoBlob(v);
-        const eArquivo = etiqueta(v) === 'File';
-        const caminho = await guardarBytes(bytes, v.type || null);
-        return {
-          __arquivo__: caminho,
-          forma: eArquivo ? 'File' : 'Blob',
-          tipo: v.type || '',
-          nome: eArquivo ? v.name : null,
-          tamanho: bytes.byteLength,
-          ...(eArquivo && Number.isFinite(v.lastModified) ? { modificado_em: v.lastModified } : {}),
-        };
-      }
-      if (etiqueta(v) === 'ArrayBuffer') {
-        const bytes = new Uint8Array(v.slice(0));
-        const caminho = await guardarBytes(bytes, null);
-        return { __arquivo__: caminho, forma: 'ArrayBuffer', tipo: '', nome: null, tamanho: bytes.byteLength };
-      }
-      if (ArrayBuffer.isView(v)) {
-        const forma = etiqueta(v);
-        const bytes = new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength));
-        const caminho = await guardarBytes(bytes, null);
-        return { __arquivo__: caminho, forma, tipo: '', nome: null, tamanho: bytes.byteLength };
-      }
-      if (Array.isArray(v)) {
-        const lista = [];
-        for (let i = 0; i < v.length; i += 1) lista.push(await codificar(v[i]));
-        return lista;
-      }
-      if (v instanceof Map || etiqueta(v) === 'Map') {
-        const pares = [];
-        for (const [k, x] of v) pares.push([await codificar(k), await codificar(x)]);
-        return { __mapa__: pares };
-      }
-      if (v instanceof Set || etiqueta(v) === 'Set') {
-        const itens = [];
-        for (const x of v) itens.push(await codificar(x));
-        return { __conjunto__: itens };
-      }
-      /** @type {Record<string, any>} */
-      const objeto = {};
-      let temMarca = false;
-      for (const chave of Object.keys(v)) {
-        const x = v[chave];
-        if (x === undefined) continue;
-        if (MARCAS.includes(chave)) temMarca = true;
-        objeto[chave] = await codificar(x);
-      }
-      return temMarca ? { __objeto__: objeto } : objeto;
-    } finally {
-      caminhoAtual.delete(v);
+    if (embrulhados.has(v)) return v;
+    if (v instanceof ArquivoGuardado) {
+      mantidos.add(v.caminho);
+      return v.marca();
     }
-  };
+    const tipo = etiqueta(v);
+    if (tipo === 'Date') {
+      const ms = v.getTime();
+      return { __data__: Number.isNaN(ms) ? null : v.toISOString() };
+    }
+    if (eBlob(v) || tipo === 'ArrayBuffer' || ArrayBuffer.isView(v)) return marcaDeArquivo(v);
+    if (Array.isArray(v)) return v;
+    if (tipo === 'Map') return { __mapa__: [...v] };
+    if (tipo === 'Set') return { __conjunto__: [...v] };
+    for (const k of Object.keys(v)) {
+      if (MARCAS.has(k)) {
+        const copia = { ...v };
+        embrulhados.add(copia);
+        return { __objeto__: copia };
+      }
+    }
+    return v;
+  }
 
-  const codificado = await codificar(valor);
-  return { json: JSON.stringify(codificado), arquivos };
+  let json;
+  try {
+    json = JSON.stringify(valor, trocar);
+  } catch (erro) {
+    if (/** @type {any} */ (erro)?.name === 'DataCloneError') throw erro;
+    // Circular: o JSON recusa (TypeError) ou, com objeto embrulhado no caminho, a pilha estoura (RangeError).
+    if (erro instanceof TypeError || erro instanceof RangeError) throw recusa('referência circular');
+    throw erro;
+  }
+  return { json, novos, mantidos: [...mantidos] };
 };
 
-/** @param {Uint8Array} bytes @param {any} marca */
-const reconstruirBytes = (bytes, marca) => {
+/** @param {Uint8Array} bytes @param {{forma?: string, tipo?: string, nome?: string|null, modificado_em?: number}} marca */
+export const reconstruirBytes = (bytes, marca) => {
   const buffer = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(buffer).set(bytes);
   const forma = String(marca.forma || 'Blob');
@@ -178,49 +233,118 @@ const reconstruirBytes = (bytes, marca) => {
   return buffer;
 };
 
+/** Troca o valor do campo sem passar por setter (um campo chamado `__proto__` continua sendo só um campo). */
+const porCampo = (/** @type {any} */ dono, /** @type {string|number} */ chave, /** @type {unknown} */ valor) => {
+  Object.defineProperty(dono, chave, { value: valor, writable: true, enumerable: true, configurable: true });
+};
+
 /**
- * Texto JSON → registro, lendo os arquivos de volta.
+ * Desfaz as marcas na árvore que o `JSON.parse` acabou de criar (de cima para baixo, numa passada síncrona).
+ * @param {any} v @param {ArquivoGuardado[]} arquivos os arquivos achados (anotados aqui)
+ */
+const decodificar = (v, arquivos) => {
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i += 1) {
+      const x = decodificar(v[i], arquivos);
+      if (x !== v[i]) v[i] = x;
+    }
+    return v;
+  }
+  const tem = (/** @type {string} */ k) => Object.prototype.hasOwnProperty.call(v, k);
+  let alvo = v;
+  if (tem('__objeto__')) alvo = v.__objeto__;
+  else if (tem('__arquivo__')) {
+    const arquivo = new ArquivoGuardado(v);
+    arquivos.push(arquivo);
+    return arquivo;
+  } else if (tem('__data__')) return new Date(v.__data__ === null ? NaN : v.__data__);
+  else if (tem('__indefinido__')) return undefined;
+  else if (tem('__numero__')) return Number(v.__numero__);
+  else if (tem('__bigint__')) return BigInt(v.__bigint__);
+  else if (tem('__mapa__')) return new Map(v.__mapa__.map((/** @type {any[]} */ [k, x]) => [decodificar(k, arquivos), decodificar(x, arquivos)]));
+  else if (tem('__conjunto__')) return new Set(v.__conjunto__.map((/** @type {any} */ x) => decodificar(x, arquivos)));
+  for (const k of Object.keys(alvo)) {
+    const x = decodificar(alvo[k], arquivos);
+    if (x !== alvo[k]) porCampo(alvo, k, x);
+  }
+  return alvo;
+};
+
+/**
+ * Texto JSON → registro, numa passada síncrona. Os arquivos ficam como `ArquivoGuardado` (sem ler os bytes).
+ * @param {string} json
+ * @returns {{valor: any, arquivos: ArquivoGuardado[]}}
+ */
+export const decodificarTexto = (json) => {
+  const bruto = JSON.parse(json);
+  if (!TEM_MARCA.test(json)) return { valor: bruto, arquivos: [] };
+  /** @type {ArquivoGuardado[]} */
+  const arquivos = [];
+  return { valor: decodificar(bruto, arquivos), arquivos };
+};
+
+/**
+ * Troca cada `ArquivoGuardado` da árvore pelo conteúdo já lido (síncrono).
+ * @param {any} v @param {Map<ArquivoGuardado, unknown>} lidos
+ */
+const porConteudos = (v, lidos) => {
+  if (v instanceof ArquivoGuardado) return lidos.has(v) ? lidos.get(v) : v;
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i += 1) v[i] = porConteudos(v[i], lidos);
+    return v;
+  }
+  if (v instanceof Map) {
+    const pares = [...v].map(([k, x]) => [porConteudos(k, lidos), porConteudos(x, lidos)]);
+    v.clear();
+    for (const [k, x] of pares) v.set(k, x);
+    return v;
+  }
+  if (v instanceof Set) {
+    const itens = [...v].map((x) => porConteudos(x, lidos));
+    v.clear();
+    for (const x of itens) v.add(x);
+    return v;
+  }
+  if (Object.getPrototypeOf(v) !== Object.prototype && Object.getPrototypeOf(v) !== null) return v;
+  for (const k of Object.keys(v)) {
+    const x = porConteudos(v[k], lidos);
+    if (x !== v[k]) porCampo(v, k, x);
+  }
+  return v;
+};
+
+/**
+ * Texto JSON → registro, sem ler arquivo nenhum (os arquivos voltam como `ArquivoGuardado`).
+ * @param {string} json
+ */
+export const desserializarSemArquivos = (json) => decodificarTexto(json).valor;
+
+/**
+ * Texto JSON → registro, lendo os arquivos de volta (um `await` por ARQUIVO, nunca por nó).
  *
  * @param {string} json
- * @param {LerArquivo} lerArquivo
+ * @param {(caminho: string) => Promise<Uint8Array>} lerArquivo
  * @returns {Promise<any>}
  */
 export const desserializar = async (json, lerArquivo) => {
-  /** @param {any} v @returns {Promise<any>} */
-  const decodificar = async (v) => {
-    if (v === null || typeof v !== 'object') return v;
-    if (Array.isArray(v)) {
-      const lista = [];
-      for (const x of v) lista.push(await decodificar(x));
-      return lista;
-    }
-    if (Object.prototype.hasOwnProperty.call(v, '__objeto__')) {
-      /** @type {Record<string, any>} */
-      const objeto = {};
-      for (const chave of Object.keys(v.__objeto__)) objeto[chave] = await decodificar(v.__objeto__[chave]);
-      return objeto;
-    }
-    if (Object.prototype.hasOwnProperty.call(v, '__arquivo__')) {
-      return reconstruirBytes(await lerArquivo(v.__arquivo__), v);
-    }
-    if (Object.prototype.hasOwnProperty.call(v, '__data__')) return new Date(v.__data__ === null ? NaN : v.__data__);
-    if (Object.prototype.hasOwnProperty.call(v, '__indefinido__')) return undefined;
-    if (Object.prototype.hasOwnProperty.call(v, '__numero__')) return Number(v.__numero__);
-    if (Object.prototype.hasOwnProperty.call(v, '__bigint__')) return BigInt(v.__bigint__);
-    if (Object.prototype.hasOwnProperty.call(v, '__mapa__')) {
-      const mapa = new Map();
-      for (const [k, x] of v.__mapa__) mapa.set(await decodificar(k), await decodificar(x));
-      return mapa;
-    }
-    if (Object.prototype.hasOwnProperty.call(v, '__conjunto__')) {
-      const conjunto = new Set();
-      for (const x of v.__conjunto__) conjunto.add(await decodificar(x));
-      return conjunto;
-    }
-    /** @type {Record<string, any>} */
-    const objeto = {};
-    for (const chave of Object.keys(v)) objeto[chave] = await decodificar(v[chave]);
-    return objeto;
-  };
-  return decodificar(JSON.parse(json));
+  const { valor, arquivos } = decodificarTexto(json);
+  return carregarArquivos(valor, arquivos, lerArquivo);
 };
+
+/**
+ * Troca os `ArquivoGuardado` achados na decodificação pelo conteúdo de cada arquivo (um `await` por ARQUIVO).
+ * @param {any} valor o que `decodificarTexto` devolveu @param {ArquivoGuardado[]} arquivos os arquivos achados nele
+ * @param {(caminho: string) => Promise<Uint8Array>} lerArquivo
+ */
+export const carregarArquivos = async (valor, arquivos, lerArquivo) => {
+  if (!arquivos.length) return valor;
+  /** @type {Map<ArquivoGuardado, unknown>} */
+  const lidos = new Map();
+  for (const arquivo of arquivos) lidos.set(arquivo, reconstruirBytes(await lerArquivo(arquivo.caminho), arquivo));
+  return porConteudos({ raiz: valor }, lidos).raiz;
+};
+
+/** O texto tem marca de arquivo? (Só então vale a pena buscar arquivo para ele.) @param {string} json */
+export const temArquivoNoTexto = (json) => typeof json === 'string' && json.includes('"__arquivo__"');

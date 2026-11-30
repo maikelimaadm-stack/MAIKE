@@ -57,15 +57,6 @@ export const mensagemDaRecusa = (erro, reserva) => {
   return getApiErrorMessage(erro, reserva);
 };
 
-/** @param {Blob} arquivo @returns {Promise<string>} */
-const comoDataUrl = (arquivo) =>
-  new Promise((resolve, reject) => {
-    const leitor = new FileReader();
-    leitor.onload = () => resolve(typeof leitor.result === "string" ? leitor.result : "");
-    leitor.onerror = () => reject(leitor.error);
-    leitor.readAsDataURL(arquivo);
-  });
-
 /** @param {Blob} f */
 const urlDaPrevia = (f) => (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(f) : "");
 /** @param {string} u */
@@ -120,7 +111,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito }) {
 
   /**
    * Manda a ação (com internet vai direto; sem internet fica guardada).
-   * @param {string} acao @param {{ motivo?: string, observacao?: string, fotos_adicionar?: string[] }} [extra]
+   * @param {string} acao @param {{ motivo?: string, observacao?: string, fotos_adicionar?: Blob[] }} [extra]
    */
   const executar = async (acao, extra = {}) => {
     if (ocupado) return false;
@@ -159,18 +150,12 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito }) {
       setFaltaTexto(true);
       return;
     }
-    /** @type {{ motivo?: string, observacao?: string, fotos_adicionar?: string[] }} */
+    /** @type {{ motivo?: string, observacao?: string, fotos_adicionar?: Blob[] }} */
     const extra = {};
     if (limpo && exigenciaAberta.campo === "observacao") extra.observacao = limpo;
     if (limpo && exigenciaAberta.campo === "motivo") extra.motivo = limpo;
-    if (aberta === "concluir" && fotos.length) {
-      try {
-        extra.fotos_adicionar = await Promise.all(fotos.map(comoDataUrl));
-      } catch {
-        toast.error("Não deu para ler a foto. Tire de novo.");
-        return;
-      }
-    }
+    // As fotos vão como arquivo (etapa 1b do SQLite): guardadas assim sem internet; só o envio as passa para `data:`.
+    if (aberta === "concluir" && fotos.length) extra.fotos_adicionar = [...fotos];
     const ok = await executar(aberta, extra);
     if (ok) {
       setAberta(null);

@@ -9,14 +9,29 @@
  * - Chave numérica volta número; chave texto volta texto. A lista sai na ordem das chaves (números
  *   antes de textos, como o IndexedDB).
  * - Arquivos do registro (fotos, áudios) saem junto quando o registro sai, a loja é limpa ou o
- *   registro é regravado — sem deixar lixo na pasta.
+ *   registro é regravado sem eles — sem deixar lixo na pasta.
+ *
+ * Etapa 1b:
+ * - A serialização é síncrona; os arquivos novos são escritos ANTES e FORA da fila do banco (a fila não fica
+ *   parada enquanto uma foto de MB passa pela ponte), e os que saíram são apagados DEPOIS, também fora dela.
+ * - Leitura "sem arquivos" (`{semArquivos: true}`): o registro volta com `ArquivoGuardado` no lugar de cada arquivo
+ *   (tipo, nome e tamanho, sem ler os bytes). Para contar, listar e mostrar tamanho. Gravar de volta esse registro
+ *   mantém o MESMO arquivo (só os outros campos mudam).
  */
 import { definicaoDaLoja } from './definicoesDasLojas.js';
-import { emTransacao, naFilaDoBanco, nomeSeguro } from './bancoSQLite.js';
-import { serializar, desserializar } from './serializacao.js';
-import { apagarArquivo, gravarArquivo, lerArquivo, listarArquivos } from './arquivosDoAparelho.js';
+import { naFilaDoBanco, nomeSeguro } from './bancoSQLite.js';
+import { desserializar, desserializarSemArquivos, serializar, temArquivoNoTexto } from './serializacao.js';
+import {
+  apagarArquivo,
+  arquivoEmEscrita,
+  escreverArquivo,
+  lerArquivo,
+  liberarDaEscrita,
+  listarArquivos,
+  novoCaminhoDeArquivo,
+} from './arquivosDoAparelho.js';
 
-/** Quantos comandos vão juntos numa ida ao plugin. */
+/** Quantas chaves vão juntas num comando. */
 const LOTE = 100;
 
 const erroDeDados = (/** @type {string} */ mensagem) => {
@@ -35,89 +50,144 @@ export const formaDaChave = (chave) => {
   throw erroDeDados(`chave inválida: ${String(chave)}`);
 };
 
-/** @param {string} texto @param {string} tipo */
-const chaveDeVolta = (texto, tipo) => (tipo === 'numero' ? Number(texto) : texto);
-
 const ORDEM =
   "ORDER BY CASE tipo_chave WHEN 'numero' THEN 0 ELSE 1 END, CASE tipo_chave WHEN 'numero' THEN CAST(chave AS REAL) END, chave";
-
-/** @param {Record<string, any>[]} linhas */
-const decodificarLinhas = async (linhas) => {
-  const saida = [];
-  for (const linha of linhas) saida.push(await desserializar(linha.dados, lerArquivo));
-  return saida;
-};
 
 /** Valor do campo `keyPath` (aceita caminho com ponto, como o IndexedDB). @param {any} valor @param {string} keyPath */
 const lerCaminho = (valor, keyPath) =>
   keyPath.split('.').reduce((atual, parte) => (atual !== null && typeof atual === 'object' ? atual[parte] : undefined), valor);
 
-/**
- * Comandos que tiram os arquivos de um registro (ou de uma loja) do banco; devolve os caminhos para
- * apagar do disco DEPOIS que a transação confirmar.
- * @param {import('./bancoSQLite.js').Executor} ex @param {string} banco @param {string} loja @param {string} [chave]
- */
-const soltarArquivos = async (ex, banco, loja, chave) => {
-  const filtro = chave === undefined ? '' : ' AND chave = ?';
-  const valores = chave === undefined ? [banco, loja] : [banco, loja, chave];
-  const linhas = await ex.consultar(`SELECT caminho FROM arquivos WHERE banco = ? AND loja = ?${filtro}`, valores);
-  if (linhas.length) await ex.rodar(`DELETE FROM arquivos WHERE banco = ? AND loja = ?${filtro}`, valores);
-  return linhas.map((l) => String(l.caminho));
+/** @typedef {{semArquivos?: boolean}} OpcoesDeLeitura */
+/** @typedef {{prioridade?: 'alta'|'baixa', nome?: string}} OpcoesDaFila */
+
+// ── Gravação com arquivos ─────────────────────────────────────────────────
+
+/** Dentro da transação a serialização não escolhe caminho novo: todos foram escolhidos (e escritos) antes. */
+const semCaminhoNovo = () => {
+  throw new Error('arquivo novo apareceu dentro da transação (devia ter sido escrito antes)');
 };
 
 /**
- * Uma gravação: arquivos novos são apagados se a transação falhar; os antigos, só depois que ela
- * confirmar (se o app fechar no meio, sobra no máximo um arquivo solto — nunca falta um).
+ * Opções da serialização DENTRO da transação: os mesmos caminhos já escritos, e nenhum caminho novo.
+ * @param {ContextoDaGravacao} contexto @returns {import('./serializacao.js').OpcoesDeSerializar}
+ */
+export const opcoesDaTransacao = (contexto) => ({ novoCaminho: semCaminhoNovo, caminhos: contexto.caminhos });
+
+/**
+ * @typedef {{
+ *   caminhos: Map<object, string>,
+ *   antigos: string[],
+ *   tipos: Map<string, {tipo: string|null, tamanho: number}>,
+ *   nadaGravado: boolean,
+ * }} ContextoDaGravacao
+ *   `caminhos`: conteúdo → caminho já escrito; `antigos`: arquivos a apagar depois da confirmação; `nadaGravado`: a
+ *   operação desistiu de gravar (os arquivos escritos para ela saem)
+ */
+
+/**
+ * Uma gravação com arquivos:
+ *  1. serializa cada valor (síncrono) só para achar os conteúdos binários e escolher os caminhos;
+ *  2. escreve esses arquivos FORA da fila do banco (protegidos da limpeza de soltos até o fim);
+ *  3. roda `operacao` numa transação, na fila do banco (ela serializa de novo, com os mesmos caminhos);
+ *  4. confirmado: apaga os arquivos que saíram, fora da fila. Falhou: apaga os que escreveu.
+ * Se o app fechar no meio, sobra no máximo um arquivo solto (a limpeza o apaga) — nunca falta um.
  *
  * @template T
- * @param {(ex: import('./bancoSQLite.js').Executor, arquivos: {novos: string[], antigos: string[]}) => Promise<T>} operacao
+ * @param {unknown[]} valores o que vai ser gravado (para achar os arquivos)
+ * @param {(ex: import('./bancoSQLite.js').Executor, contexto: ContextoDaGravacao) => Promise<T>} operacao
+ * @param {OpcoesDaFila} [opcoes]
  * @returns {Promise<T>}
  */
-const gravacao = (operacao, opcoes = {}) =>
-  naFilaDoBanco(async (ex) => {
-    const arquivos = { novos: /** @type {string[]} */ ([]), antigos: /** @type {string[]} */ ([]) };
-    let resultado;
-    try {
-      resultado = await ex.transacao(() => operacao(ex, arquivos));
-    } catch (erro) {
-      for (const caminho of arquivos.novos) await apagarArquivo(caminho).catch(() => {});
-      throw erro;
+export const gravacaoComArquivos = async (valores, operacao, opcoes = {}) => {
+  /** @type {ContextoDaGravacao} */
+  const contexto = { caminhos: new Map(), antigos: [], tipos: new Map(), nadaGravado: false };
+  /** @type {import('./serializacao.js').ArquivoNovo[]} */
+  const novos = [];
+  for (const valor of valores) {
+    for (const a of serializar(valor, { novoCaminho: novoCaminhoDeArquivo, caminhos: contexto.caminhos }).novos) {
+      if (contexto.tipos.has(a.caminho)) continue;
+      contexto.tipos.set(a.caminho, { tipo: a.tipo, tamanho: a.tamanho });
+      novos.push(a);
     }
-    for (const caminho of arquivos.antigos) {
-      await apagarArquivo(caminho).catch((erro) => console.warn('[armazenamento] arquivo antigo não apagado:', caminho, erro));
+  }
+  const escritos = [];
+  let confirmado = false;
+  try {
+    for (const a of novos) {
+      escritos.push(a.caminho);
+      await escreverArquivo(a.caminho, a.conteudo);
     }
+    const resultado = await naFilaDoBanco((ex) => ex.transacao(() => operacao(ex, contexto)), opcoes);
+    confirmado = true;
     return resultado;
-  }, opcoes);
+  } finally {
+    if (!confirmado || contexto.nadaGravado) for (const caminho of escritos) await apagarArquivo(caminho).catch(() => {});
+    liberarDaEscrita(escritos);
+    if (confirmado) {
+      for (const caminho of contexto.antigos) {
+        await apagarArquivo(caminho).catch((erro) => console.warn('[armazenamento] arquivo antigo não apagado:', caminho, erro));
+      }
+    }
+  }
+};
 
 /**
- * Serializa gravando os arquivos e anotando os caminhos novos.
- * @param {unknown} valor @param {{novos: string[]}} arquivos
+ * Serializa o valor dentro da transação (caminhos já escritos) e acerta a tabela `arquivos` do registro: os arquivos
+ * que ele deixou de usar saem (e vão para `contexto.antigos`), os novos entram. Um `ArquivoGuardado` só vale no
+ * MESMO registro de onde foi lido.
+ *
+ * @param {import('./bancoSQLite.js').Executor} ex @param {ContextoDaGravacao} contexto
+ * @param {string} banco @param {string} loja @param {string} chaveTexto @param {unknown} valor
+ * @returns {Promise<{json: string, comandos: {statement: string, values: unknown[]}[]}>}
  */
-const serializarAnotando = (valor, arquivos) =>
-  serializar(valor, async (bytes) => {
-    const caminho = await gravarArquivo(bytes);
-    arquivos.novos.push(caminho);
-    return caminho;
-  });
+export const serializarNoRegistro = async (ex, contexto, banco, loja, chaveTexto, valor) => {
+  const s = serializar(valor, opcoesDaTransacao(contexto));
+  return { json: s.json, comandos: await acertarArquivos(ex, contexto, banco, loja, chaveTexto, [...s.novos.map((a) => a.caminho), ...s.mantidos]) };
+};
 
 /**
- * Comandos para pôr UM registro (já com a chave) na loja: linha do registro + linhas dos arquivos.
- * @param {string} banco @param {string} loja @param {{texto: string, tipo: string}} chave
- * @param {{json: string, arquivos: import('./serializacao.js').ArquivoGravado[]}} serializado
+ * Acerta a tabela `arquivos` de um registro para que ele use exatamente `usados`.
+ * @param {import('./bancoSQLite.js').Executor} ex @param {ContextoDaGravacao} contexto
+ * @param {string} banco @param {string} loja @param {string} chaveTexto @param {string[]} usados
  */
-const comandosDoRegistro = (banco, loja, chave, serializado) => {
+export const acertarArquivos = async (ex, contexto, banco, loja, chaveTexto, usados) => {
+  const antes = (await ex.consultar('SELECT caminho FROM arquivos WHERE banco = ? AND loja = ? AND chave = ?', [banco, loja, chaveTexto])).map((l) =>
+    String(l.caminho),
+  );
+  const conjunto = new Set(usados);
+  const jaEram = new Set(antes);
+  for (const caminho of conjunto) {
+    if (!jaEram.has(caminho) && !contexto.tipos.has(caminho)) {
+      throw erroDeDados(`o arquivo ${caminho} não é deste registro (${loja}/${chaveTexto})`);
+    }
+  }
+  const sair = antes.filter((c) => !conjunto.has(c));
+  for (let i = 0; i < sair.length; i += LOTE) {
+    const bloco = sair.slice(i, i + LOTE);
+    await ex.rodar(`DELETE FROM arquivos WHERE caminho IN (${bloco.map(() => '?').join(', ')})`, bloco);
+  }
+  contexto.antigos.push(...sair);
   const agora = new Date().toISOString();
-  return [
-    {
-      statement: 'INSERT OR REPLACE INTO registros (banco, loja, chave, tipo_chave, dados) VALUES (?, ?, ?, ?, ?)',
-      values: [banco, loja, chave.texto, chave.tipo, serializado.json],
-    },
-    ...serializado.arquivos.map((a) => ({
-      statement:
-        'INSERT OR REPLACE INTO arquivos (caminho, banco, loja, chave, tipo, tamanho, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      values: [a.caminho, banco, loja, chave.texto, a.tipo, a.tamanho, agora],
-    })),
-  ];
+  return [...conjunto]
+    .filter((c) => !jaEram.has(c))
+    .map((caminho) => ({
+      statement: 'INSERT OR REPLACE INTO arquivos (caminho, banco, loja, chave, tipo, tamanho, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      values: [caminho, banco, loja, chaveTexto, contexto.tipos.get(caminho)?.tipo ?? null, contexto.tipos.get(caminho)?.tamanho ?? 0, agora],
+    }));
+};
+
+/**
+ * Tira da tabela `arquivos` os arquivos de um registro (ou da loja inteira); os caminhos vão para `antigos`, para
+ * apagar do disco depois da confirmação.
+ * @param {import('./bancoSQLite.js').Executor} ex @param {{antigos: string[]}} contexto
+ * @param {string} banco @param {string} loja @param {string} [chaveTexto]
+ */
+export const soltarArquivos = async (ex, contexto, banco, loja, chaveTexto) => {
+  const filtro = chaveTexto === undefined ? '' : ' AND chave = ?';
+  const valores = chaveTexto === undefined ? [banco, loja] : [banco, loja, chaveTexto];
+  const linhas = await ex.consultar(`SELECT caminho FROM arquivos WHERE banco = ? AND loja = ?${filtro}`, valores);
+  if (linhas.length) await ex.rodar(`DELETE FROM arquivos WHERE banco = ? AND loja = ?${filtro}`, valores);
+  contexto.antigos.push(...linhas.map((l) => String(l.caminho)));
 };
 
 /** @param {import('./bancoSQLite.js').Executor} ex @param {string} banco @param {string} loja */
@@ -158,41 +228,60 @@ const prepararChave = async (ex, banco, loja, valor) => {
 };
 
 /**
- * Põe um registro preparado, trocando os arquivos antigos dele.
- * @param {import('./bancoSQLite.js').Executor} ex @param {{novos: string[], antigos: string[]}} arquivos
+ * Põe um registro preparado (linha do registro + arquivos dele).
+ * @param {import('./bancoSQLite.js').Executor} ex @param {ContextoDaGravacao} contexto
  * @param {string} banco @param {string} loja @param {{texto: string, tipo: string}} forma @param {unknown} guardar
  */
-const porRegistro = async (ex, arquivos, banco, loja, forma, guardar) => {
-  const serializado = await serializarAnotando(guardar, arquivos);
-  arquivos.antigos.push(...(await soltarArquivos(ex, banco, loja, forma.texto)));
-  await ex.rodarVarios(comandosDoRegistro(banco, loja, forma, serializado));
+const porRegistro = async (ex, contexto, banco, loja, forma, guardar) => {
+  const { json, comandos } = await serializarNoRegistro(ex, contexto, banco, loja, forma.texto, guardar);
+  await ex.rodarVarios([
+    {
+      statement: 'INSERT OR REPLACE INTO registros (banco, loja, chave, tipo_chave, dados) VALUES (?, ?, ?, ?, ?)',
+      values: [banco, loja, forma.texto, forma.tipo, json],
+    },
+    ...comandos,
+  ]);
 };
 
 /** `add` do IndexedDB: falha se a chave já existe. Devolve a chave. */
-export const adicionar = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {any} */ valor) =>
-  gravacao(async (ex, arquivos) => {
+export const adicionar = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {any} */ valor) => {
+  definicaoDaLoja(banco, loja);
+  return gravacaoComArquivos([valor], async (ex, contexto) => {
     const { guardar, chave, forma } = await prepararChave(ex, banco, loja, valor);
-    const ja = await ex.consultar('SELECT 1 AS existe FROM registros WHERE banco = ? AND loja = ? AND chave = ?', [
-      banco,
-      loja,
-      forma.texto,
-    ]);
+    const ja = await ex.consultar('SELECT 1 AS existe FROM registros WHERE banco = ? AND loja = ? AND chave = ?', [banco, loja, forma.texto]);
     if (ja.length) {
       const erro = new Error(`chave já existe na loja "${loja}": ${forma.texto}`);
       erro.name = 'ConstraintError';
       throw erro;
     }
-    await porRegistro(ex, arquivos, banco, loja, forma, guardar);
+    await porRegistro(ex, contexto, banco, loja, forma, guardar);
     return chave;
   });
+};
 
-/** `put` do IndexedDB: cria ou substitui. Devolve a chave. */
-export const gravar = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {any} */ valor, opcoes = {}) =>
-  gravacao(async (ex, arquivos) => {
-    const { guardar, chave, forma } = await prepararChave(ex, banco, loja, valor);
-    await porRegistro(ex, arquivos, banco, loja, forma, guardar);
-    return chave;
-  }, opcoes);
+/**
+ * `put` do IndexedDB: cria ou substitui. Devolve a chave.
+ * `aindaVale` (opcional): conferido DENTRO do trabalho do banco, logo antes de gravar; `false` = não grava nada (a
+ * gravação por trás de uma cópia que foi esquecida enquanto esperava a vez). Aí devolve `undefined`.
+ * @param {string} banco @param {string} loja @param {any} valor @param {OpcoesDaFila & {aindaVale?: () => boolean}} [opcoes]
+ */
+export const gravar = (banco, loja, valor, opcoes = {}) => {
+  definicaoDaLoja(banco, loja);
+  const { aindaVale, ...daFila } = opcoes;
+  return gravacaoComArquivos(
+    [valor],
+    async (ex, contexto) => {
+      if (aindaVale && !aindaVale()) {
+        contexto.nadaGravado = true;
+        return undefined;
+      }
+      const { guardar, chave, forma } = await prepararChave(ex, banco, loja, valor);
+      await porRegistro(ex, contexto, banco, loja, forma, guardar);
+      return chave;
+    },
+    daFila,
+  );
+};
 
 /**
  * Vários `put` numa transação só: tudo ou nada. Chave inválida recusa antes de gravar qualquer um;
@@ -211,10 +300,10 @@ export const gravarVarios = async (banco, loja, itens) => {
   }
   if (!lista.length) return { success: true, errors: [] };
   try {
-    await gravacao(async (ex, arquivos) => {
+    await gravacaoComArquivos(lista, async (ex, contexto) => {
       for (const item of lista) {
         const { guardar, forma } = await prepararChave(ex, banco, loja, item);
-        await porRegistro(ex, arquivos, banco, loja, forma, guardar);
+        await porRegistro(ex, contexto, banco, loja, forma, guardar);
       }
     });
     return { success: true, errors: [] };
@@ -223,38 +312,59 @@ export const gravarVarios = async (banco, loja, itens) => {
   }
 };
 
+// ── Leitura ───────────────────────────────────────────────────────────────
+
+/**
+ * Lê linhas (`dados`) e devolve os registros. O texto é decodificado FORA da fila do banco; só quando é preciso ler
+ * arquivos (leitura completa de registro que tem arquivo) os arquivos são lidos dentro do mesmo trabalho (o arquivo
+ * não pode ser trocado no meio).
+ * @param {(ex: import('./bancoSQLite.js').Executor) => Promise<Record<string, any>[]>|null} consultar `null`: não deu
+ *   para consultar assim (quem chama faz de outro jeito)
+ * @param {OpcoesDeLeitura} opcoes
+ * @returns {Promise<any[]|null>}
+ */
+const lerRegistros = async (consultar, opcoes) => {
+  const r = await naFilaDoBanco(async (ex) => {
+    const linhas = await consultar(ex);
+    if (!linhas) return null;
+    const textos = linhas.map((l) => String(l.dados));
+    if (opcoes.semArquivos || !textos.some(temArquivoNoTexto)) return { textos };
+    const valores = [];
+    for (const texto of textos) valores.push(await desserializar(texto, lerArquivo));
+    return { valores };
+  });
+  if (!r) return null;
+  return r.valores ?? r.textos.map(desserializarSemArquivos);
+};
+
 /** `get` do IndexedDB: o registro ou undefined. */
-export const ler = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {unknown} */ chave) => {
+export const ler = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {unknown} */ chave, /** @type {OpcoesDeLeitura} */ opcoes = {}) => {
   definicaoDaLoja(banco, loja);
   const forma = formaDaChave(chave);
-  return naFilaDoBanco(async (ex) => {
-    const linhas = await ex.consultar(
-      'SELECT dados FROM registros WHERE banco = ? AND loja = ? AND chave = ? AND tipo_chave = ?',
-      [banco, loja, forma.texto, forma.tipo],
-    );
-    return linhas.length ? desserializar(linhas[0].dados, lerArquivo) : undefined;
-  });
+  return lerRegistros(
+    (ex) => ex.consultar('SELECT dados FROM registros WHERE banco = ? AND loja = ? AND chave = ? AND tipo_chave = ?', [banco, loja, forma.texto, forma.tipo]),
+    opcoes,
+  ).then((lista) => lista?.[0]);
 };
 
 /** `getAll` do IndexedDB, na ordem das chaves. */
-export const lerTodos = (/** @type {string} */ banco, /** @type {string} */ loja) => {
+export const lerTodos = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {OpcoesDeLeitura} */ opcoes = {}) => {
   definicaoDaLoja(banco, loja);
-  return naFilaDoBanco(async (ex) =>
-    decodificarLinhas(await ex.consultar(`SELECT dados FROM registros WHERE banco = ? AND loja = ? ${ORDEM}`, [banco, loja])),
+  return /** @type {Promise<any[]>} */ (
+    lerRegistros((ex) => ex.consultar(`SELECT dados FROM registros WHERE banco = ? AND loja = ? ${ORDEM}`, [banco, loja]), opcoes)
   );
 };
 
 /** Valor que pode ser chave de índice (o IndexedDB ignora o registro em que o campo não é chave). */
-const valeComoChaveDeIndice = (/** @type {unknown} */ v) =>
-  typeof v === 'string' || (typeof v === 'number' && !Number.isNaN(v));
+const valeComoChaveDeIndice = (/** @type {unknown} */ v) => typeof v === 'string' || (typeof v === 'number' && !Number.isNaN(v));
 
 /**
  * `index(nome).getAll(valor)` do IndexedDB: registros cujo campo do índice é igual ao valor (texto
  * não é igual a número). Sem valor, todos os que têm o campo. Ordem das chaves.
  *
- * @param {string} banco @param {string} loja @param {string} indice @param {unknown} valor
+ * @param {string} banco @param {string} loja @param {string} indice @param {unknown} valor @param {OpcoesDeLeitura} [opcoes]
  */
-export const lerPorIndice = (banco, loja, indice, valor) => {
+export const lerPorIndice = async (banco, loja, indice, valor, opcoes = {}) => {
   const definicao = definicaoDaLoja(banco, loja);
   const campo = definicao.indices[indice];
   if (!campo) {
@@ -263,61 +373,67 @@ export const lerPorIndice = (banco, loja, indice, valor) => {
     throw erro;
   }
   if (valor !== undefined) formaDaChave(valor);
-  return naFilaDoBanco(async (ex) => {
-    if (ex.temJson && nomeSeguro(campo) && nomeSeguro(banco) && nomeSeguro(loja)) {
-      // banco e loja escritos no comando: é o que deixa o SQLite usar o índice parcial da loja.
-      const expressao = `json_extract(dados, '$.${campo}')`;
-      const base = `SELECT dados FROM registros WHERE banco = '${banco}' AND loja = '${loja}' AND json_type(dados, '$.${campo}') IN ('integer', 'real', 'text')`;
-      const linhas =
-        valor === undefined
-          ? await ex.consultar(
-              `${base} ORDER BY CASE json_type(dados, '$.${campo}') WHEN 'text' THEN 1 ELSE 0 END, ${expressao}, ${ORDEM.slice('ORDER BY '.length)}`,
-            )
-          : await ex.consultar(
-              `${base} AND ${expressao} = ? AND json_type(dados, '$.${campo}') ${typeof valor === 'string' ? "= 'text'" : "IN ('integer', 'real')"} ${ORDEM}`,
-              [valor],
-            );
-      return decodificarLinhas(linhas);
-    }
-    // Sem as funções JSON: lê a loja e filtra aqui.
-    const todos = await decodificarLinhas(
-      await ex.consultar(`SELECT dados FROM registros WHERE banco = ? AND loja = ? ${ORDEM}`, [banco, loja]),
-    );
-    const achados = todos.filter((r) => {
-      const v = lerCaminho(r, campo);
-      if (!valeComoChaveDeIndice(v)) return false;
-      return valor === undefined || v === valor;
-    });
-    if (valor !== undefined) return achados;
+  // banco e loja escritos no comando: é o que deixa o SQLite usar o índice parcial da loja.
+  const expressao = `json_extract(dados, '$.${campo}')`;
+  const base = `SELECT dados FROM registros WHERE banco = '${banco}' AND loja = '${loja}' AND json_type(dados, '$.${campo}') IN ('integer', 'real', 'text')`;
+  const pelaExpressao = await lerRegistros((ex) => {
+    if (!(ex.temJson && nomeSeguro(campo) && nomeSeguro(banco) && nomeSeguro(loja))) return null;
+    return valor === undefined
+      ? ex.consultar(`${base} ORDER BY CASE json_type(dados, '$.${campo}') WHEN 'text' THEN 1 ELSE 0 END, ${expressao}, ${ORDEM.slice('ORDER BY '.length)}`)
+      : ex.consultar(
+          `${base} AND ${expressao} = ? AND json_type(dados, '$.${campo}') ${typeof valor === 'string' ? "= 'text'" : "IN ('integer', 'real')"} ${ORDEM}`,
+          [valor],
+        );
+  }, opcoes);
+  if (pelaExpressao) return pelaExpressao;
+  // Sem as funções JSON: lê a loja sem arquivos e filtra aqui; os achados são relidos completos se precisar.
+  const todos = await lerTodos(banco, loja, { semArquivos: true });
+  const achados = todos.filter((r) => {
+    const v = lerCaminho(r, campo);
+    if (!valeComoChaveDeIndice(v)) return false;
+    return valor === undefined || v === valor;
+  });
+  /** @type {any[]} */
+  let ordenados = achados;
+  if (valor === undefined) {
     // Sem valor, a ordem é a do campo (números antes de textos); empate fica na ordem das chaves.
     const peso = (/** @type {any} */ v) => (typeof v === 'string' ? 1 : 0);
-    return achados
+    ordenados = achados
       .map((r, i) => ({ r, i, v: lerCaminho(r, campo) }))
       .sort((a, b) => peso(a.v) - peso(b.v) || (a.v < b.v ? -1 : a.v > b.v ? 1 : a.i - b.i))
       .map((x) => x.r);
-  });
+  }
+  if (opcoes.semArquivos) return ordenados;
+  const { keyPath } = definicao;
+  const completos = [];
+  for (const r of ordenados) completos.push((await ler(banco, loja, lerCaminho(r, keyPath))) ?? r);
+  return completos;
 };
+
+// ── Apagar, limpar, contar ────────────────────────────────────────────────
 
 /** `delete` do IndexedDB (chave que não existe não é erro). */
 export const apagar = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {unknown} */ chave) => {
   definicaoDaLoja(banco, loja);
   const forma = formaDaChave(chave);
-  return gravacao(async (ex, arquivos) => {
-    const linhas = await ex.consultar(
-      'SELECT 1 AS existe FROM registros WHERE banco = ? AND loja = ? AND chave = ? AND tipo_chave = ?',
-      [banco, loja, forma.texto, forma.tipo],
-    );
+  return gravacaoComArquivos([], async (ex, contexto) => {
+    const linhas = await ex.consultar('SELECT 1 AS existe FROM registros WHERE banco = ? AND loja = ? AND chave = ? AND tipo_chave = ?', [
+      banco,
+      loja,
+      forma.texto,
+      forma.tipo,
+    ]);
     if (!linhas.length) return;
-    arquivos.antigos.push(...(await soltarArquivos(ex, banco, loja, forma.texto)));
-    await ex.rodar('DELETE FROM registros WHERE banco = ? AND loja = ? AND chave = ?', [banco, loja, forma.texto]);
+    await soltarArquivos(ex, contexto, banco, loja, forma.texto);
+    await ex.rodar('DELETE FROM registros WHERE banco = ? AND loja = ? AND chave = ? AND tipo_chave = ?', [banco, loja, forma.texto, forma.tipo]);
   });
 };
 
 /** `clear` do IndexedDB (a sequência do autoincremento continua de onde estava). */
 export const limpar = (/** @type {string} */ banco, /** @type {string} */ loja) => {
   definicaoDaLoja(banco, loja);
-  return gravacao(async (ex, arquivos) => {
-    arquivos.antigos.push(...(await soltarArquivos(ex, banco, loja)));
+  return gravacaoComArquivos([], async (ex, contexto) => {
+    await soltarArquivos(ex, contexto, banco, loja);
     await ex.rodar('DELETE FROM registros WHERE banco = ? AND loja = ?', [banco, loja]);
   });
 };
@@ -331,143 +447,62 @@ export const contar = (/** @type {string} */ banco, /** @type {string} */ loja) 
   });
 };
 
-/**
- * Ler e talvez gravar na MESMA transação (ninguém grava no meio). `decidir` recebe o registro atual
- * e devolve o registro a gravar, ou `undefined` para deixar como está.
- *
- * @param {string} banco @param {string} loja @param {unknown} chave
- * @param {(atual: any) => any} decidir
- */
-export const lerEGravar = (banco, loja, chave, decidir, opcoes = {}) => {
-  definicaoDaLoja(banco, loja);
-  const forma = formaDaChave(chave);
-  return gravacao(async (ex, arquivos) => {
-    const linhas = await ex.consultar(
-      'SELECT dados FROM registros WHERE banco = ? AND loja = ? AND chave = ? AND tipo_chave = ?',
-      [banco, loja, forma.texto, forma.tipo],
-    );
-    const atual = linhas.length ? await desserializar(linhas[0].dados, lerArquivo) : undefined;
-    const novo = decidir(atual);
-    if (novo === undefined) return false;
-    const preparado = await prepararChave(ex, banco, loja, novo);
-    await porRegistro(ex, arquivos, banco, loja, preparado.forma, preparado.guardar);
-    return true;
-  }, opcoes);
-};
+// ── Migração do IndexedDB ─────────────────────────────────────────────────
 
 /**
- * Apaga várias chaves numa transação só (em blocos, para não mandar um comando por chave).
- * @param {string} banco @param {string} loja @param {unknown[]} chaves
+ * Migração: começa a cópia de uma loja (apaga o que havia nela no SQLite). Junto com `acrescentarNaLoja`, a loja do
+ * SQLite fica IGUAL à do IndexedDB, e copiar de novo dá o mesmo resultado. Aceita loja que o app não conhece (fica
+ * guardada como cópia).
+ * @param {string} banco @param {string} loja
  */
-export const apagarVarios = (banco, loja, chaves) => {
-  definicaoDaLoja(banco, loja);
-  const textos = [...new Set(chaves.map((c) => formaDaChave(c).texto))];
-  if (!textos.length) return Promise.resolve();
-  return gravacao(async (ex, arquivos) => {
-    for (let i = 0; i < textos.length; i += LOTE) {
-      const bloco = textos.slice(i, i + LOTE);
-      const marcas = bloco.map(() => '?').join(', ');
-      const valores = [banco, loja, ...bloco];
-      const usados = await ex.consultar(
-        `SELECT caminho FROM arquivos WHERE banco = ? AND loja = ? AND chave IN (${marcas})`,
-        valores,
-      );
-      if (usados.length) {
-        arquivos.antigos.push(...usados.map((l) => String(l.caminho)));
-        await ex.rodar(`DELETE FROM arquivos WHERE banco = ? AND loja = ? AND chave IN (${marcas})`, valores);
-      }
-      await ex.rodar(`DELETE FROM registros WHERE banco = ? AND loja = ? AND chave IN (${marcas})`, valores);
-    }
-  });
-};
-
-/**
- * Só as CHAVES dos registros cujo campo do índice é igual ao valor (sem ler os registros).
- * @param {string} banco @param {string} loja @param {string} indice @param {string|number} valor
- * @returns {Promise<unknown[]>}
- */
-export const chavesPorIndice = async (banco, loja, indice, valor) => {
-  const definicao = definicaoDaLoja(banco, loja);
-  const campo = definicao.indices[indice];
-  formaDaChave(valor);
-  const comJson = await naFilaDoBanco(async (ex) => {
-    if (!(campo && ex.temJson && nomeSeguro(campo) && nomeSeguro(banco) && nomeSeguro(loja))) return null;
-    const linhas = await ex.consultar(
-      `SELECT chave, tipo_chave FROM registros WHERE banco = '${banco}' AND loja = '${loja}' AND json_extract(dados, '$.${campo}') = ? AND json_type(dados, '$.${campo}') ${typeof valor === 'string' ? "= 'text'" : "IN ('integer', 'real')"} ${ORDEM}`,
-      [valor],
-    );
-    return linhas.map((l) => chaveDeVolta(String(l.chave), String(l.tipo_chave)));
-  });
-  if (comJson) return comJson;
-  const { keyPath } = definicao;
-  return (await lerPorIndice(banco, loja, indice, valor)).map((r) => lerCaminho(r, keyPath));
-};
-
-/**
- * Chaves da loja ordenadas pelo valor de um campo (do menor para o maior), até `limite`. Sem as
- * funções JSON do SQLite devolve `null` (quem chama decide o que fazer).
- *
- * @param {string} banco @param {string} loja @param {string} campo @param {number} limite
- * @returns {Promise<unknown[]|null>}
- */
-export const chavesOrdenadasPorCampo = (banco, loja, campo, limite) => {
-  definicaoDaLoja(banco, loja);
-  return naFilaDoBanco(async (ex) => {
-    if (!(ex.temJson && nomeSeguro(campo) && nomeSeguro(banco) && nomeSeguro(loja))) return null;
-    const linhas = await ex.consultar(
-      `SELECT chave, tipo_chave FROM registros WHERE banco = '${banco}' AND loja = '${loja}' ORDER BY json_extract(dados, '$.${campo}') LIMIT ?`,
-      [Math.max(0, Math.floor(limite))],
-    );
-    return linhas.map((l) => chaveDeVolta(String(l.chave), String(l.tipo_chave)));
-  });
-};
-
-/**
- * Migração: deixa a loja do SQLite IGUAL à lista recebida (apaga o que havia nela e põe os
- * registros com as mesmas chaves), numa transação só. Rodar de novo dá o mesmo resultado. A
- * sequência do autoincremento fica no maior id numérico copiado (nunca volta atrás). Aceita loja
- * que o app não conhece (fica guardada como cópia).
- *
- * @param {string} banco @param {string} loja @param {{chave: unknown, valor: unknown}[]} pares
- * @returns {Promise<number>} quantos registros a loja ficou tendo
- */
-export const espelharLoja = (banco, loja, pares) => {
-  const formas = pares.map((p) => formaDaChave(p.chave));
-  return gravacao(async (ex, arquivos) => {
-    arquivos.antigos.push(...(await soltarArquivos(ex, banco, loja)));
+export const comecarCopiaDaLoja = (banco, loja) =>
+  gravacaoComArquivos([], async (ex, contexto) => {
+    await soltarArquivos(ex, contexto, banco, loja);
     await ex.rodar('DELETE FROM registros WHERE banco = ? AND loja = ?', [banco, loja]);
-    /** @type {{statement: string, values: unknown[]}[]} */
-    let lote = [];
-    let maior = 0;
-    for (let i = 0; i < pares.length; i += 1) {
-      const serializado = await serializarAnotando(pares[i].valor, arquivos);
-      lote.push(...comandosDoRegistro(banco, loja, formas[i], serializado));
-      if (formas[i].tipo === 'numero') maior = Math.max(maior, Math.floor(Number(formas[i].texto)));
-      if (lote.length >= LOTE) {
-        await ex.rodarVarios(lote);
-        lote = [];
-      }
-    }
-    await ex.rodarVarios(lote);
-    if (maior > 0) await ajustarSequencia(ex, banco, loja, maior);
-    return pares.length;
   });
+
+/**
+ * Migração: acrescenta uma fatia de registros (com as mesmas chaves) numa transação. A sequência do autoincremento
+ * fica no maior id numérico copiado (nunca volta atrás).
+ * @param {string} banco @param {string} loja @param {{chave: unknown, valor: unknown}[]} pares
+ */
+export const acrescentarNaLoja = (banco, loja, pares) => {
+  const formas = pares.map((p) => formaDaChave(p.chave));
+  return gravacaoComArquivos(
+    pares.map((p) => p.valor),
+    async (ex, contexto) => {
+      let maior = 0;
+      for (let i = 0; i < pares.length; i += 1) {
+        await porRegistro(ex, contexto, banco, loja, formas[i], pares[i].valor);
+        if (formas[i].tipo === 'numero') maior = Math.max(maior, Math.floor(Number(formas[i].texto)));
+      }
+      if (maior > 0) await ajustarSequencia(ex, banco, loja, maior);
+    },
+    { nome: `cópia de ${banco}/${loja}` },
+  );
 };
 
 /**
- * Apaga da pasta do app os arquivos que nenhum registro usa (sobra de gravação interrompida). Roda
- * sozinho na fila do banco, então não pega arquivo de gravação em andamento. Vai na vez baixa: não atrasa a
- * abertura nem as telas. Nunca lança.
+ * Apaga da pasta do app os arquivos que nenhum registro usa (sobra de gravação interrompida). Roda na fila do banco
+ * e pula o que está sendo escrito agora (arquivo de gravação em andamento). Vai na vez baixa: não atrasa a abertura
+ * nem as telas. Nunca lança.
  * @returns {Promise<number>} quantos apagou
  */
-export const limparArquivosSoltos = () =>
-  naFilaDoBanco(async (ex) => {
-    const naPasta = await listarArquivos();
-    if (!naPasta.length) return 0;
-    const usados = new Set((await ex.consultar('SELECT caminho FROM arquivos')).map((l) => String(l.caminho)));
+export const limparArquivosSoltos = async () => {
+  try {
+    const soltos = await naFilaDoBanco(
+      async (ex) => {
+        const naPasta = await listarArquivos();
+        if (!naPasta.length) return [];
+        const usados = new Set((await ex.consultar('SELECT caminho FROM arquivos')).map((l) => String(l.caminho)));
+        return naPasta.filter((caminho) => !usados.has(caminho) && !arquivoEmEscrita(caminho));
+      },
+      { prioridade: 'baixa', nome: 'limpeza de arquivos soltos' },
+    );
     let apagados = 0;
-    for (const caminho of naPasta) {
-      if (usados.has(caminho)) continue;
+    for (const caminho of soltos) {
+      // Escrito depois da conferência (gravação nova com o mesmo caminho é impossível: o caminho é sempre novo).
+      if (arquivoEmEscrita(caminho)) continue;
       await apagarArquivo(caminho).then(
         () => {
           apagados += 1;
@@ -476,7 +511,8 @@ export const limparArquivosSoltos = () =>
       );
     }
     return apagados;
-  }, { prioridade: 'baixa' }).catch((erro) => {
+  } catch (erro) {
     console.warn('[armazenamento] limpeza de arquivos soltos falhou:', erro);
     return 0;
-  });
+  }
+};

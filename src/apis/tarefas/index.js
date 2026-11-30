@@ -2,6 +2,7 @@
 
 export {
   listLancamentos,
+  listLancamentosDoServidor,
   createLancamento,
   updateLancamento,
   deleteLancamento,

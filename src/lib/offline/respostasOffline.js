@@ -12,12 +12,22 @@
  * IndexedDB pode faltar (teste em Node, navegador restrito): tudo vira no-op.
  *
  * SQLite no app (etapa 1): no app com os plugins novos, as mesmas respostas
- * ficam no SQLite (banco `maike_respostas_offline`, loja `respostas`, mesmas
- * chaves). O site, os testes e o APK antigo continuam no IndexedDB.
+ * ficam no SQLite. Etapa 1b: na tabela própria `respostas` (ver
+ * `lib/armazenamento/respostasNoSQLite.js`), com a cópia mais usada na memória.
+ * O site, os testes e o APK antigo continuam no IndexedDB.
  */
 import { usaSQLite } from '@/lib/armazenamento/plataforma';
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
-import * as lojaSQLite from '@/lib/armazenamento/lojaGenerica';
+import { criarMemoriaComGravacaoPorTras } from '@/lib/armazenamento/memoriaComGravacaoPorTras';
+import {
+  apagarRespostaNoSQLite,
+  apagarRespostasDoTenantNoSQLite,
+  caminhosGuardadosNoSQLite,
+  gravarRespostaNoSQLite,
+  lerRespostaNoSQLite,
+  pedidoGuardadoNoSQLite,
+  podarRespostasNoSQLite,
+} from '@/lib/armazenamento/respostasNoSQLite';
 
 const BANCO = 'maike_respostas_offline';
 const LOJA = 'respostas';
@@ -73,35 +83,6 @@ const semLancar = async (fn, reserva) => {
   }
 };
 
-/**
- * SQLite no app — memória das cópias (TESTE 42: o mapa abria devagar e "piscava").
- *
- * Toda leitura do servidor lê a cópia antes de ir à rede, e a cópia de uma lista grande (pastos com o desenho) tem
- * vários MB. Com o SQLite fazendo uma operação de cada vez, a leitura esperava a gravação da cópia anterior. Agora:
- *  - a última cópia de cada caminho fica na MEMÓRIA (as mais usadas, até `NA_MEMORIA`): a tela lê dali, na hora;
- *  - gravar a cópia atualiza a memória na hora e grava no SQLite POR TRÁS, na vez baixa do banco, depois das
- *    leituras e da fila de envio; várias gravações do mesmo caminho antes da vez dela viram UMA (a mais nova);
- *  - a regra da D-PROD-343 (fica a do pedido mais recente) vale na memória e de novo no SQLite.
- * Se o app fechar antes de gravar por trás, perde-se só a cópia mais nova de uma leitura (o SQLite continua com a
- * anterior, inteira, com a marca dela): na próxima vez ela é baixada de novo. Nada que o usuário gravou passa aqui.
- */
-const NA_MEMORIA = 150;
-/** @type {Map<string, any>} chave → registro (a ordem do Map é a do uso: o primeiro é o mais antigo) */
-const memoria = new Map();
-/** @type {Map<string, any>} chave → registro esperando gravar por trás */
-const paraGravar = new Map();
-let gravandoPorTras = false;
-
-const lembrar = (/** @type {string} */ chave, /** @type {any} */ registro) => {
-  memoria.delete(chave);
-  memoria.set(chave, registro);
-  while (memoria.size > NA_MEMORIA) memoria.delete(/** @type {string} */ (memoria.keys().next().value));
-};
-const esquecerDaMemoria = (/** @type {string} */ chave) => {
-  memoria.delete(chave);
-  paraGravar.delete(chave);
-};
-
 /** Fica a do pedido mais recente (D-PROD-343): `true` = o novo substitui o atual. */
 const novoVence = (/** @type {any} */ atual, /** @type {any} */ novo) => {
   const pedidoNovo = Number(novo?.pedido_em);
@@ -110,34 +91,43 @@ const novoVence = (/** @type {any} */ atual, /** @type {any} */ novo) => {
   return !(Number.isFinite(pedidoAtual) && pedidoAtual > pedidoNovo);
 };
 
-const gravarPorTras = async () => {
-  if (gravandoPorTras) return;
-  gravandoPorTras = true;
-  try {
-    while (paraGravar.size) {
-      const [chave, registro] = /** @type {[string, any]} */ (paraGravar.entries().next().value);
-      paraGravar.delete(chave);
-      await semLancar(
-        () =>
-          lojaSQLite.lerEGravar(BANCO, LOJA, chave, (atual) => (novoVence(atual, registro) ? registro : undefined), {
-            prioridade: 'baixa',
-          }),
-        undefined
-      );
-      await podarSePreciso();
-    }
-  } finally {
-    gravandoPorTras = false;
-  }
-};
+/**
+ * SQLite no app — memória das cópias (TESTE 42: o mapa abria devagar e "piscava").
+ *
+ * Toda leitura do servidor lê a cópia antes de ir à rede, e a cópia de uma lista grande (pastos com o desenho) tem
+ * vários MB. Por isso:
+ *  - a última cópia de cada caminho fica na MEMÓRIA (as mais usadas, até `NA_MEMORIA`): a tela lê dali, na hora;
+ *  - gravar a cópia atualiza a memória na hora e grava no SQLite POR TRÁS, na vez baixa do banco; várias gravações do
+ *    mesmo caminho antes da vez dela viram UMA (a mais nova);
+ *  - a regra da D-PROD-343 (fica a do pedido mais recente) vale na memória e de novo no SQLite (um comando que
+ *    compara as colunas, sem ler o corpo guardado).
+ * Ver `criarMemoriaComGravacaoPorTras`.
+ *
+ * Saída da conta (achado 3.1 da revisão): cada tenant tem uma ÉPOCA; esquecer o tenant passa para a próxima época, e
+ * a gravação por trás confere a época no MESMO trabalho do banco, logo antes de escrever. Uma gravação que esperava
+ * a vez baixa não volta depois do "apagar tudo do tenant" (que vai na vez alta e passava na frente).
+ *
+ * O corpo devolvido é o MESMO objeto para todas as telas (não é cópia, como era no IndexedDB): é SÓ LEITURA — quem
+ * precisa mudar a lista faz uma cópia antes. Não é congelado: é o mesmo objeto que a leitura da rede devolve a quem
+ * pediu (`nativeRequest`), e congelá-lo quebraria quem só ordena a própria lista; na revisão não se achou ninguém que
+ * mude o corpo recebido.
+ */
+const NA_MEMORIA = 150;
+/** @type {Map<string, number>} tenant → época */
+const epocas = new Map();
+const epocaDe = (/** @type {string} */ tenant) => epocas.get(tenant) ?? 0;
+
+const copias = criarMemoriaComGravacaoPorTras({
+  limite: NA_MEMORIA,
+  nome: 'respostas guardadas',
+  gravar: async (_chave, /** @type {any} */ registro, aindaVale, /** @type {{epoca: number}|undefined} */ contexto) => {
+    const escreveu = await gravarRespostaNoSQLite(registro, () => aindaVale() && epocaDe(registro.tenant) === (contexto?.epoca ?? 0));
+    if (escreveu) await podarSePreciso();
+  },
+});
 
 /** Só para teste: espera as gravações por trás terminarem. */
-export const esperarGravacoesPorTras = async () => {
-  while (gravandoPorTras || paraGravar.size) {
-    if (!gravandoPorTras) void gravarPorTras();
-    await new Promise((r) => setTimeout(r, 0));
-  }
-};
+export const esperarGravacoesPorTras = () => copias.esperar();
 
 /**
  * @template T
@@ -179,12 +169,16 @@ export const guardarResposta = async (tenant, caminho, corpo, extra = undefined)
   // ANTES de a tela reler depois de salvar, chegava depois e apagava o registro novo da cópia. Com as duas horas de
   // pedido, fica a do pedido mais recente (na mesma transação: ninguém grava no meio).
   if (await noSQLite()) {
-    const naMemoria = memoria.get(novo.chave) ?? paraGravar.get(novo.chave);
+    const naMemoria = copias.ler(novo.chave);
     if (naMemoria && !novoVence(naMemoria, novo)) return;
-    lembrar(novo.chave, novo);
-    paraGravar.delete(novo.chave);
-    paraGravar.set(novo.chave, novo);
-    void gravarPorTras();
+    // Sem cópia na memória (o app acabou de abrir): confere a hora do pedido guardada no banco — só a coluna, sem o
+    // corpo —, para a memória nunca ficar com uma resposta mais velha que a do banco.
+    if (!naMemoria && Number.isFinite(Number(extra?.pedido_em))) {
+      const pedidoGuardado = await semLancar(() => pedidoGuardadoNoSQLite(tenant, caminho), null);
+      const naMemoriaAgora = copias.ler(novo.chave);
+      if (naMemoriaAgora ? !novoVence(naMemoriaAgora, novo) : !novoVence({ pedido_em: pedidoGuardado }, novo)) return;
+    }
+    copias.agendar(novo.chave, novo, { epoca: epocaDe(tenant) });
     return;
   }
   await comLoja('readwrite', (loja) => {
@@ -212,14 +206,12 @@ export const lerResposta = async (tenant, caminho) => {
   const chave = chaveDe(tenant, caminho);
   let registro;
   if (await noSQLite()) {
-    registro = paraGravar.get(chave) ?? memoria.get(chave);
-    if (registro) lembrar(chave, registro);
-    else {
-      registro = await semLancar(() => lojaSQLite.ler(BANCO, LOJA, chave), undefined);
+    registro = copias.ler(chave);
+    if (!registro) {
+      const doBanco = await semLancar(() => lerRespostaNoSQLite(tenant, caminho), undefined);
       // Uma gravação pode ter chegado enquanto a leitura esperava: a da memória é a mais nova.
-      const chegouAgora = paraGravar.get(chave) ?? memoria.get(chave);
-      if (chegouAgora) registro = chegouAgora;
-      else if (registro) lembrar(chave, registro);
+      if (doBanco) registro = copias.lembrarDoBanco(chave, doBanco);
+      else registro = copias.ler(chave);
     }
   } else {
     registro = /** @type {any} */ (await comLoja('readonly', (loja) => loja.get(chave)));
@@ -238,9 +230,8 @@ export const lerResposta = async (tenant, caminho) => {
 export const listarCaminhosGuardados = async (tenant) => {
   if (!tenant) return [];
   if (await noSQLite()) {
-    const registros = await semLancar(() => lojaSQLite.lerPorIndice(BANCO, LOJA, 'tenant', tenant), []);
-    const caminhos = new Set(registros.map((r) => r.caminho));
-    for (const r of paraGravar.values()) if (r.tenant === tenant) caminhos.add(r.caminho);
+    const caminhos = new Set(await semLancar(() => caminhosGuardadosNoSQLite(tenant), /** @type {string[]} */ ([])));
+    for (const r of copias.pendentes()) if (/** @type {any} */ (r).tenant === tenant) caminhos.add(/** @type {any} */ (r).caminho);
     return [...caminhos];
   }
   const registros = /** @type {any[]|undefined} */ (
@@ -256,8 +247,8 @@ export const listarCaminhosGuardados = async (tenant) => {
 export const esquecerResposta = async (tenant, caminho) => {
   if (!tenant || !caminho) return;
   if (await noSQLite()) {
-    esquecerDaMemoria(chaveDe(tenant, caminho));
-    await semLancar(() => lojaSQLite.apagar(BANCO, LOJA, chaveDe(tenant, caminho)), undefined);
+    copias.esquecer(chaveDe(tenant, caminho));
+    await semLancar(() => apagarRespostaNoSQLite(tenant, caminho), undefined);
     return;
   }
   await comLoja('readwrite', (loja) => loja.delete(chaveDe(tenant, caminho)));
@@ -267,11 +258,10 @@ export const esquecerResposta = async (tenant, caminho) => {
 export const esquecerRespostasDoTenant = async (tenant) => {
   if (!tenant) return;
   if (await noSQLite()) {
-    for (const [chave, r] of [...memoria, ...paraGravar]) if (r?.tenant === tenant) esquecerDaMemoria(chave);
-    await semLancar(async () => {
-      const chaves = await lojaSQLite.chavesPorIndice(BANCO, LOJA, 'tenant', tenant);
-      await lojaSQLite.apagarVarios(BANCO, LOJA, chaves);
-    }, undefined);
+    // Próxima época primeiro: a gravação por trás deste tenant que ainda não escreveu não escreve mais.
+    epocas.set(tenant, epocaDe(tenant) + 1);
+    copias.esquecerSe((/** @type {any} */ r) => r?.tenant === tenant);
+    await semLancar(() => apagarRespostasDoTenantNoSQLite(tenant), undefined);
     return;
   }
   const caminhos = await listarCaminhosGuardados(tenant);
@@ -288,16 +278,8 @@ const podarSePreciso = async () => {
   if (gravacoesDesdeAPoda < 50) return;
   gravacoesDesdeAPoda = 0;
   if (await noSQLite()) {
-    await semLancar(async () => {
-      const total = await lojaSQLite.contar(BANCO, LOJA);
-      if (total <= LIMITE) return;
-      // Sem as funções JSON do SQLite não dá para achar as mais antigas: não poda (só ocupa espaço).
-      const maisAntigas = await lojaSQLite.chavesOrdenadasPorCampo(BANCO, LOJA, 'em', total - LIMITE);
-      if (maisAntigas) {
-        maisAntigas.forEach((c) => memoria.delete(String(c)));
-        await lojaSQLite.apagarVarios(BANCO, LOJA, maisAntigas);
-      }
-    }, undefined);
+    // A memória fica como está: o que ela tem continua certo (só deixou de estar guardado no banco).
+    await semLancar(() => podarRespostasNoSQLite(LIMITE), /** @type {string[]} */ ([]));
     return;
   }
   const total = /** @type {number|undefined} */ (await comLoja('readonly', (loja) => loja.count()));

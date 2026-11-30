@@ -5,16 +5,25 @@
  * - TODAS as operações passam por uma fila única: uma de cada vez, nunca duas ao mesmo tempo.
  * - Gravação de vários itens vai numa transação (tudo ou nada).
  * - Esquema versionado (tabela `esquema_versao`): cada passo numerado só ACRESCENTA; nunca apaga
- *   tabela nem coluna. Um passo e o seu número entram na mesma transação.
+ *   tabela nem coluna. Um passo (comandos e a passagem de dados, se houver) e o seu número entram na
+ *   mesma transação.
+ *
+ * Etapa 1b:
+ * - Banco que não abre depois que o aparelho já passou para o SQLite: a abertura do app tenta algumas vezes
+ *   (`armazenamentoPronto`) e, se não abrir, desiste (`desistirDoBanco`): cada chamada seguinte falha na hora, sem
+ *   tentar abrir de novo, até a próxima abertura do app (antes, cada leitura tentava abrir: tempestade de chamadas).
+ * - Trabalho que passa do tempo de aviso deixa um aviso no console (não é cancelado: só fica registrado).
  *
  * O teste troca o plugin por um falso (`definirSQLiteDeTeste`).
  */
+import { COMANDOS_DO_ESQUEMA_2, passarParaAsTabelasProprias } from './tabelasProprias.js';
 
 export const NOME_DO_BANCO = 'maike';
 
 /**
  * Passos do esquema. Só acrescentar no fim; nunca mudar um passo que já saiu num APK.
- * @type {{versao: number, comandos: string[]}[]}
+ * `passar` (opcional): leva os dados para o desenho novo, na mesma transação dos comandos.
+ * @type {{versao: number, comandos: string[], passar?: (executor: Executor) => Promise<unknown>}[]}
  */
 export const PASSOS_DO_ESQUEMA = [
   {
@@ -50,6 +59,13 @@ export const PASSOS_DO_ESQUEMA = [
       )`,
     ],
   },
+  // Etapa 1b (TESTE 42): respostas e fila de envio em tabelas próprias; o que o v1 tinha em `registros` passa para
+  // elas na mesma transação (ver `tabelasProprias.js`).
+  {
+    versao: 2,
+    comandos: COMANDOS_DO_ESQUEMA_2,
+    passar: passarParaAsTabelasProprias,
+  },
 ];
 
 /**
@@ -57,11 +73,7 @@ export const PASSOS_DO_ESQUEMA = [
  * faltarem, a consulta por índice lê a loja e filtra no app (mais lento, mesmo resultado). São
  * parciais (só calculados para a loja que usa) e `IF NOT EXISTS`: conferidos a cada abertura.
  */
-const INDICES_DE_EXPRESSAO = [
-  ['maike_respostas_offline', 'respostas', 'tenant'],
-  ['maike_respostas_offline', 'respostas', 'em'],
-  ['pesagens_offline_db', 'pending_tarefa_images', 'tarefa_offline_id'],
-];
+const INDICES_DE_EXPRESSAO = [['pesagens_offline_db', 'pending_tarefa_images', 'tarefa_offline_id']];
 
 /** Nome de banco, loja ou campo que pode ir no texto do comando (sem aspas nem nada estranho). */
 export const nomeSeguro = (/** @type {string} */ nome) => typeof nome === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(nome);
@@ -88,6 +100,10 @@ let arquivosInjetado = null;
 let abrindo = null;
 /** O que deu ao ligar o modo WAL e a espera de trava (para diagnóstico). */
 let pragmas = { wal: /** @type {string|null} */ (null), busy_timeout: /** @type {string|null} */ (null) };
+/** O banco não abriu e a abertura do app desistiu: o erro que cada chamada recebe, até o app abrir de novo. */
+let desistiu = /** @type {unknown} */ (null);
+/** Depois deste tempo um trabalho do banco deixa aviso no console (ms). */
+export const TEMPO_DE_AVISO_MS = 10_000;
 
 /**
  * Só para teste: troca o plugin SQLite (objeto com a mesma superfície do `SQLiteConnection`) e o
@@ -99,7 +115,17 @@ export const definirSQLiteDeTeste = (plugins = {}) => {
   sqliteInjetado = plugins.sqlite ?? null;
   arquivosInjetado = plugins.arquivos ?? null;
   abrindo = null;
+  desistiu = null;
   pragmas = { wal: null, busy_timeout: null };
+};
+
+/**
+ * A abertura do app tentou abrir o banco e não conseguiu: daqui até a próxima abertura do app, cada chamada falha na
+ * hora com este erro, sem tentar abrir de novo.
+ * @param {unknown} erro
+ */
+export const desistirDoBanco = (erro) => {
+  desistiu = erro instanceof Error ? erro : new Error(`o banco do aparelho não abriu: ${String(erro)}`);
 };
 
 /** O plugin de arquivos (o de verdade é carregado só no app que usa SQLite). */
@@ -202,6 +228,7 @@ const aplicarEsquema = async (/** @type {Executor} */ executor) => {
     if (passo.versao <= atual) continue;
     await executor.transacao(async () => {
       for (const comando of passo.comandos) await executor.rodar(comando);
+      if (passo.passar) await passo.passar(executor);
       await executor.rodar('INSERT INTO esquema_versao (versao, aplicada_em) VALUES (?, ?)', [
         passo.versao,
         new Date().toISOString(),
@@ -266,30 +293,38 @@ const conexaoPronta = () => {
 };
 
 /**
- * Roda `fn` sozinha na fila única do banco (ninguém mais lê nem grava enquanto ela roda).
- *
- * @template T
- * @param {(executor: Executor) => Promise<T>} fn
- * @returns {Promise<T>}
- */
-/**
  * A fila tem duas vezes: 'alta' (o padrão: leituras das telas, a fila de envio, os cadastros guardados) e 'baixa'
  * (gravar por trás as cópias das leituras do servidor, que podem ter vários MB). Continua uma operação de cada vez,
  * mas, entre uma e outra, a de vez alta passa na frente: abrir o mapa não espera gravar a cópia de uma lista grande.
  * Dentro da mesma vez, a ordem é a de chegada.
- * @type {{alta: Array<() => Promise<void>>, baixa: Array<() => Promise<void>>}}
+ * @type {{alta: Array<{rodar: () => Promise<void>, nome: string}>, baixa: Array<{rodar: () => Promise<void>, nome: string}>}}
  */
 const esperando = { alta: [], baixa: [] };
 let rodando = false;
+
+/** Roda um trabalho; se passar do tempo de aviso, avisa no console (o trabalho segue: não há como cancelar o plugin). */
+const comAvisoDeDemora = async (/** @type {{rodar: () => Promise<void>, nome: string}} */ trabalho) => {
+  const inicio = Date.now();
+  const aviso = setTimeout(() => {
+    console.warn(`[armazenamento] trabalho do banco "${trabalho.nome}" passou de ${TEMPO_DE_AVISO_MS / 1000} s e ainda não terminou`);
+  }, TEMPO_DE_AVISO_MS);
+  try {
+    await trabalho.rodar();
+  } finally {
+    clearTimeout(aviso);
+    const demorou = Date.now() - inicio;
+    if (demorou >= TEMPO_DE_AVISO_MS) console.warn(`[armazenamento] trabalho do banco "${trabalho.nome}" levou ${demorou} ms`);
+  }
+};
 
 const rodarAFila = async () => {
   if (rodando) return;
   rodando = true;
   try {
     for (;;) {
-      const proxima = esperando.alta.shift() ?? esperando.baixa.shift();
-      if (!proxima) break;
-      await proxima();
+      const proximo = esperando.alta.shift() ?? esperando.baixa.shift();
+      if (!proximo) break;
+      await comAvisoDeDemora(proximo);
     }
   } finally {
     rodando = false;
@@ -297,21 +332,32 @@ const rodarAFila = async () => {
 };
 
 /**
+ * Roda `fn` sozinha na fila única do banco (ninguém mais lê nem grava enquanto ela roda). Depois que a abertura do
+ * app desistiu do banco (`desistirDoBanco`), falha na hora.
+ *
  * @template T
  * @param {(executor: Executor) => Promise<T>} fn
- * @param {{prioridade?: 'alta'|'baixa'}} [opcoes]
+ * @param {{prioridade?: 'alta'|'baixa', nome?: string}} [opcoes] `nome`: aparece no aviso de demora
  * @returns {Promise<T>}
  */
 export const naFilaDoBanco = (fn, opcoes = {}) =>
   new Promise((resolve, reject) => {
+    if (desistiu) {
+      reject(desistiu);
+      return;
+    }
     const vez = opcoes.prioridade === 'baixa' ? 'baixa' : 'alta';
-    esperando[vez].push(async () => {
-      try {
-        const { executor } = await conexaoPronta();
-        resolve(await fn(executor));
-      } catch (erro) {
-        reject(erro);
-      }
+    esperando[vez].push({
+      nome: opcoes.nome || 'sem nome',
+      rodar: async () => {
+        try {
+          if (desistiu) throw desistiu;
+          const { executor } = await conexaoPronta();
+          resolve(await fn(executor));
+        } catch (erro) {
+          reject(erro);
+        }
+      },
     });
     void rodarAFila();
   });

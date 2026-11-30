@@ -15,14 +15,21 @@
  * viu, e a ação, indo antes, mudaria a versão (a edição voltaria como conflito). Ver `esperar` no motor.
  *
  * O caminho HTTP vive só em `lancamentoTarefaNativePort.js` (porta única); aqui ficam o envio e a leitura da fila.
+ *
+ * Fotos e áudios (etapa 1b do SQLite): na fila ficam como ARQUIVO (o Blob; o armazenamento do aparelho o guarda em
+ * arquivo), não como endereço `data:` dentro do payload — um comentário com 3 anexos era uma linha de 8 MB lida a cada
+ * olhada na fila. Só na hora de ENVIAR viram `data:` no corpo do pedido, como o servidor espera. Item antigo, que já
+ * tem o `data:` no payload, continua indo como está.
  */
 
 import { listarItensDaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
 import {
+  payloadCompletoNaFila,
   registrarTipoDeEnvio,
   registrosAguardandoDoTipo,
   registrosDoAparelhoDoTipo,
 } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { comoDataUrl, eBlob } from '@/lib/arquivos/conteudoBinario';
 import { TIPO_ACAO_TAREFA, TIPO_COMENTARIO_TAREFA } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { STATUS_TAREFA, aplicarAcaoLocal, eventoDaAcao, rotuloDaAcao, transicaoPermitida } from '@/lib/tarefas/regrasDaTarefa';
 import { ENTIDADE_OFFLINE, operacoesDaTarefa } from './lancamentoTarefaNativePort.js';
@@ -72,6 +79,65 @@ export const tarefaComPendenciaNaFilaAntiga = async (tarefaId, { comEdicao = tru
 const tituloDe = (p) => (typeof p?.titulo === 'string' && p.titulo.trim() ? p.titulo.trim() : 'sem título');
 
 /**
+ * Foto ou áudio guardado no aparelho → o endereço `data:` que o servidor aceita. Texto (o `data:` de item antigo, ou
+ * endereço já do servidor) segue como está.
+ * @param {unknown} v @returns {Promise<string>}
+ */
+const comoEnderecoDoServidor = async (v) => {
+  if (typeof v === 'string') return v;
+  if (eBlob(v)) return comoDataUrl(v);
+  throw new Error('a foto ou o áudio não foi lido do aparelho para o envio');
+};
+
+/** A ação como vai ao servidor (as fotos da conclusão em `data:`). @param {any} p */
+export const acaoParaEnviar = async (p) =>
+  Array.isArray(p?.fotos_adicionar) && p.fotos_adicionar.length
+    ? { ...p, fotos_adicionar: await Promise.all(p.fotos_adicionar.map(comoEnderecoDoServidor)) }
+    : p;
+
+/** O comentário como vai ao servidor (cada anexo com o `url` em `data:`). @param {any} p */
+export const comentarioParaEnviar = async (p) =>
+  Array.isArray(p?.anexos)
+    ? {
+        ...p,
+        anexos: await Promise.all(
+          p.anexos.map(async (/** @type {any} */ a) => {
+            if (!a || a.arquivo === undefined || a.arquivo === null) return a;
+            const { arquivo, ...resto } = a;
+            return { ...resto, url: await comoEnderecoDoServidor(arquivo) };
+          })
+        ),
+      }
+    : p;
+
+/**
+ * Endereço para MOSTRAR na tela a foto ou o áudio que ainda espera envio (um por anexo, criado uma vez: a tela relê a
+ * fila várias vezes e não pode criar um endereço novo a cada leitura). `chave`: `<operationId>:<posição>`.
+ * @type {Map<string, string>}
+ */
+const previas = new Map();
+
+/** @param {string} chave @param {unknown} arquivo @returns {string|null} */
+export const previaDoArquivo = (chave, arquivo) => {
+  const ja = previas.get(chave);
+  if (ja) return ja;
+  if (!eBlob(arquivo) || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
+  const url = URL.createObjectURL(arquivo);
+  previas.set(chave, url);
+  return url;
+};
+
+/**
+ * As fotos da conclusão para a VISÃO da tarefa (antes de subirem): o endereço que já é texto, ou a prévia criada
+ * quando a foto foi tirada nesta abertura do app; a foto guardada sem prévia aparece depois de enviada.
+ * @param {unknown} fotos @param {string} operationId
+ */
+const fotosParaVer = (fotos, operationId) =>
+  (Array.isArray(fotos) ? fotos : [])
+    .map((f, i) => (typeof f === 'string' ? f : previaDoArquivo(`${operationId}:${i}`, f)))
+    .filter((f) => typeof f === 'string' && f);
+
+/**
  * Registra os dois tipos no motor. Roda ao carregar este arquivo; exportado para os testes (que zeram o motor).
  */
 export const registrarEnviosDaTarefa = () => {
@@ -86,7 +152,7 @@ export const registrarEnviosDaTarefa = () => {
     esperar: (p) => tarefaComPendenciaNaFilaAntiga(p?.tarefa_id, { comEdicao: true }),
     enviar: async (p, { operationId }) => {
       try {
-        return await operacoesDaTarefa.acao(p.tarefa_id, p, operationId);
+        return await operacoesDaTarefa.acao(p.tarefa_id, await acaoParaEnviar(p), operationId);
       } catch (erro) {
         levarMensagemDoServidor(erro);
         throw erro;
@@ -107,7 +173,7 @@ export const registrarEnviosDaTarefa = () => {
     esperar: (p) => tarefaComPendenciaNaFilaAntiga(p?.tarefa_id, { comEdicao: false }),
     enviar: async (p, { operationId }) => {
       try {
-        return await operacoesDaTarefa.comentar(p.tarefa_id, p, operationId);
+        return await operacoesDaTarefa.comentar(p.tarefa_id, await comentarioParaEnviar(p), operationId);
       } catch (erro) {
         levarMensagemDoServidor(erro);
         throw erro;
@@ -165,7 +231,7 @@ export const comAcoesDoAparelho = async (tarefas) => {
     const status = atual.status || STATUS_TAREFA.PENDENTE;
     if (!transicaoPermitida(status, p.acao)) continue;
     porId.set(id, {
-      ...aplicarAcaoLocal({ ...atual, status }, p),
+      ...aplicarAcaoLocal({ ...atual, status }, { ...p, fotos_adicionar: fotosParaVer(p.fotos_adicionar, r.operationId) }),
       _isOffline: true,
       _acoesDoAparelho: true,
       _acoesAguardando: Number(atual._acoesAguardando ?? 0) + 1,
@@ -220,7 +286,8 @@ export const comentarioDaFila = (p, r) => ({
   anexos: (Array.isArray(p?.anexos) ? p.anexos : []).map((/** @type {any} */ a, /** @type {number} */ i) => ({
     id: `aguardando:${r.operationId}:${i}`,
     tipo: a?.tipo,
-    url: a?.url,
+    // Item antigo: o `data:` no payload; novo: a prévia do arquivo guardado (ver `previaDoArquivo`).
+    url: typeof a?.url === 'string' ? a.url : previaDoArquivo(`${r.operationId}:${i}`, a?.arquivo),
     nome: a?.nome ?? null,
     duracao_segundos: a?.duracao_segundos ?? null,
     tamanho_bytes: a?.tamanho_bytes ?? null,
@@ -244,8 +311,18 @@ export const comentariosDoAparelho = async (tarefaId) => {
   const registros = (await registrosDoAparelhoDoTipo(TIPO_COMENTARIO_TAREFA)).filter(
     (r) => /** @type {any} */ (r.payload)?.tarefa_id === tarefaId
   );
+  const aguardando = [];
+  for (const r of registros.filter((x) => x.estado !== 'enviado')) {
+    // A lista da fila vem sem os bytes: só o comentário desta tarefa cujo anexo ainda não tem prévia é lido completo.
+    const anexos = /** @type {any} */ (r.payload)?.anexos;
+    const faltaPrevia =
+      Array.isArray(anexos) &&
+      anexos.some((a, i) => a && a.arquivo !== undefined && a.arquivo !== null && !eBlob(a.arquivo) && !previas.has(`${r.operationId}:${i}`));
+    const payload = faltaPrevia ? ((await payloadCompletoNaFila(r.operationId).catch(() => undefined)) ?? r.payload) : r.payload;
+    aguardando.push(comentarioDaFila(payload, r));
+  }
   return {
-    aguardando: registros.filter((r) => r.estado !== 'enviado').map((r) => comentarioDaFila(r.payload, r)),
+    aguardando,
     confirmados: registros
       .filter((r) => r.estado === 'enviado' && r.resultado && typeof r.resultado === 'object')
       .map((r) => /** @type {any} */ (r.resultado)),

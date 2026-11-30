@@ -10,8 +10,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * No app Android o pedido do microfone passa pela ponte do app (ela pede a permissão RECORD_AUDIO ao
  * sistema quando a página pede o microfone); o manifesto do app declara RECORD_AUDIO e MODIFY_AUDIO_SETTINGS.
  *
- * O resultado de `parar()`: `{ blob, dataUrl, duracao_segundos, mime, tamanho_bytes }` (ou `null` se não gravou
- * nada). Quando para sozinho, o resultado vai para `aoTerminarSozinho` (se foi passado); sem ele, fica guardado
+ * O resultado de `parar()`: `{ blob, duracao_segundos, mime, tamanho_bytes }` (ou `null` se não gravou nada). O
+ * áudio fica como Blob (etapa 1b do SQLite: o comentário guarda o arquivo, e só a hora de enviar o transforma no
+ * formato do servidor). Quando para sozinho, o resultado vai para `aoTerminarSozinho` (se foi passado); sem ele, fica guardado
  * para o próximo `parar()`.
  */
 
@@ -61,17 +62,8 @@ export const mensagemDoErroDoMicrofone = (erro) => {
   return MENSAGEM_FALHOU;
 };
 
-/** @param {Blob} blob @returns {Promise<string>} */
-const lerComoDataUrl = (blob) =>
-  new Promise((resolve, reject) => {
-    const leitor = new FileReader();
-    leitor.onload = () => resolve(typeof leitor.result === "string" ? leitor.result : "");
-    leitor.onerror = () => reject(leitor.error);
-    leitor.readAsDataURL(blob);
-  });
-
 /**
- * @typedef {{ blob: Blob, dataUrl: string, duracao_segundos: number, mime: string, tamanho_bytes: number }} AudioGravado
+ * @typedef {{ blob: Blob, duracao_segundos: number, mime: string, tamanho_bytes: number }} AudioGravado
  */
 
 /**
@@ -162,7 +154,7 @@ export default function useGravadorDeAudio({ maxSegundos = 180, maxBytes = 2 * 1
       // Perto do limite do servidor: para sozinho (folga para o último pedaço).
       if (g.bytes >= maxBytes * 0.95) pedirParada({ sozinho: true });
     };
-    gravador.onstop = async () => {
+    gravador.onstop = () => {
       desligarMicrofone(g);
       if (atual.current === g) atual.current = null;
       if (montado.current) setGravando(false);
@@ -174,12 +166,8 @@ export default function useGravadorDeAudio({ maxSegundos = 180, maxBytes = 2 * 1
         if (blob.size > maxBytes) {
           if (montado.current) setErro(MENSAGEM_GRANDE_DEMAIS);
         } else {
-          try {
-            const duracao = Math.min(maxSegundos, Math.max(1, Math.round((Date.now() - g.inicio) / 1000)));
-            audio = { blob, dataUrl: await lerComoDataUrl(blob), duracao_segundos: duracao, mime: tipo, tamanho_bytes: blob.size };
-          } catch {
-            if (montado.current) setErro(MENSAGEM_FALHOU);
-          }
+          const duracao = Math.min(maxSegundos, Math.max(1, Math.round((Date.now() - g.inicio) / 1000)));
+          audio = { blob, duracao_segundos: duracao, mime: tipo, tamanho_bytes: blob.size };
         }
       }
       g.terminar?.(audio);

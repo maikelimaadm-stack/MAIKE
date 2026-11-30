@@ -12,6 +12,8 @@
  *   readdir) em memória.
  * - `falharQuando(fn)`: faz o próximo comando que bater em `fn(sql, valores)` falhar (para simular erro
  *   no meio).
+ * - Etapa 1b: `trafego` anota cada ida à "ponte" (método, comando, bytes que foram e que voltaram, em JSON), para
+ *   provar o que passa (ou não) entre o app e o banco; o plugin de arquivos conta as leituras e escritas.
  */
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -45,6 +47,12 @@ export const criarSQLiteFalso = (SQL) => {
   /** @type {((sql: string, valores: unknown[]) => boolean)[]} */
   const falhas = [];
   const comandos = /** @type {string[]} */ ([]);
+  /** @type {{metodo: string, sql: string, ida: number, volta: number, valores: unknown[]}[]} */
+  const trafego = [];
+  const bytes = (/** @type {unknown} */ v) => (v === undefined ? 0 : JSON.stringify(v).length);
+  /** Os valores do comando, com texto longo cortado (para o teste ver qual banco/loja/chave foi). */
+  const resumo = (/** @type {any} */ valores) =>
+    (Array.isArray(valores) ? valores : []).map((v) => (typeof v === 'string' && v.length > 60 ? `${v.slice(0, 60)}…` : v));
 
   const conferirFalha = (/** @type {string} */ sql, /** @type {unknown[]} */ valores) => {
     comandos.push(sql);
@@ -126,10 +134,12 @@ export const criarSQLiteFalso = (SQL) => {
       },
       run: async (/** @type {string} */ sql, /** @type {unknown[]} */ valores = [], transacao = true) => {
         const v = ponte(valores) ?? [];
+        trafego.push({ metodo: 'run', sql, ida: bytes(valores), volta: 0, valores: resumo(valores) });
         return { changes: talvezEmTransacao(transacao, () => umComando(sql, v)) };
       },
       executeSet: async (/** @type {{statement: string, values: unknown[]}[]} */ set, transacao = true) => {
         const lista = ponte(set) ?? [];
+        for (const item of lista) trafego.push({ metodo: 'executeSet', sql: item.statement, ida: bytes(item.values), volta: 0, valores: resumo(item.values) });
         return {
           changes: talvezEmTransacao(transacao, () => {
             let changes = 0;
@@ -151,6 +161,7 @@ export const criarSQLiteFalso = (SQL) => {
           if (v.length) stmt.bind(v);
           const linhas = [];
           while (stmt.step()) linhas.push(stmt.getAsObject());
+          trafego.push({ metodo: 'query', sql, ida: bytes(valores), volta: bytes(linhas), valores: resumo(valores) });
           return { values: ponte(linhas) };
         } finally {
           stmt.free();
@@ -208,6 +219,7 @@ export const criarSQLiteFalso = (SQL) => {
       }
     },
     comandos,
+    trafego,
   };
 };
 
@@ -215,19 +227,24 @@ export const criarSQLiteFalso = (SQL) => {
 export const criarArquivosFalsos = () => {
   /** @type {Map<string, string>} caminho → base64 */
   const arquivos = new Map();
+  const chamadas = { writeFile: 0, readFile: 0, deleteFile: 0 };
   const naoExiste = (/** @type {string} */ caminho) => new Error(`File does not exist: ${caminho}`);
   return {
     arquivos,
+    chamadas,
     writeFile: async (/** @type {{path: string, data: string}} */ { path, data }) => {
+      chamadas.writeFile += 1;
       if (typeof data !== 'string') throw new Error('no app nativo só base64');
       arquivos.set(path, data);
       return { uri: `file:///dados/${path}` };
     },
     readFile: async (/** @type {{path: string}} */ { path }) => {
+      chamadas.readFile += 1;
       if (!arquivos.has(path)) throw naoExiste(path);
       return { data: arquivos.get(path) };
     },
     deleteFile: async (/** @type {{path: string}} */ { path }) => {
+      chamadas.deleteFile += 1;
       if (!arquivos.has(path)) throw naoExiste(path);
       arquivos.delete(path);
     },

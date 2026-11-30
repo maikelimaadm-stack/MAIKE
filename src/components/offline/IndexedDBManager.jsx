@@ -3,9 +3,17 @@
 // SQLite no app (etapa 1): no app com os plugins novos, as funções genéricas abaixo guardam no SQLite
 // (mesmas lojas, mesmas chaves, mesmo resultado). No site, nos testes e no APK antigo continuam no
 // IndexedDB, sem mudança. Ver `src/lib/armazenamento/`.
+//
+// Etapa 1b (TESTE 42):
+// - As cópias das listas do mapa (`entity_cache`) ficam na MEMÓRIA depois de lidas ou gravadas, e a gravação no SQLite
+//   vai por trás, na vez baixa (várias da mesma lista viram uma). Quem atualiza a lista não espera o banco. Nada que o
+//   usuário gravou passa por aqui (só cópia do servidor).
+// - Fotos de tarefa guardadas: leitura "sem arquivos" (tipo e tamanho, sem os bytes) para contar e listar; os bytes
+//   só para mostrar ou enviar. Regravar a foto (tentativas, erro, endereço enviado) não reescreve o arquivo.
 import { usaSQLite } from '@/lib/armazenamento/plataforma';
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
 import * as lojaSQLite from '@/lib/armazenamento/lojaGenerica';
+import { criarMemoriaComGravacaoPorTras } from '@/lib/armazenamento/memoriaComGravacaoPorTras';
 
 const DB_NAME = 'pesagens_offline_db';
 const DB_VERSION = 6;
@@ -32,6 +40,40 @@ let db = null;
 
 /** Esta abertura do app guarda no SQLite? (No site e no teste responde sem esperar.) */
 const noSQLite = async () => usaSQLite() && (await armazenamentoPronto()) === 'sqlite';
+
+/** Quantas cópias de lista ficam na memória (o mapa usa umas 25 por fazenda). */
+const COPIAS_NA_MEMORIA = 60;
+
+/** SQLite: as cópias das listas (`entity_cache`) na memória, gravadas por trás. Ver `criarMemoriaComGravacaoPorTras`. */
+const copiasNaMemoria = criarMemoriaComGravacaoPorTras({
+  limite: COPIAS_NA_MEMORIA,
+  nome: 'listas do mapa',
+  gravar: (_chave, registro, aindaVale) =>
+    lojaSQLite.gravar(DB_NAME, STORES.ENTITY_CACHE, registro, { prioridade: 'baixa', nome: 'cópia de lista por trás', aindaVale }),
+});
+
+/** Só para teste: espera as cópias das listas serem gravadas no SQLite. */
+export const esperarCopiasGravadas = () => copiasNaMemoria.esperar();
+
+const eCopia = (/** @type {string} */ storeName) => storeName === STORES.ENTITY_CACHE;
+
+/** Gravação direta numa cópia (fora do caminho da memória): a memória daquela chave sai e a gravação por trás dela é cancelada. */
+const esquecerCopiasDe = (/** @type {string} */ storeName, /** @type {any[]} */ itens) => {
+  if (!eCopia(storeName)) return;
+  for (const item of itens) if (item && typeof item === 'object') copiasNaMemoria.esquecer(String(item.cache_key));
+};
+
+/**
+ * Lista de cópias lida do banco com as que ainda esperam gravar por trás (a mais nova vence).
+ * @param {any[]} doBanco @param {(registro: any) => boolean} [filtro]
+ */
+const comAsCopiasPendentes = (doBanco, filtro = () => true) => {
+  const pendentes = copiasNaMemoria.pendentes().filter(filtro);
+  if (!pendentes.length) return doBanco;
+  const porChave = new Map(doBanco.map((r) => [String(r?.cache_key), r]));
+  for (const r of pendentes) porChave.set(String(r.cache_key), r);
+  return [...porChave.values()].sort((a, b) => (String(a.cache_key) < String(b.cache_key) ? -1 : String(a.cache_key) > String(b.cache_key) ? 1 : 0));
+};
 
 export const initDB = () => {
   return new Promise((resolve, reject) => {
@@ -165,7 +207,10 @@ export const initDB = () => {
 
 // Funções genéricas CRUD
 export const addItem = async (storeName, item) => {
-  if (await noSQLite()) return lojaSQLite.adicionar(DB_NAME, storeName, item);
+  if (await noSQLite()) {
+    esquecerCopiasDe(storeName, [item]);
+    return lojaSQLite.adicionar(DB_NAME, storeName, item);
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -178,7 +223,10 @@ export const addItem = async (storeName, item) => {
 };
 
 export const putItem = async (storeName, item) => {
-  if (await noSQLite()) return lojaSQLite.gravar(DB_NAME, storeName, item);
+  if (await noSQLite()) {
+    esquecerCopiasDe(storeName, [item]);
+    return lojaSQLite.gravar(DB_NAME, storeName, item);
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -191,7 +239,10 @@ export const putItem = async (storeName, item) => {
 };
 
 export const getItem = async (storeName, key) => {
-  if (await noSQLite()) return lojaSQLite.ler(DB_NAME, storeName, key);
+  if (await noSQLite()) {
+    if (eCopia(storeName)) return lerCopia(String(key));
+    return lojaSQLite.ler(DB_NAME, storeName, key);
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -204,7 +255,10 @@ export const getItem = async (storeName, key) => {
 };
 
 export const getAllItems = async (storeName) => {
-  if (await noSQLite()) return lojaSQLite.lerTodos(DB_NAME, storeName);
+  if (await noSQLite()) {
+    const doBanco = await lojaSQLite.lerTodos(DB_NAME, storeName);
+    return eCopia(storeName) ? comAsCopiasPendentes(doBanco) : doBanco;
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -217,7 +271,10 @@ export const getAllItems = async (storeName) => {
 };
 
 export const getItemsByIndex = async (storeName, indexName, value) => {
-  if (await noSQLite()) return lojaSQLite.lerPorIndice(DB_NAME, storeName, indexName, value);
+  if (await noSQLite()) {
+    const doBanco = await lojaSQLite.lerPorIndice(DB_NAME, storeName, indexName, value);
+    return eCopia(storeName) ? comAsCopiasPendentes(doBanco, (r) => r?.[indexName] === value) : doBanco;
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -232,6 +289,7 @@ export const getItemsByIndex = async (storeName, indexName, value) => {
 
 export const deleteItem = async (storeName, key) => {
   if (await noSQLite()) {
+    if (eCopia(storeName)) copiasNaMemoria.esquecer(String(key));
     await lojaSQLite.apagar(DB_NAME, storeName, key);
     return;
   }
@@ -248,6 +306,7 @@ export const deleteItem = async (storeName, key) => {
 
 export const clearStore = async (storeName) => {
   if (await noSQLite()) {
+    if (eCopia(storeName)) copiasNaMemoria.esquecerTudo();
     await lojaSQLite.limpar(DB_NAME, storeName);
     return;
   }
@@ -263,7 +322,10 @@ export const clearStore = async (storeName) => {
 };
 
 export const bulkPut = async (storeName, items) => {
-  if (await noSQLite()) return lojaSQLite.gravarVarios(DB_NAME, storeName, items);
+  if (await noSQLite()) {
+    esquecerCopiasDe(storeName, Array.isArray(items) ? items : []);
+    return lojaSQLite.gravarVarios(DB_NAME, storeName, items);
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -425,6 +487,18 @@ export const deletePendingUpdate = async (offlineId) => {
   return deleteItem(STORES.PENDING_UPDATES, offlineId);
 };
 
+/**
+ * SQLite: a cópia da memória; sem ela, a do banco (que passa a ficar na memória). Uma gravação que chegou enquanto o
+ * banco era lido vence (é a mais nova).
+ * @param {string} cacheKey
+ */
+const lerCopia = async (cacheKey) => {
+  const naMemoria = copiasNaMemoria.ler(cacheKey);
+  if (naMemoria !== undefined) return naMemoria;
+  const doBanco = await lojaSQLite.ler(DB_NAME, STORES.ENTITY_CACHE, cacheKey);
+  return doBanco === undefined ? copiasNaMemoria.ler(cacheKey) : copiasNaMemoria.lembrarDoBanco(cacheKey, doBanco);
+};
+
 export const getEntityCacheRecord = async (entityName, empresaId) => {
   const cacheKey = `${entityName}::${empresaId || '__GLOBAL__'}`;
   return getItem(STORES.ENTITY_CACHE, cacheKey);
@@ -435,15 +509,24 @@ export const getEntityCacheItems = async (entityName, empresaId) => {
   return record?.items || [];
 };
 
+/**
+ * Grava a cópia de uma lista. SQLite: vai para a memória na hora e para o banco por trás (quem chama não espera o
+ * banco). A lista guardada é a mesma que a tela recebe: não mude depois de gravar.
+ */
 export const setEntityCacheItems = async (entityName, empresaId, items) => {
   const cacheKey = `${entityName}::${empresaId || '__GLOBAL__'}`;
-  return putItem(STORES.ENTITY_CACHE, {
+  const registro = {
     cache_key: cacheKey,
     entity_name: entityName,
     empresa_id: empresaId || '__GLOBAL__',
     items,
     updated_at: new Date().toISOString(),
-  });
+  };
+  if (await noSQLite()) {
+    copiasNaMemoria.agendar(cacheKey, registro);
+    return cacheKey;
+  }
+  return putItem(STORES.ENTITY_CACHE, registro);
 };
 
 /** Remove UM registro de cache (mesma chave de `setEntityCacheItems`). Nunca toca fila nem pendências. */
@@ -496,6 +579,24 @@ export const deletePendingTarefa = async (offlineId) => {
 
 /** D-PROD-319: regrava a tarefa guardada (o id do aparelho e as fotos já enviadas, para não repetir). */
 export const putPendingTarefa = async (item) => putItem(STORES.PENDING_TAREFAS, item);
+
+/**
+ * As fotos guardadas da tarefa SEM os bytes (no SQLite o conteúdo volta como referência ao arquivo, com o tamanho):
+ * para contar, listar e regravar campos. No IndexedDB é a leitura de sempre.
+ */
+export const getTarefaImagesOfflineSemArquivos = async (tarefaOfflineId) => {
+  if (await noSQLite()) return lojaSQLite.lerPorIndice(DB_NAME, STORES.PENDING_TAREFA_IMAGES, 'tarefa_offline_id', tarefaOfflineId, { semArquivos: true });
+  return getTarefaImagesOffline(tarefaOfflineId);
+};
+
+/** Todas as fotos guardadas SEM os bytes (ver `getTarefaImagesOfflineSemArquivos`). */
+export const getAllPendingTarefaImagesSemArquivos = async () => {
+  if (await noSQLite()) return lojaSQLite.lerTodos(DB_NAME, STORES.PENDING_TAREFA_IMAGES, { semArquivos: true });
+  return getAllPendingTarefaImages();
+};
+
+/** Uma foto guardada, COM os bytes (para enviar). */
+export const getTarefaImageOffline = async (imgId) => getItem(STORES.PENDING_TAREFA_IMAGES, imgId);
 
 // Salva blob de imagem vinculado a uma tarefa offline
 export const saveTarefaImageOffline = async (tarefaOfflineId, file) => {

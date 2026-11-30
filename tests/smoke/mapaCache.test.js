@@ -41,7 +41,14 @@ vi.mock('@/apis/estoque', () => ({
   listMovimentacoes: async () => [],
   listProdutos: (...a) => listProdutos(...a),
 }));
-vi.mock('@/apis/tarefas', () => ({ listLancamentos: async () => [], listHistorico: async () => [] }));
+const listLancamentosDoServidor = vi.fn(async () => []);
+const comAcoesDoAparelho = vi.fn(async (lista) => lista);
+vi.mock('@/apis/tarefas', () => ({
+  listLancamentos: async () => [],
+  listLancamentosDoServidor: (...a) => listLancamentosDoServidor(...a),
+  comAcoesDoAparelho: (...a) => comAcoesDoAparelho(...a),
+  listHistorico: async () => [],
+}));
 vi.mock('@/apis/session', () => ({ listPermissoes: async () => [] }));
 // D-PROD-205: leituras de cocho (o farol do mapa).
 vi.mock('@/apis/leituras-cocho', () => ({ listLeiturasCocho: async () => [] }));
@@ -226,6 +233,25 @@ describe('cache do mapa — leitura e escrita', () => {
     const proximos = await updateMapaCachedData('areas', EMPRESA, (atuais) => [...atuais, areaDa('a2')]);
     expect(proximos).toHaveLength(2);
     expect(originais).toHaveLength(1);
+  });
+
+  it('C15 — etapa 1b do SQLite (achado 3.3): a cópia das tarefas é a lista CRUA do servidor; as ações do aparelho só na visão', async () => {
+    const tarefa = { id: 't1', empresa_id: EMPRESA, status: 'Pendente', coordenadas: { lat: 1, lng: 2 } };
+    listLancamentosDoServidor.mockResolvedValue([tarefa]);
+    comAcoesDoAparelho.mockImplementation(async (lista) => lista.map((t) => ({ ...t, status: 'Em Andamento', _acoesDoAparelho: true })));
+    const vista = await refreshMapaCacheEntry('tarefas', EMPRESA, { force: true });
+    expect(vista).toEqual([{ ...tarefa, status: 'Em Andamento', _acoesDoAparelho: true }]);
+    expect(armazenamento.get(chave('mapa_tarefas', EMPRESA))).toEqual([tarefa]);
+    // a leitura da cópia aplica as ações de novo (a 2ª ação da mesma tarefa também aparece)
+    expect(await getMapaCachedData('tarefas', EMPRESA)).toEqual(vista);
+  });
+
+  it('C16 — etapa 1b do SQLite: erro ao ler a cópia é "sem cópia" (a tela segue para a rede, não cai)', async () => {
+    const idb = await import('@/components/offline/IndexedDBManager');
+    vi.mocked(idb.getEntityCacheItems).mockRejectedValueOnce(Object.assign(new Error('banco do aparelho falhou'), { name: 'Error' }));
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await getMapaCachedData('areas', EMPRESA)).toEqual([]);
+    expect(aviso).toHaveBeenCalled();
   });
 
   it('capacidade inexistente devolve lista vazia sem quebrar', async () => {
