@@ -1,6 +1,6 @@
 # MAIKE — Rebanho por pasto × categoria, etapa 2: runbook de release EXPAND (D-PROD-396)
 
-> **Estado: PLANO — aguardando o GO do proprietário.** `SCHEMA_APPLIED_PROD: NÃO`.
+> **Estado: APLICADA EM PRODUÇÃO em 2026-11-30 (caminho B).** `SCHEMA_APPLIED_PROD: SIM`.
 >
 > Cada passo exige o GO do proprietário e para no primeiro desvio com **`RELEASE_BLOCKED`**. Valores entre `<…>` são
 > preenchidos na hora, a partir de leituras reais, nunca copiados deste texto.
@@ -64,5 +64,7 @@ depende delas. Só antes de qualquer entrada com linhas gravada.
 
 | Passo | Quando | Quem | Resultado |
 |---|---|---|---|
-| GO do proprietário | — | — | — |
-| Aplicação | — | — | — |
+| GO do proprietário | 2026-11-30 | proprietário | "GO migration etapa 2" e "pode aplicar a migration", por escrito no chat (desvio registrado da D-PROD-74, caminho B) |
+| Antes (§2) | 2026-11-30 | agente | 86 concluídas (a última `20261130200000_tarefas_padrao_campo`), 0 abertas; `CADANIMAISLINHA` ausente; 0 das 8 colunas; 84 lotes |
+| Aplicação | 2026-11-30 | agente | uma `execute_sql`: guarda (86/0, a anterior concluída, a nova ausente) + `migration.sql` integral + registro em `_prisma_migrations`, numa transação. A 1ª tentativa ficou sem resposta na confirmação do conector e não executou (conferido antes da 2ª) |
+| Depois (§4) | 2026-11-30 | agente | 87 concluídas, 0 abertas, checksum `0b15862d…7f39` igual ao pinado; `CADANIMAISLINHA` vazia, RLS ligado sem FORCE, política `maike_backend_all`, 0 grants a `anon`/`authenticated`; as 8 colunas em `Lote`, todas nulas; 84 lotes (igual) |
