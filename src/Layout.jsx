@@ -67,7 +67,7 @@ const PRIMARY_PAGE = "MapaGeral";
 const FIXED_MOBILE_NAV_ITEMS = [
 { id: "pec-mapa-geral", url: "MapaGeral", label: "Mapa", full: "Mapa Geral", Icon: Map },
 { id: "__modulos", url: null, label: "Módulos", full: "Módulos", Icon: Folder },
-{ id: "pec-lotes", url: "CadastroLotes", label: "Lotes", full: "Lotes", Icon: LayoutGrid },
+{ id: "pec-lotes", url: "CadastroLotes", label: "Entradas", full: "Entrada de animais", Icon: LayoutGrid },
 { id: "pec-bebedouros", url: "Bebedouros", label: "Bebedouros", full: "Bebedouros", Icon: Droplet }];
 
 

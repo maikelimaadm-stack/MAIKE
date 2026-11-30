@@ -14,7 +14,7 @@ import { LIMITE_DAS_FOTOS_NA_TAREFA, avisoDeFotosDemais, conferirFotoEscolhida, 
 import { mensagemDaRecusa } from "./AcoesTarefa";
 
 /*
- * D-PROD-396 (Fatia 3) — comentários da tarefa: texto, foto e áudio.
+ * D-PROD-398 (Fatia 3) — comentários da tarefa: texto, foto e áudio.
  *
  * Lista: quem escreveu, quando, o texto, as fotos (miniatura que abre em tela cheia) e o áudio (tocador). O que foi
  * escrito sem internet aparece com "Aguardando envio" e sobe sozinho depois.

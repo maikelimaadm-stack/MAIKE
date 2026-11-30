@@ -26,11 +26,14 @@ import { Prisma } from '@prisma/client';
 import { TIPO_OPERACAO_CANCELAMENTO, SITUACAO_CANCELADO, COMANDOS_CERTIFICADOS } from '../movimentacoesMapa/movimentacaoMapaCancelamentoService.js';
 import { origemDerivadaDeManejo } from './loteOrigem.js';
 import { movimentoCitaLotes } from '../movimentacoesMapa/movimentacaoVinculoLote.js';
+import { contaAPagarAtiva } from './contaAPagarDaEntrada.js';
 
 export const TIPO_FISICA = 'exclusao_fisica';
 export const TIPO_LOGICA = 'exclusao_logica';
 export const TIPO_BLOQUEADO = 'bloqueado';
 export const TIPO_JA_EXCLUIDO = 'ja_excluido';
+/** Etapa 2: a entrada (compra) tem conta a pagar ATIVA na Central de Lançamentos (não cancelada nem excluída lá). */
+export const MOTIVO_CONTA_A_PAGAR = 'conta_a_pagar_vinculada';
 
 /** Fontes JSON com `dados.lote_id` (tabela constante, nunca entrada). */
 const FONTES_JSON = Object.freeze([
@@ -192,6 +195,11 @@ export const auditoriaExplicada = async (tx, clienteId, loteId, explicadas) => {
 export const avaliarExclusaoLote = async (tx, clienteId, lote) => {
   if (lote.excluido_em) return { tipo: TIPO_JA_EXCLUIDO, motivo: null, detalhes: {} };
   if (origemDerivadaDeManejo(lote.origem)) return bloqueio('lote_gerado_por_manejo');
+
+  // Etapa 2: a conta a pagar gerada pela compra não fica órfã. Excluir a entrada não cancela o financeiro (o
+  // cancelamento/exclusão de lá tem motivo, estorno e permissão próprios): primeiro o lançamento, depois a entrada.
+  const conta = await contaAPagarAtiva(tx, clienteId, lote.operacao_financeira_id);
+  if (conta) return bloqueio(MOTIVO_CONTA_A_PAGAR, { operacao_financeira_id: conta.id, numero: conta.numero, status: conta.status });
 
   const outra = await outraFonteVinculada(tx, clienteId, lote.id);
   if (outra) return bloqueio(outra);

@@ -32,7 +32,7 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
   'prioridade',
   'status',
   'data_prevista',
-  // D-PROD-396: a hora do prazo ("HH:MM") e os vários responsáveis (ids dos usuários; o servidor põe os nomes).
+  // D-PROD-398: a hora do prazo ("HH:MM") e os vários responsáveis (ids dos usuários; o servidor põe os nomes).
   'hora_prevista',
   'data_inicio',
   'data_conclusao',
@@ -58,7 +58,7 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
 const CAMPOS_DO_HISTORICO = Object.freeze(['historico_evento', 'historico_descricao', 'historico_data_evento']);
 
 /**
- * D-PROD-396: a edição NÃO manda mais o `status` — o estado muda só pelas ações (`/acoes`, pelo motor de
+ * D-PROD-398: a edição NÃO manda mais o `status` — o estado muda só pelas ações (`/acoes`, pelo motor de
  * sincronização). Antes, o formulário mandava a tarefa inteira com o status que a tela tinha; com uma ação ainda na
  * fila (ex.: "Iniciar" sem internet), o servidor convertia esse status numa ação e a ação da fila era recusada depois.
  */
@@ -70,7 +70,7 @@ const CAMPOS_DE_ATUALIZACAO = Object.freeze([
 ]);
 
 /**
- * D-PROD-396: o app de antes mudava o estado pela edição, com um destes eventos. O que ele deixou guardado na fila do
+ * D-PROD-398: o app de antes mudava o estado pela edição, com um destes eventos. O que ele deixou guardado na fila do
  * celular (feito sem internet antes da atualização) ainda sobe com o `status`: o servidor converte em ação. A tela
  * nova nunca manda estes eventos com status.
  */
@@ -133,11 +133,11 @@ export const operacoesNativas = Object.freeze({
     ),
 });
 
-/** D-PROD-396: os únicos campos que o servidor aceita na ação (o corpo é fechado). */
+/** D-PROD-398: os únicos campos que o servidor aceita na ação (o corpo é fechado). */
 export const CAMPOS_DA_ACAO = Object.freeze(['acao', 'data_evento', 'motivo', 'observacao', 'fotos_adicionar', 'versao_esperada']);
-/** D-PROD-396: os únicos campos que o servidor aceita no comentário. */
+/** D-PROD-398: os únicos campos que o servidor aceita no comentário. */
 export const CAMPOS_DO_COMENTARIO = Object.freeze(['id', 'texto', 'anexos']);
-/** D-PROD-396: os únicos campos de cada anexo do comentário. */
+/** D-PROD-398: os únicos campos de cada anexo do comentário. */
 export const CAMPOS_DO_ANEXO = Object.freeze(['tipo', 'url', 'nome', 'duracao_segundos', 'tamanho_bytes', 'mime']);
 
 /** @param {Record<string, unknown>|null|undefined} dados @param {readonly string[]} campos */
@@ -145,7 +145,7 @@ const soOsCampos = (dados, campos) =>
   Object.fromEntries(campos.filter((k) => dados?.[k] !== undefined && dados?.[k] !== null).map((k) => [k, /** @type {any} */ (dados)[k]]));
 
 /**
- * D-PROD-396 — ações, comentários e anexos da tarefa (servidor da D-PROD-392). Ficam AQUI porque o caminho
+ * D-PROD-398 — ações, comentários e anexos da tarefa (servidor da D-PROD-392). Ficam AQUI porque o caminho
  * `/lancamentos-tarefa` vive só nesta porta (gate `lancamento-tarefa-native`); o envio pelo motor de sincronização
  * está em `tarefaAcoesNativePort.js`.
  */

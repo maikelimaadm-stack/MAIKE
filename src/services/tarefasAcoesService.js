@@ -1,5 +1,5 @@
 /**
- * D-PROD-396 (Fatia 3) — ações, comentários e anexos da tarefa para as telas.
+ * D-PROD-398 (Fatia 3) — ações, comentários e anexos da tarefa para as telas.
  *
  * A tela não fala com a API de dados direto (gate:api-boundary: UI → service → API do módulo). Aqui só passa
  * adiante o que o módulo Tarefas publica; quem decide fila, cópia no aparelho e envio é a API (`src/apis/tarefas`).

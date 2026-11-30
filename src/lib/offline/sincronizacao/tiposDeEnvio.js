@@ -16,7 +16,7 @@ export const TIPO_LANCAMENTO_COCHO = 'cocho.lancamento';
 export const TIPO_CANCELAMENTO_LANCAMENTO_COCHO = 'cocho.cancelamento';
 /** Cancelamento (estorno) de uma transferência entre depósitos que já está no servidor. */
 export const TIPO_CANCELAMENTO_TRANSFERENCIA = 'deposito.cancelamento-transferencia';
-/** D-PROD-396: ação da tarefa (iniciar, pausar, retomar, concluir, reabrir, cancelar). */
+/** D-PROD-398: ação da tarefa (iniciar, pausar, retomar, concluir, reabrir, cancelar). */
 export const TIPO_ACAO_TAREFA = 'tarefa.acao';
-/** D-PROD-396: comentário da tarefa (texto, foto e/ou áudio). */
+/** D-PROD-398: comentário da tarefa (texto, foto e/ou áudio). */
 export const TIPO_COMENTARIO_TAREFA = 'tarefa.comentario';

@@ -17,7 +17,7 @@ export const PRECISA_ATENCAO = "Precisa de atenção";
 export const situacaoNaFila = (item) => (item?._atencao ? PRECISA_ATENCAO : AGUARDANDO_ENVIO);
 
 /**
- * D-PROD-396 (Fatia 3): o nome do evento que cada ação grava no histórico (os nomes do servidor), para mostrar as
+ * D-PROD-398 (Fatia 3): o nome do evento que cada ação grava no histórico (os nomes do servidor), para mostrar as
  * ações que ainda estão no celular esperando internet.
  */
 export const EVENTO_DA_ACAO = Object.freeze({
@@ -88,7 +88,7 @@ const formatDateTimeBR = (value) => {
  * detalhe relê) é corrigido e relido do servidor com `force`, como o resto do
  * mapa — antes ele podia voltar da cópia do aparelho por até 60 s.
  *
- * D-PROD-396 (Fatia 3): cada evento mostra quem fez ("Por: Fulano", do `autor_nome` do servidor) e `aguardando` —
+ * D-PROD-398 (Fatia 3): cada evento mostra quem fez ("Por: Fulano", do `autor_nome` do servidor) e `aguardando` —
  * as ações ainda no celular (`acoesAguardandoDaTarefa`) — aparecem no topo com "Aguardando envio", sem "Excluir" e
  * fora da contagem e da regra do "só o último" (que vale para os eventos do servidor).
  * @param {{ tarefaId: any, empresaId?: string | null, tarefaTitulo?: string, historico?: any[], aguardando?: any[], carregando?: boolean, erro?: boolean, causaDoErro?: unknown, onTentarDeNovo?: () => void, podeExcluir?: boolean }} props

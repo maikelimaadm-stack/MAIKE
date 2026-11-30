@@ -79,7 +79,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
 
   const queryClient = useQueryClient();
   const empresaSelecionadaId = useEmpresaSelecionadaId();
-  // D-PROD-396: quem usa o app (para o filtro "Minhas tarefas" da lista).
+  // D-PROD-398: quem usa o app (para o filtro "Minhas tarefas" da lista).
   const { usuarioId } = useAcessoATarefas();
 
   const { data: tarefas = [], isLoading: loadingTarefas } = useQuery({
@@ -150,7 +150,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       const { urls: uploadedUrls, paraGuardar } = await enviarOuSepararFotos(pendingImageFiles);
       const payload = uploadedUrls.length > 0 ? { ...data, fotos: [...(data.fotos || []), ...uploadedUrls] } : data;
       const mudouLocal = data.coordenadas?.lat !== previous?.coordenadas?.lat || data.coordenadas?.lng !== previous?.coordenadas?.lng;
-      // D-PROD-396: o formulário não muda mais o status (quem muda são as ações da tela da tarefa: Iniciar, Pausar,
+      // D-PROD-398: o formulário não muda mais o status (quem muda são as ações da tela da tarefa: Iniciar, Pausar,
       // Concluir…). Por segurança, o status nunca vai na edição.
       const { status: _semStatus, ...semStatus } = payload;
       const evento = mudouLocal ? 'Mudança de Local' : 'Edição';
@@ -236,7 +236,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
             // que já tem o ponto novo: assim o histórico diz "Mudança de Local" e vai a versão que o servidor confere
             updateMutation.mutate({ id: editingTarefa?.id || data.id, data: payload, previous: editingTarefa?._original || editingTarefa || data, pendingImageFiles });
           } else {
-            // D-PROD-396: a tarefa nova nasce Pendente; o estado muda depois pelas ações da tela da tarefa.
+            // D-PROD-398: a tarefa nova nasce Pendente; o estado muda depois pelas ações da tela da tarefa.
             createMutation.mutate({ data: { ...payload, status: 'Pendente', empresa_id: empresaSelecionadaId }, pendingImageFiles });
           }
         }}

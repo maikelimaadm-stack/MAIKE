@@ -21,7 +21,7 @@
  *   - `reajustar` (opcional) no "Tentar de novo" de um item recusado, devolve o
  *                payload corrigido com o que o servidor tem agora (o código
  *                continua o mesmo: o que já foi gravado não é gravado de novo).
- *   - `esperar`  (opcional, D-PROD-396) `true` = o registro espera algo de fora
+ *   - `esperar`  (opcional, D-PROD-398) `true` = o registro espera algo de fora
  *                da fila do motor (ex.: a edição da tarefa na fila antiga).
  *
  * `enviar` recebe `registrarProgresso`: um tipo com vários passos grava o que
@@ -190,7 +190,7 @@ const esperaPorFora = async (payload) => {
 };
 
 /**
- * D-PROD-396: o próprio tipo pode pedir para esperar algo de fora da fila do motor (`esperar`), como a espera de fora
+ * D-PROD-398: o próprio tipo pode pedir para esperar algo de fora da fila do motor (`esperar`), como a espera de fora
  * acima. Ex.: a ação de uma tarefa espera a criação E a edição dessa tarefa que estão na fila antiga de cadastros
  * (a edição leva a versão que a pessoa viu; se a ação fosse antes, a edição voltaria como conflito). Falha na
  * conferência não segura nada.
@@ -869,7 +869,7 @@ const passada = async () => {
       continue;
     }
     // D-PROD-308: cita um registro criado no aparelho que ainda está na fila antiga.
-    // D-PROD-396: ou o próprio tipo pede para esperar algo da fila antiga (`esperar`).
+    // D-PROD-398: ou o próprio tipo pede para esperar algo da fila antiga (`esperar`).
     if ((await esperaPorFora(item.payload)) || (await esperaDoTipo(def, item.payload))) {
       parar(item);
       seguradosPorFora += 1;

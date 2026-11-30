@@ -1,5 +1,5 @@
 /**
- * D-PROD-396 — ações e comentários da tarefa pelo MOTOR de sincronização (com e sem internet).
+ * D-PROD-398 — ações e comentários da tarefa pelo MOTOR de sincronização (com e sem internet).
  *
  * Dois tipos de envio (nomes em `tiposDeEnvio.js`; nunca mudam):
  *  - `tarefa.acao`: iniciar, pausar, retomar, concluir, reabrir, cancelar (`POST …/:id/acoes`);
@@ -185,7 +185,7 @@ export const registrarEnviosDaTarefa = () => {
 registrarEnviosDaTarefa();
 
 /**
- * D-PROD-396 — as tarefas com as ações que o aparelho sabe e o servidor (ou a cópia guardada) ainda não mostra, na
+ * D-PROD-398 — as tarefas com as ações que o aparelho sabe e o servidor (ou a cópia guardada) ainda não mostra, na
  * ordem em que foram feitas, casando pelo id (nem buraco, nem em dobro):
  *  - ação esperando envio: aplicada por cima (`aplicarAcaoLocal`), com `_isOffline` e `_acoesAguardando`; se a tarefa
  *    já está no estado em que a ação a deixaria (o servidor já recebeu), não aplica de novo;

@@ -28,7 +28,7 @@ describe("Tarefas do Mapa no padrão (D-PROD-118)", () => {
     for (const t of ["Editar tarefa", "Histórico da tarefa"]) {
       expect(det, t).toMatch(new RegExp(`<LancLoteDialogo[^>]*titulo="${t}"`));
     }
-    // D-PROD-396: o "Registrar evento" saiu; as janelas das ações (Pausar, Concluir…) também são o diálogo padrão.
+    // D-PROD-398: o "Registrar evento" saiu; as janelas das ações (Pausar, Concluir…) também são o diálogo padrão.
     expect(det).not.toMatch(/titulo="Registrar evento"/);
     expect(ler("src/components/mapa/AcoesTarefa.jsx")).toMatch(/<LancLoteDialogo open=\{Boolean\(aberta\)\}[^\n]*titulo=\{janela\?\.titulo/);
     expect(det).not.toMatch(/Mesmo padrão da tela de lançamentos/);
@@ -40,7 +40,7 @@ describe("Tarefas do Mapa no padrão (D-PROD-118)", () => {
     expect(mapa).not.toMatch(/<LancLoteDialogo open=\{showDetalhesTarefa\}/);
   });
 
-  it("D-PROD-396: o estado muda só pelas ações permitidas (o tipo de evento livre saiu; nada de status no PATCH da tela)", () => {
+  it("D-PROD-398: o estado muda só pelas ações permitidas (o tipo de evento livre saiu; nada de status no PATCH da tela)", () => {
     const det = ler("src/components/mapa/DetalhesTarefaMapa.jsx");
     expect(det).not.toMatch(/tipoEventoValido|opcoesEvento|eventoMutation/);
     expect(det).toMatch(/<AcoesTarefa\b/);

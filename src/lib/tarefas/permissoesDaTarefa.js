@@ -1,5 +1,5 @@
 /**
- * D-PROD-396 — quem pode o quê na tarefa, do lado do app (o servidor confere de novo: D-PROD-392,
+ * D-PROD-398 — quem pode o quê na tarefa, do lado do app (o servidor confere de novo: D-PROD-392,
  * `backend/src/modules/lancamentosTarefa/tarefaPermissoes.js`).
  *
  *  - quem GERENCIA (administrador, acesso total ou a tela de Gestão de Tarefas com "editar") faz tudo;

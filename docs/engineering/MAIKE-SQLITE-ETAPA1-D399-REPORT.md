@@ -1,6 +1,6 @@
-# Relatório — SQLite no app, etapa 1: a base, sem perder nada (D-PROD-397)
+# Relatório — SQLite no app, etapa 1: a base, sem perder nada (D-PROD-399)
 
-**Data:** 2026-11-30 · **Decisão:** [D-PROD-397](./DECISIONS.md) · **PR:** #485 (junto com a D-PROD-396, a pedido do proprietário) · **Migration do servidor:** nenhuma · **APK:** novo (plugins nativos)
+**Data:** 2026-11-30 · **Decisão:** [D-PROD-399](./DECISIONS.md) · **PR:** #485 (junto com a D-PROD-398, a pedido do proprietário) · **Migration do servidor:** nenhuma · **APK:** novo (plugins nativos)
 
 ## Pedido
 

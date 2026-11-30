@@ -18,7 +18,7 @@ describe('D-PROD-358 — versão na tarefa', () => {
 
   it('VT-02 a tela e a lista mandam a versão e acompanham a foto que subiu', () => {
     const detalhes = readFileSync('src/components/mapa/DetalhesTarefaMapa.jsx', 'utf8');
-    // D-PROD-396: só a edição manda pelo PATCH (o "Registrar evento" saiu; as ações levam a versão pela API delas).
+    // D-PROD-398: só a edição manda pelo PATCH (o "Registrar evento" saiu; as ações levam a versão pela API delas).
     expect((detalhes.match(/\.\.\.versaoVista\(currentTarefa\)/g) ?? []).length).toBe(1);
     expect(detalhes).toMatch(/updated_date: nova\.updated_date/);
     const lista = readFileSync('src/components/mapa/TarefasMapaPanel.jsx', 'utf8');

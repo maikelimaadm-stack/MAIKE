@@ -23,7 +23,7 @@ vi.mock('@/services/tarefasMapaService', () => ({
   listarPermissoes: vi.fn(async () => []),
   listarTodasAsTarefas: vi.fn(async () => []),
 }));
-// D-PROD-396: a lista lê quem usa o app (filtro "Minhas tarefas") pela sessão e pela permissão.
+// D-PROD-398: a lista lê quem usa o app (filtro "Minhas tarefas") pela sessão e pela permissão.
 vi.mock('@/services/sessionService', () => ({
   getCurrentUser: vi.fn(async () => ({ id: 'u-1', nome: 'MAIKE' })),
   carregarPermissaoEfetiva: vi.fn(async () => null),

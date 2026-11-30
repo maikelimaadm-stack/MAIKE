@@ -10,7 +10,7 @@ import { ehMinhaTarefa } from "@/lib/tarefas/permissoesDaTarefa";
  * D-PROD-321 — Tarefas, parte 2: o resumo das tarefas no estilo dos detalhes do lote (casca v12), no lugar da
  * grade de cadastro. Números do topo, um cartão por tarefa (toque abre os detalhes) e "Nova tarefa" no rodapé.
  *
- * D-PROD-396 (Fatia 3): abas Pendentes · Andamento (com as pausadas) · Concluídas (com as canceladas) · Todas, cada
+ * D-PROD-398 (Fatia 3): abas Pendentes · Andamento (com as pausadas) · Concluídas (com as canceladas) · Todas, cada
  * uma com o número; busca pelo título e pela descrição; "Minhas tarefas" / "Todas"; selo ATRASADA (com a hora do
  * prazo), prazo com hora, e o número de comentários e de anexos. A aba e o filtro escolhidos ficam guardados no
  * aparelho.

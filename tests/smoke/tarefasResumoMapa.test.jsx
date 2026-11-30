@@ -2,7 +2,7 @@
  * D-PROD-321 — Tarefas, parte 2: o resumo das tarefas em cartões (estilo dos detalhes do lote), no lugar da grade.
  *
  * RS-01 abertas: atrasadas primeiro, depois a prioridade e o prazo; números do topo; cartão com título, local,
- *       prazo, responsável, situação e o selo da prioridade (D-PROD-396: na aba Todas, abertas antes das encerradas;
+ *       prazo, responsável, situação e o selo da prioridade (D-PROD-398: na aba Todas, abertas antes das encerradas;
  *       a aba Pendentes é a primeira)
  * RS-02 aba Concluídas: as concluídas e as canceladas
  * RS-03 tocar numa tarefa abre os detalhes; "Nova tarefa" no rodapé

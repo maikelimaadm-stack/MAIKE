@@ -1,5 +1,5 @@
 /**
- * D-PROD-396 — regras da tarefa no aparelho, conferidas contra as do servidor (D-PROD-392).
+ * D-PROD-398 — regras da tarefa no aparelho, conferidas contra as do servidor (D-PROD-392).
  *
  * TR-01 a tabela de transições é a mesma do servidor (cada estado × cada ação)
  * TR-02 as ações de cada estado, na ordem do botão principal
@@ -35,7 +35,7 @@ import {
 } from '@/lib/tarefas/regrasDaTarefa';
 import { acessoATarefas, ehMinhaTarefa, podeAgirNaTarefa } from '@/lib/tarefas/permissoesDaTarefa';
 
-describe('D-PROD-396 — regras da tarefa iguais às do servidor', () => {
+describe('D-PROD-398 — regras da tarefa iguais às do servidor', () => {
   it('TR-01 a tabela de transições é a mesma do servidor', () => {
     expect(Object.values(STATUS_TAREFA)).toEqual([...ESTADOS_DO_SERVIDOR]);
     expect([...ACOES_TAREFA].sort()).toEqual(Object.keys(ACOES_DO_SERVIDOR).sort());

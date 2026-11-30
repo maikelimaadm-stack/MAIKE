@@ -39,7 +39,7 @@ export const HISTORICO_DEFAULT_ORDER = '-created_date';
 export const HISTORICO_DEFAULT_LIMIT = 500;
 
 /**
- * D-PROD-396: a lista já vem com as ações feitas no aparelho que ainda não chegaram ao servidor (Iniciar sem
+ * D-PROD-398: a lista já vem com as ações feitas no aparelho que ainda não chegaram ao servidor (Iniciar sem
  * internet → a tarefa aparece "Em Andamento" na hora), ver `comAcoesDoAparelho`. Vale para todas as telas que leem a
  * lista (mapa, painel de tarefas, gestão), com e sem internet.
  */
@@ -165,7 +165,7 @@ export const sincronizarReferenciasTarefa = async ({ entidade, data, oldData }) 
   );
 };
 
-// ── D-PROD-396: ações, comentários e anexos da tarefa (com e sem internet) ──────────────────────────
+// ── D-PROD-398: ações, comentários e anexos da tarefa (com e sem internet) ──────────────────────────
 
 /**
  * Consultas que as telas releem depois de uma ação ou comentário que CHEGOU ao servidor (estado 'enviado'). Quem

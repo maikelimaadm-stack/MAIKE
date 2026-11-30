@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * D-PROD-396 (Fatia 3, Frente B) — a tela da tarefa com as ações, os comentários e o áudio.
+ * D-PROD-398 (Fatia 3, Frente B) — a tela da tarefa com as ações, os comentários e o áudio.
  *
  *  TT-01 barra de ações por estado: botão grande (Iniciar / Concluir / Retomar / Reabrir), Pausar ao lado e
  *        "Cancelar tarefa" discreto; o "Registrar evento" antigo saiu (nada de `status` no PATCH)

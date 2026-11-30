@@ -1,7 +1,7 @@
 /**
  * D-PROD-320 — formulário da tarefa simplificado.
  *
- * TS-01 campos: Título, Setor (no lugar de "Fazenda"), Local/pasto, Tipo (opcional), Responsáveis (D-PROD-396), Prioridade,
+ * TS-01 campos: Título, Setor (no lugar de "Fazenda"), Local/pasto, Tipo (opcional), Responsáveis (D-PROD-398), Prioridade,
  *       Prazo, Descrição/observações; saíram Grupo, Solicitante, Status, Data do pedido, Data de conclusão e
  *       Observações internas
  * TS-02 só o título salva; sem tipo escolhido, o tipo não vai (o servidor usa "SEM TIPO")
@@ -102,7 +102,7 @@ describe('D-PROD-320 — formulário da tarefa simplificado', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     const [dados] = onSubmit.mock.calls[0];
     expect(dados.tipo_tarefa_id).toBe('t-agua');
-    // D-PROD-396: o status não muda pelo formulário (muda pelas ações da tela da tarefa) e nem vai na edição.
+    // D-PROD-398: o status não muda pelo formulário (muda pelas ações da tela da tarefa) e nem vai na edição.
     expect('status' in dados).toBe(false);
   });
 });

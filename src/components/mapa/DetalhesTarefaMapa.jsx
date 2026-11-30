@@ -44,10 +44,10 @@ import "@/styles/mk-dp-tarefa.css";
  *     Tipo base quando difere do tipo de tarefa, Coordenadas)
  *   › Descrição (descrição, Observações, Obs. conclusão)
  *   › Fotos (a galeria de hoje, só com foto)
- *   › Comentários (D-PROD-396: texto, foto e áudio — ComentariosTarefa)
+ *   › Comentários (D-PROD-398: texto, foto e áudio — ComentariosTarefa)
  *   › Últimos eventos (linha do tempo; "Ver histórico" abre o histórico completo)
  *   › rodapé: os botões do andamento (AcoesTarefa) e as pílulas Editar · Excluir.
- * D-PROD-396 (Fatia 3): o "Registrar evento" e o "Concluir" antigos (que
+ * D-PROD-398 (Fatia 3): o "Registrar evento" e o "Concluir" antigos (que
  * mandavam `status` no PATCH) saíram: o estado muda pelas ações (Iniciar,
  * Pausar, Retomar, Concluir, Reabrir, Cancelar), que funcionam sem internet, e o
  * recado solto virou comentário. Editar só para quem gerencia as tarefas e
@@ -67,7 +67,7 @@ const ULTIMOS_EVENTOS = 5;
 const CLASSE_DO_STATUS = {
   Pendente: "mk-dp-tarefa__status--pendente",
   "Em Andamento": "mk-dp-tarefa__status--andamento",
-  // D-PROD-396: parada espera como a pendente (âmbar).
+  // D-PROD-398: parada espera como a pendente (âmbar).
   Pausada: "mk-dp-tarefa__status--pendente",
   Concluída: "mk-dp-tarefa__status--concluida",
   Cancelada: "mk-dp-tarefa__status--cancelada",
@@ -108,7 +108,7 @@ const ESTILO_ATRASADA = Object.freeze({ background: "#fee2e2", color: COR_PRAZO_
 /** Atualiza o tempo trabalhado na tela a cada minuto (tarefa em andamento). */
 const UM_MINUTO = 60 * 1000;
 
-/** D-PROD-396: ações da tarefa ainda no celular (para o histórico mostrar "Aguardando envio"). */
+/** D-PROD-398: ações da tarefa ainda no celular (para o histórico mostrar "Aguardando envio"). */
 const CHAVE_ACOES_AGUARDANDO = "acoes-aguardando-tarefa";
 
 const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -177,7 +177,7 @@ function diasDosEventos(eventos) {
       titulo: item?.evento || "Evento",
       linhas: [
         { rotulo: "Detalhe", valor: item?.descricao || VAZIO },
-        // D-PROD-396: quem fez, e a ação que ainda está no celular.
+        // D-PROD-398: quem fez, e a ação que ainda está no celular.
         ...(autor ? [{ rotulo: "Por", valor: autor }] : []),
         ...(item?._aguardando ? [{ rotulo: "Situação", valor: situacaoNaFila(item) }] : []),
       ],
@@ -213,7 +213,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const [currentTarefa, setCurrentTarefa] = useState(tarefa);
   const diaDoAparelho = useDiaCivil(null);
   const podeExcluirEvento = usePodeExcluirEventoTarefa();
-  // D-PROD-396: quem gerencia, quem pode excluir e quem é responsável (as regras do servidor).
+  // D-PROD-398: quem gerencia, quem pode excluir e quem é responsável (as regras do servidor).
   const acesso = useAcessoATarefas();
   const [showEdit, setShowEdit] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
@@ -293,7 +293,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     staleTime: 60 * 1000
   });
 
-  // D-PROD-396: ações feitas sem internet, ainda no celular ("Aguardando envio" no histórico).
+  // D-PROD-398: ações feitas sem internet, ainda no celular ("Aguardando envio" no histórico).
   const { data: acoesNaFila = [] } = useQuery({
     queryKey: [CHAVE_ACOES_AGUARDANDO, currentTarefa.id],
     queryFn: async () => {
@@ -315,7 +315,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     return () => eventos.forEach((e) => window.removeEventListener(e, reler));
   }, [queryClient, currentTarefa.id]);
 
-  // D-PROD-396: em andamento, o tempo trabalhado anda na tela a cada minuto.
+  // D-PROD-398: em andamento, o tempo trabalhado anda na tela a cada minuto.
   const emAndamento = normalizarStatus(textoLimpo(currentTarefa.status)) === "Em Andamento";
   useEffect(() => {
     if (!emAndamento) return undefined;
@@ -399,7 +399,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   });
 
   /**
-   * D-PROD-396: depois de uma ação (Iniciar, Pausar…): a tela já mostra a tarefa como ficou (do servidor ou, sem
+   * D-PROD-398: depois de uma ação (Iniciar, Pausar…): a tela já mostra a tarefa como ficou (do servidor ou, sem
    * internet, a cópia do aparelho), as listas e o mapa releem, e o histórico também.
    * @param {any} nova @param {'enviado'|'aguardando'} _estado
    */
@@ -427,7 +427,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
 
   // ── O que a tela mostra (só apresentação; os dados são os mesmos de antes) ──
   const titulo = textoLimpo(currentTarefa.titulo);
-  // D-PROD-396: "Em andamento", "em_andamento"… viram a grafia oficial.
+  // D-PROD-398: "Em andamento", "em_andamento"… viram a grafia oficial.
   const status = textoLimpo(normalizarStatus(textoLimpo(currentTarefa.status)) || currentTarefa.status);
   const encerrada = status === "Concluída" || status === "Cancelada";
   const tipoDaTarefa = textoLimpo(currentTarefa.tipo_tarefa_nome) || textoLimpo(currentTarefa.tipo);
@@ -436,13 +436,13 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const local = textoLimpo(currentTarefa.area_nome) || textoLimpo(currentTarefa.lote_nome);
   const areaLocal = [local, textoLimpo(currentTarefa.setor_nome)].filter(Boolean).join(" · ") || VAZIO;
   const solicitante = textoLimpo(currentTarefa.solicitante) || textoLimpo(currentTarefa.responsavel_geral);
-  // D-PROD-396: mais de um responsável (os nomes); sem a lista nova, o responsável de antes.
+  // D-PROD-398: mais de um responsável (os nomes); sem a lista nova, o responsável de antes.
   const nomesResponsaveis = (Array.isArray(currentTarefa.responsaveis) ? currentTarefa.responsaveis : [])
     .map((r) => textoLimpo(r?.nome))
     .filter(Boolean);
   const responsavel = nomesResponsaveis.length ? nomesResponsaveis.join(", ") : textoLimpo(currentTarefa.responsavel);
   const solicitanteResponsavel = solicitante || responsavel ? `${solicitante || VAZIO} / ${responsavel || VAZIO}` : VAZIO;
-  // Vencido = o dia do prazo já passou (vencer hoje ainda não é atraso). D-PROD-396: com hora no prazo, no dia do
+  // Vencido = o dia do prazo já passou (vencer hoje ainda não é atraso). D-PROD-398: com hora no prazo, no dia do
   // prazo passa a valer a hora (`estaAtrasada`, no fuso da fazenda).
   const diaDoPrazo = diaDe(currentTarefa.data_prevista);
   const horaDoPrazo = /^\d{2}:\d{2}$/.test(textoLimpo(currentTarefa.hora_prevista)) ? textoLimpo(currentTarefa.hora_prevista) : "";
@@ -450,7 +450,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const prazoVencido =
     Boolean(diaDoPrazo) && !encerrada && (diaDoPrazo < diaDeHoje || (diaDoPrazo === diaDeHoje && Boolean(horaDoPrazo) && estaAtrasada({ ...currentTarefa, status }, agora)));
   const textoPrazo = diaDoPrazo && horaDoPrazo ? `${dataBR(currentTarefa.data_prevista)} às ${horaDoPrazo}` : dataBR(currentTarefa.data_prevista);
-  // D-PROD-396: tempo trabalhado (somado no servidor + o trecho aberto agora), depois que a tarefa começou.
+  // D-PROD-398: tempo trabalhado (somado no servidor + o trecho aberto agora), depois que a tarefa começou.
   const comecou = Boolean(currentTarefa.data_inicio) || Number(currentTarefa.trabalhado_segundos) > 0 || Boolean(currentTarefa.em_andamento_desde);
   const tempoTrabalhado = comecou ? formatarDuracao(tempoTrabalhadoSegundos(currentTarefa, agora)) : "";
   const coord = currentTarefa.coordenadas;
@@ -460,7 +460,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const obsConclusao = textoLimpo(currentTarefa.observacoes_conclusao);
   // Mesma conta da galeria (`fotos` + o legado `anexos_urls`): sem foto ela não desenha nada.
   const temFotos = [...(currentTarefa.fotos || []), ...(currentTarefa.anexos_urls || [])].filter(Boolean).length > 0;
-  // D-PROD-396: as ações ainda no celular entram no topo, com "Aguardando envio".
+  // D-PROD-398: as ações ainda no celular entram no topo, com "Aguardando envio".
   const aguardando = eventosAguardando(acoesNaFila, currentTarefa.id, acesso?.nomeUsuario || null);
   const ultimosDias = diasDosEventos([...aguardando, ...historico].slice(0, ULTIMOS_EVENTOS));
 
@@ -486,7 +486,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       setExcluindo(false);
     }
   };
-  // D-PROD-396: Editar só para quem gerencia; Excluir só para quem pode excluir (as regras do servidor).
+  // D-PROD-398: Editar só para quem gerencia; Excluir só para quem pode excluir (as regras do servidor).
   const pilulas = [
     acesso?.gerencia ? { chave: "editar", rotulo: "Editar", icone: SquarePen, onClick: () => setShowEdit(true), title: "Editar tarefa" } : null,
     acesso?.podeExcluir ? { chave: "excluir", rotulo: "Excluir", icone: Trash2, onClick: excluir, desabilitado: excluindo, title: "Excluir tarefa" } : null,

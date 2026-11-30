@@ -195,7 +195,7 @@ const donoDoCache = (cacheKey, empresaId) => {
 const SEM_MARCAS = (/** @type {any[]} */ itens) =>
   (Array.isArray(itens) ? itens : []).filter((i) => !String(i?.id ?? '').startsWith('aguardando:'));
 /** A tarefa entra no mapa: tem ponto e está aberta. @param {any} t */
-// D-PROD-396: a Pausada continua aberta (parou, mas não terminou).
+// D-PROD-398: a Pausada continua aberta (parou, mas não terminou).
 const tarefaAbertaNoMapa = (t) =>
   Boolean(t?.coordenadas) && (t.status === 'Pendente' || t.status === 'Em Andamento' || t.status === 'Pausada');
 
@@ -207,7 +207,7 @@ const tarefaAbertaNoMapa = (t) =>
  * @param {any[]} itens @param {string|null} empresaId
  */
 const comTarefasDaFila = async (itens, empresaId) =>
-  // D-PROD-396: depois da fila de cadastros, as AÇÕES feitas sem internet (Iniciar, Concluir…) mudam o estado já,
+  // D-PROD-398: depois da fila de cadastros, as AÇÕES feitas sem internet (Iniciar, Concluir…) mudam o estado já,
   // também na cópia de 60 s do mapa (a tarefa concluída sai do mapa na hora).
   (await comAcoesDoAparelho(await comFilaDaEntidade('LancamentoTarefa', itens, empresaId, { status: 'Pendente' }, () => true))).filter(
     tarefaAbertaNoMapa

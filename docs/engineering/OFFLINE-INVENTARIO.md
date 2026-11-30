@@ -3,7 +3,7 @@
 Situação em 2026-11-25, depois da D-PROD-311 (só o último da sequência). Atualizar
 a cada manejo ligado ao motor.
 
-> **D-PROD-397 (2026-11-30):** no app (APK novo, com os plugins), tudo o que aparece abaixo como "IndexedDB" fica no
+> **D-PROD-399 (2026-11-30):** no app (APK novo, com os plugins), tudo o que aparece abaixo como "IndexedDB" fica no
 > **SQLite** (fila do motor, fila antiga, cópias das listas, respostas guardadas), e fotos e áudios ficam como arquivos
 > na pasta do app. O site, os testes e o APK antigo seguem no IndexedDB. Ver `src/lib/armazenamento/`.
 

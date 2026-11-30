@@ -1,5 +1,5 @@
 /**
- * D-PROD-396 — regras da tarefa no aparelho (funções puras, sem React e sem rede).
+ * D-PROD-398 — regras da tarefa no aparelho (funções puras, sem React e sem rede).
  *
  * Espelho das regras do servidor (`backend/src/modules/lancamentosTarefa/tarefaRegras.js`, D-PROD-392):
  *  - os estados e as ações que mudam o estado (iniciar, pausar, retomar, concluir, reabrir, cancelar);

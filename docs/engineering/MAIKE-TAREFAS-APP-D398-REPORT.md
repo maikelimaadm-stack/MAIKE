@@ -1,6 +1,6 @@
-# Relatório — Tarefas no app: ações, comentários com áudio, lista e cadastro (D-PROD-396, FATIA 3 de 6)
+# Relatório — Tarefas no app: ações, comentários com áudio, lista e cadastro (D-PROD-398, FATIA 3 de 6)
 
-**Data:** 2026-11-30 · **Decisão:** [D-PROD-396](./DECISIONS.md) · **Missão:** tarefas no padrão do app de campo
+**Data:** 2026-11-30 · **Decisão:** [D-PROD-398](./DECISIONS.md) · **Missão:** tarefas no padrão do app de campo
 ([levantamento](./REF-APP-CAMPO-TAREFAS-OFFLINE.md), D-PROD-391; [servidor](./MAIKE-TAREFAS-SERVIDOR-D392-REPORT.md),
 D-PROD-392) · **Migration:** nenhuma · **APK:** precisa de APK novo (permissão do microfone)
 
@@ -70,11 +70,11 @@ pelo APK de teste dele.
 
 ## Testes
 - Novos:
-  - `tarefasRegrasD396` (7): regras iguais às do servidor;
-  - `tarefasAcoesOfflineD396` (11): com e sem internet, ordem, recusa, criação e edição na fila antiga, comentário
+  - `tarefasRegrasD398` (7): regras iguais às do servidor;
+  - `tarefasAcoesOfflineD398` (11): com e sem internet, ordem, recusa, criação e edição na fila antiga, comentário
     independente, sem aplicar duas vezes;
-  - `telaTarefaD396` (34);
-  - `listaTarefasD396` (14).
+  - `telaTarefaD398` (34);
+  - `listaTarefasD398` (14).
 - Ajustados, porque o comportamento mudou de propósito: `detalhesV12Tarefa`, `tarefasMapaPadrao`, `versaoNaTarefaD358`,
   `tarefasResumoMapa`, `tarefaFormularioSimples`, `tarefaJanelaUnica`, `tarefaFotoOfflineCaminhoTodo`.
 - Suíte smoke completa, lint e gates: ver o PR.

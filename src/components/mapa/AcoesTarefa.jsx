@@ -13,7 +13,7 @@ import { avisoDeFotosDemais, conferirFotoEscolhida, fotosCabemNaTarefa } from "@
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 
 /*
- * D-PROD-396 (Fatia 3) — os botões que mudam o estado da tarefa (no lugar do "Registrar evento"/"Concluir" antigos,
+ * D-PROD-398 (Fatia 3) — os botões que mudam o estado da tarefa (no lugar do "Registrar evento"/"Concluir" antigos,
  * que mandavam `status` no PATCH). Um botão grande para a ação principal (Iniciar, Retomar, Concluir, Reabrir), os
  * outros ao lado (Pausar) e o "Cancelar tarefa" discreto embaixo. Só aparece para quem pode agir na tarefa (quem
  * gerencia ou um dos responsáveis).

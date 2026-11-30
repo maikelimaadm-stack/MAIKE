@@ -6,11 +6,11 @@
  * ordem do v12 (cartão › Informações › Descrição › [Fotos] › Comentários ›
  * Últimos eventos). Os "Últimos eventos" buscam o histórico já na primeira
  * abertura (antes o `initialData: []` com `staleTime` não buscava).
- * D-PROD-396 (Fatia 3): o rodapé tem os botões do andamento (Concluir, Pausar,
+ * D-PROD-398 (Fatia 3): o rodapé tem os botões do andamento (Concluir, Pausar,
  * Cancelar tarefa…) e as pílulas Editar · Excluir; o "Registrar evento" e o
  * "Concluir" antigos (status no PATCH) saíram — o Concluir vai pela ação. As
  * permissões e a API das ações são dublês (contrato da outra frente); o detalhe
- * das ações está em telaTarefaD396.test.jsx.
+ * das ações está em telaTarefaD398.test.jsx.
  */
 import React from "react";
 import { readFileSync } from "node:fs";
@@ -36,7 +36,7 @@ vi.mock("@/services/tarefasMapaService", () => ({
   listarUsuarios: vi.fn(async () => []),
   listarPermissoes: vi.fn(async () => []),
 }));
-// D-PROD-396: quem gerencia (vê Editar e Excluir) e a API das ações/comentários (contrato da outra frente).
+// D-PROD-398: quem gerencia (vê Editar e Excluir) e a API das ações/comentários (contrato da outra frente).
 vi.mock("@/lib/tarefas/permissoesDaTarefa", () => ({
   useAcessoATarefas: () => acesso.atual,
   podeAgirNaTarefa: (_t, a) => Boolean(a?.gerencia),
@@ -240,7 +240,7 @@ describe("Detalhe da tarefa v12 no diálogo", () => {
       "Prazo",
       "Data de início",
       "Data de conclusão",
-      // D-PROD-396: depois que a tarefa começou.
+      // D-PROD-398: depois que a tarefa começou.
       "Tempo trabalhado",
       "Tipo base",
       "Coordenadas",
@@ -454,7 +454,7 @@ describe("Últimos eventos", () => {
   });
 });
 
-describe("Rodapé: andamento da tarefa · Editar · Excluir (D-PROD-396)", () => {
+describe("Rodapé: andamento da tarefa · Editar · Excluir (D-PROD-398)", () => {
   const andamento = () => screen.getByRole("group", { name: "Andamento da tarefa" });
   const botoesDoAndamento = () => within(andamento()).getAllByRole("button").map((b) => b.textContent);
 

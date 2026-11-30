@@ -98,6 +98,7 @@ describe("D-PROD-191 — o Formulário de Lote mostra o ícone da categoria, vin
     await esperaAnimal("macho-0-8", COR_MACHO);
   });
 
+  // Etapa 2: na entrada nova a categoria de manejo é escolhida na LINHA; a dica vai sob o campo da linha.
   it("novo lote: sem categoria escolhida, nada sob o campo; escolher e trocar a categoria troca o desenho", async () => {
     await renderLote({ initialData: null, isEditing: false });
     expect(dica()).toBeNull();

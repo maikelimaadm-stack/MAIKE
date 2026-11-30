@@ -11592,11 +11592,32 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Não muda:** a tabela, os filtros, a impressão e os dados (um cartão por produto e depósito).
 - **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão, ordem, títulos, subtotal, total, lista incompleta); `backend/tests/estoqueRelatorioAtual.test.mjs` (categoria e subcategoria no Saldo).
 
-## D-PROD-396 — Tarefas no app: botões de ação, comentários com áudio, lista por situação e vários responsáveis (FATIA 3 de 6)
+
+## D-PROD-396 — Rebanho por pasto × categoria, etapa 2 de 5: ENTRADA DE ANIMAIS sem nome de lote, várias categorias e compra completa
+
+**Data:** 2026-11-30 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA" (etapa 2) · **Migration:** `20261201100000_entrada_animais_linhas` (EXPAND: tabela nova `CADANIMAISLINHA` + 8 colunas anuláveis no `Lote`) · **Relatório:** [`REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md`](./REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-396 (a D-PROD-395 está reservada pela PR #484). O marcador passa a D-PROD-397.
+
+- **Só EXPAND nesta etapa.** O rename `Lote` → `CADANIMAIS`, a saída do `nome` e o preenchimento das linhas das entradas antigas vão para o CONTRACT da etapa 3, junto com o motor novo. Nenhuma entrada existente é reescrita.
+- **Leitura das entradas antigas:** uma entrada sem linhas é lida como **uma linha** feita das próprias colunas (`linhasDaEntrada`). Os números de hoje ficam iguais por construção.
+- **Várias categorias:** cabeçalho + linhas (até 30), uma posição por linha no mesmo evento ENTRADA, com a origem = a entrada. Mais de uma linha só com o ledger ativo (`ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER`, 409). A correção de entrada fica bloqueada para entrada com várias categorias.
+- **Sem nome de lote:** o `nome` deixa de ser digitado e recebe o **rótulo automático** "{Tipo} · {Fornecedor ou cidade/UF ou Nº} · dd/mm/aaaa".
+- **Compra:** preço em uma forma (cabeça, @, kg ou total), divisor da @ configurável (padrão 30), frete, comissão, outras despesas, pesos na origem e na chegada com quebra em kg e %, custos sem e com despesas. Conta pura `contasDaCompra`, espelhada no app com teste de paridade. Peso da conta = o da origem; sem ele, o da chegada. GTA vazio dá aviso, não bloqueia.
+- **Pagamento opcional → conta a pagar:** só em Compra e só se a empresa usa o financeiro (`PerfilFinanceiroEmpresa`).
+  - Criada pelos serviços da Central (`criarRascunhoNaTransacao` + `confirmarNaTransacao`) na mesma transação da entrada: PAGAR, SEM_PRODUTOS, AVISTA/PRAZO/PARCELADO, título ABERTO, natureza obrigatória, centavo de arredondamento na última parcela.
+  - Exige a permissão de Lançamentos Financeiros.
+  - Enquanto a conta vale na Central, a entrada **não é excluída** e **não muda** fornecedor, data, cabeças nem valores (`ENTRADA_COM_CONTA_A_PAGAR`, 409). Cancelada lá, libera. Reenviar os mesmos valores não trava.
+- **Correção de entrada:** os campos novos da compra vão no mesmo comando, e o total é recalculado com as cabeças corrigidas.
+- **Quarentena:** atalho que preenche o identificador QUARENTENA / Q.
+- **Tela:** "Entrada de animais" no menu e na tela (rota igual). Na Vista Resumo do pasto, as posições do mesmo grupo de entradas diferentes aparecem somadas. O mapa e o editor do mapa não mudaram.
+- **Sem internet:** fica para depois da etapa 5, como o proprietário decidiu (D-PROD-389).
+
+## D-PROD-398 — Tarefas no app: botões de ação, comentários com áudio, lista por situação e vários responsáveis (FATIA 3 de 6)
 
 **Data:** 2026-11-30 · **Origem:** missão "tarefas no padrão do app de campo" (D-PROD-391), parte 3; o proprietário: "vamos iniciar então" · **Migration:** nenhuma · **APK:** novo (permissão do microfone)
 
-> **Numeração:** nasceu D-PROD-394, que a `main` deu aos cartões do Saldo do estoque; depois a D-PROD-395 ficou reservada pela PR #484 (estoque). `node scripts/dev/proxima-decisao.mjs` indica D-PROD-396, que é esta. O marcador passa a D-PROD-397.
+> **Numeração:** nasceu D-PROD-394 (a `main` deu aos cartões do Saldo do estoque), passou a D-PROD-396 (a `main` deu à entrada de animais do rebanho, etapa 2); a D-PROD-397 está reservada pela PR #484 (estoque). Esta é a **D-PROD-398**.
 
 - **Tela da tarefa:** a situação muda só pelos botões de ação (Iniciar, Pausar, Retomar, Concluir, Reabrir, Cancelar), com as regras do servidor (D-PROD-392) conferidas também no aparelho. Os botões aparecem para quem gerencia ou é responsável. Concluir pede o que foi feito; Reabrir e Cancelar pedem o motivo; Pausar aceita o motivo. Saem o "Registrar evento" e o "Concluir" antigos, que mandavam o status no PATCH. A tela mostra o tempo trabalhado, os responsáveis, o prazo com hora e o selo ATRASADA.
 - **Comentários:** texto, foto e áudio gravado no microfone (até 3 min e 2 MB; 3 anexos por comentário). O histórico mostra o autor e as ações que esperam envio.
@@ -11604,18 +11625,18 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Sem internet:** dois tipos novos no motor, `tarefa.acao` (em ordem por tarefa) e `tarefa.comentario` (independente: um comentário recusado não trava os botões). A lista, a tela e o mapa mostram a situação nova na hora, sem aplicar a fila duas vezes. O motor ganha o gancho `esperar` por tipo: a ação espera a criação e a edição da tarefa ainda na fila antiga de cadastros.
 - **Android:** `RECORD_AUDIO` e `MODIFY_AUDIO_SETTINGS`; precisa de APK novo.
 - **Ordem de entrega:** o APK de teste usa o servidor de produção, então a parte 2 (PR #478) entra primeiro e esta parte vai para o APK de teste num PR próprio.
-- **Relatório:** [`MAIKE-TAREFAS-APP-D396-REPORT.md`](./MAIKE-TAREFAS-APP-D396-REPORT.md)
+- **Relatório:** [`MAIKE-TAREFAS-APP-D398-REPORT.md`](./MAIKE-TAREFAS-APP-D398-REPORT.md)
 
-## D-PROD-397 — SQLite no app, etapa 1: a base (fila, cópias, respostas e arquivos), sem perder nada
+## D-PROD-399 — SQLite no app, etapa 1: a base (fila, cópias, respostas e arquivos), sem perder nada
 
 **Data:** 2026-11-30 · **Origem:** o proprietário: "vamos mudar tudo para sqlite ok [...] faça na mesma pr ok porque dai farei testes"; para o site, "não preciso de nada offline" · **Migration do servidor:** nenhuma · **APK:** novo
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-397 (a D-PROD-395 está reservada pela PR #484 e a D-PROD-396 é a parte 3 das tarefas, nesta mesma PR #485). O marcador passa a D-PROD-398.
+> **Numeração:** nasceu D-PROD-397; a `main` deu a D-PROD-396 ao rebanho (etapa 2) e a PR #484 reservou a D-PROD-397, e a parte 3 das tarefas passou a D-PROD-398. Esta é a **D-PROD-399**. O marcador passa a D-PROD-400.
 
 - **Decisão:** no app, o armazenamento local passa do IndexedDB para o **SQLite** (`@capacitor-community/sqlite` 8.1.1), e fotos e áudios viram arquivos na pasta do app (`@capacitor/filesystem` 8.1.6). A troca fica por baixo das três portas (`IndexedDBManager`, `filaDeEnvio`, `respostasOffline`), sem mudar tela nem função exportada (`src/lib/armazenamento/`). Nesta etapa o esquema é genérico e versionado; as tabelas por entidade vêm na etapa 2, a partir de um catálogo declarativo de entidades.
 - **Sem perder nada:** a cópia do IndexedDB roda uma vez, antes de qualquer uso, com as mesmas chaves; é idempotente e retomável, e só no fim marca "feita". O IndexedDB fica como cópia de segurança. **Depois da cópia, o app nunca volta ao IndexedDB**: se o SQLite não abrir, tenta de novo e, se continuar sem abrir, a gravação no aparelho dá erro, para não reenviar em dobro nem gravar onde se perderia.
 - **Fora:** o site, os testes e o APK antigo (sem os plugins) continuam no IndexedDB. O "site só online" é um passo separado.
 - **Motor genérico e o futuro:** o motor (D-PROD-295) já é declarativo (`offline: true|false` por tipo). A etapa 2 leva os cadastros da fila antiga ao motor (código único) e cria o catálogo de entidades, que serve hoje e pode, no futuro, ser gerado por outra ferramenta. Construir uma plataforma low-code continua fora (D-PROD-03), até decisão do proprietário.
-- **Relatório:** [`MAIKE-SQLITE-ETAPA1-D397-REPORT.md`](./MAIKE-SQLITE-ETAPA1-D397-REPORT.md)
+- **Relatório:** [`MAIKE-SQLITE-ETAPA1-D399-REPORT.md`](./MAIKE-SQLITE-ETAPA1-D399-REPORT.md)
 
-<!-- Próxima decisão: D-PROD-398 -->
+<!-- Próxima decisão: D-PROD-400 -->

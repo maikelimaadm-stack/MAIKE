@@ -75,7 +75,7 @@ const inferirTipoBase = (tipoNome = "", grupoNome = "") => {
   return "Outro";
 };
 
-/** D-PROD-396: até quantos responsáveis a tarefa pode ter (o mesmo limite do servidor). */
+/** D-PROD-398: até quantos responsáveis a tarefa pode ter (o mesmo limite do servidor). */
 export const MAX_RESPONSAVEIS_TAREFA = 10;
 
 /**
@@ -244,7 +244,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
       data_conclusao: source.data_conclusao || "",
       setor_nome: source.setor_nome || "",
       prioridade: normalizeTaskPriority(source.prioridade || "M\u00e9dia"),
-      // D-PROD-396: o status saiu do formulário (muda pelas ações da tela da tarefa); a tarefa nova nasce Pendente.
+      // D-PROD-398: o status saiu do formulário (muda pelas ações da tela da tarefa); a tarefa nova nasce Pendente.
       // Hora do prazo (opcional, só com data) e vários responsáveis.
       hora_prevista: horaValida(source.hora_prevista),
       responsaveis: responsaveisDaTarefa(source),
@@ -391,7 +391,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     return getPermissionDisplayName(permissao?.data || permissao, usuario);
   };
 
-  /** D-PROD-396: escolhe mais um responsável (até 10). @param {string} usuarioId */
+  /** D-PROD-398: escolhe mais um responsável (até 10). @param {string} usuarioId */
   const adicionarResponsavel = (usuarioId) => {
     if (!usuarioId) return;
     if ((formData.responsaveis || []).length >= MAX_RESPONSAVEIS_TAREFA) {
@@ -433,7 +433,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     try {
       // Sem tipo escolhido: não manda o campo (o servidor usa "SEM TIPO"); na edição, o tipo gravado fica.
       const { tipo_tarefa_id: tipoEscolhido, _mandarResponsaveis: mandarResponsaveis, responsaveis: _lista, ...semTipo } = formData;
-      // D-PROD-396: vários responsáveis (`responsaveis_ids`); `responsavel_id`/`responsavel` = o primeiro, para quem
+      // D-PROD-398: vários responsáveis (`responsaveis_ids`); `responsavel_id`/`responsavel` = o primeiro, para quem
       // ainda lê só esses dois. A hora do prazo só vale com a data.
       const responsaveis = (formData.responsaveis || []).slice(0, MAX_RESPONSAVEIS_TAREFA).map((r) => ({ usuario_id: r.usuario_id, nome: nomeDoResponsavel(r) }));
       const novaTarefa = !formData.id;
@@ -491,7 +491,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           </B1Select>
         </FL>
 
-        {/* D-PROD-396: vários responsáveis — cada escolha entra como um nome com ✕ (abaixo); até 10. */}
+        {/* D-PROD-398: vários responsáveis — cada escolha entra como um nome com ✕ (abaixo); até 10. */}
         <FL label={formData.responsaveis?.length ? `Responsáveis (${formData.responsaveis.length})` : "Responsáveis"} dataField="responsavel_id">
           <B1Select value="" onChange={(e) => adicionarResponsavel(e.target.value)} disabled={(formData.responsaveis?.length || 0) >= MAX_RESPONSAVEIS_TAREFA} className={LL_CTL} aria-label="Adicionar responsável">{usuariosOrdenados.filter((item) => !(formData.responsaveis || []).some((r) => r.usuario_id === item.id)).map((item) => <option key={item.id} value={item.id}>{nomeDoUsuario(item).toUpperCase()}</option>)}
           </B1Select>
@@ -507,7 +507,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           <Input type="date" value={formData.data_prevista} onChange={(e) => { const valor = e.target.value; setFormData((prev) => ({ ...prev, data_prevista: valor, hora_prevista: valor ? prev.hora_prevista : "" })); }} className={LL_CTL} />
         </FL>
 
-        {/* D-PROD-396: a hora do prazo (opcional) só aparece com a data. */}
+        {/* D-PROD-398: a hora do prazo (opcional) só aparece com a data. */}
         {formData.data_prevista ?
           <FL label="Hora do prazo (opcional)" dataField="hora_prevista">
             <Input type="time" value={formData.hora_prevista || ""} onChange={(e) => setFormData((prev) => ({ ...prev, hora_prevista: horaValida(e.target.value) }))} className={LL_CTL} aria-label="Hora do prazo" />

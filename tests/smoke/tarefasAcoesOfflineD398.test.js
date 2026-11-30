@@ -1,5 +1,5 @@
 /**
- * D-PROD-396 — ações e comentários da tarefa pelo motor de sincronização, com e sem internet.
+ * D-PROD-398 — ações e comentários da tarefa pelo motor de sincronização, com e sem internet.
  *
  * Cadeia real `tarefasApi → motor → fila (IndexedDB em memória) → porta → nativeHttpClient`, com `fetch` substituído
  * por um servidor falso que segue as regras do servidor de verdade (transições, idempotência pelo operation_id).
@@ -152,7 +152,7 @@ afterEach(() => {
 const enviosDe = (srv, sufixo) => srv.chamadas.filter((c) => c.metodo === 'POST' && c.caminho.endsWith(sufixo));
 const daTarefa = (lista) => lista.find((t) => t.id === ID);
 
-describe('D-PROD-396 — ações da tarefa com e sem internet', () => {
+describe('D-PROD-398 — ações da tarefa com e sem internet', () => {
   it('AO-01 com internet vai direto e volta a tarefa do servidor', async () => {
     const srv = servidor([TAREFA]);
     vi.stubGlobal('fetch', srv.fetch);
