@@ -27,6 +27,14 @@ rollout pausado **D-PROD-41**)
 | Plano | [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) |
 | Próximas | etapa 2 (entrada de animais por categoria + compra); as 6 confirmações da seção 7 foram dadas |
 
+## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-SALDO: cartão no desenho do "Cartão 1", sem ações (D-PROD-394)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-394**: cartões do Saldo em três linhas (produto e quantidade; subcategoria · depósito e valor; custo médio), divididos por categoria principal com subtotal e total no topo, sem o ⚡ |
+| Banco | sem migration (tela e leitura do Saldo) |
+| Relatório | [`MAIKE-ESTOQUE-SALDO-CARTAO-D394-REPORT.md`](./MAIKE-ESTOQUE-SALDO-CARTAO-D394-REPORT.md) |
+
 ## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-MOVIMENTOS: produto pelo cadastro de hoje (D-PROD-390)
 
 | Item | Estado |

@@ -11520,4 +11520,19 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fora do alcance:** mensagens de commits antigos (a história do Git não é reescrita).
 - **Relatório:** [`SEM-REFERENCIAS-EXTERNAS-D393-REPORT.md`](./SEM-REFERENCIAS-EXTERNAS-D393-REPORT.md)
 
-<!-- Próxima decisão: D-PROD-394 -->
+## D-PROD-394 — Estoque: cartões do Saldo no desenho do "Cartão 1", por categoria e sem ações
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "preciso ajustar os cartões agora para ficar [...] do estilo do cartão 1 mas o modelo visual o nosso"; "tira aquelas ações dos cartões também" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-391; antes do merge, a `main` levou a D-PROD-393 (PR da regra R13) e passou a indicar `Próxima decisão: D-PROD-394`, que é esta. O marcador passa a D-PROD-395.
+
+- **Decisão:** no modo cartões da aba Saldo, cada cartão tem três linhas, no visual do Base1: produto e quantidade (em verde); subcategoria · depósito e valor; "Custo médio" e o custo. Saem o selo com as iniciais e os rótulos empilhados.
+  - **Divisão por categoria:** os cartões ficam em blocos da **categoria principal** (o pai no cadastro de Categorias; "Sem categoria" por último), com o título e o subtotal em cima de cada bloco. No topo, "Valor em estoque", com o número de itens e o total. A subcategoria vai na frente do depósito.
+  - **Lista incompleta:** com mais páginas por carregar, os títulos aparecem sem valores e o total não aparece.
+  - **Servidor:** `GET /estoque/saldo` passa a trazer `categoria` (principal) e `subcategoria` em cada linha, pela mesma regra do relatório impresso.
+  - **Base1:** `Base1Cards` ganha o opt-in `separador` (faixa de grupo antes do card), exposto na grade como `cardsSeparador`.
+  - **Sem ações no cartão:** o ⚡ sai dos cartões. O toque duplo continua abrindo os Movimentos do produto naquele depósito. "Ver lotes e validade" fica na tabela.
+  - **Não muda:** a tabela, os filtros, a impressão e os dados (um cartão por produto e depósito).
+- **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão, ordem, títulos, subtotal, total, lista incompleta); `backend/tests/estoqueRelatorioAtual.test.mjs` (categoria e subcategoria no Saldo).
+
+<!-- Próxima decisão: D-PROD-395 -->

@@ -81,6 +81,31 @@ const exigirPeriodo = (de, ate) => {
  * @param {any} contexto
  * @param {{ empresa_id?: string, produto_id?: string, local_estoque_id?: string, q?: string, somente_com_saldo?: boolean|string, limit?: number|string, cursor?: string }} query
  */
+const SEM_CATEGORIA = 'Sem categoria';
+
+/**
+ * Categoria do produto → categoria PRINCIPAL (o pai no cadastro de Categorias), só para as que têm pai. Nome repetido
+ * no cadastro: vale o primeiro que tem pai.
+ * @param {any} tx @param {string} cli @param {any[]} linhas linhas com `categoria` @returns {Promise<Map<string, string>>}
+ */
+const paisDasCategorias = async (tx, cli, linhas) => {
+  const nomes = [...new Set(linhas.map((r) => (typeof r.categoria === 'string' ? r.categoria.trim() : '')).filter(Boolean))];
+  const cats = nomes.length
+    ? await tx.categoria.findMany({ where: { cliente_id: cli, nome: { in: nomes } }, select: { nome: true, pai: { select: { nome: true } } }, orderBy: { id: 'asc' } })
+    : [];
+  /** @type {Map<string, string>} */
+  const paiDe = new Map();
+  for (const c of cats) if (c.pai?.nome && !paiDe.has(c.nome)) paiDe.set(c.nome, c.pai.nome);
+  return paiDe;
+};
+
+/** A principal e a subcategoria de um produto. @param {unknown} categoria @param {Map<string, string>} paiDe */
+const principalESub = (categoria, paiDe) => {
+  const propria = typeof categoria === 'string' && categoria.trim() ? categoria.trim() : '';
+  const pai = propria ? paiDe.get(propria) : undefined;
+  return { categoria: pai ?? (propria || SEM_CATEGORIA), subcategoria: pai ? propria : null };
+};
+
 export const saldo = async (contexto, query = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
@@ -119,16 +144,17 @@ export const saldo = async (contexto, query = {}) => {
       JOIN "LocalEstoque" l ON l.cliente_id = ${cli} AND l.id = g.local_id
      WHERE TRUE ${busca}`;
 
-  const [contagem, linhas] = await emTransacao(LEITURA, async (tx) => {
+  const [contagem, linhas, paiDe] = await emTransacao(LEITURA, async (tx) => {
     const c = await tx.$queryRaw(Prisma.sql`SELECT COUNT(*)::int AS total ${juncao}`);
     const l = await tx.$queryRaw(Prisma.sql`
       SELECT g.produto_id, g.local_id, g.quantidade, g.valor, g.camadas,
-             p.nome_produto, p.codigo_interno, p.unidade_principal_estoque, p.controla_lote, p.controla_validade, l.nome AS local_nome
+             p.nome_produto, p.codigo_interno, p.categoria, p.unidade_principal_estoque, p.controla_lote, p.controla_validade, l.nome AS local_nome
         ${juncao}
         ${posicao ? Prisma.sql`AND (p.nome_produto, l.nome, g.produto_id, g.local_id) > (${posicao[0]}, ${posicao[1]}, ${posicao[2]}, ${posicao[3]})` : Prisma.empty}
        ORDER BY p.nome_produto, l.nome, g.produto_id, g.local_id
        LIMIT ${limite + 1}`);
-    return [c, l];
+    // D-PROD-394: a categoria principal e a subcategoria, para os cartões agrupados.
+    return [c, l, await paisDasCategorias(tx, cli, /** @type {any[]} */ (l))];
   });
 
   const total = Number(/** @type {any[]} */ (contagem)[0]?.total ?? 0);
@@ -145,6 +171,7 @@ export const saldo = async (contexto, query = {}) => {
         produto_id: r.produto_id,
         produto_nome: r.nome_produto,
         produto_codigo: r.codigo_interno ?? null,
+        ...principalESub(r.categoria, paiDe),
         local_estoque_id: r.local_id,
         local_estoque_nome: r.local_nome,
         unidade: unidadeDeEstoque(r.unidade_principal_estoque),
@@ -168,8 +195,6 @@ export const saldo = async (contexto, query = {}) => {
 
 /** Teto de produtos do relatório: acima disso o servidor recusa (422) em vez de cortar a lista em silêncio. */
 export const LIMITE_RELATORIO_PRODUTOS = 5000;
-const SEM_CATEGORIA = 'Sem categoria';
-
 /**
  * D-PROD-386 / D-PROD-388 — relatório "Estoque atual", impresso pelo "Imprimir" da aba Saldo COM OS FILTROS DA TABELA
  * (depósito, com/sem saldo e a busca). Cada produto (somando os depósitos do filtro) numa seção da sua CATEGORIA
@@ -189,7 +214,7 @@ export const relatorioEstoqueAtual = async (contexto, query = {}) => {
   const q = buscaLiteral(query.q);
   const localId = query.local_estoque_id || null;
 
-  const [empresa, linhas, deposito, cadastro] = await emTransacao(LEITURA, async (tx) => {
+  const [empresa, linhas, deposito, paiDe] = await emTransacao(LEITURA, async (tx) => {
     const e = await tx.empresa.findFirst({
       where: { cliente_id: cli, id: empresaId },
       select: { nome: true, apelido: true, endereco: true, cidade: true, estado: true, logotipo_url: true },
@@ -208,35 +233,24 @@ export const relatorioEstoqueAtual = async (contexto, query = {}) => {
        ORDER BY p.nome_produto, c.produto_id
        LIMIT ${LIMITE_RELATORIO_PRODUTOS + 1}`));
     const d = localId ? await tx.localEstoque.findFirst({ where: { cliente_id: cli, id: localId }, select: { nome: true } }) : null;
-    const nomes = [...new Set(l.map((r) => (typeof r.categoria === 'string' ? r.categoria.trim() : '')).filter(Boolean))];
-    const cats = nomes.length
-      ? await tx.categoria.findMany({ where: { cliente_id: cli, nome: { in: nomes } }, select: { nome: true, pai: { select: { nome: true } } }, orderBy: { id: 'asc' } })
-      : [];
-    return [e, l, d, cats];
+    return [e, l, d, await paisDasCategorias(tx, cli, l)];
   });
   const brutas = linhas;
   if (brutas.length > LIMITE_RELATORIO_PRODUTOS) {
     throw invalido(`o relatório passa de ${LIMITE_RELATORIO_PRODUTOS} produtos`, { field: 'empresa_id', reason: 'relatorio_grande_demais' });
   }
-  // Categoria do produto → principal (o pai, quando há). Nome repetido no cadastro: vale o que tem pai.
-  /** @type {Map<string, string>} */
-  const paiDe = new Map();
-  for (const c of cadastro) if (c.pai?.nome && !paiDe.has(c.nome)) paiDe.set(c.nome, c.pai.nome);
-
   /** @type {Map<string, { categoria: string, itens: any[], valor: any }>} */
   const grupos = new Map();
   let total = dec(0);
   for (const r of brutas) {
     const quantidade = dec(r.quantidade ?? 0);
     const valor = dec(r.valor ?? 0);
-    const propria = typeof r.categoria === 'string' && r.categoria.trim() ? r.categoria.trim() : '';
-    const pai = propria ? paiDe.get(propria) : undefined;
-    const categoria = pai ?? (propria || SEM_CATEGORIA);
+    const { categoria, subcategoria } = principalESub(r.categoria, paiDe);
     if (!grupos.has(categoria)) grupos.set(categoria, { categoria, itens: [], valor: dec(0) });
     const g = /** @type {{ categoria: string, itens: any[], valor: any }} */ (grupos.get(categoria));
     g.itens.push({
       produto_id: r.produto_id,
-      subcategoria: pai ? propria : null,
+      subcategoria,
       codigo: r.numero_produto ?? r.codigo_interno ?? null,
       nome: r.nome_produto,
       unidade: unidadeDeEstoque(r.unidade_principal_estoque),
