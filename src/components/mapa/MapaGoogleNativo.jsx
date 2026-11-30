@@ -71,6 +71,7 @@ function abrirJanelaParaOMapa(el) {
  *   empresaId?: string | null,
  *   ativo?: boolean,
  *   onClickArea?: (area: any) => void,
+ *   onTocarMapa?: null | ((lugar: { lat: number, lng: number }) => void),
  *   onFalha?: (erro: unknown) => void,
  *   onMapa?: (mapa: any) => void,
  *   linhas?: any[],
@@ -163,7 +164,11 @@ export function precisaEndireitar(e) {
   return Math.min(giro, 360 - giro) > 0.5 || Math.abs(Number(e?.tilt) || 0) > 0.5;
 }
 
-export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao, desenho = null, onTocarDesenho = null, cameraAoVivo = false }) {
+export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao, desenho = null, onTocarDesenho = null, cameraAoVivo = false, onTocarMapa = null }) {
+  // D-PROD-386: com `onTocarMapa` (marcando o ponto da tarefa), todo toque no mapa vai para ele com o lugar do dedo
+  // (ou do ícone tocado), e nada abre detalhe
+  const tocarMapaRef = useRef(onTocarMapa);
+  tocarMapaRef.current = onTocarMapa;
   const elRef = useRef(/** @type {HTMLElement | null} */ (null));
   const mapaRef = useRef(/** @type {GoogleMap | null} */ (null));
   const idsRef = useRef(/** @type {string[]} */ ([]));
@@ -358,6 +363,10 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
             await mapa.setOnMarkerClickListener((/** @type {any} */ e) => {
               const m = nativos.marcadorDoToque(e?.markerId);
               if (!m) return;
+              if (tocarMapaRef.current) {
+                if (Number.isFinite(m.lat) && Number.isFinite(m.lng)) tocarMapaRef.current({ lat: m.lat, lng: m.lng });
+                return;
+              }
               if (m.onClick) {
                 m.onClick();
                 return;
@@ -378,6 +387,10 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
             if (area) cliqueRef.current?.(area);
           };
           await mapa.setOnMapClickListener((/** @type {any} */ e) => {
+            if (tocarMapaRef.current) {
+              if (Number.isFinite(e?.latitude) && Number.isFinite(e?.longitude)) tocarMapaRef.current({ lat: e.latitude, lng: e.longitude });
+              return;
+            }
             if (!camadaNativa) {
               tocarSemCamadaNativa(e);
               return;
@@ -387,6 +400,11 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
               if (m?.onClick) m.onClick();
               else tocarSemCamadaNativa(e);
             });
+          });
+        } else if (typeof mapa.setOnMapClickListener === "function") {
+          // site: o toque fora de pasto e de linha só serve para marcar o ponto da tarefa
+          await mapa.setOnMapClickListener((/** @type {any} */ e) => {
+            if (tocarMapaRef.current && Number.isFinite(e?.latitude)) tocarMapaRef.current({ lat: e.latitude, lng: e.longitude });
           });
         }
         const alvoDosMarcadores = camadaNativa || nativos || camada;
@@ -427,12 +445,20 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
             : mapa
         );
         await mapa.setOnPolygonClickListener((e) => {
+          if (tocarMapaRef.current) {
+            if (Number.isFinite(e?.latitude)) tocarMapaRef.current({ lat: e.latitude, lng: e.longitude });
+            return;
+          }
           const area = areasPorIdRef.current.get(String(e?.tag));
           if (area) cliqueRef.current?.(area);
         });
         // D-PROD-375: o toque na linha mostra o nome e o tipo dela
         if (typeof mapa.setOnPolylineClickListener === "function") {
           await mapa.setOnPolylineClickListener((/** @type {any} */ e) => {
+            if (tocarMapaRef.current) {
+              if (Number.isFinite(e?.latitude)) tocarMapaRef.current({ lat: e.latitude, lng: e.longitude });
+              return;
+            }
             const linha = linhasPorIdRef.current.get(String(e?.tag));
             if (linha) linhaRef.current?.(linha);
           });

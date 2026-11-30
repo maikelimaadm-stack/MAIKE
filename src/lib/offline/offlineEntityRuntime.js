@@ -606,6 +606,10 @@ export const registroJaNaoExiste = (erro) => {
  *        MESMO id (sem duplicar) em vez de voltar erro para a tela.
  * @param {"fila"|"erro"} [p.edicaoSemResposta] D-PROD-342: a edição feita com internet que fica sem
  *        resposta vai para a fila ("fila", padrão) ou volta como erro para quem chamou ("erro").
+ * @param {string | null} [p.campoDoEvento] D-PROD-386: o campo que leva um evento do histórico junto da gravação (nas
+ *        tarefas, `historico_evento`). Uma edição com evento nunca é somada a outra que já leva um evento na fila: cada
+ *        uma vai como item próprio e vira o seu registro no histórico (antes, Criação → Mudança de Local → Conclusão
+ *        feitos sem internet chegavam ao servidor como um evento só, o último).
  * @param {OfflineEntityStorage} [p.storage]
  * @returns {object} objeto com as mesmas chaves de `operations`
  */
@@ -623,8 +627,11 @@ export const createOfflineEntityAdapter = ({
   // entidades que o motor de sincronização grava em passos (o fechamento do período do cocho: o motor tenta o
   // lançamento inteiro de novo; na fila antiga ele iria fora de ordem, depois de um cancelamento, por exemplo).
   edicaoSemResposta = "fila",
+  campoDoEvento = null,
   storage,
 }) => {
+  /** as duas gravações levam um evento do histórico: não podem virar uma só */
+  const doisEventos = (/** @type {any} */ a, /** @type {any} */ b) => Boolean(campoDoEvento && a?.[campoDoEvento] && b?.[campoDoEvento]);
   if (typeof entityName !== "string" || !entityName) {
     throw new Error("offline: entityName precisa ser uma string literal não vazia");
   }
@@ -844,9 +851,12 @@ export const createOfflineEntityAdapter = ({
       let antesDaEdicao = null;
       const proximos = await atualizarCache(porta, entityName, empresaId, (items) => {
         antesDaEdicao = items.find((item) => item.id === recordId) ?? null;
-        const existente = items.find((item) => item.id === recordId) || { id: recordId, empresa_id: empresaId };
+        // D-PROD-386: o registro que não está na cópia desta fazenda não entra nela só com o que mudou (antes entrava
+        // um registro "em branco", sem título nem status, que aparecia assim na lista e nos detalhes). A edição vai
+        // para a fila do mesmo jeito; a tela soma o que voltou ao que ela já tem.
+        if (!antesDaEdicao) return items;
         const atualizado = {
-          ...existente,
+          ...antesDaEdicao,
           ...dados,
           id: recordId,
           updated_date: new Date().toISOString(),
@@ -855,7 +865,13 @@ export const createOfflineEntityAdapter = ({
         return [atualizado, ...items.filter((item) => item.id !== recordId)];
       }, tenantId);
 
-      const registro = proximos.find((item) => item.id === recordId);
+      const registro = proximos.find((item) => item.id === recordId) ?? {
+        id: recordId,
+        empresa_id: empresaId,
+        ...dados,
+        updated_date: new Date().toISOString(),
+        _isOffline: true,
+      };
       try {
         const fila = await porta.listarFila();
         // Coalescer só pode acontecer dentro do mesmo dono: juntar a edição do
@@ -876,14 +892,16 @@ export const createOfflineEntityAdapter = ({
           );
           // D-PROD-342: a criação que já foi tentada sem resposta pode estar gravada no servidor, que devolve o que
           // tem ao receber o mesmo id de novo — a edição somada a ela se perderia. Vai como item próprio, depois.
-          if (criacaoPendente && !criacaoPendente.ja_tentado && !estaSendoEnviado(criacaoPendente)) {
-            await porta.atualizarNaFila(criacaoPendente.id, { data: registro });
+          if (criacaoPendente && !criacaoPendente.ja_tentado && !estaSendoEnviado(criacaoPendente) && !doisEventos(dados, criacaoPendente.data)) {
+            // D-PROD-386: a criação da fila mais o que mudou (o registro da cópia pode não existir aqui)
+            await porta.atualizarNaFila(criacaoPendente.id, { data: { ...criacaoPendente.data, ...dados, id: recordId } });
             emitirMudancaDeFila();
             return registro;
           }
           if (criacaoPendente) {
             // D-PROD-335: a criação está indo ao servidor agora: a edição vai como item próprio, logo depois
             // (a passada seguinte a envia; a criação, ao terminar, passa o id do servidor para ela).
+            // D-PROD-386: o mesmo quando as duas levam um evento do histórico (cada evento é um registro).
             await enfileirar(porta, {
               entity_name: entityName,
               empresa_id: empresaId,
@@ -924,7 +942,8 @@ export const createOfflineEntityAdapter = ({
           });
           emitirMudancaDeFila();
           syncOfflineEntityQueue().catch(() => undefined);
-        } else if (atualizacaoPendente?.ja_tentado) {
+        } else if (atualizacaoPendente?.ja_tentado || (atualizacaoPendente && doisEventos(dados, atualizacaoPendente.data))) {
+          // D-PROD-386: as duas edições levam um evento do histórico: somadas, o evento da primeira sumiria.
           // D-PROD-342: a edição na fila já foi ao servidor sem resposta (pode já estar lá, mudando a versão). Juntar a
           // correção nela faria a repetição levar a versão velha com valores NOVOS: conflito com ela mesma, sem saída.
           // A correção vai como item próprio, depois dela, sem versão (é a continuação da mesma pessoa).
@@ -1594,7 +1613,7 @@ const portaDaFilaDe = (nome) => CATALOGO.get(nome) ?? { storage: [...CATALOGO.va
  *    só excluir.
  * @returns {Promise<Array<{ id: number|string, entidade: string, operacao: string, registroId: string|null,
  *   situacao: 'aguardando'|'recusado'|'retido', motivo: string|null, criado_em: string|null, tentativas: number,
- *   ultimaTentativaEm: string|null, dados: Record<string, unknown>|null }>>}
+ *   ultimaTentativaEm: string|null, dados: Record<string, unknown>|null, empresaId: string|null }>>}
  */
 export const listarItensDaFilaDeEntidades = async () =>
   (await filaDaSessao())

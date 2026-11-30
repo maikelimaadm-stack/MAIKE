@@ -11402,4 +11402,23 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **App:** APK oficial **1.0.10** (código 11, `nativoMinimo` 5: o pacote novo roda no APK anterior).
 - **Testes:** `editorNoMapaD385.test.jsx` (E1–E10), `mapaControlesV13`, `mapaFocoBarraV12` (BARRA-9 a 11), `mapaPreferenciasIntegrada` (localização liga/desliga e centralizar).
 
-<!-- Próxima decisão: D-PROD-386 -->
+## D-PROD-386 — Tarefas sem internet: o ponto marcado no mapa, as fotos, o histórico e a fila revistos
+
+**Data:** 2026-11-30 · **Origem:** o proprietário, usando o app sem internet: "não altera ponto, não salva com imagem, não mostra histórico"; pediu a revisão de tudo, comparando com o jeito de trabalhar offline do app de referência (só a lógica).
+
+- **Referência estudada (só a lógica):** grava primeiro no celular e a tela lê do celular; id gerado no aparelho; cada comentário/evento é um registro próprio, mostrado na hora; foto com miniatura e arquivo guardado à parte, que sobe depois do registro e só sai do celular com a resposta; envio disparado por vários sinais (gravação, volta da rede, volta do app, de tempos em tempos); quantidade esperando à vista. O MAIKE já tinha a maior parte disso (D-PROD-296 a 343); os defeitos estavam nos pontos abaixo.
+- **Ponto da tarefa no mapa:**
+  - no mapa do Google o toque não levava o lugar: a tarefa ficava com o ponto antigo (só o pasto mudava) e o toque fora de pasto não fazia nada. Agora todo toque, marcando o ponto, vai com o lugar do dedo (`onTocarMapa`; no site também o pasto, a linha e o mapa vazio; no app o marcador tocado);
+  - no mapa do site (MapLibre) o toque em cima de um ícone era ignorado; marcando o ponto, agora vale o lugar do dedo em qualquer toque, e o ícone tocado não abre o detalhe dele.
+- **Rascunho da tarefa:** "Marcar/Alterar ponto no mapa" perdia as fotos novas escolhidas antes (sem aviso) e, na volta, o "antes" era o rascunho com o ponto novo: o histórico dizia "Edição" e não ia a versão (D-PROD-358). O rascunho agora leva as fotos novas e a tarefa original (`_original`).
+- **Histórico:**
+  - cada edição com evento feita sem internet vai como item próprio na fila (opção `campoDoEvento` do adaptador): antes Criação → Mudança de Local → Conclusão chegavam ao servidor como um evento só;
+  - os eventos que esperam envio aparecem nos detalhes e no histórico, com o selo "Aguardando envio" (`eventosDeTarefaNaFila`);
+  - depois de gravar, o histórico é relido do servidor na hora (com internet); o histórico entra na sincronização leve do dia a dia.
+- **Fotos:** sessão vencida também guarda a foto (antes a tarefa inteira dava erro); fotos guardadas sozinhas disparam o envio de minuto em minuto (`registrarEsperaExtra`); excluir a tarefa apaga as fotos guardadas dela; tarefa com exclusão na fila não recebe fotos.
+- **Fila:** a edição de um registro que não está na cópia do celular não grava ali um registro "em branco"; a edição somada a uma criação pendente soma aos dados da criação.
+- **Avisos:** "Alteração/Evento salvo no aparelho" quando ficou para depois; falha ao registrar evento avisa (antes nada).
+- **Testes:** `tarefasOfflineD386.test.js` (TO-01 a TO-06); `detalhesV12Tarefa` (histórico relido do servidor); `fotosEmPartesD357` (mocks).
+- **Fica para depois:** fotos presas atrás de uma edição recusada (esperam a pessoa decidir na Sincronização); histórico por tarefa no servidor (hoje os 500 mais novos do cliente).
+
+<!-- Próxima decisão: D-PROD-387 -->

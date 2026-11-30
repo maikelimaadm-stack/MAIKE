@@ -130,6 +130,8 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
               <>
                 <SeloHistorico tom="data">{formatDateBR(quando)}</SeloHistorico>
                 {item.status ? <SeloHistorico>{item.status}</SeloHistorico> : null}
+                {/* D-PROD-386: feito sem internet, ainda no celular */}
+                {item._isOffline ? <SeloHistorico>Aguardando envio</SeloHistorico> : null}
               </>
             }
             titulo={tarefaTitulo}
@@ -139,8 +141,8 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
                   destrutiva
                   // Fora da heurística de texto do Layout: a regra é a do servidor (D-PROD-266).
                   data-permissao-explicita=""
-                  disabled={index !== 0 || !online || deletingId != null}
-                  title={!online ? SEM_CONEXAO : index !== 0 ? SO_O_ULTIMO : undefined}
+                  disabled={index !== 0 || !online || deletingId != null || Boolean(item._isOffline)}
+                  title={item._isOffline ? "Este evento ainda está no celular, esperando internet." : !online ? SEM_CONEXAO : index !== 0 ? SO_O_ULTIMO : undefined}
                   onClick={() => handleDelete(item, index)}
                 >
                   Excluir

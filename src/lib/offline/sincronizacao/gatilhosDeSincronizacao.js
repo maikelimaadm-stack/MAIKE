@@ -47,6 +47,17 @@ export const registrarPassadaExtra = (fn) => {
   PASSADAS_EXTRAS.add(fn);
 };
 
+/**
+ * D-PROD-386: o que mais espera a internet fora das filas (ex.: as fotos de tarefa guardadas no celular). Sem isso, a
+ * foto que sobrou sozinha só subia ao abrir o app de novo. Nunca derruba a conta.
+ * @type {Set<() => Promise<boolean>>}
+ */
+const ESPERAS_EXTRAS = new Set();
+/** @param {() => Promise<boolean>} fn */
+export const registrarEsperaExtra = (fn) => {
+  ESPERAS_EXTRAS.add(fn);
+};
+
 let iniciado = false;
 /** @type {Promise<void>|null} */
 let emCurso = null;
@@ -139,7 +150,11 @@ export const sincronizarTudo = (opcoes = {}) => {
 const temAlgoEsperando = async () => {
   try {
     const r = await resumoDaFila();
-    return r.aguardando > 0 || (await contarPendenciasDaFilaDeEntidades()) > 0;
+    if (r.aguardando > 0 || (await contarPendenciasDaFilaDeEntidades()) > 0) return true;
+    for (const espera of ESPERAS_EXTRAS) {
+      if (await espera().catch(() => false)) return true;
+    }
+    return false;
   } catch {
     return false;
   }

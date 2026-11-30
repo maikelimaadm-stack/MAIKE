@@ -151,6 +151,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [formularioTarefa, setFormularioTarefa] = useState(/** @type {{ tarefa: any | null, voltarParaLista: boolean } | null} */ (null));
   const [animTelaTarefa, setAnimTelaTarefa] = useState(/** @type {"empurrar" | "voltar" | null} */ (null));
   const [selecionandoLocalTarefa, setSelecionandoLocalTarefa] = useState(false);
+  /** D-PROD-386: a marcação do ponto da tarefa, lida na hora do toque (os ouvintes do mapa não esperam o React) */
+  const selecionandoRef = useRef(false);
   const [rascunhoTarefa, setRascunhoTarefa] = useState(null);
   const [showInsights, setShowInsights] = useState(false);
   const [showFiltros, setShowFiltros] = useState(false);
@@ -1086,6 +1088,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   }, [podeUsarTarefasMapa, buscandoPosicaoTarefa, abrirLancamentoTarefa]);
 
   const handleSelectTaskLocation = useCallback((coords, area) => {
+    if (!selecionandoRef.current) return;
+    selecionandoRef.current = false;
     setSelecionandoLocalTarefa(false);
     const draft = rascunhoTarefa || {};
     setRascunhoTarefa(null);
@@ -1095,6 +1099,33 @@ export default function MapaGeral({ ativo = true } = {}) {
       area_nome: area?.nome || ""
     });
   }, [rascunhoTarefa, abrirLancamentoTarefa]);
+  const selecionarLocalRef = useRef(handleSelectTaskLocation);
+  selecionarLocalRef.current = handleSelectTaskLocation;
+  /**
+   * D-PROD-386: marcando o ponto da tarefa, o toque em cima de um ícone (lote, cocho, ponto, tarefa) também marca o
+   * ponto ali, e não abre o detalhe dele. No MapLibre quem marca é o clique do mapa (com o lugar exato do dedo); no mapa
+   * do Google do site, o lugar do ícone. Devolve true quando o toque foi para a marcação.
+   * @param {{ lat?: number, lng?: number } | null} [lugar]
+   */
+  const marcarPeloIcone = useCallback((lugar) => {
+    if (!selecionandoRef.current) return false;
+    if (!mapaGoogle) return true;
+    const lat = Number(lugar?.lat);
+    const lng = Number(lugar?.lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      const coords = { lat, lng };
+      selecionarLocalRef.current(coords, detectarAreaPorCoordenada(coords));
+    }
+    return true;
+  }, [mapaGoogle, detectarAreaPorCoordenada]);
+  /** @param {any} area @returns {{ lat: number, lng: number } | null} o meio do contorno do pasto */
+  const meioDaArea = (area) => {
+    const v = parseVertices(area?.coordenadas?.coords);
+    if (!v.length) return null;
+    return { lat: v.reduce((t, q) => t + q.lat, 0) / v.length, lng: v.reduce((t, q) => t + q.lng, 0) / v.length };
+  };
+  /** @param {any} c @returns {{ lat: number, lng: number } | null} */
+  const lugarDe = (c) => (c && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng)) ? { lat: Number(c.lat), lng: Number(c.lng) } : null);
 
   const editorAbertoRef = useRef(false);
   editorAbertoRef.current = editorAberto;
@@ -1106,6 +1137,12 @@ export default function MapaGeral({ ativo = true } = {}) {
     // D-PROD-385: no editor do mapa, o toque no pasto abre as ações dele (editar forma, detalhes, excluir)
     if (editorAbertoRef.current) {
       setItemNoEditor({ tipo: 'area', item: area });
+      return;
+    }
+    // D-PROD-386: marcando o ponto da tarefa, quem marca é o toque no mapa, com o lugar do dedo: no MapLibre o clique
+    // do mapa; no mapa do Google, o toque já chega com o lugar (onTocarMapa). Sem lugar, nunca o ponto antigo.
+    if (selecionandoRef.current) {
+      if (mapaGoogle && coords && Number.isFinite(Number(coords.lat))) selecionarLocalRef.current(coords, area);
       return;
     }
     const acao = acaoDoCliqueNaArea({
@@ -1122,7 +1159,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
     setSelectedArea(area);
     setShowDetalhesArea(true);
-  }, [selecionandoLocalTarefa, handleSelectTaskLocation, mapaGeralPermissions]);
+  }, [selecionandoLocalTarefa, handleSelectTaskLocation, mapaGeralPermissions, mapaGoogle]);
 
   // D-PROD-366: ligar/desligar o mapa do Google (no app só com o plugin no APK); a troca recarrega a página.
   // O mapa nativo é destruído ANTES de recarregar: recarregar não roda a limpeza do React e ele ficaria vivo atrás da
@@ -1154,6 +1191,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   }, [selecionandoLocalTarefa, handleSelectTaskLocation]);
 
   const handleClickPontoSupl = useCallback((p) => {
+    if (marcarPeloIcone(lugarDe(p?.coordenadas))) return;
     // D-PROD-385: no editor do mapa, o toque no cocho ou depósito abre as ações do ponto dele
     if (editorAbertoRef.current) {
       const ligado = resolverPontoReferenciaDaSuplementacao(p, pontosRef.current);
@@ -1164,9 +1202,10 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (!mapaGeralPermissions.visualizar_detalhes_cochos) return;
     setSelectedPontoSupl(p);
     setShowDetalhesPontoSupl(true);
-  }, [mapaGeralPermissions.visualizar_detalhes_cochos]);
+  }, [mapaGeralPermissions.visualizar_detalhes_cochos, marcarPeloIcone]);
 
   const handleClickPontoReferencia = useCallback(async (ponto) => {
+    if (marcarPeloIcone(lugarDe(ponto?.coordenadas))) return;
     if (editorAbertoRef.current) {
       setItemNoEditor({ tipo: 'ponto', item: ponto });
       return;
@@ -1197,18 +1236,23 @@ export default function MapaGeral({ ativo = true } = {}) {
       area_vinculada_nomes: ponto.area_vinculada_nomes || []
     });
     setShowDetalhesBebedouro(true);
-  }, [bebedouros, empresaSelecionadaId]);
+  }, [bebedouros, empresaSelecionadaId, marcarPeloIcone]);
 
   const handleClickLotes = useCallback((l) => {
+    if (selecionandoRef.current) {
+      const lote = Array.isArray(l) ? l[0] : l;
+      marcarPeloIcone(meioDaArea(areas.find((a) => a.id === lote?.area_atual_id)));
+      return;
+    }
     if (!mapaGeralPermissions.visualizar_detalhes_lotes) return;
     // D-PROD-349: o clique que encerra um toque longo (lançamento de tarefa) não abre os lotes.
     if (acaoDoCliqueNoLote({ toqueLongoAcabouDeDisparar: longPressTriggeredRef.current }) === 'ignorar') return;
     setSelectedLote(l);
     setShowDetalhesLote(true);
-  }, [mapaGeralPermissions.visualizar_detalhes_lotes]);
+  }, [mapaGeralPermissions.visualizar_detalhes_lotes, marcarPeloIcone, areas]);
 
   // Pelo alfinete no mapa: só os detalhes (sem lista). Pela lista: os detalhes entram na mesma janela.
-  const handleClickTarefa = useCallback((t) => {setSelectedTarefa(t);setAnimTelaTarefa(null);setFormularioTarefa(null);setShowDetalhesTarefa(true);}, []);
+  const handleClickTarefa = useCallback((t) => {if (marcarPeloIcone(lugarDe(t?.coordenadas))) return;setSelectedTarefa(t);setAnimTelaTarefa(null);setFormularioTarefa(null);setShowDetalhesTarefa(true);}, [marcarPeloIcone]);
   const abrirTarefaDaLista = useCallback((t) => {setSelectedTarefa(t);setAnimTelaTarefa('empurrar');setShowDetalhesTarefa(true);}, []);
 
   const handleDragLotes = useCallback((newPos, lotesNaArea, areaId, allAreas) => {
@@ -1358,6 +1402,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (!podeUsarTarefasMapa) return;
     setShowTarefas(false);
     setShowDetalhesTarefa(false);
+    selecionandoRef.current = true;
     setSelecionandoLocalTarefa(true);
     setRascunhoTarefa(draft);
     toast.info('Toque no mapa para marcar o local da tarefa.');
@@ -1463,8 +1508,7 @@ export default function MapaGeral({ ativo = true } = {}) {
         ignoreNextMapClickRef.current = false;
         return;
       }
-      if (!selecionandoLocalTarefa || !event?.lngLat) return;
-      if (rendererHitRef.current?.(event.point)) return;
+      if (!selecionandoRef.current || !event?.lngLat) return;
       const coords = { lat: event.lngLat.lat, lng: event.lngLat.lng };
       handleSelectTaskLocation(coords, detectarAreaPorCoordenada(coords));
     };
@@ -1668,6 +1712,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           empresaId={empresaSelecionadaId}
           ativo={ativo}
           onClickArea={handleClickArea}
+          onTocarMapa={selecionandoLocalTarefa ? (lugar) => selecionarLocalRef.current(lugar, detectarAreaPorCoordenada(lugar)) : null}
           onFalha={falhaDoMapaGoogle}
           onMapa={setMapaGoogleWeb}
           linhas={mapaGeralPermissions.visualizar_linhas && showLinhas ? linhas : SEM_LINHAS}

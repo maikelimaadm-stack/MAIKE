@@ -230,9 +230,43 @@ const comFilaDaEntidade = async (entidade, itens, empresaId, aoCriar, noMapa) =>
 
 const ativoNoMapa = (/** @type {any} */ r) => r?.ativo !== false;
 
+/**
+ * D-PROD-386 — os eventos do histórico das tarefas feitos SEM internet aparecem já nos detalhes e no histórico da
+ * tarefa (antes só depois de enviados: a tarefa criada sem internet mostrava "Nenhum evento registrado"). Cada
+ * gravação da tarefa na fila que leva um evento vira um evento "esperando envio" (`_isOffline`), por cima dos do
+ * servidor. Depois do envio, o do servidor entra no lugar dele (o item sai da fila).
+ * @param {any[]} itens @param {string|null} empresaId
+ */
+const comEventosDaFila = async (itens, empresaId) => [
+  ...eventosDeTarefaNaFila(await listarItensDaFilaDeEntidades(), empresaId),
+  ...SEM_MARCAS(itens),
+];
+
+/**
+ * D-PROD-386 — os eventos do histórico que esperam envio, a partir dos itens da fila de cadastros (puro).
+ * @param {any[]} itensDaFila o que `listarItensDaFilaDeEntidades` devolve @param {string|null} empresaId
+ */
+export const eventosDeTarefaNaFila = (itensDaFila, empresaId) => {
+  const daFazenda = (/** @type {any} */ f) => !empresaId || !f.empresaId || f.empresaId === empresaId;
+  const fila = (Array.isArray(itensDaFila) ? itensDaFila : []).filter(
+    (f) => f.entidade === 'LancamentoTarefa' && f.situacao === 'aguardando' && f.dados?.historico_evento && daFazenda(f)
+  );
+  return fila.map((f) => ({
+    id: `aguardando:${f.id}`,
+    tarefa_id: f.registroId ?? (typeof f.dados?.id === 'string' ? f.dados.id : null),
+    evento: f.dados?.historico_evento,
+    descricao: f.dados?.historico_descricao ?? null,
+    data_evento: f.dados?.historico_data_evento ?? f.criado_em,
+    status: f.dados?.status ?? null,
+    empresa_id: f.empresaId ?? empresaId ?? null,
+    _isOffline: true,
+  }));
+};
+
 /** @type {Record<string, (itens: any[], empresaId: string|null) => Promise<any[]>>} */
 const VISAO_DO_QUE_ESPERA_ENVIO = {
   tarefas: (itens, empresaId) => comTarefasDaFila(itens, empresaId),
+  historicoTarefa: (itens, empresaId) => comEventosDaFila(itens, empresaId),
   // D-PROD-343: o cocho, o depósito, a área, o ponto e a linha feitos ou mudados SEM internet aparecem no mapa já
   // (antes só no cadastro: no pasto, o cocho novo não podia ser tocado para lançar a leitura).
   pontosSuplementacao: (itens, empresaId) =>

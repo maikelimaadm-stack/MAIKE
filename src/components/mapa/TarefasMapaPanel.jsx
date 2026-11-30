@@ -227,7 +227,9 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
           };
           // D-PROD-324: sem internet, a tarefa vai pela fila e as fotos novas ficam guardadas (sobem depois).
           if (editingTarefa || data.id) {
-            updateMutation.mutate({ id: editingTarefa?.id || data.id, data: payload, previous: editingTarefa || data, pendingImageFiles });
+            // D-PROD-386: de volta da marcação do ponto, o "antes" é a tarefa como estava (`_original`), e não o rascunho
+            // que já tem o ponto novo: assim o histórico diz "Mudança de Local" e vai a versão que o servidor confere
+            updateMutation.mutate({ id: editingTarefa?.id || data.id, data: payload, previous: editingTarefa?._original || editingTarefa || data, pendingImageFiles });
           } else {
             createMutation.mutate({ data: { ...payload, empresa_id: empresaSelecionadaId }, pendingImageFiles });
           }

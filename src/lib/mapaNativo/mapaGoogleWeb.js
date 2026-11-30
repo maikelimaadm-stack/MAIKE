@@ -144,6 +144,11 @@ export async function criarMapaGoogleWeb({ element, config }) {
   let proximoId = 1;
   /** @type {null | ((e: { polygonId: string, tag?: string }) => void)} */
   let aoClicarPoligono = null;
+  /** O lugar do clique do Google (`latLng`), no formato do plugin. @param {any} ev */
+  const lugarDoClique = (ev) => {
+    const ll = ev?.latLng;
+    return ll && typeof ll.lat === "function" ? { latitude: ll.lat(), longitude: ll.lng() } : {};
+  };
   // D-PROD-375: linhas e o círculo da localização
   /** @type {Map<string, any>} */
   const polilinhas = new Map();
@@ -211,10 +216,10 @@ export async function criarMapaGoogleWeb({ element, config }) {
       return lista.map(({ tag, ...opcoes }) => {
         const id = String(proximoId++);
         const p = new g.Polygon({ ...opcoes, map: mapa });
-        p.addListener("click", () => {
+        p.addListener("click", (/** @type {any} */ ev) => {
           // o gesto começou num marcador: o clique é dele (ele já abriu o detalhe dele), não da área por baixo
           if (gestoNoMarcador) return;
-          aoClicarPoligono?.({ polygonId: id, tag });
+          aoClicarPoligono?.({ polygonId: id, tag, ...lugarDoClique(ev) });
         });
         poligonos.set(id, p);
         return id;
@@ -232,9 +237,9 @@ export async function criarMapaGoogleWeb({ element, config }) {
       return lista.map(({ tag, ...opcoes }) => {
         const id = `l${proximoId++}`;
         const p = new g.Polyline({ ...opcoes, map: mapa });
-        p.addListener("click", () => {
+        p.addListener("click", (/** @type {any} */ ev) => {
           if (gestoNoMarcador) return;
-          aoClicarLinha?.({ polylineId: id, tag });
+          aoClicarLinha?.({ polylineId: id, tag, ...lugarDoClique(ev) });
         });
         polilinhas.set(id, p);
         return id;
@@ -285,7 +290,17 @@ export async function criarMapaGoogleWeb({ element, config }) {
       for (const q of pts) caixa.extend({ lat: q.lat, lng: q.lng });
       mapa.fitBounds(caixa, 80);
     },
-    /** @param {(e: { polygonId: string, tag?: string }) => void} cb */
+    /** D-PROD-386: o toque no mapa fora de pasto e de linha (marcar o ponto da tarefa). @param {(e: { latitude: number, longitude: number }) => void} cb */
+    async setOnMapClickListener(cb) {
+      ouvintes.push(
+        mapa.addListener("click", (/** @type {any} */ ev) => {
+          if (gestoNoMarcador) return;
+          const lugar = lugarDoClique(ev);
+          if (Number.isFinite(lugar.latitude)) cb(/** @type {any} */ (lugar));
+        })
+      );
+    },
+    /** @param {(e: { polygonId: string, tag?: string, latitude?: number, longitude?: number }) => void} cb */
     async setOnPolygonClickListener(cb) {
       aoClicarPoligono = cb;
     },
