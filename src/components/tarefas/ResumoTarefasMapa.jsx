@@ -1,30 +1,66 @@
 import { CORES_PRIORIDADE_TAREFA } from "@/lib/tarefas/prioridade";
 import React from "react";
-import { ClipboardList, Plus } from "lucide-react";
+import { ClipboardList, MessageSquare, Paperclip, Plus } from "lucide-react";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
-import { Abas, Chip, Item, Kpis, ListaItens, RodapePilulas, Vazio } from "@/components/mapa/detalhes-lote/blocos";
+import { Abas, Busca, Chip, Item, Kpis, ListaItens, RodapePilulas, Segmentado, Vazio } from "@/components/mapa/detalhes-lote/blocos";
+import { STATUS_TAREFA, estaAtrasada, normalizarStatus, textoDoPrazo } from "@/lib/tarefas/regrasDaTarefa";
+import { ehMinhaTarefa } from "@/lib/tarefas/permissoesDaTarefa";
 
 /*
  * D-PROD-321 — Tarefas, parte 2: o resumo das tarefas no estilo dos detalhes do lote (casca v12), no lugar da
- * grade de cadastro. Abas Abertas · Concluídas, números do topo, um cartão por tarefa (toque abre os detalhes) e
- * "Nova tarefa" no rodapé.
+ * grade de cadastro. Números do topo, um cartão por tarefa (toque abre os detalhes) e "Nova tarefa" no rodapé.
+ *
+ * D-PROD-396 (Fatia 3): abas Pendentes · Andamento (com as pausadas) · Concluídas (com as canceladas) · Todas, cada
+ * uma com o número; busca pelo título e pela descrição; "Minhas tarefas" / "Todas"; selo ATRASADA (com a hora do
+ * prazo), prazo com hora, e o número de comentários e de anexos. A aba e o filtro escolhidos ficam guardados no
+ * aparelho.
  */
 
-/** Situações abertas (as outras são encerradas). */
-const ABERTAS = new Set(["Pendente", "Em Andamento"]);
+const { PENDENTE, EM_ANDAMENTO, PAUSADA, CONCLUIDA, CANCELADA } = STATUS_TAREFA;
+
 const PESO_PRIORIDADE = { Urgente: -1, Alta: 0, Média: 1, Baixa: 2 };
 /** Cor da prioridade: a mesma dos alfinetes e dos detalhes. */
 export const COR_PRIORIDADE = CORES_PRIORIDADE_TAREFA;
 // O selo destaca a Urgente e a Alta; a cor de cada prioridade fica no quadradinho do cartão.
 const TOM_PRIORIDADE = { Urgente: "atencao", Alta: "atencao", Média: "neutro", Baixa: "neutro" };
 
-/** "2026-11-28…" → "28/11". @param {unknown} v */
-const diaCurto = (v) => {
-  const m = String(v ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[3]}/${m[2]}` : "";
+/** As abas: o que cada uma mostra. */
+const ABAS = Object.freeze({
+  pendentes: { rotulo: "Pendentes", entra: (s) => s === PENDENTE },
+  andamento: { rotulo: "Andamento", entra: (s) => s === EM_ANDAMENTO || s === PAUSADA },
+  concluidas: { rotulo: "Concluídas", entra: (s) => s === CONCLUIDA || s === CANCELADA },
+  todas: { rotulo: "Todas", entra: () => true },
+});
+const ABA_PADRAO = "pendentes";
+
+/** Onde a aba e o filtro ficam guardados (só neste aparelho). */
+export const CHAVE_PREFERENCIA_LISTA = "maike:tarefas:lista:v1";
+
+/** @returns {{ aba: string, quem: "minhas" | "todas" }} */
+const lerPreferencia = () => {
+  const padrao = { aba: ABA_PADRAO, quem: /** @type {"minhas" | "todas"} */ ("todas") };
+  try {
+    const salvo = JSON.parse(window.localStorage.getItem(CHAVE_PREFERENCIA_LISTA) || "null");
+    return {
+      aba: salvo && Object.prototype.hasOwnProperty.call(ABAS, salvo.aba) ? salvo.aba : padrao.aba,
+      quem: salvo?.quem === "minhas" ? "minhas" : "todas",
+    };
+  } catch {
+    return padrao;
+  }
 };
-/** @param {unknown} v */
-const dia = (v) => String(v ?? "").slice(0, 10);
+
+/** @param {{ aba: string, quem: string }} pref */
+const gravarPreferencia = (pref) => {
+  try {
+    window.localStorage.setItem(CHAVE_PREFERENCIA_LISTA, JSON.stringify(pref));
+  } catch {
+    // Sem espaço ou sem permissão: a lista funciona igual, só não lembra da próxima vez.
+  }
+};
+
+/** Texto sem acento e em minúsculas, para a busca. @param {unknown} v */
+const semAcento = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** O dia de hoje no aparelho (AAAA-MM-DD). */
 const hojeNoAparelho = () => {
@@ -33,18 +69,76 @@ const hojeNoAparelho = () => {
 };
 
 /**
+ * A hora usada para "atrasada". Com `hoje` igual ao dia do aparelho, vale o relógio (a hora do prazo conta); com
+ * outro dia (a fazenda em outro fuso, ou um teste), vale o meio-dia desse dia.
+ * @param {string | undefined} hoje @param {number} agoraMs
+ */
+const momentoDeReferencia = (hoje, agoraMs) => {
+  if (!hoje || hoje === hojeNoAparelho()) return agoraMs;
+  const meioDia = Date.parse(`${hoje}T12:00:00-03:00`);
+  return Number.isNaN(meioDia) ? agoraMs : meioDia;
+};
+
+/** Os nomes dos responsáveis: a lista nova, ou o responsável antigo. @param {any} t */
+const nomesDosResponsaveis = (t) => {
+  const lista = Array.isArray(t?.responsaveis) ? t.responsaveis.map((r) => String(r?.nome || "").trim()).filter(Boolean) : [];
+  if (lista.length > 2) return `${lista[0]} +${lista.length - 1}`;
+  if (lista.length) return lista.join(", ");
+  return t?.responsavel || "";
+};
+
+/**
  * @param {any} t
  * @param {(p: string) => string} prioridadeDe
- * @param {string} hoje
+ * @param {number} agoraMs
  */
-const descrever = (t, prioridadeDe, hoje) => {
-  const status = String(t?.status || "Pendente");
-  const aberta = ABERTAS.has(status);
-  const prazo = dia(t?.data_prevista);
-  const atrasada = aberta && Boolean(prazo) && prazo < hoje;
+const descrever = (t, prioridadeDe, agoraMs) => {
+  const status = normalizarStatus(t?.status || PENDENTE) || PENDENTE;
+  const aberta = status !== CONCLUIDA && status !== CANCELADA;
+  const prazo = textoDoPrazo(t);
+  const atrasada = aberta && estaAtrasada(t, agoraMs);
   const prioridade = prioridadeDe(t?.prioridade || "Média");
-  return { t, status, aberta, prazo, atrasada, prioridade };
+  // Prazo para ordenar: dia + hora (sem hora = fim do dia).
+  const ordemPrazo = String(t?.data_prevista || "").slice(0, 10) ? `${String(t.data_prevista).slice(0, 10)} ${t?.hora_prevista || "99:99"}` : "";
+  return { t, status, aberta, prazo, ordemPrazo, atrasada, prioridade };
 };
+
+/** @typedef {ReturnType<typeof descrever>} Descrita */
+
+/** Abertas: atrasadas primeiro, depois a prioridade, o prazo e o título. @param {Descrita} a @param {Descrita} b */
+const ordemAbertas = (a, b) =>
+  Number(b.atrasada) - Number(a.atrasada) ||
+  (PESO_PRIORIDADE[a.prioridade] ?? 1) - (PESO_PRIORIDADE[b.prioridade] ?? 1) ||
+  (a.ordemPrazo || "9999").localeCompare(b.ordemPrazo || "9999") ||
+  String(a.t?.titulo || "").localeCompare(String(b.t?.titulo || ""), "pt-BR");
+
+/** Encerradas: a mais recente primeiro. @param {Descrita} a @param {Descrita} b */
+const ordemEncerradas = (a, b) =>
+  String(b.t?.data_conclusao || b.t?.updated_date || "").localeCompare(String(a.t?.data_conclusao || a.t?.updated_date || ""));
+
+/** Abertas antes, na ordem delas; depois as encerradas. @param {Descrita} a @param {Descrita} b */
+const ordemGeral = (a, b) => Number(b.aberta) - Number(a.aberta) || (a.aberta ? ordemAbertas(a, b) : ordemEncerradas(a, b));
+
+/** Número pequeno com ícone (comentários, anexos); só quando há. @param {{ icone: any, n: unknown, nome: string }} p */
+function Contador({ icone: Icone, n, nome }) {
+  const total = Number(n) || 0;
+  if (total <= 0) return null;
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`${total} ${nome}`} title={`${total} ${nome}`} data-mk-contador={nome}>
+      <Icone size={13} aria-hidden="true" />
+      <span aria-hidden="true">{total}</span>
+    </span>
+  );
+}
+
+/** Rótulo da aba em duas linhas (nome e número), para caber as quatro no celular. @param {{ nome: string, n: number }} p */
+function RotuloAba({ nome, n }) {
+  return (
+    <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", lineHeight: 1.15 }}>
+      <span>{nome}</span> <span style={{ fontSize: 11.5 }}>({n})</span>
+    </span>
+  );
+}
 
 /**
  * @param {{
@@ -53,62 +147,91 @@ const descrever = (t, prioridadeDe, hoje) => {
  *   onNova?: (() => void) | null,
  *   prioridadeDe: (p: string) => string,
  *   hoje?: string,
+ *   agora?: number,
+ *   usuarioId?: string | null,
  *   titulo?: string,
  *   sub?: string,
  *   anim?: "empurrar" | "voltar" | null,
  * }} props
+ *   `usuarioId`: a conta de quem usa (para "Minhas tarefas"); sem ela, o filtro não aparece.
+ *   `agora`: o relógio (ms) — só para testes; sem ele, o do aparelho (conferido a cada minuto).
  */
-export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, prioridadeDe, hoje, titulo = "Tarefas", sub = "", anim = null }) {
-  const [aba, setAba] = React.useState("abertas");
-  const diaDeHoje = hoje || hojeNoAparelho();
-  const todas = React.useMemo(
-    () => (Array.isArray(tarefas) ? tarefas : []).map((t) => descrever(t, prioridadeDe, diaDeHoje)),
-    [tarefas, prioridadeDe, diaDeHoje]
-  );
-  const abertas = React.useMemo(
-    () =>
-      todas
-        .filter((x) => x.aberta)
-        .sort(
-          (a, b) =>
-            Number(b.atrasada) - Number(a.atrasada) ||
-            (PESO_PRIORIDADE[a.prioridade] ?? 1) - (PESO_PRIORIDADE[b.prioridade] ?? 1) ||
-            (a.prazo || "9999").localeCompare(b.prazo || "9999") ||
-            String(a.t?.titulo || "").localeCompare(String(b.t?.titulo || ""), "pt-BR")
-        ),
-    [todas]
-  );
-  const encerradas = React.useMemo(
-    () =>
-      todas
-        .filter((x) => !x.aberta)
-        .sort((a, b) =>
-          String(b.t?.data_conclusao || b.t?.updated_date || "").localeCompare(String(a.t?.data_conclusao || a.t?.updated_date || ""))
-        ),
-    [todas]
-  );
-  const lista = aba === "abertas" ? abertas : encerradas;
+export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, prioridadeDe, hoje, agora, usuarioId = null, titulo = "Tarefas", sub = "", anim = null }) {
+  const [pref, setPref] = React.useState(lerPreferencia);
+  const [busca, setBusca] = React.useState("");
+  const mudarPref = (/** @type {Partial<{ aba: string, quem: "minhas" | "todas" }>} */ parte) => {
+    setPref((atual) => {
+      const nova = { ...atual, ...parte };
+      gravarPreferencia(nova);
+      return nova;
+    });
+  };
+  const aba = pref.aba;
+  const soMinhas = Boolean(usuarioId) && pref.quem === "minhas";
 
+  // A hora do prazo pode vencer com a lista aberta: o relógio é conferido a cada minuto.
+  const [relogio, setRelogio] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    if (typeof agora === "number") return undefined;
+    const id = window.setInterval(() => setRelogio(Date.now()), 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [agora]);
+  const agoraMs = typeof agora === "number" ? agora : momentoDeReferencia(hoje, relogio);
+
+  const todas = React.useMemo(
+    () => (Array.isArray(tarefas) ? tarefas : []).map((t) => descrever(t, prioridadeDe, agoraMs)),
+    [tarefas, prioridadeDe, agoraMs]
+  );
+  // Filtros que valem para todas as abas (os números das abas contam o que a pessoa vê).
+  const visiveis = React.useMemo(() => {
+    const termo = semAcento(busca.trim());
+    return todas.filter(
+      (x) =>
+        (!soMinhas || ehMinhaTarefa(x.t, usuarioId)) &&
+        (!termo || semAcento(x.t?.titulo).includes(termo) || semAcento(x.t?.descricao).includes(termo))
+    );
+  }, [todas, busca, soMinhas, usuarioId]);
+  const contagem = React.useMemo(() => {
+    /** @type {Record<string, number>} */
+    const n = {};
+    for (const [id, def] of Object.entries(ABAS)) n[id] = visiveis.filter((x) => def.entra(x.status)).length;
+    return n;
+  }, [visiveis]);
+  const lista = React.useMemo(() => {
+    const def = ABAS[aba] || ABAS[ABA_PADRAO];
+    const ordem = aba === "concluidas" ? ordemEncerradas : aba === "todas" ? ordemGeral : ordemAbertas;
+    return visiveis.filter((x) => def.entra(x.status)).sort(ordem);
+  }, [visiveis, aba]);
+
+  const abertas = visiveis.filter((x) => x.aberta);
+  const encerradas = visiveis.filter((x) => !x.aberta);
   const kpis =
-    aba === "abertas"
+    aba === "concluidas"
       ? [
-          { chave: "pendentes", rotulo: "Pendentes", valor: abertas.filter((x) => x.status === "Pendente").length },
-          { chave: "andamento", rotulo: "Andamento", valor: abertas.filter((x) => x.status === "Em Andamento").length },
-          { chave: "atrasadas", rotulo: "Atrasadas", valor: abertas.filter((x) => x.atrasada).length, cor: "#dc2626" },
+          { chave: "concluidas", rotulo: "Concluídas", valor: encerradas.filter((x) => x.status === CONCLUIDA).length },
+          { chave: "canceladas", rotulo: "Canceladas", valor: encerradas.filter((x) => x.status === CANCELADA).length },
         ]
       : [
-          { chave: "concluidas", rotulo: "Concluídas", valor: encerradas.filter((x) => x.status === "Concluída").length },
-          { chave: "canceladas", rotulo: "Canceladas", valor: encerradas.filter((x) => x.status === "Cancelada").length },
+          { chave: "pendentes", rotulo: "Pendentes", valor: abertas.filter((x) => x.status === PENDENTE).length },
+          { chave: "andamento", rotulo: "Andamento", valor: abertas.filter((x) => x.status === EM_ANDAMENTO || x.status === PAUSADA).length },
+          { chave: "atrasadas", rotulo: "Atrasadas", valor: abertas.filter((x) => x.atrasada).length, cor: "#dc2626" },
         ];
 
-  const abas = [
-    { id: "abertas", rotulo: `Abertas (${abertas.length})` },
-    { id: "concluidas", rotulo: `Concluídas (${encerradas.length})` },
-  ];
+  const abas = Object.entries(ABAS).map(([id, def]) => ({ id, rotulo: <RotuloAba nome={def.rotulo} n={contagem[id]} /> }));
 
   const rodape = onNova ? (
     <RodapePilulas rotulo="Ações das tarefas" itens={[{ chave: "nova", rotulo: "Nova tarefa", icone: Plus, principal: true, onClick: onNova }]} />
   ) : null;
+
+  const vazio = busca.trim()
+    ? "Nenhuma tarefa com esse nome."
+    : aba === "pendentes"
+      ? "Nenhuma tarefa pendente."
+      : aba === "andamento"
+        ? "Nenhuma tarefa em andamento."
+        : aba === "concluidas"
+          ? "Nenhuma tarefa concluída ou cancelada."
+          : "Nenhuma tarefa.";
 
   return (
     <CascaDetalhe
@@ -118,14 +241,40 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
       className="mk-dp-tarefas"
       // D-PROD-325: de volta dos detalhes, a lista entra deslizando como nas telas do lote.
       anim={anim}
-      cabecalhoDoCorpo={<Abas abas={abas} ativa={aba} onMudar={setAba} rotulo="Tarefas" />}
+      cabecalhoDoCorpo={<Abas abas={abas} ativa={ABAS[aba] ? aba : ABA_PADRAO} onMudar={(id) => mudarPref({ aba: id })} rotulo="Tarefas" />}
     >
+      <Busca valor={busca} onMudar={setBusca} placeholder="Buscar tarefa" rotulo="Buscar tarefa pelo nome" />
+      {usuarioId ? (
+        <Segmentado
+          rotulo="De quem são as tarefas"
+          opcoes={[
+            { valor: "minhas", rotulo: "Minhas tarefas" },
+            { valor: "todas", rotulo: "Todas" },
+          ]}
+          valor={soMinhas ? "minhas" : "todas"}
+          onMudar={(v) => mudarPref({ quem: v === "minhas" ? "minhas" : "todas" })}
+        />
+      ) : null}
       <Kpis colunas={kpis.length} itens={kpis} />
       {lista.length ? (
-        <ListaItens titulo={aba === "abertas" ? "Tarefas abertas" : "Tarefas concluídas e canceladas"} rotulo={aba === "abertas" ? "Tarefas abertas" : "Tarefas encerradas"}>
+        <ListaItens titulo={`${ABAS[aba]?.rotulo || "Tarefas"} (${lista.length})`} rotulo={`Tarefas: ${ABAS[aba]?.rotulo || ""}`.trim()}>
           {lista.map(({ t, status, atrasada, prazo, prioridade }) => {
             const local = t?.area_nome || t?.lote_nome || (t?.setor_nome ? `${t.setor_nome} (sem pasto)` : "Sem local");
-            const meta = [local, prazo ? `Prazo ${diaCurto(prazo)}` : "Sem prazo", t?.responsavel || "Sem responsável"].join(" · ");
+            const meta = [local, prazo ? `Prazo ${prazo}` : "Sem prazo", nomesDosResponsaveis(t) || "Sem responsável"].join(" · ");
+            const linhaDeBaixo = (
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                {status === PAUSADA ? <Chip tom="neutro">Pausada</Chip> : <span>{status}</span>}
+                {atrasada ? (
+                  <Chip tom="atencao" style={{ background: "#fee2e2", color: "#b91c1c" }} data-mk-selo="atrasada">
+                    ATRASADA
+                  </Chip>
+                ) : null}
+                {/* D-PROD-324: feita ou alterada sem internet e ainda não enviada. */}
+                {t?._isOffline ? <span>· aguardando envio</span> : null}
+                <Contador icone={MessageSquare} n={t?.qtd_comentarios} nome="comentários" />
+                <Contador icone={Paperclip} n={t?.qtd_anexos} nome="anexos" />
+              </span>
+            );
             return (
               <Item
                 key={t?.id}
@@ -133,8 +282,7 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
                 cor={COR_PRIORIDADE[prioridade] || COR_PRIORIDADE.Média}
                 titulo={String(t?.titulo || "Tarefa").toUpperCase()}
                 meta={meta}
-                // D-PROD-324: feita ou alterada sem internet e ainda não enviada.
-                sub={[status, atrasada ? "atrasada" : null, t?._isOffline ? "aguardando envio" : null].filter(Boolean).join(" · ")}
+                sub={linhaDeBaixo}
                 chip={<Chip tom={TOM_PRIORIDADE[prioridade] || "neutro"}>{prioridade}</Chip>}
                 chevron
                 onClick={() => onAbrir(t)}
@@ -143,7 +291,7 @@ export default function ResumoTarefasMapa({ tarefas, onAbrir, onNova = null, pri
           })}
         </ListaItens>
       ) : (
-        <Vazio icone={ClipboardList}>{aba === "abertas" ? "Nenhuma tarefa aberta." : "Nenhuma tarefa concluída ou cancelada."}</Vazio>
+        <Vazio icone={ClipboardList}>{vazio}</Vazio>
       )}
     </CascaDetalhe>
   );

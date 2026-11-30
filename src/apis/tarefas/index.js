@@ -19,4 +19,17 @@ export {
   sincronizarReferenciasTarefa,
   HISTORICO_DEFAULT_ORDER,
   HISTORICO_DEFAULT_LIMIT,
+  // D-PROD-396: ações, comentários e anexos da tarefa (com e sem internet)
+  executarAcaoTarefa,
+  acoesAguardandoDaTarefa,
+  listarComentariosTarefa,
+  comentarTarefa,
+  excluirAnexoTarefa,
+  mensagemDoErroDaTarefa,
+  relerDepoisDaTarefa,
+  CONSULTAS_DAS_TAREFAS,
+  consultaDoHistoricoDaTarefa,
+  consultaDosComentariosDaTarefa,
+  LIMITES_DO_COMENTARIO,
+  comAcoesDoAparelho,
 } from './tarefasApi.js';

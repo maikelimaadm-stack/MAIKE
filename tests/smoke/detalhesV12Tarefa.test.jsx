@@ -3,11 +3,14 @@
  * D-PROD-220 — detalhe da TAREFA aberto pelo mapa no desenho do Detalhes do
  * Lote v12 (`telaTarefa`): raiz `.mk-dp` filha do `.mk-ll` do diálogo, título
  * (a tarefa) e sub "Detalhes da tarefa" publicados no cabeçalho, seções na
- * ordem do v12 (cartão › Informações › Descrição › [Fotos] › Últimos eventos),
- * rodapé Editar · Registrar evento · Concluir. Concluir abre o MESMO "Registrar
- * evento" já em "Concluída" e grava pela mesma mutação; sem tipo permitido as
- * pílulas ficam desligadas. Os "Últimos eventos" buscam o histórico já na
- * primeira abertura (antes o `initialData: []` com `staleTime` não buscava).
+ * ordem do v12 (cartão › Informações › Descrição › [Fotos] › Comentários ›
+ * Últimos eventos). Os "Últimos eventos" buscam o histórico já na primeira
+ * abertura (antes o `initialData: []` com `staleTime` não buscava).
+ * D-PROD-396 (Fatia 3): o rodapé tem os botões do andamento (Concluir, Pausar,
+ * Cancelar tarefa…) e as pílulas Editar · Excluir; o "Registrar evento" e o
+ * "Concluir" antigos (status no PATCH) saíram — o Concluir vai pela ação. As
+ * permissões e a API das ações são dublês (contrato da outra frente); o detalhe
+ * das ações está em telaTarefaD396.test.jsx.
  */
 import React from "react";
 import { readFileSync } from "node:fs";
@@ -20,6 +23,8 @@ const excluirTarefa = vi.fn(async () => undefined);
 const confirmarExclusao = vi.fn(async () => true);
 const getMapaCachedData = vi.fn();
 const refreshMapaCacheEntry = vi.fn();
+const executarAcaoTarefa = vi.hoisted(() => vi.fn());
+const acesso = vi.hoisted(() => ({ atual: /** @type {any} */ (null) }));
 
 vi.mock("@/services/tarefasMapaService", () => ({
   atualizarTarefa: (...a) => atualizarTarefa(...a),
@@ -30,6 +35,20 @@ vi.mock("@/services/tarefasMapaService", () => ({
   listarTodosTipos: vi.fn(async () => []),
   listarUsuarios: vi.fn(async () => []),
   listarPermissoes: vi.fn(async () => []),
+}));
+// D-PROD-396: quem gerencia (vê Editar e Excluir) e a API das ações/comentários (contrato da outra frente).
+vi.mock("@/lib/tarefas/permissoesDaTarefa", () => ({
+  useAcessoATarefas: () => acesso.atual,
+  podeAgirNaTarefa: (_t, a) => Boolean(a?.gerencia),
+  ehMinhaTarefa: () => false,
+}));
+vi.mock("@/services/tarefasAcoesService", () => ({
+  executarAcaoTarefa: (...a) => executarAcaoTarefa(...a),
+  listarComentariosTarefa: vi.fn(async () => []),
+  comentarTarefa: vi.fn(),
+  excluirAnexoTarefa: vi.fn(),
+  acoesAguardandoDaTarefa: vi.fn(async () => []),
+  mensagemDoErroDaTarefa: () => "",
 }));
 vi.mock("@/services/mapaCacheService", () => ({
   getMapaCachedData: (...a) => getMapaCachedData(...a),
@@ -117,6 +136,8 @@ beforeEach(() => {
   getMapaCachedData.mockResolvedValue([]);
   refreshMapaCacheEntry.mockResolvedValue(EVENTOS);
   atualizarTarefa.mockImplementation(async (id, dados) => ({ ...TAREFA, ...dados, id }));
+  acesso.atual = { usuarioId: "u-maike", nomeUsuario: "Maike", gerencia: true, podeCriar: true, podeExcluir: true };
+  executarAcaoTarefa.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -156,7 +177,7 @@ describe("Detalhe da tarefa v12 no diálogo", () => {
     expect(document.querySelector("[class*='mk-tar__']")).toBeNull();
     expect(screen.queryByText(/^Tarefa: /)).toBeNull();
     await esperarEventos();
-    expect(titulosDasSecoes()).toEqual(["Informações da tarefa", "Descrição", "Últimos eventos"]);
+    expect(titulosDasSecoes()).toEqual(["Informações da tarefa", "Descrição", "Comentários", "Últimos eventos"]);
   });
 
   it("cartão da tarefa: ícone, título, tipo base · local e o chip do status com a classe do v12", async () => {
@@ -219,6 +240,8 @@ describe("Detalhe da tarefa v12 no diálogo", () => {
       "Prazo",
       "Data de início",
       "Data de conclusão",
+      // D-PROD-396: depois que a tarefa começou.
+      "Tempo trabalhado",
       "Tipo base",
       "Coordenadas",
     ]);
@@ -294,7 +317,7 @@ describe("Detalhe da tarefa v12 no diálogo", () => {
     largura(1280);
     noDialogo({ tarefa: { ...TAREFA, fotos: ["/f1.jpg"], anexos_urls: ["/f2.jpg"] } });
     await esperarEventos();
-    expect(titulosDasSecoes()).toEqual(["Informações da tarefa", "Descrição", "Fotos", "Últimos eventos"]);
+    expect(titulosDasSecoes()).toEqual(["Informações da tarefa", "Descrição", "Fotos", "Comentários", "Últimos eventos"]);
     const fotos = /** @type {HTMLElement} */ (document.querySelector(".mk-dp-tarefa__fotos"));
     expect(within(fotos).getByAltText("Foto 1").getAttribute("src")).toBe("/f1.jpg");
     expect(within(fotos).getByAltText("Foto 2").getAttribute("src")).toBe("/f2.jpg");
@@ -431,63 +454,55 @@ describe("Últimos eventos", () => {
   });
 });
 
-describe("Rodapé: Editar · Registrar evento · Concluir", () => {
-  it("as três pílulas; em andamento todas ligadas e 'Registrar evento' abre em Registro", async () => {
+describe("Rodapé: andamento da tarefa · Editar · Excluir (D-PROD-396)", () => {
+  const andamento = () => screen.getByRole("group", { name: "Andamento da tarefa" });
+  const botoesDoAndamento = () => within(andamento()).getAllByRole("button").map((b) => b.textContent);
+
+  it("em andamento: Concluir grande, Pausar e 'Cancelar tarefa'; pílulas Editar e Excluir; sem o 'Registrar evento'", async () => {
     largura(1280);
     noDialogo();
     await esperarEventos();
+    expect(botoesDoAndamento()).toEqual(["Concluir", "Pausar", "Cancelar tarefa"]);
     const grupo = screen.getByRole("group", { name: "Ações da tarefa" });
-    expect(within(grupo).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Registrar evento", "Concluir", "Excluir"]);
+    expect(within(grupo).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Excluir"]);
     expect(grupo.querySelector("svg.lucide-square-pen")).toBeTruthy();
-    expect(grupo.querySelector("svg.lucide-message-square-plus")).toBeTruthy();
-    expect(grupo.querySelector("svg.lucide-check")).toBeTruthy();
-    for (const nome of ["Editar", "Registrar evento", "Concluir", "Excluir"]) expect(pilula(nome).disabled).toBe(false);
-    await act(async () => {
-      fireEvent.click(pilula("Registrar evento"));
-    });
-    const dialogo = await screen.findByRole("dialog", { name: "Registrar evento" });
-    expect(within(dialogo).getByRole("radio", { name: "Registro" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(dialogo).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Registro", "Cancelada", "Concluída"]);
+    for (const nome of ["Editar", "Excluir"]) expect(pilula(nome).disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Registrar evento" })).toBeNull();
   });
 
-  it("pendente sem início: o evento padrão é 'Em andamento'; Concluir ligado", async () => {
+  it("pendente: Iniciar; concluída: só Reabrir; cancelada: sem botões de andamento; Editar sempre ligado", async () => {
     largura(1280);
-    noDialogo({ tarefa: { ...TAREFA, status: "Pendente", data_inicio: null } });
-    await esperarEventos();
-    expect(pilula("Concluir").disabled).toBe(false);
-    await act(async () => {
-      fireEvent.click(pilula("Registrar evento"));
-    });
-    const dialogo = await screen.findByRole("dialog", { name: "Registrar evento" });
-    expect(within(dialogo).getByRole("radio", { name: "Em andamento" }).getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("concluída ou cancelada: Concluir e Registrar evento desligados (nenhum tipo permitido); Editar ligado", async () => {
-    largura(1280);
-    for (const status of ["Concluída", "Cancelada"]) {
-      const { unmount } = noDialogo({ tarefa: { ...TAREFA, status } });
+    for (const [status, esperado] of [["Pendente", ["Iniciar", "Cancelar tarefa"]], ["Concluída", ["Reabrir"]], ["Cancelada", null]]) {
+      const { unmount } = noDialogo({ tarefa: { ...TAREFA, status, data_inicio: status === "Pendente" ? null : TAREFA.data_inicio } });
       await esperarEventos();
-      expect(pilula("Concluir").disabled).toBe(true);
-      expect(pilula("Registrar evento").disabled).toBe(true);
+      if (esperado) expect(botoesDoAndamento()).toEqual(esperado);
+      else expect(screen.queryByRole("group", { name: "Andamento da tarefa" })).toBeNull();
       expect(pilula("Editar").disabled).toBe(false);
-      expect(pilula("Concluir").title).toBe(status === "Concluída" ? "A tarefa já está concluída." : "A tarefa está cancelada.");
       unmount();
     }
   });
 
-  it("Concluir abre o MESMO 'Registrar evento' já em Concluída e grava pela mesma mutação (Conclusão)", async () => {
+  it("quem não gerencia nem pode excluir: sem as pílulas Editar e Excluir", async () => {
+    largura(1280);
+    acesso.atual = { usuarioId: "u-ze", nomeUsuario: "Zé", gerencia: false, podeCriar: false, podeExcluir: false };
+    noDialogo();
+    await esperarEventos();
+    expect(screen.queryByRole("group", { name: "Ações da tarefa" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Andamento da tarefa" })).toBeNull();
+  });
+
+  it("Concluir pede 'O que foi feito?' e vai pela ação (sem status no PATCH); a tela mostra a tarefa concluída", async () => {
     largura(1280);
     const onSaved = vi.fn();
+    executarAcaoTarefa.mockImplementation(async (t, p) => ({ estado: "enviado", tarefa: { ...t, status: "Concluída", data_conclusao: "2026-11-15", observacoes_conclusao: p.observacao } }));
     noDialogo({ onSaved });
     await esperarEventos();
     await act(async () => {
-      fireEvent.click(pilula("Concluir"));
+      fireEvent.click(within(andamento()).getByRole("button", { name: "Concluir" }));
     });
-    const dialogo = await screen.findByRole("dialog", { name: "Registrar evento" });
-    expect(within(dialogo).getByRole("radio", { name: "Concluída" }).getAttribute("aria-checked")).toBe("true");
-    expect(atualizarTarefa).not.toHaveBeenCalled();
-    fireEvent.change(within(dialogo).getByPlaceholderText("Ex: foi fazer o serviço e quebrou o trator"), { target: { value: "Cerca refeita." } });
-    // Depois de salvar, o histórico é invalidado e relido: já com a conclusão.
+    const dialogo = await screen.findByRole("dialog", { name: "Concluir tarefa" });
+    fireEvent.change(within(dialogo).getByRole("textbox"), { target: { value: "Cerca refeita." } });
+    // Depois da ação, o histórico é invalidado e relido: já com a conclusão.
     refreshMapaCacheEntry.mockResolvedValue([
       { id: "ht-3", tarefa_id: "t1", evento: "Conclusão", descricao: "Cerca refeita.", data_evento: "2026-11-15T12:00:00.000Z" },
       ...EVENTOS,
@@ -496,22 +511,14 @@ describe("Rodapé: Editar · Registrar evento · Concluir", () => {
       fireEvent.submit(/** @type {HTMLFormElement} */ (dialogo.querySelector("form")));
     });
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
-    expect(atualizarTarefa).toHaveBeenCalledTimes(1);
-    const [id, dados] = atualizarTarefa.mock.calls[0];
-    expect(id).toBe("t1");
-    expect(dados).toMatchObject({
-      status: "Concluída",
-      observacoes_conclusao: "Cerca refeita.",
-      historico_evento: "Conclusão",
-      historico_descricao: "Cerca refeita.",
-    });
-    expect(dados.data_conclusao).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    // A tela já mostra a tarefa concluída: chip, pílulas e o evento novo na linha do tempo.
+    expect(atualizarTarefa).not.toHaveBeenCalled();
+    expect(executarAcaoTarefa).toHaveBeenCalledTimes(1);
+    expect(executarAcaoTarefa.mock.calls[0][1]).toEqual({ acao: "concluir", observacao: "Cerca refeita." });
     await waitFor(() => expect(document.querySelector(".mk-dp-cartao .mk-dp-chip")?.textContent).toBe("Concluída"));
     expect(document.querySelector(".mk-dp-cartao .mk-dp-chip")?.className).toContain("mk-dp-tarefa__status--concluida");
-    expect(pilula("Concluir").disabled).toBe(true);
+    expect(botoesDoAndamento()).toEqual(["Reabrir"]);
     await waitFor(() => expect(screen.getByRole("list", { name: "Últimos eventos da tarefa" }).querySelector(".mk-dp-tl__titulo")?.textContent).toBe("Conclusão"));
-    expect(screen.queryByRole("dialog", { name: "Registrar evento" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Concluir tarefa" })).toBeNull();
   });
 
   it("Editar abre o 'Editar tarefa' com o formulário de hoje e salva como Edição", async () => {
@@ -567,7 +574,7 @@ describe("Outras aberturas e CSS", () => {
     expect(document.querySelector(".mk-ll-dlg.is-desktop > .mk-ll > .mk-dp")).toBeTruthy();
     expect(document.querySelector(".mk-ll-dlg__titulo")?.textContent).toBe("Consertar cerca");
     expect(document.querySelector(".mk-ll-dlg__lotes")?.textContent).toBe("Detalhes da tarefa");
-    expect(within(screen.getByRole("group", { name: "Ações da tarefa" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Registrar evento", "Concluir", "Excluir"]);
+    expect(within(screen.getByRole("group", { name: "Ações da tarefa" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Editar", "Excluir"]);
     await esperarEventos();
   });
 

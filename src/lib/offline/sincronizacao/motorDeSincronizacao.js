@@ -21,6 +21,8 @@
  *   - `reajustar` (opcional) no "Tentar de novo" de um item recusado, devolve o
  *                payload corrigido com o que o servidor tem agora (o código
  *                continua o mesmo: o que já foi gravado não é gravado de novo).
+ *   - `esperar`  (opcional, D-PROD-396) `true` = o registro espera algo de fora
+ *                da fila do motor (ex.: a edição da tarefa na fila antiga).
  *
  * `enviar` recebe `registrarProgresso`: um tipo com vários passos grava o que
  * já foi confirmado (ex.: a baixa do estoque), e a tela sabe o que não volta.
@@ -74,6 +76,7 @@ import { criarFilaIndexedDB, filaDeEnvioDisponivel } from './filaDeEnvio.js';
  *   migrar?: (payload: any, versaoAntiga: number) => any,
  *   atualiza?: string[],
  *   independente?: boolean,
+ *   esperar?: (payload: any) => Promise<boolean>,
  *   reajustar?: (payload: any, contexto: {ultimoErro: ItemDaFila['ultimo_erro'], progresso: Record<string, unknown>}) => Promise<any>,
  * }} TipoDeEnvio
  *
@@ -139,6 +142,22 @@ const esperaPorFora = async (payload) => {
   if (!esperaDeFora) return false;
   try {
     return Boolean(await esperaDeFora(textosDoPayload(payload)));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * D-PROD-396: o próprio tipo pode pedir para esperar algo de fora da fila do motor (`esperar`), como a espera de fora
+ * acima. Ex.: a ação de uma tarefa espera a criação E a edição dessa tarefa que estão na fila antiga de cadastros
+ * (a edição leva a versão que a pessoa viu; se a ação fosse antes, a edição voltaria como conflito). Falha na
+ * conferência não segura nada.
+ * @param {TipoDeEnvio|undefined} def @param {unknown} payload
+ */
+const esperaDoTipo = async (def, payload) => {
+  if (typeof def?.esperar !== 'function') return false;
+  try {
+    return Boolean(await def.esperar(payload));
   } catch {
     return false;
   }
@@ -488,7 +507,7 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
   const temQueEsperar =
     referencias.some(naoConfirmado) ||
     itens.some((i) => i.estado !== 'enviado' && !semDisputa(i) && i.recursos.some((r) => recursos.includes(r))) ||
-    (podeGuardar && (await esperaPorFora(payload)));
+    (podeGuardar && ((await esperaPorFora(payload)) || (await esperaDoTipo(def, payload))));
 
   /**
    * Grava o item. 'pendente' espera envio; 'enviado' guarda o resultado de um
@@ -803,7 +822,8 @@ const passada = async () => {
       continue;
     }
     // D-PROD-308: cita um registro criado no aparelho que ainda está na fila antiga.
-    if (await esperaPorFora(item.payload)) {
+    // D-PROD-396: ou o próprio tipo pede para esperar algo da fila antiga (`esperar`).
+    if ((await esperaPorFora(item.payload)) || (await esperaDoTipo(def, item.payload))) {
       parar(item);
       seguradosPorFora += 1;
       continue;

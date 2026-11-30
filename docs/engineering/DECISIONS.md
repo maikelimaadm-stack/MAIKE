@@ -11592,4 +11592,18 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Não muda:** a tabela, os filtros, a impressão e os dados (um cartão por produto e depósito).
 - **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão, ordem, títulos, subtotal, total, lista incompleta); `backend/tests/estoqueRelatorioAtual.test.mjs` (categoria e subcategoria no Saldo).
 
-<!-- Próxima decisão: D-PROD-395 -->
+## D-PROD-396 — Tarefas no app: botões de ação, comentários com áudio, lista por situação e vários responsáveis (FATIA 3 de 6)
+
+**Data:** 2026-11-30 · **Origem:** missão "tarefas no padrão do app de campo" (D-PROD-391), parte 3; o proprietário: "vamos iniciar então" · **Migration:** nenhuma · **APK:** novo (permissão do microfone)
+
+> **Numeração:** nasceu D-PROD-394, que a `main` deu aos cartões do Saldo do estoque; depois a D-PROD-395 ficou reservada pela PR #484 (estoque). `node scripts/dev/proxima-decisao.mjs` indica D-PROD-396, que é esta. O marcador passa a D-PROD-397.
+
+- **Tela da tarefa:** a situação muda só pelos botões de ação (Iniciar, Pausar, Retomar, Concluir, Reabrir, Cancelar), com as regras do servidor (D-PROD-392) conferidas também no aparelho. Os botões aparecem para quem gerencia ou é responsável. Concluir pede o que foi feito; Reabrir e Cancelar pedem o motivo; Pausar aceita o motivo. Saem o "Registrar evento" e o "Concluir" antigos, que mandavam o status no PATCH. A tela mostra o tempo trabalhado, os responsáveis, o prazo com hora e o selo ATRASADA.
+- **Comentários:** texto, foto e áudio gravado no microfone (até 3 min e 2 MB; 3 anexos por comentário). O histórico mostra o autor e as ações que esperam envio.
+- **Lista e cadastro:** abas Pendentes · Andamento (com as pausadas) · Concluídas · Todas; busca; "Minhas tarefas"; ATRASADA com a hora; contadores de comentários e anexos. O cadastro ganha a hora do prazo e vários responsáveis (até 10) e perde a troca de situação.
+- **Sem internet:** dois tipos novos no motor, `tarefa.acao` (em ordem por tarefa) e `tarefa.comentario` (independente: um comentário recusado não trava os botões). A lista, a tela e o mapa mostram a situação nova na hora, sem aplicar a fila duas vezes. O motor ganha o gancho `esperar` por tipo: a ação espera a criação e a edição da tarefa ainda na fila antiga de cadastros.
+- **Android:** `RECORD_AUDIO` e `MODIFY_AUDIO_SETTINGS`; precisa de APK novo.
+- **Ordem de entrega:** o APK de teste usa o servidor de produção, então a parte 2 (PR #478) entra primeiro e esta parte vai para o APK de teste num PR próprio.
+- **Relatório:** [`MAIKE-TAREFAS-APP-D396-REPORT.md`](./MAIKE-TAREFAS-APP-D396-REPORT.md)
+
+<!-- Próxima decisão: D-PROD-397 -->

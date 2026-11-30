@@ -8,6 +8,7 @@ import FormularioTarefaMapa, { normalizeTaskPriority } from "./FormularioTarefaM
 import ResumoTarefasMapa from "@/components/tarefas/ResumoTarefasMapa";
 import { guardarFotosDaTarefa, enviarOuSepararFotos, avisoDeFotosQueNaoCouberam, EVENTO_TAREFA_COM_FOTOS_ENVIADAS } from "@/services/fotosDeTarefaAguardandoService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
 
 /**
  * @typedef {{ tarefa: any | null, voltarParaLista: boolean }} FormularioDaTarefa
@@ -78,6 +79,8 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
 
   const queryClient = useQueryClient();
   const empresaSelecionadaId = useEmpresaSelecionadaId();
+  // D-PROD-396: quem usa o app (para o filtro "Minhas tarefas" da lista).
+  const { usuarioId } = useAcessoATarefas();
 
   const { data: tarefas = [], isLoading: loadingTarefas } = useQuery({
     queryKey: ['tarefas-mapa', empresaSelecionadaId, areaId, loteId, pontoSuplId],
@@ -147,13 +150,15 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       const { urls: uploadedUrls, paraGuardar } = await enviarOuSepararFotos(pendingImageFiles);
       const payload = uploadedUrls.length > 0 ? { ...data, fotos: [...(data.fotos || []), ...uploadedUrls] } : data;
       const mudouLocal = data.coordenadas?.lat !== previous?.coordenadas?.lat || data.coordenadas?.lng !== previous?.coordenadas?.lng;
-      const mudouStatus = data.status && data.status !== previous?.status;
-      const evento = mudouLocal ? 'Mudança de Local' : payload.status === 'Concluída' && mudouStatus ? 'Conclusão' : payload.status === 'Cancelada' && mudouStatus ? 'Cancelamento' : mudouStatus ? 'Mudança de Status' : 'Edição';
-      const descricao = mudouLocal ? 'Local da tarefa alterado pelo mapa.' : payload.status === 'Concluída' && mudouStatus ? 'Tarefa concluída pelo mapa.' : payload.status === 'Cancelada' && mudouStatus ? 'Tarefa cancelada pelo mapa.' : mudouStatus ? `Status alterado para ${payload.status}.` : 'Tarefa atualizada pelo mapa.';
+      // D-PROD-396: o formulário não muda mais o status (quem muda são as ações da tela da tarefa: Iniciar, Pausar,
+      // Concluir…). Por segurança, o status nunca vai na edição.
+      const { status: _semStatus, ...semStatus } = payload;
+      const evento = mudouLocal ? 'Mudança de Local' : 'Edição';
+      const descricao = mudouLocal ? 'Local da tarefa alterado pelo mapa.' : 'Tarefa atualizada pelo mapa.';
       const atualizada = await atualizarTarefa(
         id,
         {
-          ...payload,
+          ...semStatus,
           // D-PROD-358: a versão da tarefa que a pessoa abriu; o servidor só grava se ela ainda está nela.
           ...versaoVista(previous),
           historico_evento: evento,
@@ -231,7 +236,8 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
             // que já tem o ponto novo: assim o histórico diz "Mudança de Local" e vai a versão que o servidor confere
             updateMutation.mutate({ id: editingTarefa?.id || data.id, data: payload, previous: editingTarefa?._original || editingTarefa || data, pendingImageFiles });
           } else {
-            createMutation.mutate({ data: { ...payload, empresa_id: empresaSelecionadaId }, pendingImageFiles });
+            // D-PROD-396: a tarefa nova nasce Pendente; o estado muda depois pelas ações da tela da tarefa.
+            createMutation.mutate({ data: { ...payload, status: 'Pendente', empresa_id: empresaSelecionadaId }, pendingImageFiles });
           }
         }}
         onCancel={fecharFormulario}
@@ -255,6 +261,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       sub={panelSubtitulo}
       hoje={hoje}
       anim={anim}
+      usuarioId={usuarioId}
       prioridadeDe={normalizeTaskPriority}
       onAbrir={(tarefa) => {
         if (typeof onAbrirTarefa === "function") onAbrirTarefa(tarefa);

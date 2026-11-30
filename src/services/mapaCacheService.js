@@ -45,7 +45,7 @@ import {
   listCategoriasManejo,
 } from '@/apis/lotes';
 import { listLotesNota, listMovimentacoes as listMovimentacoesEstoque, listProdutos } from '@/apis/estoque';
-import { listLancamentos, listHistorico } from '@/apis/tarefas';
+import { listLancamentos, listHistorico, comAcoesDoAparelho } from '@/apis/tarefas';
 import { listPermissoes } from '@/apis/session';
 import { listLeiturasCocho } from '@/apis/leituras-cocho';
 import { leiturasAguardandoEnvio } from '@/services/leituraCochoService';
@@ -192,7 +192,9 @@ const donoDoCache = (cacheKey, empresaId) => {
 const SEM_MARCAS = (/** @type {any[]} */ itens) =>
   (Array.isArray(itens) ? itens : []).filter((i) => !String(i?.id ?? '').startsWith('aguardando:'));
 /** A tarefa entra no mapa: tem ponto e está aberta. @param {any} t */
-const tarefaAbertaNoMapa = (t) => Boolean(t?.coordenadas) && (t.status === 'Pendente' || t.status === 'Em Andamento');
+// D-PROD-396: a Pausada continua aberta (parou, mas não terminou).
+const tarefaAbertaNoMapa = (t) =>
+  Boolean(t?.coordenadas) && (t.status === 'Pendente' || t.status === 'Em Andamento' || t.status === 'Pausada');
 
 /**
  * D-PROD-330 — as tarefas feitas ou mudadas SEM internet aparecem no mapa já (antes só na lista): a cópia do mapa
@@ -201,7 +203,12 @@ const tarefaAbertaNoMapa = (t) => Boolean(t?.coordenadas) && (t.status === 'Pend
  * alteração mistura, exclusão tira. O recusado pelo servidor não entra.
  * @param {any[]} itens @param {string|null} empresaId
  */
-const comTarefasDaFila = (itens, empresaId) => comFilaDaEntidade('LancamentoTarefa', itens, empresaId, { status: 'Pendente' }, tarefaAbertaNoMapa);
+const comTarefasDaFila = async (itens, empresaId) =>
+  // D-PROD-396: depois da fila de cadastros, as AÇÕES feitas sem internet (Iniciar, Concluir…) mudam o estado já,
+  // também na cópia de 60 s do mapa (a tarefa concluída sai do mapa na hora).
+  (await comAcoesDoAparelho(await comFilaDaEntidade('LancamentoTarefa', itens, empresaId, { status: 'Pendente' }, () => true))).filter(
+    tarefaAbertaNoMapa
+  );
 
 /**
  * D-PROD-330/343 — aplica a fila de cadastros de UMA entidade por cima da cópia do mapa, na ordem, casando pelo id.

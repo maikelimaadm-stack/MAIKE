@@ -1,7 +1,7 @@
 /**
  * D-PROD-320 — formulário da tarefa simplificado.
  *
- * TS-01 campos: Título, Setor (no lugar de "Fazenda"), Local/pasto, Tipo (opcional), Responsável, Prioridade,
+ * TS-01 campos: Título, Setor (no lugar de "Fazenda"), Local/pasto, Tipo (opcional), Responsáveis (D-PROD-396), Prioridade,
  *       Prazo, Descrição/observações; saíram Grupo, Solicitante, Status, Data do pedido, Data de conclusão e
  *       Observações internas
  * TS-02 só o título salva; sem tipo escolhido, o tipo não vai (o servidor usa "SEM TIPO")
@@ -54,7 +54,7 @@ const montar = (props = {}) => {
 describe('D-PROD-320 — formulário da tarefa simplificado', () => {
   it('TS-01 os campos do lançamento simples', async () => {
     montar();
-    for (const r of ['Título da tarefa', 'Setor', 'Local / pasto', 'Tipo de tarefa (opcional)', 'Responsável', 'Prioridade', 'Prazo previsto', 'Descrição / observações']) {
+    for (const r of ['Título da tarefa', 'Setor', 'Local / pasto', 'Tipo de tarefa (opcional)', 'Responsáveis', 'Prioridade', 'Prazo previsto', 'Descrição / observações']) {
       expect(screen.getAllByText(r, { exact: false }).length, r).toBeGreaterThan(0);
     }
     for (const r of ['Fazenda', 'Grupo de atividade', 'Solicitante', 'Data do pedido', 'Data de conclusão', 'Observações internas']) {
@@ -102,6 +102,7 @@ describe('D-PROD-320 — formulário da tarefa simplificado', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     const [dados] = onSubmit.mock.calls[0];
     expect(dados.tipo_tarefa_id).toBe('t-agua');
-    expect(dados.status).toBe('Em Andamento'); // o status não muda pelo formulário
+    // D-PROD-396: o status não muda pelo formulário (muda pelas ações da tela da tarefa) e nem vai na edição.
+    expect('status' in dados).toBe(false);
   });
 });
