@@ -120,9 +120,9 @@ function Folha({ r }) {
           <br />
           Emitido em {formatarDataHora(r.gerado_em)}
         </div>
+        {/* O nome do relatório fica no cabeçalho, embaixo do logo (como no MAKGESTÃO). */}
+        <h2 className="er-titulo">Estoque atual</h2>
       </header>
-      <h2>Estoque atual</h2>
-      <p className="er-subt">Saldo de cada produto, agrupado por categoria</p>
 
       {r.categorias.length === 0 ? (
         <p className="er-vazio" data-testid="relatorio-vazio">Nenhum produto com saldo nesta fazenda.</p>

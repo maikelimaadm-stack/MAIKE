@@ -107,7 +107,8 @@ describe('D-PROD-386 — aba Relatório do Estoque', () => {
     expect(within(folha).getByTestId('relatorio-endereco').textContent).toBe('GLEBA RICARDO FRANCO SN - ZONA RURAL, VILA BELA DA SST. TRINDADE-MT');
     expect(folha.querySelector('.er-emissao').textContent).not.toMatch(/\bpor\b/);
     expect(within(folha).getByTestId('relatorio-logo').getAttribute('src')).toBe(RELATORIO.empresa.logotipo_url);
-    expect(within(folha).getByRole('heading', { name: 'Estoque atual' })).toBeTruthy();
+    // O nome do relatório fica DENTRO do cabeçalho, embaixo do logo (como na foto do MAKGESTÃO).
+    expect(within(folha).getByRole('heading', { name: 'Estoque atual' }).closest('header')).toBeTruthy();
 
     const secoes = within(folha).getAllByTestId('relatorio-categoria');
     expect(secoes.map((s) => within(s).getByRole('heading').textContent)).toEqual(['Adjuvantes1 produto', 'Suplementos minerais2 produtos']);
