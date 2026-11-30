@@ -208,8 +208,14 @@ A função é pura, tem a mesma implementação no servidor e no `src/domain/reb
    - `origem='nascimento'` sem entrada → cria uma `EntradaAnimais` do tipo `NASCIMENTO` para cada evento de nascimento que criou a posição (`nascimento_evento_id`).
    - `legado:<id>` e `nascimento-legado:<id>` → a entrada `<id>` do cadastro, ou uma `NASCIMENTO` com o id do movimento legado no `nascimento_evento_id`. A regra exata está em `origemDaPosicao` (`rebanhoLedgerNucleo.js:121-128`).
 2. **Agrupar** as posições antigas pela identidade nova (área, categoria, sexo, categoria de manejo, identificador) e criar uma posição nova por grupo.
-3. **Reapontar as partidas:** `posicao_id` antigo → novo e `origem_id` = a origem da posição antiga. `delta`, `data_operacional`, `evento_id` e `ativa` **não mudam**, cancelados incluídos.
-4. **Peso:** para cada dia em que alguma posição antiga do grupo tem observação de peso, gravar na nova o **peso ponderado** pelos saldos daquele dia (mesma regra de `combinarPesos`; peso desconhecido continua desconhecido). As observações originais ficam guardadas na tabela de rastreio para a volta.
+3. **Reapontar as partidas:** `posicao_id` antigo → novo, e `origem_id` = a origem de cada cabeça, **reconstruída** antes (achado da revisão da PR #480). `delta`, `data_operacional`, `evento_id` e `ativa` **não mudam**, cancelados incluídos.
+   - **Junção já feita entre origens diferentes:** hoje a junção põe as cabeças de B na posição principal A sem mudar a origem de A, e a contribuição de B fica só na `linhagem` de A (`juncaoNoLedger`, `rebanhoLedgerManejos.js:350-423`). Dar a todas as partidas de A a origem de A transformaria "10 de A + 10 de B" em "20 de A".
+   - **Regra da reconstrução:** a partida `+q` da junção em A recebe a origem da posição de onde as cabeças saíram (B). Uma linha `contribuicao_juncao` da `linhagem` vira uma partida por origem, com a quantidade dela. Os movimentos **depois** da junção que tiram de A (morte, transferência, mudança de categoria) são repartidos entre as origens de A naquele dia pela regra do proporcional da seção 2, e a partida de destino de uma transferência leva as mesmas origens.
+   - A soma por origem, assim reconstruída, é conferida contra a `linhagem`: a quantidade de cada contribuição e as cabeças da entrada original.
+4. **Peso:** grava na nova o **peso ponderado** pelos saldos (mesma regra de `combinarPesos`; peso desconhecido continua desconhecido) em **todo dia em que muda o peso OU o saldo** de alguma posição antiga do grupo. Isso também vale para mudança de saldo sem pesagem (achado da revisão da PR #480):
+   - Exemplo: 10 cabeças a 200 kg + 10 a 400 kg = 300 kg. A morte de 5 da primeira muda a média para 333,3333 kg sem nenhuma pesagem.
+   - **Cancelamento:** a reconstrução usa só partidas e pesos **ativos** e é refeita na hora da ativação. Um cancelamento posterior no modelo novo reprojeta pelo motor como hoje (`validarEReprojetar`).
+   - As observações originais ficam guardadas na tabela de rastreio para a volta.
 5. **Reapontar referências:** `LancamentoTarefa.posicao_id` e os `dados.posicao_id` dos documentos (via `RebanhoPosicaoMigrada` na leitura). Os documentos antigos **não são reescritos** (são prova histórica).
 6. **Marcar** `RebanhoLedgerAtivacao.modelo = 'pasto_categoria'`.
 
@@ -224,7 +230,8 @@ Para cada empresa, a conferência compara o modelo antigo com o novo calculado:
 | categoria | idem, por (categoria, sexo, categoria de manejo) |
 | pasto × categoria | idem |
 | origem | idem, por origem (posições antigas da origem × partidas novas com `origem_id`) |
-| peso | peso médio ponderado por pasto × categoria em cada dia com observação (tolerância 0,0001 kg, da `Decimal(14,4)`) |
+| peso | peso médio ponderado por pasto × categoria em **cada dia em que muda o peso ou o saldo** de qualquer posição do grupo, não só nos dias com pesagem (tolerância 0,0001 kg, da `Decimal(14,4)`) |
+| origem com junção | soma por origem reconstruída × `linhagem` (contribuições da junção) e × cabeças da entrada original; nenhuma origem negativa em dia nenhum |
 | eventos | contagem de eventos ativos e cancelados por tipo e data (não podem mudar) |
 | entradas | `EntradaAnimais` × `Lote`: número, data, área, categoria, cabeças, peso, valores, fornecedor, NF, GTA (etapa 2) |
 
