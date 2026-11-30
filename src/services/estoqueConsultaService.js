@@ -10,6 +10,7 @@ import {
   getPreviaExclusaoMovimento,
   listOpcoesProdutosEstoque,
   listOpcoesLocaisEstoque,
+  getRelatorioEstoqueAtual,
 } from '@/apis/estoque-consulta';
 import { paginaVazia } from './gestaoCadastroComum.js';
 
@@ -100,3 +101,6 @@ export const listarLotesDisponiveis = async (empresaId, produtoId, localId) => {
   if (!empresaId || !produtoId || !localId) return { lotes: [], controla_lote: false, controla_validade: false };
   return listLotesDisponiveis({ empresa_id: empresaId, produto_id: produtoId, local_estoque_id: localId });
 };
+
+/** D-PROD-386: relatório do estoque atual da fazenda (sem fazenda real selecionada, nada é lido). @param {string|null} empresaId */
+export const obterRelatorioEstoqueAtual = async (empresaId) => (empresaId ? getRelatorioEstoqueAtual(empresaId) : null);
