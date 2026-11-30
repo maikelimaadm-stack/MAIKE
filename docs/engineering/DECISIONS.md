@@ -11466,12 +11466,12 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - o financeiro não cita o gado (é o `EstoqueLoteNota`);
   - `loteVivo.js` é o ponto único da etapa 5;
   - a rota `manejo-lote` está sem uso (sai na etapa 4).
-- **Parada:** as confirmações da seção 7 do plano vão para o proprietário antes da etapa 2:
-  - renomear a tabela;
-  - sigla como identificador;
-  - desempate;
-  - `nome` sai;
-  - offline novo;
-  - tarefas só na posição.
+- **Confirmações do proprietário (2026-11-30, telas de escolha):**
+  - a tabela física da entrada passa a ser **`CADANIMAIS`** (model `EntradaAnimais`, linhas em `CADANIMAISLINHA`), com "Entrada de animais" no menu e na tela;
+  - o identificador é pela **sigla**;
+  - o desempate do proporcional vai para a **compra mais antiga**;
+  - o `nome` da entrada **sai de vez**;
+  - o sem-internet do rebanho **entra nas etapas 2 e 4**;
+  - a tarefa fica **só no grupo do pasto**.
 
 <!-- Próxima decisão: D-PROD-390 -->

@@ -291,16 +291,20 @@ Hoje os comandos do rebanho são só online (achado 1). Plano:
 
 ---
 
-## 7. O que o proprietário precisa confirmar antes da etapa 2
+## 7. Confirmações do proprietário (2026-11-30)
 
-As regras do repositório (`docs/constitution/08-REGRAS-DE-IA.md` §4) pedem parada quando há ambiguidade que muda o schema. Estas mudam:
+As regras do repositório (`docs/constitution/08-REGRAS-DE-IA.md` §4) pedem parada quando há ambiguidade que muda o schema. O proprietário respondeu em telas de escolha:
 
-1. **Renomear a tabela `Lote` para `EntradaAnimais`**, com a rota `/entradas-animais`, mantendo os ids. A alternativa é manter o nome físico `Lote` e mudar só a tela. Recomendado: renomear (banco limpo).
-2. **Qual campo forma o identificador** na identidade da posição: a **sigla** (recomendado, é o que aparece no mapa) ou o nome.
-3. **Desempate do proporcional**: origem de entrada mais antiga primeiro (recomendado).
-4. **`nome` da entrada sai de vez**, sem virar "descrição" opcional: o rótulo é calculado e a observação já existe. Recomendado: sai.
-5. **Offline do rebanho como trabalho novo** nas etapas 2 e 4 (aumenta essas etapas).
-6. **Tarefas:** `LancamentoTarefa.lote_id` e `lote_nome` saem, e a tarefa fica só na posição. A origem se lê das partidas.
+| # | Pergunta | Resposta | O que vale no plano |
+|---|---|---|---|
+| 1 | Nome da tabela da entrada | "O banco poderia ser renomeado para **CADANIMAIS**, e no menu seria **Entrada de animais**, e na tela também" | tabela física **`CADANIMAIS`** (`ALTER TABLE "Lote" RENAME TO "CADANIMAIS"`, mesmos ids), como a `CADCATEGORIA` (D-PROD-187). Model Prisma `EntradaAnimais` com `@@map("CADANIMAIS")`. As linhas ficam na tabela física `CADANIMAISLINHA` (model `EntradaAnimaisLinha`). Menu e tela: **"Entrada de animais"**. Rota `/entradas-animais` |
+| 2 | Campo do identificador | **a sigla** | identidade da posição usa `upper(trim(identificador_sigla))` e, sem sigla, `upper(trim(identificador_nome))` |
+| 3 | Desempate do proporcional | **compra mais antiga** | maiores restos; desempate pela entrada mais antiga, depois `numero_entrada`, depois `id` (seção 2) |
+| 4 | `nome` da entrada | **sai de vez** | sem coluna `nome`; rótulo automático calculado (1.4); a observação continua |
+| 5 | Sem internet | **incluir nas etapas 2 e 4** | tipos `rebanho.*` na fila única (seção 5) |
+| 6 | Tarefas | **só o grupo do pasto** | `LancamentoTarefa.lote_id` e `lote_nome` saem; tarefa só em `posicao_id` (etapa 5) |
+
+Nas seções 1 a 6, onde está escrito `EntradaAnimais` e `EntradaAnimaisLinha`, os nomes físicos são `CADANIMAIS` e `CADANIMAISLINHA`.
 
 ---
 
@@ -329,4 +333,4 @@ ETAPA 1 — Levantamento e decisão escrita · branch `claude/rebanho-etapa1-lev
 - **Como o peão usa:** nada muda nesta etapa.
 - **Sem internet:** nada muda nesta etapa; o plano está na seção 5.
 - **Testes:** nenhum teste novo (só documento); `npm run verify:all` na PR.
-- **Pendências para a etapa 2:** as confirmações da seção 7.
+- **Pendências para a etapa 2:** nenhuma; as seis confirmações da seção 7 foram dadas.
