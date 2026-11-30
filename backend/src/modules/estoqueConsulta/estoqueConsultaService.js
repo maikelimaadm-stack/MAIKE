@@ -171,43 +171,57 @@ export const LIMITE_RELATORIO_PRODUTOS = 5000;
 const SEM_CATEGORIA = 'Sem categoria';
 
 /**
- * D-PROD-386 — relatório "Estoque atual": cada produto COM SALDO da fazenda (somando todos os depósitos), agrupado
- * por categoria, com código, unidade de estoque, saldo, custo médio e valor; o subtotal de cada categoria e o total
- * geral; e o cabeçalho da empresa (nome, apelido, endereço, cidade, estado e logotipo). Mesma fonte e mesma conta do Saldo:
- * as camadas `EstoqueLoteNota` disponíveis; custo médio = valor ÷ saldo. Somente leitura.
+ * D-PROD-386 / D-PROD-388 — relatório "Estoque atual", impresso pelo "Imprimir" da aba Saldo COM OS FILTROS DA TABELA
+ * (depósito, com/sem saldo e a busca). Cada produto (somando os depósitos do filtro) numa seção da sua CATEGORIA
+ * PRINCIPAL, com a SUBCATEGORIA na linha: a categoria do produto que tem "categoria pai" no cadastro de Categorias é
+ * a subcategoria, e o pai é a principal; sem pai, ela é a principal e a subcategoria fica vazia. Código, unidade de
+ * estoque, saldo, custo médio e valor; subtotal por categoria, total geral e o cabeçalho da empresa. Mesma fonte e
+ * mesma conta do Saldo (camadas `EstoqueLoteNota`; custo médio = valor ÷ saldo). Somente leitura.
  * @param {any} contexto
- * @param {{ empresa_id?: string }} query
+ * @param {{ empresa_id?: string, local_estoque_id?: string, q?: string, somente_com_saldo?: boolean|string }} query
  */
 export const relatorioEstoqueAtual = async (contexto, query = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
   const prisma = getPrismaClient();
   const empresaId = await exigirEmpresaDoTenant(prisma, cli, query.empresa_id);
+  const somenteComSaldo = !(query.somente_com_saldo === false || query.somente_com_saldo === 'false');
+  const q = buscaLiteral(query.q);
+  const localId = query.local_estoque_id || null;
 
-  const [empresa, linhas] = await emTransacao(LEITURA, async (tx) => {
+  const [empresa, linhas, deposito, cadastro] = await emTransacao(LEITURA, async (tx) => {
     const e = await tx.empresa.findFirst({
       where: { cliente_id: cli, id: empresaId },
       select: { nome: true, apelido: true, endereco: true, cidade: true, estado: true, logotipo_url: true },
     });
-    const l = await tx.$queryRaw(Prisma.sql`
-      SELECT g.produto_id, g.quantidade, g.valor,
+    const l = /** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`
+      SELECT c.produto_id, SUM(c.quantidade_disponivel) AS quantidade, SUM(c.quantidade_disponivel * c.custo_unitario) AS valor,
              p.numero_produto, p.codigo_interno, p.nome_produto, p.categoria, p.unidade_principal_estoque
-        FROM (
-          SELECT c.produto_id, SUM(c.quantidade_disponivel) AS quantidade, SUM(c.quantidade_disponivel * c.custo_unitario) AS valor
-            FROM "EstoqueLoteNota" c
-           WHERE c.cliente_id = ${cli} AND c.empresa_id = ${empresaId} AND c.status IN ('Disponivel', 'Esgotado')
-           GROUP BY c.produto_id
-          HAVING SUM(c.quantidade_disponivel) > 0
-        ) g
-        JOIN "Produto" p ON p.cliente_id = ${cli} AND p.id = g.produto_id
-       ORDER BY p.nome_produto, g.produto_id
-       LIMIT ${LIMITE_RELATORIO_PRODUTOS + 1}`);
-    return [e, l];
+        FROM "EstoqueLoteNota" c
+        JOIN "Produto" p ON p.cliente_id = ${cli} AND p.id = c.produto_id
+        JOIN "LocalEstoque" l ON l.cliente_id = ${cli} AND l.id = c.local_estoque_id
+       WHERE c.cliente_id = ${cli} AND c.empresa_id = ${empresaId} AND c.status IN ('Disponivel', 'Esgotado')
+         ${localId ? Prisma.sql`AND c.local_estoque_id = ${localId}` : Prisma.empty}
+         ${q ? Prisma.sql`AND (p.nome_produto ILIKE ${`%${q}%`} OR p.codigo_interno ILIKE ${`%${q}%`} OR l.nome ILIKE ${`%${q}%`})` : Prisma.empty}
+       GROUP BY c.produto_id, p.numero_produto, p.codigo_interno, p.nome_produto, p.categoria, p.unidade_principal_estoque
+       ${somenteComSaldo ? Prisma.sql`HAVING SUM(c.quantidade_disponivel) > 0` : Prisma.empty}
+       ORDER BY p.nome_produto, c.produto_id
+       LIMIT ${LIMITE_RELATORIO_PRODUTOS + 1}`));
+    const d = localId ? await tx.localEstoque.findFirst({ where: { cliente_id: cli, id: localId }, select: { nome: true } }) : null;
+    const nomes = [...new Set(l.map((r) => (typeof r.categoria === 'string' ? r.categoria.trim() : '')).filter(Boolean))];
+    const cats = nomes.length
+      ? await tx.categoria.findMany({ where: { cliente_id: cli, nome: { in: nomes } }, select: { nome: true, pai: { select: { nome: true } } }, orderBy: { id: 'asc' } })
+      : [];
+    return [e, l, d, cats];
   });
-  const brutas = /** @type {any[]} */ (linhas);
+  const brutas = linhas;
   if (brutas.length > LIMITE_RELATORIO_PRODUTOS) {
-    throw invalido(`o relatório passa de ${LIMITE_RELATORIO_PRODUTOS} produtos com saldo`, { field: 'empresa_id', reason: 'relatorio_grande_demais' });
+    throw invalido(`o relatório passa de ${LIMITE_RELATORIO_PRODUTOS} produtos`, { field: 'empresa_id', reason: 'relatorio_grande_demais' });
   }
+  // Categoria do produto → principal (o pai, quando há). Nome repetido no cadastro: vale o que tem pai.
+  /** @type {Map<string, string>} */
+  const paiDe = new Map();
+  for (const c of cadastro) if (c.pai?.nome && !paiDe.has(c.nome)) paiDe.set(c.nome, c.pai.nome);
 
   /** @type {Map<string, { categoria: string, itens: any[], valor: any }>} */
   const grupos = new Map();
@@ -215,25 +229,34 @@ export const relatorioEstoqueAtual = async (contexto, query = {}) => {
   for (const r of brutas) {
     const quantidade = dec(r.quantidade ?? 0);
     const valor = dec(r.valor ?? 0);
-    const categoria = typeof r.categoria === 'string' && r.categoria.trim() ? r.categoria.trim() : SEM_CATEGORIA;
+    const propria = typeof r.categoria === 'string' && r.categoria.trim() ? r.categoria.trim() : '';
+    const pai = propria ? paiDe.get(propria) : undefined;
+    const categoria = pai ?? (propria || SEM_CATEGORIA);
     if (!grupos.has(categoria)) grupos.set(categoria, { categoria, itens: [], valor: dec(0) });
     const g = /** @type {{ categoria: string, itens: any[], valor: any }} */ (grupos.get(categoria));
     g.itens.push({
       produto_id: r.produto_id,
+      subcategoria: pai ? propria : null,
       codigo: r.numero_produto ?? r.codigo_interno ?? null,
       nome: r.nome_produto,
       unidade: unidadeDeEstoque(r.unidade_principal_estoque),
       saldo: quantidade.toFixed(CASAS_QUANTIDADE),
-      custo_medio: valor.div(quantidade).toFixed(CASAS_CUSTO),
+      custo_medio: quantidade.gt(0) ? valor.div(quantidade).toFixed(CASAS_CUSTO) : null,
       valor: valor.toFixed(CASAS_CUSTO),
     });
     g.valor = g.valor.plus(valor);
     total = total.plus(valor);
   }
-  // Categorias em ordem alfabética, "Sem categoria" por último; produtos já vêm por nome.
+  // Categorias em ordem alfabética, "Sem categoria" por último; dentro, por subcategoria e nome.
+  const ordem = (/** @type {string} */ x, /** @type {string} */ y) => x.localeCompare(y, 'pt-BR');
   const categorias = [...grupos.values()]
-    .sort((a, b) => Number(a.categoria === SEM_CATEGORIA) - Number(b.categoria === SEM_CATEGORIA) || a.categoria.localeCompare(b.categoria, 'pt-BR'))
-    .map((g) => ({ categoria: g.categoria, produtos: g.itens.length, valor: g.valor.toFixed(CASAS_CUSTO), itens: g.itens }));
+    .sort((a, b) => Number(a.categoria === SEM_CATEGORIA) - Number(b.categoria === SEM_CATEGORIA) || ordem(a.categoria, b.categoria))
+    .map((g) => ({
+      categoria: g.categoria,
+      produtos: g.itens.length,
+      valor: g.valor.toFixed(CASAS_CUSTO),
+      itens: g.itens.sort((a, b) => ordem(a.subcategoria ?? '', b.subcategoria ?? '') || ordem(a.nome, b.nome)),
+    }));
   return {
     empresa: {
       nome: empresa?.nome ?? null,
@@ -244,6 +267,7 @@ export const relatorioEstoqueAtual = async (contexto, query = {}) => {
       logotipo_url: empresa?.logotipo_url ?? null,
     },
     gerado_em: new Date().toISOString(),
+    filtros: { deposito: deposito?.nome ?? null, busca: q ? String(query.q).trim() : null, somente_com_saldo: somenteComSaldo },
     categorias,
     total: { categorias: categorias.length, produtos: brutas.length, valor: total.toFixed(CASAS_CUSTO) },
   };
