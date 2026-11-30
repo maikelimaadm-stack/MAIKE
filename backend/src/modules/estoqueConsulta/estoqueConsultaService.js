@@ -164,6 +164,91 @@ export const saldo = async (contexto, query = {}) => {
   };
 };
 
+// ─── relatório do estoque atual (D-PROD-386) ────────────────────────────────
+
+/** Teto de produtos do relatório: acima disso o servidor recusa (422) em vez de cortar a lista em silêncio. */
+export const LIMITE_RELATORIO_PRODUTOS = 5000;
+const SEM_CATEGORIA = 'Sem categoria';
+
+/**
+ * D-PROD-386 — relatório "Estoque atual": cada produto COM SALDO da fazenda (somando todos os depósitos), agrupado
+ * por categoria, com código, unidade de estoque, saldo, custo médio e valor; o subtotal de cada categoria e o total
+ * geral; e o cabeçalho da empresa (nome, apelido, endereço, cidade, estado e logotipo). Mesma fonte e mesma conta do Saldo:
+ * as camadas `EstoqueLoteNota` disponíveis; custo médio = valor ÷ saldo. Somente leitura.
+ * @param {any} contexto
+ * @param {{ empresa_id?: string }} query
+ */
+export const relatorioEstoqueAtual = async (contexto, query = {}) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const prisma = getPrismaClient();
+  const empresaId = await exigirEmpresaDoTenant(prisma, cli, query.empresa_id);
+
+  const [empresa, linhas] = await emTransacao(LEITURA, async (tx) => {
+    const e = await tx.empresa.findFirst({
+      where: { cliente_id: cli, id: empresaId },
+      select: { nome: true, apelido: true, endereco: true, cidade: true, estado: true, logotipo_url: true },
+    });
+    const l = await tx.$queryRaw(Prisma.sql`
+      SELECT g.produto_id, g.quantidade, g.valor,
+             p.numero_produto, p.codigo_interno, p.nome_produto, p.categoria, p.unidade_principal_estoque
+        FROM (
+          SELECT c.produto_id, SUM(c.quantidade_disponivel) AS quantidade, SUM(c.quantidade_disponivel * c.custo_unitario) AS valor
+            FROM "EstoqueLoteNota" c
+           WHERE c.cliente_id = ${cli} AND c.empresa_id = ${empresaId} AND c.status IN ('Disponivel', 'Esgotado')
+           GROUP BY c.produto_id
+          HAVING SUM(c.quantidade_disponivel) > 0
+        ) g
+        JOIN "Produto" p ON p.cliente_id = ${cli} AND p.id = g.produto_id
+       ORDER BY p.nome_produto, g.produto_id
+       LIMIT ${LIMITE_RELATORIO_PRODUTOS + 1}`);
+    return [e, l];
+  });
+  const brutas = /** @type {any[]} */ (linhas);
+  if (brutas.length > LIMITE_RELATORIO_PRODUTOS) {
+    throw invalido(`o relatório passa de ${LIMITE_RELATORIO_PRODUTOS} produtos com saldo`, { field: 'empresa_id', reason: 'relatorio_grande_demais' });
+  }
+
+  /** @type {Map<string, { categoria: string, itens: any[], valor: any }>} */
+  const grupos = new Map();
+  let total = dec(0);
+  for (const r of brutas) {
+    const quantidade = dec(r.quantidade ?? 0);
+    const valor = dec(r.valor ?? 0);
+    const categoria = typeof r.categoria === 'string' && r.categoria.trim() ? r.categoria.trim() : SEM_CATEGORIA;
+    if (!grupos.has(categoria)) grupos.set(categoria, { categoria, itens: [], valor: dec(0) });
+    const g = /** @type {{ categoria: string, itens: any[], valor: any }} */ (grupos.get(categoria));
+    g.itens.push({
+      produto_id: r.produto_id,
+      codigo: r.numero_produto ?? r.codigo_interno ?? null,
+      nome: r.nome_produto,
+      unidade: unidadeDeEstoque(r.unidade_principal_estoque),
+      saldo: quantidade.toFixed(CASAS_QUANTIDADE),
+      custo_medio: valor.div(quantidade).toFixed(CASAS_CUSTO),
+      valor: valor.toFixed(CASAS_CUSTO),
+    });
+    g.valor = g.valor.plus(valor);
+    total = total.plus(valor);
+  }
+  // Categorias em ordem alfabética, "Sem categoria" por último; produtos já vêm por nome.
+  const categorias = [...grupos.values()]
+    .sort((a, b) => Number(a.categoria === SEM_CATEGORIA) - Number(b.categoria === SEM_CATEGORIA) || a.categoria.localeCompare(b.categoria, 'pt-BR'))
+    .map((g) => ({ categoria: g.categoria, produtos: g.itens.length, valor: g.valor.toFixed(CASAS_CUSTO), itens: g.itens }));
+  return {
+    empresa: {
+      nome: empresa?.nome ?? null,
+      apelido: empresa?.apelido ?? null,
+      endereco: empresa?.endereco ?? null,
+      cidade: empresa?.cidade ?? null,
+      estado: empresa?.estado ?? null,
+      logotipo_url: empresa?.logotipo_url ?? null,
+    },
+    gerado_em: new Date().toISOString(),
+    categorias,
+    total: { categorias: categorias.length, produtos: brutas.length, valor: total.toFixed(CASAS_CUSTO) },
+  };
+};
+
 // ─── lotes disponíveis (D-PROD-282) ─────────────────────────────────────────
 
 /** D-PROD-282: aviso "vence em até N dias" na tela (a regra é só de exibição). */
