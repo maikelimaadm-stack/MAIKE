@@ -1,10 +1,10 @@
-# Relatório: cadastrar no mapa como no AgriWebb, etapa 4 — régua (D-PROD-364)
+# Relatório: cadastrar no mapa, etapa 4 — régua (D-PROD-364)
 
 **Data:** 2026-11-27 · **Branch:** `claude/nifty-feynman-rh0kdn` · **Decisão:** [D-PROD-364](./DECISIONS.md)
 
 ## Pedido
 
-O proprietário pediu o mapa como o do AgriWebb, que tem uma ferramenta para medir distância e área sem cadastrar nada. Aqui, o único jeito era desenhar no cadastro e descartar.
+O proprietário pediu o mapa como o do app de referência, que tem uma ferramenta para medir distância e área sem cadastrar nada. Aqui, o único jeito era desenhar no cadastro e descartar.
 
 ## O que mudou
 

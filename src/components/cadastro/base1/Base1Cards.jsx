@@ -46,6 +46,8 @@ const gridCls = {
  *   (texto e cor) — padrão: as 3 primeiras letras do título, na cor de destaque
  * @param {(row: object) => import('react').ReactNode} [props.subtitle] opt-in (D-PROD-237): a linha abaixo do título —
  *   padrão: "<rótulo do código> <código>"
+ * @param {(row: object, anterior: object|null) => import('react').ReactNode} [props.separador] opt-in (D-PROD-394): uma
+ *   faixa na largura toda ANTES do card (título de grupo), quando devolve algo. A tela entrega as linhas já na ordem.
  * @param {(row: object) => import('react').ReactNode} [props.corpo] opt-in (D-PROD-267): o corpo do card desenhado pela
  *   tela (no lugar do selo, título, subtítulo e campos); o card continua com a seleção, o abrir e o ⚡ do motor
  */
@@ -70,6 +72,7 @@ export function Base1Cards({
   avatar = undefined,
   subtitle = undefined,
   corpo = undefined,
+  separador = undefined,
 }) {
   const comAcoes = typeof renderAcoesDaLinha === "function";
   const byKey = new Map(columns.map((c) => [c.id, c]));
@@ -133,16 +136,22 @@ export function Base1Cards({
       role="listbox"
       aria-multiselectable
     >
-      {rows.map((r) => {
+      {rows.map((r, indice) => {
         const id = idOf(r);
+        const faixa = separador ? separador(r, indice > 0 ? rows[indice - 1] : null) : null;
         const on = selected.has(id);
         const t = titleCol ? text(titleCol, r) : "";
         const code = codeCol ? text(codeCol, r) : "";
         const selo = avatar ? avatar(r) : null;
         const sub = subtitle ? subtitle(r) : null;
         return (
+          <React.Fragment key={id}>
+          {faixa != null && faixa !== false ? (
+            <div className="col-span-full min-w-0" role="presentation" data-testid="b1-card-separador">
+              {faixa}
+            </div>
+          ) : null}
           <div
-            key={id}
             ref={(el) => {
               refs.current[id] = el;
             }}
@@ -236,6 +245,7 @@ export function Base1Cards({
             </>
             )}
           </div>
+          </React.Fragment>
         );
       })}
     </div>

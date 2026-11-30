@@ -4,13 +4,13 @@
 
 ## Pedido
 
-O proprietário perguntou como o AgriWebb faz e escolheu fazer igual: "faz assim".
+O proprietário perguntou faz e escolheu fazer igual: "faz assim".
 
-## Como o AgriWebb faz (lido no app dele)
+## Como o app de referência faz (lido no app dele)
 
-| Situação | AgriWebb |
+| Situação | App de referência |
 |---|---|
-| Sair da conta | "Sair do AgriWebb? Você vai precisar de uma conexão à internet para entrar novamente." |
+| Sair da conta | "Sair do app? Você vai precisar de uma conexão à internet para entrar novamente." |
 | Tirar uma fazenda do celular | Mostra "Verificando alterações não sincronizadas…" e avisa que o que não foi sincronizado será descartado |
 | Reiniciar o app | "Todos os dados não sincronizados serão perdidos." |
 | Separar por pessoa | Não separa: os dados ficam por fazenda baixada |

@@ -562,6 +562,7 @@ describe('estrutura do workflow quality', () => {
       'gate:package-sync',
       'gate:product-scope',
       'gate:no-secrets',
+      'gate:sem-referencias-externas',
       'gate:deploy-migrations',
       'test:gates',
     ]);
@@ -635,6 +636,7 @@ const EXECUTADOS_NO_DOCS_FAST = [
   'scripts/gates/gate-package-sync.mjs',
   'scripts/gates/gate-product-scope.mjs',
   'scripts/gates/gate-no-hardcoded-secrets.mjs',
+  'scripts/gates/gate-sem-referencias-externas.mjs',
   'scripts/gates/gate-deploy-migrations.mjs',
   'scripts/tests/gates/',
   'scripts/tests/deploy/',

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 /**
  * D-PROD-362 — para onde o celular aponta (graus a partir do norte, sentido horário), para a seta do ponto azul do
- * editor do mapa, como no AgriWebb. Vem da bússola do aparelho (`deviceorientationabsolute` no Android;
+ * editor do mapa. Vem da bússola do aparelho (`deviceorientationabsolute` no Android;
  * `webkitCompassHeading` no iPhone). Andando, o rumo do GPS vale mais que a bússola (`rumoDoGps`).
  * Sem bússola nem rumo, devolve null e a seta não aparece.
  */

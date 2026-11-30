@@ -1,11 +1,11 @@
-# Relatório: cadastrar no mapa como no AgriWebb, etapa 5 — KMZ e exclusão sem internet (D-PROD-367)
+# Relatório: cadastrar no mapa, etapa 5 — KMZ e exclusão sem internet (D-PROD-367)
 
 **Data:** 2026-11-27 · **Branch:** `claude/nifty-feynman-rh0kdn` · **Decisão:** [D-PROD-367](./DECISIONS.md)
 
 ## Pedido
 
-O proprietário pediu o mapa como no AgriWebb, "já confirma também offline". O levantamento da etapa 1 achou duas lacunas:
-- a importação só aceitava KML/GeoJSON, sem o KMZ que o Google Earth e o AgriWebb exportam;
+O proprietário pediu o mapa, "já confirma também offline". O levantamento da etapa 1 achou duas lacunas:
+- a importação só aceitava KML/GeoJSON, sem o KMZ que o Google Earth e o app de referência exportam;
 - excluir pasto sem internet falhava com erro genérico, porque o histórico da área só pode ser conferido no servidor.
 
 ## O que mudou

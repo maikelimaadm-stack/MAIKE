@@ -1,5 +1,5 @@
 /**
- * D-PROD-350 — celular de mais de uma pessoa (como o AgriWebb).
+ * D-PROD-350 — celular de mais de uma pessoa.
  *
  *  SP-01 sair com pendências: com internet, tenta enviar antes e conta de novo; se tudo subiu, não pergunta
  *  SP-02 sem internet: não espera; conta o que ficou

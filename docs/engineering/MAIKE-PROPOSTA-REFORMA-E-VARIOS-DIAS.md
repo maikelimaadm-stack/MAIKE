@@ -54,15 +54,15 @@ Entre o preparo e o primeiro pastejo a área fica **sem gado**.
 - **Semente incrustada (revestida)**: pesa mais. Num estudo da Embrapa, só **34% a 43% do peso** do produto revestido era semente, e a semente nua germinou melhor na maioria dos casos ([Doc 200][d200]). Por isso, comparar kg/ha entre semente nua e incrustada engana: vale guardar o tipo e o VC do rótulo.
 - **Conferir o nascimento**: o mínimo é **20 plantas por m²** (Marandu, Piatã, Xaraés) e **40 por m²** (Mombaça, Tanzânia, Massai) ([passo a passo][pap]).
 
-**Como o Aegro organiza** (o sistema de referência com material público):
-- A **safra** é a "caixa" que junta cultura, período, talhões e todas as atividades ([criar safra][a-safra]).
-- Os tipos de atividade são quase os mesmos do dono: Preparo de solo, Plantio, Fertilização, Aplicação, Colheita e Outro ([planejar][a-plan]).
-- O custo da safra aparece em **R$ total, R$/ha** (custo ÷ área total) e % por tipo de gasto ([custo realizado][a-custo]).
+**Como o app de referência organiza** (o sistema de referência com material público):
+- A **safra** é a "caixa" que junta cultura, período, talhões e todas as atividades (criar safra).
+- Os tipos de atividade são quase os mesmos do dono: Preparo de solo, Plantio, Fertilização, Aplicação, Colheita e Outro (planejar).
+- O custo da safra aparece em **R$ total, R$/ha** (custo ÷ área total) e % por tipo de gasto (custo realizado).
 - Conclusão: o modelo do dono já está alinhado. O que falta no MAIKE é a "caixa" da reforma.
 
 ### 1.2 Proposta concreta
 
-**A) A reforma vira um agrupador** (é a "safra" do Aegro, só que para um pasto).
+**A) A reforma vira um agrupador** (é a "safra" do app de referência, só que para um pasto).
 - O nome é sugerido sozinho: **"Reforma · Pasto da Aroeira · 2026/27"**.
 - É criada pelo botão **Planejar**, que já existe no modelo. Nesta primeira versão, Planejar cria só a caixa, com 4 campos:
   1. Áreas;
@@ -151,17 +151,17 @@ Hoje a lista de referência do MAIKE (D-PROD-215) não tem Ipyporã, Integra, Ta
 
 ### 2.1 O que a pesquisa diz
 
-- **Aegro**: a atividade aceita **várias realizações parciais**, cada uma com seus hectares ou %, e uma barra mostra "área feita ÷ área planejada". As situações são **A fazer, Em progresso, Revisar** (chegou a 100%, falta conferir) e **Concluída**. Só a última é manual ([realizar e concluir][a-real]; [acompanhamento][a-vis]).
-- **Senior SimpleFarm** (ordem de serviço): a OS fica **Aberta** e recebe **apontamentos com data** (pessoa, horário, máquina), que vão somando a área. Depois é **Encerrada**, e pode ser reaberta ([status da OS][s-status]; [validação de área][s-area]; [timesheet][s-time]).
+- **App de referência**: a atividade aceita **várias realizações parciais**, cada uma com seus hectares ou %, e uma barra mostra "área feita ÷ área planejada". As situações são **A fazer, Em progresso, Revisar** (chegou a 100%, falta conferir) e **Concluída**. Só a última é manual (realizar e concluir; acompanhamento).
+- **outro sistema de referência** (ordem de serviço): a OS fica **Aberta** e recebe **apontamentos com data** (pessoa, horário, máquina), que vão somando a área. Depois é **Encerrada**, e pode ser reaberta (status da OS; validação de área; timesheet).
 - **Lançar logo depois**: a Embrapa orienta anotar "logo após a execução de cada atividade, como forma de evitar possíveis falhas no preenchimento" ([caderno de campo][cad]).
-- **Funcionário de pouco estudo**: frases simples, o principal no topo, uma coluna só e menos opções ([Nielsen Norman Group][nng]). O Aegrozap (WhatsApp) **mostra um resumo e pede confirmação** antes de salvar ([Aegrozap][a-zap]).
-- **Não achei** fonte oficial que diga quando um serviço de vários dias "conta como concluído". No Aegro, concluir é **sempre manual**, mesmo com 100% feito. Na Senior, a OS encerrada pode ser reaberta.
+- **Funcionário de pouco estudo**: frases simples, o principal no topo, uma coluna só e menos opções ([Nielsen Norman Group][nng]). O assistente por mensagem do app de referência (WhatsApp) **mostra um resumo e pede confirmação** antes de salvar (assistente por mensagem do app de referência).
+- **Não achei** fonte oficial que diga quando um serviço de vários dias "conta como concluído". No app de referência, concluir é **sempre manual**, mesmo com 100% feito. No outro sistema, a OS encerrada pode ser reaberta.
 
 ### 2.2 O jeito recomendado: abre uma vez e vai somando os dias
 
 **Por quê:**
 - É exatamente como o MAIKE já grava: a atividade é a pasta e o apontamento é o dia.
-- É o que o Aegro e a Senior fazem.
+- É o que o app de referência e o outro sistema fazem.
 - Dá o custo certo de cada dia (horímetro, diárias, combustível).
 - Mostra o andamento enquanto o serviço acontece.
 - Lançar **só no fim** continua possível: é um lançamento só, com início e término. Ninguém fica travado.
@@ -197,7 +197,7 @@ Hoje a lista de referência do MAIKE (D-PROD-215) não tem Ipyporã, Integra, Ta
 - Tocando na linha, aparecem os dias lançados.
 
 **Quando vira Concluída:** só quando alguém diz que acabou: marcando Concluída no último lançamento, ou pelo botão Concluir.
-- **Não conclui sozinho aos 100%**: o hectare é estimado e às vezes tem repasse. A linha mostra **"100%, falta concluir"** em destaque, como o "Revisar" do Aegro.
+- **Não conclui sozinho aos 100%**: o hectare é estimado e às vezes tem repasse. A linha mostra **"100%, falta concluir"** em destaque, como o "Revisar" do app de referência.
 - Quando **todas as áreas** do serviço estão concluídas, a pasta (atividade) **também conclui sozinha**. Hoje ela fica aberta até alguém lembrar.
 - Dá para reabrir, como já dá hoje.
 
@@ -236,7 +236,7 @@ Hoje a lista de referência do MAIKE (D-PROD-215) não tem Ipyporã, Integra, Ta
 - **Fica, como padrão**: sem término, vem marcado Em andamento; com término, vem marcado Concluída.
 - **Muda uma coisa**: a escolha aparece na tela como **"Como fica depois de salvar? [Em andamento] [Concluída]"**, e o resumo antes de salvar repete a escolha.
   - Por quê: quem lança vários dias de uma vez (de 30/11 a 02/12) preenche o término mas **ainda não acabou**. A data sozinha não diz isso.
-  - O Aegro e a Senior também separam "datas do lançamento" de "serviço encerrado".
+  - O app de referência e o outro sistema também separam "datas do lançamento" de "serviço encerrado".
 - **"Pôr o término depois"** = botão **Concluir** na linha, que pergunta só o último dia.
 - Concluída quer dizer **"o serviço acabou"**, mesmo abaixo de 100%. Exemplo: roçou 30 de 40 ha e parou de vez: conclui com 75%.
 - Nenhuma data no futuro, como já é hoje. Só a Planejada (quando existir) terá data futura.
@@ -268,15 +268,6 @@ Hoje a lista de referência do MAIKE (D-PROD-215) não tem Ipyporã, Integra, Ta
 - Embrapa Florestas (2014), *Controle de formigas cortadeiras em sistemas de iLPF*: 15 dias antes do preparo, até 30 dias depois do plantio. https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1003116/1/2014folderttformigas.pdf
 - Embrapa Gado de Corte, **Documentos 200** (2013), *Qualidade de sementes nuas e recobertas de braquiárias*. https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/996155/1/DOC200.pdf
 - Embrapa Uva e Vinho, *Caderno de Campo PIUP*, vol. 2: anotar logo após cada atividade. https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1060080/1/2CadernodeCampoMIOLO1.pdf
-- Aegro, *Como planejar atividades*. https://aegro.com.br/suporte/safras/como-planejar-atividades-no-aegro/
-- Aegro, *Como realizar e concluir atividades*. https://aegro.com.br/suporte/safras/como-realizar-e-concluir-atividades-no-aegro/
-- Aegro, *Formas de visualização e acompanhamento das atividades*. https://aegro.com.br/suporte/safras/formas-de-visualizacao-e-acompanhamento-das-atividades-no-aegro/
-- Aegro, *Como criar uma safra*. https://aegro.com.br/suporte/safras/como-criar-uma-safra/
-- Aegro, *Formas de visualizar o custo realizado da safra* (R$/ha). https://aegro.com.br/suporte/safras/quais-as-formas-de-visualizar-o-custo-realizado-da-minha-safra/
-- Aegro, *Planejar atividades da safra pelo Aegrozap* (resumo e confirmação). https://aegro.com.br/suporte/aegrozap/planejar-atividades-da-safra-pelo-aegrozap/
-- Senior SimpleFarm, *Status da Ordem de Serviço*. https://documentacao.senior.com.br/simplefarm/manual-do-usuario/agricola/ordem-de-servico/status-da-ordem-de-servico
-- Senior SimpleFarm, *Validação de área*. https://documentacao.senior.com.br/simplefarm/manual-do-usuario/agricola/ordem-de-servico/validacao-de-area
-- Senior SimpleFarm, *Timesheet*. https://documentacao.senior.com.br/simplefarm/manual-do-usuario/agricola/ordem-de-servico/timesheet
 - Nielsen Norman Group, *Lower-Literacy Users: Writing for a Broad Consumer Audience*. https://www.nngroup.com/articles/writing-for-lower-literacy-users/
 - Revista Cultivar, *Plano Safra 2019/2020 entra em vigor nesta segunda-feira, 1º de julho* (vale até 30 de junho). https://revistacultivar.com.br/noticias/plano-safra-2019-2020-entra-em-vigor-nesta-segunda-feira-1o-de-julho
 
@@ -290,14 +281,5 @@ Hoje a lista de referência do MAIKE (D-PROD-215) não tem Ipyporã, Integra, Ta
 [form]: https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1003116/1/2014folderttformigas.pdf
 [d200]: https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/996155/1/DOC200.pdf
 [cad]: https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1060080/1/2CadernodeCampoMIOLO1.pdf
-[a-plan]: https://aegro.com.br/suporte/safras/como-planejar-atividades-no-aegro/
-[a-real]: https://aegro.com.br/suporte/safras/como-realizar-e-concluir-atividades-no-aegro/
-[a-vis]: https://aegro.com.br/suporte/safras/formas-de-visualizacao-e-acompanhamento-das-atividades-no-aegro/
-[a-safra]: https://aegro.com.br/suporte/safras/como-criar-uma-safra/
-[a-custo]: https://aegro.com.br/suporte/safras/quais-as-formas-de-visualizar-o-custo-realizado-da-minha-safra/
-[a-zap]: https://aegro.com.br/suporte/aegrozap/planejar-atividades-da-safra-pelo-aegrozap/
-[s-status]: https://documentacao.senior.com.br/simplefarm/manual-do-usuario/agricola/ordem-de-servico/status-da-ordem-de-servico
-[s-area]: https://documentacao.senior.com.br/simplefarm/manual-do-usuario/agricola/ordem-de-servico/validacao-de-area
-[s-time]: https://documentacao.senior.com.br/simplefarm/manual-do-usuario/agricola/ordem-de-servico/timesheet
 [nng]: https://www.nngroup.com/articles/writing-for-lower-literacy-users/
 [psafra]: https://revistacultivar.com.br/noticias/plano-safra-2019-2020-entra-em-vigor-nesta-segunda-feira-1o-de-julho

@@ -1,7 +1,7 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo } from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
-import { comparar, ehCanonico } from "@/lib/dinheiroDecimal";
+import { comparar, ehCanonico, somar } from "@/lib/dinheiroDecimal";
 import { formatarCustoUnitario, formatarQtd, formatarReais } from "@/lib/estoqueConsultaRegras";
 
 /** Chave nova a cada mudança do conjunto de colunas (uma preferência antiga não ressuscita coluna que saiu). */
@@ -61,8 +61,92 @@ export const compararSaldoParaOrdenar = (a, b, colId) => {
 /** @param {any} item */
 export const textoBuscaSaldo = (item) => [item.produto_nome, item.produto_codigo, item.local_estoque_nome].filter(Boolean).join(" ");
 
+const SEM_CATEGORIA = "Sem categoria";
+/** @param {any} item */
+const categoriaDe = (item) => String(item?.categoria || SEM_CATEGORIA);
+/** Subcategoria (quando há) na frente do depósito: "Herbicidas · Galpão sede". @param {any} item */
+const textoDaSegundaLinha = (item) => [item?.subcategoria, item?.local_estoque_nome].filter(Boolean).join(" · ");
+
+/**
+ * D-PROD-394 — ordem dos CARTÕES: a categoria principal primeiro ("Sem categoria" por último), depois a ordenação
+ * escolhida; assim cada categoria vira um bloco só, com o título em cima.
+ * @param {any} a @param {any} b @param {string} colId @returns {number}
+ */
+export const compararSaldoEmCartoes = (a, b, colId) => {
+  const ca = categoriaDe(a);
+  const cb = categoriaDe(b);
+  if (ca !== cb) return Number(ca === SEM_CATEGORIA) - Number(cb === SEM_CATEGORIA) || ca.localeCompare(cb, "pt-BR");
+  const proprio = compararSaldoParaOrdenar(a, b, colId);
+  if (proprio !== null) return proprio;
+  return valorDoCampoSaldo(a, colId).localeCompare(valorDoCampoSaldo(b, colId), "pt-BR", { numeric: true })
+    || String(a?.subcategoria ?? "").localeCompare(String(b?.subcategoria ?? ""), "pt-BR");
+};
+
+/** Soma dos valores canônicos das linhas. @param {any[]} linhas */
+const valorDe = (linhas) => somar(linhas.map((l) => (ehCanonico(l?.valor) ? l.valor : null)), 4);
+
+/**
+ * D-PROD-394 — o título de cada categoria nos cartões (com o subtotal) e, no topo, o valor em estoque. Com mais
+ * páginas por carregar, os valores ficam de fora (somar só o que já veio enganaria).
+ * @param {any[]} linhas @param {boolean} completo
+ * @returns {(item: any, anterior: any) => import('react').ReactNode}
+ */
+export const separadorDosCartoesSaldo = (linhas, completo) => {
+  /** @type {Map<string, any[]>} */
+  const grupos = new Map();
+  for (const l of linhas) grupos.set(categoriaDe(l), [...(grupos.get(categoriaDe(l)) ?? []), l]);
+  return (item, anterior) => {
+    const categoria = categoriaDe(item);
+    if (anterior && categoriaDe(anterior) === categoria) return null;
+    const doGrupo = grupos.get(categoria) ?? [];
+    return (
+      <div className="flex flex-col gap-2">
+        {!anterior && completo ? (
+          <div className="mg-card flex items-baseline justify-between gap-3 px-4 py-3" data-testid="saldo-cartoes-total">
+            <span className="min-w-0 truncate text-[12.5px] text-[var(--mg-text-3,#6b6c66)]">Valor em estoque · {linhas.length} {linhas.length === 1 ? "item" : "itens"}</span>
+            <b className="shrink-0 whitespace-nowrap text-[15px] font-bold tabular-nums">{formatarReais(valorDe(linhas))}</b>
+          </div>
+        ) : null}
+        <div className="flex items-baseline justify-between gap-3 px-1 pt-2" data-testid="saldo-cartoes-categoria">
+          <span className="min-w-0 truncate text-[12.5px] font-semibold text-[var(--mg-text-3,#6b6c66)]">{categoria}</span>
+          {completo ? <span className="shrink-0 whitespace-nowrap text-[12.5px] font-semibold tabular-nums text-[var(--mg-text-3,#6b6c66)]">{formatarReais(valorDe(doGrupo))}</span> : null}
+        </div>
+      </div>
+    );
+  };
+};
+
+/**
+ * D-PROD-394 — o corpo do cartão do Saldo, no desenho do "Cartão 1" aprovado e no visual da casa: o produto com a
+ * quantidade em verde; o depósito com o valor; e o custo médio. Sem selo, sem rótulos empilhados e sem ações.
+ * @param {any} item
+ */
+export const corpoDoCartaoSaldo = (item) => {
+  const linha = "flex items-baseline justify-between gap-3";
+  const apagado = "min-w-0 truncate text-[12.5px] text-[var(--mg-text-3,#6b6c66)]";
+  const numero = "shrink-0 whitespace-nowrap text-[12.5px] tabular-nums";
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="saldo-cartao">
+      <div className={`${linha} pr-7`}>
+        <span className="min-w-0 truncate text-[14px] font-semibold" title={valorDoCampoSaldo(item, "produto")}>{valorDoCampoSaldo(item, "produto") || "–"}</span>
+        <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-[#1f8a47]" data-testid="saldo-quantidade">{valorDoCampoSaldo(item, "quantidade") || "–"}</span>
+      </div>
+      <div className={linha}>
+        <span className={apagado} title={textoDaSegundaLinha(item)}>{textoDaSegundaLinha(item) || "–"}</span>
+        <span className={numero}>{valorDoCampoSaldo(item, "valor") || "–"}</span>
+      </div>
+      <div className={linha}>
+        <span className={apagado}>Custo médio</span>
+        <span className={numero}>{valorDoCampoSaldo(item, "custo") || "–"}</span>
+      </div>
+    </div>
+  );
+};
+
 /** @param {any} props */
 export default function TabelaSaldoEstoque(props) {
+  const emCartoes = props.viewMode === "cards";
+  const separador = useMemo(() => separadorDosCartoesSaldo(props.rows ?? [], !props.temMais), [props.rows, props.temMais]);
   // D-PROD-388: a quantidade em verde e destaque (como no cartão aprovado); o resto, texto simples.
   const renderCell = useCallback((/** @type {any} */ item, /** @type {string} */ colId) => {
     const texto = valorDoCampoSaldo(item, colId) || "–";
@@ -75,14 +159,16 @@ export default function TabelaSaldoEstoque(props) {
       storageKey={SALDO_ESTOQUE_STORAGE_KEY}
       droppableId="colunas-estoque-saldo"
       getFieldValue={valorDoCampoSaldo}
-      compararParaOrdenar={compararSaldoParaOrdenar}
+      compararParaOrdenar={emCartoes ? compararSaldoEmCartoes : compararSaldoParaOrdenar}
       renderCell={renderCell}
       defaultSortKey="produto"
       defaultSortDir="asc"
       emptyText={props.emptyText}
       isLoading={props.isLoading}
       onOpen={props.onOpen}
-      renderAcoesDaLinha={props.renderAcoesDaLinha}
+      renderAcoesDaLinha={emCartoes ? undefined : props.renderAcoesDaLinha}
+      cardsBody={corpoDoCartaoSaldo}
+      cardsSeparador={emCartoes ? separador : undefined}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}
       searchQuery=""

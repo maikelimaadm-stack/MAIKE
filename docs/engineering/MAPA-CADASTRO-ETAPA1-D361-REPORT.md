@@ -1,10 +1,10 @@
-# Relatório: cadastrar no mapa como no AgriWebb, etapa 1 (D-PROD-361)
+# Relatório: cadastrar no mapa, etapa 1 (D-PROD-361)
 
 **Data:** 2026-11-27 · **Branch:** `claude/nifty-feynman-rh0kdn` · **Decisão:** [D-PROD-361](./DECISIONS.md)
 
 ## Pedido
 
-O proprietário pediu cadastrar pastos, pontos e linhas no mapa como no AgriWebb: movendo o ponto, usando a minha localização, e também sem internet com sincronização.
+O proprietário pediu cadastrar pastos, pontos e linhas no mapa: movendo o ponto, usando a minha localização, e também sem internet com sincronização.
 
 ## O que já existia (levantamento)
 
@@ -17,7 +17,7 @@ O editor do Cadastro do Mapa (`MapaDesenho`) já:
 
 Faltava chegar a ele pelo Mapa Geral, e os alvos de toque eram pequenos (vértice com 14 px, botões com 28 px).
 
-Lacunas frente ao AgriWebb, que ficam para as próximas etapas:
+Lacunas frente ao app de referência, que ficam para as próximas etapas:
 - mira fixa no centro;
 - seguir minha posição e direção;
 - caminhar gravando o contorno sozinho;

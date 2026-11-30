@@ -181,11 +181,11 @@ Data: 20/11/2026. Escopo: só operações em **áreas** (pastos, cercas, estrada
   Esses grupos **batem quase um a um com os 7 tipos do MAIKE**. Outro estudo citado ali mostra que adubo e semente passam de 50% do custo.
 - **Histórico do pasto:** forrageira atual e data do plantio; última calagem, fosfatagem e adubação com N; últimas aplicações e o alvo; "liberado em".
 - **Avisos configuráveis:** por exemplo, "calcário há mais de 3 anos" e "fósforo há mais de 2", pelas fazendas de referência acima. São parâmetros, não regra.
-- **Planejado × realizado:** o Aegro compara automaticamente o orçado e o realizado por talhão à medida que as atividades são concluídas.
+- **Planejado × realizado:** o app de referência compara automaticamente o orçado e o realizado por talhão à medida que as atividades são concluídas.
 - **O que as referências mostram:**
-  - **Aegro:** custo por talhão e por ha; baixa do estoque na realização; realização parcial com status Em progresso, Revisar e Concluída; app de campo que funciona sem sinal e sincroniza depois; Aegrozap, assistente no WhatsApp que monta o registro e espera confirmação.
-  - **JetBov de Pasto:** mapa de piquetes, tarefas para a equipe com prazo e registros sem internet.
-  - **iRancho e Prodap:** **não achei** material público detalhando o registro de operações em pasto.
+  - **App de referência:** custo por talhão e por ha; baixa do estoque na realização; realização parcial com status Em progresso, Revisar e Concluída; app de campo que funciona sem sinal e sincroniza depois; assistente por mensagem do app de referência, assistente no WhatsApp que monta o registro e espera confirmação.
+  - **Outro app de pecuária:** mapa de piquetes, tarefas para a equipe com prazo e registros sem internet.
+  - **Outros dois apps de pecuária:** **não achei** material público detalhando o registro de operações em pasto.
 
 ---
 
@@ -230,8 +230,8 @@ Cuidados ao ler esses números:
 
 **Padrão "o campo lança, o escritório confere":** **não achei estudo brasileiro** sobre isso. A evidência é indireta:
 - o atendente humano de Medhi, que reduziu o erro em 10 vezes;
-- o status "Revisar" do Aegro antes de concluir;
-- o Aegrozap, que pergunta o que falta e só salva depois da confirmação.
+- o status "Revisar" do app de referência antes de concluir;
+- o assistente por mensagem do app de referência, que pergunta o que falta e só salva depois da confirmação.
 
 ### 4.3 Boas práticas para o MAIKE
 - Uma pergunta por tela, com botões grandes de ícone e 1 ou 2 palavras.
@@ -386,10 +386,6 @@ Cuidados ao ler esses números:
 - Medhi et al. (2011): https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ToCHI2711_Medhi.pdf
 - Nielsen Norman Group (2005): https://www.nngroup.com/articles/writing-for-lower-literacy-users/
 
-**Softwares de referência**
-- Aegro, realização de atividades: https://aegro.com.br/suporte/safras/como-realizar-e-concluir-atividades-no-aegro/
-- Aegrozap: https://aegro.com.br/suporte/aegrozap/planejar-atividades-da-safra-pelo-aegrozap/
-- Aegro Campo: https://aegro.com.br/produtos/aplicativo-aegro-campo/
-- JetBov de Pasto: https://apps.apple.com/app/id6447628321
+**Softwares de referência:** páginas públicas de apps de gestão rural; os nomes e endereços saíram pela regra sem referências externas.
 
-**Não achei:** prazo de carência em dias do Fastac Duo; norma que obrigue o produtor pessoa física a manter caderno de aplicação; época fixa de roçada em fonte técnica aberta; material público da Prodap e do iRancho sobre registro de operações em pasto; estudo brasileiro sobre o fluxo "campo lança, escritório confere".
+**Não achei:** prazo de carência em dias do Fastac Duo; norma que obrigue o produtor pessoa física a manter caderno de aplicação; época fixa de roçada em fonte técnica aberta; material público de outros apps de pecuária sobre registro de operações em pasto; estudo brasileiro sobre o fluxo "campo lança, escritório confere".
