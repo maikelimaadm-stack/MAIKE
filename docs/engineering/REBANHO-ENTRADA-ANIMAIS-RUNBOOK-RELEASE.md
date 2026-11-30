@@ -1,11 +1,11 @@
-# MAIKE — Rebanho por pasto × categoria, etapa 2: runbook de release EXPAND (D-PROD-394)
+# MAIKE — Rebanho por pasto × categoria, etapa 2: runbook de release EXPAND (D-PROD-396)
 
 > **Estado: PLANO — aguardando o GO do proprietário.** `SCHEMA_APPLIED_PROD: NÃO`.
 >
 > Cada passo exige o GO do proprietário e para no primeiro desvio com **`RELEASE_BLOCKED`**. Valores entre `<…>` são
 > preenchidos na hora, a partir de leituras reais, nunca copiados deste texto.
 
-Decisão: [D-PROD-394](./DECISIONS.md) · Plano: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) ·
+Decisão: [D-PROD-396](./DECISIONS.md) · Plano: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) ·
 Relatório: [`REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md`](./REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md).
 
 ## 0. O que muda no banco
