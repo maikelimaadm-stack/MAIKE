@@ -165,7 +165,7 @@ export function precisaEndireitar(e) {
 }
 
 export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregadas = true, mostrarAreas, corDaArea, estiloPasto, tipoMapa, empresaId, ativo = true, onClickArea, onFalha, onMapa, linhas, onClickLinha, localizacao, desenho = null, onTocarDesenho = null, cameraAoVivo = false, onTocarMapa = null }) {
-  // D-PROD-386: com `onTocarMapa` (marcando o ponto da tarefa), todo toque no mapa vai para ele com o lugar do dedo
+  // D-PROD-387: com `onTocarMapa` (marcando o ponto da tarefa), todo toque no mapa vai para ele com o lugar do dedo
   // (ou do ícone tocado), e nada abre detalhe
   const tocarMapaRef = useRef(onTocarMapa);
   tocarMapaRef.current = onTocarMapa;

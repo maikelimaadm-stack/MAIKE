@@ -48,7 +48,7 @@ export const registrarPassadaExtra = (fn) => {
 };
 
 /**
- * D-PROD-386: o que mais espera a internet fora das filas (ex.: as fotos de tarefa guardadas no celular). Sem isso, a
+ * D-PROD-387: o que mais espera a internet fora das filas (ex.: as fotos de tarefa guardadas no celular). Sem isso, a
  * foto que sobrou sozinha só subia ao abrir o app de novo. Nunca derruba a conta.
  * @type {Set<() => Promise<boolean>>}
  */

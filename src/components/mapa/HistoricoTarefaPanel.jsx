@@ -130,7 +130,7 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
               <>
                 <SeloHistorico tom="data">{formatDateBR(quando)}</SeloHistorico>
                 {item.status ? <SeloHistorico>{item.status}</SeloHistorico> : null}
-                {/* D-PROD-386: feito sem internet, ainda no celular */}
+                {/* D-PROD-387: feito sem internet, ainda no celular */}
                 {item._isOffline ? <SeloHistorico>Aguardando envio</SeloHistorico> : null}
               </>
             }

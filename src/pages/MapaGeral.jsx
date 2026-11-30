@@ -151,7 +151,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [formularioTarefa, setFormularioTarefa] = useState(/** @type {{ tarefa: any | null, voltarParaLista: boolean } | null} */ (null));
   const [animTelaTarefa, setAnimTelaTarefa] = useState(/** @type {"empurrar" | "voltar" | null} */ (null));
   const [selecionandoLocalTarefa, setSelecionandoLocalTarefa] = useState(false);
-  /** D-PROD-386: a marcação do ponto da tarefa, lida na hora do toque (os ouvintes do mapa não esperam o React) */
+  /** D-PROD-387: a marcação do ponto da tarefa, lida na hora do toque (os ouvintes do mapa não esperam o React) */
   const selecionandoRef = useRef(false);
   const [rascunhoTarefa, setRascunhoTarefa] = useState(null);
   const [showInsights, setShowInsights] = useState(false);
@@ -1102,7 +1102,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const selecionarLocalRef = useRef(handleSelectTaskLocation);
   selecionarLocalRef.current = handleSelectTaskLocation;
   /**
-   * D-PROD-386: marcando o ponto da tarefa, o toque em cima de um ícone (lote, cocho, ponto, tarefa) também marca o
+   * D-PROD-387: marcando o ponto da tarefa, o toque em cima de um ícone (lote, cocho, ponto, tarefa) também marca o
    * ponto ali, e não abre o detalhe dele. No MapLibre quem marca é o clique do mapa (com o lugar exato do dedo); no mapa
    * do Google do site, o lugar do ícone. Devolve true quando o toque foi para a marcação.
    * @param {{ lat?: number, lng?: number } | null} [lugar]
@@ -1139,7 +1139,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       setItemNoEditor({ tipo: 'area', item: area });
       return;
     }
-    // D-PROD-386: marcando o ponto da tarefa, quem marca é o toque no mapa, com o lugar do dedo: no MapLibre o clique
+    // D-PROD-387: marcando o ponto da tarefa, quem marca é o toque no mapa, com o lugar do dedo: no MapLibre o clique
     // do mapa; no mapa do Google, o toque já chega com o lugar (onTocarMapa). Sem lugar, nunca o ponto antigo.
     if (selecionandoRef.current) {
       if (mapaGoogle && coords && Number.isFinite(Number(coords.lat))) selecionarLocalRef.current(coords, area);

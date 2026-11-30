@@ -290,7 +290,7 @@ export async function criarMapaGoogleWeb({ element, config }) {
       for (const q of pts) caixa.extend({ lat: q.lat, lng: q.lng });
       mapa.fitBounds(caixa, 80);
     },
-    /** D-PROD-386: o toque no mapa fora de pasto e de linha (marcar o ponto da tarefa). @param {(e: { latitude: number, longitude: number }) => void} cb */
+    /** D-PROD-387: o toque no mapa fora de pasto e de linha (marcar o ponto da tarefa). @param {(e: { latitude: number, longitude: number }) => void} cb */
     async setOnMapClickListener(cb) {
       ouvintes.push(
         mapa.addListener("click", (/** @type {any} */ ev) => {

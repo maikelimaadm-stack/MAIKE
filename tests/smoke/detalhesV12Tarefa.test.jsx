@@ -530,7 +530,7 @@ describe("Rodapé: Editar · Registrar evento · Concluir", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(atualizarTarefa.mock.calls[0][1]).toMatchObject({ observacoes: "Levar alicate.", prioridade: "Alta", historico_evento: "Edição" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar tarefa" })).toBeNull());
-    // A releitura do histórico (invalidado) termina dentro do teste. D-PROD-386: com internet, uma delas vai direto ao
+    // A releitura do histórico (invalidado) termina dentro do teste. D-PROD-387: com internet, uma delas vai direto ao
     // servidor (force), para o evento novo aparecer na hora.
     await waitFor(() => expect(refreshMapaCacheEntry).toHaveBeenCalledTimes(3));
     expect(refreshMapaCacheEntry.mock.calls.some(([chave, , opcoes]) => chave === "historicoTarefa" && opcoes?.force === true)).toBe(true);

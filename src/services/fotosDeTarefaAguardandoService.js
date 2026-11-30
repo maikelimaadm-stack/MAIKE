@@ -25,7 +25,7 @@ import { registrarEsperaExtra, registrarPassadaExtra } from '@/lib/offline/sincr
 import { classificarFalhaDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { idsComCriacaoPendenteNaFilaDeEntidades, idsComPendenciaNaFilaDeEntidades, listarItensDaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
 
-/** D-PROD-386: as tarefas com exclusão esperando na fila. */
+/** D-PROD-387: as tarefas com exclusão esperando na fila. */
 const idsComExclusaoNaFila = async () =>
   new Set(
     (await listarItensDaFilaDeEntidades())
@@ -114,7 +114,7 @@ export const enviarOuSepararFotos = async (arquivos) => {
       const { file_url } = await enviarAnexo({ file: lista[i] });
       urls.push(file_url);
     } catch (erro) {
-      // D-PROD-386: sessão vencida também (a tarefa vai para a fila nesse caso): antes a tarefa inteira dava erro
+      // D-PROD-387: sessão vencida também (a tarefa vai para a fila nesse caso): antes a tarefa inteira dava erro
       const falha = classificarFalhaDeEnvio(erro);
       if (falha === 'rede' || falha === 'sessao') return { urls, paraGuardar: lista.slice(i) };
       throw erro;
@@ -124,7 +124,7 @@ export const enviarOuSepararFotos = async (arquivos) => {
 };
 
 /**
- * D-PROD-386 — a tarefa foi excluída: as fotos dela guardadas no celular saem junto (antes ficavam presas, tentando
+ * D-PROD-387 — a tarefa foi excluída: as fotos dela guardadas no celular saem junto (antes ficavam presas, tentando
  * subir para uma tarefa que não existe mais, até virar "precisa de atenção"). Nunca lança.
  * @param {string} tarefaId
  */
@@ -149,7 +149,7 @@ export const excluirFotosGuardadasDaTarefa = async (tarefaId) => {
   return saiu;
 };
 
-/** D-PROD-386: há fotos de tarefa guardadas no celular esperando a internet? (conta para disparar o envio) */
+/** D-PROD-387: há fotos de tarefa guardadas no celular esperando a internet? (conta para disparar o envio) */
 export const temFotosDeTarefaGuardadas = async () => {
   try {
     return (await getAllPendingTarefaImages()).some((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
@@ -335,7 +335,7 @@ export const enviarFotosDeTarefasGuardadas = async () => {
   // D-PROD-335: a tarefa com criação OU edição na fila (inclusive recusada) espera: a soma das fotos não passa à
   // frente do que foi guardado antes, nem vai a uma tarefa que o servidor ainda não tem.
   const pendentesNaFila = await idsComPendenciaNaFilaDeEntidades('LancamentoTarefa').catch(() => new Set());
-  // D-PROD-386: a tarefa com exclusão na fila não recebe fotos (ia somá-las a uma tarefa que está saindo)
+  // D-PROD-387: a tarefa com exclusão na fila não recebe fotos (ia somá-las a uma tarefa que está saindo)
   const excluindoNaFila = await idsComExclusaoNaFila().catch(() => new Set());
   let enviadas = 0;
   /** @type {any[]} */
@@ -382,5 +382,5 @@ export const enviarFotosDeTarefasGuardadas = async () => {
 };
 
 registrarPassadaExtra(enviarFotosDeTarefasGuardadas);
-// D-PROD-386: as fotos guardadas sozinhas (sem nada na fila) também disparam a sincronização de minuto em minuto
+// D-PROD-387: as fotos guardadas sozinhas (sem nada na fila) também disparam a sincronização de minuto em minuto
 registrarEsperaExtra(temFotosDeTarefaGuardadas);

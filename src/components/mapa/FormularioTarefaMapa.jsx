@@ -130,7 +130,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     });
   }, [nomeUsuarioAtual]);
 
-  // D-PROD-386: ao voltar de "Marcar/Alterar ponto no mapa", as fotos novas escolhidas antes voltam junto (antes eram
+  // D-PROD-387: ao voltar de "Marcar/Alterar ponto no mapa", as fotos novas escolhidas antes voltam junto (antes eram
   // perdidas sem aviso: o formulário fecha enquanto a pessoa toca no mapa)
   const fotosQueVoltaram = /** @type {File[]} */ (tarefa?._fotosNovas || initialDraft?._fotosNovas || []);
   const [pendingImageFiles, setPendingImageFiles] = useState(fotosQueVoltaram); // File[] aguardando upload
@@ -180,7 +180,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
   };
 
   /**
-   * D-PROD-386: o que vai para o mapa enquanto a pessoa marca o ponto e volta depois: o formulário, as fotos novas e a
+   * D-PROD-387: o que vai para o mapa enquanto a pessoa marca o ponto e volta depois: o formulário, as fotos novas e a
    * tarefa como estava (`_original`: a versão que o servidor confere e o ponto de antes, para o histórico dizer
    * "Mudança de Local"). Nas voltas seguintes, o `_original` da primeira vez continua.
    */

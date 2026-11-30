@@ -259,7 +259,7 @@ const baixarJa = async ({ empresaId, aoAvancar }) => {
  * leituras de cocho, tarefas). Os lotes do mapa vêm das posições do rebanho (uma leitura por fazenda). O resto do
  * mapa, os cadastros e as telas ficam para a baixa completa (rara) e para a própria tela, quando abre.
  */
-// D-PROD-386: o histórico das tarefas também (antes só a baixa completa o trazia: o evento feito no escritório não
+// D-PROD-387: o histórico das tarefas também (antes só a baixa completa o trazia: o evento feito no escritório não
 // aparecia no celular até a baixa completa seguinte).
 export const CHAVES_DA_SINCRONIA_LEVE = Object.freeze(['lotes', 'pontos', 'pontosSuplementacao', 'linhas', 'eventosSuplementacao', 'leiturasCocho', 'tarefas', 'historicoTarefa']);
 

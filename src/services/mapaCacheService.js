@@ -231,7 +231,7 @@ const comFilaDaEntidade = async (entidade, itens, empresaId, aoCriar, noMapa) =>
 const ativoNoMapa = (/** @type {any} */ r) => r?.ativo !== false;
 
 /**
- * D-PROD-386 — os eventos do histórico das tarefas feitos SEM internet aparecem já nos detalhes e no histórico da
+ * D-PROD-387 — os eventos do histórico das tarefas feitos SEM internet aparecem já nos detalhes e no histórico da
  * tarefa (antes só depois de enviados: a tarefa criada sem internet mostrava "Nenhum evento registrado"). Cada
  * gravação da tarefa na fila que leva um evento vira um evento "esperando envio" (`_isOffline`), por cima dos do
  * servidor. Depois do envio, o do servidor entra no lugar dele (o item sai da fila).
@@ -243,7 +243,7 @@ const comEventosDaFila = async (itens, empresaId) => [
 ];
 
 /**
- * D-PROD-386 — os eventos do histórico que esperam envio, a partir dos itens da fila de cadastros (puro).
+ * D-PROD-387 — os eventos do histórico que esperam envio, a partir dos itens da fila de cadastros (puro).
  * @param {any[]} itensDaFila o que `listarItensDaFilaDeEntidades` devolve @param {string|null} empresaId
  */
 export const eventosDeTarefaNaFila = (itensDaFila, empresaId) => {

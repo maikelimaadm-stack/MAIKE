@@ -11402,7 +11402,9 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **App:** APK oficial **1.0.10** (código 11, `nativoMinimo` 5: o pacote novo roda no APK anterior).
 - **Testes:** `editorNoMapaD385.test.jsx` (E1–E10), `mapaControlesV13`, `mapaFocoBarraV12` (BARRA-9 a 11), `mapaPreferenciasIntegrada` (localização liga/desliga e centralizar).
 
-## D-PROD-386 — Tarefas sem internet: o ponto marcado no mapa, as fotos, o histórico e a fila revistos
+## D-PROD-387 — Tarefas sem internet: o ponto marcado no mapa, as fotos, o histórico e a fila revistos
+
+> **Numeração:** nasceu D-PROD-386 (os testes no celular, TESTE 38 a 40, saíram com esse número), mas a PR #477 (estoque, aberta antes) já reservava a D-PROD-386. Esta é a **D-PROD-387**.
 
 **Data:** 2026-11-30 · **Origem:** o proprietário, usando o app sem internet: "não altera ponto, não salva com imagem, não mostra histórico"; pediu a revisão de tudo, comparando com o jeito de trabalhar offline do app de referência (só a lógica).
 
@@ -11419,7 +11421,21 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fotos:** sessão vencida também guarda a foto (antes a tarefa inteira dava erro); fotos guardadas sozinhas disparam o envio de minuto em minuto (`registrarEsperaExtra`); excluir a tarefa apaga as fotos guardadas dela; tarefa com exclusão na fila não recebe fotos.
 - **Fila:** a edição de um registro que não está na cópia do celular não grava ali um registro "em branco"; a edição somada a uma criação pendente soma aos dados da criação.
 - **Avisos:** "Alteração/Evento salvo no aparelho" quando ficou para depois; falha ao registrar evento avisa (antes nada).
-- **Testes:** `tarefasOfflineD386.test.js` (TO-01 a TO-07); `detalhesV12Tarefa` (histórico relido do servidor); `fotosEmPartesD357` (mocks).
+- **Testes:** `tarefasOfflineD387.test.js` (TO-01 a TO-07); `detalhesV12Tarefa` (histórico relido do servidor); `fotosEmPartesD357` (mocks).
 - **Fica para depois:** fotos presas atrás de uma edição recusada (esperam a pessoa decidir na Sincronização); histórico por tarefa no servidor (hoje os 500 mais novos do cliente).
 
-<!-- Próxima decisão: D-PROD-387 -->
+## D-PROD-388 — Tarefas e offline no padrão do app de campo da Inttegra: levantamento (FATIA 1 de 6)
+
+**Data:** 2026-11-30 · **Origem:** o proprietário pediu tarefas no padrão do app de campo da Inttegra ("simples, mas melhor") e o offline no mesmo nível ou acima, em 6 fatias; a primeira é só o levantamento. Pediu também seguir no ramo de teste dele (o APK de teste), em vez de uma branch por fatia.
+
+- **Decisão:** comparar a referência (só o funcionamento; nada copiado, APK fora do repositório) com o MAIKE e registrar as lacunas em [`REF-INTTEGRA-TAREFAS-OFFLINE.md`](./REF-INTTEGRA-TAREFAS-OFFLINE.md), com a fatia que resolve cada uma.
+- **Achados que mudam o plano:**
+  - hoje só quem tem acesso total grava tarefa no servidor (`GUARDAS.tarefa = porAcessoTotal`): a Fatia 2 cria a permissão do responsável (age na própria tarefa) e a de quem gerencia;
+  - o servidor não confere as mudanças de estado (qualquer PATCH muda o status): a Fatia 2 traz comandos com a regra no servidor, `operation_id` e versão;
+  - a referência tem UM responsável e pausa como "impedimento"; o MAIKE terá 1 ou mais responsáveis e pausa com motivo opcional;
+  - o histórico não grava quem fez: a Fatia 2 grava o autor;
+  - o "notificar em" da referência vira o aviso "vence em breve" (Fatia 4);
+  - no envio seguro o MAIKE já está acima (operation_id, "precisa de atenção", recusa por versão, envio em segundo plano); a lacuna do offline é a apresentação (Fatia 5).
+- **Ramo:** a pedido do proprietário, as fatias seguem no ramo de teste dele (`claude/bold-hypatia-xvovry`), uma depois da outra, cada uma com a sua decisão e o seu relatório; os PRs são abertos por fatia quando ele aprovar no celular.
+
+<!-- Próxima decisão: D-PROD-389 -->

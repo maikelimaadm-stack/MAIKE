@@ -1,6 +1,6 @@
-# MAIKE — Tarefas sem internet: ponto, fotos, histórico e fila (D-PROD-386)
+# MAIKE — Tarefas sem internet: ponto, fotos, histórico e fila (D-PROD-387)
 
-**Data:** 2026-11-30 · **Decisão:** [D-PROD-386](./DECISIONS.md) · **Branch:** `claude/bold-hypatia-xvovry` · **Migration:** nenhuma
+**Data:** 2026-11-30 · **Decisão:** [D-PROD-387](./DECISIONS.md) · **Branch:** `claude/bold-hypatia-xvovry` · **Migration:** nenhuma
 
 ## 1. Pedido
 
@@ -31,7 +31,7 @@ O proprietário, usando o app sem internet: a tarefa não muda de ponto, não sa
 
 ## 4. Testes
 
-- `tarefasOfflineD386.test.js` (10 testes; TO-07: a gravação roda com o aparelho sem rede)
+- `tarefasOfflineD387.test.js` (10 testes; TO-07: a gravação roda com o aparelho sem rede)
 - Reproduzido no navegador (harness, rede cortada): antes, "Salvando…" para sempre; depois, "Tarefa salva no aparelho" na hora e o item na fila, `detalhesV12Tarefa`, `fotosEmPartesD357`.
 - `test:smoke` inteiro, lint e gates.
 
