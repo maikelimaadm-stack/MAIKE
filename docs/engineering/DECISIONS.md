@@ -11464,6 +11464,71 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Testes:** `tarefasOfflineD387.test.js` (TO-01 a TO-07); `detalhesV12Tarefa` (histórico relido do servidor); `fotosEmPartesD357` (mocks).
 - **Fica para depois:** fotos presas atrás de uma edição recusada (esperam a pessoa decidir na Sincronização); histórico por tarefa no servidor (hoje os 500 mais novos do cliente).
 
+## D-PROD-388 — Estoque: relatório impresso pelo "Imprimir" do Saldo, com categoria principal e subcategoria; cartão do Saldo
+
+**Data:** 2026-11-30 · **Origem:** o proprietário, depois de ver os modelos: "inclua esse relatório C [...] não preciso que crie agora uma aba de relatório, você pode colocar lá na impressão do saldo, no botão de mais opções tem lá imprimir, ele vai imprimir de acordo com o filtro da tabela, e meu card você vai ajustar para ficar com as informações do cartão 3" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-388 (a D-PROD-387 está reservada pela PR #478). O marcador passa a D-PROD-389.
+
+- **Sai a aba "Relatório"** (D-PROD-386). O relatório "Estoque atual" passa a ser impresso pelo **"Imprimir" de Mais opções da aba Saldo**, com os **filtros da tabela**: depósito, "com saldo / com e sem saldo" e a busca aplicada. Os filtros usados aparecem numa linha do cabeçalho da folha.
+- **Folha (o "Relatório C" aprovado), em desenho mais delicado** (letras menores, pesos leves, linhas finas e claras):
+  - o cabeçalho da empresa aprovado na D-PROD-386;
+  - cada **categoria principal** como uma seção, com a quantidade de produtos e o subtotal;
+  - a **Subcategoria** na frente do produto, seguida de Cód., Produto, Un., Saldo, Custo médio (R$) e Valor (R$);
+  - o quadro **"Resumo por categoria"** (produtos, valor e % do total) e o total geral.
+- **Categoria principal e subcategoria** saem do cadastro de Categorias, sem campo novo: se a categoria do produto tem "categoria pai", ela é a subcategoria e o pai é a principal; sem pai, ela é a principal e a subcategoria fica vazia.
+- **Servidor:** `GET /estoque/relatorio/estoque-atual` ganha `local_estoque_id`, `q` e `somente_com_saldo` (os mesmos do Saldo) e devolve `filtros` e `subcategoria`. Produto sem saldo sai sem custo médio.
+- **Impressão:** a folha é montada direto no `body` só enquanto a impressão está aberta; no papel, só ela aparece (A4 retrato).
+- **Cartão do Saldo:** passa a mostrar quantidade (em verde), custo médio, valor e depósito, as informações do "Cartão 3". A lista continua uma linha por produto em cada depósito.
+- **Sai:** os botões "Salvar PDF" e "Excel" da aba removida. O PDF sai pela impressão ("Salvar como PDF") e a planilha pelo "Exportar" que o Saldo já tem.
+- **Testes:** `estoqueRelatorioAtual.test.mjs` (PG, 5), `estoqueRelatorio.test.jsx` (7), `estoqueTela.test.jsx`.
+
+
+## D-PROD-389 — Rebanho por PASTO × CATEGORIA com a ORIGEM guardada por trás: levantamento e plano (etapa 1 de 5)
+
+**Data:** 2026-11-30 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA, com a ORIGEM guardada por trás" (5 etapas, uma PR por etapa, nada muda nos números que já existem) · **Migration:** nenhuma (etapa só de documento)
+
+> **Numeração:** o prompt citou a D-PROD-385 como a última. `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-389: a D-PROD-386 está na `main`, a D-PROD-387 está reservada pela PR #478 e a D-PROD-388 pela PR #479. O marcador passa a D-PROD-390 (e, com a D-PROD-390 da PR #481 já na `main`, a D-PROD-391).
+
+- **Plano:** [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md). O levantamento foi feito em 4 frentes: motor; comandos e telas; quem cita lote/posição; offline.
+- **Modelo:**
+  - **Origem = a entrada de animais**, que é o `Lote` de hoje renomeado para `EntradaAnimais` com os mesmos ids, mais as linhas por categoria `EntradaAnimaisLinha`.
+  - **Posição = pasto × categoria × sexo × categoria de manejo × identificador.** A origem sai da `chave_identidade`.
+  - **A partida ganha `origem_id`.** O saldo por origem é a soma das partidas; a `linhagem` sai e vira `origens[]` calculado.
+  - **O peso continua por posição.**
+- **Proporcional:** maiores restos. Desempate pela entrada mais antiga, depois `numero_entrada`, depois `id`. A soma fecha exata.
+- **Migração (etapa 3):** por empresa.
+  - Junta as posições pela identidade nova e reaponta as partidas com a origem.
+  - O peso do grupo é ponderado por dia.
+  - Conferência por empresa, pasto, categoria, origem e **dia**: simulação com ROLLBACK, e ativação só com zero diferença.
+  - Caminho de volta pela `RebanhoPosicaoMigrada`.
+  - A empresa não ativada segue o código de hoje (`RebanhoLedgerAtivacao.modelo`).
+- **Achados que aumentam as etapas:**
+  - hoje nenhum comando do rebanho funciona sem internet: os tipos novos na fila única entram nas etapas 2 e 4;
+  - o financeiro não cita o gado (é o `EstoqueLoteNota`);
+  - `loteVivo.js` é o ponto único da etapa 5;
+  - a rota `manejo-lote` está sem uso (sai na etapa 4).
+- **Confirmações do proprietário (2026-11-30, telas de escolha):**
+  - a tabela física da entrada passa a ser **`CADANIMAIS`** (model `EntradaAnimais`, linhas em `CADANIMAISLINHA`), com "Entrada de animais" no menu e na tela;
+  - o identificador é pela **sigla**;
+  - o desempate do proporcional vai para a **compra mais antiga**;
+  - o `nome` da entrada **sai de vez**;
+  - o sem-internet do rebanho primeiro entraria nas etapas 2 e 4; depois o proprietário mudou: **"sem internet ainda, offline é depois"**. As etapas 2 a 5 ficam online e o offline vira missão própria depois da etapa 5;
+  - a tarefa fica **só no grupo do pasto**.
+
+## D-PROD-390 — Estoque: Movimentos mostram o produto pelo cadastro de hoje (nome, código e categoria)
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "no cadastro de produtos mudei algumas informações do produto, mas ela não atualiza lá [...]"; à sugestão de atualizar em todas as telas, "pode ser então, inclusive alguma outra informação também" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-390 (a D-PROD-389 está reservada pela PR #480). O marcador passa a D-PROD-391.
+
+- **Problema:** o Saldo e o relatório impresso leem o cadastro do produto na hora; a lista de Movimentos mostrava a cópia do nome e do código gravada no movimento no dia do lançamento. Mudar o cadastro deixava as telas diferentes entre si.
+- **Decisão:** a lista e o detalhe de Movimentos mostram **nome, código e categoria do cadastro atual** do produto. A busca acha pelo nome novo e pelo antigo.
+  - **Não muda:** quantidade, unidade, valores, custos, saldos e data, que são os do lançamento. A unidade faz parte da quantidade.
+  - **Nada é regravado:** o movimento continua com a cópia do dia; só a leitura mudou. Sem o produto no cadastro, vale a cópia.
+  - A categoria e o código viram colunas opcionais da lista e linhas do detalhe.
+- **Testes:** `estoqueConsulta.test.mjs` (mudar o cadastro muda lista, busca e detalhe; o gravado fica igual).
+
 ## D-PROD-391 — Tarefas e offline no padrão do app de campo de referência: levantamento (FATIA 1 de 6)
 
 **Data:** 2026-11-30 · **Origem:** o proprietário pediu tarefas no padrão do app de campo de referência ("simples, mas melhor") e o offline no mesmo nível ou acima, em 6 fatias; a primeira é só o levantamento. Pediu também seguir no ramo de teste dele (o APK de teste), em vez de uma branch por fatia.
