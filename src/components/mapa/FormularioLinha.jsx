@@ -1,4 +1,5 @@
 import "@/styles/mapa-cadastro-formularios.css";
+import { versaoVista } from "@/lib/offline/versaoVista";
 import React, { useEffect, useState } from "react";
 import { listarTodasLinhas, criarLinha, atualizarLinha } from "@/services/mapaService";
 import { useMutation } from "@tanstack/react-query";
@@ -7,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/cadastro/base1/SelectDoMotor";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { Check, X } from "lucide-react";
 import CapturaGPSPoligono from "./CapturaGPSPoligono";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -61,6 +63,8 @@ export default function FormularioLinha({
         const vertices = parseVertices(coordenadasGPS || coordenadas || item.coordenadas?.coords);
         return atualizarLinha(item.id, {
           ...data,
+          // D-PROD-344: a versão da linha que a pessoa abriu; o servidor só grava se ela ainda está nela.
+          ...versaoVista(item),
           ...(vertices.length >= 2 ? { comprimento_metros: comprimentoMetros(vertices) } : {}),
           coordenadas: {
             coords: toPersistedCoords(coordenadasGPS || coordenadas || item.coordenadas?.coords),
@@ -91,7 +95,8 @@ export default function FormularioLinha({
       });
     },
     onSuccess: (gravada) => { toast.success(item ? 'Linha atualizada!' : 'Linha cadastrada!'); onSave(gravada); },
-    onError: () => { toast.error(item ? 'Erro ao atualizar linha' : 'Erro ao cadastrar linha'); },
+    // O motivo vem do servidor quando ele diz qual é (outra pessoa alterou a linha, sem permissão…).
+    onError: (erro) => { toast.error(getApiErrorMessage(erro, item ? 'Erro ao atualizar linha' : 'Erro ao cadastrar linha')); },
   });
 
   useEffect(() => {

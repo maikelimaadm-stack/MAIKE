@@ -45,6 +45,32 @@ O APK sai em `android/app/build/outputs/apk/release/app-release.apk` e instala p
 
 `npm run app:build` atualiza `ios/`. O build do iOS (IPA) só roda num Mac com Xcode: abrir `ios/App/App.xcworkspace`, escolher a equipe de assinatura e rodar no aparelho ou exportar.
 
+## Mapa do Google (D-PROD-366)
+
+O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. No app Android e iOS é o mapa **nativo**: o Google não cobra e o SDK guarda as imagens já vistas, como no AgriWebb. No site é a versão web do mesmo plugin (Maps JavaScript API), cobrada por abertura do mapa e não por imagem.
+
+- **Etapa 1 (em teste):**
+  - Mostra o satélite do Google com as áreas (cores e estilo do Mapa Geral), e o toque na área abre o detalhe.
+  - Liga em Mapa Geral → Visualização → "Mapa do Google (teste)", por aparelho. No app, só aparece a partir do APK 1.0.6.
+  - Se o mapa não abrir, o app avisa e volta ao mapa de sempre.
+- **Chave:** a `VITE_GOOGLE_MAPS_API_KEY` (Vercel e segredos do GitHub) serve o site, o Android e o iPhone.
+  - Para o app, ela não pode ter a restrição de aplicativo "Sites". Use "Nenhuma", com restrição de API, cotas diárias e alerta de orçamento.
+  - Opcional: `GOOGLE_MAPS_ANDROID_KEY` (chave própria do Android, restrita ao pacote e à SHA-1 que o build mostra) e `VITE_GOOGLE_MAPS_IOS_KEY`.
+- **Sem internet:** o Google mostra o que já guardou, sem baixar área inteira.
+- **Ícones no app (D-PROD-372, D-PROD-373):**
+  - Os lotes, cochos, pontos e tarefas ficam por cima do mapa nativo, com os mesmos ícones do sistema.
+  - A partir do APK 1.0.7, o mapa nativo avisa a câmera a cada quadro e os ícones andam junto ao arrastar e ao dar zoom. No APK 1.0.6, eles somem durante o movimento.
+  - O aviso a cada quadro vem de um remendo no plugin (`scripts/app/remendar-google-maps.mjs`), aplicado no `postinstall`, antes do `cap sync` e do build. Ao subir a versão do `@capacitor/google-maps`, conferir o teste `mapaGoogleCameraD373`.
+- **Ícones e nomes como marcadores do mapa (D-PROD-374):**
+  - A partir do APK 1.0.8 (código 9), os ícones e os nomes dos pastos são marcadores do próprio mapa nativo e andam colados nele, sem tremer.
+  - O remendo também faz o marcador aceitar a imagem `data:` e faz o toque no marcador não centralizar o mapa.
+  - No APK 1.0.7 ou mais antigo, os ícones continuam no `div` por cima do mapa.
+- **Camada nativa do Mapa Geral (D-PROD-376, APK 1.0.9 em diante, Android):**
+  - Os ícones e os nomes são desenhados pelo próprio app (`CamadaDoMapaPlugin.java`, `CamadaDoMapaView.java`), por cima do mapa do Google, a cada passo da câmera.
+  - Os nomes mudam de tamanho junto com o zoom. As imagens são as do sistema.
+  - O plugin do mapa avisa cada passo pelo gancho `MaikeCamera`, criado pelo remendo do `postinstall`.
+  - Ao subir a versão do `@capacitor/google-maps`, conferir também a versão do `play-services-maps` no `android/app/build.gradle`. O teste `mapaGoogleCamadaNativaD376` compara as duas.
+
 ## Permissões
 
 - Android (`AndroidManifest.xml`): internet, localização (GPS do mapa: ponto, área e "onde estou") e câmera (fotos dos formulários). O Android pergunta na primeira vez que a função é usada.
@@ -73,4 +99,16 @@ O APK sai em `android/app/build/outputs/apk/release/app-release.apk` e instala p
 - Frontend novo chega sem instalar APK: a cada deploy da Vercel, `npm run app:pacote` publica `/app-atualizacao/ultima.json` e o pacote `.zip`.
 - O app confere ao abrir e ao voltar para a frente; baixa por baixo e aplica na **próxima abertura**. Se a versão nova não abrir, volta sozinho à anterior.
 - **Precisa de APK novo** só para mudança nativa (plugin novo, permissão, ícone): suba `versionCode` em `app-version.json`; pacotes com `nativoMinimo` maior que o APK instalado não são aplicados.
+- D-PROD-346: quando o pacote novo também roda no APK anterior (o código confere se o plugin nativo existe), `nativoMinimo` em `app-version.json` fica no `versionCode` anterior. Assim quem ainda não instalou o APK novo continua recebendo as atualizações. Exemplo: 1.0.5 (código 6) com `nativoMinimo: 5`.
 - Plugin `@capgo/capacitor-updater` em modo manual, sem servidor da Capgo (estatística e canais desligados).
+
+## Canal de teste (D-PROD-381)
+
+- **APK de teste:** instalado uma vez. Mostra o selo "TESTE" e recebe só as atualizações de teste, nunca as oficiais.
+- **Gerar:** Actions → `app-teste` → Run workflow, escolhendo a branch da mudança. Marcar "apk" só na primeira vez, ou quando a mudança for nativa.
+- **Onde fica:** na Release de pré-lançamento `app-teste`:
+  - `MAK-Gestao-teste.apk`;
+  - `ultima.json` e o `<versao>.zip` da atualização de teste.
+- **No celular:** fechar o app e abrir de novo. Aparece "Versão nova do app pronta"; tocar atualiza.
+- **Voltar ao oficial:** instalar o APK oficial da última `app-vX.Y.Z` por cima.
+- **Dados:** o app de teste usa o servidor de produção e os dados de verdade. Só a parte de telas é a de teste.

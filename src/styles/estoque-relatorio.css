@@ -1,0 +1,46 @@
+/* D-PROD-386/388 — folha "Estoque atual" (impressa pelo "Imprimir" da aba Saldo). Desenho aprovado pelo proprietário:
+   delicado (letras pequenas, pesos leves, linhas finas e claras), sem fundo e sem cores. Só existe no papel. */
+.er-print-root{display:none}
+.er-folha{--k:#22231f;--k2:#6b6c66;--k3:#a9aaa3;--l1:#f1f1ec;--l2:#e4e4de;--l3:#c9c9c3;background:#fff;color:var(--k);font-family:"DM Sans",ui-sans-serif,system-ui,sans-serif;font-size:12px;line-height:1.5}
+.er-folha *{box-sizing:border-box;min-width:0}
+.er-topo{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding-bottom:10px;border-bottom:1px solid #d6d6d0}
+.er-logo{width:84px;height:52px;display:flex;align-items:center}
+.er-logo img{max-width:64px;max-height:48px;object-fit:contain}
+.er-empresa{text-align:center}
+.er-empresa b{display:block;font-size:14px;font-weight:700;letter-spacing:.01em;overflow-wrap:anywhere}
+.er-empresa span{display:block;font-size:11px;color:#5c5d57;overflow-wrap:anywhere}
+.er-emissao{font-size:11px;color:var(--k2);text-align:right;white-space:nowrap}
+.er-emissao b{color:var(--k);font-weight:600}
+.er-folha .er-titulo{grid-column:1/-1;margin:2px 0 0;font-size:13px;line-height:1.2;font-weight:700}
+.er-filtros{grid-column:1/-1;margin:0;font-size:11px;color:var(--k2)}
+.er-sec{margin-top:16px;break-inside:avoid}
+.er-sech{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;padding-bottom:5px;border-bottom:1px solid var(--l3)}
+.er-sech h3{margin:0;font-size:13px;font-weight:700}
+.er-sech small,.er-total small{font-weight:400;color:var(--k2);font-size:11px;margin-left:8px}
+.er-sech .er-sub{font-size:12.5px;font-weight:600;white-space:nowrap}
+.er-folha table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px}
+.er-folha th{font-size:10.5px;font-weight:500;color:#8a8b85;text-align:left;padding:6px;border-bottom:1px solid var(--l2);line-height:1.2}
+.er-folha td{padding:6px;border-bottom:1px solid var(--l1);vertical-align:top;overflow-wrap:anywhere}
+.er-n{text-align:right!important;font-variant-numeric:tabular-nums}
+.er-folha td.er-n{white-space:nowrap}
+.er-c{text-align:center!important}
+.er-cod{color:var(--k3)}
+.er-m{color:var(--k2)}
+.er-w-sub{width:22%}.er-w-cod{width:7%}.er-w-pro{width:29%}.er-w-un{width:7%}.er-w-sal{width:10%}.er-w-cus{width:12%}.er-w-val{width:13%}
+.er-res{margin-top:22px;break-inside:avoid}
+.er-res h4{margin:0 0 2px;font-size:12.5px;font-weight:700}
+.er-total{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-top:18px;padding-top:9px;border-top:1px solid #9c9d96}
+.er-total span{font-size:13px;font-weight:700}
+.er-total b{font-size:15px;font-weight:700;white-space:nowrap}
+.er-vazio{color:var(--k2);margin:18px 0 0}
+.er-rod{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:22px;padding-top:8px;border-top:1px solid var(--l1);font-size:10.5px;color:#9c9d96}
+
+/* Impressão e "Salvar como PDF": só a folha, em A4 retrato. */
+@media print{
+  @page{size:A4 portrait;margin:12mm 10mm 14mm}
+  body.er-imprimindo > *:not(.er-print-root){display:none!important}
+  .er-print-root{display:block}
+  html.er-imprimindo,body.er-imprimindo{background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important}
+  .er-folha thead{display:table-header-group}
+  .er-folha tr{break-inside:avoid}
+}

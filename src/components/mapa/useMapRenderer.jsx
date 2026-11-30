@@ -1,15 +1,16 @@
 /*
- * GUIA DE EDIÇÃO — MARCADORES DO MAPA: tamanho (baseSize) de pontos, cochos e tarefas; posição do lote (OFFSET_LOTE_PX), cor da contagem e avisos em syncLotes; rótulos em syncLabels.
+ * GUIA DE EDIÇÃO — MARCADORES DO MAPA: lotes em syncLotes; cochos, pontos e tarefas em syncPontosSuplementacao, syncPontos e
+ * syncTarefas; nomes dos pastos em syncLabels (nível em arrumarNomes).
+ * Lotes desenhados pelo mapa (D-PROD-349): posição, contagem, identificador, piscar e arrastar em src/lib/maplibre/lotesNoMapa.js.
+ * Cochos, pontos e tarefas desenhados pelo mapa (D-PROD-353): tamanhos, selo, farol, indicador e ordem em src/lib/maplibre/pontosNoMapa.js.
+ * Nomes dos pastos desenhados pelo mapa (D-PROD-354): letra, cores, tamanho por zoom e posição em src/lib/maplibre/nomesNoMapa.js.
  * Ícone do lote (D-PROD-191): o desenho, a largura (LARGURA_MARCADOR_PX) e a altura do número de cabeças (CONTAGEM_TOPO_PCT) vêm do código, em src/assets/icones/lotes.
  * Índice completo: docs/design/GUIA-MAPA-E-ICONES.md
  */
 
-import { TAMANHO_PONTO_MAPA_PX, estiloSeloPonto, estiloFarolPonto } from "@/lib/maplibre/marcadoresVisuais";
-import { aplicarIndicadorTarefa, TAMANHO_TAREFA_MAPA_PX } from "@/lib/tarefas/marcador";
-import { normalizarPrioridadeTarefa } from "@/lib/tarefas/prioridade";
 import { useRef, useCallback } from "react";
-import { CONTAGEM_TOPO_PCT, LARGURA_MARCADOR_PX } from "@/assets/icones/lotes";
 import { maplibregl, setSourceData } from "@/lib/maplibre/lifecycle.js";
+import { itensDaSuplementacao, itensDasTarefas, itensDosLotes, itensDosPontos } from "@/lib/maplibre/itensDoMapaGeral.js";
 import { parseVertex, parseVertices } from "@/lib/geografia/coords.js";
 import { buildAccuracyCircleCollection } from "@/lib/maplibre/gpsCapture.js";
 import {
@@ -18,22 +19,58 @@ import {
   buildMgAreasCollection,
   buildMgLinhasCollection,
   centroideArea,
-  descreverMarcadorSuplementacao,
-  escalaRotulo,
   escolherModoRotulos,
   pontoEFolga,
   siglaDaArea,
   ensureMgLayers,
   aplicarEstiloPasto,
-  fontesRotuloPorZoom,
-  iconeSemAchatar,
-  resolverIconeLote,
-  resolverIconePonto,
-  resolverIconeSuplementacao,
-  resolverIconeTarefa,
   textoHectares,
 } from "@/lib/maplibre/mapaGeralRender.js";
-import { FONTE_CONTAGEM_PX, formatarContagem } from "@/lib/maplibre/contagemLote.js";
+import {
+  TAMANHO_PADRAO_LOTE,
+  caixaDoLote,
+  colecaoLotes,
+  criarPiscaIdent,
+  garantirImagens,
+  haLoteNoPonto,
+  imagemPronta,
+  ligarImagensFaltando,
+  ligarInteracaoLotes,
+  pixelRatioDaTela,
+  podarImagens,
+  registrarImagens,
+} from "@/lib/maplibre/lotesNoMapa.js";
+import {
+  avisarFalhaNome,
+  caixaDoNome,
+  chaveImagemNome,
+  colecaoNomes,
+  ehImagemDeNome,
+  esperarFonteDosNomes,
+  ligarImagensFaltandoNomes,
+  linhasDoNivel,
+  medirLinhas,
+  pedidoImagemNome,
+  registrarImagensNomes,
+  tamanhosAcertadosNoZoom,
+  tamanhosPorZoom,
+} from "@/lib/maplibre/nomesNoMapa.js";
+import {
+  PONTOS_LAYER_ID,
+  PONTOS_SOURCE_ID,
+  SUPL_LAYER_ID,
+  SUPL_SOURCE_ID,
+  TAREFAS_LAYER_ID,
+  TAREFAS_SOURCE_ID,
+  avisarFalhaPonto,
+  colecaoPontos,
+  haPontoNoPonto,
+  haTarefaNoPonto,
+  imagemDoGrupo,
+  ligarImagensFaltandoPontos,
+  ligarInteracaoPontos,
+  registrarImagensPontos,
+} from "@/lib/maplibre/pontosNoMapa.js";
 
 /**
  * Renderizador incremental do Mapa Geral sobre MapLibre (D-PROD-65).
@@ -42,174 +79,64 @@ import { FONTE_CONTAGEM_PX, formatarContagem } from "@/lib/maplibre/contagemLote
  * `syncPontos`, `syncLinhas`, `syncPontosSuplementacao`, `syncLotes`,
  * `syncTarefas`, `syncUserLocation`, `clearAll`), para que `MapaGeral` mantenha
  * filtros, permissões, painéis e ações. Áreas/linhas viram GeoJSON (estilo SSOT
- * com o editor); marcadores continuam DOM (ícones/URLs/contagem preservados),
- * sempre com `textContent` e cleanup explícito.
+ * com o editor); só a localização do usuário continua DOM, com cleanup explícito.
  *
- * O ícone do lote vem do código (D-PROD-191): `resolverIconeLote` monta o
- * marcador pela Categoria de Manejo de cada posição do pasto e sempre devolve
- * figura. A `chave` do desenho entra no diff e fica em `data-icone-lote`.
+ * Lotes (D-PROD-349): desenhados pelo próprio mapa — fonte GeoJSON + camadas
+ * `symbol` com a imagem da figura e a contagem já escrita (`lotesNoMapa.js`).
+ * O ícone vem do código (D-PROD-191): `resolverIconeLote` monta a figura pela
+ * Categoria de Manejo de cada posição do pasto e sempre devolve figura; a
+ * `chave` do desenho vai na fonte (`desenho`) e na chave da imagem.
+ *
+ * Cochos/depósitos, pontos de referência (bebedouro incluído) e tarefas (D-PROD-353): também desenhados pelo mapa,
+ * cada grupo numa fonte e numa camada `symbol` (`pontosNoMapa.js`): a figura com o selo e o farol do cocho ou o
+ * indicador da tarefa já pintados na imagem; o clique chama os mesmos callbacks de antes.
+ *
+ * Nomes dos pastos (D-PROD-354): também desenhados pelo mapa — fonte GeoJSON + duas camadas `symbol` (sem lote, o nome
+ * centrado no ponto; com lote, logo abaixo do ícone) com a imagem do texto (`nomesNoMapa.js`). O tamanho no zoom é o
+ * `icon-size` da camada (paradas por pasto na fonte); o nível (nome + ha, nome, sigla) é escolhido sem tocar em
+ * elemento nenhum, no fim do movimento e algumas vezes por segundo durante o zoom.
  */
 
-const blinkIntervals = new Map();
-/** Ícone de lotes acima do centroide (px, independe do zoom). */
-// Ícone do lote de LARGURA_MARCADOR_PX = 44 px (D-PROD-89): deslocamento proporcional, a ponta fica no mesmo lugar.
-const OFFSET_LOTE_PX = /** @type {[number, number]} */ ([0, -26]);
-/**
- * Par ícone do lote (44 px) + nome embaixo, centrado no ponto da área, com
- * alturas CONSTANTES (D-PROD-128): ícone 44 + 2 de espaço + nome reservado de
- * 26 px (nome + ha) = 72 px → ícone com o centro 14 px acima do ponto e o nome
- * começando 10 px abaixo. Não muda com o nível do rótulo nem com a imagem.
- */
-const PAR_LOTE = {
-  icone: /** @type {[number, number]} */ ([0, -14]),
-  nome: /** @type {[number, number]} */ ([0, 10]),
-};
-
-const setBlink = (key, el, shouldBlink, dim = 0.35) => {
-  const existing = blinkIntervals.get(key);
-  if (!shouldBlink) {
-    if (existing) {
-      clearInterval(existing);
-      blinkIntervals.delete(key);
-    }
-    if (el) el.style.opacity = "1";
-    return;
-  }
-  if (existing) return;
-  let visible = true;
-  blinkIntervals.set(
-    key,
-    setInterval(() => {
-      visible = !visible;
-      if (el) el.style.opacity = visible ? "1" : String(dim);
-    }, 550)
-  );
-};
-
-const clearBlinks = (prefix = "") => {
-  blinkIntervals.forEach((iv, key) => {
-    if (!prefix || key.startsWith(prefix)) {
-      clearInterval(iv);
-      blinkIntervals.delete(key);
-    }
-  });
-};
-
-/** Elemento de marcador: ícone (sem achatar) ou círculo colorido. */
-function criarElementoMarcador({ iconUrl, baseSize, cor, titulo, raio = 20, forma = "circulo" }) {
-  const el = document.createElement("div");
-  el.className = "mg-marker";
-  el.style.cssText = "display:flex;align-items:center;justify-content:center;cursor:pointer;";
-  if (titulo) el.title = String(titulo);
-  const corpo = document.createElement("div");
-  corpo.className = "mg-marker-corpo";
-  el.appendChild(corpo);
-  aplicarCorpo(el, { iconUrl, baseSize, cor, raio, forma });
-  return el;
-}
-
-function aplicarCorpo(el, { iconUrl, baseSize, cor, raio = 20, forma = "circulo" }) {
-  const corpo = /** @type {HTMLDivElement} */ (el.querySelector(".mg-marker-corpo"));
-  if (!corpo) return;
-  const token = String(Math.random());
-  el.dataset.iconToken = token;
-  corpo.replaceChildren();
-  corpo.style.cssText = "";
-  const fallback = () => {
-    corpo.replaceChildren();
-    if (forma === "pin") {
-      corpo.style.cssText = `width:22px;height:30px;background:${cor};clip-path:path('M11 0C5 0 0 5 0 11c0 8 11 19 11 19s11-11 11-19C22 5 17 0 11 0z');border:0;`;
-      return;
-    }
-    const d = raio * 2;
-    corpo.style.cssText = `width:${d}px;height:${d}px;border-radius:9999px;background:${cor};border:3px solid #fff;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.35);`;
-  };
-  if (!iconUrl) {
-    fallback();
-    return;
-  }
-  const img = document.createElement("img");
-  img.alt = "";
-  img.draggable = false;
-  img.style.cssText = `display:block;width:${baseSize}px;height:${baseSize}px;object-fit:contain;pointer-events:none;`;
-  img.onload = () => {
-    if (el.dataset.iconToken !== token) return;
-    const { width, height } = iconeSemAchatar(img.naturalWidth, img.naturalHeight, baseSize);
-    img.style.width = `${width}px`;
-    img.style.height = `${height}px`;
-  };
-  img.onerror = () => {
-    if (el.dataset.iconToken !== token) return;
-    fallback();
-  };
-  img.src = iconUrl;
-  corpo.appendChild(img);
-}
-
-/**
- * Cores do selo do cocho/depósito (D-PROD-178): "?" cinza (nível neutro) e
- * "!" âmbar (depósito acima do limite). Contraste do texto ≥ 4,5:1.
- */
-const CORES_SELO_SUPLEMENTACAO = Object.freeze({
-  neutro: { fundo: "#6b7280", texto: "#ffffff" },
-  excesso: { fundo: "#f59e0b", texto: "#1f2937" },
+/** Os três grupos de pontos desenhados pelo mapa (D-PROD-353): fonte, camada e prefixo das imagens. */
+const GRUPOS_PONTOS = Object.freeze({
+  supl: Object.freeze({ fonte: SUPL_SOURCE_ID, camada: SUPL_LAYER_ID, prefixo: "mg-supl" }),
+  pontos: Object.freeze({ fonte: PONTOS_SOURCE_ID, camada: PONTOS_LAYER_ID, prefixo: "mg-ponto" }),
+  tarefas: Object.freeze({ fonte: TAREFAS_SOURCE_ID, camada: TAREFAS_LAYER_ID, prefixo: "mg-tarefa" }),
 });
+/** @typedef {keyof typeof GRUPOS_PONTOS} NomeGrupo */
+/** @type {Record<string, NomeGrupo>} */
+const GRUPO_DA_CAMADA = { [SUPL_LAYER_ID]: "supl", [PONTOS_LAYER_ID]: "pontos", [TAREFAS_LAYER_ID]: "tarefas" };
+/** @type {NomeGrupo[]} */
+const NOMES_GRUPOS = ["supl", "pontos", "tarefas"];
 
 /**
- * Título, `aria-label` e selo do marcador de cocho/depósito. O `aria-label`
- * precisa existir antes do `addTo` (sem ele o MapLibre põe "Map marker"). O
- * selo é decorativo (`aria-hidden`): o que ele diz já está no `aria-label`.
- * Só recria o selo quando o tipo muda.
- * @param {any} entry
- * @param {string} titulo
- * @param {null | { tipo: "neutro" | "excesso", texto: string }} selo
+ * Estado de um grupo: o que está na fonte (por id: o item publicado e o objeto do app, para o clique entregar o mais
+ * novo), as imagens em uso, a ordem das chamadas (`seq`), o último conteúdo publicado e os últimos argumentos.
+ * @typedef {{ seq: number, porId: Map<string, { item: import('@/lib/maplibre/pontosNoMapa.js').ItemPonto, ref: any }>, emUso: string[], publicado: string, args: any[] | null, onClick: null | ((ref: any, item: import('@/lib/maplibre/pontosNoMapa.js').ItemPonto) => void) }} GrupoPontos
  */
-function aplicarTextoESeloSuplementacao(entry, titulo, selo) {
-  const el = entry.el;
-  el.title = titulo;
-  if (titulo) el.setAttribute("aria-label", titulo);
-  else el.removeAttribute("aria-label");
+/** Quanto um grupo espera as imagens antes de publicar com a reserva no que faltar (ms): o cache sai na hora, uma
+ * figura remota lenta não segura o grupo (D-PROD-353). */
+const MS_ESPERA_IMAGENS = 250;
+/** @returns {GrupoPontos} */
+const novoGrupo = () => ({ seq: 0, porId: new Map(), emUso: [], publicado: "", args: null, onClick: null });
 
-  const tipo = selo?.tipo ?? null;
-  if ((entry.selo?.dataset?.selo ?? null) === tipo) return;
-  entry.selo?.remove();
-  entry.selo = null;
-  if (!selo) return;
-  const cores = CORES_SELO_SUPLEMENTACAO[selo.tipo];
-  const s = document.createElement("span");
-  s.className = "mg-supl-selo";
-  s.dataset.selo = selo.tipo;
-  s.setAttribute("aria-hidden", "true");
-  s.textContent = selo.texto;
-  // Canto de cima à direita do ícone de 36 px, fora do fluxo: não mexe na âncora.
-  s.style.cssText =
-    estiloSeloPonto(cores.fundo, cores.texto);
-  el.appendChild(s);
-  entry.selo = s;
-}
+/*
+ * Par ícone do lote (44 px) + nome embaixo, centrado no ponto da área, com alturas CONSTANTES (D-PROD-128): ícone 44 +
+ * 2 de espaço + nome reservado de 26 px (nome + ha) = 72 px → ícone com o centro 14 px acima do ponto
+ * (`OFFSET_LOTE_COM_NOME_PX`, o `icon-offset` da camada dos lotes quando `comRotulo`, D-PROD-349) e o nome começando
+ * 10 px abaixo (`DESLOC_NOME_COM_LOTE_PX`, o `icon-translate` da camada dos nomes com lote, D-PROD-354).
+ */
 
+/** @type {import('@/lib/maplibre/nomesNoMapa.js').NivelNome[]} */
+const NIVEIS_NOME = ["tudo", "nome", "sigla"];
 /**
- * D-PROD-205 — farol da leitura de cocho: ponto colorido no canto de BAIXO à
- * direita do ícone (o selo do nível fica no de cima). Decorativo (`aria-hidden`):
- * o texto do farol já está no `aria-label`. Só recria quando a cor muda.
- * @param {any} entry
- * @param {null | { cor: string, hex: string }} farol
+ * Um nível do nome de um pasto: as linhas, a chave da imagem, a medida na letra de 12 px e as paradas do `icon-size`.
+ * @typedef {{ linhas: import('@/lib/maplibre/nomesNoMapa.js').LinhaNome[], chave: string, medida: import('@/lib/maplibre/nomesNoMapa.js').Medida, tamanhos: Record<string, number> | null }} NivelDoNome
  */
-function aplicarFarolSuplementacao(entry, farol) {
-  const cor = farol?.cor ?? null;
-  if ((entry.farol?.dataset?.farol ?? null) === cor) return;
-  entry.farol?.remove();
-  entry.farol = null;
-  if (!farol) return;
-  const f = document.createElement("span");
-  f.className = "mg-supl-farol";
-  f.dataset.farol = farol.cor;
-  f.setAttribute("aria-hidden", "true");
-  f.style.cssText =
-    estiloFarolPonto(farol.hex);
-  entry.el.appendChild(f);
-  entry.farol = f;
-}
+/**
+ * O nome de um pasto: ponto, folga (D-PROD-130), caixa em graus (oeste/sul/leste/norte) e os três níveis.
+ * @typedef {{ lngLat: [number, number], nome: string, pf: { lat: number, lng: number, folga: number } | null, caixa: { oeste: number, sul: number, leste: number, norte: number } | null, niveis: Record<import('@/lib/maplibre/nomesNoMapa.js').NivelNome, NivelDoNome> }} NomeNaArea
+ */
 
 function removerMarcador(entry) {
   if (!entry) return;
@@ -233,16 +160,48 @@ function removerMarcador(entry) {
 export default function useMapRenderer(mapInstanceRef) {
   /** @type {import('react').MutableRefObject<Map<string, any>>} */
   const markersRef = useRef(new Map());
-  const labelsRef = useRef(new Map());
+  /** Nomes dos pastos (D-PROD-354), por área. @type {import('react').MutableRefObject<Map<string, NomeNaArea>>} */
+  const nomesRef = useRef(new Map());
+  /** Ponto, folga e caixa de cada área, refeitos só quando o contorno muda (o ponto mais de dentro é uma busca). */
+  const geoNomesRef = useRef(/** @type {Map<string, { chaveRing: string, centro: { lat: number, lng: number } | null, pf: any, caixa: any }>} */ (new Map()));
+  /** Nível publicado (o mesmo para todos), ordem das publicações e o último conteúdo publicado. */
+  const nomesEstadoRef = useRef(/** @type {{ nivel: import('@/lib/maplibre/nomesNoMapa.js').NivelNome, seq: number, seqSync: number, publicado: string }} */ ({ nivel: "tudo", seq: 0, seqSync: 0, publicado: "" }));
+  const nomesHandlersRef = useRef(/** @type {null | { off: () => void }} */ (null));
+  /** Últimos argumentos de `syncLabels`: refeitos quando a densidade da tela muda. */
+  const nomesArgsRef = useRef(/** @type {null | any[]} */ (null));
+  const syncLabelsRef = useRef(/** @type {null | ((...a: any[]) => void)} */ (null));
   const popupRef = useRef(/** @type {import('maplibre-gl').Popup | null} */ (null));
   const areasHandlersRef = useRef(/** @type {null | { off: () => void }} */ (null));
   const linhasHandlersRef = useRef(/** @type {null | { off: () => void }} */ (null));
   const areasCallbacksRef = useRef({ onClick: null, onRightClick: null });
   const areasByIdRef = useRef(new Map());
   const linhasByIdRef = useRef(new Map());
-  const dataRef = useRef({ areas: null, linhas: null, user: null });
-  const labelZoomHandlerRef = useRef(/** @type {null | (() => void)} */ (null));
+  const dataRef = useRef(/** @type {{ areas: any, linhas: any, user: any, lotes: any, supl: any, pontos: any, tarefas: any, nomes: any }} */ ({ areas: null, linhas: null, user: null, lotes: null, supl: null, pontos: null, tarefas: null, nomes: null }));
   const arrumarRef = useRef(/** @type {null | { handler: () => void, quadro: number }} */ (null));
+  /**
+   * Lotes no mapa (D-PROD-349), por pasto: o que vai na fonte (`item`), os lotes e as áreas para os callbacks e o
+   * tamanho do ícone (obstáculo dos nomes).
+   * @type {import('react').MutableRefObject<Map<string, { item: Omit<import('@/lib/maplibre/lotesNoMapa.js').ItemLote, 'comRotulo'>, lotesNaArea: any[], areas: any[], tamanho: { w: number, h: number } }>>}
+   */
+  const lotesRef = useRef(new Map());
+  const lotesCallbacksRef = useRef(/** @type {{ onClickLotes: any, onDragLotes: any, canDragLotes: boolean }} */ ({ onClickLotes: null, onDragLotes: null, canDragLotes: false }));
+  const lotesHandlersRef = useRef(/** @type {null | { off: () => void, acabouDeArrastar?: () => boolean }} */ (null));
+  const lotesSeqRef = useRef(0);
+  const lotesConteudoRef = useRef("");
+  const lotesPublicadoRef = useRef("");
+  const pixelRatioRef = useRef(pixelRatioDaTela());
+  /** Últimos argumentos de `syncLotes`: refeitos quando a densidade da tela muda (outro monitor, zoom do navegador). */
+  const lotesArgsRef = useRef(/** @type {null | any[]} */ (null));
+  const syncLotesRef = useRef(/** @type {null | ((...a: any[]) => Promise<void>)} */ (null));
+  const piscaRef = useRef(/** @type {null | ReturnType<typeof criarPiscaIdent>} */ (null));
+  if (!piscaRef.current) piscaRef.current = criarPiscaIdent(() => mapInstanceRef.current);
+  /** Cochos, pontos e tarefas desenhados pelo mapa (D-PROD-353): um estado por grupo. */
+  const gruposRef = useRef(/** @type {Record<NomeGrupo, GrupoPontos>} */ ({ supl: novoGrupo(), pontos: novoGrupo(), tarefas: novoGrupo() }));
+  const pontosHandlersRef = useRef(/** @type {null | { off: () => void }} */ (null));
+  /** `resize` (densidade da tela nova): um só ouvinte refaz lotes, pontos e nomes. */
+  const densidadeRef = useRef(/** @type {null | { off: () => void }} */ (null));
+  /** As funções de sincronizar de cada grupo (refeitas quando a densidade da tela muda). */
+  const syncGruposRef = useRef(/** @type {Partial<Record<NomeGrupo, (...a: any[]) => Promise<void>>>} */ ({}));
 
   const estiloPastoRef = useRef("cheio");
 
@@ -255,37 +214,73 @@ export default function useMapRenderer(mapInstanceRef) {
     if (map) aplicarEstiloPasto(map, estiloPastoRef.current);
   }, [mapInstanceRef]);
 
+  /** Chaves das imagens em uso pelos lotes (ícone e identificador). */
+  const chavesImagensLotes = (lotes = lotesRef.current) => {
+    /** @type {string[]} */
+    const chaves = [];
+    lotes.forEach((l) => {
+      chaves.push(l.item.imagem);
+      if (l.item.ident) chaves.push(l.item.ident);
+    });
+    return chaves;
+  };
+
   const ensureLayers = useCallback(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
     ensureMgLayers(map);
     aplicarEstiloPasto(map, estiloPastoRef.current);
+    // Estilo novo (satélite ↔ mapa) vem sem as imagens dos lotes e dos pontos: repõe antes dos dados (D-PROD-349/350).
+    registrarImagens(map, chavesImagensLotes(), pixelRatioRef.current);
+    registrarImagensPontos(map, NOMES_GRUPOS.flatMap((n) => gruposRef.current[n].emUso), pixelRatioRef.current);
+    registrarImagensNomes(map, chavesImagensNomes(), pixelRatioRef.current);
     const d = dataRef.current;
     if (d.areas) setSourceData(map, MG_SOURCE_IDS.AREAS, d.areas);
     if (d.linhas) setSourceData(map, MG_SOURCE_IDS.LINHAS, d.linhas);
     if (d.user) setSourceData(map, MG_SOURCE_IDS.USER, d.user);
+    if (d.lotes) setSourceData(map, MG_SOURCE_IDS.LOTES, d.lotes);
+    for (const n of NOMES_GRUPOS) if (d[n]) setSourceData(map, GRUPOS_PONTOS[n].fonte, d[n]);
+    if (d.nomes) setSourceData(map, MG_SOURCE_IDS.NOMES, d.nomes);
   }, [mapInstanceRef]);
 
   const clearAll = useCallback(() => {
-    clearBlinks();
+    piscaRef.current?.parar();
+    lotesHandlersRef.current?.off();
+    lotesHandlersRef.current = null;
+    lotesSeqRef.current += 1; // imagens que ainda chegam não publicam mais nada
+    lotesRef.current = new Map();
+    lotesConteudoRef.current = "";
+    lotesPublicadoRef.current = "";
+    setSourceData(/** @type {any} */ (mapInstanceRef.current), MG_SOURCE_IDS.LOTES, { type: "FeatureCollection", features: [] });
+    // cochos, pontos e tarefas (D-PROD-353): imagens que ainda chegam não publicam mais nada
+    pontosHandlersRef.current?.off();
+    pontosHandlersRef.current = null;
+    densidadeRef.current?.off();
+    densidadeRef.current = null;
+    for (const n of NOMES_GRUPOS) {
+      const g = gruposRef.current[n];
+      gruposRef.current[n] = { ...novoGrupo(), seq: g.seq + 1 };
+      setSourceData(/** @type {any} */ (mapInstanceRef.current), GRUPOS_PONTOS[n].fonte, { type: "FeatureCollection", features: [] });
+    }
     markersRef.current.forEach(removerMarcador);
     markersRef.current.clear();
-    labelsRef.current.forEach(removerMarcador);
-    labelsRef.current.clear();
+    // nomes (D-PROD-354): imagens que ainda chegam não publicam mais nada
+    nomesHandlersRef.current?.off();
+    nomesHandlersRef.current = null;
+    nomesRef.current = new Map();
+    geoNomesRef.current = new Map();
+    nomesArgsRef.current = null;
+    {
+      const est = nomesEstadoRef.current;
+      nomesEstadoRef.current = { nivel: "tudo", seq: est.seq + 1, seqSync: est.seqSync + 1, publicado: "" };
+    }
+    setSourceData(/** @type {any} */ (mapInstanceRef.current), MG_SOURCE_IDS.NOMES, { type: "FeatureCollection", features: [] });
     popupRef.current?.remove();
     popupRef.current = null;
     areasHandlersRef.current?.off();
     areasHandlersRef.current = null;
     linhasHandlersRef.current?.off();
     linhasHandlersRef.current = null;
-    if (labelZoomHandlerRef.current) {
-      try {
-        mapInstanceRef.current?.off("zoom", labelZoomHandlerRef.current);
-      } catch {
-        /* ignore */
-      }
-      labelZoomHandlerRef.current = null;
-    }
     if (arrumarRef.current) {
       try {
         mapInstanceRef.current?.off("moveend", arrumarRef.current.handler);
@@ -297,7 +292,7 @@ export default function useMapRenderer(mapInstanceRef) {
     }
     areasByIdRef.current.clear();
     linhasByIdRef.current.clear();
-    dataRef.current = { areas: null, linhas: null, user: null };
+    dataRef.current = { areas: null, linhas: null, user: null, lotes: null, supl: null, pontos: null, tarefas: null, nomes: null };
   }, [mapInstanceRef]);
 
   // ─── Áreas (polígonos) ───
@@ -340,6 +335,8 @@ export default function useMapRenderer(mapInstanceRef) {
         map.getCanvas().style.cursor = "";
       };
       const onClick = (e) => {
+        // O clique no ícone do lote (D-PROD-349) ou de um cocho, ponto ou tarefa (D-PROD-353) é dele, não da área por baixo.
+        if (haLoteNoPonto(map, e.point) || haPontoNoPonto(map, e.point)) return;
         const area = featureArea(e);
         if (!area) return;
         areasCallbacksRef.current.onClick?.(area, { lat: e.lngLat.lat, lng: e.lngLat.lng });
@@ -368,129 +365,151 @@ export default function useMapRenderer(mapInstanceRef) {
     }
   }, [mapInstanceRef]);
 
-  // ─── Rótulos das áreas (nome + ha + extra) ───
+  // ─── Nomes das áreas (nome + ha + extra) — desenhados pelo mapa (D-PROD-354) ───
+
+  /** Todas as chaves de imagem dos nomes de agora, nos três níveis (a poda não tira o nível que não está na tela). */
+  const chavesImagensNomes = () => {
+    /** @type {string[]} */
+    const chaves = [];
+    nomesRef.current.forEach((n) => {
+      for (const nivel of NIVEIS_NOME) if (n.niveis[nivel].linhas.length) chaves.push(n.niveis[nivel].chave);
+    });
+    return chaves;
+  };
+
   /**
-   * Sem bagunça de rótulos (D-PROD-126): mede os rótulos e as áreas na tela e
-   * põe TODOS no mesmo nível — nome + ha, só o nome, ou só a sigla.
+   * Publica os nomes num nível (o mesmo para todos, D-PROD-126). As imagens do nível são desenhadas antes (as do cache
+   * saem na hora); só então a fonte muda, e só se algo mudou. Nada é refeito por quadro: o tamanho no zoom é o
+   * `icon-size` da camada.
+   * @param {import('@/lib/maplibre/nomesNoMapa.js').NivelNome} nivel
    */
-  const arrumarRotulos = () => {
+  const publicarNomes = (nivel) => {
+    const map = getMap();
+    if (!map) return Promise.resolve();
+    const est = nomesEstadoRef.current;
+    const pr = pixelRatioRef.current;
+    const zoom = map.getZoom();
+    const seq = ++est.seq;
+    /** @type {import('@/lib/maplibre/lotesNoMapa.js').PedidoImagem[]} */
+    const pedidos = [];
+    /** @type {import('@/lib/maplibre/nomesNoMapa.js').ItemNome[]} */
+    const itens = [];
+    nomesRef.current.forEach((n, id) => {
+      const d = n.niveis[nivel];
+      if (!d.linhas.length) return;
+      pedidos.push(pedidoImagemNome(d.linhas, pr));
+      // as paradas do `icon-size`, com as duas em volta do zoom de agora acertadas para o tamanho exato
+      const tamanhos = tamanhosAcertadosNoZoom(tamanhosDoNivel(n, nivel), d.medida, n.pf, zoom);
+      itens.push({ id, lngLat: n.lngLat, imagem: d.chave, comLote: lotesRef.current.has(id), nivel, nome: n.nome, texto: d.linhas.map((l) => l.texto).join("\n"), tamanhos });
+    });
+    const aplicar = () => {
+      const m = getMap();
+      // `clearAll` troca o objeto de estado: a publicação de antes dele não escreve no mapa novo
+      if (seq !== est.seq || nomesEstadoRef.current !== est || !m) return;
+      // o que esta publicação põe no mapa também está em uso, mesmo que `montarNomes` já tenha trocado os textos
+      // (a próxima arrumação, já agendada, publica os novos e poda estes)
+      const emUso = [...new Set([...chavesImagensNomes(), ...itens.map((i) => i.imagem)])];
+      registrarImagensNomes(m, emUso, pr);
+      est.nivel = nivel;
+      // a imagem que falhou não entra (o nome não aparece até a próxima tentativa; não há reserva para um texto)
+      const fc = colecaoNomes(itens.filter((i) => imagemPronta(i.imagem, pr)));
+      const conteudo = JSON.stringify(fc.features);
+      if (conteudo !== est.publicado) {
+        est.publicado = conteudo;
+        dataRef.current.nomes = fc;
+        setSourceData(m, MG_SOURCE_IDS.NOMES, fc);
+      }
+      podarImagens(m, new Set(emUso), pr, ehImagemDeNome);
+    };
+    const espera = garantirImagens(pedidos, pr, avisarFalhaNome);
+    if (!espera) {
+      aplicar();
+      return Promise.resolve();
+    }
+    return espera.then(aplicar);
+  };
+
+  /** As paradas do `icon-size` de um pasto num nível (calculadas uma vez por texto e por área). */
+  const tamanhosDoNivel = (/** @type {NomeNaArea} */ n, /** @type {import('@/lib/maplibre/nomesNoMapa.js').NivelNome} */ nivel) => {
+    const d = n.niveis[nivel];
+    if (!d.tamanhos) d.tamanhos = tamanhosPorZoom(d.medida, n.pf);
+    return d.tamanhos;
+  };
+
+  /**
+   * Sem bagunça de nomes (D-PROD-126): todos no MESMO nível — nome + ha, só o nome, ou só a sigla —, escolhido por
+   * colisão, com os ícones de lote como obstáculos (o da própria área não conta). Sem tocar em elemento nenhum
+   * (D-PROD-354): a caixa de cada nome é o tamanho da imagem na letra do zoom e a posição da camada, a partir de
+   * `map.project`; a da área, os cantos dela na tela.
+   *
+   * `soNaTela` (durante o zoom, D-PROD-129/347): decide só pelos pastos que estão na tela; o `moveend` decide por todos.
+   * @param {{ soNaTela?: boolean }} [opcoes]
+   */
+  const arrumarNomes = (opcoes) => {
     const map = getMap();
     if (!map) return;
-    // Lote de área sem rótulo (nomes desligados ou área sem nome): volta à
-    // posição padrão, sem o espaço do nome embaixo (D-PROD-127).
-    markersRef.current.forEach((entry, key) => {
-      if (key.startsWith("lote_area_") && !labelsRef.current.has(key.slice("lote_area_".length))) entry.marker.setOffset(OFFSET_LOTE_PX);
-    });
-    if (!labelsRef.current.size) return;
-    const caixa = (/** @type {Element} */ el) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.left, y: r.top, w: r.width, h: r.height };
-    };
-
-    /**
-     * Põe todos os rótulos num nível e já na posição final (D-PROD-127): sem
-     * lote, o nome centrado no ponto; com lote, o par ícone (em cima) + nome
-     * (embaixo) centrado. A colisão é medida depois disso, no que vai aparecer.
-     * @param {"tudo" | "nome" | "sigla"} modo
-     */
-    const aplicar = (modo) => {
-      labelsRef.current.forEach((entry, id) => {
-        entry.titulo.textContent = modo === "sigla" ? entry.sigla : entry.nome;
-        entry.ha.style.display = modo === "tudo" && entry.temHa ? "block" : "none";
-        entry.extra.style.display = modo === "tudo" && entry.temExtra ? "block" : "none";
-        // Posições FIXAS (D-PROD-128): o par ícone + nome continua centrado no
-        // ponto, mas calculado com alturas constantes — nada sobe nem desce ao
-        // trocar sigla/nome/ha, no zoom, ao redimensionar ou quando a figura do
-        // boi termina de carregar. Sem lote, o nome é centrado por CSS.
-        const lote = markersRef.current.get(`lote_area_${id}`);
-        if (lote?.el) {
-          lote.marker.setOffset(PAR_LOTE.icone);
-          entry.marker.setOffset(PAR_LOTE.nome);
-          entry.base = "";
-          entry.corpo.style.transformOrigin = "50% 0";
-        } else {
-          entry.marker.setOffset([0, 0]);
-          entry.base = "translateY(-50%)";
-          entry.corpo.style.transformOrigin = "50% 50%";
-        }
-        entry.corpo.style.transform = entry.base; // mede sem escala
-      });
-    };
-    const medir = () => {
-      /** @type {Map<string, { x: number, y: number, w: number, h: number }>} */
-      const rotulos = new Map();
-      labelsRef.current.forEach((entry, id) => rotulos.set(id, caixa(entry.corpo)));
-      const obstaculos = [];
-      markersRef.current.forEach((entry, key) => {
-        // `dono`: o ícone do lote da própria área não conta contra o nome dela
-        if (key.startsWith("lote_") && entry.el) obstaculos.push({ ...caixa(entry.el), dono: key.startsWith("lote_area_") ? key.slice("lote_area_".length) : undefined });
-      });
-      return { rotulos, obstaculos };
-    };
-
-    // caixa de cada área na tela
-    /** @type {Map<string, { x: number, y: number, w: number, h: number }>} */
-    const areas = new Map();
-    labelsRef.current.forEach((entry, id) => {
-      entry.el.style.visibility = "hidden"; // mede sem pintar
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (const p of entry.ring || []) {
-        const pt = map.project([p.lng, p.lat]);
-        if (pt.x < minX) minX = pt.x;
-        if (pt.y < minY) minY = pt.y;
-        if (pt.x > maxX) maxX = pt.x;
-        if (pt.y > maxY) maxY = pt.y;
-      }
-      if (Number.isFinite(minX)) areas.set(id, { x: minX, y: minY, w: maxX - minX, h: maxY - minY });
-    });
-
-    // mede cada nível já na posição final; o nome é medido sozinho (sem o "ha"
-    // por perto, que alargaria a caixa)
-    aplicar("tudo");
-    const comTudo = medir();
-    aplicar("nome");
-    const soNome = medir();
-    const itens = [];
-    areas.forEach((area, id) => {
-      const tudo = comTudo.rotulos.get(id);
-      const nome = soNome.rotulos.get(id);
-      if (tudo && nome) itens.push({ id, area, tudo, nome });
-    });
-    const modo = escolherModoRotulos(itens, { tudo: comTudo.obstaculos, nome: soNome.obstaculos });
-    aplicar(modo);
+    // Lote de área sem nome (nomes desligados): volta à posição padrão, sem o espaço do nome embaixo (D-PROD-127).
+    // Com nome, o par ícone + nome. Vai na fonte dos lotes como `comRotulo` (D-PROD-349).
+    publicarLotes();
+    if (!nomesRef.current.size) {
+      publicarNomes(nomesEstadoRef.current.nivel);
+      return;
+    }
+    const soNaTela = opcoes?.soNaTela === true;
     const zoom = map.getZoom();
-    labelsRef.current.forEach((entry) => {
-      // tamanho do texto sem escala e a folga do ponto na tela, neste zoom
-      const t = entry.corpo.getBoundingClientRect(); // ainda sem escala (aplicar)
-      entry.tam = { w: t.width, h: t.height };
-      const pf = entry.pf;
-      entry.raio0 = pf ? Math.abs(map.project([pf.lng, pf.lat + pf.folga]).y - map.project([pf.lng, pf.lat]).y) : null;
-      entry.z0 = zoom;
-      escalarNome(entry, zoom);
-      entry.el.style.visibility = "visible";
-      entry.el.dataset.rotulo = modo;
+    const tela = map.getCanvas();
+    const larg = tela.clientWidth || tela.width, alt = tela.clientHeight || tela.height;
+    /** @type {Set<string> | null} */
+    const alvo = soNaTela ? new Set() : null;
+    const itens = [];
+    nomesRef.current.forEach((n, id) => {
+      // caixa da área na tela pelos cantos dela (o mapa não gira: a caixa projetada é a dos cantos)
+      const b = n.caixa;
+      if (!b) return;
+      const cantos = [map.project([b.oeste, b.norte]), map.project([b.leste, b.sul])];
+      const x0 = Math.min(cantos[0].x, cantos[1].x), x1 = Math.max(cantos[0].x, cantos[1].x);
+      const y0 = Math.min(cantos[0].y, cantos[1].y), y1 = Math.max(cantos[0].y, cantos[1].y);
+      if (alvo) {
+        // fora da tela (com 1/4 de folga): não pesa na decisão durante o zoom
+        if (!Number.isFinite(x0) || x1 < -larg / 4 || x0 > larg * 1.25 || y1 < -alt / 4 || y0 > alt * 1.25) return;
+        alvo.add(id);
+      }
+      const p = map.project(n.lngLat);
+      const comLote = lotesRef.current.has(id);
+      itens.push({
+        id,
+        area: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 },
+        tudo: caixaDoNome(p, n.niveis.tudo.medida, zoom, comLote),
+        nome: caixaDoNome(p, n.niveis.nome.medida, zoom, comLote),
+      });
     });
+    // Ícones de lote são obstáculos dos nomes (D-PROD-126): a caixa é o ponto do pasto na tela + o deslocamento e o
+    // tamanho da imagem (D-PROD-349). `dono`: o ícone do lote da própria área não conta contra o nome dela.
+    /** @type {Array<{ x: number, y: number, w: number, h: number, dono: string }>} */
+    const obstaculosLotes = [];
+    lotesRef.current.forEach((lote, id) => {
+      if (alvo && !alvo.has(id)) return;
+      const c = caixaDoLote(map.project(lote.item.lngLat), nomesRef.current.has(id), lote.tamanho);
+      obstaculosLotes.push({ ...c, dono: id });
+    });
+    if (!itens.length) return;
+    const nivel = escolherModoRotulos(itens, { tudo: obstaculosLotes, nome: obstaculosLotes });
+    // durante o zoom só publica se o nível mudou; no fim do movimento confere tudo (lotes e nomes podem ter mudado)
+    if (soNaTela && nivel === nomesEstadoRef.current.nivel) return;
+    publicarNomes(nivel);
   };
 
   /**
-   * Nome do tamanho do pasto (D-PROD-130): a folga do ponto cresce/encolhe com o
-   * zoom (×2 por nível); o nome acompanha a cada quadro, para não sobrar para
-   * fora do polígono. O ícone do lote não é tocado.
+   * Revisão do nível durante o zoom (D-PROD-129), no máximo a cada 120 ms e só pelos pastos que estão na tela
+   * (D-PROD-347); o `moveend` revê todos. Sem medir elemento, custa poucas contas; o tamanho do nome no zoom não
+   * passa por aqui (é o `icon-size` da camada).
    */
-  const escalarNome = (/** @type {any} */ entry, /** @type {number} */ zoom) => {
-    if (!entry?.corpo || !entry.tam) return;
-    const raio = entry.raio0 ? entry.raio0 * Math.pow(2, zoom - entry.z0) : null;
-    const s = escalaRotulo(entry.tam.w, entry.tam.h, raio);
-    entry.corpo.style.transform = s < 1 ? `${entry.base || ""} scale(${s})`.trim() : entry.base || "";
-  };
-
-  /** Revisão do nível durante o zoom, no máximo a cada 120 ms (D-PROD-129). */
   const ultimoArrumarRef = useRef(0);
   const arrumarDuranteZoom = () => {
     const agora = typeof performance !== "undefined" ? performance.now() : Date.now();
     if (agora - ultimoArrumarRef.current < 120) return;
     ultimoArrumarRef.current = agora;
-    arrumarRotulos();
+    arrumarNomes({ soNaTela: true });
   };
 
   const agendarArrumar = () => {
@@ -502,93 +521,91 @@ export default function useMapRenderer(mapInstanceRef) {
       map.on("moveend", handler);
     }
     cancelAnimationFrame(arrumarRef.current.quadro);
-    arrumarRef.current.quadro = requestAnimationFrame(arrumarRotulos);
+    arrumarRef.current.quadro = requestAnimationFrame(() => arrumarNomes());
+  };
+
+  /** Monta os nomes (texto de cada nível, medida, caixa da área) depois que a letra está pronta. */
+  const montarNomes = (/** @type {any[]} */ areas, /** @type {boolean} */ show, /** @type {any} */ extraTextFn, /** @type {boolean} */ showHectares) => {
+    const map = getMap();
+    if (!map) return;
+    const lista = show ? areas : [];
+    /** @type {Map<string, NomeNaArea>} */
+    const novos = new Map();
+    for (const area of lista) {
+      const id = String(area.id);
+      const chaveRing = JSON.stringify(area?.coordenadas?.coords || null);
+      let geo = geoNomesRef.current.get(id);
+      if (!geo || geo.chaveRing !== chaveRing) {
+        const ring = parseVertices(area?.coordenadas?.coords);
+        let oeste = Infinity, sul = Infinity, leste = -Infinity, norte = -Infinity;
+        for (const p of ring) {
+          if (p.lng < oeste) oeste = p.lng;
+          if (p.lng > leste) leste = p.lng;
+          if (p.lat < sul) sul = p.lat;
+          if (p.lat > norte) norte = p.lat;
+        }
+        geo = { chaveRing, centro: centroideArea(area), pf: pontoEFolga(ring), caixa: Number.isFinite(oeste) ? { oeste, sul, leste, norte } : null };
+        geoNomesRef.current.set(id, geo);
+      }
+      if (!geo.centro) continue;
+      const texto = {
+        nome: area.nome || "",
+        sigla: siglaDaArea(area),
+        ha: showHectares ? textoHectares(area) : null,
+        extra: (extraTextFn ? extraTextFn(area) : null) || null,
+      };
+      const anterior = nomesRef.current.get(id);
+      /** @type {Record<import('@/lib/maplibre/nomesNoMapa.js').NivelNome, NivelDoNome>} */
+      const niveis = /** @type {any} */ ({});
+      for (const nivel of NIVEIS_NOME) {
+        const linhas = linhasDoNivel(texto, nivel);
+        const chave = chaveImagemNome(linhas);
+        const velho = anterior?.niveis[nivel];
+        // mesmo texto e mesma área: aproveita a medida e as paradas já calculadas
+        niveis[nivel] = velho && velho.chave === chave && anterior?.pf === geo.pf ? velho : { linhas, chave, medida: medirLinhas(linhas), tamanhos: null };
+      }
+      novos.set(id, { lngLat: [geo.centro.lng, geo.centro.lat], nome: texto.nome, pf: geo.pf, caixa: geo.caixa, niveis });
+    }
+    for (const id of [...geoNomesRef.current.keys()]) if (!novos.has(id)) geoNomesRef.current.delete(id);
+    nomesRef.current = novos;
+    agendarArrumar();
   };
 
   const syncLabels = useCallback((areas, show, extraTextFn, showHectares = true) => {
     const map = getMap();
     if (!map) return;
-    const lista = show ? areas : [];
-    const ids = new Set(lista.map((a) => String(a.id)));
-    labelsRef.current.forEach((entry, id) => {
-      if (!ids.has(id)) {
-        removerMarcador(entry);
-        labelsRef.current.delete(id);
-      }
-    });
-
-    const aplicarFonte = (entry) => {
-      const f = fontesRotuloPorZoom(map.getZoom());
-      entry.titulo.style.fontSize = `${f.nome}px`;
-      entry.ha.style.fontSize = `${f.ha}px`;
-      entry.extra.style.fontSize = `${f.ha}px`;
-    };
-
-    // D-PROD-129: durante o zoom (cada quadro) a fonte acompanha suave e o
-    // nível do nome (sigla/nome/ha) é revisto algumas vezes por segundo — não
-    // só no fim —, para o nome não ficar maior que o pasto enquanto ele encolhe.
-    if (!labelZoomHandlerRef.current) {
-      const h = () => {
-        const z = map.getZoom();
-        labelsRef.current.forEach((entry) => {
-          aplicarFonte(entry);
-          escalarNome(entry, z);
-        });
-        arrumarDuranteZoom();
-      };
-      labelZoomHandlerRef.current = h;
+    ensureMgLayers(map);
+    nomesArgsRef.current = [areas, show, extraTextFn, showHectares];
+    if (!nomesHandlersRef.current) {
+      // D-PROD-129: durante o zoom o nível (sigla/nome/ha) é revisto algumas vezes por segundo — não só no fim —, para
+      // o nome não ficar maior que o pasto enquanto ele encolhe. O tamanho acompanha sozinho (`icon-size`).
+      const h = () => arrumarDuranteZoom();
       map.on("zoom", h);
+      const desligarImagens = ligarImagensFaltandoNomes(map, () => pixelRatioRef.current);
+      ligarDensidade(map);
+      nomesHandlersRef.current = {
+        off: () => {
+          try {
+            map.off("zoom", h);
+          } catch {
+            /* mapa já removido */
+          }
+          desligarImagens();
+        },
+      };
     }
-
-    for (const area of lista) {
-      const id = String(area.id);
-      const centro = centroideArea(area);
-      if (!centro) continue;
-      const extraText = extraTextFn ? extraTextFn(area) : null;
-      const haText = showHectares ? textoHectares(area) : null;
-      let entry = labelsRef.current.get(id);
-      if (!entry) {
-        const el = document.createElement("div");
-        el.className = "mg-area-label";
-        el.dataset.area = id;
-        el.style.cssText =
-          "pointer-events:none;color:#fff;text-align:center;white-space:nowrap;line-height:1.15;font-family:Inter,Arial,sans-serif;";
-        const titulo = document.createElement("div");
-        titulo.style.fontWeight = "700";
-        const ha = document.createElement("div");
-        ha.style.opacity = "0.95";
-        const extra = document.createElement("div");
-        extra.style.cssText = "font-weight:600;color:#fef08a;";
-        // `corpo` leva o texto; centralizar sem lote é CSS (D-PROD-128).
-        const corpo = document.createElement("div");
-        corpo.className = "mg-area-label__corpo";
-        corpo.append(titulo, ha, extra);
-        el.append(corpo);
-        const marker = new maplibregl.Marker({ element: el, anchor: "top", offset: [0, 2] }).setLngLat([centro.lng, centro.lat]).addTo(map);
-        entry = { el, corpo, marker, titulo, ha, extra };
-        labelsRef.current.set(id, entry);
-      } else {
-        entry.marker.setLngLat([centro.lng, centro.lat]);
-      }
-      entry.nome = area.nome || "";
-      entry.sigla = siglaDaArea(area);
-      entry.titulo.textContent = entry.nome;
-      entry.ha.textContent = haText || "";
-      entry.ha.style.display = haText ? "block" : "none";
-      entry.extra.textContent = extraText || "";
-      entry.extra.style.display = extraText ? "block" : "none";
-      entry.temHa = Boolean(haText);
-      entry.temExtra = Boolean(extraText);
-      const chaveRing = JSON.stringify(area?.coordenadas?.coords || null);
-      if (entry.chaveRing !== chaveRing) {
-        entry.chaveRing = chaveRing;
-        entry.ring = parseVertices(area?.coordenadas?.coords);
-        entry.pf = pontoEFolga(entry.ring);
-      }
-      aplicarFonte(entry);
+    const seq = ++nomesEstadoRef.current.seqSync;
+    // A letra Inter antes de medir e desenhar (sem ela, Arial); depois da primeira vez, segue na hora.
+    const espera = esperarFonteDosNomes();
+    if (!espera) {
+      montarNomes(areas, show, extraTextFn, showHectares);
+      return;
     }
-    agendarArrumar();
+    espera.then(() => {
+      if (seq === nomesEstadoRef.current.seqSync) montarNomes(areas, show, extraTextFn, showHectares);
+    });
   }, [mapInstanceRef]);
+  syncLabelsRef.current = syncLabels;
 
   /**
    * Sincroniza um grupo de marcadores DOM identificado por prefixo.
@@ -601,7 +618,6 @@ export default function useMapRenderer(mapInstanceRef) {
     const keys = new Set(itens.map((i) => i.key));
     markersRef.current.forEach((entry, key) => {
       if (key.startsWith(prefix) && !keys.has(key)) {
-        clearBlinks(key);
         removerMarcador(entry);
         markersRef.current.delete(key);
       }
@@ -637,56 +653,140 @@ export default function useMapRenderer(mapInstanceRef) {
     popupRef.current = new maplibregl.Popup({ closeButton: true, maxWidth: "260px" }).setLngLat(lngLat).setDOMContent(box).addTo(map);
   };
 
-  /** Marcador clicável (click não propaga ao mapa). */
-  const criarMarcadorClicavel = (spec, onClick, extra = {}) => {
-    const el = criarElementoMarcador(spec);
-    const handler = (ev) => {
-      ev.stopPropagation();
-      onClick?.();
+  // ─── Cochos, pontos e tarefas desenhados pelo mapa (D-PROD-353) ───
+
+  /** Um só ouvinte de `resize`: densidade da tela nova refaz as imagens dos lotes e dos pontos nela. */
+  const ligarDensidade = (/** @type {any} */ map) => {
+    if (densidadeRef.current) return;
+    const aoRedimensionar = () => {
+      const novo = pixelRatioDaTela();
+      if (novo === pixelRatioRef.current) return;
+      pixelRatioRef.current = novo;
+      if (lotesArgsRef.current) syncLotesRef.current?.(...lotesArgsRef.current);
+      if (nomesArgsRef.current) syncLabelsRef.current?.(...nomesArgsRef.current);
+      for (const n of NOMES_GRUPOS) {
+        const args = gruposRef.current[n].args;
+        if (args) syncGruposRef.current[n]?.(...args);
+      }
     };
-    el.addEventListener("click", handler);
-    const marker = new maplibregl.Marker({ element: el, anchor: spec.forma === "pin" ? "bottom" : "center", ...extra });
-    return { el, marker, cleanup: () => el.removeEventListener("click", handler) };
+    map.on("resize", aoRedimensionar);
+    densidadeRef.current = {
+      off: () => {
+        try {
+          map.off("resize", aoRedimensionar);
+        } catch {
+          /* mapa já removido */
+        }
+      },
+    };
   };
 
-  // ─── Pontos de referência ───
-  const syncPontos = useCallback((pontos, show, iconesConfig, onClickPonto) => {
-    const prefix = "ponto_";
-    const itens = [];
-    if (show) {
-      for (const ponto of pontos) {
-        const c = parseVertex(ponto.coordenadas);
-        if (!c) continue;
-        const { iconUrl, cor } = resolverIconePonto(ponto, iconesConfig);
-        const key = prefix + ponto.id;
-        const estado = JSON.stringify([c.lat, c.lng, ponto.nome, iconUrl, cor]);
-        const ref = { ponto };
-        itens.push({
-          key,
-          lngLat: [c.lng, c.lat],
-          estado,
-          criar: () => {
-            const entry = criarMarcadorClicavel({ iconUrl, baseSize: 40, cor, titulo: ponto.nome }, () => {
-              const p = markersRef.current.get(key)?.ultimo?.ref?.ponto || ponto;
-              if (typeof onClickPonto === "function") onClickPonto(p);
-              else abrirPopup([c.lng, c.lat], p.nome, p.tipo);
-            });
-            entry.marker.getElement().style.zIndex = "800";
-            return entry;
-          },
-          atualizar: (entry) => {
-            entry.el.title = String(ponto.nome || "");
-            aplicarCorpo(entry.el, { iconUrl, baseSize: 40, cor });
-          },
-          ref,
-        });
+  /** Clique, cursor/título e imagens que faltam após troca de estilo dos pontos: ligados uma vez por mapa. */
+  const ligarPontos = (/** @type {any} */ map) => {
+    if (pontosHandlersRef.current) return;
+    const doGrupo = (/** @type {string} */ camada, /** @type {string} */ id) => {
+      const nome = GRUPO_DA_CAMADA[camada];
+      return nome ? { g: gruposRef.current[nome], it: gruposRef.current[nome].porId.get(id) } : null;
+    };
+    const interacao = ligarInteracaoPontos(map, {
+      aoClicar: (camada, id) => {
+        const achado = doGrupo(camada, id);
+        if (achado?.it) achado.g.onClick?.(achado.it.ref, achado.it.item);
+      },
+      titulo: (camada, id) => doGrupo(camada, id)?.it?.item.titulo || "",
+      // o clique que vem ao soltar um lote arrastado não abre o ponto onde o dedo parou
+      ignorarClique: () => Boolean(/** @type {any} */ (lotesHandlersRef.current)?.acabouDeArrastar?.()),
+    });
+    const desligarImagens = ligarImagensFaltandoPontos(map, () => pixelRatioRef.current);
+    ligarDensidade(map);
+    pontosHandlersRef.current = {
+      off: () => {
+        interacao.off();
+        desligarImagens();
+      },
+    };
+  };
+
+  /**
+   * Publica um grupo (D-PROD-353). O mapa id → objeto do app é trocado NA HORA (o clique entrega sempre o mais novo,
+   * mesmo com imagens ainda por desenhar). Depois:
+   *  1. as reservas (círculo da cor, sem rede) são desenhadas;
+   *  2. espera as imagens no máximo MS_ESPERA_IMAGENS (as do cache saem na hora) e publica: o que ainda falta aparece
+   *     com a reserva — uma figura remota lenta não segura o grupo;
+   *  3. quando as imagens que faltavam chegam, publica de novo (a lista do que falta mudou) e o mapa troca a reserva.
+   * Devolve a promessa de quando todas as imagens do grupo foram tentadas.
+   * @param {NomeGrupo} nome
+   * @param {Array<{ item: import('@/lib/maplibre/pontosNoMapa.js').ItemPonto, ref: any, pedidos: { imagem: import('@/lib/maplibre/lotesNoMapa.js').PedidoImagem, reserva: import('@/lib/maplibre/lotesNoMapa.js').PedidoImagem } }>} itens
+   */
+  const sincronizarGrupo = (nome, itens) => {
+    const map = getMap();
+    if (!map) return Promise.resolve();
+    ensureMgLayers(map);
+    ligarPontos(map);
+    const g = gruposRef.current[nome];
+    g.porId = new Map(itens.map((i) => [i.item.id, i]));
+    const { fonte, prefixo } = GRUPOS_PONTOS[nome];
+    const pr = pixelRatioRef.current;
+    const seq = ++g.seq;
+    const imagens = itens.map((i) => i.pedidos.imagem);
+    const reservas = itens.map((i) => i.pedidos.reserva);
+    const emUso = [...new Set([...imagens, ...reservas].map((p) => p.chave))];
+    /** Meia largura/altura do ícone visível da imagem que o mapa vai mostrar (a figura ou a reserva). */
+    const caixa = (/** @type {import('@/lib/maplibre/pontosNoMapa.js').ItemPonto} */ it) =>
+      /** @type {any} */ (imagemPronta(it.imagem, pr) || imagemPronta(it.reserva, pr))?.corpo || null;
+    const aplicar = () => {
+      const m = getMap();
+      if (seq !== g.seq || !m || gruposRef.current[nome] !== g) return;
+      registrarImagensPontos(m, emUso, pr);
+      // O que ainda não está pronto (pendente ou falhou) aparece com a reserva. Quando chegar, a lista muda e a fonte
+      // é publicada de novo (o mapa só troca a reserva pela imagem ao refazer os dados).
+      const faltando = emUso.filter((k) => !imagemPronta(k, pr));
+      g.emUso = emUso;
+      const fc = colecaoPontos(itens.map((i) => ({ ...i.item, caixa: caixa(i.item) })));
+      const conteudo = JSON.stringify([fc.features, faltando]);
+      if (conteudo !== g.publicado) {
+        g.publicado = conteudo;
+        dataRef.current[nome] = fc;
+        setSourceData(m, fonte, fc);
       }
+      podarImagens(m, new Set(emUso), pr, imagemDoGrupo(prefixo));
+    };
+    const esperaReservas = garantirImagens(reservas, pr, avisarFalhaPonto);
+    const esperaImagens = garantirImagens(imagens, pr, avisarFalhaPonto);
+    if (!esperaReservas && !esperaImagens) {
+      aplicar();
+      return Promise.resolve();
     }
-    syncGrupo(prefix, itens);
+    const prazo = () => new Promise((r) => setTimeout(r, MS_ESPERA_IMAGENS));
+    return (esperaReservas || Promise.resolve())
+      .then(() => (esperaImagens ? Promise.race([esperaImagens, prazo()]) : null))
+      .then(() => {
+        aplicar();
+        return esperaImagens;
+      })
+      .then(() => {
+        if (esperaImagens) aplicar();
+      });
+  };
+
+  // ─── Pontos de referência (bebedouro incluído) ───
+  const syncPontos = useCallback((pontos, show, iconesConfig, onClickPonto) => {
+    const g = gruposRef.current.pontos;
+    g.args = [pontos, show, iconesConfig, onClickPonto];
+    // Sem callback, o popup de antes (nome e tipo).
+    g.onClick = (p, item) => {
+      if (typeof onClickPonto === "function") onClickPonto(p);
+      else abrirPopup(item.lngLat, p.nome, p.tipo);
+    };
+    const itens = itensDosPontos({ pontos, show, iconesConfig, pixelRatio: pixelRatioRef.current });
+    return sincronizarGrupo("pontos", itens);
   }, [mapInstanceRef]);
 
   // ─── Linhas geográficas ───
-  const syncLinhas = useCallback((linhas, show) => {
+  /** `onClick` (D-PROD-385): quem decide o que o toque na linha faz (o editor no mapa); sem ele, o balão com nome e tipo. */
+  const linhaCliqueRef = useRef(/** @type {null | ((linha: any) => boolean | void)} */ (null));
+  const syncLinhas = useCallback((linhas, show, onClick = null) => {
+    linhaCliqueRef.current = onClick;
     const map = getMap();
     if (!map) return;
     ensureMgLayers(map);
@@ -697,9 +797,11 @@ export default function useMapRenderer(mapInstanceRef) {
     setSourceData(map, MG_SOURCE_IDS.LINHAS, fc);
     if (!linhasHandlersRef.current) {
       const onClick = (e) => {
+        if (haLoteNoPonto(map, e.point) || haPontoNoPonto(map, e.point)) return;
         const f = e.features?.[0];
         const linha = linhasByIdRef.current.get(String(f?.properties?.id ?? f?.id));
         if (!linha) return;
+        if (linhaCliqueRef.current?.(linha) === true) return;
         abrirPopup([e.lngLat.lng, e.lngLat.lat], linha.nome, linha.tipo);
       };
       map.on("click", MG_LAYER_IDS.LINHAS, onClick);
@@ -709,179 +811,129 @@ export default function useMapRenderer(mapInstanceRef) {
 
   // ─── Pontos de suplementação (cochos/depósitos) ───
   const syncPontosSuplementacao = useCallback((pontosSupl, show, iconesConfig, onClick) => {
-    const prefix = "supl_";
-    const itens = [];
-    if (show) {
-      for (const ponto of pontosSupl) {
-        const c = parseVertex(ponto.coordenadas);
-        if (!c) continue;
-        const { iconUrl, cor, categoria } = resolverIconeSuplementacao(ponto, iconesConfig);
-        // Nível no marcador (D-PROD-178): texto do SSOT no title/aria-label e selo.
-        const { titulo, selo, farol } = descreverMarcadorSuplementacao(ponto);
-        const baseSize = (categoria.includes("COCHO") || categoria.includes("DEPOSITO")) ? TAMANHO_PONTO_MAPA_PX : 40;
-        const corpoChave = JSON.stringify([iconUrl, baseSize, cor]);
-        const key = prefix + ponto.id;
-        const ref = { ponto };
-        itens.push({
-          key,
-          lngLat: [c.lng, c.lat],
-          // Título e selo entram no diff: quando o nível muda (virada do dia,
-          // lançamento, estoque) o MESMO marcador acompanha.
-          estado: JSON.stringify([c.lat, c.lng, iconUrl, categoria, titulo, selo?.tipo ?? null, farol?.cor ?? null]),
-          criar: () => {
-            const entry = criarMarcadorClicavel({ iconUrl, baseSize, cor, titulo }, () => {
-              const p = markersRef.current.get(key)?.ultimo?.ref?.ponto || ponto;
-              onClick?.(p);
-            });
-            entry.marker.getElement().style.zIndex = "500";
-            entry.corpoChave = corpoChave;
-            aplicarTextoESeloSuplementacao(entry, titulo, selo);
-            aplicarFarolSuplementacao(entry, farol);
-            return entry;
-          },
-          atualizar: (entry) => {
-            // Só o que mudou: trocar o <img> sem necessidade faz o ícone piscar.
-            if (entry.corpoChave !== corpoChave) {
-              aplicarCorpo(entry.el, { iconUrl, baseSize, cor });
-              entry.corpoChave = corpoChave;
-            }
-            aplicarTextoESeloSuplementacao(entry, titulo, selo);
-            aplicarFarolSuplementacao(entry, farol);
-          },
-          ref,
-        });
-      }
-    }
-    syncGrupo(prefix, itens);
+    const g = gruposRef.current.supl;
+    g.args = [pontosSupl, show, iconesConfig, onClick];
+    g.onClick = (p) => onClick?.(p);
+    const itens = itensDaSuplementacao({ pontosSupl, show, iconesConfig, pixelRatio: pixelRatioRef.current });
+    return sincronizarGrupo("supl", itens);
   }, [mapInstanceRef]);
 
-  // ─── Lotes (agrupados por área) ───
+  // ─── Lotes (agrupados por área) — desenhados pelo mapa (D-PROD-349) ───
+
+  /**
+   * Publica a fonte dos lotes. `comRotulo` (o pasto tem nome embaixo do ícone) vem dos rótulos: muda o
+   * `icon-offset` sem tocar em imagem. Só chama `setData` quando algo mudou (lotes ou quais têm nome).
+   */
+  const publicarLotes = () => {
+    const map = getMap();
+    if (!map) return;
+    const itens = [];
+    let comNome = "";
+    lotesRef.current.forEach((l, areaId) => {
+      const comRotulo = nomesRef.current.has(areaId);
+      if (comRotulo) comNome += `${areaId},`;
+      itens.push({ ...l.item, comRotulo });
+    });
+    const chave = `${lotesConteudoRef.current}|${comNome}`;
+    if (chave === lotesPublicadoRef.current) return;
+    lotesPublicadoRef.current = chave;
+    const fc = colecaoLotes(itens);
+    dataRef.current.lotes = fc;
+    setSourceData(map, MG_SOURCE_IDS.LOTES, fc);
+  };
+
+  /** Clique, arrastar e imagens que faltam após troca de estilo: ligados uma vez por mapa. */
+  const ligarLotes = (/** @type {any} */ map) => {
+    if (lotesHandlersRef.current) return;
+    const pr = () => pixelRatioRef.current;
+    const interacao = ligarInteracaoLotes(map, {
+      lote: (areaId) => {
+        const l = lotesRef.current.get(areaId);
+        if (!l) return null;
+        return { areaId, lngLat: l.item.lngLat, comRotulo: nomesRef.current.has(areaId), imagem: l.item.imagem, ident: l.item.ident, nome: l.item.nome };
+      },
+      podeArrastar: () => lotesCallbacksRef.current.canDragLotes,
+      aoClicar: (areaId) => {
+        const l = lotesRef.current.get(areaId);
+        if (l) lotesCallbacksRef.current.onClickLotes?.(l.lotesNaArea);
+      },
+      // Como o `dragend` do marcador antigo: posição solta, lotes do pasto, id do pasto e todas as áreas.
+      aoSoltar: (lngLat, areaId) => {
+        const l = lotesRef.current.get(areaId);
+        if (l) lotesCallbacksRef.current.onDragLotes?.(lngLat, l.lotesNaArea, areaId, l.areas);
+      },
+      criarMarcador: (el, offset) => new maplibregl.Marker({ element: el, anchor: "center", offset }),
+      pixelRatio: pr,
+      // uma tarefa por cima do lote (D-PROD-353): o toque é da tarefa
+      coberto: (ponto) => haTarefaNoPonto(map, ponto),
+    });
+    const desligarImagens = ligarImagensFaltando(map, pr);
+    // A densidade da tela mudou: imagens novas nessa densidade (mesmas chaves; `registrarImagens` troca as do mapa).
+    ligarDensidade(map);
+    lotesHandlersRef.current = {
+      acabouDeArrastar: interacao.acabouDeArrastar,
+      off: () => {
+        interacao.off();
+        desligarImagens();
+      },
+    };
+  };
+
   // `categoriasManejo`: Categorias de Manejo da empresa (cache do mapa). O ícone
   // do lote sai delas, pelo código (D-PROD-191); não há mais ícone de Lote por upload.
+  // Devolve a promessa de quando os lotes estão no mapa (imagens novas são desenhadas antes de publicar).
   const syncLotes = useCallback((lotesFiltrados, areas, show, categoriasManejo, onClickLotes, onDragLotes, canDragLotes = true, blinkAlerts = false) => {
-    const prefix = "lote_area_";
-    const porArea = {};
-    if (show) {
-      for (const lote of lotesFiltrados) {
-        if (!lote.area_atual_id) continue;
-        (porArea[lote.area_atual_id] ||= []).push(lote);
-      }
-    }
-    const itens = [];
-    for (const [areaId, lotesNaArea] of Object.entries(porArea)) {
-      const area = areas.find((a) => a.id === areaId);
-      const centro = area ? centroideArea(area) : null;
-      if (!centro) continue;
-      const totalCabecas = lotesNaArea.reduce((s, l) => s + (l.quantidade_cabecas || 0), 0);
-      const totalAlertas = lotesNaArea.reduce((s, l) => s + (l.alertas?.length || 0), 0);
-      // Sempre há figura (D-PROD-191): `iconUrl` é a data URL do SVG do marcador.
-      const { iconUrl, chave } = resolverIconeLote(lotesNaArea, categoriasManejo);
-      const identificadores = identificadoresDoLote(lotesNaArea);
-      const key = prefix + areaId;
-      const ref = { lotesNaArea, areas };
-      // No diff vai a `chave` do desenho, não a URL (dezenas de kB): mesma chave = mesma figura.
-      const estado = JSON.stringify([centro.lat, centro.lng, totalCabecas, totalAlertas, area.nome, !!canDragLotes, chave, identificadores, blinkAlerts]);
-      itens.push({
-        key,
-        lngLat: [centro.lng, centro.lat],
-        estado,
-        ref,
-        criar: () => {
-          const entry = criarMarcadorClicavel({ iconUrl, baseSize: LARGURA_MARCADOR_PX, cor: "#10b981", titulo: area.nome, raio: 19 }, () => {
-            if (entry.arrastou) return;
-            onClickLotes?.(markersRef.current.get(key)?.ultimo?.ref?.lotesNaArea || lotesNaArea);
-          }, { draggable: !!canDragLotes, offset: OFFSET_LOTE_PX });
-          // Desenho no marcador, para teste e diagnóstico (o mesmo `data-icone-lote` do SVG).
-          entry.el.dataset.iconeLote = chave;
-          entry.corpoChave = chave;
-          const badge = document.createElement("div");
-          badge.className = "mg-lote-count";
-          badge.style.cssText =
-            // Quantidade de cabeças: cinza, abaixo da figura, com halo claro para
-            // ler sobre o ícone (D-PROD-82). Tamanho fixo e milhar com ponto,
-            // texto em `preencherLote` (D-PROD-111). Altura: o centro da faixa do
-            // card reservada à contagem, onde nenhum animal entra (D-PROD-191).
-            `position:absolute;left:50%;top:${CONTAGEM_TOPO_PCT}%;transform:translate(-50%,-50%);color:#6b7280;font-size:${FONTE_CONTAGEM_PX}px;font-weight:700;font-family:Inter,Arial,sans-serif;line-height:1;white-space:nowrap;text-shadow:0 0 2px rgba(255,255,255,.95),0 0 3px rgba(255,255,255,.8);pointer-events:none;`;
-          const ind = document.createElement("div");
-          ind.className = "mg-lote-ident";
-          // Identificador no canto de cima à direita, só uma bordinha dentro da figura (D-PROD-125).
-          ind.style.cssText = "position:absolute;left:calc(50% + 22px);top:calc(50% - 24px);transform:translate(-50%,-50%);display:flex;pointer-events:none;";
-          entry.el.append(badge, ind);
-          entry.badge = badge;
-          entry.ind = ind;
-          entry.arrastou = false;
-          entry.marker.on("dragstart", () => {
-            entry.arrastou = true;
-          });
-          entry.marker.on("dragend", () => {
-            const ll = entry.marker.getLngLat();
-            const r = markersRef.current.get(key)?.ultimo?.ref || ref;
-            onDragLotes?.({ lat: ll.lat, lng: ll.lng }, r.lotesNaArea, areaId, r.areas);
-            const voltar = markersRef.current.get(key)?.ultimo?.lngLat;
-            if (voltar) entry.marker.setLngLat(voltar);
-            setTimeout(() => {
-              entry.arrastou = false;
-            }, 0);
-          });
-          preencherLote(entry, { totalCabecas, identificadores, totalAlertas, blinkAlerts, key, canDragLotes });
-          return entry;
-        },
-        atualizar: (entry) => {
-          entry.el.title = String(area.nome || "");
-          // Só troca o <img> quando o DESENHO muda (mesma guarda dos cochos): a URL
-          // tem dezenas de kB, e contagem, alerta ou nome não mudam a figura.
-          if (entry.corpoChave !== chave) {
-            aplicarCorpo(entry.el, { iconUrl, baseSize: LARGURA_MARCADOR_PX, cor: "#10b981", raio: 19 });
-            entry.el.dataset.iconeLote = chave;
-            entry.corpoChave = chave;
-          }
-          preencherLote(entry, { totalCabecas, identificadores, totalAlertas, blinkAlerts, key, canDragLotes });
-        },
+    const map = getMap();
+    if (!map) return Promise.resolve();
+    ensureMgLayers(map);
+    lotesCallbacksRef.current = { onClickLotes, onDragLotes, canDragLotes: !!canDragLotes };
+    lotesArgsRef.current = [lotesFiltrados, areas, show, categoriasManejo, onClickLotes, onDragLotes, canDragLotes, blinkAlerts];
+    ligarLotes(map);
+    const pr = pixelRatioRef.current;
+    // O que vai em cada pasto: o mesmo para o mapa do Google do site (D-PROD-369).
+    const { itens, pedidos } = itensDosLotes({ lotesFiltrados, areas, show, categoriasManejo, blinkAlerts, pixelRatio: pr });
+    // `tamanho` entra no aplicar (a imagem pronta)
+    const novos = /** @type {Map<string, any>} */ (itens);
+    const seq = ++lotesSeqRef.current;
+    const aplicar = () => {
+      const m = getMap();
+      if (seq !== lotesSeqRef.current || !m) return;
+      const emUso = chavesImagensLotes(novos);
+      registrarImagens(m, emUso, pr);
+      novos.forEach((l) => {
+        const r = imagemPronta(l.item.imagem, pr);
+        l.tamanho = r ? { w: r.w, h: r.h } : TAMANHO_PADRAO_LOTE;
       });
+      // Imagem que falhou: o lote aparece com a reserva. Quando ela vier numa próxima tentativa, a lista muda e a
+      // fonte é publicada de novo (o mapa só troca a reserva pela imagem ao refazer os dados).
+      const faltando = emUso.filter((k) => !imagemPronta(k, pr));
+      lotesRef.current = novos;
+      lotesConteudoRef.current = JSON.stringify([[...novos.values()].map((l) => l.item), faltando]);
+      publicarLotes();
+      // Depois de publicar: as imagens que nenhum lote usa mais saem do mapa e do cache.
+      podarImagens(m, new Set(emUso), pr);
+      piscaRef.current?.atualizar([...novos.values()].filter((l) => l.item.piscar).map((l) => l.item.areaId));
+      // Os ícones de lote são obstáculos para os nomes (D-PROD-126).
+      agendarArrumar();
+    };
+    const espera = garantirImagens(pedidos, pr);
+    if (!espera) {
+      aplicar();
+      return Promise.resolve();
     }
-    syncGrupo(prefix, itens);
-    // Os ícones de lote são obstáculos para os rótulos (D-PROD-126).
-    agendarArrumar();
+    return espera.then(aplicar);
   }, [mapInstanceRef]);
+  syncLotesRef.current = syncLotes;
 
   // ─── Tarefas ───
   const syncTarefas = useCallback((tarefasMapa, areas, iconesConfig, onClickTarefa, hoje) => {
-    const prefix = "tarefa_";
-    const itens = [];
-    for (const t of tarefasMapa) {
-      let pos = parseVertex(t.coordenadas);
-      if (!pos && t.area_id) {
-        const area = areas.find((a) => a.id === t.area_id);
-        pos = area ? centroideArea(area) : null;
-      }
-      if (!pos) continue;
-      const { iconUrl, cor } = resolverIconeTarefa(t, iconesConfig);
-      const key = prefix + t.id;
-      const ref = { tarefa: t };
-      const urgente = normalizarPrioridadeTarefa(t.prioridade) === "Urgente";
-      itens.push({
-        key,
-        lngLat: [pos.lng, pos.lat],
-        estado: JSON.stringify([pos.lat, pos.lng, t.titulo, t.prioridade, t.status, t.data_prevista, hoje, iconUrl]),
-        ref,
-        criar: () => {
-          const entry = criarMarcadorClicavel({ iconUrl, baseSize: TAMANHO_TAREFA_MAPA_PX, cor, titulo: t.titulo }, () => {
-            onClickTarefa?.(markersRef.current.get(key)?.ultimo?.ref?.tarefa || t);
-          });
-          aplicarIndicadorTarefa(entry.el, t, hoje);
-          entry.marker.getElement().style.zIndex = urgente ? "3000" : "2500";
-          return entry;
-        },
-        atualizar: (entry) => {
-          entry.el.title = String(t.titulo || "");
-          entry.marker.getElement().style.zIndex = urgente ? "3000" : "2500";
-          aplicarCorpo(entry.el, { iconUrl, baseSize: TAMANHO_TAREFA_MAPA_PX, cor });
-          aplicarIndicadorTarefa(entry.el, t, hoje);
-        },
-      });
-    }
-    syncGrupo(prefix, itens);
+    const g = gruposRef.current.tarefas;
+    g.args = [tarefasMapa, areas, iconesConfig, onClickTarefa, hoje];
+    g.onClick = (t) => onClickTarefa?.(t);
+    const itens = itensDasTarefas({ tarefasMapa, areas, iconesConfig, hoje, pixelRatio: pixelRatioRef.current });
+    return sincronizarGrupo("tarefas", itens);
   }, [mapInstanceRef]);
+  syncGruposRef.current = { supl: syncPontosSuplementacao, pontos: syncPontos, tarefas: syncTarefas };
 
   // ─── Localização do usuário ───
   const syncUserLocation = useCallback((userLocation, show) => {
@@ -918,9 +970,25 @@ export default function useMapRenderer(mapInstanceRef) {
     );
   }, [mapInstanceRef]);
 
-  /** Há área de negócio sob o ponto (para o clique geral do mapa não duplicar o da área). */
+  /** Há ícone de lote sob o ponto (px do mapa)? O toque longo do Mapa Geral não começa em cima de um lote. */
+  const hitLote = useCallback((point) => {
+    const map = getMap();
+    return Boolean(map) && haLoteNoPonto(map, point);
+  }, [mapInstanceRef]);
+
+  /**
+   * Há cocho, ponto de referência ou tarefa sob o ponto (px do mapa)? O toque longo do Mapa Geral não começa em cima de
+   * um deles (D-PROD-353).
+   */
+  const hitPonto = useCallback((point) => {
+    const map = getMap();
+    return Boolean(map) && haPontoNoPonto(map, point);
+  }, [mapInstanceRef]);
+
+  /** Há área de negócio (ou lote, cocho, ponto ou tarefa em cima dela) sob o ponto (o clique geral do mapa não duplica o da área). */
   const hitArea = useCallback((point) => {
     const map = getMap();
+    if (map && (haLoteNoPonto(map, point) || haPontoNoPonto(map, point))) return true;
     if (!map || !map.getLayer(MG_LAYER_IDS.AREAS_FILL)) return false;
     try {
       return map.queryRenderedFeatures(point, { layers: [MG_LAYER_IDS.AREAS_FILL] }).length > 0;
@@ -929,39 +997,5 @@ export default function useMapRenderer(mapInstanceRef) {
     }
   }, [mapInstanceRef]);
 
-  return { clearAll, ensureLayers, hitArea, syncAreas, syncLabels, syncPontos, syncLinhas, syncPontosSuplementacao, syncLotes, syncTarefas, syncUserLocation, setEstiloPasto };
-}
-
-function identificadoresDoLote(lotesNaArea) {
-  const unicos = [
-    ...new Map(
-      lotesNaArea
-        .filter((l) => l.identificador_cor || l.identificador_sigla || l.identificador_nome)
-        .map((l) => {
-          const cor = l.identificador_cor || "#64748b";
-          const sigla = l.identificador_sigla || l.identificador_nome || "";
-          const nome = l.identificador_nome || sigla;
-          return [`${cor}_${sigla}_${nome}`, { cor, sigla, nome }];
-        })
-    ).values(),
-  ];
-  return unicos.length <= 1 ? unicos : [{ cor: "linear-gradient(90deg, #000000 50%, #ffffff 50%)", nome: "MISTO", sigla: "" }];
-}
-
-function preencherLote(entry, { totalCabecas, identificadores, totalAlertas, blinkAlerts, key, canDragLotes }) {
-  entry.badge.textContent = formatarContagem(totalCabecas);
-  entry.ind.replaceChildren(
-    ...identificadores.map((i) => {
-      const d = document.createElement("div");
-      d.title = i.nome || i.sigla || "";
-      d.style.cssText =
-        "width:13px;height:13px;box-sizing:border-box;border-radius:9999px;border:1px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:6px;font-weight:700;color:#fff;line-height:1;overflow:hidden;";
-      d.style.background = i.cor;
-      d.textContent = i.sigla ? String(i.sigla).substring(0, 2) : "";
-      return d;
-    })
-  );
-  entry.marker.setDraggable(!!canDragLotes);
-  entry.marker.getElement().style.zIndex = totalAlertas > 0 ? "2000" : "1000";
-  setBlink(key + "_ind", entry.ind, blinkAlerts && totalAlertas > 0, 0.2);
+  return { clearAll, ensureLayers, hitArea, hitLote, hitPonto, syncAreas, syncLabels, syncPontos, syncLinhas, syncPontosSuplementacao, syncLotes, syncTarefas, syncUserLocation, setEstiloPasto };
 }

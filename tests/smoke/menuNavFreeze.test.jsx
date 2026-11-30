@@ -33,7 +33,9 @@ describe('NAV — AppRouteContent: Outlet + Mapa Geral vivo e inerte (D-PROD-305
     expect(outlet).toMatch(/naMapa \? null : <Outlet \/>/);
     const mapa = codigoDe('src/pages/MapaGeral.jsx');
     // Escondido: sem GPS; ao voltar, ajusta o tamanho; ao sair, fecha as janelas (portais).
-    expect(mapa).toMatch(/ativo: ativo && mapReady/);
+    // D-PROD-375: o mapa pronto é o do Google quando ele está aberto; escondido, o GPS desliga do mesmo jeito
+    expect(mapa).toMatch(/ativo: ativo && mapaProntoParaLocalizar/);
+    expect(mapa).toMatch(/const mapaProntoParaLocalizar = mapaGoogle \? Boolean\(mapaGoogleWeb\) : mapReady;/);
     expect(mapa).toContain('map.resize()');
     expect(mapa).toMatch(/if \(ativo\) return;\s*setShowDetalhesLote\(false\)/);
   });
@@ -65,10 +67,12 @@ describe('NAV — Mapa Geral libera o MapLibre ao sair (teardown unmount)', () =
 });
 
 describe('NAV — renderer do mapa não deixa intervalos de blink', () => {
-  it('clearAll derruba blinkIntervals globais', () => {
+  it('clearAll para o piscar dos lotes (D-PROD-349: um intervalo só, da camada do identificador)', () => {
     const renderer = codigoDe('src/components/mapa/useMapRenderer.jsx');
-    expect(renderer).toContain('const clearBlinks');
-    expect(renderer).toMatch(/const clearAll = useCallback\(\(\) => \{\s*clearBlinks\(\);/);
+    expect(renderer).not.toContain('blinkIntervals');
+    expect(renderer).toMatch(/const clearAll = useCallback\(\(\) => \{\s*piscaRef\.current\?\.parar\(\);/);
+    const lotes = codigoDe('src/lib/maplibre/lotesNoMapa.js');
+    expect(lotes).toMatch(/const parar = \(\) => \{\s*if \(iv\) clearInterval\(iv\);/);
   });
 });
 

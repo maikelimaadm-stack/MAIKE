@@ -1,0 +1,290 @@
+/*
+ * D-PROD-385 — o editor no próprio Mapa Geral (EditorNoMapa.jsx).
+ * A arrumação: cabeçalho em cima (✕ · título), o mapa inteiro no meio com a dica numa pílula branca e a mira, os
+ * botões redondos à direita e a barra de baixo presa na borda, de lado a lado. As escolhas abrem numa folha de baixo
+ * com blocos (ícone em cima, nome embaixo); os dados abrem numa janela por cima do mapa.
+ * Os botões são os do sistema: .mk-mhdr__round (✕ e ✓ redondos), .tb-btn .tb-btn-gray / -green / -red (barra),
+ * .mk-mapa-novo-ponto (o "+" verde) e .mk-mapa-regua (redondo branco). Aqui só entram posição e tamanho de toque.
+ */
+.mk-editor-mapa {
+  position: absolute;
+  inset: 0;
+  /* acima dos controles do mapa (35) e abaixo das janelas e confirmações (50+) */
+  z-index: 40;
+  pointer-events: none;
+  color: #0f172a;
+  font-family: inherit;
+}
+.mk-editor-mapa button { font-family: inherit; }
+
+/* Cabeçalho: o dos formulários do sistema (.mk-mhdr--edit), NO LUGAR da faixa branca do Mapa Geral (55 px acima da área
+   do mapa). A faixa fica escondida mas guarda o lugar: o mapa não muda de tamanho ao abrir o editor. */
+.mk-editor-mapa__cab {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -55px;
+  height: 55px;
+  min-height: 0;
+  padding: 5px 10px;
+  border-bottom: 1px solid #e7e9ec;
+  pointer-events: auto;
+}
+.mk-editor-mapa .mk-mhdr__round-gap { width: 44px; height: 44px; }
+
+/* A dica do passo: pílula branca no meio, no alto do mapa. */
+.mk-editor-mapa__dica {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12px;
+  display: flex;
+  justify-content: center;
+  /* a pílula para antes dos botões da localização, no alto à direita (e fica no meio: a mesma folga dos dois lados) */
+  padding: 0 calc(20px + var(--mk-mapa-botao, 52px));
+}
+.mk-editor-mapa__dica span {
+  max-width: 420px;
+  padding: 7px 16px;
+  border-radius: 18px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 8px 12px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+/* A medida ao vivo: cartão branco, abaixo da dica, à esquerda (à direita ficam os botões da localização). */
+.mk-editor-mapa__medida {
+  position: absolute;
+  left: 10px;
+  top: 72px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  font-size: 12px;
+  line-height: 1.2;
+}
+.mk-editor-mapa__medida div + div { margin-top: 6px; }
+.mk-editor-mapa__medida span { display: block; color: #6b7280; }
+.mk-editor-mapa__medida small { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; color: #475569; }
+.mk-editor-mapa__medida b { display: block; font-size: 17px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
+
+/* A mira fixa no meio da área do mapa (entre o cabeçalho e a barra de baixo fica o mapa; o centro do mapa é o da tela
+   do mapa, por isso a mira é centrada na caixa inteira do editor). */
+.mk-editor-mapa__mira {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+/* Coluna da direita: localização, ou o "+" com as opções que sobem dele. */
+.mk-editor-mapa__coluna {
+  position: absolute;
+  right: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: auto;
+}
+/* os botões da coluna seguem o tamanho único do mapa (--mk-mapa-botao, em mapa-controles-v13.css) */
+.mk-editor-mapa__coluna .mk-mapa-regua,
+.mk-editor-mapa__coluna .mk-mapa-novo-ponto { margin: 0; }
+
+/* A linha tracejada que acompanha o mapa e o anel do ímã: por cima do mapa, sem pegar o toque. */
+.mk-editor-mapa__elastico { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.mk-editor-mapa__opcoes { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.mk-editor-mapa__opcao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* o nome numa etiqueta escura de letra branca; o botão redondo branco de 48 px */
+.mk-editor-mapa__opcao span {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  box-shadow: 0 3px 5px -1px rgba(0, 0, 0, 0.2), 0 6px 10px rgba(0, 0, 0, 0.14);
+}
+.mk-editor-mapa__opcao i {
+  width: var(--mk-mapa-botao, 52px);
+  height: var(--mk-mapa-botao, 52px);
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f2937;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* O mapa escurecido atrás das opções e das folhas. */
+.mk-editor-mapa__fundo {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.8);
+  pointer-events: auto;
+}
+.mk-editor-mapa__fundo--leve { background: rgba(0, 0, 0, 0.4); }
+
+/* A barra de baixo: presa na borda, de lado a lado, com os botões do sistema dividindo a largura. */
+.mk-editor-mapa__rodape {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 1px solid #e7e9ec;
+  box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.08);
+  pointer-events: auto;
+}
+.mk-editor-mapa__rodape--aviso {
+  /* só texto: o toque passa (nunca tampa um botão) */
+  pointer-events: none;
+  justify-content: center;
+  align-items: center;
+  min-height: 60px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #475569;
+  text-align: center;
+}
+.mk-editor-mapa__bt {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px !important;
+  min-height: 44px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 999px !important;
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mk-editor-mapa__bt:disabled { opacity: 0.45; cursor: default; }
+
+/* A folha de baixo das escolhas: ✕ · título, e os blocos lado a lado (ícone em cima, nome embaixo). */
+.mk-editor-mapa__folha {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: #fff;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.25);
+}
+.mk-editor-mapa__folha-cab {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.mk-editor-mapa__folha-cab b { font-size: 17px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* os blocos dividem a largura por igual (dois ou três) */
+.mk-editor-mapa__blocos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.mk-editor-mapa__bloco {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 6px;
+  border: 1px solid #e2e5ea;
+  border-radius: 12px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+.mk-editor-mapa__bloco i { display: grid; place-items: center; color: #373733; }
+.mk-editor-mapa__bloco:active { background: #f8fafc; }
+.mk-editor-mapa__bloco.is-perigo, .mk-editor-mapa__bloco.is-perigo i { color: #dc2626; }
+@media (min-width: 900px) {
+  .mk-editor-mapa__folha { left: auto; right: 16px; bottom: 16px; width: 420px; border-radius: 20px; }
+  .mk-editor-mapa__rodape:not(.mk-editor-mapa__rodape--aviso) { left: 50%; right: auto; bottom: 16px; width: 480px; transform: translateX(-50%); border: 0; border-radius: 999px; padding: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); }
+  .mk-editor-mapa__coluna { bottom: 24px; }
+  /* o aviso vira uma pílula no meio de baixo: a faixa de lado a lado cobria o "+" da coluna */
+  .mk-editor-mapa__rodape--aviso { left: 50%; right: auto; bottom: 16px; min-height: 44px; padding: 0 22px; transform: translateX(-50%); border: 0; border-radius: 999px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); white-space: nowrap; }
+}
+
+/* A janela dos dados: por cima do mapa, a tela inteira no celular (entra de baixo, como as folhas); no computador,
+   um painel à direita com o mapa à vista. */
+.mk-editor-janela {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  animation: mk-editor-janela-sobe 0.22s ease-out;
+}
+@keyframes mk-editor-janela-sobe { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mk-editor-janela { animation: none; } }
+.mk-editor-janela__cab { flex: none; padding-top: calc(6px + env(safe-area-inset-top)); border-bottom: 1px solid #e7e9ec; }
+.mk-editor-janela__corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 12px calc(20px + env(safe-area-inset-bottom)); }
+.mk-editor-janela__outra {
+  width: 100%;
+  height: 44px !important;
+  min-height: 44px !important;
+  margin-top: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 999px !important;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (min-width: 900px) {
+  .mk-editor-janela { inset: 16px 16px 16px auto; width: 440px; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 40px rgba(15, 23, 42, 0.3); }
+}
+
+/* Com o editor aberto, os controles do Mapa Geral saem da frente (a barra de cima, o resumo e a coluna da direita). */
+.mk-mapa--editando .mk-mapa-faixa { visibility: hidden; }
+/* só a localização fica: no alto do mapa, a mesma do Mapa Geral */
+.mk-mapa--editando .mk-mapa-dir,
+.mk-mapa--editando .mk-mapa-resumo,
+.mk-mapa--editando .mk-mapa-legenda { display: none !important; }
+
+/* O rascunho no mapa do site sem o Google (DesenhoNaTela): por cima do mapa e abaixo do editor; só os pontos e os
+   pontinhos do meio pegam o toque (o resto deixa arrastar o mapa). */
+.mk-editor-mapa__desenho { position: absolute; left: 0; top: 0; z-index: 39; pointer-events: none; overflow: visible; }
+.mk-editor-mapa__desenho .mk-editor-mapa__alvo { pointer-events: auto; cursor: pointer; }
+
+/* No computador a janela dos dados é um painel de 440 px: dois campos por linha (a grade dos cadastros põe quatro a
+   partir de 768 px de tela e o nome dos campos era cortado). Os campos das linhas inteiras continuam inteiros. */
+@media (min-width: 768px) {
+  .mk-editor-janela .cadastro-b1 .mg-b1-form-grid:not(#mk-padrao):not(#mk-b):not(#mk-c),
+  .mk-editor-janela .cadastro-b1 form.b1.grid:not(#mk-padrao):not(#mk-b):not(#mk-c),
+  .mk-editor-janela.cadastro-b1 .mg-b1-form-grid:not(#mk-padrao):not(#mk-b):not(#mk-c),
+  .mk-editor-janela .mg-b1-form-grid:not(#mk-padrao):not(#mk-b):not(#mk-c) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}

@@ -23,6 +23,16 @@ export function indicadorTarefa(tarefa, hoje = hojeNoFuso(null)) {
   return { texto, cor, descricao: `${situacao}, ${descricaoPrazo}` };
 }
 
+/**
+ * Texto da tarefa no mapa (título e texto para leitor de tela): título — prioridade — situação e prazo. O mesmo no
+ * marcador DOM (`aplicarIndicadorTarefa`) e na tarefa desenhada pelo Mapa Geral (D-PROD-353).
+ * @param {{ titulo?: string, prioridade?: string, status?: string, data_prevista?: string | null }} tarefa
+ * @param {string | null} [hoje]
+ */
+export function tituloDoMarcadorTarefa(tarefa, hoje) {
+  return `${tarefa.titulo || 'Tarefa'} — prioridade ${normalizarPrioridadeTarefa(tarefa.prioridade)} — ${indicadorTarefa(tarefa, hoje).descricao}`;
+}
+
 /** Complemento DOM: não grava status, não depende da rede e não altera o ícone cadastrado.
  * @param {HTMLElement} el
  * @param {{ titulo?: string, prioridade?: string, status?: string, data_prevista?: string | null }} tarefa
@@ -45,7 +55,8 @@ export function aplicarIndicadorTarefa(el, tarefa, hoje) {
     width: '13px', height: '13px', borderWidth: '1px',
     left: 'calc(50% + 11px)', top: 'calc(50% - 9px)', boxShadow: 'none',
   });
-  const descricao = `${tarefa.titulo || 'Tarefa'} — prioridade ${normalizarPrioridadeTarefa(tarefa.prioridade)} — ${indicador.descricao}`;
+  const descricao = tituloDoMarcadorTarefa(tarefa, hoje);
+
   el.title = descricao;
   el.setAttribute('aria-label', descricao);
   // URL enviada pelo usuário continua valendo; falha de download usa o modelo local.

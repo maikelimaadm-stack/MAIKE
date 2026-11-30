@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { versaoVista } from "@/lib/offline/versaoVista";
 import { listarSetoresAtivos, criarArea, atualizarArea } from "@/services/mapaService";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -10,6 +11,7 @@ import {
 } from "@/lib/geografia";
 
 import { toast } from "sonner";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
@@ -77,6 +79,8 @@ export default function FormularioArea({
   formId = FORMULARIO_AREA_ID,
   readOnly = false,
   onSalvandoChange = null,
+  /** D-PROD-385 (editor no mapa): na área nova, a pastejada já vem igual à área total do desenho (a pessoa pode mudar) */
+  pastejadaIgualTotal = false,
 }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const [mostrarCapturaGPS, setMostrarCapturaGPS] = useState(usarGPS);
@@ -88,7 +92,8 @@ export default function FormularioArea({
     numero_area: item?.numero_area || "",
     setor_id: item?.setor_id || "",
     setor_nome: item?.setor_nome || "",
-    area_total: item?.tamanho_hectares?.toString() || "",
+    // No formato da tela ("18,437"): o número cru "18.437" seria lido como 18.437 hectares (ponto de milhar) ao gravar.
+    area_total: item?.tamanho_hectares != null && item?.tamanho_hectares !== "" ? formatHa(item.tamanho_hectares, 4) : "",
     area_pastejada: item?.area_pastejada != null && item?.area_pastejada !== "" ? formatHa(item.area_pastejada, 4) : "",
     aproveitamento: item?.aproveitamento_classificacao || "Média",
     tipo_cultura: item?.tipo_cultura || "Pastagem",
@@ -147,6 +152,8 @@ export default function FormularioArea({
       if (item) {
         return atualizarArea(item.id, {
           ...data,
+          // D-PROD-344: a versão da área que a pessoa abriu; o servidor só grava se ela ainda está nela.
+          ...versaoVista(item),
           coordenadas: {
             coords: toPersistedCoords(coordenadasGPS || coordenadas || item.coordenadas?.coords),
             cor: data.cor,
@@ -165,7 +172,8 @@ export default function FormularioArea({
       });
     },
     onSuccess: (gravada) => { toast.success(item ? "Área atualizada!" : "Área cadastrada!"); onSave(gravada); },
-    onError: () => { toast.error(item ? "Erro ao atualizar área" : "Erro ao cadastrar área"); },
+    // O motivo vem do servidor quando ele diz qual é (outra pessoa alterou a área, nome repetido, sem permissão…).
+    onError: (erro) => { toast.error(getApiErrorMessage(erro, item ? "Erro ao atualizar área" : "Erro ao cadastrar área")); },
   });
 
   useEffect(() => {
@@ -178,7 +186,11 @@ export default function FormularioArea({
     const coords = parseVertices(coordenadasGPS || coordenadas);
     if (coords.length >= 3) {
       const areaHa = areaHectares(coords);
-      setFormData((prev) => ({ ...prev, area_total: formatHa(areaHa) }));
+      setFormData((prev) => ({
+        ...prev,
+        area_total: formatHa(areaHa),
+        ...(pastejadaIgualTotal && !item && !prev.area_pastejada ? { area_pastejada: formatHa(areaHa) } : {}),
+      }));
     }
   }, [coordenadasGPS, coordenadas]);
 

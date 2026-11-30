@@ -38,6 +38,8 @@ export const operacoesNativas = Object.freeze({
     nativeRequest(comQuery(`/estoque/movimentos/${encodeURIComponent(id)}/exclusao/previa`, { empresa_id: empresaId }), { autenticado: true }, ctx('getPreviaExclusaoMovimento', { id })),
   /** @param {Record<string, unknown>} filtros */
   opcoesProdutos: (filtros) => nativeRequest(comQuery('/estoque/opcoes/produtos', filtros), { autenticado: true }, ctx('listOpcoesProdutosEstoque')),
+  /** D-PROD-386/388: relatório do estoque atual, com os filtros da aba Saldo. @param {Record<string, unknown>} filtros */
+  relatorioEstoqueAtual: (filtros) => nativeRequest(comQuery('/estoque/relatorio/estoque-atual', filtros), { autenticado: true }, ctx('getRelatorioEstoqueAtual')),
   /** @param {Record<string, unknown>} filtros */
   opcoesLocais: (filtros) => nativeRequest(comQuery('/estoque/opcoes/locais', filtros), { autenticado: true }, ctx('listOpcoesLocaisEstoque')),
 });

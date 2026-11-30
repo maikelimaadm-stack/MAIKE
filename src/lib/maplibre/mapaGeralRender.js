@@ -19,13 +19,34 @@ import { resolverFiguraDoPasto, urlMarcadorLote } from "@/assets/icones/lotes";
 import { parseVertex, parseVertices, toGeoJsonLineString, toGeoJsonPolygon } from "@/lib/geografia/coords.js";
 import { corExibidaNoMapa, paintAreaDestaque, paintAreaDivisa, paintAreaFill } from "./estiloAreas.js";
 import { pointInPolygonRing, safeCentroid } from "./taskLocationPicker.js";
+import { LOTES_IDENT_LAYER_ID, LOTES_LAYER_ID, LOTES_SOURCE_ID, ensureLotesLayers } from "./lotesNoMapa.js";
+import {
+  PONTOS_LAYER_ID,
+  PONTOS_SOURCE_ID,
+  SUPL_LAYER_ID,
+  SUPL_SOURCE_ID,
+  TAREFAS_LAYER_ID,
+  TAREFAS_SOURCE_ID,
+  ensureCamadasAbaixoDosLotes,
+  ensureCamadasAcimaDosLotes,
+} from "./pontosNoMapa.js";
+import { NOMES_LAYER_ID, NOMES_LOTE_LAYER_ID, NOMES_SOURCE_ID, ensureNomesLayers } from "./nomesNoMapa.js";
 
 export const MG_SOURCE_IDS = Object.freeze({
   AREAS: "mg-areas",
   LINHAS: "mg-linhas",
   USER: "mg-user",
+  /** Lotes desenhados pelo mapa (D-PROD-349). */
+  LOTES: LOTES_SOURCE_ID,
+  /** Cochos/depósitos, pontos de referência e tarefas desenhados pelo mapa (D-PROD-353). */
+  SUPL: SUPL_SOURCE_ID,
+  PONTOS: PONTOS_SOURCE_ID,
+  TAREFAS: TAREFAS_SOURCE_ID,
+  /** Nomes dos pastos desenhados pelo mapa (D-PROD-354). */
+  NOMES: NOMES_SOURCE_ID,
 });
 
+/** Camadas do Mapa Geral, na ordem em que são desenhadas (de baixo para cima). */
 export const MG_LAYER_IDS = Object.freeze({
   AREAS_FILL: "mg-areas-fill",
   AREAS_LINE: "mg-areas-line",
@@ -33,6 +54,16 @@ export const MG_LAYER_IDS = Object.freeze({
   LINHAS: "mg-linhas",
   USER_FILL: "mg-user-fill",
   USER_LINE: "mg-user-line",
+  /** D-PROD-353: cocho e ponto de referência abaixo dos lotes, tarefas acima (o z-index dos marcadores HTML antigos). */
+  SUPL: SUPL_LAYER_ID,
+  PONTOS: PONTOS_LAYER_ID,
+  /** Ícone do lote com a contagem e, por cima, o identificador (D-PROD-349). */
+  LOTES: LOTES_LAYER_ID,
+  LOTES_IDENT: LOTES_IDENT_LAYER_ID,
+  TAREFAS: TAREFAS_LAYER_ID,
+  /** D-PROD-354: os nomes dos pastos por cima de tudo (o rótulo HTML de antes ficava por cima do mapa). */
+  NOMES: NOMES_LAYER_ID,
+  NOMES_LOTE: NOMES_LOTE_LAYER_ID,
 });
 
 const vazio = () => ({ type: "FeatureCollection", features: [] });
@@ -309,33 +340,10 @@ export function escolherModoRotulos(rotulos, obstaculos = [], { folga = 2, sobra
 }
 
 /**
- * Fonte do nome do pasto acompanhando o zoom SUAVEMENTE (D-PROD-129): cresce ao
- * aproximar e diminui ao afastar, como os nomes de um mapa, em vez de pular de
- * 10 → 11 → 12 px só no fim do zoom. 10 px até o zoom 13, 12 px a partir do 17
- * (de ¼ em ¼ px); o "ha" fica 1 px menor (mínimo 9).
- * @param {number} zoom
+ * Letra do nome por zoom (D-PROD-129) e encaixe no pasto (D-PROD-130): em `nomesNoMapa.js`, junto com os nomes
+ * desenhados pelo mapa (D-PROD-354), que as usam para as paradas do `icon-size`.
  */
-export function fontesRotuloPorZoom(zoom) {
-  const z = Number.isFinite(zoom) ? zoom : 0;
-  const nome = Math.round(Math.max(10, Math.min(12, 10 + (z - 13) * 0.5)) * 4) / 4;
-  return { nome, ha: Math.max(9, nome - 1) };
-}
-
-/**
- * Escala do nome do pasto para caber no espaço livre em volta do ponto
- * (D-PROD-130): o texto (w × h px) tem de caber no círculo de raio `raio` px.
- * Encolhe junto com o pasto no zoom; nunca passa do tamanho normal (1) nem fica
- * abaixo de `minimo` (legível).
- * @param {number} w largura do texto (px, sem escala)
- * @param {number} h altura do texto (px, sem escala)
- * @param {number | null | undefined} raio folga do ponto na tela (px)
- * @param {number} [minimo]
- */
-export function escalaRotulo(w, h, raio, minimo = 0.6) {
-  if (!(w > 0) || !(h > 0) || !(Number(raio) > 0)) return 1;
-  const s = (2 * Number(raio) * 0.95) / Math.hypot(w, h);
-  return Math.max(minimo, Math.min(1, Math.round(s * 100) / 100));
-}
+export { escalaRotulo, fontesRotuloPorZoom } from "./nomesNoMapa.js";
 
 /** "ha 12,34" (área pastejada se houver, senão tamanho); null se ≤ 0. */
 export function textoHectares(area) {
@@ -345,13 +353,8 @@ export function textoHectares(area) {
   return `ha ${ha.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** Ícone sem achatar (sem piso no eixo menor). */
-export function iconeSemAchatar(naturalWidth, naturalHeight, base) {
-  const w = naturalWidth > 0 ? naturalWidth : base;
-  const h = naturalHeight > 0 ? naturalHeight : base;
-  const r = w / h;
-  return r >= 1 ? { width: base, height: Math.max(1, Math.round(base / r)) } : { width: Math.max(1, Math.round(base * r)), height: base };
-}
+/** Ícone sem achatar (sem piso no eixo menor) — em `iconeSemAchatar.js`, também usado pelos lotes desenhados pelo mapa. */
+export { iconeSemAchatar } from "./iconeSemAchatar.js";
 
 const norm = (v) => String(v ?? "").toUpperCase().trim();
 const normAcento = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toUpperCase();
@@ -516,7 +519,8 @@ export function aplicarEstiloPasto(map, estilo) {
 
 /**
  * Sources/layers do Mapa Geral — idempotente (reaplicável após setStyle).
- * Ordem: áreas (fill, divisa, destaque) → linhas → localização.
+ * Ordem: áreas (fill, divisa, destaque) → linhas → localização → cochos → pontos → lotes (D-PROD-349) → tarefas
+ * (D-PROD-353) → nomes dos pastos (D-PROD-354): a mesma ordem do z-index dos marcadores HTML de antes.
  * @param {any} map
  */
 export function ensureMgLayers(map) {
@@ -541,4 +545,8 @@ export function ensureMgLayers(map) {
   });
   layer({ id: MG_LAYER_IDS.USER_FILL, type: "fill", source: MG_SOURCE_IDS.USER, paint: { "fill-color": "#4285F4", "fill-opacity": 0.15 } });
   layer({ id: MG_LAYER_IDS.USER_LINE, type: "line", source: MG_SOURCE_IDS.USER, paint: { "line-color": "#4285F4", "line-opacity": 0.3, "line-width": 1 } });
+  ensureCamadasAbaixoDosLotes(map);
+  ensureLotesLayers(map);
+  ensureCamadasAcimaDosLotes(map);
+  ensureNomesLayers(map);
 }

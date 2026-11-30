@@ -2,7 +2,7 @@
  * D-PROD-340 — fechar o cadastro do mapa não derruba o app; o "+" abre e volta sem a lista no meio.
  *  FC-01 fechar o editor (área nova, ponto marcado) com o mapa já removido não lança (antes: tela branca)
  *  FC-02 aberto pelo "+", a lista do cadastro nunca aparece (nem na ida nem na volta ao Mapa Geral)
- *  FC-03 o "+" fica dentro da coluna da direita, antes de Atualizar/Localizar/Mover
+ *  FC-03 o "+" fica dentro da coluna da direita, antes de Mover
  *
  * (cabeçalho do harness herdado de D-PROD-333 — cadastro do mapa no celular:
  *  - "+" da aba Pontos abre o cadastro direto no ponto (`/mapacadastro?novo=ponto`);
@@ -33,7 +33,7 @@ vi.mock('maplibre-gl', () => {
   });
   class LngLatBounds { extend() { return this; } }
   const Marker = vi.fn(function Marker() {
-    const m = { setLngLat: () => m, addTo: () => m, remove: vi.fn(), getElement: () => document.createElement('div'), on: vi.fn(), setDraggable: () => m };
+    const m = { setLngLat: () => m, addTo: () => m, remove: vi.fn(), getElement: () => document.createElement('div'), on: vi.fn() };
     return m;
   });
   return { default: { Map, NavigationControl: vi.fn(), Marker, LngLatBounds }, Map, NavigationControl: vi.fn(), Marker, LngLatBounds };
@@ -140,11 +140,11 @@ describe('D-PROD-340 — o "+" da aba Pontos', () => {
     expect(capturado.listas).toBe(0);
   });
 
-  it('FC-03 o "+" fica dentro da coluna da direita, antes de Atualizar/Localizar/Mover', async () => {
+  it('FC-03 o "+" fica dentro da coluna da direita, antes de Mover', async () => {
     const { default: MapaControlesMobile } = await import('@/components/mapa/MapaControlesMobile.jsx');
     const { container } = render(
-      <MapaControlesMobile mapType="satellite" setMapType={() => {}} onRefresh={() => {}} onLocate={() => {}} onToggleDrag={() => {}}
-        showLocalizarButton showMoverButton acimaDaPilha={<button type="button" aria-label="Novo ponto" />} />
+      <MapaControlesMobile mapType="satellite" setMapType={() => {}} onToggleDrag={() => {}}
+        showMoverButton acimaDaPilha={<button type="button" aria-label="Novo ponto" />} />
     );
     const coluna = container.querySelector('.mk-mapa-dir');
     expect(coluna.firstElementChild).toBe(screen.getByRole('button', { name: 'Novo ponto' }));

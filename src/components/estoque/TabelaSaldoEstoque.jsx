@@ -5,7 +5,7 @@ import { comparar, ehCanonico } from "@/lib/dinheiroDecimal";
 import { formatarCustoUnitario, formatarQtd, formatarReais } from "@/lib/estoqueConsultaRegras";
 
 /** Chave nova a cada mudança do conjunto de colunas (uma preferência antiga não ressuscita coluna que saiu). */
-export const SALDO_ESTOQUE_STORAGE_KEY = "colunas_estoque_saldo_v1";
+export const SALDO_ESTOQUE_STORAGE_KEY = "colunas_estoque_saldo_v2";
 
 /**
  * Produto × depósito, derivado das camadas disponíveis (D-PROD-255). Quantidade na unidade do
@@ -25,7 +25,8 @@ export const SALDO_ESTOQUE_COLUNAS = [
 /** Os filtros da faixa são os da tela (depósito, saldo); nada automático por coluna. */
 const SEM_FILTROS_AUTOMATICOS = /** @type {string[]} */ ([]);
 
-export const SALDO_ESTOQUE_CAMPOS_CARD = ["produto", "deposito", "quantidade", "valor"];
+/** D-PROD-388: o cartão traz as informações do "Cartão 3" aprovado: quantidade, custo médio, valor e depósito. */
+export const SALDO_ESTOQUE_CAMPOS_CARD = ["produto", "quantidade", "custo", "valor", "deposito"];
 
 /** @param {any} item @param {string} id */
 export const valorDoCampoSaldo = (item, id) => {
@@ -62,7 +63,11 @@ export const textoBuscaSaldo = (item) => [item.produto_nome, item.produto_codigo
 
 /** @param {any} props */
 export default function TabelaSaldoEstoque(props) {
-  const renderCell = useCallback((/** @type {any} */ item, /** @type {string} */ colId) => valorDoCampoSaldo(item, colId) || "–", []);
+  // D-PROD-388: a quantidade em verde e destaque (como no cartão aprovado); o resto, texto simples.
+  const renderCell = useCallback((/** @type {any} */ item, /** @type {string} */ colId) => {
+    const texto = valorDoCampoSaldo(item, colId) || "–";
+    return colId === "quantidade" ? <span className="font-semibold text-[#1f8a47]" data-testid="saldo-quantidade">{texto}</span> : texto;
+  }, []);
   return (
     <CadastroBase1Grade
       rows={props.rows}

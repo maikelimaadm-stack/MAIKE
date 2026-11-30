@@ -3,11 +3,8 @@
  * o estado do formulário, a revisão (prévia no servidor, sem escrita), a
  * confirmação com `operation_id` persistente e o cancelamento com estorno.
  *
- * É o MESMO fluxo da tela Abastecimentos, tirado dela para que o Lançamento de
- * Atividades abra o mesmo formulário já ligado a um lançamento (D-PROD-211),
- * sem um segundo caminho de gravação. Depois de cada escrita relê as listas de
- * abastecimentos, as consultas de estoque, o cache do Mapa, o bem e — quando o
- * abastecimento é de uma atividade — os lançamentos e os totais dela.
+ * É o MESMO fluxo da tela Abastecimentos (o Lançamento de Atividades o abria ligado a um lançamento até a D-PROD-383).
+ * Depois de cada escrita relê as listas de abastecimentos, as consultas de estoque, o cache do Mapa e o bem.
  *
  * Salvaguarda de Gestão: a resposta que chega depois de trocar de empresa não
  * mexe na tela (`daEmpresaAtual`).
@@ -29,8 +26,6 @@ import {
   unidadeDoFormulario,
   validarFormulario,
 } from '@/lib/abastecimentoRegras';
-import { chaveApontamentos } from '@/lib/atividadeApontamentoRegras';
-import { chaveTotais } from '@/lib/atividadeLinhasRegras';
 import { refreshMapaCacheEntry } from '@/services/mapaCacheService';
 import {
   ACAO_CANCELAR,
@@ -49,8 +44,6 @@ import {
 export const QUERY_RAIZ_ABASTECIMENTOS = 'patrimonio-abastecimentos';
 /** Opções dos seletores da tela (SeletorPaginadoGestao põe este prefixo). */
 export const CHAVE_OPCOES_ABASTECIMENTO = ['lancamentos-financeiros-gestao', 'opcoes', 'patrimonio', 'abastecimento'];
-/** Os abastecimentos ligados a UM lançamento da atividade (D-PROD-211). @param {string|null} empresaId @param {string|null} apontamentoId */
-export const chaveAbastecimentosDoApontamento = (empresaId, apontamentoId) => [QUERY_RAIZ_ABASTECIMENTOS, 'apontamento', empresaId ?? null, apontamentoId ?? null];
 
 /**
  * Consultas que as telas antigas de estoque invalidam depois de gravar (cópia
@@ -97,8 +90,7 @@ export const chaveProdutosDoBem = (empresaId, bemId) => [QUERY_RAIZ_ABASTECIMENT
 /**
  * Depois de confirmar ou cancelar: lista e detalhes de abastecimento, opções,
  * detalhe do bem (leitura do medidor), consultas de estoque, refresh FORÇADO do
- * cache do Mapa e o evento "atualizar-mapa"; e, se o abastecimento é de uma
- * atividade (D-PROD-211), os lançamentos e os totais dela.
+ * cache do Mapa e o evento "atualizar-mapa".
  * @param {import('@tanstack/react-query').QueryClient} queryClient @param {any} registro @param {string} emp
  */
 export const avisarAbastecimentoGravado = (queryClient, registro, emp) => {
@@ -106,11 +98,6 @@ export const avisarAbastecimentoGravado = (queryClient, registro, emp) => {
   queryClient.invalidateQueries({ queryKey: CHAVE_OPCOES_ABASTECIMENTO });
   const bemId = registro?.bem?.id;
   if (bemId) queryClient.invalidateQueries({ queryKey: ['bens-patrimoniais', 'detalhe', emp, String(bemId)] });
-  const atividadeId = registro?.atividade?.id ?? null;
-  if (atividadeId) {
-    queryClient.invalidateQueries({ queryKey: chaveTotais(emp, String(atividadeId)) });
-    queryClient.invalidateQueries({ queryKey: chaveApontamentos(emp, String(atividadeId)) });
-  }
   queryClient.invalidateQueries({ predicate: (q) => ehConsultaDeEstoque(q.queryKey) });
   Promise.all([refreshMapaCacheEntry('estoqueLotes', emp, { force: true }), refreshMapaCacheEntry('movimentacaoEstoque', emp, { force: true })]).catch(() => {});
   window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: { cacheKeys: ['estoqueLotes'] } }));
@@ -156,6 +143,11 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
   const [erros, setErros] = useState(/** @type {Record<string, string>} */ ({}));
   const limparErro = useCallback((/** @type {string} */ campo) => setErros((e) => (e[campo] ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== campo)) : e)), []);
   const [previa, setPrevia] = useState(/** @type {PreviaDoFluxo | null} */ (null));
+  /**
+   * A prévia mais recente, por ref: a confirmação lê ESTA (não a do render), para quem confirma logo depois da prévia (a
+   * função de confirmar do render anterior ainda veria a prévia antiga). Sempre igual a `previa`.
+   */
+  const previaRef = useRef(/** @type {PreviaDoFluxo | null} */ (null));
   const seqPrevia = useRef(0);
   const [previaAberta, setPreviaAberta] = useState(false);
   const [previando, setPreviando] = useState(false);
@@ -171,10 +163,12 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
   const iniciar = useCallback((inicial) => {
     setFormEstado(inicial);
     setErros({});
+    previaRef.current = null;
     setPrevia(null);
   }, []);
   /** Troca de empresa: nada da anterior continua aberto. */
   const reiniciar = useCallback(() => {
+    previaRef.current = null;
     setPrevia(null);
     setPreviaAberta(false);
     setCancelando(null);
@@ -188,6 +182,7 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
     if (!daEmpresaAtual(emp)) return;
     if (tipo === 'confirmar') {
       setPreviaAberta(false);
+      previaRef.current = null;
       setPrevia(null);
     } else setCancelando(null);
     onConcluido?.(registro, emp, tipo);
@@ -209,25 +204,35 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
   /** @type {'nenhuma'|'valida'|'invalidada'} */
   const situacaoPrevia = !previa ? 'nenhuma' : previa.assinatura === assinaturaDoFormulario(form) ? 'valida' : 'invalidada';
 
-  const pedirPrevia = async () => {
-    if (!empresaId || !podeCriar || previandoRef.current) return;
+  /**
+   * Pede a revisão ao servidor (sem gravar). `complemento` (D-PROD-359, opcional) são campos que entram no formulário ANTES
+   * da prévia — o `apontamento_id` do registro do dia, que a tela cria só depois de validar. A revisão vale para o
+   * formulário com o complemento. Devolve a prévia nova, ou null (formulário inválido, sem empresa, recusa ou rede).
+   * @param {Record<string, unknown> | null} [complemento]
+   * @returns {Promise<PreviaDoFluxo | null>}
+   */
+  const pedirPrevia = async (complemento = null) => {
+    if (!empresaId || !podeCriar || previandoRef.current) return null;
     // Capacidade (litros) do tanque escolhido entre os que aceitam o Produto (opção do servidor): só vale para Produto em L.
     const v = validarFormulario(form, { hoje, capacidadeLitros: tanqueDoFormulario(form)?.capacidade_litros ?? null, unidade: unidadeDoFormulario(form) });
     setErros(v.erros);
     if (Object.keys(v.erros).length) {
       notifyWarning('Atenção', 'Revise os campos destacados.');
-      return;
+      return null;
     }
     previandoRef.current = true;
     setPreviando(true);
     const emp = empresaId;
-    const snapshot = form;
-    const assinatura = assinaturaDoFormulario(form);
+    const snapshot = complemento ? { ...form, ...complemento } : form;
+    const assinatura = assinaturaDoFormulario(snapshot);
     try {
+      if (complemento) setFormEstado((f) => ({ ...f, ...complemento }));
       const resposta = await previaDoAbastecimento(emp, snapshot);
-      if (!daEmpresaAtual(emp)) return;
+      if (!daEmpresaAtual(emp)) return null;
       seqPrevia.current += 1;
-      setPrevia({ seq: seqPrevia.current, assinatura, form: snapshot, resposta, empresaId: emp });
+      const nova = { seq: seqPrevia.current, assinatura, form: snapshot, resposta, empresaId: emp };
+      previaRef.current = nova;
+      setPrevia(nova);
       // Bloqueio que muda a verdade da tela (aceite retirado, Produto inativo, tanque inativo…) relê como a
       // recusa da confirmação: a reconciliação do formulário tira a escolha que saiu e oferece a nova.
       const unidadeServidor = resposta.plano?.produto?.unidade_principal_estoque ?? null;
@@ -240,9 +245,11 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
         queryClient.invalidateQueries({ queryKey: chaveProdutosDoBem(emp, snapshot.bem?.id ? String(snapshot.bem.id) : null) });
       }
       setPreviaAberta(true);
+      return nova;
     } catch (erro) {
       reagirAoErro(erro, emp);
       notifyWarning('Atenção', mensagemErroAbastecimento(erro, 'Não foi possível calcular a revisão. Nada foi gravado.'));
+      return null;
     } finally {
       previandoRef.current = false;
       setPreviando(false);
@@ -251,7 +258,7 @@ export function useFluxoAbastecimento({ empresaId, hoje, podeCriar, escopo, onCo
 
   /** @param {unknown} _arg @param {{ retentativa: boolean }} opcoes */
   const confirmarDaPrevia = async (_arg, { retentativa }) => {
-    const p = previa;
+    const p = previaRef.current;
     if (!p) return;
     const emp = p.empresaId;
     try {

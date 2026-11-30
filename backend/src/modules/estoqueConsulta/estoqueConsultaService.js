@@ -28,6 +28,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec } from '../financeiro/decimalFinanceiro.js';
 import { unidadePublica } from '../produtos/unidadeLancamento.js';
+import { unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import { ORIGEM_SAIDA_ESTOQUE, loteVencido, lotesFifo, ordenarFefo } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { MARCA_EXCLUSAO_RECALCULO } from '../estoqueRecalculo/estoqueReplay.js';
@@ -45,8 +46,11 @@ const LEITURA = Object.freeze({ maxWait: 2000, timeout: 9000, isolationLevel: /*
 /** `origem_sistema` do motor: minúsculas e `_` (a lista de origens é do motor; origem sem movimento só devolve vazio). */
 const ORIGEM_VALIDA = /^[a-z_]{1,32}$/;
 
-/** Unidade em que o motor expressa a quantidade do Produto: L para L; KG para o resto (SACO guarda kg). */
-export const unidadeDeEstoque = (unidadePrincipal) => (unidadePrincipal === 'L' ? 'L' : 'KG');
+/**
+ * Unidade em que o motor expressa a quantidade do Produto (D-PROD-371): a unidade de estoque dele (KG, L, SC, UN...);
+ * KG para o SACO legado (guarda kg) e para o vazio.
+ */
+export const unidadeDeEstoque = (unidadePrincipal) => unidadeEstoqueEfetiva({ unidade_principal_estoque: unidadePrincipal });
 
 const texto = (valor, casas) => dec(valor ?? 0).toFixed(casas);
 const textoOuNulo = (valor, casas) => (valor === null || valor === undefined ? null : dec(valor).toFixed(casas));
@@ -157,6 +161,115 @@ export const saldo = async (contexto, query = {}) => {
     has_more: temMais,
     total,
     limit: limite,
+  };
+};
+
+// ─── relatório do estoque atual (D-PROD-386) ────────────────────────────────
+
+/** Teto de produtos do relatório: acima disso o servidor recusa (422) em vez de cortar a lista em silêncio. */
+export const LIMITE_RELATORIO_PRODUTOS = 5000;
+const SEM_CATEGORIA = 'Sem categoria';
+
+/**
+ * D-PROD-386 / D-PROD-388 — relatório "Estoque atual", impresso pelo "Imprimir" da aba Saldo COM OS FILTROS DA TABELA
+ * (depósito, com/sem saldo e a busca). Cada produto (somando os depósitos do filtro) numa seção da sua CATEGORIA
+ * PRINCIPAL, com a SUBCATEGORIA na linha: a categoria do produto que tem "categoria pai" no cadastro de Categorias é
+ * a subcategoria, e o pai é a principal; sem pai, ela é a principal e a subcategoria fica vazia. Código, unidade de
+ * estoque, saldo, custo médio e valor; subtotal por categoria, total geral e o cabeçalho da empresa. Mesma fonte e
+ * mesma conta do Saldo (camadas `EstoqueLoteNota`; custo médio = valor ÷ saldo). Somente leitura.
+ * @param {any} contexto
+ * @param {{ empresa_id?: string, local_estoque_id?: string, q?: string, somente_com_saldo?: boolean|string }} query
+ */
+export const relatorioEstoqueAtual = async (contexto, query = {}) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const prisma = getPrismaClient();
+  const empresaId = await exigirEmpresaDoTenant(prisma, cli, query.empresa_id);
+  const somenteComSaldo = !(query.somente_com_saldo === false || query.somente_com_saldo === 'false');
+  const q = buscaLiteral(query.q);
+  const localId = query.local_estoque_id || null;
+
+  const [empresa, linhas, deposito, cadastro] = await emTransacao(LEITURA, async (tx) => {
+    const e = await tx.empresa.findFirst({
+      where: { cliente_id: cli, id: empresaId },
+      select: { nome: true, apelido: true, endereco: true, cidade: true, estado: true, logotipo_url: true },
+    });
+    const l = /** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`
+      SELECT c.produto_id, SUM(c.quantidade_disponivel) AS quantidade, SUM(c.quantidade_disponivel * c.custo_unitario) AS valor,
+             p.numero_produto, p.codigo_interno, p.nome_produto, p.categoria, p.unidade_principal_estoque
+        FROM "EstoqueLoteNota" c
+        JOIN "Produto" p ON p.cliente_id = ${cli} AND p.id = c.produto_id
+        JOIN "LocalEstoque" l ON l.cliente_id = ${cli} AND l.id = c.local_estoque_id
+       WHERE c.cliente_id = ${cli} AND c.empresa_id = ${empresaId} AND c.status IN ('Disponivel', 'Esgotado')
+         ${localId ? Prisma.sql`AND c.local_estoque_id = ${localId}` : Prisma.empty}
+         ${q ? Prisma.sql`AND (p.nome_produto ILIKE ${`%${q}%`} OR p.codigo_interno ILIKE ${`%${q}%`} OR l.nome ILIKE ${`%${q}%`})` : Prisma.empty}
+       GROUP BY c.produto_id, p.numero_produto, p.codigo_interno, p.nome_produto, p.categoria, p.unidade_principal_estoque
+       ${somenteComSaldo ? Prisma.sql`HAVING SUM(c.quantidade_disponivel) > 0` : Prisma.empty}
+       ORDER BY p.nome_produto, c.produto_id
+       LIMIT ${LIMITE_RELATORIO_PRODUTOS + 1}`));
+    const d = localId ? await tx.localEstoque.findFirst({ where: { cliente_id: cli, id: localId }, select: { nome: true } }) : null;
+    const nomes = [...new Set(l.map((r) => (typeof r.categoria === 'string' ? r.categoria.trim() : '')).filter(Boolean))];
+    const cats = nomes.length
+      ? await tx.categoria.findMany({ where: { cliente_id: cli, nome: { in: nomes } }, select: { nome: true, pai: { select: { nome: true } } }, orderBy: { id: 'asc' } })
+      : [];
+    return [e, l, d, cats];
+  });
+  const brutas = linhas;
+  if (brutas.length > LIMITE_RELATORIO_PRODUTOS) {
+    throw invalido(`o relatório passa de ${LIMITE_RELATORIO_PRODUTOS} produtos`, { field: 'empresa_id', reason: 'relatorio_grande_demais' });
+  }
+  // Categoria do produto → principal (o pai, quando há). Nome repetido no cadastro: vale o que tem pai.
+  /** @type {Map<string, string>} */
+  const paiDe = new Map();
+  for (const c of cadastro) if (c.pai?.nome && !paiDe.has(c.nome)) paiDe.set(c.nome, c.pai.nome);
+
+  /** @type {Map<string, { categoria: string, itens: any[], valor: any }>} */
+  const grupos = new Map();
+  let total = dec(0);
+  for (const r of brutas) {
+    const quantidade = dec(r.quantidade ?? 0);
+    const valor = dec(r.valor ?? 0);
+    const propria = typeof r.categoria === 'string' && r.categoria.trim() ? r.categoria.trim() : '';
+    const pai = propria ? paiDe.get(propria) : undefined;
+    const categoria = pai ?? (propria || SEM_CATEGORIA);
+    if (!grupos.has(categoria)) grupos.set(categoria, { categoria, itens: [], valor: dec(0) });
+    const g = /** @type {{ categoria: string, itens: any[], valor: any }} */ (grupos.get(categoria));
+    g.itens.push({
+      produto_id: r.produto_id,
+      subcategoria: pai ? propria : null,
+      codigo: r.numero_produto ?? r.codigo_interno ?? null,
+      nome: r.nome_produto,
+      unidade: unidadeDeEstoque(r.unidade_principal_estoque),
+      saldo: quantidade.toFixed(CASAS_QUANTIDADE),
+      custo_medio: quantidade.gt(0) ? valor.div(quantidade).toFixed(CASAS_CUSTO) : null,
+      valor: valor.toFixed(CASAS_CUSTO),
+    });
+    g.valor = g.valor.plus(valor);
+    total = total.plus(valor);
+  }
+  // Categorias em ordem alfabética, "Sem categoria" por último; dentro, por subcategoria e nome.
+  const ordem = (/** @type {string} */ x, /** @type {string} */ y) => x.localeCompare(y, 'pt-BR');
+  const categorias = [...grupos.values()]
+    .sort((a, b) => Number(a.categoria === SEM_CATEGORIA) - Number(b.categoria === SEM_CATEGORIA) || ordem(a.categoria, b.categoria))
+    .map((g) => ({
+      categoria: g.categoria,
+      produtos: g.itens.length,
+      valor: g.valor.toFixed(CASAS_CUSTO),
+      itens: g.itens.sort((a, b) => ordem(a.subcategoria ?? '', b.subcategoria ?? '') || ordem(a.nome, b.nome)),
+    }));
+  return {
+    empresa: {
+      nome: empresa?.nome ?? null,
+      apelido: empresa?.apelido ?? null,
+      endereco: empresa?.endereco ?? null,
+      cidade: empresa?.cidade ?? null,
+      estado: empresa?.estado ?? null,
+      logotipo_url: empresa?.logotipo_url ?? null,
+    },
+    gerado_em: new Date().toISOString(),
+    filtros: { deposito: deposito?.nome ?? null, busca: q ? String(query.q).trim() : null, somente_com_saldo: somenteComSaldo },
+    categorias,
+    total: { categorias: categorias.length, produtos: brutas.length, valor: total.toFixed(CASAS_CUSTO) },
   };
 };
 
@@ -346,6 +459,8 @@ const comoMovimentoResumo = (m, ajuste = null) => ({
   saldo_depois: textoOuNulo(semAjuste(m.saldo_depois, ajuste), CASAS_QUANTIDADE),
   movimento_pai_id: m.movimento_pai_id ?? null,
   movimento_filho_id: m.movimento_filho_id ?? null,
+  // D-PROD-382: o documento de origem (entrada, saída ou ajuste do estoque), para as ações da linha.
+  lancamento_origem_id: m.lancamento_origem_id ?? null,
   // D-PROD-313: a unidade em que a quantidade foi digitada (D-PROD-310), a quantidade digitada e o fator; nulas = sem conversão.
   ...unidadePublica(m),
 });
@@ -354,7 +469,7 @@ const comoMovimentoResumo = (m, ajuste = null) => ({
 const COLUNAS_RESUMO = Prisma.sql`m.id, m.numero_movimentacao, m.data_movimentacao, m.tipo_movimentacao, m.tipo_detalhado, m.origem_sistema,
   m.status, m.produto_id, m.produto_nome, m.produto_codigo, m.quantidade, m.unidade_medida, m.valor_unitario, m.valor_total,
   m.local_estoque_origem, m.local_origem, m.local_estoque_destino, m.local_destino, m.saldo_antes, m.saldo_depois,
-  m.movimento_pai_id, m.movimento_filho_id, m.unidade_lancamento, m.quantidade_lancamento, m.fator_lancamento, m."createdAt"`;
+  m.movimento_pai_id, m.movimento_filho_id, m.lancamento_origem_id, m.unidade_lancamento, m.quantidade_lancamento, m.fator_lancamento, m."createdAt"`;
 
 /** Campos do parente no detalhe. */
 const SELECT_RESUMO = Object.freeze({
@@ -452,14 +567,6 @@ const documentoDeOrigem = async (tx, cli, m) => {
   if (m.origem_sistema === 'abastecimento_patrimonio') {
     const ab = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, ...porMovimento }, select: { id: true, numero: true } });
     return ab ? { tipo: 'ABASTECIMENTO', id: ab.id, numero: ab.numero, rotulo: `Abastecimento nº ${ab.numero}`, pagina: 'Abastecimentos' } : null;
-  }
-  if (m.origem_sistema === 'apontamento_atividade') {
-    const linha = await tx.atividadeApontamentoProduto.findFirst({
-      where: { cliente_id: cli, ...porMovimento },
-      select: { apontamento: { select: { id: true, atividade: { select: { id: true, numero: true, nome: true } } } } },
-    });
-    const a = linha?.apontamento?.atividade;
-    return a ? { tipo: 'ATIVIDADE', id: a.id, numero: a.numero, rotulo: `Atividade nº ${a.numero} — ${a.nome}`, pagina: 'LancamentoAtividades' } : null;
   }
   // D-PROD-259: a entrada manual (e o estorno dela), achada pela FK do item; a tela abre o detalhe dela na mesma tela
   // (sem página própria: a aba Entradas saiu). A origem não é citada aqui (P7: só o motor a conhece).

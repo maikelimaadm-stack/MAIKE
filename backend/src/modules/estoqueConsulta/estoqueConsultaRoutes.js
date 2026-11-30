@@ -15,6 +15,7 @@
  *  GET /estoque/movimentos/:id      detalhe de um movimento
  *  GET /estoque/opcoes/produtos     filtro de produto (por nome, keyset)
  *  GET /estoque/opcoes/locais       filtro de depósito (por nome, keyset)
+ *  GET /estoque/relatorio/estoque-atual  relatório do estoque atual por categoria, com o cabeçalho da empresa (D-PROD-386)
  *
  * Entrada/ajuste (escrita) NÃO existem aqui: a chave futura é uma ação extra da
  * mesma tela (`entrada`/`ajuste`, D-PROD-255), separada de `visualizar`.
@@ -24,7 +25,7 @@ import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { TAMANHO_MAXIMO_CURSOR } from './estoqueConsultaCursor.js';
-import { lotesDisponiveis, movimento, movimentos, opcoesLocais, opcoesProdutos, saldo } from './estoqueConsultaService.js';
+import { lotesDisponiveis, movimento, movimentos, opcoesLocais, opcoesProdutos, relatorioEstoqueAtual, saldo } from './estoqueConsultaService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const DIA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
@@ -92,6 +93,17 @@ const OPCOES_BASE = {
 const OPCOES_PRODUTOS = { querystring: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID, ...OPCOES_BASE } } };
 const OPCOES_LOCAIS = { querystring: { type: 'object', additionalProperties: false, properties: OPCOES_BASE } };
 
+/** D-PROD-386: relatório do estoque atual (só a fazenda). */
+const RELATORIO = {
+  querystring: {
+    type: 'object',
+    required: ['empresa_id'],
+    additionalProperties: false,
+    // D-PROD-388: os mesmos filtros da aba Saldo (depósito, busca, com/sem saldo).
+    properties: { empresa_id: ID, local_estoque_id: ID, q: BUSCA, somente_com_saldo: { type: 'boolean', default: true } },
+  },
+};
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarEstoqueConsultaRoutes = async (app) => {
   const guarda = { onRequest: [app.autenticar], preHandler: [GUARDAS.estoque.ver] };
@@ -126,5 +138,11 @@ export const registrarEstoqueConsultaRoutes = async (app) => {
   app.get('/estoque/opcoes/locais', { ...guarda, schema: OPCOES_LOCAIS }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return opcoesLocais(request.contexto, /** @type {any} */ (request.query));
+  });
+
+  // D-PROD-386: relatório do estoque atual (por categoria, com o total e o cabeçalho da empresa).
+  app.get('/estoque/relatorio/estoque-atual', { ...guarda, schema: RELATORIO }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return relatorioEstoqueAtual(request.contexto, /** @type {any} */ (request.query));
   });
 };
