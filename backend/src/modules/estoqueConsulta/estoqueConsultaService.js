@@ -232,7 +232,7 @@ export const relatorioEstoqueAtual = async (contexto, query = {}) => {
   }
   // Categorias em ordem alfabética, "Sem categoria" por último; produtos já vêm por nome.
   const categorias = [...grupos.values()]
-    .sort((a, b) => (a.categoria === SEM_CATEGORIA) - (b.categoria === SEM_CATEGORIA) || a.categoria.localeCompare(b.categoria, 'pt-BR'))
+    .sort((a, b) => Number(a.categoria === SEM_CATEGORIA) - Number(b.categoria === SEM_CATEGORIA) || a.categoria.localeCompare(b.categoria, 'pt-BR'))
     .map((g) => ({ categoria: g.categoria, produtos: g.itens.length, valor: g.valor.toFixed(CASAS_CUSTO), itens: g.itens }));
   return {
     empresa: {
