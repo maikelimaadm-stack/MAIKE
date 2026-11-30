@@ -253,9 +253,14 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // HistoricoLancamentoTarefa.autor_id e autor_nome). Sem DROP, sem ALTER COLUMN, sem DML; a cópia dos responsáveis
   // antigos é o script de dados scripts/ops/tarefas-responsaveis-dados.mjs.
   '20261130200000_tarefas_padrao_campo': '4c4b47208b9e37ad728c12f55c1f46170cce09b4714dfdb15a66a28628c196fd',
+  // Rebanho por pasto × categoria, etapa 2: EXPAND — a tabela nova CADANIMAISLINHA (linhas da entrada de animais) e 8
+  // colunas anuláveis da compra em Lote.
+  '20261201100000_entrada_animais_linhas': '0b15862d085c60833bdbea25b71fe524db72382e836892914a1ec49922e87f39',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // Rebanho por pasto × categoria, etapa 2: RLS/REVOKE da tabela nova CADANIMAISLINHA (mesmo corpo, lista nova).
+  'fcecc490998d652a803fd6ceb0fd9d4bc2782a8a40ef9c02c36f54ef2f80b54d',
   // MAIKE-TAREFAS-PADRAO-CAMPO (D-PROD-392): RLS/REVOKE das 3 tabelas novas das tarefas (mesmo corpo, lista nova).
   '5b97dc7ca6130629045022fa63afdcaea3a49152fbbd8b64885370ce9306246c',
   // MAIKE-DIARIO-MAQUINA (D-PROD-323): RLS/REVOKE das 3 tabelas novas da mistura (mesmo corpo, lista nova).

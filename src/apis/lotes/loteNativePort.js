@@ -56,10 +56,20 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
   'observacoes',
   'status',
   'campos_personalizados',
+  // Rebanho por pasto × categoria, etapa 2: a compra melhorada (pesos totais, forma e valor do preço, despesas,
+  // divisor da arroba) e as linhas por categoria (só na criação: o PATCH não edita linhas).
+  'peso_origem_total_kg',
+  'peso_chegada_total_kg',
+  'preco_forma',
+  'preco_valor',
+  'valor_comissao',
+  'valor_outras_despesas',
+  'divisor_arroba',
+  'linhas',
 ]);
 
 const CAMPOS_DE_ATUALIZACAO = Object.freeze(
-  CAMPOS_DE_CRIACAO.filter((campo) => campo !== 'empresa_id' && campo !== 'area_entrada_id')
+  CAMPOS_DE_CRIACAO.filter((campo) => campo !== 'empresa_id' && campo !== 'area_entrada_id' && campo !== 'linhas')
 );
 
 const valorDeEnvio = (valor) => {

@@ -219,7 +219,7 @@ describe("R1 página — enviar a correção", () => {
     fireEvent.change(screen.getByLabelText("Motivo da correção"), { target: { value: "digitação errada" } });
     salvar();
     salvar(); // duplo clique
-    await waitFor(() => expect(notify.notifySuccess).toHaveBeenCalledWith("Sucesso", "Entrada do lote corrigida"));
+    await waitFor(() => expect(notify.notifySuccess).toHaveBeenCalledWith("Sucesso", "Entrada de animais corrigida"));
     expect(serviceMock.corrigirEntradaDoLote).toHaveBeenCalledTimes(1);
     expect(serviceMock.corrigirEntradaDoLote).toHaveBeenCalledWith("l9", { campos: { quantidade: 120 }, motivo: "digitação errada", updatedDate: ENTRADA.updated_date });
     for (const chamada of serviceMock.atualizarLote.mock.calls) {
@@ -228,31 +228,35 @@ describe("R1 página — enviar a correção", () => {
     expect(mapaCache.refreshMapaCacheEntry).toHaveBeenCalledWith("lotes", "emp-1", { force: true });
   });
 
-  it("R1-R2: quantidade + descrição no MESMO clique → UMA requisição (comando), nenhum PATCH", async () => {
-    serviceMock.corrigirEntradaDoLote.mockResolvedValue({ lote_id: "l9", lote: { ...ENTRADA, quantidade_entrada: 120, nome: "LOTE NOVO" } });
+  // Etapa 2 (pasto × categoria): ninguém digita nome de lote — o administrativo do exemplo é o identificador.
+  it("R1-R2: quantidade + identificador no MESMO clique → UMA requisição (comando), nenhum PATCH", async () => {
+    serviceMock.corrigirEntradaDoLote.mockResolvedValue({ lote_id: "l9", lote: { ...ENTRADA, quantidade_entrada: 120, identificador_nome: "LOTE NOVO" } });
     await editarQuantidade("120");
-    fireEvent.change(screen.getByPlaceholderText("NOME DO LOTE"), { target: { value: "lote novo" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
+    fireEvent.change(screen.getByPlaceholderText("EX: CONFINAMENTO"), { target: { value: "lote novo" } });
     fireEvent.change(screen.getByLabelText("Motivo da correção"), { target: { value: "lançamento errado" } });
     salvar();
-    await waitFor(() => expect(notify.notifySuccess).toHaveBeenCalledWith("Sucesso", "Entrada do lote corrigida"));
+    await waitFor(() => expect(notify.notifySuccess).toHaveBeenCalledWith("Sucesso", "Entrada de animais corrigida"));
     expect(serviceMock.corrigirEntradaDoLote).toHaveBeenCalledTimes(1);
     const [, enviado] = serviceMock.corrigirEntradaDoLote.mock.calls[0];
     expect(enviado.campos).toMatchObject({ quantidade: 120 });
-    expect(String(enviado.campos.nome).toUpperCase()).toBe("LOTE NOVO");
-    expect(Object.keys(enviado.campos).sort()).toEqual(["nome", "quantidade"]);
+    expect(String(enviado.campos.identificador_nome).toUpperCase()).toBe("LOTE NOVO");
+    expect(Object.keys(enviado.campos).sort()).toEqual(["identificador_nome", "quantidade"]);
+    expect(enviado.campos).not.toHaveProperty("nome");
     expect(serviceMock.atualizarLote).not.toHaveBeenCalled();
   });
 
   it("R1-R2: só administrativo com a entrada elegível também vai pelo comando (com motivo), sem PATCH", async () => {
-    serviceMock.corrigirEntradaDoLote.mockResolvedValue({ lote_id: "l9", lote: { ...ENTRADA, nome: "LOTE ANGUS" } });
+    serviceMock.corrigirEntradaDoLote.mockResolvedValue({ lote_id: "l9", lote: { ...ENTRADA, identificador_nome: "LOTE ANGUS" } });
     await renderPagina();
     await abrirEdicao();
     await waitFor(async () => expect((await aviso()).dataset.estado).toBe("elegivel"));
-    fireEvent.change(screen.getByPlaceholderText("NOME DO LOTE"), { target: { value: "LOTE ANGUS" } });
-    fireEvent.change(screen.getByLabelText("Motivo da correção"), { target: { value: "nome errado" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
+    fireEvent.change(screen.getByPlaceholderText("EX: CONFINAMENTO"), { target: { value: "LOTE ANGUS" } });
+    fireEvent.change(screen.getByLabelText("Motivo da correção"), { target: { value: "identificador errado" } });
     salvar();
     await waitFor(() => expect(serviceMock.corrigirEntradaDoLote).toHaveBeenCalledTimes(1));
-    expect(Object.keys(serviceMock.corrigirEntradaDoLote.mock.calls[0][1].campos)).toEqual(["nome"]);
+    expect(Object.keys(serviceMock.corrigirEntradaDoLote.mock.calls[0][1].campos)).toEqual(["identificador_nome"]);
     expect(serviceMock.atualizarLote).not.toHaveBeenCalled();
   });
 
@@ -291,12 +295,13 @@ describe("R1 página — enviar a correção", () => {
     serviceMock.consultarCorrecaoEntrada.mockResolvedValue({ lote_id: "l9", elegivel: true, motivo: null, updated_date: ENTRADA.updated_date });
     await waitFor(async () => expect((await aviso()).dataset.estado).toBe("elegivel"));
     salvar();
-    await waitFor(() => expect(notify.notifyWarning).toHaveBeenCalledWith("Lote alterado", expect.stringMatching(/Recarregue/)));
+    await waitFor(() => expect(notify.notifyWarning).toHaveBeenCalledWith("Entrada alterada", expect.stringMatching(/Recarregue/)));
   });
 });
 
 describe("R3 — formulário de CRIAÇÃO usa a mesma validação estrita", () => {
-  it.each(["100.5", "100abc", "0"])("quantidade %j no cadastro novo → erro no campo, texto preservado, onSubmit NÃO chamado", async (ruim) => {
+  // Etapa 2: na entrada nova as cabeças vão nas linhas (uma por categoria); a validação estrita é a mesma.
+  it.each(["100.5", "100abc", "0"])("cabeças %j na linha da entrada nova → erro no campo, texto preservado, onSubmit NÃO chamado", async (ruim) => {
     const { default: FormularioLote } = await import("@/components/lotes/FormularioLote.jsx");
     const onSubmit = vi.fn();
     render(
@@ -304,7 +309,7 @@ describe("R3 — formulário de CRIAÇÃO usa a mesma validação estrita", () =
         <FormularioLote visualVariant="base1" variant="embedded" toolbarActions readOnly={false} onSubmit={onSubmit} onCancel={() => {}} initialData={null} isEditing={false} />
       </QueryClientProvider>,
     );
-    const qtd = screen.getByLabelText("Qtd. Cabeças (entrada)");
+    const qtd = screen.getByLabelText("Cabeças da linha 1");
     fireEvent.change(qtd, { target: { value: ruim } });
     salvar();
     await waitFor(() => expect(screen.getByText(/Nada foi salvo/)).toBeTruthy());

@@ -112,7 +112,7 @@ describe("Cadastro de Lotes — filtro do Assistente", () => {
   it("pesquisa ativa é limpa antes: o filtro casa com a lista inteira", async () => {
     await abrirPagina();
     fireEvent.click(screen.getByLabelText("Abrir pesquisa"));
-    const campo = await screen.findByPlaceholderText("Buscar lotes…");
+    const campo = await screen.findByPlaceholderText("Buscar entradas…");
     fireEvent.change(campo, { target: { value: "LOTE A" } });
     fireEvent.keyDown(campo, { key: "Enter" });
     await waitFor(() => expect(ultimaGrade().rows.length).toBe(1));
@@ -123,8 +123,8 @@ describe("Cadastro de Lotes — filtro do Assistente", () => {
     expect(avisos.alerta).toEqual([]);
 
     // "Limpar" também tira a pesquisa.
-    fireEvent.change(await screen.findByPlaceholderText("Buscar lotes…"), { target: { value: "LOTE B" } });
-    fireEvent.keyDown(screen.getByPlaceholderText("Buscar lotes…"), { key: "Enter" });
+    fireEvent.change(await screen.findByPlaceholderText("Buscar entradas…"), { target: { value: "LOTE B" } });
+    fireEvent.keyDown(screen.getByPlaceholderText("Buscar entradas…"), { key: "Enter" });
     await waitFor(() => expect(ultimaGrade().rows.length).toBe(1));
     await pedirFiltro({});
     await waitFor(() => expect(ultimaGrade().rows.length).toBe(2));

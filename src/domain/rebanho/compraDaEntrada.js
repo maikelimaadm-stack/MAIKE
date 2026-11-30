@@ -1,0 +1,98 @@
+export const FORMAS_DE_PRECO = Object.freeze(['por_cabeca', 'por_arroba', 'por_kg', 'total']);
+export const DIVISOR_ARROBA_PADRAO = 30;
+
+/** Tipos da entrada (o `motivo_entrada` que já existe no cadastro). Nascimento continua sendo manejo. */
+export const TIPOS_DE_ENTRADA = Object.freeze(['Compra', 'Saldo inicial', 'Transferência', 'Ajuste', 'Inventário', 'Outros']);
+
+const num = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const arred = (v, casas) => (v === null ? null : Math.round(v * 10 ** casas) / 10 ** casas);
+
+/**
+ * As contas da compra.
+ * @param {{ linhas?: Array<{ cabecas: number, peso_medio_kg?: number|null, peso_origem_medio_kg?: number|null }>,
+ *   cabecas?: number, peso_origem_total_kg?: number|null, peso_chegada_total_kg?: number|null,
+ *   preco_forma?: string|null, preco_valor?: number|null, valor_frete?: number|null, valor_comissao?: number|null,
+ *   valor_outras_despesas?: number|null, divisor_arroba?: number|null }} e
+ */
+export function contasDaCompra(e) {
+  const linhas = Array.isArray(e?.linhas) ? e.linhas : [];
+  const cabecas = linhas.length ? linhas.reduce((s, l) => s + (num(l.cabecas) || 0), 0) : num(e?.cabecas) || 0;
+  // peso total: o informado no cabeçalho ou a soma das linhas (peso médio × cabeças)
+  const somaLinhas = (campo) => {
+    if (!linhas.length) return null;
+    let total = 0;
+    for (const l of linhas) {
+      const p = num(l[campo]);
+      if (p === null) return null;
+      total += p * (num(l.cabecas) || 0);
+    }
+    return total;
+  };
+  const pesoOrigem = num(e?.peso_origem_total_kg) ?? somaLinhas('peso_origem_medio_kg');
+  const pesoChegada = num(e?.peso_chegada_total_kg) ?? somaLinhas('peso_medio_kg');
+  const quebraKg = pesoOrigem !== null && pesoChegada !== null ? pesoOrigem - pesoChegada : null;
+  const quebraPct = quebraKg !== null && pesoOrigem > 0 ? (quebraKg / pesoOrigem) * 100 : null;
+
+  const divisor = num(e?.divisor_arroba) || DIVISOR_ARROBA_PADRAO;
+  const pesoConta = pesoOrigem ?? pesoChegada;
+  const arrobas = pesoConta !== null ? pesoConta / divisor : null;
+
+  const forma = FORMAS_DE_PRECO.includes(String(e?.preco_forma)) ? String(e.preco_forma) : null;
+  const valor = num(e?.preco_valor);
+  let precoTotal = null;
+  if (forma && valor !== null) {
+    if (forma === 'total') precoTotal = valor;
+    else if (forma === 'por_cabeca') precoTotal = valor * cabecas;
+    else if (forma === 'por_kg') precoTotal = pesoConta !== null ? valor * pesoConta : null;
+    else if (forma === 'por_arroba') precoTotal = arrobas !== null ? valor * arrobas : null;
+  }
+  const frete = num(e?.valor_frete) || 0;
+  const comissao = num(e?.valor_comissao) || 0;
+  const outras = num(e?.valor_outras_despesas) || 0;
+  const despesas = frete + comissao + outras;
+  const custoTotal = precoTotal !== null ? precoTotal + despesas : null;
+  const por = (total, base) => (total !== null && base !== null && base > 0 ? total / base : null);
+  return {
+    cabecas,
+    peso_origem_total_kg: arred(pesoOrigem, 4),
+    peso_chegada_total_kg: arred(pesoChegada, 4),
+    quebra_kg: arred(quebraKg, 4),
+    quebra_percentual: arred(quebraPct, 2),
+    divisor_arroba: divisor,
+    arrobas: arred(arrobas, 4),
+    preco_total: arred(precoTotal, 2),
+    despesas: arred(despesas, 2),
+    custo_total: arred(custoTotal, 2),
+    // sem e com despesas
+    preco_por_cabeca: arred(por(precoTotal, cabecas), 4),
+    preco_por_arroba: arred(por(precoTotal, arrobas), 4),
+    preco_por_kg: arred(por(precoTotal, pesoConta), 4),
+    custo_por_cabeca: arred(por(custoTotal, cabecas), 4),
+    custo_por_arroba: arred(por(custoTotal, arrobas), 4),
+    custo_por_kg: arred(por(custoTotal, pesoConta), 4),
+  };
+}
+
+const dataBr = (d) => {
+  if (!d) return '';
+  const s = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+};
+
+/**
+ * O rótulo automático da entrada (só para consulta e rastreio; ninguém digita nome de lote):
+ * "{Tipo} · {Fornecedor ou cidade/UF} · {dd/mm/aaaa}"; sem fornecedor nem cidade, "{Tipo} · Nº {número} · {data}".
+ * @param {{ motivo_entrada?: string|null, fornecedor_nome?: string|null, cidade_origem?: string|null,
+ *   estado_origem?: string|null, numero_lote?: string|number|null, data_entrada?: any }} e
+ */
+export function rotuloDaEntrada(e) {
+  const tipo = String(e?.motivo_entrada || 'Entrada').trim() || 'Entrada';
+  const cidade = [e?.cidade_origem, e?.estado_origem].map((x) => String(x || '').trim()).filter(Boolean).join('/');
+  const quem = String(e?.fornecedor_nome || '').trim() || cidade || (e?.numero_lote ? `Nº ${e.numero_lote}` : '');
+  return [tipo, quem, dataBr(e?.data_entrada)].filter(Boolean).join(' · ').slice(0, 255);
+}

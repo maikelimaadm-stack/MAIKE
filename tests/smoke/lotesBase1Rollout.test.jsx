@@ -89,7 +89,8 @@ describe("CadastroLotes — rollout MotorBase1", () => {
     const code = fs.readFileSync(path.join(process.cwd(), "src/pages/CadastroLotes.jsx"), "utf8");
     expect(code).toMatch(/useCadastroBase1FullListController/);
     expect(code).toMatch(/CadastroBase1Screen/);
-    expect(code).toMatch(/workspaceTitle="Cadastro de Lotes"/);
+    // Etapa 2 (pasto × categoria): a tela chama "Entrada de animais" (a rota continua /CadastroLotes).
+    expect(code).toMatch(/workspaceTitle="Entrada de animais"/);
 
     await renderPagina();
     await waitFor(() => {
@@ -119,6 +120,6 @@ describe("CadastroLotes — rollout MotorBase1", () => {
     await waitFor(() => {
       expect(screen.getByLabelText("Abrir pesquisa")).toBeTruthy();
     });
-    expect(screen.queryByPlaceholderText("Buscar lotes…")).toBeNull();
+    expect(screen.queryByPlaceholderText("Buscar entradas…")).toBeNull();
   });
 });

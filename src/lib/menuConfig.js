@@ -19,7 +19,7 @@ export const DEFAULT_MENU = [
     title: "Manejo",
     icon: "Package",
     submenu: [
-      { id: "pec-lotes", title: "Lotes", url: "CadastroLotes" },
+      { id: "pec-lotes", title: "Entrada de animais", url: "CadastroLotes" },
       { id: "pec-setores", title: "Setores", url: "CadastroSetores" },
       { id: "pec-categorias-manejo", title: "Categorias de Manejo", url: "CategoriasManejo" },
       // D-PROD-188 — Estações da fazenda (tabela CADESTACOES).

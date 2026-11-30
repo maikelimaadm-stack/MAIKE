@@ -310,7 +310,12 @@ export const registrarEntradaSeAtivo = async (tx, contexto, lote) => {
   await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${auth.clienteId} AND id = ${lote.empresa_id} FOR SHARE`;
   const ativacao = await ativacaoDaEmpresa(tx, auth.clienteId, lote.empresa_id);
   if (!ativacao) return null;
-  const quantidade = lote.quantidade_entrada ?? lote.quantidade_cabecas;
+  // Etapa 2 (pasto × categoria): a entrada pode ter várias categorias — cada linha vira o seu grupo no pasto, todas
+  // no MESMO evento de entrada e com a mesma origem (a entrada). Sem linha gravada, a entrada antiga é uma linha só.
+  const linhas = Array.isArray(lote.linhas) && lote.linhas.length
+    ? lote.linhas.map((l) => ({ categoria: l.categoria, sexo: l.sexo ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, categoria_manejo_nome: l.categoria_manejo_nome ?? null, quantidade: l.cabecas, peso: pesoNum(l.peso_medio_kg) }))
+    : [{ categoria: lote.categoria ?? null, sexo: lote.sexo ?? null, categoria_manejo_id: lote.categoria_manejo_id ?? null, categoria_manejo_nome: lote.categoria_manejo_nome ?? null, quantidade: lote.quantidade_entrada ?? lote.quantidade_cabecas, peso: pesoNum(lote.peso_entrada_kg) ?? pesoNum(lote.peso_medio_kg) }];
+  const quantidade = linhas.reduce((t, l) => t + (Number(l.quantidade) || 0), 0);
   const areaId = lote.area_entrada_id ?? lote.area_atual_id;
   if (!areaId) throw invalido('lote precisa de área de entrada no ledger', { field: 'area_entrada_id' });
   if (!lote.data_entrada) throw invalido('lote precisa de data de entrada no ledger', { field: 'data_entrada' });
@@ -320,20 +325,28 @@ export const registrarEntradaSeAtivo = async (tx, contexto, lote) => {
   await travarAreas(tx, auth.clienteId, lote.empresa_id, [areaId]);
   const evento = await criarEvento(tx, {
     clienteId: auth.clienteId, empresaId: lote.empresa_id, tipo: TIPOS_EVENTO.ENTRADA, dia, usuarioId: auth.usuarioId, operationKey: `entrada-${lote.id}`,
-    dados: { lote_id: lote.id, quantidade, area_id: areaId },
+    dados: { lote_id: lote.id, quantidade, area_id: areaId, ...(linhas.length > 1 ? { linhas: linhas.map((l) => ({ categoria: l.categoria, quantidade: l.quantidade })) } : {}) },
   });
-  const { posicao } = await posicaoDaIdentidade(tx, auth.clienteId, lote.empresa_id, areaId, {
-    ...lote,
-    origem: lote.id,
-    lote_entrada_id: lote.id,
-    linhagem: [{ lote_id: lote.id, nome: lote.nome, numero_lote: lote.numero_lote ?? null, classe: 'entrada' }],
-  });
-  await inserirPartidas(tx, { clienteId: auth.clienteId, empresaId: lote.empresa_id, eventoId: evento.id, dia, partidas: [{ posicao_id: posicao.id, delta: quantidade }] });
-  const peso = pesoNum(lote.peso_entrada_kg) ?? pesoNum(lote.peso_medio_kg);
-  if (peso !== null) await registrarPeso(tx, { clienteId: auth.clienteId, empresaId: lote.empresa_id, eventoId: evento.id, posicaoId: posicao.id, dia, peso });
-  await validarEReprojetar(tx, auth.clienteId, [posicao.id], 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'a entrada deixaria saldo negativo', (n) => n);
-  await registrarEvento(contexto, { acao: 'create', entidade: 'EventoRebanho', entidadeId: evento.id, dadosNovos: { tipo: evento.tipo, lote_id: lote.id, posicao_id: posicao.id, quantidade, data_operacional: dia } }, tx);
-  return { evento_id: evento.id, posicao_id: posicao.id };
+  const posicoes = [];
+  for (const l of linhas) {
+    if (!(Number(l.quantidade) > 0)) continue;
+    const { posicao } = await posicaoDaIdentidade(tx, auth.clienteId, lote.empresa_id, areaId, {
+      ...lote,
+      categoria: l.categoria,
+      sexo: l.sexo,
+      categoria_manejo_id: l.categoria_manejo_id,
+      categoria_manejo_nome: l.categoria_manejo_nome,
+      origem: lote.id,
+      lote_entrada_id: lote.id,
+      linhagem: [{ lote_id: lote.id, nome: lote.nome, numero_lote: lote.numero_lote ?? null, classe: 'entrada' }],
+    });
+    await inserirPartidas(tx, { clienteId: auth.clienteId, empresaId: lote.empresa_id, eventoId: evento.id, dia, partidas: [{ posicao_id: posicao.id, delta: Number(l.quantidade) }] });
+    if (l.peso !== null) await registrarPeso(tx, { clienteId: auth.clienteId, empresaId: lote.empresa_id, eventoId: evento.id, posicaoId: posicao.id, dia, peso: l.peso });
+    posicoes.push(posicao.id);
+  }
+  await validarEReprojetar(tx, auth.clienteId, posicoes, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'a entrada deixaria saldo negativo', (n) => n);
+  await registrarEvento(contexto, { acao: 'create', entidade: 'EventoRebanho', entidadeId: evento.id, dadosNovos: { tipo: evento.tipo, lote_id: lote.id, posicao_id: posicoes[0], posicao_ids: posicoes, quantidade, data_operacional: dia } }, tx);
+  return { evento_id: evento.id, posicao_id: posicoes[0], posicao_ids: posicoes };
 };
 
 /**

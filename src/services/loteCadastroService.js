@@ -47,8 +47,8 @@ import { TIPOS_EXCLUSAO, mensagemDoMotivoExclusao } from '@/domain/lotes/exclusa
  * mudança de categoria) e não de um cadastro manual. A tela de cadastro os
  * esconde por padrão. Lista preservada do repositório removido.
  */
-/** Valores aceitos por POST /lotes (schema Fastify). */
-const MOTIVOS_ENTRADA_CANONICOS = Object.freeze(['Compra', 'Ajuste', 'Inventário', 'Outros']);
+/** Valores aceitos por POST /lotes (schema Fastify; etapa 2 do rebanho por pasto × categoria). */
+export const MOTIVOS_ENTRADA_CANONICOS = Object.freeze(['Compra', 'Saldo inicial', 'Transferência', 'Ajuste', 'Inventário', 'Outros']);
 
 /**
  * Autocomplete legado enviava ids em maiúsculas; o backend exige enum exato.
@@ -66,6 +66,9 @@ export const normalizarMotivoEntrada = (valor) => {
     .toUpperCase();
   const mapa = Object.freeze({
     COMPRA: 'Compra',
+    'SALDO INICIAL': 'Saldo inicial',
+    TRANSFERENCIA: 'Transferência',
+    'TRANSFERENCIA DE OUTRA FAZENDA': 'Transferência',
     AJUSTE: 'Ajuste',
     INVENTARIO: 'Inventário',
     OUTROS: 'Outros',

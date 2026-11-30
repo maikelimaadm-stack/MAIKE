@@ -11592,4 +11592,25 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Não muda:** a tabela, os filtros, a impressão e os dados (um cartão por produto e depósito).
 - **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão, ordem, títulos, subtotal, total, lista incompleta); `backend/tests/estoqueRelatorioAtual.test.mjs` (categoria e subcategoria no Saldo).
 
-<!-- Próxima decisão: D-PROD-395 -->
+
+## D-PROD-396 — Rebanho por pasto × categoria, etapa 2 de 5: ENTRADA DE ANIMAIS sem nome de lote, várias categorias e compra completa
+
+**Data:** 2026-11-30 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA" (etapa 2) · **Migration:** `20261201100000_entrada_animais_linhas` (EXPAND: tabela nova `CADANIMAISLINHA` + 8 colunas anuláveis no `Lote`) · **Relatório:** [`REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md`](./REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-396 (a D-PROD-395 está reservada pela PR #484). O marcador passa a D-PROD-397.
+
+- **Só EXPAND nesta etapa.** O rename `Lote` → `CADANIMAIS`, a saída do `nome` e o preenchimento das linhas das entradas antigas vão para o CONTRACT da etapa 3, junto com o motor novo. Nenhuma entrada existente é reescrita.
+- **Leitura das entradas antigas:** uma entrada sem linhas é lida como **uma linha** feita das próprias colunas (`linhasDaEntrada`). Os números de hoje ficam iguais por construção.
+- **Várias categorias:** cabeçalho + linhas (até 30), uma posição por linha no mesmo evento ENTRADA, com a origem = a entrada. Mais de uma linha só com o ledger ativo (`ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER`, 409). A correção de entrada fica bloqueada para entrada com várias categorias.
+- **Sem nome de lote:** o `nome` deixa de ser digitado e recebe o **rótulo automático** "{Tipo} · {Fornecedor ou cidade/UF ou Nº} · dd/mm/aaaa".
+- **Compra:** preço em uma forma (cabeça, @, kg ou total), divisor da @ configurável (padrão 30), frete, comissão, outras despesas, pesos na origem e na chegada com quebra em kg e %, custos sem e com despesas. Conta pura `contasDaCompra`, espelhada no app com teste de paridade. Peso da conta = o da origem; sem ele, o da chegada. GTA vazio dá aviso, não bloqueia.
+- **Pagamento opcional → conta a pagar:** só em Compra e só se a empresa usa o financeiro (`PerfilFinanceiroEmpresa`).
+  - Criada pelos serviços da Central (`criarRascunhoNaTransacao` + `confirmarNaTransacao`) na mesma transação da entrada: PAGAR, SEM_PRODUTOS, AVISTA/PRAZO/PARCELADO, título ABERTO, natureza obrigatória, centavo de arredondamento na última parcela.
+  - Exige a permissão de Lançamentos Financeiros.
+  - Enquanto a conta vale na Central, a entrada **não é excluída** e **não muda** fornecedor, data, cabeças nem valores (`ENTRADA_COM_CONTA_A_PAGAR`, 409). Cancelada lá, libera. Reenviar os mesmos valores não trava.
+- **Correção de entrada:** os campos novos da compra vão no mesmo comando, e o total é recalculado com as cabeças corrigidas.
+- **Quarentena:** atalho que preenche o identificador QUARENTENA / Q.
+- **Tela:** "Entrada de animais" no menu e na tela (rota igual). Na Vista Resumo do pasto, as posições do mesmo grupo de entradas diferentes aparecem somadas. O mapa e o editor do mapa não mudaram.
+- **Sem internet:** fica para depois da etapa 5, como o proprietário decidiu (D-PROD-389).
+
+<!-- Próxima decisão: D-PROD-397 -->

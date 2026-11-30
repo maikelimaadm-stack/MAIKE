@@ -112,6 +112,7 @@ model Cliente {
   bebedourosAlertas      BebedouroAlerta[]
   rebanhoAtivacoes       RebanhoLedgerAtivacao[]
   posicoesRebanho        PosicaoRebanho[]
+  entradasAnimaisLinhas  EntradaAnimaisLinha[]
   centrosCusto           CentroCusto[]
   centrosResultado       CentroResultado[]
   centrosCustoResultado  CentroCustoResultado[]
@@ -1038,6 +1039,16 @@ model Lote {
   valor_total_compra            Decimal?  @db.Decimal(14, 4)
   valor_por_cabeca              Decimal?  @db.Decimal(14, 4)
   valor_frete                   Decimal?  @db.Decimal(14, 4)
+  // Rebanho por pasto × categoria, etapa 2: a COMPRA melhorada (pesos totais na origem e na chegada, a forma e o
+  // valor do preço digitados, comissão, outras despesas, divisor da arroba — vazio = 30 — e a conta a pagar gerada).
+  peso_origem_total_kg          Decimal?  @db.Decimal(14, 4)
+  peso_chegada_total_kg         Decimal?  @db.Decimal(14, 4)
+  preco_forma                   String?   @db.VarChar(16)
+  preco_valor                   Decimal?  @db.Decimal(14, 4)
+  valor_comissao                Decimal?  @db.Decimal(14, 4)
+  valor_outras_despesas         Decimal?  @db.Decimal(14, 4)
+  divisor_arroba                Decimal?  @db.Decimal(6, 2)
+  operacao_financeira_id        String?   @db.VarChar(64)
   motivo_ajuste                 String?   @db.VarChar(255)
   motivo_outros                 String?   @db.VarChar(255)
   observacoes                   String?   @db.VarChar(2000)
@@ -1059,6 +1070,7 @@ model Lote {
   lancamentos LancamentoTarefa[]
 
   posicoesRebanho PosicaoRebanho[]
+  linhas          EntradaAnimaisLinha[]
   @@unique([cliente_id, numero_lote])
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
@@ -1069,6 +1081,38 @@ model Lote {
   // MAIKE-SINCRONIZACAO-INDICES
   /// D-PROD-315: a sincronização incremental (`GET /…/mudancas`) lê por `updatedAt` e desempata pelo id.
   @@index([cliente_id, updatedAt, id])
+}
+
+/// Rebanho por pasto × categoria, etapa 2: as LINHAS da entrada de animais (uma por categoria). A entrada é o
+/// cabeçalho (`Lote`, que vira `CADANIMAIS` na etapa 3). Entrada antiga sem linha é lida como UMA linha das próprias
+/// colunas.
+model EntradaAnimaisLinha {
+  id                    String   @id @default(cuid())
+  cliente_id            String   @db.VarChar(64)
+  empresa_id            String   @db.VarChar(64)
+  entrada_id            String   @db.VarChar(64)
+  ordem                 Int
+  categoria             String   @db.VarChar(128)
+  sexo                  String?  @db.VarChar(32)
+  categoria_manejo_id   String?  @db.VarChar(64)
+  categoria_manejo_nome String?  @db.VarChar(255)
+  cabecas               Int
+  peso_medio_kg         Decimal? @db.Decimal(14, 4)
+  peso_origem_medio_kg  Decimal? @db.Decimal(14, 4)
+  raca                  String?  @db.VarChar(128)
+  idade_media_meses     Int?
+  sistema_produtivo     String?  @db.VarChar(128)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa Empresa @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  entrada Lote    @relation(fields: [cliente_id, entrada_id], references: [cliente_id, id], onDelete: Cascade)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, entrada_id, ordem])
+  @@index([cliente_id, empresa_id, entrada_id])
+  @@map("CADANIMAISLINHA")
 }
 
 // ---------------------------------------------------------------------------
@@ -1435,6 +1479,7 @@ model Empresa {
 
   rebanhoAtivacao RebanhoLedgerAtivacao[]
   posicoesRebanho PosicaoRebanho[]
+  entradasAnimaisLinhas EntradaAnimaisLinha[]
   eventosRebanho  EventoRebanho[]
   // D-PROD-146: cadastros de gestão (sem financeiro transacional).
   centrosCusto           CentroCusto[]

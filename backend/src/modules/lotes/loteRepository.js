@@ -44,6 +44,22 @@ const SELECAO = Object.freeze({
   valor_total_compra: true,
   valor_por_cabeca: true,
   valor_frete: true,
+  // Rebanho por pasto × categoria, etapa 2: a compra e as linhas por categoria
+  peso_origem_total_kg: true,
+  peso_chegada_total_kg: true,
+  preco_forma: true,
+  preco_valor: true,
+  valor_comissao: true,
+  valor_outras_despesas: true,
+  divisor_arroba: true,
+  operacao_financeira_id: true,
+  linhas: {
+    orderBy: { ordem: /** @type {const} */ ('asc') },
+    select: {
+      id: true, ordem: true, categoria: true, sexo: true, categoria_manejo_id: true, categoria_manejo_nome: true,
+      cabecas: true, peso_medio_kg: true, peso_origem_medio_kg: true, raca: true, idade_media_meses: true, sistema_produtivo: true,
+    },
+  },
   motivo_ajuste: true,
   motivo_outros: true,
   observacoes: true,
@@ -81,6 +97,20 @@ export const buscarLote = async (clienteId, id, tx) => {
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {object} dados */
 export const inserirLote = async (tx, dados) => tx.lote.create({ data: dados, select: SELECAO });
+
+/**
+ * Etapa 2: grava as linhas da entrada (uma por categoria) e devolve a entrada relida com elas.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{ cliente_id: string, empresa_id: string, id: string }} entrada
+ * @param {Array<Record<string, unknown>>} linhas
+ */
+export const inserirLinhasDaEntrada = async (tx, entrada, linhas) => {
+  if (!linhas.length) return tx.lote.findFirst({ where: { cliente_id: entrada.cliente_id, id: entrada.id }, select: SELECAO });
+  await tx.entradaAnimaisLinha.createMany({
+    data: /** @type {any} */ (linhas.map((l, ordem) => ({ ...l, ordem, cliente_id: entrada.cliente_id, empresa_id: entrada.empresa_id, entrada_id: entrada.id }))),
+  });
+  return tx.lote.findFirst({ where: { cliente_id: entrada.cliente_id, id: entrada.id }, select: SELECAO });
+};
 
 /**
  * D-PROD-308 — o lote com este id, em qualquer tenant: só para a criação com o id do

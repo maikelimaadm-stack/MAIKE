@@ -10,7 +10,8 @@ import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.
 import { elegibilidadeCorrecaoEntrada, corrigirEntradaLote, CAMPOS_ADMINISTRATIVOS_DA_ENTRADA } from './loteCorrecaoEntradaService.js';
 import { autorizar, porTela, telaPermite, mapaPermite, TELAS } from '../../shared/auth/autorizacaoTela.js';
 
-const MOTIVOS = ['Compra', 'Ajuste', 'Inventário', 'Outros'];
+// Etapa 2 (pasto × categoria): os tipos da entrada de animais. Nascimento continua sendo manejo.
+const MOTIVOS = ['Compra', 'Saldo inicial', 'Transferência', 'Ajuste', 'Inventário', 'Outros'];
 const STATUS = ['Ativo', 'Inativo', 'Vendido', 'Abatido', 'Transferido'];
 const SEXOS = ['Macho', 'Fêmea', 'Misto'];
 
@@ -43,6 +44,14 @@ const CAMPOS_CRIACAO = Object.freeze({
   valor_total_compra: { type: ['number', 'null'], minimum: 0, maximum: 99999999.9999 },
   valor_por_cabeca: { type: ['number', 'null'], minimum: 0, maximum: 99999999.9999 },
   valor_frete: { type: ['number', 'null'], minimum: 0, maximum: 99999999.9999 },
+  // Etapa 2: a compra melhorada (pesos totais, forma e valor do preço, despesas, divisor da arroba)
+  peso_origem_total_kg: { type: ['number', 'null'], minimum: 0, maximum: 99999999.9999 },
+  peso_chegada_total_kg: { type: ['number', 'null'], minimum: 0, maximum: 99999999.9999 },
+  preco_forma: { type: ['string', 'null'], enum: ['por_cabeca', 'por_arroba', 'por_kg', 'total', null] },
+  preco_valor: { type: ['number', 'null'], minimum: 0, maximum: 99999999.9999 },
+  valor_comissao: { type: ['number', 'null'], minimum: 0, maximum: 99999999.9999 },
+  valor_outras_despesas: { type: ['number', 'null'], minimum: 0, maximum: 99999999.9999 },
+  divisor_arroba: { type: ['number', 'null'], exclusiveMinimum: 0, maximum: 9999.99 },
   motivo_ajuste: { type: ['string', 'null'], maxLength: 255 },
   motivo_outros: { type: ['string', 'null'], maxLength: 255 },
   observacoes: { type: ['string', 'null'], maxLength: 2000 },
@@ -54,6 +63,55 @@ const CAMPOS_CRIACAO = Object.freeze({
   raca_predominante: { type: ['string', 'null'] },
 });
 
+/** Etapa 2: uma linha da entrada (uma categoria). O serviço confere de novo. */
+const LINHA_DA_ENTRADA = {
+  type: 'object',
+  required: ['categoria', 'cabecas'],
+  additionalProperties: false,
+  properties: {
+    categoria: { type: 'string', minLength: 1, maxLength: 128, pattern: '\\S' },
+    sexo: { type: ['string', 'null'], enum: [...SEXOS, null] },
+    categoria_manejo_id: { type: ['string', 'null'], maxLength: 64 },
+    categoria_manejo_nome: { type: ['string', 'null'], maxLength: 255 },
+    cabecas: { type: 'integer', minimum: 1, maximum: 2147483647 },
+    peso_medio_kg: { type: ['number', 'null'], exclusiveMinimum: 0, maximum: 99999999.9999 },
+    peso_origem_medio_kg: { type: ['number', 'null'], exclusiveMinimum: 0, maximum: 99999999.9999 },
+    raca: { type: ['string', 'null'], maxLength: 128 },
+    idade_media_meses: { type: ['integer', 'null'], minimum: 0, maximum: 1200 },
+    sistema_produtivo: { type: ['string', 'null'], maxLength: 128 },
+  },
+};
+
+/**
+ * Etapa 2: pagamento da compra (opcional). Com a empresa no financeiro do MAIKE, vira a conta a pagar na Central
+ * de Lançamentos, na transação da entrada; sem ela, a entrada só guarda o custo. O serviço confere de novo.
+ */
+const PAGAMENTO_DA_ENTRADA = {
+  type: ['object', 'null'],
+  required: ['forma'],
+  additionalProperties: false,
+  properties: {
+    forma: { type: 'string', enum: ['a_vista', 'a_prazo'] },
+    natureza_id: { type: ['string', 'null'], maxLength: 64 },
+    centro_custo_id: { type: ['string', 'null'], maxLength: 64 },
+    centro_resultado_id: { type: ['string', 'null'], maxLength: 64 },
+    vencimentos: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 120,
+      items: {
+        type: 'object',
+        required: ['data', 'valor'],
+        additionalProperties: false,
+        properties: {
+          data: { type: 'string', minLength: 10, maxLength: 10 },
+          valor: { type: 'number', exclusiveMinimum: 0, maximum: 99999999.99 },
+        },
+      },
+    },
+  },
+};
+
 const CAMPOS_ATUALIZACAO = Object.freeze(
   Object.fromEntries(
     Object.entries(CAMPOS_CRIACAO).filter(([campo]) => campo !== 'empresa_id' && campo !== 'area_entrada_id')
@@ -63,10 +121,17 @@ const CAMPOS_ATUALIZACAO = Object.freeze(
 const CRIAR_SCHEMA = {
   body: {
     type: 'object',
-    required: ['empresa_id', 'nome', 'quantidade_cabecas', 'motivo_entrada'],
+    // Etapa 2: o nome deixou de ser exigido (vale o rótulo automático) e as cabeças podem vir pelas linhas por
+    // categoria; o app antigo (nome + uma categoria nas colunas) continua aceito.
+    required: ['empresa_id', 'motivo_entrada'],
     additionalProperties: false,
     // D-PROD-308: `id` opcional, gerado no aparelho (UUID); repetir a criação devolve o mesmo lote.
-    properties: { ...CAMPOS_CRIACAO, id: SCHEMA_ID_DO_APARELHO },
+    properties: {
+      ...CAMPOS_CRIACAO,
+      id: SCHEMA_ID_DO_APARELHO,
+      linhas: { type: 'array', minItems: 1, maxItems: 30, items: LINHA_DA_ENTRADA },
+      pagamento: PAGAMENTO_DA_ENTRADA,
+    },
   },
 };
 
