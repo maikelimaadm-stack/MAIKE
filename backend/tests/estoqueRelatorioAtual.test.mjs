@@ -50,7 +50,7 @@ const cenario = async () => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
   const e = await prisma().empresa.create({
-    data: { cliente_id: c, numero_empresa: 1, apelido: 'FAZENDA KAIMAN I', nome: 'ZIGOMAR', cidade: 'Cuiabá', estado: 'MT', logotipo_url: 'data:image/png;base64,AAAA' },
+    data: { cliente_id: c, numero_empresa: 1, apelido: 'FAZENDA KAIMAN I', nome: 'ZIGOMAR', endereco: 'GLEBA RICARDO FRANCO SN - ZONA RURAL', cidade: 'Cuiabá', estado: 'MT', logotipo_url: 'data:image/png;base64,AAAA' },
   });
   const diesel = await produto(c, e.id, 'Diesel S10', 'L', { categoria: 'Combustíveis' });
   const ureia = await produto(c, e.id, 'Ureia', 'KG', { categoria: 'Suplementos minerais' });
@@ -76,7 +76,7 @@ describe('D-PROD-386 — relatório do estoque atual', () => {
     const r = await get(`${URL_RELATORIO}${qs({ empresa_id: x.e.id })}`, x.token);
     assert.equal(r.statusCode, 200, r.body);
     const corpo = r.json();
-    assert.deepEqual(corpo.empresa, { nome: 'ZIGOMAR', apelido: 'FAZENDA KAIMAN I', cidade: 'Cuiabá', estado: 'MT', logotipo_url: 'data:image/png;base64,AAAA' });
+    assert.deepEqual(corpo.empresa, { nome: 'ZIGOMAR', apelido: 'FAZENDA KAIMAN I', endereco: 'GLEBA RICARDO FRANCO SN - ZONA RURAL', cidade: 'Cuiabá', estado: 'MT', logotipo_url: 'data:image/png;base64,AAAA' });
     assert.ok(!Number.isNaN(Date.parse(corpo.gerado_em)));
     assert.deepEqual(corpo.categorias.map((g) => g.categoria), ['Combustíveis', 'Suplementos minerais', 'Sem categoria']);
 

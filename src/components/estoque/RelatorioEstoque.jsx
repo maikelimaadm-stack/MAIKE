@@ -109,16 +109,11 @@ function Folha({ r }) {
   return (
     <article className="er-folha" id="relatorio-estoque-folha" data-testid="relatorio-folha">
       <header className="er-topo">
-        <div className="er-marca">
-          {logo ? (
-            <div className="er-logo">
-              <img src={logo} alt={`Logo ${cab.titulo}`} data-testid="relatorio-logo" />
-            </div>
-          ) : null}
-          <div>
-            <b data-testid="relatorio-empresa">{cab.titulo}</b>
-            {cab.linha ? <span>{cab.linha}</span> : null}
-          </div>
+        <div className="er-logo">{logo ? <img src={logo} alt={`Logo ${cab.titulo}`} data-testid="relatorio-logo" /> : null}</div>
+        <div className="er-empresa">
+          <b data-testid="relatorio-empresa">{cab.titulo}</b>
+          {cab.fazenda ? <span data-testid="relatorio-fazenda">{cab.fazenda}</span> : null}
+          {cab.endereco ? <span data-testid="relatorio-endereco">{cab.endereco}</span> : null}
         </div>
         <div className="er-emissao">
           Posição em <b>{formatarData(r.gerado_em)}</b>
@@ -126,7 +121,6 @@ function Folha({ r }) {
           Emitido em {formatarDataHora(r.gerado_em)}
         </div>
       </header>
-      <div className="er-faixa" />
       <h2>Estoque atual</h2>
       <p className="er-subt">Saldo de cada produto, agrupado por categoria</p>
 

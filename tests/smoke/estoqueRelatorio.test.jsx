@@ -29,7 +29,7 @@ vi.mock('@/services/sessionService', async (importOriginal) => ({
 }));
 
 const RELATORIO = {
-  empresa: { nome: 'ZIGOMAR FERREIRA FRANCO FILHO', apelido: 'FAZENDA KAIMAN I', cidade: null, estado: 'MT', logotipo_url: 'data:image/png;base64,iVBORw0KGgo=' },
+  empresa: { nome: 'ZIGOMAR FERREIRA FRANCO FILHO', apelido: 'FAZENDA KAIMAN I', endereco: 'GLEBA RICARDO FRANCO SN - ZONA RURAL', cidade: 'VILA BELA DA SST. TRINDADE', estado: 'MT', logotipo_url: 'data:image/png;base64,iVBORw0KGgo=' },
   gerado_em: '2026-11-30T13:42:00.000Z',
   categorias: [
     { categoria: 'Adjuvantes', produtos: 1, valor: '2060.0000', itens: [{ produto_id: 'p8', codigo: '008', nome: 'LI 700', unidade: 'LT', saldo: '50.0000', custo_medio: '41.2000', valor: '2060.0000' }] },
@@ -101,8 +101,11 @@ describe('D-PROD-386 — aba Relatório do Estoque', () => {
     expect(chamadasDe('/estoque/relatorio/estoque-atual')[0].query).toEqual({ empresa_id: 'emp-1' });
     expect(screen.getByTestId('estoque-aba-relatorio').getAttribute('aria-selected')).toBe('true');
 
-    expect(within(folha).getByTestId('relatorio-empresa').textContent).toBe('FAZENDA KAIMAN I');
-    expect(within(folha).getByText('ZIGOMAR FERREIRA FRANCO FILHO · MT')).toBeTruthy();
+    // Cabeçalho do MAKGESTÃO: NOME em destaque, a fazenda e o endereço com cidade e UF; sem "por" quem emitiu.
+    expect(within(folha).getByTestId('relatorio-empresa').textContent).toBe('ZIGOMAR FERREIRA FRANCO FILHO');
+    expect(within(folha).getByTestId('relatorio-fazenda').textContent).toBe('FAZENDA KAIMAN I');
+    expect(within(folha).getByTestId('relatorio-endereco').textContent).toBe('GLEBA RICARDO FRANCO SN - ZONA RURAL, VILA BELA DA SST. TRINDADE-MT');
+    expect(folha.querySelector('.er-emissao').textContent).not.toMatch(/\bpor\b/);
     expect(within(folha).getByTestId('relatorio-logo').getAttribute('src')).toBe(RELATORIO.empresa.logotipo_url);
     expect(within(folha).getByRole('heading', { name: 'Estoque atual' })).toBeTruthy();
 
@@ -199,9 +202,10 @@ describe('D-PROD-386 — regras do relatório', () => {
     expect(formatarSaldo('6.5000')).toBe('6,5');
     expect(formatarValor('13515')).toBe('13.515,00');
     expect(formatarValor(null)).toBe('0,00');
-    expect(cabecalhoDaEmpresa({ nome: 'ZIGOMAR', apelido: 'KAIMAN', cidade: 'Cuiabá', estado: 'MT' })).toEqual({ titulo: 'KAIMAN', linha: 'ZIGOMAR · Cuiabá - MT' });
-    expect(cabecalhoDaEmpresa({ nome: 'Só nome', apelido: '' })).toEqual({ titulo: 'Só nome', linha: '' });
-    expect(cabecalhoDaEmpresa(null)).toEqual({ titulo: 'Empresa', linha: '' });
+    expect(cabecalhoDaEmpresa({ nome: 'Zigomar', apelido: 'KAIMAN', endereco: 'Gleba SN', cidade: 'Cuiabá', estado: 'MT' })).toEqual({ titulo: 'ZIGOMAR', fazenda: 'KAIMAN', endereco: 'Gleba SN, Cuiabá-MT' });
+    expect(cabecalhoDaEmpresa({ nome: 'Só nome', apelido: '', estado: 'MT' })).toEqual({ titulo: 'SÓ NOME', fazenda: '', endereco: 'MT' });
+    expect(cabecalhoDaEmpresa({ nome: '', apelido: 'Kaiman' })).toEqual({ titulo: 'KAIMAN', fazenda: '', endereco: '' });
+    expect(cabecalhoDaEmpresa(null)).toEqual({ titulo: 'EMPRESA', fazenda: '', endereco: '' });
   });
 
   it('planilha: produtos, subtotal por categoria e total geral', () => {

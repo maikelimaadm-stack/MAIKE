@@ -11430,7 +11430,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - Usa a guarda da tela `sup-estoque` (`visualizar`), e a querystring é fechada.
   - Fonte e conta são as mesmas do Saldo: as camadas `EstoqueLoteNota` disponíveis, com custo médio = valor ÷ saldo.
   - Lista **só produtos com saldo**, somando os depósitos, em categorias por ordem alfabética, com "Sem categoria" por último.
-  - Tem subtotal e total como texto decimal, mais o cabeçalho da empresa: nome, apelido, cidade, estado e logotipo.
+  - Tem subtotal e total como texto decimal, mais o cabeçalho da empresa: nome, apelido, endereço, cidade, estado e logotipo.
   - Acima de 5.000 produtos com saldo, responde 400 em vez de cortar em silêncio.
 - **Tela:** a aba **Relatório** em Estoque, ao lado de Saldo e Movimentos.
   - "Imprimir" e "Salvar PDF" abrem a impressão do navegador só com a folha, em A4 retrato (no PDF, "Salvar como PDF").

@@ -173,7 +173,7 @@ const SEM_CATEGORIA = 'Sem categoria';
 /**
  * D-PROD-386 — relatório "Estoque atual": cada produto COM SALDO da fazenda (somando todos os depósitos), agrupado
  * por categoria, com código, unidade de estoque, saldo, custo médio e valor; o subtotal de cada categoria e o total
- * geral; e o cabeçalho da empresa (nome, apelido, cidade, estado e logotipo). Mesma fonte e mesma conta do Saldo:
+ * geral; e o cabeçalho da empresa (nome, apelido, endereço, cidade, estado e logotipo). Mesma fonte e mesma conta do Saldo:
  * as camadas `EstoqueLoteNota` disponíveis; custo médio = valor ÷ saldo. Somente leitura.
  * @param {any} contexto
  * @param {{ empresa_id?: string }} query
@@ -187,7 +187,7 @@ export const relatorioEstoqueAtual = async (contexto, query = {}) => {
   const [empresa, linhas] = await emTransacao(LEITURA, async (tx) => {
     const e = await tx.empresa.findFirst({
       where: { cliente_id: cli, id: empresaId },
-      select: { nome: true, apelido: true, cidade: true, estado: true, logotipo_url: true },
+      select: { nome: true, apelido: true, endereco: true, cidade: true, estado: true, logotipo_url: true },
     });
     const l = await tx.$queryRaw(Prisma.sql`
       SELECT g.produto_id, g.quantidade, g.valor,
@@ -238,6 +238,7 @@ export const relatorioEstoqueAtual = async (contexto, query = {}) => {
     empresa: {
       nome: empresa?.nome ?? null,
       apelido: empresa?.apelido ?? null,
+      endereco: empresa?.endereco ?? null,
       cidade: empresa?.cidade ?? null,
       estado: empresa?.estado ?? null,
       logotipo_url: empresa?.logotipo_url ?? null,

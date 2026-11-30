@@ -40,17 +40,20 @@ export const formatarData = (iso) => {
 };
 
 /**
- * Cabeçalho da empresa (o mesmo da ficha do produto e do MAKGESTÃO): o apelido como título (o nome da fazenda), e
- * embaixo o nome e o local. Sem apelido, o nome vira o título.
- * @param {{ nome?: string|null, apelido?: string|null, cidade?: string|null, estado?: string|null } | null | undefined} empresa
+ * Cabeçalho da empresa, no desenho do MAKGESTÃO que o proprietário mostrou: o NOME em destaque (maiúsculas), a fazenda
+ * (apelido) embaixo, e o endereço com a cidade e a UF ("GLEBA RICARDO FRANCO SN - ZONA RURAL, VILA BELA-MT"). Sem
+ * nome, a fazenda vira o destaque; linhas vazias somem.
+ * @param {{ nome?: string|null, apelido?: string|null, endereco?: string|null, cidade?: string|null, estado?: string|null } | null | undefined} empresa
  */
 export const cabecalhoDaEmpresa = (empresa) => {
-  const nome = String(empresa?.nome ?? '').trim();
-  const apelido = String(empresa?.apelido ?? '').trim();
-  const titulo = apelido || nome || 'Empresa';
-  const local = [String(empresa?.cidade ?? '').trim(), String(empresa?.estado ?? '').trim()].filter(Boolean).join(' - ');
-  const linha = [apelido && nome && nome !== apelido ? nome : '', local].filter(Boolean).join(' · ');
-  return { titulo, linha };
+  const t = (/** @type {unknown} */ v) => String(v ?? '').trim();
+  const nome = t(empresa?.nome);
+  const apelido = t(empresa?.apelido);
+  const cidadeUf = [t(empresa?.cidade), t(empresa?.estado)].filter(Boolean).join('-');
+  const endereco = [t(empresa?.endereco), cidadeUf].filter(Boolean).join(', ');
+  const titulo = (nome || apelido || 'Empresa').toUpperCase();
+  const fazenda = nome && apelido && apelido.toUpperCase() !== titulo ? apelido : '';
+  return { titulo, fazenda, endereco };
 };
 
 /** Colunas da planilha (Excel). */
