@@ -47,7 +47,13 @@ Fica para depois da etapa 5, como o proprietário decidiu. Nesta etapa a entrada
   - `compraDaEntradaParidade.test.js`: 14 testes;
   - `entradaAnimaisEtapa2.test.jsx`: 13 testes;
   - 8 testes de tela já existentes foram adaptados ao contrato novo, sem nenhum apagado.
-- **`npm run verify:all`:** VERIFY_RESULTADO
+- **`npm run verify:all`:** rodado uma vez.
+  - 35 de 37 etapas passaram, inclusive o smoke (394 arquivos, 4536 testes), o build, os gates e o typecheck.
+  - **`test:gates` e `test:backend` falharam** só nos testes que fixam a contagem e a posição das migrations e das tabelas (premerge-migrate, SQL Editor e ensaios de migration). A migration nova mudou essas contas.
+  - Depois de atualizar as expectativas, sem afrouxar nenhuma conferência:
+    - `test:gates` inteiro passou de novo: 1108 testes, 0 falhas;
+    - os 15 arquivos do backend que tocam as migrations passaram, entre eles os 5 que falharam.
+  - O `verify:all` inteiro não foi rodado de novo; o CI da PR roda tudo.
 
 ## Pendências
 
