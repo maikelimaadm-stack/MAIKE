@@ -11442,4 +11442,36 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - `estoqueTela.test.jsx` (abas).
 - **Fora:** relatórios por depósito com lotes, estoque mínimo e folha de contagem. Esses foram mostrados como modelos e ficam para quando o proprietário pedir.
 
-<!-- Próxima decisão: D-PROD-387 -->
+## D-PROD-388 — Rebanho por PASTO × CATEGORIA com a ORIGEM guardada por trás: levantamento e plano (etapa 1 de 5)
+
+**Data:** 2026-11-30 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA, com a ORIGEM guardada por trás" (5 etapas, uma PR por etapa, nada muda nos números que já existem) · **Migration:** nenhuma (etapa só de documento)
+
+> **Numeração:** o prompt citou a D-PROD-385 como a última. `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-388, porque a D-PROD-386 está na `main` e a D-PROD-387 está reservada pela PR #478. O marcador passa a D-PROD-389.
+
+- **Plano:** [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md). O levantamento foi feito em 4 frentes: motor; comandos e telas; quem cita lote/posição; offline.
+- **Modelo:**
+  - **Origem = a entrada de animais**, que é o `Lote` de hoje renomeado para `EntradaAnimais` com os mesmos ids, mais as linhas por categoria `EntradaAnimaisLinha`.
+  - **Posição = pasto × categoria × sexo × categoria de manejo × identificador.** A origem sai da `chave_identidade`.
+  - **A partida ganha `origem_id`.** O saldo por origem é a soma das partidas; a `linhagem` sai e vira `origens[]` calculado.
+  - **O peso continua por posição.**
+- **Proporcional:** maiores restos. Desempate pela entrada mais antiga, depois `numero_entrada`, depois `id`. A soma fecha exata.
+- **Migração (etapa 3):** por empresa.
+  - Junta as posições pela identidade nova e reaponta as partidas com a origem.
+  - O peso do grupo é ponderado por dia.
+  - Conferência por empresa, pasto, categoria, origem e **dia**: simulação com ROLLBACK, e ativação só com zero diferença.
+  - Caminho de volta pela `RebanhoPosicaoMigrada`.
+  - A empresa não ativada segue o código de hoje (`RebanhoLedgerAtivacao.modelo`).
+- **Achados que aumentam as etapas:**
+  - hoje nenhum comando do rebanho funciona sem internet: os tipos novos na fila única entram nas etapas 2 e 4;
+  - o financeiro não cita o gado (é o `EstoqueLoteNota`);
+  - `loteVivo.js` é o ponto único da etapa 5;
+  - a rota `manejo-lote` está sem uso (sai na etapa 4).
+- **Parada:** as confirmações da seção 7 do plano vão para o proprietário antes da etapa 2:
+  - renomear a tabela;
+  - sigla como identificador;
+  - desempate;
+  - `nome` sai;
+  - offline novo;
+  - tarefas só na posição.
+
+<!-- Próxima decisão: D-PROD-389 -->
