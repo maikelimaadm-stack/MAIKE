@@ -38,9 +38,9 @@
 /* Impressão e "Salvar como PDF": só a folha, em A4 retrato. */
 @media print{
   @page{size:A4 portrait;margin:12mm 10mm 14mm}
-  body:has(> .er-print-root) > *:not(.er-print-root){display:none!important}
+  body.er-imprimindo > *:not(.er-print-root){display:none!important}
   .er-print-root{display:block}
-  html:has(.er-print-root),body:has(> .er-print-root){background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important}
+  html.er-imprimindo,body.er-imprimindo{background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important}
   .er-folha thead{display:table-header-group}
   .er-folha tr{break-inside:avoid}
 }

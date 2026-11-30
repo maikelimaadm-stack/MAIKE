@@ -156,11 +156,15 @@ export function FolhaEstoqueAtual({ r }) {
 export default function ImpressaoEstoqueAtual({ relatorio, onFim }) {
   useEffect(() => {
     const fim = () => onFim();
+    // A classe (e não um seletor :has, que recalcula a página inteira) esconde o resto da tela no papel.
+    const alvos = [document.documentElement, document.body];
+    for (const el of alvos) el.classList.add("er-imprimindo");
     window.addEventListener("afterprint", fim);
     const t = window.setTimeout(() => window.print(), 80);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener("afterprint", fim);
+      for (const el of alvos) el.classList.remove("er-imprimindo");
     };
   }, [onFim]);
   return createPortal(
