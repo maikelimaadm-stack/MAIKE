@@ -527,6 +527,11 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ENTRADA_DIVISOR_ARROBA_INVALIDO: { http: 422, meaning: 'o divisor da arroba tem de ser maior que zero' },
   ENTRADA_PRECO_SEM_PESO: { http: 422, meaning: 'o preço por @ ou por kg precisa do peso da compra' },
   ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER: { http: 409, meaning: 'a fazenda ainda não usa o rebanho por lançamentos: uma categoria por entrada; nada foi gravado' },
+  // Etapa 2 — pagamento da compra (conta a pagar gerada pela Central de Lançamentos na transação da entrada).
+  ENTRADA_PAGAMENTO_INVALIDO: { http: 422, meaning: 'pagamento da entrada recusado (details.reason: so_compra, sem_custo, sem_data, vencimentos, natureza_obrigatoria); nada foi gravado' },
+  ENTRADA_PAGAMENTO_SOMA_DIFERENTE: { http: 422, meaning: 'a soma dos vencimentos difere do custo total da compra em mais de 0,01 (details.esperado/informado); nada foi gravado' },
+  ENTRADA_PAGAMENTO_SEM_FORNECEDOR: { http: 422, meaning: 'a conta a pagar da compra exige o fornecedor cadastrado (fornecedor_id); nada foi gravado' },
+  ENTRADA_COM_CONTA_A_PAGAR: { http: 409, meaning: 'a entrada tem conta a pagar ativa na Central de Lançamentos; cancele ou exclua o lançamento lá antes de excluir a entrada; nada foi alterado' },
   LOTE_UPDATE_BLOCKED: {
     http: 409,
     meaning: 'lote já tem movimentação, manejo ou registro depois da entrada e não pode ser editado pelo cadastro',

@@ -1071,10 +1071,54 @@ const exigirOrigemDaCopia = async (tx, cli, empresaId, id) => {
 };
 
 /**
- * POST — rascunho idempotente por `operation_id`. Toda a validação antes de
+ * NÚCLEO da criação do rascunho (recebe `tx`; nunca abre transação nem toma
+ * idempotência — quem chama cuida das duas). Toda a validação antes de
  * qualquer INSERT; moeda/casas copiadas do perfil AGORA (nunca recalculadas).
- * D-PROD-158: `duplicado_de_id` opcional (cópia de outro lançamento) entra no
- * fingerprint e só no AuditLog da criação.
+ * Usado pelo POST (abaixo) e pela entrada de animais (compra → conta a pagar,
+ * etapa 2 do rebanho por pasto × categoria), na transação da própria entrada.
+ * @param {any} tx @param {any} contexto
+ * @param {Record<string, any>} documento corpo do documento (sem `operation_id`)
+ * @param {{ duplicadoDeId?: string|null }} [opcoes]
+ * @returns {Promise<{ op: any, plano: any }>}
+ */
+export const criarRascunhoNaTransacao = async (tx, contexto, documento, { duplicadoDeId = null } = {}) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const empresaId = await exigirEmpresaDoTenant(tx, cli, documento.empresa_id);
+  const origem = duplicadoDeId === undefined || duplicadoDeId === null ? null : await exigirOrigemDaCopia(tx, cli, empresaId, duplicadoDeId);
+  const perfil = await lerPerfil(tx, cli, empresaId);
+  const casas = /** @type {number} */ (casasDaMoeda(perfil.moeda));
+  const doc = normalizarDocumento({ ...documento, empresa_id: empresaId }, casas);
+  const refs = await carregarReferencias(tx, cli, empresaId, doc);
+  exigirReferencias(doc, refs, perfil);
+  const plano = planejarOperacao(doc, { casas, moeda: perfil.moeda, produtos: refs.produtos });
+  // §8.4: produtos ANTES da sequência do tenant (quem espera produto não segura a sequência).
+  await travarProdutosDoRascunho(tx, cli, plano.itens);
+  const numero = await reservarNumero(tx, { clienteId: cli, entidade: ENTIDADE, escopoTipo: ESCOPO_TENANT });
+  const op = await tx.operacaoFinanceira.create({
+    data: {
+      cliente_id: cli,
+      empresa_id: empresaId,
+      numero: String(numero),
+      status: 'RASCUNHO',
+      ...camposDoCabecalho(doc, plano, refs),
+      moeda: perfil.moeda,
+      moeda_casas: casas,
+      versao: 1,
+      versao_contrato: VERSAO_CONTRATO,
+      criado_por_usuario_id: auth.usuarioId,
+    },
+  });
+  await gravarFilhos(tx, cli, op, plano, refs);
+  const proveniencia = origem ? { duplicado_de_id: origem.id, duplicado_de_numero: origem.numero } : {};
+  await registrarEvento(contexto, { acao: 'operacao_financeira.criar', entidade: ENTIDADE, entidadeId: op.id, dadosNovos: auditoriaDoc(op, { ...contagens(plano), ...proveniencia }) }, tx);
+  return { op, plano };
+};
+
+/**
+ * POST — rascunho idempotente por `operation_id` (o núcleo é
+ * `criarRascunhoNaTransacao`). D-PROD-158: `duplicado_de_id` opcional (cópia
+ * de outro lançamento) entra no fingerprint e só no AuditLog da criação.
  */
 export const criarRascunho = async (contexto, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -1089,34 +1133,7 @@ export const criarRascunho = async (contexto, corpo) => {
       tipoOperacao: TIPO_CRIAR,
       fingerprint,
       executar: async () => {
-        const empresaId = await exigirEmpresaDoTenant(tx, cli, documento.empresa_id);
-        const origem = duplicadoDeId === undefined || duplicadoDeId === null ? null : await exigirOrigemDaCopia(tx, cli, empresaId, duplicadoDeId);
-        const perfil = await lerPerfil(tx, cli, empresaId);
-        const casas = /** @type {number} */ (casasDaMoeda(perfil.moeda));
-        const doc = normalizarDocumento({ ...documento, empresa_id: empresaId }, casas);
-        const refs = await carregarReferencias(tx, cli, empresaId, doc);
-        exigirReferencias(doc, refs, perfil);
-        const plano = planejarOperacao(doc, { casas, moeda: perfil.moeda, produtos: refs.produtos });
-        // §8.4: produtos ANTES da sequência do tenant (quem espera produto não segura a sequência).
-        await travarProdutosDoRascunho(tx, cli, plano.itens);
-        const numero = await reservarNumero(tx, { clienteId: cli, entidade: ENTIDADE, escopoTipo: ESCOPO_TENANT });
-        const op = await tx.operacaoFinanceira.create({
-          data: {
-            cliente_id: cli,
-            empresa_id: empresaId,
-            numero: String(numero),
-            status: 'RASCUNHO',
-            ...camposDoCabecalho(doc, plano, refs),
-            moeda: perfil.moeda,
-            moeda_casas: casas,
-            versao: 1,
-            versao_contrato: VERSAO_CONTRATO,
-            criado_por_usuario_id: auth.usuarioId,
-          },
-        });
-        await gravarFilhos(tx, cli, op, plano, refs);
-        const proveniencia = origem ? { duplicado_de_id: origem.id, duplicado_de_numero: origem.numero } : {};
-        await registrarEvento(contexto, { acao: 'operacao_financeira.criar', entidade: ENTIDADE, entidadeId: op.id, dadosNovos: auditoriaDoc(op, { ...contagens(plano), ...proveniencia }) }, tx);
+        const { op } = await criarRascunhoNaTransacao(tx, contexto, documento, { duplicadoDeId });
         return { httpStatus: 201, body: await carregarDetalhe(tx, cli, op.id) };
       },
     })
@@ -1481,10 +1498,116 @@ const aplicarEfeitosDoPlano = async (tx, contexto, a) => {
 };
 
 /**
- * Confirma o rascunho: trava (cabeçalho → produtos → títulos), recarrega e
- * revalida TUDO, replaneja e aplica os efeitos de estoque por item em ordem
- * (ENTRADA na compra, SAÍDA FIFO na venda; serviço não mexe em estoque),
- * promove as parcelas a ABERTO e, à vista, registra a baixa no ato.
+ * NÚCLEO da confirmação (recebe `tx`; nunca abre transação nem toma
+ * idempotência — quem chama cuida das duas): trava (cabeçalho → produtos →
+ * títulos), recarrega e revalida TUDO, replaneja e aplica os efeitos de
+ * estoque por item em ordem (ENTRADA na compra, SAÍDA FIFO na venda; serviço
+ * não mexe em estoque), promove as parcelas a ABERTO e, à vista, registra a
+ * baixa no ato. Usado pelo POST de confirmação (abaixo) e pela entrada de
+ * animais (compra → conta a pagar), na transação da própria entrada.
+ * @param {any} tx @param {any} contexto @param {string} id
+ * @param {{ empresa_id: string, versao: number, baixa_no_ato?: any, lotes_por_item?: any }} corpo
+ * @param {ReturnType<typeof lotesDaConfirmacao>} [lotesPorItem]
+ * @returns {Promise<{ avisos: any[] }>}
+ */
+export const confirmarNaTransacao = async (tx, contexto, id, corpo, lotesPorItem = lotesDaConfirmacao(corpo.lotes_por_item)) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const empresaId = await exigirEmpresaDoTenant(tx, cli, corpo.empresa_id);
+  const op = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
+  if (op.status !== 'RASCUNHO') throw statusInvalido(op.status, 'RASCUNHO');
+  if (op.versao !== corpo.versao) throw versaoConflito(op.versao, corpo.versao);
+  const w = { cliente_id: cli, operacao_id: id };
+  const itens = await tx.operacaoFinanceiraItem.findMany({ where: w, orderBy: { ordem: 'asc' } });
+  await travarProdutosEstoque(tx, cli, empresaId, itens.filter((i) => i.tipo_item === 'MERCADORIA').map((i) => i.produto_id));
+  const titulosTravados = /** @type {any[]} */ (await travarTitulos(tx, cli, id));
+  const titulos = await tx.tituloFinanceiro.findMany({ where: w });
+  const rateios = await tx.operacaoFinanceiraRateio.findMany({ where: w });
+  const itemRateios = await lerItemRateios(tx, cli, empresaId, id);
+  await exigirLinhasDoDocumento(tx, cli, empresaId, id);
+  const perfil = await lerPerfil(tx, cli, empresaId);
+  const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios);
+  const refs = await carregarReferencias(tx, cli, empresaId, doc);
+  exigirReferencias(doc, refs, perfil);
+  const plano = planejarOperacao(doc, { casas: op.moeda_casas, moeda: op.moeda, produtos: refs.produtos });
+  const efeitos = [...plano.efeitos_estoque.entradas, ...plano.efeitos_estoque.saidas].sort((a, b) => a.item_ordem - b.item_ordem);
+  const baixa = corpo.baixa_no_ato ?? null;
+  const tempo = efeitos.length || baixa ? await hojeDaEmpresa(tx, cli, empresaId) : null;
+  if (efeitos.length && doc.data_operacional > /** @type {any} */ (tempo).hoje) throw dataFutura(/** @type {any} */ (tempo), doc.data_operacional, 'data_operacional');
+  /** @type {{metodo: string, data: string, referencia: string|null}|null} */
+  let baixaValidada = null;
+  if (baixa) {
+    if (op.condicao !== 'AVISTA') throw invalido('a baixa no ato só existe para lançamento à vista', { field: 'baixa_no_ato', reason: 'baixa_no_ato_so_avista' });
+    await exigirTela(contexto, TELAS.LANCAMENTOS_FINANCEIROS, 'liquidar', tx);
+    exigirMetodo(perfil, baixa.metodo);
+    if (!diaValido(baixa.data)) throw invalido('data da baixa não é um dia válido (AAAA-MM-DD)', { field: 'data', reason: 'data_invalida' });
+    if (baixa.data > /** @type {any} */ (tempo).hoje) throw dataFutura(/** @type {any} */ (tempo), baixa.data, 'data');
+    baixaValidada = { metodo: baixa.metodo, data: baixa.data, referencia: textoDoCorpo(baixa.referencia, 'referencia') ?? null };
+  }
+  if (op.documento_referencia) {
+    await travarEscopo(tx, chaveDocumento(cli, op));
+    const dup = await tx.operacaoFinanceira.findFirst({
+      where: { cliente_id: cli, empresa_id: empresaId, direcao: op.direcao, parceiro_id: op.parceiro_id, documento_chave_ativa: op.documento_referencia, NOT: { id } },
+      select: { id: true, numero: true },
+    });
+    if (dup) throw documentoDuplicado({ operacao_id: dup.id, numero: dup.numero });
+    await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, plano);
+  }
+  // Sequência de movimentos SÓ no fim (§8.4 item 5): `numerarMovimentos`.
+  const { movimentos, lotes, comEfeito, avisos } = await aplicarEfeitosDoPlano(tx, contexto, {
+    cli, empresaId, operacaoId: id, direcao: op.direcao, dia: doc.data_operacional, plano, itens, refs,
+    documento: { numero: op.documento_referencia ?? op.numero, data: doc.data_emissao }, parceiro: { id: refs.parceiro.id, nome: refs.parceiro.nome },
+    lotesPorItem,
+  });
+  // Linhas sem efeito físico (serviço): o rateio do cabeçalho replanejado é regravado se mudou.
+  for (const itemPlano of plano.itens) {
+    if (comEfeito.has(itemPlano.ordem)) continue;
+    const itemBanco = /** @type {any} */ (itens.find((i) => i.ordem === itemPlano.ordem));
+    const igual = ['valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido'].every((k) => dec(itemBanco[k]).eq(itemPlano[k]));
+    if (!igual) await tx.operacaoFinanceiraItem.update({ where: { cliente_id_id: { cliente_id: cli, id: itemBanco.id } }, data: colunasDoLiquido(itemPlano) });
+  }
+  await atualizarSnapshotsDoRateio(tx, cli, rateios, refs);
+  // D-PROD-156: rateio POR ITEM replanejado do banco — o valor gravado da linha é o do plano (vale a confirmação).
+  await conferirLinhasPorItem(tx, cli, plano, itens, itemRateios);
+  await atualizarSnapshotsDoRateio(tx, cli, itemRateios, refs, tx.operacaoFinanceiraItemRateio);
+  await tx.tituloFinanceiro.updateMany({ where: { ...w, status: 'PREVISTO' }, data: { status: 'ABERTO' } });
+  /** @type {string|null} */
+  let liquidacaoId = null;
+  if (baixaValidada) {
+    const unico = titulosTravados[0];
+    const liq = await tx.liquidacaoFinanceira.create({
+      data: {
+        cliente_id: cli, empresa_id: empresaId, titulo_id: unico.id, valor: paraBanco(unico.valor, 4), data: comoData(baixaValidada.data),
+        metodo: baixaValidada.metodo, referencia: baixaValidada.referencia, registrado_por_usuario_id: auth.usuarioId,
+      },
+    });
+    liquidacaoId = liq.id;
+    await recalcularTitulo(tx, cli, empresaId, unico);
+  }
+  const confirmado = await tx.operacaoFinanceira.update({
+    where: { cliente_id_id: { cliente_id: cli, id } },
+    data: {
+      status: 'CONFIRMADO',
+      confirmado_por_usuario_id: auth.usuarioId,
+      confirmado_em: new Date(),
+      documento_chave_ativa: op.documento_referencia,
+      parceiro_nome: refs.parceiro.nome,
+      versao: { increment: 1 },
+    },
+  });
+  await registrarEvento(contexto, {
+    acao: 'operacao_financeira.confirmar',
+    entidade: ENTIDADE,
+    entidadeId: id,
+    dadosNovos: auditoriaDoc(confirmado, { ...contagens(plano), movimentos_estoque: movimentos, lotes_estoque: lotes, baixa_no_ato: Boolean(baixaValidada), liquidacao_id: liquidacaoId }),
+  }, tx);
+  await numerarMovimentos(tx, cli, movimentos);
+  return { avisos };
+};
+
+/**
+ * Confirma o rascunho (POST idempotente por `operation_id`; o núcleo é
+ * `confirmarNaTransacao`).
  */
 export const confirmar = async (contexto, id, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -1504,95 +1627,7 @@ export const confirmar = async (contexto, id, corpo) => {
         tipoOperacao: TIPO_CONFIRMAR,
         fingerprint,
         executar: async () => {
-          const empresaId = await exigirEmpresaDoTenant(tx, cli, corpo.empresa_id);
-          const op = await travarCabecalho(tx, cli, empresaId, id, 'UPDATE');
-          if (op.status !== 'RASCUNHO') throw statusInvalido(op.status, 'RASCUNHO');
-          if (op.versao !== corpo.versao) throw versaoConflito(op.versao, corpo.versao);
-          const w = { cliente_id: cli, operacao_id: id };
-          const itens = await tx.operacaoFinanceiraItem.findMany({ where: w, orderBy: { ordem: 'asc' } });
-          await travarProdutosEstoque(tx, cli, empresaId, itens.filter((i) => i.tipo_item === 'MERCADORIA').map((i) => i.produto_id));
-          const titulosTravados = /** @type {any[]} */ (await travarTitulos(tx, cli, id));
-          const titulos = await tx.tituloFinanceiro.findMany({ where: w });
-          const rateios = await tx.operacaoFinanceiraRateio.findMany({ where: w });
-          const itemRateios = await lerItemRateios(tx, cli, empresaId, id);
-          await exigirLinhasDoDocumento(tx, cli, empresaId, id);
-          const perfil = await lerPerfil(tx, cli, empresaId);
-          const doc = documentoDoBanco(op, itens, rateios, titulos, itemRateios);
-          const refs = await carregarReferencias(tx, cli, empresaId, doc);
-          exigirReferencias(doc, refs, perfil);
-          const plano = planejarOperacao(doc, { casas: op.moeda_casas, moeda: op.moeda, produtos: refs.produtos });
-          const efeitos = [...plano.efeitos_estoque.entradas, ...plano.efeitos_estoque.saidas].sort((a, b) => a.item_ordem - b.item_ordem);
-          const baixa = corpo.baixa_no_ato ?? null;
-          const tempo = efeitos.length || baixa ? await hojeDaEmpresa(tx, cli, empresaId) : null;
-          if (efeitos.length && doc.data_operacional > /** @type {any} */ (tempo).hoje) throw dataFutura(/** @type {any} */ (tempo), doc.data_operacional, 'data_operacional');
-          /** @type {{metodo: string, data: string, referencia: string|null}|null} */
-          let baixaValidada = null;
-          if (baixa) {
-            if (op.condicao !== 'AVISTA') throw invalido('a baixa no ato só existe para lançamento à vista', { field: 'baixa_no_ato', reason: 'baixa_no_ato_so_avista' });
-            await exigirTela(contexto, TELAS.LANCAMENTOS_FINANCEIROS, 'liquidar', tx);
-            exigirMetodo(perfil, baixa.metodo);
-            if (!diaValido(baixa.data)) throw invalido('data da baixa não é um dia válido (AAAA-MM-DD)', { field: 'data', reason: 'data_invalida' });
-            if (baixa.data > /** @type {any} */ (tempo).hoje) throw dataFutura(/** @type {any} */ (tempo), baixa.data, 'data');
-            baixaValidada = { metodo: baixa.metodo, data: baixa.data, referencia: textoDoCorpo(baixa.referencia, 'referencia') ?? null };
-          }
-          if (op.documento_referencia) {
-            await travarEscopo(tx, chaveDocumento(cli, op));
-            const dup = await tx.operacaoFinanceira.findFirst({
-              where: { cliente_id: cli, empresa_id: empresaId, direcao: op.direcao, parceiro_id: op.parceiro_id, documento_chave_ativa: op.documento_referencia, NOT: { id } },
-              select: { id: true, numero: true },
-            });
-            if (dup) throw documentoDuplicado({ operacao_id: dup.id, numero: dup.numero });
-            await exigirDocumentoForaDeEntradaManual(tx, cli, empresaId, op.documento_referencia, plano);
-          }
-          // Sequência de movimentos SÓ no fim (§8.4 item 5): `numerarMovimentos`.
-          const { movimentos, lotes, comEfeito, avisos } = await aplicarEfeitosDoPlano(tx, contexto, {
-            cli, empresaId, operacaoId: id, direcao: op.direcao, dia: doc.data_operacional, plano, itens, refs,
-            documento: { numero: op.documento_referencia ?? op.numero, data: doc.data_emissao }, parceiro: { id: refs.parceiro.id, nome: refs.parceiro.nome },
-            lotesPorItem,
-          });
-          // Linhas sem efeito físico (serviço): o rateio do cabeçalho replanejado é regravado se mudou.
-          for (const itemPlano of plano.itens) {
-            if (comEfeito.has(itemPlano.ordem)) continue;
-            const itemBanco = /** @type {any} */ (itens.find((i) => i.ordem === itemPlano.ordem));
-            const igual = ['valor_desconto_rateado', 'valor_acrescimo_rateado', 'valor_liquido'].every((k) => dec(itemBanco[k]).eq(itemPlano[k]));
-            if (!igual) await tx.operacaoFinanceiraItem.update({ where: { cliente_id_id: { cliente_id: cli, id: itemBanco.id } }, data: colunasDoLiquido(itemPlano) });
-          }
-          await atualizarSnapshotsDoRateio(tx, cli, rateios, refs);
-          // D-PROD-156: rateio POR ITEM replanejado do banco — o valor gravado da linha é o do plano (vale a confirmação).
-          await conferirLinhasPorItem(tx, cli, plano, itens, itemRateios);
-          await atualizarSnapshotsDoRateio(tx, cli, itemRateios, refs, tx.operacaoFinanceiraItemRateio);
-          await tx.tituloFinanceiro.updateMany({ where: { ...w, status: 'PREVISTO' }, data: { status: 'ABERTO' } });
-          /** @type {string|null} */
-          let liquidacaoId = null;
-          if (baixaValidada) {
-            const unico = titulosTravados[0];
-            const liq = await tx.liquidacaoFinanceira.create({
-              data: {
-                cliente_id: cli, empresa_id: empresaId, titulo_id: unico.id, valor: paraBanco(unico.valor, 4), data: comoData(baixaValidada.data),
-                metodo: baixaValidada.metodo, referencia: baixaValidada.referencia, registrado_por_usuario_id: auth.usuarioId,
-              },
-            });
-            liquidacaoId = liq.id;
-            await recalcularTitulo(tx, cli, empresaId, unico);
-          }
-          const confirmado = await tx.operacaoFinanceira.update({
-            where: { cliente_id_id: { cliente_id: cli, id } },
-            data: {
-              status: 'CONFIRMADO',
-              confirmado_por_usuario_id: auth.usuarioId,
-              confirmado_em: new Date(),
-              documento_chave_ativa: op.documento_referencia,
-              parceiro_nome: refs.parceiro.nome,
-              versao: { increment: 1 },
-            },
-          });
-          await registrarEvento(contexto, {
-            acao: 'operacao_financeira.confirmar',
-            entidade: ENTIDADE,
-            entidadeId: id,
-            dadosNovos: auditoriaDoc(confirmado, { ...contagens(plano), movimentos_estoque: movimentos, lotes_estoque: lotes, baixa_no_ato: Boolean(baixaValidada), liquidacao_id: liquidacaoId }),
-          }, tx);
-          await numerarMovimentos(tx, cli, movimentos);
+          const { avisos } = await confirmarNaTransacao(tx, contexto, id, corpo, lotesPorItem);
           return { httpStatus: 200, body: { ...(await carregarDetalhe(tx, cli, id)), ...(avisos.length ? { avisos } : {}) } };
         },
       }),
