@@ -41,9 +41,9 @@ describe('Cocho no marcador do mapa', () => {
     const metade = svg(.5);
     const vazio = svg(0);
     expect(cheio.querySelector('parsererror')).toBeNull();
-    expect(cheio.querySelector('[data-fundo-ponto] path').getAttribute('fill')).toBe('#ffffff');
-    expect(cheio.querySelector('[data-fundo-ponto] path').getAttribute('stroke')).toBe('#bbb7b7');
-    expect(cheio.querySelector('[data-fundo-ponto] path').getAttribute('stroke-width')).toBe('15');
+    expect(cheio.querySelector('[data-contorno-ponto]').getAttribute('fill')).toBe('#ffffff');
+    expect(cheio.querySelector('[data-contorno-ponto]').getAttribute('stroke')).toBe('#94a3b8');
+    expect(cheio.querySelector('[data-contorno-ponto]').getAttribute('stroke-width')).toBe('6');
     expect(cheio.querySelector('[clip-path]').getAttribute('d')).not.toBe(metade.querySelector('[clip-path]').getAttribute('d'));
     expect(vazio.querySelector('[clip-path]')).toBeNull();
     expect(vazio.querySelector('svg svg > path:last-child').getAttribute('stroke')).toBe('#65717a');

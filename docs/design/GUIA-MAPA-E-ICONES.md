@@ -12,7 +12,7 @@ Este documento é um índice dos arquivos reais do sistema. As tabelas indicam *
 | Desenho do depósito | `src/assets/icones/deposito-sal.js` → `MODELO`, `CORPO`, `desenhoAjustado` |
 | Bolinha branca e ponteira de cocho/depósito | `cocho-descoberto.js` → `envolverMarcadorSvg` |
 | Tamanho dos bois no mapa | `src/assets/icones/lotes/quadradinho.js` → `LARGURA_MARCADOR_PX` (44) |
-| Tamanho dos cochos, depósitos, pontos e tarefas no mapa | `src/lib/maplibre/pontosNoMapa.js` → `TAMANHO_SUPL_PX` (36), `TAMANHO_PONTO_PX` (40), `TAMANHO_TAREFA_PX` (40); sem figura, `RAIO_CIRCULO_PX` (D-PROD-353: desenhados pelo próprio mapa) |
+| Tamanho dos cochos, depósitos, pontos e tarefas no mapa | `src/lib/maplibre/pontosNoMapa.js` → `TAMANHO_SUPL_PX` (36), `TAMANHO_PONTO_PX` (40), `TAMANHO_TAREFA_PX` (26); sem figura, `RAIO_CIRCULO_PX` (D-PROD-353: desenhados pelo próprio mapa) |
 | Selo "?"/"!" e farol do cocho; indicador da tarefa | `src/lib/maplibre/pontosNoMapa.js` → `SELO_SUPL`, `CORES_SELO_SUPLEMENTACAO`, `FAROL_SUPL`, `INDICADOR_TAREFA` (pintados na imagem por `desenharImagemPonto`) |
 | Número de cabeças: tamanho da letra | `src/lib/maplibre/contagemLote.js` → `FONTE_CONTAGEM_PX` |
 | Número de cabeças: posição e cor | Altura: centro da faixa reservada à contagem, `CONTAGEM_TOPO_PCT` (`src/assets/icones/lotes/index.js`, calculado de `CARD_FRAC` e `FAIXA_CONTAGEM`). Cor (`#6b7280`), halo e centro na horizontal: `desenharImagemLote` em `src/lib/maplibre/lotesNoMapa.js` (a contagem é escrita na imagem do lote, D-PROD-349) |
@@ -90,7 +90,7 @@ Arquivo: `src/components/mapa/useMapRenderer.jsx`; os lotes (desenhados pelo pr�
 | Gado/lotes | `LARGURA_MARCADOR_PX` (44), em `src/assets/icones/lotes/quadradinho.js`, usado por `desenharImagemLote` (`lotesNoMapa.js`) |
 | Cochos e depósitos | `TAMANHO_SUPL_PX` (36), em `pontosNoMapa.js` (usado por `syncPontosSuplementacao`) |
 | Pontos de referência | `TAMANHO_PONTO_PX` (40), em `pontosNoMapa.js` (usado por `syncPontos`) |
-| Tarefas | `TAMANHO_TAREFA_PX` (40), em `pontosNoMapa.js` (usado por `syncTarefas`); indicador de 22 px (`INDICADOR_TAREFA`) independente do desenho |
+| Tarefas | `TAMANHO_TAREFA_PX` (26), em `pontosNoMapa.js` (usado por `syncTarefas`); contador superior de 13 px (`INDICADOR_TAREFA`), centro +11/-9 px independente do desenho |
 | Ordem entre eles | `ORDEM_CLICAVEIS` em `pontosNoMapa.js` e `ensureMgLayers` em `mapaGeralRender.js`: cocho < ponto < lote < tarefa (Urgente por cima pelo `symbol-sort-key`) < nomes dos pastos (D-PROD-354, sem clique) |
 | Deslocamento do gado em relação ao ponto | `OFFSET_LOTE_PX = [0, -26]`; com o nome do pasto embaixo, `OFFSET_LOTE_COM_NOME_PX = [0, -14]` (`lotesNoMapa.js`, `icon-offset` da camada `mg-lotes`) |
 | Contagem dentro do ícone do gado | no meio da largura, a `CONTAGEM_TOPO_PCT` da altura (centro da faixa reservada, ≈ 73,46%), escrita no canvas em `desenharImagemLote` |
@@ -103,9 +103,9 @@ Os pontos são imagens no cache: a chave inclui o tamanho, então mudar a consta
 
 ### Bolinha branca
 
-Para cocho/depósito, a bolinha está desenhada no próprio SVG de `envolverMarcadorSvg`. Fundo `#fff`, borda `#bbb7b7`, espessura 1. O `path d` inclui a ponteira.
+Para cocho/depósito, a bolinha está desenhada no próprio SVG de `envolverMarcadorSvg`. Fundo `#fff`, contorno `#94a3b8` de 6 unidades do SVG e ponteira preenchida mais alongada. `redondo.js` preserva o `viewBox` e o encaixe anteriores.
 
-O gado tem moldura própria: o "quadradinho" branco com ponteira, em `src/assets/icones/lotes/quadradinho.js` (`QUADRADINHO_SVG`, com `CARD_FRAC` e `FAIXA_CONTAGEM`). Alterar a bolinha do cocho não altera o ícone do boi.
+O gado tem moldura própria: o "quadradinho" branco com ponteira, em `src/assets/icones/lotes/quadradinho.js` (`QUADRADINHO_SVG`, com `CARD_FRAC` e `FAIXA_CONTAGEM`). O contorno cinza `#94a3b8` ocupa 4% da largura para dentro e a mesma ponteira recebe preenchimento cinza; contagem e animais mantêm suas posições. Alterar a bolinha do cocho não altera o ícone do boi.
 
 ## 4. Letras, nomes e números
 
@@ -195,3 +195,13 @@ Guia específico do ícone do lote: [src/assets/icones/lotes/README.md](../../sr
 - Tanto o mapa geral quanto o seletor de localização usam o mesmo resolver e o mesmo indicador.
 - Backend: `backend/src/modules/lancamentosTarefa/lancamentoTarefaService.js` aceita Urgente no contrato HTTP.
   A coluna já é texto de 32 caracteres: não há migration nem alteração de registros existentes.
+
+### Molduras cinza e tarefas compactas (PR #415)
+
+Lotes mantêm o quadradinho, a faixa interna da contagem e todos os deslocamentos.
+Pontos e tarefas usam círculo branco, contorno `#94a3b8` e ponteira cinza alongada
+dentro do mesmo enquadramento. Prioridades continuam colorindo o símbolo interno.
+A tarefa continua com 26 px, contador cinza de 13 px somente no alto (+11/-9 px),
+sem sombra. No Mapa Geral esse mesmo contador agora é pintado na imagem pelo
+`pontosNoMapa.js`, preservando a migração da main para as camadas do mapa.
+Cocho/depósito, selo, farol, lotes, nomes, coordenadas e arrasto não são reposicionados.

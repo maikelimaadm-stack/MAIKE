@@ -316,7 +316,7 @@ describe("P353-2 — selo e farol do cocho", () => {
 });
 
 describe("P353-3 — tarefa", () => {
-  it("indicador como o aplicarIndicadorTarefa: '3d' na cor do prazo, 7 px para fora à direita, 4 px acima do pé", async () => {
+  it("preserva a tarefa compacta de 26 px e o contador superior de 13 px da PR #415", async () => {
     const { map, r } = montar();
     renderer = r;
     await r.syncTarefas([TAREFA], [AREA], [], vi.fn(), "2026-11-26");
@@ -326,24 +326,22 @@ describe("P353-3 — tarefa", () => {
     expect(f.properties).toMatchObject({ id: "t1", urgente: true, titulo: `Cerca — prioridade Urgente — ${ind.descricao}` });
     const { iconUrl, cor } = resolverIconeTarefa(TAREFA, []);
     expect(iconUrl).toBe(urlIconeTarefa("Urgente"));
-    expect(f.properties.imagem).toBe(chaveImagemPonto("mg-tarefa", { urls: [iconUrl], base: 40, cor, indicador: ind }));
+    expect(f.properties.imagem).toBe(chaveImagemPonto("mg-tarefa", { urls: [iconUrl], base: 26, cor, indicador: ind }));
     const { img } = map.images.get(f.properties.imagem);
-    expect([img.width, img.height]).toEqual([50, 40]);
-    // figura 40 × 44 → 36 × 40, centrada
-    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 50);
-    expect(fig.args.slice(1)).toEqual([7, 0, 36, 40]);
-    // pílula de 22 × 22: direita em 25 + 18 + 7 = 50, pé em 20 + 20 − 4 = 36
-    // (a reserva também leva o "3d", numa imagem de outra largura)
-    const texto = canvas.chamadas.find((c) => c.nome === "fillText" && c.largura === 50 && c.args[0] === "3d");
-    expect(texto.args[1]).toBe(50 - 11);
-    expect(texto.estado).toMatchObject({ fillStyle: "#ffffff", font: "700 10px Arial, sans-serif" });
-    const fundo = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 50 && c.estado.fillStyle === ind.cor);
-    expect(fundo.args[1]).toBe(36 - 11);
-    // centrada a pílula no "99+" mais largo: 6 px por letra + folga + borda = 26
+    expect([img.width, img.height]).toEqual([36, 32]);
+    // A figura continua centrada: mudar a margem transparente não desloca a posição do mapa.
+    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 36);
+    expect(fig.args.slice(1)).toEqual([6, 3, 24, 26]);
+    const texto = canvas.chamadas.find((c) => c.nome === "fillText" && c.largura === 36 && c.args[0] === "3d");
+    expect(texto.args[1]).toBe(18 + 11);
+    expect(texto.estado).toMatchObject({ fillStyle: "#ffffff", font: "700 8px Inter, Arial, sans-serif" });
+    const fundo = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 36 && c.estado.fillStyle === "#6b7280");
+    expect(fundo.args[1]).toBe(16 - 9);
     canvas.chamadas.length = 0;
     await r.syncTarefas([{ ...TAREFA, data_prevista: "2027-06-01" }], [AREA], [], vi.fn(), "2026-11-26");
-    const t99 = canvas.chamadas.find((c) => c.nome === "fillText" && c.largura === 50 && c.args[0] === "99+");
-    expect(t99.args[1]).toBe(50 - 13);
+    const t99 = canvas.chamadas.find((c) => c.nome === "fillText" && c.largura === 36 && c.args[0] === "99+");
+    expect(t99.args[1]).toBe(18 + 11);
+    expect(t99.estado.font).toBe("700 6.5px Inter, Arial, sans-serif");
   });
 
   it("Urgente por cima das outras (symbol-sort-key); mudar prazo/estado troca a imagem do MESMO ponto", async () => {
@@ -613,7 +611,7 @@ describe("P353-6 — reserva", () => {
     await r.syncTarefas([TAREFA], [AREA], [icone], vi.fn(), "2026-11-26");
     const [f] = feicoes(map, TAREFAS_SOURCE_ID);
     expect(map.images.has(f.properties.imagem)).toBe(true);
-    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 50);
+    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 36);
     expect(fig.args[0]._src).toBe(urlIconeTarefa("Urgente"));
   });
 });

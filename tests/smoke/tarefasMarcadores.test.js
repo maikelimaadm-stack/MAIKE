@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { normalizarPrioridadeTarefa } from '@/lib/tarefas/prioridade';
 import { indicadorTarefa, aplicarIndicadorTarefa } from '@/lib/tarefas/marcador';
 import { resolverIconeTarefa } from '@/lib/maplibre/mapaGeralRender';
-import { urlIconeTarefa } from '@/assets/icones/tarefas';
+import { svgIconeTarefa, urlIconeTarefa } from '@/assets/icones/tarefas';
 
 const HOJE = '2026-11-26';
 describe('Marcadores de tarefas: prioridade independente do prazo/status', () => {
@@ -47,5 +47,17 @@ describe('Marcadores de tarefas: prioridade independente do prazo/status', () =>
     img.dispatchEvent(new Event('error'));
     expect(img.src).toBe(urlIconeTarefa('Urgente'));
     expect(img.onerror).toBe(null);
+  });
+});
+
+describe('Moldura cinza aprovada', () => {
+  it.each([['Baixa', '#94a3b8'], ['Média', '#3b82f6'], ['Alta', '#f59e0b'], ['Urgente', '#ef4444']])('mantém o símbolo de %s e o encaixe da PR', (prioridade, cor) => {
+    const doc = new DOMParser().parseFromString(svgIconeTarefa(prioridade), 'image/svg+xml');
+    expect(doc.querySelector('[data-contorno-ponto]').getAttribute('stroke')).toBe('#94a3b8');
+    expect(doc.querySelector('[data-ponteira-ponto]').getAttribute('fill')).toBe('#94a3b8');
+    const figura = doc.querySelector('[data-figura-ponto]');
+    expect(figura.getAttribute('y')).toBe('-81.630875');
+    expect(figura.getAttribute('height')).toBe('64');
+    expect(figura.querySelector('path').getAttribute('stroke')).toBe(cor);
   });
 });

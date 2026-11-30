@@ -29,6 +29,7 @@ import {
   porImagemNoMapa,
 } from "./lotesNoMapa.js";
 import { iconeSemAchatar } from "./iconeSemAchatar.js";
+import { TAMANHO_TAREFA_MAPA_PX } from "../tarefas/marcador.js";
 
 export const SUPL_SOURCE_ID = "mg-supl";
 export const SUPL_LAYER_ID = "mg-supl";
@@ -49,7 +50,7 @@ export const CAMADAS_PONTOS = Object.freeze([TAREFAS_LAYER_ID, PONTOS_LAYER_ID, 
 /** Lado maior da figura (px): cocho e depósito 36, outras categorias de suplementação 40, ponto 40, tarefa 40. */
 export const TAMANHO_SUPL_PX = 36;
 export const TAMANHO_PONTO_PX = 40;
-export const TAMANHO_TAREFA_PX = 40;
+export const TAMANHO_TAREFA_PX = TAMANHO_TAREFA_MAPA_PX;
 /** Sem figura (ou figura que não carregou): círculo da cor, raio 20, borda branca de 3 px e sombra `0 1px 3px`. */
 export const RAIO_CIRCULO_PX = 20;
 const BORDA_CIRCULO_PX = 3;
@@ -60,11 +61,8 @@ const FOLGA_SOMBRA_PX = 4;
 export const SELO_SUPL = Object.freeze({ dx: 13, dy: -14, diametro: 16, borda: 2, fontePx: 10 });
 /** Farol da leitura de cocho (D-PROD-205): centro 13 px à direita e 12 px abaixo do centro do ícone; 12 px, borda 2 px. */
 export const FAROL_SUPL = Object.freeze({ dx: 13, dy: 12, diametro: 12, borda: 2 });
-/**
- * Indicador da tarefa (`aplicarIndicadorTarefa`): pílula de 22 px de altura e no mínimo 22 de largura, 7 px para fora
- * da direita do ícone e 4 px acima do pé dele; borda branca de 2 px, texto branco 10 px negrito (Arial).
- */
-export const INDICADOR_TAREFA = Object.freeze({ direita: -7, baixo: 4, larguraMin: 22, altura: 22, folga: 2, borda: 2, fonte: "700 10px Arial, sans-serif" });
+/** Contador superior preservado da PR #415: 13 px, centro +11/-9 px, borda branca de 1 px. */
+export const INDICADOR_TAREFA = Object.freeze({ dx: 11, dy: -9, larguraMin: 13, altura: 13, folga: 0, borda: 1, fonte: "700 8px Inter, Arial, sans-serif" });
 
 /**
  * Cores do selo do cocho/depósito (D-PROD-178): "?" cinza (nível neutro) e "!" âmbar (depósito acima do limite).
@@ -163,17 +161,6 @@ function bolinha(/** @type {CanvasRenderingContext2D} */ ctx, /** @type {number}
   ctx.fill();
 }
 
-/** Largura do indicador da tarefa (CSS: `min-width:22px; padding:0 2px; border:2px`, border-box). */
-function larguraIndicador(/** @type {CanvasRenderingContext2D | null} */ ctx, /** @type {string} */ texto) {
-  const I = INDICADOR_TAREFA;
-  let w = 0;
-  if (ctx) {
-    ctx.font = I.fonte;
-    w = Number(ctx.measureText?.(texto)?.width) || 0;
-  }
-  return Math.max(I.larguraMin, Math.ceil(w) + 2 * I.folga + 2 * I.borda);
-}
-
 /**
  * Primeira figura que carrega. Roda FORA da fila de desenho (`preparar`): uma figura remota lenta não segura os lotes
  * nem os outros pontos. Uma URL remota que falhou há pouco é pulada (`carregarFigura` lembra a falha); se todas
@@ -222,11 +209,11 @@ export async function desenharImagemPonto(d, figura) {
     hy = Math.max(hy, FAROL_SUPL.dy + FAROL_SUPL.diametro / 2 + FOLGA_SOMBRA_PX);
   }
   const I = INDICADOR_TAREFA;
-  // a largura do indicador depende do texto: mede antes de dimensionar a imagem
-  const larguraInd = d.indicador ? larguraIndicador(contextoDeDesenho(1, 1), d.indicador.texto) : 0;
+  // Selo superior compacto da PR #415, independente do tamanho da figura.
+  const larguraInd = d.indicador ? I.larguraMin : 0;
   if (d.indicador) {
-    hx = Math.max(hx, corpo.width / 2 - I.direita, larguraInd - corpo.width / 2 + I.direita);
-    hy = Math.max(hy, Math.abs(corpo.height / 2 - I.baixo - I.altura), corpo.height / 2 - I.baixo);
+    hx = Math.max(hx, Math.abs(I.dx) + larguraInd / 2);
+    hy = Math.max(hy, Math.abs(I.dy) + I.altura / 2);
   }
   const W = 2 * Math.ceil(hx);
   const H = 2 * Math.ceil(hy);
@@ -264,17 +251,15 @@ export async function desenharImagemPonto(d, figura) {
   }
   if (d.farol) bolinha(ctx, cx + FAROL_SUPL.dx, cy + FAROL_SUPL.dy, FAROL_SUPL.diametro, FAROL_SUPL.borda, d.farol.hex, pr);
   if (d.indicador) {
-    const direita = cx + corpo.width / 2 - I.direita;
-    const baixo = cy + corpo.height / 2 - I.baixo;
-    const x = direita - larguraInd;
-    const y = baixo - I.altura;
+    const x = cx + I.dx - larguraInd / 2;
+    const y = cy + I.dy - I.altura / 2;
     ctx.fillStyle = "#ffffff";
     pilula(ctx, x, y, larguraInd, I.altura);
     ctx.fill();
-    ctx.fillStyle = d.indicador.cor;
+    ctx.fillStyle = "#6b7280";
     pilula(ctx, x + I.borda, y + I.borda, larguraInd - 2 * I.borda, I.altura - 2 * I.borda);
     ctx.fill();
-    ctx.font = I.fonte;
+    ctx.font = d.indicador.texto.length > 2 ? "700 6.5px Inter, Arial, sans-serif" : I.fonte;
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
     ctx.fillText(d.indicador.texto, x + larguraInd / 2, baseDoTexto(ctx, d.indicador.texto, y + I.altura / 2));

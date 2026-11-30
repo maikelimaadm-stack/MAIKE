@@ -53,7 +53,7 @@ describe('Depósito com nível pelo limite operacional', () => {
     const mapa = xml(decodeURIComponent(iconUrl.split(',')[1]));
     expect(mapa.querySelector('parsererror')).toBeNull();
     expect(mapa.querySelector('[data-deposito-nivel]').getAttribute('data-deposito-nivel')).toBe('50');
-    expect(mapa.querySelector('[data-fundo-ponto] path').getAttribute('stroke')).toBe('#bbb7b7');
+    expect(mapa.querySelector('[data-contorno-ponto]').getAttribute('stroke')).toBe('#94a3b8');
     // 500 kg de um limite de 1000 kg: 50% no medidor e no subícone.
     const { container } = render(<DepositoNivel nivel={nivelDe({ saldo: 500, limite: 1000, minimo: 1000 })} />);
     expect(medidorLimite().getAttribute('aria-valuenow')).toBe('50');
@@ -150,7 +150,7 @@ describe('Depósito com nível pelo limite operacional', () => {
     expect(cheio.querySelector('svg svg').getAttribute('height')).toBe('47');
     expect(cheio.getElementById('cintas')).toBeNull();
     expect(vazio.getElementById('cintas')).toBeNull();
-    expect(cheio.querySelectorAll('circle, image, script')).toHaveLength(0);
+    expect(cheio.querySelector('[data-figura-ponto]').querySelectorAll('circle, image, script')).toHaveLength(0);
     expect(cheio.getElementById('corpo').getAttribute('stroke-width')).toBe('5.5');
   });
 });

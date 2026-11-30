@@ -1,7 +1,7 @@
 import { montarPontoRedondo, ENCAIXE_FIGURA } from "./pontos/redondo";
 import { CORES_PRIORIDADE_TAREFA, normalizarPrioridadeTarefa } from '../../lib/tarefas/prioridade.js';
 
-/** Mesmo fundo original do cocho/depósito, com o símbolo colorido da prioridade. @param {unknown} prioridade */
+/** Fundo cinza do cocho/depósito, com o símbolo colorido da prioridade. @param {unknown} prioridade */
 export function svgIconeTarefa(prioridade) {
   const nivel = normalizarPrioridadeTarefa(prioridade);
   const cor = CORES_PRIORIDADE_TAREFA[nivel];
@@ -14,7 +14,7 @@ export function svgIconeTarefa(prioridade) {
     ...ENCAIXE_FIGURA,
     y: ENCAIXE_FIGURA.y - 8.5,
     height: 64,
-  }, { corBorda: cor, espessuraBorda: 70 });
+  });
 }
 
 // Só quatro URLs em memória, independentemente da quantidade de tarefas/dias no mapa.
