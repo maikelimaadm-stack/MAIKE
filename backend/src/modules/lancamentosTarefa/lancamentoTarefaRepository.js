@@ -4,6 +4,9 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 
+/** Ordem crescente (literal, para o tipo do Prisma). */
+const ASC = /** @type {const} */ ('asc');
+
 const SELECAO = Object.freeze({
   id: true,
   cliente_id: true,
@@ -37,9 +40,48 @@ const SELECAO = Object.freeze({
   observacoes_conclusao: true,
   fotos: true,
   anexos_urls: true,
+  // D-PROD-392 — prazo com hora, tempo trabalhado, responsáveis (ordem de inclusão) e as contagens.
+  hora_prevista: true,
+  trabalhado_segundos: true,
+  em_andamento_desde: true,
+  responsaveis: {
+    select: { usuario_id: true, usuario_nome: true },
+    orderBy: [{ createdAt: ASC }, { id: ASC }],
+  },
+  _count: { select: { comentarios: true, anexos: true } },
   createdAt: true,
   updatedAt: true,
 });
+
+/** D-PROD-392 — a seleção pública da tarefa (a sincronização incremental usa a mesma). */
+export const SELECAO_LANCAMENTO_TAREFA = SELECAO;
+
+/**
+ * D-PROD-392 — o fuso de cada fazenda do tenant (para "atrasada"), numa leitura só.
+ * @param {string} clienteId @param {import('@prisma/client').Prisma.TransactionClient} [tx]
+ * @returns {Promise<Map<string, string|null>>}
+ */
+export const fusosDasEmpresas = async (clienteId, tx) => {
+  const cliente = tx || getPrismaClient();
+  const empresas = await cliente.empresa.findMany({ where: { cliente_id: clienteId }, select: { id: true, fuso_horario: true } });
+  return new Map(empresas.map((e) => [e.id, e.fuso_horario ?? null]));
+};
+
+/**
+ * D-PROD-392 — o fuso de uma fazenda (null quando não há fuso ou a empresa não existe).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId
+ */
+export const fusoDaEmpresaDaTarefa = async (tx, clienteId, empresaId) => {
+  const empresa = await tx.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: empresaId } }, select: { fuso_horario: true } });
+  return empresa?.fuso_horario ?? null;
+};
+
+/**
+ * D-PROD-392 — trava a tarefa até o fim da transação (ações, responsáveis, fotos somadas).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id
+ */
+export const travarLancamento = (tx, clienteId, id) =>
+  tx.$queryRaw`SELECT id FROM "LancamentoTarefa" WHERE cliente_id = ${clienteId} AND id = ${id} FOR UPDATE`;
 
 /** @param {string} clienteId */
 export const listarLancamentos = async (clienteId) => {
@@ -88,7 +130,7 @@ export const atualizarLancamentoPorId = async (tx, clienteId, id, dados) =>
 export const excluirLancamentoPorId = async (tx, clienteId, id) =>
   tx.lancamentoTarefa.delete({
     where: { cliente_id_id: { cliente_id: clienteId, id } },
-    select: SELECAO,
+    select: { id: true },
   });
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx */

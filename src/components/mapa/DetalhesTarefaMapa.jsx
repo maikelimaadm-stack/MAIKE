@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Check, CircleX, ClipboardList, FileText, History, MapPin, MessageSquare, MessageSquarePlus, Plus, Repeat, SquarePen, Trash2 } from "lucide-react";
 import { atualizarTarefa, excluirTarefa } from "@/services/tarefasMapaService";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
-import { excluirFotoGuardada, guardarFotosDaTarefa, enviarOuSepararFotos, EVENTO_TAREFA_COM_FOTOS_ENVIADAS, avisoDeFotosQueNaoCouberam } from "@/services/fotosDeTarefaAguardandoService";
+import { excluirFotoGuardada, excluirFotosGuardadasDaTarefa, guardarFotosDaTarefa, enviarOuSepararFotos, EVENTO_TAREFA_COM_FOTOS_ENVIADAS, avisoDeFotosQueNaoCouberam } from "@/services/fotosDeTarefaAguardandoService";
 import useFotosGuardadasDaTarefa from "@/hooks/useFotosGuardadasDaTarefa";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -224,6 +224,21 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     return () => window.removeEventListener(EVENTO_TAREFA_COM_FOTOS_ENVIADAS, aoEnviar);
   }, [tarefa?.id]);
 
+  /**
+   * D-PROD-387: depois de gravar, o histórico desta tarefa é lido de novo: com internet, direto do servidor (a cópia
+   * de menos de 60 s não tinha o evento novo); sem internet, com o evento que espera envio por cima.
+   * @param {string} tarefaId @param {string|null|undefined} empresaId
+   */
+  const atualizarHistorico = (tarefaId, empresaId) => {
+    queryClient.invalidateQueries({ queryKey: ["historico-tarefa-detalhe", tarefaId] });
+    if (!navigator.onLine) return;
+    refreshMapaCacheEntry('historicoTarefa', empresaId ?? currentTarefa.empresa_id, { force: true })
+      .then((fresh) => {
+        if (Array.isArray(fresh)) queryClient.setQueryData(["historico-tarefa-detalhe", tarefaId], eventosDaTarefa(fresh, tarefaId));
+      })
+      .catch(() => undefined);
+  };
+
   const { data: historico = [], isLoading: loadingHistorico, isError: erroHistorico, error: causaErroHistorico, refetch: refetchHistorico } = useQuery({
     queryKey: ["historico-tarefa-detalhe", currentTarefa.id],
     queryFn: async () => {
@@ -340,11 +355,12 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
       queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
       queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
-      queryClient.invalidateQueries({ queryKey: ["historico-tarefa-detalhe", updated.id] });
+      atualizarHistorico(updated?.id ?? currentTarefa.id, empresaId);
       const { _fotosPerdidas: fotosPerdidas, ...semMarca } = updated ?? {};
-      setCurrentTarefa(semMarca);
+      // D-PROD-387: soma ao que a tela já tem (sem internet, a cópia pode não ter a tarefa e a volta vir só com o mudado)
+      setCurrentTarefa((antes) => ({ ...antes, ...semMarca }));
       window.dispatchEvent(new CustomEvent("atualizar-mapa"));
-      toast.success("Tarefa atualizada.");
+      toast.success(updated?._isOffline ? "Alteração salva no aparelho — vai ao servidor quando a internet voltar." : "Tarefa atualizada.");
       const avisoFotos = avisoDeFotosQueNaoCouberam(fotosPerdidas ?? 0);
       if (avisoFotos) toast.warning(avisoFotos);
       setShowEdit(false);
@@ -398,13 +414,18 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
       queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
       queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
-      queryClient.invalidateQueries({ queryKey: ["historico-tarefa-detalhe", updated.id] });
-      setCurrentTarefa(updated);
+      atualizarHistorico(updated?.id ?? currentTarefa.id, empresaId);
+      // D-PROD-387: o "Registro" manda só o evento; sem internet a volta pode vir só com ele (a tarefa ficava em branco)
+      setCurrentTarefa((antes) => ({ ...antes, ...(updated ?? {}) }));
       window.dispatchEvent(new CustomEvent("atualizar-mapa"));
-      toast.success("Evento registrado.");
+      toast.success(updated?._isOffline ? "Evento salvo no aparelho — vai ao servidor quando a internet voltar." : "Evento registrado.");
       setShowEvento(false);
       setEventoDescricao("");
-      onSaved?.(updated);
+      onSaved?.({ ...currentTarefa, ...(updated ?? {}) });
+    },
+    // D-PROD-387: antes a falha não dizia nada (o botão só parava de girar)
+    onError: (err) => {
+      toast.error(`Não foi possível registrar o evento: ${getApiErrorMessage(err, "Tente novamente")}`);
     }
   });
 
@@ -441,6 +462,8 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     setExcluindo(true);
     try {
       await excluirTarefa(currentTarefa.id);
+      // D-PROD-387: as fotos dela guardadas no celular saem junto (ficavam presas tentando subir)
+      await excluirFotosGuardadasDaTarefa(currentTarefa.id);
       queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
       queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
       queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });

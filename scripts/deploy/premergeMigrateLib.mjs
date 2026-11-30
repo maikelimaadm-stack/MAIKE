@@ -247,6 +247,12 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   '20261127200000_estoque_unidade_cadastro': 'f9719220fd738d6a522fa0c0967c77dcde0dd6fa498d9ef31744b2387878a77f',
   // D-PROD-383: o domínio das atividades sai (CONTRACT: 16 DROP TABLE e o vínculo em AbastecimentoBem).
   '20261128100000_remover_atividades': 'ea08ab3db62c39d402cbfe53ddd6524dff22c0036bf7d3dd2b2c4eba45736139',
+  // MAIKE-TAREFAS-PADRAO-CAMPO (D-PROD-392, fatia 2): EXPAND — as tarefas no padrão de campo: 3 tabelas novas com RLS
+  // (TarefaResponsavel, ComentarioTarefa e AnexoTarefa, FK composta para a tarefa, CASCADE) e 5 colunas anuláveis sem
+  // DEFAULT em tabelas antigas (LancamentoTarefa.hora_prevista, trabalhado_segundos e em_andamento_desde;
+  // HistoricoLancamentoTarefa.autor_id e autor_nome). Sem DROP, sem ALTER COLUMN, sem DML; a cópia dos responsáveis
+  // antigos é o script de dados scripts/ops/tarefas-responsaveis-dados.mjs.
+  '20261130200000_tarefas_padrao_campo': '4c4b47208b9e37ad728c12f55c1f46170cce09b4714dfdb15a66a28628c196fd',
   // Rebanho por pasto × categoria, etapa 2: EXPAND — a tabela nova CADANIMAISLINHA (linhas da entrada de animais) e 8
   // colunas anuláveis da compra em Lote.
   '20261201100000_entrada_animais_linhas': '0b15862d085c60833bdbea25b71fe524db72382e836892914a1ec49922e87f39',
@@ -255,6 +261,8 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
 export const DO_RLS_APROVADOS = Object.freeze([
   // Rebanho por pasto × categoria, etapa 2: RLS/REVOKE da tabela nova CADANIMAISLINHA (mesmo corpo, lista nova).
   'fcecc490998d652a803fd6ceb0fd9d4bc2782a8a40ef9c02c36f54ef2f80b54d',
+  // MAIKE-TAREFAS-PADRAO-CAMPO (D-PROD-392): RLS/REVOKE das 3 tabelas novas das tarefas (mesmo corpo, lista nova).
+  '5b97dc7ca6130629045022fa63afdcaea3a49152fbbd8b64885370ce9306246c',
   // MAIKE-DIARIO-MAQUINA (D-PROD-323): RLS/REVOKE das 3 tabelas novas da mistura (mesmo corpo, lista nova).
   'aad031e709582b5873e4a1bf3e8c6461f5d22aa1d74f2f2a5fef8a83d8514b02',
   'b38a85816a49d2b3335e6a1bfa1098ed86ac38cc6d7e0b0bd1db979e97f770fd',

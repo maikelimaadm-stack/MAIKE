@@ -118,6 +118,8 @@ export const lancamentoTarefaPort = createOfflineEntityAdapter({
   enabled: offlineStorageDisponivel(),
   tenantScoped: true,
   idDoAparelho: true,
+  // D-PROD-387: cada evento do histórico feito sem internet vira o seu registro no servidor
+  campoDoEvento: 'historico_evento',
 });
 
 // D-PROD-294: leituras que as telas deste módulo fazem ao abrir — baixadas antes

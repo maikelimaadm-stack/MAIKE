@@ -299,6 +299,13 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     http: 409,
     meaning: 'já existe tipo de tarefa com este nome no grupo',
   },
+  // D-PROD-392 — tarefas no padrão de campo (ações, responsáveis, comentários e anexos).
+  TAREFA_TRANSICAO_INVALIDA: { http: 409, meaning: 'a ação não vale no estado atual da tarefa (ex.: pausar uma tarefa pendente); details.estado_atual e details.acao; nada foi gravado' },
+  TAREFA_SEM_PERMISSAO: { http: 403, meaning: 'só quem gerencia as tarefas ou um dos responsáveis da tarefa pode agir, comentar ou anexar nela (e só o autor ou quem gerencia exclui um anexo)' },
+  TAREFA_COM_EXECUCAO: { http: 409, meaning: 'a tarefa já foi iniciada, pausada, concluída, reaberta ou cancelada: não se exclui de vez; cancele no lugar' },
+  TAREFA_ANEXO_LIMITE: { http: 400, meaning: 'anexo acima do limite: áudio até 180 s e 2 MB, até 10 anexos por tarefa (fora as fotos) e 3 por comentário; nada foi gravado' },
+  TAREFA_MOTIVO_OBRIGATORIO: { http: 400, meaning: 'reabrir e cancelar a tarefa exigem o motivo' },
+  TAREFA_OBSERVACAO_OBRIGATORIA: { http: 400, meaning: 'concluir a tarefa exige a observação do que foi feito' },
   // D-PROD-182 — Tipo de Atividade.
   TIPO_ATIVIDADE_NOT_FOUND: {
     http: 404,
