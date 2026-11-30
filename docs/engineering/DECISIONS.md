@@ -11442,4 +11442,23 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - `estoqueTela.test.jsx` (abas).
 - **Fora:** relatórios por depósito com lotes, estoque mínimo e folha de contagem. Esses foram mostrados como modelos e ficam para quando o proprietário pedir.
 
-<!-- Próxima decisão: D-PROD-387 -->
+## D-PROD-388 — Estoque: relatório impresso pelo "Imprimir" do Saldo, com categoria principal e subcategoria; cartão do Saldo
+
+**Data:** 2026-11-30 · **Origem:** o proprietário, depois de ver os modelos: "inclua esse relatório C [...] não preciso que crie agora uma aba de relatório, você pode colocar lá na impressão do saldo, no botão de mais opções tem lá imprimir, ele vai imprimir de acordo com o filtro da tabela, e meu card você vai ajustar para ficar com as informações do cartão 3" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-388 (a D-PROD-387 está reservada pela PR #478). O marcador passa a D-PROD-389.
+
+- **Sai a aba "Relatório"** (D-PROD-386). O relatório "Estoque atual" passa a ser impresso pelo **"Imprimir" de Mais opções da aba Saldo**, com os **filtros da tabela**: depósito, "com saldo / com e sem saldo" e a busca aplicada. Os filtros usados aparecem numa linha do cabeçalho da folha.
+- **Folha (o "Relatório C" aprovado), em desenho mais delicado** (letras menores, pesos leves, linhas finas e claras):
+  - o cabeçalho da empresa aprovado na D-PROD-386;
+  - cada **categoria principal** como uma seção, com a quantidade de produtos e o subtotal;
+  - a **Subcategoria** na frente do produto, seguida de Cód., Produto, Un., Saldo, Custo médio (R$) e Valor (R$);
+  - o quadro **"Resumo por categoria"** (produtos, valor e % do total) e o total geral.
+- **Categoria principal e subcategoria** saem do cadastro de Categorias, sem campo novo: se a categoria do produto tem "categoria pai", ela é a subcategoria e o pai é a principal; sem pai, ela é a principal e a subcategoria fica vazia.
+- **Servidor:** `GET /estoque/relatorio/estoque-atual` ganha `local_estoque_id`, `q` e `somente_com_saldo` (os mesmos do Saldo) e devolve `filtros` e `subcategoria`. Produto sem saldo sai sem custo médio.
+- **Impressão:** a folha é montada direto no `body` só enquanto a impressão está aberta; no papel, só ela aparece (A4 retrato).
+- **Cartão do Saldo:** passa a mostrar quantidade (em verde), custo médio, valor e depósito, as informações do "Cartão 3". A lista continua uma linha por produto em cada depósito.
+- **Sai:** os botões "Salvar PDF" e "Excel" da aba removida. O PDF sai pela impressão ("Salvar como PDF") e a planilha pelo "Exportar" que o Saldo já tem.
+- **Testes:** `estoqueRelatorioAtual.test.mjs` (PG, 5), `estoqueRelatorio.test.jsx` (7), `estoqueTela.test.jsx`.
+
+<!-- Próxima decisão: D-PROD-389 -->

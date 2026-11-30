@@ -1,6 +1,6 @@
 /**
- * D-PROD-386 — regras puras do relatório "Estoque atual": números no padrão brasileiro, o cabeçalho da empresa e as
- * linhas da planilha (Excel). Os números chegam do servidor como texto decimal com ponto ("1234.5000").
+ * D-PROD-386/388 — regras puras do relatório "Estoque atual": números no padrão brasileiro, o cabeçalho da empresa,
+ * a porcentagem do resumo e o texto dos filtros. Os números chegam do servidor como texto decimal com ponto ("1234.5000").
  */
 
 /** @param {unknown} texto */
@@ -56,40 +56,20 @@ export const cabecalhoDaEmpresa = (empresa) => {
   return { titulo, fazenda, endereco };
 };
 
-/** Colunas da planilha (Excel). */
-export const COLUNAS_PLANILHA = Object.freeze([
-  { id: 'categoria', label: 'Categoria' },
-  { id: 'codigo', label: 'Código' },
-  { id: 'produto', label: 'Produto' },
-  { id: 'unidade', label: 'Un.' },
-  { id: 'saldo', label: 'Saldo' },
-  { id: 'custo_medio', label: 'Custo médio (R$)' },
-  { id: 'valor', label: 'Valor (R$)' },
-]);
+/** Parte do total em porcentagem, com uma casa ("48,6%"); total zero → "0,0%". @param {unknown} valor @param {unknown} total */
+export const formatarPercentual = (valor, total) => {
+  const t = numero(total);
+  const p = t > 0 ? (numero(valor) / t) * 100 : 0;
+  return `${p.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+};
 
 /**
- * Linhas da planilha: cada produto, depois o subtotal da categoria, e o total geral no fim. Os números no padrão
- * brasileiro (vírgula decimal), que o Excel em português lê como número.
- * @param {{ categorias: any[], total: any }} relatorio
+ * Linha "Filtros" da folha (só o que foi filtrado na tabela): depósito, busca e "com e sem saldo". Sem filtro, vazio.
+ * @param {{ deposito?: string|null, busca?: string|null, somente_com_saldo?: boolean } | null | undefined} filtros
  */
-export const linhasDaPlanilha = (relatorio) => {
-  /** @type {Record<string, string>[]} */
-  const linhas = [];
-  for (const g of relatorio?.categorias ?? []) {
-    for (const i of g.itens ?? []) {
-      linhas.push({
-        categoria: g.categoria,
-        codigo: String(i.codigo ?? ''),
-        produto: String(i.nome ?? ''),
-        unidade: String(i.unidade ?? ''),
-        saldo: formatarSaldo(i.saldo),
-        custo_medio: formatarValor(i.custo_medio),
-        valor: formatarValor(i.valor),
-      });
-    }
-    linhas.push({ categoria: g.categoria, codigo: '', produto: `Subtotal ${g.categoria}`, unidade: '', saldo: '', custo_medio: '', valor: formatarValor(g.valor) });
-  }
-  const t = relatorio?.total ?? {};
-  linhas.push({ categoria: '', codigo: '', produto: `Total geral (${textoProdutos(Number(t.produtos) || 0)})`, unidade: '', saldo: '', custo_medio: '', valor: formatarValor(t.valor) });
-  return linhas;
-};
+export const textoDosFiltros = (filtros) =>
+  [
+    filtros?.deposito ? `Depósito: ${filtros.deposito}` : '',
+    filtros?.busca ? `Busca: ${filtros.busca}` : '',
+    filtros?.somente_com_saldo === false ? 'Com e sem saldo' : '',
+  ].filter(Boolean).join(' · ');
