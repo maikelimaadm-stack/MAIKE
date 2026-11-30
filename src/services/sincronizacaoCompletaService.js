@@ -9,7 +9,7 @@
  * envio 0–25 %, mapa 25–55 %, cadastros 55–80 %, telas 80–100 %. Uma de cada vez: quem pede durante uma recebe a
  * mesma (e acompanha o progresso dela).
  *
- * D-PROD-380 (como o AgriWebb): a sincronização automática (abrir, voltar a internet, relógio) é LEVE e SEM CARTÃO —
+ * D-PROD-380: a sincronização automática (abrir, voltar a internet, relógio) é LEVE e SEM CARTÃO —
  * envia e baixa só o que mudou (`baixarSoOQueMudou`). A baixa completa fica para a primeira vez, o formato velho, o
  * "Sincronizar agora" e, por baixo e sem cartão, quando a última completa passou de `BAIXAR_TUDO_APOS_MS`. O cartão do
  * meio da tela (`visivel`) só aparece quando a pessoa pede ("Sincronizar agora").

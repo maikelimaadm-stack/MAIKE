@@ -10,7 +10,7 @@ O proprietário mostrou três referências que nunca cobraram:
 
 | Onde | Como desenha o mapa | O que o Google conta |
 |---|---|---|
-| APK do AgriWebb (analisado aqui) | Google Maps **nativo** do Android (`com.google.android.gms.maps`) | nada: o mapa nativo de Android e iOS não é cobrado, e o SDK guarda as imagens já vistas |
+| APK do app de referência (analisado aqui) | Google Maps **nativo** do Android (`com.google.android.gms.maps`) | nada: o mapa nativo de Android e iOS não é cobrado, e o SDK guarda as imagens já vistas |
 | MAKGESTAO antigo (`maikelimaadm-stack/makgestao`, `src/pages/MapaGeral.jsx`) | Google Maps do navegador: `maps.googleapis.com/maps/api/js` + `new google.maps.Map(…, { mapTypeId: 'satellite' })` | **aberturas de mapa** (faixa grátis de cerca de 10 mil por mês); arrastar e dar zoom não contam |
 | Outro sistema (captura do proprietário: "Atalhos do teclado · Imagens ©2026 Airbus, CNES / Airbus, Maxar Technologies · Termos") | o mesmo Maps JavaScript API | aberturas de mapa |
 

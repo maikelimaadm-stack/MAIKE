@@ -98,6 +98,21 @@ describe('D-PROD-386 — relatório do estoque atual', () => {
     assert.ok(!r.body.includes(x.c));
   });
 
+  test('D-PROD-394 — o Saldo traz a categoria principal e a subcategoria de cada linha (cartões agrupados)', async () => {
+    const x = await cenario();
+    const pai = await prisma().categoria.create({ data: { cliente_id: x.c, numero_categoria: '1', nome: 'Nutrição animal' } });
+    await prisma().categoria.create({ data: { cliente_id: x.c, numero_categoria: '2', nome: 'Suplementos minerais', categoria_pai_id: pai.id } });
+    const r = await get(`/estoque/saldo${qs({ empresa_id: x.e.id })}`, x.token);
+    assert.equal(r.statusCode, 200, r.body);
+    assert.deepEqual(r.json().items.map((i) => [i.produto_nome, i.categoria, i.subcategoria]), [
+      ['Diesel S10', 'Combustíveis', null],
+      ['Diesel S10', 'Combustíveis', null],
+      ['LI 700', 'Sem categoria', null],
+      ['Sal mineral', 'Nutrição animal', 'Suplementos minerais'],
+      ['Ureia', 'Nutrição animal', 'Suplementos minerais'],
+    ]);
+  });
+
   test('D-PROD-388 — filtros da aba Saldo: depósito, busca e "com e sem saldo"', async () => {
     const x = await cenario();
     const rel = async (extra) => (await get(`${URL_RELATORIO}${qs({ empresa_id: x.e.id, ...extra })}`, x.token)).json();

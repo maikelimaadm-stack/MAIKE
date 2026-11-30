@@ -1,5 +1,5 @@
 /**
- * D-PROD-364 — a régua (medir no mapa sem gravar nada), como no AgriWebb:
+ * D-PROD-364 — a régua (medir no mapa sem gravar nada):
  *  - o editor em `soMedir` mede distância ou área, troca entre as duas e não tem Salvar/Terminar nem formulário;
  *  - a área mostra o perímetro já aberta; fechar a régua nunca pergunta (não há nada a perder).
  * O botão "Medir no mapa" do Mapa Geral está em mapaFocoBarraV12.test.jsx (BARRA-10).

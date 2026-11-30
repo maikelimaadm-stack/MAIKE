@@ -4,15 +4,15 @@
 
 ## O que o proprietário pediu
 
-Depois do APK 1.0.9, ele pediu: "arrume e melhore a questão dos nomes e pontos" e "pesquise como o AgriWebb faz".
+Depois do APK 1.0.9, ele pediu: "arrume e melhore a questão dos nomes e pontos" e "pesquise faz".
 
 Aprovou a proposta com uma condição e uma abertura: "a proporção de zoom dos ícones deixe a mesma; se puder ficar melhor que os deles, eu aceito".
 
 ## Pesquisa
 
-Usei só fontes públicas (central de ajuda, loja, páginas do AgriWebb). Nenhum app foi desmontado.
+Usei só fontes públicas (central de ajuda, loja, páginas do app de referência). Nenhum app foi desmontado.
 
-- O AgriWebb usa o mapa do Google como base do satélite.
+- O app de referência usa o mapa do Google como base do satélite.
 - Pelo que as fontes mostram, o detalhe do pasto (nome, área total e área pastejável) fica no resumo que abre ao tocar no pasto. Elas não dizem se o mapa mostra rótulos.
 - Também têm um modo "Contorno", só com as bordas.
 - Não é público como desenham os rótulos.

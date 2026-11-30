@@ -258,7 +258,7 @@ export const definirSessaoDaFila = (nova) => {
 };
 
 /**
- * O registro é desta sessão? D-PROD-350: o dono é a CONTA da fazenda (cliente), não a pessoa — como no AgriWebb.
+ * O registro é desta sessão? D-PROD-350: o dono é a CONTA da fazenda (cliente), não a pessoa.
  * O que um peão lançou sem internet sobe mesmo que outra pessoa da mesma conta entre no celular (antes esperava a
  * mesma pessoa voltar, e podia nunca subir). Registro de outra conta continua nunca indo com esta sessão. A pessoa
  * que lançou continua gravada no item (`usuario_id`).

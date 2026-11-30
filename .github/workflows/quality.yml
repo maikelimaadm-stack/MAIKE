@@ -111,6 +111,10 @@ jobs:
       - name: gate:no-secrets
         run: npm run gate:no-secrets
 
+      # R13 (D-PROD-393): nenhum nome de outro aplicativo; documentação é onde ele mais entra.
+      - name: gate:sem-referencias-externas
+        run: npm run gate:sem-referencias-externas
+
       # Lê docs/engineering/DEPLOY-MIGRATION-01-PRODUCTION-MIGRATION-BARRIER-REPORT.md.
       - name: gate:deploy-migrations
         run: npm run gate:deploy-migrations

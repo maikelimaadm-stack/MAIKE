@@ -297,7 +297,7 @@ describe('D-PROD-295 — operação ainda em processamento no servidor', () => {
 });
 
 describe('D-PROD-295 — dono da fila', () => {
-  // D-PROD-350: o dono é a conta da fazenda, não a pessoa (como no AgriWebb). Antes o registro de outra pessoa da
+  // D-PROD-350: o dono é a conta da fazenda, não a pessoa. Antes o registro de outra pessoa da
   // mesma conta esperava ela voltar a entrar, e podia nunca subir.
   it('MS-15 registro de outra pessoa da mesma conta sobe com esta sessão; de outra conta, nunca', async () => {
     const s = servidorFalso();

@@ -4,7 +4,7 @@
 
 ## Objetivo da missão
 
-Deixar abrir, arrastar e dar zoom no Mapa Geral tão leves quanto no app do AgriWebb, sem trocar o MapLibre e sem mudar o visual aprovado. Plano em etapas: (0) medir, (1) nomes sem travar o zoom, (2) pontos desenhados pelo mapa, (3) lotes desenhados pelo mapa, com arrastar, (4) medir de novo.
+Deixar abrir, arrastar e dar zoom no Mapa Geral tão leves quanto no app de referência, sem trocar o MapLibre e sem mudar o visual aprovado. Plano em etapas: (0) medir, (1) nomes sem travar o zoom, (2) pontos desenhados pelo mapa, (3) lotes desenhados pelo mapa, com arrastar, (4) medir de novo.
 
 ## Como medir
 
