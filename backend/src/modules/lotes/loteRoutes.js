@@ -82,6 +82,36 @@ const LINHA_DA_ENTRADA = {
   },
 };
 
+/**
+ * Etapa 2: pagamento da compra (opcional). Com a empresa no financeiro do MAIKE, vira a conta a pagar na Central
+ * de Lançamentos, na transação da entrada; sem ela, a entrada só guarda o custo. O serviço confere de novo.
+ */
+const PAGAMENTO_DA_ENTRADA = {
+  type: ['object', 'null'],
+  required: ['forma'],
+  additionalProperties: false,
+  properties: {
+    forma: { type: 'string', enum: ['a_vista', 'a_prazo'] },
+    natureza_id: { type: ['string', 'null'], maxLength: 64 },
+    centro_custo_id: { type: ['string', 'null'], maxLength: 64 },
+    centro_resultado_id: { type: ['string', 'null'], maxLength: 64 },
+    vencimentos: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 120,
+      items: {
+        type: 'object',
+        required: ['data', 'valor'],
+        additionalProperties: false,
+        properties: {
+          data: { type: 'string', minLength: 10, maxLength: 10 },
+          valor: { type: 'number', exclusiveMinimum: 0, maximum: 99999999.99 },
+        },
+      },
+    },
+  },
+};
+
 const CAMPOS_ATUALIZACAO = Object.freeze(
   Object.fromEntries(
     Object.entries(CAMPOS_CRIACAO).filter(([campo]) => campo !== 'empresa_id' && campo !== 'area_entrada_id')
@@ -96,7 +126,12 @@ const CRIAR_SCHEMA = {
     required: ['empresa_id', 'motivo_entrada'],
     additionalProperties: false,
     // D-PROD-308: `id` opcional, gerado no aparelho (UUID); repetir a criação devolve o mesmo lote.
-    properties: { ...CAMPOS_CRIACAO, id: SCHEMA_ID_DO_APARELHO, linhas: { type: 'array', minItems: 1, maxItems: 30, items: LINHA_DA_ENTRADA } },
+    properties: {
+      ...CAMPOS_CRIACAO,
+      id: SCHEMA_ID_DO_APARELHO,
+      linhas: { type: 'array', minItems: 1, maxItems: 30, items: LINHA_DA_ENTRADA },
+      pagamento: PAGAMENTO_DA_ENTRADA,
+    },
   },
 };
 

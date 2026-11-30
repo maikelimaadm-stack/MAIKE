@@ -12,7 +12,7 @@ import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementa
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
 import { AppError, loteNotFound, loteDeleteBlocked, loteUpdateBlocked, setorNotFound, areaNotFound } from '../../shared/errors/AppError.js';
-import { avaliarExclusaoLote, TIPO_BLOQUEADO, TIPO_FISICA, TIPO_JA_EXCLUIDO, TIPO_LOGICA } from './loteExclusaoService.js';
+import { avaliarExclusaoLote, MOTIVO_CONTA_A_PAGAR, TIPO_BLOQUEADO, TIPO_FISICA, TIPO_JA_EXCLUIDO, TIPO_LOGICA } from './loteExclusaoService.js';
 import { origemDerivadaDeManejo, recusarLoteFabricadoPorManejo } from './loteOrigem.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { ativacaoDaEmpresa, cancelarEntradaParaExclusao, registrarEntradaSeAtivo, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
@@ -20,6 +20,7 @@ import { buscarSetor } from '../setores/setorRepository.js';
 import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO } from './compraDaEntrada.js';
 import { buscarArea } from '../areas/areaPastagemRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
+import { pagamentoDoCorpo, gerarContaAPagarDaEntrada } from './contaAPagarDaEntrada.js';
 import {
   listarLotes,
   buscarLote,
@@ -420,6 +421,15 @@ const conferirCompra = (campos, linhas) => {
   return { valor_total_compra: contas.preco_total, valor_por_cabeca: contas.preco_por_cabeca };
 };
 
+/** Etapa 2: com conta a pagar, a transação da entrada tem o fôlego da confirmação da Central (TX_EFEITO). */
+const TX_COM_CONTA_A_PAGAR = Object.freeze({ maxWait: 10000, timeout: 30000 });
+
+/** Nome do fornecedor cadastrado (para o rótulo/descrição quando o corpo não trouxe `fornecedor_nome`). */
+const nomeDoFornecedor = async (tx, clienteId, fornecedorId) =>
+  fornecedorId
+    ? (await tx.fornecedor.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: String(fornecedorId) } }, select: { nome: true } }))?.nome ?? null
+    : null;
+
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -431,11 +441,14 @@ export const criar = async (contexto, entrada) => {
     throw recusaEntrada('ENTRADA_SEM_LINHAS', 'informe ao menos uma categoria com cabeças');
   }
   Object.assign(campos, conferirCompra(campos, linhas));
+  // Etapa 2: pagamento da compra (opcional) conferido antes da transação; a conta a pagar nasce nela.
+  const pagamento = pagamentoDoCorpo(entrada?.pagamento, campos, linhas);
   // PR174-R4: cadastro só de ENTRADAS — origem de manejo (lote derivado) não é cadastrável.
   if (origemDerivadaDeManejo(campos.origem)) recusarLoteFabricadoPorManejo({ origem: campos.origem });
 
   // D-PROD-308: id gerado no aparelho — repetir a criação devolve o mesmo lote (sem segunda
-  // entrada no rebanho nem segunda numeração).
+  // entrada no rebanho nem segunda numeração). Etapa 2: nem segunda conta a pagar — a repetição devolve o lote
+  // existente antes de qualquer escrita, e a corrida perde na unique do id, desfazendo a transação inteira.
   const { registro } = await criarComIdDoAparelho({
     id: idDoAparelhoDe(entrada?.id),
     clienteId: auth.clienteId,
@@ -448,7 +461,7 @@ export const criar = async (contexto, entrada) => {
         ? { cliente_id: auth.clienteId, excluido: true, registro: null }
         : null;
     },
-    criar: (id) => criarNaTransacao(contexto, auth, prisma, campos, id, linhas),
+    criar: (id) => criarNaTransacao(contexto, auth, prisma, campos, id, linhas, pagamento),
   });
   return registro;
 };
@@ -460,8 +473,9 @@ export const criar = async (contexto, entrada) => {
  * @param {Record<string, unknown>} campos
  * @param {string|null} idDoAparelho
  * @param {Array<Record<string, any>>} [linhas] etapa 2: as linhas por categoria (vazio = entrada no formato antigo)
+ * @param {ReturnType<typeof pagamentoDoCorpo>} [pagamento] etapa 2: o pagamento da compra (conta a pagar, se a empresa usa o financeiro)
  */
-const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, linhas = []) => {
+const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, linhas = [], pagamento = null) => {
   const criado = await prisma.$transaction(async (tx) => {
     const empresaId = String(campos.empresa_id);
     // Etapa 2: várias categorias numa entrada só no rebanho por lançamentos (cada linha vira um grupo no pasto).
@@ -491,6 +505,18 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
     const areaAtual = await resolverArea(tx, auth.clienteId, areaAtualIdRaw);
     // B4/R2 (D-PROD-146): vínculo novo só com fornecedor ativo, da empresa, com papel fornecedor.
     if (campos.fornecedor_id) await exigirFornecedorAssociavel(tx, auth.clienteId, empresaId, String(campos.fornecedor_id));
+
+    // Etapa 2: a conta a pagar da compra, pelos núcleos da Central de Lançamentos, nesta mesma transação
+    // (empresa sem perfil financeiro → null: a entrada só guarda o custo).
+    const operacaoFinanceiraId = pagamento
+      ? await gerarContaAPagarDaEntrada(tx, contexto, {
+        clienteId: auth.clienteId,
+        empresaId,
+        fornecedorId: campos.fornecedor_id ? String(campos.fornecedor_id) : null,
+        descricao: rotuloDaEntrada({ ...campos, fornecedor_nome: campos.fornecedor_nome || (await nomeDoFornecedor(tx, auth.clienteId, campos.fornecedor_id)) }),
+        pagamento,
+      })
+      : null;
 
     const numero = await reservarNumero(tx, {
       clienteId: auth.clienteId,
@@ -552,6 +578,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       valor_comissao: campos.valor_comissao ?? null,
       valor_outras_despesas: campos.valor_outras_despesas ?? null,
       divisor_arroba: campos.divisor_arroba ?? null,
+      operacao_financeira_id: operacaoFinanceiraId,
       motivo_ajuste: campos.motivo_ajuste ?? null,
       motivo_outros: campos.motivo_outros ?? null,
       observacoes: campos.observacoes ?? null,
@@ -578,7 +605,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
     await registrarEntradaSeAtivo(tx, contexto, comLinhas);
 
     return publico;
-  });
+  }, pagamento ? TX_COM_CONTA_A_PAGAR : undefined);
 
   return criado;
 };
@@ -794,6 +821,11 @@ export const excluir = async (contexto, id) => {
 
     const avaliacao = await avaliarExclusaoLote(tx, auth.clienteId, anterior);
     if (avaliacao.tipo === TIPO_JA_EXCLUIDO) return { tipo: TIPO_JA_EXCLUIDO };
+    if (avaliacao.tipo === TIPO_BLOQUEADO && avaliacao.motivo === MOTIVO_CONTA_A_PAGAR) {
+      throw new AppError('ENTRADA_COM_CONTA_A_PAGAR', 'esta entrada tem conta a pagar na Central de Lançamentos; cancele ou exclua o lançamento lá antes de excluir a entrada', {
+        details: { id, motivo: avaliacao.motivo, ...avaliacao.detalhes },
+      });
+    }
     if (avaliacao.tipo === TIPO_BLOQUEADO) {
       // `vinculo` mantém os nomes do contrato anterior; `motivo` é o código novo, mais preciso.
       throw loteDeleteBlocked(VINCULO_DO_CONTRATO_ANTERIOR[avaliacao.motivo] ?? avaliacao.motivo, {
