@@ -101,19 +101,7 @@ const abrirDesenhoDePonto = async () => {
 };
 
 describe('D-PROD-361 — "+" com pasto, ponto e linha', () => {
-  it('MC-01: o "+" abre a escolha e cada opção pede o seu tipo', async () => {
-    const { default: NovoCadastroMapaBotao } = await import('@/components/mapa/NovoCadastroMapaBotao.jsx');
-    const onEscolher = vi.fn();
-    render(<NovoCadastroMapaBotao onEscolher={onEscolher} />);
-    expect(screen.queryByRole('menu')).toBeNull();
-    for (const [nome, tipo] of [['Novo pasto', 'area'], ['Novo ponto', 'ponto'], ['Nova linha', 'linha']]) {
-      fireEvent.click(screen.getByRole('button', { name: 'Novo cadastro no mapa' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: nome }));
-      expect(onEscolher).toHaveBeenLastCalledWith(tipo);
-      expect(screen.queryByRole('menu'), 'a escolha fecha depois do toque').toBeNull();
-    }
-  });
-
+  // MC-01 saiu (D-PROD-385): o "+" do Mapa Geral abre o editor no próprio mapa (editorNoMapaD385, mapaFocoBarraV12 BARRA-9).
   it('MC-02: /mapacadastro?novo=area abre o editor de pasto e limpa o endereço', async () => {
     const { default: MapaCadastro } = await import('@/pages/MapaCadastro.jsx');
     await act(async () => {

@@ -42,7 +42,7 @@ Há três fontes. Não existe um único arquivo com todas as imagens.
 | Depósito com nível | `src/assets/icones/deposito-sal.js` |
 | Manejos: pesar, nascimento, saída, morte, juntar/mover lotes, mudar categoria e históricos | `src/components/mapa/IconesManejoEnviados.jsx` (SVGs em componentes React) |
 | Entrada dos ícones de manejo | `src/components/mapa/IconesManejo.jsx` (reexporta os componentes acima) |
-| Ícones de botões: ⚙ (filtros), localização, atualizar etc. | Imports de `lucide-react` em `MapaControlesMobile.jsx` e nos componentes que desenham os botões |
+| Ícones de botões: ⚙ (filtros), localização, centralizar em mim, mover etc. (sem Atualizar desde a D-PROD-385) | Imports de `lucide-react` em `MapaControlesMobile.jsx` e nos componentes que desenham os botões |
 
 Nos SVGs de manejo, `path d` muda a forma; `strokeWidth` muda a grossura; `style.color`, `color` e `currentColor` definem a cor. Vários usam `#5ACBE9`. O tamanho visual também pode ser limitado pela classe `.mk-al__img` em `src/styles/lancamento-lote.css`, pelas regras de `src/styles/mk-mapa-superficie.css` e pelo botão que contém o ícone.
 

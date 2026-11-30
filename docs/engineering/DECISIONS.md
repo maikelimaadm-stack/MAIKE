@@ -8749,7 +8749,7 @@ Não dependem do alvo (traduzem pelo comando que falhou, e assim continuam): `us
 8. **Escondido** (nada apagado): Grupo e as 8 chaves saem da Nova atividade, do cabeçalho da atividade, da lista (coluna Grupo) e do cadastro. A **Nova atividade** existente continua funcionando; o caminho principal passa a ser o Registrar serviço.
 
 **Decisão — dados existentes (script PREPARADO, não executado).**
-9. `scripts/ops/tipos-fixos-atividade-dados.mjs` (`npm run ops:tipos-fixos-atividade`): **dry-run por padrão** (lista, tipo a tipo, o que mudaria); gravar exige `--aplicar`, `TIPOS_FIXOS_CONFIRM=sim` e `--backup <arquivo>` (valor anterior de cada linha); transação única; idempotente; `--cliente` limita o alcance. **Não é migration** de propósito (uma migration roda sozinha no deploy). Mapeamento: operação de Aplicação ou Trato cultural com nome de adubação → **Fertilização**; Trato cultural sem nome de adubação → **Aplicação**; Preparo do solo, Plantio, Aplicação, Pastagem, Benfeitoria e Outros ficam; **Colheita, Manejo animal e sem categoria → Outros**; as chaves vão ao padrão do item 5. Não toca em grupo, centros, unidade, coeficiente, nome, ativo, atividades nem lançamentos.
+9. `tipos-fixos-atividade-dados.mjs` (removido na D-PROD-383) (`npm run ops:tipos-fixos-atividade`): **dry-run por padrão** (lista, tipo a tipo, o que mudaria); gravar exige `--aplicar`, `TIPOS_FIXOS_CONFIRM=sim` e `--backup <arquivo>` (valor anterior de cada linha); transação única; idempotente; `--cliente` limita o alcance. **Não é migration** de propósito (uma migration roda sozinha no deploy). Mapeamento: operação de Aplicação ou Trato cultural com nome de adubação → **Fertilização**; Trato cultural sem nome de adubação → **Aplicação**; Preparo do solo, Plantio, Aplicação, Pastagem, Benfeitoria e Outros ficam; **Colheita, Manejo animal e sem categoria → Outros**; as chaves vão ao padrão do item 5. Não toca em grupo, centros, unidade, coeficiente, nome, ativo, atividades nem lançamentos.
 10. **Risco:** (a) a lista precisa ser **conferida pelo proprietário antes** (o nome decide Fertilização × Aplicação; o resto cai em Outros); (b) desligar `exige_maquina/safra/producao` em operação que as exigia muda a regra de quem registrar por ela (efeito desejado, mas é mudança de regra); (c) operação em **Outros** por falta de categoria vai a um tipo genérico até alguém reclassificar na tela.
 
 **Fora de escopo (fases seguintes):** várias linhas por seção (fase 2), várias áreas por registro (fase 3), planejar antes de fazer, operação sem área, remover a tela "Nova atividade", apagar colunas (precisa de GO), colheita com produção, nutrição/suplementação/cocho.
@@ -11015,4 +11015,391 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Migration:** nenhuma. **Constituição:** sem mudança.
 - **Testes:** `tests/smoke/produtoUnidadesConversao.test.jsx` com o nome novo da aba; os testes do cadastro de produtos passam (7 arquivos, 49 testes); capturas em 1280 e 390 px sem rolagem lateral.
 
-<!-- Próxima decisão: D-PROD-369 -->
+## D-PROD-369 — Mapa do Google no Mapa Geral, etapa 2: lotes, cochos, pontos e tarefas no site
+
+**Data:** 2026-11-27 · **Origem:** com a etapa 1 no ar e a Map Tiles API desligada pelo proprietário, o satélite do site só vem pelo mapa do Google, e ele mostrava só as áreas ("no meu mapa do google abriu assim porém não mostrou lotes etc essas coisas") · **Relatório:** [`MAPA-GOOGLE-ETAPA2-D369-REPORT.md`](./MAPA-GOOGLE-ETAPA2-D369-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum (o site e a atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-369: a D-PROD-368 foi da PR #456 e a D-PROD-370 da PR #458; a PR #457, que tinha reservado a 369, foi fechada sem merge (regra A5). O marcador fica D-PROD-371.
+
+- **Problema:**
+  - A versão web do plugin (D-PROD-366) não dá acesso ao mapa do Google e só põe marcador com a ponta embaixo, sem deslocamento em px nem ordem por marcador.
+  - Os marcadores do Mapa Geral são centrados (cochos, pontos, tarefas) ou deslocados em px (o lote acima do centro do pasto, o identificador ao lado), numa ordem fixa.
+- **Decisão:**
+  - **Site:** o mapa do Google passa a ser a Maps JavaScript API direto, pelo carregador canônico do produto (`loadGoogleMaps`), em `src/lib/mapaNativo/mapaGoogleWeb.js`. O objeto tem os nomes de método do `GoogleMap` do plugin, então o `MapaGoogleNativo` segue um só. O app continua no mapa nativo do plugin.
+  - **Marcadores:** uma camada `OverlayView` com uma imagem por marcador, reposicionada a cada quadro: o centro da imagem no ponto mais o deslocamento do MapLibre, e a ordem dos z-index de antes (cocho 500 < ponto 800 < lote 1000 < lote com alerta < identificador < tarefa 2500 < Urgente 3000). O toque no marcador não passa para o mapa nem para a área.
+  - **Os mesmos marcadores:** o que vai em cada um (posição, imagem, título, clique) saiu do `useMapRenderer` para `src/lib/maplibre/itensDoMapaGeral.js`, usado pelo MapLibre e pelo `useMarcadoresGoogle`. A imagem é o mesmo desenho e o mesmo cache; no Google ela vira uma URL `data:` (convertida uma vez por chave).
+  - **Ligação:** o `MapaGeral` chama `syncLotes`, `syncPontos`, `syncPontosSuplementacao` e `syncTarefas` com os mesmos filtros, permissões, focos e cliques. Com o mapa do Google ligado, quem recebe é o `useMarcadoresGoogle`; senão, o MapLibre.
+- **Fica para depois:**
+  - nomes dos pastos (etapa 3);
+  - arrastar lote, piscar o identificador com alerta, linhas, localização, coloração e "Localizar" (etapa 4);
+  - marcadores no mapa nativo do app: o SDK nativo só aceita imagem de arquivo do app ou de endereço `https`, não a imagem desenhada na hora.
+- **Testes:** `mapaGoogleMarcadoresD369.test.jsx` (9, com `google.maps` falso), `mapaGoogleNativoD366.test.jsx` (21; o site agora sem o plugin), `mapaRotulosSemBagunca.test.js` (lê o ponto do lote em `itensDoMapaGeral.js`). Os 1.102 testes do mapa passam.
+
+> **Adendo (2026-11-27, depois do merge):** no teste do proprietário, a roda do mouse em cima de um marcador não dava zoom. A camada usava `OverlayView.preventMapHitsAndGesturesFrom`, que corta também a roda, o arrasto e a pinça. Agora só o clique é do marcador: a roda, o arrasto e a pinça chegam ao mapa, como no MapLibre. Para a área por baixo não abrir junto, o clique no polígono gerado por um gesto que começou num marcador é ignorado (cada gesto novo no mapa diz se começou num marcador; a primeira versão, por tempo, prendia o clique numa área logo depois de arrastar a partir de um ícone). No celular, pelo navegador, a pinça em cima de um ícone dava zoom na página: o ícone ganhou `touch-action: none`. Teste novo em `mapaGoogleMarcadoresD369.test.jsx` (10 testes).
+
+## D-PROD-370 — Cadastro de ponto simples: cocho e depósito sem instruções, avisos nem Observações
+
+**Data:** 2026-11-27 · **Origem:** o proprietário: "no cadastro de novo ponto seja cocho ou depósito precisa ser algo simples e correto… não preciso de instruções de campos, não preciso de alertas… não preciso de campo de observações" · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`PONTO-SIMPLES-D370-REPORT.md`](./PONTO-SIMPLES-D370-REPORT.md)
+
+**Decisão.** O formulário do ponto (`FormularioPonto`) passa a mostrar só o necessário.
+1. **Saíram da tela:**
+   - todos os textos de instrução embaixo dos campos (limite, estoque mínimo, dias de reposição, "Selecione uma ou mais áreas…");
+   - as caixas de aviso: "Área detectada", "Cadastre primeiro um depósito", "um local de estoque será criado", "Local de estoque atual" e "criado também na Gestão de Bebedouros";
+   - o aviso de estoque mínimo ≥ limite;
+   - o campo **Observações**;
+   - no cocho, os campos **Dias de alerta para reposição** e **Alerta sem lançamento**.
+2. **Nada muda no que é gravado nem no que o mapa calcula.**
+   - Os campos que saíram continuam indo com o valor que já tinham: no cocho novo, os padrões de 3 e 10 dias; no cocho editado e nas Observações, o que já estava gravado.
+   - As validações continuam as mesmas. O "Selecione o depósito vinculado ao cocho." explica quando falta depósito, e o próprio campo mostra "Nenhum depósito cadastrado".
+3. **Rótulos mais claros:**
+   - "Ponto de referência" → **Tipo do ponto**;
+   - "Limite operacional do cocho/depósito (kg)" → **Limite do cocho/depósito (kg)**, também nas mensagens;
+   - "Áreas vinculadas" → **Pastos do cocho**;
+   - "Pastos vinculados" → **Pastos do bebedouro**;
+   - "Depósito vinculado" → **Depósito de onde sai o produto**.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-369; a 369 foi reservada pela PR #457 (e 366 e 368 pelas #454 e #456), e esta ficou com D-PROD-370. O marcador passa a D-PROD-371. Conferir antes do merge (regra A5).
+
+## D-PROD-371 — Estoque na unidade do cadastro do produto (UE-1)
+
+> **Numeração:** nasceu D-PROD-369 nesta branch (a SPEC e a emenda foram aprovadas com esse número). Antes do merge, a `main` deu a D-PROD-369 ao mapa do Google, etapa 2 (PR #459), e a D-PROD-370 ao cadastro de ponto simples (PR #458), e passou a indicar `Próxima decisão: D-PROD-371`, que é esta; o marcador passa a D-PROD-372; depois a `main` deu a D-PROD-372 ao mapa do Google no app (#462), e o marcador passa a D-PROD-373. O número não está no `migration.sql` (só no manifesto), então o checksum não muda. A aprovação da emenda (2026-11-27) foi dada com o número D-PROD-369; é a mesma decisão.
+
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário ("a unidade de estoque para a conversão tem que ser a unidade do cadastro principal"; escolha "Estoque na unidade que eu escolher"; "Aprovo a emenda"; cocho e depósito: "Usar a conversão para KG") · **Branch:** `claude/estoque-unidade-cadastro` · **Migration:** `20261127200000_estoque_unidade_cadastro` (CONTRACT condicionado, **não aplicada em produção**) · **SPEC:** [`MAIKE-ESTOQUE-UNIDADE-CADASTRO-SPEC.md`](./MAIKE-ESTOQUE-UNIDADE-CADASTRO-SPEC.md) · **Relatório:** [`MAIKE-ESTOQUE-UNIDADE-CADASTRO-UE1-REPORT.md`](./MAIKE-ESTOQUE-UNIDADE-CADASTRO-UE1-REPORT.md) · **Runbook:** [`MAIKE-ESTOQUE-UNIDADE-CADASTRO-RUNBOOK-RELEASE.md`](./MAIKE-ESTOQUE-UNIDADE-CADASTRO-RUNBOOK-RELEASE.md)
+
+- **Emenda da Constituição** aprovada pelo proprietário (texto em `00-CONSTITUICAO.md` e `07-DO-NOT-DO.md`): a unidade de estoque do produto é a sua Unidade de Medida, uma sigla ativa do cadastro de Unidades. Vale no lugar do "estoque em KG ou L" da D-PROD-162, da D-PROD-184 (M3) e da D-PROD-288.
+- **Decisão (UE-1, esta PR):**
+  1. **Domínio.** A unidade de estoque é KG, L ou uma sigla ATIVA do cadastro de Unidades do próprio tenant (maiúsculas, até 8 caracteres). O tenant vem do `auth_context`. SACO é só legado: o produto que o tem continua com ele (guarda kg), e nenhum produto passa a SACO. Fora disso, 400 `unidade_invalida`.
+  2. **Um campo só.** Na tela, a "Unidade de Medida" é a unidade de estoque. O seletor "Unidade principal de estoque" e o aviso de litros saíram, e a guia passa a se chamar "Estoque". O corpo que traz só `unidade_medida` grava a mesma sigla em `unidade_principal_estoque`: na criação sempre, na edição só quando a Unidade de Medida muda. O produto antigo (estoque noutra unidade, ou SACO) continua com a unidade gravada até a pessoa trocar a Unidade de Medida.
+  3. **Troca da unidade de estoque.** Qualquer troca da unidade efetiva (antes, só com L) exige produto sem histórico: `estoque` → `lotes` → `movimentos` → `lancamentos` (409 `PRODUTO_UNIDADE_EM_USO`, nessa ordem). Os lançamentos são o item do financeiro (rascunho inclusive) e o item de entrada, saída, ajuste ou linha de produto da atividade. KG ↔ SACO legado passa, porque o saldo é o mesmo. O tanque continua aceitando só L, KG e SACO.
+  4. **Conversões.** Valem a partir da unidade de estoque. KG, L e UN podem ser conversão. KG ↔ L continua proibido nos dois sentidos (`conversao_kg_l`). O lançamento na própria unidade tem fator 1. Um produto em SC lança em KG pela conversão KG ("1 KG = 0,04 SC").
+  5. **Rótulos.** O movimento grava a sigla real em `unidade_medida`, e não mais "KG" fixo. A entrada, a saída, o ajuste, a consulta do saldo e o desfazer da transferência mostram a unidade real. O motor não muda a conta.
+  6. **Trava até a UE-3.** O cocho recusa produto com estoque fora de KG (422 `UNIDADE_LANCAMENTO_INVALIDA`, `unidade_sem_peso`; o L segue como antes). O nível do depósito deixa esse produto fora do saldo em kg, com aviso.
+- **Banco:** os 6 CHECKs de unidade são recriados mais largos, com o mesmo nome. São eles `ProdutoUnidadeConversao_sigla_check`, `EntradaEstoqueItem/SaidaEstoqueItem/AjusteEstoqueItem_unidade_check`, `OperacaoFinanceiraItem_forma_check` (o serviço continua em UN) e `AtividadeApontamentoProduto_valores_check`. Nenhuma coluna, tabela ou dado muda. A entrada fica em `MIGRATIONS_CONTRACT_APROVADAS` com a decisão D-PROD-371.
+- **Fica para a UE-2:** financeiro (`exigirUnidadeCompativel` e as opções), linha de produto da atividade e opções, transferência e telas do estoque com o rótulo real. Até lá, eles continuam recusando produto fora de KG/L, o que é seguro.
+- **Fica para a UE-3:** cocho, depósito e formulação pelo "kg por unidade de estoque", tirando a trava.
+- **Sem mudança:** abastecimento (só L ou KG) e mistura do implemento (L ou KG).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-371 (a D-PROD-368 é a da PR #456, base desta branch; a PR #458 reserva a D-PROD-370). O marcador passa a D-PROD-370. O número não está no `migration.sql`, então renumerar não muda o checksum. Conferir antes do merge (regra A5).
+
+## D-PROD-372 — Mapa do Google no app: lotes, cochos, pontos e tarefas no mapa nativo
+
+**Data:** 2026-11-27 · **Origem:** o proprietário testou o APK 1.0.6 ("no aplicativo apk ainda não aparecem os lotes") e escolheu os mesmos ícones do sistema ("é melhor deixar do jeito que está o nosso, não quero mudar") · **Relatório:** [`MAPA-GOOGLE-APP-MARCADORES-D372-REPORT.md`](./MAPA-GOOGLE-APP-MARCADORES-D372-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-372: a D-PROD-371 está reservada pela PR #460 (regra A5). O marcador passa a D-PROD-373.
+
+- **Problema:** no app, o mapa do Google é o nativo do plugin. O SDK nativo só aceita imagem de marcador de arquivo do app ou de endereço `https`, não a imagem desenhada na hora: o lote com a contagem e o identificador, o cocho com o nível e o farol.
+- **Opções levadas ao proprietário:**
+  - ícones do Google: gravados no APK, acompanham o mapa ao arrastar, mas sem a parte que muda (contagem, nível, farol, identificador), e com APK novo;
+  - os mesmos ícones do sistema por cima do mapa nativo, que somem enquanto o mapa se mexe e voltam no lugar quando ele para, sem APK novo.
+  - **Escolha:** os mesmos ícones.
+- **Decisão:**
+  - **Camada:** um `div` por cima do mapa nativo (`src/lib/mapaNativo/camadaDeImagens.js`), com as mesmas imagens, posições, ordem e cliques do site (`useMarcadoresGoogle`, `itensDoMapaGeral`).
+  - **Posição:** vem da câmera que o plugin entrega quando o mapa para (`onCameraIdle`). A projeção é Web Mercator no zoom do Google, com o centro da câmera no meio do elemento e girada pelo rumo (`projetarNaCamera`). Mapa inclinado não tem projeção plana, e os ícones ficam escondidos.
+  - **Movimento:** no `onCameraMoveStarted`, a camada some; no `onCameraIdle`, volta reposicionada. O plugin não avisa quadro a quadro.
+  - **Toque:** o `div` tem `pointer-events: none`, então o toque vai para o mapa nativo; só a imagem pega o toque, e abre o mesmo detalhe. O plugin decide quem recebe o toque pelo `elementFromPoint`. A imagem tem `touch-action: none`.
+  - **Ligação:** o `MapaGoogleNativo` entrega ao `MapaGeral` um `definirMarcadores` da camada, e não o mapa nativo. O `useMarcadoresGoogle` é o mesmo do site.
+  - **Ordem dentro do mapa:** o elemento do mapa do Google tem `isolation: isolate`, no app e no site, como o MapLibre. Os z-index dos marcadores (500 a 3000) não passam por cima da barra, do resumo e das janelas do Mapa Geral (achado da revisão automática).
+- **Fica para depois:** os nomes dos pastos (etapa 3) e o resto da etapa 4.
+- **Testes:** `mapaGoogleAppMarcadoresD372.test.jsx` (7: projeção, camada, componente no app e no site), `mapaGoogleNativoD366.test.jsx` (o mapa falso ganha `setOnCameraMoveStartedListener`).
+
+## D-PROD-373 — Mapa do Google no app: os ícones andam junto com o mapa e todo toque é do mapa; APK 1.0.7
+
+**Data:** 2026-11-27 · **Origem:** teste do proprietário no APK 1.0.6 com a D-PROD-372: "quando começo a dar zoom os pontos somem e só aparecem depois que eu paro", "movimentar no mapa também faz sumir os ícones" e "quando dou zoom com o dedo em algum ícone trava e não dá zoom" · **Relatório:** [`MAPA-GOOGLE-APP-CAMERA-D373-REPORT.md`](./MAPA-GOOGLE-APP-CAMERA-D373-REPORT.md) · **Migration:** nenhuma · **APK:** 1.0.7 (código 8), `nativoMinimo` 5
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-373. O marcador passa a D-PROD-374.
+
+- **Problema:**
+  - O plugin `@capacitor/google-maps` só avisa a câmera quando o mapa começa a mexer e quando para. Os ícones do Mapa Geral, num `div` por cima do mapa nativo (D-PROD-372), sumiam durante todo o movimento.
+  - A imagem do ícone pegava o toque, então a pinça que começava em cima de um ícone ia para a página, não para o mapa.
+- **Decisão:**
+  - **Câmera a cada quadro:** um remendo no plugin (`scripts/app/remendar-google-maps.mjs`, no `postinstall`) faz o mapa nativo avisar `onCameraMove`, com latitude, longitude, zoom, rumo e inclinação.
+    - No Android, no `onCameraMove` que o plugin já ouvia (só para agrupar marcadores).
+    - No iOS, no `mapView(_:didChange:)`.
+    - O remendo é idempotente e avisa se o plugin mudar (teste `mapaGoogleCameraD373`).
+    - No app, o `MapaGoogleNativo` ouve o evento pelo plugin (`pluginDoMapaGoogle`) e reposiciona os ícones a cada quadro.
+    - No APK 1.0.6 (sem o evento), os ícones continuam sumindo durante o movimento e voltando quando o mapa para. Por isso o `nativoMinimo` segue 5.
+  - **Todo toque é do mapa:** as imagens têm `pointer-events: none` e a pinça e o arrasto em cima de um ícone mexem o mapa.
+    - O toque rápido chega pelo clique do mapa (`onMapClick`). O ícone de cima no ponto, com folga de 4 px, abre o detalhe dele (`camada.tocar`). Com o mesmo z-index, ganha o posto depois, que é o que aparece por cima. Sem ícone, a área que contém o ponto abre o detalhe da área (`areaNoPonto`).
+    - No app, os polígonos não são clicáveis, para o clique do mapa sempre chegar. No site nada muda.
+- **Testes:**
+  - `mapaGoogleCameraD373.test.js` (4): plugin instalado remendado, idempotência, plugin mudado, postinstall e versão do APK.
+  - `mapaGoogleAppMarcadoresD372.test.jsx` (9): toque no ícone de cima, ícones a cada quadro, APK antigo, toque no ícone ou na área, polígonos não clicáveis.
+  - `mapaGoogleNativoD366.test.jsx`: o mapa falso ganha `setOnMapClickListener`.
+
+## D-PROD-374 — Mapa do Google: nomes dos pastos (etapa 3) e, no app, os ícones como marcadores do próprio mapa; APK 1.0.8
+
+**Data:** 2026-11-27 · **Origem:** etapa 3 do mapa do Google (nomes dos pastos) e o teste do proprietário no APK 1.0.7: "só fica tremendo os ícones, mas isso você ajusta junto com os nomes" e "eles tremem e não acompanham, por quê?" · **Relatório:** [`MAPA-GOOGLE-ETAPA3-NOMES-D374-REPORT.md`](./MAPA-GOOGLE-ETAPA3-NOMES-D374-REPORT.md) · **Migration:** nenhuma · **APK:** 1.0.8 (código 9), `nativoMinimo` 5
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-374. O marcador passa a D-PROD-375.
+
+- **Problema:**
+  - O mapa do Google não mostrava os nomes dos pastos.
+  - No app, os ícones ficam num `div` por cima do mapa nativo e dependem da câmera que o Android manda para a página. Ela chega com atraso e em rajadas, então os ícones andam atrás do mapa e tremem. O arredondamento para o px inteiro piorava o tremor.
+- **Decisão:**
+  - **Nomes dos pastos (site e app):** com as mesmas regras do MapLibre (D-PROD-126/129/130/354), em `src/lib/mapaNativo/nomesGoogle.js`.
+    - Os mesmos três níveis ("tudo", "nome", "sigla"), e o nível é o mesmo para todos os pastos, escolhido por colisão e por caber no pasto. Os ícones de lote contam como obstáculos.
+    - O tamanho segue o zoom (`tamanhoNoZoom`).
+    - Sem lote, o nome fica centrado no ponto. Com lote, o topo do nome fica 10 px abaixo do ponto e o lote sobe (`OFFSET_LOTE_COM_NOME_PX`).
+    - O nome não pega o toque: o toque passa para o pasto.
+    - O `MapaGeral` chama `syncLabels` no mapa do Google com os mesmos argumentos do MapLibre. O nível é revisto a cada câmera (`aoMudarCamera`): durante o movimento, só pelos pastos à vista e no máximo a cada 120 ms; quando o mapa para, por todos.
+  - **Ícones nativos no app (APK 1.0.8):** os lotes, cochos, pontos, tarefas e nomes viram marcadores do próprio mapa nativo e andam colados nele. São os mesmos ícones do sistema.
+    - O remendo do plugin (`scripts/app/remendar-google-maps.mjs`) ganha 4 pontos. O marcador nativo aceita a imagem `data:` (Android e iOS). O toque no marcador não centraliza o mapa nem abre balão (Android e iOS).
+    - `src/lib/mapaNativo/marcadoresNativos.js`: a posição em px (centro ou topo + deslocamento) vira uma margem transparente que põe o ponto do mapa no meio da imagem, em px inteiros (âncora 0,5 × 0,5).
+      - A troca por grupo põe o novo antes de tirar o velho, para não piscar.
+      - O nome é refeito no tamanho do zoom quando o mapa para, se mudou mais de 4%. Se o mapa parar enquanto as imagens são preparadas, a troca confere o zoom ao terminar.
+    - O toque no marcador abre o detalhe dele. No nome, abre o pasto.
+    - O app usa os marcadores nativos a partir do APK código 9 (`numeroDoApk`, `@capacitor/app`). No APK 1.0.7 ou mais antigo, segue o `div` por cima do mapa. Por isso o `nativoMinimo` segue 5.
+  - **No APK antigo e no site, sem tremor:** a câmera de cada quadro é usada uma vez por quadro da tela (`requestAnimationFrame`). A posição não é arredondada (`translate3d` com 2 casas, `posicaoDoMarcador.js`).
+- **Testes:**
+  - `mapaGoogleNomesD374.test.jsx` (17): posição, níveis, colocação do nome, margem da imagem, diff dos marcadores nativos, refazer no zoom (também quando o mapa para enquanto as imagens são preparadas), `syncLabels`, nível pela câmera, APK 1.0.8 com marcadores nativos e APK antigo com a camada.
+  - `mapaGoogleCameraD373.test.js`: os 6 remendos e o APK 1.0.8.
+  - `mapaGoogleAppMarcadoresD372.test.jsx` e `mapaGoogleMarcadoresD369.test.jsx`: `translate3d` e uma câmera por quadro.
+
+## D-PROD-375 — Mapa do Google, etapa 4: linhas, minha localização e "Localizar"
+
+**Data:** 2026-11-27 · **Origem:** etapa 4 do mapa do Google ("vamos lá, prossiga" do proprietário após o APK 1.0.8) · **Relatório:** [`MAPA-GOOGLE-ETAPA4-LINHAS-LOCALIZACAO-D375-REPORT.md`](./MAPA-GOOGLE-ETAPA4-LINHAS-LOCALIZACAO-D375-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum novo (o plugin já desenha linhas e círculos; vai pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-375. O marcador passa a D-PROD-376.
+
+- **Problema:** no mapa do Google (site e app) não apareciam as linhas do Mapa Geral nem a localização, e o "Localizar" não fazia nada: o GPS só ligava com o MapLibre pronto e centralizava nele.
+- **Decisão:**
+  - **Linhas:** as mesmas do MapLibre (cor da linha ou `#f59e0b`, 3 px), como `Polyline` do Google. No app a espessura é multiplicada pela densidade da tela, como nos polígonos.
+    - O toque na linha mostra o nome e o tipo dela num aviso. No MapLibre é um balão no ponto.
+    - No site, o gesto que começou num ícone não abre a linha por baixo, a mesma regra dos polígonos (D-PROD-369).
+  - **Minha localização:** o ponto azul (24 px, borda branca) é um marcador. No site fica por cima de tudo e sem toque. No app (`zNativo`) fica por baixo dos ícones e por cima dos nomes: o mapa nativo não deixa o toque atravessar um marcador, e por cima ele roubaria o toque do lote ou do cocho (achado do Codex). O círculo da precisão real do GPS (3 a 500 m, 20 m sem leitura) é um `Circle`.
+    - A cada leitura nova, o círculo novo entra antes de o velho sair, para não piscar.
+  - **"Localizar":** com o mapa do Google aberto, o GPS liga com ele e o "Localizar" centraliza nele no mesmo zoom de antes (18 do MapLibre, 19 do Google).
+    - `useLocalizacaoNoMapa` ganha `centrarEm`. O mapa do Google expõe `centrar`: no site, `setCenter`/`setZoom`; no app, `setCamera`.
+- **Testes:** `menuNavFreeze.test.jsx`: o GPS segue desligado com o Mapa Geral escondido, agora com o mapa pronto (MapLibre ou Google). `mapaGoogleLinhasD375.test.jsx` (6): linhas, círculo e ponto; o mapa do site (toque na linha com a `tag`, gesto no ícone, círculos, centrar, destruir); o app (linhas nativas e o toque, ponto nativo, círculo sem piscar, `setCamera`); "Localizar" no Google ou no MapLibre.
+
+## D-PROD-376 — Mapa do Google no app: a camada do Mapa Geral desenhada pelo próprio Android; APK 1.0.9
+
+**Data:** 2026-11-27 · **Origem:** teste do proprietário no APK 1.0.8: "ainda fica dando um bug de travadinha nos ícones, e também os nomes do zoom e hectares tem vezes que fica cortado"; "como podemos fazer para isso ficar nativo?" e "pode ser" à proposta, com a garantia de que o desenho dos ícones não muda · **Relatório:** [`MAPA-GOOGLE-CAMADA-NATIVA-D376-REPORT.md`](./MAPA-GOOGLE-CAMADA-NATIVA-D376-REPORT.md) · **Migration:** nenhuma · **APK:** 1.0.9 (código 10), `nativoMinimo` 5
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-376. O marcador passa a D-PROD-377.
+
+- **Problema:**
+  - Como marcadores do mapa (D-PROD-374), os ícones andam colados no mapa, mas os nomes não mudam de tamanho durante o zoom.
+  - Os nomes são refeitos quando o mapa para (a "travadinha"). A troca de nível no meio do gesto reenviava todos os nomes pela ponte.
+  - O nome ficava por baixo dos ícones e parecia cortado onde um cocho ou ponto o cobria.
+- **Decisão:** uma camada nativa do próprio app no Android (`CamadaDoMapaPlugin.java` + `CamadaDoMapaView.java`), por cima do mapa do plugin `@capacitor/google-maps`, dentro do contêiner dele e por baixo da página.
+  - **Imagens uma vez:** a página manda cada imagem uma vez, por uma chave curta da URL `data:` (`camadaNativa.js`). São as mesmas imagens do sistema, então o desenho dos ícones não muda.
+  - **Itens por grupo:** a página manda os itens de cada grupo (ponto, tamanho em dp, deslocamento, âncora, ordem, toque) e, para os nomes, as paradas de tamanho nos zooms 0 a 24 do MapLibre. O Android interpola entre elas como o `icon-size`.
+  - **Desenho:** a cada passo da câmera, o Android desenha tudo com a mesma conta da página.
+    - Web Mercator, ladrilho de 256 dp, rumo, e zoom do MapLibre = zoom do Google − 1. O teste confere as constantes, e a conta foi conferida contra `projetarNaCamera`.
+    - O plugin avisa cada passo: um gancho novo no remendo (`MaikeCamera.mexeu()` no `onCameraMove`, arquivo `MaikeCamera.java` criado no plugin). Com o mapa parado, a camada não trabalha.
+  - **Ordem:** a mesma do site e do MapLibre. O nome fica por cima dos ícones e o ponto azul por cima de tudo, porque a camada não pega toque.
+  - **Toque:** o toque é do mapa. O clique do mapa pergunta à camada qual item, entre os que têm clique, está no ponto (`tocar`, com a mesma folga de 4 dp). Sem item, abre a área.
+  - **Durante o gesto:** com os ícones no mapa nativo (camada ou marcadores), a página não pede a câmera a cada quadro. Os nomes são revistos quando o mapa para, o que vale também para o APK 1.0.8.
+  - **Versões:** a camada é usada no APK 1.0.9 em diante (código 10), com o plugin disponível. Se ela não ligar, ficam os marcadores do mapa (1.0.8). No 1.0.7 ou mais antigo, a camada por cima da página. O `nativoMinimo` segue 5.
+  - **iPhone:** por enquanto segue com os marcadores do mapa. A mesma camada em Swift vem depois.
+- **Testes:**
+  - `mapaGoogleCamadaNativaD376.test.jsx` (12): chave, paradas e item; ligar, imagens uma vez, sem reenviar, toque, troca mais nova; APK 1.0.9, 1.0.8 e falha ao ligar; o lado Android (registro, versão do mapa, nome, constantes, métodos).
+  - `mapaGoogleCameraD373.test.js`: os 7 remendos, o gancho e o APK 1.0.9.
+  - O código Java foi compilado contra imitações das classes do Android, e o APK é compilado no CI ("apk assinado").
+
+## D-PROD-378 — Mapa do Google no app: a camada nativa da D-PROD-376 desligada; volta aos marcadores do mapa
+
+**Data:** 2026-11-27 · **Origem:** teste do proprietário no APK 1.0.9: "ficou horrível, pior do que já estava; nomes e ícones, tudo se move conforme o zoom" e "volta a versão" · **Migration:** nenhuma · **APK:** nenhum novo (a página vai pela atualização automática; o APK 1.0.9 continua instalado)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-378: a D-PROD-377 está reservada pela PR #468 (regra A5). O marcador passa a D-PROD-379.
+
+- **Problema:** a camada da D-PROD-376 é desenhada por cima do mapa do Google, fora do desenho dele. No zoom, ela fica atrás do mapa, e os ícones e nomes "nadam" em vez de ficar presos no chão.
+- **Decisão:** `CAMADA_NATIVA_LIGADA = false` em `camadaNativa.js`.
+  - No APK 1.0.9, o app volta aos marcadores do próprio mapa (D-PROD-374), que o mapa desenha junto com ele.
+  - Fica a melhoria da D-PROD-376 de não pedir a câmera a cada quadro com os ícones no mapa nativo.
+  - O código da camada fica no app, desligado. Só volta numa forma que desenhe junto com o mapa.
+- **Testes:** `mapaGoogleCamadaNativaD376.test.jsx`: a camada desligada nunca está disponível. No APK 1.0.9, o app usa os marcadores do mapa, sem câmera a cada quadro.
+
+## D-PROD-379 — Mapa do Google: nomes com contorno; no app, nomes de tamanho fixo que somem quando não cabem
+
+**Data:** 2026-11-28 · **Origem:** o proprietário, depois do APK 1.0.9 ("arrume e melhore a questão dos nomes", "pesquise como o AgriWebb faz") aprovou a proposta: "do jeito que está falando, ok… a proporção de zoom dos ícones deixe a mesma configuração; se puder ficar melhor que os deles, eu aceito" · **Relatório:** [`MAPA-GOOGLE-NOMES-FIXOS-D379-REPORT.md`](./MAPA-GOOGLE-NOMES-FIXOS-D379-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum novo (atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-379. O marcador passa a D-PROD-380.
+
+- **Pesquisa (só fontes públicas, nenhum app desmontado):**
+  - O AgriWebb usa o mapa do Google como base.
+  - Nas fontes públicas, o detalhe do pasto (nome, área total e área pastejável) aparece no resumo que abre ao tocar no pasto. Elas não dizem se o mapa mostra rótulos.
+  - Como eles desenham os rótulos não é público. A proposta segue o princípio dos mapas: rótulo de tamanho fixo que some quando não cabe, com contorno para ler no satélite. O visual é do Mapa Geral, sem copiar o de ninguém.
+- **Decisão:**
+  - **Contorno escuro fino nas letras** (3 px, `rgba(0,0,0,0.6)`), em todos os nomes de pasto (MapLibre e Google).
+    - A imagem ganha 2 px de margem para o contorno não ser cortado.
+    - A chave da imagem muda, então as imagens velhas não são reusadas.
+    - Isso substitui o "sem sombra" da D-PROD-354: o texto branco sem contorno sumia em fundo claro e parecia cortado.
+  - **No app (marcadores do mapa nativo, `nomesFixos`), o nome tem tamanho fixo na tela**, como os rótulos do próprio Google.
+    - Nada é refeito no zoom, então acaba a "travadinha" ao parar.
+    - Quando o mapa para (`nomesFixosNaCamera`), o nível é o mesmo para todos (tudo, nome ou sigla).
+    - Do maior pasto para o menor, o nome só aparece se o pasto não for minúsculo na tela (14 px) e se não bater noutro nome nem num ícone (lote de outro pasto, cocho, ponto, tarefa). Nenhum nome fica coberto ou cortado.
+    - No meio do gesto, nada é feito. Um ícone novo em cima de um nome o esconde.
+    - O site e o MapLibre seguem com o tamanho acompanhando o zoom.
+  - **Os ícones não mudam:** mesmo desenho e mesma proporção de zoom de antes.
+  - **Marcadores com a margem mínima:** a imagem só cresce o que o ponto de âncora precisa, e a âncora vai no ponto. Antes ela ia no meio e a imagem dobrava. Com imagens menores, o mapa trabalha menos.
+- **Testes:**
+  - `mapaGoogleNomesFixosD379.test.jsx` (8). Com o mapa girado, a caixa do pasto na tela usa os quatro cantos (`caixaDoPastoNaTela`, achado do Codex). Antes eram dois cantos e a caixa achatava. Isso vale também para o nível do site.
+  - N354-2 cobre o contorno: ordem, espessura, cor e o tamanho da imagem com a margem.
+  - G374-3 cobre a margem mínima e a âncora no ponto.
+  - G376-3 confere `nomesFixos` no app.
+
+## D-PROD-380 — Sincronização como no AgriWebb: leve e por baixo, sem o cartão a cada abertura
+
+**Data:** 2026-11-28 · **Origem:** pedido do proprietário ("toda hora que estou entrando no meu sistema parece que fica sincronizando … olha do AgriWebb … faça igual"; escolheu "Etapa 1 primeiro") · **Relatório:** [`SINCRONIA-LEVE-COMO-AGRIWEBB-D380-REPORT.md`](./SINCRONIA-LEVE-COMO-AGRIWEBB-D380-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum novo (vai pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-380. O marcador passa a D-PROD-381.
+
+- **Problema:** no app, ao abrir depois de 10 min, ao voltar a internet depois de 3 min e a cada 6 h, a sincronização automática baixava TUDO de novo (as 23 listas do mapa, os cadastros e até 3000 telas guardadas) com o cartão "Sincronizando %" no meio da tela (D-PROD-329/331/343). Enquanto o envio subia, o aviso "Sincronizando — Enviando N registro(s)…" ficava parado na tela, e o ícone do topo girava até na passada de rotina sem nada a enviar.
+- **Como o AgriWebb faz (fontes públicas, ver relatório):** sincroniza sozinho ao abrir e em segundo plano; na tela só uma faixa com quantos registros faltam enviar e "Sincronizar agora".
+- **Decisão:**
+  - **A automática é LEVE** (`baixarSoOQueMudou`): envia o que está no celular e atualiza só as listas do mapa que o servidor entrega pelo que mudou (`CHAVES_DA_SINCRONIA_LEVE`: lotes, pontos de referência, cochos, linhas, eventos de suplementação, leituras de cocho, tarefas; `/mudancas`, D-PROD-309/345). Não marca a baixa completa; marca a leve (`maike_sincronia_leve_em:<tenant>`, apagada no logout).
+  - **Quando** (`deveSincronizarSozinho` devolve `'leve'`, `'tudo'` ou `null`): ao abrir, voltar ao app ou voltar a internet, a leve se a última sincronização (leve ou completa) tem mais de 2 min; com o app aberto, a cada 15 min. A **completa** só com o formato antigo ou quando a última completa passou de 12 h, e também por baixo.
+  - **O cartão do meio da tela** (`CirculoDeSincronizacao`) só aparece quando a pessoa pede ("Sincronizar agora"; o progresso ganha `visivel`). Pedir durante uma automática passa a mostrar a que está em curso. A primeira baixa continua na tela de preparo (`PreparoDoApp`).
+  - **Aviso flutuante:** sai o "Sincronizando — Enviando…" enquanto sobe; ficam "Tudo enviado ao sistema" / "N enviados" no fim (só quando algo feito sem internet subiu) e "precisam de atenção".
+  - **Ícone do topo:** gira só quando há registros sendo enviados; senão mostra o número que falta (ou ✓), como a faixa do AgriWebb.
+  - **Janela Sincronização:** "Última sincronização: agora mesmo / há N min / há N h" (a mais nova entre a leve e a completa).
+- **Fica para a Etapa 2:** guardar registro por registro no celular (SQLite) e ler as telas do celular primeiro; o "só o que mudou" para as listas que ainda vêm inteiras (áreas, estoque, manejos, cadastros).
+- **Testes:** `sincronizacaoLeveD380.test.js` (SL-01..05); `sincronizacaoCompletaCirculo` SC-02 (regras novas) e SC-07 (leve, sem cartão, pedir no meio mostra); `sincronizacaoAutomaticaGatilhos` SA-01/02 (leve, sem cartão) e SA-04 (completa depois de 12 h, por baixo); `sincronizacaoOrganizada` SO-03 (sem aviso enquanto envia), SO-06 (ícone não gira à toa) e SO-07 ("há quanto tempo").
+
+## D-PROD-381 — Canal de teste do app: APK de teste e atualizações de teste antes do PR e do merge
+
+**Data:** 2026-11-28 · **Origem:** o proprietário, depois de não gostar da D-PROD-379 no celular: "você consegue enviar os testes de APK, a nova atualização, sem fazer merge? … antes mesmo de fazer merge, finalizar as verificações ou criar PR", "a atualização tem que vir no APK de teste, não vou ficar baixando toda hora" e "perfeito, então organize e me envie o APK de teste" · **Migration:** nenhuma · **APK:** o APK de teste (canal de teste); o oficial segue 1.0.9
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-381 (a D-PROD-380 foi para a sincronização, PR #471). O marcador passa a D-PROD-382.
+
+- **Problema:**
+  - O proprietário só via uma mudança depois do merge, quando ela já estava em produção para todos.
+  - Um APK gerado de uma branch seria sobrescrito na abertura seguinte pela atualização oficial.
+- **Decisão:** dois canais.
+  - **Oficial:** todos os usuários, como hoje. A atualização vem do servidor (`/app-atualizacao/ultima.json`).
+  - **Teste:** só o APK de teste do proprietário, que mostra o selo "TESTE".
+    - É gerado com `VITE_CANAL_APP=teste` e lê as atualizações de teste do `ultima.json` da Release de pré-lançamento `app-teste` do GitHub (`VITE_CANAL_TESTE_URL`).
+    - Essa leitura usa o HTTP nativo (`CapacitorHttp`), porque o GitHub não libera CORS. O pacote é baixado do endereço completo que o `ultima.json` dá, conferindo o sha256 como no oficial.
+    - Ele nunca recebe as atualizações oficiais, e o oficial nunca recebe as de teste.
+  - **Workflow `app-teste`:** roda só à mão ou pela sessão de trabalho, com a branch da mudança. Nunca roda no push nem na PR.
+    - Gera o pacote de teste (`teste-<commit>-<execução>`) com `pacote-atualizacao.mjs`, que ganhou pasta, endereço, versão e "manter `dist-app`" por variável.
+    - Publica na Release `app-teste`: o zip antes do `ultima.json`.
+    - Com "apk", gera também o APK de teste, assinado com a chave fixa do oficial e levando o mesmo pacote.
+- **Fluxo:**
+  1. O proprietário instala o APK de teste uma vez.
+  2. Cada ajuste numa branch vira uma atualização de teste, sem PR nem merge.
+  3. Aprovado, a mudança vira PR, passa pelas verificações e vai para o oficial.
+  4. Para voltar ao normal, ele instala o APK oficial por cima.
+- **Testes:** `canalDeTesteD381.test.jsx` (11). Também confere que, sem APK, o passo de publicar termina bem (achado do Codex).
+  - O canal, o endereço só em https, a atualização de teste pelo HTTP nativo e nunca do servidor oficial, e o canal oficial sem mudança.
+  - O selo, e o workflow: só à mão, o pré-lançamento, a ordem do upload, a chave fixa e o pacote.
+
+## D-PROD-382 — Estoque: Editar, Duplicar e Excluir no ⚡ da linha de Movimentos
+
+**Data:** 2026-11-28 · **Origem:** o proprietário: "preciso ajustar na página de estoque, não consigo editar uma entrada, duplicar, excluir etc." e "entrada ou saída que seja, mas eu tenho que poder excluir" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-382. O marcador passa a D-PROD-383.
+
+- **Problema:**
+  - Editar e Excluir já existiam (D-PROD-271, D-PROD-273), mas ficavam três passos para dentro: ⚡ "Ver detalhes", depois o link do documento e só então os botões.
+  - O ⚡ da linha tinha só "Ver detalhes".
+  - Não havia "Duplicar".
+- **Decisão:** o ⚡ da linha de Movimentos mostra as ações do documento do estoque, com a mesma ação da tela que o servidor exige.
+  - **Entrada** (ação `entrada`) e **saída manual** (ação `saida`): "Editar", "Duplicar" e "Excluir".
+  - **Ajuste de inventário** (ação `ajuste`): só "Excluir". O ajuste não tem edição.
+  - **Outras origens** (atividade, cocho, financeiro, transferência, abastecimento), o estorno e o já excluído: só "Ver detalhes". Esses se corrigem no lançamento de origem.
+  - "Editar" vai direto para a tela de edição, com o detalhe completo do documento. Se o documento não estiver CONFIRMADO, abre o detalhe dele.
+  - "Excluir" abre o detalhe do documento já pedindo o motivo, com a mesma exclusão de antes (versão, `operation_id` e prévia do recálculo).
+  - "Duplicar" abre um movimento **novo** com os dados do documento:
+    - a data é a de hoje;
+    - na entrada, o número do documento vem vazio;
+    - não vão a versão nem o id;
+    - "Lançar" faz a criação normal (POST), e não uma edição.
+    - O botão "Duplicar" aparece também no detalhe da entrada e da saída.
+  - **Barra de cima:** os botões Editar, Duplicar e Excluir, iguais aos dos cadastros Base1, agem no movimento selecionado. O proprietário pediu: "tem que ficar igual dos modelos de cadastros, mostrando lá em cima". O caminho é o mesmo do ⚡. Quando o movimento não aceita a ação, um aviso diz o porquê:
+    - movimento de outra origem;
+    - falta de permissão;
+    - ajuste sem edição;
+    - mais de um movimento selecionado.
+  - **Servidor:** a linha da lista de Movimentos passa a trazer `lancamento_origem_id`, o id do documento que o motor grava. Não muda permissão nem regra.
+- **Testes:**
+  - `estoqueNovoMovimento.test.jsx`: 15 testes novos, 65 no arquivo (9 do ⚡ e 6 da barra de cima).
+    - os itens do ⚡ por origem e por permissão;
+    - Editar direto;
+    - Duplicar com POST e sem PATCH;
+    - Excluir já no motivo;
+    - Duplicar no detalhe;
+    - saída e ajuste.
+  - `estoqueEntradas.test.mjs`: a linha do kardex traz a origem e o id da entrada.
+- **Limite conhecido:** num produto com estoque fora de KG ou L (por exemplo LT), a tela do movimento ainda escreve "kg" no rótulo da quantidade. O que é gravado está certo. Isso é a UE-2 (D-PROD-371), pausada pelo proprietário.
+
+## D-PROD-383 — Atividades removidas para recomeçar do zero (código e dados)
+
+**Data:** 2026-11-28 · **Origem:** o proprietário: "vamos apagar tudo das atividades, vamos apagar tudo ok vamos iniciar uma nova, desde de cadastro etc"; escolhas: "Código e dados", sai também a reforma de pastagem, "Manter só para tarefas" (grupos) e a estrutura nova "você me explica" depois · **Migration:** `20261128100000_remover_atividades` (CONTRACT, DROP) · **APK:** sem APK novo (o app segue 1.0.9)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-383 (a D-PROD-382 foi para as ações da linha do Estoque, PR #473). O marcador passa a D-PROD-384.
+
+- **Problema:** o domínio das atividades cresceu por partes e ficou difícil de ajustar. O proprietário quer refazê-lo do zero, a começar pelo cadastro.
+- **Decisão:** sai tudo das atividades, no código e no banco.
+  - **Telas:** Lançamento de Atividades, Tipos de Atividade e Serviços. No mapa saem o Diário do pasto, a aba de registros e as ações da atividade; os detalhes da área ficam com Detalhes / Forragem / Abate.
+  - **Servidor:** os módulos e as rotas `/atividades`, `/tipos-atividade`, `/servicos` e `/planejamentos` (reforma de pastagem).
+    - Estoque, patrimônio, produtos, fornecedores, unidades e pontos de suplementação não contam mais o uso em atividades.
+    - O abastecimento não aceita mais atividade nem lançamento: `apontamento_id` diferente de `null` dá 400 `atividades_removidas`.
+    - A série do medidor lê só os abastecimentos.
+  - **Banco:**
+    - 16 tabelas saem: `Atividade*`, `TipoAtividade`, `Servico`, `Planejamento` e `PlanejamentoArea`.
+    - `AbastecimentoBem` perde `atividade_id` e `apontamento_id`, com o CHECK, as FKs e os índices delas.
+    - A guarda da migration recusa se houver abastecimento ligado, FK de fora, view, trigger ou publicação sobre as tabelas, ou se a impressão do preflight não bater.
+  - **Ficam:**
+    - **Grupos de atividade**, só para os tipos de tarefa.
+    - O motor de estoque físico e a reconciliação, que já checam com `to_regclass` se as tabelas existem; sem elas, esses ramos não rodam.
+  - **Sem internet:** o download completo trata o 404 de rota do Fastify como "não existe mais" e para de pedir as rotas removidas.
+  - **Permissões antigas** das telas removidas ficam inertes: estão gravadas, mas não liberam nada.
+- **Consequências e release:**
+  - A migration é CONTRACT e apaga dados sem volta.
+  - O merge pode vir **antes** da migration: o código novo não lê nem grava as tabelas e as 2 colunas antigas, e o CHECK do abastecimento aceita as duas vazias. Ensaio: os testes de abastecimento, bem, estoque, tarefas e unidades passam com o código novo num banco igual ao de produção (todas as migrations menos esta).
+  - Em produção, a migration só com o GO escrito do proprietário: preflight somente leitura, depois `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-383` (workflow manual `release-migrate`) ou o SQL do Supabase como na UE-1 (D-PROD-371). Até lá o preflight acusa esta migration como pendente, e o próximo `release-migrate` para nela.
+- **Gates:** `gate:tarefa-cadastro-native` reprova se o model `TipoAtividade` voltar e continua proibindo as 11 flags no `TipoTarefa`. `gate:product-scope` fica com 3 páginas a menos.
+- **Testes:** os testes das telas e do servidor só de atividades saem; os mistos perdem só os casos de atividade. Novos:
+  - `scope.test.jsx` (D-PROD-383): as 3 páginas fora;
+  - `vercelSpaRoutes`: 8 rotas fora;
+  - `permissoesAntigasInertes`;
+  - `dadosOfflineLeitura` DB-01c (404 de rota);
+  - `tarefa-cadastro-native.test.mjs` (o TipoAtividade não volta).
+- **Relatório:** [`REMOVER-ATIVIDADES-D383-REPORT.md`](./REMOVER-ATIVIDADES-D383-REPORT.md)
+- **Próximo:** a estrutura nova das atividades, que o proprietário vai explicar, numa decisão própria.
+
+## D-PROD-384 — Mapa do Google: nomes dos pastos por tabela, ícone e nome presos ao ponto, mapa do app reto
+
+**Data:** 2026-11-29 · **Origem:** o proprietário, testando no celular pelo canal de teste (D-PROD-381): os nomes e as letras ficavam fora dos pastos e pareciam bugados, e cada ajuste pedia mais código de correção. Pedido: um modelo simples, com menos código e menos correção, e o mapa sem precisar de APK novo para cada ajuste.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-384 (a D-PROD-382 foi para o estoque, PR #473, e a D-PROD-383 está reservada pela PR #474). Os testes no celular desta missão saíram como "D-PROD-382, canal de teste" antes da troca. O marcador passa a D-PROD-385.
+
+- **Problema:** em 8 decisões (D-PROD-129, 130, 347, 351, 354, 374, 379 e esta) o nome do pasto foi refeito quatro vezes (HTML, MapLibre, marcador de tamanho fixo, imagem no chão). Cada versão calculava ao vivo quanto cabia em cada pasto, a mesma letra para todos e o desvio dos ícones; cada caso novo virava outra correção.
+- **Decisão:** no mapa do Google (app e site), o nome segue uma **tabela fixa**, sem conta de encaixe (`regrasDosNomes.js`).
+  - **Marcador de tamanho fixo** na tela, como os nomes do próprio mapa. Só é revisto quando o mapa **para** (espera de 250 ms) e só se algo mudou; cada imagem é desenhada uma vez por texto e degrau.
+  - **O nome inteiro com os hectares**, por pasto, a partir do zoom da faixa de tamanho dele (do Google): acima de 30.000 ha, 9; de 5.000, 10; de 1.000, 12; de 100, 14; de 10, 15; até 10 ha, 16.
+  - **As siglas, todas juntas**, a partir do zoom 13 (15 em fazenda com mais de 450 pastos), no pasto que ainda não mostra o nome inteiro. A sigla vai sem os hectares.
+  - **A letra:** branca, negrito, sombra preta (2 px, 2 px, 4 px); nome 12 px, linha de baixo 10 px, sempre do mesmo tamanho (os degraus de perto foram testados e saíram: cada degrau fazia imagens novas no meio do zoom, e o Android redesenhava todos os ícones, que pareciam piscar). Nome com mais de 23 letras é cortado em 20 + "...". Hectares: nada até 0,5 ha, uma casa até 10, inteiro acima. A linha de baixo é a extra do modo de cor (lotação, situação) quando ligada.
+  - **Posição:** o ponto do pasto continua o de dentro (D-PROD-127). No app, a ponta do ícone do lote fica **sempre** no ponto (não pula quando o nome aparece ou some) e, com lote, a letra começa 1 px abaixo da ponta (`NOME_ABAIXO_DA_PONTA_PX`, descontada a margem da sombra); sem lote, o nome fica centrado no ponto. Cocho, ponto e tarefa são selos presos pelo meio e já ficavam no ponto.
+  - **Mapa do app** sempre com o norte para cima e reto: parou girado ou inclinado, volta (`precisaEndireitar` + `setCamera`), sem remendo nativo. Fundo escuro (`#1f2937`) por cima do mapa enquanto ele abre.
+  - **Site (mapa do Google):** a mesma tabela (`nomesFixos: true`); lá o marcador escondido simplesmente não entra.
+- **Sai:** os nomes no chão do mapa (`nomesNoChao.js` e o remendo nativo `maikeChao`), a conta de "quanto cabe", "a mesma letra para todos", "todos juntos" e o desvio dos ícones (`nomesFixosNaCamera`).
+- **Testado e descartado:** os lotes perto um do outro viravam uma bolinha com o total de cabeças (revertido); e o estilo "Cheio" dos pastos a 38% com a borda da cor (voltou a 78% com a borda branca: o proprietário já escolhe entre Suave, Cheio e Contorno).
+- **Fica:** os remendos nativos que já funcionam (marcadores juntos, mostrar e esconder, ícone nítido), agora marcados D-PROD-384. Sem o APK novo, o app oficial funciona igual pelo caminho de antes (troca refazendo o marcador, um pouco menos liso).
+- **Testes:** `mapaGoogleNomesPorTabelaD384.test.jsx` (tabela, imagem, hook no app, posição com lote, mapa reto, fundo escuro, site, remendo nítido); `mapaGoogleNativoD366` (os estilos dos pastos como eram).
+
+## D-PROD-385 — Editor no próprio Mapa Geral (app e site): adicionar, editar e excluir pastos, pontos e linhas sem trocar de tela; régua e medição; botões do mapa; APK 1.0.10
+
+**Data:** 2026-11-29 · **Origem:** o proprietário, testando no celular pelo canal de teste (TESTE 30 a 37): o cadastro trocava de tela e o mapa "mudava" ao cadastrar; pediu o cadastro no mesmo mapa, a mesma lógica no app e no site, os botões do padrão do sistema e, depois, a revisão da lógica de salvar.
+
+- **Decisão:** o Mapa Geral tem um **editor em cima do próprio mapa** (`EditorNoMapa.jsx`). Nada leva à tela do Cadastro do Mapa; o mapa não muda de imagem, posição nem zoom ao abrir o editor.
+  - **Adicionar:** o "+" da aba Pontos abre o editor; o "+" dele sobe Área · Ponto · Linha (Ponto: ponto de referência ou cocho/depósito). O desenho é pela **mira fixa no meio**: arrastar o mapa e tocar em Adicionar. Barra de baixo Adicionar · Desfazer · Salvar. Uma linha tracejada liga o último ponto à mira enquanto o mapa anda.
+  - **Dados:** Salvar confere o desenho (área válida, divisas que não se cruzam, linha com comprimento) e abre a **janela dos dados** por cima do mapa (✕ Descartar · título · ✓ Salvar) com os formulários de sempre (`layout="registro"`); "Salvar e adicionar outra".
+  - **O que já existe:** tocar num pasto, ponto ou linha abre as ações (Editar detalhes · Editar forma/traçado ou Mover · Excluir). A forma é editada no mapa: tocar num ponto leva o mapa até ele e arrastar o mapa move o ponto ("Confirmar ponto"); o pontinho do meio inclui um ponto; Estender inclui pontos no fim; Desfazer volta uma mudança; Salvar grava. Excluir confirma aqui mesmo, com a conferência de sempre do sistema.
+  - **O ✕ volta um passo** (o ponto em mãos, a extensão, o desenho, o editor) e pede confirmação antes de jogar fora um desenho ou mudanças não salvas.
+  - **Ferramentas:** régua, imagem (satélite/mapa) e ímã (a mira gruda em ponto ou divisa que já existe), todos redondos de 52 px.
+  - **Régua** em qualquer aba (Lotes, Pontos, Tarefas) abre a mesma régua no próprio mapa: só distância, em metros (km com os metros embaixo); a metragem de cada lado no meio dele e a do lado até a mira ao vivo. No desenho de área, área e perímetro.
+- **Regras ao gravar a forma:** a área total é a do desenho; a pastejada que era igual à total acompanha a total nova, a menor fica (sem passar da total); infraestrutura fica com 0 ha. Sem mudança, nada é gravado. Abre sempre o registro mais novo da lista do mapa (a versão que o servidor confere, D-PROD-344).
+- **Depois de gravar ou excluir:** o mapa mostra na hora o que mudou e relê do servidor só aquilo (`atualizar-mapa` com `cacheKeys`).
+- **Permissões:** o editor segue as ações do Cadastro do Mapa (`pec-mapa-cadastro`: novo, editar, excluir); o que a pessoa não pode fazer não aparece; sem nenhuma das três, o botão não aparece.
+- **App e site:** no mapa do Google (app nativo e site) o rascunho é desenhado pelo próprio mapa, com a câmera a cada quadro só com o editor aberto; no site sem o Google (MapLibre), o mesmo editor usa `mapaDoEditorMapLibre` (o mesmo contrato `centro`/`centrar`/`enquadrar`/`aoMudarCamera`) e o rascunho é desenhado por cima do mapa (`DesenhoNaTela`). No computador a janela dos dados é um painel à direita com dois campos por linha.
+- **Botões do Mapa Geral:** todos redondos, 52 px; ligado = o verde do sistema. Sai o botão **Atualizar** (o mapa relê sozinho ao voltar para a tela, no máximo uma vez a cada 15 s). **Minha localização** foi para o alto do mapa, liga e desliga, e ligada mostra o botão de centralizar em mim. **Mover lotes** só na aba Lotes.
+- **Formulários:** a área mostra os hectares gravados no formato da tela ("18.437" cru era lido como 18 mil ha ao gravar); área e linha mostram o motivo do erro do servidor.
+- **Sai do Mapa Geral:** a régua antiga (`MapaDesenho soMedir`) e o "+" que levava à tela de cadastro (a tela do Cadastro do Mapa continua no menu).
+- **App:** APK oficial **1.0.10** (código 11, `nativoMinimo` 5: o pacote novo roda no APK anterior).
+- **Testes:** `editorNoMapaD385.test.jsx` (E1–E10), `mapaControlesV13`, `mapaFocoBarraV12` (BARRA-9 a 11), `mapaPreferenciasIntegrada` (localização liga/desliga e centralizar).
+
+<!-- Próxima decisão: D-PROD-386 -->

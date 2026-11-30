@@ -10,7 +10,7 @@
  *          liga o foco (D-PROD-321: a lista abre pelo cartão de baixo do mapa), setas.
  * BARRA-3  MapaGeral: argumentos dos renderer.sync* em Lotes, Pastos e Tarefas;
  *          movimentações lidas só quando o foco/cor pedem e relidas no servidor
- *          pelo "Atualizar mapa" no foco Pastos.
+ *          pela atualização do mapa no foco Pastos.
  * BARRA-4  rótulo do foco Pastos: "x,x UA (y,yy/ha)", "x,x UA", "Descanso Nd".
  * BARRA-5  perdeu a permissão do foco atual → volta para Lotes.
  */
@@ -134,12 +134,11 @@ vi.mock('@/lib/maplibre/lifecycle.js', async (importOriginal) => {
     },
   };
 });
-// D-PROD-364: a régua abre o editor do mapa só para medir (carregado sob demanda); aqui, um falso que mostra as props.
-vi.mock('@/components/mapa/MapaDesenho', () => ({
+// D-PROD-385: a régua e o "+" abrem o editor no próprio mapa (carregado sob demanda); aqui, um falso que mostra as props.
+vi.mock('@/components/mapa/EditorNoMapa.jsx', () => ({
   default: (p) => (
-    <div data-testid="regua-aberta" data-tipo={p.tipoDesenho} data-so-medir={String(!!p.soMedir)}>
-      <button type="button" onClick={() => p.onTrocarMedida?.('area')}>medir área</button>
-      <button type="button" onClick={p.onCancelar}>fechar régua</button>
+    <div data-testid="editor-aberto" data-so-regua={String(!!p.soRegua)} data-pode={JSON.stringify(p.pode)} data-tem-mapa={String(typeof p.mapa?.aoMudarCamera === 'function')}>
+      <button type="button" onClick={p.onFechar}>fechar editor</button>
     </div>
   ),
 }));
@@ -252,8 +251,9 @@ const tocar = async (nome) => {
   await act(async () => { fireEvent.click(barra().getByRole('button', { name: nome })); });
   await assentar();
 };
+// D-PROD-385: o botão "Atualizar mapa" saiu; o mapa relê o servidor sozinho. Aqui, pelo mesmo aviso das gravações.
 const atualizarMapa = async () => {
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Atualizar mapa' })); });
+  await act(async () => { window.dispatchEvent(new CustomEvent('atualizar-mapa')); });
   await assentar();
 };
 
@@ -319,7 +319,7 @@ describe('BARRA-1 — regra pura do foco (src/lib/mapaFoco.js)', () => {
 describe('BARRA-2 — barra do topo (MapaControlesMobile)', () => {
   const montar = (extra = {}) => {
     const props = {
-      mapType: 'roadmap', setMapType: vi.fn(), onRefresh: vi.fn(), onLocate: vi.fn(), onToggleDrag: vi.fn(),
+      mapType: 'roadmap', setMapType: vi.fn(), onToggleDrag: vi.fn(),
       onOpenTarefas: vi.fn(), onOpenFiltros: vi.fn(), onFoco: vi.fn(),
       focosPermitidos: ['lotes', 'pastos', 'tarefas'], ...extra,
     };
@@ -363,11 +363,12 @@ describe('BARRA-2 — barra do topo (MapaControlesMobile)', () => {
     expect(barra().getByRole('button', { name: /Visualização do mapa:/ })).toBeInTheDocument();
     // Os botões da direita continuam iguais.
     expect(screen.getByRole('button', { name: 'Visualização do mapa: Mapa' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Atualizar mapa' })).toBeInTheDocument();
+    // D-PROD-385: sem botão Atualizar (o mapa se atualiza sozinho ao voltar para a tela).
+    expect(screen.queryByRole('button', { name: 'Atualizar mapa' })).toBeNull();
   });
 
   it('padrão fechado: sem focosPermitidos só existe Lotes; os chips antigos sumiram', () => {
-    render(<MapaControlesMobile mapType="roadmap" setMapType={() => {}} onRefresh={() => {}} onLocate={() => {}} onToggleDrag={() => {}} onOpenTarefas={() => {}} onOpenFiltros={() => {}} />);
+    render(<MapaControlesMobile mapType="roadmap" setMapType={() => {}} onToggleDrag={() => {}} onOpenTarefas={() => {}} onOpenFiltros={() => {}} />);
     expect(nomesDaBarra()).toEqual(['Filtros', 'Lotes', 'Visualização do mapa: Mapa']);
     expect(document.querySelector('.mk-mapa-chip, .mk-mapa-topo')).toBeNull();
     // Classes próprias: nada do !important de .mk-mapa-btn/.mk-mapa-card na barra.
@@ -425,18 +426,18 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
     expect(within(screen.getByRole('dialog', { name: 'Filtro' })).getByRole('checkbox', { name: 'Lotes' })).toBeInTheDocument();
   });
 
-  it('as movimentações (dias de descanso) só são lidas quando o foco Pastos ou a cor "Situação do Pasto" pedem; no foco Pastos, "Atualizar mapa" relê no servidor', async () => {
+  it('as movimentações (dias de descanso) só são lidas quando o foco Pastos ou a cor "Situação do Pasto" pedem; no foco Pastos, a atualização do mapa relê no servidor', async () => {
     await abrir();
     expect(dados.pedidas).not.toContain('movimentacoes');
     await atualizarMapa();
-    expect(dados.pedidas, 'foco Lotes: nem o "Atualizar mapa" lê').not.toContain('movimentacoes');
+    expect(dados.pedidas, 'foco Lotes: nem a atualização lê').not.toContain('movimentacoes');
 
     await tocar('Pontos');
     await waitFor(() => expect(dados.pedidas).toContain('movimentacoes'));
     await waitFor(() => expect(rotulo(A2)).toBe('Descanso 21d'));
     expect(rotulo(A3)).toBeNull();
 
-    // Sem `force` a leitura devolveria a cópia local: o "Atualizar mapa" tem de
+    // Sem `force` a leitura devolveria a cópia local: a atualização tem de
     // ir ao servidor E reler a consulta para o rótulo do A3 mudar.
     dados.porEmpresa['emp-1'].movimentacoes = [...MOVIMENTACOES, SAIDA_DO_A3];
     dados.forcadas = [];
@@ -672,18 +673,23 @@ describe('BARRA-8 — D-PROD-326: cada aba com as suas camadas e os seus filtros
   });
 });
 
-describe('BARRA-9 — D-PROD-333/359: botão redondo "+" na aba Pontos (novo pasto, ponto ou linha)', () => {
-  // D-PROD-361: o "+" abre a escolha Novo pasto · Novo ponto · Nova linha (antes ia direto ao ponto).
-  const novoPonto = () => screen.queryByRole('button', { name: 'Novo cadastro no mapa' });
+describe('BARRA-9 — D-PROD-333/359/385: botão redondo "+" na aba Pontos abre o editor no próprio mapa', () => {
+  const novoPonto = () => screen.queryByRole('button', { name: 'Editar o mapa' });
 
-  it('só aparece na aba Pontos e cada opção leva direto ao editor dela', async () => {
+  it('só aparece na aba Pontos e abre o editor no mapa do site, sem trocar de tela', async () => {
     await abrir();
     expect(novoPonto(), 'na aba Lotes não aparece').toBeNull();
     await tocar('Pontos');
     expect(novoPonto()).toBeInTheDocument();
+    const rotaAntes = rota.atual;
     await act(async () => { fireEvent.click(novoPonto()); });
-    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Novo ponto' })); });
-    expect(rota.atual).toBe('/mapacadastro?novo=ponto');
+    const editor = await screen.findByTestId('editor-aberto');
+    expect(editor).toHaveAttribute('data-so-regua', 'false');
+    expect(editor, 'o mapa do site no mesmo contrato do mapa do Google').toHaveAttribute('data-tem-mapa', 'true');
+    expect(JSON.parse(editor.getAttribute('data-pode'))).toEqual({ novo: true, editar: true, excluir: true });
+    expect(rota.atual, 'não troca de tela').toBe(rotaAntes);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'fechar editor' })); });
+    expect(screen.queryByTestId('editor-aberto')).toBeNull();
   });
 
   it('sem permissão de cadastrar no mapa, o botão não aparece', async () => {
@@ -703,19 +709,40 @@ describe('BARRA-9 — D-PROD-333/359: botão redondo "+" na aba Pontos (novo pas
   });
 });
 
-describe('BARRA-10 — D-PROD-364: régua no Mapa Geral', () => {
-  it('aparece em qualquer aba, abre o editor só para medir (distância) e troca para área; fechar volta ao mapa', async () => {
+describe('BARRA-11 — D-PROD-385: o mapa se atualiza sozinho ao voltar para a tela', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('app de volta à frente: relê o servidor sem aviso; não repete antes do intervalo', async () => {
+    await abrir();
+    expect(screen.queryByRole('button', { name: 'Atualizar mapa' })).toBeNull();
+    const voltar = async () => {
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+      await assentar();
+    };
+    dados.forcadas = [];
+    await voltar();
+    expect(dados.forcadas, 'acabou de abrir: ainda não').toEqual([]);
+
+    const agora = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(agora + 60_000);
+    await voltar();
+    expect(dados.forcadas, 'voltou depois do intervalo: vai ao servidor').toEqual(expect.arrayContaining(['lotes', 'areas']));
+
+    dados.forcadas = [];
+    await voltar();
+    expect(dados.forcadas, 'de novo em seguida: não repete').toEqual([]);
+  });
+});
+
+describe('BARRA-10 — D-PROD-364/385: régua no Mapa Geral', () => {
+  it('aparece em qualquer aba e abre a régua no próprio mapa (também no mapa do site); fechar volta ao mapa', async () => {
     await abrir();
     const regua = () => screen.getByRole('button', { name: 'Medir no mapa' });
     expect(regua(), 'na aba Lotes').toBeInTheDocument();
     await act(async () => { fireEvent.click(regua()); });
-    const aberta = await screen.findByTestId('regua-aberta');
-    expect(aberta).toHaveAttribute('data-tipo', 'linha');
-    expect(aberta).toHaveAttribute('data-so-medir', 'true');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'medir área' })); });
-    expect(await screen.findByTestId('regua-aberta')).toHaveAttribute('data-tipo', 'area');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'fechar régua' })); });
-    expect(screen.queryByTestId('regua-aberta')).toBeNull();
+    expect(await screen.findByTestId('editor-aberto')).toHaveAttribute('data-so-regua', 'true');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'fechar editor' })); });
+    expect(screen.queryByTestId('editor-aberto')).toBeNull();
     await tocar('Pontos');
     expect(regua(), 'na aba Pontos também').toBeInTheDocument();
   });

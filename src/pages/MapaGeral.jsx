@@ -1,5 +1,5 @@
 import { filtroInclui, filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
-import React, { useState, useRef, useEffect, useCallback, useMemo, lazy, Suspense } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { EVENTO_PERMISSOES_ATUALIZADAS, carregarPermissaoEfetiva, ehAdministrador, getCurrentUser } from "@/services/sessionService";
@@ -9,28 +9,27 @@ import {
   bebedouroDoPonto, calcularSituacaoPasto, filtrarLotesPorArea, filtrarPontosSuplementacaoPorArea,
   filtrarTarefasPorArea, filtrarTarefasDoMapa, responsaveisDasTarefas, filtroDeAreaAtivo, statusOcupacaoPorArea } from "@/domain/mapa/mapaGeralDerivados";
 import { canAccessPage, canPerformAction } from "@/lib/permissions";
-import { useNavigate } from "react-router-dom";
-import { createPageUrl } from "@/utils";
 import { MAPA_GERAL_ACESSO_TOTAL, normalizeMapaGeralPermissions } from "@/lib/mapaGeralPermissions";
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import MapaFiltrosPainel from "@/components/mapa/MapaFiltrosPainel";
 import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@/domain/mapa/cliqueArea";
+import { resolverPontoReferenciaDaSuplementacao } from "@/domain/mapa/ligacaoPontoReferencia";
 import { LancLoteDialogo } from "../components/lotes/LancamentoLoteUi";
-import MapaControlesMobile from "../components/mapa/MapaControlesMobile";
-import NovoCadastroMapaBotao from "@/components/mapa/NovoCadastroMapaBotao";
+import MapaControlesMobile, { MapaBotoesLocalizacao } from "../components/mapa/MapaControlesMobile";
+import { DesenhoNaTela, mapaDoEditorMapLibre } from "@/components/mapa/editorNoMapaLibre.jsx";
 import { Ruler } from "lucide-react";
 // D-PROD-364: a régua abre o editor do mapa só para medir; carregado quando a pessoa toca em Medir (o Mapa Geral
 // continua leve).
-const MapaDesenho = lazy(() => import("@/components/mapa/MapaDesenho"));
 import MapaFiltrosAvancados, {
   CORES_TIPO_CULTURA, CORES_APROVEITAMENTO, CORES_OCUPACAO, CORES_CATEGORIA_GADO,
   CORES_UA_HA, CORES_SITUACAO_PASTO } from
 "../components/mapa/MapaFiltrosAvancados";
 import MapaVisualizacao from "../components/mapa/MapaVisualizacao";
 import MapaLegenda from "../components/mapa/MapaLegenda";
+import useMarcadoresGoogle from "@/components/mapa/useMarcadoresGoogle.js";
 import useMapRenderer from "../components/mapa/useMapRenderer";
 import useSetorAreas from "@/hooks/useSetorAreas";
 import { useBebedouros } from "@/hooks/useBebedouros";
@@ -71,6 +70,11 @@ const DetalhesBebedouro = componenteSobDemanda(() => import("../components/bebed
 const TarefasMapaPanel = componenteSobDemanda(() => import("../components/mapa/TarefasMapaPanel"));
 const DetalhesTarefaMapa = componenteSobDemanda(() => import("../components/mapa/DetalhesTarefaMapa"));
 const MapaInsights = componenteSobDemanda(() => import("../components/mapa/MapaInsights"));
+const EditorNoMapa = componenteSobDemanda(() => import("@/components/mapa/EditorNoMapa.jsx"));
+/** Linhas escondidas no mapa do Google (D-PROD-375): a mesma lista vazia a cada render, sem refazer as linhas. */
+const SEM_LINHAS = Object.freeze([]);
+/** D-PROD-385: o mapa se atualiza sozinho ao voltar para a tela; não mais que uma vez neste intervalo (ms). */
+const MS_ENTRE_ATUALIZACOES = 15_000;
 
 
 /**
@@ -79,7 +83,6 @@ const MapaInsights = componenteSobDemanda(() => import("../components/mapa/MapaI
  *   e, ao voltar, ajusta o tamanho do mapa ao espaço da tela.
  */
 export default function MapaGeral({ ativo = true } = {}) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   // ─── State ───
   const [mapReady, setMapReady] = useState(false);
@@ -204,6 +207,9 @@ export default function MapaGeral({ ativo = true } = {}) {
   const longPressTriggeredRef = useRef(false);
   const ignoreNextMapClickRef = useRef(false);
   const renderer = useMapRenderer(mapInstanceRef);
+  // Mapa do Google do site (D-PROD-369): os mesmos lotes, cochos, pontos e tarefas, pelo mesmo contrato do renderer.
+  const [mapaGoogleWeb, setMapaGoogleWeb] = useState(/** @type {any} */ (null));
+  const marcadoresGoogle = useMarcadoresGoogle(mapaGoogleWeb);
   const rendererEnsureRef = useRef(renderer.ensureLayers);
   const rendererHitRef = useRef(renderer.hitArea);
   const rendererHitLoteRef = useRef(renderer.hitLote);
@@ -287,8 +293,22 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // D-PROD-333: o "+" da aba Pontos abre o cadastro de pontos — só para quem pode cadastrar no Cadastro do Mapa.
   const podeCadastrarPonto = acessoTotalTelas || canPerformAction(permissaoAtual, 'pec-mapa-cadastro', 'mapa', 'novo');
+  // D-PROD-385: o editor no mapa segue as ações do Cadastro do Mapa (novo, editar, excluir): o que a pessoa não pode
+  // fazer não aparece; sem nenhuma das três, o editor nem abre.
+  const podeNoEditor = useMemo(() => ({
+    novo: podeCadastrarPonto,
+    editar: acessoTotalTelas || canPerformAction(permissaoAtual, 'pec-mapa-cadastro', 'mapa', 'editar'),
+    excluir: acessoTotalTelas || canPerformAction(permissaoAtual, 'pec-mapa-cadastro', 'mapa', 'excluir'),
+  }), [podeCadastrarPonto, acessoTotalTelas, permissaoAtual]);
+  const podeAbrirEditor = podeNoEditor.novo || podeNoEditor.editar || podeNoEditor.excluir;
   // D-PROD-364: a régua aberta ('linha' = distância, 'area' = área) ou fechada.
-  const [medindo, setMedindo] = useState(/** @type {'linha'|'area'|null} */ (null));
+  // D-PROD-385: o editor no próprio mapa do Google (cadastro sem trocar de tela), o pasto tocado nele e o rascunho
+  const [editorAberto, setEditorAberto] = useState(false);
+  // D-PROD-385: a régua de qualquer aba abre o editor no mapa só para medir (sem trocar de tela)
+  const [editorSoRegua, setEditorSoRegua] = useState(false);
+  const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha', item: any }} */ (null));
+  const [desenhoNoEditor, setDesenhoNoEditor] = useState(/** @type {any} */ (null));
+  const toqueNoDesenhoRef = useRef(/** @type {null | ((alvo: any) => void)} */ (null));
 
   const podeUsarTarefasMapa = useMemo(() => {
     if (acessoTotalTelas) return mapaGeralPermissions.visualizar_tarefas;
@@ -1076,9 +1096,18 @@ export default function MapaGeral({ ativo = true } = {}) {
     });
   }, [rascunhoTarefa, abrirLancamentoTarefa]);
 
+  const editorAbertoRef = useRef(false);
+  editorAbertoRef.current = editorAberto;
+  const pontosRef = useRef(pontos);
+  pontosRef.current = pontos;
   const handleClickArea = useCallback((area, coords) => {
     // D-PROD-94a: qualquer área (com ou sem lote) abre detalhes com o Histórico
     // da Área; seleção de local de tarefa e toque longo têm precedência.
+    // D-PROD-385: no editor do mapa, o toque no pasto abre as ações dele (editar forma, detalhes, excluir)
+    if (editorAbertoRef.current) {
+      setItemNoEditor({ tipo: 'area', item: area });
+      return;
+    }
     const acao = acaoDoCliqueNaArea({
       area,
       selecionandoLocalTarefa,
@@ -1125,12 +1154,23 @@ export default function MapaGeral({ ativo = true } = {}) {
   }, [selecionandoLocalTarefa, handleSelectTaskLocation]);
 
   const handleClickPontoSupl = useCallback((p) => {
+    // D-PROD-385: no editor do mapa, o toque no cocho ou depósito abre as ações do ponto dele
+    if (editorAbertoRef.current) {
+      const ligado = resolverPontoReferenciaDaSuplementacao(p, pontosRef.current);
+      if (ligado.registro && !ligado.ambiguo) setItemNoEditor({ tipo: 'ponto', item: ligado.registro });
+      else toast('Não achei o ponto deste cocho ou depósito para editar aqui.');
+      return;
+    }
     if (!mapaGeralPermissions.visualizar_detalhes_cochos) return;
     setSelectedPontoSupl(p);
     setShowDetalhesPontoSupl(true);
   }, [mapaGeralPermissions.visualizar_detalhes_cochos]);
 
   const handleClickPontoReferencia = useCallback(async (ponto) => {
+    if (editorAbertoRef.current) {
+      setItemNoEditor({ tipo: 'ponto', item: ponto });
+      return;
+    }
     if (!normalizeText(ponto?.tipo).includes("BEBEDOURO")) return;
 
     // Online busca a lista atual pelo service; offline reaproveita o que
@@ -1212,19 +1252,41 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (showToast) toast.success('Mapa atualizado');
   }, [empresaSelecionadaId, modoColoracao, precisaMovimentacoes, podeUsarTarefasMapa, queryClient, refetchAreas, refetchCategoriasManejo, refetchEstoqueLotes, refetchEventosSupl, refetchLeiturasCocho, refetchLinhas, refetchLotes, refetchDescansoPastos, refetchMedicoesForragem, refetchMovimentacoes, refetchPontosRef, refetchPontosSupl, refetchTarefas]);
 
-  const handleRefresh = useCallback(async () => {
-    await executarRefreshMapa(true, true);
-  }, [executarRefreshMapa]);
+  // D-PROD-385: sem botão Atualizar. O mapa já lê o servidor ao abrir (createMapaQuery) e a cada gravação
+  // ('atualizar-mapa'); aqui ele relê sozinho ao VOLTAR para a tela: de outro menu (`ativo`) ou com o app/aba de volta
+  // à frente. Sem aviso, e no máximo uma vez a cada MS_ENTRE_ATUALIZACOES.
+  const refreshDoMapaRef = useRef(executarRefreshMapa);
+  refreshDoMapaRef.current = executarRefreshMapa;
+  const ultimaAtualizacaoRef = useRef(Date.now());
+  const temEmpresaRef = useRef(false);
+  temEmpresaRef.current = Boolean(empresaSelecionadaId);
+  useEffect(() => {
+    if (!ativo) return undefined;
+    const atualizar = () => {
+      if (!temEmpresaRef.current || document.visibilityState === 'hidden' || !navigator.onLine) return;
+      if (Date.now() - ultimaAtualizacaoRef.current < MS_ENTRE_ATUALIZACOES) return;
+      ultimaAtualizacaoRef.current = Date.now();
+      Promise.resolve(refreshDoMapaRef.current(false, true)).catch(() => {});
+    };
+    atualizar();
+    document.addEventListener('visibilitychange', atualizar);
+    return () => document.removeEventListener('visibilitychange', atualizar);
+  }, [ativo]);
 
   // Permissão e escopo lidos por ref na hora do toque E na hora da resposta: o
   // GPS responde segundos depois, e nesse meio a empresa pode ter mudado ou a
   // permissão ter caído (D-PROD-137, PREF-04/PREF-07).
   // D-PROD-302: GPS de alta precisão, sempre atualizado com a camada ligada: o PONTO
   // anda junto com a pessoa; o mapa fica onde ela deixou ("Localizar" centraliza uma vez).
+  // D-PROD-375: no mapa do Google, o GPS liga com ele aberto e o "Localizar" centraliza nele (zoom 18 do MapLibre).
+  const centrarNoGoogleRef = useRef(/** @type {null | ((p: any) => void)} */ (null));
+  centrarNoGoogleRef.current = mapaGoogle && typeof mapaGoogleWeb?.centrar === 'function' ? (p) => mapaGoogleWeb.centrar(p.lat, p.lng, 18) : null;
+  const mapaProntoParaLocalizar = mapaGoogle ? Boolean(mapaGoogleWeb) : mapReady;
   const localizacao = useLocalizacaoNoMapa({
     mapInstanceRef,
-    ativo: ativo && mapReady && mapaGeralPermissions.visualizar_localizacao === true && showUserLocation,
+    ativo: ativo && mapaProntoParaLocalizar && mapaGeralPermissions.visualizar_localizacao === true && showUserLocation,
     aoErro: (mensagem) => toast.error(mensagem),
+    centrarEm: centrarNoGoogleRef,
   });
   // Posição do aparelho não pertence a escopo nenhum.
   useEffect(() => {
@@ -1251,6 +1313,25 @@ export default function MapaGeral({ ativo = true } = {}) {
     return () => window.cancelAnimationFrame(id);
   }, [ativo, mapReady]);
 
+  // D-PROD-385: o editor no mapa usa o mapa do Google ou, no site sem ele, o MapLibre (o mesmo contrato)
+  const mapaLibreDoEditor = useMemo(() => mapaDoEditorMapLibre(() => mapInstanceRef.current), [mapEpoch]);
+  const mapaDoEditor = mapaGoogle ? mapaGoogleWeb : mapaLibreDoEditor;
+
+  // D-PROD-375: o toque na linha do mapa do Google mostra o nome e o tipo (no MapLibre, um balão no ponto)
+  // D-PROD-385: no MapLibre, com o editor aberto, o toque na linha abre as ações dela (sem o balão)
+  const tocarLinhaNoEditor = useCallback((linha) => {
+    if (!editorAbertoRef.current) return false;
+    setItemNoEditor({ tipo: 'linha', item: linha });
+    return true;
+  }, []);
+  const mostrarLinhaNoGoogle = useCallback((linha) => {
+    if (editorAbertoRef.current) {
+      setItemNoEditor({ tipo: 'linha', item: linha });
+      return;
+    }
+    toast(linha?.nome || 'Linha', linha?.tipo ? { description: linha.tipo } : undefined);
+  }, []);
+
   const handleLocate = useCallback(() => {
     if (!podeLocalizarRef.current || !navigator.geolocation) return;
     const escopoDoPedido = escopoChaveRef.current;
@@ -1266,6 +1347,12 @@ export default function MapaGeral({ ativo = true } = {}) {
       },
     });
   }, [localizarNoMapa]);
+  // D-PROD-385: "Minha localização" LIGA e DESLIGA (o ponto aparece e some, sem tirar o mapa do lugar); ligada,
+  // o segundo botão (handleLocate) centraliza o mapa em mim.
+  const alternarLocalizacao = useCallback(() => {
+    if (!podeLocalizarRef.current) return;
+    setShowUserLocation((ligada) => !ligada);
+  }, []);
 
   const handleRequestSelectTaskLocation = useCallback((draft) => {
     if (!podeUsarTarefasMapa) return;
@@ -1436,14 +1523,16 @@ export default function MapaGeral({ ativo = true } = {}) {
   }, [modoColoracao, camadasFoco, uaPorAreaMap, situacaoPastoMap, getAreaEfetiva]);
 
   useEffect(() => {
-    if (!mapReady) return;
-    renderer.syncLabels(
+    // MapLibre ou, com o mapa do Google ligado, os nomes do Google (D-PROD-374): os mesmos argumentos
+    const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;
+    if (!alvo) return;
+    alvo.syncLabels(
       areasFiltradas,
       mapaGeralPermissions.visualizar_areas && mapaGeralPermissions.visualizar_nomes_areas && showNomesAreas && showAreas,
       modoColoracao === 'ua_ha' || modoColoracao === 'situacao_pasto' || camadasFoco.lotacaoNoRotulo ? getLabelExtraText : null,
       showHectaresAreas
     );
-  }, [areasFiltradas, showNomesAreas, showAreas, showHectaresAreas, mapReady, modoColoracao, camadasFoco, getLabelExtraText, mapaGeralPermissions.visualizar_areas, mapaGeralPermissions.visualizar_nomes_areas]);
+  }, [areasFiltradas, showNomesAreas, showAreas, showHectaresAreas, mapReady, mapaGoogle, marcadoresGoogle, modoColoracao, camadasFoco, getLabelExtraText, mapaGeralPermissions.visualizar_areas, mapaGeralPermissions.visualizar_nomes_areas]);
   // Filtrar pontos de referência: ocultar tipo "Cocho" quando cochos/suplementação estão ocultos
   const pontosFiltrados = useMemo(() => {
     return pontos.filter((p) => {
@@ -1452,20 +1541,21 @@ export default function MapaGeral({ ativo = true } = {}) {
     });
   }, [pontos]);
 
-  useEffect(() => {if (mapReady) renderer.syncPontos(pontosFiltrados, mapaGeralPermissions.visualizar_pontos_referencia && showPontos, iconesConfig, handleClickPontoReferencia);}, [pontosFiltrados, showPontos, iconesConfig, mapReady, mapaGeralPermissions.visualizar_pontos_referencia, handleClickPontoReferencia]);
-  useEffect(() => {if (mapReady) renderer.syncLinhas(linhas, mapaGeralPermissions.visualizar_linhas && showLinhas);}, [linhas, showLinhas, mapReady, mapaGeralPermissions.visualizar_linhas]);
+  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncPontos(pontosFiltrados, mapaGeralPermissions.visualizar_pontos_referencia && showPontos, iconesConfig, handleClickPontoReferencia);}, [pontosFiltrados, showPontos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_pontos_referencia, handleClickPontoReferencia]);
+  useEffect(() => {if (mapReady) renderer.syncLinhas(linhas, mapaGeralPermissions.visualizar_linhas && showLinhas, tocarLinhaNoEditor);}, [linhas, showLinhas, mapReady, mapaGeralPermissions.visualizar_linhas, tocarLinhaNoEditor]);
   useEffect(() => {
-    if (!mapReady) return;
+    const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;
+    if (!alvo) return;
     const pontosVisiveis = [
     ...(showCochos ? cochosFiltrados : []),
     ...(showDepositos ? depositosFiltrados : [])];
 
     // Foco Tarefas (D-PROD-218): sem cochos e depósitos.
-    renderer.syncPontosSuplementacao(pontosVisiveis, mapaGeralPermissions.visualizar_cochos_suplementacao && (showCochos || showDepositos) && camadasFoco.suplementacao, iconesConfig, handleClickPontoSupl);
-  }, [cochosFiltrados, depositosFiltrados, showCochos, showDepositos, iconesConfig, mapReady, mapaGeralPermissions.visualizar_cochos_suplementacao, camadasFoco, handleClickPontoSupl]);
+    alvo.syncPontosSuplementacao(pontosVisiveis, mapaGeralPermissions.visualizar_cochos_suplementacao && (showCochos || showDepositos) && camadasFoco.suplementacao, iconesConfig, handleClickPontoSupl);
+  }, [cochosFiltrados, depositosFiltrados, showCochos, showDepositos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_cochos_suplementacao, camadasFoco, handleClickPontoSupl]);
   // Lotes só no foco Lotes; tarefas em Lotes e Tarefas (D-PROD-218).
-  useEffect(() => {if (mapReady) renderer.syncLotes(lotesFiltrados, areas, mapaGeralPermissions.visualizar_lotes && showLotes && camadasFoco.lotes, categoriasManejo, handleClickLotes, handleDragLotes, mapaGeralPermissions.mover_lotes && dragLotesEnabled, showAlertas && !filtroInclui(filtroStatus, 'sem_alerta'));}, [lotesFiltrados, areas, showLotes, camadasFoco, categoriasManejo, mapReady, mapaGeralPermissions.visualizar_lotes, mapaGeralPermissions.mover_lotes, dragLotesEnabled, showAlertas, filtroStatus, handleClickLotes, handleDragLotes]);
-  useEffect(() => {if (mapReady) renderer.syncTarefas(podeUsarTarefasMapa && (showTaskIcons || focoAtivo === 'tarefas') && camadasFoco.tarefas ? tarefasMapaFiltradas : [], areas, iconesConfig, handleClickTarefa, hoje);}, [tarefasMapaFiltradas, areas, iconesConfig, mapReady, podeUsarTarefasMapa, showTaskIcons, camadasFoco, handleClickTarefa, focoAtivo, hoje]);
+  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncLotes(lotesFiltrados, areas, mapaGeralPermissions.visualizar_lotes && showLotes && camadasFoco.lotes, categoriasManejo, handleClickLotes, handleDragLotes, mapaGeralPermissions.mover_lotes && dragLotesEnabled, showAlertas && !filtroInclui(filtroStatus, 'sem_alerta'));}, [lotesFiltrados, areas, showLotes, camadasFoco, categoriasManejo, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_lotes, mapaGeralPermissions.mover_lotes, dragLotesEnabled, showAlertas, filtroStatus, handleClickLotes, handleDragLotes]);
+  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncTarefas(podeUsarTarefasMapa && (showTaskIcons || focoAtivo === 'tarefas') && camadasFoco.tarefas ? tarefasMapaFiltradas : [], areas, iconesConfig, handleClickTarefa, hoje);}, [tarefasMapaFiltradas, areas, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, podeUsarTarefasMapa, showTaskIcons, camadasFoco, handleClickTarefa, focoAtivo, hoje]);
   useEffect(() => {if (mapReady) renderer.syncUserLocation(userLocation, mapaGeralPermissions.visualizar_localizacao && showUserLocation);}, [userLocation, showUserLocation, mapReady, mapaGeralPermissions.visualizar_localizacao]);
 
   useEffect(() => {
@@ -1515,15 +1605,13 @@ export default function MapaGeral({ ativo = true } = {}) {
   const totalAlertas = lotesFiltrados.filter((l) => l.alertas.length > 0).length;
 
   return (
-    <div className="mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-white" translate="no">
+    <div className={`mk-mapa mk-mapa--v13 relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-white${editorAberto ? ' mk-mapa--editando' : ''}`} translate="no">
         {/* Controles Mobile */}
         <MapaControlesMobile
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
-          onRefresh={handleRefresh} onLocate={handleLocate}
-          /* Mover e Localizar só com a permissão que os faz funcionar: sem ela o
-             toque só mudaria uma preferência gravada que o usuário não vê (PREF-04). */
-          showLocalizarButton={mapaGeralPermissions.visualizar_localizacao}
-          showMoverButton={mapaGeralPermissions.mover_lotes}
+          /* Mover só com a permissão que o faz funcionar: sem ela o toque só mudaria uma preferência gravada que o
+             usuário não vê (PREF-04). D-PROD-385: e só na aba Lotes, a única que mostra os lotes. */
+          showMoverButton={mapaGeralPermissions.mover_lotes && focoAtivo === 'lotes'}
           dragEnabled={dragLotesEnabled}
           onToggleDrag={() => {if (!mapaGeralPermissions.mover_lotes) return;setDragLotesEnabled((prev) => !prev);}}
           /* D-PROD-218: barra do topo ⚙ · Lotes · Pastos · Tarefas no lugar dos
@@ -1536,15 +1624,23 @@ export default function MapaGeral({ ativo = true } = {}) {
           /* D-PROD-333/340/359: na aba Pontos, o "+" redondo abre a escolha Novo pasto · Novo ponto · Nova linha e leva
              direto ao editor no Cadastro do Mapa.
              Fica DENTRO da coluna da direita, logo acima de Atualizar/Localizar/Mover: solto no mapa, ele ficava
-             por baixo dessa coluna (só uma faixa de 14 px pegava o toque; o resto caía em "Atualizar mapa"). */
+             por baixo dessa coluna (só uma faixa de 14 px pegava o toque; o resto caía no botão de baixo). */
           acimaDaPilha={<>
             {/* D-PROD-364: régua — medir distância ou área sem gravar nada, em qualquer aba. */}
             <button type="button" className="mk-mapa-regua" aria-label="Medir no mapa" title="Medir distância ou área" data-mk-regua=""
-              onClick={() => setMedindo('linha')}>
+              onClick={() => {
+                // D-PROD-385: no mapa do Google, a régua mede no próprio mapa (a mesma do editor), em qualquer aba
+                // D-PROD-385: a régua mede no próprio mapa (a mesma do editor), em qualquer aba, no app e no site
+                setEditorSoRegua(true); setEditorAberto(true);
+              }}>
               <Ruler size={22} aria-hidden />
             </button>
-            {focoAtivo === 'pastos' && podeCadastrarPonto ?
-            <NovoCadastroMapaBotao onEscolher={(tipo) => navigate(`${createPageUrl('MapaCadastro')}?novo=${tipo}`)} /> :
+            {focoAtivo === 'pastos' && podeAbrirEditor ?
+              // D-PROD-385: o "+" abre o editor no próprio mapa (sem trocar de tela), no app e no site
+              <button type="button" className="mk-mapa-novo-ponto" aria-label="Editar o mapa" title="Adicionar e editar pastos, pontos e linhas" data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
+                onClick={() => { setEditorSoRegua(false); setEditorAberto(true); }}>
+                {podeNoEditor.novo ? <Plus size={30} strokeWidth={2.6} aria-hidden /> : <Pencil size={24} aria-hidden />}
+              </button> :
             null}
           </>}
           onOpenFiltros={() => {if (!mapaGeralPermissions.visualizar_filtros_camadas) return;setShowFiltros(true);}}
@@ -1558,11 +1654,6 @@ export default function MapaGeral({ ativo = true } = {}) {
           } />
 
       <div className="mk-mapa-area relative min-h-0 w-full flex-1">
-        {medindo &&
-        <Suspense fallback={null}>
-            <MapaDesenho key={medindo} tipoDesenho={medindo} soMedir onTrocarMedida={setMedindo} onCancelar={() => setMedindo(null)} />
-          </Suspense>
-        }
         {/* `isolation: isolate` confina o z-index dos marcadores (até 10000) ao
             mapa: sem isso eles atravessavam janelas e pop-ups abertos por cima. */}
         {mapaGoogle ?
@@ -1577,8 +1668,43 @@ export default function MapaGeral({ ativo = true } = {}) {
           empresaId={empresaSelecionadaId}
           ativo={ativo}
           onClickArea={handleClickArea}
-          onFalha={falhaDoMapaGoogle} /> :
+          onFalha={falhaDoMapaGoogle}
+          onMapa={setMapaGoogleWeb}
+          linhas={mapaGeralPermissions.visualizar_linhas && showLinhas ? linhas : SEM_LINHAS}
+          onClickLinha={mostrarLinhaNoGoogle}
+          localizacao={mapaGeralPermissions.visualizar_localizacao && showUserLocation ? userLocation : null}
+          desenho={editorAberto ? desenhoNoEditor : null}
+          onTocarDesenho={(alvo) => toqueNoDesenhoRef.current?.(alvo)}
+          cameraAoVivo={editorAberto} /> :
         <div ref={mapRef} data-testid="mapa-geral-maplibre" style={{ height: '100%', width: '100%', backgroundColor: 'var(--mk-sup-fundo)', touchAction: 'none', isolation: 'isolate', visibility: aguardandoEnquadrar ? 'hidden' : 'visible' }} />
+        }
+
+        {/* D-PROD-385: a localização no alto do mapa, à direita: liga/desliga e, ligada, centralizar em mim */}
+        {mapaGeralPermissions.visualizar_localizacao === true &&
+        <MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate} />
+        }
+
+        {/* D-PROD-385: no mapa do site sem o Google, o rascunho do editor é desenhado por cima do mapa */}
+        {editorAberto && !mapaGoogle && mapReady &&
+        <DesenhoNaTela mapa={mapaDoEditor} desenho={desenhoNoEditor} aoTocar={(alvo) => toqueNoDesenhoRef.current?.(alvo)} />
+        }
+        {editorAberto && (mapaGoogle ? Boolean(mapaGoogleWeb) : mapReady) &&
+        <Suspense fallback={null}>
+            <EditorNoMapa
+              mapa={mapaDoEditor}
+              soRegua={editorSoRegua}
+              pontosDoMapa={pontos}
+              pode={podeNoEditor}
+              onFechar={() => { setEditorAberto(false); setEditorSoRegua(false); setItemNoEditor(null); setDesenhoNoEditor(null); }}
+              onDesenho={setDesenhoNoEditor}
+              itemTocado={itemNoEditor}
+              onLimparItemTocado={() => setItemNoEditor(null)}
+              toqueNoDesenhoRef={toqueNoDesenhoRef}
+              areas={areas}
+              linhas={linhas}
+              tipoMapa={mapType}
+              onTrocarTipoMapa={setMapType} />
+          </Suspense>
         }
 
         <BasemapAtribuicao atribuicao={basemap.atribuicao} status={basemap.status} mensagem={basemap.mensagem} onRetry={basemap.retry} />

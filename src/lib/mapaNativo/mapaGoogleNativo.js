@@ -12,7 +12,8 @@
  * o plugin nativo instalado (APK 1.0.6 em diante); no site, com a chave do Google configurada. Sem isso — APK antigo
  * recebendo a atualização automática, testes — nada muda: o Mapa Geral segue no MapLibre.
  */
-import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 
 import { getGoogleMapsApiKey } from "@/config/runtimeConfig";
 
@@ -157,6 +158,42 @@ export function poligonosDasAreas(areas, corDaArea, estilo, escala = 1) {
 }
 
 /**
+ * Chave de um polígono para comparar o que já está no mapa com o que deve ficar: o contorno, a cor, o estilo e a área.
+ * Dois polígonos com a mesma chave desenham exatamente a mesma coisa.
+ * @param {Record<string, any>} p
+ */
+export const chaveDoPoligono = (p) => JSON.stringify(p);
+
+/**
+ * D-PROD-384 — troca só o que mudou. Recebe o que está no mapa (chave → id nativo) e os polígonos que devem ficar;
+ * devolve os que entram, os ids que saem e o que fica. Pasto que não mudou (mesmo contorno, cor e estilo) não é tirado
+ * nem posto de novo: abrir o mapa, trocar um filtro ou chegar um dado novo não redesenha todos os pastos.
+ * @param {Map<string, string>} noMapa chave → id nativo
+ * @param {Array<Record<string, any>>} novos
+ * @returns {{ entram: Array<{ chave: string, poligono: Record<string, any> }>, saem: string[], ficam: Map<string, string> }}
+ */
+export function planejarPoligonos(noMapa, novos) {
+  /** @type {Map<string, string>} */
+  const ficam = new Map();
+  /** @type {Array<{ chave: string, poligono: Record<string, any> }>} */
+  const entram = [];
+  /** @type {Map<string, number>} */
+  const vistas = new Map();
+  for (const poligono of novos || []) {
+    const base = chaveDoPoligono(poligono);
+    // dois polígonos iguais (não deveria haver) ficam com chaves diferentes: nenhum some
+    const n = vistas.get(base) || 0;
+    vistas.set(base, n + 1);
+    const chave = n ? `${base}#${n}` : base;
+    const id = noMapa.get(chave);
+    if (id != null) ficam.set(chave, id);
+    else entram.push({ chave, poligono });
+  }
+  const saem = [...noMapa].filter(([chave]) => !ficam.has(chave)).map(([, id]) => id);
+  return { entram, saem, ficam };
+}
+
+/**
  * Caixa que contém todas as áreas (para enquadrar a fazenda na primeira abertura), ou null sem áreas.
  * @param {Array<{ paths: Array<{ lat: number, lng: number }> }>} poligonos
  */
@@ -254,4 +291,181 @@ export async function limparMapaGoogleOrfao() {
   } catch {
     /* sem armazenamento */
   }
+}
+
+// ——— câmera a cada quadro e toque no app (D-PROD-373) ———
+
+/** @type {any} */
+let pluginNativo = null;
+/**
+ * O plugin nativo do mapa do Google, para ouvir eventos que a classe `GoogleMap` não expõe (`onCameraMove`, que o
+ * remendo `scripts/app/remendar-google-maps.mjs` liga no APK 1.0.7 em diante).
+ */
+export function pluginDoMapaGoogle() {
+  if (!pluginNativo) pluginNativo = registerPlugin(PLUGIN_MAPA_GOOGLE);
+  return pluginNativo;
+}
+
+/**
+ * A área (a `tag` do polígono) que contém o ponto, ou null. Com áreas sobrepostas, a de cima (a última posta).
+ * No app os polígonos não são clicáveis (o toque vai inteiro para o mapa) e o clique do mapa decide: ícone ou área.
+ * @param {Array<{ paths: Array<{ lat: number, lng: number }>, tag?: string }>} poligonos
+ * @param {number} lat @param {number} lng
+ * @returns {string | null}
+ */
+export function areaNoPonto(poligonos, lat, lng) {
+  for (let i = (poligonos || []).length - 1; i >= 0; i -= 1) {
+    const { paths, tag } = poligonos[i];
+    let dentro = false;
+    for (let a = 0, b = paths.length - 1; a < paths.length; b = a, a += 1) {
+      const pa = paths[a];
+      const pb = paths[b];
+      if (pa.lat > lat !== pb.lat > lat && lng < ((pb.lng - pa.lng) * (lat - pa.lat)) / (pb.lat - pa.lat) + pa.lng) dentro = !dentro;
+    }
+    if (dentro && tag != null) return tag;
+  }
+  return null;
+}
+
+/**
+ * A partir deste número de APK (`versionCode`) o mapa nativo aceita a imagem `data:` nos marcadores (remendo
+ * D-PROD-374): os ícones do Mapa Geral viram marcadores do próprio mapa. APK 1.0.8 = código 9.
+ */
+export const APK_MARCADORES_NATIVOS = 9;
+
+/** O número do APK instalado (`versionCode`), ou 0 fora do app ou sem a informação. */
+export async function numeroDoApk() {
+  try {
+    if (!Capacitor.isNativePlatform()) return 0;
+    const info = await App.getInfo();
+    const n = Number(info?.build);
+    return Number.isFinite(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// ─── Linhas e "minha localização" (D-PROD-375, etapa 4) ───
+
+/** Cor e espessura das linhas e da localização, as mesmas do MapLibre (`ensureMgLayers`). */
+export const COR_LINHA_PADRAO = "#f59e0b";
+export const LARGURA_LINHA_PX = 3;
+export const COR_LOCALIZACAO = "#4285F4";
+/** O ponto azul por cima de tudo (como o z-index 10000 do MapLibre). */
+export const Z_LOCALIZACAO = 10000;
+/**
+ * No app (marcadores nativos), o ponto azul fica POR BAIXO dos ícones e por cima dos nomes: o mapa nativo não deixa o
+ * toque atravessar um marcador, e o ponto por cima roubaria o toque do lote, cocho, ponto ou tarefa embaixo dele.
+ */
+export const Z_LOCALIZACAO_NATIVO = 400;
+/** O ponto azul: 24 px, borda branca de 3 px e sombra. */
+export const TAMANHO_PONTO_LOCALIZACAO = 24;
+
+/**
+ * Linhas do Mapa Geral (cerca, estrada, rede...) para o Google: a cor da linha, 3 px, `tag` = id. Linha com menos de
+ * 2 pontos fica de fora.
+ * @param {any[]} linhas @param {number} [escala] px do Google por px da página (Android: a densidade da tela)
+ */
+export function polilinhasDasLinhas(linhas, escala = 1) {
+  /** @type {Array<{ path: Array<{ lat: number, lng: number }>, strokeColor: string, strokeOpacity: number, strokeWeight: number, clickable: boolean, zIndex: number, tag: string }>} */
+  const saida = [];
+  for (const linha of linhas || []) {
+    if (!linha || linha.id == null) continue;
+    const pontos = parseVertices(linha.coordenadas?.coords);
+    if (pontos.length < 2) continue;
+    saida.push({
+      path: pontos.map((p) => ({ lat: p.lat, lng: p.lng })),
+      strokeColor: linha.coordenadas?.cor || linha.cor || COR_LINHA_PADRAO,
+      strokeOpacity: 1,
+      strokeWeight: LARGURA_LINHA_PX * escala,
+      clickable: true,
+      zIndex: 2,
+      tag: String(linha.id),
+    });
+  }
+  return saida;
+}
+
+/**
+ * Raio do círculo de precisão (m): a precisão REAL da leitura do GPS, entre 3 e 500 m; sem ela, 20 m (D-PROD-302).
+ * @param {unknown} precisao
+ */
+export function raioDaPrecisao(precisao) {
+  const p = Number(precisao);
+  return Number.isFinite(p) && p > 0 ? Math.min(Math.max(p, 3), 500) : 20;
+}
+
+/**
+ * O círculo de precisão em volta da localização (como o do MapLibre: azul, 15% de preenchimento, borda fina).
+ * @param {{ lat: number, lng: number, accuracy?: number | null }} pos @param {number} [escala]
+ */
+export function circuloDaLocalizacao(pos, escala = 1) {
+  return {
+    center: { lat: pos.lat, lng: pos.lng },
+    radius: raioDaPrecisao(pos.accuracy),
+    fillColor: COR_LOCALIZACAO,
+    fillOpacity: 0.15,
+    strokeColor: COR_LOCALIZACAO,
+    strokeOpacity: 0.3,
+    strokeWeight: 1 * escala,
+    clickable: false,
+    zIndex: 3,
+    tag: "minha-localizacao",
+  };
+}
+
+/** @type {Map<number, string | null>} */
+const pontosDesenhados = new Map();
+
+/**
+ * A imagem do ponto azul (URL `data:`), desenhada uma vez por densidade da tela; null sem canvas.
+ * @param {number} [pixelRatio]
+ */
+export function imagemDoPontoDeLocalizacao(pixelRatio = Math.max(1, Number(globalThis.devicePixelRatio) || 1)) {
+  const pr = Math.max(1, pixelRatio);
+  if (pontosDesenhados.has(pr)) return pontosDesenhados.get(pr) ?? null;
+  let url = null;
+  try {
+    if (typeof document !== "undefined") {
+      const t = TAMANHO_PONTO_LOCALIZACAO;
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(t * pr);
+      canvas.height = Math.ceil(t * pr);
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.scale(pr, pr);
+        ctx.shadowColor = "rgba(0,0,0,0.4)";
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetY = 1;
+        ctx.beginPath();
+        ctx.arc(t / 2, t / 2, t / 2 - 2, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.beginPath();
+        ctx.arc(t / 2, t / 2, t / 2 - 5, 0, Math.PI * 2);
+        ctx.fillStyle = COR_LOCALIZACAO;
+        ctx.fill();
+        url = canvas.toDataURL("image/png");
+      }
+    }
+  } catch {
+    url = null;
+  }
+  pontosDesenhados.set(pr, url);
+  return url;
+}
+
+/**
+ * O marcador do ponto azul, ou null. No site, por cima de tudo e o toque passa para o que está por baixo (como no
+ * MapLibre); no app, por baixo dos ícones (`Z_LOCALIZACAO_NATIVO`) e o toque nele abre o pasto.
+ * @param {{ lat: number, lng: number } | null | undefined} pos
+ * @returns {import('./mapaGoogleWeb.js').MarcadorWeb | null}
+ */
+export function marcadorDaLocalizacao(pos) {
+  if (!pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) return null;
+  const url = imagemDoPontoDeLocalizacao();
+  if (!url) return null;
+  const t = TAMANHO_PONTO_LOCALIZACAO;
+  return { id: "eu", lat: pos.lat, lng: pos.lng, url, w: t, h: t, z: Z_LOCALIZACAO, zNativo: Z_LOCALIZACAO_NATIVO, titulo: "Sua localização", semToque: true };
 }

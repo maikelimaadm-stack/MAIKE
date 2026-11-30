@@ -19,7 +19,7 @@ import { aplicarEstiloPasto, paintEstiloPasto, MG_LAYER_IDS } from "@/lib/maplib
 afterEach(cleanup);
 
 const controles = (extra = {}) => (
-  <MapaControlesMobile mapType="roadmap" setMapType={() => {}} onRefresh={() => {}} onLocate={() => {}} onToggleDrag={() => {}} onOpenTarefas={() => {}} onOpenFiltros={() => {}} {...extra} />
+  <MapaControlesMobile mapType="roadmap" setMapType={() => {}} onToggleDrag={() => {}} onOpenTarefas={() => {}} onOpenFiltros={() => {}} {...extra} />
 );
 
 describe("Shell e controles (D-PROD-132)", () => {

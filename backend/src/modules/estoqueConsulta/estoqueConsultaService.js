@@ -28,6 +28,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec } from '../financeiro/decimalFinanceiro.js';
 import { unidadePublica } from '../produtos/unidadeLancamento.js';
+import { unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import { ORIGEM_SAIDA_ESTOQUE, loteVencido, lotesFifo, ordenarFefo } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { MARCA_EXCLUSAO_RECALCULO } from '../estoqueRecalculo/estoqueReplay.js';
@@ -45,8 +46,11 @@ const LEITURA = Object.freeze({ maxWait: 2000, timeout: 9000, isolationLevel: /*
 /** `origem_sistema` do motor: minúsculas e `_` (a lista de origens é do motor; origem sem movimento só devolve vazio). */
 const ORIGEM_VALIDA = /^[a-z_]{1,32}$/;
 
-/** Unidade em que o motor expressa a quantidade do Produto: L para L; KG para o resto (SACO guarda kg). */
-export const unidadeDeEstoque = (unidadePrincipal) => (unidadePrincipal === 'L' ? 'L' : 'KG');
+/**
+ * Unidade em que o motor expressa a quantidade do Produto (D-PROD-371): a unidade de estoque dele (KG, L, SC, UN...);
+ * KG para o SACO legado (guarda kg) e para o vazio.
+ */
+export const unidadeDeEstoque = (unidadePrincipal) => unidadeEstoqueEfetiva({ unidade_principal_estoque: unidadePrincipal });
 
 const texto = (valor, casas) => dec(valor ?? 0).toFixed(casas);
 const textoOuNulo = (valor, casas) => (valor === null || valor === undefined ? null : dec(valor).toFixed(casas));
@@ -346,6 +350,8 @@ const comoMovimentoResumo = (m, ajuste = null) => ({
   saldo_depois: textoOuNulo(semAjuste(m.saldo_depois, ajuste), CASAS_QUANTIDADE),
   movimento_pai_id: m.movimento_pai_id ?? null,
   movimento_filho_id: m.movimento_filho_id ?? null,
+  // D-PROD-382: o documento de origem (entrada, saída ou ajuste do estoque), para as ações da linha.
+  lancamento_origem_id: m.lancamento_origem_id ?? null,
   // D-PROD-313: a unidade em que a quantidade foi digitada (D-PROD-310), a quantidade digitada e o fator; nulas = sem conversão.
   ...unidadePublica(m),
 });
@@ -354,7 +360,7 @@ const comoMovimentoResumo = (m, ajuste = null) => ({
 const COLUNAS_RESUMO = Prisma.sql`m.id, m.numero_movimentacao, m.data_movimentacao, m.tipo_movimentacao, m.tipo_detalhado, m.origem_sistema,
   m.status, m.produto_id, m.produto_nome, m.produto_codigo, m.quantidade, m.unidade_medida, m.valor_unitario, m.valor_total,
   m.local_estoque_origem, m.local_origem, m.local_estoque_destino, m.local_destino, m.saldo_antes, m.saldo_depois,
-  m.movimento_pai_id, m.movimento_filho_id, m.unidade_lancamento, m.quantidade_lancamento, m.fator_lancamento, m."createdAt"`;
+  m.movimento_pai_id, m.movimento_filho_id, m.lancamento_origem_id, m.unidade_lancamento, m.quantidade_lancamento, m.fator_lancamento, m."createdAt"`;
 
 /** Campos do parente no detalhe. */
 const SELECT_RESUMO = Object.freeze({
@@ -452,14 +458,6 @@ const documentoDeOrigem = async (tx, cli, m) => {
   if (m.origem_sistema === 'abastecimento_patrimonio') {
     const ab = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, ...porMovimento }, select: { id: true, numero: true } });
     return ab ? { tipo: 'ABASTECIMENTO', id: ab.id, numero: ab.numero, rotulo: `Abastecimento nº ${ab.numero}`, pagina: 'Abastecimentos' } : null;
-  }
-  if (m.origem_sistema === 'apontamento_atividade') {
-    const linha = await tx.atividadeApontamentoProduto.findFirst({
-      where: { cliente_id: cli, ...porMovimento },
-      select: { apontamento: { select: { id: true, atividade: { select: { id: true, numero: true, nome: true } } } } },
-    });
-    const a = linha?.apontamento?.atividade;
-    return a ? { tipo: 'ATIVIDADE', id: a.id, numero: a.numero, rotulo: `Atividade nº ${a.numero} — ${a.nome}`, pagina: 'LancamentoAtividades' } : null;
   }
   // D-PROD-259: a entrada manual (e o estorno dela), achada pela FK do item; a tela abre o detalhe dela na mesma tela
   // (sem página própria: a aba Entradas saiu). A origem não é citada aqui (P7: só o motor a conhece).

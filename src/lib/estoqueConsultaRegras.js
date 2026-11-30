@@ -2,7 +2,7 @@
  * Estoque — Saldo e Movimentos (D-PROD-255): rótulos e formatação das consultas.
  *
  * Os decimais vêm do servidor como TEXTO canônico ("150.0000"); nada aqui faz
- * aritmética de ponto flutuante. Quantidade na unidade do Produto (L ou kg).
+ * aritmética de ponto flutuante. Quantidade na unidade de estoque do Produto (D-PROD-371: kg, L, SC, UN...).
  * Datas em DD/MM/AAAA, dinheiro em R$.
  */
 import { formatarMoeda } from '@/lib/dinheiroDecimal';
@@ -103,8 +103,16 @@ export const formatarInstante = (iso) => {
   return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-/** "150" + "L" → "150 L"; "KG" → "kg". @param {unknown} v @param {unknown} unidade */
-export const formatarQtd = (v, unidade) => (typeof v === 'string' ? formatarQuantidadeCurta(v, unidade) : '');
+/**
+ * "150" + "L" → "150 L"; "KG" → "kg". D-PROD-371: outra unidade de estoque sai com a sigla ("40 SC", "12 UN").
+ * @param {unknown} v @param {unknown} unidade
+ */
+export const formatarQtd = (v, unidade) => {
+  if (typeof v !== 'string') return '';
+  const sigla = typeof unidade === 'string' ? unidade.trim().toUpperCase() : '';
+  if (!sigla || sigla === 'KG' || sigla === 'L' || sigla === 'SACO') return formatarQuantidadeCurta(v, sigla || unidade);
+  return `${formatarQuantidadeCurta(v, null)} ${sigla}`;
+};
 
 /** Sem o centavo quebrado: R$ 1.234,56; custo com até 4 casas. @param {unknown} v */
 export const formatarReais = (v) => (typeof v === 'string' ? formatarMoeda(v, { casas: 2 }) : '');
@@ -139,3 +147,21 @@ export const depositoDoMovimento = (m) => {
 
 /** @param {string|null|undefined} dia AAAA-MM-DD ou vazio */
 export const ehDia = (dia) => typeof dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dia);
+
+/**
+ * D-PROD-382 — o documento do ESTOQUE por trás de uma linha de Movimentos (a entrada, a saída manual ou o ajuste), para
+ * as ações do ⚡ da linha (Editar, Duplicar, Excluir). O motor grava o id do documento em `lancamento_origem_id`.
+ * Movimento de outra origem (atividade, cocho, financeiro, transferência, abastecimento), estorno ou já excluído: `null`
+ * — esse se corrige no lançamento de origem.
+ * @param {any} m a linha da lista
+ * @returns {{ tipo: 'entrada'|'saida'|'ajuste', id: string } | null}
+ */
+export const documentoDaLinha = (m) => {
+  if (!m || m.excluido === true || m.estorno === true) return null;
+  const id = typeof m.lancamento_origem_id === 'string' ? m.lancamento_origem_id : '';
+  if (!id) return null;
+  if (m.origem_sistema === 'entrada_estoque') return { tipo: 'entrada', id };
+  if (m.origem_sistema === 'saida_estoque') return { tipo: 'saida', id };
+  if (m.origem_sistema === 'ajuste_estoque') return { tipo: 'ajuste', id };
+  return null;
+};

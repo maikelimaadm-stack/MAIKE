@@ -1,6 +1,6 @@
 # Estado Atual
 
-**Atualizado em:** 2026-11-27 (missões ativas D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
+**Atualizado em:** 2026-11-29 (missões ativas D-PROD-385 (editor no próprio Mapa Geral, app e site; régua; botões; APK 1.0.10), D-PROD-384 (mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto), D-PROD-383 (atividades removidas para recomeçar do zero), D-PROD-382 (estoque: Editar, Duplicar e Excluir no ⚡ da linha), D-PROD-381 (canal de teste do app), D-PROD-380 (sincronização como no AgriWebb: leve e por baixo), D-PROD-379 (nomes com contorno; no app, tamanho fixo e somem quando não cabem), D-PROD-378 (camada nativa desligada, volta aos marcadores do mapa), D-PROD-376 (mapa do Google no app: camada nativa do Android, APK 1.0.9), D-PROD-375 (mapa do Google, etapa 4: linhas, localização e "Localizar"), D-PROD-374 (mapa do Google: nomes dos pastos e ícones nativos no app, APK 1.0.8), D-PROD-373 (mapa do Google no app: ícones andam com o mapa, APK 1.0.7), D-PROD-371 (estoque na unidade do cadastro, UE-1), D-PROD-372 (mapa do Google no app: marcadores), D-PROD-370 (cadastro de ponto simples), D-PROD-369 (mapa do Google, etapa 2: marcadores no site), D-PROD-368 (cadastro de produto, conversão de unidades), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
 dados e SDK Base44 fora do runtime; Supabase `_prisma_migrations` **14/14** e **38**
 tabelas de app alinhadas ao Prisma — ver
 [`GAP-AUDIT-POS-BASE44-2026-10-27.md`](./GAP-AUDIT-POS-BASE44-2026-10-27.md) e
@@ -9,13 +9,169 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-11-27) — MAIKE-PRODUTO-TELA-BASE1: "Conversão de unidades" no padrão Base1 (D-PROD-368)
+## Missão ativa (2026-11-29) — MAIKE-MAPA-EDITOR: editor no próprio Mapa Geral, app e site (D-PROD-385)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-385**: adicionar, editar e excluir pastos, pontos e linhas em cima do Mapa Geral pela mira (sem trocar de tela); régua em metros em qualquer aba; botões redondos de 52 px, ligado em verde; sem Atualizar (relê ao voltar); localização no alto, liga/desliga e centralizar; permissões do Cadastro do Mapa |
+| App | testado no canal de teste (TESTE 30 a 37); APK oficial **1.0.10** |
+| Site | o mesmo editor no mapa do Google e no MapLibre |
+| Banco | sem migration |
+| Relatório | [`MAIKE-MAPA-EDITOR-NO-MAPA-D385-REPORT.md`](./MAIKE-MAPA-EDITOR-NO-MAPA-D385-REPORT.md) |
+| Próximas | ajustes do proprietário no uso de campo; mover ponto ainda passa pela janela dos dados (grava junto o cocho/depósito/bebedouro ligado) |
+
+## Missão ativa (2026-11-29) — MAIKE-MAPA-GOOGLE: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto (D-PROD-384)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-384**: nomes de tamanho fixo por tabela (nome inteiro por tamanho do pasto, siglas todas juntas do zoom 13), letra negrito com sombra, ponta do lote no ponto e nome logo abaixo, mapa do app sempre reto, fundo escuro ao abrir; site com a mesma tabela |
+| App | testado no canal de teste (TESTE 21 a 25); APK de teste novo com os remendos renumerados e sem o dos nomes no chão |
+| Banco | sem migration |
+| Relatório | [`MAIKE-MAPA-GOOGLE-NOMES-TABELA-D384-REPORT.md`](./MAIKE-MAPA-GOOGLE-NOMES-TABELA-D384-REPORT.md) |
+| Próximas | APK oficial 1.0.10 sai com a D-PROD-385; MapLibre (site sem o Google) segue o modelo antigo dos nomes |
+
+## Missão ativa (2026-11-28) — MAIKE-ATIVIDADES: remover tudo das atividades para recomeçar do zero (D-PROD-383)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-383**: saem as atividades e lançamentos, os tipos de atividade, os Serviços, a reforma de pastagem e o Diário/ações no mapa, no código e no banco; os grupos de atividade ficam só para as tarefas |
+| Banco | migration CONTRACT `20261128100000_remover_atividades` (16 tabelas + 2 colunas do `AbastecimentoBem`); o merge pode vir antes (o código novo não usa as tabelas antigas); em produção só com GO escrito (`MIGRATION_CONTRACT_AUTORIZADO=D-PROD-383`) |
+| App | sem APK novo |
+| PR | rascunho, sem merge até o proprietário pedir |
+| Relatório | [`REMOVER-ATIVIDADES-D383-REPORT.md`](./REMOVER-ATIVIDADES-D383-REPORT.md) |
+| Próximas | o proprietário explica a estrutura nova das atividades (cadastro e lançamentos) |
+
+## Missão ativa (2026-11-28) — MAIKE-ESTOQUE-ACOES: Editar, Duplicar e Excluir no ⚡ da linha de Movimentos (D-PROD-382)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-382**: o ⚡ da linha de uma entrada ou saída do estoque tem Editar, Duplicar e Excluir; o do ajuste, Excluir; outras origens só "Ver detalhes"; "Duplicar" abre um movimento novo com os dados do documento |
+| Banco | sem migration (a linha da lista passa a trazer `lancamento_origem_id`) |
+| Relatório | [`MAIKE-ESTOQUE-ACOES-LINHA-D382-REPORT.md`](./MAIKE-ESTOQUE-ACOES-LINHA-D382-REPORT.md) |
+| Próximas | UE-2 (rótulos na unidade real, LT), quando o proprietário retomar |
+
+## Missão ativa (2026-11-28) — MAIKE-APP: canal de teste do app, APK de teste e atualizações de teste antes do merge (D-PROD-381)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-381**: o APK de teste (selo "TESTE") recebe só as atualizações de teste, publicadas pelo workflow `app-teste` a partir de uma branch, sem PR nem merge; o oficial não muda |
+| Banco | sem migration |
+| App | APK de teste na Release `app-teste`; o oficial segue 1.0.9 |
+| Próximas | o proprietário manda as instruções dos nomes e do mapa; cada tentativa vai pelo canal de teste |
+
+## Missão ativa (2026-11-28) — MAIKE-SINCRONIA: leve e por baixo, como no AgriWebb (D-PROD-380)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-380**: a sincronização automática envia e baixa só o que mudou, sem o cartão "Sincronizando" no meio da tela; a completa só depois de 12 h ou no "Sincronizar agora"; o ícone do topo mostra quantos faltam enviar |
+| Banco | sem migration |
+| App | sem APK novo (atualização automática) |
+| Relatório | [`SINCRONIA-LEVE-COMO-AGRIWEBB-D380-REPORT.md`](./SINCRONIA-LEVE-COMO-AGRIWEBB-D380-REPORT.md) |
+| Próximas | Etapa 2: SQLite no celular (registro por registro), telas lendo do celular primeiro, "só o que mudou" nas listas que ainda vêm inteiras |
+
+## Missão ativa (2026-11-28) — MAIKE-MAPA-GOOGLE: nomes com contorno; no app, tamanho fixo e somem quando não cabem (D-PROD-379)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-379**: contorno escuro fino nas letras dos nomes; no app, nome de tamanho fixo (sem refazer no zoom), nível igual para todos e o nome some quando bate em outro nome ou ícone; ícones sem mudança; marcadores com a margem mínima |
+| Banco | sem migration |
+| App | sem APK novo (atualização automática) |
+| Relatório | [`MAPA-GOOGLE-NOMES-FIXOS-D379-REPORT.md`](./MAPA-GOOGLE-NOMES-FIXOS-D379-REPORT.md) |
+| Próximas | etapa 4b (arrastar lote, piscar, local da tarefa, toque longo); 5 testes; 6 padrão |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-GOOGLE: camada nativa desligada, volta aos marcadores do mapa (D-PROD-378)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-378**: no APK 1.0.9 os ícones e nomes "se moviam conforme o zoom" (a camada fica atrás do mapa); `CAMADA_NATIVA_LIGADA = false`, o app volta aos marcadores do mapa (D-PROD-374) |
+| Banco | sem migration |
+| App | sem APK novo (atualização automática) |
+| Próximas | melhorar nomes e ícones nos marcadores do mapa (pesquisa de como apps do setor mostram rótulos) |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-GOOGLE: a camada do Mapa Geral desenhada pelo Android; APK 1.0.9 (D-PROD-376)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-376**: no app Android, ícones e nomes desenhados por uma camada nativa do app (`CamadaDoMapaPlugin`/`CamadaDoMapaView`), colada no mapa; os nomes mudam de tamanho junto com o zoom; as imagens são as do sistema |
+| Banco | sem migration |
+| App | **APK 1.0.9 (código 10)**, `nativoMinimo` 5 (1.0.8: marcadores do mapa; 1.0.7 ou antes: camada da página) |
+| Relatório | [`MAPA-GOOGLE-CAMADA-NATIVA-D376-REPORT.md`](./MAPA-GOOGLE-CAMADA-NATIVA-D376-REPORT.md) |
+| Próximas | nível dos nomes no nativo; a camada no iPhone; etapa 4b (arrastar lote, piscar, local da tarefa, toque longo); 5 testes; 6 padrão |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-GOOGLE: linhas, minha localização e "Localizar" no mapa do Google (D-PROD-375)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-375**: linhas do Mapa Geral (o toque mostra nome e tipo), o ponto azul com o círculo da precisão e o "Localizar" no mapa do Google, no site e no app |
+| Banco | sem migration |
+| App | sem APK novo (atualização automática; APK atual 1.0.8) |
+| Relatório | [`MAPA-GOOGLE-ETAPA4-LINHAS-LOCALIZACAO-D375-REPORT.md`](./MAPA-GOOGLE-ETAPA4-LINHAS-LOCALIZACAO-D375-REPORT.md) |
+| Próximas | etapa 4: arrastar lote ("Mover"), piscar o identificador, local da tarefa pelo toque, toque longo na área; 5 testes com o proprietário; 6 vira o padrão |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-GOOGLE: nomes dos pastos e ícones nativos no app; APK 1.0.8 (D-PROD-374)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-374**: nomes dos pastos no mapa do Google com as regras do MapLibre (site e app); no app, os ícones e os nomes viram marcadores do próprio mapa nativo (remendo: imagem `data:` e toque no marcador) e andam colados nele |
+| Banco | sem migration |
+| App | **APK 1.0.8 (código 9)**, `nativoMinimo` 5 (no 1.0.7 ou mais antigo, os ícones seguem no `div` por cima do mapa, uma câmera por quadro) |
+| Relatório | [`MAPA-GOOGLE-ETAPA3-NOMES-D374-REPORT.md`](./MAPA-GOOGLE-ETAPA3-NOMES-D374-REPORT.md) |
+| Próximas | 4 arrastar lote, piscar, linhas, localização, coloração, "Localizar"; 5 testes com o proprietário; 6 vira o padrão |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-GOOGLE: os ícones do app andam junto com o mapa; APK 1.0.7 (D-PROD-373)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-373**: remendo no plugin (`postinstall`) para o mapa nativo avisar a câmera a cada quadro; os ícones acompanham o arrasto e o zoom; todo toque é do mapa (o clique do mapa decide entre ícone e área) |
+| Banco | sem migration |
+| App | **APK 1.0.7 (código 8)**, `nativoMinimo` 5 (no 1.0.6 os ícones somem durante o movimento) |
+| Relatório | [`MAPA-GOOGLE-APP-CAMERA-D373-REPORT.md`](./MAPA-GOOGLE-APP-CAMERA-D373-REPORT.md) |
+
+## Missão ativa (2026-11-27) — MAIKE-ESTOQUE-UNIDADE-CADASTRO: estoque na unidade do cadastro, UE-1 (D-PROD-371)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-371** (emenda da Constituição aprovada pelo proprietário): a unidade de estoque é a Unidade de Medida do cadastro (KG, L, SC, UN...); um campo só na tela; troca só sem histórico; conversões a partir dela (só KG ↔ L proibido); rótulos reais; cocho recusa estoque fora de KG até a UE-3 |
+| Banco | migration CONTRACT `20261127200000_estoque_unidade_cadastro` (6 CHECKs mais largos, sem DML), **aplicada em produção em 2026-11-27**, antes do merge da PR #460 (`SCHEMA_APPLIED_PROD: SIM`; 84 migrations, 0 abertas) |
+| Branch | `claude/estoque-unidade-cadastro` (sobre `claude/produto-tela-base1`) |
+| Documentos | [SPEC](./MAIKE-ESTOQUE-UNIDADE-CADASTRO-SPEC.md) · [relatório UE-1](./MAIKE-ESTOQUE-UNIDADE-CADASTRO-UE1-REPORT.md) · [runbook](./MAIKE-ESTOQUE-UNIDADE-CADASTRO-RUNBOOK-RELEASE.md) |
+| Próximas | **UE-2**: financeiro, linha de produto da atividade, transferência e telas do estoque em qualquer unidade · **UE-3**: cocho, depósito e formulação pelo "kg por unidade de estoque", sem a trava |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-GOOGLE: lotes, cochos, pontos e tarefas no mapa do Google do app (D-PROD-372)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-372**: no app, os mesmos ícones do sistema num `div` por cima do mapa nativo, posicionados pela câmera; somem enquanto o mapa se mexe e voltam quando ele para; o toque fora do ícone é do mapa |
+| Banco | sem migration |
+| App | sem APK novo (atualização automática); APK atual 1.0.6 |
+| Relatório | [`MAPA-GOOGLE-APP-MARCADORES-D372-REPORT.md`](./MAPA-GOOGLE-APP-MARCADORES-D372-REPORT.md) |
+| Próximas | 3 nomes dos pastos; 4 arrastar lote, piscar, linhas, localização, coloração, "Localizar"; 5 testes com o proprietário; 6 vira o padrão |
+
+## Missão ativa (2026-11-27) — MAIKE-MAPA-GOOGLE: etapa 2, lotes, cochos, pontos e tarefas no mapa do Google do site (D-PROD-369)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-369**: no site, o mapa do Google é a Maps JavaScript API direto (`mapaGoogleWeb.js`) com os marcadores do Mapa Geral numa camada `OverlayView`: mesma imagem, posição, ordem e clique do MapLibre (`itensDoMapaGeral.js`, `useMarcadoresGoogle.js`) |
+| Banco | sem migration |
+| App | sem APK novo; no app (mapa nativo) os marcadores ficam para uma etapa própria |
+| Relatório | [`MAPA-GOOGLE-ETAPA2-D369-REPORT.md`](./MAPA-GOOGLE-ETAPA2-D369-REPORT.md) |
+| Próximas | 3 nomes; 4 arrastar lote, piscar, linhas, localização, coloração, "Localizar"; marcadores no app |
+
+## Missão ativa (2026-11-27) — MAIKE-PONTO-SIMPLES: cocho e depósito sem instruções, avisos nem Observações (D-PROD-370)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-370**: o formulário do ponto sem textos de ajuda, sem caixas de aviso, sem Observações e sem os campos de alerta do cocho; rótulos mais claros; o que é gravado não muda |
+| Banco | sem migration; sem APK novo |
+| Relatório | [`PONTO-SIMPLES-D370-REPORT.md`](./PONTO-SIMPLES-D370-REPORT.md) |
+
+## Missão anterior (2026-11-27) — MAIKE-PRODUTO-TELA-BASE1: "Conversão de unidades" no padrão Base1 (D-PROD-368)
 
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-368**: aba "Unidades" do produto vira "Conversão de unidades", com os campos do Base1; a unidade da quantidade por implemento ganha caixa própria |
 | Banco | sem migration |
-| Branch | `claude/produto-tela-base1` (PR em rascunho) |
+| Branch | `claude/produto-tela-base1` (PR #456, mergeada) |
 | Relatório | [`MAIKE-PRODUTO-TELA-BASE1-REPORT.md`](./MAIKE-PRODUTO-TELA-BASE1-REPORT.md) |
 | Próximas | estoque na unidade do cadastro (SC, UN, CX): proposta de emenda da Constituição para o proprietário aprovar |
 
@@ -30,7 +186,7 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md`](./MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md) |
 | Próximas | 2 marcadores; 3 nomes; 4 coloração, focos, arrastar lote, localização; depois vira o padrão e a Map Tiles API sai |
 
-## Missão ativa (2026-11-27) — MAIKE-MAPA-CADASTRO: etapa 5, KMZ e exclusão sem internet (D-PROD-367)
+## Missão anterior (2026-11-27) — MAIKE-MAPA-CADASTRO: etapa 5, KMZ e exclusão sem internet (D-PROD-367)
 
 | Item | Estado |
 |---|---|
@@ -908,7 +1064,7 @@ rollout pausado **D-PROD-41**)
 | Branch / PR | `feat/atividades-tipos-fixos` · PR **#338**, mergeada na `main` `bab0f38a` |
 | Escopo | 7 tipos fixos obrigatórios na categoria; cadastro de operação com tipo + nome + ativo; "Registrar serviço" em dois passos (tipo, depois operação) com as quatro seções sempre visíveis; Manejos do mapa abre o mesmo formulário com a área preenchida; Grupo e as 8 chaves fora das telas de atividade |
 | Backend | `categoria` obrigatória (7 valores) em `POST/PATCH /tipos-atividade`; grupo `GERAL` e chaves em padrão na criação. **Nenhuma migration** |
-| Dados | Produção em 2026-11-19 (GO "aplica" do proprietário, que declarou tudo teste): apagadas as 6 atividades de teste (7 áreas, 6 lançamentos, 3 linhas de máquina, nenhum insumo, mão de obra, serviço ou abastecimento) e as operações TES e TESTE; **COMBATE CONTRA CIGARRINHA** ficou em Aplicação com as chaves do padrão. O script `scripts/ops/tipos-fixos-atividade-dados.mjs` não foi usado (sem `DATABASE_URL`): transação única por `execute_sql`, com guardas antes e depois. Registro no [relatório](./MAIKE-ATIVIDADES-TIPOS-FIXOS-REPORT.md) §3.1 |
+| Dados | Produção em 2026-11-19 (GO "aplica" do proprietário, que declarou tudo teste): apagadas as 6 atividades de teste (7 áreas, 6 lançamentos, 3 linhas de máquina, nenhum insumo, mão de obra, serviço ou abastecimento) e as operações TES e TESTE; **COMBATE CONTRA CIGARRINHA** ficou em Aplicação com as chaves do padrão. O script `tipos-fixos-atividade-dados.mjs` (removido na D-PROD-383) não foi usado (sem `DATABASE_URL`): transação única por `execute_sql`, com guardas antes e depois. Registro no [relatório](./MAIKE-ATIVIDADES-TIPOS-FIXOS-REPORT.md) §3.1 |
 | Relatório | [`MAIKE-ATIVIDADES-TIPOS-FIXOS-REPORT.md`](./MAIKE-ATIVIDADES-TIPOS-FIXOS-REPORT.md) |
 
 ## Missão anterior (2026-11-19) — MAIKE-ESTOQUE-E1-E2: tela Estoque com Saldo e Movimentos, só consulta (D-PROD-255)
