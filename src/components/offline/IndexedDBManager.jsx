@@ -1,4 +1,12 @@
 // IndexedDB Manager para persistência offline
+//
+// SQLite no app (etapa 1): no app com os plugins novos, as funções genéricas abaixo guardam no SQLite
+// (mesmas lojas, mesmas chaves, mesmo resultado). No site, nos testes e no APK antigo continuam no
+// IndexedDB, sem mudança. Ver `src/lib/armazenamento/`.
+import { usaSQLite } from '@/lib/armazenamento/plataforma';
+import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
+import * as lojaSQLite from '@/lib/armazenamento/lojaGenerica';
+
 const DB_NAME = 'pesagens_offline_db';
 const DB_VERSION = 6;
 
@@ -21,6 +29,9 @@ const STORES = {
 };
 
 let db = null;
+
+/** Esta abertura do app guarda no SQLite? (No site e no teste responde sem esperar.) */
+const noSQLite = async () => usaSQLite() && (await armazenamentoPronto()) === 'sqlite';
 
 export const initDB = () => {
   return new Promise((resolve, reject) => {
@@ -154,6 +165,7 @@ export const initDB = () => {
 
 // Funções genéricas CRUD
 export const addItem = async (storeName, item) => {
+  if (await noSQLite()) return lojaSQLite.adicionar(DB_NAME, storeName, item);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -166,6 +178,7 @@ export const addItem = async (storeName, item) => {
 };
 
 export const putItem = async (storeName, item) => {
+  if (await noSQLite()) return lojaSQLite.gravar(DB_NAME, storeName, item);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -178,6 +191,7 @@ export const putItem = async (storeName, item) => {
 };
 
 export const getItem = async (storeName, key) => {
+  if (await noSQLite()) return lojaSQLite.ler(DB_NAME, storeName, key);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -190,6 +204,7 @@ export const getItem = async (storeName, key) => {
 };
 
 export const getAllItems = async (storeName) => {
+  if (await noSQLite()) return lojaSQLite.lerTodos(DB_NAME, storeName);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -202,6 +217,7 @@ export const getAllItems = async (storeName) => {
 };
 
 export const getItemsByIndex = async (storeName, indexName, value) => {
+  if (await noSQLite()) return lojaSQLite.lerPorIndice(DB_NAME, storeName, indexName, value);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -215,6 +231,10 @@ export const getItemsByIndex = async (storeName, indexName, value) => {
 };
 
 export const deleteItem = async (storeName, key) => {
+  if (await noSQLite()) {
+    await lojaSQLite.apagar(DB_NAME, storeName, key);
+    return;
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -227,6 +247,10 @@ export const deleteItem = async (storeName, key) => {
 };
 
 export const clearStore = async (storeName) => {
+  if (await noSQLite()) {
+    await lojaSQLite.limpar(DB_NAME, storeName);
+    return;
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -239,6 +263,7 @@ export const clearStore = async (storeName) => {
 };
 
 export const bulkPut = async (storeName, items) => {
+  if (await noSQLite()) return lojaSQLite.gravarVarios(DB_NAME, storeName, items);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');

@@ -32,6 +32,7 @@ import { classificarFalhaDeEnvio } from "@/lib/offline/sincronizacao/motorDeSinc
 import { eIdDoAparelho, novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { getOfflineTenant } from "@/lib/offline/offlineTenant";
 import { contadorDeCopiasDoAparelho } from "@/lib/offline/copiasDoAparelho";
+import { usaSQLite } from "@/lib/armazenamento/plataforma";
 
 const GLOBAL_EMPRESA_KEY = "__GLOBAL__";
 /** Sessão nativa ausente. Valor legítimo: entidade da Base44 não tem tenant do MAIKE. */
@@ -149,7 +150,7 @@ export const criarArmazenamentoIndexedDB = () => ({
  * originais **intactas**, em vez de fingir persistência que não existe.
  */
 export const offlineStorageDisponivel = () =>
-  typeof indexedDB !== "undefined" && indexedDB !== null;
+  usaSQLite() || (typeof indexedDB !== "undefined" && indexedDB !== null);
 
 /** Catálogo literal montado pelo provider: nome → operações online. */
 const CATALOGO = new Map();

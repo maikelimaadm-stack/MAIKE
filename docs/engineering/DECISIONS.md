@@ -11606,4 +11606,16 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Ordem de entrega:** o APK de teste usa o servidor de produção, então a parte 2 (PR #478) entra primeiro e esta parte vai para o APK de teste num PR próprio.
 - **Relatório:** [`MAIKE-TAREFAS-APP-D396-REPORT.md`](./MAIKE-TAREFAS-APP-D396-REPORT.md)
 
-<!-- Próxima decisão: D-PROD-397 -->
+## D-PROD-397 — SQLite no app, etapa 1: a base (fila, cópias, respostas e arquivos), sem perder nada
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "vamos mudar tudo para sqlite ok [...] faça na mesma pr ok porque dai farei testes"; para o site, "não preciso de nada offline" · **Migration do servidor:** nenhuma · **APK:** novo
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-397 (a D-PROD-395 está reservada pela PR #484 e a D-PROD-396 é a parte 3 das tarefas, nesta mesma PR #485). O marcador passa a D-PROD-398.
+
+- **Decisão:** no app, o armazenamento local passa do IndexedDB para o **SQLite** (`@capacitor-community/sqlite` 8.1.1), e fotos e áudios viram arquivos na pasta do app (`@capacitor/filesystem` 8.1.6). A troca fica por baixo das três portas (`IndexedDBManager`, `filaDeEnvio`, `respostasOffline`), sem mudar tela nem função exportada (`src/lib/armazenamento/`). Nesta etapa o esquema é genérico e versionado; as tabelas por entidade vêm na etapa 2, a partir de um catálogo declarativo de entidades.
+- **Sem perder nada:** a cópia do IndexedDB roda uma vez, antes de qualquer uso, com as mesmas chaves; é idempotente e retomável, e só no fim marca "feita". O IndexedDB fica como cópia de segurança. **Depois da cópia, o app nunca volta ao IndexedDB**: se o SQLite não abrir, tenta de novo e, se continuar sem abrir, a gravação no aparelho dá erro, para não reenviar em dobro nem gravar onde se perderia.
+- **Fora:** o site, os testes e o APK antigo (sem os plugins) continuam no IndexedDB. O "site só online" é um passo separado.
+- **Motor genérico e o futuro:** o motor (D-PROD-295) já é declarativo (`offline: true|false` por tipo). A etapa 2 leva os cadastros da fila antiga ao motor (código único) e cria o catálogo de entidades, que serve hoje e pode, no futuro, ser gerado por outra ferramenta. Construir uma plataforma low-code continua fora (D-PROD-03), até decisão do proprietário.
+- **Relatório:** [`MAIKE-SQLITE-ETAPA1-D397-REPORT.md`](./MAIKE-SQLITE-ETAPA1-D397-REPORT.md)
+
+<!-- Próxima decisão: D-PROD-398 -->

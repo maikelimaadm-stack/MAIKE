@@ -59,7 +59,8 @@
 
 import { naVezDaSincronia } from './vezDaSincronia.js';
 import { API_ERROR_CODES, getApiErrorMessage } from '@/apis/_core/ApiError';
-import { criarFilaIndexedDB, filaDeEnvioDisponivel } from './filaDeEnvio.js';
+import { criarFilaDoAparelho, criarFilaIndexedDB, filaDeEnvioDisponivel } from './filaDeEnvio.js';
+import { usaSQLite } from '../../armazenamento/plataforma.js';
 
 /** @typedef {import('./filaDeEnvio.js').ItemDaFila} ItemDaFila */
 /** @typedef {import('./filaDeEnvio.js').PortaDaFila} PortaDaFila */
@@ -215,7 +216,8 @@ let online = () => (typeof navigator === 'undefined' ? true : navigator.onLine !
 let passadaEmCurso = null;
 
 const portaDaFila = () => {
-  if (!porta && filaDeEnvioDisponivel()) porta = criarFilaIndexedDB();
+  // SQLite no app (etapa 1): o app com os plugins novos guarda a fila no SQLite.
+  if (!porta && filaDeEnvioDisponivel()) porta = usaSQLite() ? criarFilaDoAparelho() : criarFilaIndexedDB();
   return porta;
 };
 

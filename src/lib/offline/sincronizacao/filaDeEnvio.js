@@ -11,7 +11,14 @@
  *
  * IndexedDB próprio (`maike_fila_envio`), separado do cache de leituras e da
  * fila antiga de entidades: mudar um não obriga a migrar o outro.
+ *
+ * SQLite no app (etapa 1): no app com os plugins novos a mesma porta guarda no
+ * SQLite (`criarFilaSQLite`, banco `maike_fila_envio`, loja `itens`, mesmas
+ * chaves). O site, os testes e o APK antigo continuam no IndexedDB.
  */
+import { usaSQLite } from '../../armazenamento/plataforma.js';
+import { armazenamentoPronto } from '../../armazenamento/armazenamentoPronto.js';
+import * as lojaSQLite from '../../armazenamento/lojaGenerica.js';
 
 const BANCO = 'maike_fila_envio';
 const LOJA = 'itens';
@@ -108,7 +115,7 @@ const naLoja = async (modo, operar) => {
 };
 
 /** A fila durável existe neste aparelho? */
-export const filaDeEnvioDisponivel = () => typeof indexedDB !== 'undefined' && indexedDB !== null;
+export const filaDeEnvioDisponivel = () => usaSQLite() || (typeof indexedDB !== 'undefined' && indexedDB !== null);
 
 /** @returns {PortaDaFila} */
 export const criarFilaIndexedDB = () => ({
@@ -124,6 +131,42 @@ export const criarFilaIndexedDB = () => ({
     await naLoja('readwrite', (loja) => loja.delete(id));
   },
 });
+
+/**
+ * A mesma porta sobre o SQLite (mesmos métodos e semântica: `listar` na ordem
+ * das chaves, como o IndexedDB; `ler` devolve undefined quando não há; erro de
+ * gravação chega a quem gravou).
+ *
+ * @returns {PortaDaFila}
+ */
+export const criarFilaSQLite = () => ({
+  listar: async () => /** @type {ItemDaFila[]} */ (await lojaSQLite.lerTodos(BANCO, LOJA)),
+  ler: async (id) => /** @type {ItemDaFila|undefined} */ (await lojaSQLite.ler(BANCO, LOJA, id)),
+  gravar: async (item) => {
+    await lojaSQLite.gravar(BANCO, LOJA, item);
+  },
+  remover: async (id) => {
+    await lojaSQLite.apagar(BANCO, LOJA, id);
+  },
+});
+
+/**
+ * Porta do app que tem SQLite: espera a migração terminar e usa o SQLite; se
+ * nesta abertura o SQLite não ficou pronto, usa o IndexedDB (nada se perde).
+ *
+ * @returns {PortaDaFila}
+ */
+export const criarFilaDoAparelho = () => {
+  const sqlite = criarFilaSQLite();
+  const idb = criarFilaIndexedDB();
+  const porta = async () => ((await armazenamentoPronto()) === 'sqlite' ? sqlite : idb);
+  return {
+    listar: async () => (await porta()).listar(),
+    ler: async (id) => (await porta()).ler(id),
+    gravar: async (item) => (await porta()).gravar(item),
+    remover: async (id) => (await porta()).remover(id),
+  };
+};
 
 /**
  * Fila em memória, para teste (e como reserva quando o aparelho não tem

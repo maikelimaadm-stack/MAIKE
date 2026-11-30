@@ -10,7 +10,14 @@
  * dono do armazenamento offline) e apagado no logout.
  *
  * IndexedDB pode faltar (teste em Node, navegador restrito): tudo vira no-op.
+ *
+ * SQLite no app (etapa 1): no app com os plugins novos, as mesmas respostas
+ * ficam no SQLite (banco `maike_respostas_offline`, loja `respostas`, mesmas
+ * chaves). O site, os testes e o APK antigo continuam no IndexedDB.
  */
+import { usaSQLite } from '@/lib/armazenamento/plataforma';
+import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
+import * as lojaSQLite from '@/lib/armazenamento/lojaGenerica';
 
 const BANCO = 'maike_respostas_offline';
 const LOJA = 'respostas';
@@ -49,6 +56,22 @@ const abrir = () => {
 };
 
 const chaveDe = (tenant, caminho) => `${tenant}|${caminho}`;
+
+/** Esta abertura do app guarda no SQLite? (No site e no teste responde sem esperar.) */
+const noSQLite = async () => usaSQLite() && (await armazenamentoPronto()) === 'sqlite';
+
+/**
+ * Operação no SQLite que nunca lança (como o lado do IndexedDB).
+ * @template T @param {() => Promise<T>} fn @param {T} reserva @returns {Promise<T>}
+ */
+const semLancar = async (fn, reserva) => {
+  try {
+    return await fn();
+  } catch (erro) {
+    console.warn('[respostasOffline] SQLite falhou:', erro);
+    return reserva;
+  }
+};
 
 /**
  * @template T
@@ -89,6 +112,21 @@ export const guardarResposta = async (tenant, caminho, corpo, extra = undefined)
   // D-PROD-343: a resposta que chega por último nem sempre é a mais nova. A leitura lenta da sincronização, que saiu
   // ANTES de a tela reler depois de salvar, chegava depois e apagava o registro novo da cópia. Com as duas horas de
   // pedido, fica a do pedido mais recente (na mesma transação: ninguém grava no meio).
+  if (await noSQLite()) {
+    await semLancar(async () => {
+      const pedidoNovo = Number(extra?.pedido_em);
+      if (!Number.isFinite(pedidoNovo)) {
+        await lojaSQLite.gravar(BANCO, LOJA, novo);
+        return;
+      }
+      await lojaSQLite.lerEGravar(BANCO, LOJA, novo.chave, (atual) => {
+        const pedidoAtual = Number(atual?.pedido_em);
+        return Number.isFinite(pedidoAtual) && pedidoAtual > pedidoNovo ? undefined : novo;
+      });
+    }, undefined);
+    await podarSePreciso();
+    return;
+  }
   await comLoja('readwrite', (loja) => {
     const pedidoNovo = Number(extra?.pedido_em);
     if (!Number.isFinite(pedidoNovo)) return loja.put(novo);
@@ -111,7 +149,11 @@ export const guardarResposta = async (tenant, caminho, corpo, extra = undefined)
  */
 export const lerResposta = async (tenant, caminho) => {
   if (!tenant || !caminho) return undefined;
-  const registro = /** @type {any} */ (await comLoja('readonly', (loja) => loja.get(chaveDe(tenant, caminho))));
+  const registro = /** @type {any} */ (
+    (await noSQLite())
+      ? await semLancar(() => lojaSQLite.ler(BANCO, LOJA, chaveDe(tenant, caminho)), undefined)
+      : await comLoja('readonly', (loja) => loja.get(chaveDe(tenant, caminho)))
+  );
   return registro
     ? { corpo: registro.corpo, em: registro.em, marca: registro.marca ?? null, formato: registro.formato ?? null, pedido_em: Number.isFinite(registro.pedido_em) ? registro.pedido_em : null }
     : undefined;
@@ -125,6 +167,10 @@ export const lerResposta = async (tenant, caminho) => {
  */
 export const listarCaminhosGuardados = async (tenant) => {
   if (!tenant) return [];
+  if (await noSQLite()) {
+    const registros = await semLancar(() => lojaSQLite.lerPorIndice(BANCO, LOJA, 'tenant', tenant), []);
+    return registros.map((r) => r.caminho);
+  }
   const registros = /** @type {any[]|undefined} */ (
     await comLoja('readonly', (loja) => loja.index('tenant').getAll(IDBKeyRange.only(tenant)))
   );
@@ -137,12 +183,23 @@ export const listarCaminhosGuardados = async (tenant) => {
  */
 export const esquecerResposta = async (tenant, caminho) => {
   if (!tenant || !caminho) return;
+  if (await noSQLite()) {
+    await semLancar(() => lojaSQLite.apagar(BANCO, LOJA, chaveDe(tenant, caminho)), undefined);
+    return;
+  }
   await comLoja('readwrite', (loja) => loja.delete(chaveDe(tenant, caminho)));
 };
 
 /** Apaga as respostas do tenant (logout). Nunca lança. */
 export const esquecerRespostasDoTenant = async (tenant) => {
   if (!tenant) return;
+  if (await noSQLite()) {
+    await semLancar(async () => {
+      const chaves = await lojaSQLite.chavesPorIndice(BANCO, LOJA, 'tenant', tenant);
+      await lojaSQLite.apagarVarios(BANCO, LOJA, chaves);
+    }, undefined);
+    return;
+  }
   const caminhos = await listarCaminhosGuardados(tenant);
   if (!caminhos.length) return;
   await comLoja('readwrite', (loja) => {
@@ -156,6 +213,16 @@ const podarSePreciso = async () => {
   gravacoesDesdeAPoda += 1;
   if (gravacoesDesdeAPoda < 50) return;
   gravacoesDesdeAPoda = 0;
+  if (await noSQLite()) {
+    await semLancar(async () => {
+      const total = await lojaSQLite.contar(BANCO, LOJA);
+      if (total <= LIMITE) return;
+      // Sem as funções JSON do SQLite não dá para achar as mais antigas: não poda (só ocupa espaço).
+      const maisAntigas = await lojaSQLite.chavesOrdenadasPorCampo(BANCO, LOJA, 'em', total - LIMITE);
+      if (maisAntigas) await lojaSQLite.apagarVarios(BANCO, LOJA, maisAntigas);
+    }, undefined);
+    return;
+  }
   const total = /** @type {number|undefined} */ (await comLoja('readonly', (loja) => loja.count()));
   if (!total || total <= LIMITE) return;
   const excesso = total - LIMITE;
