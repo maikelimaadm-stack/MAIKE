@@ -11407,6 +11407,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 **Data:** 2026-11-30 · **Origem:** o proprietário, usando o app sem internet: "não altera ponto, não salva com imagem, não mostra histórico"; pediu a revisão de tudo, comparando com o jeito de trabalhar offline do app de referência (só a lógica).
 
 - **Referência estudada (só a lógica):** grava primeiro no celular e a tela lê do celular; id gerado no aparelho; cada comentário/evento é um registro próprio, mostrado na hora; foto com miniatura e arquivo guardado à parte, que sobe depois do registro e só sai do celular com a resposta; envio disparado por vários sinais (gravação, volta da rede, volta do app, de tempos em tempos); quantidade esperando à vista. O MAIKE já tinha a maior parte disso (D-PROD-296 a 343); os defeitos estavam nos pontos abaixo.
+- **A causa principal de "não salva" (achada no TESTE 39):** o React Query PAUSAVA toda gravação assim que o celular avisava que perdeu a rede (modo avião) e só a soltava quando a internet voltava (`networkMode: 'online'`, o padrão das mutations). A tela ficava "Salvando…" para sempre e a fila do aparelho nem era chamada. As leituras já rodavam sem internet (D-PROD-301); agora as gravações também (`mutations.networkMode: 'always'` em `src/lib/query-client.js`): o que tem fila guarda no celular, o que só vai com internet recusa com aviso. Não tem a ver com o tipo de banco do celular: o IndexedDB guarda tudo sem internet, como o SQLite do app de referência.
 - **Ponto da tarefa no mapa:**
   - no mapa do Google o toque não levava o lugar: a tarefa ficava com o ponto antigo (só o pasto mudava) e o toque fora de pasto não fazia nada. Agora todo toque, marcando o ponto, vai com o lugar do dedo (`onTocarMapa`; no site também o pasto, a linha e o mapa vazio; no app o marcador tocado);
   - no mapa do site (MapLibre) o toque em cima de um ícone era ignorado; marcando o ponto, agora vale o lugar do dedo em qualquer toque, e o ícone tocado não abre o detalhe dele.
@@ -11418,7 +11419,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fotos:** sessão vencida também guarda a foto (antes a tarefa inteira dava erro); fotos guardadas sozinhas disparam o envio de minuto em minuto (`registrarEsperaExtra`); excluir a tarefa apaga as fotos guardadas dela; tarefa com exclusão na fila não recebe fotos.
 - **Fila:** a edição de um registro que não está na cópia do celular não grava ali um registro "em branco"; a edição somada a uma criação pendente soma aos dados da criação.
 - **Avisos:** "Alteração/Evento salvo no aparelho" quando ficou para depois; falha ao registrar evento avisa (antes nada).
-- **Testes:** `tarefasOfflineD386.test.js` (TO-01 a TO-06); `detalhesV12Tarefa` (histórico relido do servidor); `fotosEmPartesD357` (mocks).
+- **Testes:** `tarefasOfflineD386.test.js` (TO-01 a TO-07); `detalhesV12Tarefa` (histórico relido do servidor); `fotosEmPartesD357` (mocks).
 - **Fica para depois:** fotos presas atrás de uma edição recusada (esperam a pessoa decidir na Sincronização); histórico por tarefa no servidor (hoje os 500 mais novos do cliente).
 
 <!-- Próxima decisão: D-PROD-387 -->

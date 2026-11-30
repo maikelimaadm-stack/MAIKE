@@ -10,6 +10,7 @@ O proprietário, usando o app sem internet: a tarefa não muda de ponto, não sa
 
 | Sintoma | Causa |
 |---|---|
+| **Não salva nada sem internet** (achado no TESTE 39, reproduzido no navegador com a rede cortada) | O React Query pausava a gravação quando o celular avisava que perdeu a rede e só a soltava com a internet de volta: "Salvando…" para sempre, sem tocar na fila do aparelho. Agora as gravações rodam sem internet (`mutations.networkMode: 'always'`). Não é falta de SQLite: o IndexedDB guarda tudo no celular. |
 | Não muda o ponto | No mapa do Google o toque não levava o lugar (a tarefa voltava com o ponto antigo; fora de pasto nada acontecia). No MapLibre, o toque em cima de um ícone era ignorado. |
 | Não salva com imagem | "Marcar/Alterar ponto no mapa" perdia as fotos novas escolhidas antes. Com a sessão vencida, a foto dava erro e a tarefa inteira não salvava. |
 | Não mostra histórico | Os eventos feitos sem internet só existiam dentro da gravação da tarefa na fila: não apareciam; e várias edições viravam uma só na fila (só o último evento chegava ao servidor). O histórico também não vinha na sincronização leve. |
@@ -19,6 +20,7 @@ O proprietário, usando o app sem internet: a tarefa não muda de ponto, não sa
 
 | Onde | Mudança |
 |---|---|
+| `src/lib/query-client.js` | as gravações rodam sem internet (antes ficavam pausadas) |
 | `MapaGoogleNativo.jsx`, `mapaGoogleWeb.js` | `onTocarMapa`: marcando o ponto, todo toque vai com o lugar (mapa, pasto, linha, marcador) |
 | `MapaGeral.jsx` | marcação pelo lugar do toque em qualquer mapa; ícone tocado não abre detalhe; nunca o ponto antigo |
 | `FormularioTarefaMapa.jsx`, `TarefasMapaPanel.jsx` | o rascunho leva as fotos novas e a tarefa original |
@@ -29,7 +31,8 @@ O proprietário, usando o app sem internet: a tarefa não muda de ponto, não sa
 
 ## 4. Testes
 
-- `tarefasOfflineD386.test.js` (8 testes), `detalhesV12Tarefa`, `fotosEmPartesD357`.
+- `tarefasOfflineD386.test.js` (10 testes; TO-07: a gravação roda com o aparelho sem rede)
+- Reproduzido no navegador (harness, rede cortada): antes, "Salvando…" para sempre; depois, "Tarefa salva no aparelho" na hora e o item na fila, `detalhesV12Tarefa`, `fotosEmPartesD357`.
 - `test:smoke` inteiro, lint e gates.
 
 ## 5. Celular

@@ -8,6 +8,7 @@
  * TO-04 os eventos que esperam envio aparecem no histórico (só os da fila desta fazenda, só os que aguardam)
  * TO-05 a foto que não sobe por sessão vencida fica guardada (antes a tarefa inteira dava erro)
  * TO-06 a régua do código: o mapa do Google passa o lugar do toque; o rascunho leva fotos e a tarefa original
+ * TO-07 sem internet a gravação roda: o React Query não a pausa mais (a tela ficava "Salvando…" para sempre)
  */
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
@@ -174,5 +175,29 @@ describe('TO-06 — o ponto da tarefa e o rascunho (régua do código)', () => {
     expect(form).toContain('tarefa?._fotosNovas || initialDraft?._fotosNovas || []');
     const painel = readFileSync('src/components/mapa/TarefasMapaPanel.jsx', 'utf8');
     expect(painel).toContain('previous: editingTarefa?._original || editingTarefa || data');
+  });
+});
+
+describe('TO-07 — sem internet a gravação roda (não fica pausada)', () => {
+  it('o cliente do app roda leituras e gravações sem internet: a fila do celular é quem guarda', async () => {
+    const { queryClientInstance } = await import('@/lib/query-client');
+    const padrao = queryClientInstance.getDefaultOptions();
+    expect(padrao.queries?.networkMode).toBe('always');
+    expect(padrao.mutations?.networkMode, 'no padrão (online) a gravação ficava "Salvando…" para sempre').toBe('always');
+  });
+
+  it('com o aparelho avisando que está sem rede, a gravação é chamada na hora', async () => {
+    const { QueryClient, MutationObserver, onlineManager } = await import('@tanstack/react-query');
+    const { queryClientInstance } = await import('@/lib/query-client');
+    const qc = new QueryClient({ defaultOptions: queryClientInstance.getDefaultOptions() });
+    const gravar = vi.fn(async () => 'salvo no aparelho');
+    onlineManager.setOnline(false);
+    try {
+      const obs = new MutationObserver(qc, { mutationFn: gravar });
+      await expect(obs.mutate()).resolves.toBe('salvo no aparelho');
+      expect(gravar).toHaveBeenCalledTimes(1);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

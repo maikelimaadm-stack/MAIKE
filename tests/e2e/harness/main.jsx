@@ -23,7 +23,8 @@ maplibregl.Map.prototype.addLayer = function (...a) {
 };
 
 const cena = new URLSearchParams(location.search).get("cena") || "desenho";
-const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+// as mesmas regras do app (src/lib/query-client.js): leituras e gravações rodam sem internet (D-PROD-386)
+const qc = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: "always" }, mutations: { networkMode: "always" } } });
 window.__E2E__ = { salvos: 0, cancelados: 0 };
 
 function App() {
