@@ -215,3 +215,31 @@ describe('EA-7 — correção de entrada leva a compra junto', () => {
     assert.equal(Number(l.valor_por_cabeca), 2100);
   });
 });
+
+describe('EA-8 — correção de entrada com a linha guardada', () => {
+  test('a linha guardada recebe as cabeças/peso corrigidos e mantém o peso na origem; preço por kg usa a origem', async () => {
+    const c = await cenario();
+    const e = (await req('POST', '/lotes', c.tok, base(c, {
+      linhas: [{ categoria: 'Garrote', cabecas: 10, peso_medio_kg: 290, peso_origem_medio_kg: 300 }],
+      preco_forma: 'por_kg', preco_valor: 10,
+    }))).json();
+    assert.equal(e.valor_total_compra, 30000);
+    // só a observação muda: o total continua pela origem
+    const r1 = await req('POST', `/lotes/${e.id}/correcao-entrada`, c.tok, {
+      operation_id: opId(), motivo: 'anotação', estado_esperado: { updated_date: e.updated_date }, campos: { observacoes: 'ok' },
+    });
+    assert.equal(r1.statusCode, 200, r1.body);
+    let l = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
+    assert.equal(Number(l.valor_total_compra), 30000);
+    // corrige as cabeças: a linha acompanha, o peso na origem fica
+    const r2 = await req('POST', `/lotes/${e.id}/correcao-entrada`, c.tok, {
+      operation_id: opId(), motivo: 'contagem', estado_esperado: { updated_date: l.updatedAt.toISOString() }, campos: { quantidade: 12 },
+    });
+    assert.equal(r2.statusCode, 200, r2.body);
+    l = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
+    assert.equal(l.linhas.length, 1);
+    assert.equal(l.linhas[0].cabecas, 12);
+    assert.equal(Number(l.linhas[0].peso_origem_medio_kg), 300);
+    assert.equal(Number(l.valor_total_compra), 36000);
+  });
+});

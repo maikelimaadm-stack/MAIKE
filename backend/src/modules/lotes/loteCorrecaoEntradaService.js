@@ -321,13 +321,39 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
   }
 
   // Etapa 2: com conta a pagar ativa, fornecedor, data, cabeças e valores não mudam (cancele a conta na Central antes).
-  const loteCorrigido = { ...lote, linhas: [], quantidade_entrada: novo.quantidade, peso_entrada_kg: novo.peso, data_entrada: novo.dia ? comoData(novo.dia) : null };
+  // A linha guardada (entrada da etapa 2, uma categoria só — com várias a correção é bloqueada) recebe os mesmos
+  // valores corrigidos e mantém o que a correção não toca (peso na origem, raça, idade): a compra recalcula com ela.
+  const linhaGuardada = Array.isArray(lote.linhas) && lote.linhas.length === 1 ? lote.linhas[0] : null;
+  const sistemaCorrigido = 'sistema_produtivo' in e.administrativos ? e.administrativos.sistema_produtivo : linhaGuardada?.sistema_produtivo ?? null;
+  const linhaCorrigida = linhaGuardada
+    ? {
+      ...linhaGuardada,
+      categoria: novo.categoria, sexo: novo.sexo ?? null, categoria_manejo_id: novo.categoriaManejoId ?? null,
+      categoria_manejo_nome: categoriaManejoNome, cabecas: novo.quantidade, peso_medio_kg: novo.peso ?? null,
+      sistema_produtivo: sistemaCorrigido,
+    }
+    : null;
+  const loteCorrigido = {
+    ...lote, linhas: linhaCorrigida ? [linhaCorrigida] : [],
+    quantidade_entrada: novo.quantidade, peso_entrada_kg: novo.peso, data_entrada: novo.dia ? comoData(novo.dia) : null,
+  };
   await exigirSemContaAPagarAtiva(tx, clienteId, lote, { ...e.administrativos, quantidade_entrada: novo.quantidade, peso_entrada_kg: novo.peso, data_entrada: loteCorrigido.data_entrada });
   // A compra é recalculada com as cabeças e o peso corrigidos (preço por cabeça/@/kg muda o total).
   const compra = conferirCompra(
     { ...comoLotePublico(lote), ...e.administrativos, quantidade_cabecas: novo.quantidade },
     linhasDaEntrada(loteCorrigido),
   );
+
+  if (linhaGuardada && linhaCorrigida) {
+    await tx.entradaAnimaisLinha.update({
+      where: { cliente_id_id: { cliente_id: clienteId, id: linhaGuardada.id } },
+      data: {
+        categoria: linhaCorrigida.categoria, sexo: linhaCorrigida.sexo, categoria_manejo_id: linhaCorrigida.categoria_manejo_id,
+        categoria_manejo_nome: linhaCorrigida.categoria_manejo_nome, cabecas: linhaCorrigida.cabecas,
+        peso_medio_kg: linhaCorrigida.peso_medio_kg, sistema_produtivo: linhaCorrigida.sistema_produtivo,
+      },
+    });
+  }
 
   ponto('correcao_entrada:antes_do_lote');
   // Snapshot da entrada: entrada e "atual" iguais (o lote está no retrato da entrada),
