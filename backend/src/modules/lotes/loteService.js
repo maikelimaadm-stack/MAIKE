@@ -20,7 +20,7 @@ import { buscarSetor } from '../setores/setorRepository.js';
 import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO } from './compraDaEntrada.js';
 import { buscarArea } from '../areas/areaPastagemRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
-import { pagamentoDoCorpo, gerarContaAPagarDaEntrada } from './contaAPagarDaEntrada.js';
+import { pagamentoDoCorpo, gerarContaAPagarDaEntrada, contaAPagarAtiva } from './contaAPagarDaEntrada.js';
 import {
   listarLotes,
   buscarLote,
@@ -401,7 +401,7 @@ const cabecalhoDasLinhas = (linhas) => {
  * Etapa 2: confere a compra (forma do preço) e preenche o valor total e o valor por cabeça a partir dela.
  * @param {Record<string, unknown>} campos @param {Array<Record<string, any>>} linhas
  */
-const conferirCompra = (campos, linhas) => {
+export const conferirCompra = (campos, linhas) => {
   if (campos.preco_forma !== undefined && campos.preco_forma !== null && !FORMAS_DE_PRECO.includes(String(campos.preco_forma))) {
     throw recusaEntrada('ENTRADA_PRECO_FORMA_INVALIDA', 'forma do preço: por cabeça, por @, por kg ou total', { field: 'preco_forma' });
   }
@@ -419,6 +419,40 @@ const conferirCompra = (campos, linhas) => {
     throw recusaEntrada('ENTRADA_PRECO_SEM_PESO', 'para o preço por @ ou por kg, informe o peso', { field: 'preco_forma' });
   }
   return { valor_total_compra: contas.preco_total, valor_por_cabeca: contas.preco_por_cabeca };
+};
+
+/** Etapa 2: campos da compra que mexem no valor (forma, valor, pesos, despesas, divisor). */
+export const CAMPOS_DA_COMPRA = Object.freeze(['preco_forma', 'preco_valor', 'peso_origem_total_kg', 'peso_chegada_total_kg', 'valor_frete', 'valor_comissao', 'valor_outras_despesas', 'divisor_arroba']);
+/** Com conta a pagar ativa, a entrada não muda no que a conta copiou (fornecedor, data, cabeças, valores). */
+const CAMPOS_TRAVADOS_PELA_CONTA = new Set(['fornecedor_id', 'data_entrada', 'quantidade', 'quantidade_cabecas', 'quantidade_entrada', 'peso_entrada_kg', 'valor_total_compra', 'valor_por_cabeca', ...CAMPOS_DA_COMPRA]);
+
+/** Mesmo valor guardado (Decimal, Date, número ou texto), sem diferença espúria de formato. */
+const mesmoValor = (a, b) => {
+  const norm = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    const t = typeof v === 'object' ? String(v) : String(v);
+    if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
+    const n = Number(t);
+    return Number.isFinite(n) ? n : t;
+  };
+  return norm(a) === norm(b);
+};
+
+/**
+ * Etapa 2: recusa mudar o que a conta a pagar copiou enquanto ela vale na Central (cancelada lá, libera).
+ * @param {any} tx @param {string} clienteId @param {Record<string, any>} lote @param {Record<string, any>} mudancas
+ */
+export const exigirSemContaAPagarAtiva = async (tx, clienteId, lote, mudancas) => {
+  if (!lote?.operacao_financeira_id) return;
+  // O app reenvia a compra inteira em toda edição: só conta o que mudou de verdade.
+  const campos = Object.keys(mudancas).filter((k) => CAMPOS_TRAVADOS_PELA_CONTA.has(k) && !mesmoValor(lote[k], mudancas[k]));
+  if (!campos.length) return;
+  const conta = await contaAPagarAtiva(tx, clienteId, lote.operacao_financeira_id);
+  if (!conta) return;
+  throw new AppError('ENTRADA_COM_CONTA_A_PAGAR', 'esta entrada tem conta a pagar na Central de Lançamentos; cancele ou exclua o lançamento lá antes de mudar fornecedor, data, cabeças ou valores', {
+    details: { id: lote.id, campos, operacao_financeira_id: conta.id, numero: conta.numero },
+  });
 };
 
 /** Etapa 2: com conta a pagar, a transação da entrada tem o fôlego da confirmação da Central (TX_EFEITO). */
@@ -702,7 +736,8 @@ export const atualizar = async (contexto, id, entrada) => {
 
     // Etapa 2: mudou a compra (forma, valor, pesos ou despesas)? confere e recalcula o total e o valor por cabeça
     // com o cadastro de agora + o que mudou (as linhas não mudam por aqui).
-    const CAMPOS_DA_COMPRA = ['preco_forma', 'preco_valor', 'peso_origem_total_kg', 'peso_chegada_total_kg', 'valor_frete', 'valor_comissao', 'valor_outras_despesas', 'divisor_arroba'];
+    // Com conta a pagar ativa, nada que a conta copiou muda por aqui.
+    await exigirSemContaAPagarAtiva(tx, auth.clienteId, anterior, patch);
     if (CAMPOS_DA_COMPRA.some((k) => Object.prototype.hasOwnProperty.call(patch, k))) {
       const atual = { ...comoLotePublico(anterior), ...patch };
       Object.assign(patch, conferirCompra(atual, linhasDaEntrada(anterior)));

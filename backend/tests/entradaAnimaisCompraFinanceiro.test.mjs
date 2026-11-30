@@ -219,3 +219,31 @@ describe('CF-6 — exclusão da entrada com conta a pagar', () => {
     assert.equal(d2.statusCode, 204, d2.body);
   });
 });
+
+describe('CF-7 — edição da entrada com conta a pagar', () => {
+  test('reenviar a compra igual passa; mudar valor/fornecedor/data → 409 até cancelar a conta na Central', async () => {
+    const x = await cenario();
+    const e = (await req('POST', '/lotes', x.tok, compra(x, { pagamento: { forma: 'a_vista', natureza_id: x.nat.id } }))).json();
+    // o app reenvia a compra inteira em toda edição: valores iguais não travam
+    const igual = await req('PATCH', `/lotes/${e.id}`, x.tok, {
+      preco_forma: 'por_cabeca', preco_valor: 3000, valor_frete: 2000, fornecedor_id: x.forn.id, data_entrada: '2027-06-10',
+      observacoes: 'chegou bem', versao_esperada: e.updated_date,
+    });
+    assert.equal(igual.statusCode, 200, igual.body);
+    const atual = igual.json();
+    for (const mudanca of [{ preco_valor: 2500 }, { data_entrada: '2027-06-11' }, { valor_frete: 0 }]) {
+      const r = await req('PATCH', `/lotes/${e.id}`, x.tok, { ...mudanca, versao_esperada: atual.updated_date });
+      assert.equal(r.statusCode, 409, `${JSON.stringify(mudanca)} ${r.body}`);
+      assert.equal(r.json().code, 'ENTRADA_COM_CONTA_A_PAGAR');
+    }
+    assert.equal(Number((await lotes(x.c))[0].valor_total_compra), 120000);
+
+    const cancelar = await req('POST', `/operacoes-financeiras/${e.operacao_financeira_id}/cancelar`, x.tok, {
+      empresa_id: x.empresa.id, operation_id: `op-${randomUUID()}`, motivo: 'preço renegociado',
+    });
+    assert.equal(cancelar.statusCode, 200, cancelar.body);
+    const depois = await req('PATCH', `/lotes/${e.id}`, x.tok, { preco_valor: 2500, versao_esperada: atual.updated_date });
+    assert.equal(depois.statusCode, 200, depois.body);
+    assert.equal(Number(depois.json().valor_total_compra), 100000);
+  });
+});

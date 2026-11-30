@@ -17,7 +17,7 @@ export const FORMAS_DE_PRECO = Object.freeze(['por_cabeca', 'por_arroba', 'por_k
 export const DIVISOR_ARROBA_PADRAO = 30;
 
 /** Tipos da entrada (o `motivo_entrada` que já existe no cadastro). Nascimento continua sendo manejo. */
-export const TIPOS_DE_ENTRADA = Object.freeze(['Compra', 'Saldo inicial', 'Transferência de outra fazenda', 'Ajuste', 'Inventário', 'Outros']);
+export const TIPOS_DE_ENTRADA = Object.freeze(['Compra', 'Saldo inicial', 'Transferência', 'Ajuste', 'Inventário', 'Outros']);
 
 const num = (v) => {
   if (v === null || v === undefined || v === '') return null;

@@ -193,3 +193,25 @@ describe('EA-6 — edição da compra e correção de entrada', () => {
     assert.equal(eleg.motivo, 'entrada_varias_categorias');
   });
 });
+
+describe('EA-7 — correção de entrada leva a compra junto', () => {
+  test('mudar cabeças e o preço no mesmo comando grava os dois e recalcula o total', async () => {
+    const c = await cenario();
+    const e = (await req('POST', '/lotes', c.tok, base(c, {
+      linhas: [{ categoria: 'Garrote', cabecas: 10, peso_medio_kg: 300 }],
+      preco_forma: 'por_cabeca', preco_valor: 2000,
+    }))).json();
+    assert.equal(e.valor_total_compra, 20000);
+    const r = await req('POST', `/lotes/${e.id}/correcao-entrada`, c.tok, {
+      operation_id: opId(), motivo: 'contagem errada', estado_esperado: { updated_date: e.updated_date },
+      campos: { quantidade: 12, preco_valor: 2100, valor_comissao: 300 },
+    });
+    assert.equal(r.statusCode, 200, r.body);
+    const l = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } } });
+    assert.equal(l.quantidade_entrada, 12);
+    assert.equal(Number(l.preco_valor), 2100);
+    assert.equal(Number(l.valor_comissao), 300);
+    assert.equal(Number(l.valor_total_compra), 25200);
+    assert.equal(Number(l.valor_por_cabeca), 2100);
+  });
+});

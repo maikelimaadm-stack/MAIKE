@@ -35,7 +35,7 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { buscarLote, atualizarLotePorId } from './loteRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
-import { camposDe } from './loteService.js';
+import { camposDe, conferirCompra, exigirSemContaAPagarAtiva, linhasDaEntrada } from './loteService.js';
 import { origemDerivadaDeManejo } from './loteOrigem.js';
 import { noEstadoDeEntrada, movimentosQueCitam, temLegadoPorNome, outraFonteVinculada, auditoriaExplicada } from './loteExclusaoService.js';
 import { TIPOS_EVENTO, ativacaoDaEmpresa, travarAreas, dataOperacionalValida, comoData, diaDoBanco, peso4, pesoNum, ponto } from '../rebanhoLedger/rebanhoLedgerNucleo.js';
@@ -56,6 +56,9 @@ export const CAMPOS_ADMINISTRATIVOS_DA_ENTRADA = Object.freeze([
   'observacoes', 'motivo_entrada', 'motivo_ajuste', 'motivo_outros', 'origem', 'fornecedor_id',
   'fornecedor_nome', 'nota_fiscal', 'chave_nfe', 'numero_gta', 'cidade_origem', 'estado_origem', 'valor_total_compra',
   'valor_por_cabeca', 'valor_frete', 'campos_personalizados',
+  // Etapa 2: a compra (forma do preço, pesos, despesas, divisor) vai no mesmo comando — senão se perderia.
+  'preco_forma', 'preco_valor', 'peso_origem_total_kg', 'peso_chegada_total_kg', 'valor_comissao', 'valor_outras_despesas',
+  'divisor_arroba',
 ]);
 export const CAMPOS_CORRIGIVEIS = Object.freeze([...CAMPOS_OPERACIONAIS_DA_ENTRADA, ...CAMPOS_ADMINISTRATIVOS_DA_ENTRADA]);
 /** Exibição do cadastro que acompanha a posição PRÓPRIA da entrada (mesma regra do PATCH). */
@@ -317,11 +320,21 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
     await exigirFornecedorAssociavel(tx, clienteId, String(lote.empresa_id), String(fornecedorNovo));
   }
 
+  // Etapa 2: com conta a pagar ativa, fornecedor, data, cabeças e valores não mudam (cancele a conta na Central antes).
+  const loteCorrigido = { ...lote, linhas: [], quantidade_entrada: novo.quantidade, peso_entrada_kg: novo.peso, data_entrada: novo.dia ? comoData(novo.dia) : null };
+  await exigirSemContaAPagarAtiva(tx, clienteId, lote, { ...e.administrativos, quantidade_entrada: novo.quantidade, peso_entrada_kg: novo.peso, data_entrada: loteCorrigido.data_entrada });
+  // A compra é recalculada com as cabeças e o peso corrigidos (preço por cabeça/@/kg muda o total).
+  const compra = conferirCompra(
+    { ...comoLotePublico(lote), ...e.administrativos, quantidade_cabecas: novo.quantidade },
+    linhasDaEntrada(loteCorrigido),
+  );
+
   ponto('correcao_entrada:antes_do_lote');
   // Snapshot da entrada: entrada e "atual" iguais (o lote está no retrato da entrada),
   // mais os administrativos — um único UPDATE do Lote.
   const atualizado = await atualizarLotePorId(tx, clienteId, id, {
     ...e.administrativos,
+    ...compra,
     quantidade_entrada: novo.quantidade,
     quantidade_cabecas: novo.quantidade,
     peso_entrada_kg: novo.peso,

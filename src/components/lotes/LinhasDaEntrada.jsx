@@ -3,6 +3,7 @@ import AutocompleteGenerico from "@/components/financeiro/AutocompleteGenerico";
 import { categoriaOficialDaCategoriaManejo } from "@/domain/lotes/categoriaOficialDerivada";
 import { MAX_LINHAS_DA_ENTRADA, linhaVazia } from "@/domain/lotes/linhasDaEntrada";
 import IconeLotePreview from "./IconeLotePreview.jsx";
+import B1Select from "@/components/cadastro/base1/B1Select";
 
 const SEXOS = Object.freeze([
   { id: "Macho", nome: "MACHO" },
@@ -132,11 +133,11 @@ export default function LinhasDaEntrada({
                     <input aria-label={`Categoria da linha ${n}`} value={l.categoria || ""} readOnly tabIndex={-1} className={`${CELULA} ${CELULA_LEITURA}`} />
                   </td>
                   <td>
-                    <select
+                    {/* O sexo vem da categoria de manejo; sem sexo na categoria, a pessoa escolhe. */}
+                    <B1Select
                       aria-label={`Sexo da linha ${n}`}
                       value={l.sexo || ""}
                       disabled={sexoDaCategoria}
-                      title={sexoDaCategoria ? "O sexo vem da categoria de manejo" : undefined}
                       onChange={(e) => mudar(i, { sexo: e.target.value })}
                       className={`${CELULA} ${comErro(i, "sexo") ? CELULA_ERRO : ""} ${sexoDaCategoria ? CELULA_LEITURA : ""}`}
                     >
@@ -146,7 +147,7 @@ export default function LinhasDaEntrada({
                           {s.nome}
                         </option>
                       ))}
-                    </select>
+                    </B1Select>
                   </td>
                   <td>
                     <input
