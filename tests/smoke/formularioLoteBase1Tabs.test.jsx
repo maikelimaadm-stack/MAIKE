@@ -80,13 +80,14 @@ describe("FormularioLote — Base1 tabs e Ativo", () => {
 
   it("preserva valor ao trocar aba e alterna status string via switch", async () => {
     await renderForm();
-    const desc = screen.getByPlaceholderText("NOME DO LOTE");
-    fireEvent.change(desc, { target: { value: "LOTE TESTE" } });
+    // Etapa 2: ninguém digita nome de lote; o valor de exemplo é o das cabeças da primeira linha.
+    const desc = screen.getByLabelText("Cabeças da linha 1");
+    fireEvent.change(desc, { target: { value: "42" } });
     const statusWrap = document.querySelector('[data-field="status"]');
     fireEvent.click(within(statusWrap).getByRole("switch"));
     fireEvent.click(screen.getByRole("tab", { name: "Observações" }));
     fireEvent.click(screen.getByRole("tab", { name: "Geral" }));
-    expect(desc).toHaveValue("LOTE TESTE");
+    expect(screen.getByLabelText("Cabeças da linha 1")).toHaveValue("42");
     expect(within(statusWrap).getByRole("switch").getAttribute("aria-checked")).toBe("false");
     fireEvent.click(within(statusWrap).getByRole("switch"));
     expect(within(statusWrap).getByRole("switch").getAttribute("aria-checked")).toBe("true");

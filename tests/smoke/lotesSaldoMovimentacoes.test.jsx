@@ -335,7 +335,9 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
   it("lote zerado (saiu inteiro) pode ser editado: quantidade 0 não bloqueia o salvar", async () => {
     const { onSubmit } = await renderForm({ initialData: { ...LOTE_1, quantidade_cabecas: 0, status: "Inativo" }, isEditing: true });
     const payload = await submeter(onSubmit);
-    expect(payload.nome).toBe("TESTE");
+    expect(payload.motivo_entrada).toBe("Ajuste");
+    // Etapa 2: ninguém digita nome de lote — a edição não manda nome.
+    expect(payload).not.toHaveProperty("nome");
   });
 
   it("R2 — lote que SAIU E VOLTOU (mesma área, mesmo saldo): edição não move a área atual", async () => {
@@ -399,15 +401,19 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
       // Área de Entrada continua preenchida (o valor exibido é o nome da área).
       const area = screen.getByText("Área de Entrada").closest(".mg-field").querySelector("input");
       expect(area.value).toBe(lote.area_entrada_nome);
-      fireEvent.change(screen.getByPlaceholderText("NOME DO LOTE"), { target: { value: "TESTE RENOMEADO" } });
+      // Etapa 2: o nome virou rótulo automático; o metadado editável do exemplo é o identificador.
+      fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
+      fireEvent.change(screen.getByPlaceholderText("EX: CONFINAMENTO"), { target: { value: "TESTE RENOMEADO" } });
       const payload = await submeter(onSubmit);
-      expect(payload.nome).toBe("TESTE RENOMEADO");
+      expect(payload.identificador_nome).toBe("TESTE RENOMEADO");
+      expect(payload).not.toHaveProperty("nome");
       for (const campo of CAMPOS_HISTORICOS) expect(payload, campo).not.toHaveProperty(campo);
     });
   }
 
   it("R3 — lote novo (duplicado = POST): Setor editável e payload leva setor, áreas e quantidade", async () => {
-    const { onSubmit } = await renderForm({ initialData: { ...LOTE_1, id: undefined, _isDuplicate: true }, isEditing: true });
+    // Etapa 2: o duplicado vira uma linha com a categoria do registro de origem.
+    const { onSubmit } = await renderForm({ initialData: { ...LOTE_1, id: undefined, categoria: "BOI", _isDuplicate: true }, isEditing: true });
     const input = campoSetor().querySelector("input");
     expect(input.disabled).toBe(false);
     expect(input.readOnly).toBe(false);
@@ -415,7 +421,10 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
     expect(payload.setor_id).toBe("s1");
     expect(payload.area_entrada_id).toBe("area-teste");
     expect(payload.area_atual_id).toBe("area-teste");
-    expect(payload.quantidade_cabecas).toBe(450);
+    // Etapa 2: a linha duplicada leva as cabeças da ENTRADA de origem (500), não o saldo de hoje (450) — o
+    // cadastro é o lançamento da entrada (D-PROD-85).
+    expect(payload.quantidade_cabecas).toBe(500);
+    expect(payload.linhas).toEqual([expect.objectContaining({ categoria: "BOI", cabecas: 500 })]);
   });
 
   it("R3 — lote novo: trocar o Setor pelo Autocomplete funciona e limpa a área (regra de cadastro mantida)", async () => {
@@ -425,10 +434,11 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
     await waitFor(() => expect(input.value).not.toBe(""));
   });
 
-  it("novo lote: um campo de quantidade que vale para entrada e saldo", async () => {
+  it("entrada nova: as cabeças vão nas linhas da entrada (uma por categoria), sem o campo único do cabeçalho", async () => {
     await renderForm({ initialData: null, isEditing: false });
     expect(screen.queryByTestId("lote-quantidades")).toBeNull();
-    expect(screen.getByText("Qtd. Cabeças (entrada)")).toBeTruthy();
+    expect(screen.queryByText("Qtd. Cabeças (entrada)")).toBeNull();
+    expect(screen.getByLabelText("Cabeças da linha 1")).toBeTruthy();
   });
 });
 

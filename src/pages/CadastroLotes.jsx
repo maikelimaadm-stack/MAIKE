@@ -24,6 +24,8 @@ import { persistirAnexosPendentes } from "@/services/anexoService";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { aposEscritaNoRebanho } from "@/components/mapa/invalidarCachesMapa";
 import { ehEntradaNoRebanho, motivoDeHistoricoDoLote } from "@/domain/lotes/saldoLote";
+import { mensagemDeVariasCategoriasSemLedger } from "@/domain/lotes/linhasDaEntrada";
+import { rotuloDaEntrada } from "@/domain/rebanho/compraDaEntrada";
 import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
 import {
   notifyError,
@@ -33,6 +35,10 @@ import {
 } from "@/lib/maikeNotify";
 
 const STORAGE_KEY = "colunas_cadastro_lotes";
+
+/** Etapa 2: o rótulo automático da entrada (o servidor manda `rotulo`; registro antigo da cópia local, calculado). */
+const rotuloDoRegistro = (/** @type {any} */ lote) => lote?.rotulo || rotuloDaEntrada(lote);
+
 
 export default function CadastroLotes() {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
@@ -76,20 +82,22 @@ export default function CadastroLotes() {
     queryKey: ["lotes-cadastro", empresaSelecionadaId],
     fetchAll,
     duplicateLabelField: "nome",
-    exportFileName: "lotes.csv",
+    exportFileName: "entradas-de-animais.csv",
     exportColumns: COLUNAS_DISPONIVEIS,
     getExportFieldValue: getLoteFieldValue,
     getRecordTitle: (/** @type {any} */ item) => {
-      if (item?._isDuplicate) return "Duplicar lote";
-      if (item?.id) return item.nome || item.numero_lote || "Lote";
-      return "Novo lote";
+      if (item?._isDuplicate) return "Duplicar entrada de animais";
+      if (item?.id) return rotuloDoRegistro(item) || item.numero_lote || "Entrada de animais";
+      return "Nova entrada de animais";
     },
     getRecordCode: (/** @type {any} */ item) =>
       item?.numero_lote ? String(item.numero_lote) : undefined,
     getSearchHaystack: (/** @type {any} */ lote) =>
       [
         lote.numero_lote,
+        rotuloDoRegistro(lote),
         lote.nome,
+        lote.fornecedor_nome,
         lote.identificador_nome,
         lote.identificador_sigla,
         lote.categoria,
@@ -101,7 +109,7 @@ export default function CadastroLotes() {
         .join(" "),
     mapSearchSuggestion: (/** @type {any} */ lote) => ({
       id: String(lote.id),
-      label: lote.nome || lote.numero_lote || "Lote",
+      label: rotuloDoRegistro(lote) || lote.numero_lote || "Entrada de animais",
       secondary: lote.numero_lote ? String(lote.numero_lote) : undefined,
     }),
     matchRowId: (/** @type {any} */ lote, id) => String(lote.id) === String(id),
@@ -131,7 +139,7 @@ export default function CadastroLotes() {
     if (controller.showForm && controller.isEditing) {
       confirmar({
         titulo: "Abrir a lista filtrada?",
-        descricao: "O lote está em edição. Descartar as alterações para abrir a lista com o filtro do assistente?",
+        descricao: "A entrada de animais está em edição. Descartar as alterações para abrir a lista com o filtro do assistente?",
         textoConfirmar: "Descartar e abrir",
         textoCancelar: "Continuar editando",
       }).then((ok) => {
@@ -140,7 +148,7 @@ export default function CadastroLotes() {
           return;
         }
         concluirPedidoDoAssistente();
-        notifyWarning("Filtro do assistente não aplicado: o lote continua aberto.");
+        notifyWarning("Filtro do assistente não aplicado: a entrada de animais continua aberta.");
       });
       return;
     }
@@ -199,10 +207,17 @@ export default function CadastroLotes() {
       } else {
         controller.recordHelpers.closeForm();
       }
-      notifySuccess("Sucesso", "Lote cadastrado");
+      notifySuccess("Sucesso", "Entrada de animais cadastrada");
     },
-    onError: (err) =>
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o lote.")),
+    onError: (err) => {
+      // Etapa 2: mais de uma categoria numa fazenda sem o rebanho por lançamentos → a mensagem do servidor, clara.
+      const variasCategorias = mensagemDeVariasCategoriasSemLedger(err);
+      if (variasCategorias) {
+        notifyWarning("Uma categoria por entrada", variasCategorias);
+        return;
+      }
+      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a entrada de animais."));
+    },
   });
 
   const updateMutation = useMutation({
@@ -236,7 +251,7 @@ export default function CadastroLotes() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", correcao ? "Entrada do lote corrigida" : "Lote atualizado");
+      notifySuccess("Sucesso", correcao ? "Entrada de animais corrigida" : "Entrada de animais atualizada");
     },
     // Recusa: o formulário continua aberto em edição, com o que foi digitado.
     onError: (err) => {
@@ -250,14 +265,14 @@ export default function CadastroLotes() {
         // D-PROD-316: outra pessoa alterou o lote depois que ele foi aberto: a mensagem diz quem e
         // quando, e a lista é relida para o próximo "abrir" já vir com o que está no servidor.
         invalidateLotesComMapa();
-        notifyWarning("Lote alterado por outra pessoa", getApiErrorMessage(err, "O lote foi alterado depois que você o abriu. Abra de novo e refaça a alteração."));
+        notifyWarning("Entrada alterada por outra pessoa", getApiErrorMessage(err, "A entrada foi alterada depois que você a abriu. Abra de novo e refaça a alteração."));
         return;
       }
       if (corpo?.code === "LOTE_ESTADO_CONFLITO") {
-        notifyWarning("Lote alterado", "O lote mudou desde que foi aberto. Recarregue o registro e refaça a correção.");
+        notifyWarning("Entrada alterada", "A entrada mudou desde que foi aberta. Recarregue o registro e refaça a correção.");
         return;
       }
-      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível atualizar o lote."));
+      notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível atualizar a entrada de animais."));
     },
   });
 
@@ -278,11 +293,11 @@ export default function CadastroLotes() {
         controller.recordHelpers.closeForm();
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Lote excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Entrada de animais excluída" });
       }
       if (bloqueados.length) {
         if (bloqueados.every((b) => b.motivo === "offline")) {
-          notifyWarning("Sem conexão", "Exclusão de lote só com conexão: nada foi enviado nem guardado para depois.");
+          notifyWarning("Sem conexão", "Exclusão de entrada de animais só com conexão: nada foi enviado nem guardado para depois.");
           return;
         }
         const soBloqueio = bloqueados.every(
@@ -295,9 +310,9 @@ export default function CadastroLotes() {
           "Atenção",
           soBloqueio
             ? bloqueados.length === 1
-              ? `Este lote não pôde ser excluído. ${mensagemDoMotivoExclusao(motivo)}`
-              : `${bloqueados.length} lotes não puderam ser excluídos. ${mensagemDoMotivoExclusao(motivo)}`
-            : "Alguns lotes não puderam ser excluídos.",
+              ? `Esta entrada não pôde ser excluída. ${mensagemDoMotivoExclusao(motivo)}`
+              : `${bloqueados.length} entradas não puderam ser excluídas. ${mensagemDoMotivoExclusao(motivo)}`
+            : "Algumas entradas não puderam ser excluídas.",
         );
       }
     },
@@ -331,16 +346,16 @@ export default function CadastroLotes() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os lotes. Verifique sua conexão e tente novamente.",
+        "Não foi possível carregar as entradas de animais. Verifique sua conexão e tente novamente.",
       ),
     [controller.listaQueryError],
   );
 
   const editingRecord = /** @type {any} */ (controller.editingItem);
   const attachLabel =
-    editingRecord?.nome ||
+    (editingRecord?.id ? rotuloDoRegistro(editingRecord) : "") ||
     editingRecord?.numero_lote ||
-    (controller.showForm && !editingRecord?.id ? "Novo lote" : "Lote");
+    (controller.showForm && !editingRecord?.id ? "Nova entrada de animais" : "Entrada de animais");
 
   const openAttachments = () => {
     if (controller.editingItem?.id) {
@@ -354,8 +369,8 @@ export default function CadastroLotes() {
 
   const avisarHistorico = useCallback((acao) => {
     notifyWarning(
-      "Lote com histórico",
-      `Este lote já tem movimentação, manejo ou registro depois da entrada: não pode ser ${acao} pelo Cadastro.`,
+      "Entrada com histórico",
+      `Esta entrada já tem movimentação, manejo ou registro depois dela: não pode ser ${acao} pelo Cadastro.`,
     );
   }, []);
 
@@ -394,7 +409,7 @@ export default function CadastroLotes() {
     handleEditSelected: () => {
       const alvo = loteAlvoDaEdicao();
       if (alvo?.id && temHistorico(alvo)) {
-        avisarHistorico("editado");
+        avisarHistorico("editada");
         return false;
       }
       return controller.handleEditSelected();
@@ -406,17 +421,17 @@ export default function CadastroLotes() {
       const ids = controller.chrome.selectedIds.map(String);
       if (!ids.length) return;
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        notifyWarning("Sem conexão", "Exclusão de lote só com conexão: nada foi enviado nem guardado para depois.");
+        notifyWarning("Sem conexão", "Exclusão de entrada de animais só com conexão: nada foi enviado nem guardado para depois.");
         return;
       }
       const avaliacoes = await consultarExclusaoDeLotes(ids);
       const bloqueados = avaliacoes.filter((a) => a.tipo === TIPOS_EXCLUSAO.BLOQUEADO);
       if (bloqueados.length === ids.length) {
         notifyWarning(
-          "Lote não pode ser excluído",
+          "Entrada não pode ser excluída",
           ids.length === 1
             ? mensagemDoMotivoExclusao(bloqueados[0].motivo)
-            : `Nenhum dos ${ids.length} lotes pode ser excluído. ${mensagemDoMotivoExclusao(bloqueados[0].motivo)}`,
+            : `Nenhuma das ${ids.length} entradas pode ser excluída. ${mensagemDoMotivoExclusao(bloqueados[0].motivo)}`,
         );
         return;
       }
@@ -428,8 +443,8 @@ export default function CadastroLotes() {
   return (
     <>
       <CadastroBase1Screen
-        workspaceTitle="Cadastro de Lotes"
-        searchPlaceholder="Buscar lotes…"
+        workspaceTitle="Entrada de animais"
+        searchPlaceholder="Buscar entradas…"
         formId={FORMULARIO_LOTE_ID}
         attachDisabledReason=""
         columnsForCardsToolbar={COLUNAS_DISPONIVEIS}
@@ -449,12 +464,12 @@ export default function CadastroLotes() {
         deleteDialog={{
           title: "Confirmar exclusão",
           descriptionOne: exclusaoLogica
-            ? `Deseja realmente excluir este lote? ${TEXTO_CONFIRMACAO_LOGICA}`
-            : "Deseja realmente excluir este lote?",
+            ? `Deseja realmente excluir esta entrada de animais? ${TEXTO_CONFIRMACAO_LOGICA}`
+            : "Deseja realmente excluir esta entrada de animais?",
           descriptionMany: (n) =>
             exclusaoLogica
-              ? `Deseja realmente excluir ${n} lotes selecionados? ${TEXTO_CONFIRMACAO_LOGICA} Lotes que não puderem sair serão informados.`
-              : `Deseja realmente excluir ${n} lotes selecionados? Lotes que não puderem sair serão informados.`,
+              ? `Deseja realmente excluir ${n} entradas selecionadas? ${TEXTO_CONFIRMACAO_LOGICA} Entradas que não puderem sair serão informadas.`
+              : `Deseja realmente excluir ${n} entradas selecionadas? Entradas que não puderem sair serão informadas.`,
         }}
         recordForm={
           <FormularioLote

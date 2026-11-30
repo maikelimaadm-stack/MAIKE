@@ -61,8 +61,9 @@ export const idadeDigitada = (v) => {
 
 /**
  * Erros por linha: `[{ indice, campos: ['categoria_manejo_id', 'cabecas', ...] }]` (vazio = tudo certo).
- * Cabeças: inteiro positivo. Pesos: vazio ou número > 0. Idade: vazio ou inteiro 0..1200. Categoria de manejo:
- * obrigatória. A mesma categoria de manejo duas vezes também é erro (o servidor recusa: seria o mesmo grupo).
+ * Cabeças: inteiro positivo. Pesos: vazio ou número > 0. Idade: vazio ou inteiro 0..1200. Categoria (vinda da
+ * categoria de manejo): obrigatória. A mesma categoria duas vezes também é erro (o servidor recusa: seria o mesmo
+ * grupo). O sexo vem da categoria de manejo e, como antes, não é exigido aqui.
  * @param {Array<Record<string, any>>} linhas
  * @param {{ compra?: boolean }} [opcoes]
  */
@@ -73,13 +74,13 @@ export const errosDasLinhas = (linhas, { compra = false } = {}) => {
   (Array.isArray(linhas) ? linhas : []).forEach((linha, indice) => {
     /** @type {string[]} */
     const campos = [];
-    if (vazio(linha?.categoria_manejo_id)) campos.push("categoria_manejo_id");
+    // A categoria (oficial) vem da categoria de manejo escolhida; o servidor exige a categoria em cada linha.
+    if (vazio(linha?.categoria)) campos.push("categoria_manejo_id");
     else {
       const chave = `${texto(linha.categoria).toLowerCase()}|${texto(linha.categoria_manejo_id)}`;
       if (vistas.has(chave)) campos.push("categoria_manejo_id");
       vistas.add(chave);
     }
-    if (vazio(linha?.sexo)) campos.push("sexo");
     if (Number.isNaN(inteiroPositivoDigitado(linha?.cabecas))) campos.push("cabecas");
     const peso = pesoDigitado(linha?.peso_medio_kg);
     if (!vazio(linha?.peso_medio_kg) && !(typeof peso === "number" && peso > 0)) campos.push("peso_medio_kg");
@@ -137,3 +138,16 @@ export const linhasParaContas = (linhas) =>
 
 /** Total de cabeças das linhas (o que não é inteiro positivo não conta). @param {Array<Record<string, any>>} linhas */
 export const cabecasDasLinhas = (linhas) => linhasParaContas(linhas).reduce((t, l) => t + l.cabecas, 0);
+
+/**
+ * Etapa 2: a recusa do servidor para mais de uma categoria numa fazenda que ainda não usa o rebanho por lançamentos.
+ * @param {unknown} err
+ * @returns {string|null} a mensagem a mostrar, ou null se a recusa é outra
+ */
+export const mensagemDeVariasCategoriasSemLedger = (err) => {
+  const corpo = /** @type {any} */ (err)?.cause;
+  const codigo = corpo?.code ?? /** @type {any} */ (err)?.code;
+  if (codigo !== CODIGO_VARIAS_CATEGORIAS_SEM_LEDGER) return null;
+  const doServidor = typeof corpo?.message === "string" && corpo.message.trim() ? corpo.message.trim() : "";
+  return doServidor ? `${doServidor.charAt(0).toUpperCase()}${doServidor.slice(1)}.`.replace(/\.\.$/, ".") : MENSAGEM_VARIAS_CATEGORIAS_SEM_LEDGER;
+};

@@ -19,8 +19,10 @@ const NOMES_DAS_CORES = Object.freeze({
 });
 
 export const COLUNAS_DISPONIVEIS = [
-  { id: "codigo", label: "Código", default: true, sortable: true, align: "left", width: 100 },
-  { id: "nome", label: "Nome", default: true, sortable: true, align: "left", width: 200 },
+  { id: "codigo", label: "Nº da entrada", default: true, sortable: true, align: "left", width: 100 },
+  // Etapa 2 (pasto × categoria): ninguém digita nome de lote; a coluna mostra o RÓTULO automático da entrada
+  // ("Compra · Faz. Boa Vista · 10/08/2026"). O id "nome" é o do layout salvo.
+  { id: "nome", label: "Entrada", default: true, sortable: true, align: "left", width: 240 },
   { id: "identificador", label: "Identificador", default: true, sortable: true, align: "left", width: 180 },
   { id: "sigla", label: "Sigla", default: true, sortable: true, align: "left", width: 90 },
   { id: "cor", label: "Cor", default: true, sortable: true, align: "left", width: 130, cellKind: /** @type {'cor'} */ ("cor"), statusField: "identificador_cor", corNomes: NOMES_DAS_CORES },
@@ -89,10 +91,10 @@ const FILTROS_RAPIDOS = ["status", "categoria_manejo", "sexo", "setor"];
 
 /** "Ordenar" da faixa em palavras (D-PROD-164). */
 const ORDENS_DA_FAIXA = Object.freeze([
-  { key: "nome", dir: /** @type {'asc'} */ ("asc"), label: "Nome (A → Z)" },
-  { key: "nome", dir: /** @type {'desc'} */ ("desc"), label: "Nome (Z → A)" },
-  { key: "codigo", dir: /** @type {'asc'} */ ("asc"), label: "Código (menor primeiro)" },
-  { key: "codigo", dir: /** @type {'desc'} */ ("desc"), label: "Código (maior primeiro)" },
+  { key: "nome", dir: /** @type {'asc'} */ ("asc"), label: "Entrada (A → Z)" },
+  { key: "nome", dir: /** @type {'desc'} */ ("desc"), label: "Entrada (Z → A)" },
+  { key: "codigo", dir: /** @type {'asc'} */ ("asc"), label: "Nº da entrada (menor primeiro)" },
+  { key: "codigo", dir: /** @type {'desc'} */ ("desc"), label: "Nº da entrada (maior primeiro)" },
   { key: "cabecas", dir: /** @type {'desc'} */ ("desc"), label: "Mais cabeças primeiro" },
   { key: "cabecas", dir: /** @type {'asc'} */ ("asc"), label: "Menos cabeças primeiro" },
   { key: "data", dir: /** @type {'desc'} */ ("desc"), label: "Entrada mais recente" },
