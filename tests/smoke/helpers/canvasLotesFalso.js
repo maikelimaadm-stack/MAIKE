@@ -139,6 +139,7 @@ export function instalarCanvasFalso() {
       },
       moveTo: registrar("moveTo"),
       lineTo: registrar("lineTo"),
+      quadraticCurveTo: registrar("quadraticCurveTo"),
       closePath: registrar("closePath"),
       fillText: registrar("fillText"),
       strokeText: registrar("strokeText"),

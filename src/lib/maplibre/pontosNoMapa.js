@@ -29,6 +29,7 @@ import {
   porImagemNoMapa,
 } from "./lotesNoMapa.js";
 import { iconeSemAchatar } from "./iconeSemAchatar.js";
+import { COR_MOLDURA_MAPA, FRAC_BORDA_MAPA, FRAC_PONTEIRA_MAPA, geometriaPonteira } from "../../assets/icones/molduraMapa.js";
 import { TAMANHO_TAREFA_MAPA_PX } from "../tarefas/marcador.js";
 
 export const SUPL_SOURCE_ID = "mg-supl";
@@ -228,14 +229,24 @@ export async function desenharImagemPonto(d, figura) {
   if (fig) {
     ctx.drawImage(fig, cx - corpo.width / 2, cy - corpo.height / 2, corpo.width, corpo.height);
   } else {
-    // o fallback do marcador antigo: círculo da cor, borda branca de 3 px por dentro, sombra 0 1px 3px rgba(0,0,0,.35)
-    sombra(ctx, 1, 3, "rgba(0,0,0,.35)", pr);
-    ctx.fillStyle = "#ffffff";
-    circulo(ctx, cx, cy, RAIO_CIRCULO_PX);
-    ctx.fill();
+    // Reserva neutra: nunca volta a preencher de azul/verde quando não existe figura ou ela falha.
+    // Preserva caixa, âncora e enfeites; só troca a pintura da moldura.
     semSombra(ctx);
-    ctx.fillStyle = d.cor;
-    circulo(ctx, cx, cy, RAIO_CIRCULO_PX - BORDA_CIRCULO_PX);
+    const r = RAIO_CIRCULO_PX * 0.84;
+    const centroY = cy - RAIO_CIRCULO_PX + r;
+    const p = geometriaPonteira(cx, centroY + r, 2 * r * FRAC_PONTEIRA_MAPA);
+    ctx.fillStyle = COR_MOLDURA_MAPA;
+    ctx.beginPath();
+    ctx.moveTo(p.esquerda, p.topo);
+    ctx.lineTo(p.pontaEsquerda, p.pontaY);
+    ctx.quadraticCurveTo(p.controleX, p.controleY, p.pontaDireita, p.pontaY);
+    ctx.lineTo(p.direita, p.topo);
+    ctx.closePath();
+    ctx.fill();
+    circulo(ctx, cx, centroY, r);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    circulo(ctx, cx, centroY, r - 2 * r * FRAC_BORDA_MAPA);
     ctx.fill();
   }
 

@@ -257,12 +257,12 @@ describe("P353-1 — imagem por chave", () => {
     // 64 × 64 → 40 × 40, centrada
     const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.args[0]?._src === ICONE_BEB.icone_url);
     expect(fig.args.slice(1)).toEqual([0, 0, 40, 40]);
-    // sem ícone: o círculo da cor (raio 20, borda branca 3 px, sombra), como o marcador antigo
+    // Sem ícone: moldura cinza com interior branco, nunca o preenchimento azul antigo.
     expect(porteira.properties.imagem).toBe(chaveImagemPonto("mg-ponto", { urls: [], base: 40, cor: "#0284c7" }));
-    const cor = canvas.chamadas.find((c) => c.nome === "arc" && c.estado.fillStyle === "#0284c7");
-    expect(cor.args[2]).toBe(17);
-    const branco = canvas.chamadas.find((c) => c.nome === "fill" && c.estado.shadowColor === "rgba(0,0,0,.35)" && c.largura === 48);
-    expect(branco.estado).toMatchObject({ fillStyle: "#ffffff", shadowBlur: 3, shadowOffsetY: 1 });
+    expect(canvas.chamadas.some((c) => c.nome === "fill" && c.estado.fillStyle === "#0284c7")).toBe(false);
+    expect(canvas.chamadas.some((c) => c.nome === "fill" && c.estado.fillStyle === "#94a3b8")).toBe(true);
+    expect(canvas.chamadas.some((c) => c.nome === "fill" && c.estado.fillStyle === "#ffffff" && c.estado.shadowColor === "transparent")).toBe(true);
+    expect(canvas.chamadas.some((c) => c.nome === "quadraticCurveTo")).toBe(true);
   });
 });
 
@@ -518,9 +518,10 @@ describe("P353-6 — reserva", () => {
     expect(f).toBeTruthy(); // não some
     expect(map.images.has(f.properties.imagem)).toBe(false);
     expect(map.images.has(f.properties.reserva)).toBe(true);
-    // a reserva tem o selo "?" por cima do círculo verde
+    // A reserva mantém o selo "?", mas a moldura é cinza e branca, mesmo se a figura falhar.
     expect(canvas.textos()).toContain("?");
-    expect(canvas.chamadas.find((c) => c.nome === "arc" && c.args[2] === 17 && c.estado.fillStyle === "#10b981")).toBeTruthy();
+    expect(canvas.chamadas.some((c) => c.nome === "fill" && c.estado.fillStyle === "#10b981")).toBe(false);
+    expect(canvas.chamadas.some((c) => c.nome === "arc" && c.estado.fillStyle === "#94a3b8")).toBe(true);
     expect(aviso).toHaveBeenCalledTimes(1);
 
     canvas.falharUrl = null;

@@ -103,9 +103,9 @@ Os pontos são imagens no cache: a chave inclui o tamanho, então mudar a consta
 
 ### Bolinha branca
 
-Para cocho/depósito, a bolinha está desenhada no próprio SVG de `envolverMarcadorSvg`. Fundo `#fff`, contorno `#94a3b8` de 6 unidades do SVG e ponteira preenchida mais alongada. `redondo.js` preserva o `viewBox` e o encaixe anteriores.
+Para cocho/depósito, a bolinha está desenhada no próprio SVG de `envolverMarcadorSvg`. Fundo `#fff`, contorno `#94a3b8` proporcional de 5% do diâmetro externo e ponteira preenchida padronizada. `redondo.js` preserva o `viewBox` e o encaixe anteriores.
 
-O gado tem moldura própria: o "quadradinho" branco com ponteira, em `src/assets/icones/lotes/quadradinho.js` (`QUADRADINHO_SVG`, com `CARD_FRAC` e `FAIXA_CONTAGEM`). O contorno cinza `#94a3b8` ocupa 4% da largura para dentro e a mesma ponteira recebe preenchimento cinza; contagem e animais mantêm suas posições. Alterar a bolinha do cocho não altera o ícone do boi.
+O gado tem moldura própria: o "quadradinho" branco com ponteira, em `src/assets/icones/lotes/quadradinho.js` (`QUADRADINHO_SVG`, com `CARD_FRAC` e `FAIXA_CONTAGEM`). O contorno cinza `#94a3b8` ocupa 5% da largura para dentro e a mesma ponteira recebe preenchimento cinza; contagem e animais mantêm suas posições. Alterar a bolinha do cocho não altera o ícone do boi.
 
 ## 4. Letras, nomes e números
 
@@ -199,9 +199,13 @@ Guia específico do ícone do lote: [src/assets/icones/lotes/README.md](../../sr
 ### Molduras cinza e tarefas compactas (PR #415)
 
 Lotes mantêm o quadradinho, a faixa interna da contagem e todos os deslocamentos.
-Pontos e tarefas usam círculo branco, contorno `#94a3b8` e ponteira cinza alongada
+Pontos e tarefas usam círculo branco, contorno `#94a3b8` e ponteira cinza padronizada
 dentro do mesmo enquadramento. Prioridades continuam colorindo o símbolo interno.
 A tarefa continua com 26 px, contador cinza de 13 px somente no alto (+11/-9 px),
 sem sombra. No Mapa Geral esse mesmo contador agora é pintado na imagem pelo
 `pontosNoMapa.js`, preservando a migração da main para as camadas do mapa.
 Cocho/depósito, selo, farol, lotes, nomes, coordenadas e arrasto não são reposicionados.
+
+A cor, a proporção do contorno e a ponteira dos três grupos são definidas em
+`src/assets/icones/molduraMapa.js`. A reserva dos pontos sem figura ou com erro
+de download também usa cinza com interior branco, sem fundo azul do cadastro.

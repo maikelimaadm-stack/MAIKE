@@ -43,7 +43,7 @@ describe('Cocho no marcador do mapa', () => {
     expect(cheio.querySelector('parsererror')).toBeNull();
     expect(cheio.querySelector('[data-contorno-ponto]').getAttribute('fill')).toBe('#ffffff');
     expect(cheio.querySelector('[data-contorno-ponto]').getAttribute('stroke')).toBe('#94a3b8');
-    expect(cheio.querySelector('[data-contorno-ponto]').getAttribute('stroke-width')).toBe('6');
+    expect(cheio.querySelector('[data-contorno-ponto]').getAttribute('stroke-width')).toBe(String(87 * .05 / .95));
     expect(cheio.querySelector('[clip-path]').getAttribute('d')).not.toBe(metade.querySelector('[clip-path]').getAttribute('d'));
     expect(vazio.querySelector('[clip-path]')).toBeNull();
     expect(vazio.querySelector('svg svg > path:last-child').getAttribute('stroke')).toBe('#65717a');
