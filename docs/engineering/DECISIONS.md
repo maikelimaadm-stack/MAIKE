@@ -11402,4 +11402,44 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **App:** APK oficial **1.0.10** (código 11, `nativoMinimo` 5: o pacote novo roda no APK anterior).
 - **Testes:** `editorNoMapaD385.test.jsx` (E1–E10), `mapaControlesV13`, `mapaFocoBarraV12` (BARRA-9 a 11), `mapaPreferenciasIntegrada` (localização liga/desliga e centralizar).
 
-<!-- Próxima decisão: D-PROD-386 -->
+## D-PROD-386 — Estoque: relatório "Estoque atual" por categoria (aba Relatório)
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "agora preciso de um relatório para estoque", "queria saber apenas de estoque atual", "analise meu sistema [...] meu repositório makgestão [...] cabeçalhos com nome da empresa, logo e organização [...] pegue modelos de estoque como do Aegro" e, depois de três rodadas sobre os modelos, "perfeito [...] pode construir no sistema" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-386. O marcador passa a D-PROD-387.
+
+- **Modelo aprovado.** Foram três rodadas de prévia com o proprietário até a folha final:
+  - **Cabeçalho**, no padrão da ficha do produto e do `RelatorioBase` do MAKGESTÃO:
+    - logo da empresa;
+    - apelido como título;
+    - nome e local embaixo;
+    - "Posição em" e "Emitido em" à direita.
+  - Título "Estoque atual".
+  - Cada **categoria** como uma seção, com a quantidade de produtos e o subtotal.
+  - Colunas **Cód., Produto, Un., Saldo, Custo médio (R$) e Valor (R$)**.
+  - **Total geral** no mesmo estilo das seções, e rodapé com a data de impressão.
+  - **Ficou de fora, a pedido dele:**
+    - filtros;
+    - números do topo;
+    - gráfico;
+    - coluna de situação;
+    - cores por categoria;
+    - total em caixa preta;
+    - faixa verde.
+- **Servidor:** `GET /estoque/relatorio/estoque-atual?empresa_id=`.
+  - Usa a guarda da tela `sup-estoque` (`visualizar`), e a querystring é fechada.
+  - Fonte e conta são as mesmas do Saldo: as camadas `EstoqueLoteNota` disponíveis, com custo médio = valor ÷ saldo.
+  - Lista **só produtos com saldo**, somando os depósitos, em categorias por ordem alfabética, com "Sem categoria" por último.
+  - Tem subtotal e total como texto decimal, mais o cabeçalho da empresa: nome, apelido, cidade, estado e logotipo.
+  - Acima de 5.000 produtos com saldo, responde 400 em vez de cortar em silêncio.
+- **Tela:** a aba **Relatório** em Estoque, ao lado de Saldo e Movimentos.
+  - "Imprimir" e "Salvar PDF" abrem a impressão do navegador só com a folha, em A4 retrato (no PDF, "Salvar como PDF").
+  - "Excel" baixa a planilha em CSV com ponto e vírgula e vírgula decimal, que o Excel em português abre direto. Ela traz cada produto, o subtotal de cada categoria e o total geral.
+  - No celular a folha não rola para o lado.
+- **Testes:**
+  - `estoqueRelatorioAtual.test.mjs` (PG, 4): agrupamento, soma dos depósitos, estornado e saldo zero fora, subtotais, total, cabeçalho, fazenda vazia, isolamento, querystring fechada, 401 e 403.
+  - `estoqueRelatorio.test.jsx` (9): a chamada, a folha, o desenho aprovado, Imprimir e PDF, o Excel, vazio, erro, 390 px e regras.
+  - `estoqueTela.test.jsx` (abas).
+- **Fora:** relatórios por depósito com lotes, estoque mínimo e folha de contagem. Esses foram mostrados como modelos e ficam para quando o proprietário pedir.
+
+<!-- Próxima decisão: D-PROD-387 -->

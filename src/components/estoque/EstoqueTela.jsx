@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AvisoGestao } from "@/components/gestao/GestaoFormParts";
 import MovimentosEstoque from "@/components/estoque/MovimentosEstoque";
+import RelatorioEstoque from "@/components/estoque/RelatorioEstoque";
 import SaldoEstoque from "@/components/estoque/SaldoEstoque";
 import { useAcoesTelaEstoque, useEmpresaRealSelecionadaId } from "@/hooks/useEstoqueSessao";
 
@@ -28,7 +29,7 @@ export default function EstoqueTela() {
  * @param {{ empresaId: string|null, podeLancar: boolean, podeSaida: boolean, podeAjuste: boolean }} props
  */
 function EstoqueDaFazenda({ empresaId, podeLancar, podeSaida, podeAjuste }) {
-  const [aba, setAba] = useState(/** @type {'saldo'|'movimentos'} */ ("saldo"));
+  const [aba, setAba] = useState(/** @type {'saldo'|'movimentos'|'relatorio'} */ ("saldo"));
   const [alvo, setAlvo] = useState(/** @type {{ produto: { id: string, nome: string }, deposito: { id: string, nome: string } } | null} */ (null));
   // Cada vez que o Saldo abre os Movimentos, a aba nasce de novo com o filtro daquela linha.
   const [rodada, setRodada] = useState(0);
@@ -39,12 +40,14 @@ function EstoqueDaFazenda({ empresaId, podeLancar, podeSaida, podeAjuste }) {
     setRodada((n) => n + 1);
     setAba("movimentos");
   };
-  /** @param {'saldo'|'movimentos'} proxima */
+  /** @param {'saldo'|'movimentos'|'relatorio'} proxima */
   const trocarAba = (proxima) => {
     if (proxima === "movimentos") setAlvo(null);
     setAba(proxima);
   };
 
+  // D-PROD-386: a aba Relatório mostra o "Estoque atual" para imprimir, salvar em PDF ou baixar em Excel.
+  if (aba === "relatorio") return <RelatorioEstoque key={`rel-${empresaId}`} empresaId={empresaId} aba={aba} onAba={trocarAba} />;
   return aba === "saldo" ? (
     <SaldoEstoque key={`saldo-${empresaId}`} empresaId={empresaId} aba={aba} onAba={trocarAba} onAbrirMovimentos={abrirMovimentos} />
   ) : (

@@ -83,3 +83,25 @@ export const listOpcoesProdutosEstoque = async (filtros = {}) => {
 /** @param {Record<string, unknown>} [filtros] */
 export const listOpcoesLocaisEstoque = async (filtros = {}) =>
   normalizarOpcoes(await runProviderCall(() => operacoesNativas.opcoesLocais(filtros), ctx('listOpcoesLocaisEstoque')));
+
+/**
+ * D-PROD-386: relatório do estoque atual. Devolve o cabeçalho da empresa, as categorias (com os produtos) e o total;
+ * listas e campos ausentes viram vazios, para a tela nunca quebrar.
+ * @param {string} empresaId
+ */
+export const getRelatorioEstoqueAtual = async (empresaId) => {
+  const contexto = ctx('getRelatorioEstoqueAtual');
+  assertArgument(isId(empresaId), 'empresa_id', contexto);
+  const o = await runProviderCall(() => operacoesNativas.relatorioEstoqueAtual(empresaId), contexto);
+  const b = isObjeto(o) ? o : {};
+  const categorias = (Array.isArray(b.categorias) ? b.categorias.filter(isObjeto) : []).map((g) => ({
+    ...g,
+    itens: Array.isArray(g.itens) ? g.itens.filter(isObjeto) : [],
+  }));
+  return {
+    empresa: isObjeto(b.empresa) ? b.empresa : {},
+    gerado_em: typeof b.gerado_em === 'string' ? b.gerado_em : null,
+    categorias,
+    total: isObjeto(b.total) ? b.total : { categorias: 0, produtos: 0, valor: '0' },
+  };
+};
