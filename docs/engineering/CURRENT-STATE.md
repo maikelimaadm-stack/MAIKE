@@ -27,6 +27,14 @@ rollout pausado **D-PROD-41**)
 | Plano | [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) |
 | Próximas | etapa 2 (entrada de animais por categoria + compra); as 6 confirmações da seção 7 foram dadas |
 
+## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-SALDO: cartão não abre com dois toques (D-PROD-395)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-395**: nos cartões do Saldo, dois toques (ou Enter) não abrem os Movimentos; a tabela continua abrindo |
+| Banco | sem migration (só tela) |
+| Relatório | [`MAIKE-ESTOQUE-SALDO-CARTAO-SEM-ABRIR-D395-REPORT.md`](./MAIKE-ESTOQUE-SALDO-CARTAO-SEM-ABRIR-D395-REPORT.md) |
+
 ## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-SALDO: cartão no desenho do "Cartão 1", sem ações (D-PROD-394)
 
 | Item | Estado |

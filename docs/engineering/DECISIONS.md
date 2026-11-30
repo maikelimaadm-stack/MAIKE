@@ -11535,4 +11535,14 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Não muda:** a tabela, os filtros, a impressão e os dados (um cartão por produto e depósito).
 - **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão, ordem, títulos, subtotal, total, lista incompleta); `backend/tests/estoqueRelatorioAtual.test.mjs` (categoria e subcategoria no Saldo).
 
-<!-- Próxima decisão: D-PROD-395 -->
+## D-PROD-395 — Estoque: cartão do Saldo não abre com dois toques
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "remova a opção de dar dois cliques e ver os detalhes" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-395. O marcador passa a D-PROD-396.
+
+- **Decisão:** no modo cartões da aba Saldo, tocar duas vezes num cartão (ou Enter) não abre mais os Movimentos. O cartão só mostra o saldo; um toque continua selecionando.
+  - **Não muda:** a tabela, onde os dois cliques na linha e o ⚡ ("Ver movimentos", "Ver lotes e validade") continuam.
+- **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão não abre; tabela abre).
+
+<!-- Próxima decisão: D-PROD-396 -->

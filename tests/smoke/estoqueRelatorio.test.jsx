@@ -232,6 +232,26 @@ describe('D-PROD-394 — cartões do Saldo divididos por categoria', () => {
   });
 });
 
+describe('D-PROD-395 — cartão do Saldo não abre com dois toques', () => {
+  it('nos cartões, dois cliques e Enter não chamam o abrir; na tabela, dois cliques abrem', async () => {
+    const { default: TabelaSaldoEstoque } = await import('@/components/estoque/TabelaSaldoEstoque');
+    const { render: desenhar, fireEvent: disparar } = await import('@testing-library/react');
+    const rows = [{ id: 'p1:l1', produto_nome: 'Diesel S10', categoria: 'Combustíveis', subcategoria: null, local_estoque_nome: 'Tanque', quantidade: '10.0000', unidade: 'L', custo_medio: '5.0000', valor: '50.0000' }];
+    const onOpen = vi.fn();
+    const base = { rows, onOpen, renderAcoesDaLinha: () => null, matchesSearch: () => true, setShowConfigColunas: () => {}, cardFields: ['produto'], cardsPerRow: 1 };
+    const cartoes = desenhar(<TabelaSaldoEstoque {...base} viewMode="cards" />);
+    const cartao = cartoes.getByTestId('b1-card');
+    disparar.doubleClick(cartao);
+    disparar.keyDown(cartao, { key: 'Enter' });
+    expect(onOpen).not.toHaveBeenCalled();
+    cartoes.unmount();
+    const tabela = desenhar(<TabelaSaldoEstoque {...base} viewMode="table" />);
+    disparar.doubleClick(tabela.getByText('Diesel S10').closest('tr'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    tabela.unmount();
+  });
+});
+
 describe('D-PROD-386/388 — regras do relatório', () => {
   it('números no padrão brasileiro, porcentagem, filtros e o cabeçalho da empresa', () => {
     expect(formatarSaldo('4250.0000')).toBe('4.250');

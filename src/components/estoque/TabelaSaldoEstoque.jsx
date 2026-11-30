@@ -143,7 +143,10 @@ export const corpoDoCartaoSaldo = (item) => {
   );
 };
 
-/** @param {any} props */
+/**
+ * D-PROD-395: nos cartões, tocar duas vezes (ou Enter) NÃO abre nada; a tabela continua abrindo os Movimentos.
+ * @param {any} props
+ */
 export default function TabelaSaldoEstoque(props) {
   const emCartoes = props.viewMode === "cards";
   const separador = useMemo(() => separadorDosCartoesSaldo(props.rows ?? [], !props.temMais), [props.rows, props.temMais]);
@@ -165,7 +168,7 @@ export default function TabelaSaldoEstoque(props) {
       defaultSortDir="asc"
       emptyText={props.emptyText}
       isLoading={props.isLoading}
-      onOpen={props.onOpen}
+      onOpen={emCartoes ? undefined : props.onOpen}
       renderAcoesDaLinha={emCartoes ? undefined : props.renderAcoesDaLinha}
       cardsBody={corpoDoCartaoSaldo}
       cardsSeparador={emCartoes ? separador : undefined}
