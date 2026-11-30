@@ -17,12 +17,14 @@ import { origemDerivadaDeManejo, recusarLoteFabricadoPorManejo } from './loteOri
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { ativacaoDaEmpresa, cancelarEntradaParaExclusao, registrarEntradaSeAtivo, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { buscarSetor } from '../setores/setorRepository.js';
+import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO } from './compraDaEntrada.js';
 import { buscarArea } from '../areas/areaPastagemRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
 import {
   listarLotes,
   buscarLote,
   inserirLote,
+  inserirLinhasDaEntrada,
   atualizarLotePorId,
   excluirLotePorId,
   marcarLoteExcluido,
@@ -65,6 +67,44 @@ const comoDataIso = (valor) => {
 };
 
 /** @param {Record<string, unknown>} registro */
+/**
+ * Etapa 2: as linhas da entrada (uma por categoria). Entrada antiga, sem linha gravada, é lida como UMA linha feita
+ * das próprias colunas (os mesmos números de antes: nada muda nos lotes existentes).
+ * @param {any} registro
+ */
+export const linhasDaEntrada = (registro) => {
+  if (Array.isArray(registro?.linhas) && registro.linhas.length) {
+    return registro.linhas.map((l) => ({
+      ordem: l.ordem,
+      categoria: l.categoria,
+      sexo: l.sexo ?? null,
+      categoria_manejo_id: l.categoria_manejo_id ?? null,
+      categoria_manejo_nome: l.categoria_manejo_nome ?? null,
+      cabecas: l.cabecas,
+      peso_medio_kg: comoNumero(l.peso_medio_kg),
+      peso_origem_medio_kg: comoNumero(l.peso_origem_medio_kg),
+      raca: l.raca ?? null,
+      idade_media_meses: l.idade_media_meses ?? null,
+      sistema_produtivo: l.sistema_produtivo ?? null,
+    }));
+  }
+  const cabecas = registro?.quantidade_entrada ?? registro?.quantidade_cabecas ?? 0;
+  if (!(cabecas > 0)) return [];
+  return [{
+    ordem: 0,
+    categoria: registro.categoria_entrada ?? registro.categoria ?? null,
+    sexo: registro.sexo ?? null,
+    categoria_manejo_id: registro.categoria_manejo_entrada_id ?? registro.categoria_manejo_id ?? null,
+    categoria_manejo_nome: registro.categoria_manejo_entrada_nome ?? registro.categoria_manejo_nome ?? null,
+    cabecas,
+    peso_medio_kg: comoNumero(registro.peso_entrada_kg ?? registro.peso_medio_kg),
+    peso_origem_medio_kg: null,
+    raca: null,
+    idade_media_meses: null,
+    sistema_produtivo: registro.sistema_produtivo ?? null,
+  }];
+};
+
 export const comoLotePublico = (registro) => ({
   id: registro.id,
   empresa_id: registro.empresa_id,
@@ -104,6 +144,18 @@ export const comoLotePublico = (registro) => ({
   valor_total_compra: comoNumero(registro.valor_total_compra),
   valor_por_cabeca: comoNumero(registro.valor_por_cabeca),
   valor_frete: comoNumero(registro.valor_frete),
+  // Rebanho por pasto × categoria, etapa 2: a compra, as linhas por categoria, o rótulo automático e as contas
+  peso_origem_total_kg: comoNumero(registro.peso_origem_total_kg),
+  peso_chegada_total_kg: comoNumero(registro.peso_chegada_total_kg),
+  preco_forma: registro.preco_forma ?? null,
+  preco_valor: comoNumero(registro.preco_valor),
+  valor_comissao: comoNumero(registro.valor_comissao),
+  valor_outras_despesas: comoNumero(registro.valor_outras_despesas),
+  divisor_arroba: comoNumero(registro.divisor_arroba),
+  operacao_financeira_id: registro.operacao_financeira_id ?? null,
+  linhas: linhasDaEntrada(registro),
+  rotulo: rotuloDaEntrada(registro),
+  contas: contasDaCompra({ ...registro, linhas: linhasDaEntrada(registro) }),
   motivo_ajuste: registro.motivo_ajuste ?? null,
   motivo_outros: registro.motivo_outros ?? null,
   excluido_em: comoDataHoraIso(registro.excluido_em),
@@ -155,6 +207,13 @@ const CAMPOS_EDITAVEIS = Object.freeze({
   valor_total_compra: (v) => decimalOuNulo(v),
   valor_por_cabeca: (v) => decimalOuNulo(v),
   valor_frete: (v) => decimalOuNulo(v),
+  peso_origem_total_kg: (v) => decimalOuNulo(v),
+  peso_chegada_total_kg: (v) => decimalOuNulo(v),
+  preco_forma: (v) => textoOuNulo(v),
+  preco_valor: (v) => decimalOuNulo(v),
+  valor_comissao: (v) => decimalOuNulo(v),
+  valor_outras_despesas: (v) => decimalOuNulo(v),
+  divisor_arroba: (v) => decimalOuNulo(v),
   motivo_ajuste: (v) => textoOuNulo(v),
   motivo_outros: (v) => textoOuNulo(v),
   observacoes: (v) => textoOuNulo(v),
@@ -267,11 +326,111 @@ export const mudancas = async (contexto, query) => {
   });
 };
 
+/** Etapa 2: no máximo tantas categorias numa entrada. */
+export const MAX_LINHAS_DA_ENTRADA = 30;
+
+/** @param {string} code @param {string} message @param {Record<string, unknown>} [details] */
+const recusaEntrada = (code, message, details = {}) => new AppError(code, message, { details });
+
+/**
+ * Etapa 2: as linhas da entrada que vieram no corpo (uma por categoria), já conferidas. Sem `linhas` no corpo (app
+ * antigo ou fila offline antiga), devolve [] e a entrada segue como antes (uma categoria nas colunas do cabeçalho).
+ * @param {unknown} bruto
+ */
+export const linhasDoCorpo = (bruto) => {
+  if (bruto === undefined || bruto === null) return [];
+  if (!Array.isArray(bruto) || !bruto.length) throw recusaEntrada('ENTRADA_SEM_LINHAS', 'informe ao menos uma categoria com cabeças');
+  if (bruto.length > MAX_LINHAS_DA_ENTRADA) throw recusaEntrada('ENTRADA_LINHAS_DEMAIS', `no máximo ${MAX_LINHAS_DA_ENTRADA} categorias por entrada`);
+  const vistas = new Set();
+  return bruto.map((l, i) => {
+    const linha = /** @type {Record<string, unknown>} */ (l && typeof l === 'object' ? l : {});
+    const categoria = textoOuNulo(linha.categoria);
+    if (!categoria) throw recusaEntrada('ENTRADA_LINHA_SEM_CATEGORIA', `a linha ${i + 1} precisa de categoria`, { linha: i });
+    const cabecas = inteiroOuNulo(linha.cabecas);
+    if (!(cabecas > 0)) throw recusaEntrada('ENTRADA_LINHA_SEM_CABECAS', `a linha ${i + 1} precisa de cabeças`, { linha: i });
+    const peso = decimalOuNulo(linha.peso_medio_kg) ?? null;
+    const pesoOrigem = decimalOuNulo(linha.peso_origem_medio_kg) ?? null;
+    if ((peso !== null && !(Number(peso) > 0)) || (pesoOrigem !== null && !(Number(pesoOrigem) > 0))) {
+      throw recusaEntrada('ENTRADA_LINHA_PESO_INVALIDO', `o peso da linha ${i + 1} tem de ser maior que zero`, { linha: i });
+    }
+    const cmId = textoOuNulo(linha.categoria_manejo_id) ?? null;
+    // a mesma categoria (e categoria de manejo) duas vezes na mesma entrada seria o mesmo grupo: some as cabeças
+    const chave = `${String(categoria).toLowerCase()}|${cmId ?? ''}`;
+    if (vistas.has(chave)) throw recusaEntrada('ENTRADA_LINHA_REPETIDA', `a categoria "${categoria}" aparece duas vezes`, { linha: i });
+    vistas.add(chave);
+    const idade = inteiroOuNulo(linha.idade_media_meses) ?? null;
+    return {
+      categoria,
+      sexo: textoOuNulo(linha.sexo) ?? null,
+      categoria_manejo_id: cmId,
+      categoria_manejo_nome: textoOuNulo(linha.categoria_manejo_nome) ?? null,
+      cabecas,
+      peso_medio_kg: peso,
+      peso_origem_medio_kg: pesoOrigem,
+      raca: textoOuNulo(linha.raca) ?? null,
+      idade_media_meses: idade !== null && idade >= 0 ? idade : null,
+      sistema_produtivo: textoOuNulo(linha.sistema_produtivo) ?? null,
+    };
+  });
+};
+
+/**
+ * Etapa 2: o cabeçalho que as colunas antigas guardam, tirado das linhas (as colunas saem na etapa 3): cabeças = soma;
+ * categoria, sexo, categoria de manejo e sistema = os da primeira linha; peso = médio ponderado (vazio se faltar).
+ * @param {Array<Record<string, any>>} linhas
+ */
+/** @returns {Record<string, any>} */
+const cabecalhoDasLinhas = (linhas) => {
+  const total = linhas.reduce((t, l) => t + l.cabecas, 0);
+  const comPeso = linhas.every((l) => l.peso_medio_kg !== null);
+  const peso = comPeso && total > 0 ? linhas.reduce((t, l) => t + Number(l.peso_medio_kg) * l.cabecas, 0) / total : null;
+  const [p] = linhas;
+  return {
+    quantidade_cabecas: total,
+    categoria: p.categoria,
+    categoria_manejo_id: p.categoria_manejo_id,
+    categoria_manejo_nome: p.categoria_manejo_nome,
+    sexo: p.sexo,
+    peso_medio_kg: peso === null ? null : Math.round(peso * 10000) / 10000,
+    sistema_produtivo: p.sistema_produtivo,
+  };
+};
+
+/**
+ * Etapa 2: confere a compra (forma do preço) e preenche o valor total e o valor por cabeça a partir dela.
+ * @param {Record<string, unknown>} campos @param {Array<Record<string, any>>} linhas
+ */
+const conferirCompra = (campos, linhas) => {
+  if (campos.preco_forma !== undefined && campos.preco_forma !== null && !FORMAS_DE_PRECO.includes(String(campos.preco_forma))) {
+    throw recusaEntrada('ENTRADA_PRECO_FORMA_INVALIDA', 'forma do preço: por cabeça, por @, por kg ou total', { field: 'preco_forma' });
+  }
+  for (const campo of ['preco_valor', 'valor_comissao', 'valor_outras_despesas', 'peso_origem_total_kg', 'peso_chegada_total_kg']) {
+    if (campos[campo] !== undefined && campos[campo] !== null && Number(campos[campo]) < 0) {
+      throw recusaEntrada('ENTRADA_VALOR_NEGATIVO', 'valores e pesos não podem ser negativos', { field: campo });
+    }
+  }
+  if (campos.divisor_arroba !== undefined && campos.divisor_arroba !== null && !(Number(campos.divisor_arroba) > 0)) {
+    throw recusaEntrada('ENTRADA_DIVISOR_ARROBA_INVALIDO', 'o divisor da arroba tem de ser maior que zero', { field: 'divisor_arroba' });
+  }
+  if (!campos.preco_forma || campos.preco_valor === undefined || campos.preco_valor === null) return {};
+  const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas, cabecas: Number(campos.quantidade_cabecas) || 0 }));
+  if (contas.preco_total === null) {
+    throw recusaEntrada('ENTRADA_PRECO_SEM_PESO', 'para o preço por @ ou por kg, informe o peso', { field: 'preco_forma' });
+  }
+  return { valor_total_compra: contas.preco_total, valor_por_cabeca: contas.preco_por_cabeca };
+};
+
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
-  const campos = camposDe(entrada);
+  const linhas = linhasDoCorpo(entrada?.linhas);
+  /** @type {Record<string, any>} */
+  const campos = { ...camposDe(entrada), ...(linhas.length ? cabecalhoDasLinhas(linhas) : {}) };
+  if (!(Number(campos.quantidade_cabecas) >= 0) || campos.quantidade_cabecas === null || campos.quantidade_cabecas === undefined) {
+    throw recusaEntrada('ENTRADA_SEM_LINHAS', 'informe ao menos uma categoria com cabeças');
+  }
+  Object.assign(campos, conferirCompra(campos, linhas));
   // PR174-R4: cadastro só de ENTRADAS — origem de manejo (lote derivado) não é cadastrável.
   if (origemDerivadaDeManejo(campos.origem)) recusarLoteFabricadoPorManejo({ origem: campos.origem });
 
@@ -289,7 +448,7 @@ export const criar = async (contexto, entrada) => {
         ? { cliente_id: auth.clienteId, excluido: true, registro: null }
         : null;
     },
-    criar: (id) => criarNaTransacao(contexto, auth, prisma, campos, id),
+    criar: (id) => criarNaTransacao(contexto, auth, prisma, campos, id, linhas),
   });
   return registro;
 };
@@ -300,11 +459,17 @@ export const criar = async (contexto, entrada) => {
  * @param {ReturnType<typeof getPrismaClient>} prisma
  * @param {Record<string, unknown>} campos
  * @param {string|null} idDoAparelho
+ * @param {Array<Record<string, any>>} [linhas] etapa 2: as linhas por categoria (vazio = entrada no formato antigo)
  */
-const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho) => {
+const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, linhas = []) => {
   const criado = await prisma.$transaction(async (tx) => {
     const empresaId = String(campos.empresa_id);
-    const nome = String(campos.nome);
+    // Etapa 2: várias categorias numa entrada só no rebanho por lançamentos (cada linha vira um grupo no pasto).
+    if (linhas.length > 1 && !(await ativacaoDaEmpresa(tx, auth.clienteId, empresaId))) {
+      throw new AppError('ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER', 'esta fazenda ainda não usa o rebanho por lançamentos: cadastre uma categoria por entrada', {
+        details: { empresa_id: empresaId },
+      });
+    }
     const quantidade = Number(campos.quantidade_cabecas);
     const motivo = String(campos.motivo_entrada);
 
@@ -332,6 +497,8 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho) =>
       entidade: ENTIDADE_SEQUENCIA,
       escopoTipo: escopoDaNumeracao(),
     });
+    // Etapa 2: ninguém digita nome de lote — sem nome no corpo, vale o rótulo automático da entrada.
+    const nome = String(campos.nome || rotuloDaEntrada({ ...campos, numero_lote: String(numero) }));
 
     const categoria = campos.categoria ?? null;
     const categoriaManejoId = campos.categoria_manejo_id ?? null;
@@ -378,6 +545,13 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho) =>
       valor_total_compra: campos.valor_total_compra ?? null,
       valor_por_cabeca: campos.valor_por_cabeca ?? null,
       valor_frete: campos.valor_frete ?? null,
+      peso_origem_total_kg: campos.peso_origem_total_kg ?? null,
+      peso_chegada_total_kg: campos.peso_chegada_total_kg ?? null,
+      preco_forma: campos.preco_forma ?? null,
+      preco_valor: campos.preco_valor ?? null,
+      valor_comissao: campos.valor_comissao ?? null,
+      valor_outras_despesas: campos.valor_outras_despesas ?? null,
+      divisor_arroba: campos.divisor_arroba ?? null,
       motivo_ajuste: campos.motivo_ajuste ?? null,
       motivo_outros: campos.motivo_outros ?? null,
       observacoes: campos.observacoes ?? null,
@@ -385,7 +559,9 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho) =>
       campos_personalizados: campos.campos_personalizados ?? {},
     });
 
-    const publico = comoLotePublico(registro);
+    // Etapa 2: as linhas por categoria (a entrada é relida com elas)
+    const comLinhas = linhas.length ? await inserirLinhasDaEntrada(tx, registro, linhas) : registro;
+    const publico = comoLotePublico(comLinhas);
 
     await registrarEvento(
       contexto,
@@ -399,7 +575,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho) =>
     );
 
     // R2E-P1 (D-PROD-107): empresa no ledger → o cadastro é a ENTRADA (evento + posição), na mesma transação.
-    await registrarEntradaSeAtivo(tx, contexto, registro);
+    await registrarEntradaSeAtivo(tx, contexto, comLinhas);
 
     return publico;
   });
@@ -495,6 +671,14 @@ export const atualizar = async (contexto, id, entrada) => {
       throw new AppError('REQUEST_VALIDATION_FAILED', 'origem do lote não pode trocar entre entrada e gerado por manejo', {
         details: { field: 'origem', reason: 'classe_de_origem_imutavel' },
       });
+    }
+
+    // Etapa 2: mudou a compra (forma, valor, pesos ou despesas)? confere e recalcula o total e o valor por cabeça
+    // com o cadastro de agora + o que mudou (as linhas não mudam por aqui).
+    const CAMPOS_DA_COMPRA = ['preco_forma', 'preco_valor', 'peso_origem_total_kg', 'peso_chegada_total_kg', 'valor_frete', 'valor_comissao', 'valor_outras_despesas', 'divisor_arroba'];
+    if (CAMPOS_DA_COMPRA.some((k) => Object.prototype.hasOwnProperty.call(patch, k))) {
+      const atual = { ...comoLotePublico(anterior), ...patch };
+      Object.assign(patch, conferirCompra(atual, linhasDaEntrada(anterior)));
     }
 
     // B4/R2 (D-PROD-146): só um vínculo de fornecedor NOVO é validado; o atual

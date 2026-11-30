@@ -113,6 +113,9 @@ const avaliarNoLedger = async (tx, clienteId, lote) => {
 export const avaliarCorrecaoEntrada = async (tx, clienteId, lote) => {
   if (lote.excluido_em) return bloqueio('lote_excluido');
   if (origemDerivadaDeManejo(lote.origem)) return bloqueio('lote_gerado_por_manejo');
+  // Rebanho por pasto × categoria, etapa 2: a entrada com várias categorias ainda não passa pela correção (uma
+  // posição por categoria); cancele e lance de novo.
+  if (Array.isArray(lote.linhas) && lote.linhas.length > 1) return bloqueio('entrada_varias_categorias', { categorias: lote.linhas.length });
   const outra = await outraFonteVinculada(tx, clienteId, lote.id);
   if (outra) return bloqueio(outra);
   const legado = await temLegadoPorNome(tx, clienteId, lote);
