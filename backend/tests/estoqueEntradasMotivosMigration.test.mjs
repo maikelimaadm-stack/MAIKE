@@ -70,7 +70,7 @@ const NOME_DM = '20261127100000_diario_maquina';
 const NOME_EUC = '20261127200000_estoque_unidade_cadastro';
 /** D-PROD-383: a CONTRACT que apaga as atividades, também posterior (fora da partida). */
 const NOME_REMOVER_ATIVIDADES = '20261128100000_remover_atividades';
-/** D-PROD-389: a EXPAND das tarefas no padrão de campo, também posterior (fora da partida). */
+/** D-PROD-392: a EXPAND das tarefas no padrão de campo, também posterior (fora da partida). */
 const NOME_TAREFAS_PADRAO_CAMPO = '20261130200000_tarefas_padrao_campo';
 const BANCO = 'maike_eem_teste';
 const PAPEL_BACKEND = 'maike_vercel';

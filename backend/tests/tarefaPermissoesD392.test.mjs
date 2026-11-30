@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 (Fatia 2) — quem pode o quê na tarefa, e o isolamento entre fazendas nas rotas novas.
+ * D-PROD-392 (Fatia 2) — quem pode o quê na tarefa, e o isolamento entre fazendas nas rotas novas.
  *
  * PE-01 o responsável sem permissão de tela age e comenta na SUA tarefa; na dos outros: 403 TAREFA_SEM_PERMISSAO
  * PE-02 o responsável sem permissão não edita campos, não cria e não exclui; mas vê os comentários
@@ -94,7 +94,7 @@ const statusNoBanco = async (clienteId, id) => (await prisma().lancamentoTarefa.
 
 const T0 = '2026-11-02T12:00:00.000Z';
 
-describe('D-PROD-389 — responsável sem permissão de tela', () => {
+describe('D-PROD-392 — responsável sem permissão de tela', () => {
   test('PE-01 age e comenta na sua tarefa; na dos outros: 403 TAREFA_SEM_PERMISSAO', async () => {
     const f = await fazenda();
     const joao = await pessoa(f, 'JOÃO');
@@ -166,7 +166,7 @@ describe('D-PROD-389 — responsável sem permissão de tela', () => {
   });
 });
 
-describe('D-PROD-389 — quem gerencia pela tela', () => {
+describe('D-PROD-392 — quem gerencia pela tela', () => {
   test('PE-03 "editar" na gestão de tarefas: age, comenta, edita e exclui anexo de qualquer tarefa', async () => {
     const f = await fazenda();
     const gestor = await pessoa(f, 'GESTOR', ['editar']);
@@ -260,7 +260,7 @@ describe('D-PROD-389 — quem gerencia pela tela', () => {
   });
 });
 
-describe('D-PROD-389 — outra fazenda', () => {
+describe('D-PROD-392 — outra fazenda', () => {
   test('PE-06 tarefa de outra fazenda: não encontrada em todas as rotas novas, nada gravado', async () => {
     const a = await fazenda();
     const b = await fazenda();

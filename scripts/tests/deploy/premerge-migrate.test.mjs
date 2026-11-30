@@ -501,7 +501,7 @@ const CONTRACT_RA = {
   tabelas_renomeadas: [], nomes_renomeados: [], colunas_adicionadas: [], constraints_adicionadas: [], conversoes: [],
 };
 /**
- * D-PROD-389 — as tarefas no padrão de campo (fatia 2): EXPAND puro, a 86ª, depois do domínio das atividades
+ * D-PROD-392 — as tarefas no padrão de campo (fatia 2): EXPAND puro, a 86ª, depois do domínio das atividades
  * (D-PROD-383). 3 tabelas novas com RLS (TarefaResponsavel, ComentarioTarefa e AnexoTarefa) e 5 colunas anuláveis sem
  * DEFAULT em tabelas antigas (LancamentoTarefa e HistoricoLancamentoTarefa); nenhum DROP, ALTER COLUMN ou DML.
  */
@@ -6282,7 +6282,7 @@ test('B49b (D-PROD-371): o mesmo arquivo com CHECK trocado (ainda recusando UN),
 
 test('B49c (D-PROD-371/D-PROD-323): ordem de produção hoje — alvo com as 83 da main concluídas (por último o diário da máquina, D-PROD-323, checksum b1896a7c…aeb): o histórico confere, a única pendente é o estoque na unidade do cadastro e a barreira do CONTRACT a exige; checksum diferente ou registro parcial é divergência; depois dela, 84 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
-  // D-PROD-383: o domínio das atividades (NOME_RA) é de release posterior; "hoje" a main ainda não o tem (nem as tarefas, D-PROD-389).
+  // D-PROD-383: o domínio das atividades (NOME_RA) é de release posterior; "hoje" a main ainda não o tem (nem as tarefas, D-PROD-392).
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_RA && d.name !== NOME_TPC)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 84);
@@ -6348,7 +6348,7 @@ test('B50a (D-PROD-383): o domínio das atividades classificado SOZINHO, como na
   // Nada de CASCADE, IF EXISTS, NOT VALID, DEFAULT, criação ou DML fora da guarda.
   const semGuarda = semComent.slice(semComent.indexOf('END $$;'));
   assert.doesNotMatch(semGuarda, /CASCADE|IF EXISTS|NOT VALID|\bDEFAULT\b|\bCREATE\b|\bADD\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b|\bTRUNCATE\b/);
-  assert.equal(NOMES.at(-2), NOME_RA, 'a penúltima do manifesto (D-PROD-389: as tarefas no padrão de campo vieram depois)');
+  assert.equal(NOMES.at(-2), NOME_RA, 'a penúltima do manifesto (D-PROD-392: as tarefas no padrão de campo vieram depois)');
   assert.equal(NOMES.at(-3), NOME_EUC, 'depois do estoque na unidade do cadastro (D-PROD-371)');
 });
 
@@ -6405,7 +6405,7 @@ test('B50b (D-PROD-383): o mesmo arquivo com uma das 7 instruções em Abastecim
 
 test('B50c (D-PROD-383/D-PROD-371): ordem de produção hoje — alvo com as 84 da main concluídas (por último o estoque na unidade do cadastro, D-PROD-371, checksum f9719220…877f): o histórico confere, a única pendente é o domínio das atividades e a barreira do CONTRACT a exige; checksum diferente ou registro parcial é divergência; depois dela, 85 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
-  // D-PROD-389: as tarefas no padrão de campo (NOME_TPC) vieram depois; "hoje" a main ainda não as tem.
+  // D-PROD-392: as tarefas no padrão de campo (NOME_TPC) vieram depois; "hoje" a main ainda não as tem.
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TPC)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 85);
@@ -6429,7 +6429,7 @@ test('B50c (D-PROD-383/D-PROD-371): ordem de produção hoje — alvo com as 84 
   assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: depois }), []);
 });
 
-test('B51a (D-PROD-389): as tarefas no padrão de campo classificadas SOZINHAS, como na release: ok, EXPAND puro, as 3 tabelas novas com RLS, as 5 colunas anuláveis em tabelas antigas, nenhum CONTRACT; checksum e RLS pinados; a última do manifesto', () => {
+test('B51a (D-PROD-392): as tarefas no padrão de campo classificadas SOZINHAS, como na release: ok, EXPAND puro, as 3 tabelas novas com RLS, as 5 colunas anuláveis em tabelas antigas, nenhum CONTRACT; checksum e RLS pinados; a última do manifesto', () => {
   const sql = readFileSync(`backend/prisma/migrations/${NOME_TPC}/migration.sql`, 'utf8');
   const c = classificarMigrations([{ nome: NOME_TPC, sql }]);
   assert.deepEqual(c.violacoes, []);
@@ -6455,7 +6455,7 @@ test('B51a (D-PROD-389): as tarefas no padrão de campo classificadas SOZINHAS, 
   assert.equal(NOMES.at(-2), NOME_RA, 'depois do domínio das atividades (D-PROD-383)');
 });
 
-test('B51b (D-PROD-389): o mesmo arquivo com DML (copiar os responsáveis na migration), coluna NOT NULL com DEFAULT em tabela antiga, UNIQUE em tabela antiga ou RLS citando tabela antiga é recusado; byte diferente do pinado diverge', () => {
+test('B51b (D-PROD-392): o mesmo arquivo com DML (copiar os responsáveis na migration), coluna NOT NULL com DEFAULT em tabela antiga, UNIQUE em tabela antiga ou RLS citando tabela antiga é recusado; byte diferente do pinado diverge', () => {
   const sql = readFileSync(`backend/prisma/migrations/${NOME_TPC}/migration.sql`, 'utf8');
   const comManifesto = (x) => classificarMigrations([{ nome: NOME_TPC, sql: x }], { manifesto: { [NOME_TPC]: sha256(x) }, doAprovados: [...DO_RLS_APROVADOS] });
   assert.equal(comManifesto(sql).ok, true, 'o original passa com o manifesto sintético');
@@ -6474,12 +6474,12 @@ test('B51b (D-PROD-389): o mesmo arquivo com DML (copiar os responsáveis na mig
   assert.deepEqual(codigos(classificarMigrations([{ nome: NOME_TPC, sql: `${sql} ` }])), ['MIGRATION_CHECKSUM_DIVERGENTE']);
 });
 
-test('B51c (D-PROD-389/D-PROD-383): ordem de produção — alvo com as 85 da main concluídas (por último o domínio das atividades, D-PROD-383, checksum ea08ab3d…6139): o histórico confere, a única pendente são as tarefas no padrão de campo, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 86 e nada pendente', () => {
+test('B51c (D-PROD-392/D-PROD-383): ordem de produção — alvo com as 85 da main concluídas (por último o domínio das atividades, D-PROD-383, checksum ea08ab3d…6139): o histórico confere, a única pendente são as tarefas no padrão de campo, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 86 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 86);
-  assert.ok(locais.every((l) => l.nome <= NOME_TPC), 'as tarefas no padrão de campo (D-PROD-389) são a migration de nome mais recente');
+  assert.ok(locais.every((l) => l.nome <= NOME_TPC), 'as tarefas no padrão de campo (D-PROD-392) são a migration de nome mais recente');
   const t0 = Date.parse('2026-01-01T00:00:00Z');
   const anteriores = locais.filter((l) => l.nome !== NOME_TPC && l.nome !== NOME_RA);
   const linhas = [...anteriores, locais.find((l) => l.nome === NOME_RA)].map((l, i) => ({ migration_name: l.nome, checksum: l.checksum, finished_at: new Date(t0 + i * 1000), rolled_back_at: null }));

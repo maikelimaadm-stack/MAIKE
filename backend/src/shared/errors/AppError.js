@@ -167,7 +167,7 @@ export const tipoTarefaNotFound = (message, options) =>
 export const tipoTarefaNomeConflito = (message, options) =>
   new AppError('TIPO_TAREFA_NAME_CONFLICT', message || 'já existe tipo com este nome no grupo', options);
 
-// D-PROD-389 — tarefas no padrão de campo.
+// D-PROD-392 — tarefas no padrão de campo.
 /** @param {string} estadoAtual @param {string} acao */
 export const tarefaTransicaoInvalida = (estadoAtual, acao) =>
   new AppError('TAREFA_TRANSICAO_INVALIDA', `não dá para ${acao} uma tarefa ${String(estadoAtual).toLowerCase()}; nada foi gravado`, {

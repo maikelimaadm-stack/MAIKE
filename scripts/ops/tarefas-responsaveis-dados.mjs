@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * D-PROD-389 (fatia 2) — copia o responsável antigo de cada tarefa (`responsavel_id`/`responsavel`) para a tabela nova
+ * D-PROD-392 (fatia 2) — copia o responsável antigo de cada tarefa (`responsavel_id`/`responsavel`) para a tabela nova
  * `TarefaResponsavel`, quando a tarefa ainda não tem nenhuma linha. Ver tarefasResponsaveisDadosLib.mjs.
  *
  * Uso (padrão = SIMULAÇÃO, nada é gravado):

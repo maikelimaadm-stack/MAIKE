@@ -1,6 +1,6 @@
-# App de campo de referência × MAIKE — Tarefas e Offline (FATIA 1, D-PROD-388)
+# App de campo de referência × MAIKE — Tarefas e Offline (FATIA 1, D-PROD-391)
 
-**Data:** 2026-11-30 · **Decisão:** [D-PROD-388](./DECISIONS.md) · **Branch:** `claude/bold-hypatia-xvovry` (ramo de teste do proprietário) · **Código de produto:** nenhum
+**Data:** 2026-11-30 · **Decisão:** [D-PROD-391](./DECISIONS.md) · **Branch:** `claude/bold-hypatia-xvovry` (ramo de teste do proprietário) · **Código de produto:** nenhum
 
 > **Como a referência foi usada.** Só o FUNCIONAMENTO (fluxos, estados, regras, o que sincroniza). Nada copiado: nem
 > código, nem textos literais, nem ícones, cores ou layout. Nenhuma chave do APK foi usada. O APK e o que foi extraído

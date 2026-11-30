@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 (Fatia 2) — ações da tarefa: iniciar, pausar, retomar, concluir, reabrir e cancelar.
+ * D-PROD-392 (Fatia 2) — ações da tarefa: iniciar, pausar, retomar, concluir, reabrir e cancelar.
  *
  * AC-01 cada ação válida leva ao estado certo
  * AC-02 cada ação fora de hora: 409 TAREFA_TRANSICAO_INVALIDA (com o estado atual e a ação)
@@ -126,7 +126,7 @@ const levarA = async (token, id, estado) => {
   if (estado === 'Concluída') await acaoOk(token, id, 'concluir', { data_evento: mais(2), observacao: 'Pronto' });
 };
 
-describe('D-PROD-389 — ações da tarefa (estados)', () => {
+describe('D-PROD-392 — ações da tarefa (estados)', () => {
   test('AC-01 cada ação válida leva ao estado certo', async () => {
     const f = await fazenda();
     for (const [nome, { de, para }] of Object.entries(VALIDAS)) {
@@ -201,7 +201,7 @@ describe('D-PROD-389 — ações da tarefa (estados)', () => {
   });
 });
 
-describe('D-PROD-389 — tempo, datas e histórico', () => {
+describe('D-PROD-392 — tempo, datas e histórico', () => {
   test('AC-05 dia completo: 10 min, pausa de 20, mais 15 → 25 min trabalhados; histórico com autor', async () => {
     const f = await fazenda();
     const t = await criarTarefa(f.token, { fotos: ['https://f/antes.jpg'] });
@@ -332,7 +332,7 @@ describe('D-PROD-389 — tempo, datas e histórico', () => {
   });
 });
 
-describe('D-PROD-389 — repetição e versão', () => {
+describe('D-PROD-392 — repetição e versão', () => {
   test('AC-10 mesma operação repetida: mesma resposta, uma linha no histórico, sem tempo em dobro', async () => {
     const f = await fazenda();
     const t = await criarTarefa(f.token);
@@ -400,7 +400,7 @@ describe('D-PROD-389 — repetição e versão', () => {
   });
 });
 
-describe('D-PROD-389 — tempo refeito pelo histórico', () => {
+describe('D-PROD-392 — tempo refeito pelo histórico', () => {
   test('AC-13 tempoTrabalhadoDosEventos dá o mesmo tempo que a tarefa guarda', async () => {
     const f = await fazenda();
     const t = await criarTarefa(f.token);
@@ -435,7 +435,7 @@ describe('D-PROD-389 — tempo refeito pelo histórico', () => {
   });
 });
 
-describe('D-PROD-389 — compatibilidade com o app antigo (PATCH com status)', () => {
+describe('D-PROD-392 — compatibilidade com o app antigo (PATCH com status)', () => {
   test('AC-14a Pendente → "Em Andamento" pelo PATCH vira iniciar', async () => {
     const f = await fazenda();
     const t = await criarTarefa(f.token);

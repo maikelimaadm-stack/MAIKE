@@ -1,7 +1,7 @@
 /**
  * Serviço de LancamentoTarefa e histórico (P5.3, D-PROD-49).
  *
- * D-PROD-389 (fatia 2): o PATCH de campos não muda mais `status`, `data_inicio` nem `data_conclusao` — as transições
+ * D-PROD-392 (fatia 2): o PATCH de campos não muda mais `status`, `data_inicio` nem `data_conclusao` — as transições
  * são do endpoint de ações (tarefaAcoesService). O `status` que o app antigo ainda manda no PATCH vira a ação
  * equivalente quando a transição existe; sem transição, é ignorado. Responsáveis (vários), prazo com hora, autor no
  * histórico, "atrasada", tempo trabalhado e as contagens de comentários e anexos.
@@ -74,7 +74,7 @@ const NOME_GRUPO_PADRAO_OPERACAO = 'GERAL';
 
 const TIPOS_BASE = ['Manejo', 'Suplementação', 'Manutenção', 'Verificação', 'Sanitário', 'Outro'];
 const PRIORIDADES = ['Baixa', 'Média', 'Alta', 'Urgente'];
-/** D-PROD-389: + "Pausada". */
+/** D-PROD-392: + "Pausada". */
 const STATUS = [...ESTADOS];
 /** Eventos que o app grava à mão no histórico (PATCH com `historico_*` e POST do histórico), como antes. */
 const EVENTOS_MANUAIS = [
@@ -87,7 +87,7 @@ const EVENTOS_MANUAIS = [
   'Cancelamento',
   'Comentário',
 ];
-/** Todos os eventos do histórico (D-PROD-389: os das ações, dos responsáveis, do prazo e dos anexos). */
+/** Todos os eventos do histórico (D-PROD-392: os das ações, dos responsáveis, do prazo e dos anexos). */
 const EVENTOS = [
   ...EVENTOS_MANUAIS,
   'Início',
@@ -132,7 +132,7 @@ const CAMPOS_LANCAMENTO = Object.freeze({
   prioridade: (v) => textoOuNulo(v),
   status: (v) => textoOuNulo(v),
   data_prevista: (v) => parseData(v),
-  // D-PROD-389: "HH:MM" (a rota confere o formato; o serviço confere de novo).
+  // D-PROD-392: "HH:MM" (a rota confere o formato; o serviço confere de novo).
   hora_prevista: (v) => (v === undefined ? undefined : v === null || v === '' ? null : String(v)),
   data_inicio: (v) => parseDateTime(v),
   data_conclusao: (v) => parseData(v),
@@ -140,7 +140,7 @@ const CAMPOS_LANCAMENTO = Object.freeze({
   lote_id: (v) => textoOuNulo(v),
   ponto_suplementacao_id: (v) => textoOuNulo(v),
   coordenadas: (v) => (v === undefined ? undefined : v && typeof v === 'object' ? v : null),
-  // D-PROD-389: responsavel_id/responsavel saíram daqui — acompanham o primeiro responsável (tarefaResponsaveis.js).
+  // D-PROD-392: responsavel_id/responsavel saíram daqui — acompanham o primeiro responsável (tarefaResponsaveis.js).
   responsavel_geral: (v) => textoOuNulo(v),
   observacoes: (v) => textoOuNulo(v),
   observacoes_conclusao: (v) => textoOuNulo(v),
@@ -368,7 +368,7 @@ const separarHistoricoMapa = (entrada) => {
   return { corpo: resto, historico };
 };
 
-/** D-PROD-389: hora prevista fora de "HH:MM" (00:00–23:59) → 400. @param {Record<string, unknown>} campos */
+/** D-PROD-392: hora prevista fora de "HH:MM" (00:00–23:59) → 400. @param {Record<string, unknown>} campos */
 const exigirHoraPrevista = (campos) => {
   if (campos.hora_prevista === undefined || campos.hora_prevista === null) return;
   if (!horaPrevistaValida(campos.hora_prevista)) {
@@ -420,7 +420,7 @@ const criarNaTransacao = async (contexto, auth, entrada, idDoAparelho) => {
   const idsResponsaveis = responsaveisPedidos(corpo);
   const campos = camposDeLancamento(semResponsaveis(corpo));
   exigirHoraPrevista(campos);
-  // D-PROD-389: tarefa criada já em andamento (app antigo) abre o trecho de tempo agora.
+  // D-PROD-392: tarefa criada já em andamento (app antigo) abre o trecho de tempo agora.
   if (campos.status === ESTADO.EM_ANDAMENTO) {
     const agora = agoraDoServidor();
     if (!campos.data_inicio) campos.data_inicio = agora;
@@ -472,7 +472,7 @@ export const atualizar = async (contexto, id, entrada) => {
   const { corpo: corpoComFotosNovas, historico } = separarHistoricoMapa(entrada);
   const { fotos_adicionar: fotosAdicionar, ...corpoComVersao } = corpoComFotosNovas;
   const { versaoEsperada, resto: corpoBruto } = separarVersaoEsperada(corpoComVersao);
-  // D-PROD-389: o PATCH não muda mais status nem as datas de execução; o status do app antigo vira ação (abaixo).
+  // D-PROD-392: o PATCH não muda mais status nem as datas de execução; o status do app antigo vira ação (abaixo).
   const statusBruto = corpoBruto.status;
   const corpo = semChaves(corpoBruto, ['status', 'data_inicio', 'data_conclusao']);
   const statusPedido = typeof statusBruto === 'string' && statusBruto.trim() ? statusBruto.trim() : undefined;
@@ -538,7 +538,7 @@ export const atualizar = async (contexto, id, entrada) => {
     }
     if (Object.keys(dados).length > 0) atual = await atualizarLancamentoPorId(tx, auth.clienteId, id, dados);
 
-    // D-PROD-389: mudou o prazo (data e/ou hora) → "Prazo alterado" (de X para Y).
+    // D-PROD-392: mudou o prazo (data e/ou hora) → "Prazo alterado" (de X para Y).
     const prazoAntes = textoDoPrazo(anterior.data_prevista, anterior.hora_prevista);
     const prazoDepois = textoDoPrazo(atual.data_prevista, atual.hora_prevista);
     if (prazoAntes !== prazoDepois) {
@@ -557,7 +557,7 @@ export const atualizar = async (contexto, id, entrada) => {
     }
     // D-PROD-342: a MESMA edição repetida (o celular não recebeu a resposta e mandou de novo) não grava outra linha no
     // histórico — "Conclusão" duas vezes. Um registro só de histórico (sem campos, ex.: "Registro") continua valendo.
-    // D-PROD-389: status ignorado (sem transição) com a mesma linha que a última do histórico também é repetição.
+    // D-PROD-392: status ignorado (sem transição) com a mesma linha que a última do histórico também é repetição.
     if (!historicoUsado && !repeticao && !(statusPedido && !acaoAntiga && (await mesmaLinhaQueAUltima(tx, auth.clienteId, id, historico)))) {
       await registrarHistoricoMapaTx(contexto, tx, auth, registro, historico, autor);
     }
@@ -577,7 +577,7 @@ const mesmaLinhaQueAUltima = async (tx, clienteId, tarefaId, historico) => {
 };
 
 /**
- * `DELETE /lancamentos-tarefa/:id` — exclusão de vez (a guarda da rota confere a permissão). D-PROD-389: só sem
+ * `DELETE /lancamentos-tarefa/:id` — exclusão de vez (a guarda da rota confere a permissão). D-PROD-392: só sem
  * execução (nenhum Início, Pausa, Retomada, Conclusão, Reabertura ou Cancelamento); senão 409 TAREFA_COM_EXECUCAO.
  * Os comentários, anexos e responsáveis saem junto (cascade); a auditoria registra cada um (a sincronização do
  * aparelho os tira da lista).
@@ -665,7 +665,7 @@ export const criarHistorico = async (contexto, entrada) => {
     // D-PROD-137 (TAR-01): empresa, título e status saem da tarefa RELIDA, como no
     // caminho interno (`registrarHistoricoMapaTx`). Com `empresa_id` do corpo, o
     // evento sumia do painel da tarefa (cache por empresa) e aparecia como
-    // vínculo de outra empresa. D-PROD-389: o autor vem do auth_context.
+    // vínculo de outra empresa. D-PROD-392: o autor vem do auth_context.
     const registro = await inserirHistorico(tx, {
       ...campos,
       cliente_id: auth.clienteId,

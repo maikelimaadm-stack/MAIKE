@@ -14,7 +14,7 @@ tenant(nome) AS (
     -- (abaixo); só as fatias FIFO o referenciam.
     -- D-PROD-383: as 16 tabelas das atividades (Atividade*, TipoAtividade, Servico, Planejamento*) saíram.
     'AbastecimentoBemConsumoLote','AbastecimentoBem',
-    -- D-PROD-389: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).
+    -- D-PROD-392: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).
     'TarefaResponsavel','AnexoTarefa','ComentarioTarefa',
     'HistoricoLancamentoTarefa','LancamentoTarefa','PesoRebanho','PartidaRebanho','EventoRebanho','PosicaoRebanho','RebanhoLedgerAtivacao',
     -- D-PROD-155 (Gestão P3-01): filhas antes das mães; antes dos centros/naturezas que o rateio referencia.

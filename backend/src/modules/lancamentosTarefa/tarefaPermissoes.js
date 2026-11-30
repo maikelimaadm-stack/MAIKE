@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 — quem pode o quê na tarefa (substitui o "só acesso total" de antes para as rotas das tarefas).
+ * D-PROD-392 — quem pode o quê na tarefa (substitui o "só acesso total" de antes para as rotas das tarefas).
  *
  *  - quem GERENCIA: acesso total (administrador real ou `is_admin`) OU a tela de gestão de tarefas com "editar" → tudo;
  *  - criar: acesso total OU a tela com "novo";

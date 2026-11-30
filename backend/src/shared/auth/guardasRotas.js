@@ -12,7 +12,7 @@
  *    cocho, depósito, local e bebedouro no Mapa Cadastro);
  *  - fluxo sem tela no produto atual (sem chamador no navegador) ou suspenso
  *    na interface (estornos de cocho/depósito) → só o administrador REAL;
- *  - tarefas do mapa: D-PROD-389 — regra própria (quem gerencia pela tela de
+ *  - tarefas do mapa: D-PROD-392 — regra própria (quem gerencia pela tela de
  *    gestão de tarefas, ou um responsável da tarefa), em
  *    `modules/lancamentosTarefa/tarefaPermissoes.js`; antes era `porAcessoTotal`.
  * Negação: 403 `ACAO_NAO_PERMITIDA` (ou `TENANT_ADMIN_REQUIRED`), antes da escrita.

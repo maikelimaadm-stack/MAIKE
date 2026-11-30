@@ -1,7 +1,7 @@
 /**
  * Rotas de LancamentoTarefa e histórico (P5.3, D-PROD-49).
  *
- * D-PROD-389 (fatia 2): ações da tarefa (`/:id/acoes`), comentários e anexos, e a sincronização deles. A permissão
+ * D-PROD-392 (fatia 2): ações da tarefa (`/:id/acoes`), comentários e anexos, e a sincronização deles. A permissão
  * deixou de ser "só acesso total": ver lancamentosTarefa/tarefaPermissoes.js (criar, editar e excluir pela guarda da
  * rota; agir, comentar e anexar no serviço, que sabe quem são os responsáveis da tarefa).
  */
@@ -28,7 +28,7 @@ import { MAX_RESPONSAVEIS, NOMES_ACOES } from './tarefaRegras.js';
 
 const { TIPOS_BASE, PRIORIDADES, STATUS, EVENTOS_MANUAIS } = enumsContrato;
 
-/** D-PROD-389 — chave da operação idempotente: UUID (o mesmo formato do id gerado no aparelho). */
+/** D-PROD-392 — chave da operação idempotente: UUID (o mesmo formato do id gerado no aparelho). */
 const SCHEMA_OPERATION_ID = Object.freeze({ ...SCHEMA_ID_DO_APARELHO });
 /** "HH:MM", 00:00 a 23:59. */
 const SCHEMA_HORA_PREVISTA = Object.freeze({ type: ['string', 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' });
@@ -54,7 +54,7 @@ const CAMPOS_LANCAMENTO_CRIACAO = Object.freeze({
   coordenadas: { type: ['object', 'null'] },
   responsavel_id: { type: ['string', 'null'], maxLength: 64 },
   responsavel: { type: ['string', 'null'], maxLength: 255 },
-  // D-PROD-389: vários responsáveis (usuários do tenant; o nome vem do cadastro). `responsavel_id` (app antigo) vale
+  // D-PROD-392: vários responsáveis (usuários do tenant; o nome vem do cadastro). `responsavel_id` (app antigo) vale
   // como [responsavel_id].
   responsaveis_ids: { type: 'array', maxItems: MAX_RESPONSAVEIS, items: { type: 'string', minLength: 1, maxLength: 64 } },
   responsavel_geral: { type: ['string', 'null'], maxLength: 255 },
@@ -172,7 +172,7 @@ const SCHEMA_ANEXO = Object.freeze({
   },
 });
 
-/** D-PROD-389 — `POST /lancamentos-tarefa/:id/acoes`. */
+/** D-PROD-392 — `POST /lancamentos-tarefa/:id/acoes`. */
 const ACAO_SCHEMA = {
   params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEMA_PARAM_ID } },
   body: {
@@ -191,7 +191,7 @@ const ACAO_SCHEMA = {
   },
 };
 
-/** D-PROD-389 — `POST /lancamentos-tarefa/:id/comentarios`. */
+/** D-PROD-392 — `POST /lancamentos-tarefa/:id/comentarios`. */
 const CRIAR_COMENTARIO_SCHEMA = {
   params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEMA_PARAM_ID } },
   body: {
@@ -208,7 +208,7 @@ const CRIAR_COMENTARIO_SCHEMA = {
   },
 };
 
-/** D-PROD-389 — `POST /lancamentos-tarefa/:id/anexos`. */
+/** D-PROD-392 — `POST /lancamentos-tarefa/:id/anexos`. */
 const CRIAR_ANEXO_SCHEMA = {
   params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEMA_PARAM_ID } },
   body: {
@@ -312,7 +312,7 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
     }
   );
 
-  // ── D-PROD-389: ações, comentários e anexos ──
+  // ── D-PROD-392: ações, comentários e anexos ──
 
   app.post(
     '/lancamentos-tarefa/:id/acoes',

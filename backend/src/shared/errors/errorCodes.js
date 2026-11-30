@@ -299,7 +299,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     http: 409,
     meaning: 'já existe tipo de tarefa com este nome no grupo',
   },
-  // D-PROD-389 — tarefas no padrão de campo (ações, responsáveis, comentários e anexos).
+  // D-PROD-392 — tarefas no padrão de campo (ações, responsáveis, comentários e anexos).
   TAREFA_TRANSICAO_INVALIDA: { http: 409, meaning: 'a ação não vale no estado atual da tarefa (ex.: pausar uma tarefa pendente); details.estado_atual e details.acao; nada foi gravado' },
   TAREFA_SEM_PERMISSAO: { http: 403, meaning: 'só quem gerencia as tarefas ou um dos responsáveis da tarefa pode agir, comentar ou anexar nela (e só o autor ou quem gerencia exclui um anexo)' },
   TAREFA_COM_EXECUCAO: { http: 409, meaning: 'a tarefa já foi iniciada, pausada, concluída, reaberta ou cancelada: não se exclui de vez; cancele no lugar' },

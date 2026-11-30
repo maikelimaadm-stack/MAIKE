@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 (Fatia 2) — vários responsáveis, prazo com hora e tarefa atrasada.
+ * D-PROD-392 (Fatia 2) — vários responsáveis, prazo com hora e tarefa atrasada.
  *
  * RP-01 criar com responsaveis_ids [a, b]: lista na ordem, e responsavel_id/responsavel = o primeiro
  * RP-02 app antigo com só responsavel_id: vira uma linha de responsável
@@ -93,7 +93,7 @@ const linhasDeResponsavel = (clienteId, tarefaId) =>
 
 const resp = (p) => ({ usuario_id: p.id, nome: p.nome });
 
-describe('D-PROD-389 — responsáveis', () => {
+describe('D-PROD-392 — responsáveis', () => {
   test('RP-01 criar com dois responsáveis: lista na ordem e o primeiro no campo antigo', async () => {
     const f = await fazenda();
     const ana = await pessoa(f.clienteId, 'ANA');
@@ -193,7 +193,7 @@ describe('D-PROD-389 — responsáveis', () => {
   });
 });
 
-describe('D-PROD-389 — prazo', () => {
+describe('D-PROD-392 — prazo', () => {
   test('RP-06 prazo com data e hora; mudar grava "Prazo alterado"; outra edição não', async () => {
     const f = await fazenda();
     const t = await criarOk(f.token, { data_prevista: '2099-12-10', hora_prevista: '08:30' });
@@ -243,7 +243,7 @@ describe('D-PROD-389 — prazo', () => {
   });
 });
 
-describe('D-PROD-389 — atrasada', () => {
+describe('D-PROD-392 — atrasada', () => {
   test('RP-08 prazo passado e tarefa aberta atrasa; concluída, cancelada, sem prazo ou prazo futuro não', async () => {
     const f = await fazenda();
     const passada = await criarOk(f.token, { titulo: 'PASSADA', data_prevista: '2026-01-10' });

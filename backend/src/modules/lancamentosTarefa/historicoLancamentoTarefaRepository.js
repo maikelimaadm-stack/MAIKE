@@ -61,7 +61,7 @@ export const excluirHistoricoPorId = async (tx, clienteId, id) =>
   });
 
 /**
- * D-PROD-389 — a tarefa já teve execução (algum destes eventos)?
+ * D-PROD-392 — a tarefa já teve execução (algum destes eventos)?
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} tarefaId
  * @param {readonly string[]} eventos
  */
@@ -69,7 +69,7 @@ export const contarEventosDaTarefa = async (tx, clienteId, tarefaId, eventos) =>
   tx.historicoLancamentoTarefa.count({ where: { cliente_id: clienteId, tarefa_id: tarefaId, evento: { in: [...eventos] } } });
 
 /**
- * D-PROD-389 — o último evento da tarefa (para não repetir a mesma linha que o app antigo manda de novo).
+ * D-PROD-392 — o último evento da tarefa (para não repetir a mesma linha que o app antigo manda de novo).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} tarefaId
  */
 export const ultimoEventoDaTarefa = async (tx, clienteId, tarefaId) =>

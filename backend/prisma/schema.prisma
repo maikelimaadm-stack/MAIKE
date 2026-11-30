@@ -88,7 +88,7 @@ model Cliente {
   produtos           Produto[]
   lancamentosTarefa  LancamentoTarefa[]
   historicosLancamentoTarefa HistoricoLancamentoTarefa[]
-  // D-PROD-389 — tarefas no padrão de campo: responsáveis, comentários e anexos (áudio).
+  // D-PROD-392 — tarefas no padrão de campo: responsáveis, comentários e anexos (áudio).
   tarefaResponsaveis     TarefaResponsavel[]
   comentariosTarefa      ComentarioTarefa[]
   anexosTarefa           AnexoTarefa[]
@@ -1266,11 +1266,11 @@ model LancamentoTarefa {
   observacoes_conclusao  String?   @db.VarChar(2000)
   fotos                  String[]  @default([])
   anexos_urls            String[]  @default([])
-  /// D-PROD-389 — hora do prazo ("HH:MM", 00:00–23:59); sem hora, o prazo é o fim do dia de `data_prevista`.
+  /// D-PROD-392 — hora do prazo ("HH:MM", 00:00–23:59); sem hora, o prazo é o fim do dia de `data_prevista`.
   hora_prevista          String?   @db.VarChar(5)
-  /// D-PROD-389 — tempo trabalhado dos trechos já fechados (null = 0); só as ações mexem, nunca é digitado.
+  /// D-PROD-392 — tempo trabalhado dos trechos já fechados (null = 0); só as ações mexem, nunca é digitado.
   trabalhado_segundos    Int?
-  /// D-PROD-389 — começo do trecho aberto (tarefa Em Andamento); null fora dele.
+  /// D-PROD-392 — começo do trecho aberto (tarefa Em Andamento); null fora dele.
   em_andamento_desde     DateTime?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
@@ -1282,7 +1282,7 @@ model LancamentoTarefa {
   posicao  PosicaoRebanho? @relation(fields: [cliente_id, posicao_id], references: [cliente_id, id], onDelete: Restrict)
   area     AreaPastagem?   @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
   historicos HistoricoLancamentoTarefa[]
-  // D-PROD-389 — responsáveis, comentários e anexos (áudio e anexos de comentário).
+  // D-PROD-392 — responsáveis, comentários e anexos (áudio e anexos de comentário).
   responsaveis TarefaResponsavel[]
   comentarios  ComentarioTarefa[]
   anexos       AnexoTarefa[]
@@ -1313,7 +1313,7 @@ model HistoricoLancamentoTarefa {
   status        String?  @db.VarChar(32)
   responsavel   String?  @db.VarChar(255)
   descricao     String?  @db.VarChar(2000)
-  /// D-PROD-389 — quem fez (vem do auth_context, nunca do corpo).
+  /// D-PROD-392 — quem fez (vem do auth_context, nunca do corpo).
   autor_id      String?  @db.VarChar(64)
   autor_nome    String?  @db.VarChar(255)
   createdAt     DateTime @default(now())
@@ -1329,7 +1329,7 @@ model HistoricoLancamentoTarefa {
 }
 
 // ---------------------------------------------------------------------------
-// D-PROD-389 — tarefas no padrão de campo (fatia 2).
+// D-PROD-392 — tarefas no padrão de campo (fatia 2).
 //
 // TarefaResponsavel: os responsáveis da tarefa (0 a 10, ordem de inclusão). Até a
 // fatia 2b, `LancamentoTarefa.responsavel_id`/`responsavel` continuam iguais ao

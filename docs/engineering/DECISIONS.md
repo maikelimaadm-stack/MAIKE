@@ -11464,9 +11464,11 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Testes:** `tarefasOfflineD387.test.js` (TO-01 a TO-07); `detalhesV12Tarefa` (histórico relido do servidor); `fotosEmPartesD357` (mocks).
 - **Fica para depois:** fotos presas atrás de uma edição recusada (esperam a pessoa decidir na Sincronização); histórico por tarefa no servidor (hoje os 500 mais novos do cliente).
 
-## D-PROD-388 — Tarefas e offline no padrão do app de campo de referência: levantamento (FATIA 1 de 6)
+## D-PROD-391 — Tarefas e offline no padrão do app de campo de referência: levantamento (FATIA 1 de 6)
 
 **Data:** 2026-11-30 · **Origem:** o proprietário pediu tarefas no padrão do app de campo de referência ("simples, mas melhor") e o offline no mesmo nível ou acima, em 6 fatias; a primeira é só o levantamento. Pediu também seguir no ramo de teste dele (o APK de teste), em vez de uma branch por fatia.
+
+> **Numeração:** nasceu D-PROD-388 (depois de a PR #477 levar a D-PROD-386). Antes do merge, a `main` deu a D-PROD-388 ao relatório impresso do estoque (PR #479), a D-PROD-389 ao rebanho por pasto × categoria (PR #480) e a D-PROD-390 aos movimentos do estoque (PR #481), e passou a indicar `Próxima decisão: D-PROD-391`, que é esta (`node scripts/dev/proxima-decisao.mjs`, regra A5).
 
 - **Decisão:** comparar a referência (só o funcionamento; nada copiado, APK fora do repositório) com o MAIKE e registrar as lacunas em [`REF-APP-CAMPO-TAREFAS-OFFLINE.md`](./REF-APP-CAMPO-TAREFAS-OFFLINE.md), com a fatia que resolve cada uma.
 - **Achados que mudam o plano:**
@@ -11478,9 +11480,11 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - no envio seguro o MAIKE já está acima (operation_id, "precisa de atenção", recusa por versão, envio em segundo plano); a lacuna do offline é a apresentação (Fatia 5).
 - **Ramo:** a pedido do proprietário, as fatias seguem no ramo de teste dele (`claude/bold-hypatia-xvovry`), uma depois da outra, cada uma com a sua decisão e o seu relatório; os PRs são abertos por fatia quando ele aprovar no celular.
 
-## D-PROD-389 — Tarefas no servidor: estados com pausa, ações com a regra no servidor, responsáveis, prazo com hora, comentários e áudio (FATIA 2 de 6)
+## D-PROD-392 — Tarefas no servidor: estados com pausa, ações com a regra no servidor, responsáveis, prazo com hora, comentários e áudio (FATIA 2 de 6)
 
-**Data:** 2026-11-30 · **Origem:** missão "tarefas no padrão do app de campo" (D-PROD-388), fatia 2: modelo e servidor · **Migration:** `20261130200000_tarefas_padrao_campo` (EXPAND)
+**Data:** 2026-11-30 · **Origem:** missão "tarefas no padrão do app de campo" (D-PROD-391), fatia 2: modelo e servidor · **Migration:** `20261130200000_tarefas_padrao_campo` (EXPAND)
+
+> **Numeração:** nasceu D-PROD-389, que a `main` deu ao rebanho por pasto × categoria (PR #480); esta é a **D-PROD-392**. O número não está no `migration.sql`, então o checksum (`4c4b4720…96fd`) não muda, nem o registro já aplicado em produção, que guarda só o nome e o checksum. O GO do proprietário para aplicar foi dado com o número D-PROD-389; é a mesma decisão.
 
 - **Estados:** Pendente · Em Andamento · **Pausada** · Concluída · Cancelada (a grafia de sempre). A troca de estado sai do PATCH e vai para `POST /lancamentos-tarefa/:id/acoes` (iniciar, pausar, retomar, concluir, reabrir, cancelar), com a regra no SERVIDOR (antes qualquer PATCH mudava qualquer status), `operation_id` (`tipoOperacao 'tarefa.acao'`), versão opcional e histórico na mesma transação. Concluir pede a observação; reabrir e cancelar pedem o motivo; pausar aceita motivo.
 - **App antigo:** o PATCH com `status` vira a ação equivalente quando a transição existe (o app instalado continua funcionando); sem transição, o status é ignorado.
@@ -11491,8 +11495,8 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Histórico com autor:** `autor_id`/`autor_nome` em cada evento, do `auth_context`.
 - **Permissão (antes só acesso total gravava):** quem gerencia (acesso total ou `editar` na tela de tarefas) faz tudo; criar pede `novo`; excluir de vez pede `excluir` e só sem execução (senão `TAREFA_COM_EXECUCAO`: cancelar no lugar); o **responsável** age, comenta e anexa nas tarefas dele.
 - **Erros novos:** `TAREFA_TRANSICAO_INVALIDA`, `TAREFA_SEM_PERMISSAO`, `TAREFA_COM_EXECUCAO`, `TAREFA_ANEXO_LIMITE`, `TAREFA_MOTIVO_OBRIGATORIO`, `TAREFA_OBSERVACAO_OBRIGATORIA`.
-- **Release:** a migration é EXPAND (tabelas e colunas novas, sem apagar nada) e entra em produção pelo `release-migrate` com o GO do proprietário. A saída de `responsavel_id`/`responsavel` (CONTRACT) é a **fatia 2b**, isolada, depois do script dos responsáveis.
-- **Testes:** `tarefaAcoesD389` (19), `tarefaResponsaveisPrazoD389` (9), `tarefaComentariosAnexosD389` (9), `tarefaPermissoesD389` (8), mais os de tarefas, permissões e migrations existentes.
-- **Relatório:** [`MAIKE-TAREFAS-SERVIDOR-D389-REPORT.md`](./MAIKE-TAREFAS-SERVIDOR-D389-REPORT.md)
+- **Release:** a migration é EXPAND (tabelas e colunas novas, sem apagar nada). **Aplicada em produção em 2026-11-30** com o GO do proprietário ("pode aplicar o banco"), pelo SQL do Supabase numa transação só, como na UE-1 (D-PROD-371): ensaio com ROLLBACK, depois COMMIT, logo após a D-PROD-383. Conferido: 86 migrations concluídas, nenhuma com falha, 102 tabelas, as 5 colunas novas, RLS e política nas 3 tabelas novas, e as 4 tarefas intactas. Enquanto esta PR não entra na `main`, o `release-migrate` da `main` acusa esta migration como "no banco e fora da branch": não rodar o `release-migrate` antes do merge. A saída de `responsavel_id`/`responsavel` (CONTRACT) é a **fatia 2b**, isolada, depois do script dos responsáveis.
+- **Testes:** `tarefaAcoesD392` (19), `tarefaResponsaveisPrazoD392` (9), `tarefaComentariosAnexosD392` (9), `tarefaPermissoesD392` (8), mais os de tarefas, permissões e migrations existentes.
+- **Relatório:** [`MAIKE-TAREFAS-SERVIDOR-D392-REPORT.md`](./MAIKE-TAREFAS-SERVIDOR-D392-REPORT.md)
 
-<!-- Próxima decisão: D-PROD-390 -->
+<!-- Próxima decisão: D-PROD-393 -->

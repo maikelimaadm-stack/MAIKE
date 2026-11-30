@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 — ações da tarefa: iniciar, pausar, retomar, concluir, reabrir e cancelar.
+ * D-PROD-392 — ações da tarefa: iniciar, pausar, retomar, concluir, reabrir e cancelar.
  *
  * `POST /lancamentos-tarefa/:id/acoes` — idempotente pela `operation_id` (a mesma ação repetida devolve a mesma
  * resposta; a mesma chave com outro corpo é 409). Tudo numa transação: trava a tarefa, confere a permissão (quem

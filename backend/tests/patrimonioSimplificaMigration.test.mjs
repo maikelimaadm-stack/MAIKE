@@ -118,7 +118,7 @@ describe('D-PROD-162 — migration CONTRACT do Patrimônio simplificado (Postgre
     // D-PROD-323: a EXPAND da mistura no implemento, também: agora 33.
     // D-PROD-371: a CONTRACT do estoque na unidade do cadastro, também: agora 34.
     // D-PROD-383: a CONTRACT que apaga as atividades, também: agora 35.
-    // D-PROD-389: a EXPAND das tarefas no padrão de campo, também: agora 36.
+    // D-PROD-392: a EXPAND das tarefas no padrão de campo, também: agora 36.
     assert.equal(MIGRATIONS_PARTIDA, TOTAL_MIGRATIONS - 36, 'todas as pastas menos esta CONTRACT, a D-PROD-190, a D-PROD-193, a D-PROD-200, a D-PROD-202, a D-PROD-203, a D-PROD-205, a D-PROD-206, a D-PROD-207, a D-PROD-208, a D-PROD-209, a D-PROD-210, a D-PROD-211, a D-PROD-215, a D-PROD-216, a D-PROD-217, a D-PROD-219, a D-PROD-223, a D-PROD-249, a D-PROD-257, a D-PROD-259, a D-PROD-264, a D-PROD-265, a D-PROD-272, a D-PROD-274, a D-PROD-276, a D-PROD-279 e a D-PROD-283');
     assert.equal(h.contract_concluida + h.contract_aberta, 0);
     assert.equal(partida.tabelas, 88);
@@ -204,7 +204,7 @@ describe('D-PROD-162 — migration CONTRACT do Patrimônio simplificado (Postgre
     assert.equal(h.concluidas, TOTAL_MIGRATIONS);
     assert.equal(h.abertas, 0);
     assert.equal(h.contract_concluida, 1);
-    assert.equal(await contarTabelas(db), 102, 'D-PROD-389: + a TarefaResponsavel, a ComentarioTarefa e a AnexoTarefa; D-PROD-383: − as 16 das atividades (a última CONTRACT); D-PROD-323: + a AtividadeMistura, a AtividadeMisturaItem e a AtividadeMisturaMovimento; D-PROD-288: + a ProdutoUnidadeConversao; D-PROD-276: + o Planejamento e a PlanejamentoArea; D-PROD-274: + a AtividadePlantio; D-PROD-272: + as 3 do ajuste de inventário (a D-PROD-265, data de término, não cria tabela); D-PROD-264: + as 4 da saída manual do Estoque; D-PROD-259: + a MotivoEntradaEstoque; D-PROD-257: + as 3 das Entradas do Estoque; D-PROD-249: + a AtividadeArea; D-PROD-219: + a MEDICAOFORRAGEM; D-PROD-215: + a CADCULTURAS; D-PROD-208: − Funcionario (nasce com a D-PROD-207 e sai com a D-PROD-208); as 82 do formato novo (com a CADESTACOES, D-PROD-188, e a CADCURVAGANHO, D-PROD-189) + Atividade e AtividadeApontamento (D-PROD-200) + as 3 das linhas de produto e de máquina (D-PROD-202) + as 3 das Formulações (D-PROD-203) + a LEITURACOCHO (D-PROD-205) + as 4 da mão de obra e do serviço (D-PROD-207); as 3 do apontamento antigo (D-PROD-190/D-PROD-193) nascem e saem com a D-PROD-200');
+    assert.equal(await contarTabelas(db), 102, 'D-PROD-392: + a TarefaResponsavel, a ComentarioTarefa e a AnexoTarefa; D-PROD-383: − as 16 das atividades (a última CONTRACT); D-PROD-323: + a AtividadeMistura, a AtividadeMisturaItem e a AtividadeMisturaMovimento; D-PROD-288: + a ProdutoUnidadeConversao; D-PROD-276: + o Planejamento e a PlanejamentoArea; D-PROD-274: + a AtividadePlantio; D-PROD-272: + as 3 do ajuste de inventário (a D-PROD-265, data de término, não cria tabela); D-PROD-264: + as 4 da saída manual do Estoque; D-PROD-259: + a MotivoEntradaEstoque; D-PROD-257: + as 3 das Entradas do Estoque; D-PROD-249: + a AtividadeArea; D-PROD-219: + a MEDICAOFORRAGEM; D-PROD-215: + a CADCULTURAS; D-PROD-208: − Funcionario (nasce com a D-PROD-207 e sai com a D-PROD-208); as 82 do formato novo (com a CADESTACOES, D-PROD-188, e a CADCURVAGANHO, D-PROD-189) + Atividade e AtividadeApontamento (D-PROD-200) + as 3 das linhas de produto e de máquina (D-PROD-202) + as 3 das Formulações (D-PROD-203) + a LEITURACOCHO (D-PROD-205) + as 4 da mão de obra e do serviço (D-PROD-207); as 3 do apontamento antigo (D-PROD-190/D-PROD-193) nascem e saem com a D-PROD-200');
     // D-PROD-190/191/198/201: subiram DEPOIS da CONTRACT (o runner aplica em ordem de nome); no fim ficam as 2 da atividade, as 3 das linhas, as 3 das Formulações (D-PROD-203), a LEITURACOCHO (D-PROD-205) e as 4 da mão de obra e do serviço (D-PROD-207), vazias, com RLS e sem FORCE.
     const ordem = await db.$queryRawUnsafe(
       `SELECT migration_name AS nome FROM "_prisma_migrations" WHERE migration_name = ANY($1::text[]) AND finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY finished_at, migration_name`,
@@ -215,7 +215,7 @@ describe('D-PROD-162 — migration CONTRACT do Patrimônio simplificado (Postgre
     assert.deepEqual((await donoEAcl(db, TABELAS_DEPOIS_DO_CONTRACT)).map((d) => [d.tabela, d.rls, d.force]), [
       // D-PROD-272: as 3 tabelas do ajuste de inventário, vazias, com RLS e sem FORCE.
       ['AjusteEstoque', true, false], ['AjusteEstoqueEvento', true, false], ['AjusteEstoqueItem', true, false],
-      // D-PROD-389: as 3 tabelas das tarefas no padrão de campo, vazias, com RLS e sem FORCE.
+      // D-PROD-392: as 3 tabelas das tarefas no padrão de campo, vazias, com RLS e sem FORCE.
       ['AnexoTarefa', true, false],
       ['CADCULTURAS', true, false], ['CADFORMULACAO', true, false], ['CADFORMULACAOINGREDIENTE', true, false], ['CADFORMULACAOREGRA', true, false],
       ['ComentarioTarefa', true, false],

@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 — tempo trabalhado da tarefa (funções puras, sem banco).
+ * D-PROD-392 — tempo trabalhado da tarefa (funções puras, sem banco).
  *
  * O tempo nunca é digitado: ele sai dos eventos. Cada trecho começa quando a tarefa entra em andamento (Início,
  * Retomada, Reabertura) e termina quando ela sai (Pausa, Conclusão, Cancelamento). As ações guardam na tarefa o total

@@ -94,7 +94,7 @@ const COLUNAS_OK = [
   // D-PROD-323: a quantidade padrão do produto.
   { table_name: 'Produto', column_name: 'quantidade_padrao' },
   { table_name: 'Produto', column_name: 'quantidade_padrao_unidade' },
-  // D-PROD-389: as tarefas no padrão de campo (prazo com hora, tempo, autor do histórico e as 3 tabelas novas).
+  // D-PROD-392: as tarefas no padrão de campo (prazo com hora, tempo, autor do histórico e as 3 tabelas novas).
   { table_name: 'LancamentoTarefa', column_name: 'hora_prevista' },
   { table_name: 'LancamentoTarefa', column_name: 'trabalhado_segundos' },
   { table_name: 'LancamentoTarefa', column_name: 'em_andamento_desde' },
@@ -217,7 +217,7 @@ test('B12 (D-PROD-162): a consulta de colunas é MONTADA de COLUNAS_EXIGIDAS —
   // D-PROD-383: as colunas da reforma (D-PROD-276), do jato (D-PROD-283) e da linha de produto da atividade (D-PROD-310)
   // saíram com as atividades; as demais continuam exigidas.
   for (const k of ['AbastecimentoBem.quantidade', 'AbastecimentoBem.unidade', 'TanqueBemProduto.produto_id', 'TipoPatrimonial.usa_produto', 'TipoPatrimonial.forma_produto', 'TipoPatrimonial.capacidade', 'TipoPatrimonial.capacidade_unidade', 'Produto.controla_lote', 'EstoqueLoteNota.data_validade', 'ProdutoUnidadeConversao.fator', 'CADFORMULACAO.consumo_minimo_pv', 'BemPatrimonial.usa_produto', 'BemPatrimonial.forma_produto', 'BemPatrimonial.capacidade', 'BemPatrimonial.capacidade_unidade', 'MovimentacaoEstoque.unidade_lancamento', 'MovimentacaoEstoque.quantidade_lancamento', 'MovimentacaoEstoque.fator_lancamento',
-    // D-PROD-389: as tarefas no padrão de campo.
+    // D-PROD-392: as tarefas no padrão de campo.
     'LancamentoTarefa.hora_prevista', 'LancamentoTarefa.trabalhado_segundos', 'LancamentoTarefa.em_andamento_desde', 'HistoricoLancamentoTarefa.autor_id',
     'HistoricoLancamentoTarefa.autor_nome', 'TarefaResponsavel.usuario_id', 'ComentarioTarefa.texto', 'AnexoTarefa.tipo']) {
     assert.ok(pares.includes(k), k);

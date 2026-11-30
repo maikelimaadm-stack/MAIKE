@@ -247,7 +247,7 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   '20261127200000_estoque_unidade_cadastro': 'f9719220fd738d6a522fa0c0967c77dcde0dd6fa498d9ef31744b2387878a77f',
   // D-PROD-383: o domínio das atividades sai (CONTRACT: 16 DROP TABLE e o vínculo em AbastecimentoBem).
   '20261128100000_remover_atividades': 'ea08ab3db62c39d402cbfe53ddd6524dff22c0036bf7d3dd2b2c4eba45736139',
-  // MAIKE-TAREFAS-PADRAO-CAMPO (D-PROD-389, fatia 2): EXPAND — as tarefas no padrão de campo: 3 tabelas novas com RLS
+  // MAIKE-TAREFAS-PADRAO-CAMPO (D-PROD-392, fatia 2): EXPAND — as tarefas no padrão de campo: 3 tabelas novas com RLS
   // (TarefaResponsavel, ComentarioTarefa e AnexoTarefa, FK composta para a tarefa, CASCADE) e 5 colunas anuláveis sem
   // DEFAULT em tabelas antigas (LancamentoTarefa.hora_prevista, trabalhado_segundos e em_andamento_desde;
   // HistoricoLancamentoTarefa.autor_id e autor_nome). Sem DROP, sem ALTER COLUMN, sem DML; a cópia dos responsáveis
@@ -256,7 +256,7 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
-  // MAIKE-TAREFAS-PADRAO-CAMPO (D-PROD-389): RLS/REVOKE das 3 tabelas novas das tarefas (mesmo corpo, lista nova).
+  // MAIKE-TAREFAS-PADRAO-CAMPO (D-PROD-392): RLS/REVOKE das 3 tabelas novas das tarefas (mesmo corpo, lista nova).
   '5b97dc7ca6130629045022fa63afdcaea3a49152fbbd8b64885370ce9306246c',
   // MAIKE-DIARIO-MAQUINA (D-PROD-323): RLS/REVOKE das 3 tabelas novas da mistura (mesmo corpo, lista nova).
   'aad031e709582b5873e4a1bf3e8c6461f5d22aa1d74f2f2a5fef8a83d8514b02',

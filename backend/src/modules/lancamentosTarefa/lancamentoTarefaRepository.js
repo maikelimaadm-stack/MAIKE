@@ -40,7 +40,7 @@ const SELECAO = Object.freeze({
   observacoes_conclusao: true,
   fotos: true,
   anexos_urls: true,
-  // D-PROD-389 — prazo com hora, tempo trabalhado, responsáveis (ordem de inclusão) e as contagens.
+  // D-PROD-392 — prazo com hora, tempo trabalhado, responsáveis (ordem de inclusão) e as contagens.
   hora_prevista: true,
   trabalhado_segundos: true,
   em_andamento_desde: true,
@@ -53,11 +53,11 @@ const SELECAO = Object.freeze({
   updatedAt: true,
 });
 
-/** D-PROD-389 — a seleção pública da tarefa (a sincronização incremental usa a mesma). */
+/** D-PROD-392 — a seleção pública da tarefa (a sincronização incremental usa a mesma). */
 export const SELECAO_LANCAMENTO_TAREFA = SELECAO;
 
 /**
- * D-PROD-389 — o fuso de cada fazenda do tenant (para "atrasada"), numa leitura só.
+ * D-PROD-392 — o fuso de cada fazenda do tenant (para "atrasada"), numa leitura só.
  * @param {string} clienteId @param {import('@prisma/client').Prisma.TransactionClient} [tx]
  * @returns {Promise<Map<string, string|null>>}
  */
@@ -68,7 +68,7 @@ export const fusosDasEmpresas = async (clienteId, tx) => {
 };
 
 /**
- * D-PROD-389 — o fuso de uma fazenda (null quando não há fuso ou a empresa não existe).
+ * D-PROD-392 — o fuso de uma fazenda (null quando não há fuso ou a empresa não existe).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId
  */
 export const fusoDaEmpresaDaTarefa = async (tx, clienteId, empresaId) => {
@@ -77,7 +77,7 @@ export const fusoDaEmpresaDaTarefa = async (tx, clienteId, empresaId) => {
 };
 
 /**
- * D-PROD-389 — trava a tarefa até o fim da transação (ações, responsáveis, fotos somadas).
+ * D-PROD-392 — trava a tarefa até o fim da transação (ações, responsáveis, fotos somadas).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id
  */
 export const travarLancamento = (tx, clienteId, id) =>

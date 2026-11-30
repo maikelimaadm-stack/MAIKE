@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 — os responsáveis da tarefa (0 a 10, usuários do tenant, nome lido do cadastro).
+ * D-PROD-392 — os responsáveis da tarefa (0 a 10, usuários do tenant, nome lido do cadastro).
  *
  * Entrada: `responsaveis_ids` (app novo) ou `responsavel_id` (app antigo, vale como `[responsavel_id]`; o app antigo
  * reenviando o mesmo responsável que a tarefa já tem não mexe na lista). Até a fatia 2b, `responsavel_id` e

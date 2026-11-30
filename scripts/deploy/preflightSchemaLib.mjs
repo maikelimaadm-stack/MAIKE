@@ -137,7 +137,7 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // atividade saíram com ela.)
   ['Produto', 'quantidade_padrao'],
   ['Produto', 'quantidade_padrao_unidade'],
-  // D-PROD-389 (MAIKE-TAREFAS-PADRAO-CAMPO): toda leitura da tarefa traz o prazo com hora, o tempo trabalhado, os
+  // D-PROD-392 (MAIKE-TAREFAS-PADRAO-CAMPO): toda leitura da tarefa traz o prazo com hora, o tempo trabalhado, os
   // responsáveis e as contagens de comentários e anexos, e o histórico grava o autor; sem a migration
   // `20261130200000_tarefas_padrao_campo`, as tarefas do mapa respondem 500.
   ['LancamentoTarefa', 'hora_prevista'],

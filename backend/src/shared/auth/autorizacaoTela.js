@@ -81,7 +81,7 @@ export const TELAS = Object.freeze({
   // ainda NÃO criada (nada a escrever hoje; ficaria um interruptor sem efeito na tela Permissões). Sem
   // concessão automática a perfis antigos.
   ESTOQUE: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-estoque' }),
-  // D-PROD-389 — gestão de tarefas: a mesma tela que o Mapa Geral já usa para abrir o painel de tarefas
+  // D-PROD-392 — gestão de tarefas: a mesma tela que o Mapa Geral já usa para abrir o painel de tarefas
   // (`gestao-tarefas`/`gt-lancamentos`). "editar" = gerencia as tarefas; "novo" = cria; "excluir" = exclui de vez.
   // A regra de cada operação fica em lancamentosTarefa/tarefaPermissoes.js.
   GESTAO_TAREFAS: Object.freeze({ modulo: 'gestao-tarefas', tela: 'gt-lancamentos' }),

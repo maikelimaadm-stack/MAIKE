@@ -199,7 +199,7 @@ export const NOME_DM = '20261127100000_diario_maquina';
 export const NOME_EUC = '20261127200000_estoque_unidade_cadastro';
 /** D-PROD-383: a CONTRACT que apaga as atividades (16 tabelas e o vínculo em AbastecimentoBem), por último (fora da partida). */
 export const NOME_REMOVER_ATIVIDADES = '20261128100000_remover_atividades';
-/** D-PROD-389: a EXPAND das tarefas no padrão de campo, também posterior (fora da partida). */
+/** D-PROD-392: a EXPAND das tarefas no padrão de campo, também posterior (fora da partida). */
 export const NOME_TAREFAS_PADRAO_CAMPO = '20261130200000_tarefas_padrao_campo';
 export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO]);
 /** As 3 tabelas das linhas de produto e de máquina (D-PROD-202) e as 4 da mão de obra e do serviço (D-PROD-207). */
@@ -214,7 +214,7 @@ const TABELAS_LEITURA = ['LEITURACOCHO', 'CADCULTURAS', 'MEDICAOFORRAGEM'];
 export const TABELAS_DEPOIS_DO_CONTRACT = Object.freeze(['ApontamentoAtividade', 'ApontamentoAtividadeItem', 'ApontamentoAtividadeItemConsumoLote', 'Atividade', 'AtividadeApontamento', 'AtividadeArea', ...TABELAS_LINHAS, ...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'AtividadePlantio', 'Planejamento', 'PlanejamentoArea', 'ProdutoUnidadeConversao', 'AtividadeMistura', 'AtividadeMisturaItem', 'AtividadeMisturaMovimento', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa']);
 // D-PROD-208: Funcionario nasce com a D-PROD-207 e sai com a D-PROD-208; não fica no fim.
 // D-PROD-383: as tabelas das atividades (Atividade*, Servico, Planejamento*) nascem no GREEN e saem com a última delas.
-// D-PROD-389: as 3 das tarefas no padrão de campo (EXPAND) nascem no GREEN e ficam no fim.
+// D-PROD-392: as 3 das tarefas no padrão de campo (EXPAND) nascem no GREEN e ficam no fim.
 export const TABELAS_FINAIS_DEPOIS_DO_CONTRACT = Object.freeze([...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa']);
 /**
  * Migrations do repositório (pastas com `migration.sql`). A partida é TODAS menos a CONTRACT e as
@@ -273,7 +273,7 @@ linhas AS (
      AND NOT (t.t = 'MovimentacaoEstoque' AND a.attname::text IN ('unidade_lancamento', 'quantidade_lancamento', 'fator_lancamento'))
      -- D-PROD-323 (posterior, sobe no GREEN): a quantidade padrão por implemento cheio do produto.
      AND NOT (t.t = 'Produto' AND a.attname::text IN ('quantidade_padrao', 'quantidade_padrao_unidade'))
-     -- D-PROD-389 (posterior, sobe no GREEN): o prazo com hora, o tempo trabalhado e o autor do histórico das tarefas.
+     -- D-PROD-392 (posterior, sobe no GREEN): o prazo com hora, o tempo trabalhado e o autor do histórico das tarefas.
      AND NOT (t.t = 'LancamentoTarefa' AND a.attname::text IN ('hora_prevista', 'trabalhado_segundos', 'em_andamento_desde'))
      AND NOT (t.t = 'HistoricoLancamentoTarefa' AND a.attname::text IN ('autor_id', 'autor_nome'))
   UNION ALL

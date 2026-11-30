@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 (fatia 2) — cópia dos responsáveis antigos das tarefas para a tabela nova `TarefaResponsavel`.
+ * D-PROD-392 (fatia 2) — cópia dos responsáveis antigos das tarefas para a tabela nova `TarefaResponsavel`.
  *
  * Para cada tarefa com `responsavel_id` preenchido e SEM nenhuma linha em `TarefaResponsavel`, cria uma linha com o
  * mesmo usuário (nome do cadastro do usuário; sem cadastro, o `responsavel` gravado na tarefa). Idempotente: rodar de

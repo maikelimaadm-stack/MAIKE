@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 (Fatia 2) — comentários e anexos (áudio) da tarefa.
+ * D-PROD-392 (Fatia 2) — comentários e anexos (áudio) da tarefa.
  *
  * CA-01 comentário com texto; com áudio; sem nenhum dos dois: 400
  * CA-02 a lista de comentários traz os anexos de cada um
@@ -95,7 +95,7 @@ const daLista = async (token, id) => {
   return r.json().find((x) => x.id === id);
 };
 
-describe('D-PROD-389 — comentários', () => {
+describe('D-PROD-392 — comentários', () => {
   test('CA-01 comentário com texto; com áudio; sem nenhum dos dois: 400', async () => {
     const f = await fazenda();
     const t = await criarTarefa(f.token);
@@ -145,7 +145,7 @@ describe('D-PROD-389 — comentários', () => {
   });
 });
 
-describe('D-PROD-389 — limites de anexo', () => {
+describe('D-PROD-392 — limites de anexo', () => {
   test('CA-03 áudio acima de 180 s ou de 2 MB, mais de 3 anexos no comentário: 400 TAREFA_ANEXO_LIMITE', async () => {
     const f = await fazenda();
     const t = await criarTarefa(f.token);
@@ -195,7 +195,7 @@ describe('D-PROD-389 — limites de anexo', () => {
   });
 });
 
-describe('D-PROD-389 — repetição e histórico', () => {
+describe('D-PROD-392 — repetição e histórico', () => {
   test('CA-05 comentário e anexo repetidos: um registro só, uma linha no histórico; corpo diferente: 409', async () => {
     const f = await fazenda();
     const t = await criarTarefa(f.token);
@@ -252,7 +252,7 @@ describe('D-PROD-389 — repetição e histórico', () => {
   });
 });
 
-describe('D-PROD-389 — excluir anexo e contagens', () => {
+describe('D-PROD-392 — excluir anexo e contagens', () => {
   test('CA-07 o autor exclui o anexo; outra pessoa que não gerencia: 403; quem gerencia pode', async () => {
     const f = await fazenda();
     const joao = await pessoaSemPermissao(f, 'JOÃO');

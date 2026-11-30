@@ -95,7 +95,7 @@ const lerCursor = (texto) => {
  * }} p
  *   `modelo`: delegate do Prisma (ex.: 'lote'); `entidadeAuditoria`: nome gravado em
  *   `AuditLog.entidade`; `excluido`: o registro existe mas saiu da lista (exclusão lógica,
- *   cancelado). `selecao` (D-PROD-389): o `select` do Prisma quando a forma pública precisa de relações ou contagens
+ *   cancelado). `selecao` (D-PROD-392): o `select` do Prisma quando a forma pública precisa de relações ou contagens
  *   (precisa trazer `id` e `updatedAt`, que o cursor usa); sem ela, a linha inteira, como sempre.
  */
 export const consultarMudancas = async ({ clienteId, query, modelo, entidadeAuditoria, publico, excluido = () => false, agora = () => new Date(), selecao }) => {

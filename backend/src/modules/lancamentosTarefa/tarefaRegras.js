@@ -1,5 +1,5 @@
 /**
- * D-PROD-389 — regras da tarefa no padrão de campo (funções puras, sem banco).
+ * D-PROD-392 — regras da tarefa no padrão de campo (funções puras, sem banco).
  *
  *  - estados (a grafia de sempre) e as transições, que só acontecem pelo endpoint de ações;
  *  - o efeito de cada ação nos campos da tarefa (datas, tempo trabalhado);
