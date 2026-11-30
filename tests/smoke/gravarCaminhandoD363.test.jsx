@@ -1,5 +1,5 @@
 /**
- * D-PROD-363 — caminhar com o GPS gravando o contorno sozinho, como no AgriWebb:
+ * D-PROD-363 — caminhar com o GPS gravando o contorno sozinho:
  *  - gravando, cada leitura boa (≤ 25 m de precisão) a ≥ 5 m da última vira ponto; leitura ruim ou perto não;
  *  - Pausar para de gravar; Terminar enxuga a trilha (Douglas-Peucker) sem tirar os cantos marcados à mão;
  *  - a captura abre por cima de tudo (no body) e no satélite, com os pastos já cadastrados por baixo.

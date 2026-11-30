@@ -7224,8 +7224,8 @@ Os dois penduram no mesmo `GrupoAtividade`. As "flags de exigência" saem do CAD
 
 **Data:** 2026-11-14 · **Origem:** pedido do proprietário ("vamos começar com o peso projetado lote"; "inves de criar peso objetivo a gente colocaria no cadastro de categoria, muito mas simples e outra não precisa ser obrigatório"; "também ja ajuste essas contas de curvas objetivos") · **Branch:** `claude/kind-knuth-tztu1v`
 
-**Contexto.** A curva de ganho mensal (D-PROD-194) está ligada a cada Categoria de Manejo (D-PROD-195). Na Prodap, o peso projetado do lote é o último peso mais o GMD do mês da curva da categoria, dia a dia. O lote mostra também o "pesado × previsto" e quando atinge o peso objetivo. O proprietário decidiu:
-- **não** criar um cadastro de "objetivo do lote". Na Prodap ele é só um rótulo de destino, sem efeito no cálculo, e confundiria com a categoria;
+**Contexto.** A curva de ganho mensal (D-PROD-194) está ligada a cada Categoria de Manejo (D-PROD-195). No sistema de referência, o peso projetado do lote é o último peso mais o GMD do mês da curva da categoria, dia a dia. O lote mostra também o "pesado × previsto" e quando atinge o peso objetivo. O proprietário decidiu:
+- **não** criar um cadastro de "objetivo do lote". No sistema de referência ele é só um rótulo de destino, sem efeito no cálculo, e confundiria com a categoria;
 - o **peso objetivo** fica **na Categoria de Manejo**, opcional;
 - a **base** da projeção é o último peso do lote, de qualquer origem: entrada, pesagem estimada ("no olho") ou de balança;
 - a **arroba** é a de peso vivo (kg ÷ 30).
@@ -8586,7 +8586,7 @@ Não dependem do alvo (traduzem pelo comando que falhou, e assim continuam): `us
 
 ## D-PROD-254 — Detalhes da área como o do lote (Detalhes · Histórico · Manejos) e "Registrar serviço" no Lançamento de Atividades, com o mesmo formulário de registro
 
-**Data:** 2026-11-18 · **Origem:** pedido do proprietário (Maike): aprovou as maquetes `area-*` ("pode implementar") e pediu que a tela de Atividades deixasse de misturar "lançar uma atividade nova" com "lançar registros de atividades", como no MyFarm e no Aegro · **Branch:** `cursor/detalhes-area` · **Migration:** nenhuma.
+**Data:** 2026-11-18 · **Origem:** pedido do proprietário (Maike): aprovou as maquetes `area-*` ("pode implementar") e pediu que a tela de Atividades deixasse de misturar "lançar uma atividade nova" com "lançar registros de atividades", como em apps de referência · **Branch:** `cursor/detalhes-area` · **Migration:** nenhuma.
 
 > **Numeração:** a `main` indica `Próxima decisão: D-PROD-253`, mas a PR #275 (rascunho, "nenhuma tradução de unique depende só do `meta.target`") já reservou a **D-PROD-253**. Para não duplicar, esta decisão é a **D-PROD-254**; a D-PROD-253 continua sendo da PR #275.
 
@@ -8911,7 +8911,7 @@ Entrada e Transferência pedem a ação `entrada`; Saída pede `saida`.
 
 ## D-PROD-265 — Nova realização: o tipo em cartões, o formulário "Nova realização de <Tipo>" e a data de término
 
-**Data:** 2026-11-20 · **Origem:** pedido do proprietário, com a maquete aprovada "Nova realização de <Tipo>" (estilo Aegro) · **Branch:** `claude/tipo-tarefa-drop-colunas-1aznvv` · **Migration:** `20261120200000_apontamento_data_termino` (CONTRACT aditiva, **aplicada em produção em 2026-11-20 às 18:58:29 UTC**, caminho B, GO do proprietário) · **Relatório:** [`MAIKE-NOVA-REALIZACAO-REPORT.md`](./MAIKE-NOVA-REALIZACAO-REPORT.md) · **Runbook:** [`MAIKE-NOVA-REALIZACAO-RUNBOOK-RELEASE.md`](./MAIKE-NOVA-REALIZACAO-RUNBOOK-RELEASE.md)
+**Data:** 2026-11-20 · **Origem:** pedido do proprietário, com a maquete aprovada "Nova realização de <Tipo>" (no estilo de um app de referência) · **Branch:** `claude/tipo-tarefa-drop-colunas-1aznvv` · **Migration:** `20261120200000_apontamento_data_termino` (CONTRACT aditiva, **aplicada em produção em 2026-11-20 às 18:58:29 UTC**, caminho B, GO do proprietário) · **Relatório:** [`MAIKE-NOVA-REALIZACAO-REPORT.md`](./MAIKE-NOVA-REALIZACAO-REPORT.md) · **Runbook:** [`MAIKE-NOVA-REALIZACAO-RUNBOOK-RELEASE.md`](./MAIKE-NOVA-REALIZACAO-RUNBOOK-RELEASE.md)
 
 > **Numeração:** a `main` (`46fe34f5`) indica `Próxima decisão: D-PROD-265`, que é esta; o marcador passa a D-PROD-266. O número não está no `migration.sql` (só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`), então renumerar não muda o checksum.
 
@@ -9140,7 +9140,7 @@ Origem `ajuste_estoque` (`ajuste_sobra`, `ajuste_falta`, `estorno_ajuste_sobra`,
 
 > **Numeração:** nasceu D-PROD-268/271 na branch local e passou a D-PROD-275 ao ser refeita sobre a `main` `6cb0b176`; antes do merge, a `main` (`e05522af`) deu a D-PROD-275 à Vercel no custo mínimo (PR #361) e passou a indicar `Próxima decisão: D-PROD-276`, que é esta; o marcador passa a D-PROD-277. Nenhuma PR aberta reservava a 276. O número não está no `migration.sql`.
 
-- **Contexto:** uma reforma tem 6 a 8 serviços em sequência (formiga, calcário, preparo ou dessecação, plantio, adubo) ao longo de meses. Cada um já era uma realização da área, mas nada os juntava: o dono não via quanto a reforma custou nem o R$/ha (o que o Aegro chama de "safra").
+- **Contexto:** uma reforma tem 6 a 8 serviços em sequência (formiga, calcário, preparo ou dessecação, plantio, adubo) ao longo de meses. Cada um já era uma realização da área, mas nada os juntava: o dono não via quanto a reforma custou nem o R$/ha (o que o app de referência chama de "safra").
 - **Decisão (banco, EXPAND, aplicar antes do merge):** tabelas novas **`Planejamento`** (`cliente_id`, `empresa_id`, `numero` da sequência do tenant, `nome`, `tipo` CHECK `REFORMA | FORMACAO | OUTRO`, `safra_ciclo`, `cultura_alvo_id` opcional por FK composta (`cliente_id`, `empresa_id`, id) ao Cadastro de Culturas da MESMA fazenda, `data_inicio` (o início previsto), `status` CHECK `ABERTO | CONCLUIDO | CANCELADO` com a data de conclusão só no CONCLUIDO, CHECK conclusão ≥ início, `criado_por_usuario_id`, `versao`) e **`PlanejamentoArea`** (`cliente_id`, `empresa_id`, `planejamento_id` por FK composta pela fazenda, `area_id`, `hectares` > 0; a mesma área uma vez só); uniques e índices começando por `cliente_id`; RLS de sempre. Em tabela antiga, só a coluna anulável **`Atividade.planejamento_id`**, o índice (`cliente_id`, `planejamento_id`) e a FK composta pelo tenant (`cliente_id`, `planejamento_id`) → `Planejamento` (`cliente_id`, id), RESTRICT — a única forma de FK que a allowlist EXPAND aceita em tabela antiga; a mesma fazenda é conferida pela API. Nenhuma linha muda; nada é semeado; **nenhum custo é gravado**.
 - **Decisão (servidor):**
   - `POST /planejamentos` (criar = novo|salvar da tela `op-atividades`): `tipo`, `areas: [{ area_id, hectares? }]` (1..20, da fazenda e ativas; sem hectares, o tamanho da área), `cultura_alvo_id` opcional (do Cadastro de Culturas da fazenda e ativo) e `data_inicio` (pode ser futuro). O **nome e a safra são do servidor**: `<Reforma|Formação|Planejamento> · <Área 1>[ +N] · <safra>` ("Reforma · PASTO DA AROEIRA · 2026/27"; a safra é o ano agrícola do início, de julho a junho, `safraDoDia`). Corpo fechado (`nome`, `numero`, `status`, `safra_ciclo`, `cliente_id` → 400). Auditado.
@@ -10535,7 +10535,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 ## D-PROD-347 — Mapa leve, etapa 1: medir e tirar a trava do zoom nos nomes das áreas
 
-**Data:** 2026-11-27 · **Origem:** proprietário: deixar o Mapa Geral tão rápido quanto o do AgriWebb sem trocar o mapa; autorizou fazer tudo sozinho, "sempre tentando ao máximo deixar igual o atual" · **Relatório:** [`MAPA-LEVE-D347-REPORT.md`](./MAPA-LEVE-D347-REPORT.md)
+**Data:** 2026-11-27 · **Origem:** proprietário: deixar o Mapa Geral tão rápido quanto o do app de referência sem trocar o mapa; autorizou fazer tudo sozinho, "sempre tentando ao máximo deixar igual o atual" · **Relatório:** [`MAPA-LEVE-D347-REPORT.md`](./MAPA-LEVE-D347-REPORT.md)
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` na `main` deu D-PROD-347 (a D-PROD-346 está reservada pela PR #434). O marcador passa a D-PROD-348.
 
@@ -10609,11 +10609,11 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - imagens que nenhum lote usa saem do mapa e do cache (não com os lotes escondidos pelo filtro);
   - devicePixelRatio relido no `resize`.
 
-## D-PROD-350 — Celular de mais de uma pessoa: o que ficou para enviar sobe com a conta da fazenda (como o AgriWebb)
+## D-PROD-350 — Celular de mais de uma pessoa: o que ficou para enviar sobe com a conta da fazenda
 
-**Data:** 2026-11-27 · **Origem:** o proprietário escolheu fazer como o AgriWebb ("faz assim, o AgriWebb funciona como?") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`CELULAR-COMPARTILHADO-D350-REPORT.md`](./CELULAR-COMPARTILHADO-D350-REPORT.md)
+**Data:** 2026-11-27 · **Origem:** o proprietário escolheu fazer ("faz assim, o app de referência funciona como?") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`CELULAR-COMPARTILHADO-D350-REPORT.md`](./CELULAR-COMPARTILHADO-D350-REPORT.md)
 
-**Como o AgriWebb faz** (lido no próprio app): os dados ficam por fazenda baixada no celular, não por pessoa. Ao sair, ele só lembra que vai precisar de internet para entrar de novo. Antes de tirar uma fazenda do celular, ele confere o que não foi sincronizado e avisa que isso seria descartado.
+**Como o app de referência faz** (lido no próprio app): os dados ficam por fazenda baixada no celular, não por pessoa. Ao sair, ele só lembra que vai precisar de internet para entrar de novo. Antes de tirar uma fazenda do celular, ele confere o que não foi sincronizado e avisa que isso seria descartado.
 
 **Decisão.**
 1. **O dono da fila do motor é a conta da fazenda (cliente), não a pessoa.** Isso vale para a leitura de cocho, o lançamento e a transferência. O que um peão lançou sem internet sobe quando qualquer pessoa da mesma conta entrar com internet. Antes esperava a mesma pessoa voltar, e podia nunca subir. A fila de cadastros já era assim. O registro de outra conta continua nunca indo com esta sessão. A pessoa que lançou continua gravada no item (`usuario_id`). No servidor, o registro fica com a conta de quem estava no celular na hora do envio.
@@ -10818,11 +10818,11 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
     - SG-07: com imagens novas a cada 10 s, ela roda no máximo 2 min depois de marcada.
   - Todos falham sem a mudança.
 
-## D-PROD-361 — Cadastrar no mapa como no AgriWebb, etapa 1: "+" com pasto, ponto e linha e editor no dedo
+## D-PROD-361 — Cadastrar no mapa, etapa 1: "+" com pasto, ponto e linha e editor no dedo
 
-**Data:** 2026-11-27 · **Origem:** o proprietário pediu cadastrar pastos, pontos e linhas no mapa como no AgriWebb, também sem internet · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA1-D361-REPORT.md`](./MAPA-CADASTRO-ETAPA1-D361-REPORT.md)
+**Data:** 2026-11-27 · **Origem:** o proprietário pediu cadastrar pastos, pontos e linhas no mapa, também sem internet · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA1-D361-REPORT.md`](./MAPA-CADASTRO-ETAPA1-D361-REPORT.md)
 
-**Contexto.** O editor do Cadastro do Mapa já desenha pasto e linha por toque, arrasta vértice e ponto, insere no meio, remove, desfaz, tem ímã nas divisas, "minha localização" e grava sem internet (fila com `versao_esperada`, D-PROD-344/358). Faltava chegar a ele pelo Mapa Geral e usá-lo bem no dedo. As outras lacunas frente ao AgriWebb (mira no centro, caminhar gravando o contorno, régua, excluir sem internet, KMZ, dividir/juntar pastos) ficam para as etapas seguintes.
+**Contexto.** O editor do Cadastro do Mapa já desenha pasto e linha por toque, arrasta vértice e ponto, insere no meio, remove, desfaz, tem ímã nas divisas, "minha localização" e grava sem internet (fila com `versao_esperada`, D-PROD-344/358). Faltava chegar a ele pelo Mapa Geral e usá-lo bem no dedo. As outras lacunas frente ao app de referência (mira no centro, caminhar gravando o contorno, régua, excluir sem internet, KMZ, dividir/juntar pastos) ficam para as etapas seguintes.
 
 **Decisão.**
 1. **O "+" da aba Pontos do Mapa Geral abre a escolha Novo pasto · Novo ponto · Nova linha** (`NovoCadastroMapaBotao`). Cada opção vai a `MapaCadastro?novo=area|ponto|linha`, que abre direto o editor certo e, ao fechar, volta ao Mapa Geral (como o ponto na D-PROD-333/340). Um valor desconhecido abre a lista, como antes. A permissão é a mesma: `novo` em `pec-mapa-cadastro`.
@@ -10833,9 +10833,9 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-361 (359 na `main`, 360 reservado pela PR #448). O marcador passa a D-PROD-362. Conferir antes do merge (regra A5).
 
-## D-PROD-362 — Cadastrar no mapa como no AgriWebb, etapa 2: mira no centro, seguir minha posição e seta de direção
+## D-PROD-362 — Cadastrar no mapa, etapa 2: mira no centro, seguir minha posição e seta de direção
 
-**Data:** 2026-11-27 · **Origem:** pedido do proprietário (cadastrar no mapa como no AgriWebb, "movendo o ponto ou clicando para redirecionar na minha localização") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA2-D362-REPORT.md`](./MAPA-CADASTRO-ETAPA2-D362-REPORT.md)
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (cadastrar no mapa, "movendo o ponto ou clicando para redirecionar na minha localização") · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA2-D362-REPORT.md`](./MAPA-CADASTRO-ETAPA2-D362-REPORT.md)
 
 **Decisão.**
 1. **Mira fixa no centro** (botão ⌖ "Mira no centro", na coluna da direita do editor).
@@ -10848,7 +10848,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
      - pasto fechado sem vértice escolhido: o botão fica cinza, com a dica de como escolher.
    - Tudo entra no desfazer.
    - Com a mira ligada, o toque no mapa só move o mapa, para não criar ponto sem querer. As medidas sobem para não cobrir a mira.
-2. **Seguir minha posição** (botão ➤). Cada leitura nova do GPS recentra o mapa, sem mudar o zoom. Com a mira ligada, ela fica em cima de onde a pessoa está, e "Marcar aqui" marca o lugar onde ela pisa. Arrastar o mapa com o dedo para de seguir, como no AgriWebb. O Mapa Geral continua sem seguir: lá o proprietário quer só o ponto andando (D-PROD-302).
+2. **Seguir minha posição** (botão ➤). Cada leitura nova do GPS recentra o mapa, sem mudar o zoom. Com a mira ligada, ela fica em cima de onde a pessoa está, e "Marcar aqui" marca o lugar onde ela pisa. Arrastar o mapa com o dedo para de seguir. O Mapa Geral continua sem seguir: lá o proprietário quer só o ponto andando (D-PROD-302).
 3. **Seta de direção no ponto azul.** A seta mostra para onde o celular aponta (`useRumoDoAparelho`):
    - vem da bússola, por `deviceorientationabsolute` no Android e `webkitCompassHeading` no iPhone;
    - andando (≥ 0,7 m/s), o rumo do GPS vale mais (`rumo`/`velocidade` passam a vir em `PosicaoGps`);
@@ -10857,12 +10857,12 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-362 (361 é a etapa 1, PR #449). O marcador passa a D-PROD-363. Conferir antes do merge (regra A5).
 
-## D-PROD-363 — Cadastrar no mapa como no AgriWebb, etapa 3: caminhar com o GPS gravando o contorno sozinho
+## D-PROD-363 — Cadastrar no mapa, etapa 3: caminhar com o GPS gravando o contorno sozinho
 
-**Data:** 2026-11-27 · **Origem:** pedido do proprietário (cadastrar pastos e linhas como no AgriWebb, também sem internet) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA3-D363-REPORT.md`](./MAPA-CADASTRO-ETAPA3-D363-REPORT.md)
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (cadastrar pastos e linhas, também sem internet) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA3-D363-REPORT.md`](./MAPA-CADASTRO-ETAPA3-D363-REPORT.md)
 
 **Decisão.**
-1. **Gravar caminhando** na captura por GPS de pasto e de linha (`CapturaGPSPoligono`), como o "walk the boundary" do AgriWebb.
+1. **Gravar caminhando** na captura por GPS de pasto e de linha (`CapturaGPSPoligono`), como o "walk the boundary" do app de referência.
    - Gravando, cada leitura do GPS com precisão ≤ 25 m e a ≥ 5 m do último ponto vira ponto (`deveGravar`, `src/lib/maplibre/gravacaoCaminhando.js`).
    - Leitura velha ou ruim não grava, e a tela avisa "Sinal do GPS fraco".
    - **Pausar/Continuar**; **Canto** marca um canto exato no meio da gravação; **Terminar** enxuga a trilha.
@@ -10875,9 +10875,9 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-363 (362 é a etapa 2, PR #450). O marcador passa a D-PROD-364. Conferir antes do merge (regra A5).
 
-## D-PROD-364 — Cadastrar no mapa como no AgriWebb, etapa 4: régua para medir distância e área sem gravar
+## D-PROD-364 — Cadastrar no mapa, etapa 4: régua para medir distância e área sem gravar
 
-**Data:** 2026-11-27 · **Origem:** pedido do proprietário (o mapa como no AgriWebb) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA4-D364-REPORT.md`](./MAPA-CADASTRO-ETAPA4-D364-REPORT.md)
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (o mapa) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA4-D364-REPORT.md`](./MAPA-CADASTRO-ETAPA4-D364-REPORT.md)
 
 **Decisão.**
 1. **Botão "Medir no mapa"** (régua) na coluna da direita do Mapa Geral, em qualquer aba e sem permissão especial, porque só mede e não grava. Ele abre o editor do mapa no modo `soMedir`, carregado só quando a pessoa toca (`React.lazy`), para o Mapa Geral continuar leve.
@@ -10893,13 +10893,13 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 ## D-PROD-366 — Mapa do Google no Mapa Geral, etapa 1: nativo no app, Maps JavaScript API no site, em teste por aparelho
 
-**Data:** 2026-11-27 · **Origem:** o proprietário comparou com o AgriWebb e com o MAKGESTAO antigo e pediu o mapa do Google no app (Android e iOS) e no site ("vamos usar o mapa nativo do google", "já ajuste assim o meu mapa do aplicativo e da web") · **Relatório:** [`MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md`](./MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md) · **Migration:** nenhuma · **APK:** 1.0.6 (código 7)
+**Data:** 2026-11-27 · **Origem:** o proprietário comparou com o app de referência e com o MAKGESTAO antigo e pediu o mapa do Google no app (Android e iOS) e no site ("vamos usar o mapa nativo do google", "já ajuste assim o meu mapa do aplicativo e da web") · **Relatório:** [`MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md`](./MAPA-GOOGLE-NATIVO-ETAPA1-D366-REPORT.md) · **Migration:** nenhuma · **APK:** 1.0.6 (código 7)
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-366: a D-PROD-364 foi da PR #452 e a D-PROD-365 está reservada pela PR #453 (regra A5). A `main` deu a D-PROD-367 ao cadastro no mapa, etapa 5 (PR #455), e passou a indicar `Próxima decisão: D-PROD-368`, que fica.
 
 - **Problema:**
   - O satélite do Mapa Geral é o MapLibre com a Map Tiles API do Google, que conta **cada imagem** baixada (faixa grátis de 100 mil por mês) e não deixa guardar imagem no aparelho. O consumo estava chegando à cobrança.
-  - O APK do AgriWebb usa o Google Maps **nativo** do Android (`com.google.android.gms.maps`). O Google não cobra pelo mapa nativo e o SDK guarda as imagens já vistas.
+  - O APK do app de referência usa o Google Maps **nativo** do Android (`com.google.android.gms.maps`). O Google não cobra pelo mapa nativo e o SDK guarda as imagens já vistas.
   - O MAKGESTAO antigo e o outro sistema mostrado pelo proprietário usam o Google Maps **do navegador** (Maps JavaScript API), que conta **aberturas de mapa** (faixa grátis de cerca de 10 mil por mês), não imagens.
 - **Decisão:** o Mapa Geral passa a ter o mapa do Google, pelo plugin oficial `@capacitor/google-maps` 8.0.1. Um código só serve os dois lados:
   - no app Android/iOS, o mapa **nativo**;
@@ -10956,12 +10956,12 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - a escolha no painel.
   O teste AE-03 (D-PROD-346) passou a conferir `nativoMinimo` 5 em vez da versão exata do app.
 
-## D-PROD-367 — Cadastrar no mapa como no AgriWebb, etapa 5: KMZ e exclusão sem internet que não fica pela metade
+## D-PROD-367 — Cadastrar no mapa, etapa 5: KMZ e exclusão sem internet que não fica pela metade
 
-**Data:** 2026-11-27 · **Origem:** pedido do proprietário (o mapa como no AgriWebb, também sem internet) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA5-D367-REPORT.md`](./MAPA-CADASTRO-ETAPA5-D367-REPORT.md)
+**Data:** 2026-11-27 · **Origem:** pedido do proprietário (o mapa, também sem internet) · **Branch:** `claude/nifty-feynman-rh0kdn` · **Migration:** nenhuma · **APK:** não precisa · **Relatório:** [`MAPA-CADASTRO-ETAPA5-D367-REPORT.md`](./MAPA-CADASTRO-ETAPA5-D367-REPORT.md)
 
 **Decisão.**
-1. **A importação de áreas aceita KMZ**, o KML compactado que o Google Earth e o AgriWebb exportam.
+1. **A importação de áreas aceita KMZ**, o KML compactado que o Google Earth e o app de referência exportam.
    - `kmlDoKmz` (`src/lib/geografia/kmz.js`, com `fflate`, que já era dependência) abre o ZIP no aparelho e lê o `doc.kml` (ou o KML da raiz) como o `.kml` solto.
    - Só arquivos `.kml` são abertos, e o KML aberto não passa do limite de 10 MB da importação, o que protege de um ZIP pequeno escondendo um arquivo enorme.
    - KMZ sem KML ou danificado dá mensagem clara.
@@ -11213,12 +11213,12 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 ## D-PROD-379 — Mapa do Google: nomes com contorno; no app, nomes de tamanho fixo que somem quando não cabem
 
-**Data:** 2026-11-28 · **Origem:** o proprietário, depois do APK 1.0.9 ("arrume e melhore a questão dos nomes", "pesquise como o AgriWebb faz") aprovou a proposta: "do jeito que está falando, ok… a proporção de zoom dos ícones deixe a mesma configuração; se puder ficar melhor que os deles, eu aceito" · **Relatório:** [`MAPA-GOOGLE-NOMES-FIXOS-D379-REPORT.md`](./MAPA-GOOGLE-NOMES-FIXOS-D379-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum novo (atualização automática)
+**Data:** 2026-11-28 · **Origem:** o proprietário, depois do APK 1.0.9 ("arrume e melhore a questão dos nomes", "pesquise faz") aprovou a proposta: "do jeito que está falando, ok… a proporção de zoom dos ícones deixe a mesma configuração; se puder ficar melhor que os deles, eu aceito" · **Relatório:** [`MAPA-GOOGLE-NOMES-FIXOS-D379-REPORT.md`](./MAPA-GOOGLE-NOMES-FIXOS-D379-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum novo (atualização automática)
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-379. O marcador passa a D-PROD-380.
 
 - **Pesquisa (só fontes públicas, nenhum app desmontado):**
-  - O AgriWebb usa o mapa do Google como base.
+  - O app de referência usa o mapa do Google como base.
   - Nas fontes públicas, o detalhe do pasto (nome, área total e área pastejável) aparece no resumo que abre ao tocar no pasto. Elas não dizem se o mapa mostra rótulos.
   - Como eles desenham os rótulos não é público. A proposta segue o princípio dos mapas: rótulo de tamanho fixo que some quando não cabe, com contorno para ler no satélite. O visual é do Mapa Geral, sem copiar o de ninguém.
 - **Decisão:**
@@ -11240,20 +11240,20 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - G374-3 cobre a margem mínima e a âncora no ponto.
   - G376-3 confere `nomesFixos` no app.
 
-## D-PROD-380 — Sincronização como no AgriWebb: leve e por baixo, sem o cartão a cada abertura
+## D-PROD-380 — Sincronização: leve e por baixo, sem o cartão a cada abertura
 
-**Data:** 2026-11-28 · **Origem:** pedido do proprietário ("toda hora que estou entrando no meu sistema parece que fica sincronizando … olha do AgriWebb … faça igual"; escolheu "Etapa 1 primeiro") · **Relatório:** [`SINCRONIA-LEVE-COMO-AGRIWEBB-D380-REPORT.md`](./SINCRONIA-LEVE-COMO-AGRIWEBB-D380-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum novo (vai pela atualização automática)
+**Data:** 2026-11-28 · **Origem:** pedido do proprietário ("toda hora que estou entrando no meu sistema parece que fica sincronizando … olha do app de referência … faça igual"; escolheu "Etapa 1 primeiro") · **Relatório:** [`SINCRONIA-LEVE-D380-REPORT.md`](./SINCRONIA-LEVE-D380-REPORT.md) · **Migration:** nenhuma · **APK:** nenhum novo (vai pela atualização automática)
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-380. O marcador passa a D-PROD-381.
 
 - **Problema:** no app, ao abrir depois de 10 min, ao voltar a internet depois de 3 min e a cada 6 h, a sincronização automática baixava TUDO de novo (as 23 listas do mapa, os cadastros e até 3000 telas guardadas) com o cartão "Sincronizando %" no meio da tela (D-PROD-329/331/343). Enquanto o envio subia, o aviso "Sincronizando — Enviando N registro(s)…" ficava parado na tela, e o ícone do topo girava até na passada de rotina sem nada a enviar.
-- **Como o AgriWebb faz (fontes públicas, ver relatório):** sincroniza sozinho ao abrir e em segundo plano; na tela só uma faixa com quantos registros faltam enviar e "Sincronizar agora".
+- **Como o app de referência faz (fontes públicas, ver relatório):** sincroniza sozinho ao abrir e em segundo plano; na tela só uma faixa com quantos registros faltam enviar e "Sincronizar agora".
 - **Decisão:**
   - **A automática é LEVE** (`baixarSoOQueMudou`): envia o que está no celular e atualiza só as listas do mapa que o servidor entrega pelo que mudou (`CHAVES_DA_SINCRONIA_LEVE`: lotes, pontos de referência, cochos, linhas, eventos de suplementação, leituras de cocho, tarefas; `/mudancas`, D-PROD-309/345). Não marca a baixa completa; marca a leve (`maike_sincronia_leve_em:<tenant>`, apagada no logout).
   - **Quando** (`deveSincronizarSozinho` devolve `'leve'`, `'tudo'` ou `null`): ao abrir, voltar ao app ou voltar a internet, a leve se a última sincronização (leve ou completa) tem mais de 2 min; com o app aberto, a cada 15 min. A **completa** só com o formato antigo ou quando a última completa passou de 12 h, e também por baixo.
   - **O cartão do meio da tela** (`CirculoDeSincronizacao`) só aparece quando a pessoa pede ("Sincronizar agora"; o progresso ganha `visivel`). Pedir durante uma automática passa a mostrar a que está em curso. A primeira baixa continua na tela de preparo (`PreparoDoApp`).
   - **Aviso flutuante:** sai o "Sincronizando — Enviando…" enquanto sobe; ficam "Tudo enviado ao sistema" / "N enviados" no fim (só quando algo feito sem internet subiu) e "precisam de atenção".
-  - **Ícone do topo:** gira só quando há registros sendo enviados; senão mostra o número que falta (ou ✓), como a faixa do AgriWebb.
+  - **Ícone do topo:** gira só quando há registros sendo enviados; senão mostra o número que falta (ou ✓), como a faixa do app de referência.
   - **Janela Sincronização:** "Última sincronização: agora mesmo / há N min / há N h" (a mais nova entre a leve e a completa).
 - **Fica para a Etapa 2:** guardar registro por registro no celular (SQLite) e ler as telas do celular primeiro; o "só o que mudou" para as listas que ainda vêm inteiras (áreas, estoque, manejos, cadastros).
 - **Testes:** `sincronizacaoLeveD380.test.js` (SL-01..05); `sincronizacaoCompletaCirculo` SC-02 (regras novas) e SC-07 (leve, sem cartão, pedir no meio mostra); `sincronizacaoAutomaticaGatilhos` SA-01/02 (leve, sem cartão) e SA-04 (completa depois de 12 h, por baixo); `sincronizacaoOrganizada` SO-03 (sem aviso enquanto envia), SO-06 (ícone não gira à toa) e SO-07 ("há quanto tempo").
@@ -11404,7 +11404,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 ## D-PROD-386 — Estoque: relatório "Estoque atual" por categoria (aba Relatório)
 
-**Data:** 2026-11-30 · **Origem:** o proprietário: "agora preciso de um relatório para estoque", "queria saber apenas de estoque atual", "analise meu sistema [...] meu repositório makgestão [...] cabeçalhos com nome da empresa, logo e organização [...] pegue modelos de estoque como do Aegro" e, depois de três rodadas sobre os modelos, "perfeito [...] pode construir no sistema" · **Migration:** nenhuma
+**Data:** 2026-11-30 · **Origem:** o proprietário: "agora preciso de um relatório para estoque", "queria saber apenas de estoque atual", "analise meu sistema [...] meu repositório makgestão [...] cabeçalhos com nome da empresa, logo e organização [...] pegue modelos de estoque como do app de referência" e, depois de três rodadas sobre os modelos, "perfeito [...] pode construir no sistema" · **Migration:** nenhuma
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-386. O marcador passa a D-PROD-387.
 
@@ -11507,11 +11507,24 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - A categoria e o código viram colunas opcionais da lista e linhas do detalhe.
 - **Testes:** `estoqueConsulta.test.mjs` (mudar o cadastro muda lista, busca e detalhe; o gravado fica igual).
 
-## D-PROD-391 — Estoque: cartões do Saldo no desenho do "Cartão 1", por categoria e sem ações
+## D-PROD-393 — Sem referências externas: nenhum nome de outro aplicativo no repositório (regra R13 e gate)
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "antes de aplicar a produção quero que confira no meu código se não tem nada com o nome da empresa [de referência]" e, depois da conferência, "não deixei nome nenhum de outro aplicativo, coloque isso na regra, sem referências externas" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-391, que a PR #478 (tarefas, aberta antes) já usa junto com a D-PROD-392. Esta é a **D-PROD-393** (regra A5).
+
+- **Regra (R13):** nenhum arquivo do repositório (código, testes, scripts, documentos, nome de arquivo) e nenhum commit ou PR cita o nome de outro aplicativo, sistema ou empresa de software usado como referência de produto. Quando for preciso falar de uma referência, escreve-se "app de referência" ou "outro app de pecuária", sem nome e sem endereço. **Ficam fora:** fontes técnicas e científicas (a pesquisa pública de pastagens continua citada) e as ferramentas que o MAIKE usa por dentro (mapa, banco, hospedagem, bibliotecas).
+- **Onde está:** `CLAUDE.md` (R13), `07-DO-NOT-DO.md` (D27) e `08-REGRAS-DE-IA.md` (A16), estas duas como nota que vale com a aprovação do proprietário no merge (§4).
+- **Gate:** `gate:sem-referencias-externas` no `verify:all` e no `verify:docs-fast` (documentação é onde o nome mais entra). A lista de nomes fica só como sha256 do nome normalizado, para o gate não carregar os nomes; a saída mostra só `arquivo:linha`. Confere palavras, pedaços de camelCase e pares de palavras vizinhas, então acha maiúscula, acento, domínio, camelCase e nome composto. Teste com nomes inventados.
+- **Limpeza:** saíram os nomes de 8 aplicativos e empresas de software de 24 arquivos de código e teste (só comentários e cabeçalhos de teste; nenhum comportamento muda) e dos documentos; os endereços das páginas deles saíram das listas de fontes. O relatório da sincronização leve passou a `SINCRONIA-LEVE-D380-REPORT.md`.
+- **Fora do alcance:** mensagens de commits antigos (a história do Git não é reescrita).
+- **Relatório:** [`SEM-REFERENCIAS-EXTERNAS-D393-REPORT.md`](./SEM-REFERENCIAS-EXTERNAS-D393-REPORT.md)
+
+## D-PROD-394 — Estoque: cartões do Saldo no desenho do "Cartão 1", por categoria e sem ações
 
 **Data:** 2026-11-30 · **Origem:** o proprietário: "preciso ajustar os cartões agora para ficar [...] do estilo do cartão 1 mas o modelo visual o nosso"; "tira aquelas ações dos cartões também" · **Migration:** nenhuma
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-391. O marcador passa a D-PROD-392.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-391; antes do merge, a `main` levou a D-PROD-393 (PR da regra R13) e passou a indicar `Próxima decisão: D-PROD-394`, que é esta. O marcador passa a D-PROD-395.
 
 - **Decisão:** no modo cartões da aba Saldo, cada cartão tem três linhas, no visual do Base1: produto e quantidade (em verde); subcategoria · depósito e valor; "Custo médio" e o custo. Saem o selo com as iniciais e os rótulos empilhados.
   - **Divisão por categoria:** os cartões ficam em blocos da **categoria principal** (o pai no cadastro de Categorias; "Sem categoria" por último), com o título e o subtotal em cima de cada bloco. No topo, "Valor em estoque", com o número de itens e o total. A subcategoria vai na frente do depósito.
@@ -11522,4 +11535,4 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Não muda:** a tabela, os filtros, a impressão e os dados (um cartão por produto e depósito).
 - **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão, ordem, títulos, subtotal, total, lista incompleta); `backend/tests/estoqueRelatorioAtual.test.mjs` (categoria e subcategoria no Saldo).
 
-<!-- Próxima decisão: D-PROD-392 -->
+<!-- Próxima decisão: D-PROD-395 -->

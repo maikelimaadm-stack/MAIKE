@@ -46,7 +46,7 @@ const gridCls = {
  *   (texto e cor) — padrão: as 3 primeiras letras do título, na cor de destaque
  * @param {(row: object) => import('react').ReactNode} [props.subtitle] opt-in (D-PROD-237): a linha abaixo do título —
  *   padrão: "<rótulo do código> <código>"
- * @param {(row: object, anterior: object|null) => import('react').ReactNode} [props.separador] opt-in (D-PROD-391): uma
+ * @param {(row: object, anterior: object|null) => import('react').ReactNode} [props.separador] opt-in (D-PROD-394): uma
  *   faixa na largura toda ANTES do card (título de grupo), quando devolve algo. A tela entrega as linhas já na ordem.
  * @param {(row: object) => import('react').ReactNode} [props.corpo] opt-in (D-PROD-267): o corpo do card desenhado pela
  *   tela (no lugar do selo, título, subtítulo e campos); o card continua com a seleção, o abrir e o ⚡ do motor

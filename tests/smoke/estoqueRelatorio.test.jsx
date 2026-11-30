@@ -186,7 +186,7 @@ describe('D-PROD-388 — cartão do Saldo com as informações do "Cartão 3"', 
   });
 });
 
-describe('D-PROD-391 — cartão do Saldo no desenho do "Cartão 1"', () => {
+describe('D-PROD-394 — cartão do Saldo no desenho do "Cartão 1"', () => {
   it('produto e quantidade em verde; depósito e valor; custo médio; sem dado, travessão', async () => {
     const { corpoDoCartaoSaldo } = await import('@/components/estoque/TabelaSaldoEstoque');
     const { render: desenhar } = await import('@testing-library/react');
@@ -203,7 +203,7 @@ describe('D-PROD-391 — cartão do Saldo no desenho do "Cartão 1"', () => {
   });
 });
 
-describe('D-PROD-391 — cartões do Saldo divididos por categoria', () => {
+describe('D-PROD-394 — cartões do Saldo divididos por categoria', () => {
   const L = (nome, categoria, subcategoria, valor) => ({ produto_nome: nome, categoria, subcategoria, local_estoque_nome: 'Galpão', quantidade: '1.0000', unidade: 'L', custo_medio: valor, valor });
   it('ordem: categoria principal primeiro, "Sem categoria" por último; título com subtotal e total no topo', async () => {
     const { compararSaldoEmCartoes, separadorDosCartoesSaldo, corpoDoCartaoSaldo } = await import('@/components/estoque/TabelaSaldoEstoque');

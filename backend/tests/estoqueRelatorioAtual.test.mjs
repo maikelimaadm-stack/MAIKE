@@ -98,7 +98,7 @@ describe('D-PROD-386 — relatório do estoque atual', () => {
     assert.ok(!r.body.includes(x.c));
   });
 
-  test('D-PROD-391 — o Saldo traz a categoria principal e a subcategoria de cada linha (cartões agrupados)', async () => {
+  test('D-PROD-394 — o Saldo traz a categoria principal e a subcategoria de cada linha (cartões agrupados)', async () => {
     const x = await cenario();
     const pai = await prisma().categoria.create({ data: { cliente_id: x.c, numero_categoria: '1', nome: 'Nutrição animal' } });
     await prisma().categoria.create({ data: { cliente_id: x.c, numero_categoria: '2', nome: 'Suplementos minerais', categoria_pai_id: pai.id } });

@@ -1,7 +1,7 @@
 /**
  * D-PROD-350 — sair da conta com registros feitos sem internet que ainda não chegaram ao sistema.
  *
- * Como o AgriWebb faz antes de tirar uma fazenda do celular: confere a fila NA HORA (não o número que a tela tinha);
+ * Antes de tirar uma fazenda do celular: confere a fila NA HORA (não o número que a tela tinha);
  * com internet, tenta enviar antes de perguntar; só então avisa quantos ficaram. Os que ficam continuam guardados no
  * celular e sobem quando qualquer pessoa da mesma conta entrar com internet (o dono da fila é a conta, não a pessoa).
  */

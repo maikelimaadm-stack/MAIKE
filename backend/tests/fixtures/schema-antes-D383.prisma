@@ -3617,7 +3617,7 @@ model AtividadePlantio {
 }
 
 /// MAIKE-ENTREGA3 — o PLANEJAMENTO de um conjunto de serviços numa ou mais áreas: nesta versão, a REFORMA DE PASTAGEM
-/// (a "safra" do Aegro, só que para um pasto). É o agrupador: as realizações da área entram nela sozinhas
+/// (uma "safra", só que para um pasto). É o agrupador: as realizações da área entram nela sozinhas
 /// (`Atividade.planejamento_id`) e o custo total, o R$/ha e o custo por tipo são calculados na LEITURA (nada de custo é
 /// gravado aqui). Criada pelo "Planejar" com 4 campos (áreas com hectares, tipo, capim que vai ficar, início previsto);
 /// o nome é sugerido ("Reforma · PASTO DA AROEIRA · 2026/27"). Concluída pelo dono (pode trocar o capim da área pelo

@@ -1,6 +1,6 @@
-# MAIKE-ESTOQUE-SALDO — cartões no desenho do "Cartão 1", por categoria e sem ações (D-PROD-391)
+# MAIKE-ESTOQUE-SALDO — cartões no desenho do "Cartão 1", por categoria e sem ações (D-PROD-394)
 
-**Data:** 2026-11-30 · **Decisão:** D-PROD-391 · **Migration:** nenhuma
+**Data:** 2026-11-30 · **Decisão:** D-PROD-394 · **Migration:** nenhuma
 
 ## Pedido
 

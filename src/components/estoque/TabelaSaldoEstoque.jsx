@@ -68,7 +68,7 @@ const categoriaDe = (item) => String(item?.categoria || SEM_CATEGORIA);
 const textoDaSegundaLinha = (item) => [item?.subcategoria, item?.local_estoque_nome].filter(Boolean).join(" · ");
 
 /**
- * D-PROD-391 — ordem dos CARTÕES: a categoria principal primeiro ("Sem categoria" por último), depois a ordenação
+ * D-PROD-394 — ordem dos CARTÕES: a categoria principal primeiro ("Sem categoria" por último), depois a ordenação
  * escolhida; assim cada categoria vira um bloco só, com o título em cima.
  * @param {any} a @param {any} b @param {string} colId @returns {number}
  */
@@ -86,7 +86,7 @@ export const compararSaldoEmCartoes = (a, b, colId) => {
 const valorDe = (linhas) => somar(linhas.map((l) => (ehCanonico(l?.valor) ? l.valor : null)), 4);
 
 /**
- * D-PROD-391 — o título de cada categoria nos cartões (com o subtotal) e, no topo, o valor em estoque. Com mais
+ * D-PROD-394 — o título de cada categoria nos cartões (com o subtotal) e, no topo, o valor em estoque. Com mais
  * páginas por carregar, os valores ficam de fora (somar só o que já veio enganaria).
  * @param {any[]} linhas @param {boolean} completo
  * @returns {(item: any, anterior: any) => import('react').ReactNode}
@@ -117,7 +117,7 @@ export const separadorDosCartoesSaldo = (linhas, completo) => {
 };
 
 /**
- * D-PROD-391 — o corpo do cartão do Saldo, no desenho do "Cartão 1" aprovado e no visual da casa: o produto com a
+ * D-PROD-394 — o corpo do cartão do Saldo, no desenho do "Cartão 1" aprovado e no visual da casa: o produto com a
  * quantidade em verde; o depósito com o valor; e o custo médio. Sem selo, sem rótulos empilhados e sem ações.
  * @param {any} item
  */

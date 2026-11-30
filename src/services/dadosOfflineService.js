@@ -262,7 +262,7 @@ const baixarJa = async ({ empresaId, aoAvancar }) => {
 export const CHAVES_DA_SINCRONIA_LEVE = Object.freeze(['lotes', 'pontos', 'pontosSuplementacao', 'linhas', 'eventosSuplementacao', 'leiturasCocho', 'tarefas']);
 
 /**
- * D-PROD-380 — a sincronização do dia a dia, como no AgriWebb: envia o que está no celular e baixa SÓ o que mudou
+ * D-PROD-380 — a sincronização do dia a dia: envia o que está no celular e baixa SÓ o que mudou
  * (as listas incrementais do mapa). Sem as telas nem os cadastros inteiros: isso é da baixa completa.
  * Não marca "baixado" (a baixa completa segue com a data dela); marca a sincronização leve.
  * @param {{ empresaId: string|null }} opcoes

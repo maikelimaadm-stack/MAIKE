@@ -36,6 +36,7 @@ Todos têm teste unitário com casos de falha reais em `scripts/tests/gates/`.
 | **sql-editor 01/02/03** *(operação única pelo painel, fora do `verify:all`)* | Supabase → SQL Editor: `scripts/ops/sql-editor/01…`, `02…` (com a impressão do 01), `03…` | 01/03 só leitura com veredito; 02 atômico e fail-closed (alvo, 25/25, 53 tabelas exatas, `cliente_id`, ordem de FK, preservadas, impressão sob trava), apaga só tenant de teste e cria `maike` administrador com senha gerada no banco (só hash). Desde a D-PROD-197 o `TipoAtividade` sai antes dos centros e da `UnidadeMedida` que ele passa a referenciar (a mesma ordem nos 4 scripts; a conferência da árvore real de FKs recusa a ordem antiga). Desde a D-PROD-200 as 3 tabelas do apontamento antigo saem dos 4 scripts e entram `AtividadeApontamento` e `Atividade`, nessa ordem, antes do `TipoAtividade` (SE-07c prova a recusa da ordem trocada). Desde a D-PROD-202 as 3 linhas do apontamento saem antes dele, na ordem `AtividadeApontamentoProdutoConsumoLote` → `AtividadeApontamentoProduto` → `AtividadeApontamentoMaquina` (SE-07d prova a recusa da ordem trocada). Desde a D-PROD-207 as 2 linhas de mão de obra e de serviço saem PRIMEIRO e, logo depois, `Funcionario` e `Servico`, antes do apontamento, da empresa, da unidade, do centro de custo e do parceiro (80 tabelas de tenant, 95 em `public`; SE-07e prova a recusa da ordem trocada). Desde a D-PROD-208 a `Funcionario` sai dos 4 scripts (da lista e do `LOCK`): 79 tabelas de tenant, 94 em `public`. Executados de verdade com `psql` em `backend/tests/sqlEditorBootstrap.test.mjs` | D-PROD-74 · D-PROD-197 · D-PROD-200 · D-PROD-202 · D-PROD-207 · D-PROD-208 | `scripts/ops/sql-editor/` |
 | **sql-editor 04** *(operação única, fora do `verify:all`)* | `scripts/ops/sql-editor/04-limpeza-preservando-maike.sql` com a impressão do 01 | Para cliente e conta `maike` já existentes: atômico e fail-closed (alvo, 25/25 + checksums das 7, 53 tabelas, RLS/grants, FKs de qualquer schema, tudo do cliente `maike`, reconferido sob trava + impressão), apaga só o teste exceto a conta, preserva id/hash/cliente e promove só `papel_tenant`. 01 sem falso positivo. Executados com `psql` em `backend/tests/sqlEditorPreservaMaike.test.mjs` | D-PROD-76 | `scripts/ops/sql-editor/` |
 | **no-secrets** | `npm run gate:no-secrets` | Nenhum segredo literal em **arquivo versionado ou não ignorado**; nenhum `.env` versionado | D-PROD-07 · D-PROD-14 | `scripts/gates/gate-no-hardcoded-secrets.mjs` |
+| **sem-referencias-externas** | `npm run gate:sem-referencias-externas` | Nenhum arquivo versionado ou não ignorado (código, testes, scripts, documentos, nome do arquivo) cita outro aplicativo, sistema ou empresa de software usado como referência de produto (R13). A lista fica só como sha256 do nome normalizado (minúsculas, sem acento, palavras juntas); confere cada palavra, cada pedaço de camelCase e cada par de palavras vizinhas. Fontes técnicas e ferramentas usadas por dentro ficam fora. Também roda no `verify:docs-fast`. Testado em `scripts/tests/gates/sem-referencias-externas.test.mjs` (nomes inventados) | D-PROD-393 | `scripts/gates/gate-sem-referencias-externas.mjs` |
 | **base44** | `npm run gate:base44` | Acoplamento com a Base44 só diminui (catraca, 10 eixos) | D-PROD-04 | `scripts/gates/gate-base44-ratchet.mjs` |
 | **modelobase1-pecuario** | `npm run gate:modelobase1-pecuario` | O contrato base de persistência e domínio: identidade, tenancy, timestamps, auditoria, numeração, anexos, exclusão, concorrência, códigos de erro, padrões proibidos e handoff da P3 | D-PROD-21 | `scripts/gates/gate-modelobase1-pecuario.mjs` |
 | **motorbase1-independence** | `npm run gate:motorbase1-independence` | Motor Base1 compartilhado (`base1/`, hooks `useCadastro*`, `lib/cadastro*`) não importa Mapa, entidades, páginas, services nem apis | D-PROD-55 | `scripts/gates/gate-motorbase1-independence.mjs` |
@@ -52,7 +53,7 @@ Contratos baratos primeiro, build por último:
 
 ```
 test:gates → governance-paths → package-sync → product-scope → api-boundary
-→ native-api → setor-native → source-closure → import-integrity → no-secrets
+→ native-api → setor-native → source-closure → import-integrity → no-secrets → sem-referencias-externas
 → base44 → modelobase1-pecuario → motorbase1-independence → tenancy → indices → deploy-migrations
 → supabase-public-grants → types → typecheck:backend → lint → test:backend → test:smoke → build
 ```
@@ -115,6 +116,7 @@ Nenhuma etapa é ignorada nem tem o exit code convertido em sucesso.
 | `P01-GOVERNANCE-DRIFT` | governance-paths |
 | `P01-SECRET-HARDCODED` | no-secrets |
 | `P01-SECRET-ENV-TRACKED` | no-secrets |
+| `R13-REFERENCIA-EXTERNA` | sem-referencias-externas |
 | `P01-BASE44-BASELINE` | base44 |
 | `P01-BASE44-CONTRACT` | base44 |
 | `P01-BASE44-REGRESSION` | base44 |

@@ -1,5 +1,5 @@
 /**
- * D-PROD-380 — a sincronização do dia a dia é LEVE (como o AgriWebb): envia o que está no celular e baixa só o que
+ * D-PROD-380 — a sincronização do dia a dia é LEVE: envia o que está no celular e baixa só o que
  * mudou (as listas do mapa que o servidor entrega por `/mudancas`), sem o mapa inteiro, os cadastros e as telas.
  *
  * SL-01 envia antes; atualiza só as chaves da leve, com `force`; marca a leve e NÃO marca a baixa completa

@@ -153,7 +153,7 @@ export const saldo = async (contexto, query = {}) => {
         ${posicao ? Prisma.sql`AND (p.nome_produto, l.nome, g.produto_id, g.local_id) > (${posicao[0]}, ${posicao[1]}, ${posicao[2]}, ${posicao[3]})` : Prisma.empty}
        ORDER BY p.nome_produto, l.nome, g.produto_id, g.local_id
        LIMIT ${limite + 1}`);
-    // D-PROD-391: a categoria principal e a subcategoria, para os cartões agrupados.
+    // D-PROD-394: a categoria principal e a subcategoria, para os cartões agrupados.
     return [c, l, await paisDasCategorias(tx, cli, /** @type {any[]} */ (l))];
   });
 

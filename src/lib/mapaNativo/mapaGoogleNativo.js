@@ -2,7 +2,7 @@
  * Mapa do Google no Mapa Geral, no app e no site (D-PROD-366, etapa 1).
  *
  * - App Android/iOS: o mapa NATIVO do Google (Maps SDK). O Google não cobra por ele e o próprio SDK guarda as imagens
- *   já vistas no aparelho: é o mapa do AgriWebb.
+ *   já vistas no aparelho.
  * - Site: o Google Maps do navegador (Maps JavaScript API), pela versão web do mesmo plugin. É cobrado por ABERTURA
  *   do mapa (arrastar e dar zoom não contam), com uma faixa grátis por mês: é o mapa do MAKGESTAO antigo. A Map Tiles
  *   API, que o MapLibre usa hoje, conta cada imagem.

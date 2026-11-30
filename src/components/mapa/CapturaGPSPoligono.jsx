@@ -751,7 +751,7 @@ export default function CapturaGPSPoligono({ tipo = "area", onSalvar, onCancelar
           </Button>
         )}
 
-        {/* D-PROD-363: gravar caminhando (como no AgriWebb) ou marcar cada canto à mão; dá para misturar. */}
+        {/* D-PROD-363: gravar caminhando ou marcar cada canto à mão; dá para misturar. */}
         {gravacao === "parada" ? (
           <div className="grid grid-cols-2 gap-2">
             <Button
