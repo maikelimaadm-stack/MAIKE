@@ -1,26 +1,26 @@
-# Referência: app de campo da Inttegra × MAIKE — Tarefas e Offline (FATIA 1, D-PROD-388)
+# App de campo de referência × MAIKE — Tarefas e Offline (FATIA 1, D-PROD-388)
 
 **Data:** 2026-11-30 · **Decisão:** [D-PROD-388](./DECISIONS.md) · **Branch:** `claude/bold-hypatia-xvovry` (ramo de teste do proprietário) · **Código de produto:** nenhum
 
 > **Como a referência foi usada.** Só o FUNCIONAMENTO (fluxos, estados, regras, o que sincroniza). Nada copiado: nem
 > código, nem textos literais, nem ícones, cores ou layout. Nenhuma chave do APK foi usada. O APK e o que foi extraído
-> dele ficaram fora do repositório. Base: Inttegra 2.0.8 (React Native/Expo SDK 55, expo-sqlite com Drizzle, Hermes);
+> dele ficaram fora do repositório. Base: o app de campo de referência, versão 2.0.8 (React Native/Expo SDK 55, expo-sqlite com Drizzle, Hermes);
 > as strings foram lidas pela tabela de strings do Hermes; o banco local pelos `CREATE TABLE` e migrations.
 
 ## 1. Resumo
 
-- **Tarefas:** a Inttegra é simples e boa no campo (abas por estado, iniciar/pausar/finalizar, comentários e anexos com
+- **Tarefas:** a referência é simples e boa no campo (abas por estado, iniciar/pausar/finalizar, comentários e anexos com
   áudio, avisos, tarefa criada pela leitura de cocho). O MAIKE tem o local no mapa, fotos offline, histórico e versão
   conferida, mas falta: pausa, reabrir, cancelar com motivo, comentários, áudio, mais de um responsável, prazo com hora,
   tempo trabalhado, avisos e tarefa que nasce sozinha. E hoje **só o administrador grava tarefa no servidor**.
 - **Offline:** o MAIKE já está ACIMA em envio seguro (operation_id, fila com "precisa de atenção", recusa por versão,
-  ordem por dependência, envio sem duplicar). A Inttegra está acima na **apresentação**: aviso do topo com a última
+  ordem por dependência, envio sem duplicar). A referência está acima na **apresentação**: aviso do topo com a última
   sincronização, selo e filtro "não sincronizado" em toda lista, etapas nomeadas no primeiro acesso, aviso do que não
   aparece sem internet, versão obrigatória e anexo para ver sem internet.
 
 ## 2. Tarefas
 
-| Ponto | Inttegra tem | MAIKE tem (hoje) | Falta no MAIKE | Fatia |
+| Ponto | Referência tem | MAIKE tem (hoje) | Falta no MAIKE | Fatia |
 |---|---|---|---|---|
 | Estados | Pendente · Em execução · Finalizado · Com impedimento (= pausada). Sem "cancelada" no app | Pendente · Em Andamento · Concluída · Cancelada (`lancamentoTarefaService.js:42`) | Pausada; vocabulário único "Em andamento" | 2 |
 | Transições | Iniciar, Pausar, Retomar, Finalizar, Voltar para execução, Excluir | Só no app (`DetalhesTarefaMapa.jsx:271-280`); o servidor aceita qualquer status num PATCH | Regras no SERVIDOR; Pausar/Retomar; Reabrir com motivo; Cancelar com motivo | 2 |
@@ -39,7 +39,7 @@
 
 ## 3. Offline e sincronização
 
-| Ponto | Inttegra tem | MAIKE tem (hoje) | Falta no MAIKE | Fatia |
+| Ponto | Referência tem | MAIKE tem (hoje) | Falta no MAIKE | Fatia |
 |---|---|---|---|---|
 | Registro local | id local, `remote_id`, `is_synced`, criado/atualizado/`deleted_at` (exclusão lógica) em toda tabela | cópias por lista no IndexedDB + fila de cadastros + motor com `operation_id` | Envelope único por registro → proposta SQLite | 6 |
 | Envio seguro | upsert sem tela de recusa; sem contagem de pendentes | motor com `operation_id`, ordem por dependência, recuo 5 s→10 min, "precisa de atenção" com Tentar/Excluir, 409 de versão | — (o MAIKE está acima) | — |
@@ -75,4 +75,4 @@
   `backend/src/modules/lancamentosTarefa/*`, `src/components/mapa/{TarefasMapaPanel,DetalhesTarefaMapa,FormularioTarefaMapa,HistoricoTarefaPanel}.jsx`,
   `src/components/tarefas/ResumoTarefasMapa.jsx`, `src/lib/offline/*`, `src/components/offline/*`, `OFFLINE-INVENTARIO.md`,
   D-PROD-295 a 386.
-- Referência: APK da Inttegra 2.0.8 (fora do repositório).
+- Referência: APK do app de campo de referência (fora do repositório).

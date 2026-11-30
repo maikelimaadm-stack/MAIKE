@@ -11464,11 +11464,11 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Testes:** `tarefasOfflineD387.test.js` (TO-01 a TO-07); `detalhesV12Tarefa` (histórico relido do servidor); `fotosEmPartesD357` (mocks).
 - **Fica para depois:** fotos presas atrás de uma edição recusada (esperam a pessoa decidir na Sincronização); histórico por tarefa no servidor (hoje os 500 mais novos do cliente).
 
-## D-PROD-388 — Tarefas e offline no padrão do app de campo da Inttegra: levantamento (FATIA 1 de 6)
+## D-PROD-388 — Tarefas e offline no padrão do app de campo de referência: levantamento (FATIA 1 de 6)
 
-**Data:** 2026-11-30 · **Origem:** o proprietário pediu tarefas no padrão do app de campo da Inttegra ("simples, mas melhor") e o offline no mesmo nível ou acima, em 6 fatias; a primeira é só o levantamento. Pediu também seguir no ramo de teste dele (o APK de teste), em vez de uma branch por fatia.
+**Data:** 2026-11-30 · **Origem:** o proprietário pediu tarefas no padrão do app de campo de referência ("simples, mas melhor") e o offline no mesmo nível ou acima, em 6 fatias; a primeira é só o levantamento. Pediu também seguir no ramo de teste dele (o APK de teste), em vez de uma branch por fatia.
 
-- **Decisão:** comparar a referência (só o funcionamento; nada copiado, APK fora do repositório) com o MAIKE e registrar as lacunas em [`REF-INTTEGRA-TAREFAS-OFFLINE.md`](./REF-INTTEGRA-TAREFAS-OFFLINE.md), com a fatia que resolve cada uma.
+- **Decisão:** comparar a referência (só o funcionamento; nada copiado, APK fora do repositório) com o MAIKE e registrar as lacunas em [`REF-APP-CAMPO-TAREFAS-OFFLINE.md`](./REF-APP-CAMPO-TAREFAS-OFFLINE.md), com a fatia que resolve cada uma.
 - **Achados que mudam o plano:**
   - hoje só quem tem acesso total grava tarefa no servidor (`GUARDAS.tarefa = porAcessoTotal`): a Fatia 2 cria a permissão do responsável (age na própria tarefa) e a de quem gerencia;
   - o servidor não confere as mudanças de estado (qualquer PATCH muda o status): a Fatia 2 traz comandos com a regra no servidor, `operation_id` e versão;
