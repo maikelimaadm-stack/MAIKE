@@ -6,7 +6,7 @@
 
 O proprietário pediu um relatório de estoque, "apenas de estoque atual". Pediu também que o cabeçalho seguisse o do
 repositório MAKGESTÃO, com o nome da empresa, o logo e a organização, e que o modelo se inspirasse nos relatórios do
-Aegro.
+app de referência.
 
 O modelo foi fechado em três rodadas de prévia. Depois da última, ele respondeu "perfeito [...] pode construir no
 sistema".
@@ -17,7 +17,7 @@ sistema".
 |---|---|
 | MAIKE: `FichaProduto.jsx` e o visual Base1 | o cabeçalho impresso (logo, nome, endereço), a fonte e os tokens de cor |
 | MAKGESTÃO: `RelatorioBase.jsx`, `RelatoriosEstoque.jsx` | o logo à esquerda com o nome e o local, o título com o resumo e o rodapé "Impresso em"; colunas de saldo com custo médio e valor |
-| Aegro, Gerente Rural (páginas públicas) | o relatório de saldos com PDF e Excel e o agrupamento por categoria com subtotal e custo médio; os outros (mínimo, contagem cega, lotes) ficaram como modelos para depois |
+| Dois apps de gestão rural (páginas públicas) | o relatório de saldos com PDF e Excel e o agrupamento por categoria com subtotal e custo médio; os outros (mínimo, contagem cega, lotes) ficaram como modelos para depois |
 
 ## 3. O que mudou
 

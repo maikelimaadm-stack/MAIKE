@@ -1,5 +1,5 @@
 /**
- * D-PROD-362 — cadastrar no mapa como no AgriWebb, etapa 2:
+ * D-PROD-362 — cadastrar no mapa, etapa 2:
  *  - mira fixa no centro: o mapa anda por baixo e "Marcar aqui" põe o ponto/vértice (ou leva o vértice escolhido);
  *  - seguir minha posição: o mapa acompanha o GPS; arrastar com o dedo para de seguir;
  *  - a seta do ponto azul mostra para onde o celular aponta (bússola; andando, o rumo do GPS).

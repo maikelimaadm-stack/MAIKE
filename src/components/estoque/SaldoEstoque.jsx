@@ -1,10 +1,12 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { B1MenuAcoesDaLinha } from "@/components/cadastro/base1/B1AcoesDaLinha";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { FiltrosDaTelaContext } from "@/components/cadastro/base1/FiltrosRapidos";
 import AbasEstoque from "@/components/estoque/AbasEstoque";
+import ImpressaoEstoqueAtual from "@/components/estoque/ImpressaoEstoqueAtual";
 import JanelaLotesSaldo from "@/components/estoque/JanelaLotesSaldo";
 import TabelaSaldoEstoque, {
   SALDO_ESTOQUE_CAMPOS_CARD,
@@ -14,7 +16,7 @@ import TabelaSaldoEstoque, {
   valorDoCampoSaldo,
 } from "@/components/estoque/TabelaSaldoEstoque";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
-import { listarDepositosDoFiltro, listarSaldoEstoque } from "@/services/estoqueConsultaService";
+import { listarDepositosDoFiltro, listarSaldoEstoque, obterRelatorioEstoqueAtual } from "@/services/estoqueConsultaService";
 
 const OPCOES_SALDO = [
   { value: "COM", label: "Com saldo" },
@@ -29,7 +31,9 @@ const NO_OP = () => {};
 /**
  * Aba Saldo (D-PROD-255): produto × depósito, derivado das camadas disponíveis. Lista Base1 keyset, filtros na faixa
  * (depósito; com saldo) e busca no servidor. Clicar numa linha abre os Movimentos daquele produto e depósito.
- * @param {{ empresaId: string|null, aba: 'saldo'|'movimentos'|'relatorio', onAba: (a: 'saldo'|'movimentos'|'relatorio') => void,
+ * D-PROD-388: o "Imprimir" (Mais opções) imprime a folha "Estoque atual" COM OS FILTROS DA TABELA (depósito, saldo e a
+ * busca aplicada): por categoria principal, com a subcategoria, o resumo por categoria e o total.
+ * @param {{ empresaId: string|null, aba: 'saldo'|'movimentos', onAba: (a: 'saldo'|'movimentos') => void,
  *   onAbrirMovimentos: (alvo: { produto: { id: string, nome: string }, deposito: { id: string, nome: string } }) => void }} props
  */
 export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos }) {
@@ -106,6 +110,23 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
     [depositos, depositoId, saldoFiltro],
   );
 
+  // D-PROD-388: a folha a imprimir (montada só enquanto a impressão está aberta).
+  const [impressao, setImpressao] = useState(/** @type {any} */ (null));
+  const [gerando, setGerando] = useState(false);
+  const busca = controller.chrome.appliedSearch;
+  const imprimir = async () => {
+    if (gerando || !empresaId) return;
+    setGerando(true);
+    try {
+      setImpressao(await obterRelatorioEstoqueAtual(empresaId, { q: busca, localId: depositoId || null, somenteComSaldo: saldoFiltro !== "TODOS" }));
+    } catch (erro) {
+      toast.error(getApiErrorMessage(erro, "Não foi possível gerar o relatório para imprimir. Verifique sua conexão e tente novamente."));
+    } finally {
+      setGerando(false);
+    }
+  };
+  const fimDaImpressao = useCallback(() => setImpressao(null), []);
+
   const listErrorMessage = useMemo(
     () => getApiErrorMessage(controller.listaQueryError, "Não foi possível carregar o saldo do estoque. Verifique sua conexão e tente novamente."),
     [controller.listaQueryError],
@@ -120,6 +141,7 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
         controller={{ ...controller, saving: false }}
         listErrorMessage={listErrorMessage}
         listBanner={<AbasEstoque aba={aba} onChange={onAba} />}
+        onPrint={() => void imprimir()}
         showCreate={false}
         showEdit={false}
         showDuplicate={false}
@@ -133,6 +155,7 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
             onOpen={abrir}
             renderAcoesDaLinha={renderAcoesDaLinha}
             isLoading={controller.isLoading}
+            temMais={Boolean(controller.chromeFooter?.hasMore)}
             showConfigColunas={controller.showConfigColunas}
             setShowConfigColunas={controller.setShowConfigColunas}
             matchesSearch={controller.matchesSearch}
@@ -147,6 +170,7 @@ export default function SaldoEstoque({ empresaId, aba, onAba, onAbrirMovimentos 
         }
       />
       <JanelaLotesSaldo empresaId={empresaId} alvo={lotesDe} onFechar={() => setLotesDe(null)} />
+      {impressao ? <ImpressaoEstoqueAtual relatorio={impressao} onFim={fimDaImpressao} /> : null}
     </FiltrosDaTelaContext.Provider>
   );
 }

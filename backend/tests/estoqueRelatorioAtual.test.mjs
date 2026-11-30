@@ -67,34 +67,70 @@ const cenario = async () => {
   await camada(c, e.id, li, galpao, '50', '41.2000');
   await camada(c, e.id, zerado, galpao, '0', '2.0000', 'Esgotado');
   const { corpo } = await autenticarNoApp(app, adm.credenciais);
-  return { c, e, diesel, ureia, sal, li, zerado, token: corpo.token, adm };
+  return { c, e, diesel, ureia, sal, li, zerado, tanque, galpao, token: corpo.token, adm };
 };
 
 describe('D-PROD-386 — relatório do estoque atual', () => {
-  test('por categoria (alfabética, "Sem categoria" por último), soma os depósitos, ignora estornado e saldo zero; subtotais, total e cabeçalho', async () => {
+  test('por categoria PRINCIPAL (o pai do cadastro) com a subcategoria na linha; soma os depósitos; ignora estornado e saldo zero; subtotais, total e cabeçalho', async () => {
     const x = await cenario();
+    // "Suplementos minerais" é filha de "Nutrição animal"; "Combustíveis" não tem pai.
+    const pai = await prisma().categoria.create({ data: { cliente_id: x.c, numero_categoria: '1', nome: 'Nutrição animal' } });
+    await prisma().categoria.create({ data: { cliente_id: x.c, numero_categoria: '2', nome: 'Suplementos minerais', categoria_pai_id: pai.id } });
+    await prisma().categoria.create({ data: { cliente_id: x.c, numero_categoria: '3', nome: 'Combustíveis' } });
     const r = await get(`${URL_RELATORIO}${qs({ empresa_id: x.e.id })}`, x.token);
     assert.equal(r.statusCode, 200, r.body);
     const corpo = r.json();
     assert.deepEqual(corpo.empresa, { nome: 'ZIGOMAR', apelido: 'FAZENDA KAIMAN I', endereco: 'GLEBA RICARDO FRANCO SN - ZONA RURAL', cidade: 'Cuiabá', estado: 'MT', logotipo_url: 'data:image/png;base64,AAAA' });
     assert.ok(!Number.isNaN(Date.parse(corpo.gerado_em)));
-    assert.deepEqual(corpo.categorias.map((g) => g.categoria), ['Combustíveis', 'Suplementos minerais', 'Sem categoria']);
+    assert.deepEqual(corpo.filtros, { deposito: null, busca: null, somente_com_saldo: true });
+    assert.deepEqual(corpo.categorias.map((g) => g.categoria), ['Combustíveis', 'Nutrição animal', 'Sem categoria']);
 
-    const [comb, sup, sem] = corpo.categorias;
-    // Diesel: 100 × 5 + 50 × 6 = 800 em 150 L (dois depósitos somados); custo médio 5,3333.
-    assert.deepEqual(comb.itens, [{ produto_id: x.diesel.id, codigo: x.diesel.numero_produto, nome: 'Diesel S10', unidade: 'L', saldo: '150.0000', custo_medio: '5.3333', valor: '800.0000' }]);
-    assert.equal(comb.produtos, 1);
+    const [comb, nut, sem] = corpo.categorias;
+    // Diesel: 100 × 5 + 50 × 6 = 800 em 150 L (dois depósitos somados); custo médio 5,3333; sem pai → sem subcategoria.
+    assert.deepEqual(comb.itens, [{ produto_id: x.diesel.id, subcategoria: null, codigo: x.diesel.numero_produto, nome: 'Diesel S10', unidade: 'L', saldo: '150.0000', custo_medio: '5.3333', valor: '800.0000' }]);
     assert.equal(comb.valor, '800.0000');
-    // Sal (SACO legado guarda kg) e Ureia, por nome; a camada estornada do sal não conta.
-    assert.deepEqual(sup.itens.map((i) => [i.nome, i.unidade, i.saldo, i.valor]), [['Sal mineral', 'KG', '10.5000', '420.0000'], ['Ureia', 'KG', '200.0000', '600.0000']]);
-    assert.equal(sup.valor, '1020.0000');
-    // Produto sem categoria vai para "Sem categoria", na unidade do cadastro (LT).
-    assert.deepEqual(sem.itens.map((i) => [i.nome, i.unidade, i.saldo, i.custo_medio, i.valor]), [['LI 700', 'LT', '50.0000', '41.2000', '2060.0000']]);
-    // A vacina sem saldo não entra.
+    // Sal (SACO legado guarda kg) e Ureia na principal, com a subcategoria; a camada estornada não conta.
+    assert.deepEqual(nut.itens.map((i) => [i.subcategoria, i.nome, i.unidade, i.saldo, i.valor]), [['Suplementos minerais', 'Sal mineral', 'KG', '10.5000', '420.0000'], ['Suplementos minerais', 'Ureia', 'KG', '200.0000', '600.0000']]);
+    assert.equal(nut.valor, '1020.0000');
+    assert.deepEqual(sem.itens.map((i) => [i.subcategoria, i.nome, i.unidade, i.custo_medio, i.valor]), [[null, 'LI 700', 'LT', '41.2000', '2060.0000']]);
     assert.ok(!corpo.categorias.some((g) => g.itens.some((i) => i.produto_id === x.zerado.id)));
     assert.deepEqual(corpo.total, { categorias: 3, produtos: 4, valor: '3880.0000' });
-    // Nada do tenant vaza no corpo.
     assert.ok(!r.body.includes(x.c));
+  });
+
+  test('D-PROD-394 — o Saldo traz a categoria principal e a subcategoria de cada linha (cartões agrupados)', async () => {
+    const x = await cenario();
+    const pai = await prisma().categoria.create({ data: { cliente_id: x.c, numero_categoria: '1', nome: 'Nutrição animal' } });
+    await prisma().categoria.create({ data: { cliente_id: x.c, numero_categoria: '2', nome: 'Suplementos minerais', categoria_pai_id: pai.id } });
+    const r = await get(`/estoque/saldo${qs({ empresa_id: x.e.id })}`, x.token);
+    assert.equal(r.statusCode, 200, r.body);
+    assert.deepEqual(r.json().items.map((i) => [i.produto_nome, i.categoria, i.subcategoria]), [
+      ['Diesel S10', 'Combustíveis', null],
+      ['Diesel S10', 'Combustíveis', null],
+      ['LI 700', 'Sem categoria', null],
+      ['Sal mineral', 'Nutrição animal', 'Suplementos minerais'],
+      ['Ureia', 'Nutrição animal', 'Suplementos minerais'],
+    ]);
+  });
+
+  test('D-PROD-388 — filtros da aba Saldo: depósito, busca e "com e sem saldo"', async () => {
+    const x = await cenario();
+    const rel = async (extra) => (await get(`${URL_RELATORIO}${qs({ empresa_id: x.e.id, ...extra })}`, x.token)).json();
+    // Só o tanque: o diesel de lá (100 L × 5).
+    const tanque = await rel({ local_estoque_id: x.tanque.id });
+    assert.deepEqual(tanque.categorias.flatMap((g) => g.itens.map((i) => [i.nome, i.saldo, i.valor])), [['Diesel S10', '100.0000', '500.0000']]);
+    assert.equal(tanque.filtros.deposito, 'Tanque diesel sede');
+    assert.equal(tanque.total.valor, '500.0000');
+    // Busca por nome do produto e por nome do depósito.
+    assert.deepEqual((await rel({ q: 'ureia' })).categorias.flatMap((g) => g.itens.map((i) => i.nome)), ['Ureia']);
+    assert.equal((await rel({ q: 'ureia' })).filtros.busca, 'ureia');
+    assert.deepEqual((await rel({ q: 'tanque' })).categorias.flatMap((g) => g.itens.map((i) => i.nome)), ['Diesel S10']);
+    // Com e sem saldo: a vacina zerada entra, sem custo médio.
+    const todos = await rel({ somente_com_saldo: 'false' });
+    const vacina = todos.categorias.flatMap((g) => g.itens).find((i) => i.produto_id === x.zerado.id);
+    assert.deepEqual([vacina.saldo, vacina.custo_medio, vacina.valor], ['0.0000', null, '0.0000']);
+    assert.equal(todos.filtros.somente_com_saldo, false);
+    assert.equal(todos.total.produtos, 5);
   });
 
   test('fazenda sem estoque: categorias vazias e total zero', async () => {
@@ -113,7 +149,7 @@ describe('D-PROD-386 — relatório do estoque atual', () => {
     const b = await cenario();
     assert.equal((await get(`${URL_RELATORIO}${qs({ empresa_id: b.e.id })}`, a.token)).statusCode, 404);
     assert.equal((await get(`${URL_RELATORIO}${qs({ empresa_id: a.e.id, cliente_id: a.c })}`, a.token)).statusCode, 400);
-    assert.equal((await get(`${URL_RELATORIO}${qs({ empresa_id: a.e.id, local_estoque_id: 'x' })}`, a.token)).statusCode, 400);
+    assert.equal((await get(`${URL_RELATORIO}${qs({ empresa_id: a.e.id, produto_id: 'x' })}`, a.token)).statusCode, 400);
     assert.equal((await get(URL_RELATORIO, a.token)).statusCode, 400);
     assert.equal((await get(`${URL_RELATORIO}${qs({ empresa_id: a.e.id })}`)).statusCode, 401);
   });

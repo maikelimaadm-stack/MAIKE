@@ -259,10 +259,12 @@ const baixarJa = async ({ empresaId, aoAvancar }) => {
  * leituras de cocho, tarefas). Os lotes do mapa vêm das posições do rebanho (uma leitura por fazenda). O resto do
  * mapa, os cadastros e as telas ficam para a baixa completa (rara) e para a própria tela, quando abre.
  */
-export const CHAVES_DA_SINCRONIA_LEVE = Object.freeze(['lotes', 'pontos', 'pontosSuplementacao', 'linhas', 'eventosSuplementacao', 'leiturasCocho', 'tarefas']);
+// D-PROD-387: o histórico das tarefas também (antes só a baixa completa o trazia: o evento feito no escritório não
+// aparecia no celular até a baixa completa seguinte).
+export const CHAVES_DA_SINCRONIA_LEVE = Object.freeze(['lotes', 'pontos', 'pontosSuplementacao', 'linhas', 'eventosSuplementacao', 'leiturasCocho', 'tarefas', 'historicoTarefa']);
 
 /**
- * D-PROD-380 — a sincronização do dia a dia, como no AgriWebb: envia o que está no celular e baixa SÓ o que mudou
+ * D-PROD-380 — a sincronização do dia a dia: envia o que está no celular e baixa SÓ o que mudou
  * (as listas incrementais do mapa). Sem as telas nem os cadastros inteiros: isso é da baixa completa.
  * Não marca "baixado" (a baixa completa segue com a data dela); marca a sincronização leve.
  * @param {{ empresaId: string|null }} opcoes

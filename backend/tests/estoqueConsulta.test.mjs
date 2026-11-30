@@ -515,3 +515,22 @@ describe('D-PROD-255 — permissão da tela sup-estoque e superfície fechada', 
     }
   });
 });
+
+describe('D-PROD-390 — Movimentos mostram o produto pelo cadastro de hoje', () => {
+  test('mudar nome, código e categoria no cadastro muda a lista, a busca e o detalhe; quantidade e unidade ficam as do lançamento', async () => {
+    const x = await cenario();
+    const m = await movimento(x.c, x.e.id, x.ureia, { produto_nome: 'Ureia', produto_categoria: 'ANTIGA', produto_codigo: 'U-OLD', local_estoque_destino: x.galpao.id, local_destino: 'Galpão insumos' });
+    await prisma().produto.update({ where: { id: x.ureia.id }, data: { nome_produto: 'Ureia pecuária', categoria: 'SUPLEMENTOS', codigo_interno: 'U-NEW' } });
+    const lista = (await get(`/estoque/movimentos${qs({ empresa_id: x.e.id })}`, x.token)).json();
+    const linha = lista.items.find((i) => i.id === m.id);
+    assert.deepEqual([linha.produto_nome, linha.produto_codigo, linha.produto_categoria], ['Ureia pecuária', 'U-NEW', 'SUPLEMENTOS']);
+    assert.deepEqual([linha.quantidade, linha.unidade], ['10.0000', 'KG']);
+    // A busca acha pelo nome novo (e ainda pelo antigo, gravado no movimento).
+    assert.equal((await get(`/estoque/movimentos${qs({ empresa_id: x.e.id, q: 'pecuária' })}`, x.token)).json().total, 1);
+    const det = (await get(`/estoque/movimentos/${m.id}${qs({ empresa_id: x.e.id })}`, x.token)).json();
+    assert.deepEqual([det.produto_nome, det.produto_codigo, det.produto_categoria], ['Ureia pecuária', 'U-NEW', 'SUPLEMENTOS']);
+    // O que está gravado no movimento não muda.
+    const gravado = await prisma().movimentacaoEstoque.findUnique({ where: { id: m.id } });
+    assert.deepEqual([gravado.produto_nome, gravado.produto_categoria], ['Ureia', 'ANTIGA']);
+  });
+});

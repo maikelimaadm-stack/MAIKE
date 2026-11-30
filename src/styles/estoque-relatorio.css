@@ -1,66 +1,46 @@
-/* D-PROD-386 — relatório "Estoque atual". A folha é sempre clara (é papel), no desenho aprovado pelo proprietário:
-   cabeçalho com o logo e a fazenda, categorias como seções com subtotal, total geral no mesmo estilo, sem cores. */
-.er-tela{height:100%;overflow-y:auto;background:#fff}
-.er-barra{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px max(3vw,12px) 0;max-width:960px;margin:0 auto}
-.er-btn{font-weight:600;font-size:14px;font-family:inherit;border:1px solid var(--mg-table-line,#deddd8);background:#fff;color:#373733;border-radius:999px;padding:8px 16px;min-height:40px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.er-btn:hover{background:#f6f6f2}
-.er-btn--verde{background:var(--mg-accent,#40de63);border-color:var(--mg-accent,#40de63);color:#0b2a12}
-.er-btn--verde:hover{background:var(--mg-accent-hover,#36c956)}
-.er-btn:disabled{opacity:.5;cursor:default}
-.er-area{max-width:960px;margin:0 auto;padding:12px max(3vw,12px) 32px}
-.er-aviso{background:#fff;border:1px solid #ecebe6;border-radius:12px;padding:16px;color:#73726c;font-size:14px}
-
-.er-folha{--k:#22231f;--k2:#6b6c66;--k3:#9c9d96;--hl:#ecece6;--hl2:#f6f6f2;background:#fff;color:var(--k);padding:clamp(4px,2vw,24px) 0;font-size:13.5px;line-height:1.45}
+/* D-PROD-386/388 — folha "Estoque atual" (impressa pelo "Imprimir" da aba Saldo). Desenho aprovado pelo proprietário:
+   delicado (letras pequenas, pesos leves, linhas finas e claras), sem fundo e sem cores. Só existe no papel. */
+.er-print-root{display:none}
+.er-folha{--k:#22231f;--k2:#6b6c66;--k3:#a9aaa3;--l1:#f1f1ec;--l2:#e4e4de;--l3:#c9c9c3;background:#fff;color:var(--k);font-family:"DM Sans",ui-sans-serif,system-ui,sans-serif;font-size:12px;line-height:1.5}
 .er-folha *{box-sizing:border-box;min-width:0}
-.er-topo{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding-bottom:10px;border-bottom:2px solid var(--k);margin-bottom:6px}
-.er-logo{width:96px;height:72px;display:flex;align-items:center;justify-content:flex-start}
-.er-logo img{max-width:96px;max-height:72px;object-fit:contain}
-.er-empresa{text-align:center;line-height:1.45}
-.er-empresa b{display:block;font-size:18px;font-weight:800;letter-spacing:.01em;overflow-wrap:anywhere}
-.er-empresa span{display:block;font-size:13px;color:#3d3e39;overflow-wrap:anywhere}
-.er-emissao{font-size:12px;color:var(--k2);line-height:1.5;text-align:right;white-space:nowrap}
+.er-topo{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding-bottom:10px;border-bottom:1px solid #d6d6d0}
+.er-logo{width:84px;height:52px;display:flex;align-items:center}
+.er-logo img{max-width:64px;max-height:48px;object-fit:contain}
+.er-empresa{text-align:center}
+.er-empresa b{display:block;font-size:14px;font-weight:700;letter-spacing:.01em;overflow-wrap:anywhere}
+.er-empresa span{display:block;font-size:11px;color:#5c5d57;overflow-wrap:anywhere}
+.er-emissao{font-size:11px;color:var(--k2);text-align:right;white-space:nowrap}
 .er-emissao b{color:var(--k);font-weight:600}
-.er-folha .er-titulo{grid-column:1/-1;margin:2px 0 0;font-size:16px;line-height:1.2;font-weight:800;letter-spacing:0}
-.er-sec{margin-top:20px;break-inside:avoid}
-.er-sech{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;padding-bottom:6px;border-bottom:2px solid var(--k)}
-.er-sech h3{margin:0;font-size:16px;font-weight:800}
-.er-sech small,.er-total small{font-weight:500;color:var(--k2);font-size:12.5px;margin-left:8px}
-.er-sech .er-sub{font-size:14px;font-weight:700;white-space:nowrap}
-.er-folha table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13.5px}
-.er-folha th{font-size:11.5px;font-weight:600;color:var(--k2);text-align:left;padding:8px 6px 6px;border-bottom:1px solid var(--hl)}
-.er-folha td{padding:9px 6px;border-bottom:1px solid var(--hl);vertical-align:top}
-.er-folha tbody tr:last-child td{border-bottom:none}
-.er-n{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
-.er-folha th.er-n{white-space:normal;line-height:1.2}
+.er-folha .er-titulo{grid-column:1/-1;margin:2px 0 0;font-size:13px;line-height:1.2;font-weight:700}
+.er-filtros{grid-column:1/-1;margin:0;font-size:11px;color:var(--k2)}
+.er-sec{margin-top:16px;break-inside:avoid}
+.er-sech{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;padding-bottom:5px;border-bottom:1px solid var(--l3)}
+.er-sech h3{margin:0;font-size:13px;font-weight:700}
+.er-sech small,.er-total small{font-weight:400;color:var(--k2);font-size:11px;margin-left:8px}
+.er-sech .er-sub{font-size:12.5px;font-weight:600;white-space:nowrap}
+.er-folha table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px}
+.er-folha th{font-size:10.5px;font-weight:500;color:#8a8b85;text-align:left;padding:6px;border-bottom:1px solid var(--l2);line-height:1.2}
+.er-folha td{padding:6px;border-bottom:1px solid var(--l1);vertical-align:top;overflow-wrap:anywhere}
+.er-n{text-align:right!important;font-variant-numeric:tabular-nums}
+.er-folha td.er-n{white-space:nowrap}
 .er-c{text-align:center!important}
-.er-cod{color:var(--k3);font-variant-numeric:tabular-nums}
-.er-pn{font-weight:600;overflow-wrap:anywhere}
-.er-w-cod{width:9%}.er-w-pro{width:39%}.er-w-un{width:8%}.er-w-sal{width:14%}.er-w-cus{width:14%}.er-w-val{width:16%}
-.er-total{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-top:26px;padding-top:10px;border-top:2px solid var(--k)}
-.er-total span{font-size:16px;font-weight:800}
-.er-total b{font-size:18px;font-weight:800;white-space:nowrap}
-.er-vazio{color:var(--k2);margin:20px 0 0}
-.er-rod{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:26px;padding-top:10px;border-top:1px solid var(--hl);font-size:11.5px;color:var(--k3)}
-@media (max-width:640px){
-  .er-folha table{font-size:12px}
-  .er-folha th,.er-folha td{padding:7px 3px}
-  .er-folha th{font-size:10.5px}
-  .er-w-pro{width:33%}.er-w-un{width:9%}.er-w-sal{width:15%}.er-w-cus{width:15%}.er-w-val{width:19%}
-  .er-topo{grid-template-columns:64px minmax(0,1fr)}
-  .er-logo{width:64px;height:52px}
-  .er-logo img{max-width:64px;max-height:52px}
-  .er-empresa{text-align:left}
-  .er-empresa b{font-size:16px}
-  .er-emissao{grid-column:1/-1;text-align:left}
-}
-@media (max-width:400px){.er-folha table{font-size:11px}.er-folha th{font-size:10px}}
+.er-cod{color:var(--k3)}
+.er-m{color:var(--k2)}
+.er-w-sub{width:22%}.er-w-cod{width:7%}.er-w-pro{width:29%}.er-w-un{width:7%}.er-w-sal{width:10%}.er-w-cus{width:12%}.er-w-val{width:13%}
+.er-res{margin-top:22px;break-inside:avoid}
+.er-res h4{margin:0 0 2px;font-size:12.5px;font-weight:700}
+.er-total{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-top:18px;padding-top:9px;border-top:1px solid #9c9d96}
+.er-total span{font-size:13px;font-weight:700}
+.er-total b{font-size:15px;font-weight:700;white-space:nowrap}
+.er-vazio{color:var(--k2);margin:18px 0 0}
+.er-rod{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:22px;padding-top:8px;border-top:1px solid var(--l1);font-size:10.5px;color:#9c9d96}
 
-/* Impressão e "Salvar como PDF": só a folha, sem sombra, em A4 retrato. */
+/* Impressão e "Salvar como PDF": só a folha, em A4 retrato. */
 @media print{
   @page{size:A4 portrait;margin:12mm 10mm 14mm}
-  body *{visibility:hidden!important}
-  #relatorio-estoque-folha,#relatorio-estoque-folha *{visibility:visible!important}
-  #relatorio-estoque-folha{position:absolute;left:0;top:0;width:100%;padding:0}
+  body.er-imprimindo > *:not(.er-print-root){display:none!important}
+  .er-print-root{display:block}
+  html.er-imprimindo,body.er-imprimindo{background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important}
   .er-folha thead{display:table-header-group}
   .er-folha tr{break-inside:avoid}
 }

@@ -102,5 +102,17 @@ export const listarLotesDisponiveis = async (empresaId, produtoId, localId) => {
   return listLotesDisponiveis({ empresa_id: empresaId, produto_id: produtoId, local_estoque_id: localId });
 };
 
-/** D-PROD-386: relatório do estoque atual da fazenda (sem fazenda real selecionada, nada é lido). @param {string|null} empresaId */
-export const obterRelatorioEstoqueAtual = async (empresaId) => (empresaId ? getRelatorioEstoqueAtual(empresaId) : null);
+/**
+ * D-PROD-386/388: relatório do estoque atual da fazenda, com os filtros da aba Saldo (sem fazenda real, nada é lido).
+ * @param {string|null} empresaId
+ * @param {{ q?: string|null, localId?: string|null, somenteComSaldo?: boolean }} [opts]
+ */
+export const obterRelatorioEstoqueAtual = async (empresaId, opts = {}) =>
+  empresaId
+    ? getRelatorioEstoqueAtual({
+        empresa_id: empresaId,
+        local_estoque_id: textoOuIndefinido(opts.localId),
+        q: textoOuIndefinido(opts.q),
+        somente_com_saldo: opts.somenteComSaldo === false ? 'false' : undefined,
+      })
+    : null;

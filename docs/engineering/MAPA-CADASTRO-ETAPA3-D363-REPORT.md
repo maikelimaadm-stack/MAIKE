@@ -1,10 +1,10 @@
-# Relatório: cadastrar no mapa como no AgriWebb, etapa 3 (D-PROD-363)
+# Relatório: cadastrar no mapa, etapa 3 (D-PROD-363)
 
 **Data:** 2026-11-27 · **Branch:** `claude/nifty-feynman-rh0kdn` · **Decisão:** [D-PROD-363](./DECISIONS.md)
 
 ## Pedido
 
-O proprietário pediu cadastrar pastos e linhas no mapa como no AgriWebb, também sem internet. No AgriWebb, a pessoa anda pela divisa e o app grava o contorno sozinho. Aqui, a captura por GPS só marcava um ponto a cada toque em "Marcar ponto N".
+O proprietário pediu cadastrar pastos e linhas no mapa, também sem internet. No app de referência, a pessoa anda pela divisa e o app grava o contorno sozinho. Aqui, a captura por GPS só marcava um ponto a cada toque em "Marcar ponto N".
 
 ## O que mudou
 

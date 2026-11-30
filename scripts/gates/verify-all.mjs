@@ -51,6 +51,8 @@ const ETAPAS = [
   // D-PROD-70: MAIKE Admin e SPA dos clientes sem ponte de código, API ou credencial.
   ['admin-isolation', npm('gate:admin-isolation')],
   ['no-secrets', npm('gate:no-secrets')],
+  // R13 (D-PROD-393): nenhum nome de outro aplicativo ou empresa de software.
+  ['sem-referencias-externas', npm('gate:sem-referencias-externas')],
   ['base44', npm('gate:base44')],
   ['modelobase1-pecuario', npm('gate:modelobase1-pecuario')],
   ['motorbase1-independence', npm('gate:motorbase1-independence')],

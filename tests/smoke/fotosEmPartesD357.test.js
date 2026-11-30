@@ -40,8 +40,9 @@ vi.mock('@/services/tarefasMapaService', () => ({
 vi.mock('@/lib/offline/offlineEntityRuntime', () => ({
   idsComCriacaoPendenteNaFilaDeEntidades: async () => new Set(),
   idsComPendenciaNaFilaDeEntidades: async () => new Set(),
+  listarItensDaFilaDeEntidades: async () => [],
 }));
-vi.mock('@/lib/offline/sincronizacao/gatilhosDeSincronizacao', () => ({ registrarPassadaExtra: () => undefined }));
+vi.mock('@/lib/offline/sincronizacao/gatilhosDeSincronizacao', () => ({ registrarPassadaExtra: () => undefined, registrarEsperaExtra: () => undefined }));
 
 beforeEach(() => {
   apagadas.length = 0;

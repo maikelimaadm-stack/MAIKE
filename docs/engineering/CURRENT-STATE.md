@@ -1,6 +1,6 @@
 # Estado Atual
 
-**Atualizado em:** 2026-11-30 (missões ativas D-PROD-386 (estoque: relatório "Estoque atual" por categoria), D-PROD-385 (editor no próprio Mapa Geral, app e site; régua; botões; APK 1.0.10), D-PROD-384 (mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto), D-PROD-383 (atividades removidas para recomeçar do zero), D-PROD-382 (estoque: Editar, Duplicar e Excluir no ⚡ da linha), D-PROD-381 (canal de teste do app), D-PROD-380 (sincronização como no AgriWebb: leve e por baixo), D-PROD-379 (nomes com contorno; no app, tamanho fixo e somem quando não cabem), D-PROD-378 (camada nativa desligada, volta aos marcadores do mapa), D-PROD-376 (mapa do Google no app: camada nativa do Android, APK 1.0.9), D-PROD-375 (mapa do Google, etapa 4: linhas, localização e "Localizar"), D-PROD-374 (mapa do Google: nomes dos pastos e ícones nativos no app, APK 1.0.8), D-PROD-373 (mapa do Google no app: ícones andam com o mapa, APK 1.0.7), D-PROD-371 (estoque na unidade do cadastro, UE-1), D-PROD-372 (mapa do Google no app: marcadores), D-PROD-370 (cadastro de ponto simples), D-PROD-369 (mapa do Google, etapa 2: marcadores no site), D-PROD-368 (cadastro de produto, conversão de unidades), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
+**Atualizado em:** 2026-11-30 (missões ativas D-PROD-392 (tarefas no servidor, fatia 2 de 6), D-PROD-391 (tarefas e offline no padrão do app de campo de referência: levantamento, fatia 1 de 6), D-PROD-393 (sem referências externas: regra R13 e gate), D-PROD-389 (rebanho por pasto × categoria com origem: etapa 1, plano), D-PROD-388 (estoque: impressão pelo Saldo), D-PROD-387 (tarefas sem internet: ponto, fotos, histórico e fila), D-PROD-386 (estoque: relatório "Estoque atual" por categoria), D-PROD-385 (editor no próprio Mapa Geral, app e site; régua; botões; APK 1.0.10), D-PROD-384 (mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto), D-PROD-383 (atividades removidas para recomeçar do zero), D-PROD-382 (estoque: Editar, Duplicar e Excluir no ⚡ da linha), D-PROD-381 (canal de teste do app), D-PROD-380 (sincronização: leve e por baixo), D-PROD-379 (nomes com contorno; no app, tamanho fixo e somem quando não cabem), D-PROD-378 (camada nativa desligada, volta aos marcadores do mapa), D-PROD-376 (mapa do Google no app: camada nativa do Android, APK 1.0.9), D-PROD-375 (mapa do Google, etapa 4: linhas, localização e "Localizar"), D-PROD-374 (mapa do Google: nomes dos pastos e ícones nativos no app, APK 1.0.8), D-PROD-373 (mapa do Google no app: ícones andam com o mapa, APK 1.0.7), D-PROD-371 (estoque na unidade do cadastro, UE-1), D-PROD-372 (mapa do Google no app: marcadores), D-PROD-370 (cadastro de ponto simples), D-PROD-369 (mapa do Google, etapa 2: marcadores no site), D-PROD-368 (cadastro de produto, conversão de unidades), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
 dados e SDK Base44 fora do runtime; Supabase `_prisma_migrations` **14/14** e **38**
 tabelas de app alinhadas ao Prisma — ver
 [`GAP-AUDIT-POS-BASE44-2026-10-27.md`](./GAP-AUDIT-POS-BASE44-2026-10-27.md) e
@@ -8,6 +8,67 @@ tabelas de app alinhadas ao Prisma — ver
 rollout pausado **D-PROD-41**)
 
 ---
+
+## Missão ativa (2026-11-30) — MAIKE-TAREFAS-APP-CAMPO: tarefas e offline no padrão do app de campo (D-PROD-391, fatia 1 de 6)
+
+| Item | Estado |
+|---|---|
+| Fatia 1 | levantamento: [`REF-APP-CAMPO-TAREFAS-OFFLINE.md`](./REF-APP-CAMPO-TAREFAS-OFFLINE.md) |
+| Fatia 2 | servidor das tarefas (D-PROD-392): ações, pausa, responsáveis, prazo com hora, comentários e áudio — migration EXPAND **aplicada em produção em 2026-11-30**; [relatório](./MAIKE-TAREFAS-SERVIDOR-D392-REPORT.md) |
+| Próximas | Fatia 2b (sai a coluna antiga do responsável, com GO), 3 (app), 4 (tarefas automáticas e avisos), 5 (offline), 6 (proposta SQLite) |
+| Ramo | `claude/bold-hypatia-xvovry` (ramo de teste do proprietário) |
+
+## Missão ativa (2026-11-30) — MAIKE-TAREFAS-OFFLINE: ponto, fotos, histórico e fila das tarefas sem internet (D-PROD-387)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-387**: o toque marca o ponto com o lugar do dedo (Google e MapLibre); o rascunho leva fotos e a tarefa original; cada evento offline é um registro; eventos pendentes à vista; fotos guardadas também na sessão vencida e apagadas com a tarefa |
+| App | canal de teste |
+| Banco | sem migration |
+| Relatório | [`MAIKE-TAREFAS-OFFLINE-D387-REPORT.md`](./MAIKE-TAREFAS-OFFLINE-D387-REPORT.md) |
+| Próximas | fotos presas atrás de edição recusada; histórico por tarefa no servidor |
+
+## Missão ativa (2026-11-30) — MAIKE-SEM-REFERENCIAS-EXTERNAS: nenhum nome de outro aplicativo (D-PROD-393)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-393**: regra R13 (CLAUDE.md, D27, A16) e `gate:sem-referencias-externas` no `verify:all` e no `verify:docs-fast` |
+| Limpeza | nomes de 8 aplicativos e empresas de software fora do código, dos testes e dos documentos |
+| Banco | sem migration |
+| Relatório | [`SEM-REFERENCIAS-EXTERNAS-D393-REPORT.md`](./SEM-REFERENCIAS-EXTERNAS-D393-REPORT.md) |
+
+## Missão ativa (2026-11-30) — MAIKE-REBANHO-PASTO-CATEGORIA: rebanho por pasto × categoria com a origem por trás (D-PROD-389)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-389**: etapa 1 de 5 — levantamento e plano (sem código de produto) |
+| Banco | sem migration nesta etapa |
+| Plano | [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) |
+| Próximas | etapa 2 (entrada de animais por categoria + compra); as 6 confirmações da seção 7 foram dadas |
+
+## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-SALDO: cartão no desenho do "Cartão 1", sem ações (D-PROD-394)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-394**: cartões do Saldo em três linhas (produto e quantidade; subcategoria · depósito e valor; custo médio), divididos por categoria principal com subtotal e total no topo, sem o ⚡ |
+| Banco | sem migration (tela e leitura do Saldo) |
+| Relatório | [`MAIKE-ESTOQUE-SALDO-CARTAO-D394-REPORT.md`](./MAIKE-ESTOQUE-SALDO-CARTAO-D394-REPORT.md) |
+
+## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-MOVIMENTOS: produto pelo cadastro de hoje (D-PROD-390)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-390**: a lista e o detalhe de Movimentos mostram nome, código e categoria do cadastro atual do produto; quantidade, unidade e valores continuam os do lançamento |
+| Banco | sem migration (só leitura) |
+| Relatório | [`MAIKE-ESTOQUE-MOVIMENTOS-PRODUTO-ATUAL-D390-REPORT.md`](./MAIKE-ESTOQUE-MOVIMENTOS-PRODUTO-ATUAL-D390-REPORT.md) |
+
+## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-RELATORIO: impressão pelo Saldo, categoria principal e subcategoria, cartão (D-PROD-388)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-388**: sai a aba Relatório; o "Imprimir" do Saldo imprime o "Estoque atual" com os filtros da tabela (categoria principal em seções, subcategoria na linha, resumo por categoria); cartão do Saldo com quantidade, custo médio, valor e depósito |
+| Banco | sem migration |
+| Relatório | [`MAIKE-ESTOQUE-RELATORIO-SALDO-D388-REPORT.md`](./MAIKE-ESTOQUE-RELATORIO-SALDO-D388-REPORT.md) |
 
 ## Missão ativa (2026-11-30) — MAIKE-ESTOQUE-RELATORIO: relatório "Estoque atual" por categoria (D-PROD-386)
 
@@ -44,7 +105,7 @@ rollout pausado **D-PROD-41**)
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-383**: saem as atividades e lançamentos, os tipos de atividade, os Serviços, a reforma de pastagem e o Diário/ações no mapa, no código e no banco; os grupos de atividade ficam só para as tarefas |
-| Banco | migration CONTRACT `20261128100000_remover_atividades` (16 tabelas + 2 colunas do `AbastecimentoBem`); o merge pode vir antes (o código novo não usa as tabelas antigas); em produção só com GO escrito (`MIGRATION_CONTRACT_AUTORIZADO=D-PROD-383`) |
+| Banco | migration CONTRACT `20261128100000_remover_atividades` (16 tabelas + 2 colunas do `AbastecimentoBem`); o merge pode vir antes (o código novo não usa as tabelas antigas); **aplicada em produção em 2026-11-30** com o GO do proprietário ("pode aplicar o banco"), pelo SQL do Supabase numa transação só (ensaio com ROLLBACK, depois COMMIT): 85 migrations concluídas, 99 tabelas, `AbastecimentoBem` sem as 2 colunas; os 8 registros das atividades (um cliente) foram apagados |
 | App | sem APK novo |
 | PR | rascunho, sem merge até o proprietário pedir |
 | Relatório | [`REMOVER-ATIVIDADES-D383-REPORT.md`](./REMOVER-ATIVIDADES-D383-REPORT.md) |
@@ -68,14 +129,14 @@ rollout pausado **D-PROD-41**)
 | App | APK de teste na Release `app-teste`; o oficial segue 1.0.9 |
 | Próximas | o proprietário manda as instruções dos nomes e do mapa; cada tentativa vai pelo canal de teste |
 
-## Missão ativa (2026-11-28) — MAIKE-SINCRONIA: leve e por baixo, como no AgriWebb (D-PROD-380)
+## Missão ativa (2026-11-28) — MAIKE-SINCRONIA: leve e por baixo (D-PROD-380)
 
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-380**: a sincronização automática envia e baixa só o que mudou, sem o cartão "Sincronizando" no meio da tela; a completa só depois de 12 h ou no "Sincronizar agora"; o ícone do topo mostra quantos faltam enviar |
 | Banco | sem migration |
 | App | sem APK novo (atualização automática) |
-| Relatório | [`SINCRONIA-LEVE-COMO-AGRIWEBB-D380-REPORT.md`](./SINCRONIA-LEVE-COMO-AGRIWEBB-D380-REPORT.md) |
+| Relatório | [`SINCRONIA-LEVE-D380-REPORT.md`](./SINCRONIA-LEVE-D380-REPORT.md) |
 | Próximas | Etapa 2: SQLite no celular (registro por registro), telas lendo do celular primeiro, "só o que mudou" nas listas que ainda vêm inteiras |
 
 ## Missão ativa (2026-11-28) — MAIKE-MAPA-GOOGLE: nomes com contorno; no app, tamanho fixo e somem quando não cabem (D-PROD-379)
@@ -228,7 +289,7 @@ rollout pausado **D-PROD-41**)
 | Banco | sem migration; sem APK novo |
 | Relatório | [`MAPA-CADASTRO-ETAPA2-D362-REPORT.md`](./MAPA-CADASTRO-ETAPA2-D362-REPORT.md) |
 
-## Missão anterior (2026-11-27) — MAIKE-MAPA-CADASTRO: cadastrar no mapa como no AgriWebb, etapa 1 (D-PROD-361)
+## Missão anterior (2026-11-27) — MAIKE-MAPA-CADASTRO: cadastrar no mapa, etapa 1 (D-PROD-361)
 
 | Item | Estado |
 |---|---|
@@ -300,7 +361,7 @@ rollout pausado **D-PROD-41**)
 
 | Item | Estado |
 |---|---|
-| Decisão | **D-PROD-350**: dono da fila do motor = conta da fazenda (como o AgriWebb); sair confere a fila na hora, tenta enviar e avisa o que ficou |
+| Decisão | **D-PROD-350**: dono da fila do motor = conta da fazenda; sair confere a fila na hora, tenta enviar e avisa o que ficou |
 | Banco | sem migration; sem APK novo |
 | Relatório | [`CELULAR-COMPARTILHADO-D350-REPORT.md`](./CELULAR-COMPARTILHADO-D350-REPORT.md) |
 
