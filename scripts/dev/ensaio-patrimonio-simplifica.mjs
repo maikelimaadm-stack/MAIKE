@@ -199,7 +199,11 @@ export const NOME_DM = '20261127100000_diario_maquina';
 export const NOME_EUC = '20261127200000_estoque_unidade_cadastro';
 /** D-PROD-383: a CONTRACT que apaga as atividades (16 tabelas e o vínculo em AbastecimentoBem), por último (fora da partida). */
 export const NOME_REMOVER_ATIVIDADES = '20261128100000_remover_atividades';
-export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES]);
+/** D-PROD-392: a EXPAND das tarefas no padrão de campo, também posterior (fora da partida). */
+export const NOME_TAREFAS_PADRAO_CAMPO = '20261130200000_tarefas_padrao_campo';
+/** D-PROD-396: a EXPAND das linhas da entrada de animais (tabela nova CADANIMAISLINHA e 8 colunas anuláveis em Lote), ainda posterior; fora da partida, sobe no GREEN. */
+export const NOME_ENTRADA_ANIMAIS_LINHAS = '20261201100000_entrada_animais_linhas';
+export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS]);
 /** As 3 tabelas das linhas de produto e de máquina (D-PROD-202) e as 4 da mão de obra e do serviço (D-PROD-207). */
 const TABELAS_LINHAS = ['AtividadeApontamentoMaquina', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote',
   'AtividadeApontamentoMaoObra', 'AtividadeApontamentoServico', 'Funcionario', 'Servico'];
@@ -209,10 +213,12 @@ const TABELAS_FORMULACOES = ['CADFORMULACAO', 'CADFORMULACAOINGREDIENTE', 'CADFO
 const TABELAS_LEITURA = ['LEITURACOCHO', 'CADCULTURAS', 'MEDICAOFORRAGEM'];
 /** As tabelas que as MIGRATIONS_DEPOIS_DO_CONTRACT criam (fora da impressão digital das que FICAM) e as que sobram no fim. */
 // D-PROD-249: AtividadeArea (as áreas da atividade) nasce com a última delas e fica no fim.
-export const TABELAS_DEPOIS_DO_CONTRACT = Object.freeze(['ApontamentoAtividade', 'ApontamentoAtividadeItem', 'ApontamentoAtividadeItemConsumoLote', 'Atividade', 'AtividadeApontamento', 'AtividadeArea', ...TABELAS_LINHAS, ...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'AtividadePlantio', 'Planejamento', 'PlanejamentoArea', 'ProdutoUnidadeConversao', 'AtividadeMistura', 'AtividadeMisturaItem', 'AtividadeMisturaMovimento']);
+export const TABELAS_DEPOIS_DO_CONTRACT = Object.freeze(['ApontamentoAtividade', 'ApontamentoAtividadeItem', 'ApontamentoAtividadeItemConsumoLote', 'Atividade', 'AtividadeApontamento', 'AtividadeArea', ...TABELAS_LINHAS, ...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'AtividadePlantio', 'Planejamento', 'PlanejamentoArea', 'ProdutoUnidadeConversao', 'AtividadeMistura', 'AtividadeMisturaItem', 'AtividadeMisturaMovimento', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa', 'CADANIMAISLINHA']);
 // D-PROD-208: Funcionario nasce com a D-PROD-207 e sai com a D-PROD-208; não fica no fim.
 // D-PROD-383: as tabelas das atividades (Atividade*, Servico, Planejamento*) nascem no GREEN e saem com a última delas.
-export const TABELAS_FINAIS_DEPOIS_DO_CONTRACT = Object.freeze([...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao']);
+// D-PROD-392: as 3 das tarefas no padrão de campo (EXPAND) nascem no GREEN e ficam no fim.
+// D-PROD-396: a CADANIMAISLINHA (as linhas da entrada de animais) nasce no GREEN e fica no fim.
+export const TABELAS_FINAIS_DEPOIS_DO_CONTRACT = Object.freeze([...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa', 'CADANIMAISLINHA']);
 /**
  * Migrations do repositório (pastas com `migration.sql`). A partida é TODAS menos a CONTRACT e as
  * `MIGRATIONS_DEPOIS_DO_CONTRACT`, e o GREEN é TODAS: as contagens saem da pasta, não de número fixo —
@@ -241,7 +247,8 @@ SELECT coalesce(sum(n), 0)::int AS linhas,
  * (posterior, sobe no GREEN): sem a coluna, a FK e o índice da Área ligada à Cultura em AreaPastagem. D-PROD-223
  * (posterior): sem as 3 colunas dos parâmetros próprios do pasto em AreaPastagem. D-PROD-274 (posterior): sem
  * `Produto.carencia_dias` e `TipoAtividade.alvo` (as outras 3 colunas dela são de tabelas posteriores). D-PROD-383
- * (posterior, sobe no GREEN): o TipoAtividade, que existe na partida e sai no GREEN, fica fora da impressão.
+ * (posterior, sobe no GREEN): o TipoAtividade, que existe na partida e sai no GREEN, fica fora da impressão. D-PROD-396
+ * (posterior, sobe no GREEN): sem as 8 colunas da compra da entrada de animais em Lote.
  */
 export const SQL_FINGERPRINT_V2 = `WITH patr(t) AS (VALUES ${[...TABELAS_APAGADAS, 'TanqueBemProduto', 'TipoAtividade', ...TABELAS_DEPOIS_DO_CONTRACT].map((t) => `('${t}')`).join(',')}),
 tab AS (
@@ -270,6 +277,12 @@ linhas AS (
      AND NOT (t.t = 'MovimentacaoEstoque' AND a.attname::text IN ('unidade_lancamento', 'quantidade_lancamento', 'fator_lancamento'))
      -- D-PROD-323 (posterior, sobe no GREEN): a quantidade padrão por implemento cheio do produto.
      AND NOT (t.t = 'Produto' AND a.attname::text IN ('quantidade_padrao', 'quantidade_padrao_unidade'))
+     -- D-PROD-392 (posterior, sobe no GREEN): o prazo com hora, o tempo trabalhado e o autor do histórico das tarefas.
+     AND NOT (t.t = 'LancamentoTarefa' AND a.attname::text IN ('hora_prevista', 'trabalhado_segundos', 'em_andamento_desde'))
+     AND NOT (t.t = 'HistoricoLancamentoTarefa' AND a.attname::text IN ('autor_id', 'autor_nome'))
+     -- D-PROD-396 (posterior, sobe no GREEN): as 8 colunas da compra da entrada de animais.
+     AND NOT (t.t = 'Lote' AND a.attname::text IN ('peso_origem_total_kg', 'peso_chegada_total_kg', 'preco_forma', 'preco_valor',
+       'valor_comissao', 'valor_outras_despesas', 'divisor_arroba', 'operacao_financeira_id'))
   UNION ALL
   SELECT 'constraint', t.t || '|' || k.conname::text || '|' || k.contype::text || '|' || pg_get_constraintdef(k.oid, true)
     FROM tab t JOIN pg_constraint k ON k.conrelid = t.oid

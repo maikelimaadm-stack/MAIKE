@@ -173,6 +173,9 @@ export const CAMPOS_ADMINISTRATIVOS_DA_ENTRADA = Object.freeze({
   fornecedor_nome: 'texto', nota_fiscal: 'texto', chave_nfe: 'texto', numero_gta: 'texto', cidade_origem: 'texto',
   estado_origem: 'texto', valor_total_compra: 'numero', valor_por_cabeca: 'numero', valor_frete: 'numero',
   campos_personalizados: 'json',
+  // Etapa 2: a compra vai no mesmo comando da correção (senão se perderia).
+  preco_forma: 'texto', preco_valor: 'numero', peso_origem_total_kg: 'numero', peso_chegada_total_kg: 'numero',
+  valor_comissao: 'numero', valor_outras_despesas: 'numero', divisor_arroba: 'numero',
 });
 
 const canonico = (tipo, v) => {

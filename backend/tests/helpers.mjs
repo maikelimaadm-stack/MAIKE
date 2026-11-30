@@ -106,6 +106,8 @@ const ORDEM_DE_LIMPEZA = [
 
 export const limparBanco = async () => {
   const prisma = getPrismaClient();
+  // etapa 2 (pasto × categoria): as linhas da entrada de animais citam a entrada e a empresa — saem primeiro.
+  await prisma.entradaAnimaisLinha.deleteMany({});
   zerarLimitadorAdmin();
   for (let pass = 0; pass < 8; pass += 1) {
     const removidas = await prisma.categoria.deleteMany({

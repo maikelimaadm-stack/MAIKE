@@ -299,6 +299,13 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     http: 409,
     meaning: 'já existe tipo de tarefa com este nome no grupo',
   },
+  // D-PROD-392 — tarefas no padrão de campo (ações, responsáveis, comentários e anexos).
+  TAREFA_TRANSICAO_INVALIDA: { http: 409, meaning: 'a ação não vale no estado atual da tarefa (ex.: pausar uma tarefa pendente); details.estado_atual e details.acao; nada foi gravado' },
+  TAREFA_SEM_PERMISSAO: { http: 403, meaning: 'só quem gerencia as tarefas ou um dos responsáveis da tarefa pode agir, comentar ou anexar nela (e só o autor ou quem gerencia exclui um anexo)' },
+  TAREFA_COM_EXECUCAO: { http: 409, meaning: 'a tarefa já foi iniciada, pausada, concluída, reaberta ou cancelada: não se exclui de vez; cancele no lugar' },
+  TAREFA_ANEXO_LIMITE: { http: 400, meaning: 'anexo acima do limite: áudio até 180 s e 2 MB, até 10 anexos por tarefa (fora as fotos) e 3 por comentário; nada foi gravado' },
+  TAREFA_MOTIVO_OBRIGATORIO: { http: 400, meaning: 'reabrir e cancelar a tarefa exigem o motivo' },
+  TAREFA_OBSERVACAO_OBRIGATORIA: { http: 400, meaning: 'concluir a tarefa exige a observação do que foi feito' },
   // D-PROD-182 — Tipo de Atividade.
   TIPO_ATIVIDADE_NOT_FOUND: {
     http: 404,
@@ -515,6 +522,23 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   // R1 — correção atômica da entrada original: há registro dependente (details.motivo).
   LOTE_CORRECAO_ENTRADA_BLOQUEADA: { http: 409, meaning: 'a entrada do lote não pode ser corrigida: existe evento, movimentação ou registro dependente (ver details.motivo); nada foi gravado' },
+  // Rebanho por pasto × categoria, etapa 2 — entrada de animais com linhas por categoria e a compra.
+  ENTRADA_SEM_LINHAS: { http: 422, meaning: 'a entrada de animais precisa de ao menos uma categoria com cabeças' },
+  ENTRADA_LINHAS_DEMAIS: { http: 422, meaning: 'a entrada de animais passou do limite de categorias' },
+  ENTRADA_LINHA_SEM_CATEGORIA: { http: 422, meaning: 'uma linha da entrada de animais está sem categoria (details.linha)' },
+  ENTRADA_LINHA_SEM_CABECAS: { http: 422, meaning: 'uma linha da entrada de animais está sem cabeças (details.linha)' },
+  ENTRADA_LINHA_PESO_INVALIDO: { http: 422, meaning: 'o peso de uma linha da entrada de animais tem de ser maior que zero (details.linha)' },
+  ENTRADA_LINHA_REPETIDA: { http: 422, meaning: 'a mesma categoria aparece duas vezes na entrada de animais (details.linha)' },
+  ENTRADA_PRECO_FORMA_INVALIDA: { http: 422, meaning: 'a forma do preço da compra é por cabeça, por @, por kg ou total' },
+  ENTRADA_VALOR_NEGATIVO: { http: 422, meaning: 'valor ou peso negativo na compra (details.field)' },
+  ENTRADA_DIVISOR_ARROBA_INVALIDO: { http: 422, meaning: 'o divisor da arroba tem de ser maior que zero' },
+  ENTRADA_PRECO_SEM_PESO: { http: 422, meaning: 'o preço por @ ou por kg precisa do peso da compra' },
+  ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER: { http: 409, meaning: 'a fazenda ainda não usa o rebanho por lançamentos: uma categoria por entrada; nada foi gravado' },
+  // Etapa 2 — pagamento da compra (conta a pagar gerada pela Central de Lançamentos na transação da entrada).
+  ENTRADA_PAGAMENTO_INVALIDO: { http: 422, meaning: 'pagamento da entrada recusado (details.reason: so_compra, sem_custo, sem_data, vencimentos, natureza_obrigatoria); nada foi gravado' },
+  ENTRADA_PAGAMENTO_SOMA_DIFERENTE: { http: 422, meaning: 'a soma dos vencimentos difere do custo total da compra em mais de 0,01 (details.esperado/informado); nada foi gravado' },
+  ENTRADA_PAGAMENTO_SEM_FORNECEDOR: { http: 422, meaning: 'a conta a pagar da compra exige o fornecedor cadastrado (fornecedor_id); nada foi gravado' },
+  ENTRADA_COM_CONTA_A_PAGAR: { http: 409, meaning: 'a entrada tem conta a pagar ativa na Central de Lançamentos; cancele ou exclua o lançamento lá antes de excluir a entrada; nada foi alterado' },
   LOTE_UPDATE_BLOCKED: {
     http: 409,
     meaning: 'lote já tem movimentação, manejo ou registro depois da entrada e não pode ser editado pelo cadastro',

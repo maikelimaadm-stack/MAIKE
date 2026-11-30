@@ -21,9 +21,17 @@ import {
   putTarefaImageOffline,
   saveTarefaImageOffline,
 } from '@/components/offline/IndexedDBManager';
-import { registrarPassadaExtra } from '@/lib/offline/sincronizacao/gatilhosDeSincronizacao';
+import { registrarEsperaExtra, registrarPassadaExtra } from '@/lib/offline/sincronizacao/gatilhosDeSincronizacao';
 import { classificarFalhaDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
-import { idsComCriacaoPendenteNaFilaDeEntidades, idsComPendenciaNaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
+import { idsComCriacaoPendenteNaFilaDeEntidades, idsComPendenciaNaFilaDeEntidades, listarItensDaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
+
+/** D-PROD-387: as tarefas com exclusão esperando na fila. */
+const idsComExclusaoNaFila = async () =>
+  new Set(
+    (await listarItensDaFilaDeEntidades())
+      .filter((f) => f.entidade === 'LancamentoTarefa' && f.operacao === 'delete' && f.registroId)
+      .map((f) => String(f.registroId))
+  );
 import { atualizarTarefa, enviarAnexo, registrarFotosQueSubiram } from '@/services/tarefasMapaService';
 
 const PREFIXO = 'tarefa:';
@@ -106,11 +114,48 @@ export const enviarOuSepararFotos = async (arquivos) => {
       const { file_url } = await enviarAnexo({ file: lista[i] });
       urls.push(file_url);
     } catch (erro) {
-      if (classificarFalhaDeEnvio(erro) === 'rede') return { urls, paraGuardar: lista.slice(i) };
+      // D-PROD-387: sessão vencida também (a tarefa vai para a fila nesse caso): antes a tarefa inteira dava erro
+      const falha = classificarFalhaDeEnvio(erro);
+      if (falha === 'rede' || falha === 'sessao') return { urls, paraGuardar: lista.slice(i) };
       throw erro;
     }
   }
   return { urls, paraGuardar: [] };
+};
+
+/**
+ * D-PROD-387 — a tarefa foi excluída: as fotos dela guardadas no celular saem junto (antes ficavam presas, tentando
+ * subir para uma tarefa que não existe mais, até virar "precisa de atenção"). Nunca lança.
+ * @param {string} tarefaId
+ */
+export const excluirFotosGuardadasDaTarefa = async (tarefaId) => {
+  if (!tarefaId) return 0;
+  let fotos = [];
+  try {
+    fotos = await getTarefaImagesOffline(chaveDa(tarefaId));
+  } catch {
+    return 0;
+  }
+  let saiu = 0;
+  for (const f of fotos) {
+    try {
+      await deleteTarefaImageOffline(f._imgId);
+      saiu += 1;
+    } catch {
+      // a próxima ainda pode sair
+    }
+  }
+  if (saiu > 0) avisar();
+  return saiu;
+};
+
+/** D-PROD-387: há fotos de tarefa guardadas no celular esperando a internet? (conta para disparar o envio) */
+export const temFotosDeTarefaGuardadas = async () => {
+  try {
+    return (await getAllPendingTarefaImages()).some((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
+  } catch {
+    return false;
+  }
 };
 
 /** Exclui do aparelho uma foto guardada (antes de ela subir). @param {number|string} chave */
@@ -290,12 +335,18 @@ export const enviarFotosDeTarefasGuardadas = async () => {
   // D-PROD-335: a tarefa com criação OU edição na fila (inclusive recusada) espera: a soma das fotos não passa à
   // frente do que foi guardado antes, nem vai a uma tarefa que o servidor ainda não tem.
   const pendentesNaFila = await idsComPendenciaNaFilaDeEntidades('LancamentoTarefa').catch(() => new Set());
+  // D-PROD-387: a tarefa com exclusão na fila não recebe fotos (ia somá-las a uma tarefa que está saindo)
+  const excluindoNaFila = await idsComExclusaoNaFila().catch(() => new Set());
   let enviadas = 0;
   /** @type {any[]} */
   const atualizadas = [];
   let esperando = 0;
   let falharam = 0;
   for (const [tarefaId, fotos] of porTarefa) {
+    if (excluindoNaFila.has(tarefaId)) {
+      await excluirFotosGuardadasDaTarefa(tarefaId);
+      continue;
+    }
     if (pendentesNaFila.has(tarefaId)) {
       esperando += 1;
       continue;
@@ -331,3 +382,5 @@ export const enviarFotosDeTarefasGuardadas = async () => {
 };
 
 registrarPassadaExtra(enviarFotosDeTarefasGuardadas);
+// D-PROD-387: as fotos guardadas sozinhas (sem nada na fila) também disparam a sincronização de minuto em minuto
+registrarEsperaExtra(temFotosDeTarefaGuardadas);

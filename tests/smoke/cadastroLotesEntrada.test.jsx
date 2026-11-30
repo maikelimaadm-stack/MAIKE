@@ -138,11 +138,11 @@ describe("Editar/excluir só sem nada depois da entrada (D-PROD-87)", () => {
     await waitFor(() => expect(serviceMock.listarIdsDeLotesComRegistros).toHaveBeenCalled());
     await selecionar("l1");
     fireEvent.click(screen.getByRole("button", { name: /Editar/ }));
-    expect(notifyWarning).toHaveBeenCalledWith("Lote com histórico", expect.stringMatching(/não pode ser editado/));
+    expect(notifyWarning).toHaveBeenCalledWith("Entrada com histórico", expect.stringMatching(/não pode ser editada/));
     expect(screen.queryByText("EDIÇÃO DE REGISTRO")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Excluir/ }));
     await waitFor(() =>
-      expect(notifyWarning).toHaveBeenLastCalledWith("Lote não pode ser excluído", expect.stringMatching(/movimentação ativa/))
+      expect(notifyWarning).toHaveBeenLastCalledWith("Entrada não pode ser excluída", expect.stringMatching(/movimentação ativa/))
     );
     expect(serviceMock.consultarExclusaoDeLotes).toHaveBeenCalledWith(["l1"]);
     expect(screen.queryByText("Confirmar exclusão")).toBeNull();
@@ -183,7 +183,7 @@ describe("Editar/excluir só sem nada depois da entrada (D-PROD-87)", () => {
     await waitFor(() => expect(serviceMock.listarIdsDeLotesComRegistros).toHaveBeenCalled());
     await selecionar("l9");
     fireEvent.click(screen.getByRole("button", { name: /Editar/ }));
-    expect(notifyWarning).toHaveBeenCalledWith("Lote com histórico", expect.stringMatching(/não pode ser editado/));
+    expect(notifyWarning).toHaveBeenCalledWith("Entrada com histórico", expect.stringMatching(/não pode ser editada/));
   });
 
   it("lote sem nada depois da entrada: Editar abre a edição e Excluir pede confirmação", async () => {

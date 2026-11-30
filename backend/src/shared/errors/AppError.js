@@ -167,6 +167,27 @@ export const tipoTarefaNotFound = (message, options) =>
 export const tipoTarefaNomeConflito = (message, options) =>
   new AppError('TIPO_TAREFA_NAME_CONFLICT', message || 'já existe tipo com este nome no grupo', options);
 
+// D-PROD-392 — tarefas no padrão de campo.
+/** @param {string} estadoAtual @param {string} acao */
+export const tarefaTransicaoInvalida = (estadoAtual, acao) =>
+  new AppError('TAREFA_TRANSICAO_INVALIDA', `não dá para ${acao} uma tarefa ${String(estadoAtual).toLowerCase()}; nada foi gravado`, {
+    details: { estado_atual: estadoAtual, acao },
+  });
+
+export const tarefaComExecucao = (message, options) =>
+  new AppError('TAREFA_COM_EXECUCAO', message || 'esta tarefa já teve execução (início, pausa, conclusão ou cancelamento) e não pode ser excluída; cancele no lugar', options);
+
+/** @param {string} message @param {Record<string, unknown>} [details] */
+export const tarefaAnexoLimite = (message, details) =>
+  new AppError('TAREFA_ANEXO_LIMITE', message, details ? { details } : {});
+
+/** @param {string} acao */
+export const tarefaMotivoObrigatorio = (acao) =>
+  new AppError('TAREFA_MOTIVO_OBRIGATORIO', `para ${acao} a tarefa, escreva o motivo`, { details: { field: 'motivo', acao } });
+
+export const tarefaObservacaoObrigatoria = () =>
+  new AppError('TAREFA_OBSERVACAO_OBRIGATORIA', 'para concluir a tarefa, escreva o que foi feito', { details: { field: 'observacao', acao: 'concluir' } });
+
 // D-PROD-182 — Tipo de Atividade (cadastro nativo, irmão do Tipo de Tarefa).
 export const tipoAtividadeNotFound = (message, options) =>
   new AppError('TIPO_ATIVIDADE_NOT_FOUND', message || 'tipo de atividade não encontrado', options);

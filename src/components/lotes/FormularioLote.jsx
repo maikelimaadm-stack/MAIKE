@@ -10,6 +10,7 @@ import {
   listarCategoriasManejoAtivas,
   listarFornecedores,
   normalizarMotivoEntrada,
+  MOTIVOS_ENTRADA_CANONICOS,
 } from "@/services/loteCadastroService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import AutocompleteGenerico from "@/components/financeiro/AutocompleteGenerico";
@@ -27,6 +28,10 @@ import { categoriaOficialDaCategoriaManejo } from "@/domain/lotes/categoriaOfici
 import IconeLotePreview from "./IconeLotePreview.jsx";
 import LayoutConfiguratorDialog from "@/components/dynamic/LayoutConfiguratorDialog";
 import { ESTADOS_CORRECAO, camposDaCorrecaoDeEntrada, camposAdministrativosAlterados, errosNumericosDaEntrada, inteiroPositivoDigitado, pesoDigitado } from "@/domain/lotes/correcaoEntrada";
+import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO, DIVISOR_ARROBA_PADRAO } from "@/domain/rebanho/compraDaEntrada";
+import { linhaVazia, errosDasLinhas, linhasParaEnvio, linhasParaContas } from "@/domain/lotes/linhasDaEntrada";
+import LinhasDaEntrada from "./LinhasDaEntrada.jsx";
+import ContasDaCompra from "./ContasDaCompra.jsx";
 export const FORMULARIO_LOTE_ID = "formulario-lote-base1";
 
 const FL = ({ label, required, error, children, dataField, wide = false, compact = false, medium = false }) =>
@@ -47,23 +52,36 @@ const SISTEMAS = ["Cria", "Recria", "Engorda", "Ciclo Completo"];
  * Campo que a configuração de layout mover para outro lugar entra no último grupo do painel.
  */
 const GRUPOS_DO_FORMULARIO = Object.freeze({
-  principal: [["nome", "numero_lote", "data_entrada", "status"]],
+  // Etapa 2 (pasto × categoria): ninguém digita nome de lote — o rótulo da entrada é automático (só leitura).
+  principal: [["rotulo", "numero_lote", "data_entrada", "status"]],
   geral: [
     ["setor_id", "area_entrada_id"],
     // D-PROD-196: sem raça e idade, duas linhas cheias — Categoria · Sexo · Sistema / Cabeças · Peso.
+    // Entrada nova: categoria, sexo, cabeças e peso vão nas LINHAS (uma por categoria), abaixo dos campos.
     ["categoria_manejo_id", "sexo", "sistema_produtivo", "quantidade_cabecas", "peso_medio_kg"],
   ],
+  // Etapa 2: tipo da entrada; na compra, nesta ordem: fornecedor · origem · documentos · preço · despesas · divisor.
   compra: [
-    ["motivo_entrada", "fornecedor_id", "motivo_ajuste", "motivo_outros"],
-    ["cidade_origem", "estado_origem", "nota_fiscal", "numero_gta", "chave_nfe"],
-    ["valor_total_compra", "valor_por_cabeca", "valor_frete"],
+    ["motivo_entrada", "motivo_ajuste", "motivo_outros"],
+    ["fornecedor_id", "cidade_origem", "estado_origem"],
+    ["nota_fiscal", "chave_nfe", "numero_gta"],
+    ["preco_forma", "preco_valor", "valor_total_compra", "valor_por_cabeca"],
+    ["valor_frete", "valor_comissao", "valor_outras_despesas", "divisor_arroba"],
   ],
 });
 /** D-PROD-196: ids que saíram do cadastro do lote (layout salvo pode ainda citá-los). */
 const CAMPOS_REMOVIDOS_DO_LOTE = Object.freeze(["raca_predominante", "idade_media_meses"]);
-const MOTIVOS_ENTRADA = ["Compra", "Ajuste", "Inventário", "Outros"];
+/** Etapa 2: campos de UMA categoria no cabeçalho; na entrada nova eles vão nas linhas (somem da grade). */
+const CAMPOS_DA_LINHA = Object.freeze(["categoria_manejo_id", "sexo", "quantidade_cabecas", "peso_medio_kg"]);
+/** Etapa 2: os tipos de entrada que o servidor aceita (nascimento continua sendo manejo). */
+const MOTIVOS_ENTRADA = MOTIVOS_ENTRADA_CANONICOS;
+/** Etapa 2: rótulos da forma do preço. */
+const ROTULOS_FORMA_DE_PRECO = Object.freeze({ por_cabeca: "POR CABEÇA", por_arroba: "POR @", por_kg: "POR KG", total: "TOTAL" });
+/** Etapa 2: valores da compra digitados como texto (vírgula ou ponto) e enviados como número. */
+const CAMPOS_DE_VALOR_DA_COMPRA = Object.freeze(["preco_valor", "valor_frete", "valor_comissao", "valor_outras_despesas", "divisor_arroba"]);
+/** Etapa 2: atalho do identificador na chegada (animais em quarentena). */
+export const IDENTIFICADOR_QUARENTENA = Object.freeze({ identificador_nome: "QUARENTENA", identificador_sigla: "Q" });
 const UPPERCASE_FIELDS = [
-"nome",
 "identificador_nome",
 "identificador_sigla",
 "cidade_origem",
@@ -75,12 +93,12 @@ const UPPERCASE_FIELDS = [
 "motivo_outros",
 "observacoes"];
 
-/** Mínimo para entrada em área — alinhado a POST /lotes (P5.1) + vínculo de área. */
+/** Mínimo para entrada em área — alinhado a POST /lotes (P5.1, etapa 2: sem nome) + vínculo de área. */
 const REQUIRED_FIELDS = [
-"nome",
-"quantidade_cabecas",
 "area_entrada_id",
 "motivo_entrada"];
+/** Edição: a quantidade (da entrada) continua conferida, como antes. */
+const REQUIRED_FIELDS_EDICAO = ["quantidade_cabecas", ...REQUIRED_FIELDS];
 
 const CORES_DISPONIVEIS = [
 { nome: "Branco", cor: "#f8f9fa" },
@@ -106,6 +124,45 @@ const parseSistemasProdutivos = (valor) => {
   filter(Boolean);
 };
 
+/** @param {unknown} v */
+const textoDoNumero = (v) => (v === null || v === undefined ? "" : String(v));
+
+/**
+ * Etapa 2: as linhas com que o formulário abre. Entrada nova: uma linha vazia. Duplicar: as linhas da entrada de
+ * origem (ou, entrada antiga sem linhas, a categoria que ela tem). Edição: as linhas gravadas (só leitura).
+ * @param {any} data
+ */
+const linhasIniciais = (data) => {
+  if (!data) return [linhaVazia()];
+  const gravadas = Array.isArray(data.linhas) && data.linhas.length
+    ? data.linhas
+    : [{
+        categoria: data.categoria_entrada ?? data.categoria ?? "",
+        sexo: data.sexo ?? "",
+        categoria_manejo_id: data.categoria_manejo_entrada_id ?? data.categoria_manejo_id ?? "",
+        categoria_manejo_nome: data.categoria_manejo_entrada_nome ?? data.categoria_manejo_nome ?? "",
+        cabecas: data.quantidade_entrada ?? data.quantidade_cabecas ?? "",
+        peso_medio_kg: data.peso_entrada_kg ?? data.peso_medio_kg ?? "",
+        peso_origem_medio_kg: "",
+        raca: "",
+        idade_media_meses: "",
+      }];
+  return gravadas.map((l) => ({
+    ...linhaVazia(),
+    categoria: l.categoria ?? "",
+    sexo: l.sexo ?? "",
+    categoria_manejo_id: l.categoria_manejo_id ?? "",
+    categoria_manejo_nome: l.categoria_manejo_nome ?? "",
+    cabecas: textoDoNumero(l.cabecas === 0 ? "" : l.cabecas),
+    peso_medio_kg: textoDoNumero(l.peso_medio_kg === 0 ? "" : l.peso_medio_kg),
+    peso_origem_medio_kg: textoDoNumero(l.peso_origem_medio_kg),
+    raca: l.raca ?? "",
+    idade_media_meses: textoDoNumero(l.idade_media_meses),
+  }));
+};
+
+/** Número digitado (vírgula ou ponto) → número; vazio → null; inválido → NaN. @param {unknown} v */
+const valorDigitado = (v) => pesoDigitado(v);
 
 export default function FormularioLote({
   variant = "card",
@@ -184,9 +241,14 @@ export default function FormularioLote({
         }
       : {}),
     sistema_produtivo: parseSistemasProdutivos(data.sistema_produtivo),
-    data_entrada: carregarDataEntrada(data.data_entrada)
+    data_entrada: carregarDataEntrada(data.data_entrada),
+    // Etapa 2: a compra (texto no campo; vazio = sem valor).
+    preco_forma: data.preco_forma ?? "",
+    preco_valor: textoDoNumero(data.preco_valor),
+    valor_comissao: textoDoNumero(data.valor_comissao),
+    valor_outras_despesas: textoDoNumero(data.valor_outras_despesas),
+    divisor_arroba: textoDoNumero(data.divisor_arroba ?? (data._isDuplicate ? DIVISOR_ARROBA_PADRAO : "")),
   } : {
-    nome: "",
     quantidade_cabecas: "",
     categoria: "",
     categoria_manejo_id: "",
@@ -207,6 +269,11 @@ export default function FormularioLote({
     valor_total_compra: "",
     valor_por_cabeca: "",
     valor_frete: "",
+    preco_forma: "",
+    preco_valor: "",
+    valor_comissao: "",
+    valor_outras_despesas: "",
+    divisor_arroba: String(DIVISOR_ARROBA_PADRAO),
     motivo_ajuste: "",
     motivo_outros: "",
     observacoes: "",
@@ -217,10 +284,17 @@ export default function FormularioLote({
   };
 
   const [formData, setFormData] = useState(() => buildFormData(initialData));
+  // Etapa 2: as linhas da entrada (uma por categoria). Editáveis só ao lançar (nova ou duplicada).
+  const [linhas, setLinhas] = useState(() => linhasIniciais(initialData));
+  const [errosLinhas, setErrosLinhas] = useState(/** @type {Array<{ indice: number, campos: string[] }>} */ ([]));
+  // Linha que pediu o cadastro rápido de categoria de manejo (null = o campo do cabeçalho).
+  const linhaDoCadastroRapidoRef = useRef(/** @type {number|null} */ (null));
   const formRef = useRef(null);
 
   React.useEffect(() => {
     setFormData(buildFormData(initialData));
+    setLinhas(linhasIniciais(initialData));
+    setErrosLinhas([]);
     setErrors({});
     setIsDirty(!isEditing || !!initialData?._isDuplicate);
     setEditMode(!isEditing || !!initialData?._isDuplicate);
@@ -258,6 +332,27 @@ export default function FormularioLote({
     return [...lista].sort((a, b) => String(a?.nome || "").localeCompare(String(b?.nome || ""), "pt-BR", { sensitivity: "base" }));
   }, [formData.setor_id, getAreasBySetor]);
 
+  // Etapa 2: linha que chegou só com a categoria de manejo (duplicar entrada antiga) ganha a categoria oficial, o
+  // nome e o sexo dela quando a lista de categorias carrega (o que já está preenchido fica).
+  React.useEffect(() => {
+    if (!categoriasManejo.length) return;
+    setLinhas((atuais) => {
+      let mudou = false;
+      const proximas = atuais.map((l) => {
+        const cm = l.categoria_manejo_id ? categoriasManejo.find((c) => c.id === l.categoria_manejo_id) : null;
+        if (!cm || (l.categoria && l.categoria_manejo_nome && (l.sexo || !cm.sexo))) return l;
+        mudou = true;
+        return {
+          ...l,
+          categoria: l.categoria || categoriaOficialDaCategoriaManejo(cm) || cm.nome || "",
+          categoria_manejo_nome: l.categoria_manejo_nome || cm.nome || "",
+          sexo: l.sexo || cm.sexo || "",
+        };
+      });
+      return mudou ? proximas : atuais;
+    });
+  }, [categoriasManejo]);
+
   const opcoesSexo = useMemo(() => [
   { id: "Macho", nome: "MACHO" },
   { id: "Fêmea", nome: "FÊMEA" },
@@ -270,6 +365,26 @@ export default function FormularioLote({
         a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" }),
       ),
     [],
+  );
+
+  const opcoesFormaDePreco = useMemo(() => FORMAS_DE_PRECO.map((id) => ({ id, nome: ROTULOS_FORMA_DE_PRECO[id] || id })), []);
+
+  /**
+   * Etapa 2: campo de valor da compra (texto com teclado decimal; aceita vírgula). O texto digitado fica no campo e
+   * é conferido ao salvar (R3: nunca truncado nem trocado por vazio em silêncio).
+   * @param {string} campo @param {string} rotulo
+   */
+  const campoDeValor = (campo, rotulo) => ({ value }) => (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label={rotulo}
+      aria-invalid={Boolean(/** @type {any} */ (errors)[campo])}
+      value={value ?? ""}
+      onChange={(e) => handleChange(campo, e.target.value)}
+      readOnly={isReadOnly}
+      className="h-[22px] w-full text-xs border-0 rounded-none shadow-none outline-none focus-visible:ring-0 bg-transparent px-1 tabular-nums"
+    />
   );
 
   const opcoesCores = useMemo(() => CORES_DISPONIVEIS.map((item) => ({ id: item.cor, nome: item.nome.toUpperCase(), cor: item.cor })), []);
@@ -296,6 +411,52 @@ export default function FormularioLote({
   };
 
   const isMotivoEntrada = (motivo) => String(formData.motivo_entrada || "").trim().toUpperCase() === motivo;
+  const ehCompra = isMotivoEntrada("COMPRA");
+  // Etapa 2: linhas editáveis só ao lançar a entrada (nova ou duplicada); gravada, o servidor não edita linhas.
+  const linhasEditaveis = shouldPersistEntrySnapshot;
+
+  /** Etapa 2: as contas da compra, na hora (o mesmo código do servidor). */
+  const contas = useMemo(() => {
+    const valor = (campo) => {
+      const v = valorDigitado(formData[campo]);
+      return typeof v === "number" && !Number.isNaN(v) ? v : null;
+    };
+    const linhasDaConta = linhasEditaveis
+      ? linhasParaContas(linhas)
+      : (Array.isArray(initialData?.linhas) ? initialData.linhas : []);
+    return contasDaCompra({
+      linhas: linhasDaConta,
+      cabecas: linhasDaConta.length ? undefined : Number(initialData?.quantidade_entrada ?? initialData?.quantidade_cabecas) || 0,
+      peso_origem_total_kg: linhasEditaveis ? null : initialData?.peso_origem_total_kg ?? null,
+      peso_chegada_total_kg: linhasEditaveis ? null : initialData?.peso_chegada_total_kg ?? null,
+      preco_forma: formData.preco_forma || null,
+      preco_valor: valor("preco_valor"),
+      valor_frete: valor("valor_frete"),
+      valor_comissao: valor("valor_comissao"),
+      valor_outras_despesas: valor("valor_outras_despesas"),
+      divisor_arroba: valor("divisor_arroba"),
+    });
+  }, [formData, linhas, linhasEditaveis, initialData]);
+
+  /** Etapa 2: o rótulo automático da entrada (ninguém digita nome de lote). */
+  const rotuloAtual = rotuloDaEntrada({
+    ...formData,
+    motivo_entrada: normalizarMotivoEntrada(formData.motivo_entrada) ?? formData.motivo_entrada,
+  });
+
+  /** @param {Array<Record<string, any>>} proximas */
+  const mudarLinhas = (proximas) => {
+    if (isReadOnly || !linhasEditaveis) return;
+    setIsDirty(true);
+    setLinhas(proximas);
+    setErrosLinhas([]);
+  };
+
+  const aplicarQuarentena = () => {
+    if (isReadOnly) return;
+    setIsDirty(true);
+    setFormData((prev) => ({ ...prev, ...IDENTIFICADOR_QUARENTENA }));
+  };
 
   const handleChange = (field, value) => {
     if (isReadOnly) return;
@@ -338,7 +499,7 @@ export default function FormularioLote({
   const validateForm = () => {
     const nextErrors = {};
 
-    REQUIRED_FIELDS.forEach((field) => {
+    (linhasEditaveis ? REQUIRED_FIELDS : REQUIRED_FIELDS_EDICAO).forEach((field) => {
       if (isEmptyValue(formData?.[field])) {
         nextErrors[field] = true;
       }
@@ -346,8 +507,19 @@ export default function FormularioLote({
 
     // R3: número digitado inválido ("100.5", "100abc", "0", "300abc") é ERRO no
     // campo — nunca truncado nem trocado por vazio. O texto digitado fica no campo.
-    const numerosInvalidos = errosNumericosDaEntrada(formData, { quantidadeEditavel: !quantidadesSomenteLeitura });
+    // Etapa 2: entrada nova confere as LINHAS (cabeças, pesos, idade, categoria) em vez dos campos do cabeçalho.
+    const numerosInvalidos = linhasEditaveis ? [] : errosNumericosDaEntrada(formData, { quantidadeEditavel: !quantidadesSomenteLeitura });
     for (const campo of numerosInvalidos) nextErrors[campo] = true;
+    // Valores da compra: vazio ou número (com vírgula ou ponto); o divisor da arroba, maior que zero.
+    const valoresInvalidos = ehCompra
+      ? CAMPOS_DE_VALOR_DA_COMPRA.filter((campo) => {
+          const v = valorDigitado(formData?.[campo]);
+          return Number.isNaN(v) || (campo === "divisor_arroba" && v !== null && !(v > 0));
+        })
+      : [];
+    for (const campo of valoresInvalidos) nextErrors[campo] = true;
+    const linhasComErro = linhasEditaveis ? errosDasLinhas(linhas, { compra: ehCompra }) : [];
+    setErrosLinhas(linhasComErro);
 
     if (isMotivoEntrada("AJUSTE") && isEmptyValue(formData?.motivo_ajuste)) {
       nextErrors.motivo_ajuste = true;
@@ -359,19 +531,21 @@ export default function FormularioLote({
 
     setErrors(nextErrors);
 
-    if (Object.keys(nextErrors).length === 0) return true;
+    if (Object.keys(nextErrors).length === 0 && linhasComErro.length === 0) return true;
 
     // Campo numérico VAZIO é obrigatório não preenchido (aviso "Campos obrigatórios", como no design — D-PROD-164);
     // "Número inválido" só quando há número digitado errado.
     const numerosDigitadosInvalidos = numerosInvalidos.filter((campo) => !isEmptyValue(formData?.[campo]));
+    const linhaComNumeroErrado = linhasComErro.some(({ indice, campos }) =>
+      campos.some((campo) => campo !== "categoria_manejo_id" && !isEmptyValue(linhas[indice]?.[campo])));
     setNoticeDialog(
-      numerosDigitadosInvalidos.length
-        ? { open: true, title: "Número inválido", description: "Quantidade de cabeças deve ser um número inteiro positivo (sem casas decimais) e o peso, um número válido. Nada foi salvo." }
-        : { open: true, title: "Campos obrigatórios", description: "Preencha os campos obrigatórios antes de salvar o lote." }
+      numerosDigitadosInvalidos.length || valoresInvalidos.length || linhaComNumeroErrado
+        ? { open: true, title: "Número inválido", description: "Cabeças devem ser um número inteiro positivo (sem casas decimais); pesos, valores e idade, números válidos. Nada foi salvo." }
+        : { open: true, title: "Campos obrigatórios", description: "Preencha os campos obrigatórios antes de salvar a entrada de animais (em cada linha: categoria de manejo e cabeças)." }
     );
-    const firstField = Object.keys(nextErrors)[0];
+    const firstField = Object.keys(nextErrors)[0] ?? `linhas.${linhasComErro[0]?.indice ?? 0}`;
     const element = document.querySelector(`[data-field="${firstField}"]`);
-    element?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (typeof element?.scrollIntoView === "function") element.scrollIntoView({ behavior: "smooth", block: "center" });
     element?.focus?.();
     return false;
   };
@@ -391,13 +565,13 @@ export default function FormularioLote({
     const motivoEntrada =
       normalizarMotivoEntrada(formData.motivo_entrada) ?? formData.motivo_entrada;
 
+    /** @type {Record<string, any>} */
     const dataToSave = {
       ...formData,
       motivo_entrada: motivoEntrada,
       campos_personalizados: initialData?.campos_personalizados || {},
       sistema_produtivo: parseSistemasProdutivos(formData.sistema_produtivo).join(", "),
       data_entrada: formData.data_entrada ? `${formData.data_entrada}T12:00:00` : null,
-      nome: formData.nome.toUpperCase(),
       setor_nome: area?.setor_nome || "",
       area_entrada_nome: area?.nome || "",
       area_atual_id: formData.area_entrada_id,
@@ -419,6 +593,58 @@ export default function FormularioLote({
       categoria_manejo_entrada_id: formData.categoria_manejo_id || "",
       categoria_manejo_entrada_nome: categoriaManejo?.nome || ""
     };
+    // Etapa 2: ninguém digita nome de lote (o rótulo é automático); o que o servidor calcula não volta.
+    for (const campo of ["nome", "rotulo", "contas", "linhas"]) delete dataToSave[campo];
+
+    // Etapa 2: a compra — forma e valor do preço, despesas e divisor da arroba, como número (vazio = null).
+    if (ehCompra) {
+      dataToSave.preco_forma = FORMAS_DE_PRECO.includes(formData.preco_forma) ? formData.preco_forma : null;
+      for (const campo of CAMPOS_DE_VALOR_DA_COMPRA) {
+        const v = valorDigitado(formData[campo]);
+        dataToSave[campo] = typeof v === "number" && !Number.isNaN(v) ? v : null;
+      }
+      if (dataToSave.divisor_arroba === null && shouldPersistEntrySnapshot) dataToSave.divisor_arroba = DIVISOR_ARROBA_PADRAO;
+      // O servidor refaz o total pela forma do preço; aqui vai o mesmo número (a cópia do aparelho mostra certo).
+      if (contas.preco_total !== null) {
+        dataToSave.valor_total_compra = contas.preco_total;
+        dataToSave.valor_por_cabeca = contas.preco_por_cabeca ?? 0;
+      }
+    } else {
+      for (const campo of ["preco_forma", "preco_valor", "valor_comissao", "valor_outras_despesas", "divisor_arroba"]) {
+        if (shouldPersistEntrySnapshot || isEmptyValue(initialData?.[campo])) delete dataToSave[campo];
+        else dataToSave[campo] = null;
+      }
+    }
+
+    if (shouldPersistEntrySnapshot) {
+      // Etapa 2: os animais vão nas LINHAS (uma por categoria). As colunas de uma categoria do cabeçalho levam a
+      // primeira linha e o total (o servidor as tira das linhas; aqui é só a cópia do aparelho).
+      const enviadas = linhasParaEnvio(linhas, {
+        compra: ehCompra,
+        sistemaProdutivo: dataToSave.sistema_produtivo,
+        categoriasManejo,
+      });
+      const total = enviadas.reduce((t, l) => t + l.cabecas, 0);
+      const comPeso = enviadas.every((l) => l.peso_medio_kg !== null);
+      const pesoMedio = comPeso && total > 0
+        ? Math.round((enviadas.reduce((t, l) => t + Number(l.peso_medio_kg) * l.cabecas, 0) / total) * 10000) / 10000
+        : null;
+      const [primeira] = enviadas;
+      Object.assign(dataToSave, {
+        linhas: enviadas,
+        quantidade_cabecas: total,
+        quantidade_entrada: total,
+        categoria: primeira?.categoria || "",
+        categoria_entrada: primeira?.categoria || "",
+        categoria_manejo_id: primeira?.categoria_manejo_id || "",
+        categoria_manejo_entrada_id: primeira?.categoria_manejo_id || "",
+        categoria_manejo_nome: primeira?.categoria_manejo_nome || "",
+        categoria_manejo_entrada_nome: primeira?.categoria_manejo_nome || "",
+        sexo: primeira?.sexo || "",
+        peso_medio_kg: pesoMedio,
+        peso_entrada_kg: pesoMedio,
+      });
+    }
 
     if (!shouldPersistEntrySnapshot && corrigindoEntrada) {
       // R1-R2: UM salvamento = UM comando. Tudo o que mudou no lançamento da
@@ -477,7 +703,8 @@ export default function FormularioLote({
 
 
   const dynamicFields = useMemo(() => [
-  { id: "nome", name: "nome", span: 12, spanLg: 5, label: "Descrição", type: "text", required: true, errorKey: "nome", wide: true, render: () => <Input value={formData.nome || ""} onChange={(e) => handleChange("nome", e.target.value)} placeholder="NOME DO LOTE" className="h-[22px] text-xs uppercase border-0 rounded-none shadow-none focus-visible:ring-0 bg-transparent px-1" style={{ textTransform: "uppercase" }} /> },
+  // Etapa 2 (pasto × categoria): ninguém digita nome de lote — o rótulo da entrada é automático e só de leitura.
+  { id: "rotulo", name: "rotulo", span: 12, spanLg: 5, label: "Entrada", type: "text", readOnly: true, wide: true, getValue: () => rotuloAtual, render: () => <Input value={rotuloAtual} readOnly aria-label="Rótulo da entrada (automático)" title="Rótulo automático: tipo · fornecedor ou cidade/UF · data" data-testid="rotulo-da-entrada" className="h-[22px] text-xs border-0 rounded-none shadow-none focus-visible:ring-0 bg-[#FAFCFE] px-1" /> },
   {
     id: "status",
     name: "status",
@@ -489,7 +716,7 @@ export default function FormularioLote({
     switchGetChecked: (v) => v !== "Inativo",
     switchToValue: (checked) => (checked ? "Ativo" : "Inativo"),
   },
-  { id: "numero_lote", name: "numero_lote", span: 4, spanLg: 2, label: "Código", type: "text", compact: true, readOnly: true, getValue: (v) => v.numero_lote || (isReadOnly ? "" : "Automático"), render: () => <Input value={formData.numero_lote || (isReadOnly ? "" : "Automático")} readOnly className="h-[22px] text-xs text-left border-0 rounded-none shadow-none focus-visible:ring-0 bg-[#FAFCFE] px-1" /> },
+  { id: "numero_lote", name: "numero_lote", span: 4, spanLg: 2, label: "Nº da entrada", type: "text", compact: true, readOnly: true, getValue: (v) => v.numero_lote || (isReadOnly ? "" : "Automático"), render: () => <Input value={formData.numero_lote || (isReadOnly ? "" : "Automático")} readOnly className="h-[22px] text-xs text-left border-0 rounded-none shadow-none focus-visible:ring-0 bg-[#FAFCFE] px-1" /> },
   { id: "data_entrada", name: "data_entrada", span: 4, spanLg: 3, label: "Data de Entrada", type: "date", required: true, compact: true, errorKey: "data_entrada" },
   // Em edição, setor e área de entrada são registro histórico: trocar o setor
   // apagaria a área de entrada (só leitura) e travaria o salvar.
@@ -521,29 +748,36 @@ export default function FormularioLote({
   { id: "sexo", name: "sexo", span: 6, spanLg: 3, label: "Sexo", type: "autocomplete", required: true, readOnly: quantidadesSomenteLeitura, errorKey: "sexo", options: opcoesSexo, placeholder: "BUSCAR SEXO...", displayField: "nome", searchFields: ["nome"] },
   { id: "peso_medio_kg", name: "peso_medio_kg", span: 8, spanLg: 6, label: quantidadesSomenteLeitura ? "Peso Médio na Entrada (kg)" : "Peso Médio (kg)", type: "number", required: true, readOnly: quantidadesSomenteLeitura, compact: true, errorKey: "peso_medio_kg", totalizable: true , render: ({ value }) => <input type="text" inputMode="decimal" aria-label="Peso Médio (kg)" aria-invalid={Boolean(/** @type {any} */ (errors).peso_medio_kg)} value={value ?? ""} onChange={(e) => handleChange("peso_medio_kg", e.target.value)} readOnly={isReadOnly || quantidadesSomenteLeitura} className="h-[22px] w-full text-xs border-0 rounded-none shadow-none outline-none focus-visible:ring-0 bg-transparent px-1 tabular-nums" /> },
   { id: "sistema_produtivo", name: "sistema_produtivo", span: 6, spanLg: 3, label: "Sistema Produtivo", type: "multiselect", required: true, errorKey: "sistema_produtivo", render: () => <B1MultiSelecao rotulo="Sistema Produtivo" placeholder="SELECIONE..." opcoes={SISTEMAS} valor={parseSistemasProdutivos(formData.sistema_produtivo)} onChange={(proximos) => handleChange("sistema_produtivo", proximos)} disabled={isReadOnly} /> },
-  { id: "motivo_entrada", name: "motivo_entrada", span: 6, spanLg: 4, label: "Motivo da Entrada", type: "select", optionsMode: "native", options: opcoesMotivoEntrada, placeholder: "BUSCAR MOTIVO...", displayField: "nome", searchFields: ["nome"] },
+  { id: "motivo_entrada", name: "motivo_entrada", span: 6, spanLg: 4, label: "Tipo de entrada", type: "select", optionsMode: "native", options: opcoesMotivoEntrada, placeholder: "BUSCAR MOTIVO...", displayField: "nome", searchFields: ["nome"] },
   { id: "fornecedor_id", name: "fornecedor_id", span: 6, spanLg: 8, label: "Fornecedor", type: "autocomplete", required: isMotivoEntrada("COMPRA"), errorKey: "fornecedor_id", options: fornecedoresOpcoes, placeholder: "BUSCAR FORNECEDOR...", displayField: "nome", searchFields: ["nome", "cpf", "cnpj", "cidade", "estado"], defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
   { id: "cidade_origem", name: "cidade_origem", span: 8, spanLg: 4, label: "Cidade Origem", type: "text", required: isMotivoEntrada("COMPRA"), errorKey: "cidade_origem", uppercase: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
   { id: "estado_origem", name: "estado_origem", span: 4, spanLg: 2, label: "Estado Origem", type: "text", required: isMotivoEntrada("COMPRA"), errorKey: "estado_origem", uppercase: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
-  { id: "nota_fiscal", name: "nota_fiscal", span: 6, spanLg: 3, label: "Nota Fiscal", type: "text", required: isMotivoEntrada("COMPRA"), compact: true, errorKey: "nota_fiscal", uppercase: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
-  { id: "chave_nfe", name: "chave_nfe", span: 12, spanLg: 12, label: "Chave NF-e", type: "text", required: isMotivoEntrada("COMPRA"), errorKey: "chave_nfe", uppercase: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
-  { id: "numero_gta", name: "numero_gta", span: 6, spanLg: 3, label: "Nº GTA", type: "text", required: isMotivoEntrada("COMPRA"), compact: true, errorKey: "numero_gta", uppercase: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
-  { id: "valor_total_compra", name: "valor_total_compra", span: 4, spanLg: 3, label: "Valor Total (R$)", type: "number", required: isMotivoEntrada("COMPRA"), compact: true, errorKey: "valor_total_compra", totalizable: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
-  { id: "valor_por_cabeca", name: "valor_por_cabeca", span: 4, spanLg: 3, label: "Valor p/ Cabeça (R$)", type: "number", required: isMotivoEntrada("COMPRA"), compact: true, errorKey: "valor_por_cabeca", readOnly: true, totalizable: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
-  { id: "valor_frete", name: "valor_frete", span: 4, spanLg: 3, label: "Valor Frete", type: "number", required: isMotivoEntrada("COMPRA"), compact: true, errorKey: "valor_frete", totalizable: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "nota_fiscal", name: "nota_fiscal", span: 6, spanLg: 3, label: "Nota Fiscal", type: "text", required: false, compact: true, errorKey: "nota_fiscal", uppercase: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "chave_nfe", name: "chave_nfe", span: 12, spanLg: 12, label: "Chave NF-e", type: "text", required: false, errorKey: "chave_nfe", uppercase: true, defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "numero_gta", name: "numero_gta", span: 6, spanLg: 3, label: "Nº GTA", type: "text", required: false, compact: true, errorKey: "numero_gta", uppercase: true, dica: (values) => (String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" && !String(values.numero_gta || "").trim() ? <span role="note" data-testid="aviso-sem-gta" className="text-[11px] text-amber-700">Sem GTA: confira a guia de trânsito dos animais.</span> : undefined), defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_total_compra", name: "valor_total_compra", span: 4, spanLg: 3, label: "Valor Total (R$)", type: "number", readOnly: true, compact: true, errorKey: "valor_total_compra", totalizable: true, getValue: (v) => (contas.preco_total ?? v.valor_total_compra ?? ""), defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_por_cabeca", name: "valor_por_cabeca", span: 4, spanLg: 3, label: "Valor p/ Cabeça (R$)", type: "number", compact: true, errorKey: "valor_por_cabeca", readOnly: true, totalizable: true, getValue: (v) => (contas.preco_por_cabeca ?? v.valor_por_cabeca ?? ""), defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_frete", name: "valor_frete", span: 4, spanLg: 3, label: "Frete (R$)", type: "number", compact: true, errorKey: "valor_frete", totalizable: true, render: campoDeValor("valor_frete", "Frete (R$)"), defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  // Etapa 2: o preço em UMA forma (por cabeça, por @, por kg ou total) + o valor; as despesas e o divisor da arroba.
+  { id: "preco_forma", name: "preco_forma", span: 6, spanLg: 3, label: "Forma do preço", type: "select", optionsMode: "native", options: opcoesFormaDePreco, placeholder: "FORMA DO PREÇO...", displayField: "nome", searchFields: ["nome"], defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "preco_valor", name: "preco_valor", span: 6, spanLg: 3, label: "Valor do preço (R$)", type: "number", compact: true, errorKey: "preco_valor", render: campoDeValor("preco_valor", "Valor do preço (R$)"), defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_comissao", name: "valor_comissao", span: 4, spanLg: 3, label: "Comissão (R$)", type: "number", compact: true, errorKey: "valor_comissao", render: campoDeValor("valor_comissao", "Comissão (R$)"), defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "valor_outras_despesas", name: "valor_outras_despesas", span: 4, spanLg: 3, label: "Outras despesas (R$)", type: "number", compact: true, errorKey: "valor_outras_despesas", render: campoDeValor("valor_outras_despesas", "Outras despesas (R$)"), defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
+  { id: "divisor_arroba", name: "divisor_arroba", span: 4, spanLg: 3, label: "Divisor da @ (kg)", type: "number", compact: true, errorKey: "divisor_arroba", render: campoDeValor("divisor_arroba", "Divisor da @ (kg)"), defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "COMPRA" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "COMPRA" },
   { id: "motivo_ajuste", name: "motivo_ajuste", span: 12, spanLg: 12, label: "Motivo do Ajuste", type: "textarea", required: isMotivoEntrada("AJUSTE"), wide: true, errorKey: "motivo_ajuste", defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "AJUSTE" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "AJUSTE" },
   { id: "motivo_outros", name: "motivo_outros", span: 12, spanLg: 12, label: "Motivo", type: "textarea", required: isMotivoEntrada("OUTROS"), wide: true, errorKey: "motivo_outros", defaultVisibilityRule: { sourceFieldId: "motivo_entrada", sourceFieldName: "motivo_entrada", value: "OUTROS" }, showWhen: (values) => String(values.motivo_entrada || "").trim().toUpperCase() === "OUTROS" },
   { id: "identificador_nome", name: "identificador_nome", span: 12, spanLg: 6, label: "Identificador (Nome)", type: "text", uppercase: true, placeholder: "EX: CONFINAMENTO" },
   { id: "identificador_sigla", name: "identificador_sigla", span: 6, spanLg: 3, label: "Identificador (Sigla)", type: "text", uppercase: true, placeholder: "EX: CF" },
   { id: "identificador_cor", name: "identificador_cor", span: 6, spanLg: 3, label: "Identificador (Cor)", type: "autocomplete", options: opcoesCores, placeholder: "BUSCAR COR...", displayField: "nome", searchFields: ["nome"], render: ({ value }) => <AutocompleteGenerico items={opcoesCores} value={value} onChange={(nextValue) => handleChange("identificador_cor", nextValue)} placeholder="BUSCAR COR..." displayField="nome" searchFields={["nome"]} className="w-full" inputClassName="border-0 shadow-none focus-visible:ring-0 bg-transparent h-[22px] text-xs px-1" renderItem={(item) => <div className="flex items-center gap-2 text-xs font-medium text-slate-900"><span className="w-3 h-3 rounded-full border border-slate-300" style={{ backgroundColor: item.cor }} />{item.nome}</div>} /> },
   { id: "observacoes", name: "observacoes", span: 12, spanLg: 12, label: "Observações", type: "textarea", wide: true, uppercase: true, placeholder: "OBSERVAÇÕES GERAIS..." }],
-  [setores, areasDoSetor, categoriasManejo, opcoesSexo, fornecedoresOpcoes, opcoesMotivoEntrada, opcoesCores, formData, errors, isReadOnly, quantidadesSomenteLeitura, initialData, useBase1Visual]);
+  [setores, areasDoSetor, categoriasManejo, opcoesSexo, fornecedoresOpcoes, opcoesMotivoEntrada, opcoesFormaDePreco, opcoesCores, formData, errors, isReadOnly, quantidadesSomenteLeitura, initialData, useBase1Visual, rotuloAtual, contas]);
 
   const defaultLayout = {
-    // Ordem e larguras do design (D-PROD-164): Descrição · Código · Data · Ativo numa linha só.
-    principal: ["nome", "numero_lote", "data_entrada", "status"],
+    // Ordem e larguras do design (D-PROD-164): Entrada (rótulo automático) · Nº · Data · Ativo numa linha só.
+    principal: ["rotulo", "numero_lote", "data_entrada", "status"],
     geral: ["setor_id", "area_entrada_id", "categoria_manejo_id", "sexo", "sistema_produtivo", "quantidade_cabecas", "peso_medio_kg"],
-    compra: ["motivo_entrada", "fornecedor_id", "motivo_ajuste", "motivo_outros", "cidade_origem", "estado_origem", "nota_fiscal", "numero_gta", "chave_nfe", "valor_total_compra", "valor_por_cabeca", "valor_frete"],
+    // Etapa 2: tipo · fornecedor · cidade/UF · NF, chave, GTA · forma e valor do preço · frete, comissão, outras · divisor.
+    compra: ["motivo_entrada", "motivo_ajuste", "motivo_outros", "fornecedor_id", "cidade_origem", "estado_origem", "nota_fiscal", "chave_nfe", "numero_gta", "preco_forma", "preco_valor", "valor_frete", "valor_comissao", "valor_outras_despesas", "divisor_arroba"],
     identificacao: ["identificador_nome", "identificador_sigla", "identificador_cor"],
     observacoes: ["observacoes"]
   };
@@ -565,10 +799,24 @@ export default function FormularioLote({
           ...geralSalvo.filter((id) => !CAMPOS_REMOVIDOS_DO_LOTE.includes(id) && !defaultLayout.geral.includes(id)),
         ]
       : geralSalvo;
+    /** @type {Record<string, string[]>} */
+    let layout = { ...source.layout, principal: principalFields, ...(geral ? { geral } : {}) };
+    // Etapa 2: o "nome" (Descrição) virou o rótulo automático; configuração salva que cita "nome" passa a citar "rotulo".
+    layout = Object.fromEntries(Object.entries(layout).map(([painel, ids]) => [painel, (Array.isArray(ids) ? ids : []).map((id) => (id === "nome" ? "rotulo" : id))]));
+    // Etapa 2: campo novo do padrão (forma do preço, despesas…) que a configuração salva não conhece entra no painel padrão dele.
+    const conhecidos = new Set(Object.values(layout).flat());
+    for (const [painel, ids] of Object.entries(defaultLayout)) {
+      const novos = ids.filter((id) => !conhecidos.has(id));
+      if (novos.length && panels.some((p) => p.id === painel)) layout[painel] = [...(layout[painel] || []), ...novos];
+    }
+    // Etapa 2: entrada nova — categoria, sexo, cabeças e peso vão nas LINHAS (uma por categoria), fora da grade.
+    if (linhasEditaveis) {
+      layout = Object.fromEntries(Object.entries(layout).map(([painel, ids]) => [painel, ids.filter((id) => !CAMPOS_DA_LINHA.includes(id))]));
+    }
     return {
       ...source,
       panels,
-      layout: { ...source.layout, principal: principalFields, ...(geral ? { geral } : {}) },
+      layout,
       hiddenFieldIds: (source.hiddenFieldIds || []).filter((id) => !["status", "numero_lote"].includes(id))
     };
   })();
@@ -577,6 +825,50 @@ export default function FormularioLote({
     if (panel.hidden) return false;
     return (activeLayoutConfig.layout?.[panel.id] || []).length > 0;
   });
+
+  // Etapa 2: o que vai abaixo dos campos de cada painel — as linhas da entrada (no painel do pasto de destino), as
+  // contas da compra (no painel do preço) e o atalho QUARENTENA (no painel do identificador).
+  /** @param {string} id */
+  const painelDoCampo = (id) => tabs.find((t) => (activeLayoutConfig.layout?.[t.id] || []).includes(id))?.id;
+  const painelDasLinhas = painelDoCampo("area_entrada_id") ?? tabs[0]?.id;
+  const painelDasContas = painelDoCampo("preco_forma") ?? painelDoCampo("motivo_entrada");
+  const painelDoIdentificador = painelDoCampo("identificador_nome") ?? painelDoCampo("identificador_sigla");
+  const linhasGravadas = Array.isArray(initialData?.linhas) ? initialData.linhas : [];
+  /** @param {string} panelId */
+  const extrasDoPainel = (panelId) => (
+    <>
+      {panelId === painelDasLinhas && (linhasEditaveis || linhasGravadas.length) ? (
+        <LinhasDaEntrada
+          linhas={linhasEditaveis ? linhas : linhasGravadas}
+          onChange={mudarLinhas}
+          categoriasManejo={categoriasManejo}
+          compra={ehCompra}
+          somenteLeitura={!linhasEditaveis || isReadOnly}
+          erros={errosLinhas}
+          mostrarIcone={useBase1Visual}
+          onCriarCategoria={isReadOnly || !linhasEditaveis ? undefined : (nome, indice) => {
+            linhaDoCadastroRapidoRef.current = indice;
+            setCadastroRapido({ tipo: "categoria", nome });
+          }}
+        />
+      ) : null}
+      {panelId === painelDasContas && ehCompra ? (
+        <ContasDaCompra contas={contas} />
+      ) : null}
+      {panelId === painelDoIdentificador && !isReadOnly ? (
+        <div className="px-1 pt-1">
+          <button
+            type="button"
+            onClick={aplicarQuarentena}
+            title="Marca os animais que chegam como QUARENTENA (sigla Q)"
+            className="h-[24px] rounded-[1.5px] border border-slate-300 bg-white px-2 text-xs text-slate-700"
+          >
+            Quarentena na chegada
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
 
   const saveLayoutConfig = (nextConfig) => {
     const normalized = {
@@ -660,8 +952,8 @@ export default function FormularioLote({
       >
         {!embedded ? (
           <LegacyRecordToolbar
-            title={`${formData.numero_lote ? `${formData.numero_lote} - ` : ""}${formData.nome || (isDuplicating ? "Duplicar lote" : isEditing ? "Editar lote" : "Novo lote")}`}
-            badgeLabel="LOTE"
+            title={`${formData.numero_lote ? `${formData.numero_lote} - ` : ""}${isEditing && !isDuplicating ? (initialData?.rotulo || rotuloAtual) : isDuplicating ? "Duplicar entrada de animais" : "Nova entrada de animais"}`}
+            badgeLabel="ENTRADA"
             operationLabel={operationLabel}
             showSaveActions={editMode}
             showEditAction={isReadOnly}
@@ -771,6 +1063,7 @@ export default function FormularioLote({
                     visualVariant="base1"
                     grupos={GRUPOS_DO_FORMULARIO}
                   />
+                  {extrasDoPainel(panelId)}
                 </fieldset>
               )}
             />
@@ -801,6 +1094,7 @@ export default function FormularioLote({
                       readOnly={isReadOnly}
                       visualVariant="legacy"
                     />
+                    {extrasDoPainel(activeTab)}
                   </div>
                 </div>
               </fieldset>
@@ -861,7 +1155,21 @@ export default function FormularioLote({
         empresaId={empresaSelecionadaId}
         nomeInicial={cadastroRapido?.nome ?? ""}
         onCreated={(categoria) => {
-          if (categoria?.id) handleChange("categoria_manejo_id", categoria.id);
+          if (!categoria?.id) return;
+          const linha = linhaDoCadastroRapidoRef.current;
+          linhaDoCadastroRapidoRef.current = null;
+          // Etapa 2: o cadastro rápido pedido numa linha preenche aquela linha.
+          if (linha !== null && linhasEditaveis) {
+            mudarLinhas(linhas.map((l, i) => (i === linha ? {
+              ...l,
+              categoria_manejo_id: categoria.id,
+              categoria_manejo_nome: categoria.nome || "",
+              categoria: categoriaOficialDaCategoriaManejo(categoria) || categoria.nome || "",
+              ...(categoria.sexo ? { sexo: categoria.sexo } : {}),
+            } : l)));
+            return;
+          }
+          handleChange("categoria_manejo_id", categoria.id);
         }}
       />
     </>

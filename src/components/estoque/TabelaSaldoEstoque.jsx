@@ -144,7 +144,7 @@ export const corpoDoCartaoSaldo = (item) => {
 };
 
 /**
- * D-PROD-395: nos cartões, tocar duas vezes (ou Enter) NÃO abre nada; a tabela continua abrindo os Movimentos.
+ * D-PROD-397: nos cartões, tocar duas vezes (ou Enter) NÃO abre nada; a tabela continua abrindo os Movimentos.
  * @param {any} props
  */
 export default function TabelaSaldoEstoque(props) {

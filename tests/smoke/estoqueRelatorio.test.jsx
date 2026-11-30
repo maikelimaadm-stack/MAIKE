@@ -232,7 +232,7 @@ describe('D-PROD-394 — cartões do Saldo divididos por categoria', () => {
   });
 });
 
-describe('D-PROD-395 — cartão do Saldo não abre com dois toques', () => {
+describe('D-PROD-397 — cartão do Saldo não abre com dois toques', () => {
   it('nos cartões, dois cliques e Enter não chamam o abrir; na tabela, dois cliques abrem', async () => {
     const { default: TabelaSaldoEstoque } = await import('@/components/estoque/TabelaSaldoEstoque');
     const { render: desenhar, fireEvent: disparar } = await import('@testing-library/react');

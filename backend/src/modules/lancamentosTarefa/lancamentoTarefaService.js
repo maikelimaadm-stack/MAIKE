@@ -1,5 +1,10 @@
 /**
  * Serviço de LancamentoTarefa e histórico (P5.3, D-PROD-49).
+ *
+ * D-PROD-392 (fatia 2): o PATCH de campos não muda mais `status`, `data_inicio` nem `data_conclusao` — as transições
+ * são do endpoint de ações (tarefaAcoesService). O `status` que o app antigo ainda manda no PATCH vira a ação
+ * equivalente quando a transição existe; sem transição, é ignorado. Responsáveis (vários), prazo com hora, autor no
+ * histórico, "atrasada", tempo trabalhado e as contagens de comentários e anexos.
  */
 
 import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
@@ -9,9 +14,11 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import {
+  AppError,
   attachmentOwnerInvalid,
   areaNotFound,
   loteNotFound,
+  tarefaComExecucao,
   tipoTarefaNotFound,
 } from '../../shared/errors/AppError.js';
 import { buscarTipo } from '../tiposTarefa/tipoTarefaRepository.js';
@@ -24,6 +31,8 @@ import {
   atualizarLancamentoPorId,
   excluirLancamentoPorId,
   buscarLancamentoPorIdEmQualquerTenant,
+  SELECAO_LANCAMENTO_TAREFA,
+  travarLancamento,
 } from './lancamentoTarefaRepository.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { agoraDoServidor, diaNoFuso } from '../rebanhoLedger/rebanhoLedgerTempo.js';
@@ -32,15 +41,43 @@ import {
   buscarHistorico,
   inserirHistorico,
   excluirHistoricoPorId,
+  contarEventosDaTarefa,
+  ultimoEventoDaTarefa,
 } from './historicoLancamentoTarefaRepository.js';
+import {
+  autorDoContexto,
+  comoHistoricoPublico,
+  comoLancamentoPublico,
+  exigirPermissaoNaTarefa,
+  gravarHistoricoTx,
+  projetorComFusos,
+  publicaComFuso,
+} from './tarefaComum.js';
+import { aplicarAcaoTx } from './tarefaAcoesService.js';
+import { gravarResponsaveisTx, responsaveisPedidos } from './tarefaResponsaveis.js';
+import {
+  ESTADO,
+  ESTADOS,
+  EVENTOS_DE_EXECUCAO,
+  MOTIVO_CANCELAMENTO_APP_ANTIGO,
+  OBSERVACAO_CONCLUSAO_APP_ANTIGO,
+  acaoDoStatusAntigo,
+  horaPrevistaValida,
+  textoDoPrazo,
+} from './tarefaRegras.js';
+import { tempoTrabalhadoDosEventos } from './tempoTrabalhadoTarefa.js';
+
+export { comoLancamentoPublico, comoHistoricoPublico, tempoTrabalhadoDosEventos };
 
 /** Nome do grupo criado sozinho quando a tarefa é lançada sem grupo (D-PROD-383: era de `tiposAtividade`, que saiu). */
 const NOME_GRUPO_PADRAO_OPERACAO = 'GERAL';
 
 const TIPOS_BASE = ['Manejo', 'Suplementação', 'Manutenção', 'Verificação', 'Sanitário', 'Outro'];
 const PRIORIDADES = ['Baixa', 'Média', 'Alta', 'Urgente'];
-const STATUS = ['Pendente', 'Em Andamento', 'Concluída', 'Cancelada'];
-const EVENTOS = [
+/** D-PROD-392: + "Pausada". */
+const STATUS = [...ESTADOS];
+/** Eventos que o app grava à mão no histórico (PATCH com `historico_*` e POST do histórico), como antes. */
+const EVENTOS_MANUAIS = [
   'Criação',
   'Edição',
   'Mudança de Local',
@@ -50,81 +87,25 @@ const EVENTOS = [
   'Cancelamento',
   'Comentário',
 ];
+/** Todos os eventos do histórico (D-PROD-392: os das ações, dos responsáveis, do prazo e dos anexos). */
+const EVENTOS = [
+  ...EVENTOS_MANUAIS,
+  'Início',
+  'Pausa',
+  'Retomada',
+  'Reabertura',
+  'Responsável incluído',
+  'Responsável removido',
+  'Prazo alterado',
+  'Anexo',
+  'Anexo removido',
+];
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
   const limpo = valor.trim();
   return limpo === '' ? null : limpo;
 };
-
-const comoDataIso = (valor) => {
-  if (valor === null || valor === undefined) return null;
-  if (valor instanceof Date) return valor.toISOString().slice(0, 10);
-  return String(valor).slice(0, 10);
-};
-
-const comoDateTimeIso = (valor) => {
-  if (valor === null || valor === undefined) return null;
-  if (valor instanceof Date) return valor.toISOString();
-  const texto = String(valor);
-  return texto.includes('T') ? texto : `${texto.slice(0, 10)}T00:00:00.000Z`;
-};
-
-/** @param {Record<string, unknown>} registro */
-export const comoLancamentoPublico = (registro) => ({
-  id: registro.id,
-  empresa_id: registro.empresa_id,
-  titulo: registro.titulo,
-  descricao: registro.descricao ?? null,
-  tipo: registro.tipo,
-  tipo_tarefa_id: registro.tipo_tarefa_id,
-  tipo_tarefa_nome: registro.tipo_tarefa_nome,
-  grupo_atividade_id: registro.grupo_atividade_id ?? null,
-  grupo_atividade_nome: registro.grupo_atividade_nome ?? null,
-  solicitante: registro.solicitante ?? null,
-  data_pedido: comoDataIso(registro.data_pedido),
-  setor_nome: registro.setor_nome ?? null,
-  prioridade: registro.prioridade,
-  status: registro.status,
-  data_prevista: comoDataIso(registro.data_prevista),
-  data_inicio: comoDateTimeIso(registro.data_inicio),
-  data_conclusao: comoDataIso(registro.data_conclusao),
-  area_id: registro.area_id ?? null,
-  area_nome: registro.area_nome ?? null,
-  lote_id: registro.lote_id ?? null,
-  posicao_id: registro.posicao_id ?? null,
-  lote_nome: registro.lote_nome ?? null,
-  ponto_suplementacao_id: registro.ponto_suplementacao_id ?? null,
-  coordenadas: registro.coordenadas ?? null,
-  responsavel_id: registro.responsavel_id ?? null,
-  responsavel: registro.responsavel ?? null,
-  responsavel_geral: registro.responsavel_geral ?? null,
-  observacoes: registro.observacoes ?? null,
-  observacoes_conclusao: registro.observacoes_conclusao ?? null,
-  fotos: Array.isArray(registro.fotos) ? registro.fotos : [],
-  anexos_urls: Array.isArray(registro.anexos_urls) ? registro.anexos_urls : [],
-  created_date:
-    registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
-  updated_date:
-    registro.updatedAt instanceof Date ? registro.updatedAt.toISOString() : registro.updatedAt,
-});
-
-/** @param {Record<string, unknown>} registro */
-export const comoHistoricoPublico = (registro) => ({
-  id: registro.id,
-  empresa_id: registro.empresa_id,
-  tarefa_id: registro.tarefa_id,
-  titulo_tarefa: registro.titulo_tarefa ?? null,
-  evento: registro.evento,
-  data_evento: comoDateTimeIso(registro.data_evento),
-  status: registro.status ?? null,
-  responsavel: registro.responsavel ?? null,
-  descricao: registro.descricao ?? null,
-  created_date:
-    registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
-  updated_date:
-    registro.updatedAt instanceof Date ? registro.updatedAt.toISOString() : registro.updatedAt,
-});
 
 const parseData = (valor) => {
   if (valor === undefined) return undefined;
@@ -151,14 +132,15 @@ const CAMPOS_LANCAMENTO = Object.freeze({
   prioridade: (v) => textoOuNulo(v),
   status: (v) => textoOuNulo(v),
   data_prevista: (v) => parseData(v),
+  // D-PROD-392: "HH:MM" (a rota confere o formato; o serviço confere de novo).
+  hora_prevista: (v) => (v === undefined ? undefined : v === null || v === '' ? null : String(v)),
   data_inicio: (v) => parseDateTime(v),
   data_conclusao: (v) => parseData(v),
   area_id: (v) => textoOuNulo(v),
   lote_id: (v) => textoOuNulo(v),
   ponto_suplementacao_id: (v) => textoOuNulo(v),
   coordenadas: (v) => (v === undefined ? undefined : v && typeof v === 'object' ? v : null),
-  responsavel_id: (v) => textoOuNulo(v),
-  responsavel: (v) => textoOuNulo(v),
+  // D-PROD-392: responsavel_id/responsavel saíram daqui — acompanham o primeiro responsável (tarefaResponsaveis.js).
   responsavel_geral: (v) => textoOuNulo(v),
   observacoes: (v) => textoOuNulo(v),
   observacoes_conclusao: (v) => textoOuNulo(v),
@@ -327,11 +309,12 @@ const completarCriacao = async (tx, contexto, auth, campos) => {
   return completo;
 };
 
+
 /** @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto */
 export const listar = async (contexto) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const registros = await listarLancamentos(auth.clienteId);
-  return registros.map(comoLancamentoPublico);
+  const [registros, publico] = await Promise.all([listarLancamentos(auth.clienteId), projetorComFusos(auth.clienteId)]);
+  return registros.map(publico);
 };
 
 /**
@@ -342,39 +325,28 @@ export const listar = async (contexto) => {
  */
 export const mudancas = async (contexto, query) => {
   const auth = exigirAuthContext(contexto?.auth);
-  return consultarMudancas({ clienteId: auth.clienteId, query, modelo: 'lancamentoTarefa', entidadeAuditoria: 'LancamentoTarefa', publico: comoLancamentoPublico });
+  const publico = await projetorComFusos(auth.clienteId);
+  return consultarMudancas({
+    clienteId: auth.clienteId, query, modelo: 'lancamentoTarefa', entidadeAuditoria: 'LancamentoTarefa', publico, selecao: SELECAO_LANCAMENTO_TAREFA,
+  });
 };
 
 /**
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {import('../../shared/auth/authContext.js').AuthContext} auth
- * @param {Record<string, unknown>} registro
+ * @param {Record<string, any>} registro
  * @param {{ evento?: string; descricao?: string | null; data_evento?: Date } | null} entradaHistorico
+ * @param {{ autor_id: string, autor_nome: string|null }} autor
  */
-const registrarHistoricoMapaTx = async (contexto, tx, auth, registro, entradaHistorico) => {
+const registrarHistoricoMapaTx = async (contexto, tx, auth, registro, entradaHistorico, autor) => {
   if (!entradaHistorico?.evento) return;
-  const registroHistorico = await inserirHistorico(tx, {
-    cliente_id: auth.clienteId,
-    empresa_id: registro.empresa_id,
-    tarefa_id: registro.id,
-    titulo_tarefa: registro.titulo,
+  await gravarHistoricoTx(contexto, tx, auth, registro, {
     evento: entradaHistorico.evento,
-    data_evento: entradaHistorico.data_evento ?? new Date(),
-    status: registro.status,
-    responsavel: registro.responsavel,
     descricao: entradaHistorico.descricao ?? null,
+    data_evento: entradaHistorico.data_evento ?? new Date(),
+    autor,
   });
-  await registrarEvento(
-    contexto,
-    {
-      acao: 'create',
-      entidade: 'HistoricoLancamentoTarefa',
-      entidadeId: registroHistorico.id,
-      dadosNovos: comoHistoricoPublico(registroHistorico),
-    },
-    tx
-  );
 };
 
 /** @param {Record<string, unknown>} entrada */
@@ -396,6 +368,23 @@ const separarHistoricoMapa = (entrada) => {
   return { corpo: resto, historico };
 };
 
+/** D-PROD-392: hora prevista fora de "HH:MM" (00:00–23:59) → 400. @param {Record<string, unknown>} campos */
+const exigirHoraPrevista = (campos) => {
+  if (campos.hora_prevista === undefined || campos.hora_prevista === null) return;
+  if (!horaPrevistaValida(campos.hora_prevista)) {
+    throw new AppError('REQUEST_VALIDATION_FAILED', 'hora_prevista deve ser HH:MM (00:00 a 23:59)', { details: { field: 'hora_prevista', reason: 'formato' } });
+  }
+};
+
+/**
+ * Tira do corpo os responsáveis (tratados à parte, em tarefaResponsaveis.js).
+ * @param {Record<string, unknown>} corpo
+ */
+const semResponsaveis = (corpo) => semChaves(corpo, ['responsaveis_ids', 'responsavel_id', 'responsavel']);
+
+/** Cópia do objeto sem as chaves. @param {Record<string, unknown>} obj @param {string[]} chaves */
+const semChaves = (obj, chaves) => Object.fromEntries(Object.entries(obj).filter(([k]) => !chaves.includes(k)));
+
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const { id: idInformado, ...semId } = entrada ?? {};
@@ -409,7 +398,7 @@ export const criar = async (contexto, entrada) => {
       const existente = await buscarLancamentoPorIdEmQualquerTenant(id);
       if (existente) {
         const { cliente_id: dono, ...publico } = existente;
-        return { cliente_id: dono, registro: comoLancamentoPublico(publico) };
+        return { cliente_id: dono, registro: dono === auth.clienteId ? await publicaComFuso(/** @type {any} */ (getPrismaClient()), dono, publico) : null };
       }
       return (await foiExcluidoNoHistorico(auth.clienteId, 'LancamentoTarefa', id))
         ? { cliente_id: auth.clienteId, excluido: true, registro: null }
@@ -428,54 +417,90 @@ export const criar = async (contexto, entrada) => {
 const criarNaTransacao = async (contexto, auth, entrada, idDoAparelho) => {
   const prisma = getPrismaClient();
   const { corpo, historico } = separarHistoricoMapa(entrada);
-  const campos = camposDeLancamento(corpo);
+  const idsResponsaveis = responsaveisPedidos(corpo);
+  const campos = camposDeLancamento(semResponsaveis(corpo));
+  exigirHoraPrevista(campos);
+  // D-PROD-392: tarefa criada já em andamento (app antigo) abre o trecho de tempo agora.
+  if (campos.status === ESTADO.EM_ANDAMENTO) {
+    const agora = agoraDoServidor();
+    if (!campos.data_inicio) campos.data_inicio = agora;
+    campos.em_andamento_desde = agora;
+  }
   if (!campos.tipo_tarefa_id) campos.tipo_tarefa_id = await garantirTipoSemTipo(contexto, auth.clienteId);
 
   const criado = await prisma.$transaction(async (tx) => {
     const dados = await aplicarCachesDeFk(tx, auth.clienteId, await completarCriacao(tx, contexto, auth, campos));
-    const registro = await inserirLancamento(tx, {
+    const inserido = await inserirLancamento(tx, {
       ...dados,
       ...(idDoAparelho ? { id: idDoAparelho } : {}),
       cliente_id: auth.clienteId,
     });
-    const publico = comoLancamentoPublico(registro);
+    const autor = await autorDoContexto(tx, auth);
+    if (idsResponsaveis && idsResponsaveis.length > 0) {
+      // Na criação, os responsáveis são parte da tarefa nova (o histórico de inclusão é só na edição).
+      const { compat } = await gravarResponsaveisTx(contexto, tx, auth, inserido, idsResponsaveis, { autor, historico: false });
+      await atualizarLancamentoPorId(tx, auth.clienteId, inserido.id, compat);
+    }
+    const registro = /** @type {Record<string, any>} */ (await buscarLancamento(auth.clienteId, inserido.id, tx));
+    const publico = await publicaComFuso(tx, auth.clienteId, registro);
     await registrarEvento(
       contexto,
       { acao: 'create', entidade: 'LancamentoTarefa', entidadeId: registro.id, dadosNovos: publico },
       tx
     );
-    await registrarHistoricoMapaTx(contexto, tx, auth, registro, historico);
+    await registrarHistoricoMapaTx(contexto, tx, auth, registro, historico, autor);
     return publico;
   });
 
   return criado;
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} entrada */
+/** Data do evento que o app antigo manda junto do status: no futuro (relógio adiantado) vale agora. @param {Date|undefined} d */
+const dataDoAppAntigo = (d) => {
+  const agora = agoraDoServidor();
+  return d && d.getTime() <= agora.getTime() ? d : agora;
+};
+
+/**
+ * `PATCH /lancamentos-tarefa/:id` — edição dos campos (quem gerencia). Também atende o app antigo, que manda o status,
+ * soma fotos e grava histórico por aqui (quem gerencia ou um responsável).
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} entrada
+ */
 export const atualizar = async (contexto, id, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
   const { corpo: corpoComFotosNovas, historico } = separarHistoricoMapa(entrada);
   const { fotos_adicionar: fotosAdicionar, ...corpoComVersao } = corpoComFotosNovas;
-  const { versaoEsperada, resto: corpo } = separarVersaoEsperada(corpoComVersao);
+  const { versaoEsperada, resto: corpoBruto } = separarVersaoEsperada(corpoComVersao);
+  // D-PROD-392: o PATCH não muda mais status nem as datas de execução; o status do app antigo vira ação (abaixo).
+  const statusBruto = corpoBruto.status;
+  const corpo = semChaves(corpoBruto, ['status', 'data_inicio', 'data_conclusao']);
+  const statusPedido = typeof statusBruto === 'string' && statusBruto.trim() ? statusBruto.trim() : undefined;
   const somarFotos = Array.isArray(fotosAdicionar) && fotosAdicionar.length > 0;
 
   return prisma.$transaction(async (tx) => {
-    // D-PROD-335: quem soma fotos trava a tarefa antes de ler as atuais (dois envios ao mesmo tempo não se apagam).
-    // D-PROD-344: quem manda a versão também (a conferência vale sob a trava).
-    if (somarFotos || versaoEsperada) await tx.$queryRaw`SELECT id FROM "LancamentoTarefa" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR UPDATE`;
+    // D-PROD-335/344/389: trava a tarefa antes de ler (fotos somadas, versão, status, responsáveis).
+    await travarLancamento(tx, auth.clienteId, id);
     const anterior = await buscarLancamento(auth.clienteId, id, tx);
     if (!anterior) throw attachmentOwnerInvalid();
 
-    const campos = camposDeLancamento(corpo);
+    const idsResponsaveis = responsaveisPedidos(corpo, anterior);
+    const campos = camposDeLancamento(semResponsaveis(corpo));
+    exigirHoraPrevista(campos);
+    const acaoAntiga = statusPedido ? acaoDoStatusAntigo(anterior.status, statusPedido) : null;
+    // Edição de campo (ou de responsáveis) é de quem gerencia; status, fotos e histórico, de quem age na tarefa.
+    const editaCampos = Object.keys(campos).some((c) => c !== 'observacoes_conclusao') || idsResponsaveis !== null;
+    await exigirPermissaoNaTarefa(contexto, tx, auth, anterior, editaCampos ? 'editar' : 'agir');
+
     // D-PROD-344: a edição de campos confere a versão que a pessoa viu (como no lote, D-PROD-316). Somar fotos e
     // registrar no histórico não apagam o que outra pessoa fez: não conferem.
-    if (Object.keys(campos).length > 0) {
-      await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'LancamentoTarefa', registro: anterior, versaoEsperada, rotulo: 'A tarefa', pedido: campos });
+    const pedidoDaVersao = { ...campos, ...(statusPedido ? { status: statusPedido } : {}) };
+    if (Object.keys(pedidoDaVersao).length > 0) {
+      await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'LancamentoTarefa', registro: anterior, versaoEsperada, rotulo: 'A tarefa', pedido: pedidoDaVersao });
     }
     // D-PROD-342: a edição pedida já está toda na tarefa (e as fotos a somar já estão nela)?
     const fotosJaNaTarefa = !somarFotos || fotosAdicionar.every((f) => (Array.isArray(anterior.fotos) ? anterior.fotos : []).includes(String(f)));
-    const repeticao = (Object.keys(campos).length > 0 || somarFotos) && fotosJaNaTarefa && (Object.keys(campos).length === 0 || pedidoJaAplicado(anterior, campos));
+    const repeticao = (Object.keys(pedidoDaVersao).length > 0 || somarFotos) && fotosJaNaTarefa && (Object.keys(pedidoDaVersao).length === 0 || pedidoJaAplicado(anterior, pedidoDaVersao));
     if (somarFotos) {
       // D-PROD-335: a foto tirada sem internet sobe e é SOMADA às fotos que a tarefa tem agora no servidor. Antes o
       // aparelho mandava a lista inteira lida da cópia dele: cópia antiga (ou de outra fazenda) apagava as fotos que
@@ -483,46 +508,99 @@ export const atualizar = async (contexto, id, entrada) => {
       const base = Array.isArray(campos.fotos) ? campos.fotos : Array.isArray(anterior.fotos) ? anterior.fotos : [];
       campos.fotos = [...new Set([...base.map(String), ...fotosAdicionar.map(String)])];
     }
-    const dados =
-      Object.keys(campos).length > 0
-        ? await aplicarCachesDeFk(tx, auth.clienteId, campos)
-        : {};
+    const autor = await autorDoContexto(tx, auth);
 
-    const registro =
-      Object.keys(dados).length > 0
-        ? await atualizarLancamentoPorId(tx, auth.clienteId, id, dados)
-        : anterior;
+    /** @type {Record<string, any>} */
+    let atual = anterior;
+    let historicoUsado = false;
+    if (acaoAntiga) {
+      // App antigo: o status vira a ação. A linha do histórico que ele mandou junto vale no lugar da padrão.
+      const dataEvento = dataDoAppAntigo(historico?.data_evento);
+      const observacao = acaoAntiga === 'concluir'
+        ? (typeof campos.observacoes_conclusao === 'string' && campos.observacoes_conclusao) || OBSERVACAO_CONCLUSAO_APP_ANTIGO
+        : null;
+      atual = await aplicarAcaoTx(contexto, tx, auth, anterior, {
+        acao: acaoAntiga,
+        dataEvento,
+        observacao,
+        motivo: acaoAntiga === 'cancelar' ? MOTIVO_CANCELAMENTO_APP_ANTIGO : null,
+        autor,
+        historico: historico ? { evento: historico.evento, descricao: historico.descricao, data_evento: dataEvento } : null,
+      });
+      historicoUsado = Boolean(historico);
+      delete campos.observacoes_conclusao;
+    }
 
-    const publico = comoLancamentoPublico(registro);
-    await registrarEvento(
-      contexto,
-      {
-        acao: 'update',
-        entidade: 'LancamentoTarefa',
-        entidadeId: id,
-        dadosAnteriores: comoLancamentoPublico(anterior),
-        dadosNovos: publico,
-      },
-      tx
-    );
+    const dados = Object.keys(campos).length > 0 ? await aplicarCachesDeFk(tx, auth.clienteId, campos) : {};
+    if (idsResponsaveis !== null) {
+      const { compat } = await gravarResponsaveisTx(contexto, tx, auth, atual, idsResponsaveis, { autor, historico: true });
+      Object.assign(dados, compat);
+    }
+    if (Object.keys(dados).length > 0) atual = await atualizarLancamentoPorId(tx, auth.clienteId, id, dados);
+
+    // D-PROD-392: mudou o prazo (data e/ou hora) → "Prazo alterado" (de X para Y).
+    const prazoAntes = textoDoPrazo(anterior.data_prevista, anterior.hora_prevista);
+    const prazoDepois = textoDoPrazo(atual.data_prevista, atual.hora_prevista);
+    if (prazoAntes !== prazoDepois) {
+      await gravarHistoricoTx(contexto, tx, auth, atual, { evento: 'Prazo alterado', descricao: `de ${prazoAntes} para ${prazoDepois}`, autor });
+    }
+
+    const registro = /** @type {Record<string, any>} */ (await buscarLancamento(auth.clienteId, id, tx));
+    const publico = await publicaComFuso(tx, auth.clienteId, registro);
+    // A ação do app antigo já gravou a própria auditoria; a edição de campos junto dela grava a sua.
+    if (!acaoAntiga || Object.keys(dados).length > 0) {
+      await registrarEvento(
+        contexto,
+        { acao: 'update', entidade: 'LancamentoTarefa', entidadeId: id, dadosAnteriores: comoLancamentoPublico(anterior), dadosNovos: publico },
+        tx
+      );
+    }
     // D-PROD-342: a MESMA edição repetida (o celular não recebeu a resposta e mandou de novo) não grava outra linha no
     // histórico — "Conclusão" duas vezes. Um registro só de histórico (sem campos, ex.: "Registro") continua valendo.
-    if (!repeticao) await registrarHistoricoMapaTx(contexto, tx, auth, registro, historico);
+    // D-PROD-392: status ignorado (sem transição) com a mesma linha que a última do histórico também é repetição.
+    if (!historicoUsado && !repeticao && !(statusPedido && !acaoAntiga && (await mesmaLinhaQueAUltima(tx, auth.clienteId, id, historico)))) {
+      await registrarHistoricoMapaTx(contexto, tx, auth, registro, historico, autor);
+    }
     return publico;
   });
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id */
+/**
+ * O app antigo manda de novo o mesmo status (já ignorado) com a mesma linha do histórico: ela já é a última?
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} tarefaId
+ * @param {{ evento: string, descricao: string|null } | null} historico
+ */
+const mesmaLinhaQueAUltima = async (tx, clienteId, tarefaId, historico) => {
+  if (!historico) return false;
+  const ultima = await ultimoEventoDaTarefa(tx, clienteId, tarefaId);
+  return Boolean(ultima) && ultima.evento === historico.evento && (ultima.descricao ?? null) === (historico.descricao ?? null);
+};
+
+/**
+ * `DELETE /lancamentos-tarefa/:id` — exclusão de vez (a guarda da rota confere a permissão). D-PROD-392: só sem
+ * execução (nenhum Início, Pausa, Retomada, Conclusão, Reabertura ou Cancelamento); senão 409 TAREFA_COM_EXECUCAO.
+ * Os comentários, anexos e responsáveis saem junto (cascade); a auditoria registra cada um (a sincronização do
+ * aparelho os tira da lista).
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id
+ */
 export const excluir = async (contexto, id) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
 
   await prisma.$transaction(async (tx) => {
+    await travarLancamento(tx, auth.clienteId, id);
     const anterior = await buscarLancamento(auth.clienteId, id, tx);
     if (!anterior) throw attachmentOwnerInvalid();
+    if ((await contarEventosDaTarefa(tx, auth.clienteId, id, EVENTOS_DE_EXECUCAO)) > 0) throw tarefaComExecucao();
 
+    const [comentarios, anexos] = await Promise.all([
+      tx.comentarioTarefa.findMany({ where: { cliente_id: auth.clienteId, tarefa_id: id }, select: { id: true } }),
+      tx.anexoTarefa.findMany({ where: { cliente_id: auth.clienteId, tarefa_id: id }, select: { id: true } }),
+    ]);
     await excluirLancamentoPorId(tx, auth.clienteId, id);
 
+    for (const a of anexos) await registrarEvento(contexto, { acao: 'delete', entidade: 'AnexoTarefa', entidadeId: a.id, dadosAnteriores: { id: a.id, tarefa_id: id } }, tx);
+    for (const c of comentarios) await registrarEvento(contexto, { acao: 'delete', entidade: 'ComentarioTarefa', entidadeId: c.id, dadosAnteriores: { id: c.id, tarefa_id: id } }, tx);
     await registrarEvento(
       contexto,
       {
@@ -535,6 +613,7 @@ export const excluir = async (contexto, id) => {
     );
   });
 };
+
 
 /** @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {{ limite?: number }} [query] */
 export const listarHistorico = async (contexto, query = {}) => {
@@ -566,7 +645,11 @@ const camposDeHistorico = (entrada) => {
   return saida;
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
+
+/**
+ * `POST /historicos-lancamento-tarefa` — linha à mão no histórico (quem gerencia ou um responsável da tarefa).
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada
+ */
 export const criarHistorico = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
@@ -576,11 +659,13 @@ export const criarHistorico = async (contexto, entrada) => {
     const tarefaId = String(campos.tarefa_id);
     const tarefa = await buscarLancamento(auth.clienteId, tarefaId, tx);
     if (!tarefa) throw attachmentOwnerInvalid();
+    await exigirPermissaoNaTarefa(contexto, tx, auth, tarefa, 'comentar');
+    const autor = await autorDoContexto(tx, auth);
 
     // D-PROD-137 (TAR-01): empresa, título e status saem da tarefa RELIDA, como no
     // caminho interno (`registrarHistoricoMapaTx`). Com `empresa_id` do corpo, o
     // evento sumia do painel da tarefa (cache por empresa) e aparecia como
-    // vínculo de outra empresa.
+    // vínculo de outra empresa. D-PROD-392: o autor vem do auth_context.
     const registro = await inserirHistorico(tx, {
       ...campos,
       cliente_id: auth.clienteId,
@@ -588,6 +673,8 @@ export const criarHistorico = async (contexto, entrada) => {
       empresa_id: tarefa.empresa_id,
       titulo_tarefa: tarefa.titulo,
       status: tarefa.status,
+      autor_id: autor.autor_id,
+      autor_nome: autor.autor_nome,
     });
     const publico = comoHistoricoPublico(registro);
     await registrarEvento(
@@ -630,4 +717,5 @@ export const enumsContrato = Object.freeze({
   PRIORIDADES,
   STATUS,
   EVENTOS,
+  EVENTOS_MANUAIS,
 });

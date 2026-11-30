@@ -1,6 +1,6 @@
-# MAIKE-ESTOQUE-SALDO — cartão não abre com dois toques (D-PROD-395)
+# MAIKE-ESTOQUE-SALDO — cartão não abre com dois toques (D-PROD-397)
 
-**Data:** 2026-11-30 · **Decisão:** D-PROD-395 · **Migration:** nenhuma
+**Data:** 2026-11-30 · **Decisão:** D-PROD-397 · **Migration:** nenhuma
 
 ## Pedido
 

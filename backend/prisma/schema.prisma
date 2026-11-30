@@ -88,6 +88,10 @@ model Cliente {
   produtos           Produto[]
   lancamentosTarefa  LancamentoTarefa[]
   historicosLancamentoTarefa HistoricoLancamentoTarefa[]
+  // D-PROD-392 — tarefas no padrão de campo: responsáveis, comentários e anexos (áudio).
+  tarefaResponsaveis     TarefaResponsavel[]
+  comentariosTarefa      ComentarioTarefa[]
+  anexosTarefa           AnexoTarefa[]
   empresas               Empresa[]
   permissoes             Permissao[]
   fornecedores           Fornecedor[]
@@ -108,6 +112,7 @@ model Cliente {
   bebedourosAlertas      BebedouroAlerta[]
   rebanhoAtivacoes       RebanhoLedgerAtivacao[]
   posicoesRebanho        PosicaoRebanho[]
+  entradasAnimaisLinhas  EntradaAnimaisLinha[]
   centrosCusto           CentroCusto[]
   centrosResultado       CentroResultado[]
   centrosCustoResultado  CentroCustoResultado[]
@@ -1034,6 +1039,16 @@ model Lote {
   valor_total_compra            Decimal?  @db.Decimal(14, 4)
   valor_por_cabeca              Decimal?  @db.Decimal(14, 4)
   valor_frete                   Decimal?  @db.Decimal(14, 4)
+  // Rebanho por pasto × categoria, etapa 2: a COMPRA melhorada (pesos totais na origem e na chegada, a forma e o
+  // valor do preço digitados, comissão, outras despesas, divisor da arroba — vazio = 30 — e a conta a pagar gerada).
+  peso_origem_total_kg          Decimal?  @db.Decimal(14, 4)
+  peso_chegada_total_kg         Decimal?  @db.Decimal(14, 4)
+  preco_forma                   String?   @db.VarChar(16)
+  preco_valor                   Decimal?  @db.Decimal(14, 4)
+  valor_comissao                Decimal?  @db.Decimal(14, 4)
+  valor_outras_despesas         Decimal?  @db.Decimal(14, 4)
+  divisor_arroba                Decimal?  @db.Decimal(6, 2)
+  operacao_financeira_id        String?   @db.VarChar(64)
   motivo_ajuste                 String?   @db.VarChar(255)
   motivo_outros                 String?   @db.VarChar(255)
   observacoes                   String?   @db.VarChar(2000)
@@ -1055,6 +1070,7 @@ model Lote {
   lancamentos LancamentoTarefa[]
 
   posicoesRebanho PosicaoRebanho[]
+  linhas          EntradaAnimaisLinha[]
   @@unique([cliente_id, numero_lote])
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
@@ -1065,6 +1081,38 @@ model Lote {
   // MAIKE-SINCRONIZACAO-INDICES
   /// D-PROD-315: a sincronização incremental (`GET /…/mudancas`) lê por `updatedAt` e desempata pelo id.
   @@index([cliente_id, updatedAt, id])
+}
+
+/// Rebanho por pasto × categoria, etapa 2: as LINHAS da entrada de animais (uma por categoria). A entrada é o
+/// cabeçalho (`Lote`, que vira `CADANIMAIS` na etapa 3). Entrada antiga sem linha é lida como UMA linha das próprias
+/// colunas.
+model EntradaAnimaisLinha {
+  id                    String   @id @default(cuid())
+  cliente_id            String   @db.VarChar(64)
+  empresa_id            String   @db.VarChar(64)
+  entrada_id            String   @db.VarChar(64)
+  ordem                 Int
+  categoria             String   @db.VarChar(128)
+  sexo                  String?  @db.VarChar(32)
+  categoria_manejo_id   String?  @db.VarChar(64)
+  categoria_manejo_nome String?  @db.VarChar(255)
+  cabecas               Int
+  peso_medio_kg         Decimal? @db.Decimal(14, 4)
+  peso_origem_medio_kg  Decimal? @db.Decimal(14, 4)
+  raca                  String?  @db.VarChar(128)
+  idade_media_meses     Int?
+  sistema_produtivo     String?  @db.VarChar(128)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa Empresa @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  entrada Lote    @relation(fields: [cliente_id, entrada_id], references: [cliente_id, id], onDelete: Cascade)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, entrada_id, ordem])
+  @@index([cliente_id, empresa_id, entrada_id])
+  @@map("CADANIMAISLINHA")
 }
 
 // ---------------------------------------------------------------------------
@@ -1262,6 +1310,12 @@ model LancamentoTarefa {
   observacoes_conclusao  String?   @db.VarChar(2000)
   fotos                  String[]  @default([])
   anexos_urls            String[]  @default([])
+  /// D-PROD-392 — hora do prazo ("HH:MM", 00:00–23:59); sem hora, o prazo é o fim do dia de `data_prevista`.
+  hora_prevista          String?   @db.VarChar(5)
+  /// D-PROD-392 — tempo trabalhado dos trechos já fechados (null = 0); só as ações mexem, nunca é digitado.
+  trabalhado_segundos    Int?
+  /// D-PROD-392 — começo do trecho aberto (tarefa Em Andamento); null fora dele.
+  em_andamento_desde     DateTime?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
@@ -1272,6 +1326,10 @@ model LancamentoTarefa {
   posicao  PosicaoRebanho? @relation(fields: [cliente_id, posicao_id], references: [cliente_id, id], onDelete: Restrict)
   area     AreaPastagem?   @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
   historicos HistoricoLancamentoTarefa[]
+  // D-PROD-392 — responsáveis, comentários e anexos (áudio e anexos de comentário).
+  responsaveis TarefaResponsavel[]
+  comentarios  ComentarioTarefa[]
+  anexos       AnexoTarefa[]
   // D-PROD-190 — atividades executadas a partir desta demanda.
 
   @@unique([cliente_id, id])
@@ -1299,6 +1357,9 @@ model HistoricoLancamentoTarefa {
   status        String?  @db.VarChar(32)
   responsavel   String?  @db.VarChar(255)
   descricao     String?  @db.VarChar(2000)
+  /// D-PROD-392 — quem fez (vem do auth_context, nunca do corpo).
+  autor_id      String?  @db.VarChar(64)
+  autor_nome    String?  @db.VarChar(255)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -1309,6 +1370,81 @@ model HistoricoLancamentoTarefa {
   @@index([cliente_id, tarefa_id])
   @@index([cliente_id, empresa_id])
   @@index([cliente_id, data_evento])
+}
+
+// ---------------------------------------------------------------------------
+// D-PROD-392 — tarefas no padrão de campo (fatia 2).
+//
+// TarefaResponsavel: os responsáveis da tarefa (0 a 10, ordem de inclusão). Até a
+// fatia 2b, `LancamentoTarefa.responsavel_id`/`responsavel` continuam iguais ao
+// PRIMEIRO responsável (o app antigo lê esses dois).
+// ComentarioTarefa: comentários (texto e/ou anexos); o id pode vir do aparelho.
+// AnexoTarefa: áudio da tarefa e anexos de comentário (as fotos da tarefa
+// continuam em `LancamentoTarefa.fotos`). Apagar a tarefa apaga tudo isso.
+// ---------------------------------------------------------------------------
+model TarefaResponsavel {
+  id           String   @id @default(cuid())
+  cliente_id   String   @db.VarChar(64)
+  tarefa_id    String   @db.VarChar(64)
+  usuario_id   String   @db.VarChar(64)
+  usuario_nome String?  @db.VarChar(255)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cliente Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  tarefa  LancamentoTarefa @relation(fields: [cliente_id, tarefa_id], references: [cliente_id, id], onDelete: Cascade)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, tarefa_id, usuario_id])
+  @@index([cliente_id, usuario_id])
+}
+
+model ComentarioTarefa {
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  empresa_id String   @db.VarChar(64)
+  tarefa_id  String   @db.VarChar(64)
+  autor_id   String   @db.VarChar(64)
+  autor_nome String?  @db.VarChar(255)
+  texto      String?  @db.VarChar(2000)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cliente Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  tarefa  LancamentoTarefa @relation(fields: [cliente_id, tarefa_id], references: [cliente_id, id], onDelete: Cascade)
+  anexos  AnexoTarefa[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, tarefa_id])
+  @@index([cliente_id, updatedAt])
+}
+
+model AnexoTarefa {
+  id               String   @id @default(cuid())
+  cliente_id       String   @db.VarChar(64)
+  empresa_id       String   @db.VarChar(64)
+  tarefa_id        String   @db.VarChar(64)
+  comentario_id    String?  @db.VarChar(64)
+  /// 'foto' | 'audio' (CHECK na migration; a API também confere).
+  tipo             String   @db.VarChar(16)
+  url              String
+  nome             String?  @db.VarChar(255)
+  duracao_segundos Int?
+  tamanho_bytes    Int?
+  mime             String?  @db.VarChar(64)
+  autor_id         String   @db.VarChar(64)
+  autor_nome       String?  @db.VarChar(255)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  cliente    Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  tarefa     LancamentoTarefa  @relation(fields: [cliente_id, tarefa_id], references: [cliente_id, id], onDelete: Cascade)
+  comentario ComentarioTarefa? @relation(fields: [cliente_id, comentario_id], references: [cliente_id, id], onDelete: Cascade)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, tarefa_id])
+  @@index([cliente_id, comentario_id])
+  @@index([cliente_id, updatedAt])
 }
 // ---------------------------------------------------------------------------
 // P5.4 — saída Base44: Empresa, estoque, suplementação, permissões (D-PROD-50+).
@@ -1343,6 +1479,7 @@ model Empresa {
 
   rebanhoAtivacao RebanhoLedgerAtivacao[]
   posicoesRebanho PosicaoRebanho[]
+  entradasAnimaisLinhas EntradaAnimaisLinha[]
   eventosRebanho  EventoRebanho[]
   // D-PROD-146: cadastros de gestão (sem financeiro transacional).
   centrosCusto           CentroCusto[]

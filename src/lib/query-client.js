@@ -9,7 +9,13 @@ export const queryClientInstance = new QueryClient({
 			// D-PROD-301: sem internet a leitura RODA (lê do celular: cache do mapa, leituras
 			// guardadas, entidades). Com o padrão ('online') o React Query pausava toda consulta
 			// sem sinal: o detalhe do depósito ficava "carregando"/zerado até a internet voltar.
-			// As gravações (mutations) continuam no padrão: as telas recusam ou guardam na fila.
+			networkMode: 'always',
+		},
+		mutations: {
+			// D-PROD-387: as gravações também RODAM sem internet. No padrão ('online') o React Query PAUSAVA a gravação
+			// assim que o celular avisava que perdeu a rede (modo avião) e só a soltava quando a internet voltava: a tela
+			// ficava "Salvando…" para sempre e a fila do aparelho (que guarda a tarefa, o ponto, a foto) nem era chamada.
+			// Agora quem decide é a gravação: o que tem fila guarda no celular; o que só vai com internet recusa com aviso.
 			networkMode: 'always',
 		},
 	},

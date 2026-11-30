@@ -60,6 +60,14 @@ Até a aplicação, o preflight acusa esta migration como pendente, e o próximo
 
 **Os dados das atividades são apagados e não voltam.** Se o proprietário quiser guardar uma cópia, ela precisa ser exportada antes do passo 1.
 
+## Aplicada em produção (2026-11-30)
+
+GO do proprietário: "pode aplicar o banco ok pode aplicar". Caminho do SQL do Supabase (como na UE-1, D-PROD-371), porque o `release-migrate` não passa `MIGRATION_CONTRACT_AUTORIZADO`:
+
+- preflight somente leitura: banco certo (identificador do sistema), 84 migrations concluídas e nenhuma com falha, a anterior com o checksum do repositório, as 16 tabelas do dono certo, nenhum abastecimento ligado; 8 linhas nas tabelas (Atividade 2, AtividadeApontamento 2, AtividadeArea 2, TipoAtividade 2, de um cliente), impressão `d5a8133a11b5`;
+- uma transação só: conferências do alvo, a impressão em `maike.remover_atividades_impressao`, o `migration.sql` sem mudança e o registro em `_prisma_migrations` com o checksum do repositório; primeiro um ensaio com ROLLBACK, depois o COMMIT;
+- conferido: 85 migrations concluídas, nenhuma com falha, 99 tabelas, nenhuma das 16 restante, `AbastecimentoBem` sem `atividade_id`/`apontamento_id`, grupos de atividade, tarefas e abastecimentos no lugar.
+
 ## Próximo
 
 O proprietário explica a estrutura nova das atividades (cadastro, lançamentos), que será uma missão própria, com decisão nova.

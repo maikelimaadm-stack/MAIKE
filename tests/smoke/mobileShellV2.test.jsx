@@ -85,10 +85,10 @@ describe('MSH — tela de Módulos do celular', () => {
 describe('MSH — barra inferior e cabeçalho', () => {
   const layout = () => codigo('src/Layout.jsx');
 
-  it('MSH5 — barra inferior: Mapa, Módulos, Lotes, Bebedouros', () => {
+  it('MSH5 — barra inferior: Mapa, Módulos, Entradas (entrada de animais), Bebedouros', () => {
     const fonte = layout();
     const bloco = fonte.slice(fonte.indexOf('FIXED_MOBILE_NAV_ITEMS = ['), fonte.indexOf('];', fonte.indexOf('FIXED_MOBILE_NAV_ITEMS = [')));
-    expect(bloco.match(/label: "([^"]+)"/g)).toEqual(['label: "Mapa"', 'label: "Módulos"', 'label: "Lotes"', 'label: "Bebedouros"']);
+    expect(bloco.match(/label: "([^"]+)"/g)).toEqual(['label: "Mapa"', 'label: "Módulos"', 'label: "Entradas"', 'label: "Bebedouros"']);
   });
 
   it('MSH6 — barra inferior some com registro aberto', () => {

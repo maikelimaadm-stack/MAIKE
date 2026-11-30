@@ -94,6 +94,25 @@ const COLUNAS_OK = [
   // D-PROD-323: a quantidade padrão do produto.
   { table_name: 'Produto', column_name: 'quantidade_padrao' },
   { table_name: 'Produto', column_name: 'quantidade_padrao_unidade' },
+  // D-PROD-392: as tarefas no padrão de campo (prazo com hora, tempo, autor do histórico e as 3 tabelas novas).
+  { table_name: 'LancamentoTarefa', column_name: 'hora_prevista' },
+  { table_name: 'LancamentoTarefa', column_name: 'trabalhado_segundos' },
+  { table_name: 'LancamentoTarefa', column_name: 'em_andamento_desde' },
+  { table_name: 'HistoricoLancamentoTarefa', column_name: 'autor_id' },
+  { table_name: 'HistoricoLancamentoTarefa', column_name: 'autor_nome' },
+  { table_name: 'TarefaResponsavel', column_name: 'usuario_id' },
+  { table_name: 'ComentarioTarefa', column_name: 'texto' },
+  { table_name: 'AnexoTarefa', column_name: 'tipo' },
+  // D-PROD-396: as linhas da entrada de animais e as 8 colunas da compra no Lote.
+  { table_name: 'CADANIMAISLINHA', column_name: 'cabecas' },
+  { table_name: 'Lote', column_name: 'peso_origem_total_kg' },
+  { table_name: 'Lote', column_name: 'peso_chegada_total_kg' },
+  { table_name: 'Lote', column_name: 'preco_forma' },
+  { table_name: 'Lote', column_name: 'preco_valor' },
+  { table_name: 'Lote', column_name: 'valor_comissao' },
+  { table_name: 'Lote', column_name: 'valor_outras_despesas' },
+  { table_name: 'Lote', column_name: 'divisor_arroba' },
+  { table_name: 'Lote', column_name: 'operacao_financeira_id' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };
@@ -207,7 +226,10 @@ test('B12 (D-PROD-162): a consulta de colunas é MONTADA de COLUNAS_EXIGIDAS —
   assert.deepEqual(pares, COLUNAS_EXIGIDAS.map(([t, c]) => `${t}.${c}`), 'nada a mais nem a menos na consulta');
   // D-PROD-383: as colunas da reforma (D-PROD-276), do jato (D-PROD-283) e da linha de produto da atividade (D-PROD-310)
   // saíram com as atividades; as demais continuam exigidas.
-  for (const k of ['AbastecimentoBem.quantidade', 'AbastecimentoBem.unidade', 'TanqueBemProduto.produto_id', 'TipoPatrimonial.usa_produto', 'TipoPatrimonial.forma_produto', 'TipoPatrimonial.capacidade', 'TipoPatrimonial.capacidade_unidade', 'Produto.controla_lote', 'EstoqueLoteNota.data_validade', 'ProdutoUnidadeConversao.fator', 'CADFORMULACAO.consumo_minimo_pv', 'BemPatrimonial.usa_produto', 'BemPatrimonial.forma_produto', 'BemPatrimonial.capacidade', 'BemPatrimonial.capacidade_unidade', 'MovimentacaoEstoque.unidade_lancamento', 'MovimentacaoEstoque.quantidade_lancamento', 'MovimentacaoEstoque.fator_lancamento']) {
+  for (const k of ['AbastecimentoBem.quantidade', 'AbastecimentoBem.unidade', 'TanqueBemProduto.produto_id', 'TipoPatrimonial.usa_produto', 'TipoPatrimonial.forma_produto', 'TipoPatrimonial.capacidade', 'TipoPatrimonial.capacidade_unidade', 'Produto.controla_lote', 'EstoqueLoteNota.data_validade', 'ProdutoUnidadeConversao.fator', 'CADFORMULACAO.consumo_minimo_pv', 'BemPatrimonial.usa_produto', 'BemPatrimonial.forma_produto', 'BemPatrimonial.capacidade', 'BemPatrimonial.capacidade_unidade', 'MovimentacaoEstoque.unidade_lancamento', 'MovimentacaoEstoque.quantidade_lancamento', 'MovimentacaoEstoque.fator_lancamento',
+    // D-PROD-392: as tarefas no padrão de campo.
+    'LancamentoTarefa.hora_prevista', 'LancamentoTarefa.trabalhado_segundos', 'LancamentoTarefa.em_andamento_desde', 'HistoricoLancamentoTarefa.autor_id',
+    'HistoricoLancamentoTarefa.autor_nome', 'TarefaResponsavel.usuario_id', 'ComentarioTarefa.texto', 'AnexoTarefa.tipo']) {
     assert.ok(pares.includes(k), k);
     const r = avaliarPreflight(pronto({ colunas: COLUNAS_OK.filter((c) => `${c.table_name}.${c.column_name}` !== k) }));
     assert.equal(r.ok, false, k);
