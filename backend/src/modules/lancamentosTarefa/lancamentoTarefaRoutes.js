@@ -1,5 +1,9 @@
 /**
  * Rotas de LancamentoTarefa e histórico (P5.3, D-PROD-49).
+ *
+ * D-PROD-389 (fatia 2): ações da tarefa (`/:id/acoes`), comentários e anexos, e a sincronização deles. A permissão
+ * deixou de ser "só acesso total": ver lancamentosTarefa/tarefaPermissoes.js (criar, editar e excluir pela guarda da
+ * rota; agir, comentar e anexar no serviço, que sabe quem são os responsáveis da tarefa).
  */
 
 import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
@@ -17,9 +21,18 @@ import {
   excluirHistorico,
   enumsContrato,
 } from './lancamentoTarefaService.js';
-import { GUARDAS } from '../../shared/auth/guardasRotas.js';
+import { executarAcao } from './tarefaAcoesService.js';
+import { criarAnexo, criarComentario, excluirAnexo, listarComentarios, mudancasAnexos, mudancasComentarios, TIPOS_ANEXO } from './tarefaComentariosService.js';
+import { guardaCriarTarefa, guardaEditarTarefa, guardaExcluirTarefa, guardaGerenciarTarefas } from './tarefaPermissoes.js';
+import { MAX_RESPONSAVEIS, NOMES_ACOES } from './tarefaRegras.js';
 
-const { TIPOS_BASE, PRIORIDADES, STATUS, EVENTOS } = enumsContrato;
+const { TIPOS_BASE, PRIORIDADES, STATUS, EVENTOS_MANUAIS } = enumsContrato;
+
+/** D-PROD-389 — chave da operação idempotente: UUID (o mesmo formato do id gerado no aparelho). */
+const SCHEMA_OPERATION_ID = Object.freeze({ ...SCHEMA_ID_DO_APARELHO });
+/** "HH:MM", 00:00 a 23:59. */
+const SCHEMA_HORA_PREVISTA = Object.freeze({ type: ['string', 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' });
+const SCHEMA_PARAM_ID = Object.freeze({ type: 'string', minLength: 1, maxLength: 64 });
 
 const CAMPOS_LANCAMENTO_CRIACAO = Object.freeze({
   empresa_id: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
@@ -32,6 +45,7 @@ const CAMPOS_LANCAMENTO_CRIACAO = Object.freeze({
   prioridade: { type: 'string', enum: PRIORIDADES },
   status: { type: 'string', enum: STATUS },
   data_prevista: { type: ['string', 'null'], maxLength: 32 },
+  hora_prevista: SCHEMA_HORA_PREVISTA,
   data_inicio: { type: ['string', 'null'], maxLength: 64 },
   data_conclusao: { type: ['string', 'null'], maxLength: 32 },
   area_id: { type: ['string', 'null'], maxLength: 64 },
@@ -40,6 +54,9 @@ const CAMPOS_LANCAMENTO_CRIACAO = Object.freeze({
   coordenadas: { type: ['object', 'null'] },
   responsavel_id: { type: ['string', 'null'], maxLength: 64 },
   responsavel: { type: ['string', 'null'], maxLength: 255 },
+  // D-PROD-389: vários responsáveis (usuários do tenant; o nome vem do cadastro). `responsavel_id` (app antigo) vale
+  // como [responsavel_id].
+  responsaveis_ids: { type: 'array', maxItems: MAX_RESPONSAVEIS, items: { type: 'string', minLength: 1, maxLength: 64 } },
   responsavel_geral: { type: ['string', 'null'], maxLength: 255 },
   observacoes: { type: ['string', 'null'], maxLength: 2000 },
   observacoes_conclusao: { type: ['string', 'null'], maxLength: 2000 },
@@ -48,7 +65,7 @@ const CAMPOS_LANCAMENTO_CRIACAO = Object.freeze({
 });
 
 const CAMPOS_HISTORICO_MAPA = Object.freeze({
-  historico_evento: { type: 'string', enum: EVENTOS },
+  historico_evento: { type: 'string', enum: EVENTOS_MANUAIS },
   historico_descricao: { type: ['string', 'null'], maxLength: 2000 },
   historico_data_evento: { type: ['string', 'null'], maxLength: 64 },
 });
@@ -105,7 +122,7 @@ const CAMPOS_HISTORICO = Object.freeze({
   empresa_id: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
   tarefa_id: { type: 'string', minLength: 1, maxLength: 64 },
   titulo_tarefa: { type: ['string', 'null'], maxLength: 255 },
-  evento: { type: 'string', enum: EVENTOS },
+  evento: { type: 'string', enum: EVENTOS_MANUAIS },
   data_evento: { type: 'string', minLength: 1, maxLength: 64 },
   status: { type: ['string', 'null'], maxLength: 32 },
   responsavel: { type: ['string', 'null'], maxLength: 255 },
@@ -140,6 +157,76 @@ const LISTAR_HISTORICO_SCHEMA = {
   },
 };
 
+const SCHEMA_ANEXO = Object.freeze({
+  type: 'object',
+  required: ['tipo', 'url'],
+  additionalProperties: false,
+  properties: {
+    tipo: { type: 'string', enum: TIPOS_ANEXO },
+    url: { type: 'string', minLength: 1, maxLength: 4 * 1024 * 1024 },
+    nome: { type: ['string', 'null'], maxLength: 255 },
+    // Sem máximo aqui: acima do limite o serviço responde TAREFA_ANEXO_LIMITE (mensagem clara para a pessoa).
+    duracao_segundos: { type: ['integer', 'null'], minimum: 0 },
+    tamanho_bytes: { type: ['integer', 'null'], minimum: 0 },
+    mime: { type: ['string', 'null'], maxLength: 64 },
+  },
+});
+
+/** D-PROD-389 — `POST /lancamentos-tarefa/:id/acoes`. */
+const ACAO_SCHEMA = {
+  params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEMA_PARAM_ID } },
+  body: {
+    type: 'object',
+    required: ['operation_id', 'acao'],
+    additionalProperties: false,
+    properties: {
+      operation_id: SCHEMA_OPERATION_ID,
+      acao: { type: 'string', enum: NOMES_ACOES },
+      data_evento: { type: ['string', 'null'], maxLength: 64 },
+      motivo: { type: ['string', 'null'], maxLength: 2000 },
+      observacao: { type: ['string', 'null'], maxLength: 2000 },
+      fotos_adicionar: { type: 'array', maxItems: 50, items: { type: 'string', minLength: 1 } },
+      versao_esperada: SCHEMA_VERSAO_ESPERADA,
+    },
+  },
+};
+
+/** D-PROD-389 — `POST /lancamentos-tarefa/:id/comentarios`. */
+const CRIAR_COMENTARIO_SCHEMA = {
+  params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEMA_PARAM_ID } },
+  body: {
+    type: 'object',
+    required: ['operation_id'],
+    additionalProperties: false,
+    properties: {
+      operation_id: SCHEMA_OPERATION_ID,
+      id: SCHEMA_ID_DO_APARELHO,
+      texto: { type: ['string', 'null'], maxLength: 2000 },
+      // Acima de 3 o serviço responde TAREFA_ANEXO_LIMITE.
+      anexos: { type: 'array', maxItems: 20, items: SCHEMA_ANEXO },
+    },
+  },
+};
+
+/** D-PROD-389 — `POST /lancamentos-tarefa/:id/anexos`. */
+const CRIAR_ANEXO_SCHEMA = {
+  params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEMA_PARAM_ID } },
+  body: {
+    type: 'object',
+    required: ['operation_id', 'anexo'],
+    additionalProperties: false,
+    properties: { operation_id: SCHEMA_OPERATION_ID, anexo: SCHEMA_ANEXO },
+  },
+};
+
+const PARAMS_TAREFA_SCHEMA = {
+  params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEMA_PARAM_ID } },
+};
+
+const EXCLUIR_ANEXO_SCHEMA = {
+  params: { type: 'object', required: ['id', 'anexoId'], additionalProperties: false, properties: { id: SCHEMA_PARAM_ID, anexoId: SCHEMA_PARAM_ID } },
+};
+
 /** @param {unknown} corpo @returns {Record<string, unknown>} */
 const corpoValidado = (corpo) => /** @type {Record<string, unknown>} */ (corpo);
 
@@ -165,7 +252,7 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
 
   app.post(
     '/lancamentos-tarefa',
-    { onRequest: [app.autenticar], preHandler: [GUARDAS.tarefa], bodyLimit: LIMITE_CORPO_TAREFA, schema: CRIAR_LANCAMENTO_SCHEMA },
+    { onRequest: [app.autenticar], preHandler: [guardaCriarTarefa()], bodyLimit: LIMITE_CORPO_TAREFA, schema: CRIAR_LANCAMENTO_SCHEMA },
     async (request, reply) => {
       exigirAuthContext(request.contexto.auth);
       const lancamento = await criar(request.contexto, corpoValidado(request.body));
@@ -175,7 +262,7 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
 
   app.patch(
     '/lancamentos-tarefa/:id',
-    { onRequest: [app.autenticar], preHandler: [GUARDAS.tarefa], bodyLimit: LIMITE_CORPO_TAREFA, schema: ATUALIZAR_LANCAMENTO_SCHEMA },
+    { onRequest: [app.autenticar], preHandler: [guardaEditarTarefa()], bodyLimit: LIMITE_CORPO_TAREFA, schema: ATUALIZAR_LANCAMENTO_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
       const { id } = /** @type {{id: string}} */ (request.params);
@@ -185,7 +272,7 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
 
   app.delete(
     '/lancamentos-tarefa/:id',
-    { onRequest: [app.autenticar], preHandler: [GUARDAS.tarefa], schema: EXCLUIR_LANCAMENTO_SCHEMA },
+    { onRequest: [app.autenticar], preHandler: [guardaExcluirTarefa()], schema: EXCLUIR_LANCAMENTO_SCHEMA },
     async (request, reply) => {
       exigirAuthContext(request.contexto.auth);
       const { id } = /** @type {{id: string}} */ (request.params);
@@ -206,7 +293,7 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
 
   app.post(
     '/historicos-lancamento-tarefa',
-    { onRequest: [app.autenticar], preHandler: [GUARDAS.tarefa], schema: CRIAR_HISTORICO_SCHEMA },
+    { onRequest: [app.autenticar], schema: CRIAR_HISTORICO_SCHEMA },
     async (request, reply) => {
       exigirAuthContext(request.contexto.auth);
       const historico = await criarHistorico(request.contexto, corpoValidado(request.body));
@@ -216,7 +303,7 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
 
   app.delete(
     '/historicos-lancamento-tarefa/:id',
-    { onRequest: [app.autenticar], preHandler: [GUARDAS.tarefa], schema: EXCLUIR_HISTORICO_SCHEMA },
+    { onRequest: [app.autenticar], preHandler: [guardaGerenciarTarefas()], schema: EXCLUIR_HISTORICO_SCHEMA },
     async (request, reply) => {
       exigirAuthContext(request.contexto.auth);
       const { id } = /** @type {{id: string}} */ (request.params);
@@ -224,4 +311,64 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
       return reply.status(204).send();
     }
   );
+
+  // ── D-PROD-389: ações, comentários e anexos ──
+
+  app.post(
+    '/lancamentos-tarefa/:id/acoes',
+    { onRequest: [app.autenticar], bodyLimit: LIMITE_CORPO_TAREFA, schema: ACAO_SCHEMA },
+    async (request) => {
+      exigirAuthContext(request.contexto.auth);
+      const { id } = /** @type {{id: string}} */ (request.params);
+      return executarAcao(request.contexto, id, /** @type {any} */ (request.body));
+    }
+  );
+
+  app.get('/lancamentos-tarefa/:id/comentarios', { onRequest: [app.autenticar], schema: PARAMS_TAREFA_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    const { id } = /** @type {{id: string}} */ (request.params);
+    return listarComentarios(request.contexto, id);
+  });
+
+  app.post(
+    '/lancamentos-tarefa/:id/comentarios',
+    { onRequest: [app.autenticar], bodyLimit: LIMITE_CORPO_TAREFA, schema: CRIAR_COMENTARIO_SCHEMA },
+    async (request, reply) => {
+      exigirAuthContext(request.contexto.auth);
+      const { id } = /** @type {{id: string}} */ (request.params);
+      return reply.status(201).send(await criarComentario(request.contexto, id, /** @type {any} */ (request.body)));
+    }
+  );
+
+  app.post(
+    '/lancamentos-tarefa/:id/anexos',
+    { onRequest: [app.autenticar], bodyLimit: LIMITE_CORPO_TAREFA, schema: CRIAR_ANEXO_SCHEMA },
+    async (request, reply) => {
+      exigirAuthContext(request.contexto.auth);
+      const { id } = /** @type {{id: string}} */ (request.params);
+      return reply.status(201).send(await criarAnexo(request.contexto, id, /** @type {any} */ (request.body)));
+    }
+  );
+
+  app.delete(
+    '/lancamentos-tarefa/:id/anexos/:anexoId',
+    { onRequest: [app.autenticar], schema: EXCLUIR_ANEXO_SCHEMA },
+    async (request, reply) => {
+      exigirAuthContext(request.contexto.auth);
+      const { id, anexoId } = /** @type {{id: string, anexoId: string}} */ (request.params);
+      await excluirAnexo(request.contexto, id, anexoId);
+      return reply.status(204).send();
+    }
+  );
+
+  // Sincronização incremental dos comentários e dos anexos (mesma permissão de ver: autenticado).
+  app.get('/comentarios-tarefa/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return mudancasComentarios(request.contexto, /** @type {any} */ (request.query ?? {}));
+  });
+
+  app.get('/anexos-tarefa/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return mudancasAnexos(request.contexto, /** @type {any} */ (request.query ?? {}));
+  });
 };

@@ -91,12 +91,14 @@ const lerCursor = (texto) => {
  *   publico: (registro: R) => unknown,
  *   excluido?: (registro: R) => boolean,
  *   agora?: () => Date,
+ *   selecao?: Record<string, unknown>,
  * }} p
  *   `modelo`: delegate do Prisma (ex.: 'lote'); `entidadeAuditoria`: nome gravado em
  *   `AuditLog.entidade`; `excluido`: o registro existe mas saiu da lista (exclusão lógica,
- *   cancelado).
+ *   cancelado). `selecao` (D-PROD-389): o `select` do Prisma quando a forma pública precisa de relações ou contagens
+ *   (precisa trazer `id` e `updatedAt`, que o cursor usa); sem ela, a linha inteira, como sempre.
  */
-export const consultarMudancas = async ({ clienteId, query, modelo, entidadeAuditoria, publico, excluido = () => false, agora = () => new Date() }) => {
+export const consultarMudancas = async ({ clienteId, query, modelo, entidadeAuditoria, publico, excluido = () => false, agora = () => new Date(), selecao }) => {
   const prisma = /** @type {any} */ (getPrismaClient());
   const agoraDoServidor = agora();
   const limite = Math.min(Number(query?.limite) || LIMITE_PADRAO, LIMITE_MAXIMO);
@@ -122,6 +124,7 @@ export const consultarMudancas = async ({ clienteId, query, modelo, entidadeAudi
     where: { AND: and },
     orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
     take: limite + 1,
+    ...(selecao ? { select: selecao } : {}),
   });
   const temMais = pagina.length > limite;
   const desta = temMais ? pagina.slice(0, limite) : pagina;
