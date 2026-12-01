@@ -51,7 +51,7 @@ Tabelas novas (todas com `cliente_id` primeiro, FK composta pelo tenant, Restric
 - **Despacho na porta:** cada função de escrita existente ganha uma linha `if (ehPastoCategoria(ativacao)) return <funcao>PastoCategoria(...)`. O caminho `por_origem` não muda.
 - **Identidade** (`rebanhoLedgerGrupo.js`, puro): `identificadorNormalizado = upper(trim(sigla)) || upper(trim(nome)) || null`; `chaveDoGrupo = JSON ['pc', categoria normalizada, sexo normalizado, categoria_manejo_id, identificador]` (prefixo `pc` evita colisão com as chaves antigas no mesmo UNIQUE); `nomeDoGrupo` = "Pasto · Categoria (· Identificador)"; `posicaoDoGrupo` grava `lote_entrada_id=null`, `linhagem=[]`, `identificador_desde` quando há identificador.
 - **Primitivas por origem** (`rebanhoLedgerOrigem.js`): `saldosPorOrigemNaData`, `repartirSaida`, `inserirPartidasComOrigem`, `primeirosSaldosNegativosPorOrigem` (`PARTITION BY posicao_id, origem_id`), `validarEReprojetarPorOrigem` (409 `REBANHO_SALDO_ORIGEM_NEGATIVO`), `verificarDependenciasTemporaisModeloNovo`, `exigirPosicoesDoModelo` (409 `REBANHO_POSICAO_MIGRADA` com `posicao_nova_id`).
-- **Proporcional** (`backend/src/modules/rebanhoLedger/proporcional.js` = cópia idêntica em `src/domain/rebanho/proporcional.js`): inteiros, maiores restos, desempate data de entrada mais antiga (nula por último) → `numero_entrada` (numérico quando só dígitos) → id; erro se Q > S ou Q ≤ 0.
+- **Proporcional** (`backend/src/modules/rebanhoLedger/proporcional.js`; a cópia idêntica no app e o teste de paridade entram na etapa 4, quando uma tela usa o rateio — sem arquivo morto no app): inteiros, maiores restos, desempate data de entrada mais antiga (nula por último) → `numero_entrada` (numérico quando só dígitos) → id; erro se Q > S ou Q ≤ 0.
 - **Caminhos** (`rebanhoLedgerPastoCategoria.js`; todo evento com `dados.modelo` e `dados.origens`; ponte `lote_ids` = posições + origens tocadas):
 
 | Caminho | Modelo novo |
@@ -101,7 +101,7 @@ Só posições `["pc",…` com quantidade > 0; mesmo formato de hoje com `lote_e
 
 ## 6. Testes
 
-- `backend/tests/rebanhoProporcional.test.mjs` + `tests/smoke/proporcionalParidade.test.js` (100/50/1 com 10 → 7/3/0; casos-limite; 1000 casos com semente fixa).
+- `backend/tests/rebanhoProporcional.test.mjs` (100/50/1 com 10 → 7/3/0; casos-limite; 1000 casos com semente fixa).
 - `backend/tests/rebanhoMigracaoCalculo.test.mjs` (puro).
 - `backend/tests/rebanhoModeloNovoMigracao.test.mjs` (banco): junção já feita + morte + transferência; nascimento; mudança de categoria; transferência ida e volta; cancelados; peso desconhecido e o exemplo 200/400; mesma sigla de entradas diferentes; simulação não grava; assinatura desatualizada; divergência forçada; idempotência; não admin; empresa não ativada intacta.
 - `backend/tests/rebanhoModeloNovoComandos.test.mjs`, `backend/tests/rebanhoModeloNovoVolta.test.mjs`, `backend/tests/rebanhoModeloNovoLeitura.test.mjs`.

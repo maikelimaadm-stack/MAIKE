@@ -8,7 +8,7 @@ Decisão: **D-PROD-400**. Desenho: [`REBANHO-ETAPA3A-DESENHO.md`](./REBANHO-ETAP
 |---|---|
 | `backend/prisma/migrations/20261202100000_rebanho_modelo_pasto_categoria` | EXPAND: origem na partida, modelo da ativação, `identificador_desde`, origem de nascimento no `Lote`, e as tabelas de rastreio da migração (`RebanhoMigracaoModelo`, `RebanhoPosicaoMigrada`, `RebanhoMigracaoItem`) |
 | `scripts/deploy/premergeMigrateLib.mjs` | a trava de migrations aceita `DATE` anulável sem DEFAULT (escolha do proprietário), com teste |
-| `backend/src/modules/rebanhoLedger/proporcional.js` = `src/domain/rebanho/proporcional.js` | o proporcional (maiores restos, desempate pela entrada mais antiga), igual no servidor e no app, com teste de paridade |
+| `backend/src/modules/rebanhoLedger/proporcional.js` | o proporcional (maiores restos, desempate pela entrada mais antiga); a cópia no app e o teste de paridade entram na etapa 4, quando uma tela usar o rateio (sem arquivo morto no app) |
 | `rebanhoLedgerGrupo.js`, `rebanhoLedgerOrigem.js` | o grupo pasto × categoria (sigla do identificador) e as contas por origem |
 | `rebanhoLedgerPastoCategoria.js`, `rebanhoLedgerOrigemNascimento.js` | todos os comandos no modelo novo (entrada, transferência, morte/abate, mudança de categoria, junção, nascimento, pesagem, cancelamento, exclusão e correção de entrada, editar informação) |
 | `rebanhoLedgerMigracaoCalculo.js`, `rebanhoLedgerConferencia.js`, `rebanhoLedgerModeloNovo.js` | simulação e ativação por fazenda com conferência por dia |
@@ -50,7 +50,7 @@ Fica para depois da etapa 5, como o proprietário decidiu (D-PROD-389).
   - `rebanhoModeloNovoLeitura` (4);
   - `rebanhoModeloNovoVolta` (8);
   - `rebanhoModeloNovoIdaEVolta` (7): histórico real no modelo antigo → simulação → ativação → comandos no modelo novo → volta → reativação.
-- **App:** `proporcionalParidade` (4) e `mapaPosicoesModeloNovo` (5).
+- **App:** `mapaPosicoesModeloNovo` (5).
 - **Trava de migrations:** B53a, B53b (DATE) e B53c; gate SSOT com 10 testes novos.
 - **Bugs achados pelo teste de ida e volta, já corrigidos:**
   - a volta depois de uma junção antiga mandava a saída para a posição vazia (500);

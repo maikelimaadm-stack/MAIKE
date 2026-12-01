@@ -11,9 +11,8 @@
  *  5. nenhuma origem recebe mais que o próprio saldo e a soma fecha exata em Q.
  * Exemplo: 100 / 50 / 1 e tirar 10 → cotas 6,62 / 3,31 / 0,066 → floors 6 / 3 / 0, resto 1 → 7 / 3 / 0.
  *
- * Puro e só com INTEIROS (a fração é o resto da divisão inteira Q × s_i mod S — sem ponto flutuante). O MESMO arquivo,
- * byte a byte, está em `src/domain/rebanho/proporcional.js` (o app) e em
- * `backend/src/modules/rebanhoLedger/proporcional.js` (o servidor); `tests/smoke/proporcionalParidade.test.js` confere.
+ * Puro e só com INTEIROS (a fração é o resto da divisão inteira Q × s_i mod S — sem ponto flutuante). A cópia idêntica
+ * no app (`src/domain/rebanho/`) e o teste de paridade entram na etapa 4, quando a tela passa a mostrar o rateio.
  *
  * Erro: `Error` com `codigo` (`PROPORCIONAL_QUANTIDADE_INVALIDA`, `PROPORCIONAL_SALDO_INVALIDO`,
  * `PROPORCIONAL_ORIGEM_REPETIDA`, `PROPORCIONAL_SALDO_INSUFICIENTE`) e `detalhes`; quem chama traduz para o erro da

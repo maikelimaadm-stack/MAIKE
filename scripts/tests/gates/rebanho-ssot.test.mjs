@@ -97,8 +97,15 @@ const ORIGEM_NASCIMENTO = `${LEDGER}/rebanhoLedgerOrigemNascimento.js`;
 const CRIA_ORIGEM = "\nexport const criar = (tx, e) => tx.lote.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n";
 
 test('P107-LEDGER-SEM-LOTE (D-PROD-400): a origem NASCIMENTO criada no arquivo dela, com o motivo e o evento, passa', () => {
-  const r = comCopia((dir) => editar(dir, ORIGEM_NASCIMENTO, (s) => `${s}${CRIA_ORIGEM}`));
+  // O arquivo real já tem a única create (com o motivo e o evento): passa como está.
+  const r = comCopia(() => {});
   assert.equal(r.status, 0, r.output);
+});
+
+test('P107-LEDGER-SEM-LOTE (D-PROD-400): uma segunda create no arquivo da origem NASCIMENTO falha', () => {
+  const r = comCopia((dir) => editar(dir, ORIGEM_NASCIMENTO, (s) => `${s}${CRIA_ORIGEM}`));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P107-LEDGER-SEM-LOTE: .*rebanhoLedgerOrigemNascimento\.js cria Lote em mais de um ponto/);
 });
 
 test('P107-LEDGER-SEM-LOTE (D-PROD-400): a mesma create em outro arquivo do motor falha', () => {
