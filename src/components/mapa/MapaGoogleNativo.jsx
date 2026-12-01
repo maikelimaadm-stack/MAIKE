@@ -4,7 +4,9 @@ import { GoogleMap } from "@capacitor/google-maps";
 import { getGoogleMapsApiKey, getGoogleMapsIosKey } from "@/config/runtimeConfig";
 import { lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
 import { COR_DESENHO, COR_VERTICE_FILL, COR_VERTICE_STROKE, EDITOR_VISUAL, OPACIDADE_FILL_DESENHO } from "@/lib/maplibre/estiloAreas.js";
-import { pontosDoMeio } from "@/lib/mapaNativo/editorNoMapa.js";
+import { ladosDoDesenho, MEDIDA_ACIMA_DO_MEIO_PX, MEDIDA_VISUAL, metrosDoLado, pontosDoMeio } from "@/lib/mapaNativo/editorNoMapa.js";
+import { comprimentoMetros } from "@/lib/geografia/medidas.js";
+import { FAMILIA_NOME } from "@/lib/maplibre/nomesNoMapa.js";
 import {
   areaNoPonto,
   caixaDosPoligonos,
@@ -28,6 +30,7 @@ import {
   zoomDoMapLibre,
 } from "@/lib/mapaNativo/mapaGoogleNativo.js";
 import { criarMapaGoogleWeb } from "@/lib/mapaNativo/mapaGoogleWeb.js";
+import { marcarTempoDeAbertura } from "@/lib/app/temposDeAbertura";
 import { criarCamadaDeImagens, projetarNaCamera } from "@/lib/mapaNativo/camadaDeImagens.js";
 import { criarMarcadoresNativos } from "@/lib/mapaNativo/marcadoresNativos.js";
 import { APK_CAMADA_NATIVA, camadaNativaDisponivel, criarCamadaNativa } from "@/lib/mapaNativo/camadaNativa.js";
@@ -155,6 +158,63 @@ export function marcadoresDoDesenho(pontos, selecionado, aoTocar = null, meios =
   return lista;
 }
 
+/**
+ * A imagem da metragem de um lado: o texto numa pílula branca, na densidade da tela. Mesmo texto = mesma imagem.
+ * Sem canvas (teste), o tamanho vem de uma estimativa e a imagem fica sem URL (o marcador não entra).
+ */
+const imagensDaMedida = new Map();
+function imagemDaMedida(texto) {
+  if (imagensDaMedida.has(texto)) return imagensDaMedida.get(texto);
+  if (typeof document === "undefined") return null;
+  const v = MEDIDA_VISUAL;
+  const pr = Math.max(1, Math.min(4, Number(globalThis.devicePixelRatio) || 1));
+  const c = document.createElement("canvas");
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  const fonte = `700 ${v.letra}px ${FAMILIA_NOME}`;
+  ctx.font = fonte;
+  const medida = Number(ctx.measureText?.(texto)?.width);
+  const w = Math.ceil((Number.isFinite(medida) ? medida : 0.6 * v.letra * texto.length) + 2 * v.margem);
+  const h = v.altura;
+  c.width = Math.round(w * pr);
+  c.height = Math.round(h * pr);
+  ctx.scale(pr, pr);
+  const r = h / 2;
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(w - r, 0);
+  ctx.arc(w - r, r, r, -Math.PI / 2, Math.PI / 2);
+  ctx.lineTo(r, h);
+  ctx.arc(r, r, r, Math.PI / 2, (3 * Math.PI) / 2);
+  ctx.closePath();
+  ctx.fillStyle = v.fundo;
+  ctx.fill();
+  ctx.font = fonte;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = v.cor;
+  ctx.fillText(texto, w / 2, h / 2 + 0.5);
+  const img = { url: c.toDataURL("image/png"), w, h };
+  imagensDaMedida.set(texto, img);
+  return img;
+}
+
+/**
+ * A metragem de cada lado do rascunho como marcador PRESO ao mapa, no meio do lado (antes era desenhada por cima do
+ * mapa e corria atrás dele com atraso ao arrastar). Não recebe toque. Com os pontinhos do meio à mostra (`comMeios`),
+ * fica um pouco acima do meio, para não cobri-los.
+ * @param {Array<{ lat: number, lng: number }>} pontos @param {boolean} fechado @param {boolean} [comMeios]
+ */
+export function marcadoresDasMedidas(pontos, fechado, comMeios = false) {
+  const lista = [];
+  ladosDoDesenho(pontos, fechado).forEach((lado, i) => {
+    const img = imagemDaMedida(metrosDoLado(comprimentoMetros([lado.a, lado.b])));
+    if (!img) return;
+    lista.push({ id: `desenho-t${i}`, lat: lado.lat, lng: lado.lng, url: img.url, w: img.w, h: img.h, dy: comMeios ? -MEDIDA_ACIMA_DO_MEIO_PX : 0, z: 3980, semToque: true });
+  });
+  return lista;
+}
+
 /** D-PROD-384: a cor do fundo enquanto o mapa do app abre. */
 export const COR_MAPA_CARREGANDO = "#1f2937";
 
@@ -214,6 +274,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
   useEffect(() => {
     const el = elRef.current;
     if (!el) return undefined;
+    marcarTempoDeAbertura('mapa-cria');
     let cancelado = false;
     const nativo = ehMapaGoogleNativo();
     /** @type {any} */
@@ -438,6 +499,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
                 aoMudarCamera: (f) => {
                   ouvintesCamera.add(f);
                   const projetar = el ? projetarNaCamera(ultimaParada, el.clientWidth, el.clientHeight) : null;
+                  marcarTempoDeAbertura('parou');
                   if (projetar) f({ zoom: zoomDoMapLibre(ultimaParada.zoom), projetar, largura: el.clientWidth, altura: el.clientHeight, final: true });
                   return () => ouvintesCamera.delete(f);
                 },
@@ -483,6 +545,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
             /* armazenamento indisponível */
           }
         });
+        marcarTempoDeAbertura('mapa');
         if (!cancelado) setPronto(true);
       } catch (erro) {
         if (!cancelado) falhaRef.current?.(erro);
@@ -579,6 +642,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
         poligonosRef.current = poligonos;
         if (entram.length) {
           const ids = await mapa.addPolygons(/** @type {any} */ (entram.map((e) => e.poligono)));
+          marcarTempoDeAbertura('desenho');
           entram.forEach((e, i) => ids[i] != null && ficam.set(e.chave, String(ids[i])));
         }
         poligonosNoMapaRef.current = ficam;
@@ -623,8 +687,8 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
     };
   }, [pronto, linhas]);
 
-  // D-PROD-385: o rascunho do editor no mapa — a linha que liga os pontos, o preenchimento da área (3 pontos ou mais) e
-  // os pontos como marcadores (bolinha branca de borda laranja). Na mesma fila dos polígonos: o novo entra, o velho sai.
+  // D-PROD-385: o rascunho do editor no mapa — a linha que liga os pontos, o preenchimento da área (3 pontos ou mais),
+  // os pontos como marcadores (bolinha branca de borda laranja) e, com `medidas`, a metragem de cada lado. Na mesma fila dos polígonos: o novo entra, o velho sai.
   const desenhoChave = desenho ? JSON.stringify(desenho) : "";
   useEffect(() => {
     const mapa = mapaRef.current;
@@ -641,10 +705,11 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
     const areasNovas = fechado
       ? [{ paths: pontos, fillColor: COR_DESENHO, fillOpacity: OPACIDADE_FILL_DESENHO, strokeWeight: 0, strokeColor: COR_DESENHO, clickable: false, zIndex: 49, tag: "desenho" }]
       : [];
-    void definirRef.current?.(
-      "desenho",
-      marcadoresDoDesenho(pontos, d?.selecionado, d?.tocavel ? (alvo) => tocarDesenhoRef.current?.(alvo) : null, d?.tocavel ? pontosDoMeio(pontos, fechado) : [])
-    );
+    void definirRef.current?.("desenho", [
+      // a metragem de cada lado, presa ao mapa (embaixo dos pontos)
+      ...(d?.medidas ? marcadoresDasMedidas(pontos, fechado, Boolean(d?.tocavel)) : []),
+      ...marcadoresDoDesenho(pontos, d?.selecionado, d?.tocavel ? (alvo) => tocarDesenhoRef.current?.(alvo) : null, d?.tocavel ? pontosDoMeio(pontos, fechado) : []),
+    ]);
     filaRef.current = filaRef.current.then(async () => {
       if (mapaRef.current !== mapa) return;
       try {

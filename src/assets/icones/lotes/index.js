@@ -426,8 +426,9 @@ const LARGURA_LIVRE = MOLDURA.largura - 2 * ESQUERDA_LIVRE;
 const TOPO_LIVRE = ALTURA_CARD * FOLGA_TOPO;
 const ALTURA_LIVRE = LINHA_DE_CHAO - TOPO_LIVRE;
 
-/** Centro da faixa da contagem, em % da altura do marcador (posição do número). */
-export const CONTAGEM_TOPO_PCT = Math.round((((LIMITE_ANIMAIS + ALTURA_CARD) / 2) / MOLDURA.altura) * 10000) / 100;
+/** Centro da faixa da contagem, em % da altura do marcador (posição do número, acima da borda inferior). */
+const FUNDO_INTERNO_CARD = Math.min(ALTURA_CARD, 815) - (MOLDURA.largura * BORDA_MOLDURA_PCT) / 100;
+export const CONTAGEM_TOPO_PCT = Math.round((((LIMITE_ANIMAIS + FUNDO_INTERNO_CARD) / 2) / MOLDURA.altura) * 10000) / 100;
 
 /** @type {number|null} */
 let larguraUtil = null;
@@ -539,7 +540,7 @@ export function svgMarcadorLote(icone) {
     .replace(/stroke="[^"]*"/g, `stroke="${COR_BORDA_MOLDURA}"`)
     .replace(/stroke-width="[^"]*"/g, `stroke-width="${n(MOLDURA.largura * BORDA_MOLDURA_PCT / 100 * 2)}"`);
   // Traço interno para manter a espessura uniforme e o enquadramento original.
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MOLDURA.largura} ${MOLDURA.altura}" width="${MOLDURA.largura}" height="${MOLDURA.altura}" data-icone-lote="${icone.chave}"><defs><clipPath id="borda-card-lote">${MOLDURA.interno}</clipPath></defs><g data-moldura-lote="" clip-path="url(#borda-card-lote)">${moldura}</g><g fill="${icone.cor}" ${ATRIBUTOS_TRACO}>${desenhos}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MOLDURA.largura} ${MOLDURA.altura}" width="${MOLDURA.largura}" height="${MOLDURA.altura}" data-icone-lote="${icone.chave}"><defs><clipPath id="borda-card-lote">${MOLDURA.interno}</clipPath></defs><path d="M 355,800 L 500,961 L 645,800 Z" fill="${COR_BORDA_MOLDURA}" stroke="none"/><g data-moldura-lote="" clip-path="url(#borda-card-lote)">${moldura}</g><g fill="${icone.cor}" ${ATRIBUTOS_TRACO}>${desenhos}</g></svg>`;
 }
 
 /** @param {string} svg */

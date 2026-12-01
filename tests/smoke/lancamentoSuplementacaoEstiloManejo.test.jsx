@@ -341,7 +341,8 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     const tom = (id) => /** @type {HTMLElement} */ (within(dialogo).getByTestId(id)).className;
     expect(tom("suplementacao-resumo-cocho")).toBe("mk-ll__aviso mk-ll__aviso--neutro");
     const resumo = within(dialogo).getByTestId("suplementacao-resumo-cocho").textContent;
-    for (const trecho of ["Áreas: PASTO A", "Depósito: DEPÓSITO", "Lotes: 2 lote(s) - 50 cabeças", "Peso médio: 400,0 kg", "Peso para o consumo: último peso"]) expect(resumo).toContain(trecho);
+    for (const trecho of ["Áreas: PASTO A", "Depósito: DEPÓSITO", "Lotes: 2 lote(s) - 50 cabeças", "Peso médio: 400,0 kg"]) expect(resumo).toContain(trecho);
+    expect(resumo).not.toContain("Peso para o consumo:");
     expect(tom("suplementacao-sem-peso")).toBe("mk-ll__aviso mk-ll__aviso--ambar");
     expect(within(dialogo).getByTestId("suplementacao-sem-peso").textContent).toMatch(/20 cabeça\(s\) sem peso \(LOTE B\)/);
     // Formulação padrão do cocho sem saldo no depósito: o aviso vermelho de sempre.
@@ -464,22 +465,15 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     expect(lancar).not.toHaveBeenCalled();
   });
 
-  it("LM-11 — a prévia do fechamento no aviso usa as células sem borda dos números do aviso (Fornecido, Consumido…): sem caixa dentro de caixa", async () => {
+  it("LM-11 — painéis de estimativa/fechamento anterior e ajuda da data ficam ocultos na tela de lançamento", async () => {
     largura(1280);
-    // Ciclo anterior aberto, de dias atrás: o lançamento fecha esse período e mostra a prévia do farol.
     const dez = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
     estado.ultimoEvento = { id: "ev-0", ponto_suplementacao_id: "p1", data_lancamento: dez, quantidade_total_kg: 100, total_cabecas_afetadas: 50, formulacao_id: "f-1", peso_medio_lotes_kg: 392 };
     await montar();
     const dialogo = await abrirLancar();
-    const previa = await within(dialogo).findByTestId("fechamento-consumo-previa");
-    expect(previa.closest('[data-testid="suplementacao-fechamento-anterior"]')).toBeTruthy();
-    expect(previa.querySelector("div.rounded.border")).toBeNull();
-    const grade = /** @type {HTMLElement} */ (previa.querySelector('dl[data-desenho="kpis"]'));
-    expect([...grade.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(expect.arrayContaining(["Consumo g/cab/dia", "%PV real × esperado", "Custo R$/cab/dia", "Custo do período"]));
-    // O mesmo desenho das células "Fornecido", "Consumido"… logo acima, no mesmo aviso.
-    const fornecido = within(dialogo).getByText("Fornecido", { selector: "dt" });
-    expect(/** @type {HTMLElement} */ (grade.querySelector("dt")).className).toBe(fornecido.className);
-    expect(/** @type {HTMLElement} */ (grade.querySelector("dd")).className).toBe(/** @type {HTMLElement} */ (fornecido.nextElementSibling).className);
+    expect(within(dialogo).queryByTestId("suplementacao-fechamento-anterior")).toBeNull();
+    expect(within(dialogo).queryByTestId("fechamento-consumo-previa")).toBeNull();
+    expect(within(dialogo).queryByText(/Informe o dia em que o sal foi colocado/)).toBeNull();
   });
 
   it("LM-10 — Enter num campo não grava (como antes): só o ✓ grava; o lançamento do cocho não tem estorno pela tela", async () => {

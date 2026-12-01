@@ -51,7 +51,7 @@ vi.mock('@/apis/estoque', () => ({
   listMovimentacoes: async () => [],
   listProdutos: async () => bruto.produtos,
 }));
-vi.mock('@/apis/tarefas', () => ({ listLancamentos: async () => [], listHistorico: async () => [] }));
+vi.mock('@/apis/tarefas', () => ({ listLancamentos: async () => [], listLancamentosDoServidor: async () => [], listHistorico: async () => [] }));
 // O detalhe do depósito lê as leituras de cocho (farol dos cochos vinculados) pelo mesmo cache.
 vi.mock('@/apis/leituras-cocho', () => ({ listLeiturasCocho: async () => [], createLeituraCocho: vi.fn(), deleteLeituraCocho: vi.fn() }));
 vi.mock('@/apis/session', () => ({ listPermissoes: async () => [] }));

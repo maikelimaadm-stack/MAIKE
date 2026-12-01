@@ -9,6 +9,51 @@ import { confirmarExclusao } from "@/lib/maikeConfirmar";
 
 const SO_O_ULTIMO = "Somente o último histórico pode ser excluído.";
 const SEM_CONEXAO = "Sem conexão: a exclusão só é feita com internet.";
+export const AGUARDANDO_ENVIO = "Aguardando envio";
+/** A ação que o servidor recusou ao subir: fica na janela Sincronização esperando a pessoa decidir. */
+export const PRECISA_ATENCAO = "Precisa de atenção";
+
+/** O selo da ação ainda no celular. @param {any} item */
+export const situacaoNaFila = (item) => (item?._atencao ? PRECISA_ATENCAO : AGUARDANDO_ENVIO);
+
+/**
+ * D-PROD-398 (Fatia 3): o nome do evento que cada ação grava no histórico (os nomes do servidor), para mostrar as
+ * ações que ainda estão no celular esperando internet.
+ */
+export const EVENTO_DA_ACAO = Object.freeze({
+  iniciar: "Início",
+  pausar: "Pausa",
+  retomar: "Retomada",
+  concluir: "Conclusão",
+  reabrir: "Reabertura",
+  cancelar: "Cancelamento",
+});
+
+/**
+ * As ações da fila (`acoesAguardandoDaTarefa`) no formato de um evento do histórico, marcadas `_aguardando` (e
+ * `_isOffline`, que já tira o "Excluir"; `_atencao` quando o servidor recusou ao subir). A mais nova primeiro.
+ * @param {Array<{ operationId?: string, acao?: string, evento?: string, motivo?: string|null, observacao?: string|null, data_evento?: string|null, criado_em?: string|null, estado?: string }> | null | undefined} acoes
+ * @param {any} tarefaId
+ * @param {string | null} [autorNome]
+ */
+export function eventosAguardando(acoes, tarefaId, autorNome = null) {
+  return (Array.isArray(acoes) ? acoes : [])
+    .map((a, i) => ({
+      id: `fila-${a?.operationId ?? i}`,
+      tarefa_id: tarefaId,
+      evento: EVENTO_DA_ACAO[/** @type {keyof typeof EVENTO_DA_ACAO} */ (a?.acao)] || a?.evento || "Ação",
+      descricao: String(a?.motivo || a?.observacao || "").trim() || AGUARDANDO_ENVIO,
+      data_evento: a?.data_evento || a?.criado_em || null,
+      autor_nome: autorNome || null,
+      _isOffline: true,
+      _aguardando: true,
+      _atencao: a?.estado === "atencao",
+    }))
+    .sort((x, y) => (new Date(y.data_evento || 0).getTime() || 0) - (new Date(x.data_evento || 0).getTime() || 0));
+}
+
+/** Quem fez (D-PROD-392: o servidor grava `autor_nome`). @param {any} item */
+const autorDo = (item) => (typeof item?.autor_nome === "string" ? item.autor_nome.trim() : "");
 
 const formatDateBR = (value) => {
   if (!value) return "-";
@@ -42,9 +87,13 @@ const formatDateTimeBR = (value) => {
  * evento sai na hora da lista e o cache do mapa (`historicoTarefa`, de onde o
  * detalhe relê) é corrigido e relido do servidor com `force`, como o resto do
  * mapa — antes ele podia voltar da cópia do aparelho por até 60 s.
- * @param {{ tarefaId: any, empresaId?: string | null, tarefaTitulo?: string, historico?: any[], carregando?: boolean, erro?: boolean, causaDoErro?: unknown, onTentarDeNovo?: () => void, podeExcluir?: boolean }} props
+ *
+ * D-PROD-398 (Fatia 3): cada evento mostra quem fez ("Por: Fulano", do `autor_nome` do servidor) e `aguardando` —
+ * as ações ainda no celular (`acoesAguardandoDaTarefa`) — aparecem no topo com "Aguardando envio", sem "Excluir" e
+ * fora da contagem e da regra do "só o último" (que vale para os eventos do servidor).
+ * @param {{ tarefaId: any, empresaId?: string | null, tarefaTitulo?: string, historico?: any[], aguardando?: any[], carregando?: boolean, erro?: boolean, causaDoErro?: unknown, onTentarDeNovo?: () => void, podeExcluir?: boolean }} props
  */
-export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, tarefaTitulo, historico = [], carregando = false, erro = false, causaDoErro, onTentarDeNovo, podeExcluir = false }) {
+export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, tarefaTitulo, historico = [], aguardando = [], carregando = false, erro = false, causaDoErro, onTentarDeNovo, podeExcluir = false }) {
   const queryClient = useQueryClient();
   const [deletingId, setDeletingId] = useState(null);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
@@ -117,10 +166,32 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
   if (erro && historico.length === 0) {
     return <MolduraHistorico barra={barra} estado={<EstadoHistorico tipo="erro" erro={causaDoErro} onTentarDeNovo={onTentarDeNovo} />} />;
   }
-  if (historico.length === 0) return <MolduraHistorico barra={barra} estado={<EstadoHistorico>Nenhum histórico encontrado.</EstadoHistorico>} />;
+  const naFila = Array.isArray(aguardando) ? aguardando : [];
+  if (historico.length === 0 && naFila.length === 0) return <MolduraHistorico barra={barra} estado={<EstadoHistorico>Nenhum histórico encontrado.</EstadoHistorico>} />;
 
   return (
     <MolduraHistorico barra={barra}>
+      {naFila.map((item, i) => {
+        const quando = item.data_evento || item.created_date;
+        return (
+          <CartaoHistorico
+            key={item.id ?? `fila-${i}`}
+            data-mk-aguardando=""
+            selos={
+              <>
+                <SeloHistorico tom="data">{formatDateBR(quando)}</SeloHistorico>
+                <SeloHistorico>{situacaoNaFila(item)}</SeloHistorico>
+              </>
+            }
+            titulo={tarefaTitulo}
+          >
+            <LinhaHistorico rotulo="Evento">{item.evento || "-"}</LinhaHistorico>
+            {autorDo(item) ? <LinhaHistorico rotulo="Por">{autorDo(item)}</LinhaHistorico> : null}
+            <LinhaHistorico rotulo="Descrição">{item.descricao || "-"}</LinhaHistorico>
+            <LinhaHistorico rotulo="Hora">{formatDateTimeBR(quando).split(", ")[1] || "-"}</LinhaHistorico>
+          </CartaoHistorico>
+        );
+      })}
       {historico.map((item, index) => {
         const quando = item.data_evento || item.created_date;
         return (
@@ -131,7 +202,7 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
                 <SeloHistorico tom="data">{formatDateBR(quando)}</SeloHistorico>
                 {item.status ? <SeloHistorico>{item.status}</SeloHistorico> : null}
                 {/* D-PROD-387: feito sem internet, ainda no celular */}
-                {item._isOffline ? <SeloHistorico>Aguardando envio</SeloHistorico> : null}
+                {item._isOffline ? <SeloHistorico>{AGUARDANDO_ENVIO}</SeloHistorico> : null}
               </>
             }
             titulo={tarefaTitulo}
@@ -151,6 +222,7 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
             }
           >
             <LinhaHistorico rotulo="Evento">{item.evento || "-"}</LinhaHistorico>
+            {autorDo(item) ? <LinhaHistorico rotulo="Por">{autorDo(item)}</LinhaHistorico> : null}
             <LinhaHistorico rotulo="Responsável">{item.responsavel || "-"}</LinhaHistorico>
             <LinhaHistorico rotulo="Descrição">{item.descricao || "-"}</LinhaHistorico>
             <LinhaHistorico rotulo="Hora">{formatDateTimeBR(quando).split(", ")[1] || "-"}</LinhaHistorico>

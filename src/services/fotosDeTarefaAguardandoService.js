@@ -11,13 +11,19 @@
  *     edição entra na fila);
  *  4. só então apaga as fotos guardadas.
  * Uma tarefa que deu errado não impede as outras; o que falhou fica para a próxima passada.
+ *
+ * Etapa 1b do SQLite (TESTE 42): contar, listar e conferir as fotos guardadas não lê os bytes delas (leitura "sem
+ * arquivos": tipo e tamanho); os bytes só para mostrar a foto ou enviá-la. Regravar a foto (tentativas, erro, endereço
+ * já enviado) não reescreve o arquivo.
  */
 
 import { LIMITE_DAS_FOTOS_NA_TAREFA } from '@/lib/imagens/fotosDaTarefa';
 import {
   deleteTarefaImageOffline,
-  getAllPendingTarefaImages,
+  getAllPendingTarefaImagesSemArquivos,
+  getTarefaImageOffline,
   getTarefaImagesOffline,
+  getTarefaImagesOfflineSemArquivos,
   putTarefaImageOffline,
   saveTarefaImageOffline,
 } from '@/components/offline/IndexedDBManager';
@@ -132,7 +138,7 @@ export const excluirFotosGuardadasDaTarefa = async (tarefaId) => {
   if (!tarefaId) return 0;
   let fotos = [];
   try {
-    fotos = await getTarefaImagesOffline(chaveDa(tarefaId));
+    fotos = await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId));
   } catch {
     return 0;
   }
@@ -152,7 +158,7 @@ export const excluirFotosGuardadasDaTarefa = async (tarefaId) => {
 /** D-PROD-387: há fotos de tarefa guardadas no celular esperando a internet? (conta para disparar o envio) */
 export const temFotosDeTarefaGuardadas = async () => {
   try {
-    return (await getAllPendingTarefaImages()).some((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
+    return (await getAllPendingTarefaImagesSemArquivos()).some((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
   } catch {
     return false;
   }
@@ -168,7 +174,7 @@ export const excluirFotoGuardada = async (chave) => {
 export const fotosAguardandoDaTarefa = async (tarefaId) => {
   if (!tarefaId) return 0;
   try {
-    return (await getTarefaImagesOffline(chaveDa(tarefaId))).length;
+    return (await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId))).length;
   } catch {
     return 0;
   }
@@ -176,7 +182,7 @@ export const fotosAguardandoDaTarefa = async (tarefaId) => {
 
 /** A foto guardada como está AGORA no aparelho (a pessoa pode tê-la excluído). @param {string} tarefaId @param {any} foto */
 const fotoAindaGuardada = async (tarefaId, foto) =>
-  (await getTarefaImagesOffline(chaveDa(tarefaId))).find((f) => f._imgId === foto._imgId) ?? null;
+  (await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId))).find((f) => f._imgId === foto._imgId) ?? null;
 
 /**
  * D-PROD-335 — sobe as fotos guardadas da tarefa e as SOMA no servidor às que ela tem (`fotos_adicionar`). Antes a
@@ -199,7 +205,10 @@ const enviarDaTarefa = async (tarefaId, fotos) => {
       subiram.push(atual);
       continue;
     }
-    const arquivo = new File([atual.buffer], atual.name || 'foto', { type: atual.type || 'application/octet-stream' });
+    // Só agora os bytes desta foto (a lista e a conferência vieram sem eles).
+    const completa = await getTarefaImageOffline(atual._imgId);
+    if (!completa) continue;
+    const arquivo = new File([completa.buffer], completa.name || 'foto', { type: completa.type || 'application/octet-stream' });
     const { file_url } = await enviarAnexo({ file: arquivo });
     // Excluída enquanto subia: não grava de volta (ela reapareceria) nem soma na tarefa.
     const depois = await fotoAindaGuardada(tarefaId, foto);
@@ -266,7 +275,7 @@ const mensagemDoErro = (erro) => String(erro?.message || erro || 'Não foi poss�
  */
 const registrarFalha = async (tarefaId, erro) => {
   const em = new Date().toISOString();
-  for (const foto of await getTarefaImagesOffline(chaveDa(tarefaId)).catch(() => [])) {
+  for (const foto of await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId)).catch(() => [])) {
     await putTarefaImageOffline({ ...foto, tentativas: Number(foto.tentativas ?? 0) + 1, ultimo_erro: { mensagem: mensagemDoErro(erro), em } }).catch(() => undefined);
   }
   avisar();
@@ -282,7 +291,7 @@ const registrarFalha = async (tarefaId, erro) => {
 export const listarFotosAguardandoEnvio = async () => {
   let todas = [];
   try {
-    todas = (await getAllPendingTarefaImages()).filter((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
+    todas = (await getAllPendingTarefaImagesSemArquivos()).filter((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
   } catch {
     return [];
   }
@@ -294,6 +303,7 @@ export const listarFotosAguardandoEnvio = async () => {
       chave: f._imgId,
       tarefaId,
       nome: f.name || 'foto',
+      // Sem ler a foto: o tamanho vem do conteúdo guardado (ArrayBuffer, ou a referência ao arquivo no SQLite).
       tamanho: Number(f.buffer?.byteLength ?? 0),
       criado_em: f._offlineTimestamp ?? null,
       situacao: tentativas >= TENTATIVAS_DA_FOTO ? 'atencao' : criacoesNaFila.has(tarefaId) ? 'esperando' : 'aguardando',
@@ -306,7 +316,7 @@ export const listarFotosAguardandoEnvio = async () => {
 
 /** D-PROD-328 — "Tentar de novo" nas fotos de uma tarefa: zera as falhas e envia já. @param {string} tarefaId */
 export const tentarDeNovoFotosDaTarefa = async (tarefaId) => {
-  for (const f of await getTarefaImagesOffline(chaveDa(tarefaId)).catch(() => [])) {
+  for (const f of await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId)).catch(() => [])) {
     await putTarefaImageOffline({ ...f, tentativas: 0 });
   }
   avisar();
@@ -321,7 +331,7 @@ export const enviarFotosDeTarefasGuardadas = async () => {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { enviadas: 0, esperando: 0, falharam: 0 };
   let todas = [];
   try {
-    todas = (await getAllPendingTarefaImages()).filter((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
+    todas = (await getAllPendingTarefaImagesSemArquivos()).filter((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
   } catch {
     return { enviadas: 0, esperando: 0, falharam: 0 };
   }

@@ -76,10 +76,15 @@ const renderForm = async (props = {}) => {
   return { onSubmit };
 };
 
-/** Escolhe uma opção de um AutocompleteGenerico pelo campo (input) e o texto da opção. */
+/**
+ * Escolhe uma opção de um AutocompleteGenerico pelo campo (input) e o texto da opção. Se a opção já está na lista
+ * aberta, escolhe na hora (como sempre). Se ainda não apareceu — a lista de áreas depende do setor escolhido logo antes
+ * e, com a máquina carregada (CI), chegava depois do clique —, espera ela aparecer.
+ */
 const escolher = async (input, opcao) => {
   await act(async () => fireEvent.click(input));
-  await act(async () => fireEvent.click(screen.getByRole("option", { name: opcao })));
+  const item = screen.queryByRole("option", { name: opcao }) ?? (await screen.findByRole("option", { name: opcao }));
+  await act(async () => fireEvent.click(item));
 };
 const salvar = () => fireEvent.submit(/** @type {HTMLFormElement} */ (document.getElementById("formulario-lote-base1")));
 

@@ -1180,57 +1180,103 @@
   padding: 10px 12px;
 }
 
-.mk-dp .mk-dp-pilula {
+.mk-dp .mk-dp-pilula:not(#mk-padrao) {
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   flex: 1 1 0;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   max-width: 220px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: #fff;
-  color: #373733;
-  font-size: 13px;
+  height: auto !important;
+  min-height: 44px;
+  padding: 6px 10px !important;
+  border: 1px solid #eef0f2 !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  color: #1f2328 !important;
+  font-size: 12.5px;
   font-weight: 600;
-  white-space: nowrap;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 2px 10px rgba(0, 0, 0, 0.043);
+  text-align: left;
+  box-shadow: 0 2px 3px rgb(20 20 19 / 7%) !important;
   transition: background-color 0.15s;
 }
 
-.mk-dp .mk-dp-pilula > svg {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
+.mk-dp .mk-dp-pilula__ic:not(#mk-padrao) {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #ecfaff;
+  color: #3db5c9;
 }
 
-.mk-dp .mk-dp-pilula > svg.mk-dp-icone-lancar {
-  width: 15px;
-  height: 16px;
-  color: #3b3d45;
+.mk-dp .mk-dp-pilula__ic:not(#mk-padrao) > :is(svg, img),
+.mk-dp .mk-dp-pilula:not(#mk-padrao) > :is(svg, img) {
+  display: block;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  max-width: 20px;
+  object-fit: contain;
+  color: #3db5c9 !important;
 }
 
-.mk-dp .mk-dp-pilula > span {
+.mk-dp .mk-dp-pilula:not(#mk-padrao) > svg.mk-dp-icone-lancar,
+.mk-dp .mk-dp-pilula__ic:not(#mk-padrao) > svg.mk-dp-icone-lancar {
+  width: 20px;
+  height: 20px;
+  color: #3db5c9 !important;
+}
+
+.mk-dp .mk-dp-pilula__txt:not(#mk-padrao) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mk-dp .mk-dp-pilula__nome:not(#mk-padrao) {
+  width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #1f2328 !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.mk-dp .mk-dp-pilula:active:not(:disabled) {
-  background: #F1F1EE;
+.mk-dp .mk-dp-pilula__frase:not(#mk-padrao) {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #64748b !important;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.mk-dp .mk-dp-pilula:not(#mk-padrao):active:not(:disabled) {
+  background: #f8fafc !important;
 }
 
 @media (hover: hover) {
-  .mk-dp .mk-dp-pilula:hover:not(:disabled) {
-    background: #F1F1EE;
+  .mk-dp .mk-dp-pilula:not(#mk-padrao):hover:not(:disabled) {
+    background: #f8fafc !important;
   }
 }
 
-.mk-dp .mk-dp-pilula.is-off,
-.mk-dp .mk-dp-pilula:disabled {
-  opacity: 0.35;
+.mk-dp .mk-dp-pilula.is-off:not(#mk-padrao),
+.mk-dp .mk-dp-pilula:not(#mk-padrao):disabled {
+  opacity: 0.45;
   pointer-events: none;
 }
 
@@ -1568,7 +1614,7 @@
 
 /* ── Popup (A.1): desktop (e tablet com popupDesde="tablet") ──────────── */
 .mk-ll-dlg.is-desktop:has(> .mk-ll > .mk-dp):not(#mk-padrao) {
-  width: min(1440px, calc(100vw - 48px));
+  width: min(720px, calc(100vw - 48px));
   height: calc(100vh - 48px);
   height: calc(100dvh - 48px);
   max-height: calc(100vh - 48px);

@@ -75,6 +75,29 @@ const inferirTipoBase = (tipoNome = "", grupoNome = "") => {
   return "Outro";
 };
 
+/** D-PROD-398: até quantos responsáveis a tarefa pode ter (o mesmo limite do servidor). */
+export const MAX_RESPONSAVEIS_TAREFA = 10;
+
+/**
+ * Os responsáveis que a tarefa já tem: a lista nova (`responsaveis`), ou o responsável antigo (`responsavel_id`).
+ * @param {any} source @returns {{ usuario_id: string, nome: string }[]}
+ */
+export const responsaveisDaTarefa = (source) => {
+  if (Array.isArray(source?.responsaveis)) {
+    const vistos = new Set();
+    return source.responsaveis
+      .map((r) => ({ usuario_id: String(r?.usuario_id || r?.id || ""), nome: String(r?.nome || "") }))
+      .filter((r) => r.usuario_id && !vistos.has(r.usuario_id) && vistos.add(r.usuario_id));
+  }
+  return source?.responsavel_id ? [{ usuario_id: String(source.responsavel_id), nome: String(source.responsavel || "") }] : [];
+};
+
+/** "14:30" (ou "14:30:00") → "14:30"; o resto → "". @param {unknown} v */
+const horaValida = (v) => {
+  const m = String(v ?? "").match(/^([01]\d|2[0-3]):([0-5]\d)/);
+  return m ? `${m[1]}:${m[2]}` : "";
+};
+
 const getAreaCenter = (area) => {
   if (!area?.coordenadas?.coords?.length) return null;
   const lats = area.coordenadas.coords.map((coord) => coord[0] || coord.lat);
@@ -221,7 +244,15 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
       data_conclusao: source.data_conclusao || "",
       setor_nome: source.setor_nome || "",
       prioridade: normalizeTaskPriority(source.prioridade || "M\u00e9dia"),
-      status: source.status || "Pendente",
+      // D-PROD-398: o status saiu do formulário (muda pelas ações da tela da tarefa); a tarefa nova nasce Pendente.
+      // Hora do prazo (opcional, só com data) e vários responsáveis.
+      hora_prevista: horaValida(source.hora_prevista),
+      responsaveis: responsaveisDaTarefa(source),
+      // Na edição de uma tarefa que veio sem a lista de responsáveis (cópia antiga), a lista só vai se a pessoa mexer
+      // nela — senão a edição apagaria os outros responsáveis. De volta do mapa (rascunho), vale o que já estava.
+      _mandarResponsaveis: Object.prototype.hasOwnProperty.call(source, "_original")
+        ? Boolean(source._mandarResponsaveis)
+        : !source.id || Array.isArray(source.responsaveis),
       responsavel_id: source.responsavel_id || "",
       responsavel: source.responsavel || "",
       responsavel_geral: source.responsavel_geral || source.solicitante || "",
@@ -354,11 +385,37 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     }));
   };
 
-  const handleResponsavelChange = (selectedResponsavelId) => {
-    const responsavel = usuariosOrdenados.find((item) => item.id === selectedResponsavelId);
-    const permissao = permissoesUsuarios.find((item) => (item.user_email || item.data?.user_email) === responsavel?.email);
+  /** Nome de exibição de uma conta da lista (o mesmo que aparece na escolha). @param {any} usuario */
+  const nomeDoUsuario = (usuario) => {
+    const permissao = permissoesUsuarios.find((item) => (item.user_email || item.data?.user_email) === usuario?.email);
+    return getPermissionDisplayName(permissao?.data || permissao, usuario);
+  };
+
+  /** D-PROD-398: escolhe mais um responsável (até 10). @param {string} usuarioId */
+  const adicionarResponsavel = (usuarioId) => {
+    if (!usuarioId) return;
+    if ((formData.responsaveis || []).length >= MAX_RESPONSAVEIS_TAREFA) {
+      toast.error(`A tarefa pode ter até ${MAX_RESPONSAVEIS_TAREFA} responsáveis.`);
+      return;
+    }
+    const usuario = usuariosOrdenados.find((item) => item.id === usuarioId);
     setErrors((prev) => ({ ...prev, responsavel_id: false }));
-    setFormData((prev) => ({ ...prev, responsavel_id: selectedResponsavelId, responsavel: getPermissionDisplayName(permissao?.data || permissao, responsavel) }));
+    setFormData((prev) => {
+      const atuais = prev.responsaveis || [];
+      if (atuais.some((r) => r.usuario_id === usuarioId) || atuais.length >= MAX_RESPONSAVEIS_TAREFA) return prev;
+      return { ...prev, responsaveis: [...atuais, { usuario_id: usuarioId, nome: nomeDoUsuario(usuario) }], _mandarResponsaveis: true };
+    });
+  };
+
+  /** Tira um responsável (o X do nome). @param {string} usuarioId */
+  const removerResponsavel = (usuarioId) => {
+    setFormData((prev) => ({ ...prev, responsaveis: (prev.responsaveis || []).filter((r) => r.usuario_id !== usuarioId), _mandarResponsaveis: true }));
+  };
+
+  /** O nome que aparece no chip: o da lista de contas, ou o que a tarefa trouxe. @param {{ usuario_id: string, nome: string }} r */
+  const nomeDoResponsavel = (r) => {
+    const usuario = usuariosOrdenados.find((item) => item.id === r.usuario_id) || usuariosSistema.find((item) => item.id === r.usuario_id);
+    return (usuario ? nomeDoUsuario(usuario) : "") || r.nome || "Sem nome";
   };
 
   const handleSubmit = (e) => {
@@ -375,7 +432,21 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     setIsSubmitting(true);
     try {
       // Sem tipo escolhido: não manda o campo (o servidor usa "SEM TIPO"); na edição, o tipo gravado fica.
-      const { tipo_tarefa_id: tipoEscolhido, ...semTipo } = formData;
+      const { tipo_tarefa_id: tipoEscolhido, _mandarResponsaveis: mandarResponsaveis, responsaveis: _lista, ...semTipo } = formData;
+      // D-PROD-398: vários responsáveis (`responsaveis_ids`); `responsavel_id`/`responsavel` = o primeiro, para quem
+      // ainda lê só esses dois. A hora do prazo só vale com a data.
+      const responsaveis = (formData.responsaveis || []).slice(0, MAX_RESPONSAVEIS_TAREFA).map((r) => ({ usuario_id: r.usuario_id, nome: nomeDoResponsavel(r) }));
+      const novaTarefa = !formData.id;
+      const listaDeResponsaveis = novaTarefa || mandarResponsaveis
+        ? {
+            responsaveis_ids: responsaveis.map((r) => r.usuario_id),
+            // A cópia no aparelho (sem internet) já mostra os nomes; o servidor lê só os ids.
+            responsaveis,
+            responsavel_id: responsaveis[0]?.usuario_id || "",
+            responsavel: responsaveis[0]?.nome || "",
+          }
+        : { responsavel_id: formData.responsavel_id || "", responsavel: formData.responsavel || "" };
+      const hora = horaValida(formData.hora_prevista);
       onSubmit({
         ...semTipo,
         ...(tipoEscolhido ? { tipo_tarefa_id: tipoEscolhido } : {}),
@@ -383,8 +454,8 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
         prioridade: normalizeTaskPriority(formData.prioridade),
         solicitante: formData.solicitante || "",
         responsavel_geral: formData.solicitante || "",
-        responsavel_id: formData.responsavel_id || "",
-        responsavel: formData.responsavel || ""
+        ...listaDeResponsaveis,
+        hora_prevista: formData.data_prevista && hora ? hora : null,
       }, pendingImageFiles);
     } finally {
       // Resetar após 2s para evitar que o botão fique bloqueado se o parent não fechar o form
@@ -420,8 +491,9 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           </B1Select>
         </FL>
 
-        <FL label="Responsável" dataField="responsavel_id">
-          <B1Select value={formData.responsavel_id ?? ""} onChange={(e) => handleResponsavelChange(e.target.value)} className={LL_CTL}>{usuariosOrdenados.map((item) => { const permissao = permissoesUsuarios.find((registro) => (registro.user_email || registro.data?.user_email) === item.email); return <option key={item.id} value={item.id}>{getPermissionDisplayName(permissao?.data || permissao, item).toUpperCase()}</option>; })}
+        {/* D-PROD-398: vários responsáveis — cada escolha entra como um nome com ✕ (abaixo); até 10. */}
+        <FL label={formData.responsaveis?.length ? `Responsáveis (${formData.responsaveis.length})` : "Responsáveis"} dataField="responsavel_id">
+          <B1Select value="" onChange={(e) => adicionarResponsavel(e.target.value)} disabled={(formData.responsaveis?.length || 0) >= MAX_RESPONSAVEIS_TAREFA} className={LL_CTL} aria-label="Adicionar responsável">{usuariosOrdenados.filter((item) => !(formData.responsaveis || []).some((r) => r.usuario_id === item.id)).map((item) => <option key={item.id} value={item.id}>{nomeDoUsuario(item).toUpperCase()}</option>)}
           </B1Select>
         </FL>
 
@@ -432,9 +504,29 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
         </FL>
 
         <FL label="Prazo previsto">
-          <Input type="date" value={formData.data_prevista} onChange={(e) => setFormData((prev) => ({ ...prev, data_prevista: e.target.value }))} className={LL_CTL} />
+          <Input type="date" value={formData.data_prevista} onChange={(e) => { const valor = e.target.value; setFormData((prev) => ({ ...prev, data_prevista: valor, hora_prevista: valor ? prev.hora_prevista : "" })); }} className={LL_CTL} />
         </FL>
+
+        {/* D-PROD-398: a hora do prazo (opcional) só aparece com a data. */}
+        {formData.data_prevista ?
+          <FL label="Hora do prazo (opcional)" dataField="hora_prevista">
+            <Input type="time" value={formData.hora_prevista || ""} onChange={(e) => setFormData((prev) => ({ ...prev, hora_prevista: horaValida(e.target.value) }))} className={LL_CTL} aria-label="Hora do prazo" />
+          </FL> : null
+        }
         </div>
+
+        {formData.responsaveis?.length ?
+          <div className="flex flex-wrap gap-1.5" data-mk-responsaveis="" aria-label="Responsáveis escolhidos">
+            {formData.responsaveis.map((r) => (
+              <span key={r.usuario_id} className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 pl-3 pr-1 py-1 text-xs font-medium text-emerald-900 uppercase">
+                {nomeDoResponsavel(r)}
+                <button type="button" onClick={() => removerResponsavel(r.usuario_id)} aria-label={`Tirar ${nomeDoResponsavel(r)} dos responsáveis`} className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600/10 text-emerald-900">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            ))}
+          </div> : null
+        }
 
         <div className="mk-ll__grade">
           <FL label="Descrição / observações">

@@ -333,6 +333,9 @@ export const obterUsuarioAtualLegado = async () => {
  * com confirmação do servidor. O aplicativo continua fechado enquanto não
  * houver resposta. É fail-closed sem destruir a credencial.
  *
+ * D-PROD-401: no app, com sessão guardada utilizável (`sessaoGuardadaUtilizavel`), a tela abre antes desta resposta
+ * e esta função roda por trás; a recusa do servidor continua levando ao login.
+ *
  * @returns {Promise<{autenticado: boolean, contexto: ContextoDeSessao|null, offline?: boolean}>}
  * @throws {ApiError} quando a validade não pôde ser determinada
  */
@@ -382,6 +385,15 @@ const sessaoOfflineUtilizavel = () => {
   if (!salvo || salvo.cliente_id !== getOfflineTenant()) return null;
   return salvo;
 };
+
+/**
+ * A sessão guardada no aparelho que dá para usar JÁ, antes de o servidor responder (D-PROD-401): as mesmas três
+ * condições da abertura sem internet (token guardado, no prazo pelo relógio do aparelho, último contexto confirmado
+ * pelo servidor e do mesmo tenant). Quem abre com ela confirma com o servidor logo em seguida (`restaurarSessao`).
+ *
+ * @returns {ContextoDeSessao|null}
+ */
+export const sessaoGuardadaUtilizavel = () => (hasNativeToken() ? sessaoOfflineUtilizavel() : null);
 
 /**
  * Renova a sessão guardada no aparelho (D-PROD-294): troca o token por um novo

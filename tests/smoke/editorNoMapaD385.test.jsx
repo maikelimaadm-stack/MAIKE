@@ -82,7 +82,7 @@ describe("E1–E3 — adicionar pelo editor no mapa", () => {
     expect(salvar.disabled).toBe(true);
     fireEvent.click(screen.getByTestId("editor-adicionar"));
     expect(salvar.disabled).toBe(false);
-    expect(onDesenho).toHaveBeenLastCalledWith({ tipo: "area", pontos: [{ lat: -15, lng: -47 }, { lat: -15, lng: -46.99 }, { lat: -15.01, lng: -46.99 }] });
+    expect(onDesenho).toHaveBeenLastCalledWith({ tipo: "area", pontos: [{ lat: -15, lng: -47 }, { lat: -15, lng: -46.99 }, { lat: -15.01, lng: -46.99 }], medidas: true });
     expect(screen.getByTestId("editor-medida").textContent).toMatch(/ha/);
     fireEvent.click(salvar);
     expect(screen.getByTestId("editor-janela")).toBeTruthy();
@@ -195,16 +195,17 @@ const PONTO = { id: "p1", nome: "Bebedouro 1", tipo: "BEBEDOURO", coordenadas: {
 
 describe("E7 — ferramentas: régua, imagem, ímã e a linha que acompanha o mapa", () => {
   it("a régua mede sem gravar: distância ao vivo e Concluir sai sem janela", () => {
-    montar();
+    const { onDesenho } = montar();
     fireEvent.click(screen.getByTestId("editor-regua"));
     fireEvent.click(screen.getByTestId("editor-adicionar"));
     fireEvent.click(screen.getByTestId("editor-adicionar"));
     expect(screen.getByTestId("editor-medida").textContent).toMatch(/Distância/);
     fireEvent.click(screen.getByTestId("editor-adicionar"));
     expect(screen.getByTestId("editor-medida").textContent, "régua: só metros, sem hectares").not.toMatch(/ha|Área/);
-    // cada lado com a metragem, e o lado até a mira ao vivo
-    expect(screen.getAllByTestId("editor-trecho")).toHaveLength(2);
-    expect(screen.getAllByTestId("editor-trecho")[0].textContent).toMatch(/^[\d.]+ m$/);
+    // a metragem de cada lado vai para o MAPA (marcador preso a ele), não fica desenhada por cima
+    expect(onDesenho).toHaveBeenLastCalledWith(expect.objectContaining({ tipo: "linha", medidas: true }));
+    expect(onDesenho.mock.calls.at(-1)[0].pontos).toHaveLength(3);
+    expect(screen.queryByTestId("editor-trecho")).toBeNull();
     expect(screen.getByTestId("editor-medida").textContent).toMatch(/km/);
     expect(screen.getByTestId("editor-medida-metros").textContent).toMatch(/^[\d.]+ m$/);
     fireEvent.click(screen.getByTestId("editor-concluir-medida"));
@@ -338,6 +339,48 @@ describe("E9 — o desenho igual ao do cadastro e os botões do mesmo tamanho", 
     expect(fonte).toContain("if (!pronto || !cameraAoVivo || !ehMapaGoogleNativo()) return undefined;");
     expect(readFileSync("src/pages/MapaGeral.jsx", "utf8")).toContain("cameraAoVivo={editorAberto}");
     expect(readFileSync("src/components/mapa/MapaControlesMobile.jsx", "utf8")).toContain("<Navigation size={22} aria-hidden />");
+  });
+});
+
+describe("E9b — a metragem de cada lado presa ao mapa", () => {
+  it("os lados do desenho (o que fecha a área também), cada um com o meio e os metros", async () => {
+    const { ladosDoDesenho, metrosDoLado, MEDIDA_VISUAL } = await import("@/lib/mapaNativo/editorNoMapa.js");
+    const q = [{ lat: 0, lng: 0 }, { lat: 0, lng: 2 }, { lat: 2, lng: 2 }];
+    expect(ladosDoDesenho(q, false)).toHaveLength(2);
+    expect(ladosDoDesenho(q, true)).toHaveLength(3);
+    expect(ladosDoDesenho(q, true)[2]).toMatchObject({ a: q[2], b: q[0], lat: 1, lng: 1 });
+    expect(ladosDoDesenho([q[0]], true)).toEqual([]);
+    expect(metrosDoLado(1234.4)).toBe("1.234 m");
+    expect(metrosDoLado(-1)).toBe("0 m");
+    expect(MEDIDA_VISUAL.letra).toBeLessThan(12);
+  });
+
+  it("vira marcador do mapa: no meio do lado, sem toque, embaixo dos pontos; com os pontinhos do meio, um pouco acima", async () => {
+    const { marcadoresDasMedidas } = await import("@/components/mapa/MapaGoogleNativo.jsx");
+    const { MEDIDA_ACIMA_DO_MEIO_PX } = await import("@/lib/mapaNativo/editorNoMapa.js");
+    const ctx = { font: "", measureText: (t) => ({ width: t.length * 6 }), scale() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, closePath() {}, fill() {}, fillText() {} };
+    const original = HTMLCanvasElement.prototype.getContext;
+    const originalUrl = HTMLCanvasElement.prototype.toDataURL;
+    HTMLCanvasElement.prototype.getContext = () => /** @type {any} */ (ctx);
+    HTMLCanvasElement.prototype.toDataURL = () => "data:image/png;base64,AA==";
+    try {
+      const q = [{ lat: -15, lng: -47 }, { lat: -15, lng: -46.99 }, { lat: -15.01, lng: -46.99 }];
+      const linha = marcadoresDasMedidas(q, false);
+      expect(linha.map((m) => m.id)).toEqual(["desenho-t0", "desenho-t1"]);
+      expect(linha[0]).toMatchObject({ lat: -15, semToque: true, dy: 0, z: 3980 });
+      expect(linha[0].lng).toBeCloseTo(-46.995, 9);
+      expect(linha[0].url).toMatch(/^data:image\/png/);
+      expect(linha[0].w).toBeGreaterThan(linha[0].h);
+      const area = marcadoresDasMedidas(q, true, true);
+      expect(area).toHaveLength(3);
+      expect(area[0].dy).toBe(-MEDIDA_ACIMA_DO_MEIO_PX);
+      expect(marcadoresDasMedidas([q[0]], false)).toEqual([]);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = original;
+      HTMLCanvasElement.prototype.toDataURL = originalUrl;
+    }
+    const fonte = readFileSync("src/components/mapa/MapaGoogleNativo.jsx", "utf8");
+    expect(fonte).toContain("...(d?.medidas ? marcadoresDasMedidas(pontos, fechado, Boolean(d?.tocavel)) : [])");
   });
 });
 

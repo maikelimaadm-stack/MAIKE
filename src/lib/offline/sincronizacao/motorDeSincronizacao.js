@@ -21,6 +21,8 @@
  *   - `reajustar` (opcional) no "Tentar de novo" de um item recusado, devolve o
  *                payload corrigido com o que o servidor tem agora (o código
  *                continua o mesmo: o que já foi gravado não é gravado de novo).
+ *   - `esperar`  (opcional, D-PROD-398) `true` = o registro espera algo de fora
+ *                da fila do motor (ex.: a edição da tarefa na fila antiga).
  *
  * `enviar` recebe `registrarProgresso`: um tipo com vários passos grava o que
  * já foi confirmado (ex.: a baixa do estoque), e a tela sabe o que não volta.
@@ -57,7 +59,8 @@
 
 import { naVezDaSincronia } from './vezDaSincronia.js';
 import { API_ERROR_CODES, getApiErrorMessage } from '@/apis/_core/ApiError';
-import { criarFilaIndexedDB, filaDeEnvioDisponivel } from './filaDeEnvio.js';
+import { copiaComoNaFila, criarFilaDoAparelho, criarFilaIndexedDB, filaDeEnvioDisponivel } from './filaDeEnvio.js';
+import { usaSQLite } from '../../armazenamento/plataforma.js';
 
 /** @typedef {import('./filaDeEnvio.js').ItemDaFila} ItemDaFila */
 /** @typedef {import('./filaDeEnvio.js').PortaDaFila} PortaDaFila */
@@ -74,8 +77,13 @@ import { criarFilaIndexedDB, filaDeEnvioDisponivel } from './filaDeEnvio.js';
  *   migrar?: (payload: any, versaoAntiga: number) => any,
  *   atualiza?: string[],
  *   independente?: boolean,
+ *   esperar?: (payload: any) => Promise<boolean>,
  *   reajustar?: (payload: any, contexto: {ultimoErro: ItemDaFila['ultimo_erro'], progresso: Record<string, unknown>}) => Promise<any>,
+ *   aliviar?: (payload: any) => any,
  * }} TipoDeEnvio
+ *   `aliviar`: payload de item ANTIGO com foto/áudio em `data:` → o mesmo payload com o conteúdo como Blob (o
+ *   armazenamento o guarda em arquivo); `null` quando não há o que trocar. O envio do tipo precisa aceitar as duas
+ *   formas (ver `aliviarAnexosAntigos`).
  *
  * @typedef {{cliente_id: string, usuario_id: string|null}} SessaoDaFila
  *
@@ -126,12 +134,53 @@ export const definirEsperaDeFora = (fn) => {
   esperaDeFora = typeof fn === 'function' ? fn : null;
 };
 
+/**
+ * Etapa 1b (TESTE 42): leituras da fila "sem arquivos" — foto e áudio do payload ficam como referência ao arquivo
+ * guardado (tipo e tamanho), sem os bytes. Só quem vai ENVIAR o item lê os bytes. Gravar de volta um item lido assim
+ * mantém os mesmos arquivos.
+ */
+const LEVE = Object.freeze({ semArquivos: true });
+
+/**
+ * Objeto simples (o que vem do JSON). Foto, áudio (Blob, bytes, arquivo guardado) e outros objetos especiais do payload
+ * não são percorridos nem remontados: seguem como estão.
+ * @param {unknown} v @returns {v is Record<string, unknown>}
+ */
+const objetoSimples = (v) => {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+};
+
 /** Todos os textos de um payload (ids que ele cita, em qualquer profundidade). @param {unknown} valor */
 const textosDoPayload = (valor, acc = new Set()) => {
   if (typeof valor === 'string') acc.add(valor);
   else if (Array.isArray(valor)) valor.forEach((v) => textosDoPayload(v, acc));
-  else if (valor && typeof valor === 'object') Object.values(valor).forEach((v) => textosDoPayload(v, acc));
+  else if (objetoSimples(valor)) Object.values(valor).forEach((v) => textosDoPayload(v, acc));
   return acc;
+};
+
+/**
+ * Etapa 1b: o item CONFIRMADO pelo servidor guarda só o que ainda serve — o resultado (para quem cita este registro e
+ * para a tela, por 7 dias) e o payload sem as partes pesadas: foto e áudio (arquivo, bytes ou endereço `data:`) saem
+ * (os arquivos são apagados do aparelho). Em lista, o item pesado some da lista.
+ * @param {unknown} v
+ * @returns {unknown}
+ */
+const semPartesPesadas = (v) => {
+  if (typeof v === 'string') return v.startsWith('data:') ? undefined : v;
+  if (Array.isArray(v)) return v.map(semPartesPesadas).filter((x) => x !== undefined);
+  if (objetoSimples(v)) {
+    /** @type {Record<string, unknown>} */
+    const leve = {};
+    for (const [k, x] of Object.entries(v)) {
+      const y = semPartesPesadas(x);
+      if (y !== undefined) leve[k] = y;
+    }
+    return leve;
+  }
+  if (v !== null && typeof v === 'object' && !(v instanceof Date)) return undefined;
+  return v;
 };
 
 /** @param {unknown} payload */
@@ -139,6 +188,22 @@ const esperaPorFora = async (payload) => {
   if (!esperaDeFora) return false;
   try {
     return Boolean(await esperaDeFora(textosDoPayload(payload)));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * D-PROD-398: o próprio tipo pode pedir para esperar algo de fora da fila do motor (`esperar`), como a espera de fora
+ * acima. Ex.: a ação de uma tarefa espera a criação E a edição dessa tarefa que estão na fila antiga de cadastros
+ * (a edição leva a versão que a pessoa viu; se a ação fosse antes, a edição voltaria como conflito). Falha na
+ * conferência não segura nada.
+ * @param {TipoDeEnvio|undefined} def @param {unknown} payload
+ */
+const esperaDoTipo = async (def, payload) => {
+  if (typeof def?.esperar !== 'function') return false;
+  try {
+    return Boolean(await def.esperar(payload));
   } catch {
     return false;
   }
@@ -196,7 +261,8 @@ let online = () => (typeof navigator === 'undefined' ? true : navigator.onLine !
 let passadaEmCurso = null;
 
 const portaDaFila = () => {
-  if (!porta && filaDeEnvioDisponivel()) porta = criarFilaIndexedDB();
+  // SQLite no app (etapa 1): o app com os plugins novos guarda a fila no SQLite.
+  if (!porta && filaDeEnvioDisponivel()) porta = usaSQLite() ? criarFilaDoAparelho() : criarFilaIndexedDB();
   return porta;
 };
 
@@ -305,7 +371,7 @@ const referenciasNoPayload = (valor, acc = new Set()) => {
     if (fim > 0) acc.add(resto.slice(0, fim));
   } else if (Array.isArray(valor)) {
     valor.forEach((v) => referenciasNoPayload(v, acc));
-  } else if (valor && typeof valor === 'object') {
+  } else if (objetoSimples(valor)) {
     Object.values(valor).forEach((v) => referenciasNoPayload(v, acc));
   }
   return acc;
@@ -331,7 +397,7 @@ const resolverReferencias = (valor, resultados) => {
     return achado;
   }
   if (Array.isArray(valor)) return valor.map((v) => resolverReferencias(v, resultados));
-  if (valor && typeof valor === 'object') {
+  if (objetoSimples(valor)) {
     return Object.fromEntries(Object.entries(valor).map(([k, v]) => [k, resolverReferencias(v, resultados)]));
   }
   return valor;
@@ -468,11 +534,24 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
   const operationId = opcoes.operationId || novoOperationId();
   const empresaId = opcoes.empresaId ?? null;
   const fila = portaDaFila();
-  const podeGuardar = def.offline && Boolean(fila) && Boolean(sessao);
   const recursos = recursosDe(def, payload);
   const referencias = [...referenciasNoPayload(payload)];
 
-  const itens = fila && sessao ? (await fila.listar()).filter(eDaSessao) : [];
+  /** @type {ItemDaFila[]} */
+  let itens = [];
+  // A fila do aparelho não respondeu (banco travado ou indisponível): com internet, envia direto, sem guardar — como
+  // quando a gravação na fila falha (ver `guardar` abaixo); sem internet, o erro volta para a tela.
+  let filaLegivel = true;
+  if (fila && sessao) {
+    try {
+      itens = (await fila.listarResumo()).filter(eDaSessao);
+    } catch (erro) {
+      if (!online()) throw erro;
+      console.warn('[sincronização] a fila do aparelho não respondeu; o registro vai direto ao servidor:', erro);
+      filaLegivel = false;
+    }
+  }
+  const podeGuardar = def.offline && Boolean(fila) && Boolean(sessao) && filaLegivel;
   const porId = new Map(itens.map((i) => [i.id, i]));
   // O mesmo registro de novo (a tela reenviou o mesmo código): não duplica nem
   // regrava. Na fila, continua esperando; já enviado, devolve o resultado.
@@ -488,7 +567,7 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
   const temQueEsperar =
     referencias.some(naoConfirmado) ||
     itens.some((i) => i.estado !== 'enviado' && !semDisputa(i) && i.recursos.some((r) => recursos.includes(r))) ||
-    (podeGuardar && (await esperaPorFora(payload)));
+    (podeGuardar && ((await esperaPorFora(payload)) || (await esperaDoTipo(def, payload))));
 
   /**
    * Grava o item. 'pendente' espera envio; 'enviado' guarda o resultado de um
@@ -510,7 +589,8 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
       cliente_id: sessao.cliente_id,
       usuario_id: sessao.usuario_id,
       empresa_id: empresaId,
-      payload: JSON.parse(JSON.stringify(payload ?? null)),
+      // Confirmado: só o leve (ver `semPartesPesadas`); esperando: foto e áudio vão junto (o armazenamento guarda em arquivo).
+      payload: enviado ? semPartesPesadas(copiaComoNaFila(payload ?? null)) : copiaComoNaFila(payload ?? null),
       recursos,
       referencias,
       rotulo: typeof opcoes.rotulo === 'string' && opcoes.rotulo.trim() ? opcoes.rotulo.trim().slice(0, 160) : rotuloDe(def, payload),
@@ -534,7 +614,8 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
     return /** @type {ResultadoDoEnvio} */ ({ estado: 'aguardando', operationId });
   };
 
-  if (!online() || temQueEsperar) return guardar();
+  // Fila que não respondeu: não dá para saber quem espera quem; vai direto (a recusa, se houver, volta para a tela).
+  if (!online() || (filaLegivel && temQueEsperar)) return guardar();
 
   // D-PROD-308: gravado ANTES de sair (com a reserva do envio direto). Se o app fechar com o
   // pedido no ar, o registro e o código continuam no aparelho e a passada termina o envio
@@ -559,7 +640,7 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
   const regravar = (mudar) =>
     exclusivo(async () => {
       if (!gravadoAntes || !fila) return;
-      const atual = await fila.ler(operationId);
+      const atual = await fila.ler(operationId, LEVE);
       if (!atual) return;
       const novo = mudar(atual);
       if (novo) await fila.gravar(novo);
@@ -598,6 +679,7 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
             const { direto_ate: _reserva, reserva_de: _marca, ...resto } = /** @type {any} */ (i);
             return {
               ...resto,
+              payload: semPartesPesadas(resto.payload),
               estado: 'enviado',
               resultado: JSON.parse(JSON.stringify(resultado ?? null)),
               enviado_em: new Date(agora()).toISOString(),
@@ -678,9 +760,11 @@ export const liberarEsperaDeRede = () =>
     const fila = portaDaFila();
     if (!fila || !sessao) return 0;
     let liberados = 0;
-    for (const item of await fila.listar()) {
-      if (!eDaSessao(item) || item.estado !== 'pendente' || !(item.proxima_tentativa_em > 0)) continue;
-      if (item.ultimo_erro?.falha !== 'rede') continue;
+    for (const doResumo of await fila.listarResumo()) {
+      if (!eDaSessao(doResumo) || doResumo.estado !== 'pendente' || !(doResumo.proxima_tentativa_em > 0)) continue;
+      if (doResumo.ultimo_erro?.falha !== 'rede') continue;
+      const item = await fila.ler(doResumo.id, LEVE);
+      if (!item) continue;
       await fila.gravar({ ...item, proxima_tentativa_em: 0 });
       liberados += 1;
     }
@@ -720,7 +804,7 @@ const passada = async () => {
   // a passada para antes do próximo envio: o token já seria o da outra conta.
   const dono = { ...sessao };
 
-  const todos = (await fila.listar()).filter(eDaSessao).sort(emOrdem);
+  const todos = (await fila.listarResumo()).filter(eDaSessao).sort(emOrdem);
   /** @type {Map<string, unknown>} */
   const resultados = new Map(todos.filter((i) => i.estado === 'enviado').map((i) => [i.id, i.resultado]));
   const existentes = new Set(todos.map((i) => i.id));
@@ -748,7 +832,7 @@ const passada = async () => {
    */
   const gravarSeAindaNaFila = (novo) =>
     exclusivo(async () => {
-      if (!(await fila.ler(novo.id))) return false;
+      if (!(await fila.ler(novo.id, LEVE))) return false;
       await fila.gravar(novo);
       return true;
     });
@@ -763,7 +847,7 @@ const passada = async () => {
     if (doRetrato.estado === 'enviado') continue;
     // A versão mais nova do item (pode ter sido editado ou excluído desde o retrato).
     /** @type {ItemDaFila|undefined} */
-    let item = await fila.ler(doRetrato.id);
+    let item = await fila.ler(doRetrato.id, LEVE);
     if (!item || !eDaSessao(item)) continue;
     if (item.estado === 'enviado') {
       // D-PROD-307: enviado depois do retrato (outra janela, ou o envio direto): quem vem
@@ -803,7 +887,8 @@ const passada = async () => {
       continue;
     }
     // D-PROD-308: cita um registro criado no aparelho que ainda está na fila antiga.
-    if (await esperaPorFora(item.payload)) {
+    // D-PROD-398: ou o próprio tipo pede para esperar algo da fila antiga (`esperar`).
+    if ((await esperaPorFora(item.payload)) || (await esperaDoTipo(def, item.payload))) {
       parar(item);
       seguradosPorFora += 1;
       continue;
@@ -818,20 +903,25 @@ const passada = async () => {
       continue;
     }
 
-    let payload = item.payload;
-    let erroAoMontar = null;
-    try {
-      if (item.versao < def.versao && typeof def.migrar === 'function') payload = def.migrar(payload, item.versao);
-      payload = resolverReferencias(payload, resultados);
-    } catch (erro) {
-      erroAoMontar = erro;
-    }
-    if (erroAoMontar) {
-      await precisaDeAtencao(item, {
-        codigo: erroAoMontar instanceof ErroDeReferencia ? 'REFERENCIA_SEM_VALOR' : 'MIGRACAO_FALHOU',
+    const versaoDoItem = item.versao;
+    /** O payload como vai ao servidor (migrado e com as referências trocadas pelos valores). @param {unknown} p */
+    const montar = (p) => {
+      const migrado = versaoDoItem < def.versao && typeof def.migrar === 'function' ? def.migrar(p, versaoDoItem) : p;
+      return resolverReferencias(migrado, resultados);
+    };
+    /** @param {unknown} erro */
+    const naoMontou = (erro) =>
+      precisaDeAtencao(/** @type {ItemDaFila} */ (item), {
+        codigo: erro instanceof ErroDeReferencia ? 'REFERENCIA_SEM_VALOR' : 'MIGRACAO_FALHOU',
         mensagem: 'Não foi possível montar este registro para envio.',
         em: new Date(agora()).toISOString(),
       });
+    // Confere antes de tomar o item (com o payload leve): o que não dá para montar vai para "precisa de atenção"
+    // sem o item passar a "confirmando envio".
+    try {
+      montar(item.payload);
+    } catch (erro) {
+      await naoMontou(erro);
       continue;
     }
 
@@ -841,7 +931,7 @@ const passada = async () => {
     // exclusiva: se foi editado depois desta leitura, não sai nesta passada.
     const montado = item;
     const tomado = await exclusivo(async () => {
-      const fresco = await fila.ler(montado.id);
+      const fresco = await fila.ler(montado.id, LEVE);
       if (!fresco || fresco.estado !== 'pendente' || (fresco.revisao ?? 0) !== (montado.revisao ?? 0)) return null;
       if (reservadoPeloEnvioDireto(fresco)) return null;
       // Reserva vencida (o app fechou com o envio direto no ar): a passada assume o item.
@@ -863,6 +953,28 @@ const passada = async () => {
       continue;
     }
     item = tomado;
+    // Só agora os bytes de foto e áudio: o item que vai ao servidor é o único lido completo.
+    /** @type {ItemDaFila|undefined} */
+    let completo;
+    try {
+      completo = await fila.ler(item.id);
+    } catch {
+      // A foto ou o áudio guardado não abre no aparelho: a pessoa decide ("Tentar de novo" ou "Excluir").
+      await precisaDeAtencao(item, {
+        codigo: 'ARQUIVO_ILEGIVEL',
+        mensagem: 'Não foi possível ler a foto ou o áudio deste registro no aparelho.',
+        em: new Date(agora()).toISOString(),
+      });
+      continue;
+    }
+    if (!completo) continue; // descartado pela pessoa enquanto era tomado
+    let payload;
+    try {
+      payload = montar(completo.payload);
+    } catch (erro) {
+      await naoMontou(erro);
+      continue;
+    }
     try {
       const resultado = await def.enviar(payload, {
         operationId: item.id,
@@ -871,13 +983,14 @@ const passada = async () => {
           const alvo = /** @type {ItemDaFila} */ (item);
           alvo.progresso = { ...(alvo.progresso ?? {}), ...p };
           await exclusivo(async () => {
-            const fresco = await fila.ler(alvo.id);
+            const fresco = await fila.ler(alvo.id, LEVE);
             if (fresco) await fila.gravar({ ...fresco, progresso: alvo.progresso });
           });
         },
       });
       await gravarSeAindaNaFila({
         ...item,
+        payload: semPartesPesadas(item.payload),
         estado: 'enviado',
         resultado: JSON.parse(JSON.stringify(resultado ?? null)),
         enviado_em: new Date(agora()).toISOString(),
@@ -923,7 +1036,7 @@ const passada = async () => {
 
 /** @param {PortaDaFila} fila */
 const limparEnviadosAntigos = async (fila) => {
-  const todos = await fila.listar();
+  const todos = await fila.listarResumo();
   const citados = new Set(todos.filter((i) => i.estado !== 'enviado').flatMap((i) => i.referencias ?? []));
   const limite = agora() - GUARDAR_ENVIADO_MS;
   for (const item of todos) {
@@ -940,11 +1053,27 @@ const limparEnviadosAntigos = async (fila) => {
 export const temTipoSemRegistroNaFila = async () => {
   const fila = portaDaFila();
   if (!fila || !sessao) return false;
-  return (await fila.listar()).some((i) => eDaSessao(i) && i.estado !== 'enviado' && !TIPOS.has(i.tipo));
+  return (await fila.listarResumo()).some((i) => eDaSessao(i) && i.estado !== 'enviado' && !TIPOS.has(i.tipo));
 };
 
 /**
- * O que está na fila desta sessão, para a tela.
+ * Quantos registros desta sessão esperam envio e quantos precisam de atenção — sem ler payload nenhum (o que roda de
+ * minuto em minuto e no "sair da conta").
+ * @returns {Promise<{aguardando: number, atencao: number}>}
+ */
+export const contagemDaFila = async () => {
+  const fila = portaDaFila();
+  if (!fila || !sessao) return { aguardando: 0, atencao: 0 };
+  // Só os números, contados no banco (o item da tela que está sendo enviado agora não conta como esperando).
+  const r = await fila.contar(sessao.cliente_id);
+  return {
+    aguardando: r.pendente - r.pendentesComReserva.filter(reservadoPeloEnvioDireto).length,
+    atencao: r.atencao,
+  };
+};
+
+/**
+ * O que está na fila desta sessão, para a tela (com o conteúdo de cada registro, sem os bytes de foto e áudio).
  * @returns {Promise<ResumoDaFila>}
  */
 export const resumoDaFila = async () => {
@@ -952,7 +1081,7 @@ export const resumoDaFila = async () => {
   // D-PROD-308: o item que a tela está enviando agora (envio direto) não conta como esperando.
   const itens =
     fila && sessao
-      ? (await fila.listar())
+      ? (await fila.listar({ semArquivos: true, semEnviados: true }))
           .filter(eDaSessao)
           .filter((i) => i.estado !== 'enviado' && !reservadoPeloEnvioDireto(i))
           .sort(emOrdem)
@@ -990,7 +1119,7 @@ export const resumoDaFila = async () => {
 export const registrosAguardandoDoTipo = async (tipo) => {
   const fila = portaDaFila();
   if (!fila || !sessao) return [];
-  return (await fila.listar())
+  return (await fila.listar({ semArquivos: true, tipo, semEnviados: true }))
     // D-PROD-308: o item que a tela está enviando agora (envio direto) não aparece como
     // "aguardando": a tela já mostra o resultado quando o servidor responder.
     .filter((i) => eDaSessao(i) && i.tipo === tipo && i.estado !== 'enviado' && !reservadoPeloEnvioDireto(i))
@@ -1036,7 +1165,7 @@ export const registrosDoAparelhoDoTipo = async (tipo) => {
   const fila = portaDaFila();
   if (!fila || !sessao) return [];
   const limite = agora() - JANELA_CONFIRMADO_NA_TELA_MS;
-  return (await fila.listar())
+  return (await fila.listar({ semArquivos: true, tipo }))
     .filter((i) => eDaSessao(i) && i.tipo === tipo && !reservadoPeloEnvioDireto(i))
     .filter((i) => i.estado !== 'enviado' || (Date.parse(i.enviado_em ?? '') || 0) >= limite)
     .sort(emOrdem)
@@ -1066,7 +1195,7 @@ export const registrosDoAparelhoDoTipo = async (tipo) => {
  */
 export const situacaoNaFila = async (id) => {
   const fila = portaDaFila();
-  const item = fila && id ? await fila.ler(id) : undefined;
+  const item = fila && id ? await fila.ler(id, LEVE) : undefined;
   if (!item || !eDaSessao(item)) return null;
   if (item.estado === 'enviado' || item.estado === 'atencao') return item.estado;
   return item.tentado ? 'confirmando' : 'aguardando';
@@ -1074,8 +1203,18 @@ export const situacaoNaFila = async (id) => {
 
 /** Há registro desta sessão que ainda não chegou ao servidor? (aviso ao sair) */
 export const temRegistrosNaoEnviados = async () => {
-  const r = await resumoDaFila();
+  const r = await contagemDaFila();
   return r.aguardando + r.atencao > 0;
+};
+
+/**
+ * Há algo na fila do aparelho que ainda não subiu, de QUALQUER sessão? Para a abertura do app, antes de a sessão
+ * estar montada: só diz se vale reler as telas com a fila (quem mostra continua filtrando pela sessão).
+ */
+export const haAlgoNaFilaDoAparelho = async () => {
+  const fila = portaDaFila();
+  if (!fila) return false;
+  return (await fila.listarResumo()).some((item) => item.estado !== 'enviado');
 };
 
 /**
@@ -1088,7 +1227,7 @@ export const tentarDeNovo = (id) => exclusivo(() => tentarDeNovoJa(id));
 /** @param {string} id */
 const tentarDeNovoJa = async (id) => {
   const fila = portaDaFila();
-  const item = fila ? await fila.ler(id) : undefined;
+  const item = fila ? await fila.ler(id, LEVE) : undefined;
   if (!fila || !item || !eDaSessao(item) || item.estado === 'enviado') return false;
   const def = TIPOS.get(item.tipo);
   let payload = item.payload;
@@ -1104,7 +1243,7 @@ const tentarDeNovoJa = async (id) => {
   }
   await fila.gravar({
     ...item,
-    payload: JSON.parse(JSON.stringify(payload ?? null)),
+    payload: copiaComoNaFila(payload ?? null),
     referencias: [...referenciasNoPayload(payload)],
     estado: 'pendente',
     tentativas: 0,
@@ -1126,7 +1265,7 @@ export const descartarDaFila = (id, opcoes = {}) => exclusivo(() => descartarDaF
 /** @param {string} id @param {{ mesmoSemResposta?: boolean }} [opcoes] */
 const descartarDaFilaJa = async (id, opcoes = {}) => {
   const fila = portaDaFila();
-  const item = fila ? await fila.ler(id) : undefined;
+  const item = fila ? await fila.ler(id, LEVE) : undefined;
   if (!fila || !item || !eDaSessao(item) || item.estado === 'enviado') return false;
   // Já tentou subir e o servidor não respondeu: pode ter gravado. Só depois da
   // resposta (enviado, ou recusado → atenção) dá para decidir — a não ser que a
@@ -1136,7 +1275,7 @@ const descartarDaFilaJa = async (id, opcoes = {}) => {
   // D-PROD-311: só o ÚLTIMO da sequência sai. Com um registro posterior que depende deste
   // (o lançamento seguinte do mesmo cocho), excluir este deixaria o outro órfão ("precisa de
   // atenção" ao voltar a internet): a pessoa exclui primeiro o mais recente.
-  if (dependentesDe(id, (await fila.listar()).filter(eDaSessao)).length > 0) return false;
+  if (dependentesDe(id, (await fila.listarResumo()).filter(eDaSessao)).length > 0) return false;
   await fila.remover(id);
   emitir();
   return true;
@@ -1169,18 +1308,18 @@ export const alterarNaFila = (id, payload, opcoes = {}) => exclusivo(() => alter
 /** @param {string} id @param {unknown} payload @param {{ rotulo?: string }} opcoes */
 const alterarNaFilaJa = async (id, payload, opcoes) => {
   const fila = portaDaFila();
-  const item = fila ? await fila.ler(id) : undefined;
+  const item = fila ? await fila.ler(id, LEVE) : undefined;
   if (!fila || !item || !eDaSessao(item) || !podeAlterar(item)) return false;
   // D-PROD-311: com um registro posterior que depende deste (o lançamento seguinte do cocho
   // foi feito com o fechamento e a sobra DESTE), editar este deixaria o outro errado.
-  if (dependentesDe(id, (await fila.listar()).filter(eDaSessao)).length > 0) return false;
+  if (dependentesDe(id, (await fila.listarResumo()).filter(eDaSessao)).length > 0) return false;
   const def = TIPOS.get(item.tipo);
   if (!def) return false;
   const referencias = [...referenciasNoPayload(payload)];
   if (referencias.includes(id)) return false;
   await fila.gravar({
     ...item,
-    payload: JSON.parse(JSON.stringify(payload ?? null)),
+    payload: copiaComoNaFila(payload ?? null),
     versao: def.versao,
     recursos: recursosDe(def, payload),
     referencias,
@@ -1209,7 +1348,7 @@ const alterarNaFilaJa = async (id, payload, opcoes) => {
 export const dependentesNaFila = async (id) => {
   const fila = portaDaFila();
   if (!fila || !sessao) return [];
-  return dependentesDe(id, (await fila.listar()).filter(eDaSessao)).map((i) => ({ id: i.id, rotulo: i.rotulo }));
+  return dependentesDe(id, (await fila.listarResumo()).filter(eDaSessao)).map((i) => ({ id: i.id, rotulo: i.rotulo }));
 };
 
 /**
@@ -1221,7 +1360,7 @@ export const dependentesNaFila = async (id) => {
 export const pendentesNosRecursos = async (recursos) => {
   const fila = portaDaFila();
   if (!fila || !sessao || !recursos.length) return [];
-  return (await fila.listar())
+  return (await fila.listarResumo())
     .filter((i) => eDaSessao(i) && i.estado !== 'enviado' && TIPOS.get(i.tipo)?.independente !== true)
     .filter((i) => (i.recursos ?? []).some((r) => recursos.includes(r)))
     .sort(emOrdem)
@@ -1247,6 +1386,51 @@ const dependentesDe = (id, itens) => {
       return emOrdem(alvo, i) < 0 && (i.recursos ?? []).some((r) => (alvo.recursos ?? []).includes(r));
     })
     .sort(emOrdem);
+};
+
+/**
+ * Etapa 1c do SQLite (achado 2.5 da segunda revisão): itens ANTIGOS da fila (gravados antes da etapa 1b) ainda têm
+ * foto e áudio em `data:` dentro do payload — uma linha de vários MB lida a cada olhada na fila. Uma vez por abertura,
+ * cada um deles que ainda espera envio passa pelo `aliviar` do seu tipo (o conteúdo vira Blob, que o armazenamento
+ * guarda em arquivo), um por vez, na vez da fila (`exclusivo`). Não mexe no item que uma passada ou o envio direto
+ * está levando agora (fica para a próxima abertura) nem em tipo que não declara `aliviar`. Nunca lança.
+ * @returns {Promise<number>} quantos itens ficaram leves
+ */
+export const aliviarAnexosAntigos = async () => {
+  const fila = portaDaFila();
+  if (!fila) return 0;
+  let aliviados = 0;
+  try {
+    for (const id of await fila.idsComDataUrl()) {
+      const mudou = await exclusivo(async () => {
+        if (passadaEmCurso) return false;
+        const item = await fila.ler(id, LEVE);
+        if (!item || item.estado === 'enviado' || reservadoPeloEnvioDireto(item)) return false;
+        const def = TIPOS.get(item.tipo);
+        if (typeof def?.aliviar !== 'function') return false;
+        const leve = def.aliviar(item.payload);
+        if (!leve) return false;
+        await fila.gravar({ ...item, payload: leve });
+        return true;
+      });
+      if (mudou) aliviados += 1;
+    }
+  } catch (erro) {
+    console.warn('[sincronização] itens antigos da fila não foram aliviados (tenta de novo na próxima abertura):', erro);
+  }
+  if (aliviados) emitir();
+  return aliviados;
+};
+
+/**
+ * O payload COMPLETO (com os bytes de foto e áudio) de um registro desta sessão — para a tela mostrar o anexo que
+ * espera envio. Só de um registro, quando a tela precisa.
+ * @param {string} id
+ */
+export const payloadCompletoNaFila = async (id) => {
+  const fila = portaDaFila();
+  const item = fila && id ? await fila.ler(id) : undefined;
+  return item && eDaSessao(item) ? item.payload : undefined;
 };
 
 /**

@@ -1,4 +1,21 @@
 // IndexedDB Manager para persistência offline
+//
+// SQLite no app (etapa 1): no app com os plugins novos, as funções genéricas abaixo guardam no SQLite
+// (mesmas lojas, mesmas chaves, mesmo resultado). No site, nos testes e no APK antigo continuam no
+// IndexedDB, sem mudança. Ver `src/lib/armazenamento/`.
+//
+// Etapa 1c (desenho novo): no app, o SQLite guarda só o que não pode se perder (pendências, fila antiga, fotos). As
+// cópias das listas do servidor (`entity_cache`) ficam no IndexedDB também no app, como no TESTE 41: a tela as lê
+// dentro dela, sem passar pela ponte do app. O banco é aberto na versão em que estiver (no TESTE 43 a cerca o deixou na
+// 1000; ver `abrirNaVersaoQueEstiver`).
+// - Fotos de tarefa guardadas: leitura "sem arquivos" (tipo e tamanho, sem os bytes) para contar e listar; os bytes
+//   só para mostrar ou enviar. Regravar a foto (tentativas, erro, endereço enviado) não reescreve o arquivo.
+import { usaSQLite } from '@/lib/armazenamento/plataforma';
+import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
+import { eLojaDeCopia } from '@/lib/armazenamento/definicoesDasLojas';
+import { abrirNaVersaoQueEstiver } from '@/lib/armazenamento/indexedDBNaVersaoQueEstiver';
+import * as lojaSQLite from '@/lib/armazenamento/lojaGenerica';
+
 const DB_NAME = 'pesagens_offline_db';
 const DB_VERSION = 6;
 
@@ -20,140 +37,187 @@ const STORES = {
   PENDING_TAREFA_IMAGES: 'pending_tarefa_images',
 };
 
-let db = null;
+/** @type {Promise<IDBDatabase>|null} */
+let abrindo = null;
+
+/**
+ * Esta loja, nesta abertura do app, fica no SQLite? Só no app que passou para o SQLite, e nunca as cópias do servidor
+ * (no site e no teste responde sem esperar).
+ * @param {string} storeName
+ */
+const noSQLite = async (storeName) => !eLojaDeCopia(DB_NAME, storeName) && usaSQLite() && (await armazenamentoPronto()) === 'sqlite';
+
+/**
+ * A fila antiga de cadastros (`entity_queue`) na memória do app, quando ela mora no SQLite.
+ *
+ * Cada camada do mapa lê esta fila ao abrir (para mostrar o que espera envio). No SQLite, cada leitura atravessa a
+ * ponte nativa: o mapa esperava o banco e as camadas chegavam uma de cada vez. A lista é lida UMA vez e as leituras
+ * seguintes saem da memória; qualquer gravação nesta loja passa primeiro pelo SQLite e depois descarta a memória (a
+ * próxima leitura busca de novo). No app há uma tela só (uma WebView) escrevendo.
+ * @type {Promise<any[]>|null}
+ */
+let filaAntigaNaMemoria = null;
+const esquecerFilaAntiga = (/** @type {string} */ storeName) => {
+  if (storeName === STORES.ENTITY_QUEUE) filaAntigaNaMemoria = null;
+};
+const lerFilaAntiga = () => {
+  if (!filaAntigaNaMemoria) {
+    const leitura = lojaSQLite.lerTodos(DB_NAME, STORES.ENTITY_QUEUE);
+    filaAntigaNaMemoria = leitura;
+    leitura.catch(() => {
+      if (filaAntigaNaMemoria === leitura) filaAntigaNaMemoria = null;
+    });
+  }
+  // Cada quem recebe a sua cópia (como o IndexedDB entregava): mexer nela não muda a memória.
+  return filaAntigaNaMemoria.then((itens) => itens.map((i) => (i && typeof i === 'object' ? { ...i } : i)));
+};
+/** Uma gravação no SQLite: descarta a memória da loja antes (quem ler no meio espera o banco) e depois. */
+const gravandoNoSQLite = async (/** @type {string} */ storeName, /** @type {() => Promise<any>} */ gravar) => {
+  esquecerFilaAntiga(storeName);
+  try {
+    return await gravar();
+  } finally {
+    esquecerFilaAntiga(storeName);
+  }
+};
+
+/** Cria as lojas que faltam (nunca apaga nada). @param {IDBDatabase} database */
+const criarLojas = (database) => {
+  // Store para pesagens sincronizadas
+  if (!database.objectStoreNames.contains(STORES.PESAGENS)) {
+    const pesagensStore = database.createObjectStore(STORES.PESAGENS, { keyPath: 'id' });
+    pesagensStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+    pesagensStore.createIndex('data_pesagem', 'data_pesagem', { unique: false });
+  }
+
+  // Store para apartações sincronizadas
+  if (!database.objectStoreNames.contains(STORES.APARTACOES)) {
+    const apartacoesStore = database.createObjectStore(STORES.APARTACOES, { keyPath: 'id' });
+    apartacoesStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+  }
+
+  // Store para lotes sincronizados
+  if (!database.objectStoreNames.contains(STORES.LOTES)) {
+    const lotesStore = database.createObjectStore(STORES.LOTES, { keyPath: 'id' });
+    lotesStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+    lotesStore.createIndex('apartacao_id', 'apartacao_id', { unique: false });
+  }
+
+  // Store para embarques sincronizados
+  if (!database.objectStoreNames.contains(STORES.EMBARQUES)) {
+    const embStore = database.createObjectStore(STORES.EMBARQUES, { keyPath: 'id' });
+    embStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+  }
+
+  // Store para documentos de embarque sincronizados
+  if (!database.objectStoreNames.contains(STORES.DOCUMENTOS_EMBARQUE)) {
+    const docStore = database.createObjectStore(STORES.DOCUMENTOS_EMBARQUE, { keyPath: 'id' });
+    docStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+    docStore.createIndex('embarque_id', 'embarque_id', { unique: false });
+  }
+
+  // (Sem novas stores, usaremos flags _isOffline nas stores existentes para embarques/docs pendentes)
+
+  // Store para pesagens pendentes (offline)
+  if (!database.objectStoreNames.contains(STORES.PENDING_PESAGENS)) {
+    const pendingPesagensStore = database.createObjectStore(STORES.PENDING_PESAGENS, { keyPath: '_offlineId', autoIncrement: true });
+    pendingPesagensStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+    pendingPesagensStore.createIndex('data_pesagem', 'data_pesagem', { unique: false });
+  }
+
+  // Store para apartações pendentes (offline)
+  if (!database.objectStoreNames.contains(STORES.PENDING_APARTACOES)) {
+    const pendingApartacoesStore = database.createObjectStore(STORES.PENDING_APARTACOES, { keyPath: '_offlineId', autoIncrement: true });
+    pendingApartacoesStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+    pendingApartacoesStore.createIndex('action', 'action', { unique: false });
+  }
+
+  // Store para lotes pendentes (offline)
+  if (!database.objectStoreNames.contains(STORES.PENDING_LOTES)) {
+    const pendingLotesStore = database.createObjectStore(STORES.PENDING_LOTES, { keyPath: '_offlineId', autoIncrement: true });
+    pendingLotesStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+    pendingLotesStore.createIndex('action', 'action', { unique: false });
+  }
+
+  // Store para sanidade pendente (offline)
+  if (!database.objectStoreNames.contains(STORES.PENDING_SANIDADE)) {
+    const pendingSanidadeStore = database.createObjectStore(STORES.PENDING_SANIDADE, { keyPath: '_offlineId', autoIncrement: true });
+    pendingSanidadeStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+    pendingSanidadeStore.createIndex('data_aplicacao', 'data_aplicacao', { unique: false });
+  }
+
+  // Store para atualizações pendentes (edição de registros)
+  if (!database.objectStoreNames.contains(STORES.PENDING_UPDATES)) {
+    const pendingUpdatesStore = database.createObjectStore(STORES.PENDING_UPDATES, { keyPath: '_offlineId', autoIncrement: true });
+    pendingUpdatesStore.createIndex('entity', 'entity', { unique: false });
+    pendingUpdatesStore.createIndex('entity_id', 'entity_id', { unique: false });
+  }
+
+  // Store para fila de sincronização geral
+  if (!database.objectStoreNames.contains(STORES.SYNC_QUEUE)) {
+    const syncStore = database.createObjectStore(STORES.SYNC_QUEUE, { keyPath: 'id', autoIncrement: true });
+    syncStore.createIndex('type', 'type', { unique: false });
+    syncStore.createIndex('timestamp', 'timestamp', { unique: false });
+  }
+
+  if (!database.objectStoreNames.contains(STORES.ENTITY_CACHE)) {
+    const entityCacheStore = database.createObjectStore(STORES.ENTITY_CACHE, { keyPath: 'cache_key' });
+    entityCacheStore.createIndex('entity_name', 'entity_name', { unique: false });
+    entityCacheStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+  }
+
+  if (!database.objectStoreNames.contains(STORES.ENTITY_QUEUE)) {
+    const entityQueueStore = database.createObjectStore(STORES.ENTITY_QUEUE, { keyPath: 'id', autoIncrement: true });
+    entityQueueStore.createIndex('entity_name', 'entity_name', { unique: false });
+    entityQueueStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+    entityQueueStore.createIndex('operation', 'operation', { unique: false });
+    entityQueueStore.createIndex('created_at', 'created_at', { unique: false });
+  }
+
+  // Store para tarefas pendentes (offline)
+  if (!database.objectStoreNames.contains(STORES.PENDING_TAREFAS)) {
+    const tarefasStore = database.createObjectStore(STORES.PENDING_TAREFAS, { keyPath: '_offlineId', autoIncrement: true });
+    tarefasStore.createIndex('empresa_id', 'empresa_id', { unique: false });
+    tarefasStore.createIndex('_action', '_action', { unique: false });
+  }
+
+  // Store para imagens de tarefas pendentes de upload (armazena Blob)
+  if (!database.objectStoreNames.contains(STORES.PENDING_TAREFA_IMAGES)) {
+    const imgStore = database.createObjectStore(STORES.PENDING_TAREFA_IMAGES, { keyPath: '_imgId', autoIncrement: true });
+    imgStore.createIndex('tarefa_offline_id', 'tarefa_offline_id', { unique: false });
+  }
+};
 
 export const initDB = () => {
-  return new Promise((resolve, reject) => {
-    if (db) {
-      resolve(db);
-      return;
-    }
-
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-    request.onerror = () => {
-      console.error('Erro ao abrir IndexedDB:', request.error);
-      reject(request.error);
-    };
-
-    request.onsuccess = () => {
-      db = request.result;
-      console.log('IndexedDB inicializado com sucesso');
-      resolve(db);
-    };
-
-    request.onupgradeneeded = (event) => {
-      const database = event.target.result;
-
-      // Store para pesagens sincronizadas
-      if (!database.objectStoreNames.contains(STORES.PESAGENS)) {
-        const pesagensStore = database.createObjectStore(STORES.PESAGENS, { keyPath: 'id' });
-        pesagensStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-        pesagensStore.createIndex('data_pesagem', 'data_pesagem', { unique: false });
-      }
-
-      // Store para apartações sincronizadas
-      if (!database.objectStoreNames.contains(STORES.APARTACOES)) {
-        const apartacoesStore = database.createObjectStore(STORES.APARTACOES, { keyPath: 'id' });
-        apartacoesStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-      }
-
-      // Store para lotes sincronizados
-      if (!database.objectStoreNames.contains(STORES.LOTES)) {
-        const lotesStore = database.createObjectStore(STORES.LOTES, { keyPath: 'id' });
-        lotesStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-        lotesStore.createIndex('apartacao_id', 'apartacao_id', { unique: false });
-      }
-
-      // Store para embarques sincronizados
-      if (!database.objectStoreNames.contains(STORES.EMBARQUES)) {
-        const embStore = database.createObjectStore(STORES.EMBARQUES, { keyPath: 'id' });
-        embStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-      }
-
-      // Store para documentos de embarque sincronizados
-      if (!database.objectStoreNames.contains(STORES.DOCUMENTOS_EMBARQUE)) {
-        const docStore = database.createObjectStore(STORES.DOCUMENTOS_EMBARQUE, { keyPath: 'id' });
-        docStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-        docStore.createIndex('embarque_id', 'embarque_id', { unique: false });
-      }
-
-      // (Sem novas stores, usaremos flags _isOffline nas stores existentes para embarques/docs pendentes)
-
-      // Store para pesagens pendentes (offline)
-      if (!database.objectStoreNames.contains(STORES.PENDING_PESAGENS)) {
-        const pendingPesagensStore = database.createObjectStore(STORES.PENDING_PESAGENS, { keyPath: '_offlineId', autoIncrement: true });
-        pendingPesagensStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-        pendingPesagensStore.createIndex('data_pesagem', 'data_pesagem', { unique: false });
-      }
-
-      // Store para apartações pendentes (offline)
-      if (!database.objectStoreNames.contains(STORES.PENDING_APARTACOES)) {
-        const pendingApartacoesStore = database.createObjectStore(STORES.PENDING_APARTACOES, { keyPath: '_offlineId', autoIncrement: true });
-        pendingApartacoesStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-        pendingApartacoesStore.createIndex('action', 'action', { unique: false });
-      }
-
-      // Store para lotes pendentes (offline)
-      if (!database.objectStoreNames.contains(STORES.PENDING_LOTES)) {
-        const pendingLotesStore = database.createObjectStore(STORES.PENDING_LOTES, { keyPath: '_offlineId', autoIncrement: true });
-        pendingLotesStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-        pendingLotesStore.createIndex('action', 'action', { unique: false });
-      }
-
-      // Store para sanidade pendente (offline)
-      if (!database.objectStoreNames.contains(STORES.PENDING_SANIDADE)) {
-        const pendingSanidadeStore = database.createObjectStore(STORES.PENDING_SANIDADE, { keyPath: '_offlineId', autoIncrement: true });
-        pendingSanidadeStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-        pendingSanidadeStore.createIndex('data_aplicacao', 'data_aplicacao', { unique: false });
-      }
-
-      // Store para atualizações pendentes (edição de registros)
-      if (!database.objectStoreNames.contains(STORES.PENDING_UPDATES)) {
-        const pendingUpdatesStore = database.createObjectStore(STORES.PENDING_UPDATES, { keyPath: '_offlineId', autoIncrement: true });
-        pendingUpdatesStore.createIndex('entity', 'entity', { unique: false });
-        pendingUpdatesStore.createIndex('entity_id', 'entity_id', { unique: false });
-      }
-
-      // Store para fila de sincronização geral
-      if (!database.objectStoreNames.contains(STORES.SYNC_QUEUE)) {
-        const syncStore = database.createObjectStore(STORES.SYNC_QUEUE, { keyPath: 'id', autoIncrement: true });
-        syncStore.createIndex('type', 'type', { unique: false });
-        syncStore.createIndex('timestamp', 'timestamp', { unique: false });
-      }
-
-      if (!database.objectStoreNames.contains(STORES.ENTITY_CACHE)) {
-        const entityCacheStore = database.createObjectStore(STORES.ENTITY_CACHE, { keyPath: 'cache_key' });
-        entityCacheStore.createIndex('entity_name', 'entity_name', { unique: false });
-        entityCacheStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-      }
-
-      if (!database.objectStoreNames.contains(STORES.ENTITY_QUEUE)) {
-        const entityQueueStore = database.createObjectStore(STORES.ENTITY_QUEUE, { keyPath: 'id', autoIncrement: true });
-        entityQueueStore.createIndex('entity_name', 'entity_name', { unique: false });
-        entityQueueStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-        entityQueueStore.createIndex('operation', 'operation', { unique: false });
-        entityQueueStore.createIndex('created_at', 'created_at', { unique: false });
-      }
-
-      // Store para tarefas pendentes (offline)
-      if (!database.objectStoreNames.contains(STORES.PENDING_TAREFAS)) {
-        const tarefasStore = database.createObjectStore(STORES.PENDING_TAREFAS, { keyPath: '_offlineId', autoIncrement: true });
-        tarefasStore.createIndex('empresa_id', 'empresa_id', { unique: false });
-        tarefasStore.createIndex('_action', '_action', { unique: false });
-      }
-
-      // Store para imagens de tarefas pendentes de upload (armazena Blob)
-      if (!database.objectStoreNames.contains(STORES.PENDING_TAREFA_IMAGES)) {
-        const imgStore = database.createObjectStore(STORES.PENDING_TAREFA_IMAGES, { keyPath: '_imgId', autoIncrement: true });
-        imgStore.createIndex('tarefa_offline_id', 'tarefa_offline_id', { unique: false });
-      }
-    };
-  });
+  if (!abrindo) {
+    abrindo = abrirNaVersaoQueEstiver({
+      fabrica: indexedDB,
+      nome: DB_NAME,
+      versaoMinima: DB_VERSION,
+      lojas: Object.values(STORES),
+      criarLojas,
+    }).then(
+      (database) => {
+        // Outra conexão pediu troca de versão (outra aba, um pacote do app mais novo): fecha e abre de novo na próxima.
+        database.onversionchange = () => {
+          database.close();
+          abrindo = null;
+        };
+        return database;
+      },
+      (erro) => {
+        console.error('Erro ao abrir IndexedDB:', erro);
+        abrindo = null;
+        throw erro;
+      },
+    );
+  }
+  return abrindo;
 };
 
 // Funções genéricas CRUD
 export const addItem = async (storeName, item) => {
+  if (await noSQLite(storeName)) return gravandoNoSQLite(storeName, () => lojaSQLite.adicionar(DB_NAME, storeName, item));
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -166,6 +230,7 @@ export const addItem = async (storeName, item) => {
 };
 
 export const putItem = async (storeName, item) => {
+  if (await noSQLite(storeName)) return gravandoNoSQLite(storeName, () => lojaSQLite.gravar(DB_NAME, storeName, item));
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -178,6 +243,7 @@ export const putItem = async (storeName, item) => {
 };
 
 export const getItem = async (storeName, key) => {
+  if (await noSQLite(storeName)) return lojaSQLite.ler(DB_NAME, storeName, key);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -190,6 +256,7 @@ export const getItem = async (storeName, key) => {
 };
 
 export const getAllItems = async (storeName) => {
+  if (await noSQLite(storeName)) return storeName === STORES.ENTITY_QUEUE ? lerFilaAntiga() : lojaSQLite.lerTodos(DB_NAME, storeName);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -202,6 +269,7 @@ export const getAllItems = async (storeName) => {
 };
 
 export const getItemsByIndex = async (storeName, indexName, value) => {
+  if (await noSQLite(storeName)) return lojaSQLite.lerPorIndice(DB_NAME, storeName, indexName, value);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -215,6 +283,10 @@ export const getItemsByIndex = async (storeName, indexName, value) => {
 };
 
 export const deleteItem = async (storeName, key) => {
+  if (await noSQLite(storeName)) {
+    await gravandoNoSQLite(storeName, () => lojaSQLite.apagar(DB_NAME, storeName, key));
+    return;
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -227,6 +299,10 @@ export const deleteItem = async (storeName, key) => {
 };
 
 export const clearStore = async (storeName) => {
+  if (await noSQLite(storeName)) {
+    await gravandoNoSQLite(storeName, () => lojaSQLite.limpar(DB_NAME, storeName));
+    return;
+  }
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -239,6 +315,7 @@ export const clearStore = async (storeName) => {
 };
 
 export const bulkPut = async (storeName, items) => {
+  if (await noSQLite(storeName)) return gravandoNoSQLite(storeName, () => lojaSQLite.gravarVarios(DB_NAME, storeName, items));
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -410,6 +487,7 @@ export const getEntityCacheItems = async (entityName, empresaId) => {
   return record?.items || [];
 };
 
+/** Grava a cópia de uma lista (no IndexedDB, também no app). */
 export const setEntityCacheItems = async (entityName, empresaId, items) => {
   const cacheKey = `${entityName}::${empresaId || '__GLOBAL__'}`;
   return putItem(STORES.ENTITY_CACHE, {
@@ -471,6 +549,24 @@ export const deletePendingTarefa = async (offlineId) => {
 
 /** D-PROD-319: regrava a tarefa guardada (o id do aparelho e as fotos já enviadas, para não repetir). */
 export const putPendingTarefa = async (item) => putItem(STORES.PENDING_TAREFAS, item);
+
+/**
+ * As fotos guardadas da tarefa SEM os bytes (no SQLite o conteúdo volta como referência ao arquivo, com o tamanho):
+ * para contar, listar e regravar campos. No IndexedDB é a leitura de sempre.
+ */
+export const getTarefaImagesOfflineSemArquivos = async (tarefaOfflineId) => {
+  if (await noSQLite(STORES.PENDING_TAREFA_IMAGES)) return lojaSQLite.lerPorIndice(DB_NAME, STORES.PENDING_TAREFA_IMAGES, 'tarefa_offline_id', tarefaOfflineId, { semArquivos: true });
+  return getTarefaImagesOffline(tarefaOfflineId);
+};
+
+/** Todas as fotos guardadas SEM os bytes (ver `getTarefaImagesOfflineSemArquivos`). */
+export const getAllPendingTarefaImagesSemArquivos = async () => {
+  if (await noSQLite(STORES.PENDING_TAREFA_IMAGES)) return lojaSQLite.lerTodos(DB_NAME, STORES.PENDING_TAREFA_IMAGES, { semArquivos: true });
+  return getAllPendingTarefaImages();
+};
+
+/** Uma foto guardada, COM os bytes (para enviar). */
+export const getTarefaImageOffline = async (imgId) => getItem(STORES.PENDING_TAREFA_IMAGES, imgId);
 
 // Salva blob de imagem vinculado a uma tarefa offline
 export const saveTarefaImageOffline = async (tarefaOfflineId, file) => {

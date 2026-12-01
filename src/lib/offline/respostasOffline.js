@@ -10,7 +10,12 @@
  * dono do armazenamento offline) e apagado no logout.
  *
  * IndexedDB pode faltar (teste em Node, navegador restrito): tudo vira no-op.
+ *
+ * Também no app (etapa 1c do SQLite): as respostas são cópia re-baixável do servidor e ficam no IndexedDB, dentro da
+ * tela, sem passar pela ponte do app a cada leitura — como no TESTE 41. O banco é aberto na versão em que estiver: no
+ * TESTE 43 a cerca o deixou na 1000 (ver `abrirNaVersaoQueEstiver`).
  */
+import { abrirNaVersaoQueEstiver } from '@/lib/armazenamento/indexedDBNaVersaoQueEstiver';
 
 const BANCO = 'maike_respostas_offline';
 const LOJA = 'respostas';
@@ -21,30 +26,25 @@ const LIMITE = 3000;
 /** @type {Promise<IDBDatabase|null>|null} */
 let abrindo = null;
 
+/** Cria a loja que falta (nunca apaga nada). @param {IDBDatabase} db */
+const criarLojas = (db) => {
+  if (!db.objectStoreNames.contains(LOJA)) {
+    const loja = db.createObjectStore(LOJA, { keyPath: 'chave' });
+    loja.createIndex('tenant', 'tenant', { unique: false });
+    loja.createIndex('em', 'em', { unique: false });
+  }
+};
+
 const abrir = () => {
   if (abrindo) return abrindo;
-  abrindo = new Promise((resolve) => {
+  abrindo = (async () => {
     try {
-      if (typeof indexedDB === 'undefined' || !indexedDB) {
-        resolve(null);
-        return;
-      }
-      const pedido = indexedDB.open(BANCO, VERSAO);
-      pedido.onupgradeneeded = () => {
-        const db = pedido.result;
-        if (!db.objectStoreNames.contains(LOJA)) {
-          const loja = db.createObjectStore(LOJA, { keyPath: 'chave' });
-          loja.createIndex('tenant', 'tenant', { unique: false });
-          loja.createIndex('em', 'em', { unique: false });
-        }
-      };
-      pedido.onsuccess = () => resolve(pedido.result);
-      pedido.onerror = () => resolve(null);
-      pedido.onblocked = () => resolve(null);
+      if (typeof indexedDB === 'undefined' || !indexedDB) return null;
+      return await abrirNaVersaoQueEstiver({ fabrica: indexedDB, nome: BANCO, versaoMinima: VERSAO, lojas: [LOJA], criarLojas });
     } catch {
-      resolve(null);
+      return null;
     }
-  });
+  })();
   return abrindo;
 };
 

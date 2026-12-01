@@ -112,6 +112,11 @@
   color: #3db5c9;
 }
 
+.mk-dp .mk-dp-tl__ic.mk-al__img--mover {
+  width: auto;
+  max-width: 32px;
+}
+
 .mk-dp .mk-dp-tl__titulo {
   min-width: 0;
   color: #1f2328;

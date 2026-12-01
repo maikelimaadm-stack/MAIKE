@@ -21,6 +21,7 @@
  * poderia resolvê-lo.
  */
 
+import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura';
 import React, { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import {
@@ -30,6 +31,7 @@ import {
   renovarSessaoNativaAtual,
   sairDaSessaoNativa,
   RAZOES_DE_SESSAO_DO_PRODUTO,
+  sessaoNativaGuardada,
 } from '@/services/sessionService';
 import { clearNativeToken } from '@/lib/auth/nativeTokenStorage';
 import { isAppNativo } from '@/config/runtimeConfig';
@@ -115,6 +117,8 @@ export const AuthProvider = ({ children }) => {
   // contexto que ele confirmou. Revalida sozinho quando a rede volta.
   const [sessaoOffline, setSessaoOffline] = useState(false);
   const revalidandoRef = useRef(false);
+  /** A revalidação em segundo plano, para a abertura com a sessão guardada chamá-la (é definida mais abaixo). */
+  const revalidarRef = useRef(/** @type {(() => Promise<void>) | null} */ (null));
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(true);
   const [authError, setAuthError] = useState(null);
   const [appPublicSettings, setAppPublicSettings] = useState(null); // Contains only { id, public_settings }
@@ -153,11 +157,27 @@ export const AuthProvider = ({ children }) => {
    * primeira requisição real.
    */
   const restaurarSessao = useCallback(async () => {
-    setSessionState(ESTADOS_DE_SESSAO.CARREGANDO);
     setSessionValidationError(null);
+
+    // D-PROD-401: no app, a tela abre já com a sessão guardada no aparelho (a mesma que abre sem internet) e o
+    // servidor confirma por trás: confirmou, segue e renova; recusou, volta ao login; sem resposta, tenta de novo.
+    const guardada = isAppNativo() ? sessaoNativaGuardada() : null;
+    if (guardada) {
+      const login = guardada.login ?? '';
+      setUser({ id: guardada.usuario_id, login, email: login });
+      setClienteId(guardada.cliente_id);
+      setSessaoOffline(true);
+      setSessionState(ESTADOS_DE_SESSAO.AUTENTICADA);
+      marcarTempoDeAbertura('sessao-guardada');
+      void revalidarRef.current?.();
+      return;
+    }
+
+    setSessionState(ESTADOS_DE_SESSAO.CARREGANDO);
 
     try {
       const veredito = await restaurarSessaoNativaAtual();
+      marcarTempoDeAbertura(veredito.offline === true ? 'sessao-sem-rede' : 'sessao');
 
       if (veredito.autenticado && veredito.contexto) {
         const login = veredito.contexto.login ?? '';
@@ -223,8 +243,14 @@ export const AuthProvider = ({ children }) => {
     revalidandoRef.current = true;
     try {
       const veredito = await restaurarSessaoNativaAtual();
+      marcarTempoDeAbertura(veredito.offline === true ? 'sessao-sem-rede' : 'sessao');
       if (veredito.autenticado && veredito.contexto) {
         if (veredito.offline === true) return;
+        // No app: se a pessoa saiu ou trocou de conta enquanto o servidor respondia, esta resposta não vale mais.
+        if (isAppNativo()) {
+          const agora = sessaoNativaGuardada();
+          if (!agora || agora.usuario_id !== veredito.contexto.usuario_id) return;
+        }
         const login = veredito.contexto.login ?? '';
         setUser({ id: veredito.contexto.usuario_id, login, email: login });
         setClienteId(veredito.contexto.cliente_id);
@@ -243,6 +269,8 @@ export const AuthProvider = ({ children }) => {
       revalidandoRef.current = false;
     }
   }, []);
+
+  revalidarRef.current = revalidarEmSegundoPlano;
 
   useEffect(() => {
     if (!sessaoOffline || typeof window === 'undefined') return undefined;

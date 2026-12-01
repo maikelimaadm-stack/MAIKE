@@ -1,5 +1,6 @@
 import React from "react";
-import { ArrowRightLeft, LayoutGrid, Scale } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
+import { IconeMoverAnimais, IconePesar } from "@/components/mapa/IconesManejo";
 import { RodapePilulas } from "./blocos";
 
 /*
@@ -29,8 +30,8 @@ export default function RodapePasto({ tela, temLote, podeMover, podePesar, onMov
   const desabilitado = doPasto && !temLote;
   /** @type {import("./blocos").Pilula[]} */
   const itens = [];
-  if (podeMover) itens.push({ chave: "mover", rotulo: doPasto ? "Mover lotes" : "Mover", icone: ArrowRightLeft, onClick: onMover, desabilitado });
-  if (podePesar) itens.push({ chave: "pesar", rotulo: "Pesar", icone: Scale, onClick: onPesar, desabilitado });
+  if (podeMover) itens.push({ chave: "mover", rotulo: doPasto ? "Mover lotes" : "Mover", icone: IconeMoverAnimais, onClick: onMover, desabilitado });
+  if (podePesar) itens.push({ chave: "pesar", rotulo: "Pesar", icone: IconePesar, onClick: onPesar, desabilitado });
   itens.push({ chave: "manejos", rotulo: "Manejos", icone: LayoutGrid, onClick: onManejos, desabilitado, principal: true });
   return <RodapePilulas itens={itens} className={className} />;
 }

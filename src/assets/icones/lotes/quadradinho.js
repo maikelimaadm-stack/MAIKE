@@ -19,17 +19,17 @@ export const CARD_FRAC = 0.8851;
 // de 0 até 0.66; os 34% de baixo são da quantidade de cabeças.
 export const FAIXA_CONTAGEM = 0.66;
 // Folga entre os animais e as laterais do card, em fração da largura do card.
-export const FOLGA_LATERAL = 0.05;
+export const FOLGA_LATERAL = 0.13;
 // Folga entre o topo do card e o animal mais alto, em fração da altura do card.
-export const FOLGA_TOPO = 0.04;
+export const FOLGA_TOPO = 0.10;
 
 // TAMANHO DO MARCADOR DO LOTE NO MAPA, em pixels de largura.
 export const LARGURA_MARCADOR_PX = 44;
 
-// BORDA FINA CINZA — mesma cor dos pontos de cocho/depósito.
-export const COR_BORDA_MOLDURA = "#bbb7b7";
-// Largura visível para dentro: 1,2% de 44 px ≈ 0,53 px.
-export const BORDA_MOLDURA_PCT = 1.2;
+// BORDA SÓLIDA CINZA CLARO — quadradinho com cantos bem arredondados (r=220).
+export const COR_BORDA_MOLDURA = "#d8dee6";
+// Largura visível para dentro: 3,8% da largura do marcador.
+export const BORDA_MOLDURA_PCT = 3.8;
 
-// DESENHO DA MOLDURA: arquivo do proprietário, como veio.
-export const QUADRADINHO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 961.94"><path d="M 132.009345794,0 L 867.990654206,0 C 941.588785047,0 1000,58.4112149533 1000,132.009345794 L 1000,723.130841121 C 1000,796.728971963 941.588785047,855.140186916 867.990654206,855.140186916 L 662.301565421,855.140186916 C 635.432406542,855.140186916 593.658948598,865.654205607 578.47203271,883.177570093 L 523.364485981,948.799135514 C 510.514018692,966.3225 489.485981308,966.3225 476.635514019,948.799135514 L 421.52796729,883.177570093 C 406.341051402,865.654205607 364.567593458,855.140186916 337.698434579,855.140186916 L 132.009345794,855.140186916 C 58.4112149533,855.140186916 0,796.728971963 0,723.130841121 L 0,132.009345794 C 0,58.4112149533 58.4112149533,0 132.009345794,0 Z" fill="#ffffff" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// DESENHO DA MOLDURA: meio quadradinho com cantos arredondados (ponteira aplicada no svgMarcadorLote).
+export const QUADRADINHO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 961.94"><path d="M 220,0 L 780,0 A 220,220 0 0 1 1000,220 L 1000,595 A 220,220 0 0 1 780,815 L 220,815 A 220,220 0 0 1 0,595 L 0,220 A 220,220 0 0 1 220,0 Z" fill="#ffffff" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></svg>';

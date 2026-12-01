@@ -110,6 +110,32 @@ describe('D-PROD-294 — abrir sem internet', () => {
   });
 });
 
+describe('D-PROD-401 — a sessão guardada que abre a tela antes do servidor', () => {
+  it('SG-01 sessão lembrada, no prazo e do mesmo tenant: devolve o último contexto confirmado, sem ir ao servidor', async () => {
+    const m = await entrarEDerrubarARede({ lembrar: true });
+    const pedidos = /** @type {any} */ (globalThis.fetch).mock.calls.length;
+    expect(m.sessaoGuardadaUtilizavel()).toEqual(CONTEXTO_OK);
+    expect(/** @type {any} */ (globalThis.fetch).mock.calls.length).toBe(pedidos);
+  });
+
+  it('SG-02 sem lembrar, token vencido, outro tenant ou depois de sair: null', async () => {
+    expect((await entrarEDerrubarARede({ lembrar: false })).sessaoGuardadaUtilizavel()).toBeNull();
+    vi.resetModules();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    expect((await entrarEDerrubarARede({ lembrar: true, token: jwtQueVence(-60_000) })).sessaoGuardadaUtilizavel()).toBeNull();
+    vi.resetModules();
+    window.localStorage.clear();
+    const m = await entrarEDerrubarARede({ lembrar: true });
+    m.setOfflineTenant('cli_outro');
+    expect(m.sessaoGuardadaUtilizavel()).toBeNull();
+    m.setOfflineTenant('cli_1');
+    expect(m.sessaoGuardadaUtilizavel()).toEqual(CONTEXTO_OK);
+    m.logout();
+    expect(m.sessaoGuardadaUtilizavel()).toBeNull();
+  });
+});
+
 describe('D-PROD-294 — renovação', () => {
   it('SR-01 sessão lembrada: POST /auth/renovar autenticado, só com lembrar; troca o token no aparelho', async () => {
     const antigo = jwtQueVence(2 * DIA);

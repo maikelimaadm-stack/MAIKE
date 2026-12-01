@@ -11,6 +11,14 @@ export const BOTAO_DO_MAPA_PX = 52;
 /** O desenho do editor, o mesmo do cadastro (`EDITOR_VISUAL`): linha, ponto, ponto do meio e o anel do ímã. */
 export const VISUAL = EDITOR_VISUAL;
 
+/**
+ * A metragem de cada lado do desenho (a régua, o pasto, a linha): letra e pílula. A letra é a mesma na metragem presa
+ * ao mapa (marcador) e na do lado que está sendo desenhado (ao lado da mira).
+ */
+export const MEDIDA_VISUAL = Object.freeze({ letra: 9.5, altura: 16, margem: 5, cor: "#1e293b", fundo: "rgba(255, 255, 255, 0.95)" });
+/** Com os pontinhos do meio à mostra (edição da forma), a metragem fica acima do meio do lado (px): não cobre o pontinho. */
+export const MEDIDA_ACIMA_DO_MEIO_PX = 16;
+
 /** @typedef {{ lat: number, lng: number }} LatLng */
 /** @typedef {{ pontos: LatLng[], fechado: boolean }} AlvoDoIma */
 
@@ -71,6 +79,25 @@ export function pontosDoMeio(pontos, fechado) {
     lista.push({ lat: (pontos[i].lat + pontos[j].lat) / 2, lng: (pontos[i].lng + pontos[j].lng) / 2, depoisDe: i });
   }
   return lista;
+}
+
+/** @param {number} m metragem de um lado: sempre em metros inteiros (km só no total) */
+export function metrosDoLado(m) {
+  return `${Math.round(m > 0 ? m : 0).toLocaleString("pt-BR")} m`;
+}
+
+/**
+ * Os lados do desenho, cada um com o meio (onde fica a metragem) e as duas pontas; numa área, o lado que fecha também.
+ * @param {LatLng[]} pontos @param {boolean} fechado
+ * @returns {Array<{ a: LatLng, b: LatLng, lat: number, lng: number }>}
+ */
+export function ladosDoDesenho(pontos, fechado) {
+  const n = pontos?.length || 0;
+  if (n < 2) return [];
+  const lista = [];
+  for (let i = 0; i + 1 < n; i++) lista.push([pontos[i], pontos[i + 1]]);
+  if (fechado && n >= 3) lista.push([pontos[n - 1], pontos[0]]);
+  return lista.map(([a, b]) => ({ a, b, lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 }));
 }
 
 /** Os alvos do ímã a partir das áreas e das linhas do mapa (menos o item em edição). */
