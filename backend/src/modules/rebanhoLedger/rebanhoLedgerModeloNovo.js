@@ -15,14 +15,20 @@
  * `rebanhoLedgerConferencia.conferir`); as cascas (transação, tempo, admin, trava, idempotência) já ficam aqui.
  */
 
+import { createHash, randomUUID } from 'node:crypto';
+
 import { ativacaoModeloNovoLigada } from '../../config/env.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
-import { ativacaoDaEmpresa, invalido, recusa, texto } from './rebanhoLedgerNucleo.js';
-import { MODELO_PASTO_CATEGORIA, modeloDaAtivacao } from './rebanhoLedgerGrupo.js';
+import { registrarEvento } from '../auditoria/auditService.js';
+import { ativacaoDaEmpresa, comoData, invalido, origemDaPosicao, recusa, reprojetar, texto, travarAreas } from './rebanhoLedgerNucleo.js';
+import { MODELO_PASTO_CATEGORIA, ehPastoCategoria, ehPosicaoDoGrupo, identificadorNormalizado, modeloDaAtivacao, nomeDoGrupo } from './rebanhoLedgerGrupo.js';
+import { chaveDeArea, reconstruir } from './rebanhoLedgerMigracaoCalculo.js';
+import { LIMITE_DIFERENCAS, conferir } from './rebanhoLedgerConferencia.js';
+import { criarOrigemNascimento } from './rebanhoLedgerOrigemNascimento.js';
 
 export const TIPO_OPERACAO_ATIVACAO_MODELO_NOVO = 'rebanho_modelo_novo_ativacao';
 
@@ -63,9 +69,281 @@ export const OPCOES_TRANSACAO_MODELO_NOVO = Object.freeze({ timeout: 50_000, max
  * @returns {Promise<RelatorioDaMigracao>}
  */
 export const migrarNaTransacao = async (tx, contexto, p) => {
-  throw new AppError('INTERNAL_ERROR', 'modelo pasto × categoria: migrarNaTransacao ainda não implementado (etapa 3A)', {
-    details: { caminho: 'migrarNaTransacao', argumentos: [tx, contexto, p].length },
+  const auth = exigirAuthContext(contexto?.auth);
+  const { clienteId } = auth;
+  const { empresaId, modo } = p;
+
+  // 1. Travas (Empresa → áreas → posições) e exigências.
+  const [empresa] = /** @type {Array<{id: string}>} */ (await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${clienteId} AND id = ${empresaId} FOR UPDATE`);
+  if (!empresa) throw new AppError('EMPRESA_NOT_FOUND', 'empresa não encontrada');
+  const ativacao = await ativacaoDaEmpresa(tx, clienteId, empresaId);
+  if (!ativacao) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa; nada foi gravado', { empresa_id: empresaId });
+  if (ehPastoCategoria(ativacao)) throw recusa('REBANHO_MODELO_NOVO_JA_ATIVO', 'a fazenda já usa o modelo pasto × categoria; nada foi gravado', { empresa_id: empresaId });
+  const areas = await tx.areaPastagem.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome: true }, orderBy: { id: 'asc' } });
+  await travarAreas(tx, clienteId, empresaId, areas.map((a) => a.id));
+  await tx.$queryRaw`SELECT id FROM "PosicaoRebanho" WHERE cliente_id = ${clienteId} AND empresa_id = ${empresaId} ORDER BY id FOR UPDATE`;
+
+  // 2. Instantâneo (poucas consultas) e cálculo puro.
+  const instantaneo = await lerInstantaneo(tx, clienteId, empresaId, areas);
+  const rec = reconstruir(instantaneo);
+  const assinatura = assinaturaDaMigracao(instantaneo, rec);
+  if (modo === 'ativacao' && p.assinaturaSimulacao !== assinatura) {
+    throw recusa('REBANHO_MODELO_NOVO_SIMULACAO_DESATUALIZADA', 'o rebanho mudou desde a simulação (a assinatura não confere); simule de novo antes de ativar; nada foi gravado', {
+      empresa_id: empresaId, assinatura_simulacao: p.assinaturaSimulacao ?? null, assinatura_atual: assinatura,
+    });
+  }
+
+  // 3. Gravação.
+  const gravado = await gravarMigracao(tx, contexto, { clienteId, empresaId, areas, instantaneo, rec, assinatura, operationKey: p.operationKey ?? `simulacao:${empresaId}` });
+  await tx.rebanhoLedgerAtivacao.update({
+    where: { cliente_id_empresa_id: { cliente_id: clienteId, empresa_id: empresaId } },
+    data: { modelo: MODELO_PASTO_CATEGORIA, modelo_ativado_em: gravado.agora, modelo_ativado_por_usuario_id: auth.usuarioId ?? null },
   });
+
+  // 4. Conferência na mesma transação.
+  const conferencia = await conferir(tx, { clienteId, empresaId, migracaoId: gravado.migracaoId, antes: instantaneo, reconstrucao: rec, sentido: 'migracao' });
+  const diferencas = [...conferencia.diferencas];
+  if (ganchosMigracao.divergir) diferencas.unshift({ tipo: 'DIVERGENCIA_INJETADA', motivo: 'gancho de teste' });
+  const diferencasLimitadas = diferencas.slice(0, LIMITE_DIFERENCAS);
+  const resumo = { ...gravado.resumo, dias: conferencia.totais.antes.length, diferencas: diferencas.length };
+  const ultimo = (lista) => (lista.length ? lista[lista.length - 1] : null);
+  /** @type {RelatorioDaMigracao} */
+  const relatorio = {
+    pode_ativar: diferencas.length === 0,
+    assinatura,
+    totais: conferencia.totais,
+    resumo,
+    diferencas: diferencasLimitadas,
+    avisos: conferencia.avisos,
+    migracao_id: gravado.migracaoId,
+    conferencia: { diferencas: diferencas.length, dias: conferencia.totais.antes.length, total_antes: ultimo(conferencia.totais.antes)?.empresa ?? 0, total_depois: ultimo(conferencia.totais.depois)?.empresa ?? 0 },
+  };
+  if (modo === 'ativacao' && diferencas.length) {
+    throw recusa('REBANHO_MIGRACAO_DIVERGENTE', 'a conferência da migração achou diferença entre o modelo antigo e o novo; nada foi gravado', {
+      empresa_id: empresaId, assinatura, resumo, diferencas: diferencasLimitadas, avisos: conferencia.avisos.slice(0, LIMITE_DIFERENCAS),
+    });
+  }
+  await tx.rebanhoMigracaoModelo.update({
+    where: { cliente_id_id: { cliente_id: clienteId, id: gravado.migracaoId } },
+    data: { relatorio: { resumo, conferencia: relatorio.conferencia, diferencas: diferencasLimitadas, avisos: conferencia.avisos, totais_ultimo_dia: { antes: ultimo(conferencia.totais.antes), depois: ultimo(conferencia.totais.depois) } } },
+  });
+  if (modo === 'ativacao') {
+    await registrarEvento(contexto, { acao: 'create', entidade: 'RebanhoMigracaoModelo', entidadeId: gravado.migracaoId, dadosNovos: { empresa_id: empresaId, modelo: MODELO_PASTO_CATEGORIA, assinatura, resumo } }, tx);
+  }
+  return relatorio;
+};
+
+// ─── Gancho de teste (só NODE_ENV=test): divergência forçada na conferência ─
+const ganchosMigracao = { divergir: false };
+/** @param {boolean} valor */
+export const definirDivergenciaInjetadaMigracao = (valor) => {
+  if (process.env.NODE_ENV !== 'test') throw new Error('gancho de teste fora de NODE_ENV=test');
+  ganchosMigracao.divergir = valor === true;
+};
+
+/** Ordem estável para o JSON canônico (chaves ordenadas). */
+const canonico = (v) => {
+  if (v instanceof Date) return v.toISOString();
+  if (Array.isArray(v)) return v.map(canonico);
+  if (v && typeof v === 'object') {
+    if (typeof v.toFixed === 'function' && typeof v.toNumber === 'function') return v.toString();
+    return Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonico(v[k])]));
+  }
+  return v;
+};
+const maxUpdated = (linhas) => linhas.reduce((m, l) => {
+  const t = l.updatedAt instanceof Date ? l.updatedAt.toISOString() : l.updatedAt ? String(l.updatedAt) : '';
+  return t > m ? t : m;
+}, '');
+
+/**
+ * Assinatura da migração: sha256 (hex, 64) do cálculo canônico + `max(updatedAt)` e contagens do instantâneo. Não
+ * depende de nenhum id gerado na gravação — a simulação e a ativação (sem mudança no meio) dão a mesma.
+ */
+export const assinaturaDaMigracao = (inst, rec) => {
+  const tabelas = { posicoes: inst.posicoes, eventos: inst.eventos, partidas: inst.partidas, pesos: inst.pesos, lotes: inst.lotes, pontes: inst.pontes, tarefas: inst.tarefas };
+  const base = {
+    versao: 1,
+    empresa_id: inst.empresaId,
+    contagens: Object.fromEntries(Object.entries(tabelas).map(([k, v]) => [k, v.length])),
+    max_updated: Object.fromEntries(Object.entries(tabelas).map(([k, v]) => [k, maxUpdated(v)])),
+    tarefas: inst.tarefas.map((t) => [t.id, t.posicao_id]),
+    calculo: { grupos: rec.grupos, origensNascimento: rec.origensNascimento, posicoesMigradas: rec.posicoesMigradas, partes: rec.partes, pesos: rec.pesos, pesosDesativados: rec.pesosDesativados, tarefas: rec.tarefas, diferencas: rec.diferencas },
+  };
+  return createHash('sha256').update(JSON.stringify(canonico(base))).digest('hex');
+};
+
+/** Lê o instantâneo da fazenda (sob as travas). */
+const lerInstantaneo = async (tx, clienteId, empresaId, areas) => {
+  const w = { cliente_id: clienteId, empresa_id: empresaId };
+  const [posicoes, eventos, partidas, pesos] = await Promise.all([
+    tx.posicaoRebanho.findMany({ where: w, orderBy: { id: 'asc' } }),
+    tx.eventoRebanho.findMany({ where: w, orderBy: { id: 'asc' }, select: { id: true, tipo: true, situacao: true, data_operacional: true, registrado_em: true, movimentacao_id: true, dados: true, updatedAt: true } }),
+    tx.partidaRebanho.findMany({ where: w, orderBy: { id: 'asc' } }),
+    tx.pesoRebanho.findMany({ where: w, orderBy: { id: 'asc' } }),
+  ]);
+  const loteIds = new Set();
+  for (const p of posicoes) {
+    if (p.lote_entrada_id) loteIds.add(p.lote_entrada_id);
+    const m = origemDaPosicao(p);
+    if (typeof m === 'string' && m && m !== 'nascimento') loteIds.add(m.replace(/^nascimento-legado:/, '').replace(/^legado:/, ''));
+    for (const l of Array.isArray(p.linhagem) ? p.linhagem : []) if (l?.lote_id) loteIds.add(l.lote_id);
+  }
+  for (const e of eventos) if (typeof e.dados?.lote_id === 'string') loteIds.add(e.dados.lote_id);
+  const movIds = eventos.filter((e) => e.movimentacao_id && e.tipo === 'MUDANCA_CATEGORIA').map((e) => e.movimentacao_id);
+  const posIds = posicoes.map((p) => p.id);
+  const [lotes, pontes, tarefas] = await Promise.all([
+    loteIds.size ? tx.lote.findMany({ where: { cliente_id: clienteId, id: { in: [...loteIds] } }, orderBy: { id: 'asc' } }) : Promise.resolve([]),
+    movIds.length ? tx.movimentacaoMapa.findMany({ where: { cliente_id: clienteId, id: { in: movIds } }, select: { id: true, dados: true, updatedAt: true }, orderBy: { id: 'asc' } }) : Promise.resolve([]),
+    posIds.length ? tx.lancamentoTarefa.findMany({ where: { cliente_id: clienteId, posicao_id: { in: posIds } }, select: { id: true, posicao_id: true, updatedAt: true }, orderBy: { id: 'asc' } }) : Promise.resolve([]),
+  ]);
+  return { empresaId, areas, posicoes, eventos, partidas, pesos, lotes, pontes, tarefas };
+};
+
+const TAMANHO_BLOCO = 2000;
+const emBlocos = (lista) => {
+  const blocos = [];
+  for (let i = 0; i < lista.length; i += TAMANHO_BLOCO) blocos.push(lista.slice(i, i + TAMANHO_BLOCO));
+  return blocos;
+};
+/** Id novo no formato das chaves primárias (texto); só para as partes divididas, que precisam do id antes do INSERT. */
+const novoId = () => `m${randomUUID().replace(/-/g, '')}`;
+
+/**
+ * Grava a migração calculada: cabeçalho, origens NASCIMENTO, grupos, posições migradas, partidas (reapontadas ou
+ * divididas), pesos (antigos desativados, novos criados), tarefas e o rastreio em `RebanhoMigracaoItem`; reprojeta.
+ * Nada em `EventoRebanho` nem em documentos JSON.
+ */
+const gravarMigracao = async (tx, contexto, { clienteId, empresaId, areas, instantaneo, rec, assinatura, operationKey }) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const [{ agora }] = /** @type {Array<{agora: Date}>} */ (await tx.$queryRaw`SELECT clock_timestamp() AS agora`);
+  const migracao = await tx.rebanhoMigracaoModelo.create({
+    data: { cliente_id: clienteId, empresa_id: empresaId, operation_id: operationKey, assinatura, ativada_em: agora, ativada_por_usuario_id: auth.usuarioId ?? null, relatorio: {} },
+  });
+  const migracaoId = migracao.id;
+  /** @type {Array<Record<string, unknown>>} */
+  const itens = [];
+  const item = (tipo, registroId, extra = {}) => itens.push({ cliente_id: clienteId, empresa_id: empresaId, migracao_id: migracaoId, tipo, registro_id: registroId, ...extra });
+  const areaNome = new Map(areas.map((a) => [a.id, a.nome]));
+
+  // Origens NASCIMENTO (uma por evento de nascimento × posição antiga que recebeu os filhotes).
+  const origemReal = new Map();
+  for (const o of rec.origensNascimento) {
+    const lote = await criarOrigemNascimento(tx, contexto, {
+      clienteId, empresaId, evento: { id: o.evento_id, data_operacional: comoData(o.dia) }, dia: o.dia, areaId: o.area_id, areaNome: areaNome.get(o.area_id) ?? null,
+      quantidade: o.quantidade, categoria: o.categoria, sexo: o.sexo, categoriaManejoId: o.categoria_manejo_id, categoriaManejoNome: o.categoria_manejo_nome,
+    });
+    origemReal.set(o.chave, lote.id);
+    item('origem_nascimento_criada', lote.id, { posicao_antiga_id: o.posicao_antiga_id });
+  }
+  const origem = (o) => origemReal.get(o) ?? o;
+
+  // Grupos: reaproveita o que já existe (uma volta anterior deixa o grupo vazio); cria o resto de uma vez.
+  const grupoId = new Map();
+  for (const p of instantaneo.posicoes) if (ehPosicaoDoGrupo(p)) grupoId.set(chaveDeArea(p.area_id, p.chave_identidade), p.id);
+  const criar = rec.grupos.filter((g) => !grupoId.has(chaveDeArea(g.area_id, g.chave)));
+  for (const bloco of emBlocos(criar)) {
+    const criadas = await tx.posicaoRebanho.createManyAndReturn({
+      data: bloco.map((g) => {
+        const m = /** @type {any} */ (g.molde);
+        const ident = identificadorNormalizado(m);
+        return {
+          cliente_id: clienteId, empresa_id: empresaId, area_id: g.area_id, chave_identidade: g.chave, lote_entrada_id: null, linhagem: [],
+          nome: nomeDoGrupo(areaNome.get(g.area_id) ?? null, m), numero_lote: null, categoria: m.categoria ?? null, categoria_manejo_id: m.categoria_manejo_id ?? null,
+          categoria_manejo_nome: m.categoria_manejo_nome ?? null, sexo: m.sexo ?? null, peso_medio_kg: null, quantidade_cabecas: 0,
+          identificador_nome: ident ? (String(m.identificador_nome ?? '').trim().toUpperCase() || null) : null,
+          identificador_sigla: ident ? (String(m.identificador_sigla ?? '').trim().toUpperCase() || null) : null,
+          identificador_cor: ident ? m.identificador_cor ?? null : null,
+          identificador_desde: ident && m.identificador_desde ? comoData(m.identificador_desde) : null,
+        };
+      }),
+      select: { id: true, area_id: true, chave_identidade: true },
+    });
+    for (const c of criadas) grupoId.set(chaveDeArea(c.area_id, c.chave_identidade), c.id);
+  }
+  const grupoDe = (areaId, chave) => /** @type {string} */ (grupoId.get(chaveDeArea(areaId, chave)));
+
+  // Posições migradas.
+  for (const bloco of emBlocos(rec.posicoesMigradas)) {
+    await tx.rebanhoPosicaoMigrada.createMany({
+      data: bloco.map((m) => ({ cliente_id: clienteId, empresa_id: empresaId, migracao_id: migracaoId, posicao_antiga_id: m.posicao_antiga_id, posicao_nova_id: grupoDe(m.area_id, m.chave_grupo), origem_antiga: m.origem_antiga, origem_id: m.origem_id, migrado_em: agora })),
+    });
+  }
+
+  // Partidas: a primeira parte fica na linha original (reapontada); as outras são linhas novas (divididas).
+  const partidaPorId = new Map(instantaneo.partidas.map((x) => [x.id, x]));
+  const atualizar = { ids: [], posicoes: [], origens: [], deltas: [] };
+  const novas = [];
+  let divididas = 0;
+  const vistas = new Set();
+  for (const pt of rec.partes) {
+    const x = partidaPorId.get(pt.partida_id);
+    const posicaoNova = grupoDe(pt.area_id, pt.chave_grupo);
+    if (!vistas.has(pt.partida_id)) {
+      vistas.add(pt.partida_id);
+      atualizar.ids.push(x.id);
+      atualizar.posicoes.push(posicaoNova);
+      atualizar.origens.push(origem(pt.origem_id));
+      atualizar.deltas.push(pt.delta);
+      item('partida_reapontada', x.id, { posicao_antiga_id: x.posicao_id, delta_original: x.delta, ativa_original: x.ativa });
+    } else {
+      const id = novoId();
+      novas.push({ id, cliente_id: clienteId, empresa_id: empresaId, evento_id: x.evento_id, posicao_id: posicaoNova, origem_id: origem(pt.origem_id), data_operacional: x.data_operacional, delta: pt.delta, ativa: x.ativa });
+      item('partida_dividida', id, { registro_original_id: x.id, posicao_antiga_id: x.posicao_id, delta_original: x.delta, ativa_original: x.ativa });
+      divididas += 1;
+    }
+  }
+  for (let i = 0; i < atualizar.ids.length; i += TAMANHO_BLOCO) {
+    const fim = i + TAMANHO_BLOCO;
+    await tx.$executeRaw`
+      UPDATE "PartidaRebanho" x
+         SET posicao_id = u.posicao_id, origem_id = u.origem_id, delta = u.delta, "updatedAt" = now()
+        FROM unnest(${atualizar.ids.slice(i, fim)}::text[], ${atualizar.posicoes.slice(i, fim)}::text[], ${atualizar.origens.slice(i, fim)}::text[], ${atualizar.deltas.slice(i, fim)}::int[]) AS u(id, posicao_id, origem_id, delta)
+       WHERE x.cliente_id = ${clienteId} AND x.empresa_id = ${empresaId} AND x.id = u.id`;
+  }
+  for (const bloco of emBlocos(novas)) await tx.partidaRebanho.createMany({ data: bloco });
+
+  // Pesos: os antigos ativos saem (guardados para a volta); os do grupo entram nos dias em que o peso muda.
+  const idsPesos = rec.pesosDesativados.map((w) => w.peso_id);
+  for (const bloco of emBlocos(idsPesos)) await tx.pesoRebanho.updateMany({ where: { cliente_id: clienteId, id: { in: bloco } }, data: { ativa: false } });
+  for (const w of rec.pesosDesativados) item('peso_desativado', w.peso_id, { posicao_antiga_id: w.posicao_antiga_id, ativa_original: true });
+  let pesosCriados = 0;
+  for (const bloco of emBlocos(rec.pesos)) {
+    const criados = await tx.pesoRebanho.createManyAndReturn({
+      data: bloco.map((w) => ({ cliente_id: clienteId, empresa_id: empresaId, evento_id: w.evento_id, posicao_id: grupoDe(w.area_id, w.chave_grupo), data_operacional: comoData(w.dia), peso_medio_kg: w.peso_medio_kg, medido: false })),
+      select: { id: true },
+    });
+    for (const c of criados) item('peso_criado', c.id);
+    pesosCriados += criados.length;
+  }
+
+  // Tarefas: `posicao_id` passa para o grupo.
+  for (const bloco of emBlocos(rec.tarefas)) {
+    await tx.$executeRaw`
+      UPDATE "LancamentoTarefa" t SET posicao_id = u.posicao_id, "updatedAt" = now()
+        FROM unnest(${bloco.map((t) => t.tarefa_id)}::text[], ${bloco.map((t) => grupoDe(t.area_id, t.chave_grupo))}::text[]) AS u(id, posicao_id)
+       WHERE t.cliente_id = ${clienteId} AND t.id = u.id`;
+  }
+  for (const t of rec.tarefas) item('tarefa_reapontada', t.tarefa_id, { posicao_antiga_id: t.posicao_antiga_id });
+
+  for (const bloco of emBlocos(itens)) await tx.rebanhoMigracaoItem.createMany({ data: bloco });
+  await reprojetar(tx, clienteId, [...rec.posicoesMigradas.map((m) => m.posicao_antiga_id), ...grupoId.values()]);
+  return {
+    migracaoId,
+    agora,
+    resumo: {
+      posicoes_antigas: rec.posicoesMigradas.length,
+      grupos: rec.grupos.length,
+      grupos_criados: criar.length,
+      partidas: vistas.size,
+      partidas_divididas: divididas,
+      pesos_desativados: idsPesos.length,
+      pesos_criados: pesosCriados,
+      tarefas: rec.tarefas.length,
+      origens_nascimento: rec.origensNascimento.length,
+      eventos: instantaneo.eventos.length,
+    },
+  };
 };
 
 /** Exceção interna que leva o relatório para fora da transação da simulação e força o ROLLBACK. */
