@@ -5,7 +5,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const api = vi.hoisted(() => ({
@@ -15,7 +15,8 @@ const api = vi.hoisted(() => ({
 const sessao = vi.hoisted(() => ({ admin: true }));
 
 vi.mock("@/apis/lotes", () => api);
-vi.mock("@/hooks/useEmpresaSelecionadaId", () => ({ useEmpresaSelecionadaId: () => "emp-1" }));
+const empresa = vi.hoisted(() => ({ id: "emp-1" }));
+vi.mock("@/hooks/useEmpresaSelecionadaId", () => ({ useEmpresaSelecionadaId: () => empresa.id }));
 vi.mock("@/services/mapaService", () => ({
   listarAreasDaEmpresa: async () => [{ id: "a-1", nome: "Pasto 01" }, { id: "a-2", nome: "Pasto 02" }],
 }));
@@ -64,6 +65,7 @@ const montar = (ui) => {
 
 beforeEach(() => {
   sessao.admin = true;
+  empresa.id = "emp-1";
   api.simularModeloNovoRebanhoServidor.mockReset();
   api.situacaoModeloNovoRebanhoServidor.mockReset();
   api.situacaoModeloNovoRebanhoServidor.mockResolvedValue({ modelo: null });
@@ -125,6 +127,27 @@ describe("SimulacaoModeloNovo", () => {
     montar(<SimulacaoModeloNovo />);
     fireEvent.click(await screen.findByRole("button", { name: "Simular modelo novo" }));
     expect((await screen.findByRole("alert")).textContent).toContain("acesso negado");
+  });
+
+  it("trocar de fazenda limpa o resultado e descarta a resposta atrasada da fazenda anterior", async () => {
+    api.simularModeloNovoRebanhoServidor.mockResolvedValueOnce(SIM);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tela = render(<QueryClientProvider client={qc}><SimulacaoModeloNovo /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Simular modelo novo" }));
+    await screen.findByTestId("simulacao-resultado");
+
+    empresa.id = "emp-2";
+    tela.rerender(<QueryClientProvider client={qc}><SimulacaoModeloNovo /></QueryClientProvider>);
+    await waitFor(() => expect(screen.queryByTestId("simulacao-resultado")).toBeNull());
+
+    let responder;
+    api.simularModeloNovoRebanhoServidor.mockImplementationOnce(() => new Promise((r) => { responder = r; }));
+    fireEvent.click(await screen.findByRole("button", { name: "Simular modelo novo" }));
+    empresa.id = "emp-3";
+    tela.rerender(<QueryClientProvider client={qc}><SimulacaoModeloNovo /></QueryClientProvider>);
+    await act(async () => { responder(SIM); });
+    expect(screen.queryByTestId("simulacao-resultado")).toBeNull();
+    expect(screen.getByRole("button", { name: "Simular modelo novo" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("fazenda já no modelo novo: sem botão", async () => {

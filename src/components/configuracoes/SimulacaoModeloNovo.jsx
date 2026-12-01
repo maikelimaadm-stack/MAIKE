@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -61,6 +61,14 @@ export default function SimulacaoModeloNovo() {
   const [resultado, setResultado] = useState(null);
   const [erro, setErro] = useState("");
   const [rodando, setRodando] = useState(false);
+  // O resultado é da fazenda em que foi pedido: trocar de fazenda limpa a tela e descarta a resposta que chegar depois.
+  const empresaAtual = useRef(empresaId);
+  useEffect(() => {
+    empresaAtual.current = empresaId;
+    setResultado(null);
+    setErro("");
+    setRodando(false);
+  }, [empresaId]);
 
   const { data: situacao = null } = useQuery({
     queryKey: ["modelo-novo-situacao", empresaId],
@@ -70,6 +78,7 @@ export default function SimulacaoModeloNovo() {
 
   const simular = async () => {
     if (!empresaId || rodando) return;
+    const pedida = empresaId;
     setRodando(true);
     setErro("");
     setResultado(null);
@@ -79,11 +88,13 @@ export default function SimulacaoModeloNovo() {
         listarAreasDaEmpresa(empresaId),
         listarCategoriasManejoDaEmpresa(empresaId).catch(() => []),
       ]);
+      if (empresaAtual.current !== pedida) return;
       setResultado(resumirSimulacao(sim, areas, categorias));
     } catch (e) {
+      if (empresaAtual.current !== pedida) return;
       setErro(e?.message || "Não foi possível simular agora.");
     } finally {
-      setRodando(false);
+      if (empresaAtual.current === pedida) setRodando(false);
     }
   };
 

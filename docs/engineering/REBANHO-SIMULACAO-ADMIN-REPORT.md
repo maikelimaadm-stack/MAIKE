@@ -36,10 +36,11 @@ A simulação é só online. Sem internet, aparece a mensagem de erro e nada mud
 
 ## Testes novos e resultado do verify:all
 
-- **App:** `tests/smoke/simulacaoModeloNovoAdmin.test.jsx`, 9 testes. Cobrem:
+- **App:** `tests/smoke/simulacaoModeloNovoAdmin.test.jsx`, 10 testes. Cobrem:
   - o resumo;
   - a tela com resultado certo, com diferenças e com erro;
   - a fazenda já no modelo novo;
+  - a troca de fazenda: o resultado da anterior some, e a resposta que chega atrasada é descartada (achado da revisão);
   - o administrador vê o cartão; quem não é administrador não vê.
 - **Backend:** `rebanhoModeloNovoMigracao` ganhou a conferência de `por_origem` (3 testes passam).
 - **Travas rodadas localmente:** `gate:types`, `gate:import-integrity`, `gate:source-closure`, `gate:product-scope`, `gate:no-secrets`, `gate:base44`, `gate:sem-referencias-externas`, `gate:api-boundary` e eslint.
