@@ -79,8 +79,8 @@ describe('V1 — ledger do rebanho: o rateio cancelado deixa de bloquear o cance
     }), 201);
     ok(await req('POST', '/rebanho/ativacao', tok, { operation_id: op(), empresa_id: empresa.id, modo: 'entradas' }), 201);
     const posA = await p.posicaoRebanho.findFirst({ where: { cliente_id: c, area_id: A.id } });
-    const transf = ok(await req('POST', '/movimentacoes-mapa/comandos/manejo-lote', tok, {
-      operation_id: op(), tipo: 'Transferência de Área', empresa_id: empresa.id, lote_id: posA.id, quantidade_animais: 100, area_destino_id: B.id, data_movimentacao: '2026-10-10',
+    const transf = ok(await req('POST', '/rebanho/comandos/transferencia', tok, {
+      operation_id: op(), empresa_id: empresa.id, area_destino_id: B.id, data_movimentacao: '2026-10-10', itens: [{ posicao_id: posA.id, quantidade: 100 }],
     }), 201).movimentacao;
     const posB = await p.posicaoRebanho.findFirst({ where: { cliente_id: c, area_id: B.id } });
 

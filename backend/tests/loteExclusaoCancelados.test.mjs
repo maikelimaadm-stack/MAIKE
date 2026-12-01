@@ -58,9 +58,12 @@ const criarLote = async (c, { nome = 'NELORE', qtd = 500, area, categoria = 'BOI
 const lote = (id) => prisma().lote.findUnique({ where: { id } });
 const mov = (id) => prisma().movimentacaoMapa.findUnique({ where: { id } });
 const patch = (c, id, corpo) => req('PATCH', `/lotes/${id}`, c.tokAdm, corpo);
-const manejo = (c, corpo) =>
-  req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tokAdm, {
-    operation_id: opId(), empresa_id: c.empresa.id, data_movimentacao: '2026-10-30T12:00:00.000Z', ...corpo,
+const DATA_MANEJO = '2026-10-30T12:00:00.000Z';
+/** Baixa de UMA posição (selecionada), na categoria da própria posição. */
+const baixaNaPosicao = (c, p, q, tipo = 'Morte') =>
+  req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tokAdm, {
+    operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: p.area_atual_id, data_movimentacao: DATA_MANEJO,
+    lotes_selecionados: [p.id], linhas: [{ categoria: p.categoria, quantidade: q, ...(tipo === 'Morte' ? { causa_morte: 'Doença' } : {}) }],
   });
 /**
  * PR174-R5: manejo só no ledger. A empresa é ativada (pelas entradas) na
@@ -82,13 +85,15 @@ const posicaoDe = async (c, l, area = null) => {
 };
 const morte = async (c, l, q, tipo = 'Morte') => {
   const p = await posicaoDe(c, l);
-  const r = await manejo(c, { tipo, lote_id: p.id, quantidade_animais: q });
+  const r = await baixaNaPosicao(c, p, q, tipo);
   assert.equal(r.statusCode, 201, r.body);
   return r.json().movimentacao;
 };
 const transferir = async (c, l, q, area) => {
   const p = await posicaoDe(c, l);
-  const r = await manejo(c, { tipo: 'Transferência de Área', lote_id: p.id, quantidade_animais: q, area_destino_id: area.id });
+  const r = await req('POST', '/rebanho/comandos/transferencia', c.tokAdm, {
+    operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: area.id, data_movimentacao: DATA_MANEJO, itens: [{ posicao_id: p.id, quantidade: q }],
+  });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
@@ -356,11 +361,11 @@ describe('LOTES-R1 4 — lote excluído não recebe nada novo; tenant', () => {
     assert.equal((await patch(c, l.id, { peso_medio_kg: 400 })).statusCode, 404);
     // Pelo id do cadastro (não é posição) → 404; pela posição da entrada excluída (zerada) → recusa; nada gravado.
     const movsAntes = await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } });
-    const mm = await manejo(c, { tipo: 'Morte', lote_id: l.id, quantidade_animais: 1 });
+    const mm = await baixaNaPosicao(c, { id: l.id, area_atual_id: c.A.id, categoria: l.categoria }, 1);
     assert.equal(mm.statusCode, 404, mm.body);
     const pz = await posicaoDe(c, l);
     assert.equal(pz.quantidade_cabecas, 0, 'posição da entrada excluída zerada');
-    const mp = await manejo(c, { tipo: 'Morte', lote_id: pz.id, quantidade_animais: 1 });
+    const mp = await baixaNaPosicao(c, pz, 1);
     assert.ok([404, 409].includes(mp.statusCode), mp.body);
     assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } }), movsAntes);
     for (const rota of ['movimentacoes-mapa', 'eventos-sanitarios', 'aplicacoes-medicamento', 'manejos-tecnico-rebanho', 'suplementacao-lotes', 'movimentacoes-pecuaria']) {
@@ -414,9 +419,9 @@ describe('LOTES-R1 5 — concorrência real (trava do lote)', () => {
         const l = await preparar(c);
         const p = await posicaoDe(c, l);
         const soltar = await segurarLote(l.id);
-        const primeiro = exclusaoPrimeiro ? excluir(c, l.id) : manejo(c, { tipo: 'Morte', lote_id: p.id, quantidade_animais: 1 });
+        const primeiro = exclusaoPrimeiro ? excluir(c, l.id) : baixaNaPosicao(c, p, 1);
         await espera(150);
-        const segundo = exclusaoPrimeiro ? manejo(c, { tipo: 'Morte', lote_id: p.id, quantidade_animais: 1 }) : excluir(c, l.id);
+        const segundo = exclusaoPrimeiro ? baixaNaPosicao(c, p, 1) : excluir(c, l.id);
         await espera(150);
         await soltar();
         const [r1, r2] = await Promise.all([primeiro, segundo]);

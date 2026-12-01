@@ -143,6 +143,44 @@ export const corpoBaixa = ({ tipo, empresaId, areaId, data, observacoes, linhas,
   }),
 });
 
+/**
+ * Grupo do modelo novo (pasto + categoria, etapa 3A/4)? O servidor publica
+ * `modelo: 'pasto_categoria'` só nesses itens; os do modelo antigo não têm `modelo`.
+ * Nele não há "entrada" (lote_entrada_id/numero_lote nulos): a origem é só
+ * rastreio automático (`origens`), nunca escolhida por ninguém.
+ */
+export const ehGrupoPastoCategoria = (item) => item?.modelo === 'pasto_categoria';
+
+/** Movimento do comando "Identificador" (ponte da movimentação). */
+export const IDENTIFICADOR = 'Identificador';
+
+const textoAparado = (v) => (typeof v === 'string' ? v.trim() : '');
+
+/**
+ * Corpo do comando do identificador (etapa 4). `identificador: null` = remover.
+ * Sigla e nome vão em maiúsculas (como o Cadastro de Lotes grava); campo vazio
+ * não vai. Nenhum campo de origem: a origem é do servidor.
+ * @param {{ empresaId: string, posicaoId: string, quantidade: number|string, data: string,
+ *   identificador: { nome?: string, sigla?: string, cor?: string } | null, observacoes?: string }} p
+ */
+export const corpoIdentificador = ({ empresaId, posicaoId, quantidade, data, identificador, observacoes }) => {
+  let ident = null;
+  if (identificador) {
+    const nome = textoAparado(identificador.nome).toUpperCase();
+    const sigla = textoAparado(identificador.sigla).toUpperCase();
+    const cor = textoAparado(identificador.cor);
+    ident = { ...(nome ? { nome } : {}), ...(sigla ? { sigla } : {}), ...(cor ? { cor } : {}) };
+  }
+  return {
+    empresa_id: empresaId,
+    posicao_id: posicaoId,
+    quantidade: Number(quantidade),
+    data_movimentacao: String(data ?? '').slice(0, 10),
+    identificador: ident,
+    ...(typeof observacoes === 'string' && observacoes.trim() ? { observacoes: observacoes.trim() } : {}),
+  };
+};
+
 /** Posição do ledger (R2E-P1) vinda do mapa, e não um Lote de cadastro? */
 export const ehPosicaoDoLedger = (item) => item?.__posicao === true && typeof item?.id === 'string';
 

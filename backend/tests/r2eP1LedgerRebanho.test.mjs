@@ -317,17 +317,18 @@ describe('R2E ledger — cancelamento, histórico, cadastro', () => {
     const c = await cenario();
     const lote = await entrada(c);
     const casos = [
-      ['/movimentacoes-mapa/comandos/manejo-lote', { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, lote_id: lote.id, quantidade_animais: 1, data_movimentacao: '2026-11-02' }],
-      ['/movimentacoes-mapa/comandos/manejo-lote', { operation_id: opId(), tipo: 'Transferência de Área', empresa_id: c.empresa.id, lote_id: lote.id, quantidade_animais: 1, area_destino_id: c.B.id, data_movimentacao: '2026-11-02' }],
+      ['/movimentacoes-mapa/comandos/baixa-rebanho', { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', lotes_selecionados: [lote.id], linhas: [{ categoria: BOI, quantidade: 1, causa_morte: 'Doença' }] }],
+      ['/rebanho/comandos/transferencia', { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-11-02', itens: [{ posicao_id: lote.id, quantidade: 1 }] }],
       ['/movimentacoes-mapa/comandos/manejo-rebanho', { operation_id: opId(), tipo: 'Pesagem', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas: [{ lote_id: lote.id, peso_medio_kg: 410 }] }],
       ['/movimentacoes-mapa/comandos/baixa-rebanho', { operation_id: opId(), tipo: 'Abate', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas: [{ categoria: BOI, quantidade: 1 }] }],
       ['/movimentacoes-mapa/comandos/juncao-lotes', { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: lote.id, lote_origem_ids: [(await entrada(c, { nome: 'L2', qtd: 5 })).id], data_movimentacao: '2026-11-02' }],
     ];
-    for (const [url, corpo] of casos.filter(([u]) => !/baixa-rebanho/.test(u))) await exigirNadaGravado(c, () => req('POST', url, c.tok, corpo), 404, 'POSICAO_REBANHO_NOT_FOUND');
+    // A baixa sem seleção não cita id nenhum: só a que seleciona o id do cadastro entra aqui.
+    for (const [url, corpo] of casos.filter(([u, corpo]) => !/baixa-rebanho/.test(u) || corpo.lotes_selecionados)) await exigirNadaGravado(c, () => req('POST', url, c.tok, corpo), 404, 'POSICAO_REBANHO_NOT_FOUND');
     const s = await cenario({ ativar: false });
     const ls = await entrada(s);
     // PR174-R5: empresa não migrada não tem mais modelo legado — 409 e nada gravado.
-    await exigirNadaGravado(s, () => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', s.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: s.empresa.id, lote_id: ls.id, quantidade_animais: 1, data_movimentacao: '2026-11-02' }), 409, 'REBANHO_CUTOVER_PENDENTE');
+    await exigirNadaGravado(s, () => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', s.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: s.empresa.id, area_id: s.A.id, data_movimentacao: '2026-11-02', lotes_selecionados: [ls.id], linhas: [{ categoria: BOI, quantidade: 1, causa_morte: 'Doença' }] }), 409, 'REBANHO_CUTOVER_PENDENTE');
   });
 
   test('X4: ativação — saldo de abertura das linhas legadas (inclusive derivadas) sem alterar Lote; só admin; corte anterior a movimento legado e lote sem área → 409', async () => {

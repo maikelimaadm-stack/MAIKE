@@ -15,6 +15,7 @@ import {
   listarPosicoesRebanhoNativo,
   executarTransferenciaLedgerNativo,
   editarInformacaoPosicaoNativo,
+  executarIdentificadorRebanhoNativo,
 } from './movimentacaoMapaNativePort.js';
 
 export const listMovimentacoesMapaNativas = (...args) => movimentacaoMapaPort.list(...args);
@@ -36,3 +37,4 @@ export const executarBaixaRebanho = (corpo) => executarBaixaRebanhoNativo(corpo)
 export const listarPosicoesRebanho = (empresaId) => listarPosicoesRebanhoNativo(empresaId);
 export const executarTransferenciaLedger = (corpo) => executarTransferenciaLedgerNativo(corpo);
 export const editarInformacaoPosicao = (posicaoId, corpo) => editarInformacaoPosicaoNativo(posicaoId, corpo);
+export const executarIdentificadorRebanho = (corpo) => executarIdentificadorRebanhoNativo(corpo);

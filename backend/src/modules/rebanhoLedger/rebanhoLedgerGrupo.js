@@ -80,7 +80,8 @@ export const nomeDoGrupo = (areaNome, molde) => {
 /**
  * Posição do grupo na área (cria vazia se não existir). Exige a área TRAVADA pelo chamador (ordem área → posição).
  * Grava `lote_entrada_id = null`, `linhagem = []`, `numero_lote = null`, o nome calculado e, quando há identificador,
- * `identificador_desde` = o dia do fato que criou o grupo.
+ * `identificador_desde` = o dia do fato que criou o grupo. Grupo que já existe com identificador e está vazio (ou sem
+ * `identificador_desde`) recebe `identificador_desde` = o dia do fato; com cabeças, a data fica.
  * @param {any} tx
  * @param {string} clienteId
  * @param {string} empresaId
@@ -95,7 +96,17 @@ export const posicaoDoGrupo = async (tx, clienteId, empresaId, areaId, molde, { 
   const existente = await tx.posicaoRebanho.findUnique({
     where: { cliente_id_empresa_id_area_id_chave_identidade: { cliente_id: clienteId, empresa_id: empresaId, area_id: areaId, chave_identidade: chave } },
   });
-  if (existente) return { posicao: existente, criada: false };
+  if (existente) {
+    // Etapa 4 (decisão de 2026-12-01): o grupo com identificador que volta a receber cabeças depois de vazio (ou que
+    // ainda não tinha a data) passa a ter o identificador desde o dia deste fato; grupo com cabeças mantém a data.
+    const reinicia = identificadorNormalizado(molde) && dia && (existente.quantidade_cabecas === 0 || !existente.identificador_desde);
+    if (!reinicia) return { posicao: existente, criada: false };
+    const atualizada = await tx.posicaoRebanho.update({
+      where: { cliente_id_id: { cliente_id: clienteId, id: existente.id } },
+      data: { identificador_desde: comoData(dia) },
+    });
+    return { posicao: atualizada, criada: false };
+  }
   const nomeArea = areaNome ?? (await tx.areaPastagem.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId, id: areaId }, select: { nome: true } }))?.nome ?? null;
   const ident = identificadorNormalizado(molde);
   const criada = await tx.posicaoRebanho.create({
@@ -147,12 +158,14 @@ export const moldeDoGrupo = (p, sobrescritas = {}) => ({
  * Forma pública de uma posição do grupo — os mesmos campos de `comoPosicaoPublica` (o mapa e os formulários leem
  * sem adaptação), com `lote_entrada_id`, `origem`, `numero_lote` nulos, `linhagem` vazia, mais `origens[]`,
  * `data_entrada` (início da ocupação contínua) e `sistema_produtivo` (da origem com mais cabeças), que a leitura
- * calcula e passa em `extras`.
+ * calcula e passa em `extras`. Cada item leva `modelo: 'pasto_categoria'` e `identificador_desde` (AAAA-MM-DD ou null).
  * @param {any} p
  * @param {{areaNome?: string|null, origens?: OrigemPublica[], data_entrada?: string|null, sistema_produtivo?: string|null}} [extras]
  */
 export const comoPosicaoPublicaGrupo = (p, { areaNome = null, origens = [], data_entrada = null, sistema_produtivo = null } = {}) => ({
   id: p.id,
+  // Em cada item: o app guarda os itens soltos e perde a marca do topo da resposta.
+  modelo: MODELO_PASTO_CATEGORIA,
   posicao_id: p.id,
   __posicao: true,
   empresa_id: p.empresa_id,

@@ -11703,4 +11703,21 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Junto (pedido do proprietário antes do merge):** o identificador do lote (bolinha de 16 px) fica DENTRO do ícone do lote, no canto de cima à direita (`DESLOC_IDENT_PX` de [22, −22] para [14, −13]); antes metade dela saía para fora e cobria o lote do lado.
 - **Junto (pedido do proprietário: "a posição dos pontos de tarefas e dos mapas... se não mudam na hora do zoom, igual aos lotes"):** cocho, depósito e tarefa (a moldura redonda com ponteira, `montarPontoRedondo`) passam a ser presos ao mapa pela **ponta da ponteira**, nos três mapas; antes eram presos pelo centro, a ponta ficava uns 18 px abaixo do lugar e, como o ícone tem tamanho fixo na tela, parecia escorregar no zoom. A ponta sai do próprio SVG da moldura (`PONTEIRA_REDONDO` em `redondo.js`, ≈ 0,44 da altura abaixo do centro). Cada item leva `dy` = −ponta: `icon-offset` por item no MapLibre, `dy` do marcador no Google do site e do app (marcadores nativos e camada nativa). Ponto de referência sem moldura e o círculo de reserva ficam pelo centro; a reserva usa o deslocamento da figura esperada (o círculo fica onde fica o círculo da moldura, não pula quando a figura chega). Figura que veio no lugar de outra (o modelo local quando o ícone enviado falha; a cópia enviada do modelo de tarefa, conferida lendo o SVG) é desenhada deslocada dentro da imagem para a ponta DELA cair no lugar. O toque segue o ícone visível (`dy` + `oy`). O mapa de escolher o lugar da tarefa também usa a ponta. Lotes e identificador conferidos nos três mapas: sem defeito. Testes: `tests/smoke/ancoraPelaPontaD402.test.js`.
 
-<!-- Próxima decisão: D-PROD-403 -->
+## D-PROD-403 — Rebanho por pasto × categoria, etapa 4 de 5: movimentações no modelo novo, origem só como rastreio, identificador como comando
+
+**Data:** 2026-12-01 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA" (etapa 4) · **Migration:** nenhuma · **Relatório:** [`REBANHO-ETAPA4-REPORT.md`](./REBANHO-ETAPA4-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-403 (a D-PROD-402 está reservada pela PR #489). O marcador passa a D-PROD-404.
+
+- **Mudança pedida pelo proprietário (2026-12-01):** ninguém escolhe de qual compra sai o animal. O prompt original previa escolher a origem na saída; isso **sai**. A origem é só rastreio, sempre pelo proporcional automático (D-PROD-400). O código `REBANHO_ORIGEM_SEM_SALDO` fica reservado e sem uso.
+- **Movimentações:** transferência, morte/abate, mudança de categoria e pesagem funcionam por grupo (pasto × categoria × identificador), sem campo de origem em tela nenhuma.
+- **Identificador como comando:** `POST /rebanho/comandos/identificador`, com a permissão `renomear_lotes`. Ele põe ou tira a sigla de N cabeças de um grupo. As cabeças vão para o grupo de destino pelo proporcional por origem, e o peso acompanha.
+  - O evento é do tipo `MUDANCA_CATEGORIA` com `dados.comando='identificador'`, e a ponte tem o tipo `Identificador`. Assim a migração, a volta e o cancelamento pareiam sem código novo e sem migration.
+  - `REBANHO_IDENTIFICADOR_IGUAL` (409).
+- **Aviso de 30 dias:** "Identificador há N dias" nos detalhes e na lista do grupo, a partir de `identificador_desde`. Quando cabeças entram num grupo que já tem a sigla, a data antiga fica; o grupo esvaziado e reutilizado recomeça a contagem.
+- **Junção:** o botão some nas fazendas do modelo novo (o grupo junta sozinho) e continua nas fazendas ainda no modelo antigo.
+- **"De onde vieram":** uma linha só de consulta nos detalhes do grupo do modelo novo (rótulo da entrada · cabeças).
+- **Rota morta `manejo-lote`:** removida (nenhuma tela a usava). `COMANDO_MANEJO` e `TIPO_OPERACAO_MANEJO` ficam, porque cancelam movimentos antigos.
+- **A cópia do proporcional no app não entra:** nenhuma tela reparte por origem, então seria arquivo morto.
+
+<!-- Próxima decisão: D-PROD-404 -->

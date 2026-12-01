@@ -6,6 +6,7 @@ import { LancLoteForm, LancLoteRodape, LancLoteAviso, LL_CTL } from "@/component
 import LancField from "@/components/cadastro/base1/LancField";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { mensagemErroInformacaoPosicao, salvarInformacaoPosicao, valoresDaPosicao } from "@/services/informacaoPosicaoService";
+import { ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
 
 const FL = LancField;
 /** O Input do shadcn não declara as props nativas no JSDoc. */
@@ -39,6 +40,9 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
     setErro(null);
     setValores((v) => ({ ...v, [campo]: e.target.value }));
   };
+  // Grupo do modelo novo (pasto + categoria): o identificador muda só pelo manejo
+  // "Identificador" e não há "entrada" (nº do lote) — esses campos não aparecem.
+  const modeloNovo = ehGrupoPastoCategoria(posicao);
   const corAtualForaDaLista = valores.identificador_cor && !CORES_DISPONIVEIS.some((c) => c.cor === valores.identificador_cor);
 
   const handleSalvar = async () => {
@@ -70,6 +74,7 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
         <FL label="Nome do grupo" required>
           <Input value={valores.nome} onChange={mudar("nome")} className={LL_CTL} aria-label="Nome do grupo" />
         </FL>
+        {!modeloNovo && <>
         <FL label="Identificador (nome)">
           <Input value={valores.identificador_nome} onChange={mudar("identificador_nome")} className={LL_CTL} aria-label="Identificador (nome)" />
         </FL>
@@ -83,12 +88,13 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
             {CORES_DISPONIVEIS.map((c) => <option key={c.cor} value={c.cor}>{c.nome}</option>)}
           </B1Select>
         </FL>
+        </>}
       </fieldset>
 
-      <fieldset className="mk-ll__grade" aria-label="Origem e cadastro da entrada (somente leitura)" data-testid="info-posicao-somente-leitura">
-        <legend className="mk-ll__texto"><strong>Origem e cadastro da entrada (somente leitura)</strong></legend>
+      <fieldset className="mk-ll__grade" aria-label={modeloNovo ? "Dados do grupo (somente leitura)" : "Origem e cadastro da entrada (somente leitura)"} data-testid="info-posicao-somente-leitura">
+        <legend className="mk-ll__texto"><strong>{modeloNovo ? "Dados do grupo (somente leitura)" : "Origem e cadastro da entrada (somente leitura)"}</strong></legend>
         <dl className="mk-ll__texto grid grid-cols-2 gap-x-3 gap-y-1">
-          <dt>Nº do lote</dt><dd>{texto(posicao.numero_lote)}</dd>
+          {!modeloNovo && <><dt>Nº do lote</dt><dd>{texto(posicao.numero_lote)}</dd></>}
           <dt>Categoria</dt><dd>{texto(posicao.categoria)}</dd>
           <dt>Sexo</dt><dd>{texto(posicao.sexo)}</dd>
           <dt>Categoria de manejo</dt><dd>{texto(posicao.categoria_manejo_nome)}</dd>
@@ -100,7 +106,11 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
       </fieldset>
 
       <LancLoteAviso tom="ambar">
-        <p className="text-[11px]">Muda só este grupo nesta área. Não altera o Cadastro de Lotes, o saldo nem o histórico. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria. Se o nome for trocado depois no Cadastro de Lotes, ele volta a valer para os grupos desta entrada.</p>
+        {modeloNovo ? (
+          <p className="text-[11px]">Muda só o nome deste grupo nesta área. O identificador muda pelo manejo Identificador. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria.</p>
+        ) : (
+          <p className="text-[11px]">Muda só este grupo nesta área. Não altera o Cadastro de Lotes, o saldo nem o histórico. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria. Se o nome for trocado depois no Cadastro de Lotes, ele volta a valer para os grupos desta entrada.</p>
+        )}
       </LancLoteAviso>
 
       {erro && <p role="alert" className="mk-ll__texto text-red-700">{erro}</p>}

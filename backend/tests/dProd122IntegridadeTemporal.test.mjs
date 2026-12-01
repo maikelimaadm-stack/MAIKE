@@ -144,8 +144,6 @@ const empresaAtiva = async (opcoes = {}) => {
 // Caminhos que gravam fatos novos do ledger (cada um recebe a data).
 const CAMINHOS = {
   'transferência (comando)': (c, data) => req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: data, itens: [{ posicao_id: c.p1.id, quantidade: 2 }] }),
-  'transferência (manejo-lote legado)': (c, data) => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, tipo: 'Transferência de Área', lote_id: c.p1.id, quantidade_animais: 2, area_destino_id: c.B.id, data_movimentacao: data }),
-  'morte (manejo-lote legado)': (c, data) => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, tipo: 'Morte', lote_id: c.p1.id, quantidade_animais: 1, data_movimentacao: data }),
   'morte (baixa)': (c, data) => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: data, linhas: [{ categoria: BOI, quantidade: 1, causa_morte: 'Doença' }] }),
   'abate (baixa)': (c, data) => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo: 'Abate', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: data, linhas: [{ categoria: BOI, quantidade: 1, destino: 'Consumo Próprio' }] }),
   nascimento: (c, data) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Nascimento', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: data, linhas: [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 2, peso_medio_kg: 35 }] }),

@@ -44,7 +44,7 @@ test('rebanho-ssot passa na cópia sem mutação', () => {
   assert.equal(r.status, 0, r.output);
 });
 
-for (const comando of ['manejoMapaComandoService', 'manejoRebanhoComandoService', 'manejoJuncaoComandoService', 'manejoBaixaComandoService']) {
+for (const comando of ['manejoRebanhoComandoService', 'manejoJuncaoComandoService', 'manejoBaixaComandoService']) {
   test(`P107-LEGADO-DELEGA: ${comando} sem o guarda exigirEmpresaNoLedger falha`, () => {
     const r = comCopia((dir) =>
       editar(dir, `${MAPA}/${comando}.js`, (s) => s.replace('await exigirEmpresaNoLedger(tx, auth.clienteId, e.empresaId);', 'await Promise.resolve();'))

@@ -427,7 +427,7 @@ export const lerEntradaTransferencia = (entrada) => {
 
 /**
  * Núcleo da transferência, dentro da transação/idempotência do chamador
- * (comando novo ou o `manejo-lote` legado numa empresa ativada).
+ * (o comando de transferência do rebanho).
  */
 export const executarTransferencia = async (tx, contexto, e) => {
   const auth = exigirAuthContext(contexto?.auth);

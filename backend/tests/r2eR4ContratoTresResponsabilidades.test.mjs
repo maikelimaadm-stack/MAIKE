@@ -112,17 +112,18 @@ const CODIGO = 'LOTE_CADASTRO_SOMENTE_ENTRADAS';
 const juntar = (c, principal, origens, extra = {}) =>
   req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: principal.id, lote_origem_ids: origens.map((o) => o.id), data_movimentacao: '2026-11-02', ...extra });
 const qtdLotes = (c) => prisma().lote.count({ where: { cliente_id: c.cliente.id } });
-const manejoLote = (c, body) => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, data_movimentacao: '2026-10-28', ...body });
 
 // ═══ Empresa LEGADA (pré-cutover): manejo nunca fabrica registro no cadastro de entradas ═══
 
 describe('R4 L — cadastro só de entradas também na empresa não migrada (PR174-R5: sem modelo legado)', () => {
   const CUTOVER = 'REBANHO_CUTOVER_PENDENTE';
-  test('L1: transferência PARCIAL para pasto sem lote igual → 409 REBANHO_CUTOVER_PENDENTE (nunca lote derivado); nada gravado', async () => {
+  // O comando de transferência recusa a empresa não migrada com o código próprio dele.
+  const INATIVO = 'REBANHO_LEDGER_INATIVO';
+  test('L1: transferência PARCIAL para pasto sem lote igual → 409 REBANHO_LEDGER_INATIVO (nunca lote derivado); nada gravado', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 100 });
     const antes = await qtdLotes(c);
-    await exigirNadaGravado(c, () => manejoLote(c, { tipo: 'Transferência de Área', lote_id: l.id, quantidade_animais: 30, area_destino_id: c.B.id, categoria_animal: BOI }), 409, CUTOVER);
+    await exigirNadaGravado(c, () => transferir(c, [{ posicao_id: l.id, quantidade: 30 }], c.B, '01'), 409, INATIVO);
     assert.equal(await qtdLotes(c), antes);
   });
 
@@ -146,14 +147,14 @@ describe('R4 L — cadastro só de entradas também na empresa não migrada (PR1
     assert.equal(await qtdLotes(c), 1);
   });
 
-  test('L4: nem transferência total nem morte rodam no modelo antigo (Lote não recebe manejo) → 409 REBANHO_CUTOVER_PENDENTE; depois do cutover, os mesmos manejos passam no ledger sem tocar Lote', async () => {
+  test('L4: nem transferência total nem morte rodam no modelo antigo (Lote não recebe manejo) → 409 (REBANHO_LEDGER_INATIVO / REBANHO_CUTOVER_PENDENTE); depois do cutover, os mesmos manejos passam no ledger sem tocar Lote', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 50 });
-    await exigirNadaGravado(c, () => manejoLote(c, { tipo: 'Transferência de Área', lote_id: l.id, quantidade_animais: 50, area_destino_id: c.B.id, categoria_animal: BOI }), 409, CUTOVER);
+    await exigirNadaGravado(c, () => transferir(c, [{ posicao_id: l.id, quantidade: 50 }], c.B, '01'), 409, INATIVO);
     await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }), 409, CUTOVER);
     await ativar(c);
     const pA = await pos(c, daEntrada(l, c.A));
-    await ok(manejoLote(c, { tipo: 'Transferência de Área', lote_id: pA.id, quantidade_animais: 50, area_destino_id: c.B.id }));
+    await ok(transferir(c, [{ posicao_id: pA.id, quantidade: 50 }], c.B, '01'));
     await ok(req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.B.id, data_movimentacao: '2026-11-03', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }));
     assert.equal((await pos(c, daEntrada(l, c.B))).quantidade_cabecas, 48);
     assert.equal(await qtdLotes(c), 1);

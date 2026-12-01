@@ -1,6 +1,6 @@
 /**
  * PR174-R1 (D-PROD-107) — TODOS os manejos do mapa numa empresa no ledger:
- * Morte/Abate (R2D/R2A), Nascimento, Pesagem, Mudança de Categoria (R2B),
+ * Morte/Abate (R2D), Nascimento, Pesagem, Mudança de Categoria (R2B),
  * Junção (R2C) e transferência, com cancelamento, retroatividade, série de
  * peso, composição de linhagem, rollback, tenant e concorrência.
  * Cada prova confere o BANCO: Lote intacto, posições, eventos, partidas,
@@ -173,20 +173,25 @@ describe('R1 B1 — Morte e Abate no ledger', () => {
     }
   });
 
-  test('M4: R2A manejo-lote (Morte de UMA posição) e replay da mesma chave; id de CADASTRO não é posição (404)', async () => {
+  test('M4: a rota antiga de manejo de lote não existe mais (404, nada gravado); Morte de UMA posição pela baixa com seleção e replay da mesma chave; id de CADASTRO não é posição (404)', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 40 });
     await ativar(c);
     const p = await pos(c, daEntrada(l, c.A));
-    const corpo = { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, lote_id: p.id, quantidade_animais: 4, data_movimentacao: '2026-11-02T12:00:00.000Z' };
-    const r1 = await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, corpo));
+    const antigo = { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, lote_id: p.id, quantidade_animais: 4, data_movimentacao: '2026-11-02T12:00:00.000Z' };
+    await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, antigo), 404);
+    const corpo = {
+      operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02T12:00:00.000Z',
+      lotes_selecionados: [p.id], linhas: [{ categoria: BOI, quantidade: 4, causa_morte: 'Doença' }],
+    };
+    const r1 = await ok(req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, corpo));
     const antes = await contagem(c);
-    const r2 = await req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, corpo);
+    const r2 = await req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, corpo);
     assert.equal(r2.json().replay, true);
     assert.equal(r2.json().movimentacao.id, r1.movimentacao.id);
     assert.deepEqual(await contagem(c), antes);
     assert.equal((await pos(c, daEntrada(l, c.A))).quantidade_cabecas, 36);
-    await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { ...corpo, operation_id: opId(), lote_id: l.id }), 404, 'POSICAO_REBANHO_NOT_FOUND');
+    await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { ...corpo, operation_id: opId(), lotes_selecionados: [l.id] }), 404, 'POSICAO_REBANHO_NOT_FOUND');
   });
 });
 

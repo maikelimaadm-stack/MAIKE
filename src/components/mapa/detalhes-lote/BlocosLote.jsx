@@ -133,6 +133,32 @@ export function GradeDoLote({ campos }) {
 }
 
 /**
+ * Só no grupo do modelo novo (pasto + categoria), no bloco Identificação:
+ * "Identificador há N dias" (mais de 30) e "De onde vieram" (só leitura; a
+ * origem é rastreio automático). Modelo antigo: nada.
+ * @param {{ lote: LoteVm }} props
+ */
+export function ExtrasDoGrupo({ lote }) {
+  const grupo = lote.grupo;
+  if (!grupo?.modeloNovo) return null;
+  return (
+    <>
+      {grupo.avisoIdentificador ? (
+        <p className="mk-dp-aviso-ident mk-dp-l13__aviso-ident" data-testid="aviso-identificador">{grupo.avisoIdentificador}</p>
+      ) : null}
+      {grupo.origens.length ? (
+        <Linha
+          rotulo="De onde vieram"
+          quebra
+          data-testid="de-onde-vieram"
+          valor={grupo.origens.map((o, i) => <span key={i} style={{ display: "block" }}>{o}</span>)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
  * Blocos de um lote (vista Lote e tela do lote, v13): cartão com o subícone, a
  * identidade e a situação; um aviso por alerta (nível 2 em âmbar, nível 1 em
  * informação); e os blocos em grade — Lotação (as duas barras de participação
@@ -189,6 +215,7 @@ export function BlocosLote({ lote, mostrarNome = true, categoriaNoCabecalho = fa
               </div>
             ) : null}
             <GradeDoLote campos={campos} />
+            {titulo === "Identificação" ? <ExtrasDoGrupo lote={lote} /> : null}
             {titulo === "Projeção de peso" ? (
               <div className="mk-dp-projecao-mensal">
                 <h4>Projeção de fim de mês</h4>

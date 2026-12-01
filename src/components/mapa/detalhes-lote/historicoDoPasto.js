@@ -22,7 +22,7 @@ import {
   fluxoNaArea,
   recortarPelaFronteira,
 } from "@/domain/lotes/historicoMovimentacoes";
-import { ABATE, JUNCAO, MORTE, MUDANCA_CATEGORIA, NASCIMENTO, PESAGEM } from "@/domain/lotes/manejoRebanho";
+import { ABATE, IDENTIFICADOR, JUNCAO, MORTE, MUDANCA_CATEGORIA, NASCIMENTO, PESAGEM } from "@/domain/lotes/manejoRebanho";
 import { nomeDaAreaDoMovimento } from "@/domain/lotes/movimentacaoLote";
 import { ehMovimentoCancelado } from "@/domain/lotes/situacaoMovimento";
 
@@ -375,6 +375,33 @@ function cartoesDaJuncao(mov) {
   ];
 }
 
+/**
+ * Identificador (etapa 4): pôr, trocar ou tirar o identificador de parte de um
+ * grupo (pasto + categoria). O identificador novo/anterior entra só se veio.
+ * @param {any} mov @returns {CartaoBase[]}
+ */
+function cartoesDoIdentificador(mov) {
+  /** @param {any} v */
+  const ident = (v) => (v && typeof v === "object" ? maiusculas(v.sigla) ?? maiusculas(v.nome) : maiusculas(v));
+  const novo = ident(mov?.identificador ?? mov?.identificador_novo);
+  const anterior = ident(mov?.identificador_anterior);
+  return [
+    {
+      titulo: "Identificador",
+      grupo: "man",
+      icone: "registro",
+      linhas: [
+        linha("Lote", texto(mov.lote)),
+        linha("Quantidade", fmtNumero(mov.quantidade_animais)),
+        ...opcionais([
+          ["Identificador anterior", anterior],
+          ["Identificador novo", novo ?? (mov?.identificador === null ? "Sem identificador" : null)],
+        ]),
+      ],
+    },
+  ];
+}
+
 /** Tipo sem desenho próprio (registro antigo): título do próprio documento. @param {any} mov @returns {CartaoBase[]} */
 function cartoesDeOutroTipo(mov) {
   return [
@@ -413,7 +440,9 @@ export function cartoesDaMovimentacao(mov, ctx, { doServidor = false } = {}) {
               ? cartoesDaMudancaDeCategoria(mov)
               : tipo === JUNCAO
                 ? cartoesDaJuncao(mov)
-                : cartoesDeOutroTipo(mov);
+                : tipo === IDENTIFICADOR
+                  ? cartoesDoIdentificador(mov)
+                  : cartoesDeOutroTipo(mov);
   const ordem = chaveDoMovimento(mov, { doServidor });
   const cancelado = ehMovimentoCancelado(mov);
   const extra = motivoDoCancelamento(mov);

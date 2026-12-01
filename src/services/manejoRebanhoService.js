@@ -12,7 +12,7 @@
  * conscientemente. Escopo por tenant + usuário + tipo + área.
  */
 
-import { registrarManejoRebanho, registrarJuncaoLotes, registrarBaixaRebanho, registrarTransferenciaLedger } from '@/services/loteManejoService';
+import { registrarManejoRebanho, registrarJuncaoLotes, registrarBaixaRebanho, registrarTransferenciaLedger, registrarIdentificadorRebanho } from '@/services/loteManejoService';
 import { confirmar } from '@/lib/maikeConfirmar';
 
 export const CODIGO_OFFLINE = 'MANEJO_REBANHO_OFFLINE';
@@ -50,6 +50,12 @@ const RECUSAS_DEFINITIVAS = new Set([
   'REBANHO_LEDGER_INATIVO',
   'POSICAO_REBANHO_NOT_FOUND',
   'REBANHO_CUTOVER_PENDENTE',
+  // Etapa 4 (identificador do grupo, modelo pasto + categoria).
+  'REBANHO_IDENTIFICADOR_IGUAL',
+  'REBANHO_MODELO_NOVO_INATIVO',
+  'REBANHO_POSICAO_MIGRADA',
+  'REBANHO_SALDO_ORIGEM_NEGATIVO',
+  'REBANHO_IDENTIFICADOR_POR_COMANDO',
 ]);
 
 export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
@@ -89,6 +95,12 @@ export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
   REBANHO_PESO_DEPENDENCIA_CAUSAL: 'Um registro posterior calculou o peso com o valor que este manejo mudaria. Cancele o posterior antes. Nada foi gravado.',
   REBANHO_LEDGER_SOMENTE_POR_COMANDO: 'Nesta fazenda o rebanho é controlado por posições: use o manejo do mapa. Nada foi gravado.',
   IDEMPOTENCY_EFEITO_DESFEITO: 'Este envio foi desfeito por um reset de dados de teste. Abra o formulário de novo. Nada foi gravado.',
+  // Etapa 4: identificador do grupo (modelo pasto + categoria).
+  REBANHO_IDENTIFICADOR_IGUAL: 'Estes animais já estão com este identificador. Nada foi gravado.',
+  REBANHO_MODELO_NOVO_INATIVO: 'Esta fazenda ainda não usa o controle por pasto e categoria. Nada foi gravado.',
+  REBANHO_POSICAO_MIGRADA: 'Este grupo mudou desde que a tela abriu. O mapa foi recarregado: abra o grupo de novo. Nada foi gravado.',
+  REBANHO_SALDO_ORIGEM_NEGATIVO: 'Não há animais suficientes neste grupo nessa data. Confira a quantidade e a data. Nada foi gravado.',
+  REBANHO_IDENTIFICADOR_POR_COMANDO: 'Neste grupo o identificador muda pelo manejo "Identificador". Nada foi gravado.',
 });
 
 /** Código estável do servidor (preservado no `cause` do ApiError) ou local. */
@@ -236,3 +248,20 @@ export const enviarTransferenciaLedger = (corpo, opcoes) =>
   );
 
 export const enviarBaixaRebanho = (corpo, opcoes) => enviarManejoRebanho(corpo, { enviar: registrarBaixaRebanho, ...opcoes });
+
+/**
+ * Etapa 4: identificador de um grupo do modelo novo (pôr, trocar ou tirar).
+ * Online-only com pendência idempotente, como os outros comandos. A chave local
+ * da pendência é por grupo (`posicao_id` no lugar da área); `tipo`/`area_id`
+ * não vão no corpo (o servidor recusa campo desconhecido).
+ * @param {Record<string, any>} corpo de `corpoIdentificador` (sem `operation_id`)
+ * @param {{ escopo: string, online?: () => boolean, confirmarDescarte?: (m: string) => boolean | Promise<boolean>, storage?: Storage|null, enviar?: (c: any) => Promise<any> }} opcoes
+ */
+export const enviarIdentificador = (corpo, opcoes) =>
+  enviarManejoRebanho(
+    { tipo: 'IDENTIFICADOR', area_id: corpo.posicao_id, ...corpo },
+    {
+      ...opcoes,
+      enviar: ({ tipo: _t, area_id: _a, ...limpo }) => (opcoes.enviar ?? registrarIdentificadorRebanho)(limpo),
+    }
+  );

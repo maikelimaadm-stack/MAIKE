@@ -27,6 +27,7 @@ import {
   listarPosicoesRebanho,
   executarTransferenciaLedger,
   editarInformacaoPosicao,
+  executarIdentificadorRebanho,
 } from '@/apis/movimentacoes-mapa';
 import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import { listMovimentacoesPecuariaNativas } from '@/apis/movimentacoes-pecuaria';
@@ -185,6 +186,13 @@ export const registrarTransferenciaLedgerServidor = async (corpo) => {
   const contexto = ctx('registrarTransferenciaLedger');
   assertArgument(isObjeto(corpo) && isId(corpo.operation_id) && isId(corpo.area_destino_id) && Array.isArray(corpo.itens), 'corpo', contexto);
   return runProviderCall(() => executarTransferenciaLedger(corpo), { ...contexto, details: { area_destino_id: corpo.area_destino_id } });
+};
+
+/** Etapa 4: identificador de um grupo do modelo novo (pasto + categoria). Online; nunca vai para a fila offline. */
+export const registrarIdentificadorRebanhoServidor = async (corpo) => {
+  const contexto = ctx('registrarIdentificadorRebanho');
+  assertArgument(isObjeto(corpo) && isId(corpo.operation_id) && isId(corpo.empresa_id) && isId(corpo.posicao_id), 'corpo', contexto);
+  return runProviderCall(() => executarIdentificadorRebanho(corpo), { ...contexto, details: { posicao_id: corpo.posicao_id } });
 };
 
 /** D-PROD-139: nome e identificação de UMA posição do ledger. Online; nunca vai para a fila offline. */

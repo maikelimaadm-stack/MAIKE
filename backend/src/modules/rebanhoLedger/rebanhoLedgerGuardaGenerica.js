@@ -76,7 +76,7 @@ export const exigirFatoGenericoForaDoLedger = async (tx, clienteId, documentos, 
       details: {
         empresa_id: ativa.empresa_id,
         entidade,
-        comandos: ['/rebanho/comandos/transferencia', '/movimentacoes-mapa/comandos/baixa-rebanho', '/movimentacoes-mapa/comandos/manejo-rebanho', '/movimentacoes-mapa/comandos/juncao-lotes', '/movimentacoes-mapa/comandos/manejo-lote'],
+        comandos: ['/rebanho/comandos/transferencia', '/movimentacoes-mapa/comandos/baixa-rebanho', '/movimentacoes-mapa/comandos/manejo-rebanho', '/movimentacoes-mapa/comandos/juncao-lotes'],
       },
     });
   }
