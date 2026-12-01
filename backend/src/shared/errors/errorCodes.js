@@ -770,6 +770,17 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   REBANHO_LEDGER_CANCELAMENTO_LEGADO: { http: 409, meaning: 'empresa no ledger: movimento anterior à ativação fica no histórico e não é desfeito pelo modelo antigo; registre a correção como manejo novo' },
   REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO: { http: 409, meaning: 'reconstrução pelas entradas exige empresa sem movimentação legada ativa e lotes no estado da própria entrada' },
   REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO: { http: 409, meaning: 'há movimentação legada ativa depois da data de corte' },
+  // Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — o modelo novo, a migração por fazenda e a volta.
+  REBANHO_MODELO_NOVO_DESLIGADO: { http: 409, meaning: 'a ativação do modelo pasto × categoria está desligada neste ambiente (trava REBANHO_MODELO_NOVO_ATIVACAO); nada foi gravado' },
+  REBANHO_MODELO_NOVO_JA_ATIVO: { http: 409, meaning: 'a fazenda já usa o modelo pasto × categoria; nada foi gravado' },
+  REBANHO_MODELO_NOVO_INATIVO: { http: 409, meaning: 'a fazenda não usa o modelo pasto × categoria (não há o que desfazer); nada foi gravado' },
+  REBANHO_MODELO_NOVO_SIMULACAO_DESATUALIZADA: { http: 409, meaning: 'o rebanho mudou desde a simulação (a assinatura não confere); simule de novo antes de ativar; nada foi gravado' },
+  REBANHO_MIGRACAO_DIVERGENTE: { http: 409, meaning: 'a conferência da migração achou diferença entre o modelo antigo e o novo (details.diferencas); nada foi gravado' },
+  REBANHO_VOLTA_DIVERGENTE: { http: 409, meaning: 'a conferência da volta achou diferença entre o modelo novo e o antigo (details.diferencas); nada foi gravado' },
+  REBANHO_SALDO_ORIGEM_NEGATIVO: { http: 409, meaning: 'o fato deixaria o saldo de uma origem negativo em alguma data (os rateios já feitos não mudam); nada foi gravado' },
+  REBANHO_ORIGEM_SEM_SALDO: { http: 409, meaning: 'a origem escolhida não tem cabeças nesta posição na data do fato; nada foi gravado' },
+  REBANHO_POSICAO_MIGRADA: { http: 409, meaning: 'a posição é do modelo antigo e foi migrada para o grupo pasto × categoria (details.posicao_nova_id); recarregue; nada foi gravado' },
+  REBANHO_IDENTIFICADOR_POR_COMANDO: { http: 409, meaning: 'no modelo pasto × categoria o identificador do grupo só muda pelo comando do identificador; nada foi gravado' },
   // R2D-P1 (D-PROD-105) — baixa multi-lote (Morte/Abate).
   BAIXA_SALDO_INSUFICIENTE: {
     http: 409,

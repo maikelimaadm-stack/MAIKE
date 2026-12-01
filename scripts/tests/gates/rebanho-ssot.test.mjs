@@ -90,3 +90,36 @@ test('P174-MAPA-SEM-LOTE: serviço de cancelamento ausente falha', () => {
   assert.notEqual(r.status, 0);
   assert.match(r.output, /P174-MAPA-SEM-LOTE: arquivo esperado ausente/);
 });
+
+// D-PROD-397 — exceção FECHADA: só a origem NASCIMENTO, só no arquivo dela, só a create com o motivo e o evento.
+const LEDGER = 'backend/src/modules/rebanhoLedger';
+const ORIGEM_NASCIMENTO = `${LEDGER}/rebanhoLedgerOrigemNascimento.js`;
+const CRIA_ORIGEM = "\nexport const criar = (tx, e) => tx.lote.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n";
+
+test('P107-LEDGER-SEM-LOTE (D-PROD-397): a origem NASCIMENTO criada no arquivo dela, com o motivo e o evento, passa', () => {
+  const r = comCopia((dir) => editar(dir, ORIGEM_NASCIMENTO, (s) => `${s}${CRIA_ORIGEM}`));
+  assert.equal(r.status, 0, r.output);
+});
+
+test('P107-LEDGER-SEM-LOTE (D-PROD-397): a mesma create em outro arquivo do motor falha', () => {
+  const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerManejos.js`, (s) => `${s}${CRIA_ORIGEM}`));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P107-LEDGER-SEM-LOTE: .*rebanhoLedgerManejos\.js escreve em Lote/);
+});
+
+for (const [nome, linha] of [
+  ['sem o motivo NASCIMENTO', "\nexport const criar = (tx, e) => tx.lote.create({ data: { motivo_entrada: 'COMPRA', nascimento_evento_id: e.id } });\n"],
+  ['sem o evento do nascimento', "\nexport const criar = (tx) => tx.lote.create({ data: { motivo_entrada: 'NASCIMENTO' } });\n"],
+  ['com tx.lote.update', `${CRIA_ORIGEM}export const mudar = (tx) => tx.lote.update({ where: {}, data: {} });\n`],
+  ['com tx.lote.delete', `${CRIA_ORIGEM}export const apagar = (tx) => tx.lote.delete({ where: {} });\n`],
+  ['com tx.lote.createMany', `${CRIA_ORIGEM}export const varias = (tx) => tx.lote.createMany({ data: [] });\n`],
+  ['com duas creates', `${CRIA_ORIGEM}export const outra = (tx, e) => tx.lote.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n`],
+  ['com SQL UPDATE "Lote"', `${CRIA_ORIGEM}export const sql = (tx) => tx.$executeRaw\`UPDATE "Lote" SET status = 'Inativo'\`;\n`],
+  ['com inserirLote', `${CRIA_ORIGEM}export const legado = (tx) => inserirLote(tx, {});\n`],
+]) {
+  test(`P107-LEDGER-SEM-LOTE (D-PROD-397): a origem NASCIMENTO ${nome} falha`, () => {
+    const r = comCopia((dir) => editar(dir, ORIGEM_NASCIMENTO, (s) => `${s}${linha}`));
+    assert.notEqual(r.status, 0);
+    assert.match(r.output, /P107-LEDGER-SEM-LOTE: .*rebanhoLedgerOrigemNascimento\.js/);
+  });
+}

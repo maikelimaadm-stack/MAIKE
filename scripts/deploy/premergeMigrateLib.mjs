@@ -256,9 +256,17 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // Rebanho por pasto × categoria, etapa 2: EXPAND — a tabela nova CADANIMAISLINHA (linhas da entrada de animais) e 8
   // colunas anuláveis da compra em Lote.
   '20261201100000_entrada_animais_linhas': '0b15862d085c60833bdbea25b71fe524db72382e836892914a1ec49922e87f39',
+  // Rebanho por pasto × categoria, etapa 3A: EXPAND — 3 tabelas novas com RLS (RebanhoMigracaoModelo,
+  // RebanhoPosicaoMigrada e RebanhoMigracaoItem: a migração por fazenda e a volta), 7 colunas anuláveis sem DEFAULT em
+  // tabelas antigas (PartidaRebanho.origem_id; RebanhoLedgerAtivacao.modelo, modelo_ativado_em e
+  // modelo_ativado_por_usuario_id; PosicaoRebanho.identificador_desde, DATE; Lote.nascimento_evento_id) e 3 índices
+  // não únicos nelas. Sem FK, UNIQUE, CHECK ou DEFAULT em tabela antiga; sem DML.
+  '20261202100000_rebanho_modelo_pasto_categoria': '335f47f27e56351be39f77a190926b7df36993d22803d41e9ab57cfbb3cc395c',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // Rebanho por pasto × categoria, etapa 3A: RLS/REVOKE das 3 tabelas novas da migração do modelo (mesmo corpo, lista nova).
+  'd7a1ba418a768c7d3f9c26b8b5824cefbed096b5c8f5bc1a56045a9fbeeaa335',
   // Rebanho por pasto × categoria, etapa 2: RLS/REVOKE da tabela nova CADANIMAISLINHA (mesmo corpo, lista nova).
   'fcecc490998d652a803fd6ceb0fd9d4bc2782a8a40ef9c02c36f54ef2f80b54d',
   // MAIKE-TAREFAS-PADRAO-CAMPO (D-PROD-392): RLS/REVOKE das 3 tabelas novas das tarefas (mesmo corpo, lista nova).
@@ -914,7 +922,9 @@ const classificarExpand = (nome, sqlBruto, { novas, colunasNovasEmAntigas, doApr
         v(nome, 'ALTER_NAO_RECONHECIDO', `${tabela}: ${acao}`);
         continue;
       }
-      const col = acao.match(new RegExp(`^ADD COLUMN (${ID}) (VARCHAR\\(\\d+\\)|TEXT|INTEGER|BOOLEAN|TIMESTAMP\\(3\\)|DECIMAL\\(\\d+,\\d+\\))$`));
+      // Etapa 3A (D-PROD-397, aprovado pelo proprietário): DATE anulável sem DEFAULT também é aditivo (o dia sem hora,
+      // como `PosicaoRebanho.identificador_desde`). NOT NULL ou DEFAULT continuam recusados, como nos outros tipos.
+      const col = acao.match(new RegExp(`^ADD COLUMN (${ID}) (VARCHAR\\(\\d+\\)|TEXT|INTEGER|BOOLEAN|DATE|TIMESTAMP\\(3\\)|DECIMAL\\(\\d+,\\d+\\))$`));
       if (col) {
         colunasNovasEmAntigas.add(`${tabela}.${q(col[1])}`);
         continue;

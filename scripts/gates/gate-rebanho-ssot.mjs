@@ -5,7 +5,13 @@
  * Absoluto, estático (sem banco). Falha se:
  *  P107-LEDGER-SEM-LOTE    o módulo do ledger cria/altera/apaga `Lote`
  *                          (`inserirLote`, `tx.lote.create/update/upsert/delete*`)
- *                          — movimento nunca fabrica cadastro;
+ *                          — movimento nunca fabrica cadastro. EXCEÇÃO FECHADA
+ *                          (D-PROD-397, origem NASCIMENTO do modelo pasto ×
+ *                          categoria, D-PROD-389): só
+ *                          `rebanhoLedgerOrigemNascimento.js` pode chamar
+ *                          `tx.lote.create(` — e só criando a origem com
+ *                          `motivo_entrada: 'NASCIMENTO'` e `nascimento_evento_id`;
+ *                          nenhuma outra escrita em `Lote`, nem nele;
  *  P107-LEDGER-PROJECAO    a projeção de posição é escrita fora do motor
  *                          (`posicaoRebanho.update*` de `quantidade_cabecas`,
  *                          `partidaRebanho.*` fora de `rebanhoLedger/`);
@@ -51,10 +57,23 @@ const arquivosJs = (dir) => {
 
 const ledger = arquivosJs(LEDGER_DIR);
 if (!ledger.length) falha('P107-LEDGER-SEM-LOTE', `módulo ausente: ${LEDGER_DIR}`);
+/**
+ * D-PROD-397 (D-PROD-389): a origem NASCIMENTO do modelo pasto × categoria é uma linha em `Lote` (escondida da lista
+ * de entradas) criada pelo manejo de nascimento. Único arquivo do motor autorizado, e só a `create` dela.
+ */
+const ORIGEM_NASCIMENTO = `${LEDGER_DIR}/rebanhoLedgerOrigemNascimento.js`;
 for (const rel of ledger) {
   const src = semComentarios(ler(rel));
   if (/\binserirLote\b/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} usa inserirLote`);
-  if (/\.lote\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote`);
+  if (rel === ORIGEM_NASCIMENTO) {
+    if (/\.lote\.(createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote além de criar a origem NASCIMENTO`);
+    if (/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"Lote"/i.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote por SQL`);
+    const criacoes = [...src.matchAll(/\.lote\.create\s*\(/g)].length;
+    if (criacoes > 1) falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote em mais de um ponto (só a origem NASCIMENTO)`);
+    if (criacoes && (!/motivo_entrada:\s*'NASCIMENTO'/.test(src) || !/\bnascimento_evento_id\b/.test(src))) {
+      falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote sem motivo_entrada: 'NASCIMENTO' e nascimento_evento_id`);
+    }
+  } else if (/\.lote\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote`);
   if (/posicaoRebanho\.(update|updateMany)\s*\([^)]*quantidade_cabecas/s.test(src)) falha('P107-LEDGER-PROJECAO', `${rel} escreve quantidade_cabecas fora da reprojeção`);
 }
 for (const rel of arquivosJs('backend/src').filter((r) => !r.startsWith(LEDGER_DIR))) {

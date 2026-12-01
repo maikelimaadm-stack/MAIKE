@@ -40,6 +40,9 @@ import { origemDerivadaDeManejo } from './loteOrigem.js';
 import { noEstadoDeEntrada, movimentosQueCitam, temLegadoPorNome, outraFonteVinculada, auditoriaExplicada } from './loteExclusaoService.js';
 import { TIPOS_EVENTO, ativacaoDaEmpresa, travarAreas, dataOperacionalValida, comoData, diaDoBanco, peso4, pesoNum, ponto } from '../rebanhoLedger/rebanhoLedgerNucleo.js';
 import { corrigirEntradaNoLedger } from '../rebanhoLedger/rebanhoLedgerCorrecaoEntrada.js';
+import { ehPastoCategoria } from '../rebanhoLedger/rebanhoLedgerGrupo.js';
+import { posicoesDaOrigem } from '../rebanhoLedger/rebanhoLedgerOrigem.js';
+import { avaliarCorrecaoEntradaPastoCategoria } from '../rebanhoLedger/rebanhoLedgerPastoCategoria.js';
 
 export const TIPO_OPERACAO_CORRECAO_ENTRADA = 'correcao_entrada_lote';
 /** Campos da ENTRADA que mexem no ledger (fato, partida, peso, posição). */
@@ -133,7 +136,8 @@ export const avaliarCorrecaoEntrada = async (tx, clienteId, lote) => {
   if (!auditoria.ok) return bloqueio('alteracao_sem_comprovacao', { auditoria_id: auditoria.auditoria_id });
   const ativacao = await ativacaoDaEmpresa(tx, clienteId, lote.empresa_id);
   if (!ativacao) return { elegivel: true, motivo: null, detalhes: {}, ledger: false };
-  const r = await avaliarNoLedger(tx, clienteId, lote);
+  // Etapa 3A (modelo pasto × categoria): as partidas da origem, não a posição da linhagem.
+  const r = ehPastoCategoria(ativacao) ? await avaliarCorrecaoEntradaPastoCategoria(tx, clienteId, lote, ativacao) : await avaliarNoLedger(tx, clienteId, lote);
   if (r.bloqueio) return r.bloqueio;
   return { elegivel: true, motivo: null, detalhes: { modo_ativacao: ativacao.modo }, ledger: true, ativacao, fato: r.fato };
 };
@@ -244,7 +248,10 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
   if (!previa) throw loteNotFound();
   const ativacaoPrevia = await ativacaoDaEmpresa(tx, clienteId, previa.empresa_id);
   if (ativacaoPrevia) {
-    const posicoesPrevias = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, lote_entrada_id: id }, select: { area_id: true } });
+    // Etapa 3A (modelo pasto × categoria): os grupos com partidas desta origem, no lugar das posições da linhagem.
+    const posicoesPrevias = ehPastoCategoria(ativacaoPrevia)
+      ? await posicoesDaOrigem(tx, clienteId, id)
+      : await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, lote_entrada_id: id }, select: { area_id: true } });
     await travarAreas(tx, clienteId, previa.empresa_id, [previa.area_entrada_id, previa.area_atual_id, e.campos.area_entrada_id, ...posicoesPrevias.map((p) => p.area_id)]);
   }
   await tx.$queryRaw`SELECT id FROM "Lote" WHERE cliente_id = ${clienteId} AND id = ${id} FOR NO KEY UPDATE`;
