@@ -106,6 +106,11 @@ const ORDEM_DE_LIMPEZA = [
 
 export const limparBanco = async () => {
   const prisma = getPrismaClient();
+  // etapa 3A (pasto × categoria): o rastreio da migração do modelo cita posições, entradas, empresa e a própria
+  // migração (RESTRICT) — sai antes de posição, partida e Lote (filhas antes da mãe).
+  await prisma.rebanhoMigracaoItem.deleteMany({});
+  await prisma.rebanhoPosicaoMigrada.deleteMany({});
+  await prisma.rebanhoMigracaoModelo.deleteMany({});
   // etapa 2 (pasto × categoria): as linhas da entrada de animais citam a entrada e a empresa — saem primeiro.
   await prisma.entradaAnimaisLinha.deleteMany({});
   zerarLimitadorAdmin();

@@ -160,6 +160,18 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['Lote', 'valor_outras_despesas'],
   ['Lote', 'divisor_arroba'],
   ['Lote', 'operacao_financeira_id'],
+  // D-PROD-400 (MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3A): toda leitura de partida, posição, ativação e entrada pelo
+  // Prisma traz as colunas novas, e a simulação, a ativação e a volta do modelo novo gravam nas 3 tabelas novas; sem a
+  // migration `20261202100000_rebanho_modelo_pasto_categoria`, o rebanho inteiro responde 500.
+  ['PartidaRebanho', 'origem_id'],
+  ['RebanhoLedgerAtivacao', 'modelo'],
+  ['RebanhoLedgerAtivacao', 'modelo_ativado_em'],
+  ['RebanhoLedgerAtivacao', 'modelo_ativado_por_usuario_id'],
+  ['PosicaoRebanho', 'identificador_desde'],
+  ['Lote', 'nascimento_evento_id'],
+  ['RebanhoMigracaoModelo', 'assinatura'],
+  ['RebanhoPosicaoMigrada', 'origem_antiga'],
+  ['RebanhoMigracaoItem', 'registro_id'],
 ]);
 
 /**

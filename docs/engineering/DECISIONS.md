@@ -11624,6 +11624,26 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Não muda:** a tabela, onde os dois cliques na linha e o ⚡ ("Ver movimentos", "Ver lotes e validade") continuam.
 - **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão não abre; tabela abre).
 
+
+## D-PROD-400 — Rebanho por pasto × categoria, etapa 3A de 5: modelo novo, origem na partida, simulação, ativação e volta por fazenda (nada apagado)
+
+**Data:** 2026-12-01 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA" (etapa 3) · **Migration:** `20261202100000_rebanho_modelo_pasto_categoria` (EXPAND) · **Desenho:** [`REBANHO-ETAPA3A-DESENHO.md`](./REBANHO-ETAPA3A-DESENHO.md) · **Relatório:** [`REBANHO-ETAPA3A-REPORT.md`](./REBANHO-ETAPA3A-REPORT.md)
+
+> **Numeração:** o trabalho começou como D-PROD-397, que a PR #484 levou; a PR #485 reserva 398 e 399. `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-400**. O marcador passa a D-PROD-401; antes do merge a `main` levou a D-PROD-398, a D-PROD-399 e a D-PROD-401 (PR #485), e o marcador fica em D-PROD-402.
+
+- **Escolhas do proprietário (telas de escolha, 2026-11-30):**
+  - etapa 3 em duas PRs: a **3A** sem apagar nada; a **3B** (rename `CADANIMAIS`, saída das colunas velhas, NOT NULL e FKs) depois da ativação conferida;
+  - ativação só com GO escrito, depois de ver a simulação, e só **depois da etapa 4**: a 3A entra no ar com a trava `REBANHO_MODELO_NOVO_ATIVACAO` desligada;
+  - nascimento vira uma origem `NASCIMENTO` escondida da lista "Entrada de animais" e da sincronização do aparelho;
+  - fato retroativo que deixaria uma origem negativa é **recusado** (`REBANHO_SALDO_ORIGEM_NEGATIVO`);
+  - `identificador_desde` como `DATE`: a trava de migrations passa a aceitar `DATE` anulável sem DEFAULT.
+- **Banco (EXPAND):** `PartidaRebanho.origem_id`, `RebanhoLedgerAtivacao.modelo/modelo_ativado_em/modelo_ativado_por_usuario_id`, `PosicaoRebanho.identificador_desde`, `Lote.nascimento_evento_id` (anuláveis, sem DEFAULT) e as tabelas novas `RebanhoMigracaoModelo`, `RebanhoPosicaoMigrada` e `RebanhoMigracaoItem`. `modelo` NULL = `por_origem`. Sem FK em tabela antiga nesta etapa (regra do EXPAND); FK e NOT NULL vêm na 3B.
+- **Motor:** cada comando ganha um desvio no topo para o modelo `pasto_categoria`; o modelo antigo não muda (as suítes antigas passam sem alteração). No modelo novo a posição é o grupo (pasto, categoria, sexo, categoria de manejo, identificador pela sigla), toda partida tem origem, e saídas sem origem escolhida seguem o **proporcional** (maiores restos, desempate pela entrada mais antiga), igual no servidor e no app.
+- **Migração por fazenda:** simulação (ROLLBACK) e ativação (idempotente, com a assinatura da simulação) pela mesma rotina. Ela reconstrói a origem das junções antigas, recalcula o peso em todo dia em que muda peso ou saldo e confere por dia empresa, pasto, categoria, pasto × categoria, origem, peso e eventos. Só grava com zero diferenças. Nenhum `EventoRebanho` nem documento JSON é reescrito.
+- **Volta:** devolve o modelo antigo com conferência por dia. Saídas feitas no modelo novo vão para a posição antiga que tem as cabeças daquela origem, e a reativação depois de uma volta pareia pela origem.
+- **Exceção no gate SSOT (D-PROD-107):** só `rebanhoLedgerOrigemNascimento.js` cria linha em `Lote`, e só a origem `NASCIMENTO`.
+- **Limites documentados:** um identificador posto no modelo novo volta a ser o da entrada depois de uma volta; o peso desconhecido contamina o grupo; antes da etapa 5, documentos novos de outros módulos ficam sem `lote_id`.
+
 ## D-PROD-398 — Tarefas no app: botões de ação, comentários com áudio, lista por situação e vários responsáveis (FATIA 3 de 6)
 
 **Data:** 2026-11-30 · **Origem:** missão "tarefas no padrão do app de campo" (D-PROD-391), parte 3; o proprietário: "vamos iniciar então" · **Migration:** nenhuma · **APK:** novo (permissão do microfone)

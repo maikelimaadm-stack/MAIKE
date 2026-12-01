@@ -36,7 +36,9 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
-import { ativacaoDaEmpresa, comoPosicaoPublica, invalido, recusa, travarPosicoes } from './rebanhoLedgerNucleo.js';
+import { ativacaoTravadaDaEmpresa, comoPosicaoPublica, invalido, recusa, travarPosicoes } from './rebanhoLedgerNucleo.js';
+import { ehPastoCategoria } from './rebanhoLedgerGrupo.js';
+import { editarInformacaoPastoCategoria } from './rebanhoLedgerPastoCategoria.js';
 
 /** Únicos campos que este comando grava. */
 export const CAMPOS_INFORMACAO_POSICAO = Object.freeze(['nome', 'identificador_nome', 'identificador_sigla', 'identificador_cor']);
@@ -85,9 +87,11 @@ export const editarInformacaoPosicao = async (contexto, posicaoId, entrada) => {
   const patch = normalizar(entrada);
   const prisma = getPrismaClient();
   return prisma.$transaction(async (tx) => {
-    if (!(await ativacaoDaEmpresa(tx, auth.clienteId, empresaId))) {
+    const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, empresaId);
+    if (!ativacao) {
       throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
     }
+    if (ehPastoCategoria(ativacao)) return editarInformacaoPastoCategoria(tx, contexto, posicaoId, patch, ativacao);
     const travadas = await travarPosicoes(tx, auth.clienteId, [posicaoId]);
     const antes = travadas.get(posicaoId);
     // Outro tenant (o FOR UPDATE já filtra por cliente_id) e outra empresa: a mesma resposta.

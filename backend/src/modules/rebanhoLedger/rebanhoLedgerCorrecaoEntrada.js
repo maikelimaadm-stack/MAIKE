@@ -13,6 +13,8 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirDiaNoLedger, chaveIdentidade, travarPosicoes, validarEReprojetar, comoData, diaDoBanco, pesoNum, ponto } from './rebanhoLedgerNucleo.js';
+import { ehPastoCategoria } from './rebanhoLedgerGrupo.js';
+import { corrigirEntradaPastoCategoria } from './rebanhoLedgerPastoCategoria.js';
 
 /**
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
@@ -22,7 +24,9 @@ import { exigirDiaNoLedger, chaveIdentidade, travarPosicoes, validarEReprojetar,
  *   categoriaManejoNome: string|null, operationKey: string, motivo: string }} p
  * @returns {Promise<{ evento_id: string, posicao_id: string }>}
  */
-export const corrigirEntradaNoLedger = async (tx, contexto, { clienteId, empresaId, loteId, ativacao, fato, novo, categoriaManejoNome, operationKey, motivo }) => {
+export const corrigirEntradaNoLedger = async (tx, contexto, p) => {
+  if (ehPastoCategoria(p.ativacao)) return corrigirEntradaPastoCategoria(tx, contexto, p);
+  const { clienteId, empresaId, loteId, ativacao, fato, novo, categoriaManejoNome, operationKey, motivo } = p;
   const usuarioId = exigirAuthContext(contexto?.auth).usuarioId;
   await exigirDiaNoLedger(tx, clienteId, ativacao, novo.dia);
   /** @type {{posicao: any, evento: any, partida: any, pesos: any[]}} */
