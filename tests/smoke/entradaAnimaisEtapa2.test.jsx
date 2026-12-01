@@ -77,13 +77,13 @@ const renderForm = async (props = {}) => {
 };
 
 /**
- * Escolhe uma opção de um AutocompleteGenerico pelo campo (input) e o texto da opção. A lista abre depois do clique
- * (atualização de estado): espera a opção aparecer em vez de procurar na mesma hora — com a máquina carregada (CI), a
- * busca imediata não a achava.
+ * Escolhe uma opção de um AutocompleteGenerico pelo campo (input) e o texto da opção. Se a opção já está na lista
+ * aberta, escolhe na hora (como sempre). Se ainda não apareceu — a lista de áreas depende do setor escolhido logo antes
+ * e, com a máquina carregada (CI), chegava depois do clique —, espera ela aparecer.
  */
 const escolher = async (input, opcao) => {
   await act(async () => fireEvent.click(input));
-  const item = await screen.findByRole("option", { name: opcao });
+  const item = screen.queryByRole("option", { name: opcao }) ?? (await screen.findByRole("option", { name: opcao }));
   await act(async () => fireEvent.click(item));
 };
 const salvar = () => fireEvent.submit(/** @type {HTMLFormElement} */ (document.getElementById("formulario-lote-base1")));
