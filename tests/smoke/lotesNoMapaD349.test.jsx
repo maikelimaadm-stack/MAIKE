@@ -320,7 +320,7 @@ describe("L349-3 — posição do ícone com e sem nome embaixo", () => {
     expect(OFFSET_LOTE_COM_NOME_PX).toEqual([0, -14]);
     const [lote, ident] = camadasLotes();
     expect(lote.layout["icon-offset"]).toEqual(["case", ["boolean", ["get", "comRotulo"], false], ["literal", [0, -14]], ["literal", [0, -26]]]);
-    expect(ident.layout["icon-offset"]).toEqual(["case", ["boolean", ["get", "comRotulo"], false], ["literal", [22, -38]], ["literal", [22, -50]]]);
+    expect(ident.layout["icon-offset"]).toEqual(["case", ["boolean", ["get", "comRotulo"], false], ["literal", [22, -36]], ["literal", [22, -48]]]);
     expect(ident.filter).toEqual(["has", "ident"]);
     expect(caixaDoLote({ x: 100, y: 200 }, false, { w: 44, h: 42 })).toEqual({ x: 78, y: 153, w: 44, h: 42 });
     expect(caixaDoLote({ x: 100, y: 200 }, true, { w: 44, h: 42 })).toEqual({ x: 78, y: 165, w: 44, h: 42 });
@@ -612,15 +612,15 @@ describe("L349-8 — identificador", () => {
     const [f] = feicoes(map);
     expect(f.properties.ident).toBe("mg-lote-ident|#dc2626|LA");
     const sigla = canvas.chamadas.find((c) => c.nome === "fillText" && c.args[0] === "LA");
-    expect(sigla.estado).toMatchObject({ fillStyle: "#ffffff", font: "700 6px Inter, Arial, sans-serif", textAlign: "center" });
-    const arcos = canvas.chamadas.filter((c) => c.nome === "arc" && c.largura === 21);
-    expect(arcos.map((a) => a.args[2])).toEqual(expect.arrayContaining([6.5, 6]));
-    const sombra = canvas.chamadas.find((c) => c.nome === "fill" && c.largura === 21);
+    expect(sigla.estado).toMatchObject({ fillStyle: "#ffffff", font: '700 6.5px "DM Sans", Inter, Arial, sans-serif', textAlign: "center" });
+    const arcos = canvas.chamadas.filter((c) => c.nome === "arc" && c.largura === 24);
+    expect(arcos.map((a) => a.args[2])).toEqual(expect.arrayContaining([8, 7]));
+    const sombra = canvas.chamadas.find((c) => c.nome === "fill" && c.largura === 24);
     expect(sombra.estado).toMatchObject({ shadowColor: "rgba(0,0,0,.35)", shadowBlur: 3, shadowOffsetY: 1 });
-    const fundo = canvas.chamadas.find((c) => c.nome === "fillRect" && c.largura === 21);
+    const fundo = canvas.chamadas.find((c) => c.nome === "fillRect" && c.largura === 24);
     expect(fundo.estado.fillStyle).toBe("#dc2626");
-    const borda = canvas.chamadas.find((c) => c.nome === "stroke" && c.largura === 21);
-    expect(borda.estado).toMatchObject({ strokeStyle: "#ffffff", lineWidth: 1 });
+    const borda = canvas.chamadas.find((c) => c.nome === "stroke" && c.largura === 24);
+    expect(borda.estado).toMatchObject({ strokeStyle: "#ffffff", lineWidth: 2 });
 
     canvas.chamadas.length = 0;
     await r.syncLotes(

@@ -1,5 +1,5 @@
 import React from "react";
-import { Sprout } from "lucide-react";
+import { IconeCulturaForragem } from "@/components/mapa/IconesManejo";
 import { Cartao, Celula, Chip, Grade } from "@/components/mapa/detalhes-lote/blocos";
 
 import "@/styles/mk-dp-detalhes-v13.css";
@@ -36,7 +36,7 @@ export default function AbaDetalhesDaArea({ area, ocupada = null }) {
   return (
     <div className="mk-dp-area-organizada mk-dp-d13">
       <Cartao
-        icone={Sprout}
+        icone={IconeCulturaForragem}
         titulo={cultura || area.nome}
         sub={cultura ? "Cultura / forragem" : undefined}
         chip={situacao ? <Chip tom={ocupada ? "ok" : "neutro"} className="mk-dp-d13-status">{situacao}</Chip> : null}

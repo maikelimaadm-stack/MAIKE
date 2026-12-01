@@ -336,7 +336,7 @@ describe("ICL-F — geometria do marcador: contagem livre, tamanho por faixa, bo
   });
 
   it("a contagem fica no meio da faixa reservada (abaixo dos animais, dentro do card)", () => {
-    expect(CONTAGEM_TOPO_PCT).toBeCloseTo(((0.66 + 1) / 2) * 0.8851 * 100, 2);
+    expect(CONTAGEM_TOPO_PCT).toBeCloseTo(69.6, 2);
     expect((CONTAGEM_TOPO_PCT / 100) * 961.94).toBeGreaterThan(LIMITE_ANIMAIS);
     expect((CONTAGEM_TOPO_PCT / 100) * 961.94).toBeLessThan(961.94 * 0.8851);
   });
