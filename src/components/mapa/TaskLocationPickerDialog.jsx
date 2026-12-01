@@ -28,6 +28,7 @@ import {
   safeCentroid,
 } from "@/lib/maplibre/taskLocationPicker.js";
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
+import { pontaNaCaixa } from "@/lib/maplibre/pontosNoMapa.js";
 
 /**
  * Seletor de local da tarefa — MapLibre M2-B1 (sem Maps JS de terceiros).
@@ -416,7 +417,8 @@ export default function TaskLocationPickerDialog({
       el.appendChild(img);
       aplicarIndicadorTarefa(el, t, hoje);
 
-      const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+      // a ponta da ponteira no lugar da tarefa (D-PROD-402), como no Mapa Geral: a figura (40 × 44, sem achatar) sobe
+      const marker = new maplibregl.Marker({ element: el, anchor: "center", offset: [0, -pontaNaCaixa(iconUrl, 40, 44)] })
         .setLngLat([position.lng, position.lat])
         .addTo(map);
       taskMarkersRef.current.push(marker);

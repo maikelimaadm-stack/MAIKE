@@ -100,9 +100,9 @@ export function itensDosPontos({ pontos, show, iconesConfig, pixelRatio }) {
     const c = parseVertex(ponto.coordenadas);
     if (!c) continue;
     const { iconUrl, cor } = resolverIconePonto(ponto, iconesConfig);
-    const { imagem, reserva } = pedidosImagemPonto("mg-ponto", { urls: iconUrl ? [iconUrl] : [], base: TAMANHO_PONTO_PX, cor }, pixelRatio);
+    const { imagem, reserva, dy } = pedidosImagemPonto("mg-ponto", { urls: iconUrl ? [iconUrl] : [], base: TAMANHO_PONTO_PX, cor }, pixelRatio);
     itens.push({
-      item: { id: String(ponto.id), lngLat: /** @type {[number, number]} */ ([c.lng, c.lat]), imagem: imagem.chave, reserva: reserva.chave, titulo: String(ponto.nome || "") },
+      item: { id: String(ponto.id), lngLat: /** @type {[number, number]} */ ([c.lng, c.lat]), imagem: imagem.chave, reserva: reserva.chave, dy, titulo: String(ponto.nome || "") },
       ref: ponto,
       pedidos: { imagem, reserva },
     });
@@ -126,9 +126,9 @@ export function itensDaSuplementacao({ pontosSupl, show, iconesConfig, pixelRati
     // Nível, selo ou farol diferentes = imagem diferente no MESMO ponto.
     const { titulo, selo, farol } = descreverMarcadorSuplementacao(ponto);
     const base = categoria.includes("COCHO") || categoria.includes("DEPOSITO") ? TAMANHO_SUPL_PX : TAMANHO_PONTO_PX;
-    const { imagem, reserva } = pedidosImagemPonto("mg-supl", { urls: iconUrl ? [iconUrl] : [], base, cor, selo, farol }, pixelRatio);
+    const { imagem, reserva, dy } = pedidosImagemPonto("mg-supl", { urls: iconUrl ? [iconUrl] : [], base, cor, selo, farol }, pixelRatio);
     itens.push({
-      item: { id: String(ponto.id), lngLat: /** @type {[number, number]} */ ([c.lng, c.lat]), imagem: imagem.chave, reserva: reserva.chave, titulo },
+      item: { id: String(ponto.id), lngLat: /** @type {[number, number]} */ ([c.lng, c.lat]), imagem: imagem.chave, reserva: reserva.chave, dy, titulo },
       ref: ponto,
       pedidos: { imagem, reserva },
     });
@@ -155,7 +155,7 @@ export function itensDasTarefas({ tarefasMapa, areas, iconesConfig, hoje, pixelR
     // Indicador do prazo pintado na imagem; o texto dele (prioridade, situação, prazo) é o título.
     const ind = indicadorTarefa(t, hoje);
     // Ícone enviado pela empresa que não carrega: o modelo local da prioridade (o `onerror` do marcador antigo).
-    const { imagem, reserva } = pedidosImagemPonto(
+    const { imagem, reserva, dy } = pedidosImagemPonto(
       "mg-tarefa",
       { urls: [iconUrl, urlIconeTarefa(t.prioridade)], base: TAMANHO_TAREFA_PX, cor, indicador: { texto: ind.texto, cor: ind.cor } },
       pixelRatio
@@ -166,6 +166,8 @@ export function itensDasTarefas({ tarefasMapa, areas, iconesConfig, hoje, pixelR
         lngLat: /** @type {[number, number]} */ ([pos.lng, pos.lat]),
         imagem: imagem.chave,
         reserva: reserva.chave,
+        // a ponta da ponteira no ponto marcado (D-PROD-402)
+        dy,
         titulo: tituloDoMarcadorTarefa(t, hoje),
         // Urgente por cima das outras tarefas (z-index 3000 × 2500 de antes)
         urgente: normalizarPrioridadeTarefa(t.prioridade) === "Urgente",

@@ -32,6 +32,8 @@ vi.mock("@/lib/maplibre/lotesNoMapa.js", async (orig) => {
 import { criarMapaGoogleWeb } from "@/lib/mapaNativo/mapaGoogleWeb.js";
 import useMarcadoresGoogle, { ORDEM_GOOGLE } from "@/components/mapa/useMarcadoresGoogle.js";
 import { DESLOC_IDENT_PX, OFFSET_LOTE_PX } from "@/lib/maplibre/lotesNoMapa.js";
+import { TAMANHO_SUPL_PX, pontaDaFigura } from "@/lib/maplibre/pontosNoMapa.js";
+import { urlIconeCocho } from "@/assets/icones/cocho-descoberto.js";
 
 /** `google.maps` falso: o bastante para o mapa, os polígonos e a camada. */
 function instalarGoogleFalso() {
@@ -309,7 +311,10 @@ describe("G369-3 — lotes, cochos, pontos e tarefas no mapa do Google do site",
     await result.current.syncPontos([ponto], true, [], aoPonto);
     await result.current.syncTarefas(tarefas, [A1], [], aTarefa, new Date("2026-11-27T12:00:00"));
     const porGrupo = Object.fromEntries(definirMarcadores.mock.calls.map(([g, l]) => [g, l]));
-    expect(porGrupo.supl[0]).toMatchObject({ id: "c1", z: ORDEM_GOOGLE.supl, dx: 0, dy: 0 });
+    // D-PROD-402: o cocho é preso pela ponta da ponteira (o centro da imagem sobe); a porteira sem figura, pelo centro
+    expect(porGrupo.supl[0]).toMatchObject({ id: "c1", z: ORDEM_GOOGLE.supl, dx: 0 });
+    expect(porGrupo.supl[0].dy).toBeCloseTo(-pontaDaFigura(urlIconeCocho(0, true), TAMANHO_SUPL_PX), 6);
+    expect(porGrupo.pontos[0].dy).toBe(0);
     expect(porGrupo.pontos[0]).toMatchObject({ id: "p1", z: ORDEM_GOOGLE.pontos, titulo: "Porteira" });
     expect(porGrupo.tarefas.map((m) => [m.id, m.z])).toEqual([["t1", ORDEM_GOOGLE.tarefa], ["t2", ORDEM_GOOGLE.urgente]]);
     expect(ORDEM_GOOGLE.supl < ORDEM_GOOGLE.pontos && ORDEM_GOOGLE.pontos < ORDEM_GOOGLE.lote && ORDEM_GOOGLE.ident < ORDEM_GOOGLE.tarefa).toBe(true);
