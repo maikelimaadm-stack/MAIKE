@@ -194,6 +194,10 @@ describe("Ativação (D-PROD-406)", () => {
     api.ativarModeloNovoRebanhoServidor.mockResolvedValue({ modelo: "pasto_categoria" });
     await simularPronto();
     const botao = await screen.findByRole("button", { name: "Ativar modelo novo" });
+    // o bloco de ativação vem antes das tabelas (fechadas), para não depender de rolar a tela
+    const detalhes = screen.getByTestId("simulacao-detalhes");
+    expect(detalhes.hasAttribute("open")).toBe(false);
+    expect(screen.getByTestId("ativacao-modelo-novo").compareDocumentPosition(detalhes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await screen.findByText("FAZENDA KAIMAN I");
     expect(botao.hasAttribute("disabled")).toBe(true);
     fireEvent.change(screen.getByLabelText("Nome da fazenda para confirmar"), { target: { value: "fazenda kaiman" } });

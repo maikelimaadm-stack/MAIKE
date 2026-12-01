@@ -11758,6 +11758,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - a trava está desligada;
   - a fazenda já está no modelo novo.
 - **A trava continua sendo o portão:** ela é ligada só na hora, depois do GO escrito, e desligada logo depois da ativação conferida (runbook 3A, parte 2).
+- **Junto (2026-12-01, o proprietário: "não consigo rolar para baixo"):** o bloco de ativação fica logo abaixo do resultado ("Tudo confere" e o total), e as tabelas por pasto, categoria e origem ficam num bloco fechado ("Ver os números…"), que abre com um toque.
 - **Onde:** `src/components/configuracoes/SimulacaoModeloNovo.jsx`, `src/services/modeloNovoRebanhoService.js` (`ativarModeloNovo`, `mensagemDaAtivacao`), as camadas de API (`ativarModeloNovoRebanhoServidor`).
 
 <!-- Próxima decisão: D-PROD-407 -->

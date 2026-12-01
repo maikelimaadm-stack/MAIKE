@@ -193,6 +193,34 @@ export default function SimulacaoModeloNovo() {
               <strong>{numero(resultado.totalAntes)}</strong> cab · simulado <strong>{numero(resultado.totalDepois)}</strong> cab ·{" "}
               {numero(resultado.grupos)} grupos
             </div>
+            {resultado.podeAtivar && !jaNoModeloNovo ? (
+              situacao?.ativacao_ligada ? (
+                <div className="rounded border border-amber-300 bg-amber-50 p-3 space-y-2" data-testid="ativacao-modelo-novo">
+                  <div className="text-xs text-amber-900">
+                    <strong>Ativar o modelo novo nesta fazenda.</strong> O rebanho passa a ser controlado por pasto e categoria, com a
+                    origem guardada por trás. Para confirmar, digite o nome da fazenda:{" "}
+                    <strong>{nomeDaFazenda || "—"}</strong>
+                  </div>
+                  <input
+                    aria-label="Nome da fazenda para confirmar"
+                    className="w-full rounded border px-2 py-1 text-sm"
+                    value={confirmacao}
+                    onChange={(e) => setConfirmacao(e.target.value)}
+                    disabled={ativando}
+                  />
+                  <Button onClick={ativar} disabled={!confirmou || ativando} size="sm" variant="destructive">
+                    {ativando ? "Ativando…" : "Ativar modelo novo"}
+                  </Button>
+                </div>
+              ) : (
+                <div className="text-xs text-slate-600 bg-slate-50 border rounded p-2">
+                  A ativação está desligada no servidor. Ela é ligada só na hora de ativar, depois do GO escrito.
+                </div>
+              )
+            ) : null}
+            <details className="text-xs" data-testid="simulacao-detalhes">
+              <summary className="cursor-pointer font-semibold">Ver os números por pasto, categoria e origem</summary>
+              <div className="space-y-3 pt-2">
             <TabelaComparada titulo="Por pasto" linhas={resultado.porPasto} />
             <TabelaComparada titulo="Por categoria" linhas={resultado.porCategoria} />
             <div>
@@ -220,33 +248,10 @@ export default function SimulacaoModeloNovo() {
             </div>
             <ListaPorTipo titulo="Diferenças" itens={resultado.diferencas} />
             <ListaPorTipo titulo="Avisos (não impedem a ativação)" itens={resultado.avisos} />
+              </div>
+            </details>
             <div className="text-[10px] text-slate-500 break-all">Código da simulação: {resultado.assinatura}</div>
 
-            {resultado.podeAtivar && !jaNoModeloNovo ? (
-              situacao?.ativacao_ligada ? (
-                <div className="rounded border border-amber-300 bg-amber-50 p-3 space-y-2" data-testid="ativacao-modelo-novo">
-                  <div className="text-xs text-amber-900">
-                    <strong>Ativar o modelo novo nesta fazenda.</strong> O rebanho passa a ser controlado por pasto e categoria, com a
-                    origem guardada por trás. Para confirmar, digite o nome da fazenda:{" "}
-                    <strong>{nomeDaFazenda || "—"}</strong>
-                  </div>
-                  <input
-                    aria-label="Nome da fazenda para confirmar"
-                    className="w-full rounded border px-2 py-1 text-sm"
-                    value={confirmacao}
-                    onChange={(e) => setConfirmacao(e.target.value)}
-                    disabled={ativando}
-                  />
-                  <Button onClick={ativar} disabled={!confirmou || ativando} size="sm" variant="destructive">
-                    {ativando ? "Ativando…" : "Ativar modelo novo"}
-                  </Button>
-                </div>
-              ) : (
-                <div className="text-xs text-slate-600 bg-slate-50 border rounded p-2">
-                  A ativação está desligada no servidor. Ela é ligada só na hora de ativar, depois do GO escrito.
-                </div>
-              )
-            ) : null}
           </div>
         ) : null}
       </div>
