@@ -5,10 +5,33 @@
  * Aqui só se pede e se arruma o relatório para a tela (nomes dos pastos, totais do último dia, por origem).
  */
 
-import { simularModeloNovoRebanhoServidor, situacaoModeloNovoRebanhoServidor } from '@/apis/lotes';
+import { ativarModeloNovoRebanhoServidor, simularModeloNovoRebanhoServidor, situacaoModeloNovoRebanhoServidor } from '@/apis/lotes';
 
 export const simularModeloNovo = (empresaId) => simularModeloNovoRebanhoServidor(empresaId);
 export const situacaoDoModeloNovo = (empresaId) => situacaoModeloNovoRebanhoServidor(empresaId);
+
+const novoOperationId = () =>
+  `ativacao-modelo-novo-${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+
+/**
+ * D-PROD-406: ativa o modelo novo na fazenda com a assinatura da simulação que o administrador conferiu.
+ * O servidor refaz a conta e só grava se a assinatura for a mesma e não houver nenhuma diferença.
+ */
+export const ativarModeloNovo = (empresaId, assinatura) =>
+  ativarModeloNovoRebanhoServidor({ operation_id: novoOperationId(), empresa_id: empresaId, assinatura_simulacao: assinatura });
+
+const MENSAGENS_ATIVACAO = Object.freeze({
+  REBANHO_MODELO_NOVO_SIMULACAO_DESATUALIZADA: 'O rebanho mudou depois da simulação. Simule de novo e confira antes de ativar. Nada foi gravado.',
+  REBANHO_MIGRACAO_DIVERGENTE: 'A conferência achou diferença entre o modelo antigo e o novo. Nada foi gravado.',
+  REBANHO_MODELO_NOVO_DESLIGADO: 'A ativação está desligada no servidor. Nada foi gravado.',
+  REBANHO_MODELO_NOVO_JA_ATIVO: 'Esta fazenda já está no modelo novo. Nada foi gravado.',
+});
+
+/** Mensagem da recusa da ativação, pelo código do servidor (preservado no `cause`). */
+export const mensagemDaAtivacao = (erro) => {
+  const codigo = (typeof erro?.cause?.code === 'string' && erro.cause.code) || (typeof erro?.code === 'string' ? erro.code : '');
+  return MENSAGENS_ATIVACAO[codigo] ?? 'Não foi possível confirmar a ativação (conexão ou servidor). Abra esta tela de novo para ver se a fazenda já está no modelo novo antes de tentar outra vez.';
+};
 
 /** Textos para o administrador, por tipo de aviso ou diferença do relatório. */
 const TEXTOS = Object.freeze({
