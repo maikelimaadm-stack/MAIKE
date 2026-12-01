@@ -11685,4 +11685,21 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Onde:** `sessaoGuardadaUtilizavel` (`src/apis/session/nativeSessionApi.js`), `sessaoNativaGuardada` (`src/services/sessionService.js`), `restaurarSessao` e `revalidarEmSegundoPlano` (`src/lib/AuthContext.jsx`). Testes: AUTH-G1 a AUTH-G6 (`sessaoShell.test.jsx`), SG-01 e SG-02 (`sessaoOfflineApp.test.js`).
 - **Junto (medição):** no canal de teste, o selo mostra os tempos da abertura (`src/lib/app/temposDeAbertura.js`); foi com eles que se viu que o banco do aparelho não era o que segurava a abertura. Ver a etapa 1e do [`MAIKE-SQLITE-ETAPA1-D399-REPORT.md`](./MAIKE-SQLITE-ETAPA1-D399-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-402 -->
+## D-PROD-403 — Rebanho por pasto × categoria, etapa 4 de 5: movimentações no modelo novo, origem só como rastreio, identificador como comando
+
+**Data:** 2026-12-01 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA" (etapa 4) · **Migration:** nenhuma · **Relatório:** [`REBANHO-ETAPA4-REPORT.md`](./REBANHO-ETAPA4-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-403 (a D-PROD-402 está reservada pela PR #489). O marcador passa a D-PROD-404.
+
+- **Mudança pedida pelo proprietário (2026-12-01):** ninguém escolhe de qual compra sai o animal. O prompt original previa escolher a origem na saída; isso **sai**. A origem é só rastreio, sempre pelo proporcional automático (D-PROD-400). O código `REBANHO_ORIGEM_SEM_SALDO` fica reservado e sem uso.
+- **Movimentações:** transferência, morte/abate, mudança de categoria e pesagem funcionam por grupo (pasto × categoria × identificador), sem campo de origem em tela nenhuma.
+- **Identificador como comando:** `POST /rebanho/comandos/identificador`, com a permissão `renomear_lotes`. Ele põe ou tira a sigla de N cabeças de um grupo. As cabeças vão para o grupo de destino pelo proporcional por origem, e o peso acompanha.
+  - O evento é do tipo `MUDANCA_CATEGORIA` com `dados.comando='identificador'`, e a ponte tem o tipo `Identificador`. Assim a migração, a volta e o cancelamento pareiam sem código novo e sem migration.
+  - `REBANHO_IDENTIFICADOR_IGUAL` (409).
+- **Aviso de 30 dias:** "Identificador há N dias" nos detalhes e na lista do grupo, a partir de `identificador_desde`. Quando cabeças entram num grupo que já tem a sigla, a data antiga fica; o grupo esvaziado e reutilizado recomeça a contagem.
+- **Junção:** o botão some nas fazendas do modelo novo (o grupo junta sozinho) e continua nas fazendas ainda no modelo antigo.
+- **"De onde vieram":** uma linha só de consulta nos detalhes do grupo do modelo novo (rótulo da entrada · cabeças).
+- **Rota morta `manejo-lote`:** removida (nenhuma tela a usava). `COMANDO_MANEJO` e `TIPO_OPERACAO_MANEJO` ficam, porque cancelam movimentos antigos.
+- **A cópia do proporcional no app não entra:** nenhuma tela reparte por origem, então seria arquivo morto.
+
+<!-- Próxima decisão: D-PROD-404 -->
