@@ -60,3 +60,22 @@ Nenhum defeito achado nesse caminho. A queixa batia com o desenho **novo**, em q
   - o ponto novo é marcado pelo clique.
 - **Celular no site**: a mira, o toque num ponto do desenho novo (seleciona e vai para a mira) e, sem o Google, o arrasto do ponto com o dedo.
 - **App**: tocar num ponto no "Editar forma" e no desenho novo de um pasto, uma linha e uma medida.
+
+## Junto: cocho, depósito e tarefa presos pela ponta
+
+**Queixa:** os pontos de tarefa e os cochos mudavam de lugar no zoom (no site e no app), ao contrário dos lotes.
+
+**Causa (confirmada):** a moldura redonda tem ponteira embaixo, mas o ícone era preso pelo centro (`icon-anchor: center` no MapLibre e marcador sem `dy` no Google). A ponta ficava 0,4394 da altura do desenho abaixo do lugar (conta: `L500 960` no caminho, matriz 0,11646828800439835 e −103,2063856124878, dá y ≈ 8,60 no viewBox de −108,0016 a +16,1263; centro em −45,94). Com 42 px de altura, são uns 18,5 px. A sombra fica dentro do viewBox e não muda a ponta. Como o ícone tem tamanho fixo na tela, a ponta parecia escorregar no zoom.
+
+**O que mudou:**
+- `src/assets/icones/pontos/redondo.js`: `PONTEIRA_REDONDO` (tirada do próprio SVG) e `temPonteira(url)`.
+- `src/lib/maplibre/pontosNoMapa.js`: `pontaDaFigura`, `pontaNaCaixa`, `figuraTemPonteira`; cada pedido devolve `dy` (= −ponta da figura esperada); a camada tem `icon-offset` por item; a imagem guarda `oy` quando a figura que veio não é a esperada; o toque conta `dy` + `oy`.
+- `src/lib/maplibre/itensDoMapaGeral.js`: o `dy` vai em cada item (cocho, depósito, ponto, tarefa).
+- `src/components/mapa/useMarcadoresGoogle.js`: o mesmo `dy` no marcador do Google (site, app, camada nativa).
+- `src/components/mapa/TaskLocationPickerDialog.jsx`: as tarefas no mapa de escolher o lugar também pela ponta.
+- A reserva (círculo da cor) fica no centro da imagem, onde fica o círculo da moldura: não pula quando a figura chega.
+- Lotes e identificador: conferidos nos três mapas, sem defeito.
+
+**Testes:** `tests/smoke/ancoraPelaPontaD402.test.js` (A402-1 a A402-7). Ajustados de propósito: em `pontosNoMapaD353.test.jsx` o centro do ícone do cocho para o toque agora fica `dy` acima do ponto; em `mapaGoogleMarcadoresD369.test.jsx` o cocho tem `dy` = −ponta (antes 0).
+
+**O que conferir:** no site (com e sem o Google) e no app, dar zoom perto de um cocho, de um depósito e de uma tarefa: a ponta fica parada no mesmo lugar do mapa. Criar uma tarefa marcando um ponto: a ponta cai exatamente onde se marcou. Tocar no ícone abre o item; tocar logo abaixo da ponta abre o pasto.

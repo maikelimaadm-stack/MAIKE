@@ -28,3 +28,39 @@ export function montarPontoRedondo(desenho, viewBox, encaixe = ENCAIXE_FIGURA, c
     .replace(/fill="#d8dee6"/g, `fill="${corBorda}"`);
   return moldura.replace(/(<svg[^>]*>)([\s\S]*)(<\/svg>)/, (_, inicio, fundo, fim) => `${inicio}<g data-fundo-ponto="">${fundo}</g>${figura}${fim}`);
 }
+
+/**
+ * PONTA DA PONTEIRA (D-PROD-402). O ícone com esta moldura é preso ao mapa pela PONTA, não pelo centro: no zoom o
+ * ícone tem tamanho fixo na tela, e só a ponta presa ao lugar fica parada sobre o mapa.
+ *
+ * As contas saem do próprio SVG acima (nada de número solto): o caminho da ponteira termina em `L500 960`, no espaço
+ * do caminho; a matriz dele leva esse ponto para o viewBox. Trocou a moldura, a conta acompanha.
+ * A sombra não entra: ela fica dentro do viewBox (é o viewBox que dá o tamanho da imagem) e não muda a ponta.
+ */
+function geometriaDaPonteira(svg) {
+  const vb = /viewBox="([^"]+)"/.exec(svg)?.[1].trim().split(/\s+/).map(Number);
+  // o caminho da ponteira é o único que termina num "L x y Z"
+  const ponteira = /<path transform="matrix\(([^)]+)\)"[^>]*\sd="[^"]*L\s*([-\d.]+)\s+([-\d.]+)\s*Z"/.exec(svg);
+  if (!vb || vb.length !== 4 || !ponteira) throw new Error("moldura redonda sem viewBox ou sem ponteira");
+  const [, , , d, , f] = ponteira[1].trim().split(/\s+/).map(Number);
+  const [, vbY, vbW, vbH] = vb;
+  const yPonta = d * Number(ponteira[3]) + f;
+  return { largura: vbW, altura: vbH, fracaoAbaixoDoCentro: (yPonta - (vbY + vbH / 2)) / vbH };
+}
+
+/**
+ * Tamanho da moldura (largura/altura do viewBox, que é o tamanho natural da imagem) e a ponta: quanto, em fração da
+ * altura do desenho, ela fica ABAIXO do centro da imagem (≈ 0,44).
+ */
+export const PONTEIRA_REDONDO = Object.freeze(geometriaDaPonteira(REDONDO_ORIGINAL_SVG));
+
+/**
+ * A URL é um ícone montado com esta moldura (cocho, depósito, tarefa do sistema)? Só as figuras do sistema (data URL
+ * do SVG montado aqui) têm a marca `data-fundo-ponto`; figura enviada pela empresa não tem como ser conferida e fica
+ * presa pelo centro, como sempre.
+ * @param {string | null | undefined} url
+ */
+export function temPonteira(url) {
+  const u = String(url || "");
+  return u.startsWith("data:image/svg+xml") && u.includes("data-fundo-ponto");
+}

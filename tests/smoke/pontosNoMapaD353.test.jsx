@@ -747,13 +747,16 @@ describe("P353-9 — revisão: sobrepostos, objeto novo e margem transparente", 
     const [f] = feicoes(map, SUPL_SOURCE_ID);
     // o ícone visível (39 × 42) vai na fonte; a imagem tem 50 × 52 por causa do selo
     expect([f.properties.hw, f.properties.hh]).toEqual([19.5, 21]);
-    const centro = map.project(f.geometry.coordinates);
-    map.sobPonto = { [SUPL_LAYER_ID]: [f] };
+    // D-PROD-402: o cocho é preso pela ponta da ponteira; o centro do ícone visível fica `dy` px acima do ponto
+    const ponto = map.project(f.geometry.coordinates);
+    expect(f.properties.dy).toBeLessThan(0);
+    const centro = { x: ponto.x, y: ponto.y + f.properties.dy };
     const tocar = (dx, dy) => {
       const e = { point: { x: centro.x + dx, y: centro.y + dy }, lngLat: { lat: 0, lng: 0 }, features: [f] };
       disparar(map, "click", SUPL_LAYER_ID, e);
       disparar(map, "click", "mg-areas-fill", { ...e, features: [{ properties: { id: "a1" } }] });
     };
+    map.sobPonto = { [SUPL_LAYER_ID]: [f] };
     tocar(23, -20); // no canto do selo/margem: fora do ícone
     expect(onSupl).not.toHaveBeenCalled();
     expect(onArea).toHaveBeenCalledTimes(1);
