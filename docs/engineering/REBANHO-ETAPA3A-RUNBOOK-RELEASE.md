@@ -1,6 +1,6 @@
 # MAIKE — Rebanho por pasto × categoria, etapa 3A: runbook (migration EXPAND e ativação por fazenda) (D-PROD-400)
 
-> **Estado: PLANO — aguardando o GO do proprietário.** `SCHEMA_APPLIED_PROD: NÃO`. Ativação da fazenda: **depois da etapa 4**.
+> **Migration APLICADA EM PRODUÇÃO em 2026-12-01 (caminho B).** `SCHEMA_APPLIED_PROD: SIM`. Ativação das fazendas (empresas RANCHO e FAZENDA KAIMAN I): **depois da etapa 4**, uma por vez.
 >
 > Cada passo exige o GO escrito do proprietário e para no primeiro desvio com **`RELEASE_BLOCKED`**.
 
@@ -53,8 +53,10 @@ Decisão: [D-PROD-400](./DECISIONS.md) · Desenho: [`REBANHO-ETAPA3A-DESENHO.md`
 
 | Passo | Quando | Quem | Resultado |
 |---|---|---|---|
-| GO da migration | — | — | — |
-| Aplicação da migration | — | — | — |
+| GO da migration | 2026-12-01 | proprietário | "Go pode fazer a migração eu autorizo", por escrito no chat (desvio registrado da D-PROD-74, caminho B) |
+| Antes (§ Parte 1) | 2026-12-01 | agente | 87 concluídas (a última `20261201100000_entrada_animais_linhas`), 0 abertas; as 3 tabelas e as 6 colunas ausentes; 149 partidas, 108 posições, 116 eventos, 84 lotes, 103 tabelas |
+| Aplicação da migration | 2026-12-01 | agente | uma `execute_sql`: guarda (87/0, a anterior com o checksum do repositório, a nova ausente) + `migration.sql` integral + registro em `_prisma_migrations`, numa transação |
+| Depois (§ Parte 1) | 2026-12-01 | agente | 88 concluídas, 0 abertas, checksum `2b5e34d8…65b0` igual ao pinado; as 3 tabelas vazias, RLS ligado sem FORCE, política `maike_backend_all` nas 3, 0 grants a `anon`/`authenticated`; as 6 colunas presentes e todas nulas; 149 partidas, 108 posições, 116 eventos, 84 lotes (iguais); 106 tabelas |
 | Simulação da fazenda | — | — | — |
 | GO da ativação | — | — | — |
 | Ativação | — | — | — |
