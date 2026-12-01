@@ -1,4 +1,4 @@
-# ETAPA 4 — Movimentações no modelo novo · branch claude/rebanho-etapa4-movimentacoes · PR #PR_NUMERO
+# ETAPA 4 — Movimentações no modelo novo · branch claude/rebanho-etapa4-movimentacoes · PR #490
 
 Decisão: **D-PROD-403**. Base: [`REBANHO-ETAPA3A-DESENHO.md`](./REBANHO-ETAPA3A-DESENHO.md) (D-PROD-400).
 
@@ -37,7 +37,7 @@ Fica para depois da etapa 5, como o proprietário decidiu. O identificador é on
 
 - **Backend:** `rebanhoModeloNovoIdentificador` (6), `rebanhoModeloNovoLeitura` atualizado; as suítes do modelo novo passam (44).
 - **App:** `rebanhoEtapa4Identificador` (12); 35 arquivos de tela relacionados passam sem mudança (564).
-- **`verify:all`:** VERIFY_RESULTADO
+- **`verify:all`:** rodado pelo CI da PR (verificação completa em paralelo); localmente os testes das partes tocadas e `test:gates`.
 
 ## Pendências
 
