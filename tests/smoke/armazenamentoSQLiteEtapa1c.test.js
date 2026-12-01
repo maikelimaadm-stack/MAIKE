@@ -565,3 +565,73 @@ describe('E1C-13 tela da fila', () => {
     vi.doUnmock('@/services/sincronizacaoService');
   });
 });
+
+describe('E1C-14/15 as filas na memória do app: o mapa não espera a ponte a cada camada', () => {
+  const item = (id, extra = {}) => ({
+    id, formato: 1, tipo: 'cocho.leitura', versao: 1, cliente_id: 'cli_1', usuario_id: 'u', empresa_id: null, payload: { escore: 1 }, recursos: [], referencias: [],
+    rotulo: 'x', criado_em: '2026-12-01T10:00:00Z', sequencia: 1, estado: 'pendente', tentativas: 0, proxima_tentativa_em: 0, ultimo_erro: null, ...extra,
+  });
+  const idasDaFila = () => falso.trafego.filter((t) => /fila_envio/.test(t.sql));
+  const idasDaFilaAntiga = () => falso.trafego.filter((t) => t.valores.includes('entity_queue'));
+
+  it('E1C-14 fila do motor: muitas leituras leves = UMA ida ao banco; gravar e remover vão ao banco e a memória acompanha', async () => {
+    const { fila, pronto } = await carregar(true);
+    expect(await pronto.armazenamentoPronto()).toBe('sqlite');
+    const porta = fila.criarFilaDoAparelho();
+    await porta.gravar(item('op_a'));
+    await porta.gravar(item('op_b', { tipo: 'tarefa.acao', estado: 'enviado' }));
+    falso.trafego.length = 0;
+
+    // o que cada camada do mapa e a tela da fila pedem, várias vezes
+    for (let i = 0; i < 5; i += 1) {
+      expect((await porta.listarResumo()).map((r) => r.id)).toEqual(['op_a', 'op_b']);
+      expect((await porta.listar({ semArquivos: true, tipo: 'cocho.leitura', semEnviados: true })).map((r) => r.id)).toEqual(['op_a']);
+      expect(await porta.contar('cli_1')).toMatchObject({ pendente: 1, atencao: 0 });
+      expect((await porta.ler('op_a', { semArquivos: true })).payload).toEqual({ escore: 1 });
+    }
+    expect(idasDaFila().length, 'uma leitura só, para tudo').toBeLessThanOrEqual(1);
+
+    // o resumo não tem payload e não pode ser gravado; a cópia entregue não muda a memória
+    const [resumo] = await porta.listarResumo();
+    expect(resumo.payload).toBeUndefined();
+    await expect(porta.gravar(resumo)).rejects.toThrow(/resumo/);
+    const lido = await porta.ler('op_a', { semArquivos: true });
+    lido.estado = 'mexido';
+    expect((await porta.ler('op_a', { semArquivos: true })).estado).toBe('pendente');
+
+    // gravar vai ao banco e a memória mostra o novo; remover também
+    await porta.gravar(item('op_a', { estado: 'atencao' }));
+    expect(falso.consultar("SELECT estado FROM fila_envio WHERE id = 'op_a'")[0].estado).toBe('atencao');
+    expect(await porta.contar('cli_1')).toMatchObject({ pendente: 0, atencao: 1 });
+    await porta.remover('op_b');
+    expect(falso.consultar('SELECT COUNT(*) AS n FROM fila_envio')[0].n).toBe(1);
+    expect((await porta.listarResumo()).map((r) => r.id)).toEqual(['op_a']);
+
+    // "fecha e abre o app": a memória some, o banco tem tudo
+    const m2 = await reabrirApp();
+    expect(await m2.pronto.armazenamentoPronto()).toBe('sqlite');
+    expect((await m2.fila.criarFilaDoAparelho().listarResumo()).map((r) => [r.id, r.estado])).toEqual([['op_a', 'atencao']]);
+  });
+
+  it('E1C-15 fila antiga de cadastros: as camadas leem da memória; toda gravação passa pelo banco e renova a leitura', async () => {
+    const { idb, pronto } = await carregar(true);
+    expect(await pronto.armazenamentoPronto()).toBe('sqlite');
+    const id1 = await idb.queueEntitySyncOperation({ entity_name: 'AreaPastagem', operation: 'create', data: { nome: 'P1' } });
+    falso.trafego.length = 0;
+
+    const leituras = await Promise.all(Array.from({ length: 12 }, () => idb.getEntitySyncQueue()));
+    expect(leituras.every((l) => l.length === 1 && l[0].data.nome === 'P1')).toBe(true);
+    expect(idasDaFilaAntiga().filter((t) => t.metodo === 'query').length, '12 camadas, uma ida ao banco').toBe(1);
+    // cada uma recebe a sua cópia
+    leituras[0][0].operation = 'mexido';
+    expect((await idb.getEntitySyncQueue())[0].operation).toBe('create');
+
+    await idb.queueEntitySyncOperation({ entity_name: 'AreaPastagem', operation: 'update', record_id: 'a1', data: { nome: 'P2' } });
+    expect((await idb.getEntitySyncQueue()).map((i) => i.operation)).toEqual(['create', 'update']);
+    await idb.updateEntitySyncQueueItem(id1, { tentativas_com_erro: 2 });
+    expect((await idb.getEntitySyncQueue())[0].tentativas_com_erro).toBe(2);
+    await idb.deleteEntitySyncQueueItem(id1);
+    expect((await idb.getEntitySyncQueue()).map((i) => i.operation)).toEqual(['update']);
+    expect(falso.consultar("SELECT COUNT(*) AS n FROM registros WHERE loja = 'entity_queue'")[0].n).toBe(1);
+  });
+});

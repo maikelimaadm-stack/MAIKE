@@ -292,3 +292,24 @@ respostas guardadas e as cópias das listas do mapa (`entity_cache`). O IndexedD
   a ponte uma vez. Linha estragada é relida a cada abertura.
 - **Tempo de trava de 90 s:** um trabalho legítimo mais longo que isso (não há nenhum hoje) faria o app desistir do banco
   naquela abertura.
+
+## Etapa 1d — as filas na memória do app (o mapa não espera a ponte)
+
+**Sintoma (TESTE 45/46):** o mapa demorava a abrir e as camadas chegavam por partes, a cada abertura.
+
+**Causa:** cada camada do mapa, ao abrir, pergunta o que espera envio (a fila do motor e a fila antiga de cadastros),
+para mostrar por cima da cópia. Essas filas estão no SQLite, fora da tela: cada pergunta era um pedido pela ponte
+nativa, um por camada, em fila única. No TESTE 41 eram leituras do IndexedDB, dentro da tela.
+
+**Correção:**
+- `comLeiturasNaMemoria` (`filaDeEnvio.js`): a fila do motor leve (sem os bytes de foto e áudio) é lida do SQLite uma
+  vez e fica na memória; `listarResumo`, `contar` e `listar`/`ler` com `semArquivos` saem dali. Gravar e remover vão
+  primeiro ao SQLite e depois acertam a memória com o item relido do banco. Ler completo (para enviar) vai ao banco.
+- `IndexedDBManager`: a fila antiga (`entity_queue`) no SQLite é lida uma vez; toda gravação nessa loja passa pelo
+  banco e descarta a memória.
+- `main.jsx`: o banco do aparelho começa a abrir junto com a tela.
+- O SQLite continua sendo o lugar das filas. No app só há uma tela (uma WebView) escrevendo; o site usa o IndexedDB,
+  sem essa memória.
+
+**Testes:** `armazenamentoSQLiteEtapa1c` E1C-14 (muitas leituras leves, uma ida ao banco; gravar/remover acompanham;
+reabrir o app lê do banco) e E1C-15 (12 camadas, uma ida ao banco; gravações renovam a leitura).

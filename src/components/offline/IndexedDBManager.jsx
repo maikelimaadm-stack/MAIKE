@@ -47,6 +47,40 @@ let abrindo = null;
  */
 const noSQLite = async (storeName) => !eLojaDeCopia(DB_NAME, storeName) && usaSQLite() && (await armazenamentoPronto()) === 'sqlite';
 
+/**
+ * A fila antiga de cadastros (`entity_queue`) na memória do app, quando ela mora no SQLite.
+ *
+ * Cada camada do mapa lê esta fila ao abrir (para mostrar o que espera envio). No SQLite, cada leitura atravessa a
+ * ponte nativa: o mapa esperava o banco e as camadas chegavam uma de cada vez. A lista é lida UMA vez e as leituras
+ * seguintes saem da memória; qualquer gravação nesta loja passa primeiro pelo SQLite e depois descarta a memória (a
+ * próxima leitura busca de novo). No app há uma tela só (uma WebView) escrevendo.
+ * @type {Promise<any[]>|null}
+ */
+let filaAntigaNaMemoria = null;
+const esquecerFilaAntiga = (/** @type {string} */ storeName) => {
+  if (storeName === STORES.ENTITY_QUEUE) filaAntigaNaMemoria = null;
+};
+const lerFilaAntiga = () => {
+  if (!filaAntigaNaMemoria) {
+    const leitura = lojaSQLite.lerTodos(DB_NAME, STORES.ENTITY_QUEUE);
+    filaAntigaNaMemoria = leitura;
+    leitura.catch(() => {
+      if (filaAntigaNaMemoria === leitura) filaAntigaNaMemoria = null;
+    });
+  }
+  // Cada quem recebe a sua cópia (como o IndexedDB entregava): mexer nela não muda a memória.
+  return filaAntigaNaMemoria.then((itens) => itens.map((i) => (i && typeof i === 'object' ? { ...i } : i)));
+};
+/** Uma gravação no SQLite: descarta a memória da loja antes (quem ler no meio espera o banco) e depois. */
+const gravandoNoSQLite = async (/** @type {string} */ storeName, /** @type {() => Promise<any>} */ gravar) => {
+  esquecerFilaAntiga(storeName);
+  try {
+    return await gravar();
+  } finally {
+    esquecerFilaAntiga(storeName);
+  }
+};
+
 /** Cria as lojas que faltam (nunca apaga nada). @param {IDBDatabase} database */
 const criarLojas = (database) => {
   // Store para pesagens sincronizadas
@@ -183,7 +217,7 @@ export const initDB = () => {
 
 // Funções genéricas CRUD
 export const addItem = async (storeName, item) => {
-  if (await noSQLite(storeName)) return lojaSQLite.adicionar(DB_NAME, storeName, item);
+  if (await noSQLite(storeName)) return gravandoNoSQLite(storeName, () => lojaSQLite.adicionar(DB_NAME, storeName, item));
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -196,7 +230,7 @@ export const addItem = async (storeName, item) => {
 };
 
 export const putItem = async (storeName, item) => {
-  if (await noSQLite(storeName)) return lojaSQLite.gravar(DB_NAME, storeName, item);
+  if (await noSQLite(storeName)) return gravandoNoSQLite(storeName, () => lojaSQLite.gravar(DB_NAME, storeName, item));
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
@@ -222,7 +256,7 @@ export const getItem = async (storeName, key) => {
 };
 
 export const getAllItems = async (storeName) => {
-  if (await noSQLite(storeName)) return lojaSQLite.lerTodos(DB_NAME, storeName);
+  if (await noSQLite(storeName)) return storeName === STORES.ENTITY_QUEUE ? lerFilaAntiga() : lojaSQLite.lerTodos(DB_NAME, storeName);
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readonly');
@@ -250,7 +284,7 @@ export const getItemsByIndex = async (storeName, indexName, value) => {
 
 export const deleteItem = async (storeName, key) => {
   if (await noSQLite(storeName)) {
-    await lojaSQLite.apagar(DB_NAME, storeName, key);
+    await gravandoNoSQLite(storeName, () => lojaSQLite.apagar(DB_NAME, storeName, key));
     return;
   }
   const database = await initDB();
@@ -266,7 +300,7 @@ export const deleteItem = async (storeName, key) => {
 
 export const clearStore = async (storeName) => {
   if (await noSQLite(storeName)) {
-    await lojaSQLite.limpar(DB_NAME, storeName);
+    await gravandoNoSQLite(storeName, () => lojaSQLite.limpar(DB_NAME, storeName));
     return;
   }
   const database = await initDB();
@@ -281,7 +315,7 @@ export const clearStore = async (storeName) => {
 };
 
 export const bulkPut = async (storeName, items) => {
-  if (await noSQLite(storeName)) return lojaSQLite.gravarVarios(DB_NAME, storeName, items);
+  if (await noSQLite(storeName)) return gravandoNoSQLite(storeName, () => lojaSQLite.gravarVarios(DB_NAME, storeName, items));
   const database = await initDB();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');

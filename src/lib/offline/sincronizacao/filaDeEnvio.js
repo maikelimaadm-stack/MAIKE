@@ -229,13 +229,78 @@ export const criarFilaIndexedDB = () => {
 export const criarFilaSQLite = () => /** @type {PortaDaFila} */ (criarFilaNoSQLite());
 
 /**
+ * A fila do SQLite com as LEITURAS LEVES na memória do app.
+ *
+ * Por quê: o SQLite fica fora da tela (cada pedido atravessa a ponte nativa), e a fila é consultada o tempo todo — cada
+ * camada do mapa pergunta o que espera envio ao abrir. Com um pedido por consulta, o mapa esperava o banco e as
+ * camadas chegavam uma de cada vez. Aqui a fila leve (sem os bytes de foto e áudio) é lida UMA vez e fica na memória;
+ * quem só lê (`listarResumo`, `contar`, `listar`/`ler` com `semArquivos`) é atendido dali, na hora.
+ *
+ * O SQLite continua sendo o lugar da fila: toda gravação e remoção vai primeiro ao banco e só depois acerta a
+ * memória (com o item relido do banco, leve). Ler completo (com os bytes, para ENVIAR) vai sempre ao banco. No app
+ * há uma tela só escrevendo na fila (uma WebView), então a memória não fica para trás; no site (várias abas) a fila
+ * é a do IndexedDB, sem esta memória.
+ *
+ * @param {PortaDaFila} porta a fila no SQLite
+ * @returns {PortaDaFila}
+ */
+export const comLeiturasNaMemoria = (porta) => {
+  /** @type {Promise<Map<string, ItemDaFila>>|null} */
+  let carregando = null;
+  const memoria = () => {
+    if (!carregando) {
+      carregando = porta.listar({ semArquivos: true }).then(
+        (itens) => new Map(itens.map((i) => [String(i.id), i])),
+        (erro) => {
+          carregando = null;
+          throw erro;
+        },
+      );
+    }
+    return carregando;
+  };
+  const copia = (/** @type {any} */ v) => (v === undefined ? v : copiaComoNaFila(v));
+  const ordenados = async () =>
+    [...(await memoria()).values()].sort((a, b) => (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0));
+  /** Depois de mexer no banco: a memória fica com o que o banco tem agora para este item. */
+  const acertar = async (/** @type {string} */ id) => {
+    if (!carregando) return;
+    try {
+      const mapa = await carregando;
+      const atual = await porta.ler(id, { semArquivos: true });
+      if (atual) mapa.set(id, atual);
+      else mapa.delete(id);
+    } catch {
+      // não deu para acertar: a próxima leitura recarrega do banco
+      carregando = null;
+    }
+  };
+  return {
+    listar: async (opcoes = {}) => (opcoes.semArquivos ? (await ordenados()).filter(filtroDeListar(opcoes)).map(copia) : porta.listar(opcoes)),
+    listarResumo: async () => (await ordenados()).map((i) => comoResumo(copia(i))),
+    contar: contasEmMemoria(ordenados).contar,
+    idsComDataUrl: () => porta.idsComDataUrl(),
+    ler: async (id, opcoes = {}) => (opcoes.semArquivos ? copia((await memoria()).get(String(id))) : porta.ler(id, opcoes)),
+    gravar: async (item) => {
+      recusarResumo(item);
+      await porta.gravar(item);
+      await acertar(String(item.id));
+    },
+    remover: async (id) => {
+      await porta.remover(id);
+      await acertar(String(id));
+    },
+  };
+};
+
+/**
  * Porta do app que tem SQLite: espera a migração terminar e usa o SQLite; se
  * nesta abertura o SQLite não ficou pronto, usa o IndexedDB (nada se perde).
  *
  * @returns {PortaDaFila}
  */
 export const criarFilaDoAparelho = () => {
-  const sqlite = criarFilaSQLite();
+  const sqlite = comLeiturasNaMemoria(criarFilaSQLite());
   const idb = criarFilaIndexedDB();
   const porta = async () => ((await armazenamentoPronto()) === 'sqlite' ? sqlite : idb);
   return {
