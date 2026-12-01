@@ -49,7 +49,8 @@ export const OPCOES_TRANSACAO_MODELO_NOVO = Object.freeze({ timeout: 50_000, max
  *   diferencas: Array<Record<string, unknown>>,
  *   avisos: Array<Record<string, unknown>>,
  *   migracao_id?: string|null,
- *   conferencia?: Record<string, unknown>
+ *   conferencia?: Record<string, unknown>,
+ *   por_origem?: Array<{origem_id: string|null, rotulo: string|null, numero: string|null, nascimento: boolean, cabecas: number}>
  * }} RelatorioDaMigracao
  */
 
