@@ -30,6 +30,7 @@ import {
   zoomDoMapLibre,
 } from "@/lib/mapaNativo/mapaGoogleNativo.js";
 import { criarMapaGoogleWeb } from "@/lib/mapaNativo/mapaGoogleWeb.js";
+import { marcarTempoDeAbertura } from "@/lib/app/temposDeAbertura";
 import { criarCamadaDeImagens, projetarNaCamera } from "@/lib/mapaNativo/camadaDeImagens.js";
 import { criarMarcadoresNativos } from "@/lib/mapaNativo/marcadoresNativos.js";
 import { APK_CAMADA_NATIVA, camadaNativaDisponivel, criarCamadaNativa } from "@/lib/mapaNativo/camadaNativa.js";
@@ -497,6 +498,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
                 aoMudarCamera: (f) => {
                   ouvintesCamera.add(f);
                   const projetar = el ? projetarNaCamera(ultimaParada, el.clientWidth, el.clientHeight) : null;
+                  marcarTempoDeAbertura('parou');
                   if (projetar) f({ zoom: zoomDoMapLibre(ultimaParada.zoom), projetar, largura: el.clientWidth, altura: el.clientHeight, final: true });
                   return () => ouvintesCamera.delete(f);
                 },
@@ -542,6 +544,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
             /* armazenamento indisponível */
           }
         });
+        marcarTempoDeAbertura('mapa');
         if (!cancelado) setPronto(true);
       } catch (erro) {
         if (!cancelado) falhaRef.current?.(erro);
@@ -711,6 +714,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
         const velhos = desenhoIdsRef.current;
         const linhasIds = linhasNovas.length && typeof mapa.addPolylines === "function" ? await mapa.addPolylines(/** @type {any} */ (linhasNovas)) : [];
         const areasIds = areasNovas.length ? await mapa.addPolygons(/** @type {any} */ (areasNovas)) : [];
+        if (areasNovas.length) marcarTempoDeAbertura('desenho');
         desenhoIdsRef.current = { linhas: (linhasIds || []).map(String), areas: (areasIds || []).map(String) };
         if (velhos.linhas.length) await mapa.removePolylines(velhos.linhas);
         if (velhos.areas.length) await mapa.removePolygons(velhos.areas);

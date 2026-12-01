@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { itensDaSuplementacao, itensDasTarefas, itensDosLotes, itensDosPontos } from "@/lib/maplibre/itensDoMapaGeral.js";
 import { NIVEIS, colocacaoDoNome, montarNomes, nivelDosNomes } from "@/lib/mapaNativo/nomesGoogle.js";
 import { avisarFalhaNome, esperarFonteDosNomes, pedidoImagemNome } from "@/lib/maplibre/nomesNoMapa.js";
+import { marcarTempoDeAbertura } from "@/lib/app/temposDeAbertura";
 import { centroideArea, siglaDaArea } from "@/lib/maplibre/mapaGeralRender.js";
 import { MS_ESPERA_PARADO, MUITOS_PASTOS, estadoDoNome, hectaresDoPasto, nomeNoMapa, textoDaArea } from "@/lib/mapaNativo/regrasDosNomes.js";
 import { MARGEM_DA_SOMBRA_PX, chaveDaImagemDoNome, linhasDaImagem, pedidoDaImagemDoNome } from "@/lib/mapaNativo/imagemDoNome.js";
@@ -176,6 +177,7 @@ export default function useMarcadoresGoogle(mapa) {
         pedidos.push(pedidoDaImagemDoNome(nome, pr), pedidoDaImagemDoNome(sigla, pr));
         partes.push(`${p.id}:${estado}:${comLote ? 1 : 0}:${chaveDaImagemDoNome(nome)}:${chaveDaImagemDoNome(sigla)}`);
       }
+      if (pastos.size) marcarTempoDeAbertura(Number.isFinite(zoom) ? "nomes-pede" : "nomes-sem-camera");
       const assinatura = partes.join("|");
       if (assinatura === assinaturaAppRef.current) return Promise.resolve();
       assinaturaAppRef.current = assinatura;
@@ -379,6 +381,7 @@ export default function useMarcadoresGoogle(mapa) {
         if (!temMarcadores) return Promise.resolve();
         const seq = ++seqNomesRef.current;
         const montar = () => {
+          if (areas?.length) marcarTempoDeAbertura("letra");
           if (seq !== seqNomesRef.current) return Promise.resolve();
           const antes = nomesRef.current;
           nomesRef.current = !show ? new Map() : nomesFixos ? /** @type {any} */ (pastosDoApp(areas, extraTextFn, showHectares)) : montarNomes(areas, { extraTextFn, showHectares });
