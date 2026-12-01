@@ -1,4 +1,4 @@
-# ETAPA 4.3 — Ativação da FAZENDA KAIMAN I e remoção do cartão · branch claude/rebanho-remove-cartao-ativacao · PR #PR_NUM
+# ETAPA 4.3 — Ativação da FAZENDA KAIMAN I e remoção do cartão · branch claude/rebanho-remove-cartao-ativacao · PR #496
 
 Decisão: **D-PROD-407**. Antes: D-PROD-404 (simulação), D-PROD-406 (botão de ativar). Runbook: [`REBANHO-ETAPA3A-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3A-RUNBOOK-RELEASE.md).
 
