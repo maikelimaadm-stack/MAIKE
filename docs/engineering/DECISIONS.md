@@ -11720,4 +11720,23 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Rota morta `manejo-lote`:** removida (nenhuma tela a usava). `COMANDO_MANEJO` e `TIPO_OPERACAO_MANEJO` ficam, porque cancelam movimentos antigos.
 - **A cópia do proporcional no app não entra:** nenhuma tela reparte por origem, então seria arquivo morto.
 
-<!-- Próxima decisão: D-PROD-404 -->
+## D-PROD-404 — Rebanho por pasto × categoria: botão "Simular modelo novo" só para o administrador
+
+**Data:** 2026-12-01 · **Origem:** o proprietário, depois da etapa 4: "botão na tela apenas para admin de simulação" · **Migration:** nenhuma · **Relatório:** [`REBANHO-SIMULACAO-ADMIN-REPORT.md`](./REBANHO-SIMULACAO-ADMIN-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-404. O marcador passa a D-PROD-405.
+
+- **Antes:** a simulação da 3A (`POST /rebanho/modelo-novo/simulacao`, D-PROD-400) só podia ser chamada direto na API.
+- **Decisão:** um cartão "Simulação do modelo novo do rebanho" em **Configurações Gerais**, que só o administrador vê (a tela já é só de administrador, e o servidor também recusa quem não é: `exigirAdminTenant`, 403). Ele simula a fazenda selecionada e mostra:
+  - se pode ativar;
+  - os dias conferidos;
+  - o total da fazenda no último dia, hoje e simulado;
+  - as tabelas por pasto e por categoria (linha em vermelho quando difere);
+  - as cabeças **por origem** (de qual entrada vieram; nascimentos juntos);
+  - as diferenças e os avisos, contados por tipo, em português;
+  - o código da simulação (`assinatura`).
+- **Servidor:** a resposta da simulação ganha `por_origem[]` (`origem_id`, `rotulo`, `numero`, `nascimento`, `cabecas`), lido das partidas já migradas na transação da simulação, antes do ROLLBACK. Só leitura; nada fica gravado.
+- **A ativação NÃO tem botão.** Ela segue o runbook da 3A, parte 2, com o GO escrito do proprietário, a trava ligada e depois desligada. Fazenda já no modelo novo: o cartão avisa e não mostra o botão.
+- **Onde:** `src/components/configuracoes/SimulacaoModeloNovo.jsx`, `src/services/modeloNovoRebanhoService.js` (`resumirSimulacao`), as camadas de API (`simularModeloNovoRebanhoServidor`, `situacaoModeloNovoRebanhoServidor`), `src/pages/ConfiguracoesGerais.jsx`, `backend/src/modules/rebanhoLedger/rebanhoLedgerModeloNovo.js` (`cabecasPorOrigem`).
+
+<!-- Próxima decisão: D-PROD-405 -->

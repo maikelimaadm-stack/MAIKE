@@ -16,6 +16,8 @@ import {
   executarTransferenciaLedgerNativo,
   editarInformacaoPosicaoNativo,
   executarIdentificadorRebanhoNativo,
+  simularModeloNovoRebanhoNativo,
+  situacaoModeloNovoRebanhoNativo,
 } from './movimentacaoMapaNativePort.js';
 
 export const listMovimentacoesMapaNativas = (...args) => movimentacaoMapaPort.list(...args);
@@ -38,3 +40,5 @@ export const listarPosicoesRebanho = (empresaId) => listarPosicoesRebanhoNativo(
 export const executarTransferenciaLedger = (corpo) => executarTransferenciaLedgerNativo(corpo);
 export const editarInformacaoPosicao = (posicaoId, corpo) => editarInformacaoPosicaoNativo(posicaoId, corpo);
 export const executarIdentificadorRebanho = (corpo) => executarIdentificadorRebanhoNativo(corpo);
+export const simularModeloNovoRebanho = (corpo) => simularModeloNovoRebanhoNativo(corpo);
+export const situacaoModeloNovoRebanho = (empresaId) => situacaoModeloNovoRebanhoNativo(empresaId);
