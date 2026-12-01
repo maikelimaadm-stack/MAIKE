@@ -29,11 +29,8 @@ export const LOTES_IDENT_LAYER_ID = "mg-lotes-ident";
 export const OFFSET_LOTE_PX = /** @type {[number, number]} */ ([0, -26]);
 /** Com o nome embaixo: par ícone + nome centrado no ponto, alturas constantes (D-PROD-128). */
 export const OFFSET_LOTE_COM_NOME_PX = /** @type {[number, number]} */ ([0, -14]);
-/**
- * Centro do identificador em relação ao centro do ícone: canto de cima à direita, DENTRO do ícone (44 × 42). Com o
- * centro na borda (22, −22) a bolinha de 16 px saía 8 px para fora e cobria o lote do lado (D-PROD-402).
- */
-export const DESLOC_IDENT_PX = /** @type {[number, number]} */ ([14, -13]);
+/** Centro do identificador em relação ao centro do ícone: canto de cima à direita (padrão unificado). */
+export const DESLOC_IDENT_PX = /** @type {[number, number]} */ ([22, -22]);
 /** Bolinha do identificador: 16 px, borda branca de 2 px, sigla de 6,5 px. */
 export const DIAMETRO_IDENT_PX = 16;
 /** Folga em volta da bolinha para a sombra (0 1px 3px) caber na imagem. */
