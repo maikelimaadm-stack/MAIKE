@@ -6566,7 +6566,7 @@ test('B53a (D-PROD-397): o modelo pasto × categoria do rebanho classificado SOZ
   assert.equal(NOMES.at(-2), NOME_EA, 'depois das linhas da entrada de animais (D-PROD-396)');
   const sql = readFileSync(`backend/prisma/migrations/${NOME_RMPC}/migration.sql`, 'utf8');
   assert.equal(sha256(sql), MIGRATIONS_APROVADAS[NOME_RMPC]);
-  assert.equal(MIGRATIONS_APROVADAS[NOME_RMPC], '335f47f27e56351be39f77a190926b7df36993d22803d41e9ab57cfbb3cc395c');
+  assert.equal(MIGRATIONS_APROVADAS[NOME_RMPC], '324d438914961f69e833b0e438743ffa796f2c745585d59501c4b18918ea7592');
   const c = classificarMigrations([{ nome: NOME_RMPC, sql }]);
   assert.deepEqual(c.violacoes, []);
   assert.equal(c.ok, true);

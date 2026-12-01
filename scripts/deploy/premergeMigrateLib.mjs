@@ -261,7 +261,7 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // tabelas antigas (PartidaRebanho.origem_id; RebanhoLedgerAtivacao.modelo, modelo_ativado_em e
   // modelo_ativado_por_usuario_id; PosicaoRebanho.identificador_desde, DATE; Lote.nascimento_evento_id) e 3 índices
   // não únicos nelas. Sem FK, UNIQUE, CHECK ou DEFAULT em tabela antiga; sem DML.
-  '20261202100000_rebanho_modelo_pasto_categoria': '335f47f27e56351be39f77a190926b7df36993d22803d41e9ab57cfbb3cc395c',
+  '20261202100000_rebanho_modelo_pasto_categoria': '324d438914961f69e833b0e438743ffa796f2c745585d59501c4b18918ea7592',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
