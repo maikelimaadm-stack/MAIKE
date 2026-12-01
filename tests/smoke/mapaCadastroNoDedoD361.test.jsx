@@ -57,7 +57,6 @@ vi.mock('@/components/mapa/cadastro/TelaCadastroMapa', () => ({ default: () => <
 vi.mock('@/components/mapa/cadastro/AcoesEmLoteAreas', () => ({ default: () => null }));
 vi.mock('@/components/mapa/importacaoAreas/ImportarAreasDialog', () => ({ default: () => null }));
 vi.mock('@/components/mapa/SelecaoAreasMapa', () => ({ default: () => null }));
-vi.mock('@/components/mapa/ModalCadastroLotePontos', () => ({ default: () => null }));
 
 const AQUI = { latitude: -15.6, longitude: -56.1, accuracy: 4 };
 let qc;
@@ -166,19 +165,23 @@ describe('D-PROD-361 — editor no dedo', () => {
     expect(acertoEditor(m, { x: 0, y: 0 }, { camadas, toque: true })).toMatchObject({ role: 'vertex', index: 0 });
   });
 
+  // D-PROD-405: a raiz do desenho do cadastro passou de `mk-editor-mapa` para `mk-desenho-cadastro` — o mesmo nome
+  // era o do editor no Mapa Geral (D-PROD-385), cujo CSS (`pointer-events: none`, `position: absolute`) desligava o
+  // toque e o clique do desenho do cadastro depois que o editor do mapa abria uma vez.
   it('MC-07: botões do editor com alvo de 44px na tela de toque', () => {
     const css = readFileSync('src/styles/mk-cadastro-mapa.css', 'utf8');
     const bloco = css.slice(css.indexOf('@media (pointer: coarse)'));
-    expect(bloco).toMatch(/\.mk-editor-mapa \.mk-editor-fechar \{ width: 44px; height: 44px; \}/);
-    expect(bloco).toMatch(/\.mk-editor-mapa \.mk-editor-barra button \{ min-height: 44px; min-width: 44px; \}/);
+    expect(bloco).toMatch(/\.mk-desenho-cadastro \.mk-editor-fechar \{ width: 44px; height: 44px; \}/);
+    expect(bloco).toMatch(/\.mk-desenho-cadastro \.mk-editor-barra button \{ min-height: 44px; min-width: 44px; \}/);
     const editor = readFileSync('src/components/mapa/MapaDesenho.jsx', 'utf8');
-    expect(editor).toContain('mk-editor-mapa');
+    expect(editor).toContain('mk-desenho-cadastro');
+    expect(editor).not.toMatch(/\bmk-editor-mapa\b/);
     expect(editor.match(/mk-editor-barra[ "]/g)?.length).toBe(2);
     expect(editor).toContain('mk-editor-barra-baixo');
     expect(editor).toContain('mk-editor-rodape');
     // a barra de baixo ocupa até a tela inteira e quebra em linhas (presa em left:50% ela passava da tela)
-    expect(css).toMatch(/\.mk-editor-mapa \.mk-editor-rodape \{ width: max-content; max-width: calc\(100vw - 16px\); \}/);
-    expect(css).toMatch(/\.mk-editor-mapa \.mk-editor-barra-baixo \{ flex-wrap: wrap;/);
+    expect(css).toMatch(/\.mk-desenho-cadastro \.mk-editor-rodape \{ width: max-content; max-width: calc\(100vw - 16px\); \}/);
+    expect(css).toMatch(/\.mk-desenho-cadastro \.mk-editor-barra-baixo \{ flex-wrap: wrap;/);
     expect(editor).toContain('mk-editor-fechar');
   });
 });

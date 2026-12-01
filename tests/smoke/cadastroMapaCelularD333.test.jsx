@@ -58,7 +58,6 @@ vi.mock('@/components/mapa/cadastro/TelaCadastroMapa', () => ({ default: () => <
 vi.mock('@/components/mapa/cadastro/AcoesEmLoteAreas', () => ({ default: () => null }));
 vi.mock('@/components/mapa/importacaoAreas/ImportarAreasDialog', () => ({ default: () => null }));
 vi.mock('@/components/mapa/SelecaoAreasMapa', () => ({ default: () => null }));
-vi.mock('@/components/mapa/ModalCadastroLotePontos', () => ({ default: () => null }));
 
 const AQUI = { latitude: -15.6, longitude: -56.1, accuracy: 4 };
 let qc;

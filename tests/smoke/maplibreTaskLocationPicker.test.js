@@ -212,9 +212,10 @@ describe("maplibre/taskLocationPicker — sem Maps JS no picker", () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const geral = fs.readFileSync(path.join(process.cwd(), "src/pages/MapaGeral.jsx"), "utf8");
-    // M2-B2/M2-B3 migraram áreas e depósito; prova remanescente: lote de pontos + loader
+    // M2-B2/M2-B3 migraram áreas e depósito; D-PROD-405 tirou o lote de pontos com o mapa do Google do site (o lote
+    // é o do editor do Mapa Geral): o carregador segue no adaptador do mapa do Google do site
     const deposito = fs.readFileSync(
-      path.join(process.cwd(), "src/components/mapa/ModalCadastroLotePontos.jsx"),
+      path.join(process.cwd(), "src/lib/mapaNativo/mapaGoogleWeb.js"),
       "utf8"
     );
     const gmaps = fs.readFileSync(path.join(process.cwd(), "src/lib/googleMaps.js"), "utf8");

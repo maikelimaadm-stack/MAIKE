@@ -42,7 +42,10 @@ describe('ADM — menu administrativo pelo papel do servidor', () => {
     expect(layout).toMatch(/const isAdminUser = React\.useMemo\(\(\) => ehAdministrador\(user\)/);
     expect(layout).toMatch(/PAGINAS_SO_ADMINISTRADOR\.includes\(pageId\) \|\| isAdminUser/);
     expect(layout).toMatch(/if \(!podeVerPagina\(item\.id, moduleId\)\) return null;/);
-    expect(layout).toMatch(/if \(podeVerPagina\(currentMenuPage\.id, currentMenuPage\.moduleId\)\)/);
+    // D-PROD-405: a URL direta passa por podeVerEstaTela, que começa pela mesma regra (podeVerPagina) e só acrescenta o
+    // lote de pontos aberto pelo Cadastro do Mapa
+    expect(layout).toMatch(/if \(podeVerEstaTela\(currentMenuPage\)\)/);
+    expect(layout).toMatch(/const podeVerEstaTela = React\.useCallback\(\s*\(pagina\) => \{\s*if \(podeVerPagina\(pagina\.id, pagina\.moduleId\)\) return true;/);
     expect(layout).not.toMatch(/isAdminUser[^\n]*is_admin/);
   });
 

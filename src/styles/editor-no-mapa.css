@@ -290,3 +290,105 @@
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
+
+/* D-PROD-405 — pontos em lote. No celular a lista é a janela por cima do mapa (.mk-editor-janela); no computador,
+   um painel à esquerda, com o mapa à vista (o clique no mapa continua marcando pontos). */
+.mk-editor-lote { display: flex; flex-direction: column; background: #fff; }
+.mk-editor-lote--lado {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  bottom: 16px;
+  width: 380px;
+  max-width: calc(100% - 32px);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(15, 23, 42, 0.3);
+  pointer-events: auto;
+}
+.mk-editor-lote--lado .mk-editor-janela__cab { padding-top: 6px; }
+/* com o painel à esquerda, a dica e a barra de baixo ficam no meio do mapa que sobra à direita dele */
+.mk-editor-mapa--lote-lado .mk-editor-mapa__dica { padding-left: calc(412px + 8px); padding-right: calc(20px + var(--mk-mapa-botao, 52px)); }
+@media (min-width: 900px) {
+  .mk-editor-mapa--lote-lado .mk-editor-mapa__rodape:not(.mk-editor-mapa__rodape--aviso) { left: calc(50% + 206px); width: min(420px, calc(100% - 460px)); }
+}
+.mk-editor-lote__vazio { margin: 4px 2px 12px; font-size: 13.5px; color: #475569; line-height: 1.4; }
+.mk-editor-lote__comum { margin: 0 0 12px; padding: 10px; border: 1px solid #e2e5ea; border-radius: 12px; display: grid; gap: 8px; }
+.mk-editor-lote__comum legend { padding: 0 4px; font-size: 12px; font-weight: 700; color: #334155; }
+.mk-editor-lote__comum .mk-editor-janela__outra { margin-top: 0; height: 36px !important; min-height: 36px !important; font-size: 13.5px; }
+.mk-editor-lote__dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mk-editor-lote__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mk-editor-lote__item { display: flex; align-items: stretch; gap: 4px; border: 1px solid #e2e5ea; border-radius: 10px; background: #fff; }
+.mk-editor-lote__item.is-pronto { border-left: 4px solid #16a34a; }
+.mk-editor-lote__item.is-pendente { border-left: 4px solid #f59e0b; }
+.mk-editor-lote__abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; background: none; text-align: left; cursor: pointer; color: #1e293b; }
+.mk-editor-lote__abrir:hover { background: #f8fafc; }
+.mk-editor-lote__num { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 999px; background: #f1f5f9; font-size: 12px; }
+.mk-editor-lote__texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mk-editor-lote__nome { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-editor-lote__texto small { font-size: 12px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-editor-lote__texto small.is-erro { color: #b91c1c; white-space: normal; }
+.mk-editor-lote__tirar { flex: none; width: 40px; border: 0; border-left: 1px solid #eef0f3; background: none; color: #dc2626; cursor: pointer; display: grid; place-items: center; }
+.mk-editor-lote__tirar:disabled, .mk-editor-lote__abrir:disabled { opacity: 0.5; cursor: default; }
+.mk-editor-lote__acoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* no painel de 380 px os campos vão dois por linha (como na janela dos dados) */
+@media (min-width: 768px) {
+  .mk-editor-lote .cadastro-b1 .mg-b1-form-grid:not(#mk-padrao):not(#mk-b):not(#mk-c),
+  .mk-editor-lote .mg-b1-form-grid:not(#mk-padrao):not(#mk-b):not(#mk-c) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* D-PROD-405 — no computador (mouse, tela de 900 px ou mais) o editor usa o desenho de computador do sistema, sem
+   mudar o celular: o ✕ do cabeçalho diz o que faz; as escolhas e as ações de um item abrem num menu pequeno (linhas
+   com ícone e nome) acima do "+", sem escurecer o mapa; os botões da barra têm a altura dos botões de computador. */
+.mk-editor-mapa__voltar-rotulo { display: none; }
+@media (min-width: 900px) {
+  /* o botão redondo do sistema tem largura e altura fixas (!important): aqui vira a pílula "✕ Fechar editor" */
+  .mk-editor-mapa--computador .mk-editor-mapa__cab .mk-mhdr__round:first-child:not(#mk-a):not(#mk-b) {
+    width: auto !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 12px 0 9px;
+    gap: 6px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .mk-editor-mapa--computador .mk-editor-mapa__voltar-rotulo { display: inline; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  .mk-editor-mapa--computador .mk-editor-mapa__cab .mk-mhdr__round-gap { width: 120px; }
+  /* o "+" e as folhas: menu do computador, sem escurecer o mapa (um clique fora fecha) */
+  .mk-editor-mapa--computador .mk-editor-mapa__fundo,
+  .mk-editor-mapa--computador .mk-editor-mapa__fundo--leve { background: transparent; }
+  .mk-editor-mapa--computador .mk-editor-mapa__opcao span { padding: 7px 10px; font-size: 13.5px; }
+  .mk-editor-mapa--computador .mk-editor-mapa__folha {
+    left: auto;
+    right: 16px;
+    bottom: 88px;
+    width: 280px;
+    padding: 6px;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+  }
+  .mk-editor-mapa--computador .mk-editor-mapa__folha-cab { grid-template-columns: minmax(0, 1fr) 32px; margin: 2px 2px 4px 8px; }
+  .mk-editor-mapa--computador .mk-editor-mapa__folha-cab b { order: 1; font-size: 14px; text-align: left; }
+  .mk-editor-mapa--computador .mk-editor-mapa__folha-cab button { order: 2; width: 32px !important; height: 32px !important; min-height: 32px !important; }
+  .mk-editor-mapa--computador .mk-editor-mapa__folha-cab span { display: none; }
+  .mk-editor-mapa--computador .mk-editor-mapa__blocos { grid-auto-flow: row; grid-auto-columns: auto; gap: 2px; }
+  .mk-editor-mapa--computador .mk-editor-mapa__bloco {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 13.5px;
+    text-align: left;
+  }
+  .mk-editor-mapa--computador .mk-editor-mapa__bloco:hover { background: #f1f5f9; }
+  .mk-editor-mapa--computador .mk-editor-mapa__bloco.is-perigo:hover { background: #fef2f2; }
+  .mk-editor-mapa--computador .mk-editor-mapa__bloco svg { width: 18px; height: 18px; }
+  .mk-editor-mapa--computador .mk-editor-mapa__bt { height: 36px !important; min-height: 36px !important; font-size: 13.5px; }
+  .mk-editor-mapa--computador .mk-editor-mapa__rodape--aviso { min-height: 36px; font-size: 13.5px; }
+}

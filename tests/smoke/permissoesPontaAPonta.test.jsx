@@ -151,6 +151,33 @@ describe('PERM-F1 — regras puras fail-closed (iguais às do servidor)', () => 
   });
 });
 
+describe('PERM-D405 — o lote de pontos do Cadastro do Mapa abre no Mapa Geral sem pedir a tela Mapa Geral', () => {
+  const soCadastro = (acoes) => ({
+    id: 'p-cad', user_email: 'vaqueiro', is_admin: false, modulos_permitidos: ['mapa'],
+    permissoes_telas: [tela('mapa', 'pec-mapa-geral'), tela('mapa', 'pec-mapa-cadastro', { visualizar: true, ...acoes })],
+    mobile_menu_ids: [],
+  });
+  const espera = () => act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+
+  it('com "novo" no Cadastro do Mapa: o endereço do lote monta o Mapa Geral', async () => {
+    sessao.permissoes = [soCadastro({ novo: true })];
+    await renderShell('/mapageral?editor=pontos-lote', 'MapaGeral');
+    expect(await screen.findByTestId('pagina-mapa')).toBeTruthy();
+  });
+
+  it('o Mapa Geral sem o pedido do lote continua bloqueado; sem "novo", o lote também', async () => {
+    sessao.permissoes = [soCadastro({ novo: true })];
+    await renderShell('/mapageral', 'MapaGeral');
+    await espera();
+    expect(screen.queryByTestId('pagina-mapa')).toBeNull();
+    cleanup();
+    sessao.permissoes = [soCadastro({})];
+    await renderShell('/mapageral?editor=pontos-lote', 'MapaGeral');
+    await espera();
+    expect(screen.queryByTestId('pagina-mapa')).toBeNull();
+  });
+});
+
 describe('PERM-F2 — menu e URL colada no shell', () => {
   it('operador sem registro: nenhuma tela, aviso compreensível, sem conteúdo da página', async () => {
     await renderShell('/mapageral', 'MapaGeral');

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { temMouse } from "@/lib/mapaNativo/editorNoMapa.js";
 import { listarAreasAtivas, listarPontosAtivos, listarLinhasAtivas, listarIconesAtivos } from "@/services/mapaService";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -98,6 +99,8 @@ const emptyFc = () => /** @type {GeoJSON.FeatureCollection} */ ({ type: "Feature
  * `soMedir` (D-PROD-364): a régua — desenha e mede (distância ou área), sem formulário e sem gravar nada.
  */
 export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando, onSalvar, onCancelar, soMedir = false, onTrocarMedida }) {
+  /** D-PROD-405: computador com mouse (as dicas dizem "Clique"; no celular, "Toque") */
+  const [comMouse] = useState(() => temMouse());
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(null);
   const [mapEpoch, setMapEpoch] = useState(0);
@@ -1415,7 +1418,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
     `h-11 min-w-[44px] px-2 text-xs font-semibold rounded-md border shadow-sm ${ativo ? "bg-slate-900 text-white border-slate-900 hover:bg-slate-800" : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"}`;
 
   return (
-    <div className="fixed inset-0 z-50 bg-white mk-editor-mapa">
+    <div className="fixed inset-0 z-50 bg-white mk-desenho-cadastro">
       <div className="w-full h-full relative">
         <div
           ref={mapRef}
@@ -1661,12 +1664,13 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
               )}
               {tipoDesenho === "ponto" && !itemEditando && (
                 <div className="bg-black/70 text-white px-4 py-2 rounded-lg text-xs font-semibold">
-                  {miraAtiva ? "Mova o mapa até a mira e toque em Marcar aqui" : currentMarker ? "Arraste o ponto para ajustar e toque em Continuar" : "Toque no mapa para marcar — ou use a sua localização"}
+                  {/* D-PROD-405: no computador, "Clique" (o "Toque" é do celular) */}
+                  {miraAtiva ? "Mova o mapa até a mira e toque em Marcar aqui" : currentMarker ? `Arraste o ponto para ajustar e ${comMouse ? "clique" : "toque"} em Continuar` : `${comMouse ? "Clique" : "Toque"} no mapa para marcar — ou use a sua localização`}
                 </div>
               )}
               {(tipoDesenho === "area" || tipoDesenho === "linha") && currentPoints.length === 0 && !itemEditando && (
                 <div className="bg-black/70 text-white px-4 py-2 rounded-lg text-xs font-semibold">
-                  {miraAtiva ? "Mova o mapa até a mira e toque em Marcar" : tipoDesenho === "area" ? "Toque para desenhar a área" : "Toque para desenhar a linha"}
+                  {miraAtiva ? "Mova o mapa até a mira e toque em Marcar" : `${comMouse ? "Clique" : "Toque"} para desenhar ${tipoDesenho === "area" ? "a área" : "a linha"}`}
                 </div>
               )}
               {desenhaAreaOuLinha && currentPoints.length > 0 && (

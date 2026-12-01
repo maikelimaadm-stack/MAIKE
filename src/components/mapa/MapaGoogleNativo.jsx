@@ -699,7 +699,9 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
     const ehArea = d?.tipo === "area";
     const fechado = ehArea && pontos.length >= 3;
     // o mesmo desenho do cadastro: linha de 2,2 px, preenchimento leve, pontos brancos de borda laranja
-    const linhasNovas = pontos.length >= 2
+    // D-PROD-405: os pontos do lote (`tipo: "pontos"`) são soltos: só os marcadores, sem a linha que os liga
+    const soltos = d?.tipo === "pontos";
+    const linhasNovas = pontos.length >= 2 && !soltos
       ? [{ path: fechado ? [...pontos, pontos[0]] : pontos, strokeColor: COR_DESENHO, strokeOpacity: 1, strokeWeight: EDITOR_VISUAL.linha * escala, clickable: false, zIndex: 50, tag: "desenho" }]
       : [];
     const areasNovas = fechado

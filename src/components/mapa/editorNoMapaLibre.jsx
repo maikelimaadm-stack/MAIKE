@@ -152,7 +152,7 @@ export function DesenhoNaTela({ mapa, desenho, aoTocar }) {
   return (
     <svg className="mk-editor-mapa__desenho" width={camera.largura} height={camera.altura} data-testid="editor-desenho-na-tela">
       {fechado && <polygon points={caminho} fill={COR_DESENHO} fillOpacity={OPACIDADE_FILL_DESENHO} stroke={COR_DESENHO} strokeWidth={v.linha} />}
-      {!fechado && px.length >= 2 && <polyline points={caminho} fill="none" stroke={COR_DESENHO} strokeWidth={v.linha} />}
+      {!fechado && px.length >= 2 && desenho.tipo !== "pontos" && <polyline points={caminho} fill="none" stroke={COR_DESENHO} strokeWidth={v.linha} />}
       {meios.map((m) => {
         const q = camera.projetar(m.lat, m.lng);
         if (!q) return null;

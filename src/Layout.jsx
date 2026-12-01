@@ -55,6 +55,7 @@ import AssistenteFlutuante from "@/components/assistente/AssistenteFlutuante";
 import { assistenteLigado } from "@/components/assistente/assistenteLigado";
 import { DEFAULT_MENU, PAGINAS_SO_ADMINISTRADOR, flattenMenuPages, findMenuItemByUrl, getAllPages } from "@/lib/menuConfig";
 import { ACTION_LABELS, canAccessModule, canAccessPage, canPerformAction, detectPermissionAction, normalizePermissionRecord } from "@/lib/permissions";
+import { PEDIDO_DO_LOTE } from "@/domain/mapa/cadastroPontosEmLote";
 import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
 import { avisoDeSairComPendencias, pendentesAoSair } from "@/services/sairComPendencias";
@@ -322,6 +323,22 @@ function LayoutShell({ children, currentPageName }) {
     [isAdminUser, normalizedPermissions]
   );
 
+  /**
+   * D-PROD-405: o "Cadastrar em lote" do Cadastro do Mapa abre o lote no editor do Mapa Geral
+   * (`MapaGeral?editor=pontos-lote`). Quem pode cadastrar no Cadastro do Mapa (`novo`) abre esse lote mesmo sem a tela
+   * Mapa Geral — como antes, quando o lote era uma janela dentro do cadastro. O que o mapa mostra continua pelas
+   * permissões do Mapa Geral, e o servidor confere cada gravação.
+   */
+  const podeVerEstaTela = React.useCallback(
+    (pagina) => {
+      if (podeVerPagina(pagina.id, pagina.moduleId)) return true;
+      const pedeLote = new URLSearchParams(location.search).get(PEDIDO_DO_LOTE.chave) === PEDIDO_DO_LOTE.valor;
+      return pagina.id === "pec-mapa-geral" && pedeLote && podeVerPagina("pec-mapa-cadastro", pagina.moduleId)
+        && (isAdminUser || canPerformAction(normalizedPermissions, "pec-mapa-cadastro", pagina.moduleId, "novo"));
+    },
+    [podeVerPagina, location.search, isAdminUser, normalizedPermissions]
+  );
+
   const openPermissionDialog = (title, description, redirectTo = null) => {
     permissionRedirectRef.current = redirectTo;
     setPermissionDialog({ open: true, title, description });
@@ -372,7 +389,7 @@ function LayoutShell({ children, currentPageName }) {
   useEffect(() => {
     if (!currentMenuPage || !permissoesCarregadas) return;
     const gateKey = `${location.pathname}:${currentMenuPage.id}`;
-    if (podeVerPagina(currentMenuPage.id, currentMenuPage.moduleId)) {
+    if (podeVerEstaTela(currentMenuPage)) {
       permissionGateRef.current = null;
       setPermissionDialog((prev) => (prev.open ? { ...prev, open: false } : prev));
       return;
@@ -387,11 +404,11 @@ function LayoutShell({ children, currentPageName }) {
       "Você não tem permissão para visualizar esta tela.",
       createPageUrl(firstAllowedPage?.url || PRIMARY_PAGE)
     );
-  }, [currentMenuPage, normalizedPermissions, podeVerPagina, firstAllowedPage, permissoesCarregadas, location.pathname]);
+  }, [currentMenuPage, normalizedPermissions, podeVerEstaTela, firstAllowedPage, permissoesCarregadas, location.pathname]);
 
   // URL colada / refresh: a tela do menu só monta depois de a permissão ser lida
   // e se ela estiver liberada (o servidor responde 403 de qualquer forma).
-  const paginaLiberada = !currentMenuPage || (permissoesCarregadas && podeVerPagina(currentMenuPage.id, currentMenuPage.moduleId));
+  const paginaLiberada = !currentMenuPage || (permissoesCarregadas && podeVerEstaTela(currentMenuPage));
 
   useEffect(() => {
     if (!currentMenuPage || currentMenuPage.id === 'pec-mapa-geral') return;
