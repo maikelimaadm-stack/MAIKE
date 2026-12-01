@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { normalizarPrioridadeTarefa } from '@/lib/tarefas/prioridade';
 import { indicadorTarefa, aplicarIndicadorTarefa } from '@/lib/tarefas/marcador';
 import { resolverIconeTarefa } from '@/lib/maplibre/mapaGeralRender';
-import { urlIconeTarefa } from '@/assets/icones/tarefas';
+import { svgIconeTarefa, urlIconeTarefa } from '@/assets/icones/tarefas';
 
 const HOJE = '2026-11-26';
 describe('Marcadores de tarefas: prioridade independente do prazo/status', () => {
@@ -18,6 +18,22 @@ describe('Marcadores de tarefas: prioridade independente do prazo/status', () =>
     expect(new Set(urls).size).toBe(4);
     urls.forEach((url) => expect(url.startsWith('data:image/svg+xml;')).toBe(true));
     expect(resolverIconeTarefa({ prioridade: 'Média' }, [{ tipo_entidade: 'Prioridade Tarefa', categoria: 'NORMAL', icone_url: '/minha-media.svg' }]).iconUrl).toBe('/minha-media.svg');
+  });
+  it('gera símbolo interno em 4 setores por prioridade preservando a moldura cinza', () => {
+    const casos = [
+      ['Baixa', '#94a3b8', 1, 3],
+      ['Média', '#3b82f6', 2, 2],
+      ['Alta', '#f59e0b', 3, 1],
+      ['Urgente', '#ef4444', 4, 0],
+    ];
+    for (const [prioridade, cor, preenchidos, brancos] of casos) {
+      const svg = svgIconeTarefa(prioridade);
+      expect(svg).toContain('stroke="#d8dee6"');
+      expect(svg).toContain('fill="#d8dee6"');
+      const figura = svg.match(/<svg data-figura-ponto=""[\s\S]*?<\/svg>/)?.[0] || '';
+      expect(figura.match(new RegExp(`fill="${cor}"`, 'g')) || []).toHaveLength(preenchidos);
+      expect(figura.match(/fill="#ffffff"/g) || []).toHaveLength(brancos);
+    }
   });
   it('conta dias civis e considera atraso somente depois do dia previsto', () => {
     expect(indicadorTarefa({ status: 'Pendente', data_prevista: '2026-11-29' }, HOJE)).toMatchObject({ texto: '3d', cor: '#64748b' });

@@ -29,6 +29,7 @@ import {
   porImagemNoMapa,
 } from "./lotesNoMapa.js";
 import { iconeSemAchatar } from "./iconeSemAchatar.js";
+import { COR_BORDA_REDONDO } from "../../assets/icones/pontos/redondo.js";
 
 export const SUPL_SOURCE_ID = "mg-supl";
 export const SUPL_LAYER_ID = "mg-supl";
@@ -46,25 +47,24 @@ export const ORDEM_CLICAVEIS = Object.freeze([TAREFAS_LAYER_ID, LOTES_LAYER_ID, 
 /** As camadas deste arquivo (sem os lotes). */
 export const CAMADAS_PONTOS = Object.freeze([TAREFAS_LAYER_ID, PONTOS_LAYER_ID, SUPL_LAYER_ID]);
 
-/** Lado maior da figura (px): cocho e depósito 36, outras categorias de suplementação 40, ponto 40, tarefa 40. */
-export const TAMANHO_SUPL_PX = 36;
-export const TAMANHO_PONTO_PX = 40;
-export const TAMANHO_TAREFA_PX = 40;
+/** Lado maior da figura (px): cocho, depósito e tarefa 42, ponto 44. */
+export const TAMANHO_SUPL_PX = 42;
+export const TAMANHO_PONTO_PX = 44;
+export const TAMANHO_TAREFA_PX = 42;
 /** Sem figura (ou figura que não carregou): círculo da cor, raio 20, borda branca de 3 px e sombra `0 1px 3px`. */
 export const RAIO_CIRCULO_PX = 20;
 const BORDA_CIRCULO_PX = 3;
 /** Folga em volta do que tem sombra (o círculo, o selo e o farol), para a sombra caber na imagem. */
 const FOLGA_SOMBRA_PX = 4;
 
-/** Selo do cocho/depósito (D-PROD-178): centro 13 px à direita e 14 px acima do centro do ícone; 16 px, borda 2 px. */
-export const SELO_SUPL = Object.freeze({ dx: 13, dy: -14, diametro: 16, borda: 2, fontePx: 10 });
-/** Farol da leitura de cocho (D-PROD-205): centro 13 px à direita e 12 px abaixo do centro do ícone; 12 px, borda 2 px. */
-export const FAROL_SUPL = Object.freeze({ dx: 13, dy: 12, diametro: 12, borda: 2 });
+/** Selo do cocho/depósito: canto de cima à direita, centrado na linha da borda (16 px, borda 2 px). */
+export const SELO_SUPL = Object.freeze({ dx: 15, dy: -15, diametro: 16, borda: 2, fontePx: 9.5 });
+/** Farol da leitura de cocho: canto de baixo à direita, centrado na linha da borda (12 px, borda 2 px). */
+export const FAROL_SUPL = Object.freeze({ dx: 14, dy: 11, diametro: 12, borda: 2 });
 /**
- * Indicador da tarefa (`aplicarIndicadorTarefa`): pílula de 22 px de altura e no mínimo 22 de largura, 7 px para fora
- * da direita do ícone e 4 px acima do pé dele; borda branca de 2 px, texto branco 10 px negrito (Arial).
+ * Indicador da tarefa: mesmo padrão dos selos (16 px de altura, borda branca 2 px, canto superior direito na borda).
  */
-export const INDICADOR_TAREFA = Object.freeze({ direita: -7, baixo: 4, larguraMin: 22, altura: 22, folga: 2, borda: 2, fonte: "700 10px Arial, sans-serif" });
+export const INDICADOR_TAREFA = Object.freeze({ direita: -3.5, topo: 2, larguraMin: 16, altura: 16, folga: 2, borda: 2, fonte: "700 9px Inter, Arial, sans-serif" });
 
 /**
  * Cores do selo do cocho/depósito (D-PROD-178): "?" cinza (nível neutro) e "!" âmbar (depósito acima do limite).
@@ -226,7 +226,7 @@ export async function desenharImagemPonto(d, figura) {
   const larguraInd = d.indicador ? larguraIndicador(contextoDeDesenho(1, 1), d.indicador.texto) : 0;
   if (d.indicador) {
     hx = Math.max(hx, corpo.width / 2 - I.direita, larguraInd - corpo.width / 2 + I.direita);
-    hy = Math.max(hy, Math.abs(corpo.height / 2 - I.baixo - I.altura), corpo.height / 2 - I.baixo);
+    hy = Math.max(hy, corpo.height / 2 + I.topo + FOLGA_SOMBRA_PX, I.altura - corpo.height / 2 - I.topo + FOLGA_SOMBRA_PX);
   }
   const W = 2 * Math.ceil(hx);
   const H = 2 * Math.ceil(hy);
@@ -241,9 +241,9 @@ export async function desenharImagemPonto(d, figura) {
   if (fig) {
     ctx.drawImage(fig, cx - corpo.width / 2, cy - corpo.height / 2, corpo.width, corpo.height);
   } else {
-    // o fallback do marcador antigo: círculo da cor, borda branca de 3 px por dentro, sombra 0 1px 3px rgba(0,0,0,.35)
+    // o fallback do marcador: círculo da cor, borda cinza claro por dentro, sombra 0 1px 3px rgba(0,0,0,.35)
     sombra(ctx, 1, 3, "rgba(0,0,0,.35)", pr);
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = COR_BORDA_REDONDO;
     circulo(ctx, cx, cy, RAIO_CIRCULO_PX);
     ctx.fill();
     semSombra(ctx);
@@ -265,12 +265,13 @@ export async function desenharImagemPonto(d, figura) {
   if (d.farol) bolinha(ctx, cx + FAROL_SUPL.dx, cy + FAROL_SUPL.dy, FAROL_SUPL.diametro, FAROL_SUPL.borda, d.farol.hex, pr);
   if (d.indicador) {
     const direita = cx + corpo.width / 2 - I.direita;
-    const baixo = cy + corpo.height / 2 - I.baixo;
     const x = direita - larguraInd;
-    const y = baixo - I.altura;
+    const y = cy - corpo.height / 2 - I.topo;
+    sombra(ctx, 1, 2, "rgba(0,0,0,.35)", pr);
     ctx.fillStyle = "#ffffff";
     pilula(ctx, x, y, larguraInd, I.altura);
     ctx.fill();
+    semSombra(ctx);
     ctx.fillStyle = d.indicador.cor;
     pilula(ctx, x + I.borda, y + I.borda, larguraInd - 2 * I.borda, I.altura - 2 * I.borda);
     ctx.fill();

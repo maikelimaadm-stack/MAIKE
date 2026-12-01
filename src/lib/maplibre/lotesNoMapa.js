@@ -29,10 +29,10 @@ export const LOTES_IDENT_LAYER_ID = "mg-lotes-ident";
 export const OFFSET_LOTE_PX = /** @type {[number, number]} */ ([0, -26]);
 /** Com o nome embaixo: par ícone + nome centrado no ponto, alturas constantes (D-PROD-128). */
 export const OFFSET_LOTE_COM_NOME_PX = /** @type {[number, number]} */ ([0, -14]);
-/** Centro do identificador em relação ao centro do ícone: canto de cima à direita (D-PROD-125). */
-export const DESLOC_IDENT_PX = /** @type {[number, number]} */ ([22, -24]);
-/** Bolinha do identificador: 13 px, borda branca de 1 px, sigla de 6 px. */
-export const DIAMETRO_IDENT_PX = 13;
+/** Centro do identificador em relação ao centro do ícone: canto de cima à direita (padrão unificado). */
+export const DESLOC_IDENT_PX = /** @type {[number, number]} */ ([22, -22]);
+/** Bolinha do identificador: 16 px, borda branca de 2 px, sigla de 6,5 px. */
+export const DIAMETRO_IDENT_PX = 16;
 /** Folga em volta da bolinha para a sombra (0 1px 3px) caber na imagem. */
 const FOLGA_IDENT_PX = 4;
 /** Alerta: o identificador alterna entre opaco e esta opacidade a cada PISCAR_MS. */
@@ -482,16 +482,16 @@ export async function desenharImagemIdent({ ident, pixelRatio }) {
   }
   const sigla = siglaCurta(ident);
   if (sigla) {
-    ctx.font = `700 6px ${FONTE_FAMILIA}`;
+    ctx.font = `700 6.5px "DM Sans", ${FONTE_FAMILIA}`;
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
     ctx.fillText(sigla, c, baseDoTexto(ctx, sigla, c));
   }
   ctx.restore();
-  // borda branca de 1 px por dentro da bolinha (box-sizing: border-box)
+  // borda branca de 2 px por dentro da bolinha (box-sizing: border-box)
   ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 1;
-  circulo(r - 0.5);
+  ctx.lineWidth = 2;
+  circulo(r - 1);
   ctx.stroke();
   const imagem = lerPixels(ctx, px, px);
   return imagem ? { imagem, pixelRatio, w: lado, h: lado } : null;
