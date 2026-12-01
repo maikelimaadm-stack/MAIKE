@@ -1,4 +1,4 @@
-# ETAPA 3A — Modelo pasto × categoria com a origem por trás · branch claude/rebanho-etapa3a-modelo-pasto-categoria · PR #PR_NUMERO
+# ETAPA 3A — Modelo pasto × categoria com a origem por trás · branch claude/rebanho-etapa3a-modelo-pasto-categoria · PR #488
 
 Decisão: **D-PROD-400**. Desenho: [`REBANHO-ETAPA3A-DESENHO.md`](./REBANHO-ETAPA3A-DESENHO.md). Runbook: [`REBANHO-ETAPA3A-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3A-RUNBOOK-RELEASE.md).
 
