@@ -1,6 +1,6 @@
 # MAIKE — Rebanho por pasto × categoria, etapa 3A: runbook (migration EXPAND e ativação por fazenda) (D-PROD-400)
 
-> **Migration APLICADA EM PRODUÇÃO em 2026-12-01 (caminho B).** `SCHEMA_APPLIED_PROD: SIM`. Ativação das fazendas (empresas RANCHO e FAZENDA KAIMAN I): **depois da etapa 4**, uma por vez.
+> **Migration APLICADA EM PRODUÇÃO em 2026-12-01 (caminho B).** `SCHEMA_APPLIED_PROD: SIM`. Ativação da fazenda (empresa FAZENDA KAIMAN I; a empresa RANCHO, vazia, foi excluída a pedido do proprietário em 2026-12-01): **depois da etapa 4**.
 >
 > Cada passo exige o GO escrito do proprietário e para no primeiro desvio com **`RELEASE_BLOCKED`**.
 
