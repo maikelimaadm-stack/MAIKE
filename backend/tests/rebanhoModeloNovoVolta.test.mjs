@@ -415,7 +415,6 @@ describe('POST /rebanho/modelo-novo/volta', () => {
     assert.deepEqual(await estado(c), antes);
   });
 
-  // O líder habilita depois da integração (WP-B comandos + WP-C migração): ativação real → comandos do modelo novo →
-  // volta → nova ativação, conferindo os totais por dia e o estado antigo a cada passo.
-  test.todo('ida e volta completa: ativação → comandos do modelo novo → volta → reativação');
+  // A ida e volta completa (ativação real → comandos do modelo novo → volta → reativação) está em
+  // `rebanhoModeloNovoIdaEVolta.test.mjs`.
 });
