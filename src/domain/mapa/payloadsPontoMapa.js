@@ -1,7 +1,7 @@
 /**
  * Corpos de gravação do bebedouro e do cocho/depósito criados a partir de um
  * ponto do mapa. Um só lugar para o formulário individual (`FormularioPonto`)
- * e o cadastro em lote (`ModalCadastroLotePontos`): antes o lote não criava o
+ * e o cadastro em lote (D-PROD-405: `pontosEmLoteService`): antes o lote não criava o
  * bebedouro e montava o cocho com regras próprias.
  *
  * `numero_ponto` do cocho/depósito NÃO é montado aqui: o servidor reserva o

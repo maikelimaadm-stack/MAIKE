@@ -1,19 +1,15 @@
 import "@/styles/mapa-cadastro-formularios.css";
-/* global google */
 import { versaoVista } from "@/lib/offline/versaoVista";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  listarIconesPorTipoEntidade,
   listarTodosPontosSuplementacao,
   listarPontosAtivos,
   listarTodosBebedouros,
-  criarPonto,
   atualizarPonto,
   criarPontoSuplementacao,
   atualizarPontoSuplementacao,
   verificarRemocaoSuplementacao,
   removerPontoSuplementacao,
-  desfazerCriacaoDePonto,
 } from "@/services/mapaService";
 import {
   listarTodosProdutos,
@@ -53,6 +49,9 @@ import {
   tipoEhBebedouro,
 } from "@/domain/mapa/ligacaoPontoReferencia";
 import { montarPayloadBebedouro, montarPayloadSuplementacao } from "@/domain/mapa/payloadsPontoMapa";
+import { areaQueContem, conferirPonto, dadosDoPonto, pontoVazio, CHAVES_DOS_PONTOS_GRAVADOS } from "@/domain/mapa/cadastroPontosEmLote";
+import { gravarPontoNovo } from "@/services/pontosEmLoteService";
+import { useTiposDePonto } from "./useTiposDePonto";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
 import { DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 
@@ -101,32 +100,7 @@ function ProdutoSuplementacaoSelect({ value, onChange }) {
 
 }
 
-const createEmptyForm = () => ({
-  nome: "",
-  sigla: "",
-  tipo: "",
-  configuracao_icone_id: "",
-  observacoes: "",
-  produto_padrao: "",
-  capacidade_cocho_kg: "",
-  setor_id: "",
-  area_vinculada_id: "",
-  area_vinculada_ids: [],
-  deposito_origem_id: "",
-  metragem_cocho_m: "",
-  cobertura_cocho: "",
-  consumo_ideal_por_cabeca_kg: "",
-  limite_minimo_consumo: "",
-  limite_maximo_consumo: "",
-  dias_alerta_reposicao: "3",
-  estoque_minimo_kg: "",
-  alerta_sem_lancamento_dias: "10",
-  tipo_bebedouro: "Bebedouro australiano",
-  capacidade_agua_litros: "",
-  origem_agua: "Poço",
-  dias_limpeza_personalizado: "30",
-  dias_inspecao_personalizado: "7"
-});
+const createEmptyForm = pontoVazio;
 
 export const FORMULARIO_PONTO_ID = "formulario-ponto-b1";
 
@@ -161,28 +135,10 @@ export default function FormularioPonto({
   const [formData, setFormData] = useState(() => ({ ...createEmptyForm(), tipo: item ? "" : tipoInicial || "" }));
   const [selecionouSetorManualmente, setSelecionouSetorManualmente] = useState(false);
   const [selecionouAreasManualmente, setSelecionouAreasManualmente] = useState(false);
+  const loteJaPreenchidoRef = useRef(/** @type {any} */ (null));
 
-  const { data: iconesConfig = [] } = useQuery({
-    queryKey: ["configuracao-icones", empresaSelecionadaId],
-    queryFn: async () => {
-      const all = await listarIconesPorTipoEntidade(null);
-      return all.filter((itemIcone) => itemIcone.tipo_entidade === "Ponto" && itemIcone.ativo !== false);
-    },
-    enabled: true
-  });
-
-  // Tipos nativos não dependem de um registro de imagem no cadastro de ícones.
-  const tiposPonto = useMemo(() => {
-    const opcoes = iconesConfig.map((icone) => ({
-      valor: icone.id, categoria: icone.categoria, iconeId: icone.id,
-    }));
-    for (const categoria of ["Cocho", "Depósito"]) {
-      if (!opcoes.some((opcao) => normalizeText(opcao.categoria) === normalizeText(categoria))) {
-        opcoes.push({ valor: `nativo:${normalizeText(categoria)}`, categoria, iconeId: "" });
-      }
-    }
-    return opcoes;
-  }, [iconesConfig]);
+  // D-PROD-405: os tipos do ponto (os ícones de Ponto e os nativos Cocho e Depósito), os mesmos do lote.
+  const { iconesConfig, tiposPonto } = useTiposDePonto();
   const tipoSelecionado = formData.configuracao_icone_id ||
     tiposPonto.find((opcao) => normalizeText(opcao.categoria) === normalizeText(formData.tipo))?.valor || "";
 
@@ -261,6 +217,10 @@ export default function FormularioPonto({
     if (precisaSupl && (!pontosSuplementacaoLoaded || !pontosReferenciaLoaded)) return;
 
     const isBatchItem = Boolean(onBatchUpdate);
+    // D-PROD-405: o ponto do lote só preenche quando o ponto MUDA — a lista de pastos ou de cochos relida (ao voltar
+    // à janela, por exemplo) apagava o que a pessoa já tinha digitado nele
+    if (isBatchItem && loteJaPreenchidoRef.current === item) return;
+    loteJaPreenchidoRef.current = item;
     setFormData({
       nome: item.nome || "",
       sigla: item.sigla || "",
@@ -281,11 +241,13 @@ export default function FormularioPonto({
       dias_alerta_reposicao: item.dias_alerta_reposicao || (!isBatchItem ? pontoSuplementacaoExistente?.dias_alerta_reposicao : "") || "3",
       estoque_minimo_kg: item.estoque_minimo_kg || (!isBatchItem ? pontoSuplementacaoExistente?.estoque_minimo_kg : "") || "",
       alerta_sem_lancamento_dias: item.alerta_sem_lancamento_dias || (!isBatchItem ? pontoSuplementacaoExistente?.alerta_sem_lancamento_dias : "") || "10",
-      tipo_bebedouro: (!isBatchItem ? bebedouroExistente?.tipo : "") || "Bebedouro australiano",
-      capacidade_agua_litros: (!isBatchItem ? bebedouroExistente?.capacidade_litros : "") || "",
-      origem_agua: (!isBatchItem ? bebedouroExistente?.origem_agua : "") || "Poço",
-      dias_limpeza_personalizado: (!isBatchItem ? bebedouroExistente?.dias_limpeza_personalizado : "") || "30",
-      dias_inspecao_personalizado: (!isBatchItem ? bebedouroExistente?.dias_inspecao_personalizado : "") || "7"
+      // D-PROD-405: o ponto do lote reabre com os dados de bebedouro que já tinha (antes voltavam ao padrão e o
+      // "Confirmar" seguinte gravava a capacidade vazia)
+      tipo_bebedouro: (isBatchItem ? item.tipo_bebedouro : bebedouroExistente?.tipo) || "Bebedouro australiano",
+      capacidade_agua_litros: (isBatchItem ? item.capacidade_agua_litros : bebedouroExistente?.capacidade_litros) || "",
+      origem_agua: (isBatchItem ? item.origem_agua : bebedouroExistente?.origem_agua) || "Poço",
+      dias_limpeza_personalizado: (isBatchItem ? item.dias_limpeza_personalizado : bebedouroExistente?.dias_limpeza_personalizado) || "30",
+      dias_inspecao_personalizado: (isBatchItem ? item.dias_inspecao_personalizado : bebedouroExistente?.dias_inspecao_personalizado) || "7"
     });
   }, [item, pontoSuplementacaoExistente, bebedouroExistente, areas, pontosSuplementacaoLoaded, pontosReferenciaLoaded]);
 
@@ -330,28 +292,8 @@ export default function FormularioPonto({
     const pontoCoords = coordenadasGPS || coordenadas;
     if (!pontoCoords || !areas.length) return;
 
-    let detectada = null;
-
-    for (const area of areas) {
-      const areaCoords = area.coordenadas?.coords || [];
-      if (areaCoords.length < 3) continue;
-
-      const polygon = areaCoords.map((coord) => ({ lat: coord[0] || coord.lat, lng: coord[1] || coord.lng }));
-      let inside = false;
-      for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-        const xi = polygon[i].lat;
-        const yi = polygon[i].lng;
-        const xj = polygon[j].lat;
-        const yj = polygon[j].lng;
-        const intersect = yi > pontoCoords.lng !== yj > pontoCoords.lng && pontoCoords.lat < (xj - xi) * (pontoCoords.lng - yi) / (yj - yi) + xi;
-        if (intersect) inside = !inside;
-      }
-
-      if (inside) {
-        detectada = area;
-        break;
-      }
-    }
+    // D-PROD-405: a mesma regra do lote (o pasto em que o ponto caiu)
+    const detectada = areaQueContem(pontoCoords, areas);
 
     if (detectada) {
       setFormData((prev) => {
@@ -384,16 +326,30 @@ export default function FormularioPonto({
   const areasDoSetor = formData.setor_id ? getAreasBySetor(formData.setor_id) : [];
 
   const createPontoMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (/** @type {any} */ data) => {
+      if (!item) {
+        // D-PROD-405: o ponto NOVO grava pela mesma regra do lote (ponto, bebedouro ou cocho/depósito, e o desfazer
+        // do ponto se o resto falha).
+        const passos = {
+          ponto: { atual: 1, mensagem: "Criando ponto de referência..." },
+          bebedouro: { atual: 2, mensagem: "Configurando bebedouro..." },
+          suplementacao: { atual: 2, mensagem: data.tipo_categoria === "DEPOSITO" ? "Configurando depósito..." : "Configurando cocho..." },
+        };
+        return gravarPontoNovo(
+          data,
+          { empresaId: empresaSelecionadaId, areas, setores, iconesConfig, depositos: depositosDisponiveis, coordenadas: coordenadasGPS || coordenadas },
+          (passo) => setProgresso({ show: true, atual: passos[passo].atual, total: 2, mensagem: passos[passo].mensagem }),
+        );
+      }
       const configIcone = iconesConfig.find((icone) => icone.id === data.configuracao_icone_id) ||
       iconesConfig.find((icone) => normalizeText(icone.categoria) === normalizeText(data.tipo));
       const novaCategoria = data.tipo_categoria || null;
       const novoEhBebedouro = tipoEhBebedouro(data.tipo);
       const coordenadasPonto = coordenadasGPS || coordenadas;
 
-      // ── Conferências antes de gravar qualquer coisa ──────────────────────
-      if (item && ligacaoSuplementacao.pendente) throw new Error(MSG_LIGACAO_PENDENTE);
-      if (item && ligacaoSuplementacao.ambiguo) throw new Error(MSG_LIGACAO_AMBIGUA);
+      // ── Ponto que já existe: conferências antes de gravar qualquer coisa ──
+      if (ligacaoSuplementacao.pendente) throw new Error(MSG_LIGACAO_PENDENTE);
+      if (ligacaoSuplementacao.ambiguo) throw new Error(MSG_LIGACAO_AMBIGUA);
       // Trocar o tipo (cocho ↔ depósito, ou deixar de ser cocho/depósito) remove o
       // registro antigo — nunca o reaproveita com outra categoria. Com histórico, bloqueia.
       const suplementacaoAntiga = pontoSuplementacaoExistente;
@@ -411,7 +367,7 @@ export default function FormularioPonto({
       // D-PROD-316: a versão do cocho/depósito que a pessoa abriu; o servidor só grava se ele ainda está nela.
       let versaoDoPonto = suplementacaoParaAtualizar?.updated_date ?? null;
 
-      setProgresso({ show: true, atual: 1, total: 3, mensagem: item ? "Atualizando ponto de referência..." : "Criando ponto de referência..." });
+      setProgresso({ show: true, atual: 1, total: 3, mensagem: "Atualizando ponto de referência..." });
 
       // `numero_ponto` do ponto de referência é do servidor (sequência do tenant).
       const payloadPonto = {
@@ -428,145 +384,131 @@ export default function FormularioPonto({
         coordenadas: coordenadasPonto
       };
 
-      const pontoReferencia = item ?
       // D-PROD-344: a versão do ponto que a pessoa abriu; o servidor só grava se ele ainda está nela.
-      await atualizarPonto(item.id, { ...payloadPonto, ...versaoVista(item) }) :
-      await criarPonto(payloadPonto);
-      const pontoReferenciaId = pontoReferencia?.id || item?.id;
+      const pontoReferencia = await atualizarPonto(item.id, { ...payloadPonto, ...versaoVista(item) });
+      const pontoReferenciaId = pontoReferencia?.id || item.id;
       /** Local do depósito NOVO, criado pelo servidor junto com o depósito. */
       let localNovo = null;
 
-      try {
-        if (novoEhBebedouro || item) {
-          const bebedouros = await listarTodosBebedouros();
-          const ligados = bebedourosDoPonto({ id: pontoReferenciaId }, bebedouros);
-          if (novoEhBebedouro) {
-            const payloadBebedouro = montarPayloadBebedouro({
-              data, pontoReferenciaId, empresaId: empresaSelecionadaId, areas, setores, coordenadas: coordenadasPonto,
-            });
-            if (ligados[0]) await atualizarBebedouro(ligados[0].id, payloadBebedouro);
-            else await criarBebedouro(payloadBebedouro);
-          } else {
-            // Deixou de ser bebedouro: o cadastro do bebedouro é inativado (o histórico fica).
-            for (const bebedouro of ligados.filter((b) => b.ativo !== false)) {
-              await atualizarBebedouro(bebedouro.id, { ativo: false, status: "Inativo" });
-            }
-          }
-        }
-
-        if (removerSuplementacaoAntiga) {
-          setProgresso({ show: true, atual: 2, total: 3, mensagem: "Removendo o cocho/depósito anterior..." });
-          await removerPontoSuplementacao(suplementacaoAntiga.id);
-        }
-
-        if (!novaCategoria) return pontoReferencia;
-
-        setProgresso({ show: true, atual: 2, total: 3, mensagem: novaCategoria === "DEPOSITO" ? "Configurando depósito..." : "Configurando cocho..." });
-
-        const pontosSuplementacaoEmpresa = await listarTodosPontosSuplementacao();
-        const pontosAtivosEmpresa = pontosSuplementacaoEmpresa.filter((ponto) => ponto.empresa_id === empresaSelecionadaId && ponto.status === "Ativo");
-        let localEstoqueId = suplementacaoParaAtualizar?.local_estoque_id || null;
-        let localEstoqueNome = suplementacaoParaAtualizar?.local_estoque_nome || null;
-
-        if (novaCategoria === "DEPOSITO") {
-          const descricaoLocal = `DEPÓSITO DE SUPLEMENTAÇÃO - ${data.nome}`;
-
-          if (!localEstoqueId && suplementacaoParaAtualizar) {
-            const locais = await listarTodosLocais();
-            const nomesAntigos = [
-              suplementacaoParaAtualizar.local_estoque_nome,
-              suplementacaoParaAtualizar.nome_ponto,
-              item?.nome
-            ].filter(Boolean).map(normalizeText);
-            const localExistente = locais.find((local) =>
-              nomesAntigos.includes(normalizeText(local.nome)) ||
-              nomesAntigos.includes(normalizeText(String(local.descricao || "").replace("DEPÓSITO DE SUPLEMENTAÇÃO -", "")))
-            );
-            if (localExistente) {
-              localEstoqueId = localExistente.id;
-              // D-PROD-137 (F6): pelo Mapa Cadastro o servidor só renomeia o local JÁ
-              // ligado a um depósito. Depósito legado sem vínculo: grava o vínculo
-              // antes de renomear (senão o PATCH do local é recusado com 403).
-              const vinculado = await atualizarPontoSuplementacao(suplementacaoParaAtualizar.id, {
-                categoria_ponto: "DEPOSITO",
-                local_estoque_id: localExistente.id,
-                local_estoque_nome: localExistente.nome,
-                ...(versaoDoPonto ? { versao_esperada: versaoDoPonto } : {})
-              });
-              // D-PROD-316: o vínculo é o primeiro passo desta mesma gravação; o próximo vai com a versão nova.
-              versaoDoPonto = vinculado?.updated_date ?? null;
-            }
-          }
-
-          if (localEstoqueId) {
-            await atualizarLocal(localEstoqueId, { nome: data.nome, descricao: descricaoLocal });
-            localEstoqueNome = data.nome;
-
-            const [lotesEstoque, movimentacoesEstoque] = await Promise.all([
-              buscarLotesNotaPorCriterio({ local_estoque_id: localEstoqueId }),
-              listarMovimentacoesRecentes()
-            ]);
-
-            await Promise.all([
-              ...lotesEstoque.map((lote) => atualizarLoteNota(lote.id, { local_estoque_nome: data.nome })),
-              ...movimentacoesEstoque
-                .filter((mov) => mov.local_estoque_origem === localEstoqueId || mov.local_estoque_destino === localEstoqueId)
-                .map((mov) => atualizarMovimentacao(mov.id, {
-                  ...(mov.local_estoque_origem === localEstoqueId ? { local_origem: data.nome } : {}),
-                  ...(mov.local_estoque_destino === localEstoqueId ? { local_destino: data.nome } : {})
-                }))
-            ]);
-          } else if (!suplementacaoParaAtualizar) {
-            // Depósito novo: o servidor cria o local na MESMA transação do depósito,
-            // então uma falha do depósito não deixa local órfão.
-            localNovo = { nome: data.nome, descricao: descricaoLocal };
-          } else {
-            const localCriado = await criarLocal({ nome: data.nome, descricao: descricaoLocal });
-            localEstoqueId = localCriado.id;
-            localEstoqueNome = localCriado.nome;
-          }
-        }
-
-        // `numero_ponto` do cocho/depósito é do servidor: sequência do tenant, na
-        // transação da criação (antes o navegador calculava e colidia no unique).
-        const payloadSuplementacao = montarPayloadSuplementacao({
-          data,
-          empresaId: empresaSelecionadaId,
-          areas,
-          setores,
-          depositoOrigem: depositosDisponiveis.find((ponto) => ponto.id === data.deposito_origem_id) || null,
-          localEstoqueId,
-          localEstoqueNome,
-          coordenadas: coordenadasPonto,
+      // o bebedouro ligado pelo id do ponto: atualizado, criado ou (deixou de ser bebedouro) inativado
+      const bebedouros = await listarTodosBebedouros();
+      const ligados = bebedourosDoPonto({ id: pontoReferenciaId }, bebedouros);
+      if (novoEhBebedouro) {
+        const payloadBebedouro = montarPayloadBebedouro({
+          data, pontoReferenciaId, empresaId: empresaSelecionadaId, areas, setores, coordenadas: coordenadasPonto,
         });
+        if (ligados[0]) await atualizarBebedouro(ligados[0].id, payloadBebedouro);
+        else await criarBebedouro(payloadBebedouro);
+      } else {
+        // Deixou de ser bebedouro: o cadastro do bebedouro é inativado (o histórico fica).
+        for (const bebedouro of ligados.filter((b) => b.ativo !== false)) {
+          await atualizarBebedouro(bebedouro.id, { ativo: false, status: "Inativo" });
+        }
+      }
 
-        const registroSuplementacao = suplementacaoParaAtualizar ?
-        await atualizarPontoSuplementacao(suplementacaoParaAtualizar.id, versaoDoPonto ? { ...payloadSuplementacao, versao_esperada: versaoDoPonto } : payloadSuplementacao) :
-        await criarPontoSuplementacao(localNovo ? { ...payloadSuplementacao, local_estoque: localNovo } : payloadSuplementacao);
+      if (removerSuplementacaoAntiga) {
+        setProgresso({ show: true, atual: 2, total: 3, mensagem: "Removendo o cocho/depósito anterior..." });
+        await removerPontoSuplementacao(suplementacaoAntiga.id);
+      }
 
-        if (novaCategoria === "DEPOSITO") {
-          setProgresso({ show: true, atual: 3, total: 3, mensagem: "Atualizando cochos vinculados..." });
-          const cochosRelacionados = pontosAtivosEmpresa.filter((ponto) => ponto.deposito_origem_id === registroSuplementacao.id);
-          for (const cocho of cochosRelacionados) {
-            await atualizarPontoSuplementacao(cocho.id, { deposito_origem_nome: data.nome });
+      if (!novaCategoria) return pontoReferencia;
+
+      setProgresso({ show: true, atual: 2, total: 3, mensagem: novaCategoria === "DEPOSITO" ? "Configurando depósito..." : "Configurando cocho..." });
+
+      const pontosSuplementacaoEmpresa = await listarTodosPontosSuplementacao();
+      const pontosAtivosEmpresa = pontosSuplementacaoEmpresa.filter((ponto) => ponto.empresa_id === empresaSelecionadaId && ponto.status === "Ativo");
+      let localEstoqueId = suplementacaoParaAtualizar?.local_estoque_id || null;
+      let localEstoqueNome = suplementacaoParaAtualizar?.local_estoque_nome || null;
+
+      if (novaCategoria === "DEPOSITO") {
+        const descricaoLocal = `DEPÓSITO DE SUPLEMENTAÇÃO - ${data.nome}`;
+
+        if (!localEstoqueId && suplementacaoParaAtualizar) {
+          const locais = await listarTodosLocais();
+          const nomesAntigos = [
+            suplementacaoParaAtualizar.local_estoque_nome,
+            suplementacaoParaAtualizar.nome_ponto,
+            item?.nome
+          ].filter(Boolean).map(normalizeText);
+          const localExistente = locais.find((local) =>
+            nomesAntigos.includes(normalizeText(local.nome)) ||
+            nomesAntigos.includes(normalizeText(String(local.descricao || "").replace("DEPÓSITO DE SUPLEMENTAÇÃO -", "")))
+          );
+          if (localExistente) {
+            localEstoqueId = localExistente.id;
+            // D-PROD-137 (F6): pelo Mapa Cadastro o servidor só renomeia o local JÁ
+            // ligado a um depósito. Depósito legado sem vínculo: grava o vínculo
+            // antes de renomear (senão o PATCH do local é recusado com 403).
+            const vinculado = await atualizarPontoSuplementacao(suplementacaoParaAtualizar.id, {
+              categoria_ponto: "DEPOSITO",
+              local_estoque_id: localExistente.id,
+              local_estoque_nome: localExistente.nome,
+              ...(versaoDoPonto ? { versao_esperada: versaoDoPonto } : {})
+            });
+            // D-PROD-316: o vínculo é o primeiro passo desta mesma gravação; o próximo vai com a versão nova.
+            versaoDoPonto = vinculado?.updated_date ?? null;
           }
         }
 
-        return pontoReferencia;
-      } catch (erro) {
-        if (item) throw erro;
-        // Ponto NOVO: não deixa o ponto de referência órfão quando o cocho/depósito
-        // ou o bebedouro não pôde ser gravado.
-        const desfeito = await desfazerCriacaoDePonto({ pontoId: pontoReferenciaId });
-        const motivo = erro?.message ? `${erro.message} ` : "";
-        throw new Error(desfeito ?
-          `${motivo}O ponto não foi cadastrado.` :
-          `${motivo}O cadastro do ponto ficou incompleto; confira a lista de pontos antes de tentar de novo.`);
+        if (localEstoqueId) {
+          await atualizarLocal(localEstoqueId, { nome: data.nome, descricao: descricaoLocal });
+          localEstoqueNome = data.nome;
+
+          const [lotesEstoque, movimentacoesEstoque] = await Promise.all([
+            buscarLotesNotaPorCriterio({ local_estoque_id: localEstoqueId }),
+            listarMovimentacoesRecentes()
+          ]);
+
+          await Promise.all([
+            ...lotesEstoque.map((lote) => atualizarLoteNota(lote.id, { local_estoque_nome: data.nome })),
+            ...movimentacoesEstoque
+              .filter((mov) => mov.local_estoque_origem === localEstoqueId || mov.local_estoque_destino === localEstoqueId)
+              .map((mov) => atualizarMovimentacao(mov.id, {
+                ...(mov.local_estoque_origem === localEstoqueId ? { local_origem: data.nome } : {}),
+                ...(mov.local_estoque_destino === localEstoqueId ? { local_destino: data.nome } : {})
+              }))
+          ]);
+        } else if (!suplementacaoParaAtualizar) {
+          // Depósito novo: o servidor cria o local na MESMA transação do depósito,
+          // então uma falha do depósito não deixa local órfão.
+          localNovo = { nome: data.nome, descricao: descricaoLocal };
+        } else {
+          const localCriado = await criarLocal({ nome: data.nome, descricao: descricaoLocal });
+          localEstoqueId = localCriado.id;
+          localEstoqueNome = localCriado.nome;
+        }
       }
+
+      // `numero_ponto` do cocho/depósito é do servidor: sequência do tenant, na
+      // transação da criação (antes o navegador calculava e colidia no unique).
+      const payloadSuplementacao = montarPayloadSuplementacao({
+        data,
+        empresaId: empresaSelecionadaId,
+        areas,
+        setores,
+        depositoOrigem: depositosDisponiveis.find((ponto) => ponto.id === data.deposito_origem_id) || null,
+        localEstoqueId,
+        localEstoqueNome,
+        coordenadas: coordenadasPonto,
+      });
+
+      const registroSuplementacao = suplementacaoParaAtualizar ?
+      await atualizarPontoSuplementacao(suplementacaoParaAtualizar.id, versaoDoPonto ? { ...payloadSuplementacao, versao_esperada: versaoDoPonto } : payloadSuplementacao) :
+      await criarPontoSuplementacao(localNovo ? { ...payloadSuplementacao, local_estoque: localNovo } : payloadSuplementacao);
+
+      if (novaCategoria === "DEPOSITO") {
+        setProgresso({ show: true, atual: 3, total: 3, mensagem: "Atualizando cochos vinculados..." });
+        const cochosRelacionados = pontosAtivosEmpresa.filter((ponto) => ponto.deposito_origem_id === registroSuplementacao.id);
+        for (const cocho of cochosRelacionados) {
+          await atualizarPontoSuplementacao(cocho.id, { deposito_origem_nome: data.nome });
+        }
+      }
+
+      return pontoReferencia;
     },
     onSuccess: () => {
       setProgresso({ show: false, atual: 0, total: 0, mensagem: "" });
-      invalidarCachesDoMapa(queryClient, ["pontos", "pontos-suplementacao-form", "pontos-referencia-form", "mapa-pontos", "mapa-pontos-supl", "pontos-suplementacao", "bebedouros", "bebedouros-form", "locais-estoque", "saldo-deposito", "historico-deposito", "movimentacoes-deposito-detalhe", "mapa-estoque-lotes", "movimentacoes"]);
+      invalidarCachesDoMapa(queryClient, CHAVES_DOS_PONTOS_GRAVADOS);
       window.dispatchEvent(new CustomEvent("atualizar-mapa"));
       toast.success(item ? "Ponto atualizado com sucesso." : "Ponto cadastrado com sucesso.");
       onSave();
@@ -587,105 +529,18 @@ export default function FormularioPonto({
     e.preventDefault();
     if (readOnly) return;
 
-    if (!formData.nome || !formData.tipo) {
-      toast.error("Preencha o nome e o tipo do ponto.");
+    // D-PROD-405: os campos obrigatórios e os dados gravados são os mesmos do lote (`cadastroPontosEmLote`)
+    const falta = conferirPonto(formData, { temLugar: Boolean(coordenadasGPS || coordenadas) });
+    if (falta) {
+      toast.error(falta);
       return;
     }
-
-    if (!coordenadasGPS && !coordenadas) {
-      toast.error("Coordenadas não informadas.");
-      return;
-    }
-
-    if ((ehCocho || ehDeposito || ehBebedouro) && !formData.setor_id) {
-      toast.error("Selecione o setor do ponto.");
-      return;
-    }
-
-    if (ehCocho && !(formData.area_vinculada_ids || []).length) {
-      toast.error("Selecione pelo menos uma área do cocho.");
-      return;
-    }
-
-    if (ehBebedouro && !(formData.area_vinculada_ids || []).length) {
-      toast.error("Selecione pelo menos um pasto do bebedouro.");
-      return;
-    }
-
-    if (ehBebedouro && !formData.capacidade_agua_litros) {
-      toast.error("Informe a capacidade de água do bebedouro.");
-      return;
-    }
-
-    if (ehCocho && !formData.deposito_origem_id) {
-      toast.error("Selecione o depósito vinculado ao cocho.");
-      return;
-    }
-
-    if (ehCocho && !formData.capacidade_cocho_kg) {
-      toast.error("Informe o limite do cocho em kg.");
-      return;
-    }
-
-    if (ehCocho && !formData.metragem_cocho_m) {
-      toast.error("Informe a metragem do cocho.");
-      return;
-    }
-
-
-
-    if (ehCocho && !formData.cobertura_cocho) {
-      toast.error("Selecione se o cocho é coberto ou não coberto.");
-      return;
-    }
-
-    if (ehDeposito && !formData.capacidade_cocho_kg) {
-      toast.error("Informe o limite do depósito em kg.");
-      return;
-    }
-
-    if (ehDeposito && !formData.estoque_minimo_kg) {
-      toast.error("Informe o estoque mínimo do depósito em kg.");
-      return;
-    }
-
+    const dados = dadosDoPonto(formData);
     if (onBatchUpdate) {
-      onBatchUpdate({
-        ...formData,
-        nome: formData.nome.toUpperCase(),
-        sigla: formData.sigla.toUpperCase(),
-        tipo_categoria: ehDeposito ? "DEPOSITO" : ehCocho ? "COCHO" : null
-      });
+      onBatchUpdate(dados);
       return;
     }
-
-    createPontoMutation.mutate({
-      nome: formData.nome.toUpperCase(),
-      sigla: formData.sigla.toUpperCase(),
-      tipo: formData.tipo,
-      configuracao_icone_id: formData.configuracao_icone_id,
-      observacoes: formData.observacoes?.toUpperCase(),
-      setor_id: formData.setor_id,
-      produto_padrao: ehCocho ? formData.produto_padrao : null,
-      capacidade_cocho_kg: formData.capacidade_cocho_kg,
-      area_vinculada_id: ehCocho || ehBebedouro ? formData.area_vinculada_ids?.[0] || "" : null,
-      area_vinculada_ids: ehCocho || ehBebedouro ? formData.area_vinculada_ids : [],
-      deposito_origem_id: ehCocho ? formData.deposito_origem_id : null,
-      metragem_cocho_m: ehCocho ? formData.metragem_cocho_m : null,
-      cobertura_cocho: ehCocho ? formData.cobertura_cocho : null,
-      consumo_ideal_por_cabeca_kg: ehCocho ? formData.consumo_ideal_por_cabeca_kg : null,
-      limite_minimo_consumo: ehCocho ? formData.limite_minimo_consumo : null,
-      limite_maximo_consumo: ehCocho ? formData.limite_maximo_consumo : null,
-      dias_alerta_reposicao: ehCocho ? formData.dias_alerta_reposicao : null,
-      estoque_minimo_kg: ehDeposito ? formData.estoque_minimo_kg : null,
-      alerta_sem_lancamento_dias: ehCocho ? formData.alerta_sem_lancamento_dias : null,
-      tipo_bebedouro: ehBebedouro ? formData.tipo_bebedouro : null,
-      capacidade_agua_litros: ehBebedouro ? formData.capacidade_agua_litros : null,
-      origem_agua: ehBebedouro ? formData.origem_agua : null,
-      dias_limpeza_personalizado: ehBebedouro ? formData.dias_limpeza_personalizado : null,
-      dias_inspecao_personalizado: ehBebedouro ? formData.dias_inspecao_personalizado : null,
-      tipo_categoria: ehDeposito ? "DEPOSITO" : ehCocho ? "COCHO" : null
-    });
+    createPontoMutation.mutate(dados);
   };
 
   if (mostrarCapturaGPS) {

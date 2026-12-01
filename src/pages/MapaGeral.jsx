@@ -13,6 +13,9 @@ import { MAPA_GERAL_ACESSO_TOTAL, normalizeMapaGeralPermissions } from "@/lib/ma
 import { podeExcluirLancamentoBebedouro, podeLancarNoBebedouro } from "@/lib/bebedouroPermissions";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { PEDIDO_DO_LOTE, VOLTA_DO_LOTE } from "@/domain/mapa/cadastroPontosEmLote";
 import { Pencil, Plus } from "lucide-react";
 import MapaFiltrosPainel from "@/components/mapa/MapaFiltrosPainel";
 import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@/domain/mapa/cliqueArea";
@@ -252,7 +255,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   // (`administrador_fazenda`) ou a linha da conta pelo login. Revalida no foco e
   // a cada 30 s; sem linha/falha = nada liberado (antes: tudo, por fallback).
   const loginAtual = currentUser?.login || currentUser?.email || null;
-  const { data: permissaoAtual = null } = useQuery({
+  const { data: permissaoAtual = null, isFetched: permissaoLida } = useQuery({
     queryKey: ['permissao-efetiva', loginAtual, currentUser?.administrador_fazenda === true],
     queryFn: () => carregarPermissaoEfetiva(currentUser),
     enabled: Boolean(loginAtual),
@@ -311,6 +314,30 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha', item: any }} */ (null));
   const [desenhoNoEditor, setDesenhoNoEditor] = useState(/** @type {any} */ (null));
   const toqueNoDesenhoRef = useRef(/** @type {null | ((alvo: any) => void)} */ (null));
+  // D-PROD-405: o "Cadastrar em lote" do Cadastro do Mapa abre aqui o editor direto nos pontos em lote
+  // (`?editor=pontos-lote`); ao fechar, volta ao cadastro, na aba Pontos.
+  const [editorSoLote, setEditorSoLote] = useState(false);
+  const voltarAoCadastroRef = useRef(false);
+  const [parametrosDoEndereco, setParametrosDoEndereco] = useSearchParams();
+  const navegar = useNavigate();
+  const pedidoDoLote = ativo && parametrosDoEndereco.get(PEDIDO_DO_LOTE.chave) === PEDIDO_DO_LOTE.valor;
+  const permissaoConhecida = acessoTotalTelas || permissaoLida;
+  useEffect(() => {
+    if (!pedidoDoLote || !permissaoConhecida) return;
+    const resto = new URLSearchParams(parametrosDoEndereco);
+    resto.delete(PEDIDO_DO_LOTE.chave);
+    setParametrosDoEndereco(resto, { replace: true });
+    if (!podeNoEditor.novo) {
+      toast.error("Você não tem permissão para cadastrar pontos no mapa.");
+      navegar(`${createPageUrl('MapaCadastro')}?${VOLTA_DO_LOTE}`);
+      return;
+    }
+    voltarAoCadastroRef.current = true;
+    setItemNoEditor(null);
+    setEditorSoRegua(false);
+    setEditorSoLote(true);
+    setEditorAberto(true);
+  }, [pedidoDoLote, permissaoConhecida, parametrosDoEndereco, setParametrosDoEndereco, podeNoEditor.novo, navegar]);
 
   const podeUsarTarefasMapa = useMemo(() => {
     if (acessoTotalTelas) return mapaGeralPermissions.visualizar_tarefas;
@@ -1675,14 +1702,14 @@ export default function MapaGeral({ ativo = true } = {}) {
               onClick={() => {
                 // D-PROD-385: no mapa do Google, a régua mede no próprio mapa (a mesma do editor), em qualquer aba
                 // D-PROD-385: a régua mede no próprio mapa (a mesma do editor), em qualquer aba, no app e no site
-                setEditorSoRegua(true); setEditorAberto(true);
+                setEditorSoLote(false); setEditorSoRegua(true); setEditorAberto(true);
               }}>
               <Ruler size={22} aria-hidden />
             </button>
             {focoAtivo === 'pastos' && podeAbrirEditor ?
               // D-PROD-385: o "+" abre o editor no próprio mapa (sem trocar de tela), no app e no site
               <button type="button" className="mk-mapa-novo-ponto" aria-label="Editar o mapa" title="Adicionar e editar pastos, pontos e linhas" data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
-                onClick={() => { setEditorSoRegua(false); setEditorAberto(true); }}>
+                onClick={() => { setEditorSoRegua(false); setEditorSoLote(false); setEditorAberto(true); }}>
                 {podeNoEditor.novo ? <Plus size={30} strokeWidth={2.6} aria-hidden /> : <Pencil size={24} aria-hidden />}
               </button> :
             null}
@@ -1736,11 +1763,17 @@ export default function MapaGeral({ ativo = true } = {}) {
         {editorAberto && (mapaGoogle ? Boolean(mapaGoogleWeb) : mapReady) &&
         <Suspense fallback={null}>
             <EditorNoMapa
+              key={editorSoLote ? 'lote' : 'editor'}
               mapa={mapaDoEditor}
               soRegua={editorSoRegua}
+              soLote={editorSoLote}
               pontosDoMapa={pontos}
               pode={podeNoEditor}
-              onFechar={() => { setEditorAberto(false); setEditorSoRegua(false); setItemNoEditor(null); setDesenhoNoEditor(null); }}
+              onFechar={() => {
+                setEditorAberto(false); setEditorSoRegua(false); setEditorSoLote(false); setItemNoEditor(null); setDesenhoNoEditor(null);
+                // D-PROD-405: aberto pelo "Cadastrar em lote" do Cadastro do Mapa: volta para lá
+                if (voltarAoCadastroRef.current) { voltarAoCadastroRef.current = false; navegar(`${createPageUrl('MapaCadastro')}?${VOLTA_DO_LOTE}`); }
+              }}
               onDesenho={setDesenhoNoEditor}
               itemTocado={itemNoEditor}
               onLimparItemTocado={() => setItemNoEditor(null)}

@@ -59,7 +59,6 @@ vi.mock('@/components/mapa/cadastro/TelaCadastroMapa', () => ({
 vi.mock('@/components/mapa/cadastro/AcoesEmLoteAreas', () => ({ default: () => null }));
 vi.mock('@/components/mapa/importacaoAreas/ImportarAreasDialog', () => ({ default: () => null }));
 vi.mock('@/components/mapa/SelecaoAreasMapa', () => ({ default: () => null }));
-vi.mock('@/components/mapa/ModalCadastroLotePontos', () => ({ default: () => null }));
 
 const CHAVES = ['areas', 'pontos', 'pontosSuplementacao', 'linhas'];
 let qc;

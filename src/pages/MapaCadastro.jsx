@@ -11,7 +11,6 @@ import FormularioLinha, { FORMULARIO_LINHA_ID } from "../components/mapa/Formula
 import MapaDesenho from "../components/mapa/MapaDesenho";
 import ImportarAreasDialog from "../components/mapa/importacaoAreas/ImportarAreasDialog";
 import SelecaoAreasMapa from "../components/mapa/SelecaoAreasMapa";
-import ModalCadastroLotePontos from "../components/mapa/ModalCadastroLotePontos";
 import TelaCadastroMapa from "../components/mapa/cadastro/TelaCadastroMapa";
 import AcoesEmLoteAreas from "../components/mapa/cadastro/AcoesEmLoteAreas";
 import {
@@ -29,6 +28,7 @@ import {
 } from "../components/mapa/cadastro/colunasCadastroMapa";
 import * as mapaService from "@/services/mapaService";
 import { invalidarCachesDoMapa } from "../components/mapa/invalidarCachesMapa";
+import { ENDERECO_DO_LOTE_DE_PONTOS } from "@/domain/mapa/cadastroPontosEmLote";
 import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
 
 const TITULO = "Cadastro de Áreas, Pontos e Linhas";
@@ -67,6 +67,9 @@ function AbasCadastroMapa({ ativa, onTrocar }) {
 /** D-PROD-361 — o que o "+" do Mapa Geral pede pelo endereço (`?novo=area|ponto|linha`) e a aba de cada um. */
 const ABA_DO_TIPO = Object.freeze({ area: "areas", ponto: "pontos", linha: "linhas" });
 const tipoNovoDoEndereco = (valor) => (Object.prototype.hasOwnProperty.call(ABA_DO_TIPO, valor) ? valor : null);
+/** D-PROD-405: a aba pedida pelo endereço (`?aba=pontos`): a volta do lote de pontos do Mapa Geral cai na aba Pontos. */
+const abaDoEndereco = (valor) => (ABAS.some((aba) => aba.id === valor) ? valor : null);
+
 
 /** Vértices gravados ([lat, lng] ou {lat, lng}) no formato que os formulários de área e linha recebem. */
 const verticesDoItem = (item) => item?.coordenadas?.coords?.map((c) => ({ lat: c[0] || c.lat, lng: c[1] || c.lng }));
@@ -84,13 +87,12 @@ export default function MapaCadastro() {
   // D-PROD-361: o "+" também abre pasto (`?novo=area`) e linha (`?novo=linha`).
   const [abertoPeloMais] = useState(() => tipoNovoDoEndereco(parametros.get("novo")));
   const [modo, setModo] = useState(abertoPeloMais ? "mapa" : "listagem");
-  const [abaAtiva, setAbaAtiva] = useState(abertoPeloMais ? ABA_DO_TIPO[abertoPeloMais] : "areas");
+  const [abaAtiva, setAbaAtiva] = useState(() => (abertoPeloMais ? ABA_DO_TIPO[abertoPeloMais] : abaDoEndereco(parametros.get("aba")) || "areas"));
   const [tipoDesenho, setTipoDesenho] = useState(abertoPeloMais || null);
   const [usarGPS, setUsarGPS] = useState(false);
   const [itemEditando, setItemEditando] = useState(null);
   const [showImportarAreas, setShowImportarAreas] = useState(false);
   const [showSelecaoMapa, setShowSelecaoMapa] = useState(false);
-  const [showCadastroLotePontos, setShowCadastroLotePontos] = useState(false);
   const [acaoEmLote, setAcaoEmLote] = useState(/** @type {{ acao: 'setor'|'cor'|'renumerar', areas: any[] } | null} */ (null));
 
   const queryClient = useQueryClient();
@@ -226,6 +228,16 @@ export default function MapaCadastro() {
     setParametros(resto, { replace: true });
   }, [parametros, setParametros]);
 
+  // D-PROD-405: `?aba=pontos` (a volta do lote de pontos do Mapa Geral) abre na aba Pontos.
+  useEffect(() => {
+    const aba = abaDoEndereco(parametros.get("aba"));
+    if (!aba) return;
+    setAbaAtiva(aba);
+    const resto = new URLSearchParams(parametros);
+    resto.delete("aba");
+    setParametros(resto, { replace: true });
+  }, [parametros, setParametros]);
+
   const carregarAreas = useCallback(() => mapaService.listarAreasAtivas(empresaSelecionadaId), [empresaSelecionadaId]);
   const carregarLinhas = useCallback(() => mapaService.listarLinhasAtivas(empresaSelecionadaId), [empresaSelecionadaId]);
   const carregarPontos = useCallback(async () => {
@@ -346,7 +358,8 @@ export default function MapaCadastro() {
           acoes={({ registro }) => [
             { key: "editar-no-mapa", label: "Editar posição no mapa", hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "ponto") },
             { key: "gps", label: "Novo ponto por GPS", hidden: Boolean(registro), onSelect: () => handleNovoItem("ponto", true) },
-            { key: "cadastrar-em-lote", label: "Cadastrar em lote", hidden: Boolean(registro), onSelect: () => setShowCadastroLotePontos(true) },
+            // D-PROD-405: o lote de pontos é o do editor do Mapa Geral (a mesma regra, o mesmo mapa do app e do site)
+            { key: "cadastrar-em-lote", label: "Cadastrar em lote", hidden: Boolean(registro), onSelect: () => navigate(`${createPageUrl("MapaGeral")}?${ENDERECO_DO_LOTE_DE_PONTOS}`) },
           ]}
           excluir={excluirPontos}
           dialogoExcluir={{
@@ -426,13 +439,6 @@ export default function MapaCadastro() {
           }}
         />
       )}
-      <ModalCadastroLotePontos
-        open={showCadastroLotePontos}
-        onOpenChange={(aberto) => {
-          setShowCadastroLotePontos(aberto);
-          if (!aberto) invalidarPontos();
-        }}
-      />
 
       {showSelecaoMapa && (
         <SelecaoAreasMapa

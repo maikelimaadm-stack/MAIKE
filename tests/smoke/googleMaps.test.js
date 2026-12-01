@@ -455,10 +455,9 @@ describe('MAP13/MAP16 — nenhuma dependência da Drawing Library', () => {
     // M2-A: CapturaGPSPoligono → MapLibre (sem geometry).
     // M2-B1: TaskLocationPickerDialog → MapLibre (PIP próprio).
     // M2-B3: SelecaoDepositoMapa → MapLibre (distância via Turf).
-    // Resta ModalCadastroLotePontos (+ outros) até M3.
-    expect(usos.length).toBeGreaterThanOrEqual(1);
+    // D-PROD-405: o último (ModalCadastroLotePontos) saiu — o lote de pontos é o do editor do Mapa Geral.
     const rels = usos.map(([rel]) => rel);
-    expect(rels).toContain('src/components/mapa/ModalCadastroLotePontos.jsx');
+    expect(rels).not.toContain('src/components/mapa/ModalCadastroLotePontos.jsx');
     expect(rels).not.toContain('src/components/mapa/SelecaoDepositoMapa.jsx');
     expect(GOOGLE_MAPS_REQUIRED_LIBRARIES).toContain('geometry');
   });

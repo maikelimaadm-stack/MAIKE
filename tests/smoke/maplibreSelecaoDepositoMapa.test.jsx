@@ -1,5 +1,5 @@
 import React from "react";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -218,12 +218,12 @@ describe("M2-B3 helpers — distância / linha / bounds", () => {
 });
 
 describe("M2-B3 — Google removido só deste consumidor", () => {
-  it("componente sem loadGoogleMaps/google.maps; ModalCadastroLotePontos segue Google", () => {
+  it("componente sem loadGoogleMaps/google.maps; o lote de pontos com o Google do site saiu (D-PROD-405)", () => {
     const src = readFileSync("src/components/mapa/SelecaoDepositoMapa.jsx", "utf8");
     expect(src).not.toMatch(/loadGoogleMaps|google\.maps|window\.google/);
     expect(src).toMatch(/createEditorMap/);
     expect(src).not.toMatch(/innerHTML/);
-    expect(readFileSync("src/components/mapa/ModalCadastroLotePontos.jsx", "utf8")).toMatch(/google\.maps/);
+    expect(existsSync("src/components/mapa/ModalCadastroLotePontos.jsx")).toBe(false);
   });
 });
 

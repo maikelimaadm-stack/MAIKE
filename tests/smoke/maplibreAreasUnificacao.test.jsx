@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 
@@ -624,7 +624,8 @@ describe("V03 — renderer MapLibre preserva o contrato do Mapa Geral", () => {
       expect(src).not.toMatch(/innerHTML/);
       expect(src).not.toMatch(/c\[0\] \|\| c\.lat/);
     }
-    expect(readFileSync("src/components/mapa/ModalCadastroLotePontos.jsx", "utf8")).toMatch(/google\.maps/);
+    // D-PROD-405: o lote de pontos com o mapa do Google do site saiu (o lote é o do editor do Mapa Geral)
+    expect(existsSync("src/components/mapa/ModalCadastroLotePontos.jsx")).toBe(false);
   });
 });
 

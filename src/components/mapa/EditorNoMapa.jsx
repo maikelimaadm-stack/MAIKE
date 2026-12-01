@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { X, Plus, Check, Hexagon, MapPin, Spline, Undo2, Package, Flag, PenLine, FileText, Trash2, Loader2, Ruler, Magnet, Layers, Move } from "lucide-react";
+import { X, Plus, Check, Hexagon, MapPin, Spline, Undo2, Package, Flag, PenLine, FileText, Trash2, Loader2, Ruler, Magnet, Layers, Move, ListPlus, List } from "lucide-react";
 import { toast } from "sonner";
 
 import { MobileSheetPortalCtx } from "@/components/common/MobileSheet";
@@ -9,6 +9,8 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import FormularioArea, { FORMULARIO_AREA_ID } from "./FormularioArea";
 import FormularioPonto, { FORMULARIO_PONTO_ID } from "./FormularioPonto";
 import FormularioLinha, { FORMULARIO_LINHA_ID } from "./FormularioLinha";
+import PainelPontosEmLote from "./PainelPontosEmLote";
+import { useLoteDePontos } from "./useLoteDePontos";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
 import { areaHectares, comprimentoMetros, perimetroMetros, validateLineForSave, validatePolygonForSave } from "@/lib/geografia/medidas.js";
 import { anelSeAutoIntersecta } from "@/lib/geografia/topologia.js";
@@ -68,9 +70,16 @@ const TUDO_LIBERADO = Object.freeze({ novo: true, editar: true, excluir: true })
  *   pontosDoMapa?: any[],
  *   pode?: { novo?: boolean, editar?: boolean, excluir?: boolean },
  *   comMouse?: boolean,
+ *   soLote?: boolean,
  * }} props `comMouse` (D-PROD-402): força o jeito do computador (true) ou do toque (false); sem ele, pela mídia do aparelho; `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
  *   permissão do Cadastro do Mapa deixa fazer aqui (sem ela, a ação não aparece); `soRegua`: abre direto na régua e fecha ao concluir ou descartar (a régua das abas do Mapa Geral); `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
  *   o que já existe no mapa (os alvos do ímã)
+ *
+ * D-PROD-405 — pontos em lote (o "Ponto" do "+" e o "Cadastrar em lote" do Cadastro do Mapa, com `soLote`): marcar
+ * vários pontos seguidos (no computador pelo clique; no celular pela mira e Adicionar), ver a lista, dar o tipo e o
+ * nome a cada um (ou um tipo para todos, com nomes em sequência) e salvar todos. A regra é a de `cadastroPontosEmLote`
+ * e a gravação a do cadastro de um ponto (`pontosEmLoteService`). No computador a lista fica num painel à esquerda,
+ * com o mapa à vista; no celular, na janela por cima do mapa ("Lista" na barra de baixo).
  */
 export default function EditorNoMapa({
   mapa,
@@ -87,6 +96,7 @@ export default function EditorNoMapa({
   pontosDoMapa = [],
   pode = TUDO_LIBERADO,
   comMouse,
+  soLote = false,
 }) {
   /** D-PROD-402: computador com mouse (o teste injeta `comMouse`) */
   const [mouseNoAparelho] = useState(() => (typeof comMouse === "boolean" ? comMouse : temMouse()));
@@ -94,7 +104,7 @@ export default function EditorNoMapa({
   const empresaId = useEmpresaSelecionadaId();
   const [menu, setMenu] = useState(/** @type {null | "mais" | "pontos"} */ (null));
   /** o que está sendo desenhado (ou medido); `mover`: o ponto que já existe e está sendo levado a outro lugar */
-  const [modo, setModo] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto" | "medir", tipoPonto?: string, mover?: any }} */ (soRegua ? { tipo: "medir" } : null));
+  const [modo, setModo] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto" | "medir" | "lote", tipoPonto?: string, mover?: any }} */ (soRegua ? { tipo: "medir" } : soLote && pode?.novo ? { tipo: "lote" } : null));
   const onFecharRef = useRef(onFechar);
   onFecharRef.current = onFechar;
   const [pontos, setPontos] = useState(/** @type {Array<{ lat: number, lng: number }>} */ ([]));
@@ -118,6 +128,13 @@ export default function EditorNoMapa({
   const cameraRef = useRef(/** @type {any} */ (null));
 
   const fechado = forma ? forma.tipo === "area" : modo?.tipo === "area";
+  /** D-PROD-405: o lote de pontos */
+  const lote = useLoteDePontos({ empresaId, areasDoMapa: areas, pontosDoMapa });
+  const emLote = modo?.tipo === "lote";
+  /** no computador (mouse e o mapa do site) a lista do lote fica ao lado; no toque, numa janela aberta pela "Lista" */
+  const loteAoLado = Boolean(mouseNoAparelho && typeof mapa?.elemento === "function");
+  const [listaDoLote, setListaDoLote] = useState(false);
+  const indiceAbertoNoLote = lote.aberto ? lote.itens.findIndex((i) => i.tempId === lote.aberto.tempId) : -1;
   const alvos = useMemo(() => alvosDoIma(areas, linhas, parseVertices, forma?.item?.id ?? null), [areas, linhas, forma?.item?.id]);
 
   // a câmera de agora (para o ímã na hora de pôr o ponto); quem desenha a linha elástica é o <Elastico>
@@ -135,13 +152,16 @@ export default function EditorNoMapa({
   /** D-PROD-402: o computador cuida do clique e do arrasto com o mouse (só no mapa do site, que tem o elemento) */
   const mouseAtivo = Boolean(mouseNoAparelho && typeof mapa?.elemento === "function" && !janela && !parado);
   /** D-PROD-402: os pontos do desenho podem ser tocados ou arrastados (desenho novo ou forma, sem ponto em mãos) */
-  const mexePontos = Boolean(!janela && selecionado == null && ((forma && !forma.estendendo) || (modo && modo.tipo !== "ponto")));
+  const mexePontos = Boolean(!janela && selecionado == null && ((forma && !forma.estendendo) || (modo && modo.tipo !== "ponto" && modo.tipo !== "lote")));
+  const pontosDoLote = useMemo(() => lote.itens.map((i) => i.coordenadas), [lote.itens]);
   useEffect(() => {
     const extra = mouseAtivo ? { mouse: true } : {};
-    if (forma) onDesenho({ tipo: forma.tipo, pontos, selecionado, tocavel: mexePontos, medidas, ...extra });
+    // D-PROD-405: os pontos do lote, soltos (sem linha); o que está aberto para editar fica destacado
+    if (emLote) onDesenho(pontosDoLote.length ? { tipo: "pontos", pontos: pontosDoLote, selecionado: indiceAbertoNoLote >= 0 ? indiceAbertoNoLote : null, tocavel: false, medidas: false, ...extra } : null);
+    else if (forma) onDesenho({ tipo: forma.tipo, pontos, selecionado, tocavel: mexePontos, medidas, ...extra });
     else if (modo && modo.tipo !== "ponto" && pontos.length) onDesenho({ tipo: modo.tipo === "medir" ? "linha" : modo.tipo, pontos, selecionado, tocavel: mexePontos, medidas, ...extra });
     else onDesenho(null);
-  }, [modo, forma, pontos, selecionado, mexePontos, mouseAtivo, medidas, onDesenho]);
+  }, [modo, forma, pontos, selecionado, mexePontos, mouseAtivo, medidas, onDesenho, emLote, pontosDoLote, indiceAbertoNoLote]);
   useEffect(() => () => onDesenho(null), [onDesenho]);
 
   /** O ponto da mira: o centro do mapa ou, com o ímã, o ponto ou a divisa que está perto dela. */
@@ -276,17 +296,22 @@ export default function EditorNoMapa({
 
   const comecar = (tipo, extra = {}) => {
     setMenu(null);
+    lote.limpar();
+    setListaDoLote(false);
     setPontos([]);
     setHistorico([]);
     setSelecionado(null);
     setModo({ tipo, ...extra });
   };
+  const limparLote = lote.limpar;
   const sairDoDesenho = useCallback(() => {
     // a régua das abas não tem "editor parado" para onde voltar: sair fecha
-    if (soRegua) {
+    if (soRegua || soLote) {
       onFecharRef.current();
       return;
     }
+    limparLote();
+    setListaDoLote(false);
     setModo(null);
     setForma(null);
     setSelecionado(null);
@@ -294,7 +319,7 @@ export default function EditorNoMapa({
     setJanela(null);
     setHistorico([]);
     setDescartando(false);
-  }, [soRegua]);
+  }, [soRegua, soLote, limparLote]);
 
   /** O registro mais novo do item (a lista do mapa se atualiza depois de cada gravação): é a versão dele que o
    *  servidor confere ao gravar. Sem ele na lista, o que foi tocado. */
@@ -334,7 +359,19 @@ export default function EditorNoMapa({
       toast.error("O mapa ainda está abrindo. Tente de novo.");
       return;
     }
+    if (emLote) {
+      const ultimo = lote.itens[lote.itens.length - 1]?.coordenadas;
+      if (ultimo && Math.abs(ultimo.lat - p.lat) < 1e-7 && Math.abs(ultimo.lng - p.lng) < 1e-7) toast("Arraste o mapa até o próximo ponto.");
+      else lote.adicionar(p);
+      return;
+    }
     incluirPonto(p, "Arraste o mapa até o próximo ponto.");
+  };
+  /** D-PROD-405: salvar todos os pontos do lote; com tudo gravado, sai do lote (aberto pelo Cadastro do Mapa: fecha) */
+  const salvarLote = async () => {
+    const ok = await lote.salvar();
+    if (ok) sairDoDesenho();
+    else if (!loteAoLado) setListaDoLote(true);
   };
   const minimo = modo?.tipo === "area" ? 3 : 2;
   const podeSalvar = Boolean(modo && (modo.tipo === "area" || modo.tipo === "linha") && pontos.length >= minimo);
@@ -553,7 +590,7 @@ export default function EditorNoMapa({
   const nomes = { area: "área", linha: "linha", ponto: modo?.tipoPonto === "Cocho" ? "cocho ou depósito" : "ponto" };
   const titulo = forma
     ? forma.tipo === "area" ? "Editar forma" : "Editar traçado"
-    : modo?.tipo === "medir" ? "Régua" : modo?.mover ? "Mover ponto" : modo ? `Adicionar ${nomes[modo.tipo]}` : "Editor do mapa";
+    : modo?.tipo === "medir" ? "Régua" : emLote ? "Pontos em lote" : modo?.mover ? "Mover ponto" : modo ? `Adicionar ${nomes[modo.tipo]}` : "Editor do mapa";
   const dicaDoMouse = !mouseAtivo
     ? null
     : forma
@@ -562,6 +599,8 @@ export default function EditorNoMapa({
         : historico.length
           ? "Clique em Salvar para gravar as mudanças, ou continue ajustando os pontos."
           : "Arraste um ponto para mudar o lugar. Arraste o pontinho do meio para incluir um ponto."
+      : emLote
+        ? "Clique no mapa para marcar cada ponto. Depois dê o tipo e o nome na lista e salve todos."
       : modo?.tipo === "ponto"
         ? "Clique no mapa para marcar o lugar do ponto."
         : modo?.tipo === "area" && pontos.length >= 3
@@ -575,6 +614,8 @@ export default function EditorNoMapa({
         : historico.length
           ? "Toque em Salvar para gravar as mudanças, ou continue ajustando os pontos."
           : "Toque num ponto para movê-lo, ou num pontinho do meio para incluir um ponto ali."
+    : emLote
+      ? lote.itens.length ? `${lote.itens.length} ${lote.itens.length === 1 ? "ponto marcado" : "pontos marcados"}. Arraste o mapa e toque em Adicionar, ou abra a Lista.` : "Arraste o mapa para posicionar a mira e toque em Adicionar para marcar cada ponto."
     : modo?.tipo === "ponto"
       ? "Arraste o mapa para posicionar a mira e toque em Fixar ponto."
       : modo
@@ -611,11 +652,11 @@ export default function EditorNoMapa({
       onFechar();
       return;
     }
-    const temTrabalho = forma ? historico.length > 0 : modo?.tipo !== "medir" && modo?.tipo !== "ponto" && pontos.length > 0;
+    const temTrabalho = forma ? historico.length > 0 : emLote ? lote.itens.length > 0 : modo?.tipo !== "medir" && modo?.tipo !== "ponto" && pontos.length > 0;
     if (temTrabalho) setDescartando(true);
     else sairDoDesenho();
   };
-  const rotuloDoVoltar = passoAtras ? "Cancelar" : parado ? "Fechar editor" : soRegua ? "Fechar régua" : "Descartar";
+  const rotuloDoVoltar = passoAtras ? "Cancelar" : parado ? "Fechar editor" : soRegua ? "Fechar régua" : soLote && !lote.itens.length ? "Fechar" : "Descartar";
 
   // o que os ouvintes (toque no desenho, mouse no mapa) usam: sempre o de agora, sem religar a cada mudança
   maoRef.current = {
@@ -643,6 +684,7 @@ export default function EditorNoMapa({
       const p = lugarNaTela(x, y);
       if (!p) return;
       if (modo?.tipo === "ponto") fixarPonto(p);
+      else if (modo?.tipo === "lote") lote.adicionar(p);
       else incluirPonto(p, null);
     },
   };
@@ -762,11 +804,13 @@ export default function EditorNoMapa({
   );
 
   return (
-    <div className="mk-editor-mapa" data-testid="editor-no-mapa">
+    <div className={`mk-editor-mapa${mouseNoAparelho ? " mk-editor-mapa--computador" : ""}${emLote && loteAoLado ? " mk-editor-mapa--lote-lado" : ""}`} data-testid="editor-no-mapa">
       {/* cabeçalho dos formulários do sistema: ✕ à esquerda, título no meio */}
       <div className="mk-mhdr mk-mhdr--edit mk-editor-mapa__cab">
         <button type="button" className="mk-mhdr__round" aria-label={rotuloDoVoltar} title={rotuloDoVoltar} onClick={voltar} data-testid="editor-voltar">
           <X size={20} aria-hidden />
+          {/* D-PROD-405: no computador o botão diz o que faz (no celular fica só o ✕) */}
+          <span className="mk-editor-mapa__voltar-rotulo">{rotuloDoVoltar}</span>
         </button>
         <div className="mk-mhdr__center">
           <span className="mk-mhdr__title">{titulo}</span>
@@ -811,7 +855,8 @@ export default function EditorNoMapa({
           </div>
           {menu !== "mais" && (
             <div className="mk-editor-mapa__rodape mk-editor-mapa__rodape--aviso">
-              {podeMexer ? `Toque num pasto, ponto ou linha para ${pode?.editar ? "editar" : "excluir"}` : "Toque no + para adicionar ao mapa"}
+              {/* D-PROD-405: no computador, "Clique" (o "Toque" é do celular) */}
+              {podeMexer ? `${mouseNoAparelho ? "Clique" : "Toque"} num pasto, ponto ou linha para ${pode?.editar ? "editar" : "excluir"}` : `${mouseNoAparelho ? "Clique" : "Toque"} no + para adicionar ao mapa`}
             </div>
           )}
         </>
@@ -822,6 +867,7 @@ export default function EditorNoMapa({
         <Folha titulo="Adicionar ponto" onFechar={() => setMenu(null)} testId="editor-tipos-de-ponto">
           <Bloco icone={<Flag size={24} aria-hidden />} texto="Ponto de referência" onClick={() => comecar("ponto")} />
           <Bloco icone={<Package size={24} aria-hidden />} texto="Cocho ou depósito" onClick={() => comecar("ponto", { tipoPonto: "Cocho" })} />
+          <Bloco icone={<ListPlus size={24} aria-hidden />} texto="Pontos em lote" onClick={() => comecar("lote")} />
         </Folha>
       )}
 
@@ -852,7 +898,28 @@ export default function EditorNoMapa({
                 <Check size={16} aria-hidden /> Fixar ponto
               </button>
             )}
-            {modo && modo.tipo !== "ponto" && selecionado == null && (
+            {emLote && (
+              <>
+                {!mouseAtivo && (
+                  <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={adicionar} disabled={lote.salvando} data-testid="editor-adicionar">
+                    <Plus size={16} aria-hidden /> Adicionar
+                  </button>
+                )}
+                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={lote.tirarUltimo} disabled={!lote.itens.length || lote.salvando} data-testid="editor-desfazer">
+                  <Undo2 size={16} aria-hidden /> Desfazer
+                </button>
+                {loteAoLado ? (
+                  <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={salvarLote} disabled={!lote.itens.length || lote.salvando} data-testid="editor-salvar-lote">
+                    {lote.salvando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} {lote.salvando ? "Salvando…" : `Salvar (${lote.itens.length})`}
+                  </button>
+                ) : (
+                  <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={() => setListaDoLote(true)} disabled={!lote.itens.length} data-testid="editor-lista-lote">
+                    <List size={16} aria-hidden /> Lista ({lote.itens.length})
+                  </button>
+                )}
+              </>
+            )}
+            {modo && modo.tipo !== "ponto" && modo.tipo !== "lote" && selecionado == null && (
               <>
                 {!mouseAtivo && (
                   <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={adicionar} data-testid="editor-adicionar">
@@ -917,6 +984,14 @@ export default function EditorNoMapa({
         </>
       )}
 
+      {/* D-PROD-405: a lista do lote — no computador, o painel à esquerda (o mapa continua à vista e recebe o clique);
+          no celular, a janela por cima do mapa, aberta pela "Lista" */}
+      {emLote && loteAoLado && <PainelPontosEmLote lote={lote} aoLado onSalvar={salvarLote} />}
+      {emLote && !loteAoLado && listaDoLote && createPortal(
+        <PainelPontosEmLote lote={lote} aoLado={false} onVoltarAoMapa={() => { lote.abrir(null); setListaDoLote(false); }} onSalvar={salvarLote} />,
+        document.body
+      )}
+
       {/* a janela dos dados, por cima do mapa: ✕ Descartar · título · ✓ Salvar, e o formulário de sempre */}
       {janela && createPortal(
         <div className="mk-editor-janela" role="dialog" aria-modal="true" aria-label="Dados" data-testid="editor-janela">
@@ -970,8 +1045,8 @@ export default function EditorNoMapa({
       <ConfirmDialog
         open={descartando}
         onOpenChange={(aberto) => { if (!aberto) setDescartando(false); }}
-        title={forma ? "Descartar as mudanças?" : "Descartar o desenho?"}
-        description={forma ? "As mudanças no desenho ainda não foram salvas e serão perdidas." : "Os pontos que você colocou no mapa serão perdidos."}
+        title={forma ? "Descartar as mudanças?" : emLote ? "Descartar os pontos do lote?" : "Descartar o desenho?"}
+        description={forma ? "As mudanças no desenho ainda não foram salvas e serão perdidas." : emLote ? "Os pontos marcados no lote ainda não foram salvos e serão perdidos." : "Os pontos que você colocou no mapa serão perdidos."}
         confirmText="Descartar"
         cancelText="Continuar editando"
         variant="destructive"
