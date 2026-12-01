@@ -1,7 +1,7 @@
 /**
  * Constantes da Junção de Lotes (R2C-P1, D-PROD-104). Módulo sem dependências
  * para ser importado pelo cancelamento e pela guarda do POST genérico sem ciclo
- * de imports. Etapa 3B-1 (D-PROD-409): o comando de junção saiu; ficam só as
+ * de imports. Etapa 3B-1 (D-PROD-410): o comando de junção saiu; ficam só as
  * marcas que reconhecem as junções antigas no histórico e no cancelamento.
  */
 export const TIPO_JUNCAO = 'Junção de Lotes';

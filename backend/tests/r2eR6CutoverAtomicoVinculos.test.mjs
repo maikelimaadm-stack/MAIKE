@@ -212,7 +212,7 @@ describe('R6-A — cutover atômico', () => {
     const rp = await patch;
     assert.equal(rp.statusCode, 409, rp.body);
     assert.equal(rp.json().code, 'REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO');
-    // Etapa 3B-1 (D-PROD-409): a entrada nova cai no grupo (pasto × categoria) que já tinha o saldo de abertura.
+    // Etapa 3B-1 (D-PROD-410): a entrada nova cai no grupo (pasto × categoria) que já tinha o saldo de abertura.
     const posNovo = await posicaoDaEntrada(c.cliente.id, ln.id);
     const doNovo = await prisma().partidaRebanho.aggregate({ where: { cliente_id: c.cliente.id, posicao_id: posNovo.id, origem_id: ln.id, ativa: true }, _sum: { delta: true } });
     assert.equal(doNovo._sum.delta, 30, 'lote criado durante o corte entrou no ledger');

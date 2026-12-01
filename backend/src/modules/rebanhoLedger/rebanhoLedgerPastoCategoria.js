@@ -1,7 +1,7 @@
 /**
  * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — os CAMINHOS DE ESCRITA do modelo `pasto_categoria`.
  *
- * Contrato (desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 2). Desde a etapa 3B-1 (D-PROD-409) é a ÚNICA
+ * Contrato (desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 2). Desde a etapa 3B-1 (D-PROD-410) é a ÚNICA
  * implementação: cada função do ledger (serviço, manejos, correção, informação) chama direto a sua daqui, com a
  * `ativacao` já lida sob a trava da empresa, e a mesma forma de resposta de antes (o mapa e os formulários não mudam).
  *
@@ -350,7 +350,7 @@ export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lo
   }
   const eventos = [...new Map(partidas.map((p) => [p.evento_id, p.evento])).values()];
   const tocadas = [...new Set(partidas.map((p) => p.posicao_id))];
-  // D-PROD-409: as cabeças vieram de um evento AGREGADO da ativação (saldo de abertura ou migração) que também pôs
+  // D-PROD-410: as cabeças vieram de um evento AGREGADO da ativação (saldo de abertura ou migração) que também pôs
   // outras origens no mesmo grupo — o peso gravado é a média das origens e não se separa por origem. Excluir só esta
   // entrada deixaria as outras com o peso errado; recusa (o grupo fica como está).
   for (const ev of eventos) {

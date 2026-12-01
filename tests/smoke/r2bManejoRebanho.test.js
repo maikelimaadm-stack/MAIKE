@@ -174,7 +174,7 @@ describe('PR168-R2 paridade frontend × servidor (nascimento)', () => {
 });
 
 describe('R2C-P1 junção de lotes — frontend (etapa 3B-1: o comando saiu; o histórico fica)', () => {
-  it('o envio da junção saiu do app (D-PROD-409): sem corpo, prévia nem envio de junção', async () => {
+  it('o envio da junção saiu do app (D-PROD-410): sem corpo, prévia nem envio de junção', async () => {
     const dominio = await import('@/domain/lotes/manejoRebanho');
     const servico = await import('@/services/manejoRebanhoService');
     expect(dominio.corpoJuncao).toBeUndefined();

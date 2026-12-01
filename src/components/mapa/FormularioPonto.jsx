@@ -72,7 +72,7 @@ const MSG_LIGACAO_AMBIGUA = "Há mais de um cocho/depósito com o mesmo nome des
 const MSG_TROCA_COM_HISTORICO = "Não é possível trocar o tipo deste ponto: o cocho/depósito dele tem histórico (leituras, lançamentos ou estoque). Nada foi alterado.";
 
 
-function ProdutoSuplementacaoSelect({ value, onChange }) {
+export function ProdutoSuplementacaoSelect({ value, onChange }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
 
   const { data: produtos = [] } = useQuery({

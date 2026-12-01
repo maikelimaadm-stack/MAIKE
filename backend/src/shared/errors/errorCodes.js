@@ -714,7 +714,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     http: 409,
     meaning: 'mais de uma categoria de manejo ativa corresponde à categoria oficial; o formulário precisa escolher; nada foi gravado',
   },
-  // R2C-P1 (D-PROD-104) — Junção de Lotes. Etapa 3B-1 (D-PROD-409): o comando saiu (o grupo igual já é um só); fica
+  // R2C-P1 (D-PROD-104) — Junção de Lotes. Etapa 3B-1 (D-PROD-410): o comando saiu (o grupo igual já é um só); fica
   // só a recusa do POST genérico.
   JUNCAO_SOMENTE_POR_COMANDO: {
     http: 409,
@@ -759,9 +759,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   REBANHO_LEDGER_CANCELAMENTO_LEGADO: { http: 409, meaning: 'empresa no ledger: movimento anterior à ativação fica no histórico e não é desfeito pelo modelo antigo; registre a correção como manejo novo' },
   REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO: { http: 409, meaning: 'reconstrução pelas entradas exige empresa sem movimentação legada ativa e lotes no estado da própria entrada' },
   REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO: { http: 409, meaning: 'há movimentação legada ativa depois da data de corte' },
-  // Rebanho por pasto × categoria (D-PROD-400; único modelo desde a etapa 3B-1, D-PROD-409).
-  REBANHO_ENTRADA_ABERTURA_COMPARTILHADA: { http: 409, meaning: 'a entrada veio do saldo de abertura junto com outras no mesmo grupo (peso médio não separável); não pode ser excluída sozinha; nada foi alterado (D-PROD-409)' },
-  REBANHO_MODELO_ANTIGO: { http: 409, meaning: 'a fazenda ainda tem saldo no modelo antigo do rebanho (por origem), que não existe mais no código; nada foi gravado (D-PROD-409)' },
+  // Rebanho por pasto × categoria (D-PROD-400; único modelo desde a etapa 3B-1, D-PROD-410).
+  REBANHO_ENTRADA_ABERTURA_COMPARTILHADA: { http: 409, meaning: 'a entrada veio do saldo de abertura junto com outras no mesmo grupo (peso médio não separável); não pode ser excluída sozinha; nada foi alterado (D-PROD-410)' },
+  REBANHO_MODELO_ANTIGO: { http: 409, meaning: 'a fazenda ainda tem saldo no modelo antigo do rebanho (por origem), que não existe mais no código; nada foi gravado (D-PROD-410)' },
   REBANHO_SALDO_ORIGEM_NEGATIVO: { http: 409, meaning: 'o fato deixaria o saldo de uma origem negativo em alguma data (os rateios já feitos não mudam); nada foi gravado' },
   // Reservado e sem uso: o usuário nunca escolhe a origem (decisão de 2026-12-01; a origem é rastreio proporcional).
   REBANHO_ORIGEM_SEM_SALDO: { http: 409, meaning: 'a origem escolhida não tem cabeças nesta posição na data do fato; nada foi gravado' },

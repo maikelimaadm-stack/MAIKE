@@ -50,7 +50,7 @@ const recusado = async (r, status, codigo) => {
 };
 const BOI = 'Boi 25 a 36 meses';
 
-/** Empresa no ledger (modo entradas): desde a etapa 3B-1 (D-PROD-409) a ativação já nasce no modelo pasto × categoria. */
+/** Empresa no ledger (modo entradas): desde a etapa 3B-1 (D-PROD-410) a ativação já nasce no modelo pasto × categoria. */
 const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });

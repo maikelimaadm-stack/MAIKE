@@ -89,7 +89,7 @@ describe('EA-1/EA-2 — várias categorias, sem nome de lote', () => {
 
     const p = prisma();
     const posicoes = await p.posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, area_id: c.A.id }, orderBy: { categoria: 'asc' } });
-    // Etapa 3B-1 (D-PROD-409): o grupo não guarda a entrada; ela vive em cada partida (origem_id).
+    // Etapa 3B-1 (D-PROD-410): o grupo não guarda a entrada; ela vive em cada partida (origem_id).
     assert.deepEqual(posicoes.map((x) => [x.categoria, x.quantidade_cabecas, x.lote_entrada_id]), [['Garrote', 40, null], ['Novilha', 10, null]]);
     const eventos = await p.eventoRebanho.findMany({ where: { cliente_id: c.cliente.id, tipo: 'ENTRADA' } });
     assert.equal(eventos.length, 1);

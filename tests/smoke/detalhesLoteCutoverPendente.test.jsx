@@ -158,7 +158,7 @@ describe("DetalhesLote no ledger (posições): formulários abrem como antes", (
       expect(toast.error).not.toHaveBeenCalled();
     }
   );
-  it("sem Juntar Lotes (etapa 3B-1, D-PROD-409): o grupo igual já é um só", async () => {
+  it("sem Juntar Lotes (etapa 3B-1, D-PROD-410): o grupo igual já é um só", async () => {
     await renderizar([posicao("p1"), posicao("p2")]);
     await acao("Mover");
     expect(screen.queryByRole("button", { name: "Juntar Lotes" })).toBe(null);

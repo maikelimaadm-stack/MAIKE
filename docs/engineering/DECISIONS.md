@@ -11827,11 +11827,27 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Onde:** `src/domain/mapa/pedidoDoEditor.js` (novo), `src/domain/mapa/cadastroPontosEmLote.js`, `src/Layout.jsx`, `src/pages/MapaGeral.jsx`, `src/pages/MapaCadastro.jsx`, `src/components/mapa/EditorNoMapa.jsx` (`soLote` virou `pedido`).
 - **Testes:** `tests/smoke/cadastroNoEditorD408.test.jsx` (N1 regra pura, N2 Cadastro, N3 editor com o pedido), `tests/smoke/cadastroNoEditorMapaGeralD408.test.jsx` (G1 a G5, com o MapaGeral real), `tests/smoke/permissoesPontaAPonta.test.jsx` (PERM-D408) e o ADM-03 de `menuAdministradorFazenda.test.js` (a regra nova do `podeVerEstaTela`). Ajustados de propósito: os que esperavam o `MapaDesenho` no `?novo=` e no "Editar no mapa" (`cadastroMapaCelularD333`, `cadastroMapaFecharD340`, `mapaCadastroNoDedoD361` MC-02/03, `cadastroMapaMotor`) agora conferem o endereço do editor do Mapa Geral; `pontosEmLoteD405` passou de `soLote` a `pedido` e lê o endereço do lote do módulo novo.
 
-## D-PROD-409 — Rebanho por pasto × categoria, etapa 3B-1: o modelo antigo sai do código (sem a volta, sem junção)
+## D-PROD-409 — Pontos em lote: o "Para todos" mostra os dados do tipo (cocho, depósito, bebedouro)
+
+**Data:** 2026-12-01 · **Origem:** o proprietário: "em pontos em lote quando escolho exemplo cocho não aparece as outras informações necessárias a preencher" · **Migration:** nenhuma · **APK:** não precisa (o painel é do site; o app recebe na próxima atualização do site) · **Relatório:** [`MAIKE-PONTOS-EM-LOTE-DADOS-D409-REPORT.md`](./MAIKE-PONTOS-EM-LOTE-DADOS-D409-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-409. O marcador passa a D-PROD-410. Conferir de novo antes do merge (regra A5).
+
+- **Antes:** no painel do lote (D-PROD-405), o "Para todos" pedia só tipo, nome e sigla. Escolhido "Cocho", nada mais aparecia; os campos obrigatórios do cocho (depósito, limite, metragem, cobertura) só existiam abrindo ponto a ponto, e o Salvar recusava o lote com "Selecione o depósito vinculado ao cocho." sem a pessoa ver onde preencher.
+- **Decisão:** escolhido o tipo no "Para todos", aparecem logo abaixo os **dados do tipo que valem para todos os pontos**, com os mesmos rótulos e opções do formulário de um ponto:
+  - **Cocho:** depósito de onde sai o produto (padrão "o mais perto de cada ponto", o depósito a até 20 m da D-PROD-405), produto padrão, limite (kg), metragem (m) e cobertura;
+  - **Depósito:** limite (kg) e estoque mínimo (kg);
+  - **Bebedouro:** tipo, capacidade de água (litros), origem da água e as rotinas de limpeza e inspeção (padrões 30 e 7 dias);
+  - outros tipos: nada a mais.
+- "Aplicar a todos" leva o tipo, os nomes em sequência e esses dados a cada ponto (`aplicarTipoATodos` com `dados`). Só entram os campos do tipo escolhido (`dadosComunsDoTipo`), e um campo deixado vazio **não apaga** o que o ponto já tinha. **Setor e pastos continuam os do lugar** de cada ponto (o pasto em que ele foi marcado): dependem do lugar, não valem para todos. Cada ponto continua podendo ser aberto e ajustado no formulário de sempre.
+- **Onde:** `src/domain/mapa/cadastroPontosEmLote.js` (`dadosComunsDoTipo`, `aplicarTipoATodos`), `src/components/mapa/PainelPontosEmLote.jsx`, `src/components/mapa/useLoteDePontos.js` (os depósitos da fazenda), `src/components/mapa/FormularioPonto.jsx` (`ProdutoSuplementacaoSelect` exportado, o mesmo seletor de produto), `src/styles/editor-no-mapa.css`.
+- **Testes:** `tests/smoke/pontosEmLoteDadosD409.test.jsx` (LD1 regra pura, LD2 painel); `pontosEmLoteD405` ganhou o seletor de produto no formulário falso.
+
+## D-PROD-410 — Rebanho por pasto × categoria, etapa 3B-1: o modelo antigo sai do código (sem a volta, sem junção)
 
 **Data:** 2026-12-01 · **Origem:** o proprietário, depois da ativação da FAZENDA KAIMAN I (D-PROD-407): remover o modelo antigo por completo, inclusive a volta; nenhuma fazenda volta ao modelo antigo · **Migration:** nenhuma (o `schema.prisma` não muda) · **Relatório:** [`REBANHO-ETAPA3B1-REPORT.md`](./REBANHO-ETAPA3B1-REPORT.md)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-408; antes do merge, a `main` deu a D-PROD-408 ao Cadastro do Mapa, e esta passou a D-PROD-409. O marcador passa a D-PROD-410. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-408; antes do merge, a `main` deu a D-PROD-408 ao Cadastro do Mapa e a D-PROD-409 aos pontos em lote, e esta passou a D-PROD-410. O marcador passa a D-PROD-411. Conferir de novo antes do merge (regra A5).
 
 - **Um modelo só:** todo comando do rebanho (entrada, exclusão e correção da entrada, transferência, morte/abate, nascimento, pesagem, mudança de categoria, identificador, editar informação, cancelamento) chama direto a implementação do modelo pasto × categoria. Saem o modelo por origem (`por_origem`), o desvio `ehPastoCategoria`, `modeloDaAtivacao` e as primitivas da identidade antiga (`posicaoDaIdentidade`, `moldeDe`, `chaveIdentidade`, a gravação de partida sem origem).
 - **Junção de lotes sai:** no modelo pasto × categoria o grupo igual no mesmo pasto já é um só (D-PROD-403). Saem a rota `POST /movimentacoes-mapa/comandos/juncao-lotes`, o comando, o botão "Juntar Lotes", o formulário e as funções de envio do app. As junções antigas continuam no histórico e no cancelamento; o POST genérico continua recusando junção (`JUNCAO_SOMENTE_POR_COMANDO`).
@@ -11840,7 +11856,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Ativação antiga (`modelo` NULL):** sem partida ativa, o primeiro comando a passa ao modelo novo; com partida ativa, comandos e leituras recusam com 409 `REBANHO_MODELO_ANTIGO` (falha fechada). Os códigos da troca de modelo e da junção saem do catálogo.
 - **Toda partida com origem:** a única gravação de `PartidaRebanho` é `inserirPartidasComOrigem`, que recusa partida sem `origem_id` (preparo da 3B-2, que torna a coluna NOT NULL). A verificação (`GET /rebanho/verificacao`) conta QUALQUER partida ativa sem origem.
 - **Exclusão de entrada da abertura compartilhada:** a entrada cujas cabeças vieram de um evento agregado da ativação (saldo de abertura ou migração) junto com outras origens no mesmo grupo não é excluída sozinha (409 `REBANHO_ENTRADA_ABERTURA_COMPARTILHADA`): o peso gravado é a média e não se separa por origem.
-- **Gate:** `gate:rebanho-ssot` ganha a regra `P409-MODELO-UNICO` (nada do modelo antigo, da trava nem das rotas que saíram; partida só por `inserirPartidasComOrigem`, com a recusa; ativação só no serviço, com `modelo: MODELO_PASTO_CATEGORIA`), com 17 provas novas.
+- **Gate:** `gate:rebanho-ssot` ganha a regra `P410-MODELO-UNICO` (nada do modelo antigo, da trava nem das rotas que saíram; partida só por `inserirPartidasComOrigem`, com a recusa; ativação só no serviço, com `modelo: MODELO_PASTO_CATEGORIA`), com 17 provas novas.
 - **Fica para a 3B-2:** rename `CADANIMAIS`, saída das colunas velhas (`PosicaoRebanho.lote_entrada_id`, `linhagem`, `numero_lote`; colunas de saldo do `Lote`), `origem_id` NOT NULL + FK, e a leitura de empresa sem ledger (`areaPastagemRepository`, cadastro de lotes).
 
-<!-- Próxima decisão: D-PROD-410 -->
+<!-- Próxima decisão: D-PROD-411 -->

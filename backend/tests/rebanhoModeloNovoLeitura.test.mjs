@@ -8,7 +8,7 @@
  *  - `origens[]` (saldo > 0 por origem, ordem de desempate do proporcional, rótulo, origem NASCIMENTO incluída);
  *  - `data_entrada` = início da ocupação contínua (inclusive 0 → >0 → 0 → >0) e `sistema_produtivo` da maior origem;
  *  - `incluir_vazias`, posições antigas fora da lista, partidas inativas fora da conta;
- *  - etapa 3B-1 (D-PROD-409): a ativação nasce no modelo novo; ativação antiga (`modelo` NULL) com saldo → 409
+ *  - etapa 3B-1 (D-PROD-410): a ativação nasce no modelo novo; ativação antiga (`modelo` NULL) com saldo → 409
  *    REBANHO_MODELO_ANTIGO, sem nenhuma leitura pelo modelo que saiu.
  * PostgreSQL real, HTTP autenticado, dados sintéticos.
  */
@@ -246,7 +246,7 @@ describe('etapa 3A — GET /rebanho/posicoes no modelo pasto × categoria', () =
   });
 });
 
-// ─── Etapa 3B-1 (D-PROD-409): um modelo só ─────────────────────────────────
+// ─── Etapa 3B-1 (D-PROD-410): um modelo só ─────────────────────────────────
 
 describe('etapa 3B-1 — a leitura só segue o modelo pasto × categoria', () => {
   test('LN4: ativação pela API nasce no modelo novo; ativação antiga (modelo NULL) com saldo → 409 REBANHO_MODELO_ANTIGO', async () => {

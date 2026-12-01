@@ -11,7 +11,7 @@
  * política materna, categoria do filhote, categoria de manejo, distribuição da
  * baixa) chegam por `deps` — injeção, para não criar ciclo de import.
  *
- * Etapa 3B-1 (D-PROD-409): só existe o modelo pasto × categoria; cada manejo
+ * Etapa 3B-1 (D-PROD-410): só existe o modelo pasto × categoria; cada manejo
  * chama direto a implementação dele (`rebanhoLedgerPastoCategoria.js`). A
  * Junção de lotes (R2C) saiu: no modelo pasto × categoria o grupo igual na
  * mesma área já é um só (D-PROD-403).

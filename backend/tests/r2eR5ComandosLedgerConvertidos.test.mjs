@@ -69,7 +69,7 @@ const cenario = async () => {
   const curva = await criarCurvaGanhoDeTeste(p, { clienteId: adm.cliente.id, empresaId: empresa.id });
   const c = { cliente: adm.cliente, tok, tokComum, empresa, setor, curva, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
   c.bois1 = await entrada(c, { nome: 'BOIS 1', qtd: 40, peso: 400 });
-  // Etapa 3B-1 (D-PROD-409): a mesma categoria no mesmo pasto é UM grupo — BOIS 2 tem identificador próprio para
+  // Etapa 3B-1 (D-PROD-410): a mesma categoria no mesmo pasto é UM grupo — BOIS 2 tem identificador próprio para
   // continuar sendo outro grupo (duas posições de bois no pasto A).
   c.bois2 = await entrada(c, { nome: 'BOIS 2', qtd: 30, peso: 420, extra: { identificador_sigla: 'B2' } });
   c.vacas = await entrada(c, { nome: 'VACAS', qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
@@ -361,7 +361,7 @@ describe('R5 conv. — regras de cada comando sobre posições', () => {
     assert.equal(await total(c), 140);
   });
 
-  // R5 (junção) saiu na etapa 3B-1 (D-PROD-409): o comando de junção não existe mais.
+  // R5 (junção) saiu na etapa 3B-1 (D-PROD-410): o comando de junção não existe mais.
 });
 
 describe('R5 conv. — concorrência real (3 rodadas)', () => {

@@ -69,7 +69,7 @@ const semAcento = (v) =>
 /**
  * R2C-P1 (D-PROD-104): o POST genérico nunca grava junção. Recusa o tipo, o
  * legado ('Entrada' com motivo 'Junção de Lotes') e o marcador de snapshot do
- * navegador antigo. Outras entradas legítimas passam. Etapa 3B-1 (D-PROD-409):
+ * navegador antigo. Outras entradas legítimas passam. Etapa 3B-1 (D-PROD-410):
  * o comando de junção também saiu — no modelo pasto × categoria o grupo igual
  * na mesma área já é um só.
  * @param {unknown} entrada

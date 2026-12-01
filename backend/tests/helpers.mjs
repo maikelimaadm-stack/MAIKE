@@ -459,7 +459,7 @@ export const baixaLegada = async ({ lote, quantidade, data = '2026-10-29', tipo 
 };
 
 /**
- * Etapa 3B-1 (D-PROD-409): o rebanho é só o modelo pasto × categoria — a posição é o GRUPO e a entrada vive em cada
+ * Etapa 3B-1 (D-PROD-410): o rebanho é só o modelo pasto × categoria — a posição é o GRUPO e a entrada vive em cada
  * partida (`origem_id`). O grupo que recebeu cabeças da entrada `loteId` (a primeira partida dela; opcionalmente numa
  * área), no lugar da antiga busca por `PosicaoRebanho.lote_entrada_id`.
  * @param {string} clienteId @param {string} loteId @param {string|null} [areaId]

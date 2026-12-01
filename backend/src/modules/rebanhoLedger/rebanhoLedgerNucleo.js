@@ -15,7 +15,7 @@
  *  - identidade: o GRUPO do modelo pasto × categoria (área, categoria, sexo,
  *    categoria de manejo, identificador — `rebanhoLedgerGrupo.js`); a origem
  *    vive em cada partida (`PartidaRebanho.origem_id`). Nunca o nome. Desde a
- *    etapa 3B-1 (D-PROD-409) não existe outro modelo;
+ *    etapa 3B-1 (D-PROD-410) não existe outro modelo;
  *  - travas: área (ordem de id) → posição (ordem de id).
  */
 
@@ -83,7 +83,7 @@ export const ponto = (passo) => {
 
 // ─── Ativação ──────────────────────────────────────────────────────────────
 
-/** O único modelo do rebanho desde a etapa 3B-1 (D-PROD-409): a posição é o grupo pasto × categoria. */
+/** O único modelo do rebanho desde a etapa 3B-1 (D-PROD-410): a posição é o grupo pasto × categoria. */
 export const MODELO_PASTO_CATEGORIA = 'pasto_categoria';
 
 /** Ativação da empresa (ou null = empresa sem ledger). Leitura crua: quem decide o modelo usa as funções abaixo. */
@@ -91,7 +91,7 @@ export const ativacaoDaEmpresa = (tx, clienteId, empresaId) =>
   tx.rebanhoLedgerAtivacao.findUnique({ where: { cliente_id_empresa_id: { cliente_id: clienteId, empresa_id: empresaId } } });
 
 /**
- * Etapa 3B-1 (D-PROD-409): o modelo antigo (`por_origem`, `modelo` NULL) não existe mais no código. Uma ativação ainda
+ * Etapa 3B-1 (D-PROD-410): o modelo antigo (`por_origem`, `modelo` NULL) não existe mais no código. Uma ativação ainda
  * com `modelo` NULL só pode ser de empresa ativada antes da 3B-1 (empresa nova nasce com `modelo = 'pasto_categoria'`):
  *  - sem nenhuma partida ativa, não há nada a migrar — ela passa ao modelo novo (`promover`: grava `modelo` na
  *    transação do comando, sob a trava da empresa; leitura: só é tratada como modelo novo);
@@ -342,7 +342,7 @@ const TIPOS_PESO_DERIVADO = Object.freeze(['TRANSFERENCIA', 'JUNCAO', 'MUDANCA_C
  * Etapa 3A (D-PROD-400): todo evento gravado pelo modelo pasto × categoria leva `dados.modelo`. Os ids de posição
  * DENTRO do JSON (`dados.pesos_derivados`, `maes_posicao_ids`) de um evento ANTIGO (anterior à migração da fazenda)
  * apontam para posições antigas, cujas partidas foram para os grupos — por isso a guarda só reconfere os eventos do
- * modelo novo. Desde a etapa 3B-1 (D-PROD-409) não existe outro modelo: o filtro é fixo.
+ * modelo novo. Desde a etapa 3B-1 (D-PROD-410) não existe outro modelo: o filtro é fixo.
  */
 const FILTRO_DO_MODELO = Prisma.sql`AND ev.dados ? 'modelo'`;
 
@@ -451,7 +451,7 @@ export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaM
 };
 
 // Partidas: a ÚNICA escrita é `inserirPartidasComOrigem` (`rebanhoLedgerOrigem.js`), que exige `origem_id` em toda
-// partida (etapa 3B-1, D-PROD-409; a 3B-2 torna a coluna NOT NULL).
+// partida (etapa 3B-1, D-PROD-410; a 3B-2 torna a coluna NOT NULL).
 
 export const auditarPosicoes = async (contexto, tx, clienteId, ids, antes) => {
   const depois = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: [...new Set(ids)] } } });

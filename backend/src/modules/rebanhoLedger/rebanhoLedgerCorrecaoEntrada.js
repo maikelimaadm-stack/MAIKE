@@ -6,7 +6,7 @@
  * Reescreve o MESMO fato com os mesmos ids e reprojeta pela função canônica.
  * Nada aqui cria entrada, transferência ou escreve no Lote.
  *
- * Etapa 3B-1 (D-PROD-409): só existe o modelo pasto × categoria; a correção é
+ * Etapa 3B-1 (D-PROD-410): só existe o modelo pasto × categoria; a correção é
  * `corrigirEntradaPastoCategoria` (grupo, origem e peso do grupo).
  */
 import { corrigirEntradaPastoCategoria } from './rebanhoLedgerPastoCategoria.js';

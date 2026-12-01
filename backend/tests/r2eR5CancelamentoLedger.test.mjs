@@ -225,5 +225,5 @@ describe('R5 cancelamento no ledger — concorrência, rollback e replay', () =>
     assert.deepEqual([await saldo(a, a.A), await saldo(b, b.A)], [500, 470]);
     assert.deepEqual(await foto(b), antesB);
   });
-  // CL9 (junção) saiu na etapa 3B-1 (D-PROD-409): o comando de junção não existe mais.
+  // CL9 (junção) saiu na etapa 3B-1 (D-PROD-410): o comando de junção não existe mais.
 });

@@ -224,7 +224,7 @@ describe('R3 P2 — nascimento conserva as matrizes certificadas', () => {
     const pv = await pos(c, daEntrada(v, c.A));
     await ok(nascimento(c, 2, '05'));
     await ok(transferir(c, [{ posicao_id: pv.id, quantidade: 15 }], c.B, '01'));
-    // Etapa 3B-1 (D-PROD-409): no modelo pasto × categoria as vacas que chegam a A entram no MESMO grupo das
+    // Etapa 3B-1 (D-PROD-410): no modelo pasto × categoria as vacas que chegam a A entram no MESMO grupo das
     // certificadas (são mães do grupo); o controle que fica é a retirada das restantes antes do nascimento.
     await exigirNadaGravado(c, () => transferir(c, [{ posicao_id: pv.id, quantidade: 5 }], c.B, '02'), 409, SEM_SALDO);
     await verificar(c);

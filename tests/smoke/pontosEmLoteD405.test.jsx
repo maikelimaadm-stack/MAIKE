@@ -67,6 +67,7 @@ vi.mock("@/components/mapa/FormularioLinha", () => ({ FORMULARIO_LINHA_ID: "f-li
 /** O formulário do ponto falso: "Confirmar" manda os dados de um bebedouro completo (como o formulário de verdade). */
 vi.mock("@/components/mapa/FormularioPonto", () => ({
   FORMULARIO_PONTO_ID: "f-ponto",
+  ProdutoSuplementacaoSelect: () => null,
   default: (p) => (
     <form id={p.formId} data-testid="form-ponto-lote" data-item={p.item?.tempId} onSubmit={(e) => {
       e.preventDefault();

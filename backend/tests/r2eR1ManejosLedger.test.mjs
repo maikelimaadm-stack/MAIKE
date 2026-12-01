@@ -130,7 +130,7 @@ describe('R1 B1 — Morte e Abate no ledger', () => {
     assert.equal(r.movimentacao.tipo, 'Morte');
     assert.equal(r.movimentacao.quantidade_animais, 53);
     assert.equal(r.movimentacao.efeito_servidor.comando, 'rebanho_ledger');
-    // Etapa 3B-1 (D-PROD-409): L40 e L30 (mesma categoria, mesmo pasto) são UM grupo; a baixa reparte por origem.
+    // Etapa 3B-1 (D-PROD-410): L40 e L30 (mesma categoria, mesmo pasto) são UM grupo; a baixa reparte por origem.
     const grupoBoi = await pos(c, daEntrada(l40, c.A));
     assert.equal(grupoBoi.id, (await pos(c, daEntrada(l30, c.A))).id);
     assert.equal(grupoBoi.quantidade_cabecas, 20);

@@ -208,7 +208,7 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     assert.deepEqual([dv.quantidade_cabecas, dv.status, dv.origem, dv.quantidade_entrada], [20, 'Ativo', 'MOVIMENTAÇÃO', 20]);
   });
 
-  // A prova da junção saiu na etapa 3B-1 (D-PROD-409): o comando de junção não existe mais.
+  // A prova da junção saiu na etapa 3B-1 (D-PROD-410): o comando de junção não existe mais.
 
   test('homônimo: movimento ativo de OUTRO lote com o mesmo nome (com id) não bloqueia; registro legado só por nome bloqueia (fail-closed)', async () => {
     const c = await cenario();

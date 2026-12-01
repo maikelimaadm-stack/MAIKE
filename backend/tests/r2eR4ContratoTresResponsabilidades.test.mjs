@@ -164,7 +164,7 @@ describe('R4 L — cadastro só de entradas também na empresa não migrada (PR1
 // ═══ Empresa ATIVADA: as três responsabilidades ponta a ponta ════════════════
 
 describe('R4 C — contrato das três responsabilidades (empresa no ledger)', () => {
-  // Etapa 3B-1 (D-PROD-409): sem junção (o grupo igual já é um só); o nascimento cria só a origem NASCIMENTO.
+  // Etapa 3B-1 (D-PROD-410): sem junção (o grupo igual já é um só); o nascimento cria só a origem NASCIMENTO.
   test('C1: 500 → 300 A / 200 B; morte 5 em B = 195; pesagem B; nascimento sem entrada nova; 02 depois 01; Lote 500 intacto', async () => {
     const c = await cenario();
     const l = await entrada(c, { nome: 'COMPRA 500', qtd: 500, peso: 400 });

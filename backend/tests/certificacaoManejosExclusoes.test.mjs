@@ -263,7 +263,7 @@ describe('CERT-2 — entrada → nascimento → transferência dos bezerros → 
   });
 });
 
-describe('CERT-3 — baixas (a junção saiu na etapa 3B-1, D-PROD-409)', () => {
+describe('CERT-3 — baixas (a junção saiu na etapa 3B-1, D-PROD-410)', () => {
   test('abate e morte pelo comando de BAIXA (multi-categoria) — mesma reversão', async () => {
     const c = await base();
     await entrada(c, { nome: 'B1', qtd: 30 });

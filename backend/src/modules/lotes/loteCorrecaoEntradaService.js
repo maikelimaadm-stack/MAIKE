@@ -18,7 +18,7 @@
  *  - lote no retrato exato da entrada e toda auditoria explicada (ida e volta
  *    de saldo não passa: "saldo igual ao da entrada" não prova ausência de manejo);
  *  - no ledger (modelo pasto × categoria, o único desde a etapa 3B-1,
- *    D-PROD-409): todas as partidas da origem (`origem_id` = este lote, ativas
+ *    D-PROD-410): todas as partidas da origem (`origem_id` = este lote, ativas
  *    OU inativas) são do evento ENTRADA próprio e nada depois toca o grupo
  *    (`avaliarCorrecaoEntradaPastoCategoria`).
  *
@@ -341,7 +341,7 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
     area_atual_id: area?.id ?? null,
     area_atual_nome: area?.nome ?? null,
   });
-  // Etapa 3B-1 (D-PROD-409): no modelo pasto × categoria o nome do grupo é calculado e o identificador muda só pelo
+  // Etapa 3B-1 (D-PROD-410): no modelo pasto × categoria o nome do grupo é calculado e o identificador muda só pelo
   // comando do identificador; o cadastro da entrada não reescreve posição.
   ponto('correcao_entrada:apos_lote');
   const publico = comoLotePublico(atualizado);

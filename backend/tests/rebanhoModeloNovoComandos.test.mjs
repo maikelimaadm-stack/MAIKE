@@ -357,7 +357,7 @@ describe('Modelo novo — guardas do modelo', () => {
     const p = await rebanho(c, 'Pesagem', [{ lote_id: antiga.id, peso_medio_kg: 400 }]);
     assert.equal(p.statusCode, 409, p.body);
     assert.equal(p.json().code, 'REBANHO_POSICAO_MIGRADA');
-    // Etapa 3B-1 (D-PROD-409): a junção saiu (o grupo igual já é um só) — a rota não existe mais.
+    // Etapa 3B-1 (D-PROD-410): a junção saiu (o grupo igual já é um só) — a rota não existe mais.
     const j = await req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: g.id, lote_origem_ids: [antiga.id], data_movimentacao: '2026-11-02' });
     assert.equal(j.statusCode, 404, j.body);
     const ed = await req('PATCH', `/rebanho/posicoes/${antiga.id}/informacoes`, c.tok, { empresa_id: c.empresa.id, nome: 'X' });

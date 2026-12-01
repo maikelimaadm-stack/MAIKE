@@ -106,7 +106,7 @@ const exigirNada = async (c, acao, status, codigo) => {
   return r;
 };
 
-// Etapa 3B-1 (D-PROD-409): as provas do "Editar Informação" da posição POR ORIGEM (renomear sem fundir, junção,
+// Etapa 3B-1 (D-PROD-410): as provas do "Editar Informação" da posição POR ORIGEM (renomear sem fundir, junção,
 // propagação do nome do cadastro) saíram com o modelo antigo. No modelo pasto × categoria o nome do grupo é calculado
 // e o identificador muda só pelo comando do identificador — provas em `rebanhoModeloNovoComandos` (I1) e
 // `rebanhoModeloNovoIdentificador`. Aqui fica o contrato da rota: corpo fechado, autorização e isolamento.

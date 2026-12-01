@@ -84,7 +84,7 @@ const corrigir = async (c, lote, campos, { motivo = 'digitação errada', update
 const fato = async (c, loteId) => {
   const p = prisma();
   const lote = await p.lote.findUnique({ where: { id: loteId } });
-  // Etapa 3B-1 (D-PROD-409): o fato da entrada são as partidas com a origem = o lote, e os grupos delas.
+  // Etapa 3B-1 (D-PROD-410): o fato da entrada são as partidas com a origem = o lote, e os grupos delas.
   const partidas = await p.partidaRebanho.findMany({ where: { cliente_id: c.cliente.id, origem_id: loteId }, orderBy: { id: 'asc' } });
   const posicoes = await p.posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, id: { in: [...new Set(partidas.map((x) => x.posicao_id))] } } });
   const eventos = await p.eventoRebanho.findMany({ where: { cliente_id: c.cliente.id, id: { in: partidas.map((x) => x.evento_id) } } });
@@ -167,7 +167,7 @@ describe('R1 — correção elegível: o MESMO fato em todas as superfícies', (
     d = await fato(c, lote.id);
     assert.equal(d.lote.peso_entrada_kg, null);
     assert.equal(d.posicoes[0].peso_medio_kg, null);
-    // Etapa 3B-1 (D-PROD-409): no grupo, o MESMO registro passa a peso desconhecido (null, nunca zero), ativo.
+    // Etapa 3B-1 (D-PROD-410): no grupo, o MESMO registro passa a peso desconhecido (null, nunca zero), ativo.
     assert.deepEqual(d.pesos.map((w) => [w.id, w.peso_medio_kg]), [[antes.pesos[0].id, null]]);
   });
 
@@ -358,7 +358,7 @@ describe('R1 — concorrência, rollback, idempotência', () => {
 
 describe('R1 — modos de ativação e efeitos colaterais', () => {
   test('(n) entrada vinda da ativação por saldo de abertura (evento agregado) → recusa explícita; pelo modo entradas → ENTRADA própria, corrigível', async () => {
-    // Etapa 3B-1 (D-PROD-409): no modo entradas cada lote vira a ENTRADA dele (a mesma do cadastro) — corrigível.
+    // Etapa 3B-1 (D-PROD-410): no modo entradas cada lote vira a ENTRADA dele (a mesma do cadastro) — corrigível.
     {
       const c = await cenario({ ativacao: null });
       const l1 = await novoLote(c, { nome: 'L1' });

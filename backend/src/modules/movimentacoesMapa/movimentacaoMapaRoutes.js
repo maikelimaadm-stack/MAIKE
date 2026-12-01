@@ -132,7 +132,7 @@ const MANEJO_REBANHO_SCHEMA = {
 };
 
 /*
- * Etapa 3B-1 (D-PROD-409): o comando de Junção de Lotes (R2C-P1, D-PROD-104) saiu — no modelo pasto × categoria o
+ * Etapa 3B-1 (D-PROD-410): o comando de Junção de Lotes (R2C-P1, D-PROD-104) saiu — no modelo pasto × categoria o
  * grupo igual na mesma área já é um só (D-PROD-403). As junções antigas continuam no histórico e no cancelamento.
  */
 const ID_LOTE = { type: 'string', minLength: 1, maxLength: 64 };

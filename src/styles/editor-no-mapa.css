@@ -317,6 +317,8 @@
 .mk-editor-lote__comum legend { padding: 0 4px; font-size: 12px; font-weight: 700; color: #334155; }
 .mk-editor-lote__comum .mk-editor-janela__outra { margin-top: 0; height: 36px !important; min-height: 36px !important; font-size: 13.5px; }
 .mk-editor-lote__dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mk-editor-lote__dados { display: grid; gap: 8px; padding-top: 8px; border-top: 1px dashed #e2e5ea; }
+.mk-editor-lote__nota { margin: 0; font-size: 11.5px; color: #64748b; }
 .mk-editor-lote__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .mk-editor-lote__item { display: flex; align-items: stretch; gap: 4px; border: 1px solid #e2e5ea; border-radius: 10px; background: #fff; }
 .mk-editor-lote__item.is-pronto { border-left: 4px solid #16a34a; }

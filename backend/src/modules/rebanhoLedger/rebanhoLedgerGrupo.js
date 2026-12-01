@@ -7,7 +7,7 @@
  * colide com uma chave antiga (`[origem, categoria, sexo, categoria_manejo_id]`, cujo primeiro item é a origem).
  *
  * Funções puras, salvo `posicaoDoGrupo` (lê/cria a posição dentro da transação do chamador, com a área já travada).
- * Etapa 3B-1 (D-PROD-409): é o ÚNICO modelo. As posições antigas (chave começando pela origem) ficam no banco só como
+ * Etapa 3B-1 (D-PROD-410): é o ÚNICO modelo. As posições antigas (chave começando pela origem) ficam no banco só como
  * histórico da migração da etapa 3A; nenhum comando as cria nem as move.
  */
 
