@@ -11778,6 +11778,33 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Junto (2026-12-01, o proprietário: "não consigo rolar para baixo"):** o bloco de ativação fica logo abaixo do resultado ("Tudo confere" e o total), e as tabelas por pasto, categoria e origem ficam num bloco fechado ("Ver os números…"), que abre com um toque.
 - **Onde:** `src/components/configuracoes/SimulacaoModeloNovo.jsx`, `src/services/modeloNovoRebanhoService.js` (`ativarModeloNovo`, `mensagemDaAtivacao`), as camadas de API (`ativarModeloNovoRebanhoServidor`).
 
+## D-PROD-407 — FAZENDA KAIMAN I ativada no modelo pasto × categoria; o cartão de simulação e ativação sai da tela
+
+**Data:** 2026-12-01 · **Origem:** o proprietário ativou pelo botão (D-PROD-406) e pediu: "depois que eu ativar você vai remover esse botão" · **Migration:** nenhuma · **Relatório:** [`REBANHO-ATIVACAO-KAIMAN-REPORT.md`](./REBANHO-ATIVACAO-KAIMAN-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-407. O marcador passa a D-PROD-408.
+
+- **Ativação:** em 2026-12-01, pelo proprietário, com a trava ligada. Migração `cmx4x9gfh00iyjx08j02aiiys`.
+- **Conferência no banco, só leitura, feita pelo agente depois da ativação:**
+
+  | Item | Resultado |
+  |---|---|
+  | Modelo da fazenda | `pasto_categoria` |
+  | Dias conferidos | 13, todos iguais |
+  | Total antes e depois | 4.329 = 4.329 |
+  | Diferenças e avisos | 0 e 0 |
+  | Grupos com cabeças | 72 grupos em 64 pastos, nenhum repetido |
+  | Saldo negativo | nenhum |
+  | Partida ativa sem origem | nenhuma |
+  | Origem negativa | nenhuma |
+  | Quantidade da tela igual à soma das partidas | sim |
+  | Itens de rastreio | 159 partidas reapontadas, 9 divididas, 111 pesos desativados, 94 pesos criados; 112 posições antigas guardadas para a volta |
+  | Eventos e entradas | 120 eventos e 84 entradas intactos |
+
+- **Trava:** `REBANHO_MODELO_NOVO_ATIVACAO` foi ligada só para a ativação e **desligada** logo depois (`off`), com o servidor republicado.
+- **O cartão sai da tela:** o cartão de simulação e ativação em Configurações Gerais (D-PROD-404 e D-PROD-406) foi removido, junto com o serviço e as funções de API do app.
+- **O que fica no servidor:** as rotas `/rebanho/modelo-novo/*` continuam: simulação, situação, a ativação (desligada pela trava) e a volta. A volta não depende da trava; continua só pelo servidor, se o proprietário pedir.
+
 ## D-PROD-408 — Cadastro do Mapa: o "+ Novo" e o "Editar no mapa" abrem o editor do Mapa Geral
 
 **Data:** 2026-12-01 · **Origem:** o proprietário: "Pode passar o + Novo para o editor do mapa também." · **Migration:** nenhuma · **APK:** não precisa (o Cadastro e o editor são do site; o app recebe na próxima atualização do site) · **Relatório:** [`MAIKE-CADASTRO-NO-EDITOR-D408-REPORT.md`](./MAIKE-CADASTRO-NO-EDITOR-D408-REPORT.md)

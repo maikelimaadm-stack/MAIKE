@@ -19,7 +19,4 @@ export {
   executarTransferenciaLedger,
   editarInformacaoPosicao,
   executarIdentificadorRebanho,
-  simularModeloNovoRebanho,
-  situacaoModeloNovoRebanho,
-  ativarModeloNovoRebanho,
 } from './movimentacoesMapaApi.js';
