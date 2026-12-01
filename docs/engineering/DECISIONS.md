@@ -11724,7 +11724,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 **Data:** 2026-12-01 · **Origem:** o proprietário, depois da etapa 4: "botão na tela apenas para admin de simulação" · **Migration:** nenhuma · **Relatório:** [`REBANHO-SIMULACAO-ADMIN-REPORT.md`](./REBANHO-SIMULACAO-ADMIN-REPORT.md)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-404. O marcador passa a D-PROD-405.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-404. O marcador passa a D-PROD-406.
 
 - **Antes:** a simulação da 3A (`POST /rebanho/modelo-novo/simulacao`, D-PROD-400) só podia ser chamada direto na API.
 - **Decisão:** um cartão "Simulação do modelo novo do rebanho" em **Configurações Gerais**, que só o administrador vê (a tela já é só de administrador, e o servidor também recusa quem não é: `exigirAdminTenant`, 403). Ele simula a fazenda selecionada e mostra:
@@ -11739,4 +11739,25 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **A ativação NÃO tem botão.** Ela segue o runbook da 3A, parte 2, com o GO escrito do proprietário, a trava ligada e depois desligada. Fazenda já no modelo novo: o cartão avisa e não mostra o botão.
 - **Onde:** `src/components/configuracoes/SimulacaoModeloNovo.jsx`, `src/services/modeloNovoRebanhoService.js` (`resumirSimulacao`), as camadas de API (`simularModeloNovoRebanhoServidor`, `situacaoModeloNovoRebanhoServidor`), `src/pages/ConfiguracoesGerais.jsx`, `backend/src/modules/rebanhoLedger/rebanhoLedgerModeloNovo.js` (`cabecasPorOrigem`).
 
-<!-- Próxima decisão: D-PROD-405 -->
+## D-PROD-406 — Rebanho por pasto × categoria: botão "Ativar modelo novo" para o administrador
+
+**Data:** 2026-12-01 · **Origem:** o proprietário, depois de simular a FAZENDA KAIMAN I: "pode fazer o botão de ativar" e "GO escrito para ativar a FAZENDA KAIMAN I" · **Migration:** nenhuma · **Relatório:** [`REBANHO-ATIVACAO-ADMIN-REPORT.md`](./REBANHO-ATIVACAO-ADMIN-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-406 (a D-PROD-405 está reservada pela PR #493). O marcador passa a D-PROD-407.
+
+- **Por quê:** a ativação (`POST /rebanho/modelo-novo/ativacao`, D-PROD-400) exige um administrador logado. Só o proprietário tem esse login; o agente não tem.
+- **Decisão:** no cartão da simulação (D-PROD-404) aparece o bloco **"Ativar modelo novo"** quando ao mesmo tempo:
+  1. a simulação deu "Tudo confere" (`pode_ativar`);
+  2. a trava do servidor está ligada (`ativacao_ligada` da situação);
+  3. a fazenda ainda não está no modelo novo.
+
+  O botão só libera quando o nome da fazenda é digitado (sem diferença de maiúsculas nem de espaços nas pontas). Ele manda a `assinatura` da simulação que está na tela e um `operation_id` novo.
+- **O servidor continua decidindo tudo:** a assinatura tem de ser a mesma, sem nenhuma diferença, com a trava ligada e o usuário administrador. Quando recusa, a tela mostra o motivo em português e limpa a simulação, para obrigar uma simulação nova:
+  - o rebanho mudou;
+  - há diferença;
+  - a trava está desligada;
+  - a fazenda já está no modelo novo.
+- **A trava continua sendo o portão:** ela é ligada só na hora, depois do GO escrito, e desligada logo depois da ativação conferida (runbook 3A, parte 2).
+- **Onde:** `src/components/configuracoes/SimulacaoModeloNovo.jsx`, `src/services/modeloNovoRebanhoService.js` (`ativarModeloNovo`, `mensagemDaAtivacao`), as camadas de API (`ativarModeloNovoRebanhoServidor`).
+
+<!-- Próxima decisão: D-PROD-407 -->

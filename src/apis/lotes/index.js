@@ -25,6 +25,7 @@ export {
   registrarIdentificadorRebanhoServidor,
   simularModeloNovoRebanhoServidor,
   situacaoModeloNovoRebanhoServidor,
+  ativarModeloNovoRebanhoServidor,
   createMovimentacao,
   deleteMovimentacao,
   listMovimentacoesPecuarias,

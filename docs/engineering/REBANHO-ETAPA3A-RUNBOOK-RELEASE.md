@@ -41,7 +41,7 @@ Decisão: [D-PROD-400](./DECISIONS.md) · Desenho: [`REBANHO-ETAPA3A-DESENHO.md`
    - a `assinatura`.
 2. **GO escrito** do proprietário para aquela fazenda e aquela assinatura.
 3. **Ligar a trava** `REBANHO_MODELO_NOVO_ATIVACAO=on` no ambiente do servidor e reimplantar.
-4. **Ativação:** `POST /rebanho/modelo-novo/ativacao {operation_id, empresa_id, assinatura_simulacao}`. Respostas possíveis:
+4. **Ativação:** o proprietário simula de novo e aperta **Ativar modelo novo** digitando o nome da fazenda (D-PROD-406); é o mesmo `POST /rebanho/modelo-novo/ativacao {operation_id, empresa_id, assinatura_simulacao}`. Respostas possíveis:
    - 201 = gravado com zero diferenças;
    - 409 `REBANHO_MODELO_NOVO_SIMULACAO_DESATUALIZADA` = algo mudou desde a simulação: refazer a simulação e pedir novo GO;
    - 409 `REBANHO_MIGRACAO_DIVERGENTE` = nada foi gravado: levar o relatório ao proprietário.
@@ -57,6 +57,6 @@ Decisão: [D-PROD-400](./DECISIONS.md) · Desenho: [`REBANHO-ETAPA3A-DESENHO.md`
 | Antes (§ Parte 1) | 2026-12-01 | agente | 87 concluídas (a última `20261201100000_entrada_animais_linhas`), 0 abertas; as 3 tabelas e as 6 colunas ausentes; 149 partidas, 108 posições, 116 eventos, 84 lotes, 103 tabelas |
 | Aplicação da migration | 2026-12-01 | agente | uma `execute_sql`: guarda (87/0, a anterior com o checksum do repositório, a nova ausente) + `migration.sql` integral + registro em `_prisma_migrations`, numa transação |
 | Depois (§ Parte 1) | 2026-12-01 | agente | 88 concluídas, 0 abertas, checksum `2b5e34d8…65b0` igual ao pinado; as 3 tabelas vazias, RLS ligado sem FORCE, política `maike_backend_all` nas 3, 0 grants a `anon`/`authenticated`; as 6 colunas presentes e todas nulas; 149 partidas, 108 posições, 116 eventos, 84 lotes (iguais); 106 tabelas |
-| Simulação da fazenda | — | — | — |
-| GO da ativação | — | — | — |
+| Simulação da fazenda | 2026-12-01 13:08 e 13:09 UTC | proprietário (botão, D-PROD-404) | duas simulações, 200; "parece tudo certo". Conferência do agente no banco, só leitura: nada gravado (0 migrações, 0 partidas com origem, modelo NULL); 4.329 cabeças, 72 grupos em 64 pastos, nenhum saldo negativo, cache igual à soma das partidas |
+| GO da ativação | 2026-12-01 | proprietário | "GO escrito para ativar a FAZENDA KAIMAN I", por escrito no chat |
 | Ativação | — | — | — |

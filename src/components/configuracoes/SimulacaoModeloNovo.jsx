@@ -1,18 +1,23 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { listarAreasDaEmpresa } from "@/services/mapaService";
 import { listarCategoriasManejoDaEmpresa } from "@/services/categoriaManejoService";
-import { resumirSimulacao, simularModeloNovo, situacaoDoModeloNovo } from "@/services/modeloNovoRebanhoService";
+import { listEmpresas } from "@/services/empresaService";
+import { ativarModeloNovo, mensagemDaAtivacao, resumirSimulacao, simularModeloNovo, situacaoDoModeloNovo } from "@/services/modeloNovoRebanhoService";
 
 /**
  * Simulação do modelo novo do rebanho (pasto × categoria) — só para administrador (D-PROD-404).
  *
  * Roda no servidor a mesma conta da ativação e desfaz tudo no fim: NADA é gravado. A tela mostra os totais do
- * último dia antes e depois, por pasto, por categoria e por origem, e os avisos. A ativação não é feita aqui:
- * ela continua pelo runbook, com o GO escrito do proprietário.
+ * último dia antes e depois, por pasto, por categoria e por origem, e os avisos.
+ *
+ * D-PROD-406: com a simulação "Tudo confere" e a trava do servidor ligada, o administrador ativa a fazenda digitando
+ * o nome dela. O servidor refaz a conta e só grava com a mesma assinatura da simulação e zero diferenças.
  */
+
+const normal = (t) => String(t ?? "").trim().toLocaleUpperCase("pt-BR");
 
 const numero = (n) => Number(n ?? 0).toLocaleString("pt-BR");
 
@@ -61,6 +66,10 @@ export default function SimulacaoModeloNovo() {
   const [resultado, setResultado] = useState(null);
   const [erro, setErro] = useState("");
   const [rodando, setRodando] = useState(false);
+  const [confirmacao, setConfirmacao] = useState("");
+  const [ativando, setAtivando] = useState(false);
+  const [ativada, setAtivada] = useState(false);
+  const queryClient = useQueryClient();
   // O resultado é da fazenda em que foi pedido: trocar de fazenda limpa a tela e descarta a resposta que chegar depois.
   const empresaAtual = useRef(empresaId);
   useEffect(() => {
@@ -68,13 +77,46 @@ export default function SimulacaoModeloNovo() {
     setResultado(null);
     setErro("");
     setRodando(false);
+    setConfirmacao("");
+    setAtivando(false);
+    setAtivada(false);
   }, [empresaId]);
 
   const { data: situacao = null } = useQuery({
     queryKey: ["modelo-novo-situacao", empresaId],
-    queryFn: async () => /** @type {{modelo?: string|null}|null} */ (await situacaoDoModeloNovo(empresaId)),
+    queryFn: async () => /** @type {{modelo?: string|null, ativacao_ligada?: boolean}|null} */ (await situacaoDoModeloNovo(empresaId)),
     enabled: !!empresaId,
   });
+
+  const { data: empresas = [] } = useQuery({
+    queryKey: ["modelo-novo-empresas"],
+    queryFn: async () => /** @type {Array<{id: string, nome?: string}>} */ (await listEmpresas()),
+    enabled: !!empresaId,
+  });
+  const nomeDaFazenda = (empresas ?? []).find((e) => e?.id === empresaId)?.nome ?? "";
+  const confirmou = !!nomeDaFazenda && normal(confirmacao) === normal(nomeDaFazenda);
+
+  const ativar = async () => {
+    if (!empresaId || !resultado?.podeAtivar || !confirmou || ativando) return;
+    const pedida = empresaId;
+    setAtivando(true);
+    setErro("");
+    try {
+      await ativarModeloNovo(empresaId, resultado.assinatura);
+      if (empresaAtual.current !== pedida) return;
+      setAtivada(true);
+      setResultado(null);
+      setConfirmacao("");
+    } catch (e) {
+      if (empresaAtual.current !== pedida) return;
+      setErro(mensagemDaAtivacao(e));
+      setResultado(null);
+      setConfirmacao("");
+    } finally {
+      if (empresaAtual.current === pedida) setAtivando(false);
+      queryClient.invalidateQueries({ queryKey: ["modelo-novo-situacao", pedida] });
+    }
+  };
 
   const simular = async () => {
     if (!empresaId || rodando) return;
@@ -109,6 +151,12 @@ export default function SimulacaoModeloNovo() {
         </p>
       </div>
       <div className="px-4 pb-4 space-y-3">
+        {ativada ? (
+          <div role="status" className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded p-2">
+            Fazenda ativada no modelo novo. Abra o mapa de novo para ver os grupos por pasto e categoria.
+          </div>
+        ) : null}
+
         {jaNoModeloNovo ? (
           <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded p-2">
             Esta fazenda já está no modelo novo.
@@ -165,6 +213,32 @@ export default function SimulacaoModeloNovo() {
             <ListaPorTipo titulo="Diferenças" itens={resultado.diferencas} />
             <ListaPorTipo titulo="Avisos (não impedem a ativação)" itens={resultado.avisos} />
             <div className="text-[10px] text-slate-500 break-all">Código da simulação: {resultado.assinatura}</div>
+
+            {resultado.podeAtivar && !jaNoModeloNovo ? (
+              situacao?.ativacao_ligada ? (
+                <div className="rounded border border-amber-300 bg-amber-50 p-3 space-y-2" data-testid="ativacao-modelo-novo">
+                  <div className="text-xs text-amber-900">
+                    <strong>Ativar o modelo novo nesta fazenda.</strong> O rebanho passa a ser controlado por pasto e categoria, com a
+                    origem guardada por trás. Para confirmar, digite o nome da fazenda:{" "}
+                    <strong>{nomeDaFazenda || "—"}</strong>
+                  </div>
+                  <input
+                    aria-label="Nome da fazenda para confirmar"
+                    className="w-full rounded border px-2 py-1 text-sm"
+                    value={confirmacao}
+                    onChange={(e) => setConfirmacao(e.target.value)}
+                    disabled={ativando}
+                  />
+                  <Button onClick={ativar} disabled={!confirmou || ativando} size="sm" variant="destructive">
+                    {ativando ? "Ativando…" : "Ativar modelo novo"}
+                  </Button>
+                </div>
+              ) : (
+                <div className="text-xs text-slate-600 bg-slate-50 border rounded p-2">
+                  A ativação está desligada no servidor. Ela é ligada só na hora de ativar, depois do GO escrito.
+                </div>
+              )
+            ) : null}
           </div>
         ) : null}
       </div>

@@ -21,4 +21,5 @@ export {
   executarIdentificadorRebanho,
   simularModeloNovoRebanho,
   situacaoModeloNovoRebanho,
+  ativarModeloNovoRebanho,
 } from './movimentacoesMapaApi.js';
