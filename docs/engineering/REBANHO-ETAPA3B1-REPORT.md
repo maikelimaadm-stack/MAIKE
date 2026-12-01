@@ -1,4 +1,4 @@
-# ETAPA 3B-1 — Remoção do modelo antigo · branch claude/rebanho-etapa3b1-remove-modelo-antigo · PR #(a preencher)
+# ETAPA 3B-1 — Remoção do modelo antigo · branch claude/rebanho-etapa3b1-remove-modelo-antigo · PR #498
 
 Decisão: **D-PROD-408**. Base: [`REBANHO-ETAPA3A-DESENHO.md`](./REBANHO-ETAPA3A-DESENHO.md) (D-PROD-400), [`REBANHO-ETAPA4-REPORT.md`](./REBANHO-ETAPA4-REPORT.md) (D-PROD-403) e [`REBANHO-ATIVACAO-KAIMAN-REPORT.md`](./REBANHO-ATIVACAO-KAIMAN-REPORT.md) (D-PROD-407).
 
@@ -44,8 +44,13 @@ Nada muda: os comandos do rebanho continuam só online (o offline fica para depo
 - **Backend, apagados (só modelo antigo, troca de modelo, volta ou migração):** `rebanhoModeloNovoVolta`, `rebanhoModeloNovoIdaEVolta`, `rebanhoModeloNovoMigracao`, `rebanhoModeloNovoConcorrencia`, `rebanhoMigracaoCalculo`.
 - **Backend, convertidos para o modelo novo** (a posição é o grupo; a entrada vem pela origem das partidas — helpers `posicaoDaEntrada` e `temOrigem`; provas da junção retiradas): `rebanhoModeloNovoComandos`, `rebanhoModeloNovoIdentificador`, `rebanhoModeloNovoLeitura`, `assistenteLeitura`, `certificacaoManejosExclusoes`, `dProd122IntegridadeTemporal`, `entradaAnimaisLinhas`, `exclusaoMovimentacaoLedger`, `exclusaoMovimentacaoPermissaoMapa`, `loteExclusaoCancelados`, `permissoesAutorizacao`, `permissoesR2`, `permissoesR3`, `permissoesR4`, `posicaoEditarInformacao`, `r1CorrecaoEntradaLote`, `r2eP1LedgerRebanho`, `r2eR1Achados`, `r2eR1ManejosLedger`, `r2eR2Fechamento`, `r2eR3IntegridadeFatos`, `r2eR4ContratoTresResponsabilidades`, `r2eR5CancelamentoLedger`, `r2eR5ComandosLedgerConvertidos`, `r2eR5CutoverSemLegado`, `r2eR5NascimentoMaternoLedger`, `r2eR6CutoverAtomicoVinculos`.
 - **App:** `r2bManejoRebanho`, `detalhesLoteCutoverPendente`, `rebanhoEtapa4Identificador`, `iconesManejo`, `lancamentoLoteUi`, `editarInformacaoPosicao` atualizados (sem junção).
-- **Resultados locais:** ver a seção "Resultados" da PR (gates, `test:gates`, backend e app).
-- **`verify:all`:** rodado pelo CI da PR.
+- **Resultados locais (PostgreSQL 16, cada arquivo sozinho):**
+  - backend: os 74 arquivos que tocam rebanho, lotes, ledger ou posições (inclusive os convertidos e o novo) — **996 testes, 0 falhas**;
+  - app: `tests/smoke` inteiro — **415 arquivos, 4.848 testes, 0 falhas**;
+  - `test:gates` — **1.140 testes, 0 falhas** (o `rebanho-ssot.test.mjs` passou de 37 para 53 provas);
+  - gates do `verify:all` rodados um a um (`gate:*` de governança, escopo, fronteira, nativos, tenancy, índices, migrations, segredos, referências externas, `gate:types`, `gate:rebanho-ssot`), `typecheck:backend`, `lint` (0 erros) e `build` — todos passaram.
+  - `estoqueEntradasMotivosMigration` falha só no gancho de limpeza deste ambiente local (um papel do PostgreSQL com objetos de outros bancos do mesmo servidor); não toca o rebanho.
+- **`verify:all`:** completo pelo CI da PR.
 
 ## Pendências
 

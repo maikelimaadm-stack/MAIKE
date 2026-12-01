@@ -98,7 +98,6 @@ const exigirNadaGravado = async (c, acao, status, codigo) => {
   assert.deepEqual(await contagem(c), antes, 'nada pode ser gravado');
   return r;
 };
-const cancelar = (c, movId, operation_id = opId()) => req('POST', `/movimentacoes-mapa/${movId}/cancelamento`, c.tok, { operation_id, motivo: 'teste do ledger' });
 const rebanho = (c, tipo, linhas, extra = {}) =>
   req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas, ...extra });
 const transferir = (c, itens, destino, dia) =>

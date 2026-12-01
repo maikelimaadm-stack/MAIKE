@@ -87,7 +87,6 @@ const baixaDaPosicao = (c, tipo, pos, q, dia, extra) =>
     lotes_selecionados: [pos.id], linhas: [{ categoria: pos.categoria, quantidade: q, ...extra }],
   });
 const morteLote = (c, pos, q, dia) => baixaDaPosicao(c, 'Morte', pos, q, dia, { causa_morte: 'Doença' });
-const abateLote = (c, pos, q, dia) => baixaDaPosicao(c, 'Abate', pos, q, dia, {});
 const rebanho = (c, tipo, area, dia, linhas) =>
   req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: area.id, data_movimentacao: `2026-10-${dia}`, linhas });
 const baixa = (c, tipo, area, dia, linhas) =>
