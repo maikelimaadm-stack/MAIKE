@@ -25,6 +25,7 @@ before(async () => {
 });
 after(async () => {
   process.env.NODE_ENV = NODE_ENV_ORIGINAL;
+  await limparBanco(); // não deixa rastreio da migração para os próximos arquivos
   await app.close();
   await encerrar();
 });

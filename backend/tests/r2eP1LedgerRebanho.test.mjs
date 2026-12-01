@@ -36,6 +36,10 @@ beforeEach(async () => {
 /** As tabelas novas têm FK para Cliente/Empresa/Área/Lote: saem antes da limpeza padrão. */
 const limparDoLedger = async () => {
   const p = prisma();
+  // Etapa 3A: o rastreio da migração cita posições e Lote — sai primeiro.
+  await p.rebanhoMigracaoItem.deleteMany({});
+  await p.rebanhoPosicaoMigrada.deleteMany({});
+  await p.rebanhoMigracaoModelo.deleteMany({});
   await p.pesoRebanho.deleteMany({});
   await p.lancamentoTarefa.updateMany({ where: { posicao_id: { not: null } }, data: { posicao_id: null } });
   await p.partidaRebanho.deleteMany({});

@@ -366,6 +366,8 @@ export const criarEvento = async (tx, { clienteId, empresaId, tipo, dia, usuario
 // 409 REBANHO_PESO_DEPENDENCIA_CAUSAL (desfazer na ordem inversa).
 
 const TIPOS_PESO_DERIVADO = Object.freeze(['TRANSFERENCIA', 'JUNCAO', 'MUDANCA_CATEGORIA', 'NASCIMENTO']);
+/** Etapa 3A: no modelo pasto × categoria a ENTRADA também pondera o peso com o grupo que já estava lá. */
+const TIPOS_PESO_DERIVADO_MODELO_NOVO = Object.freeze([...TIPOS_PESO_DERIVADO, 'ENTRADA']);
 
 /**
  * Etapa 3A (D-PROD-397): todo evento gravado pelo modelo pasto × categoria leva `dados.modelo`. Os ids de posição
@@ -458,7 +460,7 @@ export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaM
   const candidatos = /** @type {Array<{id: string, tipo: string, data_operacional: Date, registrado_em: Date, dados: any}>} */ (await tx.$queryRaw`
     SELECT ev.id, ev.tipo, ev.data_operacional, ev.registrado_em, ev.dados
       FROM "EventoRebanho" ev
-     WHERE ev.cliente_id = ${clienteId} AND ev.situacao = 'ativo' AND ev.tipo = ANY(${TIPOS_PESO_DERIVADO}::text[])
+     WHERE ev.cliente_id = ${clienteId} AND ev.situacao = 'ativo' AND ev.tipo = ANY(${modeloNovo ? TIPOS_PESO_DERIVADO_MODELO_NOVO : TIPOS_PESO_DERIVADO}::text[])
        AND ev.data_operacional >= ${comoData(diaMin)}::date AND ev.id <> ${exceto ?? ''}
        AND ev.dados ? 'pesos_derivados'
        ${filtroDoModelo(modeloNovo)}

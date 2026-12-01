@@ -29,6 +29,8 @@ import { MODELO_PASTO_CATEGORIA, ehPastoCategoria, ehPosicaoDoGrupo, identificad
 import { chaveDeArea, reconstruir } from './rebanhoLedgerMigracaoCalculo.js';
 import { LIMITE_DIFERENCAS, conferir } from './rebanhoLedgerConferencia.js';
 import { criarOrigemNascimento } from './rebanhoLedgerOrigemNascimento.js';
+// Ciclo de import inofensivo (a volta usa só `OPCOES_TRANSACAO_MODELO_NOVO`, e só na hora da chamada).
+import { marcadorDaOrigem } from './rebanhoLedgerVolta.js';
 
 export const TIPO_OPERACAO_ATIVACAO_MODELO_NOVO = 'rebanho_modelo_novo_ativacao';
 
@@ -263,10 +265,19 @@ const gravarMigracao = async (tx, contexto, { clienteId, empresaId, areas, insta
   }
   const grupoDe = (areaId, chave) => /** @type {string} */ (grupoId.get(chaveDeArea(areaId, chave)));
 
-  // Posições migradas.
+  // Posições migradas. O marcador gravado é o MESMO que a volta calcula da origem (`marcadorDaOrigem`): é por
+  // (posição nova, marcador) que ela acha a posição antiga. Marcador antigo diferente do calculado → aviso.
+  const lotePorId = new Map(instantaneo.lotes.map((l) => [l.id, l]));
+  const marcadorDe = (m) => {
+    const lote = m.origem_id ? lotePorId.get(m.origem_id) : null;
+    if (!lote) return m.origem_antiga;
+    const calculado = marcadorDaOrigem(lote);
+    if (calculado !== m.origem_antiga) rec.avisos.push({ tipo: 'MIGRACAO_MARCADOR_RECALCULADO', posicao_antiga_id: m.posicao_antiga_id, marcador_antigo: m.origem_antiga, marcador: calculado });
+    return calculado;
+  };
   for (const bloco of emBlocos(rec.posicoesMigradas)) {
     await tx.rebanhoPosicaoMigrada.createMany({
-      data: bloco.map((m) => ({ cliente_id: clienteId, empresa_id: empresaId, migracao_id: migracaoId, posicao_antiga_id: m.posicao_antiga_id, posicao_nova_id: grupoDe(m.area_id, m.chave_grupo), origem_antiga: m.origem_antiga, origem_id: m.origem_id, migrado_em: agora })),
+      data: bloco.map((m) => ({ cliente_id: clienteId, empresa_id: empresaId, migracao_id: migracaoId, posicao_antiga_id: m.posicao_antiga_id, posicao_nova_id: grupoDe(m.area_id, m.chave_grupo), origem_antiga: marcadorDe(m), origem_id: m.origem_id, migrado_em: agora })),
     });
   }
 

@@ -36,6 +36,7 @@ before(async () => {
 after(async () => {
   definirFalhaInjetadaLedger(null);
   process.env.NODE_ENV = NODE_ENV_ORIGINAL;
+  await limparBanco(); // não deixa rastreio da migração para os próximos arquivos
   await app.close();
   await encerrar();
 });
