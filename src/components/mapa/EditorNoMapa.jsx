@@ -18,7 +18,7 @@ import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_co
 import { versaoVista } from "@/lib/offline/versaoVista";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { COR_DESENHO } from "@/lib/maplibre/estiloAreas.js";
-import { MEDIDA_VISUAL, VISUAL, alvosDoIma, cabeNaTela, grudar, hectaresDepoisDaForma, mesmosPontos, metrosDoLado } from "@/lib/mapaNativo/editorNoMapa.js";
+import { CLIQUE_MAXIMO_PX, MEDIDA_VISUAL, VISUAL, alvoNaTela, alvosDoIma, cabeNaTela, grudar, hectaresDepoisDaForma, mesmosPontos, metrosDoLado, pontosDoMeio, temMouse } from "@/lib/mapaNativo/editorNoMapa.js";
 import "@/styles/editor-no-mapa.css";
 
 const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "mapa-pontos-supl"];
@@ -40,13 +40,26 @@ const TUDO_LIBERADO = Object.freeze({ novo: true, editar: true, excluir: true })
  *   (tocar num ponto e arrastar o mapa; tocar num pontinho do meio inclui um ponto ali; Estender inclui pontos no
  *   fim); o ponto é movido pela mira; excluir confirma aqui mesmo, com a conferência de sempre do sistema.
  *
+ * D-PROD-402:
+ * - Toque (celular, site e app): os pontos respondem ao toque também no desenho NOVO (pasto, linha, régua), não só no
+ *   "Editar forma": tocar num ponto seleciona (o mapa leva o ponto à mira; Confirmar ponto / Excluir ponto); o
+ *   pontinho do meio inclui um ponto. A seleção é uma só (`selecionado`), para o desenho novo e para a forma. No
+ *   site sem o Google, o dedo também arrasta o ponto direto (`DesenhoNaTela` manda `arrasto`).
+ * - Computador (mouse, `temMouse`): sem mira. O clique no mapa inclui o ponto onde clicou (com o ímã); no ponto novo
+ *   ou ao mover um ponto, marca o lugar e abre os dados; clicar no primeiro ponto de um pasto com 3 pontos ou mais
+ *   fecha (abre os dados, como o Salvar). Apertar num ponto e arrastar move o ponto (o mapa fica parado); o pontinho
+ *   do meio inclui um ponto já sendo arrastado. Soltar é um passo no Desfazer. A linha tracejada e a metragem ao vivo
+ *   seguem o cursor. O editor ouve o mouse no elemento do mapa (`mapa.elemento()`) e converte px em lugar pela
+ *   câmera (`camera.desprojetar(x, y)`); os dois adaptadores do site têm os dois. O app (mapa nativo) não tem
+ *   `elemento`: lá fica sempre o jeito do toque.
+ *
  * @param {{
  *   mapa: any,
  *   onFechar: () => void,
  *   onDesenho: (d: any) => void,
  *   itemTocado?: { tipo: "area" | "ponto" | "linha", item: any } | null,
  *   onLimparItemTocado?: () => void,
- *   toqueNoDesenhoRef?: { current: null | ((alvo: { tipo: "ponto" | "meio", i: number }) => void) },
+ *   toqueNoDesenhoRef?: { current: null | ((alvo: { tipo: "ponto" | "meio", i: number, arrasto?: "comeca" | "move" | "solta", x?: number, y?: number }) => void) },
  *   areas?: any[],
  *   linhas?: any[],
  *   tipoMapa?: string,
@@ -54,7 +67,8 @@ const TUDO_LIBERADO = Object.freeze({ novo: true, editar: true, excluir: true })
  *   soRegua?: boolean,
  *   pontosDoMapa?: any[],
  *   pode?: { novo?: boolean, editar?: boolean, excluir?: boolean },
- * }} props `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
+ *   comMouse?: boolean,
+ * }} props `comMouse` (D-PROD-402): força o jeito do computador (true) ou do toque (false); sem ele, pela mídia do aparelho; `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
  *   permissão do Cadastro do Mapa deixa fazer aqui (sem ela, a ação não aparece); `soRegua`: abre direto na régua e fecha ao concluir ou descartar (a régua das abas do Mapa Geral); `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
  *   o que já existe no mapa (os alvos do ímã)
  */
@@ -72,7 +86,10 @@ export default function EditorNoMapa({
   soRegua = false,
   pontosDoMapa = [],
   pode = TUDO_LIBERADO,
+  comMouse,
 }) {
+  /** D-PROD-402: computador com mouse (o teste injeta `comMouse`) */
+  const [mouseNoAparelho] = useState(() => (typeof comMouse === "boolean" ? comMouse : temMouse()));
   const queryClient = useQueryClient();
   const empresaId = useEmpresaSelecionadaId();
   const [menu, setMenu] = useState(/** @type {null | "mais" | "pontos"} */ (null));
@@ -84,11 +101,13 @@ export default function EditorNoMapa({
   /** a janela dos dados: de um desenho novo ou de um item que já existe (`item`) */
   const [janela, setJanela] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto", item?: any }} */ (null));
   /** a forma de um pasto ou de uma linha em edição no mapa */
-  const [forma, setForma] = useState(/** @type {null | { tipo: "area" | "linha", item: any, selecionado: number | null, estendendo: boolean, inicio: number, original?: Array<{ lat: number, lng: number }> }} */ (null));
+  const [forma, setForma] = useState(/** @type {null | { tipo: "area" | "linha", item: any, estendendo: boolean, inicio: number, original?: Array<{ lat: number, lng: number }> }} */ (null));
+  /** D-PROD-402: o ponto tocado (no desenho novo ou na forma), que vai com a mira até Confirmar ponto */
+  const [selecionado, setSelecionado] = useState(/** @type {number | null} */ (null));
   const [excluindo, setExcluindo] = useState(/** @type {null | { tipo: "area" | "ponto" | "linha", item: any }} */ (null));
   const [salvando, setSalvando] = useState(false);
   const [ima, setIma] = useState(true);
-  /** edição da forma: como o desenho estava antes de cada mudança (o Desfazer volta uma) */
+  /** como o desenho estava antes de cada mudança (o Desfazer volta uma): na forma e, desde a D-PROD-402, no desenho novo */
   const [historico, setHistorico] = useState(/** @type {Array<Array<{ lat: number, lng: number }>>} */ ([]));
   /** pedido de confirmação antes de jogar fora o que foi desenhado */
   const [descartando, setDescartando] = useState(false);
@@ -112,11 +131,17 @@ export default function EditorNoMapa({
   // o rascunho vai para o mapa (linha, preenchimento, pontos e a metragem de cada lado, presa ao mapa; na edição da
   // forma, os pontos recebem o toque). Com a janela dos dados aberta, as metragens saem.
   const medidas = !janela;
+  const parado = !modo && !forma;
+  /** D-PROD-402: o computador cuida do clique e do arrasto com o mouse (só no mapa do site, que tem o elemento) */
+  const mouseAtivo = Boolean(mouseNoAparelho && typeof mapa?.elemento === "function" && !janela && !parado);
+  /** D-PROD-402: os pontos do desenho podem ser tocados ou arrastados (desenho novo ou forma, sem ponto em mãos) */
+  const mexePontos = Boolean(!janela && selecionado == null && ((forma && !forma.estendendo) || (modo && modo.tipo !== "ponto")));
   useEffect(() => {
-    if (forma) onDesenho({ tipo: forma.tipo, pontos, selecionado: forma.selecionado, tocavel: !forma.estendendo && forma.selecionado == null, medidas });
-    else if (modo && modo.tipo !== "ponto" && pontos.length) onDesenho({ tipo: modo.tipo === "medir" ? "linha" : modo.tipo, pontos, medidas });
+    const extra = mouseAtivo ? { mouse: true } : {};
+    if (forma) onDesenho({ tipo: forma.tipo, pontos, selecionado, tocavel: mexePontos, medidas, ...extra });
+    else if (modo && modo.tipo !== "ponto" && pontos.length) onDesenho({ tipo: modo.tipo === "medir" ? "linha" : modo.tipo, pontos, selecionado, tocavel: mexePontos, medidas, ...extra });
     else onDesenho(null);
-  }, [modo, forma, pontos, medidas, onDesenho]);
+  }, [modo, forma, pontos, selecionado, mexePontos, mouseAtivo, medidas, onDesenho]);
   useEffect(() => () => onDesenho(null), [onDesenho]);
 
   /** O ponto da mira: o centro do mapa ou, com o ímã, o ponto ou a divisa que está perto dela. */
@@ -131,36 +156,95 @@ export default function EditorNoMapa({
     return { lat: c.lat, lng: c.lng };
   }, [mapa, ima, alvos]);
 
-  // tocar num ponto da forma: seleciona e leva o mapa até ele (a mira fica em cima do ponto); tocar num pontinho do
-  // meio: inclui um ponto ali, já selecionado
+  /** D-PROD-402: o lugar do mapa num ponto da tela (px), com o ímã: o clique e o arrasto com o mouse, o arrasto do dedo. */
+  const lugarNaTela = useCallback((/** @type {number} */ x, /** @type {number} */ y) => {
+    const cam = cameraRef.current;
+    if (!cam || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    if (ima && cam.projetar) {
+      const g = grudar({ x, y }, alvos, cam.projetar);
+      if (g) return { lat: g.lat, lng: g.lng };
+    }
+    const p = cam.desprojetar?.(x, y);
+    return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? { lat: p.lat, lng: p.lng } : null;
+  }, [ima, alvos]);
+
+  /** Um ponto no meio do lado que sai do ponto `i`. */
+  const meioDoLado = (/** @type {Array<{ lat: number, lng: number }>} */ v, /** @type {number} */ i) => {
+    const a = v[i];
+    const b = v[(i + 1) % v.length];
+    return a && b ? { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 } : null;
+  };
+
+  // D-PROD-402: o arrasto de um ponto (mouse no computador, dedo no site sem o Google). Começar num pontinho do meio
+  // inclui o ponto ali; soltar é UM passo no Desfazer (nada mudou: nenhum passo). Os pontos de agora ficam num ref:
+  // o arrasto chega a cada movimento, mais rápido que a tela.
+  const pontosVivosRef = useRef(pontos);
+  pontosVivosRef.current = pontos;
+  const arrastoRef = useRef(/** @type {null | { i: number, antes: Array<{ lat: number, lng: number }> }} */ (null));
+  const comecarArrasto = (/** @type {{ tipo: "ponto" | "meio", i: number }} */ alvo) => {
+    if (!mexePontos || arrastoRef.current) return false;
+    const antes = pontosVivosRef.current;
+    if (alvo?.tipo === "meio") {
+      const novo = meioDoLado(antes, alvo.i);
+      if (!novo) return false;
+      const novos = [...antes.slice(0, alvo.i + 1), novo, ...antes.slice(alvo.i + 1)];
+      pontosVivosRef.current = novos;
+      setPontos(novos);
+      arrastoRef.current = { i: alvo.i + 1, antes };
+      return true;
+    }
+    if (!antes[alvo?.i]) return false;
+    arrastoRef.current = { i: alvo.i, antes };
+    return true;
+  };
+  const moverArrasto = (/** @type {number} */ x, /** @type {number} */ y) => {
+    const a = arrastoRef.current;
+    const p = a ? lugarNaTela(x, y) : null;
+    if (!a || !p) return;
+    const novos = pontosVivosRef.current.map((q, k) => (k === a.i ? p : q));
+    pontosVivosRef.current = novos;
+    setPontos(novos);
+  };
+  const soltarArrasto = () => {
+    const a = arrastoRef.current;
+    arrastoRef.current = null;
+    if (a && !mesmosPontos(a.antes, pontosVivosRef.current)) setHistorico((h) => [...h, a.antes]);
+  };
+
+  // tocar num ponto do desenho (novo ou forma): seleciona e leva o mapa até ele (a mira fica em cima do ponto); tocar
+  // num pontinho do meio: inclui um ponto ali, já selecionado. Com `arrasto` (o dedo arrastando o ponto, D-PROD-402):
+  // o ponto vai junto com o dedo.
+  const maoRef = useRef(/** @type {any} */ ({}));
   useEffect(() => {
     toqueNoDesenhoRef.current = (alvo) => {
-      if (!forma || forma.estendendo || forma.selecionado != null) return;
+      const m = maoRef.current;
+      if (alvo?.arrasto === "comeca") return void m.comecarArrasto(alvo);
+      if (alvo?.arrasto === "move") return void m.moverArrasto(Number(alvo.x), Number(alvo.y));
+      if (alvo?.arrasto === "solta") return void m.soltarArrasto();
+      if (!m.mexePontos) return;
+      const v = m.pontos;
       if (alvo?.tipo === "meio") {
-        const a = pontos[alvo.i];
-        const b = pontos[(alvo.i + 1) % pontos.length];
-        if (!a || !b) return;
-        const novo = { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 };
-        setHistorico((h) => [...h, pontos]);
-        setPontos((v) => [...v.slice(0, alvo.i + 1), novo, ...v.slice(alvo.i + 1)]);
-        setForma((f) => (f ? { ...f, selecionado: alvo.i + 1 } : f));
-        mapa?.centrar?.(novo.lat, novo.lng);
+        const novo = meioDoLado(v, alvo.i);
+        if (!novo) return;
+        setHistorico((h) => [...h, v]);
+        setPontos([...v.slice(0, alvo.i + 1), novo, ...v.slice(alvo.i + 1)]);
+        setSelecionado(alvo.i + 1);
+        m.mapa?.centrar?.(novo.lat, novo.lng);
         return;
       }
-      const p = pontos[alvo?.i];
+      const p = v[alvo?.i];
       if (!p) return;
-      setHistorico((h) => [...h, pontos]);
-      setForma((f) => (f ? { ...f, selecionado: alvo.i } : f));
-      mapa?.centrar?.(p.lat, p.lng);
+      setHistorico((h) => [...h, v]);
+      setSelecionado(alvo.i);
+      m.mapa?.centrar?.(p.lat, p.lng);
     };
     return () => {
       toqueNoDesenhoRef.current = null;
     };
-  }, [forma, pontos, mapa, toqueNoDesenhoRef]);
+  }, [toqueNoDesenhoRef]);
 
   // ponto selecionado: cada vez que o mapa para, o ponto vai para a mira. Só depois de o mapa chegar ao ponto (ou de um
   // instante de espera): a câmera de antes de centralizar não pode puxar o ponto.
-  const selecionado = forma?.selecionado ?? null;
   const pontoDaMiraRef = useRef(pontoDaMira);
   pontoDaMiraRef.current = pontoDaMira;
   useEffect(() => {
@@ -193,6 +277,8 @@ export default function EditorNoMapa({
   const comecar = (tipo, extra = {}) => {
     setMenu(null);
     setPontos([]);
+    setHistorico([]);
+    setSelecionado(null);
     setModo({ tipo, ...extra });
   };
   const sairDoDesenho = useCallback(() => {
@@ -203,6 +289,7 @@ export default function EditorNoMapa({
     }
     setModo(null);
     setForma(null);
+    setSelecionado(null);
     setPontos([]);
     setJanela(null);
     setHistorico([]);
@@ -230,18 +317,24 @@ export default function EditorNoMapa({
     window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: RELER[tipo] } }));
   }, [queryClient, empresaId]);
 
+  /** Inclui um ponto no fim do desenho: pela mira (Adicionar) ou pelo clique do mouse (D-PROD-402). No desenho novo
+   *  cada ponto é um passo no Desfazer; na extensão da forma, o Desfazer dela tira só os pontos incluídos agora. */
+  const incluirPonto = (/** @type {{ lat: number, lng: number }} */ p, /** @type {string | null} */ avisoSeRepetido) => {
+    const ultimo = pontos[pontos.length - 1];
+    if (ultimo && Math.abs(ultimo.lat - p.lat) < 1e-7 && Math.abs(ultimo.lng - p.lng) < 1e-7) {
+      if (avisoSeRepetido) toast(avisoSeRepetido);
+      return;
+    }
+    if (!forma) setHistorico((h) => [...h, pontos]);
+    setPontos((v) => [...v, p]);
+  };
   const adicionar = () => {
     const p = pontoDaMira();
     if (!p) {
       toast.error("O mapa ainda está abrindo. Tente de novo.");
       return;
     }
-    const ultimo = pontos[pontos.length - 1];
-    if (ultimo && Math.abs(ultimo.lat - p.lat) < 1e-7 && Math.abs(ultimo.lng - p.lng) < 1e-7) {
-      toast("Arraste o mapa até o próximo ponto.");
-      return;
-    }
-    setPontos((v) => [...v, p]);
+    incluirPonto(p, "Arraste o mapa até o próximo ponto.");
   };
   const minimo = modo?.tipo === "area" ? 3 : 2;
   const podeSalvar = Boolean(modo && (modo.tipo === "area" || modo.tipo === "linha") && pontos.length >= minimo);
@@ -267,8 +360,8 @@ export default function EditorNoMapa({
     }
     setJanela({ tipo: /** @type {"area" | "linha"} */ (modo.tipo) });
   };
-  const fixarPonto = () => {
-    const p = pontoDaMira();
+  const fixarPonto = (/** @type {{ lat: number, lng: number } | null} */ lugar = null) => {
+    const p = lugar || pontoDaMira();
     if (!p) {
       toast.error("O mapa ainda está abrindo. Tente de novo.");
       return;
@@ -289,7 +382,8 @@ export default function EditorNoMapa({
     }
     setPontos(vertices);
     setHistorico([]);
-    setForma({ tipo, item, selecionado: null, estendendo: false, inicio: vertices.length, original: vertices });
+    setSelecionado(null);
+    setForma({ tipo, item, estendendo: false, inicio: vertices.length, original: vertices });
     // o desenho inteiro já está à vista: o mapa não sai do lugar. Senão, o mapa enquadra o desenho (ou, sem isso,
     // leva o meio dele ao meio da tela)
     if (cabeNaTela(vertices, cameraRef.current)) return;
@@ -298,23 +392,23 @@ export default function EditorNoMapa({
   };
   /** Solta o ponto selecionado onde a mira está AGORA (mesmo que o mapa ainda não tenha avisado que parou). */
   const confirmarPonto = () => {
-    if (!forma || forma.selecionado == null) return;
-    const i = forma.selecionado;
+    if (selecionado == null) return;
+    const i = selecionado;
     const p = armadoRef.current ? pontoDaMira() : null;
     const novos = p ? pontos.map((q, k) => (k === i ? p : q)) : pontos;
     if (p) setPontos(novos);
     // nada mudou (tocou e confirmou no mesmo lugar): não fica um passo vazio no Desfazer
     setHistorico((h) => (h.length && mesmosPontos(h[h.length - 1], novos) ? h.slice(0, -1) : h));
-    setForma((f) => (f ? { ...f, selecionado: null } : f));
+    setSelecionado(null);
   };
   const tirarPonto = () => {
-    if (!forma || forma.selecionado == null) return;
-    const i = forma.selecionado;
+    if (selecionado == null) return;
+    const i = selecionado;
     const novos = pontos.filter((_, k) => k !== i);
     setPontos(novos);
     // tirar o ponto que acabou de entrar pelo pontinho do meio é voltar a como estava
     setHistorico((h) => (h.length && mesmosPontos(h[h.length - 1], novos) ? h.slice(0, -1) : h));
-    setForma((f) => (f ? { ...f, selecionado: null } : f));
+    setSelecionado(null);
   };
   const comecarAEstender = () => {
     setHistorico((h) => [...h, pontos]);
@@ -324,8 +418,8 @@ export default function EditorNoMapa({
     setHistorico((h) => (h.length && mesmosPontos(h[h.length - 1], pontos) ? h.slice(0, -1) : h));
     setForma((f) => (f ? { ...f, estendendo: false } : f));
   };
-  /** Desfazer na edição da forma: volta a última mudança (mover, incluir, excluir ponto ou estender). */
-  const desfazerNaForma = () => {
+  /** Desfazer: volta a última mudança (incluir, mover, excluir ponto ou estender), no desenho novo e na forma. */
+  const desfazer = () => {
     const antes = historico[historico.length - 1];
     if (!antes) return;
     setPontos(antes);
@@ -427,6 +521,7 @@ export default function EditorNoMapa({
       adicionarOutraRef.current = false;
       setJanela(null);
       setPontos([]);
+      setHistorico([]);
       return;
     }
     sairDoDesenho();
@@ -441,8 +536,8 @@ export default function EditorNoMapa({
   // as âncoras da linha elástica: de onde sai o tracejado que vai até a mira enquanto o mapa anda
   const ancoras = useMemo(() => {
     if (janela) return [];
-    if (forma?.selecionado != null) {
-      const i = forma.selecionado;
+    if (selecionado != null) {
+      const i = selecionado;
       const n = pontos.length;
       const antes = i > 0 ? pontos[i - 1] : fechado ? pontos[n - 1] : null;
       const depois = i < n - 1 ? pontos[i + 1] : fechado ? pontos[0] : null;
@@ -453,16 +548,29 @@ export default function EditorNoMapa({
     const lista = [pontos[pontos.length - 1]];
     if (fechado && pontos.length >= 2) lista.push(pontos[0]);
     return lista;
-  }, [janela, forma, modo, pontos, fechado]);
+  }, [janela, forma, modo, pontos, fechado, selecionado]);
 
   const nomes = { area: "área", linha: "linha", ponto: modo?.tipoPonto === "Cocho" ? "cocho ou depósito" : "ponto" };
   const titulo = forma
     ? forma.tipo === "area" ? "Editar forma" : "Editar traçado"
     : modo?.tipo === "medir" ? "Régua" : modo?.mover ? "Mover ponto" : modo ? `Adicionar ${nomes[modo.tipo]}` : "Editor do mapa";
-  const dica = forma
-    ? forma.selecionado != null
-      ? "Arraste o mapa para levar o ponto ao lugar certo e toque em Confirmar ponto."
-      : forma.estendendo
+  const dicaDoMouse = !mouseAtivo
+    ? null
+    : forma
+      ? forma.estendendo
+        ? "Clique no mapa para incluir pontos no fim."
+        : historico.length
+          ? "Clique em Salvar para gravar as mudanças, ou continue ajustando os pontos."
+          : "Arraste um ponto para mudar o lugar. Arraste o pontinho do meio para incluir um ponto."
+      : modo?.tipo === "ponto"
+        ? "Clique no mapa para marcar o lugar do ponto."
+        : modo?.tipo === "area" && pontos.length >= 3
+          ? "Clique no mapa para incluir pontos, ou no primeiro ponto para fechar. Arraste um ponto para mudar o lugar."
+          : "Clique no mapa para incluir pontos. Arraste um ponto para mudar o lugar.";
+  const dica = dicaDoMouse || (selecionado != null
+    ? "Arraste o mapa para levar o ponto ao lugar certo e toque em Confirmar ponto."
+    : forma
+      ? forma.estendendo
         ? "Arraste o mapa e toque em Adicionar para incluir pontos."
         : historico.length
           ? "Toque em Salvar para gravar as mudanças, ou continue ajustando os pontos."
@@ -475,9 +583,8 @@ export default function EditorNoMapa({
           : pontos.length < minimo
             ? "Arraste o mapa até o próximo ponto e toque em Adicionar."
             : modo.tipo === "medir" ? "Continue adicionando pontos ou toque em Concluir." : "Continue adicionando pontos ou toque em Salvar."
-        : null;
-  const comMira = Boolean(modo || (forma && (forma.estendendo || forma.selecionado != null)));
-  const parado = !modo && !forma;
+        : null);
+  const comMira = Boolean(modo || (forma && (forma.estendendo || selecionado != null)));
   const idFormulario = janela?.tipo === "area" ? FORMULARIO_AREA_ID : janela?.tipo === "linha" ? FORMULARIO_LINHA_ID : FORMULARIO_PONTO_ID;
   const podeMexer = Boolean(pode?.editar || pode?.excluir);
   const tocado = parado && !menu && !janela && podeMexer ? itemTocado : null;
@@ -489,14 +596,15 @@ export default function EditorNoMapa({
     if (itemTocado && !tocado) onLimparItemTocado();
   }, [itemTocado, tocado, onLimparItemTocado]);
 
-  const passoAtras = Boolean(forma && (forma.selecionado != null || forma.estendendo));
+  const passoAtras = Boolean(selecionado != null || forma?.estendendo);
   /** O ✕ do cabeçalho volta UM passo: o ponto em mãos, os pontos da extensão, o desenho (com confirmação) e o editor. */
   const voltar = () => {
     if (passoAtras) {
       const antes = historico[historico.length - 1];
       if (antes) setPontos(antes);
       setHistorico((h) => h.slice(0, -1));
-      setForma((f) => (f ? { ...f, selecionado: null, estendendo: false } : f));
+      setSelecionado(null);
+      setForma((f) => (f ? { ...f, estendendo: false } : f));
       return;
     }
     if (parado) {
@@ -508,6 +616,129 @@ export default function EditorNoMapa({
     else sairDoDesenho();
   };
   const rotuloDoVoltar = passoAtras ? "Cancelar" : parado ? "Fechar editor" : soRegua ? "Fechar régua" : "Descartar";
+
+  // o que os ouvintes (toque no desenho, mouse no mapa) usam: sempre o de agora, sem religar a cada mudança
+  maoRef.current = {
+    mapa,
+    pontos,
+    mexePontos,
+    comecarArrasto,
+    moverArrasto,
+    soltarArrasto,
+    /** o ponto ou pontinho do meio debaixo do mouse (px da tela) */
+    alvoEm: (/** @type {number} */ x, /** @type {number} */ y) => {
+      const cam = cameraRef.current;
+      if (!mexePontos || !cam?.projetar) return null;
+      const meios = pontosDoMeio(pontos, fechado && pontos.length >= 3);
+      return alvoNaTela({ x, y }, pontos, meios, cam.projetar, VISUAL.acerto.mouse);
+    },
+    /** clique (sem arrastar) num ponto: o primeiro ponto de um pasto novo com 3 pontos ou mais fecha o desenho */
+    cliqueNoPonto: (/** @type {number} */ i) => {
+      if (i === 0 && modo?.tipo === "area" && !forma && pontos.length >= 3) abrirDadosDoDesenho();
+    },
+    /** clique (sem arrastar) no mapa: inclui o ponto ali; no ponto novo ou ao mover um ponto, marca o lugar */
+    cliqueNoMapa: (/** @type {number} */ x, /** @type {number} */ y) => {
+      if (selecionado != null || janela) return;
+      if (!modo && !forma?.estendendo) return;
+      const p = lugarNaTela(x, y);
+      if (!p) return;
+      if (modo?.tipo === "ponto") fixarPonto(p);
+      else incluirPonto(p, null);
+    },
+  };
+
+  // D-PROD-402: o mouse no elemento do mapa (computador). Na fase de captura, antes do mapa: apertar num ponto do
+  // desenho segura o gesto (o mapa não anda) e o arrasto move o ponto; apertar fora e soltar quase no mesmo lugar é
+  // clique (inclui o ponto); passou de CLIQUE_MAXIMO_PX, o gesto é do mapa (arrastar o mapa). O clique que o navegador
+  // manda depois não chega ao mapa: um pasto, ponto ou linha clicado enquanto desenha não abre as ações dele.
+  useEffect(() => {
+    if (!mouseAtivo) return undefined;
+    const el = mapa.elemento();
+    if (!el?.addEventListener) return undefined;
+    /** @type {null | { x: number, y: number, alvo: null | { tipo: "ponto" | "meio", i: number }, arrastando: boolean, moveu: boolean }} */
+    let aperto = null;
+    let engolirClique = false;
+    const naTela = (/** @type {any} */ e) => {
+      const r = el.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const segurar = (/** @type {any} */ e) => {
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+    };
+    const aoApertar = (/** @type {any} */ e) => {
+      if (e.pointerType === "touch" || (e.button ?? 0) !== 0) return;
+      engolirClique = false;
+      const q = naTela(e);
+      const alvo = maoRef.current.alvoEm(q.x, q.y);
+      aperto = { ...q, alvo, arrastando: false, moveu: false };
+      if (alvo) segurar(e);
+    };
+    // o mapa também ouve o `mousedown` (o MapLibre arrasta por ele): apertando num ponto, ele não chega lá
+    const aoApertarMouse = (/** @type {any} */ e) => {
+      if (aperto?.alvo) segurar(e);
+    };
+    const aoMover = (/** @type {any} */ e) => {
+      if (!aperto) return;
+      const q = naTela(e);
+      const longe = Math.hypot(q.x - aperto.x, q.y - aperto.y) > CLIQUE_MAXIMO_PX;
+      if (!aperto.alvo) {
+        if (longe) aperto.moveu = true;
+        return;
+      }
+      if (!aperto.arrastando) {
+        if (!longe) return;
+        aperto.arrastando = maoRef.current.comecarArrasto(aperto.alvo);
+        if (!aperto.arrastando) return;
+      }
+      maoRef.current.moverArrasto(q.x, q.y);
+    };
+    const aoSoltar = (/** @type {any} */ e) => {
+      const a = aperto;
+      aperto = null;
+      if (!a) return;
+      const m = maoRef.current;
+      if (a.alvo) {
+        engolirClique = true;
+        if (a.arrastando) m.soltarArrasto();
+        else if (a.alvo.tipo === "meio") {
+          // clique no pontinho do meio: inclui o ponto ali (um passo no Desfazer)
+          if (m.comecarArrasto(a.alvo)) m.soltarArrasto();
+        } else m.cliqueNoPonto(a.alvo.i);
+        return;
+      }
+      const q = naTela(e);
+      if (a.moveu || Math.hypot(q.x - a.x, q.y - a.y) > CLIQUE_MAXIMO_PX) return;
+      engolirClique = true;
+      m.cliqueNoMapa(q.x, q.y);
+    };
+    const aoClicar = (/** @type {any} */ e) => {
+      if (!engolirClique) return;
+      engolirClique = false;
+      segurar(e);
+    };
+    // dois cliques seguidos incluem dois pontos: o mapa não dá zoom
+    const aoClicarDuasVezes = (/** @type {any} */ e) => segurar(e);
+    const janelaDaPagina = el.ownerDocument?.defaultView || window;
+    el.addEventListener("pointerdown", aoApertar, true);
+    el.addEventListener("mousedown", aoApertarMouse, true);
+    el.addEventListener("click", aoClicar, true);
+    el.addEventListener("dblclick", aoClicarDuasVezes, true);
+    janelaDaPagina.addEventListener("pointermove", aoMover, true);
+    janelaDaPagina.addEventListener("pointerup", aoSoltar, true);
+    el.classList?.add("mk-editor-mapa--mouse");
+    return () => {
+      // saiu do desenho no meio de um arrasto: o que já moveu fica (um passo no Desfazer)
+      if (aperto?.arrastando) maoRef.current.soltarArrasto();
+      el.removeEventListener("pointerdown", aoApertar, true);
+      el.removeEventListener("mousedown", aoApertarMouse, true);
+      el.removeEventListener("click", aoClicar, true);
+      el.removeEventListener("dblclick", aoClicarDuasVezes, true);
+      janelaDaPagina.removeEventListener("pointermove", aoMover, true);
+      janelaDaPagina.removeEventListener("pointerup", aoSoltar, true);
+      el.classList?.remove("mk-editor-mapa--mouse");
+    };
+  }, [mouseAtivo, mapa]);
 
   const ferramentas = (
     <>
@@ -543,7 +774,7 @@ export default function EditorNoMapa({
         <span className="mk-mhdr__round-gap" aria-hidden />
       </div>
 
-      {!janela && <Elastico mapa={mapa} ancoras={ancoras} alvos={ima && comMira ? alvos : null} medirAoVivo={Boolean(comMira && ancoras.length)} />}
+      {!janela && <Elastico mapa={mapa} ancoras={ancoras} alvos={ima && comMira ? alvos : null} medirAoVivo={Boolean(comMira && ancoras.length)} seguirMouse={mouseAtivo} />}
       {dica && !janela && <div className="mk-editor-mapa__dica" role="status"><span>{dica}</span></div>}
       {medida && !janela && (
         <div className="mk-editor-mapa__medida" data-testid="editor-medida">
@@ -556,7 +787,7 @@ export default function EditorNoMapa({
           ))}
         </div>
       )}
-      {comMira && !janela && <Mira />}
+      {comMira && !janela && !mouseAtivo && <Mira />}
 
       {/* parado: as ferramentas e o "+" (com as opções que sobem dele, com o mapa escurecido) */}
       {parado && !tocado && menu !== "pontos" && (
@@ -616,17 +847,19 @@ export default function EditorNoMapa({
         <>
           <div className="mk-editor-mapa__coluna">{ferramentas}</div>
           <div className="mk-editor-mapa__rodape" data-testid="editor-barra">
-            {modo?.tipo === "ponto" && (
-              <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={fixarPonto} data-testid="editor-fixar">
+            {modo?.tipo === "ponto" && !mouseAtivo && (
+              <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={() => fixarPonto()} data-testid="editor-fixar">
                 <Check size={16} aria-hidden /> Fixar ponto
               </button>
             )}
-            {modo && modo.tipo !== "ponto" && (
+            {modo && modo.tipo !== "ponto" && selecionado == null && (
               <>
-                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={adicionar} data-testid="editor-adicionar">
-                  <Plus size={16} aria-hidden /> Adicionar
-                </button>
-                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={() => setPontos((v) => v.slice(0, -1))} disabled={!pontos.length}>
+                {!mouseAtivo && (
+                  <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={adicionar} data-testid="editor-adicionar">
+                    <Plus size={16} aria-hidden /> Adicionar
+                  </button>
+                )}
+                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={desfazer} disabled={!historico.length} data-testid="editor-desfazer">
                   <Undo2 size={16} aria-hidden /> Desfazer
                 </button>
                 {modo.tipo === "medir" ? (
@@ -640,12 +873,12 @@ export default function EditorNoMapa({
                 )}
               </>
             )}
-            {forma && forma.selecionado == null && !forma.estendendo && (
+            {forma && selecionado == null && !forma.estendendo && (
               <>
                 <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={comecarAEstender} disabled={salvando} data-testid="editor-estender">
                   <Plus size={16} aria-hidden /> Estender
                 </button>
-                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={desfazerNaForma} disabled={!historico.length || salvando} data-testid="editor-desfazer-forma">
+                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={desfazer} disabled={!historico.length || salvando} data-testid="editor-desfazer-forma">
                   <Undo2 size={16} aria-hidden /> Desfazer
                 </button>
                 <button type="button" className="tb-btn tb-btn-green mk-editor-mapa__bt" onClick={concluirForma} disabled={salvando} data-testid="editor-concluir">
@@ -653,9 +886,9 @@ export default function EditorNoMapa({
                 </button>
               </>
             )}
-            {forma && forma.selecionado != null && (
+            {selecionado != null && (
               <>
-                {pontos.length > minimoDaForma && (
+                {(forma ? pontos.length > minimoDaForma : pontos.length > 0) && (
                   <button type="button" className="tb-btn tb-btn-red mk-editor-mapa__bt" data-testid="editor-tirar-ponto" onClick={tirarPonto}>
                     <Trash2 size={16} aria-hidden /> Excluir ponto
                   </button>
@@ -667,9 +900,11 @@ export default function EditorNoMapa({
             )}
             {forma && forma.estendendo && (
               <>
-                <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={adicionar} data-testid="editor-adicionar">
-                  <Plus size={16} aria-hidden /> Adicionar
-                </button>
+                {!mouseAtivo && (
+                  <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={adicionar} data-testid="editor-adicionar">
+                    <Plus size={16} aria-hidden /> Adicionar
+                  </button>
+                )}
                 <button type="button" className="tb-btn tb-btn-gray mk-editor-mapa__bt" onClick={() => setPontos((v) => (v.length > forma.inicio ? v.slice(0, -1) : v))} disabled={pontos.length <= forma.inicio}>
                   <Undo2 size={16} aria-hidden /> Desfazer
                 </button>
@@ -757,16 +992,38 @@ function metros(m) {
  * está sendo desenhado), o anel do ímã quando a mira gruda num ponto ou numa divisa e, com `medirAoVivo`, a metragem
  * desse lado, numa pílula logo abaixo da mira (lugar fixo da tela: não treme enquanto o mapa anda). A metragem dos
  * lados já postos fica no próprio mapa (`marcadoresDasMedidas`), presa a ele.
- * @param {{ mapa: any, ancoras: Array<{ lat: number, lng: number }>, alvos: any[] | null, medirAoVivo?: boolean }} p
+ *
+ * D-PROD-402: com `seguirMouse` (computador), quem a linha e a metragem seguem é o CURSOR, não o meio da tela; com o
+ * cursor fora do mapa, não há linha.
+ * @param {{ mapa: any, ancoras: Array<{ lat: number, lng: number }>, alvos: any[] | null, medirAoVivo?: boolean, seguirMouse?: boolean }} p
  */
-function Elastico({ mapa, ancoras, alvos, medirAoVivo = false }) {
+function Elastico({ mapa, ancoras, alvos, medirAoVivo = false, seguirMouse = false }) {
   const [camera, setCamera] = useState(/** @type {any} */ (null));
+  const [cursor, setCursor] = useState(/** @type {null | { x: number, y: number }} */ (null));
   useEffect(() => {
     if (!mapa?.aoMudarCamera) return undefined;
     return mapa.aoMudarCamera((/** @type {any} */ c) => setCamera(c));
   }, [mapa]);
+  useEffect(() => {
+    setCursor(null);
+    const el = seguirMouse ? mapa?.elemento?.() : null;
+    if (!el?.addEventListener) return undefined;
+    const aoMover = (/** @type {any} */ e) => {
+      if (e.pointerType === "touch") return;
+      const r = el.getBoundingClientRect();
+      setCursor({ x: e.clientX - r.left, y: e.clientY - r.top });
+    };
+    const aoSair = () => setCursor(null);
+    el.addEventListener("pointermove", aoMover);
+    el.addEventListener("pointerleave", aoSair);
+    return () => {
+      el.removeEventListener("pointermove", aoMover);
+      el.removeEventListener("pointerleave", aoSair);
+    };
+  }, [mapa, seguirMouse]);
   if (!camera?.projetar || !(camera.largura > 0) || (!ancoras.length && !alvos)) return null;
-  const mira = { x: camera.largura / 2, y: camera.altura / 2 };
+  const mira = seguirMouse ? cursor : { x: camera.largura / 2, y: camera.altura / 2 };
+  if (!mira) return null;
   const preso = alvos ? grudar(mira, alvos, camera.projetar) : null;
   const fim = preso || mira;
   const v = VISUAL;
@@ -780,10 +1037,12 @@ function Elastico({ mapa, ancoras, alvos, medirAoVivo = false }) {
       {medirAoVivo && ancoras[0] && (() => {
         // o lado que está sendo desenhado: do último ponto até a mira, ao vivo
         const a = camera.projetar(ancoras[0].lat, ancoras[0].lng);
-        // o lugar da mira pela própria projeção (escala local em volta do ponto), sem pedir nada ao mapa a cada quadro
+        // o lugar da mira (ou do cursor): pelo caminho de volta da câmera, se ela tem; senão pela própria projeção
+        // (escala local em volta do ponto), sem pedir nada ao mapa a cada quadro
         const d = 0.001;
         const q = camera.projetar(ancoras[0].lat + d, ancoras[0].lng + d);
-        const c = preso || (a && q && q.x !== a.x && q.y !== a.y
+        const volta = !preso && camera.desprojetar ? camera.desprojetar(fim.x, fim.y) : null;
+        const c = preso || volta || (a && q && q.x !== a.x && q.y !== a.y
           ? { lat: ancoras[0].lat + ((fim.y - a.y) * d) / (q.y - a.y), lng: ancoras[0].lng + ((fim.x - a.x) * d) / (q.x - a.x) }
           : null);
         if (!a || !c || !Number.isFinite(c.lat)) return null;

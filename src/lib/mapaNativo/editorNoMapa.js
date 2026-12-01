@@ -160,3 +160,51 @@ export function hectaresDepoisDaForma(item, hectaresDoDesenho) {
   if (pastejada > total) return { tamanho_hectares: total, area_pastejada: total };
   return { tamanho_hectares: total };
 }
+
+/**
+ * D-PROD-402 — no computador (mouse), o clique no mapa inclui o ponto. Até este tanto de movimento (px) entre apertar
+ * e soltar é clique; passou disso, é o mapa sendo arrastado (ou o ponto, se o aperto começou num ponto).
+ */
+export const CLIQUE_MAXIMO_PX = 5;
+
+/**
+ * D-PROD-402 — o aparelho tem mouse (computador)? Pela mídia `(hover: hover) and (pointer: fine)`. Sem `matchMedia`
+ * (teste, navegador antigo), não: fica o jeito do toque, pela mira.
+ * @param {any} [janela] o `window` (o teste injeta um falso)
+ */
+export function temMouse(janela = typeof window === "undefined" ? undefined : window) {
+  try {
+    return Boolean(janela?.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * D-PROD-402 — o que está debaixo do ponteiro (px da tela): um ponto do desenho (vale mais) ou um pontinho do meio.
+ * @param {{ x: number, y: number }} lugar
+ * @param {LatLng[]} pontos
+ * @param {Array<LatLng & { depoisDe: number }>} meios
+ * @param {(lat: number, lng: number) => ({ x: number, y: number } | null)} projetar
+ * @param {number} raio px
+ * @returns {{ tipo: "ponto" | "meio", i: number } | null}
+ */
+export function alvoNaTela(lugar, pontos, meios, projetar, raio) {
+  if (!lugar || typeof projetar !== "function") return null;
+  /** @param {LatLng} p */
+  const distancia = (p) => {
+    const q = projetar(p.lat, p.lng);
+    return q ? Math.hypot(q.x - lugar.x, q.y - lugar.y) : Infinity;
+  };
+  let melhor = /** @type {{ tipo: "ponto" | "meio", i: number, d: number } | null} */ (null);
+  (pontos || []).forEach((p, i) => {
+    const d = distancia(p);
+    if (d <= raio && (!melhor || d < melhor.d)) melhor = { tipo: "ponto", i, d };
+  });
+  if (melhor) return { tipo: melhor.tipo, i: melhor.i };
+  (meios || []).forEach((m) => {
+    const d = distancia(m);
+    if (d <= raio && (!melhor || d < melhor.d)) melhor = { tipo: "meio", i: m.depoisDe, d };
+  });
+  return melhor ? { tipo: melhor.tipo, i: melhor.i } : null;
+}

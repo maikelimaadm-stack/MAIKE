@@ -180,6 +180,11 @@ export async function criarMapaGoogleWeb({ element, config }) {
     return {
       zoom: z - 1,
       projetar: (/** @type {number} */ lat, /** @type {number} */ lng) => proj.fromLatLngToContainerPixel(new g.LatLng(lat, lng)),
+      // D-PROD-402: o caminho de volta (px da tela → lugar no mapa), para o clique e o arrasto com o mouse no editor
+      desprojetar: (/** @type {number} */ x, /** @type {number} */ y) => {
+        const ll = proj.fromContainerPixelToLatLng?.(new g.Point(x, y));
+        return ll && typeof ll.lat === "function" ? { lat: ll.lat(), lng: ll.lng() } : null;
+      },
       largura: div.clientWidth,
       altura: div.clientHeight,
       final,
@@ -320,6 +325,10 @@ export async function criarMapaGoogleWeb({ element, config }) {
     definirMarcadores(grupo, lista) {
       // D-PROD-384: no site o marcador escondido não entra (aqui pôr e tirar é barato; no app ele fica guardado)
       camada.definir(grupo, lista.filter((m) => !m.oculto));
+    },
+    /** D-PROD-402: o elemento do mapa (o editor ouve nele o clique e o arrasto com o mouse). */
+    elemento() {
+      return element;
     },
     /** D-PROD-385: o ponto do mapa no meio da tela (a mira do editor). */
     centro() {
