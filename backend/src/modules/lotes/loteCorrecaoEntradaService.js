@@ -38,7 +38,7 @@ import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js
 import { camposDe, conferirCompra, exigirSemContaAPagarAtiva, linhasDaEntrada } from './loteService.js';
 import { origemDerivadaDeManejo } from './loteOrigem.js';
 import { noEstadoDeEntrada, movimentosQueCitam, temLegadoPorNome, outraFonteVinculada, auditoriaExplicada } from './loteExclusaoService.js';
-import { TIPOS_EVENTO, ativacaoDaEmpresa, travarAreas, dataOperacionalValida, comoData, diaDoBanco, peso4, pesoNum, ponto } from '../rebanhoLedger/rebanhoLedgerNucleo.js';
+import { TIPOS_EVENTO, ativacaoTravadaDaEmpresa, travarAreas, dataOperacionalValida, comoData, diaDoBanco, peso4, pesoNum, ponto } from '../rebanhoLedger/rebanhoLedgerNucleo.js';
 import { corrigirEntradaNoLedger } from '../rebanhoLedger/rebanhoLedgerCorrecaoEntrada.js';
 import { ehPastoCategoria } from '../rebanhoLedger/rebanhoLedgerGrupo.js';
 import { posicoesDaOrigem } from '../rebanhoLedger/rebanhoLedgerOrigem.js';
@@ -134,7 +134,7 @@ export const avaliarCorrecaoEntrada = async (tx, clienteId, lote) => {
   if (!noEstadoDeEntrada(lote)) return bloqueio('estado_divergente_da_entrada');
   const auditoria = await auditoriaExplicada(tx, clienteId, lote.id, new Set());
   if (!auditoria.ok) return bloqueio('alteracao_sem_comprovacao', { auditoria_id: auditoria.auditoria_id });
-  const ativacao = await ativacaoDaEmpresa(tx, clienteId, lote.empresa_id);
+  const ativacao = await ativacaoTravadaDaEmpresa(tx, clienteId, lote.empresa_id);
   if (!ativacao) return { elegivel: true, motivo: null, detalhes: {}, ledger: false };
   // Etapa 3A (modelo pasto × categoria): as partidas da origem, não a posição da linhagem.
   const r = ehPastoCategoria(ativacao) ? await avaliarCorrecaoEntradaPastoCategoria(tx, clienteId, lote, ativacao) : await avaliarNoLedger(tx, clienteId, lote);
@@ -243,10 +243,10 @@ export const corrigirEntradaLote = async (contexto, id, corpo, comoLotePublico) 
 const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
   const auth = exigirAuthContext(contexto?.auth);
   const clienteId = auth.clienteId;
-  // Leitura sem trava só para saber empresa e áreas; trava na ordem área → lote → posição.
+  // Leitura sem trava só para saber empresa e áreas; trava na ordem Empresa (com a ativação) → área → lote → posição.
   const previa = await buscarLote(clienteId, id, tx);
   if (!previa) throw loteNotFound();
-  const ativacaoPrevia = await ativacaoDaEmpresa(tx, clienteId, previa.empresa_id);
+  const ativacaoPrevia = await ativacaoTravadaDaEmpresa(tx, clienteId, previa.empresa_id);
   if (ativacaoPrevia) {
     // Etapa 3A (modelo pasto × categoria): os grupos com partidas desta origem, no lugar das posições da linhagem.
     const posicoesPrevias = ehPastoCategoria(ativacaoPrevia)

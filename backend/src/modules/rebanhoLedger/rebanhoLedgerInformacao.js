@@ -36,7 +36,7 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
-import { ativacaoDaEmpresa, comoPosicaoPublica, invalido, recusa, travarPosicoes } from './rebanhoLedgerNucleo.js';
+import { ativacaoTravadaDaEmpresa, comoPosicaoPublica, invalido, recusa, travarPosicoes } from './rebanhoLedgerNucleo.js';
 import { ehPastoCategoria } from './rebanhoLedgerGrupo.js';
 import { editarInformacaoPastoCategoria } from './rebanhoLedgerPastoCategoria.js';
 
@@ -87,7 +87,7 @@ export const editarInformacaoPosicao = async (contexto, posicaoId, entrada) => {
   const patch = normalizar(entrada);
   const prisma = getPrismaClient();
   return prisma.$transaction(async (tx) => {
-    const ativacao = await ativacaoDaEmpresa(tx, auth.clienteId, empresaId);
+    const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, empresaId);
     if (!ativacao) {
       throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
     }

@@ -916,6 +916,8 @@ const bloqueio = (motivo, detalhes = {}) => ({ elegivel: false, motivo, detalhes
  * Elegibilidade da CORREÇÃO DE ENTRADA — par de `avaliarNoLedger` (loteCorrecaoEntradaService). Elegível só se TODAS
  * as partidas da origem (`origem_id = lote.id`, ativas ou não) são do evento ENTRADA próprio e nada depois toca o
  * grupo; senão `{bloqueio}` com motivo `origem_com_movimento` (o comando responde LOTE_CORRECAO_ENTRADA_BLOQUEADA).
+ * Entrada trazida do modelo antigo por uma migração ainda não desfeita: motivo `entrada_migrada` (a volta restaura
+ * a partida como a migração a gravou; corrigir aqui quebraria a conferência da volta).
  * @param {Tx} tx
  * @param {string} clienteId
  * @param {any} lote
@@ -926,6 +928,14 @@ export const avaliarCorrecaoEntradaPastoCategoria = async (tx, clienteId, lote, 
   void ativacao;
   const partidas = await tx.partidaRebanho.findMany({ where: { cliente_id: clienteId, origem_id: lote.id }, include: { evento: true } });
   if (!partidas.length) return { bloqueio: bloqueio('entrada_sem_posicao_no_ledger') };
+  // Entrada que veio do modelo antigo pela migração (partida reapontada ou dividida numa migração não desfeita): a
+  // volta devolve a partida com o delta e a posição gravados na migração, então uma correção feita no modelo novo
+  // faria a conferência da volta divergir (REBANHO_VOLTA_DIVERGENTE). Só entradas lançadas depois da ativação se corrigem.
+  const migrada = await tx.rebanhoMigracaoItem.findFirst({
+    where: { cliente_id: clienteId, tipo: { in: ['partida_reapontada', 'partida_dividida'] }, registro_id: { in: partidas.map((p) => p.id) }, migracao: { desfeita_em: null } },
+    select: { migracao_id: true },
+  });
+  if (migrada) return { bloqueio: bloqueio('entrada_migrada', { migracao_id: migrada.migracao_id }) };
   const eventos = new Map(partidas.map((p) => [p.evento.id, p.evento]));
   for (const ev of eventos.values()) {
     if (eventoDaAtivacao(ev)) return { bloqueio: bloqueio('entrada_por_ativacao_agregada', { evento_id: ev.id, tipo: ev.tipo }) };

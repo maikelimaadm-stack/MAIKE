@@ -20,6 +20,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import {
   TIPOS_EVENTO,
   ativacaoDaEmpresa,
+  ativacaoTravadaDaEmpresa,
   auditarPosicoes,
   comoPosicaoPublica,
   criarEvento,
@@ -70,7 +71,7 @@ export const empresaNoLedger = (tx, clienteId, empresaId) => ativacaoDaEmpresa(t
  * `scripts/ops/cutover-rebanho.mjs`.
  */
 export const exigirEmpresaNoLedger = async (tx, clienteId, empresaId) => {
-  const ativacao = await ativacaoDaEmpresa(tx, clienteId, empresaId);
+  const ativacao = await ativacaoTravadaDaEmpresa(tx, clienteId, empresaId);
   if (ativacao) return ativacao;
   throw new AppError('REBANHO_CUTOVER_PENDENTE', 'esta fazenda ainda não foi migrada para o controle por posições; o administrador precisa concluir o cutover (nada foi gravado)', {
     details: { empresa_id: empresaId },
@@ -125,7 +126,7 @@ const comSaldoNaData = async (tx, clienteId, posicoes, areaId, dia) => {
  */
 export const baixaNoLedger = async (tx, contexto, e, deps) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const ativacao = await ativacaoDaEmpresa(tx, auth.clienteId, e.empresaId);
+  const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, e.empresaId);
   if (ehPastoCategoria(ativacao)) return baixaPastoCategoria(tx, contexto, e, deps, ativacao);
   const dia = diaDe(e.dataMovimentacao);
   await exigirDiaNoLedger(tx, auth.clienteId, ativacao, dia);
@@ -215,7 +216,7 @@ export const manejoLoteNoLedger = async (tx, contexto, e, deps) => {
  */
 export const rebanhoNoLedger = async (tx, contexto, e, deps) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const ativacao = await ativacaoDaEmpresa(tx, auth.clienteId, e.empresaId);
+  const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, e.empresaId);
   if (ehPastoCategoria(ativacao)) return rebanhoPastoCategoria(tx, contexto, e, deps, ativacao);
   const dia = diaDe(e.dataMovimentacao);
   await exigirDiaNoLedger(tx, auth.clienteId, ativacao, dia);
@@ -353,7 +354,7 @@ export const rebanhoNoLedger = async (tx, contexto, e, deps) => {
  */
 export const juncaoNoLedger = async (tx, contexto, e, deps) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const ativacao = await ativacaoDaEmpresa(tx, auth.clienteId, e.empresaId);
+  const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, e.empresaId);
   if (ehPastoCategoria(ativacao)) return juncaoPastoCategoria(tx, contexto, e, deps, ativacao);
   const dia = diaDe(e.dataMovimentacao);
   await exigirDiaNoLedger(tx, auth.clienteId, ativacao, dia);

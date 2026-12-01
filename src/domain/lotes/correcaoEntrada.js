@@ -35,6 +35,7 @@ const MENSAGENS = Object.freeze({
   entrada_sem_posicao_no_ledger: 'a entrada não tem grupo correspondente no rebanho',
   entrada_ambigua_no_ledger: 'a entrada não tem um registro único no rebanho',
   entrada_cancelada: 'a entrada deste lote foi cancelada no rebanho',
+  entrada_migrada: 'a entrada veio do controle antigo do rebanho na troca para pasto × categoria; enquanto essa troca puder ser desfeita, a entrada não é corrigida',
   identidade_em_conflito: 'já existe outro grupo com a mesma identidade nessa área',
 });
 

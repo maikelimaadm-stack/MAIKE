@@ -85,6 +85,21 @@ export const ponto = (passo) => {
 export const ativacaoDaEmpresa = (tx, clienteId, empresaId) =>
   tx.rebanhoLedgerAtivacao.findUnique({ where: { cliente_id_empresa_id: { cliente_id: clienteId, empresa_id: empresaId } } });
 
+/**
+ * Ativação lida SOB a trava da empresa (`Empresa FOR SHARE`) — a leitura que decide o modelo de um COMANDO.
+ * A ativação do modelo novo e a volta travam a Empresa `FOR UPDATE` e trocam `modelo` na mesma transação: sem
+ * esta trava, um comando leria o modelo antigo, esperaria a migração terminar (na guarda de tempo, que também
+ * trava a Empresa) e seguiria com a implementação ERRADA sobre grupos já migrados (ou desfeitos). Com ela, o
+ * comando roda inteiro antes da troca ou inteiro depois. A trava fica até o fim da transação, então leituras
+ * seguintes da ativação na mesma transação veem o mesmo modelo. Ordem de travas: Empresa → áreas → posições
+ * (a mesma da migração e da volta); por isso quem chama ainda não travou área, posição nem lote.
+ * Empresa inexistente (ou de outro tenant): nenhuma linha travada e a ativação lida é null.
+ */
+export const ativacaoTravadaDaEmpresa = async (tx, clienteId, empresaId) => {
+  await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${clienteId} AND id = ${empresaId} FOR SHARE`;
+  return ativacaoDaEmpresa(tx, clienteId, empresaId);
+};
+
 /** Fato com data anterior ao corte só é recusado no modo de saldo de abertura (passado não reconstruído). */
 const exigirDiaDepoisDoCorte = (ativacao, dia) => {
   if (ativacao.modo === 'entradas') return;

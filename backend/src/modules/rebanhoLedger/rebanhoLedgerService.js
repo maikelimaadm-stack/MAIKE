@@ -40,6 +40,7 @@ import {
   TIPOS_CANCELAVEIS,
   TIPOS_EVENTO,
   ativacaoDaEmpresa,
+  ativacaoTravadaDaEmpresa,
   auditarPosicoes,
   comoData,
   comoPosicaoPublica,
@@ -304,7 +305,7 @@ export const ativarLedger = async (contexto, entrada) => {
  */
 export const travarAreasDoLoteNoLedger = async (tx, clienteId, loteId) => {
   const lote = await tx.lote.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: loteId } }, select: { empresa_id: true } });
-  const ativacao = lote ? await ativacaoDaEmpresa(tx, clienteId, lote.empresa_id) : null;
+  const ativacao = lote ? await ativacaoTravadaDaEmpresa(tx, clienteId, lote.empresa_id) : null;
   if (!lote || !ativacao) return;
   // Etapa 3A (modelo pasto × categoria): as posições da entrada são os grupos com partidas desta origem.
   if (ehPastoCategoria(ativacao)) {
@@ -322,8 +323,7 @@ export const registrarEntradaSeAtivo = async (tx, contexto, lote) => {
   const auth = exigirAuthContext(contexto?.auth);
   // PR174-R6: serializa com a ativação/cutover (que trava a Empresa FOR UPDATE).
   // Sem isto, um lote criado durante o cutover leria "não ativada" e ficaria sem posição.
-  await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${auth.clienteId} AND id = ${lote.empresa_id} FOR SHARE`;
-  const ativacao = await ativacaoDaEmpresa(tx, auth.clienteId, lote.empresa_id);
+  const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, lote.empresa_id);
   if (!ativacao) return null;
   if (ehPastoCategoria(ativacao)) return registrarEntradaPastoCategoria(tx, contexto, lote, ativacao);
   // Etapa 2 (pasto × categoria): a entrada pode ter várias categorias — cada linha vira o seu grupo no pasto, todas
@@ -373,7 +373,7 @@ export const registrarEntradaSeAtivo = async (tx, contexto, lote) => {
  */
 export const cancelarEntradaParaExclusao = async (tx, contexto, lote) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const ativacao = await ativacaoDaEmpresa(tx, auth.clienteId, lote.empresa_id);
+  const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, lote.empresa_id);
   if (!ativacao) return { ativo: false };
   if (ehPastoCategoria(ativacao)) return cancelarEntradaParaExclusaoPastoCategoria(tx, contexto, lote, ativacao);
   const posicoes = await tx.posicaoRebanho.findMany({ where: { cliente_id: auth.clienteId, lote_entrada_id: lote.id }, select: { id: true, area_id: true } });
@@ -431,7 +431,7 @@ export const lerEntradaTransferencia = (entrada) => {
  */
 export const executarTransferencia = async (tx, contexto, e) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const ativacao = await ativacaoDaEmpresa(tx, auth.clienteId, e.empresaId);
+  const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, e.empresaId);
   if (!ativacao) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
   if (ehPastoCategoria(ativacao)) return executarTransferenciaPastoCategoria(tx, contexto, e, ativacao);
   await exigirDiaNoLedger(tx, auth.clienteId, ativacao, e.dia);
@@ -741,7 +741,7 @@ export const reciboDeOrigemDoFato = async (tx, clienteId, evento, movimentacaoId
 
 export const cancelarMovimentoDoLedger = async (tx, contexto, mov, motivo, operationKey) => {
   const auth = exigirAuthContext(contexto?.auth);
-  const ativacao = await ativacaoDaEmpresa(tx, auth.clienteId, mov.empresa_id);
+  const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, mov.empresa_id);
   if (ehPastoCategoria(ativacao)) return cancelarMovimentoPastoCategoria(tx, contexto, mov, motivo, operationKey, ativacao);
   const eventoId = mov.dados.efeito_servidor.evento_id;
   const evento = await tx.eventoRebanho.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: String(eventoId) } } });

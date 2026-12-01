@@ -50,6 +50,10 @@ Fica para depois da etapa 5, como o proprietário decidiu (D-PROD-389).
   - `rebanhoModeloNovoLeitura` (4);
   - `rebanhoModeloNovoVolta` (8);
   - `rebanhoModeloNovoIdaEVolta` (7): histórico real no modelo antigo → simulação → ativação → comandos no modelo novo → volta → reativação.
+  - `rebanhoModeloNovoConcorrencia` (3): baixa que chega durante a ativação (e durante a volta) espera a trava da empresa e roda inteira no modelo de depois; entrada migrada bloqueada na correção (`entrada_migrada`), entrada nova corrigida e volta íntegra.
+- **Achados da revisão, corrigidos:**
+  - corrida entre a troca de modelo e os comandos: o comando lia a ativação antes da trava da empresa e podia seguir com a implementação antiga sobre grupos já migrados (partidas sem origem). Agora todo ponto de despacho lê a ativação sob `Empresa FOR SHARE` (`ativacaoTravadaDaEmpresa`);
+  - correção de uma entrada migrada quebrava a volta (`REBANHO_VOLTA_DIVERGENTE`): agora é bloqueada com `entrada_migrada`.
 - **App:** `mapaPosicoesModeloNovo` (5).
 - **Trava de migrations:** B53a, B53b (DATE) e B53c; gate SSOT com 10 testes novos.
 - **Bugs achados pelo teste de ida e volta, já corrigidos:**
@@ -68,3 +72,4 @@ Fica para depois da etapa 5, como o proprietário decidiu (D-PROD-389).
   - peso desconhecido contamina o grupo;
   - o peso **projetado** pode mudar nos grupos migrados (o gravado é conferido);
   - documentos novos de outros módulos ficam sem `lote_id` até a etapa 5.
+  - a entrada trazida pela migração não se corrige no modelo novo enquanto a migração não for desfeita (`LOTE_CORRECAO_ENTRADA_BLOQUEADA` `entrada_migrada`): a volta restaura a partida como a migração a gravou. A entrada lançada depois da ativação se corrige normalmente.
