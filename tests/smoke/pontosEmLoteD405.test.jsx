@@ -104,8 +104,9 @@ import {
   montarGravacao,
   novoItemDoLote,
   proximoNumero,
-  ENDERECO_DO_LOTE_DE_PONTOS,
 } from "@/domain/mapa/cadastroPontosEmLote";
+// D-PROD-408: o pedido do lote mora com os outros pedidos do Cadastro do Mapa ao editor
+import { ENDERECO_DO_LOTE_DE_PONTOS } from "@/domain/mapa/pedidoDoEditor";
 import { gravarPontosEmLote, gravarPontoNovo } from "@/services/pontosEmLoteService";
 import EditorNoMapa from "@/components/mapa/EditorNoMapa.jsx";
 import { DesenhoNaTela, mapaDoEditorMapLibre } from "@/components/mapa/editorNoMapaLibre.jsx";
@@ -315,7 +316,7 @@ describe("L3 — D405 editor do Mapa Geral no computador", () => {
 
   it("numa falha no meio, os pontos gravados saem da lista (salvar de novo não grava em dobro)", async () => {
     const { mapa, tela } = mapLibreFalso();
-    const { onFechar } = montarEditor(mapaDoEditorMapLibre(() => mapa), { comMouse: true, soLote: true });
+    const { onFechar } = montarEditor(mapaDoEditorMapLibre(() => mapa), { comMouse: true, pedido: { acao: "lote", tipo: "ponto" } });
     await assentar();
     clicar(tela, 100, 300);
     clicar(tela, 200, 300);
@@ -333,7 +334,7 @@ describe("L3 — D405 editor do Mapa Geral no computador", () => {
     await waitFor(() => expect(svc.criarPonto).toHaveBeenCalledTimes(3));
     // o ponto desfeito volta com outro id (o servidor não recria um id excluído)
     expect(svc.criarPonto.mock.calls[2][0].id).not.toBe(idDaFalha);
-    // aberto pelo Cadastro do Mapa (`soLote`): com tudo gravado, fecha
+    // aberto pelo Cadastro do Mapa (`pedido` lote): com tudo gravado, fecha
     await waitFor(() => expect(onFechar).toHaveBeenCalled());
   });
 });
@@ -348,7 +349,7 @@ describe("L3b — D405 lote salvando", () => {
 describe("L4 — D405 editor no celular", () => {
   it("mira + Adicionar; a Lista abre por cima do mapa; os pontos ficam soltos no mapa", async () => {
     const { mapa } = mapLibreFalso();
-    const { ultimo } = montarEditor(mapaDoEditorMapLibre(() => mapa), { comMouse: false, soLote: true });
+    const { ultimo } = montarEditor(mapaDoEditorMapLibre(() => mapa), { comMouse: false, pedido: { acao: "lote", tipo: "ponto" } });
     await assentar();
     expect(screen.getByTestId("editor-mira")).toBeTruthy();
     expect(screen.queryByTestId("editor-lote")).toBeNull();
@@ -408,10 +409,11 @@ describe("L5 — D405 Cadastro do Mapa usa o mesmo lote", () => {
     const cadastro = readFileSync("src/pages/MapaCadastro.jsx", "utf8");
     expect(cadastro).not.toMatch(/ModalCadastroLotePontos|loadGoogleMaps|google\.maps/);
     const geral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
-    expect(geral).toContain("soLote={editorSoLote}");
-    expect(geral).toMatch(/parametrosDoEndereco\.get\(PEDIDO_DO_LOTE\.chave\) === PEDIDO_DO_LOTE\.valor/);
-    expect(geral).toMatch(/if \(!podeNoEditor\.novo\) \{/);
-    expect(geral).toContain("navegar(`${createPageUrl('MapaCadastro')}?${VOLTA_DO_LOTE}`)");
+    // D-PROD-408: o lote é um dos pedidos do Cadastro do Mapa (`pedidoDoEditor`), com a permissão e a volta de cada um
+    expect(geral).toContain("pedido={editorPedido}");
+    expect(geral).toContain("lerPedido(parametrosDoEndereco)");
+    expect(geral).toMatch(/if \(!podeNoEditor\[acao\]\) \{/);
+    expect(geral).toContain("navegar(`${createPageUrl('MapaCadastro')}?${volta}`, { replace: true })");
     // o formulário de um ponto grava pelo mesmo serviço do lote
     const form = readFileSync("src/components/mapa/FormularioPonto.jsx", "utf8");
     expect(form).toContain("return gravarPontoNovo(");

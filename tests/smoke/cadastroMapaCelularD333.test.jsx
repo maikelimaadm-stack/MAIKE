@@ -1,6 +1,7 @@
 /**
  * D-PROD-333 — cadastro do mapa no celular:
- *  - "+" da aba Pontos abre o cadastro direto no ponto (`/mapacadastro?novo=ponto`);
+ *  - "+" da aba Pontos abre o cadastro direto no ponto (`/mapacadastro?novo=ponto`); desde a D-PROD-408 esse pedido
+ *    antigo segue para o editor do Mapa Geral (`/mapageral?editor=novo&tipo=ponto`), como o "+ Novo" do cadastro;
  *  - "Usar minha localização" põe o ponto onde a pessoa está; "Continuar" abre o formulário com ele;
  *  - as listas do formulário lateral abrem DENTRO dele (tocar na lista não fecha o formulário).
  * O botão "Novo ponto" no Mapa Geral está em mapaFocoBarraV12.test.jsx (BARRA-9).
@@ -101,25 +102,14 @@ const abrirDesenhoDePonto = async () => {
 };
 
 describe('D-PROD-333 — "+" da aba Pontos abre o cadastro direto no ponto', () => {
-  it('/mapacadastro?novo=ponto abre o editor de ponto (com "Usar minha localização") e limpa o endereço', async () => {
+  it('D408: /mapacadastro?novo=ponto segue para o editor do Mapa Geral, sem mostrar a lista nem o desenho antigo', async () => {
     const { default: MapaCadastro } = await import('@/pages/MapaCadastro.jsx');
     await act(async () => {
       render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/mapacadastro?novo=ponto']}><SondaDeRota /><MapaCadastro /></MemoryRouter></QueryClientProvider>);
     });
-    await carregarMapa();
-    expect(screen.getByRole('button', { name: 'Usar minha localização' })).toBeInTheDocument();
     expect(screen.queryByText('lista do cadastro')).toBeNull();
-    expect(rota.atual, 'o pedido sai do endereço: voltar não reabre o cadastro').toBe('/mapacadastro');
-  });
-
-  it('aberto pelo "+", fechar o editor volta ao Mapa Geral (não à lista do cadastro)', async () => {
-    const { default: MapaCadastro } = await import('@/pages/MapaCadastro.jsx');
-    await act(async () => {
-      render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/mapacadastro?novo=ponto']}><SondaDeRota /><MapaCadastro /></MemoryRouter></QueryClientProvider>);
-    });
-    await carregarMapa();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fechar editor' })); });
-    expect(rota.atual).toBe('/mapageral');
+    expect(screen.queryByRole('button', { name: 'Usar minha localização' })).toBeNull();
+    expect(rota.atual, 'no lugar do endereço antigo: voltar não cai de novo nele').toBe('/mapageral?editor=novo&tipo=ponto');
   });
 
   it('sem o pedido, o cadastro abre na lista, como antes', async () => {

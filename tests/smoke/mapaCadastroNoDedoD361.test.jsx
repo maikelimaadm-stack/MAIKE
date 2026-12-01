@@ -1,7 +1,7 @@
 /**
  * D-PROD-361 — cadastrar no mapa, etapa 1:
  *  - o "+" da aba Pontos oferece Novo pasto · Novo ponto · Nova linha;
- *  - `/mapacadastro?novo=area|linha` abre direto o editor certo (antes só `ponto`);
+ *  - `/mapacadastro?novo=area|linha` abre direto o editor certo (antes só `ponto`); desde a D-PROD-408, o do Mapa Geral;
  *  - no dedo, o vértice e a linha têm folga de toque maior e os botões do editor têm alvo de 44px.
  */
 import React, { useContext } from 'react';
@@ -101,29 +101,16 @@ const abrirDesenhoDePonto = async () => {
 
 describe('D-PROD-361 — "+" com pasto, ponto e linha', () => {
   // MC-01 saiu (D-PROD-385): o "+" do Mapa Geral abre o editor no próprio mapa (editorNoMapaD385, mapaFocoBarraV12 BARRA-9).
-  it('MC-02: /mapacadastro?novo=area abre o editor de pasto e limpa o endereço', async () => {
+  // MC-02/MC-03 (D-PROD-408): o pedido antigo `?novo=area|linha` segue para o editor do Mapa Geral, o mesmo do "+ Novo"
+  // do cadastro; o desenho antigo (`MapaDesenho`) ficou só para as capturas pelo GPS.
+  it.each(['area', 'linha'])('MC-02/03 D408: /mapacadastro?novo=%s segue para o editor do Mapa Geral, sem a lista', async (tipo) => {
     const { default: MapaCadastro } = await import('@/pages/MapaCadastro.jsx');
     await act(async () => {
-      render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/mapacadastro?novo=area']}><SondaDeRota /><MapaCadastro /></MemoryRouter></QueryClientProvider>);
+      render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[`/mapacadastro?novo=${tipo}`]}><SondaDeRota /><MapaCadastro /></MemoryRouter></QueryClientProvider>);
     });
-    await carregarMapa();
-    expect(screen.getByRole('button', { name: 'Desenhar pontos' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Mover área inteira' })).toBeInTheDocument();
     expect(screen.queryByText('lista do cadastro')).toBeNull();
-    expect(rota.atual).toBe('/mapacadastro');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fechar editor' })); });
-    expect(rota.atual, 'aberto pelo "+", fechar volta ao Mapa Geral').toBe('/mapageral');
-  });
-
-  it('MC-03: /mapacadastro?novo=linha abre o editor de linha, com "Mover linha inteira"', async () => {
-    const { default: MapaCadastro } = await import('@/pages/MapaCadastro.jsx');
-    await act(async () => {
-      render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/mapacadastro?novo=linha']}><SondaDeRota /><MapaCadastro /></MemoryRouter></QueryClientProvider>);
-    });
-    await carregarMapa();
-    expect(screen.getByRole('button', { name: 'Desenhar pontos' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Mover linha inteira' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mover área inteira' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Desenhar pontos' })).toBeNull();
+    expect(rota.atual).toBe(`/mapageral?editor=novo&tipo=${tipo}`);
   });
 
   it('MC-04: um pedido desconhecido abre a lista, como antes', async () => {

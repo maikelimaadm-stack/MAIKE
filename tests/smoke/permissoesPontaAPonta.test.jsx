@@ -178,6 +178,47 @@ describe('PERM-D405 — o lote de pontos do Cadastro do Mapa abre no Mapa Geral 
   });
 });
 
+describe('PERM-D408 — o "+ Novo" e o "Editar no mapa" do Cadastro do Mapa abrem o editor do Mapa Geral sem pedir a tela Mapa Geral', () => {
+  const soCadastro = (acoes, visualizar = true) => ({
+    id: 'p-cad', user_email: 'vaqueiro', is_admin: false, modulos_permitidos: ['mapa'],
+    permissoes_telas: [tela('mapa', 'pec-mapa-geral'), tela('mapa', 'pec-mapa-cadastro', { visualizar, ...acoes })],
+    mobile_menu_ids: [],
+  });
+  const espera = () => act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+  const abre = async (rota, permissao) => {
+    cleanup();
+    sessao.permissoes = [permissao];
+    await renderShell(rota, 'MapaGeral');
+    await espera();
+    return screen.queryByTestId('pagina-mapa') !== null;
+  };
+
+  it('"+ Novo" (`editor=novo`) pede "novo"; "Editar no mapa" (`editor=editar`) pede "editar" — cada um a sua ação', async () => {
+    for (const tipo of ['area', 'linha', 'ponto']) {
+      expect(await abre(`/mapageral?editor=novo&tipo=${tipo}`, soCadastro({ novo: true })), `novo ${tipo}`).toBe(true);
+      expect(await abre(`/mapageral?editor=novo&tipo=${tipo}`, soCadastro({ editar: true })), `novo ${tipo} sem "novo"`).toBe(false);
+      expect(await abre(`/mapageral?editor=editar&tipo=${tipo}&id=x1`, soCadastro({ editar: true })), `editar ${tipo}`).toBe(true);
+      expect(await abre(`/mapageral?editor=editar&tipo=${tipo}&id=x1`, soCadastro({ novo: true, excluir: true })), `editar ${tipo} sem "editar"`).toBe(false);
+    }
+  });
+
+  it('sem a tela Cadastro do Mapa, nenhum pedido abre; um valor desconhecido não é pedido', async () => {
+    expect(await abre('/mapageral?editor=novo&tipo=area', soCadastro({ novo: true, editar: true }, false))).toBe(false);
+    expect(await abre('/mapageral?editor=editar&tipo=area&id=a1', soCadastro({ novo: true, editar: true }, false))).toBe(false);
+    expect(await abre('/mapageral?editor=toString&tipo=area', soCadastro({ novo: true, editar: true }))).toBe(false);
+  });
+
+  it('um tipo desconhecido com a ação certa monta o Mapa Geral (que avisa e volta ao cadastro, sem quebrar)', async () => {
+    expect(await abre('/mapageral?editor=novo&tipo=curral', soCadastro({ novo: true }))).toBe(true);
+    expect(await abre('/mapageral?editor=novo&tipo=curral', soCadastro({ editar: true }))).toBe(false);
+  });
+
+  it('o administrador da fazenda abre qualquer pedido', async () => {
+    sessao.usuario = admin;
+    expect(await abre('/mapageral?editor=editar&tipo=linha&id=l1', soCadastro({}))).toBe(true);
+  });
+});
+
 describe('PERM-F2 — menu e URL colada no shell', () => {
   it('operador sem registro: nenhuma tela, aviso compreensível, sem conteúdo da página', async () => {
     await renderShell('/mapageral', 'MapaGeral');

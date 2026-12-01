@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { PEDIDO_DO_LOTE, VOLTA_DO_LOTE } from "@/domain/mapa/cadastroPontosEmLote";
+import { lerPedido, permissaoDoPedido, voltaDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { Pencil, Plus } from "lucide-react";
 import MapaFiltrosPainel from "@/components/mapa/MapaFiltrosPainel";
 import { acaoDoCliqueNaArea, acaoDoCliqueNoLote, deveComecarToqueLongo } from "@/domain/mapa/cliqueArea";
@@ -314,30 +314,31 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha', item: any }} */ (null));
   const [desenhoNoEditor, setDesenhoNoEditor] = useState(/** @type {any} */ (null));
   const toqueNoDesenhoRef = useRef(/** @type {null | ((alvo: any) => void)} */ (null));
-  // D-PROD-405: o "Cadastrar em lote" do Cadastro do Mapa abre aqui o editor direto nos pontos em lote
-  // (`?editor=pontos-lote`); ao fechar, volta ao cadastro, na aba Pontos.
-  const [editorSoLote, setEditorSoLote] = useState(false);
-  const voltarAoCadastroRef = useRef(false);
-  const [parametrosDoEndereco, setParametrosDoEndereco] = useSearchParams();
+  // D-PROD-405/408: o Cadastro do Mapa abre aqui o editor direto por um pedido no endereço (`?editor=pontos-lote`,
+  // `?editor=novo&tipo=…`, `?editor=editar&tipo=…&id=…`; ver `pedidoDoEditor`); ao salvar ou fechar, volta ao
+  // cadastro, na aba de origem. `editorPedido`: o pedido que o editor aberto atende (o item já achado no mapa).
+  const [editorPedido, setEditorPedido] = useState(/** @type {null | { acao: 'lote' | 'novo' | 'editar', tipo: string | null, item: any, n: number }} */ (null));
+  /** a volta ao cadastro (`aba=…`) do editor aberto por um pedido; `null`: aberto aqui mesmo, no Mapa Geral */
+  const voltarAoCadastroRef = useRef(/** @type {string | null} */ (null));
+  /** o pedido do endereço já atendido (o pedido fica no endereço enquanto o editor está aberto) */
+  const pedidoAtendidoRef = useRef(/** @type {string | null} */ (null));
+  const [parametrosDoEndereco] = useSearchParams();
   const navegar = useNavigate();
-  const pedidoDoLote = ativo && parametrosDoEndereco.get(PEDIDO_DO_LOTE.chave) === PEDIDO_DO_LOTE.valor;
+  const pedidoDoEditor = useMemo(() => (ativo ? lerPedido(parametrosDoEndereco) : null), [ativo, parametrosDoEndereco]);
   const permissaoConhecida = acessoTotalTelas || permissaoLida;
+  /** Fecha o editor e devolve a volta ao cadastro, se ele foi aberto por um pedido do Cadastro do Mapa. */
+  const fecharEditor = useCallback(() => {
+    const volta = voltarAoCadastroRef.current;
+    voltarAoCadastroRef.current = null;
+    setEditorAberto(false); setEditorSoRegua(false); setEditorPedido(null); setItemNoEditor(null); setDesenhoNoEditor(null);
+    return volta;
+  }, []);
+  // D-PROD-408: saiu do Mapa Geral com o editor aberto por um pedido (o voltar do aparelho ou do navegador, que já leva
+  // ao cadastro): o editor fecha. Senão ele continuaria aberto escondido (a janela dos dados é um portal, por cima da
+  // outra tela) e apareceria ao abrir o Mapa Geral de novo, ainda preso à volta ao cadastro.
   useEffect(() => {
-    if (!pedidoDoLote || !permissaoConhecida) return;
-    const resto = new URLSearchParams(parametrosDoEndereco);
-    resto.delete(PEDIDO_DO_LOTE.chave);
-    setParametrosDoEndereco(resto, { replace: true });
-    if (!podeNoEditor.novo) {
-      toast.error("Você não tem permissão para cadastrar pontos no mapa.");
-      navegar(`${createPageUrl('MapaCadastro')}?${VOLTA_DO_LOTE}`);
-      return;
-    }
-    voltarAoCadastroRef.current = true;
-    setItemNoEditor(null);
-    setEditorSoRegua(false);
-    setEditorSoLote(true);
-    setEditorAberto(true);
-  }, [pedidoDoLote, permissaoConhecida, parametrosDoEndereco, setParametrosDoEndereco, podeNoEditor.novo, navegar]);
+    if (!ativo && voltarAoCadastroRef.current) fecharEditor();
+  }, [ativo, fecharEditor]);
 
   const podeUsarTarefasMapa = useMemo(() => {
     if (acessoTotalTelas) return mapaGeralPermissions.visualizar_tarefas;
@@ -548,10 +549,10 @@ export default function MapaGeral({ ativo = true } = {}) {
   });
 
   const { data: areasBase = [], refetch: refetchAreas, isPlaceholderData: areasAindaCarregando } = useQuery(createMapaQuery('areas'));
-  const { data: pontos = [], refetch: refetchPontosRef } = useQuery(createMapaQuery('pontos'));
+  const { data: pontos = [], refetch: refetchPontosRef, isPlaceholderData: pontosAindaCarregando } = useQuery(createMapaQuery('pontos'));
   const { data: bebedouros = [] } = useBebedouros(empresaSelecionadaId);
   const { data: pontosSuplementacao = [], refetch: refetchPontosSupl } = useQuery(createMapaQuery('pontosSuplementacao'));
-  const { data: linhas = [], refetch: refetchLinhas } = useQuery(createMapaQuery('linhas'));
+  const { data: linhas = [], refetch: refetchLinhas, isPlaceholderData: linhasAindaCarregando } = useQuery(createMapaQuery('linhas'));
   const { data: lotesBase = [], refetch: refetchLotes } = useQuery(createMapaQuery('lotes', { staleTime: 15 * 1000, refetchOnWindowFocus: true }));
   const { data: iconesConfig = [] } = useQuery(createMapaQuery('icones', { enabled: true, staleTime: 10 * 60 * 1000 }));
   // D-PROD-191: o ícone do lote vem do código, pela faixa de idade da Categoria de
@@ -584,6 +585,51 @@ export default function MapaGeral({ ativo = true } = {}) {
   }, [areasBase, empresaSelecionadaId]);
 
   const areaIdsValidos = useMemo(() => new Set(areas.map((area) => area.id)), [areas]);
+
+  // D-PROD-405/408: atende o pedido do Cadastro do Mapa (uma vez por pedido). Sem a ação que ele exige, com o tipo
+  // desconhecido ou com um item que não está no mapa: avisa e volta ao cadastro. Na edição, espera as listas do mapa
+  // (o item aberto é o registro do mapa, a versão que o servidor confere ao gravar).
+  useEffect(() => {
+    if (!pedidoDoEditor) {
+      pedidoAtendidoRef.current = null;
+      return;
+    }
+    if (!permissaoConhecida || pedidoAtendidoRef.current === pedidoDoEditor.chave) return;
+    const volta = voltaDoPedido(pedidoDoEditor);
+    const desistir = (/** @type {string} */ aviso) => {
+      pedidoAtendidoRef.current = pedidoDoEditor.chave;
+      toast.error(aviso);
+      navegar(`${createPageUrl('MapaCadastro')}?${volta}`, { replace: true });
+    };
+    if (!pedidoDoEditor.valido) {
+      desistir('Não foi possível abrir o editor do mapa: o pedido do cadastro não é válido.');
+      return;
+    }
+    const acao = permissaoDoPedido(pedidoDoEditor);
+    if (!podeNoEditor[acao]) {
+      desistir(acao === 'editar' ? 'Você não tem permissão para editar no mapa.' : 'Você não tem permissão para cadastrar no mapa.');
+      return;
+    }
+    let item = null;
+    if (pedidoDoEditor.acao === 'editar') {
+      const { tipo, id } = pedidoDoEditor;
+      const lista = tipo === 'area' ? areas : tipo === 'linha' ? linhas : pontos;
+      const carregando = areasAindaCarregando || (tipo === 'linha' ? linhasAindaCarregando : tipo === 'ponto' ? pontosAindaCarregando : false);
+      item = lista.find((x) => x?.id != null && String(x.id) === id) || null;
+      if (!item) {
+        if (carregando) return;
+        desistir(`Não achei ${tipo === 'area' ? 'esta área' : tipo === 'linha' ? 'esta linha' : 'este ponto'} no mapa. Atualize o cadastro e tente de novo.`);
+        return;
+      }
+    }
+    pedidoAtendidoRef.current = pedidoDoEditor.chave;
+    voltarAoCadastroRef.current = volta;
+    setItemNoEditor(null);
+    setDesenhoNoEditor(null);
+    setEditorSoRegua(false);
+    setEditorPedido((antes) => ({ acao: pedidoDoEditor.acao, tipo: pedidoDoEditor.tipo, item, n: (antes?.n ?? 0) + 1 }));
+    setEditorAberto(true);
+  }, [pedidoDoEditor, permissaoConhecida, podeNoEditor, areas, linhas, pontos, areasAindaCarregando, linhasAindaCarregando, pontosAindaCarregando, navegar]);
 
   // Área do lote aberto no Detalhes do Lote: vai no cabeçalho do diálogo (D-PROD-144).
   const areaDoDetalhe = useMemo(() => {
@@ -1702,14 +1748,14 @@ export default function MapaGeral({ ativo = true } = {}) {
               onClick={() => {
                 // D-PROD-385: no mapa do Google, a régua mede no próprio mapa (a mesma do editor), em qualquer aba
                 // D-PROD-385: a régua mede no próprio mapa (a mesma do editor), em qualquer aba, no app e no site
-                setEditorSoLote(false); setEditorSoRegua(true); setEditorAberto(true);
+                voltarAoCadastroRef.current = null; setEditorPedido(null); setEditorSoRegua(true); setEditorAberto(true);
               }}>
               <Ruler size={22} aria-hidden />
             </button>
             {focoAtivo === 'pastos' && podeAbrirEditor ?
               // D-PROD-385: o "+" abre o editor no próprio mapa (sem trocar de tela), no app e no site
               <button type="button" className="mk-mapa-novo-ponto" aria-label="Editar o mapa" title="Adicionar e editar pastos, pontos e linhas" data-mk-novo-ponto="" data-testid="abrir-editor-mapa"
-                onClick={() => { setEditorSoRegua(false); setEditorSoLote(false); setEditorAberto(true); }}>
+                onClick={() => { voltarAoCadastroRef.current = null; setEditorSoRegua(false); setEditorPedido(null); setEditorAberto(true); }}>
                 {podeNoEditor.novo ? <Plus size={30} strokeWidth={2.6} aria-hidden /> : <Pencil size={24} aria-hidden />}
               </button> :
             null}
@@ -1763,16 +1809,17 @@ export default function MapaGeral({ ativo = true } = {}) {
         {editorAberto && (mapaGoogle ? Boolean(mapaGoogleWeb) : mapReady) &&
         <Suspense fallback={null}>
             <EditorNoMapa
-              key={editorSoLote ? 'lote' : 'editor'}
+              key={editorPedido ? `pedido-${editorPedido.n}` : 'editor'}
               mapa={mapaDoEditor}
               soRegua={editorSoRegua}
-              soLote={editorSoLote}
+              pedido={editorPedido}
               pontosDoMapa={pontos}
               pode={podeNoEditor}
               onFechar={() => {
-                setEditorAberto(false); setEditorSoRegua(false); setEditorSoLote(false); setItemNoEditor(null); setDesenhoNoEditor(null);
-                // D-PROD-405: aberto pelo "Cadastrar em lote" do Cadastro do Mapa: volta para lá
-                if (voltarAoCadastroRef.current) { voltarAoCadastroRef.current = false; navegar(`${createPageUrl('MapaCadastro')}?${VOLTA_DO_LOTE}`); }
+                // D-PROD-405/408: aberto por um pedido do Cadastro do Mapa: volta para lá, na aba de origem (no lugar do
+                // endereço do pedido: o voltar do aparelho não reabre o editor)
+                const volta = fecharEditor();
+                if (volta) navegar(`${createPageUrl('MapaCadastro')}?${volta}`, { replace: true });
               }}
               onDesenho={setDesenhoNoEditor}
               itemTocado={itemNoEditor}

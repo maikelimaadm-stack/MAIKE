@@ -5,7 +5,7 @@
  *  FC-03 o "+" fica dentro da coluna da direita, antes de Mover
  *
  * (cabeçalho do harness herdado de D-PROD-333 — cadastro do mapa no celular:
- *  - "+" da aba Pontos abre o cadastro direto no ponto (`/mapacadastro?novo=ponto`);
+ *  - "+" da aba Pontos abre o cadastro direto no ponto (`/mapacadastro?novo=ponto`; desde a D-PROD-408, no editor do Mapa Geral);
  *  - "Usar minha localização" põe o ponto onde a pessoa está; "Continuar" abre o formulário com ele;
  *  - as listas do formulário lateral abrem DENTRO dele (tocar na lista não fecha o formulário).
  * O botão "Novo ponto" no Mapa Geral está em mapaFocoBarraV12.test.jsx (BARRA-9).
@@ -127,15 +127,12 @@ describe('D-PROD-340 — fechar o editor do cadastro', () => {
 });
 
 describe('D-PROD-340 — o "+" da aba Pontos', () => {
-  it('FC-02 aberto pelo "+", a lista do cadastro nunca aparece — nem na ida nem na volta', async () => {
+  it('FC-02 aberto pelo "+", a lista do cadastro nunca aparece (D408: segue direto para o editor do Mapa Geral)', async () => {
     const { default: MapaCadastro } = await import('@/pages/MapaCadastro.jsx');
     await act(async () => {
       render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/mapacadastro?novo=ponto']}><SondaDeRota /><MapaCadastro /></MemoryRouter></QueryClientProvider>);
     });
-    await carregarMapa();
-    expect(screen.getByRole('button', { name: 'Usar minha localização' })).toBeInTheDocument();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fechar editor' })); });
-    expect(rota.atual).toBe('/mapageral');
+    expect(rota.atual).toBe('/mapageral?editor=novo&tipo=ponto');
     expect(capturado.listas).toBe(0);
   });
 
