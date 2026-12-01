@@ -42,12 +42,14 @@ export function useLoteDePontos({ empresaId, areasDoMapa = [], pontosDoMapa = []
 
   /** Marca um ponto no lugar (o clique no computador, a mira no celular). */
   const adicionar = useCallback((/** @type {{ lat: number, lng: number }} */ lugar) => {
+    // salvando: a gravação usa a lista de quando começou; um ponto marcado agora se perderia ao terminar
+    if (salvando) return;
     setItens((lista) => {
       const ultimo = lista[lista.length - 1];
       if (ultimo && Math.abs(ultimo.coordenadas.lat - lugar.lat) < 1e-7 && Math.abs(ultimo.coordenadas.lng - lugar.lng) < 1e-7) return lista;
       return [...lista, novoItemDoLote({ lugar, anterior: ultimo || null, areas, depositos: suplementacao, id: novoIdDoAparelho(), idDoPonto: novoIdDoAparelho() })];
     });
-  }, [areas, suplementacao]);
+  }, [areas, suplementacao, salvando]);
 
   const tirarUltimo = useCallback(() => setItens((lista) => lista.slice(0, -1)), []);
   const remover = useCallback((/** @type {string} */ tempId) => {

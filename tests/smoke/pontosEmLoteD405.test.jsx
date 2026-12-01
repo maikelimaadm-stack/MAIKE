@@ -338,6 +338,13 @@ describe("L3 — D405 editor do Mapa Geral no computador", () => {
   });
 });
 
+describe("L3b — D405 lote salvando", () => {
+  it("enquanto o lote grava, marcar ponto não faz nada (o ponto não se perderia em silêncio)", () => {
+    const fonte = readFileSync("src/components/mapa/useLoteDePontos.js", "utf8");
+    expect(fonte).toMatch(/const adicionar = useCallback\([\s\S]{0,200}if \(salvando\) return;/);
+  });
+});
+
 describe("L4 — D405 editor no celular", () => {
   it("mira + Adicionar; a Lista abre por cima do mapa; os pontos ficam soltos no mapa", async () => {
     const { mapa } = mapLibreFalso();
