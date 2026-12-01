@@ -99,10 +99,15 @@ const VERSAO_DO_BANCO = 1;
  * @typedef {{
  *   listar: (opcoes?: OpcoesDeListar) => Promise<ItemDaFila[]>,
  *   listarResumo: () => Promise<ItemDaFila[]>,
+ *   contar: (clienteId: string) => Promise<ContagemDaFila>,
+ *   idsComDataUrl: () => Promise<string[]>,
  *   ler: (id: string, opcoes?: {semArquivos?: boolean}) => Promise<ItemDaFila|undefined>,
  *   gravar: (item: ItemDaFila) => Promise<void>,
  *   remover: (id: string) => Promise<void>,
  * }} PortaDaFila
+ *
+ * @typedef {{pendente: number, atencao: number, pendentesComReserva: ItemDaFila[]}} ContagemDaFila
+ *   os números do cliente (só contagem) e os pendentes que podem estar reservados pelo envio direto (o motor confere)
  */
 
 /** O item sem o payload, marcado como resumo. @param {ItemDaFila} item @returns {ItemDaFila} */
@@ -114,6 +119,26 @@ const comoResumo = (item) => {
 /** Filtro de `listar` (tipo e "sem os enviados") para quem filtra em memória. @param {OpcoesDeListar} [opcoes] */
 const filtroDeListar = (opcoes = {}) => (/** @type {ItemDaFila} */ i) =>
   (opcoes.tipo === undefined || i.tipo === opcoes.tipo) && (!opcoes.semEnviados || i.estado !== 'enviado');
+
+/**
+ * `contar` e `idsComDataUrl` para quem tem os itens na memória (IndexedDB e a fila de teste): sem ponte, a conta é feita
+ * sobre a lista. @param {() => Promise<ItemDaFila[]>} todos
+ */
+const contasEmMemoria = (todos) => ({
+  contar: async (/** @type {string} */ clienteId) => {
+    const doCliente = (await todos()).filter((i) => i.cliente_id === clienteId);
+    const pendentes = doCliente.filter((i) => i.estado === 'pendente');
+    return {
+      pendente: pendentes.length,
+      atencao: doCliente.filter((i) => i.estado === 'atencao').length,
+      pendentesComReserva: pendentes.filter((i) => i.direto_ate !== undefined).map(comoResumo),
+    };
+  },
+  idsComDataUrl: async () =>
+    (await todos())
+      .filter((i) => i.estado !== 'enviado' && /"data:/.test(JSON.stringify(i.payload ?? null) ?? ''))
+      .map((i) => String(i.id)),
+});
 
 const recusarResumo = (/** @type {any} */ item) => {
   if (item?.[SEM_PAYLOAD]) throw new Error('item da fila sem o payload (veio do resumo): não pode ser gravado');
@@ -182,6 +207,7 @@ export const criarFilaIndexedDB = () => {
   return {
     listar: async (opcoes) => (await todos()).filter(filtroDeListar(opcoes)),
     listarResumo: async () => (await todos()).map(comoResumo),
+    ...contasEmMemoria(todos),
     ler: (id) => naLoja('readonly', (loja) => loja.get(id)),
     gravar: async (item) => {
       recusarResumo(item);
@@ -215,6 +241,8 @@ export const criarFilaDoAparelho = () => {
   return {
     listar: async (opcoes) => (await porta()).listar(opcoes),
     listarResumo: async () => (await porta()).listarResumo(),
+    contar: async (clienteId) => (await porta()).contar(clienteId),
+    idsComDataUrl: async () => (await porta()).idsComDataUrl(),
     ler: async (id, opcoes) => (await porta()).ler(id, opcoes),
     gravar: async (item) => (await porta()).gravar(item),
     remover: async (id) => (await porta()).remover(id),
@@ -236,6 +264,7 @@ export const criarFilaEmMemoria = () => {
   return {
     listar: async (opcoes) => ordenados().filter(filtroDeListar(opcoes)).map(copia),
     listarResumo: async () => ordenados().map((i) => comoResumo(copia(i))),
+    ...contasEmMemoria(async () => ordenados()),
     ler: async (id) => copia(itens.get(id)),
     gravar: async (item) => {
       recusarResumo(item);

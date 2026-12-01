@@ -52,16 +52,28 @@ const recusa = (/** @type {string} */ motivo) => {
  * Um arquivo já guardado no aparelho, lido "sem arquivos": diz onde está, o tipo, o nome e o tamanho, sem os bytes.
  * Tem `size`/`type`/`name` (como o Blob) e `byteLength` (como o ArrayBuffer) para quem só quer contar ou mostrar.
  * Só a leitura do SQLite cria este objeto; gravá-lo de volta no MESMO registro mantém o arquivo.
+ *
+ * Os campos não aparecem ao percorrer o objeto (como num Blob, `Object.entries` não mostra nada): quem lista o
+ * conteúdo de um registro para a pessoa (o "Ver detalhes" da fila) não mostra "Caminho: maike-arquivos/…".
  */
 export class ArquivoGuardado {
   /** @param {Record<string, any>} marca a marca `{__arquivo__, forma, tipo, nome, tamanho, modificado_em?}` */
   constructor(marca) {
-    this.caminho = String(marca.__arquivo__);
-    this.forma = String(marca.forma || 'Blob');
-    this.tipo = typeof marca.tipo === 'string' ? marca.tipo : '';
-    this.nome = marca.nome ?? null;
-    this.tamanho = Number(marca.tamanho) || 0;
-    if (Number.isFinite(marca.modificado_em)) this.modificado_em = marca.modificado_em;
+    /** @type {string} */ this.caminho = '';
+    /** @type {string} */ this.forma = '';
+    /** @type {string} */ this.tipo = '';
+    /** @type {string|null} */ this.nome = null;
+    /** @type {number} */ this.tamanho = 0;
+    /** @type {number|undefined} */ this.modificado_em = undefined;
+    const campos = {
+      caminho: String(marca.__arquivo__),
+      forma: String(marca.forma || 'Blob'),
+      tipo: typeof marca.tipo === 'string' ? marca.tipo : '',
+      nome: marca.nome ?? null,
+      tamanho: Number(marca.tamanho) || 0,
+      modificado_em: Number.isFinite(marca.modificado_em) ? marca.modificado_em : undefined,
+    };
+    for (const [campo, valor] of Object.entries(campos)) Object.defineProperty(this, campo, { value: valor, enumerable: false });
     Object.freeze(this);
   }
 

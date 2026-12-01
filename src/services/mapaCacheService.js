@@ -473,7 +473,7 @@ const refreshMapaCacheEntryCru = async (cacheKey, empresaId, options = {}) => {
       if (contadorDeCopiasDoAparelho() !== copiasAntes) {
         return { dados: await lerCopia(storageKey, dono), origem: 'cache', erro: 'COPIA_DO_APARELHO' };
       }
-      // No app com SQLite a cópia vai para a memória na hora e para o banco por trás: a tela não espera o banco.
+      // A cópia é conveniência: se o armazenamento do aparelho falhar, a tela segue com a resposta do servidor.
       try {
         await setEntityCacheItems(storageKey, dono, items);
       } catch (erro) {

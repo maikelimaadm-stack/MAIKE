@@ -2,6 +2,10 @@
 
 **Data:** 2026-11-30 · **Decisão:** [D-PROD-399](./DECISIONS.md) · **PR:** #485 (junto com a D-PROD-398, a pedido do proprietário) · **Migration do servidor:** nenhuma · **APK:** novo (plugins nativos)
 
+> **Etapa 1c (2026-12-01):** o SQLite ficou só para o que não pode se perder (filas, pendências, fotos e áudios). As
+> cópias do servidor (respostas guardadas e cópias das listas do mapa) voltaram para o IndexedDB, também no app. Ver a
+> seção "Etapa 1c (segunda revisão)", no fim; o que está acima descreve as etapas 1 e 1b como foram entregues.
+
 ## Pedido
 
 O proprietário: "vamos mudar tudo para sqlite ok [...] faça na mesma pr ok porque dai farei testes". Antes, pediu a
@@ -185,3 +189,106 @@ A revisão independente do PR mediu e apontou cada ponto. O que mudou, na ordem 
   sobem, porque a prévia é da abertura em que a foto foi tirada.
 - **Cadastros, fila antiga, fotos e cópias das listas** continuam na tabela genérica. As tabelas por entidade ficam para a
   etapa 2.
+
+## Etapa 1c (segunda revisão)
+
+**Origem.** Dois pedidos juntos: a segunda revisão independente do armazenamento (14 achados, HEAD `86f3480e6`) e uma
+decisão do proprietário sobre o TESTE 43: o mapa e a abertura continuavam mais lentos que no TESTE 41 ("antes o mapa
+carregava já no lugar certo, rápido, não travava").
+
+**Causa da lentidão.** As cópias de leitura atravessavam a ponte nativa a cada leitura, com vários MB de geometria. Eram as
+respostas guardadas e as cópias das listas do mapa (`entity_cache`). O IndexedDB fica dentro da WebView e não tem essa ponte.
+
+### Desenho novo
+
+| O quê | Onde fica no app | Por quê |
+|---|---|---|
+| Fila do motor (`fila_envio`), fila antiga de cadastros, pendências (`pending_*`, `sync_queue`), fotos guardadas (`pending_tarefa_images`), arquivos de foto e áudio | **SQLite** | não podem se perder; transação, arquivos fora do banco |
+| Respostas guardadas (`maike_respostas_offline`) e cópias das listas (`entity_cache`) | **IndexedDB**, como no TESTE 41 | são re-baixáveis e lidas o tempo todo: sem ponte |
+| Lojas antigas do banco principal (`pesagens_individuais`, `apartacoes`…) | SQLite (sem mudança) | podem ter registros marcados `_isOffline` da era antiga; no SQLite não se perdem |
+
+- **Uma regra só:** a regra está em `eLojaDeCopia` (`definicoesDasLojas.js`). O `IndexedDBManager` manda as lojas de cópia
+  sempre ao IndexedDB. `respostasOffline` voltou a ser o de antes do SQLite.
+- **Código que saiu:** a memória com gravação por trás (`memoriaComGravacaoPorTras.js`) e as respostas no SQLite
+  (`respostasNoSQLite.js`). Também saiu a opção `aindaVale` da loja genérica, que só existia para essas camadas.
+- **Bancos na versão 1000:** o celular do TESTE 43 tem os bancos do IndexedDB na versão 1000, por causa da cerca da etapa 1b.
+  `abrirNaVersaoQueEstiver` abre na versão que estiver. Se faltar loja, sobe uma versão e cria só o que falta. Isso cobre
+  o banco que a cerca criou vazio. O código não pede mais uma versão fixa.
+- **Cópias apagadas do SQLite:** as cópias que o v1/v2 deixaram no SQLite não voltam para o IndexedDB, porque são
+  re-baixáveis. O **passo 3 do esquema** apaga essas cópias e compacta o banco (`VACUUM`) para devolver o espaço. A tabela
+  `respostas` fica vazia e sem uso, porque o passo 2 já saiu num APK e não muda.
+
+### A cerca, repensada
+
+- **Antes:** a etapa 1b subia os três bancos do IndexedDB para a versão 1000. Assim o pacote anterior ao SQLite recebia erro
+  ao abrir os bancos. Isso também travava as cópias para ele.
+- **Agora, fila do motor (`maike_fila_envio`):** continua com a cerca. O banco é só fila, e a cerca impede o pacote antigo
+  de reenviar o que já subiu pelo SQLite. Impede também que ele grave onde o app novo não lê.
+- **Agora, banco principal (`pesagens_offline_db`):** mistura filas e cópias, e por isso **não** ganha cerca. Depois da
+  cópia das filas para o SQLite, **as lojas de fila dele são esvaziadas**, uma vez por aparelho (`esvaziarFilasDoIndexedDB`,
+  marca `maike_filas_indexeddb_esvaziadas`). O pacote antigo vê as filas vazias e não reenvia nada. As cópias continuam
+  funcionando para todos.
+- **Respostas (`maike_respostas_offline`):** sem cerca. É só cópia.
+- **Escolha:** a cerca por versão trava o banco inteiro. Esvaziar as filas resolve o risco real (reenvio em dobro) sem
+  tirar as cópias de ninguém.
+- **Risco que fica:** o pacote anterior ao SQLite, instalado por cima, ainda pode gravar pendências novas no banco
+  principal. O app novo não as lê, mas elas ficam guardadas lá. Ver os riscos abaixo.
+
+### Os 14 achados
+
+| # | Achado | O que mudou | Teste |
+|---|---|---|---|
+| 1 | Passagem v1→v2 trazia payloads de MB pela ponte, numa transação que podia derrubar a abertura | A passagem da fila saiu do passo 2 e virou `arrumarAoAbrir`. Roda item por item, **dentro do banco** (`INSERT … SELECT` com `json_extract`/`json_remove`), cada item na sua transação. `json_valid` é conferido antes de qualquer outra função JSON. A linha estragada ou com id repetido fica em `registros`, com aviso, e não segura as outras. Sem funções JSON, passa pelo app uma linha por vez. | E1C-01 (nenhuma ida à ponte acima de 20 KB com um item de 2 MB; a linha estragada fica), E1B-02, E1B-02b, E1B-03 |
+| 2 | O pacote v1 voltando gravava a fila em `registros`, que o v2 nunca mais lia; não havia trava contra esquema mais novo | `arrumarAoAbrir` roda em **toda** abertura: com nada a fazer, custa uma consulta vazia. O maior passo conhecido fica no `kv` (`esquema_maior_conhecido`). Esquema mais novo (`esquema_versao` ou `kv`) faz o app recusar abrir (`EsquemaMaisNovoError`) e desistir na hora, sem novas tentativas e sem ir ao IndexedDB. | E1C-03, E1C-04 |
+| 3 | `entity_cache` do runtime gravado 3× e relido | **Deixou de se aplicar:** as cópias estão no IndexedDB. A lista do servidor não é mais relida da cópia logo depois de gravada (`listarLocal` recebe a lista que acabou de chegar). Avaliação de "não guardar a lista 2×": o runtime guarda a lista do cliente e o mapa guarda a lista filtrada pela fazenda. São chaves e conteúdos diferentes, e tirar uma muda o contrato sem internet de outras telas. Fica para a etapa 2 (tabelas por entidade). | E1C-11, suítes do runtime |
+| 4 | `daCopiaDeOutraFazenda` lia todas as listas, mesmo com cópia vazia de verdade | "Sem cópia" (`null`) agora é diferente de "cópia vazia" (`[]`). Só sem cópia nenhuma olha as outras fazendas, e lê pelo índice `entity_name`. | E1C-12 |
+| 5 | Erro na cópia derrubava `listAreas` com internet; fila ilegível derrubava todo envio | A cópia do runtime é guardada sem derrubar (`guardarCopiaSemDerrubar`). No motor, se a fila não responde: com internet vai direto ao servidor, sem guardar e sem esperar ninguém; sem internet, o erro volta à tela. | E1C-12, E1C-07 |
+| 6 | Detalhe da tarefa relia todas as camadas do mapa | `atualizar-mapa` agora leva `cacheKeys: ['tarefas', 'historicoTarefa']` ao editar, agir e excluir. | `telaTarefaD398` TT-02 |
+| 7 | Serialização dupla | **Não se aplica** às cópias: elas saíram do SQLite. Na fila, depois do item 8, os payloads ficam pequenos. A segunda passada só custa nos itens antigos e não justifica mudar a gravação com arquivos. Fica registrado. | — |
+| 8 | Itens antigos com `data:` no payload continuavam pesados | Novo `aliviarAnexosAntigos` no motor. Roda uma vez por abertura (4 s depois), na vez da fila, um item por vez. Pula o item que uma passada ou o envio direto está levando. Cada tipo declara `aliviar`: na tarefa, o comentário troca `url: data:` por `arquivo` (Blob) e a ação troca a foto `data:` por Blob. No envio volta o **mesmo** `data:`. A porta tem `idsComDataUrl`, filtrado no banco. | E1C-08 |
+| 9 | Banco recriado com o localStorage dizendo "já passou" copiava o IndexedDB velho | Agora não copia: grava a marca `banco_recriado_em` e avisa no console. | E1C-05 |
+| 10 | Fila do banco sem limite: um plugin que não volta travava tudo | Leitura (`leitura: true`) desiste depois de 8 s (`TimeoutError`, sai da fila). A tela segue sem o banco. Trabalho que passa de 90 s faz o app desistir do banco nesta abertura: o travado e quem esperava recebem o erro na hora. Gravação nunca desiste de esperar. | E1C-06 |
+| 11 | Memória limitada por quantidade | **Não se aplica:** a memória saiu com as cópias. | — |
+| 12 | Fotos da conclusão sem prévia depois de reabrir; "Ver detalhes" mostraria o caminho do arquivo | `fotosParaVer` lê completo só o item cuja foto ainda não tem prévia, como nos comentários. Os campos do `ArquivoGuardado` não aparecem ao percorrer o objeto. Congelar o objeto da memória deixou de existir. | E1C-09 |
+| 13 | Tela da fila presa se a 1ª leitura falha; fila de outra conta; contagem lia todos; comentários reliam a cada evento | `useFilaDeEnvio` tenta de novo em 5 s e guarda a leitura com a conta que a fez. `contagemDaFila` usa `contar` (COUNT no banco, mais só o `meta` dos pendentes com reserva). `ComentariosTarefa` junta os eventos em 200 ms. | E1C-13, E1C-10 |
+| 14 | Primeira abertura sem aviso de progresso | **Avaliado, sem mudança:** a primeira abertura agora copia só as filas, que são pequenas. As cópias ficam no IndexedDB e não são copiadas. As esperas do IndexedDB têm teto de 3 s. Um aviso de progresso não se justifica. | — |
+
+### Testes
+
+- **`armazenamentoSQLiteEtapa1c` (15 testes):**
+  - os celulares v1 e v2;
+  - pacotes que voltam;
+  - banco recriado;
+  - limites da fila do banco;
+  - alívio dos itens antigos, prévias, COUNT e runtime;
+  - prova de que, **no app, ler a lista do mapa e as respostas não passa pela ponte do SQLite**.
+- **Ajustados para o desenho novo:**
+  - `armazenamentoSQLiteEtapa1`: respostas no IndexedDB; bancos na versão 1000; migração só das filas; cerca só na fila
+    do motor; esquema v3;
+  - `armazenamentoSQLiteEtapa1b`: passagem v1 → hoje; cópias no IndexedDB; migração e esvaziamento das filas antigas;
+  - as quatro suítes `*NoSQLiteEtapa1`: provam que nenhuma cópia passou pela ponte.
+- **O SQLite falso:** ganhou `montarBancoAntigo`, que monta o banco v1 do TESTE 42 ou o v2 do TESTE 43.
+
+### Conferir no celular (instalado por cima do TESTE 43, sem limpar os dados)
+
+1. **Antes de instalar:** deixe algo esperando envio — comentário com foto e áudio, conclusão com foto, leitura de cocho.
+   Abra o app novo e confira que tudo aparece e sobe sem duplicar.
+2. **Mapa e abertura:** com e sem internet, devem estar como no TESTE 41: o mapa no lugar certo, rápido e sem travar.
+3. **Sem internet logo depois de instalar:** as telas mostram as cópias que o IndexedDB já tinha. Ficaram lá desde a cópia
+   do TESTE 42/43. As que o v1/v2 guardaram só no SQLite foram apagadas e voltam com a internet.
+4. **Conclusão com foto sem internet:** feche e abra o app. A foto aparece na tarefa antes de subir.
+5. **Celular ainda no TESTE 42:** instale por cima. A fila passa sem demora, e um comentário antigo com 3 fotos não trava
+   a abertura.
+
+### Riscos e limites da etapa 1c
+
+- **Cópias sem internet logo após instalar:** as que só existiam no SQLite (v1/v2) foram apagadas. Até a internet voltar,
+  a tela mostra a cópia mais velha do IndexedDB, ou nenhuma.
+- **Pacote anterior ao SQLite instalado por cima:** ele não reenvia nada (as filas dele estão vazias), mas o que gravar
+  de novo no banco principal fica lá e o app novo não lê. Não reinstale um APK anterior ao TESTE 42.
+- **Item da fila com o mesmo id nas duas tabelas** (só se um pacote v1 recriar um item que já subiu): fica intacto na
+  tabela antiga, com aviso, e não é enviado.
+- **SQLite sem funções JSON:** a passagem da fila vai pelo app, uma linha por vez. Uma linha de vários MB ainda atravessa
+  a ponte uma vez. Linha estragada é relida a cada abertura.
+- **Tempo de trava de 90 s:** um trabalho legítimo mais longo que isso (não há nenhum hoje) faria o app desistir do banco
+  naquela abertura.

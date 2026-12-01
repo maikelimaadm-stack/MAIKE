@@ -79,7 +79,11 @@ import { usaSQLite } from '../../armazenamento/plataforma.js';
  *   independente?: boolean,
  *   esperar?: (payload: any) => Promise<boolean>,
  *   reajustar?: (payload: any, contexto: {ultimoErro: ItemDaFila['ultimo_erro'], progresso: Record<string, unknown>}) => Promise<any>,
+ *   aliviar?: (payload: any) => any,
  * }} TipoDeEnvio
+ *   `aliviar`: payload de item ANTIGO com foto/áudio em `data:` → o mesmo payload com o conteúdo como Blob (o
+ *   armazenamento o guarda em arquivo); `null` quando não há o que trocar. O envio do tipo precisa aceitar as duas
+ *   formas (ver `aliviarAnexosAntigos`).
  *
  * @typedef {{cliente_id: string, usuario_id: string|null}} SessaoDaFila
  *
@@ -530,11 +534,24 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
   const operationId = opcoes.operationId || novoOperationId();
   const empresaId = opcoes.empresaId ?? null;
   const fila = portaDaFila();
-  const podeGuardar = def.offline && Boolean(fila) && Boolean(sessao);
   const recursos = recursosDe(def, payload);
   const referencias = [...referenciasNoPayload(payload)];
 
-  const itens = fila && sessao ? (await fila.listarResumo()).filter(eDaSessao) : [];
+  /** @type {ItemDaFila[]} */
+  let itens = [];
+  // A fila do aparelho não respondeu (banco travado ou indisponível): com internet, envia direto, sem guardar — como
+  // quando a gravação na fila falha (ver `guardar` abaixo); sem internet, o erro volta para a tela.
+  let filaLegivel = true;
+  if (fila && sessao) {
+    try {
+      itens = (await fila.listarResumo()).filter(eDaSessao);
+    } catch (erro) {
+      if (!online()) throw erro;
+      console.warn('[sincronização] a fila do aparelho não respondeu; o registro vai direto ao servidor:', erro);
+      filaLegivel = false;
+    }
+  }
+  const podeGuardar = def.offline && Boolean(fila) && Boolean(sessao) && filaLegivel;
   const porId = new Map(itens.map((i) => [i.id, i]));
   // O mesmo registro de novo (a tela reenviou o mesmo código): não duplica nem
   // regrava. Na fila, continua esperando; já enviado, devolve o resultado.
@@ -597,7 +614,8 @@ export const enviarOuGuardar = async (tipo, payload, opcoes = {}) => {
     return /** @type {ResultadoDoEnvio} */ ({ estado: 'aguardando', operationId });
   };
 
-  if (!online() || temQueEsperar) return guardar();
+  // Fila que não respondeu: não dá para saber quem espera quem; vai direto (a recusa, se houver, volta para a tela).
+  if (!online() || (filaLegivel && temQueEsperar)) return guardar();
 
   // D-PROD-308: gravado ANTES de sair (com a reserva do envio direto). Se o app fechar com o
   // pedido no ar, o registro e o código continuam no aparelho e a passada termina o envio
@@ -1046,10 +1064,11 @@ export const temTipoSemRegistroNaFila = async () => {
 export const contagemDaFila = async () => {
   const fila = portaDaFila();
   if (!fila || !sessao) return { aguardando: 0, atencao: 0 };
-  const itens = (await fila.listarResumo()).filter((i) => eDaSessao(i) && i.estado !== 'enviado' && !reservadoPeloEnvioDireto(i));
+  // Só os números, contados no banco (o item da tela que está sendo enviado agora não conta como esperando).
+  const r = await fila.contar(sessao.cliente_id);
   return {
-    aguardando: itens.filter((i) => i.estado === 'pendente').length,
-    atencao: itens.filter((i) => i.estado === 'atencao').length,
+    aguardando: r.pendente - r.pendentesComReserva.filter(reservadoPeloEnvioDireto).length,
+    atencao: r.atencao,
   };
 };
 
@@ -1357,6 +1376,40 @@ const dependentesDe = (id, itens) => {
       return emOrdem(alvo, i) < 0 && (i.recursos ?? []).some((r) => (alvo.recursos ?? []).includes(r));
     })
     .sort(emOrdem);
+};
+
+/**
+ * Etapa 1c do SQLite (achado 2.5 da segunda revisão): itens ANTIGOS da fila (gravados antes da etapa 1b) ainda têm
+ * foto e áudio em `data:` dentro do payload — uma linha de vários MB lida a cada olhada na fila. Uma vez por abertura,
+ * cada um deles que ainda espera envio passa pelo `aliviar` do seu tipo (o conteúdo vira Blob, que o armazenamento
+ * guarda em arquivo), um por vez, na vez da fila (`exclusivo`). Não mexe no item que uma passada ou o envio direto
+ * está levando agora (fica para a próxima abertura) nem em tipo que não declara `aliviar`. Nunca lança.
+ * @returns {Promise<number>} quantos itens ficaram leves
+ */
+export const aliviarAnexosAntigos = async () => {
+  const fila = portaDaFila();
+  if (!fila) return 0;
+  let aliviados = 0;
+  try {
+    for (const id of await fila.idsComDataUrl()) {
+      const mudou = await exclusivo(async () => {
+        if (passadaEmCurso) return false;
+        const item = await fila.ler(id, LEVE);
+        if (!item || item.estado === 'enviado' || reservadoPeloEnvioDireto(item)) return false;
+        const def = TIPOS.get(item.tipo);
+        if (typeof def?.aliviar !== 'function') return false;
+        const leve = def.aliviar(item.payload);
+        if (!leve) return false;
+        await fila.gravar({ ...item, payload: leve });
+        return true;
+      });
+      if (mudou) aliviados += 1;
+    }
+  } catch (erro) {
+    console.warn('[sincronização] itens antigos da fila não foram aliviados (tenta de novo na próxima abertura):', erro);
+  }
+  if (aliviados) emitir();
+  return aliviados;
 };
 
 /**

@@ -60,3 +60,22 @@ export const comoDataUrl = async (blob) => {
   const tipo = typeof blob?.type === 'string' && blob.type ? blob.type : 'application/octet-stream';
   return `data:${tipo};base64,${bytesParaBase64(await bytesDoBlob(blob))}`;
 };
+
+/**
+ * Endereço `data:` em base64 → Blob com o mesmo tipo (o que vier antes de `;base64`). Outro formato (sem base64, ou
+ * que não é `data:`) → `null`: fica como está.
+ * @param {unknown} texto @returns {Blob|null}
+ */
+export const blobDoDataUrl = (texto) => {
+  if (typeof texto !== 'string' || !texto.startsWith('data:')) return null;
+  const virgula = texto.indexOf(',');
+  const cabecalho = virgula > 0 ? texto.slice(5, virgula) : '';
+  if (!cabecalho.endsWith(';base64')) return null;
+  try {
+    // `base64ParaBytes` cria o vetor do tamanho exato: o buffer dele são os bytes, e só eles.
+    const bytes = base64ParaBytes(texto.slice(virgula + 1));
+    return new Blob([/** @type {ArrayBuffer} */ (bytes.buffer)], { type: cabecalho.slice(0, -';base64'.length) });
+  } catch {
+    return null;
+  }
+};

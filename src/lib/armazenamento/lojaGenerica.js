@@ -78,10 +78,8 @@ export const opcoesDaTransacao = (contexto) => ({ novoCaminho: semCaminhoNovo, c
  *   caminhos: Map<object, string>,
  *   antigos: string[],
  *   tipos: Map<string, {tipo: string|null, tamanho: number}>,
- *   nadaGravado: boolean,
  * }} ContextoDaGravacao
- *   `caminhos`: conteúdo → caminho já escrito; `antigos`: arquivos a apagar depois da confirmação; `nadaGravado`: a
- *   operação desistiu de gravar (os arquivos escritos para ela saem)
+ *   `caminhos`: conteúdo → caminho já escrito; `antigos`: arquivos a apagar depois da confirmação
  */
 
 /**
@@ -100,7 +98,7 @@ export const opcoesDaTransacao = (contexto) => ({ novoCaminho: semCaminhoNovo, c
  */
 export const gravacaoComArquivos = async (valores, operacao, opcoes = {}) => {
   /** @type {ContextoDaGravacao} */
-  const contexto = { caminhos: new Map(), antigos: [], tipos: new Map(), nadaGravado: false };
+  const contexto = { caminhos: new Map(), antigos: [], tipos: new Map() };
   /** @type {import('./serializacao.js').ArquivoNovo[]} */
   const novos = [];
   for (const valor of valores) {
@@ -121,7 +119,7 @@ export const gravacaoComArquivos = async (valores, operacao, opcoes = {}) => {
     confirmado = true;
     return resultado;
   } finally {
-    if (!confirmado || contexto.nadaGravado) for (const caminho of escritos) await apagarArquivo(caminho).catch(() => {});
+    if (!confirmado) for (const caminho of escritos) await apagarArquivo(caminho).catch(() => {});
     liberarDaEscrita(escritos);
     if (confirmado) {
       for (const caminho of contexto.antigos) {
@@ -259,28 +257,14 @@ export const adicionar = (/** @type {string} */ banco, /** @type {string} */ loj
   });
 };
 
-/**
- * `put` do IndexedDB: cria ou substitui. Devolve a chave.
- * `aindaVale` (opcional): conferido DENTRO do trabalho do banco, logo antes de gravar; `false` = não grava nada (a
- * gravação por trás de uma cópia que foi esquecida enquanto esperava a vez). Aí devolve `undefined`.
- * @param {string} banco @param {string} loja @param {any} valor @param {OpcoesDaFila & {aindaVale?: () => boolean}} [opcoes]
- */
-export const gravar = (banco, loja, valor, opcoes = {}) => {
+/** `put` do IndexedDB: cria ou substitui. Devolve a chave. */
+export const gravar = (/** @type {string} */ banco, /** @type {string} */ loja, /** @type {any} */ valor) => {
   definicaoDaLoja(banco, loja);
-  const { aindaVale, ...daFila } = opcoes;
-  return gravacaoComArquivos(
-    [valor],
-    async (ex, contexto) => {
-      if (aindaVale && !aindaVale()) {
-        contexto.nadaGravado = true;
-        return undefined;
-      }
-      const { guardar, chave, forma } = await prepararChave(ex, banco, loja, valor);
-      await porRegistro(ex, contexto, banco, loja, forma, guardar);
-      return chave;
-    },
-    daFila,
-  );
+  return gravacaoComArquivos([valor], async (ex, contexto) => {
+    const { guardar, chave, forma } = await prepararChave(ex, banco, loja, valor);
+    await porRegistro(ex, contexto, banco, loja, forma, guardar);
+    return chave;
+  });
 };
 
 /**
@@ -332,7 +316,7 @@ const lerRegistros = async (consultar, opcoes) => {
     const valores = [];
     for (const texto of textos) valores.push(await desserializar(texto, lerArquivo));
     return { valores };
-  });
+  }, { leitura: true, nome: 'ler registros guardados' });
   if (!r) return null;
   return r.valores ?? r.textos.map(desserializarSemArquivos);
 };
@@ -444,7 +428,7 @@ export const contar = (/** @type {string} */ banco, /** @type {string} */ loja) 
   return naFilaDoBanco(async (ex) => {
     const linhas = await ex.consultar('SELECT COUNT(*) AS n FROM registros WHERE banco = ? AND loja = ?', [banco, loja]);
     return Number(linhas[0]?.n ?? 0);
-  });
+  }, { leitura: true, nome: 'contar registros guardados' });
 };
 
 // ── Migração do IndexedDB ─────────────────────────────────────────────────

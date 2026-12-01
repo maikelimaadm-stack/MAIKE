@@ -60,6 +60,9 @@ import "@/styles/mk-dp-tarefa.css";
  * Gestão de Tarefas.
  */
 
+/** O que o mapa relê depois de mexer numa tarefa (editar, agir, excluir): só as tarefas e o histórico delas. */
+const CHAVES_DO_MAPA_DA_TAREFA = ["tarefas", "historicoTarefa"];
+
 /** Últimos eventos no corpo; o histórico inteiro fica no "Ver histórico". */
 const ULTIMOS_EVENTOS = 5;
 
@@ -386,7 +389,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       const { _fotosPerdidas: fotosPerdidas, ...semMarca } = updated ?? {};
       // D-PROD-387: soma ao que a tela já tem (sem internet, a cópia pode não ter a tarefa e a volta vir só com o mudado)
       setCurrentTarefa((antes) => ({ ...antes, ...semMarca }));
-      window.dispatchEvent(new CustomEvent("atualizar-mapa"));
+      window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
       toast.success(updated?._isOffline ? "Alteração salva no aparelho — vai ao servidor quando a internet voltar." : "Tarefa atualizada.");
       const avisoFotos = avisoDeFotosQueNaoCouberam(fotosPerdidas ?? 0);
       if (avisoFotos) toast.warning(avisoFotos);
@@ -416,7 +419,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     atualizarHistorico(atualizada.id, empresaId);
     setCurrentTarefa(atualizada);
     setAgora(Date.now());
-    window.dispatchEvent(new CustomEvent("atualizar-mapa"));
+    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
     onSaved?.(atualizada);
   };
 
@@ -477,7 +480,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
       queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
       queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
-      window.dispatchEvent(new CustomEvent("atualizar-mapa"));
+      window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
       toast.success("Tarefa excluída.");
       onExcluida?.(currentTarefa);
     } catch (erro) {

@@ -14,6 +14,8 @@
  *   no meio).
  * - Etapa 1b: `trafego` anota cada ida à "ponte" (método, comando, bytes que foram e que voltaram, em JSON), para
  *   provar o que passa (ou não) entre o app e o banco; o plugin de arquivos conta as leituras e escritas.
+ * - Etapa 1c: `montarBancoAntigo` cria no falso o banco como um pacote anterior deixou no celular (v1 do TESTE 42 ou
+ *   v2 do TESTE 43), com os registros, as linhas das tabelas próprias e os arquivos.
  */
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -261,4 +263,61 @@ export const criarArquivosFalsos = () => {
       return { files };
     },
   };
+};
+
+/** Comandos do esquema como o v1 (TESTE 42) criou. */
+const ESQUEMA_V1 = [
+  'CREATE TABLE esquema_versao (versao INTEGER PRIMARY KEY, aplicada_em TEXT NOT NULL)',
+  'CREATE TABLE registros (banco TEXT NOT NULL, loja TEXT NOT NULL, chave TEXT NOT NULL, tipo_chave TEXT NOT NULL, dados TEXT NOT NULL, PRIMARY KEY (banco, loja, chave))',
+  'CREATE TABLE sequencias (banco TEXT NOT NULL, loja TEXT NOT NULL, ultimo INTEGER NOT NULL, PRIMARY KEY (banco, loja))',
+  'CREATE TABLE arquivos (caminho TEXT PRIMARY KEY, banco TEXT NOT NULL, loja TEXT NOT NULL, chave TEXT NOT NULL, tipo TEXT, tamanho INTEGER, criado_em TEXT)',
+  'CREATE INDEX arquivos_do_registro ON arquivos (banco, loja, chave)',
+  'CREATE TABLE kv (chave TEXT PRIMARY KEY, valor TEXT)',
+  "CREATE INDEX idx_maike_respostas_offline_respostas_tenant ON registros (json_extract(dados, '$.tenant')) WHERE banco = 'maike_respostas_offline' AND loja = 'respostas'",
+];
+/** Comandos que o v2 (TESTE 43) acrescentou. */
+const ESQUEMA_V2 = [
+  'CREATE TABLE respostas (tenant TEXT NOT NULL, caminho TEXT NOT NULL, em INTEGER NOT NULL, pedido_em INTEGER, marca TEXT, formato INTEGER, corpo TEXT NOT NULL, PRIMARY KEY (tenant, caminho))',
+  'CREATE INDEX respostas_por_tenant_em ON respostas (tenant, em)',
+  'CREATE TABLE fila_envio (id TEXT PRIMARY KEY, cliente_id TEXT, usuario_id TEXT, tipo TEXT, estado TEXT, sequencia INTEGER, proxima_tentativa_em INTEGER, recursos TEXT, referencias TEXT, rotulo TEXT, criado_em TEXT, enviado_em TEXT, meta TEXT NOT NULL, payload TEXT, resultado TEXT)',
+  'CREATE INDEX fila_envio_por_cliente_estado ON fila_envio (cliente_id, estado)',
+  'CREATE INDEX fila_envio_por_sequencia ON fila_envio (sequencia)',
+  'DROP INDEX IF EXISTS idx_maike_respostas_offline_respostas_tenant',
+];
+
+/**
+ * Cria no SQLite falso o banco que um pacote anterior deixou no celular, e "fecha o app" (a conexão some, o banco
+ * fica). Marca no localStorage que o aparelho já passou para o SQLite (como o pacote anterior marcou).
+ * @param {ReturnType<typeof criarSQLiteFalso>} falso @param {ReturnType<typeof criarArquivosFalsos>} arquivosFalsos
+ * @param {{
+ *   versao: 1|2,
+ *   registros?: [string, string, string, string, string][],
+ *   fila_envio?: Record<string, unknown>[],
+ *   respostas?: [string, string, number, string][],
+ *   arquivos?: [string, string, string, string, string, number, string][],
+ * }} dados `registros`: [banco, loja, chave, tipo_chave, dados]; `fila_envio`: linhas com as colunas da tabela;
+ *   `respostas`: [tenant, caminho, em, corpo]; `arquivos`: [caminho, banco, loja, chave, tipo, tamanho, base64]
+ */
+export const montarBancoAntigo = async (falso, arquivosFalsos, dados) => {
+  const c = await falso.sqlite.createConnection('maike', false, 'no-encryption', 1, false);
+  await c.open();
+  for (const comando of [...ESQUEMA_V1, ...(dados.versao >= 2 ? ESQUEMA_V2 : [])]) await c.execute(comando, false);
+  for (let v = 1; v <= dados.versao; v += 1) await c.run('INSERT INTO esquema_versao VALUES (?, ?)', [v, '2026-11-20T10:00:00Z'], false);
+  await c.run("INSERT INTO kv VALUES ('migracao_indexeddb', ?)", [JSON.stringify({ feita_em: '2026-11-20T10:00:00Z', contagens: {} })], false);
+  for (const linha of dados.registros ?? []) await c.run('INSERT INTO registros VALUES (?, ?, ?, ?, ?)', linha, false);
+  for (const item of dados.fila_envio ?? []) {
+    const colunas = Object.keys(item);
+    await c.run(`INSERT INTO fila_envio (${colunas.join(', ')}) VALUES (${colunas.map(() => '?').join(', ')})`, Object.values(item), false);
+  }
+  for (const [tenant, caminho, em, corpo] of dados.respostas ?? []) {
+    await c.run('INSERT INTO respostas (tenant, caminho, em, corpo) VALUES (?, ?, ?, ?)', [tenant, caminho, em, corpo], false);
+  }
+  for (const [caminho, banco, loja, chave, tipo, tamanho, base64] of dados.arquivos ?? []) {
+    await c.run('INSERT INTO arquivos VALUES (?, ?, ?, ?, ?, ?, ?)', [caminho, banco, loja, chave, tipo, tamanho, '2026-11-20T10:00:00Z'], false);
+    arquivosFalsos.arquivos.set(caminho, base64);
+  }
+  await c.run("INSERT INTO sequencias VALUES ('pesagens_offline_db', 'pending_tarefas', 1)", [], false);
+  await falso.sqlite.closeConnection('maike', false);
+  falso.reabrirApp();
+  globalThis.localStorage?.setItem('maike_armazenamento_sqlite', '2026-11-20T10:00:00Z');
 };

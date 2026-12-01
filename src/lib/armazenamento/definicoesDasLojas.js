@@ -3,8 +3,11 @@
  *
  * Cópia fiel das lojas que os três bancos do IndexedDB criam hoje (nome, chave, autoincremento e
  * índices). No SQLite tudo vai para a tabela genérica `registros`, separada por banco e loja, com as
- * mesmas chaves. Um teste confere esta lista contra o que o IndexedDB cria de verdade, para as duas
- * não se separarem.
+ * mesmas chaves (a fila do motor tem tabela própria, `fila_envio`). Um teste confere esta lista contra o
+ * que o IndexedDB cria de verdade, para as duas não se separarem.
+ *
+ * Etapa 1c: as lojas que são só cópia do servidor (`eLojaDeCopia`) ficam no IndexedDB também no app e
+ * nunca vão para o SQLite.
  *
  * Índice: nome → campo do registro (aqui o nome é sempre igual ao campo).
  */
@@ -13,8 +16,32 @@ export const BANCO_PRINCIPAL = 'pesagens_offline_db';
 export const BANCO_FILA = 'maike_fila_envio';
 export const BANCO_RESPOSTAS = 'maike_respostas_offline';
 
-/** Os três bancos do IndexedDB que a migração copia. */
-export const BANCOS_DO_INDEXEDDB = [BANCO_PRINCIPAL, BANCO_FILA, BANCO_RESPOSTAS];
+/** Os bancos do IndexedDB com o que só existe no aparelho (o das respostas é só cópia do servidor). */
+export const BANCOS_COM_FILAS = [BANCO_PRINCIPAL, BANCO_FILA];
+
+/** A loja das cópias das listas do mapa e dos cadastros (só cópia do servidor). */
+export const LOJA_DAS_COPIAS_DAS_LISTAS = 'entity_cache';
+
+/**
+ * Etapa 1c: a loja é SÓ cópia de leitura do servidor (re-baixável)? Essas ficam no IndexedDB também no app — a tela as
+ * lê sem passar pela ponte do app — e nunca vão para o SQLite: as respostas guardadas (o banco inteiro) e as cópias das
+ * listas. O resto (filas, pendências, fotos e as lojas antigas do banco principal) fica no SQLite no app.
+ * @param {string} banco @param {string} loja
+ */
+export const eLojaDeCopia = (banco, loja) => banco === BANCO_RESPOSTAS || (banco === BANCO_PRINCIPAL && loja === LOJA_DAS_COPIAS_DAS_LISTAS);
+
+/** Lojas do banco principal que só existem no aparelho (filas, pendências, fotos): nunca podem se perder. */
+export const LOJAS_SO_NO_APARELHO = new Set([
+  'pending_pesagens',
+  'pending_apartacoes',
+  'pending_lotes',
+  'pending_sanidade',
+  'pending_updates',
+  'sync_queue',
+  'entity_queue',
+  'pending_tarefas',
+  'pending_tarefa_images',
+]);
 
 /**
  * @typedef {{keyPath: string, autoIncrement: boolean, indices: Record<string, string>}} DefinicaoDeLoja

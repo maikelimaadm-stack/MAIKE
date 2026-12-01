@@ -1,34 +1,40 @@
 /**
- * SQLite no app — etapa 1: copia o que está no IndexedDB do celular para o SQLite, na primeira
- * abertura do APK novo. NADA pode se perder.
+ * SQLite no app — copia as FILAS do IndexedDB do celular para o SQLite, na primeira abertura do APK novo. NADA pode se
+ * perder.
  *
- * - Abre cada um dos três bancos SEM CRIAR (banco que não existe continua não existindo).
- * - Copia TODAS as lojas, com as mesmas chaves (fotos e áudios viram arquivos). A loja do SQLite fica igual à do
- *   IndexedDB: rodar de novo não duplica nada, e uma cópia interrompida (app fechado, erro numa loja) é refeita
+ * - Abre cada banco SEM CRIAR (banco que não existe continua não existindo).
+ * - Copia o que só existe no aparelho — a fila do motor, a fila antiga de cadastros, as pendências e as fotos — e as
+ *   lojas antigas do banco principal, com as mesmas chaves (fotos e áudios viram arquivos). A loja do SQLite fica igual
+ *   à do IndexedDB: rodar de novo não duplica nada, e uma cópia interrompida (app fechado, erro numa loja) é refeita
  *   inteira na próxima tentativa.
+ * - NÃO copia as cópias do servidor (respostas guardadas e cópias das listas do mapa): desde a etapa 1c elas ficam no
+ *   IndexedDB também no app (ver `eLojaDeCopia`).
  * - A sequência do autoincremento fica no maior id copiado.
- * - Só no FIM grava a marca `migracao_indexeddb` = {feita_em, contagens}. Sem a marca, o app segue
- *   no IndexedDB e tenta de novo na próxima abertura.
- * - NÃO apaga o IndexedDB: fica como cópia de segurança (apagar é outra etapa).
+ * - Só no FIM grava a marca `migracao_indexeddb` = {feita_em, contagens}. Sem a marca, o app segue no IndexedDB e tenta
+ *   de novo na próxima abertura.
+ * - Ordem de importância: primeiro a fila do motor, depois as pendências, a fila antiga e as fotos, e por último as
+ *   lojas antigas. Cada loja é lida do IndexedDB em páginas e gravada no SQLite em fatias limitadas por bytes (uma
+ *   transação por fatia).
  *
- * Etapa 1b:
- * - Ordem de importância: primeiro o que SÓ existe no aparelho (a fila do motor, a fila antiga, as pendências e as
- *   fotos), depois as cópias do servidor (listas do mapa, cadastros guardados) e, por último, as respostas guardadas.
- *   Decisão: as respostas (re-baixáveis) SÃO copiadas — o celular pode abrir o APK novo no pasto, sem internet, e sem
- *   elas as telas ficariam vazias —, mas por último; se a cópia delas falhar, a migração inteira fica para a próxima
- *   abertura (esta segue no IndexedDB, nada se perde). A fila nunca fica para trás.
- * - Cada loja é lida do IndexedDB em páginas e gravada no SQLite em fatias limitadas por bytes (uma transação por
- *   fatia): nem a memória nem uma ida ao banco carregam a loja inteira.
- * - Cerca contra pacote antigo (`levantarCercaNoIndexedDB`): depois da cópia, os três bancos do IndexedDB passam para
- *   uma versão bem acima da que qualquer pacote anterior pede. Se o pacote do app voltar para uma versão de antes do
- *   SQLite, a abertura do IndexedDB falha nele (erro de versão) em vez de ele usar a cópia velha — que reenviaria em
- *   dobro o que já subiu pelo SQLite ou perderia o que fosse gravado lá.
+ * Contra pacote anterior ao SQLite (instalado por cima depois da cópia), etapa 1c:
+ * - a fila do motor tem banco próprio no IndexedDB (`maike_fila_envio`, só fila): ele ganha a CERCA — passa para uma
+ *   versão bem acima da que qualquer pacote anterior pede, e o pacote antigo recebe erro ao abri-lo em vez de reenviar o
+ *   que já subiu pelo SQLite ou de gravar onde o app novo não lê;
+ * - o banco principal (`pesagens_offline_db`) mistura filas e cópias do servidor, e as cópias continuam sendo usadas:
+ *   ele NÃO ganha cerca. Em vez disso, depois da cópia, as lojas de FILA dele são esvaziadas (uma vez por aparelho): o
+ *   pacote antigo vê as filas vazias e não reenvia nada; as cópias continuam funcionando. Na etapa 1b a cerca subia os
+ *   três bancos — os celulares do TESTE 43 já estão com eles na versão 1000, e o código novo abre na versão que estiver.
  */
-import { BANCOS_DO_INDEXEDDB, BANCO_FILA, BANCO_PRINCIPAL, BANCO_RESPOSTAS } from './definicoesDasLojas.js';
+import {
+  BANCOS_COM_FILAS,
+  BANCO_FILA,
+  BANCO_PRINCIPAL,
+  LOJAS_SO_NO_APARELHO,
+  eLojaDeCopia,
+} from './definicoesDasLojas.js';
 import { gravarMarca, lerMarca } from './bancoSQLite.js';
 import { acrescentarNaLoja, comecarCopiaDaLoja } from './lojaGenerica.js';
 import { acrescentarNaFila, comecarCopiaDaFila } from './filaNoSQLite.js';
-import { acrescentarRespostas, comecarCopiaDasRespostas } from './respostasNoSQLite.js';
 import { eBinario } from '../arquivos/conteudoBinario.js';
 
 export const MARCA_DA_MIGRACAO = 'migracao_indexeddb';
@@ -43,30 +49,16 @@ const BYTES_POR_FATIA = 2 * 1024 * 1024;
 /** …ou até este número de registros. */
 const REGISTROS_POR_FATIA = 100;
 
-/** Lojas que só existem no aparelho (pendências, filas, fotos): vêm logo depois da fila do motor. */
-const SO_NO_APARELHO = new Set([
-  'pending_pesagens',
-  'pending_apartacoes',
-  'pending_lotes',
-  'pending_sanidade',
-  'pending_updates',
-  'sync_queue',
-  'entity_queue',
-  'pending_tarefas',
-  'pending_tarefa_images',
-]);
-
 /** Ordem da cópia: menor primeiro. @param {string} banco @param {string} loja */
 const ordemDaLoja = (banco, loja) => {
   if (banco === BANCO_FILA) return 0;
-  if (banco === BANCO_PRINCIPAL && SO_NO_APARELHO.has(loja)) return 1;
-  if (banco === BANCO_RESPOSTAS) return 3;
+  if (banco === BANCO_PRINCIPAL && LOJAS_SO_NO_APARELHO.has(loja)) return 1;
   return 2;
 };
 
 /**
- * Abre o banco do IndexedDB só se ele já existir. Banco novo (versão 0) tem a criação desfeita na
- * hora, e o resultado é `null`.
+ * Abre o banco do IndexedDB só se ele já existir, na versão que estiver. Banco novo (versão 0) tem a criação desfeita
+ * na hora, e o resultado é `null`.
  *
  * @param {IDBFactory} fabrica @param {string} nome @returns {Promise<IDBDatabase|null>}
  */
@@ -171,16 +163,13 @@ const tamanhoAproximado = (valor) => {
 };
 
 /**
- * Para onde vai cada loja: a fila do motor e as respostas para as tabelas próprias; o resto para `registros`.
+ * Para onde vai cada loja: a fila do motor para a tabela própria; o resto para `registros`.
  * @param {string} banco @param {string} loja
  * @returns {{comecar: () => Promise<unknown>, acrescentar: (pares: {chave: any, valor: any}[]) => Promise<unknown>}}
  */
 const destinoDa = (banco, loja) => {
   if (banco === BANCO_FILA && loja === 'itens') {
     return { comecar: comecarCopiaDaFila, acrescentar: (pares) => acrescentarNaFila(pares.map((p) => ({ ...p.valor, id: p.valor?.id ?? p.chave }))) };
-  }
-  if (banco === BANCO_RESPOSTAS && loja === 'respostas') {
-    return { comecar: comecarCopiaDasRespostas, acrescentar: (pares) => acrescentarRespostas(pares.map((p) => ({ ...p.valor, chave: p.chave }))) };
   }
   return { comecar: () => comecarCopiaDaLoja(banco, loja), acrescentar: (pares) => acrescentarNaLoja(banco, loja, pares) };
 };
@@ -222,11 +211,18 @@ const copiarLoja = async (db, banco, loja) => {
 /** A migração já terminou neste aparelho? */
 export const migracaoFeita = async () => Boolean(await lerMarca(MARCA_DA_MIGRACAO));
 
+/**
+ * O banco do aparelho foi recriado depois da migração (o app já tinha passado para o SQLite): grava a marca sem copiar
+ * nada do IndexedDB (as filas de lá já subiram), para a migração não rodar de novo.
+ */
+export const marcarBancoRecriado = () =>
+  gravarMarca(MARCA_DA_MIGRACAO, JSON.stringify({ banco_recriado_em: new Date().toISOString(), contagens: {} }));
+
 /** @param {{indexedDB?: IDBFactory|null}} opcoes */
 const fabricaDe = (opcoes) => (opcoes.indexedDB !== undefined ? opcoes.indexedDB : typeof indexedDB !== 'undefined' ? indexedDB : null);
 
 /**
- * Copia os três bancos, na ordem de importância. Lança se algo falhar (e aí NÃO marca como feita).
+ * Copia as filas e as lojas antigas, na ordem de importância. Lança se algo falhar (e aí NÃO marca como feita).
  *
  * @param {{indexedDB?: IDBFactory|null}} [opcoes] `indexedDB` só para teste
  * @returns {Promise<Record<string, number>>} quantos registros por "banco/loja"
@@ -241,11 +237,11 @@ export const migrarDoIndexedDB = async (opcoes = {}) => {
     try {
       /** @type {{db: IDBDatabase, banco: string, loja: string}[]} */
       const lojas = [];
-      for (const banco of BANCOS_DO_INDEXEDDB) {
+      for (const banco of BANCOS_COM_FILAS) {
         const db = await abrirSemCriar(fabrica, banco);
         if (!db) continue;
         abertos.push(db);
-        for (const loja of Array.from(db.objectStoreNames)) lojas.push({ db, banco, loja });
+        for (const loja of Array.from(db.objectStoreNames)) if (!eLojaDeCopia(banco, loja)) lojas.push({ db, banco, loja });
       }
       lojas.sort((a, b) => ordemDaLoja(a.banco, a.loja) - ordemDaLoja(b.banco, b.loja));
       for (const { db, banco, loja } of lojas) contagens[`${banco}/${loja}`] = await copiarLoja(db, banco, loja);
@@ -258,34 +254,60 @@ export const migrarDoIndexedDB = async (opcoes = {}) => {
 };
 
 /**
- * Cerca contra pacote antigo: passa os três bancos do IndexedDB para `VERSAO_DA_CERCA` (sem mexer nas lojas; banco que
- * não existia nasce vazio nessa versão). Um pacote anterior pede uma versão menor e recebe erro ao abrir. Nunca lança:
- * devolve se a cerca ficou de pé nos três.
+ * Cerca contra pacote antigo, só na fila do motor (`maike_fila_envio`, banco que é só fila): passa para
+ * `VERSAO_DA_CERCA` sem mexer na loja (banco que não existia nasce vazio nessa versão). Um pacote anterior pede uma
+ * versão menor e recebe erro ao abrir. Nunca lança: devolve se a cerca ficou de pé.
  * @param {{indexedDB?: IDBFactory|null}} [opcoes] `indexedDB` só para teste
  */
 export const levantarCercaNoIndexedDB = async (opcoes = {}) => {
   const fabrica = fabricaDe(opcoes);
   if (!fabrica) return false;
-  let todos = true;
-  for (const banco of BANCOS_DO_INDEXEDDB) {
-    const ok = await new Promise((resolve) => {
-      try {
-        const pedido = fabrica.open(banco, VERSAO_DA_CERCA);
-        pedido.onsuccess = () => {
-          pedido.result.close();
-          resolve(true);
-        };
-        pedido.onerror = (evento) => {
-          evento?.preventDefault?.();
-          // Já acima da cerca (não deveria acontecer): também impede o pacote antigo.
-          resolve(pedido.error?.name === 'VersionError');
-        };
-        pedido.onblocked = () => resolve(false);
-      } catch {
-        resolve(false);
-      }
+  return new Promise((resolve) => {
+    try {
+      const pedido = fabrica.open(BANCO_FILA, VERSAO_DA_CERCA);
+      pedido.onsuccess = () => {
+        pedido.result.close();
+        resolve(true);
+      };
+      pedido.onerror = (evento) => {
+        evento?.preventDefault?.();
+        // Já acima da cerca (não deveria acontecer): também impede o pacote antigo.
+        resolve(pedido.error?.name === 'VersionError');
+      };
+      pedido.onblocked = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+};
+
+/**
+ * Esvazia as lojas de FILA do banco principal do IndexedDB (pendências, fila antiga, fotos), que já estão no SQLite.
+ * As cópias do servidor, no mesmo banco, ficam. Banco que não existe continua não existindo. Nunca lança: devolve se
+ * terminou (`false`: tenta de novo na próxima abertura).
+ * @param {{indexedDB?: IDBFactory|null}} [opcoes] `indexedDB` só para teste
+ */
+export const esvaziarFilasDoIndexedDB = async (opcoes = {}) => {
+  const fabrica = fabricaDe(opcoes);
+  if (!fabrica) return true;
+  /** @type {IDBDatabase|null} */
+  let db = null;
+  try {
+    db = await abrirSemCriar(fabrica, BANCO_PRINCIPAL);
+    if (!db) return true;
+    const filas = Array.from(db.objectStoreNames).filter((loja) => LOJAS_SO_NO_APARELHO.has(loja));
+    if (!filas.length) return true;
+    const aberto = db;
+    return await new Promise((resolve) => {
+      const tx = aberto.transaction(filas, 'readwrite');
+      for (const loja of filas) tx.objectStore(loja).clear();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
     });
-    todos = todos && ok;
+  } catch {
+    return false;
+  } finally {
+    db?.close();
   }
-  return todos;
 };

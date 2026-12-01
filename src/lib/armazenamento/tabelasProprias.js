@@ -1,29 +1,30 @@
 /**
- * SQLite no app — etapa 1b: as duas tabelas próprias (esquema v2) e a passagem do que estava na tabela genérica.
+ * SQLite no app — a tabela própria da fila de envio (esquema v2) e a arrumação feita a cada abertura do banco.
  *
- * Na etapa 1 tudo ia para `registros` (uma linha com o JSON inteiro). Para as duas lojas mais usadas isso custava caro
- * no TESTE 42: para saber se a resposta nova vence a guardada era preciso ler o corpo inteiro (MB) e, para contar a
- * fila de envio, ler todos os payloads. Agora:
- *  - `respostas`: uma linha por (tenant, caminho), com `em`, `pedido_em`, `marca` e `formato` em colunas e o corpo
- *    em texto. "Fica a do pedido mais recente" (D-PROD-343) é um comando só, que compara colunas sem ler o corpo.
- *  - `fila_envio`: uma linha por item, com o que o motor filtra e ordena em colunas (cliente, tipo, estado,
- *    sequência…), `meta` (o item sem o payload e sem o resultado — é dele que o item é remontado), e `payload` e
- *    `resultado` em colunas separadas: o resumo da fila não traz o payload.
+ * Na etapa 1 tudo ia para `registros` (uma linha com o JSON inteiro). Para contar a fila de envio era preciso ler todos
+ * os payloads. Desde a etapa 1b, `fila_envio` tem uma linha por item, com o que o motor filtra e ordena em colunas
+ * (cliente, tipo, estado, sequência…), `meta` (o item sem o payload e sem o resultado — é dele que o item é remontado),
+ * e `payload` e `resultado` em colunas separadas: o resumo da fila não traz o payload.
  *
- * Este arquivo só sabe transformar item/registro em linha e de volta, e fazer a passagem do v1 para o v2 (chamada
- * pelo passo 2 do esquema, dentro da mesma transação que cria as tabelas). Não fala com o plugin: recebe o executor.
+ * Etapa 1c (desenho novo): o SQLite guarda SÓ o que não pode se perder (as filas, as pendências, as fotos e os áudios
+ * que esperam envio). As cópias das leituras do servidor (respostas guardadas e cópias das listas do mapa) voltaram
+ * para o IndexedDB, dentro da tela, sem passar pela ponte do app a cada leitura. Por isso:
+ *  - a tabela `respostas` (criada no passo 2, que já saiu num APK e não muda) fica vazia e sem uso;
+ *  - o passo 3 do esquema apaga as cópias que o v1/v2 deixaram no banco;
+ *  - a cada abertura, `arrumarAoAbrir` apaga as cópias que um pacote anterior tenha gravado de novo e passa para
+ *    `fila_envio` os itens da fila que estiverem em `registros` (o pacote v1 — TESTE 42 — grava a fila ali). É
+ *    idempotente: sem nada a fazer, custa duas consultas que voltam vazias.
  *
- * Os arquivos (fotos, áudios) de um item da fila continuam na tabela `arquivos` com banco `maike_fila_envio`, loja
- * `itens` e a chave = id do item — exatamente como na etapa 1. Por isso a passagem não mexe em arquivo nenhum.
+ * Este arquivo não fala com o plugin: recebe o executor. Os arquivos (fotos, áudios) de um item da fila continuam na
+ * tabela `arquivos` com banco `maike_fila_envio`, loja `itens` e a chave = id do item; a passagem não mexe em arquivo.
  */
 import { decodificarTexto, serializar } from './serializacao.js';
+import { BANCO_FILA, BANCO_PRINCIPAL, BANCO_RESPOSTAS, LOJA_DAS_COPIAS_DAS_LISTAS } from './definicoesDasLojas.js';
 
-export const BANCO_DA_FILA = 'maike_fila_envio';
+export const BANCO_DA_FILA = BANCO_FILA;
 export const LOJA_DA_FILA = 'itens';
-export const BANCO_DAS_RESPOSTAS = 'maike_respostas_offline';
-export const LOJA_DAS_RESPOSTAS = 'respostas';
 
-/** Comandos do passo 2 do esquema (só acrescentam). */
+/** Comandos do passo 2 do esquema (saiu no TESTE 43: não muda). */
 export const COMANDOS_DO_ESQUEMA_2 = [
   `CREATE TABLE IF NOT EXISTS respostas (
     tenant TEXT NOT NULL,
@@ -59,6 +60,16 @@ export const COMANDOS_DO_ESQUEMA_2 = [
   'DROP INDEX IF EXISTS idx_maike_respostas_offline_respostas_tenant',
   'DROP INDEX IF EXISTS idx_maike_respostas_offline_respostas_em',
 ];
+
+/** As cópias das leituras do servidor que o v1/v2 guardavam no SQLite (só apagar: são re-baixáveis e moram no IndexedDB). */
+const APAGAR_AS_COPIAS = [
+  'DELETE FROM respostas',
+  `DELETE FROM registros WHERE banco = '${BANCO_RESPOSTAS}'`,
+  `DELETE FROM registros WHERE banco = '${BANCO_PRINCIPAL}' AND loja = '${LOJA_DAS_COPIAS_DAS_LISTAS}'`,
+];
+
+/** Comandos do passo 3 do esquema (etapa 1c): as cópias saem do SQLite. Não muda tabela nem coluna. */
+export const COMANDOS_DO_ESQUEMA_3 = APAGAR_AS_COPIAS;
 
 const temCampo = (/** @type {object} */ o, /** @type {string} */ k) => Object.prototype.hasOwnProperty.call(o, k);
 const numeroOuNulo = (/** @type {unknown} */ v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -146,155 +157,150 @@ export const itemDaLinhaDaFila = (linha) => {
   return { item, arquivos };
 };
 
-// ── Respostas guardadas ───────────────────────────────────────────────────
+// ── Arrumação a cada abertura ─────────────────────────────────────────────
 
-export const COLUNAS_DA_RESPOSTA = ['tenant', 'caminho', 'em', 'pedido_em', 'marca', 'formato', 'corpo'];
+/** Campo do JSON de `registros` como texto, como `linhaDaFila` grava (número vira texto; objeto, nulo). */
+const comoTexto = (/** @type {string} */ campo) => `CASE json_type(dados, '$.${campo}')
+    WHEN 'text' THEN json_extract(dados, '$.${campo}')
+    WHEN 'integer' THEN CAST(json_extract(dados, '$.${campo}') AS TEXT)
+    WHEN 'real' THEN CAST(json_extract(dados, '$.${campo}') AS TEXT)
+    WHEN 'true' THEN 'true' WHEN 'false' THEN 'false' END`;
+/** Campo como número (o que não é número, nulo). */
+const comoNumero = (/** @type {string} */ campo) =>
+  `CASE WHEN json_type(dados, '$.${campo}') IN ('integer', 'real') THEN json_extract(dados, '$.${campo}') END`;
+/** Campo como lista em JSON (o que não é lista, `[]`). */
+const comoLista = (/** @type {string} */ campo) =>
+  `CASE json_type(dados, '$.${campo}') WHEN 'array' THEN json_extract(dados, '$.${campo}') ELSE '[]' END`;
+/** Objeto, lista ou nulo como texto JSON (sem o campo: nulo na coluna, como `linhaDaFila`). */
+const comoJson = (/** @type {string} */ campo) => `CASE json_type(dados, '$.${campo}')
+    WHEN 'object' THEN json_extract(dados, '$.${campo}')
+    WHEN 'array' THEN json_extract(dados, '$.${campo}')
+    WHEN 'null' THEN 'null' END`;
 
 /**
- * Grava a resposta só se ela vence a guardada (D-PROD-343: fica a do pedido mais recente; sem hora do pedido, a nova
- * vence). Um comando só, que compara as colunas: o corpo guardado não é lido.
+ * O item que o próprio banco consegue passar: JSON válido (conferido ANTES de qualquer outra função JSON: um texto
+ * estragado nunca derruba o comando), id em texto igual à chave, payload e resultado objeto, lista, nulo ou ausentes.
  */
-export const GRAVAR_RESPOSTA_SE_VENCE = `INSERT INTO respostas (${COLUNAS_DA_RESPOSTA.join(', ')}) VALUES (?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT (tenant, caminho) DO UPDATE SET
-    em = excluded.em, pedido_em = excluded.pedido_em, marca = excluded.marca, formato = excluded.formato, corpo = excluded.corpo
-  WHERE excluded.pedido_em IS NULL OR respostas.pedido_em IS NULL OR respostas.pedido_em <= excluded.pedido_em`;
+const PASSAVEL_NO_BANCO = `(CASE WHEN json_valid(dados) THEN
+    json_type(dados, '$.id') = 'text' AND json_extract(dados, '$.id') = chave
+    AND COALESCE(json_type(dados, '$.payload'), 'null') IN ('object', 'array', 'null')
+    AND COALESCE(json_type(dados, '$.resultado'), 'null') IN ('object', 'array', 'null')
+  ELSE 0 END)`;
 
 /**
- * Registro de resposta (`{tenant, caminho, corpo, em, marca?, formato?, pedido_em?}`) → valores da linha.
- * A resposta vem do servidor em JSON: nunca tem arquivo (se tiver, é erro de programação e é recusada).
- * @param {Record<string, any>} registro
+ * Passa UM item da fila de `registros` para `fila_envio` dentro do banco: nenhum payload vai e volta pela ponte (um
+ * comentário do v1 tinha as fotos em `data:` no payload, uma linha de vários MB). `meta` é o JSON sem o payload e sem o
+ * resultado, como `linhaDaFila` grava; as marcas (datas, arquivos) seguem como estavam. Nunca substitui um item que já
+ * está em `fila_envio` com o mesmo id.
  */
-export const linhaDaResposta = (registro) => {
-  const corpo = serializar(registro.corpo, {
+const PASSAR_ITEM_NO_BANCO = `INSERT INTO fila_envio (${COLUNAS_DA_FILA.join(', ')})
+  SELECT chave, ${comoTexto('cliente_id')}, ${comoTexto('usuario_id')}, ${comoTexto('tipo')}, ${comoTexto('estado')},
+    ${comoNumero('sequencia')}, ${comoNumero('proxima_tentativa_em')}, ${comoLista('recursos')}, ${comoLista('referencias')},
+    ${comoTexto('rotulo')}, ${comoTexto('criado_em')}, ${comoTexto('enviado_em')},
+    json_remove(dados, '$.payload', '$.resultado'), ${comoJson('payload')}, ${comoJson('resultado')}
+  FROM registros
+  WHERE banco = '${BANCO_DA_FILA}' AND loja = '${LOJA_DA_FILA}' AND chave = ? AND ${PASSAVEL_NO_BANCO}
+    AND NOT EXISTS (SELECT 1 FROM fila_envio WHERE fila_envio.id = registros.chave)`;
+
+const TIRAR_DA_TABELA_GENERICA = 'DELETE FROM registros WHERE banco = ? AND loja = ? AND chave = ?';
+
+/**
+ * Um item que o banco não passou sozinho: pelo app, SÓ esta linha (SQLite sem as funções JSON, ou item fora do formato
+ * de sempre). Já existe em `fila_envio` ou o texto não se entende: fica em `registros`, intocado, com aviso.
+ * @param {import('./bancoSQLite.js').Executor} ex @param {string} chave @returns {Promise<boolean>} se passou
+ */
+const passarPeloApp = async (ex, chave) => {
+  if ((await ex.consultar('SELECT 1 AS existe FROM fila_envio WHERE id = ?', [chave])).length) {
+    console.warn('[armazenamento] item da fila na tabela antiga com o mesmo id de um item da tabela nova: ficou na antiga, intocado', chave);
+    return false;
+  }
+  const [linha] = await ex.consultar('SELECT dados FROM registros WHERE banco = ? AND loja = ? AND chave = ?', [BANCO_DA_FILA, LOJA_DA_FILA, chave]);
+  if (!linha) return false;
+  let item;
+  try {
+    item = decodificarTexto(String(linha.dados)).valor;
+  } catch (erro) {
+    console.warn('[armazenamento] item da fila ilegível ficou na tabela antiga:', chave, erro);
+    return false;
+  }
+  const i = item && typeof item === 'object' ? item : {};
+  // Os arquivos do item voltam como `ArquivoGuardado` e são gravados com o mesmo caminho: nenhum arquivo novo.
+  const { valores } = linhaDaFila({ ...i, id: i.id ?? chave }, {
     novoCaminho: () => {
-      const erro = new Error('não dá para guardar: resposta com arquivo');
-      erro.name = 'DataCloneError';
-      throw erro;
+      throw new Error('passagem da fila não cria arquivo');
     },
   });
-  return [
-    String(registro.tenant),
-    String(registro.caminho),
-    numeroOuNulo(registro.em) ?? 0,
-    numeroOuNulo(registro.pedido_em),
-    textoOuNulo(registro.marca),
-    numeroOuNulo(registro.formato),
-    corpo.json,
-  ];
+  await ex.rodar(GRAVAR_LINHA_DA_FILA, valores);
+  await ex.rodar(TIRAR_DA_TABELA_GENERICA, [BANCO_DA_FILA, LOJA_DA_FILA, chave]);
+  return true;
 };
 
 /**
- * Linha → registro de resposta (os campos opcionais só aparecem quando foram gravados).
- * @param {Record<string, any>} linha
+ * Um item: dentro do banco quando dá; senão, pelo app. Roda numa transação (o item entra na tabela nova e sai da
+ * antiga juntos, ou nada muda).
+ * @param {import('./bancoSQLite.js').Executor} ex @param {string} chave @returns {Promise<boolean>} se passou
  */
-export const registroDaLinhaDeResposta = (linha) => {
-  const tenant = String(linha.tenant);
-  const caminho = String(linha.caminho);
-  return {
-    chave: `${tenant}|${caminho}`,
-    tenant,
-    caminho,
-    corpo: decodificarTexto(String(linha.corpo)).valor,
-    em: Number(linha.em),
-    ...(linha.marca !== null && linha.marca !== undefined ? { marca: linha.marca } : {}),
-    ...(linha.formato !== null && linha.formato !== undefined ? { formato: Number(linha.formato) } : {}),
-    ...(linha.pedido_em !== null && linha.pedido_em !== undefined ? { pedido_em: Number(linha.pedido_em) } : {}),
-  };
-};
-
-// ── Passagem do v1 (tabela genérica) para o v2 ────────────────────────────
-
-/** Quantas linhas de `registros` são lidas de cada vez na passagem (memória limitada mesmo com corpos de MB). */
-const LINHAS_POR_VEZ = 25;
-
-/**
- * Lê as linhas de uma loja de `registros` aos poucos e entrega cada uma; a linha passada sai de `registros`. A que
- * não se entende (texto estragado) FICA em `registros`, intocada, com aviso: nada se perde.
- * @param {import('./bancoSQLite.js').Executor} ex @param {string} banco @param {string} loja
- * @param {(chave: string, valor: any) => Promise<void>} passar
- */
-const passarLoja = async (ex, banco, loja, passar) => {
-  const ficaram = new Set();
-  let passadas = 0;
-  for (;;) {
-    const marcas = [...ficaram].map(() => '?').join(', ');
-    const filtro = ficaram.size ? ` AND chave NOT IN (${marcas})` : '';
-    const linhas = await ex.consultar(`SELECT chave, dados FROM registros WHERE banco = ? AND loja = ?${filtro} LIMIT ${LINHAS_POR_VEZ}`, [
-      banco,
-      loja,
-      ...ficaram,
-    ]);
-    if (!linhas.length) break;
-    for (const linha of linhas) {
-      const chave = String(linha.chave);
-      let valor;
-      try {
-        valor = decodificarTexto(String(linha.dados)).valor;
-      } catch (erro) {
-        console.warn('[armazenamento] registro ilegível ficou na tabela antiga:', banco, loja, chave, erro);
-        ficaram.add(chave);
-        continue;
-      }
-      await passar(chave, valor);
-      await ex.rodar('DELETE FROM registros WHERE banco = ? AND loja = ? AND chave = ?', [banco, loja, chave]);
-      passadas += 1;
+const passarUmItem = async (ex, chave) => {
+  if (ex.temJson) {
+    const { changes } = await ex.rodar(PASSAR_ITEM_NO_BANCO, [chave]);
+    if (changes > 0) {
+      await ex.rodar(TIRAR_DA_TABELA_GENERICA, [BANCO_DA_FILA, LOJA_DA_FILA, chave]);
+      return true;
+    }
+    const [situacao] = await ex.consultar(
+      `SELECT CASE WHEN json_valid(dados) THEN 1 ELSE 0 END AS valido,
+        EXISTS (SELECT 1 FROM fila_envio WHERE fila_envio.id = registros.chave) AS existe
+        FROM registros WHERE banco = ? AND loja = ? AND chave = ?`,
+      [BANCO_DA_FILA, LOJA_DA_FILA, chave],
+    );
+    if (!situacao) return false;
+    if (!Number(situacao.valido)) {
+      console.warn('[armazenamento] item da fila ilegível ficou na tabela antiga:', chave);
+      return false;
+    }
+    if (Number(situacao.existe)) {
+      console.warn('[armazenamento] item da fila na tabela antiga com o mesmo id de um item da tabela nova: ficou na antiga, intocado', chave);
+      return false;
     }
   }
-  return passadas;
-};
-
-/** As respostas do v1 que o próprio banco consegue passar (tenant, caminho e corpo legíveis). */
-const RESPOSTA_V1_LEGIVEL = `banco = '${BANCO_DAS_RESPOSTAS}' AND loja = '${LOJA_DAS_RESPOSTAS}'
-  AND json_type(dados, '$.tenant') = 'text' AND json_type(dados, '$.caminho') = 'text' AND json_type(dados, '$.corpo') IS NOT NULL`;
-
-/**
- * As respostas do v1 passadas DENTRO do banco (sem os corpos, de vários MB, irem e voltarem pela ponte): o corpo sai
- * do JSON do registro como texto JSON, com as marcas como estavam. Precisa das funções JSON do SQLite.
- * @param {import('./bancoSQLite.js').Executor} ex
- */
-const passarRespostasNoBanco = async (ex) => {
-  const { changes } = await ex.rodar(`INSERT OR REPLACE INTO respostas (tenant, caminho, em, pedido_em, marca, formato, corpo)
-    SELECT json_extract(dados, '$.tenant'), json_extract(dados, '$.caminho'), COALESCE(json_extract(dados, '$.em'), 0),
-      json_extract(dados, '$.pedido_em'), json_extract(dados, '$.marca'), json_extract(dados, '$.formato'),
-      CASE json_type(dados, '$.corpo')
-        WHEN 'object' THEN json_extract(dados, '$.corpo')
-        WHEN 'array' THEN json_extract(dados, '$.corpo')
-        WHEN 'text' THEN json_quote(json_extract(dados, '$.corpo'))
-        WHEN 'integer' THEN CAST(json_extract(dados, '$.corpo') AS TEXT)
-        WHEN 'real' THEN CAST(json_extract(dados, '$.corpo') AS TEXT)
-        ELSE json_type(dados, '$.corpo')
-      END
-    FROM registros WHERE ${RESPOSTA_V1_LEGIVEL}`);
-  await ex.rodar(`DELETE FROM registros WHERE ${RESPOSTA_V1_LEGIVEL}`);
-  return changes;
+  return passarPeloApp(ex, chave);
 };
 
 /**
- * Passo 2 do esquema: o que estava em `registros` das respostas e da fila do motor vai para as tabelas novas, com as
- * mesmas chaves e os mesmos campos, e sai de `registros`. Roda dentro da transação do passo (tudo ou nada): se o app
- * fechar no meio, nada mudou e a próxima abertura faz de novo. Os arquivos da fila não mudam de lugar nem de dono.
- * As respostas (que podem somar dezenas de MB) passam dentro do próprio banco quando ele tem as funções JSON; as que
- * sobrarem (ou todas, sem as funções) passam uma a uma pelo app.
+ * Os itens da fila que estão em `registros` (deixados pelo v1, na primeira abertura, ou gravados por um pacote v1 que
+ * voltou) vão para `fila_envio`, um por um, cada um na sua transação: um item que não passa (texto estragado, id
+ * repetido, erro do banco) fica onde está, com aviso, e não segura os outros. Devolve quantos passaram.
  * @param {import('./bancoSQLite.js').Executor} ex
  */
-export const passarParaAsTabelasProprias = async (ex) => {
-  const noBanco = ex.temJson ? await passarRespostasNoBanco(ex) : 0;
-  const respostas = noBanco + await passarLoja(ex, BANCO_DAS_RESPOSTAS, LOJA_DAS_RESPOSTAS, async (chave, registro) => {
-    const separador = chave.indexOf('|');
-    const r = registro && typeof registro === 'object' ? registro : {};
-    const tenant = typeof r.tenant === 'string' && r.tenant ? r.tenant : chave.slice(0, Math.max(separador, 0));
-    const caminho = typeof r.caminho === 'string' && r.caminho ? r.caminho : chave.slice(separador + 1);
-    await ex.rodar(GRAVAR_RESPOSTA_SE_VENCE, linhaDaResposta({ ...r, tenant, caminho }));
-  });
-  const fila = await passarLoja(ex, BANCO_DA_FILA, LOJA_DA_FILA, async (chave, item) => {
-    const i = item && typeof item === 'object' ? item : {};
-    // Os arquivos do item voltam como `ArquivoGuardado` e são gravados com o mesmo caminho: nenhum arquivo novo.
-    const linha = linhaDaFila({ ...i, id: i.id ?? chave }, {
-      novoCaminho: () => {
-        throw new Error('passagem da fila não cria arquivo');
-      },
-    });
-    await ex.rodar(GRAVAR_LINHA_DA_FILA, linha.valores);
-  });
-  return { respostas, fila };
+export const passarFilaDaTabelaGenerica = async (ex) => {
+  const chaves = (await ex.consultar('SELECT chave FROM registros WHERE banco = ? AND loja = ?', [BANCO_DA_FILA, LOJA_DA_FILA])).map((l) =>
+    String(l.chave),
+  );
+  let passados = 0;
+  for (const chave of chaves) {
+    try {
+      if (await ex.transacao(() => passarUmItem(ex, chave))) passados += 1;
+    } catch (erro) {
+      console.warn('[armazenamento] item da fila ficou na tabela antiga (tenta de novo na próxima abertura):', chave, erro);
+    }
+  }
+  return passados;
+};
+
+/**
+ * Arrumação de toda abertura (depois do esquema): apaga as cópias que um pacote anterior tenha gravado no SQLite e
+ * passa a fila da tabela genérica para a própria. Nunca lança: o que não deu fica para a próxima abertura.
+ * @param {import('./bancoSQLite.js').Executor} ex
+ */
+export const arrumarAoAbrir = async (ex) => {
+  try {
+    for (const comando of APAGAR_AS_COPIAS) await ex.rodar(comando);
+  } catch (erro) {
+    console.warn('[armazenamento] cópias antigas não saíram do banco (tenta de novo na próxima abertura):', erro);
+  }
+  try {
+    await passarFilaDaTabelaGenerica(ex);
+  } catch (erro) {
+    console.warn('[armazenamento] passagem da fila para a tabela própria falhou (tenta de novo na próxima abertura):', erro);
+  }
 };

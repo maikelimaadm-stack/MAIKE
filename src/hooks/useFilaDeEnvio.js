@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { lerFilaDeEnvio, eventosDaFilaDeEnvio } from '@/services/sincronizacaoService';
+import { getOfflineTenant } from '@/lib/offline/offlineTenant';
 
 /**
  * D-PROD-295 — a fila de envio desta sessão, sempre atual (escuta as mudanças
@@ -12,10 +13,18 @@ import { lerFilaDeEnvio, eventosDaFilaDeEnvio } from '@/services/sincronizacaoSe
  *  - UMA leitura compartilhada por todos os que estão montados;
  *  - eventos seguidos viram uma leitura só (espera de ~200 ms depois do último);
  *  - o estado só muda (e a tela só redesenha) quando o resultado mudou.
+ *
+ * Etapa 1c (segunda revisão):
+ *  - leitura que falhou (banco do aparelho ocupado ou indisponível) tenta de novo sozinha depois de
+ *    `ESPERA_DEPOIS_DE_ERRO_MS`, enquanto houver alguém montado (antes, se a primeira falhasse, `carregado` ficava
+ *    falso até o próximo evento da fila — o aviso de sincronização nunca aparecia);
+ *  - a leitura guardada é da conta (tenant) que a fez: depois de trocar de conta, quem monta não vê a fila da anterior.
  */
 
 /** Espera depois de um evento, para juntar os seguidos numa leitura. */
 export const ESPERA_DA_FILA_MS = 200;
+/** Espera para tentar de novo depois de uma leitura que falhou. */
+export const ESPERA_DEPOIS_DE_ERRO_MS = 5000;
 
 /** @typedef {{aguardando: number, atencao: number, enviando: boolean, itens: any[], outrosAguardando: number, carregado: boolean}} EstadoDaFila */
 
@@ -27,6 +36,11 @@ const ouvintes = new Set();
 /** @type {EstadoDaFila|null} */
 let ultimo = null;
 let ultimoTexto = '';
+/** A conta (tenant) de quem fez a última leitura. */
+let donoDoUltimo = /** @type {string|null} */ (null);
+
+/** A última leitura, se for da conta de agora. */
+const ultimoDaConta = () => (ultimo && donoDoUltimo === getOfflineTenant() ? ultimo : null);
 /** @type {ReturnType<typeof setTimeout>|null} */
 let agendada = null;
 /** @type {Promise<void>|null} */
@@ -49,22 +63,28 @@ const ler = () => {
     lerDeNovo = true;
     return lendo;
   }
+  let falhou = false;
   lendo = (async () => {
     try {
+      const dono = getOfflineTenant();
       const r = await lerFilaDeEnvio();
       const texto = JSON.stringify(r);
-      if (texto === ultimoTexto && ultimo) return;
+      if (texto === ultimoTexto && ultimo && donoDoUltimo === dono) return;
       ultimoTexto = texto;
+      donoDoUltimo = dono;
       ultimo = { ...r, carregado: true };
       for (const avisar of ouvintes) avisar(ultimo);
     } catch {
-      // fica o que já estava; o próximo evento lê de novo
+      // fica o que já estava; tenta de novo daqui a pouco (ou no próximo evento, o que vier antes)
+      falhou = true;
     }
   })().finally(() => {
     lendo = null;
     if (lerDeNovo) {
       lerDeNovo = false;
       agendar();
+    } else if (falhou && ouvintes.size) {
+      agendar(ESPERA_DEPOIS_DE_ERRO_MS);
     }
   });
   return lendo;
@@ -94,6 +114,7 @@ export const reiniciarFilaDeEnvioDeTeste = () => {
   desligarEventos();
   ultimo = null;
   ultimoTexto = '';
+  donoDoUltimo = null;
   lendo = null;
   lerDeNovo = false;
 };
@@ -102,12 +123,13 @@ export const reiniciarFilaDeEnvioDeTeste = () => {
  * @returns {EstadoDaFila & {recarregar: () => void}}
  */
 export function useFilaDeEnvio() {
-  const [estado, setEstado] = useState(() => ultimo ?? VAZIO);
+  const [estado, setEstado] = useState(() => ultimoDaConta() ?? VAZIO);
 
   useEffect(() => {
     ouvintes.add(setEstado);
     ligarEventos();
-    if (ultimo) setEstado(ultimo);
+    const daConta = ultimoDaConta();
+    if (daConta) setEstado(daConta);
     // Quem monta pede uma leitura logo (os que montam juntos dividem a mesma).
     agendar(0);
     return () => {

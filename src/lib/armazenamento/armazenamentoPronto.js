@@ -1,28 +1,38 @@
 /**
- * SQLite no app — etapa 1: decide, uma vez por abertura do app, onde as três "portas" guardam.
+ * SQLite no app — decide, uma vez por abertura do app, onde as portas das FILAS guardam.
+ *
+ * Etapa 1c (desenho novo): o SQLite guarda só o que não pode se perder — a fila do motor, a fila antiga de cadastros,
+ * as pendências e as fotos e áudios que esperam envio. As cópias das leituras do servidor (respostas guardadas e
+ * cópias das listas do mapa) ficam no IndexedDB, também no app, e não esperam esta decisão.
  *
  * - Site, teste e APK antigo (sem os plugins): 'indexeddb', na hora.
- * - App com os plugins: abre o SQLite; na primeira vez copia o IndexedDB (migração). Pronto →
- *   'sqlite'. Se a cópia falhar: avisa no console e esta abertura segue no 'indexeddb' (nada se
- *   perde; a cópia ainda não valeu); a próxima abertura tenta de novo.
- * - Depois que a cópia valeu, NUNCA mais volta para o IndexedDB: ele ficou como cópia velha (a fila
- *   antiga dele já pode ter subido pelo SQLite — voltar reenviaria em dobro — e o que fosse gravado
- *   nele se perderia na abertura seguinte). Se o SQLite não abrir, tenta de novo algumas vezes; se
- *   continuar sem abrir, fica 'sqlite' e a gravação dá erro na tela, em vez de ir para o lugar errado.
- *   A marca de "já copiou" fica no localStorage (lida sem abrir o SQLite) e também no próprio SQLite.
+ * - App com os plugins: abre o SQLite; na primeira vez copia as filas do IndexedDB (migração). Pronto → 'sqlite'. Se a
+ *   cópia falhar: avisa no console e esta abertura segue no 'indexeddb' (nada se perde; a cópia ainda não valeu); a
+ *   próxima abertura tenta de novo.
+ * - Depois que a cópia valeu, NUNCA mais volta para o IndexedDB: as filas antigas dele já subiram pelo SQLite (voltar
+ *   reenviaria em dobro) e o que fosse gravado nelas se perderia na abertura seguinte. Se o SQLite não abrir, tenta de
+ *   novo algumas vezes e DESISTE nesta abertura (`desistirDoBanco`): cada leitura ou gravação nas filas falha na hora.
+ *   A marca de "já passou" fica no localStorage (lida sem abrir o SQLite) e também no próprio SQLite.
+ * - Banco com esquema de um pacote MAIS NOVO (o app voltou para uma versão anterior): desiste na hora, sem tentar de
+ *   novo e sem ir para o IndexedDB — este código não sabe gravar no formato novo.
+ * - Banco recriado (achado 1.3 da segunda revisão): o localStorage diz "já passou", mas o SQLite não tem a marca da
+ *   migração (o banco foi perdido e nasceu vazio). NÃO copia o IndexedDB de novo: as filas de lá já subiram (copiar
+ *   traria de volta como pendentes registros já enviados). Grava a marca "banco recriado" e avisa no console.
+ * - Pacote anterior ao SQLite (ver `migrarDoIndexedDB.js`): a fila do motor no IndexedDB ganha a cerca (versão que o
+ *   pacote antigo não abre) e as filas antigas do banco principal são esvaziadas depois de copiadas. As cópias do
+ *   servidor continuam lá, para o IndexedDB das cópias e para quem mais as abrir.
  *
- * Etapa 1b:
- * - SQLite que não abre depois da cópia: tenta algumas vezes e DESISTE nesta abertura (`desistirDoBanco`): cada
- *   leitura ou gravação falha na hora, sem tentar abrir de novo a cada chamada.
- * - Cerca contra pacote antigo: no lado SQLite, os bancos do IndexedDB vão para uma versão que pacote anterior não
- *   abre (ver `levantarCercaNoIndexedDB`). Uma vez por aparelho (são três aberturas rápidas do IndexedDB), antes de
- *   dizer 'sqlite': nada mais abre o IndexedDB enquanto ela sobe.
- *
- * As portas esperam esta resposta antes de qualquer leitura ou gravação.
+ * As portas das filas esperam esta resposta antes de qualquer leitura ou gravação.
  */
 import { usaSQLite } from './plataforma.js';
-import { abrirBanco, desistirDoBanco } from './bancoSQLite.js';
-import { levantarCercaNoIndexedDB, migracaoFeita, migrarDoIndexedDB } from './migrarDoIndexedDB.js';
+import { abrirBanco, desistirDoBanco, eEsquemaMaisNovo } from './bancoSQLite.js';
+import {
+  esvaziarFilasDoIndexedDB,
+  levantarCercaNoIndexedDB,
+  marcarBancoRecriado,
+  migracaoFeita,
+  migrarDoIndexedDB,
+} from './migrarDoIndexedDB.js';
 import { limparArquivosSoltos } from './lojaGenerica.js';
 
 /** @typedef {'sqlite'|'indexeddb'} LadoDoArmazenamento */
@@ -32,44 +42,50 @@ let decidindo = null;
 
 /** Marca, fora do SQLite, de que o aparelho já passou para o SQLite (a cópia valeu). */
 export const MARCA_JA_NO_SQLITE = 'maike_armazenamento_sqlite';
-/** Marca de que a cerca contra pacote antigo já está de pé no IndexedDB deste aparelho. */
+/** Marca de que a cerca contra pacote antigo já está de pé na fila do motor do IndexedDB. */
 export const MARCA_DA_CERCA = 'maike_cerca_indexeddb';
+/** Marca de que as filas antigas do IndexedDB (já copiadas para o SQLite) foram esvaziadas. Uma vez por aparelho. */
+export const MARCA_FILAS_ESVAZIADAS = 'maike_filas_indexeddb_esvaziadas';
 /** Esperas entre as tentativas de abrir o SQLite (ms). */
 const ESPERAS_PARA_ABRIR_MS = [300, 1000, 3000];
 
-const jaPassouParaSQLite = () => {
+const lerMarcaLocal = (/** @type {string} */ marca) => {
   try {
-    return Boolean(globalThis.localStorage?.getItem(MARCA_JA_NO_SQLITE));
+    return Boolean(globalThis.localStorage?.getItem(marca));
   } catch {
     return false;
   }
 };
-const marcarQuePassou = () => {
+const gravarMarcaLocal = (/** @type {string} */ marca) => {
   try {
-    globalThis.localStorage?.setItem(MARCA_JA_NO_SQLITE, new Date().toISOString());
+    globalThis.localStorage?.setItem(marca, new Date().toISOString());
   } catch {
     // sem localStorage: a marca do próprio SQLite (migração feita) continua valendo
   }
 };
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** A cerca não pode prender a abertura: se o IndexedDB não responder neste tempo, segue (e tenta na próxima). */
-const ESPERA_MAXIMA_DA_CERCA_MS = 3000;
+/** Os passos no IndexedDB não podem prender a abertura: se ele não responder neste tempo, segue (e tenta na próxima). */
+const ESPERA_MAXIMA_NO_INDEXEDDB_MS = 3000;
 
-/** Levanta a cerca no IndexedDB (uma vez por aparelho). Nunca lança e nunca demora mais que a espera máxima. */
-const cercarOIndexedDB = async () => {
+/**
+ * Um passo no IndexedDB, uma vez por aparelho (a marca diz que já foi). Nunca lança e nunca demora mais que a espera
+ * máxima.
+ * @param {string} marca @param {() => Promise<boolean>} passo @param {string} nome
+ */
+const umaVezNoIndexedDB = async (marca, passo, nome) => {
   try {
-    if (globalThis.localStorage?.getItem(MARCA_DA_CERCA)) return;
+    if (lerMarcaLocal(marca)) return;
     /** @type {ReturnType<typeof setTimeout>|undefined} */
     let relogio;
     const desistir = new Promise((resolve) => {
-      relogio = setTimeout(() => resolve(false), ESPERA_MAXIMA_DA_CERCA_MS);
+      relogio = setTimeout(() => resolve(false), ESPERA_MAXIMA_NO_INDEXEDDB_MS);
     });
-    const dePe = await Promise.race([levantarCercaNoIndexedDB(), desistir]);
+    const feito = await Promise.race([passo(), desistir]);
     clearTimeout(relogio);
-    if (dePe) globalThis.localStorage?.setItem(MARCA_DA_CERCA, new Date().toISOString());
+    if (feito) gravarMarcaLocal(marca);
   } catch (erro) {
-    console.warn('[armazenamento] cerca no IndexedDB não ficou de pé (tenta de novo na próxima abertura):', erro);
+    console.warn(`[armazenamento] ${nome} não terminou (tenta de novo na próxima abertura):`, erro);
   }
 };
 
@@ -80,6 +96,8 @@ const abrirComTentativas = async () => {
       await abrirBanco();
       return;
     } catch (erro) {
+      // Esquema mais novo não melhora tentando de novo.
+      if (eEsquemaMaisNovo(erro)) throw erro;
       ultimoErro = erro;
       if (i < ESPERAS_PARA_ABRIR_MS.length) await esperar(ESPERAS_PARA_ABRIR_MS[i]);
     }
@@ -89,12 +107,12 @@ const abrirComTentativas = async () => {
 
 const decidir = async () => {
   if (!usaSQLite()) return 'indexeddb';
-  const jaPassou = jaPassouParaSQLite();
+  const jaPassou = lerMarcaLocal(MARCA_JA_NO_SQLITE);
   try {
     await (jaPassou ? abrirComTentativas() : abrirBanco());
   } catch (erro) {
-    if (jaPassou) {
-      console.warn('[armazenamento] SQLite não abriu; o IndexedDB é cópia velha e não é usado — gravar no aparelho vai dar erro nesta abertura:', erro);
+    if (jaPassou || eEsquemaMaisNovo(erro)) {
+      console.warn('[armazenamento] SQLite não abriu; o IndexedDB não é usado para as filas — gravar no aparelho vai dar erro nesta abertura:', erro);
       desistirDoBanco(erro);
       return 'sqlite';
     }
@@ -102,24 +120,32 @@ const decidir = async () => {
     return 'indexeddb';
   }
   try {
-    if (!(await migracaoFeita())) await migrarDoIndexedDB();
+    if (!(await migracaoFeita())) {
+      if (jaPassou) {
+        console.warn('[armazenamento] o banco do aparelho foi recriado: as filas antigas do IndexedDB NÃO são copiadas de novo (já tinham subido)');
+        await marcarBancoRecriado();
+      } else {
+        await migrarDoIndexedDB();
+      }
+    }
   } catch (erro) {
     if (jaPassou) {
-      console.warn('[armazenamento] não deu para conferir a cópia; segue no SQLite (o IndexedDB é cópia velha):', erro);
+      console.warn('[armazenamento] não deu para conferir a cópia; segue no SQLite (as filas do IndexedDB são cópia velha):', erro);
       return 'sqlite';
     }
     console.warn('[armazenamento] cópia do IndexedDB para o SQLite falhou; esta abertura segue no IndexedDB:', erro);
     return 'indexeddb';
   }
-  marcarQuePassou();
-  await cercarOIndexedDB();
+  gravarMarcaLocal(MARCA_JA_NO_SQLITE);
+  await umaVezNoIndexedDB(MARCA_DA_CERCA, () => levantarCercaNoIndexedDB(), 'cerca na fila do motor do IndexedDB');
+  await umaVezNoIndexedDB(MARCA_FILAS_ESVAZIADAS, () => esvaziarFilasDoIndexedDB(), 'limpeza das filas antigas do IndexedDB');
   // Por trás, na vez baixa do banco: a abertura não espera a limpeza (ela nunca lança).
   void limparArquivosSoltos();
   return 'sqlite';
 };
 
 /**
- * Onde guardar nesta abertura do app. Nunca lança.
+ * Onde guardar as filas nesta abertura do app. Nunca lança.
  * @returns {Promise<LadoDoArmazenamento>}
  */
 export const armazenamentoPronto = () => {

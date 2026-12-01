@@ -28,6 +28,8 @@ import { mensagemDaRecusa } from "./AcoesTarefa";
  */
 
 export const CHAVE_COMENTARIOS = "comentarios-tarefa";
+/** Espera depois de um evento da fila para reler os comentários (os eventos seguidos viram uma releitura). */
+const ESPERA_DOS_EVENTOS_MS = 200;
 export const MAX_ANEXOS_POR_COMENTARIO = 3;
 export const AVISO_FEITO = "Feito";
 export const AVISO_GUARDADO = "Salvo no aparelho, envia quando tiver internet";
@@ -105,10 +107,19 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
     staleTime: 30 * 1000,
   });
 
-  // O que estava na fila subiu (ou a internet voltou): lê de novo para tirar o "Aguardando envio".
+  // O que estava na fila subiu (ou a internet voltou): lê de novo para tirar o "Aguardando envio". Eventos seguidos (uma
+  // passada avisa várias vezes) viram UMA releitura, ESPERA_DOS_EVENTOS_MS depois do último.
   useEffect(() => {
     if (!tarefaId) return undefined;
-    const reler = () => queryClient.invalidateQueries({ queryKey: [CHAVE_COMENTARIOS, tarefaId] });
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let agendada = null;
+    const reler = () => {
+      if (agendada) clearTimeout(agendada);
+      agendada = setTimeout(() => {
+        agendada = null;
+        queryClient.invalidateQueries({ queryKey: [CHAVE_COMENTARIOS, tarefaId] });
+      }, ESPERA_DOS_EVENTOS_MS);
+    };
     let eventos = ["online"];
     try {
       eventos = [...eventosDaFilaDeEnvio(), "online"];
@@ -116,7 +127,10 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
       /* só a volta da internet */
     }
     eventos.forEach((e) => window.addEventListener(e, reler));
-    return () => eventos.forEach((e) => window.removeEventListener(e, reler));
+    return () => {
+      if (agendada) clearTimeout(agendada);
+      eventos.forEach((e) => window.removeEventListener(e, reler));
+    };
   }, [queryClient, tarefaId]);
 
   const [texto, setTexto] = useState("");

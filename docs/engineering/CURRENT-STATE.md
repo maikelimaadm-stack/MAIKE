@@ -16,7 +16,7 @@ rollout pausado **D-PROD-41**)
 | Fatia 1 | levantamento: [`REF-APP-CAMPO-TAREFAS-OFFLINE.md`](./REF-APP-CAMPO-TAREFAS-OFFLINE.md) |
 | Fatia 2 | servidor das tarefas (D-PROD-392): ações, pausa, responsáveis, prazo com hora, comentários e áudio — migration EXPAND **aplicada em produção em 2026-11-30**; [relatório](./MAIKE-TAREFAS-SERVIDOR-D392-REPORT.md) |
 | Fatia 3 | app (D-PROD-398): botões Iniciar/Pausar/Retomar/Concluir/Reabrir/Cancelar, comentários com foto e áudio, lista por situação, prazo com hora e vários responsáveis; sem internet pelo motor; APK novo (microfone); [relatório](./MAIKE-TAREFAS-APP-D398-REPORT.md) |
-| SQLite | etapa 1 (D-PROD-399): fila, cópias, respostas e arquivos no SQLite do app, com a cópia do IndexedDB; site e APK antigo seguem no IndexedDB; [relatório](./MAIKE-SQLITE-ETAPA1-D399-REPORT.md). Próximas: etapa 2 (catálogo de entidades, fila antiga no motor, telas lendo do SQLite) e 3 (primeiro acesso, avisos) |
+| SQLite | etapa 1 (D-PROD-399): no app, o SQLite guarda só o que não pode se perder (filas, pendências, fotos e áudios); desde a etapa 1c as cópias do servidor (respostas e listas do mapa) ficam no IndexedDB, sem passar pela ponte; site e APK antigo seguem no IndexedDB; [relatório](./MAIKE-SQLITE-ETAPA1-D399-REPORT.md). Próximas: etapa 2 (catálogo de entidades, fila antiga no motor) e 3 (primeiro acesso, avisos) |
 | Próximas | Fatia 2b (sai a coluna antiga do responsável, com GO), 4 (tarefas automáticas e avisos), 5 (offline), 6 (proposta SQLite) |
 | Ramo | `claude/bold-hypatia-xvovry` (ramo de teste do proprietário) |
 

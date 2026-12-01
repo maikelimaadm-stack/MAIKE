@@ -323,8 +323,8 @@ describe('SQLite etapa 1 — fotos e áudios viram arquivo', () => {
   });
 });
 
-describe('SQLite etapa 1 — respostas guardadas', () => {
-  it('SQ-05 gravar, ler, listar, a mais nova vence, esquecer uma e esquecer o cliente', async () => {
+describe('SQLite etapa 1c — respostas guardadas no IndexedDB, também no app', () => {
+  it('SQ-05 gravar, ler, listar, a mais nova vence, esquecer uma e esquecer o cliente — sem passar pela ponte do SQLite', async () => {
     const { respostas } = await carregar(true);
     await respostas.guardarResposta('cli_1', '/lotes', [{ id: 'l1' }], { marca: 'm1', formato: 2, pedido_em: 100 });
     await respostas.guardarResposta('cli_1', '/areas', [{ id: 'a1' }]);
@@ -340,30 +340,31 @@ describe('SQLite etapa 1 — respostas guardadas', () => {
     await respostas.esquecerRespostasDoTenant('cli_1');
     expect(await respostas.listarCaminhosGuardados('cli_1')).toEqual([]);
     expect(await respostas.lerResposta('cli_2', '/lotes')).toMatchObject({ corpo: [{ id: 'outro' }] });
-    // nada disso foi para o IndexedDB (lá só fica a cerca contra pacote antigo: bancos vazios, na versão da cerca)
-    expect(await lojasNoIndexedDB()).toEqual({});
+    // tudo no IndexedDB; o SQLite nem foi aberto
+    expect(await lojasNoIndexedDB()).toEqual({ maike_respostas_offline: ['respostas'] });
+    expect(falso.trafego).toEqual([]);
   });
 
-  it('SQ-05b a cópia vai para a memória na hora e para o SQLite por trás; várias do mesmo caminho viram uma', async () => {
-    const { respostas } = await carregar(true);
-    await respostas.lerResposta('cli_1', '/aquecer');
-    // etapa 1b: as respostas têm tabela própria; cada gravação é um comando "grava se vence"
-    const gravacoes = () => falso.comandos.filter((c) => c.startsWith('INSERT INTO respostas')).length;
-    await respostas.guardarResposta('cli_1', '/areas', [{ id: 'v1' }], { pedido_em: 1 });
-    await respostas.guardarResposta('cli_1', '/areas', [{ id: 'v2' }], { pedido_em: 2 });
-    await respostas.guardarResposta('cli_1', '/areas', [{ id: 'v3' }], { pedido_em: 3 });
-    // a tela já lê a mais nova, sem esperar o SQLite
-    expect(await respostas.lerResposta('cli_1', '/areas')).toMatchObject({ corpo: [{ id: 'v3' }] });
-    await respostas.esperarGravacoesPorTras();
-    // a 1ª já tinha saído para o banco; a 2ª e a 3ª, que esperavam a vez, viraram uma (a mais nova)
-    expect(gravacoes()).toBe(2);
-    expect(falso.consultar('SELECT COUNT(*) AS n FROM respostas')[0].n).toBe(1);
-    // "fecha e abre o app": a memória some, o SQLite tem a mais nova
-    const m2 = await reabrirApp(true);
-    expect(await m2.respostas.lerResposta('cli_1', '/areas')).toMatchObject({ corpo: [{ id: 'v3' }], pedido_em: 3 });
+  it('SQ-05b celular do TESTE 43 (cerca na versão 1000): as cópias abrem na versão que estiver, e o banco que a cerca criou vazio ganha as lojas', async () => {
+    // respostas: banco de antes, levantado pela cerca para a 1000 (com a loja e os dados)
+    await gravarNoIndexedDB('maike_respostas_offline', 1, (db) => {
+      const l = db.createObjectStore('respostas', { keyPath: 'chave' });
+      l.createIndex('tenant', 'tenant');
+      l.createIndex('em', 'em');
+    }, { respostas: [{ chave: 'cli_1|/areas', tenant: 'cli_1', caminho: '/areas', corpo: [{ id: 'a1' }], em: 5 }] });
+    await gravarNoIndexedDB('maike_respostas_offline', 1000, () => {}, {});
+    // banco principal: não existia; a cerca o criou vazio, na 1000
+    await gravarNoIndexedDB('pesagens_offline_db', 1000, () => {}, {});
+    const { respostas, idb } = await carregar(true);
+    expect(await respostas.lerResposta('cli_1', '/areas')).toMatchObject({ corpo: [{ id: 'a1' }] });
+    await idb.setEntityCacheItems('mapa_areas', 'emp_1', [{ id: 'a1' }]);
+    expect(await idb.getEntityCacheItems('mapa_areas', 'emp_1')).toEqual([{ id: 'a1' }]);
+    const versoes = Object.fromEntries((await indexedDB.databases()).map((d) => [d.name, d.version]));
+    expect(versoes).toMatchObject({ maike_respostas_offline: 1000, pesagens_offline_db: 1001 });
+    expect(falso.trafego).toEqual([]);
   });
 
-  it('SQ-05c a leitura das telas passa na frente das gravações por trás (vez alta × vez baixa)', async () => {
+  it('SQ-05c fila do banco: o que é de vez alta passa na frente do que é de vez baixa', async () => {
     const { banco } = await carregar(true);
     await banco.abrirBanco();
     const ordem = [];
@@ -376,23 +377,6 @@ describe('SQLite etapa 1 — respostas guardadas', () => {
     // a primeira baixa já podia ter começado; a alta passa na frente das que ainda esperavam
     expect(ordem.indexOf('alta')).toBeLessThan(ordem.indexOf('baixa2'));
     expect(ordem.filter((o) => o.startsWith('baixa'))).toEqual(['baixa1', 'baixa2', 'baixa3']);
-  });
-
-  it('SQ-06 poda: acima do teto, as mais antigas saem primeiro', async () => {
-    const { respostas, pronto } = await carregar(true);
-    await pronto.armazenamentoPronto();
-    const noSQLite = await import('@/lib/armazenamento/respostasNoSQLite');
-    // enche direto (rápido) acima do teto de 3000 e dispara a poda pela 50ª gravação
-    const registros = Array.from({ length: 3010 }, (_, i) => ({ chave: `cli_1|/r${i}`, tenant: 'cli_1', caminho: `/r${i}`, corpo: i, em: 1000 + i }));
-    await noSQLite.acrescentarRespostas(registros);
-    for (let i = 0; i < 50; i += 1) await respostas.guardarResposta('cli_2', `/n${i}`, i);
-    // as cópias vão para o SQLite por trás; a poda roda depois delas
-    await respostas.esperarGravacoesPorTras();
-    expect(await noSQLite.contarRespostasNoSQLite()).toBe(3000);
-    expect(await respostas.lerResposta('cli_1', '/r0')).toBeUndefined();
-    expect(await respostas.lerResposta('cli_1', '/r59')).toBeUndefined();
-    expect(await respostas.lerResposta('cli_1', '/r60')).toMatchObject({ corpo: 60 });
-    expect(await respostas.lerResposta('cli_2', '/n49')).toMatchObject({ corpo: 49 });
   });
 });
 
@@ -485,7 +469,7 @@ describe('SQLite etapa 1 — migração do IndexedDB', () => {
     return { tarefa };
   };
 
-  it('SQ-10 copia as 3 bases com as mesmas chaves (fila com operation_id, fila antiga, foto, autoincremento); IndexedDB intacto', async () => {
+  it('SQ-10 copia as filas com as mesmas chaves (fila com operation_id, fila antiga, foto, autoincremento); as cópias ficam no IndexedDB; as filas antigas de lá são esvaziadas e a do motor ganha a cerca', async () => {
     const { tarefa } = await montarIndexedDBAntigo();
     const antes = {
       fila: await lerDoIndexedDB('maike_fila_envio', 'itens'),
@@ -511,32 +495,42 @@ describe('SQLite etapa 1 — migração do IndexedDB', () => {
     expect(fotos[1].foto.type).toBe('image/webp');
     expect(await bytesDe(fotos[1].foto)).toEqual([7, 7]);
     expect(await m.idb.saveTarefaImageOffline(tarefa, arquivoDaCamera([1], 'g.jpg', 'image/jpeg'))).toBe(51);
-    // cópia de leitura e respostas
+    // cópia de leitura e respostas: continuam no IndexedDB (etapa 1c), lidas de lá, sem ir ao SQLite
+    falso.trafego.length = 0;
     expect(await m.idb.getEntityCacheItems('Lote', 'emp_1')).toEqual([{ id: 'l1', nome: 'L1' }]);
     expect(await m.respostas.lerResposta('cli_1', '/lotes')).toMatchObject({ corpo: [{ id: 'l1' }], marca: 'm' });
+    expect(falso.trafego).toEqual([]);
+    expect(falso.consultar("SELECT COUNT(*) AS n FROM registros WHERE loja = 'entity_cache' OR banco = 'maike_respostas_offline'")[0].n).toBe(0);
 
-    // marca gravada no fim, com as contagens
+    // marca gravada no fim, com as contagens (só as filas e as lojas antigas)
     const marca = JSON.parse(/** @type {string} */ (await m.banco.lerMarca('migracao_indexeddb')));
     expect(marca.feita_em).toBeTruthy();
     expect(marca.contagens).toMatchObject({
       'maike_fila_envio/itens': 2,
       'pesagens_offline_db/entity_queue': 1,
       'pesagens_offline_db/pending_tarefa_images': 2,
-      'maike_respostas_offline/respostas': 1,
     });
+    expect(marca.contagens).not.toHaveProperty('maike_respostas_offline/respostas');
+    expect(marca.contagens).not.toHaveProperty('pesagens_offline_db/entity_cache');
 
-    // IndexedDB continua intacto (cópia de segurança)
+    // a fila do motor no IndexedDB fica (cópia de segurança), atrás da cerca; as filas do banco principal, já no SQLite,
+    // saem de lá (o pacote antigo não as reenviaria); as cópias ficam
     expect(await lerDoIndexedDB('maike_fila_envio', 'itens')).toEqual(antes.fila);
-    expect(await lerDoIndexedDB('pesagens_offline_db', 'entity_queue')).toEqual(antes.antiga);
+    expect(await lerDoIndexedDB('pesagens_offline_db', 'entity_queue')).toEqual([]);
+    expect(await lerDoIndexedDB('pesagens_offline_db', 'pending_tarefa_images')).toEqual([]);
+    expect((await lerDoIndexedDB('pesagens_offline_db', 'entity_cache')).map((c) => c.cache_key)).toEqual(['Lote::emp_1']);
+    expect(localStorage.getItem(m.pronto.MARCA_FILAS_ESVAZIADAS)).toBeTruthy();
   });
 
   it('SQ-11 rodar a migração duas vezes não duplica nada (nem arquivo)', async () => {
     await montarIndexedDBAntigo();
     const m = await reabrirApp(true);
-    expect(await m.pronto.armazenamentoPronto()).toBe('sqlite');
+    await m.banco.abrirBanco();
+    await m.migracao.migrarDoIndexedDB();
     const contar = () => falso.consultar('SELECT COUNT(*) AS n FROM registros')[0].n;
     const total = contar();
     const nArquivos = arquivos.arquivos.size;
+    expect(total).toBeGreaterThan(0);
     await m.migracao.migrarDoIndexedDB();
     await m.migracao.migrarDoIndexedDB();
     expect(contar()).toBe(total);
@@ -549,8 +543,8 @@ describe('SQLite etapa 1 — migração do IndexedDB', () => {
     await montarIndexedDBAntigo();
     vi.resetModules();
     let m = await carregar(true);
-    // erro ao gravar a loja de respostas (depois de já ter copiado as outras)
-    falso.falharQuando((sql) => sql.startsWith('INSERT INTO respostas'));
+    // erro ao gravar as fotos guardadas (depois de já ter copiado a fila do motor e a fila antiga)
+    falso.falharQuando((sql, valores) => sql.startsWith('INSERT OR REPLACE INTO registros') && valores[1] === 'pending_tarefa_images');
     expect(await m.pronto.armazenamentoPronto()).toBe('indexeddb');
     expect(await m.banco.lerMarca('migracao_indexeddb')).toBeNull();
     expect(avisos).toHaveBeenCalled();
@@ -583,10 +577,12 @@ describe('SQLite etapa 1 — migração do IndexedDB', () => {
     expect(await m.pronto.armazenamentoPronto()).toBe('sqlite');
     const marca = JSON.parse(/** @type {string} */ (await m.banco.lerMarca('migracao_indexeddb')));
     expect(marca.contagens).toEqual({});
-    // a migração não criou loja nenhuma; os bancos que existem são só a cerca (vazios, na versão da cerca)
+    // a migração não criou loja nenhuma; a fila do motor está atrás da cerca (vazia, na versão da cerca); o banco das
+    // respostas (só cópia) nem é aberto
     expect(await lojasNoIndexedDB()).toEqual({});
-    const dbs = await indexedDB.databases();
-    expect(dbs.every((d) => d.version === m.migracao.VERSAO_DA_CERCA)).toBe(true);
+    const dbs = Object.fromEntries((await indexedDB.databases()).map((d) => [d.name, d.version]));
+    expect(dbs.maike_fila_envio).toBe(m.migracao.VERSAO_DA_CERCA);
+    expect(dbs).not.toHaveProperty('maike_respostas_offline');
   });
 
   it('SQ-14 SQLite que não abre: segue no IndexedDB, sem perder nada', async () => {
@@ -615,10 +611,10 @@ describe('SQLite etapa 1 — migração do IndexedDB', () => {
 
   it('SQ-15 esquema versionado: aplica uma vez, reabrir não refaz', async () => {
     const m = await carregar(true);
-    expect(await m.banco.versaoDoEsquema()).toBe(2);
+    expect(await m.banco.versaoDoEsquema()).toBe(3);
     const m2 = await reabrirApp(true);
-    expect(await m2.banco.versaoDoEsquema()).toBe(2);
-    expect(falso.consultar('SELECT versao FROM esquema_versao ORDER BY versao').map((l) => l.versao)).toEqual([1, 2]);
+    expect(await m2.banco.versaoDoEsquema()).toBe(3);
+    expect(falso.consultar('SELECT versao FROM esquema_versao ORDER BY versao').map((l) => l.versao)).toEqual([1, 2, 3]);
   });
 });
 

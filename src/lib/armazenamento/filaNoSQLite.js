@@ -1,9 +1,11 @@
 /**
  * SQLite no app — etapa 1b: a fila de envio do motor (D-PROD-295) na tabela própria `fila_envio`.
  *
- * A mesma porta da fila (`listar`, `listarResumo`, `ler`, `gravar`, `remover`), com o que cada um precisa passando
- * pela ponte, e só isso:
- *  - `listarResumo`: os itens SEM o payload (meta e resultado) — para contar, mostrar e decidir a ordem;
+ * A mesma porta da fila (`listar`, `listarResumo`, `contar`, `idsComDataUrl`, `ler`, `gravar`, `remover`), com o que
+ * cada um precisa passando pela ponte, e só isso:
+ *  - `listarResumo`: os itens SEM o payload (meta e resultado) — para mostrar e decidir a ordem;
+ *  - `contar`: só os números (COUNT no banco), para o que roda de minuto em minuto;
+ *  - `idsComDataUrl`: os ids dos itens esperando envio que ainda têm `data:` no payload (itens antigos, ver o motor);
  *  - `listar`/`ler` com `semArquivos`: o payload, mas as fotos e os áudios ficam como `ArquivoGuardado` (sem bytes);
  *  - `listar`/`ler` completos: com os bytes (só quem vai ENVIAR o item precisa).
  * `listar` aceita filtro por tipo e "sem os já enviados", resolvido no banco.
@@ -47,7 +49,7 @@ const lerItens = async (consultar, opcoes) => {
       }
       return { itens };
     },
-    { nome: opcoes.nome },
+    { nome: opcoes.nome, leitura: true },
   );
   return r.itens ?? r.linhas.map((l) => itemDaLinhaDaFila(l).item);
 };
@@ -69,9 +71,36 @@ export const criarFilaNoSQLite = () => ({
     });
   },
   listarResumo: async () => {
-    const linhas = await naFilaDoBanco((ex) => ex.consultar('SELECT id, meta, resultado FROM fila_envio ORDER BY id'), { nome: 'resumo da fila de envio' });
+    const linhas = await naFilaDoBanco((ex) => ex.consultar('SELECT id, meta, resultado FROM fila_envio ORDER BY id'), {
+      nome: 'resumo da fila de envio',
+      leitura: true,
+    });
     return linhas.map((l) => ({ ...itemDaLinhaDaFila(l).item, [SEM_PAYLOAD]: true }));
   },
+  contar: (clienteId) =>
+    naFilaDoBanco(
+      async (ex) => {
+        const porEstado = await ex.consultar(
+          "SELECT estado, COUNT(*) AS n FROM fila_envio WHERE cliente_id = ? AND estado IN ('pendente', 'atencao') GROUP BY estado",
+          [String(clienteId)],
+        );
+        // Só os pendentes que podem estar reservados pelo envio direto (a marca está no `meta`, pequeno).
+        const comReserva = await ex.consultar(
+          "SELECT id, meta FROM fila_envio WHERE cliente_id = ? AND estado = 'pendente' AND meta LIKE '%\"direto_ate\"%'",
+          [String(clienteId)],
+        );
+        const n = (/** @type {string} */ estado) => Number(porEstado.find((l) => l.estado === estado)?.n ?? 0);
+        return { pendente: n('pendente'), atencao: n('atencao'), pendentesComReserva: comReserva.map((l) => itemDaLinhaDaFila(l).item) };
+      },
+      { nome: 'contar a fila de envio', leitura: true },
+    ),
+  idsComDataUrl: async () =>
+    (
+      await naFilaDoBanco(
+        (ex) => ex.consultar(`SELECT id FROM fila_envio WHERE (estado IS NULL OR estado <> 'enviado') AND payload LIKE '%"data:%' ORDER BY id`),
+        { nome: 'itens antigos com data: na fila', leitura: true },
+      )
+    ).map((l) => String(l.id)),
   ler: async (id, opcoes = {}) => {
     const [item] = await lerItens((ex) => ex.consultar('SELECT id, meta, payload, resultado FROM fila_envio WHERE id = ?', [String(id)]), {
       semArquivos: opcoes.semArquivos,

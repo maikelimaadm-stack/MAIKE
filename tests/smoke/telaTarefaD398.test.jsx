@@ -232,12 +232,18 @@ describe("TT-02 um toque no Iniciar", () => {
   it("com internet: manda a ação, avisa 'Feito' e a tela muda para Em Andamento", async () => {
     const onSaved = vi.fn();
     api.executarAcaoTarefa.mockImplementation(async (t) => ({ estado: "enviado", tarefa: { ...t, status: "Em Andamento", data_inicio: "2026-11-15T12:00:00.000Z" } }));
+    // Etapa 1c do SQLite (achado 2.3): o mapa relê só as tarefas e o histórico delas, não todas as camadas.
+    const doMapa = [];
+    const ouvirMapa = (/** @type {any} */ e) => doMapa.push(e.detail);
+    window.addEventListener("atualizar-mapa", ouvirMapa);
     montar({ onSaved });
     await esperarEventos();
     await act(async () => {
       fireEvent.click(within(/** @type {HTMLElement} */ (barra())).getByRole("button", { name: "Iniciar" }));
     });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Feito"));
+    window.removeEventListener("atualizar-mapa", ouvirMapa);
+    expect(doMapa).toEqual([{ cacheKeys: ["tarefas", "historicoTarefa"] }]);
     expect(api.executarAcaoTarefa).toHaveBeenCalledTimes(1);
     const [tarefa, pedido] = api.executarAcaoTarefa.mock.calls[0];
     expect(tarefa.id).toBe("t1");
