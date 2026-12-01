@@ -11402,6 +11402,8 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **App:** APK oficial **1.0.10** (código 11, `nativoMinimo` 5: o pacote novo roda no APK anterior).
 - **Testes:** `editorNoMapaD385.test.jsx` (E1–E10), `mapaControlesV13`, `mapaFocoBarraV12` (BARRA-9 a 11), `mapaPreferenciasIntegrada` (localização liga/desliga e centralizar).
 
+> **Emenda (2026-12-01, PR #485):** a metragem de cada lado do desenho (régua, pasto, linha) passa a ser **marcador do próprio mapa**, no meio do lado (`marcadoresDasMedidas`). Antes era desenhada por cima do mapa e, no app, corria atrás dele com atraso ao arrastar ("as metragens parecem se mover"). A metragem do lado que está sendo desenhado fica numa pílula logo abaixo da mira (lugar fixo da tela). A letra das metragens diminui de 12 para 10,5 px (`MEDIDA_VISUAL`), a pedido do proprietário. Na edição da forma, a metragem fica um pouco acima do meio do lado, para não cobrir o pontinho de incluir ponto. Testes: `editorNoMapaD385` (E7 e E9b).
+
 ## D-PROD-386 — Estoque: relatório "Estoque atual" por categoria (aba Relatório)
 
 **Data:** 2026-11-30 · **Origem:** o proprietário: "agora preciso de um relatório para estoque", "queria saber apenas de estoque atual", "analise meu sistema [...] meu repositório makgestão [...] cabeçalhos com nome da empresa, logo e organização [...] pegue modelos de estoque como do app de referência" e, depois de três rodadas sobre os modelos, "perfeito [...] pode construir no sistema" · **Migration:** nenhuma

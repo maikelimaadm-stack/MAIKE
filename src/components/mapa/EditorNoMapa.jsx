@@ -18,7 +18,7 @@ import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_co
 import { versaoVista } from "@/lib/offline/versaoVista";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { COR_DESENHO } from "@/lib/maplibre/estiloAreas.js";
-import { VISUAL, alvosDoIma, cabeNaTela, grudar, hectaresDepoisDaForma, mesmosPontos } from "@/lib/mapaNativo/editorNoMapa.js";
+import { MEDIDA_VISUAL, VISUAL, alvosDoIma, cabeNaTela, grudar, hectaresDepoisDaForma, mesmosPontos, metrosDoLado } from "@/lib/mapaNativo/editorNoMapa.js";
 import "@/styles/editor-no-mapa.css";
 
 const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "mapa-pontos-supl"];
@@ -109,12 +109,14 @@ export default function EditorNoMapa({
     });
   }, [mapa]);
 
-  // o rascunho vai para o mapa (linha, preenchimento e pontos; na edição da forma, os pontos recebem o toque)
+  // o rascunho vai para o mapa (linha, preenchimento, pontos e a metragem de cada lado, presa ao mapa; na edição da
+  // forma, os pontos recebem o toque). Com a janela dos dados aberta, as metragens saem.
+  const medidas = !janela;
   useEffect(() => {
-    if (forma) onDesenho({ tipo: forma.tipo, pontos, selecionado: forma.selecionado, tocavel: !forma.estendendo && forma.selecionado == null });
-    else if (modo && modo.tipo !== "ponto" && pontos.length) onDesenho({ tipo: modo.tipo === "medir" ? "linha" : modo.tipo, pontos });
+    if (forma) onDesenho({ tipo: forma.tipo, pontos, selecionado: forma.selecionado, tocavel: !forma.estendendo && forma.selecionado == null, medidas });
+    else if (modo && modo.tipo !== "ponto" && pontos.length) onDesenho({ tipo: modo.tipo === "medir" ? "linha" : modo.tipo, pontos, medidas });
     else onDesenho(null);
-  }, [modo, forma, pontos, onDesenho]);
+  }, [modo, forma, pontos, medidas, onDesenho]);
   useEffect(() => () => onDesenho(null), [onDesenho]);
 
   /** O ponto da mira: o centro do mapa ou, com o ímã, o ponto ou a divisa que está perto dela. */
@@ -453,14 +455,6 @@ export default function EditorNoMapa({
     return lista;
   }, [janela, forma, modo, pontos, fechado]);
 
-  // os lados do desenho, cada um com a metragem no meio (o lado que fecha a área também)
-  const trechos = useMemo(() => {
-    if (janela || pontos.length < 2 || (!forma && (!modo || modo.tipo === "ponto"))) return [];
-    const lista = pontos.slice(1).map((b, i) => [pontos[i], b]);
-    if (fechado && pontos.length >= 3) lista.push([pontos[pontos.length - 1], pontos[0]]);
-    return lista;
-  }, [janela, pontos, forma, modo, fechado]);
-
   const nomes = { area: "área", linha: "linha", ponto: modo?.tipoPonto === "Cocho" ? "cocho ou depósito" : "ponto" };
   const titulo = forma
     ? forma.tipo === "area" ? "Editar forma" : "Editar traçado"
@@ -549,7 +543,7 @@ export default function EditorNoMapa({
         <span className="mk-mhdr__round-gap" aria-hidden />
       </div>
 
-      {!janela && <Elastico mapa={mapa} ancoras={ancoras} alvos={ima && comMira ? alvos : null} trechos={trechos} medirAoVivo={Boolean(comMira && ancoras.length)} />}
+      {!janela && <Elastico mapa={mapa} ancoras={ancoras} alvos={ima && comMira ? alvos : null} medirAoVivo={Boolean(comMira && ancoras.length)} />}
       {dica && !janela && <div className="mk-editor-mapa__dica" role="status"><span>{dica}</span></div>}
       {medida && !janela && (
         <div className="mk-editor-mapa__medida" data-testid="editor-medida">
@@ -759,18 +753,19 @@ function metros(m) {
 }
 
 /**
- * O que acompanha o mapa a cada quadro, sem refazer nada no mapa: a linha tracejada que liga os pontos de antes à mira
- * (o lado que está sendo desenhado) e o anel do ímã quando a mira gruda num ponto ou numa divisa.
- * Com `trechos`, a metragem de cada lado no meio dele; com `medirAoVivo`, a do lado que vai até a mira.
- * @param {{ mapa: any, ancoras: Array<{ lat: number, lng: number }>, alvos: any[] | null, trechos?: Array<Array<{ lat: number, lng: number }>>, medirAoVivo?: boolean }} p
+ * O que segue a MIRA a cada quadro, por cima do mapa: a linha tracejada que liga os pontos de antes à mira (o lado que
+ * está sendo desenhado), o anel do ímã quando a mira gruda num ponto ou numa divisa e, com `medirAoVivo`, a metragem
+ * desse lado, numa pílula logo abaixo da mira (lugar fixo da tela: não treme enquanto o mapa anda). A metragem dos
+ * lados já postos fica no próprio mapa (`marcadoresDasMedidas`), presa a ele.
+ * @param {{ mapa: any, ancoras: Array<{ lat: number, lng: number }>, alvos: any[] | null, medirAoVivo?: boolean }} p
  */
-function Elastico({ mapa, ancoras, alvos, trechos = [], medirAoVivo = false }) {
+function Elastico({ mapa, ancoras, alvos, medirAoVivo = false }) {
   const [camera, setCamera] = useState(/** @type {any} */ (null));
   useEffect(() => {
     if (!mapa?.aoMudarCamera) return undefined;
     return mapa.aoMudarCamera((/** @type {any} */ c) => setCamera(c));
   }, [mapa]);
-  if (!camera?.projetar || !(camera.largura > 0) || (!ancoras.length && !alvos && !trechos.length)) return null;
+  if (!camera?.projetar || !(camera.largura > 0) || (!ancoras.length && !alvos)) return null;
   const mira = { x: camera.largura / 2, y: camera.altura / 2 };
   const preso = alvos ? grudar(mira, alvos, camera.projetar) : null;
   const fim = preso || mira;
@@ -782,11 +777,6 @@ function Elastico({ mapa, ancoras, alvos, trechos = [], medirAoVivo = false }) {
         if (!a) return null;
         return <line key={i} x1={a.x} y1={a.y} x2={fim.x} y2={fim.y} stroke={COR_DESENHO} strokeWidth={v.linha} strokeDasharray="6 5" strokeLinecap="round" opacity={i === 0 ? 1 : 0.6} />;
       })}
-      {trechos.map(([a, b], i) => {
-        const pa = camera.projetar(a.lat, a.lng);
-        const pb = camera.projetar(b.lat, b.lng);
-        return pa && pb ? <Etiqueta key={`t${i}`} x={(pa.x + pb.x) / 2} y={(pa.y + pb.y) / 2} texto={metrosCurto(comprimentoMetros([a, b]))} /> : null;
-      })}
       {medirAoVivo && ancoras[0] && (() => {
         // o lado que está sendo desenhado: do último ponto até a mira, ao vivo
         const a = camera.projetar(ancoras[0].lat, ancoras[0].lng);
@@ -797,25 +787,24 @@ function Elastico({ mapa, ancoras, alvos, trechos = [], medirAoVivo = false }) {
           ? { lat: ancoras[0].lat + ((fim.y - a.y) * d) / (q.y - a.y), lng: ancoras[0].lng + ((fim.x - a.x) * d) / (q.x - a.x) }
           : null);
         if (!a || !c || !Number.isFinite(c.lat)) return null;
-        return <Etiqueta x={(a.x + fim.x) / 2} y={(a.y + fim.y) / 2} texto={metrosCurto(comprimentoMetros([ancoras[0], { lat: c.lat, lng: c.lng }]))} aoVivo />;
+        return <MedidaAoVivo x={mira.x} y={mira.y + DISTANCIA_DA_MEDIDA_A_MIRA_PX} texto={metrosDoLado(comprimentoMetros([ancoras[0], { lat: c.lat, lng: c.lng }]))} />;
       })()}
       {preso && <circle data-testid="editor-anel-do-ima" cx={preso.x} cy={preso.y} r={v.ima.anel} fill="none" stroke={COR_DESENHO} strokeWidth={v.ima.anelBorda} opacity={v.ima.anelOpacidade} />}
     </svg>
   );
 }
 
-/** @param {number} m metragem de um lado: sempre em metros (km com metros só no total) */
-function metrosCurto(m) {
-  return `${Math.round(m > 0 ? m : 0).toLocaleString("pt-BR")} m`;
-}
+/** A metragem ao vivo fica a esta distância abaixo do centro da mira (px): fora dos braços dela. */
+const DISTANCIA_DA_MEDIDA_A_MIRA_PX = 40;
 
-/** A metragem de um lado, numa pílula branca no meio dele. @param {{ x: number, y: number, texto: string, aoVivo?: boolean }} p */
-function Etiqueta({ x, y, texto, aoVivo = false }) {
-  const largura = texto.length * 7 + 12;
+/** A metragem do lado que está sendo desenhado, numa pílula laranja. @param {{ x: number, y: number, texto: string }} p */
+function MedidaAoVivo({ x, y, texto }) {
+  const m = MEDIDA_VISUAL;
+  const largura = texto.length * (m.letra * 0.6) + 2 * m.margem;
   return (
-    <g data-testid={aoVivo ? "editor-trecho-ao-vivo" : "editor-trecho"} transform={`translate(${x}, ${y})`}>
-      <rect x={-largura / 2} y={-10} width={largura} height={20} rx={10} fill={aoVivo ? COR_DESENHO : "#fff"} opacity={0.95} />
-      <text textAnchor="middle" dominantBaseline="central" fontSize="12" fontWeight="700" fill={aoVivo ? "#fff" : "#1e293b"}>{texto}</text>
+    <g data-testid="editor-trecho-ao-vivo" transform={`translate(${x}, ${y})`}>
+      <rect x={-largura / 2} y={-m.altura / 2} width={largura} height={m.altura} rx={m.altura / 2} fill={COR_DESENHO} opacity={0.95} />
+      <text textAnchor="middle" dominantBaseline="central" fontSize={m.letra} fontWeight="700" fill="#fff">{texto}</text>
     </g>
   );
 }
