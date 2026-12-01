@@ -2,7 +2,9 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { listEmpresas } from "@/services/empresaService";
-import { EVENTO_PERMISSOES_ATUALIZADAS, carregarPermissaoEfetiva, ehAdministrador, getCurrentUser, getCachedUser } from "@/services/sessionService";
+import { EVENTO_PERMISSOES_ATUALIZADAS, carregarPermissaoEfetiva, ehAdministrador, getCurrentUser, getCachedUser, usuarioEPermissaoGuardados } from "@/services/sessionService";
+import { isAppNativo } from "@/config/runtimeConfig";
+import { marcarTempoDeAbertura } from "@/lib/app/temposDeAbertura";
 import { useAuth } from "@/lib/AuthContext";
 import { useBootSplash } from "@/lib/bootSplashContext";
 import {
@@ -83,7 +85,7 @@ export default function Layout(props) {
 }
 
 function LayoutShell({ children, currentPageName }) {
-  const { clienteId } = useAuth();
+  const { clienteId, user: usuarioDaSessao } = useAuth();
   const { markLayoutBootReady } = useBootSplash();
   const location = useLocation();
   const navigate = useNavigate();
@@ -215,6 +217,19 @@ function LayoutShell({ children, currentPageName }) {
 
   useEffect(() => {
     const loadUser = async () => {
+      // D-PROD-401: no app, a tela abre já com o usuário e a permissão guardados no aparelho (os últimos que o
+      // servidor deu a ESTA conta, neste tenant) e a leitura do servidor, logo abaixo, atualiza por trás. Sem nada
+      // guardado para usar, espera o servidor, como antes.
+      if (isAppNativo()) {
+        const guardados = usuarioEPermissaoGuardados({ clienteId, login: usuarioDaSessao?.login });
+        if (guardados) {
+          setUser(guardados.usuario);
+          setUserPermissions(guardados.permissao);
+          setPermissoesCarregadas(true);
+          setAuthLoading(false);
+          marcarTempoDeAbertura('permissao-guardada');
+        }
+      }
       try {
         // O fallback offline (`offline_current_user`) vive no service desde a
         // P1.2; aqui o Layout só pede o usuário atual.
@@ -225,6 +240,7 @@ function LayoutShell({ children, currentPageName }) {
         // Permissão EFETIVA (papel real do servidor + linha da própria conta).
         // Falha de leitura nunca vira privilégio: sem dado = nada liberado.
         setUserPermissions(await carregarPermissaoEfetiva(currentUser));
+        marcarTempoDeAbertura('permissao');
       } catch (error) {
         console.error("Erro ao carregar usuário:", error);
         setUser(null);
