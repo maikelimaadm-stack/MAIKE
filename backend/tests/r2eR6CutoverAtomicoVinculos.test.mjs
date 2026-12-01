@@ -136,7 +136,7 @@ describe('R6-A — cutover atômico', () => {
     assert.equal((await autenticarNoApp(app, { login: acessoAntes.usuarios[0].login, senha: 'senha-de-teste-1' })).status ?? 200, 200);
 
     // Reexecução: no-op verificável — sem backup novo, sem apagar operações novas.
-    const m = await req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, lote_id: posA.id, quantidade_animais: 5, data_movimentacao: '2026-10-30' });
+    const m = await req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-30', lotes_selecionados: [posA.id], linhas: [{ categoria: BOI, quantidade: 5, causa_morte: 'Doença' }] });
     assert.equal(m.statusCode, 201, m.body);
     const antesNoop = await foto(c);
     const r2 = await cutover(c, { gravarBackup: () => { backups += 1; return true; } });
@@ -234,7 +234,7 @@ describe('R6-D — vínculos causais no cancelamento do ledger', () => {
     const a = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
     assert.equal(a.statusCode, 201, a.body);
     c.posA = await prisma().posicaoRebanho.findFirst({ where: { cliente_id: c.cliente.id, area_id: c.A.id } });
-    const t = await req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { operation_id: opId(), tipo: 'Transferência de Área', empresa_id: c.empresa.id, lote_id: c.posA.id, quantidade_animais: 100, area_destino_id: c.B.id, data_movimentacao: '2026-10-10' });
+    const t = await req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-10-10', itens: [{ posicao_id: c.posA.id, quantidade: 100 }] });
     assert.equal(t.statusCode, 201, t.body);
     c.transf = t.json().movimentacao;
     c.posB = await prisma().posicaoRebanho.findFirst({ where: { cliente_id: c.cliente.id, area_id: c.B.id } });

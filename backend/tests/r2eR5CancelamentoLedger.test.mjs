@@ -66,8 +66,9 @@ const posicao = async (c, area) =>
   (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens.find((x) => x.lote_entrada_id === c.lote.id && x.area_atual_id === area.id);
 const saldo = async (c, area) => (await posicao(c, area))?.quantidade_cabecas ?? 0;
 const morte = async (c, q, token = c.tok) => {
-  const r = await req('POST', '/movimentacoes-mapa/comandos/manejo-lote', token, {
-    operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, lote_id: c.posA.id, quantidade_animais: q, data_movimentacao: '2026-10-30',
+  const r = await req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', token, {
+    operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-30',
+    lotes_selecionados: [c.posA.id], linhas: [{ categoria: BOI, quantidade: q, causa_morte: 'Doença' }],
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json().movimentacao;

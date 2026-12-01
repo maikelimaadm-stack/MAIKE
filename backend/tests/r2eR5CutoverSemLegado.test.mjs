@@ -123,9 +123,8 @@ describe('R5 — sem legado: guarda única, empresa nova ativada, cutover admini
     const l2 = await entrada(c, { nome: 'LOTE 2', qtd: 10 });
     await entrada(c, { nome: 'VACAS', qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
     const corpos = [
-      ['/movimentacoes-mapa/comandos/manejo-lote', { operation_id: opId(), tipo: 'Transferência de Área', empresa_id: c.empresa.id, lote_id: l.id, quantidade_animais: 100, data_movimentacao: '2026-10-28', area_destino_id: c.B.id, categoria_animal: BOI }],
       ['/movimentacoes-mapa/comandos/baixa-rebanho', { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }],
-      ['/movimentacoes-mapa/comandos/manejo-lote', { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, lote_id: l.id, quantidade_animais: 1, data_movimentacao: '2026-10-29' }],
+      ['/movimentacoes-mapa/comandos/baixa-rebanho', { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', lotes_selecionados: [l.id], linhas: [{ categoria: BOI, quantidade: 1, causa_morte: 'Doença' }] }],
       ['/movimentacoes-mapa/comandos/baixa-rebanho', { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }],
       ['/movimentacoes-mapa/comandos/manejo-rebanho', { operation_id: opId(), tipo: 'Pesagem', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ lote_id: l.id, peso_medio_kg: 420 }] }],
       ['/movimentacoes-mapa/comandos/manejo-rebanho', { operation_id: opId(), tipo: 'Nascimento', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria_mae: VACA, sexo: 'Macho', quantidade: 1 }] }],
@@ -180,9 +179,9 @@ describe('R5 — sem legado: guarda única, empresa nova ativada, cutover admini
     const antes = await qtdLotes(n);
     const pA = await pos(n, daEntrada(l, n.A));
     await ok(req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: emp.id, area_destino_id: n.B.id, data_movimentacao: '2026-11-02', itens: [{ posicao_id: pA.id, quantidade: 200 }] }));
-    // O comando do mapa (manejo-lote) também: parcial para pasto VAZIO sem lote derivado.
+    // Parcial para pasto VAZIO também: sem lote derivado.
     const C = await area(3);
-    await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { operation_id: opId(), tipo: 'Transferência de Área', empresa_id: emp.id, lote_id: pA.id, quantidade_animais: 30, area_destino_id: C.id, data_movimentacao: '2026-11-02' }));
+    await ok(req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: emp.id, area_destino_id: C.id, data_movimentacao: '2026-11-02', itens: [{ posicao_id: pA.id, quantidade: 30 }] }));
     assert.equal((await posicoes(n)).filter((x) => x.area_atual_id === C.id).reduce((t, x) => t + x.quantidade_cabecas, 0), 30);
     await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Nascimento', empresa_id: emp.id, area_id: n.A.id, data_movimentacao: '2026-11-03', linhas: [{ categoria_mae: VACA, sexo: 'Macho', quantidade: 3 }] }));
     await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Mudança de Categoria', empresa_id: emp.id, area_id: n.A.id, data_movimentacao: '2026-11-04', linhas: [{ categoria_atual: BOI, categoria_nova: 'Touro + 36 meses', quantidade: 50 }] }));
