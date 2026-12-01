@@ -287,3 +287,13 @@ describe("histórico", () => {
     expect(cartoes[0].linhas.find((l) => l.rotulo === "Quantidade").valor).toBe("5");
   });
 });
+
+describe('Etapa 4 — o movimento Identificador pode ser excluído (achado da revisão)', () => {
+  it('entra na classificação dos movimentos cancelados pelo servidor', async () => {
+    const { TIPOS_COM_CANCELAMENTO, tipoTemExclusao } = await import('@/domain/lotes/situacaoMovimento');
+    expect(TIPOS_COM_CANCELAMENTO).toContain('Identificador');
+    if (typeof tipoTemExclusao === 'function') {
+      expect(tipoTemExclusao({ tipo: 'Identificador', situacao: 'ativo', efeito_servidor: { comando: 'rebanho_ledger', evento_id: 'ev-1' } })).toBe(true);
+    }
+  });
+});
