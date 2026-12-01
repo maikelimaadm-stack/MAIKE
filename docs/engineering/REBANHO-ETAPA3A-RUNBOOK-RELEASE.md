@@ -1,6 +1,6 @@
 # MAIKE — Rebanho por pasto × categoria, etapa 3A: runbook (migration EXPAND e ativação por fazenda) (D-PROD-400)
 
-> **Migration APLICADA EM PRODUÇÃO em 2026-12-01 (caminho B).** `SCHEMA_APPLIED_PROD: SIM`. Ativação da fazenda (empresa FAZENDA KAIMAN I; a empresa RANCHO, vazia, foi excluída a pedido do proprietário em 2026-12-01): **depois da etapa 4**.
+> **Migration APLICADA EM PRODUÇÃO em 2026-12-01 (caminho B).** `SCHEMA_APPLIED_PROD: SIM`. **FAZENDA KAIMAN I ATIVADA em 2026-12-01** (D-PROD-407); a trava foi desligada de novo. (A empresa RANCHO, vazia, foi excluída a pedido do proprietário em 2026-12-01.)
 >
 > Cada passo exige o GO escrito do proprietário e para no primeiro desvio com **`RELEASE_BLOCKED`**.
 
@@ -59,4 +59,5 @@ Decisão: [D-PROD-400](./DECISIONS.md) · Desenho: [`REBANHO-ETAPA3A-DESENHO.md`
 | Depois (§ Parte 1) | 2026-12-01 | agente | 88 concluídas, 0 abertas, checksum `2b5e34d8…65b0` igual ao pinado; as 3 tabelas vazias, RLS ligado sem FORCE, política `maike_backend_all` nas 3, 0 grants a `anon`/`authenticated`; as 6 colunas presentes e todas nulas; 149 partidas, 108 posições, 116 eventos, 84 lotes (iguais); 106 tabelas |
 | Simulação da fazenda | 2026-12-01 13:08 e 13:09 UTC | proprietário (botão, D-PROD-404) | duas simulações, 200; "parece tudo certo". Conferência do agente no banco, só leitura: nada gravado (0 migrações, 0 partidas com origem, modelo NULL); 4.329 cabeças, 72 grupos em 64 pastos, nenhum saldo negativo, cache igual à soma das partidas |
 | GO da ativação | 2026-12-01 | proprietário | "GO escrito para ativar a FAZENDA KAIMAN I", por escrito no chat |
-| Ativação | — | — | — |
+| Ativação | 2026-12-01 | proprietário (botão, D-PROD-406), trava ligada pelo agente | 201; migração `cmx4x9gfh00iyjx08j02aiiys`; conferência do agente no banco, só leitura: modelo `pasto_categoria`, 13 dias, 4.329 = 4.329, 0 diferenças, 0 avisos, 72 grupos em 64 pastos, 0 saldo negativo, 0 partida sem origem, 0 origem negativa |
+| Trava desligada | 2026-12-01 | agente | `REBANHO_MODELO_NOVO_ATIVACAO=off` e servidor republicado (D-PROD-407) |
