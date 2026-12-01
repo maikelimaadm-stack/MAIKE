@@ -84,7 +84,12 @@ Nada muda: os comandos do rebanho continuam só online (D-PROD-389). A fila anti
 - **Novo — `backend/tests/rebanhoCadanimaisContractMigration.test.mjs` (8):** banco próprio com as 88 migrations anteriores e um rebanho como o de produção (entradas sem linha — uma excluída, uma NASCIMENTO, uma com 0 cabeças —, uma entrada da etapa 2 com 2 linhas, a ativação, 3 posições antigas vazias com pesos inativos, 4 grupos com partidas com origem e o rastreio da 3A). RED: ativação fora do modelo, partida sem origem, origem de outra fazenda, posição antiga com peso ou partida ativa, soma das linhas diferente — a guarda recusa e nada muda. GREEN: backfill (ids, valores, a excluída, a NASCIMENTO, a de 0 cabeças sem linha), posições antigas e rastreio fora, retrato igual, nomes de índices e constraints, RLS, NOT NULL, FK (outra fazenda, RESTRICT), CHECK, DEFAULT e `migrate diff` vazio; a 2ª execução não muda nada.
 - **Novos no premerge:** B54a (classificada sozinha: CONTRACT, descritor e pinagem), B54b (10 adulterações recusadas), B54c (ordem de produção, barreira, release isolada). **No runner:** B33-1 a B33-4.
 - **Ajustados de propósito:** contagens de migrations (88 → 89), `NOMES.at(-n)`, as CONTRACT da B1 e da B8-0 (21 entradas), as listas de posteriores nos testes de migration antigos, o histórico simulado do runner, o preflight (colunas em `CADANIMAIS`), os SQL do editor (103 tabelas), e os testes que criavam entrada com `quantidade_entrada` ou liam `lote_entrada_id`/rastreio; `entradaAnimaisLinhas` EA-4 (o formato antigo agora grava a linha).
-- **Resultados locais (PostgreSQL 16):** RESULTADOS_LOCAIS
+- **Resultados locais (PostgreSQL 16, cada arquivo sozinho):**
+  - backend: os 207 arquivos de `backend/tests` — cerca de 2.490 testes; na primeira rodada 16 arquivos falharam (fixtures com `quantidade_entrada`, empresa falsa `emp-1`, partida sem origem, o nome físico da tabela, a sincronização do aparelho sem as linhas — este último um defeito real, corrigido em `loteService.mudancas`); corrigidos, os 16 passaram de novo, **0 falhas**;
+  - `rebanhoCadanimaisContractMigration` — 8 testes, 0 falhas;
+  - app: `tests/smoke` inteiro — **418 arquivos, 4.890 testes, 0 falhas**;
+  - `test:gates` — **1.147 testes, 0 falhas** (premerge-migrate 245, runner 121 com o B33);
+  - os 31 `gate:*` do `verify:all`, `typecheck:backend`, `lint` (0 erros; 2 avisos que já existiam) e `build` — todos passaram.
 - **`verify:all`:** completo pelo CI da PR.
 
 ## Pendências

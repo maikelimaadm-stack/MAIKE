@@ -33,6 +33,7 @@ import {
   motivoBloqueioExclusaoLote,
   buscarLotePorIdEmQualquerTenant,
   MOTIVO_ORIGEM_NASCIMENTO,
+  SELECAO,
 } from './loteRepository.js';
 
 export const ENTIDADE_SEQUENCIA = 'Lote';
@@ -317,6 +318,8 @@ export const mudancas = async (contexto, query) => {
     query,
     modelo: 'entradaAnimais',
     entidadeAuditoria: 'Lote',
+    // Etapa 3B-2 (D-PROD-411): o que entrou vem das linhas — a leitura da sincronização as traz junto.
+    selecao: SELECAO,
     publico: comoLotePublico,
     // Etapa 3A: a origem NASCIMENTO fica por trás (não é entrada digitada): o aparelho a recebe como excluída.
     excluido: (r) => Boolean(/** @type {any} */ (r).excluido_em) || /** @type {any} */ (r).motivo_entrada === MOTIVO_ORIGEM_NASCIMENTO,

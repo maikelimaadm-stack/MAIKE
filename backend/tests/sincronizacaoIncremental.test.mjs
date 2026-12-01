@@ -91,8 +91,8 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
     const c = await conta();
     const velho = await criarLote(c, 'VELHO');
     const mexido = await criarLote(c, 'MEXIDO');
-    await envelhecer('Lote', velho.id);
-    await envelhecer('Lote', mexido.id);
+    await envelhecer('CADANIMAIS', velho.id);
+    await envelhecer('CADANIMAIS', mexido.id);
     const desde = new Date().toISOString();
     const r1 = (await req('GET', `/lotes/mudancas?desde=${encodeURIComponent(desde)}`, c.token)).json();
     assert.deepEqual(r1.itens, []);
@@ -108,7 +108,7 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
   test('MU-03 lote excluído logicamente e ponto apagado de vez saem em `excluidos`', async () => {
     const c = await conta();
     const lote = await criarLote(c, 'SAI');
-    await envelhecer('Lote', lote.id);
+    await envelhecer('CADANIMAIS', lote.id);
     const idPonto = randomUUID();
     assert.equal((await req('POST', '/pontos-suplementacao', c.token, { id: idPonto, empresa_id: c.empresa.id, nome_ponto: 'C', categoria_ponto: 'COCHO' })).statusCode, 201);
     await envelhecer('PontoSuplementacao', idPonto);
@@ -145,7 +145,7 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
     const a = await conta();
     const b = await conta();
     const loteA = await criarLote(a, 'DE A');
-    await envelhecer('Lote', loteA.id);
+    await envelhecer('CADANIMAIS', loteA.id);
     const desde = new Date().toISOString();
     await req('PATCH', `/lotes/${loteA.id}`, a.token, { nome: 'DE A 2' });
     await prisma().entradaAnimais.update({ where: { id: loteA.id }, data: { excluido_em: new Date() } });
@@ -224,7 +224,7 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
       return linhas.map((l) => l['QUERY PLAN']).join('\n');
     };
     for (const [tabela, indice] of [
-      ['Lote', 'Lote_cliente_id_updatedAt_id_idx'],
+      ['CADANIMAIS', 'CADANIMAIS_cliente_id_updatedAt_id_idx'],
       ['PontoSuplementacao', 'PontoSuplementacao_cliente_id_updatedAt_id_idx'],
       ['LEITURACOCHO', 'LEITURACOCHO_cliente_id_updatedAt_id_idx'],
       ['SuplementacaoEvento', 'SuplementacaoEvento_cliente_id_updatedAt_id_idx'],

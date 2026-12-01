@@ -9,7 +9,8 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { comEntradaDasLinhas } from './entradaDasLinhas.js';
 
-const SELECAO = Object.freeze({
+/** A leitura da entrada (com as linhas): também é a da sincronização incremental do aparelho (`GET /lotes/mudancas`). */
+export const SELECAO = Object.freeze({
   id: true,
   cliente_id: true,
   empresa_id: true,

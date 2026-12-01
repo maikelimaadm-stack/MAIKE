@@ -190,8 +190,8 @@ describe('R4 C — contrato das três responsabilidades (empresa no ledger)', ()
     await ok(rebanho(c, 'Nascimento', [{ categoria_mae: VACA, sexo: 'Fêmea', quantidade: 4 }], { data_movimentacao: '2026-11-05' }));
     // Lote: só as entradas, intactas
     assert.equal(await qtdLotes(c), entradas, 'nenhum Lote criado por manejo');
-    const cad = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } } });
-    assert.deepEqual([cad.quantidade_cabecas, cad.quantidade_entrada, cad.area_atual_id, cad.status, Number(cad.peso_medio_kg)], [500, 500, c.A.id, 'Ativo', 400]);
+    const cad = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } }, include: { linhas: true } });
+    assert.deepEqual([cad.quantidade_cabecas, cad.linhas.reduce((t, x) => t + x.cabecas, 0), cad.area_atual_id, cad.status, Number(cad.peso_medio_kg)], [500, 500, c.A.id, 'Ativo', 400]);
     void v;
     // MovimentacaoMapa: um registro certificado por manejo, 1:1 com o evento interno
     const movs = await prisma().movimentacaoMapa.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { createdAt: 'asc' } });

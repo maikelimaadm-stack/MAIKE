@@ -285,8 +285,8 @@ describe('R6-D — vínculos causais no cancelamento do ledger', () => {
     assert.deepEqual(await saldos(c), antes);
     assert.equal((await cancelar(c, p.json().movimentacao.id)).statusCode, 200);
     assert.equal((await cancelar(c, c.transf.id)).statusCode, 200);
-    const l = await prisma().entradaAnimais.findUnique({ where: { id: c.lote.id } });
-    assert.deepEqual([l.quantidade_cabecas, l.quantidade_entrada, l.area_atual_id], [500, 500, c.A.id], 'manejo nunca altera o cadastro de entrada');
+    const l = await prisma().entradaAnimais.findUnique({ where: { id: c.lote.id }, include: { linhas: true } });
+    assert.deepEqual([l.quantidade_cabecas, l.linhas.reduce((t, x) => t + x.cabecas, 0), l.area_atual_id], [500, 500, c.A.id], 'manejo nunca altera o cadastro de entrada');
   });
 });
 
@@ -300,7 +300,7 @@ describe('R7-A — inventário antes do schema R2E (somente leitura, fail-closed
     const p = prisma();
     await p.$executeRawUnsafe(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
     await p.$executeRawUnsafe(`CREATE SCHEMA ${SCHEMA}`);
-    for (const t of ['Empresa', 'Lote', 'MovimentacaoMapa', 'LancamentoTarefa']) await p.$executeRawUnsafe(`CREATE TABLE ${SCHEMA}."${t}" (LIKE public."${t}" INCLUDING ALL)`);
+    for (const t of ['Empresa', 'CADANIMAIS', 'MovimentacaoMapa', 'LancamentoTarefa']) await p.$executeRawUnsafe(`CREATE TABLE ${SCHEMA}."${t}" (LIKE public."${t}" INCLUDING ALL)`);
     await p.$executeRawUnsafe(`ALTER TABLE ${SCHEMA}."LancamentoTarefa" DROP COLUMN "posicao_id"`);
     await p.$executeRawUnsafe(`INSERT INTO ${SCHEMA}."Empresa" (id, cliente_id, numero_empresa, apelido, nome, "updatedAt") VALUES ('emp-r7', 'cli-r7', 1, 'F', 'Fazenda R7', now())`);
     const url = comSchema(process.env.DATABASE_URL, SCHEMA);
