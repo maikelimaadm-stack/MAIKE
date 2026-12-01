@@ -29,7 +29,7 @@ test('RED: morte #B sem efeito não pode ser cancelada com a auditoria da #A', a
   await app.inject({ method: 'PATCH', url: `/lotes/${lote.id}`, headers: h, payload: { quantidade_cabecas: 450, estado_esperado: { quantidade_cabecas: 500 } } });
   const b = await mov(); // #B — sem PATCH
   const r = await app.inject({ method: 'POST', url: `/movimentacoes-mapa/${b.id}/cancelamento`, headers: h, payload: { operation_id: `op-${randomUUID()}`, motivo: 'teste red' } });
-  const depois = await p.lote.findUnique({ where: { id: lote.id } });
+  const depois = await p.entradaAnimais.findUnique({ where: { id: lote.id } });
   assert.equal(r.statusCode, 409, `cancelamento de #B deveria ser recusado; veio ${r.statusCode} e saldo ${depois.quantidade_cabecas}`);
   assert.equal(depois.quantidade_cabecas, 450);
 });

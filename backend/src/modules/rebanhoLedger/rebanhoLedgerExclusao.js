@@ -46,19 +46,14 @@ const referenciasDocumentais = async (tx, clienteId, empresaId, movimentacaoId) 
 /**
  * Posição sem nenhum uso restante (depois de apagado o fato): sem partidas nem
  * pesos de qualquer evento, sem tarefa, e nenhum outro registro do tenant a
- * cita por id (linhagem de outra posição, outro movimento, outro evento,
- * documentos dos módulos vinculados). Na dúvida, fica.
- * Etapa 3A (D-PROD-400): o rastreio da migração do modelo (`RebanhoPosicaoMigrada`, como posição antiga ou nova, e
- * `RebanhoMigracaoItem`) também é uso — a volta precisa da posição.
+ * cita por id (outro movimento, outro evento, documentos dos módulos vinculados). Na dúvida, fica. Etapa 3B-2: a
+ * `linhagem` das posições e o rastreio da migração da etapa 3A saíram do banco.
  */
 const posicaoSemUso = async (tx, clienteId, empresaId, posicaoId) => {
   const [r] = /** @type {Array<{usos: bigint|number}>} */ (await tx.$queryRaw`
     SELECT (SELECT count(*) FROM "PartidaRebanho" WHERE cliente_id = ${clienteId} AND posicao_id = ${posicaoId})
          + (SELECT count(*) FROM "PesoRebanho" WHERE cliente_id = ${clienteId} AND posicao_id = ${posicaoId})
          + (SELECT count(*) FROM "LancamentoTarefa" WHERE cliente_id = ${clienteId} AND posicao_id = ${posicaoId})
-         + (SELECT count(*) FROM "RebanhoPosicaoMigrada" WHERE cliente_id = ${clienteId} AND (posicao_antiga_id = ${posicaoId} OR posicao_nova_id = ${posicaoId}))
-         + (SELECT count(*) FROM "RebanhoMigracaoItem" WHERE cliente_id = ${clienteId} AND (posicao_antiga_id = ${posicaoId} OR registro_id = ${posicaoId} OR registro_original_id = ${posicaoId}))
-         + (SELECT count(*) FROM "PosicaoRebanho" WHERE cliente_id = ${clienteId} AND id <> ${posicaoId} AND strpos(linhagem::text, ${posicaoId}) > 0)
          + (SELECT count(*) FROM "MovimentacaoMapa" WHERE cliente_id = ${clienteId} AND strpos(dados::text, ${posicaoId}) > 0)
          + (SELECT count(*) FROM "EventoRebanho" WHERE cliente_id = ${clienteId} AND strpos(dados::text, ${posicaoId}) > 0)
          + (SELECT count(*) FROM "PosicaoRebanho" WHERE cliente_id = ${clienteId} AND id = ${posicaoId} AND quantidade_cabecas <> 0) AS usos`);

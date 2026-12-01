@@ -41,9 +41,10 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['CADCATEGORIA', 'curva_ganho_id'],
   // D-PROD-198: a categoria lê e grava o peso objetivo; a lista de posições projeta o peso com ele.
   ['CADCATEGORIA', 'peso_objetivo_kg'],
-  // MAIKE-LOTES-R1: a listagem de lotes filtra `excluido_em IS NULL`.
-  ['Lote', 'excluido_em'],
-  ['Lote', 'excluido_por_usuario_id'],
+  // MAIKE-LOTES-R1: a listagem de lotes filtra `excluido_em IS NULL`. Etapa 3B-2 do rebanho: a tabela física é
+  // CADANIMAIS (model EntradaAnimais, @@map); o runtime desta PR não lê mais "Lote".
+  ['CADANIMAIS', 'excluido_em'],
+  ['CADANIMAIS', 'excluido_por_usuario_id'],
   // MAIKE-SAAS-ADMIN-S04-P1: login e guarda leem as épocas de sessão.
   ['Cliente', 'sessao_epoca'],
   ['Usuario', 'sessao_epoca'],
@@ -152,14 +153,14 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // leitura do Lote traz as 8 colunas da compra; sem a migration `20261201100000_entrada_animais_linhas`, a entrada de
   // animais e as telas que leem o lote respondem 500.
   ['CADANIMAISLINHA', 'cabecas'],
-  ['Lote', 'peso_origem_total_kg'],
-  ['Lote', 'peso_chegada_total_kg'],
-  ['Lote', 'preco_forma'],
-  ['Lote', 'preco_valor'],
-  ['Lote', 'valor_comissao'],
-  ['Lote', 'valor_outras_despesas'],
-  ['Lote', 'divisor_arroba'],
-  ['Lote', 'operacao_financeira_id'],
+  ['CADANIMAIS', 'peso_origem_total_kg'],
+  ['CADANIMAIS', 'peso_chegada_total_kg'],
+  ['CADANIMAIS', 'preco_forma'],
+  ['CADANIMAIS', 'preco_valor'],
+  ['CADANIMAIS', 'valor_comissao'],
+  ['CADANIMAIS', 'valor_outras_despesas'],
+  ['CADANIMAIS', 'divisor_arroba'],
+  ['CADANIMAIS', 'operacao_financeira_id'],
   // D-PROD-400 (MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3A): toda leitura de partida, posição, ativação e entrada pelo
   // Prisma traz as colunas novas, e a simulação, a ativação e a volta do modelo novo gravam nas 3 tabelas novas; sem a
   // migration `20261202100000_rebanho_modelo_pasto_categoria`, o rebanho inteiro responde 500.
@@ -168,10 +169,10 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['RebanhoLedgerAtivacao', 'modelo_ativado_em'],
   ['RebanhoLedgerAtivacao', 'modelo_ativado_por_usuario_id'],
   ['PosicaoRebanho', 'identificador_desde'],
-  ['Lote', 'nascimento_evento_id'],
-  ['RebanhoMigracaoModelo', 'assinatura'],
-  ['RebanhoPosicaoMigrada', 'origem_antiga'],
-  ['RebanhoMigracaoItem', 'registro_id'],
+  ['CADANIMAIS', 'nascimento_evento_id'],
+  // D-PROD-411 (etapa 3B-2): "Lote" passa a CADANIMAIS (as colunas acima já usam o nome novo) e o rastreio da migração
+  // da etapa 3A sai; sem a migration CONTRACT `20261203100000_rebanho_cadanimais_contract`, toda leitura da entrada de
+  // animais responde 500 (o Prisma lê CADANIMAIS).
 ]);
 
 /**

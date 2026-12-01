@@ -4,12 +4,12 @@
  *
  * Absoluto, estático (sem banco). Falha se:
  *  P107-LEDGER-SEM-LOTE    o módulo do ledger cria/altera/apaga `Lote`
- *                          (`inserirLote`, `tx.lote.create/update/upsert/delete*`)
+ *                          (`inserirLote`, `tx.entradaAnimais.create/update/upsert/delete*`)
  *                          — movimento nunca fabrica cadastro. EXCEÇÃO FECHADA
  *                          (D-PROD-400, origem NASCIMENTO do modelo pasto ×
  *                          categoria, D-PROD-389): só
  *                          `rebanhoLedgerOrigemNascimento.js` pode chamar
- *                          `tx.lote.create(` — e só criando a origem com
+ *                          `tx.entradaAnimais.create(` — e só criando a origem com
  *                          `motivo_entrada: 'NASCIMENTO'` e `nascimento_evento_id`;
  *                          nenhuma outra escrita em `Lote`, nem nele;
  *  P107-LEDGER-PROJECAO    a projeção de posição é escrita fora do motor
@@ -22,7 +22,7 @@
  *                          cutover recebe 409 REBANHO_CUTOVER_PENDENTE);
  *  P174-MAPA-SEM-LOTE      um arquivo de `movimentacoesMapa/` (os comandos do
  *                          mapa e o cancelamento entre eles) escreve em `Lote`
- *                          (`inserirLote`, `atualizarLote*`, `tx.lote.create/
+ *                          (`inserirLote`, `atualizarLote*`, `tx.entradaAnimais.create/
  *                          update/upsert/delete*`, `lote.updateMany`, SQL
  *                          INSERT/UPDATE/DELETE em "Lote") — Lote é só o
  *                          cadastro de entrada e nunca recebe efeito de manejo;
@@ -70,6 +70,7 @@ const arquivosJs = (dir) => {
 const ledger = arquivosJs(LEDGER_DIR);
 if (!ledger.length) falha('P107-LEDGER-SEM-LOTE', `módulo ausente: ${LEDGER_DIR}`);
 /**
+ * D-PROD-411: o model Lote passou a EntradaAnimais (tabela CADANIMAIS); as regras valem para os dois nomes.
  * D-PROD-400 (D-PROD-389): a origem NASCIMENTO do modelo pasto × categoria é uma linha em `Lote` (escondida da lista
  * de entradas) criada pelo manejo de nascimento. Único arquivo do motor autorizado, e só a `create` dela.
  */
@@ -78,14 +79,14 @@ for (const rel of ledger) {
   const src = semComentarios(ler(rel));
   if (/\binserirLote\b/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} usa inserirLote`);
   if (rel === ORIGEM_NASCIMENTO) {
-    if (/\.lote\.(createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote além de criar a origem NASCIMENTO`);
-    if (/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"Lote"/i.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote por SQL`);
-    const criacoes = [...src.matchAll(/\.lote\.create\s*\(/g)].length;
+    if (/\.(lote|entradaAnimais)\.(createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote além de criar a origem NASCIMENTO`);
+    if (/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"(Lote|CADANIMAIS)"/i.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote por SQL`);
+    const criacoes = [...src.matchAll(/\.(lote|entradaAnimais)\.create\s*\(/g)].length;
     if (criacoes > 1) falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote em mais de um ponto (só a origem NASCIMENTO)`);
     if (criacoes && (!/motivo_entrada:\s*'NASCIMENTO'/.test(src) || !/\bnascimento_evento_id\b/.test(src))) {
       falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote sem motivo_entrada: 'NASCIMENTO' e nascimento_evento_id`);
     }
-  } else if (/\.lote\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote`);
+  } else if (/\.(lote|entradaAnimais)\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote`);
   if (/posicaoRebanho\.(update|updateMany)\s*\([^)]*quantidade_cabecas/s.test(src)) falha('P107-LEDGER-PROJECAO', `${rel} escreve quantidade_cabecas fora da reprojeção`);
 }
 for (const rel of arquivosJs('backend/src').filter((r) => !r.startsWith(LEDGER_DIR))) {
@@ -116,8 +117,8 @@ for (const rel of COMANDOS) {
 const ESCRITA_LOTE = [
   [/\binserirLote\b/, 'inserirLote'],
   [/\batualizarLote\w*/, 'atualizarLote*'],
-  [/\blote\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/, 'lote.create/update/upsert/delete*'],
-  [/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"Lote"/i, 'SQL de escrita em "Lote"'],
+  [/\b(lote|entradaAnimais)\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/, 'lote/entradaAnimais.create/update/upsert/delete*'],
+  [/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"(Lote|CADANIMAIS)"/i, 'SQL de escrita em "Lote"'],
 ];
 const mapa = arquivosJs(MAPA_DIR);
 for (const rel of [...COMANDOS, CANCELAMENTO]) if (!mapa.includes(rel)) falha('P174-MAPA-SEM-LOTE', `arquivo esperado ausente: ${rel}`);

@@ -77,7 +77,7 @@ const setor = (c, empresa, nome) =>
 const area = (c, s, extra = {}) =>
   prisma().areaPastagem.create({ data: { cliente_id: c, empresa_id: s.empresa_id, setor_id: s.id, setor_nome: s.nome, numero_area: n(), nome: `AREA ${n()}`, tamanho_hectares: 10, ...extra } });
 const lote = (c, empresa, nome, extra = {}) =>
-  prisma().lote.create({ data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), nome, quantidade_cabecas: 10, quantidade_entrada: 10, motivo_entrada: 'Compra', ...extra } });
+  prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), nome, quantidade_cabecas: 10, motivo_entrada: 'Compra', ...extra } });
 const cocho = (c, empresa, extra = {}) =>
   prisma().pontoSuplementacao.create({ data: { cliente_id: c, empresa_id: empresa, numero_ponto: n(), nome_ponto: `COCHO ${n()}`, ...extra } });
 const grupo = (c, nome) => prisma().grupoAtividade.create({ data: { cliente_id: c, nome_grupo: nome } });
@@ -95,7 +95,7 @@ const movEstoque = (c, p, extra = {}) =>
 const ler = {
   setor: (id) => prisma().setor.findUnique({ where: { id } }),
   area: (id) => prisma().areaPastagem.findUnique({ where: { id } }),
-  lote: (id) => prisma().lote.findUnique({ where: { id } }),
+  lote: (id) => prisma().entradaAnimais.findUnique({ where: { id } }),
   cocho: (id) => prisma().pontoSuplementacao.findUnique({ where: { id } }),
   tipo: (id) => prisma().tipoTarefa.findUnique({ where: { id } }),
   tarefa: (id) => prisma().lancamentoTarefa.findUnique({ where: { id } }),
@@ -323,7 +323,7 @@ describe('Controle positivo, idempotência e auditoria', () => {
     const r = await sincronizar(A.token, 'Setor', { id: S.id });
     assert.equal(r.statusCode, 200, r.body);
     assert.equal(r.json().total_updated, 5, r.body);
-    assert.deepEqual(r.json().por_tabela, { AreaPastagem: 1, PontoSuplementacao: 1, Lote: 1, MovimentacaoMapa: 1, MovimentacaoPecuaria: 1 });
+    assert.deepEqual(r.json().por_tabela, { AreaPastagem: 1, PontoSuplementacao: 1, CADANIMAIS: 1, MovimentacaoMapa: 1, MovimentacaoPecuaria: 1 });
     const areaDepois = await ler.area(ar.id);
     assert.equal(areaDepois.setor_nome, 'NORTE');
     // `updated_date` acompanha a escrita (clientes ordenam/sincronizam por ele), em UTC.
@@ -341,7 +341,7 @@ describe('Controle positivo, idempotência e auditoria', () => {
     assert.equal(eventos[0].entidade, 'Setor');
     assert.equal(eventos[0].entidade_id, S.id);
     assert.equal(eventos[0].usuario_id, A.usuario.id, 'ator do auth_context');
-    assert.deepEqual(eventos[0].dados_novos.por_tabela, { AreaPastagem: 1, PontoSuplementacao: 1, Lote: 1, MovimentacaoMapa: 1, MovimentacaoPecuaria: 1 });
+    assert.deepEqual(eventos[0].dados_novos.por_tabela, { AreaPastagem: 1, PontoSuplementacao: 1, CADANIMAIS: 1, MovimentacaoMapa: 1, MovimentacaoPecuaria: 1 });
     assert.deepEqual(eventos[0].dados_novos.ids.MovimentacaoMapa, [mm.id]);
 
     const antes = await Promise.all([ler.area(ar.id), ler.lote(l.id), ler.cocho(p.id)]);

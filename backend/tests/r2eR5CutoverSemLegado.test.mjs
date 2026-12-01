@@ -72,7 +72,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
   return v;
 };
-const loteFixo = async (c) => (await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
+const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
 const contagem = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
@@ -103,7 +103,7 @@ const exigirNadaGravado = async (c, acao, status, codigo) => {
 const VACA = 'Vaca + 36 meses';
 const CUTOVER = 'REBANHO_CUTOVER_PENDENTE';
 /** Entradas no cadastro (a origem NASCIMENTO do modelo pasto × categoria, D-PROD-400, não é entrada). */
-const qtdLotes = (c) => prisma().lote.count({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } } });
+const qtdLotes = (c) => prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } } });
 const adminDe = async (c) => (await prisma().usuario.findFirst({ where: { cliente_id: c.cliente.id, papel_tenant: 'administrador' } })).id;
 const acessos = async (c) => ({
   usuarios: await prisma().usuario.findMany({ where: { cliente_id: c.cliente.id }, select: { id: true, login: true, senha_hash: true, papel_tenant: true, ativo: true }, orderBy: { id: 'asc' } }),
@@ -113,7 +113,7 @@ const acessos = async (c) => ({
 });
 /** Movimento legado pré-existente (base antiga), escrito direto no banco. */
 const legadoTransferido = async (c, l, qtd) => {
-  await prisma().lote.update({ where: { id: l.id }, data: { quantidade_cabecas: l.quantidade_cabecas - qtd } });
+  await prisma().entradaAnimais.update({ where: { id: l.id }, data: { quantidade_cabecas: l.quantidade_cabecas - qtd } });
   return prisma().movimentacaoMapa.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { tipo: 'Transferência de Área', lote_id: l.id, quantidade_animais: qtd, data_movimentacao: '2026-10-28' } } });
 };
 
@@ -133,7 +133,7 @@ describe('R5 — sem legado: guarda única, empresa nova ativada, cutover admini
     for (const [url, body] of corpos) await exigirNadaGravado(c, () => req('POST', url, c.tok, body), 409, CUTOVER);
     // A recusa não reserva a chave: o mesmo pedido continua recusado (nunca vira replay).
     await exigirNadaGravado(c, () => req('POST', corpos[0][0], c.tok, corpos[0][1]), 409, CUTOVER);
-    const cad = await prisma().lote.findUnique({ where: { id: l.id } });
+    const cad = await prisma().entradaAnimais.findUnique({ where: { id: l.id } });
     assert.deepEqual([cad.quantidade_cabecas, cad.area_atual_id], [100, c.A.id]);
   });
 
@@ -151,7 +151,7 @@ describe('R5 — sem legado: guarda única, empresa nova ativada, cutover admini
     }
     // Inexistente continua 404 (nunca vaza como cutover).
     assert.equal((await req('POST', '/movimentacoes-mapa/nao-existe/cancelamento', c.tok, { operation_id: opId(), motivo: 'engano no registro' })).statusCode, 404);
-    const cad = await prisma().lote.findUnique({ where: { id: l.id } });
+    const cad = await prisma().entradaAnimais.findUnique({ where: { id: l.id } });
     assert.equal(cad.quantidade_cabecas, 365, 'Lote só com o que a base legada já tinha');
   });
 
@@ -186,7 +186,7 @@ describe('R5 — sem legado: guarda única, empresa nova ativada, cutover admini
     await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Nascimento', empresa_id: emp.id, area_id: n.A.id, data_movimentacao: '2026-11-03', linhas: [{ categoria_mae: VACA, sexo: 'Macho', quantidade: 3 }] }));
     await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Mudança de Categoria', empresa_id: emp.id, area_id: n.A.id, data_movimentacao: '2026-11-04', linhas: [{ categoria_atual: BOI, categoria_nova: 'Touro + 36 meses', quantidade: 50 }] }));
     assert.equal(await qtdLotes(n), antes, 'nenhum Lote criado por manejo');
-    const cad = await prisma().lote.findUnique({ where: { id: l.id } });
+    const cad = await prisma().entradaAnimais.findUnique({ where: { id: l.id } });
     assert.deepEqual([cad.quantidade_cabecas, cad.area_atual_id], [500, n.A.id]);
   });
 
@@ -212,7 +212,7 @@ describe('R5 — sem legado: guarda única, empresa nova ativada, cutover admini
     const lv = await entrada(viz, { qtd: 10 });
     await legadoTransferido(viz, lv, 1);
     const acessoAntes = await acessos(c);
-    const vizAntes = [await prisma().movimentacaoMapa.count({ where: { cliente_id: viz.cliente.id } }), await prisma().lote.findUnique({ where: { id: lv.id } })];
+    const vizAntes = [await prisma().movimentacaoMapa.count({ where: { cliente_id: viz.cliente.id } }), await prisma().entradaAnimais.findUnique({ where: { id: lv.id } })];
     const antes = await contagem(c);
     await assert.rejects(executarCutover(prisma(), { clienteId: c.cliente.id, empresaId: c.empresa.id, estrategia: 'entradas', usuarioId: await adminDe(c), confirmarEmpresaNome: 'Fazenda', ativarEmpresaNaTransacao }), (e) => e.codigo === 'REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO');
     assert.deepEqual(await contagem(c), antes, 'recusa não muda nada');
@@ -224,7 +224,7 @@ describe('R5 — sem legado: guarda única, empresa nova ativada, cutover admini
     assert.equal((await pos(c, daEntrada(l, c.A))).quantidade_cabecas, 100);
     assert.deepEqual(await acessos(c), acessoAntes, 'acesso, empresas e áreas preservados');
     assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id, empresa_id: outra.id } }), 1, 'outra empresa intacta');
-    assert.deepEqual([await prisma().movimentacaoMapa.count({ where: { cliente_id: viz.cliente.id } }), await prisma().lote.findUnique({ where: { id: lv.id } })], vizAntes, 'outro tenant intacto');
+    assert.deepEqual([await prisma().movimentacaoMapa.count({ where: { cliente_id: viz.cliente.id } }), await prisma().entradaAnimais.findUnique({ where: { id: lv.id } })], vizAntes, 'outro tenant intacto');
     // Login continua funcionando depois do cutover
     assert.ok((await autenticarNoApp(app, c.credenciais ?? { login: acessoAntes.usuarios[0].login, senha: 'senha-de-teste-1' })).corpo.token);
     await verificar(c);

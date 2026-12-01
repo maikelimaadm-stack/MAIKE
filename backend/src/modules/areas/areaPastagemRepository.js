@@ -192,7 +192,7 @@ export const gadoPorArea = async (clienteId, { areaIds = null, tx } = {}) => {
          AND p.empresa_id IN (SELECT empresa_id FROM ledger)
       UNION ALL
       SELECT l.area_atual_id AS area_id, l.quantidade_cabecas AS cab, COALESCE(l.peso_medio_kg, 0) AS peso
-        FROM "Lote" l
+        FROM "CADANIMAIS" l
         JOIN "AreaPastagem" a ON a.cliente_id = l.cliente_id AND a.id = l.area_atual_id AND a.empresa_id = l.empresa_id
        WHERE l.cliente_id = ${clienteId} ${soAreas}
          AND l.status = 'Ativo' AND l.excluido_em IS NULL

@@ -52,7 +52,7 @@ export const exigirFatoGenericoForaDoLedger = async (tx, clienteId, documentos, 
   const idsInformativos = informativos.map((d) => d.dados.lote_id.trim());
   // …e só cita um cadastro EXISTENTE do mesmo tenant e da mesma empresa do documento.
   const cadastros = idsInformativos.length
-    ? new Map((await tx.lote.findMany({ where: { cliente_id: clienteId, id: { in: idsInformativos } }, select: { id: true, empresa_id: true } })).map((l) => [l.id, l.empresa_id]))
+    ? new Map((await tx.entradaAnimais.findMany({ where: { cliente_id: clienteId, id: { in: idsInformativos } }, select: { id: true, empresa_id: true } })).map((l) => [l.id, l.empresa_id]))
     : new Map();
   const renomeacaoValida = (d) => cadastros.get(d.dados.lote_id.trim()) === d.empresa_id;
   const materiais = documentos.filter((d) => !ehInformativo(entidade, d?.dados) || !renomeacaoValida(d));
@@ -61,7 +61,7 @@ export const exigirFatoGenericoForaDoLedger = async (tx, clienteId, documentos, 
   const ids = [...new Set(materiais.flatMap((d) => idsCitados(d?.dados)))];
   if (ids.length) {
     const [lotes, posicoes] = await Promise.all([
-      tx.lote.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { empresa_id: true } }),
+      tx.entradaAnimais.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { empresa_id: true } }),
       tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { empresa_id: true } }),
     ]);
     for (const x of [...lotes, ...posicoes]) empresas.add(x.empresa_id);

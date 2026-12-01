@@ -56,8 +56,8 @@ const area = (c, s, extra = {}) =>
     data: { cliente_id: c, empresa_id: s.empresa_id, setor_id: s.id, setor_nome: s.nome, numero_area: n(), nome: `AREA ${n()}`, tamanho_hectares: 10, ...extra },
   });
 const lote = (c, empresa, extra = {}) =>
-  prisma().lote.create({
-    data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), nome: `L${n()}`, quantidade_cabecas: 10, quantidade_entrada: 10, motivo_entrada: 'Compra', ...extra },
+  prisma().entradaAnimais.create({
+    data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), nome: `L${n()}`, quantidade_cabecas: 10, motivo_entrada: 'Compra', ...extra },
   });
 const cocho = (c, empresa, extra = {}) =>
   prisma().pontoSuplementacao.create({ data: { cliente_id: c, empresa_id: empresa, numero_ponto: n(), nome_ponto: `COCHO ${n()}`, ...extra } });
@@ -118,10 +118,10 @@ describe('G4 — renomear área propaga o nome por id, na transação do PATCH',
     assert.equal(r.statusCode, 200, r.body);
     assert.equal(r.json().nome, 'PASTO NORTE');
 
-    const lDepois = await prisma().lote.findUnique({ where: { id: l.id } });
+    const lDepois = await prisma().entradaAnimais.findUnique({ where: { id: l.id } });
     assert.equal(lDepois.area_atual_nome, 'PASTO NORTE');
     assert.equal(lDepois.area_entrada_nome, 'PASTO NORTE');
-    assert.equal((await prisma().lote.findUnique({ where: { id: lHomonimo.id } })).area_atual_nome, 'PASTO 1');
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: lHomonimo.id } })).area_atual_nome, 'PASTO 1');
     assert.equal((await prisma().lancamentoTarefa.findUnique({ where: { id: tar.id } })).area_nome, 'PASTO NORTE');
 
     const c1Depois = await prisma().pontoSuplementacao.findUnique({ where: { id: c1.id } });
@@ -193,7 +193,7 @@ describe('G4 — renomear setor propaga no próprio PATCH', () => {
     assert.equal(r.statusCode, 200, r.body);
 
     assert.equal((await prisma().areaPastagem.findUnique({ where: { id: a.id } })).setor_nome, 'RETIRO NORTE');
-    assert.equal((await prisma().lote.findUnique({ where: { id: l.id } })).setor_nome, 'RETIRO NORTE');
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: l.id } })).setor_nome, 'RETIRO NORTE');
     assert.equal((await prisma().pontoSuplementacao.findUnique({ where: { id: c.id } })).setor_nome, 'RETIRO NORTE');
     assert.equal((await prisma().bebedouro.findUnique({ where: { id: b.id } })).setor_nome, 'RETIRO NORTE');
     assert.equal((await prisma().bebedouro.findUnique({ where: { id: bOutro.id } })).setor_nome, 'RETIRO', 'homônimo intacto');

@@ -8,6 +8,7 @@
  * prova ausente ou dúvida: bloqueado. PostgreSQL real, HTTP, auth.
  */
 
+import { comEntradaDasLinhas } from '../src/modules/lotes/entradaDasLinhas.js';
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -55,7 +56,8 @@ const criarLote = async (c, { nome = 'NELORE', qtd = 500, area, categoria = 'BOI
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
-const lote = (id) => prisma().lote.findUnique({ where: { id } });
+// D-PROD-411: o que entrou vem das linhas (os campos da entrada calculados delas).
+const lote = async (id) => comEntradaDasLinhas(await prisma().entradaAnimais.findUnique({ where: { id }, include: { linhas: true } }));
 const mov = (id) => prisma().movimentacaoMapa.findUnique({ where: { id } });
 const patch = (c, id, corpo) => req('PATCH', `/lotes/${id}`, c.tokAdm, corpo);
 const DATA_MANEJO = '2026-10-30T12:00:00.000Z';
@@ -198,7 +200,7 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     const l = await criarLote(c, { area: c.A, qtd: 100 });
     const deriv = await criarLote(c, { area: c.B, qtd: 20 });
     const t = await transferir(c, l, 30, c.B);
-    await prisma().lote.update({ where: { id: deriv.id }, data: { origem: 'MOVIMENTAÇÃO' } });
+    await prisma().entradaAnimais.update({ where: { id: deriv.id }, data: { origem: 'MOVIMENTAÇÃO' } });
     assert.equal((await lote(l.id)).quantidade_cabecas, 100, 'Lote não recebe o manejo');
     assert.equal((await cancelar(c, t.movimentacao.id)).statusCode, 200);
     await exigirTipo(c, l.id, 'exclusao_logica');
@@ -379,7 +381,7 @@ describe('LOTES-R1 5 — concorrência real (trava do lote)', () => {
     let travado;
     const pronto = new Promise((r) => { travado = r; });
     const tx = prisma().$transaction(async (t) => {
-      await t.$queryRaw`SELECT id FROM "Lote" WHERE id = ${loteId} FOR UPDATE`;
+      await t.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE id = ${loteId} FOR UPDATE`;
       travado();
       await liberado;
     }, { timeout: 20000 });

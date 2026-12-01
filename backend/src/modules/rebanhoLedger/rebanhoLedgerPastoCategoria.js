@@ -148,7 +148,7 @@ const origensAtuais = async (tx, clienteId, posicaoIds) => {
   const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_lote: string|null, motivo_entrada: string|null, data_entrada: Date|null, nome: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
     SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
       FROM "PartidaRebanho" x
-      LEFT JOIN "Lote" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
+      LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
      WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa AND x.origem_id IS NOT NULL
      GROUP BY x.posicao_id, x.origem_id, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
     HAVING SUM(x.delta) <> 0`);
@@ -256,10 +256,14 @@ const concluir = async (tx, contexto, { e, evento, partidas, envolvidas, antes, 
 
 // ─── Entrada (cadastro da entrada de animais) ──────────────────────────────
 
-/** Linhas da entrada (uma por categoria) — sem linha gravada, a entrada antiga é uma linha só (como o modelo por origem). */
-const linhasDaEntrada = (lote) => (Array.isArray(lote.linhas) && lote.linhas.length
-  ? lote.linhas.map((l) => ({ categoria: l.categoria, sexo: l.sexo ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, categoria_manejo_nome: l.categoria_manejo_nome ?? null, quantidade: Number(l.cabecas), peso: pesoNum(l.peso_medio_kg) }))
-  : [{ categoria: lote.categoria ?? null, sexo: lote.sexo ?? null, categoria_manejo_id: lote.categoria_manejo_id ?? null, categoria_manejo_nome: lote.categoria_manejo_nome ?? null, quantidade: Number(lote.quantidade_entrada ?? lote.quantidade_cabecas), peso: pesoNum(lote.peso_entrada_kg) ?? pesoNum(lote.peso_medio_kg) }]);
+/**
+ * Linhas da entrada (uma por categoria). Etapa 3B-2: toda entrada com cabeças tem linha gravada (sem linha, nada
+ * entra). A categoria vazia de uma entrada antiga sem categoria é o grupo sem categoria (null), como antes.
+ */
+const linhasDaEntrada = (lote) => (Array.isArray(lote.linhas)
+  ? [...lote.linhas].sort((a, b) => Number(a.ordem ?? 0) - Number(b.ordem ?? 0))
+    .map((l) => ({ categoria: l.categoria || null, sexo: l.sexo ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, categoria_manejo_nome: l.categoria_manejo_nome ?? null, quantidade: Number(l.cabecas), peso: pesoNum(l.peso_medio_kg) }))
+  : []);
 
 /**
  * ENTRADA — par de `registrarEntradaSeAtivo` (rebanhoLedgerService). Uma posição de GRUPO por linha da entrada (na
@@ -849,14 +853,13 @@ export const avaliarCorrecaoEntradaPastoCategoria = async (tx, clienteId, lote, 
   void ativacao;
   const partidas = await tx.partidaRebanho.findMany({ where: { cliente_id: clienteId, origem_id: lote.id }, include: { evento: true } });
   if (!partidas.length) return { bloqueio: bloqueio('entrada_sem_posicao_no_ledger') };
-  // Entrada que veio do modelo antigo pela migração da etapa 3A (partida reapontada ou dividida): a partida guarda o
-  // que a migração gravou, então não se reescreve. Só entradas lançadas no modelo novo se corrigem.
-  const migrada = await tx.rebanhoMigracaoItem.findFirst({
-    where: { cliente_id: clienteId, tipo: { in: ['partida_reapontada', 'partida_dividida'] }, registro_id: { in: partidas.map((p) => p.id) }, migracao: { desfeita_em: null } },
-    select: { migracao_id: true },
-  });
-  if (migrada) return { bloqueio: bloqueio('entrada_migrada', { migracao_id: migrada.migracao_id }) };
   const eventos = new Map(partidas.map((p) => [p.evento.id, p.evento]));
+  // Entrada que veio do modelo antigo pela migração da etapa 3A: o evento dela é do modelo antigo (sem `dados.modelo`;
+  // a migração reapontou ou dividiu a partida e não reescreveu evento). A partida guarda o que a migração gravou, então
+  // não se reescreve. Só entradas lançadas no modelo novo se corrigem. (Etapa 3B-2: o rastreio da migração saiu do
+  // banco; o evento sem `dados.modelo` é a mesma prova.)
+  const antigo = [...eventos.values()].find((ev) => !(ev.dados && typeof ev.dados === 'object' && 'modelo' in ev.dados));
+  if (antigo) return { bloqueio: bloqueio('entrada_migrada', { evento_id: antigo.id }) };
   for (const ev of eventos.values()) {
     if (eventoDaAtivacao(ev)) return { bloqueio: bloqueio('entrada_por_ativacao_agregada', { evento_id: ev.id, tipo: ev.tipo }) };
   }

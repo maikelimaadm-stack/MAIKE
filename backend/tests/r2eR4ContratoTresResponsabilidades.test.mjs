@@ -75,7 +75,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
   return v;
 };
-const loteFixo = async (c) => (await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
+const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
 const contagem = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
@@ -109,7 +109,7 @@ const transferir = (c, itens, destino, dia) =>
 const VACA = 'Vaca + 36 meses';
 const CODIGO = 'LOTE_CADASTRO_SOMENTE_ENTRADAS';
 /** Entradas no cadastro (a origem NASCIMENTO do modelo pasto × categoria, D-PROD-400, não é entrada). */
-const qtdLotes = (c) => prisma().lote.count({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } } });
+const qtdLotes = (c) => prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } } });
 
 // ═══ Empresa LEGADA (pré-cutover): manejo nunca fabrica registro no cadastro de entradas ═══
 
@@ -156,7 +156,7 @@ describe('R4 L — cadastro só de entradas também na empresa não migrada (PR1
     await ok(req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.B.id, data_movimentacao: '2026-11-03', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }));
     assert.equal((await pos(c, daEntrada(l, c.B))).quantidade_cabecas, 48);
     assert.equal(await qtdLotes(c), 1);
-    const cad = await prisma().lote.findUnique({ where: { id: l.id } });
+    const cad = await prisma().entradaAnimais.findUnique({ where: { id: l.id } });
     assert.deepEqual([cad.quantidade_cabecas, cad.area_atual_id], [50, c.A.id]);
   });
 });
@@ -190,8 +190,8 @@ describe('R4 C — contrato das três responsabilidades (empresa no ledger)', ()
     await ok(rebanho(c, 'Nascimento', [{ categoria_mae: VACA, sexo: 'Fêmea', quantidade: 4 }], { data_movimentacao: '2026-11-05' }));
     // Lote: só as entradas, intactas
     assert.equal(await qtdLotes(c), entradas, 'nenhum Lote criado por manejo');
-    const cad = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } } });
-    assert.deepEqual([cad.quantidade_cabecas, cad.quantidade_entrada, cad.area_atual_id, cad.status, Number(cad.peso_medio_kg)], [500, 500, c.A.id, 'Ativo', 400]);
+    const cad = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } }, include: { linhas: true } });
+    assert.deepEqual([cad.quantidade_cabecas, cad.linhas.reduce((t, x) => t + x.cabecas, 0), cad.area_atual_id, cad.status, Number(cad.peso_medio_kg)], [500, 500, c.A.id, 'Ativo', 400]);
     void v;
     // MovimentacaoMapa: um registro certificado por manejo, 1:1 com o evento interno
     const movs = await prisma().movimentacaoMapa.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { createdAt: 'asc' } });

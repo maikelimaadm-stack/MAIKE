@@ -1,10 +1,16 @@
 /**
- * Repositório de Lote (P5.1, D-PROD-47).
+ * Repositório da entrada de animais (P5.1, D-PROD-47; model `EntradaAnimais`, tabela CADANIMAIS desde a etapa 3B-2).
+ *
+ * Etapa 3B-2: o que entrou mora nas linhas; todo registro devolvido aqui traz os campos da entrada
+ * (`quantidade_entrada`, `categoria_entrada`, `categoria_manejo_entrada_*`, `peso_entrada_kg`) calculados delas
+ * (`comEntradaDasLinhas`).
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { comEntradaDasLinhas } from './entradaDasLinhas.js';
 
-const SELECAO = Object.freeze({
+/** A leitura da entrada (com as linhas): também é a da sincronização incremental do aparelho (`GET /lotes/mudancas`). */
+export const SELECAO = Object.freeze({
   id: true,
   cliente_id: true,
   empresa_id: true,
@@ -14,16 +20,11 @@ const SELECAO = Object.freeze({
   identificador_sigla: true,
   identificador_cor: true,
   quantidade_cabecas: true,
-  quantidade_entrada: true,
   categoria: true,
-  categoria_entrada: true,
   categoria_manejo_id: true,
   categoria_manejo_nome: true,
-  categoria_manejo_entrada_id: true,
-  categoria_manejo_entrada_nome: true,
   sexo: true,
   peso_medio_kg: true,
-  peso_entrada_kg: true,
   setor_id: true,
   setor_nome: true,
   area_entrada_id: true,
@@ -79,11 +80,12 @@ export const listarLotes = async (clienteId) => {
   const prisma = getPrismaClient();
   // Leitura operacional: lote excluído logicamente (MAIKE-LOTES-R1) fica de fora. Etapa 3A (D-PROD-400): a origem
   // NASCIMENTO do modelo pasto × categoria (criada pelo manejo de nascimento) não é entrada de animais — escondida.
-  return prisma.lote.findMany({
+  const registros = await prisma.entradaAnimais.findMany({
     where: { cliente_id: clienteId, excluido_em: null, NOT: { motivo_entrada: MOTIVO_ORIGEM_NASCIMENTO } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: SELECAO,
   });
+  return registros.map(comEntradaDasLinhas);
 };
 
 /**
@@ -93,14 +95,14 @@ export const listarLotes = async (clienteId) => {
  */
 export const buscarLote = async (clienteId, id, tx) => {
   const cliente = tx || getPrismaClient();
-  return cliente.lote.findUnique({
+  return comEntradaDasLinhas(await cliente.entradaAnimais.findUnique({
     where: { cliente_id_id: { cliente_id: clienteId, id } },
     select: SELECAO,
-  });
+  }));
 };
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {object} dados */
-export const inserirLote = async (tx, dados) => tx.lote.create({ data: dados, select: SELECAO });
+export const inserirLote = async (tx, dados) => comEntradaDasLinhas(await tx.entradaAnimais.create({ data: dados, select: SELECAO }));
 
 /**
  * Etapa 2: grava as linhas da entrada (uma por categoria) e devolve a entrada relida com elas.
@@ -109,11 +111,12 @@ export const inserirLote = async (tx, dados) => tx.lote.create({ data: dados, se
  * @param {Array<Record<string, unknown>>} linhas
  */
 export const inserirLinhasDaEntrada = async (tx, entrada, linhas) => {
-  if (!linhas.length) return tx.lote.findFirst({ where: { cliente_id: entrada.cliente_id, id: entrada.id }, select: SELECAO });
-  await tx.entradaAnimaisLinha.createMany({
-    data: /** @type {any} */ (linhas.map((l, ordem) => ({ ...l, ordem, cliente_id: entrada.cliente_id, empresa_id: entrada.empresa_id, entrada_id: entrada.id }))),
-  });
-  return tx.lote.findFirst({ where: { cliente_id: entrada.cliente_id, id: entrada.id }, select: SELECAO });
+  if (linhas.length) {
+    await tx.entradaAnimaisLinha.createMany({
+      data: /** @type {any} */ (linhas.map((l, ordem) => ({ ...l, ordem, cliente_id: entrada.cliente_id, empresa_id: entrada.empresa_id, entrada_id: entrada.id }))),
+    });
+  }
+  return comEntradaDasLinhas(await tx.entradaAnimais.findFirst({ where: { cliente_id: entrada.cliente_id, id: entrada.id }, select: SELECAO }));
 };
 
 /**
@@ -123,33 +126,33 @@ export const inserirLinhasDaEntrada = async (tx, entrada, linhas) => {
  * @param {string} id
  */
 export const buscarLotePorIdEmQualquerTenant = async (id) =>
-  getPrismaClient().lote.findUnique({ where: { id }, select: SELECAO });
+  comEntradaDasLinhas(await getPrismaClient().entradaAnimais.findUnique({ where: { id }, select: SELECAO }));
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx */
 export const atualizarLotePorId = async (tx, clienteId, id, dados) =>
-  tx.lote.update({
+  comEntradaDasLinhas(await tx.entradaAnimais.update({
     where: { cliente_id_id: { cliente_id: clienteId, id } },
     data: dados,
     select: SELECAO,
-  });
+  }));
 
 /**
  * Exclusão LÓGICA (tombstone): a linha fica; só marca quando e por quem.
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  */
 export const marcarLoteExcluido = async (tx, clienteId, id, usuarioId) =>
-  tx.lote.update({
+  comEntradaDasLinhas(await tx.entradaAnimais.update({
     where: { cliente_id_id: { cliente_id: clienteId, id } },
     data: { excluido_em: new Date(), excluido_por_usuario_id: usuarioId ?? null },
     select: SELECAO,
-  });
+  }));
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx */
 export const excluirLotePorId = async (tx, clienteId, id) =>
-  tx.lote.delete({
+  comEntradaDasLinhas(await tx.entradaAnimais.delete({
     where: { cliente_id_id: { cliente_id: clienteId, id } },
     select: SELECAO,
-  });
+  }));
 
 /** @param {string} loteId */
 const filtroJsonLoteId = (loteId) => ({

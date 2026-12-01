@@ -189,7 +189,7 @@ export const excluir = async (contexto, id) => {
     // D-PROD-157: bem patrimonial que o tem como proprietário OU fornecedor
     // também o segura (mesma FK RESTRICT; mesmo 409, nunca 403).
     const [lotes, notas, movimentacoes, operacoesFinanceiras, titulos, bens] = await Promise.all([
-      tx.lote.count({ where: { cliente_id: auth.clienteId, fornecedor_id: id } }),
+      tx.entradaAnimais.count({ where: { cliente_id: auth.clienteId, fornecedor_id: id } }),
       tx.estoqueLoteNota.count({ where: { cliente_id: auth.clienteId, fornecedor_id: id } }),
       tx.movimentacaoEstoque.count({ where: { cliente_id: auth.clienteId, fornecedor_id: id } }),
       tx.operacaoFinanceira.count({ where: { cliente_id: auth.clienteId, parceiro_id: id } }),

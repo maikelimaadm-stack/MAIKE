@@ -128,7 +128,7 @@ const publicasDosGrupos = async (tx, clienteId, posicoes, areaNome) => {
   const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_lote: string|null, motivo_entrada: string|null, data_entrada: Date|null, nome: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
     SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
       FROM "PartidaRebanho" x
-      LEFT JOIN "Lote" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
+      LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
      WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa AND x.origem_id IS NOT NULL
      GROUP BY x.posicao_id, x.origem_id, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
     HAVING SUM(x.delta) > 0`);

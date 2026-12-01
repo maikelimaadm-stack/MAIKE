@@ -77,13 +77,13 @@ const contar = async (c) => {
   const p = prisma();
   const where = { cliente_id: c.cliente.id };
   return JSON.stringify([
-    await p.lote.count({ where }),
+    await p.entradaAnimais.count({ where }),
     await p.eventoRebanho.count({ where }),
     await p.partidaRebanho.count({ where }),
     await p.movimentacaoMapa.count({ where }),
     await p.areaPastagem.count({ where }),
     await p.auditLog.count({ where }),
-    (await p.lote.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.nome, l.raca_predominante, l.updatedAt.toISOString()]),
+    (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.nome, l.raca_predominante, l.updatedAt.toISOString()]),
   ]);
 };
 const negado = async (c, acao) => {

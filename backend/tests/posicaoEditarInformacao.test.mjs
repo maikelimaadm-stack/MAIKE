@@ -89,7 +89,7 @@ const fotografiaLedger = async (c) => {
   const where = { cliente_id: c.cliente.id };
   return JSON.stringify({
     posicoes: (await p.posicaoRebanho.findMany({ where, orderBy: { id: 'asc' } })).map((x) => ({ ...x, updatedAt: x.updatedAt.toISOString(), createdAt: x.createdAt.toISOString() })),
-    lotes: (await p.lote.findMany({ where, orderBy: { id: 'asc' } })).map((x) => ({ ...x, updatedAt: x.updatedAt.toISOString(), createdAt: x.createdAt.toISOString() })),
+    lotes: (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' } })).map((x) => ({ ...x, updatedAt: x.updatedAt.toISOString(), createdAt: x.createdAt.toISOString() })),
     eventos: await p.eventoRebanho.count({ where }),
     partidas: await p.partidaRebanho.count({ where }),
     pesos: await p.pesoRebanho.count({ where }),

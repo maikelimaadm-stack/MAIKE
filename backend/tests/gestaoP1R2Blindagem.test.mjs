@@ -73,7 +73,7 @@ const fotografia = async (clienteId) => {
   const p = prisma();
   const w = { where: { cliente_id: clienteId } };
   return JSON.stringify({
-    lote: (await p.lote.findMany({ ...w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.fornecedor_id, l.quantidade_cabecas, l.updatedAt.toISOString()]),
+    lote: (await p.entradaAnimais.findMany({ ...w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.fornecedor_id, l.quantidade_cabecas, l.updatedAt.toISOString()]),
     nota: await p.estoqueLoteNota.count(w),
     mov: await p.movimentacaoEstoque.count(w),
     posicao: await p.posicaoRebanho.count(w),
@@ -181,7 +181,7 @@ describe('B2 — CRUD legado /fornecedores: empresa validada e imutável (2 tena
     // Mesma empresa (compatibilidade) + outro campo: aceito, empresa intacta.
     const editado = await ok(req('PATCH', `/fornecedores/${f.id}`, t.adm, { empresa_id: t.e1.id, cidade: 'CUIABA' }));
     assert.equal(editado.empresa_id, t.e1.id);
-    assert.equal((await prisma().lote.findUnique({ where: { id: lote.id } })).fornecedor_id, f.id);
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: lote.id } })).fornecedor_id, f.id);
   });
 
   test('duplicata pela rota antiga e pela nova, nos dois sentidos; documento histórico repetido não quebra edição', async () => {
@@ -243,13 +243,13 @@ describe('B4 — papéis: parceiro novo exige papel; Lote só associa fornecedor
     const lote = (fornecedor_id, nome = 'L') => req('POST', '/lotes', t.adm, { empresa_id: t.e1.id, nome, quantidade_cabecas: 5, motivo_entrada: 'Compra', fornecedor_id });
 
     for (const f of [valido, alias, legado]) assert.equal((await lote(f.id)).statusCode, 201, `oferecível: ${JSON.stringify(f.tipos)}`);
-    const antes = await p.lote.count({ where: { cliente_id: t.cliente.id } });
+    const antes = await p.entradaAnimais.count({ where: { cliente_id: t.cliente.id } });
     for (const f of [soCliente, transportador, inativo, outraEmpresa, deOutroTenant, { id: 'nao-existe' }]) {
       const r = await lote(f.id, 'RECUSADO');
       assert.equal(r.statusCode, 400, `${f.id}: ${r.body}`);
       assert.equal(r.json().field ?? r.json().details?.field, 'fornecedor_id');
     }
-    assert.equal(await p.lote.count({ where: { cliente_id: t.cliente.id } }), antes, 'nada criado');
+    assert.equal(await p.entradaAnimais.count({ where: { cliente_id: t.cliente.id } }), antes, 'nada criado');
 
     // Lote histórico com fornecedor depois inativado: editar OUTRO campo preserva o vínculo.
     const hist = await ok(lote(valido.id, 'HIST'), 201);

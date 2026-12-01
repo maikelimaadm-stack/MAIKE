@@ -32,6 +32,7 @@
 
 import { Prisma } from '@prisma/client';
 
+import { comEntradaDasLinhas } from '../lotes/entradaDasLinhas.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
@@ -111,7 +112,7 @@ const linhagemLegada = async (tx, clienteId, empresaId, lote, porId, profundidad
        ORDER BY m."createdAt" LIMIT 1`
   );
   const origemId = mov && Array.isArray(mov.efeitos) ? mov.efeitos.find((x) => x && x.criado !== true && x.lote_id !== lote.id)?.lote_id ?? mov.lote_id : null;
-  const origem = origemId && origemId !== lote.id ? porId.get(origemId) ?? (await tx.lote.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId, id: origemId } })) : null;
+  const origem = origemId && origemId !== lote.id ? porId.get(origemId) ?? (await tx.entradaAnimais.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId, id: origemId } })) : null;
   if (!origem) return { origem: `legado:${lote.id}`, lote_entrada_id: null, classe: 'derivado_sem_prova', raiz: lote };
   const r = await linhagemLegada(tx, clienteId, empresaId, origem, porId, profundidade + 1);
   return { ...r, classe: r.classe === 'entrada' ? 'derivado_rastreado' : r.classe };
@@ -146,8 +147,12 @@ export const ativarEmpresaNaTransacao = async (tx, contexto, { empresaId, modo, 
   // Trava todas as áreas e lotes da empresa: nenhum manejo legado corre durante a ativação.
   const areas = await tx.areaPastagem.findMany({ where: { cliente_id: auth.clienteId, empresa_id: empresaId }, select: { id: true } });
   const mapaAreas = await travarAreas(tx, auth.clienteId, empresaId, areas.map((a) => a.id));
-  await tx.$queryRaw`SELECT id FROM "Lote" WHERE cliente_id = ${auth.clienteId} AND empresa_id = ${empresaId} ORDER BY id FOR UPDATE`;
-  const todos = await tx.lote.findMany({ where: { cliente_id: auth.clienteId, empresa_id: empresaId, excluido_em: null }, orderBy: { id: 'asc' } });
+  await tx.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE cliente_id = ${auth.clienteId} AND empresa_id = ${empresaId} ORDER BY id FOR UPDATE`;
+  // Etapa 3B-2: o que entrou vem das linhas (`quantidade_entrada` etc. calculados delas).
+  const todos = (await tx.entradaAnimais.findMany({
+    where: { cliente_id: auth.clienteId, empresa_id: empresaId, excluido_em: null }, orderBy: { id: 'asc' },
+    include: { linhas: { orderBy: { ordem: 'asc' } } },
+  })).map(comEntradaDasLinhas);
   const porId = new Map(todos.map((l) => [l.id, l]));
 
   const [hist] = /** @type {Array<{ativos: number, depois: number}>} */ (
@@ -298,7 +303,7 @@ export const ativarLedger = async (contexto, entrada) => {
  * visto em teste: transferência segura a área e pede KEY SHARE no Lote).
  */
 export const travarAreasDoLoteNoLedger = async (tx, clienteId, loteId) => {
-  const lote = await tx.lote.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: loteId } }, select: { empresa_id: true } });
+  const lote = await tx.entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: loteId } }, select: { empresa_id: true } });
   const ativacao = lote ? await ativacaoTravadaDaEmpresa(tx, clienteId, lote.empresa_id) : null;
   if (!lote || !ativacao) return;
   // As posições da entrada são os grupos com partidas desta origem.
@@ -587,9 +592,11 @@ export const saldosNaData = async (contexto, { empresa_id: empresaId, data, area
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data ?? '')) || !dataOperacionalValida(data)) throw invalido('data deve ser AAAA-MM-DD de calendário real', { field: 'data' });
   const prisma = getPrismaClient();
   if (!(await ativacaoParaLeitura(prisma, auth.clienteId, empresaId))) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
+  // Etapa 3B-2: a posição não tem mais entrada própria (a origem mora em cada partida); `lote_entrada_id` fica nulo na
+  // resposta, para o contrato de sempre.
   const linhas = /** @type {Array<{posicao_id: string, area_id: string, area_nome: string, nome: string, categoria: string|null, sexo: string|null, lote_entrada_id: string|null, saldo: number, peso: any}>} */ (
     await prisma.$queryRaw`
-      SELECT p.id AS posicao_id, p.area_id, a.nome AS area_nome, p.nome, p.categoria, p.sexo, p.lote_entrada_id,
+      SELECT p.id AS posicao_id, p.area_id, a.nome AS area_nome, p.nome, p.categoria, p.sexo, NULL::text AS lote_entrada_id,
              COALESCE((SELECT SUM(x.delta) FROM "PartidaRebanho" x WHERE x.cliente_id = p.cliente_id AND x.posicao_id = p.id AND x.ativa AND x.data_operacional <= ${data}::date), 0)::int AS saldo,
              (SELECT w.peso_medio_kg FROM "PesoRebanho" w WHERE w.cliente_id = p.cliente_id AND w.posicao_id = p.id AND w.ativa AND w.data_operacional <= ${data}::date
                ORDER BY w.data_operacional DESC, w."createdAt" DESC, w.id DESC LIMIT 1) AS peso

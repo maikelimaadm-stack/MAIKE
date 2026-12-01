@@ -73,7 +73,9 @@ export const diagnosticarEmpresa = async (prisma, { clienteId, empresaId }) => {
   const empresa = await prisma.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: empresaId } }, select: { id: true, nome: true } });
   if (!empresa) throw new CutoverRecusado('EMPRESA_FORA_DO_ESCOPO', 'empresa não encontrada neste cliente');
   const ativacao = await prisma.rebanhoLedgerAtivacao.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { modo: true } });
-  const lotes = await prisma.lote.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, excluido_em: null }, select: { quantidade_cabecas: true, quantidade_entrada: true, status: true, origem: true, area_atual_id: true, area_entrada_id: true, data_entrada: true } });
+  // Etapa 3B-2: as cabeças da entrada vêm das linhas (CADANIMAISLINHA).
+  const lotes = (await prisma.entradaAnimais.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, excluido_em: null }, select: { quantidade_cabecas: true, status: true, origem: true, area_atual_id: true, area_entrada_id: true, data_entrada: true, linhas: { select: { cabecas: true } } } }))
+    .map((l) => ({ ...l, quantidade_entrada: l.linhas.reduce((t, x) => t + x.cabecas, 0) }));
   const derivados = lotes.filter((l) => ORIGENS_DERIVADAS.includes(normal(l.origem)));
   const entradas = lotes.filter((l) => !ORIGENS_DERIVADAS.includes(normal(l.origem)));
   const foraDaEntrada = entradas.filter((l) => l.status === 'Ativo' && (l.quantidade_cabecas !== l.quantidade_entrada || (l.area_entrada_id && l.area_atual_id !== l.area_entrada_id) || !l.data_entrada));

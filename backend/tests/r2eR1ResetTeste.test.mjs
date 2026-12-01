@@ -65,7 +65,7 @@ const foto = async (clienteId, empresaId) => {
   const p = prisma();
   const w = { cliente_id: clienteId, ...(empresaId ? { empresa_id: empresaId } : {}) };
   return {
-    lotes: (await p.lote.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.area_atual_id, l.status, l.categoria, l.excluido_em ? 'X' : '-']),
+    lotes: (await p.entradaAnimais.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.area_atual_id, l.status, l.categoria, l.excluido_em ? 'X' : '-']),
     movs: (await p.movimentacaoMapa.findMany({ where: w, orderBy: { id: 'asc' } })).map((m) => m.id),
     audits: empresaId ? null : await p.auditLog.count({ where: { cliente_id: clienteId } }),
   };
@@ -109,9 +109,9 @@ describe('R1 reset controlado de dados de teste (escopo fechado)', () => {
     assert.equal(backup.lotes.length, 2);
     assert.deepEqual(backup.escopo, { cliente_id: c.cliente.id, empresa_id: c.empresa.id });
 
-    const depois = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } } });
+    const depois = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } } });
     assert.deepEqual([depois.quantidade_cabecas, depois.area_atual_id, depois.status, depois.excluido_em], [100, c.A.id, 'Ativo', null]);
-    const derivados = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, NOT: { id: l.id } } });
+    const derivados = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, NOT: { id: l.id } } });
     assert.equal(derivados.length, 1);
     assert.ok(derivados[0].excluido_em, 'derivado sai por exclusão lógica (linha preservada)');
     assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } }), 0);

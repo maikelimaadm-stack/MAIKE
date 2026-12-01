@@ -82,7 +82,7 @@ model Cliente {
   configuracoesIcone ConfiguracaoIcone[]
   pontosReferencia   PontoReferencia[]
   linhasGeograficas  LinhaGeografica[]
-  lotes              Lote[]
+  lotes              EntradaAnimais[]
   categorias         Categoria[]
   locaisEstoque      LocalEstoque[]
   produtos           Produto[]
@@ -113,10 +113,6 @@ model Cliente {
   rebanhoAtivacoes       RebanhoLedgerAtivacao[]
   posicoesRebanho        PosicaoRebanho[]
   entradasAnimaisLinhas  EntradaAnimaisLinha[]
-  // Rebanho por pasto × categoria, etapa 3A: as migrações do modelo novo por fazenda.
-  rebanhoMigracoesModelo RebanhoMigracaoModelo[]
-  rebanhoPosicoesMigradas RebanhoPosicaoMigrada[]
-  rebanhoMigracaoItens   RebanhoMigracaoItem[]
   centrosCusto           CentroCusto[]
   centrosResultado       CentroResultado[]
   centrosCustoResultado  CentroCustoResultado[]
@@ -436,7 +432,7 @@ model Setor {
 
   cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   areas   AreaPastagem[]
-  lotes   Lote[]
+  lotes   EntradaAnimais[]
   // D-PROD-200 — snapshot do setor da área na atividade.
   // D-PROD-249 — snapshot do setor de cada área da atividade.
 
@@ -880,8 +876,8 @@ model AreaPastagem {
   cliente       Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   setor         Setor   @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
   cultura       Cultura? @relation(fields: [cliente_id, empresa_id, cultura_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
-  lotesEntrada  Lote[]             @relation("LoteAreaEntrada")
-  lotesAtual    Lote[]             @relation("LoteAreaAtual")
+  lotesEntrada  EntradaAnimais[]   @relation("LoteAreaEntrada")
+  lotesAtual    EntradaAnimais[]   @relation("LoteAreaAtual")
   lancamentos   LancamentoTarefa[]
 
   posicoesRebanho PosicaoRebanho[]
@@ -995,13 +991,17 @@ model LinhaGeografica {
 }
 
 // ---------------------------------------------------------------------------
-// Lote — manejo pecuário (P5.1, D-PROD-47).
+// EntradaAnimais (tabela física CADANIMAIS) — a ENTRADA DE ANIMAIS, a origem das cabeças (P5.1, D-PROD-47; nasceu
+// como `Lote`, renomeada na etapa 3B-2 do rebanho por pasto × categoria, com os mesmos ids). O que entrou (categoria,
+// sexo, categoria de manejo, cabeças, peso, raça, idade, sistema) mora nas LINHAS (`EntradaAnimaisLinha`, tabela
+// CADANIMAISLINHA); as colunas de saldo do cabeçalho (`quantidade_cabecas`, `area_atual_*`, `status`, `categoria`,
+// `sexo`, `peso_medio_kg`) ficam só para a fazenda sem o ledger do rebanho.
 //
 // Primeira entidade de manejo nativa. FKs compostas para Setor e AreaPastagem
 // quando os ids estão presentes; caches denormalizados derivados na escrita.
 // `Fornecedor` e `CategoriaManejo` continuam na Base44 — ids e nomes são strings.
 // ---------------------------------------------------------------------------
-model Lote {
+model EntradaAnimais {
   id                            String    @id @default(cuid())
   cliente_id                    String    @db.VarChar(64)
   empresa_id                    String    @db.VarChar(64)
@@ -1011,24 +1011,17 @@ model Lote {
   identificador_sigla           String?   @db.VarChar(32)
   identificador_cor             String?   @db.VarChar(32)
   quantidade_cabecas            Int
-  quantidade_entrada            Int
   categoria                     String?   @db.VarChar(128)
-  categoria_entrada             String?   @db.VarChar(128)
   categoria_manejo_id           String?   @db.VarChar(64)
   categoria_manejo_nome         String?   @db.VarChar(255)
-  categoria_manejo_entrada_id   String?   @db.VarChar(64)
-  categoria_manejo_entrada_nome String?   @db.VarChar(255)
   sexo                          String?   @db.VarChar(32)
   peso_medio_kg                 Decimal?  @db.Decimal(14, 4)
-  peso_entrada_kg               Decimal?  @db.Decimal(14, 4)
-  idade_media_meses             Int?
   setor_id                      String?   @db.VarChar(64)
   setor_nome                    String?   @db.VarChar(255)
   area_entrada_id               String?   @db.VarChar(64)
   area_entrada_nome             String?   @db.VarChar(255)
   area_atual_id                 String?   @db.VarChar(64)
   area_atual_nome               String?   @db.VarChar(255)
-  raca_predominante             String?   @db.VarChar(128)
   sistema_produtivo             String?   @db.VarChar(128)
   data_entrada                  DateTime? @db.Date
   motivo_entrada                String    @db.VarChar(32)
@@ -1076,11 +1069,13 @@ model Lote {
   areaAtual   AreaPastagem?      @relation("LoteAreaAtual", fields: [cliente_id, area_atual_id], references: [cliente_id, id], onDelete: Restrict)
   lancamentos LancamentoTarefa[]
 
-  posicoesRebanho PosicaoRebanho[]
   linhas          EntradaAnimaisLinha[]
-  posicoesMigradas RebanhoPosicaoMigrada[]
+  // Etapa 3B-2: as partidas cuja origem é esta entrada (FK composta pelo tenant e pela fazenda).
+  partidas        PartidaRebanho[]
   @@unique([cliente_id, numero_lote])
   @@unique([cliente_id, id])
+  /// Etapa 3B-2: alvo da FK composta da origem da partida.
+  @@unique([cliente_id, empresa_id, id])
   @@index([cliente_id, empresa_id])
   @@index([cliente_id, setor_id])
   @@index([cliente_id, area_atual_id])
@@ -1089,12 +1084,13 @@ model Lote {
   // MAIKE-SINCRONIZACAO-INDICES
   /// D-PROD-315: a sincronização incremental (`GET /…/mudancas`) lê por `updatedAt` e desempata pelo id.
   @@index([cliente_id, updatedAt, id])
-  @@index([cliente_id, nascimento_evento_id], map: "Lote_cliente_nascimento_evento_idx")
+  @@index([cliente_id, nascimento_evento_id], map: "CADANIMAIS_cliente_nascimento_evento_idx")
+  @@map("CADANIMAIS")
 }
 
 /// Rebanho por pasto × categoria, etapa 2: as LINHAS da entrada de animais (uma por categoria). A entrada é o
-/// cabeçalho (`Lote`, que vira `CADANIMAIS` na etapa 3). Entrada antiga sem linha é lida como UMA linha das próprias
-/// colunas.
+/// cabeçalho (`EntradaAnimais`, tabela CADANIMAIS). Desde a etapa 3B-2 toda entrada tem ao menos uma linha (as antigas
+/// ganharam uma, das próprias colunas, na migration).
 model EntradaAnimaisLinha {
   id                    String   @id @default(cuid())
   cliente_id            String   @db.VarChar(64)
@@ -1116,7 +1112,7 @@ model EntradaAnimaisLinha {
 
   cliente Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa Empresa @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  entrada Lote    @relation(fields: [cliente_id, entrada_id], references: [cliente_id, id], onDelete: Cascade)
+  entrada EntradaAnimais @relation(fields: [cliente_id, entrada_id], references: [cliente_id, id], onDelete: Cascade)
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, entrada_id, ordem])
@@ -1331,7 +1327,7 @@ model LancamentoTarefa {
   cliente  Cliente         @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   tipoTarefa TipoTarefa    @relation(fields: [cliente_id, tipo_tarefa_id], references: [cliente_id, id], onDelete: Restrict)
   grupo    GrupoAtividade? @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
-  lote     Lote?           @relation(fields: [cliente_id, lote_id], references: [cliente_id, id], onDelete: Restrict)
+  lote     EntradaAnimais? @relation(fields: [cliente_id, lote_id], references: [cliente_id, id], onDelete: Restrict)
   posicao  PosicaoRebanho? @relation(fields: [cliente_id, posicao_id], references: [cliente_id, id], onDelete: Restrict)
   area     AreaPastagem?   @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
   historicos HistoricoLancamentoTarefa[]
@@ -1489,7 +1485,6 @@ model Empresa {
   rebanhoAtivacao RebanhoLedgerAtivacao[]
   posicoesRebanho PosicaoRebanho[]
   entradasAnimaisLinhas EntradaAnimaisLinha[]
-  rebanhoMigracoesModelo RebanhoMigracaoModelo[]
   eventosRebanho  EventoRebanho[]
   // D-PROD-146: cadastros de gestão (sem financeiro transacional).
   centrosCusto           CentroCusto[]
@@ -2355,8 +2350,8 @@ model RebanhoLedgerAtivacao {
   /// 'saldo_abertura' (corte = saldo atual legado) ou 'entradas' (linha do tempo reconstruída desde cada entrada).
   modo                   String   @default("saldo_abertura") @db.VarChar(32)
   ativado_por_usuario_id String?  @db.VarChar(64)
-  /// Etapa 3A: 'pasto_categoria' (modelo novo) ou NULL/'por_origem' (o de hoje). Anulável, sem DEFAULT (EXPAND).
-  modelo                 String?  @db.VarChar(24)
+  /// Etapa 3B-2: sempre 'pasto_categoria' (NOT NULL, DEFAULT e CHECK no banco — o modelo por origem saiu).
+  modelo                 String   @default("pasto_categoria") @db.VarChar(24)
   modelo_ativado_em      DateTime?
   modelo_ativado_por_usuario_id String? @db.VarChar(64)
   createdAt              DateTime @default(now())
@@ -2377,12 +2372,8 @@ model PosicaoRebanho {
   cliente_id            String   @db.VarChar(64)
   empresa_id            String   @db.VarChar(64)
   area_id               String   @db.VarChar(64)
-  lote_entrada_id       String?  @db.VarChar(64)
-  /// Composição de entradas (junção futura): [{lote_id, nome, numero_lote}].
-  linhagem              Json     @default("[]")
   chave_identidade      String   @db.VarChar(512)
   nome                  String   @db.VarChar(255)
-  numero_lote           String?  @db.VarChar(64)
   categoria             String?  @db.VarChar(128)
   categoria_manejo_id   String?  @db.VarChar(64)
   categoria_manejo_nome String?  @db.VarChar(255)
@@ -2400,19 +2391,15 @@ model PosicaoRebanho {
   cliente     Cliente          @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa     Empresa          @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   area        AreaPastagem     @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
-  loteEntrada Lote?            @relation(fields: [cliente_id, lote_entrada_id], references: [cliente_id, id], onDelete: Restrict)
   partidas    PartidaRebanho[]
   pesos       PesoRebanho[]
   tarefas     LancamentoTarefa[]
-  migradasComoAntiga RebanhoPosicaoMigrada[] @relation("RebanhoPosicaoMigradaAntiga")
-  migradasComoNova   RebanhoPosicaoMigrada[] @relation("RebanhoPosicaoMigradaNova")
 
   @@unique([cliente_id, id])
   /// Alvo das FKs com empresa (partida/peso não cruzam empresa) — R2E-R1.
   @@unique([cliente_id, empresa_id, id])
   @@unique([cliente_id, empresa_id, area_id, chave_identidade])
   @@index([cliente_id, empresa_id, area_id])
-  @@index([cliente_id, lote_entrada_id])
 }
 
 /// Fato do rebanho (imutável): tipo, dia operacional, quando foi gravado e
@@ -2460,15 +2447,16 @@ model PartidaRebanho {
   data_operacional DateTime @db.Date
   delta            Int
   ativa            Boolean  @default(true)
-  /// Etapa 3A (modelo pasto × categoria): a ORIGEM destas cabeças (id da entrada em `Lote`, inclusive a origem
-  /// NASCIMENTO). NULL nas fazendas do modelo por origem. Sem FK nesta etapa (EXPAND em tabela antiga; FK na 3B).
-  origem_id        String?  @db.VarChar(64)
+  /// Etapa 3A (modelo pasto × categoria): a ORIGEM destas cabeças (id da entrada, inclusive a origem NASCIMENTO).
+  /// Etapa 3B-2: obrigatória, com FK composta (tenant + fazenda) para a entrada.
+  origem_id        String   @db.VarChar(64)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   evento  EventoRebanho  @relation(fields: [cliente_id, empresa_id, evento_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
   posicao PosicaoRebanho @relation(fields: [cliente_id, empresa_id, posicao_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  origem  EntradaAnimais @relation(fields: [cliente_id, empresa_id, origem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
 
   @@unique([cliente_id, id])
   @@index([cliente_id, posicao_id, data_operacional])
@@ -2502,88 +2490,6 @@ model PesoRebanho {
   @@unique([cliente_id, id])
   @@index([cliente_id, posicao_id, data_operacional])
   @@index([cliente_id, evento_id])
-}
-
-/// Etapa 3A (D-PROD-400): o CABEÇALHO de cada ativação do modelo pasto × categoria numa fazenda — quem, quando, a
-/// assinatura da simulação conferida e o relatório da conferência. A volta preenche `desfeita_*` (os dois juntos).
-model RebanhoMigracaoModelo {
-  id                      String    @id @default(cuid())
-  cliente_id              String    @db.VarChar(64)
-  empresa_id              String    @db.VarChar(64)
-  operation_id            String    @db.VarChar(160)
-  assinatura              String    @db.VarChar(64)
-  ativada_em              DateTime
-  ativada_por_usuario_id  String?   @db.VarChar(64)
-  desfeita_em             DateTime?
-  desfeita_por_usuario_id String?   @db.VarChar(64)
-  volta_operation_id      String?   @db.VarChar(160)
-  relatorio               Json      @default("{}")
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
-
-  cliente          Cliente                 @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  empresa          Empresa                 @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
-  posicoesMigradas RebanhoPosicaoMigrada[]
-  itens            RebanhoMigracaoItem[]
-
-  @@unique([cliente_id, id])
-  @@unique([cliente_id, empresa_id, id])
-  @@index([cliente_id, empresa_id, ativada_em])
-}
-
-/// Etapa 3A: uma linha por POSIÇÃO ANTIGA migrada — a posição nova (o grupo pasto × categoria), o marcador de origem
-/// antigo (id da entrada, `nascimento`, `legado:<id>`, `nascimento-legado:<id>`) e a origem nova. É o caminho de
-/// volta e a tradução dos ids antigos citados em documentos JSON.
-model RebanhoPosicaoMigrada {
-  id                String   @id @default(cuid())
-  cliente_id        String   @db.VarChar(64)
-  empresa_id        String   @db.VarChar(64)
-  migracao_id       String   @db.VarChar(64)
-  posicao_antiga_id String   @db.VarChar(64)
-  posicao_nova_id   String   @db.VarChar(64)
-  origem_antiga     String   @db.VarChar(512)
-  origem_id         String?  @db.VarChar(64)
-  migrado_em        DateTime @default(now())
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  cliente        Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  migracao       RebanhoMigracaoModelo @relation(fields: [cliente_id, empresa_id, migracao_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoPosicaoMigrada_migracao_fkey")
-  posicaoAntiga  PosicaoRebanho        @relation("RebanhoPosicaoMigradaAntiga", fields: [cliente_id, empresa_id, posicao_antiga_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoPosicaoMigrada_posicao_antiga_fkey")
-  posicaoNova    PosicaoRebanho        @relation("RebanhoPosicaoMigradaNova", fields: [cliente_id, empresa_id, posicao_nova_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoPosicaoMigrada_posicao_nova_fkey")
-  origem         Lote?                 @relation(fields: [cliente_id, origem_id], references: [cliente_id, id], onDelete: Restrict, map: "RebanhoPosicaoMigrada_origem_fkey")
-
-  @@unique([cliente_id, id])
-  @@unique([cliente_id, migracao_id, posicao_antiga_id], map: "RebanhoPosicaoMigrada_migracao_antiga_key")
-  @@index([cliente_id, posicao_nova_id, origem_antiga], map: "RebanhoPosicaoMigrada_nova_origem_idx")
-  @@index([cliente_id, posicao_antiga_id])
-}
-
-/// Etapa 3A: o que a VOLTA desfaz, registro a registro (partida reapontada ou dividida, peso desativado ou criado,
-/// tarefa reapontada, origem de nascimento criada), com o valor original. Sem FK em `registro_id` (aponta para
-/// tabelas diferentes conforme o tipo). `partida_posterior_movida` (gravado pela volta): partida feita no modelo novo,
-/// com o grupo de onde saiu (`registro_original_id`), a posição antiga e a origem (`origem_id`).
-model RebanhoMigracaoItem {
-  id                   String   @id @default(cuid())
-  cliente_id           String   @db.VarChar(64)
-  empresa_id           String   @db.VarChar(64)
-  migracao_id          String   @db.VarChar(64)
-  tipo                 String   @db.VarChar(32)
-  registro_id          String   @db.VarChar(64)
-  registro_original_id String?  @db.VarChar(64)
-  posicao_antiga_id    String?  @db.VarChar(64)
-  delta_original       Int?
-  ativa_original       Boolean?
-  origem_id            String?  @db.VarChar(64)
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-
-  cliente  Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  migracao RebanhoMigracaoModelo @relation(fields: [cliente_id, empresa_id, migracao_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoMigracaoItem_migracao_fkey")
-
-  @@unique([cliente_id, id])
-  @@unique([cliente_id, migracao_id, tipo, registro_id], map: "RebanhoMigracaoItem_migracao_tipo_registro_key")
-  @@index([cliente_id, migracao_id, tipo])
 }
 
 /// D-PROD-146 — Gestão P1: centro de custo (onde o custo nasce: Curral, Oficina...).

@@ -37,7 +37,7 @@ export const exigirLotesNaoExcluidos = async (tx, clienteId, ids) => {
   const ordenados = [...new Set(ids.filter(Boolean))].sort();
   if (!ordenados.length) return;
   const linhas = /** @type {Array<{id: string, excluido_em: Date|null}>} */ (
-    await tx.$queryRaw`SELECT id, excluido_em FROM "Lote" WHERE cliente_id = ${clienteId} AND id = ANY(${ordenados}::text[]) ORDER BY id FOR SHARE`
+    await tx.$queryRaw`SELECT id, excluido_em FROM "CADANIMAIS" WHERE cliente_id = ${clienteId} AND id = ANY(${ordenados}::text[]) ORDER BY id FOR SHARE`
   );
   const excluido = linhas.find((l) => l.excluido_em);
   if (excluido) {
@@ -60,9 +60,9 @@ export const exigirLotesDosDocumentos = async (tx, clienteId, documentos) => {
  * R2E-R1 (D-PROD-107): numa empresa no ledger o mapa entrega ids de POSIÇÃO.
  * Documento que cita uma posição em `lote_id`/`lote_destino_id` passa a
  * guardar as DUAS coisas, cada uma no seu campo: `posicao_id` (a posição
- * operacional) e `lote_id` = a ENTRADA de origem (cadastro) — ou null quando a
- * posição não tem entrada (nascidos). Nunca grava id de posição como se fosse
- * Lote. Escopo: só posições do mesmo tenant.
+ * operacional) e `lote_id` = null (etapa 3B-2: a posição é o grupo pasto ×
+ * categoria, sem entrada própria; a origem mora em cada partida). Nunca grava id
+ * de posição como se fosse entrada. Escopo: só posições do mesmo tenant.
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {Array<Record<string, unknown>|null|undefined>} documentos
@@ -71,7 +71,7 @@ export const resolverPosicoesNosDocumentos = async (tx, clienteId, documentos) =
   const pares = [['lote_id', 'posicao_id'], ['lote_destino_id', 'posicao_destino_id']];
   const ids = /** @type {string[]} */ ([...new Set(documentos.flatMap((d) => (d && typeof d === 'object' ? pares.map(([c]) => d[c]).filter((v) => typeof v === 'string' && v.trim()) : [])))]);
   if (!ids.length) return;
-  const posicoes = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, lote_entrada_id: true } });
+  const posicoes = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true } });
   if (!posicoes.length) return;
   const porId = new Map(posicoes.map((p) => [p.id, p]));
   for (const d of documentos) {
@@ -80,7 +80,7 @@ export const resolverPosicoesNosDocumentos = async (tx, clienteId, documentos) =
       const p = typeof d[campoLote] === 'string' ? porId.get(d[campoLote].trim()) : null;
       if (!p) continue;
       d[campoPosicao] = p.id;
-      d[campoLote] = p.lote_entrada_id ?? null;
+      d[campoLote] = null;
     }
   }
 };

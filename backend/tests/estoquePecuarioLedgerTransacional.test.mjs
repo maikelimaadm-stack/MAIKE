@@ -67,15 +67,13 @@ const criarCenario = async (opcoes = {}) => {
 const criarLote = async (cen, o) => {
   numeroLote += 1;
   const catEntrada = o.categoriaId === undefined ? cen.boi.id : o.categoriaId;
-  return prisma.lote.create({
+  const lote = await prisma.entradaAnimais.create({
     data: {
       cliente_id: cen.cliente.id,
       empresa_id: cen.empresa.id,
       numero_lote: `L${numeroLote}`,
       nome: `Lote ${numeroLote}`,
-      quantidade_entrada: o.quantidade,
       quantidade_cabecas: o.quantidadeCabecas ?? o.quantidade,
-      categoria_manejo_entrada_id: catEntrada,
       categoria_manejo_id: o.categoriaAtualId === undefined ? catEntrada : o.categoriaAtualId,
       categoria: o.categoriaTexto ?? (catEntrada ? 'BOI' : null),
       area_entrada_id: o.areaId,
@@ -85,6 +83,11 @@ const criarLote = async (cen, o) => {
       status: o.status ?? 'Ativo',
     },
   });
+  // D-PROD-411: o que entrou (cabeças e categoria de manejo) mora na linha da entrada.
+  if (o.quantidade > 0) {
+    await prisma.entradaAnimaisLinha.create({ data: { cliente_id: cen.cliente.id, empresa_id: cen.empresa.id, entrada_id: lote.id, ordem: 0, categoria: o.categoriaTexto ?? (catEntrada ? 'BOI' : ''), categoria_manejo_id: catEntrada, cabecas: o.quantidade } });
+  }
+  return lote;
 };
 
 /** ENTRADA coerente com o lote recém-cadastrado. */
@@ -161,8 +164,8 @@ describe('ledger pecuário L1 — cenário do proprietário', () => {
     await assertProjecaoConsistente(cen);
     const ev = await prisma.$queryRawUnsafe(`SELECT quantidade, area_destino_id FROM "${ESQUEMA}".ledger_pecuario_evento WHERE cliente_id = $1 AND tipo = 'ENTRADA'`, cen.cliente.id);
     assert.deepEqual(ev.map((e) => [Number(e.quantidade), e.area_destino_id]), [[1000, A]]);
-    const loteDepois = await prisma.lote.findUnique({ where: { id: lote.id } });
-    assert.equal(loteDepois.quantidade_entrada, 1000);
+    const loteDepois = await prisma.entradaAnimais.findUnique({ where: { id: lote.id } });
+    assert.equal((await prisma.entradaAnimaisLinha.findFirst({ where: { entrada_id: lote.id } })).cabecas, 1000);
     assert.equal(loteDepois.quantidade_cabecas, 1000);
     assert.equal(loteDepois.area_atual_id, A);
     assert.equal(loteDepois.updatedAt.getTime(), lote.updatedAt.getTime(), 'o ledger não escreve no Lote');

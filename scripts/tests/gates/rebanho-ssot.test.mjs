@@ -66,9 +66,9 @@ test('P107-LEGADO-DELEGA: desvio morto `if (true)` de volta ao legado falha', ()
 const ESCRITAS = [
   ['inserirLote', 'await inserirLote(tx, {});'],
   ['atualizarLote*', 'await atualizarLoteAuditado(tx, {});'],
-  ['tx.lote.update', 'await tx.lote.update({ where: {}, data: {} });'],
-  ['tx.lote.create', 'await tx.lote.create({ data: {} });'],
-  ['lote.updateMany', 'await prisma.lote.updateMany({ where: {}, data: {} });'],
+  ['tx.entradaAnimais.update', 'await tx.entradaAnimais.update({ where: {}, data: {} });'],
+  ['tx.entradaAnimais.create', 'await tx.entradaAnimais.create({ data: {} });'],
+  ['lote.updateMany', 'await prisma.entradaAnimais.updateMany({ where: {}, data: {} });'],
   ['SQL UPDATE "Lote"', 'await tx.$executeRaw`UPDATE "Lote" SET quantidade_cabecas = 0`;'],
 ];
 for (const arquivo of ['manejoMapaComandoService', 'manejoBaixaComandoService', 'movimentacaoMapaCancelamentoService']) {
@@ -81,8 +81,8 @@ for (const arquivo of ['manejoMapaComandoService', 'manejoBaixaComandoService', 
   }
 }
 
-test('P174-MAPA-SEM-LOTE: comentário que cita tx.lote.update não conta', () => {
-  const r = comCopia((dir) => editar(dir, `${MAPA}/manejoMapaComandoService.js`, (s) => `${s}\n// antes: tx.lote.update e inserirLote (removidos)\n`));
+test('P174-MAPA-SEM-LOTE: comentário que cita tx.entradaAnimais.update não conta', () => {
+  const r = comCopia((dir) => editar(dir, `${MAPA}/manejoMapaComandoService.js`, (s) => `${s}\n// antes: tx.entradaAnimais.update e inserirLote (removidos)\n`));
   assert.equal(r.status, 0, r.output);
 });
 
@@ -95,7 +95,7 @@ test('P174-MAPA-SEM-LOTE: serviço de cancelamento ausente falha', () => {
 // D-PROD-400 — exceção FECHADA: só a origem NASCIMENTO, só no arquivo dela, só a create com o motivo e o evento.
 const LEDGER = 'backend/src/modules/rebanhoLedger';
 const ORIGEM_NASCIMENTO = `${LEDGER}/rebanhoLedgerOrigemNascimento.js`;
-const CRIA_ORIGEM = "\nexport const criar = (tx, e) => tx.lote.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n";
+const CRIA_ORIGEM = "\nexport const criar = (tx, e) => tx.entradaAnimais.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n";
 
 test('P107-LEDGER-SEM-LOTE (D-PROD-400): a origem NASCIMENTO criada no arquivo dela, com o motivo e o evento, passa', () => {
   // O arquivo real já tem a única create (com o motivo e o evento): passa como está.
@@ -116,12 +116,12 @@ test('P107-LEDGER-SEM-LOTE (D-PROD-400): a mesma create em outro arquivo do moto
 });
 
 for (const [nome, linha] of [
-  ['sem o motivo NASCIMENTO', "\nexport const criar = (tx, e) => tx.lote.create({ data: { motivo_entrada: 'COMPRA', nascimento_evento_id: e.id } });\n"],
-  ['sem o evento do nascimento', "\nexport const criar = (tx) => tx.lote.create({ data: { motivo_entrada: 'NASCIMENTO' } });\n"],
-  ['com tx.lote.update', `${CRIA_ORIGEM}export const mudar = (tx) => tx.lote.update({ where: {}, data: {} });\n`],
-  ['com tx.lote.delete', `${CRIA_ORIGEM}export const apagar = (tx) => tx.lote.delete({ where: {} });\n`],
-  ['com tx.lote.createMany', `${CRIA_ORIGEM}export const varias = (tx) => tx.lote.createMany({ data: [] });\n`],
-  ['com duas creates', `${CRIA_ORIGEM}export const outra = (tx, e) => tx.lote.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n`],
+  ['sem o motivo NASCIMENTO', "\nexport const criar = (tx, e) => tx.entradaAnimais.create({ data: { motivo_entrada: 'COMPRA', nascimento_evento_id: e.id } });\n"],
+  ['sem o evento do nascimento', "\nexport const criar = (tx) => tx.entradaAnimais.create({ data: { motivo_entrada: 'NASCIMENTO' } });\n"],
+  ['com tx.entradaAnimais.update', `${CRIA_ORIGEM}export const mudar = (tx) => tx.entradaAnimais.update({ where: {}, data: {} });\n`],
+  ['com tx.entradaAnimais.delete', `${CRIA_ORIGEM}export const apagar = (tx) => tx.entradaAnimais.delete({ where: {} });\n`],
+  ['com tx.entradaAnimais.createMany', `${CRIA_ORIGEM}export const varias = (tx) => tx.entradaAnimais.createMany({ data: [] });\n`],
+  ['com duas creates', `${CRIA_ORIGEM}export const outra = (tx, e) => tx.entradaAnimais.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n`],
   ['com SQL UPDATE "Lote"', `${CRIA_ORIGEM}export const sql = (tx) => tx.$executeRaw\`UPDATE "Lote" SET status = 'Inativo'\`;\n`],
   ['com inserirLote', `${CRIA_ORIGEM}export const legado = (tx) => inserirLote(tx, {});\n`],
 ]) {

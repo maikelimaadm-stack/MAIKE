@@ -121,7 +121,7 @@ try {
     const { inventarioSchema } = await import('./cutoverRebanhoLib.mjs');
     const schema = await inventarioSchema(prisma);
     const empresas = await prisma.$queryRaw`SELECT e.id, e.nome,
-        (SELECT COUNT(*)::int FROM "Lote" l WHERE l.cliente_id = e.cliente_id AND l.empresa_id = e.id) AS lotes,
+        (SELECT COUNT(*)::int FROM "CADANIMAIS" l WHERE l.cliente_id = e.cliente_id AND l.empresa_id = e.id) AS lotes,
         (SELECT COUNT(*)::int FROM "MovimentacaoMapa" m WHERE m.cliente_id = e.cliente_id AND m.empresa_id = e.id) AS movimentacoes
       FROM "Empresa" e WHERE e.cliente_id = ${clienteId} ORDER BY e.id`;
     console.log(JSON.stringify({ modo: 'INVENTARIO', resultado: schema.schema_r2e_pronto ? 'SCHEMA_R2E_PRONTO' : 'CUTOVER_SCHEMA_PENDENTE', ...schema, empresas }, null, 2));

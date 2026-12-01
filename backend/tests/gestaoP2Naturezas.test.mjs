@@ -88,7 +88,7 @@ const fotografiaProibidas = async (clienteId) => {
   const p = prisma();
   const w = { where: { cliente_id: clienteId } };
   return JSON.stringify({
-    lote: await p.lote.count(w), produto: await p.produto.count(w), mov: await p.movimentacaoEstoque.count(w),
+    lote: await p.entradaAnimais.count(w), produto: await p.produto.count(w), mov: await p.movimentacaoEstoque.count(w),
     nota: await p.estoqueLoteNota.count(w), posicao: await p.posicaoRebanho.count(w), evento: await p.eventoRebanho.count(w),
     movMapa: await p.movimentacaoMapa.count(w), fornecedor: await p.fornecedor.count(w), cc: await p.centroCusto.count(w), cr: await p.centroResultado.count(w),
   });

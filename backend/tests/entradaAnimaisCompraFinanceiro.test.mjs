@@ -66,7 +66,7 @@ const compra = (x, extra = {}) => ({
 });
 
 const contas = async (c) => prisma().operacaoFinanceira.findMany({ where: { cliente_id: c }, include: { titulos: { orderBy: { numero_parcela: 'asc' } }, rateios: true } });
-const lotes = async (c) => prisma().lote.findMany({ where: { cliente_id: c } });
+const lotes = async (c) => prisma().entradaAnimais.findMany({ where: { cliente_id: c } });
 
 describe('CF-1 — empresa no financeiro, à vista', () => {
   test('conta a pagar confirmada pela Central, total = custo, 1 título no dia da entrada, ligada à entrada', async () => {

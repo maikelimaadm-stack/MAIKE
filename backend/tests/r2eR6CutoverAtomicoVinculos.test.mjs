@@ -55,7 +55,7 @@ const entrada = async (c, { nome = 'LOTE', qtd = 500, data = '2026-10-01' } = {}
 };
 /** Movimento legado pré-existente (base antiga), escrito direto no banco. */
 const legadoTransferido = async (c, l, qtd) => {
-  await prisma().lote.update({ where: { id: l.id }, data: { quantidade_cabecas: l.quantidade_cabecas - qtd } });
+  await prisma().entradaAnimais.update({ where: { id: l.id }, data: { quantidade_cabecas: l.quantidade_cabecas - qtd } });
   return prisma().movimentacaoMapa.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { tipo: 'Transferência de Área', lote_id: l.id, quantidade_animais: qtd, data_movimentacao: '2026-10-28' } } });
 };
 const adminDe = async (c) => (await prisma().usuario.findFirst({ where: { cliente_id: c.cliente.id, papel_tenant: 'administrador' } })).id;
@@ -64,7 +64,7 @@ const foto = async (c) => {
   const w = { cliente_id: c.cliente.id };
   const p = prisma();
   return {
-    lotes: (await p.lote.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.area_atual_id, l.excluido_em?.toISOString() ?? null]),
+    lotes: (await p.entradaAnimais.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.area_atual_id, l.excluido_em?.toISOString() ?? null]),
     movs: await p.movimentacaoMapa.count({ where: w }),
     ativacoes: await p.rebanhoLedgerAtivacao.count({ where: w }),
     posicoes: await p.posicaoRebanho.count({ where: w }),
@@ -129,7 +129,7 @@ describe('R6-A — cutover atômico', () => {
     assert.deepEqual([depois.movs, depois.ativacoes], [0, 1]);
     const posA = await prisma().posicaoRebanho.findFirst({ where: { cliente_id: c.cliente.id, area_id: c.A.id } });
     assert.equal(posA.quantidade_cabecas, 500, 'a linha do tempo começa na entrada original');
-    assert.equal((await prisma().lote.findUnique({ where: { id: l.id } })).quantidade_cabecas, 500, 'cadastro de entrada restaurado');
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: l.id } })).quantidade_cabecas, 500, 'cadastro de entrada restaurado');
     assert.deepEqual(await acessos(c), acessoAntes);
     assert.deepEqual(await foto(outro), outroAntes, 'outro tenant intocado');
     assert.equal(await prisma().rebanhoLedgerAtivacao.count({ where: { cliente_id: c.cliente.id, empresa_id: outraEmpresa.id } }), 0, 'outra empresa intocada');
@@ -285,8 +285,8 @@ describe('R6-D — vínculos causais no cancelamento do ledger', () => {
     assert.deepEqual(await saldos(c), antes);
     assert.equal((await cancelar(c, p.json().movimentacao.id)).statusCode, 200);
     assert.equal((await cancelar(c, c.transf.id)).statusCode, 200);
-    const l = await prisma().lote.findUnique({ where: { id: c.lote.id } });
-    assert.deepEqual([l.quantidade_cabecas, l.quantidade_entrada, l.area_atual_id], [500, 500, c.A.id], 'manejo nunca altera o cadastro de entrada');
+    const l = await prisma().entradaAnimais.findUnique({ where: { id: c.lote.id }, include: { linhas: true } });
+    assert.deepEqual([l.quantidade_cabecas, l.linhas.reduce((t, x) => t + x.cabecas, 0), l.area_atual_id], [500, 500, c.A.id], 'manejo nunca altera o cadastro de entrada');
   });
 });
 
@@ -300,7 +300,7 @@ describe('R7-A — inventário antes do schema R2E (somente leitura, fail-closed
     const p = prisma();
     await p.$executeRawUnsafe(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
     await p.$executeRawUnsafe(`CREATE SCHEMA ${SCHEMA}`);
-    for (const t of ['Empresa', 'Lote', 'MovimentacaoMapa', 'LancamentoTarefa']) await p.$executeRawUnsafe(`CREATE TABLE ${SCHEMA}."${t}" (LIKE public."${t}" INCLUDING ALL)`);
+    for (const t of ['Empresa', 'CADANIMAIS', 'MovimentacaoMapa', 'LancamentoTarefa']) await p.$executeRawUnsafe(`CREATE TABLE ${SCHEMA}."${t}" (LIKE public."${t}" INCLUDING ALL)`);
     await p.$executeRawUnsafe(`ALTER TABLE ${SCHEMA}."LancamentoTarefa" DROP COLUMN "posicao_id"`);
     await p.$executeRawUnsafe(`INSERT INTO ${SCHEMA}."Empresa" (id, cliente_id, numero_empresa, apelido, nome, "updatedAt") VALUES ('emp-r7', 'cli-r7', 1, 'F', 'Fazenda R7', now())`);
     const url = comSchema(process.env.DATABASE_URL, SCHEMA);

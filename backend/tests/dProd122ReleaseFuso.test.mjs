@@ -170,12 +170,12 @@ describe('PR190-R2 B — empresa ativada sem fuso', () => {
     const p = prisma();
     const setor = await p.setor.create({ data: { cliente_id: t.cliente.id, empresa_id: t.empresa.id, numero_setor: '1', nome: 'S' } });
     const area = await p.areaPastagem.create({ data: { cliente_id: t.cliente.id, empresa_id: t.empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: '1', nome: 'A', tamanho_hectares: 10 } });
-    const antes = { lotes: await p.lote.count(), eventos: await p.eventoRebanho.count(), audits: await p.auditLog.count(), ops: await p.operacaoIdempotente.count() };
+    const antes = { lotes: await p.entradaAnimais.count(), eventos: await p.eventoRebanho.count(), audits: await p.auditLog.count(), ops: await p.operacaoIdempotente.count() };
     const r = await req('POST', '/lotes', t.tok, { empresa_id: t.empresa.id, nome: 'L', quantidade_cabecas: 5, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_entrada_id: area.id, area_atual_id: area.id, data_entrada: '2026-11-04', motivo_entrada: 'Compra', status: 'Ativo' });
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code, 'EMPRESA_FUSO_NAO_CONFIGURADO');
     assert.match(r.json().message, /Fuso horário da fazenda/);
-    assert.deepEqual({ lotes: await p.lote.count(), eventos: await p.eventoRebanho.count(), audits: await p.auditLog.count(), ops: await p.operacaoIdempotente.count() }, antes);
+    assert.deepEqual({ lotes: await p.entradaAnimais.count(), eventos: await p.eventoRebanho.count(), audits: await p.auditLog.count(), ops: await p.operacaoIdempotente.count() }, antes);
   }));
 
   test('B2: empresa NÃO ativada sem fuso não bloqueia o portão (só as ativadas contam)', async () => {

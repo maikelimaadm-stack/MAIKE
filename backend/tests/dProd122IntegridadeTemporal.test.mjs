@@ -104,7 +104,7 @@ const fotografia = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
   return {
-    lotes: (await p.lote.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.area_atual_id, l.data_entrada?.toISOString?.() ?? null]),
+    lotes: (await p.entradaAnimais.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.area_atual_id, l.data_entrada?.toISOString?.() ?? null]),
     posicoes: (await p.posicaoRebanho.findMany({ where: w, orderBy: { id: 'asc' } })).map((x) => [x.id, x.quantidade_cabecas, x.peso_medio_kg === null ? null : Number(x.peso_medio_kg), x.categoria]),
     ativacoes: await p.rebanhoLedgerAtivacao.count({ where: w }),
     eventos: await p.eventoRebanho.count({ where: w }),

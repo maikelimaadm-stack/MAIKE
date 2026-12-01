@@ -39,6 +39,7 @@
  * Lote → MovimentacaoMapa, sempre ORDER BY id.
  */
 import { createHash } from 'node:crypto';
+import { comEntradaDasLinhas } from '../../backend/src/modules/lotes/entradaDasLinhas.js';
 
 const ORIGENS_DERIVADAS = Object.freeze(['MOVIMENTACAO', 'REVERSAO MOVIMENTACAO', 'MUDANCA DE CATEGORIA', 'EDICAO MOVIMENTACAO']);
 const normal = (v) =>
@@ -118,7 +119,11 @@ const carregar = async (tx, clienteId, empresaId) => {
   if (!empresa) throw new ResetRecusado('EMPRESA_FORA_DO_ESCOPO', 'empresa não encontrada neste cliente');
   const ativacao = await tx.rebanhoLedgerAtivacao.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true } });
   if (ativacao) throw new ResetRecusado('LEDGER_JA_ATIVO', 'o ledger já está ativo nesta empresa; o reset é só para ANTES da ativação');
-  const lotes = await tx.lote.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, excluido_em: null }, orderBy: { id: 'asc' } });
+  // Etapa 3B-2: o que entrou (cabeças, categoria, categoria de manejo, peso) vem das linhas da entrada.
+  const lotes = (await tx.entradaAnimais.findMany({
+    where: { cliente_id: clienteId, empresa_id: empresaId, excluido_em: null }, orderBy: { id: 'asc' },
+    include: { linhas: { orderBy: { ordem: 'asc' } } },
+  })).map(comEntradaDasLinhas);
   const movimentacoes = await tx.movimentacaoMapa.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, orderBy: { id: 'asc' } });
   const entradas = lotes.filter((l) => !ehDerivado(l) && !ehNascimentoLegado(l));
   const retirados = lotes.filter((l) => ehDerivado(l) || ehNascimentoLegado(l));
@@ -161,7 +166,7 @@ export const travarEmpresaParaCorte = async (tx, clienteId, empresaId) => {
   const [empresa] = await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${clienteId} AND id = ${empresaId} FOR UPDATE`;
   if (!empresa) throw new ResetRecusado('EMPRESA_FORA_DO_ESCOPO', 'empresa não encontrada neste cliente');
   await tx.$queryRaw`SELECT id FROM "AreaPastagem" WHERE cliente_id = ${clienteId} AND empresa_id = ${empresaId} ORDER BY id FOR UPDATE`;
-  await tx.$queryRaw`SELECT id FROM "Lote" WHERE cliente_id = ${clienteId} AND empresa_id = ${empresaId} ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE cliente_id = ${clienteId} AND empresa_id = ${empresaId} ORDER BY id FOR UPDATE`;
   await tx.$queryRaw`SELECT id FROM "MovimentacaoMapa" WHERE cliente_id = ${clienteId} AND empresa_id = ${empresaId} ORDER BY id FOR UPDATE`;
 };
 
@@ -223,10 +228,10 @@ export const executarResetNaTransacao = async (tx, { clienteId, empresaId, confi
     if (confirmado === false) throw new ResetRecusado('BACKUP_NAO_CONFERIDO', 'o backup não pôde ser conferido; nada foi alterado');
     const apagadas = await tx.movimentacaoMapa.deleteMany({ where: { cliente_id: clienteId, empresa_id: empresaId, id: { in: p.movimentacoes.map((m) => m.id) } } });
     for (const l of p.aRestaurar) {
-      await tx.lote.update({ where: { cliente_id_id: { cliente_id: clienteId, id: l.id } }, data: estadoDeEntrada(l) });
+      await tx.entradaAnimais.update({ where: { cliente_id_id: { cliente_id: clienteId, id: l.id } }, data: estadoDeEntrada(l) });
     }
     for (const l of p.retirados) {
-      await tx.lote.update({ where: { cliente_id_id: { cliente_id: clienteId, id: l.id } }, data: { excluido_em: agora, status: 'Inativo', quantidade_cabecas: 0 } });
+      await tx.entradaAnimais.update({ where: { cliente_id_id: { cliente_id: clienteId, id: l.id } }, data: { excluido_em: agora, status: 'Inativo', quantidade_cabecas: 0 } });
     }
     if (p.operacoes.length) {
       await tx.operacaoIdempotente.updateMany({ where: { cliente_id: clienteId, id: { in: p.operacoes.map((o) => o.id) }, status: 'committed' }, data: { status: 'desfeito' } });

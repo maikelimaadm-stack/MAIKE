@@ -74,9 +74,9 @@ describe('PR174-R1 achados (comportamento correto)', () => {
     // PR174-R5: movimento legado = dado pré-existente (base anterior ao cutover).
     const m = await baixaLegada({ lote: l, quantidade: 5, data: '2026-10-28T12:00:00.000Z' });
     assert.equal((await ativar(c)).statusCode, 201);
-    const antes = (await prisma().lote.findUnique({ where: { id: l.id } })).quantidade_cabecas;
+    const antes = (await prisma().entradaAnimais.findUnique({ where: { id: l.id } })).quantidade_cabecas;
     const r = await req('POST', `/movimentacoes-mapa/${m.movimentacao.id}/cancelamento`, c.tok, { operation_id: opId(), motivo: 'teste drift' });
-    const depois = (await prisma().lote.findUnique({ where: { id: l.id } })).quantidade_cabecas;
+    const depois = (await prisma().entradaAnimais.findUnique({ where: { id: l.id } })).quantidade_cabecas;
     const ledger = (await posicoes(c)).reduce((t, p) => t + p.quantidade_cabecas, 0);
     console.log(`  cancelamento legado: HTTP ${r.statusCode} ${r.json().code ?? ''}; Lote ${antes}→${depois}; ledger ${ledger}`);
     assert.equal(r.statusCode, 409, r.body);

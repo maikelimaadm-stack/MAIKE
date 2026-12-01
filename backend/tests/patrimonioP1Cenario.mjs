@@ -122,7 +122,7 @@ const FORA_DO_PATRIMONIO = Object.freeze(
  * tanques (`produtoL`/`produtoKG`), e o cadastro do bem nunca cria nem muda um.
  */
 export const ESTOQUE_FINANCEIRO_VAZIOS = Object.freeze([
-  'movimentacaoEstoque', 'estoqueLoteNota', 'operacaoFinanceira', 'operacaoFinanceiraItem', 'tituloFinanceiro', 'liquidacaoFinanceira', 'lote',
+  'movimentacaoEstoque', 'estoqueLoteNota', 'operacaoFinanceira', 'operacaoFinanceiraItem', 'tituloFinanceiro', 'liquidacaoFinanceira', 'entradaAnimais',
   'naturezaFinanceira', 'perfilFinanceiroEmpresa', 'localEstoque', 'centroResultado', 'centroCustoResultado',
 ]);
 

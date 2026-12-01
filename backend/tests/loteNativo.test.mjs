@@ -5,7 +5,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, garantirEmpresaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -26,7 +26,9 @@ beforeEach(async () => {
 });
 
 const tenantAutenticado = async (opcoes) => {
-  const { credenciais } = await criarTenant(opcoes);
+  const { cliente, credenciais } = await criarTenant(opcoes);
+  // D-PROD-411: a linha da entrada tem FK para a fazenda — a 'emp-1' dos testes precisa existir.
+  await garantirEmpresaDeTeste(getPrismaClient(), cliente.id, 'emp-1');
   const { corpo } = await autenticarNoApp(app, credenciais);
   return { token: corpo.token };
 };
@@ -110,6 +112,7 @@ describe('P5.1 — Lote', () => {
 
   test('DELETE bloqueado com movimentação do mapa (LOTE_DELETE_BLOCKED)', async () => {
     const tenant = await criarTenant();
+    await garantirEmpresaDeTeste(getPrismaClient(), tenant.cliente.id, 'emp-1');
     const { corpo: login } = await autenticarNoApp(app, tenant.credenciais);
     const token = login.token;
 

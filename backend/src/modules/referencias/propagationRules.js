@@ -39,7 +39,7 @@ export const ORIGENS = Object.freeze({
     dependentes: [
       { tabela: 'AreaPastagem', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
       { tabela: 'PontoSuplementacao', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
-      { tabela: 'Lote', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
+      { tabela: 'CADANIMAIS', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
       // G4 — o bebedouro guarda o nome do setor como o cocho guarda.
       { tabela: 'Bebedouro', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
       { tabela: 'MovimentacaoMapa', documento: true, chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
@@ -76,8 +76,8 @@ export const ORIGENS = Object.freeze({
     ],
   },
   Lote: {
-    tabela: 'Lote',
-    delegate: 'lote',
+    tabela: 'CADANIMAIS',
+    delegate: 'entradaAnimais',
     porEmpresa: true,
     // Ordem deliberada (documentos JSON antes da tarefa): o teste de falha no
     // meio prova que o que já foi escrito é desfeito.
@@ -116,8 +116,8 @@ const nomeDaArea = (campo) => (o) => ({ [campo]: o.nome });
  * @type {readonly Dependente[]}
  */
 export const DEPENDENTES_NOME_AREA = Object.freeze([
-  { tabela: 'Lote', chave: 'area_atual_id', valores: nomeDaArea('area_atual_nome') },
-  { tabela: 'Lote', chave: 'area_entrada_id', valores: nomeDaArea('area_entrada_nome') },
+  { tabela: 'CADANIMAIS', chave: 'area_atual_id', valores: nomeDaArea('area_atual_nome') },
+  { tabela: 'CADANIMAIS', chave: 'area_entrada_id', valores: nomeDaArea('area_entrada_nome') },
   { tabela: 'LancamentoTarefa', chave: 'area_id', valores: nomeDaArea('area_nome') },
   { tabela: 'PontoSuplementacao', chave: 'area_vinculada_id', valores: nomeDaArea('area_vinculada_nome') },
   { tabela: 'Bebedouro', chave: 'pasto_id', valores: nomeDaArea('pasto_nome') },

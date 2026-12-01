@@ -1,21 +1,21 @@
 /**
  * Rebanho por pasto × categoria, etapa 3A (D-PROD-400, D-PROD-389) — a ORIGEM NASCIMENTO.
  *
- * No modelo `pasto_categoria` toda cabeça tem origem. A dos filhotes é uma linha em `Lote` com
+ * No modelo `pasto_categoria` toda cabeça tem origem. A dos filhotes é uma entrada (`CADANIMAIS`) com
  * `motivo_entrada = 'NASCIMENTO'` e `nascimento_evento_id` = o `EventoRebanho` NASCIMENTO que a criou — escondida da
- * lista "Entrada de animais" (`GET /lotes` não a mostra). É a ÚNICA escrita em `Lote` permitida ao motor do rebanho
- * (exceção fechada do gate `gate:rebanho-ssot`, P107-LEDGER-SEM-LOTE): só este arquivo chama `tx.lote.create`, uma
+ * lista "Entrada de animais" (`GET /lotes` não a mostra). É a ÚNICA escrita na entrada permitida ao motor do rebanho
+ * (exceção fechada do gate `gate:rebanho-ssot`, P107-LEDGER-SEM-LOTE): só este arquivo chama `tx.entradaAnimais.create`, uma
  * vez, sempre com `motivo_entrada: 'NASCIMENTO'` e `nascimento_evento_id`.
  *
  * Contrato da origem criada:
  *  - `cliente_id`/`empresa_id` do evento; `numero_lote` pela mesma sequência das entradas (`EntidadeCodigoSequencia`,
  *    entidade `Lote`, escopo do tenant — como o cadastro), `nome` = rótulo automático ("Nascimento · Nº <n> · dd/mm/aaaa");
  *  - `data_entrada` = dia do evento; `area_entrada_*` e `area_atual_*` = a área do nascimento (setor da área);
- *  - `quantidade_entrada` = `quantidade_cabecas` = filhotes do evento; `categoria`/`sexo`/`categoria_manejo_*` do filhote
- *    (nulos quando o evento tem filhotes de mais de uma classificação);
+ *  - `quantidade_cabecas` = filhotes do evento; `categoria`/`sexo`/`categoria_manejo_*` do filhote (nulos quando o evento
+ *    tem filhotes de mais de uma classificação); etapa 3B-2: UMA linha (`CADANIMAISLINHA`) com as mesmas cabeças e
+ *    classificação (categoria vazia sem classificação única);
  *  - `status 'Ativo'`, `origem 'NASCIMENTO'`, `motivo_entrada 'NASCIMENTO'`, `nascimento_evento_id`;
- *  - NÃO passa por `registrarEntradaSeAtivo` (as cabeças entram pela partida do próprio nascimento, com esta origem);
- *  - a volta registra `RebanhoMigracaoItem` tipo `origem_nascimento_criada` quando a origem nasce na MIGRAÇÃO.
+ *  - NÃO passa por `registrarEntradaSeAtivo` (as cabeças entram pela partida do próprio nascimento, com esta origem).
  *
  * Decisão do WP-B: UMA origem por EVENTO de nascimento (a mesma regra da migração: "uma origem NASCIMENTO por evento"),
  * não uma por linha — machos e fêmeas do mesmo parto contam como a mesma procedência.
@@ -50,20 +50,16 @@ export const criarOrigemNascimento = async (tx, contexto, p) => {
   const area = await tx.areaPastagem.findFirst({ where: { cliente_id: p.clienteId, empresa_id: p.empresaId, id: p.areaId }, select: { nome: true, setor_id: true, setor_nome: true } });
   const numero = String(await reservarNumero(tx, { clienteId: p.clienteId, entidade: ENTIDADE_SEQUENCIA_ENTRADA, escopoTipo: ESCOPO_TENANT }));
   const areaNome = p.areaNome ?? area?.nome ?? null;
-  const origem = await tx.lote.create({
+  const origem = await tx.entradaAnimais.create({
     data: {
       cliente_id: p.clienteId,
       empresa_id: p.empresaId,
       numero_lote: numero,
       nome: rotuloDaOrigemNascimento(numero, p.dia),
       quantidade_cabecas: p.quantidade,
-      quantidade_entrada: p.quantidade,
       categoria: p.categoria ?? null,
-      categoria_entrada: p.categoria ?? null,
       categoria_manejo_id: p.categoriaManejoId ?? null,
       categoria_manejo_nome: p.categoriaManejoNome ?? null,
-      categoria_manejo_entrada_id: p.categoriaManejoId ?? null,
-      categoria_manejo_entrada_nome: p.categoriaManejoNome ?? null,
       sexo: p.sexo ?? null,
       setor_id: area?.setor_id ?? null,
       setor_nome: area?.setor_nome ?? null,
@@ -79,6 +75,16 @@ export const criarOrigemNascimento = async (tx, contexto, p) => {
       campos_personalizados: {},
     },
   });
+  // Etapa 3B-2: o que entrou mora na linha (uma, como toda entrada de uma categoria; sem classificação única, a
+  // categoria fica vazia, a mesma regra da migration).
+  if (p.quantidade > 0) {
+    await tx.entradaAnimaisLinha.create({
+      data: {
+        cliente_id: p.clienteId, empresa_id: p.empresaId, entrada_id: origem.id, ordem: 0, categoria: p.categoria ?? '', sexo: p.sexo ?? null,
+        categoria_manejo_id: p.categoriaManejoId ?? null, categoria_manejo_nome: p.categoriaManejoNome ?? null, cabecas: p.quantidade,
+      },
+    });
+  }
   await registrarEvento(contexto, {
     acao: 'create',
     entidade: 'Lote',

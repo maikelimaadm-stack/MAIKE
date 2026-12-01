@@ -137,8 +137,7 @@ describe('Modelo novo — entrada', () => {
     const e2 = await entrada(c, { qtd: 10, peso: 400, data: '2026-10-05' });
     const g = await grupo(c, c.A, BOI);
     assert.ok(g, 'grupo pasto × categoria criado');
-    assert.equal(g.lote_entrada_id, null);
-    assert.deepEqual(g.linhagem, []);
+    assert.ok(!('lote_entrada_id' in g) && !('linhagem' in g), 'etapa 3B-2: as colunas antigas saíram da posição');
     assert.equal(g.nome, `PASTO A · ${BOI}`);
     assert.equal(await prisma().posicaoRebanho.count({ where: { cliente_id: c.cliente.id } }), 1, 'uma posição só');
     assert.equal(await qtd(c, g.id), 20);
@@ -159,7 +158,7 @@ describe('Modelo novo — entrada', () => {
     assert.equal(gAz.nome, `PASTO A · ${BOI} · AZ`);
     assert.equal(gAz.identificador_desde.toISOString().slice(0, 10), '2026-10-07');
     assert.deepEqual(await porOrigem(c, gAz.id), { [e4.id]: 7 });
-    assert.equal((await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e1.id } } })).quantidade_cabecas, 10, 'Lote não é escrito pelo motor');
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e1.id } } })).quantidade_cabecas, 10, 'Lote não é escrito pelo motor');
     await conferir(c);
   });
 
@@ -282,11 +281,12 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     const c = await cenario();
     const m = await entrada(c, { qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
     const r = await ok(rebanho(c, 'Nascimento', [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 3, peso_medio_kg: 30 }, { sexo: 'Fêmea', categoria_mae: VACA, quantidade: 2 }]));
-    const origens = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } });
+    const origens = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' }, include: { linhas: true } });
     assert.equal(origens.length, 1, 'uma origem por evento');
     const o = origens[0];
     assert.equal(o.nascimento_evento_id, r.evento.id);
-    assert.equal(o.quantidade_entrada, 5);
+    // Etapa 3B-2 (D-PROD-411): a origem NASCIMENTO nasce com a linha dela (cabeças do evento, sem classificação única).
+    assert.deepEqual(o.linhas.map((l) => [l.ordem, l.cabecas, l.categoria]), [[0, 5, '']]);
     assert.equal(o.data_entrada.toISOString().slice(0, 10), '2026-11-02');
     assert.match(o.nome, /^Nascimento · Nº \d+ · 02\/11\/2026$/);
     const lista = await ok(req('GET', '/lotes', c.tok), 200);
@@ -309,7 +309,7 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     // Cancelar o nascimento: os filhotes saem; a origem fica (sem cabeças).
     await ok(cancelar(c, r.movimentacao.id), 200);
     assert.equal(await qtd(c, bz.id), 0);
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } }), 1);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } }), 1);
     await conferir(c);
   });
 
@@ -331,29 +331,29 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
 
 // ═══ Posição antiga, identificador, exclusão e correção de entrada ═════════
 
-/** Posição ANTIGA (chave por origem) já migrada para o grupo `g`, gravada à mão. */
+/**
+ * Posição ANTIGA (chave por origem), gravada à mão. Etapa 3B-2 (D-PROD-411): elas saíram do banco na migration e o
+ * rastreio da migração também; a recusa fica como defesa (sem o grupo novo, que não é mais rastreado).
+ */
 const posicaoMigrada = async (c, g, lote) => {
-  const p = prisma();
-  const antiga = await p.posicaoRebanho.create({
+  void g;
+  return prisma().posicaoRebanho.create({
     data: {
       cliente_id: c.cliente.id, empresa_id: c.empresa.id, area_id: c.A.id, chave_identidade: JSON.stringify([lote.id, 'BOI 25 A 36 MESES', 'MACHO', null]),
-      lote_entrada_id: lote.id, linhagem: [], nome: 'LOTE ANTIGO', numero_lote: lote.numero_lote, categoria: BOI, sexo: 'Macho', quantidade_cabecas: 0,
+      nome: 'LOTE ANTIGO', categoria: BOI, sexo: 'Macho', quantidade_cabecas: 0,
     },
   });
-  const mig = await p.rebanhoMigracaoModelo.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, operation_id: opId(), assinatura: 'x'.repeat(64), ativada_em: new Date() } });
-  await p.rebanhoPosicaoMigrada.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, migracao_id: mig.id, posicao_antiga_id: antiga.id, posicao_nova_id: g.id, origem_antiga: lote.id, origem_id: lote.id } });
-  return antiga;
 };
 
 describe('Modelo novo — guardas do modelo', () => {
-  test('G1: id de posição antiga (migrada) → 409 REBANHO_POSICAO_MIGRADA com o grupo novo', async () => {
+  test('G1: id de posição antiga (defesa: elas saíram do banco na etapa 3B-2) → 409 REBANHO_POSICAO_MIGRADA', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 10 });
     const g = await grupo(c, c.A, BOI);
     const antiga = await posicaoMigrada(c, g, l);
     const r = await transferir(c, [{ posicao_id: antiga.id, quantidade: 1 }], c.B);
     assert.equal(r.statusCode, 409, r.body);
-    assert.deepEqual([r.json().code, r.json().details.posicao_id, r.json().details.posicao_nova_id], ['REBANHO_POSICAO_MIGRADA', antiga.id, g.id]);
+    assert.deepEqual([r.json().code, r.json().details.posicao_id, r.json().details.posicao_nova_id], ['REBANHO_POSICAO_MIGRADA', antiga.id, null]);
     const p = await rebanho(c, 'Pesagem', [{ lote_id: antiga.id, peso_medio_kg: 400 }]);
     assert.equal(p.statusCode, 409, p.body);
     assert.equal(p.json().code, 'REBANHO_POSICAO_MIGRADA');
