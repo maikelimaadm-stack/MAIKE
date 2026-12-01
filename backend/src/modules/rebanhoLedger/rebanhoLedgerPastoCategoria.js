@@ -350,6 +350,21 @@ export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lo
   }
   const eventos = [...new Map(partidas.map((p) => [p.evento_id, p.evento])).values()];
   const tocadas = [...new Set(partidas.map((p) => p.posicao_id))];
+  // D-PROD-409: as cabeças vieram de um evento AGREGADO da ativação (saldo de abertura ou migração) que também pôs
+  // outras origens no mesmo grupo — o peso gravado é a média das origens e não se separa por origem. Excluir só esta
+  // entrada deixaria as outras com o peso errado; recusa (o grupo fica como está).
+  for (const ev of eventos) {
+    if (eventoDaEntradaDoLote(ev, lote.id)) continue;
+    const outra = await tx.partidaRebanho.findFirst({
+      where: { cliente_id: clienteId, evento_id: ev.id, posicao_id: { in: tocadas }, ativa: true, NOT: { origem_id: lote.id } },
+      select: { posicao_id: true },
+    });
+    if (outra) {
+      throw new AppError('REBANHO_ENTRADA_ABERTURA_COMPARTILHADA', 'as cabeças desta entrada vieram do saldo de abertura junto com outras entradas do mesmo grupo; o peso do grupo é a média delas e não se separa — a entrada não pode ser excluída sozinha (nada foi alterado)', {
+        details: { id: lote.id, evento_id: ev.id, evento_tipo: ev.tipo, posicao_id: outra.posicao_id },
+      });
+    }
+  }
   // Nada depois: nenhum fato ativo posterior à entrada nos grupos dela (o grupo é compartilhado com outras origens).
   for (const ev of eventos) {
     const depois = await fatoPosteriorNasPosicoes(tx, clienteId, tocadas, { id: ev.id, dia: diaDoBanco(ev.data_operacional), registrado_em: ev.registrado_em }, { excluir: eventos.map((x) => x.id) });

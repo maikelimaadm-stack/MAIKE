@@ -27,6 +27,7 @@ Só código. **Sem migration**; `backend/prisma/schema.prisma` não muda; as tab
 - **Nada no banco muda** nesta etapa: sem migration, sem schema; as posições antigas e o rastreio da migração ficam guardados (a recusa `REBANHO_POSICAO_MIGRADA` e a guarda de nascimento ainda os leem).
 - **Falha fechada:** uma ativação antiga com saldo nunca é lida pelo modelo que saiu — 409 `REBANHO_MODELO_ANTIGO`, nada gravado. Antes do deploy, conferir no banco (só leitura) que não há empresa com `modelo` NULL e partida ativa: `SELECT a.empresa_id FROM "RebanhoLedgerAtivacao" a WHERE a.modelo IS DISTINCT FROM 'pasto_categoria' AND EXISTS (SELECT 1 FROM "PartidaRebanho" x WHERE x.cliente_id = a.cliente_id AND x.empresa_id = a.empresa_id AND x.ativa)` deve voltar vazio. Empresa ativada sem saldo (só cadastrada) passa sozinha no primeiro comando.
 - **Toda partida nova tem origem:** a única gravação de partida é `inserirPartidasComOrigem`, que recusa `origem_id` vazio; o gate garante que não há outra.
+- **Entrada vinda do saldo de abertura (revisão da PR):** a abertura põe várias entradas no mesmo grupo com o peso médio delas. Excluir só uma dessas entradas deixaria as outras com o peso errado; agora a exclusão recusa com 409 `REBANHO_ENTRADA_ABERTURA_COMPARTILHADA` e nada muda. A entrada sozinha no grupo dela continua podendo sair (teste em `rebanhoEtapa3b1ModeloUnico`, A3).
 
 ## Como o peão usa
 

@@ -144,6 +144,21 @@ describe('etapa 3B-1 — a ativação do ledger já nasce no modelo pasto × cat
     const antes = await req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-09-20T12:00:00.000Z', itens: [{ posicao_id: gA.id, quantidade: 1 }] });
     assert.equal(antes.statusCode, 409, antes.body);
     assert.equal(antes.json().code, 'REBANHO_ANTES_DO_CORTE');
+
+    // Revisão da PR #498: excluir SÓ uma entrada que dividiu a abertura (e o peso médio) com outra no mesmo grupo
+    // deixaria as cabeças restantes com o peso errado (6 × 300 + 4 × 360 = 324; sem as 4, ficaria 324 e não 300).
+    const del = await req('DELETE', `/lotes/${l2.id}`, c.tok);
+    assert.equal(del.statusCode, 409, del.body);
+    assert.equal(del.json().code, 'REBANHO_ENTRADA_ABERTURA_COMPARTILHADA');
+    const gA2 = (await grupos(c)).find((g) => g.area_id === c.A.id);
+    assert.deepEqual([gA2.quantidade_cabecas, Number(gA2.peso_medio_kg)], [10, 324], 'grupo intacto');
+    assert.deepEqual(await porOrigem(c, gA2.id), { [l1.id]: 6, [l2.id]: 4 });
+    assert.equal((await prisma().lote.findUnique({ where: { id: l2.id } })).excluido_em, null);
+    // A entrada que está SOZINHA no grupo dela (pasto B) sai: não há peso de outra origem a separar.
+    const delSo = await req('DELETE', `/lotes/${l3.id}`, c.tok);
+    assert.equal(delSo.statusCode, 204, delSo.body);
+    assert.deepEqual(await porOrigem(c, gB.id), {});
+    await conferir(c);
   });
 });
 
