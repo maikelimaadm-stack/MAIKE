@@ -3,7 +3,6 @@ import { getCurrentUser, listarPermissoes, permissaoDoUsuario, ehAdministrador }
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import GerenciadorIcones from "../components/configuracoes/GerenciadorIcones";
-import SimulacaoModeloNovo from "../components/configuracoes/SimulacaoModeloNovo";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 
 /**
@@ -62,8 +61,6 @@ export default function ConfiguracoesGerais() {
       subtitle="Ícones e parâmetros do Mapa Geral."
     >
       <div className="space-y-4 h-full overflow-y-auto">
-      <SimulacaoModeloNovo />
-
       <GerenciadorIcones />
 
       <Card className="shadow-sm">
