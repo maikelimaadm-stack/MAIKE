@@ -352,7 +352,9 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * D-PROD-282 (formato de sempre, aditivo: o controle de lote), D-PROD-288 (formato CONVERSÃO sem DROP: as unidades de
  * conversão, os CHECKs de unidade alargados e a cópia na cauda), D-PROD-371 (formato de sempre, sem DROP TABLE e sem
  * resto: os 6 CHECKs de unidade alargados) e D-PROD-383 (a segunda com `drop_no_fim` sem conversão, como a D-PROD-208:
- * depois das 7 instruções em AbastecimentoBem, os 16 DROP TABLE das atividades no fim; sem resto). São vinte.
+ * depois das 7 instruções em AbastecimentoBem, os 16 DROP TABLE das atividades no fim; sem resto) e D-PROD-411 (formato de
+ * sempre, sem resto: os 3 DROP TABLE do rastreio da migração do rebanho e as 37 instruções da etapa 3B-2 — backfill das
+ * linhas, DELETE das posições antigas, RENAME Lote → CADANIMAIS, DROP COLUMN, NOT NULL, UNIQUE, FK e CHECK). São vinte e uma.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({

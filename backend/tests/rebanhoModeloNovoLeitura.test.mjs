@@ -86,7 +86,7 @@ const cenarioModeloNovo = async () => {
     data: { cliente_id: cid, empresa_id: eid, data_corte: dia('2026-09-01'), modo: 'entradas', modelo: 'pasto_categoria', modelo_ativado_em: new Date() },
   });
   const origem = (numero, campos) => p.entradaAnimais.create({
-    data: { cliente_id: cid, empresa_id: eid, numero_lote: numero, nome: `Entrada ${numero}`, quantidade_cabecas: 0, quantidade_entrada: 0, status: 'Ativo', ...campos },
+    data: { cliente_id: cid, empresa_id: eid, numero_lote: numero, nome: `Entrada ${numero}`, quantidade_cabecas: 0, status: 'Ativo', ...campos },
   });
   const L1 = await origem('7', { motivo_entrada: 'Compra', fornecedor_nome: 'Fazenda Boa Vista', data_entrada: dia('2026-10-05'), sistema_produtivo: 'Pasto' });
   const L2 = await origem('3', { motivo_entrada: 'Saldo inicial', cidade_origem: 'Goiânia', estado_origem: 'GO', data_entrada: dia('2026-09-01'), sistema_produtivo: 'Confinamento' });

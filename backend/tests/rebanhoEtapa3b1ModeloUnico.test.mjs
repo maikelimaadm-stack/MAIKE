@@ -179,7 +179,7 @@ describe('etapa 3B-1 — ativação antiga (modelo NULL)', () => {
   test('M2: com partida ativa → 409 REBANHO_MODELO_ANTIGO nos comandos e nas leituras, nada gravado', async () => {
     const c = await base();
     const p = prisma();
-    const lote = await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, numero_lote: '900', nome: 'L1', motivo_entrada: 'Compra', quantidade_cabecas: 5, quantidade_entrada: 5, status: 'Ativo', data_entrada: new Date('2026-09-01T00:00:00Z') } });
+    const lote = await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, numero_lote: '900', nome: 'L1', motivo_entrada: 'Compra', quantidade_cabecas: 5, status: 'Ativo', data_entrada: new Date('2026-09-01T00:00:00Z') } });
     await p.rebanhoLedgerAtivacao.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, data_corte: new Date('2026-09-01T00:00:00Z'), modo: 'entradas' } });
     const pos = await p.posicaoRebanho.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, area_id: c.A.id, chave_identidade: JSON.stringify([lote.id, 'BOI', 'MACHO', null]), lote_entrada_id: lote.id, linhagem: [], nome: 'L1', quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho' } });
     const ev = await p.eventoRebanho.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, tipo: 'ENTRADA', data_operacional: new Date('2026-09-01T00:00:00Z'), registrado_em: new Date(), operation_id: opId(), dados: { lote_id: lote.id } } });

@@ -140,7 +140,7 @@ const conservacao = async (c) => {
     assert.equal(e.partidas.filter((x) => x.ativa).reduce((t, x) => t + x.delta, 0), 0, `${e.tipo} ${e.id} não cria nem destrói cabeças`);
   }
   // A origem NASCIMENTO (D-PROD-400) não é entrada: as cabeças dela são do evento NASCIMENTO.
-  const entradas = (await p.entradaAnimais.findMany({ where: { ...w, empresa_id: c.empresa.id, excluido_em: null, NOT: { motivo_entrada: 'NASCIMENTO' } } })).reduce((t, l) => t + l.quantidade_entrada, 0);
+  const entradas = (await p.entradaAnimais.findMany({ where: { ...w, empresa_id: c.empresa.id, excluido_em: null, NOT: { motivo_entrada: 'NASCIMENTO' } }, include: { linhas: true } })).reduce((t, l) => t + l.linhas.reduce((u, x) => u + x.cabecas, 0), 0);
   const atuais = (await p.posicaoRebanho.findMany({ where: { ...w, empresa_id: c.empresa.id } })).reduce((t, x) => t + x.quantidade_cabecas, 0);
   assert.equal(soma('ENTRADA'), entradas, 'ENTRADA do ledger = cadastro');
   assert.equal(atuais, entradas + soma('NASCIMENTO') + soma('MORTE') + soma('ABATE'), 'conservação de cabeças');

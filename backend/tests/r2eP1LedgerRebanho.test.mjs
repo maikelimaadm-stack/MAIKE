@@ -106,7 +106,7 @@ const contagem = async (c) => {
   const p = prisma();
   const where = { cliente_id: c.cliente.id };
   return {
-    lotes: (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.excluido_em ? 'X' : '']),
+    lotes: (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.area_atual_id, l.excluido_em ? 'X' : '']),
     posicoes: (await p.posicaoRebanho.findMany({ where, orderBy: { id: 'asc' } })).map((x) => [x.id, x.quantidade_cabecas, x.peso_medio_kg === null ? null : Number(x.peso_medio_kg)]),
     eventos: await p.eventoRebanho.count({ where }),
     eventosAtivos: await p.eventoRebanho.count({ where: { ...where, situacao: 'ativo' } }),
@@ -148,9 +148,9 @@ describe('R2E ledger — cadastro × posições × movimentações, retroativida
     assert.equal(t01.evento.data_operacional, '2026-11-01');
     assert.ok(t01.evento.registrado_em > t02.evento.registrado_em, 'registrado depois, com data anterior');
 
-    const lotes = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id } });
+    const lotes = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, include: { linhas: true } });
     assert.equal(lotes.length, 1, 'cadastro: só a entrada');
-    assert.deepEqual([lotes[0].quantidade_entrada, lotes[0].quantidade_cabecas, lotes[0].area_atual_id, lotes[0].origem], [500, 500, c.A.id, null]);
+    assert.deepEqual([lotes[0].linhas.reduce((t, l) => t + l.cabecas, 0), lotes[0].quantidade_cabecas, lotes[0].area_atual_id, lotes[0].origem], [500, 500, c.A.id, null]);
     assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, origem: 'MOVIMENTAÇÃO' } }), 0);
     assert.equal(await prisma().eventoRebanho.count({ where: { cliente_id: c.cliente.id, tipo: 'TRANSFERENCIA' } }), 2);
     assert.equal((await prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, area_id: c.B.id } })).length, 1, 'as duas transferências caem na MESMA posição de B (mesma linhagem)');
@@ -352,7 +352,7 @@ describe('R2E ledger — cancelamento, histórico, cadastro', () => {
     assert.equal(derivada.lote_entrada_id, null);
     assert.equal((await req('POST', '/rebanho/ativacao', c.tok, { ...corpo, data_corte: '2026-10-29', operation_id: opId() })).json().code, 'REBANHO_LEDGER_JA_ATIVO');
     const s = await cenario({ ativar: false });
-    await prisma().entradaAnimais.create({ data: { cliente_id: s.cliente.id, empresa_id: s.empresa.id, numero_lote: 'SA1', nome: 'SEM AREA', quantidade_cabecas: 5, quantidade_entrada: 5, status: 'Ativo', motivo_entrada: 'Compra' } });
+    await prisma().entradaAnimais.create({ data: { cliente_id: s.cliente.id, empresa_id: s.empresa.id, numero_lote: 'SA1', nome: 'SEM AREA', quantidade_cabecas: 5, status: 'Ativo', motivo_entrada: 'Compra' } });
     await exigirNadaGravado(s, () => req('POST', '/rebanho/ativacao', s.tok, { operation_id: opId(), empresa_id: s.empresa.id, data_corte: CORTE }), 409, 'REBANHO_ATIVACAO_LOTE_SEM_AREA');
     await verificacaoIntegra(c);
   });

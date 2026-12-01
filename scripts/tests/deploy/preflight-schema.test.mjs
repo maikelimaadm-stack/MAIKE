@@ -25,8 +25,8 @@ const COLUNAS_OK = [
   { table_name: 'CADCATEGORIA', column_name: 'curva_ganho_id' },
   // D-PROD-198: peso objetivo da categoria.
   { table_name: 'CADCATEGORIA', column_name: 'peso_objetivo_kg' },
-  { table_name: 'Lote', column_name: 'excluido_em' },
-  { table_name: 'Lote', column_name: 'excluido_por_usuario_id' },
+  { table_name: 'CADANIMAIS', column_name: 'excluido_em' },
+  { table_name: 'CADANIMAIS', column_name: 'excluido_por_usuario_id' },
   { table_name: 'Cliente', column_name: 'sessao_epoca' },
   { table_name: 'Usuario', column_name: 'sessao_epoca' },
   { table_name: 'Usuario', column_name: 'troca_senha_pendente' },
@@ -105,14 +105,14 @@ const COLUNAS_OK = [
   { table_name: 'AnexoTarefa', column_name: 'tipo' },
   // D-PROD-396: as linhas da entrada de animais e as 8 colunas da compra no Lote.
   { table_name: 'CADANIMAISLINHA', column_name: 'cabecas' },
-  { table_name: 'Lote', column_name: 'peso_origem_total_kg' },
-  { table_name: 'Lote', column_name: 'peso_chegada_total_kg' },
-  { table_name: 'Lote', column_name: 'preco_forma' },
-  { table_name: 'Lote', column_name: 'preco_valor' },
-  { table_name: 'Lote', column_name: 'valor_comissao' },
-  { table_name: 'Lote', column_name: 'valor_outras_despesas' },
-  { table_name: 'Lote', column_name: 'divisor_arroba' },
-  { table_name: 'Lote', column_name: 'operacao_financeira_id' },
+  { table_name: 'CADANIMAIS', column_name: 'peso_origem_total_kg' },
+  { table_name: 'CADANIMAIS', column_name: 'peso_chegada_total_kg' },
+  { table_name: 'CADANIMAIS', column_name: 'preco_forma' },
+  { table_name: 'CADANIMAIS', column_name: 'preco_valor' },
+  { table_name: 'CADANIMAIS', column_name: 'valor_comissao' },
+  { table_name: 'CADANIMAIS', column_name: 'valor_outras_despesas' },
+  { table_name: 'CADANIMAIS', column_name: 'divisor_arroba' },
+  { table_name: 'CADANIMAIS', column_name: 'operacao_financeira_id' },
   // D-PROD-400: a origem da partida, o modelo da fazenda, a data do identificador, o evento do nascimento e as 3 tabelas
   // da migração do modelo do rebanho.
   { table_name: 'PartidaRebanho', column_name: 'origem_id' },
@@ -120,10 +120,7 @@ const COLUNAS_OK = [
   { table_name: 'RebanhoLedgerAtivacao', column_name: 'modelo_ativado_em' },
   { table_name: 'RebanhoLedgerAtivacao', column_name: 'modelo_ativado_por_usuario_id' },
   { table_name: 'PosicaoRebanho', column_name: 'identificador_desde' },
-  { table_name: 'Lote', column_name: 'nascimento_evento_id' },
-  { table_name: 'RebanhoMigracaoModelo', column_name: 'assinatura' },
-  { table_name: 'RebanhoPosicaoMigrada', column_name: 'origem_antiga' },
-  { table_name: 'RebanhoMigracaoItem', column_name: 'registro_id' },
+  { table_name: 'CADANIMAIS', column_name: 'nascimento_evento_id' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };
@@ -225,9 +222,9 @@ test('PF-06 só leitura e sem dado pessoal: todas as consultas são SELECT; a CL
 
 test('PR167-R1: falta qualquer coluna da exclusão lógica do Lote → reprovado, nomeando a coluna', () => {
   for (const ausente of ['excluido_em', 'excluido_por_usuario_id']) {
-    const r = avaliarPreflight(pronto({ colunas: COLUNAS_OK.filter((c) => !(c.table_name === 'Lote' && c.column_name === ausente)) }));
+    const r = avaliarPreflight(pronto({ colunas: COLUNAS_OK.filter((c) => !(c.table_name === 'CADANIMAIS' && c.column_name === ausente)) }));
     assert.equal(r.ok, false, ausente);
-    assert.match(r.falhas.join('\n'), new RegExp(`Lote\\.${ausente}`));
+    assert.match(r.falhas.join('\n'), new RegExp(`CADANIMAIS\\.${ausente}`));
   }
 });
 

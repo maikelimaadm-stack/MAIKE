@@ -57,7 +57,7 @@ const area = (c, s, extra = {}) =>
   });
 const lote = (c, empresa, extra = {}) =>
   prisma().entradaAnimais.create({
-    data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), nome: `L${n()}`, quantidade_cabecas: 10, quantidade_entrada: 10, motivo_entrada: 'Compra', ...extra },
+    data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), nome: `L${n()}`, quantidade_cabecas: 10, motivo_entrada: 'Compra', ...extra },
   });
 const cocho = (c, empresa, extra = {}) =>
   prisma().pontoSuplementacao.create({ data: { cliente_id: c, empresa_id: empresa, numero_ponto: n(), nome_ponto: `COCHO ${n()}`, ...extra } });

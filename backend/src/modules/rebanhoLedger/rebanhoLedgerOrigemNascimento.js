@@ -73,20 +73,18 @@ export const criarOrigemNascimento = async (tx, contexto, p) => {
       nascimento_evento_id: p.evento.id,
       status: 'Ativo',
       campos_personalizados: {},
-      // Etapa 3B-2: o que entrou mora na linha (uma, como toda entrada de uma categoria; sem classificação única, a
-      // categoria fica vazia, a mesma regra da migration).
-      ...(p.quantidade > 0
-        ? {
-          linhas: {
-            create: [{
-              cliente_id: p.clienteId, empresa_id: p.empresaId, ordem: 0, categoria: p.categoria ?? '', sexo: p.sexo ?? null,
-              categoria_manejo_id: p.categoriaManejoId ?? null, categoria_manejo_nome: p.categoriaManejoNome ?? null, cabecas: p.quantidade,
-            }],
-          },
-        }
-        : {}),
     },
   });
+  // Etapa 3B-2: o que entrou mora na linha (uma, como toda entrada de uma categoria; sem classificação única, a
+  // categoria fica vazia, a mesma regra da migration).
+  if (p.quantidade > 0) {
+    await tx.entradaAnimaisLinha.create({
+      data: {
+        cliente_id: p.clienteId, empresa_id: p.empresaId, entrada_id: origem.id, ordem: 0, categoria: p.categoria ?? '', sexo: p.sexo ?? null,
+        categoria_manejo_id: p.categoriaManejoId ?? null, categoria_manejo_nome: p.categoriaManejoNome ?? null, cabecas: p.quantidade,
+      },
+    });
+  }
   await registrarEvento(contexto, {
     acao: 'create',
     entidade: 'Lote',

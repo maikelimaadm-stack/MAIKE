@@ -176,21 +176,21 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
   if (loteExistente) {
     ignorados.push(`Lote ${DEMO.lote.numero_lote}`);
   } else {
-    await prisma.entradaAnimais.create({
+    const entradaCriada = await prisma.entradaAnimais.create({
       data: {
         cliente_id: clienteId,
         empresa_id: empresaId,
         numero_lote: DEMO.lote.numero_lote,
         nome: DEMO.lote.nome,
         quantidade_cabecas: DEMO.lote.quantidade_cabecas,
-        // Etapa 3B-2: o que entrou mora na linha da entrada (CADANIMAISLINHA).
-        linhas: { create: [{ cliente_id: clienteId, empresa_id: empresaId, ordem: 0, categoria: '', cabecas: DEMO.lote.quantidade_cabecas }] },
         motivo_entrada: DEMO.lote.motivo_entrada,
         status: DEMO.lote.status,
         setor_id: setor?.id ?? null,
         setor_nome: setor?.nome ?? null,
       },
     });
+    // Etapa 3B-2 (D-PROD-411): o que entrou mora na linha da entrada (CADANIMAISLINHA).
+    await prisma.entradaAnimaisLinha.create({ data: { cliente_id: clienteId, empresa_id: empresaId, ordem: 0, categoria: '', cabecas: DEMO.lote.quantidade_cabecas, entrada_id: entradaCriada.id } });
     criados.push(`Lote ${DEMO.lote.numero_lote}`);
   }
 
