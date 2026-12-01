@@ -10,7 +10,6 @@ import {
   pendenciasOfflineDaMovimentacao as pendenciasOfflineNativas,
   eventoMudancaFilaOffline as eventoMudancaFilaOfflineNativo,
   executarManejoRebanhoNativo,
-  executarJuncaoLotesNativo,
   executarBaixaRebanhoNativo,
   listarPosicoesRebanhoNativo,
   executarTransferenciaLedgerNativo,
@@ -32,7 +31,6 @@ export const removerMovimentacaoDosCachesOffline = (id) => removerDosCachesOffli
 export const pendenciasOfflineDaMovimentacao = (id) => pendenciasOfflineNativas(id);
 export const eventoMudancaFilaOffline = () => eventoMudancaFilaOfflineNativo();
 export const executarManejoRebanho = (corpo) => executarManejoRebanhoNativo(corpo);
-export const executarJuncaoLotes = (corpo) => executarJuncaoLotesNativo(corpo);
 export const executarBaixaRebanho = (corpo) => executarBaixaRebanhoNativo(corpo);
 export const listarPosicoesRebanho = (empresaId) => listarPosicoesRebanhoNativo(empresaId);
 export const executarTransferenciaLedger = (corpo) => executarTransferenciaLedgerNativo(corpo);

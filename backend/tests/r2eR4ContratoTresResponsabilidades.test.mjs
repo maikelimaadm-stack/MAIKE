@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 
@@ -64,7 +64,7 @@ const ativar = async (c) => {
 };
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
 const pos = async (c, filtro) => (await posicoes(c)).find(filtro);
-const daEntrada = (lote, area) => (p) => p.lote_entrada_id === lote.id && p.area_atual_id === area.id;
+const daEntrada = (lote, area) => (p) => temOrigem(p, lote.id) && p.area_atual_id === area.id;
 const ok = async (r, status = 201) => {
   const x = await r;
   assert.equal(x.statusCode, status, x.body);
@@ -109,9 +109,8 @@ const transferir = (c, itens, destino, dia) =>
 
 const VACA = 'Vaca + 36 meses';
 const CODIGO = 'LOTE_CADASTRO_SOMENTE_ENTRADAS';
-const juntar = (c, principal, origens, extra = {}) =>
-  req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: principal.id, lote_origem_ids: origens.map((o) => o.id), data_movimentacao: '2026-11-02', ...extra });
-const qtdLotes = (c) => prisma().lote.count({ where: { cliente_id: c.cliente.id } });
+/** Entradas no cadastro (a origem NASCIMENTO do modelo pasto × categoria, D-PROD-400, não é entrada). */
+const qtdLotes = (c) => prisma().lote.count({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } } });
 
 // ═══ Empresa LEGADA (pré-cutover): manejo nunca fabrica registro no cadastro de entradas ═══
 
@@ -166,11 +165,11 @@ describe('R4 L — cadastro só de entradas também na empresa não migrada (PR1
 // ═══ Empresa ATIVADA: as três responsabilidades ponta a ponta ════════════════
 
 describe('R4 C — contrato das três responsabilidades (empresa no ledger)', () => {
-  test('C1: 500 → 300 A / 200 B; morte 5 em B = 195; pesagem B; nascimento sem Lote; 02 depois 01; junção + cancelamento; Lote 500 intacto', async () => {
+  // Etapa 3B-1 (D-PROD-408): sem junção (o grupo igual já é um só); o nascimento cria só a origem NASCIMENTO.
+  test('C1: 500 → 300 A / 200 B; morte 5 em B = 195; pesagem B; nascimento sem entrada nova; 02 depois 01; Lote 500 intacto', async () => {
     const c = await cenario();
     const l = await entrada(c, { nome: 'COMPRA 500', qtd: 500, peso: 400 });
     const v = await entrada(c, { nome: 'VACAS', qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
-    const l2 = await entrada(c, { nome: 'COMPRA 2', qtd: 60, peso: 380 });
     await ativar(c);
     const entradas = await qtdLotes(c);
     const pA = await pos(c, daEntrada(l, c.A));
@@ -190,9 +189,6 @@ describe('R4 C — contrato das três responsabilidades (empresa no ledger)', ()
     assert.deepEqual([movPes.dados.tipo, linha.posicao_id, linha.peso_anterior_kg, linha.peso_novo_kg, linha.quantidade_cabecas], ['Pesagem', pB.id, 400, 431.5, 195]);
     // nascimento: posição nova, nenhum Lote
     await ok(rebanho(c, 'Nascimento', [{ categoria_mae: VACA, sexo: 'Fêmea', quantidade: 4 }], { data_movimentacao: '2026-11-05' }));
-    // junção (A: COMPRA 500 + COMPRA 2) e cancelamento
-    const jn = await ok(juntar(c, await pos(c, daEntrada(l, c.A)), [await pos(c, daEntrada(l2, c.A))], { data_movimentacao: '2026-11-06' }));
-    await ok(cancelar(c, jn.movimentacao.id), 200);
     // Lote: só as entradas, intactas
     assert.equal(await qtdLotes(c), entradas, 'nenhum Lote criado por manejo');
     const cad = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } } });
@@ -200,11 +196,10 @@ describe('R4 C — contrato das três responsabilidades (empresa no ledger)', ()
     void v;
     // MovimentacaoMapa: um registro certificado por manejo, 1:1 com o evento interno
     const movs = await prisma().movimentacaoMapa.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { createdAt: 'asc' } });
-    assert.deepEqual(movs.map((m) => m.dados.tipo), ['Transferência de Área', 'Transferência de Área', 'Morte', 'Pesagem', 'Nascimento', 'Junção de Lotes']);
+    assert.deepEqual(movs.map((m) => m.dados.tipo), ['Transferência de Área', 'Transferência de Área', 'Morte', 'Pesagem', 'Nascimento']);
     const eventos = await prisma().eventoRebanho.findMany({ where: { cliente_id: c.cliente.id, NOT: { tipo: 'ENTRADA' } } });
     assert.equal(eventos.length, movs.length);
     for (const m of movs) assert.ok(eventos.some((e) => e.movimentacao_id === m.id && m.dados.efeito_servidor?.evento_id === e.id), `1:1 ${m.dados.tipo}`);
-    assert.equal(movs.find((m) => m.dados.tipo === 'Junção de Lotes').dados.situacao, 'cancelado');
     await verificar(c);
   });
 
@@ -214,7 +209,8 @@ describe('R4 C — contrato das três responsabilidades (empresa no ledger)', ()
     assert.equal(r.statusCode, 201, r.body);
     await ativar(c);
     const p = await pos(c, daEntrada(r.json(), c.A));
-    assert.deepEqual([p.area_atual_id, p.quantidade_cabecas, p.categoria, p.sexo, Number(p.peso_medio_kg), p.nome, p.sistema_produtivo, p.data_entrada], [c.A.id, 30, BOI, 'Macho', 400, 'NELORE', 'Recria', '2026-10-25']);
+    // Etapa 3B-1: o nome do grupo é calculado (pasto · categoria); a proveniência vem da origem com mais cabeças.
+    assert.deepEqual([p.area_atual_id, p.quantidade_cabecas, p.categoria, p.sexo, Number(p.peso_medio_kg), p.nome, p.sistema_produtivo, p.data_entrada], [c.A.id, 30, BOI, 'Macho', 400, `PASTO A · ${BOI}`, 'Recria', '2026-10-25']);
     assert.equal('raca_predominante' in p, false, 'D-PROD-196: raça saiu da posição');
   });
 });

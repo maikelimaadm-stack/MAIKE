@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, transferenciaComDerivadoLegado, baixaLegada } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, transferenciaComDerivadoLegado, baixaLegada, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 import { executarReset, planejarReset } from '../../scripts/ops/resetRebanhoEmpresaTesteLib.mjs';
@@ -67,7 +67,7 @@ const ativar = async (c) => {
 };
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
 const pos = async (c, filtro) => (await posicoes(c)).find(filtro);
-const daEntrada = (lote, area) => (p) => p.lote_entrada_id === lote.id && p.area_atual_id === area.id;
+const daEntrada = (lote, area) => (p) => temOrigem(p, lote.id) && p.area_atual_id === area.id;
 const ok = async (r, status = 201) => {
   const x = await r;
   assert.equal(x.statusCode, status, x.body);
@@ -104,8 +104,6 @@ const exigirNadaGravado = async (c, acao, status, codigo) => {
 const cancelar = (c, movId, operation_id = opId()) => req('POST', `/movimentacoes-mapa/${movId}/cancelamento`, c.tok, { operation_id, motivo: 'teste do ledger' });
 const rebanho = (c, tipo, linhas, extra = {}) =>
   req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas, ...extra });
-const juntar = (c, principal, origens, extra = {}) =>
-  req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: principal.id, lote_origem_ids: origens.map((o) => o.id), data_movimentacao: '2026-11-02', ...extra });
 const transferir = (c, itens, destino, dia) =>
   req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: destino.id, data_movimentacao: `2026-11-${dia}`, itens });
 
@@ -355,7 +353,8 @@ describe('R2 C — peso causal em retroativo e cancelamento', () => {
   test('C3: transferir dia 02 e depois dia 01 com o MESMO peso → aceito (fluxo principal); outra linhagem para B vira posição própria (sem interferência de peso)', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 100, peso: 400 });
-    const l2 = await entrada(c, { nome: 'OUTRO', qtd: 50, peso: 300, area: c.C ?? c.A });
+    // Etapa 3B-1 (D-PROD-408): outra categoria — a mesma categoria no mesmo pasto é UM grupo.
+    const l2 = await entrada(c, { nome: 'OUTRO', qtd: 50, peso: 300, area: c.C ?? c.A, categoria: 'Garrote 13 a 24 meses' });
     await ativar(c);
     const pA = await pos(c, daEntrada(l, c.A));
     await ok(transferir(c, [{ posicao_id: pA.id, quantidade: 30 }], c.B, '02'));
@@ -369,37 +368,11 @@ describe('R2 C — peso causal em retroativo e cancelamento', () => {
     await verificar(c);
   });
 
-  test('C4: cancelar junção cujo peso alimentou transferência posterior → 409; ordem inversa funciona; cadeia A→B→C idem', async () => {
-    const c = await cenario();
-    const l1 = await entrada(c, { nome: 'L1', qtd: 30, peso: 400 });
-    const l2 = await entrada(c, { nome: 'L2', qtd: 10, peso: 300 });
-    await ativar(c);
-    const p1 = await pos(c, daEntrada(l1, c.A));
-    const p2 = await pos(c, daEntrada(l2, c.A));
-    const jn = await ok(juntar(c, p1, [p2], { data_movimentacao: '2026-11-02' }));
-    assert.equal(Number((await posDb(p1.id)).peso_medio_kg), 375);
-    const t1 = await ok(transferir(c, [{ posicao_id: p1.id, quantidade: 8 }], c.B, '03'));
-    const pB = await pos(c, daEntrada(l1, c.B));
-    assert.deepEqual(await pesoObs(pB.id), [['2026-11-03', 375]]);
-    const t2 = await ok(transferir(c, [{ posicao_id: pB.id, quantidade: 4 }], c.A, '04'));
-    const r = await exigirNadaGravado(c, () => cancelar(c, jn.movimentacao.id), 409, causal);
-    assert.equal(r.json().details.evento_id, t1.evento.id);
-    // Cadeia: o dia 04 consome cabeças de B — a regra de saldo recusa antes (as duas protegem).
-    await exigirNadaGravado(c, () => cancelar(c, t1.movimentacao.id), 409, 'CANCELAMENTO_SALDO_HISTORICO_NEGATIVO');
-    // Dependência SÓ de peso na cadeia: uma pesagem de B no dia 03 mudaria o peso que t2 (dia 04, B→A) levou.
-    const rB = await exigirNadaGravado(c, () => rebanho(c, 'Pesagem', [{ lote_id: pB.id, peso_medio_kg: 390 }], { area_id: c.B.id, data_movimentacao: '2026-11-03' }), 409, causal);
-    assert.equal(rB.json().details.evento_id, t2.evento.id, 'cadeia: a transferência do dia 04 usou o peso de B');
-    await ok(cancelar(c, t2.movimentacao.id), 200);
-    await ok(cancelar(c, t1.movimentacao.id), 200);
-    await ok(cancelar(c, jn.movimentacao.id), 200);
-    assert.equal(Number((await posDb(p1.id)).peso_medio_kg), 400);
-    await verificar(c);
-  });
-
   test('C5: origem SEM peso → destino null (nunca zero); pesagem retroativa que tornaria o destino conhecido → 409; sem dependência, pesagem e cancelamento funcionam', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 40, peso: null });
-    const solo = await entrada(c, { nome: 'SOLO', qtd: 10, peso: 350 });
+    // Outra categoria: no modelo pasto × categoria o peso desconhecido contaminaria o mesmo grupo.
+    const solo = await entrada(c, { nome: 'SOLO', qtd: 10, peso: 350, categoria: 'Garrote 13 a 24 meses' });
     await ativar(c);
     const pA = await pos(c, daEntrada(l, c.A));
     await ok(transferir(c, [{ posicao_id: pA.id, quantidade: 10 }], c.B, '02'));

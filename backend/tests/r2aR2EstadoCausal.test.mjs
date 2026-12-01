@@ -11,7 +11,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -72,7 +72,7 @@ const posicaoNoLedger = async (c, l) => {
     c.ativo = true;
   }
   const itens = (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tokAdm)).json().itens;
-  return itens.find((x) => x.lote_entrada_id === l.id);
+  return itens.find((x) => temOrigem(x, l.id));
 };
 describe('R2A-R2 P0-C — o comando não confia no formulário', () => {
   for (const data of ['ontem', '2026-13-45', '2026-02-30T12:00:00.000Z', '']) {

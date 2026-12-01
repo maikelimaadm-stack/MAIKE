@@ -17,6 +17,7 @@ import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from '.
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFabricaClienteAssistente, MAX_ITERACOES, PROMPT_SISTEMA } from '../src/modules/assistente/assistenteService.js';
 import { NOMES_FERRAMENTAS, estimarPorDescanso } from '../src/modules/assistente/assistenteFerramentas.js';
+import { chaveDoGrupo } from '../src/modules/rebanhoLedger/rebanhoLedgerGrupo.js';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -462,15 +463,17 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     const destino = await prisma().areaPastagem.create({
       data: { cliente_id: c, empresa_id: e, setor_id: a.pasto.setor_id, setor_nome: a.pasto.setor_nome, numero_area: `D-${randomUUID().slice(0, 6)}`, nome: 'PASTO DESTINO', tamanho_hectares: 12 },
     });
-    await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c, empresa_id: e, data_corte: new Date('2027-06-01T00:00:00Z'), modo: 'saldo_abertura' } });
+    // Etapa 3B-1 (D-PROD-408): o ledger é sempre o modelo pasto × categoria — grupos e partidas com origem.
+    await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c, empresa_id: e, data_corte: new Date('2027-06-01T00:00:00Z'), modo: 'saldo_abertura', modelo: 'pasto_categoria', modelo_ativado_em: new Date() } });
+    const origem = await prisma().lote.create({ data: { cliente_id: c, empresa_id: e, numero_lote: '900', nome: 'LOTE X', motivo_entrada: 'Compra', quantidade_cabecas: 0, quantidade_entrada: 50, status: 'Ativo', data_entrada: new Date('2027-05-01T00:00:00Z') } });
     const pos = (area, nome, qtd) =>
-      prisma().posicaoRebanho.create({ data: { cliente_id: c, empresa_id: e, area_id: area, chave_identidade: `${nome}-${area}`, nome, categoria: 'Garrote', sexo: 'Macho', quantidade_cabecas: qtd } });
+      prisma().posicaoRebanho.create({ data: { cliente_id: c, empresa_id: e, area_id: area, chave_identidade: chaveDoGrupo({ categoria: 'Garrote', sexo: 'Macho' }), nome, categoria: 'Garrote', sexo: 'Macho', quantidade_cabecas: qtd } });
     const pOrigem = await pos(a.pasto.id, 'LOTE X', 20);
     const pDestino = await pos(destino.id, 'LOTE X', 30);
     const evento = (tipo, data, dados = {}) =>
       prisma().eventoRebanho.create({ data: { cliente_id: c, empresa_id: e, tipo, data_operacional: new Date(`${data}T00:00:00Z`), operation_id: randomUUID(), dados } });
     const partida = (ev, posicao, data, delta) =>
-      prisma().partidaRebanho.create({ data: { cliente_id: c, empresa_id: e, evento_id: ev.id, posicao_id: posicao.id, data_operacional: new Date(`${data}T00:00:00Z`), delta } });
+      prisma().partidaRebanho.create({ data: { cliente_id: c, empresa_id: e, evento_id: ev.id, posicao_id: posicao.id, origem_id: origem.id, data_operacional: new Date(`${data}T00:00:00Z`), delta } });
     const abertura = await evento('SALDO_ABERTURA', '2027-06-01');
     await partida(abertura, pOrigem, '2027-06-01', 50);
     const transf = await evento('TRANSFERENCIA', '2027-06-10');

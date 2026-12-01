@@ -67,9 +67,11 @@ const semAcento = (v) =>
     .toUpperCase();
 
 /**
- * R2C-P1 (D-PROD-104): junção de lotes só pelo comando atômico. Recusa o
- * tipo novo, o legado ('Entrada' com motivo 'Junção de Lotes') e o marcador
- * de snapshot do navegador antigo. Outras entradas legítimas passam.
+ * R2C-P1 (D-PROD-104): o POST genérico nunca grava junção. Recusa o tipo, o
+ * legado ('Entrada' com motivo 'Junção de Lotes') e o marcador de snapshot do
+ * navegador antigo. Outras entradas legítimas passam. Etapa 3B-1 (D-PROD-408):
+ * o comando de junção também saiu — no modelo pasto × categoria o grupo igual
+ * na mesma área já é um só.
  * @param {unknown} entrada
  */
 export const rejeitarJuncaoGenerica = (entrada) => {
@@ -80,8 +82,8 @@ export const rejeitarJuncaoGenerica = (entrada) => {
     semAcento(e.motivo) === semAcento(TIPO_JUNCAO) ||
     (typeof e.observacoes === 'string' && e.observacoes.includes(MARCADOR_JUNCAO_LEGADO));
   if (ehJuncao) {
-    throw new AppError('JUNCAO_SOMENTE_POR_COMANDO', 'junção de lotes só pelo comando atômico de junção', {
-      details: { comando: '/movimentacoes-mapa/comandos/juncao-lotes' },
+    throw new AppError('JUNCAO_SOMENTE_POR_COMANDO', 'junção de lotes não existe mais: o grupo igual no mesmo pasto já é um só (nada foi gravado)', {
+      details: { comando: null },
     });
   }
 };

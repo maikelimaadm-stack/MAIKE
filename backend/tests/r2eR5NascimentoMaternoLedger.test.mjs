@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -61,7 +61,7 @@ const entrada = async (c, { nome = 'VACAS', qtd = 20, area = c.A, categoria = VA
   return r.json();
 };
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
-const pos = async (c, lote, area = c.A) => (await posicoes(c)).find((p) => p.lote_entrada_id === lote.id && p.area_atual_id === area.id);
+const pos = async (c, lote, area = c.A) => (await posicoes(c)).find((p) => temOrigem(p, lote.id) && p.area_atual_id === area.id);
 const ok = async (r, status = 201) => {
   const x = await r;
   assert.equal(x.statusCode, status, x.body);
@@ -140,8 +140,11 @@ describe('R5 materno — quem é mãe', () => {
     const antes = await Promise.all(maes.map(async (m) => (await pos(c, m)).quantidade_cabecas));
     const n = await ok(nascer(c, [{ categoria_mae: VACA_25, sexo: 'Macho', quantidade: 1 }, { categoria_mae: VACA, sexo: 'Fêmea', quantidade: 2 }, { categoria_mae: NOVILHA, sexo: 'Macho', quantidade: 3 }]));
     assert.deepEqual(await Promise.all(maes.map(async (m) => (await pos(c, m)).quantidade_cabecas)), antes, 'mães intactas');
-    assert.deepEqual(await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } }), lotesAntes, 'nenhum Lote criado ou alterado');
-    const nascidas = (await posicoes(c)).filter((p) => !p.lote_entrada_id);
+    // Etapa 3B-1 (D-PROD-408): o nascimento cria só a origem NASCIMENTO (D-PROD-400); nenhum outro Lote muda.
+    const lotesDepois = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
+    assert.deepEqual(lotesDepois.filter((l) => l.motivo_entrada !== 'NASCIMENTO'), lotesAntes, 'nenhum Lote de entrada criado ou alterado');
+    assert.ok(lotesDepois.filter((l) => l.motivo_entrada === 'NASCIMENTO').length >= 1, 'a origem NASCIMENTO');
+    const nascidas = (await posicoes(c)).filter((p) => p.origens.length && p.origens.every((o) => o.tipo === 'NASCIMENTO'));
     assert.equal(nascidas.reduce((t, p) => t + p.quantidade_cabecas, 0), 6);
     assert.deepEqual(n.movimentacao.linhas.map((l) => l.maes_lote_ids.length), [1, 1, 1], 'cada linha certifica as matrizes da categoria');
   });

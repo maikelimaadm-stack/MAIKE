@@ -7,7 +7,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 
@@ -84,8 +84,9 @@ const corrigir = async (c, lote, campos, { motivo = 'digitação errada', update
 const fato = async (c, loteId) => {
   const p = prisma();
   const lote = await p.lote.findUnique({ where: { id: loteId } });
-  const posicoes = await p.posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, lote_entrada_id: loteId } });
-  const partidas = await p.partidaRebanho.findMany({ where: { cliente_id: c.cliente.id, posicao_id: { in: posicoes.map((x) => x.id) } } });
+  // Etapa 3B-1 (D-PROD-408): o fato da entrada são as partidas com a origem = o lote, e os grupos delas.
+  const partidas = await p.partidaRebanho.findMany({ where: { cliente_id: c.cliente.id, origem_id: loteId }, orderBy: { id: 'asc' } });
+  const posicoes = await p.posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, id: { in: [...new Set(partidas.map((x) => x.posicao_id))] } } });
   const eventos = await p.eventoRebanho.findMany({ where: { cliente_id: c.cliente.id, id: { in: partidas.map((x) => x.evento_id) } } });
   const pesos = await p.pesoRebanho.findMany({ where: { cliente_id: c.cliente.id, posicao_id: { in: posicoes.map((x) => x.id) } } });
   return { lote, posicoes, partidas, eventos, pesos };
@@ -149,7 +150,7 @@ describe('R1 — correção elegível: o MESMO fato em todas as superfícies', (
     assert.ok(await prisma().auditLog.findFirst({ where: { cliente_id: c.cliente.id, entidade: 'EventoRebanho', entidade_id: antes.eventos[0].id, acao: 'correcao_entrada' } }));
     // Saldo pelo endpoint do rebanho
     const ps = (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}`, c.tok)).json().itens;
-    assert.equal(ps.find((x) => x.lote_entrada_id === lote.id).quantidade_cabecas, 120);
+    assert.equal(ps.find((x) => temOrigem(x, lote.id)).quantidade_cabecas, 120);
   });
 
   test('(b) peso 300 → 310 (mesmo registro de peso) e depois peso removido (null) sem apagar a série', async () => {
@@ -166,7 +167,8 @@ describe('R1 — correção elegível: o MESMO fato em todas as superfícies', (
     d = await fato(c, lote.id);
     assert.equal(d.lote.peso_entrada_kg, null);
     assert.equal(d.posicoes[0].peso_medio_kg, null);
-    assert.deepEqual(d.pesos.map((w) => [w.id, w.ativa]), [[antes.pesos[0].id, false]]);
+    // Etapa 3B-1 (D-PROD-408): no grupo, o MESMO registro passa a peso desconhecido (null, nunca zero), ativo.
+    assert.deepEqual(d.pesos.map((w) => [w.id, w.peso_medio_kg]), [[antes.pesos[0].id, null]]);
   });
 
   test('(c) data retroativa válida corrige evento/partida/peso/lote; futura (fuso da fazenda) e antes do corte → recusa sem gravar', async () => {
@@ -218,7 +220,9 @@ describe('R1 — correção elegível: o MESMO fato em todas as superfícies', (
     assert.equal(d.posicoes[0].categoria, VACA);
     assert.equal(d.posicoes[0].sexo, 'Fêmea');
     assert.equal(d.posicoes[0].categoria_manejo_id, c.cm.id);
-    assert.deepEqual(JSON.parse(d.posicoes[0].chave_identidade), [lote.id, 'VACA', 'FEMEA', c.cm.id]);
+    // Etapa 3B-1: a identidade é a do grupo (pasto × categoria); a origem fica na partida.
+    assert.deepEqual(JSON.parse(d.posicoes[0].chave_identidade), ['pc', 'VACA', 'FEMEA', c.cm.id, null]);
+    assert.ok(d.partidas.every((x) => x.origem_id === lote.id));
     assert.equal(d.posicoes[0].quantidade_cabecas, 100);
     assert.equal(Number(d.posicoes[0].peso_medio_kg), 300);
     // Categoria de manejo de outra empresa → recusa
@@ -353,8 +357,17 @@ describe('R1 — concorrência, rollback, idempotência', () => {
 });
 
 describe('R1 — modos de ativação e efeitos colaterais', () => {
-  test('(n) entrada vinda da ativação (modo entradas = evento agregado; saldo_abertura = abertura) → recusa explícita', async () => {
-    for (const modo of [{ modo: 'entradas' }, { modo: 'saldo_abertura', data_corte: '2026-10-30' }]) {
+  test('(n) entrada vinda da ativação por saldo de abertura (evento agregado) → recusa explícita; pelo modo entradas → ENTRADA própria, corrigível', async () => {
+    // Etapa 3B-1 (D-PROD-408): no modo entradas cada lote vira a ENTRADA dele (a mesma do cadastro) — corrigível.
+    {
+      const c = await cenario({ ativacao: null });
+      const l1 = await novoLote(c, { nome: 'L1' });
+      await c.ativar({ modo: 'entradas' });
+      const e = await elegibilidade(c, l1);
+      assert.deepEqual([e.elegivel, e.motivo], [true, null], JSON.stringify(e));
+      assert.equal((await corrigir(c, l1, { quantidade: 120 })).statusCode, 200);
+    }
+    for (const modo of [{ modo: 'saldo_abertura', data_corte: '2026-10-30' }]) {
       const c = await cenario({ ativacao: null });
       const l1 = await novoLote(c, { nome: 'L1' });
       const l2 = await novoLote(c, { nome: 'L2', area: c.B });
@@ -373,7 +386,8 @@ describe('R1 — modos de ativação e efeitos colaterais', () => {
   test('(o) dois lotes: corrigir um não toca o outro', async () => {
     const c = await cenario();
     const l1 = await novoLote(c, { nome: 'L1' });
-    const l2 = await novoLote(c, { nome: 'L2', qtd: 50, peso: 250 });
+    // Etapa 3B-1: em outro grupo (a mesma categoria no mesmo pasto é UM grupo, e o fato do outro bloquearia).
+    const l2 = await novoLote(c, { nome: 'L2', qtd: 50, peso: 250, area: c.C ?? c.B, categoria: VACA, sexo: 'Fêmea' });
     const antes2 = await fato(c, l2.id);
     assert.equal((await corrigir(c, l1, { quantidade: 120, peso_entrada_kg: 330, area_entrada_id: c.B.id, data_entrada: '2026-10-10' })).statusCode, 200);
     const depois2 = await fato(c, l2.id);
@@ -419,7 +433,8 @@ describe('R1-R2 — UM salvamento, UMA transação (operacionais + administrativ
     assert.equal(d.partidas[0].id, antes.partidas[0].id);
     assert.equal(d.partidas[0].delta, 120);
     assert.equal(d.posicoes[0].quantidade_cabecas, 120);
-    assert.equal(d.posicoes[0].identificador_nome, 'GRUPO A', 'exibição acompanha a posição própria');
+    // Etapa 3B-1: o identificador do grupo muda só pelo comando do identificador (D-PROD-403); o cadastro não o reescreve.
+    assert.equal(d.posicoes[0].identificador_nome, null);
     assert.equal(await prisma().eventoRebanho.count({ where: { cliente_id: c.cliente.id } }), 1);
     const audits = await prisma().auditLog.findMany({ where: { cliente_id: c.cliente.id, acao: 'correcao_entrada', entidade: 'Lote' } });
     assert.equal(audits.length, 1, 'uma auditoria do lote por salvamento');

@@ -12,7 +12,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, posicaoDaEntrada } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -79,7 +79,7 @@ const garantirLedger = async (c) => {
 const posicaoDe = async (c, l, area = null) => {
   await garantirLedger(c);
   const itens = (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tokAdm)).json().itens;
-  const p = itens.find((x) => x.lote_entrada_id === l.id && x.area_atual_id === (area?.id ?? l.area_entrada_id ?? l.area_atual_id));
+  const p = itens.find((x) => temOrigem(x, l.id) && x.area_atual_id === (area?.id ?? l.area_entrada_id ?? l.area_atual_id));
   assert.ok(p, `posição do lote ${l.id}`);
   return p;
 };
@@ -93,15 +93,6 @@ const transferir = async (c, l, q, area) => {
   const p = await posicaoDe(c, l);
   const r = await req('POST', '/rebanho/comandos/transferencia', c.tokAdm, {
     operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: area.id, data_movimentacao: DATA_MANEJO, itens: [{ posicao_id: p.id, quantidade: q }],
-  });
-  assert.equal(r.statusCode, 201, r.body);
-  return r.json();
-};
-const juntar = async (c, principal, origens, area) => {
-  const pp = await posicaoDe(c, principal, area);
-  const po = await Promise.all(origens.map((o) => posicaoDe(c, o, area)));
-  const r = await req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tokAdm, {
-    operation_id: opId(), empresa_id: c.empresa.id, area_id: area.id, lote_principal_id: pp.id, lote_origem_ids: po.map((x) => x.id), data_movimentacao: '2026-10-30',
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -217,17 +208,7 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     assert.deepEqual([dv.quantidade_cabecas, dv.status, dv.origem, dv.quantidade_entrada], [20, 'Ativo', 'MOVIMENTAÇÃO', 20]);
   });
 
-  test('junção: entrada citada só como participante (principal/origem) — ativa bloqueia as duas; cancelada libera as duas', async () => {
-    const c = await cenario();
-    const o = await criarLote(c, { area: c.A, qtd: 500 });
-    const d = await criarLote(c, { area: c.A, qtd: 100 });
-    const j = await juntar(c, o, [d], c.A);
-    await exigirBloqueio(c, d.id, 'movimentacao_ativa');
-    await exigirBloqueio(c, o.id, 'movimentacao_ativa');
-    assert.equal((await cancelar(c, j.movimentacao.id)).statusCode, 200);
-    await exigirTipo(c, d.id, 'exclusao_logica');
-    await exigirTipo(c, o.id, 'exclusao_logica');
-  });
+  // A prova da junção saiu na etapa 3B-1 (D-PROD-408): o comando de junção não existe mais.
 
   test('homônimo: movimento ativo de OUTRO lote com o mesmo nome (com id) não bloqueia; registro legado só por nome bloqueia (fail-closed)', async () => {
     const c = await cenario();
@@ -363,7 +344,9 @@ describe('LOTES-R1 4 — lote excluído não recebe nada novo; tenant', () => {
     const movsAntes = await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } });
     const mm = await baixaNaPosicao(c, { id: l.id, area_atual_id: c.A.id, categoria: l.categoria }, 1);
     assert.equal(mm.statusCode, 404, mm.body);
-    const pz = await posicaoDe(c, l);
+    // Etapa 3B-1: a origem excluída não aparece mais nas origens do grupo; o grupo vem pelas partidas (inativas) dela.
+    const g = await posicaoDaEntrada(c.cliente.id, l.id, c.A.id);
+    const pz = { ...g, area_atual_id: g.area_id };
     assert.equal(pz.quantidade_cabecas, 0, 'posição da entrada excluída zerada');
     const mp = await baixaNaPosicao(c, pz, 1);
     assert.ok([404, 409].includes(mp.statusCode), mp.body);

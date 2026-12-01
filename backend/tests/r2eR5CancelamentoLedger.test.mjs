@@ -12,7 +12,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -63,7 +63,7 @@ const cenario = async ({ nome = 'NELORE' } = {}) => {
   return c;
 };
 const posicao = async (c, area) =>
-  (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens.find((x) => x.lote_entrada_id === c.lote.id && x.area_atual_id === area.id);
+  (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens.find((x) => temOrigem(x, c.lote.id) && x.area_atual_id === area.id);
 const saldo = async (c, area) => (await posicao(c, area))?.quantidade_cabecas ?? 0;
 const morte = async (c, q, token = c.tok) => {
   const r = await req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', token, {
@@ -225,27 +225,5 @@ describe('R5 cancelamento no ledger — concorrência, rollback e replay', () =>
     assert.deepEqual([await saldo(a, a.A), await saldo(b, b.A)], [500, 470]);
     assert.deepEqual(await foto(b), antesB);
   });
-
-  test('CL9: identificação nunca é sobrescrita — junção (com origem identificada) e o cancelamento dela não tocam identificador do cadastro nem da posição principal', async () => {
-    const c = await cenario();
-    const ident = (x) => [x.identificador_nome ?? null, x.identificador_sigla ?? null, x.identificador_cor ?? null];
-    const r = await req('POST', '/lotes', c.tok, {
-      empresa_id: c.empresa.id, nome: 'ORIGEM', quantidade_cabecas: 100, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-      data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', identificador_nome: 'ORIGEM', identificador_sigla: 'ORG', identificador_cor: '#ff0000',
-    });
-    assert.equal(r.statusCode, 201, r.body);
-    const origem = r.json();
-    await prisma().lote.update({ where: { id: c.lote.id }, data: { identificador_nome: 'DESTINO', identificador_sigla: 'DST', identificador_cor: '#112233' } });
-    const lotesAntes = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
-    const posOrigem = (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}`, c.tok)).json().itens.find((x) => x.lote_entrada_id === origem.id);
-    const principalAntes = ident(await prisma().posicaoRebanho.findUnique({ where: { id: c.posA.id } }));
-    const j = await req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, {
-      operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: c.posA.id, lote_origem_ids: [posOrigem.id], data_movimentacao: '2026-10-30',
-    });
-    assert.equal(j.statusCode, 201, j.body);
-    assert.deepEqual(ident(await prisma().posicaoRebanho.findUnique({ where: { id: c.posA.id } })), principalAntes, 'principal mantém a própria identificação');
-    assert.equal((await cancelar(c, j.json().movimentacao.id)).statusCode, 200);
-    assert.deepEqual(ident(await prisma().posicaoRebanho.findUnique({ where: { id: c.posA.id } })), principalAntes);
-    assert.deepEqual(await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } }), lotesAntes, 'cadastro (Lote) intocado pela junção e pelo cancelamento');
-  });
+  // CL9 (junção) saiu na etapa 3B-1 (D-PROD-408): o comando de junção não existe mais.
 });

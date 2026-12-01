@@ -160,7 +160,7 @@ export const primeirosSaldosNegativosPorOrigem = async (tx, clienteId, posicaoId
 
 /**
  * Valida a linha do tempo das posições — por posição (409 `codigo` do chamador, com `detalhar`, igual a
- * `validarEReprojetar`) e por origem (409 REBANHO_SALDO_ORIGEM_NEGATIVO: "recusar com aviso", os rateios já feitos não
+ * a de saldo do motor) e por origem (409 REBANHO_SALDO_ORIGEM_NEGATIVO: "recusar com aviso", os rateios já feitos não
  * mudam) — e reprojeta. A transação do chamador desfaz tudo.
  * @param {(neg: {posicao_id: string, dia: string, saldo: number}) => Record<string, unknown>} detalhar
  */
@@ -194,7 +194,7 @@ export const validarEReprojetarPorOrigem = async (tx, clienteId, posicaoIds, cod
  * eventos do modelo novo (`dados.modelo`); matrizes antigas citadas são traduzidas pela `RebanhoPosicaoMigrada`.
  */
 export const verificarDependenciasTemporaisModeloNovo = (tx, clienteId, posicaoIds, diaMin, { exceto = null } = {}) =>
-  verificarDependenciasTemporais(tx, clienteId, posicaoIds, diaMin, { exceto, modeloNovo: true });
+  verificarDependenciasTemporais(tx, clienteId, posicaoIds, diaMin, { exceto });
 
 /**
  * Numa fazenda do modelo novo, o comando só aceita GRUPOS. Posição antiga (migrada) → 409 REBANHO_POSICAO_MIGRADA com

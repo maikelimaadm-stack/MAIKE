@@ -5,27 +5,16 @@
  * mudava nada (toast "renomeie no Cadastro de Lotes"). Aqui ele passa a editar os
  * dados DESCRITIVOS da posição — o que o mapa mostra sobre aquele grupo:
  *
- *   editável na posição      nome, identificador_nome, identificador_sigla, identificador_cor
- *   somente leitura          numero_lote, origem/linhagem, lote_entrada_id, raça, sistema,
- *                            data de entrada (cadastro da entrada)
- *   exige comando de manejo  quantidade, área, peso, categoria, sexo, categoria de manejo
+ *   editável na posição      nome e a cor do identificador
+ *   somente leitura          origens, raça, sistema, data de entrada
+ *   exige comando            identificador (sigla/nome: `POST /rebanho/comandos/identificador`,
+ *                            porque faz parte da identidade do grupo — D-PROD-403),
+ *                            quantidade, área, peso, categoria, sexo, categoria de manejo
  *                            (transferir, pesar, mudar categoria — motor do ledger)
  *
- * Por que é seguro editar estes quatro campos por posição:
- *  - A identidade da posição (`chave_identidade` = origem + categoria + sexo +
- *    categoria de manejo) NÃO usa nome nem identificação. Trocar o nome não funde,
- *    não separa e não reencontra outra posição; nenhuma outra posição muda.
- *  - Saldo, partidas, pesos, eventos e data operacional não são tocados: não há
- *    evento do ledger nem movimentação por trocar um dado descritivo.
- *  - O cadastro da entrada (`Lote`) não é escrito.
- *
- * Interações conhecidas (documentadas, não são defeito):
- *  - Transferência para uma área onde a mesma identidade ainda não existe cria a
- *    posição de destino com o nome da origem (`moldeDe`) — leva o nome editado.
- *    Se a identidade já existe no destino, o destino mantém o nome dele.
- *  - Renomear o lote no Cadastro de Lotes continua propagando o campo renomeado a
- *    todas as posições daquela entrada (loteService, "nome e identificação do
- *    cadastro acompanham as posições"), sobrescrevendo a edição feita aqui.
+ * Saldo, partidas, pesos, eventos e data operacional não são tocados; o cadastro
+ * da entrada (`Lote`) não é escrito. Etapa 3B-1 (D-PROD-408): só existe o modelo
+ * pasto × categoria — a regra é `editarInformacaoPastoCategoria`.
  *
  * Contrato: tenant do auth_context; a posição precisa ser do tenant E da empresa
  * informada (senão 404, igual para outro tenant e outra empresa); ledger ativo
@@ -35,9 +24,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { registrarEvento } from '../auditoria/auditService.js';
-import { ativacaoTravadaDaEmpresa, comoPosicaoPublica, invalido, recusa, travarPosicoes } from './rebanhoLedgerNucleo.js';
-import { ehPastoCategoria } from './rebanhoLedgerGrupo.js';
+import { ativacaoTravadaDaEmpresa, invalido, recusa } from './rebanhoLedgerNucleo.js';
 import { editarInformacaoPastoCategoria } from './rebanhoLedgerPastoCategoria.js';
 
 /** Únicos campos que este comando grava. */
@@ -91,38 +78,6 @@ export const editarInformacaoPosicao = async (contexto, posicaoId, entrada) => {
     if (!ativacao) {
       throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
     }
-    if (ehPastoCategoria(ativacao)) return editarInformacaoPastoCategoria(tx, contexto, posicaoId, patch, ativacao);
-    const travadas = await travarPosicoes(tx, auth.clienteId, [posicaoId]);
-    const antes = travadas.get(posicaoId);
-    // Outro tenant (o FOR UPDATE já filtra por cliente_id) e outra empresa: a mesma resposta.
-    if (!antes || antes.empresa_id !== empresaId) {
-      throw recusa('POSICAO_REBANHO_NOT_FOUND', 'posição do rebanho não encontrada nesta empresa');
-    }
-    if (antes.quantidade_cabecas <= 0) {
-      throw recusa('POSICAO_REBANHO_VAZIA', 'a posição não tem cabeças; edite o grupo que está na área', { posicao_id: posicaoId });
-    }
-    const mudancas = Object.fromEntries(Object.entries(patch).filter(([campo, valor]) => (antes[campo] ?? null) !== valor));
-    const incluir = { area: { select: { nome: true } }, loteEntrada: { select: { sistema_produtivo: true, data_entrada: true } } };
-    // Snapshot "antes" com as mesmas relações do "depois" (já sob o FOR UPDATE):
-    // sem isso o AuditLog registraria área e entrada mudando de null para valor.
-    const atual = await tx.posicaoRebanho.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: posicaoId } }, include: incluir });
-    if (!Object.keys(mudancas).length) return { alterados: [], posicao: comoPosicaoPublica(atual) };
-    const depois = await tx.posicaoRebanho.update({
-      where: { cliente_id_id: { cliente_id: auth.clienteId, id: posicaoId } },
-      data: mudancas,
-      include: incluir,
-    });
-    await registrarEvento(
-      contexto,
-      {
-        acao: 'update',
-        entidade: 'PosicaoRebanho',
-        entidadeId: posicaoId,
-        dadosAnteriores: { ...comoPosicaoPublica(atual), campos_alterados: Object.keys(mudancas) },
-        dadosNovos: { ...comoPosicaoPublica(depois), comando: 'editar_informacao_posicao' },
-      },
-      tx
-    );
-    return { alterados: Object.keys(mudancas), posicao: comoPosicaoPublica(depois) };
+    return editarInformacaoPastoCategoria(tx, contexto, posicaoId, patch, ativacao);
   });
 };

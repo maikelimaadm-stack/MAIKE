@@ -20,22 +20,20 @@ import FormularioAbate from "../lotes/FormularioAbate";
 import FormularioMudancaCategoria from "../lotes/FormularioMudancaCategoria";
 import FormularioPesagem from "../lotes/FormularioPesagem";
 import HistoricoMovimentacoes from "../lotes/HistoricoMovimentacoes";
-import { Input } from "@/components/ui/input";
 import HistoricoSuplementacaoLote from "../suplementacao/HistoricoSuplementacaoLote";
 import RenomearLoteForm from "../lotes/RenomearLoteForm";
 import EditarInformacaoPosicaoForm from "../lotes/EditarInformacaoPosicaoForm";
 import IdentificadorGrupoForm from "../lotes/IdentificadorGrupoForm";
-import { LancLoteDialogo, LancLoteForm, LancLoteAviso, LancLoteRodape, LL_CTL } from "../lotes/LancamentoLoteUi";
-import LancField from "@/components/cadastro/base1/LancField";
+import { LancLoteDialogo } from "../lotes/LancamentoLoteUi";
 import PainelPasto from "./detalhes-lote/PainelPasto";
 import { montarModeloDetalhes } from "@/components/mapa/detalhes-lote/catalogo";
 import { escopoValido } from "@/components/mapa/detalhes-lote/preferencias";
 // Mantido aqui: é o ponto de carga do CSS da casca `.mk-dl8` (Resumo do Rebanho);
 // tirá-lo mudaria a ordem da cascata daquele painel.
 import "@/styles/mk-detalhes-lote.css";
-import { IconeEditarInformacao, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao, IconeJuntarLotes, IconeMorte, IconeMoverAnimais, IconeMudarCategoria, IconeNascimento, IconePesar, IconeSaida } from "@/components/mapa/IconesManejo";
-import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoJuncao, corpoBaixa, previaJuncao, corpoTransferenciaLedger, ehPosicaoDoLedger, ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
-import { enviarManejoRebanho, enviarJuncaoLotes, enviarBaixaRebanho, enviarTransferenciaLedger, enviarIdentificador, mensagemDaTransferenciaLedger, mensagemDoErro, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
+import { IconeEditarInformacao, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao, IconeMorte, IconeMoverAnimais, IconeMudarCategoria, IconeNascimento, IconePesar, IconeSaida } from "@/components/mapa/IconesManejo";
+import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpoTransferenciaLedger, ehPosicaoDoLedger, ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
+import { enviarManejoRebanho, enviarBaixaRebanho, enviarTransferenciaLedger, enviarIdentificador, mensagemDaTransferenciaLedger, mensagemDoErro, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { escopoDoUsuario } from "../lotes/ExcluirMovimentacao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 
@@ -92,7 +90,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   /** PR174-R1: aviso quando a transferência gravou e um passo seguinte (fechamento do consumo, sobras) falhou. */
   const avisoSobrasLedger = useRef(/** @type {string|null} */ (null));
   // PR174-R1 (D-PROD-107): no ledger TODOS os manejos (Morte, Abate, Nascimento,
-  // Pesagem, Mudança de Categoria, Junção, Transferência) vão pelos mesmos
+  // Pesagem, Mudança de Categoria, Transferência) vão pelos mesmos
   // comandos atômicos do servidor, que operam sobre as POSIÇÕES desta área.
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const [showMovimentacao, setShowMovimentacao] = useState(false);
@@ -112,10 +110,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   useEffect(() => {
     if (!showMovimentacao) chaveTransferenciaLedger.current = null;
   }, [showMovimentacao]);
-  const [showJuntarLotes, setShowJuntarLotes] = useState(false);
-  const [lotePrincipalJuncao, setLotePrincipalJuncao] = useState(null);
-  const [categoriaSelecionadaJuncao, setCategoriaSelecionadaJuncao] = useState(null);
-  const [dataJuncao, setDataJuncao] = useState(() => new Date().toISOString().split('T')[0]);
   const [areaDestinoPreSelecionada, setAreaDestinoPreSelecionada] = useState(null);
   const queryClient = useQueryClient();
   const { data: user } = useQuery({ queryKey: ['detalhes-lote-user'], queryFn: () => getCurrentUser(), staleTime: 10 * 60 * 1000 });
@@ -580,42 +574,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     }
   };
 
-  /**
-   * R2C-P1 (D-PROD-104): Junção de Lotes por UM comando do servidor — soma,
-   * zera as origens e grava o movimento 'Junção de Lotes' numa transação.
-   * Nada de PATCH em sequência nem POST genérico; offline fica indisponível.
-   */
-  const [enviandoJuncao, setEnviandoJuncao] = useState(false);
-  const confirmarJuncao = async (principal, origens) => {
-    if (!modoLedger) return recusarManejoSemLedger();
-    if (enviandoJuncao) return;
-    setEnviandoJuncao(true);
-    try {
-      const corpo = corpoJuncao({
-        empresaId: empresaSelecionadaId,
-        areaId: principal.area_atual_id,
-        principalId: principal.id,
-        origemIds: origens.map((l) => l.id),
-        data: dataJuncao,
-      });
-      const resposta = /** @type {any} */ (await enviarJuncaoLotes(corpo, { escopo: escopoDoUsuario(user) }));
-      const final = (resposta?.lotes || []).find((l) => l.id === principal.id);
-      toast.success(
-        resposta?.replay
-          ? 'Junção: o servidor já tinha este registro (nada duplicado)'
-          : `Lotes unificados: ${final?.quantidade_cabecas ?? '?'} cabeças no lote "${principal.nome}"`
-      );
-      setShowJuntarLotes(false);
-      setLotePrincipalJuncao(null);
-      onClose();
-      void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
-    } catch (erro) {
-      toast.error(mensagemDaTransferenciaLedger(erro));
-    } finally {
-      setEnviandoJuncao(false);
-    }
-  };
-
   const handleNascimento = (formData) =>
     executarManejoRebanho(corpoNascimento({ empresaId: empresaSelecionadaId, areaId: areaDoManejo(), formData }), 'Nascimento', setShowNascimento);
 
@@ -652,27 +610,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   // D-PROD-119: os quadros de Manejos e Históricos (separados); D-PROD-218: numa
   // tela empilhada da casca ("Manejos e históricos"), aberta pelo rodapé.
   const acoes = (() => {
-        const porCategoria = {};
-        lotes.forEach((l) => {
-          const cat = (l.categoria || '').toUpperCase();
-          if (!porCategoria[cat]) porCategoria[cat] = [];
-          porCategoria[cat].push(l);
-        });
-        const categoriasJuntaveis = Object.entries(porCategoria).filter(([, ls]) => ls.length > 1);
-        // Etapa 4: no modelo novo (pasto + categoria) grupo igual já é um só; sem Junção.
-        const temPermissaoJuncao = permissions.juntar_lotes !== false && !lotes.some(ehGrupoPastoCategoria);
-        const podeJuntar = temPermissaoJuncao && modoLedger && lotes.length > 1 && categoriasJuntaveis.length > 0;
-        const motivoJuncao = !modoLedger ? 'Junção disponível no controle por posições.' : 'É preciso haver pelo menos dois lotes da mesma categoria.';
-        const abrirJuncao = () => {
-          if (!podeJuntar) return;
-          if (!modoLedger) {
-            recusarManejoSemLedger();
-            return;
-          }
-          setCategoriaSelecionadaJuncao(categoriasJuntaveis.length === 1 ? categoriasJuntaveis[0][0] : null);
-          setLotePrincipalJuncao(null);
-          setShowJuntarLotes(true);
-        };
+        // Etapa 3B-1 (D-PROD-408): sem Junção de lotes — no modelo pasto × categoria o grupo igual já é um só.
         const abrirRenomear = () => {
           // D-PROD-139: no ledger, edita nome e identificação da POSIÇÃO (este
           // grupo nesta área) por comando próprio; o Cadastro de Lotes não é escrito.
@@ -686,15 +624,13 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         };
         const manejos = [
           permissions.registrar_abate !== false && { nome: 'Saída', Icone: IconeSaida, onClick: () => abrirManejo(setShowAbate) },
-          // Sem a permissão o manejo some, como os demais (antes ficava visível e desligado).
-          temPermissaoJuncao && { nome: 'Juntar Lotes', Icone: IconeJuntarLotes, onClick: abrirJuncao, disabled: !podeJuntar, motivoBloqueio: motivoJuncao },
           permissions.mover_lotes !== false && { nome: 'Mover', Icone: IconeMoverAnimais, onClick: () => abrirManejo(setShowMovimentacao) },
           permissions.mudar_categoria_lotes !== false && { nome: 'Mudar Categoria', Icone: IconeMudarCategoria, onClick: () => abrirManejo(setShowMudancaCategoria) },
           permissions.registrar_nascimento !== false && { nome: 'Nascimento', Icone: IconeNascimento, onClick: () => abrirManejo(setShowNascimento) },
           permissions.registrar_morte !== false && { nome: 'Morte', Icone: IconeMorte, onClick: () => abrirManejo(setShowMorte) },
           permissions.pesar_lotes !== false && { nome: 'Pesar', Icone: IconePesar, onClick: () => abrirManejo(setShowPesagem) },
           permissions.renomear_lotes !== false && { nome: 'Editar Informação', Icone: IconeEditarInformacao, onClick: abrirRenomear },
-          // Etapa 4: só nos grupos do modelo novo (no antigo o identificador segue em Editar Informação).
+          // Etapa 4: nos grupos do modelo pasto × categoria.
           permissions.renomear_lotes !== false && gruposPastoCategoria.length > 0 && { nome: 'Identificador', Icone: IconeEditarInformacao, onClick: () => abrirManejo(setShowIdentificador), frase: 'Marcar ou tirar a marca' },
         ].filter(Boolean);
         const historicos = [
@@ -718,82 +654,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         onPesar={() => abrirManejo(setShowPesagem)}
         onAlvo={aoMudarAlvo}
         escopoPreferencias={escopoPreferencias} />
-
-      {/* Dialog Juntar Lotes */}
-      <LancLoteDialogo open={showJuntarLotes} onOpenChange={(open) => {if (!open && enviandoJuncao) return;setShowJuntarLotes(open);if (!open) {setCategoriaSelecionadaJuncao(null);setLotePrincipalJuncao(null);}}} titulo="Juntar Lotes" lotes={lotes}>
-          {(() => {
-              const porCategoria = {};
-              lotes.forEach((l) => {
-                const cat = (l.categoria || '').toUpperCase();
-                if (!porCategoria[cat]) porCategoria[cat] = [];
-                porCategoria[cat].push(l);
-              });
-              const categoriasJuntaveis = Object.entries(porCategoria).filter(([, ls]) => ls.length > 1);
-
-              if (!categoriaSelecionadaJuncao && categoriasJuntaveis.length > 1) {
-                return (
-                  <div className="mk-ll">
-                  <p className="mk-ll__texto">Selecione a categoria para juntar:</p>
-                  {categoriasJuntaveis.map(([cat, ls]) =>
-                    <button type="button" key={cat} className="mk-ll__opcao" onClick={() => {setCategoriaSelecionadaJuncao(cat);setLotePrincipalJuncao(null);}}>
-                      <span>{cat}</span>
-                      <span>{ls.length} lotes · {ls.reduce((s, l) => s + (l.quantidade_cabecas || 0), 0)} cab</span>
-                    </button>
-                    )}
-                </div>);
-
-              }
-
-              const catSel = categoriaSelecionadaJuncao || categoriasJuntaveis[0] && categoriasJuntaveis[0][0];
-              const lotesParaJuntar = porCategoria[catSel] || [];
-
-              if (!lotePrincipalJuncao && lotesParaJuntar.length > 0) {
-                return (
-                  <div className="mk-ll">
-                  <p className="mk-ll__texto">Selecione o lote que receberá os animais (lote principal):</p>
-                  <p className="mk-ll__item-sub">Categoria: <strong>{catSel}</strong></p>
-                  {lotesParaJuntar.map((l) =>
-                    <button type="button" key={l.id} className="mk-ll__opcao" onClick={() => setLotePrincipalJuncao(l)}>
-                      <span>{l.nome}</span>
-                      <span>{l.quantidade_cabecas} cab</span>
-                    </button>
-                    )}
-                </div>);
-
-              }
-
-              if (lotePrincipalJuncao && lotesParaJuntar.length > 0) {
-                const outrosLotes = lotesParaJuntar.filter((l) => l.id !== lotePrincipalJuncao.id);
-                const totalCab = lotesParaJuntar.reduce((s, l) => s + (l.quantidade_cabecas || 0), 0);
-                return (
-                  <LancLoteForm onSubmit={(e) => { e.preventDefault(); if (!enviandoJuncao) confirmarJuncao(lotePrincipalJuncao, outrosLotes); }}>
-                  <LancLoteAviso tom="verde">
-                    <p className="font-semibold">Lote principal: {lotePrincipalJuncao.nome}</p>
-                    <p className="text-[11px]">{lotePrincipalJuncao.quantidade_cabecas} cab → {totalCab} cab após junção (prévia; o servidor confere tudo ao confirmar)</p>
-                  </LancLoteAviso>
-                  {!previaJuncao(lotesParaJuntar).pesoConhecido && (
-                    <p role="note" data-testid="aviso-peso-juncao" className="mk-ll__aviso mk-ll__aviso--ambar">
-                      Algum lote está sem peso médio: depois da junção o lote principal fica <strong>sem peso</strong> até a próxima pesagem (o desconhecido não é tratado como zero).
-                    </p>
-                  )}
-                  <p className="mk-ll__texto">Lotes que serão absorvidos:</p>
-                  {outrosLotes.map((l) =>
-                    <div key={l.id} className="mk-ll__opcao" style={{ cursor: 'default' }}>
-                      <span>{l.nome}</span>
-                      <span>{l.quantidade_cabecas} cab</span>
-                    </div>
-                    )}
-                  <LancField label="Data" required>
-                    <Input type="date" value={dataJuncao} onChange={(e) => setDataJuncao(e.target.value)} className={LL_CTL} />
-                  </LancField>
-                  <button type="button" className="mk-ll__texto self-start underline-offset-2 hover:underline" onClick={() => setLotePrincipalJuncao(null)} disabled={enviandoJuncao}>‹ Voltar e escolher outro lote principal</button>
-                  <LancLoteRodape onCancelar={() => setShowJuntarLotes(false)} cancelarDesabilitado={enviandoJuncao} textoAcao="Confirmar Junção" textoEnviando="Juntando..." enviando={enviandoJuncao} />
-                </LancLoteForm>);
-
-              }
-              return null;
-            })()}
-      </LancLoteDialogo>
 
       <LancLoteDialogo open={showMovimentacao} onOpenChange={(open) => {
           setShowMovimentacao(open);

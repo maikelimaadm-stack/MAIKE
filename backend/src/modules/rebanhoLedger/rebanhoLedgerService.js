@@ -10,18 +10,24 @@
  * Este arquivo: ativação (dois modos), entrada pelo cadastro, transferência,
  * cancelamento de qualquer fato do ledger, guarda do cancelamento legado e
  * leituras. Os demais manejos estão em `rebanhoLedgerManejos.js`. As
- * primitivas (motor temporal, série de peso, identidade, travas) em
- * `rebanhoLedgerNucleo.js`.
+ * primitivas (motor temporal, série de peso, travas) em `rebanhoLedgerNucleo.js`.
  *
- * Ativação:
- *  - `saldo_abertura`: o saldo atual de cada lote legado vira abertura no dia
- *    do corte; fatos antes do corte são recusados (passado não reconstruído).
- *    Lote derivado legado (origem MOVIMENTAÇÃO) NÃO vira entrada: a linhagem é
- *    rastreada pela movimentação certificada que o criou até a entrada
- *    original; sem prova, fica como origem `legado:<id>` sem `lote_entrada_id`;
+ * Etapa 3B-1 (D-PROD-408): só existe o modelo pasto × categoria (D-PROD-400).
+ * Cada comando daqui chama direto a implementação dele
+ * (`rebanhoLedgerPastoCategoria.js`); o modelo por origem e a troca de modelo
+ * (simulação, ativação do modelo novo e volta) saíram do código.
+ *
+ * Ativação (a empresa já nasce no modelo pasto × categoria, `modelo` gravado):
+ *  - `saldo_abertura`: o saldo atual de cada lote legado vira ABERTURA no dia
+ *    do corte, no GRUPO (área atual × classificação × identificador do lote);
+ *    fatos antes do corte são recusados (passado não reconstruído). A origem da
+ *    partida é a entrada rastreada: lote derivado legado (origem MOVIMENTAÇÃO)
+ *    segue a movimentação certificada que o criou até a entrada original; sem
+ *    prova (ou nascimento legado), a origem é o próprio lote;
  *  - `entradas`: empresa sem histórico legado ativo e com cada lote no estado
- *    da própria entrada — cada cadastro vira ENTRADA na sua data de entrada e a
- *    linha do tempo inteira fica disponível para lançamentos retroativos.
+ *    da própria entrada — cada cadastro vira a ENTRADA dele (a mesma do
+ *    cadastro de uma entrada nova) na sua data de entrada, e a linha do tempo
+ *    inteira fica disponível para lançamentos retroativos.
  */
 
 import { Prisma } from '@prisma/client';
@@ -30,53 +36,34 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { agoraDoServidor, diaNoFuso, exigirDiaNaoFuturo, hojeDaEmpresa, normalizarFusoIana } from './rebanhoLedgerTempo.js';
-import { carregarProjetorDaEmpresa } from './pesoProjetado.js';
-import { documentoComoPublico } from '../../shared/jsonDocument/jsonDocumentPublic.js';
+import { agoraDoServidor, exigirDiaNaoFuturo, hojeDaEmpresa } from './rebanhoLedgerTempo.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import {
   COMANDO_LEDGER,
-  TIPOS_CANCELAVEIS,
   TIPOS_EVENTO,
+  MODELO_PASTO_CATEGORIA,
   ativacaoDaEmpresa,
+  ativacaoParaLeitura,
   ativacaoTravadaDaEmpresa,
-  auditarPosicoes,
+  combinarPesos,
   comoData,
-  comoPosicaoPublica,
   criarEvento,
-  criarPonteMovimentacao,
   dataOperacionalValida,
-  detalheSaldo,
   diaDe,
   diaDoBanco,
-  exigirDiaNoLedger,
-  garantirPesoBase,
-  idsCitados,
-  inserirPartidas,
   invalido,
-  moldeDe,
   normal,
-  pesoNaData,
   pesoNum,
-  pesoPonderado,
-  ponto,
-  posicaoDaIdentidade,
   primeirosSaldosNegativos,
   recusa,
   registrarPeso,
-  registrarPesosDerivados,
-  reprojetar,
-  saldoNaData,
   texto,
   travarAreas,
-  travarPosicoes,
-  validarEReprojetar,
-  verificarDependenciasTemporais,
   violacoesDePrecondicao,
 } from './rebanhoLedgerNucleo.js';
-import { ehPastoCategoria, MODELO_PASTO_CATEGORIA } from './rebanhoLedgerGrupo.js';
-import { posicoesDaOrigem, primeirosSaldosNegativosPorOrigem } from './rebanhoLedgerOrigem.js';
+import { posicaoDoGrupo } from './rebanhoLedgerGrupo.js';
+import { inserirPartidasComOrigem, posicoesDaOrigem, primeirosSaldosNegativosPorOrigem, validarEReprojetarPorOrigem } from './rebanhoLedgerOrigem.js';
 import {
   cancelarEntradaParaExclusaoPastoCategoria,
   cancelarMovimentoPastoCategoria,
@@ -85,7 +72,7 @@ import {
 } from './rebanhoLedgerPastoCategoria.js';
 import { listarPosicoesPastoCategoria } from './rebanhoLedgerLeituraModeloNovo.js';
 
-export { COMANDO_LEDGER, ativacaoDaEmpresa, comoPosicaoPublica, dataOperacionalValida, diaDe } from './rebanhoLedgerNucleo.js';
+export { COMANDO_LEDGER, ativacaoDaEmpresa, dataOperacionalValida, diaDe } from './rebanhoLedgerNucleo.js';
 export { definirFalhaInjetadaLedger } from './rebanhoLedgerNucleo.js';
 
 export const TIPO_OPERACAO_TRANSFERENCIA = 'rebanho_ledger_transferencia';
@@ -102,7 +89,8 @@ const ehNascimentoLegado = (lote) => normal(lote.origem) === 'NASCIMENTO';
 /**
  * Linhagem de um lote legado: entrada (o próprio cadastro), derivado
  * rastreado (movimentação certificada que o criou → lote de origem,
- * recursivamente até uma entrada) ou sem prova (`legado:<id>`). Nunca por nome.
+ * recursivamente até uma entrada) ou sem prova. Nunca por nome. A origem da
+ * partida é `lote_entrada_id` e, sem ele, o próprio lote (`raiz` do sem prova).
  */
 const linhagemLegada = async (tx, clienteId, empresaId, lote, porId, profundidade = 0) => {
   if (!ehDerivado(lote)) {
@@ -130,10 +118,10 @@ const linhagemLegada = async (tx, clienteId, empresaId, lote, porId, profundidad
 };
 
 /**
- * Ativa o ledger numa empresa (ver modos no topo do arquivo). Nada é apagado
- * nem alterado em `Lote`; o histórico legado continua consultável.
- */
-/**
+ * Ativa o ledger numa empresa (ver modos no topo do arquivo), já no modelo
+ * pasto × categoria. Nada é apagado nem alterado em `Lote`; o histórico legado
+ * continua consultável.
+ *
  * Núcleo da ativação, na transação do chamador (API, cutover e criação de
  * empresa — PR174-R5). Mesmas travas e validações; quem chama decide a
  * autorização e a idempotência.
@@ -173,36 +161,63 @@ export const ativarEmpresaNaTransacao = async (tx, contexto, { empresaId, modo, 
   const semArea = ativos.filter((l) => !l.area_atual_id || !mapaAreas.has(l.area_atual_id));
   if (semArea.length) throw recusa('REBANHO_ATIVACAO_LOTE_SEM_AREA', 'há lote ativo com cabeças e sem área válida nesta empresa; corrija antes de ativar', { lote_ids: semArea.map((l) => l.id) });
 
-  const partidasPorDia = new Map();
-  const pesos = [];
-  const somar = (dia, posicaoId, delta) => {
-    if (!partidasPorDia.has(dia)) partidasPorDia.set(dia, new Map());
-    const m = partidasPorDia.get(dia);
-    m.set(posicaoId, (m.get(posicaoId) ?? 0) + delta);
-  };
   let dataCorteEfetiva = dataCorte;
   const resumo = { entradas: 0, derivados_rastreados: 0, derivados_sem_prova: 0, nascimentos_legados: 0 };
+  /** Etapa 3B-1 (D-PROD-408): a ativação nasce no modelo pasto × categoria, antes dos fatos (que a leem). */
+  const gravarAtivacao = (dia) => tx.rebanhoLedgerAtivacao.create({
+    data: {
+      cliente_id: auth.clienteId, empresa_id: empresaId, data_corte: comoData(dia), modo, ativado_por_usuario_id: auth.usuarioId,
+      modelo: MODELO_PASTO_CATEGORIA, modelo_ativado_em: new Date(), modelo_ativado_por_usuario_id: auth.usuarioId ?? null,
+    },
+  });
+  const eventos = [];
+  const posicaoIds = new Set();
+  let total = 0;
 
   if (modo === 'saldo_abertura') {
     exigirDiaNaoFuturo(await exigirReferencia(), dataCorte);
     if (hist?.depois) throw recusa('REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO', 'há movimentação legada ativa depois da data de corte; escolha um corte igual ou posterior', { quantidade: hist.depois });
+    await gravarAtivacao(dataCorte);
+    /** @type {Array<{posicao_id: string, origem_id: string, delta: number}>} */
+    const partidas = [];
+    /** Pares (cabeças, peso) por grupo: o peso do grupo é a média ponderada (desconhecido contamina). */
+    const pesosPorGrupo = new Map();
     for (const l of ativos) {
       const lin = await linhagemLegada(tx, auth.clienteId, empresaId, l, porId);
       if (lin.classe === 'derivado_rastreado') resumo.derivados_rastreados += 1;
       else if (lin.classe === 'derivado_sem_prova') resumo.derivados_sem_prova += 1;
       else if (lin.classe === 'nascimento_legado') resumo.nascimentos_legados += 1;
       else resumo.entradas += 1;
-      const raiz = lin.raiz;
-      const { posicao } = await posicaoDaIdentidade(tx, auth.clienteId, empresaId, l.area_atual_id, {
-        ...l,
-        origem: lin.origem,
-        lote_entrada_id: lin.lote_entrada_id,
-        nome: lin.lote_entrada_id ? raiz.nome : l.nome,
-        numero_lote: lin.lote_entrada_id ? raiz.numero_lote : l.numero_lote,
-        linhagem: [{ lote_id: lin.lote_entrada_id ?? l.id, nome: raiz.nome, numero_lote: raiz.numero_lote ?? null, classe: lin.classe, lote_legado_id: l.id }],
+      const { posicao } = await posicaoDoGrupo(tx, auth.clienteId, empresaId, l.area_atual_id, {
+        categoria: l.categoria ?? null, sexo: l.sexo ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, categoria_manejo_nome: l.categoria_manejo_nome ?? null,
+        identificador_nome: l.identificador_nome ?? null, identificador_sigla: l.identificador_sigla ?? null, identificador_cor: l.identificador_cor ?? null,
+      }, { areaNome: mapaAreas.get(l.area_atual_id)?.nome ?? null, dia: dataCorte });
+      // A origem é sempre um cadastro em `Lote`: a entrada rastreada ou, sem prova, o próprio lote.
+      partidas.push({ posicao_id: posicao.id, origem_id: lin.lote_entrada_id ?? l.id, delta: l.quantidade_cabecas });
+      if (!pesosPorGrupo.has(posicao.id)) pesosPorGrupo.set(posicao.id, []);
+      pesosPorGrupo.get(posicao.id).push([l.quantidade_cabecas, pesoNum(l.peso_medio_kg)]);
+      posicaoIds.add(posicao.id);
+      total += l.quantidade_cabecas;
+    }
+    if (partidas.length) {
+      const evento = await criarEvento(tx, {
+        clienteId: auth.clienteId, empresaId, tipo: TIPOS_EVENTO.ABERTURA, dia: dataCorte, usuarioId: auth.usuarioId, operationKey: `${operationKey}:${dataCorte}`,
+        dados: { origem: 'saldo_atual_do_modelo_legado', modo, ativacao: operationKey, modelo: MODELO_PASTO_CATEGORIA },
       });
-      somar(dataCorte, posicao.id, l.quantidade_cabecas);
-      if (pesoNum(l.peso_medio_kg) !== null) pesos.push({ posicao, dia: dataCorte, peso: pesoNum(l.peso_medio_kg), q: l.quantidade_cabecas });
+      await inserirPartidasComOrigem(tx, { clienteId: auth.clienteId, empresaId, eventoId: evento.id, dia: dataCorte, partidas });
+      for (const [posicaoId, pares] of [...pesosPorGrupo.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+        if (pares.every(([, w]) => w === null)) continue;
+        await registrarPeso(tx, { clienteId: auth.clienteId, empresaId, eventoId: evento.id, posicaoId, dia: dataCorte, peso: combinarPesos(pares) });
+      }
+      // `dados.origens` (a mesma forma dos manejos do modelo novo): Σ por (grupo, origem).
+      const origens = new Map();
+      for (const x of partidas) {
+        const k = `${x.posicao_id}\u0000${x.origem_id}`;
+        origens.set(k, { posicao_id: x.posicao_id, origem_id: x.origem_id, delta: (origens.get(k)?.delta ?? 0) + x.delta });
+      }
+      await tx.eventoRebanho.update({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: evento.id } }, data: { dados: { ...evento.dados, origens: [...origens.values()] } } });
+      await validarEReprojetarPorOrigem(tx, auth.clienteId, [...posicaoIds], 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'a abertura deixaria saldo negativo', (n) => n);
+      eventos.push(evento.id);
     }
   } else {
     // Reconstrução pelas ENTRADAS: só quando o passado é exatamente as entradas.
@@ -228,47 +243,26 @@ export const ativarEmpresaNaTransacao = async (tx, contexto, { empresaId, modo, 
     }
     for (const l of ativos) {
       const dia = diaDoBanco(l.data_entrada);
-      const { posicao } = await posicaoDaIdentidade(tx, auth.clienteId, empresaId, l.area_entrada_id ?? l.area_atual_id, {
-        ...l,
-        origem: ehNascimentoLegado(l) ? `nascimento-legado:${l.id}` : l.id,
-        lote_entrada_id: l.id,
-        linhagem: [{ lote_id: l.id, nome: l.nome, numero_lote: l.numero_lote ?? null, classe: 'entrada' }],
-      });
-      somar(dia, posicao.id, l.quantidade_entrada);
-      resumo.entradas += 1;
-      const p = pesoNum(l.peso_entrada_kg) ?? pesoNum(l.peso_medio_kg);
-      if (p !== null) pesos.push({ posicao, dia, peso: p, q: l.quantidade_entrada });
       if (!dataCorteEfetiva || dia < dataCorteEfetiva) dataCorteEfetiva = dia;
     }
     // Sem nenhuma entrada: corte informativo = hoje da fazenda; sem fuso (empresa
     // nova ainda não configurada), o dia do servidor — não decide nenhuma regra.
     dataCorteEfetiva = dataCorteEfetiva ?? referencia?.hoje ?? agoraDoServidor().toISOString().slice(0, 10);
+    const ativacao = await gravarAtivacao(dataCorteEfetiva);
+    // Cada lote vira a ENTRADA dele, pela mesma função do cadastro de uma entrada nova (grupo, origem, peso).
+    const emOrdem = [...ativos].sort((a, b) => diaDoBanco(a.data_entrada).localeCompare(diaDoBanco(b.data_entrada)) || a.id.localeCompare(b.id));
+    for (const l of emOrdem) {
+      const r = await registrarEntradaPastoCategoria(tx, contexto, l, ativacao);
+      resumo.entradas += 1;
+      if (!r) continue;
+      eventos.push(r.evento_id);
+      for (const id of r.posicao_ids) posicaoIds.add(id);
+      total += l.quantidade_entrada;
+    }
   }
 
-  await tx.rebanhoLedgerAtivacao.create({ data: { cliente_id: auth.clienteId, empresa_id: empresaId, data_corte: comoData(dataCorteEfetiva), modo, ativado_por_usuario_id: auth.usuarioId } });
-  const tipo = modo === 'saldo_abertura' ? TIPOS_EVENTO.ABERTURA : TIPOS_EVENTO.ENTRADA;
-  const eventos = [];
-  let total = 0;
-  for (const [dia, partidas] of [...partidasPorDia.entries()].sort()) {
-    const evento = await criarEvento(tx, {
-      clienteId: auth.clienteId, empresaId, tipo, dia, usuarioId: auth.usuarioId, operationKey: `${operationKey}:${dia}`,
-      dados: { origem: modo === 'saldo_abertura' ? 'saldo_atual_do_modelo_legado' : 'entradas_do_cadastro', modo, ativacao: operationKey },
-    });
-    await inserirPartidas(tx, { clienteId: auth.clienteId, empresaId, eventoId: evento.id, dia, partidas: [...partidas.entries()].map(([posicao_id, delta]) => ({ posicao_id, delta })) });
-    for (const w of pesos.filter((x) => x.dia === dia)) {
-      // Várias linhas legadas na mesma posição: peso ponderado só se todas conhecidas.
-      const ja = await pesoNaData(tx, auth.clienteId, w.posicao.id, dia);
-      const s = ja === undefined ? 0 : await saldoNaData(tx, auth.clienteId, w.posicao.id, dia);
-      const peso = ja === undefined ? w.peso : pesoPonderado(s - w.q, ja, w.q, w.peso);
-      await registrarPeso(tx, { clienteId: auth.clienteId, empresaId, eventoId: evento.id, posicaoId: w.posicao.id, dia, peso });
-    }
-    eventos.push(evento.id);
-    total += [...partidas.values()].reduce((t, x) => t + x, 0);
-  }
-  const posicaoIds = [...new Set([...partidasPorDia.values()].flatMap((m) => [...m.keys()]))];
-  await reprojetar(tx, auth.clienteId, posicaoIds);
-  await registrarEvento(contexto, { acao: 'create', entidade: 'RebanhoLedgerAtivacao', entidadeId: empresaId, dadosNovos: { empresa_id: empresaId, modo, data_corte: dataCorteEfetiva, posicoes: posicaoIds.length, total, eventos, ...resumo } }, tx);
-  return { httpStatus: 201, body: { empresa_id: empresaId, modo, data_corte: dataCorteEfetiva, posicoes: posicaoIds.length, total_cabecas: total, eventos, ...resumo } };
+  await registrarEvento(contexto, { acao: 'create', entidade: 'RebanhoLedgerAtivacao', entidadeId: empresaId, dadosNovos: { empresa_id: empresaId, modo, modelo: MODELO_PASTO_CATEGORIA, data_corte: dataCorteEfetiva, posicoes: posicaoIds.size, total, eventos, ...resumo } }, tx);
+  return { httpStatus: 201, body: { empresa_id: empresaId, modo, modelo: MODELO_PASTO_CATEGORIA, data_corte: dataCorteEfetiva, posicoes: posicaoIds.size, total_cabecas: total, eventos, ...resumo } };
 };
 
 export const ativarLedger = async (contexto, entrada) => {
@@ -307,13 +301,8 @@ export const travarAreasDoLoteNoLedger = async (tx, clienteId, loteId) => {
   const lote = await tx.lote.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: loteId } }, select: { empresa_id: true } });
   const ativacao = lote ? await ativacaoTravadaDaEmpresa(tx, clienteId, lote.empresa_id) : null;
   if (!lote || !ativacao) return;
-  // Etapa 3A (modelo pasto × categoria): as posições da entrada são os grupos com partidas desta origem.
-  if (ehPastoCategoria(ativacao)) {
-    await travarAreas(tx, clienteId, lote.empresa_id, (await posicoesDaOrigem(tx, clienteId, loteId)).map((p) => p.area_id));
-    return;
-  }
-  const ps = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, lote_entrada_id: loteId }, select: { area_id: true } });
-  await travarAreas(tx, clienteId, lote.empresa_id, ps.map((p) => p.area_id));
+  // As posições da entrada são os grupos com partidas desta origem.
+  await travarAreas(tx, clienteId, lote.empresa_id, (await posicoesDaOrigem(tx, clienteId, loteId)).map((p) => p.area_id));
 };
 
 // ─── Entrada (cadastro de lote numa empresa ativada) ───────────────────────
@@ -325,44 +314,9 @@ export const registrarEntradaSeAtivo = async (tx, contexto, lote) => {
   // Sem isto, um lote criado durante o cutover leria "não ativada" e ficaria sem posição.
   const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, lote.empresa_id);
   if (!ativacao) return null;
-  if (ehPastoCategoria(ativacao)) return registrarEntradaPastoCategoria(tx, contexto, lote, ativacao);
-  // Etapa 2 (pasto × categoria): a entrada pode ter várias categorias — cada linha vira o seu grupo no pasto, todas
-  // no MESMO evento de entrada e com a mesma origem (a entrada). Sem linha gravada, a entrada antiga é uma linha só.
-  const linhas = Array.isArray(lote.linhas) && lote.linhas.length
-    ? lote.linhas.map((l) => ({ categoria: l.categoria, sexo: l.sexo ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, categoria_manejo_nome: l.categoria_manejo_nome ?? null, quantidade: l.cabecas, peso: pesoNum(l.peso_medio_kg) }))
-    : [{ categoria: lote.categoria ?? null, sexo: lote.sexo ?? null, categoria_manejo_id: lote.categoria_manejo_id ?? null, categoria_manejo_nome: lote.categoria_manejo_nome ?? null, quantidade: lote.quantidade_entrada ?? lote.quantidade_cabecas, peso: pesoNum(lote.peso_entrada_kg) ?? pesoNum(lote.peso_medio_kg) }];
-  const quantidade = linhas.reduce((t, l) => t + (Number(l.quantidade) || 0), 0);
-  const areaId = lote.area_entrada_id ?? lote.area_atual_id;
-  if (!areaId) throw invalido('lote precisa de área de entrada no ledger', { field: 'area_entrada_id' });
-  if (!lote.data_entrada) throw invalido('lote precisa de data de entrada no ledger', { field: 'data_entrada' });
-  const dia = diaDoBanco(lote.data_entrada);
-  await exigirDiaNoLedger(tx, auth.clienteId, ativacao, dia);
-  if (!(quantidade > 0)) return null;
-  await travarAreas(tx, auth.clienteId, lote.empresa_id, [areaId]);
-  const evento = await criarEvento(tx, {
-    clienteId: auth.clienteId, empresaId: lote.empresa_id, tipo: TIPOS_EVENTO.ENTRADA, dia, usuarioId: auth.usuarioId, operationKey: `entrada-${lote.id}`,
-    dados: { lote_id: lote.id, quantidade, area_id: areaId, ...(linhas.length > 1 ? { linhas: linhas.map((l) => ({ categoria: l.categoria, quantidade: l.quantidade })) } : {}) },
-  });
-  const posicoes = [];
-  for (const l of linhas) {
-    if (!(Number(l.quantidade) > 0)) continue;
-    const { posicao } = await posicaoDaIdentidade(tx, auth.clienteId, lote.empresa_id, areaId, {
-      ...lote,
-      categoria: l.categoria,
-      sexo: l.sexo,
-      categoria_manejo_id: l.categoria_manejo_id,
-      categoria_manejo_nome: l.categoria_manejo_nome,
-      origem: lote.id,
-      lote_entrada_id: lote.id,
-      linhagem: [{ lote_id: lote.id, nome: lote.nome, numero_lote: lote.numero_lote ?? null, classe: 'entrada' }],
-    });
-    await inserirPartidas(tx, { clienteId: auth.clienteId, empresaId: lote.empresa_id, eventoId: evento.id, dia, partidas: [{ posicao_id: posicao.id, delta: Number(l.quantidade) }] });
-    if (l.peso !== null) await registrarPeso(tx, { clienteId: auth.clienteId, empresaId: lote.empresa_id, eventoId: evento.id, posicaoId: posicao.id, dia, peso: l.peso });
-    posicoes.push(posicao.id);
-  }
-  await validarEReprojetar(tx, auth.clienteId, posicoes, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'a entrada deixaria saldo negativo', (n) => n);
-  await registrarEvento(contexto, { acao: 'create', entidade: 'EventoRebanho', entidadeId: evento.id, dadosNovos: { tipo: evento.tipo, lote_id: lote.id, posicao_id: posicoes[0], posicao_ids: posicoes, quantidade, data_operacional: dia } }, tx);
-  return { evento_id: evento.id, posicao_id: posicoes[0], posicao_ids: posicoes };
+  // Etapa 2: a entrada pode ter várias categorias — cada linha vira o seu grupo no pasto, todas no MESMO evento de
+  // entrada e com a mesma origem (a entrada).
+  return registrarEntradaPastoCategoria(tx, contexto, lote, ativacao);
 };
 
 /**
@@ -375,32 +329,7 @@ export const cancelarEntradaParaExclusao = async (tx, contexto, lote) => {
   const auth = exigirAuthContext(contexto?.auth);
   const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, lote.empresa_id);
   if (!ativacao) return { ativo: false };
-  if (ehPastoCategoria(ativacao)) return cancelarEntradaParaExclusaoPastoCategoria(tx, contexto, lote, ativacao);
-  const posicoes = await tx.posicaoRebanho.findMany({ where: { cliente_id: auth.clienteId, lote_entrada_id: lote.id }, select: { id: true, area_id: true } });
-  await travarAreas(tx, auth.clienteId, lote.empresa_id, posicoes.map((p) => p.area_id));
-  await travarPosicoes(tx, auth.clienteId, posicoes.map((p) => p.id));
-  const partidas = await tx.partidaRebanho.findMany({ where: { cliente_id: auth.clienteId, posicao_id: { in: posicoes.map((p) => p.id) }, ativa: true }, include: { evento: true } });
-  // Entrada própria: o evento ENTRADA do cadastro deste lote, ou a ativação (ENTRADA
-  // pelas entradas / ABERTURA), que agrega vários lotes num evento por dia — nas
-  // posições DESTE lote, as partidas dela são a entrada dele (PR174-R5).
-  const daAtivacao = (ev) => ev.tipo === TIPOS_EVENTO.ABERTURA || (ev.tipo === TIPOS_EVENTO.ENTRADA && !!ev.dados?.ativacao && !ev.dados?.lote_id);
-  const daEntradaDoLote = (ev) => ev.tipo === TIPOS_EVENTO.ENTRADA && ev.dados?.lote_id === lote.id;
-  const alheias = partidas.filter((p) => !daAtivacao(p.evento) && !daEntradaDoLote(p.evento));
-  if (alheias.length) {
-    throw new AppError('LOTE_DELETE_BLOCKED', 'o lote tem movimentação ativa no ledger; cancele-a antes', { details: { id: lote.id, motivo: 'movimentacao_ativa', vinculo: 'movimentacoes_mapa' } });
-  }
-  const eventoIds = [...new Set(partidas.map((p) => p.evento_id))];
-  await tx.partidaRebanho.updateMany({ where: { cliente_id: auth.clienteId, id: { in: partidas.map((p) => p.id) } }, data: { ativa: false } });
-  await tx.pesoRebanho.updateMany({ where: { cliente_id: auth.clienteId, posicao_id: { in: posicoes.map((p) => p.id) }, evento_id: { in: eventoIds } }, data: { ativa: false } });
-  await reprojetar(tx, auth.clienteId, posicoes.map((p) => p.id));
-  for (const id of eventoIds) {
-    const ev = partidas.find((p) => p.evento_id === id).evento;
-    // O evento da ativação cobre outros lotes: só as partidas deste saem; ele fica.
-    if (daEntradaDoLote(ev)) {
-      await tx.eventoRebanho.update({ where: { cliente_id_id: { cliente_id: auth.clienteId, id } }, data: { situacao: 'cancelado', cancelado_em: new Date(), cancelado_por_usuario_id: auth.usuarioId, motivo_cancelamento: 'exclusão do lote no cadastro' } });
-    }
-  }
-  return { ativo: true, posicoes: posicoes.length };
+  return cancelarEntradaParaExclusaoPastoCategoria(tx, contexto, lote, ativacao);
 };
 
 // ─── Transferência (multi-posição, retroativa) ─────────────────────────────
@@ -433,109 +362,7 @@ export const executarTransferencia = async (tx, contexto, e) => {
   const auth = exigirAuthContext(contexto?.auth);
   const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, e.empresaId);
   if (!ativacao) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
-  if (ehPastoCategoria(ativacao)) return executarTransferenciaPastoCategoria(tx, contexto, e, ativacao);
-  await exigirDiaNoLedger(tx, auth.clienteId, ativacao, e.dia);
-  // Leitura sem trava só para saber as áreas; a trava vem em seguida, na ordem área → posição.
-  const previas = await tx.posicaoRebanho.findMany({ where: { cliente_id: auth.clienteId, id: { in: e.itens.map((i) => i.posicao_id) } }, select: { id: true, area_id: true, empresa_id: true } });
-  const porIdPrevia = new Map(previas.map((p) => [p.id, p]));
-  for (const it of e.itens) {
-    const p = porIdPrevia.get(it.posicao_id);
-    if (!p || p.empresa_id !== e.empresaId) throw new AppError('POSICAO_REBANHO_NOT_FOUND', 'posição não encontrada nesta empresa', { details: { posicao_id: it.posicao_id } });
-  }
-  const areas = await travarAreas(tx, auth.clienteId, e.empresaId, [e.areaDestinoId, ...previas.map((p) => p.area_id)]);
-  const destino = areas.get(e.areaDestinoId);
-  if (!destino) throw new AppError('AREA_NOT_FOUND', 'área de destino não encontrada nesta empresa');
-  if (destino.ativo === false) throw recusa('REBANHO_AREA_INATIVA', 'área de destino inativa');
-  const origens = await travarPosicoes(tx, auth.clienteId, e.itens.map((i) => i.posicao_id));
-  for (const it of e.itens) {
-    const o = origens.get(it.posicao_id);
-    if (!o || o.empresa_id !== e.empresaId) throw new AppError('POSICAO_REBANHO_NOT_FOUND', 'posição não encontrada nesta empresa', { details: { posicao_id: it.posicao_id } });
-    if (o.area_id === e.areaDestinoId) throw recusa('REBANHO_DESTINO_IGUAL_ORIGEM', 'a área de destino é a mesma da origem', { posicao_id: o.id });
-  }
-  ponto('apos_validar');
-
-  // Destino de cada item: mesma identidade (origem + classificação) na área de destino.
-  const destinos = new Map();
-  for (const it of e.itens) {
-    const { posicao } = await posicaoDaIdentidade(tx, auth.clienteId, e.empresaId, e.areaDestinoId, moldeDe(origens.get(it.posicao_id)));
-    destinos.set(it.posicao_id, posicao.id);
-  }
-  const todas = await travarPosicoes(tx, auth.clienteId, [...e.itens.map((i) => i.posicao_id), ...destinos.values()]);
-  const antes = new Map(todas);
-
-  const evento = await criarEvento(tx, {
-    clienteId: auth.clienteId, empresaId: e.empresaId, tipo: TIPOS_EVENTO.TRANSFERENCIA, dia: e.dia, usuarioId: auth.usuarioId, operationKey: e.operationKey,
-    dados: {
-      area_destino_id: destino.id,
-      area_destino_nome: destino.nome,
-      ...(e.observacoes ? { observacoes: e.observacoes } : {}),
-      itens: e.itens.map((it) => {
-        const o = todas.get(it.posicao_id);
-        return {
-          origem_posicao_id: o.id, destino_posicao_id: destinos.get(it.posicao_id), quantidade: it.quantidade,
-          area_origem_id: o.area_id, area_origem_nome: areas.get(o.area_id)?.nome ?? null,
-          lote_entrada_id: o.lote_entrada_id, nome: o.nome, categoria: o.categoria, sexo: o.sexo,
-        };
-      }),
-    },
-  });
-  ponto('apos_evento');
-  // Peso no destino NA DATA do fato (PR174-R2): uma observação por destino,
-  // pela função única de peso derivado (a mesma que reconfere depois).
-  for (const p of todas.values()) await garantirPesoBase(tx, auth.clienteId, p);
-  const entradasPorDestino = new Map();
-  for (const it of e.itens) {
-    const d = destinos.get(it.posicao_id);
-    if (!entradasPorDestino.has(d)) entradasPorDestino.set(d, []);
-    entradasPorDestino.get(d).push({ q: it.quantidade, posicao_id: it.posicao_id, peso_informado: null });
-  }
-  await registrarPesosDerivados(tx, { clienteId: auth.clienteId, empresaId: e.empresaId, evento, dia: e.dia, destinos: entradasPorDestino });
-  let n = 0;
-  for (const it of e.itens) {
-    await inserirPartidas(tx, {
-      clienteId: auth.clienteId, empresaId: e.empresaId, eventoId: evento.id, dia: e.dia,
-      partidas: [{ posicao_id: it.posicao_id, delta: -it.quantidade }, { posicao_id: destinos.get(it.posicao_id), delta: it.quantidade }],
-    });
-    n += 1;
-    if (n === 1) ponto('apos_primeira_partida');
-  }
-  const envolvidas = [...todas.keys()];
-  await validarEReprojetar(tx, auth.clienteId, envolvidas, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'a transferência deixaria saldo negativo numa data; nada foi gravado',
-    detalheSaldo(todas, areas, new Map(e.itens.map((it) => [it.posicao_id, it.quantidade])), e.dia));
-  await verificarDependenciasTemporais(tx, auth.clienteId, [...todas.keys()], e.dia, { exceto: evento.id });
-  ponto('apos_segunda_posicao');
-
-  const primeira = todas.get(e.itens[0].posicao_id);
-  const total = e.itens.reduce((t, it) => t + it.quantidade, 0);
-  const mov = await criarPonteMovimentacao(tx, contexto, {
-    clienteId: auth.clienteId, empresaId: e.empresaId, evento, operationKey: e.operationKey, usuarioId: auth.usuarioId,
-    dados: {
-      tipo: 'Transferência de Área',
-      lote: primeira.nome,
-      lote_id: primeira.lote_entrada_id ?? primeira.id,
-      lote_ids: idsCitados([...todas.values()]),
-      quantidade_animais: total,
-      data_movimentacao: e.data,
-      area_origem_id: primeira.area_id,
-      area_origem_nome: areas.get(primeira.area_id)?.nome ?? null,
-      area_destino_id: destino.id,
-      area_destino_nome: destino.nome,
-      categoria_animal: [...new Set(e.itens.map((it) => todas.get(it.posicao_id).categoria).filter(Boolean))].join(', ') || null,
-      linhas: evento.dados.itens,
-      ...(e.observacoes ? { observacoes: e.observacoes } : {}),
-    },
-  });
-  ponto('antes_auditoria');
-  const depois = await auditarPosicoes(contexto, tx, auth.clienteId, envolvidas, antes);
-  return {
-    httpStatus: 201,
-    body: {
-      evento: { id: evento.id, tipo: evento.tipo, data_operacional: e.dia, registrado_em: evento.registrado_em.toISOString() },
-      movimentacao: documentoComoPublico(mov),
-      posicoes: [...depois.values()].map((p) => comoPosicaoPublica(p, areas.get(p.area_id)?.nome ?? null)),
-      lotes: [...depois.values()].map((p) => comoPosicaoPublica(p, areas.get(p.area_id)?.nome ?? null)),
-    },
-  };
+  return executarTransferenciaPastoCategoria(tx, contexto, e, ativacao);
 };
 
 export const transferir = async (contexto, entrada) => {
@@ -581,13 +408,6 @@ export const exigirCancelamentoLegadoPermitido = async (tx, clienteId, mov) => {
   }
 };
 
-/**
- * Cancela o EVENTO do ledger ligado ao movimento (qualquer manejo): desativa
- * partidas e pesos, revalida a linha do tempo de todas as posições tocadas (um
- * fato posterior que dependia destas cabeças bloqueia: 409 com a data) e
- * reprojeta. Junção: as contribuições de linhagem deste evento saem da
- * composição. O original fica, marcado `cancelado`.
- */
 /**
  * PR174-R6 — vínculos CAUSAIS de outros módulos (cancelamento do ledger).
  * Só por ID estável, nunca por nome ou data:
@@ -739,72 +559,15 @@ export const reciboDeOrigemDoFato = async (tx, clienteId, evento, movimentacaoId
   return recibos[0];
 };
 
+/**
+ * Cancela o EVENTO do ledger ligado ao movimento (qualquer manejo, inclusive os anteriores à migração da etapa 3A):
+ * desativa partidas e pesos, revalida a linha do tempo de todas as posições tocadas (posição e origem) e reprojeta.
+ * O original fica, marcado `cancelado`. Implementação: `cancelarMovimentoPastoCategoria`.
+ */
 export const cancelarMovimentoDoLedger = async (tx, contexto, mov, motivo, operationKey) => {
   const auth = exigirAuthContext(contexto?.auth);
   const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, mov.empresa_id);
-  if (ehPastoCategoria(ativacao)) return cancelarMovimentoPastoCategoria(tx, contexto, mov, motivo, operationKey, ativacao);
-  const eventoId = mov.dados.efeito_servidor.evento_id;
-  const evento = await tx.eventoRebanho.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: String(eventoId) } } });
-  if (!evento || evento.movimentacao_id !== mov.id || evento.empresa_id !== mov.empresa_id || !TIPOS_CANCELAVEIS.includes(evento.tipo)) {
-    throw recusa('CANCELAMENTO_EFEITO_NAO_COMPROVADO', 'o evento do ledger não confere com este movimento');
-  }
-  await reciboDeOrigemDoFato(tx, auth.clienteId, evento, mov.id);
-  if (evento.situacao === 'cancelado') throw recusa('CANCELAMENTO_JA_REALIZADO', 'a movimentação já está cancelada');
-  const vinculados = await vinculosCausaisDoMovimento(tx, auth.clienteId, evento, mov.id);
-  if (vinculados.length) {
-    throw recusa('REBANHO_CANCELAMENTO_VINCULO_POSTERIOR', 'há lançamentos de outros módulos que dependem desta movimentação (citam a posição criada por ela ou o próprio movimento); trate-os antes (nada foi alterado)', { bloqueadores: vinculados });
-  }
-  const partidas = await tx.partidaRebanho.findMany({ where: { cliente_id: auth.clienteId, evento_id: evento.id } });
-  const pesos = await tx.pesoRebanho.findMany({ where: { cliente_id: auth.clienteId, evento_id: evento.id }, select: { posicao_id: true } });
-  const ids = [...new Set([...partidas.map((p) => p.posicao_id), ...pesos.map((p) => p.posicao_id)])];
-  const previas = await tx.posicaoRebanho.findMany({ where: { cliente_id: auth.clienteId, id: { in: ids } }, select: { area_id: true } });
-  const areas = await travarAreas(tx, auth.clienteId, evento.empresa_id, previas.map((p) => p.area_id));
-  const antes = await travarPosicoes(tx, auth.clienteId, ids);
-  await tx.partidaRebanho.updateMany({ where: { cliente_id: auth.clienteId, evento_id: evento.id }, data: { ativa: false } });
-  await tx.pesoRebanho.updateMany({ where: { cliente_id: auth.clienteId, evento_id: evento.id }, data: { ativa: false } });
-  if (evento.tipo === TIPOS_EVENTO.JUNCAO) {
-    for (const p of antes.values()) {
-      const lin = Array.isArray(p.linhagem) ? p.linhagem : [];
-      const restante = lin.filter((x) => x?.evento_id !== evento.id);
-      if (restante.length !== lin.length) await tx.posicaoRebanho.update({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: p.id } }, data: { linhagem: restante } });
-    }
-  }
-  await validarEReprojetar(tx, auth.clienteId, ids, 'CANCELAMENTO_SALDO_HISTORICO_NEGATIVO',
-    'cancelar esta movimentação deixaria saldo negativo numa data (um fato posterior usa estas cabeças); cancele o posterior antes', (neg) => {
-      const p = antes.get(neg.posicao_id);
-      return { data: neg.dia, area_id: p?.area_id ?? null, area_nome: areas.get(p?.area_id)?.nome ?? null, posicao_id: neg.posicao_id, nome: p?.nome ?? null, saldo_resultante: neg.saldo };
-    });
-  // PR174-R2: o peso de um fato posterior que dependia deste não pode ficar "órfão".
-  await verificarDependenciasTemporais(tx, auth.clienteId, ids, diaDoBanco(evento.data_operacional), { exceto: evento.id });
-  // D-PROD-311: nada depois, na origem nem no destino (exclui-se sempre o mais recente primeiro).
-  // Depois das conferências de saldo e de peso: quando elas já recusam, a mensagem delas (mais
-  // detalhada) vale; esta pega o que antes passava (ex.: nutrição lançada depois na origem).
-  const posteriores = await registrosPosterioresDoMovimento(tx, auth.clienteId, evento);
-  if (posteriores.length) {
-    const primeiro = posteriores[0];
-    // O card mostra onde está o que bloqueia (área da posição), quando dá para saber.
-    const posicao = primeiro.posicao_id
-      ? await tx.posicaoRebanho.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: String(primeiro.posicao_id) } }, select: { area_id: true } })
-      : null;
-    const area = posicao?.area_id
-      ? await tx.areaPastagem.findFirst({ where: { cliente_id: auth.clienteId, id: posicao.area_id }, select: { id: true, nome: true } })
-      : null;
-    throw recusa('REBANHO_EXCLUSAO_REGISTRO_POSTERIOR', 'há registro posterior na origem ou no destino desta movimentação (outra movimentação, pesagem, nutrição, sanidade ou tarefa); exclua primeiro o mais recente (nada foi alterado)', {
-      bloqueadores: posteriores,
-      tipo: primeiro.evento_tipo ?? primeiro.tipo,
-      data: primeiro.data ?? null,
-      area_id: area?.id ?? null,
-      area_nome: area?.nome ?? null,
-    });
-  }
-  const agora = new Date();
-  await tx.eventoRebanho.update({
-    where: { cliente_id_id: { cliente_id: auth.clienteId, id: evento.id } },
-    data: { situacao: 'cancelado', cancelado_em: agora, cancelado_por_usuario_id: auth.usuarioId, motivo_cancelamento: motivo },
-  });
-  const depois = await auditarPosicoes(contexto, tx, auth.clienteId, ids, antes);
-  const efeitos = partidas.map((p) => ({ posicao_id: p.posicao_id, delta_desfeito: -p.delta, depois: depois.get(p.posicao_id)?.quantidade_cabecas ?? null }));
-  return { efeitos, cancelamento: { em: agora.toISOString(), por_usuario_id: auth.usuarioId, motivo, operation_id: operationKey, modo: 'ledger', evento_tipo: evento.tipo, efeitos } };
+  return cancelarMovimentoPastoCategoria(tx, contexto, mov, motivo, operationKey, ativacao);
 };
 
 // ─── Leituras ──────────────────────────────────────────────────────────────
@@ -813,26 +576,9 @@ export const cancelarMovimentoDoLedger = async (tx, contexto, mov, motivo, opera
 export const listarPosicoes = async (contexto, { empresa_id: empresaId, incluir_vazias: incluirVazias }) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
-  const ativacao = await ativacaoDaEmpresa(prisma, auth.clienteId, empresaId);
+  const ativacao = await ativacaoParaLeitura(prisma, auth.clienteId, empresaId);
   if (!ativacao) return { ativo: false, modo: null, data_corte: null, itens: [] };
-  if (ehPastoCategoria(ativacao)) return listarPosicoesPastoCategoria(contexto, { empresa_id: empresaId, incluir_vazias: incluirVazias }, ativacao);
-  const ps = await prisma.posicaoRebanho.findMany({
-    where: { cliente_id: auth.clienteId, empresa_id: empresaId, ...(incluirVazias === 'true' ? {} : { quantidade_cabecas: { gt: 0 } }) },
-    include: { area: { select: { nome: true } }, loteEntrada: { select: { sistema_produtivo: true, data_entrada: true } } },
-    orderBy: [{ area_id: 'asc' }, { numero_lote: 'asc' }, { id: 'asc' }],
-  });
-  // D-PROD-198: peso projetado de cada posição (leitura pura, a partir da série de pesos e da curva da categoria).
-  // "Hoje" da fazenda SEM trava e sem falhar: leitura não depende de fuso (D-PROD-122); sem fuso → sem projeção.
-  const [empresa, projetor] = await Promise.all([
-    prisma.empresa.findFirst({ where: { cliente_id: auth.clienteId, id: empresaId }, select: { fuso_horario: true } }),
-    carregarProjetorDaEmpresa(prisma, auth.clienteId, empresaId),
-  ]);
-  const fuso = normalizarFusoIana(empresa?.fuso_horario);
-  const hoje = fuso ? diaNoFuso(agoraDoServidor(), fuso) : null;
-  return {
-    ativo: true, modo: ativacao.modo, data_corte: diaDoBanco(ativacao.data_corte),
-    itens: ps.map((p) => ({ ...comoPosicaoPublica(p), projecao_peso: projetor.resumo(p.id, hoje) })),
-  };
+  return listarPosicoesPastoCategoria(contexto, { empresa_id: empresaId, incluir_vazias: incluirVazias }, ativacao);
 };
 
 /** Saldo e peso em uma data (fim do dia) por posição, a partir das partidas e pesos ativos. */
@@ -840,7 +586,7 @@ export const saldosNaData = async (contexto, { empresa_id: empresaId, data, area
   const auth = exigirAuthContext(contexto?.auth);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data ?? '')) || !dataOperacionalValida(data)) throw invalido('data deve ser AAAA-MM-DD de calendário real', { field: 'data' });
   const prisma = getPrismaClient();
-  if (!(await ativacaoDaEmpresa(prisma, auth.clienteId, empresaId))) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
+  if (!(await ativacaoParaLeitura(prisma, auth.clienteId, empresaId))) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa');
   const linhas = /** @type {Array<{posicao_id: string, area_id: string, area_nome: string, nome: string, categoria: string|null, sexo: string|null, lote_entrada_id: string|null, saldo: number, peso: any}>} */ (
     await prisma.$queryRaw`
       SELECT p.id AS posicao_id, p.area_id, a.nome AS area_nome, p.nome, p.categoria, p.sexo, p.lote_entrada_id,
@@ -895,39 +641,29 @@ export const verificarLedger = async (contexto, { empresa_id: empresaId }) => {
   );
   const ids = (await prisma.posicaoRebanho.findMany({ where: { cliente_id: auth.clienteId, empresa_id: empresaId }, select: { id: true } })).map((p) => p.id);
   const negativos = await primeirosSaldosNegativos(prisma, auth.clienteId, ids);
-  // Etapa 3A: no modelo pasto × categoria as pré-condições olham só os eventos do modelo novo (os antigos citam
-  // posições antigas, cujas partidas foram para os grupos).
-  const ativacao = await ativacaoDaEmpresa(prisma, auth.clienteId, empresaId);
-  const precondicoesVioladas = await violacoesDePrecondicao(prisma, auth.clienteId, { empresaId, limite: 100, modeloNovo: ehPastoCategoria(ativacao) });
+  // As pré-condições olham só os eventos do modelo pasto × categoria (os anteriores à migração da etapa 3A citam
+  // posições antigas, cujas partidas foram para os grupos). Modelo antigo com saldo → 409 (`ativacaoParaLeitura`).
+  await ativacaoParaLeitura(prisma, auth.clienteId, empresaId);
+  // PR174-R3: fatos sem delta (pesagem/nascimento) cuja pré-condição não vale mais na data deles.
+  const precondicoesVioladas = await violacoesDePrecondicao(prisma, auth.clienteId, { empresaId, limite: 100 });
   const conserva = !!conservacao && conservacao.internos === 0 && conservacao.entradas + conservacao.nascimentos + conservacao.saidas === conservacao.saldo;
-  // Etapa 3A (modelo pasto × categoria): também partidas ativas sem origem nos grupos e fins de dia negativos por origem.
-  if (ehPastoCategoria(ativacao)) {
-    const [semOrigem] = /** @type {Array<{n: number}>} */ (await prisma.$queryRaw`
-      SELECT count(*)::int AS n FROM "PartidaRebanho" x JOIN "PosicaoRebanho" p ON p.cliente_id = x.cliente_id AND p.id = x.posicao_id
-       WHERE x.cliente_id = ${auth.clienteId} AND x.empresa_id = ${empresaId} AND x.ativa AND x.origem_id IS NULL AND p.chave_identidade LIKE '["pc",%'`);
-    const negativosPorOrigem = (await primeirosSaldosNegativosPorOrigem(prisma, auth.clienteId, ids)).map((n) => ({ ...n, dia: diaDoBanco(n.dia) }));
-    const partidasSemOrigem = semOrigem?.n ?? 0;
-    return {
-      modelo: MODELO_PASTO_CATEGORIA,
-      posicoes: ids.length,
-      divergentes,
-      pesos_divergentes: pesosDivergentes,
-      negativos: negativos.map((n) => ({ ...n, dia: diaDoBanco(n.dia) })),
-      negativos_por_origem: negativosPorOrigem,
-      partidas_sem_origem: partidasSemOrigem,
-      conservacao: { ...conservacao, conserva },
-      precondicoes_violadas: precondicoesVioladas,
-      integro: !divergentes.length && !negativos.length && !pesosDivergentes.length && conserva && !precondicoesVioladas.length && !negativosPorOrigem.length && !partidasSemOrigem,
-    };
-  }
+  // Etapa 3B-1 (D-PROD-408): QUALQUER partida ativa sem origem quebra a integridade (a 3B-2 torna a coluna NOT NULL),
+  // e nenhuma origem pode ter fim de dia negativo.
+  const [semOrigem] = /** @type {Array<{n: number}>} */ (await prisma.$queryRaw`
+    SELECT count(*)::int AS n FROM "PartidaRebanho" x
+     WHERE x.cliente_id = ${auth.clienteId} AND x.empresa_id = ${empresaId} AND x.ativa AND x.origem_id IS NULL`);
+  const negativosPorOrigem = (await primeirosSaldosNegativosPorOrigem(prisma, auth.clienteId, ids)).map((n) => ({ ...n, dia: diaDoBanco(n.dia) }));
+  const partidasSemOrigem = semOrigem?.n ?? 0;
   return {
+    modelo: MODELO_PASTO_CATEGORIA,
     posicoes: ids.length,
     divergentes,
     pesos_divergentes: pesosDivergentes,
     negativos: negativos.map((n) => ({ ...n, dia: diaDoBanco(n.dia) })),
+    negativos_por_origem: negativosPorOrigem,
+    partidas_sem_origem: partidasSemOrigem,
     conservacao: { ...conservacao, conserva },
-    // PR174-R3: fatos sem delta (pesagem/nascimento) cuja pré-condição não vale mais na data deles.
     precondicoes_violadas: precondicoesVioladas,
-    integro: !divergentes.length && !negativos.length && !pesosDivergentes.length && conserva && !precondicoesVioladas.length,
+    integro: !divergentes.length && !negativos.length && !pesosDivergentes.length && conserva && !precondicoesVioladas.length && !negativosPorOrigem.length && !partidasSemOrigem,
   };
 };

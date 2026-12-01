@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, baixaLegada, transferenciaComDerivadoLegado } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, baixaLegada, transferenciaComDerivadoLegado, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger, ativarEmpresaNaTransacao } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 import { diagnosticarEmpresa, executarCutover } from '../../scripts/ops/cutoverRebanhoLib.mjs';
@@ -61,7 +61,7 @@ const entrada = async (c, { nome = 'LOTE', qtd = 40, area = c.A, data = '2026-10
 };
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
 const pos = async (c, filtro) => (await posicoes(c)).find(filtro);
-const daEntrada = (lote, area) => (p) => p.lote_entrada_id === lote.id && p.area_atual_id === area.id;
+const daEntrada = (lote, area) => (p) => temOrigem(p, lote.id) && p.area_atual_id === area.id;
 const ok = async (r, status = 201) => {
   const x = await r;
   assert.equal(x.statusCode, status, x.body);
@@ -102,7 +102,8 @@ const exigirNadaGravado = async (c, acao, status, codigo) => {
 
 const VACA = 'Vaca + 36 meses';
 const CUTOVER = 'REBANHO_CUTOVER_PENDENTE';
-const qtdLotes = (c) => prisma().lote.count({ where: { cliente_id: c.cliente.id } });
+/** Entradas no cadastro (a origem NASCIMENTO do modelo pasto × categoria, D-PROD-400, não é entrada). */
+const qtdLotes = (c) => prisma().lote.count({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } } });
 const adminDe = async (c) => (await prisma().usuario.findFirst({ where: { cliente_id: c.cliente.id, papel_tenant: 'administrador' } })).id;
 const acessos = async (c) => ({
   usuarios: await prisma().usuario.findMany({ where: { cliente_id: c.cliente.id }, select: { id: true, login: true, senha_hash: true, papel_tenant: true, ativo: true }, orderBy: { id: 'asc' } }),
@@ -120,7 +121,7 @@ describe('R5 — sem legado: guarda única, empresa nova ativada, cutover admini
   test('G1: empresa NÃO migrada → todo comando do mapa 409 REBANHO_CUTOVER_PENDENTE, nada gravado; nenhum Lote alterado', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 100 });
-    const l2 = await entrada(c, { nome: 'LOTE 2', qtd: 10 });
+    await entrada(c, { nome: 'LOTE 2', qtd: 10 });
     await entrada(c, { nome: 'VACAS', qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
     const corpos = [
       ['/movimentacoes-mapa/comandos/baixa-rebanho', { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }],
@@ -128,7 +129,6 @@ describe('R5 — sem legado: guarda única, empresa nova ativada, cutover admini
       ['/movimentacoes-mapa/comandos/baixa-rebanho', { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }],
       ['/movimentacoes-mapa/comandos/manejo-rebanho', { operation_id: opId(), tipo: 'Pesagem', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ lote_id: l.id, peso_medio_kg: 420 }] }],
       ['/movimentacoes-mapa/comandos/manejo-rebanho', { operation_id: opId(), tipo: 'Nascimento', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria_mae: VACA, sexo: 'Macho', quantidade: 1 }] }],
-      ['/movimentacoes-mapa/comandos/juncao-lotes', { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: l.id, lote_origem_ids: [l2.id], data_movimentacao: '2026-10-29' }],
     ];
     for (const [url, body] of corpos) await exigirNadaGravado(c, () => req('POST', url, c.tok, body), 409, CUTOVER);
     // A recusa não reserva a chave: o mesmo pedido continua recusado (nunca vira replay).

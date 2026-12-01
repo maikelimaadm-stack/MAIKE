@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -97,7 +97,7 @@ const cenario = async () => {
   const lote = await req('POST', '/lotes', tokAdm, { empresa_id: empresa.id, nome: 'BASE', quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 300 });
   assert.equal(lote.statusCode, 201, lote.body);
   c.lote = lote.json();
-  c.posicao = await p.posicaoRebanho.findFirst({ where: { cliente_id: adm.cliente.id, lote_entrada_id: c.lote.id } });
+  c.posicao = await posicaoDaEntrada(adm.cliente.id, c.lote.id);
   const ev = await req('POST', '/suplementacao-eventos', tokAdm, { empresa_id: empresa.id, area_id: c.A.id, produto: 'SAL', quantidade_total_kg: 100, sobra_kg: 0, data_lancamento: '2026-10-26', dias_periodo: null });
   assert.equal(ev.statusCode, 201, ev.body);
   c.evento = ev.json();

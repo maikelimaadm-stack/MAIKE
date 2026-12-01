@@ -457,3 +457,22 @@ export const baixaLegada = async ({ lote, quantidade, data = '2026-10-29', tipo 
     efeitos: [{ lote_id: o.id, criado: false, auditoria_id: 'legado', antes: estado(o), depois: estado(depois) }],
   });
 };
+
+/**
+ * Etapa 3B-1 (D-PROD-408): o rebanho é só o modelo pasto × categoria — a posição é o GRUPO e a entrada vive em cada
+ * partida (`origem_id`). O grupo que recebeu cabeças da entrada `loteId` (a primeira partida dela; opcionalmente numa
+ * área), no lugar da antiga busca por `PosicaoRebanho.lote_entrada_id`.
+ * @param {string} clienteId @param {string} loteId @param {string|null} [areaId]
+ */
+export const posicaoDaEntrada = async (clienteId, loteId, areaId = null) => {
+  const [partida] = await getPrismaClient().partidaRebanho.findMany({
+    where: { cliente_id: clienteId, origem_id: loteId, delta: { gt: 0 }, ...(areaId ? { posicao: { area_id: areaId } } : {}) },
+    include: { posicao: true },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take: 1,
+  });
+  return partida?.posicao ?? null;
+};
+
+/** Item de `GET /rebanho/posicoes` (grupo) com cabeças da entrada `loteId` (`origens[]`). */
+export const temOrigem = (item, loteId) => (Array.isArray(item?.origens) ? item.origens : []).some((o) => o.origem_id === loteId);

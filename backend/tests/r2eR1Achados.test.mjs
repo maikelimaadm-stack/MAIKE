@@ -9,7 +9,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, transferenciaComDerivadoLegado, baixaLegada } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, transferenciaComDerivadoLegado, baixaLegada, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -63,9 +63,9 @@ describe('PR174-R1 achados (comportamento correto)', () => {
     const derivado = { id: t.derivadoId };
     assert.equal((await ativar(c)).statusCode, 201);
     const ps = await posicoes(c);
-    console.log(`  posições: ${JSON.stringify(ps.map((p) => [p.area_atual_nome, p.quantidade_cabecas, p.lote_entrada_id === l.id ? 'ENTRADA ORIGINAL' : p.lote_entrada_id === derivado.id ? 'DERIVADO COMO ENTRADA' : p.lote_entrada_id]))}`);
-    assert.ok(!ps.some((p) => p.lote_entrada_id === derivado.id), 'derivado não pode ser lote_entrada_id');
-    assert.equal(ps.find((p) => p.area_atual_id === c.B.id)?.lote_entrada_id, l.id, 'posição em B pertence à entrada original');
+    // Etapa 3B-1 (D-PROD-408): a ativação monta grupos; a entrada vive na origem de cada partida.
+    assert.ok(!ps.some((p) => temOrigem(p, derivado.id)), 'derivado não pode ser origem');
+    assert.ok(temOrigem(ps.find((p) => p.area_atual_id === c.B.id), l.id), 'grupo em B tem a origem = a entrada original');
   });
 
   test('B: cancelamento de movimento LEGADO numa empresa ativada não pode mexer em Lote (drift) — recusa estável', async () => {
@@ -90,7 +90,7 @@ describe('PR174-R1 achados (comportamento correto)', () => {
     const a = await ativar(c, { modo: 'entradas', data_corte: undefined });
     console.log(`  ativação modo entradas: HTTP ${a.statusCode} ${a.json().code ?? ''}`);
     assert.equal(a.statusCode, 201, a.body);
-    const pA = (await posicoes(c)).find((p) => p.lote_entrada_id === l.id);
+    const pA = (await posicoes(c)).find((p) => temOrigem(p, l.id));
     const t = await req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-10-26', itens: [{ posicao_id: pA.id, quantidade: 100 }] });
     assert.equal(t.statusCode, 201, t.body);
   });
@@ -103,11 +103,13 @@ describe('PR174-R1 achados (comportamento correto)', () => {
     const s = await req('POST', '/suplementacao-lotes', c.tok, { empresa_id: c.empresa.id, lote_id: p.id, lote_nome: p.nome, data_lancamento: '2026-11-02' });
     console.log(`  suplementação: HTTP ${s.statusCode} lote_id=${s.json().lote_id === p.id ? 'ID DA POSIÇÃO' : s.json().lote_id === l.id ? 'entrada' : s.json().lote_id} posicao_id=${s.json().posicao_id ?? '-'}`);
     assert.equal(s.statusCode, 201, s.body);
-    assert.deepEqual([s.json().lote_id, s.json().posicao_id], [l.id, p.id]);
+    // Etapa 3B-1: o grupo não tem uma entrada só (lote_id fica nulo até a etapa 5, D-PROD-400); a posição fica.
+    void l;
+    assert.deepEqual([s.json().lote_id, s.json().posicao_id], [null, p.id]);
     const t = await req('POST', '/lancamentos-tarefa', c.tok, { empresa_id: c.empresa.id, titulo: 'T', tipo: 'Manejo', tipo_tarefa_id: c.tipo.id, lote_id: p.id });
     console.log(`  tarefa: HTTP ${t.statusCode} ${t.json().code ?? ''}`);
     assert.equal(t.statusCode, 201, t.body);
-    assert.deepEqual([t.json().lote_id, t.json().posicao_id], [l.id, p.id]);
+    assert.deepEqual([t.json().lote_id, t.json().posicao_id], [null, p.id]);
   });
 
   test('D: manejos na empresa ativada funcionam pelo ledger (Morte, Pesagem) — sem OPERACAO_NAO_MIGRADA', async () => {
