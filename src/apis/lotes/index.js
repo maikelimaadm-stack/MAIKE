@@ -23,6 +23,8 @@ export {
   registrarTransferenciaLedgerServidor,
   editarInformacaoPosicaoServidor,
   registrarIdentificadorRebanhoServidor,
+  simularModeloNovoRebanhoServidor,
+  situacaoModeloNovoRebanhoServidor,
   createMovimentacao,
   deleteMovimentacao,
   listMovimentacoesPecuarias,
