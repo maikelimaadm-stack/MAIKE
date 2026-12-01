@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — a IDENTIDADE do grupo no modelo novo.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — a IDENTIDADE do grupo no modelo novo.
  *
  * No modelo `pasto_categoria` a posição é o GRUPO: (área, categoria, sexo, categoria de manejo, identificador). A
  * origem sai da chave e passa a viver em cada partida (`PartidaRebanho.origem_id`). As posições do modelo novo usam o

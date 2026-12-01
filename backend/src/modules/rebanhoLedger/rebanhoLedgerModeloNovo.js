@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — SIMULAÇÃO, ATIVAÇÃO e SITUAÇÃO do modelo novo por fazenda.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — SIMULAÇÃO, ATIVAÇÃO e SITUAÇÃO do modelo novo por fazenda.
  *
  * Desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seções 3 e 4. Rotas em `rebanhoLedgerRoutes.js`.
  *

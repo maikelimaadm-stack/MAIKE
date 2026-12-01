@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — paridade do PROPORCIONAL entre o app e o servidor.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — paridade do PROPORCIONAL entre o app e o servidor.
  *
  * O app (src/domain/rebanho/proporcional.js) e o servidor (backend/src/modules/rebanhoLedger/proporcional.js) têm de
  * repartir as cabeças entre as origens do MESMO jeito — o arquivo é o mesmo, byte a byte.

@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — os COMANDOS no modelo `pasto_categoria`.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — os COMANDOS no modelo `pasto_categoria`.
  *
  * Empresa nova colocada DIRETO no modelo novo (`RebanhoLedgerAtivacao.modelo = 'pasto_categoria'`, sem migração).
  * Cada prova confere o BANCO: grupos (posição = pasto × categoria × identificador), partidas com origem, saldo por

@@ -6,7 +6,7 @@
  *  P107-LEDGER-SEM-LOTE    o módulo do ledger cria/altera/apaga `Lote`
  *                          (`inserirLote`, `tx.lote.create/update/upsert/delete*`)
  *                          — movimento nunca fabrica cadastro. EXCEÇÃO FECHADA
- *                          (D-PROD-397, origem NASCIMENTO do modelo pasto ×
+ *                          (D-PROD-400, origem NASCIMENTO do modelo pasto ×
  *                          categoria, D-PROD-389): só
  *                          `rebanhoLedgerOrigemNascimento.js` pode chamar
  *                          `tx.lote.create(` — e só criando a origem com
@@ -58,7 +58,7 @@ const arquivosJs = (dir) => {
 const ledger = arquivosJs(LEDGER_DIR);
 if (!ledger.length) falha('P107-LEDGER-SEM-LOTE', `módulo ausente: ${LEDGER_DIR}`);
 /**
- * D-PROD-397 (D-PROD-389): a origem NASCIMENTO do modelo pasto × categoria é uma linha em `Lote` (escondida da lista
+ * D-PROD-400 (D-PROD-389): a origem NASCIMENTO do modelo pasto × categoria é uma linha em `Lote` (escondida da lista
  * de entradas) criada pelo manejo de nascimento. Único arquivo do motor autorizado, e só a `create` dela.
  */
 const ORIGEM_NASCIMENTO = `${LEDGER_DIR}/rebanhoLedgerOrigemNascimento.js`;

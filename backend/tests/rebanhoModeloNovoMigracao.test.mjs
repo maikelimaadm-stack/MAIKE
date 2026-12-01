@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — a MIGRAÇÃO de uma fazenda para o modelo novo
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — a MIGRAÇÃO de uma fazenda para o modelo novo
  * (`POST /rebanho/modelo-novo/simulacao` e `/ativacao`, pacote WP-C).
  *
  * O histórico é feito com os COMANDOS REAIS do modelo antigo (cadastro de entrada, ativação do ledger,

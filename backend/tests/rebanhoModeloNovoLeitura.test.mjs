@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — a LEITURA `GET /rebanho/posicoes` no modelo novo (WP-D).
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — a LEITURA `GET /rebanho/posicoes` no modelo novo (WP-D).
  *
  * A fazenda do modelo novo é montada direto no banco (posições de grupo `["pc",…`, eventos e partidas com
  * `origem_id`), sem depender dos comandos do modelo novo. Confere:

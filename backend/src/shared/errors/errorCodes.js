@@ -770,7 +770,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   REBANHO_LEDGER_CANCELAMENTO_LEGADO: { http: 409, meaning: 'empresa no ledger: movimento anterior à ativação fica no histórico e não é desfeito pelo modelo antigo; registre a correção como manejo novo' },
   REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO: { http: 409, meaning: 'reconstrução pelas entradas exige empresa sem movimentação legada ativa e lotes no estado da própria entrada' },
   REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO: { http: 409, meaning: 'há movimentação legada ativa depois da data de corte' },
-  // Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — o modelo novo, a migração por fazenda e a volta.
+  // Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — o modelo novo, a migração por fazenda e a volta.
   REBANHO_MODELO_NOVO_DESLIGADO: { http: 409, meaning: 'a ativação do modelo pasto × categoria está desligada neste ambiente (trava REBANHO_MODELO_NOVO_ATIVACAO); nada foi gravado' },
   REBANHO_MODELO_NOVO_JA_ATIVO: { http: 409, meaning: 'a fazenda já usa o modelo pasto × categoria; nada foi gravado' },
   REBANHO_MODELO_NOVO_INATIVO: { http: 409, meaning: 'a fazenda não usa o modelo pasto × categoria (não há o que desfazer); nada foi gravado' },

@@ -370,7 +370,7 @@ const TIPOS_PESO_DERIVADO = Object.freeze(['TRANSFERENCIA', 'JUNCAO', 'MUDANCA_C
 const TIPOS_PESO_DERIVADO_MODELO_NOVO = Object.freeze([...TIPOS_PESO_DERIVADO, 'ENTRADA']);
 
 /**
- * Etapa 3A (D-PROD-397): todo evento gravado pelo modelo pasto × categoria leva `dados.modelo`. Os ids de posição
+ * Etapa 3A (D-PROD-400): todo evento gravado pelo modelo pasto × categoria leva `dados.modelo`. Os ids de posição
  * DENTRO do JSON (`dados.pesos_derivados`, `maes_posicao_ids`) de um evento antigo apontam para posições antigas, e os
  * de um evento novo para grupos — por isso cada modelo só reconfere os SEUS eventos. Para empresa nunca migrada
  * nenhum evento tem `dados.modelo`, e o filtro antigo é neutro.

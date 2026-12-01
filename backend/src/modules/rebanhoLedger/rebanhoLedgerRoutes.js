@@ -69,7 +69,7 @@ const INFORMACAO_POSICAO_SCHEMA = {
   },
 };
 /**
- * Etapa 3A (D-PROD-397): o modelo pasto × categoria por fazenda. Admin do tenant (relido dentro da transação, no
+ * Etapa 3A (D-PROD-400): o modelo pasto × categoria por fazenda. Admin do tenant (relido dentro da transação, no
  * serviço); corpo estrito. A assinatura é o sha256 (hex) do relatório da simulação.
  */
 const MODELO_NOVO_SIMULACAO_SCHEMA = {

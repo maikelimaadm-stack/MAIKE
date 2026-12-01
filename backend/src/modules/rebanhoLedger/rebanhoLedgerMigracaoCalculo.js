@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — o CÁLCULO da migração de uma fazenda (puro, sem banco).
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — o CÁLCULO da migração de uma fazenda (puro, sem banco).
  *
  * Desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 3 (item 2) e plano, seção 4.1.
  *

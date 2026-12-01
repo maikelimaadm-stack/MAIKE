@@ -113,7 +113,7 @@ const COLUNAS_OK = [
   { table_name: 'Lote', column_name: 'valor_outras_despesas' },
   { table_name: 'Lote', column_name: 'divisor_arroba' },
   { table_name: 'Lote', column_name: 'operacao_financeira_id' },
-  // D-PROD-397: a origem da partida, o modelo da fazenda, a data do identificador, o evento do nascimento e as 3 tabelas
+  // D-PROD-400: a origem da partida, o modelo da fazenda, a data do identificador, o evento do nascimento e as 3 tabelas
   // da migração do modelo do rebanho.
   { table_name: 'PartidaRebanho', column_name: 'origem_id' },
   { table_name: 'RebanhoLedgerAtivacao', column_name: 'modelo' },

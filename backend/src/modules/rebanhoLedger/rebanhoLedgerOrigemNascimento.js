@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397, D-PROD-389) — a ORIGEM NASCIMENTO.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400, D-PROD-389) — a ORIGEM NASCIMENTO.
  *
  * No modelo `pasto_categoria` toda cabeça tem origem. A dos filhotes é uma linha em `Lote` com
  * `motivo_entrada = 'NASCIMENTO'` e `nascimento_evento_id` = o `EventoRebanho` NASCIMENTO que a criou — escondida da

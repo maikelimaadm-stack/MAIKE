@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — a regra do PROPORCIONAL (puro, sem banco).
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — a regra do PROPORCIONAL (puro, sem banco).
  * Plano: docs/engineering/REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md, seção 2.
  */
 import { test, describe } from 'node:test';

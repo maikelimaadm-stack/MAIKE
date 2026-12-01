@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — os itens de `GET /rebanho/posicoes` do modelo novo passam
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — os itens de `GET /rebanho/posicoes` do modelo novo passam
  * pelas derivações do app sem mudar o que a tela mostra.
  *
  * O item do modelo novo tem os mesmos campos do item de hoje, com `lote_entrada_id`, `origem` e `numero_lote` nulos,

@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — a LEITURA `GET /rebanho/posicoes` no modelo novo.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — a LEITURA `GET /rebanho/posicoes` no modelo novo.
  *
  * Desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 5. `listarPosicoes` (rebanhoLedgerService) despacha
  * para cá quando a fazenda está no modelo `pasto_categoria`.

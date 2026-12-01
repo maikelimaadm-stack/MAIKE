@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — os CAMINHOS DE ESCRITA do modelo `pasto_categoria`.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — os CAMINHOS DE ESCRITA do modelo `pasto_categoria`.
  *
  * Contrato (desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 2). Cada função existente do ledger ganhou UMA
  * linha `if (ehPastoCategoria(ativacao)) return <funcao>PastoCategoria(...)`; o caminho `por_origem` não muda. Aqui

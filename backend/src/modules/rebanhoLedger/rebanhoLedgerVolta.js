@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — a VOLTA do modelo novo para o modelo por origem.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — a VOLTA do modelo novo para o modelo por origem.
  *
  * Desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 3 (item 7). Rota `POST /rebanho/modelo-novo/volta`
  * (`{operation_id, empresa_id, motivo}` → 200 `{…, replay}`). A volta NUNCA passa pela trava

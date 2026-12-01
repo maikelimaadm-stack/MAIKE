@@ -74,7 +74,7 @@ const NOME_REMOVER_ATIVIDADES = '20261128100000_remover_atividades';
 const NOME_TAREFAS_PADRAO_CAMPO = '20261130200000_tarefas_padrao_campo';
 /** D-PROD-396: a EXPAND das linhas da entrada de animais, também posterior (fora da partida). */
 const NOME_ENTRADA_ANIMAIS_LINHAS = '20261201100000_entrada_animais_linhas';
-/** D-PROD-397: a EXPAND do modelo pasto × categoria do rebanho, também posterior (fora da partida). */
+/** D-PROD-400: a EXPAND do modelo pasto × categoria do rebanho, também posterior (fora da partida). */
 const NOME_REBANHO_MODELO_PASTO_CATEGORIA = '20261202100000_rebanho_modelo_pasto_categoria';
 const BANCO = 'maike_eem_teste';
 const PAPEL_BACKEND = 'maike_vercel';

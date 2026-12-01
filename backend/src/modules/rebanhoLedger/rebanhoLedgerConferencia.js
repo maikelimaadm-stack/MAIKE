@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — a CONFERÊNCIA da migração (e da volta), na mesma transação.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — a CONFERÊNCIA da migração (e da volta), na mesma transação.
  *
  * Desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 3 (item 4) e plano, seção 4.2. A volta (WP-E) usa a
  * mesma conferência com `sentido: 'volta'` (só os cortes que valem nos dois sentidos).

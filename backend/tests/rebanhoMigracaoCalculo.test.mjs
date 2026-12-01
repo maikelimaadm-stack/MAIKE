@@ -1,5 +1,5 @@
 /**
- * Etapa 3A (D-PROD-397) — o CÁLCULO da migração para o modelo pasto × categoria (puro, sem banco):
+ * Etapa 3A (D-PROD-400) — o CÁLCULO da migração para o modelo pasto × categoria (puro, sem banco):
  * grupos, origens reconstruídas (junção já feita, nascimento, cancelados, adiamento dentro do dia), partes por
  * partida com Σ = delta e pesos por grupo em todo dia em que muda o peso ou o saldo.
  */

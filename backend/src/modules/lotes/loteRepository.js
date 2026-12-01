@@ -77,7 +77,7 @@ export const MOTIVO_ORIGEM_NASCIMENTO = 'NASCIMENTO';
 /** @param {string} clienteId */
 export const listarLotes = async (clienteId) => {
   const prisma = getPrismaClient();
-  // Leitura operacional: lote excluído logicamente (MAIKE-LOTES-R1) fica de fora. Etapa 3A (D-PROD-397): a origem
+  // Leitura operacional: lote excluído logicamente (MAIKE-LOTES-R1) fica de fora. Etapa 3A (D-PROD-400): a origem
   // NASCIMENTO do modelo pasto × categoria (criada pelo manejo de nascimento) não é entrada de animais — escondida.
   return prisma.lote.findMany({
     where: { cliente_id: clienteId, excluido_em: null, NOT: { motivo_entrada: MOTIVO_ORIGEM_NASCIMENTO } },

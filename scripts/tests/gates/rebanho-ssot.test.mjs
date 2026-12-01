@@ -91,17 +91,17 @@ test('P174-MAPA-SEM-LOTE: serviço de cancelamento ausente falha', () => {
   assert.match(r.output, /P174-MAPA-SEM-LOTE: arquivo esperado ausente/);
 });
 
-// D-PROD-397 — exceção FECHADA: só a origem NASCIMENTO, só no arquivo dela, só a create com o motivo e o evento.
+// D-PROD-400 — exceção FECHADA: só a origem NASCIMENTO, só no arquivo dela, só a create com o motivo e o evento.
 const LEDGER = 'backend/src/modules/rebanhoLedger';
 const ORIGEM_NASCIMENTO = `${LEDGER}/rebanhoLedgerOrigemNascimento.js`;
 const CRIA_ORIGEM = "\nexport const criar = (tx, e) => tx.lote.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n";
 
-test('P107-LEDGER-SEM-LOTE (D-PROD-397): a origem NASCIMENTO criada no arquivo dela, com o motivo e o evento, passa', () => {
+test('P107-LEDGER-SEM-LOTE (D-PROD-400): a origem NASCIMENTO criada no arquivo dela, com o motivo e o evento, passa', () => {
   const r = comCopia((dir) => editar(dir, ORIGEM_NASCIMENTO, (s) => `${s}${CRIA_ORIGEM}`));
   assert.equal(r.status, 0, r.output);
 });
 
-test('P107-LEDGER-SEM-LOTE (D-PROD-397): a mesma create em outro arquivo do motor falha', () => {
+test('P107-LEDGER-SEM-LOTE (D-PROD-400): a mesma create em outro arquivo do motor falha', () => {
   const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerManejos.js`, (s) => `${s}${CRIA_ORIGEM}`));
   assert.notEqual(r.status, 0);
   assert.match(r.output, /P107-LEDGER-SEM-LOTE: .*rebanhoLedgerManejos\.js escreve em Lote/);
@@ -117,7 +117,7 @@ for (const [nome, linha] of [
   ['com SQL UPDATE "Lote"', `${CRIA_ORIGEM}export const sql = (tx) => tx.$executeRaw\`UPDATE "Lote" SET status = 'Inativo'\`;\n`],
   ['com inserirLote', `${CRIA_ORIGEM}export const legado = (tx) => inserirLote(tx, {});\n`],
 ]) {
-  test(`P107-LEDGER-SEM-LOTE (D-PROD-397): a origem NASCIMENTO ${nome} falha`, () => {
+  test(`P107-LEDGER-SEM-LOTE (D-PROD-400): a origem NASCIMENTO ${nome} falha`, () => {
     const r = comCopia((dir) => editar(dir, ORIGEM_NASCIMENTO, (s) => `${s}${linha}`));
     assert.notEqual(r.status, 0);
     assert.match(r.output, /P107-LEDGER-SEM-LOTE: .*rebanhoLedgerOrigemNascimento\.js/);

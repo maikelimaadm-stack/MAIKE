@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria (D-PROD-389, etapa 3A D-PROD-397) — a regra do PROPORCIONAL.
+ * Rebanho por pasto × categoria (D-PROD-389, etapa 3A D-PROD-400) — a regra do PROPORCIONAL.
  *
  * Quando uma saída ou movimentação tira Q cabeças de uma posição SEM escolher a origem, cada origem i com saldo
  * s_i > 0 na data do fato perde a sua parte de Q:

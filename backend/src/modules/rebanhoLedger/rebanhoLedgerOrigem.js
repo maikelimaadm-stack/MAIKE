@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — as PRIMITIVAS POR ORIGEM do modelo novo.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — as PRIMITIVAS POR ORIGEM do modelo novo.
  *
  * No modelo `pasto_categoria` cada partida leva a origem das cabeças (`PartidaRebanho.origem_id`, o id da entrada em
  * `Lote`, inclusive a origem NASCIMENTO). Saldo por origem = Σ delta das partidas ATIVAS da posição com aquela origem.

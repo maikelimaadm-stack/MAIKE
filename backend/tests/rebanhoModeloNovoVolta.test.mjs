@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — a VOLTA do modelo novo para o modelo por origem
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — a VOLTA do modelo novo para o modelo por origem
  * (`POST /rebanho/modelo-novo/volta`, pacote WP-E).
  *
  * A migração (WP-C) e os comandos do modelo novo (WP-B) são feitos em paralelo: aqui o estado pós-migração é GRAVADO

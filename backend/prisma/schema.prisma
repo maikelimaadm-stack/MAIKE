@@ -2504,7 +2504,7 @@ model PesoRebanho {
   @@index([cliente_id, evento_id])
 }
 
-/// Etapa 3A (D-PROD-397): o CABEÇALHO de cada ativação do modelo pasto × categoria numa fazenda — quem, quando, a
+/// Etapa 3A (D-PROD-400): o CABEÇALHO de cada ativação do modelo pasto × categoria numa fazenda — quem, quando, a
 /// assinatura da simulação conferida e o relatório da conferência. A volta preenche `desfeita_*` (os dois juntos).
 model RebanhoMigracaoModelo {
   id                      String    @id @default(cuid())

@@ -922,7 +922,7 @@ const classificarExpand = (nome, sqlBruto, { novas, colunasNovasEmAntigas, doApr
         v(nome, 'ALTER_NAO_RECONHECIDO', `${tabela}: ${acao}`);
         continue;
       }
-      // Etapa 3A (D-PROD-397, aprovado pelo proprietário): DATE anulável sem DEFAULT também é aditivo (o dia sem hora,
+      // Etapa 3A (D-PROD-400, aprovado pelo proprietário): DATE anulável sem DEFAULT também é aditivo (o dia sem hora,
       // como `PosicaoRebanho.identificador_desde`). NOT NULL ou DEFAULT continuam recusados, como nos outros tipos.
       const col = acao.match(new RegExp(`^ADD COLUMN (${ID}) (VARCHAR\\(\\d+\\)|TEXT|INTEGER|BOOLEAN|DATE|TIMESTAMP\\(3\\)|DECIMAL\\(\\d+,\\d+\\))$`));
       if (col) {

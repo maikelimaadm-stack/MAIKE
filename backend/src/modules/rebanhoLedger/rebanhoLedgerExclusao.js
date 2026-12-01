@@ -48,7 +48,7 @@ const referenciasDocumentais = async (tx, clienteId, empresaId, movimentacaoId) 
  * pesos de qualquer evento, sem tarefa, e nenhum outro registro do tenant a
  * cita por id (linhagem de outra posição, outro movimento, outro evento,
  * documentos dos módulos vinculados). Na dúvida, fica.
- * Etapa 3A (D-PROD-397): o rastreio da migração do modelo (`RebanhoPosicaoMigrada`, como posição antiga ou nova, e
+ * Etapa 3A (D-PROD-400): o rastreio da migração do modelo (`RebanhoPosicaoMigrada`, como posição antiga ou nova, e
  * `RebanhoMigracaoItem`) também é uso — a volta precisa da posição.
  */
 const posicaoSemUso = async (tx, clienteId, empresaId, posicaoId) => {

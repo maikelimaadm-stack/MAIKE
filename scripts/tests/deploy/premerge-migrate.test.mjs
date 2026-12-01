@@ -512,7 +512,7 @@ const DO_TPC = '5b97dc7ca6130629045022fa63afdcaea3a49152fbbd8b64885370ce9306246c
 /** D-PROD-396: as linhas da entrada de animais (EXPAND: CADANIMAISLINHA + 8 colunas anuláveis no Lote), a 87ª, depois das tarefas no padrão de campo (D-PROD-392). */
 const NOME_EA = '20261201100000_entrada_animais_linhas';
 /**
- * D-PROD-397: o modelo pasto × categoria do rebanho (etapa 3A), EXPAND puro, a 88ª, depois das linhas da entrada de
+ * D-PROD-400: o modelo pasto × categoria do rebanho (etapa 3A), EXPAND puro, a 88ª, depois das linhas da entrada de
  * animais (D-PROD-396). 3 tabelas novas com RLS (a migração por fazenda e a volta), 7 colunas anuláveis sem DEFAULT em
  * tabelas antigas — entre elas a primeira DATE aceita pelo caminho EXPAND — e 3 índices não únicos nelas.
  */
@@ -1009,7 +1009,7 @@ test('B1e: Patrimônio P1-02 (D-PROD-159) classificado SOZINHO, como na release 
   assert.deepEqual(c.tabelas_novas, ['AbastecimentoBem', 'AbastecimentoBemConsumoLote', 'ConversaoCombustivelProduto']);
   assert.deepEqual(c.colunas_novas_em_tabelas_antigas, []);
   // A leitura do medidor vive na tabela nova: aceitar 'ABASTECIMENTO' no CHECK do bem, um unique de empresa no bem
-  // ou uma coluna DATE obrigatória no movimento seriam DDL em tabela antiga e são recusados (D-PROD-397: a DATE
+  // ou uma coluna DATE obrigatória no movimento seriam DDL em tabela antiga e são recusados (D-PROD-400: a DATE
   // anulável sem DEFAULT passou a ser aditiva; NOT NULL continua recusada).
   const casos = {
     [`ALTER TABLE "BemPatrimonial" ADD CONSTRAINT "BemPatrimonial_medidor_origem_abastecimento_check" CHECK ("medidor_origem" IS NULL OR "medidor_origem" IN ('CADASTRO_INICIAL', 'AJUSTE_CADASTRO', 'ABASTECIMENTO'));`]: 'ALTER_EM_TABELA_ANTIGA',
@@ -5442,7 +5442,7 @@ test('B39b (D-PROD-265): o mesmo arquivo com a coluna NOT NULL ou com DEFAULT, o
   const fim = sql.indexOf('END $$;', inicio) + 'END $$;'.length;
   assert.deepEqual(codigos(classificarDT(sql.slice(0, inicio) + sql.slice(fim))), ['CONTRACT_GUARDA_AUSENTE']);
   // O contrato é do NOME: o mesmo SQL com outro nome segue o caminho EXPAND e é recusado (o CHECK em tabela antiga; a
-  // DATE anulável sem DEFAULT passou a ser aditiva na D-PROD-397, a guarda DO e o CHECK continuam recusados).
+  // DATE anulável sem DEFAULT passou a ser aditiva na D-PROD-400, a guarda DO e o CHECK continuam recusados).
   const outro = classificarMigrations([{ nome: '20261120200001_outro_nome', sql }], { manifesto: { '20261120200001_outro_nome': sha256(sql) } });
   assert.equal(outro.ok, false);
   assert.equal(outro.modo, 'EXPAND');
@@ -5591,7 +5591,7 @@ test('B41b (D-PROD-274): o mesmo arquivo com coluna NOT NULL ou com DEFAULT em t
   for (const [de, para] of [
     ['ADD COLUMN     "local" VARCHAR(120);', 'ADD COLUMN     "local" VARCHAR(120) NOT NULL;'],
     ['ADD COLUMN     "carencia_dias" INTEGER;', 'ADD COLUMN     "carencia_dias" INTEGER DEFAULT 0;'],
-    // D-PROD-397: DATE anulável sem DEFAULT passou a ser aditiva; com DEFAULT continua recusada.
+    // D-PROD-400: DATE anulável sem DEFAULT passou a ser aditiva; com DEFAULT continua recusada.
     ['ADD COLUMN     "alvo" VARCHAR(60);', 'ADD COLUMN     "alvo" DATE DEFAULT CURRENT_DATE;'],
   ]) {
     const c = comManifesto(trocar(sql, de, para));
@@ -5673,7 +5673,7 @@ test('B42b (D-PROD-276): o mesmo arquivo com a coluna NOT NULL, com DEFAULT ou D
   for (const [de, para] of [
     ['ADD COLUMN     "planejamento_id" VARCHAR(64);', 'ADD COLUMN     "planejamento_id" VARCHAR(64) NOT NULL;'],
     ['ADD COLUMN     "planejamento_id" VARCHAR(64);', 'ADD COLUMN     "planejamento_id" VARCHAR(64) DEFAULT \'x\';'],
-    // D-PROD-397: DATE anulável sem DEFAULT passou a ser aditiva; NOT NULL continua recusada.
+    // D-PROD-400: DATE anulável sem DEFAULT passou a ser aditiva; NOT NULL continua recusada.
     ['ADD COLUMN     "planejamento_id" VARCHAR(64);', 'ADD COLUMN     "planejamento_id" DATE NOT NULL;'],
     [
       'FOREIGN KEY ("cliente_id", "planejamento_id") REFERENCES "Planejamento"("cliente_id", "id")',
@@ -6470,7 +6470,7 @@ test('B51a (D-PROD-392): as tarefas no padrão de campo classificadas SOZINHAS, 
     assert.match(sql, new RegExp(`ALTER TABLE "${t}" ADD COLUMN\\s+"${nome}" (VARCHAR\\(\\d+\\)|INTEGER|TIMESTAMP\\(3\\));`), col);
   }
   for (const fk of sql.matchAll(/FOREIGN KEY \(([^)]*)\)/g)) assert.ok(fk[1].startsWith('"cliente_id"'), fk[0]);
-  assert.equal(NOMES.at(-3), NOME_TPC, 'a antepenúltima do manifesto (D-PROD-396: as linhas da entrada de animais e D-PROD-397: o modelo pasto × categoria vieram depois)');
+  assert.equal(NOMES.at(-3), NOME_TPC, 'a antepenúltima do manifesto (D-PROD-396: as linhas da entrada de animais e D-PROD-400: o modelo pasto × categoria vieram depois)');
   assert.equal(NOMES.at(-4), NOME_RA, 'depois do domínio das atividades (D-PROD-383)');
 });
 
@@ -6520,7 +6520,7 @@ test('B51c (D-PROD-392/D-PROD-383): ordem de produção — alvo com as 85 da ma
 });
 
 test('B52a (D-PROD-396): as linhas da entrada de animais classificadas SOZINHAS, como na release: ok, EXPAND puro, a tabela nova CADANIMAISLINHA e as 8 colunas anuláveis no Lote, nenhum CONTRACT; checksum e RLS pinados; a penúltima do manifesto', () => {
-  assert.equal(NOMES.at(-2), NOME_EA, 'a penúltima do manifesto (D-PROD-397: o modelo pasto × categoria veio depois)');
+  assert.equal(NOMES.at(-2), NOME_EA, 'a penúltima do manifesto (D-PROD-400: o modelo pasto × categoria veio depois)');
   assert.equal(NOMES.at(-3), NOME_TPC, 'depois das tarefas no padrão de campo (D-PROD-392)');
   const sql = readFileSync(`backend/prisma/migrations/${NOME_EA}/migration.sql`, 'utf8');
   assert.equal(sha256(sql), MIGRATIONS_APROVADAS[NOME_EA]);
@@ -6537,7 +6537,7 @@ test('B52a (D-PROD-396): as linhas da entrada de animais classificadas SOZINHAS,
 
 test('B52c (D-PROD-396/D-PROD-392): ordem de produção — alvo com as 86 da main concluídas (por último as tarefas no padrão de campo, D-PROD-392, checksum 4c4b4720…96fd): o histórico confere, a única pendente são as linhas da entrada de animais, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 87 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
-  // D-PROD-397: o modelo pasto × categoria do rebanho (NOME_RMPC) é de release posterior.
+  // D-PROD-400: o modelo pasto × categoria do rebanho (NOME_RMPC) é de release posterior.
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_RMPC)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 87);
@@ -6561,7 +6561,7 @@ test('B52c (D-PROD-396/D-PROD-392): ordem de produção — alvo com as 86 da ma
   assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: depois }), []);
 });
 
-test('B53a (D-PROD-397): o modelo pasto × categoria do rebanho classificado SOZINHO, como na release: ok, EXPAND puro, as 3 tabelas novas com RLS, as 7 colunas anuláveis em tabelas antigas (uma DATE), nenhum CONTRACT; checksum e RLS pinados; a última do manifesto', () => {
+test('B53a (D-PROD-400): o modelo pasto × categoria do rebanho classificado SOZINHO, como na release: ok, EXPAND puro, as 3 tabelas novas com RLS, as 7 colunas anuláveis em tabelas antigas (uma DATE), nenhum CONTRACT; checksum e RLS pinados; a última do manifesto', () => {
   assert.equal(NOMES.at(-1), NOME_RMPC, 'a última do manifesto');
   assert.equal(NOMES.at(-2), NOME_EA, 'depois das linhas da entrada de animais (D-PROD-396)');
   const sql = readFileSync(`backend/prisma/migrations/${NOME_RMPC}/migration.sql`, 'utf8');
@@ -6592,7 +6592,7 @@ test('B53a (D-PROD-397): o modelo pasto × categoria do rebanho classificado SOZ
   assert.deepEqual(codigos(classificarMigrations([{ nome: NOME_RMPC, sql: `${sql} ` }])), ['MIGRATION_CHECKSUM_DIVERGENTE']);
 });
 
-test('B53b (D-PROD-397): DATE anulável sem DEFAULT em tabela antiga passa pelo caminho EXPAND; DATE NOT NULL, DATE com DEFAULT, FK/CHECK/UNIQUE em tabela antiga ou RLS citando tabela antiga é recusado', () => {
+test('B53b (D-PROD-400): DATE anulável sem DEFAULT em tabela antiga passa pelo caminho EXPAND; DATE NOT NULL, DATE com DEFAULT, FK/CHECK/UNIQUE em tabela antiga ou RLS citando tabela antiga é recusado', () => {
   const sql = readFileSync(`backend/prisma/migrations/${NOME_RMPC}/migration.sql`, 'utf8');
   const comManifesto = (x) => classificarMigrations([{ nome: NOME_RMPC, sql: x }], { manifesto: { [NOME_RMPC]: sha256(x) }, doAprovados: [...DO_RLS_APROVADOS] });
   assert.equal(comManifesto(sql).ok, true, 'o original passa com o manifesto sintético');
@@ -6623,12 +6623,12 @@ test('B53b (D-PROD-397): DATE anulável sem DEFAULT em tabela antiga passa pelo 
   assert.ok(codigos(classificarMigrations([{ nome: NOME_RMPC, sql: rlsAntiga }], { manifesto: { [NOME_RMPC]: sha256(rlsAntiga) } })).includes('DO_EM_TABELA_ANTIGA'));
 });
 
-test('B53c (D-PROD-397/D-PROD-396): ordem de produção — alvo com as 87 da main concluídas (por último as linhas da entrada de animais, D-PROD-396, checksum 0b15862d…7f39): o histórico confere, a única pendente é o modelo pasto × categoria, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 88 e nada pendente', () => {
+test('B53c (D-PROD-400/D-PROD-396): ordem de produção — alvo com as 87 da main concluídas (por último as linhas da entrada de animais, D-PROD-396, checksum 0b15862d…7f39): o histórico confere, a única pendente é o modelo pasto × categoria, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 88 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 88);
-  assert.ok(locais.every((l) => l.nome <= NOME_RMPC), 'o modelo pasto × categoria (D-PROD-397) é a migration de nome mais recente');
+  assert.ok(locais.every((l) => l.nome <= NOME_RMPC), 'o modelo pasto × categoria (D-PROD-400) é a migration de nome mais recente');
   const t0 = Date.parse('2026-01-01T00:00:00Z');
   const anteriores = locais.filter((l) => l.nome !== NOME_RMPC && l.nome !== NOME_EA);
   const linhas = [...anteriores, locais.find((l) => l.nome === NOME_EA)].map((l, i) => ({ migration_name: l.nome, checksum: l.checksum, finished_at: new Date(t0 + i * 1000), rolled_back_at: null }));

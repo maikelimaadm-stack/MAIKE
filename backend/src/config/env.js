@@ -104,7 +104,7 @@ export const env = {
    */
   adminReemissaoSenhaHabilitada: process.env.ADMIN_REEMISSAO_SENHA_HABILITADA === 'true',
   /**
-   * Trava da ATIVAÇÃO do modelo pasto × categoria do rebanho (etapa 3A, D-PROD-397). Fail-closed: só o literal `on`
+   * Trava da ATIVAÇÃO do modelo pasto × categoria do rebanho (etapa 3A, D-PROD-400). Fail-closed: só o literal `on`
    * liga; ausente, vazio ou qualquer outro valor = desligado (409 REBANHO_MODELO_NOVO_DESLIGADO). A simulação e a
    * volta não passam por ela. Ligar em produção só com o GO escrito do proprietário, depois da etapa 4.
    */

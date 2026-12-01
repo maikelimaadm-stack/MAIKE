@@ -1,4 +1,4 @@
-# Rebanho por pasto × categoria — etapa 3A: desenho de implementação (D-PROD-397)
+# Rebanho por pasto × categoria — etapa 3A: desenho de implementação (D-PROD-400)
 
 Plano geral: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md).
 

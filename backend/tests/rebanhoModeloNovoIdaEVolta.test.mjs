@@ -1,5 +1,5 @@
 /**
- * Rebanho por pasto × categoria, etapa 3A (D-PROD-397) — IDA E VOLTA COMPLETA, ponta a ponta, só pelas rotas HTTP.
+ * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — IDA E VOLTA COMPLETA, ponta a ponta, só pelas rotas HTTP.
  *
  *  1. histórico real no modelo ANTIGO (duas entradas no mesmo pasto e categoria, junção, transferência, morte, mudança
  *     de categoria, nascimento, pesagens e um evento cancelado) → retrato por dia (empresa, pasto, categoria,
