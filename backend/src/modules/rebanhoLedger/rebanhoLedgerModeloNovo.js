@@ -368,6 +368,33 @@ const gravarMigracao = async (tx, contexto, { clienteId, empresaId, areas, insta
   };
 };
 
+/**
+ * Simulação para a tela do administrador (D-PROD-404): as cabeças de hoje por ORIGEM, lidas das partidas já migradas
+ * na própria transação da simulação (antes do ROLLBACK). Só consulta; cabeças zeradas ficam de fora.
+ * @param {any} tx
+ * @param {string} clienteId
+ * @param {string} empresaId
+ * @returns {Promise<Array<{origem_id: string|null, rotulo: string|null, numero: string|null, nascimento: boolean, cabecas: number}>>}
+ */
+const cabecasPorOrigem = async (tx, clienteId, empresaId) => {
+  const linhas = /** @type {Array<{origem_id: string|null, cabecas: bigint|number}>} */ (await tx.$queryRaw`
+    SELECT origem_id, SUM(delta) AS cabecas FROM "PartidaRebanho"
+     WHERE cliente_id = ${clienteId} AND empresa_id = ${empresaId} AND ativa = true
+     GROUP BY origem_id`);
+  const comCabecas = linhas.map((l) => ({ origem_id: l.origem_id, cabecas: Number(l.cabecas) })).filter((l) => l.cabecas !== 0);
+  const ids = comCabecas.map((l) => l.origem_id).filter((id) => typeof id === 'string');
+  const lotes = ids.length
+    ? await tx.lote.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, nome: true, numero_lote: true, nascimento_evento_id: true } })
+    : [];
+  const porId = new Map(lotes.map((l) => [l.id, l]));
+  return comCabecas
+    .map((l) => {
+      const lote = l.origem_id ? porId.get(l.origem_id) : undefined;
+      return { origem_id: l.origem_id, rotulo: lote?.nome ?? null, numero: lote?.numero_lote ?? null, nascimento: !!lote?.nascimento_evento_id, cabecas: l.cabecas };
+    })
+    .sort((a, b) => b.cabecas - a.cabecas || String(a.numero ?? '').localeCompare(String(b.numero ?? '')));
+};
+
 /** Exceção interna que leva o relatório para fora da transação da simulação e força o ROLLBACK. */
 class FimDaSimulacao extends Error {
   /** @param {RelatorioDaMigracao} relatorio */
@@ -379,7 +406,7 @@ class FimDaSimulacao extends Error {
 
 /**
  * POST /rebanho/modelo-novo/simulacao — `{empresa_id}` → 200 `{empresa_id, pode_ativar, assinatura, totais, resumo,
- * diferencas[], avisos[]}`. Nada é gravado.
+ * diferencas[], avisos[], por_origem[]}`. Nada é gravado.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{empresa_id?: string}} entrada
  */
@@ -392,14 +419,14 @@ export const simularModeloNovo = async (contexto, entrada) => {
     await prisma.$transaction(async (tx) => {
       await exigirAdminTenant(contexto, tx);
       const relatorio = await migrarNaTransacao(tx, contexto, { empresaId, modo: 'simulacao', operationKey: null, assinaturaSimulacao: null });
-      throw new FimDaSimulacao(relatorio);
+      throw new FimDaSimulacao({ ...relatorio, por_origem: await cabecasPorOrigem(tx, contexto.auth.clienteId, empresaId) });
     }, OPCOES_TRANSACAO_MODELO_NOVO);
   } catch (e) {
     if (e instanceof FimDaSimulacao) {
       const r = e.relatorio;
       return {
         status: 200,
-        body: { empresa_id: empresaId, pode_ativar: r.pode_ativar, assinatura: r.assinatura, totais: r.totais, resumo: r.resumo, diferencas: r.diferencas, avisos: r.avisos },
+        body: { empresa_id: empresaId, pode_ativar: r.pode_ativar, assinatura: r.assinatura, totais: r.totais, resumo: r.resumo, diferencas: r.diferencas, avisos: r.avisos, por_origem: r.por_origem ?? [] },
       };
     }
     throw e;

@@ -34,7 +34,7 @@ Decisão: [D-PROD-400](./DECISIONS.md) · Desenho: [`REBANHO-ETAPA3A-DESENHO.md`
 
 ## Parte 2 — Ativação de uma fazenda (depois da etapa 4)
 
-1. **Simulação** (não grava nada): `POST /rebanho/modelo-novo/simulacao {empresa_id}` como admin. Levar ao proprietário:
+1. **Simulação** (não grava nada): o proprietário aperta **Simular modelo novo** em Configurações Gerais (D-PROD-404), ou `POST /rebanho/modelo-novo/simulacao {empresa_id}` como admin. Levar ao proprietário:
    - os totais por pasto, categoria, origem e dia;
    - os avisos;
    - `pode_ativar`;

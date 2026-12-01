@@ -108,6 +108,14 @@ export const editarInformacaoPosicaoNativo = (posicaoId, corpo) =>
 export const executarIdentificadorRebanhoNativo = (corpo) =>
   nativeRequest('/rebanho/comandos/identificador', { method: 'POST', body: corpo, autenticado: true }, ctx('executarIdentificadorRebanho'));
 
+/** D-PROD-404: simulação do modelo novo (só administrador; o servidor desfaz tudo no fim e nada fica gravado). */
+export const simularModeloNovoRebanhoNativo = (corpo) =>
+  nativeRequest('/rebanho/modelo-novo/simulacao', { method: 'POST', body: corpo, autenticado: true }, ctx('simularModeloNovoRebanho'));
+
+/** D-PROD-404: em que modelo a fazenda está (só administrador). */
+export const situacaoModeloNovoRebanhoNativo = (empresaId) =>
+  nativeRequest(`/rebanho/modelo-novo/situacao?empresa_id=${encodeURIComponent(empresaId)}`, { autenticado: true }, ctx('situacaoModeloNovoRebanho'));
+
 export const executarTransferenciaLedgerNativo = (corpo) =>
   nativeRequest('/rebanho/comandos/transferencia', { method: 'POST', body: corpo, autenticado: true }, ctx('executarTransferenciaLedger'));
 

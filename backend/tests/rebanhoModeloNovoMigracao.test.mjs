@@ -383,6 +383,15 @@ describe('migração para o modelo pasto × categoria — banco real', () => {
     const sim = await ok(simular(c), 200);
     assert.equal(sim.pode_ativar, true, JSON.stringify(sim.diferencas));
     assert.deepEqual(await contagemGeral(c), antes, 'a simulação desfaz tudo');
+    // D-PROD-404: a tela do administrador mostra as cabeças por origem; a soma bate com o total da fazenda no último dia.
+    assert.ok(Array.isArray(sim.por_origem) && sim.por_origem.length > 0, JSON.stringify(sim.por_origem));
+    const ultimoDia = sim.totais.depois[sim.totais.depois.length - 1];
+    assert.equal(sim.por_origem.reduce((t, o) => t + o.cabecas, 0), ultimoDia.empresa);
+    for (const o of sim.por_origem) {
+      assert.equal(typeof o.origem_id, 'string', 'toda cabeça tem origem depois da migração');
+      assert.ok(o.nascimento || typeof o.rotulo === 'string', JSON.stringify(o));
+      assert.ok(o.cabecas > 0);
+    }
 
     const outraAntes = await retrato(c, outra);
     const lotesOutra = JSON.stringify(await prisma().lote.findMany({ where: { cliente_id: c.cliente.id, empresa_id: outra.id }, orderBy: { id: 'asc' } }));

@@ -28,6 +28,8 @@ import {
   executarTransferenciaLedger,
   editarInformacaoPosicao,
   executarIdentificadorRebanho,
+  simularModeloNovoRebanho,
+  situacaoModeloNovoRebanho,
 } from '@/apis/movimentacoes-mapa';
 import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import { listMovimentacoesPecuariaNativas } from '@/apis/movimentacoes-pecuaria';
@@ -193,6 +195,20 @@ export const registrarIdentificadorRebanhoServidor = async (corpo) => {
   const contexto = ctx('registrarIdentificadorRebanho');
   assertArgument(isObjeto(corpo) && isId(corpo.operation_id) && isId(corpo.empresa_id) && isId(corpo.posicao_id), 'corpo', contexto);
   return runProviderCall(() => executarIdentificadorRebanho(corpo), { ...contexto, details: { posicao_id: corpo.posicao_id } });
+};
+
+/** D-PROD-404: simulação do modelo novo de uma fazenda (administrador). Só online; nada fica gravado no servidor. */
+export const simularModeloNovoRebanhoServidor = async (empresaId) => {
+  const contexto = ctx('simularModeloNovoRebanho');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  return runProviderCall(() => simularModeloNovoRebanho({ empresa_id: empresaId }), { ...contexto, details: { empresa_id: empresaId } });
+};
+
+/** D-PROD-404: em que modelo a fazenda está (administrador). */
+export const situacaoModeloNovoRebanhoServidor = async (empresaId) => {
+  const contexto = ctx('situacaoModeloNovoRebanho');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  return runProviderCall(() => situacaoModeloNovoRebanho(empresaId), { ...contexto, details: { empresa_id: empresaId } });
 };
 
 /** D-PROD-139: nome e identificação de UMA posição do ledger. Online; nunca vai para a fila offline. */
