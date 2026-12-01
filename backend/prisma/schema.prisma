@@ -2561,7 +2561,8 @@ model RebanhoPosicaoMigrada {
 
 /// Etapa 3A: o que a VOLTA desfaz, registro a registro (partida reapontada ou dividida, peso desativado ou criado,
 /// tarefa reapontada, origem de nascimento criada), com o valor original. Sem FK em `registro_id` (aponta para
-/// tabelas diferentes conforme o tipo).
+/// tabelas diferentes conforme o tipo). `partida_posterior_movida` (gravado pela volta): partida feita no modelo novo,
+/// com o grupo de onde saiu (`registro_original_id`), a posição antiga e a origem (`origem_id`).
 model RebanhoMigracaoItem {
   id                   String   @id @default(cuid())
   cliente_id           String   @db.VarChar(64)
@@ -2573,6 +2574,7 @@ model RebanhoMigracaoItem {
   posicao_antiga_id    String?  @db.VarChar(64)
   delta_original       Int?
   ativa_original       Boolean?
+  origem_id            String?  @db.VarChar(64)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 

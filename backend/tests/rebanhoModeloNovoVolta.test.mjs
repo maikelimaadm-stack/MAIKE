@@ -247,7 +247,7 @@ describe('POST /rebanho/modelo-novo/volta', () => {
     assert.deepEqual(
       { ...corpo.resumo, posicoes_reprojetadas: undefined },
       {
-        partidas_restauradas: 5, partidas_restauradas_ausentes: 0, partes_apagadas: 1, partidas_posteriores_movidas: 0, posicoes_antigas_criadas: 0,
+        partidas_restauradas: 5, partidas_restauradas_ausentes: 0, partes_apagadas: 1, partidas_posteriores_movidas: 0, partidas_posteriores_divididas: 0, posicoes_antigas_criadas: 0,
         pesos_apagados: 3, pesos_reativados: 3, pesos_movidos: 0, pesos_copiados: 0, pesos_ajustados: 0, tarefas_restauradas: 1, tarefas_reapontadas: 0,
         posicoes_reprojetadas: undefined,
       },

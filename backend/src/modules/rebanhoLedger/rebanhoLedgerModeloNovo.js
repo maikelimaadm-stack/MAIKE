@@ -30,7 +30,7 @@ import { chaveDeArea, reconstruir } from './rebanhoLedgerMigracaoCalculo.js';
 import { LIMITE_DIFERENCAS, conferir } from './rebanhoLedgerConferencia.js';
 import { criarOrigemNascimento } from './rebanhoLedgerOrigemNascimento.js';
 // Ciclo de import inofensivo (a volta usa só `OPCOES_TRANSACAO_MODELO_NOVO`, e só na hora da chamada).
-import { marcadorDaOrigem } from './rebanhoLedgerVolta.js';
+import { TIPO_ITEM_POSTERIOR, marcadorDaOrigem } from './rebanhoLedgerVolta.js';
 
 export const TIPO_OPERACAO_ATIVACAO_MODELO_NOVO = 'rebanho_modelo_novo_ativacao';
 
@@ -170,6 +170,7 @@ export const assinaturaDaMigracao = (inst, rec) => {
     contagens: Object.fromEntries(Object.entries(tabelas).map(([k, v]) => [k, v.length])),
     max_updated: Object.fromEntries(Object.entries(tabelas).map(([k, v]) => [k, maxUpdated(v)])),
     tarefas: inst.tarefas.map((t) => [t.id, t.posicao_id]),
+    origens_posteriores: (inst.origensPosteriores ?? []).map((r) => [r.partida_id, r.origem_id]),
     calculo: { grupos: rec.grupos, origensNascimento: rec.origensNascimento, posicoesMigradas: rec.posicoesMigradas, partes: rec.partes, pesos: rec.pesos, pesosDesativados: rec.pesosDesativados, tarefas: rec.tarefas, diferencas: rec.diferencas },
   };
   return createHash('sha256').update(JSON.stringify(canonico(base))).digest('hex');
@@ -178,13 +179,23 @@ export const assinaturaDaMigracao = (inst, rec) => {
 /** Lê o instantâneo da fazenda (sob as travas). */
 const lerInstantaneo = async (tx, clienteId, empresaId, areas) => {
   const w = { cliente_id: clienteId, empresa_id: empresaId };
-  const [posicoes, eventos, partidas, pesos] = await Promise.all([
+  const [posicoes, eventos, partidas, pesos, posteriores] = await Promise.all([
     tx.posicaoRebanho.findMany({ where: w, orderBy: { id: 'asc' } }),
     tx.eventoRebanho.findMany({ where: w, orderBy: { id: 'asc' }, select: { id: true, tipo: true, situacao: true, data_operacional: true, registrado_em: true, movimentacao_id: true, dados: true, updatedAt: true } }),
     tx.partidaRebanho.findMany({ where: w, orderBy: { id: 'asc' } }),
     tx.pesoRebanho.findMany({ where: w, orderBy: { id: 'asc' } }),
+    // A origem de cada partida feita no modelo novo e levada por uma volta (a mais recente, se houver mais de uma).
+    tx.rebanhoMigracaoItem.findMany({
+      where: { ...w, tipo: TIPO_ITEM_POSTERIOR },
+      select: { registro_id: true, origem_id: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
   ]);
-  const loteIds = new Set();
+  const idsPartidas = new Set(partidas.map((x) => x.id));
+  const origemPorPartida = new Map();
+  for (const i of posteriores) if (i.origem_id && idsPartidas.has(i.registro_id)) origemPorPartida.set(i.registro_id, i.origem_id);
+  const origensPosteriores = [...origemPorPartida].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([partida_id, origem_id]) => ({ partida_id, origem_id }));
+  const loteIds = new Set(origensPosteriores.map((r) => r.origem_id));
   for (const p of posicoes) {
     if (p.lote_entrada_id) loteIds.add(p.lote_entrada_id);
     const m = origemDaPosicao(p);
@@ -199,7 +210,7 @@ const lerInstantaneo = async (tx, clienteId, empresaId, areas) => {
     movIds.length ? tx.movimentacaoMapa.findMany({ where: { cliente_id: clienteId, id: { in: movIds } }, select: { id: true, dados: true, updatedAt: true }, orderBy: { id: 'asc' } }) : Promise.resolve([]),
     posIds.length ? tx.lancamentoTarefa.findMany({ where: { cliente_id: clienteId, posicao_id: { in: posIds } }, select: { id: true, posicao_id: true, updatedAt: true }, orderBy: { id: 'asc' } }) : Promise.resolve([]),
   ]);
-  return { empresaId, areas, posicoes, eventos, partidas, pesos, lotes, pontes, tarefas };
+  return { empresaId, areas, posicoes, eventos, partidas, pesos, lotes, pontes, tarefas, origensPosteriores };
 };
 
 const TAMANHO_BLOCO = 2000;

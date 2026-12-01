@@ -11,9 +11,13 @@
  *  2. instantâneo ANTES (partidas, pesos, eventos) — a base da conferência;
  *  3. partidas: as originais voltam (`partida_reapontada` → `posicao_antiga_id`, `delta_original`, `origem_id = NULL`;
  *     a que não existe mais é pulada), as partes (`partida_dividida`) são apagadas; as partidas posteriores à ativação
- *     (grupo P, origem o) vão para a posição antiga `RebanhoPosicaoMigrada(posicao_nova = P, origem_antiga =
- *     marcador(o))` e, sem essa linha, para a posição antiga (área de P, marcador(o), classificação de P) achada ou
- *     criada por `posicaoDaIdentidade`. LIMITE documentado: o identificador posto no modelo novo vira o da entrada;
+ *     (grupo P, origem o) vão para onde as cabeças de o estão DE FATO (`levarPosteriores`: razão por grupo × origem ×
+ *     posição antiga a partir das partes da migração, em ordem causal; a saída que não cabe numa posição se divide;
+ *     sem saldo → 409 REBANHO_VOLTA_DIVERGENTE); a chegada de um movimento vai para a posição antiga que já tem o e,
+ *     sem ela, para `RebanhoPosicaoMigrada(posicao_nova = P, origem_antiga = marcador(o))` ou para a posição antiga
+ *     (área de P, marcador(o), classificação de P) achada ou criada por `posicaoDaIdentidade`. Cada partida levada
+ *     ganha um item `partida_posterior_movida` (grupo, posição antiga, origem) — é por ele que a NOVA simulação pareia
+ *     os fatos do modelo novo. LIMITE documentado: o identificador posto no modelo novo vira o da entrada;
  *  4. pesos: os criados pela migração são apagados; os desativados voltam a valer só se estavam ativos antes e o
  *     evento que os ancora continua ativo; os gravados no modelo novo vão para as posições antigas do grupo com cabeças
  *     no fim daquele dia (a com mais cabeças fica com a linha, as outras recebem cópias com o mesmo evento);
@@ -28,13 +32,16 @@
  *  8. conferência (lida do BANCO depois de gravar) contra o instantâneo ANTES: Σ cabeças no fim de cada dia por
  *     empresa, pasto, categoria e pasto × categoria; Σ delta por evento × dia × pasto × situação; eventos sem
  *     mudança; nenhuma partida em grupo nem partida ativa com origem; peso por grupo por dia (tolerância 0,0001 kg).
- *     Qualquer diferença → 409 REBANHO_VOLTA_DIVERGENTE (a transação inteira volta).
+ *     Nenhuma posição antiga com saldo negativo no fim de dia nenhum. Qualquer diferença → 409
+ *     REBANHO_VOLTA_DIVERGENTE (a transação inteira volta); erro inesperado do banco também (nunca 500).
  *
  * Nada aqui escreve em `Lote` (gate P107-LEDGER-SEM-LOTE): as origens NASCIMENTO criadas pela migração ou pelo modelo
  * novo continuam escondidas da lista de entradas; `RebanhoPosicaoMigrada` e `RebanhoMigracaoItem` ficam (histórico).
  * Eventos e documentos JSON não mudam: os eventos do modelo novo (`dados.modelo`) ficam fora das reconferências causais
  * do modelo antigo (filtro de `rebanhoLedgerNucleo.js`) — LIMITE documentado.
  */
+
+import { randomUUID } from 'node:crypto';
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
@@ -328,6 +335,12 @@ const conferirVolta = ({ antes, depois, componentes, posicoesGrupo }) => {
   // 5. Peso por grupo por dia: o peso do(s) grupo(s) antes × a média das posições antigas depois.
   const sA = montarSerie(antes.partidas, antes.pesos);
   const sD = montarSerie(depois.partidas, depois.pesos);
+
+  // 6. Nenhuma posição com saldo negativo no fim de dia nenhum.
+  for (const id of new Set(depois.partidas.filter((x) => x.ativa).map((x) => x.posicao_id))) {
+    const diaNegativo = [...new Set(sD.dias(id))].sort().find((d) => sD.saldo(id, d) < 0);
+    if (diaNegativo) anotar({ tipo: 'saldo_negativo', posicao_id: id, dia: diaNegativo, saldo: sD.saldo(id, diaNegativo) });
+  }
   let diasDePeso = 0;
   for (const c of componentes) {
     const diasC = [...new Set([...c.grupos.flatMap((id) => sA.dias(id)), ...c.antigas.flatMap((id) => sD.dias(id))])].sort();
@@ -382,6 +395,145 @@ const apontarTarefas = async (tx, clienteId, linhas) => {
      WHERE t.cliente_id = ${clienteId} AND t.id = u.id`;
 };
 
+// ─── Partidas do período novo: para onde cada uma vai ──────────────────────
+
+/** Rastreio gravado pela volta para cada partida do período novo (a nova simulação pareia por ele). */
+export const TIPO_ITEM_POSTERIOR = 'partida_posterior_movida';
+/** Fatos que movem cabeças de uma posição para outra (a chegada vai para onde a origem já está). */
+const TIPOS_MOVIMENTO = new Set(['TRANSFERENCIA', 'MUDANCA_CATEGORIA', 'JUNCAO']);
+/** Id novo no formato das chaves primárias (texto), para a parte que nasce quando uma saída se divide. */
+const novoIdParte = () => `v${randomUUID().replace(/-/g, '')}`;
+
+/**
+ * Leva as partidas do período novo (grupo P, origem o) para posições antigas, PELO SALDO REAL da origem.
+ *
+ * Por que não pelo marcador: depois de uma junção antiga (ou da transferência antiga de uma posição juntada), as
+ * cabeças da origem juntada ficam na posição antiga do PRINCIPAL; a posição antiga com o marcador dela está zerada.
+ * Mandar a saída de o para `RebanhoPosicaoMigrada(P, marcador(o))` deixava essa posição negativa (CHECK do banco).
+ *
+ * Razão por (grupo, origem) → {posição antiga: saldo}: começa nas partes gravadas pela migração (cada parte
+ * reapontada/dividida tem a origem e a posição antiga de onde veio) e anda em ordem causal (data → registrado_em →
+ * evento → partida), dia a dia:
+ *  - saída ATIVA de (P, o): tira das posições antigas de P que têm saldo de o — a de MAIOR saldo primeiro (empate: a
+ *    posição mais antiga, depois o id); se uma não basta, a partida se DIVIDE (a primeira parte fica na linha original,
+ *    as outras são linhas novas com o mesmo evento, data e situação). Sem saldo no fim do dia → 409
+ *    REBANHO_VOLTA_DIVERGENTE (`saldo_da_origem_insuficiente`), nunca saldo negativo;
+ *  - chegada de (Q, o) num movimento (transferência, mudança, junção): vai para a posição antiga de Q que já tem
+ *    saldo de o (a de maior saldo); sem ela, e em entrada/nascimento, pelo marcador (`destinoDe`: posição migrada,
+ *    calculada ou criada no molde antigo);
+ *  - partida INATIVA (fato cancelado) não mexe na razão: vai inteira para a posição de maior saldo da origem (ou pelo
+ *    marcador).
+ * Cada partida levada (e cada parte nova) gera um item `partida_posterior_movida` (grupo, posição antiga, origem).
+ */
+const levarPosteriores = async ({ posicoes, posicoesGrupo, partidaPorId, rastreio, posteriores, origens, eventos, destinoDe, semSaldo }) => {
+  const eventoPorId = new Map(eventos.map((e) => [e.id, e]));
+  /** @type {Map<string, Map<string, number>>} `${grupo}\0${origem}` → posição antiga → saldo */
+  const razao = new Map();
+  const saldosDe = (grupoId, origemId) => {
+    const k = `${grupoId}\u0000${origemId}`;
+    if (!razao.has(k)) razao.set(k, new Map());
+    return /** @type {Map<string, number>} */ (razao.get(k));
+  };
+  const somar = (grupoId, origemId, antigaId, q) => {
+    const m = saldosDe(grupoId, origemId);
+    m.set(antigaId, (m.get(antigaId) ?? 0) + q);
+  };
+  const criadoEm = (id) => {
+    const c = posicoes.get(id)?.createdAt;
+    return c ? new Date(c).getTime() : 0;
+  };
+  const comSaldo = (grupoId, origemId) => [...saldosDe(grupoId, origemId)]
+    .filter(([, s]) => s > 0)
+    .sort((a, b) => b[1] - a[1] || criadoEm(a[0]) - criadoEm(b[0]) || a[0].localeCompare(b[0]));
+
+  // Lançamentos por dia: as partes da migração (posição antiga conhecida) e as partidas do período novo.
+  /** @type {Map<string, Array<{x: any, antiga?: string, ordem: [number, string, number, string]}>>} */
+  const porDia = new Map();
+  const lancar = (x, antiga) => {
+    const ev = eventoPorId.get(x.evento_id);
+    if (!porDia.has(x.dia)) porDia.set(x.dia, []);
+    // Dentro do evento: as partes da migração, depois as saídas, depois as chegadas.
+    const fase = antiga ? 0 : x.delta < 0 ? 1 : 2;
+    porDia.get(x.dia)?.push({ x, antiga, ordem: [ev?.registrado ?? 0, x.evento_id, fase, x.id] });
+  };
+  for (const i of rastreio) {
+    const x = partidaPorId.get(i.registro_id);
+    if (!x || !i.posicao_antiga_id || !x.ativa || !x.origem_id || !posicoesGrupo.has(x.posicao_id)) continue;
+    lancar(x, i.posicao_antiga_id);
+  }
+  for (const x of posteriores) lancar(x, undefined);
+  const comparar = (a, b) => a.ordem[0] - b.ordem[0] || a.ordem[1].localeCompare(b.ordem[1]) || a.ordem[2] - b.ordem[2] || a.ordem[3].localeCompare(b.ordem[3]);
+
+  /** @type {Array<{id: string, grupo_id: string, posicao_id: string, delta: number}>} */
+  const movidas = [];
+  /** @type {Array<{id: string, grupo_id: string, evento_id: string, posicao_id: string, dia: string, delta: number, ativa: boolean}>} */
+  const partesNovas = [];
+  /** @type {Array<{registro_id: string, registro_original_id: string, posicao_antiga_id: string, origem_id: string, delta_original: number, ativa_original: boolean}>} */
+  const itensPosteriores = [];
+  const registrar = (x, partes) => {
+    partes.forEach(([antiga, q], n) => {
+      const delta = x.delta < 0 ? -q : q;
+      const id = n === 0 ? x.id : novoIdParte();
+      if (n === 0) movidas.push({ id, grupo_id: x.posicao_id, posicao_id: antiga, delta });
+      else partesNovas.push({ id, grupo_id: x.posicao_id, evento_id: x.evento_id, posicao_id: antiga, dia: x.dia, delta, ativa: x.ativa });
+      itensPosteriores.push({ registro_id: id, registro_original_id: x.posicao_id, posicao_antiga_id: antiga, origem_id: x.origem_id, delta_original: x.delta, ativa_original: x.ativa });
+    });
+  };
+  const peloMarcador = (x) => destinoDe(posicoes.get(x.posicao_id), origens.get(x.origem_id));
+
+  /** Leva uma saída ativa; `false` quando falta saldo (fica para o fim do dia). */
+  const levarSaida = (x) => {
+    const q = -x.delta;
+    const lista = comSaldo(x.posicao_id, x.origem_id);
+    if (lista.reduce((t, [, s]) => t + s, 0) < q) return false;
+    const partes = [];
+    let falta = q;
+    for (const [antiga, s] of lista) {
+      if (falta <= 0) break;
+      const t = Math.min(falta, s);
+      partes.push([antiga, t]);
+      somar(x.posicao_id, x.origem_id, antiga, -t);
+      falta -= t;
+    }
+    registrar(x, partes);
+    return true;
+  };
+
+  const faltas = [];
+  for (const dia of [...porDia.keys()].sort()) {
+    /** @type {any[]} */
+    const adiadas = [];
+    for (const { x, antiga } of /** @type {any[]} */ (porDia.get(dia)).sort(comparar)) {
+      if (antiga) {
+        somar(x.posicao_id, x.origem_id, antiga, x.delta);
+        continue;
+      }
+      if (x.delta < 0) {
+        if (!x.ativa) {
+          const [maior] = comSaldo(x.posicao_id, x.origem_id);
+          registrar(x, [[maior ? maior[0] : await peloMarcador(x), -x.delta]]);
+        } else if (!levarSaida(x)) adiadas.push(x);
+        continue;
+      }
+      const ev = eventoPorId.get(x.evento_id);
+      const [maior] = TIPOS_MOVIMENTO.has(ev?.tipo) ? comSaldo(x.posicao_id, x.origem_id) : [];
+      const alvo = maior ? maior[0] : await peloMarcador(x);
+      if (x.ativa) somar(x.posicao_id, x.origem_id, alvo, x.delta);
+      registrar(x, [[alvo, x.delta]]);
+    }
+    // Saídas que esperaram as chegadas do mesmo dia (a regra do modelo novo é o saldo no fim do dia).
+    for (const x of adiadas) {
+      if (levarSaida(x)) continue;
+      faltas.push({
+        tipo: 'saldo_da_origem_insuficiente', partida_id: x.id, evento_id: x.evento_id, posicao_id: x.posicao_id, origem_id: x.origem_id, dia,
+        pedido: -x.delta, disponivel: comSaldo(x.posicao_id, x.origem_id).reduce((t, [, s]) => t + s, 0),
+      });
+    }
+  }
+  if (faltas.length) throw semSaldo(faltas);
+  return { movidas, partesNovas, itensPosteriores };
+};
+
 const divergente = (empresaId, migracaoId, diferencas, extra = {}) =>
   recusa('REBANHO_VOLTA_DIVERGENTE', 'a conferência da volta achou diferença entre o modelo novo e o antigo; nada foi gravado', {
     empresa_id: empresaId, migracao_id: migracaoId, diferencas: diferencas.slice(0, LIMITE_DIFERENCAS), ...extra,
@@ -394,17 +546,53 @@ const divergente = (empresaId, migracaoId, diferencas, extra = {}) =>
  *  - trava `Empresa FOR UPDATE` → áreas → posições; exige `modelo = 'pasto_categoria'` (409 REBANHO_MODELO_NOVO_INATIVO)
  *    e a migração não desfeita mais recente;
  *  - partidas originais voltam (`posicao_antiga_id`, `delta_original`, `origem_id = NULL`), partes divididas apagadas;
- *    partidas posteriores à ativação vão para a posição antiga por `RebanhoPosicaoMigrada(posicao_nova, marcador)` ou
- *    para uma posição antiga nova (limite: identificador posto no modelo novo vira o da entrada);
+ *    partidas posteriores à ativação vão para a posição antiga onde está o saldo da origem (`levarPosteriores`) ou,
+ *    sem ele, por `RebanhoPosicaoMigrada(posicao_nova, marcador)` ou para uma posição antiga nova (limite:
+ *    identificador posto no modelo novo vira o da entrada);
  *  - pesos criados apagados, desativados reativados se o evento ainda está ativo, pesos do período novo movidos;
  *    tarefas de volta; `reprojetar`; `modelo = 'por_origem'`; `desfeita_em/_por_usuario_id`, `volta_operation_id`;
- *  - conferência por dia → 409 REBANHO_VOLTA_DIVERGENTE.
+ *  - conferência por dia → 409 REBANHO_VOLTA_DIVERGENTE; erro inesperado do banco também vira esse 409.
  * @param {import('@prisma/client').Prisma.TransactionClient | any} tx
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {{ empresaId: string, operationKey: string, motivo: string }} p
  * @returns {Promise<{ empresa_id: string, modelo: 'por_origem', migracao_id: string, resumo: Record<string, unknown>, conferencia: Record<string, unknown> }>}
  */
-export const voltarNaTransacao = async (tx, contexto, { empresaId, operationKey, motivo }) => {
+export const voltarNaTransacao = async (tx, contexto, p) => {
+  try {
+    return await voltarNucleo(tx, contexto, p);
+  } catch (e) {
+    throw comoDivergenciaDeBanco(e, p.empresaId);
+  }
+};
+
+/** SQLSTATE transitórios (deadlock, serialização, trava): seguem como estão, para o tratamento de concorrência. */
+const SQLSTATE_TRANSITORIOS = new Set(['40P01', '40001', '55P03']);
+
+/**
+ * Erro inesperado do banco dentro da volta (CHECK, FK, UNIQUE…) → 409 REBANHO_VOLTA_DIVERGENTE com o detalhe, nunca
+ * 500: a transação inteira volta do mesmo jeito. Erro de aplicação e conflito transitório seguem como estão.
+ */
+const comoDivergenciaDeBanco = (e, empresaId) => {
+  if (e instanceof AppError) return e;
+  const codigo = typeof e?.code === 'string' ? e.code : '';
+  const sqlstate = String(e?.meta?.code ?? '');
+  const doBanco = /^P\d{4}$/.test(codigo) || String(e?.name ?? '').startsWith('PrismaClient');
+  if (!doBanco || SQLSTATE_TRANSITORIOS.has(sqlstate) || /40P01|40001|55P03/.test(String(e?.message ?? ''))) return e;
+  const mensagem = String(e?.meta?.message ?? e?.message ?? '').split('\n').map((l) => l.trim()).filter(Boolean).slice(-1)[0] ?? '';
+  return recusa('REBANHO_VOLTA_DIVERGENTE', 'a volta esbarrou numa regra do banco; nada foi gravado', {
+    empresa_id: empresaId,
+    diferencas: [{ tipo: 'regra_do_banco', codigo: codigo || null, sqlstate: sqlstate || null, detalhe: mensagem.slice(0, 500) }],
+  });
+};
+
+/**
+ * O núcleo da volta (ver `voltarNaTransacao`).
+ * @param {import('@prisma/client').Prisma.TransactionClient | any} tx
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{ empresaId: string, operationKey: string, motivo: string }} p
+ * @returns {Promise<{ empresa_id: string, modelo: 'por_origem', migracao_id: string, resumo: Record<string, unknown>, conferencia: Record<string, unknown> }>}
+ */
+const voltarNucleo = async (tx, contexto, { empresaId, operationKey, motivo }) => {
   const auth = exigirAuthContext(contexto?.auth);
   const clienteId = auth.clienteId;
 
@@ -503,16 +691,26 @@ export const voltarNaTransacao = async (tx, contexto, { empresaId, operationKey,
     destinoCalculado.set(k, posicao.id);
     return posicao.id;
   };
-  /** @type {Array<{id: string, posicao_id: string, delta: number}>} */
-  const movidas = [];
-  for (const x of posteriores) {
-    const grupo = posicoes.get(x.posicao_id);
-    const alvo = await destinoDe(grupo, origens.get(/** @type {string} */ (x.origem_id)));
-    vincular(x.posicao_id, alvo);
-    movidas.push({ id: x.id, posicao_id: alvo, delta: x.delta });
-  }
+  const { movidas, partesNovas, itensPosteriores } = await levarPosteriores({
+    posicoes, posicoesGrupo, partidaPorId, rastreio: [...reapontadas, ...divididas], posteriores, origens, eventos: antes.eventos, destinoDe,
+    semSaldo: (diferencas) => divergente(empresaId, migracao.id, diferencas),
+  });
+  for (const m of [...movidas, ...partesNovas]) vincular(m.grupo_id, m.posicao_id);
   if (partesApagar.length) await tx.partidaRebanho.deleteMany({ where: { cliente_id: clienteId, id: { in: partesApagar } } });
   await atualizarPartidas(tx, clienteId, [...restauradas, ...movidas]);
+  if (partesNovas.length) {
+    await tx.partidaRebanho.createMany({
+      data: partesNovas.map((p) => ({
+        id: p.id, cliente_id: clienteId, empresa_id: empresaId, evento_id: p.evento_id, posicao_id: p.posicao_id, origem_id: null,
+        data_operacional: new Date(`${p.dia}T00:00:00.000Z`), delta: p.delta, ativa: p.ativa,
+      })),
+    });
+  }
+  if (itensPosteriores.length) {
+    await tx.rebanhoMigracaoItem.createMany({
+      data: itensPosteriores.map((i) => ({ cliente_id: clienteId, empresa_id: empresaId, migracao_id: migracao.id, tipo: TIPO_ITEM_POSTERIOR, ...i })),
+    });
+  }
 
   // 4. Pesos.
   const pesoPorId = new Map(antes.pesos.map((w) => [w.id, w]));
@@ -527,11 +725,24 @@ export const voltarNaTransacao = async (tx, contexto, { empresaId, operationKey,
   if (reativar.length) await tx.pesoRebanho.updateMany({ where: { cliente_id: clienteId, id: { in: reativar } }, data: { ativa: true } });
 
   // Pesos do período novo: vão para as posições antigas do grupo com cabeças no fim do dia.
+  // As cabeças de cada posição antiga são contadas POR GRUPO de onde vieram (a mesma posição antiga pode receber
+  // cabeças de dois grupos — ex.: junção entre identificadores no modelo novo, que volta ao identificador da entrada):
+  // o peso de um grupo num dia vai só para as posições antigas com cabeças DESSE grupo naquele dia.
   const partidasDepois = await lerPartidas(tx, clienteId, empresaId);
   const serieSaldo = montarSerie(partidasDepois, []);
+  /** @type {PartidaLida[]} posição "grupo × posição antiga" de cada partida (a chave é `${grupo}\0${antiga}`) */
+  const porGrupoEAntiga = [];
+  const lancarGrupo = (grupoId, antigaId, base, delta) => porGrupoEAntiga.push({ ...base, posicao_id: `${grupoId}\u0000${antigaId}`, delta });
+  for (const i of [...reapontadas, ...divididas]) {
+    const x = partidaPorId.get(i.registro_id);
+    if (x && i.posicao_antiga_id && posicoesGrupo.has(x.posicao_id)) lancarGrupo(x.posicao_id, i.posicao_antiga_id, x, x.delta);
+  }
+  for (const m of movidas) lancarGrupo(m.grupo_id, m.posicao_id, /** @type {PartidaLida} */ (partidaPorId.get(m.id)), m.delta);
+  for (const m of partesNovas) lancarGrupo(m.grupo_id, m.posicao_id, /** @type {PartidaLida} */ (/** @type {unknown} */ ({ id: m.id, evento_id: m.evento_id, dia: m.dia, ativa: m.ativa })), m.delta);
+  const serieDoGrupo = montarSerie(porGrupoEAntiga, []);
   const candidatosDe = (grupoId, dia) =>
     [...(vinculos.get(grupoId) ?? [])]
-      .map((id) => ({ id, saldo: serieSaldo.saldo(id, dia) }))
+      .map((id) => ({ id, saldo: serieDoGrupo.saldo(`${grupoId}\u0000${id}`, dia) }))
       .sort((a, b) => b.saldo - a.saldo || a.id.localeCompare(b.id));
   /** @type {Array<{id: string, posicao_id: string}>} */
   const pesosMovidos = [];
@@ -626,6 +837,7 @@ export const voltarNaTransacao = async (tx, contexto, { empresaId, operationKey,
     partidas_restauradas_ausentes: reapontadasAusentes,
     partes_apagadas: partesApagar.length,
     partidas_posteriores_movidas: movidas.length,
+    partidas_posteriores_divididas: partesNovas.length,
     posicoes_antigas_criadas: posicoesAntigasCriadas,
     pesos_apagados: criados.length,
     pesos_reativados: reativar.length,

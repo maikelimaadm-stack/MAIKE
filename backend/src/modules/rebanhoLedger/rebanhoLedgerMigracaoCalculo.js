@@ -12,7 +12,10 @@
  *  - eventos em ordem (data, registrado_em, id), com adiamento dentro do dia (sem progresso → divergência
  *    `MIGRACAO_ORDEM_DO_DIA`); saídas repartidas pelo proporcional; o destino herda as origens (transferência por
  *    `dados.itens`, mudança pela ponte, junção por `dados.principal/origens`; ambíguo → `MIGRACAO_PAREAMENTO`);
- *    positivas sem fonte → origem do marcador ou do nascimento;
+ *    positivas sem fonte → origem do marcador ou do nascimento. Fato do MODELO NOVO (`dados.modelo`) já desfeito por
+ *    uma volta: os ids de posição do JSON são de grupos, então o pareamento é pela ORIGEM que cada partida tinha
+ *    (gravada pela volta em `partida_posterior_movida`): a saída tira exatamente aquela origem da posição antiga e a
+ *    chegada recebe o que saiu da mesma origem (ver `reparteModeloNovo`);
  *  - cada partida antiga → 1..n partes com Σ = delta (mesmo evento, data e `ativa`). Partida INATIVA (fato
  *    cancelado) é repartida "como se" valesse naquele ponto da linha do tempo, sem mexer nos saldos;
  *  - pesos por grupo em TODO dia em que muda peso ou saldo de alguma posição antiga do grupo (`combinarPesos`),
@@ -30,7 +33,8 @@ import { compararOrigens, repartirProporcional } from './proporcional.js';
  * O instantâneo lido sob as travas: `posicoes` (PosicaoRebanho da empresa, ordem de id), `eventos` (EventoRebanho,
  * ativos e cancelados), `partidas` (PartidaRebanho, ativas e inativas), `pesos` (PesoRebanho, ativos e inativos),
  * `lotes` (Lote citadas: entradas das posições e das linhagens), `pontes` (MovimentacaoMapa dos eventos: partes das
- * mudanças de categoria, junções, nascimentos) e `tarefas` (LancamentoTarefa com `posicao_id`).
+ * mudanças de categoria, junções, nascimentos), `tarefas` (LancamentoTarefa com `posicao_id`) e `origensPosteriores`
+ * (itens `partida_posterior_movida` das voltas anteriores: a origem de cada partida feita no modelo novo).
  * @typedef {{
  *   empresaId: string,
  *   areas: Array<{id: string, nome: string}>,
@@ -40,7 +44,8 @@ import { compararOrigens, repartirProporcional } from './proporcional.js';
  *   pesos: any[],
  *   lotes: any[],
  *   pontes: any[],
- *   tarefas: Array<{id: string, posicao_id: string}>
+ *   tarefas: Array<{id: string, posicao_id: string}>,
+ *   origensPosteriores?: Array<{partida_id: string, origem_id: string}>
  * }} Instantaneo
  *
  * @typedef {{
@@ -240,7 +245,9 @@ export const seriesDePesoPorGrupo = ({ posicoes, partidas, pesos, eventos }) => 
  * @returns {Reconstrucao}
  */
 export const reconstruir = (instantaneo) => {
-  const { posicoes = [], eventos = [], partidas = [], pesos = [], lotes = [], pontes = [], tarefas = [] } = instantaneo ?? {};
+  const { posicoes = [], eventos = [], partidas = [], pesos = [], lotes = [], pontes = [], tarefas = [], origensPosteriores = [] } = instantaneo ?? {};
+  /** partida do modelo novo (desfeita por uma volta) → a origem que ela tinha */
+  const origemPosterior = new Map(origensPosteriores.map((r) => [r.partida_id, r.origem_id]));
   /** @type {Array<Record<string, unknown>>} */
   const diferencas = [];
   /** @type {Array<Record<string, unknown>>} */
@@ -422,11 +429,100 @@ export const reconstruir = (instantaneo) => {
   const partesPorPartida = new Map();
 
   /**
+   * A chave da composição que representa a origem `o` (id em `Lote`) numa posição: o próprio id; para uma origem
+   * NASCIMENTO criada por uma migração anterior, a chave provisória do mesmo evento (`nasc:<evento>:…`) que a
+   * posição tem (única). `null` = a posição não tem a origem.
+   */
+  const chaveNaComposicao = (m, o) => {
+    if ((m.get(o) ?? 0) > 0) return o;
+    const evNasc = lotePorId.get(o)?.nascimento_evento_id;
+    if (!evNasc) return null;
+    const candidatas = [...m.keys()].filter((k) => k.startsWith(`${PREFIXO_ORIGEM_NASCIMENTO}${evNasc}:`) && m.get(k) > 0);
+    return candidatas.length === 1 ? candidatas[0] : null;
+  };
+
+  /** O fato é do modelo novo e TODAS as suas partidas têm a origem gravada pela volta. */
+  const ehDoModeloNovo = (ev, conjunto) => ev.dados?.modelo === 'pasto_categoria' && conjunto.length > 0 && conjunto.every((x) => origemPosterior.has(x.id));
+
+  /**
+   * Reparte um fato do modelo novo pela origem de cada partida (independe dos ids de grupo do JSON): a saída tira da
+   * posição antiga exatamente a origem que tinha (o que faltar, pelo proporcional — aviso `MIGRACAO_ORIGEM_POSTERIOR`);
+   * a chegada recebe, na ordem de desempate, o que saiu da MESMA origem neste fato; sem fonte (entrada, nascimento),
+   * a origem do marcador ou do nascimento, como no caminho comum.
+   */
+  const reparteModeloNovo = (ev, conjunto, { ativo, forcar }) => {
+    const trabalho = new Map();
+    const compDe = (id) => {
+      if (!trabalho.has(id)) trabalho.set(id, ativo ? comp.get(id) : new Map(comp.get(id)));
+      return trabalho.get(id);
+    };
+    if (!forcar && ativo) {
+      const saidas = new Map();
+      for (const x of conjunto) if (x.delta < 0) saidas.set(x.posicao_id, (saidas.get(x.posicao_id) ?? 0) - x.delta);
+      for (const [id, q] of saidas) if (totalDe(comp.get(id)) < q) return false;
+    }
+    const ordenadas = [...conjunto].sort((a, b) => (a.delta < 0 ? 0 : 1) - (b.delta < 0 ? 0 : 1) || cmpTexto(a.id, b.id));
+    /** origem gravada → (chave da composição → cabeças que saíram) */
+    const saiuPorOrigem = new Map();
+    for (const x of ordenadas) {
+      const o = origemPosterior.get(x.id);
+      const m = compDe(x.posicao_id);
+      const q = Math.abs(x.delta);
+      const partes = new Map();
+      if (x.delta < 0) {
+        const k = chaveNaComposicao(m, o);
+        const exata = k ? Math.min(q, m.get(k)) : 0;
+        if (exata > 0) {
+          partes.set(k, exata);
+          somarEm(m, k, -exata);
+        }
+        if (q > exata) {
+          if (ativo) avisos.push({ tipo: 'MIGRACAO_ORIGEM_POSTERIOR', evento_id: ev.id, partida_id: x.id, posicao_id: x.posicao_id, origem_id: o, quantidade: q - exata });
+          let resto = tirar(m, q - exata, x.posicao_id, true);
+          if (!resto) {
+            diferencas.push({ tipo: 'MIGRACAO_SEM_ORIGEM', evento_id: ev.id, posicao_id: x.posicao_id, quantidade: q - exata });
+            resto = new Map([['?', q - exata]]);
+          }
+          if (ativo && totalDe(m) < q - exata) {
+            diferencas.push({ tipo: 'MIGRACAO_ORDEM_DO_DIA', evento_id: ev.id, evento_tipo: ev.tipo, data: diaDoBanco(ev.data_operacional), posicao_id: x.posicao_id, area_id: posPorId.get(x.posicao_id)?.area_id ?? null, disponivel: totalDe(m), pedido: q - exata });
+          }
+          for (const [c, v] of resto) {
+            partes.set(c, (partes.get(c) ?? 0) + v);
+            somarEm(m, c, -v);
+          }
+        }
+        if (!saiuPorOrigem.has(o)) saiuPorOrigem.set(o, new Map());
+        for (const [c, v] of partes) somarEm(saiuPorOrigem.get(o), c, v);
+      } else if (x.delta > 0) {
+        const pool = saiuPorOrigem.get(o);
+        let falta = q;
+        for (const c of pool ? ordenarOrigens([...pool.keys()]) : []) {
+          if (falta <= 0) break;
+          const v = Math.min(falta, pool.get(c));
+          if (v <= 0) continue;
+          partes.set(c, (partes.get(c) ?? 0) + v);
+          somarEm(pool, c, -v);
+          falta -= v;
+        }
+        if (falta > 0) {
+          if (!TIPOS_SEM_FONTE.has(ev.tipo) && ativo) avisos.push({ tipo: 'MIGRACAO_ENTRADA_SEM_FONTE', evento_id: ev.id, evento_tipo: ev.tipo, posicao_id: x.posicao_id, quantidade: falta });
+          const c = origemSemFonte(ev, x.posicao_id, falta) ?? '?';
+          partes.set(c, (partes.get(c) ?? 0) + falta);
+        }
+        for (const [c, v] of partes) somarEm(m, c, v);
+      }
+      partesPorPartida.set(x.id, ordenarOrigens([...partes.keys()]).map((c) => ({ origem_id: c, delta: x.delta < 0 ? -partes.get(c) : partes.get(c) })));
+    }
+    return true;
+  };
+
+  /**
    * Reparte o conjunto de partidas (ativas OU inativas) de um fato. Ativas mexem na composição; inativas são
    * calculadas sobre uma cópia. Devolve false quando falta saldo (e não é `forcar`).
    */
   const reparteConjunto = (ev, conjunto, { ativo, forcar }) => {
     if (!conjunto.length) return true;
+    if (ehDoModeloNovo(ev, conjunto)) return reparteModeloNovo(ev, conjunto, { ativo, forcar });
     const saidas = new Map();
     const entradas = new Map();
     for (const x of conjunto) {

@@ -96,6 +96,7 @@ CREATE TABLE "RebanhoMigracaoItem" (
     "posicao_antiga_id" VARCHAR(64),
     "delta_original" INTEGER,
     "ativa_original" BOOLEAN,
+    "origem_id" VARCHAR(64),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -162,9 +163,13 @@ ALTER TABLE "RebanhoMigracaoItem" ADD CONSTRAINT "RebanhoMigracaoItem_migracao_f
 -- Forma: o serviço valida antes; o banco é a última barreira.
 ALTER TABLE "RebanhoMigracaoModelo" ADD CONSTRAINT "RebanhoMigracaoModelo_desfeita_check" CHECK (("desfeita_em" IS NULL) = ("desfeita_por_usuario_id" IS NULL));
 
-ALTER TABLE "RebanhoMigracaoItem" ADD CONSTRAINT "RebanhoMigracaoItem_tipo_check" CHECK ("tipo" IN ('partida_reapontada', 'partida_dividida', 'peso_desativado', 'peso_criado', 'tarefa_reapontada', 'origem_nascimento_criada'));
+ALTER TABLE "RebanhoMigracaoItem" ADD CONSTRAINT "RebanhoMigracaoItem_tipo_check" CHECK ("tipo" IN ('partida_reapontada', 'partida_dividida', 'peso_desativado', 'peso_criado', 'tarefa_reapontada', 'origem_nascimento_criada', 'partida_posterior_movida'));
 
 ALTER TABLE "RebanhoMigracaoItem" ADD CONSTRAINT "RebanhoMigracaoItem_dividida_check" CHECK ("tipo" <> 'partida_dividida' OR "registro_original_id" IS NOT NULL);
+
+-- A partida feita no modelo novo e levada pela volta a uma posição antiga guarda o grupo de onde saiu, a posição antiga
+-- e a origem (a nova simulação pareia o fato do modelo novo por ela, sem depender dos ids de grupo do JSON).
+ALTER TABLE "RebanhoMigracaoItem" ADD CONSTRAINT "RebanhoMigracaoItem_posterior_check" CHECK ("tipo" <> 'partida_posterior_movida' OR ("registro_original_id" IS NOT NULL AND "posicao_antiga_id" IS NOT NULL AND "origem_id" IS NOT NULL));
 
 -- Supabase Data API: mesmo padrão das migrations anteriores — REVOKE de
 -- anon/authenticated, RLS ligado sem FORCE e política só para o papel do backend.

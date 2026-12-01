@@ -7,8 +7,9 @@
  *  2. simulação → `pode_ativar` e zero diferenças;
  *  3. ativação com a assinatura → 201; `GET /rebanho/posicoes` com grupos `pc` e `origens[]` que somam a quantidade;
  *     mesmos totais por dia; cabeças por origem conforme a regra proporcional (maiores restos);
- *  4. comandos do modelo NOVO pelas mesmas rotas (transferência proporcional, morte, pesagem, entrada num grupo que já
- *     existe, nascimento);
+ *  4. comandos do modelo NOVO pelas mesmas rotas (transferência proporcional — também do pasto A, que tem uma junção
+ *     antiga por trás, para o pasto B —, morte, pesagem, entrada num grupo que já existe, nascimento; num caso à parte,
+ *     mudança de categoria e junção no modelo novo);
  *  5. volta → 200; totais por dia iguais aos de logo antes da volta; partidas e pesos antigos de volta às posições
  *     antigas; nenhuma partida ativa com origem; `GET /rebanho/posicoes` no formato antigo;
  *  6. nova simulação e nova ativação → zero diferenças de novo;
@@ -218,8 +219,21 @@ const cabecasPorOrigem = (item) => Object.fromEntries(item.origens.map((o) => [o
 
 // ─── O teste ─────────────────────────────────────────────────────────────
 
+/** Saídas pela regra proporcional (a mesma do servidor), a partir de saldos {origem: cabeças} e datas de entrada. */
+const reparte = (saldos, q, datas) => Object.fromEntries(
+  repartirProporcional(Object.entries(saldos).filter(([, s]) => s > 0).map(([origem_id, saldo]) => ({ origem_id, saldo, data_entrada: datas[origem_id] ?? null })), q)
+    .filter((x) => x.quantidade > 0).map((x) => [x.origem_id, x.quantidade]),
+);
+/** Soma (ou subtrai, `sinal = -1`) cabeças por origem, sem zeros. */
+const somaOrigens = (a, b, sinal = 1) => {
+  const r = { ...a };
+  for (const [o, q] of Object.entries(b)) r[o] = (r[o] ?? 0) + sinal * q;
+  return Object.fromEntries(Object.entries(r).filter(([, q]) => q !== 0));
+};
+
 /**
- * O fluxo inteiro. `comTransferencia`: no passo 4, transferência proporcional D → E e morte em E (sem ela: morte em D).
+ * O fluxo inteiro. `comTransferencia`: no passo 4, transferência proporcional D → E e morte em E (sem ela: morte em D)
+ * e transferência A → B (a posição antiga de A tem a junção L2 → L1 por trás) com morte em B.
  * `reativar`: faz o passo 6 (nova simulação e ativação).
  */
 const fluxo = async ({ comTransferencia, reativar }) => {
@@ -293,7 +307,9 @@ const fluxo = async ({ comTransferencia, reativar }) => {
   assert.equal(bezerros.origens[0].tipo ?? 'NASCIMENTO', 'NASCIMENTO');
 
   // ── 4. Comandos do modelo NOVO, pelas mesmas rotas ─────────────────
-  // (No grupo D: as origens de A/B, que vieram de uma junção antiga, esbarram no defeito do 1º test.todo abaixo.)
+  const datas = { [L1.id]: '2026-10-01', [L2.id]: '2026-10-05', [L3.id]: '2026-10-06' };
+  let esperadoA = { [L1.id]: 23, [L2.id]: 15, [L3.id]: 8 };
+  let esperadoB = { [L1.id]: 4, [L2.id]: 3 };
   let restoD;
   if (comTransferencia) {
     // Transferência de 7 do grupo D (30/20) → 4,2 / 2,8 → 4 / 3 (o resto vai para a maior fração, L6).
@@ -308,6 +324,21 @@ const fluxo = async ({ comTransferencia, reativar }) => {
     itens = await exigirLeituraNova(c);
     assert.deepEqual(cabecasPorOrigem(itemDe(itens, E, BOI)), { [L5.id]: 3, [L6.id]: 2 });
     restoD = { [L5.id]: 26, [L6.id]: 17 };
+    // A/BOI (L1 e L2 juntadas no modelo antigo, mais L3 da mudança) → B: 6 cabeças pelo proporcional.
+    const paraB = reparte(esperadoA, 6, datas);
+    assert.equal(Object.values(paraB).reduce((t, q) => t + q, 0), 6);
+    await ok(transferir(c, [{ posicao_id: gA.id, quantidade: 6 }], B, '2026-12-01'));
+    esperadoA = somaOrigens(esperadoA, paraB, -1);
+    esperadoB = somaOrigens(esperadoB, paraB);
+    itens = await exigirLeituraNova(c);
+    assert.deepEqual(cabecasPorOrigem(itemDe(itens, A, BOI)), esperadoA);
+    assert.deepEqual(cabecasPorOrigem(itemDe(itens, B, BOI)), esperadoB);
+    // Morte de 3 em B (origens L1, L2 e L3).
+    const mortasB = reparte(esperadoB, 3, datas);
+    await ok(baixa(c, B, '2026-12-02', [{ categoria: BOI, quantidade: 3, causa_morte: 'Doença' }]));
+    esperadoB = somaOrigens(esperadoB, mortasB, -1);
+    itens = await exigirLeituraNova(c);
+    assert.deepEqual(cabecasPorOrigem(itemDe(itens, B, BOI)), esperadoB);
   } else {
     // Morte de 3 em D (30/20) → 1,8 / 1,2 → 1 / 1, o resto vai para L5 (maior fração) → 2 / 1.
     await ok(baixa(c, D, '2026-12-02', [{ categoria: BOI, quantidade: 3, causa_morte: 'Doença' }]));
@@ -359,8 +390,12 @@ const fluxo = async ({ comTransferencia, reativar }) => {
   const novasAntigas = r5.posicoes.filter((p) => !antigas.has(p.id) && !grupos.has(p.id));
   assert.deepEqual(
     novasAntigas.filter((p) => p.lote_entrada_id).map((p) => [p.area_id, p.lote_entrada_id, p.quantidade_cabecas]).sort(),
-    [[D.id, L7.id, 10], ...(comTransferencia ? [[E.id, L5.id, 3], [E.id, L6.id, 2]] : [])].sort(),
+    [[D.id, L7.id, 10], ...(comTransferencia ? [[E.id, L5.id, 3], [E.id, L6.id, 2], [B.id, L3.id, esperadoB[L3.id] ?? 0]] : [])].sort(),
   );
+  // As saídas de L2 (juntada em L1 no modelo antigo) saíram da posição do PRINCIPAL; a posição antiga de L2 segue zerada.
+  assert.equal((await posDe(c, L2, A)).quantidade_cabecas, 0);
+  assert.equal((await posDe(c, L1, A)).quantidade_cabecas, esperadoA[L1.id] + esperadoA[L2.id]);
+  assert.ok(r5.posicoes.every((p) => p.quantidade_cabecas >= 0));
   assert.ok(novasAntigas.some((p) => !p.lote_entrada_id && p.area_id === C.id && p.sexo === 'Fêmea' && p.quantidade_cabecas === 2), 'bezerras do nascimento novo');
   assert.equal((await posDe(c, L5, D)).quantidade_cabecas, restoD[L5.id]);
   assert.equal((await posDe(c, L6, D)).quantidade_cabecas, restoD[L6.id]);
@@ -388,8 +423,8 @@ const fluxo = async ({ comTransferencia, reativar }) => {
   await verificar(c, 'pasto_categoria');
   itens = await exigirLeituraNova(c);
   // As cabeças por origem voltam às do estado antes da volta (a reconstrução é a mesma regra).
-  assert.deepEqual(cabecasPorOrigem(itemDe(itens, A, BOI)), { [L1.id]: 23, [L2.id]: 15, [L3.id]: 8 });
-  assert.deepEqual(cabecasPorOrigem(itemDe(itens, B, BOI)), { [L1.id]: 4, [L2.id]: 3 });
+  assert.deepEqual(cabecasPorOrigem(itemDe(itens, A, BOI)), esperadoA);
+  assert.deepEqual(cabecasPorOrigem(itemDe(itens, B, BOI)), esperadoB);
   assert.deepEqual(cabecasPorOrigem(itemDe(itens, D, BOI)), { ...restoD, [L7.id]: 10 });
   if (comTransferencia) assert.deepEqual(cabecasPorOrigem(itemDe(itens, E, BOI)), { [L5.id]: 3, [L6.id]: 2 });
   const sit = await ok(req('GET', `/rebanho/modelo-novo/situacao?empresa_id=${c.empresa.id}`, c.tok), 200);
@@ -406,19 +441,16 @@ describe('ida e volta completa do modelo pasto × categoria — só HTTP, banco 
     await fluxo({ comTransferencia: false, reativar: true });
   });
 
-  test('idem com transferência proporcional e morte no modelo novo: ativação → comandos → volta (passos 1–5 e 7)', async () => {
-    await fluxo({ comTransferencia: true, reativar: false });
+  test('idem com transferências proporcionais (D → E e A → B, sobre a junção antiga) e mortes no modelo novo: o ciclo inteiro', async () => {
+    await fluxo({ comTransferencia: true, reativar: true });
   });
 
 
-  // DEFEITO encontrado (não corrigido aqui): a volta manda a partida posterior do modelo novo (grupo P, origem o) para a
-  // posição antiga `RebanhoPosicaoMigrada(P, marcador(o))`. Depois de uma JUNÇÃO antiga, as cabeças da origem juntada
-  // (L2) estão na posição do PRINCIPAL (marcador L1); a posição antiga com marcador L2 está zerada. Uma saída de L2 no
-  // modelo novo volta para essa posição zerada → saldo −n → a CHECK `PosicaoRebanho_quantidade_nao_negativa` estoura
-  // em `reprojetar` → 500 INTERNAL_ERROR (nem sequer 409 REBANHO_VOLTA_DIVERGENTE). O mesmo vale para o pasto que
-  // recebeu a posição juntada por transferência antiga (marcador L1 com linhagem L2): uma saída de L2 lá cria uma
-  // posição antiga (B, L2) negativa.
-  test.todo('volta depois de junção antiga + saída no modelo novo: a origem juntada volta para a posição do principal (hoje 500, saldo negativo)', async () => {
+  // Regressão: a volta mandava a partida posterior do modelo novo (grupo P, origem o) para a posição antiga
+  // `RebanhoPosicaoMigrada(P, marcador(o))`. Depois de uma JUNÇÃO antiga, as cabeças da origem juntada (L2) estão na
+  // posição do PRINCIPAL (marcador L1); a posição com marcador L2 está zerada → saldo −n → CHECK
+  // `PosicaoRebanho_quantidade_nao_negativa` → 500. Agora a saída vai para onde o saldo da origem está.
+  test('volta depois de junção antiga + saída no modelo novo: a origem juntada sai da posição do principal (antes: 500, saldo negativo)', async () => {
     const c = await cenario();
     const L1 = await entrada(c, { nome: 'L1', qtd: 10, area: c.A, data: '2026-10-01' });
     const L2 = await entrada(c, { nome: 'L2', qtd: 10, area: c.A, data: '2026-10-02' });
@@ -431,7 +463,7 @@ describe('ida e volta completa do modelo pasto × categoria — só HTTP, banco 
     await ok(transferir(c, [{ posicao_id: gA.id, quantidade: 4 }], c.B, '2026-12-01')); // 2 de L1 + 2 de L2
     const antes = await retrato(c);
     const r = await req('POST', '/rebanho/modelo-novo/volta', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, motivo: 'reprodução' });
-    assert.equal(r.statusCode, 200, r.body); // hoje: 500 INTERNAL_ERROR
+    assert.equal(r.statusCode, 200, r.body);
     const depois = await retrato(c);
     exigirMesmoRebanho(antes, depois, 'volta após junção');
     assert.ok(depois.posicoes.every((p) => p.quantidade_cabecas >= 0));
@@ -439,13 +471,10 @@ describe('ida e volta completa do modelo pasto × categoria — só HTTP, banco 
     await verificar(c, undefined);
   });
 
-  // DEFEITO encontrado (não corrigido aqui): depois da volta, a NOVA simulação acusa `MIGRACAO_PAREAMENTO` em toda
-  // TRANSFERÊNCIA feita no modelo novo. O evento guarda `dados.itens[].origem_posicao_id/destino_posicao_id` = ids dos
-  // GRUPOS (`["pc",…`), mas a volta pôs as partidas nas posições antigas; `paresDoFato`
-  // (`rebanhoLedgerMigracaoCalculo.js`) compara os ids do JSON com as posições das partidas e não traduz os ids de grupo
-  // (por `RebanhoPosicaoMigrada` / pelas próprias partidas) → `pode_ativar: false`: a fazenda não pode ser reativada.
-  // Por inspeção (não reproduzido aqui), o mesmo deve valer, pela ponte, para mudança de categoria e junção do modelo novo.
-  test.todo('nova simulação depois da volta com transferência feita no modelo novo: zero diferenças (hoje MIGRACAO_PAREAMENTO)', async () => {
+  // Regressão: depois da volta, a NOVA simulação acusava `MIGRACAO_PAREAMENTO` em toda TRANSFERÊNCIA do modelo novo (o
+  // JSON guarda ids de GRUPO; as partidas estão em posições antigas). Agora o fato do modelo novo é pareado pela origem
+  // de cada partida, gravada pela volta (`partida_posterior_movida`).
+  test('nova simulação depois da volta com transferência feita no modelo novo: zero diferenças (antes: MIGRACAO_PAREAMENTO)', async () => {
     const c = await cenario();
     await entrada(c, { nome: 'L1', qtd: 10, area: c.A, data: '2026-10-01' });
     await ok(req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' }));
@@ -454,7 +483,150 @@ describe('ida e volta completa do modelo pasto × categoria — só HTTP, banco 
     await ok(transferir(c, [{ posicao_id: gA.id, quantidade: 4 }], c.B, '2026-12-01'));
     await voltar(c);
     const sim = await simular(c);
-    assert.deepEqual(sim.diferencas, [], JSON.stringify(sim.diferencas)); // hoje: [{ tipo: 'MIGRACAO_PAREAMENTO', evento_tipo: 'TRANSFERENCIA', … }]
+    assert.deepEqual(sim.diferencas, [], JSON.stringify(sim.diferencas));
     assert.equal(sim.pode_ativar, true);
   });
+
+  // Junção ANTIGA (L2 → L1 em A) e, no modelo NOVO: transferência A → B, mudança de categoria (garrotes → bois em A) e
+  // junção entre identificadores (o grupo "P" de L4 entra no grupo sem identificador de A). Volta → nova simulação sem
+  // diferença → reativação → as cabeças por origem em cada pasto × categoria voltam às de antes da volta → segunda volta.
+  // LIMITE documentado (desenho, seção 3, item 7): o identificador posto/retirado no modelo novo volta ao da entrada,
+  // então a comparação por grupo aqui é por pasto × categoria (sem o identificador).
+  test('mudança de categoria e junção no modelo novo, sobre uma junção antiga: volta, nova simulação, reativação e segunda volta', async () => {
+    const c = await cenario();
+    const { A, B } = c;
+    const L1 = await entrada(c, { nome: 'L1', qtd: 10, area: A, data: '2026-10-01', peso: 300 });
+    const L2 = await entrada(c, { nome: 'L2', qtd: 10, area: A, data: '2026-10-02', peso: 340 });
+    const L3 = await entrada(c, { nome: 'L3', qtd: 12, area: A, data: '2026-10-03', categoria: GARROTE, peso: 250 });
+    const L4 = await ok(req('POST', '/lotes', c.tok, {
+      empresa_id: c.empresa.id, nome: 'L4', quantidade_cabecas: 6, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: A.id, area_atual_id: A.id,
+      data_entrada: '2026-10-04', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 380, identificador_sigla: 'P',
+    }));
+    await ok(req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' }));
+    await ok(juntar(c, A, '2026-11-02', await posDe(c, L1, A), [await posDe(c, L2, A)]));
+    const sim = await simular(c);
+    assert.deepEqual(sim.diferencas, [], JSON.stringify(sim.diferencas));
+    const at = await ativar(c, sim.assinatura);
+    let itens = await exigirLeituraNova(c);
+    const datas = { [L1.id]: '2026-10-01', [L2.id]: '2026-10-02', [L3.id]: '2026-10-03', [L4.id]: '2026-10-04' };
+    const gA = itens.find((p) => p.area_atual_id === A.id && p.categoria === BOI && !p.identificador_sigla);
+    const gP = itens.find((p) => p.area_atual_id === A.id && p.categoria === BOI && p.identificador_sigla === 'P');
+    assert.deepEqual(cabecasPorOrigem(gA), { [L1.id]: 10, [L2.id]: 10 });
+    assert.deepEqual(cabecasPorOrigem(gP), { [L4.id]: 6 });
+
+    // Modelo novo: transferência A → B (sobre a junção antiga), mudança de categoria e junção entre identificadores.
+    const paraB = reparte({ [L1.id]: 10, [L2.id]: 10 }, 5, datas);
+    await ok(transferir(c, [{ posicao_id: gA.id, quantidade: 5 }], B, '2026-12-01'));
+    await ok(rebanho(c, A, '2026-12-02', 'Mudança de Categoria', [{ categoria_atual: GARROTE, categoria_nova: BOI, quantidade: 4 }]));
+    await ok(req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, {
+      operation_id: opId(), empresa_id: c.empresa.id, area_id: A.id, lote_principal_id: gA.id, lote_origem_ids: [gP.id], data_movimentacao: '2026-12-03',
+    }));
+    // Morte em A depois de tudo (sai de L1/L2 da junção antiga, de L3 da mudança e de L4 da junção nova).
+    await ok(baixa(c, A, '2026-12-04', [{ categoria: BOI, quantidade: 3, causa_morte: 'Doença' }]));
+    itens = await exigirLeituraNova(c);
+    const esperadoB = paraB;
+    assert.deepEqual(cabecasPorOrigem(itemDe(itens, B, BOI)), esperadoB);
+    assert.equal(cabecasPorOrigem(itemDe(itens, A, GARROTE))[L3.id], 8);
+    const esperadoA = cabecasPorOrigem(itens.find((p) => p.area_atual_id === A.id && p.categoria === BOI && !p.identificador_sigla));
+    assert.equal(esperadoA[L3.id] + esperadoA[L4.id] + esperadoA[L1.id] + esperadoA[L2.id], 20 - 5 + 4 + 6 - 3);
+    const r4 = await retrato(c);
+    exigirOrigensSemNegativo(r4);
+    await verificar(c, 'pasto_categoria');
+
+    // Volta.
+    const vo = await voltar(c);
+    assert.deepEqual(vo.conferencia.diferencas, []);
+    const r5 = await retrato(c);
+    for (const d of diasDe(r4, r5)) assert.deepEqual(totaisNoDia(r5, d), totaisNoDia(r4, d), `volta: totais do dia ${d}`);
+    assert.ok(r5.posicoes.every((p) => p.quantidade_cabecas >= 0));
+    assert.equal((await posDe(c, L2, A)).quantidade_cabecas, 0, 'a posição antiga da origem juntada segue zerada');
+    await verificar(c, undefined);
+
+    // Nova simulação (sem diferença), reativação e as mesmas cabeças por origem em cada pasto × categoria.
+    const sim2 = await simular(c);
+    assert.deepEqual(sim2.diferencas, [], JSON.stringify(sim2.diferencas));
+    assert.equal(sim2.pode_ativar, true);
+    const at2 = await ativar(c, sim2.assinatura);
+    assert.notEqual(at2.migracao_id, at.migracao_id);
+    const r6 = await retrato(c);
+    for (const d of diasDe(r4, r6)) assert.deepEqual(totaisNoDia(r6, d), totaisNoDia(r4, d), `reativação: totais do dia ${d}`);
+    exigirOrigensSemNegativo(r6);
+    await verificar(c, 'pasto_categoria');
+    itens = await exigirLeituraNova(c);
+    const porPastoCategoria = (lista, area, categoria) => lista.filter((p) => p.area_atual_id === area.id && p.categoria === categoria)
+      .reduce((m, p) => somaOrigens(m, cabecasPorOrigem(p)), {});
+    assert.deepEqual(porPastoCategoria(itens, A, BOI), esperadoA);
+    assert.deepEqual(porPastoCategoria(itens, B, BOI), esperadoB);
+    assert.deepEqual(porPastoCategoria(itens, A, GARROTE), { [L3.id]: 8 });
+
+    // Segunda volta: o rastreio da primeira (partes divididas, itens posteriores) não atrapalha.
+    const vo2 = await voltar(c);
+    assert.deepEqual(vo2.conferencia.diferencas, []);
+    const r7 = await retrato(c);
+    for (const d of diasDe(r4, r7)) assert.deepEqual(totaisNoDia(r7, d), totaisNoDia(r4, d), `segunda volta: totais do dia ${d}`);
+    await verificar(c, undefined);
+    assert.equal((await simular(c)).pode_ativar, true);
+  });
+
+  // A origem com saldo em DUAS posições antigas do mesmo grupo (4 de L2 vão para C, as 6 restantes se juntam a L1 em
+  // A, e as 4 voltam de C para a posição antiga de L2 em A): a saída do modelo novo que não cabe na de maior saldo se
+  // DIVIDE entre as duas; a nova simulação segue sem diferença, a reativação devolve as mesmas cabeças por origem e
+  // uma segunda volta desfaz tudo de novo.
+  test('saída do modelo novo dividida entre duas posições antigas da mesma origem', async () => {
+    const c = await cenario();
+    const { A, B } = c;
+    const L1 = await entrada(c, { nome: 'L1', qtd: 10, area: A, data: '2026-10-01' });
+    const L2 = await entrada(c, { nome: 'L2', qtd: 10, area: A, data: '2026-10-02' });
+    await ok(req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' }));
+    await ok(transferir(c, [{ posicao_id: (await posDe(c, L2, A)).id, quantidade: 4 }], c.C, '2026-11-01'));
+    await ok(juntar(c, A, '2026-11-02', await posDe(c, L1, A), [await posDe(c, L2, A)]));
+    await ok(transferir(c, [{ posicao_id: (await posDe(c, L2, c.C)).id, quantidade: 4 }], A, '2026-11-03'));
+    assert.equal((await posDe(c, L2, A)).quantidade_cabecas, 4);
+    await ativar(c, (await simular(c)).assinatura);
+    const gA = itemDe((await posicoes(c)).itens, A, BOI);
+    assert.deepEqual(cabecasPorOrigem(gA), { [L1.id]: 10, [L2.id]: 10 });
+    await ok(transferir(c, [{ posicao_id: gA.id, quantidade: 20 }], B, '2026-12-01'));
+    const r4 = await retrato(c);
+    const vo = await voltar(c);
+    assert.equal(vo.resumo.partidas_posteriores_divididas, 1, 'a saída de L2 (10) se divide: 6 da posição de L1 + 4 da de L2');
+    const r5 = await retrato(c);
+    for (const d of diasDe(r4, r5)) assert.deepEqual(totaisNoDia(r5, d), totaisNoDia(r4, d), `volta: totais do dia ${d}`);
+    assert.ok(r5.posicoes.every((p) => p.quantidade_cabecas >= 0));
+    assert.equal((await posDe(c, L1, A)).quantidade_cabecas, 0);
+    assert.equal((await posDe(c, L2, A)).quantidade_cabecas, 0);
+    const itensPost = await prisma().rebanhoMigracaoItem.findMany({ where: { cliente_id: c.cliente.id, tipo: 'partida_posterior_movida' } });
+    assert.equal(itensPost.length, 5, '2 saídas (uma dividida em 2) + 2 chegadas');
+    assert.ok(itensPost.every((i) => i.origem_id && i.registro_original_id && i.posicao_antiga_id));
+    await verificar(c, undefined);
+    const sim2 = await simular(c);
+    assert.deepEqual(sim2.diferencas, [], JSON.stringify(sim2.diferencas));
+    await ativar(c, sim2.assinatura);
+    assert.deepEqual(cabecasPorOrigem(itemDe((await posicoes(c)).itens, B, BOI)), { [L1.id]: 10, [L2.id]: 10 });
+    const vo2 = await voltar(c);
+    assert.deepEqual(vo2.conferencia.diferencas, []);
+    const r7 = await retrato(c);
+    for (const d of diasDe(r4, r7)) assert.deepEqual(totaisNoDia(r7, d), totaisNoDia(r4, d), `segunda volta: totais do dia ${d}`);
+    await verificar(c, undefined);
+  });
+
+  // Origem sem saldo no grupo (rastreio adulterado de propósito): a volta recusa com 409 REBANHO_VOLTA_DIVERGENTE e não
+  // grava nada — nunca 500 nem saldo negativo.
+  test('volta sem saldo da origem para uma saída do modelo novo → 409 REBANHO_VOLTA_DIVERGENTE, nada gravado', async () => {
+    const c = await cenario();
+    await entrada(c, { nome: 'L1', qtd: 10, area: c.A, data: '2026-10-01' });
+    const L9 = await entrada(c, { nome: 'L9', qtd: 3, area: c.C, data: '2026-10-02' });
+    await ok(req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' }));
+    await ativar(c, (await simular(c)).assinatura);
+    const gA = itemDe((await posicoes(c)).itens, c.A, BOI);
+    const tr = await ok(transferir(c, [{ posicao_id: gA.id, quantidade: 4 }], c.B, '2026-12-01'));
+    // Adultera a origem da saída: L9 nunca esteve no grupo de A.
+    await prisma().partidaRebanho.updateMany({ where: { cliente_id: c.cliente.id, evento_id: tr.evento.id, delta: { lt: 0 } }, data: { origem_id: L9.id } });
+    const antes = await retrato(c);
+    const r = await req('POST', '/rebanho/modelo-novo/volta', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, motivo: 'saldo adulterado' });
+    assert.equal(r.statusCode, 409, r.body);
+    assert.equal(r.json().code, 'REBANHO_VOLTA_DIVERGENTE');
+    assert.equal(r.json().details.diferencas[0].tipo, 'saldo_da_origem_insuficiente');
+    assert.deepEqual(await retrato(c), antes, 'nada foi gravado');
+  });
 });
+
