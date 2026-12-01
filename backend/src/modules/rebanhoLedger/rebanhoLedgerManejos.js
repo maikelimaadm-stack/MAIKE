@@ -1,8 +1,8 @@
 /**
  * Manejos do mapa no ledger por posição — R2E-PR174-R1 (D-PROD-107).
  *
- * Numa empresa ATIVADA, os comandos atômicos existentes (R2A manejo-lote,
- * R2B manejo-rebanho, R2C junção, R2D baixa) delegam para cá DENTRO da própria
+ * Numa empresa ATIVADA, os comandos atômicos existentes (R2B manejo-rebanho,
+ * R2C junção, R2D baixa) delegam para cá DENTRO da própria
  * transação e reserva idempotente deles. Nada aqui escreve em `Lote`: todo
  * efeito é evento + partidas (quantidade) + observações de peso, com a linha do
  * tempo revalidada (fim de dia ≥ 0) e a projeção recalculada.
@@ -47,7 +47,6 @@ import {
   registrarPesosDerivados,
   verificarDependenciasTemporais,
 } from './rebanhoLedgerNucleo.js';
-import { executarTransferencia } from './rebanhoLedgerService.js';
 import { ehPastoCategoria } from './rebanhoLedgerGrupo.js';
 import { baixaPastoCategoria, juncaoPastoCategoria, rebanhoPastoCategoria } from './rebanhoLedgerPastoCategoria.js';
 
@@ -184,28 +183,6 @@ export const baixaNoLedger = async (tx, contexto, e, deps) => {
       ...(e.observacoes ? { observacoes: e.observacoes } : {}),
     },
   });
-};
-
-/**
- * R2A `manejo-lote` numa empresa ativada: o `lote_id` é uma posição.
- * Transferência → núcleo da transferência; Morte/Abate → baixa de uma posição.
- */
-export const manejoLoteNoLedger = async (tx, contexto, e, deps) => {
-  const auth = exigirAuthContext(contexto?.auth);
-  const p = await tx.posicaoRebanho.findFirst({ where: { cliente_id: auth.clienteId, empresa_id: e.empresaId, id: e.loteId } });
-  if (!p) throw new AppError('POSICAO_REBANHO_NOT_FOUND', 'posição não encontrada nesta empresa', { details: { posicao_id: e.loteId } });
-  if (e.tipo === 'Transferência de Área') {
-    return executarTransferencia(tx, contexto, {
-      operationKey: e.operationKey, empresaId: e.empresaId, areaDestinoId: e.areaDestinoId, data: e.dataMovimentacao, dia: diaDe(e.dataMovimentacao),
-      itens: [{ posicao_id: p.id, quantidade: e.quantidade }], observacoes: e.observacoes,
-    });
-  }
-  if (!p.categoria) throw recusa('MANEJO_ESTADO_INVALIDO', 'posição sem categoria');
-  if (e.categoriaAnimal && normal(e.categoriaAnimal) !== normal(p.categoria)) throw recusa('MANEJO_ESTADO_INVALIDO', 'categoria informada não confere com a categoria da posição', { categoria_posicao: p.categoria });
-  return baixaNoLedger(tx, contexto, {
-    operationKey: e.operationKey, tipo: e.tipo, empresaId: e.empresaId, areaId: p.area_id, dataMovimentacao: e.dataMovimentacao,
-    observacoes: e.observacoes, linhas: [{ categoria: p.categoria, quantidade: e.quantidade }], selecionados: [p.id],
-  }, deps);
 };
 
 // ─── B2–B4: Nascimento, Pesagem, Mudança de Categoria (R2B) ────────────────

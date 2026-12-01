@@ -63,9 +63,9 @@ const cenario = async () => {
 let dia = 10;
 const transferir = async (c) => {
   dia += 1;
-  const r = await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, {
-    operation_id: opId(), empresa_id: c.empresa.id, tipo: 'Transferência de Área', lote_id: c.posA.id, quantidade_animais: 1,
-    area_destino_id: c.B.id, data_movimentacao: `2026-10-${String(dia).padStart(2, '0')}`,
+  const r = await ok(req('POST', '/rebanho/comandos/transferencia', c.tok, {
+    operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: `2026-10-${String(dia).padStart(2, '0')}`,
+    itens: [{ posicao_id: c.posA.id, quantidade: 1 }],
   }));
   return r.movimentacao;
 };

@@ -199,6 +199,9 @@ describe('etapa 3A — GET /rebanho/posicoes no modelo pasto × categoria', () =
     assert.equal(g2.sistema_produtivo, 'Pasto', 'L1 tem 6 de 10');
     assert.deepEqual(g2.origens.map((o) => [o.origem_id, o.cabecas]), [[c.L2.id, 4], [c.L1.id, 6]], 'ordem de desempate (entrada mais antiga primeiro), não por cabeças');
     assert.equal(g2.identificador_sigla, null);
+    // Etapa 4: cada item leva a marca do modelo (o app perde a do topo) e `identificador_desde` (ou null).
+    assert.ok(r.itens.every((i) => i.modelo === 'pasto_categoria'), 'modelo em cada item');
+    assert.equal(g2.identificador_desde, null);
   });
 
   test('LN2: nome acompanha o nome ATUAL da área; incluir_vazias traz o grupo vazio (sem origens, sem data de entrada), nunca a posição antiga', async () => {

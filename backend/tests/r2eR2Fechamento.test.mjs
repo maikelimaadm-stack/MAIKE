@@ -114,11 +114,9 @@ const legado = async () => {
   const c = await cenario();
   return c;
 };
-const manejoLote = (c, body) => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, body);
-const corpoTransfLegada = (c, lote, quantidade, destino) => ({
-  operation_id: opId(), tipo: 'Transferência de Área', empresa_id: c.empresa.id, lote_id: lote.id, quantidade_animais: quantidade,
-  data_movimentacao: '2026-10-28', area_destino_id: destino.id, categoria_animal: BOI,
-});
+const baixaDoMapa = (c, body) => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, body);
+/** Recibo idempotente da chave (o da transferência legada só existe no banco: a rota dela saiu). */
+const recibo = (c, operationKey) => prisma().operacaoIdempotente.findFirst({ where: { cliente_id: c.cliente.id, operation_key: operationKey } });
 /**
  * PR174-R4: o manejo não fabrica mais lote derivado. Transferência legada com
  * derivado = DADO LEGADO pré-existente (fixture compartilhada); devolve o corpo
@@ -130,8 +128,6 @@ const transfComDerivadoLegado = async (c, lote, quantidade, destino) => {
   });
   return { body: r.corpo, t: r, derivadoId: r.derivadoId };
 };
-/** Destino genuíno (ENTRADA compatível já cadastrada) para a transferência parcial legada unificar. */
-const destinoEntrada = (c, lote, destino, qtd = 1) => entrada(c, { nome: lote.nome, qtd, area: destino });
 const corpoMorteLegada = (c, quantidade) => ({
   operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria: BOI, quantidade, causa_morte: 'Doença' }],
 });
@@ -157,28 +153,28 @@ describe('R2 A — reset de teste não deixa replay órfão nem vínculo inváli
     const c2 = { ...c, empresa: outra, setor: setor2, A: a2, B: b2 };
     const l2 = await entrada(c2, { nome: 'OUTRA', qtd: 50 });
     const { body: oBody } = await transfComDerivadoLegado(c2, l2, 10, b2);
+    const oRecibo = await recibo(c2, oBody.operation_id);
     const viz = await legado();
     const lv = await entrada(viz, { nome: 'VIZ', qtd: 30 });
     const { body: vBody } = await transfComDerivadoLegado(viz, lv, 5, viz.B);
+    const vRecibo = await recibo(viz, vBody.operation_id);
 
     await resetar(c);
     assert.equal(await prisma().movimentacaoMapa.count({ where: { id: { in: [t.movimentacao.id, m.movimentacao.id] } } }), 0, 'movimentos apagados pelo reset');
 
-    for (const body of [tBody, mBody]) {
-      const url = body.tipo === 'Morte' && body.linhas ? '/movimentacoes-mapa/comandos/baixa-rebanho' : '/movimentacoes-mapa/comandos/manejo-lote';
-      const antes = await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } });
-      const r = await req('POST', url, c.tok, body);
-      assert.equal(r.statusCode, 409, `replay órfão: ${r.body}`);
-      assert.equal(r.json().code, 'IDEMPOTENCY_EFEITO_DESFEITO', r.body);
-      assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } }), antes, 'nada gravado');
-    }
-    // Controles intactos: replay normal.
-    const ro = await manejoLote(c2, oBody);
-    assert.equal(ro.statusCode, 201, ro.body);
-    assert.equal(ro.json().replay, true);
-    const rv = await manejoLote(viz, vBody);
-    assert.equal(rv.statusCode, 201, rv.body);
-    assert.equal(rv.json().replay, true);
+    // A transferência legada: o recibo fica marcado como desfeito (qualquer replay da chave → 409 IDEMPOTENCY_EFEITO_DESFEITO).
+    assert.equal((await recibo(c, tBody.operation_id)).status, 'desfeito');
+    // A baixa: replay real pelo comando.
+    const antes = await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } });
+    const r = await baixaDoMapa(c, mBody);
+    assert.equal(r.statusCode, 409, `replay órfão: ${r.body}`);
+    assert.equal(r.json().code, 'IDEMPOTENCY_EFEITO_DESFEITO', r.body);
+    assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } }), antes, 'nada gravado');
+    // Controles intactos: recibos confirmados, iguais aos de antes do reset (o replay segue valendo).
+    assert.deepEqual(await recibo(c2, oBody.operation_id), oRecibo);
+    assert.deepEqual(await recibo(viz, vBody.operation_id), vRecibo);
+    assert.equal(oRecibo.status, 'committed');
+    assert.equal(vRecibo.status, 'committed');
   });
 
   test('A2: documento (suplementação/sanidade/anexo; tarefas pela mesma varredura) que cita lote derivado ou movimento apagado → reset RECUSA e nada muda', async () => {
@@ -235,15 +231,14 @@ describe('R2 A — reset de teste não deixa replay órfão nem vínculo inváli
       const c = await legado();
       const l = await entrada(c, { nome: 'COMPRA', qtd: 500 });
       await transfComDerivadoLegado(c, l, 50, c.B);
-      const destino = await destinoEntrada(c, l, c.B, 10);
-      const body = { ...corpoTransfLegada(c, l, 30, c.B), lote_destino_id: destino.id };
-      const [rr, rc] = await Promise.allSettled([resetar(c), manejoLote(c, body)]);
+      const body = corpoMorteLegada(c, 30);
+      const [rr, rc] = await Promise.allSettled([resetar(c), baixaDoMapa(c, body)]);
       assert.equal(rr.status, 'fulfilled', String(rr.reason?.message ?? ''));
       assert.equal(rc.value.statusCode, 409, rc.value.body);
       assert.equal(rc.value.json().code, 'REBANHO_CUTOVER_PENDENTE', rc.value.body);
       assert.equal(await prisma().operacaoIdempotente.count({ where: { cliente_id: c.cliente.id, operation_key: body.operation_id } }), 0, `rodada ${rodada}: recusa não reserva a chave`);
       assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } }), 0, 'reset apagou o legado; o comando não gravou nada');
-      const replay = await manejoLote(c, body);
+      const replay = await baixaDoMapa(c, body);
       assert.equal(replay.statusCode, 409, replay.body);
       assert.equal(replay.json().code, 'REBANHO_CUTOVER_PENDENTE');
     }

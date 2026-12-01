@@ -778,9 +778,12 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   REBANHO_MIGRACAO_DIVERGENTE: { http: 409, meaning: 'a conferência da migração achou diferença entre o modelo antigo e o novo (details.diferencas); nada foi gravado' },
   REBANHO_VOLTA_DIVERGENTE: { http: 409, meaning: 'a conferência da volta achou diferença entre o modelo novo e o antigo (details.diferencas); nada foi gravado' },
   REBANHO_SALDO_ORIGEM_NEGATIVO: { http: 409, meaning: 'o fato deixaria o saldo de uma origem negativo em alguma data (os rateios já feitos não mudam); nada foi gravado' },
+  // Reservado e sem uso: o usuário nunca escolhe a origem (decisão de 2026-12-01; a origem é rastreio proporcional).
   REBANHO_ORIGEM_SEM_SALDO: { http: 409, meaning: 'a origem escolhida não tem cabeças nesta posição na data do fato; nada foi gravado' },
   REBANHO_POSICAO_MIGRADA: { http: 409, meaning: 'a posição é do modelo antigo e foi migrada para o grupo pasto × categoria (details.posicao_nova_id); recarregue; nada foi gravado' },
   REBANHO_IDENTIFICADOR_POR_COMANDO: { http: 409, meaning: 'no modelo pasto × categoria o identificador do grupo só muda pelo comando do identificador; nada foi gravado' },
+  // Etapa 4 — o comando do identificador.
+  REBANHO_IDENTIFICADOR_IGUAL: { http: 409, meaning: 'as cabeças já estão com este identificador (mesmo identificador normalizado); nada foi gravado' },
   // R2D-P1 (D-PROD-105) — baixa multi-lote (Morte/Abate).
   BAIXA_SALDO_INSUFICIENTE: {
     http: 409,

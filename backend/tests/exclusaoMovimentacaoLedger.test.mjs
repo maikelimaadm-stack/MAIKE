@@ -91,9 +91,16 @@ const ok = async (r, status = 201) => {
   assert.equal(x.statusCode, status, x.body);
   return x.json();
 };
-const manejoLote = (c, corpo) => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, ...corpo });
-const transferencia = (c, posicao, qtd, destino, data = '2026-10-10') =>
-  manejoLote(c, { tipo: 'Transferência de Área', lote_id: posicao.id, quantidade_animais: qtd, area_destino_id: destino.id, data_movimentacao: data });
+const corpoTransferencia = (c, posicao, qtd, destino, data = '2026-10-10') =>
+  ({ operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: destino.id, data_movimentacao: data, itens: [{ posicao_id: posicao.id, quantidade: qtd }] });
+const transferir = (c, corpo) => req('POST', '/rebanho/comandos/transferencia', c.tok, corpo);
+const transferencia = (c, posicao, qtd, destino, data) => transferir(c, corpoTransferencia(c, posicao, qtd, destino, data));
+// Morte de UMA posição: baixa com a posição selecionada (categoria da própria posição).
+const morteDaPosicao = (c, posicao, qtd, data, operation_id = opId()) =>
+  req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, {
+    operation_id, tipo: 'Morte', empresa_id: c.empresa.id, area_id: posicao.area_id, data_movimentacao: data,
+    lotes_selecionados: [posicao.id], linhas: [{ categoria: posicao.categoria, quantidade: qtd, causa_morte: 'Doença' }],
+  });
 const rebanho = (c, tipo, linhas, extra = {}) =>
   req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-20', linhas, ...extra });
 const baixa = (c, tipo, linhas) =>
@@ -217,7 +224,7 @@ describe('EX-B — fato posterior DEPENDENTE bloqueia sem gravar nada', () => {
   test('morte posterior na posição criada → 409 CANCELAMENTO_SALDO_HISTORICO_NEGATIVO; elegibilidade igual; 0 escrita', async () => {
     const c = await cenario();
     const t = (await ok(transferencia(c, c.posA, 3, c.B))).movimentacao;
-    await ok(manejoLote(c, { tipo: 'Morte', lote_id: (await posDe(c, c.lote, c.B)).id, quantidade_animais: 2, data_movimentacao: '2026-10-12' }));
+    await ok(morteDaPosicao(c, await posDe(c, c.lote, c.B), 2, '2026-10-12'));
     const e = await elegibilidade(c, t.id);
     assert.deepEqual([e.elegivel, e.codigo], [false, 'CANCELAMENTO_SALDO_HISTORICO_NEGATIVO'], JSON.stringify(e));
     assert.equal(e.detalhes.data, '2026-10-12');
@@ -370,15 +377,15 @@ describe('EX-E — falha injetada → ROLLBACK total', () => {
 describe('EX-F — idempotência: replay do comando original não ressuscita', () => {
   test('reenvio exato da transferência original (fila antiga/timeout) → 409 IDEMPOTENCY_EFEITO_EXCLUIDO; nada recriado', async () => {
     const c = await cenario();
-    const corpo = { operation_id: opId(), tipo: 'Transferência de Área', empresa_id: c.empresa.id, lote_id: c.posA.id, quantidade_animais: 3, area_destino_id: c.B.id, data_movimentacao: '2026-10-10' };
-    const t = (await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, corpo))).movimentacao;
+    const corpo = corpoTransferencia(c, c.posA, 3, c.B);
+    const t = (await ok(transferir(c, corpo))).movimentacao;
     await ok(excluir(c, t.id), 200);
     const op = await prisma().operacaoIdempotente.findFirst({ where: { cliente_id: c.cliente.id, operation_key: corpo.operation_id } });
     assert.equal(op.status, 'excluido', 'marcador estável de operação eliminada (recibo não apagado)');
-    await exigirNadaMuda(c, () => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, corpo), 409, 'IDEMPOTENCY_EFEITO_EXCLUIDO');
+    await exigirNadaMuda(c, () => transferir(c, corpo), 409, 'IDEMPOTENCY_EFEITO_EXCLUIDO');
     assert.deepEqual([await saldo(c, c.lote, c.A), await saldo(c, c.lote, c.B)], [10, 0]);
     // Nova operação (chave nova) é aceita normalmente.
-    await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { ...corpo, operation_id: opId() }));
+    await ok(transferir(c, { ...corpo, operation_id: opId() }));
     assert.equal(await saldo(c, c.lote, c.B), 3);
   });
 });
@@ -457,7 +464,7 @@ describe('EX-T — cada manejo: excluir devolve a projeção exata de antes; Lot
   const casos = {
     Morte: (c) => baixa(c, 'Morte', [{ categoria: BOI, quantidade: 5, causa_morte: 'Doença' }]),
     Abate: (c) => baixa(c, 'Abate', [{ categoria: BOI, quantidade: 4, destino: 'Consumo Próprio' }]),
-    'Morte (manejo-lote)': (c) => manejoLote(c, { tipo: 'Morte', lote_id: c.p1.id, quantidade_animais: 2, data_movimentacao: '2026-10-20' }),
+    'Morte de uma posição selecionada': (c) => morteDaPosicao(c, c.p1, 2, '2026-10-20'),
     Nascimento: (c) => rebanho(c, 'Nascimento', [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 3, peso_medio_kg: 35 }]),
     Pesagem: (c) => rebanho(c, 'Pesagem', [{ lote_id: c.p1.id, peso_medio_kg: 455 }]),
     'Mudança de Categoria': (c) => rebanho(c, 'Mudança de Categoria', [{ categoria_atual: GARROTE, categoria_nova: BOI, quantidade: 5 }]),
@@ -487,8 +494,7 @@ describe('EX-T — cada manejo: excluir devolve a projeção exata de antes; Lot
 // ═══ PR178-R2 — recibo idempotente EXATO (mesma chave, tipos diferentes) ═══
 
 describe('EX-R2 — recibo de origem exato por (cliente, chave, tipo)', () => {
-  const morteCom = (c, operation_id) =>
-    req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { operation_id, tipo: 'Morte', empresa_id: c.empresa.id, lote_id: c.posA.id, quantidade_animais: 1, data_movimentacao: '2026-10-05' });
+  const morteCom = (c, operation_id) => morteDaPosicao(c, c.posA, 1, '2026-10-05', operation_id);
   const recibos = async (c, chave) => (await prisma().operacaoIdempotente.findMany({ where: { cliente_id: c.cliente.id, operation_key: chave }, orderBy: { createdAt: 'asc' } })).map((o) => [o.tipo_operacao, o.status]);
 
   test('constantes: os tipos de origem do ledger são exatamente os dos comandos', async () => {
@@ -507,16 +513,16 @@ describe('EX-R2 — recibo de origem exato por (cliente, chave, tipo)', () => {
     const m = (await ok(morteCom(c, opId()))).movimentacao;
     const corpoCancel = { operation_id: K, motivo: 'chave homônima' };
     await ok(req('POST', `/movimentacoes-mapa/${m.id}/cancelamento`, c.tok, corpoCancel), 200);
-    // 2º: a transferência com a MESMA chave K (recibo manejo_mapa_lote).
-    const corpoT = { operation_id: K, tipo: 'Transferência de Área', empresa_id: c.empresa.id, lote_id: c.posA.id, quantidade_animais: 3, area_destino_id: c.B.id, data_movimentacao: '2026-10-10' };
-    const t = (await ok(req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, corpoT))).movimentacao;
-    assert.deepEqual(await recibos(c, K), [['cancelamento_movimentacao_mapa', 'committed'], ['manejo_mapa_lote', 'committed']]);
+    // 2º: a transferência com a MESMA chave K (recibo rebanho_ledger_transferencia).
+    const corpoT = { ...corpoTransferencia(c, c.posA, 3, c.B), operation_id: K };
+    const t = (await ok(transferir(c, corpoT))).movimentacao;
+    assert.deepEqual(await recibos(c, K), [['cancelamento_movimentacao_mapa', 'committed'], ['rebanho_ledger_transferencia', 'committed']]);
 
     await ok(excluir(c, t.id), 200);
-    assert.deepEqual(await recibos(c, K), [['cancelamento_movimentacao_mapa', 'committed'], ['manejo_mapa_lote', 'excluido']], 'só o recibo de origem muda');
+    assert.deepEqual(await recibos(c, K), [['cancelamento_movimentacao_mapa', 'committed'], ['rebanho_ledger_transferencia', 'excluido']], 'só o recibo de origem muda');
     const replayCancel = await ok(req('POST', `/movimentacoes-mapa/${m.id}/cancelamento`, c.tok, corpoCancel), 200);
     assert.equal(replayCancel.replay, true, 'o homônimo de outro tipo continua com replay');
-    await exigirNadaMuda(c, () => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, corpoT), 409, 'IDEMPOTENCY_EFEITO_EXCLUIDO');
+    await exigirNadaMuda(c, () => transferir(c, corpoT), 409, 'IDEMPOTENCY_EFEITO_EXCLUIDO');
     assert.deepEqual([await saldo(c, c.lote, c.A), await saldo(c, c.lote, c.B)], [10, 0]);
     await verificar(c);
   });
@@ -525,7 +531,7 @@ describe('EX-R2 — recibo de origem exato por (cliente, chave, tipo)', () => {
     const c = await cenario();
     const t = (await ok(transferencia(c, c.posA, 3, c.B))).movimentacao;
     const ev = await prisma().eventoRebanho.findUnique({ where: { id: await eventoDe(t.id) } });
-    const original = await prisma().operacaoIdempotente.findFirst({ where: { cliente_id: c.cliente.id, operation_key: ev.operation_id, tipo_operacao: 'manejo_mapa_lote' } });
+    const original = await prisma().operacaoIdempotente.findFirst({ where: { cliente_id: c.cliente.id, operation_key: ev.operation_id, tipo_operacao: 'rebanho_ledger_transferencia' } });
     // Ambígua: um segundo recibo committed, de outro tipo de origem, citando o mesmo fato.
     const forjado = await prisma().operacaoIdempotente.create({ data: { cliente_id: c.cliente.id, operation_key: ev.operation_id, tipo_operacao: 'manejo_mapa_rebanho', fingerprint: 'x', status: 'committed', http_status: 201, response_json: original.response_json } });
     await exigirNadaMuda(c, () => excluir(c, t.id), 409, 'CANCELAMENTO_EFEITO_NAO_COMPROVADO');
@@ -544,7 +550,7 @@ describe('EX-R2 — recibo de origem exato por (cliente, chave, tipo)', () => {
     const antes = await foto(c);
     for (let i = 0; i < 3; i += 1) assert.equal((await elegibilidade(c, t.id)).elegivel, true);
     assert.deepEqual(await foto(c), antes);
-    await ok(manejoLote(c, { tipo: 'Morte', lote_id: (await posDe(c, c.lote, c.B)).id, quantidade_animais: 1, data_movimentacao: '2026-10-12' }));
+    await ok(morteDaPosicao(c, await posDe(c, c.lote, c.B), 1, '2026-10-12'));
     const antes2 = await foto(c);
     for (let i = 0; i < 3; i += 1) assert.equal((await elegibilidade(c, t.id)).elegivel, false);
     assert.deepEqual(await foto(c), antes2);

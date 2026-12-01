@@ -77,10 +77,17 @@ const posDe = (c, lote, area) => prisma().posicaoRebanho.findFirst({ where: { cl
 const posQuery = (c, where) => prisma().posicaoRebanho.findFirst({ where: { cliente_id: c.cliente.id, ...where } });
 
 // ── comandos reais do backend ───────────────────────────────────────────────
-const manejoLote = (c, corpo) => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, ...corpo });
-const transferir = (c, pos, q, destino, dia) => manejoLote(c, { tipo: 'Transferência de Área', lote_id: pos.id, quantidade_animais: q, area_destino_id: destino.id, data_movimentacao: `2026-10-${dia}` });
-const morteLote = (c, pos, q, dia) => manejoLote(c, { tipo: 'Morte', lote_id: pos.id, quantidade_animais: q, data_movimentacao: `2026-10-${dia}` });
-const abateLote = (c, pos, q, dia) => manejoLote(c, { tipo: 'Abate', lote_id: pos.id, quantidade_animais: q, data_movimentacao: `2026-10-${dia}` });
+// Fato de UMA posição: transferência pelo comando do rebanho; morte/abate pela
+// baixa com a posição selecionada (a categoria é a da própria posição).
+const transferir = (c, pos, q, destino, dia) =>
+  req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: destino.id, data_movimentacao: `2026-10-${dia}`, itens: [{ posicao_id: pos.id, quantidade: q }] });
+const baixaDaPosicao = (c, tipo, pos, q, dia, extra) =>
+  req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, {
+    operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: pos.area_id, data_movimentacao: `2026-10-${dia}`,
+    lotes_selecionados: [pos.id], linhas: [{ categoria: pos.categoria, quantidade: q, ...extra }],
+  });
+const morteLote = (c, pos, q, dia) => baixaDaPosicao(c, 'Morte', pos, q, dia, { causa_morte: 'Doença' });
+const abateLote = (c, pos, q, dia) => baixaDaPosicao(c, 'Abate', pos, q, dia, {});
 const rebanho = (c, tipo, area, dia, linhas) =>
   req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: area.id, data_movimentacao: `2026-10-${dia}`, linhas });
 const baixa = (c, tipo, area, dia, linhas) =>
@@ -277,7 +284,7 @@ describe('CERT-3 — entradas A+B → junção → abate', () => {
     assert.deepEqual(await projecao(c), inicial.posicoes, 'linhagem, pesos e cabeças de volta');
   });
 
-  test('abate e morte pelo comando de BAIXA (multi-categoria) e pelo manejo de lote — mesma reversão', async () => {
+  test('abate e morte pelo comando de BAIXA (multi-categoria) — mesma reversão', async () => {
     const c = await base();
     await entrada(c, { nome: 'B1', qtd: 30 });
     await entrada(c, { nome: 'V1', qtd: 10, categoria: VACA, sexo: 'Fêmea', peso: 450 });

@@ -55,9 +55,14 @@ const criarLote = async (c, { nome = 'NELORE', qtd = 500, area, categoria = 'BOI
   return r.json();
 };
 const lote = (id) => prisma().lote.findUnique({ where: { id } });
-const manejo = (c, corpo) =>
-  req('POST', '/movimentacoes-mapa/comandos/manejo-lote', c.tokAdm, {
-    operation_id: opId(), empresa_id: c.empresa.id, data_movimentacao: '2026-10-30T12:00:00.000Z', ...corpo,
+const DATA_MANEJO = '2026-10-30T12:00:00.000Z';
+const morte = (c, area, data = DATA_MANEJO) =>
+  req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tokAdm, {
+    operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: area.id, data_movimentacao: data, linhas: [{ categoria: 'BOI', quantidade: 5, causa_morte: 'Doença' }],
+  });
+const transferir = (c, p, areaDestino) =>
+  req('POST', '/rebanho/comandos/transferencia', c.tokAdm, {
+    operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: areaDestino.id, data_movimentacao: DATA_MANEJO, itens: [{ posicao_id: p.id, quantidade: 5 }],
   });
 /** PR174-R5: manejo só no ledger — ativa a empresa (pelas entradas) e devolve a posição da entrada. */
 const posicaoNoLedger = async (c, l) => {
@@ -70,33 +75,11 @@ const posicaoNoLedger = async (c, l) => {
   return itens.find((x) => x.lote_entrada_id === l.id);
 };
 describe('R2A-R2 P0-C — o comando não confia no formulário', () => {
-  test('categoria_animal divergente da categoria real da posição → recusada (ledger); nada muda', async () => {
-    const c = await cenario();
-    const l = await criarLote(c, { area: c.A, categoria: 'BOI' });
-    const p = await posicaoNoLedger(c, l);
-    const r = await manejo(c, { tipo: 'Morte', lote_id: p.id, quantidade_animais: 5, categoria_animal: 'VACA' });
-    assert.equal(r.statusCode, 409, r.body);
-    assert.equal(r.json().code, 'MANEJO_ESTADO_INVALIDO');
-    assert.equal((await posicaoNoLedger(c, l)).quantidade_cabecas, 500);
-    assert.equal((await lote(l.id)).quantidade_cabecas, 500);
-    assert.equal(await prisma().movimentacaoMapa.count(), 0);
-  });
-
-  test('categoria_animal ausente: o movimento grava a categoria AUTORITATIVA da posição (ledger)', async () => {
-    const c = await cenario();
-    const l = await criarLote(c, { area: c.A, categoria: 'BOI' });
-    const p = await posicaoNoLedger(c, l);
-    const r = await manejo(c, { tipo: 'Morte', lote_id: p.id, quantidade_animais: 5 });
-    assert.equal(r.statusCode, 201, r.body);
-    assert.equal(r.json().movimentacao.categoria_animal, 'BOI');
-    assert.equal((await lote(l.id)).quantidade_cabecas, 500, 'Lote não recebe o manejo');
-  });
-
   for (const data of ['ontem', '2026-13-45', '2026-02-30T12:00:00.000Z', '']) {
     test(`data_movimentacao inválida (${JSON.stringify(data)}) → 400 e nada é criado`, async () => {
       const c = await cenario();
       const l = await criarLote(c, { area: c.A });
-      const r = await manejo(c, { tipo: 'Morte', lote_id: l.id, quantidade_animais: 5, data_movimentacao: data });
+      const r = await morte(c, c.A, data);
       assert.equal(r.statusCode, 400, r.body);
       assert.equal((await lote(l.id)).quantidade_cabecas, 500);
       assert.equal(await prisma().movimentacaoMapa.count(), 0);
@@ -111,7 +94,7 @@ describe('R2A-R2 P0-C — o comando não confia no formulário', () => {
       data: { cliente_id: c.cliente.id, empresa_id: c.outraEmpresa.id, setor_id: setorAlheio.id, setor_nome: 'S', numero_area: '9', nome: 'ALHEIA', tamanho_hectares: 1 },
     });
     const p = await posicaoNoLedger(c, l);
-    const r = await manejo(c, { tipo: 'Transferência de Área', lote_id: p.id, quantidade_animais: 5, area_destino_id: alheia.id });
+    const r = await transferir(c, p, alheia);
     assert.equal(r.statusCode, 404, r.body);
     assert.equal((await posicaoNoLedger(c, l)).quantidade_cabecas, 500);
     assert.equal(await prisma().movimentacaoMapa.count(), 0);

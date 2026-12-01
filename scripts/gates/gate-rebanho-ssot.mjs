@@ -84,7 +84,6 @@ for (const rel of arquivosJs('backend/src').filter((r) => !r.startsWith(LEDGER_D
 
 const MAPA_DIR = 'backend/src/modules/movimentacoesMapa';
 const COMANDOS = [
-  `${MAPA_DIR}/manejoMapaComandoService.js`,
   `${MAPA_DIR}/manejoRebanhoComandoService.js`,
   `${MAPA_DIR}/manejoJuncaoComandoService.js`,
   `${MAPA_DIR}/manejoBaixaComandoService.js`,

@@ -9,6 +9,7 @@ import { porMapa } from '../../shared/auth/autorizacaoTela.js';
 import { editarInformacaoPosicao } from './rebanhoLedgerInformacao.js';
 import { ativarModeloNovo, simularModeloNovo, situacaoModeloNovo } from './rebanhoLedgerModeloNovo.js';
 import { MOTIVO_VOLTA_MAX, voltarModeloNovo } from './rebanhoLedgerVolta.js';
+import { executarComandoIdentificador } from './rebanhoLedgerIdentificador.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64 };
 const OPERATION_ID = { type: 'string', minLength: 8, maxLength: 160, pattern: '^[A-Za-z0-9_.:-]+$' };
@@ -91,6 +92,30 @@ const MODELO_NOVO_VOLTA_SCHEMA = {
     properties: { operation_id: OPERATION_ID, empresa_id: ID, motivo: { type: 'string', minLength: 1, maxLength: MOTIVO_VOLTA_MAX, pattern: '\\S' } },
   },
 };
+/**
+ * Etapa 4: o comando do identificador (modelo pasto × categoria). `identificador: null` (ou sem sigla e sem nome) =
+ * tirar o identificador. A origem nunca vem do cliente: é repartida pela regra proporcional no servidor.
+ */
+const IDENTIFICADOR_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['operation_id', 'empresa_id', 'posicao_id', 'quantidade', 'data_movimentacao', 'identificador'],
+    additionalProperties: false,
+    properties: {
+      operation_id: OPERATION_ID,
+      empresa_id: ID,
+      posicao_id: ID,
+      quantidade: { type: 'integer', minimum: 1, maximum: 1000000 },
+      data_movimentacao: { type: 'string', minLength: 10, maxLength: 40 },
+      identificador: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        properties: { nome: TEXTO_OPCIONAL(255), sigla: TEXTO_OPCIONAL(32), cor: TEXTO_OPCIONAL(32) },
+      },
+      observacoes: { type: 'string', maxLength: 4000 },
+    },
+  },
+};
 const EMPRESA_QUERY = (extra = {}, required = []) => ({
   querystring: { type: 'object', required: ['empresa_id', ...required], additionalProperties: false, properties: { empresa_id: ID, ...extra } },
 });
@@ -137,6 +162,11 @@ export const registrarRebanhoLedgerRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{ id: string }} */ (request.params);
     return editarInformacaoPosicao(request.contexto, id, /** @type {any} */ (request.body));
+  });
+  app.post('/rebanho/comandos/identificador', { onRequest: [app.autenticar], preHandler: [porMapa('renomear_lotes')], schema: IDENTIFICADOR_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const { status, body } = await executarComandoIdentificador(request.contexto, /** @type {any} */ (request.body));
+    return reply.status(status).send(body);
   });
   app.post('/rebanho/comandos/transferencia', { onRequest: [app.autenticar], preHandler: [porMapa('mover_lotes')], schema: TRANSFERENCIA_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);

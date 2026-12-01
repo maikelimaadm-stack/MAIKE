@@ -98,8 +98,6 @@ const negado = async (c, acao) => {
 const BOI = 'Boi 25 a 36 meses';
 /** Um comando de cada ação do Mapa Geral (corpos válidos no schema). */
 const COMANDOS_DO_MAPA = {
-  'manejo-lote transferência': (c, tok) => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', tok, { operation_id: opId(), empresa_id: c.empresa.id, tipo: 'Transferência de Área', lote_id: c.posicao.id, quantidade_animais: 2, area_destino_id: c.B.id, data_movimentacao: '2026-11-01' }),
-  'manejo-lote morte': (c, tok) => req('POST', '/movimentacoes-mapa/comandos/manejo-lote', tok, { operation_id: opId(), empresa_id: c.empresa.id, tipo: 'Morte', lote_id: c.posicao.id, quantidade_animais: 1, data_movimentacao: '2026-11-01' }),
   morte: (c, tok) => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-01', linhas: [{ categoria: BOI, quantidade: 1, causa_morte: 'Doença' }] }),
   abate: (c, tok) => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', tok, { operation_id: opId(), tipo: 'Abate', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-01', linhas: [{ categoria: BOI, quantidade: 1, destino: 'Consumo Próprio' }] }),
   nascimento: (c, tok) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', tok, { operation_id: opId(), tipo: 'Nascimento', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-01', linhas: [{ sexo: 'Macho', categoria_mae: 'Vaca', quantidade: 2, peso_medio_kg: 35 }] }),
@@ -148,8 +146,7 @@ describe('configuração real do proprietário: só ver o Mapa Geral', () => {
     assert.equal(r.statusCode, 201, r.body);
     await negado(c, () => COMANDOS_DO_MAPA.abate(c, c.tokOp));
     await negado(c, () => COMANDOS_DO_MAPA.pesagem(c, c.tokOp));
-    await negado(c, () => COMANDOS_DO_MAPA['manejo-lote morte'](c, c.tokOp));
-    assert.notEqual((await COMANDOS_DO_MAPA['manejo-lote transferência'](c, c.tokOp)).statusCode, 403);
+    await negado(c, () => COMANDOS_DO_MAPA.morte(c, c.tokOp));
   });
 
   test('"Renomear lote" no mapa: PATCH só do nome passa; qualquer outro campo do cadastro → 403', async () => {
