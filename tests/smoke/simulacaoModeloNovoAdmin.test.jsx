@@ -11,6 +11,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const api = vi.hoisted(() => ({
   simularModeloNovoRebanhoServidor: vi.fn(),
   situacaoModeloNovoRebanhoServidor: vi.fn(async () => ({ modelo: null })),
+  ativarModeloNovoRebanhoServidor: vi.fn(),
+}));
+const cacheMapa = vi.hoisted(() => ({ refreshMapaCacheEntry: vi.fn(async () => []) }));
+vi.mock("@/services/mapaCacheService", () => cacheMapa);
+vi.mock("@/services/empresaService", () => ({
+  listEmpresas: async () => [{ id: "emp-1", nome: "FAZENDA KAIMAN I" }, { id: "emp-2", nome: "Outra" }],
 }));
 const sessao = vi.hoisted(() => ({ admin: true }));
 
@@ -69,6 +75,7 @@ beforeEach(() => {
   api.simularModeloNovoRebanhoServidor.mockReset();
   api.situacaoModeloNovoRebanhoServidor.mockReset();
   api.situacaoModeloNovoRebanhoServidor.mockResolvedValue({ modelo: null });
+  api.ativarModeloNovoRebanhoServidor.mockReset();
 });
 afterEach(cleanup);
 
@@ -155,6 +162,62 @@ describe("SimulacaoModeloNovo", () => {
     montar(<SimulacaoModeloNovo />);
     expect(await screen.findByText("Esta fazenda já está no modelo novo.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Simular modelo novo" })).toBeNull();
+  });
+});
+
+describe("Ativação (D-PROD-406)", () => {
+  const simularPronto = async () => {
+    api.simularModeloNovoRebanhoServidor.mockResolvedValue(SIM);
+    montar(<SimulacaoModeloNovo />);
+    fireEvent.click(await screen.findByRole("button", { name: "Simular modelo novo" }));
+    await screen.findByTestId("simulacao-resultado");
+  };
+
+  it("trava desligada: sem botão de ativar", async () => {
+    api.situacaoModeloNovoRebanhoServidor.mockResolvedValue({ modelo: null, ativacao_ligada: false });
+    await simularPronto();
+    expect(screen.getByText(/A ativação está desligada no servidor/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ativar modelo novo" })).toBeNull();
+  });
+
+  it("com diferenças: sem botão de ativar, mesmo com a trava ligada", async () => {
+    api.situacaoModeloNovoRebanhoServidor.mockResolvedValue({ modelo: null, ativacao_ligada: true });
+    api.simularModeloNovoRebanhoServidor.mockResolvedValue({ ...SIM, pode_ativar: false, diferencas: [{ tipo: "MIGRACAO_ORIGEM_NEGATIVA" }] });
+    montar(<SimulacaoModeloNovo />);
+    fireEvent.click(await screen.findByRole("button", { name: "Simular modelo novo" }));
+    await screen.findByText(/Não pode ativar/);
+    expect(screen.queryByTestId("ativacao-modelo-novo")).toBeNull();
+  });
+
+  it("só ativa depois de digitar o nome da fazenda; manda a assinatura da simulação", async () => {
+    api.situacaoModeloNovoRebanhoServidor.mockResolvedValue({ modelo: null, ativacao_ligada: true });
+    api.ativarModeloNovoRebanhoServidor.mockResolvedValue({ modelo: "pasto_categoria" });
+    await simularPronto();
+    const botao = await screen.findByRole("button", { name: "Ativar modelo novo" });
+    await screen.findByText("FAZENDA KAIMAN I");
+    expect(botao.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByLabelText("Nome da fazenda para confirmar"), { target: { value: "fazenda kaiman" } });
+    expect(botao.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByLabelText("Nome da fazenda para confirmar"), { target: { value: " fazenda kaiman i " } });
+    expect(botao.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(botao);
+    expect(await screen.findByText(/Fazenda ativada no modelo novo/)).toBeTruthy();
+    const corpo = api.ativarModeloNovoRebanhoServidor.mock.calls[0][0];
+    expect([corpo.empresa_id, corpo.assinatura_simulacao]).toEqual(["emp-1", "abc123"]);
+    expect(corpo.operation_id).toMatch(/^ativacao-modelo-novo-/);
+    // o mapa busca os grupos novos na hora, sem esperar o intervalo do cache do aparelho
+    expect(cacheMapa.refreshMapaCacheEntry).toHaveBeenCalledWith("lotes", "emp-1", { force: true });
+  });
+
+  it("rebanho mudou depois da simulação: avisa para simular de novo e limpa o resultado", async () => {
+    api.situacaoModeloNovoRebanhoServidor.mockResolvedValue({ modelo: null, ativacao_ligada: true });
+    api.ativarModeloNovoRebanhoServidor.mockRejectedValue(Object.assign(new Error("x"), { cause: { code: "REBANHO_MODELO_NOVO_SIMULACAO_DESATUALIZADA" } }));
+    await simularPronto();
+    await screen.findByText("FAZENDA KAIMAN I");
+    fireEvent.change(screen.getByLabelText("Nome da fazenda para confirmar"), { target: { value: "FAZENDA KAIMAN I" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ativar modelo novo" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Simule de novo");
+    expect(screen.queryByTestId("simulacao-resultado")).toBeNull();
   });
 });
 

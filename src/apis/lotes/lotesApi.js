@@ -30,6 +30,7 @@ import {
   executarIdentificadorRebanho,
   simularModeloNovoRebanho,
   situacaoModeloNovoRebanho,
+  ativarModeloNovoRebanho,
 } from '@/apis/movimentacoes-mapa';
 import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import { listMovimentacoesPecuariaNativas } from '@/apis/movimentacoes-pecuaria';
@@ -202,6 +203,13 @@ export const simularModeloNovoRebanhoServidor = async (empresaId) => {
   const contexto = ctx('simularModeloNovoRebanho');
   assertArgument(isId(empresaId), 'empresaId', contexto);
   return runProviderCall(() => simularModeloNovoRebanho({ empresa_id: empresaId }), { ...contexto, details: { empresa_id: empresaId } });
+};
+
+/** D-PROD-406: ativação do modelo novo (administrador). Só online; grava só com a assinatura da simulação e zero diferenças. */
+export const ativarModeloNovoRebanhoServidor = async (corpo) => {
+  const contexto = ctx('ativarModeloNovoRebanho');
+  assertArgument(isObjeto(corpo) && isId(corpo.operation_id) && isId(corpo.empresa_id) && isId(corpo.assinatura_simulacao), 'corpo', contexto);
+  return runProviderCall(() => ativarModeloNovoRebanho(corpo), { ...contexto, details: { empresa_id: corpo.empresa_id } });
 };
 
 /** D-PROD-404: em que modelo a fazenda está (administrador). */

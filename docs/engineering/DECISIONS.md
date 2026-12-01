@@ -11724,7 +11724,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 **Data:** 2026-12-01 · **Origem:** o proprietário, depois da etapa 4: "botão na tela apenas para admin de simulação" · **Migration:** nenhuma · **Relatório:** [`REBANHO-SIMULACAO-ADMIN-REPORT.md`](./REBANHO-SIMULACAO-ADMIN-REPORT.md)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-404. O marcador passa a D-PROD-405.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-404. O marcador passa a D-PROD-406.
 
 - **Antes:** a simulação da 3A (`POST /rebanho/modelo-novo/simulacao`, D-PROD-400) só podia ser chamada direto na API.
 - **Decisão:** um cartão "Simulação do modelo novo do rebanho" em **Configurações Gerais**, que só o administrador vê (a tela já é só de administrador, e o servidor também recusa quem não é: `exigirAdminTenant`, 403). Ele simula a fazenda selecionada e mostra:
@@ -11743,7 +11743,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 **Data:** 2026-12-01 · **Origem:** o proprietário: "Os cadastros dos pontos não consigo fazer em lote igual estava a configuração. No mapa eu faço cadastro, porém no cadastro mesmo lá no menu tem bug, e não consigo cadastrar em lote nem no mapa nem no campo cadastro normal, precisa ajustar isso também." E depois: "Você tem que percorrer tudo, ver lógicas etc, corrigir bugs e manter padrão para ambos a lógica, entendeu? Analise. E outra: a minha tela para desktop está como se fosse para mobile." · **Migration:** nenhuma · **APK:** não precisa (o editor e o lote são do site; o app recebe na próxima atualização do site)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-405**: a `main` levou a D-PROD-403 (PR #490, rebanho etapa 4) e a PR #492 reserva a D-PROD-404. O marcador passa a D-PROD-406. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-405**: a `main` levou a D-PROD-403 (PR #490, rebanho etapa 4) e a PR #492 reserva a D-PROD-404. O marcador passa a D-PROD-406; a `main` deu depois a D-PROD-406 ao "Ativar modelo novo" (PR #494) e o marcador passa a D-PROD-407. Conferir de novo antes do merge (regra A5).
 
 - **Antes:** o lote de pontos só existia no Cadastro do Mapa (Pontos → Mais opções → Cadastrar em lote), num modal com um mapa do Google do site próprio (`ModalCadastroLotePontos`, um terceiro caminho de mapa: o Mapa Geral usa o mapa nativo no app e o MapLibre ou o Google no site). Sem a chave do Google ou no app ele ficava em "Carregando mapa..." para sempre. O editor do Mapa Geral (D-PROD-385/402) cria um ponto por vez e não tinha lote.
 - **Uma regra só (`src/domain/mapa/cadastroPontosEmLote.js`, puro):** `dadosDoPonto` (o que se grava, só os campos do tipo), `conferirPonto` (os campos obrigatórios de cada tipo, com as frases do formulário), `areaQueContem` (o pasto do lugar), `depositoPerto` (o depósito a até 20 m), `novoItemDoLote` (o ponto marcado herda o tipo e os dados do anterior, como o lote sempre fez; nome e sigla começam vazios), `aplicarTipoATodos` + `proximoNumero` (um tipo para todos, com nomes e siglas em sequência a partir do próximo número livre entre os pontos que já existem: "BEBEDOURO 8", "BEBEDOURO 9"...; sigla até 10 letras), `conferirLote` (o que falta em cada ponto; com uma pendência nada é gravado) e `montarGravacao` (os corpos do ponto, do bebedouro e do cocho/depósito, pelos `payloadsPontoMapa` de sempre; o ícone pelo id escolhido antes da categoria; o depósito leva o local no mesmo POST).
@@ -11756,4 +11756,25 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Testes:** `tests/smoke/pontosEmLoteD405.test.jsx` (L1 a L6). Ajustados de propósito: os que conferiam que o modal ainda usava o Google (agora conferem que ele saiu; o carregador segue em `mapaGoogleWeb.js`), os `vi.mock` do modal, e o MC-07 da D-PROD-361 (a raiz do desenho passou a `mk-desenho-cadastro`).
 - **Relatório:** [`MAIKE-PONTOS-EM-LOTE-D405-REPORT.md`](./MAIKE-PONTOS-EM-LOTE-D405-REPORT.md)
 
-<!-- Próxima decisão: D-PROD-406 -->
+## D-PROD-406 — Rebanho por pasto × categoria: botão "Ativar modelo novo" para o administrador
+
+**Data:** 2026-12-01 · **Origem:** o proprietário, depois de simular a FAZENDA KAIMAN I: "pode fazer o botão de ativar" e "GO escrito para ativar a FAZENDA KAIMAN I" · **Migration:** nenhuma · **Relatório:** [`REBANHO-ATIVACAO-ADMIN-REPORT.md`](./REBANHO-ATIVACAO-ADMIN-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-406 (a D-PROD-405 está reservada pela PR #493). O marcador passa a D-PROD-407.
+
+- **Por quê:** a ativação (`POST /rebanho/modelo-novo/ativacao`, D-PROD-400) exige um administrador logado. Só o proprietário tem esse login; o agente não tem.
+- **Decisão:** no cartão da simulação (D-PROD-404) aparece o bloco **"Ativar modelo novo"** quando ao mesmo tempo:
+  1. a simulação deu "Tudo confere" (`pode_ativar`);
+  2. a trava do servidor está ligada (`ativacao_ligada` da situação);
+  3. a fazenda ainda não está no modelo novo.
+
+  O botão só libera quando o nome da fazenda é digitado (sem diferença de maiúsculas nem de espaços nas pontas). Ele manda a `assinatura` da simulação que está na tela e um `operation_id` novo.
+- **O servidor continua decidindo tudo:** a assinatura tem de ser a mesma, sem nenhuma diferença, com a trava ligada e o usuário administrador. Quando recusa, a tela mostra o motivo em português e limpa a simulação, para obrigar uma simulação nova:
+  - o rebanho mudou;
+  - há diferença;
+  - a trava está desligada;
+  - a fazenda já está no modelo novo.
+- **A trava continua sendo o portão:** ela é ligada só na hora, depois do GO escrito, e desligada logo depois da ativação conferida (runbook 3A, parte 2).
+- **Onde:** `src/components/configuracoes/SimulacaoModeloNovo.jsx`, `src/services/modeloNovoRebanhoService.js` (`ativarModeloNovo`, `mensagemDaAtivacao`), as camadas de API (`ativarModeloNovoRebanhoServidor`).
+
+<!-- Próxima decisão: D-PROD-407 -->

@@ -112,6 +112,10 @@ export const executarIdentificadorRebanhoNativo = (corpo) =>
 export const simularModeloNovoRebanhoNativo = (corpo) =>
   nativeRequest('/rebanho/modelo-novo/simulacao', { method: 'POST', body: corpo, autenticado: true }, ctx('simularModeloNovoRebanho'));
 
+/** D-PROD-406: ativação do modelo novo (só administrador, só com a trava do servidor ligada). */
+export const ativarModeloNovoRebanhoNativo = (corpo) =>
+  nativeRequest('/rebanho/modelo-novo/ativacao', { method: 'POST', body: corpo, autenticado: true }, ctx('ativarModeloNovoRebanho'));
+
 /** D-PROD-404: em que modelo a fazenda está (só administrador). */
 export const situacaoModeloNovoRebanhoNativo = (empresaId) =>
   nativeRequest(`/rebanho/modelo-novo/situacao?empresa_id=${encodeURIComponent(empresaId)}`, { autenticado: true }, ctx('situacaoModeloNovoRebanho'));
