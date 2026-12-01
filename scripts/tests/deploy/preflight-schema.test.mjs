@@ -113,6 +113,17 @@ const COLUNAS_OK = [
   { table_name: 'Lote', column_name: 'valor_outras_despesas' },
   { table_name: 'Lote', column_name: 'divisor_arroba' },
   { table_name: 'Lote', column_name: 'operacao_financeira_id' },
+  // D-PROD-400: a origem da partida, o modelo da fazenda, a data do identificador, o evento do nascimento e as 3 tabelas
+  // da migração do modelo do rebanho.
+  { table_name: 'PartidaRebanho', column_name: 'origem_id' },
+  { table_name: 'RebanhoLedgerAtivacao', column_name: 'modelo' },
+  { table_name: 'RebanhoLedgerAtivacao', column_name: 'modelo_ativado_em' },
+  { table_name: 'RebanhoLedgerAtivacao', column_name: 'modelo_ativado_por_usuario_id' },
+  { table_name: 'PosicaoRebanho', column_name: 'identificador_desde' },
+  { table_name: 'Lote', column_name: 'nascimento_evento_id' },
+  { table_name: 'RebanhoMigracaoModelo', column_name: 'assinatura' },
+  { table_name: 'RebanhoPosicaoMigrada', column_name: 'origem_antiga' },
+  { table_name: 'RebanhoMigracaoItem', column_name: 'registro_id' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

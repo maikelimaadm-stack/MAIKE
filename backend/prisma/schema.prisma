@@ -113,6 +113,10 @@ model Cliente {
   rebanhoAtivacoes       RebanhoLedgerAtivacao[]
   posicoesRebanho        PosicaoRebanho[]
   entradasAnimaisLinhas  EntradaAnimaisLinha[]
+  // Rebanho por pasto × categoria, etapa 3A: as migrações do modelo novo por fazenda.
+  rebanhoMigracoesModelo RebanhoMigracaoModelo[]
+  rebanhoPosicoesMigradas RebanhoPosicaoMigrada[]
+  rebanhoMigracaoItens   RebanhoMigracaoItem[]
   centrosCusto           CentroCusto[]
   centrosResultado       CentroResultado[]
   centrosCustoResultado  CentroCustoResultado[]
@@ -1049,6 +1053,9 @@ model Lote {
   valor_outras_despesas         Decimal?  @db.Decimal(14, 4)
   divisor_arroba                Decimal?  @db.Decimal(6, 2)
   operacao_financeira_id        String?   @db.VarChar(64)
+  // Etapa 3A: só na origem NASCIMENTO (criada pelo manejo do modelo novo, escondida da lista de entradas): o
+  // `EventoRebanho` que a criou. Sem FK nesta etapa (EXPAND em tabela antiga).
+  nascimento_evento_id          String?   @db.VarChar(64)
   motivo_ajuste                 String?   @db.VarChar(255)
   motivo_outros                 String?   @db.VarChar(255)
   observacoes                   String?   @db.VarChar(2000)
@@ -1071,6 +1078,7 @@ model Lote {
 
   posicoesRebanho PosicaoRebanho[]
   linhas          EntradaAnimaisLinha[]
+  posicoesMigradas RebanhoPosicaoMigrada[]
   @@unique([cliente_id, numero_lote])
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
@@ -1081,6 +1089,7 @@ model Lote {
   // MAIKE-SINCRONIZACAO-INDICES
   /// D-PROD-315: a sincronização incremental (`GET /…/mudancas`) lê por `updatedAt` e desempata pelo id.
   @@index([cliente_id, updatedAt, id])
+  @@index([cliente_id, nascimento_evento_id], map: "Lote_cliente_nascimento_evento_idx")
 }
 
 /// Rebanho por pasto × categoria, etapa 2: as LINHAS da entrada de animais (uma por categoria). A entrada é o
@@ -1480,6 +1489,7 @@ model Empresa {
   rebanhoAtivacao RebanhoLedgerAtivacao[]
   posicoesRebanho PosicaoRebanho[]
   entradasAnimaisLinhas EntradaAnimaisLinha[]
+  rebanhoMigracoesModelo RebanhoMigracaoModelo[]
   eventosRebanho  EventoRebanho[]
   // D-PROD-146: cadastros de gestão (sem financeiro transacional).
   centrosCusto           CentroCusto[]
@@ -2345,6 +2355,10 @@ model RebanhoLedgerAtivacao {
   /// 'saldo_abertura' (corte = saldo atual legado) ou 'entradas' (linha do tempo reconstruída desde cada entrada).
   modo                   String   @default("saldo_abertura") @db.VarChar(32)
   ativado_por_usuario_id String?  @db.VarChar(64)
+  /// Etapa 3A: 'pasto_categoria' (modelo novo) ou NULL/'por_origem' (o de hoje). Anulável, sem DEFAULT (EXPAND).
+  modelo                 String?  @db.VarChar(24)
+  modelo_ativado_em      DateTime?
+  modelo_ativado_por_usuario_id String? @db.VarChar(64)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
@@ -2378,6 +2392,8 @@ model PosicaoRebanho {
   identificador_nome    String?  @db.VarChar(255)
   identificador_sigla   String?  @db.VarChar(32)
   identificador_cor     String?  @db.VarChar(32)
+  /// Etapa 3A (modelo pasto × categoria): desde quando o grupo tem o identificador (aviso de 30 dias).
+  identificador_desde   DateTime? @db.Date
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
@@ -2388,6 +2404,8 @@ model PosicaoRebanho {
   partidas    PartidaRebanho[]
   pesos       PesoRebanho[]
   tarefas     LancamentoTarefa[]
+  migradasComoAntiga RebanhoPosicaoMigrada[] @relation("RebanhoPosicaoMigradaAntiga")
+  migradasComoNova   RebanhoPosicaoMigrada[] @relation("RebanhoPosicaoMigradaNova")
 
   @@unique([cliente_id, id])
   /// Alvo das FKs com empresa (partida/peso não cruzam empresa) — R2E-R1.
@@ -2442,6 +2460,9 @@ model PartidaRebanho {
   data_operacional DateTime @db.Date
   delta            Int
   ativa            Boolean  @default(true)
+  /// Etapa 3A (modelo pasto × categoria): a ORIGEM destas cabeças (id da entrada em `Lote`, inclusive a origem
+  /// NASCIMENTO). NULL nas fazendas do modelo por origem. Sem FK nesta etapa (EXPAND em tabela antiga; FK na 3B).
+  origem_id        String?  @db.VarChar(64)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -2452,6 +2473,8 @@ model PartidaRebanho {
   @@unique([cliente_id, id])
   @@index([cliente_id, posicao_id, data_operacional])
   @@index([cliente_id, evento_id])
+  @@index([cliente_id, posicao_id, origem_id, data_operacional], map: "PartidaRebanho_posicao_origem_dia_idx")
+  @@index([cliente_id, origem_id], map: "PartidaRebanho_cliente_origem_idx")
 }
 
 /// Peso médio observado numa posição numa data (R2E-R1): pesagem medida ou
@@ -2479,6 +2502,88 @@ model PesoRebanho {
   @@unique([cliente_id, id])
   @@index([cliente_id, posicao_id, data_operacional])
   @@index([cliente_id, evento_id])
+}
+
+/// Etapa 3A (D-PROD-400): o CABEÇALHO de cada ativação do modelo pasto × categoria numa fazenda — quem, quando, a
+/// assinatura da simulação conferida e o relatório da conferência. A volta preenche `desfeita_*` (os dois juntos).
+model RebanhoMigracaoModelo {
+  id                      String    @id @default(cuid())
+  cliente_id              String    @db.VarChar(64)
+  empresa_id              String    @db.VarChar(64)
+  operation_id            String    @db.VarChar(160)
+  assinatura              String    @db.VarChar(64)
+  ativada_em              DateTime
+  ativada_por_usuario_id  String?   @db.VarChar(64)
+  desfeita_em             DateTime?
+  desfeita_por_usuario_id String?   @db.VarChar(64)
+  volta_operation_id      String?   @db.VarChar(160)
+  relatorio               Json      @default("{}")
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  cliente          Cliente                 @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa          Empresa                 @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  posicoesMigradas RebanhoPosicaoMigrada[]
+  itens            RebanhoMigracaoItem[]
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, empresa_id, id])
+  @@index([cliente_id, empresa_id, ativada_em])
+}
+
+/// Etapa 3A: uma linha por POSIÇÃO ANTIGA migrada — a posição nova (o grupo pasto × categoria), o marcador de origem
+/// antigo (id da entrada, `nascimento`, `legado:<id>`, `nascimento-legado:<id>`) e a origem nova. É o caminho de
+/// volta e a tradução dos ids antigos citados em documentos JSON.
+model RebanhoPosicaoMigrada {
+  id                String   @id @default(cuid())
+  cliente_id        String   @db.VarChar(64)
+  empresa_id        String   @db.VarChar(64)
+  migracao_id       String   @db.VarChar(64)
+  posicao_antiga_id String   @db.VarChar(64)
+  posicao_nova_id   String   @db.VarChar(64)
+  origem_antiga     String   @db.VarChar(512)
+  origem_id         String?  @db.VarChar(64)
+  migrado_em        DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  cliente        Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  migracao       RebanhoMigracaoModelo @relation(fields: [cliente_id, empresa_id, migracao_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoPosicaoMigrada_migracao_fkey")
+  posicaoAntiga  PosicaoRebanho        @relation("RebanhoPosicaoMigradaAntiga", fields: [cliente_id, empresa_id, posicao_antiga_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoPosicaoMigrada_posicao_antiga_fkey")
+  posicaoNova    PosicaoRebanho        @relation("RebanhoPosicaoMigradaNova", fields: [cliente_id, empresa_id, posicao_nova_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoPosicaoMigrada_posicao_nova_fkey")
+  origem         Lote?                 @relation(fields: [cliente_id, origem_id], references: [cliente_id, id], onDelete: Restrict, map: "RebanhoPosicaoMigrada_origem_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, migracao_id, posicao_antiga_id], map: "RebanhoPosicaoMigrada_migracao_antiga_key")
+  @@index([cliente_id, posicao_nova_id, origem_antiga], map: "RebanhoPosicaoMigrada_nova_origem_idx")
+  @@index([cliente_id, posicao_antiga_id])
+}
+
+/// Etapa 3A: o que a VOLTA desfaz, registro a registro (partida reapontada ou dividida, peso desativado ou criado,
+/// tarefa reapontada, origem de nascimento criada), com o valor original. Sem FK em `registro_id` (aponta para
+/// tabelas diferentes conforme o tipo). `partida_posterior_movida` (gravado pela volta): partida feita no modelo novo,
+/// com o grupo de onde saiu (`registro_original_id`), a posição antiga e a origem (`origem_id`).
+model RebanhoMigracaoItem {
+  id                   String   @id @default(cuid())
+  cliente_id           String   @db.VarChar(64)
+  empresa_id           String   @db.VarChar(64)
+  migracao_id          String   @db.VarChar(64)
+  tipo                 String   @db.VarChar(32)
+  registro_id          String   @db.VarChar(64)
+  registro_original_id String?  @db.VarChar(64)
+  posicao_antiga_id    String?  @db.VarChar(64)
+  delta_original       Int?
+  ativa_original       Boolean?
+  origem_id            String?  @db.VarChar(64)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  cliente  Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  migracao RebanhoMigracaoModelo @relation(fields: [cliente_id, empresa_id, migracao_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoMigracaoItem_migracao_fkey")
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, migracao_id, tipo, registro_id], map: "RebanhoMigracaoItem_migracao_tipo_registro_key")
+  @@index([cliente_id, migracao_id, tipo])
 }
 
 /// D-PROD-146 — Gestão P1: centro de custo (onde o custo nasce: Curral, Oficina...).

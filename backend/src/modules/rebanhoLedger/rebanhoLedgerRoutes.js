@@ -7,6 +7,8 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { ativarLedger, listarPosicoes, MAX_ITENS_TRANSFERENCIA, MODOS_ATIVACAO, saldosNaData, transferir, verificarLedger } from './rebanhoLedgerService.js';
 import { porMapa } from '../../shared/auth/autorizacaoTela.js';
 import { editarInformacaoPosicao } from './rebanhoLedgerInformacao.js';
+import { ativarModeloNovo, simularModeloNovo, situacaoModeloNovo } from './rebanhoLedgerModeloNovo.js';
+import { MOTIVO_VOLTA_MAX, voltarModeloNovo } from './rebanhoLedgerVolta.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64 };
 const OPERATION_ID = { type: 'string', minLength: 8, maxLength: 160, pattern: '^[A-Za-z0-9_.:-]+$' };
@@ -66,6 +68,29 @@ const INFORMACAO_POSICAO_SCHEMA = {
     },
   },
 };
+/**
+ * Etapa 3A (D-PROD-400): o modelo pasto × categoria por fazenda. Admin do tenant (relido dentro da transação, no
+ * serviço); corpo estrito. A assinatura é o sha256 (hex) do relatório da simulação.
+ */
+const MODELO_NOVO_SIMULACAO_SCHEMA = {
+  body: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } },
+};
+const MODELO_NOVO_ATIVACAO_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['operation_id', 'empresa_id', 'assinatura_simulacao'],
+    additionalProperties: false,
+    properties: { operation_id: OPERATION_ID, empresa_id: ID, assinatura_simulacao: { type: 'string', minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' } },
+  },
+};
+const MODELO_NOVO_VOLTA_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['operation_id', 'empresa_id', 'motivo'],
+    additionalProperties: false,
+    properties: { operation_id: OPERATION_ID, empresa_id: ID, motivo: { type: 'string', minLength: 1, maxLength: MOTIVO_VOLTA_MAX, pattern: '\\S' } },
+  },
+};
 const EMPRESA_QUERY = (extra = {}, required = []) => ({
   querystring: { type: 'object', required: ['empresa_id', ...required], additionalProperties: false, properties: { empresa_id: ID, ...extra } },
 });
@@ -88,6 +113,25 @@ export const registrarRebanhoLedgerRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     const { status, body } = await ativarLedger(request.contexto, /** @type {any} */ (request.body));
     return reply.status(status).send(body);
+  });
+  app.post('/rebanho/modelo-novo/simulacao', { onRequest: [app.autenticar], schema: MODELO_NOVO_SIMULACAO_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const { status, body } = await simularModeloNovo(request.contexto, /** @type {any} */ (request.body));
+    return reply.status(status).send(body);
+  });
+  app.post('/rebanho/modelo-novo/ativacao', { onRequest: [app.autenticar], schema: MODELO_NOVO_ATIVACAO_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const { status, body } = await ativarModeloNovo(request.contexto, /** @type {any} */ (request.body));
+    return reply.status(status).send(body);
+  });
+  app.post('/rebanho/modelo-novo/volta', { onRequest: [app.autenticar], schema: MODELO_NOVO_VOLTA_SCHEMA }, async (request, reply) => {
+    exigirAuthContext(request.contexto.auth);
+    const { status, body } = await voltarModeloNovo(request.contexto, /** @type {any} */ (request.body));
+    return reply.status(status).send(body);
+  });
+  app.get('/rebanho/modelo-novo/situacao', { onRequest: [app.autenticar], schema: EMPRESA_QUERY() }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return situacaoModeloNovo(request.contexto, /** @type {any} */ (request.query));
   });
   app.patch('/rebanho/posicoes/:id/informacoes', { onRequest: [app.autenticar], preHandler: [porMapa('renomear_lotes')], schema: INFORMACAO_POSICAO_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);

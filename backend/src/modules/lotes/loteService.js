@@ -31,6 +31,7 @@ import {
   marcarLoteExcluido,
   motivoBloqueioExclusaoLote,
   buscarLotePorIdEmQualquerTenant,
+  MOTIVO_ORIGEM_NASCIMENTO,
 } from './loteRepository.js';
 
 export const ENTIDADE_SEQUENCIA = 'Lote';
@@ -323,7 +324,8 @@ export const mudancas = async (contexto, query) => {
     modelo: 'lote',
     entidadeAuditoria: 'Lote',
     publico: comoLotePublico,
-    excluido: (r) => Boolean(/** @type {any} */ (r).excluido_em),
+    // Etapa 3A: a origem NASCIMENTO fica por trás (não é entrada digitada): o aparelho a recebe como excluída.
+    excluido: (r) => Boolean(/** @type {any} */ (r).excluido_em) || /** @type {any} */ (r).motivo_entrada === MOTIVO_ORIGEM_NASCIMENTO,
   });
 };
 

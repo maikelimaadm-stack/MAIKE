@@ -203,7 +203,9 @@ export const NOME_REMOVER_ATIVIDADES = '20261128100000_remover_atividades';
 export const NOME_TAREFAS_PADRAO_CAMPO = '20261130200000_tarefas_padrao_campo';
 /** D-PROD-396: a EXPAND das linhas da entrada de animais (tabela nova CADANIMAISLINHA e 8 colunas anuláveis em Lote), ainda posterior; fora da partida, sobe no GREEN. */
 export const NOME_ENTRADA_ANIMAIS_LINHAS = '20261201100000_entrada_animais_linhas';
-export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS]);
+/** D-PROD-400: a EXPAND do modelo pasto × categoria do rebanho (3 tabelas novas, 7 colunas anuláveis e 3 índices em tabelas antigas), ainda posterior; fora da partida, sobe no GREEN. */
+export const NOME_REBANHO_MODELO_PASTO_CATEGORIA = '20261202100000_rebanho_modelo_pasto_categoria';
+export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA]);
 /** As 3 tabelas das linhas de produto e de máquina (D-PROD-202) e as 4 da mão de obra e do serviço (D-PROD-207). */
 const TABELAS_LINHAS = ['AtividadeApontamentoMaquina', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote',
   'AtividadeApontamentoMaoObra', 'AtividadeApontamentoServico', 'Funcionario', 'Servico'];
@@ -213,12 +215,15 @@ const TABELAS_FORMULACOES = ['CADFORMULACAO', 'CADFORMULACAOINGREDIENTE', 'CADFO
 const TABELAS_LEITURA = ['LEITURACOCHO', 'CADCULTURAS', 'MEDICAOFORRAGEM'];
 /** As tabelas que as MIGRATIONS_DEPOIS_DO_CONTRACT criam (fora da impressão digital das que FICAM) e as que sobram no fim. */
 // D-PROD-249: AtividadeArea (as áreas da atividade) nasce com a última delas e fica no fim.
-export const TABELAS_DEPOIS_DO_CONTRACT = Object.freeze(['ApontamentoAtividade', 'ApontamentoAtividadeItem', 'ApontamentoAtividadeItemConsumoLote', 'Atividade', 'AtividadeApontamento', 'AtividadeArea', ...TABELAS_LINHAS, ...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'AtividadePlantio', 'Planejamento', 'PlanejamentoArea', 'ProdutoUnidadeConversao', 'AtividadeMistura', 'AtividadeMisturaItem', 'AtividadeMisturaMovimento', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa', 'CADANIMAISLINHA']);
+/** D-PROD-400: as 3 tabelas da migração do modelo do rebanho (nascem no GREEN, vazias). */
+const TABELAS_DA_MIGRACAO_DO_REBANHO = ['RebanhoMigracaoModelo', 'RebanhoPosicaoMigrada', 'RebanhoMigracaoItem'];
+export const TABELAS_DEPOIS_DO_CONTRACT = Object.freeze(['ApontamentoAtividade', 'ApontamentoAtividadeItem', 'ApontamentoAtividadeItemConsumoLote', 'Atividade', 'AtividadeApontamento', 'AtividadeArea', ...TABELAS_LINHAS, ...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'AtividadePlantio', 'Planejamento', 'PlanejamentoArea', 'ProdutoUnidadeConversao', 'AtividadeMistura', 'AtividadeMisturaItem', 'AtividadeMisturaMovimento', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa', 'CADANIMAISLINHA', ...TABELAS_DA_MIGRACAO_DO_REBANHO]);
 // D-PROD-208: Funcionario nasce com a D-PROD-207 e sai com a D-PROD-208; não fica no fim.
 // D-PROD-383: as tabelas das atividades (Atividade*, Servico, Planejamento*) nascem no GREEN e saem com a última delas.
 // D-PROD-392: as 3 das tarefas no padrão de campo (EXPAND) nascem no GREEN e ficam no fim.
 // D-PROD-396: a CADANIMAISLINHA (as linhas da entrada de animais) nasce no GREEN e fica no fim.
-export const TABELAS_FINAIS_DEPOIS_DO_CONTRACT = Object.freeze([...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa', 'CADANIMAISLINHA']);
+// D-PROD-400: as 3 da migração do modelo do rebanho, também.
+export const TABELAS_FINAIS_DEPOIS_DO_CONTRACT = Object.freeze([...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa', 'CADANIMAISLINHA', ...TABELAS_DA_MIGRACAO_DO_REBANHO]);
 /**
  * Migrations do repositório (pastas com `migration.sql`). A partida é TODAS menos a CONTRACT e as
  * `MIGRATIONS_DEPOIS_DO_CONTRACT`, e o GREEN é TODAS: as contagens saem da pasta, não de número fixo —
@@ -248,7 +253,9 @@ SELECT coalesce(sum(n), 0)::int AS linhas,
  * (posterior): sem as 3 colunas dos parâmetros próprios do pasto em AreaPastagem. D-PROD-274 (posterior): sem
  * `Produto.carencia_dias` e `TipoAtividade.alvo` (as outras 3 colunas dela são de tabelas posteriores). D-PROD-383
  * (posterior, sobe no GREEN): o TipoAtividade, que existe na partida e sai no GREEN, fica fora da impressão. D-PROD-396
- * (posterior, sobe no GREEN): sem as 8 colunas da compra da entrada de animais em Lote.
+ * (posterior, sobe no GREEN): sem as 8 colunas da compra da entrada de animais em Lote. D-PROD-400 (posterior, sobe no
+ * GREEN): sem as 7 colunas e os 3 índices do modelo pasto × categoria em PartidaRebanho, RebanhoLedgerAtivacao,
+ * PosicaoRebanho e Lote.
  */
 export const SQL_FINGERPRINT_V2 = `WITH patr(t) AS (VALUES ${[...TABELAS_APAGADAS, 'TanqueBemProduto', 'TipoAtividade', ...TABELAS_DEPOIS_DO_CONTRACT].map((t) => `('${t}')`).join(',')}),
 tab AS (
@@ -283,6 +290,12 @@ linhas AS (
      -- D-PROD-396 (posterior, sobe no GREEN): as 8 colunas da compra da entrada de animais.
      AND NOT (t.t = 'Lote' AND a.attname::text IN ('peso_origem_total_kg', 'peso_chegada_total_kg', 'preco_forma', 'preco_valor',
        'valor_comissao', 'valor_outras_despesas', 'divisor_arroba', 'operacao_financeira_id'))
+     -- D-PROD-400 (posterior, sobe no GREEN): a origem da partida, o modelo da fazenda, a data do identificador e o
+     -- evento do nascimento.
+     AND NOT (t.t = 'PartidaRebanho' AND a.attname::text = 'origem_id')
+     AND NOT (t.t = 'RebanhoLedgerAtivacao' AND a.attname::text IN ('modelo', 'modelo_ativado_em', 'modelo_ativado_por_usuario_id'))
+     AND NOT (t.t = 'PosicaoRebanho' AND a.attname::text = 'identificador_desde')
+     AND NOT (t.t = 'Lote' AND a.attname::text = 'nascimento_evento_id')
   UNION ALL
   SELECT 'constraint', t.t || '|' || k.conname::text || '|' || k.contype::text || '|' || pg_get_constraintdef(k.oid, true)
     FROM tab t JOIN pg_constraint k ON k.conrelid = t.oid
@@ -297,6 +310,8 @@ linhas AS (
      AND i.relname::text NOT IN ('Lote_cliente_id_updatedAt_id_idx', 'PontoSuplementacao_cliente_id_updatedAt_id_idx',
        'LEITURACOCHO_cliente_id_updatedAt_id_idx', 'SuplementacaoEvento_cliente_id_updatedAt_id_idx',
        'AuditLog_cliente_id_entidade_acao_createdAt_id_idx')
+     -- D-PROD-400 (posterior, sobe no GREEN): os índices da origem da partida e do evento do nascimento.
+     AND i.relname::text NOT IN ('PartidaRebanho_posicao_origem_dia_idx', 'PartidaRebanho_cliente_origem_idx', 'Lote_cliente_nascimento_evento_idx')
   UNION ALL
   SELECT 'politica', p.tablename::text || '|' || p.policyname::text || '|' || p.cmd || '|' || array_to_string(p.roles, ',') || '|' || coalesce(p.qual, '') || '|' || coalesce(p.with_check, '')
     FROM pg_policies p JOIN tab t ON t.t = p.tablename::text WHERE p.schemaname = 'public'

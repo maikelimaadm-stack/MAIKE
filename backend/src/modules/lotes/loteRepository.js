@@ -71,12 +71,16 @@ const SELECAO = Object.freeze({
   updatedAt: true,
 });
 
+/** Motivo da origem NASCIMENTO do modelo pasto × categoria (etapa 3A): nunca aparece na lista de entradas. */
+export const MOTIVO_ORIGEM_NASCIMENTO = 'NASCIMENTO';
+
 /** @param {string} clienteId */
 export const listarLotes = async (clienteId) => {
   const prisma = getPrismaClient();
-  // Leitura operacional: lote excluído logicamente (MAIKE-LOTES-R1) fica de fora.
+  // Leitura operacional: lote excluído logicamente (MAIKE-LOTES-R1) fica de fora. Etapa 3A (D-PROD-400): a origem
+  // NASCIMENTO do modelo pasto × categoria (criada pelo manejo de nascimento) não é entrada de animais — escondida.
   return prisma.lote.findMany({
-    where: { cliente_id: clienteId, excluido_em: null },
+    where: { cliente_id: clienteId, excluido_em: null, NOT: { motivo_entrada: MOTIVO_ORIGEM_NASCIMENTO } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: SELECAO,
   });

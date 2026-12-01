@@ -17,6 +17,8 @@
  *  - travas: área (ordem de id) → posição (ordem de id).
  */
 
+import { Prisma } from '@prisma/client';
+
 import { AppError } from '../../shared/errors/AppError.js';
 import { exigirDiaNaoFuturo, hojeDaEmpresa } from './rebanhoLedgerTempo.js';
 import { documentoComoPublico } from '../../shared/jsonDocument/jsonDocumentPublic.js';
@@ -82,6 +84,21 @@ export const ponto = (passo) => {
 /** Ativação da empresa (ou null = modelo legado). */
 export const ativacaoDaEmpresa = (tx, clienteId, empresaId) =>
   tx.rebanhoLedgerAtivacao.findUnique({ where: { cliente_id_empresa_id: { cliente_id: clienteId, empresa_id: empresaId } } });
+
+/**
+ * Ativação lida SOB a trava da empresa (`Empresa FOR SHARE`) — a leitura que decide o modelo de um COMANDO.
+ * A ativação do modelo novo e a volta travam a Empresa `FOR UPDATE` e trocam `modelo` na mesma transação: sem
+ * esta trava, um comando leria o modelo antigo, esperaria a migração terminar (na guarda de tempo, que também
+ * trava a Empresa) e seguiria com a implementação ERRADA sobre grupos já migrados (ou desfeitos). Com ela, o
+ * comando roda inteiro antes da troca ou inteiro depois. A trava fica até o fim da transação, então leituras
+ * seguintes da ativação na mesma transação veem o mesmo modelo. Ordem de travas: Empresa → áreas → posições
+ * (a mesma da migração e da volta); por isso quem chama ainda não travou área, posição nem lote.
+ * Empresa inexistente (ou de outro tenant): nenhuma linha travada e a ativação lida é null.
+ */
+export const ativacaoTravadaDaEmpresa = async (tx, clienteId, empresaId) => {
+  await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${clienteId} AND id = ${empresaId} FOR SHARE`;
+  return ativacaoDaEmpresa(tx, clienteId, empresaId);
+};
 
 /** Fato com data anterior ao corte só é recusado no modo de saldo de abertura (passado não reconstruído). */
 const exigirDiaDepoisDoCorte = (ativacao, dia) => {
@@ -364,6 +381,16 @@ export const criarEvento = async (tx, { clienteId, empresaId, tipo, dia, usuario
 // 409 REBANHO_PESO_DEPENDENCIA_CAUSAL (desfazer na ordem inversa).
 
 const TIPOS_PESO_DERIVADO = Object.freeze(['TRANSFERENCIA', 'JUNCAO', 'MUDANCA_CATEGORIA', 'NASCIMENTO']);
+/** Etapa 3A: no modelo pasto × categoria a ENTRADA também pondera o peso com o grupo que já estava lá. */
+const TIPOS_PESO_DERIVADO_MODELO_NOVO = Object.freeze([...TIPOS_PESO_DERIVADO, 'ENTRADA']);
+
+/**
+ * Etapa 3A (D-PROD-400): todo evento gravado pelo modelo pasto × categoria leva `dados.modelo`. Os ids de posição
+ * DENTRO do JSON (`dados.pesos_derivados`, `maes_posicao_ids`) de um evento antigo apontam para posições antigas, e os
+ * de um evento novo para grupos — por isso cada modelo só reconfere os SEUS eventos. Para empresa nunca migrada
+ * nenhum evento tem `dados.modelo`, e o filtro antigo é neutro.
+ */
+const filtroDoModelo = (modeloNovo) => (modeloNovo ? Prisma.sql`AND ev.dados ? 'modelo'` : Prisma.sql`AND NOT (ev.dados ? 'modelo')`);
 
 /** Peso ativo de uma posição imediatamente antes do fato `ref` (undefined = sem observação). */
 export const pesoAntesDoEvento = async (tx, clienteId, posicaoId, dia, ref) => {
@@ -442,15 +469,16 @@ export const registrarPesosDerivados = async (tx, { clienteId, empresaId, evento
  * tocam `posicaoIds`. Divergência → 409 com o primeiro fato afetado (ordem
  * causal) e os dois pesos. A transação do chamador desfaz tudo.
  */
-export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaMin, { exceto = null } = {}) => {
+export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaMin, { exceto = null, modeloNovo = false } = {}) => {
   const ids = [...new Set(posicaoIds)];
   if (!ids.length) return;
   const candidatos = /** @type {Array<{id: string, tipo: string, data_operacional: Date, registrado_em: Date, dados: any}>} */ (await tx.$queryRaw`
     SELECT ev.id, ev.tipo, ev.data_operacional, ev.registrado_em, ev.dados
       FROM "EventoRebanho" ev
-     WHERE ev.cliente_id = ${clienteId} AND ev.situacao = 'ativo' AND ev.tipo = ANY(${TIPOS_PESO_DERIVADO}::text[])
+     WHERE ev.cliente_id = ${clienteId} AND ev.situacao = 'ativo' AND ev.tipo = ANY(${modeloNovo ? TIPOS_PESO_DERIVADO_MODELO_NOVO : TIPOS_PESO_DERIVADO}::text[])
        AND ev.data_operacional >= ${comoData(diaMin)}::date AND ev.id <> ${exceto ?? ''}
        AND ev.dados ? 'pesos_derivados'
+       ${filtroDoModelo(modeloNovo)}
        AND EXISTS (SELECT 1 FROM "PartidaRebanho" x WHERE x.cliente_id = ev.cliente_id AND x.evento_id = ev.id AND x.ativa AND x.posicao_id = ANY(${ids}::text[]))
      ORDER BY ev.data_operacional, ev.registrado_em, ev.id`);
   for (const ev of candidatos) {
@@ -541,9 +569,11 @@ export const detalheSaldo = (posicoes, areas, pedidos, dia) => (neg) => {
  * comandos) ou por `empresaId` (verificação).
  * @param {any} tx
  * @param {string} clienteId
- * @param {{posicaoIds?: string[]|null, empresaId?: string|null, diaMin?: string|null, exceto?: string|null, limite?: number}} [filtro]
+ * Etapa 3A: `modeloNovo` olha só os eventos do modelo pasto × categoria (`dados.modelo`) e traduz uma matriz antiga
+ * (posição migrada) para o grupo dela por `RebanhoPosicaoMigrada`; sem ele, só os eventos antigos (sem `dados.modelo`).
+ * @param {{posicaoIds?: string[]|null, empresaId?: string|null, diaMin?: string|null, exceto?: string|null, limite?: number, modeloNovo?: boolean}} [filtro]
  */
-export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null, empresaId = null, diaMin = null, exceto = null, limite = 50 } = {}) => {
+export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null, empresaId = null, diaMin = null, exceto = null, limite = 50, modeloNovo = false } = {}) => {
   const ids = posicaoIds ? [...new Set(posicaoIds)] : null;
   if (ids && !ids.length) return [];
   const desde = comoData(diaMin ?? '0001-01-01');
@@ -554,6 +584,7 @@ export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null,
       JOIN "PesoRebanho" w ON w.cliente_id = ev.cliente_id AND w.evento_id = ev.id AND w.ativa
       JOIN "PosicaoRebanho" p ON p.cliente_id = w.cliente_id AND p.id = w.posicao_id
      WHERE ev.cliente_id = ${clienteId} AND ev.tipo = 'PESAGEM' AND ev.situacao = 'ativo' AND ev.id <> ${exceto ?? ''}
+       ${filtroDoModelo(modeloNovo)}
        AND ev.data_operacional >= ${desde}::date
        AND (${empresaId}::text IS NULL OR ev.empresa_id = ${empresaId})
        AND (${ids}::text[] IS NULL OR w.posicao_id = ANY(${ids}::text[]))
@@ -569,6 +600,7 @@ export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null,
       FROM "EventoRebanho" ev
       JOIN "MovimentacaoMapa" m ON m.cliente_id = ev.cliente_id AND m.id = ev.movimentacao_id
      WHERE ev.cliente_id = ${clienteId} AND ev.tipo = 'NASCIMENTO' AND ev.situacao = 'ativo' AND ev.id <> ${exceto ?? ''}
+       ${filtroDoModelo(modeloNovo)}
        AND ev.data_operacional >= ${desde}::date
        AND (${empresaId}::text IS NULL OR ev.empresa_id = ${empresaId})
        AND (${ids}::text[] IS NULL OR EXISTS (
@@ -576,10 +608,12 @@ export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null,
                       CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(l->'maes_posicao_ids', '[]'::jsonb)) x
               WHERE x = ANY(${ids}::text[])))
      ORDER BY ev.data_operacional, ev.registrado_em, ev.id`);
+  const traduzir = modeloNovo ? await tradutorDePosicoesMigradas(tx, clienteId, nascimentos) : (x) => x;
   for (const ev of nascimentos) {
     const dia = diaDoBanco(ev.data_operacional);
     for (const linha of Array.isArray(ev.linhas) ? ev.linhas : []) {
-      const maes = Array.isArray(linha?.maes_posicao_ids) ? linha.maes_posicao_ids.filter((x) => typeof x === 'string') : [];
+      const brutas = Array.isArray(linha?.maes_posicao_ids) ? linha.maes_posicao_ids.filter((x) => typeof x === 'string') : [];
+      const maes = [...new Set(brutas.map(traduzir))];
       if (!maes.length) continue;
       if (ids && !maes.some((m) => ids.includes(m))) continue;
       let total = 0;
@@ -595,13 +629,31 @@ export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null,
 };
 
 /**
+ * Etapa 3A: tradução posição antiga → grupo (a última migração não desfeita) das matrizes citadas pelos nascimentos.
+ * Id que não foi migrado fica como está.
+ */
+const tradutorDePosicoesMigradas = async (tx, clienteId, nascimentos) => {
+  const ids = [...new Set(nascimentos.flatMap((ev) => (Array.isArray(ev.linhas) ? ev.linhas : []).flatMap((l) => (Array.isArray(l?.maes_posicao_ids) ? l.maes_posicao_ids : []))).filter((x) => typeof x === 'string'))];
+  if (!ids.length) return (x) => x;
+  const linhas = /** @type {Array<{posicao_antiga_id: string, posicao_nova_id: string}>} */ (await tx.$queryRaw`
+    SELECT DISTINCT ON (pm.posicao_antiga_id) pm.posicao_antiga_id, pm.posicao_nova_id
+      FROM "RebanhoPosicaoMigrada" pm
+      JOIN "RebanhoMigracaoModelo" mm ON mm.cliente_id = pm.cliente_id AND mm.id = pm.migracao_id AND mm.desfeita_em IS NULL
+     WHERE pm.cliente_id = ${clienteId} AND pm.posicao_antiga_id = ANY(${ids}::text[])
+     ORDER BY pm.posicao_antiga_id, mm.ativada_em DESC, mm.id DESC`);
+  const mapa = new Map(linhas.map((l) => [l.posicao_antiga_id, l.posicao_nova_id]));
+  return (x) => mapa.get(x) ?? x;
+};
+
+/**
  * Guarda temporal ÚNICA dos comandos (PR174-R2 + R3), na mesma transação e
  * depois das travas: peso causal dos fatos derivados + pré-condições dos fatos
  * sem delta. Primeira violação → 409 estável (a transação desfaz tudo).
+ * Etapa 3A: `modeloNovo` = a mesma guarda sobre os eventos do modelo pasto × categoria.
  */
-export const verificarDependenciasTemporais = async (tx, clienteId, posicaoIds, diaMin, { exceto = null } = {}) => {
-  await verificarCausalidadeDePeso(tx, clienteId, posicaoIds, diaMin, { exceto });
-  const [v] = await violacoesDePrecondicao(tx, clienteId, { posicaoIds, diaMin, exceto, limite: 1 });
+export const verificarDependenciasTemporais = async (tx, clienteId, posicaoIds, diaMin, { exceto = null, modeloNovo = false } = {}) => {
+  await verificarCausalidadeDePeso(tx, clienteId, posicaoIds, diaMin, { exceto, modeloNovo });
+  const [v] = await violacoesDePrecondicao(tx, clienteId, { posicaoIds, diaMin, exceto, limite: 1, modeloNovo });
   if (v) {
     throw recusa('REBANHO_DEPENDENCIA_FATO_SEM_SALDO', v.tipo === 'PESAGEM'
       ? 'uma pesagem posterior ficaria numa posição sem cabeças na data dela; cancele-a antes (nada foi gravado)'
