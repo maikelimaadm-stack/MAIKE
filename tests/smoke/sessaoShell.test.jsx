@@ -40,11 +40,16 @@ const sessionService = {
   entrarComSessaoNativa: vi.fn(),
   restaurarSessaoNativaAtual: vi.fn(),
   renovarSessaoNativaAtual: vi.fn(async () => false),
+  sessaoNativaGuardada: vi.fn(() => null),
   sairDaSessaoNativa: vi.fn(),
   RAZOES_DE_SESSAO_DO_PRODUTO: RAZOES,
 };
 
 vi.mock('@/services/sessionService', () => sessionService);
+
+// D-PROD-401: a abertura com a sessão guardada só vale no app; os testes dela ligam `noApp`.
+let noApp = false;
+vi.mock('@/config/runtimeConfig', async (original) => ({ .../** @type {any} */ (await original()), isAppNativo: () => noApp }));
 
 const { AuthProvider, useAuth } = await import('@/lib/AuthContext');
 const { ApiError, API_ERROR_CODES } = await import('@/apis/_core/ApiError');
@@ -57,6 +62,8 @@ const comQuery = (ui) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  noApp = false;
+  sessionService.sessaoNativaGuardada.mockReturnValue(null);
   sessionService.verificarAutenticacao.mockResolvedValue({ autenticado: false, usuario: null, precisaAutenticar: false });
   sessionService.carregarConfiguracoesPublicas.mockResolvedValue({ ok: true, value: { id: 'app', public_settings: {} } });
   sessionService.restaurarSessaoNativaAtual.mockResolvedValue({ autenticado: false, contexto: null });
@@ -245,6 +252,89 @@ describe('AUTH — estados do AuthContext', () => {
     await montarAuth();
     expect(screen.getByTestId('offline')).toHaveTextContent('false');
     expect(sessionService.renovarSessaoNativaAtual).toHaveBeenCalledTimes(1);
+  });
+
+  describe('D-PROD-401 — o app abre com a sessão guardada e o servidor confirma por trás', () => {
+    const GUARDADA = { cliente_id: 'cli_9', usuario_id: 'usr_9', login: 'maria' };
+    /** O servidor só responde quando o teste solta. */
+    const servidorQueDemora = () => {
+      let soltar = (_v) => {};
+      sessionService.restaurarSessaoNativaAtual.mockReturnValue(new Promise((r) => { soltar = r; }));
+      return (veredito) => act(async () => { soltar(veredito); });
+    };
+
+    it('AUTH-G1 — abre autenticado ANTES de o servidor responder; confirmado, segue e renova', async () => {
+      noApp = true;
+      sessionService.sessaoNativaGuardada.mockReturnValue(GUARDADA);
+      const responder = servidorQueDemora();
+      await montarAuth();
+      expect(screen.getByTestId('autenticado')).toHaveTextContent('true');
+      expect(screen.getByTestId('loading-auth')).toHaveTextContent('false');
+      expect(screen.getByTestId('usuario')).toHaveTextContent('maria');
+      expect(screen.getByTestId('cliente')).toHaveTextContent('cli_9');
+      expect(sessionService.restaurarSessaoNativaAtual).toHaveBeenCalledTimes(1);
+      expect(sessionService.renovarSessaoNativaAtual).not.toHaveBeenCalled();
+      await responder({ autenticado: true, contexto: GUARDADA });
+      await waitFor(() => expect(screen.getByTestId('offline')).toHaveTextContent('false'));
+      expect(screen.getByTestId('autenticado')).toHaveTextContent('true');
+      expect(sessionService.renovarSessaoNativaAtual).toHaveBeenCalledTimes(1);
+    });
+
+    it('AUTH-G2 — o servidor recusa a sessão guardada: volta ao login', async () => {
+      noApp = true;
+      sessionService.sessaoNativaGuardada.mockReturnValue(GUARDADA);
+      const responder = servidorQueDemora();
+      await montarAuth();
+      expect(screen.getByTestId('autenticado')).toHaveTextContent('true');
+      await responder({ autenticado: false, contexto: null });
+      await waitFor(() => expect(screen.getByTestId('estado')).toHaveTextContent('nao_autenticada'));
+      expect(screen.getByTestId('usuario')).toHaveTextContent('ninguem');
+    });
+
+    it('AUTH-G3 — sem resposta do servidor: continua aberto com os dados salvos e tenta de novo quando a rede volta', async () => {
+      noApp = true;
+      sessionService.sessaoNativaGuardada.mockReturnValue(GUARDADA);
+      sessionService.restaurarSessaoNativaAtual.mockResolvedValueOnce({ autenticado: true, offline: true, contexto: GUARDADA });
+      await montarAuth();
+      expect(screen.getByTestId('autenticado')).toHaveTextContent('true');
+      expect(screen.getByTestId('offline')).toHaveTextContent('true');
+      sessionService.restaurarSessaoNativaAtual.mockResolvedValue({ autenticado: true, contexto: GUARDADA });
+      await act(async () => { window.dispatchEvent(new Event('online')); });
+      await waitFor(() => expect(screen.getByTestId('offline')).toHaveTextContent('false'));
+    });
+
+    it('AUTH-G4 — a pessoa sai antes de o servidor responder: a resposta não traz a conta de volta', async () => {
+      noApp = true;
+      sessionService.sessaoNativaGuardada.mockReturnValue(GUARDADA);
+      const responder = servidorQueDemora();
+      await montarAuth();
+      sessionService.sessaoNativaGuardada.mockReturnValue(null);
+      await act(async () => { screen.getByText('sair').click(); });
+      await responder({ autenticado: true, contexto: GUARDADA });
+      expect(screen.getByTestId('autenticado')).toHaveTextContent('false');
+      expect(screen.getByTestId('usuario')).toHaveTextContent('ninguem');
+      expect(sessionService.renovarSessaoNativaAtual).not.toHaveBeenCalled();
+    });
+
+    it('AUTH-G6 — no site, mesmo com sessão guardada: espera o servidor, como antes', async () => {
+      sessionService.sessaoNativaGuardada.mockReturnValue(GUARDADA);
+      const responder = servidorQueDemora();
+      await montarAuth();
+      expect(screen.getByTestId('autenticado')).toHaveTextContent('false');
+      expect(screen.getByTestId('loading-auth')).toHaveTextContent('true');
+      await responder({ autenticado: true, contexto: GUARDADA });
+      await waitFor(() => expect(screen.getByTestId('autenticado')).toHaveTextContent('true'));
+    });
+
+    it('AUTH-G5 — no app sem sessão guardada utilizável: espera o servidor, como antes', async () => {
+      noApp = true;
+      const responder = servidorQueDemora();
+      await montarAuth();
+      expect(screen.getByTestId('autenticado')).toHaveTextContent('false');
+      expect(screen.getByTestId('loading-auth')).toHaveTextContent('true');
+      await responder({ autenticado: true, contexto: GUARDADA });
+      await waitFor(() => expect(screen.getByTestId('autenticado')).toHaveTextContent('true'));
+    });
   });
 
   it('AUTH11 — login recusado NÃO autentica e não cai na Base44', async () => {

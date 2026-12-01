@@ -31,6 +31,7 @@ import {
   RAZOES_DE_SESSAO,
   loginNativo,
   restaurarSessaoNativa,
+  sessaoNativaGuardadaUtilizavel,
   renovarSessaoNativa,
   concluirTrocaSenhaInicialNativa,
   descartarTrocaSenhaPendenteNativa,
@@ -216,6 +217,14 @@ export const descartarTrocaSenhaPendente = () => descartarTrocaSenhaPendenteNati
  * @throws {ApiError} indisponibilidade — a sessão não foi validada nem negada
  */
 export const restaurarSessaoNativaAtual = () => restaurarSessaoNativa();
+
+/**
+ * A sessão guardada no aparelho que o app pode usar para abrir a tela antes de o servidor responder (D-PROD-401),
+ * ou `null`. Não substitui a confirmação: quem abre com ela chama `restaurarSessaoNativaAtual` em seguida.
+ *
+ * @returns {{usuario_id: string, cliente_id: string, login?: string}|null}
+ */
+export const sessaoNativaGuardada = () => sessaoNativaGuardadaUtilizavel();
 
 /**
  * Renova a sessão guardada no aparelho (D-PROD-294). Nunca lança.

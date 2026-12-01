@@ -11651,4 +11651,17 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Etapa 1c (2026-12-01, a pedido do proprietário depois do TESTE 43):** o SQLite guarda **só o que não pode se perder**: a fila do motor, a fila antiga de cadastros, as pendências, as fotos e os áudios que esperam envio. As **cópias do servidor** (respostas guardadas e cópias das listas do mapa) voltam para o **IndexedDB também no app**, porque atravessar a ponte nativa a cada leitura deixava o mapa e a abertura mais lentos que no TESTE 41. As cópias que o v1/v2 deixaram no SQLite são apagadas (passo 3 do esquema, idempotente), e a fila que um pacote v1 grave na tabela genérica passa para a própria a cada abertura, dentro do banco. Esquema mais novo que o código faz o app recusar o banco. A cerca por versão fica só na fila do motor (banco só de fila); no banco principal, que mistura filas e cópias, as filas antigas já copiadas são esvaziadas em vez de travar o banco inteiro.
 - **Relatório:** [`MAIKE-SQLITE-ETAPA1-D399-REPORT.md`](./MAIKE-SQLITE-ETAPA1-D399-REPORT.md)
 
-<!-- Próxima decisão: D-PROD-400 -->
+## D-PROD-401 — O app abre com a sessão guardada no aparelho; o servidor confirma por trás
+
+**Data:** 2026-12-01 · **Origem:** o proprietário, depois de medir a abertura no celular (TESTE 50: a tela só pedia os dados do mapa 2,3 s depois de o app iniciar): "vamos abrir direto na sessão guardada por trás" · **Migration do servidor:** nenhuma · **APK:** não precisa
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-401 (a D-PROD-400 está reservada pela PR #488). O marcador passa a D-PROD-402. Conferir de novo antes do merge (regra A5).
+
+- **Antes:** com internet, o app só montava a tela depois de o servidor confirmar a sessão ("sem confirmação não há sessão"). Sem internet já abria com a sessão guardada (D-PROD-294).
+- **Decisão:** **no app**, quando existe sessão guardada utilizável — as mesmas três condições da D-PROD-294: token guardado no aparelho, no prazo pelo relógio local, e o último contexto confirmado pelo servidor ser do tenant dono do armazenamento do aparelho —, a tela abre **na hora** com ela e a confirmação com o servidor roda **por trás**: confirmou, segue e renova; **recusou, volta ao login** (token e contexto guardado apagados, como já era); sem resposta, continua com os dados salvos e tenta de novo quando a rede volta ou a cada minuto.
+- **O que não muda:** o servidor continua decidindo tudo — toda leitura e gravação leva o token e é recusada se ele não valer; a tela só mostra antes o que já está guardado no aparelho. Sem sessão guardada utilizável (primeiro acesso, token vencido, outra conta) o app espera o servidor, como antes. O **site** não muda: continua esperando a confirmação.
+- **Sair no meio:** se a pessoa sai ou troca de conta enquanto o servidor responde, a resposta é descartada.
+- **Onde:** `sessaoGuardadaUtilizavel` (`src/apis/session/nativeSessionApi.js`), `sessaoNativaGuardada` (`src/services/sessionService.js`), `restaurarSessao` e `revalidarEmSegundoPlano` (`src/lib/AuthContext.jsx`). Testes: AUTH-G1 a AUTH-G6 (`sessaoShell.test.jsx`), SG-01 e SG-02 (`sessaoOfflineApp.test.js`).
+- **Junto (medição):** no canal de teste, o selo mostra os tempos da abertura (`src/lib/app/temposDeAbertura.js`); foi com eles que se viu que o banco do aparelho não era o que segurava a abertura. Ver a etapa 1e do [`MAIKE-SQLITE-ETAPA1-D399-REPORT.md`](./MAIKE-SQLITE-ETAPA1-D399-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-402 -->

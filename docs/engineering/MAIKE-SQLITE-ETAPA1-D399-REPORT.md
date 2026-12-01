@@ -338,3 +338,14 @@ SQ-10 e E1B passam a esperar os passos de fundo; suíte completa 4770/4770.
 
 **Conferir no celular:** fechar o app e abrir de novo — o mapa deve aparecer com pastos, nomes, lotes e cochos de uma
 vez, a partir da cópia guardada. Não é possível medir isso daqui; vale a conferência no aparelho.
+
+### Medição no celular (TESTES 49 e 50) e o que ela mostrou
+
+O selo do canal de teste passou a mostrar os tempos da abertura. No TESTE 50: `inicio 0,7 · banco 1,6 · pede 3,0 ·
+lotes 3,2 · pastos 3,3 · servidor 4,3 · mapa 5,2 · parou 5,3 · letra 5,6 · nomes-pede 6,1 · nomes 7,9` (segundos).
+O banco do aparelho abre em 1,6 s sem ninguém esperando, e a cópia chega 0,3 s depois de pedida: **o SQLite não segura
+mais a abertura**. O tempo está em: a tela só pedir os dados aos 3,0 s (a sessão esperava o servidor — D-PROD-401), o
+mapa nativo ficar pronto (1,9 s) e os nomes (2,7 s).
+
+Ajustes: a abertura com a sessão guardada (D-PROD-401); a letra dos nomes e o código do mapa carregam junto com a
+sessão; na abertura, os nomes saem sem a espera do "mapa parado".
