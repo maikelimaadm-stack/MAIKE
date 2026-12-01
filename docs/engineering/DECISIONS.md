@@ -11680,4 +11680,6 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Testes:** `tests/smoke/editorCliqueNoMapaD402.test.jsx` (C1 a C6); em `editorNoMapaD385.test.jsx`, o desenho novo passou a mandar `selecionado` e `tocavel` (mudança de propósito).
 - **Relatório:** [`MAIKE-EDITOR-CLIQUE-D402-REPORT.md`](./MAIKE-EDITOR-CLIQUE-D402-REPORT.md)
 
+- **Junto (pedido do proprietário antes do merge):** o identificador do lote (bolinha de 16 px) fica DENTRO do ícone do lote, no canto de cima à direita (`DESLOC_IDENT_PX` de [22, −22] para [14, −13]); antes metade dela saía para fora e cobria o lote do lado.
+
 <!-- Próxima decisão: D-PROD-403 -->
