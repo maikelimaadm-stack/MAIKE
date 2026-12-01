@@ -6,6 +6,7 @@ import { gravarPontosEmLote } from "@/services/pontosEmLoteService";
 import useSetorAreas from "@/hooks/useSetorAreas";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { aplicarTipoATodos, CHAVES_DOS_PONTOS_GRAVADOS, conferirLote, novoItemDoLote } from "@/domain/mapa/cadastroPontosEmLote";
+import { normalizarLigacao } from "@/domain/mapa/ligacaoPontoReferencia";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
 import { useTiposDePonto } from "./useTiposDePonto";
 
@@ -115,5 +116,7 @@ export function useLoteDePontos({ empresaId, areasDoMapa = [], pontosDoMapa = []
   }, [salvando, itens, conferencia, empresaId, areas, setores, iconesConfig, queryClient]);
 
   const aberto = itens.find((i) => i.tempId === abertoId) || null;
-  return { itens, aberto, abrir: setAbertoId, adicionar, tirarUltimo, remover, alterar, aplicarATodos, limpar, salvar, salvando, progresso, conferencia, conferido };
+  /** os depósitos da fazenda, para o "Para todos" do cocho */
+  const depositos = useMemo(() => suplementacao.filter((p) => normalizarLigacao(p?.categoria_ponto) === "DEPOSITO"), [suplementacao]);
+  return { depositos, itens, aberto, abrir: setAbertoId, adicionar, tirarUltimo, remover, alterar, aplicarATodos, limpar, salvar, salvando, progresso, conferencia, conferido };
 }
