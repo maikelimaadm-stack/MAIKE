@@ -2,19 +2,26 @@
  * D-PROD-174 — Cadastro de Áreas, Pontos e Linhas no motor Base1:
  *  - a tela é a do motor (abas Áreas/Pontos/Linhas, "+ Novo", grade, registro com os campos travados);
  *  - GPS, seleção no mapa, importação e as ações em lote ficam em "Mais opções"; as de lote pedem seleção;
- *  - o registro tem "Editar no mapa";
+ *  - o registro tem "Editar no mapa" (desde a D-PROD-408, no editor do Mapa Geral: `?editor=editar&tipo=…&id=…`);
  *  - `SelectDoMotor` dá aos formulários do mapa a lista do motor com a mesma interface do Select antigo;
  *  - a junção dos pontos com suplementação e bebedouro segue a regra da tabela antiga.
  */
 import React from "react";
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, within, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("@/hooks/useEmpresaSelecionadaId", () => ({ useEmpresaSelecionadaId: () => "emp-1" }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/components/mapa/MapaDesenho", () => ({ default: ({ tipoDesenho, itemEditando, onCancelar }) => <div data-testid="editor-geometria">{tipoDesenho}:{itemEditando.id}<button onClick={onCancelar}>Sair do mapa</button></div> }));
+vi.mock("@/components/mapa/MapaDesenho", () => ({ default: () => <div data-testid="desenho-gps" /> }));
+/** D-PROD-408: o endereço de agora (o "Editar no mapa" abre o editor do Mapa Geral pelo endereço). */
+const rota = { atual: "" };
+function SondaDeRota() {
+  const l = useLocation();
+  rota.atual = `${l.pathname}${l.search}`;
+  return null;
+}
 
 const AREAS = [
   { id: "a1", empresa_id: "emp-1", nome: "PIQUETE 01", sigla: "P1", numero_area: "1", setor_id: "s1", setor_nome: "NORTE", tipo_cultura: "Pastagem", tipo_pastagem: "Marandu", tamanho_hectares: 12.5, capacidade_maxima: 40, quantidade_atual: 10, status_ocupacao: "Ocupado", aproveitamento_classificacao: "Média", coordenadas: { coords: [[-15.6, -56.1], [-15.6, -56.09], [-15.61, -56.09]], cor: "#61aad9" } },
@@ -47,7 +54,7 @@ const montar = async () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter><MapaCadastro /></MemoryRouter>
+      <MemoryRouter><SondaDeRota /><MapaCadastro /></MemoryRouter>
     </QueryClientProvider>,
   );
   await screen.findByText("PIQUETE 01");
@@ -55,19 +62,17 @@ const montar = async () => {
 
 describe("Cadastro de Áreas, Pontos e Linhas no motor", () => {
   it.each([
-    ["Áreas", "PIQUETE 01", "Editar área", "area:a1"],
-    ["Pontos", "COCHO TESTE", "Editar posição", "ponto:p1"],
-    ["Linhas", "CERCA TESTE", "Editar traçado", "linha:l1"],
-  ])("abre a geometria do registro em %s pelo botão direto", async (aba, nome, acao, resultado) => {
+    ["Áreas", "PIQUETE 01", "Editar área", "tipo=area&id=a1"],
+    ["Pontos", "COCHO TESTE", "Editar posição", "tipo=ponto&id=p1"],
+    ["Linhas", "CERCA TESTE", "Editar traçado", "tipo=linha&id=l1"],
+  ])("abre a geometria do registro em %s pelo botão direto (no editor do Mapa Geral)", async (aba, nome, acao, resultado) => {
     await montar();
     fireEvent.click(screen.getByRole("tab", { name: aba }));
     fireEvent.doubleClick(await screen.findByText(nome));
     fireEvent.keyDown(await screen.findByRole("button", { name: "Editar" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("menuitem", { name: acao }));
-    expect(await screen.findByTestId("editor-geometria")).toHaveTextContent(resultado);
-    expect(document.body.style.pointerEvents).not.toBe("none");
-    fireEvent.click(screen.getByRole("button", { name: "Sair do mapa" }));
-    expect(await screen.findByRole("button", { name: "Novo" })).toBeEnabled();
+    await waitFor(() => expect(rota.atual).toBe(`/mapageral?editor=editar&${resultado}`));
+    expect(screen.queryByTestId("desenho-gps")).toBeNull();
     expect(document.body.style.pointerEvents).not.toBe("none");
   });
   it.each([

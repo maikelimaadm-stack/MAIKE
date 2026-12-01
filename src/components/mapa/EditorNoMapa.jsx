@@ -27,6 +27,23 @@ const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "map
 /** O que o Mapa Geral relê depois de cada gravação daqui: só o que mudou (e não as doze leituras do mapa). */
 const RELER = { area: ["areas"], linha: ["linhas"], ponto: ["pontos", "pontosSuplementacao"] };
 const TUDO_LIBERADO = Object.freeze({ novo: true, editar: true, excluir: true });
+/** D-PROD-408: o zoom (do MapLibre) com que o ponto pedido pelo Cadastro do Mapa abre na mira. */
+const ZOOM_DO_PONTO_PEDIDO = 18;
+
+/**
+ * D-PROD-408: o desenho com que o editor abre por um pedido do Cadastro do Mapa (sem a permissão, nenhum: o editor
+ * abre parado e o Mapa Geral já barrou o pedido antes). A forma do pasto e da linha começa depois, no efeito de abrir.
+ * @param {{ acao: "lote" | "novo" | "editar", tipo?: string | null, item?: any } | null} pedido
+ * @param {{ novo?: boolean, editar?: boolean } | undefined} pode
+ * @returns {null | { tipo: "area" | "linha" | "ponto" | "lote", mover?: any }}
+ */
+function modoDoPedido(pedido, pode) {
+  if (!pedido) return null;
+  if (pedido.acao === "lote") return pode?.novo ? { tipo: "lote" } : null;
+  if (pedido.acao === "novo") return pode?.novo && (pedido.tipo === "area" || pedido.tipo === "linha" || pedido.tipo === "ponto") ? { tipo: pedido.tipo } : null;
+  if (pedido.acao === "editar" && pedido.tipo === "ponto" && pedido.item) return pode?.editar ? { tipo: "ponto", mover: pedido.item } : null;
+  return null;
+}
 
 /**
  * D-PROD-385 — o editor do mapa EM CIMA do Mapa Geral: tudo acontece no mesmo mapa (não troca de tela, de imagem, de
@@ -70,16 +87,21 @@ const TUDO_LIBERADO = Object.freeze({ novo: true, editar: true, excluir: true })
  *   pontosDoMapa?: any[],
  *   pode?: { novo?: boolean, editar?: boolean, excluir?: boolean },
  *   comMouse?: boolean,
- *   soLote?: boolean,
+ *   pedido?: { acao: "lote" | "novo" | "editar", tipo?: string | null, item?: any } | null,
  * }} props `comMouse` (D-PROD-402): força o jeito do computador (true) ou do toque (false); sem ele, pela mídia do aparelho; `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
  *   permissão do Cadastro do Mapa deixa fazer aqui (sem ela, a ação não aparece); `soRegua`: abre direto na régua e fecha ao concluir ou descartar (a régua das abas do Mapa Geral); `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
  *   o que já existe no mapa (os alvos do ímã)
  *
- * D-PROD-405 — pontos em lote (o "Ponto" do "+" e o "Cadastrar em lote" do Cadastro do Mapa, com `soLote`): marcar
+ * D-PROD-405 — pontos em lote (o "Ponto" do "+" e o "Cadastrar em lote" do Cadastro do Mapa, `pedido` lote): marcar
  * vários pontos seguidos (no computador pelo clique; no celular pela mira e Adicionar), ver a lista, dar o tipo e o
  * nome a cada um (ou um tipo para todos, com nomes em sequência) e salvar todos. A regra é a de `cadastroPontosEmLote`
  * e a gravação a do cadastro de um ponto (`pontosEmLoteService`). No computador a lista fica num painel à esquerda,
  * com o mapa à vista; no celular, na janela por cima do mapa ("Lista" na barra de baixo).
+ *
+ * D-PROD-408 — `pedido`: o editor aberto pelo Cadastro do Mapa (`pedidoDoEditor`) já começa no que foi pedido — o lote
+ * de pontos; desenhando um pasto, uma linha ou um ponto ("+ Novo"); editando a forma de um pasto ou de uma linha
+ * ("Editar no mapa", com o desenho enquadrado) ou movendo um ponto (a mira em cima dele). Como a régua das abas, não
+ * tem "editor parado" para onde voltar: salvar, descartar ou fechar fecha o editor (e o Mapa Geral volta ao cadastro).
  */
 export default function EditorNoMapa({
   mapa,
@@ -96,7 +118,7 @@ export default function EditorNoMapa({
   pontosDoMapa = [],
   pode = TUDO_LIBERADO,
   comMouse,
-  soLote = false,
+  pedido = null,
 }) {
   /** D-PROD-402: computador com mouse (o teste injeta `comMouse`) */
   const [mouseNoAparelho] = useState(() => (typeof comMouse === "boolean" ? comMouse : temMouse()));
@@ -104,7 +126,7 @@ export default function EditorNoMapa({
   const empresaId = useEmpresaSelecionadaId();
   const [menu, setMenu] = useState(/** @type {null | "mais" | "pontos"} */ (null));
   /** o que está sendo desenhado (ou medido); `mover`: o ponto que já existe e está sendo levado a outro lugar */
-  const [modo, setModo] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto" | "medir" | "lote", tipoPonto?: string, mover?: any }} */ (soRegua ? { tipo: "medir" } : soLote && pode?.novo ? { tipo: "lote" } : null));
+  const [modo, setModo] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto" | "medir" | "lote", tipoPonto?: string, mover?: any }} */ (soRegua ? { tipo: "medir" } : modoDoPedido(pedido, pode)));
   const onFecharRef = useRef(onFechar);
   onFecharRef.current = onFechar;
   const [pontos, setPontos] = useState(/** @type {Array<{ lat: number, lng: number }>} */ ([]));
@@ -305,8 +327,9 @@ export default function EditorNoMapa({
   };
   const limparLote = lote.limpar;
   const sairDoDesenho = useCallback(() => {
-    // a régua das abas não tem "editor parado" para onde voltar: sair fecha
-    if (soRegua || soLote) {
+    // a régua das abas e o editor aberto pelo Cadastro do Mapa (D-PROD-408) não têm "editor parado" para onde voltar:
+    // sair fecha
+    if (soRegua || pedido) {
       onFecharRef.current();
       return;
     }
@@ -319,7 +342,7 @@ export default function EditorNoMapa({
     setJanela(null);
     setHistorico([]);
     setDescartando(false);
-  }, [soRegua, soLote, limparLote]);
+  }, [soRegua, pedido, limparLote]);
 
   /** O registro mais novo do item (a lista do mapa se atualiza depois de cada gravação): é a versão dele que o
    *  servidor confere ao gravar. Sem ele na lista, o que foi tocado. */
@@ -415,7 +438,7 @@ export default function EditorNoMapa({
     const vertices = (tipo === "area" ? stripClosingVertex(lidos) : lidos).map((p) => ({ lat: p.lat, lng: p.lng }));
     if (vertices.length < (tipo === "area" ? 3 : 2)) {
       toast.error("Não há um desenho para editar aqui.");
-      return;
+      return false;
     }
     setPontos(vertices);
     setHistorico([]);
@@ -423,10 +446,32 @@ export default function EditorNoMapa({
     setForma({ tipo, item, estendendo: false, inicio: vertices.length, original: vertices });
     // o desenho inteiro já está à vista: o mapa não sai do lugar. Senão, o mapa enquadra o desenho (ou, sem isso,
     // leva o meio dele ao meio da tela)
-    if (cabeNaTela(vertices, cameraRef.current)) return;
+    if (cabeNaTela(vertices, cameraRef.current)) return true;
     if (typeof mapa?.enquadrar === "function") mapa.enquadrar(vertices);
     else mapa?.centrar?.(vertices.reduce((t, q) => t + q.lat, 0) / vertices.length, vertices.reduce((t, q) => t + q.lng, 0) / vertices.length);
+    return true;
   };
+  /**
+   * Mover um ponto que já existe: a mira em cima dele (no pedido do cadastro, já com o zoom de perto).
+   * @param {any} item @param {number} [zoom]
+   */
+  const centrarNoPonto = (item, zoom) => {
+    const c = item?.coordenadas;
+    if (!c || !Number.isFinite(Number(c.lat)) || !Number.isFinite(Number(c.lng))) return;
+    if (zoom === undefined) mapa?.centrar?.(Number(c.lat), Number(c.lng));
+    else mapa?.centrar?.(Number(c.lat), Number(c.lng), zoom);
+  };
+
+  // D-PROD-408: a edição pedida pelo Cadastro do Mapa começa uma vez, ao abrir: a forma do pasto ou da linha (enquadrada)
+  // ou o ponto na mira. Um desenho que não dá para editar fecha (o Mapa Geral avisa a volta ao cadastro).
+  const pedidoComecouRef = useRef(false);
+  useEffect(() => {
+    if (pedidoComecouRef.current || pedido?.acao !== "editar" || !pedido.item || !pode?.editar) return;
+    pedidoComecouRef.current = true;
+    if (pedido.tipo === "ponto") centrarNoPonto(pedido.item, ZOOM_DO_PONTO_PEDIDO);
+    else if (!editarForma(pedido.tipo, pedido.item)) onFecharRef.current();
+    // só ao abrir: o pedido não muda com o editor aberto (outro pedido remonta o editor)
+  }, []);
   /** Solta o ponto selecionado onde a mira está AGORA (mesmo que o mapa ainda não tenha avisado que parou). */
   const confirmarPonto = () => {
     if (selecionado == null) return;
@@ -656,7 +701,7 @@ export default function EditorNoMapa({
     if (temTrabalho) setDescartando(true);
     else sairDoDesenho();
   };
-  const rotuloDoVoltar = passoAtras ? "Cancelar" : parado ? "Fechar editor" : soRegua ? "Fechar régua" : soLote && !lote.itens.length ? "Fechar" : "Descartar";
+  const rotuloDoVoltar = passoAtras ? "Cancelar" : parado ? "Fechar editor" : soRegua ? "Fechar régua" : pedido?.acao === "lote" && !lote.itens.length ? "Fechar" : "Descartar";
 
   // o que os ouvintes (toque no desenho, mouse no mapa) usam: sempre o de agora, sem religar a cada mudança
   maoRef.current = {
@@ -878,7 +923,7 @@ export default function EditorNoMapa({
             <Bloco icone={<FileText size={24} aria-hidden />} texto="Editar detalhes" onClick={() => { const t = tocado; onLimparItemTocado(); setJanela({ tipo: t.tipo, item: maisNovo(t.tipo, t.item) }); }} />
           )}
           {pode?.editar && (tocado.tipo === "ponto" ? (
-            <Bloco icone={<Move size={24} aria-hidden />} texto="Mover" onClick={() => { const t = tocado; const item = maisNovo("ponto", t.item); onLimparItemTocado(); comecar("ponto", { mover: item }); const c = item?.coordenadas; if (c) mapa?.centrar?.(Number(c.lat), Number(c.lng)); }} />
+            <Bloco icone={<Move size={24} aria-hidden />} texto="Mover" onClick={() => { const t = tocado; const item = maisNovo("ponto", t.item); onLimparItemTocado(); comecar("ponto", { mover: item }); centrarNoPonto(item); }} />
           ) : (
             <Bloco icone={<PenLine size={24} aria-hidden />} texto={tocado.tipo === "area" ? "Editar forma" : "Editar traçado"} onClick={() => { const t = tocado; onLimparItemTocado(); editarForma(t.tipo, t.item); }} />
           ))}
