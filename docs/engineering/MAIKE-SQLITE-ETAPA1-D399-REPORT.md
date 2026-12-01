@@ -313,3 +313,28 @@ nativa, um por camada, em fila única. No TESTE 41 eram leituras do IndexedDB, d
 
 **Testes:** `armazenamentoSQLiteEtapa1c` E1C-14 (muitas leituras leves, uma ida ao banco; gravar/remover acompanham;
 reabrir o app lê do banco) e E1C-15 (12 camadas, uma ida ao banco; gravações renovam a leitura).
+
+## Etapa 1e — reabrir o app não espera o banco do aparelho
+
+**Sintoma (TESTE 47):** ao fechar e abrir o app, o mapa voltava a "carregar tudo": camadas vazias e depois, uma a uma.
+
+**Causa:** a primeira leitura de cada camada (`getMapaCachedData`) junta a cópia com o que espera envio, e essa
+junção esperava `armazenamentoPronto()`: abrir o SQLite e, na mesma espera, dois passos no IndexedDB (a cerca e a
+limpeza das filas antigas), cada um com até 3 s de tolerância. A cópia do mapa (que está no IndexedDB e sai rápido)
+ficava presa atrás disso.
+
+**Correção:**
+- `armazenamentoPronto.js`: a cerca, a limpeza das filas antigas e a limpeza de arquivos soltos rodam **por trás**
+  (`passosDeFundoDoArmazenamento`), depois de o lado estar decidido; nenhuma tela espera por eles.
+  `armazenamentoJaDecidido()` diz, sem esperar, se o banco já respondeu.
+- `mapaCacheService.js`: enquanto o banco abre, a camada mostra a cópia na hora (sem as marcas de "esperando envio").
+  Quando o banco responde, **só se houver algo na fila** (`haAlgoNaFilaDoAparelho`, sem filtro de sessão, e a fila
+  antiga), o mapa recebe um `atualizar-mapa` com `jaBuscado` e reaplica as cópias com a fila — sem ir ao servidor.
+  Uma vez por abertura.
+- Letras do mapa menores (pedido do dono): nome do pasto 12 → 10,5 px, hectares 10 → 9 px, metragem 10,5 → 9,5 px.
+
+**Testes:** E1C-16 (o banco seguro pelo teste: a lista sai antes; sem fila, nenhum aviso; com fila, um aviso só);
+SQ-10 e E1B passam a esperar os passos de fundo; suíte completa 4770/4770.
+
+**Conferir no celular:** fechar o app e abrir de novo — o mapa deve aparecer com pastos, nomes, lotes e cochos de uma
+vez, a partir da cópia guardada. Não é possível medir isso daqui; vale a conferência no aparelho.

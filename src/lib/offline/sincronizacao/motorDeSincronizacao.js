@@ -1208,6 +1208,16 @@ export const temRegistrosNaoEnviados = async () => {
 };
 
 /**
+ * Há algo na fila do aparelho que ainda não subiu, de QUALQUER sessão? Para a abertura do app, antes de a sessão
+ * estar montada: só diz se vale reler as telas com a fila (quem mostra continua filtrando pela sessão).
+ */
+export const haAlgoNaFilaDoAparelho = async () => {
+  const fila = portaDaFila();
+  if (!fila) return false;
+  return (await fila.listarResumo()).some((item) => item.estado !== 'enviado');
+};
+
+/**
  * "Tentar de novo": o item volta para a fila (ex.: a pessoa deu entrada no
  * estoque que faltava). Só itens desta sessão.
  * @param {string} id

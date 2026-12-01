@@ -36,8 +36,8 @@ export const ZOOM_DAS_SIGLAS_COM_MUITOS = 15;
 export const MUITOS_PASTOS = 450;
 
 /** Letra do nome e da linha de baixo (hectares), em px, no tamanho normal. */
-export const LETRA_DO_NOME_PX = 12;
-export const LETRA_DA_AREA_PX = 10;
+export const LETRA_DO_NOME_PX = 10.5;
+export const LETRA_DA_AREA_PX = 9;
 
 /** Nome com mais letras do que isto é cortado em CORTE_DO_NOME + "...". */
 export const MAXIMO_DE_LETRAS = 23;

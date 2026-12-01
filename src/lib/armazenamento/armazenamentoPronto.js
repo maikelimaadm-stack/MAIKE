@@ -39,6 +39,10 @@ import { limparArquivosSoltos } from './lojaGenerica.js';
 
 /** @type {Promise<LadoDoArmazenamento>|null} */
 let decidindo = null;
+/** @type {LadoDoArmazenamento|null} */
+let decidido = null;
+/** @type {Promise<void>} */
+let passosDeFundo = Promise.resolve();
 
 /** Marca, fora do SQLite, de que o aparelho já passou para o SQLite (a cópia valeu). */
 export const MARCA_JA_NO_SQLITE = 'maike_armazenamento_sqlite';
@@ -137,10 +141,14 @@ const decidir = async () => {
     return 'indexeddb';
   }
   gravarMarcaLocal(MARCA_JA_NO_SQLITE);
-  await umaVezNoIndexedDB(MARCA_DA_CERCA, () => levantarCercaNoIndexedDB(), 'cerca na fila do motor do IndexedDB');
-  await umaVezNoIndexedDB(MARCA_FILAS_ESVAZIADAS, () => esvaziarFilasDoIndexedDB(), 'limpeza das filas antigas do IndexedDB');
-  // Por trás, na vez baixa do banco: a abertura não espera a limpeza (ela nunca lança).
-  void limparArquivosSoltos();
+  // Por trás: a abertura NÃO espera estes passos (nenhum deles lança). Os dois do IndexedDB só protegem contra um
+  // pacote antigo e podem levar até 3 s cada num aparelho em que o IndexedDB esteja ocupado; a limpeza de arquivos
+  // vai na vez baixa do banco. As filas já podem ser usadas.
+  passosDeFundo = (async () => {
+    await umaVezNoIndexedDB(MARCA_DA_CERCA, () => levantarCercaNoIndexedDB(), 'cerca na fila do motor do IndexedDB');
+    await umaVezNoIndexedDB(MARCA_FILAS_ESVAZIADAS, () => esvaziarFilasDoIndexedDB(), 'limpeza das filas antigas do IndexedDB');
+    await limparArquivosSoltos();
+  })();
   return 'sqlite';
 };
 
@@ -149,11 +157,28 @@ const decidir = async () => {
  * @returns {Promise<LadoDoArmazenamento>}
  */
 export const armazenamentoPronto = () => {
-  if (!decidindo) decidindo = decidir().catch(() => /** @type {LadoDoArmazenamento} */ ('indexeddb'));
+  if (!decidindo) {
+    decidindo = decidir().catch(() => /** @type {LadoDoArmazenamento} */ ('indexeddb'));
+    void decidindo.then((lado) => {
+      decidido = lado;
+    });
+  }
   return decidindo;
 };
+
+/**
+ * O lado já decidido nesta abertura, ou `null` enquanto o banco ainda abre. Para quem não pode esperar (a primeira
+ * pintura do mapa): mostra o que tem e completa quando o banco responder.
+ * @returns {LadoDoArmazenamento|null}
+ */
+export const armazenamentoJaDecidido = () => (usaSQLite() ? decidido : 'indexeddb');
+
+/** Os passos que rodam por trás depois da abertura (para teste esperar por eles). Nunca rejeita. */
+export const passosDeFundoDoArmazenamento = () => passosDeFundo;
 
 /** Só para teste: esquece a decisão (como se o app abrisse de novo). */
 export const reiniciarArmazenamentoDeTeste = () => {
   decidindo = null;
+  decidido = null;
+  passosDeFundo = Promise.resolve();
 };

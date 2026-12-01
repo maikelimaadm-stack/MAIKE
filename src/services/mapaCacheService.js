@@ -23,6 +23,7 @@ import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import {
   getEntityCacheItems,
   getEntityCacheRecord,
+  getEntitySyncQueue,
   setEntityCacheItems,
   deleteEntityCacheRecord,
 } from '@/components/offline/IndexedDBManager';
@@ -55,6 +56,8 @@ import { comTransferenciasCanceladasAguardando } from '@/services/cancelamentosA
 import { comMovimentacoesDoAparelho } from '@/services/historicoAguardandoEnvioService';
 import { listMedicoesForragem, listDescansoPastos } from '@/apis/medicoes-forragem';
 import { listarItensDaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
+import { armazenamentoJaDecidido, armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
+import { haAlgoNaFilaDoAparelho } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import {
   listAplicacoesMedicamento,
   listEventosSanitarios,
@@ -295,6 +298,26 @@ const VISAO_DO_QUE_ESPERA_ENVIO = {
 };
 
 /**
+ * A abertura do app mostrou as cópias sem as filas (o banco ainda abria). Quando ele responde: se há algo esperando
+ * envio, o mapa reaplica as cópias com a visão das filas (sem ir ao servidor); se não há, nada muda na tela.
+ * Uma vez só por abertura.
+ */
+let reaplicacaoMarcada = false;
+const reaplicarQuandoAsFilasChegarem = () => {
+  if (reaplicacaoMarcada) return;
+  reaplicacaoMarcada = true;
+  void armazenamentoPronto()
+    .then(async () => {
+      // sem filtro de sessão: nesta hora a sessão pode ainda não estar montada; reaplicar à toa só relê a cópia
+      const [antiga, doMotor] = await Promise.all([getEntitySyncQueue().catch(() => []), haAlgoNaFilaDoAparelho().catch(() => false)]);
+      if ((antiga.length || doMotor) && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: { jaBuscado: true } }));
+      }
+    })
+    .catch(() => {});
+};
+
+/**
  * @param {string} cacheKey
  * @param {any[]} itens
  * @param {string|null|undefined} empresaId
@@ -302,6 +325,13 @@ const VISAO_DO_QUE_ESPERA_ENVIO = {
 const comOQueEsperaEnvio = async (cacheKey, itens, empresaId) => {
   const visao = VISAO_DO_QUE_ESPERA_ENVIO[cacheKey];
   if (!visao) return itens;
+  // O banco do aparelho (as filas) ainda está abrindo: a tela NÃO espera por ele para mostrar a cópia. Mostra a cópia
+  // já e, quando o banco responder, reaplica só se houver algo esperando envio (ver `reaplicarQuandoAsFilasChegarem`).
+  if (armazenamentoJaDecidido() === null) {
+    reaplicarQuandoAsFilasChegarem();
+    const lista = SEM_MARCAS(itens);
+    return cacheKey === 'tarefas' ? lista.filter(tarefaAbertaNoMapa) : lista;
+  }
   try {
     return await visao(Array.isArray(itens) ? itens : [], empresaId ?? null);
   } catch {

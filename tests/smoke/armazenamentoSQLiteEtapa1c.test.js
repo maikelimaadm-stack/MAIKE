@@ -18,6 +18,7 @@
  *  E1C-10 a contagem da fila é feita no banco (COUNT), sem trazer os itens
  *  E1C-11 no app, ler a lista do mapa e as respostas não passa pela ponte do SQLite
  *  E1C-12 runtime: cópia vazia de verdade não puxa as outras fazendas; falha ao guardar a cópia não derruba a lista
+ *  E1C-16 ao reabrir, a lista do mapa não espera o banco do aparelho; reaplica só se há algo esperando envio
  *  E1C-13 a tela da fila tenta de novo sozinha depois de uma leitura que falhou, e não mostra a fila de outra conta
  */
 import 'fake-indexeddb/auto';
@@ -34,6 +35,17 @@ let falso;
 let arquivos;
 let avisos;
 
+/**
+ * Os passos que a abertura deixa rodando por trás (cerca e limpeza no IndexedDB) têm de acabar antes do teste seguinte:
+ * senão a marca de um teste cai no `localStorage` do próximo.
+ * @type {Array<{ passosDeFundoDoArmazenamento: () => Promise<void> }>}
+ */
+const abertos = [];
+const lembrar = (pronto) => {
+  abertos.push(pronto);
+  return pronto;
+};
+
 const carregar = async (sqlite = true) => {
   const plataforma = await import('@/lib/armazenamento/plataforma');
   plataforma.definirUsaSQLiteDeTeste(sqlite);
@@ -42,7 +54,7 @@ const carregar = async (sqlite = true) => {
   return {
     banco,
     idb: await import('@/components/offline/IndexedDBManager'),
-    pronto: await import('@/lib/armazenamento/armazenamentoPronto'),
+    pronto: lembrar(await import('@/lib/armazenamento/armazenamentoPronto')),
     fila: await import('@/lib/offline/sincronizacao/filaDeEnvio'),
     respostas: await import('@/lib/offline/respostasOffline'),
   };
@@ -84,7 +96,8 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await Promise.all(abertos.splice(0).map((p) => p.passosDeFundoDoArmazenamento()));
   avisos.mockRestore();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -611,6 +624,68 @@ describe('E1C-14/15 as filas na memória do app: o mapa não espera a ponte a ca
     const m2 = await reabrirApp();
     expect(await m2.pronto.armazenamentoPronto()).toBe('sqlite');
     expect((await m2.fila.criarFilaDoAparelho().listarResumo()).map((r) => [r.id, r.estado])).toEqual([['op_a', 'atencao']]);
+  });
+
+  it('E1C-16 ao reabrir o app, a lista do mapa aparece SEM esperar o banco do aparelho; se há algo esperando envio, o mapa reaplica depois', async () => {
+    const AREAS = [{ id: 'a1', empresa_id: 'emp-1', ativo: true, nome: 'Pasto 1' }];
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, text: async () => JSON.stringify(AREAS) })));
+    vi.stubEnv('VITE_MAIKE_API_URL', 'https://backend.exemplo.invalido');
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => true });
+    const preparar = async (m) => {
+      (await import('@/lib/auth/nativeTokenStorage')).setNativeToken('jwt.sintetico', { lembrar: true });
+      (await import('@/lib/offline/offlineTenant')).setOfflineTenant('cli_1');
+      return import('@/services/mapaCacheService');
+    };
+    let m = await carregar();
+    await m.pronto.armazenamentoPronto();
+    await (await preparar(m)).refreshMapaCacheEntry('areas', 'emp-1', { force: true });
+
+    // o banco do aparelho demora para abrir (como no celular): só abre quando o teste solta
+    const criar = falso.sqlite.createConnection;
+    let soltar = () => {};
+    const segurarOBanco = () => {
+      const portao = new Promise((r) => {
+        soltar = () => r(undefined);
+      });
+      falso.sqlite.createConnection = async (...args) => {
+        await portao;
+        return criar(...args);
+      };
+    };
+
+    // 1) reabre sem nada esperando envio: a cópia sai antes de o banco abrir, e nenhum aviso para o mapa
+    const avisosDoMapa = [];
+    const ouvir = (e) => avisosDoMapa.push(e.detail);
+    window.addEventListener('atualizar-mapa', ouvir);
+    try {
+      segurarOBanco();
+      m = await reabrirApp();
+      let mapa = await preparar(m);
+      expect(m.pronto.armazenamentoJaDecidido()).toBe(null);
+      expect((await mapa.getMapaCachedData('areas', 'emp-1')).map((a) => a.id)).toEqual(['a1']);
+      expect(m.pronto.armazenamentoJaDecidido(), 'a lista saiu com o banco ainda abrindo').toBe(null);
+      soltar();
+      await m.pronto.armazenamentoPronto();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(avisosDoMapa).toEqual([]);
+
+      // 2) com um cadastro esperando envio: a cópia sai na hora e, com o banco pronto, o mapa é avisado uma vez
+      await m.idb.queueEntitySyncOperation({ entity_name: 'AreaPastagem', operation: 'create', data: { nome: 'Novo', empresa_id: 'emp-1' } });
+      segurarOBanco();
+      m = await reabrirApp();
+      mapa = await preparar(m);
+      await Promise.all([mapa.getMapaCachedData('areas', 'emp-1'), mapa.getMapaCachedData('lotes', 'emp-1')]);
+      expect(m.pronto.armazenamentoJaDecidido()).toBe(null);
+      soltar();
+      await m.pronto.armazenamentoPronto();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(avisosDoMapa).toEqual([{ jaBuscado: true }]);
+      expect(m.pronto.armazenamentoJaDecidido()).toBe('sqlite');
+    } finally {
+      soltar();
+      falso.sqlite.createConnection = criar;
+      window.removeEventListener('atualizar-mapa', ouvir);
+    }
   });
 
   it('E1C-15 fila antiga de cadastros: as camadas leem da memória; toda gravação passa pelo banco e renova a leitura', async () => {

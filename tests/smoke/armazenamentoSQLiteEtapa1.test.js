@@ -18,6 +18,17 @@ let falso;
 let arquivos;
 
 /** Módulos frescos, com o lado escolhido (true = SQLite falso; false = IndexedDB de teste). */
+/**
+ * Os passos que a abertura deixa rodando por trás (cerca e limpeza no IndexedDB) têm de acabar antes do teste seguinte:
+ * senão a marca de um teste cai no `localStorage` do próximo.
+ * @type {Array<{ passosDeFundoDoArmazenamento: () => Promise<void> }>}
+ */
+const abertos = [];
+const lembrar = (pronto) => {
+  abertos.push(pronto);
+  return pronto;
+};
+
 const carregar = async (sqlite) => {
   const plataforma = await import('@/lib/armazenamento/plataforma');
   plataforma.definirUsaSQLiteDeTeste(sqlite);
@@ -28,7 +39,7 @@ const carregar = async (sqlite) => {
     banco,
     idb: await import('@/components/offline/IndexedDBManager'),
     loja: await import('@/lib/armazenamento/lojaGenerica'),
-    pronto: await import('@/lib/armazenamento/armazenamentoPronto'),
+    pronto: lembrar(await import('@/lib/armazenamento/armazenamentoPronto')),
     migracao: await import('@/lib/armazenamento/migrarDoIndexedDB'),
     fila: await import('@/lib/offline/sincronizacao/filaDeEnvio'),
     respostas: await import('@/lib/offline/respostasOffline'),
@@ -130,7 +141,8 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await Promise.all(abertos.splice(0).map((p) => p.passosDeFundoDoArmazenamento()));
   avisos.mockRestore();
 });
 
@@ -478,6 +490,7 @@ describe('SQLite etapa 1 — migração do IndexedDB', () => {
 
     const m = await reabrirApp(true);
     expect(await m.pronto.armazenamentoPronto()).toBe('sqlite');
+    await m.pronto.passosDeFundoDoArmazenamento();
 
     // fila do motor
     const fila = m.fila.criarFilaSQLite();

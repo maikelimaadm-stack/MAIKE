@@ -15,7 +15,7 @@ export const VISUAL = EDITOR_VISUAL;
  * A metragem de cada lado do desenho (a régua, o pasto, a linha): letra e pílula. A letra é a mesma na metragem presa
  * ao mapa (marcador) e na do lado que está sendo desenhado (ao lado da mira).
  */
-export const MEDIDA_VISUAL = Object.freeze({ letra: 10.5, altura: 17, margem: 6, cor: "#1e293b", fundo: "rgba(255, 255, 255, 0.95)" });
+export const MEDIDA_VISUAL = Object.freeze({ letra: 9.5, altura: 16, margem: 5, cor: "#1e293b", fundo: "rgba(255, 255, 255, 0.95)" });
 /** Com os pontinhos do meio à mostra (edição da forma), a metragem fica acima do meio do lado (px): não cobre o pontinho. */
 export const MEDIDA_ACIMA_DO_MEIO_PX = 16;
 

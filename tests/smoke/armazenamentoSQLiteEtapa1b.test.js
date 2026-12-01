@@ -31,6 +31,17 @@ let arquivos;
 let avisos;
 
 /** Módulos frescos no lado SQLite (ou IndexedDB com `sqlite = false`). */
+/**
+ * Os passos que a abertura deixa rodando por trás (cerca e limpeza no IndexedDB) têm de acabar antes do teste seguinte:
+ * senão a marca de um teste cai no `localStorage` do próximo.
+ * @type {Array<{ passosDeFundoDoArmazenamento: () => Promise<void> }>}
+ */
+const abertos = [];
+const lembrar = (pronto) => {
+  abertos.push(pronto);
+  return pronto;
+};
+
 const carregar = async (sqlite = true) => {
   const plataforma = await import('@/lib/armazenamento/plataforma');
   plataforma.definirUsaSQLiteDeTeste(sqlite);
@@ -41,7 +52,7 @@ const carregar = async (sqlite = true) => {
     serializacao: await import('@/lib/armazenamento/serializacao'),
     idb: await import('@/components/offline/IndexedDBManager'),
     loja: await import('@/lib/armazenamento/lojaGenerica'),
-    pronto: await import('@/lib/armazenamento/armazenamentoPronto'),
+    pronto: lembrar(await import('@/lib/armazenamento/armazenamentoPronto')),
     migracao: await import('@/lib/armazenamento/migrarDoIndexedDB'),
     fila: await import('@/lib/offline/sincronizacao/filaDeEnvio'),
     respostas: await import('@/lib/offline/respostasOffline'),
@@ -76,7 +87,8 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await Promise.all(abertos.splice(0).map((p) => p.passosDeFundoDoArmazenamento()));
   avisos.mockRestore();
   vi.useRealTimers();
 });
@@ -508,6 +520,7 @@ describe('E1B-11 migração do IndexedDB', () => {
 
     const m = await carregar();
     expect(await m.pronto.armazenamentoPronto()).toBe('sqlite');
+    await m.pronto.passosDeFundoDoArmazenamento();
     const primeira = (padrao) => falso.comandos.findIndex((c) => padrao.test(c));
     // a fila do motor antes de tudo; nenhuma cópia do servidor foi para o SQLite
     expect(primeira(/^INSERT OR REPLACE INTO fila_envio/)).toBeLessThan(primeira(/^INSERT OR REPLACE INTO registros/));
