@@ -6,6 +6,7 @@ import '@/lib/installToastsDoSistema'
 import '@/lib/installDeleteDialogInterceptor'
 import { iniciarAtualizacaoAutomatica } from '@/lib/app/atualizacaoAutomatica'
 import { pedirArmazenamentoPersistente } from '@/lib/offline/armazenamentoPersistente'
+import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura'
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -19,7 +20,8 @@ iniciarAtualizacaoAutomatica()
 
 // SQLite no app: o banco do aparelho começa a abrir já, junto com a tela (no site responde na hora, sem fazer nada).
 // Assim o mapa não espera a abertura do banco quando pergunta o que está na fila.
-void armazenamentoPronto()
+marcarTempoDeAbertura('inicio')
+void armazenamentoPronto().then(() => marcarTempoDeAbertura('banco'))
 
 // D-PROD-343: o que foi feito sem internet não é apagado pelo sistema quando o celular fica sem espaço.
 void pedirArmazenamentoPersistente()

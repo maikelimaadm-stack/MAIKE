@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 
 import { canalDoApp } from "@/lib/app/canalDoApp";
+import { EVENTO_TEMPOS_DE_ABERTURA, marcarTempoDeAbertura, temposDeAbertura } from "@/lib/app/temposDeAbertura";
 
 /**
  * D-PROD-381 — o selo "TESTE" no canto da tela do APK de teste: quem usa sabe que está na versão de teste (as
@@ -32,9 +33,21 @@ export default function SeloDeTeste() {
   const [tabela, setTabela] = useState(false);
   useEffect(() => {
     if (!teste) return undefined;
-    const ligar = () => setTabela(true);
+    const ligar = () => {
+      marcarTempoDeAbertura("nomes");
+      setTabela(true);
+    };
     window.addEventListener("maike:nomes-por-tabela", ligar);
     return () => window.removeEventListener("maike:nomes-por-tabela", ligar);
+  }, [teste]);
+  // Etapa 1e do SQLite: os tempos da abertura (segundos desde o início da página), para medir no celular.
+  const [tempos, setTempos] = useState(/** @type {Array<[string, string]>} */ ([]));
+  useEffect(() => {
+    if (!teste) return undefined;
+    const ler = () => setTempos(temposDeAbertura());
+    ler();
+    window.addEventListener(EVENTO_TEMPOS_DE_ABERTURA, ler);
+    return () => window.removeEventListener(EVENTO_TEMPOS_DE_ABERTURA, ler);
   }, [teste]);
   if (!teste) return null;
   return (
@@ -59,6 +72,11 @@ export default function SeloDeTeste() {
     >
       {numero ? `TESTE ${numero}` : "TESTE"}
       {tabela ? " · tabela" : ""}
+      {tempos.length ? (
+        <div data-testid="tempos-de-abertura" style={{ marginTop: 2, fontWeight: 600, letterSpacing: 0, textAlign: "center" }}>
+          {tempos.map(([passo, s]) => `${passo} ${s}`).join(" · ")}
+        </div>
+      ) : null}
     </div>
   );
 }

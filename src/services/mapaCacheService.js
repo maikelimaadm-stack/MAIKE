@@ -56,6 +56,7 @@ import { comTransferenciasCanceladasAguardando } from '@/services/cancelamentosA
 import { comMovimentacoesDoAparelho } from '@/services/historicoAguardandoEnvioService';
 import { listMedicoesForragem, listDescansoPastos } from '@/apis/medicoes-forragem';
 import { listarItensDaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
+import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura';
 import { armazenamentoJaDecidido, armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
 import { haAlgoNaFilaDoAparelho } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import {
@@ -354,11 +355,17 @@ const lerCopia = async (storageKey, dono) => {
   }
 };
 
+/** Camadas cuja primeira leitura da cópia entra nos tempos de abertura (canal de teste). O "0" no fim = cópia vazia. */
+const PASSOS_MEDIDOS = Object.freeze({ areas: 'pastos', lotes: 'lotes' });
+
 /** Leitura pura do cache, sem rede (com a visão do que espera envio). Sem cópia (ou erro ao lê-la): `[]`. */
 export const getMapaCachedData = async (cacheKey, empresaId) => {
   const dono = donoDoCache(cacheKey, empresaId);
   if (!dono) return [];
-  return comOQueEsperaEnvio(cacheKey, await lerCopia(chaveDeArmazenamento(cacheKey), dono), empresaId);
+  marcarTempoDeAbertura('pede');
+  const lista = await comOQueEsperaEnvio(cacheKey, await lerCopia(chaveDeArmazenamento(cacheKey), dono), empresaId);
+  if (PASSOS_MEDIDOS[cacheKey]) marcarTempoDeAbertura(`${PASSOS_MEDIDOS[cacheKey]}${lista.length ? '' : '0'}`);
+  return lista;
 };
 
 /**
@@ -402,8 +409,11 @@ if (typeof window !== 'undefined') {
  * @param {{force?: boolean}} [options]
  * @returns {Promise<Array<object>>}
  */
-export const refreshMapaCacheEntry = async (cacheKey, empresaId, options = {}) =>
-  (await refreshMapaCacheEntryDetalhado(cacheKey, empresaId, options)).dados;
+export const refreshMapaCacheEntry = async (cacheKey, empresaId, options = {}) => {
+  const r = await refreshMapaCacheEntryDetalhado(cacheKey, empresaId, options);
+  if (cacheKey === 'areas') marcarTempoDeAbertura(r.origem === 'cache' ? 'servidor?' : 'servidor');
+  return r.dados;
+};
 
 /**
  * Igual a `refreshMapaCacheEntryDetalhado`, com a visão do que espera envio
