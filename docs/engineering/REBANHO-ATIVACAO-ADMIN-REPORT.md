@@ -1,4 +1,4 @@
-# ETAPA 4.2 — Botão de ativação do modelo novo para o administrador · branch claude/rebanho-ativar-admin · PR #PR_NUM
+# ETAPA 4.2 — Botão de ativação do modelo novo para o administrador · branch claude/rebanho-ativar-admin · PR #494
 
 Decisão: **D-PROD-406**. Base: [`REBANHO-ETAPA3A-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3A-RUNBOOK-RELEASE.md), parte 2, passo 4. Antes: [`REBANHO-SIMULACAO-ADMIN-REPORT.md`](./REBANHO-SIMULACAO-ADMIN-REPORT.md) (D-PROD-404).
 
