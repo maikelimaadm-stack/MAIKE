@@ -19,7 +19,7 @@
  *   mantém o MESMO arquivo (só os outros campos mudam).
  */
 import { definicaoDaLoja } from './definicoesDasLojas.js';
-import { naFilaDoBanco, nomeSeguro } from './bancoSQLite.js';
+import { eBancoTravou, naFilaDoBanco, nomeSeguro } from './bancoSQLite.js';
 import { desserializar, desserializarSemArquivos, serializar, temArquivoNoTexto } from './serializacao.js';
 import {
   apagarArquivo,
@@ -110,6 +110,7 @@ export const gravacaoComArquivos = async (valores, operacao, opcoes = {}) => {
   }
   const escritos = [];
   let confirmado = false;
+  let semResposta = false;
   try {
     for (const a of novos) {
       escritos.push(a.caminho);
@@ -118,8 +119,13 @@ export const gravacaoComArquivos = async (valores, operacao, opcoes = {}) => {
     const resultado = await naFilaDoBanco((ex) => ex.transacao(() => operacao(ex, contexto)), opcoes);
     confirmado = true;
     return resultado;
+  } catch (erro) {
+    // O banco travou: a transação pode ainda terminar e gravar registros que apontam para estes arquivos. Eles
+    // ficam; se a transação não terminar, são arquivos soltos e a limpeza da próxima abertura os apaga.
+    semResposta = eBancoTravou(erro);
+    throw erro;
   } finally {
-    if (!confirmado) for (const caminho of escritos) await apagarArquivo(caminho).catch(() => {});
+    if (!confirmado && !semResposta) for (const caminho of escritos) await apagarArquivo(caminho).catch(() => {});
     liberarDaEscrita(escritos);
     if (confirmado) {
       for (const caminho of contexto.antigos) {

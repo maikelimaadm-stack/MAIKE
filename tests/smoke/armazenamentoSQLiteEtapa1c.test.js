@@ -311,6 +311,22 @@ describe('E1C-06 fila do banco sem espera para sempre', () => {
     expect(String(await esperando)).toMatch(/travou/);
     await expect(m.banco.naFilaDoBanco(async () => 'depois')).rejects.toThrow(/travou/);
   });
+  it('gravação com foto que trava: os arquivos escritos FICAM (a transação pode ainda terminar); erro comum apaga', async () => {
+    const m = await carregar();
+    await m.banco.abrirBanco();
+    const loja = await import('@/lib/armazenamento/lojaGenerica');
+    const foto = new BlobDoNode([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+    // erro comum dentro da transação: o arquivo escrito sai
+    await expect(loja.gravacaoComArquivos([{ foto }], async () => { throw new Error('falhou'); })).rejects.toThrow('falhou');
+    expect(arquivos.arquivos.size).toBe(0);
+    // trava: ninguém sabe se a transação termina — o arquivo fica
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const travada = loja.gravacaoComArquivos([{ foto }], () => new Promise(() => {})).catch((e) => e);
+    await vi.advanceTimersByTimeAsync(m.banco.TEMPO_DE_TRAVA_MS + 10);
+    const erro = await travada;
+    expect(m.banco.eBancoTravou(erro)).toBe(true);
+    expect(arquivos.arquivos.size).toBe(1);
+  });
 });
 
 describe('E1C-07 fila do aparelho que não responde', () => {

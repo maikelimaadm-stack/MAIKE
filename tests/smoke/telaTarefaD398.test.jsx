@@ -684,6 +684,23 @@ describe("TT-09 useGravadorDeAudio", () => {
     expect(gravadorMod.escolherTipoDeAudio(undefined)).toBe("");
   });
 
+  it("a tela fecha enquanto o celular pergunta a permissão: o microfone que chega é desligado e nada começa a gravar", async () => {
+    let entregar = (_f) => {};
+    instalarMicrofone(vi.fn(() => new Promise((r) => { entregar = r; })));
+    pararFaixa.mockClear();
+    GravadorFalso.ultimo = null;
+    const { result, unmount } = renderHook(() => useGravadorDeAudio());
+    let pedido;
+    act(() => {
+      pedido = result.current.iniciar();
+    });
+    unmount();
+    entregar({ getTracks: () => [{ stop: pararFaixa }] });
+    expect(await pedido).toBe(false);
+    expect(pararFaixa).toHaveBeenCalledTimes(1);
+    expect(GravadorFalso.ultimo).toBeNull();
+  });
+
   it("grava e para: devolve o áudio (Blob, sem ler os bytes), duração, tipo e tamanho; desliga o microfone", async () => {
     instalarMicrofone();
     pararFaixa.mockClear();

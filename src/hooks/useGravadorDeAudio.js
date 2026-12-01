@@ -84,6 +84,8 @@ export default function useGravadorDeAudio({ maxSegundos = 180, maxBytes = 2 * 1
   const aoTerminarRef = useRef(aoTerminarSozinho);
   aoTerminarRef.current = aoTerminarSozinho;
   const montado = useRef(true);
+  /** O número do último pedido de microfone (quem volta com outro número chegou tarde). */
+  const pedidoDoMicrofone = useRef(0);
 
   const desligarMicrofone = (/** @type {any} */ g) => {
     if (!g) return;
@@ -119,11 +121,18 @@ export default function useGravadorDeAudio({ maxSegundos = 180, maxBytes = 2 * 1
       setErro(MENSAGEM_SEM_SUPORTE);
       return false;
     }
+    // Um pedido de microfone por vez; se a tela fechar (ou outro pedido entrar) enquanto o celular pergunta a
+    // permissão, o microfone que chegar é desligado na hora — nada fica gravando sem tela.
+    const pedido = (pedidoDoMicrofone.current += 1);
     let fluxo;
     try {
       fluxo = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
-      setErro(mensagemDoErroDoMicrofone(e));
+      if (montado.current && pedidoDoMicrofone.current === pedido) setErro(mensagemDoErroDoMicrofone(e));
+      return false;
+    }
+    if (!montado.current || pedidoDoMicrofone.current !== pedido || atual.current) {
+      desligarMicrofone({ fluxo });
       return false;
     }
     const mime = escolherTipoDeAudio(window.MediaRecorder);

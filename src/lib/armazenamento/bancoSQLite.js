@@ -130,6 +130,12 @@ export const ESPERA_MAXIMA_DE_LEITURA_MS = 8_000;
 /** Um trabalho que não termina neste tempo travou o plugin: o app desiste do banco nesta abertura. */
 export const TEMPO_DE_TRAVA_MS = 90_000;
 
+/**
+ * O trabalho passou do tempo de trava: NÃO se sabe se a transação dele vai terminar (o plugin não cancela). Quem
+ * escreveu arquivos para ela não pode apagá-los por causa deste erro.
+ */
+export const eBancoTravou = (/** @type {unknown} */ erro) => /** @type {any} */ (erro)?.name === 'BancoTravouError';
+
 /** O banco foi aberto por um pacote mais novo do app (esquema que este código não conhece). */
 export const eEsquemaMaisNovo = (/** @type {unknown} */ erro) => /** @type {any} */ (erro)?.name === 'EsquemaMaisNovoError';
 
@@ -368,7 +374,9 @@ let rodando = false;
  * @param {Trabalho} travado
  */
 const desistirPorTrava = (travado) => {
-  desistirDoBanco(new Error(`o banco do aparelho travou: "${travado.nome}" não terminou em ${TEMPO_DE_TRAVA_MS / 1000} s`));
+  const erro = new Error(`o banco do aparelho travou: "${travado.nome}" não terminou em ${TEMPO_DE_TRAVA_MS / 1000} s`);
+  erro.name = 'BancoTravouError';
+  desistirDoBanco(erro);
   console.warn('[armazenamento]', /** @type {Error} */ (desistiu).message, '— nesta abertura do app, gravar no aparelho vai dar erro');
   travado.recusar(desistiu);
   for (const fila of [esperando.alta, esperando.baixa]) fila.splice(0).forEach((t) => t.recusar(desistiu));
