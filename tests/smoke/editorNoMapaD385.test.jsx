@@ -82,7 +82,8 @@ describe("E1–E3 — adicionar pelo editor no mapa", () => {
     expect(salvar.disabled).toBe(true);
     fireEvent.click(screen.getByTestId("editor-adicionar"));
     expect(salvar.disabled).toBe(false);
-    expect(onDesenho).toHaveBeenLastCalledWith({ tipo: "area", pontos: [{ lat: -15, lng: -47 }, { lat: -15, lng: -46.99 }, { lat: -15.01, lng: -46.99 }], medidas: true });
+    // D-PROD-402: os pontos do desenho novo também recebem o toque (`tocavel`), com a seleção (`selecionado`)
+    expect(onDesenho).toHaveBeenLastCalledWith({ tipo: "area", pontos: [{ lat: -15, lng: -47 }, { lat: -15, lng: -46.99 }, { lat: -15.01, lng: -46.99 }], selecionado: null, tocavel: true, medidas: true });
     expect(screen.getByTestId("editor-medida").textContent).toMatch(/ha/);
     fireEvent.click(salvar);
     expect(screen.getByTestId("editor-janela")).toBeTruthy();

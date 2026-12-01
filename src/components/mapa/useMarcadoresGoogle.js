@@ -294,7 +294,8 @@ export default function useMarcadoresGoogle(mapa) {
           itens.map(({ item, ref }) => {
             const pronta = imagemPronta(item.imagem, pr);
             const r = pronta || imagemPronta(item.reserva, pr);
-            return marcador({ id: item.id, lngLat: item.lngLat, r, chave: pronta ? item.imagem : item.reserva, z: ordem(ref, item), titulo: item.titulo, onClick: () => aoClicar(ref) });
+            // a ponta da ponteira no ponto (D-PROD-402): o mesmo `dy` do MapLibre, na figura e na reserva
+            return marcador({ id: item.id, lngLat: item.lngLat, r, chave: pronta ? item.imagem : item.reserva, dy: item.dy || 0, z: ordem(ref, item), titulo: item.titulo, onClick: () => aoClicar(ref) });
           }),
         avisarFalhaPonto,
         itens.map((i) => i.pedidos.reserva)

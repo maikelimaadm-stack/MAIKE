@@ -315,12 +315,12 @@ describe("L349-2 — a contagem desenhada na imagem", () => {
 });
 
 describe("L349-3 — posição do ícone com e sem nome embaixo", () => {
-  it("icon-offset: [0,-26] sozinho, [0,-14] com nome; identificador 22 px à direita e 24 px acima do centro", () => {
+  it("icon-offset: [0,-26] sozinho, [0,-14] com nome; identificador 14 px à direita e 13 px acima do centro (dentro do ícone, D-PROD-402)", () => {
     expect(OFFSET_LOTE_PX).toEqual([0, -26]);
     expect(OFFSET_LOTE_COM_NOME_PX).toEqual([0, -14]);
     const [lote, ident] = camadasLotes();
     expect(lote.layout["icon-offset"]).toEqual(["case", ["boolean", ["get", "comRotulo"], false], ["literal", [0, -14]], ["literal", [0, -26]]]);
-    expect(ident.layout["icon-offset"]).toEqual(["case", ["boolean", ["get", "comRotulo"], false], ["literal", [22, -36]], ["literal", [22, -48]]]);
+    expect(ident.layout["icon-offset"]).toEqual(["case", ["boolean", ["get", "comRotulo"], false], ["literal", [14, -27]], ["literal", [14, -39]]]);
     expect(ident.filter).toEqual(["has", "ident"]);
     expect(caixaDoLote({ x: 100, y: 200 }, false, { w: 44, h: 42 })).toEqual({ x: 78, y: 153, w: 44, h: 42 });
     expect(caixaDoLote({ x: 100, y: 200 }, true, { w: 44, h: 42 })).toEqual({ x: 78, y: 165, w: 44, h: 42 });

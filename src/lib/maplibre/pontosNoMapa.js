@@ -29,7 +29,7 @@ import {
   porImagemNoMapa,
 } from "./lotesNoMapa.js";
 import { iconeSemAchatar } from "./iconeSemAchatar.js";
-import { COR_BORDA_REDONDO } from "../../assets/icones/pontos/redondo.js";
+import { COR_BORDA_REDONDO, PONTEIRA_REDONDO, temPonteira } from "../../assets/icones/pontos/redondo.js";
 
 export const SUPL_SOURCE_ID = "mg-supl";
 export const SUPL_LAYER_ID = "mg-supl";
@@ -83,8 +83,64 @@ const FONTE_SELO = "Inter, Arial, sans-serif";
  * @typedef {null | { tipo: "neutro" | "excesso", texto: string }} Selo
  * @typedef {null | { cor: string, hex: string }} Farol
  * @typedef {null | { texto: string, cor: string }} Indicador
- * @typedef {{ urls: string[], base: number, cor: string, selo?: Selo, farol?: Farol, indicador?: Indicador }} DesenhoPonto
+ * @typedef {{ urls: string[], base: number, cor: string, selo?: Selo, farol?: Farol, indicador?: Indicador, ponta?: number }} DesenhoPonto
+ *   `ponta`: quantos px a ponta da figura esperada (a primeira URL) fica abaixo do centro dela (0 = sem ponteira).
  */
+
+// ─── Âncora pela ponta (D-PROD-402) ─────────────────────────────────────────
+
+/**
+ * Quantos px a ponta da ponteira fica abaixo do centro da figura, no tamanho do mapa (lado maior = `base`). Só a
+ * moldura redonda do sistema tem ponteira (cocho, depósito, tarefa); outra figura (ícone enviado pela empresa) e o
+ * círculo da cor ficam presos pelo centro: 0.
+ * @param {string | null | undefined} url @param {number} base
+ */
+export function pontaDaFigura(url, base) {
+  return temPonteira(url) ? pontaDaMoldura(base) : 0;
+}
+
+/**
+ * O mesmo para a figura posta numa caixa `largura` × `altura` sem achatar (`object-fit: contain`, centrada): os
+ * marcadores HTML (o mapa de escolher o lugar da tarefa).
+ * @param {string | null | undefined} url @param {number} largura @param {number} altura
+ */
+export function pontaNaCaixa(url, largura, altura) {
+  if (!temPonteira(url)) return 0;
+  const alturaDesenho = Math.min(altura, (largura * PONTEIRA_REDONDO.altura) / PONTEIRA_REDONDO.largura);
+  return alturaDesenho * PONTEIRA_REDONDO.fracaoAbaixoDoCentro;
+}
+
+/** Px da ponta abaixo do centro da moldura redonda desenhada com lado maior `base`. @param {number} base */
+function pontaDaMoldura(base) {
+  const { height } = iconeSemAchatar(PONTEIRA_REDONDO.largura, PONTEIRA_REDONDO.altura, base);
+  return height * PONTEIRA_REDONDO.fracaoAbaixoDoCentro;
+}
+
+/** Figuras carregadas por `primeiraFigura` que têm a ponteira (a ponta delas vai no ponto). */
+const figuraComPonteira = /** @type {WeakSet<object>} */ (new WeakSet());
+/** Resposta de cada figura remota já conferida (o SVG é lido uma vez por URL). */
+const ponteiraRemota = /** @type {Map<string, Promise<boolean>>} */ (new Map());
+
+/**
+ * A figura tem a ponteira? Data URL do sistema: pela marca no texto. Figura enviada (ex.: o "modelo" de tarefa
+ * enviado pela tela de ícones, que é o mesmo SVG do sistema): lê o SVG uma vez e procura a mesma marca. Imagem que
+ * não é SVG, ou que não deu para ler: sem ponteira (presa pelo centro, como antes).
+ * @param {string} url @returns {Promise<boolean>}
+ */
+export function figuraTemPonteira(url) {
+  if (/^data:/i.test(url)) return Promise.resolve(temPonteira(url));
+  if (typeof fetch !== "function" || /^blob:/i.test(url)) return Promise.resolve(false);
+  let p = ponteiraRemota.get(url);
+  if (!p) {
+    p = fetch(url, { mode: "cors", credentials: "omit" })
+      .then((r) => (r.ok && /svg/i.test(r.headers?.get?.("content-type") || "") ? r.text() : ""))
+      .then((texto) => texto.includes("data-fundo-ponto"))
+      .catch(() => false);
+    if (ponteiraRemota.size > 200) ponteiraRemota.clear();
+    ponteiraRemota.set(url, p);
+  }
+  return p;
+}
 
 // ─── Chaves ─────────────────────────────────────────────────────────────────
 
@@ -186,7 +242,11 @@ export async function primeiraFigura(urls) {
     if (figuraFalhouHaPouco(url)) continue;
     tentou = true;
     const fig = await carregarFigura(url);
-    if (fig) return fig;
+    if (fig) {
+      if (await figuraTemPonteira(url)) figuraComPonteira.add(fig);
+      else figuraComPonteira.delete(fig);
+      return fig;
+    }
   }
   return tentou ? null : ADIADA;
 }
@@ -194,7 +254,13 @@ export async function primeiraFigura(urls) {
 /**
  * Monta a imagem de um ponto como o marcador HTML a mostrava: a figura no centro (lado maior = `base`, sem achatar)
  * — ou o círculo da cor quando não há figura —, e por cima o selo e o farol (cocho) ou o indicador (tarefa). A
- * imagem é simétrica em volta do centro do ícone: a âncora `center` da camada cai no mesmo ponto que a do marcador.
+ * imagem é simétrica em volta do centro do ícone. Quem prende a ponta no lugar é o deslocamento do item (`dy` =
+ * −`ponta`, D-PROD-402), o mesmo nos três mapas: o centro da imagem fica `ponta` px acima do ponto.
+ *
+ * A reserva (círculo da cor) fica no centro da imagem, onde fica o círculo da moldura: ao chegar a figura, nada pula.
+ * Quando a figura que veio não é a esperada pela URL (o ícone da empresa falhou e veio o modelo do sistema; ou o ícone
+ * enviado é uma cópia do modelo, com ponteira), ela é desenhada deslocada (`oy`) para a ponta DELA cair no ponto. Só
+ * nesse caso a reserva (presa pelo centro) e a figura não ficam no mesmo lugar.
  *
  * Com `urls` e nenhuma carregando (ou com o canvas "sujo" por uma figura de outra origem) devolve null: o ponto fica
  * com a reserva. Sem `urls` desenha o círculo (é o normal de um ponto sem ícone cadastrado, não é falha).
@@ -202,7 +268,7 @@ export async function primeiraFigura(urls) {
  * toque na margem transparente não contar como toque no ponto.
  * @param {DesenhoPonto & { pixelRatio: number }} d
  * @param {HTMLImageElement | null} [figura] já carregada (fora da fila); sem ela, carrega aqui
- * @returns {Promise<(Raster & { corpo: { hx: number, hy: number } }) | null>}
+ * @returns {Promise<(Raster & { corpo: { hx: number, hy: number, oy: number } }) | null>}
  */
 export async function desenharImagemPonto(d, figura) {
   const pr = d.pixelRatio;
@@ -211,6 +277,8 @@ export async function desenharImagemPonto(d, figura) {
   if (d.urls.length && !fig) return null;
   const corpo = fig ? iconeSemAchatar(fig.naturalWidth, fig.naturalHeight, d.base) : { width: 2 * RAIO_CIRCULO_PX, height: 2 * RAIO_CIRCULO_PX };
   const folga = fig ? 0 : FOLGA_SOMBRA_PX;
+  // centro da figura em relação ao centro da imagem (0, salvo a figura que veio no lugar da esperada)
+  const oy = fig ? (d.ponta || 0) - (figuraComPonteira.has(fig) ? pontaDaMoldura(d.base) : 0) : 0;
   let hx = corpo.width / 2 + folga;
   let hy = corpo.height / 2 + folga;
   if (d.selo) {
@@ -229,14 +297,14 @@ export async function desenharImagemPonto(d, figura) {
     hy = Math.max(hy, corpo.height / 2 + I.topo + FOLGA_SOMBRA_PX, I.altura - corpo.height / 2 - I.topo + FOLGA_SOMBRA_PX);
   }
   const W = 2 * Math.ceil(hx);
-  const H = 2 * Math.ceil(hy);
+  const H = 2 * Math.ceil(hy + Math.abs(oy));
   const largura = Math.max(1, Math.round(W * pr));
   const altura = Math.max(1, Math.round(H * pr));
   const ctx = contextoDeDesenho(largura, altura);
   if (!ctx) return null;
   ctx.setTransform(pr, 0, 0, pr, 0, 0);
   const cx = W / 2;
-  const cy = H / 2;
+  const cy = H / 2 + oy;
 
   if (fig) {
     ctx.drawImage(fig, cx - corpo.width / 2, cy - corpo.height / 2, corpo.width, corpo.height);
@@ -281,19 +349,22 @@ export async function desenharImagemPonto(d, figura) {
     ctx.fillText(d.indicador.texto, x + larguraInd / 2, baseDoTexto(ctx, d.indicador.texto, y + I.altura / 2));
   }
   const imagem = lerPixelsDoCanvas(ctx, largura, altura);
-  return imagem ? { imagem, pixelRatio: pr, w: W, h: H, corpo: { hx: corpo.width / 2, hy: corpo.height / 2 } } : null;
+  return imagem ? { imagem, pixelRatio: pr, w: W, h: H, corpo: { hx: corpo.width / 2, hy: corpo.height / 2, oy } } : null;
 }
 
 /**
  * Pedidos da imagem de um ponto e da reserva dele (círculo da cor com os mesmos enfeites, sem figura).
  * @param {string} grupo "mg-supl" | "mg-ponto" | "mg-tarefa"
  * @param {DesenhoPonto} d @param {number} pixelRatio
- * @returns {{ imagem: PedidoImagem, reserva: PedidoImagem }}
+ * @returns {{ imagem: PedidoImagem, reserva: PedidoImagem, dy: number }} `dy`: o deslocamento do item no mapa (a
+ *   ponta da figura esperada no ponto; 0 sem ponteira)
  */
 export function pedidosImagemPonto(grupo, d, pixelRatio) {
   const urls = [...new Set(d.urls.filter(Boolean))];
-  const desenho = { ...d, urls };
-  const reserva = { ...d, urls: [] };
+  const ponta = pontaDaFigura(urls[0], d.base);
+  const desenho = { ...d, urls, ponta };
+  // a reserva no lugar do círculo da figura esperada (a imagem tem o mesmo centro): não pula quando a figura chega
+  const reserva = { ...d, urls: [], ponta };
   return {
     // a figura é carregada fora da fila (preparar); a fila só desenha
     imagem: urls.length
@@ -304,6 +375,7 @@ export function pedidosImagemPonto(grupo, d, pixelRatio) {
         }
       : { chave: chaveImagemPonto(grupo, desenho), gerar: () => desenharImagemPonto({ ...desenho, pixelRatio }, null) },
     reserva: { chave: chaveReservaPonto(grupo, d), gerar: () => desenharImagemPonto({ ...reserva, pixelRatio }, null) },
+    dy: ponta ? -ponta : 0,
   };
 }
 
@@ -325,8 +397,10 @@ export function limparAvisoPontos() {
 const prioridade = (f) => (f?.properties?.urgente || f?.properties?.alerta ? 1 : 0);
 
 /**
- * @typedef {{ id: string, lngLat: [number, number], imagem: string, reserva: string, titulo: string, urgente?: boolean, caixa?: { hx: number, hy: number } | null }} ItemPonto
- *   `caixa`: meia largura/altura do ícone visível na imagem em uso (vai na fonte como `hw`/`hh`, para o toque).
+ * @typedef {{ id: string, lngLat: [number, number], imagem: string, reserva: string, titulo: string, urgente?: boolean, dy?: number, caixa?: { hx: number, hy: number, oy?: number } | null }} ItemPonto
+ *   `dy`: centro da imagem em relação ao ponto, px (negativo = acima; a ponta da ponteira no ponto, D-PROD-402).
+ *   `caixa`: meia largura/altura do ícone visível na imagem em uso e o centro dele em relação ao centro da imagem
+ *   (vão na fonte como `hw`/`hh`/`oy`, para o toque).
  */
 
 /**
@@ -342,9 +416,11 @@ export function colecaoPontos(itens) {
     /** @type {Record<string, any>} */
     const properties = { id: it.id, imagem: it.imagem, reserva: it.reserva, titulo: it.titulo };
     if (it.urgente !== undefined) properties.urgente = it.urgente;
+    if (it.dy) properties.dy = it.dy;
     if (it.caixa) {
       properties.hw = it.caixa.hx;
       properties.hh = it.caixa.hy;
+      if (it.caixa.oy) properties.oy = it.caixa.oy;
     }
     features.push({ type: "Feature", id: it.id, properties, geometry: { type: "Point", coordinates: it.lngLat } });
   }
@@ -354,12 +430,18 @@ export function colecaoPontos(itens) {
   return { type: "FeatureCollection", features };
 }
 
+/** Faixa do `dy` que a expressão do `icon-offset` cobre (px). A ponta fica a uns 18 px do centro: folga larga. */
+const LIMITE_DY_PX = 1000;
+
 const layoutComum = () => ({
   // sem a imagem (falhou), a reserva do próprio ponto: nunca some
   "icon-image": ["coalesce", ["image", ["get", "imagem"]], ["image", ["get", "reserva"]]],
   "icon-allow-overlap": true,
   "icon-ignore-placement": true,
   "icon-anchor": "center",
+  // a ponta da ponteira no ponto (D-PROD-402): o centro da imagem sobe `dy` px. A interpolação linear entre dois
+  // extremos devolve exatamente [0, dy] (o `icon-offset` por item precisa de uma expressão que dê um par)
+  "icon-offset": ["interpolate", ["linear"], ["coalesce", ["get", "dy"], 0], -LIMITE_DY_PX, ["literal", [0, -LIMITE_DY_PX]], LIMITE_DY_PX, ["literal", [0, LIMITE_DY_PX]]],
 });
 
 /** Camadas que ficam ABAIXO dos lotes (cocho 500 < ponto 800 < lote 1000), de baixo para cima. @returns {any[]} */
@@ -451,8 +533,9 @@ export const FOLGA_TOQUE_PX = 2;
 
 /**
  * O toque caiu no ícone VISÍVEL do ponto? A imagem tem margem transparente (é simétrica em volta do centro, para
- * caber o selo, o farol ou o indicador); o toque nessa margem é da área por baixo, não do ponto. Sem `hw`/`hh` ou sem
- * geometria (lote, testes), vale o que o mapa achou.
+ * caber o selo, o farol ou o indicador); o toque nessa margem é da área por baixo, não do ponto. O ícone visível fica
+ * `dy` + `oy` px do ponto (a ponta no ponto, D-PROD-402). Sem `hw`/`hh` ou sem geometria (lote, testes), vale o que o
+ * mapa achou.
  * @param {any} map @param {any} f @param {[number, number]} p
  */
 export function toqueNoIconeVisivel(map, f, p) {
@@ -461,7 +544,8 @@ export function toqueNoIconeVisivel(map, f, p) {
   const c = f?.geometry?.coordinates;
   if (!(hw > 0) || !(hh > 0) || !Array.isArray(c) || typeof map?.project !== "function") return true;
   const q = map.project(c);
-  return Math.abs(p[0] - q.x) <= hw + FOLGA_TOQUE_PX && Math.abs(p[1] - q.y) <= hh + FOLGA_TOQUE_PX;
+  const centroY = q.y + (Number(f.properties.dy) || 0) + (Number(f.properties.oy) || 0);
+  return Math.abs(p[0] - q.x) <= hw + FOLGA_TOQUE_PX && Math.abs(p[1] - centroY) <= hh + FOLGA_TOQUE_PX;
 }
 
 /** As features de uma camada sob o ponto, só as tocadas no ícone visível. @param {any} map @param {[number, number]} p @param {string} camada */

@@ -5,9 +5,9 @@
  *  - `<DesenhoNaTela>`: o rascunho (linha, preenchimento, pontos e pontinhos do meio, com o toque) desenhado por cima do
  *    mapa, com as mesmas medidas do cadastro (EDITOR_VISUAL). No mapa do Google quem desenha é o próprio mapa.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { COR_DESENHO, EDITOR_VISUAL, OPACIDADE_FILL_DESENHO } from "@/lib/maplibre/estiloAreas.js";
-import { pontosDoMeio } from "@/lib/mapaNativo/editorNoMapa.js";
+import { CLIQUE_MAXIMO_PX, pontosDoMeio } from "@/lib/mapaNativo/editorNoMapa.js";
 import "@/styles/editor-no-mapa.css";
 
 /**
@@ -18,9 +18,24 @@ export function mapaDoEditorMapLibre(pegarMapa) {
   const camera = (m, final) => {
     const el = typeof m.getContainer === "function" ? m.getContainer() : null;
     if (!el || typeof m.project !== "function") return null;
-    return { final, zoom: m.getZoom(), largura: el.clientWidth, altura: el.clientHeight, projetar: (/** @type {number} */ lat, /** @type {number} */ lng) => m.project([lng, lat]) };
+    return {
+      final,
+      zoom: m.getZoom(),
+      largura: el.clientWidth,
+      altura: el.clientHeight,
+      projetar: (/** @type {number} */ lat, /** @type {number} */ lng) => m.project([lng, lat]),
+      // D-PROD-402: o caminho de volta (px da tela → lugar no mapa), para o clique e o arrasto com o mouse
+      desprojetar: (/** @type {number} */ x, /** @type {number} */ y) => {
+        const ll = m.unproject([x, y]);
+        return ll && Number.isFinite(ll.lat) ? { lat: ll.lat, lng: ll.lng } : null;
+      },
+    };
   };
   return {
+    /** D-PROD-402: o elemento do mapa (o clique e o arrasto com o mouse são ouvidos nele). */
+    elemento() {
+      return pegarMapa()?.getContainer?.() || null;
+    },
     centro() {
       const c = pegarMapa()?.getCenter?.();
       return c ? { lat: c.lat, lng: c.lng } : null;
@@ -62,18 +77,78 @@ export function mapaDoEditorMapLibre(pegarMapa) {
 
 /**
  * O rascunho do editor por cima do mapa do site: acompanha o mapa a cada quadro.
- * @param {{ mapa: any, desenho: null | { tipo: string, pontos: Array<{ lat: number, lng: number }>, selecionado?: number | null, tocavel?: boolean }, aoTocar?: (alvo: { tipo: "ponto" | "meio", i: number }) => void }} p
+ *
+ * D-PROD-402: o toque nos pontos vale também no desenho novo (não só no "Editar forma"). No celular, o dedo pode
+ * arrastar o ponto direto: apertar num ponto (ou num pontinho do meio) e arrastar manda `arrasto` "comeca" / "move" /
+ * "solta" com o lugar do dedo na tela; só tocar (sem arrastar) é o toque de sempre (seleciona). O arrasto do mapa
+ * continua: o dedo fora dos pontos cai no mapa. Com `desenho.mouse` (computador), os pontos não pegam nada: quem
+ * cuida do clique e do arrasto com o mouse é o editor, no elemento do mapa.
+ * @param {{ mapa: any, desenho: null | { tipo: string, pontos: Array<{ lat: number, lng: number }>, selecionado?: number | null, tocavel?: boolean, mouse?: boolean }, aoTocar?: (alvo: { tipo: "ponto" | "meio", i: number, arrasto?: "comeca" | "move" | "solta", x?: number, y?: number }) => void }} p
  */
 export function DesenhoNaTela({ mapa, desenho, aoTocar }) {
   const [camera, setCamera] = useState(/** @type {any} */ (null));
   useEffect(() => (mapa?.aoMudarCamera ? mapa.aoMudarCamera((/** @type {any} */ c) => setCamera(c)) : undefined), [mapa]);
+  /** o dedo apertado num ponto: onde começou e se já virou arrasto */
+  const gestoRef = useRef(/** @type {null | { tipo: "ponto" | "meio", i: number, x: number, y: number, arrastando: boolean }} */ (null));
+  /** depois de um arrasto, o clique que o navegador ainda manda não é um toque */
+  const engolirCliqueRef = useRef(false);
   const pontos = desenho?.pontos || [];
   if (!camera?.projetar || !pontos.length) return null;
   const v = EDITOR_VISUAL;
   const px = pontos.map((p) => camera.projetar(p.lat, p.lng)).map((q) => (q ? [q.x, q.y] : [0, 0]));
   const fechado = desenho.tipo === "area" && px.length >= 3;
+  const tocavel = Boolean(desenho.tocavel && !desenho.mouse);
   const meios = desenho.tocavel ? pontosDoMeio(pontos, fechado) : [];
   const caminho = px.map((q) => q.join(",")).join(" ");
+  /** @param {any} e */
+  const naTela = (e) => {
+    const r = e.currentTarget?.ownerSVGElement?.getBoundingClientRect?.() || { left: 0, top: 0 };
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  /** @param {"ponto" | "meio"} tipo @param {number} i */
+  const gestos = (tipo, i) =>
+    tocavel
+      ? {
+          className: "mk-editor-mapa__alvo",
+          onPointerDown: (/** @type {any} */ e) => {
+            if (e.pointerType === "mouse") return;
+            const q = naTela(e);
+            gestoRef.current = { tipo, i, ...q, arrastando: false };
+            engolirCliqueRef.current = false;
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          },
+          onPointerMove: (/** @type {any} */ e) => {
+            const g = gestoRef.current;
+            if (!g) return;
+            const q = naTela(e);
+            if (!g.arrastando) {
+              if (Math.hypot(q.x - g.x, q.y - g.y) <= CLIQUE_MAXIMO_PX) return;
+              g.arrastando = true;
+              aoTocar?.({ tipo: g.tipo, i: g.i, arrasto: "comeca" });
+            }
+            aoTocar?.({ tipo: g.tipo, i: g.i, arrasto: "move", ...q });
+          },
+          onPointerUp: () => {
+            const g = gestoRef.current;
+            gestoRef.current = null;
+            if (!g?.arrastando) return;
+            engolirCliqueRef.current = true;
+            aoTocar?.({ tipo: g.tipo, i: g.i, arrasto: "solta" });
+          },
+          onPointerCancel: () => {
+            const g = gestoRef.current;
+            gestoRef.current = null;
+            if (g?.arrastando) aoTocar?.({ tipo: g.tipo, i: g.i, arrasto: "solta" });
+          },
+          onClick: () => {
+            if (engolirCliqueRef.current) {
+              engolirCliqueRef.current = false;
+              return;
+            }
+            aoTocar?.({ tipo, i });
+          },
+        }
+      : {};
   return (
     <svg className="mk-editor-mapa__desenho" width={camera.largura} height={camera.altura} data-testid="editor-desenho-na-tela">
       {fechado && <polygon points={caminho} fill={COR_DESENHO} fillOpacity={OPACIDADE_FILL_DESENHO} stroke={COR_DESENHO} strokeWidth={v.linha} />}
@@ -82,8 +157,8 @@ export function DesenhoNaTela({ mapa, desenho, aoTocar }) {
         const q = camera.projetar(m.lat, m.lng);
         if (!q) return null;
         return (
-          <g key={`m${m.depoisDe}`} className="mk-editor-mapa__alvo" data-testid={`meio-do-desenho-${m.depoisDe}`} onClick={() => aoTocar?.({ tipo: "meio", i: m.depoisDe })}>
-            <circle cx={q.x} cy={q.y} r={v.acerto.toque} fill="transparent" />
+          <g key={`m${m.depoisDe}`} data-testid={`meio-do-desenho-${m.depoisDe}`} {...gestos("meio", m.depoisDe)}>
+            {tocavel && <circle cx={q.x} cy={q.y} r={v.acerto.toque} fill="transparent" />}
             <circle cx={q.x} cy={q.y} r={v.meio.raio} fill={COR_DESENHO} stroke="#fff" strokeWidth={1} />
           </g>
         );
@@ -91,8 +166,8 @@ export function DesenhoNaTela({ mapa, desenho, aoTocar }) {
       {px.map(([x, y], i) => {
         const sel = i === desenho.selecionado;
         return (
-          <g key={i} className={desenho.tocavel ? "mk-editor-mapa__alvo" : undefined} data-testid={`ponto-do-desenho-${i}`} onClick={desenho.tocavel ? () => aoTocar?.({ tipo: "ponto", i }) : undefined}>
-            {desenho.tocavel && <circle cx={x} cy={y} r={v.acerto.toque} fill="transparent" />}
+          <g key={i} data-testid={`ponto-do-desenho-${i}`} {...gestos("ponto", i)}>
+            {tocavel && <circle cx={x} cy={y} r={v.acerto.toque} fill="transparent" />}
             {sel && <circle cx={x} cy={y} r={v.selecao.raio} fill="none" stroke={COR_DESENHO} strokeWidth={v.selecao.borda} />}
             <circle cx={x} cy={y} r={sel ? v.vertice.raioAtivo : v.vertice.raio} fill="#fff" stroke={COR_DESENHO} strokeWidth={v.vertice.borda} />
           </g>
