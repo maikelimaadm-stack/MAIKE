@@ -226,6 +226,23 @@ export const criarTenant = async (opcoes = {}) => {
 };
 
 /**
+ * Cria a Empresa `empresaId` no tenant quando ela ainda não existe (testes antigos usam ids falsos como 'emp-1').
+ * D-PROD-195 (a curva de ganho) e D-PROD-411 (a linha da entrada de animais, com FK composta para a Empresa) exigem a
+ * fazenda de verdade.
+ * @param {any} prisma
+ * @param {string} clienteId
+ * @param {string} empresaId
+ */
+export const garantirEmpresaDeTeste = async (prisma, clienteId, empresaId) => {
+  const empresa = await prisma.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: empresaId } }, select: { id: true } });
+  if (empresa) return;
+  const { _max } = await prisma.empresa.aggregate({ where: { cliente_id: clienteId }, _max: { numero_empresa: true } });
+  await prisma.empresa.create({
+    data: { id: empresaId, cliente_id: clienteId, numero_empresa: (_max.numero_empresa ?? 0) + 1, apelido: `E-${empresaId}`.slice(0, 40), nome: `Fazenda ${empresaId} ${clienteId}` },
+  });
+};
+
+/**
  * D-PROD-195 — toda Categoria de Manejo exige uma Curva de Ganho da MESMA
  * fazenda (FK composta para CADCURVAGANHO, que por sua vez exige a Empresa).
  * Cria a Empresa quando `empresaId` ainda não existe no tenant (testes antigos
@@ -235,13 +252,7 @@ export const criarTenant = async (opcoes = {}) => {
  * @returns {Promise<{ id: string, empresa_id: string, nome: string, ativo: boolean }>}
  */
 export const criarCurvaGanhoDeTeste = async (prisma, { clienteId, empresaId, nome, ativo = true, gmd = '0.500' }) => {
-  const empresa = await prisma.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: empresaId } }, select: { id: true } });
-  if (!empresa) {
-    const { _max } = await prisma.empresa.aggregate({ where: { cliente_id: clienteId }, _max: { numero_empresa: true } });
-    await prisma.empresa.create({
-      data: { id: empresaId, cliente_id: clienteId, numero_empresa: (_max.numero_empresa ?? 0) + 1, apelido: `E-${empresaId}`.slice(0, 40), nome: `Fazenda ${empresaId} ${clienteId}` },
-    });
-  }
+  await garantirEmpresaDeTeste(prisma, clienteId, empresaId);
   const meses = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   return prisma.cadCurvaGanho.create({
     data: {
@@ -374,10 +385,13 @@ export const transferenciaComDerivadoLegado = async (app, { token, empresaId, se
   const derivado = await p.entradaAnimais.update({
     where: { cliente_id_id: { cliente_id: o.cliente_id, id: derivadoId } },
     data: {
-      quantidade_cabecas: quantidade, quantidade_entrada: quantidade, origem: 'MOVIMENTAÇÃO', motivo_entrada: 'Outros', motivo_outros: 'Movimentação parcial',
+      quantidade_cabecas: quantidade, origem: 'MOVIMENTAÇÃO', motivo_entrada: 'Outros', motivo_outros: 'Movimentação parcial',
       data_entrada: new Date(data), area_atual_nome: area?.nome ?? null, area_entrada_nome: area?.nome ?? null,
     },
   });
+  // D-PROD-411: o que "entrou" no derivado legado mora na linha da entrada (as cabeças que vieram da origem).
+  await p.entradaAnimaisLinha.deleteMany({ where: { cliente_id: o.cliente_id, entrada_id: derivadoId } });
+  await p.entradaAnimaisLinha.create({ data: { cliente_id: o.cliente_id, empresa_id: derivado.empresa_id, entrada_id: derivadoId, ordem: 0, categoria: derivado.categoria ?? '', sexo: derivado.sexo ?? null, categoria_manejo_id: derivado.categoria_manejo_id ?? null, cabecas: quantidade } });
   const mov = await p.movimentacaoMapa.create({
     data: {
       cliente_id: o.cliente_id, empresa_id: empresaId,

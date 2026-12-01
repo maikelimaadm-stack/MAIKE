@@ -205,7 +205,9 @@ export const NOME_TAREFAS_PADRAO_CAMPO = '20261130200000_tarefas_padrao_campo';
 export const NOME_ENTRADA_ANIMAIS_LINHAS = '20261201100000_entrada_animais_linhas';
 /** D-PROD-400: a EXPAND do modelo pasto × categoria do rebanho (3 tabelas novas, 7 colunas anuláveis e 3 índices em tabelas antigas), ainda posterior; fora da partida, sobe no GREEN. */
 export const NOME_REBANHO_MODELO_PASTO_CATEGORIA = '20261202100000_rebanho_modelo_pasto_categoria';
-export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA]);
+/** D-PROD-411: a CONTRACT da etapa 3B-2 do rebanho (Lote → CADANIMAIS, limpeza das posições e do rastreio), ainda posterior; fora da partida, sobe no GREEN. */
+export const NOME_REBANHO_CADANIMAIS = '20261203100000_rebanho_cadanimais_contract';
+export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA, NOME_REBANHO_CADANIMAIS]);
 /** As 3 tabelas das linhas de produto e de máquina (D-PROD-202) e as 4 da mão de obra e do serviço (D-PROD-207). */
 const TABELAS_LINHAS = ['AtividadeApontamentoMaquina', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote',
   'AtividadeApontamentoMaoObra', 'AtividadeApontamentoServico', 'Funcionario', 'Servico'];
@@ -222,8 +224,8 @@ export const TABELAS_DEPOIS_DO_CONTRACT = Object.freeze(['ApontamentoAtividade',
 // D-PROD-383: as tabelas das atividades (Atividade*, Servico, Planejamento*) nascem no GREEN e saem com a última delas.
 // D-PROD-392: as 3 das tarefas no padrão de campo (EXPAND) nascem no GREEN e ficam no fim.
 // D-PROD-396: a CADANIMAISLINHA (as linhas da entrada de animais) nasce no GREEN e fica no fim.
-// D-PROD-400: as 3 da migração do modelo do rebanho, também.
-export const TABELAS_FINAIS_DEPOIS_DO_CONTRACT = Object.freeze([...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa', 'CADANIMAISLINHA', ...TABELAS_DA_MIGRACAO_DO_REBANHO]);
+// D-PROD-400: as 3 da migração do modelo do rebanho nascem no GREEN; D-PROD-411: e saem com a CONTRACT da etapa 3B-2.
+export const TABELAS_FINAIS_DEPOIS_DO_CONTRACT = Object.freeze([...TABELAS_FORMULACOES, ...TABELAS_LEITURA, 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', 'TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa', 'CADANIMAISLINHA']);
 /**
  * Migrations do repositório (pastas com `migration.sql`). A partida é TODAS menos a CONTRACT e as
  * `MIGRATIONS_DEPOIS_DO_CONTRACT`, e o GREEN é TODAS: as contagens saem da pasta, não de número fixo —
@@ -247,6 +249,12 @@ SELECT coalesce(sum(n), 0)::int AS linhas,
   FROM c`;
 
 /**
+ * D-PROD-411 (posterior, sobe no GREEN): as tabelas do rebanho que a CONTRACT da etapa 3B-2 muda (Lote renomeada para
+ * CADANIMAIS, colunas que saem, NOT NULL, FK, CHECK) ficam fora da impressão, como o TipoAtividade da D-PROD-383.
+ */
+const TABELAS_DO_REBANHO_3B2 = ['Lote', 'CADANIMAIS', 'PosicaoRebanho', 'PartidaRebanho', 'RebanhoLedgerAtivacao'];
+
+/**
  * Impressão digital das tabelas que FICAM, sem os 2 CHECKs alargados de OperacaoFinanceiraItem (rascunho
  * ensaio/fingerprint_v2.sql) e sem o que a D-PROD-208, posterior, acrescenta a Fornecedor (4 colunas e 1 CHECK). D-PROD-216
  * (posterior, sobe no GREEN): sem a coluna, a FK e o índice da Área ligada à Cultura em AreaPastagem. D-PROD-223
@@ -257,7 +265,7 @@ SELECT coalesce(sum(n), 0)::int AS linhas,
  * GREEN): sem as 7 colunas e os 3 índices do modelo pasto × categoria em PartidaRebanho, RebanhoLedgerAtivacao,
  * PosicaoRebanho e Lote.
  */
-export const SQL_FINGERPRINT_V2 = `WITH patr(t) AS (VALUES ${[...TABELAS_APAGADAS, 'TanqueBemProduto', 'TipoAtividade', ...TABELAS_DEPOIS_DO_CONTRACT].map((t) => `('${t}')`).join(',')}),
+export const SQL_FINGERPRINT_V2 = `WITH patr(t) AS (VALUES ${[...TABELAS_APAGADAS, 'TanqueBemProduto', 'TipoAtividade', ...TABELAS_DEPOIS_DO_CONTRACT, ...TABELAS_DO_REBANHO_3B2].map((t) => `('${t}')`).join(',')}),
 tab AS (
   SELECT c.oid, c.relname::text AS t, c.relrowsecurity AS rls, c.relforcerowsecurity AS force, coalesce(c.relacl::text, '') AS acl
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -302,6 +310,8 @@ linhas AS (
    WHERE NOT (t.t = 'OperacaoFinanceiraItem' AND k.conname IN ('OperacaoFinanceiraItem_unidade_check', 'OperacaoFinanceiraItem_forma_check'))
      AND NOT (t.t = 'Fornecedor' AND k.conname = 'Fornecedor_funcionario_check')
      AND NOT (t.t = 'AreaPastagem' AND k.conname = 'AreaPastagem_cliente_id_empresa_id_cultura_id_fkey')
+     -- D-PROD-411 (posterior, sobe no GREEN): a FK da tarefa para a entrada passa a citar "CADANIMAIS" (o mesmo OID).
+     AND NOT (t.t = 'LancamentoTarefa' AND k.conname = 'LancamentoTarefa_cliente_id_lote_id_fkey')
   UNION ALL
   SELECT 'indice', t.t || '|' || i.relname::text || '|' || pg_get_indexdef(i.oid)
     FROM tab t JOIN pg_index x ON x.indrelid = t.oid JOIN pg_class i ON i.oid = x.indexrelid

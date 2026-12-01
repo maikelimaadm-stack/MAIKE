@@ -336,13 +336,15 @@ describe('D-PROD-219 — medição de forragem (API)', () => {
     const p = prisma();
     const dia = (d) => new Date(`${d}T00:00:00.000Z`);
     let n = 0;
+    // D-PROD-411: toda partida tem origem (FK para a entrada da mesma fazenda).
+    const origem = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: e1.id, numero_lote: 'MF10', nome: 'ORIGEM', quantidade_cabecas: 0, motivo_entrada: 'Compra' } });
     const lancar = async (area, movimentos) => {
       n += 1;
       const pos = await p.posicaoRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, area_id: area.id, chave_identidade: `k${n}`, nome: `LOTE ${n}`, quantidade_cabecas: 0 } });
       for (const [d, delta, ativa = true] of movimentos) {
         n += 1;
         const ev = await p.eventoRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, tipo: 'TRANSFERENCIA', data_operacional: dia(d), operation_id: `op${n}` } });
-        await p.partidaRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, evento_id: ev.id, posicao_id: pos.id, data_operacional: dia(d), delta, ativa } });
+        await p.partidaRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, evento_id: ev.id, posicao_id: pos.id, data_operacional: dia(d), delta, ativa, origem_id: origem.id } });
       }
     };
     // Pasto: dois lotes entram e saem; o último sai em 2027-05-20. Uma volta cancelada depois não conta.

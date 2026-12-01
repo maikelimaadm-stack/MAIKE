@@ -10,7 +10,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, garantirEmpresaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { origemDerivadaDeManejo } from '../src/modules/lotes/loteOrigem.js';
 import { ehLoteDerivadoDeManejo } from '../../src/domain/lotes/saldoLote.js';
@@ -36,6 +36,8 @@ const auth = (token) => ({ authorization: `Bearer ${token}` });
 
 const tenant = async () => {
   const { cliente, credenciais } = await criarTenant();
+  // D-PROD-411: a linha da entrada tem FK para a fazenda — a 'emp-1' dos testes precisa existir (uma por tenant).
+  if (!(await getPrismaClient().empresa.findUnique({ where: { id: 'emp-1' } }))) await garantirEmpresaDeTeste(getPrismaClient(), cliente.id, 'emp-1');
   const { corpo } = await autenticarNoApp(app, credenciais);
   return { cliente, token: corpo.token };
 };
@@ -152,7 +154,7 @@ describe('PATCH /lotes — classe da origem e entrada histórica imutáveis', ()
       assert.equal(r.statusCode, 400, JSON.stringify(payload));
       assert.equal(r.json().code, 'REQUEST_VALIDATION_FAILED');
     }
-    assert.equal((await getPrismaClient().entradaAnimais.findFirst({ where: { id: livre.id } })).quantidade_entrada, 500);
+    assert.equal((await getPrismaClient().entradaAnimaisLinha.findFirst({ where: { entrada_id: livre.id } })).cabecas, 500);
   });
 });
 

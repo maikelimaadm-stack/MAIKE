@@ -6,8 +6,8 @@
  *  - a ativação pela API (`POST /rebanho/ativacao`) de uma empresa que já tem entradas monta GRUPOS (pasto ×
  *    categoria × identificador), com `origem_id` em toda partida — modo `entradas` (uma ENTRADA por lote, a mesma do
  *    cadastro) e modo `saldo_abertura` (uma ABERTURA no corte, peso do grupo ponderado);
- *  - ativação antiga (`modelo` NULL) sem partida ativa passa ao modelo novo no primeiro comando; com partida ativa,
- *    409 REBANHO_MODELO_ANTIGO e nada gravado;
+ *  - etapa 3B-2 (D-PROD-411): o banco só aceita `modelo = 'pasto_categoria'` (DEFAULT, NOT NULL e CHECK) e partida com
+ *    origem (NOT NULL);
  *  - as rotas da troca de modelo e da junção não existem mais (404).
  */
 
@@ -72,7 +72,7 @@ const porOrigem = async (c, posicaoId) => {
 };
 /** Invariantes: nenhuma partida sem origem; a verificação do ledger íntegra; toda posição é um grupo. */
 const conferir = async (c) => {
-  assert.equal(await prisma().partidaRebanho.count({ where: { cliente_id: c.cliente.id, origem_id: null } }), 0, 'toda partida tem origem');
+  assert.equal(Number((await prisma().$queryRawUnsafe(`SELECT count(*) AS n FROM "PartidaRebanho" WHERE cliente_id = '${c.cliente.id}' AND origem_id IS NULL`))[0].n), 0, 'toda partida tem origem');
   for (const g of await grupos(c)) assert.ok(g.chave_identidade.startsWith('["pc",'), `posição ${g.id} é um grupo`);
   const v = await ok(req('GET', `/rebanho/verificacao?empresa_id=${c.empresa.id}`, c.tok), 200);
   assert.equal(v.modelo, 'pasto_categoria');
@@ -162,44 +162,28 @@ describe('etapa 3B-1 — a ativação do ledger já nasce no modelo pasto × cat
   });
 });
 
-describe('etapa 3B-1 — ativação antiga (modelo NULL)', () => {
-  test('M1: sem partida ativa, o primeiro comando a passa ao modelo novo', async () => {
+describe('etapa 3B-2 (D-PROD-411) — o banco só aceita o modelo pasto × categoria', () => {
+  test('M1: ativação gravada sem modelo nasce pasto_categoria (DEFAULT) e o primeiro comando segue no modelo novo', async () => {
     const c = await base();
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, data_corte: new Date('2026-09-01T00:00:00Z'), modo: 'entradas' } });
-    assert.equal((await ativacaoDe(c)).modelo, null);
+    assert.equal((await ativacaoDe(c)).modelo, 'pasto_categoria');
     const l = await entrada(c, { qtd: 7, data: '2026-10-01' });
-    const ativ = await ativacaoDe(c);
-    assert.equal(ativ.modelo, 'pasto_categoria');
-    assert.ok(ativ.modelo_ativado_em instanceof Date);
     const [g] = await grupos(c);
     assert.deepEqual(await porOrigem(c, g.id), { [l.id]: 7 });
     await conferir(c);
   });
 
-  test('M2: com partida ativa → 409 REBANHO_MODELO_ANTIGO nos comandos e nas leituras, nada gravado', async () => {
+  test('M2: modelo NULL ou por_origem → o banco recusa (NOT NULL e CHECK); partida sem origem → o banco recusa', async () => {
     const c = await base();
     const p = prisma();
-    const lote = await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, numero_lote: '900', nome: 'L1', motivo_entrada: 'Compra', quantidade_cabecas: 5, status: 'Ativo', data_entrada: new Date('2026-09-01T00:00:00Z') } });
-    await p.rebanhoLedgerAtivacao.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, data_corte: new Date('2026-09-01T00:00:00Z'), modo: 'entradas' } });
-    const pos = await p.posicaoRebanho.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, area_id: c.A.id, chave_identidade: JSON.stringify([lote.id, 'BOI', 'MACHO', null]), lote_entrada_id: lote.id, linhagem: [], nome: 'L1', quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho' } });
-    const ev = await p.eventoRebanho.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, tipo: 'ENTRADA', data_operacional: new Date('2026-09-01T00:00:00Z'), registrado_em: new Date(), operation_id: opId(), dados: { lote_id: lote.id } } });
-    await p.partidaRebanho.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, evento_id: ev.id, posicao_id: pos.id, data_operacional: new Date('2026-09-01T00:00:00Z'), delta: 5 } });
-    const lotesAntes = await p.entradaAnimais.count({ where: { cliente_id: c.cliente.id } });
-    const nova = await req('POST', '/lotes', c.tok, {
-      empresa_id: c.empresa.id, quantidade_cabecas: 3, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-      data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 300,
-    });
-    assert.equal(nova.statusCode, 409, nova.body);
-    assert.equal(nova.json().code, 'REBANHO_MODELO_ANTIGO');
-    const t = await req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-10-10T12:00:00.000Z', itens: [{ posicao_id: pos.id, quantidade: 1 }] });
-    assert.equal(t.statusCode, 409, t.body);
-    assert.equal(t.json().code, 'REBANHO_MODELO_ANTIGO');
-    const leitura = await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}`, c.tok);
-    assert.equal(leitura.statusCode, 409, leitura.body);
-    assert.equal(leitura.json().code, 'REBANHO_MODELO_ANTIGO');
-    assert.equal(await p.entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), lotesAntes, 'nada gravado');
-    assert.equal(await p.partidaRebanho.count({ where: { cliente_id: c.cliente.id } }), 1);
-    assert.equal((await ativacaoDe(c)).modelo, null, 'o modelo não muda com saldo antigo');
+    const ativ = await p.rebanhoLedgerAtivacao.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, data_corte: new Date('2026-09-01T00:00:00Z'), modo: 'entradas' } });
+    await assert.rejects(p.$executeRawUnsafe(`UPDATE "RebanhoLedgerAtivacao" SET modelo = NULL WHERE id = '${ativ.id}'`), /23502/);
+    await assert.rejects(p.$executeRawUnsafe(`UPDATE "RebanhoLedgerAtivacao" SET modelo = 'por_origem' WHERE id = '${ativ.id}'`), /RebanhoLedgerAtivacao_modelo_valido/);
+    const l = await entrada(c, { qtd: 3, data: '2026-10-01' });
+    const [x] = await p.partidaRebanho.findMany({ where: { cliente_id: c.cliente.id } });
+    assert.equal(x.origem_id, l.id);
+    await assert.rejects(p.$executeRawUnsafe(`UPDATE "PartidaRebanho" SET origem_id = NULL WHERE id = '${x.id}'`), /23502/);
+    assert.equal((await ativacaoDe(c)).modelo, 'pasto_categoria');
   });
 });
 

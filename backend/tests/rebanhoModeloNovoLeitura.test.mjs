@@ -8,8 +8,8 @@
  *  - `origens[]` (saldo > 0 por origem, ordem de desempate do proporcional, rótulo, origem NASCIMENTO incluída);
  *  - `data_entrada` = início da ocupação contínua (inclusive 0 → >0 → 0 → >0) e `sistema_produtivo` da maior origem;
  *  - `incluir_vazias`, posições antigas fora da lista, partidas inativas fora da conta;
- *  - etapa 3B-1 (D-PROD-410): a ativação nasce no modelo novo; ativação antiga (`modelo` NULL) com saldo → 409
- *    REBANHO_MODELO_ANTIGO, sem nenhuma leitura pelo modelo que saiu.
+ *  - etapa 3B-1 (D-PROD-410): a ativação nasce no modelo novo;
+ *    (etapa 3B-2) o banco recusa outro modelo; as leituras seguem pelo modelo novo.
  * PostgreSQL real, HTTP autenticado, dados sintéticos.
  */
 
@@ -47,9 +47,6 @@ beforeEach(async () => {
 /** As tabelas do ledger têm FK para Cliente/Empresa/Área/Lote: saem antes da limpeza padrão. */
 const limparDoLedger = async () => {
   const p = prisma();
-  await p.rebanhoMigracaoItem.deleteMany({});
-  await p.rebanhoPosicaoMigrada.deleteMany({});
-  await p.rebanhoMigracaoModelo.deleteMany({});
   await p.pesoRebanho.deleteMany({});
   await p.lancamentoTarefa.updateMany({ where: { posicao_id: { not: null } }, data: { posicao_id: null } });
   await p.partidaRebanho.deleteMany({});
@@ -94,7 +91,7 @@ const cenarioModeloNovo = async () => {
 
   const grupo = (area, molde, { qtd, peso = null, nome = 'nome gravado antigo' }) => p.posicaoRebanho.create({
     data: {
-      cliente_id: cid, empresa_id: eid, area_id: area.id, chave_identidade: chaveDoGrupo(molde), lote_entrada_id: null, linhagem: [], nome, numero_lote: null,
+      cliente_id: cid, empresa_id: eid, area_id: area.id, chave_identidade: chaveDoGrupo(molde), nome,
       categoria: molde.categoria, sexo: molde.sexo ?? null, categoria_manejo_id: null, categoria_manejo_nome: null, quantidade_cabecas: qtd, peso_medio_kg: peso,
       identificador_sigla: molde.identificador_sigla ?? null, identificador_nome: molde.identificador_nome ?? null, identificador_cor: molde.identificador_cor ?? null,
       identificador_desde: molde.identificador_sigla ? dia('2026-10-05') : null,
@@ -108,7 +105,7 @@ const cenarioModeloNovo = async () => {
   const G3 = await grupo(c.A, { categoria: 'Novilha', sexo: 'Fêmea' }, { qtd: 0 });
   // Posição ANTIGA (chave por origem) com cabeças: numa fazenda do modelo novo nunca aparece na lista.
   const antiga = await p.posicaoRebanho.create({
-    data: { cliente_id: cid, empresa_id: eid, area_id: c.B.id, chave_identidade: JSON.stringify([L1.id, 'BOI', 'MACHO', null]), lote_entrada_id: L1.id, nome: 'antiga', quantidade_cabecas: 12, categoria: 'Boi' },
+    data: { cliente_id: cid, empresa_id: eid, area_id: c.B.id, chave_identidade: JSON.stringify([L1.id, 'BOI', 'MACHO', null]), nome: 'antiga', quantidade_cabecas: 12, categoria: 'Boi' },
   });
 
   const evento = (tipo, d) => p.eventoRebanho.create({ data: { cliente_id: cid, empresa_id: eid, tipo, data_operacional: dia(d), operation_id: opId(), dados: { modelo: 'pasto_categoria' } } });
@@ -249,7 +246,7 @@ describe('etapa 3A — GET /rebanho/posicoes no modelo pasto × categoria', () =
 // ─── Etapa 3B-1 (D-PROD-410): um modelo só ─────────────────────────────────
 
 describe('etapa 3B-1 — a leitura só segue o modelo pasto × categoria', () => {
-  test('LN4: ativação pela API nasce no modelo novo; ativação antiga (modelo NULL) com saldo → 409 REBANHO_MODELO_ANTIGO', async () => {
+  test('LN4: ativação pela API nasce no modelo novo; o banco recusa outro modelo (etapa 3B-2) e as leituras seguem', async () => {
     const c = await base();
     const r = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, data_corte: '2026-10-01' });
     assert.equal(r.statusCode, 201, r.body);
@@ -266,12 +263,11 @@ describe('etapa 3B-1 — a leitura só segue o modelo pasto × categoria', () =>
     assert.equal(lista.itens.length, 1);
     assert.deepEqual(lista.itens[0].origens.map((o) => [o.origem_id, o.cabecas]), [[x.json().id, 100]]);
 
-    // Uma ativação de antes da 3B-1 com saldo (modelo NULL) não é lida por um modelo que o código não tem mais.
-    await prisma().rebanhoLedgerAtivacao.updateMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id }, data: { modelo: null } });
+    // Etapa 3B-2 (D-PROD-411): uma ativação fora do modelo novo não existe mais — o banco recusa (NOT NULL e CHECK).
+    await assert.rejects(prisma().rebanhoLedgerAtivacao.updateMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id }, data: { modelo: 'por_origem' } }), /RebanhoLedgerAtivacao_modelo_valido/);
     for (const url of [`/rebanho/posicoes?empresa_id=${c.empresa.id}`, `/rebanho/verificacao?empresa_id=${c.empresa.id}`, `/rebanho/saldos?empresa_id=${c.empresa.id}&data=2026-11-01`]) {
       const v = await req('GET', url, c.tok);
-      assert.equal(v.statusCode, 409, `${url}: ${v.body}`);
-      assert.equal(v.json().code, 'REBANHO_MODELO_ANTIGO');
+      assert.equal(v.statusCode, 200, `${url}: ${v.body}`);
     }
   });
 });
