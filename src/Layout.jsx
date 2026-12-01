@@ -55,7 +55,7 @@ import AssistenteFlutuante from "@/components/assistente/AssistenteFlutuante";
 import { assistenteLigado } from "@/components/assistente/assistenteLigado";
 import { DEFAULT_MENU, PAGINAS_SO_ADMINISTRADOR, flattenMenuPages, findMenuItemByUrl, getAllPages } from "@/lib/menuConfig";
 import { ACTION_LABELS, canAccessModule, canAccessPage, canPerformAction, detectPermissionAction, normalizePermissionRecord } from "@/lib/permissions";
-import { PEDIDO_DO_LOTE } from "@/domain/mapa/cadastroPontosEmLote";
+import { lerPedido, permissaoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
 import { avisoDeSairComPendencias, pendentesAoSair } from "@/services/sairComPendencias";
@@ -324,17 +324,18 @@ function LayoutShell({ children, currentPageName }) {
   );
 
   /**
-   * D-PROD-405: o "Cadastrar em lote" do Cadastro do Mapa abre o lote no editor do Mapa Geral
-   * (`MapaGeral?editor=pontos-lote`). Quem pode cadastrar no Cadastro do Mapa (`novo`) abre esse lote mesmo sem a tela
-   * Mapa Geral — como antes, quando o lote era uma janela dentro do cadastro. O que o mapa mostra continua pelas
-   * permissões do Mapa Geral, e o servidor confere cada gravação.
+   * D-PROD-405/408: o Cadastro do Mapa abre o editor do Mapa Geral por um pedido no endereço (`MapaGeral?editor=...`:
+   * o lote de pontos, o "+ Novo" e o "Editar no mapa"). Quem tem a tela Cadastro do Mapa e a ação que o pedido exige
+   * (`novo` para desenhar e para o lote, `editar` para mudar um item) abre o editor mesmo sem a tela Mapa Geral — como
+   * antes, quando o desenho era dentro do cadastro. O que o mapa mostra continua pelas permissões do Mapa Geral, e o
+   * servidor confere cada gravação. O pedido fica no endereço enquanto o editor está aberto.
    */
   const podeVerEstaTela = React.useCallback(
     (pagina) => {
       if (podeVerPagina(pagina.id, pagina.moduleId)) return true;
-      const pedeLote = new URLSearchParams(location.search).get(PEDIDO_DO_LOTE.chave) === PEDIDO_DO_LOTE.valor;
-      return pagina.id === "pec-mapa-geral" && pedeLote && podeVerPagina("pec-mapa-cadastro", pagina.moduleId)
-        && (isAdminUser || canPerformAction(normalizedPermissions, "pec-mapa-cadastro", pagina.moduleId, "novo"));
+      const pedido = pagina.id === "pec-mapa-geral" ? lerPedido(location.search) : null;
+      return pedido !== null && podeVerPagina("pec-mapa-cadastro", pagina.moduleId)
+        && (isAdminUser || canPerformAction(normalizedPermissions, "pec-mapa-cadastro", pagina.moduleId, permissaoDoPedido(pedido)));
     },
     [podeVerPagina, location.search, isAdminUser, normalizedPermissions]
   );

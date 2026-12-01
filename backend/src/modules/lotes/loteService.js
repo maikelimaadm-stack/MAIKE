@@ -774,7 +774,7 @@ export const atualizar = async (contexto, id, entrada) => {
     const registro = Object.keys(patch).length
       ? await atualizarLotePorId(tx, auth.clienteId, id, patch)
       : anterior;
-    // Etapa 3B-1 (D-PROD-408): no modelo pasto × categoria o nome do grupo é calculado e o identificador muda só pelo
+    // Etapa 3B-1 (D-PROD-409): no modelo pasto × categoria o nome do grupo é calculado e o identificador muda só pelo
     // comando do identificador — o cadastro da entrada não reescreve posição.
 
     const publico = comoLotePublico(registro);

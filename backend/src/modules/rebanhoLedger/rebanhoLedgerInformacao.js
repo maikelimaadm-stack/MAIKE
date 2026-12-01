@@ -13,7 +13,7 @@
  *                            (transferir, pesar, mudar categoria — motor do ledger)
  *
  * Saldo, partidas, pesos, eventos e data operacional não são tocados; o cadastro
- * da entrada (`Lote`) não é escrito. Etapa 3B-1 (D-PROD-408): só existe o modelo
+ * da entrada (`Lote`) não é escrito. Etapa 3B-1 (D-PROD-409): só existe o modelo
  * pasto × categoria — a regra é `editarInformacaoPastoCategoria`.
  *
  * Contrato: tenant do auth_context; a posição precisa ser do tenant E da empresa

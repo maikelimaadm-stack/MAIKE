@@ -63,7 +63,7 @@ describe('PR174-R1 achados (comportamento correto)', () => {
     const derivado = { id: t.derivadoId };
     assert.equal((await ativar(c)).statusCode, 201);
     const ps = await posicoes(c);
-    // Etapa 3B-1 (D-PROD-408): a ativação monta grupos; a entrada vive na origem de cada partida.
+    // Etapa 3B-1 (D-PROD-409): a ativação monta grupos; a entrada vive na origem de cada partida.
     assert.ok(!ps.some((p) => temOrigem(p, derivado.id)), 'derivado não pode ser origem');
     assert.ok(temOrigem(ps.find((p) => p.area_atual_id === c.B.id), l.id), 'grupo em B tem a origem = a entrada original');
   });

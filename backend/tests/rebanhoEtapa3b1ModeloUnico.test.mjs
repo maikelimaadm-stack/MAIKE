@@ -1,5 +1,5 @@
 /**
- * Rebanho, etapa 3B-1 (D-PROD-408) — um modelo só: pasto × categoria.
+ * Rebanho, etapa 3B-1 (D-PROD-409) — um modelo só: pasto × categoria.
  *
  * Confere no BANCO, por HTTP autenticado e PostgreSQL real:
  *  - empresa nova (`POST /empresas`) nasce com a ativação do ledger em `modelo = 'pasto_categoria'`;

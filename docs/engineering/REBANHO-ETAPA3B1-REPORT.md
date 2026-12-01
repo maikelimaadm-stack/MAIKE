@@ -1,6 +1,6 @@
 # ETAPA 3B-1 — Remoção do modelo antigo · branch claude/rebanho-etapa3b1-remove-modelo-antigo · PR #498
 
-Decisão: **D-PROD-408**. Base: [`REBANHO-ETAPA3A-DESENHO.md`](./REBANHO-ETAPA3A-DESENHO.md) (D-PROD-400), [`REBANHO-ETAPA4-REPORT.md`](./REBANHO-ETAPA4-REPORT.md) (D-PROD-403) e [`REBANHO-ATIVACAO-KAIMAN-REPORT.md`](./REBANHO-ATIVACAO-KAIMAN-REPORT.md) (D-PROD-407).
+Decisão: **D-PROD-409**. Base: [`REBANHO-ETAPA3A-DESENHO.md`](./REBANHO-ETAPA3A-DESENHO.md) (D-PROD-400), [`REBANHO-ETAPA4-REPORT.md`](./REBANHO-ETAPA4-REPORT.md) (D-PROD-403) e [`REBANHO-ATIVACAO-KAIMAN-REPORT.md`](./REBANHO-ATIVACAO-KAIMAN-REPORT.md) (D-PROD-407).
 
 Só código. **Sem migration**; `backend/prisma/schema.prisma` não muda; as tabelas de rastreio da migração (`RebanhoMigracaoModelo`, `RebanhoPosicaoMigrada`, `RebanhoMigracaoItem`) ficam como estão.
 
@@ -19,7 +19,7 @@ Só código. **Sem migration**; `backend/prisma/schema.prisma` não muda; as tab
 | `loteService.js`, `loteCorrecaoEntradaService.js` | o nome e o identificador do cadastro não reescrevem mais posição (no modelo novo o nome do grupo é calculado e o identificador muda pelo comando) |
 | `errorCodes.js` | novo `REBANHO_MODELO_ANTIGO`; saem os códigos da troca de modelo e da junção (`REBANHO_MODELO_NOVO_*`, `REBANHO_MIGRACAO_DIVERGENTE`, `REBANHO_VOLTA_DIVERGENTE`, `JUNCAO_LOTE_INELEGIVEL`, `JUNCAO_CLASSIFICACAO_DIVERGENTE`, `JUNCAO_DATA_RETROATIVA`) |
 | `src/components/mapa/DetalhesLote.jsx`, `src/services/manejoRebanhoService.js`, `loteManejoService.js`, `src/apis/lotes/*`, `src/apis/movimentacoes-mapa/*`, `src/domain/lotes/manejoRebanho.js` | sai o botão "Juntar Lotes", o diálogo, o envio e as funções de API da junção; mensagem nova para `REBANHO_MODELO_ANTIGO` |
-| `scripts/gates/gate-rebanho-ssot.mjs` | regra nova `P408-MODELO-UNICO` (17 provas novas em `scripts/tests/gates/rebanho-ssot.test.mjs`) |
+| `scripts/gates/gate-rebanho-ssot.mjs` | regra nova `P409-MODELO-UNICO` (17 provas novas em `scripts/tests/gates/rebanho-ssot.test.mjs`) |
 
 ## Conferência da GARANTIA
 

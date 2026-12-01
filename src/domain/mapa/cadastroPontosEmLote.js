@@ -20,14 +20,8 @@ import { comprimentoMetros } from "@/lib/geografia/medidas.js";
 import { categoriaSuplementacaoDoTipo, normalizarLigacao, tipoEhBebedouro } from "./ligacaoPontoReferencia";
 import { montarPayloadBebedouro, montarPayloadSuplementacao } from "./payloadsPontoMapa";
 
-/**
- * O pedido, pelo endereço do Mapa Geral, para abrir o editor direto nos pontos em lote: é o que o "Cadastrar em lote"
- * do Cadastro do Mapa faz (`MapaGeral?editor=pontos-lote`). Ao fechar, o mapa volta ao cadastro, na aba Pontos.
- */
-export const PEDIDO_DO_LOTE = Object.freeze({ chave: "editor", valor: "pontos-lote" });
-export const ENDERECO_DO_LOTE_DE_PONTOS = `${PEDIDO_DO_LOTE.chave}=${PEDIDO_DO_LOTE.valor}`;
-/** Para onde o lote aberto pelo Cadastro do Mapa volta (a aba Pontos do cadastro). */
-export const VOLTA_DO_LOTE = "aba=pontos";
+// O pedido do "Cadastrar em lote" pelo endereço do Mapa Geral (`MapaGeral?editor=pontos-lote`) mora com os outros
+// pedidos do Cadastro do Mapa ao editor, em `pedidoDoEditor` (D-PROD-408).
 
 /** O depósito sugerido para o ponto fica a até esta distância dele (metros). */
 export const DEPOSITO_PERTO_METROS = 20;

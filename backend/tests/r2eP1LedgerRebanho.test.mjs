@@ -226,7 +226,7 @@ describe('R2E ledger — cadastro × posições × movimentações, retroativida
   test('L5: várias entradas e homônimos — 500 e 300 (mesmo nome) numa confirmação para B: duas posições, linhagens separadas, total 800', async () => {
     const c = await cenario();
     const l1 = await entrada(c, { qtd: 500 });
-    // Etapa 3B-1 (D-PROD-408): outra categoria — a mesma categoria no mesmo pasto é UM grupo.
+    // Etapa 3B-1 (D-PROD-409): outra categoria — a mesma categoria no mesmo pasto é UM grupo.
     const l2 = await entrada(c, { qtd: 300, peso: null, categoria: 'Garrote 13 a 24 meses' });
     const p1 = await posicaoEm(c, l1.id, c.A);
     const p2 = await posicaoEm(c, l2.id, c.A);

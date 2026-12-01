@@ -35,7 +35,7 @@
  *                          reverter pelo cancelamento certificado / o comando de
  *                          exclusão deixou de exigir admin + idempotência + trava
  *                          (D-PROD-110);
- *  P408-MODELO-UNICO       etapa 3B-1 (D-PROD-408): só existe o modelo pasto ×
+ *  P409-MODELO-UNICO       etapa 3B-1 (D-PROD-409): só existe o modelo pasto ×
  *                          categoria. Falha se o backend volta a citar o modelo
  *                          antigo (`ehPastoCategoria`, `modeloDaAtivacao`,
  *                          `MODELO_POR_ORIGEM`, `'por_origem'`), a trava
@@ -164,7 +164,7 @@ else {
   }
 }
 
-// D-PROD-408 — etapa 3B-1: um modelo só (pasto × categoria), toda partida com origem.
+// D-PROD-409 — etapa 3B-1: um modelo só (pasto × categoria), toda partida com origem.
 const ORIGEM = `${LEDGER_DIR}/rebanhoLedgerOrigem.js`;
 const SERVICO_LEDGER = `${LEDGER_DIR}/rebanhoLedgerService.js`;
 for (const rel of [
@@ -174,7 +174,7 @@ for (const rel of [
   `${LEDGER_DIR}/rebanhoLedgerConferencia.js`,
   `${MAPA_DIR}/manejoJuncaoComandoService.js`,
 ]) {
-  if (existsSync(join(ROOT, rel))) falha('P408-MODELO-UNICO', `${rel} voltou (a volta, a troca de modelo e a junção saíram)`);
+  if (existsSync(join(ROOT, rel))) falha('P409-MODELO-UNICO', `${rel} voltou (a volta, a troca de modelo e a junção saíram)`);
 }
 const PROIBIDOS_408 = [
   [/\behPastoCategoria\b/, 'ehPastoCategoria'],
@@ -187,31 +187,31 @@ const PROIBIDOS_408 = [
 ];
 for (const rel of arquivosJs('backend/src')) {
   const src = semComentarios(ler(rel));
-  for (const [re, nome] of PROIBIDOS_408) if (re.test(src)) falha('P408-MODELO-UNICO', `${rel} cita o modelo antigo ou a troca de modelo (${nome})`);
+  for (const [re, nome] of PROIBIDOS_408) if (re.test(src)) falha('P409-MODELO-UNICO', `${rel} cita o modelo antigo ou a troca de modelo (${nome})`);
   if (rel !== ORIGEM && /\bpartidaRebanho\.(create|createMany|upsert)\s*\(|INSERT\s+INTO\s+"PartidaRebanho"/i.test(src)) {
-    falha('P408-MODELO-UNICO', `${rel} grava partida fora de inserirPartidasComOrigem (${ORIGEM})`);
+    falha('P409-MODELO-UNICO', `${rel} grava partida fora de inserirPartidasComOrigem (${ORIGEM})`);
   }
   if (rel !== SERVICO_LEDGER && /\brebanhoLedgerAtivacao\.(create|createMany|upsert)\s*\(/.test(src)) {
-    falha('P408-MODELO-UNICO', `${rel} cria a ativação do ledger fora de ativarEmpresaNaTransacao (${SERVICO_LEDGER})`);
+    falha('P409-MODELO-UNICO', `${rel} cria a ativação do ledger fora de ativarEmpresaNaTransacao (${SERVICO_LEDGER})`);
   }
 }
-if (!existsSync(join(ROOT, ORIGEM))) falha('P408-MODELO-UNICO', `arquivo ausente: ${ORIGEM}`);
+if (!existsSync(join(ROOT, ORIGEM))) falha('P409-MODELO-UNICO', `arquivo ausente: ${ORIGEM}`);
 else {
   const src = semComentarios(ler(ORIGEM));
   if ([...src.matchAll(/\bpartidaRebanho\.createMany\s*\(/g)].length !== 1 || !/if \(!p\.origem_id\) throw/.test(src) || !/origem_id: p\.origem_id/.test(src)) {
-    falha('P408-MODELO-UNICO', `${ORIGEM} deixou de ser a única escrita de partida ou de recusar partida sem origem_id`);
+    falha('P409-MODELO-UNICO', `${ORIGEM} deixou de ser a única escrita de partida ou de recusar partida sem origem_id`);
   }
 }
 if (existsSync(join(ROOT, SERVICO_LEDGER))) {
   const src = semComentarios(ler(SERVICO_LEDGER));
   const cria = src.search(/rebanhoLedgerAtivacao\.create\(/);
   if (cria < 0 || !/modelo: MODELO_PASTO_CATEGORIA/.test(src.slice(cria, cria + 600))) {
-    falha('P408-MODELO-UNICO', `${SERVICO_LEDGER} não cria a ativação do ledger com modelo: MODELO_PASTO_CATEGORIA`);
+    falha('P409-MODELO-UNICO', `${SERVICO_LEDGER} não cria a ativação do ledger com modelo: MODELO_PASTO_CATEGORIA`);
   }
 }
 
 if (falhas.length) {
-  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-408).`);
+  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-409).`);
   process.exit(1);
 }
 console.log(`gate:rebanho-ssot — PASSOU (${ledger.length} arquivo(s) do ledger; ${COMANDOS.length} comandos do mapa só pelo ledger; ${mapa.length} arquivo(s) do mapa sem escrita em Lote; um modelo só, toda partida com origem)`);

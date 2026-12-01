@@ -610,7 +610,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   // D-PROD-119: os quadros de Manejos e Históricos (separados); D-PROD-218: numa
   // tela empilhada da casca ("Manejos e históricos"), aberta pelo rodapé.
   const acoes = (() => {
-        // Etapa 3B-1 (D-PROD-408): sem Junção de lotes — no modelo pasto × categoria o grupo igual já é um só.
+        // Etapa 3B-1 (D-PROD-409): sem Junção de lotes — no modelo pasto × categoria o grupo igual já é um só.
         const abrirRenomear = () => {
           // D-PROD-139: no ledger, edita nome e identificação da POSIÇÃO (este
           // grupo nesta área) por comando próprio; o Cadastro de Lotes não é escrito.

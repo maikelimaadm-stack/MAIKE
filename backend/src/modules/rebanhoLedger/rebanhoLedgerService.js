@@ -12,7 +12,7 @@
  * leituras. Os demais manejos estão em `rebanhoLedgerManejos.js`. As
  * primitivas (motor temporal, série de peso, travas) em `rebanhoLedgerNucleo.js`.
  *
- * Etapa 3B-1 (D-PROD-408): só existe o modelo pasto × categoria (D-PROD-400).
+ * Etapa 3B-1 (D-PROD-409): só existe o modelo pasto × categoria (D-PROD-400).
  * Cada comando daqui chama direto a implementação dele
  * (`rebanhoLedgerPastoCategoria.js`); o modelo por origem e a troca de modelo
  * (simulação, ativação do modelo novo e volta) saíram do código.
@@ -163,7 +163,7 @@ export const ativarEmpresaNaTransacao = async (tx, contexto, { empresaId, modo, 
 
   let dataCorteEfetiva = dataCorte;
   const resumo = { entradas: 0, derivados_rastreados: 0, derivados_sem_prova: 0, nascimentos_legados: 0 };
-  /** Etapa 3B-1 (D-PROD-408): a ativação nasce no modelo pasto × categoria, antes dos fatos (que a leem). */
+  /** Etapa 3B-1 (D-PROD-409): a ativação nasce no modelo pasto × categoria, antes dos fatos (que a leem). */
   const gravarAtivacao = (dia) => tx.rebanhoLedgerAtivacao.create({
     data: {
       cliente_id: auth.clienteId, empresa_id: empresaId, data_corte: comoData(dia), modo, ativado_por_usuario_id: auth.usuarioId,
@@ -647,7 +647,7 @@ export const verificarLedger = async (contexto, { empresa_id: empresaId }) => {
   // PR174-R3: fatos sem delta (pesagem/nascimento) cuja pré-condição não vale mais na data deles.
   const precondicoesVioladas = await violacoesDePrecondicao(prisma, auth.clienteId, { empresaId, limite: 100 });
   const conserva = !!conservacao && conservacao.internos === 0 && conservacao.entradas + conservacao.nascimentos + conservacao.saidas === conservacao.saldo;
-  // Etapa 3B-1 (D-PROD-408): QUALQUER partida ativa sem origem quebra a integridade (a 3B-2 torna a coluna NOT NULL),
+  // Etapa 3B-1 (D-PROD-409): QUALQUER partida ativa sem origem quebra a integridade (a 3B-2 torna a coluna NOT NULL),
   // e nenhuma origem pode ter fim de dia negativo.
   const [semOrigem] = /** @type {Array<{n: number}>} */ (await prisma.$queryRaw`
     SELECT count(*)::int AS n FROM "PartidaRebanho" x

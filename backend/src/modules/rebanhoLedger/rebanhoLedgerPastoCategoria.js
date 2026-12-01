@@ -1,7 +1,7 @@
 /**
  * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — os CAMINHOS DE ESCRITA do modelo `pasto_categoria`.
  *
- * Contrato (desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 2). Desde a etapa 3B-1 (D-PROD-408) é a ÚNICA
+ * Contrato (desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 2). Desde a etapa 3B-1 (D-PROD-409) é a ÚNICA
  * implementação: cada função do ledger (serviço, manejos, correção, informação) chama direto a sua daqui, com a
  * `ativacao` já lida sob a trava da empresa, e a mesma forma de resposta de antes (o mapa e os formulários não mudam).
  *

@@ -353,7 +353,7 @@ describe('R2 C — peso causal em retroativo e cancelamento', () => {
   test('C3: transferir dia 02 e depois dia 01 com o MESMO peso → aceito (fluxo principal); outra linhagem para B vira posição própria (sem interferência de peso)', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 100, peso: 400 });
-    // Etapa 3B-1 (D-PROD-408): outra categoria — a mesma categoria no mesmo pasto é UM grupo.
+    // Etapa 3B-1 (D-PROD-409): outra categoria — a mesma categoria no mesmo pasto é UM grupo.
     const l2 = await entrada(c, { nome: 'OUTRO', qtd: 50, peso: 300, area: c.C ?? c.A, categoria: 'Garrote 13 a 24 meses' });
     await ativar(c);
     const pA = await pos(c, daEntrada(l, c.A));

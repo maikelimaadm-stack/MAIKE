@@ -463,7 +463,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     const destino = await prisma().areaPastagem.create({
       data: { cliente_id: c, empresa_id: e, setor_id: a.pasto.setor_id, setor_nome: a.pasto.setor_nome, numero_area: `D-${randomUUID().slice(0, 6)}`, nome: 'PASTO DESTINO', tamanho_hectares: 12 },
     });
-    // Etapa 3B-1 (D-PROD-408): o ledger é sempre o modelo pasto × categoria — grupos e partidas com origem.
+    // Etapa 3B-1 (D-PROD-409): o ledger é sempre o modelo pasto × categoria — grupos e partidas com origem.
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c, empresa_id: e, data_corte: new Date('2027-06-01T00:00:00Z'), modo: 'saldo_abertura', modelo: 'pasto_categoria', modelo_ativado_em: new Date() } });
     const origem = await prisma().lote.create({ data: { cliente_id: c, empresa_id: e, numero_lote: '900', nome: 'LOTE X', motivo_entrada: 'Compra', quantidade_cabecas: 0, quantidade_entrada: 50, status: 'Ativo', data_entrada: new Date('2027-05-01T00:00:00Z') } });
     const pos = (area, nome, qtd) =>

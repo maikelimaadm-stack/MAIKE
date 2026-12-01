@@ -140,7 +140,7 @@ describe('R5 materno — quem é mãe', () => {
     const antes = await Promise.all(maes.map(async (m) => (await pos(c, m)).quantidade_cabecas));
     const n = await ok(nascer(c, [{ categoria_mae: VACA_25, sexo: 'Macho', quantidade: 1 }, { categoria_mae: VACA, sexo: 'Fêmea', quantidade: 2 }, { categoria_mae: NOVILHA, sexo: 'Macho', quantidade: 3 }]));
     assert.deepEqual(await Promise.all(maes.map(async (m) => (await pos(c, m)).quantidade_cabecas)), antes, 'mães intactas');
-    // Etapa 3B-1 (D-PROD-408): o nascimento cria só a origem NASCIMENTO (D-PROD-400); nenhum outro Lote muda.
+    // Etapa 3B-1 (D-PROD-409): o nascimento cria só a origem NASCIMENTO (D-PROD-400); nenhum outro Lote muda.
     const lotesDepois = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
     assert.deepEqual(lotesDepois.filter((l) => l.motivo_entrada !== 'NASCIMENTO'), lotesAntes, 'nenhum Lote de entrada criado ou alterado');
     assert.ok(lotesDepois.filter((l) => l.motivo_entrada === 'NASCIMENTO').length >= 1, 'a origem NASCIMENTO');
