@@ -12,7 +12,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { excluir as excluirNoServico } from '../src/modules/movimentacoesMapa/movimentacaoMapaExclusaoService.js';
 
@@ -56,7 +56,7 @@ const cenario = async () => {
     area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
   }));
   await ok(req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
-  c.posA = await p.posicaoRebanho.findFirst({ where: { cliente_id: c.cliente.id, lote_entrada_id: c.lote.id, area_id: c.A.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+  c.posA = await posicaoDaEntrada(c.cliente.id, c.lote.id, c.A.id);
   return c;
 };
 /** Transferência certificada do ledger (1 cabeça A → B por vez, datas crescentes). */

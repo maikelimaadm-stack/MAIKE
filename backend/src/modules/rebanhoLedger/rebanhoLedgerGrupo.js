@@ -7,21 +7,15 @@
  * colide com uma chave antiga (`[origem, categoria, sexo, categoria_manejo_id]`, cujo primeiro item é a origem).
  *
  * Funções puras, salvo `posicaoDoGrupo` (lê/cria a posição dentro da transação do chamador, com a área já travada).
- * O modelo da fazenda vem de `RebanhoLedgerAtivacao.modelo`: NULL ou `por_origem` = o modelo de hoje.
+ * Etapa 3B-1 (D-PROD-410): é o ÚNICO modelo. As posições antigas (chave começando pela origem) ficam no banco só como
+ * histórico da migração da etapa 3A; nenhum comando as cria nem as move.
  */
 
-import { comoData, diaDoBanco, normal, pesoNum } from './rebanhoLedgerNucleo.js';
+import { MODELO_PASTO_CATEGORIA, comoData, diaDoBanco, normal, pesoNum } from './rebanhoLedgerNucleo.js';
 
-export const MODELO_POR_ORIGEM = 'por_origem';
-export const MODELO_PASTO_CATEGORIA = 'pasto_categoria';
+export { MODELO_PASTO_CATEGORIA };
 /** Prefixo da chave do grupo (primeiro item do JSON). */
 export const PREFIXO_CHAVE_GRUPO = 'pc';
-
-/** A fazenda usa o modelo pasto × categoria? (NULL/`por_origem` = não; sem ativação do ledger = não). */
-export const ehPastoCategoria = (ativacao) => ativacao?.modelo === MODELO_PASTO_CATEGORIA;
-
-/** Modelo da fazenda pela ativação (NULL vale `por_origem`). */
-export const modeloDaAtivacao = (ativacao) => (ativacao?.modelo === MODELO_PASTO_CATEGORIA ? MODELO_PASTO_CATEGORIA : MODELO_POR_ORIGEM);
 
 const aparado = (v) => (typeof v === 'string' ? v.trim() : v === null || v === undefined ? '' : String(v).trim());
 

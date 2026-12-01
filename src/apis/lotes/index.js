@@ -17,7 +17,6 @@ export {
   pendenciasOfflineDeMovimentacao,
   eventoFilaOfflineMovimentacoes,
   registrarManejoRebanhoServidor,
-  registrarJuncaoLotesServidor,
   registrarBaixaRebanhoServidor,
   listarPosicoesRebanhoServidor,
   registrarTransferenciaLedgerServidor,

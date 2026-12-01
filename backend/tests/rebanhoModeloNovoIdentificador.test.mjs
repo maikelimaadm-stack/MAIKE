@@ -4,7 +4,7 @@
  * Pôr, trocar ou tirar o identificador é um movimento entre dois grupos do mesmo pasto e categoria. Quem está no
  * campo nunca escolhe a origem (decisão de 2026-12-01): as cabeças saem de cada origem pela regra proporcional.
  * Cada prova confere o BANCO: grupos, partidas com origem, `identificador_desde`, peso, evento marcado, ponte de
- * histórico na forma da mudança de categoria, cancelamento, idempotência, recusas e a volta do modelo.
+ * histórico na forma da mudança de categoria, cancelamento, idempotência e recusas.
  */
 
 import { test, describe, before, after, beforeEach } from 'node:test';
@@ -13,28 +13,24 @@ import { randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { env } from '../src/config/env.js';
 import { repartirProporcional } from '../src/modules/rebanhoLedger/proporcional.js';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
 const prisma = () => getPrismaClient();
 const NODE_ENV_ORIGINAL = process.env.NODE_ENV;
-const TRAVA_ORIGINAL = env.rebanhoModeloNovoAtivacao;
 before(async () => {
   process.env.NODE_ENV = 'test';
   app = await criarApp();
   await app.ready();
 });
 after(async () => {
-  env.rebanhoModeloNovoAtivacao = TRAVA_ORIGINAL;
   process.env.NODE_ENV = NODE_ENV_ORIGINAL;
   await limparBanco(); // não deixa rastreio da migração para os próximos arquivos
   await app.close();
   await encerrar();
 });
 beforeEach(async () => {
-  env.rebanhoModeloNovoAtivacao = true;
   await limparBanco();
 });
 
@@ -54,8 +50,8 @@ const recusado = async (r, status, codigo) => {
 };
 const BOI = 'Boi 25 a 36 meses';
 
-/** Empresa no ledger (modo entradas); `modeloNovo` = já no modelo pasto × categoria (sem migração). */
-const cenario = async ({ modeloNovo = true } = {}) => {
+/** Empresa no ledger (modo entradas): desde a etapa 3B-1 (D-PROD-410) a ativação já nasce no modelo pasto × categoria. */
+const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
@@ -63,13 +59,8 @@ const cenario = async ({ modeloNovo = true } = {}) => {
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const A = await p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: '1', nome: 'PASTO A', tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tok, empresa, setor, A };
-  await ok(req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
-  if (modeloNovo) {
-    await p.rebanhoLedgerAtivacao.update({
-      where: { cliente_id_empresa_id: { cliente_id: adm.cliente.id, empresa_id: empresa.id } },
-      data: { modelo: 'pasto_categoria', modelo_ativado_em: new Date() },
-    });
-  }
+  const at = await ok(req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
+  assert.equal(at.modelo, 'pasto_categoria');
   return c;
 };
 const entrada = (c, { qtd, data, peso = 300 }) => ok(req('POST', '/lotes', c.tok, {
@@ -216,7 +207,7 @@ describe('Modelo novo — comando do identificador', () => {
     await conferir(c);
   });
 
-  test('ID5: recusas — cabeças insuficientes, mesmo identificador, fazenda fora do modelo novo, corpo inválido', async () => {
+  test('ID5: recusas — cabeças insuficientes, mesmo identificador, corpo inválido', async () => {
     const c = await cenario();
     const { g } = await duasOrigens(c);
     await recusado(identificador(c, g.id, 11, { sigla: 'Q' }), 409, 'MANEJO_SALDO_INSUFICIENTE');
@@ -231,39 +222,5 @@ describe('Modelo novo — comando do identificador', () => {
     await recusado(identificador(c, g.id, 1, { sigla: 'Z' }, '2026-11-01', { origem_id: 'x' }), 400, 'REQUEST_VALIDATION_FAILED');
     assert.equal(await prisma().eventoRebanho.count({ where: { cliente_id: c.cliente.id, tipo: 'MUDANCA_CATEGORIA' } }), 1, 'só o movimento aceito');
     await conferir(c);
-
-    // Fazenda no modelo de hoje (por origem): 409, nada gravado.
-    const antiga = await cenario({ modeloNovo: false });
-    await entrada(antiga, { qtd: 5, data: '2026-10-01' });
-    const pos = await prisma().posicaoRebanho.findFirst({ where: { cliente_id: antiga.cliente.id } });
-    await recusado(identificador(antiga, pos.id, 1, { sigla: 'Q' }), 409, 'REBANHO_MODELO_NOVO_INATIVO');
-    assert.equal(await prisma().eventoRebanho.count({ where: { cliente_id: antiga.cliente.id, tipo: 'MUDANCA_CATEGORIA' } }), 0);
-  });
-
-  test('ID6: migração → identificador no modelo novo → volta → nova simulação sem diferenças', async () => {
-    const c = await cenario({ modeloNovo: false });
-    const L1 = await entrada(c, { qtd: 6, data: '2026-10-01', peso: 300 });
-    const L2 = await entrada(c, { qtd: 4, data: '2026-10-02', peso: 360 });
-    const sim = await ok(req('POST', '/rebanho/modelo-novo/simulacao', c.tok, { empresa_id: c.empresa.id }), 200);
-    assert.deepEqual(sim.diferencas, [], JSON.stringify(sim.diferencas));
-    await ok(req('POST', '/rebanho/modelo-novo/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, assinatura_simulacao: sim.assinatura }));
-    const g = await grupo(c, null);
-    assert.deepEqual(await porOrigem(c, g.id), { [L1.id]: 6, [L2.id]: 4 });
-    await ok(identificador(c, g.id, 4, { sigla: 'Q' }, '2026-12-01'));
-    const gQ = await grupo(c, 'Q');
-    await ok(identificador(c, gQ.id, 2, null, '2026-12-02'));
-    assert.equal((await releia(c, g.id)).quantidade_cabecas, 8);
-    await conferir(c);
-
-    const vo = await ok(req('POST', '/rebanho/modelo-novo/volta', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, motivo: 'teste do identificador' }), 200);
-    assert.deepEqual(vo.conferencia.diferencas, []);
-    const total = (await prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id } })).reduce((t, p) => t + p.quantidade_cabecas, 0);
-    assert.equal(total, 10, 'o rebanho continua com 10 cabeças');
-    const v = await ok(req('GET', `/rebanho/verificacao?empresa_id=${c.empresa.id}`, c.tok), 200);
-    assert.equal(v.integro, true, JSON.stringify(v));
-
-    const sim2 = await ok(req('POST', '/rebanho/modelo-novo/simulacao', c.tok, { empresa_id: c.empresa.id }), 200);
-    assert.deepEqual(sim2.diferencas, [], JSON.stringify(sim2.diferencas));
-    assert.equal(sim2.pode_ativar, true);
   });
 });

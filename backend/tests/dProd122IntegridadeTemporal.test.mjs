@@ -17,7 +17,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 // RED na main: o módulo ainda não existe; os testes de API então rodam com o
@@ -98,7 +98,7 @@ const entrada = async (c, { nome = 'LOTE', qtd = 40, area = c.A, data = '2026-10
   }));
 const ativar = (c, corpo = { modo: 'entradas' }) => req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, ...corpo });
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
-const posDe = async (c, lote, area) => (await posicoes(c)).find((p) => p.lote_entrada_id === lote.id && p.area_atual_id === area.id);
+const posDe = async (c, lote, area) => (await posicoes(c)).find((p) => temOrigem(p, lote.id) && p.area_atual_id === area.id);
 
 const fotografia = async (c) => {
   const p = prisma();
@@ -149,7 +149,6 @@ const CAMINHOS = {
   nascimento: (c, data) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Nascimento', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: data, linhas: [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 2, peso_medio_kg: 35 }] }),
   pesagem: (c, data) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Pesagem', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: data, linhas: [{ lote_id: c.p1.id, peso_medio_kg: 420 }] }),
   'mudança de categoria': (c, data) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Mudança de Categoria', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: data, linhas: [{ categoria_atual: BOI, categoria_nova: TOURO, quantidade: 2 }] }),
-  junção: (c, data) => req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: c.p1.id, lote_origem_ids: [c.p2.id], data_movimentacao: data }),
   'entrada (cadastro de Lote em empresa ativada)': (c, data) => req('POST', '/lotes', c.tok, {
     empresa_id: c.empresa.id, nome: `NOVO-${randomUUID().slice(0, 6)}`, quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
     data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 380,

@@ -8,7 +8,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 import { criarEmLote as criarMovMapaEmLote } from '../src/modules/movimentacoesMapa/movimentacaoMapaService.js';
@@ -63,7 +63,7 @@ const ativar = async (c) => {
 };
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
 const pos = async (c, filtro) => (await posicoes(c)).find(filtro);
-const daEntrada = (lote, area) => (p) => p.lote_entrada_id === lote.id && p.area_atual_id === area.id;
+const daEntrada = (lote, area) => (p) => temOrigem(p, lote.id) && p.area_atual_id === area.id;
 const ok = async (r, status = 201) => {
   const x = await r;
   assert.equal(x.statusCode, status, x.body);
@@ -217,16 +217,15 @@ describe('R3 P2 — nascimento conserva as matrizes certificadas', () => {
     await verificar(c);
   });
 
-  test('P2.3 controles: retirada parcial que mantém matrizes (201); vacas que CHEGAM depois não “salvam” nascimento sem as certificadas', async () => {
+  test('P2.3 controles: retirada parcial que mantém matrizes (201); retirar as restantes antes do nascimento → 409', async () => {
     const c = await cenario();
     const v = await vacas(c, 20);
     await ativar(c);
     const pv = await pos(c, daEntrada(v, c.A));
     await ok(nascimento(c, 2, '05'));
     await ok(transferir(c, [{ posicao_id: pv.id, quantidade: 15 }], c.B, '01'));
-    // Outras vacas (outra linhagem, outra posição) chegam a A no dia 03: não são as certificadas do nascimento.
-    const v2 = await entrada(c, { nome: 'VACAS NOVAS', qtd: 9, categoria: VACA, sexo: 'Fêmea', peso: 430, area: c.B });
-    await ok(transferir(c, [{ posicao_id: (await pos(c, daEntrada(v2, c.B))).id, quantidade: 9 }], c.A, '03'));
+    // Etapa 3B-1 (D-PROD-410): no modelo pasto × categoria as vacas que chegam a A entram no MESMO grupo das
+    // certificadas (são mães do grupo); o controle que fica é a retirada das restantes antes do nascimento.
     await exigirNadaGravado(c, () => transferir(c, [{ posicao_id: pv.id, quantidade: 5 }], c.B, '02'), 409, SEM_SALDO);
     await verificar(c);
   });

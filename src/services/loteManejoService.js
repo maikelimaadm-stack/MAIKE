@@ -30,7 +30,6 @@ import {
   pendenciasOfflineDeMovimentacao,
   eventoFilaOfflineMovimentacoes,
   registrarManejoRebanhoServidor,
-  registrarJuncaoLotesServidor,
   registrarBaixaRebanhoServidor,
   registrarTransferenciaLedgerServidor,
   editarInformacaoPosicaoServidor,
@@ -170,7 +169,6 @@ export const eventoMudancaFilaOffline = () => eventoFilaOfflineMovimentacoes();
  * recebe 409 REBANHO_CUTOVER_PENDENTE). O navegador não cria lote derivado.
  */
 export const registrarManejoRebanho = (corpo) => registrarManejoRebanhoServidor(corpo);
-export const registrarJuncaoLotes = (corpo) => registrarJuncaoLotesServidor(corpo);
 export const registrarBaixaRebanho = (corpo) => registrarBaixaRebanhoServidor(corpo);
 export const registrarTransferenciaLedger = (corpo) => registrarTransferenciaLedgerServidor(corpo);
 export const editarInformacaoPosicaoNoServidor = (posicaoId, corpo) => editarInformacaoPosicaoServidor(posicaoId, corpo);

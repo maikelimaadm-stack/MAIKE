@@ -103,20 +103,6 @@ export const corpoMudancaCategoria = ({ empresaId, areaId, formData }) => ({
 });
 
 /**
- * Junção de Lotes (R2C-P1): só ids, data e observação — saldo, peso e efeitos
- * são do servidor.
- * @param {{ empresaId: string, areaId: string, principalId: string, origemIds: string[], data: string, observacoes?: string }} p
- */
-export const corpoJuncao = ({ empresaId, areaId, principalId, origemIds, data, observacoes }) => ({
-  empresa_id: empresaId,
-  area_id: areaId,
-  lote_principal_id: principalId,
-  lote_origem_ids: [...new Set(origemIds)].filter((id) => id && id !== principalId),
-  data_movimentacao: dataOperacional(data),
-  ...(typeof observacoes === 'string' && observacoes.trim() ? { observacoes: observacoes.trim() } : {}),
-});
-
-/**
  * Baixa multi-lote — Morte/Abate (R2D-P1, D-PROD-105): UMA confirmação do
  * formulário (todas as categorias dela) vira UM corpo. Só categoria,
  * quantidade e os metadados digitados; lotes e distribuição são do servidor.
@@ -226,15 +212,6 @@ export const corpoTransferenciaLedger = ({ empresaId, areaDestinoId, data, posic
     },
     faltando,
   };
-};
-
-/** Prévia da junção na tela (o servidor recalcula): total e se o peso médio é demonstrável. */
-export const previaJuncao = (lotes) => {
-  const lista = Array.isArray(lotes) ? lotes : [];
-  const total = lista.reduce((t, l) => t + (Number(l?.quantidade_cabecas) || 0), 0);
-  const pesoConhecido = lista.length > 0 && lista.every((l) => typeof l?.peso_medio_kg === 'number' && Number.isFinite(l.peso_medio_kg));
-  const pesoMedio = pesoConhecido && total > 0 ? Number((lista.reduce((t, l) => t + l.quantidade_cabecas * l.peso_medio_kg, 0) / total).toFixed(2)) : null;
-  return { total, pesoConhecido, pesoMedio };
 };
 
 /** Lotes de matrizes considerados no nascimento (categoria/área; não é a mãe individual). */

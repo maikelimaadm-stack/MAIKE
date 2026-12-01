@@ -774,11 +774,8 @@ export const atualizar = async (contexto, id, entrada) => {
     const registro = Object.keys(patch).length
       ? await atualizarLotePorId(tx, auth.clienteId, id, patch)
       : anterior;
-    if (noLedger) {
-      // Nome e identificação do cadastro acompanham as posições desta linhagem (só exibição).
-      const exibicao = Object.fromEntries(['nome', 'identificador_nome', 'identificador_sigla', 'identificador_cor'].filter((k) => k in patch).map((k) => [k, patch[k]]));
-      if (Object.keys(exibicao).length) await tx.posicaoRebanho.updateMany({ where: { cliente_id: auth.clienteId, lote_entrada_id: id }, data: exibicao });
-    }
+    // Etapa 3B-1 (D-PROD-410): no modelo pasto × categoria o nome do grupo é calculado e o identificador muda só pelo
+    // comando do identificador — o cadastro da entrada não reescreve posição.
 
     const publico = comoLotePublico(registro);
     // D-PROD-196: corpo só com chaves ignoradas (ex.: raça de um cliente

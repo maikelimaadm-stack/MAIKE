@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { ativarEmpresaNaTransacao } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 import { executarCutover } from '../../scripts/ops/cutoverRebanhoLib.mjs';
@@ -212,8 +212,10 @@ describe('R6-A — cutover atômico', () => {
     const rp = await patch;
     assert.equal(rp.statusCode, 409, rp.body);
     assert.equal(rp.json().code, 'REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO');
-    const posNovo = await prisma().posicaoRebanho.findFirst({ where: { cliente_id: c.cliente.id, lote_entrada_id: ln.id } });
-    assert.equal(posNovo?.quantidade_cabecas, 30, 'lote criado durante o corte entrou no ledger');
+    // Etapa 3B-1 (D-PROD-410): a entrada nova cai no grupo (pasto × categoria) que já tinha o saldo de abertura.
+    const posNovo = await posicaoDaEntrada(c.cliente.id, ln.id);
+    const doNovo = await prisma().partidaRebanho.aggregate({ where: { cliente_id: c.cliente.id, posicao_id: posNovo.id, origem_id: ln.id, ativa: true }, _sum: { delta: true } });
+    assert.equal(doNovo._sum.delta, 30, 'lote criado durante o corte entrou no ledger');
     const v = (await req('GET', `/rebanho/verificacao?empresa_id=${c.empresa.id}`, c.tok)).json();
     assert.equal(v.integro, true, JSON.stringify(v));
   });

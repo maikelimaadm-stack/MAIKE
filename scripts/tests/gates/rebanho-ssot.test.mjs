@@ -1,5 +1,5 @@
 /**
- * Provas do gate:rebanho-ssot (R2E-P1 / D-PROD-107 → PR174-R5).
+ * Provas do gate:rebanho-ssot (R2E-P1 / D-PROD-107 → PR174-R5 → D-PROD-410).
  *
  * Cada caso copia as entradas reais do gate para um diretório temporário
  * (REBANHO_SSOT_ROOT), aplica UMA mutação e confere que o gate falha com o
@@ -19,6 +19,7 @@ const ENTRADAS = [
   'backend/src/modules/rebanhoLedger',
   MAPA,
   'backend/src/modules/lotes/loteService.js',
+  'backend/src/config/env.js',
   'backend/prisma/migrations/20261102200000_rebanho_ledger_posicoes/migration.sql',
 ];
 
@@ -44,7 +45,7 @@ test('rebanho-ssot passa na cópia sem mutação', () => {
   assert.equal(r.status, 0, r.output);
 });
 
-for (const comando of ['manejoRebanhoComandoService', 'manejoJuncaoComandoService', 'manejoBaixaComandoService']) {
+for (const comando of ['manejoRebanhoComandoService', 'manejoBaixaComandoService']) {
   test(`P107-LEGADO-DELEGA: ${comando} sem o guarda exigirEmpresaNoLedger falha`, () => {
     const r = comCopia((dir) =>
       editar(dir, `${MAPA}/${comando}.js`, (s) => s.replace('await exigirEmpresaNoLedger(tx, auth.clienteId, e.empresaId);', 'await Promise.resolve();'))
@@ -56,7 +57,7 @@ for (const comando of ['manejoRebanhoComandoService', 'manejoJuncaoComandoServic
 
 test('P107-LEGADO-DELEGA: desvio morto `if (true)` de volta ao legado falha', () => {
   const r = comCopia((dir) =>
-    editar(dir, `${MAPA}/manejoJuncaoComandoService.js`, (s) => s.replace('return juncaoNoLedger(tx, contexto, e', 'if (true) return juncaoNoLedger(tx, contexto, e'))
+    editar(dir, `${MAPA}/manejoRebanhoComandoService.js`, (s) => s.replace('return rebanhoNoLedger(tx, contexto, e', 'if (true) return rebanhoNoLedger(tx, contexto, e'))
   );
   assert.notEqual(r.status, 0);
   assert.match(r.output, /P107-LEGADO-DELEGA: .*if \(true\)/);
@@ -130,3 +131,63 @@ for (const [nome, linha] of [
     assert.match(r.output, /P107-LEDGER-SEM-LOTE: .*rebanhoLedgerOrigemNascimento\.js/);
   });
 }
+
+// D-PROD-410 — etapa 3B-1: um modelo só (pasto × categoria), toda partida com origem.
+for (const [nome, arquivo, linha] of [
+  ['ehPastoCategoria', `${LEDGER}/rebanhoLedgerManejos.js`, '\nexport const desvio = (a) => ehPastoCategoria(a);\n'],
+  ['modeloDaAtivacao', `${LEDGER}/rebanhoLedgerService.js`, '\nexport const qual = (a) => modeloDaAtivacao(a);\n'],
+  ['MODELO_POR_ORIGEM', `${LEDGER}/rebanhoLedgerGrupo.js`, "\nexport const MODELO_POR_ORIGEM = 'x';\n"],
+  ["'por_origem'", `${LEDGER}/rebanhoLedgerNucleo.js`, "\nexport const antigo = (a) => a.modelo === 'por_origem';\n"],
+  ['a trava REBANHO_MODELO_NOVO_ATIVACAO', 'backend/src/config/env.js', "\nexport const trava = () => process.env.REBANHO_MODELO_NOVO_ATIVACAO === 'on';\n"],
+  ['rota /rebanho/modelo-novo', `${LEDGER}/rebanhoLedgerRoutes.js`, "\nexport const rota = '/rebanho/modelo-novo/volta';\n"],
+  ['rota /comandos/juncao-lotes', `${MAPA}/movimentacaoMapaRoutes.js`, "\nexport const rota = '/movimentacoes-mapa/comandos/juncao-lotes';\n"],
+]) {
+  test(`P410-MODELO-UNICO: citar ${nome} falha`, () => {
+    const r = comCopia((dir) => editar(dir, arquivo, (s) => `${s}${linha}`));
+    assert.notEqual(r.status, 0);
+    assert.match(r.output, /P410-MODELO-UNICO: .*cita o modelo antigo ou a troca de modelo/);
+  });
+}
+
+test('P410-MODELO-UNICO: comentário que cita ehPastoCategoria não conta', () => {
+  const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerManejos.js`, (s) => `${s}\n// antes: if (ehPastoCategoria(ativacao)) — saiu na 3B-1\n`));
+  assert.equal(r.status, 0, r.output);
+});
+
+for (const arquivo of [`${LEDGER}/rebanhoLedgerVolta.js`, `${LEDGER}/rebanhoLedgerModeloNovo.js`, `${MAPA}/manejoJuncaoComandoService.js`]) {
+  test(`P410-MODELO-UNICO: ${arquivo.split('/').pop()} de volta falha`, () => {
+    const r = comCopia((dir) => writeFileSync(join(dir, arquivo), 'export const x = 1;\n'));
+    assert.notEqual(r.status, 0);
+    assert.match(r.output, /P410-MODELO-UNICO: .* voltou/);
+  });
+}
+
+for (const [nome, linha] of [
+  ['partidaRebanho.createMany', '\nexport const gravar = (tx) => tx.partidaRebanho.createMany({ data: [] });\n'],
+  ['partidaRebanho.create', '\nexport const gravar = (tx) => tx.partidaRebanho.create({ data: {} });\n'],
+  ['SQL INSERT INTO "PartidaRebanho"', '\nexport const gravar = (tx) => tx.$executeRaw`INSERT INTO "PartidaRebanho" (id) VALUES (1)`;\n'],
+]) {
+  test(`P410-MODELO-UNICO: ${nome} fora de inserirPartidasComOrigem falha`, () => {
+    const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerNucleo.js`, (s) => `${s}${linha}`));
+    assert.notEqual(r.status, 0);
+    assert.match(r.output, /P410-MODELO-UNICO: .*rebanhoLedgerNucleo\.js grava partida fora de inserirPartidasComOrigem/);
+  });
+}
+
+test('P410-MODELO-UNICO: inserirPartidasComOrigem sem a recusa da partida sem origem falha', () => {
+  const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerOrigem.js`, (s) => s.replace('if (!p.origem_id) throw', 'if (false) throw')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P410-MODELO-UNICO: .*recusar partida sem origem_id/);
+});
+
+test('P410-MODELO-UNICO: a ativação do ledger sem modelo pasto × categoria falha', () => {
+  const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerService.js`, (s) => s.replace('modelo: MODELO_PASTO_CATEGORIA, modelo_ativado_em', 'modelo_ativado_em')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P410-MODELO-UNICO: .*não cria a ativação do ledger com modelo: MODELO_PASTO_CATEGORIA/);
+});
+
+test('P410-MODELO-UNICO: ativação do ledger criada fora do serviço falha', () => {
+  const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerManejos.js`, (s) => `${s}\nexport const ativar = (tx) => tx.rebanhoLedgerAtivacao.create({ data: {} });\n`));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P410-MODELO-UNICO: .*rebanhoLedgerManejos\.js cria a ativação do ledger fora/);
+});

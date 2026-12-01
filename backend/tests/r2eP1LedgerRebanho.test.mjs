@@ -9,7 +9,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, transferenciaComDerivadoLegado } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, transferenciaComDerivadoLegado, temOrigem } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 
@@ -84,7 +84,7 @@ const entrada = async (c, { nome = 'LOTE 001', qtd = 500, area = c.A, data = '20
   return r.json();
 };
 const posicoes = async (c, empresa = c.empresa) => (await req('GET', `/rebanho/posicoes?empresa_id=${empresa.id}`, c.tok)).json().itens;
-const posicaoEm = async (c, loteId, area) => (await posicoes(c)).find((p) => p.lote_entrada_id === loteId && p.area_atual_id === area.id);
+const posicaoEm = async (c, loteId, area) => (await posicoes(c)).find((p) => temOrigem(p, loteId) && p.area_atual_id === area.id);
 const transferir = (c, itens, destino, dia, extra = {}, token = c.tok) =>
   req('POST', '/rebanho/comandos/transferencia', token, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: destino.id, data_movimentacao: `2026-11-${dia}T12:00:00.000Z`, itens, ...extra });
 const ok = async (r, status = 201) => {
@@ -226,13 +226,14 @@ describe('R2E ledger — cadastro × posições × movimentações, retroativida
   test('L5: várias entradas e homônimos — 500 e 300 (mesmo nome) numa confirmação para B: duas posições, linhagens separadas, total 800', async () => {
     const c = await cenario();
     const l1 = await entrada(c, { qtd: 500 });
-    const l2 = await entrada(c, { qtd: 300, peso: null });
+    // Etapa 3B-1 (D-PROD-410): outra categoria — a mesma categoria no mesmo pasto é UM grupo.
+    const l2 = await entrada(c, { qtd: 300, peso: null, categoria: 'Garrote 13 a 24 meses' });
     const p1 = await posicaoEm(c, l1.id, c.A);
     const p2 = await posicaoEm(c, l2.id, c.A);
     const r = await ok(transferir(c, [{ posicao_id: p1.id, quantidade: 100 }, { posicao_id: p2.id, quantidade: 300 }], c.B, '02'));
     assert.equal(r.movimentacao.quantidade_animais, 400);
     const emB = (await posicoes(c)).filter((p) => p.area_atual_id === c.B.id);
-    assert.deepEqual(emB.map((p) => [p.lote_entrada_id, p.quantidade_cabecas, p.peso_medio_kg]).sort(), [[l1.id, 100, 400], [l2.id, 300, null]].sort());
+    assert.deepEqual(emB.map((p) => [p.origens.map((o) => o.origem_id).join(), p.quantidade_cabecas, p.peso_medio_kg]).sort(), [[l1.id, 100, 400], [l2.id, 300, null]].sort());
     assert.deepEqual(await porArea(c), { 'PASTO A': 400, 'PASTO B': 400 });
     assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 2);
   });
@@ -301,7 +302,8 @@ describe('R2E ledger — cancelamento, histórico, cadastro', () => {
       await exigirNadaGravado(c, () => req('PATCH', `/lotes/${lote.id}`, c.tok, campo), 409, 'REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO');
     }
     await ok(req('PATCH', `/lotes/${lote.id}`, c.tok, { nome: 'LOTE 001-R' }), 200);
-    assert.equal((await posicaoEm(c, lote.id, c.A)).nome, 'LOTE 001-R');
+    // Etapa 3B-1: o nome do grupo é calculado (pasto · categoria); o nome do cadastro não o reescreve.
+    assert.equal((await posicaoEm(c, lote.id, c.A)).nome, `PASTO A · ${BOI}`);
     const t = await ok(transferir(c, [{ posicao_id: pA.id, quantidade: 100 }], c.B, '02'));
     await exigirNadaGravado(c, () => req('DELETE', `/lotes/${lote.id}`, c.tok), 409);
     await ok(cancelar(c, t.movimentacao.id), 200);
@@ -321,7 +323,6 @@ describe('R2E ledger — cancelamento, histórico, cadastro', () => {
       ['/rebanho/comandos/transferencia', { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-11-02', itens: [{ posicao_id: lote.id, quantidade: 1 }] }],
       ['/movimentacoes-mapa/comandos/manejo-rebanho', { operation_id: opId(), tipo: 'Pesagem', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas: [{ lote_id: lote.id, peso_medio_kg: 410 }] }],
       ['/movimentacoes-mapa/comandos/baixa-rebanho', { operation_id: opId(), tipo: 'Abate', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas: [{ categoria: BOI, quantidade: 1 }] }],
-      ['/movimentacoes-mapa/comandos/juncao-lotes', { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: lote.id, lote_origem_ids: [(await entrada(c, { nome: 'L2', qtd: 5 })).id], data_movimentacao: '2026-11-02' }],
     ];
     // A baixa sem seleção não cita id nenhum: só a que seleciona o id do cadastro entra aqui.
     for (const [url, corpo] of casos.filter(([u, corpo]) => !/baixa-rebanho/.test(u) || corpo.lotes_selecionados)) await exigirNadaGravado(c, () => req('POST', url, c.tok, corpo), 404, 'POSICAO_REBANHO_NOT_FOUND');
@@ -346,9 +347,9 @@ describe('R2E ledger — cancelamento, histórico, cadastro', () => {
     assert.deepEqual(await porArea(c), { 'PASTO A': 380, 'PASTO B': 120 });
     assert.deepEqual((await contagem(c)).lotes, lotesAntes, 'Lote intocado');
     const derivada = (await posicoes(c)).find((p) => p.area_atual_id === c.B.id);
-    // R1: derivado legado NÃO vira entrada — linhagem rastreada até o cadastro original.
-    assert.equal(derivada.linhagem[0].classe, 'derivado_rastreado');
-    assert.equal(derivada.lote_entrada_id, l.id);
+    // R1: derivado legado NÃO vira entrada — a origem do grupo em B é o cadastro original (etapa 3B-1: grupos).
+    assert.deepEqual(derivada.origens.map((o) => [o.origem_id, o.cabecas]), [[l.id, 120]]);
+    assert.equal(derivada.lote_entrada_id, null);
     assert.equal((await req('POST', '/rebanho/ativacao', c.tok, { ...corpo, data_corte: '2026-10-29', operation_id: opId() })).json().code, 'REBANHO_LEDGER_JA_ATIVO');
     const s = await cenario({ ativar: false });
     await prisma().lote.create({ data: { cliente_id: s.cliente.id, empresa_id: s.empresa.id, numero_lote: 'SA1', nome: 'SEM AREA', quantidade_cabecas: 5, quantidade_entrada: 5, status: 'Ativo', motivo_entrada: 'Compra' } });
@@ -366,7 +367,7 @@ describe('R2E ledger — rollback por passo, volume, concorrência (3 rodadas)',
       await limparBanco();
       const c = await cenario();
       const l1 = await entrada(c);
-      const l2 = await entrada(c, { nome: 'L2', qtd: 50 });
+      const l2 = await entrada(c, { nome: 'L2', qtd: 50, categoria: 'Garrote 13 a 24 meses' });
       const itens = [{ posicao_id: (await posicaoEm(c, l1.id, c.A)).id, quantidade: 100 }, { posicao_id: (await posicaoEm(c, l2.id, c.A)).id, quantidade: 10 }];
       definirFalhaInjetadaLedger(passo);
       const antes = await contagem(c);
@@ -386,8 +387,8 @@ describe('R2E ledger — rollback por passo, volume, concorrência (3 rodadas)',
     const dia = (i) => new Date(Date.UTC(2026, 10, 2 + Math.floor(i / 40)));
     const partidas = [];
     for (let i = 0; i < 1000; i += 1) {
-      partidas.push({ cliente_id: c.cliente.id, empresa_id: c.empresa.id, evento_id: ev.id, posicao_id: pA.id, data_operacional: dia(i), delta: -1, ativa: !(i >= 300 && i < 320) });
-      partidas.push({ cliente_id: c.cliente.id, empresa_id: c.empresa.id, evento_id: ev.id, posicao_id: pB.id, data_operacional: dia(i), delta: 1, ativa: !(i >= 300 && i < 320) });
+      partidas.push({ cliente_id: c.cliente.id, empresa_id: c.empresa.id, evento_id: ev.id, posicao_id: pA.id, origem_id: lote.id, data_operacional: dia(i), delta: -1, ativa: !(i >= 300 && i < 320) });
+      partidas.push({ cliente_id: c.cliente.id, empresa_id: c.empresa.id, evento_id: ev.id, posicao_id: pB.id, origem_id: lote.id, data_operacional: dia(i), delta: 1, ativa: !(i >= 300 && i < 320) });
     }
     await prisma().partidaRebanho.createMany({ data: partidas });
     await prisma().$executeRaw`UPDATE "PosicaoRebanho" p SET quantidade_cabecas = (SELECT COALESCE(SUM(delta),0) FROM "PartidaRebanho" x WHERE x.posicao_id = p.id AND x.ativa) WHERE p.cliente_id = ${c.cliente.id}`;

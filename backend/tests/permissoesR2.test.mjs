@@ -14,7 +14,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -66,7 +66,7 @@ const cenario = async ({ ledger = false } = {}) => {
   const lote = await req('POST', '/lotes', tokAdm, { empresa_id: empresa.id, nome: 'BASE', quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 300 });
   assert.equal(lote.statusCode, 201, lote.body);
   c.lote = lote.json();
-  if (ledger) c.posicao = await p.posicaoRebanho.findFirst({ where: { cliente_id: adm.cliente.id, lote_entrada_id: c.lote.id } });
+  if (ledger) c.posicao = await posicaoDaEntrada(adm.cliente.id, c.lote.id);
   c.permitir = (dados) =>
     p.permissao.upsert({
       where: { cliente_id_user_email: { cliente_id: adm.cliente.id, user_email: login } },

@@ -16,7 +16,6 @@ const servico = vi.hoisted(() => ({
   criarEventoSuplementacao: vi.fn(),
   registrarSuplementacaoEmLote: vi.fn(),
   registrarManejoRebanho: vi.fn(),
-  registrarJuncaoLotes: vi.fn(),
   registrarBaixaRebanho: vi.fn(),
   registrarTransferenciaLedger: vi.fn(),
 }));
@@ -87,7 +86,7 @@ const acao = async (nome) => {
   await clicar(screen.getByRole("button", { name: nome }));
 };
 const nenhumaEscrita = () => {
-  for (const fn of ["registrarManejoRebanho", "registrarJuncaoLotes", "registrarBaixaRebanho", "registrarTransferenciaLedger", "criarEventoSuplementacao", "registrarSuplementacaoEmLote"]) {
+  for (const fn of ["registrarManejoRebanho", "registrarBaixaRebanho", "registrarTransferenciaLedger", "criarEventoSuplementacao", "registrarSuplementacaoEmLote"]) {
     expect(servico[fn]).not.toHaveBeenCalled();
   }
 };
@@ -139,29 +138,8 @@ describe("DetalhesLote sem ledger (empresa não migrada)", () => {
   });
 });
 
-describe("Juntar Lotes permanece visível quando indisponível", () => {
-  it.each([
-    ["empresa sem ledger", [loteLegado("l1"), loteLegado("l2")], {}, "Junção disponível no controle por posições."],
-    ["um único lote", [posicao("p1")], {}, "É preciso haver pelo menos dois lotes da mesma categoria."],
-    ["categorias diferentes", [posicao("p1"), { ...posicao("p2"), categoria: "BEZERRO" }], {}, "É preciso haver pelo menos dois lotes da mesma categoria."],
-  ])("%s: botão desabilitado, sem formulário nem escrita", async (_caso, lotes, permissions, motivo) => {
-    await renderizar(lotes, permissions);
-    await acao("Juntar Lotes");
-    const botao = screen.getByRole("button", { name: "Juntar Lotes" });
-    expect(botao.disabled).toBe(true);
-    expect(botao.title).toBe(motivo);
-    // D-PROD-218: a grade fica na tela empilhada "Manejos e históricos" do próprio Detalhes
-    // (sem diálogo). O clique no botão desabilitado não abre nada: nenhum diálogo de junção.
-    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
-    expect(screen.getByRole("heading", { name: "Manejos e históricos" })).toBeTruthy();
-    expect(screen.queryByText("Selecione o lote que receberá os animais (lote principal):")).toBe(null);
-    expect(toast.error).not.toHaveBeenCalled();
-    nenhumaEscrita();
-  });
-});
-
-describe("Juntar Lotes sem permissão", () => {
-  it("o manejo não aparece (como os demais manejos sem permissão), e os outros continuam", async () => {
+describe("Juntar Lotes não existe mais (etapa 3B-1), com ou sem a permissão", () => {
+  it("o manejo não aparece, e os outros continuam", async () => {
     await renderizar([posicao("p1"), posicao("p2")], { juntar_lotes: false });
     await acao("Mover");
     expect(screen.queryByRole("button", { name: "Juntar Lotes" })).toBe(null);
@@ -180,11 +158,11 @@ describe("DetalhesLote no ledger (posições): formulários abrem como antes", (
       expect(toast.error).not.toHaveBeenCalled();
     }
   );
-  it("Juntar Lotes abre o diálogo de junção", async () => {
+  it("sem Juntar Lotes (etapa 3B-1, D-PROD-410): o grupo igual já é um só", async () => {
     await renderizar([posicao("p1"), posicao("p2")]);
-    await acao("Juntar Lotes");
-    expect(screen.getByText("Selecione o lote que receberá os animais (lote principal):")).toBeTruthy();
-    expect(toast.error).not.toHaveBeenCalled();
+    await acao("Mover");
+    expect(screen.queryByRole("button", { name: "Juntar Lotes" })).toBe(null);
+    expect(screen.queryByText("Selecione o lote que receberá os animais (lote principal):")).toBe(null);
   });
 });
 
@@ -198,7 +176,7 @@ describe("DetalhesLote não grava efeito de manejo em Lote (fonte)", () => {
   });
   it("todo manejo passa pela recusa do cutover quando não há ledger", () => {
     expect(codigo).toMatch(/toast\.error\(MENSAGENS_MANEJO_REBANHO\.REBANHO_CUTOVER_PENDENTE\)/);
-    for (const fn of ["const executarBaixa = async", "const executarManejoRebanho = async", "const confirmarJuncao = async", "const handlePesagem = async"]) {
+    for (const fn of ["const executarBaixa = async", "const executarManejoRebanho = async", "const handlePesagem = async"]) {
       const i = codigo.indexOf(fn);
       expect(i).toBeGreaterThan(-1);
       expect(codigo.slice(i, i + 200)).toMatch(/if \(!modoLedger\) return recusarManejoSemLedger\(\);/);

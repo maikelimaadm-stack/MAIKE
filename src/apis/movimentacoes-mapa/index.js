@@ -13,7 +13,6 @@ export {
   pendenciasOfflineDaMovimentacao,
   eventoMudancaFilaOffline,
   executarManejoRebanho,
-  executarJuncaoLotes,
   executarBaixaRebanho,
   listarPosicoesRebanho,
   executarTransferenciaLedger,

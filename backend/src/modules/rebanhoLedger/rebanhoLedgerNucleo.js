@@ -12,8 +12,10 @@
  *  - peso: série `PesoRebanho` por posição; o peso numa data é a última
  *    observação ATIVA até aquele dia (desconhecido = NULL, nunca zero);
  *    `PosicaoRebanho.peso_medio_kg` é a projeção da última observação;
- *  - identidade: origem (entrada, nascimento ou legado sem prova) + categoria +
- *    sexo + categoria de manejo, por área. Nunca o nome;
+ *  - identidade: o GRUPO do modelo pasto × categoria (área, categoria, sexo,
+ *    categoria de manejo, identificador — `rebanhoLedgerGrupo.js`); a origem
+ *    vive em cada partida (`PartidaRebanho.origem_id`). Nunca o nome. Desde a
+ *    etapa 3B-1 (D-PROD-410) não existe outro modelo;
  *  - travas: área (ordem de id) → posição (ordem de id).
  */
 
@@ -81,23 +83,52 @@ export const ponto = (passo) => {
 
 // ─── Ativação ──────────────────────────────────────────────────────────────
 
-/** Ativação da empresa (ou null = modelo legado). */
+/** O único modelo do rebanho desde a etapa 3B-1 (D-PROD-410): a posição é o grupo pasto × categoria. */
+export const MODELO_PASTO_CATEGORIA = 'pasto_categoria';
+
+/** Ativação da empresa (ou null = empresa sem ledger). Leitura crua: quem decide o modelo usa as funções abaixo. */
 export const ativacaoDaEmpresa = (tx, clienteId, empresaId) =>
   tx.rebanhoLedgerAtivacao.findUnique({ where: { cliente_id_empresa_id: { cliente_id: clienteId, empresa_id: empresaId } } });
 
 /**
- * Ativação lida SOB a trava da empresa (`Empresa FOR SHARE`) — a leitura que decide o modelo de um COMANDO.
- * A ativação do modelo novo e a volta travam a Empresa `FOR UPDATE` e trocam `modelo` na mesma transação: sem
- * esta trava, um comando leria o modelo antigo, esperaria a migração terminar (na guarda de tempo, que também
- * trava a Empresa) e seguiria com a implementação ERRADA sobre grupos já migrados (ou desfeitos). Com ela, o
- * comando roda inteiro antes da troca ou inteiro depois. A trava fica até o fim da transação, então leituras
- * seguintes da ativação na mesma transação veem o mesmo modelo. Ordem de travas: Empresa → áreas → posições
- * (a mesma da migração e da volta); por isso quem chama ainda não travou área, posição nem lote.
- * Empresa inexistente (ou de outro tenant): nenhuma linha travada e a ativação lida é null.
+ * Etapa 3B-1 (D-PROD-410): o modelo antigo (`por_origem`, `modelo` NULL) não existe mais no código. Uma ativação ainda
+ * com `modelo` NULL só pode ser de empresa ativada antes da 3B-1 (empresa nova nasce com `modelo = 'pasto_categoria'`):
+ *  - sem nenhuma partida ativa, não há nada a migrar — ela passa ao modelo novo (`promover`: grava `modelo` na
+ *    transação do comando, sob a trava da empresa; leitura: só é tratada como modelo novo);
+ *  - com partida ativa, o saldo ainda está nas posições antigas — 409 REBANHO_MODELO_ANTIGO (falha fechada: nenhum
+ *    comando e nenhuma leitura usam um modelo que o código não tem mais).
+ * @param {any} tx
+ * @param {string} clienteId
+ * @param {any} ativacao
+ * @param {{promover: boolean}} opcoes
+ */
+const exigirModeloPastoCategoria = async (tx, clienteId, ativacao, { promover }) => {
+  if (!ativacao || ativacao.modelo === MODELO_PASTO_CATEGORIA) return ativacao;
+  const comPartida = await tx.partidaRebanho.findFirst({ where: { cliente_id: clienteId, empresa_id: ativacao.empresa_id, ativa: true }, select: { id: true } });
+  if (comPartida) {
+    throw recusa('REBANHO_MODELO_ANTIGO', 'esta fazenda ainda tem saldo no modelo antigo do rebanho, que não existe mais; fale com o suporte (nada foi gravado)', { empresa_id: ativacao.empresa_id });
+  }
+  if (!promover) return { ...ativacao, modelo: MODELO_PASTO_CATEGORIA };
+  return tx.rebanhoLedgerAtivacao.update({
+    where: { cliente_id_empresa_id: { cliente_id: clienteId, empresa_id: ativacao.empresa_id } },
+    data: { modelo: MODELO_PASTO_CATEGORIA, modelo_ativado_em: ativacao.modelo_ativado_em ?? new Date() },
+  });
+};
+
+/** Ativação para LEITURA (sem trava, sem escrita): null = sem ledger; modelo antigo com saldo → 409. */
+export const ativacaoParaLeitura = async (tx, clienteId, empresaId) =>
+  exigirModeloPastoCategoria(tx, clienteId, await ativacaoDaEmpresa(tx, clienteId, empresaId), { promover: false });
+
+/**
+ * Ativação lida SOB a trava da empresa (`Empresa FOR SHARE`) — a leitura de um COMANDO. A ativação do ledger trava a
+ * Empresa `FOR UPDATE`: com esta trava, o comando roda inteiro antes dela ou inteiro depois. A trava fica até o fim da
+ * transação. Ordem de travas: Empresa → áreas → posições; por isso quem chama ainda não travou área, posição nem lote.
+ * Empresa inexistente (ou de outro tenant): nenhuma linha travada e a ativação lida é null. Etapa 3B-1: a ativação
+ * devolvida é sempre do modelo pasto × categoria (`exigirModeloPastoCategoria`, com `promover`).
  */
 export const ativacaoTravadaDaEmpresa = async (tx, clienteId, empresaId) => {
   await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${clienteId} AND id = ${empresaId} FOR SHARE`;
-  return ativacaoDaEmpresa(tx, clienteId, empresaId);
+  return exigirModeloPastoCategoria(tx, clienteId, await ativacaoDaEmpresa(tx, clienteId, empresaId), { promover: true });
 };
 
 /** Fato com data anterior ao corte só é recusado no modo de saldo de abertura (passado não reconstruído). */
@@ -127,14 +158,7 @@ export const exigirDiaNoLedger = async (tx, clienteId, ativacao, dia) => {
 
 // ─── Identidade e posição ──────────────────────────────────────────────────
 
-/**
- * Identidade da posição. `origem` = id da entrada (cadastro) ou marcador de
- * origem sem cadastro ('nascimento', 'legado:<id>'). Nunca o nome.
- */
-export const chaveIdentidade = ({ origem, lote_entrada_id, categoria, sexo, categoria_manejo_id }) =>
-  JSON.stringify([origem ?? lote_entrada_id ?? null, normal(categoria) || null, normal(sexo) || null, categoria_manejo_id ?? null]);
-
-/** Origem gravada na chave de uma posição existente. */
+/** Origem gravada na chave de uma posição ANTIGA (anterior à etapa 3A; só leitura e auditoria). */
 export const origemDaPosicao = (p) => {
   try {
     const [origem] = JSON.parse(p.chave_identidade);
@@ -144,7 +168,10 @@ export const origemDaPosicao = (p) => {
   }
 };
 
-/** Forma pública com os nomes de campo do Lote (o mapa e os formulários a leem sem adaptação). */
+/**
+ * Forma pública com os nomes de campo do Lote — hoje só para a AUDITORIA de posições (o antes/depois do `AuditLog`) e a
+ * exclusão; a leitura do mapa usa `comoPosicaoPublicaGrupo` (`rebanhoLedgerGrupo.js`).
+ */
 export const comoPosicaoPublica = (p, areaNome = null) => ({
   id: p.id,
   posicao_id: p.id,
@@ -190,57 +217,6 @@ export const travarPosicoes = async (tx, clienteId, ids) => {
   const ps = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: ordenados } } });
   return new Map(ps.map((p) => [p.id, p]));
 };
-
-/**
- * Posição da identidade na área (cria vazia se não existir). Exige a área
- * travada pelo chamador. `molde` traz origem, classificação e exibição.
- */
-export const posicaoDaIdentidade = async (tx, clienteId, empresaId, areaId, molde) => {
-  const chave = chaveIdentidade(molde);
-  const existente = await tx.posicaoRebanho.findUnique({
-    where: { cliente_id_empresa_id_area_id_chave_identidade: { cliente_id: clienteId, empresa_id: empresaId, area_id: areaId, chave_identidade: chave } },
-  });
-  if (existente) return { posicao: existente, criada: false };
-  const criada = await tx.posicaoRebanho.create({
-    data: {
-      cliente_id: clienteId,
-      empresa_id: empresaId,
-      area_id: areaId,
-      chave_identidade: chave,
-      lote_entrada_id: molde.lote_entrada_id ?? null,
-      linhagem: molde.linhagem ?? [],
-      nome: molde.nome,
-      numero_lote: molde.numero_lote ?? null,
-      categoria: molde.categoria ?? null,
-      categoria_manejo_id: molde.categoria_manejo_id ?? null,
-      categoria_manejo_nome: molde.categoria_manejo_nome ?? null,
-      sexo: molde.sexo ?? null,
-      peso_medio_kg: null,
-      quantidade_cabecas: 0,
-      identificador_nome: molde.identificador_nome ?? null,
-      identificador_sigla: molde.identificador_sigla ?? null,
-      identificador_cor: molde.identificador_cor ?? null,
-    },
-  });
-  return { posicao: criada, criada: true };
-};
-
-/** Molde de uma posição a partir de outra (mesma origem/linhagem), com sobrescritas de classificação. */
-export const moldeDe = (p, sobrescritas = {}) => ({
-  origem: origemDaPosicao(p),
-  lote_entrada_id: p.lote_entrada_id ?? null,
-  linhagem: p.linhagem ?? [],
-  nome: p.nome,
-  numero_lote: p.numero_lote ?? null,
-  categoria: p.categoria,
-  categoria_manejo_id: p.categoria_manejo_id ?? null,
-  categoria_manejo_nome: p.categoria_manejo_nome ?? null,
-  sexo: p.sexo,
-  identificador_nome: p.identificador_nome ?? null,
-  identificador_sigla: p.identificador_sigla ?? null,
-  identificador_cor: p.identificador_cor ?? null,
-  ...sobrescritas,
-});
 
 // ─── Motor temporal (quantidade) ───────────────────────────────────────────
 
@@ -306,13 +282,6 @@ export const garantirPesoBase = async (tx, clienteId, p) => {
   });
 };
 
-/** Peso resultante de somar `q` cabeças com peso `pe` a `s` cabeças com peso `pd` (desconhecido contamina). */
-export const pesoPonderado = (s, pd, q, pe) => {
-  if (s <= 0) return pe ?? null;
-  if (pd === null || pd === undefined || pe === null || pe === undefined) return null;
-  return peso4((pd * s + pe * q) / (s + q));
-};
-
 export const registrarPeso = (tx, { clienteId, empresaId, eventoId, posicaoId, dia, peso, medido = false }) =>
   tx.pesoRebanho.create({
     data: { cliente_id: clienteId, empresa_id: empresaId, evento_id: eventoId, posicao_id: posicaoId, data_operacional: comoData(dia), peso_medio_kg: peso4(peso), medido },
@@ -335,20 +304,6 @@ export const reprojetar = async (tx, clienteId, posicaoIds) => {
              ELSE p.peso_medio_kg END,
            "updatedAt" = now()
      WHERE p.cliente_id = ${clienteId} AND p.id = ANY(${ids}::text[])`;
-};
-
-/**
- * Valida a linha do tempo das posições e reprojeta. Primeiro fim de dia
- * negativo → 409 estável (a transação do chamador desfaz tudo).
- * @param {(neg: {posicao_id: string, dia: string, saldo: number}) => Record<string, unknown>} detalhar
- */
-export const validarEReprojetar = async (tx, clienteId, posicaoIds, codigo, mensagem, detalhar) => {
-  const negativos = await primeirosSaldosNegativos(tx, clienteId, posicaoIds);
-  if (negativos.length) {
-    const primeiro = [...negativos].sort((a, b) => diaDoBanco(a.dia).localeCompare(diaDoBanco(b.dia)))[0];
-    throw recusa(codigo, mensagem, detalhar({ posicao_id: primeiro.posicao_id, dia: diaDoBanco(primeiro.dia), saldo: primeiro.saldo }));
-  }
-  await reprojetar(tx, clienteId, posicaoIds);
 };
 
 // ─── Evento, partidas, auditoria, ponte de histórico ───────────────────────
@@ -380,17 +335,16 @@ export const criarEvento = async (tx, { clienteId, empresaId, tipo, dia, usuario
 // posteriores que tocam as posições afetadas; se o peso deles mudaria,
 // 409 REBANHO_PESO_DEPENDENCIA_CAUSAL (desfazer na ordem inversa).
 
-const TIPOS_PESO_DERIVADO = Object.freeze(['TRANSFERENCIA', 'JUNCAO', 'MUDANCA_CATEGORIA', 'NASCIMENTO']);
-/** Etapa 3A: no modelo pasto × categoria a ENTRADA também pondera o peso com o grupo que já estava lá. */
-const TIPOS_PESO_DERIVADO_MODELO_NOVO = Object.freeze([...TIPOS_PESO_DERIVADO, 'ENTRADA']);
+/** No modelo pasto × categoria a ENTRADA também pondera o peso com o grupo que já estava lá (etapa 3A). */
+const TIPOS_PESO_DERIVADO = Object.freeze(['TRANSFERENCIA', 'JUNCAO', 'MUDANCA_CATEGORIA', 'NASCIMENTO', 'ENTRADA']);
 
 /**
  * Etapa 3A (D-PROD-400): todo evento gravado pelo modelo pasto × categoria leva `dados.modelo`. Os ids de posição
- * DENTRO do JSON (`dados.pesos_derivados`, `maes_posicao_ids`) de um evento antigo apontam para posições antigas, e os
- * de um evento novo para grupos — por isso cada modelo só reconfere os SEUS eventos. Para empresa nunca migrada
- * nenhum evento tem `dados.modelo`, e o filtro antigo é neutro.
+ * DENTRO do JSON (`dados.pesos_derivados`, `maes_posicao_ids`) de um evento ANTIGO (anterior à migração da fazenda)
+ * apontam para posições antigas, cujas partidas foram para os grupos — por isso a guarda só reconfere os eventos do
+ * modelo novo. Desde a etapa 3B-1 (D-PROD-410) não existe outro modelo: o filtro é fixo.
  */
-const filtroDoModelo = (modeloNovo) => (modeloNovo ? Prisma.sql`AND ev.dados ? 'modelo'` : Prisma.sql`AND NOT (ev.dados ? 'modelo')`);
+const FILTRO_DO_MODELO = Prisma.sql`AND ev.dados ? 'modelo'`;
 
 /** Peso ativo de uma posição imediatamente antes do fato `ref` (undefined = sem observação). */
 export const pesoAntesDoEvento = async (tx, clienteId, posicaoId, dia, ref) => {
@@ -469,16 +423,16 @@ export const registrarPesosDerivados = async (tx, { clienteId, empresaId, evento
  * tocam `posicaoIds`. Divergência → 409 com o primeiro fato afetado (ordem
  * causal) e os dois pesos. A transação do chamador desfaz tudo.
  */
-export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaMin, { exceto = null, modeloNovo = false } = {}) => {
+export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaMin, { exceto = null } = {}) => {
   const ids = [...new Set(posicaoIds)];
   if (!ids.length) return;
   const candidatos = /** @type {Array<{id: string, tipo: string, data_operacional: Date, registrado_em: Date, dados: any}>} */ (await tx.$queryRaw`
     SELECT ev.id, ev.tipo, ev.data_operacional, ev.registrado_em, ev.dados
       FROM "EventoRebanho" ev
-     WHERE ev.cliente_id = ${clienteId} AND ev.situacao = 'ativo' AND ev.tipo = ANY(${modeloNovo ? TIPOS_PESO_DERIVADO_MODELO_NOVO : TIPOS_PESO_DERIVADO}::text[])
+     WHERE ev.cliente_id = ${clienteId} AND ev.situacao = 'ativo' AND ev.tipo = ANY(${TIPOS_PESO_DERIVADO}::text[])
        AND ev.data_operacional >= ${comoData(diaMin)}::date AND ev.id <> ${exceto ?? ''}
        AND ev.dados ? 'pesos_derivados'
-       ${filtroDoModelo(modeloNovo)}
+       ${FILTRO_DO_MODELO}
        AND EXISTS (SELECT 1 FROM "PartidaRebanho" x WHERE x.cliente_id = ev.cliente_id AND x.evento_id = ev.id AND x.ativa AND x.posicao_id = ANY(${ids}::text[]))
      ORDER BY ev.data_operacional, ev.registrado_em, ev.id`);
   for (const ev of candidatos) {
@@ -496,12 +450,8 @@ export const verificarCausalidadeDePeso = async (tx, clienteId, posicaoIds, diaM
   }
 };
 
-export const inserirPartidas = (tx, { clienteId, empresaId, eventoId, dia, partidas }) =>
-  partidas.length
-    ? tx.partidaRebanho.createMany({
-        data: partidas.map((p) => ({ cliente_id: clienteId, empresa_id: empresaId, evento_id: eventoId, posicao_id: p.posicao_id, data_operacional: comoData(dia), delta: p.delta })),
-      })
-    : Promise.resolve();
+// Partidas: a ÚNICA escrita é `inserirPartidasComOrigem` (`rebanhoLedgerOrigem.js`), que exige `origem_id` em toda
+// partida (etapa 3B-1, D-PROD-410; a 3B-2 torna a coluna NOT NULL).
 
 export const auditarPosicoes = async (contexto, tx, clienteId, ids, antes) => {
   const depois = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: [...new Set(ids)] } } });
@@ -511,9 +461,6 @@ export const auditarPosicoes = async (contexto, tx, clienteId, ids, antes) => {
   }
   return new Map(depois.map((p) => [p.id, p]));
 };
-
-/** Ids citáveis no histórico: posições + entradas de origem (o histórico acha por qualquer um). */
-export const idsCitados = (posicoes) => [...new Set(posicoes.flatMap((p) => [p.id, p.lote_entrada_id].filter(Boolean)))];
 
 /**
  * Ponte com o histórico existente (`MovimentacaoMapa`): o fato aparece por
@@ -569,11 +516,11 @@ export const detalheSaldo = (posicoes, areas, pedidos, dia) => (neg) => {
  * comandos) ou por `empresaId` (verificação).
  * @param {any} tx
  * @param {string} clienteId
- * Etapa 3A: `modeloNovo` olha só os eventos do modelo pasto × categoria (`dados.modelo`) e traduz uma matriz antiga
- * (posição migrada) para o grupo dela por `RebanhoPosicaoMigrada`; sem ele, só os eventos antigos (sem `dados.modelo`).
- * @param {{posicaoIds?: string[]|null, empresaId?: string|null, diaMin?: string|null, exceto?: string|null, limite?: number, modeloNovo?: boolean}} [filtro]
+ * Olha só os eventos do modelo pasto × categoria (`dados.modelo`) e traduz uma matriz antiga (posição migrada na
+ * etapa 3A) para o grupo dela por `RebanhoPosicaoMigrada`.
+ * @param {{posicaoIds?: string[]|null, empresaId?: string|null, diaMin?: string|null, exceto?: string|null, limite?: number}} [filtro]
  */
-export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null, empresaId = null, diaMin = null, exceto = null, limite = 50, modeloNovo = false } = {}) => {
+export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null, empresaId = null, diaMin = null, exceto = null, limite = 50 } = {}) => {
   const ids = posicaoIds ? [...new Set(posicaoIds)] : null;
   if (ids && !ids.length) return [];
   const desde = comoData(diaMin ?? '0001-01-01');
@@ -584,7 +531,7 @@ export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null,
       JOIN "PesoRebanho" w ON w.cliente_id = ev.cliente_id AND w.evento_id = ev.id AND w.ativa
       JOIN "PosicaoRebanho" p ON p.cliente_id = w.cliente_id AND p.id = w.posicao_id
      WHERE ev.cliente_id = ${clienteId} AND ev.tipo = 'PESAGEM' AND ev.situacao = 'ativo' AND ev.id <> ${exceto ?? ''}
-       ${filtroDoModelo(modeloNovo)}
+       ${FILTRO_DO_MODELO}
        AND ev.data_operacional >= ${desde}::date
        AND (${empresaId}::text IS NULL OR ev.empresa_id = ${empresaId})
        AND (${ids}::text[] IS NULL OR w.posicao_id = ANY(${ids}::text[]))
@@ -600,7 +547,7 @@ export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null,
       FROM "EventoRebanho" ev
       JOIN "MovimentacaoMapa" m ON m.cliente_id = ev.cliente_id AND m.id = ev.movimentacao_id
      WHERE ev.cliente_id = ${clienteId} AND ev.tipo = 'NASCIMENTO' AND ev.situacao = 'ativo' AND ev.id <> ${exceto ?? ''}
-       ${filtroDoModelo(modeloNovo)}
+       ${FILTRO_DO_MODELO}
        AND ev.data_operacional >= ${desde}::date
        AND (${empresaId}::text IS NULL OR ev.empresa_id = ${empresaId})
        AND (${ids}::text[] IS NULL OR EXISTS (
@@ -608,7 +555,7 @@ export const violacoesDePrecondicao = async (tx, clienteId, { posicaoIds = null,
                       CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(l->'maes_posicao_ids', '[]'::jsonb)) x
               WHERE x = ANY(${ids}::text[])))
      ORDER BY ev.data_operacional, ev.registrado_em, ev.id`);
-  const traduzir = modeloNovo ? await tradutorDePosicoesMigradas(tx, clienteId, nascimentos) : (x) => x;
+  const traduzir = await tradutorDePosicoesMigradas(tx, clienteId, nascimentos);
   for (const ev of nascimentos) {
     const dia = diaDoBanco(ev.data_operacional);
     for (const linha of Array.isArray(ev.linhas) ? ev.linhas : []) {
@@ -649,11 +596,11 @@ const tradutorDePosicoesMigradas = async (tx, clienteId, nascimentos) => {
  * Guarda temporal ÚNICA dos comandos (PR174-R2 + R3), na mesma transação e
  * depois das travas: peso causal dos fatos derivados + pré-condições dos fatos
  * sem delta. Primeira violação → 409 estável (a transação desfaz tudo).
- * Etapa 3A: `modeloNovo` = a mesma guarda sobre os eventos do modelo pasto × categoria.
+ * Só sobre os eventos do modelo pasto × categoria (o único desde a etapa 3B-1).
  */
-export const verificarDependenciasTemporais = async (tx, clienteId, posicaoIds, diaMin, { exceto = null, modeloNovo = false } = {}) => {
-  await verificarCausalidadeDePeso(tx, clienteId, posicaoIds, diaMin, { exceto, modeloNovo });
-  const [v] = await violacoesDePrecondicao(tx, clienteId, { posicaoIds, diaMin, exceto, limite: 1, modeloNovo });
+export const verificarDependenciasTemporais = async (tx, clienteId, posicaoIds, diaMin, { exceto = null } = {}) => {
+  await verificarCausalidadeDePeso(tx, clienteId, posicaoIds, diaMin, { exceto });
+  const [v] = await violacoesDePrecondicao(tx, clienteId, { posicaoIds, diaMin, exceto, limite: 1 });
   if (v) {
     throw recusa('REBANHO_DEPENDENCIA_FATO_SEM_SALDO', v.tipo === 'PESAGEM'
       ? 'uma pesagem posterior ficaria numa posição sem cabeças na data dela; cancele-a antes (nada foi gravado)'

@@ -45,7 +45,7 @@ const BOI = 'Boi 25 a 36 meses';
 const GARROTE = 'Garrote 13 a 24 meses';
 const VACA = 'Vaca + 36 meses';
 
-/** Empresa nova no ledger (modo entradas, sem histórico) e já no modelo pasto × categoria. */
+/** Empresa nova no ledger (modo entradas, sem histórico): desde a etapa 3B-1 a ativação já nasce no modelo pasto × categoria. */
 const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
@@ -54,11 +54,8 @@ const cenario = async () => {
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
-  await ok(req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
-  await p.rebanhoLedgerAtivacao.update({
-    where: { cliente_id_empresa_id: { cliente_id: adm.cliente.id, empresa_id: empresa.id } },
-    data: { modelo: 'pasto_categoria', modelo_ativado_em: new Date() },
-  });
+  const at = await ok(req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
+  assert.equal(at.modelo, 'pasto_categoria');
   return c;
 };
 
@@ -128,8 +125,6 @@ const baixa = (c, tipo, linhas, extra = {}) =>
   req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas, ...extra });
 const rebanho = (c, tipo, linhas, extra = {}) =>
   req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas, ...extra });
-const juntar = (c, principal, origens, extra = {}) =>
-  req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: principal.id, lote_origem_ids: origens.map((o) => o.id), data_movimentacao: '2026-11-02', ...extra });
 const cancelar = (c, movId) => req('POST', `/movimentacoes-mapa/${movId}/cancelamento`, c.tok, { operation_id: opId(), motivo: 'teste do modelo novo' });
 const eventoDe = async (c, id) => prisma().eventoRebanho.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id } } });
 
@@ -283,24 +278,6 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     await conferir(c);
   });
 
-  test('J1: junção entre identificadores diferentes = movimento TOTAL por origem para o principal', async () => {
-    const c = await cenario();
-    const a = await entrada(c, { qtd: 10, data: '2026-10-01', peso: 300, extra: { identificador_sigla: 'P' } });
-    const b = await entrada(c, { qtd: 6, data: '2026-10-02', peso: 400, extra: { identificador_sigla: 'Q' } });
-    const gP = await grupo(c, c.A, BOI, 'P');
-    const gQ = await grupo(c, c.A, BOI, 'Q');
-    const r = await ok(juntar(c, gP, [gQ]));
-    assert.deepEqual(await porOrigem(c, gP.id), { [a.id]: 10, [b.id]: 6 });
-    assert.deepEqual(await porOrigem(c, gQ.id), {});
-    assert.equal(await peso(c, gP.id), 337.5, '(10×300 + 6×400) / 16');
-    assert.deepEqual((await prisma().posicaoRebanho.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: gP.id } } })).linhagem, [], 'sem linhagem');
-    const ev = await eventoDe(c, r.evento.id);
-    assert.equal(ev.tipo, 'JUNCAO');
-    assert.equal(ev.dados.modelo, 'pasto_categoria');
-    assert.deepEqual(r.movimentacao.linhas[0].origens, [{ origem_id: b.id, quantidade: 6 }]);
-    await conferir(c);
-  });
-
   test('N1: nascimento cria a origem NASCIMENTO (escondida de GET /lotes) e põe os filhotes no grupo com ela', async () => {
     const c = await cenario();
     const m = await entrada(c, { qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
@@ -380,9 +357,9 @@ describe('Modelo novo — guardas do modelo', () => {
     const p = await rebanho(c, 'Pesagem', [{ lote_id: antiga.id, peso_medio_kg: 400 }]);
     assert.equal(p.statusCode, 409, p.body);
     assert.equal(p.json().code, 'REBANHO_POSICAO_MIGRADA');
-    const j = await juntar(c, g, [antiga]);
-    assert.equal(j.statusCode, 409, j.body);
-    assert.equal(j.json().code, 'REBANHO_POSICAO_MIGRADA');
+    // Etapa 3B-1 (D-PROD-410): a junção saiu (o grupo igual já é um só) — a rota não existe mais.
+    const j = await req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: g.id, lote_origem_ids: [antiga.id], data_movimentacao: '2026-11-02' });
+    assert.equal(j.statusCode, 404, j.body);
     const ed = await req('PATCH', `/rebanho/posicoes/${antiga.id}/informacoes`, c.tok, { empresa_id: c.empresa.id, nome: 'X' });
     assert.equal(ed.statusCode, 409, ed.body);
     assert.equal(ed.json().code, 'REBANHO_POSICAO_MIGRADA');

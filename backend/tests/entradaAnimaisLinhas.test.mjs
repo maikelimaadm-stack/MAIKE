@@ -89,11 +89,13 @@ describe('EA-1/EA-2 — várias categorias, sem nome de lote', () => {
 
     const p = prisma();
     const posicoes = await p.posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, area_id: c.A.id }, orderBy: { categoria: 'asc' } });
-    assert.deepEqual(posicoes.map((x) => [x.categoria, x.quantidade_cabecas, x.lote_entrada_id]), [['Garrote', 40, e.id], ['Novilha', 10, e.id]]);
+    // Etapa 3B-1 (D-PROD-410): o grupo não guarda a entrada; ela vive em cada partida (origem_id).
+    assert.deepEqual(posicoes.map((x) => [x.categoria, x.quantidade_cabecas, x.lote_entrada_id]), [['Garrote', 40, null], ['Novilha', 10, null]]);
     const eventos = await p.eventoRebanho.findMany({ where: { cliente_id: c.cliente.id, tipo: 'ENTRADA' } });
     assert.equal(eventos.length, 1);
     const partidas = await p.partidaRebanho.findMany({ where: { cliente_id: c.cliente.id, evento_id: eventos[0].id } });
     assert.equal(partidas.length, 2);
+    assert.ok(partidas.every((x) => x.origem_id === e.id), 'as duas partidas têm a origem = a entrada');
     assert.equal(partidas.reduce((t, x) => t + x.delta, 0), 50);
     const pesos = await p.pesoRebanho.findMany({ where: { cliente_id: c.cliente.id, evento_id: eventos[0].id } });
     assert.deepEqual(pesos.map((x) => Number(x.peso_medio_kg)).sort(), [280, 300]);

@@ -8,7 +8,8 @@
  *  - `origens[]` (saldo > 0 por origem, ordem de desempate do proporcional, rótulo, origem NASCIMENTO incluída);
  *  - `data_entrada` = início da ocupação contínua (inclusive 0 → >0 → 0 → >0) e `sistema_produtivo` da maior origem;
  *  - `incluir_vazias`, posições antigas fora da lista, partidas inativas fora da conta;
- *  - uma fazenda `por_origem` (NULL ou explícito) responde exatamente o que a função antiga respondia.
+ *  - etapa 3B-1 (D-PROD-410): a ativação nasce no modelo novo; ativação antiga (`modelo` NULL) com saldo → 409
+ *    REBANHO_MODELO_ANTIGO, sem nenhuma leitura pelo modelo que saiu.
  * PostgreSQL real, HTTP autenticado, dados sintéticos.
  */
 
@@ -18,10 +19,9 @@ import { randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { comoPosicaoPublica, definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
+import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 import { carregarProjetorDaEmpresa } from '../src/modules/rebanhoLedger/pesoProjetado.js';
 import { chaveDoGrupo } from '../src/modules/rebanhoLedger/rebanhoLedgerGrupo.js';
-import { diaDoBanco } from '../src/modules/rebanhoLedger/rebanhoLedgerNucleo.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../src/modules/rebanhoLedger/rebanhoLedgerTempo.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -246,62 +246,32 @@ describe('etapa 3A — GET /rebanho/posicoes no modelo pasto × categoria', () =
   });
 });
 
-// ─── Fazenda do modelo por origem: resposta idêntica à de antes ─────────────
+// ─── Etapa 3B-1 (D-PROD-410): um modelo só ─────────────────────────────────
 
-/**
- * A função antiga (o ramo `por_origem` de `listarPosicoes` antes da etapa 3A), copiada aqui como referência fixa.
- * @param {string} clienteId @param {string} empresaId @param {string|undefined} incluirVazias
- */
-const listarPosicoesAntiga = async (clienteId, empresaId, incluirVazias) => {
-  const p = prisma();
-  const ativacao = await p.rebanhoLedgerAtivacao.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId } });
-  const ps = await p.posicaoRebanho.findMany({
-    where: { cliente_id: clienteId, empresa_id: empresaId, ...(incluirVazias === 'true' ? {} : { quantidade_cabecas: { gt: 0 } }) },
-    include: { area: { select: { nome: true } }, loteEntrada: { select: { sistema_produtivo: true, data_entrada: true } } },
-    orderBy: [{ area_id: 'asc' }, { numero_lote: 'asc' }, { id: 'asc' }],
-  });
-  const [empresa, projetor] = await Promise.all([
-    p.empresa.findFirst({ where: { cliente_id: clienteId, id: empresaId }, select: { fuso_horario: true } }),
-    carregarProjetorDaEmpresa(p, clienteId, empresaId),
-  ]);
-  const fuso = normalizarFusoIana(empresa?.fuso_horario);
-  const hoje = fuso ? diaNoFuso(agoraDoServidor(), fuso) : null;
-  return {
-    ativo: true, modo: ativacao.modo, data_corte: diaDoBanco(ativacao.data_corte),
-    itens: ps.map((x) => ({ ...comoPosicaoPublica(x), projecao_peso: projetor.resumo(x.id, hoje) })),
-  };
-};
-
-describe('etapa 3A — fazenda do modelo por origem não muda', () => {
-  test('LN4: NULL e por_origem explícito respondem exatamente o que a função antiga respondia (sem modelo, sem origens)', async () => {
+describe('etapa 3B-1 — a leitura só segue o modelo pasto × categoria', () => {
+  test('LN4: ativação pela API nasce no modelo novo; ativação antiga (modelo NULL) com saldo → 409 REBANHO_MODELO_ANTIGO', async () => {
     const c = await base();
     const r = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, data_corte: '2026-10-01' });
     assert.equal(r.statusCode, 201, r.body);
-    const entrada = async (nome, qtd, area, data) => {
-      const x = await req('POST', '/lotes', c.tok, {
-        empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-        data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400, sistema_produtivo: 'Pasto',
-      });
-      assert.equal(x.statusCode, 201, x.body);
-      return x.json();
-    };
-    await entrada('LOTE 001', 100, c.A, '2026-10-25');
-    await entrada('LOTE 002', 40, c.B, '2026-10-26');
-    const pA = (await listar(c)).itens.find((i) => i.area_atual_id === c.A.id);
-    const t = await req('POST', '/rebanho/comandos/transferencia', c.tok, {
-      operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-11-02T12:00:00.000Z', itens: [{ posicao_id: pA.id, quantidade: 100 }],
+    assert.equal(r.json().modelo, 'pasto_categoria');
+    const ativ = await prisma().rebanhoLedgerAtivacao.findFirst({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } });
+    assert.equal(ativ.modelo, 'pasto_categoria');
+    const x = await req('POST', '/lotes', c.tok, {
+      empresa_id: c.empresa.id, nome: 'LOTE 001', quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
+      data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400, sistema_produtivo: 'Pasto',
     });
-    assert.equal(t.statusCode, 201, t.body);
+    assert.equal(x.statusCode, 201, x.body);
+    const lista = await listar(c);
+    assert.equal(lista.modelo, 'pasto_categoria');
+    assert.equal(lista.itens.length, 1);
+    assert.deepEqual(lista.itens[0].origens.map((o) => [o.origem_id, o.cabecas]), [[x.json().id, 100]]);
 
-    for (const modelo of [null, 'por_origem']) {
-      await prisma().rebanhoLedgerAtivacao.updateMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id }, data: { modelo } });
-      for (const extra of ['', '&incluir_vazias=true']) {
-        const atual = await listar(c, extra);
-        const antiga = JSON.parse(JSON.stringify(await listarPosicoesAntiga(c.cliente.id, c.empresa.id, extra ? 'true' : undefined)));
-        assert.deepEqual(atual, antiga, `modelo ${modelo} ${extra || '(padrão)'}: resposta idêntica`);
-        assert.ok(!Object.hasOwn(atual, 'modelo'));
-        assert.ok(atual.itens.length > 0 && atual.itens.every((i) => !Object.hasOwn(i, 'origens') && i.lote_entrada_id), 'itens do modelo antigo');
-      }
+    // Uma ativação de antes da 3B-1 com saldo (modelo NULL) não é lida por um modelo que o código não tem mais.
+    await prisma().rebanhoLedgerAtivacao.updateMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id }, data: { modelo: null } });
+    for (const url of [`/rebanho/posicoes?empresa_id=${c.empresa.id}`, `/rebanho/verificacao?empresa_id=${c.empresa.id}`, `/rebanho/saldos?empresa_id=${c.empresa.id}&data=2026-11-01`]) {
+      const v = await req('GET', url, c.tok);
+      assert.equal(v.statusCode, 409, `${url}: ${v.body}`);
+      assert.equal(v.json().code, 'REBANHO_MODELO_ANTIGO');
     }
   });
 });

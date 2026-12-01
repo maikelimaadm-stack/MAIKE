@@ -18,7 +18,7 @@ describe("Ícone do Mover visível no quadro branco (v13)", () => {
 });
 
 describe("Ícones em imagem dos manejos (D-PROD-131)", () => {
-  it("imagens existem e o Detalhes do Lote usa nos quadros Saída, Mover, Pesar, Nascimento, Morte, Juntar Lotes, Mudar Categoria e Editar Informação", () => {
+  it("imagens existem e o Detalhes do Lote usa nos quadros Saída, Mover, Pesar, Nascimento, Morte, Mudar Categoria e Editar Informação (Juntar Lotes saiu na etapa 3B-1; o ícone fica no histórico)", () => {
     expect(existsSync("public/icons/mover-animais.png")).toBe(true);
     expect(existsSync("public/icons/pesar.png")).toBe(true);
     expect(existsSync("public/icons/nascimento.png")).toBe(true);
@@ -39,7 +39,7 @@ describe("Ícones em imagem dos manejos (D-PROD-131)", () => {
     expect(dl).toMatch(/nome: 'Saída', Icone: IconeSaida, onClick: \(\) => abrirManejo\(setShowAbate\)/);
     expect(dl).toMatch(/titulo="Registrar Saída"/);
     expect(dl).toMatch(/nome: 'Morte', Icone: IconeMorte/);
-    expect(dl).toMatch(/nome: 'Juntar Lotes', Icone: IconeJuntarLotes/);
+    expect(dl).not.toMatch(/nome: 'Juntar Lotes'/);
     expect(dl).toMatch(/nome: 'Mudar Categoria', Icone: IconeMudarCategoria/);
     expect(dl).toMatch(/nome: 'Editar Informação', Icone: IconeEditarInformacao, onClick: abrirRenomear/);
     expect(dl).toMatch(/titulo="Editar Informação"/);

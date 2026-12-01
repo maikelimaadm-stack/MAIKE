@@ -34,7 +34,19 @@
  *                          único `rebanhoLedgerExclusao.js`, ou o motor deixou de
  *                          reverter pelo cancelamento certificado / o comando de
  *                          exclusão deixou de exigir admin + idempotência + trava
- *                          (D-PROD-110).
+ *                          (D-PROD-110);
+ *  P410-MODELO-UNICO       etapa 3B-1 (D-PROD-410): só existe o modelo pasto ×
+ *                          categoria. Falha se o backend volta a citar o modelo
+ *                          antigo (`ehPastoCategoria`, `modeloDaAtivacao`,
+ *                          `MODELO_POR_ORIGEM`, `'por_origem'`), a trava
+ *                          `REBANHO_MODELO_NOVO_ATIVACAO`, as rotas
+ *                          `/rebanho/modelo-novo/*` ou `/comandos/juncao-lotes`;
+ *                          se volta um arquivo da volta, da troca de modelo ou da
+ *                          junção; se uma partida é gravada fora de
+ *                          `inserirPartidasComOrigem` (`rebanhoLedgerOrigem.js`)
+ *                          ou ela deixa de recusar partida sem `origem_id`; ou se
+ *                          a ativação do ledger deixa de nascer com
+ *                          `modelo: MODELO_PASTO_CATEGORIA`.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -85,7 +97,6 @@ for (const rel of arquivosJs('backend/src').filter((r) => !r.startsWith(LEDGER_D
 const MAPA_DIR = 'backend/src/modules/movimentacoesMapa';
 const COMANDOS = [
   `${MAPA_DIR}/manejoRebanhoComandoService.js`,
-  `${MAPA_DIR}/manejoJuncaoComandoService.js`,
   `${MAPA_DIR}/manejoBaixaComandoService.js`,
 ];
 const CANCELAMENTO = `${MAPA_DIR}/movimentacaoMapaCancelamentoService.js`;
@@ -153,8 +164,54 @@ else {
   }
 }
 
+// D-PROD-410 — etapa 3B-1: um modelo só (pasto × categoria), toda partida com origem.
+const ORIGEM = `${LEDGER_DIR}/rebanhoLedgerOrigem.js`;
+const SERVICO_LEDGER = `${LEDGER_DIR}/rebanhoLedgerService.js`;
+for (const rel of [
+  `${LEDGER_DIR}/rebanhoLedgerVolta.js`,
+  `${LEDGER_DIR}/rebanhoLedgerModeloNovo.js`,
+  `${LEDGER_DIR}/rebanhoLedgerMigracaoCalculo.js`,
+  `${LEDGER_DIR}/rebanhoLedgerConferencia.js`,
+  `${MAPA_DIR}/manejoJuncaoComandoService.js`,
+]) {
+  if (existsSync(join(ROOT, rel))) falha('P410-MODELO-UNICO', `${rel} voltou (a volta, a troca de modelo e a junção saíram)`);
+}
+const PROIBIDOS_408 = [
+  [/\behPastoCategoria\b/, 'ehPastoCategoria'],
+  [/\bmodeloDaAtivacao\b/, 'modeloDaAtivacao'],
+  [/\bMODELO_POR_ORIGEM\b/, 'MODELO_POR_ORIGEM'],
+  [/['"`]por_origem['"`]/, "'por_origem'"],
+  [/REBANHO_MODELO_NOVO_ATIVACAO/, 'a trava REBANHO_MODELO_NOVO_ATIVACAO'],
+  [/\/rebanho\/modelo-novo/, 'rota /rebanho/modelo-novo'],
+  [/\/comandos\/juncao-lotes/, 'rota /comandos/juncao-lotes'],
+];
+for (const rel of arquivosJs('backend/src')) {
+  const src = semComentarios(ler(rel));
+  for (const [re, nome] of PROIBIDOS_408) if (re.test(src)) falha('P410-MODELO-UNICO', `${rel} cita o modelo antigo ou a troca de modelo (${nome})`);
+  if (rel !== ORIGEM && /\bpartidaRebanho\.(create|createMany|upsert)\s*\(|INSERT\s+INTO\s+"PartidaRebanho"/i.test(src)) {
+    falha('P410-MODELO-UNICO', `${rel} grava partida fora de inserirPartidasComOrigem (${ORIGEM})`);
+  }
+  if (rel !== SERVICO_LEDGER && /\brebanhoLedgerAtivacao\.(create|createMany|upsert)\s*\(/.test(src)) {
+    falha('P410-MODELO-UNICO', `${rel} cria a ativação do ledger fora de ativarEmpresaNaTransacao (${SERVICO_LEDGER})`);
+  }
+}
+if (!existsSync(join(ROOT, ORIGEM))) falha('P410-MODELO-UNICO', `arquivo ausente: ${ORIGEM}`);
+else {
+  const src = semComentarios(ler(ORIGEM));
+  if ([...src.matchAll(/\bpartidaRebanho\.createMany\s*\(/g)].length !== 1 || !/if \(!p\.origem_id\) throw/.test(src) || !/origem_id: p\.origem_id/.test(src)) {
+    falha('P410-MODELO-UNICO', `${ORIGEM} deixou de ser a única escrita de partida ou de recusar partida sem origem_id`);
+  }
+}
+if (existsSync(join(ROOT, SERVICO_LEDGER))) {
+  const src = semComentarios(ler(SERVICO_LEDGER));
+  const cria = src.search(/rebanhoLedgerAtivacao\.create\(/);
+  if (cria < 0 || !/modelo: MODELO_PASTO_CATEGORIA/.test(src.slice(cria, cria + 600))) {
+    falha('P410-MODELO-UNICO', `${SERVICO_LEDGER} não cria a ativação do ledger com modelo: MODELO_PASTO_CATEGORIA`);
+  }
+}
+
 if (falhas.length) {
-  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107).`);
+  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-410).`);
   process.exit(1);
 }
-console.log(`gate:rebanho-ssot — PASSOU (${ledger.length} arquivo(s) do ledger; ${COMANDOS.length} comandos do mapa só pelo ledger; ${mapa.length} arquivo(s) do mapa sem escrita em Lote)`);
+console.log(`gate:rebanho-ssot — PASSOU (${ledger.length} arquivo(s) do ledger; ${COMANDOS.length} comandos do mapa só pelo ledger; ${mapa.length} arquivo(s) do mapa sem escrita em Lote; um modelo só, toda partida com origem)`);
