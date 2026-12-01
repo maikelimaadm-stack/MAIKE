@@ -11827,4 +11827,20 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Onde:** `src/domain/mapa/pedidoDoEditor.js` (novo), `src/domain/mapa/cadastroPontosEmLote.js`, `src/Layout.jsx`, `src/pages/MapaGeral.jsx`, `src/pages/MapaCadastro.jsx`, `src/components/mapa/EditorNoMapa.jsx` (`soLote` virou `pedido`).
 - **Testes:** `tests/smoke/cadastroNoEditorD408.test.jsx` (N1 regra pura, N2 Cadastro, N3 editor com o pedido), `tests/smoke/cadastroNoEditorMapaGeralD408.test.jsx` (G1 a G5, com o MapaGeral real), `tests/smoke/permissoesPontaAPonta.test.jsx` (PERM-D408) e o ADM-03 de `menuAdministradorFazenda.test.js` (a regra nova do `podeVerEstaTela`). Ajustados de propósito: os que esperavam o `MapaDesenho` no `?novo=` e no "Editar no mapa" (`cadastroMapaCelularD333`, `cadastroMapaFecharD340`, `mapaCadastroNoDedoD361` MC-02/03, `cadastroMapaMotor`) agora conferem o endereço do editor do Mapa Geral; `pontosEmLoteD405` passou de `soLote` a `pedido` e lê o endereço do lote do módulo novo.
 
-<!-- Próxima decisão: D-PROD-409 -->
+## D-PROD-409 — Pontos em lote: o "Para todos" mostra os dados do tipo (cocho, depósito, bebedouro)
+
+**Data:** 2026-12-01 · **Origem:** o proprietário: "em pontos em lote quando escolho exemplo cocho não aparece as outras informações necessárias a preencher" · **Migration:** nenhuma · **APK:** não precisa (o painel é do site; o app recebe na próxima atualização do site) · **Relatório:** [`MAIKE-PONTOS-EM-LOTE-DADOS-D409-REPORT.md`](./MAIKE-PONTOS-EM-LOTE-DADOS-D409-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-409. O marcador passa a D-PROD-410. Conferir de novo antes do merge (regra A5).
+
+- **Antes:** no painel do lote (D-PROD-405), o "Para todos" pedia só tipo, nome e sigla. Escolhido "Cocho", nada mais aparecia; os campos obrigatórios do cocho (depósito, limite, metragem, cobertura) só existiam abrindo ponto a ponto, e o Salvar recusava o lote com "Selecione o depósito vinculado ao cocho." sem a pessoa ver onde preencher.
+- **Decisão:** escolhido o tipo no "Para todos", aparecem logo abaixo os **dados do tipo que valem para todos os pontos**, com os mesmos rótulos e opções do formulário de um ponto:
+  - **Cocho:** depósito de onde sai o produto (padrão "o mais perto de cada ponto", o depósito a até 20 m da D-PROD-405), produto padrão, limite (kg), metragem (m) e cobertura;
+  - **Depósito:** limite (kg) e estoque mínimo (kg);
+  - **Bebedouro:** tipo, capacidade de água (litros), origem da água e as rotinas de limpeza e inspeção (padrões 30 e 7 dias);
+  - outros tipos: nada a mais.
+- "Aplicar a todos" leva o tipo, os nomes em sequência e esses dados a cada ponto (`aplicarTipoATodos` com `dados`). Só entram os campos do tipo escolhido (`dadosComunsDoTipo`), e um campo deixado vazio **não apaga** o que o ponto já tinha. **Setor e pastos continuam os do lugar** de cada ponto (o pasto em que ele foi marcado): dependem do lugar, não valem para todos. Cada ponto continua podendo ser aberto e ajustado no formulário de sempre.
+- **Onde:** `src/domain/mapa/cadastroPontosEmLote.js` (`dadosComunsDoTipo`, `aplicarTipoATodos`), `src/components/mapa/PainelPontosEmLote.jsx`, `src/components/mapa/useLoteDePontos.js` (os depósitos da fazenda), `src/components/mapa/FormularioPonto.jsx` (`ProdutoSuplementacaoSelect` exportado, o mesmo seletor de produto), `src/styles/editor-no-mapa.css`.
+- **Testes:** `tests/smoke/pontosEmLoteDadosD409.test.jsx` (LD1 regra pura, LD2 painel); `pontosEmLoteD405` ganhou o seletor de produto no formulário falso.
+
+<!-- Próxima decisão: D-PROD-410 -->

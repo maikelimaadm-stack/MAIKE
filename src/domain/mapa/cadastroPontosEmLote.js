@@ -254,16 +254,33 @@ export function proximoNumero(base, nomesExistentes) {
 }
 
 /**
+ * Os dados do tipo que valem para todos os pontos do lote (o "Para todos" do painel): os que não dependem do lugar.
+ * O setor e os pastos vêm do pasto em que cada ponto caiu; o depósito do cocho, do depósito a até 20 m (e, se
+ * escolhido no "Para todos", o mesmo para todos).
+ * @param {unknown} tipo
+ * @returns {string[]}
+ */
+export function dadosComunsDoTipo(tipo) {
+  const { ehCocho, ehDeposito, ehBebedouro } = tipoDe(tipo);
+  if (ehCocho) return ["deposito_origem_id", "produto_padrao", "capacidade_cocho_kg", "metragem_cocho_m", "cobertura_cocho"];
+  if (ehDeposito) return ["capacidade_cocho_kg", "estoque_minimo_kg"];
+  if (ehBebedouro) return ["tipo_bebedouro", "capacidade_agua_litros", "origem_agua", "dias_limpeza_personalizado", "dias_inspecao_personalizado"];
+  return [];
+}
+
+/**
  * Um tipo para todos os pontos do lote e, com `nomeBase`, nomes em sequência ("BEBEDOURO 1", "BEBEDOURO 2"…), a partir
  * do próximo número livre entre os pontos que já existem. Com `siglaBase`, a sigla segue o mesmo número (até 10
- * letras). Sem tipo, o tipo de cada um fica; sem nome base, os nomes ficam.
+ * letras). Sem tipo, o tipo de cada um fica; sem nome base, os nomes ficam. Com `dados`, os dados do tipo preenchidos
+ * (os de `dadosComunsDoTipo`) vão para todos os pontos desse tipo; os vazios não apagam o que cada ponto já tem.
  * @param {any[]} itens
- * @param {{ tipo?: string, configuracao_icone_id?: string, nomeBase?: string, siglaBase?: string, nomesExistentes?: string[] }} o
+ * @param {{ tipo?: string, configuracao_icone_id?: string, nomeBase?: string, siglaBase?: string, nomesExistentes?: string[], dados?: Record<string, unknown> }} o
  */
-export function aplicarTipoATodos(itens, { tipo = "", configuracao_icone_id = "", nomeBase = "", siglaBase = "", nomesExistentes = [] }) {
+export function aplicarTipoATodos(itens, { tipo = "", configuracao_icone_id = "", nomeBase = "", siglaBase = "", nomesExistentes = [], dados = {} }) {
   const base = maiusculas(nomeBase).trim();
   const sigla = maiusculas(siglaBase).trim();
   const inicio = proximoNumero(base, nomesExistentes);
+  const comuns = tipo ? dadosComunsDoTipo(tipo).filter((k) => !vazio(dados?.[k])) : [];
   return (itens || []).map((item, i) => {
     const n = inicio + i;
     const novo = { ...item };
@@ -271,6 +288,7 @@ export function aplicarTipoATodos(itens, { tipo = "", configuracao_icone_id = ""
       novo.tipo = tipo;
       novo.configuracao_icone_id = configuracao_icone_id || "";
       novo.tipo_categoria = categoriaSuplementacaoDoTipo(tipo);
+      for (const k of comuns) novo[k] = String(dados[k]);
     }
     if (base) novo.nome = `${base} ${n}`;
     if (sigla) novo.sigla = `${sigla.slice(0, Math.max(1, SIGLA_MAXIMO - String(n).length))}${n}`;
