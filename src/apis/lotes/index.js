@@ -22,6 +22,7 @@ export {
   listarPosicoesRebanhoServidor,
   registrarTransferenciaLedgerServidor,
   editarInformacaoPosicaoServidor,
+  registrarIdentificadorRebanhoServidor,
   createMovimentacao,
   deleteMovimentacao,
   listMovimentacoesPecuarias,

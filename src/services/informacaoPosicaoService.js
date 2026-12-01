@@ -11,9 +11,18 @@
  * mesmos valores; sem mudança, o servidor não grava nem audita).
  */
 import { editarInformacaoPosicaoNoServidor } from '@/services/loteManejoService';
+import { ehGrupoPastoCategoria } from '@/domain/lotes/manejoRebanho';
 
 /** Campos que a tela pode mudar; o servidor recusa qualquer outro. */
 export const CAMPOS_INFORMACAO_POSICAO = Object.freeze(['nome', 'identificador_nome', 'identificador_sigla', 'identificador_cor']);
+
+/**
+ * Campos que a tela mostra para ESTA posição. No grupo do modelo novo (pasto +
+ * categoria) o identificador faz parte de quem o grupo é: muda só pelo manejo
+ * "Identificador" (o servidor recusa por aqui), então só o nome fica.
+ */
+export const camposEditaveisDaPosicao = (posicao) =>
+  ehGrupoPastoCategoria(posicao) ? Object.freeze(['nome']) : CAMPOS_INFORMACAO_POSICAO;
 
 const LIMITES = Object.freeze({ nome: 255, identificador_nome: 255, identificador_sigla: 32, identificador_cor: 32 });
 
@@ -46,7 +55,7 @@ export const corpoInformacaoPosicao = ({ posicao, valores, empresaId }) => {
   if (!nome) return { corpo: null, erro: 'Informe o nome do grupo.' };
   /** @type {Record<string, string|null>} */
   const mudancas = {};
-  for (const campo of CAMPOS_INFORMACAO_POSICAO) {
+  for (const campo of camposEditaveisDaPosicao(posicao)) {
     // Campo que o usuário não mexeu não vai (nem normalizado): um identificador
     // antigo em minúsculas não é regravado, e um valor longo já gravado não
     // bloqueia a edição de outro campo.
@@ -69,6 +78,7 @@ export const MENSAGENS_INFORMACAO_POSICAO = Object.freeze({
   REBANHO_LEDGER_INATIVO: 'Esta fazenda ainda não usa o controle por posições. Edite o lote no Cadastro de Lotes. Nada foi gravado.',
   REQUEST_VALIDATION_FAILED: 'Dados inválidos (confira o nome e os textos). Nada foi gravado.',
   TENANT_CONTEXT_REQUIRED: 'Sua sessão expirou. Entre de novo. Nada foi gravado.',
+  REBANHO_IDENTIFICADOR_POR_COMANDO: 'Neste grupo o identificador muda pelo manejo "Identificador". Nada foi gravado.',
 });
 
 /** Mensagem precisa para a tela — nunca sucesso falso. */

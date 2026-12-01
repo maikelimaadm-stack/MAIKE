@@ -34,6 +34,7 @@ import {
   registrarBaixaRebanhoServidor,
   registrarTransferenciaLedgerServidor,
   editarInformacaoPosicaoServidor,
+  registrarIdentificadorRebanhoServidor,
   filterSuplementacaoLotes,
   createSuplementacaoEvento,
   listSuplementacaoEventos,
@@ -173,6 +174,7 @@ export const registrarJuncaoLotes = (corpo) => registrarJuncaoLotesServidor(corp
 export const registrarBaixaRebanho = (corpo) => registrarBaixaRebanhoServidor(corpo);
 export const registrarTransferenciaLedger = (corpo) => registrarTransferenciaLedgerServidor(corpo);
 export const editarInformacaoPosicaoNoServidor = (posicaoId, corpo) => editarInformacaoPosicaoServidor(posicaoId, corpo);
+export const registrarIdentificadorRebanho = (corpo) => registrarIdentificadorRebanhoServidor(corpo);
 export const criarEventoSuplementacao = (dados) => createSuplementacaoEvento(dados);
 export const registrarSuplementacaoEmLote = (registros) => bulkCreateSuplementacaoLote(registros);
 

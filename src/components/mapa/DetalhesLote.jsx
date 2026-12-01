@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import HistoricoSuplementacaoLote from "../suplementacao/HistoricoSuplementacaoLote";
 import RenomearLoteForm from "../lotes/RenomearLoteForm";
 import EditarInformacaoPosicaoForm from "../lotes/EditarInformacaoPosicaoForm";
+import IdentificadorGrupoForm from "../lotes/IdentificadorGrupoForm";
 import { LancLoteDialogo, LancLoteForm, LancLoteAviso, LancLoteRodape, LL_CTL } from "../lotes/LancamentoLoteUi";
 import LancField from "@/components/cadastro/base1/LancField";
 import PainelPasto from "./detalhes-lote/PainelPasto";
@@ -33,8 +34,8 @@ import { escopoValido } from "@/components/mapa/detalhes-lote/preferencias";
 // tirá-lo mudaria a ordem da cascata daquele painel.
 import "@/styles/mk-detalhes-lote.css";
 import { IconeEditarInformacao, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao, IconeJuntarLotes, IconeMorte, IconeMoverAnimais, IconeMudarCategoria, IconeNascimento, IconePesar, IconeSaida } from "@/components/mapa/IconesManejo";
-import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoJuncao, corpoBaixa, previaJuncao, corpoTransferenciaLedger, ehPosicaoDoLedger } from "@/domain/lotes/manejoRebanho";
-import { enviarManejoRebanho, enviarJuncaoLotes, enviarBaixaRebanho, enviarTransferenciaLedger, mensagemDaTransferenciaLedger, mensagemDoErro, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
+import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoJuncao, corpoBaixa, previaJuncao, corpoTransferenciaLedger, ehPosicaoDoLedger, ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
+import { enviarManejoRebanho, enviarJuncaoLotes, enviarBaixaRebanho, enviarTransferenciaLedger, enviarIdentificador, mensagemDaTransferenciaLedger, mensagemDoErro, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { escopoDoUsuario } from "../lotes/ExcluirMovimentacao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 
@@ -103,6 +104,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const [showHistorico, setShowHistorico] = useState(false);
   const [showHistoricoSupl, setShowHistoricoSupl] = useState(false);
   const [showRenomear, setShowRenomear] = useState(false);
+  const [showIdentificador, setShowIdentificador] = useState(false);
   const [novoNomeLote, setNovoNomeLote] = useState('');
   const [loteParaRenomear, setLoteParaRenomear] = useState(null);
   /** Chave da transferência do ledger: nasce na 1ª confirmação e morre quando o diálogo Mover fecha. */
@@ -555,6 +557,30 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const areaDoManejo = () => lotes[0]?.area_atual_id;
 
   /**
+   * Etapa 4: manejo "Identificador" de um grupo do modelo novo (pasto +
+   * categoria) — UM comando do servidor; online-only, pendência idempotente.
+   * Grupo reorganizado no servidor (REBANHO_POSICAO_MIGRADA): relê as posições.
+   */
+  const gruposPastoCategoria = (lotes || []).filter(ehGrupoPastoCategoria);
+  const enviarIdentificadorDoGrupo = async (corpo) => {
+    if (!modoLedger) return recusarManejoSemLedger();
+    try {
+      const resposta = /** @type {any} */ (await enviarIdentificador(corpo, { escopo: escopoDoUsuario(user) }));
+      toast.success(resposta?.replay ? 'Identificador: o servidor já tinha este registro (nada duplicado)' : 'Identificador registrado');
+      setShowIdentificador(false);
+      onClose();
+      void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
+    } catch (erro) {
+      toast.error(mensagemDaTransferenciaLedger(erro));
+      if (codigoDoErro(erro) === 'REBANHO_POSICAO_MIGRADA') {
+        setShowIdentificador(false);
+        onClose();
+        void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
+      }
+    }
+  };
+
+  /**
    * R2C-P1 (D-PROD-104): Junção de Lotes por UM comando do servidor — soma,
    * zera as origens e grava o movimento 'Junção de Lotes' numa transação.
    * Nada de PATCH em sequência nem POST genérico; offline fica indisponível.
@@ -633,7 +659,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           porCategoria[cat].push(l);
         });
         const categoriasJuntaveis = Object.entries(porCategoria).filter(([, ls]) => ls.length > 1);
-        const temPermissaoJuncao = permissions.juntar_lotes !== false;
+        // Etapa 4: no modelo novo (pasto + categoria) grupo igual já é um só; sem Junção.
+        const temPermissaoJuncao = permissions.juntar_lotes !== false && !lotes.some(ehGrupoPastoCategoria);
         const podeJuntar = temPermissaoJuncao && modoLedger && lotes.length > 1 && categoriasJuntaveis.length > 0;
         const motivoJuncao = !modoLedger ? 'Junção disponível no controle por posições.' : 'É preciso haver pelo menos dois lotes da mesma categoria.';
         const abrirJuncao = () => {
@@ -667,6 +694,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           permissions.registrar_morte !== false && { nome: 'Morte', Icone: IconeMorte, onClick: () => abrirManejo(setShowMorte) },
           permissions.pesar_lotes !== false && { nome: 'Pesar', Icone: IconePesar, onClick: () => abrirManejo(setShowPesagem) },
           permissions.renomear_lotes !== false && { nome: 'Editar Informação', Icone: IconeEditarInformacao, onClick: abrirRenomear },
+          // Etapa 4: só nos grupos do modelo novo (no antigo o identificador segue em Editar Informação).
+          permissions.renomear_lotes !== false && gruposPastoCategoria.length > 0 && { nome: 'Identificador', Icone: IconeEditarInformacao, onClick: () => abrirManejo(setShowIdentificador), frase: 'Marcar ou tirar a marca' },
         ].filter(Boolean);
         const historicos = [
           permissions.visualizar_historico_movimentacoes_lote !== false && { nome: 'Movimentação', rotulo: 'Histórico de Movimentação', Icone: IconeHistoricoMovimentacao, onClick: () => setShowHistorico(true) },
@@ -847,6 +876,16 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
               <HistoricoSuplementacaoLote loteId={lote.id} loteNome={lote.nome} />
             </div>
           )}
+      </LancLoteDialogo>
+
+      <LancLoteDialogo open={showIdentificador} onOpenChange={setShowIdentificador} titulo="Identificador" lotes={gruposPastoCategoria.length ? gruposPastoCategoria : lotes}>
+          {showIdentificador &&
+            <IdentificadorGrupoForm
+              grupos={gruposPastoCategoria}
+              empresaSelecionadaId={empresaSelecionadaId}
+              onSubmit={enviarIdentificadorDoGrupo}
+              onCancel={() => setShowIdentificador(false)} />
+            }
       </LancLoteDialogo>
 
       {/* Dialog Editar Informação (renomear o lote; no ledger, a posição) */}

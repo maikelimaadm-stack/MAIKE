@@ -104,6 +104,10 @@ export const listarPosicoesRebanhoNativo = (empresaId) =>
 export const editarInformacaoPosicaoNativo = (posicaoId, corpo) =>
   nativeRequest(`/rebanho/posicoes/${encodeURIComponent(posicaoId)}/informacoes`, { method: 'PATCH', body: corpo, autenticado: true }, ctx('editarInformacaoPosicao'));
 
+/** Etapa 4: comando do identificador de um grupo do modelo novo (pôr, trocar ou tirar). Só online. */
+export const executarIdentificadorRebanhoNativo = (corpo) =>
+  nativeRequest('/rebanho/comandos/identificador', { method: 'POST', body: corpo, autenticado: true }, ctx('executarIdentificadorRebanho'));
+
 export const executarTransferenciaLedgerNativo = (corpo) =>
   nativeRequest('/rebanho/comandos/transferencia', { method: 'POST', body: corpo, autenticado: true }, ctx('executarTransferenciaLedger'));
 

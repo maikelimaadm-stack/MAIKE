@@ -83,6 +83,7 @@ const NOMES_DE_BLOQUEADOR = Object.freeze({
   LancamentoTarefa: "Tarefa",
   TRANSFERENCIA: "Movimentação",
   JUNCAO: "Junção",
+  IDENTIFICADOR: "Identificador",
   PESAGEM: "Pesagem",
   NASCIMENTO: "Nascimento",
   MORTE: "Morte",

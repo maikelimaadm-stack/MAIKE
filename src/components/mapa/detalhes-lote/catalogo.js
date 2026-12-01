@@ -19,7 +19,7 @@
  *   sexo dele, mesmo quando o pasto mistura sexos.
  */
 import { CORES_UA_HA } from '@/components/mapa/MapaFiltrosAvancados';
-import { PESAGEM } from '@/domain/lotes/manejoRebanho';
+import { PESAGEM, ehGrupoPastoCategoria } from '@/domain/lotes/manejoRebanho';
 import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import { calcularSituacaoPasto } from '@/domain/mapa/mapaGeralDerivados';
 import { figuraDaPosicao, figuraDoGrupo, mapaDeCategorias } from '@/assets/icones/lotes';
@@ -33,6 +33,8 @@ export const DIAS_PESAGEM_ATRASADA = 60;
 export const INTERVALO_MINIMO = 28;
 /** Próxima pesagem = última + 60 dias. */
 export const PROXIMA_PESAGEM_DIAS = 60;
+/** Grupo do modelo novo com o mesmo identificador há mais que isto (dias) → aviso discreto. */
+export const DIAS_AVISO_IDENTIFICADOR = 30;
 
 /** Seções dos campos do lote (grupos da tabela e do "Configurar tabela"). */
 export const SECOES_LOTE = ['Alertas', 'Lotação', 'Pesagem', 'Identificação'];
@@ -88,6 +90,14 @@ const DIA_MS = 86400000;
  */
 
 /**
+ * Só no grupo do modelo novo (pasto + categoria; `modeloNovo`). diasIdentificador =
+ * dias desde `identificador_desde`; avisoIdentificador = "Identificador há N dias"
+ * quando N > DIAS_AVISO_IDENTIFICADOR; origens = "De onde vieram" ("rótulo · N cab"),
+ * só leitura (a origem é rastreio automático, ninguém escolhe).
+ * @typedef {{ modeloNovo: boolean, diasIdentificador: number|null, avisoIdentificador: string|null, origens: string[] }} GrupoVm
+ */
+
+/**
  * subicone = figura do animal da posição ('femea-13-24'), pela Categoria de Manejo dela
  * (reserva: sexo e categoria oficial gravados); null = sem sexo ou sem faixa conhecidos
  * (a tela mostra o quadrado tracejado). Nunca misto.
@@ -102,6 +112,7 @@ const DIA_MS = 86400000;
  *   pesagem: PesagemVm,
  *   projecao: any,
  *   ident: IdentVm,
+ *   grupo: GrupoVm,
  *   alertas: Alerta[], alertasVisiveis: Alerta[],
  *   gravidade: number, situacao: Situacao,
  *   valores: Record<string, Celula>,
@@ -817,6 +828,30 @@ export function camposDoCartaoDaArea(area, { setor, status }) {
 }
 
 /**
+ * Dados do grupo do modelo novo (ver GrupoVm). Item do modelo antigo → tudo vazio.
+ * @param {any} raw
+ * @param {Date} hoje meia-noite local
+ * @returns {GrupoVm}
+ */
+export function grupoDoItem(raw, hoje) {
+  if (!ehGrupoPastoCategoria(raw)) return { modeloNovo: false, diasIdentificador: null, avisoIdentificador: null, origens: [] };
+  const desde = dataLocal(raw?.identificador_desde);
+  const dias = desde ? Math.max(0, diasEntre(desde, hoje)) : null;
+  const origens = (Array.isArray(raw?.origens) ? raw.origens : [])
+    .filter((o) => o && typeof o === 'object' && Number(o.cabecas) > 0)
+    .map((o) => {
+      const rotulo = typeof o.rotulo === 'string' && o.rotulo.trim() ? o.rotulo.trim() : VAZIO;
+      return `${rotulo} · ${fmtInt(Number(o.cabecas))} cab`;
+    });
+  return {
+    modeloNovo: true,
+    diasIdentificador: dias,
+    avisoIdentificador: dias !== null && dias > DIAS_AVISO_IDENTIFICADOR ? `Identificador há ${dias} dias` : null,
+    origens,
+  };
+}
+
+/**
  * Modelo de um lote/posição.
  * @param {any} raw
  * @param {{ hoje: Date, ha: number|null, totalCab: number, uaTotal: number, movimentacoes: any[], categoriasPorId: Map<string, any> }} ctx
@@ -868,6 +903,7 @@ const montarLote = (raw, ctx) => {
       entrada: entrada ? isoLocal(entrada) : null,
       catManejo: texto(raw?.categoria_manejo_nome),
     },
+    grupo: grupoDoItem(raw, ctx.hoje),
     alertas,
     alertasVisiveis,
     gravidade,

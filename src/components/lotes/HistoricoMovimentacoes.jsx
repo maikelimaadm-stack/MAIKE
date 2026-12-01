@@ -55,6 +55,7 @@ const CORES_TIPO = {
   "Pesagem": "bg-slate-100 text-slate-800 border-slate-300",
   "Renomear Lote": "bg-slate-100 text-slate-800 border-slate-300",
   "Junção de Lotes": "bg-slate-100 text-slate-800 border-slate-300",
+  "Identificador": "bg-slate-100 text-slate-800 border-slate-300",
   "Nutrição": "bg-slate-100 text-slate-800 border-slate-300",
   "Medicamento": "bg-slate-100 text-slate-800 border-slate-300",
   "Sanidade": "bg-slate-100 text-slate-800 border-slate-300",

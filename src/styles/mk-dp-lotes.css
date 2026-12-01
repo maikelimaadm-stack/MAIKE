@@ -509,3 +509,14 @@
 .mk-dp .mk-dp-tabela--compacta .mk-dp-tabela__mini {
   width: 32px;
 }
+
+/* Etapa 4 (grupo pasto + categoria): "Identificador há N dias" — texto pequeno, sem caixa. */
+.mk-dp .mk-dp-aviso-ident,
+.mk-dp .mk-dp-tabela__nome-txt small.mk-dp-aviso-ident {
+  display: block;
+  color: #b45309;
+  font-size: 12px;
+}
+.mk-dp .mk-dp-l13__aviso-ident {
+  margin: 6px 0 0;
+}

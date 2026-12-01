@@ -18,4 +18,5 @@ export {
   listarPosicoesRebanho,
   executarTransferenciaLedger,
   editarInformacaoPosicao,
+  executarIdentificadorRebanho,
 } from './movimentacoesMapaApi.js';
