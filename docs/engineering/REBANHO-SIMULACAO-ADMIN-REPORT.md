@@ -1,4 +1,4 @@
-# ETAPA 4.1 — Botão de simulação do modelo novo para o administrador · branch claude/rebanho-simulacao-admin · PR #PR_NUM
+# ETAPA 4.1 — Botão de simulação do modelo novo para o administrador · branch claude/rebanho-simulacao-admin · PR #492
 
 Decisão: **D-PROD-404**. Base: [`REBANHO-ETAPA3A-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3A-RUNBOOK-RELEASE.md) (parte 2, passo 1).
 
