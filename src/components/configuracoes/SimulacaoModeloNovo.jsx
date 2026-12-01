@@ -5,6 +5,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { listarAreasDaEmpresa } from "@/services/mapaService";
 import { listarCategoriasManejoDaEmpresa } from "@/services/categoriaManejoService";
 import { listEmpresas } from "@/services/empresaService";
+import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { ativarModeloNovo, mensagemDaAtivacao, resumirSimulacao, simularModeloNovo, situacaoDoModeloNovo } from "@/services/modeloNovoRebanhoService";
 
 /**
@@ -103,6 +104,13 @@ export default function SimulacaoModeloNovo() {
     setErro("");
     try {
       await ativarModeloNovo(empresaId, resultado.assinatura);
+      // O mapa guarda as posições no aparelho por até 60 s: depois da ativação, busca os grupos novos já.
+      try {
+        await refreshMapaCacheEntry("lotes", pedida, { force: true });
+      } catch {
+        /* sem rede: o mapa busca na próxima abertura */
+      }
+      queryClient.invalidateQueries({ queryKey: ["mapa-cache"] });
       if (empresaAtual.current !== pedida) return;
       setAtivada(true);
       setResultado(null);

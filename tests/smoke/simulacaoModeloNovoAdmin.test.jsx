@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   situacaoModeloNovoRebanhoServidor: vi.fn(async () => ({ modelo: null })),
   ativarModeloNovoRebanhoServidor: vi.fn(),
 }));
+const cacheMapa = vi.hoisted(() => ({ refreshMapaCacheEntry: vi.fn(async () => []) }));
+vi.mock("@/services/mapaCacheService", () => cacheMapa);
 vi.mock("@/services/empresaService", () => ({
   listEmpresas: async () => [{ id: "emp-1", nome: "FAZENDA KAIMAN I" }, { id: "emp-2", nome: "Outra" }],
 }));
@@ -203,6 +205,8 @@ describe("Ativação (D-PROD-406)", () => {
     const corpo = api.ativarModeloNovoRebanhoServidor.mock.calls[0][0];
     expect([corpo.empresa_id, corpo.assinatura_simulacao]).toEqual(["emp-1", "abc123"]);
     expect(corpo.operation_id).toMatch(/^ativacao-modelo-novo-/);
+    // o mapa busca os grupos novos na hora, sem esperar o intervalo do cache do aparelho
+    expect(cacheMapa.refreshMapaCacheEntry).toHaveBeenCalledWith("lotes", "emp-1", { force: true });
   });
 
   it("rebanho mudou depois da simulação: avisa para simular de novo e limpa o resultado", async () => {
