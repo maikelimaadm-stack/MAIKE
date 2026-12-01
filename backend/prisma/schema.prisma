@@ -2544,6 +2544,8 @@ model RebanhoPosicaoMigrada {
   origem_antiga     String   @db.VarChar(512)
   origem_id         String?  @db.VarChar(64)
   migrado_em        DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   cliente        Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   migracao       RebanhoMigracaoModelo @relation(fields: [cliente_id, empresa_id, migracao_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoPosicaoMigrada_migracao_fkey")
@@ -2572,6 +2574,7 @@ model RebanhoMigracaoItem {
   delta_original       Int?
   ativa_original       Boolean?
   createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   cliente  Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   migracao RebanhoMigracaoModelo @relation(fields: [cliente_id, empresa_id, migracao_id], references: [cliente_id, empresa_id, id], onDelete: Restrict, map: "RebanhoMigracaoItem_migracao_fkey")

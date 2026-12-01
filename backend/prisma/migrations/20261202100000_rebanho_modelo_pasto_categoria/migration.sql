@@ -78,6 +78,8 @@ CREATE TABLE "RebanhoPosicaoMigrada" (
     "origem_antiga" VARCHAR(512) NOT NULL,
     "origem_id" VARCHAR(64),
     "migrado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "RebanhoPosicaoMigrada_pkey" PRIMARY KEY ("id")
 );
@@ -95,6 +97,7 @@ CREATE TABLE "RebanhoMigracaoItem" (
     "delta_original" INTEGER,
     "ativa_original" BOOLEAN,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "RebanhoMigracaoItem_pkey" PRIMARY KEY ("id")
 );
