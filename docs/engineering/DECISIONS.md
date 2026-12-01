@@ -11592,7 +11592,6 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Não muda:** a tabela, os filtros, a impressão e os dados (um cartão por produto e depósito).
 - **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão, ordem, títulos, subtotal, total, lista incompleta); `backend/tests/estoqueRelatorioAtual.test.mjs` (categoria e subcategoria no Saldo).
 
-
 ## D-PROD-396 — Rebanho por pasto × categoria, etapa 2 de 5: ENTRADA DE ANIMAIS sem nome de lote, várias categorias e compra completa
 
 **Data:** 2026-11-30 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA" (etapa 2) · **Migration:** `20261201100000_entrada_animais_linhas` (EXPAND: tabela nova `CADANIMAISLINHA` + 8 colunas anuláveis no `Lote`) · **Relatório:** [`REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md`](./REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md)
@@ -11612,6 +11611,16 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Quarentena:** atalho que preenche o identificador QUARENTENA / Q.
 - **Tela:** "Entrada de animais" no menu e na tela (rota igual). Na Vista Resumo do pasto, as posições do mesmo grupo de entradas diferentes aparecem somadas. O mapa e o editor do mapa não mudaram.
 - **Sem internet:** fica para depois da etapa 5, como o proprietário decidiu (D-PROD-389).
+
+## D-PROD-397 — Estoque: cartão do Saldo não abre com dois toques
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "remova a opção de dar dois cliques e ver os detalhes" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-395; antes do merge, a `main` levou a D-PROD-396 (rebanho por pasto × categoria, etapa 2) e passou a indicar `Próxima decisão: D-PROD-397`, que é esta. O marcador passa a D-PROD-398.
+
+- **Decisão:** no modo cartões da aba Saldo, tocar duas vezes num cartão (ou Enter) não abre mais os Movimentos. O cartão só mostra o saldo; um toque continua selecionando.
+  - **Não muda:** a tabela, onde os dois cliques na linha e o ⚡ ("Ver movimentos", "Ver lotes e validade") continuam.
+- **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão não abre; tabela abre).
 
 ## D-PROD-398 — Tarefas no app: botões de ação, comentários com áudio, lista por situação e vários responsáveis (FATIA 3 de 6)
 
