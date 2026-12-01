@@ -6,6 +6,7 @@ import '@/lib/installToastsDoSistema'
 import '@/lib/installDeleteDialogInterceptor'
 import { iniciarAtualizacaoAutomatica } from '@/lib/app/atualizacaoAutomatica'
 import { pedirArmazenamentoPersistente } from '@/lib/offline/armazenamentoPersistente'
+import { isAppNativo } from '@/config/runtimeConfig'
 import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura'
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto'
 
@@ -23,6 +24,12 @@ iniciarAtualizacaoAutomatica()
 marcarTempoDeAbertura('inicio')
 void armazenamentoPronto().then(() => marcarTempoDeAbertura('banco'))
 
+// No app, a letra dos nomes dos pastos e o código do mapa começam a carregar já, enquanto a sessão é conferida:
+// quando a tela do mapa abre, não espera por eles.
+if (isAppNativo()) {
+  void import('@/lib/maplibre/nomesNoMapa.js').then((m) => m.esperarFonteDosNomes()).catch(() => {})
+  void import('@/components/mapa/MapaGoogleNativo.jsx').catch(() => {})
+}
 // D-PROD-343: o que foi feito sem internet não é apagado pelo sistema quando o celular fica sem espaço.
 void pedirArmazenamentoPersistente()
 

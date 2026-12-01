@@ -274,6 +274,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
   useEffect(() => {
     const el = elRef.current;
     if (!el) return undefined;
+    marcarTempoDeAbertura('mapa-cria');
     let cancelado = false;
     const nativo = ehMapaGoogleNativo();
     /** @type {any} */
@@ -641,6 +642,7 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
         poligonosRef.current = poligonos;
         if (entram.length) {
           const ids = await mapa.addPolygons(/** @type {any} */ (entram.map((e) => e.poligono)));
+          marcarTempoDeAbertura('desenho');
           entram.forEach((e, i) => ids[i] != null && ficam.set(e.chave, String(ids[i])));
         }
         poligonosNoMapaRef.current = ficam;
@@ -714,7 +716,6 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
         const velhos = desenhoIdsRef.current;
         const linhasIds = linhasNovas.length && typeof mapa.addPolylines === "function" ? await mapa.addPolylines(/** @type {any} */ (linhasNovas)) : [];
         const areasIds = areasNovas.length ? await mapa.addPolygons(/** @type {any} */ (areasNovas)) : [];
-        if (areasNovas.length) marcarTempoDeAbertura('desenho');
         desenhoIdsRef.current = { linhas: (linhasIds || []).map(String), areas: (areasIds || []).map(String) };
         if (velhos.linhas.length) await mapa.removePolylines(velhos.linhas);
         if (velhos.areas.length) await mapa.removePolygons(velhos.areas);

@@ -408,6 +408,12 @@ export default function useMarcadoresGoogle(mapa) {
           // app (D-PROD-384): só com o mapa parado, e só depois de MS_ESPERA_PARADO parado (um toque rápido não refaz nada)
           if (!camera.final) return;
           if (esperaParadoRef.current) clearTimeout(esperaParadoRef.current);
+          // a primeira vez (a abertura do mapa) não é um toque: os nomes saem já, sem a espera do mapa parado
+          if (!assinaturaAppRef.current) {
+            esperaParadoRef.current = null;
+            void publicarNomesApp();
+            return;
+          }
           esperaParadoRef.current = setTimeout(() => {
             esperaParadoRef.current = null;
             void publicarNomesApp();

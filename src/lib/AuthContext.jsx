@@ -21,6 +21,7 @@
  * poderia resolvê-lo.
  */
 
+import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura';
 import React, { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import {
@@ -158,6 +159,7 @@ export const AuthProvider = ({ children }) => {
 
     try {
       const veredito = await restaurarSessaoNativaAtual();
+      marcarTempoDeAbertura(veredito.offline === true ? 'sessao-sem-rede' : 'sessao');
 
       if (veredito.autenticado && veredito.contexto) {
         const login = veredito.contexto.login ?? '';
