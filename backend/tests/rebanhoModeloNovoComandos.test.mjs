@@ -159,7 +159,7 @@ describe('Modelo novo — entrada', () => {
     assert.equal(gAz.nome, `PASTO A · ${BOI} · AZ`);
     assert.equal(gAz.identificador_desde.toISOString().slice(0, 10), '2026-10-07');
     assert.deepEqual(await porOrigem(c, gAz.id), { [e4.id]: 7 });
-    assert.equal((await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e1.id } } })).quantidade_cabecas, 10, 'Lote não é escrito pelo motor');
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e1.id } } })).quantidade_cabecas, 10, 'Lote não é escrito pelo motor');
     await conferir(c);
   });
 
@@ -282,7 +282,7 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     const c = await cenario();
     const m = await entrada(c, { qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
     const r = await ok(rebanho(c, 'Nascimento', [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 3, peso_medio_kg: 30 }, { sexo: 'Fêmea', categoria_mae: VACA, quantidade: 2 }]));
-    const origens = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } });
+    const origens = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } });
     assert.equal(origens.length, 1, 'uma origem por evento');
     const o = origens[0];
     assert.equal(o.nascimento_evento_id, r.evento.id);
@@ -309,7 +309,7 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     // Cancelar o nascimento: os filhotes saem; a origem fica (sem cabeças).
     await ok(cancelar(c, r.movimentacao.id), 200);
     assert.equal(await qtd(c, bz.id), 0);
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } }), 1);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } }), 1);
     await conferir(c);
   });
 

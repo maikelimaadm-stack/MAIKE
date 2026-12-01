@@ -67,7 +67,7 @@ const criarCenario = async (opcoes = {}) => {
 const criarLote = async (cen, o) => {
   numeroLote += 1;
   const catEntrada = o.categoriaId === undefined ? cen.boi.id : o.categoriaId;
-  return prisma.lote.create({
+  return prisma.entradaAnimais.create({
     data: {
       cliente_id: cen.cliente.id,
       empresa_id: cen.empresa.id,
@@ -161,7 +161,7 @@ describe('ledger pecuário L1 — cenário do proprietário', () => {
     await assertProjecaoConsistente(cen);
     const ev = await prisma.$queryRawUnsafe(`SELECT quantidade, area_destino_id FROM "${ESQUEMA}".ledger_pecuario_evento WHERE cliente_id = $1 AND tipo = 'ENTRADA'`, cen.cliente.id);
     assert.deepEqual(ev.map((e) => [Number(e.quantidade), e.area_destino_id]), [[1000, A]]);
-    const loteDepois = await prisma.lote.findUnique({ where: { id: lote.id } });
+    const loteDepois = await prisma.entradaAnimais.findUnique({ where: { id: lote.id } });
     assert.equal(loteDepois.quantidade_entrada, 1000);
     assert.equal(loteDepois.quantidade_cabecas, 1000);
     assert.equal(loteDepois.area_atual_id, A);

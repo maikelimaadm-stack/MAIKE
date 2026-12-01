@@ -54,7 +54,7 @@ const criarLote = async (c, { nome = 'NELORE', qtd = 500, area, categoria = 'BOI
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
-const lote = (id) => prisma().lote.findUnique({ where: { id } });
+const lote = (id) => prisma().entradaAnimais.findUnique({ where: { id } });
 const DATA_MANEJO = '2026-10-30T12:00:00.000Z';
 const morte = (c, area, data = DATA_MANEJO) =>
   req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tokAdm, {

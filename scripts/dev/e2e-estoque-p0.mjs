@@ -316,13 +316,14 @@ const semear = async (rotulo) => {
         coordenadas: { coords: POLIGONO, cor: '#16a34a' },
       },
     });
-    await tx.lote.create({
+    await tx.entradaAnimais.create({
       data: {
         ...base,
         numero_lote: '1',
         nome: 'BOIS DE RECRIA P0',
         quantidade_cabecas: 40,
-        quantidade_entrada: 40,
+        // Etapa 3B-2: o que entrou mora na linha da entrada (CADANIMAISLINHA).
+        linhas: { create: [{ cliente_id: base.cliente_id, empresa_id: base.empresa_id, ordem: 0, categoria: 'Boi 13 a 24 meses', sexo: 'Macho', cabecas: 40, peso_medio_kg: '320.0000' }] },
         categoria: 'Boi 13 a 24 meses',
         sexo: 'Macho',
         peso_medio_kg: '320.0000',

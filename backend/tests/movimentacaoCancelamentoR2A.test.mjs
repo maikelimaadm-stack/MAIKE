@@ -76,7 +76,7 @@ const criarLote = async (c, { nome = 'NELORE', qtd = 500, area, extra = {} }) =>
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
-const lote = async (id) => prisma().lote.findUnique({ where: { id } });
+const lote = async (id) => prisma().entradaAnimais.findUnique({ where: { id } });
 // ─── P0 — rotas destrutivas fechadas no servidor ──────────────────────────
 
 describe('P0 — MovimentacaoMapa e MovimentacaoPecuaria', () => {

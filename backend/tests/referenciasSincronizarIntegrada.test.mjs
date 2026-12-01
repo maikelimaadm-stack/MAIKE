@@ -77,7 +77,7 @@ const setor = (c, empresa, nome) =>
 const area = (c, s, extra = {}) =>
   prisma().areaPastagem.create({ data: { cliente_id: c, empresa_id: s.empresa_id, setor_id: s.id, setor_nome: s.nome, numero_area: n(), nome: `AREA ${n()}`, tamanho_hectares: 10, ...extra } });
 const lote = (c, empresa, nome, extra = {}) =>
-  prisma().lote.create({ data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), nome, quantidade_cabecas: 10, quantidade_entrada: 10, motivo_entrada: 'Compra', ...extra } });
+  prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), nome, quantidade_cabecas: 10, quantidade_entrada: 10, motivo_entrada: 'Compra', ...extra } });
 const cocho = (c, empresa, extra = {}) =>
   prisma().pontoSuplementacao.create({ data: { cliente_id: c, empresa_id: empresa, numero_ponto: n(), nome_ponto: `COCHO ${n()}`, ...extra } });
 const grupo = (c, nome) => prisma().grupoAtividade.create({ data: { cliente_id: c, nome_grupo: nome } });
@@ -95,7 +95,7 @@ const movEstoque = (c, p, extra = {}) =>
 const ler = {
   setor: (id) => prisma().setor.findUnique({ where: { id } }),
   area: (id) => prisma().areaPastagem.findUnique({ where: { id } }),
-  lote: (id) => prisma().lote.findUnique({ where: { id } }),
+  lote: (id) => prisma().entradaAnimais.findUnique({ where: { id } }),
   cocho: (id) => prisma().pontoSuplementacao.findUnique({ where: { id } }),
   tipo: (id) => prisma().tipoTarefa.findUnique({ where: { id } }),
   tarefa: (id) => prisma().lancamentoTarefa.findUnique({ where: { id } }),

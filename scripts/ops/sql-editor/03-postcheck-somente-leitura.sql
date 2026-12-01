@@ -16,7 +16,7 @@ tenant(nome) AS (
     'AbastecimentoBemConsumoLote','AbastecimentoBem',
     -- D-PROD-392: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).
     'TarefaResponsavel','AnexoTarefa','ComentarioTarefa',
-    'HistoricoLancamentoTarefa','LancamentoTarefa','RebanhoMigracaoItem','RebanhoPosicaoMigrada','RebanhoMigracaoModelo','PesoRebanho','PartidaRebanho','EventoRebanho','PosicaoRebanho','RebanhoLedgerAtivacao',
+    'HistoricoLancamentoTarefa','LancamentoTarefa','PesoRebanho','PartidaRebanho','EventoRebanho','PosicaoRebanho','RebanhoLedgerAtivacao',
     -- D-PROD-155 (Gestão P3-01): filhas antes das mães; antes dos centros/naturezas que o rateio referencia.
     -- D-PROD-156 (Gestão P3-02): a linha do rateio por item sai antes do item, do documento, das naturezas e dos centros.
     -- D-PROD-158 (Gestão P3-03): o evento de retificação/exclusão sai antes dos documentos e do usuário que ele referencia.
@@ -56,7 +56,7 @@ tenant(nome) AS (
     'EventoSanitario','Fornecedor','LinhaGeografica','LocalEstoque',
     'ManejoTecnicoRebanho','Marca','MovimentacaoEstoque','MovimentacaoMapa','MovimentacaoPecuaria',
     'OperacaoIdempotente','Permissao','PontoReferencia','PontoSuplementacao','ProdutoUnidadeConversao','Produto','RegistroAnexo',
-    'SuplementacaoEvento','SuplementacaoLote','UnidadeMedida','Usuario','CADANIMAISLINHA','Lote',
+    'SuplementacaoEvento','SuplementacaoLote','UnidadeMedida','Usuario','CADANIMAISLINHA','CADANIMAIS',
     'TipoTarefa','AreaPastagem','CADCULTURAS','GrupoAtividade','Setor','Empresa'
   ]::text[])
 ),
@@ -96,9 +96,9 @@ linhas(ordem, item, valor, esperado, status) AS (
          CASE WHEN (SELECT count(*) FILTER (WHERE acao NOT IN ('ops_inicializacao', 'papel_tenant')) = 0 AND count(*) >= 2 FROM "AuditLog") THEN 'OK' ELSE 'PARAR' END
   UNION ALL
   SELECT 6, 'Lote / MovimentacaoMapa / AreaPastagem',
-         (SELECT (SELECT n FROM contagem WHERE nome = 'Lote') || ' / ' || (SELECT n FROM contagem WHERE nome = 'MovimentacaoMapa') || ' / ' || (SELECT n FROM contagem WHERE nome = 'AreaPastagem')),
+         (SELECT (SELECT n FROM contagem WHERE nome = 'CADANIMAIS') || ' / ' || (SELECT n FROM contagem WHERE nome = 'MovimentacaoMapa') || ' / ' || (SELECT n FROM contagem WHERE nome = 'AreaPastagem')),
          '0 / 0 / 0',
-         CASE WHEN (SELECT sum(n) FROM contagem WHERE nome IN ('Lote','MovimentacaoMapa','AreaPastagem')) = 0 THEN 'OK' ELSE 'PARAR' END
+         CASE WHEN (SELECT sum(n) FROM contagem WHERE nome IN ('CADANIMAIS','MovimentacaoMapa','AreaPastagem')) = 0 THEN 'OK' ELSE 'PARAR' END
   UNION ALL
   SELECT 7, 'Permissao.is_admin (não é autoridade)', (SELECT count(*)::text FROM "Permissao" WHERE is_admin), '0', 'OK'
   UNION ALL

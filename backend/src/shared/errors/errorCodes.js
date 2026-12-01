@@ -761,7 +761,6 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO: { http: 409, meaning: 'há movimentação legada ativa depois da data de corte' },
   // Rebanho por pasto × categoria (D-PROD-400; único modelo desde a etapa 3B-1, D-PROD-410).
   REBANHO_ENTRADA_ABERTURA_COMPARTILHADA: { http: 409, meaning: 'a entrada veio do saldo de abertura junto com outras no mesmo grupo (peso médio não separável); não pode ser excluída sozinha; nada foi alterado (D-PROD-410)' },
-  REBANHO_MODELO_ANTIGO: { http: 409, meaning: 'a fazenda ainda tem saldo no modelo antigo do rebanho (por origem), que não existe mais no código; nada foi gravado (D-PROD-410)' },
   REBANHO_SALDO_ORIGEM_NEGATIVO: { http: 409, meaning: 'o fato deixaria o saldo de uma origem negativo em alguma data (os rateios já feitos não mudam); nada foi gravado' },
   // Reservado e sem uso: o usuário nunca escolhe a origem (decisão de 2026-12-01; a origem é rastreio proporcional).
   REBANHO_ORIGEM_SEM_SALDO: { http: 409, meaning: 'a origem escolhida não tem cabeças nesta posição na data do fato; nada foi gravado' },

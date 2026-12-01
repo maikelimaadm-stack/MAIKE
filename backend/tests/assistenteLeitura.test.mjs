@@ -158,8 +158,8 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     }
     await prisma().medicaoForragem.create({ data: { id: randomUUID(), cliente_id: a.clienteId, empresa_id: a.empresa.id, area_id: outro.id, data_medicao: new Date('2027-06-05T00:00:00Z'), metodo: 'OLHO', situacao: 'PRONTO', updatedAt: new Date() } });
     const base = { cliente_id: a.clienteId, empresa_id: a.empresa.id, quantidade_entrada: 10, motivo_entrada: 'Compra' };
-    await prisma().lote.create({ data: { ...base, numero_lote: 'L1', nome: 'LOTE ATIVO', quantidade_cabecas: 10, status: 'Ativo' } });
-    await prisma().lote.create({ data: { ...base, numero_lote: 'L2', nome: 'LOTE INATIVO', quantidade_cabecas: 7, status: 'Inativo' } });
+    await prisma().entradaAnimais.create({ data: { ...base, numero_lote: 'L1', nome: 'LOTE ATIVO', quantidade_cabecas: 10, status: 'Ativo' } });
+    await prisma().entradaAnimais.create({ data: { ...base, numero_lote: 'L2', nome: 'LOTE INATIVO', quantidade_cabecas: 7, status: 'Inativo' } });
 
     const pedidos = roteiro([usar('listar_pastos'), usar('resumo_rebanho'), final('ok')]);
     const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'Como estão os pastos e o rebanho?' });
@@ -321,11 +321,11 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     await prisma().areaPastagem.create({ data: { ...base, numero_area: `F2-${randomUUID().slice(0, 6)}`, nome: 'PASTO 2', tamanho_hectares: 25 } });
     await prisma().areaPastagem.create({ data: { ...base, numero_area: `F3-${randomUUID().slice(0, 6)}`, nome: 'RESERVA NORTE', tamanho_hectares: 40, tipo_cultura: 'Reserva' } });
     const lote = { cliente_id: a.clienteId, empresa_id: a.empresa.id, quantidade_entrada: 10, motivo_entrada: 'Compra', status: 'Ativo' };
-    await prisma().lote.create({ data: { ...lote, numero_lote: 'G1', nome: 'GARROTE A', quantidade_cabecas: 100, categoria: 'Garrote', sexo: 'Macho', peso_medio_kg: 300 } });
-    await prisma().lote.create({ data: { ...lote, numero_lote: 'G2', nome: 'GARROTE B', quantidade_cabecas: 50, categoria: 'Garrote', sexo: 'Macho', peso_medio_kg: 280 } });
-    await prisma().lote.create({ data: { ...lote, numero_lote: 'V1', nome: 'VACAS', quantidade_cabecas: 20, categoria: 'Vaca', sexo: 'Fêmea', peso_medio_kg: 450 } });
+    await prisma().entradaAnimais.create({ data: { ...lote, numero_lote: 'G1', nome: 'GARROTE A', quantidade_cabecas: 100, categoria: 'Garrote', sexo: 'Macho', peso_medio_kg: 300 } });
+    await prisma().entradaAnimais.create({ data: { ...lote, numero_lote: 'G2', nome: 'GARROTE B', quantidade_cabecas: 50, categoria: 'Garrote', sexo: 'Macho', peso_medio_kg: 280 } });
+    await prisma().entradaAnimais.create({ data: { ...lote, numero_lote: 'V1', nome: 'VACAS', quantidade_cabecas: 20, categoria: 'Vaca', sexo: 'Fêmea', peso_medio_kg: 450 } });
     const b = await tenantComPasto('PASTO 2');
-    await prisma().lote.create({ data: { cliente_id: b.clienteId, empresa_id: b.empresa.id, quantidade_entrada: 1, motivo_entrada: 'Compra', status: 'Ativo', numero_lote: 'X', nome: 'GARROTE DO B', quantidade_cabecas: 999, categoria: 'Garrote', sexo: 'Macho', peso_medio_kg: 999 } });
+    await prisma().entradaAnimais.create({ data: { cliente_id: b.clienteId, empresa_id: b.empresa.id, quantidade_entrada: 1, motivo_entrada: 'Compra', status: 'Ativo', numero_lote: 'X', nome: 'GARROTE DO B', quantidade_cabecas: 999, categoria: 'Garrote', sexo: 'Macho', peso_medio_kg: 999 } });
     return a;
   };
 
@@ -465,7 +465,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     });
     // Etapa 3B-1 (D-PROD-410): o ledger é sempre o modelo pasto × categoria — grupos e partidas com origem.
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c, empresa_id: e, data_corte: new Date('2027-06-01T00:00:00Z'), modo: 'saldo_abertura', modelo: 'pasto_categoria', modelo_ativado_em: new Date() } });
-    const origem = await prisma().lote.create({ data: { cliente_id: c, empresa_id: e, numero_lote: '900', nome: 'LOTE X', motivo_entrada: 'Compra', quantidade_cabecas: 0, quantidade_entrada: 50, status: 'Ativo', data_entrada: new Date('2027-05-01T00:00:00Z') } });
+    const origem = await prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: e, numero_lote: '900', nome: 'LOTE X', motivo_entrada: 'Compra', quantidade_cabecas: 0, quantidade_entrada: 50, status: 'Ativo', data_entrada: new Date('2027-05-01T00:00:00Z') } });
     const pos = (area, nome, qtd) =>
       prisma().posicaoRebanho.create({ data: { cliente_id: c, empresa_id: e, area_id: area, chave_identidade: chaveDoGrupo({ categoria: 'Garrote', sexo: 'Macho' }), nome, categoria: 'Garrote', sexo: 'Macho', quantidade_cabecas: qtd } });
     const pOrigem = await pos(a.pasto.id, 'LOTE X', 20);
@@ -495,7 +495,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
 
   test('aplicar_filtro_tela: ação validada volta no JSON e no stream, sem ler nem gravar dados', async () => {
     const a = await tenantComPasto('PASTO DO A');
-    const antes = { lotes: await prisma().lote.count(), auditoria: await prisma().auditLog.count() };
+    const antes = { lotes: await prisma().entradaAnimais.count(), auditoria: await prisma().auditLog.count() };
     const pedidos = roteiro([
       usar('aplicar_filtro_tela', { tela: 'CadastroLotes', filtros: { categorias_manejo: ['Garrote 13 a 24 meses', 'Garrote 13 a 24 meses '], peso_min: 350 }, aplicar_agora: true }),
       final('Filtrei os garrotes acima de 350 kg.'),
@@ -515,7 +515,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     ]);
     // A IA recebe a ação como resultado (sabe que foi montada).
     assert.equal(resultadoDe(pedidos[1]).acao.tela, 'CadastroLotes');
-    assert.deepEqual({ lotes: await prisma().lote.count(), auditoria: await prisma().auditLog.count() }, antes);
+    assert.deepEqual({ lotes: await prisma().entradaAnimais.count(), auditoria: await prisma().auditLog.count() }, antes);
 
     roteiro([usar('aplicar_filtro_tela', { tela: 'MapaGeral', filtros: { setores: ['KM'], colorir_por: 'forragem' } }), final('Pronto.')]);
     const s = await req('POST', '/assistente/perguntar/stream', a.token, { empresa_id: a.empresa.id, pergunta: 'mostra o setor KM no mapa' });

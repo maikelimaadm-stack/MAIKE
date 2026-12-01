@@ -84,7 +84,7 @@ const verificar = async (c) => {
   return v;
 };
 /** Entradas do cadastro (a origem NASCIMENTO do modelo pasto × categoria, D-PROD-400, é rastreio e fica de fora). */
-const loteFixo = async (c) => (await prisma().lote.findMany({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
+const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
 const contagem = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };

@@ -208,7 +208,7 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
     const posicoesPrevias = await posicoesDaOrigem(tx, clienteId, id);
     await travarAreas(tx, clienteId, previa.empresa_id, [previa.area_entrada_id, previa.area_atual_id, e.campos.area_entrada_id, ...posicoesPrevias.map((p) => p.area_id)]);
   }
-  await tx.$queryRaw`SELECT id FROM "Lote" WHERE cliente_id = ${clienteId} AND id = ${id} FOR NO KEY UPDATE`;
+  await tx.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE cliente_id = ${clienteId} AND id = ${id} FOR NO KEY UPDATE`;
   const lote = await buscarLote(clienteId, id, tx);
   if (!lote || lote.excluido_em) throw loteNotFound();
   if (isoDe(lote.updatedAt) !== e.esperado) {
@@ -305,11 +305,20 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
     linhasDaEntrada(loteCorrigido),
   );
 
-  if (linhaGuardada && linhaCorrigida) {
+  if (!linhaGuardada) {
+    // Etapa 3B-2: entrada sem linha (sem cabeças) ganha a linha corrigida.
+    await tx.entradaAnimaisLinha.create({
+      data: {
+        cliente_id: clienteId, empresa_id: lote.empresa_id, entrada_id: id, ordem: 0, categoria: novo.categoria ?? '', sexo: novo.sexo ?? null,
+        categoria_manejo_id: novo.categoriaManejoId ?? null, categoria_manejo_nome: categoriaManejoNome, cabecas: novo.quantidade,
+        peso_medio_kg: novo.peso ?? null, sistema_produtivo: sistemaCorrigido,
+      },
+    });
+  } else if (linhaCorrigida) {
     await tx.entradaAnimaisLinha.update({
       where: { cliente_id_id: { cliente_id: clienteId, id: linhaGuardada.id } },
       data: {
-        categoria: linhaCorrigida.categoria, sexo: linhaCorrigida.sexo, categoria_manejo_id: linhaCorrigida.categoria_manejo_id,
+        categoria: linhaCorrigida.categoria ?? '', sexo: linhaCorrigida.sexo, categoria_manejo_id: linhaCorrigida.categoria_manejo_id,
         categoria_manejo_nome: linhaCorrigida.categoria_manejo_nome, cabecas: linhaCorrigida.cabecas,
         peso_medio_kg: linhaCorrigida.peso_medio_kg, sistema_produtivo: linhaCorrigida.sistema_produtivo,
       },
@@ -317,22 +326,18 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
   }
 
   ponto('correcao_entrada:antes_do_lote');
-  // Snapshot da entrada: entrada e "atual" iguais (o lote está no retrato da entrada),
-  // mais os administrativos — um único UPDATE do Lote.
+  // Snapshot da entrada: a linha (acima) guarda o que entrou; o cabeçalho, o "atual" igual a ela (o lote está no
+  // retrato da entrada), mais os administrativos — um único UPDATE da entrada. Etapa 3B-2: as colunas da entrada no
+  // cabeçalho saíram (a resposta as calcula da linha).
   const atualizado = await atualizarLotePorId(tx, clienteId, id, {
     ...e.administrativos,
     ...compra,
-    quantidade_entrada: novo.quantidade,
     quantidade_cabecas: novo.quantidade,
-    peso_entrada_kg: novo.peso,
     peso_medio_kg: novo.peso,
     data_entrada: novo.dia ? comoData(novo.dia) : null,
     categoria: novo.categoria,
-    categoria_entrada: novo.categoria,
     categoria_manejo_id: novo.categoriaManejoId,
     categoria_manejo_nome: categoriaManejoNome,
-    categoria_manejo_entrada_id: novo.categoriaManejoId,
-    categoria_manejo_entrada_nome: categoriaManejoNome,
     sexo: novo.sexo,
     setor_id: setor?.id ?? null,
     setor_nome: setor?.nome ?? null,

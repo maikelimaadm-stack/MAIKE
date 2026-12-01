@@ -364,7 +364,7 @@ export const transferenciaComDerivadoLegado = async (app, { token, empresaId, se
     area_destino_id: areaDestinoId, lote_destino_id: derivadoId, data_movimentacao: data, ...corpoExtra,
   };
   const p = getPrismaClient();
-  const o = await p.lote.findFirst({ where: { id: origem.id } });
+  const o = await p.entradaAnimais.findFirst({ where: { id: origem.id } });
   if (!o || o.quantidade_cabecas < quantidade) throw new Error('fixture derivado legado: origem sem saldo');
   const area = await p.areaPastagem.findFirst({ where: { cliente_id: o.cliente_id, id: areaDestinoId } });
   const saldo = o.quantidade_cabecas - quantidade;
@@ -372,11 +372,11 @@ export const transferenciaComDerivadoLegado = async (app, { token, empresaId, se
     quantidade_cabecas: l.quantidade_cabecas, status: l.status, area_atual_id: l.area_atual_id ?? null,
     categoria: l.categoria ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, empresa_id: l.empresa_id ?? null,
   });
-  const origemDepois = await p.lote.update({
+  const origemDepois = await p.entradaAnimais.update({
     where: { cliente_id_id: { cliente_id: o.cliente_id, id: o.id } },
     data: { quantidade_cabecas: saldo, status: saldo > 0 ? o.status : 'Inativo' },
   });
-  const derivado = await p.lote.update({
+  const derivado = await p.entradaAnimais.update({
     where: { cliente_id_id: { cliente_id: o.cliente_id, id: derivadoId } },
     data: {
       quantidade_cabecas: quantidade, quantidade_entrada: quantidade, origem: 'MOVIMENTAÇÃO', motivo_entrada: 'Outros', motivo_outros: 'Movimentação parcial',
@@ -447,9 +447,9 @@ export const gravarMovimentoLegado = async ({ clienteId, empresaId, comando, tip
  */
 export const baixaLegada = async ({ lote, quantidade, data = '2026-10-29', tipo = 'Morte' }) => {
   const p = getPrismaClient();
-  const o = await p.lote.findFirst({ where: { id: lote.id } });
+  const o = await p.entradaAnimais.findFirst({ where: { id: lote.id } });
   const saldo = o.quantidade_cabecas - quantidade;
-  const depois = await p.lote.update({ where: { cliente_id_id: { cliente_id: o.cliente_id, id: o.id } }, data: { quantidade_cabecas: saldo, status: saldo > 0 ? o.status : 'Inativo' } });
+  const depois = await p.entradaAnimais.update({ where: { cliente_id_id: { cliente_id: o.cliente_id, id: o.id } }, data: { quantidade_cabecas: saldo, status: saldo > 0 ? o.status : 'Inativo' } });
   const estado = (l) => ({ quantidade_cabecas: l.quantidade_cabecas, status: l.status, area_atual_id: l.area_atual_id ?? null, categoria: l.categoria ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, empresa_id: l.empresa_id ?? null });
   return gravarMovimentoLegado({
     clienteId: o.cliente_id, empresaId: o.empresa_id, comando: 'manejo_mapa_baixa_rebanho',

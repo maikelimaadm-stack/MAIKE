@@ -65,7 +65,7 @@ describe('D-PROD-308 — lote com id do aparelho', () => {
     assert.equal(b.statusCode, 201, b.body);
     assert.equal(b.json().id, id);
     assert.equal(b.json().numero_lote, a.json().numero_lote);
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 1);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 1);
     const criacoes = await prisma().auditLog.count({ where: { cliente_id: c.cliente.id, entidade: 'Lote', acao: 'create' } });
     assert.equal(criacoes, 1);
   });
@@ -78,7 +78,7 @@ describe('D-PROD-308 — lote com id do aparelho', () => {
     assert.equal(b.statusCode, 201, b.body);
     assert.equal(a.json().id, id);
     assert.equal(b.json().id, id);
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 1);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 1);
   });
 
   test('ID-03 o mesmo id em outro tenant: 409 ID_DO_APARELHO_EM_USO, nada vaza', async () => {
@@ -90,14 +90,14 @@ describe('D-PROD-308 — lote com id do aparelho', () => {
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code ?? r.json().error?.code, 'ID_DO_APARELHO_EM_USO');
     assert.ok(!r.body.includes('LOTE DO CAMPO'));
-    assert.equal(await prisma().lote.count({ where: { cliente_id: b.cliente.id } }), 0);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: b.cliente.id } }), 0);
   });
 
   test('ID-04 lote excluído: repetir a criação não recria', async () => {
     const c = await conta();
     const id = randomUUID();
     assert.equal((await req('POST', '/lotes', c.token, novoLote(c, id))).statusCode, 201);
-    await prisma().lote.update({ where: { id }, data: { excluido_em: new Date() } });
+    await prisma().entradaAnimais.update({ where: { id }, data: { excluido_em: new Date() } });
     const r = await req('POST', '/lotes', c.token, novoLote(c, id));
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code ?? r.json().error?.code, 'ID_DO_APARELHO_EXCLUIDO');
@@ -109,11 +109,11 @@ describe('D-PROD-308 — lote com id do aparelho', () => {
     assert.equal((await req('POST', '/lotes', c.token, novoLote(c, id))).statusCode, 201);
     const del = await req('DELETE', `/lotes/${id}`, c.token);
     assert.ok([200, 204].includes(del.statusCode), del.body);
-    assert.equal(await prisma().lote.count({ where: { id } }), 0, 'exclusão física');
+    assert.equal(await prisma().entradaAnimais.count({ where: { id } }), 0, 'exclusão física');
     const r = await req('POST', '/lotes', c.token, novoLote(c, id));
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code ?? r.json().error?.code, 'ID_DO_APARELHO_EXCLUIDO');
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 0);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 0);
   });
 
   test('ID-07a sem id: o servidor gera o id, como sempre', async () => {

@@ -45,7 +45,6 @@ export const DEMO = Object.freeze({
     numero_lote: 'SEED-L01',
     nome: 'Lote demo seed',
     quantidade_cabecas: 25,
-    quantidade_entrada: 25,
     motivo_entrada: 'Compra',
     status: 'Ativo',
   },
@@ -171,20 +170,21 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
     criados.push(`Produto ${DEMO.produto.numero_produto}`);
   }
 
-  const loteExistente = await prisma.lote.findUnique({
+  const loteExistente = await prisma.entradaAnimais.findUnique({
     where: { cliente_id_numero_lote: { cliente_id: clienteId, numero_lote: DEMO.lote.numero_lote } },
   });
   if (loteExistente) {
     ignorados.push(`Lote ${DEMO.lote.numero_lote}`);
   } else {
-    await prisma.lote.create({
+    await prisma.entradaAnimais.create({
       data: {
         cliente_id: clienteId,
         empresa_id: empresaId,
         numero_lote: DEMO.lote.numero_lote,
         nome: DEMO.lote.nome,
         quantidade_cabecas: DEMO.lote.quantidade_cabecas,
-        quantidade_entrada: DEMO.lote.quantidade_entrada,
+        // Etapa 3B-2: o que entrou mora na linha da entrada (CADANIMAISLINHA).
+        linhas: { create: [{ cliente_id: clienteId, empresa_id: empresaId, ordem: 0, categoria: '', cabecas: DEMO.lote.quantidade_cabecas }] },
         motivo_entrada: DEMO.lote.motivo_entrada,
         status: DEMO.lote.status,
         setor_id: setor?.id ?? null,
@@ -238,7 +238,7 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
     criados.push(`TipoTarefa ${DEMO.tipoTarefa.nome_tipo}`);
   }
 
-  const lote = await prisma.lote.findUnique({
+  const lote = await prisma.entradaAnimais.findUnique({
     where: { cliente_id_numero_lote: { cliente_id: clienteId, numero_lote: DEMO.lote.numero_lote } },
   });
 

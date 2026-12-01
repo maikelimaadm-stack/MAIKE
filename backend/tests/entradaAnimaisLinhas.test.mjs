@@ -166,7 +166,7 @@ describe('EA-5 — recusas', () => {
     const semPeso = await req('POST', '/lotes', c.tok, base(c, { linhas: [{ categoria: 'Boi', cabecas: 1 }], preco_forma: 'por_arroba', preco_valor: 300 }));
     assert.equal(semPeso.statusCode, 422);
     assert.equal(semPeso.json().code, 'ENTRADA_PRECO_SEM_PESO');
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 0);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 0);
   });
 
   test('várias categorias numa fazenda que ainda não usa o rebanho por lançamentos: 409, nada gravado', async () => {
@@ -174,7 +174,7 @@ describe('EA-5 — recusas', () => {
     const r = await req('POST', '/lotes', c.tok, base(c, { linhas: [{ categoria: 'Boi', cabecas: 1 }, { categoria: 'Vaca', cabecas: 1 }] }));
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code, 'ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER');
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 0);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 0);
   });
 });
 
@@ -209,7 +209,7 @@ describe('EA-7 — correção de entrada leva a compra junto', () => {
       campos: { quantidade: 12, preco_valor: 2100, valor_comissao: 300 },
     });
     assert.equal(r.statusCode, 200, r.body);
-    const l = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } } });
+    const l = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } } });
     assert.equal(l.quantidade_entrada, 12);
     assert.equal(Number(l.preco_valor), 2100);
     assert.equal(Number(l.valor_comissao), 300);
@@ -231,14 +231,14 @@ describe('EA-8 — correção de entrada com a linha guardada', () => {
       operation_id: opId(), motivo: 'anotação', estado_esperado: { updated_date: e.updated_date }, campos: { observacoes: 'ok' },
     });
     assert.equal(r1.statusCode, 200, r1.body);
-    let l = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
+    let l = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
     assert.equal(Number(l.valor_total_compra), 30000);
     // corrige as cabeças: a linha acompanha, o peso na origem fica
     const r2 = await req('POST', `/lotes/${e.id}/correcao-entrada`, c.tok, {
       operation_id: opId(), motivo: 'contagem', estado_esperado: { updated_date: l.updatedAt.toISOString() }, campos: { quantidade: 12 },
     });
     assert.equal(r2.statusCode, 200, r2.body);
-    l = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
+    l = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
     assert.equal(l.linhas.length, 1);
     assert.equal(l.linhas[0].cabecas, 12);
     assert.equal(Number(l.linhas[0].peso_origem_medio_kg), 300);

@@ -49,7 +49,6 @@ const RECUSAS_DEFINITIVAS = new Set([
   'REBANHO_CUTOVER_PENDENTE',
   // Etapa 4 (identificador do grupo, modelo pasto + categoria).
   'REBANHO_IDENTIFICADOR_IGUAL',
-  'REBANHO_MODELO_ANTIGO',
   'REBANHO_POSICAO_MIGRADA',
   'REBANHO_SALDO_ORIGEM_NEGATIVO',
   'REBANHO_IDENTIFICADOR_POR_COMANDO',
@@ -91,7 +90,6 @@ export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
   IDEMPOTENCY_EFEITO_DESFEITO: 'Este envio foi desfeito por um reset de dados de teste. Abra o formulário de novo. Nada foi gravado.',
   // Etapa 4: identificador do grupo (modelo pasto + categoria).
   REBANHO_IDENTIFICADOR_IGUAL: 'Estes animais já estão com este identificador. Nada foi gravado.',
-  REBANHO_MODELO_ANTIGO: 'Esta fazenda ainda tem animais no controle antigo do rebanho. Fale com o suporte. Nada foi gravado.',
   REBANHO_POSICAO_MIGRADA: 'Este grupo mudou desde que a tela abriu. O mapa foi recarregado: abra o grupo de novo. Nada foi gravado.',
   REBANHO_SALDO_ORIGEM_NEGATIVO: 'Não há animais suficientes neste grupo nessa data. Confira a quantidade e a data. Nada foi gravado.',
   REBANHO_IDENTIFICADOR_POR_COMANDO: 'Neste grupo o identificador muda pelo manejo "Identificador". Nada foi gravado.',

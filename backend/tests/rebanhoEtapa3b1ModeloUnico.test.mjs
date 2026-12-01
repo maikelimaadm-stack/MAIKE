@@ -153,7 +153,7 @@ describe('etapa 3B-1 — a ativação do ledger já nasce no modelo pasto × cat
     const gA2 = (await grupos(c)).find((g) => g.area_id === c.A.id);
     assert.deepEqual([gA2.quantidade_cabecas, Number(gA2.peso_medio_kg)], [10, 324], 'grupo intacto');
     assert.deepEqual(await porOrigem(c, gA2.id), { [l1.id]: 6, [l2.id]: 4 });
-    assert.equal((await prisma().lote.findUnique({ where: { id: l2.id } })).excluido_em, null);
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: l2.id } })).excluido_em, null);
     // A entrada que está SOZINHA no grupo dela (pasto B) sai: não há peso de outra origem a separar.
     const delSo = await req('DELETE', `/lotes/${l3.id}`, c.tok);
     assert.equal(delSo.statusCode, 204, delSo.body);
@@ -179,12 +179,12 @@ describe('etapa 3B-1 — ativação antiga (modelo NULL)', () => {
   test('M2: com partida ativa → 409 REBANHO_MODELO_ANTIGO nos comandos e nas leituras, nada gravado', async () => {
     const c = await base();
     const p = prisma();
-    const lote = await p.lote.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, numero_lote: '900', nome: 'L1', motivo_entrada: 'Compra', quantidade_cabecas: 5, quantidade_entrada: 5, status: 'Ativo', data_entrada: new Date('2026-09-01T00:00:00Z') } });
+    const lote = await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, numero_lote: '900', nome: 'L1', motivo_entrada: 'Compra', quantidade_cabecas: 5, quantidade_entrada: 5, status: 'Ativo', data_entrada: new Date('2026-09-01T00:00:00Z') } });
     await p.rebanhoLedgerAtivacao.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, data_corte: new Date('2026-09-01T00:00:00Z'), modo: 'entradas' } });
     const pos = await p.posicaoRebanho.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, area_id: c.A.id, chave_identidade: JSON.stringify([lote.id, 'BOI', 'MACHO', null]), lote_entrada_id: lote.id, linhagem: [], nome: 'L1', quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho' } });
     const ev = await p.eventoRebanho.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, tipo: 'ENTRADA', data_operacional: new Date('2026-09-01T00:00:00Z'), registrado_em: new Date(), operation_id: opId(), dados: { lote_id: lote.id } } });
     await p.partidaRebanho.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, evento_id: ev.id, posicao_id: pos.id, data_operacional: new Date('2026-09-01T00:00:00Z'), delta: 5 } });
-    const lotesAntes = await p.lote.count({ where: { cliente_id: c.cliente.id } });
+    const lotesAntes = await p.entradaAnimais.count({ where: { cliente_id: c.cliente.id } });
     const nova = await req('POST', '/lotes', c.tok, {
       empresa_id: c.empresa.id, quantidade_cabecas: 3, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
       data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 300,
@@ -197,7 +197,7 @@ describe('etapa 3B-1 — ativação antiga (modelo NULL)', () => {
     const leitura = await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}`, c.tok);
     assert.equal(leitura.statusCode, 409, leitura.body);
     assert.equal(leitura.json().code, 'REBANHO_MODELO_ANTIGO');
-    assert.equal(await p.lote.count({ where: { cliente_id: c.cliente.id } }), lotesAntes, 'nada gravado');
+    assert.equal(await p.entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), lotesAntes, 'nada gravado');
     assert.equal(await p.partidaRebanho.count({ where: { cliente_id: c.cliente.id } }), 1);
     assert.equal((await ativacaoDe(c)).modelo, null, 'o modelo não muda com saldo antigo');
   });

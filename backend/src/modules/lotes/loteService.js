@@ -18,6 +18,7 @@ import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '..
 import { ativacaoDaEmpresa, cancelarEntradaParaExclusao, registrarEntradaSeAtivo, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { buscarSetor } from '../setores/setorRepository.js';
 import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO } from './compraDaEntrada.js';
+import { resumoDasLinhas } from './entradaDasLinhas.js';
 import { buscarArea } from '../areas/areaPastagemRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
 import { pagamentoDoCorpo, gerarContaAPagarDaEntrada, contaAPagarAtiva } from './contaAPagarDaEntrada.js';
@@ -68,10 +69,9 @@ const comoDataIso = (valor) => {
   return String(valor).slice(0, 10);
 };
 
-/** @param {Record<string, unknown>} registro */
 /**
- * Etapa 2: as linhas da entrada (uma por categoria). Entrada antiga, sem linha gravada, é lida como UMA linha feita
- * das próprias colunas (os mesmos números de antes: nada muda nos lotes existentes).
+ * Etapa 2: as linhas da entrada (uma por categoria). Etapa 3B-2: toda entrada com cabeças tem linha gravada (as
+ * antigas ganharam uma, das próprias colunas, na migration); sem linha, a entrada não tem cabeças.
  * @param {any} registro
  */
 export const linhasDaEntrada = (registro) => {
@@ -90,24 +90,18 @@ export const linhasDaEntrada = (registro) => {
       sistema_produtivo: l.sistema_produtivo ?? null,
     }));
   }
-  const cabecas = registro?.quantidade_entrada ?? registro?.quantidade_cabecas ?? 0;
-  if (!(cabecas > 0)) return [];
-  return [{
-    ordem: 0,
-    categoria: registro.categoria_entrada ?? registro.categoria ?? null,
-    sexo: registro.sexo ?? null,
-    categoria_manejo_id: registro.categoria_manejo_entrada_id ?? registro.categoria_manejo_id ?? null,
-    categoria_manejo_nome: registro.categoria_manejo_entrada_nome ?? registro.categoria_manejo_nome ?? null,
-    cabecas,
-    peso_medio_kg: comoNumero(registro.peso_entrada_kg ?? registro.peso_medio_kg),
-    peso_origem_medio_kg: null,
-    raca: null,
-    idade_media_meses: null,
-    sistema_produtivo: registro.sistema_produtivo ?? null,
-  }];
+  return [];
 };
 
-export const comoLotePublico = (registro) => ({
+/**
+ * Forma pública da entrada. Etapa 3B-2: os campos da entrada (`quantidade_entrada`, `categoria_entrada`,
+ * `categoria_manejo_entrada_*`, `peso_entrada_kg`) saem das linhas — a resposta continua com os mesmos campos.
+ * @param {any} registro
+ */
+export const comoLotePublico = (registro) => comoLotePublicoDe({ ...registro, ...resumoDasLinhas(linhasDaEntrada(registro)) });
+
+/** @param {any} registro */
+const comoLotePublicoDe = (registro) => ({
   id: registro.id,
   empresa_id: registro.empresa_id,
   numero_lote: registro.numero_lote,
@@ -321,7 +315,7 @@ export const mudancas = async (contexto, query) => {
   return consultarMudancas({
     clienteId: auth.clienteId,
     query,
-    modelo: 'lote',
+    modelo: 'entradaAnimais',
     entidadeAuditoria: 'Lote',
     publico: comoLotePublico,
     // Etapa 3A: a origem NASCIMENTO fica por trás (não é entrada digitada): o aparelho a recebe como excluída.
@@ -400,6 +394,29 @@ const cabecalhoDasLinhas = (linhas) => {
 };
 
 /**
+ * Etapa 3B-2: a linha única de um corpo no formato antigo (uma categoria nas colunas do cabeçalho). Sem cabeças, sem
+ * linha. Sem categoria (cadastro antigo), a linha guarda a categoria vazia — a mesma regra da migration.
+ * @param {Record<string, any>} campos
+ */
+export const linhaDasColunas = (campos) => {
+  const cabecas = Number(campos.quantidade_cabecas);
+  if (!(Number.isInteger(cabecas) && cabecas > 0)) return [];
+  const peso = campos.peso_medio_kg === null || campos.peso_medio_kg === undefined ? null : Number(campos.peso_medio_kg);
+  return [{
+    categoria: campos.categoria ?? '',
+    sexo: campos.sexo ?? null,
+    categoria_manejo_id: campos.categoria_manejo_id ?? null,
+    categoria_manejo_nome: campos.categoria_manejo_nome ?? null,
+    cabecas,
+    peso_medio_kg: peso !== null && peso > 0 ? peso : null,
+    peso_origem_medio_kg: null,
+    raca: null,
+    idade_media_meses: null,
+    sistema_produtivo: campos.sistema_produtivo ?? null,
+  }];
+};
+
+/**
  * Etapa 2: confere a compra (forma do preço) e preenche o valor total e o valor por cabeça a partir dela.
  * @param {Record<string, unknown>} campos @param {Array<Record<string, any>>} linhas
  */
@@ -470,9 +487,12 @@ const nomeDoFornecedor = async (tx, clienteId, fornecedorId) =>
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
-  const linhas = linhasDoCorpo(entrada?.linhas);
+  const doCorpo = linhasDoCorpo(entrada?.linhas);
   /** @type {Record<string, any>} */
-  const campos = { ...camposDe(entrada), ...(linhas.length ? cabecalhoDasLinhas(linhas) : {}) };
+  const campos = { ...camposDe(entrada), ...(doCorpo.length ? cabecalhoDasLinhas(doCorpo) : {}) };
+  // Etapa 3B-2: o que entrou mora nas linhas. Corpo sem `linhas` (app antigo ou fila offline antiga): a categoria das
+  // colunas vira a linha única, como as entradas antigas na migration.
+  const linhas = doCorpo.length ? doCorpo : linhaDasColunas(campos);
   if (!(Number(campos.quantidade_cabecas) >= 0) || campos.quantidade_cabecas === null || campos.quantidade_cabecas === undefined) {
     throw recusaEntrada('ENTRADA_SEM_LINHAS', 'informe ao menos uma categoria com cabeças');
   }
@@ -577,16 +597,11 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       identificador_sigla: campos.identificador_sigla ?? null,
       identificador_cor: campos.identificador_cor ?? null,
       quantidade_cabecas: quantidade,
-      quantidade_entrada: quantidade,
       categoria,
-      categoria_entrada: categoria,
       categoria_manejo_id: categoriaManejoId,
       categoria_manejo_nome: categoriaManejoNome,
-      categoria_manejo_entrada_id: categoriaManejoId,
-      categoria_manejo_entrada_nome: categoriaManejoNome,
       sexo: campos.sexo ?? null,
       peso_medio_kg: pesoMedio,
-      peso_entrada_kg: pesoMedio,
       setor_id: setor.setor_id,
       setor_nome: setor.setor_nome,
       area_entrada_id: areaEntrada.id,
@@ -622,7 +637,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       campos_personalizados: campos.campos_personalizados ?? {},
     });
 
-    // Etapa 2: as linhas por categoria (a entrada é relida com elas)
+    // Etapa 2: as linhas por categoria (a entrada é relida com elas). Etapa 3B-2: sempre gravadas (corpo antigo = uma).
     const comLinhas = linhas.length ? await inserirLinhasDaEntrada(tx, registro, linhas) : registro;
     const publico = comoLotePublico(comLinhas);
 
@@ -686,7 +701,7 @@ export const atualizar = async (contexto, id, entrada) => {
     // compare-and-swap abaixo valer contra cancelamento e manejo concorrentes.
     // FOR NO KEY UPDATE: serializa os escritores do lote sem bloquear o KEY SHARE
     // das FKs (ex.: posição do ledger que cita o lote) — R2E-P1, sem deadlock.
-    await tx.$queryRaw`SELECT id FROM "Lote" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR NO KEY UPDATE`;
+    await tx.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR NO KEY UPDATE`;
     const anterior = await buscarLote(auth.clienteId, id, tx);
     // Lote excluído logicamente (MAIKE-LOTES-R1) não volta a ser editável.
     if (!anterior || anterior.excluido_em) throw loteNotFound();
@@ -849,7 +864,7 @@ export const excluir = async (contexto, id) => {
     await travarAreasDoLoteNoLedger(tx, auth.clienteId, id);
     // Trava primeiro: escritores que citam o lote tomam FOR SHARE na mesma
     // linha, então exclusão e novo vínculo nunca se cruzam (TOCTOU).
-    await tx.$queryRaw`SELECT id FROM "Lote" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR UPDATE`;
     const anterior = await buscarLote(auth.clienteId, id, tx);
     if (!anterior) throw loteNotFound();
 

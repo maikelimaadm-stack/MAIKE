@@ -76,7 +76,7 @@ const morte = async (c, q, token = c.tok) => {
 const cancelar = (c, id, token = c.tok, body = { operation_id: opId(), motivo: 'lançado por engano' }) => req('POST', `/movimentacoes-mapa/${id}/cancelamento`, token, body);
 const mov = (id) => prisma().movimentacaoMapa.findUnique({ where: { id } });
 const loteFixo = async (c) => {
-  const l = await prisma().lote.findUnique({ where: { id: c.lote.id } });
+  const l = await prisma().entradaAnimais.findUnique({ where: { id: c.lote.id } });
   return [l.quantidade_cabecas, l.status, l.area_atual_id];
 };
 const foto = async (c) => {

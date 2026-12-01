@@ -74,7 +74,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
   return v;
 };
-const loteFixo = async (c) => (await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
+const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
 const contagem = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
@@ -289,7 +289,7 @@ describe('R3 — verificação, caso do proprietário, concorrência 3×, idempo
     await ok(transferir(c, [{ posicao_id: pA.id, quantidade: 100 }], c.B, '01'));
     const pB = await pos(c, daEntrada(l, c.B));
     assert.deepEqual([(await posDb(pA.id)).quantidade_cabecas, (await posDb(pB.id)).quantidade_cabecas], [300, 200]);
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 1, 'nenhum Lote derivado');
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 1, 'nenhum Lote derivado');
     assert.equal(Number((await posDb(pB.id)).peso_medio_kg), 400);
     const v = await verificar(c);
     assert.deepEqual([v.conservacao.entradas, v.conservacao.saldo], [500, 500]);

@@ -198,7 +198,7 @@ export const buscarEventoParaEstorno = async (tx, esquema, clienteId, eventoId) 
 
 /**
  * Trava o cadastro do lote de referência (`SELECT … FOR UPDATE` na tabela real
- * `"Lote"`, escopo tenant + empresa) e devolve o snapshot histórico de entrada.
+ * `"CADANIMAIS"`, escopo tenant + empresa) e devolve o snapshot histórico de entrada.
  * É o ponto de serialização das ENTRADAS do mesmo lote: duas transações com
  * `operation_id` diferentes esperam uma pela outra AQUI, e a segunda enxerga a
  * entrada já gravada pela primeira. Só leitura + trava; o ledger não escreve
@@ -210,11 +210,15 @@ export const buscarEventoParaEstorno = async (tx, esquema, clienteId, eventoId) 
  */
 export const travarLoteReferencia = async (tx, clienteId, empresaId, loteId) => {
   /** @type {Array<Record<string, any>>} */
+  // Etapa 3B-2: o que entrou mora nas linhas (CADANIMAISLINHA) — cabeças = a soma; categoria e categoria de manejo
+  // da entrada = as da primeira linha. A trava continua na linha da entrada.
   const linhas = await tx.$queryRawUnsafe(
-    `SELECT id, origem, status, quantidade_entrada, area_entrada_id, categoria_manejo_entrada_id,
-            categoria_entrada, categoria_manejo_id, categoria
-       FROM "Lote" WHERE cliente_id = $1 AND empresa_id = $2 AND id = $3
-        FOR UPDATE`,
+    `SELECT l.id, l.origem, l.status, l.area_entrada_id, l.categoria_manejo_id, l.categoria,
+            (SELECT COALESCE(SUM(x.cabecas), 0) FROM "CADANIMAISLINHA" x WHERE x.cliente_id = l.cliente_id AND x.entrada_id = l.id) AS quantidade_entrada,
+            (SELECT x.categoria_manejo_id FROM "CADANIMAISLINHA" x WHERE x.cliente_id = l.cliente_id AND x.entrada_id = l.id ORDER BY x.ordem LIMIT 1) AS categoria_manejo_entrada_id,
+            (SELECT NULLIF(x.categoria, '') FROM "CADANIMAISLINHA" x WHERE x.cliente_id = l.cliente_id AND x.entrada_id = l.id ORDER BY x.ordem LIMIT 1) AS categoria_entrada
+       FROM "CADANIMAIS" l WHERE l.cliente_id = $1 AND l.empresa_id = $2 AND l.id = $3
+        FOR UPDATE OF l`,
     clienteId,
     empresaId,
     loteId

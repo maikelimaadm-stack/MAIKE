@@ -72,7 +72,7 @@ const resultado = (r) => {
 const contar = async () => {
   const p = prisma();
   const tab = await p.$queryRawUnsafe(
-    `SELECT (SELECT count(*) FROM "Cliente")::int c, (SELECT count(*) FROM "Usuario")::int u, (SELECT count(*) FROM "Lote")::int l,
+    `SELECT (SELECT count(*) FROM "Cliente")::int c, (SELECT count(*) FROM "Usuario")::int u, (SELECT count(*) FROM "CADANIMAIS")::int l,
             (SELECT count(*) FROM "AuditLog")::int a, (SELECT count(*) FROM "Categoria")::int cat, (SELECT count(*) FROM "MovimentacaoMapa")::int mm,
             (SELECT count(*) FROM "CatalogoTipoEntidade")::int glob, (SELECT count(*) FROM "_prisma_migrations")::int mig`
   );
@@ -92,7 +92,7 @@ const semear = async ({ clientes = 1 } = {}) => {
     // D-PROD-216: a área ligada a uma cultura (FK RESTRICT) prova a ordem AreaPastagem → CADCULTURAS → Empresa.
     const culturaDaArea = await p.cultura.create({ data: { cliente_id: c, empresa_id: emp.id, codigo: '001', tipo: 'PASTAGEM', nome: 'MARANDU' } });
     await p.areaPastagem.create({ data: { cliente_id: c, empresa_id: emp.id, setor_id: setor.id, setor_nome: 'S', numero_area: '1', nome: 'A', tamanho_hectares: 1, cultura_id: culturaDaArea.id } });
-    const lote = await p.lote.create({ data: { cliente_id: c, empresa_id: emp.id, numero_lote: '1', nome: 'L', quantidade_cabecas: 5, quantidade_entrada: 5, motivo_entrada: 'Compra' } });
+    const lote = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: emp.id, numero_lote: '1', nome: 'L', quantidade_cabecas: 5, quantidade_entrada: 5, motivo_entrada: 'Compra' } });
     const pai = await p.categoria.create({ data: { cliente_id: c, numero_categoria: '1', nome: 'PAI' } });
     await p.categoria.create({ data: { cliente_id: c, numero_categoria: '2', nome: 'FILHA', categoria_pai_id: pai.id } });
     const g = await p.grupoAtividade.create({ data: { cliente_id: c, nome_grupo: 'G' } });
@@ -166,7 +166,7 @@ describe('SQL Editor — 01 precheck', () => {
     // Todas as do repositório (25 até a PR #145; a D-PROD-79 acrescentou mais).
     assert.ok(Number(l['migrations concluídas'].valor) >= 25);
     assert.equal(l['migrations concluídas'].status, 'OK');
-    assert.equal(l['tabelas em public'].valor, '106', '53 + 5 do ledger R2E-P1/R1 (D-PROD-107) + 3 de Gestão P1 (D-PROD-146) + 1 de Gestão P2 (D-PROD-153) + 8 de Gestão P3-01 (D-PROD-155) + 1 de Gestão P3-02 (D-PROD-156) + 1 de Gestão P3-03 (D-PROD-158) + 10 de Patrimônio P1-01 (D-PROD-157) + 3 de Patrimônio P1-02 (D-PROD-159) − 13 + 7 do Patrimônio simplificado (D-PROD-162) + 1 TipoAtividade (D-PROD-182) + 1 CADESTACOES (D-PROD-188) + 1 CADCURVAGANHO (D-PROD-189) + 1 ApontamentoAtividade (D-PROD-190) + 2 de itens do apontamento (D-PROD-193) − 3 do apontamento antigo + 2 da atividade em dois níveis (D-PROD-200) + 3 das linhas de produto e de máquina (D-PROD-202) + 3 das Formulações (D-PROD-203) + 1 LEITURACOCHO (D-PROD-205) + 4 da mão de obra e do serviço (D-PROD-207) − Funcionario (D-PROD-208) + CADCULTURAS (D-PROD-215) + MEDICAOFORRAGEM (D-PROD-219) + AtividadeArea (D-PROD-249) + 3 das Entradas do Estoque (D-PROD-257) + MotivoEntradaEstoque (D-PROD-259) + 4 da saída manual do Estoque (D-PROD-264) + 3 do ajuste de inventário (D-PROD-272) + AtividadePlantio (D-PROD-274) + Planejamento e PlanejamentoArea (D-PROD-276) + ProdutoUnidadeConversao (D-PROD-288) + 3 do Diário da máquina (D-PROD-323, − 16 das atividades, D-PROD-383) + 3 das tarefas no padrão de campo (D-PROD-392) + CADANIMAISLINHA (D-PROD-396) + 3 da migração do modelo do rebanho (D-PROD-400)');
+    assert.equal(l['tabelas em public'].valor, '103', '53 + 5 do ledger R2E-P1/R1 (D-PROD-107) + 3 de Gestão P1 (D-PROD-146) + 1 de Gestão P2 (D-PROD-153) + 8 de Gestão P3-01 (D-PROD-155) + 1 de Gestão P3-02 (D-PROD-156) + 1 de Gestão P3-03 (D-PROD-158) + 10 de Patrimônio P1-01 (D-PROD-157) + 3 de Patrimônio P1-02 (D-PROD-159) − 13 + 7 do Patrimônio simplificado (D-PROD-162) + 1 TipoAtividade (D-PROD-182) + 1 CADESTACOES (D-PROD-188) + 1 CADCURVAGANHO (D-PROD-189) + 1 ApontamentoAtividade (D-PROD-190) + 2 de itens do apontamento (D-PROD-193) − 3 do apontamento antigo + 2 da atividade em dois níveis (D-PROD-200) + 3 das linhas de produto e de máquina (D-PROD-202) + 3 das Formulações (D-PROD-203) + 1 LEITURACOCHO (D-PROD-205) + 4 da mão de obra e do serviço (D-PROD-207) − Funcionario (D-PROD-208) + CADCULTURAS (D-PROD-215) + MEDICAOFORRAGEM (D-PROD-219) + AtividadeArea (D-PROD-249) + 3 das Entradas do Estoque (D-PROD-257) + MotivoEntradaEstoque (D-PROD-259) + 4 da saída manual do Estoque (D-PROD-264) + 3 do ajuste de inventário (D-PROD-272) + AtividadePlantio (D-PROD-274) + Planejamento e PlanejamentoArea (D-PROD-276) + ProdutoUnidadeConversao (D-PROD-288) + 3 do Diário da máquina (D-PROD-323, − 16 das atividades, D-PROD-383) + 3 das tarefas no padrão de campo (D-PROD-392) + CADANIMAISLINHA (D-PROD-396) + 3 da migração do modelo do rebanho (D-PROD-400) − essas 3 e Lote → CADANIMAIS (D-PROD-411)');
     assert.match(l.VEREDITO.valor, /PRONTO PARA O 02/);
     assert.deepEqual(await contar(), antes, 'precheck não altera nada');
     const i1 = impressaoAtual();

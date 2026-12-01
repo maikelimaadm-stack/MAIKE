@@ -4,12 +4,12 @@
  *
  * Absoluto, estático (sem banco). Falha se:
  *  P107-LEDGER-SEM-LOTE    o módulo do ledger cria/altera/apaga `Lote`
- *                          (`inserirLote`, `tx.lote.create/update/upsert/delete*`)
+ *                          (`inserirLote`, `tx.entradaAnimais.create/update/upsert/delete*`)
  *                          — movimento nunca fabrica cadastro. EXCEÇÃO FECHADA
  *                          (D-PROD-400, origem NASCIMENTO do modelo pasto ×
  *                          categoria, D-PROD-389): só
  *                          `rebanhoLedgerOrigemNascimento.js` pode chamar
- *                          `tx.lote.create(` — e só criando a origem com
+ *                          `tx.entradaAnimais.create(` — e só criando a origem com
  *                          `motivo_entrada: 'NASCIMENTO'` e `nascimento_evento_id`;
  *                          nenhuma outra escrita em `Lote`, nem nele;
  *  P107-LEDGER-PROJECAO    a projeção de posição é escrita fora do motor
@@ -22,7 +22,7 @@
  *                          cutover recebe 409 REBANHO_CUTOVER_PENDENTE);
  *  P174-MAPA-SEM-LOTE      um arquivo de `movimentacoesMapa/` (os comandos do
  *                          mapa e o cancelamento entre eles) escreve em `Lote`
- *                          (`inserirLote`, `atualizarLote*`, `tx.lote.create/
+ *                          (`inserirLote`, `atualizarLote*`, `tx.entradaAnimais.create/
  *                          update/upsert/delete*`, `lote.updateMany`, SQL
  *                          INSERT/UPDATE/DELETE em "Lote") — Lote é só o
  *                          cadastro de entrada e nunca recebe efeito de manejo;

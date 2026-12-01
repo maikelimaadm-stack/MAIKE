@@ -76,7 +76,7 @@ const cancelar = (c, movId) => req('POST', `/movimentacoes-mapa/${movId}/cancela
 const foto = async (c) => {
   const w = { cliente_id: c.cliente.id };
   return {
-    lotes: (await prisma().lote.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.excluido_em ? 'X' : '-']),
+    lotes: (await prisma().entradaAnimais.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.excluido_em ? 'X' : '-']),
     posicoes: (await prisma().posicaoRebanho.findMany({ where: w, orderBy: { id: 'asc' } })).map((x) => [x.id, x.quantidade_cabecas]),
     partidas: await prisma().partidaRebanho.count({ where: w }),
     movs: await prisma().movimentacaoMapa.count({ where: w }),
@@ -136,12 +136,12 @@ describe('R5 materno — quem é mãe', () => {
     const c = await cenario();
     const maes = [];
     for (const categoria of [VACA_25, VACA, NOVILHA]) maes.push(await entrada(c, { nome: `MAES ${categoria}`, categoria }));
-    const lotesAntes = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
+    const lotesAntes = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
     const antes = await Promise.all(maes.map(async (m) => (await pos(c, m)).quantidade_cabecas));
     const n = await ok(nascer(c, [{ categoria_mae: VACA_25, sexo: 'Macho', quantidade: 1 }, { categoria_mae: VACA, sexo: 'Fêmea', quantidade: 2 }, { categoria_mae: NOVILHA, sexo: 'Macho', quantidade: 3 }]));
     assert.deepEqual(await Promise.all(maes.map(async (m) => (await pos(c, m)).quantidade_cabecas)), antes, 'mães intactas');
     // Etapa 3B-1 (D-PROD-410): o nascimento cria só a origem NASCIMENTO (D-PROD-400); nenhum outro Lote muda.
-    const lotesDepois = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
+    const lotesDepois = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
     assert.deepEqual(lotesDepois.filter((l) => l.motivo_entrada !== 'NASCIMENTO'), lotesAntes, 'nenhum Lote de entrada criado ou alterado');
     assert.ok(lotesDepois.filter((l) => l.motivo_entrada === 'NASCIMENTO').length >= 1, 'a origem NASCIMENTO');
     const nascidas = (await posicoes(c)).filter((p) => p.origens.length && p.origens.every((o) => o.tipo === 'NASCIMENTO'));
@@ -161,7 +161,7 @@ describe('R5 materno — elo matriz ↔ nascimento (#167, histórico, cancelamen
     assert.equal((await cancelar(c, n.movimentacao.id)).statusCode, 200);
     assert.equal((await req('GET', `/lotes/${v.id}/elegibilidade-exclusao`, c.tok)).json().tipo, 'exclusao_logica');
     assert.equal((await req('DELETE', `/lotes/${v.id}`, c.tok)).statusCode, 204);
-    assert.ok((await prisma().lote.findUnique({ where: { id: v.id } })).excluido_em);
+    assert.ok((await prisma().entradaAnimais.findUnique({ where: { id: v.id } })).excluido_em);
   });
 
   test('MC2: histórico pela matriz acha o nascimento; homônimo (outro id), outra empresa e outro tenant não', async () => {

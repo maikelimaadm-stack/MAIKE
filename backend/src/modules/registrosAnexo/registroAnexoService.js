@@ -45,7 +45,7 @@ const ENTIDADE_DA_TELA = 'Lote';
  */
 const exigirLoteDoTenant = async (tx, clienteId, loteId) => {
   await exigirLotesNaoExcluidos(tx, clienteId, [loteId]);
-  const [linha] = /** @type {Array<{id: string}>} */ (await tx.$queryRaw`SELECT id FROM "Lote" WHERE cliente_id = ${clienteId} AND id = ${loteId}`);
+  const [linha] = /** @type {Array<{id: string}>} */ (await tx.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE cliente_id = ${clienteId} AND id = ${loteId}`);
   if (!linha) throw new AppError('ATTACHMENT_OWNER_INVALID', 'o lote do anexo não existe nesta fazenda');
 };
 

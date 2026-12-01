@@ -7,8 +7,8 @@
  * colide com uma chave antiga (`[origem, categoria, sexo, categoria_manejo_id]`, cujo primeiro item é a origem).
  *
  * Funções puras, salvo `posicaoDoGrupo` (lê/cria a posição dentro da transação do chamador, com a área já travada).
- * Etapa 3B-1 (D-PROD-410): é o ÚNICO modelo. As posições antigas (chave começando pela origem) ficam no banco só como
- * histórico da migração da etapa 3A; nenhum comando as cria nem as move.
+ * Etapa 3B-1 (D-PROD-410): é o ÚNICO modelo. Etapa 3B-2: as posições antigas (chave começando pela origem) saíram do
+ * banco, junto com `lote_entrada_id`, `linhagem` e `numero_lote` da posição.
  */
 
 import { MODELO_PASTO_CATEGORIA, comoData, diaDoBanco, normal, pesoNum } from './rebanhoLedgerNucleo.js';
@@ -73,7 +73,7 @@ export const nomeDoGrupo = (areaNome, molde) => {
 
 /**
  * Posição do grupo na área (cria vazia se não existir). Exige a área TRAVADA pelo chamador (ordem área → posição).
- * Grava `lote_entrada_id = null`, `linhagem = []`, `numero_lote = null`, o nome calculado e, quando há identificador,
+ * Grava o nome calculado e, quando há identificador,
  * `identificador_desde` = o dia do fato que criou o grupo. Grupo que já existe com identificador e está vazio (ou sem
  * `identificador_desde`) recebe `identificador_desde` = o dia do fato; com cabeças, a data fica.
  * @param {any} tx
@@ -109,10 +109,7 @@ export const posicaoDoGrupo = async (tx, clienteId, empresaId, areaId, molde, { 
       empresa_id: empresaId,
       area_id: areaId,
       chave_identidade: chave,
-      lote_entrada_id: null,
-      linhagem: [],
       nome: nomeDoGrupo(nomeArea, molde),
-      numero_lote: null,
       categoria: molde.categoria ?? null,
       categoria_manejo_id: molde.categoria_manejo_id ?? null,
       categoria_manejo_nome: molde.categoria_manejo_nome ?? null,
@@ -150,7 +147,8 @@ export const moldeDoGrupo = (p, sobrescritas = {}) => ({
 
 /**
  * Forma pública de uma posição do grupo — os mesmos campos de `comoPosicaoPublica` (o mapa e os formulários leem
- * sem adaptação), com `lote_entrada_id`, `origem`, `numero_lote` nulos, `linhagem` vazia, mais `origens[]`,
+ * sem adaptação), com `lote_entrada_id`, `origem`, `numero_lote` nulos e `linhagem` vazia (só o contrato de sempre: a
+ * posição não tem mais essas colunas), mais `origens[]`,
  * `data_entrada` (início da ocupação contínua) e `sistema_produtivo` (da origem com mais cabeças), que a leitura
  * calcula e passa em `extras`. Cada item leva `modelo: 'pasto_categoria'` e `identificador_desde` (AAAA-MM-DD ou null).
  * @param {any} p

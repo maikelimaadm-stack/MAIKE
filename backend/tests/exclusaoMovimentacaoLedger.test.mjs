@@ -120,7 +120,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
 };
 /** Entradas do cadastro (a origem NASCIMENTO do modelo pasto × categoria, D-PROD-400, é rastreio e fica de fora). */
-const lotesFixos = async (c) => (await prisma().lote.findMany({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } }, orderBy: { id: 'asc' } }))
+const lotesFixos = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } }, orderBy: { id: 'asc' } }))
   .map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.excluido_em]);
 /** Estado das posições (projeção completa). */
 const posicoes = async (c) => (await prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } }))

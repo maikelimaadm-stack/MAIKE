@@ -113,7 +113,7 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
     assert.equal((await req('POST', '/pontos-suplementacao', c.token, { id: idPonto, empresa_id: c.empresa.id, nome_ponto: 'C', categoria_ponto: 'COCHO' })).statusCode, 201);
     await envelhecer('PontoSuplementacao', idPonto);
     const desde = new Date().toISOString();
-    await prisma().lote.update({ where: { id: lote.id }, data: { excluido_em: new Date() } });
+    await prisma().entradaAnimais.update({ where: { id: lote.id }, data: { excluido_em: new Date() } });
     const del = await req('DELETE', `/pontos-suplementacao/${idPonto}`, c.token);
     assert.ok([200, 204].includes(del.statusCode), del.body);
 
@@ -148,7 +148,7 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
     await envelhecer('Lote', loteA.id);
     const desde = new Date().toISOString();
     await req('PATCH', `/lotes/${loteA.id}`, a.token, { nome: 'DE A 2' });
-    await prisma().lote.update({ where: { id: loteA.id }, data: { excluido_em: new Date() } });
+    await prisma().entradaAnimais.update({ where: { id: loteA.id }, data: { excluido_em: new Date() } });
     const rb = (await req('GET', '/lotes/mudancas', b.token)).json();
     assert.deepEqual(rb.itens, []);
     const rb2 = (await req('GET', `/lotes/mudancas?desde=${encodeURIComponent(desde)}`, b.token)).json();

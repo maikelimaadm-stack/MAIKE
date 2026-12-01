@@ -183,13 +183,10 @@ const resolverTipoTarefa = async (tx, clienteId, tipoId) => {
  */
 const resolverLote = async (tx, clienteId, loteId) => {
   if (!loteId) return { lote_id: null, lote_nome: null, posicao_id: null };
-  // R2E-R1 (D-PROD-107): no ledger o mapa cita a POSIÇÃO; a tarefa guarda a
-  // posição em `posicao_id` e a ENTRADA de origem (cadastro) em `lote_id`.
-  const posicao = await tx.posicaoRebanho.findFirst({ where: { cliente_id: clienteId, id: loteId }, select: { id: true, nome: true, lote_entrada_id: true } });
-  if (posicao) {
-    if (posicao.lote_entrada_id) await exigirLotesNaoExcluidos(tx, clienteId, [posicao.lote_entrada_id]);
-    return { lote_id: posicao.lote_entrada_id ?? null, lote_nome: posicao.nome, posicao_id: posicao.id };
-  }
+  // R2E-R1 (D-PROD-107): no ledger o mapa cita a POSIÇÃO; a tarefa guarda a posição em `posicao_id`. Etapa 3B-2: a
+  // posição é o grupo pasto × categoria, sem entrada própria (a origem mora em cada partida) — `lote_id` fica nulo.
+  const posicao = await tx.posicaoRebanho.findFirst({ where: { cliente_id: clienteId, id: loteId }, select: { id: true, nome: true } });
+  if (posicao) return { lote_id: null, lote_nome: posicao.nome, posicao_id: posicao.id };
   // FOR SHARE + recusa de lote excluído do cadastro (MAIKE-LOTES-R1).
   await exigirLotesNaoExcluidos(tx, clienteId, [loteId]);
   const lote = await buscarLote(clienteId, loteId, tx);

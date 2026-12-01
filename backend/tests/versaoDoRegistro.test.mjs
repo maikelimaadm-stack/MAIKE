@@ -85,7 +85,7 @@ describe('D-PROD-316 — versão do registro', () => {
     assert.equal(e.details.id, lote.id);
     assert.ok(e.details.alterado_por_nome, 'diz quem alterou');
     assert.ok(Date.parse(e.details.alterado_em), 'e quando');
-    const atual = await prisma().lote.findUnique({ where: { id: lote.id } });
+    const atual = await prisma().entradaAnimais.findUnique({ where: { id: lote.id } });
     assert.equal(atual.nome, 'A1', 'nada gravado');
     // Com a versão atual, grava.
     const r3 = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'A3', versao_esperada: v1.updated_date });
@@ -128,14 +128,14 @@ describe('D-PROD-316 — versão do registro', () => {
       const r = await req('PATCH', url, c.token, corpo);
       assert.equal(r.statusCode, 400, `${url}: ${r.body}`);
     }
-    assert.equal((await prisma().lote.findUnique({ where: { id: lote.id } })).nome, 'C');
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: lote.id } })).nome, 'C');
   });
 
   test('VR-05 mudança feita pelo servidor (sem PATCH) também muda a versão', async () => {
     const c = await conta();
     const lote = await criarLote(c, 'D');
     await esperar();
-    await prisma().lote.update({ where: { id: lote.id }, data: { observacoes: 'mudou por um manejo' } });
+    await prisma().entradaAnimais.update({ where: { id: lote.id }, data: { observacoes: 'mudou por um manejo' } });
     const r = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'D1', versao_esperada: lote.updated_date });
     assert.equal(r.statusCode, 409, r.body);
   });
@@ -183,7 +183,7 @@ describe('D-PROD-316 — versão do registro', () => {
     assert.equal(b.statusCode, 200, b.body);
     const a = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: '01', versao_esperada: lote.updated_date });
     assert.equal(a.statusCode, 409, a.body);
-    assert.equal((await prisma().lote.findFirst({ where: { id: lote.id } })).nome, '1');
+    assert.equal((await prisma().entradaAnimais.findFirst({ where: { id: lote.id } })).nome, '1');
 
     const cocho = await criarPonto(c);
     await esperar();

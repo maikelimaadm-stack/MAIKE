@@ -59,7 +59,7 @@ export const saldosPorOrigemNaData = async (tx, clienteId, posicaoIds, dia, { se
       SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS saldo, l.data_entrada, l.numero_lote AS numero_entrada, l.motivo_entrada
         FROM "PartidaRebanho" x
         JOIN "EventoRebanho" ev ON ev.cliente_id = x.cliente_id AND ev.id = x.evento_id
-        LEFT JOIN "Lote" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
+        LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
        WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa
          ${corte}
        GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_lote, l.motivo_entrada
@@ -174,7 +174,7 @@ export const validarEReprojetarPorOrigem = async (tx, clienteId, posicaoIds, cod
   if (porOrigem.length) {
     const primeiro = [...porOrigem].sort((a, b) => diaDoBanco(a.dia).localeCompare(diaDoBanco(b.dia)) || String(a.posicao_id).localeCompare(String(b.posicao_id)))[0];
     const origem = primeiro.origem_id
-      ? await tx.lote.findFirst({ where: { cliente_id: clienteId, id: primeiro.origem_id }, select: { numero_lote: true, motivo_entrada: true, data_entrada: true } })
+      ? await tx.entradaAnimais.findFirst({ where: { cliente_id: clienteId, id: primeiro.origem_id }, select: { numero_lote: true, motivo_entrada: true, data_entrada: true } })
       : null;
     throw recusa('REBANHO_SALDO_ORIGEM_NEGATIVO', 'o fato deixaria o saldo de uma origem negativo numa data; os rateios já feitos não mudam (nada foi gravado)', {
       data: diaDoBanco(primeiro.dia),
@@ -191,33 +191,24 @@ export const validarEReprojetarPorOrigem = async (tx, clienteId, posicaoIds, cod
 
 /**
  * A guarda temporal única (peso causal dos fatos derivados + pré-condições de pesagem e nascimento) só sobre os
- * eventos do modelo novo (`dados.modelo`); matrizes antigas citadas são traduzidas pela `RebanhoPosicaoMigrada`.
+ * eventos do modelo novo (`dados.modelo`).
  */
 export const verificarDependenciasTemporaisModeloNovo = (tx, clienteId, posicaoIds, diaMin, { exceto = null } = {}) =>
   verificarDependenciasTemporais(tx, clienteId, posicaoIds, diaMin, { exceto });
 
 /**
- * Numa fazenda do modelo novo, o comando só aceita GRUPOS. Posição antiga (migrada) → 409 REBANHO_POSICAO_MIGRADA com
- * o grupo para onde ela foi (`posicao_nova_id`, da última migração não desfeita), para a tela recarregar.
- * @param {any} tx
- * @param {string} clienteId
+ * O comando só aceita GRUPOS. Etapa 3B-2: as posições antigas (anteriores ao modelo pasto × categoria) saíram do banco;
+ * esta conferência fica como defesa — uma posição que não é grupo → 409 REBANHO_POSICAO_MIGRADA, para a tela recarregar.
+ * @param {any} _tx
+ * @param {string} _clienteId
  * @param {Iterable<any>} posicoes posições já lidas (com `id` e `chave_identidade`)
  */
-export const exigirPosicoesDoModelo = async (tx, clienteId, posicoes) => {
-  const antigas = [...posicoes].filter((p) => p && !ehPosicaoDoGrupo(p));
-  if (!antigas.length) return;
-  const ids = antigas.map((p) => p.id);
-  const [m] = /** @type {Array<{posicao_antiga_id: string, posicao_nova_id: string}>} */ (await tx.$queryRaw`
-    SELECT pm.posicao_antiga_id, pm.posicao_nova_id
-      FROM "RebanhoPosicaoMigrada" pm
-      JOIN "RebanhoMigracaoModelo" mm ON mm.cliente_id = pm.cliente_id AND mm.id = pm.migracao_id AND mm.desfeita_em IS NULL
-     WHERE pm.cliente_id = ${clienteId} AND pm.posicao_antiga_id = ANY(${ids}::text[])
-     ORDER BY mm.ativada_em DESC, mm.id DESC, pm.posicao_antiga_id
-     LIMIT 1`);
-  const posicaoId = m?.posicao_antiga_id ?? ids[0];
-  throw recusa('REBANHO_POSICAO_MIGRADA', 'esta posição é do modelo antigo e foi migrada para o grupo pasto × categoria; recarregue o mapa (nada foi gravado)', {
-    posicao_id: posicaoId,
-    posicao_nova_id: m?.posicao_nova_id ?? null,
+export const exigirPosicoesDoModelo = async (_tx, _clienteId, posicoes) => {
+  const antiga = [...posicoes].find((p) => p && !ehPosicaoDoGrupo(p));
+  if (!antiga) return;
+  throw recusa('REBANHO_POSICAO_MIGRADA', 'esta posição é do modelo antigo do rebanho; recarregue o mapa (nada foi gravado)', {
+    posicao_id: antiga.id,
+    posicao_nova_id: null,
   });
 };
 

@@ -99,7 +99,7 @@ const foto = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
   return {
-    lotes: (await p.lote.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.area_atual_id, l.categoria, l.peso_medio_kg === null ? null : Number(l.peso_medio_kg), l.excluido_em ? 'X' : '-']),
+    lotes: (await p.entradaAnimais.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.area_atual_id, l.categoria, l.peso_medio_kg === null ? null : Number(l.peso_medio_kg), l.excluido_em ? 'X' : '-']),
     posicoes: (await p.posicaoRebanho.findMany({ where: w, orderBy: { id: 'asc' } })).map((x) => [x.id, x.quantidade_cabecas, x.peso_medio_kg === null ? null : Number(x.peso_medio_kg), JSON.stringify(x.linhagem)]),
     eventos: await p.eventoRebanho.count({ where: w }),
     partidas: await p.partidaRebanho.count({ where: w }),
@@ -457,7 +457,7 @@ describe('R5 conv. — histórico e exclusão do Cadastro (#167)', () => {
     for (const lote of [c.bois1, c.bois2, c.garrotes]) {
       assert.equal((await eleg(lote)).tipo, 'exclusao_logica', lote.nome);
       assert.equal((await req('DELETE', `/lotes/${lote.id}`, c.tok)).statusCode, 204, lote.nome);
-      assert.ok((await prisma().lote.findUnique({ where: { id: lote.id } })).excluido_em, lote.nome);
+      assert.ok((await prisma().entradaAnimais.findUnique({ where: { id: lote.id } })).excluido_em, lote.nome);
     }
     assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id, dados: { path: ['situacao'], equals: 'cancelado' } } }), 4, 'histórico cancelado preservado');
   });

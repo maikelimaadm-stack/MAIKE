@@ -86,7 +86,7 @@ const fotografia = async (clienteId) => {
     await p.movimentacaoMapa.count({ where }),
     await p.eventoRebanho.count({ where }),
     await p.partidaRebanho.count({ where }),
-    await p.lote.count({ where }),
+    await p.entradaAnimais.count({ where }),
     await p.permissao.count({ where }),
     (await p.usuario.findMany({ where, orderBy: { id: 'asc' } })).map((u) => [u.id, u.papel_tenant, u.ativo]),
   ]);

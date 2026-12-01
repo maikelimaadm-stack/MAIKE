@@ -78,7 +78,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
   return v;
 };
-const loteFixo = async (c) => (await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
+const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
 const contagem = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
@@ -179,7 +179,7 @@ describe('R2 A — reset de teste não deixa replay órfão nem vínculo inváli
     const c = await legado();
     const l = await entrada(c, { nome: 'COMPRA', qtd: 500 });
     const { t, derivadoId } = await transfComDerivadoLegado(c, l, 120, c.B);
-    const derivado = (await prisma().lote.findMany({ where: { cliente_id: c.cliente.id, NOT: { id: l.id } } }))[0];
+    const derivado = (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, NOT: { id: l.id } } }))[0];
     assert.ok(derivado && derivado.id === derivadoId && derivado.origem === 'MOVIMENTAÇÃO', 'derivado legado da transferência parcial');
     const casos = [
       () => prisma().suplementacaoLote.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { lote_id: derivado.id, lote_nome: derivado.nome } } }),
@@ -212,7 +212,7 @@ describe('R2 A — reset de teste não deixa replay órfão nem vínculo inváli
     const auditReset = depois1.find((a) => a.acao === 'reset_rebanho_teste');
     assert.deepEqual(auditReset.dados_novos.movimentacao_ids, [t.movimentacao.id]);
     assert.deepEqual(auditReset.dados_novos.operacoes_invalidadas.map((o) => o.operation_key), [tBody.operation_id]);
-    const loteDepois = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } } });
+    const loteDepois = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } } });
     assert.deepEqual([loteDepois.quantidade_cabecas, loteDepois.area_atual_id, loteDepois.status, loteDepois.categoria], [500, c.A.id, 'Ativo', BOI]);
     const antes2 = await contagem(c);
     let backup2 = 0;

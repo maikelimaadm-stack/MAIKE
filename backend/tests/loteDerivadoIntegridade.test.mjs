@@ -53,7 +53,7 @@ const criarLote = async (token, payload) => {
   });
   assert.equal(r.statusCode, 201, r.body);
   if (!derivada) return r.json();
-  await getPrismaClient().lote.update({ where: { id: r.json().id }, data: { origem: payload.origem } });
+  await getPrismaClient().entradaAnimais.update({ where: { id: r.json().id }, data: { origem: payload.origem } });
   return { ...r.json(), origem: payload.origem };
 };
 
@@ -75,7 +75,7 @@ const casoReal = async (token, clienteId, origemDerivado = 'MOVIMENTAÇÃO') => 
 };
 
 const cabecasDoTenant = async (clienteId) => {
-  const lotes = await getPrismaClient().lote.findMany({ where: { cliente_id: clienteId }, select: { quantidade_cabecas: true } });
+  const lotes = await getPrismaClient().entradaAnimais.findMany({ where: { cliente_id: clienteId }, select: { quantidade_cabecas: true } });
   return lotes.reduce((t, l) => t + l.quantidade_cabecas, 0);
 };
 
@@ -92,7 +92,7 @@ describe('Lote gerado por manejo — exclusão bloqueada no servidor', () => {
 
     const prisma = getPrismaClient();
     assert.equal(await cabecasDoTenant(cliente.id), 500, 'nenhuma cabeça some');
-    assert.equal(await prisma.lote.count({ where: { cliente_id: cliente.id } }), 2);
+    assert.equal(await prisma.entradaAnimais.count({ where: { cliente_id: cliente.id } }), 2);
     assert.equal(await prisma.movimentacaoMapa.count({ where: { cliente_id: cliente.id } }), 1);
   });
 
@@ -104,7 +104,7 @@ describe('Lote gerado por manejo — exclusão bloqueada no servidor', () => {
       assert.equal(del.statusCode, 409, origem);
       assert.equal(del.json().details?.vinculo, 'lote_gerado_por_manejo', origem);
     }
-    assert.equal(await getPrismaClient().lote.count({ where: { cliente_id: cliente.id } }), 5);
+    assert.equal(await getPrismaClient().entradaAnimais.count({ where: { cliente_id: cliente.id } }), 5);
   });
 
   test('controles: lote manual sem vínculo e lote de Nascimento continuam excluíveis; lote manual com vínculo segue bloqueado pelo vínculo', async () => {
@@ -152,7 +152,7 @@ describe('PATCH /lotes — classe da origem e entrada histórica imutáveis', ()
       assert.equal(r.statusCode, 400, JSON.stringify(payload));
       assert.equal(r.json().code, 'REQUEST_VALIDATION_FAILED');
     }
-    assert.equal((await getPrismaClient().lote.findFirst({ where: { id: livre.id } })).quantidade_entrada, 500);
+    assert.equal((await getPrismaClient().entradaAnimais.findFirst({ where: { id: livre.id } })).quantidade_entrada, 500);
   });
 });
 
@@ -166,14 +166,14 @@ describe('Editar/excluir o lançamento só sem nada depois da entrada (D-PROD-87
     const { cliente, token } = await tenant();
     const { lote1 } = await casoReal(token, cliente.id);
     const prisma = getPrismaClient();
-    const antes = await prisma.lote.findFirst({ where: { id: lote1.id } });
+    const antes = await prisma.entradaAnimais.findFirst({ where: { id: lote1.id } });
     for (const payload of CAMPOS_CADASTRO) {
       const r = await app.inject({ method: 'PATCH', url: `/lotes/${lote1.id}`, headers: auth(token), payload });
       assert.equal(r.statusCode, 409, JSON.stringify(payload));
       assert.equal(r.json().code, 'LOTE_UPDATE_BLOCKED');
       assert.equal(r.json().details?.vinculo, 'movimentacoes_mapa');
     }
-    assert.deepEqual(await prisma.lote.findFirst({ where: { id: lote1.id } }), antes);
+    assert.deepEqual(await prisma.entradaAnimais.findFirst({ where: { id: lote1.id } }), antes);
   });
 
   test('lote 2 (gerado por manejo): editar → 409 (lote_gerado_por_manejo); excluir → 409', async () => {
@@ -183,7 +183,7 @@ describe('Editar/excluir o lançamento só sem nada depois da entrada (D-PROD-87
     assert.equal(r.statusCode, 409);
     assert.equal(r.json().code, 'LOTE_UPDATE_BLOCKED');
     assert.equal(r.json().details?.vinculo, 'lote_gerado_por_manejo');
-    assert.equal((await getPrismaClient().lote.findFirst({ where: { id: lote2.id } })).origem, 'MOVIMENTAÇÃO');
+    assert.equal((await getPrismaClient().entradaAnimais.findFirst({ where: { id: lote2.id } })).origem, 'MOVIMENTAÇÃO');
   });
 
   test('destino de unificação (recebeu cabeças, nenhum registro o cita): editar e excluir → 409 lote_com_manejo', async () => {
@@ -231,14 +231,14 @@ describe('Cadastro = entrada (D-PROD-85): POST não gera manejo', () => {
     const { cliente, token } = await tenant();
     const prisma = getPrismaClient();
     const antes = {
-      lotes: await prisma.lote.count({ where: { cliente_id: cliente.id } }),
+      lotes: await prisma.entradaAnimais.count({ where: { cliente_id: cliente.id } }),
       mapa: await prisma.movimentacaoMapa.count({ where: { cliente_id: cliente.id } }),
       pecuaria: await prisma.movimentacaoPecuaria.count({ where: { cliente_id: cliente.id } }),
     };
     const lote = await criarLote(token, { quantidade_cabecas: 500, origem: 'COMPRA', motivo_entrada: 'Compra' });
     assert.equal(lote.quantidade_entrada, 500);
     assert.equal(lote.quantidade_cabecas, 500);
-    assert.equal(await prisma.lote.count({ where: { cliente_id: cliente.id } }), antes.lotes + 1);
+    assert.equal(await prisma.entradaAnimais.count({ where: { cliente_id: cliente.id } }), antes.lotes + 1);
     assert.equal(await prisma.movimentacaoMapa.count({ where: { cliente_id: cliente.id } }), antes.mapa);
     assert.equal(await prisma.movimentacaoPecuaria.count({ where: { cliente_id: cliente.id } }), antes.pecuaria);
   });

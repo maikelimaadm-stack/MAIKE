@@ -75,7 +75,7 @@ const origensPorPosicao = async (prisma, clienteId, ids) => {
       SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS saldo,
              l.data_entrada, l.numero_lote, l.motivo_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
         FROM "PartidaRebanho" x
-        LEFT JOIN "Lote" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
+        LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
        WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa
        GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_lote, l.motivo_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
       HAVING SUM(x.delta) > 0`

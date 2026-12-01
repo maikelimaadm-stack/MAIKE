@@ -77,13 +77,13 @@ const contar = async (c) => {
   const p = prisma();
   const where = { cliente_id: c.cliente.id };
   return JSON.stringify([
-    await p.lote.count({ where }),
+    await p.entradaAnimais.count({ where }),
     await p.eventoRebanho.count({ where }),
     await p.partidaRebanho.count({ where }),
     await p.movimentacaoMapa.count({ where }),
     await p.areaPastagem.count({ where }),
     await p.auditLog.count({ where }),
-    (await p.lote.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.nome, l.raca_predominante, l.updatedAt.toISOString()]),
+    (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.nome, l.raca_predominante, l.updatedAt.toISOString()]),
   ]);
 };
 const negado = async (c, acao) => {
@@ -122,7 +122,7 @@ describe('operador sem nenhuma permissão (sem linha) — nada por requisição 
     await negado(c, () => req('POST', '/lotes', c.tokOp, c.corpoLote('X')));
     await negado(c, () => req('PATCH', `/lotes/${c.lote.id}`, c.tokOp, { nome: 'HACK' }));
     await negado(c, () => req('DELETE', `/lotes/${c.lote.id}`, c.tokOp));
-    await negado(c, () => req('POST', `/lotes/${c.lote.id}/correcao-entrada`, c.tokOp, { operation_id: opId(), motivo: 'x', estado_esperado: { updated_date: c.lote.updated_date }, campos: { quantidade: 1 } }));
+    await negado(c, () => req('POST', `/lotes/${c.lote.id}/correcao-entrada`, c.tokOp, { operation_id: opId(), motivo: 'x', estado_esperado: { updated_date: c.entradaAnimais.updated_date }, campos: { quantidade: 1 } }));
     await negado(c, () => transferir(c, c.tokOp));
     await negado(c, () => req('POST', '/areas-pastagem', c.tokOp, { empresa_id: c.empresa.id, setor_id: c.setor.id, nome: 'HACK', tamanho_hectares: 1 }));
   });
