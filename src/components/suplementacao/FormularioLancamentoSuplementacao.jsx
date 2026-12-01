@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import LancField from "@/components/cadastro/base1/LancField";
@@ -48,8 +48,6 @@ import { listEmpresas } from "@/services/empresaService";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { createPageUrl } from "@/utils";
 import { QUERY_FORMULACOES_LANCAMENTO, rotuloDoTipo } from "@/services/formulacaoCadastroService";
-import { calcularFechamentoConsumo } from "@/domain/suplementacao/fechamentoConsumo";
-import { ResumoFechamentoConsumo } from "./FarolConsumo";
 import CampoLotes from "@/components/estoque/CampoLotes";
 import { ESCOLHA_LOTE_INICIAL, corpoDaEscolha, mensagemDeLoteVencido, pendenciaDoLote } from "@/lib/estoqueLotesRegras";
 
@@ -84,8 +82,6 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
   const opEmEdicao = edicao?.operationId ?? null;
   const eventoEmEdicao = edicao?.payload?.evento ?? null;
   const empresaSelecionadaId = localStorage.getItem("empresa_selecionada_id");
-  // Ajuda da data do abastecimento (aria-describedby do campo).
-  const idRegraData = useId();
   const parseDateLocal = (value) => {
     if (!value) return null;
     if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -839,10 +835,6 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
               <Info rotulo="Lotes">{loadingLotes ? "..." : `${formatDecimal(lotes.length, 0, true)} lote(s) - ${formatDecimal(totalCabecas, 0, true)} cabeças`}</Info>
               <Info rotulo="Peso médio">{pesoMedioGeral > 0 ? `${formatDecimal(pesoMedioGeral, 1)} kg` : "-"}</Info>
             </div>
-            <OrigemDoPeso resumo={resumoPeso} totalCabecas={totalCabecas} baseEmGramas={baseEmGramas} />
-            {ultimoEvento && diasPeriodo ? (
-              <p className="mt-1 text-[11px] text-slate-500">Último lançamento: {formatDateBR(ultimoEvento.data_lancamento)} • Período: {formatDecimal(diasPeriodo, 0, true)} dia(s)</p>
-            ) : null}
           </LancLoteAviso>
           <AvisoSemPeso resumo={resumoPeso} totalCabecas={totalCabecas} baseEmGramas={baseEmGramas} />
 
@@ -861,7 +853,6 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
               <Input
                 type="date"
                 aria-label="Data em que o sal foi colocado no cocho"
-                aria-describedby={idRegraData}
                 value={formData.data_lancamento}
                 onChange={(e) => {
                   dataLancamentoEditada.current = true;
@@ -874,7 +865,6 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
               <Input type="date" value={formData.data_fim_consumo_anterior} onChange={(e) => setFormData((prev) => ({ ...prev, data_fim_consumo_anterior: e.target.value }))} className={LL_CTL} />
             </LancField>
           </LancLoteGrade>
-          <p id={idRegraData} className="mk-ll__item-rodape">Informe o dia em que o sal foi colocado, mesmo que esteja registrando depois. A estimativa desconta o consumo por dia, a partir do dia seguinte ao abastecimento.</p>
 
           <LancField label="Formulação" required>
             <B1Select
@@ -891,9 +881,6 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
               ))}
             </B1Select>
           </LancField>
-          {formulacaoSelecionada ? (
-            <p className="mk-ll__item-rodape" data-testid="suplementacao-produto-da-formulacao">Produto no cocho: {nomeProduto}</p>
-          ) : null}
 
           <LancLoteGrade className="items-start">
             {/* D-PROD-310: a unidade ao lado da quantidade (kg e as conversões do cadastro do produto); o estoque é em kg. */}
@@ -931,9 +918,6 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
               >
                 <Input type="text" inputMode="decimal" aria-label="Sobra no cocho (kg)" value={formData.sobra_kg} onChange={(e) => setFormData((prev) => ({ ...prev, sobra_kg: e.target.value }))} className={LL_CTL} placeholder="Não medida" />
               </LancField>
-              {ultimoEvento && ultimoEvento.dias_periodo == null && !sobraFoiInformada ? (
-                <p className="mk-ll__item-rodape" data-testid="suplementacao-sobra-nao-medida">Sem sobra medida, o fechamento conta 0 e fica marcado como aproximado.</p>
-              ) : null}
             </div>
           </LancLoteGrade>
 
@@ -971,98 +955,6 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
           ) : null}
           {depositoVinculado?.local_estoque_id && formulacaoSelecionada && produtoSelecionado && saldoNoDeposito <= 0 ? (
             <LancLoteAviso tom="vermelho" data-testid="suplementacao-sem-saldo">Produto sem saldo disponível neste depósito/local de estoque.</LancLoteAviso>
-          ) : null}
-
-          {/* Consumo do fechamento / estimativa */}
-          {ultimoEvento ? (() => {
-            const sobraAnterior = ultimoEvento.sobra_kg || 0;
-            const fornecidoAnterior = ultimoEvento.quantidade_total_kg || 0;
-            const diasAnterior = ultimoEvento.dias_periodo || diasPeriodo || 0;
-            const totalDisponivelAnterior = ultimoEvento.dias_periodo != null ? fornecidoAnterior : fornecidoAnterior + sobraAnterior;
-            const sobraFechamento = ultimoEvento.dias_periodo != null ? sobraAnterior : sobraInformada;
-            const consumoDiarioAnterior = ultimoEvento.consumo_diario_grupo_kg || safeDivide(Math.max(0, totalDisponivelAnterior - sobraFechamento), diasAnterior);
-            const consumoPorCabAnterior = safeDivide(consumoDiarioAnterior, ultimoEvento.total_cabecas_afetadas || 0);
-            const consumidoAnterior = Math.max(0, totalDisponivelAnterior - sobraFechamento);
-            return (
-              <LancLoteAviso tom="neutro" data-testid="suplementacao-fechamento-anterior">
-                <p className="font-semibold text-slate-800">Consumo do fechamento / estimativa</p>
-                <Kpis
-                  itens={[
-                    { rotulo: "Fornecido", valor: `${fornecidoAnterior.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg` },
-                    { rotulo: "Consumido", valor: `${consumidoAnterior.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg` },
-                    { rotulo: "Consumo/dia", valor: `${consumoDiarioAnterior.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg` },
-                    { rotulo: "Consumo/cab/dia", valor: `${consumoPorCabAnterior.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kg` },
-                  ]}
-                />
-                <p className="mt-1 text-[11px] text-slate-500">Período analisado: {formatDecimal(diasAnterior, 0, true)} dia(s) • Cabeças: {formatDecimal(ultimoEvento.total_cabecas_afetadas || 0, 0, true)}</p>
-                {/* D-PROD-206: prévia do farol do fechamento (o que será gravado ao salvar). */}
-                {ultimoEvento.dias_periodo == null && diasAnterior > 0 ? (
-                  <div className="mt-1.5">
-                    <ResumoFechamentoConsumo
-                      previa
-                      // As células sem borda dos números acima (Fornecido, Consumido…): sem caixa dentro do aviso.
-                      desenho="kpis"
-                      resumo={calcularFechamentoConsumo({
-                        evento: ultimoEvento,
-                        consumoTotalKg: consumidoAnterior,
-                        diasPeriodo: diasAnterior,
-                        sobraInformada: sobraFoiInformada,
-                        faixaPercentual: Object.prototype.hasOwnProperty.call(ultimoEvento, "faixa_tolerancia_percentual")
-                          ? ultimoEvento.faixa_tolerancia_percentual
-                          : formulacoes.find((f) => String(f.id) === String(ultimoEvento.formulacao_id))?.faixa_tolerancia_percentual ?? null,
-                        custoUnitarioKg: ultimoEvento.custo_unitario_kg ?? null,
-                        compartilhado: cicloCompartilhado === true,
-                      })}
-                    />
-                  </div>
-                ) : null}
-              </LancLoteAviso>
-            );
-          })() : null}
-
-          {/* D-PROD-210: painel da base g/cab/dia — meta fixa por cabeça, sem peso. */}
-          {baseEmGramas && consumoPV.cabecasConsomem > 0 && consumoEsperadoGrupoDiaPV > 0 ? (
-            <LancLoteAviso tom="neutro" data-testid="suplementacao-painel-g">
-              <p className="font-semibold text-slate-800">Consumo esperado em g/cab/dia da formulação</p>
-              <Kpis
-                itens={[
-                  { rotulo: "Meta/cab/dia", valor: `${formatDecimal(consumoPV.gCabDiaEsperado || 0, 0, true)} g`, testId: "suplementacao-meta-g" },
-                  { rotulo: "Cabeças que consomem", valor: formatDecimal(consumoPV.cabecasConsomem, 0, true) },
-                  { rotulo: "Esperado grupo/dia", valor: `${consumoEsperadoGrupoDiaPV.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`, testId: "suplementacao-esperado-grupo" },
-                ]}
-              />
-              {consumoPV.cabecasNaoConsomem > 0 ? (
-                <p className="mt-1 text-[11px] text-slate-500" data-testid="suplementacao-nao-consomem">
-                  {formatDecimal(consumoPV.cabecasNaoConsomem, 0, true)} cabeça(s) não consomem esta formulação (regra da categoria): ficam fora do esperado.
-                </p>
-              ) : null}
-              {consumoPV.porLote.some((l) => l.origem === "regra") ? (
-                <p className="mt-1 text-[11px] text-slate-500">Categorias com g/cab/dia próprio na formulação entram com os gramas delas.</p>
-              ) : null}
-            </LancLoteAviso>
-          ) : null}
-
-          {/* Painel %PV - quando disponível */}
-          {pctPV > 0 && pesoMedioGeral > 0 && totalCabecas > 0 ? (
-            <LancLoteAviso tom="neutro" data-testid="suplementacao-painel-pv">
-              <p className="font-semibold text-slate-800">Consumo esperado por %PV da formulação</p>
-              <Kpis
-                itens={[
-                  { rotulo: "%PV", valor: `${formatDecimal(pctPV, 3)}%` },
-                  { rotulo: "Peso médio", valor: `${pesoMedioGeral.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg` },
-                  { rotulo: "Esperado/cab/dia", valor: `${consumoEsperadoCabDiaPV.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kg` },
-                  { rotulo: "Esperado grupo/dia", valor: `${consumoEsperadoGrupoDiaPV.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`, testId: "suplementacao-esperado-grupo" },
-                ]}
-              />
-              {consumoPV.cabecasNaoConsomem > 0 ? (
-                <p className="mt-1 text-[11px] text-slate-500" data-testid="suplementacao-nao-consomem">
-                  {formatDecimal(consumoPV.cabecasNaoConsomem, 0, true)} cabeça(s) não consomem esta formulação (regra da categoria): ficam fora do esperado.
-                </p>
-              ) : null}
-              {consumoPV.porLote.some((l) => l.origem === "regra") ? (
-                <p className="mt-1 text-[11px] text-slate-500">Categorias com % PV próprio na formulação entram com o % delas.</p>
-              ) : null}
-            </LancLoteAviso>
           ) : null}
 
           {/* Consumo por lote (novo lançamento): um item por lote, como os itens dos manejos. */}
@@ -1268,20 +1160,6 @@ function Kpis({ itens, colunas = 4, className }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-/**
- * D-PROD-201 — de onde vem o peso do consumo por %PV (linha do resumo).
- * D-PROD-210: na base g/cab/dia a meta não usa peso — a linha não aparece.
- * @param {{ resumo: ReturnType<typeof resumoPesoDosLotes>, totalCabecas: number, baseEmGramas?: boolean }} props
- */
-function OrigemDoPeso({ resumo, totalCabecas, baseEmGramas = false }) {
-  if (!(totalCabecas > 0) || baseEmGramas || !(resumo.cabecasComPeso > 0)) return null;
-  return (
-    <p className="mt-1 text-[11px] text-slate-500" data-testid="suplementacao-peso-origem">
-      Peso para o consumo: {resumo.cabecasProjetado === resumo.cabecasComPeso ? "peso projetado de hoje" : resumo.cabecasProjetado > 0 ? "peso projetado de hoje (ou o último peso, sem projeção)" : "último peso (pesagem ou entrada)"}.
-    </p>
   );
 }
 

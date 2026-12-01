@@ -48,6 +48,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- D-PROD-396: áudio no comentário da tarefa. A ponte do app pede o microfone ao sistema quando a tela pede
+         (gravar pede RECORD_AUDIO e MODIFY_AUDIO_SETTINGS). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- D-PROD-346: aviso de registros esperando envio com o app fechado (Android 13+ pede a permissão). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />

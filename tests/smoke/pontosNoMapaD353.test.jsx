@@ -49,7 +49,7 @@ import useMapRenderer from "@/components/mapa/useMapRenderer.jsx";
 import { deveComecarToqueLongo } from "@/domain/mapa/cliqueArea";
 import { esperarImagens, instalarCanvasFalso } from "./helpers/canvasLotesFalso.js";
 
-const marcadores = vi.hoisted(() => /** @type {any[]} */ ([]));
+const marcadores = vi.hoisted(() => /** @type {any[]} */([]));
 vi.mock("@/lib/maplibre/lifecycle.js", async (orig) => {
   const real = await orig();
   class Marker {
@@ -92,11 +92,11 @@ vi.mock("@/lib/maplibre/lifecycle.js", async (orig) => {
     addTo() {
       return this;
     }
-    remove() {}
+    remove() { }
   }
   const popups = [];
   globalThis.__popupsD353 = popups;
-  return { ...real, maplibregl: { Marker, Popup, LngLatBounds: class {} }, setSourceData: (map, id, data) => map?.data?.set(id, data) };
+  return { ...real, maplibregl: { Marker, Popup, LngLatBounds: class { } }, setSourceData: (map, id, data) => map?.data?.set(id, data) };
 });
 
 /** Mapa falso: fontes, camadas (com `beforeId`), imagens, eventos e o que está "desenhado" sob o ponto. */
@@ -159,7 +159,7 @@ const disparar = (map, ev, camada, e) => {
 
 const montar = () => {
   const map = mkMap();
-  const { result } = renderHook(() => useMapRenderer(/** @type {any} */ ({ current: map })));
+  const { result } = renderHook(() => useMapRenderer(/** @type {any} */({ current: map })));
   return { map, r: result.current };
 };
 
@@ -206,7 +206,7 @@ describe("P353-1 — imagem por chave", () => {
     const [f] = feicoes(map, SUPL_SOURCE_ID);
     expect(f.geometry.coordinates).toEqual([0.005, -0.005]);
     expect(f.properties).toMatchObject({ id: "c1", titulo: `Cocho Norte — ${TXT_75}` });
-    expect(f.properties.imagem).toBe(chaveImagemPonto("mg-supl", { urls: [urlIconeCocho(0.75, true)], base: 36, cor: "#10b981" }));
+    expect(f.properties.imagem).toBe(chaveImagemPonto("mg-supl", { urls: [urlIconeCocho(0.75, true)], base: 42, cor: "#10b981" }));
     expect(f.properties.reserva).toMatch(/^mg-supl-res\|#10b981\|/);
     expect(map.images.has(f.properties.imagem)).toBe(true);
     expect(map.images.has(f.properties.reserva)).toBe(true);
@@ -251,18 +251,18 @@ describe("P353-1 — imagem por chave", () => {
     await r.syncPontos([BEBEDOURO, { ...BEBEDOURO, id: "p2", tipo: "PORTEIRA", nome: "Porteira" }], true, [ICONE_BEB], vi.fn());
     const [beb, porteira] = feicoes(map, PONTOS_SOURCE_ID);
     expect(beb.properties).toMatchObject({ id: "p1", titulo: "Bebedouro 1" });
-    expect(beb.properties.imagem).toBe(chaveImagemPonto("mg-ponto", { urls: [ICONE_BEB.icone_url], base: 40, cor: "#0284c7" }));
+    expect(beb.properties.imagem).toBe(chaveImagemPonto("mg-ponto", { urls: [ICONE_BEB.icone_url], base: 44, cor: "#0284c7" }));
     // figura de outra origem é pedida com CORS (sem ele o canvas ficaria sujo)
     expect(canvas.crossOrigin.at(-1)).toBe("anonymous");
-    // 64 × 64 → 40 × 40, centrada
+    // 64 × 64 → 44 × 44, centrada
     const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.args[0]?._src === ICONE_BEB.icone_url);
-    expect(fig.args.slice(1)).toEqual([0, 0, 40, 40]);
+    expect(fig.args.slice(1)).toEqual([0, 0, 44, 44]);
     // sem ícone: o círculo da cor (raio 20, borda branca 3 px, sombra), como o marcador antigo
-    expect(porteira.properties.imagem).toBe(chaveImagemPonto("mg-ponto", { urls: [], base: 40, cor: "#0284c7" }));
+    expect(porteira.properties.imagem).toBe(chaveImagemPonto("mg-ponto", { urls: [], base: 44, cor: "#0284c7" }));
     const cor = canvas.chamadas.find((c) => c.nome === "arc" && c.estado.fillStyle === "#0284c7");
     expect(cor.args[2]).toBe(17);
     const branco = canvas.chamadas.find((c) => c.nome === "fill" && c.estado.shadowColor === "rgba(0,0,0,.35)" && c.largura === 48);
-    expect(branco.estado).toMatchObject({ fillStyle: "#ffffff", shadowBlur: 3, shadowOffsetY: 1 });
+    expect(branco.estado).toMatchObject({ fillStyle: "#d8dee6", shadowBlur: 3, shadowOffsetY: 1 });
   });
 });
 
@@ -274,23 +274,23 @@ describe("P353-2 — selo e farol do cocho", () => {
     const [f] = feicoes(map, SUPL_SOURCE_ID);
     const { img } = map.images.get(f.properties.imagem);
     // imagem simétrica em volta do centro do ícone (âncora center, como o marcador)
-    expect([img.width, img.height]).toEqual([50, 52]);
-    const cx = 25, cy = 26;
-    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 50);
-    expect(fig.args.slice(1)).toEqual([cx - 17, cy - 18, 34, 36]);
+    expect([img.width, img.height]).toEqual([54, 54]);
+    const cx = 27, cy = 27;
+    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 54);
+    expect(fig.args.slice(1)).toEqual([cx - 19.5, cy - 21, 39, 42]);
     // selo
     const s = { x: cx + SELO_SUPL.dx, y: cy + SELO_SUPL.dy };
-    const borda = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 50 && c.args[0] === s.x && c.args[1] === s.y && c.args[2] === 8);
+    const borda = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 54 && c.args[0] === s.x && c.args[1] === s.y && c.args[2] === 8);
     expect(borda.estado.fillStyle).toBe("#ffffff");
-    const fundo = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 50 && c.args[0] === s.x && c.args[1] === s.y && c.args[2] === 6);
+    const fundo = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 54 && c.args[0] === s.x && c.args[1] === s.y && c.args[2] === 6);
     expect(fundo.estado.fillStyle).toBe(CORES_SELO_SUPLEMENTACAO.neutro.fundo);
-    const sombra = canvas.chamadas.find((c) => c.nome === "fill" && c.largura === 50 && c.estado.shadowBlur === 2);
+    const sombra = canvas.chamadas.find((c) => c.nome === "fill" && c.largura === 54 && c.estado.shadowBlur === 2);
     expect(sombra.estado).toMatchObject({ shadowColor: "rgba(0,0,0,.35)", shadowOffsetY: 1 });
     const texto = canvas.chamadas.find((c) => c.nome === "fillText" && c.args[0] === "?");
     expect(texto.args[1]).toBe(s.x);
-    expect(texto.estado).toMatchObject({ fillStyle: "#ffffff", font: "700 10px Inter, Arial, sans-serif", textAlign: "center" });
+    expect(texto.estado).toMatchObject({ fillStyle: "#ffffff", font: "700 9.5px Inter, Arial, sans-serif", textAlign: "center" });
     // farol
-    const farol = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 50 && c.estado.fillStyle === "#dc2626");
+    const farol = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 54 && c.estado.fillStyle === "#dc2626");
     expect(farol.args.slice(0, 3)).toEqual([cx + FAROL_SUPL.dx, cy + FAROL_SUPL.dy, 4]);
     // o título leva o nível e o farol (o que era o aria-label)
     expect(f.properties.titulo).toBe(`Cocho Norte — ${TXT_SEM_PV} · Leitura: Cocho vazio`);
@@ -326,24 +326,23 @@ describe("P353-3 — tarefa", () => {
     expect(f.properties).toMatchObject({ id: "t1", urgente: true, titulo: `Cerca — prioridade Urgente — ${ind.descricao}` });
     const { iconUrl, cor } = resolverIconeTarefa(TAREFA, []);
     expect(iconUrl).toBe(urlIconeTarefa("Urgente"));
-    expect(f.properties.imagem).toBe(chaveImagemPonto("mg-tarefa", { urls: [iconUrl], base: 40, cor, indicador: ind }));
+    expect(f.properties.imagem).toBe(chaveImagemPonto("mg-tarefa", { urls: [iconUrl], base: 42, cor, indicador: ind }));
     const { img } = map.images.get(f.properties.imagem);
-    expect([img.width, img.height]).toEqual([50, 40]);
-    // figura 40 × 44 → 36 × 40, centrada
-    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 50);
-    expect(fig.args.slice(1)).toEqual([7, 0, 36, 40]);
-    // pílula de 22 × 22: direita em 25 + 18 + 7 = 50, pé em 20 + 20 − 4 = 36
-    // (a reserva também leva o "3d", numa imagem de outra largura)
-    const texto = canvas.chamadas.find((c) => c.nome === "fillText" && c.largura === 50 && c.args[0] === "3d");
-    expect(texto.args[1]).toBe(50 - 11);
-    expect(texto.estado).toMatchObject({ fillStyle: "#ffffff", font: "700 10px Arial, sans-serif" });
-    const fundo = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 50 && c.estado.fillStyle === ind.cor);
-    expect(fundo.args[1]).toBe(36 - 11);
+    expect([img.width, img.height]).toEqual([46, 54]);
+    // figura 116.56 × 124.13 → 39 × 42, centrada
+    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 46);
+    expect(fig.args.slice(1)).toEqual([3.5, 6, 39, 42]);
+    // pílula de 16 × 16 no canto superior direito
+    const texto = canvas.chamadas.find((c) => c.nome === "fillText" && c.largura === 46 && c.args[0] === "3d");
+    expect(texto.args[1]).toBe(36);
+    expect(texto.estado).toMatchObject({ fillStyle: "#ffffff", font: "700 9px Inter, Arial, sans-serif" });
+    const fundo = canvas.chamadas.find((c) => c.nome === "arc" && c.largura === 46 && c.estado.fillStyle === ind.cor);
+    expect(fundo.args[1]).toBe(12);
     // centrada a pílula no "99+" mais largo: 6 px por letra + folga + borda = 26
     canvas.chamadas.length = 0;
     await r.syncTarefas([{ ...TAREFA, data_prevista: "2027-06-01" }], [AREA], [], vi.fn(), "2026-11-26");
-    const t99 = canvas.chamadas.find((c) => c.nome === "fillText" && c.largura === 50 && c.args[0] === "99+");
-    expect(t99.args[1]).toBe(50 - 13);
+    const t99 = canvas.chamadas.find((c) => c.nome === "fillText" && c.largura === 46 && c.args[0] === "99+");
+    expect(t99.args[1]).toBe(33);
   });
 
   it("Urgente por cima das outras (symbol-sort-key); mudar prazo/estado troca a imagem do MESMO ponto", async () => {
@@ -388,7 +387,7 @@ describe("P353-4 — ordem das camadas", () => {
     const map = mkMap();
     map.addLayer({ id: LOTES_LAYER_ID });
     map.addLayer({ id: LOTES_IDENT_LAYER_ID });
-    const { result } = renderHook(() => useMapRenderer(/** @type {any} */ ({ current: map })));
+    const { result } = renderHook(() => useMapRenderer(/** @type {any} */({ current: map })));
     result.current.ensureLayers();
     const ids = map.layers.map((l) => l.id);
     expect(ids.indexOf(PONTOS_LAYER_ID)).toBeLessThan(ids.indexOf(LOTES_LAYER_ID));
@@ -510,7 +509,7 @@ describe("P353-5 — clique", () => {
 
 describe("P353-6 — reserva", () => {
   it("figura que não carrega: o ponto fica com a reserva (círculo da cor + selo), avisa uma vez e tenta de novo", async () => {
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => { });
     canvas.falharUrl = (u) => u === urlIconeCocho(0, true);
     const { map, r } = montar();
     renderer = r;
@@ -534,7 +533,7 @@ describe("P353-6 — reserva", () => {
   });
 
   it("ícone de outra origem que SUJA o canvas: reserva, sem quebrar — o próximo desenho (lote ou ponto) sai num canvas limpo", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => { });
     canvas.sujarCom = (u) => u.startsWith("https://");
     const { map, r } = montar();
     renderer = r;
@@ -550,7 +549,7 @@ describe("P353-6 — reserva", () => {
   });
 
   it("figura remota que falha: a falha é lembrada por MS_FALHA_FIGURA (N pontos/sincronizações = 1 download); depois tenta de novo, até MAX_TENTATIVAS_IMAGEM", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => { });
     let relogio = 1000;
     vi.spyOn(performance, "now").mockImplementation(() => relogio);
     canvas.falharUrl = (u) => u.startsWith("https://");
@@ -613,7 +612,7 @@ describe("P353-6 — reserva", () => {
     await r.syncTarefas([TAREFA], [AREA], [icone], vi.fn(), "2026-11-26");
     const [f] = feicoes(map, TAREFAS_SOURCE_ID);
     expect(map.images.has(f.properties.imagem)).toBe(true);
-    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 50);
+    const fig = canvas.chamadas.find((c) => c.nome === "drawImage" && c.largura === 46);
     expect(fig.args[0]._src).toBe(urlIconeTarefa("Urgente"));
   });
 });
@@ -746,8 +745,8 @@ describe("P353-9 — revisão: sobrepostos, objeto novo e margem transparente", 
     r.syncAreas([AREA], true, onArea, vi.fn(), null);
     await r.syncPontosSuplementacao([cocho({ indicador_percentual: 0.5, indicador_neutro: true })], true, [], onSupl);
     const [f] = feicoes(map, SUPL_SOURCE_ID);
-    // o ícone visível (34 × 36) vai na fonte; a imagem tem 50 × 52 por causa do selo
-    expect([f.properties.hw, f.properties.hh]).toEqual([17, 18]);
+    // o ícone visível (39 × 42) vai na fonte; a imagem tem 50 × 52 por causa do selo
+    expect([f.properties.hw, f.properties.hh]).toEqual([19.5, 21]);
     const centro = map.project(f.geometry.coordinates);
     map.sobPonto = { [SUPL_LAYER_ID]: [f] };
     const tocar = (dx, dy) => {

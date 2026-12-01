@@ -11402,6 +11402,8 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **App:** APK oficial **1.0.10** (código 11, `nativoMinimo` 5: o pacote novo roda no APK anterior).
 - **Testes:** `editorNoMapaD385.test.jsx` (E1–E10), `mapaControlesV13`, `mapaFocoBarraV12` (BARRA-9 a 11), `mapaPreferenciasIntegrada` (localização liga/desliga e centralizar).
 
+> **Emenda (2026-12-01, PR #485):** a metragem de cada lado do desenho (régua, pasto, linha) passa a ser **marcador do próprio mapa**, no meio do lado (`marcadoresDasMedidas`). Antes era desenhada por cima do mapa e, no app, corria atrás dele com atraso ao arrastar ("as metragens parecem se mover"). A metragem do lado que está sendo desenhado fica numa pílula logo abaixo da mira (lugar fixo da tela). A letra das metragens diminui de 12 para 10,5 px (`MEDIDA_VISUAL`), a pedido do proprietário. Na edição da forma, a metragem fica um pouco acima do meio do lado, para não cobrir o pontinho de incluir ponto. Testes: `editorNoMapaD385` (E7 e E9b).
+
 ## D-PROD-386 — Estoque: relatório "Estoque atual" por categoria (aba Relatório)
 
 **Data:** 2026-11-30 · **Origem:** o proprietário: "agora preciso de um relatório para estoque", "queria saber apenas de estoque atual", "analise meu sistema [...] meu repositório makgestão [...] cabeçalhos com nome da empresa, logo e organização [...] pegue modelos de estoque como do app de referência" e, depois de três rodadas sobre os modelos, "perfeito [...] pode construir no sistema" · **Migration:** nenhuma
@@ -11622,4 +11624,45 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Não muda:** a tabela, onde os dois cliques na linha e o ⚡ ("Ver movimentos", "Ver lotes e validade") continuam.
 - **Testes:** `tests/smoke/estoqueRelatorio.test.jsx` (cartão não abre; tabela abre).
 
-<!-- Próxima decisão: D-PROD-398 -->
+## D-PROD-398 — Tarefas no app: botões de ação, comentários com áudio, lista por situação e vários responsáveis (FATIA 3 de 6)
+
+**Data:** 2026-11-30 · **Origem:** missão "tarefas no padrão do app de campo" (D-PROD-391), parte 3; o proprietário: "vamos iniciar então" · **Migration:** nenhuma · **APK:** novo (permissão do microfone)
+
+> **Numeração:** nasceu D-PROD-394 (a `main` deu aos cartões do Saldo do estoque), passou a D-PROD-396 (a `main` deu à entrada de animais do rebanho, etapa 2); a D-PROD-397 está reservada pela PR #484 (estoque). Esta é a **D-PROD-398**.
+
+- **Tela da tarefa:** a situação muda só pelos botões de ação (Iniciar, Pausar, Retomar, Concluir, Reabrir, Cancelar), com as regras do servidor (D-PROD-392) conferidas também no aparelho. Os botões aparecem para quem gerencia ou é responsável. Concluir pede o que foi feito; Reabrir e Cancelar pedem o motivo; Pausar aceita o motivo. Saem o "Registrar evento" e o "Concluir" antigos, que mandavam o status no PATCH. A tela mostra o tempo trabalhado, os responsáveis, o prazo com hora e o selo ATRASADA.
+- **Comentários:** texto, foto e áudio gravado no microfone (até 3 min e 2 MB; 3 anexos por comentário). O histórico mostra o autor e as ações que esperam envio.
+- **Lista e cadastro:** abas Pendentes · Andamento (com as pausadas) · Concluídas · Todas; busca; "Minhas tarefas"; ATRASADA com a hora; contadores de comentários e anexos. O cadastro ganha a hora do prazo e vários responsáveis (até 10) e perde a troca de situação.
+- **Sem internet:** dois tipos novos no motor, `tarefa.acao` (em ordem por tarefa) e `tarefa.comentario` (independente: um comentário recusado não trava os botões). A lista, a tela e o mapa mostram a situação nova na hora, sem aplicar a fila duas vezes. O motor ganha o gancho `esperar` por tipo: a ação espera a criação e a edição da tarefa ainda na fila antiga de cadastros.
+- **Android:** `RECORD_AUDIO` e `MODIFY_AUDIO_SETTINGS`; precisa de APK novo.
+- **Ordem de entrega:** o APK de teste usa o servidor de produção, então a parte 2 (PR #478) entra primeiro e esta parte vai para o APK de teste num PR próprio.
+- **Relatório:** [`MAIKE-TAREFAS-APP-D398-REPORT.md`](./MAIKE-TAREFAS-APP-D398-REPORT.md)
+
+## D-PROD-399 — SQLite no app, etapa 1: a base (fila, cópias, respostas e arquivos), sem perder nada
+
+**Data:** 2026-11-30 · **Origem:** o proprietário: "vamos mudar tudo para sqlite ok [...] faça na mesma pr ok porque dai farei testes"; para o site, "não preciso de nada offline" · **Migration do servidor:** nenhuma · **APK:** novo
+
+> **Numeração:** nasceu D-PROD-397; a `main` deu a D-PROD-396 ao rebanho (etapa 2) e a PR #484 reservou a D-PROD-397, e a parte 3 das tarefas passou a D-PROD-398. Esta é a **D-PROD-399**. O marcador passa a D-PROD-400.
+
+- **Decisão:** no app, o armazenamento local passa do IndexedDB para o **SQLite** (`@capacitor-community/sqlite` 8.1.1), e fotos e áudios viram arquivos na pasta do app (`@capacitor/filesystem` 8.1.6). A troca fica por baixo das três portas (`IndexedDBManager`, `filaDeEnvio`, `respostasOffline`), sem mudar tela nem função exportada (`src/lib/armazenamento/`). Nesta etapa o esquema é genérico e versionado; as tabelas por entidade vêm na etapa 2, a partir de um catálogo declarativo de entidades.
+- **Sem perder nada:** a cópia do IndexedDB roda uma vez, antes de qualquer uso, com as mesmas chaves; é idempotente e retomável, e só no fim marca "feita". O IndexedDB fica como cópia de segurança. **Depois da cópia, o app nunca volta ao IndexedDB**: se o SQLite não abrir, tenta de novo e, se continuar sem abrir, a gravação no aparelho dá erro, para não reenviar em dobro nem gravar onde se perderia.
+- **Fora:** o site, os testes e o APK antigo (sem os plugins) continuam no IndexedDB. O "site só online" é um passo separado.
+- **Motor genérico e o futuro:** o motor (D-PROD-295) já é declarativo (`offline: true|false` por tipo). A etapa 2 leva os cadastros da fila antiga ao motor (código único) e cria o catálogo de entidades, que serve hoje e pode, no futuro, ser gerado por outra ferramenta. Construir uma plataforma low-code continua fora (D-PROD-03), até decisão do proprietário.
+- **Etapa 1c (2026-12-01, a pedido do proprietário depois do TESTE 43):** o SQLite guarda **só o que não pode se perder**: a fila do motor, a fila antiga de cadastros, as pendências, as fotos e os áudios que esperam envio. As **cópias do servidor** (respostas guardadas e cópias das listas do mapa) voltam para o **IndexedDB também no app**, porque atravessar a ponte nativa a cada leitura deixava o mapa e a abertura mais lentos que no TESTE 41. As cópias que o v1/v2 deixaram no SQLite são apagadas (passo 3 do esquema, idempotente), e a fila que um pacote v1 grave na tabela genérica passa para a própria a cada abertura, dentro do banco. Esquema mais novo que o código faz o app recusar o banco. A cerca por versão fica só na fila do motor (banco só de fila); no banco principal, que mistura filas e cópias, as filas antigas já copiadas são esvaziadas em vez de travar o banco inteiro.
+- **Relatório:** [`MAIKE-SQLITE-ETAPA1-D399-REPORT.md`](./MAIKE-SQLITE-ETAPA1-D399-REPORT.md)
+
+## D-PROD-401 — O app abre com a sessão guardada no aparelho; o servidor confirma por trás
+
+**Data:** 2026-12-01 · **Origem:** o proprietário, depois de medir a abertura no celular (TESTE 50: a tela só pedia os dados do mapa 2,3 s depois de o app iniciar): "vamos abrir direto na sessão guardada por trás" · **Migration do servidor:** nenhuma · **APK:** não precisa
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-401 (a D-PROD-400 está reservada pela PR #488). O marcador passa a D-PROD-402. Conferir de novo antes do merge (regra A5).
+
+- **Antes:** com internet, o app só montava a tela depois de o servidor confirmar a sessão ("sem confirmação não há sessão"). Sem internet já abria com a sessão guardada (D-PROD-294).
+- **Decisão:** **no app**, quando existe sessão guardada utilizável — as mesmas três condições da D-PROD-294: token guardado no aparelho, no prazo pelo relógio local, e o último contexto confirmado pelo servidor ser do tenant dono do armazenamento do aparelho —, a tela abre **na hora** com ela e a confirmação com o servidor roda **por trás**: confirmou, segue e renova; **recusou, volta ao login** (token e contexto guardado apagados, como já era); sem resposta, continua com os dados salvos e tenta de novo quando a rede volta ou a cada minuto.
+- **O que não muda:** o servidor continua decidindo tudo — toda leitura e gravação leva o token e é recusada se ele não valer; a tela só mostra antes o que já está guardado no aparelho. Sem sessão guardada utilizável (primeiro acesso, token vencido, outra conta) o app espera o servidor, como antes. O **site** não muda: continua esperando a confirmação.
+- **Sair no meio:** se a pessoa sai ou troca de conta enquanto o servidor responde, a resposta é descartada.
+- **Usuário e permissões, pela mesma regra (TESTE 52: a tela do mapa só montava 1,2 s depois da sessão):** no app, o menu e a tela abrem com o usuário e a permissão **guardados no aparelho** — os últimos que o servidor deu a esta conta, neste tenant (`usuarioEPermissaoGuardados`) — e a leitura do servidor atualiza por trás, como já fazia a cada minuto. Conta comum sem linha guardada, outro login ou outro tenant: espera o servidor, como antes. Permissão tirada pelo administrador vale na tela assim que o servidor responde; antes disso o servidor já recusa a ação (403). Testes PG-01 a PG-04 (`permissaoGuardadaD401.test.js`).
+- **Onde:** `sessaoGuardadaUtilizavel` (`src/apis/session/nativeSessionApi.js`), `sessaoNativaGuardada` (`src/services/sessionService.js`), `restaurarSessao` e `revalidarEmSegundoPlano` (`src/lib/AuthContext.jsx`). Testes: AUTH-G1 a AUTH-G6 (`sessaoShell.test.jsx`), SG-01 e SG-02 (`sessaoOfflineApp.test.js`).
+- **Junto (medição):** no canal de teste, o selo mostra os tempos da abertura (`src/lib/app/temposDeAbertura.js`); foi com eles que se viu que o banco do aparelho não era o que segurava a abertura. Ver a etapa 1e do [`MAIKE-SQLITE-ETAPA1-D399-REPORT.md`](./MAIKE-SQLITE-ETAPA1-D399-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-402 -->

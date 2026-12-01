@@ -126,11 +126,11 @@ describe("T1 — as regras da tabela", () => {
 });
 
 describe("T2 — a imagem do nome", () => {
-  it("nome 12 px e linha de baixo 10 px, crescendo no degrau; a chave muda com o degrau", () => {
+  it("nome 10,5 px e linha de baixo 9 px, crescendo no degrau; a chave muda com o degrau", () => {
     const l1 = linhasDaImagem("Pasto 1", "13 ha", 1);
-    expect(l1.map((l) => l.px)).toEqual([12, 10]);
-    const l2 = linhasDaImagem("Pasto 1", "13 ha", 19 / 12);
-    expect(l2.map((l) => l.px)).toEqual([19, 15.75]);
+    expect(l1.map((l) => l.px)).toEqual([10.5, 9]);
+    const l2 = linhasDaImagem("Pasto 1", "13 ha", 2);
+    expect(l2.map((l) => l.px)).toEqual([21, 18]);
     expect(chaveDaImagemDoNome(l1)).not.toBe(chaveDaImagemDoNome(l2));
     expect(chaveDaImagemDoNome(l1)).toBe(chaveDaImagemDoNome(linhasDaImagem("Pasto 1", "13 ha", 1)));
     expect(linhasDaImagem("Pasto 1", null, 1)).toHaveLength(1);
@@ -138,7 +138,7 @@ describe("T2 — a imagem do nome", () => {
 
   it("a imagem tem margem igual dos quatro lados para a sombra (o meio é o do texto)", () => {
     const m = medirImagemDoNome(linhasDaImagem("AB", null, 1));
-    expect(m.h).toBe(Math.ceil(12 * 1.15) + 2 * MARGEM_DA_SOMBRA_PX);
+    expect(m.h).toBe(Math.ceil(10.5 * 1.15) + 2 * MARGEM_DA_SOMBRA_PX);
     expect(m.w).toBeGreaterThan(2 * MARGEM_DA_SOMBRA_PX);
   });
 });

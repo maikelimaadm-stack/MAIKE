@@ -1,5 +1,6 @@
 import React from "react";
-import { Beef, Sprout } from "lucide-react";
+import { Beef } from "lucide-react";
+import { IconeCulturaForragem } from "@/components/mapa/IconesManejo";
 import { Aviso, Cartao, Celula, Chip, Grade, SecaoDetalhe, Vazio } from "@/components/mapa/detalhes-lote/blocos";
 import { statusDaArea, VAZIO } from "@/components/mapa/detalhes-lote/catalogo";
 import { usePasto } from "@/components/mapa/detalhes-lote/pastoContexto";
@@ -90,7 +91,7 @@ export function AbaDetalhes() {
   return (
     <div className="mk-dp-area-organizada mk-dp-d13">
       <Cartao
-        icone={Sprout}
+        icone={IconeCulturaForragem}
         titulo={area.campos.pastagem.texto}
         sub="Pastagem"
         chip={<Chip tom={area.cab > 0 ? "ok" : "neutro"} className="mk-dp-d13-status">{status.texto}</Chip>}

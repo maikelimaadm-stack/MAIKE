@@ -9,6 +9,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { itensDaSuplementacao, itensDasTarefas, itensDosLotes, itensDosPontos } from "@/lib/maplibre/itensDoMapaGeral.js";
 import { NIVEIS, colocacaoDoNome, montarNomes, nivelDosNomes } from "@/lib/mapaNativo/nomesGoogle.js";
 import { avisarFalhaNome, esperarFonteDosNomes, pedidoImagemNome } from "@/lib/maplibre/nomesNoMapa.js";
+import { marcarTempoDeAbertura } from "@/lib/app/temposDeAbertura";
+import { ehMapaGoogleNativo } from "@/lib/mapaNativo/mapaGoogleNativo.js";
 import { centroideArea, siglaDaArea } from "@/lib/maplibre/mapaGeralRender.js";
 import { MS_ESPERA_PARADO, MUITOS_PASTOS, estadoDoNome, hectaresDoPasto, nomeNoMapa, textoDaArea } from "@/lib/mapaNativo/regrasDosNomes.js";
 import { MARGEM_DA_SOMBRA_PX, chaveDaImagemDoNome, linhasDaImagem, pedidoDaImagemDoNome } from "@/lib/mapaNativo/imagemDoNome.js";
@@ -133,6 +135,37 @@ export function pastosDoApp(areas, extraTextFn, showHectares) {
   return pastos;
 }
 
+/**
+ * Desenha já (no cache de imagens) o nome e a sigla de cada pasto do app, e a figura que vai para o mapa: quando o
+ * mapa fica pronto, publicar os nomes não espera desenho nenhum. Nunca lança.
+ * @param {Map<string, PastoDoApp>} pastos
+ */
+function adiantarImagensDosNomes(pastos) {
+  const desenhar = () => {
+    const pr = pixelRatioDaTela();
+    const pedidos = [];
+    for (const p of pastos.values()) {
+      pedidos.push(pedidoDaImagemDoNome(linhasDaImagem(p.nome, p.embaixo, 1), pr), pedidoDaImagemDoNome(linhasDaImagem(p.sigla, null, 1), pr));
+    }
+    const espera = garantirImagens(pedidos, pr, () => {});
+    const figuras = () => {
+      for (const { chave } of pedidos) {
+        const pronta = imagemPronta(chave, pr);
+        if (pronta) urlDaImagem(pronta, chave);
+      }
+    };
+    if (espera) void espera.then(figuras).catch(() => {});
+    else figuras();
+  };
+  try {
+    const letra = esperarFonteDosNomes();
+    if (letra) void letra.then(desenhar).catch(() => {});
+    else desenhar();
+  } catch {
+    /* sem canvas ou sem letra: os nomes são desenhados quando o mapa chegar, como antes */
+  }
+}
+
 export default function useMarcadoresGoogle(mapa) {
   const seqRef = useRef(/** @type {Record<string, number>} */ ({}));
   // nomes dos pastos (D-PROD-374): os nomes, o nível de agora, a última câmera e os ícones de lote (obstáculos)
@@ -176,6 +209,7 @@ export default function useMarcadoresGoogle(mapa) {
         pedidos.push(pedidoDaImagemDoNome(nome, pr), pedidoDaImagemDoNome(sigla, pr));
         partes.push(`${p.id}:${estado}:${comLote ? 1 : 0}:${chaveDaImagemDoNome(nome)}:${chaveDaImagemDoNome(sigla)}`);
       }
+      if (pastos.size) marcarTempoDeAbertura(Number.isFinite(zoom) ? "nomes-pede" : "nomes-sem-camera");
       const assinatura = partes.join("|");
       if (assinatura === assinaturaAppRef.current) return Promise.resolve();
       assinaturaAppRef.current = assinatura;
@@ -376,9 +410,15 @@ export default function useMarcadoresGoogle(mapa) {
        * MapLibre) antes de medir; o nível sai da última câmera.
        */
       syncLabels(areas, show, extraTextFn, showHectares = true) {
-        if (!temMarcadores) return Promise.resolve();
+        if (!temMarcadores) {
+          // O mapa ainda está sendo criado (a abertura do app): as imagens dos nomes já são desenhadas agora, para
+          // estarem prontas quando ele chegar. Só o desenho, guardado no cache de imagens; nada vai para o mapa.
+          if (show && ehMapaGoogleNativo()) adiantarImagensDosNomes(pastosDoApp(areas, extraTextFn, showHectares));
+          return Promise.resolve();
+        }
         const seq = ++seqNomesRef.current;
         const montar = () => {
+          if (areas?.length) marcarTempoDeAbertura("letra");
           if (seq !== seqNomesRef.current) return Promise.resolve();
           const antes = nomesRef.current;
           nomesRef.current = !show ? new Map() : nomesFixos ? /** @type {any} */ (pastosDoApp(areas, extraTextFn, showHectares)) : montarNomes(areas, { extraTextFn, showHectares });
@@ -405,6 +445,12 @@ export default function useMarcadoresGoogle(mapa) {
           // app (D-PROD-384): só com o mapa parado, e só depois de MS_ESPERA_PARADO parado (um toque rápido não refaz nada)
           if (!camera.final) return;
           if (esperaParadoRef.current) clearTimeout(esperaParadoRef.current);
+          // a primeira vez (a abertura do mapa) não é um toque: os nomes saem já, sem a espera do mapa parado
+          if (!assinaturaAppRef.current) {
+            esperaParadoRef.current = null;
+            void publicarNomesApp();
+            return;
+          }
           esperaParadoRef.current = setTimeout(() => {
             esperaParadoRef.current = null;
             void publicarNomesApp();

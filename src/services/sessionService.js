@@ -31,6 +31,7 @@ import {
   RAZOES_DE_SESSAO,
   loginNativo,
   restaurarSessaoNativa,
+  sessaoNativaGuardadaUtilizavel,
   renovarSessaoNativa,
   concluirTrocaSenhaInicialNativa,
   descartarTrocaSenhaPendenteNativa,
@@ -218,6 +219,14 @@ export const descartarTrocaSenhaPendente = () => descartarTrocaSenhaPendenteNati
 export const restaurarSessaoNativaAtual = () => restaurarSessaoNativa();
 
 /**
+ * A sessão guardada no aparelho que o app pode usar para abrir a tela antes de o servidor responder (D-PROD-401),
+ * ou `null`. Não substitui a confirmação: quem abre com ela chama `restaurarSessaoNativaAtual` em seguida.
+ *
+ * @returns {{usuario_id: string, cliente_id: string, login?: string}|null}
+ */
+export const sessaoNativaGuardada = () => sessaoNativaGuardadaUtilizavel();
+
+/**
  * Renova a sessão guardada no aparelho (D-PROD-294). Nunca lança.
  *
  * @returns {Promise<boolean>}
@@ -368,6 +377,31 @@ export const carregarPermissaoEfetiva = async (usuario) => {
     }
   }
   return permissaoEfetiva(usuario, lerPermissaoLocal(usuario));
+};
+
+/**
+ * A permissão efetiva pelo que está GUARDADO no aparelho (o último valor dado pelo servidor), sem ir ao servidor
+ * (D-PROD-401): para o app abrir a tela já e conferir por trás com `carregarPermissaoEfetiva`. `null` quando não há
+ * o que usar (conta comum sem linha guardada): aí quem chama espera o servidor.
+ *
+ * @param {object|null|undefined} usuario o usuário guardado (`getCachedUser`)
+ * @returns {object|null}
+ */
+export const permissaoEfetivaGuardada = (usuario) => permissaoEfetiva(usuario, lerPermissaoLocal(usuario));
+
+/**
+ * O usuário e a permissão guardados no aparelho que servem para ESTA sessão (mesmo tenant e mesmo login), ou `null`
+ * (D-PROD-401). Só o que o servidor deu por último a esta conta; nada guardado para usar = `null` = espera o servidor.
+ *
+ * @param {{ clienteId?: string|null, login?: string|null }} sessao
+ * @returns {{ usuario: object, permissao: object }|null}
+ */
+export const usuarioEPermissaoGuardados = ({ clienteId, login } = {}) => {
+  const usuario = lerUsuarioLocal();
+  if (!usuario || !clienteId || !login) return null;
+  if (usuario.cliente_id !== clienteId || loginDoUsuario(usuario) !== login) return null;
+  const permissao = permissaoEfetivaGuardada(usuario);
+  return permissao ? { usuario, permissao } : null;
 };
 
 /**

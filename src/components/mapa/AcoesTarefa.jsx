@@ -1,0 +1,325 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Camera, Check, CircleX, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { LancLoteDialogo, LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import LancField from "@/components/cadastro/base1/LancField";
+import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
+import { acoesPossiveis, exigenciaDaAcao, normalizarStatus, rotuloDaAcao } from "@/lib/tarefas/regrasDaTarefa";
+import { podeAgirNaTarefa } from "@/lib/tarefas/permissoesDaTarefa";
+import { executarAcaoTarefa, mensagemDoErroDaTarefa } from "@/services/tarefasAcoesService";
+import { reduzirFoto } from "@/lib/imagens/reduzirFoto";
+import { avisoDeFotosDemais, conferirFotoEscolhida, fotosCabemNaTarefa } from "@/lib/imagens/fotosDaTarefa";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
+
+/*
+ * D-PROD-398 (Fatia 3) — os botões que mudam o estado da tarefa (no lugar do "Registrar evento"/"Concluir" antigos,
+ * que mandavam `status` no PATCH). Um botão grande para a ação principal (Iniciar, Retomar, Concluir, Reabrir), os
+ * outros ao lado (Pausar) e o "Cancelar tarefa" discreto embaixo. Só aparece para quem pode agir na tarefa (quem
+ * gerencia ou um dos responsáveis).
+ *
+ * Iniciar e Retomar vão com um toque. As que pedem texto abrem uma janela curta:
+ *   Pausar  → "Por que parou? (opcional)"
+ *   Concluir → "O que foi feito?" (obrigatório) + fotos (conferidas e reduzidas como no formulário da tarefa)
+ *   Reabrir / Cancelar → "Motivo" (obrigatório)
+ * Com internet: "Feito". Sem internet a ação fica guardada no aparelho e a tela já mostra o estado novo.
+ */
+
+/** A ação que vira o botão grande, na ordem de preferência. */
+const PRINCIPAIS = ["iniciar", "retomar", "concluir", "reabrir"];
+
+const ICONE_DA_ACAO = { iniciar: Play, pausar: Pause, retomar: Play, concluir: Check, reabrir: RotateCcw, cancelar: CircleX };
+
+export const AVISO_FEITO = "Feito";
+export const AVISO_GUARDADO = "Salvo no aparelho, envia quando tiver internet";
+
+/** Título da janela e o que ela pergunta, por ação. */
+const JANELA = {
+  pausar: { titulo: "Pausar tarefa", pergunta: "Por que parou? (opcional)", exemplo: "Ex.: faltou arame" },
+  concluir: { titulo: "Concluir tarefa", pergunta: "O que foi feito?", exemplo: "Ex.: troquei 3 lances de arame" },
+  reabrir: { titulo: "Reabrir tarefa", pergunta: "Motivo", exemplo: "Ex.: a cerca caiu de novo" },
+  cancelar: { titulo: "Cancelar tarefa", pergunta: "Motivo", exemplo: "Ex.: não precisa mais" },
+};
+
+/**
+ * O texto da recusa para a pessoa: a mensagem do servidor (ou da conferência no aparelho) que a API das tarefas
+ * entrega (`mensagemDoErroDaTarefa`); sem ela, a mensagem pública de sempre.
+ * @param {any} erro @param {string} reserva
+ * @returns {string}
+ */
+export const mensagemDaRecusa = (erro, reserva) => {
+  try {
+    const texto = mensagemDoErroDaTarefa(erro);
+    if (typeof texto === "string" && texto.trim()) return texto;
+  } catch {
+    /* usa a de sempre */
+  }
+  return getApiErrorMessage(erro, reserva);
+};
+
+/** @param {Blob} f */
+const urlDaPrevia = (f) => (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(f) : "");
+/** @param {string} u */
+const soltarPrevia = (u) => {
+  if (u && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(u);
+};
+
+/**
+ * @param {{
+ *   tarefa: any,
+ *   acesso: any,
+ *   onFeito?: (tarefa: any, estado: 'enviado'|'aguardando', acao: string) => void,
+ * }} props
+ *   `acesso`: o `useAcessoATarefas()` de quem monta a tela.
+ *   `onFeito`: a tarefa como ficou (do servidor ou a cópia do aparelho) — quem monta atualiza a tela e as listas.
+ */
+export default function AcoesTarefa({ tarefa, acesso, onFeito }) {
+  const [aberta, setAberta] = useState(/** @type {string | null} */ (null));
+  const [texto, setTexto] = useState("");
+  const [fotos, setFotos] = useState(/** @type {Blob[]} */ ([]));
+  const [previas, setPrevias] = useState(/** @type {string[]} */ ([]));
+  const [fotoAberta, setFotoAberta] = useState(/** @type {number | null} */ (null));
+  const [enviando, setEnviando] = useState(/** @type {string | null} */ (null));
+  const [faltaTexto, setFaltaTexto] = useState(false);
+  const entradaFoto = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const previasRef = useRef(previas);
+  previasRef.current = previas;
+  useEffect(() => () => previasRef.current.forEach(soltarPrevia), []);
+
+  if (!tarefa || !podeAgirNaTarefa(tarefa, acesso)) return null;
+  const acoes = acoesPossiveis(normalizarStatus(tarefa.status)) || [];
+  if (!acoes.length) return null;
+
+  const principal = PRINCIPAIS.find((a) => acoes.includes(a)) || null;
+  const outras = acoes.filter((a) => a !== principal && a !== "cancelar");
+  const podeCancelar = acoes.includes("cancelar");
+  const ocupado = enviando != null;
+
+  const limparJanela = () => {
+    previas.forEach(soltarPrevia);
+    setTexto("");
+    setFotos([]);
+    setPrevias([]);
+    setFaltaTexto(false);
+  };
+
+  const fecharJanela = () => {
+    if (ocupado) return;
+    setAberta(null);
+    limparJanela();
+  };
+
+  /**
+   * Manda a ação (com internet vai direto; sem internet fica guardada).
+   * @param {string} acao @param {{ motivo?: string, observacao?: string, fotos_adicionar?: Blob[] }} [extra]
+   */
+  const executar = async (acao, extra = {}) => {
+    if (ocupado) return false;
+    setEnviando(acao);
+    try {
+      const resposta = await executarAcaoTarefa(tarefa, { acao, ...extra });
+      const estado = resposta?.estado === "aguardando" ? "aguardando" : "enviado";
+      toast.success(estado === "aguardando" ? AVISO_GUARDADO : AVISO_FEITO);
+      onFeito?.(resposta?.tarefa ?? tarefa, estado, acao);
+      return true;
+    } catch (erro) {
+      toast.error(mensagemDaRecusa(erro, "Não deu certo. Tente de novo."));
+      return false;
+    } finally {
+      setEnviando(null);
+    }
+  };
+
+  /** @param {string} acao */
+  const tocar = (acao) => {
+    const exigencia = exigenciaDaAcao(acao) || { campo: null, obrigatorio: false };
+    if (!exigencia.campo) {
+      executar(acao);
+      return;
+    }
+    limparJanela();
+    setAberta(acao);
+  };
+
+  const exigenciaAberta = aberta ? exigenciaDaAcao(aberta) || { campo: null, obrigatorio: false } : null;
+
+  const confirmar = async () => {
+    if (!aberta || !exigenciaAberta || ocupado) return;
+    const limpo = texto.trim();
+    if (exigenciaAberta.obrigatorio && !limpo) {
+      setFaltaTexto(true);
+      return;
+    }
+    /** @type {{ motivo?: string, observacao?: string, fotos_adicionar?: Blob[] }} */
+    const extra = {};
+    if (limpo && exigenciaAberta.campo === "observacao") extra.observacao = limpo;
+    if (limpo && exigenciaAberta.campo === "motivo") extra.motivo = limpo;
+    // As fotos vão como arquivo (etapa 1b do SQLite): guardadas assim sem internet; só o envio as passa para `data:`.
+    if (aberta === "concluir" && fotos.length) extra.fotos_adicionar = [...fotos];
+    const ok = await executar(aberta, extra);
+    if (ok) {
+      setAberta(null);
+      limparJanela();
+    }
+  };
+
+  /** Fotos da conclusão: conferidas e reduzidas na hora, como no formulário da tarefa (D-PROD-338). */
+  const escolherFotos = async (/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
+    const escolhidas = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!escolhidas.length) return;
+    /** @type {Blob[]} */
+    const aceitas = [];
+    for (const arquivo of escolhidas) {
+      const conferida = conferirFotoEscolhida(arquivo);
+      if (conferida.ok === false) {
+        toast.error(conferida.motivo);
+        continue;
+      }
+      const reduzida = await reduzirFoto(conferida.arquivo);
+      const cabe = fotosCabemNaTarefa({ salvas: tarefa.fotos || [], novas: [...fotos, ...aceitas, reduzida] });
+      if (!cabe.cabe) {
+        toast.error(avisoDeFotosDemais(cabe.total));
+        break;
+      }
+      aceitas.push(reduzida);
+    }
+    if (!aceitas.length) return;
+    setFotos((antes) => [...antes, ...aceitas]);
+    setPrevias((antes) => [...antes, ...aceitas.map(urlDaPrevia)]);
+  };
+
+  /** @param {number} i */
+  const tirarFoto = (i) => {
+    soltarPrevia(previas[i]);
+    setFotos((antes) => antes.filter((_, j) => j !== i));
+    setPrevias((antes) => antes.filter((_, j) => j !== i));
+  };
+
+  /** @param {string} acao @param {boolean} grande */
+  const botao = (acao, grande) => {
+    const Icone = ICONE_DA_ACAO[acao] || Check;
+    const rotulo = rotuloDaAcao(acao);
+    return (
+      <Button
+        key={acao}
+        type="button"
+        variant={grande ? "default" : "outline"}
+        disabled={ocupado}
+        aria-busy={enviando === acao || undefined}
+        onClick={() => tocar(acao)}
+        className={
+          grande
+            ? "h-14 flex-1 rounded-xl bg-emerald-600 text-lg font-bold text-white hover:bg-emerald-700 [&_svg]:size-6"
+            : "h-14 min-w-[7.5rem] rounded-xl border border-slate-300 text-base font-semibold text-slate-800 [&_svg]:size-5"
+        }
+      >
+        {enviando === acao ? <Loader2 className="animate-spin" aria-hidden /> : <Icone aria-hidden />}
+        <span>{rotulo}</span>
+      </Button>
+    );
+  };
+
+  const janela = aberta ? JANELA[aberta] || { titulo: rotuloDaAcao(aberta), pergunta: "Motivo", exemplo: "" } : null;
+  const rotuloConfirmar = aberta === "cancelar" ? "Cancelar tarefa" : aberta ? rotuloDaAcao(aberta) : "";
+
+  return (
+    <>
+      {/* A regra de quem pode é a do servidor (responsável ou quem gerencia), fora da leitura do texto do botão. */}
+      <div className="flex flex-col gap-1 border-t border-slate-200 bg-white px-3 pb-1 pt-2" role="group" aria-label="Andamento da tarefa" data-permissao-explicita="" data-mk-acoes-tarefa="">
+        {principal || outras.length ? (
+          <div className="flex items-stretch gap-2">
+            {principal ? botao(principal, true) : null}
+            {outras.map((a) => botao(a, !principal))}
+          </div>
+        ) : null}
+        {podeCancelar ? (
+          <button
+            type="button"
+            onClick={() => tocar("cancelar")}
+            disabled={ocupado}
+            className="self-center px-3 py-1.5 text-sm text-slate-500 underline underline-offset-2 disabled:opacity-50"
+          >
+            Cancelar tarefa
+          </button>
+        ) : null}
+      </div>
+
+      <LancLoteDialogo open={Boolean(aberta)} onOpenChange={(v) => (v ? null : fecharJanela())} titulo={janela?.titulo || ""} lotes={[{ nome: tarefa.titulo }]}>
+        {aberta ? (
+          <LancLoteForm
+            onSubmit={(e) => {
+              e.preventDefault();
+              confirmar();
+            }}
+          >
+            <div className="flex flex-col gap-3" data-permissao-explicita="">
+              <LancField label={janela?.pergunta || "Motivo"} required={Boolean(exigenciaAberta?.obrigatorio)}>
+                <textarea
+                  value={texto}
+                  onChange={(e) => {
+                    setTexto(e.target.value);
+                    if (faltaTexto && e.target.value.trim()) setFaltaTexto(false);
+                  }}
+                  rows={3}
+                  aria-invalid={faltaTexto || undefined}
+                  placeholder={janela?.exemplo}
+                  className={LL_CTL}
+                />
+              </LancField>
+              {faltaTexto ? (
+                <p role="alert" className="text-sm font-medium text-red-700">
+                  {aberta === "concluir" ? "Escreva o que foi feito." : "Escreva o motivo."}
+                </p>
+              ) : null}
+
+              {aberta === "concluir" ? (
+                <div className="flex flex-col gap-2">
+                  <input ref={entradaFoto} type="file" accept="image/*" multiple className="hidden" onChange={escolherFotos} aria-label="Escolher foto" />
+                  <Button type="button" variant="outline" disabled={ocupado} onClick={() => entradaFoto.current?.click()} className="h-12 rounded-xl border border-slate-300 text-base font-semibold [&_svg]:size-5">
+                    <Camera aria-hidden />
+                    <span>Foto</span>
+                  </Button>
+                  {previas.length ? (
+                    <div className="grid grid-cols-4 gap-2">
+                      {previas.map((url, i) => (
+                        <div key={`${i}-${url}`} className="relative aspect-square">
+                          <button type="button" onClick={() => setFotoAberta(i)} aria-label={`Abrir foto ${i + 1}`} className="h-full w-full overflow-hidden rounded-md border border-slate-200 bg-slate-100">
+                            {url ? <img src={url} alt={`Foto nova ${i + 1}`} className="h-full w-full object-cover" /> : null}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => tirarFoto(i)}
+                            aria-label={`Tirar a foto ${i + 1}`}
+                            className="absolute -right-1.5 -top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white shadow"
+                          >
+                            <X className="h-4 w-4" aria-hidden />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <Button
+                type="submit"
+                disabled={ocupado}
+                className={
+                  aberta === "cancelar"
+                    ? "h-14 rounded-xl bg-red-600 text-lg font-bold text-white hover:bg-red-700 [&_svg]:size-6"
+                    : "h-14 rounded-xl bg-emerald-600 text-lg font-bold text-white hover:bg-emerald-700 [&_svg]:size-6"
+                }
+              >
+                {ocupado ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
+                <span>{rotuloConfirmar}</span>
+              </Button>
+            </div>
+            <LancLoteRodape onCancelar={fecharJanela} cancelarDesabilitado={ocupado} textoAcao={rotuloConfirmar} textoEnviando="Enviando..." enviando={ocupado} tom={aberta === "cancelar" ? "ambar" : "verde"} />
+          </LancLoteForm>
+        ) : null}
+      </LancLoteDialogo>
+      <VisualizadorDeFotos fotos={previas.filter(Boolean)} indice={fotoAberta} onMudar={setFotoAberta} onFechar={() => setFotoAberta(null)} />
+    </>
+  );
+}

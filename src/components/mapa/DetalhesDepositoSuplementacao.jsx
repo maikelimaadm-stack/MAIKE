@@ -1,6 +1,7 @@
 import { LancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { History, Loader2, LogOut, Truck } from "lucide-react";
+import { History, Loader2 } from "lucide-react";
+import { IconeEntradaDeposito, IconeSaidaDeposito } from "./IconesManejo";
 import { listarTodosLotesNota, listarTodosProdutos, listarTodasMovimentacoes } from "@/services/estoqueMapaService";
 import { listarPontosSuplementacaoAtivos, listarAreasAtivas } from "@/services/mapaService";
 import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
@@ -387,8 +388,8 @@ export default function DetalhesDepositoSuplementacao({ deposito, onClose, permi
   /** @type {import("./detalhes-lote/blocos").Pilula[]} */
   const pilulas = [];
   if (permissions.movimentar_depositos !== false) {
-    pilulas.push({ rotulo: "Entrada", icone: Truck, onClick: () => abrirTransferencia("entrada") });
-    pilulas.push({ rotulo: "Saída", icone: LogOut, onClick: () => abrirTransferencia("saida") });
+    pilulas.push({ rotulo: "Entrada", icone: IconeEntradaDeposito, onClick: () => abrirTransferencia("entrada") });
+    pilulas.push({ rotulo: "Saída", icone: IconeSaidaDeposito, onClick: () => abrirTransferencia("saida") });
   }
 
   // Os produtos entram: sem eles a unidade dos lotes não é conhecida e o litro cairia no kg no primeiro quadro.
@@ -638,7 +639,7 @@ function LinhaSaldoProduto({ item, totalKg = 0 }) {
  * @typedef {{
  *   chave: string,
  *   dia: string | null,
- *   Icone: import("lucide-react").LucideIcon,
+ *   Icone: React.ComponentType<any>,
  *   titulo: string,
  *   linhas: Array<{ rotulo: string, valor: string }>,
  *   acoes?: React.ReactNode,
@@ -738,7 +739,7 @@ function cartaoDaMovimentacao(mov, { localEstoqueId, produtosPorId, cochosPorId,
   return {
     chave: `mov-${mov?.id ?? "sem-id"}`,
     dia: diaDaMovimentacao(mov),
-    Icone: entrada ? Truck : LogOut,
+    Icone: entrada ? IconeEntradaDeposito : IconeSaidaDeposito,
     titulo: `${entrada ? "Entrada no depósito" : "Saída do depósito"}${mov?._aguardandoEnvio ? " · aguardando envio" : ""}`,
     linhas,
     curto: {

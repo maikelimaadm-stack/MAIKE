@@ -19,6 +19,13 @@ let respostaOffline = new Set();
 vi.mock('@/components/offline/IndexedDBManager', () => ({
   getAllPendingTarefaImages: async () => guardadas.map((g) => ({ ...g })),
   getTarefaImagesOffline: async () => guardadas.map((g) => ({ ...g })),
+  // etapa 1b do SQLite: contar e conferir sem os bytes; os bytes só da foto que sobe
+  getAllPendingTarefaImagesSemArquivos: async () => guardadas.map((g) => ({ ...g })),
+  getTarefaImagesOfflineSemArquivos: async () => guardadas.map((g) => ({ ...g })),
+  getTarefaImageOffline: async (id) => {
+    const g = guardadas.find((x) => x._imgId === id);
+    return g ? { ...g } : undefined;
+  },
   putTarefaImageOffline: async (f) => {
     guardadas = guardadas.map((g) => (g._imgId === f._imgId ? { ...f } : g));
   },

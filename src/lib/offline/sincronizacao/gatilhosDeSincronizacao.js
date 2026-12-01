@@ -23,7 +23,15 @@ import {
   temEntidadeSemPortaNaFila,
 } from '@/lib/offline/offlineEntityRuntime';
 import { naVezDaSincronia } from './vezDaSincronia.js';
-import { sincronizar, resumoDaFila, definirEsperaDeFora, EVENTO_FILA_DE_ENVIO, temTipoSemRegistroNaFila, liberarEsperaDeRede } from './motorDeSincronizacao.js';
+import {
+  sincronizar,
+  contagemDaFila,
+  definirEsperaDeFora,
+  EVENTO_FILA_DE_ENVIO,
+  temTipoSemRegistroNaFila,
+  liberarEsperaDeRede,
+  aliviarAnexosAntigos,
+} from './motorDeSincronizacao.js';
 
 // D-PROD-308: registro do motor que cita um cadastro criado no aparelho (cocho, lote) ainda
 // na fila antiga espera essa criação chegar ao servidor — senão iria antes e seria recusado.
@@ -147,9 +155,10 @@ export const sincronizarTudo = (opcoes = {}) => {
   return emCurso;
 };
 
+/** Há algo esperando a internet? Só conta (sem ler payload nem foto): roda de minuto em minuto. */
 const temAlgoEsperando = async () => {
   try {
-    const r = await resumoDaFila();
+    const r = await contagemDaFila();
     if (r.aguardando > 0 || (await contarPendenciasDaFilaDeEntidades()) > 0) return true;
     for (const espera of ESPERAS_EXTRAS) {
       if (await espera().catch(() => false)) return true;
@@ -195,4 +204,7 @@ export const iniciarSincronizacaoAutomatica = () => {
 
   // Abriu o app: o que esperava por falta de rede tenta já (D-PROD-337).
   setTimeout(() => void sincronizarTudo({ jaEmVoltaDaRede: true }), 3000);
+  // Etapa 1c do SQLite: os itens antigos da fila com foto e áudio em `data:` ficam leves, uma vez por abertura, com ou
+  // sem internet (quem sabe aliviar cada tipo é carregado antes, como na passada).
+  setTimeout(() => void prepararTiposDeEnvio().then(aliviarAnexosAntigos), 4000);
 };

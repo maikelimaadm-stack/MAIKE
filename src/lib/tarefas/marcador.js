@@ -45,7 +45,7 @@ export function aplicarIndicadorTarefa(el, tarefa, hoje) {
   const badge = /** @type {HTMLElement} */ (selo);
   badge.textContent = indicador.texto;
   badge.setAttribute('aria-hidden', 'true');
-  badge.style.cssText = `position:absolute;right:-7px;bottom:4px;min-width:22px;height:22px;padding:0 2px;box-sizing:border-box;border-radius:999px;border:2px solid #fff;background:${indicador.cor};color:#fff;display:flex;align-items:center;justify-content:center;font:700 10px/1 Arial,sans-serif;pointer-events:none;`;
+  badge.style.cssText = `position:absolute;right:-4px;top:-3px;min-width:16px;height:16px;padding:0 2px;box-sizing:border-box;border-radius:999px;border:2px solid #fff;background:${indicador.cor};color:#fff;display:flex;align-items:center;justify-content:center;font:700 9px/1 Inter,Arial,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.35);pointer-events:none;`;
   const descricao = tituloDoMarcadorTarefa(tarefa, hoje);
   el.title = descricao;
   el.setAttribute('aria-label', descricao);

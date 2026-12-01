@@ -20,7 +20,12 @@ vi.mock('@/services/tarefasMapaService', () => ({
   listarUsuarios: vi.fn(async () => []),
   listarPermissoes: vi.fn(async () => []),
 }));
-vi.mock('@/services/sessionService', () => ({ getCurrentUser: vi.fn(async () => ({ id: 'u-1', nome: 'MAIKE' })) }));
+// D-PROD-398: a lista lê quem usa o app (filtro "Minhas tarefas") pela sessão e pela permissão.
+vi.mock('@/services/sessionService', () => ({
+  getCurrentUser: vi.fn(async () => ({ id: 'u-1', nome: 'MAIKE' })),
+  carregarPermissaoEfetiva: vi.fn(async () => null),
+  ehAdministrador: () => false,
+}));
 vi.mock('@/hooks/useEmpresaSelecionadaId', () => ({ useEmpresaSelecionadaId: () => 'emp-1' }));
 vi.mock('@/hooks/useSetorAreas', () => ({ default: () => ({ setores: [], areas: [], getAreasBySetor: () => [] }) }));
 vi.mock('@/hooks/useFotosGuardadasDaTarefa', () => ({ default: () => [] }));
@@ -65,7 +70,7 @@ describe('D-PROD-325 — o formulário da tarefa na mesma janela', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     const janela = screen.getByRole('dialog', { name: 'Nova tarefa' });
     expect(within(janela).getByPlaceholderText('EX: CERCA QUEBRADA NA DIVISA')).toBeTruthy();
-    expect(within(janela).queryByText('Nenhuma tarefa aberta.')).toBeNull();
+    expect(within(janela).queryByText('Nenhuma tarefa pendente.')).toBeNull();
     await act(async () => { fireEvent.click(within(janela).getByRole('button', { name: 'Cancelar' })); });
     expect(onClose).toHaveBeenCalledTimes(1);
     // A janela some com o formulário nela (a lista não aparece no caminho).
@@ -78,19 +83,19 @@ describe('D-PROD-325 — o formulário da tarefa na mesma janela', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(onFormularioChange).toHaveBeenLastCalledWith(null);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(await screen.findByText('Nenhuma tarefa aberta.')).toBeTruthy();
+    expect(await screen.findByText('Nenhuma tarefa pendente.')).toBeTruthy();
   });
 
   it('JU-03 "Nova tarefa" sem o mapa: o formulário entra no lugar da lista e volta para ela', async () => {
     const { onClose, onFormularioChange } = await montar();
-    expect(await screen.findByText('Nenhuma tarefa aberta.')).toBeTruthy();
+    expect(await screen.findByText('Nenhuma tarefa pendente.')).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Nova tarefa' })); });
     expect(onFormularioChange).toHaveBeenLastCalledWith({ tarefa: null, voltarParaLista: true });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.getByRole('dialog', { name: 'Nova tarefa' })).toBeTruthy();
-    expect(screen.queryByText('Nenhuma tarefa aberta.')).toBeNull();
+    expect(screen.queryByText('Nenhuma tarefa pendente.')).toBeNull();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })); });
     expect(onClose).not.toHaveBeenCalled();
-    expect(await screen.findByText('Nenhuma tarefa aberta.')).toBeTruthy();
+    expect(await screen.findByText('Nenhuma tarefa pendente.')).toBeTruthy();
   });
 });

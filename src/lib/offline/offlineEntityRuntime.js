@@ -23,6 +23,7 @@ import {
   getItem,
   putItem,
   getAllItems,
+  getItemsByIndex,
   addItem,
   deleteItem,
   STORES_NAMES,
@@ -32,6 +33,7 @@ import { classificarFalhaDeEnvio } from "@/lib/offline/sincronizacao/motorDeSinc
 import { eIdDoAparelho, novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { getOfflineTenant } from "@/lib/offline/offlineTenant";
 import { contadorDeCopiasDoAparelho } from "@/lib/offline/copiasDoAparelho";
+import { usaSQLite } from "@/lib/armazenamento/plataforma";
 
 const GLOBAL_EMPRESA_KEY = "__GLOBAL__";
 /** Sessão nativa ausente. Valor legítimo: entidade da Base44 não tem tenant do MAIKE. */
@@ -110,9 +112,11 @@ const estaOnline = () => (typeof navigator === "undefined" ? true : navigator.on
  *
  * @typedef {{
  *   lerCache: (chave: string) => Promise<Array<object>>,
+ *   lerCacheOuNada?: (chave: string) => Promise<Array<object>|null>,
  *   gravarCache: (chave: string, registro: object) => Promise<void>,
  *   removerCache: (chave: string) => Promise<void>,
  *   listarCaches?: () => Promise<Array<{cache_key: string, entity_name?: string, cliente_id?: string|null, items?: Array<object>}>>,
+ *   listarCachesDaEntidade?: (entityName: string) => Promise<Array<{cache_key: string, entity_name?: string, cliente_id?: string|null, items?: Array<object>}>>,
  *   listarFila: () => Promise<Array<object>>,
  *   adicionarNaFila: (item: object) => Promise<number|string>,
  *   atualizarNaFila: (id: number|string, campos: object) => Promise<void>,
@@ -126,11 +130,18 @@ export const criarArmazenamentoIndexedDB = () => ({
     const registro = await getItem(STORES_NAMES.ENTITY_CACHE, chave);
     return registro?.items || [];
   },
+  // Sem cópia guardada: `null` (diferente da cópia vazia, `[]`, que é o que o servidor respondeu).
+  lerCacheOuNada: async (chave) => {
+    const registro = await getItem(STORES_NAMES.ENTITY_CACHE, chave);
+    return registro ? registro.items || [] : null;
+  },
   gravarCache: async (chave, registro) => {
     await putItem(STORES_NAMES.ENTITY_CACHE, { cache_key: chave, ...registro });
   },
   removerCache: (chave) => deleteItem(STORES_NAMES.ENTITY_CACHE, chave),
   listarCaches: () => getAllItems(STORES_NAMES.ENTITY_CACHE),
+  // Só as cópias desta entidade (pelo índice), não as listas de todas as entidades de todas as fazendas.
+  listarCachesDaEntidade: (entityName) => getItemsByIndex(STORES_NAMES.ENTITY_CACHE, "entity_name", entityName),
   listarFila: () => getAllItems(STORES_NAMES.ENTITY_QUEUE),
   adicionarNaFila: (item) => addItem(STORES_NAMES.ENTITY_QUEUE, item),
   atualizarNaFila: async (id, campos) => {
@@ -149,7 +160,7 @@ export const criarArmazenamentoIndexedDB = () => ({
  * originais **intactas**, em vez de fingir persistência que não existe.
  */
 export const offlineStorageDisponivel = () =>
-  typeof indexedDB !== "undefined" && indexedDB !== null;
+  usaSQLite() || (typeof indexedDB !== "undefined" && indexedDB !== null);
 
 /** Catálogo literal montado pelo provider: nome → operações online. */
 const CATALOGO = new Map();
@@ -379,6 +390,22 @@ const gravarCacheDe = async (storage, entityName, empresaId, items, tenantId) =>
   });
 };
 
+/**
+ * Guarda a lista que o servidor acabou de devolver. A cópia é conveniência: se o armazenamento do aparelho falhar, a
+ * tela recebe a lista do servidor assim mesmo (antes, o erro da cópia derrubava a leitura com o servidor respondendo,
+ * e o mapa ficava vazio com internet).
+ */
+const guardarCopiaSemDerrubar = async (storage, entityName, empresaId, items, tenantId) => {
+  try {
+    await gravarCacheDe(storage, entityName, empresaId, items, tenantId);
+  } catch (erro) {
+    console.warn("[offline] a cópia da lista não foi guardada; a tela segue com a do servidor", {
+      entidade: entityName,
+      codigo: /** @type {any} */ (erro)?.name ?? "ERRO",
+    });
+  }
+};
+
 const atualizarCache = async (storage, entityName, empresaId, transformar, tenantId) => {
   const atuais = await lerCacheDe(storage, entityName, empresaId, tenantId);
   const proximos = transformar([...atuais]);
@@ -393,10 +420,16 @@ const atualizarCache = async (storage, entityName, empresaId, transformar, tenan
  * Só registros com a fazenda marcada; o que não diz a fazenda não entra.
  */
 const daCopiaDeOutraFazenda = async (storage, entityName, empresaId, tenantId) => {
-  if (typeof storage.listarCaches !== "function" || !empresaId) return [];
+  const listar =
+    typeof storage.listarCachesDaEntidade === "function"
+      ? () => storage.listarCachesDaEntidade(entityName)
+      : typeof storage.listarCaches === "function"
+        ? () => storage.listarCaches()
+        : null;
+  if (!listar || !empresaId) return [];
   let caches = [];
   try {
-    caches = await storage.listarCaches();
+    caches = await listar();
   } catch {
     return [];
   }
@@ -413,17 +446,30 @@ const daCopiaDeOutraFazenda = async (storage, entityName, empresaId, tenantId) =
 };
 
 /**
+ * A cópia desta fazenda: a lista, ou `null` quando ainda não há cópia nenhuma (só então vale olhar as outras
+ * fazendas). Porta sem `lerCacheOuNada` (a de teste): lista vazia conta como "sem cópia", como antes.
+ */
+const lerCopiaDaFazenda = async (storage, entityName, empresaId, tenantId) => {
+  const chave = getCacheKey(entityName, empresaId, tenantId);
+  if (typeof storage.lerCacheOuNada === "function") return storage.lerCacheOuNada(chave);
+  const itens = await storage.lerCache(chave);
+  return itens.length ? itens : null;
+};
+
+/**
  * @param {object} storage
  * @param {string} entityName
  * @param {{order?: string, limit?: number, filters?: Record<string, any>, empresaId?: string,
- *          tenantId?: string|null}} [opcoes]
+ *          tenantId?: string|null, copia?: Array<object>}} [opcoes] `copia`: a lista que acabou de vir do servidor
+ *          (não relê a cópia guardada)
  */
-const listarLocal = async (storage, entityName, { order, limit, filters = {}, empresaId, tenantId } = {}) => {
+const listarLocal = async (storage, entityName, { order, limit, filters = {}, empresaId, tenantId, copia } = {}) => {
   const [daFazenda, fila] = await Promise.all([
-    lerCacheDe(storage, entityName, empresaId, tenantId),
+    copia ?? lerCopiaDaFazenda(storage, entityName, empresaId, tenantId),
     storage.listarFila(),
   ]);
-  const emCache = daFazenda.length ? daFazenda : await daCopiaDeOutraFazenda(storage, entityName, empresaId, tenantId);
+  // Cópia vazia de verdade (o servidor respondeu `[]`) é a resposta: as outras fazendas só contam sem cópia nenhuma.
+  const emCache = daFazenda ?? (await daCopiaDeOutraFazenda(storage, entityName, empresaId, tenantId));
 
   // A fila é global, e desde a P4.1-R1 uma entrada tenant-scoped só conta para o
   // dono dela: sem isso, a tela do cliente B mostraria a criação pendente do
@@ -696,10 +742,10 @@ export const createOfflineEntityAdapter = ({
       const resultado = await operations.list(order, limit);
       // D-PROD-307: a rede não respondeu a tempo e veio a cópia do aparelho (pode ser de antes
       // do que acabou de ser gravado): não grava por cima do cache; mostra o que o aparelho tem.
-      if (contadorDeCopiasDoAparelho() === copiasAntes) {
-        await gravarCacheDe(porta, entityName, empresaId, Array.isArray(resultado) ? resultado : [], tenantId);
-      }
-      return listarLocal(porta, entityName, { order, limit, empresaId, tenantId });
+      if (contadorDeCopiasDoAparelho() !== copiasAntes) return listarLocal(porta, entityName, { order, limit, empresaId, tenantId });
+      const lista = Array.isArray(resultado) ? resultado : [];
+      await guardarCopiaSemDerrubar(porta, entityName, empresaId, lista, tenantId);
+      return listarLocal(porta, entityName, { order, limit, empresaId, tenantId, copia: lista });
     };
   }
 
@@ -711,7 +757,9 @@ export const createOfflineEntityAdapter = ({
         const copiasAntes = contadorDeCopiasDoAparelho();
         const resultado = await operations.list(order);
         if (contadorDeCopiasDoAparelho() === copiasAntes) {
-          await gravarCacheDe(porta, entityName, empresaId, Array.isArray(resultado) ? resultado : [], tenantId);
+          const lista = Array.isArray(resultado) ? resultado : [];
+          await guardarCopiaSemDerrubar(porta, entityName, empresaId, lista, tenantId);
+          return listarLocal(porta, entityName, { filters, order, limit, empresaId, tenantId, copia: lista });
         }
       }
       return listarLocal(porta, entityName, { filters, order, limit, empresaId, tenantId });

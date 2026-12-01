@@ -1,7 +1,7 @@
 import { CORES_PRIORIDADE_TAREFA } from "@/lib/tarefas/prioridade";
 import { versaoVista } from "@/lib/offline/versaoVista";
 import React, { useEffect, useState } from "react";
-import { Check, CircleX, ClipboardList, FileText, History, MapPin, MessageSquare, MessageSquarePlus, Plus, Repeat, SquarePen, Trash2 } from "lucide-react";
+import { CalendarClock, Check, CircleX, ClipboardList, FileText, History, MapPin, MessageSquare, Paperclip, Pause, Play, Plus, Repeat, RotateCcw, SquarePen, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { atualizarTarefa, excluirTarefa } from "@/services/tarefasMapaService";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { excluirFotoGuardada, excluirFotosGuardadasDaTarefa, guardarFotosDaTarefa, enviarOuSepararFotos, EVENTO_TAREFA_COM_FOTOS_ENVIADAS, avisoDeFotosQueNaoCouberam } from "@/services/fotosDeTarefaAguardandoService";
@@ -13,15 +13,20 @@ import { toast } from "sonner";
 import { formatarDia } from "@/lib/diaCivil";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
 import { usePodeExcluirEventoTarefa } from "@/hooks/usePodeExcluirEventoTarefa";
-import { LancLoteDialogo, LancLoteForm, LancLoteRodape, LancLoteSegmento, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
-import LancField from "@/components/cadastro/base1/LancField";
+import { LancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
 import LinhaDoTempo from "@/components/mapa/detalhes-lote/LinhaDoTempo";
 import { Cartao, Celula, Chip, Grade, Linha, Nota, RodapePilulas, TituloBloco, Vazio } from "@/components/mapa/detalhes-lote/blocos";
 import { VAZIO, rotuloDoDia } from "@/components/mapa/detalhes-lote/historicoDoPasto";
 import { TONS } from "@/components/mapa/detalhes-lote/catalogo";
 import FormularioTarefaMapa, { normalizeTaskPriority } from "./FormularioTarefaMapa";
-import HistoricoTarefaPanel from "./HistoricoTarefaPanel";
+import HistoricoTarefaPanel, { eventosAguardando, situacaoNaFila } from "./HistoricoTarefaPanel";
+import AcoesTarefa from "./AcoesTarefa";
+import ComentariosTarefa from "./ComentariosTarefa";
+import { estaAtrasada, formatarDuracao, normalizarStatus, tempoTrabalhadoSegundos } from "@/lib/tarefas/regrasDaTarefa";
+import { useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
+import { acoesAguardandoDaTarefa } from "@/services/tarefasAcoesService";
+import { eventosDaFilaDeEnvio } from "@/services/sincronizacaoService";
 // Sem uso (o stub devolve null), como antes: a importação só mantém o arquivo
 // alcançável (`gate:source-closure`) até ele sair junto com esta linha.
 import TarefaResumoVisual from "./TarefaResumoVisual";
@@ -39,17 +44,24 @@ import "@/styles/mk-dp-tarefa.css";
  *     Tipo base quando difere do tipo de tarefa, Coordenadas)
  *   › Descrição (descrição, Observações, Obs. conclusão)
  *   › Fotos (a galeria de hoje, só com foto)
+ *   › Comentários (D-PROD-398: texto, foto e áudio — ComentariosTarefa)
  *   › Últimos eventos (linha do tempo; "Ver histórico" abre o histórico completo)
- *   › rodapé Editar · Registrar evento · Concluir.
- * Concluir abre o MESMO "Registrar evento" já em "Concluída" (não conclui
- * direto). Os diálogos (Editar tarefa, Registrar evento, Histórico da tarefa),
- * as mutações, as invalidações e os tipos de evento permitidos (D-PROD-118)
- * são os de antes; os diálogos são irmãos da casca porque vão por portal.
+ *   › rodapé: os botões do andamento (AcoesTarefa) e as pílulas Editar · Excluir.
+ * D-PROD-398 (Fatia 3): o "Registrar evento" e o "Concluir" antigos (que
+ * mandavam `status` no PATCH) saíram: o estado muda pelas ações (Iniciar,
+ * Pausar, Retomar, Concluir, Reabrir, Cancelar), que funcionam sem internet, e o
+ * recado solto virou comentário. Editar só para quem gerencia as tarefas e
+ * Excluir só para quem pode excluir (as regras do servidor). A grade mostra o
+ * prazo com hora, os responsáveis e o tempo trabalhado; o selo ATRASADA vai ao
+ * lado do status. Os diálogos são irmãos da casca porque vão por portal.
  * D-PROD-266 (etapa 1): o "Excluir" do evento no "Ver histórico" só aparece
  * para quem o servidor deixa excluir (administrador real ou `is_admin`,
  * `usePodeExcluirEventoTarefa`), seja o detalhe aberto pelo mapa ou pela
  * Gestão de Tarefas.
  */
+
+/** O que o mapa relê depois de mexer numa tarefa (editar, agir, excluir): só as tarefas e o histórico delas. */
+const CHAVES_DO_MAPA_DA_TAREFA = ["tarefas", "historicoTarefa"];
 
 /** Últimos eventos no corpo; o histórico inteiro fica no "Ver histórico". */
 const ULTIMOS_EVENTOS = 5;
@@ -58,6 +70,8 @@ const ULTIMOS_EVENTOS = 5;
 const CLASSE_DO_STATUS = {
   Pendente: "mk-dp-tarefa__status--pendente",
   "Em Andamento": "mk-dp-tarefa__status--andamento",
+  // D-PROD-398: parada espera como a pendente (âmbar).
+  Pausada: "mk-dp-tarefa__status--pendente",
   Concluída: "mk-dp-tarefa__status--concluida",
   Cancelada: "mk-dp-tarefa__status--cancelada",
 };
@@ -79,16 +93,26 @@ const ICONE_DO_EVENTO = {
   Conclusão: Check,
   Cancelamento: CircleX,
   Comentário: MessageSquare,
+  // D-PROD-392/394: os eventos das ações, dos responsáveis, do prazo e dos anexos.
+  Início: Play,
+  Pausa: Pause,
+  Retomada: Play,
+  Reabertura: RotateCcw,
+  "Responsável incluído": UserPlus,
+  "Responsável removido": UserMinus,
+  "Prazo alterado": CalendarClock,
+  Anexo: Paperclip,
+  "Anexo removido": Paperclip,
 };
 
-const getDateTimeLocal = (value) => {
-  if (!value) return new Date().toISOString().slice(0, 16);
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return new Date().toISOString().slice(0, 16);
-  const offset = date.getTimezoneOffset();
-  const local = new Date(date.getTime() - offset * 60000);
-  return local.toISOString().slice(0, 16);
-};
+/** Selo ATRASADA (o vermelho do prazo vencido, fundo claro). */
+const ESTILO_ATRASADA = Object.freeze({ background: "#fee2e2", color: COR_PRAZO_VENCIDO, fontWeight: 700 });
+
+/** Atualiza o tempo trabalhado na tela a cada minuto (tarefa em andamento). */
+const UM_MINUTO = 60 * 1000;
+
+/** D-PROD-398: ações da tarefa ainda no celular (para o histórico mostrar "Aguardando envio"). */
+const CHAVE_ACOES_AGUARDANDO = "acoes-aguardando-tarefa";
 
 const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
 /** @param {number} n */
@@ -149,11 +173,17 @@ function diasDosEventos(eventos) {
       grupo = { chave, rotulo: rotuloDoDia(dia), cartoes: [] };
       dias.push(grupo);
     }
+    const autor = typeof item?.autor_nome === "string" ? item.autor_nome.trim() : "";
     grupo.cartoes.push({
       chave: String(item?.id ?? `evento-${i}`),
       Icone: ICONE_DO_EVENTO[item?.evento] || History,
       titulo: item?.evento || "Evento",
-      linhas: [{ rotulo: "Detalhe", valor: item?.descricao || VAZIO }],
+      linhas: [
+        { rotulo: "Detalhe", valor: item?.descricao || VAZIO },
+        // D-PROD-398: quem fez, e a ação que ainda está no celular.
+        ...(autor ? [{ rotulo: "Por", valor: autor }] : []),
+        ...(item?._aguardando ? [{ rotulo: "Situação", valor: situacaoNaFila(item) }] : []),
+      ],
     });
   });
   return dias;
@@ -186,6 +216,8 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const [currentTarefa, setCurrentTarefa] = useState(tarefa);
   const diaDoAparelho = useDiaCivil(null);
   const podeExcluirEvento = usePodeExcluirEventoTarefa();
+  // D-PROD-398: quem gerencia, quem pode excluir e quem é responsável (as regras do servidor).
+  const acesso = useAcessoATarefas();
   const [showEdit, setShowEdit] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   // D-PROD-324: fotos desta tarefa tiradas sem internet, guardadas no aparelho esperando a internet: aparecem na
@@ -195,11 +227,8 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     const ok = await confirmarExclusao("Excluir esta foto? Ela ainda não foi enviada e sai do celular.");
     if (ok) await excluirFotoGuardada(chave);
   };
-  const [showEvento, setShowEvento] = useState(false);
   const [showHistorico, setShowHistorico] = useState(false);
-  const [eventoTipo, setEventoTipo] = useState(tarefa.status === "Em Andamento" ? "Registro" : "Em Andamento");
-  const [eventoData, setEventoData] = useState(getDateTimeLocal());
-  const [eventoDescricao, setEventoDescricao] = useState("");
+  const [agora, setAgora] = useState(() => Date.now());
 
   useEffect(() => {
     setCurrentTarefa(tarefa);
@@ -267,37 +296,38 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     staleTime: 60 * 1000
   });
 
-  const prioridade = normalizeTaskPriority(currentTarefa?.prioridade);
-  const podeRegistrar = currentTarefa.status === "Em Andamento";
-  const podeEntrarEmAndamento = !currentTarefa.data_inicio && currentTarefa.status === "Pendente";
-  const podeConcluir = currentTarefa.status !== "Concluída" && currentTarefa.status !== "Cancelada";
-  const podeCancelar = currentTarefa.status !== "Cancelada" && currentTarefa.status !== "Concluída";
-  const opcoesEvento = [
-    podeRegistrar && { value: "Registro", label: "Registro" },
-    podeEntrarEmAndamento && { value: "Em Andamento", label: "Em andamento" },
-    podeCancelar && { value: "Cancelada", label: "Cancelada" },
-    podeConcluir && { value: "Concluída", label: "Concluída" },
-  ].filter(Boolean);
-  // D-PROD-118: o tipo escolhido precisa estar entre os permitidos (antes podia
-  // abrir em "Em Andamento" numa tarefa que já tinha início, e gravar assim).
-  const tipoEventoValido = opcoesEvento.some((o) => o.value === eventoTipo) ? eventoTipo : opcoesEvento[0]?.value || "";
+  // D-PROD-398: ações feitas sem internet, ainda no celular ("Aguardando envio" no histórico).
+  const { data: acoesNaFila = [] } = useQuery({
+    queryKey: [CHAVE_ACOES_AGUARDANDO, currentTarefa.id],
+    queryFn: async () => {
+      const lista = await acoesAguardandoDaTarefa(currentTarefa.id);
+      return Array.isArray(lista) ? lista : [];
+    },
+    enabled: Boolean(currentTarefa.id),
+  });
+  // A fila mudou (subiu, deu erro) ou a internet voltou: lê de novo as ações e os comentários na fila.
   useEffect(() => {
-    if (tipoEventoValido !== eventoTipo) setEventoTipo(tipoEventoValido);
-  }, [tipoEventoValido, eventoTipo]);
+    const reler = () => queryClient.invalidateQueries({ queryKey: [CHAVE_ACOES_AGUARDANDO, currentTarefa.id] });
+    let eventos = ["online"];
+    try {
+      eventos = [...eventosDaFilaDeEnvio(), "online"];
+    } catch {
+      /* só a volta da internet */
+    }
+    eventos.forEach((e) => window.addEventListener(e, reler));
+    return () => eventos.forEach((e) => window.removeEventListener(e, reler));
+  }, [queryClient, currentTarefa.id]);
 
-  /**
-   * Abre o "Registrar evento" limpo (data de agora, sem descrição) no tipo
-   * pedido — o Concluir pede "Concluída" — ou no padrão de antes: "Registro"
-   * com a tarefa em andamento, senão "Em Andamento". O tipo continua passando
-   * por `tipoEventoValido`.
-   * @param {string} [tipo]
-   */
-  const abrirEvento = (tipo) => {
-    setEventoTipo(tipo || (currentTarefa.status === "Em Andamento" ? "Registro" : "Em Andamento"));
-    setEventoData(getDateTimeLocal());
-    setEventoDescricao("");
-    setShowEvento(true);
-  };
+  // D-PROD-398: em andamento, o tempo trabalhado anda na tela a cada minuto.
+  const emAndamento = normalizarStatus(textoLimpo(currentTarefa.status)) === "Em Andamento";
+  useEffect(() => {
+    if (!emAndamento) return undefined;
+    setAgora(Date.now());
+    const relogio = setInterval(() => setAgora(Date.now()), UM_MINUTO);
+    return () => clearInterval(relogio);
+  }, [emAndamento]);
+
+  const prioridade = normalizeTaskPriority(currentTarefa?.prioridade);
 
   const updateMutation = useMutation({
     /** @param {{ id: string, data: any, pendingImageFiles?: File[] }} variaveis */
@@ -359,7 +389,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       const { _fotosPerdidas: fotosPerdidas, ...semMarca } = updated ?? {};
       // D-PROD-387: soma ao que a tela já tem (sem internet, a cópia pode não ter a tarefa e a volta vir só com o mudado)
       setCurrentTarefa((antes) => ({ ...antes, ...semMarca }));
-      window.dispatchEvent(new CustomEvent("atualizar-mapa"));
+      window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
       toast.success(updated?._isOffline ? "Alteração salva no aparelho — vai ao servidor quando a internet voltar." : "Tarefa atualizada.");
       const avisoFotos = avisoDeFotosQueNaoCouberam(fotosPerdidas ?? 0);
       if (avisoFotos) toast.warning(avisoFotos);
@@ -371,67 +401,37 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
     }
   });
 
-  const eventoMutation = useMutation({
-    mutationFn: async () => {
-      const dataEventoIso = new Date(eventoData).toISOString();
-      let registroAtualizado = currentTarefa;
-
-      if (eventoTipo === "Registro") {
-        if (currentTarefa.status !== "Em Andamento") {
-          toast.error("Registro só pode ser lançado depois que a tarefa estiver em andamento.");
-          return currentTarefa;
-        }
-        registroAtualizado = await atualizarTarefa(currentTarefa.id, {
-          historico_evento: "Registro",
-          historico_descricao: eventoDescricao || "Registro manual da tarefa.",
-          historico_data_evento: dataEventoIso,
-        });
-      } else {
-        const novoStatus = eventoTipo;
-        const payload = {
-          status: novoStatus,
-          data_inicio: novoStatus === "Em Andamento" ? dataEventoIso : currentTarefa.data_inicio,
-          data_conclusao: novoStatus === "Concluída" ? dataEventoIso.split("T")[0] : currentTarefa.data_conclusao,
-          observacoes_conclusao: eventoDescricao || currentTarefa.observacoes_conclusao || ""
-        };
-        const evento = novoStatus === "Concluída" ? "Conclusão" : novoStatus === "Cancelada" ? "Cancelamento" : "Mudança de Status";
-        registroAtualizado = await atualizarTarefa(currentTarefa.id, {
-          ...payload,
-          ...versaoVista(currentTarefa),
-          historico_evento: evento,
-          historico_descricao: eventoDescricao || `Status alterado para ${novoStatus}.`,
-          historico_data_evento: dataEventoIso,
-        });
-      }
-
-      return registroAtualizado;
-    },
-    onSuccess: (updated) => {
-      const empresaId = updated?.empresa_id || currentTarefa?.empresa_id;
-      if (empresaId) {
-        queryClient.setQueryData(["mapa-tarefas", empresaId], (/** @type {any[] | undefined} */ old = []) => (old || []).map((t) => t.id === updated.id ? updated : t));
-      }
-      queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
-      queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
-      queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
-      atualizarHistorico(updated?.id ?? currentTarefa.id, empresaId);
-      // D-PROD-387: o "Registro" manda só o evento; sem internet a volta pode vir só com ele (a tarefa ficava em branco)
-      setCurrentTarefa((antes) => ({ ...antes, ...(updated ?? {}) }));
-      window.dispatchEvent(new CustomEvent("atualizar-mapa"));
-      toast.success(updated?._isOffline ? "Evento salvo no aparelho — vai ao servidor quando a internet voltar." : "Evento registrado.");
-      setShowEvento(false);
-      setEventoDescricao("");
-      onSaved?.({ ...currentTarefa, ...(updated ?? {}) });
-    },
-    // D-PROD-387: antes a falha não dizia nada (o botão só parava de girar)
-    onError: (err) => {
-      toast.error(`Não foi possível registrar o evento: ${getApiErrorMessage(err, "Tente novamente")}`);
+  /**
+   * D-PROD-398: depois de uma ação (Iniciar, Pausar…): a tela já mostra a tarefa como ficou (do servidor ou, sem
+   * internet, a cópia do aparelho), as listas e o mapa releem, e o histórico também.
+   * @param {any} nova @param {'enviado'|'aguardando'} _estado
+   */
+  const aposAcao = (nova, _estado) => {
+    const atualizada = { ...currentTarefa, ...(nova ?? {}) };
+    const empresaId = atualizada.empresa_id;
+    if (empresaId) {
+      queryClient.setQueryData(["mapa-tarefas", empresaId], (/** @type {any[] | undefined} */ old = []) => (old || []).map((t) => (t.id === atualizada.id ? { ...t, ...atualizada } : t)));
     }
-  });
+    queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
+    queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
+    queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
+    queryClient.invalidateQueries({ queryKey: [CHAVE_ACOES_AGUARDANDO, atualizada.id] });
+    atualizarHistorico(atualizada.id, empresaId);
+    setCurrentTarefa(atualizada);
+    setAgora(Date.now());
+    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
+    onSaved?.(atualizada);
+  };
+
+  /** Comentou ou excluiu anexo: o histórico ganha a linha nova. */
+  const aposComentario = () => {
+    atualizarHistorico(currentTarefa.id, currentTarefa.empresa_id);
+  };
 
   // ── O que a tela mostra (só apresentação; os dados são os mesmos de antes) ──
   const titulo = textoLimpo(currentTarefa.titulo);
-  const status = textoLimpo(currentTarefa.status);
+  // D-PROD-398: "Em andamento", "em_andamento"… viram a grafia oficial.
+  const status = textoLimpo(normalizarStatus(textoLimpo(currentTarefa.status)) || currentTarefa.status);
   const encerrada = status === "Concluída" || status === "Cancelada";
   const tipoDaTarefa = textoLimpo(currentTarefa.tipo_tarefa_nome) || textoLimpo(currentTarefa.tipo);
   const tipoBase = textoLimpo(currentTarefa.tipo);
@@ -439,11 +439,23 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const local = textoLimpo(currentTarefa.area_nome) || textoLimpo(currentTarefa.lote_nome);
   const areaLocal = [local, textoLimpo(currentTarefa.setor_nome)].filter(Boolean).join(" · ") || VAZIO;
   const solicitante = textoLimpo(currentTarefa.solicitante) || textoLimpo(currentTarefa.responsavel_geral);
-  const responsavel = textoLimpo(currentTarefa.responsavel);
+  // D-PROD-398: mais de um responsável (os nomes); sem a lista nova, o responsável de antes.
+  const nomesResponsaveis = (Array.isArray(currentTarefa.responsaveis) ? currentTarefa.responsaveis : [])
+    .map((r) => textoLimpo(r?.nome))
+    .filter(Boolean);
+  const responsavel = nomesResponsaveis.length ? nomesResponsaveis.join(", ") : textoLimpo(currentTarefa.responsavel);
   const solicitanteResponsavel = solicitante || responsavel ? `${solicitante || VAZIO} / ${responsavel || VAZIO}` : VAZIO;
-  // Vencido = o dia do prazo já passou (vencer hoje ainda não é atraso).
+  // Vencido = o dia do prazo já passou (vencer hoje ainda não é atraso). D-PROD-398: com hora no prazo, no dia do
+  // prazo passa a valer a hora (`estaAtrasada`, no fuso da fazenda).
   const diaDoPrazo = diaDe(currentTarefa.data_prevista);
-  const prazoVencido = Boolean(diaDoPrazo) && !encerrada && diaDoPrazo < (hoje || diaDoAparelho);
+  const horaDoPrazo = /^\d{2}:\d{2}$/.test(textoLimpo(currentTarefa.hora_prevista)) ? textoLimpo(currentTarefa.hora_prevista) : "";
+  const diaDeHoje = hoje || diaDoAparelho;
+  const prazoVencido =
+    Boolean(diaDoPrazo) && !encerrada && (diaDoPrazo < diaDeHoje || (diaDoPrazo === diaDeHoje && Boolean(horaDoPrazo) && estaAtrasada({ ...currentTarefa, status }, agora)));
+  const textoPrazo = diaDoPrazo && horaDoPrazo ? `${dataBR(currentTarefa.data_prevista)} às ${horaDoPrazo}` : dataBR(currentTarefa.data_prevista);
+  // D-PROD-398: tempo trabalhado (somado no servidor + o trecho aberto agora), depois que a tarefa começou.
+  const comecou = Boolean(currentTarefa.data_inicio) || Number(currentTarefa.trabalhado_segundos) > 0 || Boolean(currentTarefa.em_andamento_desde);
+  const tempoTrabalhado = comecou ? formatarDuracao(tempoTrabalhadoSegundos(currentTarefa, agora)) : "";
   const coord = currentTarefa.coordenadas;
   const coordenadas = coord && coord.lat != null && coord.lng != null ? `${coordenada(coord.lat)}, ${coordenada(coord.lng)}` : "";
   const descricao = textoLimpo(currentTarefa.descricao);
@@ -451,9 +463,10 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const obsConclusao = textoLimpo(currentTarefa.observacoes_conclusao);
   // Mesma conta da galeria (`fotos` + o legado `anexos_urls`): sem foto ela não desenha nada.
   const temFotos = [...(currentTarefa.fotos || []), ...(currentTarefa.anexos_urls || [])].filter(Boolean).length > 0;
-  const ultimosDias = diasDosEventos(historico.slice(0, ULTIMOS_EVENTOS));
+  // D-PROD-398: as ações ainda no celular entram no topo, com "Aguardando envio".
+  const aguardando = eventosAguardando(acoesNaFila, currentTarefa.id, acesso?.nomeUsuario || null);
+  const ultimosDias = diasDosEventos([...aguardando, ...historico].slice(0, ULTIMOS_EVENTOS));
 
-  const motivoEncerrada = status === "Concluída" ? "A tarefa já está concluída." : "A tarefa está cancelada.";
   // D-PROD-321: excluir a tarefa (antes, só pela grade antiga da Gestão de Tarefas).
   const excluir = async () => {
     if (excluindo) return;
@@ -467,7 +480,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
       queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
       queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
-      window.dispatchEvent(new CustomEvent("atualizar-mapa"));
+      window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
       toast.success("Tarefa excluída.");
       onExcluida?.(currentTarefa);
     } catch (erro) {
@@ -476,33 +489,21 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
       setExcluindo(false);
     }
   };
-  const semTipoDeEvento = opcoesEvento.length === 0;
-  const concluirPermitido = opcoesEvento.some((o) => o.value === "Concluída");
+  // D-PROD-398: Editar só para quem gerencia; Excluir só para quem pode excluir (as regras do servidor).
+  const pilulas = [
+    acesso?.gerencia ? { chave: "editar", rotulo: "Editar", icone: SquarePen, onClick: () => setShowEdit(true), title: "Editar tarefa" } : null,
+    acesso?.podeExcluir ? { chave: "excluir", rotulo: "Excluir", icone: Trash2, onClick: excluir, desabilitado: excluindo, title: "Excluir tarefa" } : null,
+  ].filter(Boolean);
   const rodape = (
-    <RodapePilulas
-      rotulo="Ações da tarefa"
-      itens={[
-        { chave: "editar", rotulo: "Editar", icone: SquarePen, onClick: () => setShowEdit(true), title: "Editar tarefa" },
-        {
-          chave: "evento",
-          rotulo: "Registrar evento",
-          icone: MessageSquarePlus,
-          onClick: () => abrirEvento(),
-          // Sem tipo permitido (tarefa concluída ou cancelada) não há o que registrar.
-          desabilitado: semTipoDeEvento,
-          title: semTipoDeEvento ? motivoEncerrada : "Registrar evento",
-        },
-        {
-          chave: "concluir",
-          rotulo: "Concluir",
-          icone: Check,
-          onClick: () => abrirEvento("Concluída"),
-          desabilitado: !concluirPermitido,
-          title: concluirPermitido ? "Concluir tarefa" : motivoEncerrada,
-        },
-        { chave: "excluir", rotulo: "Excluir", icone: Trash2, onClick: excluir, desabilitado: excluindo, title: "Excluir tarefa" },
-      ]}
-    />
+    <>
+      <AcoesTarefa tarefa={{ ...currentTarefa, status }} acesso={acesso} onFeito={aposAcao} />
+      {pilulas.length ? (
+        // A regra de quem vê é a do servidor (acima), fora da leitura do texto do botão.
+        <div data-permissao-explicita="">
+          <RodapePilulas rotulo="Ações da tarefa" itens={pilulas} />
+        </div>
+      ) : null}
+    </>
   );
 
   let eventos;
@@ -533,7 +534,18 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
           titulo={titulo || "Tarefa"}
           // "Manutenção · Pasto 04": a categoria (tipo base) cabe numa linha; o tipo de tarefa está na grade.
           sub={[tipoBase || tipoDaTarefa, local].filter(Boolean).join(" · ") || undefined}
-          chip={status ? <Chip className={["mk-dp-tarefa__status", CLASSE_DO_STATUS[status]].filter(Boolean).join(" ")}>{status}</Chip> : null}
+          chip={
+            status || prazoVencido ? (
+              <>
+                {status ? <Chip className={["mk-dp-tarefa__status", CLASSE_DO_STATUS[status]].filter(Boolean).join(" ")}>{status}</Chip> : null}
+                {prazoVencido ? (
+                  <Chip className="mk-dp-tarefa__atrasada" style={ESTILO_ATRASADA} data-mk-atrasada="">
+                    ATRASADA
+                  </Chip>
+                ) : null}
+              </>
+            ) : null
+          }
         />
 
         <TituloBloco>Informações da tarefa</TituloBloco>
@@ -551,16 +563,17 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
               valor={
                 prazoVencido ? (
                   <>
-                    {dataBR(currentTarefa.data_prevista)}
+                    {textoPrazo}
                     <span className="mk-dp-tarefa__leitor"> (vencido)</span>
                   </>
                 ) : (
-                  dataBR(currentTarefa.data_prevista)
+                  textoPrazo
                 )
               }
             />
             <Celula rotulo="Data de início" valor={dataBR(currentTarefa.data_inicio)} />
             <Celula rotulo="Data de conclusão" valor={dataBR(currentTarefa.data_conclusao)} />
+            {tempoTrabalhado ? <Celula rotulo="Tempo trabalhado" valor={tempoTrabalhado} /> : null}
             {mostrarTipoBase ? <Celula rotulo="Tipo base" valor={tipoBase} /> : null}
             {coordenadas ? <Celula rotulo="Coordenadas" valor={coordenadas} /> : null}
           </Grade>
@@ -586,6 +599,9 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
             ) : null}
           </>
         ) : null}
+
+        <TituloBloco>Comentários</TituloBloco>
+        <ComentariosTarefa tarefa={currentTarefa} acesso={acesso} onComentou={aposComentario} />
 
         <TituloBloco link="Ver histórico" onLink={() => setShowHistorico(true)}>
           Últimos eventos
@@ -621,6 +637,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
           tarefaTitulo={currentTarefa.titulo}
           podeExcluir={podeExcluirEvento}
           historico={historico}
+          aguardando={aguardando}
           carregando={loadingHistorico}
           erro={erroHistorico}
           causaDoErro={causaErroHistorico}
@@ -628,23 +645,6 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
         />
       </LancLoteDialogo>
 
-      <LancLoteDialogo open={showEvento} onOpenChange={setShowEvento} titulo="Registrar evento" lotes={[{ nome: currentTarefa.titulo }]}>
-        <LancLoteForm onSubmit={(e) => { e.preventDefault(); if (!eventoMutation.isPending) eventoMutation.mutate(); }}>
-          <LancLoteSegmento
-            rotulo="Tipo de evento"
-            valor={tipoEventoValido}
-            onChange={setEventoTipo}
-            opcoes={opcoesEvento}
-          />
-          <LancField label="Data do evento">
-            <input type="datetime-local" value={eventoData} onChange={(e) => setEventoData(e.target.value)} className={LL_CTL} />
-          </LancField>
-          <LancField label="Descrição">
-            <textarea value={eventoDescricao} onChange={(e) => setEventoDescricao(e.target.value)} className={LL_CTL} rows={4} placeholder="Ex: foi fazer o serviço e quebrou o trator" />
-          </LancField>
-          <LancLoteRodape onCancelar={() => setShowEvento(false)} cancelarDesabilitado={eventoMutation.isPending} textoAcao="Salvar evento" textoEnviando="Salvando..." enviando={eventoMutation.isPending} />
-        </LancLoteForm>
-      </LancLoteDialogo>
     </>
   );
 }

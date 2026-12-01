@@ -153,7 +153,8 @@ describe("DC-2 — densidade, toque, contraste e texto livre", () => {
 
   it("celular de 360 px ou mais: a pílula não encolhe abaixo do texto (sem reticências)", () => {
     expect(regraCom(regrasDoBloco(css, "(min-width: 360px) and (max-width: 767px)"), ".mk-dp .mk-dp-pilula")).toMatch(/min-width: auto;/);
-    expect(regra(css, ".mk-dp .mk-dp-pilula")).toMatch(/min-width: 0;/);
+    // a regra base da pílula passou a `.mk-dp-pilula:not(#mk-padrao)` (padronização dos cartões de detalhes)
+    expect(regra(css, ".mk-dp .mk-dp-pilula:not(#mk-padrao)")).toMatch(/min-width: 0;/);
   });
 
   it("teal do link, da ação e do número da aba com contraste AA (4,5:1)", () => {

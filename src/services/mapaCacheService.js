@@ -23,6 +23,7 @@ import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import {
   getEntityCacheItems,
   getEntityCacheRecord,
+  getEntitySyncQueue,
   setEntityCacheItems,
   deleteEntityCacheRecord,
 } from '@/components/offline/IndexedDBManager';
@@ -45,7 +46,7 @@ import {
   listCategoriasManejo,
 } from '@/apis/lotes';
 import { listLotesNota, listMovimentacoes as listMovimentacoesEstoque, listProdutos } from '@/apis/estoque';
-import { listLancamentos, listHistorico } from '@/apis/tarefas';
+import { listLancamentosDoServidor, listHistorico, comAcoesDoAparelho } from '@/apis/tarefas';
 import { listPermissoes } from '@/apis/session';
 import { listLeiturasCocho } from '@/apis/leituras-cocho';
 import { leiturasAguardandoEnvio } from '@/services/leituraCochoService';
@@ -55,6 +56,9 @@ import { comTransferenciasCanceladasAguardando } from '@/services/cancelamentosA
 import { comMovimentacoesDoAparelho } from '@/services/historicoAguardandoEnvioService';
 import { listMedicoesForragem, listDescansoPastos } from '@/apis/medicoes-forragem';
 import { listarItensDaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
+import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura';
+import { armazenamentoJaDecidido, armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
+import { haAlgoNaFilaDoAparelho } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import {
   listAplicacoesMedicamento,
   listEventosSanitarios,
@@ -123,7 +127,10 @@ const CAPACIDADES = {
   descansoPastos: async (empresaId) => (empresaId ? listDescansoPastos(empresaId) : []),
   estoqueLotes: async (empresaId) =>
     daEmpresa(await listLotesNota(), empresaId).filter((item) => item.status === 'Disponivel'),
-  tarefas: async (empresaId) => daEmpresa(await listLancamentos(), empresaId).filter(tarefaAbertaNoMapa),
+  // Etapa 1b do SQLite (achado 3.3): a cópia guarda a lista CRUA do servidor; as ações que esperam envio entram só na
+  // visão (`comTarefasDaFila`). O filtro "aberta no mapa" também fica para a visão: uma ação feita no aparelho
+  // (Reabrir) pode trazer de volta ao mapa uma tarefa que o servidor ainda diz concluída.
+  tarefas: async (empresaId) => daEmpresa(await listLancamentosDoServidor(), empresaId),
   // Cancelado (R2A) não tem efeito atual: fora do cache que alimenta mapa e lotes.
   movimentacoes: async (empresaId) => daEmpresa(await listMovimentacoes(), empresaId).filter(ehMovimentoAtivo),
   // Histórico (R2A-R1, P1-B): ativos E cancelados, com situação, motivo e autor.
@@ -192,7 +199,9 @@ const donoDoCache = (cacheKey, empresaId) => {
 const SEM_MARCAS = (/** @type {any[]} */ itens) =>
   (Array.isArray(itens) ? itens : []).filter((i) => !String(i?.id ?? '').startsWith('aguardando:'));
 /** A tarefa entra no mapa: tem ponto e está aberta. @param {any} t */
-const tarefaAbertaNoMapa = (t) => Boolean(t?.coordenadas) && (t.status === 'Pendente' || t.status === 'Em Andamento');
+// D-PROD-398: a Pausada continua aberta (parou, mas não terminou).
+const tarefaAbertaNoMapa = (t) =>
+  Boolean(t?.coordenadas) && (t.status === 'Pendente' || t.status === 'Em Andamento' || t.status === 'Pausada');
 
 /**
  * D-PROD-330 — as tarefas feitas ou mudadas SEM internet aparecem no mapa já (antes só na lista): a cópia do mapa
@@ -201,7 +210,12 @@ const tarefaAbertaNoMapa = (t) => Boolean(t?.coordenadas) && (t.status === 'Pend
  * alteração mistura, exclusão tira. O recusado pelo servidor não entra.
  * @param {any[]} itens @param {string|null} empresaId
  */
-const comTarefasDaFila = (itens, empresaId) => comFilaDaEntidade('LancamentoTarefa', itens, empresaId, { status: 'Pendente' }, tarefaAbertaNoMapa);
+const comTarefasDaFila = async (itens, empresaId) =>
+  // D-PROD-398: depois da fila de cadastros, as AÇÕES feitas sem internet (Iniciar, Concluir…) mudam o estado já,
+  // também na cópia de 60 s do mapa (a tarefa concluída sai do mapa na hora).
+  (await comAcoesDoAparelho(await comFilaDaEntidade('LancamentoTarefa', itens, empresaId, { status: 'Pendente' }, () => true))).filter(
+    tarefaAbertaNoMapa
+  );
 
 /**
  * D-PROD-330/343 — aplica a fila de cadastros de UMA entidade por cima da cópia do mapa, na ordem, casando pelo id.
@@ -285,6 +299,26 @@ const VISAO_DO_QUE_ESPERA_ENVIO = {
 };
 
 /**
+ * A abertura do app mostrou as cópias sem as filas (o banco ainda abria). Quando ele responde: se há algo esperando
+ * envio, o mapa reaplica as cópias com a visão das filas (sem ir ao servidor); se não há, nada muda na tela.
+ * Uma vez só por abertura.
+ */
+let reaplicacaoMarcada = false;
+const reaplicarQuandoAsFilasChegarem = () => {
+  if (reaplicacaoMarcada) return;
+  reaplicacaoMarcada = true;
+  void armazenamentoPronto()
+    .then(async () => {
+      // sem filtro de sessão: nesta hora a sessão pode ainda não estar montada; reaplicar à toa só relê a cópia
+      const [antiga, doMotor] = await Promise.all([getEntitySyncQueue().catch(() => []), haAlgoNaFilaDoAparelho().catch(() => false)]);
+      if ((antiga.length || doMotor) && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: { jaBuscado: true } }));
+      }
+    })
+    .catch(() => {});
+};
+
+/**
  * @param {string} cacheKey
  * @param {any[]} itens
  * @param {string|null|undefined} empresaId
@@ -292,6 +326,13 @@ const VISAO_DO_QUE_ESPERA_ENVIO = {
 const comOQueEsperaEnvio = async (cacheKey, itens, empresaId) => {
   const visao = VISAO_DO_QUE_ESPERA_ENVIO[cacheKey];
   if (!visao) return itens;
+  // O banco do aparelho (as filas) ainda está abrindo: a tela NÃO espera por ele para mostrar a cópia. Mostra a cópia
+  // já e, quando o banco responder, reaplica só se houver algo esperando envio (ver `reaplicarQuandoAsFilasChegarem`).
+  if (armazenamentoJaDecidido() === null) {
+    reaplicarQuandoAsFilasChegarem();
+    const lista = SEM_MARCAS(itens);
+    return cacheKey === 'tarefas' ? lista.filter(tarefaAbertaNoMapa) : lista;
+  }
   try {
     return await visao(Array.isArray(itens) ? itens : [], empresaId ?? null);
   } catch {
@@ -299,11 +340,32 @@ const comOQueEsperaEnvio = async (cacheKey, itens, empresaId) => {
   }
 };
 
-/** Leitura pura do cache, sem rede (com a visão do que espera envio). */
+/**
+ * A cópia guardada de uma lista, ou `[]`. Nunca lança: erro ao ler a cópia (o banco do aparelho falhou) é o mesmo que
+ * não ter cópia — quem chama segue para a rede em vez de derrubar a tela (etapa 1b do SQLite).
+ * @param {string} storageKey @param {string} dono
+ */
+const lerCopia = async (storageKey, dono) => {
+  try {
+    const itens = await getEntityCacheItems(storageKey, dono);
+    return Array.isArray(itens) ? itens : [];
+  } catch (erro) {
+    console.warn('[mapa-cache] a cópia do aparelho não abriu; segue sem ela', { cacheKey: storageKey, codigo: /** @type {any} */ (erro)?.name ?? 'ERRO' });
+    return [];
+  }
+};
+
+/** Camadas cuja primeira leitura da cópia entra nos tempos de abertura (canal de teste). O "0" no fim = cópia vazia. */
+const PASSOS_MEDIDOS = Object.freeze({ areas: 'pastos', lotes: 'lotes' });
+
+/** Leitura pura do cache, sem rede (com a visão do que espera envio). Sem cópia (ou erro ao lê-la): `[]`. */
 export const getMapaCachedData = async (cacheKey, empresaId) => {
   const dono = donoDoCache(cacheKey, empresaId);
   if (!dono) return [];
-  return comOQueEsperaEnvio(cacheKey, await getEntityCacheItems(chaveDeArmazenamento(cacheKey), dono), empresaId);
+  marcarTempoDeAbertura('pede');
+  const lista = await comOQueEsperaEnvio(cacheKey, await lerCopia(chaveDeArmazenamento(cacheKey), dono), empresaId);
+  if (PASSOS_MEDIDOS[cacheKey]) marcarTempoDeAbertura(`${PASSOS_MEDIDOS[cacheKey]}${lista.length ? '' : '0'}`);
+  return lista;
 };
 
 /**
@@ -314,7 +376,7 @@ export const getMapaCachedData = async (cacheKey, empresaId) => {
  */
 export const getMapaCacheSnapshot = async (cacheKey, empresaId) => {
   const dono = donoDoCache(cacheKey, empresaId);
-  const registro = dono ? await getEntityCacheRecord(chaveDeArmazenamento(cacheKey), dono) : null;
+  const registro = dono ? await getEntityCacheRecord(chaveDeArmazenamento(cacheKey), dono).catch(() => null) : null;
   return {
     items: await comOQueEsperaEnvio(cacheKey, Array.isArray(registro?.items) ? registro.items : [], empresaId),
     atualizadoEm: typeof registro?.updated_at === 'string' ? registro.updated_at : null,
@@ -347,8 +409,11 @@ if (typeof window !== 'undefined') {
  * @param {{force?: boolean}} [options]
  * @returns {Promise<Array<object>>}
  */
-export const refreshMapaCacheEntry = async (cacheKey, empresaId, options = {}) =>
-  (await refreshMapaCacheEntryDetalhado(cacheKey, empresaId, options)).dados;
+export const refreshMapaCacheEntry = async (cacheKey, empresaId, options = {}) => {
+  const r = await refreshMapaCacheEntryDetalhado(cacheKey, empresaId, options);
+  if (cacheKey === 'areas') marcarTempoDeAbertura(r.origem === 'cache' ? 'servidor?' : 'servidor');
+  return r.dados;
+};
 
 /**
  * Igual a `refreshMapaCacheEntryDetalhado`, com a visão do que espera envio
@@ -416,7 +481,7 @@ const refreshMapaCacheEntryCru = async (cacheKey, empresaId, options = {}) => {
   const emCooldown = agora < (rateLimitedUntil.get(requestKey) || 0);
   const recente = agora - (lastRefreshAt.get(requestKey) || 0) < MIN_REFRESH_INTERVAL_MS;
   if (!force && (emCooldown || recente)) {
-    return { dados: (await getEntityCacheItems(storageKey, dono)) || [], origem: 'cache', erro: null };
+    return { dados: await lerCopia(storageKey, dono), origem: 'cache', erro: null };
   }
 
   const anterior = force ? refreshPromises.get(requestKey) : null;
@@ -434,7 +499,7 @@ const refreshMapaCacheEntryCru = async (cacheKey, empresaId, options = {}) => {
     try {
       const items = await CAPACIDADES[cacheKey](empresaId);
       if (getOfflineTenant() !== tenantNaSaida) {
-        return { dados: (await getEntityCacheItems(storageKey, dono)) || [], origem: 'cache', erro: 'TENANT_TROCOU' };
+        return { dados: await lerCopia(storageKey, dono), origem: 'cache', erro: 'TENANT_TROCOU' };
       }
       // D-PROD-307: sem internet, o que veio é do aparelho (cópia das leituras + o que foi
       // criado sem internet): mostra, mas NÃO grava como resposta do servidor nem marca a
@@ -446,9 +511,14 @@ const refreshMapaCacheEntryCru = async (cacheKey, empresaId, options = {}) => {
       // vindo) a cópia do aparelho: pode ser de ANTES do lançamento que acabou de ser
       // feito. Fica o cache (com o que a tela já gravou) e a próxima leitura tenta de novo.
       if (contadorDeCopiasDoAparelho() !== copiasAntes) {
-        return { dados: (await getEntityCacheItems(storageKey, dono)) || [], origem: 'cache', erro: 'COPIA_DO_APARELHO' };
+        return { dados: await lerCopia(storageKey, dono), origem: 'cache', erro: 'COPIA_DO_APARELHO' };
       }
-      await setEntityCacheItems(storageKey, dono, items);
+      // A cópia é conveniência: se o armazenamento do aparelho falhar, a tela segue com a resposta do servidor.
+      try {
+        await setEntityCacheItems(storageKey, dono, items);
+      } catch (erro) {
+        console.warn('[mapa-cache] a cópia do aparelho não foi gravada; a tela segue com a resposta', { cacheKey, codigo: /** @type {any} */ (erro)?.name ?? 'ERRO' });
+      }
       lastRefreshAt.set(requestKey, Date.now());
       rateLimitedUntil.delete(requestKey);
       return { dados: items, origem: 'rede', erro: null };
@@ -463,7 +533,7 @@ const refreshMapaCacheEntryCru = async (cacheKey, empresaId, options = {}) => {
         cacheKey,
         empresa: isChaveDoTenant(cacheKey) ? 'tenant' : dono,
       });
-      return { dados: (await getEntityCacheItems(storageKey, dono)) || [], origem: 'cache', erro: code };
+      return { dados: await lerCopia(storageKey, dono), origem: 'cache', erro: code };
     }
   })();
 
@@ -483,7 +553,7 @@ const refreshMapaCacheEntryCru = async (cacheKey, empresaId, options = {}) => {
 export const updateMapaCachedData = async (cacheKey, empresaId, updater) => {
   const dono = donoDoCache(cacheKey, empresaId);
   const storageKey = chaveDeArmazenamento(cacheKey);
-  const atuais = dono ? (await getEntityCacheItems(storageKey, dono)) || [] : [];
+  const atuais = dono ? await lerCopia(storageKey, dono) : [];
   const proximos = typeof updater === 'function' ? updater(atuais) : updater;
   if (dono) await setEntityCacheItems(storageKey, dono, proximos || []);
   return comOQueEsperaEnvio(cacheKey, proximos || [], empresaId);
