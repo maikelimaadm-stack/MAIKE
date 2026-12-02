@@ -6,7 +6,7 @@ import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { SecaoForm, AvisoGestao } from "@/components/gestao/GestaoFormParts";
 import { useCelular } from "@/components/common/MobileSheet";
 import { formatarCustoUnitario, formatarDia, formatarInstante, formatarQtd, formatarReais } from "@/lib/estoqueConsultaRegras";
-import { MOTIVO_ACAO_MINIMO, chaveDeOperacao, rotuloDoEventoEstoque } from "@/lib/estoqueEntradasRegras";
+import { MOTIVO_ACAO_MINIMO, chaveDeOperacao, custoPorUnidadeDeEstoque, rotuloDoEventoEstoque } from "@/lib/estoqueEntradasRegras";
 import { ROTULO_STATUS_SAIDA, mensagemErroSaida, quantidadeDaLinhaSaida } from "@/lib/estoqueSaidasRegras";
 import { detalharSaidaEstoque, editarSaidaEstoque, excluirSaidaEstoque } from "@/services/estoqueSaidasService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
@@ -215,7 +215,7 @@ export default function JanelaSaidaEstoque({ saida, empresaId, podeSaida, onFech
                   <React.Fragment key={i.id ?? `${i.ordem}-${k}`}>
                     <Linha rotulo={i.produto_nome ?? "Produto"} valor={`${quantidadeDaLinhaSaida(i)} de ${i.local_estoque_nome ?? "—"}`} testId="saida-detalhe-item" />
                     {i.unidade === "SACO" ? <Linha rotulo="Informado em" valor={`${formatarQtd(i.quantidade, "KG").replace(/ kg$/, "")} sacos de ${formatarQtd(i.fator_kg, "KG")}`} /> : null}
-                    <Linha rotulo="Custo médio" valor={i.custo_unitario ? `${formatarCustoUnitario(i.custo_unitario)} por ${i.unidade_estoque === "L" ? "litro" : "kg"}` : ""} testId="saida-detalhe-custo" />
+                    <Linha rotulo="Custo médio" valor={i.custo_unitario ? `${formatarCustoUnitario(i.custo_unitario)} por ${custoPorUnidadeDeEstoque(i.unidade_estoque)}` : ""} testId="saida-detalhe-custo" />
                     <Linha rotulo="Valor" valor={formatarReais(i.valor_total)} testId="saida-detalhe-valor" />
                   </React.Fragment>
                 ))}

@@ -12042,4 +12042,15 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Por quê:** se alguém corrigiu o passado do rebanho (transferência com data antiga, entrada corrigida, movimento cancelado), a procedência certa é a corrigida. Sem correção no passado, o resultado é o mesmo da gravação.
 - **O que não muda:** a gravação nova continua fazendo o retrato na data do registro; registros não editados não mudam.
 
-<!-- Próxima decisão: D-PROD-424 -->
+## D-PROD-424 — Estoque: a unidade de estoque do cadastro nos rótulos (LT não vira kg)
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: o TRICLOPIR 480 EC CCAB "o cadastro dele tá em LT, porém aí fica me mostrando kg" (transferência) · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-424. O marcador passa a D-PROD-425.
+
+- **Problema:** desde a D-PROD-371 a unidade de estoque é a do cadastro (LT, UN, SC…), mas a tela ainda tratava como litro só a sigla "L" e mostrava "kg" para qualquer outra. A conta e o servidor estavam certos; só o rótulo estava errado.
+- **Decisão:** os rótulos usam a sigla do cadastro: "Quantidade (litros)" para L, "Quantidade (kg)" para KG e SACO, e a própria sigla para as demais ("Quantidade (LT)").
+  - **Onde:** a linha da transferência, a conversão ("= 10 LT"), o custo "por …" no detalhe da entrada e da saída, e a unidade do saldo no ajuste.
+- **Testes:** `tests/smoke/estoqueControleLote.test.jsx` (`nomeDaUnidadeDeEstoque`, `custoPorUnidadeDeEstoque`).
+
+<!-- Próxima decisão: D-PROD-425 -->
