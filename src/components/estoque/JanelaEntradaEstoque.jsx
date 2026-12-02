@@ -17,6 +17,7 @@ import {
   rotuloDoMotivo,
   valorTotalDaEntrada,
   versoesDaEntrada,
+  custoPorUnidadeDeEstoque,
 } from "@/lib/estoqueEntradasRegras";
 import { detalharEntradaEstoque, editarEntradaEstoque, excluirEntradaEstoque } from "@/services/estoqueEntradasService";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
@@ -224,7 +225,7 @@ export default function JanelaEntradaEstoque({ entrada, empresaId, podeLancar, o
               <React.Fragment key={i.id}>
                 <Linha rotulo={i.produto_nome ?? "Produto"} valor={`${formatarQtd(i.quantidade_estoque, i.unidade_estoque)} em ${i.local_estoque_nome ?? "—"}`} testId="entrada-detalhe-item" />
                 {i.unidade === "SACO" ? <Linha rotulo="Informado em" valor={`${formatarQtd(i.quantidade, "KG").replace(/ kg$/, "")} sacos de ${formatarQtd(i.fator_kg, "KG")}`} /> : null}
-                <Linha rotulo="Custo" valor={i.custo_zero ? "Custo zero" : `${formatarCustoUnitario(i.custo_kg)} por ${i.unidade_estoque === "L" ? "litro" : "kg"}`} testId="entrada-detalhe-custo" />
+                <Linha rotulo="Custo" valor={i.custo_zero ? "Custo zero" : `${formatarCustoUnitario(i.custo_kg)} por ${custoPorUnidadeDeEstoque(i.unidade_estoque)}`} testId="entrada-detalhe-custo" />
                 <Linha rotulo="Valor" valor={i.custo_zero ? "" : formatarReais(i.valor_total)} />
                 <Linha rotulo="Lote" valor={i.lote_fabricante} testId="entrada-detalhe-lote" />
                 <Linha rotulo="Validade" valor={formatarValidade(i.data_validade)} testId="entrada-detalhe-validade" />

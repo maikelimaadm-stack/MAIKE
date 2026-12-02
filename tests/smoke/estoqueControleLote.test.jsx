@@ -119,3 +119,11 @@ describe('D-PROD-282 (revisão) — recusa do estorno com o controle de lote tro
     expect(mensagemErroGestao(erro('movimento_com_lote'), 'x')).toMatch(/controlava lote, e o produto não controla mais.*Nada foi alterado\./);
   });
 });
+
+describe('D-PROD-424 — o nome da unidade de estoque vem do cadastro', () => {
+  it('L vira "litros"/"litro"; KG e SACO viram "kg"; LT, UN e SC ficam como estão (antes viravam kg)', async () => {
+    const { nomeDaUnidadeDeEstoque, custoPorUnidadeDeEstoque } = await import('@/lib/estoqueEntradasRegras');
+    expect(['L', 'KG', 'SACO', 'LT', 'un', 'SC', null].map(nomeDaUnidadeDeEstoque)).toEqual(['litros', 'kg', 'kg', 'LT', 'UN', 'SC', 'kg']);
+    expect(['L', 'KG', 'LT'].map(custoPorUnidadeDeEstoque)).toEqual(['litro', 'kg', 'LT']);
+  });
+});
