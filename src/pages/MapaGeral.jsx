@@ -47,6 +47,7 @@ import { createEditorMap } from "@/lib/maplibre/lifecycle.js";
 import { useLocalizacaoNoMapa } from "@/components/mapa/useLocalizacaoNoMapa";
 import { boundsDasAreas, lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
 import { parseVertices } from "@/lib/geografia/coords.js";
+import { fraseDoLotePego, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
 import useBasemap from "../components/mapa/useBasemap";
 import BasemapAtribuicao from "../components/mapa/BasemapAtribuicao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -1200,6 +1201,19 @@ export default function MapaGeral({ ativo = true } = {}) {
   /** @param {any} c @returns {{ lat: number, lng: number } | null} */
   const lugarDe = (c) => (c && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng)) ? { lat: Number(c.lat), lng: Number(c.lng) } : null);
 
+  // D-PROD-414: mover lotes no mapa do Google por dois toques (o Google não arrasta os ícones dos lotes)
+  const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled);
+  const moverPorToqueRef = useRef(false);
+  moverPorToqueRef.current = moverPorToque;
+  const [lotePego, setLotePego] = useState(/** @type {null | { lotes: any[], areaId: string }} */ (null));
+  const lotePegoRef = useRef(lotePego);
+  lotePegoRef.current = lotePego;
+  useEffect(() => {
+    if (!moverPorToque) setLotePego(null);
+  }, [moverPorToque]);
+  const aplicarToqueAoMoverRef = useRef((/** @type {any} */ _acao) => {});
+  const aplicarToqueAoMover = useCallback((/** @type {any} */ acao) => aplicarToqueAoMoverRef.current(acao), []);
+
   const editorAbertoRef = useRef(false);
   editorAbertoRef.current = editorAberto;
   const pontosRef = useRef(pontos);
@@ -1216,6 +1230,11 @@ export default function MapaGeral({ ativo = true } = {}) {
     // do mapa; no mapa do Google, o toque já chega com o lugar (onTocarMapa). Sem lugar, nunca o ponto antigo.
     if (selecionandoRef.current) {
       if (mapaGoogle && coords && Number.isFinite(Number(coords.lat))) selecionarLocalRef.current(coords, area);
+      return;
+    }
+    // D-PROD-414: com um lote pego (mover no mapa do Google), o toque no pasto é o destino
+    if (moverPorToqueRef.current && lotePegoRef.current) {
+      aplicarToqueAoMover(toqueNoPastoAoMover({ pego: lotePegoRef.current, areaTocadaId: area?.id }));
       return;
     }
     const acao = acaoDoCliqueNaArea({
@@ -1317,6 +1336,11 @@ export default function MapaGeral({ ativo = true } = {}) {
       marcarPeloIcone(meioDaArea(areas.find((a) => a.id === lote?.area_atual_id)));
       return;
     }
+    // D-PROD-414: no mapa do Google, com o "Mover" ligado, o toque no lote o pega (ou leva o pego a este pasto)
+    if (moverPorToqueRef.current) {
+      aplicarToqueAoMover(toqueNoLoteAoMover({ pego: lotePegoRef.current, lotesTocados: l }));
+      return;
+    }
     if (!mapaGeralPermissions.visualizar_detalhes_lotes) return;
     // D-PROD-349: o clique que encerra um toque longo (lançamento de tarefa) não abre os lotes.
     if (acaoDoCliqueNoLote({ toqueLongoAcabouDeDisparar: longPressTriggeredRef.current }) === 'ignorar') return;
@@ -1328,15 +1352,31 @@ export default function MapaGeral({ ativo = true } = {}) {
   const handleClickTarefa = useCallback((t) => {if (marcarPeloIcone(lugarDe(t?.coordenadas))) return;setSelectedTarefa(t);setAnimTelaTarefa(null);setFormularioTarefa(null);setShowDetalhesTarefa(true);}, [marcarPeloIcone]);
   const abrirTarefaDaLista = useCallback((t) => {setSelectedTarefa(t);setAnimTelaTarefa('empurrar');setShowDetalhesTarefa(true);}, []);
 
+  /** Abre a movimentação dos lotes com o pasto de destino (a mesma do arrastar). */
+  const abrirMovimentacaoPara = useCallback((lotesNaArea, destinoId) => {
+    setSelectedLote(lotesNaArea);
+    setShowDetalhesLote(true);
+    queueMicrotask(() => window.dispatchEvent(new CustomEvent('open-movimentacao', { detail: { areaDestinoId: destinoId } })));
+  }, []);
+
+  aplicarToqueAoMoverRef.current = (acao) => {
+    if (acao.tipo === 'pegar') setLotePego(acao.pego);
+    else if (acao.tipo === 'soltar') setLotePego(null);
+    else if (acao.tipo === 'mover') {
+      setLotePego(null);
+      abrirMovimentacaoPara(acao.lotes, acao.destinoId);
+    }
+  };
+
   const handleDragLotes = useCallback((newPos, lotesNaArea, areaId, allAreas) => {
     if (!mapaGeralPermissions.mover_lotes) return;
     const orig = allAreas.find((a) => a.id === areaId);
     if (orig) {if (ptInPoly(newPos, parseVertices(orig.coordenadas?.coords))) {toast.error('Arraste para outra área');return;}}
     let dest = null;
     for (const a of allAreas) {if (a.id === areaId || !a.coordenadas?.coords || a.coordenadas.coords.length < 3) continue;if (ptInPoly(newPos, parseVertices(a.coordenadas.coords))) {dest = a;break;}}
-    if (dest) {setSelectedLote(lotesNaArea);setShowDetalhesLote(true);queueMicrotask(() => window.dispatchEvent(new CustomEvent('open-movimentacao', { detail: { areaDestinoId: dest.id } })));} else
+    if (dest) abrirMovimentacaoPara(lotesNaArea, dest.id);else
     toast.error('Solte sobre outra área');
-  }, [mapaGeralPermissions.mover_lotes, dragLotesEnabled]);
+  }, [mapaGeralPermissions.mover_lotes, abrirMovimentacaoPara]);
 
   const executarRefreshMapa = useCallback(async (showToast = true, force = false, cacheKeys = null) => {
     await queryClient.invalidateQueries({ queryKey: ['mapa-cache'] });
@@ -1800,6 +1840,21 @@ export default function MapaGeral({ ativo = true } = {}) {
         {/* D-PROD-385: a localização no alto do mapa, à direita: liga/desliga e, ligada, centralizar em mim */}
         {mapaGeralPermissions.visualizar_localizacao === true &&
         <MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate} />
+        }
+
+        {/* D-PROD-414: o mover dos lotes no mapa do Google é por dois toques: a faixa diz o próximo passo */}
+        {moverPorToque && !editorAberto &&
+        <div role="status" data-testid="faixa-mover-lote" className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
+            <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
+              <span className="truncate">
+                {lotePego ? fraseDoLotePego(lotePego, areas.find((a) => String(a.id) === lotePego.areaId)?.nome || '') : 'Mover lotes: toque no lote que quer mover'}
+              </span>
+              {lotePego ?
+              <button type="button" className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold" onClick={() => setLotePego(null)} data-testid="mover-lote-cancelar">Cancelar</button> :
+              <button type="button" className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold" onClick={() => setDragLotesEnabled(false)} data-testid="mover-lote-sair">Sair</button>
+              }
+            </div>
+          </div>
         }
 
         {/* D-PROD-385: no mapa do site sem o Google, o rascunho do editor é desenhado por cima do mapa */}
