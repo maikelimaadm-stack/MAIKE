@@ -118,9 +118,11 @@ Testes novos ou mudados nesta etapa:
 
 | Parte | Resultado |
 |---|---|
-| todas as etapas menos `test:backend` e `test:smoke` (gates, testes dos gates, tipos, lint, build, build do admin) | ver a PR |
-| `test:backend`, em 8 partes (`TEST_BACKEND_SHARD=1/8` … `8/8`) | ver a PR |
-| `test:smoke` | ver a PR |
+| todas as etapas menos `test:backend` e `test:smoke` (gates, testes dos gates, tipos, lint, build, build do admin), depois do merge da `main` (PR #507) | **PASS** ("TODAS AS ETAPAS PASSARAM") |
+| `test:backend`, em 8 partes (`TEST_BACKEND_SHARD=1/8` … `8/8`, 207 arquivos) | **PASS** — 2.501 testes, 0 falhas (ver a observação) |
+| `test:smoke`, depois do merge da `main` | **PASS** — 422 arquivos, 4.913 testes |
+
+Observação: na primeira rodada, a parte 5 teve 1 falha em `estoqueP0ReconciliacaoR2` (RX1, orçamento de leitura do `AuditLog`: 1.361 linhas lidas para um teto de 250), num banco local reaproveitado por muitas rodadas — a mesma falha anotada na etapa 3C (o plano do PostgreSQL muda com as estatísticas acumuladas). Num banco novo, a parte 5 passa inteira (280 testes, 0 falhas). O teste não toca o que esta etapa mudou. Depois do merge da `main`, os testes de backend dos arquivos que a PR #507 mudou e os desta etapa rodaram de novo: 106 testes, 0 falhas.
 
 ## Pendências
 
