@@ -177,14 +177,8 @@ describe("Editar/excluir só sem nada depois da entrada (D-PROD-87)", () => {
     }
   });
 
-  it("lote que mudou desde a entrada sem registro que o cite (destino de unificação): também travado", async () => {
-    serviceMock.listarLotes.mockResolvedValue([{ ...LIVRE, quantidade_cabecas: 80 }]);
-    await renderPagina();
-    await waitFor(() => expect(serviceMock.listarIdsDeLotesComRegistros).toHaveBeenCalled());
-    await selecionar("l9");
-    fireEvent.click(screen.getByRole("button", { name: /Editar/ }));
-    expect(notifyWarning).toHaveBeenCalledWith("Entrada com histórico", expect.stringMatching(/não pode ser editada/));
-  });
+  // Etapa 3C (D-PROD-413): saiu o caso "lote que mudou desde a entrada" (o cabeçalho da entrada não tem mais saldo para
+  // comparar com o que entrou; o que trava a edição é o registro que cita a entrada).
 
   it("lote sem nada depois da entrada: Editar abre a edição e Excluir pede confirmação", async () => {
     serviceMock.listarLotes.mockResolvedValue([LIVRE]);
