@@ -238,13 +238,11 @@ export default function FormularioLote({
     // uma categoria do formulário mostram a ENTRADA (a primeira linha e o total das linhas).
     quantidade_cabecas: data.quantidade_entrada ?? data.quantidade_cabecas ?? "",
     sexo: (Array.isArray(data.linhas) && data.linhas[0]?.sexo) || data.sexo || "",
-    ...(quantidadesSomenteLeitura
-      ? {
-          categoria_manejo_id: data.categoria_manejo_entrada_id ?? data.categoria_manejo_id,
-          categoria: data.categoria_entrada ?? data.categoria,
-          peso_medio_kg: data.peso_entrada_kg ?? data.peso_medio_kg,
-        }
-      : {}),
+    // Sempre (leitura, correção administrativa ou duplicação): a resposta não traz mais `categoria`,
+    // `categoria_manejo_id` nem `peso_medio_kg`; sem isto, a correção salvaria a classificação e o peso vazios.
+    categoria_manejo_id: data.categoria_manejo_entrada_id ?? data.categoria_manejo_id ?? "",
+    categoria: data.categoria_entrada ?? data.categoria ?? "",
+    peso_medio_kg: data.peso_entrada_kg ?? data.peso_medio_kg ?? "",
     sistema_produtivo: parseSistemasProdutivos(data.sistema_produtivo),
     data_entrada: carregarDataEntrada(data.data_entrada),
     // Etapa 2: a compra (texto no campo; vazio = sem valor).

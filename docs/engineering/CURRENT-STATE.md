@@ -17,7 +17,7 @@ rollout pausado **D-PROD-41**)
 | Migration | `20261204100000_rebanho_cadanimais_cabecalho_contract` (CONTRACT, D-PROD-413) — **não aplicada em produção**; aplicar logo antes do merge, pelo runbook |
 | API | a entrada não devolve mais o saldo nem o nome (vale o `rotulo`); o corpo antigo continua aceito (linha única; saldo no PATCH recusado; nome ignorado) |
 | Relatório | [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · runbook [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md) |
-| Próximas | renames de coluna da entrada; rateio antigo do cocho para linhas só com `lote_id`; offline |
+| Próximas | renames de coluna da entrada; offline |
 
 ## Missão ativa (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 5: os outros módulos no rebanho novo (D-PROD-412)
 

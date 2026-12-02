@@ -260,6 +260,33 @@ describe("R1 página — enviar a correção", () => {
     expect(serviceMock.atualizarLote).not.toHaveBeenCalled();
   });
 
+  // Etapa 3C (D-PROD-413): a resposta não traz mais `categoria`, `categoria_manejo_id`, `peso_medio_kg` (nem o saldo).
+  // Reabrir a entrada com a elegibilidade já no cache monta o formulário já em correção: a classificação e o peso têm
+  // de vir da ENTRADA (linhas), senão a correção salvaria `categoria: null`, `peso_entrada_kg: null`.
+  it("3C: reabrir com a elegibilidade em cache e corrigir só o identificador não apaga categoria nem peso", async () => {
+    const ENTRADA_3C = {
+      id: "l9", numero_lote: "9", origem: "COMPRA", motivo_entrada: "Compra", empresa_id: "emp-1", rotulo: "Compra · 25/10/2026",
+      quantidade_entrada: 40, categoria_entrada: "BOI", categoria_manejo_entrada_id: "cm-boi", peso_entrada_kg: 300, data_entrada: "2026-10-25",
+      linhas: [{ ordem: 0, categoria: "BOI", sexo: "Macho", categoria_manejo_id: "cm-boi", cabecas: 40, peso_medio_kg: 300 }],
+      setor_id: "s1", area_entrada_id: "a1", updated_date: ENTRADA.updated_date,
+    };
+    serviceMock.listarLotes.mockResolvedValue([ENTRADA_3C]);
+    serviceMock.corrigirEntradaDoLote.mockResolvedValue({ lote_id: "l9", lote: { ...ENTRADA_3C, identificador_nome: "LOTE ANGUS" } });
+    const queryClient = await renderPagina();
+    // A elegibilidade já está no cache (entrada aberta antes): o formulário nasce em correção.
+    queryClient.setQueryData(["lote-correcao-entrada", "l9", ENTRADA_3C.updated_date], { lote_id: "l9", elegivel: true, motivo: null, updated_date: ENTRADA_3C.updated_date });
+    await abrirEdicao();
+    expect((await aviso()).dataset.estado).toBe("elegivel");
+    fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
+    fireEvent.change(screen.getByPlaceholderText("EX: CONFINAMENTO"), { target: { value: "LOTE ANGUS" } });
+    fireEvent.change(screen.getByLabelText("Motivo da correção"), { target: { value: "identificador errado" } });
+    salvar();
+    await waitFor(() => expect(serviceMock.corrigirEntradaDoLote).toHaveBeenCalledTimes(1));
+    const { campos } = serviceMock.corrigirEntradaDoLote.mock.calls[0][1];
+    expect(Object.keys(campos)).toEqual(["identificador_nome"]);
+    expect(serviceMock.atualizarLote).not.toHaveBeenCalled();
+  });
+
   it.each(["100.5", "100abc", "0", ""])("R3: quantidade %j na edição elegível → erro no campo, texto preservado, ZERO requisição", async (ruim) => {
     await editarQuantidade(ruim);
     fireEvent.change(screen.getByLabelText("Motivo da correção"), { target: { value: "digitação" } });

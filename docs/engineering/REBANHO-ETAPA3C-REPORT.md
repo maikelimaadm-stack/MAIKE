@@ -90,6 +90,7 @@ Nenhuma tabela sai. Resumo: **12 colunas** (10 em `CADANIMAIS`, 2 em `Lancamento
 | `scripts/gates/gate-rebanho-ssot.mjs` | regra nova `P413-SEM-FAZENDA-SEM-LEDGER` (inclui: `LancamentoTarefa` sem `lote_id`/`lote_nome`) |
 | App: `mapaCacheService.js` | o mapa lê só os grupos (sai a leitura das entradas `status = 'Ativo'`) |
 | App: `DetalhesLote.jsx`, `manejoRebanhoService.js` | sai a mensagem "cutover pendente" e o formulário antigo de renomear lote (`RenomearLoteForm.jsx`, apagado) |
+| App: `FormularioLote.jsx` (revisão da PR) | a categoria, a categoria de manejo e o peso do formulário vêm sempre da entrada (linhas), também quando o formulário já abre em correção; antes a correção salvaria `categoria: null` e `peso_entrada_kg: null` (teste em `r1CorrecaoEntradaLote.test.jsx`) |
 | App: `FormularioLote.jsx`, `TabelaLotes.jsx`, `CadastroLotes.jsx`, `campoEngine.js`, `correcaoEntrada.js`, `saldoLote.js`, `loteCadastroService.js` | sem a chave "Ativo" e sem a coluna "Status" na entrada; o sexo da entrada é o da primeira linha; o PATCH não leva situação nem nome; sem a sincronização do nome e sem o estado esperado do saldo; o "estado divergente" do cabeçalho saiu |
 | App: `linhasDaEntrada.js`, `filtroTela.js`, `FormularioMovimentacaoLote.jsx` | saem a mensagem "várias categorias sem ledger", o filtro `status` do assistente e a leitura morta das entradas `Ativo` |
 
@@ -143,6 +144,6 @@ Observação: numa primeira rodada, `estoqueP0ReconciliacaoR2` (RX1, orçamento 
 
 - Aplicar a migration em produção pelo runbook, com o GO escrito do proprietário, logo antes do merge.
 - Renames de coluna da entrada (`numero_entrada`, `tipo`, `area_destino_*`), com a janela de compatibilidade da fila do aparelho (tabela acima).
-- O rateio antigo do consumo do cocho (`calcularConsumoLotesPonderadoPorTempo`), usado só para linhas de lançamento antigas que citam uma entrada (`lote_id`, sem `posicao_id`), ainda lê a lista de entradas; sem as cabeças no cabeçalho, onde a alocação por tempo não sai esse cálculo usa as cabeças gravadas no próprio lançamento (`cabecas_na_area`). Revisar numa missão própria. As linhas novas usam o grupo (etapa 5).
+- (Resolvido na revisão da PR) O rateio antigo do consumo do cocho (`calcularConsumoLotesPonderadoPorTempo`), para linhas antigas só com `lote_id`, não pondera mais sem as cabeças da entrada: devolve lista vazia e o fechamento usa as cabeças gravadas na linha (`cabecas_na_area`), em vez de gravar consumo zero (teste `tests/smoke/rebanhoEtapa3cFechamentoLegado.test.js`).
 - O POST genérico `/movimentacoes-mapa` e `/movimentacoes-pecuaria` ainda aceita o fato material numa fazenda sem a ativação (`rebanhoLedgerGuardaGenerica.js`). Depois desta migration nenhuma fazenda fica sem a ativação, então esse caminho não acontece mais em produção; tirá-lo do código muda os testes de outros módulos que usam o POST genérico e fica para a etapa 5.
 - A capacidade `rebanho-ledger-cutover-r6` do `/health` continua (marca a versão do servidor; o script que a lia saiu).

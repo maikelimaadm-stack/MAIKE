@@ -131,6 +131,11 @@ export function calcularConsumoLotesPonderadoPorTempo({
   // `null.getTime()` no meio do fechamento; devolver lista vazia faz o
   // chamador cair no rateio simples por cabeças, que é o fallback já previsto.
   if (!inicio) return [];
+  // Etapa 3C (D-PROD-413): a entrada de animais (`/lotes`) não traz mais as cabeças (o saldo é dos grupos). Sem as
+  // cabeças de TODOS os lotes citados, a ponderação começaria o rebanho em zero e gravaria consumo zero; devolver lista
+  // vazia faz o fechamento cair no rateio pelas cabeças gravadas na linha (`cabecas_na_area`).
+  const temCabecas = (lote) => lote?.quantidade_cabecas !== undefined && lote?.quantidade_cabecas !== null && Number.isFinite(Number(lote.quantidade_cabecas));
+  if (!lotesRelacionados.length || !lotesRelacionados.every(temCabecas)) return [];
   const dataFim = new Date(inicio.getTime() + Math.max(1, Number(diasPeriodo || 1)) * 86400000);
 
   return buildTimeWeightedLoteAllocations({
