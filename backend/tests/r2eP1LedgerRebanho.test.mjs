@@ -74,8 +74,8 @@ const cenario = async ({ ativar = true } = {}) => {
 };
 const entrada = async (c, { nome = 'LOTE 001', qtd = 500, area = c.A, data = '2026-10-25', categoria = BOI, sexo = 'Macho', peso = 400, empresa = c.empresa, setor = c.setor } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
+    empresa_id: empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -103,7 +103,7 @@ const contagem = async (c) => {
   const p = prisma();
   const where = { cliente_id: c.cliente.id };
   return {
-    lotes: (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.id, l.area_entrada_id, l.excluido_em ? 'X' : '']),
+    lotes: (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.id, l.area_destino_id, l.excluido_em ? 'X' : '']),
     posicoes: (await p.posicaoRebanho.findMany({ where, orderBy: { id: 'asc' } })).map((x) => [x.id, x.quantidade_cabecas, x.peso_medio_kg === null ? null : Number(x.peso_medio_kg)]),
     eventos: await p.eventoRebanho.count({ where }),
     eventosAtivos: await p.eventoRebanho.count({ where: { ...where, situacao: 'ativo' } }),
@@ -147,7 +147,7 @@ describe('R2E ledger — cadastro × posições × movimentações, retroativida
 
     const lotes = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, include: { linhas: true } });
     assert.equal(lotes.length, 1, 'cadastro: só a entrada');
-    assert.deepEqual([lotes[0].linhas.reduce((t, l) => t + l.cabecas, 0), lotes[0].area_entrada_id, lotes[0].origem], [500, c.A.id, null]);
+    assert.deepEqual([lotes[0].linhas.reduce((t, l) => t + l.cabecas, 0), lotes[0].area_destino_id, lotes[0].origem], [500, c.A.id, null]);
     assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, origem: 'MOVIMENTAÇÃO' } }), 0);
     assert.equal(await prisma().eventoRebanho.count({ where: { cliente_id: c.cliente.id, tipo: 'TRANSFERENCIA' } }), 2);
     assert.equal((await prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, area_id: c.B.id } })).length, 1, 'as duas transferências caem na MESMA posição de B (mesma linhagem)');

@@ -80,7 +80,7 @@ describe('Lote — seletor de fornecedor sem inativos', () => {
   });
 
   it('lote que aponta para inativo mostra o nome; outro inativo não é oferecido', async () => {
-    await montar({ id: 'l1', nome: 'LOTE A', motivo_entrada: 'Compra', fornecedor_id: 'f2', fornecedor_nome: 'INATIVO ATUAL', status: 'Ativo' });
+    await montar({ id: 'l1', nome: 'LOTE A', tipo: 'Compra', fornecedor_id: 'f2', fornecedor_nome: 'INATIVO ATUAL', status: 'Ativo' });
     await waitFor(() => expect(backend.chamadas.some((c) => c.path === '/fornecedores')).toBe(true));
     const campo = await waitFor(() => {
       const el = campoFornecedor();
@@ -99,7 +99,7 @@ describe('Lote — seletor de fornecedor sem inativos', () => {
   });
 
   it('lote novo não oferece nenhum inativo', async () => {
-    await montar({ nome: 'LOTE B', motivo_entrada: 'Compra', status: 'Ativo' });
+    await montar({ nome: 'LOTE B', tipo: 'Compra', status: 'Ativo' });
     const campo = await waitFor(() => {
       const el = campoFornecedor();
       expect(el).toBeTruthy();
@@ -116,7 +116,7 @@ describe('Lote — seletor de fornecedor sem inativos', () => {
 
 describe('Lote — seletor de fornecedor só com papel fornecedor (R2/B4)', () => {
   it('lote novo: cliente-only e transportador fora; fornecedor, alias e legado tipos=[] dentro', async () => {
-    await montar({ nome: 'LOTE C', motivo_entrada: 'Compra', status: 'Ativo' });
+    await montar({ nome: 'LOTE C', tipo: 'Compra', status: 'Ativo' });
     const campo = await waitFor(() => {
       const el = campoFornecedor();
       expect(el).toBeTruthy();
@@ -130,7 +130,7 @@ describe('Lote — seletor de fornecedor só com papel fornecedor (R2/B4)', () =
   });
 
   it('lote antigo com fornecedor que virou só cliente: nome exibido e mantido; outros não-fornecedores fora', async () => {
-    await montar({ id: 'l2', nome: 'LOTE D', motivo_entrada: 'Compra', fornecedor_id: 'f8', fornecedor_nome: 'EX FORNECEDOR VIROU CLIENTE', status: 'Ativo' });
+    await montar({ id: 'l2', nome: 'LOTE D', tipo: 'Compra', fornecedor_id: 'f8', fornecedor_nome: 'EX FORNECEDOR VIROU CLIENTE', status: 'Ativo' });
     const campo = await waitFor(() => {
       const el = campoFornecedor();
       expect(el).toBeTruthy();

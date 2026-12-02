@@ -193,7 +193,7 @@ describe('regra de exclusão — fonte única', () => {
     const { evaluateDeleteBlock } = await import('@/domain/deleteRules');
     const veredito = evaluateDeleteBlock({
       entityName: 'AreaPastagem', id: 'a1', currentRecord: { id: 'a1', empresa_id: EMPRESA },
-      recordsByEntity: { Lote: [{ id: 'x', empresa_id: EMPRESA, area_entrada_id: 'a1' }] },
+      recordsByEntity: { Lote: [{ id: 'x', empresa_id: EMPRESA, area_destino_id: 'a1' }] },
     });
     expect(veredito.blocked).toBe(true);
     expect(veredito.label).toBe('lotes');

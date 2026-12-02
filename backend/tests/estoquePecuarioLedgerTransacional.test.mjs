@@ -7,7 +7,7 @@
  * OperacaoIdempotente são as tabelas reais do schema Prisma.
  *
  * R2: toda ENTRADA referencia um Lote real (cadastro = entrada histórica) cujo
- * snapshot (quantidade_entrada, area_entrada_id, categoria_manejo_entrada_id)
+ * snapshot (quantidade_entrada, area_destino_id, categoria_manejo_entrada_id)
  * precisa bater; entradas concorrentes do mesmo lote são serializadas pela
  * trava do Lote.
  */
@@ -71,10 +71,10 @@ const criarLote = async (cen, o) => {
     data: {
       cliente_id: cen.cliente.id,
       empresa_id: cen.empresa.id,
-      numero_lote: `L${numeroLote}`,
+      numero_entrada: `L${numeroLote}`,
       // Etapa 3C (D-PROD-413): o cabeçalho não guarda saldo (cabeças, categoria e situação atuais) nem nome.
-      area_entrada_id: o.areaId,
-      motivo_entrada: 'Compra',
+      area_destino_id: o.areaId,
+      tipo: 'Compra',
       origem: o.origem ?? 'Compra',
     },
   });

@@ -43,7 +43,7 @@ describe('P5.1 — Lote', () => {
     assert.equal(r.statusCode, 401);
   });
 
-  test('criar lote atribui numero_lote e campos de entrada imutáveis', async () => {
+  test('criar lote atribui numero_entrada e campos de entrada imutáveis', async () => {
     const { token, pasto } = await tenantAutenticado();
 
     const criar = await app.inject({
@@ -54,7 +54,7 @@ describe('P5.1 — Lote', () => {
         empresa_id: 'emp-1',
         nome: 'Lote Teste',
         quantidade_cabecas: 42,
-        motivo_entrada: 'Compra',
+        tipo: 'Compra',
         categoria: 'Novilho',
         ...pasto,
       },
@@ -67,7 +67,7 @@ describe('P5.1 — Lote', () => {
     assert.match(corpo.rotulo, /^Compra · Nº \d+ · 01\/10\/2026$/);
     assert.equal(corpo.quantidade_entrada, 42);
     assert.equal(corpo.categoria_entrada, 'Novilho');
-    assert.match(corpo.numero_lote, /^\d+$/);
+    assert.match(corpo.numero_entrada, /^\d+$/);
 
     const listar = await app.inject({
       method: 'GET',
@@ -88,14 +88,14 @@ describe('P5.1 — Lote', () => {
         empresa_id: 'emp-1',
         nome: 'LOTE INVENTARIO',
         quantidade_cabecas: 150,
-        motivo_entrada: 'Inventário',
+        tipo: 'Inventário',
         ...pasto,
       },
     });
     assert.equal(criar.statusCode, 201, criar.body);
     const corpo = criar.json();
     assert.equal(corpo.quantidade_entrada, 150);
-    assert.equal(corpo.motivo_entrada, 'Inventário');
+    assert.equal(corpo.tipo, 'Inventário');
   });
 
   test('corpo com setor_nome enviado reprova', async () => {
@@ -108,7 +108,7 @@ describe('P5.1 — Lote', () => {
         empresa_id: 'emp-1',
         nome: 'X',
         quantidade_cabecas: 1,
-        motivo_entrada: 'Ajuste',
+        tipo: 'Ajuste',
         setor_nome: 'Não pode',
       },
     });
@@ -130,7 +130,7 @@ describe('P5.1 — Lote', () => {
         empresa_id: 'emp-1',
         nome: 'Lote Vinculado',
         quantidade_cabecas: 10,
-        motivo_entrada: 'Inventário',
+        tipo: 'Inventário',
         ...pasto,
       },
     });

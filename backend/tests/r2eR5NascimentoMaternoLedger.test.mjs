@@ -54,8 +54,8 @@ const ativarLedger = async (c) => {
 };
 const entrada = async (c, { nome = 'VACAS', qtd = 20, area = c.A, categoria = VACA, sexo = 'Fêmea' } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 450,
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 450,
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -142,8 +142,8 @@ describe('R5 materno — quem é mãe', () => {
     assert.deepEqual(await Promise.all(maes.map(async (m) => (await pos(c, m)).quantidade_cabecas)), antes, 'mães intactas');
     // Etapa 3B-1 (D-PROD-410): o nascimento cria só a origem NASCIMENTO (D-PROD-400); nenhum outro Lote muda.
     const lotesDepois = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
-    assert.deepEqual(lotesDepois.filter((l) => l.motivo_entrada !== 'NASCIMENTO'), lotesAntes, 'nenhum Lote de entrada criado ou alterado');
-    assert.ok(lotesDepois.filter((l) => l.motivo_entrada === 'NASCIMENTO').length >= 1, 'a origem NASCIMENTO');
+    assert.deepEqual(lotesDepois.filter((l) => l.tipo !== 'NASCIMENTO'), lotesAntes, 'nenhum Lote de entrada criado ou alterado');
+    assert.ok(lotesDepois.filter((l) => l.tipo === 'NASCIMENTO').length >= 1, 'a origem NASCIMENTO');
     const nascidas = (await posicoes(c)).filter((p) => p.origens.length && p.origens.every((o) => o.tipo === 'NASCIMENTO'));
     assert.equal(nascidas.reduce((t, p) => t + p.quantidade_cabecas, 0), 6);
     assert.deepEqual(n.movimentacao.linhas.map((l) => l.maes_lote_ids.length), [1, 1, 1], 'cada linha certifica as matrizes da categoria');

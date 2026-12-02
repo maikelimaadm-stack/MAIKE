@@ -36,11 +36,11 @@ const CASOS_DA_COMPRA = [
 ];
 
 const CASOS_DO_ROTULO = [
-  { motivo_entrada: "Compra", fornecedor_nome: "Faz. Boa Vista", data_entrada: "2026-08-10" },
-  { motivo_entrada: "Compra", cidade_origem: "Rio Verde", estado_origem: "GO", data_entrada: "2026-08-10T12:00:00" },
-  { motivo_entrada: "Saldo inicial", numero_lote: "17", data_entrada: new Date("2026-01-02T00:00:00Z") },
-  { motivo_entrada: "", numero_lote: null, data_entrada: null },
-  { motivo_entrada: "Ajuste", fornecedor_nome: "   ", estado_origem: "MT", data_entrada: "10/08/2026" },
+  { tipo: "Compra", fornecedor_nome: "Faz. Boa Vista", data_entrada: "2026-08-10" },
+  { tipo: "Compra", cidade_origem: "Rio Verde", estado_origem: "GO", data_entrada: "2026-08-10T12:00:00" },
+  { tipo: "Saldo inicial", numero_entrada: "17", data_entrada: new Date("2026-01-02T00:00:00Z") },
+  { tipo: "", numero_entrada: null, data_entrada: null },
+  { tipo: "Ajuste", fornecedor_nome: "   ", estado_origem: "MT", data_entrada: "10/08/2026" },
   {},
 ];
 
@@ -83,7 +83,7 @@ describe("compraDaEntrada — o app e o servidor dão o mesmo resultado", () => 
   });
 
   it("rótulo do plano: 'Compra · Faz. Boa Vista · 10/08/2026' e, sem fornecedor nem cidade, o número", () => {
-    expect(app.rotuloDaEntrada({ motivo_entrada: "Compra", fornecedor_nome: "Faz. Boa Vista", data_entrada: "2026-08-10" })).toBe("Compra · Faz. Boa Vista · 10/08/2026");
-    expect(app.rotuloDaEntrada({ motivo_entrada: "Ajuste", numero_lote: 7, data_entrada: "2026-08-10" })).toBe("Ajuste · Nº 7 · 10/08/2026");
+    expect(app.rotuloDaEntrada({ tipo: "Compra", fornecedor_nome: "Faz. Boa Vista", data_entrada: "2026-08-10" })).toBe("Compra · Faz. Boa Vista · 10/08/2026");
+    expect(app.rotuloDaEntrada({ tipo: "Ajuste", numero_entrada: 7, data_entrada: "2026-08-10" })).toBe("Ajuste · Nº 7 · 10/08/2026");
   });
 });

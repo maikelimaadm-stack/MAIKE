@@ -66,8 +66,8 @@ const cenario = async ({ ativar = true } = {}) => {
 };
 
 const base = (c, extra = {}) => ({
-  empresa_id: c.empresa.id, setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-  data_entrada: '2026-10-10', motivo_entrada: 'Compra', status: 'Ativo', ...extra,
+  empresa_id: c.empresa.id, setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id,
+  data_entrada: '2026-10-10', tipo: 'Compra', status: 'Ativo', ...extra,
 });
 
 describe('EA-1/EA-2 — várias categorias, sem nome de lote', () => {
@@ -84,7 +84,7 @@ describe('EA-1/EA-2 — várias categorias, sem nome de lote', () => {
     const e = r.json();
     assert.equal(e.rotulo, 'Compra · Faz. Boa Vista · 10/10/2026');
     assert.equal(e.nome, undefined, 'etapa 3C: sem nome gravado (vale o rótulo)');
-    assert.ok(e.numero_lote);
+    assert.ok(e.numero_entrada);
     assert.equal(e.quantidade_entrada, 50);
     assert.equal(e.linhas.length, 2);
     assert.deepEqual(e.linhas.map((l) => [l.categoria, l.cabecas, l.peso_medio_kg]), [['Garrote', 40, 300], ['Novilha', 10, 280]]);
@@ -139,8 +139,8 @@ describe('EA-3 — a compra', () => {
     assert.equal(contasDaCompra({ linhas, preco_forma: 'total', preco_valor: 33333 }).preco_por_cabeca, 3333.3);
     assert.equal(contasDaCompra({ linhas, preco_forma: 'por_arroba', preco_valor: 300, divisor_arroba: 15 }).preco_total, 60000);
     assert.equal(contasDaCompra({ linhas, preco_forma: 'por_arroba', preco_valor: 300 }).arrobas, 100);
-    assert.equal(rotuloDaEntrada({ motivo_entrada: 'Saldo inicial', numero_lote: '12', data_entrada: '2026-08-10' }), 'Saldo inicial · Nº 12 · 10/08/2026');
-    assert.equal(rotuloDaEntrada({ motivo_entrada: 'Compra', cidade_origem: 'Goiânia', estado_origem: 'GO', data_entrada: '2026-08-10' }), 'Compra · Goiânia/GO · 10/08/2026');
+    assert.equal(rotuloDaEntrada({ tipo: 'Saldo inicial', numero_entrada: '12', data_entrada: '2026-08-10' }), 'Saldo inicial · Nº 12 · 10/08/2026');
+    assert.equal(rotuloDaEntrada({ tipo: 'Compra', cidade_origem: 'Goiânia', estado_origem: 'GO', data_entrada: '2026-08-10' }), 'Compra · Goiânia/GO · 10/08/2026');
   });
 });
 

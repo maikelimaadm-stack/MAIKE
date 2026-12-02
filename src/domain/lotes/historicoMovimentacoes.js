@@ -119,7 +119,7 @@ export const compararChavesDesc = (a, b) => {
  * @property {string} empresaId
  * @property {string} escopo `ESCOPO_AREA` ou `ESCOPO_LOTES`
  * @property {string|null} [areaId]
- * @property {Array<{id?: string, nome?: string, area_entrada_id?: string, data_entrada?: string, created_date?: string}>} [lotes]
+ * @property {Array<{id?: string, nome?: string, area_destino_id?: string, area_entrada_id?: string, data_entrada?: string, created_date?: string}>} [lotes]
  */
 
 const idsDosLotes = (lotes = []) => lotes.map((l) => l?.id).filter(temTexto);
@@ -170,7 +170,7 @@ export const filtrarMovimentacoes = (movimentacoes, contexto) =>
 /**
  * Quando cada lote em foco entrou na área (para registros SEM área). Fonte:
  * a transferência por ID para a área; senão, a entrada do próprio lote
- * (`area_entrada_id`, lote derivado de movimentação parcial). Sem prova,
+ * (`area_destino_id`, antes `area_entrada_id`, lote derivado de movimentação parcial). Sem prova,
  * `null` — o registro do lote entra sem corte, não é escondido por palpite.
  *
  * @param {any[]} movimentacoes já filtradas pela empresa
@@ -186,7 +186,7 @@ export const entradasNaArea = (movimentacoes, contexto) => {
     );
     if (transferencias.length) {
       mapa.set(lote.id, Math.max(...transferencias.map((m) => tempo(m.created_date || m.data_movimentacao))));
-    } else if (lote.area_entrada_id === contexto.areaId && (lote.created_date || lote.data_entrada)) {
+    } else if ((lote.area_destino_id ?? lote.area_entrada_id) === contexto.areaId && (lote.created_date || lote.data_entrada)) {
       mapa.set(lote.id, tempo(lote.created_date || lote.data_entrada));
     } else {
       mapa.set(lote.id, null);

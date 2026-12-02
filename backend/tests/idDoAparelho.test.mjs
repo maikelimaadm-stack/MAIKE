@@ -53,7 +53,7 @@ const novoLote = (c, id) => ({
   empresa_id: c.empresa.id,
   nome: 'LOTE DO CAMPO',
   quantidade_cabecas: 30,
-  motivo_entrada: 'Compra',
+  tipo: 'Compra',
   ...c.pasto,
 });
 
@@ -67,7 +67,7 @@ describe('D-PROD-308 — lote com id do aparelho', () => {
     const b = await req('POST', '/lotes', c.token, novoLote(c, id.toUpperCase()));
     assert.equal(b.statusCode, 201, b.body);
     assert.equal(b.json().id, id);
-    assert.equal(b.json().numero_lote, a.json().numero_lote);
+    assert.equal(b.json().numero_entrada, a.json().numero_entrada);
     assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 1);
     const criacoes = await prisma().auditLog.count({ where: { cliente_id: c.cliente.id, entidade: 'Lote', acao: 'create' } });
     assert.equal(criacoes, 1);

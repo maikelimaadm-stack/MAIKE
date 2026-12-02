@@ -180,9 +180,9 @@ const principal = async () => {
       token,
       body: {
         empresa_id: empresa.id,
-        motivo_entrada: 'Compra',
+        tipo: 'Compra',
         setor_id: setor.id,
-        area_entrada_id: area.id,
+        area_destino_id: area.id,
         data_entrada: dataEntrada,
         linhas: [{ categoria: l.categoria, sexo: l.sexo, cabecas: l.cabecas, peso_medio_kg: l.peso }],
         identificador_nome: l.nome.replace(/^LOTE\s+/, ''),

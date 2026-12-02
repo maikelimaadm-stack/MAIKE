@@ -60,8 +60,8 @@ const cenario = async () => {
 };
 
 const entrada = async (c, { qtd = 10, area = c.A, data = '2026-10-01', categoria = BOI, sexo = 'Macho', peso = 300, extra = {} } = {}) => ok(req('POST', '/lotes', c.tok, {
-  empresa_id: c.empresa.id, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-  data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}), ...extra,
+  empresa_id: c.empresa.id, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+  data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}), ...extra,
 }));
 
 /** Grupo (posição do modelo novo) da área pela categoria e identificador normalizado. */
@@ -166,7 +166,7 @@ describe('Modelo novo — entrada', () => {
   test('E2: entrada com várias categorias → um grupo por linha, no MESMO evento, com a mesma origem', async () => {
     const c = await cenario();
     const r = await ok(req('POST', '/lotes', c.tok, {
-      empresa_id: c.empresa.id, setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-10', motivo_entrada: 'Compra', status: 'Ativo',
+      empresa_id: c.empresa.id, setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-10', tipo: 'Compra', status: 'Ativo',
       linhas: [{ categoria: GARROTE, sexo: 'Macho', cabecas: 40, peso_medio_kg: 300 }, { categoria: 'Novilha 13 a 24 meses', sexo: 'Fêmea', cabecas: 10, peso_medio_kg: 280 }],
     }));
     const gG = await grupo(c, c.A, GARROTE);
@@ -282,7 +282,7 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     const c = await cenario();
     const m = await entrada(c, { qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
     const r = await ok(rebanho(c, 'Nascimento', [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 3, peso_medio_kg: 30 }, { sexo: 'Fêmea', categoria_mae: VACA, quantidade: 2 }]));
-    const origens = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' }, include: { linhas: true } });
+    const origens = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, tipo: 'NASCIMENTO' }, include: { linhas: true } });
     assert.equal(origens.length, 1, 'uma origem por evento');
     const o = origens[0];
     assert.equal(o.nascimento_evento_id, r.evento.id);
@@ -310,7 +310,7 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     // Cancelar o nascimento: os filhotes saem; a origem fica (sem cabeças).
     await ok(cancelar(c, r.movimentacao.id), 200);
     assert.equal(await qtd(c, bz.id), 0);
-    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } }), 1);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, tipo: 'NASCIMENTO' } }), 1);
     await conferir(c);
   });
 
@@ -413,7 +413,7 @@ describe('Modelo novo — guardas do modelo', () => {
     assert.equal(elegivel.elegivel, true, JSON.stringify(elegivel));
     const atual = (await ok(req('GET', `/lotes/${l.id}`, c.tok), 200)).updated_date;
     const r = await ok(req('POST', `/lotes/${l.id}/correcao-entrada`, c.tok, {
-      operation_id: opId(), motivo: 'pasto errado', estado_esperado: { updated_date: atual }, campos: { quantidade: 12, peso_entrada_kg: 400, area_entrada_id: c.B.id },
+      operation_id: opId(), motivo: 'pasto errado', estado_esperado: { updated_date: atual }, campos: { quantidade: 12, peso_entrada_kg: 400, area_destino_id: c.B.id },
     }), 200);
     const gA = await grupo(c, c.A, BOI);
     const gB = await grupo(c, c.B, BOI);

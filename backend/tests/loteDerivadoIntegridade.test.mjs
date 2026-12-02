@@ -56,7 +56,7 @@ const criarLote = async (token, payload) => {
     method: 'POST',
     url: '/lotes',
     headers: auth(token),
-    payload: { empresa_id: 'emp-1', nome: 'TESTE', motivo_entrada: 'Ajuste', ...pastoDoToken.get(token), ...payload, ...(derivada ? { origem: 'AJUSTE' } : {}) },
+    payload: { empresa_id: 'emp-1', nome: 'TESTE', tipo: 'Ajuste', ...pastoDoToken.get(token), ...payload, ...(derivada ? { origem: 'AJUSTE' } : {}) },
   });
   assert.equal(r.statusCode, 201, r.body);
   if (!derivada) return r.json();
@@ -67,7 +67,7 @@ const criarLote = async (token, payload) => {
 /** Lote 1 (500) + lote 2 derivado (50) + transferência que cita só o lote 1. */
 const casoReal = async (token, clienteId, origemDerivado = 'MOVIMENTAÇÃO') => {
   const lote1 = await criarLote(token, { quantidade_cabecas: 500, origem: 'AJUSTE' });
-  const lote2 = await criarLote(token, { quantidade_cabecas: 50, origem: origemDerivado, motivo_entrada: 'Outros' });
+  const lote2 = await criarLote(token, { quantidade_cabecas: 50, origem: origemDerivado, tipo: 'Outros' });
   // Etapa 3C (D-PROD-413): o saldo não é mais gravado no cabeçalho por PATCH — só o registro antigo do mapa fica.
   await getPrismaClient().movimentacaoMapa.create({
     data: {
@@ -105,7 +105,7 @@ describe('Lote gerado por manejo — exclusão bloqueada no servidor', () => {
   test('todas as origens derivadas, com e sem acento/caixa, são bloqueadas', async () => {
     const { cliente, token } = await tenant();
     for (const origem of ['movimentacao', 'REVERSÃO MOVIMENTAÇÃO', 'Mudança de Categoria', 'EDIÇÃO MOVIMENTAÇÃO', ' Movimentação ']) {
-      const lote = await criarLote(token, { quantidade_cabecas: 5, origem, motivo_entrada: 'Outros' });
+      const lote = await criarLote(token, { quantidade_cabecas: 5, origem, tipo: 'Outros' });
       const del = await app.inject({ method: 'DELETE', url: `/lotes/${lote.id}`, headers: auth(token) });
       assert.equal(del.statusCode, 409, origem);
       assert.equal(del.json().details?.vinculo, 'lote_gerado_por_manejo', origem);
@@ -115,8 +115,8 @@ describe('Lote gerado por manejo — exclusão bloqueada no servidor', () => {
 
   test('controles: lote manual sem vínculo e lote de Nascimento continuam excluíveis; lote manual com vínculo segue bloqueado pelo vínculo', async () => {
     const { cliente, token } = await tenant();
-    const manual = await criarLote(token, { quantidade_cabecas: 10, origem: 'COMPRA', motivo_entrada: 'Compra' });
-    const nascimento = await criarLote(token, { quantidade_cabecas: 3, origem: 'Nascimento', motivo_entrada: 'Outros' });
+    const manual = await criarLote(token, { quantidade_cabecas: 10, origem: 'COMPRA', tipo: 'Compra' });
+    const nascimento = await criarLote(token, { quantidade_cabecas: 3, origem: 'Nascimento', tipo: 'Outros' });
     // Etapa 3C: as duas entradas caem no mesmo grupo do ledger — a mais nova sai primeiro (fato posterior bloqueia).
     for (const lote of [nascimento, manual]) {
       const del = await app.inject({ method: 'DELETE', url: `/lotes/${lote.id}`, headers: auth(token) });
@@ -146,15 +146,15 @@ describe('PATCH /lotes — classe da origem e entrada histórica imutáveis', ()
     assert.equal(p1.statusCode, 400);
     assert.equal(p1.json().code, 'REQUEST_VALIDATION_FAILED');
     assert.equal(p1.json().field, 'origem');
-    const p2 = await app.inject({ method: 'PATCH', url: `/lotes/${livre.id}`, headers: auth(token), payload: { origem: 'COMPRA', motivo_entrada: 'Compra' } });
+    const p2 = await app.inject({ method: 'PATCH', url: `/lotes/${livre.id}`, headers: auth(token), payload: { origem: 'COMPRA', tipo: 'Compra' } });
     assert.equal(p2.statusCode, 200);
     assert.equal(p2.json().origem, 'COMPRA');
   });
 
-  test('entrada histórica fora do schema de PATCH (400): quantidade_entrada e area_entrada_id', async () => {
+  test('entrada histórica fora do schema de PATCH (400): quantidade_entrada e area_destino_id', async () => {
     const { token } = await tenant();
     const livre = await criarLote(token, { quantidade_cabecas: 500, origem: 'AJUSTE' });
-    for (const payload of [{ quantidade_entrada: 9999, nome: 'TESTE' }, { area_entrada_id: 'qualquer' }]) {
+    for (const payload of [{ quantidade_entrada: 9999, nome: 'TESTE' }, { area_destino_id: 'qualquer' }]) {
       const r = await app.inject({ method: 'PATCH', url: `/lotes/${livre.id}`, headers: auth(token), payload });
       assert.equal(r.statusCode, 400, JSON.stringify(payload));
       assert.equal(r.json().code, 'REQUEST_VALIDATION_FAILED');
@@ -165,7 +165,7 @@ describe('PATCH /lotes — classe da origem e entrada histórica imutáveis', ()
 
 describe('Editar/excluir o lançamento só sem nada depois da entrada (D-PROD-87)', () => {
   const CAMPOS_CADASTRO = [
-    { observacoes: 'NOTA' }, { cidade_origem: 'UBERABA' }, { origem: 'COMPRA' }, { motivo_entrada: 'Compra' },
+    { observacoes: 'NOTA' }, { cidade_origem: 'UBERABA' }, { origem: 'COMPRA' }, { tipo: 'Compra' },
     { data_entrada: '2026-10-01T12:00:00' }, { numero_gta: '123' }, { chave_nfe: '999' }, { sistema_produtivo: 'Cria' },
   ];
 
@@ -196,7 +196,7 @@ describe('Editar/excluir o lançamento só sem nada depois da entrada (D-PROD-87
 
   test('etapa 3C: PATCH com o saldo do cabeçalho → 409 (o saldo só muda por evento do ledger)', async () => {
     const { token } = await tenant();
-    const destino = await criarLote(token, { quantidade_cabecas: 30, origem: 'COMPRA', motivo_entrada: 'Compra' });
+    const destino = await criarLote(token, { quantidade_cabecas: 30, origem: 'COMPRA', tipo: 'Compra' });
     const soma = await app.inject({ method: 'PATCH', url: `/lotes/${destino.id}`, headers: auth(token), payload: { quantidade_cabecas: 80, estado_esperado: { quantidade_cabecas: 30 } } });
     assert.equal(soma.statusCode, 409);
     assert.equal(soma.json().code, 'REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO');
@@ -205,7 +205,7 @@ describe('Editar/excluir o lançamento só sem nada depois da entrada (D-PROD-87
 
   test('lote sem nada depois da entrada: editar o lançamento → 200; excluir → 204', async () => {
     const { token } = await tenant();
-    const livre = await criarLote(token, { quantidade_cabecas: 40, origem: 'COMPRA', motivo_entrada: 'Compra' });
+    const livre = await criarLote(token, { quantidade_cabecas: 40, origem: 'COMPRA', tipo: 'Compra' });
     for (const payload of CAMPOS_CADASTRO) {
       const r = await app.inject({ method: 'PATCH', url: `/lotes/${livre.id}`, headers: auth(token), payload });
       assert.equal(r.statusCode, 200, JSON.stringify(payload));
@@ -224,7 +224,7 @@ describe('Cadastro = entrada (D-PROD-85): POST não gera manejo', () => {
       mapa: await prisma.movimentacaoMapa.count({ where: { cliente_id: cliente.id } }),
       pecuaria: await prisma.movimentacaoPecuaria.count({ where: { cliente_id: cliente.id } }),
     };
-    const lote = await criarLote(token, { quantidade_cabecas: 500, origem: 'COMPRA', motivo_entrada: 'Compra' });
+    const lote = await criarLote(token, { quantidade_cabecas: 500, origem: 'COMPRA', tipo: 'Compra' });
     assert.equal(lote.quantidade_entrada, 500);
     assert.equal(await prisma.entradaAnimais.count({ where: { cliente_id: cliente.id } }), antes.lotes + 1);
     assert.equal(await prisma.movimentacaoMapa.count({ where: { cliente_id: cliente.id } }), antes.mapa);

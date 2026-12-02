@@ -68,8 +68,8 @@ const cenario = async ({ ativacao = { modo: 'saldo_abertura', data_corte: '2026-
 
 const novoLote = async (c, { nome = 'LOTE 001', qtd = 100, area = c.A, data = '2026-10-25', categoria = BOI, sexo = 'Macho', peso = 300 } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -97,7 +97,7 @@ const contagem = async (c) => {
   const p = prisma();
   const where = { cliente_id: c.cliente.id };
   return JSON.stringify({
-    lotes: (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' }, include: { linhas: true } })).map(comEntradaDasLinhas).map((l) => [l.id, l.quantidade_entrada, String(l.peso_entrada_kg), l.data_entrada?.toISOString(), l.area_entrada_id, l.categoria_entrada, l.nome, l.sistema_produtivo, l.identificador_nome, l.observacoes, l.nota_fiscal, l.updatedAt.toISOString()]),
+    lotes: (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' }, include: { linhas: true } })).map(comEntradaDasLinhas).map((l) => [l.id, l.quantidade_entrada, String(l.peso_entrada_kg), l.data_entrada?.toISOString(), l.area_destino_id, l.categoria_entrada, l.nome, l.sistema_produtivo, l.identificador_nome, l.observacoes, l.nota_fiscal, l.updatedAt.toISOString()]),
     posicoes: (await p.posicaoRebanho.findMany({ where, orderBy: { id: 'asc' } })).map((x) => [x.id, x.area_id, x.quantidade_cabecas, String(x.peso_medio_kg), x.chave_identidade, x.nome, x.identificador_nome, x.updatedAt.toISOString()]),
     partidas: (await p.partidaRebanho.findMany({ where, orderBy: { id: 'asc' } })).map((x) => [x.id, x.delta, x.data_operacional.toISOString(), x.ativa]),
     pesos: (await p.pesoRebanho.findMany({ where, orderBy: { id: 'asc' } })).map((x) => [x.id, String(x.peso_medio_kg), x.ativa]),
@@ -188,17 +188,17 @@ describe('R1 — correção elegível: o MESMO fato em todas as superfícies', (
     const c = await cenario();
     const lote = await novoLote(c);
     const movsAntes = await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } });
-    assert.equal((await corrigir(c, lote, { area_entrada_id: c.B.id })).statusCode, 200);
+    assert.equal((await corrigir(c, lote, { area_destino_id: c.B.id })).statusCode, 200);
     const d = await fato(c, lote.id);
-    assert.equal(d.lote.area_entrada_id, c.B.id);
-    assert.equal(d.lote.area_entrada_nome, 'PASTO B');
+    assert.equal(d.lote.area_destino_id, c.B.id);
+    assert.equal(d.lote.area_destino_nome, 'PASTO B');
     assert.equal(d.posicoes[0].area_id, c.B.id);
     assert.equal(d.eventos[0].dados.area_id, c.B.id);
     assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } }), movsAntes, 'sem transferência');
     assert.equal(await prisma().eventoRebanho.count({ where: { cliente_id: c.cliente.id, tipo: 'TRANSFERENCIA' } }), 0);
-    await nadaGravado(c, () => corrigir(c, lote, { area_entrada_id: c.X.id }), 404, 'AREA_NOT_FOUND');
-    await nadaGravado(c, () => corrigir(c, lote, { area_entrada_id: c.S2.id }), 400);
-    assert.equal((await corrigir(c, lote, { setor_id: c.setorB.id, area_entrada_id: c.S2.id })).statusCode, 200);
+    await nadaGravado(c, () => corrigir(c, lote, { area_destino_id: c.X.id }), 404, 'AREA_NOT_FOUND');
+    await nadaGravado(c, () => corrigir(c, lote, { area_destino_id: c.S2.id }), 400);
+    assert.equal((await corrigir(c, lote, { setor_id: c.setorB.id, area_destino_id: c.S2.id })).statusCode, 200);
     const d2 = await fato(c, lote.id);
     assert.equal(d2.lote.setor_id, c.setorB.id);
     assert.equal(d2.lote.setor_nome, 'Setor 2');
@@ -333,7 +333,7 @@ describe('R1 — concorrência, rollback, idempotência', () => {
     const lote = await novoLote(c);
     for (const passo of ['correcao_entrada:apos_partida', 'correcao_entrada:apos_projecao']) {
       definirFalhaInjetadaLedger(passo);
-      await nadaGravado(c, () => corrigir(c, lote, { quantidade: 150, peso_entrada_kg: 320, area_entrada_id: c.B.id }), 500);
+      await nadaGravado(c, () => corrigir(c, lote, { quantidade: 150, peso_entrada_kg: 320, area_destino_id: c.B.id }), 500);
     }
     definirFalhaInjetadaLedger(null);
     assert.equal((await corrigir(c, lote, { quantidade: 150 })).statusCode, 200);
@@ -372,7 +372,7 @@ describe('R1 — modos de ativação e efeitos colaterais', () => {
     // Etapa 3B-1: em outro grupo (a mesma categoria no mesmo pasto é UM grupo, e o fato do outro bloquearia).
     const l2 = await novoLote(c, { nome: 'L2', qtd: 50, peso: 250, area: c.C ?? c.B, categoria: VACA, sexo: 'Fêmea' });
     const antes2 = await fato(c, l2.id);
-    assert.equal((await corrigir(c, l1, { quantidade: 120, peso_entrada_kg: 330, area_entrada_id: c.B.id, data_entrada: '2026-10-10' })).statusCode, 200);
+    assert.equal((await corrigir(c, l1, { quantidade: 120, peso_entrada_kg: 330, area_destino_id: c.B.id, data_entrada: '2026-10-10' })).statusCode, 200);
     const depois2 = await fato(c, l2.id);
     assert.deepEqual(
       JSON.stringify([depois2.lote, depois2.posicoes, depois2.partidas, depois2.eventos, depois2.pesos]),
@@ -409,8 +409,8 @@ describe('R1-R2 — UM salvamento, UMA transação (operacionais + administrativ
     assert.equal(r.statusCode, 200, r.body);
     const d = await fato(c, lote.id);
     assert.deepEqual(
-      [d.lote.quantidade_entrada, d.lote.sistema_produtivo, d.lote.identificador_nome, d.lote.observacoes, d.lote.nota_fiscal, d.lote.numero_lote, d.lote.empresa_id],
-      [120, 'NELORE', 'GRUPO A', 'COMPRA DO VIZINHO', 'NF-123', antes.lote.numero_lote, c.empresa.id]
+      [d.lote.quantidade_entrada, d.lote.sistema_produtivo, d.lote.identificador_nome, d.lote.observacoes, d.lote.nota_fiscal, d.lote.numero_entrada, d.lote.empresa_id],
+      [120, 'NELORE', 'GRUPO A', 'COMPRA DO VIZINHO', 'NF-123', antes.lote.numero_entrada, c.empresa.id]
     );
     assert.equal(d.partidas[0].id, antes.partidas[0].id);
     assert.equal(d.partidas[0].delta, 120);
@@ -475,7 +475,7 @@ describe('R1-R2 — UM salvamento, UMA transação (operacionais + administrativ
     await nadaGravado(c, () => corrigir(c, lote, { origem: 'MOVIMENTAÇÃO' }), 400);
     await nadaGravado(c, () => corrigir(c, lote, { nome: '' }), 400);
     await nadaGravado(c, () => corrigir(c, lote, { status: 'Inativo' }), 400);
-    await nadaGravado(c, () => corrigir(c, lote, { numero_lote: '99' }), 400);
+    await nadaGravado(c, () => corrigir(c, lote, { numero_entrada: '99' }), 400);
     await nadaGravado(c, () => corrigir(c, lote, { area_atual_id: c.B.id }), 400);
   });
 
@@ -498,7 +498,7 @@ describe('R1-R2 — UM salvamento, UMA transação (operacionais + administrativ
 });
 
 describe('R3 — predicado "no estado de entrada" sem falso positivo de categoria', () => {
-  const INTACTO = { quantidade_cabecas: 100, quantidade_entrada: 100, status: 'Ativo', area_atual_id: 'a1', area_entrada_id: 'a1', categoria: 'Boi', categoria_entrada: 'Boi', categoria_manejo_id: 'cm1', categoria_manejo_entrada_id: 'cm1' };
+  const INTACTO = { quantidade_cabecas: 100, quantidade_entrada: 100, status: 'Ativo', area_atual_id: 'a1', area_destino_id: 'a1', categoria: 'Boi', categoria_entrada: 'Boi', categoria_manejo_id: 'cm1', categoria_manejo_entrada_id: 'cm1' };
 
   test('unitário: categoria/categoria de manejo atual divergente da entrada → false; intacto → true; legado sem snapshot → sem bypass de saldo/área', async () => {
     const { noEstadoDeEntrada } = await import('../src/modules/lotes/loteExclusaoService.js');
@@ -512,7 +512,7 @@ describe('R3 — predicado "no estado de entrada" sem falso positivo de categori
     assert.equal(noEstadoDeEntrada({ ...INTACTO, categoria_entrada: null, quantidade_cabecas: 90 }), false);
     assert.equal(noEstadoDeEntrada({ ...INTACTO, categoria_entrada: null, area_atual_id: 'a2' }), false);
     // Etapa 3C (D-PROD-413): o retrato sem saldo (cadastro lido hoje, auditoria nova) é só o cadastro → no estado da entrada.
-    assert.equal(noEstadoDeEntrada({ quantidade_entrada: 100, area_entrada_id: 'a1', categoria_entrada: 'Boi' }), true);
+    assert.equal(noEstadoDeEntrada({ quantidade_entrada: 100, area_destino_id: 'a1', categoria_entrada: 'Boi' }), true);
   });
 
   test('etapa 3C: categoria pelo PATCH → 409 (só por evento do ledger); o lote segue no estado da entrada', async () => {
@@ -535,7 +535,7 @@ describe('D-PROD-196 — raça predominante e idade média saíram do cadastro d
     const c = await cenario();
     const r = await req('POST', '/lotes', c.tok, {
       empresa_id: c.empresa.id, nome: 'LOTE ANTIGO', quantidade_cabecas: 10, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id,
-      area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo',
+      area_destino_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo',
       peso_medio_kg: 300, raca_predominante: 'NELORE', idade_media_meses: 12,
     });
     assert.equal(r.statusCode, 201, r.body);

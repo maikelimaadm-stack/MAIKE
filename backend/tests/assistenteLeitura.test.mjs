@@ -473,7 +473,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
     await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: c, empresa_id: e } });
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c, empresa_id: e, data_corte: new Date('2027-06-01T00:00:00Z'), modo: 'saldo_abertura', modelo: 'pasto_categoria', modelo_ativado_em: new Date() } });
-    const origem = await prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: e, numero_lote: '900', motivo_entrada: 'Compra', data_entrada: new Date('2027-05-01T00:00:00Z') } });
+    const origem = await prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: e, numero_entrada: '900', tipo: 'Compra', data_entrada: new Date('2027-05-01T00:00:00Z') } });
     const pos = (area, nome, qtd) =>
       prisma().posicaoRebanho.create({ data: { cliente_id: c, empresa_id: e, area_id: area, chave_identidade: chaveDoGrupo({ categoria: 'Garrote', sexo: 'Macho' }), nome, categoria: 'Garrote', sexo: 'Macho', quantidade_cabecas: qtd } });
     const pOrigem = await pos(a.pasto.id, 'LOTE X', 20);

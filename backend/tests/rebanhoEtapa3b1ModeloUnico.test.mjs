@@ -58,8 +58,8 @@ const base = async () => {
   return { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
 };
 const entrada = (c, { qtd, data, peso = 300, area = c.A, extra = {} }) => ok(req('POST', '/lotes', c.tok, {
-  empresa_id: c.empresa.id, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-  data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: peso, ...extra,
+  empresa_id: c.empresa.id, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+  data_entrada: data, tipo: 'Compra', status: 'Ativo', peso_medio_kg: peso, ...extra,
 }));
 const ativacaoDe = (c) => prisma().rebanhoLedgerAtivacao.findFirst({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } });
 const grupos = (c) => prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id }, orderBy: { id: 'asc' } });

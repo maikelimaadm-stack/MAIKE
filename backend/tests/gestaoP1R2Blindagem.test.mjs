@@ -166,7 +166,7 @@ describe('B2 — CRUD legado /fornecedores: empresa validada e imutável (2 tena
     const t = await tenant();
     const outro = await tenant();
     const f = await ok(req('POST', '/fornecedores', t.adm, { empresa_id: t.e1.id, tipo_pessoa: 'Física', nome: 'HIST', cpf: CPF_A, tipos: [] }), 201);
-    const lote = await ok(req('POST', '/lotes', t.adm, { empresa_id: t.e1.id, nome: 'L1', quantidade_cabecas: 10, motivo_entrada: 'Compra', fornecedor_id: f.id, fornecedor_nome: 'HIST', ...t.pasto }), 201);
+    const lote = await ok(req('POST', '/lotes', t.adm, { empresa_id: t.e1.id, nome: 'L1', quantidade_cabecas: 10, tipo: 'Compra', fornecedor_id: f.id, fornecedor_nome: 'HIST', ...t.pasto }), 201);
     const foto = await fotografia(t.cliente.id);
     const gravado = await prisma().fornecedor.findUnique({ where: { id: f.id } });
 
@@ -242,7 +242,7 @@ describe('B4 — papéis: parceiro novo exige papel; Lote só associa fornecedor
     const inativo = await mk({ ativo: false });
     const outraEmpresa = await mk({ empresa_id: t.e2.id });
     const deOutroTenant = await p.fornecedor.create({ data: { cliente_id: outro.cliente.id, empresa_id: outro.e1.id, numero_cadastro: 'OT', tipo_pessoa: 'Jurídica', nome: 'OT', tipos: ['fornecedor'] } });
-    const lote = (fornecedor_id, nome = 'L') => req('POST', '/lotes', t.adm, { empresa_id: t.e1.id, nome, quantidade_cabecas: 5, motivo_entrada: 'Compra', fornecedor_id, ...t.pasto });
+    const lote = (fornecedor_id, nome = 'L') => req('POST', '/lotes', t.adm, { empresa_id: t.e1.id, nome, quantidade_cabecas: 5, tipo: 'Compra', fornecedor_id, ...t.pasto });
 
     for (const f of [valido, alias, legado]) assert.equal((await lote(f.id)).statusCode, 201, `oferecível: ${JSON.stringify(f.tipos)}`);
     const antes = await p.entradaAnimais.count({ where: { cliente_id: t.cliente.id } });

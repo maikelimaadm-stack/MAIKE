@@ -124,7 +124,7 @@ export const ganhoDePeso = (pesoNovo, pesoAnterior) => numero(pesoNovo) - numero
 /** Preview legado de numeração — criação real usa sequência no servidor (P5.1). */
 export const proximoNumeroLote = (lotes) => {
   const maior = (lotes || []).reduce(
-    (max, lote) => Math.max(max, parseInt(lote.numero_lote, 10) || 0),
+    (max, lote) => Math.max(max, parseInt(lote.numero_entrada ?? lote.numero_lote, 10) || 0),
     0
   );
   return String(maior + 1);

@@ -65,8 +65,8 @@ const base = async () => {
 };
 const entrada = async (c, { nome = 'LOTE', qtd = 10, area = c.A, data = '2026-10-01', categoria = BOI, sexo = 'Macho', peso = 400 } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -120,7 +120,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
 };
 /** Entradas do cadastro (a origem NASCIMENTO do modelo pasto × categoria, D-PROD-400, é rastreio e fica de fora). */
-const lotesFixos = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } }, orderBy: { id: 'asc' } }))
+const lotesFixos = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, NOT: { tipo: 'NASCIMENTO' } }, orderBy: { id: 'asc' } }))
   .map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.excluido_em]);
 /** Estado das posições (projeção completa). */
 const posicoes = async (c) => (await prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } }))

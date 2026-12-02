@@ -269,13 +269,13 @@ const semear = async (rotulo) => {
     const entradaCriada = await tx.entradaAnimais.create({
       data: {
         ...base,
-        numero_lote: '1',
+        numero_entrada: '1',
         setor_id: setor.id,
         setor_nome: setor.nome,
-        area_entrada_id: area.id,
-        area_entrada_nome: area.nome,
+        area_destino_id: area.id,
+        area_destino_nome: area.nome,
         data_entrada: new Date(`${somarDias(hojeEm(FUSO), -60)}T00:00:00.000Z`),
-        motivo_entrada: 'Compra',
+        tipo: 'Compra',
       },
     });
     // Etapa 3B-2 (D-PROD-411): o que entrou mora na linha da entrada (CADANIMAISLINHA).

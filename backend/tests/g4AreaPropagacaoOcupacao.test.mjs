@@ -57,7 +57,7 @@ const area = (c, s, extra = {}) =>
   });
 const lote = (c, empresa, extra = {}) =>
   prisma().entradaAnimais.create({
-    data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), motivo_entrada: 'Compra', ...extra },
+    data: { cliente_id: c, empresa_id: empresa, numero_entrada: n(), tipo: 'Compra', ...extra },
   });
 const cocho = (c, empresa, extra = {}) =>
   prisma().pontoSuplementacao.create({ data: { cliente_id: c, empresa_id: empresa, numero_ponto: n(), nome_ponto: `COCHO ${n()}`, ...extra } });
@@ -82,8 +82,8 @@ describe('G4 — renomear área propaga o nome por id, na transação do PATCH',
     const s2 = await setor(A.clienteId, 'e2', 'OUTRO');
     const homonima = await area(A.clienteId, s2, { nome: 'PASTO 1' });
 
-    const l = await lote(A.clienteId, 'e1', { area_entrada_id: alvo.id, area_entrada_nome: 'PASTO 1' });
-    const lHomonimo = await lote(A.clienteId, 'e2', { area_entrada_id: homonima.id, area_entrada_nome: 'PASTO 1' });
+    const l = await lote(A.clienteId, 'e1', { area_destino_id: alvo.id, area_destino_nome: 'PASTO 1' });
+    const lHomonimo = await lote(A.clienteId, 'e2', { area_destino_id: homonima.id, area_destino_nome: 'PASTO 1' });
     const tar = await tarefa(A.clienteId, 'e1', { area_id: alvo.id, area_nome: 'PASTO 1' });
     const c1 = await cocho(A.clienteId, 'e1', {
       area_vinculada_id: alvo.id,
@@ -119,8 +119,8 @@ describe('G4 — renomear área propaga o nome por id, na transação do PATCH',
     assert.equal(r.json().nome, 'PASTO NORTE');
 
     const lDepois = await prisma().entradaAnimais.findUnique({ where: { id: l.id } });
-    assert.equal(lDepois.area_entrada_nome, 'PASTO NORTE');
-    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: lHomonimo.id } })).area_entrada_nome, 'PASTO 1');
+    assert.equal(lDepois.area_destino_nome, 'PASTO NORTE');
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: lHomonimo.id } })).area_destino_nome, 'PASTO 1');
     assert.equal((await prisma().lancamentoTarefa.findUnique({ where: { id: tar.id } })).area_nome, 'PASTO NORTE');
 
     const c1Depois = await prisma().pontoSuplementacao.findUnique({ where: { id: c1.id } });
@@ -229,7 +229,7 @@ describe('G4 — ocupação derivada na leitura', () => {
     // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
     await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: A.clienteId, empresa_id: empresa.id } });
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: A.clienteId, empresa_id: empresa.id, data_corte: new Date('2026-10-01T00:00:00Z') } });
-    await lote(A.clienteId, empresa.id, { area_entrada_id: aL.id });
+    await lote(A.clienteId, empresa.id, { area_destino_id: aL.id });
     await prisma().posicaoRebanho.create({
       data: { cliente_id: A.clienteId, empresa_id: empresa.id, area_id: aL.id, chave_identidade: `k-${randomUUID()}`, nome: 'POS', quantidade_cabecas: 12, peso_medio_kg: 450 },
     });

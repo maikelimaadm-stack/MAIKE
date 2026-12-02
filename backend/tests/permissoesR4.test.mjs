@@ -94,7 +94,7 @@ const cenario = async () => {
   const c = { cliente: adm.cliente, tokAdm, tokOp, login, empresa, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
   const at = await ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, data_corte: '2026-10-01' });
   assert.equal(at.statusCode, 201, at.body);
-  const lote = await req('POST', '/lotes', tokAdm, { empresa_id: empresa.id, nome: 'BASE', quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 300 });
+  const lote = await req('POST', '/lotes', tokAdm, { empresa_id: empresa.id, nome: 'BASE', quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 300 });
   assert.equal(lote.statusCode, 201, lote.body);
   c.lote = lote.json();
   c.posicao = await posicaoDaEntrada(adm.cliente.id, c.lote.id);

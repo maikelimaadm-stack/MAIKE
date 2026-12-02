@@ -77,7 +77,7 @@ const setor = (c, empresa, nome) =>
 const area = (c, s, extra = {}) =>
   prisma().areaPastagem.create({ data: { cliente_id: c, empresa_id: s.empresa_id, setor_id: s.id, setor_nome: s.nome, numero_area: n(), nome: `AREA ${n()}`, tamanho_hectares: 10, ...extra } });
 const lote = (c, empresa, nome, extra = {}) =>
-  prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), motivo_entrada: 'Compra', ...extra } });
+  prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: empresa, numero_entrada: n(), tipo: 'Compra', ...extra } });
 const cocho = (c, empresa, extra = {}) =>
   prisma().pontoSuplementacao.create({ data: { cliente_id: c, empresa_id: empresa, numero_ponto: n(), nome_ponto: `COCHO ${n()}`, ...extra } });
 const grupo = (c, nome) => prisma().grupoAtividade.create({ data: { cliente_id: c, nome_grupo: nome } });

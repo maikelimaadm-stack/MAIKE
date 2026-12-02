@@ -51,7 +51,7 @@ const conta = async () => {
 };
 
 const criarLote = async (c, nome) => {
-  const r = await req('POST', '/lotes', c.token, { empresa_id: c.empresa.id, observacoes: nome, quantidade_cabecas: 10, motivo_entrada: 'Compra', ...c.pasto });
+  const r = await req('POST', '/lotes', c.token, { empresa_id: c.empresa.id, observacoes: nome, quantidade_cabecas: 10, tipo: 'Compra', ...c.pasto });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };

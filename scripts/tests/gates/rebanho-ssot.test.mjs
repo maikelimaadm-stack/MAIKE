@@ -97,7 +97,7 @@ test('P174-MAPA-SEM-LOTE: serviço de cancelamento ausente falha', () => {
 // D-PROD-400 — exceção FECHADA: só a origem NASCIMENTO, só no arquivo dela, só a create com o motivo e o evento.
 const LEDGER = 'backend/src/modules/rebanhoLedger';
 const ORIGEM_NASCIMENTO = `${LEDGER}/rebanhoLedgerOrigemNascimento.js`;
-const CRIA_ORIGEM = "\nexport const criar = (tx, e) => tx.entradaAnimais.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n";
+const CRIA_ORIGEM = "\nexport const criar = (tx, e) => tx.entradaAnimais.create({ data: { tipo: 'NASCIMENTO', nascimento_evento_id: e.id } });\n";
 
 test('P107-LEDGER-SEM-LOTE (D-PROD-400): a origem NASCIMENTO criada no arquivo dela, com o motivo e o evento, passa', () => {
   // O arquivo real já tem a única create (com o motivo e o evento): passa como está.
@@ -118,12 +118,12 @@ test('P107-LEDGER-SEM-LOTE (D-PROD-400): a mesma create em outro arquivo do moto
 });
 
 for (const [nome, linha] of [
-  ['sem o motivo NASCIMENTO', "\nexport const criar = (tx, e) => tx.entradaAnimais.create({ data: { motivo_entrada: 'COMPRA', nascimento_evento_id: e.id } });\n"],
-  ['sem o evento do nascimento', "\nexport const criar = (tx) => tx.entradaAnimais.create({ data: { motivo_entrada: 'NASCIMENTO' } });\n"],
+  ['sem o motivo NASCIMENTO', "\nexport const criar = (tx, e) => tx.entradaAnimais.create({ data: { tipo: 'COMPRA', nascimento_evento_id: e.id } });\n"],
+  ['sem o evento do nascimento', "\nexport const criar = (tx) => tx.entradaAnimais.create({ data: { tipo: 'NASCIMENTO' } });\n"],
   ['com tx.entradaAnimais.update', `${CRIA_ORIGEM}export const mudar = (tx) => tx.entradaAnimais.update({ where: {}, data: {} });\n`],
   ['com tx.entradaAnimais.delete', `${CRIA_ORIGEM}export const apagar = (tx) => tx.entradaAnimais.delete({ where: {} });\n`],
   ['com tx.entradaAnimais.createMany', `${CRIA_ORIGEM}export const varias = (tx) => tx.entradaAnimais.createMany({ data: [] });\n`],
-  ['com duas creates', `${CRIA_ORIGEM}export const outra = (tx, e) => tx.entradaAnimais.create({ data: { motivo_entrada: 'NASCIMENTO', nascimento_evento_id: e.id } });\n`],
+  ['com duas creates', `${CRIA_ORIGEM}export const outra = (tx, e) => tx.entradaAnimais.create({ data: { tipo: 'NASCIMENTO', nascimento_evento_id: e.id } });\n`],
   ['com SQL UPDATE "Lote"', `${CRIA_ORIGEM}export const sql = (tx) => tx.$executeRaw\`UPDATE "Lote" SET status = 'Inativo'\`;\n`],
   ['com inserirLote', `${CRIA_ORIGEM}export const legado = (tx) => inserirLote(tx, {});\n`],
 ]) {

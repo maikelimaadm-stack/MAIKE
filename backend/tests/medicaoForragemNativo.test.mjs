@@ -337,7 +337,7 @@ describe('D-PROD-219 — medição de forragem (API)', () => {
     const dia = (d) => new Date(`${d}T00:00:00.000Z`);
     let n = 0;
     // D-PROD-411: toda partida tem origem (FK para a entrada da mesma fazenda).
-    const origem = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: e1.id, numero_lote: 'MF10', motivo_entrada: 'Compra' } });
+    const origem = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: e1.id, numero_entrada: 'MF10', tipo: 'Compra' } });
     const lancar = async (area, movimentos) => {
       n += 1;
       const pos = await p.posicaoRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, area_id: area.id, chave_identidade: `k${n}`, nome: `LOTE ${n}`, quantidade_cabecas: 0 } });

@@ -65,7 +65,7 @@ const cenario = async () => {
       create: { cliente_id: adm.cliente.id, user_email: login, user_nome: 'Operador', ...dados },
       update: dados,
     });
-  c.corpoLote = (nome = 'LOTE') => ({ empresa_id: empresa.id, nome, quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_entrada_id: A.id, area_atual_id: A.id, data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 300 });
+  c.corpoLote = (nome = 'LOTE') => ({ empresa_id: empresa.id, nome, quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_destino_id: A.id, area_atual_id: A.id, data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 300 });
   const lote = await req('POST', '/lotes', tokAdm, c.corpoLote('BASE'));
   assert.equal(lote.statusCode, 201, lote.body);
   c.lote = lote.json();

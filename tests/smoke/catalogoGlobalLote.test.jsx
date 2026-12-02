@@ -113,8 +113,8 @@ describe("D-PROD-187: o ícone oficial saiu do cadastro de Categoria de Manejo e
 
 describe("FormularioLote sem prévia do ícone oficial (D-PROD-187)", () => {
   const LOTE = {
-    id: "lote-1", nome: "LOTE 1", quantidade_cabecas: 10, area_entrada_id: "a1", setor_id: "s1",
-    motivo_entrada: "COMPRA", categoria_manejo_id: "cm-bez", data_entrada: "2026-10-01",
+    id: "lote-1", nome: "LOTE 1", quantidade_cabecas: 10, area_destino_id: "a1", setor_id: "s1",
+    tipo: "COMPRA", categoria_manejo_id: "cm-bez", data_entrada: "2026-10-01",
   };
   const renderLote = async (props) => {
     const { default: FormularioLote } = await import("@/components/lotes/FormularioLote.jsx");

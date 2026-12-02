@@ -10,7 +10,7 @@
  *                          categoria, D-PROD-389): só
  *                          `rebanhoLedgerOrigemNascimento.js` pode chamar
  *                          `tx.entradaAnimais.create(` — e só criando a origem com
- *                          `motivo_entrada: 'NASCIMENTO'` e `nascimento_evento_id`;
+ *                          `tipo: 'NASCIMENTO'` e `nascimento_evento_id`;
  *                          nenhuma outra escrita em `Lote`, nem nele;
  *  P107-LEDGER-PROJECAO    a projeção de posição é escrita fora do motor
  *                          (`posicaoRebanho.update*` de `quantidade_cabecas`,
@@ -97,8 +97,8 @@ for (const rel of ledger) {
     if (/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"(Lote|CADANIMAIS)"/i.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote por SQL`);
     const criacoes = [...src.matchAll(/\.(lote|entradaAnimais)\.create\s*\(/g)].length;
     if (criacoes > 1) falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote em mais de um ponto (só a origem NASCIMENTO)`);
-    if (criacoes && (!/motivo_entrada:\s*'NASCIMENTO'/.test(src) || !/\bnascimento_evento_id\b/.test(src))) {
-      falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote sem motivo_entrada: 'NASCIMENTO' e nascimento_evento_id`);
+    if (criacoes && (!/tipo:\s*'NASCIMENTO'/.test(src) || !/\bnascimento_evento_id\b/.test(src))) {
+      falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote sem tipo: 'NASCIMENTO' e nascimento_evento_id`);
     }
   } else if (/\.(lote|entradaAnimais)\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote`);
   if (/posicaoRebanho\.(update|updateMany)\s*\([^)]*quantidade_cabecas/s.test(src)) falha('P107-LEDGER-PROJECAO', `${rel} escreve quantidade_cabecas fora da reprojeção`);
