@@ -126,6 +126,6 @@ Observação: na primeira rodada, a parte 5 teve 1 falha em `estoqueP0Reconcilia
 
 ## Pendências
 
-- Aplicar a migration em produção pelo runbook, com o GO escrito do proprietário, logo antes do merge.
+- ~~Aplicar a migration em produção pelo runbook, com o GO escrito do proprietário, logo antes do merge.~~ Feito em 2026-12-02; números de antes e depois no "Registro" do runbook: **4.329 = 4.329** cabeças, 84 entradas com 84 números.
 - Fim da janela de compatibilidade (seção acima), junto com a missão do modo sem internet.
 - A janela de risco da release é maior que a da 3C: entre a aplicação e o servidor novo no ar, também a leitura dos grupos do mapa falha (ela junta a origem de cada grupo pelos nomes antigos). Ver o runbook §2.

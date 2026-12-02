@@ -146,10 +146,10 @@ O banco e o código novos usam só os nomes novos. A API da entrada de animais (
 
 | Passo | Quando | Quem | Resultado |
 |---|---|---|---|
-| GO da migration e da lista "O que muda no banco" | — | proprietário | pendente |
-| Backup | — | — | pendente |
-| Antes (§3) | — | — | pendente |
-| Aplicação (§4) | — | — | pendente |
-| Merge da PR | — | — | pendente |
-| Depois (§5) | — | — | pendente |
-| Servidor novo no ar | — | — | pendente |
+| GO da migration e da lista "O que muda no banco" | 2026-12-02 | proprietário | "Continue" escrito no chat logo após o pedido do GO com a lista do §1, e a aprovação na confirmação do banco |
+| Backup | 2026-12-02 | — | sem cópia manual: só renomes, nenhum valor muda; valem o backup diário automático do banco e a planilha Excel de 2026-12-01 |
+| Antes (§3) | 2026-12-02 ~17:00 UTC | agente | 90 concluídas, 0 abertas, última `20261204100000_rebanho_cadanimais_cabecalho_contract` com checksum `7953afce…0c2e`; as 4 colunas de nome antigo presentes; 84 entradas com 84 números diferentes; **4.329 cabeças**; 170 partidas |
+| Aplicação (§4) | 2026-12-02 ~17:01 UTC | agente | caminho B, uma transação só (guarda do histórico + `migration.sql` integral + registro em `_prisma_migrations`); sem erro |
+| Merge da PR | 2026-12-02 ~17:01 UTC | agente, com o GO do proprietário | PR #506, squash `b6c47567`; publicação `dpl_ECKF9evv5jCbbUY8Awquhq9KfuRn` pronta |
+| Depois (§5) | 2026-12-02 ~17:01 UTC | agente | 91 concluídas, checksum `87fae5a7…2185` igual ao pinado; 4 colunas de nome novo e 0 de nome antigo; índice `CADANIMAIS_cliente_id_numero_entrada_key` e FK `CADANIMAIS_cliente_id_area_destino_id_fkey` presentes; 84 entradas com 84 números diferentes; **4.329 cabeças**; 170 partidas |
+| Servidor novo no ar | 2026-12-02 17:09 UTC | agente | sem nenhum erro de servidor desde a publicação |
