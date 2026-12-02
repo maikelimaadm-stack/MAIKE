@@ -6,7 +6,7 @@
  * não a tinha e gravou `area_destino_nome: ""` com `area_destino_id` correto.
  * O POST genérico passou a resolver o nome pelo id.
  *
- * Sobras 3C/5 (D-PROD-415): o POST genérico não grava mais fato material em
+ * Sobras 3C/5 (D-PROD-416): o POST genérico não grava mais fato material em
  * fazenda nenhuma (com a ativação: só por comando; sem: inativo). O documento
  * com área não entra mais por ele, e a resolução do nome saiu junto — os
  * comandos do rebanho leem o nome da área no banco. Este arquivo prova que o
@@ -43,7 +43,7 @@ const cenario = async (nomesAreas = ['TESTE', 'TET']) => {
   const prisma = getPrismaClient();
   const { cliente, credenciais } = await criarTenant();
   const { corpo } = await autenticarNoApp(app, credenciais);
-  // Sobras 3C/5 (D-PROD-415): fazenda com a ativação, como toda fazenda real.
+  // Sobras 3C/5 (D-PROD-416): fazenda com a ativação, como toda fazenda real.
   const empresa = await criarEmpresaNoLedger(prisma, { data: { cliente_id: cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await prisma.setor.create({ data: { cliente_id: cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const areas = [];

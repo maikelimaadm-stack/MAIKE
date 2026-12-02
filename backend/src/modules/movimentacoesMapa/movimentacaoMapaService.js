@@ -135,7 +135,7 @@ export const criar = async (contexto, entrada) => {
   rejeitarJuncaoGenerica(entrada);
   const prisma = getPrismaClient();
   const criado = await prisma.$transaction(async (tx) => {
-    // Sobras 3C/5 (D-PROD-415): só a renomeação informativa passa; o nome de área resolvido pelo id saiu junto com o
+    // Sobras 3C/5 (D-PROD-416): só a renomeação informativa passa; o nome de área resolvido pelo id saiu junto com o
     // fato material (o documento informativo não leva área).
     const dados = montarDocumento(auth.clienteId, entrada);
     // PR174-R2: fato material → 409 (com ledger: só comando certificado; sem ledger: inativo), antes de gravar/auditar.

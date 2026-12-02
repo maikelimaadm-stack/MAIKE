@@ -246,7 +246,7 @@ describe('R3 P3 — renomeação informativa tem formato fechado', () => {
     const real = await req('POST', '/movimentacoes-mapa', c.tok, ren);
     assert.equal(real.statusCode, 201, real.body);
     assert.equal(await prisma().partidaRebanho.count({ where: { cliente_id: c.cliente.id, NOT: { evento: { tipo: 'ENTRADA' } } } }), 0);
-    // Sobras 3C/5 (D-PROD-415): o caminho em lote pelo service (`criarEmLote`, sem rota nem chamador) saiu.
+    // Sobras 3C/5 (D-PROD-416): o caminho em lote pelo service (`criarEmLote`, sem rota nem chamador) saiu.
     await verificar(c);
   });
 

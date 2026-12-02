@@ -21,7 +21,7 @@ import { variaveisObrigatoriasAusentes } from '../../config/env.js';
  * PR174-R6: `release` (SHA do commit publicado, variável de sistema da Vercel;
  * público, não é segredo) mostra qual versão do servidor está publicada. A lista
  * `capacidades` (que só levava `rebanho-ledger-cutover-r6`, lida pelo script do
- * cutover que já saiu) foi retirada nas sobras 3C/5 (D-PROD-415): nada a lia.
+ * cutover que já saiu) foi retirada nas sobras 3C/5 (D-PROD-416): nada a lia.
  * @returns {Promise<{status: 'ok'|'degraded', processo: 'up', banco: 'up'|'down',
  *                    configuracaoIncompleta: string[], release: string|null, implantacao: {ambiente: string|null, repositorio: string|null, dominio_producao: string|null}}>}
  */

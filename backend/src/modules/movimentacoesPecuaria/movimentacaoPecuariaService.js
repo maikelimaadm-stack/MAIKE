@@ -30,7 +30,7 @@ export const criar = async (contexto, entrada) => {
   const prisma = getPrismaClient();
   const criado = await prisma.$transaction(async (tx) => {
     const dados = montarDocumento(auth.clienteId, entrada);
-    // PR174-R2 + sobras 3C/5 (D-PROD-415): todo documento de MovimentacaoPecuaria é fato material (a renomeação
+    // PR174-R2 + sobras 3C/5 (D-PROD-416): todo documento de MovimentacaoPecuaria é fato material (a renomeação
     // informativa é só de MovimentacaoMapa) → 409 antes de gravar/auditar: com ledger, só comando certificado; sem
     // ledger, inativo. A rota fica para responder o motivo; nada mais entra por ela.
     await exigirFatoGenericoForaDoLedger(tx, auth.clienteId, [dados], 'MovimentacaoPecuaria');

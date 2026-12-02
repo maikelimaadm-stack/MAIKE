@@ -11913,4 +11913,15 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fica para depois:** os renames de coluna do plano (`numero_lote`→`numero_entrada`, `motivo_entrada`→`tipo`, `area_entrada_*`→`area_destino_*`). O rateio antigo do consumo do cocho para linhas antigas só com `lote_id` não pondera sem as cabeças da entrada: cai nas cabeças gravadas na linha (nunca grava consumo zero).
 - **Gate:** `gate:rebanho-ssot` ganha a regra `P413-SEM-FAZENDA-SEM-LEDGER` (as colunas não voltam ao model, a rota de ativação, o cutover e o reset não voltam, a criação da empresa ativa o ledger e a entrada recusa sem a ativação).
 
-<!-- Próxima decisão: D-PROD-414 -->
+## D-PROD-416 — Rebanho: sobras das etapas 3C e 5 (só código, sem migration)
+
+**Data:** 2026-12-02 · **Origem:** pedido do proprietário "Rebanho — sobras das etapas 3C e 5 (só código, sem migration)", das pendências de [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) e [`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md) · **Migration:** nenhuma · **APK:** não precisa (só servidor) · **Relatório:** [`REBANHO-SOBRAS-REPORT.md`](./REBANHO-SOBRAS-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-416 (a D-PROD-414 está reservada pela PR #505 e a D-PROD-415 pela PR #506, renomes da entrada). O marcador passa a D-PROD-417. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** o POST genérico `/movimentacoes-mapa` e `/movimentacoes-pecuaria` não grava fato material em fazenda nenhuma. Com a ativação do ledger, continua 409 `REBANHO_LEDGER_SOMENTE_POR_COMANDO`; **sem a ativação, passa a 409 `REBANHO_LEDGER_INATIVO`** (antes gravava). Desde a etapa 3C (D-PROD-413) toda fazenda tem a ativação, então em produção nada muda. Só a renomeação informativa (whitelist fechada, D-PROD-107) passa.
+- **Saiu do código (morto):** o caminho que gravava o fato sem ledger (`rebanhoLedgerGuardaGenerica.js`); a resolução do nome da área pelo id no POST genérico (`comNomesDeAreaResolvidos`, `buscarNomesDeAreas`), que só servia ao documento com área — os comandos do rebanho leem o nome no banco; o `criarEmLote` dos dois services (sem rota HTTP nem chamador); a lista `capacidades` do `/health` (só levava `rebanho-ledger-cutover-r6`, que o script do cutover lia; o script saiu na 3C e nada mais a lê — nem o app, nem scripts, nem a CI).
+- **GARANTIA:** nada grava rebanho diferente; os totais são os mesmos (nenhum comando, posição, partida ou leitura mudou).
+- **Fica:** a rota `POST /movimentacoes-pecuaria` (responde 409 com o motivo; tirar a rota muda o contrato HTTP e as permissões); o `createMovimentacao`/`criarMovimentacao` do app (`src/apis/lotes/lotesApi.js`, `src/services/loteManejoService.js`, sem uso; arquivos da missão paralela dos renomes); o comentário de `backend/src/modules/referencias/propagationRules.js` que cita `CAMPOS_DE_AREA` (o arquivo é da missão do CONTRACT da tarefa); a fila offline.
+
+<!-- Próxima decisão: D-PROD-417 -->

@@ -66,7 +66,7 @@ describe('health', () => {
     assert.equal(corpo.processo, 'up');
     assert.equal(corpo.banco, 'up');
     assert.deepEqual(corpo.configuracaoIncompleta, []);
-    // PR174-R6: o SHA publicado (nunca segredo). A lista `capacidades` saiu nas sobras 3C/5 (D-PROD-415): nada a lia.
+    // PR174-R6: o SHA publicado (nunca segredo). A lista `capacidades` saiu nas sobras 3C/5 (D-PROD-416): nada a lia.
     assert.equal(Object.prototype.hasOwnProperty.call(corpo, 'capacidades'), false);
     assert.ok(corpo.release === null || /^[0-9a-f]{40}$/.test(corpo.release));
   });

@@ -14,7 +14,7 @@
  * Todo o resto é recusado antes de inserir, auditar ou reservar chave:
  *  - fazenda com a ativação do ledger → 409 REBANHO_LEDGER_SOMENTE_POR_COMANDO;
  *  - fazenda sem a ativação → 409 REBANHO_LEDGER_INATIVO (sobras 3C/5,
- *    D-PROD-415: desde a etapa 3C toda fazenda tem a ativação; o caminho que
+ *    D-PROD-416: desde a etapa 3C toda fazenda tem a ativação; o caminho que
  *    gravava o fato material sem ledger saiu).
  *
  * A empresa vem do documento E de cada lote/posição citado (cadastro ou

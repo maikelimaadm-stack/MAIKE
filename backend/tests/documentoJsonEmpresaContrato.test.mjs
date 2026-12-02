@@ -56,7 +56,7 @@ const cenario = async () => {
   const prisma = getPrismaClient();
   const { cliente, credenciais } = await criarTenant({ papelTenant: 'administrador' }); // R2: documento sem tipo é só do administrador real
   const { corpo } = await autenticarNoApp(app, credenciais);
-  // Sobras 3C/5 (D-PROD-415): fazenda com a ativação, como toda fazenda real. O POST genérico do rebanho recusa o
+  // Sobras 3C/5 (D-PROD-416): fazenda com a ativação, como toda fazenda real. O POST genérico do rebanho recusa o
   // fato material; nas duas rotas do rebanho o documento vem do banco (formato real) e o contrato da LEITURA é o mesmo.
   const empresa = await criarEmpresaNoLedger(prisma, { data: { cliente_id: cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   return { token: corpo.token, cliente, empresa };
@@ -175,7 +175,7 @@ describe('MovimentacaoMapa — registros reais sem empresa_id em dados', () => {
   test('outro tenant não lê os documentos', async () => {
     const a = await cenario();
     const b = await cenario();
-    // Sobras 3C/5 (D-PROD-415): o documento do tenant A vem do banco (o POST genérico recusa o fato material).
+    // Sobras 3C/5 (D-PROD-416): o documento do tenant A vem do banco (o POST genérico recusa o fato material).
     await getPrismaClient().movimentacaoMapa.create({ data: { cliente_id: a.cliente.id, empresa_id: a.empresa.id, dados: { tipo: 'Pesagem' } } });
     assert.equal((await app.inject({ method: 'GET', url: '/movimentacoes-mapa', headers: auth(a.token) })).json().length, 1, 'o dono lê');
     const r = await app.inject({ method: 'GET', url: '/movimentacoes-mapa', headers: auth(b.token) });

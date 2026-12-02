@@ -1,7 +1,7 @@
 /**
  * PR174-R2 (D-PROD-107) — fechamento de três lacunas de integridade do ledger:
  *  A) reset de teste × respostas idempotentes órfãs e documentos vinculados;
- *  B) POST genérico (unitário/alias) não registra fato material — com ou sem a ativação (sobras 3C/5, D-PROD-415);
+ *  B) POST genérico (unitário/alias) não registra fato material — com ou sem a ativação (sobras 3C/5, D-PROD-416);
  *  C) causalidade de PESO: cancelamento/retroativo que mudaria peso derivado posterior.
  * Tudo em PostgreSQL real + HTTP autenticado; cada recusa confere ZERO mudança.
  */
@@ -133,7 +133,7 @@ describe('R2 B — POST genérico não registra fato material numa empresa ativa
     await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: c.empresa.id, tipo: 'Junção de Lotes', lote_id: l.id }), 409, 'JUNCAO_SOMENTE_POR_COMANDO');
     // Alias: MovimentacaoPecuaria.
     await exigirNadaGravado(c, () => req('POST', '/movimentacoes-pecuaria', c.tok, { empresa_id: c.empresa.id, tipo: 'Morte', lote_id: l.id, quantidade: 3 }), 409, 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
-    // Sobras 3C/5 (D-PROD-415): o "lote via service" (`criarEmLote`, sem rota HTTP nem chamador) saiu dos dois services.
+    // Sobras 3C/5 (D-PROD-416): o "lote via service" (`criarEmLote`, sem rota HTTP nem chamador) saiu dos dois services.
     assert.equal('criarEmLote' in servicoMovMapa, false);
     assert.equal('criarEmLote' in servicoMovPec, false);
     assert.equal((await req('POST', '/movimentacoes-mapa/bulk', c.tok, [{ tipo: 'Morte' }])).statusCode, 404, 'não existe rota HTTP de lote');
@@ -147,7 +147,7 @@ describe('R2 B — POST genérico não registra fato material numa empresa ativa
   // Etapa 3C (D-PROD-413): B2 (empresa legada com POST genérico) e B3 (ativação × POST genérico) saíram — toda
   // fazenda nasce no ledger.
 
-  test('B2 (sobras 3C/5, D-PROD-415): fazenda SEM a ativação (só existe em teste) → fato material 409 REBANHO_LEDGER_INATIVO, nada gravado; o caminho sem ledger saiu', async () => {
+  test('B2 (sobras 3C/5, D-PROD-416): fazenda SEM a ativação (só existe em teste) → fato material 409 REBANHO_LEDGER_INATIVO, nada gravado; o caminho sem ledger saiu', async () => {
     const c = await cenario();
     const p = prisma();
     const semLedger = await p.empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 3, fuso_horario: 'America/Sao_Paulo', apelido: 'SEM', nome: 'Sem ativação' } });
