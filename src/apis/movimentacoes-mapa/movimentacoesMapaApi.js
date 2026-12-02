@@ -3,7 +3,6 @@ import {
   movimentacaoMapaPort,
   listarHistoricoMovimentacoesMapaPagina,
   cancelarMovimentacaoMapaNativa,
-  elegibilidadeCancelamentoMovimentacaoMapaNativa,
   excluirMovimentacaoMapaNativa,
   elegibilidadeExclusaoMovimentacaoMapaNativa,
   removerMovimentacaoDosCachesOffline as removerDosCachesOfflineNativo,
@@ -19,13 +18,10 @@ import {
 } from './movimentacaoMapaNativePort.js';
 
 export const listMovimentacoesMapaNativas = (...args) => movimentacaoMapaPort.list(...args);
-export const filterMovimentacoesMapaNativas = (...args) => movimentacaoMapaPort.filter(...args);
-export const createMovimentacaoMapaNativa = (...args) => movimentacaoMapaPort.create(...args);
 export const updateMovimentacaoMapaNativa = (...args) => movimentacaoMapaPort.update(...args);
 export const deleteMovimentacaoMapaNativa = (...args) => movimentacaoMapaPort.delete(...args);
 export const listHistoricoMovimentacoesMapaNativo = (filtros) => listarHistoricoMovimentacoesMapaPagina(filtros);
 export const cancelarMovimentacaoMapa = (id, corpo) => cancelarMovimentacaoMapaNativa(id, corpo);
-export const elegibilidadeCancelamentoMovimentacaoMapa = (id) => elegibilidadeCancelamentoMovimentacaoMapaNativa(id);
 export const excluirMovimentacaoMapa = (id, corpo) => excluirMovimentacaoMapaNativa(id, corpo);
 export const elegibilidadeExclusaoMovimentacaoMapa = (id, opcoes) => elegibilidadeExclusaoMovimentacaoMapaNativa(id, opcoes);
 export const removerMovimentacaoDosCachesOffline = (id) => removerDosCachesOfflineNativo(id);

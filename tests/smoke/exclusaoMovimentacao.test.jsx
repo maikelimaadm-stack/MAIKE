@@ -23,7 +23,6 @@ const servico = vi.hoisted(() => ({
   eventoMudancaFilaOffline: () => "offline-entity-queue-updated",
   listarTodasMovimentacoes: vi.fn(),
   atualizarLote: vi.fn(),
-  criarMovimentacao: vi.fn(),
 }));
 const sessao = vi.hoisted(() => ({ usuario: { id: "u-1", cliente_id: "c-1", administrador_fazenda: true } }));
 
