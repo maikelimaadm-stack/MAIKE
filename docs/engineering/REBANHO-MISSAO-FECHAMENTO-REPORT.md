@@ -53,7 +53,7 @@ Observação: a primeira linha dos runbooks da 3B-2, 3C e 3D e os blocos dessas 
 ## Pendências
 
 - **Modo sem internet do rebanho (próxima missão, nada começado):** tipos `rebanho.*` na fila única; fila `cocho.lancamento` na `versao: 2`; fim da janela de compatibilidade dos nomes da entrada (saem `backend/src/modules/lotes/nomesDaEntrada.js`, `src/domain/rebanho/nomesDaEntrada.js` e a regra `P415-NOMES-DA-ENTRADA` do `gate:rebanho-ssot`); subir `nativoMinimo` em `app-version.json` (hoje 5) acima da primeira versão do app que usa os nomes novos. Plano na seção 5 do plano da missão.
-- **Decisão do proprietário em aberto — `origens[]` ao editar:** quando um registro antigo de sanidade, manejo técnico ou cocho é editado, o servidor refaz o retrato `origens[]` (o saldo por entrada do grupo na data do registro), com o rebanho como está no dia da edição (`backend/src/shared/lotes/loteVivo.js`). Pergunta ao proprietário: **congelar** o retrato da primeira gravação, ou **continuar recalculando** a cada edição. Até a resposta, fica como está (recalcula).
+- ~~Decisão do proprietário em aberto — `origens[]` ao editar.~~ Decidido em 2026-12-02: **continua recalculando** ao editar (D-PROD-423).
 - **Variável de ambiente antiga `REBANHO_MODELO_NOVO_ATIVACAO`:** o código não a lê desde a 3B-1 (D-PROD-410). O proprietário pode apagá-la no painel da hospedagem do servidor. Nada quebra se ficar.
 - **Documentos que citam grupos antigos** (posições que saíram na 3B-2): continuam no banco e nas listas, mas não aparecem no histórico dos grupos de hoje (pendência da etapa 5; é dado, não código).
 
