@@ -53,7 +53,7 @@ const SISTEMAS = ["Cria", "Recria", "Engorda", "Ciclo Completo"];
  */
 const GRUPOS_DO_FORMULARIO = Object.freeze({
   // Etapa 2 (pasto × categoria): ninguém digita nome de lote — o rótulo da entrada é automático (só leitura).
-  // Etapa 3C (D-PROD-412): sem a chave "Ativo" — a entrada não tem situação (o saldo é dos grupos no mapa).
+  // Etapa 3C (D-PROD-413): sem a chave "Ativo" — a entrada não tem situação (o saldo é dos grupos no mapa).
   principal: [["rotulo", "numero_lote", "data_entrada"]],
   geral: [
     ["setor_id", "area_entrada_id"],
@@ -234,7 +234,7 @@ export default function FormularioLote({
   // sexo e peso atuais mudam pelos manejos do mapa e não aparecem aqui.
   const buildFormData = (data) => data ? {
     ...data,
-    // Etapa 3C (D-PROD-412): o cabeçalho não traz mais o saldo (cabeças, sexo, categoria e peso atuais): os campos de
+    // Etapa 3C (D-PROD-413): o cabeçalho não traz mais o saldo (cabeças, sexo, categoria e peso atuais): os campos de
     // uma categoria do formulário mostram a ENTRADA (a primeira linha e o total das linhas).
     quantidade_cabecas: data.quantidade_entrada ?? data.quantidade_cabecas ?? "",
     sexo: (Array.isArray(data.linhas) && data.linhas[0]?.sexo) || data.sexo || "",

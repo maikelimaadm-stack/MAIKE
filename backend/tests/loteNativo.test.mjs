@@ -29,7 +29,7 @@ const tenantAutenticado = async (opcoes) => {
   const { cliente, credenciais } = await criarTenant(opcoes);
   // D-PROD-411: a linha da entrada tem FK para a fazenda — a 'emp-1' dos testes precisa existir.
   await garantirEmpresaDeTeste(getPrismaClient(), cliente.id, 'emp-1');
-  // Etapa 3C (D-PROD-412): toda entrada entra no ledger (pasto e data obrigatórios).
+  // Etapa 3C (D-PROD-413): toda entrada entra no ledger (pasto e data obrigatórios).
   const pasto = await pastoDeTeste(getPrismaClient(), cliente.id, 'emp-1');
   const { corpo } = await autenticarNoApp(app, credenciais);
   return { token: corpo.token, pasto };
@@ -61,7 +61,7 @@ describe('P5.1 — Lote', () => {
     });
     assert.equal(criar.statusCode, 201, criar.body);
     const corpo = criar.json();
-    // Etapa 3C (D-PROD-412): sem nome nem saldo no cabeçalho — o rótulo é calculado e o que entrou vem das linhas.
+    // Etapa 3C (D-PROD-413): sem nome nem saldo no cabeçalho — o rótulo é calculado e o que entrou vem das linhas.
     assert.equal(corpo.nome, undefined);
     assert.equal(corpo.quantidade_cabecas, undefined);
     assert.match(corpo.rotulo, /^Compra · Nº \d+ · 01\/10\/2026$/);

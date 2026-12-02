@@ -26,7 +26,7 @@ export const CHAVES_POR_TELA = Object.freeze({
     peso_max: NUMERO,
     colorir_por: Object.freeze(['padrao', 'tipo_cultura', 'aproveitamento', 'ocupacao', 'categoria_gado', 'tipo_pastagem', 'ua_ha', 'situacao_pasto', 'forragem']),
   }),
-  // Etapa 3C (D-PROD-412): sem `status` — a entrada não tem situação.
+  // Etapa 3C (D-PROD-413): sem `status` — a entrada não tem situação.
   CadastroLotes: Object.freeze({
     categorias_manejo: NOMES,
     categorias: NOMES,

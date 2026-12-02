@@ -2,7 +2,7 @@
  * PR174-R6/R7 — allowlist EXPAND fechada (manifesto pinado + conferência
  * estrutural), modo CONTRACT fechado (D-PROD-162, D-PROD-183, D-PROD-187, D-PROD-194, D-PROD-195, D-PROD-197, D-PROD-200,
  * esta no formato CONVERSÃO, D-PROD-208, com o DROP no fim sem conversão, D-PROD-209, a troca do CHECK do tipo do funcionário, D-PROD-210, a base do consumo na Formulação, D-PROD-211, o abastecimento ligado à atividade, e D-PROD-217, o reforço da FK do apontamento do abastecimento), EXPAND das linhas de produto e de máquina (D-PROD-202), das Formulações (D-PROD-203), da Leitura de cocho (D-PROD-205), da faixa de tolerância (D-PROD-206) e da mão de obra e do serviço (D-PROD-207), conferência do histórico do alvo, barreiras do runner pré-merge e da identidade de
- * produção (o cutover saiu na etapa 3C, D-PROD-412). Sem banco.
+ * produção (o cutover saiu na etapa 3C, D-PROD-413). Sem banco.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -546,14 +546,14 @@ const CONTRACT_CAD = {
   conversoes: [],
 };
 /**
- * D-PROD-412: o CONTRACT da etapa 3C do rebanho (o saldo e o nome saem do cabeçalho da entrada), a 90ª, depois do
+ * D-PROD-413: o CONTRACT da etapa 3C do rebanho (o saldo e o nome saem do cabeçalho da entrada), a 90ª, depois do
  * CONTRACT da etapa 3B-2 (D-PROD-411). Formato de sempre, sem DROP TABLE e sem resto: a guarda e as 15 instruções
  * pinadas (a ativação das fazendas vazias, a FK, os 3 índices e as 10 colunas).
  */
 const NOME_CAB = '20261204100000_rebanho_cadanimais_cabecalho_contract';
 const COLUNAS_CAB = ['nome', 'quantidade_cabecas', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo', 'peso_medio_kg', 'area_atual_id', 'area_atual_nome', 'status'];
 const CONTRACT_CAB = {
-  migration: NOME_CAB, decisao: 'D-PROD-412', tabelas_removidas: [], constraints_alargadas: [],
+  migration: NOME_CAB, decisao: 'D-PROD-413', tabelas_removidas: [], constraints_alargadas: [],
   colunas_removidas: COLUNAS_CAB.map((c) => `CADANIMAIS.${c}`),
   constraints_removidas: ['CADANIMAIS.CADANIMAIS_cliente_id_area_atual_id_fkey'],
   indices_removidos: ['CADANIMAIS_cliente_id_area_atual_id_idx', 'CADANIMAIS_cliente_id_status_idx', 'CADANIMAIS_cliente_id_nome_idx'],
@@ -642,7 +642,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
   // D-PROD-383: a vigésima, por último, com os 16 DROP TABLE das atividades no fim (as tabelas criadas no próprio lote
   // continuam em tabelas_novas, como a Funcionario da D-PROD-208).
   // D-PROD-411: a vigésima primeira, o CONTRACT da etapa 3B-2 do rebanho (CADANIMAIS e limpeza do banco).
-  // D-PROD-412: a vigésima segunda, por último, o CONTRACT da etapa 3C do rebanho (o saldo e o nome do cabeçalho saem).
+  // D-PROD-413: a vigésima segunda, por último, o CONTRACT da etapa 3C do rebanho (o saldo e o nome do cabeçalho saem).
   assert.deepEqual(c.contract, [CONTRACT_C, CONTRACT_T, CONTRACT_D, CONTRACT_K, CONTRACT_G, CONTRACT_P, CONTRACT_V, CONTRACT_PP, CONTRACT_TT, CONTRACT_BC, CONTRACT_AB, CONTRACT_AC, CONTRACT_FA, CONTRACT_ARA, CONTRACT_EEM, CONTRACT_DT, CONTRACT_LOTE, CONTRACT_UNID, CONTRACT_EUC, CONTRACT_RA, CONTRACT_CAD, CONTRACT_CAB]);
   // Todas as pastas de migration desde o manifesto da PR #174 estão nele; as 27 anteriores ficam fora por construção.
   const pastas = readdirSync('backend/prisma/migrations', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
@@ -664,9 +664,9 @@ test('B1f (D-PROD-162): a migration CONTRACT classificada SOZINHA, como na relea
   assert.equal(MIGRATIONS_APROVADAS[NOME_C], sha256(SQL_C));
 });
 
-test('B8-0 (D-PROD-162/D-PROD-183/D-PROD-187/D-PROD-194/D-PROD-195/D-PROD-197/D-PROD-200/D-PROD-208/D-PROD-209/D-PROD-210/D-PROD-211/D-PROD-216/D-PROD-217/D-PROD-249/D-PROD-259/D-PROD-265/D-PROD-282/D-PROD-288/D-PROD-371/D-PROD-383/D-PROD-411/D-PROD-412): MIGRATIONS_CONTRACT_APROVADAS é fechado e tem EXATAMENTE as vinte e duas entradas (D-PROD-412 a última), na ordem; só a D-PROD-200, a D-PROD-249 e a D-PROD-288 têm `conversao` e só a D-PROD-208 e a D-PROD-383 têm `drop_no_fim`; o conteúdo pinado da D-PROD-162 é o ensaiado', () => {
+test('B8-0 (D-PROD-162/D-PROD-183/D-PROD-187/D-PROD-194/D-PROD-195/D-PROD-197/D-PROD-200/D-PROD-208/D-PROD-209/D-PROD-210/D-PROD-211/D-PROD-216/D-PROD-217/D-PROD-249/D-PROD-259/D-PROD-265/D-PROD-282/D-PROD-288/D-PROD-371/D-PROD-383/D-PROD-411/D-PROD-413): MIGRATIONS_CONTRACT_APROVADAS é fechado e tem EXATAMENTE as vinte e duas entradas (D-PROD-413 a última), na ordem; só a D-PROD-200, a D-PROD-249 e a D-PROD-288 têm `conversao` e só a D-PROD-208 e a D-PROD-383 têm `drop_no_fim`; o conteúdo pinado da D-PROD-162 é o ensaiado', () => {
   assert.deepEqual(Object.keys(MIGRATIONS_CONTRACT_APROVADAS), [NOME_C, NOME_T, NOME_D, NOME_K, NOME_G, NOME_P, NOME_V, NOME_PP, NOME_TT, NOME_BC, NOME_AB, NOME_AC, NOME_FA, NOME_ARA, NOME_EEM, NOME_DT, NOME_LOTE, NOME_UNID, NOME_EUC, NOME_RA, NOME_CAD, NOME_CAB]);
-  assert.deepEqual(Object.values(MIGRATIONS_CONTRACT_APROVADAS).map((k) => k.decisao), ['D-PROD-162', 'D-PROD-183', 'D-PROD-187', 'D-PROD-194', 'D-PROD-195', 'D-PROD-197', 'D-PROD-200', 'D-PROD-208', 'D-PROD-209', 'D-PROD-210', 'D-PROD-211', 'D-PROD-216', 'D-PROD-217', 'D-PROD-249', 'D-PROD-259', 'D-PROD-265', 'D-PROD-282', 'D-PROD-288', 'D-PROD-371', 'D-PROD-383', 'D-PROD-411', 'D-PROD-412']);
+  assert.deepEqual(Object.values(MIGRATIONS_CONTRACT_APROVADAS).map((k) => k.decisao), ['D-PROD-162', 'D-PROD-183', 'D-PROD-187', 'D-PROD-194', 'D-PROD-195', 'D-PROD-197', 'D-PROD-200', 'D-PROD-208', 'D-PROD-209', 'D-PROD-210', 'D-PROD-211', 'D-PROD-216', 'D-PROD-217', 'D-PROD-249', 'D-PROD-259', 'D-PROD-265', 'D-PROD-282', 'D-PROD-288', 'D-PROD-371', 'D-PROD-383', 'D-PROD-411', 'D-PROD-413']);
   // O formato CONVERSÃO é escolha da entrada: as seis anteriores, a D-PROD-208, a D-PROD-209, a D-PROD-210, a D-PROD-211,
   // a D-PROD-216 e a D-PROD-217 não têm o campo.
   // D-PROD-249: a segunda no formato CONVERSÃO (sem DROP: a cauda é o backfill e a FK para a tabela nova).
@@ -6694,7 +6694,7 @@ test('B54b (D-PROD-411): fora do contrato → recusa — instrução pinada alte
 
 test('B54c (D-PROD-411/D-PROD-400): ordem de produção — alvo com as 88 da main concluídas (por último o modelo pasto × categoria, D-PROD-400, checksum 2b5e34d8…65b0): o histórico confere, a única pendente é o CONTRACT da etapa 3B-2 e a barreira o exige (só com a decisão exata, release isolada); checksum diferente ou registro parcial é divergência; depois dela, 89 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
-  // D-PROD-412: o CONTRACT da etapa 3C (NOME_CAB) é de release posterior.
+  // D-PROD-413: o CONTRACT da etapa 3C (NOME_CAB) é de release posterior.
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_CAB)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 89);
@@ -6723,7 +6723,7 @@ test('B54c (D-PROD-411/D-PROD-400): ordem de produção — alvo com as 88 da ma
   assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: depois }), []);
 });
 
-test('B55a (D-PROD-412): o CONTRACT da etapa 3C classificado SOZINHO, como na release: ok, modo CONTRACT, nenhuma tabela nova nem coluna no caminho EXPAND (sem resto), o descritor com as 10 colunas, a FK e os 3 índices removidos; checksum, guarda e as 15 instruções pinados', () => {
+test('B55a (D-PROD-413): o CONTRACT da etapa 3C classificado SOZINHO, como na release: ok, modo CONTRACT, nenhuma tabela nova nem coluna no caminho EXPAND (sem resto), o descritor com as 10 colunas, a FK e os 3 índices removidos; checksum, guarda e as 15 instruções pinados', () => {
   const m = ler(NOME_CAB);
   const c = classificarMigrations([m]);
   assert.deepEqual(c.violacoes, []);
@@ -6750,7 +6750,7 @@ test('B55a (D-PROD-412): o CONTRACT da etapa 3C classificado SOZINHO, como na re
   assert.equal(NOMES.at(-2), NOME_CAD, 'depois do CONTRACT da etapa 3B-2 (D-PROD-411)');
 });
 
-test('B55b (D-PROD-412): fora do contrato → recusa — instrução pinada alterada, trocada de ordem ou com CASCADE; ativação de toda fazenda; guarda alterada; instrução a mais depois (o resto é EXPAND e recusa DML e DROP COLUMN); o mesmo SQL com outro nome', () => {
+test('B55b (D-PROD-413): fora do contrato → recusa — instrução pinada alterada, trocada de ordem ou com CASCADE; ativação de toda fazenda; guarda alterada; instrução a mais depois (o resto é EXPAND e recusa DML e DROP COLUMN); o mesmo SQL com outro nome', () => {
   const { sql } = ler(NOME_CAB);
   const comManifesto = (s) => classificarMigrations([{ nome: NOME_CAB, sql: s }], { manifesto: { [NOME_CAB]: sha256(s) } });
   const casos = {
@@ -6773,12 +6773,12 @@ test('B55b (D-PROD-412): fora do contrato → recusa — instrução pinada alte
   assert.deepEqual(codigos(classificarMigrations([{ nome: NOME_CAB, sql: `${sql} ` }])), ['MIGRATION_CHECKSUM_DIVERGENTE']);
 });
 
-test('B55c (D-PROD-412/D-PROD-411): ordem de produção — alvo com as 89 da main concluídas (por último o CONTRACT da etapa 3B-2, checksum 8d7b442e…d485): o histórico confere, a única pendente é o CONTRACT da etapa 3C e a barreira o exige (só com a decisão exata, release isolada); checksum diferente ou registro parcial é divergência; depois dela, 90 e nada pendente', () => {
+test('B55c (D-PROD-413/D-PROD-411): ordem de produção — alvo com as 89 da main concluídas (por último o CONTRACT da etapa 3B-2, checksum 8d7b442e…d485): o histórico confere, a única pendente é o CONTRACT da etapa 3C e a barreira o exige (só com a decisão exata, release isolada); checksum diferente ou registro parcial é divergência; depois dela, 90 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 90);
-  assert.ok(locais.every((l) => l.nome <= NOME_CAB), 'o CONTRACT da etapa 3C (D-PROD-412) é a migration de nome mais recente');
+  assert.ok(locais.every((l) => l.nome <= NOME_CAB), 'o CONTRACT da etapa 3C (D-PROD-413) é a migration de nome mais recente');
   const t0 = Date.parse('2026-01-01T00:00:00Z');
   const linhas = locais.filter((l) => l.nome !== NOME_CAB).sort((a, b) => a.nome.localeCompare(b.nome))
     .map((l, i) => ({ migration_name: l.nome, checksum: l.checksum, finished_at: new Date(t0 + i * 1000), rolled_back_at: null }));
@@ -6786,12 +6786,12 @@ test('B55c (D-PROD-412/D-PROD-411): ordem de produção — alvo com as 89 da ma
   assert.equal(linhas.at(-1).migration_name, NOME_CAD);
   assert.equal(linhas.at(-1).checksum, '8d7b442ed35e8bcd8a66ed249aff0aa5079c8380c3492bb087495f0faecbd485');
   assert.deepEqual(conferirHistoricoRemoto({ locais, linhas }), { ok: true, codigo: null, pendentes: [NOME_CAB], falhas: [] });
-  assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas }), [{ nome: NOME_CAB, decisao: 'D-PROD-412' }], 'CONTRACT: a barreira exige a D-PROD-412');
+  assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas }), [{ nome: NOME_CAB, decisao: 'D-PROD-413' }], 'CONTRACT: a barreira exige a D-PROD-413');
   const classificacao = classificarMigrations([ler(NOME_CAB)]);
-  assert.deepEqual(conferirReleaseContract({ nomesNovas: [NOME_CAB], classificacao, autorizacao: 'D-PROD-412' }), { ok: true, codigo: null });
+  assert.deepEqual(conferirReleaseContract({ nomesNovas: [NOME_CAB], classificacao, autorizacao: 'D-PROD-413' }), { ok: true, codigo: null });
   assert.equal(conferirReleaseContract({ nomesNovas: [NOME_CAB], classificacao, autorizacao: 'D-PROD-411' }).codigo, 'CONTRACT_NAO_AUTORIZADO');
   assert.equal(conferirReleaseContract({ nomesNovas: [NOME_CAB], classificacao, autorizacao: null }).codigo, 'CONTRACT_NAO_AUTORIZADO');
-  assert.equal(conferirReleaseContract({ nomesNovas: [NOME_CAD, NOME_CAB], classificacao, autorizacao: 'D-PROD-412' }).codigo, 'CONTRACT_NAO_ISOLADO');
+  assert.equal(conferirReleaseContract({ nomesNovas: [NOME_CAD, NOME_CAB], classificacao, autorizacao: 'D-PROD-413' }).codigo, 'CONTRACT_NAO_ISOLADO');
   const linhaC = (checksum, extra = {}) => ({ migration_name: NOME_CAB, checksum, finished_at: new Date(t0 + 99_000), rolled_back_at: null, ...extra });
   for (const errado of [MIGRATIONS_APROVADAS[NOME_CAD], 'manual', MIGRATIONS_CONTRACT_APROVADAS[NOME_CAB].guarda_sha256]) {
     assert.equal(conferirHistoricoRemoto({ locais, linhas: [...linhas, linhaC(errado)] }).codigo, 'PREMERGE_MIGRATIONS_NAO_COMPROVADAS', errado);

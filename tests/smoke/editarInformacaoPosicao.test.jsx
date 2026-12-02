@@ -252,7 +252,7 @@ describe("Editar Informação da posição (controle por posições)", () => {
     expect(screen.queryByRole("button", { name: "Editar Informação" })).toBeNull();
   });
 
-  it("etapa 3C (D-PROD-412): item que não é posição não tem o formulário antigo de renomear nem o comando de posição", async () => {
+  it("etapa 3C (D-PROD-413): item que não é posição não tem o formulário antigo de renomear nem o comando de posição", async () => {
     const legado = { id: "l1", nome: "L-1", categoria: "BOI", quantidade_cabecas: 10, area_atual_id: "a1", status: "Ativo" };
     await renderizar([legado]);
     await acao("Editar Informação");

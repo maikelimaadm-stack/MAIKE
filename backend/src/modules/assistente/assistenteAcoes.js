@@ -42,7 +42,7 @@ export const FILTROS_POR_TELA = Object.freeze({
     },
     additionalProperties: false,
   },
-  // Etapa 3C (D-PROD-412): sem `status` — a entrada não tem situação (o saldo é dos grupos no mapa).
+  // Etapa 3C (D-PROD-413): sem `status` — a entrada não tem situação (o saldo é dos grupos no mapa).
   CadastroLotes: {
     type: 'object',
     properties: {

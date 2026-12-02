@@ -95,6 +95,17 @@ export const executarBaixaRebanhoNativo = (corpo) =>
 export const listarPosicoesRebanhoNativo = (empresaId) =>
   nativeRequest(`/rebanho/posicoes?empresa_id=${encodeURIComponent(empresaId)}`, { autenticado: true }, ctx('listarPosicoesRebanho'));
 
+/**
+ * Etapa 5 (D-PROD-412): cabeças × dias de cada grupo do pasto no período [de, ate) — o fechamento do consumo do cocho.
+ * @param {{ empresaId: string, de: string, ate: string, posicaoIds: string[] }} p
+ */
+export const consultarCabecasNoPeriodoNativo = ({ empresaId, de, ate, posicaoIds }) =>
+  nativeRequest(
+    `/rebanho/periodo?empresa_id=${encodeURIComponent(empresaId)}&de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}&posicao_ids=${encodeURIComponent(posicaoIds.join(','))}`,
+    { autenticado: true },
+    ctx('consultarCabecasNoPeriodo')
+  );
+
 /** R2E-P1: transferência retroativa no ledger (uma confirmação = um POST). Só online. */
 /** D-PROD-139: Editar Informação da posição (nome e identificação). Só online; nunca vai para a fila. */
 export const editarInformacaoPosicaoNativo = (posicaoId, corpo) =>

@@ -264,7 +264,7 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   '20261202100000_rebanho_modelo_pasto_categoria': '2b5e34d81081c5664ca08635b6d5511ca3a605e5abc855c687496033efb265b0',
   // D-PROD-411 (etapa 3B-2): CONTRACT — CADANIMAIS e limpeza do banco (entrada em MIGRATIONS_CONTRACT_APROVADAS).
   '20261203100000_rebanho_cadanimais_contract': '8d7b442ed35e8bcd8a66ed249aff0aa5079c8380c3492bb087495f0faecbd485',
-  // D-PROD-412 (etapa 3C): CONTRACT — sai o saldo e o nome do cabeçalho da entrada (entrada em MIGRATIONS_CONTRACT_APROVADAS).
+  // D-PROD-413 (etapa 3C): CONTRACT — sai o saldo e o nome do cabeçalho da entrada (entrada em MIGRATIONS_CONTRACT_APROVADAS).
   '20261204100000_rebanho_cadanimais_cabecalho_contract': '08623606a023cafa3c190a792bbaaa8814e11994bdbf4266302ec06778f7a94f',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
@@ -356,7 +356,7 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * resto: os 6 CHECKs de unidade alargados) e D-PROD-383 (a segunda com `drop_no_fim` sem conversão, como a D-PROD-208:
  * depois das 7 instruções em AbastecimentoBem, os 16 DROP TABLE das atividades no fim; sem resto) e D-PROD-411 (formato de
  * sempre, sem resto: os 3 DROP TABLE do rastreio da migração do rebanho e as 37 instruções da etapa 3B-2 — backfill das
- * linhas, DELETE das posições antigas, RENAME Lote → CADANIMAIS, DROP COLUMN, NOT NULL, UNIQUE, FK e CHECK) e D-PROD-412
+ * linhas, DELETE das posições antigas, RENAME Lote → CADANIMAIS, DROP COLUMN, NOT NULL, UNIQUE, FK e CHECK) e D-PROD-413
  * (formato de sempre, sem DROP TABLE e sem resto: a ativação das fazendas vazias, a FK, os 3 índices e as 10 colunas
  * do saldo e do nome do cabeçalho da entrada). São vinte e duas.
  */
@@ -936,8 +936,8 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
     ]),
   }),
   // <<< D-PROD-411
-  // >>> D-PROD-412 (gerado do texto pinado da migration)
-  // D-PROD-412 (rebanho por pasto × categoria, etapa 3C): sai o caminho da fazenda sem ledger e, com ele, o saldo e o
+  // >>> D-PROD-413 (gerado do texto pinado da migration)
+  // D-PROD-413 (rebanho por pasto × categoria, etapa 3C): sai o caminho da fazenda sem ledger e, com ele, o saldo e o
   // nome do cabeçalho da entrada. Formato de sempre (como a D-PROD-183), sem DROP TABLE e sem resto: depois da guarda
   // (hash pinado; as tabelas, as 10 colunas, a FK e os 3 índices existem; nenhuma rotina cita "CADANIMAIS"; trava
   // "Empresa" em SHARE e "RebanhoLedgerAtivacao", "CADANIMAIS", "CADANIMAISLINHA" e "PosicaoRebanho" em ACCESS
@@ -947,7 +947,7 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   // da área atual, os índices da área atual, da situação e do nome, e o DROP das 10 colunas. A guarda só cita as 5
   // tabelas.
   '20261204100000_rebanho_cadanimais_cabecalho_contract': Object.freeze({
-    decisao: 'D-PROD-412',
+    decisao: 'D-PROD-413',
     guarda_sha256: 'e1aad64b7c41c7d0f6d396257f462bf9df02c8daeba810aafd5c943091961049',
     drop: Object.freeze([]),
     literais_guarda: Object.freeze(['CADANIMAIS', 'CADANIMAISLINHA', 'Empresa', 'RebanhoLedgerAtivacao', 'PosicaoRebanho']),
@@ -969,7 +969,7 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "CADANIMAIS" DROP COLUMN "status"',
     ]),
   }),
-  // <<< D-PROD-412
+  // <<< D-PROD-413
 });
 
 /**

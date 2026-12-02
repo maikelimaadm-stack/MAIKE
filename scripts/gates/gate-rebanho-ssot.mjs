@@ -47,7 +47,7 @@
  *                          ou ela deixa de recusar partida sem `origem_id`; ou se
  *                          a ativação do ledger deixa de nascer com
  *                          `modelo: MODELO_PASTO_CATEGORIA`.
- *  P412-SEM-FAZENDA-SEM-LEDGER etapa 3C (D-PROD-412): toda fazenda está no
+ *  P413-SEM-FAZENDA-SEM-LEDGER etapa 3C (D-PROD-413): toda fazenda está no
  *                          ledger. Falha se o model `EntradaAnimais` volta a ter
  *                          coluna de saldo do cabeçalho (`quantidade_cabecas`,
  *                          `categoria`, `categoria_manejo_id/nome`, `sexo`,
@@ -224,19 +224,19 @@ if (existsSync(join(ROOT, SERVICO_LEDGER))) {
   }
 }
 
-// D-PROD-412 — etapa 3C: não existe fazenda sem ledger nem saldo/nome no cabeçalho da entrada.
+// D-PROD-413 — etapa 3C: não existe fazenda sem ledger nem saldo/nome no cabeçalho da entrada.
 const SCHEMA_PRISMA = 'backend/prisma/schema.prisma';
 if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
   const schema = ler(SCHEMA_PRISMA);
   const corpo = schema.match(/\nmodel EntradaAnimais \{([\s\S]*?)\n\}/)?.[1] ?? '';
-  if (!corpo) falha('P412-SEM-FAZENDA-SEM-LEDGER', `${SCHEMA_PRISMA} sem o model EntradaAnimais`);
+  if (!corpo) falha('P413-SEM-FAZENDA-SEM-LEDGER', `${SCHEMA_PRISMA} sem o model EntradaAnimais`);
   const colunas = corpo.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
   for (const c of ['nome', 'quantidade_cabecas', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo', 'peso_medio_kg', 'area_atual_id', 'area_atual_nome', 'status']) {
-    if (colunas.includes(c)) falha('P412-SEM-FAZENDA-SEM-LEDGER', `EntradaAnimais voltou a ter a coluna ${c} (saldo ou nome no cabeçalho da entrada)`);
+    if (colunas.includes(c)) falha('P413-SEM-FAZENDA-SEM-LEDGER', `EntradaAnimais voltou a ter a coluna ${c} (saldo ou nome no cabeçalho da entrada)`);
   }
 }
 for (const rel of ['scripts/ops/cutover-rebanho.mjs', 'scripts/ops/cutoverRebanhoLib.mjs', 'scripts/ops/reset-rebanho-empresa-teste.mjs', 'scripts/ops/resetRebanhoEmpresaTesteLib.mjs']) {
-  if (existsSync(join(ROOT, rel))) falha('P412-SEM-FAZENDA-SEM-LEDGER', `${rel} voltou (cutover e reset da fazenda sem ledger saíram)`);
+  if (existsSync(join(ROOT, rel))) falha('P413-SEM-FAZENDA-SEM-LEDGER', `${rel} voltou (cutover e reset da fazenda sem ledger saíram)`);
 }
 const PROIBIDOS_412 = [
   [/\/rebanho\/ativacao/, 'rota /rebanho/ativacao'],
@@ -248,22 +248,22 @@ const PROIBIDOS_412 = [
 ];
 for (const rel of arquivosJs('backend/src')) {
   const src = semComentarios(ler(rel));
-  for (const [re, nome] of PROIBIDOS_412) if (re.test(src)) falha('P412-SEM-FAZENDA-SEM-LEDGER', `${rel} cita o caminho da fazenda sem ledger (${nome})`);
+  for (const [re, nome] of PROIBIDOS_412) if (re.test(src)) falha('P413-SEM-FAZENDA-SEM-LEDGER', `${rel} cita o caminho da fazenda sem ledger (${nome})`);
 }
 const SERVICO_EMPRESA = 'backend/src/modules/empresas/empresaService.js';
 if (!existsSync(join(ROOT, SERVICO_EMPRESA)) || !/await ativarEmpresaNova\(tx, contexto, registro\.id\)/.test(semComentarios(ler(SERVICO_EMPRESA)))) {
-  falha('P412-SEM-FAZENDA-SEM-LEDGER', `${SERVICO_EMPRESA} deixou de ativar o ledger na criação da empresa (ativarEmpresaNova)`);
+  falha('P413-SEM-FAZENDA-SEM-LEDGER', `${SERVICO_EMPRESA} deixou de ativar o ledger na criação da empresa (ativarEmpresaNova)`);
 }
 if (existsSync(join(ROOT, SERVICO_LEDGER))) {
   const src = semComentarios(ler(SERVICO_LEDGER));
   const i = src.search(/export const registrarEntrada = /);
   if (i < 0 || !/if \(!ativacao\) throw recusa\('REBANHO_LEDGER_INATIVO'/.test(src.slice(i, i + 600))) {
-    falha('P412-SEM-FAZENDA-SEM-LEDGER', `${SERVICO_LEDGER} deixou de recusar a entrada sem a ativação (registrarEntrada)`);
+    falha('P413-SEM-FAZENDA-SEM-LEDGER', `${SERVICO_LEDGER} deixou de recusar a entrada sem a ativação (registrarEntrada)`);
   }
 }
 
 if (falhas.length) {
-  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-410, D-PROD-412).`);
+  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-410, D-PROD-413).`);
   process.exit(1);
 }
 console.log(`gate:rebanho-ssot — PASSOU (${ledger.length} arquivo(s) do ledger; ${COMANDOS.length} comandos do mapa só pelo ledger; ${mapa.length} arquivo(s) do mapa sem escrita em Lote; um modelo só, toda partida com origem, toda fazenda no ledger)`);

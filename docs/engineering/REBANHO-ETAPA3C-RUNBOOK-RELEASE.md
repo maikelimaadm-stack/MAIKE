@@ -1,20 +1,20 @@
-# MAIKE — Rebanho por pasto × categoria, etapa 3C: runbook (migration CONTRACT do cabeçalho da entrada) (D-PROD-412)
+# MAIKE — Rebanho por pasto × categoria, etapa 3C: runbook (migration CONTRACT do cabeçalho da entrada) (D-PROD-413)
 
 > **Migration NÃO aplicada em produção.** `SCHEMA_APPLIED_PROD: NÃO`.
 >
 > Cada passo exige o GO escrito do proprietário e para no primeiro desvio com **`RELEASE_BLOCKED`**.
 
-Decisão: [D-PROD-412](./DECISIONS.md) · Relatório: [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · Anterior: [`REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md).
+Decisão: [D-PROD-413](./DECISIONS.md) · Relatório: [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · Anterior: [`REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md).
 
 ## 1. A migration
 
 | Item | Valor |
 |---|---|
 | Nome | `20261204100000_rebanho_cadanimais_cabecalho_contract` |
-| Natureza | **CONTRACT** (vigésima segunda entrada de `MIGRATIONS_CONTRACT_APROVADAS`, decisão `D-PROD-412`): guarda pinada e 15 instruções pinadas, sem DROP TABLE e sem resto |
+| Natureza | **CONTRACT** (vigésima segunda entrada de `MIGRATIONS_CONTRACT_APROVADAS`, decisão `D-PROD-413`): guarda pinada e 15 instruções pinadas, sem DROP TABLE e sem resto |
 | SHA-256 do arquivo (`MIGRATIONS_APROVADAS`, o checksum de `_prisma_migrations`) | `08623606a023cafa3c190a792bbaaa8814e11994bdbf4266302ec06778f7a94f` |
 | SHA-256 da guarda (`guarda_sha256`) | `e1aad64b7c41c7d0f6d396257f462bf9df02c8daeba810aafd5c943091961049` |
-| Autorização do runner | `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-412` (caminho A) |
+| Autorização do runner | `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-413` (caminho A) |
 | Release | **isolada**: é a única migration nova da release |
 
 ### O que sai do banco (para o proprietário aprovar)
@@ -76,7 +76,7 @@ SELECT count(*) FILTER (WHERE status <> 'Ativo') AS inativas, sum(quantidade_cab
 
 - **Caminho A**, runner oficial (release isolada):
   ```bash
-  node scripts/deploy/premerge-migrate.mjs --sha <SHA> --contract D-PROD-412 --aplicar
+  node scripts/deploy/premerge-migrate.mjs --sha <SHA> --contract D-PROD-413 --aplicar
   ```
 - **Caminho B**, uma `execute_sql`, numa transação só (como na etapa 2, na 3A e na 3B-2):
   1. uma guarda sobre o histórico, que aborta se `_prisma_migrations` não tiver exatamente **89 concluídas e 0 abertas**, se a última (`20261203100000_rebanho_cadanimais_contract`) não tiver o checksum `8d7b442ed35e8bcd8a66ed249aff0aa5079c8380c3492bb087495f0faecbd485` ou se a nova já existir:

@@ -204,7 +204,7 @@ describe('R2-GEN — POST /movimentacoes-mapa genérico: allowlist tipada', () =
     await semEscrita(c.cliente.id, () => generico(c, c.tokOp, renomeio), 403, 'ACAO_NAO_PERMITIDA');
     await c.permitir({ ...VER_MAPA, mapa_geral_permissoes: { renomear_lotes: true } });
     const r = await generico(c, c.tokOp, renomeio);
-    // Etapa 3C (D-PROD-412): a permissão passa (sem 403); a fazenda está no ledger e o POST genérico é recusado depois.
+    // Etapa 3C (D-PROD-413): a permissão passa (sem 403); a fazenda está no ledger e o POST genérico é recusado depois.
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code, 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
   });

@@ -24,7 +24,7 @@ vi.mock('@/services/mapaService', () => ({
   listarIconesPorTipoEntidade: async () => [],
   listarPontosDaEmpresa: async () => [],
 }));
-vi.mock('@/services/loteManejoService', () => ({ listarTodosLotes: async () => [] }));
+vi.mock('@/services/bebedouroRebanhoService', async (importOriginal) => ({ ...(await importOriginal()), listarGruposComCabecas: async () => [] }));
 vi.mock('@/services/bebedouroDataService', () => ({ excluirHistorico: vi.fn(async () => null) }));
 vi.mock('@/lib/maikeConfirmar', () => ({ confirmarExclusao: async () => true }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));

@@ -96,7 +96,7 @@ describe('etapa 3B-1 — a ativação do ledger já nasce no modelo pasto × cat
     const l1 = await entrada(c, { qtd: 6, data: '2026-10-01', peso: 300 });
     const l2 = await entrada(c, { qtd: 4, data: '2026-10-02', peso: 360 });
     const l3 = await entrada(c, { qtd: 5, data: '2026-10-03', area: c.B, extra: { identificador_sigla: 'q' } });
-    // Etapa 3C (D-PROD-412): a fazenda nasce no ledger — o cadastro já gravou o fato (não há ativação depois).
+    // Etapa 3C (D-PROD-413): a fazenda nasce no ledger — o cadastro já gravou o fato (não há ativação depois).
     assert.deepEqual([(await ativacaoDe(c)).modelo, (await ativacaoDe(c)).modo], ['pasto_categoria', 'entradas']);
     const gs = await grupos(c);
     const gA = gs.find((g) => g.area_id === c.A.id);
@@ -119,13 +119,13 @@ describe('etapa 3B-1 — a ativação do ledger já nasce no modelo pasto × cat
     await conferir(c);
   });
 
-  // Etapa 3C (D-PROD-412): o A3 (ativação de fazenda antiga por saldo de abertura) saiu com o caminho sem ledger.
+  // Etapa 3C (D-PROD-413): o A3 (ativação de fazenda antiga por saldo de abertura) saiu com o caminho sem ledger.
 });
 
 describe('etapa 3B-2 (D-PROD-411) — o banco só aceita o modelo pasto × categoria', () => {
   test('M1: ativação gravada sem modelo nasce pasto_categoria (DEFAULT) e o primeiro comando segue no modelo novo', async () => {
     const c = await base();
-    // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+    // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
     await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } });
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, data_corte: new Date('2026-09-01T00:00:00Z'), modo: 'entradas' } });
     assert.equal((await ativacaoDe(c)).modelo, 'pasto_categoria');
@@ -138,7 +138,7 @@ describe('etapa 3B-2 (D-PROD-411) — o banco só aceita o modelo pasto × categ
   test('M2: modelo NULL ou por_origem → o banco recusa (NOT NULL e CHECK); partida sem origem → o banco recusa', async () => {
     const c = await base();
     const p = prisma();
-    // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+    // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
     await p.rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } });
     const ativ = await p.rebanhoLedgerAtivacao.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, data_corte: new Date('2026-09-01T00:00:00Z'), modo: 'entradas' } });
     await assert.rejects(p.$executeRawUnsafe(`UPDATE "RebanhoLedgerAtivacao" SET modelo = NULL WHERE id = '${ativ.id}'`), /23502/);

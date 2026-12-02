@@ -86,7 +86,7 @@ const faixaDaGrade = (min, max) => {
 };
 
 /** Filtros que começam na faixa (D-PROD-164); o usuário troca em "+ Filtro". */
-// Etapa 3C (D-PROD-412): sem "Status" — a entrada não tem situação (o saldo é dos grupos no mapa).
+// Etapa 3C (D-PROD-413): sem "Status" — a entrada não tem situação (o saldo é dos grupos no mapa).
 const FILTROS_RAPIDOS = ["categoria_manejo", "sexo", "setor"];
 
 /** "Ordenar" da faixa em palavras (D-PROD-164). */

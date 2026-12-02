@@ -223,7 +223,7 @@ describe('G4 — ocupação derivada na leitura', () => {
     const empresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: A.clienteId, numero_empresa: 1, apelido: 'L', nome: 'Ledger' } });
     const sL = await setor(A.clienteId, empresa.id, 'LEDGER');
     const aL = await area(A.clienteId, sL, { capacidade_maxima: 10 });
-    // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+    // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
     await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: A.clienteId, empresa_id: empresa.id } });
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: A.clienteId, empresa_id: empresa.id, data_corte: new Date('2026-10-01T00:00:00Z') } });
     await lote(A.clienteId, empresa.id, { area_atual_id: aL.id, quantidade_cabecas: 500 });

@@ -61,7 +61,7 @@ const tenant = async () => {
     cliente: adm.cliente,
     e1,
     e2,
-    // Etapa 3C (D-PROD-412): toda entrada entra no ledger (pasto e data obrigatórios).
+    // Etapa 3C (D-PROD-413): toda entrada entra no ledger (pasto e data obrigatórios).
     pasto: await pastoDeTeste(p, c, e1.id),
     admId: adm.usuario.id,
     adm: (await autenticarNoApp(app, adm.credenciais)).corpo.token,

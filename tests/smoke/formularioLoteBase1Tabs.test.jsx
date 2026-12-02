@@ -69,7 +69,7 @@ describe("FormularioLote — Base1 tabs e Ativo", () => {
     expect(screen.getByRole("tab", { name: "Observações" })).toBeTruthy();
   });
 
-  it("etapa 3C (D-PROD-412): sem a chave Ativo — a entrada não tem situação (o saldo é dos grupos no mapa)", async () => {
+  it("etapa 3C (D-PROD-413): sem a chave Ativo — a entrada não tem situação (o saldo é dos grupos no mapa)", async () => {
     await renderForm();
     expect(document.querySelector('[data-field="status"]')).toBeNull();
   });

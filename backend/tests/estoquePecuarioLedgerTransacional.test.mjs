@@ -72,7 +72,7 @@ const criarLote = async (cen, o) => {
       cliente_id: cen.cliente.id,
       empresa_id: cen.empresa.id,
       numero_lote: `L${numeroLote}`,
-      // Etapa 3C (D-PROD-412): o cabeçalho não guarda saldo (cabeças, categoria e situação atuais) nem nome.
+      // Etapa 3C (D-PROD-413): o cabeçalho não guarda saldo (cabeças, categoria e situação atuais) nem nome.
       area_entrada_id: o.areaId,
       motivo_entrada: 'Compra',
       origem: o.origem ?? 'Compra',

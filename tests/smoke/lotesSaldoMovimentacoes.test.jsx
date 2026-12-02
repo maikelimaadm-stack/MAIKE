@@ -122,7 +122,7 @@ describe("motivoDeHistoricoDoLote — editar/excluir só sem nada depois da entr
     expect(motivoDeHistoricoDoLote(livre, new Set(["x"]))).toBe("registros_vinculados");
     expect(motivoDeHistoricoDoLote({ ...livre, origem: "MOVIMENTAÇÃO" }, new Set())).toBe("lote_gerado_por_manejo");
   });
-  it("etapa 3C (D-PROD-412): o cabeçalho não tem saldo — entrada sem as colunas de saldo (a resposta de hoje) é editável; o servidor confere o ledger", () => {
+  it("etapa 3C (D-PROD-413): o cabeçalho não tem saldo — entrada sem as colunas de saldo (a resposta de hoje) é editável; o servidor confere o ledger", () => {
     const { quantidade_cabecas: _q, area_atual_id: _a, categoria_manejo_id: _c, ...semSaldo } = livre;
     expect(motivoDeHistoricoDoLote(semSaldo, new Set())).toBeNull();
     expect(motivoDeHistoricoDoLote(LOTE_1, new Set())).toBeNull();

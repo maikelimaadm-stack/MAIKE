@@ -80,7 +80,7 @@ describe('R2A-R2 P0-C — o comando não confia no formulário', () => {
       const l = await criarLote(c, { area: c.A });
       const r = await morte(c, c.A, data);
       assert.equal(r.statusCode, 400, r.body);
-      // Etapa 3C (D-PROD-412): o saldo é o do grupo no ledger (o cabeçalho não guarda saldo).
+      // Etapa 3C (D-PROD-413): o saldo é o do grupo no ledger (o cabeçalho não guarda saldo).
       assert.equal((await posicaoNoLedger(c, l)).quantidade_cabecas, 500);
       assert.equal(await prisma().movimentacaoMapa.count(), 0);
     });

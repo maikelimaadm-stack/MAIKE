@@ -254,7 +254,7 @@ describe('R3 P3 — renomeação informativa tem formato fechado', () => {
     await verificar(c);
   });
 
-  // Etapa 3C (D-PROD-412): o P3.2 (empresa legada) saiu — toda fazenda nasce no ledger.
+  // Etapa 3C (D-PROD-413): o P3.2 (empresa legada) saiu — toda fazenda nasce no ledger.
 });
 
 // ═══ Verificação, proprietário, concorrência, idempotência, tenant ═════════

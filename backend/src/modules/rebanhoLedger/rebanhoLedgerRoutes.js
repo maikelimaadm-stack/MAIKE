@@ -8,6 +8,7 @@ import { listarPosicoes, MAX_ITENS_TRANSFERENCIA, saldosNaData, transferir, veri
 import { porMapa } from '../../shared/auth/autorizacaoTela.js';
 import { editarInformacaoPosicao } from './rebanhoLedgerInformacao.js';
 import { executarComandoIdentificador } from './rebanhoLedgerIdentificador.js';
+import { cabecasNoPeriodo } from './rebanhoLedgerRetratos.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64 };
 const OPERATION_ID = { type: 'string', minLength: 8, maxLength: 160, pattern: '^[A-Za-z0-9_.:-]+$' };
@@ -101,6 +102,14 @@ export const registrarRebanhoLedgerRoutes = async (app) => {
   app.get('/rebanho/saldos', { onRequest: [app.autenticar], schema: EMPRESA_QUERY({ data: { type: 'string', minLength: 10, maxLength: 10 }, area_id: ID }, ['data']) }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return saldosNaData(request.contexto, /** @type {any} */ (request.query));
+  });
+  // Etapa 5 (D-PROD-412): cabeças-dia de cada grupo num período (o fechamento do consumo do cocho reparte por elas).
+  app.get('/rebanho/periodo', {
+    onRequest: [app.autenticar],
+    schema: EMPRESA_QUERY({ de: { type: 'string', minLength: 10, maxLength: 10 }, ate: { type: 'string', minLength: 10, maxLength: 10 }, posicao_ids: { type: 'string', maxLength: 13000 } }, ['de', 'ate', 'posicao_ids']),
+  }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return cabecasNoPeriodo(request.contexto, /** @type {any} */ (request.query));
   });
   app.get('/rebanho/verificacao', { onRequest: [app.autenticar], schema: EMPRESA_QUERY() }, async (request) => {
     exigirAuthContext(request.contexto.auth);

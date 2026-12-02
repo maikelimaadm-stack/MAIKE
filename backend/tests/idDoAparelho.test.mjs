@@ -43,7 +43,7 @@ const conta = async () => {
   const empresa = await criarEmpresaNoLedger(prisma(), {
     data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' },
   });
-  // Etapa 3C (D-PROD-412): toda entrada entra no ledger (pasto e data obrigatórios).
+  // Etapa 3C (D-PROD-413): toda entrada entra no ledger (pasto e data obrigatórios).
   const pasto = await pastoDeTeste(prisma(), c.cliente.id, empresa.id);
   return { ...c, token: corpo.token, empresa, pasto };
 };
@@ -106,7 +106,7 @@ describe('D-PROD-308 — lote com id do aparelho', () => {
     assert.equal(r.json().code ?? r.json().error?.code, 'ID_DO_APARELHO_EXCLUIDO');
   });
 
-  test('ID-08 etapa 3C (D-PROD-412): no ledger a entrada nunca sai de vez (tombstone); repetir a criação não recria', async () => {
+  test('ID-08 etapa 3C (D-PROD-413): no ledger a entrada nunca sai de vez (tombstone); repetir a criação não recria', async () => {
     const c = await conta();
     const id = randomUUID();
     assert.equal((await req('POST', '/lotes', c.token, novoLote(c, id))).statusCode, 201);

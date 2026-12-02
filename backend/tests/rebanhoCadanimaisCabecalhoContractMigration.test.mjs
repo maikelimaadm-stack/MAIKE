@@ -1,5 +1,5 @@
 /**
- * D-PROD-412 — a migration CONTRACT `20261204100000_rebanho_cadanimais_cabecalho_contract` (rebanho por pasto ×
+ * D-PROD-413 — a migration CONTRACT `20261204100000_rebanho_cadanimais_cabecalho_contract` (rebanho por pasto ×
  * categoria, etapa 3C: sai o caminho da fazenda sem ledger e, com ele, o saldo e o nome do cabeçalho da entrada) de
  * ponta a ponta, contra PostgreSQL real, num banco PRÓPRIO criado e apagado por este teste (o banco da suíte não é
  * tocado).
@@ -47,7 +47,7 @@ const COLUNAS_QUE_SAEM = Object.freeze(['nome', 'quantidade_cabecas', 'categoria
 
 const exigirUrlLocal = (url) => {
   const motivo = motivoAlvoProtegido({}, url);
-  if (!url || motivo) throw new Error(`teste D-PROD-412: só banco LOCAL e descartável (${motivo ?? 'URL ausente'}); nada foi feito`);
+  if (!url || motivo) throw new Error(`teste D-PROD-413: só banco LOCAL e descartável (${motivo ?? 'URL ausente'}); nada foi feito`);
   return url;
 };
 const comBanco = (url, banco) => Object.assign(new URL(url), { pathname: `/${banco}` }).toString();
@@ -200,7 +200,7 @@ after(async () => {
   await encerrar();
 });
 
-describe('D-PROD-412 — migration CONTRACT da etapa 3C do rebanho (PostgreSQL real)', () => {
+describe('D-PROD-413 — migration CONTRACT da etapa 3C do rebanho (PostgreSQL real)', () => {
   test('CAB-01 partida: todas as pastas anteriores concluídas (as 89 de produção); as 10 colunas, a FK e os 3 índices existem', async () => {
     assert.equal(PASTAS.at(-1), NOME_CONTRACT, 'a CONTRACT é a pasta de nome mais recente');
     assert.equal(PARTIDA.length, 89);

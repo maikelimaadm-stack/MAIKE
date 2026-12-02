@@ -161,7 +161,7 @@ const principal = async () => {
   const lotesResp = await req('GET', `/lotes?empresa_id=${encodeURIComponent(empresa.id)}`, { token });
   if (lotesResp.status !== 200) falhar(`listar lotes: ${lotesResp.status} ${JSON.stringify(lotesResp.json)}`);
   const listaLotes = Array.isArray(lotesResp.json) ? lotesResp.json : lotesResp.json?.itens || lotesResp.json?.data || [];
-  // Etapa 3C (D-PROD-412): a entrada não tem nome gravado — a repetição é reconhecida pelo identificador.
+  // Etapa 3C (D-PROD-413): a entrada não tem nome gravado — a repetição é reconhecida pelo identificador.
   const lotePorNome = new Set(listaLotes.map((l) => l.identificador_nome).filter(Boolean));
 
   const hoje = new Date();

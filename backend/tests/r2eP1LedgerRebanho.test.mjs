@@ -242,7 +242,7 @@ describe('R2E ledger — cadastro × posições × movimentações, retroativida
     const item = [{ posicao_id: pA.id, quantidade: 10 }];
     await exigirNadaGravado(c, () => transferir(c, item, c.B, '02', { data_movimentacao: '2026-02-30' }), 400);
     await exigirNadaGravado(c, () => transferir(c, item, c.B, '02', { data_movimentacao: '2026-11-02texto' }), 400);
-    // Etapa 3C (D-PROD-412): modo entradas — antes da entrada não há saldo (o corte é só informativo).
+    // Etapa 3C (D-PROD-413): modo entradas — antes da entrada não há saldo (o corte é só informativo).
     await exigirNadaGravado(c, () => transferir(c, item, c.B, '02', { data_movimentacao: '2026-09-30' }), 409, 'REBANHO_SALDO_HISTORICO_NEGATIVO');
     await exigirNadaGravado(c, () => transferir(c, item, c.A, '02'), 409, 'REBANHO_DESTINO_IGUAL_ORIGEM');
     await exigirNadaGravado(c, () => transferir(c, item, c.X, '02'), 404, 'AREA_NOT_FOUND');
@@ -255,7 +255,7 @@ describe('R2E ledger — cadastro × posições × movimentações, retroativida
     await exigirNadaGravado(c, () => transferir(c, [{ posicao_id: px.id, quantidade: 1 }], c.B, '02'), 404, 'POSICAO_REBANHO_NOT_FOUND');
     await exigirNadaGravado(c, () => transferir(c, item, c.B, '02', {}, x.tok), 404);
     await exigirNadaGravado(c, () => req('POST', '/rebanho/comandos/transferencia', null, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-11-02', itens: item }), 401);
-    // Etapa 3C (D-PROD-412): toda fazenda nasce no ledger — a recém-criada já lê as posições (vazias).
+    // Etapa 3C (D-PROD-413): toda fazenda nasce no ledger — a recém-criada já lê as posições (vazias).
     const s = await cenario({ ativar: false });
     const lidas = (await req('GET', `/rebanho/posicoes?empresa_id=${s.empresa.id}`, s.tok)).json();
     assert.deepEqual([lidas.ativo, lidas.itens.length], [true, 0]);
@@ -325,14 +325,14 @@ describe('R2E ledger — cancelamento, histórico, cadastro', () => {
     ];
     // A baixa sem seleção não cita id nenhum: só a que seleciona o id do cadastro entra aqui.
     for (const [url, corpo] of casos.filter(([u, corpo]) => !/baixa-rebanho/.test(u) || corpo.lotes_selecionados)) await exigirNadaGravado(c, () => req('POST', url, c.tok, corpo), 404, 'POSICAO_REBANHO_NOT_FOUND');
-    // Etapa 3C (D-PROD-412): fazenda sem a ativação (base antiga fora do contrato) → 409 REBANHO_LEDGER_INATIVO, nada gravado.
+    // Etapa 3C (D-PROD-413): fazenda sem a ativação (base antiga fora do contrato) → 409 REBANHO_LEDGER_INATIVO, nada gravado.
     const s = await cenario();
     const ls = await entrada(s);
     await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: s.cliente.id, empresa_id: s.empresa.id } });
     await exigirNadaGravado(s, () => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', s.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: s.empresa.id, area_id: s.A.id, data_movimentacao: '2026-11-02', lotes_selecionados: [ls.id], linhas: [{ categoria: BOI, quantidade: 1, causa_morte: 'Doença' }] }), 409, 'REBANHO_LEDGER_INATIVO');
   });
 
-  // Etapa 3C (D-PROD-412): o X4 (ativação de fazenda antiga por saldo de abertura) saiu — toda fazenda nasce no ledger.
+  // Etapa 3C (D-PROD-413): o X4 (ativação de fazenda antiga por saldo de abertura) saiu — toda fazenda nasce no ledger.
 
 });
 

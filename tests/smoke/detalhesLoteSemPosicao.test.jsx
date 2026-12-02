@@ -1,5 +1,5 @@
 /**
- * Contrato do dono: `Lote` é só o cadastro de ENTRADA. Etapa 3C (D-PROD-412): toda
+ * Contrato do dono: `Lote` é só o cadastro de ENTRADA. Etapa 3C (D-PROD-413): toda
  * fazenda está no ledger e não existe mais cutover. Item do mapa que NÃO é posição
  * (nada a manejar pelo ledger): todo manejo é recusado no navegador com a mensagem de
  * REBANHO_LEDGER_INATIVO e NENHUMA requisição sai. Nas posições os formulários abrem

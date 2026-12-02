@@ -125,7 +125,7 @@ const semear = async (db) => {
   const cliente = await db.cliente.create({ data: { codigo: `r4-${sufixo}`, nome: `Tenant ${sufixo}` } });
   const admin = await db.usuario.create({ data: { cliente_id: cliente.id, nome: 'Admin', login: `adm-${sufixo}`, senha_hash: 'x', papel_tenant: 'administrador' } });
   const empresa = await criarEmpresaNoLedger(db, { data: { cliente_id: cliente.id, numero_empresa: 1, apelido: 'F', nome: `FAZ ${sufixo}` } });
-  // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+  // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
   await db.rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: cliente.id, empresa_id: empresa.id } });
   await db.rebanhoLedgerAtivacao.create({ data: { cliente_id: cliente.id, empresa_id: empresa.id, data_corte: new Date('2026-10-01T00:00:00Z'), modo: 'entradas', ativado_por_usuario_id: admin.id } });
   return { cliente, admin, empresa };

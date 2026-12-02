@@ -234,7 +234,7 @@ describe('DL — operações compostas', () => {
     expect(await service.criarMovimentacao({ lote_id: 'l1' })).toEqual({ id: 'mv1' });
   });
 
-  it('DL8/DL10 — etapa 3C (D-PROD-412): o manejo não atualiza o cadastro da entrada (o saldo é dos grupos no ledger)', () => {
+  it('DL8/DL10 — etapa 3C (D-PROD-413): o manejo não atualiza o cadastro da entrada (o saldo é dos grupos no ledger)', () => {
     expect(service.atualizarLote).toBeUndefined();
   });
 

@@ -34,7 +34,7 @@ beforeEach(async () => {
 
 const auth = (token) => ({ authorization: `Bearer ${token}` });
 
-/** Etapa 3C (D-PROD-412): o pasto e a data da entrada de cada tenant (toda entrada entra no ledger). */
+/** Etapa 3C (D-PROD-413): o pasto e a data da entrada de cada tenant (toda entrada entra no ledger). */
 const pastoDoToken = new Map();
 
 const tenant = async () => {
@@ -68,7 +68,7 @@ const criarLote = async (token, payload) => {
 const casoReal = async (token, clienteId, origemDerivado = 'MOVIMENTAÇÃO') => {
   const lote1 = await criarLote(token, { quantidade_cabecas: 500, origem: 'AJUSTE' });
   const lote2 = await criarLote(token, { quantidade_cabecas: 50, origem: origemDerivado, motivo_entrada: 'Outros' });
-  // Etapa 3C (D-PROD-412): o saldo não é mais gravado no cabeçalho por PATCH — só o registro antigo do mapa fica.
+  // Etapa 3C (D-PROD-413): o saldo não é mais gravado no cabeçalho por PATCH — só o registro antigo do mapa fica.
   await getPrismaClient().movimentacaoMapa.create({
     data: {
       cliente_id: clienteId,
@@ -79,7 +79,7 @@ const casoReal = async (token, clienteId, origemDerivado = 'MOVIMENTAÇÃO') => 
   return { lote1, lote2 };
 };
 
-/** Etapa 3C (D-PROD-412): as cabeças do tenant são a soma dos grupos do ledger (o cabeçalho não guarda saldo). */
+/** Etapa 3C (D-PROD-413): as cabeças do tenant são a soma dos grupos do ledger (o cabeçalho não guarda saldo). */
 const cabecasDoTenant = async (clienteId) => {
   const grupos = await getPrismaClient().posicaoRebanho.findMany({ where: { cliente_id: clienteId }, select: { quantidade_cabecas: true } });
   return grupos.reduce((t, g) => t + g.quantidade_cabecas, 0);

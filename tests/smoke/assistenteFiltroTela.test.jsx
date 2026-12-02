@@ -154,7 +154,7 @@ describe('lista de lotes', () => {
     const f = ultimo.filtrosExternos.filtros;
     expect([...f.categoria_manejo.valores]).toEqual(['Garrote 13 a 24 meses']);
     expect(f.peso).toEqual({ op: 'entre', v1: '350', v2: '400,5', valores: null });
-    // Etapa 3C (D-PROD-412): a entrada não tem situação — sem filtro de status.
+    // Etapa 3C (D-PROD-413): a entrada não tem situação — sem filtro de status.
     expect(f.status).toBeUndefined();
     // Colunas numéricas: o filtro da grade compara número, não texto.
     const colunas = ultimo.columns;

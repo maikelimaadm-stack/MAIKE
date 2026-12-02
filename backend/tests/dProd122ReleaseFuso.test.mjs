@@ -180,7 +180,7 @@ describe('PR190-R2 B — empresa ativada sem fuso', () => {
 
   test('B2: empresa NÃO ativada sem fuso não bloqueia o portão (só as ativadas contam)', async () => {
     const adm = await criarTenant({ papelTenant: 'administrador' });
-    // Fazenda sem a ativação (só existe em teste: a etapa 3C, D-PROD-412, ativa toda fazenda).
+    // Fazenda sem a ativação (só existe em teste: a etapa 3C, D-PROD-413, ativa toda fazenda).
     await prisma().empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, apelido: 'L', nome: 'LEGADA' } });
     const d = await diagnosticarProntidaoFuso(prisma());
     assert.equal(d.estado, 'READY', JSON.stringify(d));

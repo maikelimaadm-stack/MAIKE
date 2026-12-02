@@ -41,7 +41,7 @@ export const DEMO = Object.freeze({
     // entra por Entradas/Movimentações (motor físico); o cadastro nasce com 0.
     estoque_atual: 0,
   },
-  // Etapa 3C (D-PROD-412): a entrada de demonstração não tem nome nem saldo no cabeçalho (o rótulo é calculado; as
+  // Etapa 3C (D-PROD-413): a entrada de demonstração não tem nome nem saldo no cabeçalho (o rótulo é calculado; as
   // cabeças entram pelo cadastro da entrada, com o fato no ledger). Aqui ela fica sem cabeças: só o vínculo da tarefa.
   lote: {
     numero_lote: 'SEED-L01',

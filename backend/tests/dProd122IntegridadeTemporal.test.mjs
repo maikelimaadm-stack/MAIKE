@@ -303,7 +303,7 @@ describe('D-PROD-122 — fato realizado com data futura é recusado em todos os 
 // ═══ Ativação ═══════════════════════════════════════════════════════════════
 
 describe('D-PROD-122 — ativação do ledger', () => {
-  // Etapa 3C (D-PROD-412): a única ativação é a da fazenda nova (POST /empresas); saem a ativação de fazenda antiga
+  // Etapa 3C (D-PROD-413): a única ativação é a da fazenda nova (POST /empresas); saem a ativação de fazenda antiga
   // (saldo de abertura e reconstrução pelas entradas) e a rota POST /rebanho/ativacao.
   test('A-3C: a fazenda nova nasce ativada com o corte = hoje DA FAZENDA (não o dia UTC), sem fato; a rota de ativação não existe', () => noRelogio('2026-11-05T02:30:00Z', async () => {
     // 23:30 de 04/11 em SP; em UTC já é 05/11.

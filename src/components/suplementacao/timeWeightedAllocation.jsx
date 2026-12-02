@@ -132,3 +132,34 @@ export function buildTimeWeightedLoteAllocations({
     };
   });
 }
+
+/**
+ * Etapa 5 (D-PROD-412) — a mesma alocação ponderada por tempo, a partir do REBANHO do pasto: para cada grupo (pasto ×
+ * categoria) do período, as cabeças × dias que o servidor somou do saldo do rebanho (`GET /rebanho/periodo`). Substitui
+ * a reconstrução pelo cadastro de entrada congelado e pelas movimentações antigas. A chave de cada alocação é o id do
+ * grupo (`posicao_id` da linha de suplementação).
+ *
+ * @param {object} p
+ * @param {Array<{posicao_id: string, cabecas_dia: number, dias_ativos: number, cabecas_inicio: number, peso_medio_kg?: number|null}>} p.periodos
+ * @param {number} [p.consumoTotalPeriodo]
+ */
+export function alocacoesPeloRebanhoDoPasto({ periodos = [], consumoTotalPeriodo = 0 }) {
+  const lista = (Array.isArray(periodos) ? periodos : []).filter((p) => p && typeof p.posicao_id === "string");
+  const totalAnimalDias = lista.reduce((t, p) => t + Math.max(0, Number(p.cabecas_dia || 0)), 0);
+  return lista.map((p) => {
+    const animalDias = Math.max(0, Number(p.cabecas_dia || 0));
+    const percentualParticipacao = safeDivide(animalDias, totalAnimalDias);
+    const consumoTotalLotePeriodoKg = Number(consumoTotalPeriodo || 0) * percentualParticipacao;
+    return {
+      loteId: p.posicao_id,
+      cabecasAtuais: Number(p.cabecas_inicio || 0),
+      diasAtivos: Number(p.dias_ativos || 0),
+      animalDias,
+      percentualParticipacao,
+      consumoTotalLotePeriodoKg,
+      consumoPorCabecaDiaKg: safeDivide(consumoTotalLotePeriodoKg, animalDias),
+      pesoMedioKg: p.peso_medio_kg ?? null,
+      timeline: [],
+    };
+  });
+}

@@ -44,7 +44,7 @@ vi.mock("@/services/mapaService", () => ({
   listarIconesPorTipoEntidade: async () => estado.icones,
   listarPontosDaEmpresa: async () => estado.pontos,
 }));
-vi.mock("@/services/loteManejoService", () => ({ listarTodosLotes: async () => estado.lotes }));
+vi.mock("@/services/bebedouroRebanhoService", async (importOriginal) => ({ ...(await importOriginal()), listarGruposComCabecas: async () => estado.lotes.filter((g) => g.status === "Ativo") }));
 vi.mock("@/services/bebedouroDataService", () => ({
   criarHistorico: vi.fn(async (dados) => {
     if (servico.erroAoCriar) throw servico.erroAoCriar;

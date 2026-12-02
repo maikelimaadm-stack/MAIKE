@@ -6,7 +6,7 @@
  *  EA-2. Várias categorias: uma linha por categoria; no rebanho, um grupo por categoria no pasto, no MESMO evento.
  *  EA-3. Compra: preço por @ / por cabeça / por kg / total → total, por cabeça; quebra de peso; despesas; custo.
  *  EA-4. Garantia: entrada no formato antigo (nome + uma categoria) continua aceita; a categoria vira UMA linha gravada
- *        (etapa 3B-2, D-PROD-411) e o nome é ignorado (etapa 3C, D-PROD-412).
+ *        (etapa 3B-2, D-PROD-411) e o nome é ignorado (etapa 3C, D-PROD-413).
  *  EA-5. Recusas: sem linha, categoria repetida, forma inválida, preço por @ sem peso; fazenda sem a ativação do ledger.
  *  EA-6. Edição da compra recalcula o total; a correção de entrada recusa a entrada com várias categorias.
  */
@@ -55,7 +55,7 @@ const cenario = async ({ ativar = true } = {}) => {
   const A = await p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: '4', nome: 'PASTO 4', tamanho_hectares: 10 } });
   const curva = await criarCurvaGanhoDeTeste(p, { clienteId: adm.cliente.id, empresaId: empresa.id });
   const cm = await p.categoriaManejo.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, nome: 'RECRIA', curva_ganho_id: curva.id } });
-  // Etapa 3C (D-PROD-412): a fazenda nasce no ledger; `ativar: false` simula a fazenda sem a ativação (só no teste).
+  // Etapa 3C (D-PROD-413): a fazenda nasce no ledger; `ativar: false` simula a fazenda sem a ativação (só no teste).
   if (ativar) {
     const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id });
     assert.equal(r.statusCode, 201, r.body);
@@ -150,7 +150,7 @@ describe('EA-4 — garantia: o formato antigo continua igual', () => {
     const r = await req('POST', '/lotes', c.tok, base(c, { nome: 'LOTE 001', quantidade_cabecas: 100, categoria: 'Boi', sexo: 'Macho', peso_medio_kg: 450 }));
     assert.equal(r.statusCode, 201, r.body);
     const e = r.json();
-    assert.equal(e.nome, undefined, 'etapa 3C (D-PROD-412): o nome do corpo antigo é ignorado');
+    assert.equal(e.nome, undefined, 'etapa 3C (D-PROD-413): o nome do corpo antigo é ignorado');
     assert.match(e.rotulo, /^Compra · Nº \d+ · 10\/10\/2026$/);
     assert.equal(await prisma().entradaAnimaisLinha.count({ where: { entrada_id: e.id } }), 1);
     assert.equal(e.quantidade_entrada, 100, 'a resposta mantém o campo, calculado da linha');
@@ -177,7 +177,7 @@ describe('EA-5 — recusas', () => {
     assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 0);
   });
 
-  test('etapa 3C (D-PROD-412): fazenda sem a ativação do ledger recusa qualquer entrada (uma ou várias categorias): 409, nada gravado', async () => {
+  test('etapa 3C (D-PROD-413): fazenda sem a ativação do ledger recusa qualquer entrada (uma ou várias categorias): 409, nada gravado', async () => {
     const c = await cenario({ ativar: false });
     for (const linhas of [[{ categoria: 'Boi', cabecas: 1 }], [{ categoria: 'Boi', cabecas: 1 }, { categoria: 'Vaca', cabecas: 1 }]]) {
       const r = await req('POST', '/lotes', c.tok, base(c, { linhas }));

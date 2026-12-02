@@ -9,7 +9,6 @@
 
 import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { exigirVersaoEsperada, pedidoJaAplicado, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
-import { exigirLotesNaoExcluidos } from '../../shared/lotes/loteVivo.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
@@ -22,7 +21,6 @@ import {
   tipoTarefaNotFound,
 } from '../../shared/errors/AppError.js';
 import { buscarTipo } from '../tiposTarefa/tipoTarefaRepository.js';
-import { buscarLote } from '../lotes/loteRepository.js';
 import { buscarArea } from '../areas/areaPastagemRepository.js';
 import {
   listarLancamentos,
@@ -137,7 +135,10 @@ const CAMPOS_LANCAMENTO = Object.freeze({
   data_inicio: (v) => parseDateTime(v),
   data_conclusao: (v) => parseData(v),
   area_id: (v) => textoOuNulo(v),
+  // Etapa 5 (D-PROD-412): a tarefa cita só o GRUPO do pasto (`posicao_id`). `lote_id` continua aceito na entrada (app
+  // antigo e fila do aparelho), com o id do grupo; nunca é gravado.
   lote_id: (v) => textoOuNulo(v),
+  posicao_id: (v) => textoOuNulo(v),
   ponto_suplementacao_id: (v) => textoOuNulo(v),
   coordenadas: (v) => (v === undefined ? undefined : v && typeof v === 'object' ? v : null),
   // D-PROD-392: responsavel_id/responsavel saíram daqui — acompanham o primeiro responsável (tarefaResponsaveis.js).
@@ -156,6 +157,13 @@ const camposDeLancamento = (entrada) => {
     if (!Object.prototype.hasOwnProperty.call(entrada, campo)) continue;
     const valor = tratar(entrada[campo]);
     if (valor !== undefined) saida[campo] = valor;
+  }
+  // Etapa 5 (D-PROD-412): `lote_id` (app antigo, fila do aparelho) é o id do grupo e vira `posicao_id`; `posicao_id`
+  // vale sobre ele. O `lote_id` vazio do app antigo não tira a tarefa do grupo: desde a etapa 3B-2 a tarefa lida vem
+  // com `lote_id` nulo, e o app antigo devolvia esse nulo em toda edição (a tarefa perdia o grupo).
+  if (Object.prototype.hasOwnProperty.call(saida, 'lote_id')) {
+    if (!Object.prototype.hasOwnProperty.call(saida, 'posicao_id') && saida.lote_id) saida.posicao_id = saida.lote_id;
+    delete saida.lote_id;
   }
   return saida;
 };
@@ -177,21 +185,18 @@ const resolverTipoTarefa = async (tx, clienteId, tipoId) => {
 };
 
 /**
+ * Etapa 5 (D-PROD-412): a tarefa fica no GRUPO do pasto (pasto × categoria), em `posicao_id`. O grupo tem de existir
+ * neste tenant; id que não é grupo (por exemplo, o id de uma entrada de animais) → 404 LOTE_NOT_FOUND. `lote_id` e
+ * `lote_nome` da tarefa não são mais gravados (as colunas saem numa migration própria, depois).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
- * @param {string | null | undefined} loteId
+ * @param {string | null | undefined} posicaoId
  */
-const resolverLote = async (tx, clienteId, loteId) => {
-  if (!loteId) return { lote_id: null, lote_nome: null, posicao_id: null };
-  // R2E-R1 (D-PROD-107): no ledger o mapa cita a POSIÇÃO; a tarefa guarda a posição em `posicao_id`. Etapa 3B-2: a
-  // posição é o grupo pasto × categoria, sem entrada própria (a origem mora em cada partida) — `lote_id` fica nulo.
-  const posicao = await tx.posicaoRebanho.findFirst({ where: { cliente_id: clienteId, id: loteId }, select: { id: true, nome: true } });
-  if (posicao) return { lote_id: null, lote_nome: posicao.nome, posicao_id: posicao.id };
-  // FOR SHARE + recusa de lote excluído do cadastro (MAIKE-LOTES-R1).
-  await exigirLotesNaoExcluidos(tx, clienteId, [loteId]);
-  const lote = await buscarLote(clienteId, loteId, tx);
-  if (!lote) throw loteNotFound();
-  return { lote_id: loteId, lote_nome: lote.nome, posicao_id: null };
+const resolverGrupo = async (tx, clienteId, posicaoId) => {
+  if (!posicaoId) return { posicao_id: null };
+  const posicao = await tx.posicaoRebanho.findFirst({ where: { cliente_id: clienteId, id: posicaoId }, select: { id: true } });
+  if (!posicao) throw loteNotFound('o grupo do pasto não foi encontrado');
+  return { posicao_id: posicao.id };
 };
 
 /**
@@ -219,8 +224,8 @@ const aplicarCachesDeFk = async (tx, clienteId, campos) => {
     Object.assign(enriquecido, await resolverTipoTarefa(tx, clienteId, String(campos.tipo_tarefa_id)));
   }
 
-  if (Object.prototype.hasOwnProperty.call(campos, 'lote_id')) {
-    Object.assign(enriquecido, await resolverLote(tx, clienteId, /** @type {string|null} */ (campos.lote_id)));
+  if (Object.prototype.hasOwnProperty.call(campos, 'posicao_id')) {
+    Object.assign(enriquecido, await resolverGrupo(tx, clienteId, /** @type {string|null} */ (campos.posicao_id)));
   }
 
   if (Object.prototype.hasOwnProperty.call(campos, 'area_id')) {

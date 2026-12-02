@@ -48,7 +48,7 @@ const conta = async () => {
   const empresa = await criarEmpresaNoLedger(prisma(), {
     data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' },
   });
-  // Etapa 3C (D-PROD-412): toda entrada entra no ledger (pasto e data obrigatórios).
+  // Etapa 3C (D-PROD-413): toda entrada entra no ledger (pasto e data obrigatórios).
   const pasto = await pastoDeTeste(prisma(), c.cliente.id, empresa.id);
   return { ...c, token: corpo.token, empresa, pasto };
 };

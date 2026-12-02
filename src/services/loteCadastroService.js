@@ -180,7 +180,7 @@ export const criarLote = async (dados, { empresaId } = {}) => {
 };
 
 /**
- * Atualiza o cadastro da entrada. Etapa 3C (D-PROD-412): sem a sincronização do nome (a entrada não tem nome
+ * Atualiza o cadastro da entrada. Etapa 3C (D-PROD-413): sem a sincronização do nome (a entrada não tem nome
  * gravado: o rótulo é calculado) e sem o estado esperado do saldo (o saldo não muda por PATCH).
  */
 /**

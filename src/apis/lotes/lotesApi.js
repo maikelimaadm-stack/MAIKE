@@ -24,6 +24,7 @@ import {
   executarManejoRebanho,
   executarBaixaRebanho,
   listarPosicoesRebanho,
+  consultarCabecasNoPeriodo,
   executarTransferenciaLedger,
   editarInformacaoPosicao,
   executarIdentificadorRebanho,
@@ -167,6 +168,17 @@ export const listarPosicoesRebanhoServidor = async (empresaId) => {
   const contexto = ctx('listarPosicoesRebanho');
   assertArgument(isId(empresaId), 'empresaId', contexto);
   return runProviderCall(() => listarPosicoesRebanho(empresaId), { ...contexto, details: { empresa_id: empresaId } });
+};
+
+/**
+ * Etapa 5 (D-PROD-412): cabeças × dias de cada grupo do pasto no período [de, ate) (`GET /rebanho/periodo`).
+ * @param {{ empresaId: string, de: string, ate: string, posicaoIds: string[] }} p
+ */
+export const consultarCabecasNoPeriodoServidor = async ({ empresaId, de, ate, posicaoIds }) => {
+  const contexto = ctx('consultarCabecasNoPeriodo');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  assertArgument(Array.isArray(posicaoIds) && posicaoIds.every(isId), 'posicaoIds', contexto);
+  return runProviderCall(() => consultarCabecasNoPeriodo({ empresaId, de, ate, posicaoIds }), { ...contexto, details: { empresa_id: empresaId } });
 };
 
 /** R2E-P1: transferência (multi-posição, retroativa) numa transação do servidor. Nunca vai para a fila offline. */

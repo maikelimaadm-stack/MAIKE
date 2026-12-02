@@ -49,7 +49,9 @@ const CAMPOS_LANCAMENTO_CRIACAO = Object.freeze({
   data_inicio: { type: ['string', 'null'], maxLength: 64 },
   data_conclusao: { type: ['string', 'null'], maxLength: 32 },
   area_id: { type: ['string', 'null'], maxLength: 64 },
+  // Etapa 5 (D-PROD-412): o grupo do pasto. `lote_id` (app antigo, fila do aparelho) é o mesmo id do grupo.
   lote_id: { type: ['string', 'null'], maxLength: 64 },
+  posicao_id: { type: ['string', 'null'], maxLength: 64 },
   ponto_suplementacao_id: { type: ['string', 'null'], maxLength: 64 },
   coordenadas: { type: ['object', 'null'] },
   responsavel_id: { type: ['string', 'null'], maxLength: 64 },

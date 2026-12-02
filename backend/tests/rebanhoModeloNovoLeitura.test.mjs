@@ -79,7 +79,7 @@ const cenarioModeloNovo = async () => {
   const p = prisma();
   const cid = c.cliente.id;
   const eid = c.empresa.id;
-  // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+  // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
   await p.rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: cid, empresa_id: eid } });
   await p.rebanhoLedgerAtivacao.create({
     data: { cliente_id: cid, empresa_id: eid, data_corte: dia('2026-09-01'), modo: 'entradas', modelo: 'pasto_categoria', modelo_ativado_em: new Date() },

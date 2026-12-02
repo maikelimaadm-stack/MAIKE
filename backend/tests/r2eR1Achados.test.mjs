@@ -55,7 +55,7 @@ const ativar = (c, extra = {}) => ativacaoJaFeita({ operation_id: opId(), empres
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}`, c.tok)).json().itens;
 
 describe('PR174-R1 achados (comportamento correto)', () => {
-  // Etapa 3C (D-PROD-412): A (derivado legado na ativação) e B (cancelar movimento legado em empresa ativada) saíram —
+  // Etapa 3C (D-PROD-413): A (derivado legado na ativação) e B (cancelar movimento legado em empresa ativada) saíram —
   // não existe mais ativação de fazenda antiga nem cabeçalho com saldo.
 
   test('E: empresa reconstruída pelas ENTRADAS (sem histórico legado): transferência com data entre a entrada e hoje é aceita', async () => {

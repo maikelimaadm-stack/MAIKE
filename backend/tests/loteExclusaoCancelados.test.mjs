@@ -147,7 +147,7 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     assert.ok(t, 'a linha do lote continua existindo (tombstone)');
     assert.ok(t.excluido_em instanceof Date);
     assert.ok(t.excluido_por_usuario_id);
-    // Etapa 3C (D-PROD-412): o cabeçalho não guarda saldo nem pasto atual — só o que entrou (linhas) e o pasto de entrada.
+    // Etapa 3C (D-PROD-413): o cabeçalho não guarda saldo nem pasto atual — só o que entrou (linhas) e o pasto de entrada.
     assert.deepEqual([t.quantidade_entrada, t.area_entrada_id, t.numero_lote], [500, c.A.id, l.numero_lote]);
     assert.ok(!(await listaIds(c)).includes(l.id), 'fora da lista operacional');
     assert.deepEqual((await mov(m.id)).dados, movAntes.dados, 'movimento cancelado intocado');
@@ -221,7 +221,7 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     await exigirTipo(c, l.id, 'exclusao_logica');
     // Registro legado só por NOME (base anterior ao ledger), gravado direto no banco.
     await prisma().movimentacaoMapa.create({
-      // Etapa 3C (D-PROD-412): o nome do lote é o rótulo calculado da entrada (a coluna de nome saiu do cabeçalho).
+      // Etapa 3C (D-PROD-413): o nome do lote é o rótulo calculado da entrada (a coluna de nome saiu do cabeçalho).
       data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { tipo: 'Pesagem', lote: (await lote(l.id)).nome, quantidade_animais: 1, data_movimentacao: '2026-10-29T12:00:00.000Z' } },
     });
     await exigirBloqueio(c, l.id, 'vinculo_legado_por_nome');
@@ -286,7 +286,7 @@ describe('LOTES-R1 2 — dependências vivas bloqueiam', () => {
     await exigirTipo(c, l.id, 'exclusao_fisica');
   });
 
-  // Etapa 3C (D-PROD-412): o "legado por POST genérico + PATCH" não existe mais — toda fazenda está no ledger e o
+  // Etapa 3C (D-PROD-413): o "legado por POST genérico + PATCH" não existe mais — toda fazenda está no ledger e o
   // POST genérico de manejo é recusado (REBANHO_LEDGER_SOMENTE_POR_COMANDO).
 
   test('movimento marcado cancelado SEM prova (escrita direta, sem operação idempotente) → bloqueado', async () => {
@@ -303,11 +303,11 @@ describe('LOTES-R1 3 — sem histórico: exclusão física como antes', () => {
   test('lote recém-lançado (com correção do lançamento pelo cadastro: nota fiscal) → elegível sem histórico; no ledger vira tombstone', async () => {
     const c = await cenario();
     const l = await criarLote(c, { area: c.A });
-    // Etapa 3C (D-PROD-412): o peso é do grupo/linha (correção do lançamento), não do cabeçalho.
+    // Etapa 3C (D-PROD-413): o peso é do grupo/linha (correção do lançamento), não do cabeçalho.
     assert.equal((await patch(c, l.id, { nota_fiscal: 'NF-123' })).statusCode, 200);
     await exigirTipo(c, l.id, 'exclusao_fisica');
     assert.equal((await excluir(c, l.id)).statusCode, 204);
-    // Etapa 3C (D-PROD-412): toda fazenda está no ledger — a entrada é cancelada no ledger e o cadastro vira tombstone
+    // Etapa 3C (D-PROD-413): toda fazenda está no ledger — a entrada é cancelada no ledger e o cadastro vira tombstone
     // (a posição tem FK para o lote), como já era na fazenda do ledger (R2E-P1).
     assert.ok((await lote(l.id)).excluido_em);
     assert.equal(await auditDe(c, l.id, 'exclusao_logica'), 1);

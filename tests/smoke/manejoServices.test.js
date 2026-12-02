@@ -119,7 +119,7 @@ describe('L — cadastro de lotes', () => {
     );
   });
 
-  it('L5 — etapa 3C (D-PROD-412): atualizar só grava o cadastro (sem sincronizar nome: a entrada não tem nome gravado)', async () => {
+  it('L5 — etapa 3C (D-PROD-413): atualizar só grava o cadastro (sem sincronizar nome: a entrada não tem nome gravado)', async () => {
     lotes.updateLote.mockResolvedValue({ id: 'l1', observacoes: 'NOVO' });
     await loteCadastro.atualizarLote('l1', { observacoes: 'NOVO' }, { registroAnterior: { observacoes: 'VELHO' } });
     expect(lotes.updateLote).toHaveBeenCalledWith('l1', { observacoes: 'NOVO', campos_personalizados: {} });

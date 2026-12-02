@@ -104,7 +104,7 @@ const CAPACIDADES = {
   pontosSuplementacao: async (empresaId) =>
     daEmpresa(await listPontosSuplementacao(), empresaId).filter((p) => p.status === 'Ativo'),
   linhas: async (empresaId) => daEmpresa(await listLinhas(), empresaId).filter((l) => l.ativo !== false),
-  // R2E-P1 (D-PROD-107) e etapa 3C (D-PROD-412): o mapa mostra as POSIÇÕES (grupos com saldo por pasto); a entrada
+  // R2E-P1 (D-PROD-107) e etapa 3C (D-PROD-413): o mapa mostra as POSIÇÕES (grupos com saldo por pasto); a entrada
   // é só o cadastro. Toda fazenda está no ledger: não há mais leitura do saldo no cadastro de entradas. Erro na
   // consulta propaga.
   lotes: async (empresaId) => {

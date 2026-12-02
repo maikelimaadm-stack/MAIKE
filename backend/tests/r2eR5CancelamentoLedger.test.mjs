@@ -76,7 +76,7 @@ const morte = async (c, q, token = c.tok) => {
 const cancelar = (c, id, token = c.tok, body = { operation_id: opId(), motivo: 'lançado por engano' }) => req('POST', `/movimentacoes-mapa/${id}/cancelamento`, token, body);
 const mov = (id) => prisma().movimentacaoMapa.findUnique({ where: { id } });
 const loteFixo = async (c) => {
-  // Etapa 3C (D-PROD-412): o cadastro guarda só o que entrou (linhas) e o pasto de entrada — sem saldo nem situação.
+  // Etapa 3C (D-PROD-413): o cadastro guarda só o que entrou (linhas) e o pasto de entrada — sem saldo nem situação.
   const l = await prisma().entradaAnimais.findUnique({ where: { id: c.lote.id }, include: { linhas: true } });
   return [l.linhas.reduce((t, x) => t + x.cabecas, 0), l.excluido_em, l.area_entrada_id];
 };

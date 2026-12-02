@@ -63,7 +63,7 @@ export const criar = async (contexto, entrada) => {
     const dados = montarDocumento(auth.clienteId, entrada);
     await travarEventoPai(tx, auth.clienteId, dados.dados.suplementacao_evento_id);
     // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
-    await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados]);
+    await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados], { origens: true });
     const registro = await inserirRegistro(tx, dados);
     await registrarEvento(
       contexto,
@@ -89,7 +89,7 @@ export const criarEmLote = async (contexto, registros) => {
     for (const entrada of registros) {
       const dados = montarDocumento(auth.clienteId, entrada);
       // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
-      await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados]);
+      await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados], { origens: true });
       const registro = await inserirRegistro(tx, dados);
       saida.push(registro);
     }
@@ -145,7 +145,7 @@ export const atualizar = async (contexto, id, entrada) => {
       });
     }
     const patch = montarDocumento(cli, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
-    await exigirLotesDosDocumentos(tx, cli, [patch.dados]);
+    await exigirLotesDosDocumentos(tx, cli, [patch.dados], { origens: true });
     const registro = await atualizarRegistroPorId(tx, cli, id, patch);
     await registrarEvento(
       contexto,

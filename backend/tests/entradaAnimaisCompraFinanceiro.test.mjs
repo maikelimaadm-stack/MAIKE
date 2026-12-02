@@ -236,7 +236,7 @@ describe('CF-7 — edição da entrada com conta a pagar', () => {
       assert.equal(r.statusCode, 409, `${JSON.stringify(mudanca)} ${r.body}`);
       assert.equal(r.json().code, 'ENTRADA_COM_CONTA_A_PAGAR');
     }
-    // Etapa 3C (D-PROD-412): toda fazenda está no ledger — a data da entrada é a do evento ENTRADA e só muda pela
+    // Etapa 3C (D-PROD-413): toda fazenda está no ledger — a data da entrada é a do evento ENTRADA e só muda pela
     // correção da entrada (antes da conta a pagar, o PATCH já a recusa).
     const data = await req('PATCH', `/lotes/${e.id}`, x.tok, { data_entrada: '2027-06-11', versao_esperada: atual.updated_date });
     assert.equal(data.statusCode, 409, data.body);

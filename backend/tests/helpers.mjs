@@ -237,15 +237,15 @@ export const garantirEmpresaDeTeste = async (prisma, clienteId, empresaId) => {
   if (empresa) return;
   const { _max } = await prisma.empresa.aggregate({ where: { cliente_id: clienteId }, _max: { numero_empresa: true } });
   await prisma.empresa.create({
-    // Etapa 3C (D-PROD-412): a entrada de animais entra no ledger, que exige o fuso da fazenda.
+    // Etapa 3C (D-PROD-413): a entrada de animais entra no ledger, que exige o fuso da fazenda.
     data: { id: empresaId, cliente_id: clienteId, numero_empresa: (_max.numero_empresa ?? 0) + 1, apelido: `E-${empresaId}`.slice(0, 40), nome: `Fazenda ${empresaId} ${clienteId}`, fuso_horario: 'America/Sao_Paulo' },
   });
-  // Etapa 3C (D-PROD-412): toda fazenda nasce no ledger.
+  // Etapa 3C (D-PROD-413): toda fazenda nasce no ledger.
   await ativarEmpresaDeTeste(clienteId, empresaId, { prisma });
 };
 
 /**
- * Etapa 3C (D-PROD-412): toda entrada de animais entra no ledger, que exige o pasto (área de entrada) e a data. Cria
+ * Etapa 3C (D-PROD-413): toda entrada de animais entra no ledger, que exige o pasto (área de entrada) e a data. Cria
  * (uma vez por fazenda) um setor e um pasto de teste (e o fuso, se faltar) e devolve os campos que o corpo da entrada leva.
  * @param {any} prisma @param {string} clienteId @param {string} empresaId @param {{ data?: string }} [opcoes]
  * @returns {Promise<{ setor_id: string, area_entrada_id: string, data_entrada: string }>}
@@ -265,7 +265,7 @@ export const pastoDeTeste = async (prisma, clienteId, empresaId, { data = '2026-
 };
 
 /**
- * Etapa 3C (D-PROD-412): a rota `POST /rebanho/ativacao` saiu — toda fazenda nasce no ledger (a do teste, pela
+ * Etapa 3C (D-PROD-413): a rota `POST /rebanho/ativacao` saiu — toda fazenda nasce no ledger (a do teste, pela
  * `criarEmpresaNoLedger` ou pela API). No lugar da chamada antiga, garante a ativação (idempotente) e devolve a mesma
  * forma de resposta 201 que os testes liam.
  * @param {{ empresa_id: string }} corpo o corpo que ia para a rota (só a empresa importa)
@@ -279,7 +279,7 @@ export const ativacaoJaFeita = async (corpo) => {
 };
 
 /**
- * Etapa 3C (D-PROD-412): cria a Empresa DIRETO no banco e grava a ativação do ledger junto — como a criação pela API
+ * Etapa 3C (D-PROD-413): cria a Empresa DIRETO no banco e grava a ativação do ledger junto — como a criação pela API
  * (`POST /empresas`, `ativarEmpresaNova`). Mesmo argumento do `prisma.empresa.create`; devolve o mesmo registro.
  * @param {any} prisma cliente Prisma (ou a transação) @param {any} args
  */
@@ -297,7 +297,7 @@ export const criarEmpresaNoLedger = async (prisma, args) => {
 };
 
 /**
- * Etapa 3C (D-PROD-412): toda fazenda nasce no ledger — a criação pela API (`POST /empresas`) já grava a ativação
+ * Etapa 3C (D-PROD-413): toda fazenda nasce no ledger — a criação pela API (`POST /empresas`) já grava a ativação
  * (`ativarEmpresaNova`). A fazenda criada DIRETO no banco pelo teste ganha a mesma ativação aqui (modelo pasto ×
  * categoria, modo `entradas`), idempotente. `dataCorte` = o início informativo (padrão 2026-01-01, antes das fixtures).
  * @param {string} clienteId @param {string} empresaId @param {{ dataCorte?: string, prisma?: any }} [opcoes]
@@ -403,7 +403,7 @@ export const criarAdminComSessao = async (app, opcoes = {}) => {
   return { admin, login, senha, segredo, headers, codigosRecuperacao: r2.json().codigos_recuperacao, proximoCodigo };
 };
 
-// Etapa 3C (D-PROD-412): as fixtures do DADO LEGADO anterior ao ledger (transferência com derivado, movimento legado
+// Etapa 3C (D-PROD-413): as fixtures do DADO LEGADO anterior ao ledger (transferência com derivado, movimento legado
 // certificado, baixa legada) saíram — escreviam o saldo no cabeçalho da entrada, que não existe mais.
 
 /**

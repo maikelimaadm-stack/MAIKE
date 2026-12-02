@@ -75,7 +75,7 @@ export const ehEntradaNoRebanho = (lote) => !ehLoteDerivadoDeManejo(lote);
  * mesma regra do servidor (`loteService`):
  * - gerado por manejo (as cabeças vieram de outro lote);
  * - registro vinculado (movimentação, suplementação, tarefa, manejo técnico).
- * Etapa 3C (D-PROD-412): o cabeçalho não tem mais saldo para "divergir" da entrada
+ * Etapa 3C (D-PROD-413): o cabeçalho não tem mais saldo para "divergir" da entrada
  * (o que aconteceu depois está no ledger; o servidor confere ao corrigir/excluir).
  *
  * @param {Record<string, any> | null | undefined} lote

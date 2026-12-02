@@ -211,6 +211,19 @@ export const fluxoNaArea = (mov, areaId) => {
 };
 
 /**
+ * Etapa 5 (D-PROD-412): o grupo do pasto que um registro de outra fonte (nutrição, medicamento, sanidade, manejo
+ * técnico) cita. Desde o rebanho no pasto o servidor grava o grupo em `posicao_id` e deixa `lote_id` nulo; o
+ * registro antigo tem só `lote_id`. O registro que cita um grupo antigo (que já saiu) continua no banco e nas listas,
+ * mas não casa com os grupos de hoje (nem por nome: o nome do grupo é outro).
+ * @param {any} registro
+ * @returns {string|undefined}
+ */
+export const idDoGrupoDoRegistro = (registro) => {
+  const id = registro?.posicao_id || registro?.lote_id;
+  return temTexto(id) ? id : undefined;
+};
+
+/**
  * Registros de outras fontes (nutrição, medicamento, sanidade, manejo
  * técnico) que pertencem ao escopo.
  *

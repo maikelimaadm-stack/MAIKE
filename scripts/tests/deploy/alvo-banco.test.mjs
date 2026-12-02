@@ -122,7 +122,7 @@ test('AB-05 runner: conferência reprovada → NÃO migra; aprovada → migra; r
       { migration_name: '20261128100000_remover_atividades', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
       // D-PROD-411: a vigésima primeira CONTRACT (rebanho, etapa 3B-2: CADANIMAIS e limpeza do banco), B33 em migrations.test.mjs.
       { migration_name: '20261203100000_rebanho_cadanimais_contract', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
-      // D-PROD-412: a vigésima segunda CONTRACT (rebanho, etapa 3C: o saldo e o nome saem do cabeçalho da entrada), B34 em migrations.test.mjs.
+      // D-PROD-413: a vigésima segunda CONTRACT (rebanho, etapa 3C: o saldo e o nome saem do cabeçalho da entrada), B34 em migrations.test.mjs.
       { migration_name: '20261204100000_rebanho_cadanimais_cabecalho_contract', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
     ],
     log: () => {},

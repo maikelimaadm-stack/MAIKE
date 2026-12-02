@@ -110,7 +110,7 @@ const transferir = (c, itens, destino, dia) =>
 const pesoObs = async (posicaoId) => (await prisma().pesoRebanho.findMany({ where: { posicao_id: posicaoId, ativa: true }, orderBy: [{ data_operacional: 'asc' }, { createdAt: 'asc' }] })).map((w) => [w.data_operacional.toISOString().slice(0, 10), w.peso_medio_kg === null ? null : Number(w.peso_medio_kg)]);
 const posDb = (id) => prisma().posicaoRebanho.findUnique({ where: { id } });
 
-// Etapa 3C (D-PROD-412): a parte A (reset da fazenda de teste) saiu com o script de reset e o cutover.
+// Etapa 3C (D-PROD-413): a parte A (reset da fazenda de teste) saiu com o script de reset e o cutover.
 
 const MATERIAIS = ['Transferência de Área', 'Morte', 'Abate', 'Nascimento', 'Pesagem', 'Mudança de Categoria', 'Entrada', 'Saída', 'Venda'];
 describe('R2 B — POST genérico não registra fato material numa empresa ativada', () => {
@@ -148,7 +148,7 @@ describe('R2 B — POST genérico não registra fato material numa empresa ativa
     await verificar(c);
   });
 
-  // Etapa 3C (D-PROD-412): B2 (empresa legada com POST genérico) e B3 (ativação × POST genérico) saíram — toda
+  // Etapa 3C (D-PROD-413): B2 (empresa legada com POST genérico) e B3 (ativação × POST genérico) saíram — toda
   // fazenda nasce no ledger.
 
 });

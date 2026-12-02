@@ -41,7 +41,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
  * nunca grava efeito de manejo em Lote — nada de PATCH de saldo/área/status,
  * lote derivado ou fallback com várias requisições. Todo manejo do mapa vai pelos
  * comandos do servidor, que só rodam no ledger (o mapa entrega POSIÇÕES). Etapa 3C
- * (D-PROD-412): toda fazenda está no ledger; sem posição na tela (nada a manejar),
+ * (D-PROD-413): toda fazenda está no ledger; sem posição na tela (nada a manejar),
  * o manejo é recusado aqui, sem requisição.
  */
 const recusarManejoSemLedger = () => {

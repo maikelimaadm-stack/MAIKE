@@ -59,7 +59,7 @@ const getRawValue = (registro, campo) => {
   if (campo.id === "categoria") return registro.categoria_entrada || registro.categoria || "";
   if (campo.id === "categoria_manejo") return registro.categoria_manejo_entrada_nome || registro.categoria_manejo_nome || "";
   if (campo.id === "peso") return registro.peso_entrada_kg ?? registro.peso_medio_kg ?? "";
-  // Etapa 3C (D-PROD-412): o sexo da entrada é o da primeira linha (o cabeçalho não guarda mais sexo).
+  // Etapa 3C (D-PROD-413): o sexo da entrada é o da primeira linha (o cabeçalho não guarda mais sexo).
   if (campo.id === "sexo") return (Array.isArray(registro.linhas) && registro.linhas[0]?.sexo) || registro.sexo || "";
   if (campo.id === "motivo") return registro.motivo_entrada || registro.origem || "";
   return registro[fieldName] ?? "";

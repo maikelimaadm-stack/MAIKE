@@ -1,6 +1,6 @@
 # ETAPA 3C — Sai a fazenda sem ledger e o saldo e o nome do cabeçalho da entrada · branch claude/rebanho-etapa3c-cabecalho · PR #__PR__
 
-Decisão: **D-PROD-412**. Base: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) (D-PROD-389; seção 1.4, o rótulo automático), [`REBANHO-ETAPA3B2-REPORT.md`](./REBANHO-ETAPA3B2-REPORT.md) (D-PROD-411, "Colunas que ficam, e por quê" e "Pendências"). Runbook: [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md).
+Decisão: **D-PROD-413**. Base: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) (D-PROD-389; seção 1.4, o rótulo automático), [`REBANHO-ETAPA3B2-REPORT.md`](./REBANHO-ETAPA3B2-REPORT.md) (D-PROD-411, "Colunas que ficam, e por quê" e "Pendências"). Runbook: [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md).
 
 **A migration NÃO foi aplicada em produção.** Ela é aplicada logo antes do merge, com o GO escrito do proprietário, pelo runbook.
 
@@ -12,7 +12,7 @@ Toda fazenda está no ledger do rebanho (modelo pasto × categoria). Não existe
 
 ### Banco — migration CONTRACT `20261204100000_rebanho_cadanimais_cabecalho_contract`
 
-Vigésima segunda entrada de `MIGRATIONS_CONTRACT_APROVADAS` (decisão `D-PROD-412`), formato de sempre, sem DROP TABLE e sem resto: a guarda pinada e as 15 instruções pinadas, nesta ordem.
+Vigésima segunda entrada de `MIGRATIONS_CONTRACT_APROVADAS` (decisão `D-PROD-413`), formato de sempre, sem DROP TABLE e sem resto: a guarda pinada e as 15 instruções pinadas, nesta ordem.
 
 | # | O quê |
 |---|---|
@@ -76,8 +76,8 @@ Pinagem:
 | `errorCodes.js` | saem `REBANHO_CUTOVER_PENDENTE`, `ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER`, `REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO`, `REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO`, `REBANHO_ATIVACAO_LOTE_SEM_AREA`; entra `REBANHO_ATIVACAO_EMPRESA_NAO_VAZIA` |
 | `scripts/ops` | saem `cutover-rebanho.mjs`, `cutoverRebanhoLib.mjs`, `reset-rebanho-empresa-teste.mjs` e `resetRebanhoEmpresaTesteLib.mjs`; os seeds (`seed-demo-tenant.mjs`, `seed-demo-lotes-mapa.mjs`) sem nome nem saldo |
 | `scripts/dev/e2e-*` | as fazendas dos e2e nascem ativadas; a entrada sem nome nem saldo |
-| `scripts/deploy/premergeMigrateLib.mjs` | a entrada CONTRACT D-PROD-412 e o manifesto |
-| `scripts/gates/gate-rebanho-ssot.mjs` | regra nova `P412-SEM-FAZENDA-SEM-LEDGER` |
+| `scripts/deploy/premergeMigrateLib.mjs` | a entrada CONTRACT D-PROD-413 e o manifesto |
+| `scripts/gates/gate-rebanho-ssot.mjs` | regra nova `P413-SEM-FAZENDA-SEM-LEDGER` |
 | App: `mapaCacheService.js` | o mapa lê só os grupos (sai a leitura das entradas `status = 'Ativo'`) |
 | App: `DetalhesLote.jsx`, `manejoRebanhoService.js` | sai a mensagem "cutover pendente" e o formulário antigo de renomear lote (`RenomearLoteForm.jsx`, apagado) |
 | App: `FormularioLote.jsx`, `TabelaLotes.jsx`, `CadastroLotes.jsx`, `campoEngine.js`, `correcaoEntrada.js`, `saldoLote.js`, `loteCadastroService.js` | sem a chave "Ativo" e sem a coluna "Status" na entrada; o sexo da entrada é o da primeira linha; o PATCH não leva situação nem nome; sem a sincronização do nome e sem o estado esperado do saldo; o "estado divergente" do cabeçalho saiu |

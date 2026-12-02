@@ -180,7 +180,7 @@ describe('R1 — correção elegível: o MESMO fato em todas as superfícies', (
       assert.equal(x.toISOString().slice(0, 10), '2026-10-05');
     }
     await nadaGravado(c, () => corrigir(c, lote, { data_entrada: '2027-07-01' }), 409, 'REBANHO_DATA_FUTURA');
-    // Etapa 3C (D-PROD-412): a fazenda nasce no ledger (modo entradas) — a data de corte é só informativa, sem recusa.
+    // Etapa 3C (D-PROD-413): a fazenda nasce no ledger (modo entradas) — a data de corte é só informativa, sem recusa.
     await nadaGravado(c, () => corrigir(c, lote, { data_entrada: '2026-02-30' }), 400);
   });
 
@@ -511,7 +511,7 @@ describe('R3 — predicado "no estado de entrada" sem falso positivo de categori
     assert.equal(noEstadoDeEntrada({ ...INTACTO, categoria_entrada: null, categoria: 'Vaca' }), true);
     assert.equal(noEstadoDeEntrada({ ...INTACTO, categoria_entrada: null, quantidade_cabecas: 90 }), false);
     assert.equal(noEstadoDeEntrada({ ...INTACTO, categoria_entrada: null, area_atual_id: 'a2' }), false);
-    // Etapa 3C (D-PROD-412): o retrato sem saldo (cadastro lido hoje, auditoria nova) é só o cadastro → no estado da entrada.
+    // Etapa 3C (D-PROD-413): o retrato sem saldo (cadastro lido hoje, auditoria nova) é só o cadastro → no estado da entrada.
     assert.equal(noEstadoDeEntrada({ quantidade_entrada: 100, area_entrada_id: 'a1', categoria_entrada: 'Boi' }), true);
   });
 
@@ -549,7 +549,7 @@ describe('D-PROD-196 — raça predominante e idade média saíram do cadastro d
     const p = await req('PATCH', `/lotes/${criado.id}`, c.tok, { nome: 'LOTE NOVO', raca_predominante: 'ANGUS', idade_media_meses: 24 });
     assert.equal(p.statusCode, 200, p.body);
     const depois = await prisma().entradaAnimais.findFirst({ where: { id: criado.id }, include: { linhas: true } });
-    // Etapa 3C (D-PROD-412): o nome saiu do cabeçalho (o rótulo é calculado); o nome do corpo antigo é ignorado.
+    // Etapa 3C (D-PROD-413): o nome saiu do cabeçalho (o rótulo é calculado); o nome do corpo antigo é ignorado.
     assert.deepEqual([depois.linhas[0].raca, depois.linhas[0].idade_media_meses], [null, null]);
 
     // Corpo só com chaves ignoradas: 200, nada muda, nenhuma auditoria nova.

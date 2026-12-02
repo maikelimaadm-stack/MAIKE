@@ -264,7 +264,7 @@ const semear = async (rotulo) => {
         coordenadas: { coords: POLIGONO, cor: '#16a34a' },
       },
     });
-    // Etapa 3C (D-PROD-412): toda fazenda nasce no ledger (a API grava a ativação na criação da empresa).
+    // Etapa 3C (D-PROD-413): toda fazenda nasce no ledger (a API grava a ativação na criação da empresa).
     await tx.rebanhoLedgerAtivacao.create({ data: { ...base, data_corte: new Date(`${somarDias(hojeEm(FUSO), -365)}T00:00:00.000Z`), modo: 'entradas', modelo: 'pasto_categoria', modelo_ativado_em: new Date() } });
     const entradaCriada = await tx.entradaAnimais.create({
       data: {

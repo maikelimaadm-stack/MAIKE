@@ -92,7 +92,7 @@ describe('P0 — MovimentacaoMapa e MovimentacaoPecuaria', () => {
 
   test('movimentacoes-pecuaria: PATCH e DELETE bloqueados', async () => {
     const c = await cenario();
-    // Etapa 3C (D-PROD-412): toda fazenda está no ledger — o POST genérico é recusado; o registro antigo vem do banco.
+    // Etapa 3C (D-PROD-413): toda fazenda está no ledger — o POST genérico é recusado; o registro antigo vem do banco.
     const recusado = await req('POST', '/movimentacoes-pecuaria', c.tokAdm, { empresa_id: c.empresa.id, tipo: 'Entrada', quantidade: 10 });
     assert.equal(recusado.statusCode, 409);
     const registro = await prisma().movimentacaoPecuaria.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { tipo: 'Entrada', quantidade: 10 } } });
@@ -210,7 +210,7 @@ describe('R2A-R1 — proveniência causal (nunca prova emprestada)', () => {
 });
 
 describe('R2A-R1 — saldo do lote (etapa 3C: só por evento do ledger)', () => {
-  // Etapa 3C (D-PROD-412): o cabeçalho da entrada não guarda mais saldo, status, pasto atual nem categoria — o CAS
+  // Etapa 3C (D-PROD-413): o cabeçalho da entrada não guarda mais saldo, status, pasto atual nem categoria — o CAS
   // (estado esperado) desses campos saiu junto. PATCH com qualquer um deles → 409, com ou sem estado esperado.
   test('PATCH de saldo/área/status/categoria/peso → 409 REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO; nada muda', async () => {
     const c = await cenario();

@@ -87,7 +87,7 @@ const resultadoDe = (pedido) => JSON.parse(pedido.messages.at(-1).content[0].con
 
 let seq = 0;
 
-/** Etapa 3C (D-PROD-412): um grupo do ledger (posição) com saldo, no lugar do antigo lote com saldo no cabeçalho. */
+/** Etapa 3C (D-PROD-413): um grupo do ledger (posição) com saldo, no lugar do antigo lote com saldo no cabeçalho. */
 const grupoDeTeste = (t, areaId, { nome, cabecas, categoria, sexo, peso = null }) =>
   prisma().posicaoRebanho.create({
     data: { cliente_id: t.clienteId, empresa_id: t.empresa.id, area_id: areaId, chave_identidade: chaveDoGrupo({ categoria, sexo }), nome, categoria, sexo, peso_medio_kg: peso, quantidade_cabecas: cabecas },
@@ -163,7 +163,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
       await prisma().medicaoForragem.create({ data: { id: randomUUID(), cliente_id: a.clienteId, empresa_id: a.empresa.id, area_id: a.pasto.id, data_medicao: new Date(`${d}T00:00:00Z`), metodo: 'OLHO', situacao: 'DESCANSO', updatedAt: new Date() } });
     }
     await prisma().medicaoForragem.create({ data: { id: randomUUID(), cliente_id: a.clienteId, empresa_id: a.empresa.id, area_id: outro.id, data_medicao: new Date('2027-06-05T00:00:00Z'), metodo: 'OLHO', situacao: 'PRONTO', updatedAt: new Date() } });
-    // Etapa 3C (D-PROD-412): o rebanho do assistente vem só dos grupos do ledger; um grupo vazio não aparece.
+    // Etapa 3C (D-PROD-413): o rebanho do assistente vem só dos grupos do ledger; um grupo vazio não aparece.
     await grupoDeTeste(a, a.pasto.id, { nome: 'LOTE ATIVO', cabecas: 10, categoria: 'Garrote', sexo: 'Macho' });
     await grupoDeTeste(a, outro.id, { nome: 'LOTE INATIVO', cabecas: 0, categoria: 'Garrote', sexo: 'Macho' });
 
@@ -326,7 +326,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     const base = { cliente_id: a.clienteId, empresa_id: a.empresa.id, setor_id: a.pasto.setor_id, setor_nome: a.pasto.setor_nome, cultura_id: a.pasto.cultura_id, tipo_pastagem: 'MARANDU' };
     const pasto2 = await prisma().areaPastagem.create({ data: { ...base, numero_area: `F2-${randomUUID().slice(0, 6)}`, nome: 'PASTO 2', tamanho_hectares: 25 } });
     await prisma().areaPastagem.create({ data: { ...base, numero_area: `F3-${randomUUID().slice(0, 6)}`, nome: 'RESERVA NORTE', tamanho_hectares: 40, tipo_cultura: 'Reserva' } });
-    // Etapa 3C (D-PROD-412): o rebanho vem dos grupos do ledger (pasto × categoria).
+    // Etapa 3C (D-PROD-413): o rebanho vem dos grupos do ledger (pasto × categoria).
     await grupoDeTeste(a, a.pasto.id, { nome: 'GARROTE A', cabecas: 100, categoria: 'Garrote', sexo: 'Macho', peso: 300 });
     await grupoDeTeste(a, pasto2.id, { nome: 'GARROTE B', cabecas: 50, categoria: 'Garrote', sexo: 'Macho', peso: 280 });
     await grupoDeTeste(a, a.pasto.id, { nome: 'VACAS', cabecas: 20, categoria: 'Vaca', sexo: 'Fêmea', peso: 450 });
@@ -470,7 +470,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
       data: { cliente_id: c, empresa_id: e, setor_id: a.pasto.setor_id, setor_nome: a.pasto.setor_nome, numero_area: `D-${randomUUID().slice(0, 6)}`, nome: 'PASTO DESTINO', tamanho_hectares: 12 },
     });
     // Etapa 3B-1 (D-PROD-410): o ledger é sempre o modelo pasto × categoria — grupos e partidas com origem.
-    // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+    // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
     await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: c, empresa_id: e } });
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c, empresa_id: e, data_corte: new Date('2027-06-01T00:00:00Z'), modo: 'saldo_abertura', modelo: 'pasto_categoria', modelo_ativado_em: new Date() } });
     const origem = await prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: e, numero_lote: '900', motivo_entrada: 'Compra', data_entrada: new Date('2027-05-01T00:00:00Z') } });
