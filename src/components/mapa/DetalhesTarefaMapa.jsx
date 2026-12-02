@@ -2,7 +2,8 @@ import { CORES_PRIORIDADE_TAREFA } from "@/lib/tarefas/prioridade";
 import { versaoVista } from "@/lib/offline/versaoVista";
 import React, { useEffect, useState } from "react";
 import { CalendarClock, Check, CircleX, ClipboardList, FileText, History, MapPin, MessageSquare, Paperclip, Pause, Play, Plus, Repeat, RotateCcw, SquarePen, Trash2, UserMinus, UserPlus } from "lucide-react";
-import { atualizarTarefa, excluirTarefa } from "@/services/tarefasMapaService";
+import { atualizarTarefa } from "@/services/tarefasMapaService";
+import { apagarTarefa, tarefaTeveExecucao, MENSAGEM_TAREFA_COM_EXECUCAO, MENSAGEM_TAREFA_JA_CANCELADA, MENSAGEM_TAREFA_SO_NO_CELULAR, MENSAGEM_TAREFA_JA_APAGADA } from "@/services/exclusaoDeTarefaService";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { excluirFotoGuardada, excluirFotosGuardadasDaTarefa, guardarFotosDaTarefa, enviarOuSepararFotos, EVENTO_TAREFA_COM_FOTOS_ENVIADAS, avisoDeFotosQueNaoCouberam } from "@/services/fotosDeTarefaAguardandoService";
 import useFotosGuardadasDaTarefa from "@/hooks/useFotosGuardadasDaTarefa";
@@ -23,8 +24,8 @@ import FormularioTarefaMapa, { normalizeTaskPriority } from "./FormularioTarefaM
 import HistoricoTarefaPanel, { eventosAguardando, situacaoNaFila } from "./HistoricoTarefaPanel";
 import AcoesTarefa from "./AcoesTarefa";
 import ComentariosTarefa from "./ComentariosTarefa";
-import { estaAtrasada, formatarDuracao, normalizarStatus, tempoTrabalhadoSegundos } from "@/lib/tarefas/regrasDaTarefa";
-import { useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
+import { acoesPossiveis, estaAtrasada, formatarDuracao, normalizarStatus, tempoTrabalhadoSegundos } from "@/lib/tarefas/regrasDaTarefa";
+import { podeAgirNaTarefa, useAcessoATarefas } from "@/lib/tarefas/permissoesDaTarefa";
 import { acoesAguardandoDaTarefa } from "@/services/tarefasAcoesService";
 import { eventosDaFilaDeEnvio } from "@/services/sincronizacaoService";
 // Sem uso (o stub devolve null), como antes: a importação só mantém o arquivo
@@ -220,6 +221,10 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const acesso = useAcessoATarefas();
   const [showEdit, setShowEdit] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
+  // D-PROD-418: o servidor já disse que esta tarefa tem execução (a tela tinha dados velhos): não chama de novo.
+  const [servidorDisseComExecucao, setServidorDisseComExecucao] = useState(false);
+  // D-PROD-418: cada toque em "Cancelar tarefa" no aviso abre a janela do cancelamento (AcoesTarefa).
+  const [pedidoDeCancelar, setPedidoDeCancelar] = useState(0);
   // D-PROD-324: fotos desta tarefa tiradas sem internet, guardadas no aparelho esperando a internet: aparecem na
   // galeria (abrem em tela cheia) e podem ser excluídas antes de subir.
   const fotosGuardadas = useFotosGuardadasDaTarefa(tarefa?.id);
@@ -467,22 +472,59 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const aguardando = eventosAguardando(acoesNaFila, currentTarefa.id, acesso?.nomeUsuario || null);
   const ultimosDias = diasDosEventos([...aguardando, ...historico].slice(0, ULTIMOS_EVENTOS));
 
+  // D-PROD-418: a tarefa já teve execução (pelo histórico e pelas ações ainda no celular)? O servidor não deixa apagar.
+  const teveExecucao = servidorDisseComExecucao || tarefaTeveExecucao([...aguardando, ...historico]);
+
+  /** O que a tela faz depois que a tarefa saiu (do servidor ou só do celular). */
+  const aposSair = async () => {
+    // D-PROD-387: as fotos dela guardadas no celular saem junto (ficavam presas tentando subir)
+    await excluirFotosGuardadasDaTarefa(currentTarefa.id);
+    queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
+    queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
+    queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
+    window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
+    onExcluida?.(currentTarefa);
+  };
+
+  /**
+   * D-PROD-418: a tarefa tem execução — explica e, se ainda dá para cancelar (e a pessoa pode), oferece o botão
+   * "Cancelar tarefa" ali mesmo (abre a janela do motivo, a mesma do rodapé).
+   */
+  const explicarComExecucao = () => {
+    if (status === "Cancelada") {
+      toast.warning(MENSAGEM_TAREFA_JA_CANCELADA);
+      return;
+    }
+    const podeCancelar = acoesPossiveis(status).includes("cancelar") && podeAgirNaTarefa(currentTarefa, acesso);
+    toast.warning(MENSAGEM_TAREFA_COM_EXECUCAO, {
+      duration: 10000,
+      ...(podeCancelar ? { action: { label: "Cancelar tarefa", onClick: () => setPedidoDeCancelar((n) => n + 1) } } : {}),
+    });
+  };
+
   // D-PROD-321: excluir a tarefa (antes, só pela grade antiga da Gestão de Tarefas).
   const excluir = async () => {
     if (excluindo) return;
+    // D-PROD-418: com execução, nem pergunta nem chama o servidor (ele recusaria): explica.
+    if (teveExecucao) {
+      explicarComExecucao();
+      return;
+    }
     const ok = await confirmarExclusao(`Excluir a tarefa "${titulo || "Tarefa"}"? O histórico dela também sai.`);
     if (!ok) return;
     setExcluindo(true);
     try {
-      await excluirTarefa(currentTarefa.id);
-      // D-PROD-387: as fotos dela guardadas no celular saem junto (ficavam presas tentando subir)
-      await excluirFotosGuardadasDaTarefa(currentTarefa.id);
-      queryClient.invalidateQueries({ queryKey: ["tarefas-mapa"] });
-      queryClient.invalidateQueries({ queryKey: ["mapa-tarefas"] });
-      queryClient.invalidateQueries({ queryKey: ["gestao-tarefas-unificada"] });
-      window.dispatchEvent(new CustomEvent("atualizar-mapa", { detail: { cacheKeys: CHAVES_DO_MAPA_DA_TAREFA } }));
-      toast.success("Tarefa excluída.");
-      onExcluida?.(currentTarefa);
+      const resultado = await apagarTarefa(currentTarefa.id);
+      if (resultado === "com_execucao") {
+        setServidorDisseComExecucao(true);
+        atualizarHistorico(currentTarefa.id, currentTarefa.empresa_id);
+        explicarComExecucao();
+        return;
+      }
+      await aposSair();
+      if (resultado === "so_no_celular") toast.success(MENSAGEM_TAREFA_SO_NO_CELULAR);
+      else if (resultado === "ja_apagada") toast.info(MENSAGEM_TAREFA_JA_APAGADA);
+      else toast.success("Tarefa excluída.");
     } catch (erro) {
       toast.error(`Erro ao excluir: ${getApiErrorMessage(erro, "Tente novamente")}`);
     } finally {
@@ -496,7 +538,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   ].filter(Boolean);
   const rodape = (
     <>
-      <AcoesTarefa tarefa={{ ...currentTarefa, status }} acesso={acesso} onFeito={aposAcao} />
+      <AcoesTarefa tarefa={{ ...currentTarefa, status }} acesso={acesso} onFeito={aposAcao} pedidoDeCancelar={pedidoDeCancelar} />
       {pilulas.length ? (
         // A regra de quem vê é a do servidor (acima), fora da leitura do texto do botão.
         <div data-permissao-explicita="">
