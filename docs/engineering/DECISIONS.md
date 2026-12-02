@@ -11913,11 +11913,26 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fica para depois:** os renames de coluna do plano (`numero_lote`→`numero_entrada`, `motivo_entrada`→`tipo`, `area_entrada_*`→`area_destino_*`). O rateio antigo do consumo do cocho para linhas antigas só com `lote_id` não pondera sem as cabeças da entrada: cai nas cabeças gravadas na linha (nunca grava consumo zero).
 - **Gate:** `gate:rebanho-ssot` ganha a regra `P413-SEM-FAZENDA-SEM-LEDGER` (as colunas não voltam ao model, a rota de ativação, o cutover e o reset não voltam, a criação da empresa ativa o ledger e a entrada recusa sem a ativação).
 
+## D-PROD-414 — Mover lotes no mapa do Google: dois toques (pega o lote, toca no pasto de destino)
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: "Ajuste o botão de arrastar para mover lotes, eu clico nele mas a função não está funcionando" · **Migration:** nenhuma · **APK:** não precisa (o Mapa Geral é do site; o app recebe na próxima atualização do site) · **Relatório:** [`MAIKE-MOVER-LOTE-GOOGLE-D414-REPORT.md`](./MAIKE-MOVER-LOTE-GOOGLE-D414-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-414. O marcador passa a D-PROD-415. Conferir de novo antes do merge (regra A5).
+
+- **Causa:** o arrastar dos lotes (D-PROD-349) só existe no mapa MapLibre. No mapa do Google, que o site e o app usam hoje (D-PROD-366/369/372), `useMarcadoresGoogle.syncLotes` recebia o "pode arrastar" e o ignorava ("arrastar fica para depois"). O botão "Mover" ligava, mas nada no mapa respondia ao gesto. No app os lotes são marcadores nativos do Google, que não arrastam sem mudar o APK.
+- **Decisão:** no mapa do Google, com o "Mover" ligado e a permissão `mover_lotes`, mover é por **dois toques**, igual no site e no app:
+  1. aparece a faixa "Mover lotes: toque no lote que quer mover" (com "Sair", que desliga o Mover);
+  2. o toque no lote o **pega** (todos os lotes daquele ícone); a faixa passa a "Lote X (PASTO): toque no pasto de destino", com "Cancelar";
+  3. o toque num **outro pasto** (ou no lote de outro pasto) abre a **mesma movimentação** que o arrastar abre no MapLibre, já com o pasto de destino (`open-movimentacao` com `areaDestinoId`). Tocar de novo no lote pego, ou no próprio pasto dele, solta sem mover.
+- Com o Mover ligado no mapa do Google, o toque no lote pega em vez de abrir os detalhes. Sem lote pego, o toque no pasto abre o pasto como sempre. Desligar o Mover solta o lote pego. No MapLibre nada muda: o arrastar continua como estava.
+- **Onde:** `src/domain/mapa/moverLotePorToque.js` (novo, puro: `toqueNoLoteAoMover`, `toqueNoPastoAoMover`, `fraseDoLotePego`), `src/pages/MapaGeral.jsx` (o estado do lote pego, a faixa, `abrirMovimentacaoPara`, que o arrastar também usa).
+- **Testes:** `tests/smoke/moverLotePorToqueD414.test.js` (ML1 a ML4).
+
 ## D-PROD-416 — Rebanho: sobras das etapas 3C e 5 (só código, sem migration)
 
 **Data:** 2026-12-02 · **Origem:** pedido do proprietário "Rebanho — sobras das etapas 3C e 5 (só código, sem migration)", das pendências de [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) e [`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md) · **Migration:** nenhuma · **APK:** não precisa (só servidor) · **Relatório:** [`REBANHO-SOBRAS-REPORT.md`](./REBANHO-SOBRAS-REPORT.md)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-416 (a D-PROD-414 está reservada pela PR #505 e a D-PROD-415 pela PR #506, renomes da entrada). O marcador passa a D-PROD-417. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-416 (a D-PROD-414 foi da PR #505, já na `main`, e a D-PROD-415 está reservada pela PR #506, renomes da entrada). O marcador passa a D-PROD-417. Conferir de novo antes do merge (regra A5).
 
 - **Regra:** o POST genérico `/movimentacoes-mapa` e `/movimentacoes-pecuaria` não grava fato material em fazenda nenhuma. Com a ativação do ledger, continua 409 `REBANHO_LEDGER_SOMENTE_POR_COMANDO`; **sem a ativação, passa a 409 `REBANHO_LEDGER_INATIVO`** (antes gravava). Desde a etapa 3C (D-PROD-413) toda fazenda tem a ativação, então em produção nada muda. Só a renomeação informativa (whitelist fechada, D-PROD-107) passa.
 - **Saiu do código (morto):** o caminho que gravava o fato sem ledger (`rebanhoLedgerGuardaGenerica.js`); a resolução do nome da área pelo id no POST genérico (`comNomesDeAreaResolvidos`, `buscarNomesDeAreas`), que só servia ao documento com área — os comandos do rebanho leem o nome no banco; o `criarEmLote` dos dois services (sem rota HTTP nem chamador); a lista `capacidades` do `/health` (só levava `rebanho-ledger-cutover-r6`, que o script do cutover lia; o script saiu na 3C e nada mais a lê — nem o app, nem scripts, nem a CI).
