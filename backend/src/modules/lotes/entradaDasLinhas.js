@@ -64,10 +64,10 @@ export const comEntradaDasLinhas = (registro) => {
 /**
  * Etapa 3C: o rótulo de uma ORIGEM (entrada ou nascimento) lida junto das partidas, no lugar do nome que era
  * gravado — a mesma conta da leitura dos grupos (`origensPorPosicao`): a origem NASCIMENTO aparece como "Nascimento".
- * @param {{ motivo_entrada?: string|null, fornecedor_nome?: string|null, cidade_origem?: string|null,
- *   estado_origem?: string|null, numero_lote?: string|null, data_entrada?: unknown }} l
+ * @param {{ tipo?: string|null, fornecedor_nome?: string|null, cidade_origem?: string|null,
+ *   estado_origem?: string|null, numero_entrada?: string|null, data_entrada?: unknown }} l
  * @returns {string|null}
  */
-export const rotuloDaOrigem = (l) => (l?.motivo_entrada
-  ? rotuloDaEntrada({ ...l, motivo_entrada: l.motivo_entrada === 'NASCIMENTO' ? 'Nascimento' : l.motivo_entrada })
+export const rotuloDaOrigem = (l) => (l?.tipo
+  ? rotuloDaEntrada({ ...l, tipo: l.tipo === 'NASCIMENTO' ? 'Nascimento' : l.tipo })
   : null);

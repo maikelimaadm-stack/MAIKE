@@ -18,7 +18,7 @@
  * GREEN: aplicada, a fazenda VAZIA sem a ativação ganha a ativação (as outras ficam como estão), as 10 colunas, a FK da área atual e os 3 índices saíram,
  * e as colunas `lote_id`/`lote_nome` da tarefa com a FK e o índice delas; as entradas (ids e o resto do cabeçalho),
  * as linhas, os grupos, as partidas, os pesos e os eventos ficaram iguais (o total de cabeças também); a RLS
- * segue; e o `migrate diff` contra o schema do repositório é vazio. A 2ª execução não muda nada.
+ * segue (o `migrate diff` contra o schema do repositório é do teste da etapa 3D, D-PROD-415). A 2ª execução não muda nada.
  */
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,6 +40,7 @@ const MIGRATIONS = join(RAIZ, 'backend', 'prisma', 'migrations');
 const NOME_CONTRACT = '20261204100000_rebanho_cadanimais_cabecalho_contract';
 const PASTAS = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const PARTIDA = Object.freeze(PASTAS.filter((n) => n < NOME_CONTRACT));
+/** D-PROD-415: as pastas até esta (as posteriores, como a CONTRACT dos renomes da etapa 3D, ficam fora: o teste delas é o próprio). */
 const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));
 const BANCO = 'maike_cab_teste';
 const COLUNAS_QUE_SAEM = Object.freeze(['nome', 'quantidade_cabecas', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo', 'peso_medio_kg', 'area_atual_id', 'area_atual_nome', 'status']);
@@ -210,7 +211,7 @@ after(async () => {
 
 describe('D-PROD-413 — migration CONTRACT da etapa 3C do rebanho (PostgreSQL real)', () => {
   test('CAB-01 partida: todas as pastas anteriores concluídas (as 89 de produção); as 10 colunas, a FK e os 3 índices existem', async () => {
-    assert.equal(PASTAS.at(-1), NOME_CONTRACT, 'a CONTRACT é a pasta de nome mais recente');
+    assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT, 'a CONTRACT é a última pasta aplicada aqui (D-PROD-415: a da etapa 3D vem depois)');
     assert.equal(PARTIDA.length, 89);
     const h = await historico();
     assert.equal(h.concluidas, 89);
@@ -257,7 +258,7 @@ describe('D-PROD-413 — migration CONTRACT da etapa 3C do rebanho (PostgreSQL r
     assert.ok(cols.includes('lote_id') && cols.includes('lote_nome'), 'as colunas da tarefa ficam');
   });
 
-  test('CAB-05 GREEN: aplica; as 10 colunas, a FK e os 3 índices saem; entradas, linhas, grupos, partidas, pesos e eventos iguais (83 cabeças); RLS; migrate diff vazio', async () => {
+  test('CAB-05 GREEN: aplica; as 10 colunas, a FK e os 3 índices saem; entradas, linhas, grupos, partidas, pesos e eventos iguais (83 cabeças); RLS (o migrate diff é do teste da etapa 3D)', async () => {
     const antes = await retrato();
     assert.equal(antes.total, 83);
     const r = await aplicarPastas(URL_T, ATE_ESTA);
@@ -299,8 +300,9 @@ describe('D-PROD-413 — migration CONTRACT da etapa 3C do rebanho (PostgreSQL r
     await sql(`INSERT INTO "CADANIMAIS" (id, cliente_id, empresa_id, numero_lote, motivo_entrada, "updatedAt") VALUES ('lote-n', '${C}', '${E2}', '97', 'Compra', now())`);
     await sql(`DELETE FROM "CADANIMAIS" WHERE id = 'lote-n'`);
 
-    const diff = await prisma(['migrate', 'diff', '--from-url', URL_T, '--to-schema-datamodel', SCHEMA, '--exit-code'], URL_T);
-    assert.equal(diff.status, 0, `migrate diff não está vazio:\n${diff.saida}`);
+    // D-PROD-415: o `migrate diff` contra o schema do repositório é conferido no teste da CONTRACT da etapa 3D, que
+    // aplica TODAS as pastas (esta deixa os nomes antigos das colunas, que a etapa 3D renomeia).
+    assert.ok(SCHEMA);
   });
 
   test('CAB-06 2ª execução: nada pendente e nada muda', async () => {

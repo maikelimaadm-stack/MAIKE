@@ -106,7 +106,7 @@ const nomeDaArea = (campo) => (o) => ({ [campo]: o.nome });
  * @type {readonly Dependente[]}
  */
 export const DEPENDENTES_NOME_AREA = Object.freeze([
-  { tabela: 'CADANIMAIS', chave: 'area_entrada_id', valores: nomeDaArea('area_entrada_nome') },
+  { tabela: 'CADANIMAIS', chave: 'area_destino_id', valores: nomeDaArea('area_destino_nome') },
   { tabela: 'LancamentoTarefa', chave: 'area_id', valores: nomeDaArea('area_nome') },
   { tabela: 'PontoSuplementacao', chave: 'area_vinculada_id', valores: nomeDaArea('area_vinculada_nome') },
   { tabela: 'Bebedouro', chave: 'pasto_id', valores: nomeDaArea('pasto_nome') },

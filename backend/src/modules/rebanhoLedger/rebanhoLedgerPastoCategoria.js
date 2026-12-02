@@ -146,16 +146,16 @@ const origensAtuais = async (tx, clienteId, posicaoIds) => {
   /** @type {Map<string, any[]>} */
   const m = new Map(ids.map((id) => [id, []]));
   if (!ids.length) return m;
-  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_lote: string|null, motivo_entrada: string|null, data_entrada: Date|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
-    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_lote, l.motivo_entrada, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
+  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_entrada: string|null, tipo: string|null, data_entrada: Date|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
+    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_entrada, l.tipo, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
       FROM "PartidaRebanho" x
       LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
      WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa AND x.origem_id IS NOT NULL
-     GROUP BY x.posicao_id, x.origem_id, l.numero_lote, l.motivo_entrada, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
+     GROUP BY x.posicao_id, x.origem_id, l.numero_entrada, l.tipo, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
     HAVING SUM(x.delta) <> 0`);
   for (const l of linhas) {
     m.get(l.posicao_id)?.push({
-      origem_id: l.origem_id, cabecas: l.cabecas, numero_entrada: l.numero_lote ?? null, tipo: l.motivo_entrada ?? null,
+      origem_id: l.origem_id, cabecas: l.cabecas, numero_entrada: l.numero_entrada ?? null, tipo: l.tipo ?? null,
       data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null, rotulo: rotuloDaOrigem({ ...l, data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null }), sistema_produtivo: l.sistema_produtivo ?? null,
     });
   }
@@ -199,7 +199,7 @@ const comSaldoNaData = async (tx, clienteId, posicoes, areaId, dia) => {
   return m;
 };
 
-/** Mesma ordem estável do modelo por origem (numero_lote — nulo nos grupos — e id). */
+/** Mesma ordem estável do modelo por origem (numero_lote da posição — nulo nos grupos — e id). */
 const ordemEstavel = (a, b) => {
   const n = (p) => (/^\d+$/.test(String(p.numero_lote ?? '').trim()) ? Number(String(p.numero_lote).trim()) : Number.POSITIVE_INFINITY);
   return n(a) - n(b) || String(a.numero_lote ?? '').localeCompare(String(b.numero_lote ?? '')) || String(a.id).localeCompare(String(b.id));
@@ -283,8 +283,8 @@ export const registrarEntradaPastoCategoria = async (tx, contexto, lote, ativaca
   const clienteId = auth.clienteId;
   const linhas = linhasDaEntrada(lote);
   const quantidade = linhas.reduce((t, l) => t + (Number(l.quantidade) || 0), 0);
-  const areaId = lote.area_entrada_id;
-  if (!areaId) throw invalido('lote precisa de área de entrada no ledger', { field: 'area_entrada_id' });
+  const areaId = lote.area_destino_id;
+  if (!areaId) throw invalido('lote precisa de área de entrada no ledger', { field: 'area_destino_id' });
   if (!lote.data_entrada) throw invalido('lote precisa de data de entrada no ledger', { field: 'data_entrada' });
   const dia = diaDoBanco(lote.data_entrada);
   await exigirDiaNoLedger(tx, clienteId, ativacao, dia);

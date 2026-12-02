@@ -49,7 +49,7 @@ const textoOuNulo = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
 export const pagamentoDoCorpo = (bruto, campos, linhas) => {
   if (bruto === undefined || bruto === null) return null;
   const p = /** @type {Record<string, any>} */ (bruto);
-  if (campos.motivo_entrada !== 'Compra') throw invalido('so_compra', 'o pagamento só existe na entrada do tipo Compra');
+  if (campos.tipo !== 'Compra') throw invalido('so_compra', 'o pagamento só existe na entrada do tipo Compra');
   if (!FORMAS_DE_PAGAMENTO.includes(p.forma)) throw invalido('forma_invalida', 'forma do pagamento: a_vista ou a_prazo');
   const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas, cabecas: Number(campos.quantidade_cabecas) || 0 }));
   const custo = contas.custo_total === null ? 0 : centavosDe(contas.custo_total);

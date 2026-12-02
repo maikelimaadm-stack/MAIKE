@@ -17,17 +17,17 @@ export const SELECAO = Object.freeze({
   id: true,
   cliente_id: true,
   empresa_id: true,
-  numero_lote: true,
+  numero_entrada: true,
   identificador_nome: true,
   identificador_sigla: true,
   identificador_cor: true,
   setor_id: true,
   setor_nome: true,
-  area_entrada_id: true,
-  area_entrada_nome: true,
+  area_destino_id: true,
+  area_destino_nome: true,
   sistema_produtivo: true,
   data_entrada: true,
-  motivo_entrada: true,
+  tipo: true,
   origem: true,
   fornecedor_id: true,
   fornecedor_nome: true,
@@ -74,7 +74,7 @@ export const listarLotes = async (clienteId) => {
   // Leitura operacional: lote excluído logicamente (MAIKE-LOTES-R1) fica de fora. Etapa 3A (D-PROD-400): a origem
   // NASCIMENTO do modelo pasto × categoria (criada pelo manejo de nascimento) não é entrada de animais — escondida.
   const registros = await prisma.entradaAnimais.findMany({
-    where: { cliente_id: clienteId, excluido_em: null, NOT: { motivo_entrada: MOTIVO_ORIGEM_NASCIMENTO } },
+    where: { cliente_id: clienteId, excluido_em: null, NOT: { tipo: MOTIVO_ORIGEM_NASCIMENTO } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: SELECAO,
   });
