@@ -1,6 +1,6 @@
 # Estado Atual
 
-**Atualizado em:** 2026-12-02 (missões ativas D-PROD-415 (rebanho por pasto × categoria: etapa 3D, os nomes do plano nas colunas da entrada de animais, CONTRACT, com a janela de compatibilidade do app), D-PROD-413 (rebanho por pasto × categoria: etapa 3C, sai a fazenda sem ledger e o saldo e o nome do cabeçalho da entrada, CONTRACT; e as colunas de lote da tarefa), D-PROD-412 (rebanho por pasto × categoria: etapa 5, os outros módulos leem e gravam no rebanho novo), D-PROD-411 (rebanho por pasto × categoria: etapa 3B-2, CADANIMAIS e limpeza do banco, CONTRACT), D-PROD-410 (rebanho por pasto × categoria: etapa 3B-1, o modelo antigo, a volta e a junção saem do código), D-PROD-407 (rebanho por pasto × categoria: FAZENDA KAIMAN I ativada, cartão removido), D-PROD-406 (rebanho por pasto × categoria: botão de ativação para o administrador), D-PROD-404 (rebanho por pasto × categoria: botão de simulação para o administrador), D-PROD-403 (rebanho por pasto × categoria: etapa 4, movimentações no modelo novo e identificador), D-PROD-400 (rebanho por pasto × categoria: etapa 3A, modelo novo com simulação, ativação e volta), D-PROD-399 (SQLite no app, etapa 1: base sem perder nada), D-PROD-398 (tarefas no app: ações, comentários com áudio, lista e vários responsáveis, fatia 3 de 6), D-PROD-396 (rebanho por pasto × categoria: etapa 2, entrada de animais), D-PROD-392 (tarefas no servidor, fatia 2 de 6), D-PROD-391 (tarefas e offline no padrão do app de campo de referência: levantamento, fatia 1 de 6), D-PROD-393 (sem referências externas: regra R13 e gate), D-PROD-389 (rebanho por pasto × categoria com origem: etapa 1, plano), D-PROD-388 (estoque: impressão pelo Saldo), D-PROD-387 (tarefas sem internet: ponto, fotos, histórico e fila), D-PROD-386 (estoque: relatório "Estoque atual" por categoria), D-PROD-385 (editor no próprio Mapa Geral, app e site; régua; botões; APK 1.0.10), D-PROD-384 (mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto), D-PROD-383 (atividades removidas para recomeçar do zero), D-PROD-382 (estoque: Editar, Duplicar e Excluir no ⚡ da linha), D-PROD-381 (canal de teste do app), D-PROD-380 (sincronização: leve e por baixo), D-PROD-379 (nomes com contorno; no app, tamanho fixo e somem quando não cabem), D-PROD-378 (camada nativa desligada, volta aos marcadores do mapa), D-PROD-376 (mapa do Google no app: camada nativa do Android, APK 1.0.9), D-PROD-375 (mapa do Google, etapa 4: linhas, localização e "Localizar"), D-PROD-374 (mapa do Google: nomes dos pastos e ícones nativos no app, APK 1.0.8), D-PROD-373 (mapa do Google no app: ícones andam com o mapa, APK 1.0.7), D-PROD-371 (estoque na unidade do cadastro, UE-1), D-PROD-372 (mapa do Google no app: marcadores), D-PROD-370 (cadastro de ponto simples), D-PROD-369 (mapa do Google, etapa 2: marcadores no site), D-PROD-368 (cadastro de produto, conversão de unidades), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
+**Atualizado em:** 2026-12-02 (missão concluída: rebanho por pasto × categoria, D-PROD-389 a D-PROD-416, fechamento sem decisão nova; próxima do rebanho: o modo sem internet; missões ativas D-PROD-415 (rebanho por pasto × categoria: etapa 3D, os nomes do plano nas colunas da entrada de animais, CONTRACT, com a janela de compatibilidade do app), D-PROD-413 (rebanho por pasto × categoria: etapa 3C, sai a fazenda sem ledger e o saldo e o nome do cabeçalho da entrada, CONTRACT; e as colunas de lote da tarefa), D-PROD-412 (rebanho por pasto × categoria: etapa 5, os outros módulos leem e gravam no rebanho novo), D-PROD-411 (rebanho por pasto × categoria: etapa 3B-2, CADANIMAIS e limpeza do banco, CONTRACT), D-PROD-410 (rebanho por pasto × categoria: etapa 3B-1, o modelo antigo, a volta e a junção saem do código), D-PROD-407 (rebanho por pasto × categoria: FAZENDA KAIMAN I ativada, cartão removido), D-PROD-406 (rebanho por pasto × categoria: botão de ativação para o administrador), D-PROD-404 (rebanho por pasto × categoria: botão de simulação para o administrador), D-PROD-403 (rebanho por pasto × categoria: etapa 4, movimentações no modelo novo e identificador), D-PROD-400 (rebanho por pasto × categoria: etapa 3A, modelo novo com simulação, ativação e volta), D-PROD-399 (SQLite no app, etapa 1: base sem perder nada), D-PROD-398 (tarefas no app: ações, comentários com áudio, lista e vários responsáveis, fatia 3 de 6), D-PROD-396 (rebanho por pasto × categoria: etapa 2, entrada de animais), D-PROD-392 (tarefas no servidor, fatia 2 de 6), D-PROD-391 (tarefas e offline no padrão do app de campo de referência: levantamento, fatia 1 de 6), D-PROD-393 (sem referências externas: regra R13 e gate), D-PROD-389 (rebanho por pasto × categoria com origem: etapa 1, plano), D-PROD-388 (estoque: impressão pelo Saldo), D-PROD-387 (tarefas sem internet: ponto, fotos, histórico e fila), D-PROD-386 (estoque: relatório "Estoque atual" por categoria), D-PROD-385 (editor no próprio Mapa Geral, app e site; régua; botões; APK 1.0.10), D-PROD-384 (mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto), D-PROD-383 (atividades removidas para recomeçar do zero), D-PROD-382 (estoque: Editar, Duplicar e Excluir no ⚡ da linha), D-PROD-381 (canal de teste do app), D-PROD-380 (sincronização: leve e por baixo), D-PROD-379 (nomes com contorno; no app, tamanho fixo e somem quando não cabem), D-PROD-378 (camada nativa desligada, volta aos marcadores do mapa), D-PROD-376 (mapa do Google no app: camada nativa do Android, APK 1.0.9), D-PROD-375 (mapa do Google, etapa 4: linhas, localização e "Localizar"), D-PROD-374 (mapa do Google: nomes dos pastos e ícones nativos no app, APK 1.0.8), D-PROD-373 (mapa do Google no app: ícones andam com o mapa, APK 1.0.7), D-PROD-371 (estoque na unidade do cadastro, UE-1), D-PROD-372 (mapa do Google no app: marcadores), D-PROD-370 (cadastro de ponto simples), D-PROD-369 (mapa do Google, etapa 2: marcadores no site), D-PROD-368 (cadastro de produto, conversão de unidades), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
 dados e SDK Base44 fora do runtime; Supabase `_prisma_migrations` **14/14** e **38**
 tabelas de app alinhadas ao Prisma — ver
 [`GAP-AUDIT-POS-BASE44-2026-10-27.md`](./GAP-AUDIT-POS-BASE44-2026-10-27.md) e
@@ -9,22 +9,34 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3D: os nomes do plano nas colunas da entrada de animais, com compatibilidade (D-PROD-415)
+## Missão concluída (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA: rebanho por pasto × categoria, com a origem guardada por trás (D-PROD-389 a D-PROD-416)
+
+| Item | Estado |
+|---|---|
+| Situação | **concluída**, menos o modo sem internet (missão própria, a próxima do rebanho; nada começado) |
+| Etapas | plano (D-PROD-389, PR #480); entrada de animais (D-PROD-396, #486); 3A (D-PROD-400, #488); 4 (D-PROD-403, #490); simulação e ativação para o administrador (D-PROD-404 e D-PROD-406, #492, #494, #495); FAZENDA KAIMAN I ativada (D-PROD-407, #496); 3B-1 (D-PROD-410, #498); 3B-2 (D-PROD-411, #500, registro #501); 5 (D-PROD-412, #502); 3C (D-PROD-413, #503, registro #504); sobras (D-PROD-416, #507); 3D (D-PROD-415, #506, registro #509) |
+| Produção | todas no ar; as migrations da 2, 3A, 3B-2, 3C e 3D **aplicadas em produção** (2026-11-30 a 2026-12-02) pelos runbooks; **4.329 = 4.329** cabeças na ativação, na 3B-2, na 3C e na 3D. |
+| Decisão | nenhuma nova (fechamento só de documento) |
+| Relatório | [`REBANHO-MISSAO-FECHAMENTO-REPORT.md`](./REBANHO-MISSAO-FECHAMENTO-REPORT.md) · situação no topo do [plano](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) |
+| Em aberto | decisão do proprietário: congelar ou recalcular `origens[]` ao editar um registro antigo; a variável `REBANHO_MODELO_NOVO_ATIVACAO` pode ser apagada no painel da hospedagem |
+| Próxima | **modo sem internet do rebanho**: tipos `rebanho.*` na fila única, `cocho.lancamento` na `versao: 2`, fim da janela de compatibilidade dos nomes da entrada (`nomesDaEntrada.js`) e subir `nativoMinimo` |
+
+## Missão concluída (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3D: os nomes do plano nas colunas da entrada de animais, com compatibilidade (D-PROD-415)
 
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-415**: `CADANIMAIS.numero_lote` → `numero_entrada` (unique `[cliente_id, numero_entrada]`), `motivo_entrada` → `tipo`, `area_entrada_id/nome` → `area_destino_id/nome`; o banco, o servidor e o app web usam só os nomes novos |
-| Migration | `20261205100000_rebanho_cadanimais_renomes_contract` (CONTRACT, D-PROD-415, só RENAME: nada apagado) — **não aplicada em produção**; aplicar logo antes do merge, pelo runbook |
+| Migration | `20261205100000_rebanho_cadanimais_renomes_contract` (CONTRACT, D-PROD-415, só RENAME: nada apagado) — **aplicada em produção em 2026-12-02** (ver Registro do runbook) |
 | API | janela de compatibilidade: o corpo aceita os nomes antigos e a resposta traz os nomes novos e os antigos (mesmo valor); termina quando a missão do modo sem internet subir a versão mínima do app |
 | Relatório | [`REBANHO-ETAPA3D-REPORT.md`](./REBANHO-ETAPA3D-REPORT.md) · runbook [`REBANHO-ETAPA3D-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3D-RUNBOOK-RELEASE.md) |
 | Próximas | offline (e, com ela, o fim da janela de compatibilidade dos nomes da entrada) |
 
-## Missão ativa (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3C: sai a fazenda sem ledger, o saldo e o nome do cabeçalho da entrada e o lote da tarefa (D-PROD-413)
+## Missão concluída (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3C: sai a fazenda sem ledger, o saldo e o nome do cabeçalho da entrada e o lote da tarefa (D-PROD-413)
 
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-413**: toda fazenda nasce no ledger (`ativarEmpresaNova` na criação); saem a rota de ativação, a ativação de fazenda antiga, o cutover, o reset de teste e a leitura do saldo no cabeçalho (ocupação do pasto, mapa, assistente, cadastro e PATCH da entrada); saem 10 colunas de `CADANIMAIS` (`quantidade_cabecas`, `categoria`, `categoria_manejo_id/nome`, `sexo`, `peso_medio_kg`, `area_atual_id/nome`, `status`, `nome`) e 2 de `LancamentoTarefa` (`lote_id`, `lote_nome`; fecha a pendência da etapa 5) |
-| Migration | `20261204100000_rebanho_cadanimais_cabecalho_contract` (CONTRACT, D-PROD-413) — **não aplicada em produção**; aplicar logo antes do merge, pelo runbook |
+| Migration | `20261204100000_rebanho_cadanimais_cabecalho_contract` (CONTRACT, D-PROD-413) — **aplicada em produção em 2026-12-02** (ver Registro do runbook) |
 | API | a entrada não devolve mais o saldo nem o nome (vale o `rotulo`); o corpo antigo continua aceito (linha única; saldo no PATCH recusado; nome ignorado) |
 | Relatório | [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · runbook [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md) |
 | Próximas | renames de coluna da entrada; offline |
@@ -37,7 +49,7 @@ rollout pausado **D-PROD-41**)
 | Banco | sem migration (só tela) |
 | Relatório | [`MAIKE-ESTOQUE-TRANSFERENCIA-ACOES-D417-REPORT.md`](./MAIKE-ESTOQUE-TRANSFERENCIA-ACOES-D417-REPORT.md) |
 
-## Missão ativa (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 5: os outros módulos no rebanho novo (D-PROD-412)
+## Missão concluída (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 5: os outros módulos no rebanho novo (D-PROD-412)
 
 | Item | Estado |
 |---|---|
@@ -47,17 +59,17 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md) |
 | Próximas | CONTRACT das colunas de lote da tarefa; offline do rebanho (fila `cocho.lancamento` v2) |
 
-## Missão ativa (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3B-2: CADANIMAIS e limpeza do banco (D-PROD-411)
+## Missão concluída (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3B-2: CADANIMAIS e limpeza do banco (D-PROD-411)
 
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-411**: `Lote` → `CADANIMAIS` (model `EntradaAnimais`); uma linha para cada entrada antiga; saem as posições antigas, o rastreio da migração da 3A, 3 colunas da posição e 7 colunas da entrada; `origem_id` NOT NULL + FK; `modelo` NOT NULL DEFAULT + CHECK |
-| Migration | `20261203100000_rebanho_cadanimais_contract` (CONTRACT, D-PROD-411) — **não aplicada em produção**; aplicar logo antes do merge, pelo runbook |
+| Migration | `20261203100000_rebanho_cadanimais_contract` (CONTRACT, D-PROD-411) — **aplicada em produção em 2026-12-01** (ver Registro do runbook) |
 | API | a resposta da entrada mantém os campos; os da entrada vêm das linhas |
 | Relatório | [`REBANHO-ETAPA3B2-REPORT.md`](./REBANHO-ETAPA3B2-REPORT.md) · runbook [`REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md) |
 | Próximas | renames de coluna da entrada; saída do caminho sem ledger (colunas de saldo do cabeçalho); etapa 5 (outros módulos); offline |
 
-## Missão ativa (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3B-1: o modelo antigo sai do código (D-PROD-410)
+## Missão concluída (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3B-1: o modelo antigo sai do código (D-PROD-410)
 
 | Item | Estado |
 |---|---|
@@ -69,7 +81,7 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ETAPA3B1-REPORT.md`](./REBANHO-ETAPA3B1-REPORT.md) |
 | Próximas | etapa 3B-2 (rename `CADANIMAIS`, colunas velhas, `origem_id` NOT NULL + FK); etapa 5 (outros módulos); offline |
 
-## Missão ativa (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA: FAZENDA KAIMAN I ativada (D-PROD-407)
+## Missão concluída (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA: FAZENDA KAIMAN I ativada (D-PROD-407)
 
 | Item | Estado |
 |---|---|
@@ -79,7 +91,7 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ATIVACAO-KAIMAN-REPORT.md`](./REBANHO-ATIVACAO-KAIMAN-REPORT.md) |
 | Próximas | etapa 3B (rename `CADANIMAIS`, colunas velhas, `origem_id` NOT NULL + FK); etapa 5 (outros módulos); offline |
 
-## Missão ativa (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA: botão de ativação para o administrador (D-PROD-406)
+## Missão concluída (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA: botão de ativação para o administrador (D-PROD-406)
 
 | Item | Estado |
 |---|---|
@@ -89,7 +101,7 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ATIVACAO-ADMIN-REPORT.md`](./REBANHO-ATIVACAO-ADMIN-REPORT.md) |
 | Próximas | ligar a trava, o proprietário simula e ativa, conferência no banco, desligar a trava; etapa 3B; etapa 5 |
 
-## Missão ativa (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA: botão de simulação para o administrador (D-PROD-404)
+## Missão concluída (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA: botão de simulação para o administrador (D-PROD-404)
 
 | Item | Estado |
 |---|---|
@@ -98,7 +110,7 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-SIMULACAO-ADMIN-REPORT.md`](./REBANHO-SIMULACAO-ADMIN-REPORT.md) |
 | Próximas | o proprietário simula a FAZENDA KAIMAN I e confere; GO escrito; ativação (runbook 3A, parte 2); etapa 3B; etapa 5 |
 
-## Missão ativa (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 4: movimentações no modelo novo (D-PROD-403)
+## Missão concluída (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 4: movimentações no modelo novo (D-PROD-403)
 
 | Item | Estado |
 |---|---|
@@ -107,7 +119,7 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ETAPA4-REPORT.md`](./REBANHO-ETAPA4-REPORT.md) |
 | Próximas | simulação e ativação da FAZENDA KAIMAN I (GO escrito); etapa 3B; etapa 5 |
 
-## Missão ativa (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3A: modelo novo por fazenda (D-PROD-400)
+## Missão concluída (2026-12-01) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3A: modelo novo por fazenda (D-PROD-400)
 
 | Item | Estado |
 |---|---|
@@ -147,7 +159,7 @@ rollout pausado **D-PROD-41**)
 | Banco | sem migration |
 | Relatório | [`SEM-REFERENCIAS-EXTERNAS-D393-REPORT.md`](./SEM-REFERENCIAS-EXTERNAS-D393-REPORT.md) |
 
-## Missão ativa (2026-11-30) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 2: entrada de animais (D-PROD-396)
+## Missão concluída (2026-11-30) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 2: entrada de animais (D-PROD-396)
 
 | Item | Estado |
 |---|---|
@@ -156,7 +168,7 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md`](./REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md) |
 | Próximas | etapa 3 (motor pasto × categoria, origem na partida, migração por empresa, CONTRACT do rename `CADANIMAIS`) |
 
-## Missão ativa (2026-11-30) — MAIKE-REBANHO-PASTO-CATEGORIA: rebanho por pasto × categoria com a origem por trás (D-PROD-389)
+## Missão concluída (2026-11-30) — MAIKE-REBANHO-PASTO-CATEGORIA: rebanho por pasto × categoria com a origem por trás (D-PROD-389)
 
 | Item | Estado |
 |---|---|

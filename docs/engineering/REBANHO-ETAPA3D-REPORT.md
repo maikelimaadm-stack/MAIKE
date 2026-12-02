@@ -4,7 +4,7 @@ Decisão: **D-PROD-415**. Base: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./RE
 
 > **Numeração:** o marcador da `main` é D-PROD-414, reservado pela PR #505; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-415, que é esta. O marcador passou a D-PROD-416; a PR #507 (sobras das etapas 3C e 5, D-PROD-416) entrou na `main` antes, as duas entradas ficam e o marcador fica em D-PROD-417.
 
-**A migration NÃO foi aplicada em produção.** Ela é aplicada logo antes do merge, com o GO escrito do proprietário, pelo runbook.
+**A migration foi aplicada em produção em 2026-12-02, com o GO escrito do proprietário (ver o Registro do runbook).**
 
 ## O que mudou
 

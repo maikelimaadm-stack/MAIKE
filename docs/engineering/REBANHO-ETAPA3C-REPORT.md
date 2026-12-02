@@ -4,7 +4,7 @@ Decisão: **D-PROD-413**. Base: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./RE
 
 > **Numeração:** a etapa 5 (PR #502) ficou com a D-PROD-412. Depois do merge da `main` (`6a550ca3`) nesta branch, `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-413, que é esta; o marcador passa a D-PROD-414.
 
-**A migration NÃO foi aplicada em produção.** Ela é aplicada logo antes do merge, com o GO escrito do proprietário, pelo runbook.
+**A migration foi aplicada em produção em 2026-12-02, com o GO escrito do proprietário (ver o Registro do runbook).**
 
 ## O que mudou
 
