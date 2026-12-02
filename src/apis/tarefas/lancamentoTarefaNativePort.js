@@ -37,7 +37,10 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
   'data_inicio',
   'data_conclusao',
   'area_id',
+  // Etapa 5 (D-PROD-412): a tarefa fica no grupo do pasto (`posicao_id`). `lote_id` só para o que a fila do aparelho
+  // guardou antes da atualização (o servidor lê como o id do grupo).
   'lote_id',
+  'posicao_id',
   'ponto_suplementacao_id',
   'coordenadas',
   'responsavel_id',

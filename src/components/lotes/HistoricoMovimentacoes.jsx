@@ -31,6 +31,7 @@ import {
   entradasNaArea,
   filtrarRegistrosDeLote,
   fluxoNaArea,
+  idDoGrupoDoRegistro,
   ordenarItensDoHistorico,
   recortarPelaFronteira,
 } from "@/domain/lotes/historicoMovimentacoes";
@@ -269,7 +270,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
 
     const suplementacoes = filtrarRegistrosDeLote({
       registros: registros.suplementacoes,
-      loteId: (r) => r.lote_id,
+      loteId: idDoGrupoDoRegistro,
       loteNome: (r) => r.lote_nome,
       criadoEm: (r) => r.created_date || r.data_lancamento,
       tocaArea: eventoTocaArea,
@@ -281,7 +282,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       source: 'suplementacao',
       sourceLabel: 'Nutrição',
       lote: item.lote_nome,
-      lote_key: item.lote_id || normalize(item.lote_nome),
+      lote_key: idDoGrupoDoRegistro(item) || normalize(item.lote_nome),
       legado: comoLegado(vinculo),
       data_evento: item.data_lancamento,
       created_at: item.created_date || item.data_lancamento,
@@ -294,7 +295,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
 
     const medicamentos = filtrarRegistrosDeLote({
       registros: registros.medicamentos,
-      loteId: (r) => r.lote_id,
+      loteId: idDoGrupoDoRegistro,
       loteNome: (r) => r.lote_nome,
       criadoEm: (r) => r.created_date || r.data_aplicacao,
       contexto,
@@ -305,7 +306,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       source: 'medicamento',
       sourceLabel: 'Medicamento',
       lote: item.lote_nome,
-      lote_key: item.lote_id || normalize(item.lote_nome),
+      lote_key: idDoGrupoDoRegistro(item) || normalize(item.lote_nome),
       legado: comoLegado(vinculo),
       data_evento: item.data_aplicacao,
       created_at: item.created_date || item.data_aplicacao,
@@ -318,7 +319,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
 
     const sanidades = filtrarRegistrosDeLote({
       registros: registros.sanidades,
-      loteId: (r) => r.lote_id,
+      loteId: idDoGrupoDoRegistro,
       loteNome: (r) => r.lote,
       criadoEm: (r) => r.created_date || r.data_evento,
       contexto,
@@ -329,7 +330,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       source: 'sanidade',
       sourceLabel: 'Sanidade',
       lote: item.lote,
-      lote_key: item.lote_id || normalize(item.lote),
+      lote_key: idDoGrupoDoRegistro(item) || normalize(item.lote),
       legado: comoLegado(vinculo),
       data_evento: item.data_evento,
       created_at: item.created_date || item.data_evento,
@@ -341,7 +342,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
 
     const manejosTecnicos = filtrarRegistrosDeLote({
       registros: registros.manejosTecnicos,
-      loteId: (r) => r.lote_id,
+      loteId: idDoGrupoDoRegistro,
       loteNome: (r) => r.nome_lote,
       criadoEm: (r) => r.created_date || r.data_evento,
       contexto,
@@ -352,7 +353,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
       source: 'manejo_tecnico',
       sourceLabel: 'Manejo Técnico',
       lote: item.nome_lote,
-      lote_key: item.lote_id || normalize(item.nome_lote),
+      lote_key: idDoGrupoDoRegistro(item) || normalize(item.nome_lote),
       legado: comoLegado(vinculo),
       data_evento: item.data_evento,
       created_at: item.created_date || item.data_evento,

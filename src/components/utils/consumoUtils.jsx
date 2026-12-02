@@ -184,8 +184,10 @@ export function calcularFechamentoDePeriodo({
 
   const alocacaoMap = new Map((alocacoes || []).map((item) => [item.loteId, item]));
 
+  // Etapa 5 (D-PROD-412): a linha cita o grupo do pasto (`posicao_id`); a linha antiga, o lote (`lote_id`).
+  const chaveDaLinha = (loteSupl) => loteSupl?.posicao_id || loteSupl?.lote_id;
   const patchesDeLote = (lotesDoEvento || []).map((loteSupl) => {
-    const alocacao = alocacaoMap.get(loteSupl.lote_id);
+    const alocacao = alocacaoMap.get(chaveDaLinha(loteSupl));
     const percentualLote = alocacao?.percentualParticipacao ?? safeDivide(loteSupl.cabecas_na_area, evento.total_cabecas_afetadas);
     const consumoDiarioLote = consumoDiarioGrupo * percentualLote;
     const consumoCabecaLote = alocacao?.consumoPorCabecaDiaKg ?? safeDivide(consumoDiarioLote, loteSupl.cabecas_na_area);
@@ -215,7 +217,15 @@ export function calcularFechamentoDePeriodo({
     faixaPercentual,
     custoUnitarioKg,
     compartilhado,
-    pesoMedio: pesoMedioDoPeriodo({ evento, lotesDoEvento, diasPeriodo }),
+    // Etapa 5 (D-PROD-412): a linha lançada sem peso usa o peso do grupo no rebanho no início do período.
+    pesoMedio: pesoMedioDoPeriodo({
+      evento,
+      lotesDoEvento: (lotesDoEvento || []).map((l) => {
+        const pesoDoRebanho = Number(alocacaoMap.get(chaveDaLinha(l))?.pesoMedioKg || 0);
+        return !(Number(l?.peso_medio_lote_kg) > 0) && pesoDoRebanho > 0 ? { ...l, peso_medio_lote_kg: pesoDoRebanho } : l;
+      }),
+      diasPeriodo,
+    }),
     sobraInicialKg,
     sobraHerdada,
   });
