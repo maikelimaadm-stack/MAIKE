@@ -12032,15 +12032,25 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Transferências antigas** (um produto, sem grupo) continuam como estão e seguem o caminho de antes.
 - **Testes:** `backend/tests/depositoCancelarTransferencia.test.mjs` (grupo, lista por documento, replay, tudo ou nada, produto repetido, exclusão do grupo, reconciliação limpa); `tests/smoke/estoqueNovoMovimento.test.jsx` (várias linhas, produto repetido, comando novo, exclusão do grupo).
 
-## D-PROD-423 — Código morto fora do rebanho (só código, sem migration)
+## D-PROD-423 — Rebanho: a procedência (`origens[]`) é recalculada ao editar um registro antigo
+
+**Data:** 2026-12-02 · **Origem:** decisão do proprietário, pergunta em aberto de [`REBANHO-MISSAO-FECHAMENTO-REPORT.md`](./REBANHO-MISSAO-FECHAMENTO-REPORT.md) (resposta: "Recalcular") · **Migration:** nenhuma · **Código:** nenhum (confirma o comportamento atual)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-423 (a D-PROD-422 está reservada pela PR #514). O marcador passa a D-PROD-424.
+
+- **Decisão:** quando um registro antigo de sanidade, manejo técnico ou cocho é editado, o servidor refaz o retrato `origens[]` (o saldo por entrada de animais do grupo na data do registro) com o rebanho como está no dia da edição (`backend/src/shared/lotes/loteVivo.js`). Não se congela o retrato da primeira gravação.
+- **Por quê:** se alguém corrigiu o passado do rebanho (transferência com data antiga, entrada corrigida, movimento cancelado), a procedência certa é a corrigida. Sem correção no passado, o resultado é o mesmo da gravação.
+- **O que não muda:** a gravação nova continua fazendo o retrato na data do registro; registros não editados não mudam.
+
+## D-PROD-424 — Código morto fora do rebanho (só código, sem migration)
 
 **Data:** 2026-12-02 · **Origem:** pedido do proprietário para tirar os três itens sem chamador que o "O que ficou" de [`REBANHO-CODIGO-MORTO-REPORT.md`](./REBANHO-CODIGO-MORTO-REPORT.md) (D-PROD-420) deixou anotados · **Migration:** nenhuma · **APK:** não precisa (nada muda na tela) · **Relatório:** [`CODIGO-MORTO-FORA-REBANHO-REPORT.md`](./CODIGO-MORTO-FORA-REBANHO-REPORT.md)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-423: a `main` marca D-PROD-422, reservada pela PR #514. O marcador passa a D-PROD-424. Conferir de novo antes do merge (regra A5).
+> **Numeração:** nasceu D-PROD-423; antes do merge, a `main` deu a D-PROD-423 à procedência recalculada (PR #517), e esta passa a D-PROD-424 (a D-PROD-422 segue reservada pela PR #514). O marcador passa a D-PROD-425. Conferir de novo antes do merge (regra A5).
 
 - **Regra:** como na D-PROD-420, sai só o que não tem chamador (conferido por busca no app, no servidor, nos scripts, nos gates, nos testes, no E2E e no `apps/admin`). Nenhuma rota, resposta, comando, leitura ou fila muda.
 - **Saiu do app:** `buscarLotePorId` de `src/services/loteCadastroService.js` e, no mesmo arquivo, os irmãos sem chamador `listarIdsDeLotesComMovimentacao`, `validarExclusaoDeLote` (a tela usa `consultarExclusaoDeLotes`/`excluirLotes`; quem decide é o servidor) e `excluirLote`, além de imports sem uso; `categoriaManejoParaMudanca` de `src/domain/lotes/categoriaOficialDerivada.js` (a tela da Mudança de Categoria usa `categoriasManejoParaMudanca` desde a D-PROD-199).
 - **Saiu do servidor:** `backend/src/shared/http/nativeApiPathPrefix.js` (ninguém importava; o servidor tira o prefixo `/api/native` com `reescreverUrlApiNativa` de `config/nativeApiPath.js`).
 - **GARANTIA:** nada grava ou lê diferente; nenhuma tela muda.
 
-<!-- Próxima decisão: D-PROD-424 -->
+<!-- Próxima decisão: D-PROD-425 -->

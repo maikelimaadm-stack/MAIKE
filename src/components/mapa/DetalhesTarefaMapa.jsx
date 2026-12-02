@@ -475,6 +475,16 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   // D-PROD-419: a tarefa já teve execução (pelo histórico e pelas ações ainda no celular)? O servidor não deixa apagar.
   const teveExecucao = servidorDisseComExecucao || tarefaTeveExecucao([...aguardando, ...historico]);
 
+  /**
+   * D-PROD-419 (complemento): um evento de execução foi apagado pelo histórico — a recusa guardada do servidor deixa
+   * de valer; o "Excluir" volta a seguir o histórico (se ainda sobrar execução nele, continua explicando) e, se não
+   * sobrar, pergunta ao servidor de novo.
+   * @param {{ evento?: unknown }|null|undefined} item
+   */
+  const aposExcluirEvento = (item) => {
+    if (tarefaTeveExecucao([item])) setServidorDisseComExecucao(false);
+  };
+
   /** O que a tela faz depois que a tarefa saiu (do servidor ou só do celular). */
   const aposSair = async () => {
     // D-PROD-387: as fotos dela guardadas no celular saem junto (ficavam presas tentando subir)
@@ -684,6 +694,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
           erro={erroHistorico}
           causaDoErro={causaErroHistorico}
           onTentarDeNovo={() => refetchHistorico()}
+          onEventoExcluido={aposExcluirEvento}
         />
       </LancLoteDialogo>
 

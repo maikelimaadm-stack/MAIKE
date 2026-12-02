@@ -30,6 +30,32 @@ Logs de produção de 2026-12-01 ([`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-
 - Os testes da tela da tarefa (`telaTarefaD398`, `detalhesV12Tarefa`, `historicoTarefaExcluirPermissao`, `versaoNaTarefaD358`) seguem verdes.
 - `npm run verify:all`: ver a PR.
 
+## Complemento (2026-12-02) — apagar volta a funcionar quando o histórico de execução some
+
+**Origem:** revisão da PR #511. Depois do 409, a tela guardava a recusa do servidor ("tem execução"). Se um
+administrador apagava os eventos de execução pelo painel do histórico, a recusa guardada continuava e o "Excluir"
+ficava travado até fechar e abrir o detalhe de novo, embora o servidor já deixasse apagar.
+
+**Ajuste pequeno, dentro da D-PROD-419** (sem decisão nova, sem migration, nada muda no servidor):
+
+| Arquivo | Mudança |
+|---|---|
+| `src/components/mapa/HistoricoTarefaPanel.jsx` | prop `onEventoExcluido`: chamada depois que o servidor confirma a exclusão de um evento |
+| `src/components/mapa/DetalhesTarefaMapa.jsx` | `aposExcluirEvento`: se o evento apagado é de execução, a recusa guardada sai; o "Excluir" volta a seguir o histórico (se ainda sobra execução nele, continua explicando; se não sobra, pergunta ao servidor) |
+
+Por que pelo aviso do painel e não por "o histórico mudou": depois do 409 a tela relê o histórico, e uma cópia velha
+(sem a execução) pode chegar depois da nova; olhar só a lista poderia soltar a recusa por engano. O aviso do painel só
+vem quando o servidor confirmou que apagou.
+
+Limite: se os eventos forem apagados em outro aparelho, esta tela só solta a recusa ao abrir o detalhe de novo (como
+antes). O servidor continua sendo quem decide.
+
+Testes: `tests/smoke/tarefaApagarAposHistoricoD419.test.jsx` (3):
+
+- TH-01 409 → recusa mostrada → o evento "Início" sai pelo histórico → "Excluir" volta a chamar o servidor e a tarefa sai (falha sem o ajuste).
+- TH-02 sobra outro evento de execução: continua explicando, sem chamar o servidor.
+- TH-03 o evento apagado não é de execução: a recusa guardada continua.
+
 ## Pendências
 
 - `delete` que entrou na fila sem internet e recebe 409 ao subir: continua em "precisa de atenção" (missão do modo sem internet).
