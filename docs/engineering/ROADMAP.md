@@ -588,6 +588,23 @@ Partes (uma PR cada, nesta ordem):
 Fica fora do SQLite: fotos (arquivos no celular, o banco guarda só o caminho), login e token (armazenamento seguro),
 preferências de tela e, no começo, as telas de consulta e relatórios (continuam como cópia da tela).
 
+## Rebanho por pasto × categoria (registro de 2026-12-02)
+
+**Estado:** **concluída**, menos o modo sem internet. Plano D-PROD-389 ([`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md),
+com a tabela das etapas no topo); etapas D-PROD-396, D-PROD-400, D-PROD-403, D-PROD-404, D-PROD-406, D-PROD-407, D-PROD-410,
+D-PROD-411, D-PROD-412, D-PROD-413, D-PROD-415 e D-PROD-416, todas em produção. O rebanho é contado por pasto × categoria,
+com a origem (a entrada de animais) em cada partida; FAZENDA KAIMAN I ativada em 2026-12-01; 4.329 cabeças antes e
+depois de cada CONTRACT. Fechamento: [`REBANHO-MISSAO-FECHAMENTO-REPORT.md`](./REBANHO-MISSAO-FECHAMENTO-REPORT.md).
+
+**Próxima missão do rebanho: modo sem internet.** Registro de memória: **não está começada nem autorizada por esta
+lista**; entra como missão própria, com decisão própria, quando o proprietário pedir. Conteúdo (plano, seção 5):
+1. Tipos `rebanho.*` na fila única do aparelho (entrada, transferência, baixa, nascimento, pesagem, categoria,
+   identificador); hoje os comandos do rebanho são só online.
+2. Fila `cocho.lancamento` na `versao: 2`.
+3. Fim da janela de compatibilidade dos nomes da entrada (`nomesDaEntrada.js` do servidor e do app, regra
+   `P415-NOMES-DA-ENTRADA`).
+4. Subir `nativoMinimo` em `app-version.json` acima da primeira versão do app com os nomes novos.
+
 ## Fora do roadmap
 
 Plataforma low-code, Studio, MDP/MMM, marketplace, runtime universal, motor de

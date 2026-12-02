@@ -1,5 +1,5 @@
 /**
- * D-PROD-418 — apagar a tarefa explicando o motivo quando não dá.
+ * D-PROD-419 — apagar a tarefa explicando o motivo quando não dá.
  *
  * Em produção (2026-12-01) o "Excluir" da tarefa devolveu:
  *  - 409 `TAREFA_COM_EXECUCAO`: a tarefa já teve execução (Início, Pausa, Retomada, Conclusão, Reabertura ou

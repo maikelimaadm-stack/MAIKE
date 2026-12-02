@@ -221,9 +221,9 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const acesso = useAcessoATarefas();
   const [showEdit, setShowEdit] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
-  // D-PROD-418: o servidor já disse que esta tarefa tem execução (a tela tinha dados velhos): não chama de novo.
+  // D-PROD-419: o servidor já disse que esta tarefa tem execução (a tela tinha dados velhos): não chama de novo.
   const [servidorDisseComExecucao, setServidorDisseComExecucao] = useState(false);
-  // D-PROD-418: cada toque em "Cancelar tarefa" no aviso abre a janela do cancelamento (AcoesTarefa).
+  // D-PROD-419: cada toque em "Cancelar tarefa" no aviso abre a janela do cancelamento (AcoesTarefa).
   const [pedidoDeCancelar, setPedidoDeCancelar] = useState(0);
   // D-PROD-324: fotos desta tarefa tiradas sem internet, guardadas no aparelho esperando a internet: aparecem na
   // galeria (abrem em tela cheia) e podem ser excluídas antes de subir.
@@ -472,7 +472,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   const aguardando = eventosAguardando(acoesNaFila, currentTarefa.id, acesso?.nomeUsuario || null);
   const ultimosDias = diasDosEventos([...aguardando, ...historico].slice(0, ULTIMOS_EVENTOS));
 
-  // D-PROD-418: a tarefa já teve execução (pelo histórico e pelas ações ainda no celular)? O servidor não deixa apagar.
+  // D-PROD-419: a tarefa já teve execução (pelo histórico e pelas ações ainda no celular)? O servidor não deixa apagar.
   const teveExecucao = servidorDisseComExecucao || tarefaTeveExecucao([...aguardando, ...historico]);
 
   /** O que a tela faz depois que a tarefa saiu (do servidor ou só do celular). */
@@ -487,7 +487,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   };
 
   /**
-   * D-PROD-418: a tarefa tem execução — explica e, se ainda dá para cancelar (e a pessoa pode), oferece o botão
+   * D-PROD-419: a tarefa tem execução — explica e, se ainda dá para cancelar (e a pessoa pode), oferece o botão
    * "Cancelar tarefa" ali mesmo (abre a janela do motivo, a mesma do rodapé).
    */
   const explicarComExecucao = () => {
@@ -505,7 +505,7 @@ export default function DetalhesTarefaMapa({ tarefa, onSaved, onRequestSelectLoc
   // D-PROD-321: excluir a tarefa (antes, só pela grade antiga da Gestão de Tarefas).
   const excluir = async () => {
     if (excluindo) return;
-    // D-PROD-418: com execução, nem pergunta nem chama o servidor (ele recusaria): explica.
+    // D-PROD-419: com execução, nem pergunta nem chama o servidor (ele recusaria): explica.
     if (teveExecucao) {
       explicarComExecucao();
       return;

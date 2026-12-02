@@ -1,6 +1,6 @@
-# Tarefas — apagar a tarefa explica o motivo quando não pode (D-PROD-418)
+# Tarefas — apagar a tarefa explica o motivo quando não pode (D-PROD-419)
 
-**Data:** 2026-12-02 · **Decisão:** [D-PROD-418](./DECISIONS.md) · **Migration:** nenhuma · **Servidor:** nada muda
+**Data:** 2026-12-02 · **Decisão:** [D-PROD-419](./DECISIONS.md) · **Migration:** nenhuma · **Servidor:** nada muda
 
 ## Origem
 
@@ -26,7 +26,7 @@ Logs de produção de 2026-12-01 ([`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-
 
 ## Testes
 
-- `tests/smoke/tarefaApagarMensagemD418.test.jsx` (8): TA-01..06.
+- `tests/smoke/tarefaApagarMensagemD419.test.jsx` (8): TA-01..06.
 - Os testes da tela da tarefa (`telaTarefaD398`, `detalhesV12Tarefa`, `historicoTarefaExcluirPermissao`, `versaoNaTarefaD358`) seguem verdes.
 - `npm run verify:all`: ver a PR.
 

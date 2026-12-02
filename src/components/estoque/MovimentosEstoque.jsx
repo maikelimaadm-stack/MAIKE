@@ -15,6 +15,15 @@ import { AvisoGestao } from "@/components/gestao/GestaoFormParts";
 import CancelarTransferenciaDeposito from "@/components/mapa/deposito/CancelarTransferenciaDeposito";
 import { usePodeCancelarLancamentosEstoque } from "@/components/mapa/deposito/usePodeCancelarLancamentosEstoque";
 import { opcoesDeDeposito } from "@/components/estoque/SaldoEstoque";
+import TabelaDocumentosEstoque, {
+  DOCUMENTOS_ESTOQUE_CAMPOS_CARD,
+  DOCUMENTOS_ESTOQUE_COLUNAS,
+  DOCUMENTOS_ESTOQUE_STORAGE_KEY,
+  produtosDoDocumento,
+  rotuloDoDocumento,
+  textoBuscaDocumento,
+  valorDoCampoDocumento,
+} from "@/components/estoque/TabelaDocumentosEstoque";
 import TabelaMovimentosEstoque, {
   MOVIMENTOS_ESTOQUE_CAMPOS_CARD,
   MOVIMENTOS_ESTOQUE_COLUNAS,
@@ -28,9 +37,16 @@ import { listEmpresas } from "@/services/empresaService";
 import { OPCOES_EXCLUIDOS, OPCOES_ORIGEM, OPCOES_TIPO, documentoDaLinha, ehDia, rotuloDoMovimento } from "@/lib/estoqueConsultaRegras";
 import { detalharEntradaEstoque } from "@/services/estoqueEntradasService";
 import { detalharSaidaEstoque } from "@/services/estoqueSaidasService";
-import { listarDepositosDoFiltro, listarMovimentosEstoque, listarProdutosDoFiltro } from "@/services/estoqueConsultaService";
+import { listarDepositosDoFiltro, listarDocumentosEstoque, listarMovimentosEstoque, listarProdutosDoFiltro } from "@/services/estoqueConsultaService";
 
 const NO_OP = () => {};
+
+/** D-PROD-418: a escolha "Ver por documento / por produto" fica guardada no aparelho. */
+const CHAVE_VISAO = "estoque_movimentos_visao_v1";
+const OPCOES_VISAO = [
+  { value: "documento", label: "Por documento" },
+  { value: "produto", label: "Por produto" },
+];
 
 /** Opções do filtro de produto: "Todos" + os produtos (+ o escolhido, mesmo fora das 100 primeiras). */
 export const opcoesDeProduto = (/** @type {Array<{ id: string, nome: string }>} */ produtos, /** @type {{ id: string, nome: string }|null} */ atual) => {
@@ -95,6 +111,24 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
   const [excluidos, setExcluidos] = useState("");
   const mostrarExcluidos = excluidos === "sim";
   const [aberto, setAberto] = useState(/** @type {any} */ (null));
+  // D-PROD-418: a lista por DOCUMENTO (padrão; a seta abre os produtos) ou por produto (o kardex linha a linha).
+  const [visao, setVisaoState] = useState(() => {
+    try {
+      return window.localStorage.getItem(CHAVE_VISAO) === "produto" ? "produto" : "documento";
+    } catch {
+      return "documento";
+    }
+  });
+  const setVisao = useCallback((/** @type {string} */ v) => {
+    const nova = v === "produto" ? "produto" : "documento";
+    setVisaoState(nova);
+    try {
+      window.localStorage.setItem(CHAVE_VISAO, nova);
+    } catch {
+      /* sem armazenamento: vale só nesta visita */
+    }
+  }, []);
+  const porDocumento = visao === "documento";
   const periodoInvertido = Boolean(ehDia(de) && ehDia(ate) && de > ate);
 
   const produtosQuery = useQuery({ queryKey: ["estoque", "filtro-produtos", empresaId], queryFn: () => listarProdutosDoFiltro(empresaId), staleTime: 60 * 1000, enabled: Boolean(empresaId) });
@@ -110,7 +144,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
 
   const fetchPage = useCallback(
     ({ limit, cursor, q }) =>
-      listarMovimentosEstoque(empresaId, {
+      (porDocumento ? listarDocumentosEstoque : listarMovimentosEstoque)(empresaId, {
         limit,
         cursor,
         q,
@@ -122,24 +156,28 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         dataAte: ehDia(ate) ? ate : null,
         incluirExcluidos: mostrarExcluidos,
       }),
-    [empresaId, produto, depositoId, origem, tipo, de, ate, mostrarExcluidos],
+    [porDocumento, empresaId, produto, depositoId, origem, tipo, de, ate, mostrarExcluidos],
   );
 
   const controller = useCadastroBase1Controller({
-    storageKey: MOVIMENTOS_ESTOQUE_STORAGE_KEY,
-    columnIds: MOVIMENTOS_ESTOQUE_CAMPOS_CARD,
+    storageKey: porDocumento ? DOCUMENTOS_ESTOQUE_STORAGE_KEY : MOVIMENTOS_ESTOQUE_STORAGE_KEY,
+    columnIds: porDocumento ? DOCUMENTOS_ESTOQUE_CAMPOS_CARD : MOVIMENTOS_ESTOQUE_CAMPOS_CARD,
     listEnabled: Boolean(empresaId) && !periodoInvertido,
-    queryKey: ["estoque", "movimentos", empresaId, produto?.id ?? null, depositoId, origem, tipo, de, ate, mostrarExcluidos],
+    queryKey: ["estoque", porDocumento ? "documentos" : "movimentos", empresaId, produto?.id ?? null, depositoId, origem, tipo, de, ate, mostrarExcluidos],
     fetchPage,
     duplicateLabelField: "numero",
     searchPlaceholder: "Buscar movimentos…",
     exportFileName: "estoque-movimentos.csv",
-    exportColumns: MOVIMENTOS_ESTOQUE_COLUNAS,
-    getExportFieldValue: valorDoCampoMovimento,
+    exportColumns: porDocumento ? DOCUMENTOS_ESTOQUE_COLUNAS.filter((c) => c.id !== "abrir") : MOVIMENTOS_ESTOQUE_COLUNAS,
+    getExportFieldValue: porDocumento ? valorDoCampoDocumento : valorDoCampoMovimento,
     getRecordTitle: (item) => (item?.id ? `Movimento nº ${item.numero ?? ""}` : "Movimento"),
     getRecordCode: (item) => (item?.numero ? String(item.numero) : undefined),
-    getSearchHaystack: (item) => textoBuscaMovimento(item),
-    mapSearchSuggestion: (item) => ({ id: String(item.id), label: `Nº ${item.numero ?? ""} — ${item.produto_nome ?? ""}`, secondary: rotuloDoMovimento(item) }),
+    getSearchHaystack: (item) => (porDocumento ? textoBuscaDocumento(item) : textoBuscaMovimento(item)),
+    mapSearchSuggestion: (item) => ({
+      id: String(item.id),
+      label: `Nº ${item.numero ?? ""} — ${porDocumento ? produtosDoDocumento(item) : item.produto_nome ?? ""}`,
+      secondary: porDocumento ? rotuloDoDocumento(item) : rotuloDoMovimento(item),
+    }),
     matchRowId: (item, id) => String(item.id) === String(id),
     getRowId: (item) => String(item.id),
     findRowById: (rows, id) => rows.find((r) => String(r.id) === String(id)),
@@ -226,6 +264,20 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     return true;
   };
 
+  /**
+   * D-PROD-418: "Ver detalhes" (e os dois cliques) de uma linha. Na lista por documento, a entrada, a saída e o ajuste
+   * abrem o próprio documento; a transferência e o movimento avulso abrem o detalhe do movimento.
+   * @param {any} linha
+   */
+  const verDetalhes = (linha) => {
+    if (!porDocumento) return setAberto(linha);
+    const doc = { id: String(linha.lancamento_origem_id ?? ""), numero: String(linha.numero ?? "") };
+    if (linha.tipo_documento === "entrada" && doc.id) return setEntradaAberta(doc);
+    if (linha.tipo_documento === "saida" && doc.id) return setSaidaAberta(doc);
+    if (linha.tipo_documento === "ajuste" && doc.id) return setAjusteAberto(doc);
+    return setAberto({ ...linha, id: String(linha.movimento_id || linha.id) });
+  };
+
   /** O ⚡ da linha (grade e cards). @param {any} linha */
   const renderAcoesDaLinha = (linha) => {
     const doc = documentoDaLinha(linha);
@@ -243,9 +295,9 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     return (
       <B1MenuAcoesDaLinha
         rotulo={`Ações do movimento nº ${linha.numero}`}
-        titulo={`Nº ${linha.numero} · ${linha.produto_nome ?? ""}`}
-        subtitulo={rotuloDoMovimento(linha)}
-        grupos={acoes.length ? [[{ key: "detalhes", label: "Ver detalhes", onSelect: () => setAberto(linha) }], acoes] : [[{ key: "detalhes", label: "Ver detalhes", onSelect: () => setAberto(linha) }]]}
+        titulo={`Nº ${linha.numero} · ${porDocumento ? produtosDoDocumento(linha) : linha.produto_nome ?? ""}`}
+        subtitulo={porDocumento ? rotuloDoDocumento(linha) : rotuloDoMovimento(linha)}
+        grupos={acoes.length ? [[{ key: "detalhes", label: "Ver detalhes", onSelect: () => verDetalhes(linha) }], acoes] : [[{ key: "detalhes", label: "Ver detalhes", onSelect: () => verDetalhes(linha) }]]}
         testId={`movimento-acoes-${linha.id}`}
       />
     );
@@ -280,9 +332,11 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
           setAte(p.ate);
         },
       },
+      // D-PROD-418: por documento (a seta abre os produtos) ou por produto (linha a linha, com o saldo).
+      { id: "visao", rotulo: "Ver", nome: "Ver por documento ou por produto", opcoes: OPCOES_VISAO, valor: visao, padrao: "documento", onChange: setVisao, ocultarPadrao: false },
       { id: "excluidos", rotulo: "Mostrar excluídos", nome: "Mostrar excluídos", opcoes: OPCOES_EXCLUIDOS, valor: excluidos, padrao: "", onChange: setExcluidos, ocultarPadrao: true },
     ]),
-    [produtos, produto, depositosComAtual, depositoId, origem, tipo, de, ate, excluidos],
+    [produtos, produto, depositosComAtual, depositoId, origem, tipo, de, ate, excluidos, visao, setVisao],
   );
 
   const listErrorMessage = useMemo(
@@ -390,6 +444,25 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
           ) : null
         }
         listSlot={
+          porDocumento ? (
+            <TabelaDocumentosEstoque
+              rows={controller.visibleRows}
+              emptyText={empresaId ? "Nenhum movimento encontrado com estes filtros." : "Selecione uma fazenda"}
+              onOpen={verDetalhes}
+              renderAcoesDaLinha={renderAcoesDaLinha}
+              isLoading={controller.isLoading}
+              showConfigColunas={controller.showConfigColunas}
+              setShowConfigColunas={controller.setShowConfigColunas}
+              matchesSearch={controller.matchesSearch}
+              resetFiltersKey={controller.chrome.resetFiltersKey}
+              onSelectionChange={controller.chrome.onSelectionChange}
+              onFiltersActiveChange={controller.chrome.setFiltersActive}
+              viewMode={controller.chrome.viewMode === "cards" ? "cards" : "table"}
+              cardFields={controller.cardsPrefs.cardFields}
+              cardsPerRow={controller.cardsPrefs.cardsPerRow}
+              configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
+            />
+          ) : (
           <TabelaMovimentosEstoque
             rows={controller.visibleRows}
             emptyText={empresaId ? "Nenhum movimento encontrado com estes filtros." : "Selecione uma fazenda"}
@@ -407,6 +480,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
             cardsPerRow={controller.cardsPrefs.cardsPerRow}
             configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
           />
+          )
         }
       />
       <JanelaMovimentoEstoque

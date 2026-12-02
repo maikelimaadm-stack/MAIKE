@@ -73,7 +73,7 @@ const soltarPrevia = (u) => {
  * }} props
  *   `acesso`: o `useAcessoATarefas()` de quem monta a tela.
  *   `onFeito`: a tarefa como ficou (do servidor ou a cópia do aparelho) — quem monta atualiza a tela e as listas.
- *   `pedidoDeCancelar`: D-PROD-418 — cada número novo (> 0) abre a janela "Cancelar tarefa" (o aviso de "não pode ser
+ *   `pedidoDeCancelar`: D-PROD-419 — cada número novo (> 0) abre a janela "Cancelar tarefa" (o aviso de "não pode ser
  *   apagada, só cancelada" do detalhe oferece o botão ali mesmo).
  */
 export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar = 0 }) {
@@ -88,7 +88,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
   const previasRef = useRef(previas);
   previasRef.current = previas;
   useEffect(() => () => previasRef.current.forEach(soltarPrevia), []);
-  // D-PROD-418: o detalhe pediu "Cancelar tarefa" (do aviso de que ela não pode ser apagada).
+  // D-PROD-419: o detalhe pediu "Cancelar tarefa" (do aviso de que ela não pode ser apagada).
   useEffect(() => {
     if (!pedidoDeCancelar || !tarefa || !podeAgirNaTarefa(tarefa, acesso)) return;
     if (!acoesPossiveis(normalizarStatus(tarefa.status)).includes("cancelar")) return;

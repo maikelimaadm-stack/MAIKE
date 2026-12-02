@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * D-PROD-418 — apagar a tarefa explica o motivo quando não pode.
+ * D-PROD-419 — apagar a tarefa explica o motivo quando não pode.
  *
  * Em produção (2026-12-01) o DELETE da tarefa devolveu 409 `TAREFA_COM_EXECUCAO` (a pessoa tentou 5 vezes) e 404
  * numa tarefa que só existia no celular; a tela dizia "Não foi possível concluir a operação.".
