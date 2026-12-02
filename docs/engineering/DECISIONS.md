@@ -11986,4 +11986,22 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Base1:** `Base1Grid` ganha o opt-in `renderDetalheDaLinha` (uma linha extra abaixo da linha); com ele a grade não virtualiza. Sem o opt-in, nenhuma outra tela muda.
 - **Testes:** `backend/tests/estoqueConsulta.test.mjs` (agrupamento, transferência, avulso, filtro, cursor, isolamento); `tests/smoke/estoqueNovoMovimento.test.jsx` (seta, subtabela, editar o documento, dois cliques).
 
-<!-- Próxima decisão: D-PROD-419 -->
+## D-PROD-419 — Tarefas: apagar a tarefa explica o motivo quando não pode
+
+**Data:** 2026-12-02 · **Origem:** logs de produção de 2026-12-01 ([`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md), seção do DELETE `/lancamentos-tarefa/:id`): 409 `TAREFA_COM_EXECUCAO` em 6 tentativas (5 na mesma tarefa) e 404 numa tarefa que só existia no celular · **Migration:** nenhuma · **Servidor:** nada muda · **Relatório:** [`TAREFA-APAGAR-MENSAGEM-REPORT.md`](./TAREFA-APAGAR-MENSAGEM-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-418 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-418 aos Movimentos do estoque por documento (PR #512) e passou a indicar `Próxima decisão: D-PROD-419`, que é esta. O marcador passa a D-PROD-420. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** o "Excluir" do detalhe da tarefa mostrava "Não foi possível concluir a operação." no 409 (o código do servidor não é catalogado no app) e "O registro deste anexo não foi encontrado." no 404. A pessoa tentava de novo.
+- **Regra do servidor (igual):** tarefa com execução (Início, Pausa, Retomada, Conclusão, Reabertura ou Cancelamento) não se apaga; se cancela (D-PROD-392).
+- **Tela (`DetalhesTarefaMapa`, serviço `src/services/exclusaoDeTarefaService.js`):**
+  - **Com execução já conhecida** (histórico da tarefa ou ação ainda no celular, com a mesma lista de eventos do servidor): "Excluir" não pergunta nem chama o servidor. Aviso: "Essa tarefa já foi feita (tem execução). Ela não pode ser apagada, só cancelada." com o botão **"Cancelar tarefa"**, que abre a mesma janela do motivo do rodapé (`AcoesTarefa`, prop `pedidoDeCancelar`). O botão só aparece se a tarefa ainda pode ser cancelada e a pessoa pode agir nela. Tarefa já cancelada: "… Ela não pode ser apagada. Ela já está cancelada.". O "Excluir" continua visível (para quem pode excluir): tocar nele explica o motivo, em vez de sumir sem explicação.
+  - **409 do servidor** (a tela tinha dados velhos): o mesmo aviso; o histórico é relido e o toque seguinte não chama o servidor de novo.
+  - **404 com a criação da tarefa na fila do celular** (inclusive a recusada, "precisa de atenção"): a criação sai da fila pelo mesmo "Excluir" da janela de sincronização (`descartarRegistroNaoEnviado`, que leva as fotos guardadas junto). Aviso: "Essa tarefa ainda não tinha sido enviada. Ela foi apagada do celular." Nenhuma fila nova.
+  - **404 sem criação na fila:** a tarefa sai da cópia do celular (`removerRegistroDosCachesOffline`) e da lista. Aviso: "Essa tarefa já tinha sido apagada."
+  - Outros erros: como antes.
+- **Fora:** o `delete` que entra na fila sem internet e recebe 409 ao subir continua indo para "precisa de atenção" (modo sem internet é missão posterior); com a execução conhecida, a tela já não o coloca na fila.
+- **Testes:** `tests/smoke/tarefaApagarMensagemD419.test.jsx` (TA-01..06).
+
+<!-- Próxima decisão: D-PROD-420 -->
+
