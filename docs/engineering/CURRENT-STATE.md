@@ -15,7 +15,7 @@ rollout pausado **D-PROD-41**)
 |---|---|
 | Situação | **concluída**, menos o modo sem internet (missão própria, a próxima do rebanho; nada começado) |
 | Etapas | plano (D-PROD-389, PR #480); entrada de animais (D-PROD-396, #486); 3A (D-PROD-400, #488); 4 (D-PROD-403, #490); simulação e ativação para o administrador (D-PROD-404 e D-PROD-406, #492, #494, #495); FAZENDA KAIMAN I ativada (D-PROD-407, #496); 3B-1 (D-PROD-410, #498); 3B-2 (D-PROD-411, #500, registro #501); 5 (D-PROD-412, #502); 3C (D-PROD-413, #503, registro #504); sobras (D-PROD-416, #507); 3D (D-PROD-415, #506, registro #509) |
-| Produção | todas no ar; as migrations da 2, 3A, 3B-2, 3C e 3D **aplicadas em produção** (2026-11-30 a 2026-12-02) pelos runbooks; **4.329 = 4.329** cabeças na ativação, na 3B-2, na 3C e na 3D. As linhas "não aplicada" dos blocos da 3B-2, 3C e 3D abaixo são de antes da aplicação |
+| Produção | todas no ar; as migrations da 2, 3A, 3B-2, 3C e 3D **aplicadas em produção** (2026-11-30 a 2026-12-02) pelos runbooks; **4.329 = 4.329** cabeças na ativação, na 3B-2, na 3C e na 3D. |
 | Decisão | nenhuma nova (fechamento só de documento) |
 | Relatório | [`REBANHO-MISSAO-FECHAMENTO-REPORT.md`](./REBANHO-MISSAO-FECHAMENTO-REPORT.md) · situação no topo do [plano](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) |
 | Em aberto | decisão do proprietário: congelar ou recalcular `origens[]` ao editar um registro antigo; a variável `REBANHO_MODELO_NOVO_ATIVACAO` pode ser apagada no painel da hospedagem |
@@ -26,7 +26,7 @@ rollout pausado **D-PROD-41**)
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-415**: `CADANIMAIS.numero_lote` → `numero_entrada` (unique `[cliente_id, numero_entrada]`), `motivo_entrada` → `tipo`, `area_entrada_id/nome` → `area_destino_id/nome`; o banco, o servidor e o app web usam só os nomes novos |
-| Migration | `20261205100000_rebanho_cadanimais_renomes_contract` (CONTRACT, D-PROD-415, só RENAME: nada apagado) — **não aplicada em produção**; aplicar logo antes do merge, pelo runbook |
+| Migration | `20261205100000_rebanho_cadanimais_renomes_contract` (CONTRACT, D-PROD-415, só RENAME: nada apagado) — **aplicada em produção em 2026-12-02** (ver Registro do runbook) |
 | API | janela de compatibilidade: o corpo aceita os nomes antigos e a resposta traz os nomes novos e os antigos (mesmo valor); termina quando a missão do modo sem internet subir a versão mínima do app |
 | Relatório | [`REBANHO-ETAPA3D-REPORT.md`](./REBANHO-ETAPA3D-REPORT.md) · runbook [`REBANHO-ETAPA3D-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3D-RUNBOOK-RELEASE.md) |
 | Próximas | offline (e, com ela, o fim da janela de compatibilidade dos nomes da entrada) |
@@ -36,7 +36,7 @@ rollout pausado **D-PROD-41**)
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-413**: toda fazenda nasce no ledger (`ativarEmpresaNova` na criação); saem a rota de ativação, a ativação de fazenda antiga, o cutover, o reset de teste e a leitura do saldo no cabeçalho (ocupação do pasto, mapa, assistente, cadastro e PATCH da entrada); saem 10 colunas de `CADANIMAIS` (`quantidade_cabecas`, `categoria`, `categoria_manejo_id/nome`, `sexo`, `peso_medio_kg`, `area_atual_id/nome`, `status`, `nome`) e 2 de `LancamentoTarefa` (`lote_id`, `lote_nome`; fecha a pendência da etapa 5) |
-| Migration | `20261204100000_rebanho_cadanimais_cabecalho_contract` (CONTRACT, D-PROD-413) — **não aplicada em produção**; aplicar logo antes do merge, pelo runbook |
+| Migration | `20261204100000_rebanho_cadanimais_cabecalho_contract` (CONTRACT, D-PROD-413) — **aplicada em produção em 2026-12-02** (ver Registro do runbook) |
 | API | a entrada não devolve mais o saldo nem o nome (vale o `rotulo`); o corpo antigo continua aceito (linha única; saldo no PATCH recusado; nome ignorado) |
 | Relatório | [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · runbook [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md) |
 | Próximas | renames de coluna da entrada; offline |
@@ -64,7 +64,7 @@ rollout pausado **D-PROD-41**)
 | Item | Estado |
 |---|---|
 | Decisão | **D-PROD-411**: `Lote` → `CADANIMAIS` (model `EntradaAnimais`); uma linha para cada entrada antiga; saem as posições antigas, o rastreio da migração da 3A, 3 colunas da posição e 7 colunas da entrada; `origem_id` NOT NULL + FK; `modelo` NOT NULL DEFAULT + CHECK |
-| Migration | `20261203100000_rebanho_cadanimais_contract` (CONTRACT, D-PROD-411) — **não aplicada em produção**; aplicar logo antes do merge, pelo runbook |
+| Migration | `20261203100000_rebanho_cadanimais_contract` (CONTRACT, D-PROD-411) — **aplicada em produção em 2026-12-01** (ver Registro do runbook) |
 | API | a resposta da entrada mantém os campos; os da entrada vêm das linhas |
 | Relatório | [`REBANHO-ETAPA3B2-REPORT.md`](./REBANHO-ETAPA3B2-REPORT.md) · runbook [`REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md) |
 | Próximas | renames de coluna da entrada; saída do caminho sem ledger (colunas de saldo do cabeçalho); etapa 5 (outros módulos); offline |

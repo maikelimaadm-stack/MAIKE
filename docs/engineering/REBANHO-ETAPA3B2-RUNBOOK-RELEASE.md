@@ -1,6 +1,6 @@
 # MAIKE — Rebanho por pasto × categoria, etapa 3B-2: runbook (migration CONTRACT `CADANIMAIS`) (D-PROD-411)
 
-> **Migration NÃO aplicada em produção.** `SCHEMA_APPLIED_PROD: NÃO`.
+> **Migration aplicada em produção em 2026-12-01 (ver Registro).** `SCHEMA_APPLIED_PROD: SIM`.
 >
 > Cada passo exige o GO escrito do proprietário e para no primeiro desvio com **`RELEASE_BLOCKED`**.
 

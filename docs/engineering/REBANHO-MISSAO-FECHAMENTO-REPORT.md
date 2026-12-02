@@ -38,7 +38,7 @@ A regra da missão: nada muda nos números que já existem. Em cada etapa que me
 
 As etapas sem banco (4, simulação, ativação pelo botão, 3B-1, 5 e sobras) não escrevem partida, posição nem peso fora dos comandos; os relatórios delas trazem a prova nos testes (por exemplo, E5-12 na etapa 5).
 
-Observação: a primeira linha dos runbooks da 3B-2, 3C e 3D e os blocos dessas etapas em `CURRENT-STATE.md` ainda dizem "não aplicada em produção", texto de antes da aplicação. O "Registro" de cada runbook (PRs #501, #504 e #509) é o que vale: as três foram aplicadas.
+Observação: a primeira linha dos runbooks da 3B-2, 3C e 3D e os blocos dessas etapas em `CURRENT-STATE.md` ainda diziam "não aplicada em produção" (texto de antes da aplicação); nesta PR passam a dizer "aplicada em produção em <data> (ver Registro)", com a data do "Registro" de cada runbook (PRs #501, #504 e #509).
 
 ## Como o peão usa hoje
 
