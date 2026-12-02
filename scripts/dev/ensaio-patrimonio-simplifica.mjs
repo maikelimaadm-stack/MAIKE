@@ -265,7 +265,8 @@ const TABELAS_DO_REBANHO_3B2 = ['Lote', 'CADANIMAIS', 'PosicaoRebanho', 'Partida
  * (posterior, sobe no GREEN): o TipoAtividade, que existe na partida e sai no GREEN, fica fora da impressão. D-PROD-396
  * (posterior, sobe no GREEN): sem as 8 colunas da compra da entrada de animais em Lote. D-PROD-400 (posterior, sobe no
  * GREEN): sem as 7 colunas e os 3 índices do modelo pasto × categoria em PartidaRebanho, RebanhoLedgerAtivacao,
- * PosicaoRebanho e Lote.
+ * PosicaoRebanho e Lote. D-PROD-413 (posterior, sobe no GREEN): sem `LancamentoTarefa.lote_id`/`lote_nome` e o índice
+ * delas (a FK já estava fora, D-PROD-411).
  */
 export const SQL_FINGERPRINT_V2 = `WITH patr(t) AS (VALUES ${[...TABELAS_APAGADAS, 'TanqueBemProduto', 'TipoAtividade', ...TABELAS_DEPOIS_DO_CONTRACT, ...TABELAS_DO_REBANHO_3B2].map((t) => `('${t}')`).join(',')}),
 tab AS (
@@ -306,6 +307,8 @@ linhas AS (
      AND NOT (t.t = 'RebanhoLedgerAtivacao' AND a.attname::text IN ('modelo', 'modelo_ativado_em', 'modelo_ativado_por_usuario_id'))
      AND NOT (t.t = 'PosicaoRebanho' AND a.attname::text = 'identificador_desde')
      AND NOT (t.t = 'Lote' AND a.attname::text = 'nascimento_evento_id')
+     -- D-PROD-413 (posterior, sobe no GREEN): a entrada citada pela tarefa sai.
+     AND NOT (t.t = 'LancamentoTarefa' AND a.attname::text IN ('lote_id', 'lote_nome'))
   UNION ALL
   SELECT 'constraint', t.t || '|' || k.conname::text || '|' || k.contype::text || '|' || pg_get_constraintdef(k.oid, true)
     FROM tab t JOIN pg_constraint k ON k.conrelid = t.oid
@@ -324,6 +327,8 @@ linhas AS (
        'AuditLog_cliente_id_entidade_acao_createdAt_id_idx')
      -- D-PROD-400 (posterior, sobe no GREEN): os índices da origem da partida e do evento do nascimento.
      AND i.relname::text NOT IN ('PartidaRebanho_posicao_origem_dia_idx', 'PartidaRebanho_cliente_origem_idx', 'Lote_cliente_nascimento_evento_idx')
+     -- D-PROD-413 (posterior, sobe no GREEN): o índice da entrada citada pela tarefa sai.
+     AND i.relname::text <> 'LancamentoTarefa_cliente_id_lote_id_idx'
   UNION ALL
   SELECT 'politica', p.tablename::text || '|' || p.policyname::text || '|' || p.cmd || '|' || array_to_string(p.roles, ',') || '|' || coalesce(p.qual, '') || '|' || coalesce(p.with_check, '')
     FROM pg_policies p JOIN tab t ON t.t = p.tablename::text WHERE p.schemaname = 'public'

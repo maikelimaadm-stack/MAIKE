@@ -161,8 +161,8 @@ describe('ledger pecuário L1 — cenário do proprietário', () => {
     assert.deepEqual(ev.map((e) => [Number(e.quantidade), e.area_destino_id]), [[1000, A]]);
     const loteDepois = await prisma.entradaAnimais.findUnique({ where: { id: lote.id } });
     assert.equal((await prisma.entradaAnimaisLinha.findFirst({ where: { entrada_id: lote.id } })).cabecas, 1000);
-    assert.equal(loteDepois.quantidade_cabecas, 1000);
-    assert.equal(loteDepois.area_atual_id, A);
+    // Etapa 3C (D-PROD-413): o cabeçalho da entrada não tem mais saldo nem área atual.
+    assert.ok(!('quantidade_cabecas' in loteDepois) && !('area_atual_id' in loteDepois));
     assert.equal(loteDepois.updatedAt.getTime(), lote.updatedAt.getTime(), 'o ledger não escreve no Lote');
   });
 

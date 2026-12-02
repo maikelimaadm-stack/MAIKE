@@ -158,7 +158,8 @@ describe('Modelo novo — entrada', () => {
     assert.equal(gAz.nome, `PASTO A · ${BOI} · AZ`);
     assert.equal(gAz.identificador_desde.toISOString().slice(0, 10), '2026-10-07');
     assert.deepEqual(await porOrigem(c, gAz.id), { [e4.id]: 7 });
-    assert.equal((await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e1.id } } })).quantidade_cabecas, 10, 'Lote não é escrito pelo motor');
+    // Etapa 3C (D-PROD-413): o cabeçalho da entrada não tem mais saldo; o que entrou fica na linha.
+    assert.equal((await prisma().entradaAnimaisLinha.findFirst({ where: { cliente_id: c.cliente.id, entrada_id: e1.id } })).cabecas, 10, 'a linha da entrada não é escrita pelo motor');
     await conferir(c);
   });
 
@@ -288,7 +289,7 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     // Etapa 3B-2 (D-PROD-411): a origem NASCIMENTO nasce com a linha dela (cabeças do evento, sem classificação única).
     assert.deepEqual(o.linhas.map((l) => [l.ordem, l.cabecas, l.categoria]), [[0, 5, '']]);
     assert.equal(o.data_entrada.toISOString().slice(0, 10), '2026-11-02');
-    assert.match(o.nome, /^Nascimento · Nº \d+ · 02\/11\/2026$/);
+    assert.ok(!('nome' in o), 'etapa 3C (D-PROD-413): a origem nasce sem nome (o rótulo é calculado)');
     const lista = await ok(req('GET', '/lotes', c.tok), 200);
     const ids = (Array.isArray(lista) ? lista : lista.itens ?? lista.data ?? []).map((l) => l.id);
     assert.ok(ids.includes(m.id));

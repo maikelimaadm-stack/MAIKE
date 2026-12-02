@@ -19,7 +19,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, garantirEmpresaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -82,8 +82,8 @@ describe('G4 — renomear área propaga o nome por id, na transação do PATCH',
     const s2 = await setor(A.clienteId, 'e2', 'OUTRO');
     const homonima = await area(A.clienteId, s2, { nome: 'PASTO 1' });
 
-    const l = await lote(A.clienteId, 'e1', { area_atual_id: alvo.id, area_atual_nome: 'PASTO 1', area_entrada_id: alvo.id, area_entrada_nome: 'PASTO 1' });
-    const lHomonimo = await lote(A.clienteId, 'e2', { area_atual_id: homonima.id, area_atual_nome: 'PASTO 1' });
+    const l = await lote(A.clienteId, 'e1', { area_entrada_id: alvo.id, area_entrada_nome: 'PASTO 1' });
+    const lHomonimo = await lote(A.clienteId, 'e2', { area_entrada_id: homonima.id, area_entrada_nome: 'PASTO 1' });
     const tar = await tarefa(A.clienteId, 'e1', { area_id: alvo.id, area_nome: 'PASTO 1' });
     const c1 = await cocho(A.clienteId, 'e1', {
       area_vinculada_id: alvo.id,
@@ -119,9 +119,8 @@ describe('G4 — renomear área propaga o nome por id, na transação do PATCH',
     assert.equal(r.json().nome, 'PASTO NORTE');
 
     const lDepois = await prisma().entradaAnimais.findUnique({ where: { id: l.id } });
-    assert.equal(lDepois.area_atual_nome, 'PASTO NORTE');
     assert.equal(lDepois.area_entrada_nome, 'PASTO NORTE');
-    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: lHomonimo.id } })).area_atual_nome, 'PASTO 1');
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: lHomonimo.id } })).area_entrada_nome, 'PASTO 1');
     assert.equal((await prisma().lancamentoTarefa.findUnique({ where: { id: tar.id } })).area_nome, 'PASTO NORTE');
 
     const c1Depois = await prisma().pontoSuplementacao.findUnique({ where: { id: c1.id } });
@@ -207,26 +206,30 @@ describe('G4 — renomear setor propaga no próprio PATCH', () => {
 });
 
 describe('G4 — ocupação derivada na leitura', () => {
-  test('lotes ativos somam cabeças e ocupam; sem gado é Disponível; ledger usa as posições', async () => {
+  // Etapa 3C (D-PROD-413): toda fazenda está no ledger e o cabeçalho da entrada não tem mais saldo; a ocupação vem só
+  // dos grupos do pasto (posições), e a entrada de animais (com qualquer cabeçalho) não ocupa.
+  const grupo = async (c, empresa, areaId, qtd, peso = null) => (await garantirEmpresaDeTeste(prisma(), c, empresa), prisma().posicaoRebanho.create({
+    data: { cliente_id: c, empresa_id: empresa, area_id: areaId, chave_identidade: `k-${randomUUID()}`, nome: 'POS', quantidade_cabecas: qtd, peso_medio_kg: peso },
+  }));
+  test('os grupos do pasto somam cabeças e ocupam; sem gado é Disponível; a entrada de animais não ocupa', async () => {
     const A = await conta();
     const s = await setor(A.clienteId, 'e1', 'RETIRO');
     const comGado = await area(A.clienteId, s, { capacidade_maxima: 100 });
     const vazia = await area(A.clienteId, s, { status_ocupacao: 'Alto', quantidade_atual: 50 });
     const semCapacidade = await area(A.clienteId, s, { status_ocupacao: 'Sobrepastoreado' });
-    await lote(A.clienteId, 'e1', { area_atual_id: comGado.id, quantidade_cabecas: 30, peso_medio_kg: 450 });
-    await lote(A.clienteId, 'e1', { area_atual_id: comGado.id, quantidade_cabecas: 20, peso_medio_kg: 450 });
-    await lote(A.clienteId, 'e1', { area_atual_id: comGado.id, quantidade_cabecas: 99, status: 'Inativo' });
-    await lote(A.clienteId, 'e1', { area_atual_id: comGado.id, quantidade_cabecas: 99, excluido_em: new Date() });
-    await lote(A.clienteId, 'e1', { area_atual_id: semCapacidade.id, quantidade_cabecas: 5 });
+    await grupo(A.clienteId, 'e1', comGado.id, 30, 450);
+    await grupo(A.clienteId, 'e1', comGado.id, 20, 450);
+    await grupo(A.clienteId, 'e1', comGado.id, 0, 450);
+    await grupo(A.clienteId, 'e1', semCapacidade.id, 5);
 
     // Empresa com ledger ativo: conta posições, não lotes.
-    const empresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: A.clienteId, numero_empresa: 1, apelido: 'L', nome: 'Ledger' } });
+    const empresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: A.clienteId, numero_empresa: 99, apelido: 'L', nome: 'Ledger' } });
     const sL = await setor(A.clienteId, empresa.id, 'LEDGER');
     const aL = await area(A.clienteId, sL, { capacidade_maxima: 10 });
     // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
     await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: A.clienteId, empresa_id: empresa.id } });
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: A.clienteId, empresa_id: empresa.id, data_corte: new Date('2026-10-01T00:00:00Z') } });
-    await lote(A.clienteId, empresa.id, { area_atual_id: aL.id, quantidade_cabecas: 500 });
+    await lote(A.clienteId, empresa.id, { area_entrada_id: aL.id });
     await prisma().posicaoRebanho.create({
       data: { cliente_id: A.clienteId, empresa_id: empresa.id, area_id: aL.id, chave_identidade: `k-${randomUUID()}`, nome: 'POS', quantidade_cabecas: 12, peso_medio_kg: 450 },
     });
