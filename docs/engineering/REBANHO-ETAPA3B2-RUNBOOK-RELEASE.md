@@ -125,9 +125,11 @@ Não há reversão automática. Os dados apagados (rastreio da 3A, posições an
 
 | Passo | Quando | Quem | Resultado |
 |---|---|---|---|
-| GO da migration e da lista "O que sai do banco" | — | proprietário | pendente |
-| Backup | — | — | pendente |
-| Antes (§3) | — | — | pendente |
-| Aplicação (§4) | — | — | pendente |
-| Merge da PR | — | proprietário | pendente |
-| Depois (§5) | — | — | pendente |
+| GO da migration e da lista "O que sai do banco" | 2026-12-01 19:47 UTC | proprietário | "GO 3B-2" escrito no chat, sobre a lista do §1 |
+| Backup | 2026-12-01 | — | sem cópia manual do banco: valem o backup diário automático do banco e a planilha Excel "Rebanho FAZENDA KAIMAN I 2026-12-01" (pasto × categoria, origens, entradas) entregue ao proprietário antes do GO |
+| Ensaio | 2026-12-01 19:54 UTC | agente | o mesmo script, num banco local no mesmo ponto (88 migrations): aplicou, e uma segunda execução foi recusada pela guarda sem mudar nada |
+| Antes (§3) | 2026-12-01 19:55 UTC | agente | 88 concluídas, 0 abertas, checksum anterior `2b5e34d8…65b0`, modelo só `pasto_categoria`; 84 entradas (11 excluídas), 0 com cabeças ≤ 0, 0 sem categoria, 0 linhas; 211 posições (112 antigas, 0 ocupadas), 122 pesos das antigas; 0 partidas sem origem e 0 com origem inválida; **4.329 cabeças**; 170 partidas (159 ativas), 95 pesos ativos, 121 eventos; rastreio 1 / 112 / 373 |
+| Aplicação (§4) | 2026-12-01 19:56 UTC | agente | caminho B, uma transação só (guarda do histórico + `migration.sql` integral + registro em `_prisma_migrations`); sem erro |
+| Merge da PR | 2026-12-01 19:56 UTC | agente, com o GO do proprietário | PR #500, squash `e73e3953`; publicação `dpl_7aMvP1ZCaJz487THEqdZN9EgjeRR` pronta |
+| Depois (§5) | 2026-12-01 19:56 UTC | agente | 89 concluídas, checksum `8d7b442e…d485` igual ao pinado; `Lote` não existe, `CADANIMAIS` sim; as 3 tabelas de rastreio saíram; 84 entradas e 84 linhas; 99 posições, 0 antigas; **4.329 cabeças** nas posições e 4.329 nas partidas ativas; 170 partidas (159 ativas), 95 pesos ativos, 0 inativos (os 122 saíram); 121 eventos; `origem_id` NOT NULL com a FK; `modelo` NOT NULL com o CHECK; RLS ligada e 0 permissões públicas em `CADANIMAIS` |
+| Servidor novo no ar | 2026-12-01 até 23:10 UTC | agente | nenhum erro 5xx desde a publicação; leituras do rebanho (`/rebanho/posicoes`, manejos) respondendo 200 |

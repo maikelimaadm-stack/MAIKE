@@ -97,4 +97,5 @@ Nada muda: os comandos do rebanho continuam só online (D-PROD-389). A fila anti
 - Renames de coluna da entrada (`numero_entrada`, `tipo`, `area_destino_*`).
 - Saída do caminho da fazenda sem ledger e, com ela, das colunas de saldo do cabeçalho (`quantidade_cabecas`, `area_atual_*`, `status`, `categoria`, `sexo`, `peso_medio_kg`) e de `nome`.
 - Documentos de outros módulos que citam ids das posições antigas (JSON, sem FK): ficam como histórico; a leitura deles é da etapa 5.
-- Aplicar a migration em produção pelo runbook, com o GO escrito do proprietário, logo antes do merge.
+- ~~Aplicar a migration em produção pelo runbook, com o GO escrito do proprietário, logo antes do merge.~~ Feito em 2026-12-01 (GO "GO 3B-2"); números de antes e depois no "Registro" do runbook: **4.329 = 4.329** cabeças.
+- A variável de ambiente de ativação do modelo novo (já desligada e sem leitor no código desde a 3B-1) pode ser apagada no painel da hospedagem.
