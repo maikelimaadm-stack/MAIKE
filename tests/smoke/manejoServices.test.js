@@ -97,18 +97,18 @@ describe('L — cadastro de lotes', () => {
     expect(proximoNumeroLote([])).toBe('1');
   });
 
-  it('L4 — criar aplica empresa, status e campos personalizados (numero_lote no servidor)', async () => {
+  it('L4 — criar aplica empresa e campos personalizados (numero_lote no servidor; etapa 3C: sem situação)', async () => {
     lotes.createLote.mockResolvedValue({ id: 'novo' });
-    await loteCadastro.criarLote({ nome: 'L' }, { empresaId: EMPRESA });
+    await loteCadastro.criarLote({}, { empresaId: EMPRESA });
     expect(lotes.createLote).toHaveBeenCalledWith(
       expect.objectContaining({
         empresa_id: EMPRESA,
-        status: 'Ativo',
         campos_personalizados: {},
         motivo_entrada: 'Inventário',
       })
     );
     expect(lotes.createLote.mock.calls[0][0]).not.toHaveProperty('numero_lote');
+    expect(lotes.createLote.mock.calls[0][0]).not.toHaveProperty('status');
   });
 
   it('L4b — motivo_entrada maiúsculo vira enum do backend', async () => {
@@ -119,14 +119,11 @@ describe('L — cadastro de lotes', () => {
     );
   });
 
-  it('L5 — atualizar sincroniza referências depois de gravar', async () => {
-    lotes.updateLote.mockResolvedValue({ id: 'l1', nome: 'NOVO' });
-    await loteCadastro.atualizarLote('l1', { nome: 'NOVO' }, { registroAnterior: { nome: 'VELHO' } });
-    expect(lotes.updateLote).toHaveBeenCalled();
-    expect(lotes.sincronizarReferenciasLote).toHaveBeenCalledWith({
-      registro: { id: 'l1', nome: 'NOVO' },
-      registroAnterior: { nome: 'VELHO' },
-    });
+  it('L5 — etapa 3C (D-PROD-412): atualizar só grava o cadastro (sem sincronizar nome: a entrada não tem nome gravado)', async () => {
+    lotes.updateLote.mockResolvedValue({ id: 'l1', observacoes: 'NOVO' });
+    await loteCadastro.atualizarLote('l1', { observacoes: 'NOVO' }, { registroAnterior: { observacoes: 'VELHO' } });
+    expect(lotes.updateLote).toHaveBeenCalledWith('l1', { observacoes: 'NOVO', campos_personalizados: {} });
+    expect(lotes.sincronizarReferenciasLote).not.toHaveBeenCalled();
   });
 
   // MAIKE-LOTES-R1: quem decide é o servidor (elegibilidade); listas da tela não autorizam nem bloqueiam.

@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { codificarCursorConsulta, decodificarCursorConsulta } from '../src/modules/estoqueConsulta/estoqueConsultaCursor.js';
 import { unidadeDeEstoque } from '../src/modules/estoqueConsulta/estoqueConsultaService.js';
@@ -58,7 +58,7 @@ const movimento = (c, e, p, dados) =>
 const cenario = async () => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda ${c}` } });
+  const e = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda ${c}` } });
   const diesel = await produto(c, e.id, 'Diesel S10', 'L', { codigo_interno: 'D10' });
   const ureia = await produto(c, e.id, 'Ureia', 'KG');
   const sal = await produto(c, e.id, 'Sal mineral', 'SACO');
@@ -391,7 +391,7 @@ describe('D-PROD-255 — Movimentos (E2, P1-04)', () => {
     assert.equal((await get(`/estoque/movimentos/${saida.id}${qs({ empresa_id: b.e.id })}`, b.token)).statusCode, 404);
     assert.equal((await get(`/estoque/movimentos/${saida.id}${qs({ empresa_id: x.e.id })}`, b.token)).statusCode, 404);
     // outra empresa do mesmo tenant
-    const e2 = await prisma().empresa.create({ data: { cliente_id: x.c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${x.c}` } });
+    const e2 = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: x.c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${x.c}` } });
     assert.equal((await get(`/estoque/movimentos/${saida.id}${qs({ empresa_id: e2.id })}`, x.token)).statusCode, 404);
     assert.equal((await get(`/estoque/movimentos/inexistente${qs({ empresa_id: x.e.id })}`, x.token)).statusCode, 404);
   });

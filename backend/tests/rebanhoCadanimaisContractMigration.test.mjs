@@ -39,6 +39,8 @@ const MIGRATIONS = join(RAIZ, 'backend', 'prisma', 'migrations');
 const NOME_CONTRACT = '20261203100000_rebanho_cadanimais_contract';
 const PASTAS = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const PARTIDA = Object.freeze(PASTAS.filter((n) => n < NOME_CONTRACT));
+/** D-PROD-412: as pastas até esta (as posteriores, como a CONTRACT da etapa 3C, ficam fora: o teste delas é o próprio). */
+const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));
 const BANCO = 'maike_cad_teste';
 
 /** @type {string} */ let URL_T;
@@ -180,7 +182,7 @@ const semear = async () => {
 const vermelho = async ({ preparar, desfazer, mensagem }) => {
   const antes = await retrato();
   await preparar();
-  const r = await aplicarPastas(URL_T, PASTAS);
+  const r = await aplicarPastas(URL_T, ATE_ESTA);
   assert.notEqual(r.status, 0, 'a guarda tinha de recusar');
   assert.match(r.saida, mensagem);
   assert.match(r.saida, /cadanimais_contract:/);
@@ -214,7 +216,7 @@ after(async () => {
 
 describe('D-PROD-411 — migration CONTRACT da etapa 3B-2 do rebanho (PostgreSQL real)', () => {
   test('CAD-01 partida: todas as pastas anteriores concluídas (as 88 de produção); "Lote", o rastreio e as colunas antigas existem; nenhuma entrada antiga tem linha', async () => {
-    assert.equal(PASTAS.at(-1), NOME_CONTRACT, 'a CONTRACT é a pasta de nome mais recente');
+    assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT, 'a CONTRACT é a última pasta aplicada aqui (D-PROD-412: a da etapa 3C vem depois)');
     assert.equal(PARTIDA.length, 88);
     const h = await historico();
     assert.equal(h.concluidas, 88);
@@ -280,10 +282,10 @@ describe('D-PROD-411 — migration CONTRACT da etapa 3B-2 do rebanho (PostgreSQL
   test('CAD-07 GREEN: aplica; uma linha por entrada com cabeças; posições antigas e rastreio fora; grupos, partidas, pesos e eventos iguais; CADANIMAIS com nomes, NOT NULL, FK e CHECK; migrate diff vazio', async () => {
     const antes = await retrato();
     assert.equal(antes.total, 83);
-    const r = await aplicarPastas(URL_T, PASTAS);
+    const r = await aplicarPastas(URL_T, ATE_ESTA);
     assert.equal(r.status, 0, r.saida);
     const h = await historico();
-    assert.equal(h.concluidas, PASTAS.length);
+    assert.equal(h.concluidas, ATE_ESTA.length);
     assert.equal(h.esta, 1);
 
     // Backfill: as 5 entradas com cabeças e sem linha ganharam UMA (a excluída e a origem NASCIMENTO também); a de 0
@@ -346,14 +348,15 @@ describe('D-PROD-411 — migration CONTRACT da etapa 3B-2 do rebanho (PostgreSQL
     assert.equal((await um(`SELECT modelo FROM "RebanhoLedgerAtivacao" WHERE id = 'atv-2'`)).modelo, 'pasto_categoria', 'DEFAULT');
     await sql(`DELETE FROM "RebanhoLedgerAtivacao" WHERE id = 'atv-2'`);
 
-    const diff = await prisma(['migrate', 'diff', '--from-url', URL_T, '--to-schema-datamodel', SCHEMA, '--exit-code'], URL_T);
-    assert.equal(diff.status, 0, `migrate diff não está vazio:\n${diff.saida}`);
+    // D-PROD-412: o `migrate diff` contra o schema do repositório é conferido no teste da CONTRACT da etapa 3C, que
+    // aplica TODAS as pastas (esta deixa as colunas do saldo do cabeçalho, que a etapa 3C apaga).
+    assert.ok(SCHEMA);
   });
 
   test('CAD-08 2ª execução: nada pendente e nada muda', async () => {
-    const r = await aplicarPastas(URL_T, PASTAS);
+    const r = await aplicarPastas(URL_T, ATE_ESTA);
     assert.equal(r.status, 0, r.saida);
     assert.match(r.saida, /No pending migrations to apply/);
-    assert.equal((await historico()).concluidas, PASTAS.length);
+    assert.equal((await historico()).concluidas, ATE_ESTA.length);
   });
 });

@@ -11,7 +11,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { repartirProporcional } from '../src/modules/rebanhoLedger/proporcional.js';
 
@@ -55,11 +55,11 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const A = await p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: '1', nome: 'PASTO A', tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tok, empresa, setor, A };
-  const at = await ok(req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
+  const at = await ok(ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
   assert.equal(at.modelo, 'pasto_categoria');
   return c;
 };

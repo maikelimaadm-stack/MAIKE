@@ -38,6 +38,8 @@ const cenario = async (nomesAreas = ['TESTE', 'TET']) => {
   const prisma = getPrismaClient();
   const { cliente, credenciais } = await criarTenant();
   const { corpo } = await autenticarNoApp(app, credenciais);
+  // Etapa 3C (D-PROD-412): fazenda SEM a ativação, criada direto no banco — exercita o ramo antigo do POST genérico, que
+  // segue no código (pendência registrada no relatório) e só existe para base anterior ao ledger.
   const empresa = await prisma.empresa.create({ data: { cliente_id: cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await prisma.setor.create({ data: { cliente_id: cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const areas = [];

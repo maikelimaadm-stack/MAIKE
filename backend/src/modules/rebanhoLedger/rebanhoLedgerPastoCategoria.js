@@ -24,6 +24,7 @@
  * (início da ocupação contínua) é da leitura `GET /rebanho/posicoes` e vem nula aqui.
  */
 
+import { rotuloDaOrigem } from '../lotes/entradaDasLinhas.js';
 import { Prisma } from '@prisma/client';
 
 import { AppError } from '../../shared/errors/AppError.js';
@@ -145,17 +146,17 @@ const origensAtuais = async (tx, clienteId, posicaoIds) => {
   /** @type {Map<string, any[]>} */
   const m = new Map(ids.map((id) => [id, []]));
   if (!ids.length) return m;
-  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_lote: string|null, motivo_entrada: string|null, data_entrada: Date|null, nome: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
-    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
+  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_lote: string|null, motivo_entrada: string|null, data_entrada: Date|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
+    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_lote, l.motivo_entrada, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
       FROM "PartidaRebanho" x
       LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
      WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa AND x.origem_id IS NOT NULL
-     GROUP BY x.posicao_id, x.origem_id, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
+     GROUP BY x.posicao_id, x.origem_id, l.numero_lote, l.motivo_entrada, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
     HAVING SUM(x.delta) <> 0`);
   for (const l of linhas) {
     m.get(l.posicao_id)?.push({
       origem_id: l.origem_id, cabecas: l.cabecas, numero_entrada: l.numero_lote ?? null, tipo: l.motivo_entrada ?? null,
-      data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null, rotulo: l.nome ?? null, sistema_produtivo: l.sistema_produtivo ?? null,
+      data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null, rotulo: rotuloDaOrigem({ ...l, data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null }), sistema_produtivo: l.sistema_produtivo ?? null,
     });
   }
   for (const lista of m.values()) lista.sort((a, b) => compararOrigens({ ...a, saldo: a.cabecas }, { ...b, saldo: b.cabecas }));
@@ -266,7 +267,7 @@ const linhasDaEntrada = (lote) => (Array.isArray(lote.linhas)
   : []);
 
 /**
- * ENTRADA — par de `registrarEntradaSeAtivo` (rebanhoLedgerService). Uma posição de GRUPO por linha da entrada (na
+ * ENTRADA — par de `registrarEntrada` (rebanhoLedgerService). Uma posição de GRUPO por linha da entrada (na
  * área de entrada; o identificador do grupo é o da entrada), partida `+cabeças` com `origem_id = lote.id`, peso da
  * linha ponderado com o que o grupo já tinha na data (peso desconhecido contamina: `pesoDerivado`/`combinarPesos`),
  * todas as linhas no MESMO evento ENTRADA (`operation_id = entrada-<lote.id>`, `dados.lote_id`, `dados.modelo`,
@@ -282,7 +283,7 @@ export const registrarEntradaPastoCategoria = async (tx, contexto, lote, ativaca
   const clienteId = auth.clienteId;
   const linhas = linhasDaEntrada(lote);
   const quantidade = linhas.reduce((t, l) => t + (Number(l.quantidade) || 0), 0);
-  const areaId = lote.area_entrada_id ?? lote.area_atual_id;
+  const areaId = lote.area_entrada_id;
   if (!areaId) throw invalido('lote precisa de área de entrada no ledger', { field: 'area_entrada_id' });
   if (!lote.data_entrada) throw invalido('lote precisa de data de entrada no ledger', { field: 'data_entrada' });
   const dia = diaDoBanco(lote.data_entrada);

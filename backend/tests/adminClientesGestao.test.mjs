@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { criarSessaoAdmin, zerarLimitadorAdmin } from '../src/modules/adminMaike/adminSessao.js';
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarAdminComSessao, ORIGEM_ADMIN } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarAdminComSessao, ORIGEM_ADMIN, criarEmpresaNoLedger } from './helpers.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -250,7 +250,7 @@ describe('edição e situação', () => {
   test('GES-08 suspender derruba login novo e token já emitido; outro tenant segue; reativar recupera; nada é apagado', async () => {
     const a = await criarTenant({ codigo: 'fazenda-suspensa' });
     const b = await criarTenant({ codigo: 'fazenda-vizinha' });
-    const empresa = await prisma().empresa.create({ data: { cliente_id: a.cliente.id, numero_empresa: 1, apelido: 'Sede', nome: 'Sede Suspensa' } });
+    const empresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: a.cliente.id, numero_empresa: 1, apelido: 'Sede', nome: 'Sede Suspensa' } });
     const { headers } = await criarAdminComSessao(app);
     const tokenA = (await autenticarNoApp(app, a.credenciais)).corpo.token;
     const tokenB = (await autenticarNoApp(app, b.credenciais)).corpo.token;

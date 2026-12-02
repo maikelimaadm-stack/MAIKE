@@ -80,10 +80,10 @@ describe('useFiltroDoAssistente', () => {
   };
 
   it('lê o pedido ao abrir, tira da URL e pega um novo com a tela aberta', async () => {
-    window.history.replaceState(null, '', `/cadastrolotes?af=${encodeURIComponent(JSON.stringify({ status: 'Ativo' }))}&aba=1`);
+    window.history.replaceState(null, '', `/cadastrolotes?af=${encodeURIComponent(JSON.stringify({ sexos: ['Macho'] }))}&aba=1`);
     const pedidos = [];
     render(<Sonda aoPedido={(p) => pedidos.push(p)} />);
-    expect(pedidos.at(-1)?.filtros).toEqual({ status: 'Ativo' });
+    expect(pedidos.at(-1)?.filtros).toEqual({ sexos: ['Macho'] });
     expect(window.location.search).toBe('?aba=1');
 
     window.history.pushState(null, '', `/cadastrolotes?af=${encodeURIComponent(JSON.stringify({ sexos: ['Fêmea'] }))}`);
@@ -147,14 +147,15 @@ describe('lista de lotes', () => {
   it('vira filtros de cabeçalho da grade (substitui os atuais) e avisa o que não casou', async () => {
     const { default: TabelaLotes } = await import('@/components/lotes/TabelaLotes');
     const aplicado = vi.fn();
-    const filtroExterno = { id: 1, filtros: { categorias_manejo: ['garrote 13 a 24 MESES', 'Novilha'], peso_min: 350, peso_max: 400.5, status: 'Ativo' } };
+    const filtroExterno = { id: 1, filtros: { categorias_manejo: ['garrote 13 a 24 MESES', 'Novilha'], peso_min: 350, peso_max: 400.5 } };
     render(<TabelaLotes lotes={LOTES} filtroExterno={filtroExterno} onFiltroExternoAplicado={aplicado} />);
     await waitFor(() => expect(aplicado).toHaveBeenCalledWith({ faltando: ['Novilha'], vazio: false }));
     const ultimo = gradeProps.mock.calls.at(-1)[0];
     const f = ultimo.filtrosExternos.filtros;
     expect([...f.categoria_manejo.valores]).toEqual(['Garrote 13 a 24 meses']);
     expect(f.peso).toEqual({ op: 'entre', v1: '350', v2: '400,5', valores: null });
-    expect([...f.status.valores]).toEqual(['Ativo']);
+    // Etapa 3C (D-PROD-412): a entrada não tem situação — sem filtro de status.
+    expect(f.status).toBeUndefined();
     // Colunas numéricas: o filtro da grade compara número, não texto.
     const colunas = ultimo.columns;
     expect(colunas.find((c) => c.id === 'peso').filterKind).toBe('num');

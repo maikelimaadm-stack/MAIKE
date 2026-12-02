@@ -29,11 +29,11 @@ describe("R1 domínio — o que a correção muda", () => {
     expect(camposDaCorrecaoDeEntrada(ENTRADA, { ...form, categoria: "VACA", sexo: "Fêmea" })).toEqual({ categoria: "VACA", sexo: "Fêmea" });
   });
 
-  it("PATCH de edição: só o que mudou e NUNCA campo da entrada/saldo (nem status igual)", () => {
-    const p = somenteCamposAlterados(ENTRADA, { ...ENTRADA, nome: "NOVO NOME", quantidade_cabecas: 99, data_entrada: "2026-01-01", status: "Ativo" });
-    expect(p).toEqual({ nome: "NOVO NOME" });
+  it("PATCH de edição: só o que mudou e NUNCA campo da entrada/saldo, nem situação nem nome (etapa 3C)", () => {
+    const p = somenteCamposAlterados(ENTRADA, { ...ENTRADA, nome: "NOVO NOME", observacoes: "OBS", quantidade_cabecas: 99, data_entrada: "2026-01-01", status: "Ativo" });
+    expect(p).toEqual({ observacoes: "OBS" });
     for (const c of CAMPOS_FORA_DO_PATCH) expect(p).not.toHaveProperty(c);
-    expect(somenteCamposAlterados(ENTRADA, { ...ENTRADA, status: "Inativo" })).toEqual({ status: "Inativo" });
+    expect(somenteCamposAlterados(ENTRADA, { ...ENTRADA, status: "Inativo" })).toEqual({});
   });
 
   it("R1-R2: administrativos alterados sem diferença espúria (vazio ≠ 0, texto aparado, tipos canônicos)", () => {

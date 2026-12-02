@@ -41,12 +41,11 @@ export const DEMO = Object.freeze({
     // entra por Entradas/Movimentações (motor físico); o cadastro nasce com 0.
     estoque_atual: 0,
   },
+  // Etapa 3C (D-PROD-412): a entrada de demonstração não tem nome nem saldo no cabeçalho (o rótulo é calculado; as
+  // cabeças entram pelo cadastro da entrada, com o fato no ledger). Aqui ela fica sem cabeças: só o vínculo da tarefa.
   lote: {
     numero_lote: 'SEED-L01',
-    nome: 'Lote demo seed',
-    quantidade_cabecas: 25,
     motivo_entrada: 'Compra',
-    status: 'Ativo',
   },
   grupoAtividade: {
     nome_grupo: 'SEED Grupo Demo',
@@ -176,21 +175,16 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
   if (loteExistente) {
     ignorados.push(`Lote ${DEMO.lote.numero_lote}`);
   } else {
-    const entradaCriada = await prisma.entradaAnimais.create({
+    await prisma.entradaAnimais.create({
       data: {
         cliente_id: clienteId,
         empresa_id: empresaId,
         numero_lote: DEMO.lote.numero_lote,
-        nome: DEMO.lote.nome,
-        quantidade_cabecas: DEMO.lote.quantidade_cabecas,
         motivo_entrada: DEMO.lote.motivo_entrada,
-        status: DEMO.lote.status,
         setor_id: setor?.id ?? null,
         setor_nome: setor?.nome ?? null,
       },
     });
-    // Etapa 3B-2 (D-PROD-411): o que entrou mora na linha da entrada (CADANIMAISLINHA).
-    await prisma.entradaAnimaisLinha.create({ data: { cliente_id: clienteId, empresa_id: empresaId, ordem: 0, categoria: '', cabecas: DEMO.lote.quantidade_cabecas, entrada_id: entradaCriada.id } });
     criados.push(`Lote ${DEMO.lote.numero_lote}`);
   }
 
@@ -261,7 +255,7 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
         status: DEMO.lancamento.status,
         prioridade: DEMO.lancamento.prioridade,
         lote_id: lote?.id ?? null,
-        lote_nome: lote?.nome ?? null,
+        lote_nome: lote ? `${lote.motivo_entrada} · Nº ${lote.numero_lote}` : null,
         setor_nome: setor?.nome ?? null,
       },
     });

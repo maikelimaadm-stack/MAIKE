@@ -15,7 +15,6 @@ import { gerarSenhaHash } from '../src/modules/auth/authService.js';
 import { criarProprietarioInicial } from '../src/modules/adminMaike/adminService.js';
 import { zerarLimitadorAdmin } from '../src/modules/adminMaike/adminSessao.js';
 import { codigoTotp, passoTotpAtual } from '../src/modules/adminMaike/adminCrypto.js';
-import { fingerprintDePayload } from '../src/shared/idempotency/operacaoIdempotenteService.js';
 
 /** Ordem de limpeza respeita as foreign keys (tudo é Restrict). */
 const ORDEM_DE_LIMPEZA = [
@@ -238,7 +237,76 @@ export const garantirEmpresaDeTeste = async (prisma, clienteId, empresaId) => {
   if (empresa) return;
   const { _max } = await prisma.empresa.aggregate({ where: { cliente_id: clienteId }, _max: { numero_empresa: true } });
   await prisma.empresa.create({
-    data: { id: empresaId, cliente_id: clienteId, numero_empresa: (_max.numero_empresa ?? 0) + 1, apelido: `E-${empresaId}`.slice(0, 40), nome: `Fazenda ${empresaId} ${clienteId}` },
+    // Etapa 3C (D-PROD-412): a entrada de animais entra no ledger, que exige o fuso da fazenda.
+    data: { id: empresaId, cliente_id: clienteId, numero_empresa: (_max.numero_empresa ?? 0) + 1, apelido: `E-${empresaId}`.slice(0, 40), nome: `Fazenda ${empresaId} ${clienteId}`, fuso_horario: 'America/Sao_Paulo' },
+  });
+  // Etapa 3C (D-PROD-412): toda fazenda nasce no ledger.
+  await ativarEmpresaDeTeste(clienteId, empresaId, { prisma });
+};
+
+/**
+ * Etapa 3C (D-PROD-412): toda entrada de animais entra no ledger, que exige o pasto (área de entrada) e a data. Cria
+ * (uma vez por fazenda) um setor e um pasto de teste (e o fuso, se faltar) e devolve os campos que o corpo da entrada leva.
+ * @param {any} prisma @param {string} clienteId @param {string} empresaId @param {{ data?: string }} [opcoes]
+ * @returns {Promise<{ setor_id: string, area_entrada_id: string, data_entrada: string }>}
+ */
+export const pastoDeTeste = async (prisma, clienteId, empresaId, { data = '2026-10-01' } = {}) => {
+  // A entrada no ledger exige o fuso da fazenda (D-PROD-122): a fazenda de teste sem fuso ganha o de São Paulo.
+  await prisma.empresa.updateMany({ where: { cliente_id: clienteId, id: empresaId, fuso_horario: null }, data: { fuso_horario: 'America/Sao_Paulo' } });
+  let area = await prisma.areaPastagem.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId, numero_area: 'PT-1' }, select: { id: true, setor_id: true } });
+  if (!area) {
+    const setor = await prisma.setor.create({ data: { cliente_id: clienteId, empresa_id: empresaId, numero_setor: 'ST-1', nome: 'SETOR DE TESTE' } });
+    area = await prisma.areaPastagem.create({
+      data: { cliente_id: clienteId, empresa_id: empresaId, setor_id: setor.id, setor_nome: setor.nome, numero_area: 'PT-1', nome: 'PASTO DE TESTE', tamanho_hectares: 10 },
+      select: { id: true, setor_id: true },
+    });
+  }
+  return { setor_id: area.setor_id, area_entrada_id: area.id, data_entrada: data };
+};
+
+/**
+ * Etapa 3C (D-PROD-412): a rota `POST /rebanho/ativacao` saiu — toda fazenda nasce no ledger (a do teste, pela
+ * `criarEmpresaNoLedger` ou pela API). No lugar da chamada antiga, garante a ativação (idempotente) e devolve a mesma
+ * forma de resposta 201 que os testes liam.
+ * @param {{ empresa_id: string }} corpo o corpo que ia para a rota (só a empresa importa)
+ */
+export const ativacaoJaFeita = async (corpo) => {
+  const prisma = getPrismaClient();
+  const empresa = await prisma.empresa.findFirst({ where: { id: corpo.empresa_id }, select: { id: true, cliente_id: true } });
+  const ativacao = empresa ? await ativarEmpresaDeTeste(empresa.cliente_id, empresa.id) : null;
+  const body = { empresa_id: corpo.empresa_id, modo: 'entradas', modelo: 'pasto_categoria', data_corte: ativacao ? ativacao.data_corte.toISOString().slice(0, 10) : null, posicoes: 0, total_cabecas: 0, eventos: [] };
+  return { statusCode: empresa ? 201 : 404, body: JSON.stringify(body), json: () => body };
+};
+
+/**
+ * Etapa 3C (D-PROD-412): cria a Empresa DIRETO no banco e grava a ativação do ledger junto — como a criação pela API
+ * (`POST /empresas`, `ativarEmpresaNova`). Mesmo argumento do `prisma.empresa.create`; devolve o mesmo registro.
+ * @param {any} prisma cliente Prisma (ou a transação) @param {any} args
+ */
+export const criarEmpresaNoLedger = async (prisma, args) => {
+  const select = args?.select;
+  const empresa = await prisma.empresa.create(select ? { ...args, select: { ...select, id: true, cliente_id: true } } : args);
+  await ativarEmpresaDeTeste(empresa.cliente_id ?? args?.data?.cliente_id, empresa.id, { prisma });
+  if (select) {
+    const saida = { ...empresa };
+    if (!select.id) delete saida.id;
+    if (!select.cliente_id) delete saida.cliente_id;
+    return saida;
+  }
+  return empresa;
+};
+
+/**
+ * Etapa 3C (D-PROD-412): toda fazenda nasce no ledger — a criação pela API (`POST /empresas`) já grava a ativação
+ * (`ativarEmpresaNova`). A fazenda criada DIRETO no banco pelo teste ganha a mesma ativação aqui (modelo pasto ×
+ * categoria, modo `entradas`), idempotente. `dataCorte` = o início informativo (padrão 2026-01-01, antes das fixtures).
+ * @param {string} clienteId @param {string} empresaId @param {{ dataCorte?: string, prisma?: any }} [opcoes]
+ */
+export const ativarEmpresaDeTeste = async (clienteId, empresaId, { dataCorte = '2026-01-01', prisma = getPrismaClient() } = {}) => {
+  const existente = await prisma.rebanhoLedgerAtivacao.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId } });
+  if (existente) return existente;
+  return prisma.rebanhoLedgerAtivacao.create({
+    data: { cliente_id: clienteId, empresa_id: empresaId, data_corte: new Date(`${dataCorte}T00:00:00.000Z`), modo: 'entradas', modelo: 'pasto_categoria', modelo_ativado_em: new Date() },
   });
 };
 
@@ -335,137 +403,8 @@ export const criarAdminComSessao = async (app, opcoes = {}) => {
   return { admin, login, senha, segredo, headers, codigosRecuperacao: r2.json().codigos_recuperacao, proximoCodigo };
 };
 
-/**
- * PR174-R4/R5 (D-PROD-107): o manejo não fabrica mais lote derivado e os
- * comandos do mapa só operam o ledger (empresa sem cutover → 409). Testes que
- * precisam do DADO LEGADO que a antiga transferência parcial "com lote novo"
- * deixava no banco o escrevem DIRETO no banco (simula uma base pré-cutover):
- *  1. o destino é cadastrado como entrada VAZIA (0 cabeças) na área e depois
- *     reescrito como derivado (origem MOVIMENTAÇÃO, quantidade = transferida);
- *  2. a origem é debitada (saldo, Inativo se zerar);
- *  3. um MovimentacaoMapa com `efeito_servidor` do comando antigo
- *     (`manejo_mapa_lote`, modo `parcial_novo_lote`, efeito do destino
- *     `criado: true`) e a operação idempotente confirmada apontando para ele —
- *     a linhagem da ativação e o reset de teste a reconhecem como antes.
- * Devolve `{ movimentacao, lotes, derivadoId, corpo }` (corpo = o pedido
- * que o comando antigo teria recebido, para provas de replay).
- *
- * @param {import('fastify').FastifyInstance} app
- * @param {{ token: string, empresaId: string, setorId: string, origem: any, quantidade: number, areaDestinoId: string, data: string, corpoExtra?: Record<string, unknown> }} p
- */
-export const transferenciaComDerivadoLegado = async (app, { token, empresaId, setorId, origem, quantidade, areaDestinoId, data, corpoExtra = {} }) => {
-  const headers = { authorization: `Bearer ${token}` };
-  const dia = String(data).slice(0, 10);
-  const destino = await app.inject({
-    method: 'POST', url: '/lotes', headers,
-    payload: {
-      empresa_id: empresaId, nome: origem.nome, quantidade_cabecas: 0, categoria: origem.categoria, ...(origem.sexo ? { sexo: origem.sexo } : {}),
-      setor_id: setorId, area_entrada_id: areaDestinoId, area_atual_id: areaDestinoId, data_entrada: dia, motivo_entrada: 'Compra', status: 'Ativo',
-    },
-  });
-  if (destino.statusCode !== 201) throw new Error(`fixture derivado legado: cadastro do destino ${destino.statusCode} ${destino.body}`);
-  const derivadoId = destino.json().id;
-  const corpo = {
-    operation_id: `op-${randomUUID()}`, tipo: 'Transferência de Área', empresa_id: empresaId, lote_id: origem.id, quantidade_animais: quantidade,
-    area_destino_id: areaDestinoId, lote_destino_id: derivadoId, data_movimentacao: data, ...corpoExtra,
-  };
-  const p = getPrismaClient();
-  const o = await p.entradaAnimais.findFirst({ where: { id: origem.id } });
-  if (!o || o.quantidade_cabecas < quantidade) throw new Error('fixture derivado legado: origem sem saldo');
-  const area = await p.areaPastagem.findFirst({ where: { cliente_id: o.cliente_id, id: areaDestinoId } });
-  const saldo = o.quantidade_cabecas - quantidade;
-  const estado = (l) => ({
-    quantidade_cabecas: l.quantidade_cabecas, status: l.status, area_atual_id: l.area_atual_id ?? null,
-    categoria: l.categoria ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, empresa_id: l.empresa_id ?? null,
-  });
-  const origemDepois = await p.entradaAnimais.update({
-    where: { cliente_id_id: { cliente_id: o.cliente_id, id: o.id } },
-    data: { quantidade_cabecas: saldo, status: saldo > 0 ? o.status : 'Inativo' },
-  });
-  const derivado = await p.entradaAnimais.update({
-    where: { cliente_id_id: { cliente_id: o.cliente_id, id: derivadoId } },
-    data: {
-      quantidade_cabecas: quantidade, origem: 'MOVIMENTAÇÃO', motivo_entrada: 'Outros', motivo_outros: 'Movimentação parcial',
-      data_entrada: new Date(data), area_atual_nome: area?.nome ?? null, area_entrada_nome: area?.nome ?? null,
-    },
-  });
-  // D-PROD-411: o que "entrou" no derivado legado mora na linha da entrada (as cabeças que vieram da origem).
-  await p.entradaAnimaisLinha.deleteMany({ where: { cliente_id: o.cliente_id, entrada_id: derivadoId } });
-  await p.entradaAnimaisLinha.create({ data: { cliente_id: o.cliente_id, empresa_id: derivado.empresa_id, entrada_id: derivadoId, ordem: 0, categoria: derivado.categoria ?? '', sexo: derivado.sexo ?? null, categoria_manejo_id: derivado.categoria_manejo_id ?? null, cabecas: quantidade } });
-  const mov = await p.movimentacaoMapa.create({
-    data: {
-      cliente_id: o.cliente_id, empresa_id: empresaId,
-      dados: {
-        tipo: 'Transferência de Área', lote: o.nome, lote_id: o.id, quantidade_animais: quantidade, data_movimentacao: data,
-        area_origem_id: o.area_atual_id, area_origem_nome: o.area_atual_nome ?? null, area_destino_id: areaDestinoId, area_destino_nome: area?.nome ?? null,
-        modo_transferencia: 'parcial_novo_lote', lote_destino_id: derivadoId, categoria_animal: o.categoria ?? null,
-        efeito_servidor: {
-          comando: 'manejo_mapa_lote', operation_id: corpo.operation_id, registrado_em: new Date().toISOString(), modo: 'parcial_novo_lote',
-          efeitos: [
-            { lote_id: o.id, criado: false, auditoria_id: 'legado', antes: estado(o), depois: estado(origemDepois) },
-            { lote_id: derivadoId, criado: true, auditoria_id: 'legado', antes: { ...estado(derivado), quantidade_cabecas: 0, status: 'Inativo' }, depois: estado(derivado) },
-          ],
-        },
-      },
-    },
-  });
-  const movimentacao = { ...mov.dados, id: mov.id, empresa_id: mov.empresa_id };
-  const resposta = { movimentacao, lotes: [{ id: o.id }, { id: derivadoId }] };
-  // Mesmo fingerprint que o comando antigo gravava (forma normalizada do pedido).
-  const txt = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
-  const fingerprint = fingerprintDePayload({
-    tipo: corpo.tipo, empresaId, loteId: o.id, quantidade, dataMovimentacao: txt(corpo.data_movimentacao), areaDestinoId, loteDestinoId: derivadoId,
-    observacoes: typeof corpo.observacoes === 'string' ? corpo.observacoes : null, categoriaAnimal: txt(corpo.categoria_animal), usuarioResponsavel: txt(corpo.usuario_responsavel),
-  });
-  await p.operacaoIdempotente.create({
-    data: { cliente_id: o.cliente_id, operation_key: corpo.operation_id, tipo_operacao: 'manejo_mapa_lote', fingerprint, status: 'committed', http_status: 201, response_json: resposta },
-  });
-  return { ...resposta, derivadoId, corpo };
-};
-
-/**
- * PR174-R5: grava DIRETO no banco um movimento LEGADO certificado (o que os
- * comandos anteriores ao ledger deixavam): MovimentacaoMapa com
- * `efeito_servidor` do comando antigo e a operação idempotente confirmada
- * apontando para ele. Simula base pré-cutover; nunca passa pelos comandos.
- * @param {{ clienteId: string, empresaId: string, comando: string, tipoOperacao?: string, operationKey?: string, fingerprint?: string, dados: Record<string, any>, efeitos?: Array<Record<string, any>>, situacao?: string }} p
- */
-export const gravarMovimentoLegado = async ({ clienteId, empresaId, comando, tipoOperacao = comando, operationKey = `op-${randomUUID()}`, fingerprint = 'legado', dados, efeitos = [], situacao }) => {
-  const p = getPrismaClient();
-  const mov = await p.movimentacaoMapa.create({
-    data: {
-      cliente_id: clienteId, empresa_id: empresaId,
-      dados: {
-        ...dados,
-        ...(situacao ? { situacao } : {}),
-        efeito_servidor: { comando, operation_id: operationKey, registrado_em: new Date().toISOString(), efeitos },
-      },
-    },
-  });
-  const movimentacao = { ...mov.dados, id: mov.id, empresa_id: mov.empresa_id };
-  await p.operacaoIdempotente.create({
-    data: { cliente_id: clienteId, operation_key: operationKey, tipo_operacao: tipoOperacao, fingerprint, status: 'committed', http_status: 201, response_json: { movimentacao } },
-  });
-  return { movimentacao, operationKey };
-};
-
-/**
- * Morte/Abate LEGADA (comando de baixa anterior ao ledger) gravada direto no
- * banco: debita o lote e grava o movimento certificado.
- * @param {{ lote: any, quantidade: number, data?: string, tipo?: string }} p
- */
-export const baixaLegada = async ({ lote, quantidade, data = '2026-10-29', tipo = 'Morte' }) => {
-  const p = getPrismaClient();
-  const o = await p.entradaAnimais.findFirst({ where: { id: lote.id } });
-  const saldo = o.quantidade_cabecas - quantidade;
-  const depois = await p.entradaAnimais.update({ where: { cliente_id_id: { cliente_id: o.cliente_id, id: o.id } }, data: { quantidade_cabecas: saldo, status: saldo > 0 ? o.status : 'Inativo' } });
-  const estado = (l) => ({ quantidade_cabecas: l.quantidade_cabecas, status: l.status, area_atual_id: l.area_atual_id ?? null, categoria: l.categoria ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, empresa_id: l.empresa_id ?? null });
-  return gravarMovimentoLegado({
-    clienteId: o.cliente_id, empresaId: o.empresa_id, comando: 'manejo_mapa_baixa_rebanho',
-    dados: { tipo, lote: o.nome, lote_id: o.id, lote_ids: [o.id], quantidade_animais: quantidade, data_movimentacao: data, area_origem_id: o.area_atual_id, categoria_animal: o.categoria ?? null },
-    efeitos: [{ lote_id: o.id, criado: false, auditoria_id: 'legado', antes: estado(o), depois: estado(depois) }],
-  });
-};
+// Etapa 3C (D-PROD-412): as fixtures do DADO LEGADO anterior ao ledger (transferência com derivado, movimento legado
+// certificado, baixa legada) saíram — escreviam o saldo no cabeçalho da entrada, que não existe mais.
 
 /**
  * Etapa 3B-1 (D-PROD-410): o rebanho é só o modelo pasto × categoria — a posição é o GRUPO e a entrada vive em cada

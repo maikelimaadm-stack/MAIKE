@@ -13,7 +13,7 @@ import { test, describe, before, after, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFabricaClienteAssistente, MAX_ITERACOES, PROMPT_SISTEMA } from '../src/modules/assistente/assistenteService.js';
 import { NOMES_FERRAMENTAS, estimarPorDescanso } from '../src/modules/assistente/assistenteFerramentas.js';
@@ -86,10 +86,16 @@ const final = (texto) => ({ stop_reason: 'end_turn', content: [{ type: 'text', t
 const resultadoDe = (pedido) => JSON.parse(pedido.messages.at(-1).content[0].content);
 
 let seq = 0;
+
+/** Etapa 3C (D-PROD-412): um grupo do ledger (posição) com saldo, no lugar do antigo lote com saldo no cabeçalho. */
+const grupoDeTeste = (t, areaId, { nome, cabecas, categoria, sexo, peso = null }) =>
+  prisma().posicaoRebanho.create({
+    data: { cliente_id: t.clienteId, empresa_id: t.empresa.id, area_id: areaId, chave_identidade: chaveDoGrupo({ categoria, sexo }), nome, categoria, sexo, peso_medio_kg: peso, quantidade_cabecas: cabecas },
+  });
 const tenantComPasto = async (nomePasto) => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda ${c}`, fuso_horario: 'America/Sao_Paulo' } });
+  const e = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda ${c}`, fuso_horario: 'America/Sao_Paulo' } });
   const s = await prisma().setor.create({ data: { cliente_id: c, empresa_id: e.id, numero_setor: '1', nome: 'SETOR 1' } });
   const cultura = await prisma().cultura.create({ data: { cliente_id: c, empresa_id: e.id, codigo: '001', tipo: 'PASTAGEM', nome: 'MARANDU', altura_entrada_cm: 25, altura_saida_cm: 15, dias_descanso: 30 } });
   seq += 1;
@@ -157,9 +163,9 @@ describe('assistente só de leitura (D-PROD-230)', () => {
       await prisma().medicaoForragem.create({ data: { id: randomUUID(), cliente_id: a.clienteId, empresa_id: a.empresa.id, area_id: a.pasto.id, data_medicao: new Date(`${d}T00:00:00Z`), metodo: 'OLHO', situacao: 'DESCANSO', updatedAt: new Date() } });
     }
     await prisma().medicaoForragem.create({ data: { id: randomUUID(), cliente_id: a.clienteId, empresa_id: a.empresa.id, area_id: outro.id, data_medicao: new Date('2027-06-05T00:00:00Z'), metodo: 'OLHO', situacao: 'PRONTO', updatedAt: new Date() } });
-    const base = { cliente_id: a.clienteId, empresa_id: a.empresa.id, motivo_entrada: 'Compra' };
-    await prisma().entradaAnimais.create({ data: { ...base, numero_lote: 'L1', nome: 'LOTE ATIVO', quantidade_cabecas: 10, status: 'Ativo' } });
-    await prisma().entradaAnimais.create({ data: { ...base, numero_lote: 'L2', nome: 'LOTE INATIVO', quantidade_cabecas: 7, status: 'Inativo' } });
+    // Etapa 3C (D-PROD-412): o rebanho do assistente vem só dos grupos do ledger; um grupo vazio não aparece.
+    await grupoDeTeste(a, a.pasto.id, { nome: 'LOTE ATIVO', cabecas: 10, categoria: 'Garrote', sexo: 'Macho' });
+    await grupoDeTeste(a, outro.id, { nome: 'LOTE INATIVO', cabecas: 0, categoria: 'Garrote', sexo: 'Macho' });
 
     const pedidos = roteiro([usar('listar_pastos'), usar('resumo_rebanho'), final('ok')]);
     const r = await req('POST', '/assistente/perguntar', a.token, { empresa_id: a.empresa.id, pergunta: 'Como estão os pastos e o rebanho?' });
@@ -318,14 +324,14 @@ describe('assistente só de leitura (D-PROD-230)', () => {
   const fazendaComDados = async () => {
     const a = await tenantComPasto('PASTO 1');
     const base = { cliente_id: a.clienteId, empresa_id: a.empresa.id, setor_id: a.pasto.setor_id, setor_nome: a.pasto.setor_nome, cultura_id: a.pasto.cultura_id, tipo_pastagem: 'MARANDU' };
-    await prisma().areaPastagem.create({ data: { ...base, numero_area: `F2-${randomUUID().slice(0, 6)}`, nome: 'PASTO 2', tamanho_hectares: 25 } });
+    const pasto2 = await prisma().areaPastagem.create({ data: { ...base, numero_area: `F2-${randomUUID().slice(0, 6)}`, nome: 'PASTO 2', tamanho_hectares: 25 } });
     await prisma().areaPastagem.create({ data: { ...base, numero_area: `F3-${randomUUID().slice(0, 6)}`, nome: 'RESERVA NORTE', tamanho_hectares: 40, tipo_cultura: 'Reserva' } });
-    const lote = { cliente_id: a.clienteId, empresa_id: a.empresa.id, motivo_entrada: 'Compra', status: 'Ativo' };
-    await prisma().entradaAnimais.create({ data: { ...lote, numero_lote: 'G1', nome: 'GARROTE A', quantidade_cabecas: 100, categoria: 'Garrote', sexo: 'Macho', peso_medio_kg: 300 } });
-    await prisma().entradaAnimais.create({ data: { ...lote, numero_lote: 'G2', nome: 'GARROTE B', quantidade_cabecas: 50, categoria: 'Garrote', sexo: 'Macho', peso_medio_kg: 280 } });
-    await prisma().entradaAnimais.create({ data: { ...lote, numero_lote: 'V1', nome: 'VACAS', quantidade_cabecas: 20, categoria: 'Vaca', sexo: 'Fêmea', peso_medio_kg: 450 } });
+    // Etapa 3C (D-PROD-412): o rebanho vem dos grupos do ledger (pasto × categoria).
+    await grupoDeTeste(a, a.pasto.id, { nome: 'GARROTE A', cabecas: 100, categoria: 'Garrote', sexo: 'Macho', peso: 300 });
+    await grupoDeTeste(a, pasto2.id, { nome: 'GARROTE B', cabecas: 50, categoria: 'Garrote', sexo: 'Macho', peso: 280 });
+    await grupoDeTeste(a, a.pasto.id, { nome: 'VACAS', cabecas: 20, categoria: 'Vaca', sexo: 'Fêmea', peso: 450 });
     const b = await tenantComPasto('PASTO 2');
-    await prisma().entradaAnimais.create({ data: { cliente_id: b.clienteId, empresa_id: b.empresa.id, motivo_entrada: 'Compra', status: 'Ativo', numero_lote: 'X', nome: 'GARROTE DO B', quantidade_cabecas: 999, categoria: 'Garrote', sexo: 'Macho', peso_medio_kg: 999 } });
+    await grupoDeTeste(b, b.pasto.id, { nome: 'GARROTE DO B', cabecas: 999, categoria: 'Garrote', sexo: 'Macho', peso: 999 });
     return a;
   };
 
@@ -345,10 +351,10 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     assert.equal(pastos.cortado, true);
     assert.equal(pastos.pastos[0].nome, 'PASTO 2');
     const garrotes = resultadoDe(pedidos[2]);
-    assert.deepEqual(garrotes.lotes.map((l) => l.nome), ['GARROTE A']);
+    assert.deepEqual(garrotes.lotes.map((l) => l.nome), ['PASTO 1 · Garrote']); // nome do grupo: pasto · categoria
     assert.equal(garrotes.cabecas_no_filtro, 100);
     const femeas = resultadoDe(pedidos[3]);
-    assert.deepEqual(femeas.lotes.map((l) => l.nome), ['VACAS']);
+    assert.deepEqual(femeas.lotes.map((l) => l.nome), ['PASTO 1 · Vaca']);
     assert.doesNotMatch(JSON.stringify(pedidos), /GARROTE DO B|999/);
   });
 
@@ -464,8 +470,10 @@ describe('assistente só de leitura (D-PROD-230)', () => {
       data: { cliente_id: c, empresa_id: e, setor_id: a.pasto.setor_id, setor_nome: a.pasto.setor_nome, numero_area: `D-${randomUUID().slice(0, 6)}`, nome: 'PASTO DESTINO', tamanho_hectares: 12 },
     });
     // Etapa 3B-1 (D-PROD-410): o ledger é sempre o modelo pasto × categoria — grupos e partidas com origem.
+    // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+    await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: c, empresa_id: e } });
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c, empresa_id: e, data_corte: new Date('2027-06-01T00:00:00Z'), modo: 'saldo_abertura', modelo: 'pasto_categoria', modelo_ativado_em: new Date() } });
-    const origem = await prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: e, numero_lote: '900', nome: 'LOTE X', motivo_entrada: 'Compra', quantidade_cabecas: 0, status: 'Ativo', data_entrada: new Date('2027-05-01T00:00:00Z') } });
+    const origem = await prisma().entradaAnimais.create({ data: { cliente_id: c, empresa_id: e, numero_lote: '900', motivo_entrada: 'Compra', data_entrada: new Date('2027-05-01T00:00:00Z') } });
     const pos = (area, nome, qtd) =>
       prisma().posicaoRebanho.create({ data: { cliente_id: c, empresa_id: e, area_id: area, chave_identidade: chaveDoGrupo({ categoria: 'Garrote', sexo: 'Macho' }), nome, categoria: 'Garrote', sexo: 'Macho', quantidade_cabecas: qtd } });
     const pOrigem = await pos(a.pasto.id, 'LOTE X', 20);

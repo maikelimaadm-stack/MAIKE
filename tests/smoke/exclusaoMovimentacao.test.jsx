@@ -42,7 +42,6 @@ vi.mock("@/hooks/useEmpresaSelecionadaId", () => ({ useEmpresaSelecionadaId: () 
 
 const { default: ExcluirMovimentacao } = await import("@/components/lotes/ExcluirMovimentacao");
 const { default: HistoricoAbateCurral } = await import("@/components/mapa/HistoricoAbateCurral");
-const { default: RenomearLoteForm } = await import("@/components/lotes/RenomearLoteForm");
 const { MOTIVO_EXCLUSAO_MAPA } = await import("@/domain/mapa/motivoExclusaoMapa");
 
 // Movimento do ledger: a prova é o evento + a operação idempotente (servidor confere).
@@ -805,40 +804,6 @@ describe("Histórico de Abate do Curral — erro (D-PROD-222)", () => {
     servico.listarTodasMovimentacoes.mockImplementation(async () => [{ ...TRANSF, id: "ab-1", tipo: "Abate", area_origem_id: "curral" }]);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" })); });
     expect(await screen.findByText("Histórico de Abate (1)")).toBeTruthy();
-  });
-});
-
-describe("Renomear Lote", () => {
-  it("'Usar nome original' só preenche; salvar cria renomeação nova e nada é apagado", async () => {
-    servico.listarTodasMovimentacoes.mockImplementation(async () => [
-      { id: "r1", empresa_id: "emp-1", lote_id: "l1", motivo: "Renomear Lote", observacoes: 'Renomear Lote: "ORIGINAL" → "MEIO"', data_movimentacao: "2026-10-01T12:00:00Z" },
-    ]);
-    servico.atualizarLote.mockResolvedValue({});
-    servico.criarMovimentacao.mockResolvedValue({});
-    const mudancas = [];
-    const Wrapper = () => {
-      const [nome, setNome] = React.useState("");
-      return (
-        <RenomearLoteForm
-          lote={{ id: "l1", nome: "ATUAL", quantidade_cabecas: 10, area_atual_id: "a1" }}
-          novoNome={nome}
-          onNovoNomeChange={(v) => { mudancas.push(v); setNome(v); }}
-          empresaSelecionadaId="emp-1"
-          areas={[{ id: "a1", nome: "PASTO" }]}
-          onClose={() => {}}
-          onCancel={() => {}}
-        />
-      );
-    };
-    await renderizar(<Wrapper />);
-    fireEvent.click(await screen.findByRole("button", { name: /Usar nome original/ }));
-    expect(mudancas).toEqual(["ORIGINAL"]);
-    expect(screen.queryByRole("button", { name: /Reverter para nome original/ })).toBeNull();
-    await clicar(screen.getByRole("button", { name: "Salvar" }));
-    await waitFor(() => expect(servico.criarMovimentacao).toHaveBeenCalledTimes(1));
-    // D-PROD-316: sem `updated_date` no lote do teste, nenhuma versão vai junto.
-    expect(servico.atualizarLote).toHaveBeenCalledWith("l1", { nome: "ORIGINAL" });
-    expect(servico.criarMovimentacao.mock.calls[0][0].observacoes).toBe('Renomear Lote: "ATUAL" → "ORIGINAL"');
   });
 });
 

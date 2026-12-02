@@ -26,6 +26,7 @@ import {
   autenticarNoApp,
   criarAdminComSessao,
   ORIGEM_ADMIN,
+  criarEmpresaNoLedger,
 } from './helpers.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -58,7 +59,7 @@ const cenario = async () => {
   await prisma().usuario.create({
     data: { cliente_id: a.cliente.id, nome: 'Peão Alfa', login: 'peao-alfa', senha_hash: 'scrypt$x', ativo: false },
   });
-  await prisma().empresa.create({
+  await criarEmpresaNoLedger(prisma(), {
     data: {
       cliente_id: a.cliente.id,
       numero_empresa: 1,
@@ -70,7 +71,7 @@ const cenario = async () => {
       telefone: '(65) 99999-0000',
     },
   });
-  await prisma().empresa.create({
+  await criarEmpresaNoLedger(prisma(), {
     data: { cliente_id: b.cliente.id, numero_empresa: 1, apelido: 'Sede Beta', nome: 'Beta Pecuária' },
   });
   return { a, b };

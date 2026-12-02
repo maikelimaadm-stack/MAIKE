@@ -15,6 +15,12 @@ const MOTIVOS = ['Compra', 'Saldo inicial', 'Transferência', 'Ajuste', 'Invent�
 const STATUS = ['Ativo', 'Inativo', 'Vendido', 'Abatido', 'Transferido'];
 const SEXOS = ['Macho', 'Fêmea', 'Misto'];
 
+/**
+ * Etapa 3C: `nome`, `quantidade_cabecas`, `categoria`, `categoria_manejo_*`, `sexo`, `peso_medio_kg`, `area_atual_id` e
+ * `status` não existem mais no cabeçalho da entrada. Continuam ACEITOS no corpo só para não recusar o app antigo nem a
+ * fila do aparelho: na criação sem `linhas`, as cabeças e a categoria formam a linha única e o resto é ignorado; no
+ * PATCH, o saldo é recusado (409 REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO) e o `nome` é ignorado.
+ */
 const CAMPOS_CRIACAO = Object.freeze({
   empresa_id: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
   nome: { type: 'string', minLength: 1, maxLength: 255, pattern: '\\S' },
@@ -150,7 +156,8 @@ const ATUALIZAR_SCHEMA = {
       ...CAMPOS_ATUALIZACAO,
       // D-PROD-316: a versão do lote que a pessoa viu (o `updated_date`); diferente da atual → 409, nada gravado.
       versao_esperada: SCHEMA_VERSAO_ESPERADA,
-      // R2A-R1 (D-PROD-99a): compare-and-swap dos campos de saldo/posição.
+      // R2A-R1 (D-PROD-99a): compare-and-swap dos campos de saldo/posição. Etapa 3C: aceito e ignorado (o saldo não
+      // muda por PATCH; o corpo com saldo é recusado inteiro).
       estado_esperado: {
         type: 'object',
         additionalProperties: false,

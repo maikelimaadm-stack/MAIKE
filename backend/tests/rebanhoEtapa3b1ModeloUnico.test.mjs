@@ -15,7 +15,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -52,7 +52,7 @@ const base = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   return { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
@@ -91,15 +91,13 @@ describe('etapa 3B-1 — a ativação do ledger já nasce no modelo pasto × cat
     assert.ok(ativ.modelo_ativado_em instanceof Date);
   });
 
-  test('A2: modo entradas com lotes já cadastrados → grupos, uma ENTRADA por lote, origem em toda partida', async () => {
+  test('A2: etapa 3C — cada entrada cadastrada entra direto no grupo: uma ENTRADA por lote, origem em toda partida', async () => {
     const c = await base();
     const l1 = await entrada(c, { qtd: 6, data: '2026-10-01', peso: 300 });
     const l2 = await entrada(c, { qtd: 4, data: '2026-10-02', peso: 360 });
     const l3 = await entrada(c, { qtd: 5, data: '2026-10-03', area: c.B, extra: { identificador_sigla: 'q' } });
-    assert.equal(await prisma().partidaRebanho.count({ where: { cliente_id: c.cliente.id } }), 0, 'sem ledger, nenhuma partida');
-    const r = await ok(req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' }));
-    assert.deepEqual([r.modelo, r.modo, r.data_corte, r.total_cabecas, r.posicoes, r.eventos.length, r.entradas], ['pasto_categoria', 'entradas', '2026-10-01', 15, 2, 3, 3]);
-    assert.equal((await ativacaoDe(c)).modelo, 'pasto_categoria');
+    // Etapa 3C (D-PROD-412): a fazenda nasce no ledger — o cadastro já gravou o fato (não há ativação depois).
+    assert.deepEqual([(await ativacaoDe(c)).modelo, (await ativacaoDe(c)).modo], ['pasto_categoria', 'entradas']);
     const gs = await grupos(c);
     const gA = gs.find((g) => g.area_id === c.A.id);
     const gB = gs.find((g) => g.area_id === c.B.id);
@@ -121,50 +119,14 @@ describe('etapa 3B-1 — a ativação do ledger já nasce no modelo pasto × cat
     await conferir(c);
   });
 
-  test('A3: modo saldo_abertura → uma ABERTURA no corte, grupos com a origem de cada lote, peso ponderado', async () => {
-    const c = await base();
-    const l1 = await entrada(c, { qtd: 6, data: '2026-09-01', peso: 300 });
-    const l2 = await entrada(c, { qtd: 4, data: '2026-09-02', peso: 360 });
-    const l3 = await entrada(c, { qtd: 2, data: '2026-09-03', peso: null, area: c.B });
-    const r = await ok(req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, data_corte: '2026-10-01' }));
-    assert.deepEqual([r.modelo, r.modo, r.data_corte, r.total_cabecas, r.posicoes, r.eventos.length, r.entradas], ['pasto_categoria', 'saldo_abertura', '2026-10-01', 12, 2, 1, 3]);
-    const [ev] = await prisma().eventoRebanho.findMany({ where: { cliente_id: c.cliente.id } });
-    assert.equal(ev.tipo, 'SALDO_ABERTURA');
-    assert.equal(ev.dados.modelo, 'pasto_categoria');
-    assert.equal(ev.dados.origens.length, 3);
-    const gs = await grupos(c);
-    const gA = gs.find((g) => g.area_id === c.A.id);
-    const gB = gs.find((g) => g.area_id === c.B.id);
-    assert.deepEqual(await porOrigem(c, gA.id), { [l1.id]: 6, [l2.id]: 4 });
-    assert.equal(Number(gA.peso_medio_kg), 324);
-    assert.deepEqual(await porOrigem(c, gB.id), { [l3.id]: 2 });
-    assert.equal(gB.peso_medio_kg, null, 'sem peso, sem peso (nunca zero)');
-    await conferir(c);
-    // Fato antes do corte continua recusado no saldo de abertura.
-    const antes = await req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-09-20T12:00:00.000Z', itens: [{ posicao_id: gA.id, quantidade: 1 }] });
-    assert.equal(antes.statusCode, 409, antes.body);
-    assert.equal(antes.json().code, 'REBANHO_ANTES_DO_CORTE');
-
-    // Revisão da PR #498: excluir SÓ uma entrada que dividiu a abertura (e o peso médio) com outra no mesmo grupo
-    // deixaria as cabeças restantes com o peso errado (6 × 300 + 4 × 360 = 324; sem as 4, ficaria 324 e não 300).
-    const del = await req('DELETE', `/lotes/${l2.id}`, c.tok);
-    assert.equal(del.statusCode, 409, del.body);
-    assert.equal(del.json().code, 'REBANHO_ENTRADA_ABERTURA_COMPARTILHADA');
-    const gA2 = (await grupos(c)).find((g) => g.area_id === c.A.id);
-    assert.deepEqual([gA2.quantidade_cabecas, Number(gA2.peso_medio_kg)], [10, 324], 'grupo intacto');
-    assert.deepEqual(await porOrigem(c, gA2.id), { [l1.id]: 6, [l2.id]: 4 });
-    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: l2.id } })).excluido_em, null);
-    // A entrada que está SOZINHA no grupo dela (pasto B) sai: não há peso de outra origem a separar.
-    const delSo = await req('DELETE', `/lotes/${l3.id}`, c.tok);
-    assert.equal(delSo.statusCode, 204, delSo.body);
-    assert.deepEqual(await porOrigem(c, gB.id), {});
-    await conferir(c);
-  });
+  // Etapa 3C (D-PROD-412): o A3 (ativação de fazenda antiga por saldo de abertura) saiu com o caminho sem ledger.
 });
 
 describe('etapa 3B-2 (D-PROD-411) — o banco só aceita o modelo pasto × categoria', () => {
   test('M1: ativação gravada sem modelo nasce pasto_categoria (DEFAULT) e o primeiro comando segue no modelo novo', async () => {
     const c = await base();
+    // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+    await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } });
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, data_corte: new Date('2026-09-01T00:00:00Z'), modo: 'entradas' } });
     assert.equal((await ativacaoDe(c)).modelo, 'pasto_categoria');
     const l = await entrada(c, { qtd: 7, data: '2026-10-01' });
@@ -176,6 +138,8 @@ describe('etapa 3B-2 (D-PROD-411) — o banco só aceita o modelo pasto × categ
   test('M2: modelo NULL ou por_origem → o banco recusa (NOT NULL e CHECK); partida sem origem → o banco recusa', async () => {
     const c = await base();
     const p = prisma();
+    // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+    await p.rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } });
     const ativ = await p.rebanhoLedgerAtivacao.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, data_corte: new Date('2026-09-01T00:00:00Z'), modo: 'entradas' } });
     await assert.rejects(p.$executeRawUnsafe(`UPDATE "RebanhoLedgerAtivacao" SET modelo = NULL WHERE id = '${ativ.id}'`), /23502/);
     await assert.rejects(p.$executeRawUnsafe(`UPDATE "RebanhoLedgerAtivacao" SET modelo = 'por_origem' WHERE id = '${ativ.id}'`), /RebanhoLedgerAtivacao_modelo_valido/);
@@ -190,7 +154,7 @@ describe('etapa 3B-2 (D-PROD-411) — o banco só aceita o modelo pasto × categ
 describe('etapa 3B-1 — rotas que saíram', () => {
   test('R1: troca de modelo, volta e junção → 404', async () => {
     const c = await base();
-    await ok(req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' }));
+    await ok(ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' }));
     for (const [metodo, url, corpo] of [
       ['POST', '/rebanho/modelo-novo/simulacao', { empresa_id: c.empresa.id }],
       ['POST', '/rebanho/modelo-novo/ativacao', { operation_id: opId(), empresa_id: c.empresa.id, assinatura_simulacao: 'a'.repeat(64) }],

@@ -9,7 +9,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { codificarCursor } from '../src/shared/pagination/keysetCursor.js';
 
@@ -34,7 +34,7 @@ const cenario = async (numeroEmpresa = 1) => {
   const prisma = getPrismaClient();
   const { cliente, credenciais } = await criarTenant();
   const { corpo } = await autenticarNoApp(app, credenciais);
-  const empresa = await prisma.empresa.create({
+  const empresa = await criarEmpresaNoLedger(prisma, {
     data: { cliente_id: cliente.id, numero_empresa: numeroEmpresa, fuso_horario: 'America/Sao_Paulo', apelido: `FAZ${numeroEmpresa}`, nome: `Fazenda ${numeroEmpresa}` },
   });
   return { token: corpo.token, cliente, empresa };
@@ -239,7 +239,7 @@ describe('H2 — cursor v2', () => {
     const p = await primeiraPagina(c);
     assert.equal(motivo(await historico(c.token, { empresa_id: c.empresa.id, area_id: 'area-B', cursor: p.next_cursor })), 'escopo_divergente');
     assert.equal(motivo(await historico(c.token, { empresa_id: c.empresa.id, lote_ids: 'lote-L', cursor: p.next_cursor })), 'escopo_divergente');
-    const empresa2 = await getPrismaClient().empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'E2', nome: 'E2' } });
+    const empresa2 = await criarEmpresaNoLedger(getPrismaClient(), { data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'E2', nome: 'E2' } });
     assert.equal(motivo(await historico(c.token, { empresa_id: empresa2.id, area_id: 'area-A', cursor: p.next_cursor })), 'escopo_divergente');
     const outro = await cenario(1);
     assert.equal(motivo(await historico(outro.token, { empresa_id: c.empresa.id, area_id: 'area-A', cursor: p.next_cursor })), 'escopo_divergente');
@@ -261,7 +261,7 @@ describe('H2 — isolamento tenant/empresa e evento de outro escopo', () => {
     const a = await cenario(1);
     const b = await cenario(1);
     const prisma = getPrismaClient();
-    const empresa2 = await prisma.empresa.create({ data: { cliente_id: a.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'E2', nome: 'E2' } });
+    const empresa2 = await criarEmpresaNoLedger(prisma, { data: { cliente_id: a.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'E2', nome: 'E2' } });
     await prisma.eventoRebanho.createMany({
       data: [
         { id: 'evOutraEmpresa', cliente_id: a.cliente.id, empresa_id: empresa2.id, tipo: 'TRANSFERENCIA', data_operacional: new Date('2030-01-01T00:00:00.000Z'), operation_id: 'x1', movimentacao_id: 'movA1' },

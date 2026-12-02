@@ -27,7 +27,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { comRelogioDeTeste } from '../src/modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import {
@@ -180,6 +180,7 @@ describe('PR190-R2 B — empresa ativada sem fuso', () => {
 
   test('B2: empresa NÃO ativada sem fuso não bloqueia o portão (só as ativadas contam)', async () => {
     const adm = await criarTenant({ papelTenant: 'administrador' });
+    // Fazenda sem a ativação (só existe em teste: a etapa 3C, D-PROD-412, ativa toda fazenda).
     await prisma().empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, apelido: 'L', nome: 'LEGADA' } });
     const d = await diagnosticarProntidaoFuso(prisma());
     assert.equal(d.estado, 'READY', JSON.stringify(d));

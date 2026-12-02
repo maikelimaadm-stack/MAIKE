@@ -59,7 +59,6 @@ vi.mock("@/components/lotes/FormularioMudancaCategoria", formulario("mudanca"));
 vi.mock("@/components/lotes/FormularioPesagem", formulario("pesagem"));
 vi.mock("@/components/lotes/HistoricoMovimentacoes", formulario("historico"));
 vi.mock("@/components/suplementacao/HistoricoSuplementacaoLote", formulario("historico-supl"));
-vi.mock("@/components/lotes/RenomearLoteForm", formulario("renomear"));
 
 const { default: DetalhesLote } = await import("@/components/mapa/DetalhesLote");
 
@@ -253,11 +252,11 @@ describe("Editar Informação da posição (controle por posições)", () => {
     expect(screen.queryByRole("button", { name: "Editar Informação" })).toBeNull();
   });
 
-  it("sem ledger (lote legado): continua o formulário antigo de renomear, sem o comando de posição", async () => {
+  it("etapa 3C (D-PROD-412): item que não é posição não tem o formulário antigo de renomear nem o comando de posição", async () => {
     const legado = { id: "l1", nome: "L-1", categoria: "BOI", quantidade_cabecas: 10, area_atual_id: "a1", status: "Ativo" };
     await renderizar([legado]);
     await acao("Editar Informação");
-    expect(screen.getByTestId("form-renomear")).toBeTruthy();
+    expect(screen.queryByTestId("form-renomear")).toBeNull();
     expect(screen.queryByTestId("info-posicao-alvo")).toBeNull();
     expect(servico.editarInformacaoPosicaoNoServidor).not.toHaveBeenCalled();
   });

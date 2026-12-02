@@ -161,7 +161,8 @@ const principal = async () => {
   const lotesResp = await req('GET', `/lotes?empresa_id=${encodeURIComponent(empresa.id)}`, { token });
   if (lotesResp.status !== 200) falhar(`listar lotes: ${lotesResp.status} ${JSON.stringify(lotesResp.json)}`);
   const listaLotes = Array.isArray(lotesResp.json) ? lotesResp.json : lotesResp.json?.itens || lotesResp.json?.data || [];
-  const lotePorNome = new Set(listaLotes.map((l) => l.nome));
+  // Etapa 3C (D-PROD-412): a entrada não tem nome gravado — a repetição é reconhecida pelo identificador.
+  const lotePorNome = new Set(listaLotes.map((l) => l.identificador_nome).filter(Boolean));
 
   const hoje = new Date();
   const dataEntrada = new Date(hoje.getFullYear(), hoje.getMonth(), Math.max(1, hoje.getDate() - 10))
@@ -169,7 +170,7 @@ const principal = async () => {
     .slice(0, 10);
 
   for (const l of LOTES) {
-    if (lotePorNome.has(l.nome)) {
+    if (lotePorNome.has(l.nome.replace(/^LOTE\s+/, ''))) {
       ignorados.push(`Lote ${l.nome}`);
       continue;
     }
@@ -179,17 +180,11 @@ const principal = async () => {
       token,
       body: {
         empresa_id: empresa.id,
-        nome: l.nome,
-        quantidade_cabecas: l.cabecas,
         motivo_entrada: 'Compra',
-        status: 'Ativo',
         setor_id: setor.id,
         area_entrada_id: area.id,
-        area_atual_id: area.id,
         data_entrada: dataEntrada,
-        categoria: l.categoria,
-        sexo: l.sexo,
-        peso_medio_kg: l.peso,
+        linhas: [{ categoria: l.categoria, sexo: l.sexo, cabecas: l.cabecas, peso_medio_kg: l.peso }],
         identificador_nome: l.nome.replace(/^LOTE\s+/, ''),
         identificador_sigla: l.nome.split(/\s+/).slice(-1)[0].slice(0, 4),
         identificador_cor: l.cor,

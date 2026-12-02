@@ -19,7 +19,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -57,7 +57,7 @@ const area = (c, s, extra = {}) =>
   });
 const lote = (c, empresa, extra = {}) =>
   prisma().entradaAnimais.create({
-    data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), nome: `L${n()}`, quantidade_cabecas: 10, motivo_entrada: 'Compra', ...extra },
+    data: { cliente_id: c, empresa_id: empresa, numero_lote: n(), motivo_entrada: 'Compra', ...extra },
   });
 const cocho = (c, empresa, extra = {}) =>
   prisma().pontoSuplementacao.create({ data: { cliente_id: c, empresa_id: empresa, numero_ponto: n(), nome_ponto: `COCHO ${n()}`, ...extra } });
@@ -220,9 +220,11 @@ describe('G4 — ocupação derivada na leitura', () => {
     await lote(A.clienteId, 'e1', { area_atual_id: semCapacidade.id, quantidade_cabecas: 5 });
 
     // Empresa com ledger ativo: conta posições, não lotes.
-    const empresa = await prisma().empresa.create({ data: { cliente_id: A.clienteId, numero_empresa: 1, apelido: 'L', nome: 'Ledger' } });
+    const empresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: A.clienteId, numero_empresa: 1, apelido: 'L', nome: 'Ledger' } });
     const sL = await setor(A.clienteId, empresa.id, 'LEDGER');
     const aL = await area(A.clienteId, sL, { capacidade_maxima: 10 });
+    // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+    await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: A.clienteId, empresa_id: empresa.id } });
     await prisma().rebanhoLedgerAtivacao.create({ data: { cliente_id: A.clienteId, empresa_id: empresa.id, data_corte: new Date('2026-10-01T00:00:00Z') } });
     await lote(A.clienteId, empresa.id, { area_atual_id: aL.id, quantidade_cabecas: 500 });
     await prisma().posicaoRebanho.create({

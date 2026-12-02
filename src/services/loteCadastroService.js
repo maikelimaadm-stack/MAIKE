@@ -11,7 +11,6 @@
  * `loteManejoService`, criado na P1.2, e é reutilizado (QLT-P13-03).
  */
 
-import { comEstadoEsperado } from '@/domain/lotes/movimentacaoLote';
 import {
   listLotes,
   createLote,
@@ -28,7 +27,6 @@ import {
   listTodasMovimentacoes,
   listFornecedores,
   listCategoriasManejo,
-  sincronizarReferenciasLote,
   listSuplementacaoLotes,
 } from '@/apis/lotes';
 import { listAreas } from '@/apis/mapa';
@@ -177,16 +175,13 @@ export const criarLote = async (dados, { empresaId } = {}) => {
     ...dados,
     empresa_id: empresaId || dados.empresa_id,
     motivo_entrada: motivo,
-    status: dados.status || 'Ativo',
     campos_personalizados: dados.campos_personalizados || {},
   });
 };
 
 /**
- * Atualiza o lote e sincroniza as referências denormalizadas.
- *
- * A sincronização acontece **depois** da atualização e usa capacidade nomeada,
- * não `invoke(nomeQualquer)`.
+ * Atualiza o cadastro da entrada. Etapa 3C (D-PROD-412): sem a sincronização do nome (a entrada não tem nome
+ * gravado: o rótulo é calculado) e sem o estado esperado do saldo (o saldo não muda por PATCH).
  */
 /**
  * @param {string} id
@@ -196,15 +191,13 @@ export const criarLote = async (dados, { empresaId } = {}) => {
  * servidor só grava se o lote ainda está nessa versão (senão diz quem alterou e quando; nada gravado).
  */
 export const atualizarLote = async (id, dados, { registroAnterior, versaoVista } = {}) => {
-  // R2A-R1 (D-PROD-99a): saldo/posição vão com o estado lido no formulário.
-  const corpo = registroAnterior ? comEstadoEsperado(registroAnterior, dados) : dados;
+  const corpo = dados;
   const versao = versaoVista ?? /** @type {any} */ (registroAnterior)?.updated_date ?? null;
   const atualizado = await updateLote(id, {
     ...corpo,
     campos_personalizados: dados.campos_personalizados || {},
     ...(typeof versao === 'string' && versao ? { versao_esperada: versao } : {}),
   });
-  await sincronizarReferenciasLote({ registro: atualizado, registroAnterior });
   return atualizado;
 };
 

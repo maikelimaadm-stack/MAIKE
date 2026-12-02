@@ -877,7 +877,6 @@ model AreaPastagem {
   setor         Setor   @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
   cultura       Cultura? @relation(fields: [cliente_id, empresa_id, cultura_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
   lotesEntrada  EntradaAnimais[]   @relation("LoteAreaEntrada")
-  lotesAtual    EntradaAnimais[]   @relation("LoteAreaAtual")
   lancamentos   LancamentoTarefa[]
 
   posicoesRebanho PosicaoRebanho[]
@@ -1006,22 +1005,16 @@ model EntradaAnimais {
   cliente_id                    String    @db.VarChar(64)
   empresa_id                    String    @db.VarChar(64)
   numero_lote                   String    @db.VarChar(32)
-  nome                          String    @db.VarChar(255)
+  // Etapa 3C: sem `nome` (o rótulo é calculado: tipo · fornecedor ou cidade/UF · data) e sem o saldo do cabeçalho
+  // (`quantidade_cabecas`, `categoria`, `categoria_manejo_*`, `sexo`, `peso_medio_kg`, `area_atual_*`, `status`): o
+  // que entrou mora nas linhas e o saldo nos grupos (posições e partidas). Toda fazenda está no ledger.
   identificador_nome            String?   @db.VarChar(255)
   identificador_sigla           String?   @db.VarChar(32)
   identificador_cor             String?   @db.VarChar(32)
-  quantidade_cabecas            Int
-  categoria                     String?   @db.VarChar(128)
-  categoria_manejo_id           String?   @db.VarChar(64)
-  categoria_manejo_nome         String?   @db.VarChar(255)
-  sexo                          String?   @db.VarChar(32)
-  peso_medio_kg                 Decimal?  @db.Decimal(14, 4)
   setor_id                      String?   @db.VarChar(64)
   setor_nome                    String?   @db.VarChar(255)
   area_entrada_id               String?   @db.VarChar(64)
   area_entrada_nome             String?   @db.VarChar(255)
-  area_atual_id                 String?   @db.VarChar(64)
-  area_atual_nome               String?   @db.VarChar(255)
   sistema_produtivo             String?   @db.VarChar(128)
   data_entrada                  DateTime? @db.Date
   motivo_entrada                String    @db.VarChar(32)
@@ -1052,7 +1045,6 @@ model EntradaAnimais {
   motivo_ajuste                 String?   @db.VarChar(255)
   motivo_outros                 String?   @db.VarChar(255)
   observacoes                   String?   @db.VarChar(2000)
-  status                        String    @default("Ativo") @db.VarChar(32)
   campos_personalizados         Json      @default("{}")
   // Exclusão LÓGICA (MAIKE-LOTES-R1): entrada retirada do Cadastro cujo
   // histórico é só de movimentos cancelados com prova. A linha fica para a
@@ -1066,7 +1058,6 @@ model EntradaAnimais {
   cliente     Cliente       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   setor       Setor?        @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
   areaEntrada AreaPastagem?      @relation("LoteAreaEntrada", fields: [cliente_id, area_entrada_id], references: [cliente_id, id], onDelete: Restrict)
-  areaAtual   AreaPastagem?      @relation("LoteAreaAtual", fields: [cliente_id, area_atual_id], references: [cliente_id, id], onDelete: Restrict)
   lancamentos LancamentoTarefa[]
 
   linhas          EntradaAnimaisLinha[]
@@ -1078,9 +1069,6 @@ model EntradaAnimais {
   @@unique([cliente_id, empresa_id, id])
   @@index([cliente_id, empresa_id])
   @@index([cliente_id, setor_id])
-  @@index([cliente_id, area_atual_id])
-  @@index([cliente_id, status])
-  @@index([cliente_id, nome])
   // MAIKE-SINCRONIZACAO-INDICES
   /// D-PROD-315: a sincronização incremental (`GET /…/mudancas`) lê por `updatedAt` e desempata pelo id.
   @@index([cliente_id, updatedAt, id])

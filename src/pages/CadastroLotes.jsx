@@ -24,7 +24,6 @@ import { persistirAnexosPendentes } from "@/services/anexoService";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { aposEscritaNoRebanho } from "@/components/mapa/invalidarCachesMapa";
 import { ehEntradaNoRebanho, motivoDeHistoricoDoLote } from "@/domain/lotes/saldoLote";
-import { mensagemDeVariasCategoriasSemLedger } from "@/domain/lotes/linhasDaEntrada";
 import { rotuloDaEntrada } from "@/domain/rebanho/compraDaEntrada";
 import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
 import {
@@ -96,14 +95,11 @@ export default function CadastroLotes() {
       [
         lote.numero_lote,
         rotuloDoRegistro(lote),
-        lote.nome,
         lote.fornecedor_nome,
         lote.identificador_nome,
         lote.identificador_sigla,
-        lote.categoria,
-        lote.status,
+        lote.categoria_entrada,
         lote.area_entrada_nome,
-        lote.area_atual_nome,
       ]
         .filter(Boolean)
         .join(" "),
@@ -210,12 +206,6 @@ export default function CadastroLotes() {
       notifySuccess("Sucesso", "Entrada de animais cadastrada");
     },
     onError: (err) => {
-      // Etapa 2: mais de uma categoria numa fazenda sem o rebanho por lançamentos → a mensagem do servidor, clara.
-      const variasCategorias = mensagemDeVariasCategoriasSemLedger(err);
-      if (variasCategorias) {
-        notifyWarning("Uma categoria por entrada", variasCategorias);
-        return;
-      }
       notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a entrada de animais."));
     },
   });

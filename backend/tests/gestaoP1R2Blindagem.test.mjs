@@ -12,7 +12,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger , pastoDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -49,8 +49,8 @@ const tenant = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e1 = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}` } });
-  const e2 = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${c}` } });
+  const e1 = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}` } });
+  const e2 = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${c}` } });
   const hash = (await p.usuario.findUnique({ where: { id: adm.usuario.id } })).senha_hash;
   const login = `par-${randomUUID().slice(0, 8)}`;
   const operador = await p.usuario.create({ data: { cliente_id: c, nome: 'Op', login, senha_hash: hash, papel_tenant: 'usuario' } });
@@ -61,6 +61,8 @@ const tenant = async () => {
     cliente: adm.cliente,
     e1,
     e2,
+    // Etapa 3C (D-PROD-412): toda entrada entra no ledger (pasto e data obrigatórios).
+    pasto: await pastoDeTeste(p, c, e1.id),
     admId: adm.usuario.id,
     adm: (await autenticarNoApp(app, adm.credenciais)).corpo.token,
     parId: operador.id,
@@ -164,7 +166,7 @@ describe('B2 — CRUD legado /fornecedores: empresa validada e imutável (2 tena
     const t = await tenant();
     const outro = await tenant();
     const f = await ok(req('POST', '/fornecedores', t.adm, { empresa_id: t.e1.id, tipo_pessoa: 'Física', nome: 'HIST', cpf: CPF_A, tipos: [] }), 201);
-    const lote = await ok(req('POST', '/lotes', t.adm, { empresa_id: t.e1.id, nome: 'L1', quantidade_cabecas: 10, motivo_entrada: 'Compra', fornecedor_id: f.id, fornecedor_nome: 'HIST' }), 201);
+    const lote = await ok(req('POST', '/lotes', t.adm, { empresa_id: t.e1.id, nome: 'L1', quantidade_cabecas: 10, motivo_entrada: 'Compra', fornecedor_id: f.id, fornecedor_nome: 'HIST', ...t.pasto }), 201);
     const foto = await fotografia(t.cliente.id);
     const gravado = await prisma().fornecedor.findUnique({ where: { id: f.id } });
 
@@ -240,7 +242,7 @@ describe('B4 — papéis: parceiro novo exige papel; Lote só associa fornecedor
     const inativo = await mk({ ativo: false });
     const outraEmpresa = await mk({ empresa_id: t.e2.id });
     const deOutroTenant = await p.fornecedor.create({ data: { cliente_id: outro.cliente.id, empresa_id: outro.e1.id, numero_cadastro: 'OT', tipo_pessoa: 'Jurídica', nome: 'OT', tipos: ['fornecedor'] } });
-    const lote = (fornecedor_id, nome = 'L') => req('POST', '/lotes', t.adm, { empresa_id: t.e1.id, nome, quantidade_cabecas: 5, motivo_entrada: 'Compra', fornecedor_id });
+    const lote = (fornecedor_id, nome = 'L') => req('POST', '/lotes', t.adm, { empresa_id: t.e1.id, nome, quantidade_cabecas: 5, motivo_entrada: 'Compra', fornecedor_id, ...t.pasto });
 
     for (const f of [valido, alias, legado]) assert.equal((await lote(f.id)).statusCode, 201, `oferecível: ${JSON.stringify(f.tipos)}`);
     const antes = await p.entradaAnimais.count({ where: { cliente_id: t.cliente.id } });

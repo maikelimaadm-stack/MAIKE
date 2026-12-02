@@ -53,7 +53,8 @@ const SISTEMAS = ["Cria", "Recria", "Engorda", "Ciclo Completo"];
  */
 const GRUPOS_DO_FORMULARIO = Object.freeze({
   // Etapa 2 (pasto × categoria): ninguém digita nome de lote — o rótulo da entrada é automático (só leitura).
-  principal: [["rotulo", "numero_lote", "data_entrada", "status"]],
+  // Etapa 3C (D-PROD-412): sem a chave "Ativo" — a entrada não tem situação (o saldo é dos grupos no mapa).
+  principal: [["rotulo", "numero_lote", "data_entrada"]],
   geral: [
     ["setor_id", "area_entrada_id"],
     // D-PROD-196: sem raça e idade, duas linhas cheias — Categoria · Sexo · Sistema / Cabeças · Peso.
@@ -233,6 +234,10 @@ export default function FormularioLote({
   // sexo e peso atuais mudam pelos manejos do mapa e não aparecem aqui.
   const buildFormData = (data) => data ? {
     ...data,
+    // Etapa 3C (D-PROD-412): o cabeçalho não traz mais o saldo (cabeças, sexo, categoria e peso atuais): os campos de
+    // uma categoria do formulário mostram a ENTRADA (a primeira linha e o total das linhas).
+    quantidade_cabecas: data.quantidade_entrada ?? data.quantidade_cabecas ?? "",
+    sexo: (Array.isArray(data.linhas) && data.linhas[0]?.sexo) || data.sexo || "",
     ...(quantidadesSomenteLeitura
       ? {
           categoria_manejo_id: data.categoria_manejo_entrada_id ?? data.categoria_manejo_id,
@@ -279,8 +284,7 @@ export default function FormularioLote({
     observacoes: "",
     identificador_nome: "",
     identificador_sigla: "",
-    identificador_cor: "",
-    status: "Ativo"
+    identificador_cor: ""
   };
 
   const [formData, setFormData] = useState(() => buildFormData(initialData));
@@ -705,17 +709,6 @@ export default function FormularioLote({
   const dynamicFields = useMemo(() => [
   // Etapa 2 (pasto × categoria): ninguém digita nome de lote — o rótulo da entrada é automático e só de leitura.
   { id: "rotulo", name: "rotulo", span: 12, spanLg: 5, label: "Entrada", type: "text", readOnly: true, wide: true, getValue: () => rotuloAtual, render: () => <Input value={rotuloAtual} readOnly aria-label="Rótulo da entrada (automático)" title="Rótulo automático: tipo · fornecedor ou cidade/UF · data" data-testid="rotulo-da-entrada" className="h-[22px] text-xs border-0 rounded-none shadow-none focus-visible:ring-0 bg-[#FAFCFE] px-1" /> },
-  {
-    id: "status",
-    name: "status",
-    label: "Ativo",
-    type: "switch",
-    compact: true,
-    span: 4,
-    spanLg: 2,
-    switchGetChecked: (v) => v !== "Inativo",
-    switchToValue: (checked) => (checked ? "Ativo" : "Inativo"),
-  },
   { id: "numero_lote", name: "numero_lote", span: 4, spanLg: 2, label: "Nº da entrada", type: "text", compact: true, readOnly: true, getValue: (v) => v.numero_lote || (isReadOnly ? "" : "Automático"), render: () => <Input value={formData.numero_lote || (isReadOnly ? "" : "Automático")} readOnly className="h-[22px] text-xs text-left border-0 rounded-none shadow-none focus-visible:ring-0 bg-[#FAFCFE] px-1" /> },
   { id: "data_entrada", name: "data_entrada", span: 4, spanLg: 3, label: "Data de Entrada", type: "date", required: true, compact: true, errorKey: "data_entrada" },
   // Em edição, setor e área de entrada são registro histórico: trocar o setor
@@ -773,8 +766,8 @@ export default function FormularioLote({
   [setores, areasDoSetor, categoriasManejo, opcoesSexo, fornecedoresOpcoes, opcoesMotivoEntrada, opcoesFormaDePreco, opcoesCores, formData, errors, isReadOnly, quantidadesSomenteLeitura, initialData, useBase1Visual, rotuloAtual, contas]);
 
   const defaultLayout = {
-    // Ordem e larguras do design (D-PROD-164): Entrada (rótulo automático) · Nº · Data · Ativo numa linha só.
-    principal: ["rotulo", "numero_lote", "data_entrada", "status"],
+    // Ordem e larguras do design (D-PROD-164): Entrada (rótulo automático) · Nº · Data numa linha só.
+    principal: ["rotulo", "numero_lote", "data_entrada"],
     geral: ["setor_id", "area_entrada_id", "categoria_manejo_id", "sexo", "sistema_produtivo", "quantidade_cabecas", "peso_medio_kg"],
     // Etapa 2: tipo · fornecedor · cidade/UF · NF, chave, GTA · forma e valor do preço · frete, comissão, outras · divisor.
     compra: ["motivo_entrada", "motivo_ajuste", "motivo_outros", "fornecedor_id", "cidade_origem", "estado_origem", "nota_fiscal", "chave_nfe", "numero_gta", "preco_forma", "preco_valor", "valor_frete", "valor_comissao", "valor_outras_despesas", "divisor_arroba"],

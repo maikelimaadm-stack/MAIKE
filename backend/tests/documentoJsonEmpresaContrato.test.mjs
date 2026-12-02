@@ -56,6 +56,8 @@ const cenario = async () => {
   const prisma = getPrismaClient();
   const { cliente, credenciais } = await criarTenant({ papelTenant: 'administrador' }); // R2: documento sem tipo é só do administrador real
   const { corpo } = await autenticarNoApp(app, credenciais);
+  // O POST genérico de fato material só passa na fazenda sem a ativação (que, depois da etapa 3C, D-PROD-412, só existe
+  // em teste): este contrato é o da leitura do documento JSON, não do rebanho.
   const empresa = await prisma.empresa.create({ data: { cliente_id: cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   return { token: corpo.token, cliente, empresa };
 };

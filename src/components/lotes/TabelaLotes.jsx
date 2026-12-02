@@ -38,7 +38,6 @@ export const COLUNAS_DISPONIVEIS = [
   { id: "sistema_produtivo", label: "Sistema Reprodutivo", default: true, sortable: true, align: "left", width: 180 },
   { id: "motivo", label: "Motivo", default: true, sortable: true, align: "left", width: 140 },
   { id: "data", label: "Data Entrada", default: true, sortable: true, align: "left", width: 120 },
-  { id: "status", label: "Status", default: true, sortable: true, align: "left", width: 100, cellKind: /** @type {'situacao'} */ ("situacao") },
   { id: "valor", label: "Valor Total", default: true, sortable: true, align: "right", width: 140 },
   { id: "fornecedor", label: "Fornecedor", default: true, sortable: true, align: "left", width: 160 },
   { id: "origem", label: "Origem", default: true, sortable: true, align: "left", width: 140 },
@@ -87,7 +86,8 @@ const faixaDaGrade = (min, max) => {
 };
 
 /** Filtros que começam na faixa (D-PROD-164); o usuário troca em "+ Filtro". */
-const FILTROS_RAPIDOS = ["status", "categoria_manejo", "sexo", "setor"];
+// Etapa 3C (D-PROD-412): sem "Status" — a entrada não tem situação (o saldo é dos grupos no mapa).
+const FILTROS_RAPIDOS = ["categoria_manejo", "sexo", "setor"];
 
 /** "Ordenar" da faixa em palavras (D-PROD-164). */
 const ORDENS_DA_FAIXA = Object.freeze([
@@ -105,13 +105,10 @@ const ORDENS_DA_FAIXA = Object.freeze([
 
 /** Ordem dos campos em "+ Filtro" (D-PROD-164): primeiro os de escolha, depois o resto. */
 const CAMPOS_DA_FAIXA = Object.freeze([
-  "status", "categoria_manejo", "categoria", "sexo", "setor", "area", "cabecas", "peso", "data", "sistema_produtivo", "motivo",
+  "categoria_manejo", "categoria", "sexo", "setor", "area", "cabecas", "peso", "data", "sistema_produtivo", "motivo",
   "fornecedor", "identificador", "sigla", "cor", "valor", "valor_por_cabeca", "valor_frete", "cidade_origem",
   "estado_origem", "origem", "nota_fiscal", "numero_gta", "codigo", "nome", "observacoes",
 ]);
-
-/** @param {any} lote */
-const loteInativo = (lote) => String(lote?.status ?? "").trim().toLowerCase() === "inativo";
 
 /** Referência estável quando a prop `lotes` é omitida (evita ciclo via matchesSearch). */
 const EMPTY_LOTES = [];
@@ -420,7 +417,6 @@ export default function TabelaLotes({
       faltando.push(...r.faltando);
       if (r.valores.length) filtros[colId] = { op: "", v1: "", v2: "", valores: new Set(r.valores) };
     }
-    if (f.status) filtros.status = { op: "", v1: "", v2: "", valores: new Set([f.status]) };
     const peso = faixaDaGrade(f.peso_min, f.peso_max);
     if (peso) filtros.peso = peso;
     const cabecas = faixaDaGrade(f.cabecas_min, f.cabecas_max);
@@ -461,7 +457,6 @@ export default function TabelaLotes({
         cardsPerRow={cardsPerRow}
         cardsTitleColId="nome"
         cardsCodeColId="codigo"
-        cardsInativo={loteInativo}
         quickFilterIds={FILTROS_RAPIDOS}
         quickSortOptions={/** @type {any} */ (ORDENS_DA_FAIXA)}
         quickFilterFieldOrder={/** @type {any} */ (CAMPOS_DA_FAIXA)}

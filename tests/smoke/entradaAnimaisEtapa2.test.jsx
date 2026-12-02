@@ -231,43 +231,6 @@ describe("Entrada de animais — compra", () => {
   });
 });
 
-describe("Entrada de animais — recusa do servidor para várias categorias sem o rebanho por lançamentos (409)", () => {
-  it("a mensagem do servidor é mostrada clara; outra recusa segue o aviso genérico", async () => {
-    const { mensagemDeVariasCategoriasSemLedger, MENSAGEM_VARIAS_CATEGORIAS_SEM_LEDGER } = await import("@/domain/lotes/linhasDaEntrada");
-    const erro = (code, message) => Object.assign(new Error(code), { cause: { code, message } });
-    expect(mensagemDeVariasCategoriasSemLedger(erro("ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER", "esta fazenda ainda não usa o rebanho por lançamentos: cadastre uma categoria por entrada")))
-      .toBe("Esta fazenda ainda não usa o rebanho por lançamentos: cadastre uma categoria por entrada.");
-    expect(mensagemDeVariasCategoriasSemLedger(erro("ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER", ""))).toBe(MENSAGEM_VARIAS_CATEGORIAS_SEM_LEDGER);
-    expect(mensagemDeVariasCategoriasSemLedger(erro("OUTRA", "x"))).toBeNull();
-    expect(mensagemDeVariasCategoriasSemLedger(new Error("rede"))).toBeNull();
-  });
-
-  it("na tela: salvar duas categorias e o servidor recusar com 409 → aviso 'Uma categoria por entrada' com a mensagem", async () => {
-    serviceMock.criarLote.mockRejectedValue(Object.assign(new Error("409"), {
-      cause: { code: "ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER", message: "esta fazenda ainda não usa o rebanho por lançamentos: cadastre uma categoria por entrada" },
-    }));
-    const { default: CadastroLotes } = await import("@/pages/CadastroLotes");
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <CadastroLotes />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => expect(serviceMock.listarLotes).toHaveBeenCalled());
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Novo" })));
-    await waitFor(() => expect(document.getElementById("formulario-lote-base1")).toBeTruthy());
-    await preencher({ linhas: [{ categoria: "GARROTE", cabecas: "30" }, { categoria: "NOVILHA", cabecas: "12" }] });
-    salvar();
-    await waitFor(() => expect(serviceMock.criarLote).toHaveBeenCalledTimes(1));
-    expect(serviceMock.criarLote.mock.calls[0][0].linhas).toHaveLength(2);
-    expect(serviceMock.criarLote.mock.calls[0][0]).not.toHaveProperty("nome");
-    await waitFor(() =>
-      expect(notify.notifyWarning).toHaveBeenCalledWith("Uma categoria por entrada", "Esta fazenda ainda não usa o rebanho por lançamentos: cadastre uma categoria por entrada."),
-    );
-    // o formulário continua aberto com o que foi digitado
-    expect(document.getElementById("formulario-lote-base1")).toBeTruthy();
-  });
-});
-
 describe("Entrada de animais — lista e menu", () => {
   it("a coluna de nome mostra o RÓTULO da entrada; registro sem rótulo da cópia local ganha o mesmo rótulo calculado", async () => {
     const { COLUNAS_DISPONIVEIS } = await import("@/components/lotes/TabelaLotes");

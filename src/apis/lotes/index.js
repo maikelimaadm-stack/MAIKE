@@ -42,7 +42,6 @@ export {
   updateMovimentacao,
   listFornecedores,
   listCategoriasManejo,
-  sincronizarReferenciasLote,
   MOVIMENTACAO_DEFAULT_ORDER,
   MOVIMENTACAO_DEFAULT_LIMIT,
   SUPLEMENTACAO_LOTE_DEFAULT_ORDER,

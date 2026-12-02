@@ -5,7 +5,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { comRelogioDeTeste } from '../src/modules/rebanhoLedger/rebanhoLedgerTempo.js';
 
@@ -32,7 +32,7 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const A = await p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: '1', nome: 'PASTO A', tamanho_hectares: 10 } });
   const curva = await criarCurvaGanhoDeTeste(p, { clienteId: adm.cliente.id, empresaId: empresa.id, nome: 'PASTO 0,5', gmd: '0.500' });
@@ -86,7 +86,7 @@ describe('D-PROD-198 — peso projetado na lista de posições', () => {
       setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2027-06-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
     });
     assert.equal(r.statusCode, 201, r.body);
-    const at = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: `op-${randomUUID()}`, empresa_id: c.empresa.id, modo: 'entradas' });
+    const at = await ativacaoJaFeita({ operation_id: `op-${randomUUID()}`, empresa_id: c.empresa.id, modo: 'entradas' });
     assert.equal(at.statusCode, 201, at.body);
 
     // Relógio de teste: hoje = 2027-06-15 (o padrão do runner) → 14 dias depois da entrada.
@@ -119,7 +119,7 @@ describe('D-PROD-198 — peso projetado na lista de posições', () => {
       setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2027-06-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
     });
     assert.equal(r.statusCode, 201, r.body);
-    const at = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: `op-${randomUUID()}`, empresa_id: c.empresa.id, modo: 'entradas' });
+    const at = await ativacaoJaFeita({ operation_id: `op-${randomUUID()}`, empresa_id: c.empresa.id, modo: 'entradas' });
     assert.equal(at.statusCode, 201, at.body);
     await prisma().empresa.update({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: c.empresa.id } }, data: { fuso_horario: null } });
     const lista = await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}`, c.tok);

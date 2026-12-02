@@ -23,7 +23,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { criarTenant, limparBanco, encerrar } from './helpers.mjs';
+import { criarTenant, limparBanco, encerrar, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 const lib = await import('../../scripts/ops/fusoReleaseLib.mjs');
@@ -124,7 +124,9 @@ const semear = async (db) => {
   const sufixo = randomUUID().slice(0, 8);
   const cliente = await db.cliente.create({ data: { codigo: `r4-${sufixo}`, nome: `Tenant ${sufixo}` } });
   const admin = await db.usuario.create({ data: { cliente_id: cliente.id, nome: 'Admin', login: `adm-${sufixo}`, senha_hash: 'x', papel_tenant: 'administrador' } });
-  const empresa = await db.empresa.create({ data: { cliente_id: cliente.id, numero_empresa: 1, apelido: 'F', nome: `FAZ ${sufixo}` } });
+  const empresa = await criarEmpresaNoLedger(db, { data: { cliente_id: cliente.id, numero_empresa: 1, apelido: 'F', nome: `FAZ ${sufixo}` } });
+  // Etapa 3C (D-PROD-412): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+  await db.rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: cliente.id, empresa_id: empresa.id } });
   await db.rebanhoLedgerAtivacao.create({ data: { cliente_id: cliente.id, empresa_id: empresa.id, data_corte: new Date('2026-10-01T00:00:00Z'), modo: 'entradas', ativado_por_usuario_id: admin.id } });
   return { cliente, admin, empresa };
 };

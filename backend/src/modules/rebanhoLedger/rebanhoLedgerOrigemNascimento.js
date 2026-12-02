@@ -9,13 +9,13 @@
  *
  * Contrato da origem criada:
  *  - `cliente_id`/`empresa_id` do evento; `numero_lote` pela mesma sequência das entradas (`EntidadeCodigoSequencia`,
- *    entidade `Lote`, escopo do tenant — como o cadastro), `nome` = rótulo automático ("Nascimento · Nº <n> · dd/mm/aaaa");
- *  - `data_entrada` = dia do evento; `area_entrada_*` e `area_atual_*` = a área do nascimento (setor da área);
- *  - `quantidade_cabecas` = filhotes do evento; `categoria`/`sexo`/`categoria_manejo_*` do filhote (nulos quando o evento
- *    tem filhotes de mais de uma classificação); etapa 3B-2: UMA linha (`CADANIMAISLINHA`) com as mesmas cabeças e
- *    classificação (categoria vazia sem classificação única);
- *  - `status 'Ativo'`, `origem 'NASCIMENTO'`, `motivo_entrada 'NASCIMENTO'`, `nascimento_evento_id`;
- *  - NÃO passa por `registrarEntradaSeAtivo` (as cabeças entram pela partida do próprio nascimento, com esta origem).
+ *    entidade `Lote`, escopo do tenant — como o cadastro); o rótulo é calculado na leitura ("Nascimento · Nº <n> ·
+ *    dd/mm/aaaa"; etapa 3C: sem `nome` gravado);
+ *  - `data_entrada` = dia do evento; `area_entrada_*` = a área do nascimento (setor da área);
+ *  - UMA linha (`CADANIMAISLINHA`, etapa 3B-2) com os filhotes do evento e a classificação do filhote (categoria vazia
+ *    quando o evento tem filhotes de mais de uma classificação); etapa 3C: o cabeçalho não guarda saldo;
+ *  - `origem 'NASCIMENTO'`, `motivo_entrada 'NASCIMENTO'`, `nascimento_evento_id`;
+ *  - NÃO passa por `registrarEntrada` (as cabeças entram pela partida do próprio nascimento, com esta origem).
  *
  * Decisão do WP-B: UMA origem por EVENTO de nascimento (a mesma regra da migração: "uma origem NASCIMENTO por evento"),
  * não uma por linha — machos e fêmeas do mesmo parto contam como a mesma procedência.
@@ -55,23 +55,14 @@ export const criarOrigemNascimento = async (tx, contexto, p) => {
       cliente_id: p.clienteId,
       empresa_id: p.empresaId,
       numero_lote: numero,
-      nome: rotuloDaOrigemNascimento(numero, p.dia),
-      quantidade_cabecas: p.quantidade,
-      categoria: p.categoria ?? null,
-      categoria_manejo_id: p.categoriaManejoId ?? null,
-      categoria_manejo_nome: p.categoriaManejoNome ?? null,
-      sexo: p.sexo ?? null,
       setor_id: area?.setor_id ?? null,
       setor_nome: area?.setor_nome ?? null,
       area_entrada_id: p.areaId,
       area_entrada_nome: areaNome,
-      area_atual_id: p.areaId,
-      area_atual_nome: areaNome,
       data_entrada: p.evento.data_operacional,
       motivo_entrada: 'NASCIMENTO',
       origem: 'NASCIMENTO',
       nascimento_evento_id: p.evento.id,
-      status: 'Ativo',
       campos_personalizados: {},
     },
   });
@@ -90,8 +81,8 @@ export const criarOrigemNascimento = async (tx, contexto, p) => {
     entidade: 'Lote',
     entidadeId: origem.id,
     dadosNovos: {
-      id: origem.id, empresa_id: origem.empresa_id, numero_lote: origem.numero_lote, nome: origem.nome, motivo_entrada: origem.motivo_entrada,
-      nascimento_evento_id: p.evento.id, data_entrada: p.dia, area_entrada_id: p.areaId, quantidade_entrada: p.quantidade, categoria: origem.categoria, sexo: origem.sexo,
+      id: origem.id, empresa_id: origem.empresa_id, numero_lote: origem.numero_lote, rotulo: rotuloDaOrigemNascimento(numero, p.dia), motivo_entrada: origem.motivo_entrada,
+      nascimento_evento_id: p.evento.id, data_entrada: p.dia, area_entrada_id: p.areaId, quantidade_entrada: p.quantidade, categoria_entrada: p.categoria ?? null, sexo: p.sexo ?? null,
     },
   }, tx);
   return /** @type {any} */ (origem);

@@ -65,12 +65,12 @@ describe('R2E envio e mensagens', () => {
 });
 
 describe('R2E mapa e DetalhesLote no modo ledger', () => {
-  it('o loader "lotes" do mapa usa as posições quando o ledger está ativo e não cai para Lote em erro', () => {
+  it('o loader "lotes" do mapa usa as posições e nunca cai para o cadastro de entradas (etapa 3C: nem sem ledger, nem em erro)', () => {
     const fonte = readFileSync('src/services/mapaCacheService.js', 'utf8');
     const trecho = fonte.slice(fonte.indexOf('  lotes: async'), fonte.indexOf('  icones:'));
     expect(trecho).toMatch(/listarPosicoesRebanhoServidor\(empresaId\)/);
-    expect(trecho).toMatch(/if \(ledger\?\.ativo\) return ledger\.itens;/);
-    expect(trecho).not.toMatch(/catch/);
+    expect(trecho).toMatch(/return ledger\?\.ativo \? ledger\.itens \|\| \[\] : \[\];/);
+    expect(trecho).not.toMatch(/catch|listLotes|status === 'Ativo'/);
   });
   it('transferência no ledger: um comando, sem validarOrdemTemporal, sem PATCH/POST/criarLote; PR174-R1: todas as operações abrem (sem seMigrado)', () => {
     const fonte = readFileSync('src/components/mapa/DetalhesLote.jsx', 'utf8');
@@ -81,7 +81,7 @@ describe('R2E mapa e DetalhesLote no modo ledger', () => {
     expect(ledger.length).toBeGreaterThan(0);
     expect(ledger).not.toMatch(/MENSAGENS_MANEJO_REBANHO\.REBANHO_CUTOVER_PENDENTE/);
     expect(fonte).not.toMatch(/seMigrado|ainda não foi migrada/);
-    // Contrato do dono: no ledger toda operação abre; sem ledger, abrirManejo recusa (cutover pendente).
+    // Contrato do dono: nas posições toda operação abre; sem posição, abrirManejo recusa (etapa 3C: sem cutover).
     for (const abrir of ['setShowAbate', 'setShowMorte', 'setShowNascimento', 'setShowMudancaCategoria', 'setShowPesagem', 'setShowMovimentacao']) {
       // D-PROD-119: os manejos viraram quadros (`onClick: () => abrirManejo(...)`); a regra é a mesma.
       expect(fonte).toMatch(new RegExp(`onClick(?:=\\{|: )\\(\\) => abrirManejo\\(${abrir}\\)`));
@@ -167,12 +167,12 @@ describe('PR174-R3 recusa de fato sem saldo (pesagem/nascimento posterior)', () 
 });
 
 describe('PR174-R4 cadastro só de entradas (frontend)', () => {
-  it('DetalhesLote não fabrica lote nem grava efeito em Lote; sem ledger recusa com REBANHO_CUTOVER_PENDENTE', () => {
+  it('DetalhesLote não fabrica lote nem grava efeito em Lote; sem posição recusa com REBANHO_LEDGER_INATIVO (etapa 3C: sem cutover)', () => {
     const fonte = readFileSync('src/components/mapa/DetalhesLote.jsx', 'utf8');
-    expect(fonte).not.toMatch(/criarLote\(|atualizarLote|criarMovimentacao|registrarManejoLote/);
-    expect(fonte).toMatch(/MENSAGENS_MANEJO_REBANHO\.REBANHO_CUTOVER_PENDENTE/);
+    expect(fonte).not.toMatch(/criarLote\(|atualizarLote|criarMovimentacao|registrarManejoLote|CUTOVER/);
+    expect(fonte).toMatch(/MENSAGENS_MANEJO_REBANHO\.REBANHO_LEDGER_INATIVO/);
     const mutacao = fonte.slice(fonte.indexOf('    mutationFn: async (formData) => {'), fonte.indexOf('      let areasConhecidas = areas;'));
-    expect(mutacao).toMatch(/if \(!modoLedger\) \{\s*throw Object\.assign\(new Error\('cutover-pendente'\), \{ mensagemTela: MENSAGENS_MANEJO_REBANHO\.REBANHO_CUTOVER_PENDENTE \}\);/);
+    expect(mutacao).toMatch(/if \(!modoLedger\) \{\s*throw Object\.assign\(new Error\('sem-ledger'\), \{ mensagemTela: MENSAGENS_MANEJO_REBANHO\.REBANHO_LEDGER_INATIVO \}\);/);
     const servico = readFileSync('src/services/loteManejoService.js', 'utf8');
     expect(servico).not.toMatch(/export const (criarLote|registrarManejoLote)\b/);
     const erro = Object.assign(new Error('x'), { code: 'API_OPERATION_FAILED', cause: { code: 'LOTE_CADASTRO_SOMENTE_ENTRADAS' } });

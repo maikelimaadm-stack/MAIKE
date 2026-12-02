@@ -30,7 +30,7 @@ import { PrismaClient } from '@prisma/client';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { criarApp, limparBanco, encerrar } from './helpers.mjs';
+import { criarApp, limparBanco, encerrar, criarEmpresaNoLedger } from './helpers.mjs';
 import { normalizarErro } from '../src/shared/errors/errorHandler.js';
 import { COLUNAS_EXIGIDAS, CONSULTAS, TABELAS_PROTEGIDAS, avaliarPreflight } from '../../scripts/deploy/preflightSchemaLib.mjs';
 import {
@@ -522,7 +522,7 @@ describe('S7 — exclusão de cadastros antigos referenciados por bens', () => {
     assert.equal((await req('DELETE', `/fornecedores/${livre.id}`, s.token)).statusCode, 204);
 
     // Fazenda só com um bem: o vínculo do Patrimônio entra na contagem (DMMF).
-    const e3 = await p.empresa.create({ data: { cliente_id: s.c, numero_empresa: 3, fuso_horario: FUSO, apelido: 'F3', nome: `Fazenda 3 ${randomUUID().slice(0, 4)}` } });
+    const e3 = await criarEmpresaNoLedger(p, { data: { cliente_id: s.c, numero_empresa: 3, fuso_horario: FUSO, apelido: 'F3', nome: `Fazenda 3 ${randomUUID().slice(0, 4)}` } });
     await criarOk(s, corpoGerador(s, { empresa_id: e3.id }));
     const emp = await req('DELETE', `/empresas/${e3.id}`, s.token);
     assert.deepEqual(erro(emp).slice(0, 2), [409, 'EMPRESA_COM_VINCULOS'], emp.body);
@@ -603,7 +603,7 @@ describe('S7 — exclusão de cadastros antigos referenciados por bens', () => {
   const fornecedorNovo = (s, nome) =>
     prisma().fornecedor.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, numero_cadastro: `C-${randomUUID().slice(0, 6)}`, tipo_pessoa: 'Jurídica', nome } });
   const fazendaNova = (s, numero) =>
-    prisma().empresa.create({ data: { cliente_id: s.c, numero_empresa: numero, fuso_horario: FUSO, apelido: `F${numero}`, nome: `Fazenda ${numero} ${randomUUID().slice(0, 4)}` } });
+    criarEmpresaNoLedger(prisma(), { data: { cliente_id: s.c, numero_empresa: numero, fuso_horario: FUSO, apelido: `F${numero}`, nome: `Fazenda ${numero} ${randomUUID().slice(0, 4)}` } });
 
   test('corrida parceiro × bem: bem em voo segura o parceiro (DELETE → 409 PARCEIRO_EM_USO); exclusão em voo some com ele (POST do bem → 422 inexistente); nunca 403', async () => {
     const s = await montarPatrimonio(app);

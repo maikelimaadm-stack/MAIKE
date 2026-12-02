@@ -55,7 +55,6 @@ vi.mock("@/components/lotes/FormularioMudancaCategoria", formulario("mudanca"));
 vi.mock("@/components/lotes/FormularioPesagem", formulario("pesagem"));
 vi.mock("@/components/lotes/HistoricoMovimentacoes", formulario("historico"));
 vi.mock("@/components/suplementacao/HistoricoSuplementacaoLote", formulario("historico-supl"));
-vi.mock("@/components/lotes/RenomearLoteForm", formulario("renomear"));
 
 const { default: DetalhesLote } = await import("@/components/mapa/DetalhesLote");
 const { BlocosLote } = await import("@/components/mapa/detalhes-lote/BlocosLote");

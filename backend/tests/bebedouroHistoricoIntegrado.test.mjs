@@ -21,7 +21,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -52,7 +52,7 @@ const contaCom = async (permissao, opcoes = {}) => {
   }
   const { corpo } = await autenticarNoApp(app, c.credenciais);
   assert.ok(corpo.token, 'login');
-  const empresa = await prisma().empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   return { ...c, token: corpo.token, empresa };
 };
 const adminReal = () => contaCom({ is_admin: false }, { papelTenant: 'administrador' });
@@ -113,7 +113,7 @@ describe('BEB-03 — POST exige bebedouro_id de um Bebedouro existente no tenant
     const c = await adminReal();
     const outro = await adminReal();
     const doOutroTenant = await criarBebedouro(outro);
-    const outraEmpresa = await prisma().empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'F2', nome: 'Fazenda 2' } });
+    const outraEmpresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'F2', nome: 'Fazenda 2' } });
     const daOutraEmpresa = await criarBebedouro(c, { empresa_id: outraEmpresa.id, nome: 'DA OUTRA EMPRESA' });
     for (const [rotulo, id] of [['inexistente', 'beb-inexistente'], ['outro tenant', doOutroTenant.id], ['outra empresa', daOutraEmpresa.id]]) {
       const r = await req('POST', '/bebedouros-historico', c.token, corpoDaTela(c, id));

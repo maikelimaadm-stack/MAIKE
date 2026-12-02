@@ -38,7 +38,6 @@ import {
   listIcones,
 } from '@/apis/mapa';
 import {
-  listLotes,
   listarPosicoesRebanhoServidor,
   listMovimentacoes,
   listSuplementacaoEventos,
@@ -105,12 +104,12 @@ const CAPACIDADES = {
   pontosSuplementacao: async (empresaId) =>
     daEmpresa(await listPontosSuplementacao(), empresaId).filter((p) => p.status === 'Ativo'),
   linhas: async (empresaId) => daEmpresa(await listLinhas(), empresaId).filter((l) => l.ativo !== false),
-  // R2E-P1 (D-PROD-107): empresa no ledger → o mapa mostra POSIÇÕES (saldo por área); o Lote é só o cadastro.
-  // Erro na consulta propaga (sem cair para Lote como saldo).
+  // R2E-P1 (D-PROD-107) e etapa 3C (D-PROD-412): o mapa mostra as POSIÇÕES (grupos com saldo por pasto); a entrada
+  // é só o cadastro. Toda fazenda está no ledger: não há mais leitura do saldo no cadastro de entradas. Erro na
+  // consulta propaga.
   lotes: async (empresaId) => {
     const ledger = /** @type {{ativo?: boolean, itens?: any[]}} */ (await listarPosicoesRebanhoServidor(empresaId));
-    if (ledger?.ativo) return ledger.itens;
-    return daEmpresa(await listLotes(), empresaId).filter((l) => l.status === 'Ativo');
+    return ledger?.ativo ? ledger.itens || [] : [];
   },
   icones: async () => (await listIcones()).filter((i) => i.ativo !== false),
   // D-PROD-191: o ícone do lote vem do código pela faixa de idade da Categoria de
