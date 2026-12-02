@@ -17,8 +17,6 @@ const servico = vi.hoisted(() => ({
   registrarBaixaRebanho: vi.fn(),
   registrarTransferenciaLedger: vi.fn(),
   registrarIdentificadorRebanho: vi.fn(),
-  atualizarLote: vi.fn(),
-  criarMovimentacao: vi.fn(),
   listarTodasMovimentacoes: vi.fn(async () => []),
   editarInformacaoPosicaoNoServidor: vi.fn(),
 }));

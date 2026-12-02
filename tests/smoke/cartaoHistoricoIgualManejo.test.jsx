@@ -16,7 +16,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const servico = vi.hoisted(() => ({
   listarHistoricoMovimentacoesPagina: vi.fn(),
   cancelarMovimentacaoMapa: vi.fn(),
-  consultarCancelamentoMovimentacao: vi.fn(),
   excluirMovimentacaoMapa: vi.fn(),
   consultarExclusaoMovimentacao: vi.fn(),
   removerMovimentacaoExcluidaDoCacheOffline: vi.fn(),

@@ -65,7 +65,6 @@ describe("R2-B — chave offline só com dados comprováveis no aparelho", () =>
 
 const servico = vi.hoisted(() => ({
   listarHistoricoMovimentacoesPagina: vi.fn(),
-  buscarLoteDoHistorico: vi.fn(async () => null),
   excluirMovimentacaoMapa: vi.fn(),
   consultarExclusaoMovimentacao: vi.fn(),
   removerMovimentacaoExcluidaDoCacheOffline: vi.fn(async () => 0),

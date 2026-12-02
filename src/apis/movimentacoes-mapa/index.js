@@ -1,12 +1,9 @@
 export {
   listMovimentacoesMapaNativas,
-  filterMovimentacoesMapaNativas,
-  createMovimentacaoMapaNativa,
   updateMovimentacaoMapaNativa,
   deleteMovimentacaoMapaNativa,
   listHistoricoMovimentacoesMapaNativo,
   cancelarMovimentacaoMapa,
-  elegibilidadeCancelamentoMovimentacaoMapa,
   excluirMovimentacaoMapa,
   elegibilidadeExclusaoMovimentacaoMapa,
   removerMovimentacaoDosCachesOffline,

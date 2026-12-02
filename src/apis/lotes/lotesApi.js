@@ -10,13 +10,10 @@ import { lotePort, operacoesDeExclusao, operacoesDeCorrecaoEntrada } from './lot
 import { comNomesNovosDaEntrada } from '@/domain/rebanho/nomesDaEntrada';
 import {
   listMovimentacoesMapaNativas,
-  filterMovimentacoesMapaNativas,
-  createMovimentacaoMapaNativa,
   updateMovimentacaoMapaNativa,
   deleteMovimentacaoMapaNativa,
   listHistoricoMovimentacoesMapaNativo,
   cancelarMovimentacaoMapa,
-  elegibilidadeCancelamentoMovimentacaoMapa,
   excluirMovimentacaoMapa,
   elegibilidadeExclusaoMovimentacaoMapa,
   removerMovimentacaoDosCachesOffline,
@@ -30,7 +27,6 @@ import {
   editarInformacaoPosicao,
   executarIdentificadorRebanho,
 } from '@/apis/movimentacoes-mapa';
-import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import { listMovimentacoesPecuariaNativas } from '@/apis/movimentacoes-pecuaria';
 import {
   listSuplementacaoEventosNativos,
@@ -38,7 +34,6 @@ import {
 } from '@/apis/suplementacao-eventos';
 import {
   listSuplementacaoLotesNativos,
-  filterSuplementacaoLotesNativos,
   bulkCreateSuplementacaoLoteNativo,
 } from '@/apis/suplementacao-lotes';
 import { listFornecedoresNativos as apiListFornecedores } from '@/apis/fornecedores';
@@ -51,20 +46,10 @@ const isObjeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Arra
 const comoLista = (registros) => (Array.isArray(registros) ? registros : []);
 const ctx = (operation) => ({ operation, resource: RESOURCE });
 
-const coincideComCriterio = (registro, criterio) =>
-  Object.entries(criterio).every(([campo, valor]) => registro[campo] === valor);
-
 // Etapa 3D (D-PROD-415): a cópia do aparelho guardada antes desta versão (e o item ainda na fila) só tem os nomes
 // antigos da entrada; a lista sai com os nomes novos.
 export const listLotes = async () =>
   comoLista(await runProviderCall(() => lotePort.list(), ctx('listLotes'))).map(comNomesNovosDaEntrada);
-
-export const filterLotes = async (criterio) => {
-  const contexto = ctx('filterLotes');
-  assertArgument(isObjeto(criterio), 'criterio', contexto);
-  const todos = comoLista(await runProviderCall(() => lotePort.list(), contexto)).map(comNomesNovosDaEntrada);
-  return todos.filter((item) => coincideComCriterio(item, criterio));
-};
 
 export const createLote = async (dados) => {
   const contexto = ctx('createLote');
@@ -118,15 +103,6 @@ export const listHistoricoMovimentacoesPagina = async (filtros) => {
     // datas `historico_*` calculadas pelo servidor.
     ordem: typeof pagina?.ordem === 'string' ? pagina.ordem : null,
   };
-};
-
-export const filterMovimentacoes = async (criterio, opcoes = {}) => {
-  const contexto = ctx('filterMovimentacoes');
-  assertArgument(isObjeto(criterio), 'criterio', contexto);
-  const ordem = opcoes.order ?? MOVIMENTACAO_DEFAULT_ORDER;
-  const limite = opcoes.limit ?? 200;
-  // Cancelado não tem efeito atual: fica fora da ordem temporal do lote (R2A).
-  return comoLista(await runProviderCall(() => filterMovimentacoesMapaNativas(criterio, ordem, limite), contexto)).filter(ehMovimentoAtivo);
 };
 
 /**
@@ -231,18 +207,6 @@ export const pendenciasOfflineDeMovimentacao = (id) => pendenciasOfflineDaMovime
 /** Evento de janela disparado quando a fila offline muda (enfileira, sincroniza, descarta). */
 export const eventoFilaOfflineMovimentacoes = () => eventoMudancaFilaOffline();
 
-export const consultarElegibilidadeCancelamento = async (id) => {
-  const contexto = ctx('consultarElegibilidadeCancelamento');
-  assertArgument(isId(id), 'id', contexto);
-  return runProviderCall(() => elegibilidadeCancelamentoMovimentacaoMapa(id), { ...contexto, details: { id } });
-};
-
-export const createMovimentacao = async (dados) => {
-  const contexto = ctx('createMovimentacao');
-  assertArgument(isObjeto(dados), 'dados', contexto);
-  return runProviderCall(() => createMovimentacaoMapaNativa(dados), contexto);
-};
-
 /**
  * Movimentações pecuárias — leitura usada pela regra de bloqueio de exclusão.
  *
@@ -283,14 +247,6 @@ export const listSuplementacaoLotes = async (opcoes = {}) => {
   return comoLista(await runProviderCall(() => listSuplementacaoLotesNativos(ordem, limite), contexto));
 };
 
-export const filterSuplementacaoLotes = async (criterio, opcoes = {}) => {
-  const contexto = ctx('filterSuplementacaoLotes');
-  assertArgument(isObjeto(criterio), 'criterio', contexto);
-  const ordem = opcoes.order ?? SUPLEMENTACAO_LOTE_DEFAULT_ORDER;
-  const limite = opcoes.limit ?? 200;
-  return comoLista(await runProviderCall(() => filterSuplementacaoLotesNativos(criterio, ordem, limite), contexto));
-};
-
 export const bulkCreateSuplementacaoLote = async (registros) => {
   const contexto = ctx('bulkCreateSuplementacaoLote');
   assertArgument(Array.isArray(registros) && registros.length > 0, 'registros', contexto);
@@ -319,13 +275,6 @@ export const corrigirEntradaLote = async (id, corpo) => {
   assertArgument(isId(id), 'id', contexto);
   assertArgument(isObjeto(corpo) && typeof corpo.operation_id === 'string', 'corpo.operation_id', contexto);
   return runProviderCall(() => operacoesDeCorrecaoEntrada.corrigir(id, corpo), { ...contexto, details: { id } });
-};
-
-/** Lote por id no servidor, inclusive excluído logicamente (só leitura). MAIKE-LOTES-R1. */
-export const buscarLotePorIdServidor = async (id) => {
-  const contexto = ctx('buscarLotePorIdServidor');
-  assertArgument(isId(id), 'id', contexto);
-  return runProviderCall(() => operacoesDeExclusao.buscarPorId(id), { ...contexto, details: { id } });
 };
 
 /** Depois de exclusão CONFIRMADA (204): lote fora de todos os caches offline do tenant. PR167-R1. */

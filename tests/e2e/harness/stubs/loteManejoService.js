@@ -16,4 +16,3 @@ const PAGINAS = {
   "v2-e2e": { items: [mov("h3", null, "2026-11-02T08:00:00.000Z", { tipo: "Pesagem", area_destino_id: undefined })], next_cursor: null, has_more: false, total: 3, limit: 100, ordem: "ocorrencia_desc_v2" },
 };
 export const listarHistoricoMovimentacoesPagina = async ({ cursor }) => PAGINAS[cursor || ""];
-export const buscarLoteDoHistorico = async () => null;

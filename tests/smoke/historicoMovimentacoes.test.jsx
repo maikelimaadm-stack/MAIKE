@@ -115,7 +115,6 @@ describe("domínio — escopo da área × escopo do lote", () => {
 
 const servico = vi.hoisted(() => ({
   listarHistoricoMovimentacoesPagina: vi.fn(),
-  buscarLoteDoHistorico: vi.fn(async () => null),
   excluirMovimentacaoMapa: vi.fn(),
   consultarExclusaoMovimentacao: vi.fn(),
   removerMovimentacaoExcluidaDoCacheOffline: vi.fn(async () => 0),
@@ -310,7 +309,6 @@ describe("HistoricoMovimentacoes — troca de empresa e offline", () => {
       situacao: "cancelado",
       cancelamento: { em: "2026-11-01T10:00:00.000Z", por_login: "admin.teste", motivo: "engano" },
     });
-    servico.buscarLoteDoHistorico.mockClear();
     servico.listarHistoricoMovimentacoesPagina.mockImplementation(async () => pagina([cancelado]));
     renderizar();
     expect(await screen.findByText("Nenhum lançamento encontrado")).toBeTruthy();
@@ -318,7 +316,6 @@ describe("HistoricoMovimentacoes — troca de empresa e offline", () => {
     expect(screen.queryByText(/Motivo: engano/)).toBeNull();
     expect(screen.queryByText(/não encontrado/i)).toBeNull();
     expect(document.body.textContent).not.toMatch(/cancel|estorn/i);
-    expect(servico.buscarLoteDoHistorico).not.toHaveBeenCalled();
   });
 
   it("cancelado antigo no meio dos ativos: some do histórico e das contagens (título e 'Movimentações: x de y')", async () => {

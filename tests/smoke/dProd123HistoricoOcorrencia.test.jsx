@@ -89,7 +89,6 @@ describe("H2 domínio — tupla (tem_ocorrência, ocorrência, registrado, criad
 
 const servico = vi.hoisted(() => ({
   listarHistoricoMovimentacoesPagina: vi.fn(),
-  buscarLoteDoHistorico: vi.fn(async () => null),
   excluirMovimentacaoMapa: vi.fn(),
   consultarExclusaoMovimentacao: vi.fn(),
   removerMovimentacaoExcluidaDoCacheOffline: vi.fn(async () => 0),

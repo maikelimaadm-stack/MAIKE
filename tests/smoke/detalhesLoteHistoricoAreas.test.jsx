@@ -14,7 +14,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const servico = vi.hoisted(() => ({
   listarHistoricoMovimentacoesPagina: vi.fn(),
-  buscarLoteDoHistorico: vi.fn(async () => null),
   listarProdutosDaEmpresa: vi.fn(async () => []),
   criarEventoSuplementacao: vi.fn(),
   registrarSuplementacaoEmLote: vi.fn(),
