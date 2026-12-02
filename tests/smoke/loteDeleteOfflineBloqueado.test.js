@@ -1,8 +1,8 @@
 /**
  * MAIKE-LOTES-PR167-R2 — exclusão de Lote NUNCA passa pela fila offline.
  *
- * Exports reais do domínio Lote (`deleteLote` de `@/apis/lotes`, `excluirLote`
- * de `loteCadastroService`) com o `lotePort` REAL: só o IndexedDB vira um
+ * Export real do domínio Lote (`deleteLote` de `@/apis/lotes`; o `excluirLote`
+ * de `loteCadastroService` saiu sem chamador) com o `lotePort` REAL: só o IndexedDB vira um
  * armazenamento em memória com a mesma API (`IndexedDBManager`) e só o HTTP é
  * falso (`nativeRequest` grava cada chamada). Antes desta correção, offline,
  * `lotePort.delete` tirava o lote do cache e ENFILEIRAVA `operation:'delete'`,
@@ -47,7 +47,6 @@ vi.mock('@/services/mapaCacheService', () => ({ updateMapaCachedData: vi.fn(asyn
 globalThis.indexedDB = globalThis.indexedDB || /** @type {any} */ ({});
 
 const { deleteLote, listLotes } = await import('@/apis/lotes');
-const { excluirLote } = await import('@/services/loteCadastroService');
 const runtime = await import('@/lib/offline/offlineEntityRuntime');
 const { setOfflineTenant, clearOfflineTenant } = await import('@/lib/offline/offlineTenant');
 
@@ -73,8 +72,8 @@ afterEach(() => {
   clearOfflineTenant();
 });
 
-describe('PR167-R2 — deleteLote / excluirLote offline: falha fechada', () => {
-  for (const [nome, chamar] of [['deleteLote (@/apis/lotes)', (id) => deleteLote(id)], ['excluirLote (loteCadastroService)', (id) => excluirLote(id)]]) {
+describe('PR167-R2 — deleteLote offline: falha fechada', () => {
+  for (const [nome, chamar] of [['deleteLote (@/apis/lotes)', (id) => deleteLote(id)]]) {
     it(`${nome}: ZERO HTTP, ZERO delete na fila, cache intacto, erro tipado`, async () => {
       online(false);
       const erro = await chamar(X.id).then(() => null, (e) => e);

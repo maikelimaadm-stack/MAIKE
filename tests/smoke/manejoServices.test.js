@@ -128,20 +128,6 @@ describe('L — cadastro de lotes', () => {
     expect(lotes.sincronizarReferenciasLote).not.toHaveBeenCalled();
   });
 
-  // MAIKE-LOTES-R1: quem decide é o servidor (elegibilidade); listas da tela não autorizam nem bloqueiam.
-  it('L6 — delete guard bloqueia por código (servidor), não por texto', async () => {
-    lotes.consultarElegibilidadeExclusaoLote.mockResolvedValue({ lote_id: 'l1', tipo: 'bloqueado', motivo: 'movimentacao_ativa' });
-    const erro = await loteCadastro.validarExclusaoDeLote('l1').catch((e) => e);
-    expect(hasApiErrorCode(erro, API_ERROR_CODES.LOTE_DELETE_BLOCKED)).toBe(true);
-    expect(getApiErrorMessage(erro)).not.toMatch(/undefined|\[object/);
-    expect(lotes.listMovimentacoes).not.toHaveBeenCalled();
-  });
-
-  it('L6b — servidor libera (física ou lógica): a guarda devolve o tipo', async () => {
-    lotes.consultarElegibilidadeExclusaoLote.mockResolvedValue({ lote_id: 'l1', tipo: 'exclusao_logica', motivo: 'historico_somente_cancelado' });
-    await expect(loteCadastro.validarExclusaoDeLote('l1')).resolves.toMatchObject({ tipo: 'exclusao_logica' });
-  });
-
   it('L7 — áreas ativas da empresa', async () => {
     mapa.listAreas.mockResolvedValue([
       { id: 'a1', empresa_id: EMPRESA, ativo: true },
@@ -151,16 +137,6 @@ describe('L — cadastro de lotes', () => {
     expect((await loteCadastro.listarAreasAtivas(EMPRESA)).map((a) => a.id)).toEqual(['a1']);
   });
 
-  it('L8 — ids com movimentação vêm das duas origens, sem repetir', async () => {
-    lotes.listMovimentacoesPecuarias.mockResolvedValue([{ lote_id: 'l1', empresa_id: EMPRESA }]);
-    lotes.listTodasMovimentacoes.mockResolvedValue([
-      { lote_id: 'l1', empresa_id: EMPRESA },
-      { lote_id: 'l2', empresa_id: EMPRESA },
-      { lote_id: 'l3', empresa_id: 'outra' },
-    ]);
-    expect(await loteCadastro.listarIdsDeLotesComMovimentacao(EMPRESA)).toEqual(['l1', 'l2']);
-  });
-
   it('L9/L10 — categorias de manejo ativas e fornecedores por empresa', async () => {
     lotes.listCategoriasManejo.mockResolvedValue([
       { id: 'c1', empresa_id: EMPRESA, ativo: true }, { id: 'c2', empresa_id: EMPRESA, ativo: false },
@@ -168,6 +144,14 @@ describe('L — cadastro de lotes', () => {
     lotes.listFornecedores.mockResolvedValue([{ id: 'f1', empresa_id: EMPRESA }, { id: 'f2', empresa_id: 'x' }]);
     expect((await loteCadastro.listarCategoriasManejoAtivas(EMPRESA)).map((c) => c.id)).toEqual(['c1']);
     expect((await loteCadastro.listarFornecedores(EMPRESA)).map((f) => f.id)).toEqual(['f1']);
+  });
+
+  // Código morto fora do rebanho: sem chamador no app; a exclusão é decidida
+  // pelo servidor (`consultarExclusaoDeLotes`/`excluirLotes`).
+  it('L11 — o service não expõe mais leituras e guardas sem chamador', () => {
+    for (const nome of ['buscarLotePorId', 'listarIdsDeLotesComMovimentacao', 'validarExclusaoDeLote', 'excluirLote']) {
+      expect(loteCadastro[nome], nome).toBeUndefined();
+    }
   });
 
 });
