@@ -16,7 +16,7 @@ import {
   createMotivoEntrada,
   updateMotivoEntrada,
 } from '@/apis/estoque-entradas';
-import { comandoTransferenciaEntreLocais } from '@/apis/movimentacoes-estoque';
+import { cancelarTransferenciaGrupo, comandoTransferenciaEntreLocais, comandoTransferenciaVarios } from '@/apis/movimentacoes-estoque';
 import { exigirEmpresa, paginaVazia } from './gestaoCadastroComum.js';
 
 const RESOURCE = 'EntradaEstoque';
@@ -107,6 +107,30 @@ export const criarMotivoEntrada = async (nome) => createMotivoEntrada({ nome });
 
 /** @param {string} id @param {{ nome?: string, ativo?: boolean }} dados */
 export const editarMotivoEntrada = async (id, dados) => updateMotivoEntrada(id, dados);
+
+/**
+ * D-PROD-420 — transferência de VÁRIOS produtos entre os mesmos dois depósitos, pelo "Novo movimento" (um documento;
+ * tudo ou nada no servidor).
+ * @param {string|null} empresaId
+ * @param {{ operationId: string, origemId: string, destinoId: string, data: string|null, observacao: string|null, itens: any[] }} dados
+ */
+export const transferirVariosEntreDepositos = async (empresaId, dados) =>
+  comandoTransferenciaVarios({
+    operation_id: dados.operationId,
+    empresa_id: exigirEmpresa(empresaId, 'transferirVariosEntreDepositos', 'MovimentacaoEstoqueComando'),
+    local_origem_id: dados.origemId,
+    local_destino_id: dados.destinoId,
+    data_movimentacao: dados.data,
+    observacoes: dados.observacao,
+    itens: dados.itens,
+  });
+
+/**
+ * D-PROD-420 — exclui a transferência de vários produtos inteira.
+ * @param {{ grupoId: string, empresaId: string, motivo: string, operationId: string }} a
+ */
+export const excluirTransferenciaGrupo = async ({ grupoId, empresaId, motivo, operationId }) =>
+  cancelarTransferenciaGrupo(grupoId, { empresa_id: exigirEmpresa(empresaId, 'excluirTransferenciaGrupo', 'MovimentacaoEstoqueComando'), motivo, operation_id: operationId });
 
 /**
  * Transferência entre depósitos pelo "Novo movimento" (o mesmo comando do Mapa; o servidor confere saldo, locais e a

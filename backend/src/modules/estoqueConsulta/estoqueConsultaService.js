@@ -592,6 +592,8 @@ const origemDoTipo = (tipo) => /** @type {string} */ (ORIGENS_DOCUMENTO.find((o)
 const CHAVE_DOCUMENTO = Prisma.sql`CASE
     WHEN m.origem_sistema IN (${Prisma.join(ORIGENS_DOCUMENTO)}) AND m.lancamento_origem_id IS NOT NULL
       THEN m.origem_sistema || ':' || m.lancamento_origem_id
+    -- D-PROD-420: a transferência de vários produtos (o grupo em lancamento_origem_id) é um documento só.
+    WHEN m.tipo_detalhado IN ('transferencia_enviada', 'transferencia_recebida') AND m.lancamento_origem_id IS NOT NULL THEN 'trf:' || m.lancamento_origem_id
     WHEN m.tipo_detalhado = 'transferencia_enviada' THEN 'trf:' || m.id
     WHEN m.tipo_detalhado = 'transferencia_recebida' AND m.movimento_pai_id IS NOT NULL THEN 'trf:' || m.movimento_pai_id
     ELSE 'mov:' || m.id
@@ -725,6 +727,8 @@ const comoDocumento = (chave, linhas) => {
     excluido: lista.every((l) => l.excluido === true),
     motivo: primeiro.motivo_movimentacao ?? null,
     lancamento_origem_id: primeiro.lancamento_origem_id ?? null,
+    // D-PROD-420: a transferência de vários produtos (as ações agem no grupo inteiro).
+    transferencia_grupo_id: tipo === 'transferencia' && primeiro.lancamento_origem_id ? String(primeiro.lancamento_origem_id) : null,
     movimento_id: String(primeiro.id ?? ''),
     local_origem_id: primeiro.local_estoque_origem ?? null,
     local_origem: primeiro.local_origem ?? null,

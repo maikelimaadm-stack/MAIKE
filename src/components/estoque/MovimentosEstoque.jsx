@@ -13,6 +13,7 @@ import JanelaSaidaEstoque, { chaveDetalheSaida } from "@/components/estoque/Jane
 import JanelaAjusteEstoque from "@/components/estoque/JanelaAjusteEstoque";
 import { AvisoGestao } from "@/components/gestao/GestaoFormParts";
 import CancelarTransferenciaDeposito from "@/components/mapa/deposito/CancelarTransferenciaDeposito";
+import JanelaExcluirTransferenciaGrupo from "@/components/estoque/JanelaExcluirTransferenciaGrupo";
 import { usePodeCancelarLancamentosEstoque } from "@/components/mapa/deposito/usePodeCancelarLancamentosEstoque";
 import { opcoesDeDeposito } from "@/components/estoque/SaldoEstoque";
 import TabelaDocumentosEstoque, {
@@ -92,6 +93,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
   const [copiando, setCopiando] = useState(/** @type {{ tipo: 'entrada'|'saida'|'transferencia', documento: any } | null} */ (null));
   // D-PROD-417: a transferência entre depósitos que o ⚡ (ou a barra) mandou excluir; o diálogo é o mesmo do mapa.
   const [transferenciaExcluindo, setTransferenciaExcluindo] = useState(/** @type {any} */ (null));
+  const [grupoExcluindo, setGrupoExcluindo] = useState(/** @type {any} */ (null));
   const { pode: podeExcluirTransferencia, escopo: escopoDoUsuario } = usePodeCancelarLancamentosEstoque();
   // Fuso da FAZENDA (o "hoje" do lançamento): o mesmo resumo de empresas do Layout.
   const empresasQuery = useQuery({ queryKey: ["empresas"], queryFn: () => listEmpresas(), enabled: Boolean(empresaId) && podeAlgum, staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false });
@@ -195,6 +197,8 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
   const abrirDocumento = async (doc, acao, numero, linha = null) => {
     if (doc.tipo === "transferencia") {
       if (!linha) return undefined;
+      // D-PROD-420: a transferência de vários produtos sai inteira (janela própria); a de um produto, pelo diálogo do mapa.
+      if (acao === "excluir" && linha.transferencia_grupo_id) return setGrupoExcluindo(linha);
       if (acao === "excluir") return setTransferenciaExcluindo({ ...linha, numero_movimentacao: linha.numero, unidade_medida: linha.unidade });
       return acao === "duplicar" ? setCopiando({ tipo: "transferencia", documento: linha }) : setEditando({ tipo: "transferencia", documento: linha });
     }
@@ -529,6 +533,14 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         setCopiando({ tipo: "saida", documento: detalhe });
       } : undefined}
     />
+    {grupoExcluindo && empresaId ? (
+      <JanelaExcluirTransferenciaGrupo
+        documento={grupoExcluindo}
+        empresaId={empresaId}
+        onFechar={() => setGrupoExcluindo(null)}
+        onExcluido={() => void queryClient.invalidateQueries({ queryKey: ["estoque"] })}
+      />
+    ) : null}
     {transferenciaExcluindo && empresaId ? (
       <CancelarTransferenciaDeposito
         key={`excluir-transferencia-${transferenciaExcluindo.id}`}

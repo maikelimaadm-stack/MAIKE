@@ -7,8 +7,9 @@ import { listar, criar, atualizar, excluir } from './movimentacaoEstoqueService.
 import {
   comandoSaidaSuplementacao,
   comandoTransferenciaEntreLocais,
+  comandoTransferenciaVarios,
 } from './movimentacaoEstoqueComandoService.js';
-import { cancelarTransferencia, elegibilidadeCancelamentoTransferencia } from './transferenciaEstornoService.js';
+import { cancelarTransferencia, cancelarTransferenciaGrupo, elegibilidadeCancelamentoTransferencia } from './transferenciaEstornoService.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { LOTES_ESCOLHIDOS } from '../estoqueFisico/loteEscolhaSchema.js';
 
@@ -111,6 +112,41 @@ const COMANDO_TRANSFERENCIA_SCHEMA = {
 
 const EMPRESA_ID = { type: 'string', minLength: 1, maxLength: 64 };
 
+/** D-PROD-420 — transferência de vários produtos entre os mesmos dois depósitos (uma transação). */
+const COMANDO_TRANSFERENCIA_VARIOS_SCHEMA = {
+  body: {
+    type: 'object',
+    required: ['operation_id', 'empresa_id', 'local_origem_id', 'local_destino_id', 'itens'],
+    additionalProperties: false,
+    properties: {
+      operation_id: OPERATION_ID,
+      empresa_id: { type: 'string', minLength: 1, maxLength: 64 },
+      local_origem_id: { type: 'string', minLength: 1, maxLength: 64 },
+      local_destino_id: { type: 'string', minLength: 1, maxLength: 64 },
+      data_movimentacao: { type: ['string', 'null'], maxLength: 32 },
+      observacoes: { type: ['string', 'null'], maxLength: 2000 },
+      itens: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 50,
+        items: {
+          type: 'object',
+          required: ['produto_id'],
+          anyOf: QUANTIDADE_OU_UNIDADE,
+          additionalProperties: false,
+          properties: {
+            produto_id: { type: 'string', minLength: 1, maxLength: 64 },
+            quantidade: { type: 'number', exclusiveMinimum: 0 },
+            lotes: LOTES_ESCOLHIDOS,
+            unidade_lancamento: UNIDADE_LANCAMENTO,
+            quantidade_lancamento: QUANTIDADE_LANCAMENTO,
+          },
+        },
+      },
+    },
+  },
+};
+
 /**
  * D-PROD-268 — cancelar transferência entre depósitos. Só alvo no path (qualquer perna do par);
  * do corpo, só empresa, motivo e chave: quantidade, custo, local, data e tenant nunca vêm do cliente.
@@ -170,6 +206,29 @@ export const registrarMovimentacaoEstoqueRoutes = async (app) => {
         /** @type {Record<string, unknown>} */ (request.body)
       );
       return reply.status(corpo.replay ? 200 : 201).send(corpo);
+    }
+  );
+
+  // D-PROD-420 — transferência de vários produtos (mesma guarda da transferência de um produto).
+  app.post(
+    '/movimentacoes-estoque/comandos/transferencia-locais-varios',
+    { onRequest: [app.autenticar], preHandler: [GUARDAS.movimentacaoEstoque.transferenciaLocais], schema: COMANDO_TRANSFERENCIA_VARIOS_SCHEMA },
+    async (request, reply) => {
+      exigirAuthContext(request.contexto.auth);
+      const corpo = await comandoTransferenciaVarios(request.contexto, /** @type {Record<string, unknown>} */ (request.body));
+      return reply.status(corpo.replay ? 200 : 201).send(corpo);
+    }
+  );
+
+  // D-PROD-420 — exclui a transferência de vários produtos inteira (mesma guarda do cancelamento de um par).
+  app.post(
+    '/movimentacoes-estoque/transferencias/:id/cancelar',
+    { onRequest: [app.autenticar], preHandler: [GUARDAS.movimentacaoEstoque.cancelarTransferencia], schema: CANCELAR_TRANSFERENCIA_SCHEMA },
+    async (request, reply) => {
+      exigirAuthContext(request.contexto.auth);
+      const { id } = /** @type {{id: string}} */ (request.params);
+      const r = await cancelarTransferenciaGrupo(request.contexto, id, /** @type {Record<string, unknown>} */ (request.body));
+      return reply.status(r.status).send(r.body);
     }
   );
 

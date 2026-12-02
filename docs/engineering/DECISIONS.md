@@ -12003,5 +12003,21 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fora:** o `delete` que entra na fila sem internet e recebe 409 ao subir continua indo para "precisa de atenção" (modo sem internet é missão posterior); com a execução conhecida, a tela já não o coloca na fila.
 - **Testes:** `tests/smoke/tarefaApagarMensagemD419.test.jsx` (TA-01..06).
 
-<!-- Próxima decisão: D-PROD-420 -->
+## D-PROD-420 — Estoque: transferência entre depósitos com vários produtos (um documento)
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: "na transferência não consigo fazer igual em entrada com vários produtos, tem que arrumar isso" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-420 (a D-PROD-418 é a lista por documento, PR #512; a D-PROD-419 está com a PR #511). O marcador passa a D-PROD-421.
+
+- **Decisão:** a transferência do "Novo movimento" leva **vários produtos** entre os mesmos dois depósitos, com "Adicionar produto", como a entrada. É um documento só: na lista por documento, uma linha com os produtos na subtabela; Editar, Duplicar e Excluir agem no documento inteiro.
+- **Servidor, sem migration:**
+  - `POST /movimentacoes-estoque/comandos/transferencia-locais-varios`: todos os produtos numa transação e um recibo idempotente (tudo ou nada). Cada produto é o par de sempre do motor (`transferencia_enviada` + `transferencia_recebida`). As pernas levam o id do grupo (`trg_…`) em `lancamento_origem_id`; a origem continua `deposito`, que não é documento inteiro nem estorno em lote.
+  - `POST /movimentacoes-estoque/transferencias/:grupo/cancelar`: exclui todos os pares do grupo numa transação, pelo mesmo caminho do cancelamento de um par (travas, cintos, recálculo). Se um par não pode ser excluído, nada é.
+  - As guardas são as mesmas da transferência e do cancelamento de um produto. Produto repetido no mesmo comando é recusado (`produto_repetido`). No máximo 50 produtos.
+  - `GET /estoque/documentos` agrupa as pernas pelo grupo (`transferencia_grupo_id` no documento).
+- **Tela:** o formulário tem origem e destino uma vez e uma linha por produto (produto, unidade, quantidade, lotes). Editar exclui a transferência antiga (o grupo, ou o par da transferência antiga de um produto) e lança a nova. O Excluir da transferência de vários produtos abre uma janela própria.
+- **Transferências antigas** (um produto, sem grupo) continuam como estão e seguem o caminho de antes.
+- **Testes:** `backend/tests/depositoCancelarTransferencia.test.mjs` (grupo, lista por documento, replay, tudo ou nada, produto repetido, exclusão do grupo, reconciliação limpa); `tests/smoke/estoqueNovoMovimento.test.jsx` (várias linhas, produto repetido, comando novo, exclusão do grupo).
+
+<!-- Próxima decisão: D-PROD-421 -->
 

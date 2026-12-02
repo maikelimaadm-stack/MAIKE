@@ -55,6 +55,8 @@ import { comoPublico } from './movimentacaoEstoqueService.js';
 
 /** Tipo do recibo (≤ VarChar(64)); fica FORA de `TIPOS_RECIBO` da reconciliação de propósito. */
 export const TIPO_OPERACAO_CANCELAR_TRANSFERENCIA = 'cancelar_transferencia_locais';
+/** D-PROD-420: a exclusão da transferência de vários produtos (o grupo inteiro), num recibo só. */
+export const TIPO_OPERACAO_CANCELAR_TRANSFERENCIA_GRUPO = 'cancelar_transferencia_grupo';
 /** Ação do AuditLog do cancelamento (na Saída S). */
 export const ACAO_AUDITORIA_CANCELAR_TRANSFERENCIA = 'movimentacao_estoque.cancelar_transferencia';
 
@@ -271,4 +273,71 @@ export const elegibilidadeCancelamentoTransferencia = async (contexto, id, empre
       await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT elegibilidade_cancelar_transferencia');
     }
   });
+};
+
+/**
+ * D-PROD-420 — POST /movimentacoes-estoque/transferencias/:grupo/cancelar: exclui a transferência de VÁRIOS produtos
+ * inteira (todos os pares do grupo), numa transação só e um recibo idempotente, pelo MESMO caminho do cancelamento de
+ * um par (`cancelarNaTransacao`: as mesmas travas, cintos e recálculo). Se um par não pode ser excluído, nada é.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {string} grupoId o id do grupo (`lancamento_origem_id` das pernas)
+ * @param {Record<string, unknown>} corpo { empresa_id, motivo, operation_id }
+ */
+export const cancelarTransferenciaGrupo = async (contexto, grupoId, corpo) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const e = normalizarCancelamento(grupoId, corpo);
+  const fingerprint = fingerprintDePayload({ acao: TIPO_OPERACAO_CANCELAR_TRANSFERENCIA_GRUPO, grupo_id: e.movimentacao_id, empresa_id: e.empresa_id, motivo: e.motivo });
+  const r = await emTransacao(TRANSACAO_LONGA, async (tx) => {
+    await exigirCancelamentoLancamentosEstoque(contexto, tx);
+    return executarComIdempotencia(tx, {
+      clienteId: cli,
+      operationKey: e.operation_id,
+      tipoOperacao: TIPO_OPERACAO_CANCELAR_TRANSFERENCIA_GRUPO,
+      fingerprint,
+      executar: async () => {
+        const empresaId = await exigirEmpresaDoTenant(tx, cli, e.empresa_id);
+        const saidas = await tx.movimentacaoEstoque.findMany({
+          where: { cliente_id: cli, empresa_id: empresaId, lancamento_origem_id: e.movimentacao_id, tipo_detalhado: 'transferencia_enviada', status: 'Ativa' },
+          select: { id: true },
+          orderBy: [{ numero_movimentacao: 'asc' }, { id: 'asc' }],
+        });
+        if (!saidas.length) {
+          throw new AppError('MOVIMENTACAO_ESTOQUE_NOT_FOUND', 'Transferência não encontrada (ou já excluída) nesta fazenda', { details: { field: 'id', reason: 'grupo_sem_pares_ativos' } });
+        }
+        const tempo = await hojeDaEmpresa(tx, cli, empresaId);
+        const feitos = [];
+        for (const s of saidas) {
+          feitos.push(await cancelarNaTransacao(tx, contexto, {
+            empresaId, movimentoId: s.id, dia: tempo.hoje, motivo: e.motivo,
+            numeros: { destino: numeroMovimentoProvisorio(), origem: numeroMovimentoProvisorio() },
+          }));
+        }
+        await numerarMovimentos(tx, cli, feitos.flatMap(({ t }) => [t.estornoDestino.id, t.estornoOrigem.id]));
+        const eventos = [];
+        const pares = [];
+        for (const { t, recalculo } of feitos) {
+          const [saida, entrada, estornoDestino, estornoOrigem] = await Promise.all(
+            [t.saida.id, t.entrada.id, t.estornoDestino.id, t.estornoOrigem.id].map((mid) => relerMovimento(tx, cli, mid)),
+          );
+          eventos.push(
+            { acao: 'create', entidade: 'MovimentacaoEstoque', entidadeId: estornoDestino.id, dadosNovos: comoPublico(estornoDestino) },
+            { acao: 'create', entidade: 'MovimentacaoEstoque', entidadeId: estornoOrigem.id, dadosNovos: comoPublico(estornoOrigem) },
+            {
+              acao: ACAO_AUDITORIA_CANCELAR_TRANSFERENCIA, entidade: 'MovimentacaoEstoque', entidadeId: saida.id,
+              dadosAnteriores: { status_saida: 'Ativa', status_entrada: 'Ativa', entrada_id: entrada.id },
+              dadosNovos: {
+                status: 'Estornada', status_entrada: entrada.status, entrada_id: entrada.id, estornos: [estornoDestino.id, estornoOrigem.id],
+                quantidade: kg(t.quantidade), local_origem_id: t.origem.id, local_destino_id: t.destino.id, motivo_informado: true, recalculo, grupo_id: e.movimentacao_id,
+              },
+            },
+          );
+          pares.push({ movimentacao_saida: comoPublico(saida), movimentacao_entrada: comoPublico(entrada), devolvido: t.devolvido, recalculo });
+        }
+        await registrarEventosEmLote(contexto, eventos, tx);
+        return { httpStatus: 200, body: { committed: true, operation_id: e.operation_id, replay: false, grupo_id: e.movimentacao_id, pares } };
+      },
+    });
+  });
+  return { status: 200, body: { ...r.body, replay: r.replay } };
 };
