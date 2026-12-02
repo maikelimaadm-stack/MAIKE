@@ -59,4 +59,6 @@ Decisão: **D-PROD-420**. Base: o "O que ficou" de [`REBANHO-SOBRAS-REPORT.md`](
 | `test:backend` 3/4 | **PASS** — 666 pass, 0 falha |
 | `test:backend` 4/4 | **PASS** — 681 pass, 0 falha |
 
+Depois do merge da `main` (PRs #510, #511 e #512; a decisão passou de D-PROD-418 a D-PROD-420): todas as etapas menos `test:backend` e `test:smoke` **PASS**; `test:smoke` **PASS** — 423 arquivos, 4.905 testes; `estoqueConsulta` e `referenciasSincronizarIntegrada` (backend que a `main` mudou e a regra de propagação cujo comentário mudou): 45 pass, 0 falha.
+
 Observações de ambiente (nada a ver com esta missão): na primeira rodada a cópia de trabalho não tinha `node_modules` próprio; os testes que abrem `node_modules/prisma` e os remendos do mapa nativo falharam por isso e passaram com o `node_modules` disponível. Numa rodada do shard 1, `estoqueP0ReconciliacaoR2` (RX1, orçamento de leitura do `AuditLog`) falhou no banco reaproveitado, a mesma falha anotada na 3C, na 3D e nas sobras; com o banco recriado, passa.
