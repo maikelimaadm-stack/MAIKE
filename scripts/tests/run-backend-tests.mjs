@@ -188,7 +188,9 @@ const DICA_BANCO_LOCAL_COM_SOBRAS =
   'com o tipo TAREFEIRO de rodadas da D-PROD-208, e a guarda só aceita nenhum; recriar o banco local, do mesmo jeito, resolve. ' +
   'Se cita remover_atividades (a CONTRACT da D-PROD-383, mensagens "D-PROD-383: …"), o banco local tem atividades, ' +
   'tipos, serviços ou reformas de rodadas antigas (ou abastecimento ligado a atividade), e a guarda exige a impressão ' +
-  'aprovada no GO; recriar o banco local, do mesmo jeito, resolve.';
+  'aprovada no GO; recriar o banco local, do mesmo jeito, resolve. ' +
+  'Se cita cadanimais_cabecalho (a CONTRACT da D-PROD-413), o banco local tem fazenda com entrada de animais ou grupo e ' +
+  'sem a ativação do ledger (rodadas antigas, de antes da etapa 3C); recriar o banco local, do mesmo jeito, resolve.';
 
 const todos = readdirSync(DIR)
   .filter((nome) => nome.endsWith('.test.mjs'))

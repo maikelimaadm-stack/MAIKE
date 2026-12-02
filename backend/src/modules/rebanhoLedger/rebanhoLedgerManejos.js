@@ -25,17 +25,14 @@ import { ativacaoTravadaDaEmpresa } from './rebanhoLedgerNucleo.js';
 import { baixaPastoCategoria, rebanhoPastoCategoria } from './rebanhoLedgerPastoCategoria.js';
 
 /**
- * PR174-R5 (D-PROD-107): guarda ÚNICA dos comandos do mapa. Empresa no
- * controle por posições → segue no ledger. Empresa ainda NÃO ativada (só pode
- * existir antes do cutover: empresa nova já nasce ativada) → 409 estável
- * REBANHO_CUTOVER_PENDENTE; o modelo antigo de saldo em Lote não é mais
- * executado (Lote = só entrada). O cutover é a ação administrativa
- * `scripts/ops/cutover-rebanho.mjs`.
+ * PR174-R5 (D-PROD-107): guarda ÚNICA dos comandos do mapa. Etapa 3C: toda fazenda nasce no ledger (a ativação é
+ * gravada na criação da empresa e a migration da etapa recusa banco com fazenda sem ela) — sem a ativação, 409
+ * `REBANHO_LEDGER_INATIVO` e nada é gravado. Não existe mais cutover nem modelo de saldo no cabeçalho da entrada.
  */
 export const exigirEmpresaNoLedger = async (tx, clienteId, empresaId) => {
   const ativacao = await ativacaoTravadaDaEmpresa(tx, clienteId, empresaId);
   if (ativacao) return ativacao;
-  throw new AppError('REBANHO_CUTOVER_PENDENTE', 'esta fazenda ainda não foi migrada para o controle por posições; o administrador precisa concluir o cutover (nada foi gravado)', {
+  throw new AppError('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa (nada foi gravado)', {
     details: { empresa_id: empresaId },
   });
 };

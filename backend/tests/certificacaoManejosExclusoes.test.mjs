@@ -12,7 +12,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -49,7 +49,7 @@ const base = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   return { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B'), C: await area(3, 'PASTO C') };
@@ -63,7 +63,7 @@ const entrada = async (c, { nome, qtd, area = c.A, categoria = BOI, sexo = 'Mach
   return r.json();
 };
 const ativar = async (c) => {
-  const r = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
+  const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
   assert.equal(r.statusCode, 201, r.body);
 };
 const ok = async (r, status = 201) => {

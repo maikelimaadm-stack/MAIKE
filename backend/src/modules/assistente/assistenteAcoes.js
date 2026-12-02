@@ -42,10 +42,10 @@ export const FILTROS_POR_TELA = Object.freeze({
     },
     additionalProperties: false,
   },
+  // Etapa 3C (D-PROD-413): sem `status` — a entrada não tem situação (o saldo é dos grupos no mapa).
   CadastroLotes: {
     type: 'object',
     properties: {
-      status: { type: 'string', enum: ['Ativo', 'Inativo'] },
       categorias_manejo: NOMES('categorias de manejo de entrada'),
       categorias: NOMES('categorias de entrada'),
       sexos: NOMES('sexo, ex.: Macho, Fêmea'),
@@ -100,7 +100,7 @@ export const DEFINICAO_APLICAR_FILTRO = Object.freeze({
   name: 'aplicar_filtro_tela',
   description:
     'Aplica um filtro numa tela do sistema para o usuário VER o resultado (não altera dados). Use quando ele pedir para mostrar, filtrar ou ver na tela/mapa/lista. ' +
-    'Telas: MapaGeral (filtros: setores, tipos_cultura, tipos_pastagem, categorias, sistemas, peso_min/peso_max dos lotes, colorir_por) e CadastroLotes (status, categorias_manejo, categorias, sexos, setores, areas, peso_min/peso_max, cabecas_min/cabecas_max — valores de ENTRADA do lote). ' +
+    'Telas: MapaGeral (filtros: setores, tipos_cultura, tipos_pastagem, categorias, sistemas, peso_min/peso_max dos lotes, colorir_por) e CadastroLotes (categorias_manejo, categorias, sexos, setores, areas, peso_min/peso_max, cabecas_min/cabecas_max — valores de ENTRADA do lote). ' +
     'Use os nomes exatamente como as consultas devolvem (consulte antes se não souber). O filtro SUBSTITUI o atual; filtros vazios limpam. ' +
     'aplicar_agora = true só quando o usuário pediu claramente para aplicar/mostrar agora; senão o usuário confirma num botão. Para "pastos prontos" no mapa use colorir_por = forragem (o mapa não esconde por situação).',
   input_schema: {

@@ -118,16 +118,14 @@ describe("motivoDeHistoricoDoLote — editar/excluir só sem nada depois da entr
     expect(motivoDeHistoricoDoLote(livre, new Set())).toBeNull();
     expect(motivoDeHistoricoDoLote({ ...livre, quantidade_cabecas: "40" }, new Set())).toBeNull();
   });
-  it("registro vinculado, gerado por manejo, ou estado divergente: bloqueia com motivo estável", () => {
+  it("registro vinculado ou gerado por manejo: bloqueia com motivo estável", () => {
     expect(motivoDeHistoricoDoLote(livre, new Set(["x"]))).toBe("registros_vinculados");
     expect(motivoDeHistoricoDoLote({ ...livre, origem: "MOVIMENTAÇÃO" }, new Set())).toBe("lote_gerado_por_manejo");
-    expect(motivoDeHistoricoDoLote({ ...livre, quantidade_cabecas: 30 }, new Set())).toBe("lote_com_manejo"); // saída
-    expect(motivoDeHistoricoDoLote({ ...livre, quantidade_cabecas: 80 }, new Set())).toBe("lote_com_manejo"); // recebeu (unificação)
-    expect(motivoDeHistoricoDoLote({ ...livre, area_atual_id: "b" }, new Set())).toBe("lote_com_manejo"); // mudou de área
-    expect(motivoDeHistoricoDoLote({ ...livre, categoria_manejo_id: "d" }, new Set())).toBe("lote_com_manejo"); // mudou de categoria
   });
-  it("caso real: lote 1 (500 → 450) bloqueado mesmo sem a lista de registros", () => {
-    expect(motivoDeHistoricoDoLote(LOTE_1, new Set())).toBe("lote_com_manejo");
+  it("etapa 3C (D-PROD-413): o cabeçalho não tem saldo — entrada sem as colunas de saldo (a resposta de hoje) é editável; o servidor confere o ledger", () => {
+    const { quantidade_cabecas: _q, area_atual_id: _a, categoria_manejo_id: _c, ...semSaldo } = livre;
+    expect(motivoDeHistoricoDoLote(semSaldo, new Set())).toBeNull();
+    expect(motivoDeHistoricoDoLote(LOTE_1, new Set())).toBeNull();
   });
 });
 

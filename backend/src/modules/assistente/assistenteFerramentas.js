@@ -18,7 +18,6 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { listar as listarAreas } from '../areas/areaPastagemService.js';
-import { listar as listarLotes } from '../lotes/loteService.js';
 import { descansoDosPastos } from '../medicoesForragem/medicaoForragemService.js';
 import { parametrosDoPasto, ROTULO_SITUACAO } from '../medicoesForragem/medicaoForragemCalculo.js';
 import { listarPosicoes } from '../rebanhoLedger/rebanhoLedgerService.js';
@@ -489,14 +488,13 @@ export const criarExecutor = async (contexto, empresaId) => {
     return out;
   };
 
-  /** Grupos do rebanho: posições do ledger quando ativo; senão o cadastro de lotes. */
+  /** Grupos do rebanho: as posições do ledger (etapa 3C: toda fazenda está no ledger; sem a ativação, nenhum grupo). */
   const grupos = async () => {
     const pos = await listarPosicoes(contexto, { empresa_id: empresa, incluir_vazias: 'false' });
-    // Sem ledger não há histórico de pasto: a data de chegada ao pasto atual é desconhecida.
-    const fonte = pos.ativo ? pos.itens : daFazenda(await listarLotes(contexto)).filter((l) => l.status === 'Ativo' && Number(l.quantidade_cabecas) > 0);
-    const chegada = pos.ativo ? await chegadaNoPasto(fonte.map((g) => g.id)) : new Map();
+    const fonte = pos.ativo ? pos.itens : [];
+    const chegada = await chegadaNoPasto(fonte.map((g) => g.id));
     return fonte.map((g) => {
-      const noPastoDesde = pos.ativo ? chegada.get(g.id) ?? null : null;
+      const noPastoDesde = chegada.get(g.id) ?? null;
       return {
         nome: g.nome,
         cabecas: Number(g.quantidade_cabecas) || 0,

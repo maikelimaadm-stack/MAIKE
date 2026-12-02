@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { criarTenant, criarApp, autenticarNoApp, limparBanco, encerrar } from './helpers.mjs';
+import { criarTenant, criarApp, autenticarNoApp, limparBanco, encerrar, criarEmpresaNoLedger } from './helpers.mjs';
 
 const DIR = fileURLToPath(new URL('../../scripts/ops/sql-editor/', import.meta.url));
 const ler = (f) => readFileSync(join(DIR, f), 'utf8');
@@ -87,17 +87,17 @@ const semear = async ({ clientes = 1 } = {}) => {
     const t = await criarTenant({ semPermissao: true, login: i === 0 ? 'legado.admin' : undefined });
     const c = t.cliente.id;
     await p.permissao.create({ data: { cliente_id: c, user_email: t.usuario.login, is_admin: true } });
-    const emp = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'E', nome: 'EMPRESA' } });
+    const emp = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'E', nome: 'EMPRESA' } });
     const setor = await p.setor.create({ data: { cliente_id: c, empresa_id: emp.id, numero_setor: '1', nome: 'S' } });
     // D-PROD-216: a área ligada a uma cultura (FK RESTRICT) prova a ordem AreaPastagem → CADCULTURAS → Empresa.
     const culturaDaArea = await p.cultura.create({ data: { cliente_id: c, empresa_id: emp.id, codigo: '001', tipo: 'PASTAGEM', nome: 'MARANDU' } });
     await p.areaPastagem.create({ data: { cliente_id: c, empresa_id: emp.id, setor_id: setor.id, setor_nome: 'S', numero_area: '1', nome: 'A', tamanho_hectares: 1, cultura_id: culturaDaArea.id } });
-    const lote = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: emp.id, numero_lote: '1', nome: 'L', quantidade_cabecas: 5, motivo_entrada: 'Compra' } });
+    const lote = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: emp.id, numero_lote: '1', motivo_entrada: 'Compra' } });
     const pai = await p.categoria.create({ data: { cliente_id: c, numero_categoria: '1', nome: 'PAI' } });
     await p.categoria.create({ data: { cliente_id: c, numero_categoria: '2', nome: 'FILHA', categoria_pai_id: pai.id } });
     const g = await p.grupoAtividade.create({ data: { cliente_id: c, nome_grupo: 'G' } });
     const tt = await p.tipoTarefa.create({ data: { cliente_id: c, nome_tipo: 'T', grupo_atividade_id: g.id, grupo_atividade_nome: 'G' } });
-    const tarefa = await p.lancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, titulo: 'X', tipo: 'Tarefa', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T', lote_id: lote.id } });
+    const tarefa = await p.lancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, titulo: 'X', tipo: 'Tarefa', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T' } });
     await p.historicoLancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, tarefa_id: tarefa.id, evento: 'criada', data_evento: new Date() } });
     // D-PROD-383: as atividades (Atividade*, TipoAtividade, Servico, Planejamento*) saíram; a semente ainda cria centros,
     // unidade, estoque, bem e parceiros para provar a ordem de exclusão do que ficou.
@@ -409,7 +409,7 @@ describe('SQL Editor — 02 sucesso + 03 postcheck + API real', () => {
     assert.equal(res2.senha, null, 'senha nunca é mostrada de novo');
     const depois = await p.usuario.findFirst();
     assert.deepEqual([depois.id, depois.senha_hash], [conta.id, conta.senha_hash]);
-    await p.empresa.create({ data: { cliente_id: conta.cliente_id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'REAL', nome: 'REAL' } });
+    await criarEmpresaNoLedger(p, { data: { cliente_id: conta.cliente_id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'REAL', nome: 'REAL' } });
     assert.match(psql(reset({ impressao: impressaoAtual() })).stderr, /ANOMALIA/);
     assert.equal(await p.empresa.count(), 1);
     assert.equal(await p.usuario.count(), 1);

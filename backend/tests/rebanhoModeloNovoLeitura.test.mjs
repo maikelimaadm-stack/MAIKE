@@ -17,7 +17,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 import { carregarProjetorDaEmpresa } from '../src/modules/rebanhoLedger/pesoProjetado.js';
@@ -64,7 +64,7 @@ const base = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) =>
     p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
@@ -79,11 +79,13 @@ const cenarioModeloNovo = async () => {
   const p = prisma();
   const cid = c.cliente.id;
   const eid = c.empresa.id;
+  // Etapa 3C (D-PROD-413): a fazenda de teste já nasce com a ativação; esta é a ativação própria do cenário.
+  await p.rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: cid, empresa_id: eid } });
   await p.rebanhoLedgerAtivacao.create({
     data: { cliente_id: cid, empresa_id: eid, data_corte: dia('2026-09-01'), modo: 'entradas', modelo: 'pasto_categoria', modelo_ativado_em: new Date() },
   });
   const origem = (numero, campos) => p.entradaAnimais.create({
-    data: { cliente_id: cid, empresa_id: eid, numero_lote: numero, nome: `Entrada ${numero}`, quantidade_cabecas: 0, status: 'Ativo', ...campos },
+    data: { cliente_id: cid, empresa_id: eid, numero_lote: numero, ...campos },
   });
   const L1 = await origem('7', { motivo_entrada: 'Compra', fornecedor_nome: 'Fazenda Boa Vista', data_entrada: dia('2026-10-05'), sistema_produtivo: 'Pasto' });
   const L2 = await origem('3', { motivo_entrada: 'Saldo inicial', cidade_origem: 'Goiânia', estado_origem: 'GO', data_entrada: dia('2026-09-01'), sistema_produtivo: 'Confinamento' });
@@ -248,7 +250,7 @@ describe('etapa 3A — GET /rebanho/posicoes no modelo pasto × categoria', () =
 describe('etapa 3B-1 — a leitura só segue o modelo pasto × categoria', () => {
   test('LN4: ativação pela API nasce no modelo novo; o banco recusa outro modelo (etapa 3B-2) e as leituras seguem', async () => {
     const c = await base();
-    const r = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, data_corte: '2026-10-01' });
+    const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, data_corte: '2026-10-01' });
     assert.equal(r.statusCode, 201, r.body);
     assert.equal(r.json().modelo, 'pasto_categoria');
     const ativ = await prisma().rebanhoLedgerAtivacao.findFirst({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } });

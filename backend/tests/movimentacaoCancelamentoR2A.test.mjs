@@ -13,7 +13,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -51,7 +51,7 @@ const cenario = async () => {
   });
   const tokAdm = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
   const tokComum = (await autenticarNoApp(app, { login: comum.login, senha: adm.credenciais.senha })).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = async (n, nome) =>
     p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
@@ -92,8 +92,11 @@ describe('P0 — MovimentacaoMapa e MovimentacaoPecuaria', () => {
 
   test('movimentacoes-pecuaria: PATCH e DELETE bloqueados', async () => {
     const c = await cenario();
-    const criado = await req('POST', '/movimentacoes-pecuaria', c.tokAdm, { empresa_id: c.empresa.id, tipo: 'Entrada', quantidade: 10 });
-    assert.equal(criado.statusCode, 201);
+    // Etapa 3C (D-PROD-413): toda fazenda está no ledger — o POST genérico é recusado; o registro antigo vem do banco.
+    const recusado = await req('POST', '/movimentacoes-pecuaria', c.tokAdm, { empresa_id: c.empresa.id, tipo: 'Entrada', quantidade: 10 });
+    assert.equal(recusado.statusCode, 409);
+    const registro = await prisma().movimentacaoPecuaria.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { tipo: 'Entrada', quantidade: 10 } } });
+    const criado = { json: () => registro };
     assert.equal((await req('PATCH', `/movimentacoes-pecuaria/${criado.json().id}`, c.tokAdm, { quantidade: 99 })).json().code, 'MOVIMENTO_CANCELAMENTO_OBRIGATORIO');
     assert.equal((await req('DELETE', `/movimentacoes-pecuaria/${criado.json().id}`, c.tokAdm)).statusCode, 409);
   });
@@ -206,42 +209,23 @@ describe('R2A-R1 — proveniência causal (nunca prova emprestada)', () => {
 
 });
 
-describe('R2A-R1 — concorrência de saldo (CAS) e rollback', () => {
-  test('PATCH de saldo/área/status/categoria sem estado esperado → 409; peso e nome seguem livres', async () => {
+describe('R2A-R1 — saldo do lote (etapa 3C: só por evento do ledger)', () => {
+  // Etapa 3C (D-PROD-413): o cabeçalho da entrada não guarda mais saldo, status, pasto atual nem categoria — o CAS
+  // (estado esperado) desses campos saiu junto. PATCH com qualquer um deles → 409, com ou sem estado esperado.
+  test('PATCH de saldo/área/status/categoria/peso → 409 REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO; nada muda', async () => {
     const c = await cenario();
     const l = await criarLote(c, { area: c.A });
-    for (const corpo of [{ quantidade_cabecas: 400 }, { status: 'Inativo' }, { area_atual_id: c.B.id }, { categoria: 'VACA' }]) {
-      const r = await req('PATCH', `/lotes/${l.id}`, c.tokAdm, corpo);
-      assert.equal(r.json().code, 'LOTE_ESTADO_CONFLITO', JSON.stringify(corpo));
-    }
-    assert.equal((await req('PATCH', `/lotes/${l.id}`, c.tokAdm, { peso_medio_kg: 410 })).statusCode, 200);
-    assert.equal((await req('PATCH', `/lotes/${l.id}`, c.tokAdm, { quantidade_cabecas: 500 })).statusCode, 200, 'mesmo valor não exige estado');
-    const d = await lote(l.id);
-    assert.deepEqual([d.quantidade_cabecas, d.status, d.area_atual_id, d.categoria], [500, 'Ativo', c.A.id, 'BOI']);
-  });
-
-  test('estado esperado OBSOLETO em status/área/categoria → 409; estado correto → 200', async () => {
-    const c = await cenario();
-    const l = await criarLote(c, { area: c.A });
-    // Outro usuário mudou cada campo antes: o PATCH que leu o valor antigo é recusado.
-    const obsoletos = [
-      [{ status: 'Inativo', estado_esperado: { status: 'Pendente' } }, 'status'],
-      [{ area_atual_id: c.B.id, estado_esperado: { area_atual_id: c.B.id } }, 'area'],
-      [{ categoria: 'VACA', estado_esperado: { categoria: 'NOVILHA' } }, 'categoria'],
+    const corpos = [
+      { quantidade_cabecas: 400 }, { status: 'Inativo' }, { area_atual_id: c.B.id }, { categoria: 'VACA' }, { peso_medio_kg: 410 },
+      { categoria: 'VACA', area_atual_id: c.B.id, estado_esperado: { categoria: 'BOI', area_atual_id: c.A.id } },
     ];
-    for (const [corpo, nome] of obsoletos) {
+    for (const corpo of corpos) {
       const r = await req('PATCH', `/lotes/${l.id}`, c.tokAdm, corpo);
-      assert.equal(r.statusCode, 409, nome);
-      assert.equal(r.json().code, 'LOTE_ESTADO_CONFLITO', nome);
+      assert.equal(r.statusCode, 409, JSON.stringify(corpo));
+      assert.equal(r.json().code, 'REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO', JSON.stringify(corpo));
     }
-    let d = await lote(l.id);
-    assert.deepEqual([d.status, d.area_atual_id, d.categoria], ['Ativo', c.A.id, 'BOI']);
-    const r = await req('PATCH', `/lotes/${l.id}`, c.tokAdm, {
-      categoria: 'VACA', area_atual_id: c.B.id,
-      estado_esperado: { categoria: 'BOI', area_atual_id: c.A.id },
-    });
-    assert.equal(r.statusCode, 200);
-    d = await lote(l.id);
-    assert.deepEqual([d.area_atual_id, d.categoria], [c.B.id, 'VACA']);
+    const d = await lote(l.id);
+    assert.equal(d.area_entrada_id, c.A.id);
+    assert.equal((await prisma().entradaAnimaisLinha.findFirst({ where: { entrada_id: l.id } })).cabecas, 500);
   });
 });

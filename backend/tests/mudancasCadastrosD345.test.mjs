@@ -9,7 +9,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -36,7 +36,7 @@ const AQUI = { lat: -15.6, lng: -56.1 };
 const conta = async () => {
   const c = await criarTenant();
   const { corpo } = await autenticarNoApp(app, c.credenciais);
-  const empresa = await prisma().empresa.create({
+  const empresa = await criarEmpresaNoLedger(prisma(), {
     data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' },
   });
   return { ...c, token: corpo.token, empresa };

@@ -15,7 +15,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -41,7 +41,7 @@ const cenario = async ({ financeiro = true } = {}) => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const base = { cliente_id: c, empresa_id: empresa.id };
   const setor = await p.setor.create({ data: { ...base, numero_setor: '1', nome: 'Setor 1' } });
   const A = await p.areaPastagem.create({ data: { ...base, setor_id: setor.id, setor_nome: setor.nome, numero_area: '4', nome: 'PASTO 4', tamanho_hectares: 10 } });
@@ -231,11 +231,16 @@ describe('CF-7 — edição da entrada com conta a pagar', () => {
     });
     assert.equal(igual.statusCode, 200, igual.body);
     const atual = igual.json();
-    for (const mudanca of [{ preco_valor: 2500 }, { data_entrada: '2027-06-11' }, { valor_frete: 0 }]) {
+    for (const mudanca of [{ preco_valor: 2500 }, { valor_frete: 0 }]) {
       const r = await req('PATCH', `/lotes/${e.id}`, x.tok, { ...mudanca, versao_esperada: atual.updated_date });
       assert.equal(r.statusCode, 409, `${JSON.stringify(mudanca)} ${r.body}`);
       assert.equal(r.json().code, 'ENTRADA_COM_CONTA_A_PAGAR');
     }
+    // Etapa 3C (D-PROD-413): toda fazenda está no ledger — a data da entrada é a do evento ENTRADA e só muda pela
+    // correção da entrada (antes da conta a pagar, o PATCH já a recusa).
+    const data = await req('PATCH', `/lotes/${e.id}`, x.tok, { data_entrada: '2027-06-11', versao_esperada: atual.updated_date });
+    assert.equal(data.statusCode, 409, data.body);
+    assert.equal(data.json().code, 'REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO');
     assert.equal(Number((await lotes(x.c))[0].valor_total_compra), 120000);
 
     const cancelar = await req('POST', `/operacoes-financeiras/${e.operacao_financeira_id}/cancelar`, x.tok, {

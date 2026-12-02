@@ -4,6 +4,9 @@
  * Etapa 3B-2: o que entrou mora nas linhas; todo registro devolvido aqui traz os campos da entrada
  * (`quantidade_entrada`, `categoria_entrada`, `categoria_manejo_entrada_*`, `peso_entrada_kg`) calculados delas
  * (`comEntradaDasLinhas`).
+ *
+ * Etapa 3C: o cabeçalho não guarda saldo (cabeças, categoria, sexo, peso, área atual, situação) nem nome — o saldo é
+ * dos grupos (posições e partidas) e o rótulo é calculado (`rotulo`, também lido por quem guardava o nome).
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -15,22 +18,13 @@ export const SELECAO = Object.freeze({
   cliente_id: true,
   empresa_id: true,
   numero_lote: true,
-  nome: true,
   identificador_nome: true,
   identificador_sigla: true,
   identificador_cor: true,
-  quantidade_cabecas: true,
-  categoria: true,
-  categoria_manejo_id: true,
-  categoria_manejo_nome: true,
-  sexo: true,
-  peso_medio_kg: true,
   setor_id: true,
   setor_nome: true,
   area_entrada_id: true,
   area_entrada_nome: true,
-  area_atual_id: true,
-  area_atual_nome: true,
   sistema_produtivo: true,
   data_entrada: true,
   motivo_entrada: true,
@@ -64,7 +58,6 @@ export const SELECAO = Object.freeze({
   motivo_ajuste: true,
   motivo_outros: true,
   observacoes: true,
-  status: true,
   campos_personalizados: true,
   excluido_em: true,
   excluido_por_usuario_id: true,
@@ -161,7 +154,7 @@ const filtroJsonLoteId = (loteId) => ({
 });
 
 /**
- * Cinco famílias de vínculo (paridade deleteRules / P1.3).
+ * Quatro famílias de vínculo (paridade deleteRules / P1.3; a tarefa saiu na etapa 3C: ela cita o grupo, não a entrada).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {string} loteId
@@ -186,11 +179,7 @@ export const motivoBloqueioExclusaoLote = async (tx, clienteId, loteId) => {
   });
   if (suplementacao) return 'suplementacao_lote';
 
-  const tarefa = await tx.lancamentoTarefa.findFirst({
-    where: { cliente_id: clienteId, lote_id: loteId },
-    select: { id: true },
-  });
-  if (tarefa) return 'lancamentos_tarefa';
+  // Etapa 3C: a tarefa cita só o grupo do pasto (`posicao_id`); as colunas `lote_id`/`lote_nome` da tarefa saíram.
 
   const manejo = await tx.manejoTecnicoRebanho.findFirst({
     where: { cliente_id: clienteId, dados: filtroJsonLoteId(loteId) },

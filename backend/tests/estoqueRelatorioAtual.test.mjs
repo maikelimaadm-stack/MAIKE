@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -49,7 +49,7 @@ const camada = (c, e, p, l, disponivel, custo, status = 'Disponivel') =>
 const cenario = async () => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e = await prisma().empresa.create({
+  const e = await criarEmpresaNoLedger(prisma(), {
     data: { cliente_id: c, numero_empresa: 1, apelido: 'FAZENDA KAIMAN I', nome: 'ZIGOMAR', endereco: 'GLEBA RICARDO FRANCO SN - ZONA RURAL', cidade: 'Cuiabá', estado: 'MT', logotipo_url: 'data:image/png;base64,AAAA' },
   });
   const diesel = await produto(c, e.id, 'Diesel S10', 'L', { categoria: 'Combustíveis' });
@@ -135,7 +135,7 @@ describe('D-PROD-386 — relatório do estoque atual', () => {
 
   test('fazenda sem estoque: categorias vazias e total zero', async () => {
     const adm = await criarTenant({ papelTenant: 'administrador' });
-    const e = await prisma().empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, apelido: 'VAZIA', nome: 'Vazia' } });
+    const e = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: adm.cliente.id, numero_empresa: 1, apelido: 'VAZIA', nome: 'Vazia' } });
     const { corpo: login } = await autenticarNoApp(app, adm.credenciais);
     const r = await get(`${URL_RELATORIO}${qs({ empresa_id: e.id })}`, login.token);
     assert.equal(r.statusCode, 200, r.body);

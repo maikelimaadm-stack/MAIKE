@@ -16,7 +16,6 @@
 import {
   listLotes,
   filterLotes,
-  updateLote,
   createMovimentacao,
   listMovimentacoes,
   listTodasMovimentacoes,
@@ -147,7 +146,6 @@ export const listarEventosSuplementacao = () => listSuplementacaoEventos();
 
 // ── Escrita ───────────────────────────────────────────────────────────────
 
-export const atualizarLote = (id, dados) => updateLote(id, dados);
 export const criarMovimentacao = (dados) => createMovimentacao(dados);
 /**
  * R2A (D-PROD-99): movimento do mapa não se apaga nem se reescreve — o servidor

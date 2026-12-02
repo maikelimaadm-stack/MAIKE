@@ -27,6 +27,8 @@ const servidor = vi.fn(async (url, init = {}) => {
   if (!online) throw new TypeError('Failed to fetch');
   const metodo = init.method ?? 'GET';
   if (metodo !== 'GET') return { ok: false, status: 405, text: async () => '{}' };
+  // Etapa 3C (D-PROD-413): toda fazenda está no ledger — o rebanho vem dos grupos (`{ ativo, itens }`).
+  if (String(url).includes('/rebanho/posicoes')) return { ok: true, status: 200, text: async () => JSON.stringify({ ativo: true, itens: [ITEM] }) };
   return { ok: true, status: 200, text: async () => JSON.stringify([ITEM]) };
 });
 

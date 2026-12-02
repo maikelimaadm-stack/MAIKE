@@ -40,7 +40,6 @@ import {
   filterSuplementacaoLotesNativos,
   bulkCreateSuplementacaoLoteNativo,
 } from '@/apis/suplementacao-lotes';
-import { sincronizarReferencias } from '@/apis/referencias';
 import { listFornecedoresNativos as apiListFornecedores } from '@/apis/fornecedores';
 import { listCategoriasManejo as apiListCategoriasManejo } from '@/apis/categorias-manejo';
 
@@ -353,25 +352,6 @@ export const listFornecedores = async () =>
 
 export const listCategoriasManejo = async () =>
   comoLista(await runProviderCall(() => apiListCategoriasManejo(), { operation: 'listCategoriasManejo', resource: 'CategoriaManejo' }));
-
-/**
- * Sincroniza referências denormalizadas depois de renomear um lote.
- *
- * Capacidade **explícita**: o nome da function fica no provider. A API não
- * aceita `invoke(nomeQualquer, payload)` do chamador (QLT-P13-09).
- */
-export const sincronizarReferenciasLote = async ({ registro, registroAnterior }) => {
-  const contexto = ctx('sincronizarReferenciasLote');
-  assertArgument(isObjeto(registro), 'registro', contexto);
-  return runProviderCall(
-    () => sincronizarReferencias({
-      event: { type: 'update', entity_name: 'Lote' },
-      data: registro,
-      old_data: registroAnterior,
-    }),
-    contexto
-  );
-};
 
 export const updateMovimentacao = async (id, dados) => {
   const contexto = ctx('updateMovimentacao');

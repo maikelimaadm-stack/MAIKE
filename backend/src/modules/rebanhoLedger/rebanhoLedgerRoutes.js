@@ -4,7 +4,7 @@
  * servidor; qualquer outro campo é 400.
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { ativarLedger, listarPosicoes, MAX_ITENS_TRANSFERENCIA, MODOS_ATIVACAO, saldosNaData, transferir, verificarLedger } from './rebanhoLedgerService.js';
+import { listarPosicoes, MAX_ITENS_TRANSFERENCIA, saldosNaData, transferir, verificarLedger } from './rebanhoLedgerService.js';
 import { porMapa } from '../../shared/auth/autorizacaoTela.js';
 import { editarInformacaoPosicao } from './rebanhoLedgerInformacao.js';
 import { executarComandoIdentificador } from './rebanhoLedgerIdentificador.js';
@@ -38,14 +38,7 @@ const TRANSFERENCIA_SCHEMA = {
     },
   },
 };
-const ATIVACAO_SCHEMA = {
-  body: {
-    type: 'object',
-    required: ['operation_id', 'empresa_id'],
-    additionalProperties: false,
-    properties: { operation_id: OPERATION_ID, empresa_id: ID, modo: { type: 'string', enum: [...MODOS_ATIVACAO] }, data_corte: { type: 'string', minLength: 10, maxLength: 10 } },
-  },
-};
+// Etapa 3C: sem a rota de ativação — toda fazenda nasce no ledger (`ativarEmpresaNova`, na criação da empresa).
 /**
  * D-PROD-139: Editar Informação da posição. Só os campos descritivos; qualquer
  * outro (quantidade, área, peso, categoria, sexo, manejo, identidade, linhagem,
@@ -121,11 +114,6 @@ export const registrarRebanhoLedgerRoutes = async (app) => {
   app.get('/rebanho/verificacao', { onRequest: [app.autenticar], schema: EMPRESA_QUERY() }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return verificarLedger(request.contexto, /** @type {any} */ (request.query));
-  });
-  app.post('/rebanho/ativacao', { onRequest: [app.autenticar], schema: ATIVACAO_SCHEMA }, async (request, reply) => {
-    exigirAuthContext(request.contexto.auth);
-    const { status, body } = await ativarLedger(request.contexto, /** @type {any} */ (request.body));
-    return reply.status(status).send(body);
   });
   app.patch('/rebanho/posicoes/:id/informacoes', { onRequest: [app.autenticar], preHandler: [porMapa('renomear_lotes')], schema: INFORMACAO_POSICAO_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);

@@ -19,7 +19,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -53,7 +53,7 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e1 = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}`, fuso_horario: 'America/Sao_Paulo' } });
+  const e1 = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}`, fuso_horario: 'America/Sao_Paulo' } });
   const token = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
   const base = { cliente_id: c, empresa_id: e1.id };
   const forn = await p.fornecedor.create({ data: { ...base, numero_cadastro: '1', tipo_pessoa: 'Jurídica', nome: 'AGRO INSUMOS', tipos: ['fornecedor'] } });
@@ -536,7 +536,7 @@ describe('contrato — validação antes de gravar', () => {
 
   test('perfil: sem perfil → 409; moeda fora do catálogo → 400; moeda não muda com lançamentos; PIX só BR+BRL; leitura traz fuso e catálogo', async () => {
     const s = await cenario();
-    const e2 = await prisma().empresa.create({ data: { cliente_id: s.c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${s.c}` } });
+    const e2 = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: s.c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${s.c}` } });
     const semPerfil = await req('POST', '/operacoes-financeiras', s.token, { ...pagarSemProdutos(s), empresa_id: e2.id, operation_id: opId() });
     assert.deepEqual([semPerfil.statusCode, codigo(semPerfil)], [409, 'PERFIL_FINANCEIRO_NAO_CONFIGURADO']);
     const vazio = await ok(req('GET', `/perfis-financeiros-empresa?empresa_id=${e2.id}`, s.token));
@@ -573,7 +573,7 @@ describe('§8.5 — exclusões existentes não viram 403 enganoso', () => {
     assert.deepEqual([patch.statusCode, codigo(patch)], [409, 'REGISTRO_OPERACIONAL_IMUTAVEL']);
     const del = await req('DELETE', `/estoque-lotes-nota/${loteId}`, s.token);
     assert.deepEqual([del.statusCode, codigo(del)], [409, 'REGISTRO_OPERACIONAL_IMUTAVEL']);
-    const e2 = await prisma().empresa.create({ data: { cliente_id: s.c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${s.c}` } });
+    const e2 = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: s.c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${s.c}` } });
     await ok(req('PUT', '/perfis-financeiros-empresa', s.token, { empresa_id: e2.id, pais: 'BR', moeda: 'BRL', locale: 'pt-BR' }));
     const delEmp = await req('DELETE', `/empresas/${e2.id}`, s.token);
     assert.equal(delEmp.statusCode, 409, delEmp.body);

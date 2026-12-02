@@ -11,7 +11,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -50,11 +50,11 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
-  const at = await ok(req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
+  const at = await ok(ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
   assert.equal(at.modelo, 'pasto_categoria');
   return c;
 };
@@ -158,7 +158,8 @@ describe('Modelo novo — entrada', () => {
     assert.equal(gAz.nome, `PASTO A · ${BOI} · AZ`);
     assert.equal(gAz.identificador_desde.toISOString().slice(0, 10), '2026-10-07');
     assert.deepEqual(await porOrigem(c, gAz.id), { [e4.id]: 7 });
-    assert.equal((await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e1.id } } })).quantidade_cabecas, 10, 'Lote não é escrito pelo motor');
+    // Etapa 3C (D-PROD-413): o cabeçalho da entrada não tem mais saldo; o que entrou fica na linha.
+    assert.equal((await prisma().entradaAnimaisLinha.findFirst({ where: { cliente_id: c.cliente.id, entrada_id: e1.id } })).cabecas, 10, 'a linha da entrada não é escrita pelo motor');
     await conferir(c);
   });
 
@@ -288,7 +289,7 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     // Etapa 3B-2 (D-PROD-411): a origem NASCIMENTO nasce com a linha dela (cabeças do evento, sem classificação única).
     assert.deepEqual(o.linhas.map((l) => [l.ordem, l.cabecas, l.categoria]), [[0, 5, '']]);
     assert.equal(o.data_entrada.toISOString().slice(0, 10), '2026-11-02');
-    assert.match(o.nome, /^Nascimento · Nº \d+ · 02\/11\/2026$/);
+    assert.ok(!('nome' in o), 'etapa 3C (D-PROD-413): a origem nasce sem nome (o rótulo é calculado)');
     const lista = await ok(req('GET', '/lotes', c.tok), 200);
     const ids = (Array.isArray(lista) ? lista : lista.itens ?? lista.data ?? []).map((l) => l.id);
     assert.ok(ids.includes(m.id));

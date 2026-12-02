@@ -11,7 +11,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -62,12 +62,12 @@ const cenario = async () => {
   const tokRenomear = await login(await conta(adm.cliente.id, senhaHash, { modulos_permitidos: ['mapa'], permissoes_telas: VER_MAPA, mapa_geral_permissoes: { renomear_lotes: true } }));
   const tokSemRenomear = await login(await conta(adm.cliente.id, senhaHash, { modulos_permitidos: ['mapa'], permissoes_telas: VER_MAPA, mapa_geral_permissoes: { renomear_lotes: false, mover_lotes: true } }));
   const tokIsAdmin = await login(await conta(adm.cliente.id, senhaHash, { is_admin: true }));
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
-  const outraEmpresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const outraEmpresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tok, tokRenomear, tokSemRenomear, tokIsAdmin, empresa, outraEmpresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
-  const r = await req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, data_corte: CORTE });
+  const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, data_corte: CORTE });
   assert.equal(r.statusCode, 201, r.body);
   return c;
 };
@@ -195,13 +195,10 @@ describe('Editar Informação da posição — corpo fechado, autorização, iso
     assert.equal((await prisma().posicaoRebanho.findUnique({ where: { id: pa.id } })).nome, nomeAntes);
   });
 
-  test('outra empresa do mesmo tenant: empresa sem ledger → 409; com ledger mas posição de outra empresa → 404', async () => {
+  test('outra empresa do mesmo tenant (etapa 3C: toda fazenda no ledger): posição de outra empresa → 404', async () => {
     const c = await cenario();
     const la = await entrada(c, { nome: 'LOTE A' });
     const pa = await posicaoDe(c, la.id);
-    await exigirNada(c, () => req('PATCH', `/rebanho/posicoes/${pa.id}/informacoes`, c.tokRenomear, { empresa_id: c.outraEmpresa.id, nome: 'X' }), 409, 'REBANHO_LEDGER_INATIVO');
-    const r = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.outraEmpresa.id, data_corte: CORTE });
-    assert.equal(r.statusCode, 201, r.body);
     await exigirNada(c, () => req('PATCH', `/rebanho/posicoes/${pa.id}/informacoes`, c.tokRenomear, { empresa_id: c.outraEmpresa.id, nome: 'X' }), 404, 'POSICAO_REBANHO_NOT_FOUND');
     await exigirNada(c, () => editar(c, 'nao-existe', { nome: 'X' }), 404, 'POSICAO_REBANHO_NOT_FOUND');
   });

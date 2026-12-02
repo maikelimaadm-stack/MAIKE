@@ -6,8 +6,14 @@
  * feita delas na migration. Os mesmos campos continuam no registro lido e na resposta da API, agora calculados das
  * linhas (soma das cabeças; categoria, sexo e categoria de manejo da primeira linha; peso médio ponderado).
  *
+ * Etapa 3C: o cabeçalho também não guarda mais o saldo nem o nome. O registro lido traz o `rotulo` calculado
+ * (`rotuloDaEntrada`: tipo · fornecedor ou cidade/UF · data) e, para quem lia o nome gravado (a busca de vínculo
+ * legado por nome), o mesmo rótulo em `nome` — só na leitura, nunca gravado nem devolvido pela API.
+ *
  * Funções puras.
  */
+
+import { rotuloDaEntrada } from './compraDaEntrada.js';
 
 const numero = (v) => (v === null || v === undefined ? null : Number(v));
 
@@ -47,9 +53,21 @@ export const resumoDasLinhas = (linhas) => {
  * O registro da entrada com os campos da entrada calculados das linhas (`registro.linhas`, lidas junto).
  * @template T
  * @param {T} registro
- * @returns {T & ReturnType<typeof resumoDasLinhas>}
+ * @returns {T & ReturnType<typeof resumoDasLinhas> & { rotulo: string, nome: string }}
  */
 export const comEntradaDasLinhas = (registro) => {
   if (!registro || typeof registro !== 'object') return /** @type {any} */ (registro);
-  return { ...registro, ...resumoDasLinhas(/** @type {any} */ (registro).linhas) };
+  const rotulo = rotuloDaEntrada(/** @type {any} */ (registro));
+  return { ...registro, ...resumoDasLinhas(/** @type {any} */ (registro).linhas), rotulo, nome: rotulo };
 };
+
+/**
+ * Etapa 3C: o rótulo de uma ORIGEM (entrada ou nascimento) lida junto das partidas, no lugar do nome que era
+ * gravado — a mesma conta da leitura dos grupos (`origensPorPosicao`): a origem NASCIMENTO aparece como "Nascimento".
+ * @param {{ motivo_entrada?: string|null, fornecedor_nome?: string|null, cidade_origem?: string|null,
+ *   estado_origem?: string|null, numero_lote?: string|null, data_entrada?: unknown }} l
+ * @returns {string|null}
+ */
+export const rotuloDaOrigem = (l) => (l?.motivo_entrada
+  ? rotuloDaEntrada({ ...l, motivo_entrada: l.motivo_entrada === 'NASCIMENTO' ? 'Nascimento' : l.motivo_entrada })
+  : null);

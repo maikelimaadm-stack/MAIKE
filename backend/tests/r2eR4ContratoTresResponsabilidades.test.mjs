@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 
@@ -43,7 +43,7 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   return { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
@@ -58,7 +58,7 @@ const entrada = async (c, { nome = 'LOTE', qtd = 40, area = c.A, data = '2026-10
 };
 /** Empresa reconstruída pelas entradas (linha do tempo completa desde cada entrada). */
 const ativar = async (c) => {
-  const r = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
+  const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
@@ -75,7 +75,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
   return v;
 };
-const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
+const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.area_entrada_id, l.origem, l.excluido_em ? 'X' : '']);
 const contagem = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
@@ -113,24 +113,20 @@ const qtdLotes = (c) => prisma().entradaAnimais.count({ where: { cliente_id: c.c
 
 // ═══ Empresa LEGADA (pré-cutover): manejo nunca fabrica registro no cadastro de entradas ═══
 
-describe('R4 L — cadastro só de entradas também na empresa não migrada (PR174-R5: sem modelo legado)', () => {
-  const CUTOVER = 'REBANHO_CUTOVER_PENDENTE';
-  // O comando de transferência recusa a empresa não migrada com o código próprio dele.
+describe('R4 L — cadastro só de entradas (etapa 3C: toda fazenda nasce no ledger)', () => {
   const INATIVO = 'REBANHO_LEDGER_INATIVO';
-  test('L1: transferência PARCIAL para pasto sem lote igual → 409 REBANHO_LEDGER_INATIVO (nunca lote derivado); nada gravado', async () => {
-    const c = await cenario();
-    const l = await entrada(c, { qtd: 100 });
-    const antes = await qtdLotes(c);
-    await exigirNadaGravado(c, () => transferir(c, [{ posicao_id: l.id, quantidade: 30 }], c.B, '01'), 409, INATIVO);
-    assert.equal(await qtdLotes(c), antes);
-  });
-
-  test('L2: nascimento e mudança de categoria PARCIAL na empresa não migrada → 409 REBANHO_CUTOVER_PENDENTE (nunca lote de nascidos/derivado)', async () => {
+  test('L1/L2: fazenda sem a ativação (base antiga, fora do contrato) → transferência, nascimento, mudança de categoria e morte 409 REBANHO_LEDGER_INATIVO; nada gravado', async () => {
     const c = await cenario();
     await entrada(c, { nome: 'VACAS', qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
-    await entrada(c, { nome: 'BOIS', qtd: 40 });
-    await exigirNadaGravado(c, () => rebanho(c, 'Nascimento', [{ categoria_mae: VACA, sexo: 'Macho', quantidade: 3 }]), 409, CUTOVER);
-    await exigirNadaGravado(c, () => rebanho(c, 'Mudança de Categoria', [{ categoria_atual: BOI, categoria_nova: 'Touro + 36 meses', quantidade: 10 }]), 409, CUTOVER);
+    const l = await entrada(c, { nome: 'BOIS', qtd: 40 });
+    const pA = await pos(c, daEntrada(l, c.A));
+    await prisma().rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } });
+    const antes = await qtdLotes(c);
+    await exigirNadaGravado(c, () => transferir(c, [{ posicao_id: pA.id, quantidade: 30 }], c.B, '01'), 409, INATIVO);
+    await exigirNadaGravado(c, () => rebanho(c, 'Nascimento', [{ categoria_mae: VACA, sexo: 'Macho', quantidade: 3 }]), 409, INATIVO);
+    await exigirNadaGravado(c, () => rebanho(c, 'Mudança de Categoria', [{ categoria_atual: BOI, categoria_nova: 'Touro + 36 meses', quantidade: 10 }]), 409, INATIVO);
+    await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }), 409, INATIVO);
+    assert.equal(await qtdLotes(c), antes);
   });
 
   test('L3: cadastro manual com origem de manejo (Movimentação, Mudança de Categoria) → 409; entrada genuína → 201', async () => {
@@ -145,19 +141,16 @@ describe('R4 L — cadastro só de entradas também na empresa não migrada (PR1
     assert.equal(await qtdLotes(c), 1);
   });
 
-  test('L4: nem transferência total nem morte rodam no modelo antigo (Lote não recebe manejo) → 409 (REBANHO_LEDGER_INATIVO / REBANHO_CUTOVER_PENDENTE); depois do cutover, os mesmos manejos passam no ledger sem tocar Lote', async () => {
+  test('L4: transferência total e morte passam no ledger sem tocar o cadastro da entrada', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 50 });
-    await exigirNadaGravado(c, () => transferir(c, [{ posicao_id: l.id, quantidade: 50 }], c.B, '01'), 409, INATIVO);
-    await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }), 409, CUTOVER);
-    await ativar(c);
     const pA = await pos(c, daEntrada(l, c.A));
     await ok(transferir(c, [{ posicao_id: pA.id, quantidade: 50 }], c.B, '01'));
     await ok(req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.B.id, data_movimentacao: '2026-11-03', linhas: [{ categoria: BOI, quantidade: 2, causa_morte: 'Doença' }] }));
     assert.equal((await pos(c, daEntrada(l, c.B))).quantidade_cabecas, 48);
     assert.equal(await qtdLotes(c), 1);
-    const cad = await prisma().entradaAnimais.findUnique({ where: { id: l.id } });
-    assert.deepEqual([cad.quantidade_cabecas, cad.area_atual_id], [50, c.A.id]);
+    const cad = await prisma().entradaAnimais.findUnique({ where: { id: l.id }, include: { linhas: true } });
+    assert.deepEqual([cad.linhas.reduce((t, x) => t + x.cabecas, 0), cad.area_entrada_id], [50, c.A.id]);
   });
 });
 
@@ -191,7 +184,7 @@ describe('R4 C — contrato das três responsabilidades (empresa no ledger)', ()
     // Lote: só as entradas, intactas
     assert.equal(await qtdLotes(c), entradas, 'nenhum Lote criado por manejo');
     const cad = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } }, include: { linhas: true } });
-    assert.deepEqual([cad.quantidade_cabecas, cad.linhas.reduce((t, x) => t + x.cabecas, 0), cad.area_atual_id, cad.status, Number(cad.peso_medio_kg)], [500, 500, c.A.id, 'Ativo', 400]);
+    assert.deepEqual([cad.linhas.reduce((t, x) => t + x.cabecas, 0), cad.area_entrada_id, Number(cad.linhas[0].peso_medio_kg)], [500, c.A.id, 400]);
     void v;
     // MovimentacaoMapa: um registro certificado por manejo, 1:1 com o evento interno
     const movs = await prisma().movimentacaoMapa.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { createdAt: 'asc' } });

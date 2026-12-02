@@ -15,7 +15,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste, temOrigem } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 import { distribuirBaixa, ordemDeAlocacao } from '../src/modules/movimentacoesMapa/manejoBaixaComandoService.js';
@@ -62,7 +62,7 @@ const cenario = async () => {
   await p.permissao.create({ data: { cliente_id: adm.cliente.id, user_email: comum.login, user_nome: 'Comum', is_admin: true } });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
   const tokComum = (await autenticarNoApp(app, { login: comum.login, senha: adm.credenciais.senha })).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   // D-PROD-195: toda categoria de manejo exige a curva de ganho da mesma fazenda.
@@ -74,7 +74,7 @@ const cenario = async () => {
   c.bois2 = await entrada(c, { nome: 'BOIS 2', qtd: 30, peso: 420, extra: { identificador_sigla: 'B2' } });
   c.vacas = await entrada(c, { nome: 'VACAS', qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
   c.garrotes = await entrada(c, { nome: 'GARROTES', qtd: 50, categoria: GARROTE, peso: 300 });
-  const a = await req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' });
+  const a = await ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' });
   assert.equal(a.statusCode, 201, a.body);
   return c;
 };
@@ -205,7 +205,7 @@ describe('R5 conv. — tenant, empresa e permissão', () => {
   test('T1: área de outra empresa do mesmo tenant, área inexistente e posição de outro tenant → 404 sem gravar, em cada comando', async () => {
     const c = await cenario();
     const outro = await cenario();
-    const outra = await prisma().empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
+    const outra = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
     const s2 = await prisma().setor.create({ data: { cliente_id: c.cliente.id, empresa_id: outra.id, numero_setor: '9', nome: 'S9' } });
     const alheia = await prisma().areaPastagem.create({ data: { cliente_id: c.cliente.id, empresa_id: outra.id, setor_id: s2.id, setor_nome: 'S9', numero_area: '9', nome: 'ALHEIA', tamanho_hectares: 1 } });
     const pOutro = await pos(outro, outro.bois1, outro.A);

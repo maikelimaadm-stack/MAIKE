@@ -20,7 +20,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, pastoDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -45,14 +45,16 @@ const req = (metodo, url, token, payload) =>
 const conta = async () => {
   const c = await criarTenant();
   const { corpo } = await autenticarNoApp(app, c.credenciais);
-  const empresa = await prisma().empresa.create({
+  const empresa = await criarEmpresaNoLedger(prisma(), {
     data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' },
   });
-  return { ...c, token: corpo.token, empresa };
+  // Etapa 3C (D-PROD-413): toda entrada entra no ledger (pasto e data obrigatórios).
+  const pasto = await pastoDeTeste(prisma(), c.cliente.id, empresa.id);
+  return { ...c, token: corpo.token, empresa, pasto };
 };
 
 const criarLote = async (c, nome) => {
-  const r = await req('POST', '/lotes', c.token, { empresa_id: c.empresa.id, nome, quantidade_cabecas: 10, motivo_entrada: 'Compra' });
+  const r = await req('POST', '/lotes', c.token, { empresa_id: c.empresa.id, nome, quantidade_cabecas: 10, motivo_entrada: 'Compra', ...c.pasto });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
@@ -71,12 +73,12 @@ describe('D-PROD-316 — versão do registro', () => {
     const c = await conta();
     const lote = await criarLote(c, 'A');
     await esperar();
-    const r1 = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'A1', versao_esperada: lote.updated_date });
+    const r1 = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: 'A1', versao_esperada: lote.updated_date });
     assert.equal(r1.statusCode, 200, r1.body);
     const v1 = r1.json();
     assert.notEqual(v1.updated_date, lote.updated_date, 'a gravação muda a versão');
     // Outra pessoa (ou o aparelho sem internet) ainda com a versão de antes:
-    const r2 = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'A2', versao_esperada: lote.updated_date });
+    const r2 = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: 'A2', versao_esperada: lote.updated_date });
     assert.equal(r2.statusCode, 409, r2.body);
     const e = r2.json();
     assert.equal(e.code, 'REGISTRO_VERSAO_CONFLITO');
@@ -86,9 +88,9 @@ describe('D-PROD-316 — versão do registro', () => {
     assert.ok(e.details.alterado_por_nome, 'diz quem alterou');
     assert.ok(Date.parse(e.details.alterado_em), 'e quando');
     const atual = await prisma().entradaAnimais.findUnique({ where: { id: lote.id } });
-    assert.equal(atual.nome, 'A1', 'nada gravado');
+    assert.equal(atual.observacoes, 'A1', 'nada gravado');
     // Com a versão atual, grava.
-    const r3 = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'A3', versao_esperada: v1.updated_date });
+    const r3 = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: 'A3', versao_esperada: v1.updated_date });
     assert.equal(r3.statusCode, 200, r3.body);
   });
 
@@ -96,10 +98,10 @@ describe('D-PROD-316 — versão do registro', () => {
     const c = await conta();
     const lote = await criarLote(c, 'B');
     await esperar();
-    await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'B1' });
-    const r = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'B2' });
+    await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: 'B1' });
+    const r = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: 'B2' });
     assert.equal(r.statusCode, 200, r.body);
-    assert.equal(r.json().nome, 'B2');
+    assert.equal(r.json().observacoes, 'B2');
   });
 
   test('VR-03 cocho e depósito: o mesmo, com o nome certo na mensagem', async () => {
@@ -124,11 +126,11 @@ describe('D-PROD-316 — versão do registro', () => {
     const c = await conta();
     const lote = await criarLote(c, 'C');
     const cocho = await criarPonto(c);
-    for (const [url, corpo] of [[`/lotes/${lote.id}`, { nome: 'X', versao_esperada: 'ontem' }], [`/pontos-suplementacao/${cocho.id}`, { nome_ponto: 'X', versao_esperada: 'ontem' }]]) {
+    for (const [url, corpo] of [[`/lotes/${lote.id}`, { observacoes: 'X', versao_esperada: 'ontem' }], [`/pontos-suplementacao/${cocho.id}`, { nome_ponto: 'X', versao_esperada: 'ontem' }]]) {
       const r = await req('PATCH', url, c.token, corpo);
       assert.equal(r.statusCode, 400, `${url}: ${r.body}`);
     }
-    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: lote.id } })).nome, 'C');
+    assert.equal((await prisma().entradaAnimais.findUnique({ where: { id: lote.id } })).observacoes, null, 'etapa 3C: o PATCH com a versão inválida não gravou nada');
   });
 
   test('VR-05 mudança feita pelo servidor (sem PATCH) também muda a versão', async () => {
@@ -136,7 +138,7 @@ describe('D-PROD-316 — versão do registro', () => {
     const lote = await criarLote(c, 'D');
     await esperar();
     await prisma().entradaAnimais.update({ where: { id: lote.id }, data: { observacoes: 'mudou por um manejo' } });
-    const r = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'D1', versao_esperada: lote.updated_date });
+    const r = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: 'D1', versao_esperada: lote.updated_date });
     assert.equal(r.statusCode, 409, r.body);
   });
 
@@ -144,7 +146,7 @@ describe('D-PROD-316 — versão do registro', () => {
     const a = await conta();
     const b = await conta();
     const lote = await criarLote(a, 'E');
-    const r = await req('PATCH', `/lotes/${lote.id}`, b.token, { nome: 'E1', versao_esperada: lote.updated_date });
+    const r = await req('PATCH', `/lotes/${lote.id}`, b.token, { observacoes: 'E1', versao_esperada: lote.updated_date });
     assert.equal(r.statusCode, 404, r.body);
     assert.equal(r.json().details?.alterado_por_nome, undefined);
   });
@@ -153,15 +155,15 @@ describe('D-PROD-316 — versão do registro', () => {
     const c = await conta();
     const lote = await criarLote(c, 'F');
     await esperar();
-    const r1 = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'F1', versao_esperada: lote.updated_date });
+    const r1 = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: 'F1', versao_esperada: lote.updated_date });
     assert.equal(r1.statusCode, 200, r1.body);
     await esperar();
     // O aparelho não recebeu a resposta e manda a mesma edição de novo, com a versão de antes.
-    const repetida = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'F1', versao_esperada: lote.updated_date });
+    const repetida = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: 'F1', versao_esperada: lote.updated_date });
     assert.equal(repetida.statusCode, 200, repetida.body);
-    assert.equal(repetida.json().nome, 'F1');
+    assert.equal(repetida.json().observacoes, 'F1');
     // Outra edição com a versão velha: alguém (a própria edição anterior) mudou o lote → conflito, como antes.
-    const outra = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: 'F2', versao_esperada: lote.updated_date });
+    const outra = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: 'F2', versao_esperada: lote.updated_date });
     assert.equal(outra.statusCode, 409, outra.body);
 
     const cocho = await criarPonto(c);
@@ -178,12 +180,12 @@ describe('D-PROD-316 — versão do registro', () => {
     const c = await conta();
     const lote = await criarLote(c, 'G');
     await esperar();
-    // Outro aparelho grava nome "1"; este, com a versão velha, manda "01": é outra edição → conflito.
-    const b = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: '1', versao_esperada: lote.updated_date });
+    // Outro aparelho grava a observação "1"; este, com a versão velha, manda "01": é outra edição → conflito.
+    const b = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: '1', versao_esperada: lote.updated_date });
     assert.equal(b.statusCode, 200, b.body);
-    const a = await req('PATCH', `/lotes/${lote.id}`, c.token, { nome: '01', versao_esperada: lote.updated_date });
+    const a = await req('PATCH', `/lotes/${lote.id}`, c.token, { observacoes: '01', versao_esperada: lote.updated_date });
     assert.equal(a.statusCode, 409, a.body);
-    assert.equal((await prisma().entradaAnimais.findFirst({ where: { id: lote.id } })).nome, '1');
+    assert.equal((await prisma().entradaAnimais.findFirst({ where: { id: lote.id } })).observacoes, '1');
 
     const cocho = await criarPonto(c);
     await esperar();

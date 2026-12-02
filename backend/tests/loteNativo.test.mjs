@@ -5,7 +5,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, garantirEmpresaDeTeste } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, garantirEmpresaDeTeste, pastoDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -29,8 +29,10 @@ const tenantAutenticado = async (opcoes) => {
   const { cliente, credenciais } = await criarTenant(opcoes);
   // D-PROD-411: a linha da entrada tem FK para a fazenda — a 'emp-1' dos testes precisa existir.
   await garantirEmpresaDeTeste(getPrismaClient(), cliente.id, 'emp-1');
+  // Etapa 3C (D-PROD-413): toda entrada entra no ledger (pasto e data obrigatórios).
+  const pasto = await pastoDeTeste(getPrismaClient(), cliente.id, 'emp-1');
   const { corpo } = await autenticarNoApp(app, credenciais);
-  return { token: corpo.token };
+  return { token: corpo.token, pasto };
 };
 
 const auth = (token) => ({ authorization: `Bearer ${token}` });
@@ -42,7 +44,7 @@ describe('P5.1 — Lote', () => {
   });
 
   test('criar lote atribui numero_lote e campos de entrada imutáveis', async () => {
-    const { token } = await tenantAutenticado();
+    const { token, pasto } = await tenantAutenticado();
 
     const criar = await app.inject({
       method: 'POST',
@@ -54,12 +56,15 @@ describe('P5.1 — Lote', () => {
         quantidade_cabecas: 42,
         motivo_entrada: 'Compra',
         categoria: 'Novilho',
+        ...pasto,
       },
     });
-    assert.equal(criar.statusCode, 201);
+    assert.equal(criar.statusCode, 201, criar.body);
     const corpo = criar.json();
-    assert.equal(corpo.nome, 'Lote Teste');
-    assert.equal(corpo.quantidade_cabecas, 42);
+    // Etapa 3C (D-PROD-413): sem nome nem saldo no cabeçalho — o rótulo é calculado e o que entrou vem das linhas.
+    assert.equal(corpo.nome, undefined);
+    assert.equal(corpo.quantidade_cabecas, undefined);
+    assert.match(corpo.rotulo, /^Compra · Nº \d+ · 01\/10\/2026$/);
     assert.equal(corpo.quantidade_entrada, 42);
     assert.equal(corpo.categoria_entrada, 'Novilho');
     assert.match(corpo.numero_lote, /^\d+$/);
@@ -74,7 +79,7 @@ describe('P5.1 — Lote', () => {
   });
 
   test('criar lote Inventário com campos mínimos (150 cabeças)', async () => {
-    const { token } = await tenantAutenticado();
+    const { token, pasto } = await tenantAutenticado();
     const criar = await app.inject({
       method: 'POST',
       url: '/lotes',
@@ -84,11 +89,11 @@ describe('P5.1 — Lote', () => {
         nome: 'LOTE INVENTARIO',
         quantidade_cabecas: 150,
         motivo_entrada: 'Inventário',
+        ...pasto,
       },
     });
-    assert.equal(criar.statusCode, 201);
+    assert.equal(criar.statusCode, 201, criar.body);
     const corpo = criar.json();
-    assert.equal(corpo.quantidade_cabecas, 150);
     assert.equal(corpo.quantidade_entrada, 150);
     assert.equal(corpo.motivo_entrada, 'Inventário');
   });
@@ -113,6 +118,7 @@ describe('P5.1 — Lote', () => {
   test('DELETE bloqueado com movimentação do mapa (LOTE_DELETE_BLOCKED)', async () => {
     const tenant = await criarTenant();
     await garantirEmpresaDeTeste(getPrismaClient(), tenant.cliente.id, 'emp-1');
+    const pasto = await pastoDeTeste(getPrismaClient(), tenant.cliente.id, 'emp-1');
     const { corpo: login } = await autenticarNoApp(app, tenant.credenciais);
     const token = login.token;
 
@@ -125,6 +131,7 @@ describe('P5.1 — Lote', () => {
         nome: 'Lote Vinculado',
         quantidade_cabecas: 10,
         motivo_entrada: 'Inventário',
+        ...pasto,
       },
     });
     assert.equal(criar.statusCode, 201);

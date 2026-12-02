@@ -17,7 +17,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 // RED na main: o módulo ainda não existe; os testes de API então rodam com o
@@ -80,7 +80,7 @@ const cenario = async ({ fuso = SP, papelTenant = 'administrador' } = {}) => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   const comum = await p.usuario.create({
@@ -96,7 +96,7 @@ const entrada = async (c, { nome = 'LOTE', qtd = 40, area = c.A, data = '2026-10
     empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
     data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
   }));
-const ativar = (c, corpo = { modo: 'entradas' }) => req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, ...corpo });
+const ativar = (c, corpo = { modo: 'entradas' }) => ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, ...corpo });
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
 const posDe = async (c, lote, area) => (await posicoes(c)).find((p) => temOrigem(p, lote.id) && p.area_atual_id === area.id);
 
@@ -303,44 +303,20 @@ describe('D-PROD-122 — fato realizado com data futura é recusado em todos os 
 // ═══ Ativação ═══════════════════════════════════════════════════════════════
 
 describe('D-PROD-122 — ativação do ledger', () => {
-  test('A1: saldo_abertura com data_corte futura → 409 sem escrita; corte hoje → ativa', () => noRelogio(MEIO_DIA_04, async () => {
-    const c = await cenario();
-    await entrada(c, { nome: 'L1', qtd: 10 });
-    await exigirFuturoRecusado(c, () => ativar(c, { modo: 'saldo_abertura', data_corte: AMANHA }));
-    await ok(ativar(c, { modo: 'saldo_abertura', data_corte: HOJE }));
-  }));
-
-  test('A2: entradas com uma entrada futura no cadastro (empresa ainda legada) → 409 sem escrita', () => noRelogio(MEIO_DIA_04, async () => {
-    const c = await cenario();
-    await entrada(c, { nome: 'PASSADO', qtd: 10, data: '2026-10-25' });
-    // Empresa sem ledger: o cadastro legado não é fato do ledger e segue o contrato atual.
-    const futuro = await entrada(c, { nome: 'FUTURO', qtd: 5, data: '2026-11-20' });
-    const r = await exigirNadaGravado(c, () => ativar(c), 409, 'REBANHO_DATA_FUTURA');
-    assert.equal(r.json().details.hoje, HOJE);
-    assert.equal(r.json().details.fuso, SP);
-    assert.deepEqual(r.json().details.lotes.map((l) => [l.lote_id, l.data]), [[futuro.id, '2026-11-20']]);
-  }));
-
-  test('A3: entradas todas até hoje → ativa (data_corte efetiva = entrada mais antiga)', () => noRelogio(MEIO_DIA_04, async () => {
-    const c = await cenario();
-    await entrada(c, { nome: 'HOJE', qtd: 5, data: HOJE });
-    await entrada(c, { nome: 'ANTES', qtd: 5, data: '2026-10-01' });
-    const r = await ok(ativar(c));
-    assert.equal(r.data_corte, '2026-10-01');
-  }));
-
-  test('A4: entradas sem nenhuma entrada viva → data de corte = hoje DA FAZENDA (não o dia UTC)', () => noRelogio('2026-11-05T02:30:00Z', async () => {
+  // Etapa 3C (D-PROD-413): a única ativação é a da fazenda nova (POST /empresas); saem a ativação de fazenda antiga
+  // (saldo de abertura e reconstrução pelas entradas) e a rota POST /rebanho/ativacao.
+  test('A-3C: a fazenda nova nasce ativada com o corte = hoje DA FAZENDA (não o dia UTC), sem fato; a rota de ativação não existe', () => noRelogio('2026-11-05T02:30:00Z', async () => {
     // 23:30 de 04/11 em SP; em UTC já é 05/11.
-    const c = await cenario();
-    const r = await ok(ativar(c));
-    assert.equal(r.data_corte, HOJE);
-  }));
-
-  test('A5: ativação sem fuso configurado → 409 EMPRESA_FUSO_NAO_CONFIGURADO, rollback sem sobras', () => noRelogio(MEIO_DIA_04, async () => {
-    const c = await cenario({ fuso: null });
-    await entrada(c, { nome: 'L1', qtd: 10 });
-    await exigirNadaGravado(c, () => ativar(c), 409, 'EMPRESA_FUSO_NAO_CONFIGURADO');
-    await exigirNadaGravado(c, () => ativar(c, { modo: 'saldo_abertura', data_corte: HOJE }), 409, 'EMPRESA_FUSO_NAO_CONFIGURADO');
+    const adm = await criarTenant({ papelTenant: 'administrador' });
+    const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
+    const e = await ok(req('POST', '/empresas', tok, { apelido: 'NOVA', nome: 'NOVA', tipo_pessoa: 'Jurídica', fuso_horario: SP }));
+    const ativ = await prisma().rebanhoLedgerAtivacao.findUnique({ where: { cliente_id_empresa_id: { cliente_id: adm.cliente.id, empresa_id: e.id } } });
+    assert.equal(ativ.data_corte.toISOString().slice(0, 10), HOJE);
+    assert.equal(ativ.modelo, 'pasto_categoria');
+    assert.equal(ativ.modo, 'entradas');
+    assert.equal(await prisma().eventoRebanho.count({ where: { cliente_id: adm.cliente.id } }), 0);
+    const r = await req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: e.id, modo: 'entradas' });
+    assert.equal(r.statusCode, 404, r.body);
   }));
 });
 

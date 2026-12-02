@@ -21,7 +21,6 @@ import FormularioMudancaCategoria from "../lotes/FormularioMudancaCategoria";
 import FormularioPesagem from "../lotes/FormularioPesagem";
 import HistoricoMovimentacoes from "../lotes/HistoricoMovimentacoes";
 import HistoricoSuplementacaoLote from "../suplementacao/HistoricoSuplementacaoLote";
-import RenomearLoteForm from "../lotes/RenomearLoteForm";
 import EditarInformacaoPosicaoForm from "../lotes/EditarInformacaoPosicaoForm";
 import IdentificadorGrupoForm from "../lotes/IdentificadorGrupoForm";
 import { LancLoteDialogo } from "../lotes/LancamentoLoteUi";
@@ -41,12 +40,12 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
  * Contrato do dono (D-PROD-107): `Lote` é só o cadastro de ENTRADA. O navegador
  * nunca grava efeito de manejo em Lote — nada de PATCH de saldo/área/status,
  * lote derivado ou fallback com várias requisições. Todo manejo do mapa vai pelos
- * comandos do servidor, que só rodam no ledger (empresa ativada: o mapa entrega
- * POSIÇÕES). Empresa ainda não migrada: o manejo é recusado aqui, sem requisição
- * (o servidor responderia 409 REBANHO_CUTOVER_PENDENTE).
+ * comandos do servidor, que só rodam no ledger (o mapa entrega POSIÇÕES). Etapa 3C
+ * (D-PROD-413): toda fazenda está no ledger; sem posição na tela (nada a manejar),
+ * o manejo é recusado aqui, sem requisição.
  */
 const recusarManejoSemLedger = () => {
-  toast.error(MENSAGENS_MANEJO_REBANHO.REBANHO_CUTOVER_PENDENTE);
+  toast.error(MENSAGENS_MANEJO_REBANHO.REBANHO_LEDGER_INATIVO);
 };
 
 /**
@@ -103,7 +102,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const [showHistoricoSupl, setShowHistoricoSupl] = useState(false);
   const [showRenomear, setShowRenomear] = useState(false);
   const [showIdentificador, setShowIdentificador] = useState(false);
-  const [novoNomeLote, setNovoNomeLote] = useState('');
   const [loteParaRenomear, setLoteParaRenomear] = useState(null);
   /** Chave da transferência do ledger: nasce na 1ª confirmação e morre quando o diálogo Mover fecha. */
   const chaveTransferenciaLedger = useRef(null);
@@ -114,7 +112,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const queryClient = useQueryClient();
   const { data: user } = useQuery({ queryKey: ['detalhes-lote-user'], queryFn: () => getCurrentUser(), staleTime: 10 * 60 * 1000 });
 
-  /** Abre o formulário de um manejo; sem ledger (empresa não migrada) recusa sem requisição. */
+  /** Abre o formulário de um manejo; sem posição na tela (nada a manejar), recusa sem requisição. */
   const abrirManejo = (abrir) => {
     if (!modoLedger) {
       recusarManejoSemLedger();
@@ -281,7 +279,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     mutationFn: async (formData) => {
       console.log('🔄 INICIANDO MOVIMENTAÇÃO');
       if (!modoLedger) {
-        throw Object.assign(new Error('cutover-pendente'), { mensagemTela: MENSAGENS_MANEJO_REBANHO.REBANHO_CUTOVER_PENDENTE });
+        throw Object.assign(new Error('sem-ledger'), { mensagemTela: MENSAGENS_MANEJO_REBANHO.REBANHO_LEDGER_INATIVO });
       }
       // O cache de áreas pode não ter a área criada há pouco (caso real: destino
       // gravado com id certo e nome vazio). Faltando alguma, relê as áreas.
@@ -381,7 +379,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       // R2E-P1 (D-PROD-107): empresa no ledger → UM comando do servidor por
       // confirmação (posições + quantidades). Sem validação temporal no
       // navegador (o servidor confere a linha do tempo inteira), sem PATCH/POST
-      // e sem lote derivado. Sem ledger não há caminho de escrita no navegador
+      // e sem lote derivado. Sem posição não há caminho de escrita no navegador
       // (recusado no topo desta função, antes de qualquer requisição).
       if (modoLedger) {
         const dadosLedger = /** @type {any} */ (formData);
@@ -616,7 +614,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           // grupo nesta área) por comando próprio; o Cadastro de Lotes não é escrito.
           if (lotes.length === 1) {
             setLoteParaRenomear(lotes[0]);
-            setNovoNomeLote(lotes[0].nome);
           } else {
             setLoteParaRenomear(null);
           }
@@ -748,15 +745,14 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             }
       </LancLoteDialogo>
 
-      {/* Dialog Editar Informação (renomear o lote; no ledger, a posição) */}
+      {/* Dialog Editar Informação (a posição: o grupo desta área) */}
       <LancLoteDialogo open={showRenomear} onOpenChange={setShowRenomear} titulo="Editar Informação" lotes={loteParaRenomear ? [loteParaRenomear] : lotes}>
           {!loteParaRenomear && lotes.length > 1 ?
             <div className="mk-ll">
-              <p className="mk-ll__texto">{modoLedger ? 'Selecione o grupo desta área para editar:' : 'Selecione o lote para renomear:'}</p>
+              <p className="mk-ll__texto">Selecione o grupo desta área para editar:</p>
               {lotes.map((l) =>
               <button type="button" key={l.id} className="mk-ll__opcao" onClick={() => {
                 setLoteParaRenomear(l);
-                setNovoNomeLote(l.nome);
               }}>
                   <span>{l.nome}</span>
                   <span>{l.quantidade_cabecas} cab · {l.categoria}{modoLedger && l.area_atual_nome ? ` · ${l.area_atual_nome}` : ''}</span>
@@ -781,20 +777,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
                 onClose();
               }}
               onCancel={() => setShowRenomear(false)} /> :
-            loteParaRenomear ?
-            <RenomearLoteForm
-              lote={loteParaRenomear}
-              novoNome={novoNomeLote}
-              onNovoNomeChange={setNovoNomeLote}
-              empresaSelecionadaId={empresaSelecionadaId}
-              areas={areas}
-              onClose={() => {
-                setShowRenomear(false);
-                onClose();
-                void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
-              }}
-              onCancel={() => setShowRenomear(false)} /> :
-
             null}
       </LancLoteDialogo>
     </>);

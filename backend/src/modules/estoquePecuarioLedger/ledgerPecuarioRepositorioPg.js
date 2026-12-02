@@ -211,9 +211,10 @@ export const buscarEventoParaEstorno = async (tx, esquema, clienteId, eventoId) 
 export const travarLoteReferencia = async (tx, clienteId, empresaId, loteId) => {
   /** @type {Array<Record<string, any>>} */
   // Etapa 3B-2: o que entrou mora nas linhas (CADANIMAISLINHA) — cabeças = a soma; categoria e categoria de manejo
-  // da entrada = as da primeira linha. A trava continua na linha da entrada.
+  // da entrada = as da primeira linha. A trava continua na linha da entrada. Etapa 3C: sem a situação e a
+  // classificação ATUAIS do cabeçalho (saíram do banco); a entrada é comparada só com o que entrou.
   const linhas = await tx.$queryRawUnsafe(
-    `SELECT l.id, l.origem, l.status, l.area_entrada_id, l.categoria_manejo_id, l.categoria,
+    `SELECT l.id, l.origem, l.area_entrada_id,
             (SELECT COALESCE(SUM(x.cabecas), 0) FROM "CADANIMAISLINHA" x WHERE x.cliente_id = l.cliente_id AND x.entrada_id = l.id) AS quantidade_entrada,
             (SELECT x.categoria_manejo_id FROM "CADANIMAISLINHA" x WHERE x.cliente_id = l.cliente_id AND x.entrada_id = l.id ORDER BY x.ordem LIMIT 1) AS categoria_manejo_entrada_id,
             (SELECT NULLIF(x.categoria, '') FROM "CADANIMAISLINHA" x WHERE x.cliente_id = l.cliente_id AND x.entrada_id = l.id ORDER BY x.ordem LIMIT 1) AS categoria_entrada

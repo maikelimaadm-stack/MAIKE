@@ -19,7 +19,9 @@ const ENTRADAS = [
   'backend/src/modules/rebanhoLedger',
   MAPA,
   'backend/src/modules/lotes/loteService.js',
+  'backend/src/modules/empresas/empresaService.js',
   'backend/src/config/env.js',
+  'backend/prisma/schema.prisma',
   'backend/prisma/migrations/20261102200000_rebanho_ledger_posicoes/migration.sql',
 ];
 
@@ -190,4 +192,22 @@ test('P410-MODELO-UNICO: ativação do ledger criada fora do serviço falha', ()
   const r = comCopia((dir) => editar(dir, `${LEDGER}/rebanhoLedgerManejos.js`, (s) => `${s}\nexport const ativar = (tx) => tx.rebanhoLedgerAtivacao.create({ data: {} });\n`));
   assert.notEqual(r.status, 0);
   assert.match(r.output, /P410-MODELO-UNICO: .*rebanhoLedgerManejos\.js cria a ativação do ledger fora/);
+});
+
+test('P413-SEM-FAZENDA-SEM-LEDGER: a criação da empresa sem ativar o ledger falha', () => {
+  const r = comCopia((dir) => editar(dir, 'backend/src/modules/empresas/empresaService.js', (s) => s.replace('await ativarEmpresaNova(tx, contexto, registro.id)', 'void 0')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P413-SEM-FAZENDA-SEM-LEDGER: .*deixou de ativar o ledger na criação da empresa/);
+});
+
+test('P413-SEM-FAZENDA-SEM-LEDGER: saldo de volta no cabeçalho da entrada falha', () => {
+  const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace(/(\nmodel EntradaAnimais \{\n)/, '$1  quantidade_cabecas Int @default(0)\n')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P413-SEM-FAZENDA-SEM-LEDGER: EntradaAnimais voltou a ter a coluna quantidade_cabecas/);
+});
+
+test('P413-SEM-FAZENDA-SEM-LEDGER: lote_id de volta na tarefa falha', () => {
+  const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace(/(\nmodel LancamentoTarefa \{\n)/, '$1  lote_id String? @db.VarChar(64)\n')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P413-SEM-FAZENDA-SEM-LEDGER: LancamentoTarefa voltou a ter lote_id/);
 });

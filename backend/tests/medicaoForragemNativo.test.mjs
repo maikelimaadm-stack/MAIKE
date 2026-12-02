@@ -14,7 +14,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { situacaoPelaAltura, calcularAmostra, lerLeituras, mediaDasLeituras, parametrosDoPasto } from '../src/modules/medicoesForragem/medicaoForragemCalculo.js';
 import * as daTela from '../../src/domain/pastagem/medicaoForragem.js';
@@ -58,8 +58,8 @@ const area = async (clienteId, empresaId, setor, extra = {}) => {
 const cenario = async () => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e1 = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}`, fuso_horario: 'America/Sao_Paulo' } });
-  const e2 = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${c}` } });
+  const e1 = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}`, fuso_horario: 'America/Sao_Paulo' } });
+  const e2 = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${c}` } });
   const s1 = await prisma().setor.create({ data: { cliente_id: c, empresa_id: e1.id, numero_setor: '1', nome: 'SETOR 1' } });
   const s2 = await prisma().setor.create({ data: { cliente_id: c, empresa_id: e2.id, numero_setor: '2', nome: 'SETOR 2' } });
   const marandu = await prisma().cultura.create({ data: { cliente_id: c, empresa_id: e1.id, codigo: '001', tipo: 'PASTAGEM', nome: 'BRACHIARIA BRIZANTHA CV. MARANDU', altura_entrada_cm: 25, altura_saida_cm: 15 } });
@@ -337,7 +337,7 @@ describe('D-PROD-219 — medição de forragem (API)', () => {
     const dia = (d) => new Date(`${d}T00:00:00.000Z`);
     let n = 0;
     // D-PROD-411: toda partida tem origem (FK para a entrada da mesma fazenda).
-    const origem = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: e1.id, numero_lote: 'MF10', nome: 'ORIGEM', quantidade_cabecas: 0, motivo_entrada: 'Compra' } });
+    const origem = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: e1.id, numero_lote: 'MF10', motivo_entrada: 'Compra' } });
     const lancar = async (area, movimentos) => {
       n += 1;
       const pos = await p.posicaoRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, area_id: area.id, chave_identidade: `k${n}`, nome: `LOTE ${n}`, quantidade_cabecas: 0 } });

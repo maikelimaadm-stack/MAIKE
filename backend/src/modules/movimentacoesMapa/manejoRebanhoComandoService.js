@@ -7,7 +7,7 @@
  *   2. idempotência por (cliente, operation_id, `manejo_mapa_rebanho`) +
  *      fingerprint do conteúdo normalizado;
  *   3. empresa do tenant, que precisa estar no ledger de posições
- *      (`exigirEmpresaNoLedger`; sem cutover → 409 `REBANHO_CUTOVER_PENDENTE`);
+ *      (`exigirEmpresaNoLedger`; sem a ativação → 409 `REBANHO_LEDGER_INATIVO`);
  *   4. o efeito é do ledger (`rebanhoNoLedger`) sobre POSIÇÕES. `Lote` é só o
  *      cadastro de entrada e nunca recebe efeito de manejo (PR174-R5).
  *

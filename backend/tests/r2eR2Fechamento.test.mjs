@@ -10,10 +10,9 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, transferenciaComDerivadoLegado, baixaLegada, temOrigem } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
-import { executarReset, planejarReset } from '../../scripts/ops/resetRebanhoEmpresaTesteLib.mjs';
 import { criarEmLote as criarMovMapaEmLote } from '../src/modules/movimentacoesMapa/movimentacaoMapaService.js';
 import { criarEmLote as criarMovPecEmLote } from '../src/modules/movimentacoesPecuaria/movimentacaoPecuariaService.js';
 
@@ -46,7 +45,7 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   return { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
@@ -61,7 +60,7 @@ const entrada = async (c, { nome = 'LOTE', qtd = 40, area = c.A, data = '2026-10
 };
 /** Empresa reconstruída pelas entradas (linha do tempo completa desde cada entrada). */
 const ativar = async (c) => {
-  const r = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
+  const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
@@ -78,7 +77,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
   return v;
 };
-const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
+const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.area_entrada_id, l.origem, l.excluido_em ? 'X' : '']);
 const contagem = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
@@ -108,142 +107,10 @@ const transferir = (c, itens, destino, dia) =>
   req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: destino.id, data_movimentacao: `2026-11-${dia}`, itens });
 
 
-const legado = async () => {
-  const c = await cenario();
-  return c;
-};
-const baixaDoMapa = (c, body) => req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, body);
-/** Recibo idempotente da chave (o da transferência legada só existe no banco: a rota dela saiu). */
-const recibo = (c, operationKey) => prisma().operacaoIdempotente.findFirst({ where: { cliente_id: c.cliente.id, operation_key: operationKey } });
-/**
- * PR174-R4: o manejo não fabrica mais lote derivado. Transferência legada com
- * derivado = DADO LEGADO pré-existente (fixture compartilhada); devolve o corpo
- * do comando (para replay) e a resposta.
- */
-const transfComDerivadoLegado = async (c, lote, quantidade, destino) => {
-  const r = await transferenciaComDerivadoLegado(app, {
-    token: c.tok, empresaId: c.empresa.id, setorId: c.setor.id, origem: lote, quantidade, areaDestinoId: destino.id, data: '2026-10-28', corpoExtra: { categoria_animal: BOI },
-  });
-  return { body: r.corpo, t: r, derivadoId: r.derivadoId };
-};
-const corpoMorteLegada = (c, quantidade) => ({
-  operation_id: opId(), tipo: 'Morte', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-29', linhas: [{ categoria: BOI, quantidade, causa_morte: 'Doença' }],
-});
-const resetar = (c, extra = {}) => executarReset(prisma(), { clienteId: c.cliente.id, empresaId: c.empresa.id, confirmarEmpresaNome: 'Fazenda', gravarBackup: () => {}, ...extra });
 const pesoObs = async (posicaoId) => (await prisma().pesoRebanho.findMany({ where: { posicao_id: posicaoId, ativa: true }, orderBy: [{ data_operacional: 'asc' }, { createdAt: 'asc' }] })).map((w) => [w.data_operacional.toISOString().slice(0, 10), w.peso_medio_kg === null ? null : Number(w.peso_medio_kg)]);
 const posDb = (id) => prisma().posicaoRebanho.findUnique({ where: { id } });
 
-// ═══ A: reset × idempotência × vínculos ════════════════════════════════════
-
-describe('R2 A — reset de teste não deixa replay órfão nem vínculo inválido', () => {
-  test('A1: replay da MESMA chave depois do reset → 409 estável (nunca 201 com movimento apagado); outra empresa e outro tenant seguem com replay', async () => {
-    const c = await legado();
-    const l = await entrada(c, { nome: 'COMPRA', qtd: 500 });
-    const { body: tBody, t } = await transfComDerivadoLegado(c, l, 120, c.B);
-    // PR174-R5: os movimentos legados são DADO pré-existente (base anterior ao cutover).
-    const m = await baixaLegada({ lote: l, quantidade: 5 });
-    const mBody = { ...corpoMorteLegada(c, 5), operation_id: m.operationKey };
-    // Controles: outra empresa do mesmo tenant e outro tenant, com chaves próprias.
-    const outra = await prisma().empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
-    const setor2 = await prisma().setor.create({ data: { cliente_id: c.cliente.id, empresa_id: outra.id, numero_setor: '9', nome: 'S9' } });
-    const a2 = await prisma().areaPastagem.create({ data: { cliente_id: c.cliente.id, empresa_id: outra.id, setor_id: setor2.id, setor_nome: 'S9', numero_area: '9', nome: 'PASTO X', tamanho_hectares: 5 } });
-    const b2 = await prisma().areaPastagem.create({ data: { cliente_id: c.cliente.id, empresa_id: outra.id, setor_id: setor2.id, setor_nome: 'S9', numero_area: '10', nome: 'PASTO Y', tamanho_hectares: 5 } });
-    const c2 = { ...c, empresa: outra, setor: setor2, A: a2, B: b2 };
-    const l2 = await entrada(c2, { nome: 'OUTRA', qtd: 50 });
-    const { body: oBody } = await transfComDerivadoLegado(c2, l2, 10, b2);
-    const oRecibo = await recibo(c2, oBody.operation_id);
-    const viz = await legado();
-    const lv = await entrada(viz, { nome: 'VIZ', qtd: 30 });
-    const { body: vBody } = await transfComDerivadoLegado(viz, lv, 5, viz.B);
-    const vRecibo = await recibo(viz, vBody.operation_id);
-
-    await resetar(c);
-    assert.equal(await prisma().movimentacaoMapa.count({ where: { id: { in: [t.movimentacao.id, m.movimentacao.id] } } }), 0, 'movimentos apagados pelo reset');
-
-    // A transferência legada: o recibo fica marcado como desfeito (qualquer replay da chave → 409 IDEMPOTENCY_EFEITO_DESFEITO).
-    assert.equal((await recibo(c, tBody.operation_id)).status, 'desfeito');
-    // A baixa: replay real pelo comando.
-    const antes = await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } });
-    const r = await baixaDoMapa(c, mBody);
-    assert.equal(r.statusCode, 409, `replay órfão: ${r.body}`);
-    assert.equal(r.json().code, 'IDEMPOTENCY_EFEITO_DESFEITO', r.body);
-    assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } }), antes, 'nada gravado');
-    // Controles intactos: recibos confirmados, iguais aos de antes do reset (o replay segue valendo).
-    assert.deepEqual(await recibo(c2, oBody.operation_id), oRecibo);
-    assert.deepEqual(await recibo(viz, vBody.operation_id), vRecibo);
-    assert.equal(oRecibo.status, 'committed');
-    assert.equal(vRecibo.status, 'committed');
-  });
-
-  test('A2: documento (suplementação/sanidade/anexo; tarefas pela mesma varredura) que cita lote derivado ou movimento apagado → reset RECUSA e nada muda', async () => {
-    const c = await legado();
-    const l = await entrada(c, { nome: 'COMPRA', qtd: 500 });
-    const { t, derivadoId } = await transfComDerivadoLegado(c, l, 120, c.B);
-    const derivado = (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, NOT: { id: l.id } } }))[0];
-    assert.ok(derivado && derivado.id === derivadoId && derivado.origem === 'MOVIMENTAÇÃO', 'derivado legado da transferência parcial');
-    const casos = [
-      () => prisma().suplementacaoLote.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { lote_id: derivado.id, lote_nome: derivado.nome } } }),
-      () => prisma().eventoSanitario.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { lote_ids: [derivado.id] } } }),
-      () => prisma().registroAnexo.create({ data: { cliente_id: c.cliente.id, entidade: 'MovimentacaoMapa', entidade_id: t.movimentacao.id, storage_key: `k-${randomUUID()}`, nome_original: 'a.pdf', mime_type: 'application/pdf', tamanho_bytes: 10, criado_por: 'teste' } }),
-    ];
-    for (const criarVinculo of casos) {
-      const v = await criarVinculo();
-      const antes = await contagem(c);
-      await assert.rejects(resetar(c), (e) => e.codigo === 'RESET_VINCULOS_PENDENTES' && e.detalhes.vinculos.length > 0, 'reset recusa');
-      assert.deepEqual(await contagem(c), antes, 'nada mudou');
-      const modelo = v.storage_key ? 'registroAnexo' : v.dados?.lote_ids ? 'eventoSanitario' : 'suplementacaoLote';
-      await prisma()[modelo].delete({ where: { id: v.id } });
-    }
-    // Sem vínculo pendente o reset segue.
-    const resumo = await resetar(c);
-    assert.equal(resumo.movimentacoes_apagadas, 1);
-  });
-
-  test('A3: reset reexecutado é no-op (sem nova auditoria, sem perda); AuditLog preservado e o do reset cita movimentos e chaves', async () => {
-    const c = await legado();
-    const l = await entrada(c, { nome: 'COMPRA', qtd: 500 });
-    const { body: tBody, t } = await transfComDerivadoLegado(c, l, 120, c.B);
-    const auditsAntes = await prisma().auditLog.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
-    const r1 = await resetar(c);
-    assert.equal(r1.movimentacoes_apagadas, 1);
-    assert.equal(r1.operacoes_invalidadas, 1);
-    const depois1 = await prisma().auditLog.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
-    assert.deepEqual(depois1.filter((a) => a.acao !== 'reset_rebanho_teste').map((a) => a.id), auditsAntes.map((a) => a.id), 'auditoria anterior intacta');
-    const auditReset = depois1.find((a) => a.acao === 'reset_rebanho_teste');
-    assert.deepEqual(auditReset.dados_novos.movimentacao_ids, [t.movimentacao.id]);
-    assert.deepEqual(auditReset.dados_novos.operacoes_invalidadas.map((o) => o.operation_key), [tBody.operation_id]);
-    const loteDepois = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } } });
-    assert.deepEqual([loteDepois.quantidade_cabecas, loteDepois.area_atual_id, loteDepois.status, loteDepois.categoria], [500, c.A.id, 'Ativo', BOI]);
-    const antes2 = await contagem(c);
-    let backup2 = 0;
-    const r2 = await resetar(c, { gravarBackup: () => { backup2 += 1; } });
-    assert.deepEqual(r2, { sem_alteracoes: true, movimentacoes_apagadas: 0, lotes_restaurados: 0, lotes_retirados: 0, operacoes_invalidadas: 0, lotes_de_entrada: 1 });
-    assert.equal(backup2, 0, 'nada a fazer: nem backup');
-    assert.deepEqual(await contagem(c), antes2, 'reexecução não muda nada');
-    assert.equal((await planejarReset(prisma(), { clienteId: c.cliente.id, empresaId: c.empresa.id })).movimentacoes_a_apagar, 0);
-  });
-
-  test('A4: concorrência 3× — reset × comando do mapa numa empresa NÃO migrada: o comando é 409 REBANHO_CUTOVER_PENDENTE (nunca grava, nunca reserva chave), o reset conclui, sem 500', async () => {
-    for (let rodada = 0; rodada < 3; rodada += 1) {
-      await limparBanco();
-      const c = await legado();
-      const l = await entrada(c, { nome: 'COMPRA', qtd: 500 });
-      await transfComDerivadoLegado(c, l, 50, c.B);
-      const body = corpoMorteLegada(c, 30);
-      const [rr, rc] = await Promise.allSettled([resetar(c), baixaDoMapa(c, body)]);
-      assert.equal(rr.status, 'fulfilled', String(rr.reason?.message ?? ''));
-      assert.equal(rc.value.statusCode, 409, rc.value.body);
-      assert.equal(rc.value.json().code, 'REBANHO_CUTOVER_PENDENTE', rc.value.body);
-      assert.equal(await prisma().operacaoIdempotente.count({ where: { cliente_id: c.cliente.id, operation_key: body.operation_id } }), 0, `rodada ${rodada}: recusa não reserva a chave`);
-      assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } }), 0, 'reset apagou o legado; o comando não gravou nada');
-      const replay = await baixaDoMapa(c, body);
-      assert.equal(replay.statusCode, 409, replay.body);
-      assert.equal(replay.json().code, 'REBANHO_CUTOVER_PENDENTE');
-    }
-  });
-});
-
-// ═══ B: POST genérico × ledger ═════════════════════════════════════════════
+// Etapa 3C (D-PROD-413): a parte A (reset da fazenda de teste) saiu com o script de reset e o cutover.
 
 const MATERIAIS = ['Transferência de Área', 'Morte', 'Abate', 'Nascimento', 'Pesagem', 'Mudança de Categoria', 'Entrada', 'Saída', 'Venda'];
 describe('R2 B — POST genérico não registra fato material numa empresa ativada', () => {
@@ -258,7 +125,7 @@ describe('R2 B — POST genérico não registra fato material numa empresa ativa
       }
     }
     // Empresa informada errada (outra empresa / ausente) não contorna: o lote citado é da empresa ativada.
-    const outra = await prisma().empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
+    const outra = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
     await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: outra.id, tipo: 'Morte', lote_id: l.id, quantidade_animais: 1 }), 409, 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
     await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: outra.id, tipo: 'Transferência de Área', posicao_id: p.id, quantidade_animais: 1 }), 409, 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
     // Junção continua com o código próprio (anterior ao ledger).
@@ -281,33 +148,9 @@ describe('R2 B — POST genérico não registra fato material numa empresa ativa
     await verificar(c);
   });
 
-  test('B2: empresa LEGADA conserva o POST genérico aprovado; PATCH/DELETE seguem recusados', async () => {
-    const c = await cenario();
-    const l = await entrada(c, { nome: 'L', qtd: 100 });
-    const r = await req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: c.empresa.id, tipo: 'Morte', lote_id: l.id, quantidade_animais: 1, data_movimentacao: '2026-11-02' });
-    assert.equal(r.statusCode, 201, r.body);
-    const rp = await req('POST', '/movimentacoes-pecuaria', c.tok, { empresa_id: c.empresa.id, tipo: 'Morte', lote_id: l.id, quantidade: 1 });
-    assert.equal(rp.statusCode, 201, rp.body);
-    assert.equal((await req('PATCH', `/movimentacoes-mapa/${r.json().id}`, c.tok, { quantidade_animais: 2 })).statusCode, 409);
-    assert.equal((await req('DELETE', `/movimentacoes-mapa/${r.json().id}`, c.tok)).statusCode, 409);
-  });
+  // Etapa 3C (D-PROD-413): B2 (empresa legada com POST genérico) e B3 (ativação × POST genérico) saíram — toda
+  // fazenda nasce no ledger.
 
-  test('B3: concorrência 3× — ativação (entradas) × POST genérico material: nunca os dois aceitos', async () => {
-    for (let rodada = 0; rodada < 3; rodada += 1) {
-      await limparBanco();
-      const c = await cenario();
-      const l = await entrada(c, { nome: 'L', qtd: 100 });
-      const [ra, rp] = await Promise.all([
-        req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' }),
-        req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: c.empresa.id, tipo: 'Morte', lote_id: l.id, quantidade_animais: 1, data_movimentacao: '2026-11-02' }),
-      ]);
-      assert.ok(![ra.statusCode, rp.statusCode].includes(500), `${ra.body} / ${rp.body}`);
-      assert.ok(!(ra.statusCode === 201 && rp.statusCode === 201), `rodada ${rodada}: ativação ${ra.statusCode} e POST ${rp.statusCode} ambos aceitos`);
-      const movs = await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } });
-      const ativa = await prisma().rebanhoLedgerAtivacao.count({ where: { cliente_id: c.cliente.id } });
-      assert.ok(!(movs > 0 && ativa > 0), `rodada ${rodada}: movimento genérico gravado numa empresa ativada`);
-    }
-  });
 });
 
 // ═══ C: causalidade de peso ════════════════════════════════════════════════

@@ -234,9 +234,8 @@ describe('DL — operações compostas', () => {
     expect(await service.criarMovimentacao({ lote_id: 'l1' })).toEqual({ id: 'mv1' });
   });
 
-  it('DL8/DL10 — atualização de quantidade passa pelo service', async () => {
-    await service.atualizarLote('l1', { quantidade_cabecas: 5 });
-    expect(lotesApi.updateLote).toHaveBeenCalledWith('l1', { quantidade_cabecas: 5 });
+  it('DL8/DL10 — etapa 3C (D-PROD-413): o manejo não atualiza o cadastro da entrada (o saldo é dos grupos no ledger)', () => {
+    expect(service.atualizarLote).toBeUndefined();
   });
 
   it('DL9 — o manejo do mapa não cria lote de destino (Lote é só o cadastro de entrada)', async () => {

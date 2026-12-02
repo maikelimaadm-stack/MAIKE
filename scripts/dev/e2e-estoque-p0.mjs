@@ -316,24 +316,18 @@ const semear = async (rotulo) => {
         coordenadas: { coords: POLIGONO, cor: '#16a34a' },
       },
     });
+    // Etapa 3C (D-PROD-413): toda fazenda nasce no ledger (a API grava a ativação na criação da empresa).
+    await tx.rebanhoLedgerAtivacao.create({ data: { ...base, data_corte: new Date(`${somarDias(hojeEm(FUSO), -365)}T00:00:00.000Z`), modo: 'entradas', modelo: 'pasto_categoria', modelo_ativado_em: new Date() } });
     const entradaCriada = await tx.entradaAnimais.create({
       data: {
         ...base,
         numero_lote: '1',
-        nome: 'BOIS DE RECRIA P0',
-        quantidade_cabecas: 40,
-        categoria: 'Boi 13 a 24 meses',
-        sexo: 'Macho',
-        peso_medio_kg: '320.0000',
         setor_id: setor.id,
         setor_nome: setor.nome,
         area_entrada_id: area.id,
         area_entrada_nome: area.nome,
-        area_atual_id: area.id,
-        area_atual_nome: area.nome,
         data_entrada: new Date(`${somarDias(hojeEm(FUSO), -60)}T00:00:00.000Z`),
         motivo_entrada: 'Compra',
-        status: 'Ativo',
       },
     });
     // Etapa 3B-2 (D-PROD-411): o que entrou mora na linha da entrada (CADANIMAISLINHA).

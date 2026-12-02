@@ -15,7 +15,7 @@ import { AppError, loteNotFound, loteDeleteBlocked, loteUpdateBlocked, setorNotF
 import { avaliarExclusaoLote, MOTIVO_CONTA_A_PAGAR, TIPO_BLOQUEADO, TIPO_FISICA, TIPO_JA_EXCLUIDO, TIPO_LOGICA } from './loteExclusaoService.js';
 import { origemDerivadaDeManejo, recusarLoteFabricadoPorManejo } from './loteOrigem.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
-import { ativacaoDaEmpresa, cancelarEntradaParaExclusao, registrarEntradaSeAtivo, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
+import { cancelarEntradaParaExclusao, registrarEntrada, travarAreasDoLoteNoLedger } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { buscarSetor } from '../setores/setorRepository.js';
 import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO } from './compraDaEntrada.js';
 import { resumoDasLinhas } from './entradaDasLinhas.js';
@@ -97,6 +97,9 @@ export const linhasDaEntrada = (registro) => {
 /**
  * Forma pública da entrada. Etapa 3B-2: os campos da entrada (`quantidade_entrada`, `categoria_entrada`,
  * `categoria_manejo_entrada_*`, `peso_entrada_kg`) saem das linhas — a resposta continua com os mesmos campos.
+ * Etapa 3C: sem o saldo do cabeçalho (`quantidade_cabecas`, `categoria`, `categoria_manejo_*`, `sexo`,
+ * `peso_medio_kg`, `area_atual_*`, `status`) nem `nome`: o saldo é dos grupos (`GET /rebanho/posicoes`) e o nome da
+ * entrada é o `rotulo` calculado.
  * @param {any} registro
  */
 export const comoLotePublico = (registro) => comoLotePublicoDe({ ...registro, ...resumoDasLinhas(linhasDaEntrada(registro)) });
@@ -106,27 +109,18 @@ const comoLotePublicoDe = (registro) => ({
   id: registro.id,
   empresa_id: registro.empresa_id,
   numero_lote: registro.numero_lote,
-  nome: registro.nome,
   identificador_nome: registro.identificador_nome ?? null,
   identificador_sigla: registro.identificador_sigla ?? null,
   identificador_cor: registro.identificador_cor ?? null,
-  quantidade_cabecas: registro.quantidade_cabecas,
   quantidade_entrada: registro.quantidade_entrada,
-  categoria: registro.categoria ?? null,
   categoria_entrada: registro.categoria_entrada ?? null,
-  categoria_manejo_id: registro.categoria_manejo_id ?? null,
-  categoria_manejo_nome: registro.categoria_manejo_nome ?? null,
   categoria_manejo_entrada_id: registro.categoria_manejo_entrada_id ?? null,
   categoria_manejo_entrada_nome: registro.categoria_manejo_entrada_nome ?? null,
-  sexo: registro.sexo ?? null,
-  peso_medio_kg: comoNumero(registro.peso_medio_kg),
   peso_entrada_kg: comoNumero(registro.peso_entrada_kg),
   setor_id: registro.setor_id ?? null,
   setor_nome: registro.setor_nome ?? null,
   area_entrada_id: registro.area_entrada_id ?? null,
   area_entrada_nome: registro.area_entrada_nome ?? null,
-  area_atual_id: registro.area_atual_id ?? null,
-  area_atual_nome: registro.area_atual_nome ?? null,
   sistema_produtivo: registro.sistema_produtivo ?? null,
   data_entrada: comoDataIso(registro.data_entrada),
   motivo_entrada: registro.motivo_entrada,
@@ -157,7 +151,6 @@ const comoLotePublicoDe = (registro) => ({
   motivo_outros: registro.motivo_outros ?? null,
   excluido_em: comoDataHoraIso(registro.excluido_em),
   observacoes: registro.observacoes ?? null,
-  status: registro.status,
   campos_personalizados: registro.campos_personalizados ?? {},
   created_date:
     registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
@@ -167,24 +160,18 @@ const comoLotePublicoDe = (registro) => ({
 
 /**
  * Campos que o cadastro grava. Raça predominante e idade média (meses) saíram
- * do cadastro do lote (D-PROD-196): as colunas continuam no banco, com os
- * valores antigos, mas a API não as lê, não as devolve e ignora se vierem num
- * corpo (cliente antigo ou fila offline): só entra o que está nesta lista.
+ * do cadastro do lote (D-PROD-196): a API ignora se vierem num corpo (cliente
+ * antigo ou fila offline): só entra o que está nesta lista. Etapa 3C: o nome e o
+ * saldo do cabeçalho também saíram — `nome` é ignorado; o saldo é recusado no
+ * PATCH (`CAMPOS_DE_SALDO`) e, na criação no formato antigo (sem `linhas`), vira a
+ * linha única (`colunasAntigasDoCorpo`).
  */
 const CAMPOS_EDITAVEIS = Object.freeze({
   empresa_id: (v) => textoOuNulo(v),
-  nome: (v) => textoOuNulo(v),
   identificador_nome: (v) => textoOuNulo(v),
   identificador_sigla: (v) => textoOuNulo(v),
   identificador_cor: (v) => textoOuNulo(v),
-  quantidade_cabecas: (v) => inteiroOuNulo(v),
-  categoria: (v) => textoOuNulo(v),
-  categoria_manejo_id: (v) => textoOuNulo(v),
-  categoria_manejo_nome: (v) => textoOuNulo(v),
-  sexo: (v) => textoOuNulo(v),
-  peso_medio_kg: (v) => decimalOuNulo(v),
   setor_id: (v) => textoOuNulo(v),
-  area_atual_id: (v) => textoOuNulo(v),
   sistema_produtivo: (v) => textoOuNulo(v),
   data_entrada: (v) => {
     if (v === undefined) return undefined;
@@ -214,7 +201,6 @@ const CAMPOS_EDITAVEIS = Object.freeze({
   motivo_ajuste: (v) => textoOuNulo(v),
   motivo_outros: (v) => textoOuNulo(v),
   observacoes: (v) => textoOuNulo(v),
-  status: (v) => textoOuNulo(v),
   campos_personalizados: (v) => (v === undefined ? undefined : v && typeof v === 'object' ? v : {}),
   area_entrada_id: (v) => textoOuNulo(v),
 });
@@ -256,16 +242,15 @@ const resolverArea = async (tx, clienteId, areaId) => {
 };
 
 /**
- * Campos que só o Cadastro de Lotes escreve (lançamento da entrada). Os manejos
- * do mapa nunca os enviam: escrevem saldo, status, área atual, categoria
- * atual, sexo, peso atual, nome e identificador.
+ * Etapa 3C: o saldo do grupo (cabeças, situação, área atual, categoria, categoria de manejo, sexo, peso) não mora no
+ * cabeçalho da entrada — só muda por evento do mapa. Um PATCH com algum deles é recusado inteiro (D-PROD-107), como
+ * antes na fazenda no ledger (hoje, todas). A data e a área da entrada são do evento ENTRADA: mudam só pela correção
+ * da entrada (`/lotes/:id/correcao-entrada`).
  */
-/** Campos que, numa empresa no ledger (D-PROD-107), só mudam por evento do mapa. */
-const CAMPOS_OPERACIONAIS_NO_LEDGER = Object.freeze(new Set([
-  'quantidade_cabecas', 'status', 'area_atual_id', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo', 'peso_medio_kg',
-  // A data da entrada é a data do evento ENTRADA no ledger: não se reescreve por PATCH.
-  'data_entrada', 'area_entrada_id',
-]));
+export const CAMPOS_DE_SALDO = Object.freeze([
+  'quantidade_cabecas', 'status', 'area_atual_id', 'area_atual_nome', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo', 'peso_medio_kg',
+]);
+const CAMPOS_DO_EVENTO_DE_ENTRADA = Object.freeze(['data_entrada', 'area_entrada_id']);
 
 const CAMPOS_SO_DO_CADASTRO = Object.freeze(new Set([
   'setor_id', 'sistema_produtivo', 'data_entrada',
@@ -278,10 +263,7 @@ const CAMPOS_SO_DO_CADASTRO = Object.freeze(new Set([
  * O lote já tem algo depois da entrada? (D-PROD-87). Devolve o motivo
  * estável ou `null`. Vale para editar o lançamento e para excluir:
  * - gerado por manejo: as cabeças vieram de outro lote;
- * - registro vinculado (movimentação, suplementação, tarefa, manejo técnico);
- * - estado divergente da entrada: o lote recebeu ou perdeu cabeças, mudou de
- *   área ou de categoria. Cobre o destino de uma unificação, que não tem
- *   registro próprio que o cite.
+ * - registro vinculado (movimentação, suplementação, tarefa, manejo técnico).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {Record<string, any>} lote
@@ -289,13 +271,9 @@ const CAMPOS_SO_DO_CADASTRO = Object.freeze(new Set([
  */
 const motivoDeHistoricoDoLote = async (tx, clienteId, lote) => {
   if (origemDerivadaDeManejo(lote.origem)) return 'lote_gerado_por_manejo';
-  const vinculo = await motivoBloqueioExclusaoLote(tx, clienteId, lote.id);
-  if (vinculo) return vinculo;
-  const divergiu =
-    lote.quantidade_cabecas !== lote.quantidade_entrada ||
-    (lote.area_atual_id ?? null) !== (lote.area_entrada_id ?? null) ||
-    (Boolean(lote.categoria_manejo_entrada_id) && lote.categoria_manejo_id !== lote.categoria_manejo_entrada_id);
-  return divergiu ? 'lote_com_manejo' : null;
+  // Etapa 3C: o cabeçalho não tem saldo para "divergir" da entrada — o que aconteceu depois está nos vínculos e no
+  // ledger (a correção da entrada confere as partidas da origem).
+  return motivoBloqueioExclusaoLote(tx, clienteId, lote.id);
 };
 
 /** @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto */
@@ -375,31 +353,23 @@ export const linhasDoCorpo = (bruto) => {
 };
 
 /**
- * Etapa 2: o cabeçalho que as colunas antigas guardam, tirado das linhas (as colunas saem na etapa 3): cabeças = soma;
- * categoria, sexo, categoria de manejo e sistema = os da primeira linha; peso = médio ponderado (vazio se faltar).
- * @param {Array<Record<string, any>>} linhas
+ * Etapa 3C: o corpo no formato antigo (app antigo ou fila offline antiga, sem `linhas`) trazia a categoria e as
+ * cabeças nas colunas do cabeçalho. Elas não são gravadas no cabeçalho (saíram do banco): só formam a linha única.
+ * @param {Record<string, unknown>} entrada
  */
-/** @returns {Record<string, any>} */
-const cabecalhoDasLinhas = (linhas) => {
-  const total = linhas.reduce((t, l) => t + l.cabecas, 0);
-  const comPeso = linhas.every((l) => l.peso_medio_kg !== null);
-  const peso = comPeso && total > 0 ? linhas.reduce((t, l) => t + Number(l.peso_medio_kg) * l.cabecas, 0) / total : null;
-  const [p] = linhas;
-  return {
-    quantidade_cabecas: total,
-    categoria: p.categoria,
-    categoria_manejo_id: p.categoria_manejo_id,
-    categoria_manejo_nome: p.categoria_manejo_nome,
-    sexo: p.sexo,
-    peso_medio_kg: peso === null ? null : Math.round(peso * 10000) / 10000,
-    sistema_produtivo: p.sistema_produtivo,
-  };
-};
+export const colunasAntigasDoCorpo = (entrada) => ({
+  quantidade_cabecas: inteiroOuNulo(entrada?.quantidade_cabecas),
+  categoria: textoOuNulo(entrada?.categoria) ?? null,
+  categoria_manejo_id: textoOuNulo(entrada?.categoria_manejo_id) ?? null,
+  categoria_manejo_nome: textoOuNulo(entrada?.categoria_manejo_nome) ?? null,
+  sexo: textoOuNulo(entrada?.sexo) ?? null,
+  peso_medio_kg: decimalOuNulo(entrada?.peso_medio_kg) ?? null,
+});
 
 /**
  * Etapa 3B-2: a linha única de um corpo no formato antigo (uma categoria nas colunas do cabeçalho). Sem cabeças, sem
  * linha. Sem categoria (cadastro antigo), a linha guarda a categoria vazia — a mesma regra da migration.
- * @param {Record<string, any>} campos
+ * @param {Record<string, any>} campos as colunas antigas do corpo (`colunasAntigasDoCorpo`) e o sistema produtivo
  */
 export const linhaDasColunas = (campos) => {
   const cabecas = Number(campos.quantidade_cabecas);
@@ -436,7 +406,7 @@ export const conferirCompra = (campos, linhas) => {
     throw recusaEntrada('ENTRADA_DIVISOR_ARROBA_INVALIDO', 'o divisor da arroba tem de ser maior que zero', { field: 'divisor_arroba' });
   }
   if (!campos.preco_forma || campos.preco_valor === undefined || campos.preco_valor === null) return {};
-  const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas, cabecas: Number(campos.quantidade_cabecas) || 0 }));
+  const contas = contasDaCompra(/** @type {any} */ ({ ...campos, linhas }));
   if (contas.preco_total === null) {
     throw recusaEntrada('ENTRADA_PRECO_SEM_PESO', 'para o preço por @ ou por kg, informe o peso', { field: 'preco_forma' });
   }
@@ -492,11 +462,16 @@ export const criar = async (contexto, entrada) => {
   const prisma = getPrismaClient();
   const doCorpo = linhasDoCorpo(entrada?.linhas);
   /** @type {Record<string, any>} */
-  const campos = { ...camposDe(entrada), ...(doCorpo.length ? cabecalhoDasLinhas(doCorpo) : {}) };
+  const campos = camposDe(entrada);
+  const areaAtualDoCorpo = textoOuNulo(entrada?.area_atual_id);
+  if (areaAtualDoCorpo) campos.area_atual_do_corpo = areaAtualDoCorpo;
+  // Etapa 2: o sistema produtivo da entrada é o da primeira linha.
+  if (doCorpo.length) campos.sistema_produtivo = doCorpo[0].sistema_produtivo;
   // Etapa 3B-2: o que entrou mora nas linhas. Corpo sem `linhas` (app antigo ou fila offline antiga): a categoria das
-  // colunas vira a linha única, como as entradas antigas na migration.
-  const linhas = doCorpo.length ? doCorpo : linhaDasColunas(campos);
-  if (!(Number(campos.quantidade_cabecas) >= 0) || campos.quantidade_cabecas === null || campos.quantidade_cabecas === undefined) {
+  // colunas vira a linha única, como as entradas antigas na migration. Etapa 3C: essas colunas não vão ao cabeçalho.
+  const antigas = colunasAntigasDoCorpo(entrada);
+  const linhas = doCorpo.length ? doCorpo : linhaDasColunas({ ...antigas, sistema_produtivo: campos.sistema_produtivo });
+  if (!doCorpo.length && !(antigas.quantidade_cabecas !== null && antigas.quantidade_cabecas !== undefined && antigas.quantidade_cabecas >= 0)) {
     throw recusaEntrada('ENTRADA_SEM_LINHAS', 'informe ao menos uma categoria com cabeças');
   }
   Object.assign(campos, conferirCompra(campos, linhas));
@@ -537,31 +512,20 @@ export const criar = async (contexto, entrada) => {
 const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, linhas = [], pagamento = null) => {
   const criado = await prisma.$transaction(async (tx) => {
     const empresaId = String(campos.empresa_id);
-    // Etapa 2: várias categorias numa entrada só no rebanho por lançamentos (cada linha vira um grupo no pasto).
-    if (linhas.length > 1 && !(await ativacaoDaEmpresa(tx, auth.clienteId, empresaId))) {
-      throw new AppError('ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER', 'esta fazenda ainda não usa o rebanho por lançamentos: cadastre uma categoria por entrada', {
-        details: { empresa_id: empresaId },
-      });
-    }
-    const quantidade = Number(campos.quantidade_cabecas);
     const motivo = String(campos.motivo_entrada);
 
     const setorId =
       campos.setor_id === undefined || campos.setor_id === null
         ? null
         : String(campos.setor_id);
+    // Etapa 3C: o app antigo mandava a área só como `area_atual_id` (que saiu do cabeçalho): vale como área de entrada.
     const areaEntradaId =
       campos.area_entrada_id === undefined || campos.area_entrada_id === null
-        ? null
+        ? (typeof campos.area_atual_do_corpo === 'string' ? campos.area_atual_do_corpo : null)
         : String(campos.area_entrada_id);
-    const areaAtualIdRaw =
-      campos.area_atual_id === undefined || campos.area_atual_id === null
-        ? areaEntradaId
-        : String(campos.area_atual_id);
 
     const setor = await resolverSetor(tx, auth.clienteId, setorId);
     const areaEntrada = await resolverArea(tx, auth.clienteId, areaEntradaId);
-    const areaAtual = await resolverArea(tx, auth.clienteId, areaAtualIdRaw);
     // B4/R2 (D-PROD-146): vínculo novo só com fornecedor ativo, da empresa, com papel fornecedor.
     if (campos.fornecedor_id) await exigirFornecedorAssociavel(tx, auth.clienteId, empresaId, String(campos.fornecedor_id));
 
@@ -582,35 +546,20 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       entidade: ENTIDADE_SEQUENCIA,
       escopoTipo: escopoDaNumeracao(),
     });
-    // Etapa 2: ninguém digita nome de lote — sem nome no corpo, vale o rótulo automático da entrada.
-    const nome = String(campos.nome || rotuloDaEntrada({ ...campos, numero_lote: String(numero) }));
-
-    const categoria = campos.categoria ?? null;
-    const categoriaManejoId = campos.categoria_manejo_id ?? null;
-    const categoriaManejoNome = campos.categoria_manejo_nome ?? null;
-    const pesoMedio = campos.peso_medio_kg ?? null;
+    // Etapa 3C: sem nome gravado — o rótulo da entrada é calculado na leitura (`rotulo`).
 
     const registro = await inserirLote(tx, {
       ...(idDoAparelho ? { id: idDoAparelho } : {}),
       cliente_id: auth.clienteId,
       empresa_id: empresaId,
       numero_lote: String(numero),
-      nome,
       identificador_nome: campos.identificador_nome ?? null,
       identificador_sigla: campos.identificador_sigla ?? null,
       identificador_cor: campos.identificador_cor ?? null,
-      quantidade_cabecas: quantidade,
-      categoria,
-      categoria_manejo_id: categoriaManejoId,
-      categoria_manejo_nome: categoriaManejoNome,
-      sexo: campos.sexo ?? null,
-      peso_medio_kg: pesoMedio,
       setor_id: setor.setor_id,
       setor_nome: setor.setor_nome,
       area_entrada_id: areaEntrada.id,
       area_entrada_nome: areaEntrada.nome,
-      area_atual_id: areaAtual.id,
-      area_atual_nome: areaAtual.nome,
       sistema_produtivo: campos.sistema_produtivo ?? null,
       data_entrada: campos.data_entrada ?? null,
       motivo_entrada: motivo,
@@ -636,7 +585,6 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       motivo_ajuste: campos.motivo_ajuste ?? null,
       motivo_outros: campos.motivo_outros ?? null,
       observacoes: campos.observacoes ?? null,
-      status: campos.status ?? 'Ativo',
       campos_personalizados: campos.campos_personalizados ?? {},
     });
 
@@ -655,43 +603,14 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       tx
     );
 
-    // R2E-P1 (D-PROD-107): empresa no ledger → o cadastro é a ENTRADA (evento + posição), na mesma transação.
-    await registrarEntradaSeAtivo(tx, contexto, comLinhas);
+    // R2E-P1 (D-PROD-107) e etapa 3C: o cadastro é a ENTRADA no ledger (evento + grupos), na mesma transação; toda
+    // fazenda está no ledger (sem a ativação, a entrada é recusada inteira).
+    await registrarEntrada(tx, contexto, comLinhas);
 
     return publico;
   }, pagamento ? TX_COM_CONTA_A_PAGAR : undefined);
 
   return criado;
-};
-
-/**
- * Campos de saldo e posição: o navegador envia valor ABSOLUTO calculado a partir
- * de uma leitura. Sem conferir essa leitura, um PATCH obsoleto desfaz um
- * cancelamento ou manejo que acabou de acontecer (R2A-R1, D-PROD-99a).
- */
-export const CAMPOS_COM_ESTADO_ESPERADO = Object.freeze(['quantidade_cabecas', 'status', 'area_atual_id', 'categoria']);
-
-const comparavel = (valor) => (valor === undefined || valor === null || valor === '' ? null : typeof valor === 'number' ? valor : String(valor));
-
-/**
- * Para cada campo de saldo/posição que o PATCH MUDA, exige `estado_esperado`
- * com o valor lido antes; diferente do atual → LOTE_ESTADO_CONFLITO (nada
- * gravado). Campo enviado igual ao atual não exige nada.
- */
-const exigirEstadoEsperado = (anterior, patch, esperado) => {
-  const mudados = CAMPOS_COM_ESTADO_ESPERADO.filter(
-    (campo) => Object.prototype.hasOwnProperty.call(patch, campo) && comparavel(patch[campo]) !== comparavel(anterior[campo])
-  );
-  if (!mudados.length) return;
-  const divergentes = mudados.filter(
-    (campo) =>
-      !esperado || typeof esperado !== 'object' || !Object.prototype.hasOwnProperty.call(esperado, campo) || comparavel(esperado[campo]) !== comparavel(anterior[campo])
-  );
-  if (divergentes.length) {
-    throw new AppError('LOTE_ESTADO_CONFLITO', 'o lote mudou desde a leitura; recarregue e refaça', {
-      details: { campos: divergentes, atual: Object.fromEntries(divergentes.map((c) => [c, anterior[c] ?? null])) },
-    });
-  }
 };
 
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} entrada */
@@ -716,19 +635,19 @@ export const atualizar = async (contexto, id, entrada) => {
     /** @type {Record<string, unknown>} */
     const patch = { ...campos };
 
-    // R2E-P1 (D-PROD-107): no ledger, o Lote é só o cadastro da entrada. Saldo,
-    // área, status e classificação mudam por evento, nunca por PATCH; e o
-    // lançamento da entrada só é editável enquanto não houver fato além dela.
-    const noLedger = await ativacaoDaEmpresa(tx, auth.clienteId, anterior.empresa_id);
-    if (noLedger) {
-      const operacionais = Object.keys(patch).filter((k) => CAMPOS_OPERACIONAIS_NO_LEDGER.has(k));
-      if (operacionais.length) {
-        throw new AppError('REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO', 'no ledger, saldo, área, status e classificação mudam só por evento do mapa', {
-          details: { id, campos: operacionais },
-        });
-      }
+    // R2E-P1 (D-PROD-107) e etapa 3C: a entrada é só o cadastro. Saldo, área, situação e classificação mudam por
+    // evento, nunca por PATCH (nem existem no cabeçalho); a data e a área da entrada, só pela correção da entrada.
+    const operacionais = [
+      ...CAMPOS_DE_SALDO.filter((k) => Object.prototype.hasOwnProperty.call(entrada ?? {}, k)),
+      // A data e a área da entrada reenviadas IGUAIS (o app reenvia o cadastro inteiro) não mudam nada.
+      ...CAMPOS_DO_EVENTO_DE_ENTRADA.filter((k) => Object.prototype.hasOwnProperty.call(patch, k) && !mesmoValor(anterior[k], patch[k])),
+    ];
+    for (const k of CAMPOS_DO_EVENTO_DE_ENTRADA) if (!operacionais.includes(k)) delete patch[k];
+    if (operacionais.length) {
+      throw new AppError('REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO', 'no ledger, saldo, área, status e classificação mudam só por evento do mapa', {
+        details: { id, campos: operacionais },
+      });
     }
-    exigirEstadoEsperado(anterior, patch, entrada?.estado_esperado);
 
     // Editar o lançamento da entrada só antes de qualquer movimentação, manejo
     // ou registro (D-PROD-87). Escritas dos manejos do mapa não tocam nestes
@@ -777,16 +696,6 @@ export const atualizar = async (contexto, id, entrada) => {
       const setor = await resolverSetor(tx, auth.clienteId, setorId);
       patch.setor_id = setor.setor_id;
       patch.setor_nome = setor.setor_nome;
-    }
-
-    if (Object.prototype.hasOwnProperty.call(patch, 'area_atual_id')) {
-      const areaId =
-        patch.area_atual_id === undefined || patch.area_atual_id === null
-          ? null
-          : String(patch.area_atual_id);
-      const area = await resolverArea(tx, auth.clienteId, areaId);
-      patch.area_atual_id = area.id;
-      patch.area_atual_nome = area.nome;
     }
 
     const registro = Object.keys(patch).length

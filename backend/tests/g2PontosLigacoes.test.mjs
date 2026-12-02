@@ -25,7 +25,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { gerarSenhaHash } from '../src/modules/auth/authService.js';
 
@@ -54,7 +54,7 @@ const conta = async (opcoes = {}, permissao = null) => {
   }
   const { corpo } = await autenticarNoApp(app, c.credenciais);
   assert.ok(corpo.token, 'login');
-  const empresa = await prisma().empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   return { ...c, token: corpo.token, empresa };
 };
 

@@ -75,18 +75,8 @@ export const ORIGENS = Object.freeze({
       },
     ],
   },
-  Lote: {
-    tabela: 'CADANIMAIS',
-    delegate: 'entradaAnimais',
-    porEmpresa: true,
-    // Ordem deliberada (documentos JSON antes da tarefa): o teste de falha no
-    // meio prova que o que já foi escrito é desfeito.
-    dependentes: [
-      { tabela: 'MovimentacaoMapa', documento: true, chave: 'lote_id', valores: (o) => ({ lote: o.nome }) },
-      { tabela: 'SuplementacaoLote', documento: true, chave: 'lote_id', valores: (o) => ({ lote_nome: o.nome }) },
-      { tabela: 'LancamentoTarefa', chave: 'lote_id', valores: (o) => ({ lote_nome: o.nome }) },
-    ],
-  },
+  // Etapa 3C: a entrada de animais (CADANIMAIS) não é mais origem — o nome saiu (o rótulo é calculado). Os nomes já
+  // gravados nos documentos (`lote`, `lote_nome`) ficam como histórico.
   Produto: {
     tabela: 'Produto',
     delegate: 'produto',
@@ -116,7 +106,6 @@ const nomeDaArea = (campo) => (o) => ({ [campo]: o.nome });
  * @type {readonly Dependente[]}
  */
 export const DEPENDENTES_NOME_AREA = Object.freeze([
-  { tabela: 'CADANIMAIS', chave: 'area_atual_id', valores: nomeDaArea('area_atual_nome') },
   { tabela: 'CADANIMAIS', chave: 'area_entrada_id', valores: nomeDaArea('area_entrada_nome') },
   { tabela: 'LancamentoTarefa', chave: 'area_id', valores: nomeDaArea('area_nome') },
   { tabela: 'PontoSuplementacao', chave: 'area_vinculada_id', valores: nomeDaArea('area_vinculada_nome') },

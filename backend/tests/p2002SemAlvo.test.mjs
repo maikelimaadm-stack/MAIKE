@@ -46,7 +46,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarAdminComSessao } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarAdminComSessao, criarEmpresaNoLedger } from './helpers.mjs';
 import { comPapelNaoDono, papelDaTransacao } from './papelNaoDono.mjs';
 import { acoesAbastecimento, corpoAbastecimento, fotoAbastecimento, montarAbastecimento, prisma } from './patrimonioP1AbastecimentoCenario.mjs';
 import { traduzirUnique } from '../src/modules/adminMaike/adminClientesGestaoService.js';
@@ -430,7 +430,7 @@ describe('D-PROD-253 — culturas: o código em corrida, como em produção', ()
   const cenarioCulturas = async () => {
     const adm = await criarTenant({ papelTenant: 'administrador' });
     const c = adm.cliente.id;
-    const e1 = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}` } });
+    const e1 = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}` } });
     const { corpo } = await autenticarNoApp(app, adm.credenciais);
     assert.ok(corpo.token, 'login');
     const criar = (/** @type {Record<string, unknown>} */ payload) =>

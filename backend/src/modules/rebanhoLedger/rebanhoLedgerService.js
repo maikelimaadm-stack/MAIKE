@@ -7,7 +7,7 @@
  * `PosicaoRebanho` é a projeção. `Lote` é só o cadastro de ENTRADA: nenhum
  * manejo cria ou altera Lote numa empresa ativada.
  *
- * Este arquivo: ativação (dois modos), entrada pelo cadastro, transferência,
+ * Este arquivo: ativação da fazenda nova, entrada pelo cadastro, transferência,
  * cancelamento de qualquer fato do ledger, guarda do cancelamento legado e
  * leituras. Os demais manejos estão em `rebanhoLedgerManejos.js`. As
  * primitivas (motor temporal, série de peso, travas) em `rebanhoLedgerNucleo.js`.
@@ -17,54 +17,37 @@
  * (`rebanhoLedgerPastoCategoria.js`); o modelo por origem e a troca de modelo
  * (simulação, ativação do modelo novo e volta) saíram do código.
  *
- * Ativação (a empresa já nasce no modelo pasto × categoria, `modelo` gravado):
- *  - `saldo_abertura`: o saldo atual de cada lote legado vira ABERTURA no dia
- *    do corte, no GRUPO (área atual × classificação × identificador do lote);
- *    fatos antes do corte são recusados (passado não reconstruído). A origem da
- *    partida é a entrada rastreada: lote derivado legado (origem MOVIMENTAÇÃO)
- *    segue a movimentação certificada que o criou até a entrada original; sem
- *    prova (ou nascimento legado), a origem é o próprio lote;
- *  - `entradas`: empresa sem histórico legado ativo e com cada lote no estado
- *    da própria entrada — cada cadastro vira a ENTRADA dele (a mesma do
- *    cadastro de uma entrada nova) na sua data de entrada, e a linha do tempo
- *    inteira fica disponível para lançamentos retroativos.
+ * Ativação (etapa 3C): só a da fazenda NOVA, vazia, na criação dela (`ativarEmpresaNova`). A fazenda sem ledger, a
+ * ativação de fazenda antiga (saldo de abertura e reconstrução pelas entradas) e o cutover saíram do código.
  */
 
 import { Prisma } from '@prisma/client';
 
-import { comEntradaDasLinhas } from '../lotes/entradaDasLinhas.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { AppError } from '../../shared/errors/AppError.js';
-import { agoraDoServidor, exigirDiaNaoFuturo, hojeDaEmpresa } from './rebanhoLedgerTempo.js';
+import { agoraDoServidor, hojeDaEmpresa } from './rebanhoLedgerTempo.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import {
   COMANDO_LEDGER,
-  TIPOS_EVENTO,
   MODELO_PASTO_CATEGORIA,
   ativacaoDaEmpresa,
   ativacaoParaLeitura,
   ativacaoTravadaDaEmpresa,
-  combinarPesos,
   comoData,
-  criarEvento,
   dataOperacionalValida,
   diaDe,
   diaDoBanco,
   invalido,
-  normal,
   pesoNum,
   primeirosSaldosNegativos,
   recusa,
-  registrarPeso,
   texto,
   travarAreas,
   violacoesDePrecondicao,
 } from './rebanhoLedgerNucleo.js';
-import { posicaoDoGrupo } from './rebanhoLedgerGrupo.js';
-import { inserirPartidasComOrigem, posicoesDaOrigem, primeirosSaldosNegativosPorOrigem, validarEReprojetarPorOrigem } from './rebanhoLedgerOrigem.js';
+import { posicoesDaOrigem, primeirosSaldosNegativosPorOrigem } from './rebanhoLedgerOrigem.js';
 import {
   cancelarEntradaParaExclusaoPastoCategoria,
   cancelarMovimentoPastoCategoria,
@@ -77,225 +60,45 @@ export { COMANDO_LEDGER, ativacaoDaEmpresa, dataOperacionalValida, diaDe } from 
 export { definirFalhaInjetadaLedger } from './rebanhoLedgerNucleo.js';
 
 export const TIPO_OPERACAO_TRANSFERENCIA = 'rebanho_ledger_transferencia';
-export const TIPO_OPERACAO_ATIVACAO = 'rebanho_ledger_ativacao';
-export const MODOS_ATIVACAO = Object.freeze(['saldo_abertura', 'entradas']);
 export const MAX_ITENS_TRANSFERENCIA = 50;
-/** Origens de Lote que não são entrada no rebanho (mesma lista de `loteOrigem.js`, sem acento/caixa). */
-const ORIGENS_DERIVADAS = Object.freeze(['MOVIMENTACAO', 'REVERSAO MOVIMENTACAO', 'MUDANCA DE CATEGORIA', 'EDICAO MOVIMENTACAO']);
-const ehDerivado = (lote) => ORIGENS_DERIVADAS.includes(normal(lote.origem));
-const ehNascimentoLegado = (lote) => normal(lote.origem) === 'NASCIMENTO';
 
 // ─── Ativação da empresa ───────────────────────────────────────────────────
 
 /**
- * Linhagem de um lote legado: entrada (o próprio cadastro), derivado
- * rastreado (movimentação certificada que o criou → lote de origem,
- * recursivamente até uma entrada) ou sem prova. Nunca por nome. A origem da
- * partida é `lote_entrada_id` e, sem ele, o próprio lote (`raiz` do sem prova).
- */
-const linhagemLegada = async (tx, clienteId, empresaId, lote, porId, profundidade = 0) => {
-  if (!ehDerivado(lote)) {
-    if (ehNascimentoLegado(lote)) return { origem: `nascimento-legado:${lote.id}`, lote_entrada_id: null, classe: 'nascimento_legado', raiz: lote };
-    return { origem: lote.id, lote_entrada_id: lote.id, classe: 'entrada', raiz: lote };
-  }
-  if (profundidade > 20) return { origem: `legado:${lote.id}`, lote_entrada_id: null, classe: 'derivado_sem_prova', raiz: lote };
-  // Movimentação certificada (efeito_servidor reservado) que CRIOU este lote.
-  const [mov] = /** @type {Array<{lote_id: string|null, tipo: string|null, efeitos: any}>} */ (
-    await tx.$queryRaw`
-      SELECT m.dados->>'lote_id' AS lote_id, m.dados->>'tipo' AS tipo, m.dados->'efeito_servidor'->'efeitos' AS efeitos
-        FROM "MovimentacaoMapa" m
-       WHERE m.cliente_id = ${clienteId} AND m.empresa_id = ${empresaId}
-         AND COALESCE(m.dados->>'situacao', '') <> 'cancelado'
-         AND jsonb_typeof(m.dados->'efeito_servidor'->'efeitos') = 'array'
-         AND EXISTS (SELECT 1 FROM jsonb_array_elements(m.dados->'efeito_servidor'->'efeitos') e
-                      WHERE e->>'lote_id' = ${lote.id} AND (e->>'criado')::boolean IS TRUE)
-       ORDER BY m."createdAt" LIMIT 1`
-  );
-  const origemId = mov && Array.isArray(mov.efeitos) ? mov.efeitos.find((x) => x && x.criado !== true && x.lote_id !== lote.id)?.lote_id ?? mov.lote_id : null;
-  const origem = origemId && origemId !== lote.id ? porId.get(origemId) ?? (await tx.entradaAnimais.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId, id: origemId } })) : null;
-  if (!origem) return { origem: `legado:${lote.id}`, lote_entrada_id: null, classe: 'derivado_sem_prova', raiz: lote };
-  const r = await linhagemLegada(tx, clienteId, empresaId, origem, porId, profundidade + 1);
-  return { ...r, classe: r.classe === 'entrada' ? 'derivado_rastreado' : r.classe };
-};
-
-/**
- * Ativa o ledger numa empresa (ver modos no topo do arquivo), já no modelo
- * pasto × categoria. Nada é apagado nem alterado em `Lote`; o histórico legado
- * continua consultável.
- *
- * Núcleo da ativação, na transação do chamador (API, cutover e criação de
- * empresa — PR174-R5). Mesmas travas e validações; quem chama decide a
- * autorização e a idempotência.
+ * Etapa 3C: a ÚNICA ativação é a da fazenda NOVA, na mesma transação que a cria (`empresaService`). Toda fazenda
+ * nasce no ledger, no modelo pasto × categoria: não existe mais fazenda "sem ledger" (cadastro com saldo no
+ * cabeçalho), nem ativação de fazenda antiga (saldo de abertura, reconstrução pelas entradas) nem cutover.
+ * A fazenda tem de estar vazia (sem entrada de animais nem grupo): nenhum fato é criado; a data de corte é só
+ * informativa (o hoje da fazenda; sem fuso ainda, o dia do servidor).
  * @param {any} tx
  * @param {{auth: any, requestId: string}} contexto
- * @param {{empresaId: string, modo: string, dataCorte: string|null, operationKey?: string}} p
- *   `operationKey` ancora os eventos de abertura/entrada (padrão: `ativacao:<empresa>`,
- *   única porque a empresa só é ativada uma vez).
+ * @param {string} empresaId
  */
-export const ativarEmpresaNaTransacao = async (tx, contexto, { empresaId, modo, dataCorte, operationKey = `ativacao:${empresaId}` }) => {
+export const ativarEmpresaNova = async (tx, contexto, empresaId) => {
   const auth = exigirAuthContext(contexto?.auth);
   // PR174-R2: trava a Empresa (o POST genérico usa FOR SHARE nela antes de ler a ativação).
-  const [empresa] = /** @type {Array<{id: string}>} */ (await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${auth.clienteId} AND id = ${empresaId} FOR UPDATE`);
+  const [empresa] = /** @type {Array<{id: string, fuso_horario: string|null}>} */ (await tx.$queryRaw`SELECT id, fuso_horario FROM "Empresa" WHERE cliente_id = ${auth.clienteId} AND id = ${empresaId} FOR UPDATE`);
   if (!empresa) throw new AppError('EMPRESA_NOT_FOUND', 'empresa não encontrada');
   if (await ativacaoDaEmpresa(tx, auth.clienteId, empresaId)) throw recusa('REBANHO_LEDGER_JA_ATIVO', 'o ledger já está ativo nesta empresa');
-  // D-PROD-122: o "hoje" da fazenda decide o corte e as entradas. Sem fuso, falha
-  // fechado — exceto a empresa SEM nenhuma entrada no modo entradas (empresa nova):
-  // ali nenhum fato é criado e a data de corte é só informativa (o modo entradas
-  // não aplica corte). Todo fato posterior passa pela guarda e exige o fuso.
-  const fusoConfigurado = (await tx.empresa.findUnique({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: empresaId } }, select: { fuso_horario: true } }))?.fuso_horario ?? null;
-  const exigirReferencia = () => hojeDaEmpresa(tx, auth.clienteId, empresaId);
-  // Trava todas as áreas e lotes da empresa: nenhum manejo legado corre durante a ativação.
-  const areas = await tx.areaPastagem.findMany({ where: { cliente_id: auth.clienteId, empresa_id: empresaId }, select: { id: true } });
-  const mapaAreas = await travarAreas(tx, auth.clienteId, empresaId, areas.map((a) => a.id));
-  await tx.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE cliente_id = ${auth.clienteId} AND empresa_id = ${empresaId} ORDER BY id FOR UPDATE`;
-  // Etapa 3B-2: o que entrou vem das linhas (`quantidade_entrada` etc. calculados delas).
-  const todos = (await tx.entradaAnimais.findMany({
-    where: { cliente_id: auth.clienteId, empresa_id: empresaId, excluido_em: null }, orderBy: { id: 'asc' },
-    include: { linhas: { orderBy: { ordem: 'asc' } } },
-  })).map(comEntradaDasLinhas);
-  const porId = new Map(todos.map((l) => [l.id, l]));
-
-  const [hist] = /** @type {Array<{ativos: number, depois: number}>} */ (
-    await tx.$queryRaw`
-      SELECT COUNT(*) FILTER (WHERE COALESCE(m.dados->>'situacao', '') <> 'cancelado')::int AS ativos,
-             COUNT(*) FILTER (WHERE COALESCE(m.dados->>'situacao', '') <> 'cancelado'
-                                AND COALESCE(NULLIF(left(m.dados->>'data_movimentacao', 10), ''), to_char(m."createdAt", 'YYYY-MM-DD')) > ${dataCorte ?? '9999-12-31'})::int AS depois
-        FROM "MovimentacaoMapa" m WHERE m.cliente_id = ${auth.clienteId} AND m.empresa_id = ${empresaId}`
-  );
-  const ativos = todos.filter((l) => l.status === 'Ativo' && l.quantidade_cabecas > 0);
-  const semArea = ativos.filter((l) => !l.area_atual_id || !mapaAreas.has(l.area_atual_id));
-  if (semArea.length) throw recusa('REBANHO_ATIVACAO_LOTE_SEM_AREA', 'há lote ativo com cabeças e sem área válida nesta empresa; corrija antes de ativar', { lote_ids: semArea.map((l) => l.id) });
-
-  let dataCorteEfetiva = dataCorte;
-  const resumo = { entradas: 0, derivados_rastreados: 0, derivados_sem_prova: 0, nascimentos_legados: 0 };
-  /** Etapa 3B-1 (D-PROD-410): a ativação nasce no modelo pasto × categoria, antes dos fatos (que a leem). */
-  const gravarAtivacao = (dia) => tx.rebanhoLedgerAtivacao.create({
+  const [ocupada] = /** @type {Array<{entradas: number, grupos: number}>} */ (await tx.$queryRaw`
+    SELECT (SELECT count(*) FROM "CADANIMAIS" l WHERE l.cliente_id = ${auth.clienteId} AND l.empresa_id = ${empresaId})::int AS entradas,
+           (SELECT count(*) FROM "PosicaoRebanho" p WHERE p.cliente_id = ${auth.clienteId} AND p.empresa_id = ${empresaId})::int AS grupos`);
+  if (ocupada?.entradas || ocupada?.grupos) {
+    throw recusa('REBANHO_ATIVACAO_EMPRESA_NAO_VAZIA', 'só a fazenda nova, sem entrada de animais nem grupo, é ativada', { entradas: ocupada.entradas, grupos: ocupada.grupos });
+  }
+  const dia = empresa.fuso_horario ? (await hojeDaEmpresa(tx, auth.clienteId, empresaId)).hoje : agoraDoServidor().toISOString().slice(0, 10);
+  await tx.rebanhoLedgerAtivacao.create({
     data: {
-      cliente_id: auth.clienteId, empresa_id: empresaId, data_corte: comoData(dia), modo, ativado_por_usuario_id: auth.usuarioId,
+      cliente_id: auth.clienteId, empresa_id: empresaId, data_corte: comoData(dia), modo: MODO_ATIVACAO_FAZENDA_NOVA, ativado_por_usuario_id: auth.usuarioId,
       modelo: MODELO_PASTO_CATEGORIA, modelo_ativado_em: new Date(), modelo_ativado_por_usuario_id: auth.usuarioId ?? null,
     },
   });
-  const eventos = [];
-  const posicaoIds = new Set();
-  let total = 0;
-
-  if (modo === 'saldo_abertura') {
-    exigirDiaNaoFuturo(await exigirReferencia(), dataCorte);
-    if (hist?.depois) throw recusa('REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO', 'há movimentação legada ativa depois da data de corte; escolha um corte igual ou posterior', { quantidade: hist.depois });
-    await gravarAtivacao(dataCorte);
-    /** @type {Array<{posicao_id: string, origem_id: string, delta: number}>} */
-    const partidas = [];
-    /** Pares (cabeças, peso) por grupo: o peso do grupo é a média ponderada (desconhecido contamina). */
-    const pesosPorGrupo = new Map();
-    for (const l of ativos) {
-      const lin = await linhagemLegada(tx, auth.clienteId, empresaId, l, porId);
-      if (lin.classe === 'derivado_rastreado') resumo.derivados_rastreados += 1;
-      else if (lin.classe === 'derivado_sem_prova') resumo.derivados_sem_prova += 1;
-      else if (lin.classe === 'nascimento_legado') resumo.nascimentos_legados += 1;
-      else resumo.entradas += 1;
-      const { posicao } = await posicaoDoGrupo(tx, auth.clienteId, empresaId, l.area_atual_id, {
-        categoria: l.categoria ?? null, sexo: l.sexo ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, categoria_manejo_nome: l.categoria_manejo_nome ?? null,
-        identificador_nome: l.identificador_nome ?? null, identificador_sigla: l.identificador_sigla ?? null, identificador_cor: l.identificador_cor ?? null,
-      }, { areaNome: mapaAreas.get(l.area_atual_id)?.nome ?? null, dia: dataCorte });
-      // A origem é sempre um cadastro em `Lote`: a entrada rastreada ou, sem prova, o próprio lote.
-      partidas.push({ posicao_id: posicao.id, origem_id: lin.lote_entrada_id ?? l.id, delta: l.quantidade_cabecas });
-      if (!pesosPorGrupo.has(posicao.id)) pesosPorGrupo.set(posicao.id, []);
-      pesosPorGrupo.get(posicao.id).push([l.quantidade_cabecas, pesoNum(l.peso_medio_kg)]);
-      posicaoIds.add(posicao.id);
-      total += l.quantidade_cabecas;
-    }
-    if (partidas.length) {
-      const evento = await criarEvento(tx, {
-        clienteId: auth.clienteId, empresaId, tipo: TIPOS_EVENTO.ABERTURA, dia: dataCorte, usuarioId: auth.usuarioId, operationKey: `${operationKey}:${dataCorte}`,
-        dados: { origem: 'saldo_atual_do_modelo_legado', modo, ativacao: operationKey, modelo: MODELO_PASTO_CATEGORIA },
-      });
-      await inserirPartidasComOrigem(tx, { clienteId: auth.clienteId, empresaId, eventoId: evento.id, dia: dataCorte, partidas });
-      for (const [posicaoId, pares] of [...pesosPorGrupo.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-        if (pares.every(([, w]) => w === null)) continue;
-        await registrarPeso(tx, { clienteId: auth.clienteId, empresaId, eventoId: evento.id, posicaoId, dia: dataCorte, peso: combinarPesos(pares) });
-      }
-      // `dados.origens` (a mesma forma dos manejos do modelo novo): Σ por (grupo, origem).
-      const origens = new Map();
-      for (const x of partidas) {
-        const k = `${x.posicao_id}\u0000${x.origem_id}`;
-        origens.set(k, { posicao_id: x.posicao_id, origem_id: x.origem_id, delta: (origens.get(k)?.delta ?? 0) + x.delta });
-      }
-      await tx.eventoRebanho.update({ where: { cliente_id_id: { cliente_id: auth.clienteId, id: evento.id } }, data: { dados: { ...evento.dados, origens: [...origens.values()] } } });
-      await validarEReprojetarPorOrigem(tx, auth.clienteId, [...posicaoIds], 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'a abertura deixaria saldo negativo', (n) => n);
-      eventos.push(evento.id);
-    }
-  } else {
-    // Reconstrução pelas ENTRADAS: só quando o passado é exatamente as entradas.
-    if (hist?.ativos) throw recusa('REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO', 'há movimentação legada ativa; cancele-a (ou use o reset de dados de teste) antes de reconstruir pelas entradas', { movimentacoes_ativas: hist.ativos });
-    const problemas = [];
-    for (const l of todos) {
-      const vivo = l.status === 'Ativo' && l.quantidade_cabecas > 0;
-      if (ehDerivado(l)) {
-        if (vivo) problemas.push({ lote_id: l.id, motivo: 'lote_derivado_ativo' });
-        continue;
-      }
-      if (!vivo) continue;
-      if (l.quantidade_cabecas !== l.quantidade_entrada || (l.area_atual_id ?? null) !== (l.area_entrada_id ?? l.area_atual_id ?? null) || !l.data_entrada) {
-        problemas.push({ lote_id: l.id, motivo: !l.data_entrada ? 'sem_data_de_entrada' : 'estado_diferente_da_entrada' });
-      }
-    }
-    if (problemas.length) throw recusa('REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO', 'há lote cujo estado não é a própria entrada; use saldo de abertura ou o reset de dados de teste', { lotes: problemas });
-    // D-PROD-122: nenhuma entrada do conjunto pode ser futura (checado antes de qualquer escrita).
-    const referencia = ativos.length || fusoConfigurado ? await exigirReferencia() : null;
-    if (referencia) {
-      const futuras = ativos.map((l) => ({ lote_id: l.id, data: diaDoBanco(l.data_entrada) })).filter((x) => x.data > referencia.hoje).sort((a, b) => a.data.localeCompare(b.data) || a.lote_id.localeCompare(b.lote_id));
-      if (futuras.length) exigirDiaNaoFuturo(referencia, futuras[0].data, { lotes: futuras.slice(0, 20) });
-    }
-    for (const l of ativos) {
-      const dia = diaDoBanco(l.data_entrada);
-      if (!dataCorteEfetiva || dia < dataCorteEfetiva) dataCorteEfetiva = dia;
-    }
-    // Sem nenhuma entrada: corte informativo = hoje da fazenda; sem fuso (empresa
-    // nova ainda não configurada), o dia do servidor — não decide nenhuma regra.
-    dataCorteEfetiva = dataCorteEfetiva ?? referencia?.hoje ?? agoraDoServidor().toISOString().slice(0, 10);
-    const ativacao = await gravarAtivacao(dataCorteEfetiva);
-    // Cada lote vira a ENTRADA dele, pela mesma função do cadastro de uma entrada nova (grupo, origem, peso).
-    const emOrdem = [...ativos].sort((a, b) => diaDoBanco(a.data_entrada).localeCompare(diaDoBanco(b.data_entrada)) || a.id.localeCompare(b.id));
-    for (const l of emOrdem) {
-      const r = await registrarEntradaPastoCategoria(tx, contexto, l, ativacao);
-      resumo.entradas += 1;
-      if (!r) continue;
-      eventos.push(r.evento_id);
-      for (const id of r.posicao_ids) posicaoIds.add(id);
-      total += l.quantidade_entrada;
-    }
-  }
-
-  await registrarEvento(contexto, { acao: 'create', entidade: 'RebanhoLedgerAtivacao', entidadeId: empresaId, dadosNovos: { empresa_id: empresaId, modo, modelo: MODELO_PASTO_CATEGORIA, data_corte: dataCorteEfetiva, posicoes: posicaoIds.size, total, eventos, ...resumo } }, tx);
-  return { httpStatus: 201, body: { empresa_id: empresaId, modo, modelo: MODELO_PASTO_CATEGORIA, data_corte: dataCorteEfetiva, posicoes: posicaoIds.size, total_cabecas: total, eventos, ...resumo } };
+  await registrarEvento(contexto, { acao: 'create', entidade: 'RebanhoLedgerAtivacao', entidadeId: empresaId, dadosNovos: { empresa_id: empresaId, modo: MODO_ATIVACAO_FAZENDA_NOVA, modelo: MODELO_PASTO_CATEGORIA, data_corte: dia, posicoes: 0, total: 0, eventos: [] } }, tx);
+  return { empresa_id: empresaId, modo: MODO_ATIVACAO_FAZENDA_NOVA, modelo: MODELO_PASTO_CATEGORIA, data_corte: dia };
 };
 
-export const ativarLedger = async (contexto, entrada) => {
-  const auth = exigirAuthContext(contexto?.auth);
-  const operationKey = texto(entrada?.operation_id);
-  const empresaId = texto(entrada?.empresa_id);
-  const modo = texto(entrada?.modo) ?? 'saldo_abertura';
-  const dataCorte = texto(entrada?.data_corte);
-  if (!operationKey || !empresaId) throw invalido('operation_id e empresa_id são obrigatórios');
-  if (!MODOS_ATIVACAO.includes(modo)) throw invalido('modo deve ser saldo_abertura ou entradas', { field: 'modo' });
-  if (modo === 'saldo_abertura' && (!dataCorte || !/^\d{4}-\d{2}-\d{2}$/.test(dataCorte) || !dataOperacionalValida(dataCorte))) {
-    throw invalido('data_corte deve ser AAAA-MM-DD de calendário real', { field: 'data_corte' });
-  }
-  if (modo === 'entradas' && dataCorte) throw invalido('no modo entradas não há data de corte: a linha do tempo começa em cada entrada', { field: 'data_corte' });
-  const fingerprint = fingerprintDePayload({ empresaId, modo, dataCorte });
-  const prisma = getPrismaClient();
-  const r = await prisma.$transaction(async (tx) => {
-    await exigirAdminTenant(contexto, tx);
-    return executarComIdempotencia(tx, {
-      clienteId: auth.clienteId,
-      operationKey,
-      tipoOperacao: TIPO_OPERACAO_ATIVACAO,
-      fingerprint,
-      executar: () => ativarEmpresaNaTransacao(tx, contexto, { empresaId, modo, dataCorte, operationKey }),
-    });
-  });
-  return { status: r.httpStatus, body: { ...r.body, replay: r.replay } };
-};
+/** O `modo` gravado na ativação da fazenda nova (o mesmo valor de sempre: as entradas vêm depois, uma a uma). */
+export const MODO_ATIVACAO_FAZENDA_NOVA = 'entradas';
 
 /**
  * Ordem de travas do ledger é ÁREA → LOTE/POSIÇÃO. A exclusão do cadastro trava
@@ -312,13 +115,15 @@ export const travarAreasDoLoteNoLedger = async (tx, clienteId, loteId) => {
 
 // ─── Entrada (cadastro de lote numa empresa ativada) ───────────────────────
 
-/** Cadastro de lote = ENTRADA no ledger, na mesma transação do INSERT do Lote. */
-export const registrarEntradaSeAtivo = async (tx, contexto, lote) => {
+/**
+ * Cadastro da entrada = ENTRADA no ledger, na mesma transação do INSERT da entrada. Etapa 3C: toda fazenda está no
+ * ledger — sem a ativação, a entrada é recusada inteira (nada é gravado).
+ */
+export const registrarEntrada = async (tx, contexto, lote) => {
   const auth = exigirAuthContext(contexto?.auth);
-  // PR174-R6: serializa com a ativação/cutover (que trava a Empresa FOR UPDATE).
-  // Sem isto, um lote criado durante o cutover leria "não ativada" e ficaria sem posição.
+  // PR174-R6: serializa com a ativação (que trava a Empresa FOR UPDATE).
   const ativacao = await ativacaoTravadaDaEmpresa(tx, auth.clienteId, lote.empresa_id);
-  if (!ativacao) return null;
+  if (!ativacao) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa', { empresa_id: lote.empresa_id });
   // Etapa 2: a entrada pode ter várias categorias — cada linha vira o seu grupo no pasto, todas no MESMO evento de
   // entrada e com a mesma origem (a entrada).
   return registrarEntradaPastoCategoria(tx, contexto, lote, ativacao);

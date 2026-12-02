@@ -1,8 +1,9 @@
 /**
- * Contrato do dono: `Lote` é só o cadastro de ENTRADA. Empresa ainda não
- * migrada para o ledger (o mapa entrega Lotes, não POSIÇÕES): todo manejo do
- * mapa é recusado no navegador com a mensagem de REBANHO_CUTOVER_PENDENTE e
- * NENHUMA requisição sai. No ledger os formulários abrem como antes.
+ * Contrato do dono: `Lote` é só o cadastro de ENTRADA. Etapa 3C (D-PROD-413): toda
+ * fazenda está no ledger e não existe mais cutover. Item do mapa que NÃO é posição
+ * (nada a manejar pelo ledger): todo manejo é recusado no navegador com a mensagem de
+ * REBANHO_LEDGER_INATIVO e NENHUMA requisição sai. Nas posições os formulários abrem
+ * como antes.
  * Componente renderizado com dados sintéticos; serviços mockados.
  */
 import React from "react";
@@ -54,12 +55,11 @@ vi.mock("@/components/lotes/FormularioMudancaCategoria", formulario("mudanca"));
 vi.mock("@/components/lotes/FormularioPesagem", formulario("pesagem"));
 vi.mock("@/components/lotes/HistoricoMovimentacoes", formulario("historico"));
 vi.mock("@/components/suplementacao/HistoricoSuplementacaoLote", formulario("historico-supl"));
-vi.mock("@/components/lotes/RenomearLoteForm", formulario("renomear"));
 
 const { default: DetalhesLote } = await import("@/components/mapa/DetalhesLote");
 const { MENSAGENS_MANEJO_REBANHO } = await import("@/services/manejoRebanhoService");
 
-const MSG = "Esta fazenda ainda não foi migrada para o controle por posições. O administrador precisa concluir a migração; nada foi gravado.";
+const MSG = "O controle por posições não está ativo nesta fazenda. Recarregue o mapa. Nada foi gravado.";
 const BOI = "BOI";
 const loteLegado = (id) => ({ id, nome: `L-${id}`, categoria: BOI, quantidade_cabecas: 10, area_atual_id: "a1", status: "Ativo" });
 const posicao = (id) => ({ ...loteLegado(id), __posicao: true });
@@ -96,14 +96,15 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe("REBANHO_CUTOVER_PENDENTE: mensagem própria e recusa definitiva", () => {
+describe("REBANHO_LEDGER_INATIVO: mensagem própria e recusa definitiva (o código do cutover saiu)", () => {
   it("mensagem exata do dono", () => {
-    expect(MENSAGENS_MANEJO_REBANHO.REBANHO_CUTOVER_PENDENTE).toBe(MSG);
+    expect(MENSAGENS_MANEJO_REBANHO.REBANHO_LEDGER_INATIVO).toBe(MSG);
+    expect(MENSAGENS_MANEJO_REBANHO.REBANHO_CUTOVER_PENDENTE).toBeUndefined();
   });
   it("409 do servidor vira a mensagem e limpa a pendência (nada foi gravado)", async () => {
     const { enviarManejoRebanho, mensagemDaTransferenciaLedger, lerPendencia } = await import("@/services/manejoRebanhoService");
     const storage = { dados: {}, getItem(k) { return this.dados[k] ?? null; }, setItem(k, v) { this.dados[k] = v; }, removeItem(k) { delete this.dados[k]; } };
-    const erro = Object.assign(new Error("x"), { code: "API_OPERATION_FAILED", cause: { code: "REBANHO_CUTOVER_PENDENTE" } });
+    const erro = Object.assign(new Error("x"), { code: "API_OPERATION_FAILED", cause: { code: "REBANHO_LEDGER_INATIVO" } });
     const corpo = { tipo: "Pesagem", empresa_id: "emp-1", area_id: "a1", linhas: [] };
     await expect(enviarManejoRebanho(corpo, { escopo: "s", storage, enviar: async () => { throw erro; } })).rejects.toBe(erro);
     expect(lerPendencia("s", corpo, storage)).toBe(null);
@@ -111,8 +112,8 @@ describe("REBANHO_CUTOVER_PENDENTE: mensagem própria e recusa definitiva", () =
   });
 });
 
-describe("DetalhesLote sem ledger (empresa não migrada)", () => {
-  it.each(MANEJOS)("%s: toast com a mensagem do cutover, nenhum formulário e nenhuma requisição", async (manejo) => {
+describe("DetalhesLote sem posição do ledger (nada a manejar)", () => {
+  it.each(MANEJOS)("%s: toast com a mensagem do ledger inativo, nenhum formulário e nenhuma requisição", async (manejo) => {
     await renderizar([loteLegado("l1"), loteLegado("l2")]);
     await acao(manejo);
     expect(toast.error).toHaveBeenCalledWith(MSG);
@@ -174,8 +175,9 @@ describe("DetalhesLote não grava efeito de manejo em Lote (fonte)", () => {
     expect(codigo).not.toMatch(/atualizarLote|criarLote|criarMovimentacao|registrarManejoLote|listarLotesDaEmpresa|validarOrdemTemporal|saldoEStatusDaOrigem|comEstadoEsperado|usarComandoDoServidor/);
     expect(codigo).not.toMatch(/Abrir pesagem depois da movimentação|registrarPesagemAposMovimentacao/);
   });
-  it("todo manejo passa pela recusa do cutover quando não há ledger", () => {
-    expect(codigo).toMatch(/toast\.error\(MENSAGENS_MANEJO_REBANHO\.REBANHO_CUTOVER_PENDENTE\)/);
+  it("todo manejo passa pela recusa quando não há posição do ledger (sem cutover)", () => {
+    expect(codigo).toMatch(/toast\.error\(MENSAGENS_MANEJO_REBANHO\.REBANHO_LEDGER_INATIVO\)/);
+    expect(codigo).not.toMatch(/CUTOVER|RenomearLoteForm/);
     for (const fn of ["const executarBaixa = async", "const executarManejoRebanho = async", "const handlePesagem = async"]) {
       const i = codigo.indexOf(fn);
       expect(i).toBeGreaterThan(-1);

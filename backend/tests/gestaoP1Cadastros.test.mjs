@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -49,8 +49,8 @@ const cenario = async () => {
   const senha = adm.credenciais.senha;
   const hash = (await p.usuario.findUnique({ where: { id: adm.usuario.id } })).senha_hash;
   const c = adm.cliente.id;
-  const e1 = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}` } });
-  const e2 = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${c}` } });
+  const e1 = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}` } });
+  const e2 = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${c}` } });
   const mk = (perm, extra) => conta(c, hash, senha, perm, extra);
   return {
     cliente: adm.cliente,
@@ -175,7 +175,7 @@ describe('T2 — retrocompatibilidade do Fornecedor e do Cadastro de Lotes', () 
     const p = prisma();
     const legado = await p.fornecedor.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_cadastro: 'L1', tipo_pessoa: 'Física', nome: 'LEGADO', cpf: '529.982.247-25', tipos: [] } });
     const comAlias = await p.fornecedor.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_cadastro: 'L2', tipo_pessoa: 'Jurídica', nome: 'ALIAS', tipos: ['Fornecedor', 'Transportadora', 'PARCEIRO_ESPECIAL'] } });
-    const lote = await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_lote: '1', nome: 'L1', quantidade_cabecas: 10, motivo_entrada: 'Compra', fornecedor_id: legado.id, fornecedor_nome: 'LEGADO' } });
+    const lote = await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_lote: '1', motivo_entrada: 'Compra', fornecedor_id: legado.id, fornecedor_nome: 'LEGADO' } });
     const proibidasAntes = await fotografiaProibidas(c.cliente.id);
 
     const lido = await ok(req('GET', `/parceiros/${comAlias.id}?empresa_id=${c.e1.id}`, c.par));
@@ -237,7 +237,7 @@ describe('T2 — retrocompatibilidade do Fornecedor e do Cadastro de Lotes', () 
     assert.ok(outro.id);
 
     // fornecedor referenciado por Lote não é apagado (409); sem histórico pode ser apagado
-    await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_lote: '1', nome: 'L1', quantidade_cabecas: 1, motivo_entrada: 'Compra', fornecedor_id: a.id, fornecedor_nome: 'X' } });
+    await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_lote: '1', motivo_entrada: 'Compra', fornecedor_id: a.id, fornecedor_nome: 'X' } });
     r = await req('DELETE', `/fornecedores/${a.id}`, c.adm);
     assert.equal(r.statusCode, 409, r.body);
     assert.ok(await p.fornecedor.findUnique({ where: { id: a.id } }), 'fornecedor com histórico continua');

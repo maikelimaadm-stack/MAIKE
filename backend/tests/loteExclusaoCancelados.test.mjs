@@ -13,7 +13,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, posicaoDaEntrada } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, posicaoDaEntrada, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -40,8 +40,8 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tokAdm = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
-  const outraEmpresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const outraEmpresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = async (n, nome, emp = empresa) =>
     p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: emp.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
@@ -74,7 +74,7 @@ const baixaNaPosicao = (c, p, q, tipo = 'Morte') =>
  */
 const garantirLedger = async (c) => {
   if (c.ativo) return;
-  const r = await req('POST', '/rebanho/ativacao', c.tokAdm, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
+  const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
   assert.equal(r.statusCode, 201, r.body);
   c.ativo = true;
 };
@@ -138,7 +138,6 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     const l = await criarLote(c, { area: c.A });
     const m = await morte(c, l, 50);
     assert.equal((await cancelar(c, m.id)).statusCode, 200);
-    assert.equal((await lote(l.id)).quantidade_cabecas, 500);
     const movAntes = await mov(m.id);
     await exigirTipo(c, l.id, 'exclusao_logica');
 
@@ -148,7 +147,8 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     assert.ok(t, 'a linha do lote continua existindo (tombstone)');
     assert.ok(t.excluido_em instanceof Date);
     assert.ok(t.excluido_por_usuario_id);
-    assert.deepEqual([t.quantidade_cabecas, t.quantidade_entrada, t.area_atual_id, t.numero_lote], [500, 500, c.A.id, l.numero_lote]);
+    // Etapa 3C (D-PROD-413): o cabeçalho não guarda saldo nem pasto atual — só o que entrou (linhas) e o pasto de entrada.
+    assert.deepEqual([t.quantidade_entrada, t.area_entrada_id, t.numero_lote], [500, c.A.id, l.numero_lote]);
     assert.ok(!(await listaIds(c)).includes(l.id), 'fora da lista operacional');
     assert.deepEqual((await mov(m.id)).dados, movAntes.dados, 'movimento cancelado intocado');
     assert.equal(await auditDe(c, l.id, 'exclusao_logica'), 1);
@@ -201,13 +201,12 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     const deriv = await criarLote(c, { area: c.B, qtd: 20 });
     const t = await transferir(c, l, 30, c.B);
     await prisma().entradaAnimais.update({ where: { id: deriv.id }, data: { origem: 'MOVIMENTAÇÃO' } });
-    assert.equal((await lote(l.id)).quantidade_cabecas, 100, 'Lote não recebe o manejo');
     assert.equal((await cancelar(c, t.movimentacao.id)).statusCode, 200);
     await exigirTipo(c, l.id, 'exclusao_logica');
     assert.equal((await excluir(c, l.id)).statusCode, 204);
     await exigirBloqueio(c, deriv.id, 'lote_gerado_por_manejo');
     const dv = await lote(deriv.id);
-    assert.deepEqual([dv.quantidade_cabecas, dv.status, dv.origem, dv.quantidade_entrada], [20, 'Ativo', 'MOVIMENTAÇÃO', 20]);
+    assert.deepEqual([dv.origem, dv.quantidade_entrada], ['MOVIMENTAÇÃO', 20]);
   });
 
   // A prova da junção saiu na etapa 3B-1 (D-PROD-410): o comando de junção não existe mais.
@@ -222,7 +221,8 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     await exigirTipo(c, l.id, 'exclusao_logica');
     // Registro legado só por NOME (base anterior ao ledger), gravado direto no banco.
     await prisma().movimentacaoMapa.create({
-      data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { tipo: 'Pesagem', lote: l.nome, quantidade_animais: 1, data_movimentacao: '2026-10-29T12:00:00.000Z' } },
+      // Etapa 3C (D-PROD-413): o nome do lote é o rótulo calculado da entrada (a coluna de nome saiu do cabeçalho).
+      data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, dados: { tipo: 'Pesagem', lote: (await lote(l.id)).nome, quantidade_animais: 1, data_movimentacao: '2026-10-29T12:00:00.000Z' } },
     });
     await exigirBloqueio(c, l.id, 'vinculo_legado_por_nome');
   });
@@ -253,16 +253,8 @@ describe('LOTES-R1 2 — dependências vivas bloqueiam', () => {
     });
   }
 
-  test('tarefa ligada ao lote → bloqueado', async () => {
-    const c = await cenario();
-    const l = await criarLote(c, { area: c.A });
-    const g = await prisma().grupoAtividade.create({ data: { cliente_id: c.cliente.id, nome_grupo: 'G' } });
-    const tt = await prisma().tipoTarefa.create({ data: { cliente_id: c.cliente.id, nome_tipo: 'T', grupo_atividade_id: g.id, grupo_atividade_nome: 'G' } });
-    await prisma().lancamentoTarefa.create({
-      data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, titulo: 'T', tipo: 'Geral', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T', lote_id: l.id },
-    });
-    await exigirBloqueio(c, l.id, 'lancamentos_tarefa');
-  });
+  // Etapa 3C (D-PROD-413): a tarefa cita só o grupo do pasto (`posicao_id`); as colunas `lote_id`/`lote_nome` da
+  // tarefa saíram, então a tarefa não prende mais a entrada (o grupo é quem tem a trava, em rebanhoLedgerExclusao).
 
   test('movimento ATIVO antigo do lote atrás de 600 registros de outros lotes → bloqueado (sem limite silencioso)', async () => {
     const c = await cenario();
@@ -277,23 +269,17 @@ describe('LOTES-R1 2 — dependências vivas bloqueiam', () => {
     await exigirBloqueio(c, l.id, 'movimentacao_ativa');
   });
 
-  test('saldo voltou a 500 por PATCH manual (sem cancelamento) → bloqueado', async () => {
+  test('etapa 3C: o saldo não muda por PATCH do cabeçalho (409) — e a exclusão segue física', async () => {
     const c = await cenario();
     const l = await criarLote(c, { area: c.A });
-    assert.equal((await patch(c, l.id, { quantidade_cabecas: 450, estado_esperado: { quantidade_cabecas: 500 } })).statusCode, 200);
-    assert.equal((await patch(c, l.id, { quantidade_cabecas: 500, estado_esperado: { quantidade_cabecas: 450 } })).statusCode, 200);
-    await exigirBloqueio(c, l.id, 'alteracao_sem_comprovacao');
+    const r = await patch(c, l.id, { quantidade_cabecas: 450, estado_esperado: { quantidade_cabecas: 500 } });
+    assert.equal(r.statusCode, 409, r.body);
+    assert.equal(r.json().code, 'REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO');
+    await exigirTipo(c, l.id, 'exclusao_fisica');
   });
 
-  test('legado (POST genérico + PATCH, sem proveniência) → bloqueado', async () => {
-    const c = await cenario();
-    const l = await criarLote(c, { area: c.A });
-    const r = await req('POST', '/movimentacoes-mapa', c.tokAdm, {
-      empresa_id: c.empresa.id, tipo: 'Morte', lote: l.nome, lote_id: l.id, quantidade_animais: 5, data_movimentacao: '2026-10-29T12:00:00.000Z',
-    });
-    assert.equal(r.statusCode, 201);
-    await exigirBloqueio(c, l.id, 'movimentacao_ativa');
-  });
+  // Etapa 3C (D-PROD-413): o "legado por POST genérico + PATCH" não existe mais — toda fazenda está no ledger e o
+  // POST genérico de manejo é recusado (REBANHO_LEDGER_SOMENTE_POR_COMANDO).
 
   test('movimento marcado cancelado SEM prova (escrita direta, sem operação idempotente) → bloqueado', async () => {
     const c = await cenario();
@@ -306,14 +292,17 @@ describe('LOTES-R1 2 — dependências vivas bloqueiam', () => {
 });
 
 describe('LOTES-R1 3 — sem histórico: exclusão física como antes', () => {
-  test('lote recém-lançado (com correção do lançamento pelo cadastro: nota fiscal e peso) → exclusão física; linha some; auditoria delete', async () => {
+  test('lote recém-lançado (com correção do lançamento pelo cadastro: nota fiscal) → elegível sem histórico; no ledger vira tombstone', async () => {
     const c = await cenario();
     const l = await criarLote(c, { area: c.A });
-    assert.equal((await patch(c, l.id, { nota_fiscal: 'NF-123', peso_medio_kg: 410 })).statusCode, 200);
+    // Etapa 3C (D-PROD-413): o peso é do grupo/linha (correção do lançamento), não do cabeçalho.
+    assert.equal((await patch(c, l.id, { nota_fiscal: 'NF-123' })).statusCode, 200);
     await exigirTipo(c, l.id, 'exclusao_fisica');
     assert.equal((await excluir(c, l.id)).statusCode, 204);
-    assert.equal(await lote(l.id), null);
-    assert.equal(await auditDe(c, l.id, 'delete'), 1);
+    // Etapa 3C (D-PROD-413): toda fazenda está no ledger — a entrada é cancelada no ledger e o cadastro vira tombstone
+    // (a posição tem FK para o lote), como já era na fazenda do ledger (R2E-P1).
+    assert.ok((await lote(l.id)).excluido_em);
+    assert.equal(await auditDe(c, l.id, 'exclusao_logica'), 1);
   });
 
   test('lote sem histórico mas com anexo → exclusão LÓGICA (o anexo não fica órfão); anexar a lote excluído → 409', async () => {
@@ -344,7 +333,7 @@ describe('LOTES-R1 4 — lote excluído não recebe nada novo; tenant', () => {
     assert.equal((await patch(c, l.id, { peso_medio_kg: 400 })).statusCode, 404);
     // Pelo id do cadastro (não é posição) → 404; pela posição da entrada excluída (zerada) → recusa; nada gravado.
     const movsAntes = await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id } });
-    const mm = await baixaNaPosicao(c, { id: l.id, area_atual_id: c.A.id, categoria: l.categoria }, 1);
+    const mm = await baixaNaPosicao(c, { id: l.id, area_atual_id: c.A.id, categoria: 'BOI' }, 1);
     assert.equal(mm.statusCode, 404, mm.body);
     // Etapa 3B-1: a origem excluída não aparece mais nas origens do grupo; o grupo vem pelas partidas (inativas) dela.
     const g = await posicaoDaEntrada(c.cliente.id, l.id, c.A.id);
@@ -423,7 +412,6 @@ describe('LOTES-R1 5 — concorrência real (trava do lote)', () => {
           assert.equal(rm.statusCode, 201, rm.body);
           assert.equal(t.excluido_em, null);
         }
-        assert.equal(t.quantidade_cabecas, 500, 'Lote nunca recebe o manejo');
       }
     }
   });

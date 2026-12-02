@@ -14,7 +14,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -55,12 +55,12 @@ const cenario = async ({ ledger = false } = {}) => {
   const login = `oper-${randomUUID().slice(0, 8)}`;
   const operador = await p.usuario.create({ data: { cliente_id: adm.cliente.id, nome: 'Operador', login, senha_hash: senhaHash, papel_tenant: 'usuario' } });
   const tokOp = (await autenticarNoApp(app, { login, senha: adm.credenciais.senha })).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tokAdm, tokOp, login, operador, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
   if (ledger) {
-    const at = await req('POST', '/rebanho/ativacao', tokAdm, { operation_id: opId(), empresa_id: empresa.id, data_corte: '2026-10-01' });
+    const at = await ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, data_corte: '2026-10-01' });
     assert.equal(at.statusCode, 201, at.body);
   }
   const lote = await req('POST', '/lotes', tokAdm, { empresa_id: empresa.id, nome: 'BASE', quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 300 });
@@ -204,7 +204,9 @@ describe('R2-GEN — POST /movimentacoes-mapa genérico: allowlist tipada', () =
     await semEscrita(c.cliente.id, () => generico(c, c.tokOp, renomeio), 403, 'ACAO_NAO_PERMITIDA');
     await c.permitir({ ...VER_MAPA, mapa_geral_permissoes: { renomear_lotes: true } });
     const r = await generico(c, c.tokOp, renomeio);
-    assert.equal(r.statusCode, 201, r.body);
+    // Etapa 3C (D-PROD-413): a permissão passa (sem 403); a fazenda está no ledger e o POST genérico é recusado depois.
+    assert.equal(r.statusCode, 409, r.body);
+    assert.equal(r.json().code, 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
   });
 
   test('administrador real: tipo sem contrato segue pelo legado (sem 403)', async () => {
