@@ -12032,4 +12032,15 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Transferências antigas** (um produto, sem grupo) continuam como estão e seguem o caminho de antes.
 - **Testes:** `backend/tests/depositoCancelarTransferencia.test.mjs` (grupo, lista por documento, replay, tudo ou nada, produto repetido, exclusão do grupo, reconciliação limpa); `tests/smoke/estoqueNovoMovimento.test.jsx` (várias linhas, produto repetido, comando novo, exclusão do grupo).
 
-<!-- Próxima decisão: D-PROD-422 -->
+## D-PROD-423 — Código morto fora do rebanho (só código, sem migration)
+
+**Data:** 2026-12-02 · **Origem:** pedido do proprietário para tirar os três itens sem chamador que o "O que ficou" de [`REBANHO-CODIGO-MORTO-REPORT.md`](./REBANHO-CODIGO-MORTO-REPORT.md) (D-PROD-420) deixou anotados · **Migration:** nenhuma · **APK:** não precisa (nada muda na tela) · **Relatório:** [`CODIGO-MORTO-FORA-REBANHO-REPORT.md`](./CODIGO-MORTO-FORA-REBANHO-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-423: a `main` marca D-PROD-422, reservada pela PR #514. O marcador passa a D-PROD-424. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** como na D-PROD-420, sai só o que não tem chamador (conferido por busca no app, no servidor, nos scripts, nos gates, nos testes, no E2E e no `apps/admin`). Nenhuma rota, resposta, comando, leitura ou fila muda.
+- **Saiu do app:** `buscarLotePorId` de `src/services/loteCadastroService.js` e, no mesmo arquivo, os irmãos sem chamador `listarIdsDeLotesComMovimentacao`, `validarExclusaoDeLote` (a tela usa `consultarExclusaoDeLotes`/`excluirLotes`; quem decide é o servidor) e `excluirLote`, além de imports sem uso; `categoriaManejoParaMudanca` de `src/domain/lotes/categoriaOficialDerivada.js` (a tela da Mudança de Categoria usa `categoriasManejoParaMudanca` desde a D-PROD-199).
+- **Saiu do servidor:** `backend/src/shared/http/nativeApiPathPrefix.js` (ninguém importava; o servidor tira o prefixo `/api/native` com `reescreverUrlApiNativa` de `config/nativeApiPath.js`).
+- **GARANTIA:** nada grava ou lê diferente; nenhuma tela muda.
+
+<!-- Próxima decisão: D-PROD-424 -->
