@@ -76,7 +76,7 @@
 .b1ref .fselb-c{flex-shrink:0;display:inline-flex;color:#6b6a66}
 .b1ref .fsell{margin:0 10px 8px;max-height:176px;overflow:auto;box-sizing:border-box;border:1px solid #eeede9;border-radius:10px;background:#fff;padding:3px}
 /* Faixa superior de Compras: mesma composição do filtro de cabeçalho, sem posição fixa. */
-.b1ref .fchip-painel{display:flex;flex-direction:column;max-height:min(498px,calc(100dvh - 100px));overflow:auto;padding-top:4px}
+.b1ref .fchip-painel{display:flex;flex-direction:column;max-height:min(498px,calc(calc(100 * var(--mk-dvh, 1dvh)) - 100px));overflow:auto;padding-top:4px}
 .b1ref .fchip-painel .fpop-l{max-height:208px}
 /* Lista flutuante: não aumenta nem faz rolar o painel de filtro. */
 .b1ref .foperadores{z-index:10001;margin:0;width:max-content;min-width:var(--radix-select-trigger-width);max-width:min(100vw - 16px,22rem);max-height:min(240px,var(--radix-select-content-available-height));box-shadow:0 8px 24px rgba(20,20,19,.12)}

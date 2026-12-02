@@ -724,12 +724,12 @@
 
 /* Grade de dados — paridade TabelaProdutos / controle de estoque */
 .cadastro-b1 .cadastro-grade-viewport {
-  max-height: calc(100dvh - 280px);
+  max-height: calc(calc(100 * var(--mk-dvh, 1dvh)) - 280px);
 }
 
 @media (min-width: 768px) {
   .cadastro-b1 .cadastro-grade-viewport {
-    max-height: calc(100dvh - 220px);
+    max-height: calc(calc(100 * var(--mk-dvh, 1dvh)) - 220px);
   }
 }
 
@@ -742,7 +742,7 @@
 }
 
 .cadastro-b1 .mg-shell--table {
-  max-height: calc(100dvh - 190px);
+  max-height: calc(calc(100 * var(--mk-dvh, 1dvh)) - 190px);
 }
 
 .cadastro-b1 .mg-shell--table > .mg-grid-wrap,
@@ -1499,7 +1499,7 @@
 .cadastro-b1 .mdl[data-testid="b1-cards-layout-dialog"] .mdlc,
 .cadastro-b1 .mdl[data-testid="b1-cards-fields-dialog"] .mdlc {
   width: min(480px, calc(100vw - 32px));
-  height: min(480px, calc(100dvh - 32px));
+  height: min(480px, calc(calc(100 * var(--mk-dvh, 1dvh)) - 32px));
 }
 
 .cadastro-b1 .mg-b1-menuitem {

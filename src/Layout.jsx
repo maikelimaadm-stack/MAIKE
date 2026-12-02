@@ -567,7 +567,7 @@ function LayoutShell({ children, currentPageName }) {
     </DropdownMenu>;
 
   return (
-    <div className={`h-[100dvh] overflow-hidden bg-[#FAFCFE] safe-area-top flex flex-col${ocultarCabecalhoMapa ? " mk-shell--mapa" : ""}`} translate="no" style={{ "--app-content-offset": appContentOffset }}>
+    <div className={`h-[calc(100*var(--mk-dvh,1dvh))] overflow-hidden bg-[#FAFCFE] safe-area-top flex flex-col${ocultarCabecalhoMapa ? " mk-shell--mapa" : ""}`} translate="no" style={{ "--app-content-offset": appContentOffset }}>
       <style>{`
         html, body { overscroll-behavior: none; }
         button, [role="button"], a { -webkit-user-select: none; user-select: none; }
