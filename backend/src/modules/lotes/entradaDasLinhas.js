@@ -7,8 +7,8 @@
  * linhas (soma das cabeças; categoria, sexo e categoria de manejo da primeira linha; peso médio ponderado).
  *
  * Etapa 3C: o cabeçalho também não guarda mais o saldo nem o nome. O registro lido traz o `rotulo` calculado
- * (`rotuloDaEntrada`: tipo · fornecedor ou cidade/UF · data) e, para quem lia o nome gravado (o nome da tarefa, a busca
- * de vínculo legado por nome), o mesmo rótulo em `nome` — só na leitura, nunca gravado nem devolvido pela API.
+ * (`rotuloDaEntrada`: tipo · fornecedor ou cidade/UF · data) e, para quem lia o nome gravado (a busca de vínculo
+ * legado por nome), o mesmo rótulo em `nome` — só na leitura, nunca gravado nem devolvido pela API.
  *
  * Funções puras.
  */

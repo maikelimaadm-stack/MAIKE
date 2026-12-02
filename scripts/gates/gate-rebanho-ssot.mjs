@@ -52,7 +52,8 @@
  *                          coluna de saldo do cabeçalho (`quantidade_cabecas`,
  *                          `categoria`, `categoria_manejo_id/nome`, `sexo`,
  *                          `peso_medio_kg`, `area_atual_id/nome`, `status`) ou
- *                          `nome`; se volta a rota `/rebanho/ativacao`, a ativação
+ *                          `nome`, ou o model `LancamentoTarefa` volta a ter
+ *                          `lote_id`/`lote_nome`; se volta a rota `/rebanho/ativacao`, a ativação
  *                          de fazenda antiga (`saldo_abertura`, `ativarLedger`,
  *                          `ativarEmpresaNaTransacao`), o código
  *                          `REBANHO_CUTOVER_PENDENTE` ou o script de cutover; se a
@@ -233,6 +234,12 @@ if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
   const colunas = corpo.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
   for (const c of ['nome', 'quantidade_cabecas', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo', 'peso_medio_kg', 'area_atual_id', 'area_atual_nome', 'status']) {
     if (colunas.includes(c)) falha('P413-SEM-FAZENDA-SEM-LEDGER', `EntradaAnimais voltou a ter a coluna ${c} (saldo ou nome no cabeçalho da entrada)`);
+  }
+  // A tarefa cita só o grupo do pasto: as colunas de lote da tarefa saíram na mesma migration.
+  const tarefa = schema.match(/\nmodel LancamentoTarefa \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  const colunasTarefa = tarefa.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
+  for (const c of ['lote_id', 'lote_nome', 'lote']) {
+    if (colunasTarefa.includes(c)) falha('P413-SEM-FAZENDA-SEM-LEDGER', `LancamentoTarefa voltou a ter ${c} (a tarefa cita só o grupo do pasto, posicao_id)`);
   }
 }
 for (const rel of ['scripts/ops/cutover-rebanho.mjs', 'scripts/ops/cutoverRebanhoLib.mjs', 'scripts/ops/reset-rebanho-empresa-teste.mjs', 'scripts/ops/resetRebanhoEmpresaTesteLib.mjs']) {

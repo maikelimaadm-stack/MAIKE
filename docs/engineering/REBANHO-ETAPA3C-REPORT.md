@@ -1,6 +1,8 @@
-# ETAPA 3C — Sai a fazenda sem ledger e o saldo e o nome do cabeçalho da entrada · branch claude/rebanho-etapa3c-cabecalho · PR #__PR__
+# ETAPA 3C — Sai a fazenda sem ledger, o saldo e o nome do cabeçalho da entrada e o lote da tarefa · branch claude/rebanho-etapa3c-cabecalho · PR #__PR__
 
-Decisão: **D-PROD-413**. Base: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) (D-PROD-389; seção 1.4, o rótulo automático), [`REBANHO-ETAPA3B2-REPORT.md`](./REBANHO-ETAPA3B2-REPORT.md) (D-PROD-411, "Colunas que ficam, e por quê" e "Pendências"). Runbook: [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md).
+Decisão: **D-PROD-413**. Base: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) (D-PROD-389; seção 1.4, o rótulo automático), [`REBANHO-ETAPA3B2-REPORT.md`](./REBANHO-ETAPA3B2-REPORT.md) (D-PROD-411, "Colunas que ficam, e por quê" e "Pendências"). Runbook: [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md). Também fecha a pendência da etapa 5 ([`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md), D-PROD-412): as últimas leituras de `LancamentoTarefa.lote_id`/`lote_nome` saem do código e as duas colunas saem do banco na mesma migration.
+
+> **Numeração:** a etapa 5 (PR #502) ficou com a D-PROD-412. Depois do merge da `main` (`6a550ca3`) nesta branch, `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-413, que é esta; o marcador passa a D-PROD-414.
 
 **A migration NÃO foi aplicada em produção.** Ela é aplicada logo antes do merge, com o GO escrito do proprietário, pelo runbook.
 
@@ -12,7 +14,7 @@ Toda fazenda está no ledger do rebanho (modelo pasto × categoria). Não existe
 
 ### Banco — migration CONTRACT `20261204100000_rebanho_cadanimais_cabecalho_contract`
 
-Vigésima segunda entrada de `MIGRATIONS_CONTRACT_APROVADAS` (decisão `D-PROD-413`), formato de sempre, sem DROP TABLE e sem resto: a guarda pinada e as 15 instruções pinadas, nesta ordem.
+Vigésima segunda entrada de `MIGRATIONS_CONTRACT_APROVADAS` (decisão `D-PROD-413`), formato de sempre, sem DROP TABLE e sem resto: a guarda pinada e as 19 instruções pinadas, nesta ordem.
 
 | # | O quê |
 |---|---|
@@ -20,8 +22,9 @@ Vigésima segunda entrada de `MIGRATIONS_CONTRACT_APROVADAS` (decisão `D-PROD-4
 | 2 | **Drop** da FK `CADANIMAIS_cliente_id_area_atual_id_fkey` |
 | 3 | **Drop** dos índices `CADANIMAIS_cliente_id_area_atual_id_idx`, `CADANIMAIS_cliente_id_status_idx` e `CADANIMAIS_cliente_id_nome_idx` |
 | 4 | **Drop** das 10 colunas de `CADANIMAIS`: `nome`, `quantidade_cabecas`, `categoria`, `categoria_manejo_id`, `categoria_manejo_nome`, `sexo`, `peso_medio_kg`, `area_atual_id`, `area_atual_nome`, `status` |
+| 5 | **Drop** da FK `LancamentoTarefa_cliente_id_lote_id_fkey`, do índice `LancamentoTarefa_cliente_id_lote_id_idx` e das colunas `LancamentoTarefa.lote_id` e `lote_nome` |
 
-Guarda (falha fechada; qualquer recusa desfaz tudo): as tabelas, as 10 colunas, a FK e os 3 índices existem; nenhuma função cita `"CADANIMAIS"`; trava `Empresa` (SHARE) e `RebanhoLedgerAtivacao`, `CADANIMAIS`, `CADANIMAISLINHA` e `PosicaoRebanho` (ACCESS EXCLUSIVE); **recusa** se alguma fazenda COM entrada ou grupo não tem a ativação, se alguma ativação não é `pasto_categoria`, ou se alguma entrada tem cabeças no cabeçalho e nenhuma linha (o que entrou se perderia).
+Guarda (falha fechada; qualquer recusa desfaz tudo): as tabelas, as 10 colunas, a FK e os 3 índices existem, e as 2 colunas da tarefa com a FK e o índice delas; nenhuma função cita `"CADANIMAIS"`; trava `Empresa` (SHARE) e `RebanhoLedgerAtivacao`, `CADANIMAIS`, `CADANIMAISLINHA`, `PosicaoRebanho` e `LancamentoTarefa` (ACCESS EXCLUSIVE); **recusa** se alguma fazenda COM entrada ou grupo não tem a ativação, se alguma ativação não é `pasto_categoria`, se alguma entrada tem cabeças no cabeçalho e nenhuma linha (o que entrou se perderia) ou se alguma tarefa ainda cita uma entrada (`lote_id` não nulo; em produção, 0 de 9).
 
 > **Diferença em relação ao pedido:** o pedido era abortar se existir qualquer fazenda sem a ativação. A guarda aborta para a fazenda **com** entrada ou grupo (a que teria o saldo no cabeçalho que sai) e **ativa** a fazenda vazia, que só existe em banco de teste (os ensaios das migrations antigas semeiam fazendas sem rebanho e aplicam todas as migrations posteriores). Em produção o efeito é o mesmo: a FAZENDA KAIMAN I já está ativada, o "Antes" do runbook confere 0 fazendas sem a ativação, e depois da migration toda fazenda está no ledger.
 
@@ -29,11 +32,11 @@ Pinagem:
 
 | Item | Valor |
 |---|---|
-| SHA-256 do arquivo (`MIGRATIONS_APROVADAS`) | `08623606a023cafa3c190a792bbaaa8814e11994bdbf4266302ec06778f7a94f` |
-| SHA-256 da guarda (`guarda_sha256`) | `e1aad64b7c41c7d0f6d396257f462bf9df02c8daeba810aafd5c943091961049` |
+| SHA-256 do arquivo (`MIGRATIONS_APROVADAS`) | `7953afced1792d00879da9d9e7fa1b6009efbc2e06ba733913ad05c5ce960c2e` |
+| SHA-256 da guarda (`guarda_sha256`) | `60dc50d91af154d66a8186b4c92667159c8ab29e9188220a782733d6dd729a90` |
 | `drop` | nenhum |
-| `literais_guarda` | `CADANIMAIS`, `CADANIMAISLINHA`, `Empresa`, `RebanhoLedgerAtivacao`, `PosicaoRebanho` |
-| `alter_antigas` | 15 instruções (texto pinado) |
+| `literais_guarda` | `CADANIMAIS`, `CADANIMAISLINHA`, `Empresa`, `RebanhoLedgerAtivacao`, `PosicaoRebanho`, `LancamentoTarefa` |
+| `alter_antigas` | 19 instruções (texto pinado) |
 
 ### O que sai do banco (lista para o proprietário aprovar)
 
@@ -43,6 +46,9 @@ Pinagem:
 4. `CADANIMAIS.status` — a situação da entrada (excluída continua marcada em `excluido_em`).
 5. `CADANIMAIS.nome` — o nome digitado (o nome na tela é o rótulo automático; os antigos ficam na auditoria e nos documentos que os copiaram).
 6. Os índices `CADANIMAIS_cliente_id_area_atual_id_idx`, `CADANIMAIS_cliente_id_status_idx`, `CADANIMAIS_cliente_id_nome_idx`.
+7. `LancamentoTarefa.lote_id` e `lote_nome`, a FK `LancamentoTarefa_cliente_id_lote_id_fkey` e o índice `LancamentoTarefa_cliente_id_lote_id_idx` — a entrada citada pela tarefa (a tarefa cita só o grupo do pasto desde a etapa 5).
+
+Nenhuma tabela sai. Resumo: **12 colunas** (10 em `CADANIMAIS`, 2 em `LancamentoTarefa`), **4 índices**, **2 FKs**, **0 tabelas**.
 
 ### Colunas que ficam, e por quê
 
@@ -66,6 +72,10 @@ Pinagem:
 | `rebanhoLedgerManejos.js` | a guarda dos comandos do mapa recusa com `REBANHO_LEDGER_INATIVO` (sai `REBANHO_CUTOVER_PENDENTE`) |
 | `loteService.js`, `loteRepository.js`, `loteRoutes.js`, `entradaDasLinhas.js` | a entrada não lê, não grava nem devolve o saldo do cabeçalho nem o nome; o registro lido traz o `rotulo` (e, só na leitura interna, o mesmo rótulo em `nome`, para a tarefa e a busca de vínculo legado); corpo antigo aceito (linha única, `area_atual_id` como área de entrada); PATCH com saldo → 409 `REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO`; `nome` ignorado; `estado_esperado` aceito e ignorado; sai a recusa "várias categorias sem ledger" |
 | `loteCorrecaoEntradaService.js` | grava só a linha, a data, o setor e a área da entrada; sem a ativação, a correção é bloqueada (`fazenda_sem_ledger`); `nome` ignorado |
+| `loteExclusaoService.js`, `loteRepository.js` | sai a trava "há tarefa ligada a este lote" (a tarefa cita o grupo; quem a trava é a exclusão do grupo) |
+| `src/domain/deleteRules.js`, `scripts/ops/seed-demo-tenant.mjs` | a regra de exclusão do app e a semente sem `LancamentoTarefa.lote_id`/`lote_nome` |
+| `schema.prisma` (tarefa) | `LancamentoTarefa` sem `lote_id`, `lote_nome`, a relação `lote` e o índice; `EntradaAnimais` sem `lancamentos` |
+| `src/services/suplementacaoService.js` | o rebanho do lançamento do cocho vem só dos grupos (sai a leitura das entradas `status = 'Ativo'`) |
 | `loteExclusaoService.js` | o retrato sem saldo (entrada de hoje, auditoria nova) está "no estado da entrada"; a busca de vínculo legado por nome olha o rótulo e os nomes da auditoria |
 | `rebanhoLedgerOrigemNascimento.js` | a origem NASCIMENTO nasce sem nome nem saldo no cabeçalho |
 | `rebanhoLedgerPastoCategoria.js`, `rebanhoLedgerIdentificador.js` | o rótulo da origem é calculado (`rotuloDaOrigem`), não lido de `nome`; a entrada usa só `area_entrada_id` |
@@ -77,7 +87,7 @@ Pinagem:
 | `scripts/ops` | saem `cutover-rebanho.mjs`, `cutoverRebanhoLib.mjs`, `reset-rebanho-empresa-teste.mjs` e `resetRebanhoEmpresaTesteLib.mjs`; os seeds (`seed-demo-tenant.mjs`, `seed-demo-lotes-mapa.mjs`) sem nome nem saldo |
 | `scripts/dev/e2e-*` | as fazendas dos e2e nascem ativadas; a entrada sem nome nem saldo |
 | `scripts/deploy/premergeMigrateLib.mjs` | a entrada CONTRACT D-PROD-413 e o manifesto |
-| `scripts/gates/gate-rebanho-ssot.mjs` | regra nova `P413-SEM-FAZENDA-SEM-LEDGER` |
+| `scripts/gates/gate-rebanho-ssot.mjs` | regra nova `P413-SEM-FAZENDA-SEM-LEDGER` (inclui: `LancamentoTarefa` sem `lote_id`/`lote_nome`) |
 | App: `mapaCacheService.js` | o mapa lê só os grupos (sai a leitura das entradas `status = 'Ativo'`) |
 | App: `DetalhesLote.jsx`, `manejoRebanhoService.js` | sai a mensagem "cutover pendente" e o formulário antigo de renomear lote (`RenomearLoteForm.jsx`, apagado) |
 | App: `FormularioLote.jsx`, `TabelaLotes.jsx`, `CadastroLotes.jsx`, `campoEngine.js`, `correcaoEntrada.js`, `saldoLote.js`, `loteCadastroService.js` | sem a chave "Ativo" e sem a coluna "Status" na entrada; o sexo da entrada é o da primeira linha; o PATCH não leva situação nem nome; sem a sincronização do nome e sem o estado esperado do saldo; o "estado divergente" do cabeçalho saiu |
@@ -98,6 +108,7 @@ Mudariam o contrato da API, o app e a fila do aparelho sem ganho no banco; ficam
 - **Totais de cabeças idênticos:** o saldo vem das posições e das partidas, que a migration não toca (prova CAB-05: o retrato de entradas, linhas, grupos, partidas, pesos e eventos é idêntico antes e depois, 83 cabeças nos grupos; o cabeçalho dizia outro número, que era valor morto). Em produção, 99 grupos e **4.329** cabeças antes e depois (runbook §3 e §5).
 - **O que entrou não se perde:** a guarda recusa entrada com cabeças no cabeçalho e sem linha (prova CAB-03).
 - **Só sai o que é cadastro morto:** a guarda recusa fazenda com rebanho e sem a ativação (prova CAB-02) e função que cite a tabela (prova CAB-04).
+- **Tarefa:** a guarda recusa tarefa que ainda cite uma entrada (prova CAB-04b); a tarefa no grupo fica igual (o retrato de CAB-05 inclui as tarefas).
 - **Falha fechada:** qualquer recusa desfaz tudo (CAB-02 a CAB-04: o banco fica idêntico e a migration volta a pender).
 - **Toda fazenda no ledger:** a empresa nova nasce ativada; a fazenda vazia sem a ativação é ativada pela migration (CAB-05); o servidor recusa a entrada e os manejos sem a ativação.
 
@@ -117,6 +128,6 @@ __RESULTADOS__
 
 - Aplicar a migration em produção pelo runbook, com o GO escrito do proprietário, logo antes do merge.
 - Renames de coluna da entrada (`numero_entrada`, `tipo`, `area_destino_*`), com a janela de compatibilidade da fila do aparelho (tabela acima).
-- Etapa 5 (outra sessão): a suplementação (`suplementacaoService.js`, `listarLotesAtivosDaEmpresa`) e o bebedouro (`DetalhesBebedouro.jsx`) ainda leem a lista de entradas como "lote vivo" (`status === 'Ativo'`, `area_atual_id`); com esta etapa essas listas ficam vazias (as colunas saíram), como já era o certo no ledger — a leitura certa é a dos grupos.
+- O rateio antigo do consumo do cocho (`calcularConsumoLotesPonderadoPorTempo`), usado só para linhas de lançamento antigas que citam uma entrada (`lote_id`, sem `posicao_id`), ainda lê a lista de entradas; sem as cabeças no cabeçalho, onde a alocação por tempo não sai esse cálculo usa as cabeças gravadas no próprio lançamento (`cabecas_na_area`). Revisar numa missão própria. As linhas novas usam o grupo (etapa 5).
 - O POST genérico `/movimentacoes-mapa` e `/movimentacoes-pecuaria` ainda aceita o fato material numa fazenda sem a ativação (`rebanhoLedgerGuardaGenerica.js`). Depois desta migration nenhuma fazenda fica sem a ativação, então esse caminho não acontece mais em produção; tirá-lo do código muda os testes de outros módulos que usam o POST genérico e fica para a etapa 5.
 - A capacidade `rebanho-ledger-cutover-r6` do `/health` continua (marca a versão do servidor; o script que a lia saiu).

@@ -9,15 +9,15 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3C: sai a fazenda sem ledger e o saldo e o nome do cabeçalho da entrada (D-PROD-413)
+## Missão ativa (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 3C: sai a fazenda sem ledger, o saldo e o nome do cabeçalho da entrada e o lote da tarefa (D-PROD-413)
 
 | Item | Estado |
 |---|---|
-| Decisão | **D-PROD-413**: toda fazenda nasce no ledger (`ativarEmpresaNova` na criação); saem a rota de ativação, a ativação de fazenda antiga, o cutover, o reset de teste e a leitura do saldo no cabeçalho (ocupação do pasto, mapa, assistente, cadastro e PATCH da entrada); saem 10 colunas de `CADANIMAIS` (`quantidade_cabecas`, `categoria`, `categoria_manejo_id/nome`, `sexo`, `peso_medio_kg`, `area_atual_id/nome`, `status`, `nome`) |
+| Decisão | **D-PROD-413**: toda fazenda nasce no ledger (`ativarEmpresaNova` na criação); saem a rota de ativação, a ativação de fazenda antiga, o cutover, o reset de teste e a leitura do saldo no cabeçalho (ocupação do pasto, mapa, assistente, cadastro e PATCH da entrada); saem 10 colunas de `CADANIMAIS` (`quantidade_cabecas`, `categoria`, `categoria_manejo_id/nome`, `sexo`, `peso_medio_kg`, `area_atual_id/nome`, `status`, `nome`) e 2 de `LancamentoTarefa` (`lote_id`, `lote_nome`; fecha a pendência da etapa 5) |
 | Migration | `20261204100000_rebanho_cadanimais_cabecalho_contract` (CONTRACT, D-PROD-413) — **não aplicada em produção**; aplicar logo antes do merge, pelo runbook |
 | API | a entrada não devolve mais o saldo nem o nome (vale o `rotulo`); o corpo antigo continua aceito (linha única; saldo no PATCH recusado; nome ignorado) |
 | Relatório | [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · runbook [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md) |
-| Próximas | renames de coluna da entrada; etapa 5 (suplementação e bebedouro ainda leem a lista de entradas como lote); offline |
+| Próximas | renames de coluna da entrada; rateio antigo do cocho para linhas só com `lote_id`; offline |
 
 ## Missão ativa (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 5: os outros módulos no rebanho novo (D-PROD-412)
 
