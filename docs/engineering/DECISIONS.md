@@ -12016,15 +12016,31 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **GARANTIA:** nada grava ou lê diferente; os totais de cabeças são os mesmos.
 - **Fica:** a janela de compatibilidade dos nomes antigos da entrada (`nomesDaEntrada.js` e o espelho, até a missão do modo sem internet), inclusive `proximoNumeroLote` (sem chamador no app, mas lê o `numero_lote` antigo: sai com a janela); a fila offline (o `create`/`filter` da porta do movimento continuam no adaptador offline); a leitura de documentos antigos (`lote_id`, `lote_nome`, junção antiga); os arquivos da tarefa (outra missão).
 
-## D-PROD-421 — A tela fica presa no lugar: a raiz da página nunca fica rolada
+## D-PROD-421 — Estoque: transferência entre depósitos com vários produtos (um documento)
 
-**Data:** 2026-12-02 · **Origem:** relato do proprietário no APK de teste ("telas para cima, posições diferentes, de vez em quando desbuga"; "os mapas somem") · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** não precisa de APK novo (chega pela atualização automática) · **Relatório:** [`MAIKE-TELA-PRESA-D421-REPORT.md`](./MAIKE-TELA-PRESA-D421-REPORT.md)
+**Data:** 2026-12-02 · **Origem:** o proprietário: "na transferência não consigo fazer igual em entrada com vários produtos, tem que arrumar isso" · **Migration:** nenhuma
 
-> **Numeração:** nasceu D-PROD-420 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-420 ao código morto do rebanho e passou a indicar `Próxima decisão: D-PROD-421`, que é esta. O marcador passa a D-PROD-422. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-420; antes do merge, a `main` deu a D-PROD-420 ao código morto do rebanho e passou a indicar `Próxima decisão: D-PROD-421`, que é esta. O marcador passa a D-PROD-422.
+
+- **Decisão:** a transferência do "Novo movimento" leva **vários produtos** entre os mesmos dois depósitos, com "Adicionar produto", como a entrada. É um documento só: na lista por documento, uma linha com os produtos na subtabela; Editar, Duplicar e Excluir agem no documento inteiro.
+- **Servidor, sem migration:**
+  - `POST /movimentacoes-estoque/comandos/transferencia-locais-varios`: todos os produtos numa transação e um recibo idempotente (tudo ou nada). Cada produto é o par de sempre do motor (`transferencia_enviada` + `transferencia_recebida`). As pernas levam o id do grupo (`trg_…`) em `lancamento_origem_id`; a origem continua `deposito`, que não é documento inteiro nem estorno em lote.
+  - `POST /movimentacoes-estoque/transferencias/:grupo/cancelar`: exclui todos os pares do grupo numa transação, pelo mesmo caminho do cancelamento de um par (travas, cintos, recálculo). Se um par não pode ser excluído, nada é.
+  - As guardas são as mesmas da transferência e do cancelamento de um produto. Produto repetido no mesmo comando é recusado (`produto_repetido`). No máximo 50 produtos.
+  - `GET /estoque/documentos` agrupa as pernas pelo grupo (`transferencia_grupo_id` no documento).
+- **Tela:** o formulário tem origem e destino uma vez e uma linha por produto (produto, unidade, quantidade, lotes). Editar exclui a transferência antiga (o grupo, ou o par da transferência antiga de um produto) e lança a nova. O Excluir da transferência de vários produtos abre uma janela própria.
+- **Transferências antigas** (um produto, sem grupo) continuam como estão e seguem o caminho de antes.
+- **Testes:** `backend/tests/depositoCancelarTransferencia.test.mjs` (grupo, lista por documento, replay, tudo ou nada, produto repetido, exclusão do grupo, reconciliação limpa); `tests/smoke/estoqueNovoMovimento.test.jsx` (várias linhas, produto repetido, comando novo, exclusão do grupo).
+
+## D-PROD-422 — A tela fica presa no lugar: a raiz da página nunca fica rolada
+
+**Data:** 2026-12-02 · **Origem:** relato do proprietário no APK de teste ("telas para cima, posições diferentes, de vez em quando desbuga"; "os mapas somem") · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** não precisa de APK novo (chega pela atualização automática) · **Relatório:** [`MAIKE-TELA-PRESA-D422-REPORT.md`](./MAIKE-TELA-PRESA-D422-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-420 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-420 ao código morto do rebanho e a D-PROD-421 à transferência com vários produtos e passou a indicar `Próxima decisão: D-PROD-422`, que é esta. O marcador passa a D-PROD-423. Conferir de novo antes do merge (regra A5).
 
 - **Problema:** `html`, `body` e `#root` têm `overflow: hidden`, mas o navegador ainda rola a raiz por código: o teclado trazendo um campo para a vista ou um `scrollIntoView` de formulário (lotes, produto, tarefa, grades). A raiz fica rolada e não volta (não há barra): a tela toda sobe, o cabeçalho sai do lugar e, no app, o buraco transparente por onde aparece o mapa nativo do Google (atrás da página, preso onde foi criado) sai de cima do mapa — o mapa some. Reproduzido no navegador: `scrollIntoView` num campo abaixo deixou `#root.scrollTop = 900` com `overflow: hidden`.
 - **Decisão:** `src/lib/app/telaPresa.js` (`prenderTela`, ligado em `src/main.jsx`, app e site) devolve a raiz ao zero sempre que ela é empurrada (evento de rolagem da raiz, no quadro seguinte). Com um campo que abre teclado em uso, espera: a raiz volta quando o campo perde o foco ou o teclado fecha (`visualViewport`/`resize`), para o teclado ainda mostrar o campo. Também confere ao voltar para o app. Os painéis de dentro rolam como antes; só a raiz é presa.
 - **Fora:** a parte nativa do APK (igual desde a D-PROD-399) e a altura dos painéis não mudam.
-- **Testes:** `tests/smoke/telaPresaD421.test.js` (TP1 regra, TP2 guarda).
+- **Testes:** `tests/smoke/telaPresaD422.test.js` (TP1 regra, TP2 guarda).
 
-<!-- Próxima decisão: D-PROD-422 -->
+<!-- Próxima decisão: D-PROD-423 -->

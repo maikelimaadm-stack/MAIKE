@@ -14,5 +14,7 @@ export {
   comandoSaidaSuplementacao,
   comandoTransferenciaEntreLocais,
   cancelarTransferenciaEntreLocais,
+  comandoTransferenciaVarios,
+  cancelarTransferenciaGrupo,
   elegibilidadeCancelamentoTransferencia,
 } from './movimentacaoEstoqueComandosApi.js';

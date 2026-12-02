@@ -1,5 +1,5 @@
 /**
- * D-PROD-421 — a raiz da página nunca fica rolada.
+ * D-PROD-422 — a raiz da página nunca fica rolada.
  *  TP1. `zerarRaizes` devolve html, body e #root ao zero; `editandoTexto` só conta campos que abrem teclado.
  *  TP2. A guarda: a raiz empurrada volta ao zero; com um campo de texto em uso espera ele perder o foco.
  */
@@ -30,7 +30,7 @@ function montar() {
   return root;
 }
 
-describe("TP1 — D421 regra", () => {
+describe("TP1 — D422 regra", () => {
   it("as raízes sem repetir e de volta ao zero", () => {
     const root = montar();
     expect(raizesDaTela(document)).toContain(root);
@@ -54,7 +54,7 @@ describe("TP1 — D421 regra", () => {
   });
 });
 
-describe("TP2 — D421 guarda", () => {
+describe("TP2 — D422 guarda", () => {
   it("a raiz empurrada volta; com o campo em uso espera ele sair", () => {
     vi.useFakeTimers();
     const root = montar();

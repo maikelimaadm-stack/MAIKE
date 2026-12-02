@@ -28,7 +28,10 @@ import {
   chaveDeOperacao,
   comProduto,
   comValor,
-  dadosDaTransferencia,
+  dadosDaTransferenciaVarios,
+  linhaVaziaTransferencia,
+  MAX_ITENS_TRANSFERENCIA,
+  transferenciaDaLinha,
   ehImplantacao,
   erroDoMotivoDaEdicao,
   formularioDaEntrada,
@@ -46,7 +49,7 @@ import {
   unidadesDoProduto,
   equivalenciaDaLinha,
   validarFormularioEntrada,
-  validarTransferencia,
+  validarTransferenciaVarios,
 } from "@/lib/estoqueEntradasRegras";
 import {
   criarEntradaEstoque,
@@ -58,7 +61,8 @@ import {
   listarMotivosEntrada,
   listarProdutosDaEntrada,
   substituirEntradaEstoque,
-  transferirEntreDepositos,
+  excluirTransferenciaGrupo,
+  transferirVariosEntreDepositos,
 } from "@/services/estoqueEntradasService";
 import {
   MAX_ITENS_SAIDA,
@@ -443,8 +447,6 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const antigaExcluida = useRef(false);
   const idDaExclusao = useRef(/** @type {string|null} */ (null));
   // D-PROD-310: as unidades do produto da transferência e a conta da quantidade para a unidade de estoque.
-  const unidadesTransf = unidadesDoProduto(transf.produto);
-  const transfConta = quantidadeDaTransferencia(transf);
   const [erros, setErros] = useState(/** @type {Record<string, string>} */ ({}));
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState(/** @type {string|null} */ (null));
@@ -513,7 +515,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
       setErros(achados);
       if (!ok) return;
     } else {
-      const { erros: achados, ok } = validarTransferencia(transf, hoje);
+      const { erros: achados, ok } = validarTransferenciaVarios(transf, hoje);
       setErros(achados);
       if (!ok) return;
     }
@@ -523,12 +525,15 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
       if (edicao && tipo === TIPO_TRANSFERENCIA) {
         // D-PROD-417: editar a transferência = excluir a antiga (o estorno seguro do servidor) e lançar a nova.
         if (!antigaExcluida.current) {
-          const corpo = { movimentacaoId: String(edicao.documento.id), empresaId, motivo: "Edição da transferência" };
-          await cancelarTransferenciaEntreDepositos({ ...corpo, operationId: idDaExclusao.current ?? (idDaExclusao.current = chaveDeOperacao("trf-ed")) });
+          const operationId = idDaExclusao.current ?? (idDaExclusao.current = chaveDeOperacao("trf-ed"));
+          const grupoId = edicao.documento?.transferencia_grupo_id;
+          // D-PROD-421: a transferência de vários produtos sai inteira; a de um produto, pelo par (como antes).
+          if (grupoId) await excluirTransferenciaGrupo({ grupoId: String(grupoId), empresaId, motivo: "Edição da transferência", operationId });
+          else await cancelarTransferenciaEntreDepositos({ movimentacaoId: String(edicao.documento.id), empresaId, motivo: "Edição da transferência", operationId });
           antigaExcluida.current = true;
         }
-        const id = idDaOperacao("trf", dadosDaTransferencia(transf, ""));
-        await transferirEntreDepositos(empresaId, dadosDaTransferencia(transf, id));
+        const id = idDaOperacao("trf", dadosDaTransferenciaVarios(transf, ""));
+        await transferirVariosEntreDepositos(empresaId, dadosDaTransferenciaVarios(transf, id));
         onLancado({ tipo, editada: true });
       } else if (edicao && tipo === TIPO_ENTRADA) {
         const dados = { versao: edicao.documento.versao, motivoEdicao };
@@ -553,8 +558,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
         const criado = await criarAjusteEstoque(montarCorpoAjuste(empresaId, ajuste, id, saldosAjuste));
         onLancado({ tipo, ajuste: criado });
       } else {
-        const id = idDaOperacao("trf", dadosDaTransferencia(transf, ""));
-        await transferirEntreDepositos(empresaId, dadosDaTransferencia(transf, id));
+        const id = idDaOperacao("trf", dadosDaTransferenciaVarios(transf, ""));
+        await transferirVariosEntreDepositos(empresaId, dadosDaTransferenciaVarios(transf, id));
         onLancado({ tipo });
       }
     } catch (erro) {
@@ -828,26 +833,15 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               <SecaoForm titulo="Transferência" />
               <CampoDia label="Data" value={transf.data} onChange={(v) => mudarTransf({ data: v })} max={hoje} required error={erros.data} span={4} testId="transferencia-data" />
               <SeletorPaginadoGestao
-                rotulo="Produto"
-                testId="transferencia-produto"
-                chave={["estoque", "entrada-produtos", empresaId]}
-                buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
-                value={transf.produto ? { id: transf.produto.id, rotulo: transf.produto.rotulo } : null}
-                onChange={(o) => mudarTransf({ produto: opcaoProduto(o), unidade: "", lotes: null, confirmaVencido: false })}
-                obrigatorio
-                erro={erros.produto || undefined}
-                span={8}
-              />
-              <SeletorPaginadoGestao
                 rotulo="Local de origem"
                 testId="transferencia-origem"
                 chave={["estoque", "entrada-depositos"]}
                 buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
                 value={transf.origem}
-                onChange={(o) => mudarTransf({ origem: opcaoSimples(o), lotes: null, confirmaVencido: false })}
+                onChange={(o) => mudarTransf({ origem: opcaoSimples(o), itens: transf.itens.map((l) => ({ ...l, lotes: null, confirmaVencido: false })) })}
                 obrigatorio
                 erro={erros.origem || undefined}
-                span={6}
+                span={4}
               />
               <SeletorPaginadoGestao
                 rotulo="Local de destino"
@@ -858,47 +852,90 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 onChange={(o) => mudarTransf({ destino: opcaoSimples(o) })}
                 obrigatorio
                 erro={erros.destino || undefined}
-                span={6}
+                span={4}
               />
-              {/* D-PROD-310: a unidade ao lado da quantidade — a de estoque e as conversões ATIVAS do produto. */}
-              {unidadesTransf.length > 1 ? (
-                <CampoSelect
-                  label="Unidade"
-                  value={transfConta.unidade ?? unidadesTransf[0].value}
-                  onChange={(v) => mudarTransf({ unidade: v, lotes: null, confirmaVencido: false })}
-                  options={unidadesTransf}
-                  span={6}
-                />
-              ) : null}
-              <CampoNumero
-                label={`Quantidade (${transfConta.unidade ?? (transf.produto?.unidade_estoque === "L" ? "litros" : "kg")})`}
-                value={transf.quantidade}
-                onChange={(v) => mudarTransf({ quantidade: v })}
-                locale={LOCALE_ENTRADA}
-                limites={LIMITES_ENTRADA}
-                required
-                error={erros.quantidade}
-                span={6}
-                testId="transferencia-quantidade"
-              />
-              {transfConta.unidade && transfConta.quantidade ? (
-                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="transferencia-conversao">
-                  = {Number(transfConta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {transf.produto?.unidade_estoque === "L" ? "L" : "kg"}
-                </p>
-              ) : null}
-              {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque. */}
-              <CampoLotesSaida
-                empresaId={empresaId}
-                linha={{ ...transf, deposito: transf.origem, unidade: "KG", quantidade: transfConta.unidade ? (transfConta.quantidade ? paraCampo(transfConta.quantidade) : "") : transf.quantidade }}
-                onMudar={(patch) => mudarTransf(patch)}
-                testId="transferencia-lotes"
-              />
-              {transfConta.unidade && transf.produto?.controla_lote ? (
-                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="transferencia-lotes-em-estoque">
-                  As quantidades dos lotes são em {transf.produto?.unidade_estoque === "L" ? "L" : "kg"} (a unidade de estoque).
-                </p>
-              ) : null}
-              {erros.lotes ? <p className="col-span-12 text-[12px] text-red-700" role="alert">{erros.lotes}</p> : null}
+              {/* D-PROD-421: vários produtos entre os mesmos dois depósitos (um documento, como a entrada). */}
+              <SecaoForm titulo="Produtos" />
+              {transf.itens.map((linha, k) => {
+                const sufixo = k === 0 ? "" : `-${k}`;
+                const unidades = unidadesDoProduto(linha.produto);
+                const conta = quantidadeDaTransferencia(transferenciaDaLinha(transf, linha));
+                const mudarLinha = (/** @type {any} */ patch) => mudarTransf({ itens: transf.itens.map((l) => (l.chave === linha.chave ? { ...l, ...patch } : l)) });
+                const estoque = linha.produto?.unidade_estoque === "L" ? "L" : "kg";
+                return (
+                  <div key={linha.chave} className="col-span-12 grid grid-cols-12 gap-3 border-b border-[var(--mg-divider,#E8E7E2)] pb-3" data-testid={`transferencia-linha-${k}`}>
+                    <SeletorPaginadoGestao
+                      rotulo="Produto"
+                      testId={`transferencia-produto${sufixo}`}
+                      chave={["estoque", "entrada-produtos", empresaId]}
+                      buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
+                      value={linha.produto ? { id: linha.produto.id, rotulo: linha.produto.rotulo } : null}
+                      onChange={(o) => mudarLinha({ produto: opcaoProduto(o), unidade: "", lotes: null, confirmaVencido: false })}
+                      obrigatorio
+                      erro={erros[`linha-${k}-produto`] || undefined}
+                      span={unidades.length > 1 ? 5 : 7}
+                    />
+                    {/* D-PROD-310: a unidade ao lado da quantidade — a de estoque e as conversões ATIVAS do produto. */}
+                    {unidades.length > 1 ? (
+                      <CampoSelect
+                        label="Unidade"
+                        value={conta.unidade ?? unidades[0].value}
+                        onChange={(v) => mudarLinha({ unidade: v, lotes: null, confirmaVencido: false })}
+                        options={unidades}
+                        span={2}
+                      />
+                    ) : null}
+                    <CampoNumero
+                      label={`Quantidade (${conta.unidade ?? (estoque === "L" ? "litros" : "kg")})`}
+                      value={linha.quantidade}
+                      onChange={(v) => mudarLinha({ quantidade: v })}
+                      locale={LOCALE_ENTRADA}
+                      limites={LIMITES_ENTRADA}
+                      required
+                      error={erros[`linha-${k}-quantidade`]}
+                      span={transf.itens.length > 1 ? 3 : 5}
+                      testId={`transferencia-quantidade${sufixo}`}
+                    />
+                    {transf.itens.length > 1 ? (
+                      <div className="col-span-2 flex items-end">
+                        <button type="button" className="tb-btn" onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })} data-testid={`transferencia-remover${sufixo}`}>
+                          Remover
+                        </button>
+                      </div>
+                    ) : null}
+                    {conta.unidade && conta.quantidade ? (
+                      <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-conversao${sufixo}`}>
+                        = {Number(conta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {estoque}
+                      </p>
+                    ) : null}
+                    {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque. */}
+                    <CampoLotesSaida
+                      empresaId={empresaId}
+                      linha={{ ...linha, deposito: transf.origem, unidade: "KG", quantidade: conta.unidade ? (conta.quantidade ? paraCampo(conta.quantidade) : "") : linha.quantidade }}
+                      onMudar={(patch) => mudarLinha(patch)}
+                      testId={`transferencia-lotes${sufixo}`}
+                    />
+                    {conta.unidade && linha.produto?.controla_lote ? (
+                      <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
+                        As quantidades dos lotes são em {estoque} (a unidade de estoque).
+                      </p>
+                    ) : null}
+                    {erros[`linha-${k}-lotes`] ? <p className="col-span-12 text-[12px] text-red-700" role="alert">{erros[`linha-${k}-lotes`]}</p> : null}
+                  </div>
+                );
+              })}
+              {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+              <div className="col-span-12">
+                <button
+                  type="button"
+                  className="tb-btn"
+                  disabled={transf.itens.length >= MAX_ITENS_TRANSFERENCIA}
+                  onClick={() => mudarTransf({ itens: [...transf.itens, linhaVaziaTransferencia()] })}
+                  data-testid="transferencia-adicionar-produto"
+                >
+                  <Plus size={14} aria-hidden /> Adicionar produto
+                </button>
+              </div>
               <Observacao label="Observação" value={transf.observacao} onChange={(v) => mudarTransf({ observacao: v })} testId="transferencia-observacao" />
               <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">
                 O saldo sai do local de origem e entra no de destino com o mesmo custo médio. O servidor confere se há saldo suficiente.

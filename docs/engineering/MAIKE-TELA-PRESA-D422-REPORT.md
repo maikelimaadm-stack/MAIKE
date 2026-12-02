@@ -1,6 +1,6 @@
-# Tela presa no lugar (D-PROD-421)
+# Tela presa no lugar (D-PROD-422)
 
-**Data:** 2026-12-02 · **Decisão:** [D-PROD-421](./DECISIONS.md)
+**Data:** 2026-12-02 · **Decisão:** [D-PROD-422](./DECISIONS.md)
 
 ## Relato
 
@@ -26,7 +26,7 @@ No APK de teste, o proprietário viu telas "para cima", em posições diferentes
 
 ## Testes
 
-`tests/smoke/telaPresaD421.test.js`: TP1 (regra) e TP2 (guarda, painel interno livre).
+`tests/smoke/telaPresaD422.test.js`: TP1 (regra) e TP2 (guarda, painel interno livre).
 
 ## Entrega
 
