@@ -153,9 +153,11 @@ Não há reversão automática. Os valores das 10 colunas da entrada e das 2 da 
 
 | Passo | Quando | Quem | Resultado |
 |---|---|---|---|
-| GO da migration e da lista "O que sai do banco" | — | proprietário | pendente |
-| Backup | — | — | pendente |
-| Antes (§3) | — | — | pendente |
-| Aplicação (§4) | — | — | pendente |
-| Merge da PR | — | proprietário | pendente |
-| Depois (§5) | — | — | pendente |
+| GO da migration e da lista "O que sai do banco" | 2026-12-02 | proprietário | "Go pode continuar" escrito no chat, sobre a lista do §1; e "Aprovo" / "aprovo e autorizo você mexer no banco" na confirmação do banco |
+| Backup | 2026-12-02 | — | sem cópia manual: valem o backup diário automático do banco e a planilha Excel "Rebanho FAZENDA KAIMAN I 2026-12-01" entregue ao proprietário; as 9 tarefas tinham `lote_id` e `lote_nome` vazios (nada a anotar) |
+| Antes (§3) | 2026-12-02 09:2x UTC | agente | 89 concluídas, 0 abertas, última `20261203100000_rebanho_cadanimais_contract` com checksum `8d7b442e…d485`; 1 fazenda, 1 ativação; 84 entradas e 84 linhas (5.362 cabeças nas linhas e no cabeçalho); 99 grupos com **4.329 cabeças** (4.329 nas partidas ativas); 170 partidas, 95 pesos ativos, 121 eventos; 9 tarefas, 0 com lote; 0 rotinas citando `"CADANIMAIS"` |
+| Primeira tentativa | 2026-12-02 | agente | cancelada antes de rodar: a confirmação do banco ficou sem resposta; conferido depois que nada mudou (89 concluídas, colunas presentes) |
+| Aplicação (§4) | 2026-12-02 ~09:27 UTC | agente | caminho B, uma transação só (guarda do histórico + `migration.sql` integral + registro em `_prisma_migrations`); sem erro |
+| Merge da PR | 2026-12-02 09:28 UTC | agente, com o GO do proprietário | PR #503, squash `c29f4d0e`; publicação `dpl_DjM65Ubpb8aWEkYEZpV23PGSXTMT` pronta |
+| Depois (§5) | 2026-12-02 09:28 UTC | agente | 90 concluídas, checksum `7953afce…0c2e` igual ao pinado; 0 das 10 colunas do cabeçalho e 0 das 2 da tarefa; 84 entradas e 84 linhas (5.362); 99 grupos com **4.329 cabeças** (4.329 nas partidas ativas); 170 partidas, 95 pesos ativos, 121 eventos; 9 tarefas; 1 ativação |
+| Servidor novo no ar | 2026-12-02 09:30 UTC | agente | sem erro de servidor; só os avisos de inicialização de sempre |
