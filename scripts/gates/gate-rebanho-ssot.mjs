@@ -220,7 +220,9 @@ else {
 if (existsSync(join(ROOT, SERVICO_LEDGER))) {
   const src = semComentarios(ler(SERVICO_LEDGER));
   const cria = src.search(/rebanhoLedgerAtivacao\.create\(/);
-  if (cria < 0 || !/modelo: MODELO_PASTO_CATEGORIA/.test(src.slice(cria, cria + 600))) {
+  // Só dentro da chamada do create (até o primeiro `})`), não no registro de auditoria logo depois.
+  const chamada = cria < 0 ? '' : src.slice(cria, src.indexOf('})', cria) + 2);
+  if (cria < 0 || !/modelo: MODELO_PASTO_CATEGORIA/.test(chamada)) {
     falha('P410-MODELO-UNICO', `${SERVICO_LEDGER} não cria a ativação do ledger com modelo: MODELO_PASTO_CATEGORIA`);
   }
 }
