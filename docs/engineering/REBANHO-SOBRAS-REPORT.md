@@ -40,6 +40,6 @@ Decisão: **D-PROD-416**. Base: as pendências de [`REBANHO-ETAPA3C-REPORT.md`](
 ## O que ficou (e por quê)
 
 - **Rota `POST /movimentacoes-pecuaria`:** fica e responde 409 com o motivo (todo documento dela é material). Tirar a rota muda o contrato HTTP e os testes de permissão; não é código morto, é a recusa.
-- **`createMovimentacao`/`criarMovimentacao` do app** (`src/apis/lotes/lotesApi.js`, `src/services/loteManejoService.js`): sem uso, mas são arquivos da missão paralela dos renomes da entrada.
-- **Comentário em `backend/src/modules/referencias/propagationRules.js`** que cita `CAMPOS_DE_AREA`: o arquivo é da missão do CONTRACT da tarefa (pendência da etapa 5); a regra dele (propagar o nome novo da área nos documentos antigos) continua valendo.
+- ~~**`createMovimentacao`/`criarMovimentacao` do app** (`src/apis/lotes/lotesApi.js`, `src/services/loteManejoService.js`): sem uso, mas são arquivos da missão paralela dos renomes da entrada.~~ Saiu no código morto do rebanho (D-PROD-418, [`REBANHO-CODIGO-MORTO-REPORT.md`](./REBANHO-CODIGO-MORTO-REPORT.md)).
+- ~~**Comentário em `backend/src/modules/referencias/propagationRules.js`** que cita `CAMPOS_DE_AREA`: o arquivo é da missão do CONTRACT da tarefa (pendência da etapa 5); a regra dele (propagar o nome novo da área nos documentos antigos) continua valendo.~~ Corrigido no código morto do rebanho (D-PROD-418); a regra continua.
 - **Pendências que não são código morto** (seguem nos relatórios de origem): renomes de coluna da entrada (outra PR), CONTRACT de `LancamentoTarefa.lote_id`/`lote_nome` (precisa de migration), documentos que citam grupos antigos (dado, não código), fila `cocho.lancamento` versão 2 (offline), 404/409 no DELETE da tarefa (tela, fora do rebanho).
