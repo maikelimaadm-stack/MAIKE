@@ -216,8 +216,8 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 .b1ref .mdlc.b1-janela.b1-janela--tela-cheia:not(#mk-a) {
   width: 100%;
   max-width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: calc(100 * var(--mk-dvh, 1dvh));
+  max-height: calc(100 * var(--mk-dvh, 1dvh));
   border-radius: 0;
 }
 .b1ref .mdlc.b1-janela.b1-janela--tela-cheia .b1-janela__corpo:not(#mk-a) {

@@ -1616,9 +1616,9 @@
 .mk-ll-dlg.is-desktop:has(> .mk-ll > .mk-dp):not(#mk-padrao) {
   width: min(720px, calc(100vw - 48px));
   height: calc(100vh - 48px);
-  height: calc(100dvh - 48px);
+  height: calc(calc(100 * var(--mk-dvh, 1dvh)) - 48px);
   max-height: calc(100vh - 48px);
-  max-height: calc(100dvh - 48px);
+  max-height: calc(calc(100 * var(--mk-dvh, 1dvh)) - 48px);
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   background: #F9F9F7;
