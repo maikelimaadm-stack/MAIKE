@@ -9,12 +9,17 @@ import { pedirArmazenamentoPersistente } from '@/lib/offline/armazenamentoPersis
 import { isAppNativo } from '@/config/runtimeConfig'
 import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura'
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto'
+import { prenderTela } from '@/lib/app/telaPresa'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   // <React.StrictMode>
   <App />
   // </React.StrictMode>,
 )
+
+// D-PROD-420: a raiz da página nunca fica rolada (o teclado ou um formulário empurrando a tela para cima tirava o
+// cabeçalho do lugar e, no app, o mapa do Google sumia atrás da página).
+prenderTela()
 
 // D-PROD-294: app Android/iOS — avisa que este pacote abriu e confere versão nova.
 iniciarAtualizacaoAutomatica()
