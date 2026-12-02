@@ -19,6 +19,14 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · runbook [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md) |
 | Próximas | renames de coluna da entrada; offline |
 
+## Missão ativa (2026-12-02) — MAIKE-ESTOQUE-MOVIMENTOS: Editar, Duplicar e Excluir na transferência (D-PROD-417)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-417**: a transferência entre depósitos tem Editar, Duplicar e Excluir em Estoque → Movimentos; editar = excluir a antiga e lançar a nova |
+| Banco | sem migration (só tela) |
+| Relatório | [`MAIKE-ESTOQUE-TRANSFERENCIA-ACOES-D417-REPORT.md`](./MAIKE-ESTOQUE-TRANSFERENCIA-ACOES-D417-REPORT.md) |
+
 ## Missão ativa (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA, etapa 5: os outros módulos no rebanho novo (D-PROD-412)
 
 | Item | Estado |

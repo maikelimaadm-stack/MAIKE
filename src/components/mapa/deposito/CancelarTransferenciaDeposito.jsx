@@ -119,9 +119,9 @@ const limparPendente = (escopo, id) => {
 };
 
 /** Código do servidor preservado no `cause` do ApiError (o corpo da resposta). */
-const codigoDoServidor = (erro) => (typeof erro?.cause?.code === "string" ? erro.cause.code : null);
+export const codigoDoServidor = (erro) => (typeof erro?.cause?.code === "string" ? erro.cause.code : null);
 /** `field`/`reason` do envelope e os `details` do servidor, juntos. */
-const detalhesDoServidor = (erro) => {
+export const detalhesDoServidor = (erro) => {
   const corpo = erro?.cause && typeof erro.cause === "object" ? erro.cause : {};
   return { ...(erro?.details ?? {}), ...(corpo.details ?? {}), ...(corpo.reason ? { reason: corpo.reason } : {}), ...(corpo.field ? { field: corpo.field } : {}) };
 };
@@ -220,11 +220,13 @@ export const recarregarAposCancelarTransferencia = async (queryClient, empresaId
 };
 
 /**
- * @param {{ movimento: any, empresaId: string, escopo: string, onCancelado?: () => void }} props
+ * @param {{ movimento: any, empresaId: string, escopo: string, onCancelado?: () => void, semGatilho?: boolean, onFechado?: () => void }} props
+ *   D-PROD-417 — `semGatilho`: sem o botão "Excluir transferência" (quem monta já decidiu excluir, como o ⚡ da linha
+ *   de Estoque → Movimentos): o diálogo abre ao montar e `onFechado` avisa quando ele fecha, com ou sem exclusão.
  *   `movimento`: a perna da transferência que o cartão mostra (Saída na origem ou Entrada no destino), 'Ativa'.
  *   `escopo`: tenant + usuário (a pendência de um nunca aparece para outro no mesmo aparelho).
  */
-export default function CancelarTransferenciaDeposito({ movimento, empresaId, escopo, onCancelado }) {
+export default function CancelarTransferenciaDeposito({ movimento, empresaId, escopo, onCancelado, semGatilho = false, onFechado = undefined }) {
   const queryClient = useQueryClient();
   const online = useEstaOnline();
   const [aberto, setAberto] = React.useState(false);
@@ -252,6 +254,14 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
   // Ensaio que torna a ação obsoleta (já excluída / não ativa / não encontrada): relê ao fechar.
   const ensaioReason = elegibilidade.data?.elegivel === false ? elegibilidade.data?.detalhes?.reason : null;
   const ensaioErroCodigo = elegibilidade.isError ? codigoDoServidor(elegibilidade.error) : null;
+
+  const abrirSozinhoRef = React.useRef(/** @type {null | (() => void)} */ (null));
+  const abriuSozinho = React.useRef(false);
+  React.useEffect(() => {
+    if (!semGatilho || abriuSozinho.current) return;
+    abriuSozinho.current = true;
+    abrirSozinhoRef.current?.();
+  }, [semGatilho]);
 
   if (!id) return null;
   const pendente = cancelada ? null : lerPendenteTransferencia(escopo, id);
@@ -302,6 +312,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
   const fechar = (valor) => {
     if (!valor && enviando) return;
     setAberto(Boolean(valor));
+    if (!valor) onFechado?.();
     const obsoleto = ENSAIO_OBSOLETO.has(ensaioReason) || CODIGOS_NAO_ENCONTRADO.has(ensaioErroCodigo);
     if (!valor && (obsoleto || recarregarAoFecharRef.current)) {
       recarregarAoFecharRef.current = false;
@@ -334,6 +345,13 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
     toast.success(mensagem);
     await recarregarAposCancelarTransferencia(queryClient, empresaId);
     onCancelado?.();
+    onFechado?.();
+  };
+
+  // D-PROD-417: sem o botão, o diálogo abre sozinho (sem internet, a confirmação de guardar a exclusão).
+  abrirSozinhoRef.current = () => {
+    if (online) abrir();
+    else void excluirSemInternet().finally(() => onFechado?.());
   };
 
   /** @type {any} */
@@ -404,7 +422,7 @@ export default function CancelarTransferenciaDeposito({ movimento, empresaId, es
       className="mk-dp-hist__excluir"
       data-estado-cancelamento={cancelada ? "cancelada" : estado.habilitado ? (pendente ? "pendente" : "disponivel") : "sem-conexao"}
     >
-      {cancelada ? (
+      {semGatilho ? null : cancelada ? (
         <p role="status" className="max-w-full text-[11px] leading-snug text-slate-600">
           Transferência excluída.
         </p>

@@ -11939,4 +11939,19 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **GARANTIA:** nada grava rebanho diferente; os totais são os mesmos (nenhum comando, posição, partida ou leitura mudou).
 - **Fica:** a rota `POST /movimentacoes-pecuaria` (responde 409 com o motivo; tirar a rota muda o contrato HTTP e as permissões); o `createMovimentacao`/`criarMovimentacao` do app (`src/apis/lotes/lotesApi.js`, `src/services/loteManejoService.js`, sem uso; arquivos da missão paralela dos renomes); o comentário de `backend/src/modules/referencias/propagationRules.js` que cita `CAMPOS_DE_AREA` (o arquivo é da missão do CONTRACT da tarefa); a fila offline.
 
-<!-- Próxima decisão: D-PROD-417 -->
+## D-PROD-417 — Estoque: Editar, Duplicar e Excluir na transferência entre depósitos
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: "lancei um movimento de produto no estoque [...] e não consigo editar; eu tenho que poder editar etc. iguais os outros" (a transferência nº 148/149) · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-417. O marcador passa a D-PROD-418.
+
+- **Problema:** em Estoque → Movimentos, a transferência entre depósitos só tinha "Ver detalhes"; a barra dizia para corrigir "por lá", mas a transferência é lançada nesta mesma tela.
+- **Decisão:** as duas pernas de uma transferência ativa ganham Editar, Duplicar e Excluir, no ⚡ da linha e na barra de cima.
+  - **Excluir:** o mesmo diálogo e o mesmo estorno seguro do mapa (D-PROD-268): o produto volta ao depósito de origem.
+  - **Duplicar:** abre uma transferência nova com produto, depósitos e quantidade, na data de hoje.
+  - **Editar:** abre a transferência com a data dela; salvar exclui a antiga e lança a nova, nessa ordem. Não é uma operação única no servidor: se a nova falhar depois da exclusão, a tela avisa, fica aberta e o reenvio não exclui de novo.
+  - **Permissões:** Duplicar pede a ação `entrada`; Excluir pede a permissão de excluir lançamentos do estoque (a do mapa); Editar pede as duas.
+  - **Servidor:** nada mudou; a tela usa os comandos que já existiam.
+- **Testes:** `tests/smoke/estoqueNovoMovimento.test.jsx` (menu por permissão, duplicar, editar na ordem certa, falha no meio da edição, excluir).
+
+<!-- Próxima decisão: D-PROD-418 -->
