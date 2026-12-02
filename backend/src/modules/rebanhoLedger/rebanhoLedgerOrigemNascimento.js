@@ -11,7 +11,7 @@
  *  - `cliente_id`/`empresa_id` do evento; `numero_entrada` pela mesma sequência das entradas (`EntidadeCodigoSequencia`,
  *    entidade `Lote`, escopo do tenant — como o cadastro); o rótulo é calculado na leitura ("Nascimento · Nº <n> ·
  *    dd/mm/aaaa"; etapa 3C: sem `nome` gravado);
- *  - `data_entrada` = dia do evento; `area_entrada_*` = a área do nascimento (setor da área);
+ *  - `data_entrada` = dia do evento; `area_destino_*` (etapa 3D; era `area_entrada_*`) = a área do nascimento (setor da área);
  *  - UMA linha (`CADANIMAISLINHA`, etapa 3B-2) com os filhotes do evento e a classificação do filhote (categoria vazia
  *    quando o evento tem filhotes de mais de uma classificação); etapa 3C: o cabeçalho não guarda saldo;
  *  - `origem 'NASCIMENTO'`, `tipo 'NASCIMENTO'`, `nascimento_evento_id`;

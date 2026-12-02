@@ -111,7 +111,9 @@ export const DEPENDENTES_NOME_AREA = Object.freeze([
   { tabela: 'PontoSuplementacao', chave: 'area_vinculada_id', valores: nomeDaArea('area_vinculada_nome') },
   { tabela: 'Bebedouro', chave: 'pasto_id', valores: nomeDaArea('pasto_nome') },
   { tabela: 'MovimentacaoEstoque', chave: 'area_vinculada_id', valores: nomeDaArea('area_vinculada_nome') },
-  // Os mesmos pares que movimentacaoMapaService resolve na escrita (CAMPOS_DE_AREA).
+  // Pares id → nome da área gravados nos documentos do mapa (os antigos também): o nome novo continua chegando a eles.
+  // O POST genérico que resolvia esses nomes na escrita saiu nas sobras 3C/5 (D-PROD-416); os comandos do rebanho
+  // gravam o nome lido do banco. Na entrada (CADANIMAIS, acima) a área é `area_destino_*` desde a etapa 3D.
   { tabela: 'MovimentacaoMapa', documento: true, chave: 'area_id', valores: nomeDaArea('area_nome') },
   { tabela: 'MovimentacaoMapa', documento: true, chave: 'area_origem_id', valores: nomeDaArea('area_origem_nome') },
   { tabela: 'MovimentacaoMapa', documento: true, chave: 'area_destino_id', valores: nomeDaArea('area_destino_nome') },
