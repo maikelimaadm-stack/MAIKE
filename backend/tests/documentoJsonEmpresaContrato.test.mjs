@@ -15,7 +15,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { documentoComoPublico } from '../src/shared/jsonDocument/jsonDocumentPublic.js';
 
@@ -56,9 +56,9 @@ const cenario = async () => {
   const prisma = getPrismaClient();
   const { cliente, credenciais } = await criarTenant({ papelTenant: 'administrador' }); // R2: documento sem tipo é só do administrador real
   const { corpo } = await autenticarNoApp(app, credenciais);
-  // O POST genérico de fato material só passa na fazenda sem a ativação (que, depois da etapa 3C, D-PROD-413, só existe
-  // em teste): este contrato é o da leitura do documento JSON, não do rebanho.
-  const empresa = await prisma.empresa.create({ data: { cliente_id: cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  // Sobras 3C/5 (D-PROD-416): fazenda com a ativação, como toda fazenda real. O POST genérico do rebanho recusa o
+  // fato material; nas duas rotas do rebanho o documento vem do banco (formato real) e o contrato da LEITURA é o mesmo.
+  const empresa = await criarEmpresaNoLedger(prisma, { data: { cliente_id: cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   return { token: corpo.token, cliente, empresa };
 };
 
@@ -86,6 +86,9 @@ describe('documentoComoPublico — unidade', () => {
  * tenant e da empresa (antes aceitava documento órfão). O contrato verificado
  * aqui — `empresa_id` da coluna, sem `cliente_id` — não muda.
  */
+/** Rotas do rebanho: o POST genérico recusa fato material (409); o documento antigo vem do banco. */
+const MODELO_DA_ROTA_DO_REBANHO = Object.freeze({ '/movimentacoes-mapa': 'movimentacaoMapa', '/movimentacoes-pecuaria': 'movimentacaoPecuaria' });
+
 const extrasDaRota = async (rota, cliente, empresa) => {
   if (rota !== '/bebedouros-historico') return {};
   const bebedouro = await getPrismaClient().bebedouro.create({ data: { cliente_id: cliente.id, empresa_id: empresa.id, nome: 'B1', tipo: 'Cocho' } });
@@ -102,9 +105,17 @@ describe('rotas JSON — empresa_id na leitura (todas as consumidoras do seriali
         headers: auth(token),
         payload: { empresa_id: empresa.id, observacoes: 'sintético', ...(await extrasDaRota(rota, cliente, empresa)) },
       });
-      assert.equal(criado.statusCode, 201, criado.body);
-      assert.equal(criado.json().empresa_id, empresa.id, 'resposta do POST');
-      assert.equal(criado.json().cliente_id, undefined);
+      const modeloDoRebanho = MODELO_DA_ROTA_DO_REBANHO[rota];
+      if (modeloDoRebanho) {
+        assert.equal(criado.statusCode, 409, criado.body);
+        assert.equal(criado.json().code, 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
+        assert.equal(await getPrismaClient()[modeloDoRebanho].count({ where: { cliente_id: cliente.id } }), 0, 'nada gravado');
+        await getPrismaClient()[modeloDoRebanho].create({ data: { cliente_id: cliente.id, empresa_id: empresa.id, dados: { observacoes: 'sintético' } } });
+      } else {
+        assert.equal(criado.statusCode, 201, criado.body);
+        assert.equal(criado.json().empresa_id, empresa.id, 'resposta do POST');
+        assert.equal(criado.json().cliente_id, undefined);
+      }
 
       const lista = await app.inject({ method: 'GET', url: rota, headers: auth(token) });
       assert.equal(lista.statusCode, 200);
@@ -164,7 +175,9 @@ describe('MovimentacaoMapa — registros reais sem empresa_id em dados', () => {
   test('outro tenant não lê os documentos', async () => {
     const a = await cenario();
     const b = await cenario();
-    await app.inject({ method: 'POST', url: '/movimentacoes-mapa', headers: auth(a.token), payload: { empresa_id: a.empresa.id, tipo: 'Pesagem' } });
+    // Sobras 3C/5 (D-PROD-416): o documento do tenant A vem do banco (o POST genérico recusa o fato material).
+    await getPrismaClient().movimentacaoMapa.create({ data: { cliente_id: a.cliente.id, empresa_id: a.empresa.id, dados: { tipo: 'Pesagem' } } });
+    assert.equal((await app.inject({ method: 'GET', url: '/movimentacoes-mapa', headers: auth(a.token) })).json().length, 1, 'o dono lê');
     const r = await app.inject({ method: 'GET', url: '/movimentacoes-mapa', headers: auth(b.token) });
     assert.equal(r.statusCode, 200);
     assert.deepEqual(r.json(), []);

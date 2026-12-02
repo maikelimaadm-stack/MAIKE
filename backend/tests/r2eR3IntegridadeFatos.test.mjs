@@ -11,7 +11,6 @@ import { randomUUID } from 'node:crypto';
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
-import { criarEmLote as criarMovMapaEmLote } from '../src/modules/movimentacoesMapa/movimentacaoMapaService.js';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -247,10 +246,7 @@ describe('R3 P3 — renomeação informativa tem formato fechado', () => {
     const real = await req('POST', '/movimentacoes-mapa', c.tok, ren);
     assert.equal(real.statusCode, 201, real.body);
     assert.equal(await prisma().partidaRebanho.count({ where: { cliente_id: c.cliente.id, NOT: { evento: { tipo: 'ENTRADA' } } } }), 0);
-    const contexto = { auth: { clienteId: c.cliente.id, usuarioId: (await prisma().usuario.findFirst({ where: { cliente_id: c.cliente.id } })).id }, requestId: 'r3' };
-    const antes = await contagem(c);
-    await assert.rejects(criarMovMapaEmLote(contexto, [{ ...ren, quantidade_animais: 100 }]), (e) => e.code === 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
-    assert.deepEqual(await contagem(c), antes);
+    // Sobras 3C/5 (D-PROD-416): o caminho em lote pelo service (`criarEmLote`, sem rota nem chamador) saiu.
     await verificar(c);
   });
 

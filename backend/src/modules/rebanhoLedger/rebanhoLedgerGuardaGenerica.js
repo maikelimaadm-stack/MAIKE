@@ -1,9 +1,8 @@
 /**
- * PR174-R2 (D-PROD-107) — numa empresa ATIVADA no ledger, fato que muda
- * saldo, classificação, peso ou estado do rebanho só entra pelos comandos
- * certificados (transação + idempotência + partidas). O POST genérico
- * (`/movimentacoes-mapa`, `/movimentacoes-pecuaria`, unitário ou em lote no
- * service) não grava "histórico de manejo" sem efeito no ledger.
+ * PR174-R2 (D-PROD-107) — fato que muda saldo, classificação, peso ou estado do
+ * rebanho só entra pelos comandos certificados (transação + idempotência +
+ * partidas). O POST genérico (`/movimentacoes-mapa`, `/movimentacoes-pecuaria`)
+ * não grava "histórico de manejo" sem efeito no ledger.
  *
  * Contrato (whitelist FECHADA de documentação informativa, por FORMATO):
  *  - MovimentacaoMapa `tipo: 'Entrada'` + `motivo: 'Renomear Lote'` com SOMENTE
@@ -12,12 +11,15 @@
  *    campo com valor (quantidade, área, categoria, peso, linhas…) faz o
  *    documento ser material — mesmo com os rótulos de renomeação (PR174-R3).
  *    `lote_id` de POSIÇÃO também é material (renomear é do cadastro).
- * Todo o resto, numa empresa ativada → 409 REBANHO_LEDGER_SOMENTE_POR_COMANDO,
- * antes de inserir, auditar ou reservar chave.
+ * Todo o resto é recusado antes de inserir, auditar ou reservar chave:
+ *  - fazenda com a ativação do ledger → 409 REBANHO_LEDGER_SOMENTE_POR_COMANDO;
+ *  - fazenda sem a ativação → 409 REBANHO_LEDGER_INATIVO (sobras 3C/5,
+ *    D-PROD-416: desde a etapa 3C toda fazenda tem a ativação; o caminho que
+ *    gravava o fato material sem ledger saiu).
  *
  * A empresa vem do documento E de cada lote/posição citado (cadastro ou
  * posição): informar outra empresa no corpo não contorna a guarda. Tenant só
- * do auth_context. Empresa LEGADA: comportamento aprovado intacto.
+ * do auth_context.
  */
 import { AppError } from '../../shared/errors/AppError.js';
 import { normal } from './rebanhoLedgerNucleo.js';
@@ -66,18 +68,19 @@ export const exigirFatoGenericoForaDoLedger = async (tx, clienteId, documentos, 
     ]);
     for (const x of [...lotes, ...posicoes]) empresas.add(x.empresa_id);
   }
-  if (!empresas.size) return;
-  // Serializa com a ativação (que trava a Empresa FOR UPDATE): sem janela em
-  // que o POST lê "não ativada" e a ativação lê "sem histórico" ao mesmo tempo.
-  await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${clienteId} AND id = ANY(${[...empresas].sort()}::text[]) ORDER BY id FOR SHARE`;
+  // `empresa_id` é obrigatório no documento (montarDocumento): sempre há empresa aqui. A ativação só escolhe o código
+  // da recusa; nos dois casos nada é gravado.
   const ativa = await tx.rebanhoLedgerAtivacao.findFirst({ where: { cliente_id: clienteId, empresa_id: { in: [...empresas] } }, select: { empresa_id: true } });
-  if (ativa) {
-    throw new AppError('REBANHO_LEDGER_SOMENTE_POR_COMANDO', 'nesta empresa o rebanho é controlado por posições: registre o manejo pelo comando certificado (nada foi gravado)', {
-      details: {
-        empresa_id: ativa.empresa_id,
-        entidade,
-        comandos: ['/rebanho/comandos/transferencia', '/movimentacoes-mapa/comandos/baixa-rebanho', '/movimentacoes-mapa/comandos/manejo-rebanho', '/rebanho/comandos/identificador'],
-      },
+  if (!ativa) {
+    throw new AppError('REBANHO_LEDGER_INATIVO', 'o controle por posições não está ativo nesta fazenda: o manejo só entra pelos comandos do rebanho (nada foi gravado)', {
+      details: { empresa_id: [...empresas].sort()[0] ?? null, entidade },
     });
   }
+  throw new AppError('REBANHO_LEDGER_SOMENTE_POR_COMANDO', 'nesta empresa o rebanho é controlado por posições: registre o manejo pelo comando certificado (nada foi gravado)', {
+    details: {
+      empresa_id: ativa.empresa_id,
+      entidade,
+      comandos: ['/rebanho/comandos/transferencia', '/movimentacoes-mapa/comandos/baixa-rebanho', '/movimentacoes-mapa/comandos/manejo-rebanho', '/rebanho/comandos/identificador'],
+    },
+  });
 };
