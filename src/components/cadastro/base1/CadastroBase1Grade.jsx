@@ -85,6 +85,8 @@ export function colunasBase1(defs) {
  *   card (texto e cor); padrão: as iniciais do título
  * @param {(row: object) => import('react').ReactNode} [props.cardsSubtitle] opt-in (D-PROD-237): a linha abaixo do
  *   título do card; padrão: o código
+ * @param {(row: object) => import('react').ReactNode} [props.renderDetalheDaLinha] opt-in (D-PROD-418): linha extra
+ *   abaixo da linha na grade (ver `Base1Grid`).
  * @param {(row: object, anterior: object|null) => import('react').ReactNode} [props.cardsSeparador] opt-in (D-PROD-394): faixa
  *   de grupo antes do card (ver `Base1Cards`).
  * @param {(row: object) => import('react').ReactNode} [props.cardsBody] opt-in (D-PROD-267): o corpo inteiro do card,
@@ -134,6 +136,7 @@ export default function CadastroBase1Grade({
   cardsSubtitle = undefined,
   cardsBody = undefined,
   cardsSeparador = undefined,
+  renderDetalheDaLinha = undefined,
 }) {
   // Dentro da lista integrada (chrome com portalComprasSkin) a grade herda os
   // cabeçalhos de referência e o "Filtrar por campo" do motor: antes cada tela
@@ -801,6 +804,7 @@ export default function CadastroBase1Grade({
         colunaSelecao={colunaSelecao}
         selecaoSticky={selecaoSticky}
         renderAcoesDaLinha={renderAcoesDaLinha}
+        renderDetalheDaLinha={renderDetalheDaLinha}
         autoFitKeys={autoFitKeys}
         onFilter={(k) => setMenuFiltroAberto(k)}
         onClearFilter={(k) => {

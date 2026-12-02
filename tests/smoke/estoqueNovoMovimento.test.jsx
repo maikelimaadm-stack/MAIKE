@@ -287,6 +287,18 @@ const criarRoteador = () => {
       estado.entradas = estado.entradas.map((x) => (x.id === e.id ? excluida : x));
       return { status: 200, body: { ...excluida, replay: false } };
     }
+    // D-PROD-418: a lista por documento — a entrada e1 com dois produtos, a saída s1, o ajuste e a transferência.
+    if (path === '/estoque/documentos' && method === 'GET') {
+      const itemSal = { ...MOV_ENTRADA, id: 'me2', numero: '109', produto_id: 'p-sal', produto_nome: 'Sal mineral', quantidade: '20.0000', valor_total: '800.0000' };
+      const doc = (id, tipo_documento, m, itens, extra = {}) => ({ ...m, id, chave: id, tipo_documento, movimento_id: m.id, itens_quantidade: itens.length, itens, valor_total: m.valor_total, motivo: null, ...extra });
+      const items = [
+        doc(MOV_TRANSF.id, 'transferencia', MOV_TRANSF, [MOV_TRANSF]),
+        doc('ajuste_estoque:aj1', 'ajuste', { ...MOV_AJUSTE, numero: '5' }, [MOV_AJUSTE]),
+        doc('saida_estoque:s1', 'saida', { ...MOV_SAIDA, numero: '3' }, [MOV_SAIDA]),
+        doc('entrada_estoque:e1', 'entrada', { ...MOV_ENTRADA, numero: '7' }, [MOV_ENTRADA, itemSal], { valor_total: '5900.0000', produto_nome: null, quantidade: null }),
+      ];
+      return { status: 200, body: { items, next_cursor: null, has_more: false, total: items.length, limit: 100 } };
+    }
     if (path === '/movimentacoes-estoque/mt1/elegibilidade-cancelamento-transferencia' && method === 'GET') return { status: 200, body: { elegivel: true, pode_cancelar: true, codigo: null, motivo: null, detalhes: null, efeitos: null } };
     if (path === '/movimentacoes-estoque/mt1/cancelar-transferencia' && method === 'POST') {
       if (estado.falhaDoCancelamento) return estado.falhaDoCancelamento;
@@ -311,6 +323,8 @@ beforeEach(async () => {
   vi.resetModules();
   vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
   window.localStorage.clear();
+  // D-PROD-418: estes testes são da lista por PRODUTO (linha a linha); a lista por documento tem os próprios testes.
+  window.localStorage.setItem('estoque_movimentos_visao_v1', 'produto');
   window.sessionStorage.clear();
   window.localStorage.setItem('empresa_selecionada_id', 'emp-1');
   window.localStorage.setItem('empresa_selecionada_cliente_id', 'cli-1');
@@ -1449,6 +1463,43 @@ describe('D-PROD-417 — Editar, Duplicar e Excluir na transferência entre dep�
     expect(posts(CANCELAR)[0].body.empresa_id).toBe('emp-1');
     expect(String(posts(CANCELAR)[0].body.operation_id).length).toBeGreaterThan(7);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('D-PROD-418 — Movimentos por documento (a seta abre os produtos)', () => {
+  const porDocumento = () => window.localStorage.setItem('estoque_movimentos_visao_v1', 'documento');
+  const linhaDo = async (numero) => (await screen.findByText(numero, { selector: 'td' })).closest('tr');
+
+  it('uma linha por documento; a seta abre e fecha a subtabela com os produtos', async () => {
+    porDocumento();
+    await abrirMovimentos();
+    const linha = await linhaDo('7');
+    expect(within(linha).getByText('Ureia e mais 1')).toBeTruthy();
+    expect(within(linha).getByText('2')).toBeTruthy();
+    expect(screen.queryByTestId('documento-produtos-entrada_estoque:e1')).toBeNull();
+    fireEvent.click(within(linha).getByRole('button', { name: 'Ver os produtos do documento nº 7' }));
+    const sub = await screen.findByTestId('documento-produtos-entrada_estoque:e1');
+    expect(within(sub).getAllByTestId('documento-produto').map((l) => l.firstChild.textContent)).toEqual(['Ureia', 'Sal mineral']);
+    expect(posts('/estoque/entradas')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar os produtos do documento nº 7' }));
+    await waitFor(() => expect(screen.queryByTestId('documento-produtos-entrada_estoque:e1')).toBeNull());
+    expect(backend.chamadas.some((c) => c.path === '/estoque/documentos')).toBe(true);
+  });
+
+  it('"Editar" no ⚡ do documento abre a entrada INTEIRA (todos os produtos) para editar', async () => {
+    porDocumento();
+    await abrirMovimentos();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ações do movimento nº 7' }));
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Editar' }));
+    expect((await screen.findAllByText('Editar entrada nº 7')).length).toBeGreaterThan(0);
+  });
+
+  it('dois cliques no documento abrem o detalhe dele; "Por produto" volta à lista linha a linha', async () => {
+    porDocumento();
+    await abrirMovimentos();
+    fireEvent.doubleClick(await linhaDo('3'));
+    expect(await screen.findByTestId('janela-saida-estoque')).toBeTruthy();
+    expect(window.localStorage.getItem('estoque_movimentos_visao_v1')).toBe('documento');
   });
 });
 

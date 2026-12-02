@@ -101,6 +101,16 @@ export const MODO_CUSTO_MEDIO = 'CUSTO_MEDIO';
  * escolhida (o custo da nota) e nenhuma camada é reavaliada. O estorno e o replay decidem pela marca, não pelo cadastro.
  */
 export const MODO_LOTE = 'LOTE';
+/**
+ * D-PROD-418 — as origens que são um DOCUMENTO do estoque (o id dele em `lancamento_origem_id`) e o tipo de cada uma,
+ * para a lista de Movimentos por documento. A origem `entrada_estoque` só é citada aqui (P7, D-PROD-257).
+ */
+export const TIPO_DOCUMENTO_POR_ORIGEM = Object.freeze({
+  [ORIGEM_ENTRADA_ESTOQUE]: 'entrada',
+  [ORIGEM_SAIDA_ESTOQUE]: 'saida',
+  [ORIGEM_AJUSTE_ESTOQUE]: 'ajuste',
+});
+
 const ORIGENS_SISTEMA = new Set([ORIGEM_SISTEMA, ORIGEM_ABASTECIMENTO, ORIGEM_SUPLEMENTACAO, ORIGEM_DEPOSITO, ORIGEM_ENTRADA_ESTOQUE, ORIGEM_APONTAMENTO, ORIGEM_SAIDA_ESTOQUE, ORIGEM_AJUSTE_ESTOQUE]);
 /** `exclusao_somente_em` por origem. As 2 origens da P3/P1 não mudam; as 2 da P0 mantêm os valores gravados antes da P0. */
 const EXCLUSAO_SOMENTE_EM = Object.freeze({
