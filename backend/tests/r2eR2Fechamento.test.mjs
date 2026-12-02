@@ -1,7 +1,7 @@
 /**
  * PR174-R2 (D-PROD-107) — fechamento de três lacunas de integridade do ledger:
  *  A) reset de teste × respostas idempotentes órfãs e documentos vinculados;
- *  B) POST genérico (unitário/lote/alias) não registra fato material em empresa ativada;
+ *  B) POST genérico (unitário/alias) não registra fato material — com ou sem a ativação (sobras 3C/5, D-PROD-415);
  *  C) causalidade de PESO: cancelamento/retroativo que mudaria peso derivado posterior.
  * Tudo em PostgreSQL real + HTTP autenticado; cada recusa confere ZERO mudança.
  */
@@ -13,8 +13,8 @@ import { randomUUID } from 'node:crypto';
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
-import { criarEmLote as criarMovMapaEmLote } from '../src/modules/movimentacoesMapa/movimentacaoMapaService.js';
-import { criarEmLote as criarMovPecEmLote } from '../src/modules/movimentacoesPecuaria/movimentacaoPecuariaService.js';
+import * as servicoMovMapa from '../src/modules/movimentacoesMapa/movimentacaoMapaService.js';
+import * as servicoMovPec from '../src/modules/movimentacoesPecuaria/movimentacaoPecuariaService.js';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -88,6 +88,7 @@ const contagem = async (c) => {
     partidas: await p.partidaRebanho.count({ where: w }),
     pesos: await p.pesoRebanho.count({ where: w }),
     movs: await p.movimentacaoMapa.count({ where: w }),
+    movsPec: await p.movimentacaoPecuaria.count({ where: w }),
     audits: await p.auditLog.count({ where: w }),
     ops: await p.operacaoIdempotente.count({ where: w }),
   };
@@ -132,14 +133,9 @@ describe('R2 B — POST genérico não registra fato material numa empresa ativa
     await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: c.empresa.id, tipo: 'Junção de Lotes', lote_id: l.id }), 409, 'JUNCAO_SOMENTE_POR_COMANDO');
     // Alias: MovimentacaoPecuaria.
     await exigirNadaGravado(c, () => req('POST', '/movimentacoes-pecuaria', c.tok, { empresa_id: c.empresa.id, tipo: 'Morte', lote_id: l.id, quantidade: 3 }), 409, 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
-    // Lote via service (não há rota HTTP de lote).
-    const usuario = await prisma().usuario.findFirst({ where: { cliente_id: c.cliente.id } });
-    const contexto = { auth: { clienteId: c.cliente.id, usuarioId: usuario.id, papelTenant: 'administrador' }, requestId: 'r2-b1' };
-    for (const criar of [criarMovMapaEmLote, criarMovPecEmLote]) {
-      const antes = await contagem(c);
-      await assert.rejects(criar(contexto, [{ empresa_id: c.empresa.id, tipo: 'Transferência de Área', lote_id: l.id, quantidade_animais: 1 }]), (e) => e.code === 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
-      assert.deepEqual(await contagem(c), antes);
-    }
+    // Sobras 3C/5 (D-PROD-415): o "lote via service" (`criarEmLote`, sem rota HTTP nem chamador) saiu dos dois services.
+    assert.equal('criarEmLote' in servicoMovMapa, false);
+    assert.equal('criarEmLote' in servicoMovPec, false);
     assert.equal((await req('POST', '/movimentacoes-mapa/bulk', c.tok, [{ tipo: 'Morte' }])).statusCode, 404, 'não existe rota HTTP de lote');
     // Informativo declarado: renomear lote (sem efeito em saldo) continua.
     const ren = await req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: c.empresa.id, tipo: 'Entrada', motivo: 'Renomear Lote', lote_id: l.id, lote: 'L2', observacoes: 'Renomear Lote: "L" → "L2"' });
@@ -150,6 +146,20 @@ describe('R2 B — POST genérico não registra fato material numa empresa ativa
 
   // Etapa 3C (D-PROD-413): B2 (empresa legada com POST genérico) e B3 (ativação × POST genérico) saíram — toda
   // fazenda nasce no ledger.
+
+  test('B2 (sobras 3C/5, D-PROD-415): fazenda SEM a ativação (só existe em teste) → fato material 409 REBANHO_LEDGER_INATIVO, nada gravado; o caminho sem ledger saiu', async () => {
+    const c = await cenario();
+    const p = prisma();
+    const semLedger = await p.empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 3, fuso_horario: 'America/Sao_Paulo', apelido: 'SEM', nome: 'Sem ativação' } });
+    for (const tipo of MATERIAIS) {
+      await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: semLedger.id, tipo, lote: 'X', quantidade_animais: 5, data_movimentacao: '2026-11-02' }), 409, 'REBANHO_LEDGER_INATIVO');
+    }
+    await exigirNadaGravado(c, () => req('POST', '/movimentacoes-pecuaria', c.tok, { empresa_id: semLedger.id, tipo: 'Morte', quantidade: 3 }), 409, 'REBANHO_LEDGER_INATIVO');
+    await exigirNadaGravado(c, () => req('POST', '/movimentacoes-pecuaria', c.tok, { empresa_id: semLedger.id, observacoes: 'documento sem tipo' }), 409, 'REBANHO_LEDGER_INATIVO');
+    // Citar um lote de fazenda ativada continua dando o código da ativada, mesmo com a empresa sem ativação no corpo.
+    const l = await entrada(c, { nome: 'L', qtd: 10 });
+    await exigirNadaGravado(c, () => req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: semLedger.id, tipo: 'Morte', lote_id: l.id, quantidade_animais: 1 }), 409, 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
+  });
 
 });
 
