@@ -34,7 +34,7 @@ Decisão: **D-PROD-418**. Base: o "O que ficou" de [`REBANHO-SOBRAS-REPORT.md`](
 
 - `tests/smoke/loteManejo.test.js`: saem os testes que só testavam o que saiu (validação temporal, decisões do manejo antigo, `criarMovimentacao`, falha parcial). Entram 3 provas de que essas funções não existem mais no service, na API de lotes e no domínio, e de que `ordemTemporal.js` sumiu.
 - Mocks sem as funções que não existem mais (`criarMovimentacao`, `atualizarLote`, `buscarLoteDoHistorico`, `consultarCancelamentoMovimentacao`, `listarTodosLotes`) em `rebanhoEtapa4Identificador`, `exclusaoMovimentacao`, `editarInformacaoPosicao`, `cartaoHistoricoIgualManejo`, `historicoMovimentacoes`, `detalhesLoteHistoricoAreas`, `abaHistoricoPasto`, `abaHistoricoExcluirMovimento(Real)`, `dProd123HistoricoOcorrencia`, `dProd123HistoricoR2`, `movimentacaoSemLancarSuplementacao` e no stub do E2E. As asserções "não foi chamada" sobre função que não existe saíram junto (eram sempre verdadeiras).
-- **`npm run verify:all`** (local, PostgreSQL 16, banco de teste próprio, em partes): ver "Resultado" abaixo.
+- **`npm run verify:all`**: ver "Resultado" abaixo.
 
 ## O que ficou (e por quê)
 
@@ -48,4 +48,15 @@ Decisão: **D-PROD-418**. Base: o "O que ficou" de [`REBANHO-SOBRAS-REPORT.md`](
 
 ## Resultado
 
-(preenchido abaixo)
+`npm run verify:all` local (PostgreSQL 16, banco de teste próprio, em partes):
+
+| Parte | Resultado |
+|---|---|
+| todas as etapas menos `test:backend` e `test:smoke` (gates, testes dos gates, tipos, lint, build, build do admin), com o relatório e a decisão já na branch | **PASS** ("TODAS AS ETAPAS PASSARAM") |
+| `test:smoke` | **PASS** — 422 arquivos, 4.893 testes, 0 falha |
+| `test:backend` 1/4 | **PASS** — 674 pass + 6 todo, 0 falha (banco recriado) |
+| `test:backend` 2/4 | **PASS** — 478 pass, 0 falha |
+| `test:backend` 3/4 | **PASS** — 666 pass, 0 falha |
+| `test:backend` 4/4 | **PASS** — 681 pass, 0 falha |
+
+Observações de ambiente (nada a ver com esta missão): na primeira rodada a cópia de trabalho não tinha `node_modules` próprio; os testes que abrem `node_modules/prisma` e os remendos do mapa nativo falharam por isso e passaram com o `node_modules` disponível. Numa rodada do shard 1, `estoqueP0ReconciliacaoR2` (RX1, orçamento de leitura do `AuditLog`) falhou no banco reaproveitado, a mesma falha anotada na 3C, na 3D e nas sobras; com o banco recriado, passa.
