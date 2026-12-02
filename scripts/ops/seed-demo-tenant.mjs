@@ -254,8 +254,6 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
         grupo_atividade_nome: grupo.nome_grupo,
         status: DEMO.lancamento.status,
         prioridade: DEMO.lancamento.prioridade,
-        lote_id: lote?.id ?? null,
-        lote_nome: lote ? `${lote.motivo_entrada} · Nº ${lote.numero_lote}` : null,
         setor_nome: setor?.nome ?? null,
       },
     });

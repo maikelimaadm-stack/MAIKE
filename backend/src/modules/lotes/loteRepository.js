@@ -154,7 +154,7 @@ const filtroJsonLoteId = (loteId) => ({
 });
 
 /**
- * Cinco famílias de vínculo (paridade deleteRules / P1.3).
+ * Quatro famílias de vínculo (paridade deleteRules / P1.3; a tarefa saiu na etapa 3C: ela cita o grupo, não a entrada).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {string} clienteId
  * @param {string} loteId
@@ -179,11 +179,7 @@ export const motivoBloqueioExclusaoLote = async (tx, clienteId, loteId) => {
   });
   if (suplementacao) return 'suplementacao_lote';
 
-  const tarefa = await tx.lancamentoTarefa.findFirst({
-    where: { cliente_id: clienteId, lote_id: loteId },
-    select: { id: true },
-  });
-  if (tarefa) return 'lancamentos_tarefa';
+  // Etapa 3C: a tarefa cita só o grupo do pasto (`posicao_id`); as colunas `lote_id`/`lote_nome` da tarefa saíram.
 
   const manejo = await tx.manejoTecnicoRebanho.findFirst({
     where: { cliente_id: clienteId, dados: filtroJsonLoteId(loteId) },

@@ -264,8 +264,8 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   '20261202100000_rebanho_modelo_pasto_categoria': '2b5e34d81081c5664ca08635b6d5511ca3a605e5abc855c687496033efb265b0',
   // D-PROD-411 (etapa 3B-2): CONTRACT — CADANIMAIS e limpeza do banco (entrada em MIGRATIONS_CONTRACT_APROVADAS).
   '20261203100000_rebanho_cadanimais_contract': '8d7b442ed35e8bcd8a66ed249aff0aa5079c8380c3492bb087495f0faecbd485',
-  // D-PROD-413 (etapa 3C): CONTRACT — sai o saldo e o nome do cabeçalho da entrada (entrada em MIGRATIONS_CONTRACT_APROVADAS).
-  '20261204100000_rebanho_cadanimais_cabecalho_contract': '08623606a023cafa3c190a792bbaaa8814e11994bdbf4266302ec06778f7a94f',
+  // D-PROD-413 (etapa 3C): CONTRACT — sai o saldo e o nome do cabeçalho da entrada e o lote da tarefa (entrada em MIGRATIONS_CONTRACT_APROVADAS).
+  '20261204100000_rebanho_cadanimais_cabecalho_contract': '7953afced1792d00879da9d9e7fa1b6009efbc2e06ba733913ad05c5ce960c2e',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -358,7 +358,7 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * sempre, sem resto: os 3 DROP TABLE do rastreio da migração do rebanho e as 37 instruções da etapa 3B-2 — backfill das
  * linhas, DELETE das posições antigas, RENAME Lote → CADANIMAIS, DROP COLUMN, NOT NULL, UNIQUE, FK e CHECK) e D-PROD-413
  * (formato de sempre, sem DROP TABLE e sem resto: a ativação das fazendas vazias, a FK, os 3 índices e as 10 colunas
- * do saldo e do nome do cabeçalho da entrada). São vinte e duas.
+ * do saldo e do nome do cabeçalho da entrada; a FK, o índice e as 2 colunas de lote da tarefa). São vinte e duas.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -939,18 +939,19 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   // >>> D-PROD-413 (gerado do texto pinado da migration)
   // D-PROD-413 (rebanho por pasto × categoria, etapa 3C): sai o caminho da fazenda sem ledger e, com ele, o saldo e o
   // nome do cabeçalho da entrada. Formato de sempre (como a D-PROD-183), sem DROP TABLE e sem resto: depois da guarda
-  // (hash pinado; as tabelas, as 10 colunas, a FK e os 3 índices existem; nenhuma rotina cita "CADANIMAIS"; trava
-  // "Empresa" em SHARE e "RebanhoLedgerAtivacao", "CADANIMAIS", "CADANIMAISLINHA" e "PosicaoRebanho" em ACCESS
-  // EXCLUSIVE; aborta se alguma fazenda com entrada ou grupo não tem a ativação do ledger, se alguma ativação não é
-  // 'pasto_categoria' ou se alguma entrada tem cabeças no cabeçalho e nenhuma linha), EXATAMENTE as 15 instruções
+  // (hash pinado; as tabelas, as 10 colunas, a FK e os 3 índices existem, e as 2 colunas de lote da tarefa com a FK e
+  // o índice delas; nenhuma rotina cita "CADANIMAIS"; trava "Empresa" em SHARE e "RebanhoLedgerAtivacao", "CADANIMAIS",
+  // "CADANIMAISLINHA", "PosicaoRebanho" e "LancamentoTarefa" em ACCESS EXCLUSIVE; aborta se alguma fazenda com entrada
+  // ou grupo não tem a ativação do ledger, se alguma ativação não é 'pasto_categoria', se alguma entrada tem cabeças no
+  // cabeçalho e nenhuma linha ou se alguma tarefa ainda cita uma entrada em "lote_id"), EXATAMENTE as 19 instruções
   // abaixo, nesta ordem (texto pinado): a ativação das fazendas VAZIAS que ainda não a têm (em produção, nenhuma), a FK
-  // da área atual, os índices da área atual, da situação e do nome, e o DROP das 10 colunas. A guarda só cita as 5
-  // tabelas.
+  // da área atual, os índices da área atual, da situação e do nome, o DROP das 10 colunas, e a FK, o índice e as 2
+  // colunas de lote da tarefa. A guarda só cita as 6 tabelas.
   '20261204100000_rebanho_cadanimais_cabecalho_contract': Object.freeze({
     decisao: 'D-PROD-413',
-    guarda_sha256: 'e1aad64b7c41c7d0f6d396257f462bf9df02c8daeba810aafd5c943091961049',
+    guarda_sha256: '60dc50d91af154d66a8186b4c92667159c8ab29e9188220a782733d6dd729a90',
     drop: Object.freeze([]),
-    literais_guarda: Object.freeze(['CADANIMAIS', 'CADANIMAISLINHA', 'Empresa', 'RebanhoLedgerAtivacao', 'PosicaoRebanho']),
+    literais_guarda: Object.freeze(['CADANIMAIS', 'CADANIMAISLINHA', 'Empresa', 'RebanhoLedgerAtivacao', 'PosicaoRebanho', 'LancamentoTarefa']),
     alter_antigas: Object.freeze([
       'INSERT INTO "RebanhoLedgerAtivacao" ("id", "cliente_id", "empresa_id", "data_corte", "modo", "modelo", "modelo_ativado_em", "createdAt", "updatedAt") SELECT \'ativacao_\' || e."id", e."cliente_id", e."id", CURRENT_DATE, \'entradas\', \'pasto_categoria\', now(), now(), now() FROM "Empresa" AS e WHERE NOT EXISTS (SELECT 1 FROM "RebanhoLedgerAtivacao" AS a WHERE a."cliente_id" = e."cliente_id" AND a."empresa_id" = e."id")',
       'ALTER TABLE "CADANIMAIS" DROP CONSTRAINT "CADANIMAIS_cliente_id_area_atual_id_fkey"',
@@ -967,6 +968,10 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "CADANIMAIS" DROP COLUMN "area_atual_id"',
       'ALTER TABLE "CADANIMAIS" DROP COLUMN "area_atual_nome"',
       'ALTER TABLE "CADANIMAIS" DROP COLUMN "status"',
+      'ALTER TABLE "LancamentoTarefa" DROP CONSTRAINT "LancamentoTarefa_cliente_id_lote_id_fkey"',
+      'DROP INDEX "LancamentoTarefa_cliente_id_lote_id_idx"',
+      'ALTER TABLE "LancamentoTarefa" DROP COLUMN "lote_id"',
+      'ALTER TABLE "LancamentoTarefa" DROP COLUMN "lote_nome"',
     ]),
   }),
   // <<< D-PROD-413

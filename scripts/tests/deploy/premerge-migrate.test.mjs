@@ -554,9 +554,9 @@ const NOME_CAB = '20261204100000_rebanho_cadanimais_cabecalho_contract';
 const COLUNAS_CAB = ['nome', 'quantidade_cabecas', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo', 'peso_medio_kg', 'area_atual_id', 'area_atual_nome', 'status'];
 const CONTRACT_CAB = {
   migration: NOME_CAB, decisao: 'D-PROD-413', tabelas_removidas: [], constraints_alargadas: [],
-  colunas_removidas: COLUNAS_CAB.map((c) => `CADANIMAIS.${c}`),
-  constraints_removidas: ['CADANIMAIS.CADANIMAIS_cliente_id_area_atual_id_fkey'],
-  indices_removidos: ['CADANIMAIS_cliente_id_area_atual_id_idx', 'CADANIMAIS_cliente_id_status_idx', 'CADANIMAIS_cliente_id_nome_idx'],
+  colunas_removidas: [...COLUNAS_CAB.map((c) => `CADANIMAIS.${c}`), 'LancamentoTarefa.lote_id', 'LancamentoTarefa.lote_nome'],
+  constraints_removidas: ['CADANIMAIS.CADANIMAIS_cliente_id_area_atual_id_fkey', 'LancamentoTarefa.LancamentoTarefa_cliente_id_lote_id_fkey'],
+  indices_removidos: ['CADANIMAIS_cliente_id_area_atual_id_idx', 'CADANIMAIS_cliente_id_status_idx', 'CADANIMAIS_cliente_id_nome_idx', 'LancamentoTarefa_cliente_id_lote_id_idx'],
   tabelas_renomeadas: [], nomes_renomeados: [], colunas_adicionadas: [], constraints_adicionadas: [], conversoes: [],
 };
 const GUARDA_UNID = '86df7d20db22e4ae2596dba4c29788fa60537d41e6e4cfa35d68171266fd0ff8';
@@ -6723,7 +6723,7 @@ test('B54c (D-PROD-411/D-PROD-400): ordem de produção — alvo com as 88 da ma
   assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: depois }), []);
 });
 
-test('B55a (D-PROD-413): o CONTRACT da etapa 3C classificado SOZINHO, como na release: ok, modo CONTRACT, nenhuma tabela nova nem coluna no caminho EXPAND (sem resto), o descritor com as 10 colunas, a FK e os 3 índices removidos; checksum, guarda e as 15 instruções pinados', () => {
+test('B55a (D-PROD-413): o CONTRACT da etapa 3C classificado SOZINHO, como na release: ok, modo CONTRACT, nenhuma tabela nova nem coluna no caminho EXPAND (sem resto), o descritor com as 10 colunas, a FK e os 3 índices da entrada e as 2 colunas, a FK e o índice de lote da tarefa removidos; checksum, guarda e as 19 instruções pinados', () => {
   const m = ler(NOME_CAB);
   const c = classificarMigrations([m]);
   assert.deepEqual(c.violacoes, []);
@@ -6734,17 +6734,23 @@ test('B55a (D-PROD-413): o CONTRACT da etapa 3C classificado SOZINHO, como na re
   assert.deepEqual(c.colunas_novas_em_tabelas_antigas, []);
   assert.deepEqual(c.contract, [CONTRACT_CAB]);
   assert.equal(MIGRATIONS_APROVADAS[NOME_CAB], sha256(m.sql));
-  assert.equal(MIGRATIONS_APROVADAS[NOME_CAB], '08623606a023cafa3c190a792bbaaa8814e11994bdbf4266302ec06778f7a94f');
+  assert.equal(MIGRATIONS_APROVADAS[NOME_CAB], '7953afced1792d00879da9d9e7fa1b6009efbc2e06ba733913ad05c5ce960c2e');
   const k = MIGRATIONS_CONTRACT_APROVADAS[NOME_CAB];
   assert.equal(Object.isFrozen(k), true);
-  assert.equal(k.guarda_sha256, 'e1aad64b7c41c7d0f6d396257f462bf9df02c8daeba810aafd5c943091961049');
+  assert.equal(k.guarda_sha256, '60dc50d91af154d66a8186b4c92667159c8ab29e9188220a782733d6dd729a90');
   assert.deepEqual(k.drop, []);
   assert.equal(k.conversao, undefined, 'formato de sempre: sem conversão');
   assert.equal(k.drop_no_fim, undefined);
-  assert.equal(k.alter_antigas.length, 15);
+  assert.equal(k.alter_antigas.length, 19);
   assert.match(k.alter_antigas[0], /^INSERT INTO "RebanhoLedgerAtivacao" .* SELECT 'ativacao_' \|\| e\."id", .* FROM "Empresa" AS e WHERE NOT EXISTS/);
   assert.equal(k.alter_antigas[1], 'ALTER TABLE "CADANIMAIS" DROP CONSTRAINT "CADANIMAIS_cliente_id_area_atual_id_fkey"');
-  assert.deepEqual(k.alter_antigas.slice(5), COLUNAS_CAB.map((c) => `ALTER TABLE "CADANIMAIS" DROP COLUMN "${c}"`));
+  assert.deepEqual(k.alter_antigas.slice(5, 15), COLUNAS_CAB.map((c) => `ALTER TABLE "CADANIMAIS" DROP COLUMN "${c}"`));
+  assert.deepEqual(k.alter_antigas.slice(15), [
+    'ALTER TABLE "LancamentoTarefa" DROP CONSTRAINT "LancamentoTarefa_cliente_id_lote_id_fkey"',
+    'DROP INDEX "LancamentoTarefa_cliente_id_lote_id_idx"',
+    'ALTER TABLE "LancamentoTarefa" DROP COLUMN "lote_id"',
+    'ALTER TABLE "LancamentoTarefa" DROP COLUMN "lote_nome"',
+  ]);
   assert.ok(k.alter_antigas.every((a) => !/\bCASCADE\b/.test(a) && !/IF (NOT )?EXISTS/.test(a)));
   assert.equal(NOMES.at(-1), NOME_CAB, 'a última do manifesto');
   assert.equal(NOMES.at(-2), NOME_CAD, 'depois do CONTRACT da etapa 3B-2 (D-PROD-411)');
@@ -6760,6 +6766,8 @@ test('B55b (D-PROD-413): fora do contrato → recusa — instrução pinada alte
     ativacao_de_todas: [trocar(sql, 'FROM "Empresa" AS e WHERE NOT EXISTS (SELECT 1 FROM "RebanhoLedgerAtivacao" AS a WHERE a."cliente_id" = e."cliente_id" AND a."empresa_id" = e."id");', 'FROM "Empresa" AS e;'), 'CONTRACT_ALTER_FORA_DO_CONTRATO'],
     guarda: [trocar(sql, "WHERE a.modelo IS DISTINCT FROM 'pasto_categoria';", "WHERE a.modelo = 'por_origem';"), 'CONTRACT_GUARDA_NAO_RECONHECIDA'],
     coluna_a_mais: [`${sql}\nALTER TABLE "CADANIMAIS" DROP COLUMN "numero_lote";\n`, 'ALTER_EM_TABELA_ANTIGA'],
+    tarefa_outra_coluna: [trocar(sql, 'ALTER TABLE "LancamentoTarefa" DROP COLUMN "lote_nome";', 'ALTER TABLE "LancamentoTarefa" DROP COLUMN "posicao_id";'), 'CONTRACT_ALTER_FORA_DO_CONTRATO'],
+    guarda_tarefa: [trocar(sql, 'WHERE t.lote_id IS NOT NULL;', 'WHERE false;'), 'CONTRACT_GUARDA_NAO_RECONHECIDA'],
     dml_a_mais: [`${sql}\nDELETE FROM "CADANIMAISLINHA";\n`, 'SQL_NAO_RECONHECIDO'],
   };
   for (const [caso, [s, codigo]] of Object.entries(casos)) {

@@ -83,7 +83,6 @@ export const DELETE_RULES = {
   Lote: [
     { entity: "MovimentacaoMapa", fields: ["lote_id"], label: "movimentações do mapa" },
     { entity: "SuplementacaoLote", fields: ["lote_id"], label: "lotes de suplementação" },
-    { entity: "LancamentoTarefa", fields: ["lote_id"], label: "lançamentos de tarefas" },
     { entity: "MovimentacaoPecuaria", fields: ["lote_id"], label: "movimentações pecuárias" },
     { entity: "ManejoTecnicoRebanho", fields: ["lote_id"], label: "manejos técnicos" },
   ],

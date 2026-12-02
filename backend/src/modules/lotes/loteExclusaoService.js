@@ -142,8 +142,7 @@ export const outraFonteVinculada = async (tx, clienteId, loteId) => {
     );
     if (linha?.n) return fonte.motivo;
   }
-  const tarefas = await tx.lancamentoTarefa.count({ where: { cliente_id: clienteId, lote_id: loteId } });
-  if (tarefas) return 'lancamentos_tarefa';
+  // Etapa 3C: a tarefa cita só o grupo do pasto (`posicao_id`); as colunas `lote_id`/`lote_nome` da tarefa saíram.
   return null;
 };
 
