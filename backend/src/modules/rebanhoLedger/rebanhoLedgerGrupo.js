@@ -44,17 +44,6 @@ export const ehChaveDoGrupo = (chave) => typeof chave === 'string' && chave.star
 /** A posição é um grupo do modelo novo? */
 export const ehPosicaoDoGrupo = (p) => ehChaveDoGrupo(p?.chave_identidade);
 
-/** Partes da chave do grupo (ou null se a chave não é de grupo). */
-export const partesDaChaveDoGrupo = (chave) => {
-  if (!ehChaveDoGrupo(chave)) return null;
-  try {
-    const [, categoria, sexo, categoriaManejoId, identificador] = JSON.parse(chave);
-    return { categoria: categoria ?? null, sexo: sexo ?? null, categoria_manejo_id: categoriaManejoId ?? null, identificador: identificador ?? null };
-  } catch {
-    return null;
-  }
-};
-
 /** Limite da coluna `PosicaoRebanho.nome` (VarChar(255)). */
 const NOME_MAX = 255;
 

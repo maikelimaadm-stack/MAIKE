@@ -148,8 +148,6 @@ export const operacoesDeExclusao = Object.freeze({
   temPendenciaOffline: (id) => temPendenciaOfflineDoRegistro(ENTIDADE_OFFLINE, id),
   /** Operações deste lote na fila (ex. ['update'], ['delete'] retido). */
   pendenciasOffline: (id) => pendenciasOfflineDoRegistro(ENTIDADE_OFFLINE, id),
-  /** Leitura por id, inclusive lote excluído logicamente (histórico/auditoria). */
-  buscarPorId: (id) => nativeRequest(`${CAMINHO}/${encodeURIComponent(id)}`, { autenticado: true }, ctx('buscarLotePorIdServidor')),
 });
 
 /**

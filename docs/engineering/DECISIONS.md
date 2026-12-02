@@ -12003,16 +12003,28 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fora:** o `delete` que entra na fila sem internet e recebe 409 ao subir continua indo para "precisa de atenção" (modo sem internet é missão posterior); com a execução conhecida, a tela já não o coloca na fila.
 - **Testes:** `tests/smoke/tarefaApagarMensagemD419.test.jsx` (TA-01..06).
 
-## D-PROD-420 — A tela fica presa no lugar: a raiz da página nunca fica rolada
+## D-PROD-420 — Rebanho: código morto que sobrou das etapas 3C, 3D e 5 (só código, sem migration)
 
-**Data:** 2026-12-02 · **Origem:** relato do proprietário no APK de teste ("telas para cima, posições diferentes, de vez em quando desbuga"; "os mapas somem") · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** não precisa de APK novo (chega pela atualização automática) · **Relatório:** [`MAIKE-TELA-PRESA-D420-REPORT.md`](./MAIKE-TELA-PRESA-D420-REPORT.md)
+**Data:** 2026-12-02 · **Origem:** pedido do proprietário "Rebanho — código morto que sobrou das etapas 3C/3D/5", das pendências de [`REBANHO-SOBRAS-REPORT.md`](./REBANHO-SOBRAS-REPORT.md) (D-PROD-416) · **Migration:** nenhuma · **APK:** não precisa (nada muda na tela) · **Relatório:** [`REBANHO-CODIGO-MORTO-REPORT.md`](./REBANHO-CODIGO-MORTO-REPORT.md)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-420. O marcador passa a D-PROD-421. Conferir de novo antes do merge (regra A5).
+> **Numeração:** nasceu D-PROD-418 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-418 aos Movimentos do estoque por documento (PR #512) e a D-PROD-419 à mensagem de apagar a tarefa (PR #511) e passou a indicar `Próxima decisão: D-PROD-420`, que é esta. O marcador passa a D-PROD-421. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** sai só o que não tem chamador (conferido por busca no app, no servidor, nos scripts e nos testes). Nenhuma rota, resposta, comando, leitura ou fila muda.
+- **Saiu do app:** `criarMovimentacao`/`createMovimentacao` (o POST solto do movimento, que a D-PROD-416 deixou "fica") e os invólucros que só ele usava; a validação de ordem temporal do navegador (`validarOrdemTemporalLote(s)`, `validarSemRegistrosPosteriores` e o arquivo `src/domain/lotes/ordemTemporal.js`); as decisões do manejo antigo pelo saldo do cabeçalho da entrada em `src/domain/lotes/movimentacaoLote.js` (destino compatível, total × parcial, saldo e status da origem, filhote, peso); leituras sem chamador do service e da API de lotes; `cabecasDasLinhas`, `TIPOS_MANEJO_REBANHO`.
+- **Saiu do servidor:** `partesDaChaveDoGrupo` (sem chamador desde a etapa 3A).
+- **Corrigido:** o comentário de `propagationRules.js` (não cita mais `CAMPOS_DE_AREA`) e o da origem do nascimento (`area_destino_*`, etapa 3D).
+- **GARANTIA:** nada grava ou lê diferente; os totais de cabeças são os mesmos.
+- **Fica:** a janela de compatibilidade dos nomes antigos da entrada (`nomesDaEntrada.js` e o espelho, até a missão do modo sem internet), inclusive `proximoNumeroLote` (sem chamador no app, mas lê o `numero_lote` antigo: sai com a janela); a fila offline (o `create`/`filter` da porta do movimento continuam no adaptador offline); a leitura de documentos antigos (`lote_id`, `lote_nome`, junção antiga); os arquivos da tarefa (outra missão).
+
+## D-PROD-421 — A tela fica presa no lugar: a raiz da página nunca fica rolada
+
+**Data:** 2026-12-02 · **Origem:** relato do proprietário no APK de teste ("telas para cima, posições diferentes, de vez em quando desbuga"; "os mapas somem") · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** não precisa de APK novo (chega pela atualização automática) · **Relatório:** [`MAIKE-TELA-PRESA-D421-REPORT.md`](./MAIKE-TELA-PRESA-D421-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-420 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-420 ao código morto do rebanho e passou a indicar `Próxima decisão: D-PROD-421`, que é esta. O marcador passa a D-PROD-422. Conferir de novo antes do merge (regra A5).
 
 - **Problema:** `html`, `body` e `#root` têm `overflow: hidden`, mas o navegador ainda rola a raiz por código: o teclado trazendo um campo para a vista ou um `scrollIntoView` de formulário (lotes, produto, tarefa, grades). A raiz fica rolada e não volta (não há barra): a tela toda sobe, o cabeçalho sai do lugar e, no app, o buraco transparente por onde aparece o mapa nativo do Google (atrás da página, preso onde foi criado) sai de cima do mapa — o mapa some. Reproduzido no navegador: `scrollIntoView` num campo abaixo deixou `#root.scrollTop = 900` com `overflow: hidden`.
 - **Decisão:** `src/lib/app/telaPresa.js` (`prenderTela`, ligado em `src/main.jsx`, app e site) devolve a raiz ao zero sempre que ela é empurrada (evento de rolagem da raiz, no quadro seguinte). Com um campo que abre teclado em uso, espera: a raiz volta quando o campo perde o foco ou o teclado fecha (`visualViewport`/`resize`), para o teclado ainda mostrar o campo. Também confere ao voltar para o app. Os painéis de dentro rolam como antes; só a raiz é presa.
 - **Fora:** a parte nativa do APK (igual desde a D-PROD-399) e a altura dos painéis não mudam.
-- **Testes:** `tests/smoke/telaPresaD420.test.js` (TP1 regra, TP2 guarda).
+- **Testes:** `tests/smoke/telaPresaD421.test.js` (TP1 regra, TP2 guarda).
 
-<!-- Próxima decisão: D-PROD-421 -->
-
+<!-- Próxima decisão: D-PROD-422 -->

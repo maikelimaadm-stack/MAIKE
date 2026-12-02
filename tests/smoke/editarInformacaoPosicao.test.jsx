@@ -15,8 +15,6 @@ const servico = vi.hoisted(() => ({
   registrarManejoRebanho: vi.fn(),
   registrarBaixaRebanho: vi.fn(),
   registrarTransferenciaLedger: vi.fn(),
-  atualizarLote: vi.fn(),
-  criarMovimentacao: vi.fn(),
   listarTodasMovimentacoes: vi.fn(async () => []),
   editarInformacaoPosicaoNoServidor: vi.fn(),
 }));
@@ -101,7 +99,7 @@ const salvar = () => act(async () => {
   await new Promise((r) => setTimeout(r, 20));
 });
 const nenhumaEscritaDeManejoOuCadastro = () => {
-  for (const fn of ["registrarManejoRebanho", "registrarBaixaRebanho", "registrarTransferenciaLedger", "criarEventoSuplementacao", "registrarSuplementacaoEmLote", "atualizarLote", "criarMovimentacao"]) {
+  for (const fn of ["registrarManejoRebanho", "registrarBaixaRebanho", "registrarTransferenciaLedger", "criarEventoSuplementacao", "registrarSuplementacaoEmLote"]) {
     expect(servico[fn], fn).not.toHaveBeenCalled();
   }
 };
