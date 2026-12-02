@@ -47,6 +47,8 @@ beforeEach(async () => {
   vi.resetModules();
   vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
   window.localStorage.clear();
+  // D-PROD-418: estes testes são da lista por PRODUTO (linha a linha); a lista por documento tem os próprios testes.
+  window.localStorage.setItem('estoque_movimentos_visao_v1', 'produto');
   window.sessionStorage.clear();
   window.localStorage.setItem('empresa_selecionada_id', 'emp-1');
   window.localStorage.setItem('empresa_selecionada_cliente_id', 'cli-1');

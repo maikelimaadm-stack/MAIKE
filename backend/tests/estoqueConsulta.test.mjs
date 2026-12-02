@@ -534,3 +534,59 @@ describe('D-PROD-390 — Movimentos mostram o produto pelo cadastro de hoje', ()
     assert.deepEqual([gravado.produto_nome, gravado.produto_categoria], ['Ureia', 'ANTIGA']);
   });
 });
+
+describe('D-PROD-418 — movimentos por documento', () => {
+  const URL_DOCS = '/estoque/documentos';
+  /** Uma entrada com dois produtos, uma transferência (duas pernas) e um movimento avulso do financeiro. */
+  const montar = async () => {
+    const x = await cenario();
+    const ent = 'entrada-doc-1';
+    await movimento(x.c, x.e.id, x.ureia, { origem_sistema: 'entrada_estoque', lancamento_origem_id: ent, tipo_detalhado: 'compra_manual', quantidade: '100', valor_total: '300', local_estoque_destino: x.galpao.id, local_destino: x.galpao.nome, data_movimentacao: new Date('2026-11-12T12:00:00.000Z') });
+    await movimento(x.c, x.e.id, x.sal, { origem_sistema: 'entrada_estoque', lancamento_origem_id: ent, tipo_detalhado: 'compra_manual', quantidade: '20', valor_total: '800', local_estoque_destino: x.galpao.id, local_destino: x.galpao.nome, data_movimentacao: new Date('2026-11-12T12:00:00.000Z') });
+    const s = await movimento(x.c, x.e.id, x.diesel, { origem_sistema: 'deposito', tipo_movimentacao: 'Saída', tipo_detalhado: 'transferencia_enviada', quantidade: '40', unidade_medida: 'L', valor_total: '200', local_estoque_origem: x.tanque.id, local_origem: x.tanque.nome, local_estoque_destino: x.galpao.id, local_destino: x.galpao.nome, data_movimentacao: new Date('2026-11-14T12:00:00.000Z') });
+    await movimento(x.c, x.e.id, x.diesel, { origem_sistema: 'deposito', tipo_movimentacao: 'Entrada', tipo_detalhado: 'transferencia_recebida', movimento_pai_id: s.id, quantidade: '40', unidade_medida: 'L', valor_total: '200', local_estoque_origem: x.tanque.id, local_origem: x.tanque.nome, local_estoque_destino: x.galpao.id, local_destino: x.galpao.nome, data_movimentacao: new Date('2026-11-14T12:00:00.000Z') });
+    const avulso = await movimento(x.c, x.e.id, x.ureia, { data_movimentacao: new Date('2026-11-10T12:00:00.000Z') });
+    return { ...x, ent, s, avulso };
+  };
+
+  test('uma linha por documento: a entrada com os dois produtos, a transferência com a perna de saída e o avulso', async () => {
+    const x = await montar();
+    const r = await get(`${URL_DOCS}${qs({ empresa_id: x.e.id })}`, x.token);
+    assert.equal(r.statusCode, 200, r.body);
+    const b = r.json();
+    assert.equal(b.total, 3);
+    assert.deepEqual(b.items.map((d) => d.tipo_documento), ['transferencia', 'entrada', 'outro']);
+    const [trf, ent, avulso] = b.items;
+    assert.equal(ent.id, `entrada_estoque:${x.ent}`);
+    assert.equal(ent.lancamento_origem_id, x.ent);
+    assert.equal(ent.itens_quantidade, 2);
+    assert.equal(ent.valor_total, '1100.0000');
+    assert.deepEqual(ent.itens.map((i) => i.produto_nome).sort(), ['Sal mineral', 'Ureia']);
+    assert.equal(trf.id, x.s.id);
+    assert.equal(trf.itens_quantidade, 1);
+    assert.deepEqual([trf.local_origem, trf.local_destino, trf.produto_nome, trf.quantidade], ['Tanque diesel sede', 'Galpão insumos', 'Diesel S10', '40.0000']);
+    assert.equal(avulso.id, x.avulso.id);
+    assert.equal(avulso.itens_quantidade, 1);
+  });
+
+  test('filtro por produto traz o documento inteiro; paginação por cursor não repete documento', async () => {
+    const x = await montar();
+    const sal = (await get(`${URL_DOCS}${qs({ empresa_id: x.e.id, produto_id: x.sal.id })}`, x.token)).json();
+    assert.equal(sal.items.length, 1);
+    assert.equal(sal.items[0].itens_quantidade, 2);
+    const p1 = (await get(`${URL_DOCS}${qs({ empresa_id: x.e.id, limit: 2 })}`, x.token)).json();
+    assert.equal(p1.items.length, 2);
+    assert.equal(p1.has_more, true);
+    const p2 = (await get(`${URL_DOCS}${qs({ empresa_id: x.e.id, limit: 2, cursor: p1.next_cursor })}`, x.token)).json();
+    assert.deepEqual(p2.items.map((d) => d.tipo_documento), ['outro']);
+    assert.equal(p2.has_more, false);
+  });
+
+  test('isolamento e querystring fechada', async () => {
+    const a = await montar();
+    const b = await cenario();
+    assert.equal((await get(`${URL_DOCS}${qs({ empresa_id: b.e.id })}`, a.token)).statusCode, 404);
+    assert.equal((await get(`${URL_DOCS}${qs({ empresa_id: a.e.id, cliente_id: a.c })}`, a.token)).statusCode, 400);
+    assert.equal((await get(`${URL_DOCS}${qs({ empresa_id: a.e.id })}`)).statusCode, 401);
+  });
+});

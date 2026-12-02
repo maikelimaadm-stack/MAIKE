@@ -1,6 +1,6 @@
 # Rebanho — código morto que sobrou das etapas 3C, 3D e 5 · branch claude/rebanho-codigo-morto · PR (número no título)
 
-Decisão: **D-PROD-418**. Base: o "O que ficou" de [`REBANHO-SOBRAS-REPORT.md`](./REBANHO-SOBRAS-REPORT.md) (D-PROD-416) e as pendências de [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md), [`REBANHO-ETAPA3D-REPORT.md`](./REBANHO-ETAPA3D-REPORT.md) e [`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md).
+Decisão: **D-PROD-420**. Base: o "O que ficou" de [`REBANHO-SOBRAS-REPORT.md`](./REBANHO-SOBRAS-REPORT.md) (D-PROD-416) e as pendências de [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md), [`REBANHO-ETAPA3D-REPORT.md`](./REBANHO-ETAPA3D-REPORT.md) e [`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md).
 
 **Sem migration.** O `schema.prisma` não muda. Só sai código sem chamador (conferido com busca no app, no servidor, nos scripts, nos gates e nos testes) e dois comentários ficam certos.
 

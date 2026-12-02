@@ -11969,11 +11969,45 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - **Servidor:** nada mudou; a tela usa os comandos que já existiam.
 - **Testes:** `tests/smoke/estoqueNovoMovimento.test.jsx` (menu por permissão, duplicar, editar na ordem certa, falha no meio da edição, excluir).
 
-## D-PROD-418 — Rebanho: código morto que sobrou das etapas 3C, 3D e 5 (só código, sem migration)
+## D-PROD-418 — Estoque: Movimentos por documento, com a linha que abre os produtos
+
+**Data:** 2026-12-02 · **Origem:** o proprietário, comparando com o sistema de referência de estoque: "o movimento que contém produtos [...] virá um movimento único com vários produtos e não separado [...] quando eu vou editar eu já edito o documento todo"; escolheu "a linha que expande" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-418. O marcador passa a D-PROD-419.
+
+- **Problema:** no servidor, a entrada, a saída e o ajuste já eram um documento com vários produtos, e o "Editar" já editava o documento inteiro. A lista de Movimentos, porém, mostrava uma linha por produto, e o documento parecia separado.
+- **Decisão:** a lista de Movimentos passa a mostrar, por padrão, **uma linha por documento** (entrada, saída, ajuste ou transferência), com a seta ▸ que abre a subtabela dos produtos logo abaixo, na própria lista.
+  - **Colunas:** Data, Nº (o do documento), Tipo, Produtos ("Ureia e mais 3"), Depósito, Itens, Valor e Situação; Motivo é opcional.
+  - **Subtabela:** produto, depósito, quantidade, custo, valor e saldo depois.
+  - **Ações:** Editar, Duplicar e Excluir do ⚡ e da barra agem no documento inteiro (as regras de D-PROD-382 e D-PROD-417). Dois cliques e "Ver detalhes" abrem o documento; a transferência e o movimento avulso abrem o detalhe do movimento.
+  - **Outros módulos:** o movimento lançado pela atividade, pelo cocho, pelo financeiro ou pelo abastecimento é um documento de um produto, só para consulta.
+  - **Por produto:** o filtro "Ver" volta à lista linha a linha (com o saldo depois); a escolha fica guardada no aparelho.
+- **Servidor:** `GET /estoque/documentos`, com os mesmos filtros e a mesma regra dos excluídos de `/estoque/movimentos`. Um documento entra se algum movimento dele passa nos filtros, e vem com todos os produtos. Keyset por (data, chave). A transferência mostra a perna de saída.
+- **Base1:** `Base1Grid` ganha o opt-in `renderDetalheDaLinha` (uma linha extra abaixo da linha); com ele a grade não virtualiza. Sem o opt-in, nenhuma outra tela muda.
+- **Testes:** `backend/tests/estoqueConsulta.test.mjs` (agrupamento, transferência, avulso, filtro, cursor, isolamento); `tests/smoke/estoqueNovoMovimento.test.jsx` (seta, subtabela, editar o documento, dois cliques).
+
+## D-PROD-419 — Tarefas: apagar a tarefa explica o motivo quando não pode
+
+**Data:** 2026-12-02 · **Origem:** logs de produção de 2026-12-01 ([`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md), seção do DELETE `/lancamentos-tarefa/:id`): 409 `TAREFA_COM_EXECUCAO` em 6 tentativas (5 na mesma tarefa) e 404 numa tarefa que só existia no celular · **Migration:** nenhuma · **Servidor:** nada muda · **Relatório:** [`TAREFA-APAGAR-MENSAGEM-REPORT.md`](./TAREFA-APAGAR-MENSAGEM-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-418 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-418 aos Movimentos do estoque por documento (PR #512) e passou a indicar `Próxima decisão: D-PROD-419`, que é esta. O marcador passa a D-PROD-420. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** o "Excluir" do detalhe da tarefa mostrava "Não foi possível concluir a operação." no 409 (o código do servidor não é catalogado no app) e "O registro deste anexo não foi encontrado." no 404. A pessoa tentava de novo.
+- **Regra do servidor (igual):** tarefa com execução (Início, Pausa, Retomada, Conclusão, Reabertura ou Cancelamento) não se apaga; se cancela (D-PROD-392).
+- **Tela (`DetalhesTarefaMapa`, serviço `src/services/exclusaoDeTarefaService.js`):**
+  - **Com execução já conhecida** (histórico da tarefa ou ação ainda no celular, com a mesma lista de eventos do servidor): "Excluir" não pergunta nem chama o servidor. Aviso: "Essa tarefa já foi feita (tem execução). Ela não pode ser apagada, só cancelada." com o botão **"Cancelar tarefa"**, que abre a mesma janela do motivo do rodapé (`AcoesTarefa`, prop `pedidoDeCancelar`). O botão só aparece se a tarefa ainda pode ser cancelada e a pessoa pode agir nela. Tarefa já cancelada: "… Ela não pode ser apagada. Ela já está cancelada.". O "Excluir" continua visível (para quem pode excluir): tocar nele explica o motivo, em vez de sumir sem explicação.
+  - **409 do servidor** (a tela tinha dados velhos): o mesmo aviso; o histórico é relido e o toque seguinte não chama o servidor de novo.
+  - **404 com a criação da tarefa na fila do celular** (inclusive a recusada, "precisa de atenção"): a criação sai da fila pelo mesmo "Excluir" da janela de sincronização (`descartarRegistroNaoEnviado`, que leva as fotos guardadas junto). Aviso: "Essa tarefa ainda não tinha sido enviada. Ela foi apagada do celular." Nenhuma fila nova.
+  - **404 sem criação na fila:** a tarefa sai da cópia do celular (`removerRegistroDosCachesOffline`) e da lista. Aviso: "Essa tarefa já tinha sido apagada."
+  - Outros erros: como antes.
+- **Fora:** o `delete` que entra na fila sem internet e recebe 409 ao subir continua indo para "precisa de atenção" (modo sem internet é missão posterior); com a execução conhecida, a tela já não o coloca na fila.
+- **Testes:** `tests/smoke/tarefaApagarMensagemD419.test.jsx` (TA-01..06).
+
+## D-PROD-420 — Rebanho: código morto que sobrou das etapas 3C, 3D e 5 (só código, sem migration)
 
 **Data:** 2026-12-02 · **Origem:** pedido do proprietário "Rebanho — código morto que sobrou das etapas 3C/3D/5", das pendências de [`REBANHO-SOBRAS-REPORT.md`](./REBANHO-SOBRAS-REPORT.md) (D-PROD-416) · **Migration:** nenhuma · **APK:** não precisa (nada muda na tela) · **Relatório:** [`REBANHO-CODIGO-MORTO-REPORT.md`](./REBANHO-CODIGO-MORTO-REPORT.md)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-418. O marcador passa a D-PROD-419. Conferir de novo antes do merge (regra A5).
+> **Numeração:** nasceu D-PROD-418 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-418 aos Movimentos do estoque por documento (PR #512) e a D-PROD-419 à mensagem de apagar a tarefa (PR #511) e passou a indicar `Próxima decisão: D-PROD-420`, que é esta. O marcador passa a D-PROD-421. Conferir de novo antes do merge (regra A5).
 
 - **Regra:** sai só o que não tem chamador (conferido por busca no app, no servidor, nos scripts e nos testes). Nenhuma rota, resposta, comando, leitura ou fila muda.
 - **Saiu do app:** `criarMovimentacao`/`createMovimentacao` (o POST solto do movimento, que a D-PROD-416 deixou "fica") e os invólucros que só ele usava; a validação de ordem temporal do navegador (`validarOrdemTemporalLote(s)`, `validarSemRegistrosPosteriores` e o arquivo `src/domain/lotes/ordemTemporal.js`); as decisões do manejo antigo pelo saldo do cabeçalho da entrada em `src/domain/lotes/movimentacaoLote.js` (destino compatível, total × parcial, saldo e status da origem, filhote, peso); leituras sem chamador do service e da API de lotes; `cabecasDasLinhas`, `TIPOS_MANEJO_REBANHO`.
@@ -11982,4 +12016,4 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **GARANTIA:** nada grava ou lê diferente; os totais de cabeças são os mesmos.
 - **Fica:** a janela de compatibilidade dos nomes antigos da entrada (`nomesDaEntrada.js` e o espelho, até a missão do modo sem internet), inclusive `proximoNumeroLote` (sem chamador no app, mas lê o `numero_lote` antigo: sai com a janela); a fila offline (o `create`/`filter` da porta do movimento continuam no adaptador offline); a leitura de documentos antigos (`lote_id`, `lote_nome`, junção antiga); os arquivos da tarefa (outra missão).
 
-<!-- Próxima decisão: D-PROD-419 -->
+<!-- Próxima decisão: D-PROD-421 -->
