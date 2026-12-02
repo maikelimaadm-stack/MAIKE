@@ -2,7 +2,7 @@ import React, { useCallback, useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Droplet, History, Plus } from "lucide-react";
 import { listarIconesPorTipoEntidade, listarPontosDaEmpresa } from "@/services/mapaService";
-import { listarTodosLotes } from "@/services/loteManejoService";
+import { gruposAtendidosPeloBebedouro, listarGruposComCabecas } from "@/services/bebedouroRebanhoService";
 import { useBebedouroHistorico } from "@/hooks/useBebedouroHistorico";
 import { LancLoteDialogo } from "@/components/lotes/LancamentoLoteUi";
 import CascaDetalhe from "@/components/mapa/detalhes-lote/CascaDetalhe";
@@ -133,12 +133,10 @@ export default function DetalhesBebedouro({
     enabled: !!empresaId,
     staleTime: 10 * 60 * 1000
   });
-  const { data: lotes = [] } = useQuery({
-    queryKey: ["lotes-bebedouro-detalhe", empresaId],
-    queryFn: async () => {
-      const all = await listarTodosLotes();
-      return all.filter((lote) => lote.empresa_id === empresaId && lote.status === "Ativo");
-    },
+  // Etapa 5 (D-PROD-412): os grupos do pasto (pasto × categoria), da mesma fonte do mapa — não o cadastro de entrada.
+  const { data: grupos = [] } = useQuery({
+    queryKey: ["grupos-bebedouro-detalhe", empresaId],
+    queryFn: () => listarGruposComCabecas(empresaId),
     enabled: !!empresaId,
     staleTime: 60 * 1000
   });
@@ -186,8 +184,7 @@ export default function DetalhesBebedouro({
   const numeroBebedouro = pontoReferencia?.numero_ponto || bebedouro?.numero_ponto || bebedouro?.codigo_interno || "";
   const areaIdsBebedouro = Array.isArray(bebedouro.area_vinculada_ids) && bebedouro.area_vinculada_ids.length ? bebedouro.area_vinculada_ids : bebedouro.pasto_id ? [bebedouro.pasto_id] : [];
   const nomesPastos = Array.isArray(bebedouro.area_vinculada_nomes) && bebedouro.area_vinculada_nomes.length ? bebedouro.area_vinculada_nomes : bebedouro.pasto_nome ? [bebedouro.pasto_nome] : [];
-  const lotesAtendidos = lotes.filter((lote) => areaIdsBebedouro.includes(lote.area_atual_id));
-  const totalAnimaisAgua = lotesAtendidos.reduce((total, lote) => total + Number(lote.quantidade_cabecas || 0), 0);
+  const { cabecas: totalAnimaisAgua } = gruposAtendidosPeloBebedouro(grupos, areaIdsBebedouro);
   const diasLimpeza = getPeriodDays(bebedouro.periodicidade_limpeza, bebedouro.dias_limpeza_personalizado);
   const diasInspecao = getPeriodDays(bebedouro.periodicidade_inspecao, bebedouro.dias_inspecao_personalizado);
   const proximaLimpeza = addDaysToDate(ultimoLancamentoLimpeza?.data_lancamento, diasLimpeza);

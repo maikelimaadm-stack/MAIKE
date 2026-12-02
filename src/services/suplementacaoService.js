@@ -31,7 +31,8 @@ import {
   calcularDiasPeriodo,
 } from '@/components/utils/consumoUtils';
 import { comandoLancamentoComLotes } from '@/apis/suplementacao-eventos';
-import { listarPosicoesRebanhoServidor } from '@/apis/lotes';
+import { consultarCabecasNoPeriodoServidor, listarPosicoesRebanhoServidor } from '@/apis/lotes';
+import { alocacoesPeloRebanhoDoPasto } from '@/components/suplementacao/timeWeightedAllocation';
 import { listFormulacoesOpcoesLancamento } from '@/apis/formulacoes';
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { contadorDeCopiasDoAparelho } from '@/lib/offline/copiasDoAparelho';
@@ -269,14 +270,31 @@ const sobraHerdadaDoEvento = async (evento) => {
   }
 };
 
-/** Alocações ponderadas por tempo, com os dados carregados aqui. */
+/**
+ * Alocações ponderadas por tempo, com os dados carregados aqui.
+ *
+ * Etapa 5 (D-PROD-412): as linhas que citam o grupo do pasto (`posicao_id`) usam as cabeças × dias do REBANHO do pasto
+ * no período (`GET /rebanho/periodo`), não o cadastro de entrada congelado. Sem internet (ou com erro na consulta), a
+ * lista volta vazia e o fechamento usa o rateio simples pelas cabeças do lançamento (o mesmo de sempre). As linhas
+ * antigas (só `lote_id`) seguem o cálculo de antes.
+ */
 export const calcularAlocacoesDoPeriodo = async ({ evento, diasPeriodo, consumoTotal }) => {
-  const [todosLotesSupl, lotesAtivos, movimentacoes] = await Promise.all([
-    listLotesSuplementacao(),
-    listLotesRebanho(),
-    listMovimentacoesPecuarias(),
-  ]);
+  const todosLotesSupl = await listLotesSuplementacao();
+  const doEvento = todosLotesSupl.filter((l) => l.suplementacao_evento_id === evento.id);
+  const posicaoIds = [...new Set(doEvento.map((l) => l.posicao_id).filter((id) => typeof id === 'string' && id))];
+  if (posicaoIds.length) {
+    const de = String(evento.data_lancamento ?? '').slice(0, 10);
+    const ate = de ? somarDias(de, Math.max(1, Math.round(Number(diasPeriodo) || 1))) : null;
+    if (!de || !ate || !evento.empresa_id) return [];
+    try {
+      const resposta = /** @type {{posicoes?: any[]}} */ (await consultarCabecasNoPeriodoServidor({ empresaId: evento.empresa_id, de, ate, posicaoIds }));
+      return alocacoesPeloRebanhoDoPasto({ periodos: resposta?.posicoes ?? [], consumoTotalPeriodo: consumoTotal });
+    } catch {
+      return [];
+    }
+  }
 
+  const [lotesAtivos, movimentacoes] = await Promise.all([listLotesRebanho(), listMovimentacoesPecuarias()]);
   return calcularConsumoLotesPonderadoPorTempo({
     evento,
     diasPeriodo,

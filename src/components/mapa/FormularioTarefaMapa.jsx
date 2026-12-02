@@ -259,8 +259,9 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
       observacoes: source.observacoes || "",
       area_id: source.area_id || areaId || "",
       area_nome: source.area_nome || areaNome || "",
-      lote_id: source.lote_id || loteId || "",
-      lote_nome: source.lote_nome || loteNome || "",
+      // Etapa 5 (D-PROD-412): a tarefa fica no grupo do pasto (`posicao_id`); o `loteId` do mapa é o id do grupo.
+      posicao_id: source.posicao_id || loteId || "",
+      lote_nome: source.posicao_nome || source.lote_nome || loteNome || "",
       ponto_suplementacao_id: source.ponto_suplementacao_id || pontoSuplId || "",
       coordenadas: source.coordenadas || initialCoordinates || null,
       fotos: source.fotos || []

@@ -17,7 +17,7 @@ vi.mock("@/services/mapaService", () => ({
   listarIconesPorTipoEntidade: async () => [],
   listarPontosDaEmpresa: async () => [{ id: "p-1", nome: "Bebedouro 01", numero_ponto: "BB-01", ativo: true }],
 }));
-vi.mock("@/services/loteManejoService", () => ({ listarTodosLotes: async () => [] }));
+vi.mock("@/services/bebedouroRebanhoService", async (importOriginal) => ({ ...(await importOriginal()), listarGruposComCabecas: async () => [] }));
 vi.mock("@/services/bebedouroDataService", () => ({
   listarHistorico: vi.fn(async () => (estado.pendente ? new Promise(() => {}) : estado.lista)),
   criarHistorico: vi.fn(),
