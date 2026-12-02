@@ -31,6 +31,7 @@ import {
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { planejarLoteUsoCultura, textoDasIgnoradas } from "@/domain/areas/loteUsoCulturaAreas";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
+import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
 
 const CORES_DISPONIVEIS = [
   { nome: "Branco", cor: "#f8f9fa" },
@@ -72,6 +73,7 @@ export default function SelecaoAreasMapa({
   onConfirmSelection = null,
 }) {
   const mapRef = useRef(null);
+  const mapLibrePronta = useMapLibrePronta();
   const mapInstanceRef = useRef(null);
   const disposeRef = useRef(null);
   const labelMarkersRef = useRef([]);
@@ -161,6 +163,8 @@ export default function SelecaoAreasMapa({
 
   // Mapa MapLibre — uma instância; dispose no unmount / retry
   useEffect(() => {
+    // D-PROD-426: a biblioteca do mapa carrega só agora (fora do pacote inicial).
+    if (!mapLibrePronta) return undefined;
     let cancelled = false;
     setMapReady(false);
     setMapError(null);
@@ -244,7 +248,7 @@ export default function SelecaoAreasMapa({
       window.clearTimeout(t);
       disposeMap();
     };
-  }, [mapEpoch, disposeMap]);
+  }, [mapEpoch, disposeMap, mapLibrePronta]);
 
   // Clique: toggle seleção (sem double-fire — um handler)
   useEffect(() => {

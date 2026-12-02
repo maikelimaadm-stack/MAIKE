@@ -255,7 +255,7 @@ const lerCorpo = async (resposta) => {
  * @param {{operation: string, resource: string, details?: object}} contexto
  * @returns {Promise<unknown>}
  */
-const requisitarNaRede = async (caminho, opcoes, contexto) => {
+const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
   const { method = 'GET', body = null, autenticado = false } = opcoes;
   const limiteMs =
     Number.isFinite(opcoes.timeoutMs) && /** @type {number} */ (opcoes.timeoutMs) > 0
@@ -357,6 +357,49 @@ const requisitarNaRede = async (caminho, opcoes, contexto) => {
     // enumerável — some de `JSON.stringify`, inclusive a `message` do servidor.
     cause: corpo,
   });
+};
+
+/**
+ * D-PROD-426 — a MESMA leitura pedida de novo enquanto a primeira ainda está a caminho não sai outra vez: espera a
+ * mesma resposta. Na abertura, telas e ganchos diferentes pediam juntos as mesmas listas (as áreas iam e voltavam em
+ * dobro). Só `GET` sem `signal` (o cancelamento de um não pode derrubar o outro), com o mesmo token e o mesmo prazo;
+ * quem chega depois recebe uma CÓPIA do corpo (ninguém altera o objeto do outro). Acabou a viagem, o próximo pedido
+ * vai à rede de novo — nada de resposta velha.
+ * @type {Map<string, Promise<unknown>>}
+ */
+const leiturasACaminho = new Map();
+
+/** @param {unknown} corpo */
+const copiaDoCorpo = (corpo) => {
+  if (corpo === null || typeof corpo !== 'object') return corpo;
+  try {
+    return typeof structuredClone === 'function' ? structuredClone(corpo) : JSON.parse(JSON.stringify(corpo));
+  } catch {
+    return corpo;
+  }
+};
+
+/**
+ * `requisitarNaRede` com as leituras iguais divididas (ver acima).
+ * @param {string} caminho
+ * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal}} opcoes
+ * @param {{operation: string, resource: string, details?: object}} contexto
+ * @returns {Promise<unknown>}
+ */
+const requisitarNaRede = (caminho, opcoes, contexto) => {
+  if ((opcoes.method ?? 'GET') !== 'GET' || opcoes.signal || (opcoes.body ?? null) !== null) {
+    return requisitarNaRedeSemDividir(caminho, opcoes, contexto);
+  }
+  const limiteMs = Number.isFinite(opcoes.timeoutMs) && /** @type {number} */ (opcoes.timeoutMs) > 0 ? opcoes.timeoutMs : TIMEOUT_MS;
+  const credencial = opcoes.autenticado ? getNativeToken() || '' : opcoes.tokenDeEtapa || '';
+  const chave = `${limiteMs}\u0000${credencial}\u0000${caminho}`;
+  const aCaminho = leiturasACaminho.get(chave);
+  if (aCaminho) return aCaminho.then(copiaDoCorpo);
+  const viagem = requisitarNaRedeSemDividir(caminho, opcoes, contexto).finally(() => {
+    if (leiturasACaminho.get(chave) === viagem) leiturasACaminho.delete(chave);
+  });
+  leiturasACaminho.set(chave, viagem);
+  return viagem;
 };
 
 const semInternetAgora = () => typeof navigator !== 'undefined' && navigator.onLine === false;

@@ -221,6 +221,8 @@ describe("maplibre/selecaoAreasMapa — lifecycle fake", () => {
       };
     });
     vi.doMock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
+    // D-PROD-426: a biblioteca do mapa carrega sob demanda; quem cria o mapa espera ela.
+    await (await import("@/lib/maplibre/carregarMapLibre.js")).carregarMapLibre();
     const { createEditorMap } = await import("@/lib/maplibre/lifecycle.js");
     const { ensureSelecaoAreasLayers: ensure } = await import("@/lib/maplibre/selecaoAreasMapa.js");
     const { map, dispose, getCancelled } = createEditorMap(document.createElement("div"));

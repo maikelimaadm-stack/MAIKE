@@ -158,6 +158,31 @@ export function pontoMaisDentro(ring, precisao = 0.01) {
  */
 export function pontoEFolga(ring, precisao = 0.01) {
   if (!Array.isArray(ring) || ring.length < 3) return null;
+  // D-PROD-426: o cálculo é feito uma vez por desenho do pasto (cada pasto entra duas vezes por desenho do mapa — o
+  // ponto do ícone e o do nome — e de novo a cada atualização dos dados; na abertura era o trecho mais pesado).
+  let chave = `${precisao}`;
+  for (const p of ring) chave += `|${p?.lat},${p?.lng}`;
+  if (pontosJaCalculados.has(chave)) {
+    const pronto = pontosJaCalculados.get(chave);
+    return pronto ? { ...pronto } : null;
+  }
+  const r = calcularPontoEFolga(ring, precisao);
+  if (pontosJaCalculados.size >= MAX_PONTOS_CALCULADOS) pontosJaCalculados.clear();
+  pontosJaCalculados.set(chave, r ? { ...r } : null);
+  return r;
+}
+
+/** Pontos já calculados, pela forma exata do pasto (D-PROD-426). @type {Map<string, { lat: number, lng: number, folga: number } | null>} */
+const pontosJaCalculados = new Map();
+const MAX_PONTOS_CALCULADOS = 4000;
+
+/**
+ * O cálculo de `pontoEFolga`, sem a memória.
+ * @param {{ lat: number, lng: number }[]} ring
+ * @param {number} precisao
+ * @returns {{ lat: number, lng: number, folga: number } | null}
+ */
+function calcularPontoEFolga(ring, precisao) {
   const k = Math.cos(((ring.reduce((t, p) => t + p.lat, 0) / ring.length) * Math.PI) / 180) || 1;
   const pts = ring.map((p) => [p.lng * k, p.lat]);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;

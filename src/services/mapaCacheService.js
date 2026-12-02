@@ -63,6 +63,7 @@ import {
   listEventosSanitarios,
   listManejosTecnicos,
 } from '@/apis/rebanho';
+import { EVENTO_SERVIDOR_DE_VOLTA } from '@/lib/app/servidorDeVolta';
 
 export const MIN_REFRESH_INTERVAL_MS = 60000;
 export const RATE_LIMIT_COOLDOWN_MS = 120000;
@@ -398,6 +399,8 @@ const mereceCooldown = (erro) =>
 // com o sinal bom.
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => rateLimitedUntil.clear());
+  // D-PROD-426: o mesmo quando o servidor volta a responder sem o aviso `online` (ver `servidorDeVolta.js`).
+  window.addEventListener(EVENTO_SERVIDOR_DE_VOLTA, () => rateLimitedUntil.clear());
 }
 
 /**

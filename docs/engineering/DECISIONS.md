@@ -12077,4 +12077,33 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Saiu do servidor:** `backend/src/shared/http/nativeApiPathPrefix.js` (ninguém importava; o servidor tira o prefixo `/api/native` com `reescreverUrlApiNativa` de `config/nativeApiPath.js`).
 - **GARANTIA:** nada grava ou lê diferente; nenhuma tela muda.
 
-<!-- Próxima decisão: D-PROD-426 -->
+## D-PROD-426 — Abertura rápida e sem ruído, com e sem internet
+
+**Data:** 2026-12-02 · **Origem:** o proprietário, depois do TESTE 66, com a foto do selo de tempos de abertura: otimizar ao máximo a abertura, com e sem internet, lisa, sem ruído e rápida · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** chega pela atualização automática; vai junto no APK de teste novo · **Relatório:** [`MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md`](./MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-426. Esta e a D-PROD-427 (botão voltar) vão na mesma PR, porque o proprietário pediu as duas no mesmo APK de teste. O marcador passa a D-PROD-428.
+
+- **Medido:** no celular, o mapa aparecia em cerca de 2,1 s, mas a confirmação do servidor só chegava em 36 s: o primeiro contato falhava rápido (0,7 s) e a nova tentativa esperava o aviso de rede do aparelho. No site, com o processador 4× mais lento, havia leituras repetidas (`/auth/contexto` 3×, `/permissoes` 2×, `/areas-pastagem` 2×) e o cálculo do ponto do nome de cada pasto era o trecho mais caro. A biblioteca do mapa do site era 1 MB dos 2,5 MB do pacote inicial, e o mapa do Google não usa nada dela.
+- **Decisão 1 — biblioteca do mapa sob demanda:** `src/lib/maplibre/carregarMapLibre.js` carrega a biblioteca e o CSS dela só quando um mapa dela vai abrir (uma vez; pedidos juntos dividem o carregamento; falhou, o próximo tenta de novo). As sete telas com esse mapa esperam `useMapLibrePronta`; o Mapa Geral só carrega quando o mapa do Google está desligado. Pacote inicial: **2,56 MB → 1,48 MB** de JS (−42%) e **585 KB → 515 KB** de CSS.
+- **Decisão 2 — uma leitura por vez:** `nativeHttpClient` divide a mesma leitura (GET sem corpo e sem `signal`, mesma credencial, mesmo caminho e limite) pedida ao mesmo tempo; cada um recebe a sua cópia. A confirmação de `/auth/contexto` vale 15 s para quem só quer saber quem está entrando (a restauração da sessão e o login perguntam sempre; sair da sessão esquece a confirmação).
+- **Decisão 3 — ponto do nome guardado:** `pontoEFolga` (`mapaGeralRender.js`) guarda o resultado por forma do pasto (até 4.000 formas; depois recomeça). O resultado é o mesmo; a mesma forma não é recalculada a cada desenho.
+- **Decisão 4 — servidor de volta sem esperar:** depois de uma falha de contato, a sessão tenta de novo em 3, 8, 15 e 30 s (`TENTATIVAS_RAPIDAS_MS` em `AuthContext.jsx`), sem depender do aviso de rede. Quando o servidor responde, o aviso `maike:servidor-de-volta` (`src/lib/app/servidorDeVolta.js`) solta a espera do cache do mapa, roda a sincronização e atualiza o Mapa Geral.
+- **Sem internet:** nada muda no que é guardado; o app abre do que está guardado como antes, com menos código para preparar.
+- **Fora:** o desenho dos ícones dos marcadores e o CSS restante ficam como estão (ganho pequeno para o risco).
+- **Testes:** `tests/smoke/aberturaRapidaD426.test.js` (AR1 a AR6); os testes do mapa do site carregam a biblioteca antes de criar o mapa.
+
+## D-PROD-427 — Botão voltar do Android pelo Capacitor
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: "o novo apk deve usar a função de voltar do telefone [...] faça isso com o capacitor organize isso" · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** o plugin `@capacitor/app` já está no app; vai no APK de teste novo · **Relatório:** [`MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md`](./MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md)
+
+> **Numeração:** a seguinte à D-PROD-426, na mesma PR. O marcador passa a D-PROD-428.
+
+- **Problema:** o voltar do celular fazia o que o navegador interno faz (sair da página ou fechar o app), mesmo com uma janela, folha ou menu aberto.
+- **Decisão:** `src/lib/app/botaoVoltar.js` liga `App.addListener('backButton')` uma vez, só no app (`src/main.jsx`). Cada toque anda **um passo para trás**:
+  1. **camada aberta por cima** (janela, folha, menu, lista de opções; a última aberta): a ação registrada por ela (`useVoltar` com `camada`) ou um Esc, que todas as janelas do sistema já entendem como fechar ou voltar. Se em 300 ms a camada não reagir, o botão Voltar/Fechar/Cancelar/Descartar dela é tocado;
+  2. **passo da tela** (`useVoltar` sem `camada`, o último registrado primeiro; `false` passa a vez): sair do modo de mover lotes, o editor do mapa voltando um passo, a tela voltando para os módulos (o mesmo ‹ do cabeçalho), a lista de módulos voltando um nível ou fechando;
+  3. **nada disso** (o Mapa Geral sem nada aberto): o app vai para o fundo (`App.minimizeApp()`), como o botão de início; não fecha.
+- **Onde se registrou:** `MobileSheet` (a folha de baixo), `MobileModulesView` (lista de módulos), `Layout` (o ‹ do cabeçalho), `EditorNoMapa` (passo, janela e folha do editor) e o Mapa Geral (modo de mover lotes).
+- **Testes:** `tests/smoke/botaoVoltarD427.test.jsx` (BV1 a BV8).
+
+<!-- Próxima decisão: D-PROD-428 -->
