@@ -32,4 +32,13 @@ Nenhum dos três itens pedidos tinha uso real; todos saíram. Em `categoriaOfici
 
 ## Resultado
 
-Ver a PR: `npm run verify:all` local em partes (PostgreSQL 16, banco de teste próprio).
+`npm run verify:all` local em partes (PostgreSQL 16, banco de teste próprio):
+
+| Parte | Resultado |
+|---|---|
+| todas as etapas menos `test:backend` e `test:smoke` (gates, testes dos gates, tipos, lint, build, build do admin) | **PASS** ("TODAS AS ETAPAS PASSARAM") |
+| `test:smoke` | **PASS**: 423 arquivos, 4.905 testes, 0 falha |
+| `test:backend` 1/4 | **PASS**: 677 pass + 6 todo, 0 falha (banco recriado) |
+| `test:backend` 2/4 | **PASS**: 478 pass, 0 falha |
+| `test:backend` 3/4 | **PASS**: 669 pass, 0 falha |
+| `test:backend` 4/4 | **PASS**: 681 pass, 0 falha |
