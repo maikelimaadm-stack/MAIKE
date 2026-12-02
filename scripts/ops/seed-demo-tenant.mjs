@@ -232,9 +232,7 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
     criados.push(`TipoTarefa ${DEMO.tipoTarefa.nome_tipo}`);
   }
 
-  const lote = await prisma.entradaAnimais.findUnique({
-    where: { cliente_id_numero_lote: { cliente_id: clienteId, numero_lote: DEMO.lote.numero_lote } },
-  });
+  // Etapa 3C (D-PROD-413): a tarefa demo não cita a entrada de animais (a tarefa cita só o grupo do pasto).
 
   const lancExistente = await prisma.lancamentoTarefa.findFirst({
     where: { cliente_id: clienteId, titulo: DEMO.lancamento.titulo },

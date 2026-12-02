@@ -11,7 +11,6 @@
 
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, ativarEmpresaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
@@ -37,7 +36,6 @@ beforeEach(async () => {
 
 const req = (metodo, url, token, payload) =>
   app.inject({ method: metodo, url, headers: token ? { authorization: `Bearer ${token}` } : {}, ...(payload !== undefined ? { payload } : {}) });
-const opId = () => `op-${randomUUID()}`;
 const ok = async (r, status = 201) => {
   const x = await r;
   assert.equal(x.statusCode, status, x.body);

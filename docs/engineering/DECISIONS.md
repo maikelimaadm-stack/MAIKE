@@ -4338,7 +4338,7 @@ A auditoria do HEAD `0187cdd` encontrou sete achados (A–G). Esta revisão os f
   - Junção (1/5/20 origens, contribuições na `linhagem` do principal);
   - Transferência.
   Manejos retroativos distribuem pelo saldo NA DATA. A linha do tempo inteira é revalidada (409 `REBANHO_SALDO_HISTORICO_NEGATIVO` com data e área). O cancelamento genérico desativa partidas e pesos e remove contribuições.
-- **E — retroatividade desde a entrada real:** ativação `modo: 'entradas'` sem corte: um evento ENTRADA por cadastro na `data_entrada`. Recusa (`REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO`) se houver movimento legado ativo ou lote fora do estado de entrada. Para empresas de TESTE com histórico há o reset controlado `scripts/ops/reset-rebanho-empresa-teste.mjs`:
+- **E — retroatividade desde a entrada real:** ativação `modo: 'entradas'` sem corte: um evento ENTRADA por cadastro na `data_entrada`. Recusa (`REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO`) se houver movimento legado ativo ou lote fora do estado de entrada. Para empresas de TESTE com histórico há o reset controlado scripts/ops/reset-rebanho-empresa-teste.mjs (removido na etapa 3C, D-PROD-413):
   - escopo cliente+empresa;
   - simulação por padrão;
   - nome de confirmação e backup JSON antes de alterar;
@@ -4447,7 +4447,7 @@ Auditoria do HEAD `ce1ab5b`: três hipóteses reproduzidas em RED (PostgreSQL re
   - empresa ainda não migrada → 409 `REBANHO_CUTOVER_PENDENTE`;
   - os ramos que escreviam saldo em Lote foram REMOVIDOS do backend e do navegador (sem reserva).
 - **Empresa nova nasce ativada** (`modo: entradas`, na transação de criação). Não existe empresa nova no legado.
-- **Cutover das empresas existentes:** ação administrativa ÚNICA por `cliente_id + empresa_id` (`scripts/ops/cutover-rebanho.mjs`):
+- **Cutover das empresas existentes:** ação administrativa ÚNICA por `cliente_id + empresa_id` (scripts/ops/cutover-rebanho.mjs (removido na etapa 3C, D-PROD-413)):
   - diagnóstico somente leitura;
   - estratégias `entradas`, `reset_e_entradas` (reset autorizado, com backup e confirmação pelo nome) ou `saldo_abertura` (preserva o histórico);
   - assinatura por administrador do próprio cliente;
@@ -11900,7 +11900,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 > **Numeração:** a etapa 5 (PR #502) ficou com D-PROD-412; depois do merge da `main` (`6a550ca3`), `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-413. O marcador passa a D-PROD-414. Conferir de novo antes do merge (regra A5).
 
 - **Regra:** toda fazenda está no ledger do rebanho (modelo pasto × categoria). Não existe mais fazenda "sem ledger" com o saldo no cabeçalho da entrada, nem ativação de fazenda antiga, nem cutover.
-  1. **Empresa nova nasce no ledger:** `POST /empresas` grava a ativação na mesma transação (`ativarEmpresaNova`: só a fazenda vazia, modo `entradas`, modelo `pasto_categoria`, sem fato). Saem a rota `POST /rebanho/ativacao`, a ativação por saldo de abertura e a reconstrução pelas entradas (`ativarLedger`, `ativarEmpresaNaTransacao`), o cutover (`scripts/ops/cutover-rebanho.mjs` e a biblioteca) e o reset de dados de teste "antes da ativação" (`scripts/ops/reset-rebanho-empresa-teste.mjs`).
+  1. **Empresa nova nasce no ledger:** `POST /empresas` grava a ativação na mesma transação (`ativarEmpresaNova`: só a fazenda vazia, modo `entradas`, modelo `pasto_categoria`, sem fato). Saem a rota `POST /rebanho/ativacao`, a ativação por saldo de abertura e a reconstrução pelas entradas (`ativarLedger`, `ativarEmpresaNaTransacao`), o cutover (scripts/ops/cutover-rebanho.mjs (removido na etapa 3C, D-PROD-413) e a biblioteca) e o reset de dados de teste "antes da ativação" (scripts/ops/reset-rebanho-empresa-teste.mjs (removido na etapa 3C, D-PROD-413)).
   2. **Sem ativação, nada entra:** a entrada de animais (`registrarEntrada`) e os comandos do mapa recusam com 409 `REBANHO_LEDGER_INATIVO` e não gravam nada. Saem os códigos `REBANHO_CUTOVER_PENDENTE`, `ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER`, `REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO`, `REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO` e `REBANHO_ATIVACAO_LOTE_SEM_AREA`; entra `REBANHO_ATIVACAO_EMPRESA_NAO_VAZIA` (só para a ativação da fazenda nova).
   3. **O cabeçalho da entrada é só o cadastro:** o saldo é dos grupos (posições e partidas). Saem do código e do banco `CADANIMAIS.quantidade_cabecas`, `categoria`, `categoria_manejo_id`, `categoria_manejo_nome`, `sexo`, `peso_medio_kg`, `area_atual_id`, `area_atual_nome`, `status` e `nome` (com a FK da área atual e os índices da área atual, da situação e do nome). A API da entrada deixa de devolver esses campos; o nome da entrada é o `rotulo` calculado (tipo · fornecedor ou cidade/UF · data). A ocupação do pasto (`gadoPorArea`), o mapa e o assistente leem só os grupos.
   4. **Compatibilidade do app antigo e da fila do aparelho:** o corpo antigo continua aceito. Na criação sem `linhas`, as cabeças e a categoria viram a linha única (e `area_atual_id` sem `area_entrada_id` vale como área de entrada); `nome` e `status` são ignorados. No PATCH, os campos de saldo são recusados (409 `REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO`, como já era para a fazenda no ledger) e `nome` é ignorado; `estado_esperado` é aceito e ignorado.
