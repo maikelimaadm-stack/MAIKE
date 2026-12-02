@@ -22,8 +22,6 @@ const servico = vi.hoisted(() => ({
   pendenciasOfflineDaMovimentacao: vi.fn(async () => []),
   eventoMudancaFilaOffline: () => "offline-entity-queue-updated",
   listarTodasMovimentacoes: vi.fn(),
-  atualizarLote: vi.fn(),
-  criarMovimentacao: vi.fn(),
 }));
 const sessao = vi.hoisted(() => ({ usuario: { id: "u-1", cliente_id: "c-1", administrador_fazenda: true } }));
 
@@ -779,7 +777,6 @@ describe("Histórico de Abate do Curral", () => {
     expect(rodapeDe("NELORE")).toBeTruthy();
     expect(rodapeDe("ANTIGO")).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancelar movimentação" })).toBeNull();
-    expect(servico.atualizarLote).not.toHaveBeenCalled();
   });
 
   it("só cancelados antigos: 'Nenhum abate encontrado', sem contagem e sem texto de cancelamento", async () => {

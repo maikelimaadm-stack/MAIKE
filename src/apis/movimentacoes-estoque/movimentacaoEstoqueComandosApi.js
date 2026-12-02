@@ -26,7 +26,7 @@ export const comandoTransferenciaEntreLocais = (body) =>
   );
 
 /**
- * D-PROD-420 — transferência de VÁRIOS produtos entre os mesmos dois depósitos (uma transação).
+ * D-PROD-421 — transferência de VÁRIOS produtos entre os mesmos dois depósitos (uma transação).
  * @param {Record<string, unknown>} body
  */
 export const comandoTransferenciaVarios = (body) =>
@@ -55,7 +55,7 @@ export const cancelarTransferenciaEntreLocais = (movimentacaoId, body) =>
   );
 
 /**
- * D-PROD-420 — exclui a transferência de vários produtos inteira (todos os pares do grupo).
+ * D-PROD-421 — exclui a transferência de vários produtos inteira (todos os pares do grupo).
  * @param {string} grupoId @param {{ empresa_id: string, motivo: string, operation_id: string }} body
  */
 export const cancelarTransferenciaGrupo = (grupoId, body) =>

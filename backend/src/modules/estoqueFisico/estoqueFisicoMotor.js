@@ -992,7 +992,7 @@ export const aplicarSaida = async (tx, ctx, a) => {
  *   fatias: Array<{ lote_id: string, lote_destino_id: string, quantidade: any, custo_unitario: any, lote: any }> }>}
  */
 /** `a.lotes` (D-PROD-282, só produto com lote): as camadas escolhidas na origem; ausente → FEFO.
- *  `a.grupoId` (D-PROD-420): a transferência de VÁRIOS produtos; as duas pernas de cada produto levam o id do grupo em
+ *  `a.grupoId` (D-PROD-421): a transferência de VÁRIOS produtos; as duas pernas de cada produto levam o id do grupo em
  *  `lancamento_origem_id` (a origem continua `deposito`: nem documento inteiro, nem estorno em lote). */
 export const aplicarTransferenciaEstoque = async (tx, ctx, a) => {
   const auth = exigirAuthContext(ctx?.auth);

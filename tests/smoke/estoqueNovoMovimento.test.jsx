@@ -293,7 +293,7 @@ const criarRoteador = () => {
       const doc = (id, tipo_documento, m, itens, extra = {}) => ({ ...m, id, chave: id, tipo_documento, movimento_id: m.id, itens_quantidade: itens.length, itens, valor_total: m.valor_total, motivo: null, ...extra });
       const items = [
         doc(MOV_TRANSF.id, 'transferencia', MOV_TRANSF, [MOV_TRANSF]),
-        // D-PROD-420: a transferência de vários produtos (o grupo g1).
+        // D-PROD-421: a transferência de vários produtos (o grupo g1).
         doc('trf:g1', 'transferencia', { ...MOV_TRANSF, id: 'mt9', numero: '130', lancamento_origem_id: 'g1' }, [{ ...MOV_TRANSF, id: 'mt9', numero: '130' }, { ...MOV_TRANSF, id: 'mt11', numero: '132', produto_id: 'p-sal', produto_nome: 'Sal mineral' }], { id: 'mt9', transferencia_grupo_id: 'g1', produto_nome: null, quantidade: null }),
         doc('ajuste_estoque:aj1', 'ajuste', { ...MOV_AJUSTE, numero: '5' }, [MOV_AJUSTE]),
         doc('saida_estoque:s1', 'saida', { ...MOV_SAIDA, numero: '3' }, [MOV_SAIDA]),
@@ -584,7 +584,7 @@ describe('D-PROD-259 — Transferência', () => {
     await act(async () => fireEvent.click(within(janela).getByTestId('movimento-lancar')));
     await waitFor(() => expect(posts('/movimentacoes-estoque/comandos/transferencia-locais-varios')).toHaveLength(1));
     const corpo = posts('/movimentacoes-estoque/comandos/transferencia-locais-varios')[0].body;
-    // D-PROD-420: o comando de vários produtos (aqui, um), com o produto em `itens`.
+    // D-PROD-421: o comando de vários produtos (aqui, um), com o produto em `itens`.
     expect(corpo).toMatchObject({ empresa_id: 'emp-1', local_origem_id: 'l-galpao', local_destino_id: 'l-tanque', itens: [{ produto_id: 'p-ureia', quantidade: 30.5 }] });
     // D-PROD-310: sem unidade de conversão, o corpo de sempre.
     expect(corpo.itens[0]).not.toHaveProperty('unidade_lancamento');
@@ -593,7 +593,7 @@ describe('D-PROD-259 — Transferência', () => {
   });
 });
 
-describe('D-PROD-420 — Transferência com vários produtos', () => {
+describe('D-PROD-421 — Transferência com vários produtos', () => {
   it('"Adicionar produto" põe outra linha; lança os dois produtos num comando só; o mesmo produto em duas linhas é recusado', async () => {
     const janela = await abrirNovoMovimento();
     fireEvent.click(within(janela).getByRole('radio', { name: 'Transferência' }));
@@ -1528,7 +1528,7 @@ describe('D-PROD-418 — Movimentos por documento (a seta abre os produtos)', ()
   });
 });
 
-describe('D-PROD-420 — a transferência de vários produtos na lista por documento', () => {
+describe('D-PROD-421 — a transferência de vários produtos na lista por documento', () => {
   it('"Excluir" abre a janela da transferência inteira e exclui o grupo num comando só', async () => {
     window.localStorage.setItem('estoque_movimentos_visao_v1', 'documento');
     sessao.permissao = { ...permissaoCom({ entrada: true }), is_admin: true };

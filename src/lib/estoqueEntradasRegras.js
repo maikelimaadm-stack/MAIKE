@@ -359,13 +359,13 @@ export const formularioVazioTransferencia = (hoje) => ({
   // D-PROD-310: a unidade da quantidade ('' = a de estoque; ou a sigla de uma conversão do produto).
   unidade: '',
   observacao: '',
-  // D-PROD-420: os produtos (uma linha cada); o produto/quantidade/unidade de cima ficam só para as regras de um produto.
+  // D-PROD-421: os produtos (uma linha cada); o produto/quantidade/unidade de cima ficam só para as regras de um produto.
   itens: /** @type {any[]} */ ([linhaVaziaTransferencia()]),
 });
 
 let sequenciaTransf = 0;
 /**
- * D-PROD-420 — uma linha de produto da transferência (a transferência leva vários produtos entre os mesmos dois
+ * D-PROD-421 — uma linha de produto da transferência (a transferência leva vários produtos entre os mesmos dois
  * depósitos, como a entrada). A `chave` é só da tela.
  */
 export const linhaVaziaTransferencia = () => ({
@@ -376,7 +376,7 @@ export const linhaVaziaTransferencia = () => ({
   lotes: /** @type {any} */ (null),
   confirmaVencido: false,
 });
-/** D-PROD-420: no máximo tantos produtos numa transferência (o mesmo teto do servidor). */
+/** D-PROD-421: no máximo tantos produtos numa transferência (o mesmo teto do servidor). */
 export const MAX_ITENS_TRANSFERENCIA = 50;
 
 /** A linha vista como o formulário de um produto só (as regras de sempre: unidade, lotes, conta). @param {any} form @param {any} linha */
@@ -393,7 +393,7 @@ export const formularioDaTransferencia = (m, dia) => {
     produto: x?.produto_id ? { id: String(x.produto_id), rotulo: String(x.produto_nome ?? ''), unidade_estoque: String(x.unidade ?? '').toUpperCase().startsWith('L') ? 'L' : 'KG' } : null,
     quantidade: x?.quantidade ? paraCampo(String(x.quantidade)) : '',
   });
-  // D-PROD-420: o documento (lista por documento) traz os produtos em `itens`; a linha da lista por produto, um só.
+  // D-PROD-421: o documento (lista por documento) traz os produtos em `itens`; a linha da lista por produto, um só.
   const itens = Array.isArray(m?.itens) && m.itens.length ? m.itens.map(deMovimento) : [deMovimento(m)];
   return {
     ...formularioVazioTransferencia(dia),
@@ -404,7 +404,7 @@ export const formularioDaTransferencia = (m, dia) => {
 };
 
 /**
- * D-PROD-420 — a validação da transferência de vários produtos: o cabeçalho (data, origem, destino) uma vez e, por
+ * D-PROD-421 — a validação da transferência de vários produtos: o cabeçalho (data, origem, destino) uma vez e, por
  * linha, as regras de sempre (produto, quantidade, unidade, lotes), com o erro em `linha-<k>-<campo>`. O mesmo produto
  * em duas linhas é recusado (some as quantidades numa linha só).
  * @param {any} form @param {string} hoje
@@ -428,7 +428,7 @@ export const validarTransferenciaVarios = (form, hoje) => {
 };
 
 /**
- * D-PROD-420 — o corpo do comando de vários produtos: o cabeçalho e, por linha, o produto, a quantidade (como no
+ * D-PROD-421 — o corpo do comando de vários produtos: o cabeçalho e, por linha, o produto, a quantidade (como no
  * comando de um produto), os lotes escolhidos e a unidade de conversão.
  * @param {any} form @param {string} operationId
  */

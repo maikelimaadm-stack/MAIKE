@@ -51,9 +51,9 @@ import {
 
 const TIPO_SAIDA = 'saida_suplementacao';
 const TIPO_TRANSFERENCIA = 'transferencia_locais';
-/** D-PROD-420: a transferência de vários produtos (um recibo, uma transação). */
+/** D-PROD-421: a transferência de vários produtos (um recibo, uma transação). */
 const TIPO_TRANSFERENCIA_VARIOS = 'transferencia_locais_varios';
-/** D-PROD-420: no máximo tantos produtos numa transferência. */
+/** D-PROD-421: no máximo tantos produtos numa transferência. */
 export const MAXIMO_ITENS_TRANSFERENCIA = 50;
 
 // Uma sequência ÚNICA de movimentos por tenant: o motor numera no fim com a
@@ -455,7 +455,7 @@ export const comandoTransferenciaEntreLocais = async (contexto, entrada) => {
 };
 
 /**
- * D-PROD-420 — TRANSFERÊNCIA DE VÁRIOS PRODUTOS entre os mesmos dois depósitos, numa transação só (tudo ou nada) e um
+ * D-PROD-421 — TRANSFERÊNCIA DE VÁRIOS PRODUTOS entre os mesmos dois depósitos, numa transação só (tudo ou nada) e um
  * recibo idempotente. Cada produto vira o par de sempre (Saída `transferencia_enviada` + Entrada
  * `transferencia_recebida`, pelo motor); todas as pernas levam o id do grupo em `lancamento_origem_id`, que faz delas
  * um documento na lista de Movimentos. Produtos repetidos são recusados (some a quantidade numa linha só).

@@ -403,7 +403,7 @@ describe('D-PROD-268 depósito — POST cancelar-transferencia', () => {
   });
 });
 
-describe('D-PROD-420 — transferência de vários produtos (um documento)', () => {
+describe('D-PROD-421 — transferência de vários produtos (um documento)', () => {
   const VARIOS = '/movimentacoes-estoque/comandos/transferencia-locais-varios';
   const transferirVarios = (x, itens, extra = {}) => chamar('POST', VARIOS, x.token, {
     operation_id: `trv-${randomUUID()}`, empresa_id: x.e.id, local_origem_id: x.galpao.id, local_destino_id: x.barracao.id, itens, ...extra,

@@ -527,7 +527,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
         if (!antigaExcluida.current) {
           const operationId = idDaExclusao.current ?? (idDaExclusao.current = chaveDeOperacao("trf-ed"));
           const grupoId = edicao.documento?.transferencia_grupo_id;
-          // D-PROD-420: a transferência de vários produtos sai inteira; a de um produto, pelo par (como antes).
+          // D-PROD-421: a transferência de vários produtos sai inteira; a de um produto, pelo par (como antes).
           if (grupoId) await excluirTransferenciaGrupo({ grupoId: String(grupoId), empresaId, motivo: "Edição da transferência", operationId });
           else await cancelarTransferenciaEntreDepositos({ movimentacaoId: String(edicao.documento.id), empresaId, motivo: "Edição da transferência", operationId });
           antigaExcluida.current = true;
@@ -854,7 +854,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 erro={erros.destino || undefined}
                 span={4}
               />
-              {/* D-PROD-420: vários produtos entre os mesmos dois depósitos (um documento, como a entrada). */}
+              {/* D-PROD-421: vários produtos entre os mesmos dois depósitos (um documento, como a entrada). */}
               <SecaoForm titulo="Produtos" />
               {transf.itens.map((linha, k) => {
                 const sufixo = k === 0 ? "" : `-${k}`;

@@ -13,7 +13,6 @@ export const MORTE = 'Morte';
 export const ABATE = 'Abate';
 export const PESAGEM = 'Pesagem';
 export const MUDANCA_CATEGORIA = 'Mudança de Categoria';
-export const TIPOS_MANEJO_REBANHO = Object.freeze([NASCIMENTO, PESAGEM, MUDANCA_CATEGORIA]);
 
 const SEM_CATEGORIA = 'SEM CATEGORIA';
 

@@ -197,7 +197,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
   const abrirDocumento = async (doc, acao, numero, linha = null) => {
     if (doc.tipo === "transferencia") {
       if (!linha) return undefined;
-      // D-PROD-420: a transferência de vários produtos sai inteira (janela própria); a de um produto, pelo diálogo do mapa.
+      // D-PROD-421: a transferência de vários produtos sai inteira (janela própria); a de um produto, pelo diálogo do mapa.
       if (acao === "excluir" && linha.transferencia_grupo_id) return setGrupoExcluindo(linha);
       if (acao === "excluir") return setTransferenciaExcluindo({ ...linha, numero_movimentacao: linha.numero, unidade_medida: linha.unidade });
       return acao === "duplicar" ? setCopiando({ tipo: "transferencia", documento: linha }) : setEditando({ tipo: "transferencia", documento: linha });

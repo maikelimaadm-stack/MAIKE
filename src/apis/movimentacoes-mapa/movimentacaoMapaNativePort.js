@@ -140,9 +140,6 @@ export const pendenciasOfflineDaMovimentacao = (id) => pendenciasOfflineDoRegist
 /** Nome do evento de janela emitido a cada mudança da fila offline (inclusive ao sincronizar). */
 export const eventoMudancaFilaOffline = () => getOfflineSyncEventName();
 
-export const elegibilidadeCancelamentoMovimentacaoMapaNativa = (id) =>
-  nativeRequest(`${CAMINHO}/${encodeURIComponent(id)}/elegibilidade-cancelamento`, { autenticado: true }, ctx('elegibilidadeCancelamentoMovimentacaoMapa'));
-
 export const movimentacaoMapaPort = offlineStorageDisponivel()
   ? createOfflineEntityAdapter({
       entityName: ENTIDADE_OFFLINE,

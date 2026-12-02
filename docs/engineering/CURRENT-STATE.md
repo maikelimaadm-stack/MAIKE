@@ -41,13 +41,13 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · runbook [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md) |
 | Próximas | renames de coluna da entrada; offline |
 
-## Missão ativa (2026-12-02) — MAIKE-ESTOQUE-MOVIMENTOS: transferência com vários produtos (D-PROD-420)
+## Missão ativa (2026-12-02) — MAIKE-ESTOQUE-MOVIMENTOS: transferência com vários produtos (D-PROD-421)
 
 | Item | Estado |
 |---|---|
-| Decisão | **D-PROD-420**: a transferência leva vários produtos entre os mesmos dois depósitos, como a entrada; um documento, tudo ou nada; Excluir e Editar agem no documento inteiro |
+| Decisão | **D-PROD-421**: a transferência leva vários produtos entre os mesmos dois depósitos, como a entrada; um documento, tudo ou nada; Excluir e Editar agem no documento inteiro |
 | Banco | sem migration (o grupo vai em `lancamento_origem_id`) |
-| Relatório | [`MAIKE-ESTOQUE-TRANSFERENCIA-VARIOS-D420-REPORT.md`](./MAIKE-ESTOQUE-TRANSFERENCIA-VARIOS-D420-REPORT.md) |
+| Relatório | [`MAIKE-ESTOQUE-TRANSFERENCIA-VARIOS-D421-REPORT.md`](./MAIKE-ESTOQUE-TRANSFERENCIA-VARIOS-D421-REPORT.md) |
 
 ## Missão ativa (2026-12-02) — MAIKE-ESTOQUE-MOVIMENTOS: lista por documento com a linha que abre os produtos (D-PROD-418)
 

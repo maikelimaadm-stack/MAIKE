@@ -55,7 +55,7 @@ import { comoPublico } from './movimentacaoEstoqueService.js';
 
 /** Tipo do recibo (≤ VarChar(64)); fica FORA de `TIPOS_RECIBO` da reconciliação de propósito. */
 export const TIPO_OPERACAO_CANCELAR_TRANSFERENCIA = 'cancelar_transferencia_locais';
-/** D-PROD-420: a exclusão da transferência de vários produtos (o grupo inteiro), num recibo só. */
+/** D-PROD-421: a exclusão da transferência de vários produtos (o grupo inteiro), num recibo só. */
 export const TIPO_OPERACAO_CANCELAR_TRANSFERENCIA_GRUPO = 'cancelar_transferencia_grupo';
 /** Ação do AuditLog do cancelamento (na Saída S). */
 export const ACAO_AUDITORIA_CANCELAR_TRANSFERENCIA = 'movimentacao_estoque.cancelar_transferencia';
@@ -276,7 +276,7 @@ export const elegibilidadeCancelamentoTransferencia = async (contexto, id, empre
 };
 
 /**
- * D-PROD-420 — POST /movimentacoes-estoque/transferencias/:grupo/cancelar: exclui a transferência de VÁRIOS produtos
+ * D-PROD-421 — POST /movimentacoes-estoque/transferencias/:grupo/cancelar: exclui a transferência de VÁRIOS produtos
  * inteira (todos os pares do grupo), numa transação só e um recibo idempotente, pelo MESMO caminho do cancelamento de
  * um par (`cancelarNaTransacao`: as mesmas travas, cintos e recálculo). Se um par não pode ser excluído, nada é.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto

@@ -12,7 +12,7 @@ const Button = ButtonUi;
 const { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } = /** @type {any} */ (DialogUi);
 
 /**
- * D-PROD-420 — "Excluir" da transferência de VÁRIOS produtos (o documento inteiro): todos os produtos voltam ao
+ * D-PROD-421 — "Excluir" da transferência de VÁRIOS produtos (o documento inteiro): todos os produtos voltam ao
  * depósito de origem numa operação só (o servidor recusa tudo se um deles não puder). Reenvio depois de uma falha de
  * rede usa a MESMA chave (o servidor responde o resultado guardado).
  * @param {{ documento: any, empresaId: string, onFechar: () => void, onExcluido: () => void }} props

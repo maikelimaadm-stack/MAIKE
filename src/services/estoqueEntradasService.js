@@ -109,7 +109,7 @@ export const criarMotivoEntrada = async (nome) => createMotivoEntrada({ nome });
 export const editarMotivoEntrada = async (id, dados) => updateMotivoEntrada(id, dados);
 
 /**
- * D-PROD-420 — transferência de VÁRIOS produtos entre os mesmos dois depósitos, pelo "Novo movimento" (um documento;
+ * D-PROD-421 — transferência de VÁRIOS produtos entre os mesmos dois depósitos, pelo "Novo movimento" (um documento;
  * tudo ou nada no servidor).
  * @param {string|null} empresaId
  * @param {{ operationId: string, origemId: string, destinoId: string, data: string|null, observacao: string|null, itens: any[] }} dados
@@ -126,7 +126,7 @@ export const transferirVariosEntreDepositos = async (empresaId, dados) =>
   });
 
 /**
- * D-PROD-420 — exclui a transferência de vários produtos inteira.
+ * D-PROD-421 — exclui a transferência de vários produtos inteira.
  * @param {{ grupoId: string, empresaId: string, motivo: string, operationId: string }} a
  */
 export const excluirTransferenciaGrupo = async ({ grupoId, empresaId, motivo, operationId }) =>

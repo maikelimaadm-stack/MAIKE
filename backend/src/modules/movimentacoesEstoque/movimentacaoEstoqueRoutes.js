@@ -112,7 +112,7 @@ const COMANDO_TRANSFERENCIA_SCHEMA = {
 
 const EMPRESA_ID = { type: 'string', minLength: 1, maxLength: 64 };
 
-/** D-PROD-420 — transferência de vários produtos entre os mesmos dois depósitos (uma transação). */
+/** D-PROD-421 — transferência de vários produtos entre os mesmos dois depósitos (uma transação). */
 const COMANDO_TRANSFERENCIA_VARIOS_SCHEMA = {
   body: {
     type: 'object',
@@ -209,7 +209,7 @@ export const registrarMovimentacaoEstoqueRoutes = async (app) => {
     }
   );
 
-  // D-PROD-420 — transferência de vários produtos (mesma guarda da transferência de um produto).
+  // D-PROD-421 — transferência de vários produtos (mesma guarda da transferência de um produto).
   app.post(
     '/movimentacoes-estoque/comandos/transferencia-locais-varios',
     { onRequest: [app.autenticar], preHandler: [GUARDAS.movimentacaoEstoque.transferenciaLocais], schema: COMANDO_TRANSFERENCIA_VARIOS_SCHEMA },
@@ -220,7 +220,7 @@ export const registrarMovimentacaoEstoqueRoutes = async (app) => {
     }
   );
 
-  // D-PROD-420 — exclui a transferência de vários produtos inteira (mesma guarda do cancelamento de um par).
+  // D-PROD-421 — exclui a transferência de vários produtos inteira (mesma guarda do cancelamento de um par).
   app.post(
     '/movimentacoes-estoque/transferencias/:id/cancelar',
     { onRequest: [app.autenticar], preHandler: [GUARDAS.movimentacaoEstoque.cancelarTransferencia], schema: CANCELAR_TRANSFERENCIA_SCHEMA },
