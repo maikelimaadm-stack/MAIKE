@@ -122,7 +122,22 @@ Nada muda: os comandos do rebanho continuam só online (D-PROD-389). A fila anti
 
 ## Testes novos e resultado do verify:all
 
-__RESULTADOS__
+Testes novos ou mudados nesta etapa:
+
+- `backend/tests/rebanhoCadanimaisCabecalhoContractMigration.test.mjs` (PostgreSQL real, banco próprio): CAB-01 partida (89 migrations); CAB-02 fazenda com rebanho sem a ativação → recusa; CAB-03 entrada com cabeças e sem linha → recusa; CAB-04 função que cita a tabela → recusa; **CAB-04b tarefa com `lote_id` → recusa**; CAB-05 GREEN (as 12 colunas, os 4 índices e as 2 FKs saem; entradas, linhas, grupos, partidas, pesos, eventos e tarefas iguais; 83 cabeças; `migrate diff` vazio); CAB-06 2ª execução sem mudança.
+- `scripts/tests/deploy/premerge-migrate.test.mjs` (B55a–c): o contrato pinado (checksum, guarda, 19 instruções), as recusas fora do contrato e a ordem de produção (89 concluídas → a única pendente é esta).
+- `scripts/tests/gates/rebanho-ssot.test.mjs`: provas da regra `P413-SEM-FAZENDA-SEM-LEDGER` (criação da empresa sem ativar, saldo de volta no cabeçalho, `lote_id` de volta na tarefa).
+- Ajustados ao cabeçalho sem saldo e à tarefa sem lote: `referenciasSincronizarIntegrada` (a entrada não é mais origem → 400; a falha no meio agora prova com o setor), `loteExclusaoCancelados`, `rebanhoEtapa5Modulos`, `g4AreaPropagacaoOcupacao`, `rebanhoModeloNovoComandos`, `estoquePecuarioLedgerTransacional`, `patrimonioSimplificaMigration` (impressão digital sem as colunas da tarefa), os testes do editor SQL e da inicialização do tenant; no app, `penteFinoOffline` e `cadastroLotesEntrada`.
+
+`npm run verify:all` (com `FRONTEND_ORIGINS=http://localhost:5173`, PostgreSQL 16 local), rodado em partes por causa dos reinícios do container:
+
+| Parte | Resultado |
+|---|---|
+| todas as etapas menos `test:backend` e `test:smoke` (gates, testes dos gates, tipos, lint, build, build do admin) | **PASS** |
+| `test:backend`, em 8 partes (`TEST_BACKEND_SHARD=1/8` … `8/8`, 205 arquivos) | **PASS** — 2.485 testes, 0 falhas |
+| `test:smoke` | **PASS** — 419 arquivos, 4.896 testes |
+
+Observação: numa primeira rodada, `estoqueP0ReconciliacaoR2` (RX1, orçamento de leitura do `AuditLog`) falhou num banco local reaproveitado por muitas rodadas (o plano do PostgreSQL mudou com as estatísticas acumuladas); com o banco recriado, passa. O teste não toca o que esta etapa mudou.
 
 ## Pendências
 
