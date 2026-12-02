@@ -93,7 +93,7 @@ const formatDateTimeBR = (value) => {
  * fora da contagem e da regra do "só o último" (que vale para os eventos do servidor).
  * @param {{ tarefaId: any, empresaId?: string | null, tarefaTitulo?: string, historico?: any[], aguardando?: any[], carregando?: boolean, erro?: boolean, causaDoErro?: unknown, onTentarDeNovo?: () => void, podeExcluir?: boolean }} props
  */
-export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, tarefaTitulo, historico = [], aguardando = [], carregando = false, erro = false, causaDoErro, onTentarDeNovo, podeExcluir = false }) {
+export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, tarefaTitulo, historico = [], aguardando = [], carregando = false, erro = false, causaDoErro, onTentarDeNovo, podeExcluir = false, onEventoExcluido = null }) {
   const queryClient = useQueryClient();
   const [deletingId, setDeletingId] = useState(null);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
@@ -153,6 +153,8 @@ export default function HistoricoTarefaPanel({ tarefaId, empresaId = null, taref
     try {
       await excluirHistorico(item.id);
       toast.success("Histórico excluído.");
+      // D-PROD-419 (complemento): avisa o detalhe da tarefa (ele revê a recusa "tem execução" que tinha guardado).
+      onEventoExcluido?.(item);
       // A exclusão já valeu: falha ao reler não vira "não foi possível excluir".
       await aposExcluir(item.id).catch(() => {});
     } catch (error) {
