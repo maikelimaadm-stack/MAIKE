@@ -35,7 +35,7 @@ Decisão: **D-PROD-416**. Base: as pendências de [`REBANHO-ETAPA3C-REPORT.md`](
   - `r2eR2Fechamento` B1 e `r2eR3IntegridadeFatos` P3.1: o trecho do `criarEmLote` vira a prova de que ele saiu dos dois services. A contagem de "nada gravado" passa a contar também `MovimentacaoPecuaria`.
   - `foundation` BE-01: o `/health` não traz mais `capacidades`.
 - **Novo:** `r2eR2Fechamento` **B2**: fazenda sem a ativação (só existe em teste) → todo tipo material no `/movimentacoes-mapa` e no `/movimentacoes-pecuaria` (com e sem `tipo`) dá 409 `REBANHO_LEDGER_INATIVO`, nada gravado; citar um lote de fazenda ativada continua dando `REBANHO_LEDGER_SOMENTE_POR_COMANDO`.
-- **`npm run verify:all`** (local, PostgreSQL 16, banco de teste próprio): ver a PR.
+- **`npm run verify:all`** (local, PostgreSQL 16, banco de teste próprio, em partes): `--pular=test:backend,test:smoke` → "TODAS AS ETAPAS PASSARAM" (depois do merge da `main`); `test:smoke` 420 arquivos, 4.900 testes, 0 falha; `test:backend` em 4 shards: 1/4 597 pass + 1 todo, 2/4 533 pass, 3/4 697 pass + 5 todo, 4/4 656 pass; 0 falha. A primeira rodada do shard 3 foi encerrada por um sinal de fora (exit 143, sem falha antes) e passou inteira na segunda.
 
 ## O que ficou (e por quê)
 
