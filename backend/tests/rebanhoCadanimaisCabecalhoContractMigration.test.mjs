@@ -8,13 +8,15 @@
  * depois da etapa 3B-2: duas fazendas, as duas com a ativação do ledger no modelo 'pasto_categoria'; entradas com o
  * saldo antigo no cabeçalho (cabeças, categoria, sexo, peso, área atual, situação e nome) e as linhas delas; uma entrada
  * excluída, a origem NASCIMENTO e uma entrada com 0 cabeças sem linha; grupos com partidas (com origem), pesos e
- * eventos.
+ * eventos; uma tarefa no grupo do pasto (`posicao_id`, como a etapa 5 grava) com `lote_id` nulo.
  *
  * RED (nada muda; a falha aberta é resolvida com `migrate resolve --rolled-back`): fazenda COM entrada ou grupo e sem a
- * ativação do ledger, entrada com cabeças no cabeçalho e sem nenhuma linha, função que cita "CADANIMAIS". Toda recusa
+ * ativação do ledger, entrada com cabeças no cabeçalho e sem nenhuma linha, função que cita "CADANIMAIS", tarefa que
+ * ainda cita uma entrada (`lote_id`). Toda recusa
  * começa com `cadanimais_cabecalho:`.
  *
- * GREEN: aplicada, a fazenda VAZIA sem a ativação ganha a ativação (as outras ficam como estão), as 10 colunas, a FK da área atual e os 3 índices saíram; as entradas (ids e o resto do cabeçalho),
+ * GREEN: aplicada, a fazenda VAZIA sem a ativação ganha a ativação (as outras ficam como estão), as 10 colunas, a FK da área atual e os 3 índices saíram,
+ * e as colunas `lote_id`/`lote_nome` da tarefa com a FK e o índice delas; as entradas (ids e o resto do cabeçalho),
  * as linhas, os grupos, as partidas, os pesos e os eventos ficaram iguais (o total de cabeças também); a RLS
  * segue; e o `migrate diff` contra o schema do repositório é vazio. A 2ª execução não muda nada.
  */
@@ -106,6 +108,7 @@ const retrato = async () => ({
   partidas: await db.$queryRawUnsafe(`SELECT id, evento_id, posicao_id, origem_id, delta, ativa FROM "PartidaRebanho" ORDER BY id`),
   pesos: await db.$queryRawUnsafe(`SELECT id, evento_id, posicao_id, peso_medio_kg::text AS peso, ativa FROM "PesoRebanho" ORDER BY id`),
   eventos: await db.$queryRawUnsafe(`SELECT id, tipo, situacao, dados::text AS dados FROM "EventoRebanho" ORDER BY id`),
+  tarefas: await db.$queryRawUnsafe(`SELECT id, empresa_id, titulo, posicao_id, area_id FROM "LancamentoTarefa" ORDER BY id`),
   total: (await um(`SELECT COALESCE(sum(quantidade_cabecas), 0)::int AS n FROM "PosicaoRebanho"`)).n,
 });
 
@@ -164,6 +167,11 @@ const semear = async () => {
   await sql(`INSERT INTO "PesoRebanho" (id, cliente_id, empresa_id, evento_id, posicao_id, data_operacional, peso_medio_kg, medido, ativa, "updatedAt") VALUES
     ('w-1', '${C}', '${E}', 'ev-1', 'grp-1', DATE '2026-10-01', 280, false, true, now()),
     ('w-2', '${C}', '${E}', 'ev-2', 'grp-2', DATE '2026-10-02', 250, false, true, now())`);
+  // Tarefa no grupo do pasto (etapa 5): `lote_id` nulo.
+  await sql(`INSERT INTO "GrupoAtividade" (id, cliente_id, nome_grupo, "updatedAt") VALUES ('ga-1', '${C}', 'MANEJO', now())`);
+  await sql(`INSERT INTO "TipoTarefa" (id, cliente_id, nome_tipo, grupo_atividade_id, grupo_atividade_nome, "updatedAt") VALUES ('tt-1', '${C}', 'OLHAR', 'ga-1', 'MANEJO', now())`);
+  await sql(`INSERT INTO "LancamentoTarefa" (id, cliente_id, empresa_id, titulo, tipo, tipo_tarefa_id, tipo_tarefa_nome, posicao_id, area_id, "updatedAt")
+    VALUES ('tar-1', '${C}', '${E}', 'OLHAR O GADO', 'Manejo', 'tt-1', 'OLHAR', 'grp-1', 'ar-1', now())`);
 };
 
 /** Um caso RED: muda o banco, aplica (a guarda recusa com `mensagem`), confere que NADA mudou, resolve e desfaz. */
@@ -239,6 +247,16 @@ describe('D-PROD-413 — migration CONTRACT da etapa 3C do rebanho (PostgreSQL r
     });
   });
 
+  test('CAB-04b RED: tarefa que ainda cita uma entrada (lote_id) → recusa, nada muda', async () => {
+    await vermelho({
+      preparar: () => sql(`UPDATE "LancamentoTarefa" SET lote_id = 'lote-1', lote_nome = 'COMPRA 1' WHERE id = 'tar-1'`),
+      desfazer: () => sql(`UPDATE "LancamentoTarefa" SET lote_id = NULL, lote_nome = NULL WHERE id = 'tar-1'`),
+      mensagem: /1 tarefa\(s\) ainda citam uma entrada de animais/,
+    });
+    const cols = await colunas('LancamentoTarefa');
+    assert.ok(cols.includes('lote_id') && cols.includes('lote_nome'), 'as colunas da tarefa ficam');
+  });
+
   test('CAB-05 GREEN: aplica; as 10 colunas, a FK e os 3 índices saem; entradas, linhas, grupos, partidas, pesos e eventos iguais (83 cabeças); RLS; migrate diff vazio', async () => {
     const antes = await retrato();
     assert.equal(antes.total, 83);
@@ -265,7 +283,13 @@ describe('D-PROD-413 — migration CONTRACT da etapa 3C do rebanho (PostgreSQL r
     const constraints = (await db.$queryRawUnsafe(`SELECT conname::text AS n FROM pg_constraint WHERE conrelid = '"CADANIMAIS"'::regclass AND contype <> 'n' ORDER BY 1`)).map((x) => x.n);
     assert.deepEqual(constraints, ['CADANIMAIS_cliente_id_area_entrada_id_fkey', 'CADANIMAIS_cliente_id_fkey', 'CADANIMAIS_cliente_id_setor_id_fkey', 'CADANIMAIS_pkey']);
     const deFora = (await db.$queryRawUnsafe(`SELECT conname::text AS n FROM pg_constraint WHERE confrelid = '"CADANIMAIS"'::regclass ORDER BY 1`)).map((x) => x.n);
-    assert.deepEqual(deFora, ['CADANIMAISLINHA_cliente_id_entrada_id_fkey', 'LancamentoTarefa_cliente_id_lote_id_fkey', 'PartidaRebanho_cliente_id_empresa_id_origem_id_fkey']);
+    assert.deepEqual(deFora, ['CADANIMAISLINHA_cliente_id_entrada_id_fkey', 'PartidaRebanho_cliente_id_empresa_id_origem_id_fkey']);
+    // O lote da tarefa saiu (colunas, FK e índice); a tarefa continua no grupo.
+    const colsTarefa = await colunas('LancamentoTarefa');
+    assert.ok(!colsTarefa.includes('lote_id') && !colsTarefa.includes('lote_nome'), 'lote_id e lote_nome da tarefa saíram');
+    assert.ok(colsTarefa.includes('posicao_id'));
+    assert.equal((await um(`SELECT count(*)::int AS n FROM pg_constraint WHERE conname = 'LancamentoTarefa_cliente_id_lote_id_fkey'`)).n, 0);
+    assert.equal((await um(`SELECT to_regclass('public."LancamentoTarefa_cliente_id_lote_id_idx"') IS NULL AS r`)).r, true);
     assert.equal((await um(`SELECT relrowsecurity AS r FROM pg_class WHERE relname = 'CADANIMAIS'`)).r, true, 'a RLS segue a tabela');
 
     // GARANTIA: nada que vale muda — o total de cabeças vem dos grupos (83), não do cabeçalho (que dizia 40 + 30 + 3 + 10).

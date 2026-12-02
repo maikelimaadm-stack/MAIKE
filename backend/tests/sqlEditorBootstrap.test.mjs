@@ -97,7 +97,7 @@ const semear = async ({ clientes = 1 } = {}) => {
     await p.categoria.create({ data: { cliente_id: c, numero_categoria: '2', nome: 'FILHA', categoria_pai_id: pai.id } });
     const g = await p.grupoAtividade.create({ data: { cliente_id: c, nome_grupo: 'G' } });
     const tt = await p.tipoTarefa.create({ data: { cliente_id: c, nome_tipo: 'T', grupo_atividade_id: g.id, grupo_atividade_nome: 'G' } });
-    const tarefa = await p.lancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, titulo: 'X', tipo: 'Tarefa', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T', lote_id: lote.id } });
+    const tarefa = await p.lancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, titulo: 'X', tipo: 'Tarefa', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T' } });
     await p.historicoLancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, tarefa_id: tarefa.id, evento: 'criada', data_evento: new Date() } });
     // D-PROD-383: as atividades (Atividade*, TipoAtividade, Servico, Planejamento*) saíram; a semente ainda cria centros,
     // unidade, estoque, bem e parceiros para provar a ordem de exclusão do que ficou.

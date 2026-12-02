@@ -13,7 +13,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, ativarEmpresaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -59,7 +59,8 @@ const cenario = async () => {
   const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const A = await p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: '1', nome: 'PASTO A', tamanho_hectares: 10 } });
-  await ok(req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
+  // Etapa 3C (D-PROD-413): a rota de ativação saiu; toda fazenda nasce no ledger (aqui, criada direto no banco).
+  await ativarEmpresaDeTeste(adm.cliente.id, empresa.id);
   const c = { cliente: adm.cliente, tok, empresa, setor, A };
   const entrada = (qtd, data, peso) => ok(req('POST', '/lotes', tok, {
     empresa_id: empresa.id, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: setor.id, area_entrada_id: A.id, area_atual_id: A.id,
@@ -173,7 +174,7 @@ describe('Etapa 5 — GET /rebanho/periodo (cabeças × dias)', () => {
 describe('Etapa 5 — tarefa só no grupo do pasto', () => {
   const tarefa = (c, extra) => req('POST', '/lancamentos-tarefa', c.tok, { empresa_id: c.empresa.id, titulo: 'OLHAR O GADO', ...extra });
 
-  test('E5-08: criar com lote_id (app antigo) ou posicao_id → grava só posicao_id; lote_id e lote_nome ficam nulos no banco', async () => {
+  test('E5-08: criar com lote_id (app antigo) ou posicao_id → grava só posicao_id (lote_id e lote_nome da tarefa saíram do banco na etapa 3C)', async () => {
     const c = await cenario();
     const t1 = await ok(tarefa(c, { lote_id: c.g.id }));
     const t2 = await ok(tarefa(c, { posicao_id: c.g.id }));
@@ -184,8 +185,8 @@ describe('Etapa 5 — tarefa só no grupo do pasto', () => {
       assert.equal(t.lote_nome, c.g.nome, 'o app antigo mostra o nome do grupo');
       const linha = await prisma().lancamentoTarefa.findFirst({ where: { cliente_id: c.cliente.id, id: t.id } });
       assert.equal(linha?.posicao_id, c.g.id);
-      assert.equal(linha?.lote_id, null);
-      assert.equal(linha?.lote_nome, null);
+      // Etapa 3C (D-PROD-413): as colunas lote_id/lote_nome da tarefa saíram do banco.
+      assert.ok(linha && !('lote_id' in linha) && !('lote_nome' in linha));
     }
   });
 

@@ -253,16 +253,8 @@ describe('LOTES-R1 2 — dependências vivas bloqueiam', () => {
     });
   }
 
-  test('tarefa ligada ao lote → bloqueado', async () => {
-    const c = await cenario();
-    const l = await criarLote(c, { area: c.A });
-    const g = await prisma().grupoAtividade.create({ data: { cliente_id: c.cliente.id, nome_grupo: 'G' } });
-    const tt = await prisma().tipoTarefa.create({ data: { cliente_id: c.cliente.id, nome_tipo: 'T', grupo_atividade_id: g.id, grupo_atividade_nome: 'G' } });
-    await prisma().lancamentoTarefa.create({
-      data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, titulo: 'T', tipo: 'Geral', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T', lote_id: l.id },
-    });
-    await exigirBloqueio(c, l.id, 'lancamentos_tarefa');
-  });
+  // Etapa 3C (D-PROD-413): a tarefa cita só o grupo do pasto (`posicao_id`); as colunas `lote_id`/`lote_nome` da
+  // tarefa saíram, então a tarefa não prende mais a entrada (o grupo é quem tem a trava, em rebanhoLedgerExclusao).
 
   test('movimento ATIVO antigo do lote atrás de 600 registros de outros lotes → bloqueado (sem limite silencioso)', async () => {
     const c = await cenario();

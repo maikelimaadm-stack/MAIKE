@@ -187,19 +187,17 @@ describe('REF-01 / F4 — o corpo só identifica a origem; valores vêm do banco
     assert.deepEqual(await ler.movMapa(mov.id), { setor_id: sA.id, setor_nome: 'SETOR A' });
   });
 
-  test('só "Lotes editar", nome forjado com Lote intacto → tarefa e movimentação do mapa intactas', async () => {
+  test('etapa 3C: a entrada de animais não é mais origem (o nome saiu; o rótulo é calculado) → 400, nada muda', async () => {
     const A = await soLotes();
     const l = await lote(A.clienteId, 'e1', 'LOTE REAL');
-    const g = await grupo(A.clienteId, 'G');
-    const t = await tipo(A.clienteId, g, 'T');
-    const tar = await tarefa(A.clienteId, 'e1', t, { lote_id: l.id, lote_nome: 'LOTE REAL' });
     const mov = await movMapa(A.clienteId, 'e1', { lote_id: l.id, lote: 'LOTE REAL' });
+    const sup = await prisma().suplementacaoLote.create({ data: { cliente_id: A.clienteId, empresa_id: 'e1', dados: { lote_id: l.id, lote_nome: 'LOTE REAL' } } });
 
     const r = await sincronizar(A.token, 'Lote', { id: l.id, nome: 'FORJADO' }, { old_data: {} });
-    assert.equal(r.statusCode, 200, r.body);
-    assert.equal((await ler.tarefa(tar.id)).lote_nome, 'LOTE REAL');
-    assert.equal((await ler.movMapa(mov.id)).lote, 'LOTE REAL');
-    assert.equal((await ler.lote(l.id)).nome, 'LOTE REAL');
+    assert.equal(r.statusCode, 400, r.body);
+    assert.equal((await ler.movMapa(mov.id)).lote, 'LOTE REAL', 'o histórico com o nome antigo continua legível');
+    assert.equal((await ler.supLote(sup.id)).lote_nome, 'LOTE REAL');
+    assert.equal((await eventosDePropagacao(A.clienteId)).length, 0);
   });
 
   test('só "Produtos editar", nome/código forjados com Produto intacto → movimentação de estoque intacta', async () => {
@@ -353,31 +351,6 @@ describe('Controle positivo, idempotência e auditoria', () => {
     assert.equal((await eventosDePropagacao(c)).length, 1, 'sem escrita, sem evento novo');
   });
 
-  test('Lote (UI: PATCH renomeia + sincronizar) propaga para movimentação do mapa, suplementação e tarefa; outro lote intacto', async () => {
-    const A = await soLotes();
-    const c = A.clienteId;
-    const l = await lote(c, 'e1', 'VELHO');
-    const outro = await lote(c, 'e1', 'VELHO');
-    const g = await grupo(c, 'G');
-    const t = await tipo(c, g, 'T');
-    const tar = await tarefa(c, 'e1', t, { lote_id: l.id, lote_nome: 'VELHO' });
-    const tarOutro = await tarefa(c, 'e1', t, { lote_id: outro.id, lote_nome: 'VELHO' });
-    const mov = await movMapa(c, 'e1', { lote_id: l.id, lote: 'VELHO' });
-    const movOutro = await movMapa(c, 'e1', { lote_id: outro.id, lote: 'VELHO' });
-    const sup = await prisma().suplementacaoLote.create({ data: { cliente_id: c, empresa_id: 'e1', dados: { lote_id: l.id, lote_nome: 'VELHO' } } });
-
-    const anterior = (await req('GET', `/lotes/${l.id}`, A.token)).json();
-    const patch = await req('PATCH', `/lotes/${l.id}`, A.token, { nome: 'NOVO' });
-    assert.equal(patch.statusCode, 200, patch.body);
-    const r = await sincronizar(A.token, 'Lote', patch.json(), { old_data: anterior });
-    assert.equal(r.statusCode, 200, r.body);
-    assert.equal((await ler.tarefa(tar.id)).lote_nome, 'NOVO');
-    assert.equal((await ler.movMapa(mov.id)).lote, 'NOVO');
-    assert.equal((await ler.supLote(sup.id)).lote_nome, 'NOVO');
-    assert.equal((await ler.tarefa(tarOutro.id)).lote_nome, 'VELHO');
-    assert.equal((await ler.movMapa(movOutro.id)).lote, 'VELHO');
-  });
-
   test('TipoTarefa (UI: PATCH troca o grupo + sincronizar) leva as tarefas do tipo para o grupo novo', async () => {
     const A = await soTiposTarefa();
     const c = A.clienteId;
@@ -486,47 +459,46 @@ describe('Escrita mínima', () => {
 
 describe('REF-02 — falha no meio não deixa propagação parcial', () => {
   // Falha injetada por gatilho de teste (banco descartável; não é migration):
-  // só dispara para o valor-sentinela, e sai no `finally`.
+  // só dispara para o valor-sentinela, e sai no `finally`. A última tabela da
+  // propagação do setor é a movimentação pecuária.
   const SENTINELA = 'FALHA INJETADA M2';
   const instalarFalha = async () => {
-    await prisma().$executeRawUnsafe('DROP TRIGGER IF EXISTS m2_falha_injetada ON "LancamentoTarefa"');
+    await prisma().$executeRawUnsafe('DROP TRIGGER IF EXISTS m2_falha_injetada ON "MovimentacaoPecuaria"');
     await prisma().$executeRawUnsafe(
       "CREATE OR REPLACE FUNCTION m2_falha_injetada() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'falha injetada (teste M2)'; END $$ LANGUAGE plpgsql"
     );
     await prisma().$executeRawUnsafe(
-      `CREATE TRIGGER m2_falha_injetada BEFORE UPDATE ON "LancamentoTarefa" FOR EACH ROW WHEN (NEW.lote_nome = '${SENTINELA}') EXECUTE FUNCTION m2_falha_injetada()`
+      `CREATE TRIGGER m2_falha_injetada BEFORE UPDATE ON "MovimentacaoPecuaria" FOR EACH ROW WHEN (NEW.dados->>'setor_nome' = '${SENTINELA}') EXECUTE FUNCTION m2_falha_injetada()`
     );
   };
   const removerFalha = async () => {
-    await prisma().$executeRawUnsafe('DROP TRIGGER IF EXISTS m2_falha_injetada ON "LancamentoTarefa"');
+    await prisma().$executeRawUnsafe('DROP TRIGGER IF EXISTS m2_falha_injetada ON "MovimentacaoPecuaria"');
     await prisma().$executeRawUnsafe('DROP FUNCTION IF EXISTS m2_falha_injetada()');
   };
 
-  test('erro na última tabela desfaz movimentação do mapa e suplementação já propagadas; sem AuditLog', async () => {
-    const A = await soLotes();
+  test('erro na última tabela desfaz área e movimentação do mapa já propagadas; sem AuditLog', async () => {
+    const A = await soSetores();
     const c = A.clienteId;
-    // O lote JÁ se chama a sentinela no banco (renomeação cuja propagação ficou pendente).
-    const l = await lote(c, 'e1', SENTINELA);
-    const g = await grupo(c, 'G');
-    const t = await tipo(c, g, 'T');
-    const tar = await tarefa(c, 'e1', t, { lote_id: l.id, lote_nome: 'VELHO' });
-    const mov = await movMapa(c, 'e1', { lote_id: l.id, lote: 'VELHO' });
-    const sup = await prisma().suplementacaoLote.create({ data: { cliente_id: c, empresa_id: 'e1', dados: { lote_id: l.id, lote_nome: 'VELHO' } } });
+    // O setor JÁ se chama a sentinela no banco (renomeação cuja propagação ficou pendente).
+    const s = await setor(c, 'e1', SENTINELA);
+    const ar = await area(c, { ...s, nome: 'VELHO' }, { setor_nome: 'VELHO' });
+    const mov = await movMapa(c, 'e1', { setor_id: s.id, setor_nome: 'VELHO' });
+    const pec = await movPec(c, 'e1', { setor_id: s.id, setor_nome: 'VELHO' });
     await instalarFalha();
     try {
-      const r = await sincronizar(A.token, 'Lote', { id: l.id, nome: SENTINELA }, { old_data: {} });
+      const r = await sincronizar(A.token, 'Setor', { id: s.id, nome: SENTINELA }, { old_data: {} });
       assert.ok(r.statusCode >= 500, `falha observável: ${r.statusCode} ${r.body}`);
     } finally {
       await removerFalha();
     }
-    assert.equal((await ler.movMapa(mov.id)).lote, 'VELHO', 'movimentação do mapa revertida');
-    assert.equal((await ler.supLote(sup.id)).lote_nome, 'VELHO', 'suplementação revertida');
-    assert.equal((await ler.tarefa(tar.id)).lote_nome, 'VELHO');
+    assert.equal((await ler.area(ar.id)).setor_nome, 'VELHO', 'área revertida');
+    assert.equal((await ler.movMapa(mov.id)).setor_nome, 'VELHO', 'movimentação do mapa revertida');
+    assert.equal((await ler.movPec(pec.id)).setor_nome, 'VELHO');
     assert.equal((await eventosDePropagacao(c)).length, 0);
 
     // Sem a falha, a mesma chamada conclui tudo de uma vez.
-    const r2 = await sincronizar(A.token, 'Lote', { id: l.id });
+    const r2 = await sincronizar(A.token, 'Setor', { id: s.id });
     assert.equal(r2.statusCode, 200, r2.body);
-    assert.deepEqual(r2.json().por_tabela, { MovimentacaoMapa: 1, SuplementacaoLote: 1, LancamentoTarefa: 1 });
+    assert.deepEqual(r2.json().por_tabela, { AreaPastagem: 1, MovimentacaoMapa: 1, MovimentacaoPecuaria: 1 });
   });
 });
