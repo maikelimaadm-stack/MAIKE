@@ -359,20 +359,98 @@ export const formularioVazioTransferencia = (hoje) => ({
   // D-PROD-310: a unidade da quantidade ('' = a de estoque; ou a sigla de uma conversão do produto).
   unidade: '',
   observacao: '',
+  // D-PROD-421: os produtos (uma linha cada); o produto/quantidade/unidade de cima ficam só para as regras de um produto.
+  itens: /** @type {any[]} */ ([linhaVaziaTransferencia()]),
 });
 
+let sequenciaTransf = 0;
 /**
- * D-PROD-417 — o formulário da transferência a partir de uma linha de Movimentos (qualquer perna), para "Editar" (a
+ * D-PROD-421 — uma linha de produto da transferência (a transferência leva vários produtos entre os mesmos dois
+ * depósitos, como a entrada). A `chave` é só da tela.
+ */
+export const linhaVaziaTransferencia = () => ({
+  chave: `t${++sequenciaTransf}`,
+  produto: /** @type {null | { id: string, rotulo: string, unidade_estoque: string, controla_lote?: boolean, unidades_conversao?: any[], peso_por_saco_kg?: any }} */ (null),
+  quantidade: '',
+  unidade: '',
+  lotes: /** @type {any} */ (null),
+  confirmaVencido: false,
+});
+/** D-PROD-421: no máximo tantos produtos numa transferência (o mesmo teto do servidor). */
+export const MAX_ITENS_TRANSFERENCIA = 50;
+
+/** A linha vista como o formulário de um produto só (as regras de sempre: unidade, lotes, conta). @param {any} form @param {any} linha */
+export const transferenciaDaLinha = (form, linha) => ({ ...form, ...linha, itens: undefined });
+
+/**
+ * D-PROD-417/419 — o formulário da transferência a partir de uma linha de Movimentos (qualquer perna), para "Editar" (a
  * data do lançamento) e "Duplicar" (`hoje`). A quantidade vai na unidade de estoque, como o movimento guarda.
  * @param {any} m a linha da lista @param {string} dia a data do formulário (AAAA-MM-DD)
  */
-export const formularioDaTransferencia = (m, dia) => ({
-  ...formularioVazioTransferencia(dia),
-  produto: m?.produto_id ? { id: String(m.produto_id), rotulo: String(m.produto_nome ?? ''), unidade_estoque: String(m.unidade ?? '').toUpperCase().startsWith('L') ? 'L' : 'KG' } : null,
-  origem: m?.local_origem_id ? { id: String(m.local_origem_id), rotulo: String(m.local_origem ?? '') } : null,
-  destino: m?.local_destino_id ? { id: String(m.local_destino_id), rotulo: String(m.local_destino ?? '') } : null,
-  quantidade: m?.quantidade ? paraCampo(String(m.quantidade)) : '',
-});
+export const formularioDaTransferencia = (m, dia) => {
+  const deMovimento = (/** @type {any} */ x) => ({
+    ...linhaVaziaTransferencia(),
+    produto: x?.produto_id ? { id: String(x.produto_id), rotulo: String(x.produto_nome ?? ''), unidade_estoque: String(x.unidade ?? '').toUpperCase().startsWith('L') ? 'L' : 'KG' } : null,
+    quantidade: x?.quantidade ? paraCampo(String(x.quantidade)) : '',
+  });
+  // D-PROD-421: o documento (lista por documento) traz os produtos em `itens`; a linha da lista por produto, um só.
+  const itens = Array.isArray(m?.itens) && m.itens.length ? m.itens.map(deMovimento) : [deMovimento(m)];
+  return {
+    ...formularioVazioTransferencia(dia),
+    origem: m?.local_origem_id ? { id: String(m.local_origem_id), rotulo: String(m.local_origem ?? '') } : null,
+    destino: m?.local_destino_id ? { id: String(m.local_destino_id), rotulo: String(m.local_destino ?? '') } : null,
+    itens,
+  };
+};
+
+/**
+ * D-PROD-421 — a validação da transferência de vários produtos: o cabeçalho (data, origem, destino) uma vez e, por
+ * linha, as regras de sempre (produto, quantidade, unidade, lotes), com o erro em `linha-<k>-<campo>`. O mesmo produto
+ * em duas linhas é recusado (some as quantidades numa linha só).
+ * @param {any} form @param {string} hoje
+ */
+export const validarTransferenciaVarios = (form, hoje) => {
+  /** @type {Record<string, string>} */
+  const erros = {};
+  const itens = Array.isArray(form?.itens) ? form.itens : [];
+  if (!itens.length) erros.itens = 'Inclua pelo menos um produto.';
+  else if (itens.length > MAX_ITENS_TRANSFERENCIA) erros.itens = `No máximo ${MAX_ITENS_TRANSFERENCIA} produtos por transferência.`;
+  const vistos = new Set();
+  itens.forEach((/** @type {any} */ linha, /** @type {number} */ k) => {
+    const { erros: e } = validarTransferencia(transferenciaDaLinha(form, linha), hoje);
+    for (const campo of ['data', 'origem', 'destino']) if (e[campo]) erros[campo] = e[campo];
+    for (const campo of ['produto', 'quantidade', 'lotes']) if (e[campo]) erros[`linha-${k}-${campo}`] = e[campo];
+    const id = linha?.produto?.id;
+    if (id && vistos.has(id)) erros[`linha-${k}-produto`] = 'Este produto já está em outra linha: some as quantidades numa linha só.';
+    if (id) vistos.add(id);
+  });
+  return { erros, ok: Object.keys(erros).length === 0 };
+};
+
+/**
+ * D-PROD-421 — o corpo do comando de vários produtos: o cabeçalho e, por linha, o produto, a quantidade (como no
+ * comando de um produto), os lotes escolhidos e a unidade de conversão.
+ * @param {any} form @param {string} operationId
+ */
+export const dadosDaTransferenciaVarios = (form, operationId) => {
+  const itens = (form.itens ?? []).map((/** @type {any} */ linha) => {
+    const d = dadosDaTransferencia(transferenciaDaLinha(form, linha), '');
+    return {
+      produto_id: d.produtoId,
+      quantidade: d.quantidade,
+      ...(d.lotes ? { lotes: d.lotes } : {}),
+      ...(d.unidadeLancamento ? { unidade_lancamento: d.unidadeLancamento, quantidade_lancamento: d.quantidadeLancamento } : {}),
+    };
+  });
+  return {
+    operationId,
+    origemId: form.origem.id,
+    destinoId: form.destino.id,
+    data: form.data || null,
+    observacao: tamanho(form.observacao) ? String(form.observacao).trim() : null,
+    itens,
+  };
+};
 
 /**
  * D-PROD-310 — a quantidade da transferência na unidade de ESTOQUE (texto canônico) e a unidade de conversão escolhida
