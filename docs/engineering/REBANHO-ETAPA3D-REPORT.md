@@ -2,7 +2,7 @@
 
 Decisão: **D-PROD-415**. Base: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) (D-PROD-389; seção 1.1, os renames), [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) (D-PROD-413, "Renames de coluna (não feitos nesta missão) — o impacto"). Runbook: [`REBANHO-ETAPA3D-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3D-RUNBOOK-RELEASE.md).
 
-> **Numeração:** o marcador da `main` é D-PROD-414, reservado pela PR #505; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-415, que é esta. O marcador passa a D-PROD-416. Uma PR paralela (sobras das etapas 3C e 5) usa D-PROD-416: no merge, as duas entradas ficam e o marcador fica no maior + 1.
+> **Numeração:** o marcador da `main` é D-PROD-414, reservado pela PR #505; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-415, que é esta. O marcador passou a D-PROD-416; a PR #507 (sobras das etapas 3C e 5, D-PROD-416) entrou na `main` antes, as duas entradas ficam e o marcador fica em D-PROD-417.
 
 **A migration NÃO foi aplicada em produção.** Ela é aplicada logo antes do merge, com o GO escrito do proprietário, pelo runbook.
 

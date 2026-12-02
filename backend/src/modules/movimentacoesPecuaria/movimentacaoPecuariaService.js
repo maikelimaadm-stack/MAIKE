@@ -30,9 +30,11 @@ export const criar = async (contexto, entrada) => {
   const prisma = getPrismaClient();
   const criado = await prisma.$transaction(async (tx) => {
     const dados = montarDocumento(auth.clienteId, entrada);
-    // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
-    // PR174-R2: empresa no ledger → só comando certificado (antes de gravar/auditar).
+    // PR174-R2 + sobras 3C/5 (D-PROD-416): todo documento de MovimentacaoPecuaria é fato material (a renomeação
+    // informativa é só de MovimentacaoMapa) → 409 antes de gravar/auditar: com ledger, só comando certificado; sem
+    // ledger, inativo. A rota fica para responder o motivo; nada mais entra por ela.
     await exigirFatoGenericoForaDoLedger(tx, auth.clienteId, [dados], 'MovimentacaoPecuaria');
+    // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
     await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados]);
     const registro = await inserirRegistro(tx, dados);
     await registrarEvento(
@@ -43,27 +45,6 @@ export const criar = async (contexto, entrada) => {
     return registro;
   });
   return documentoComoPublico(criado);
-};
-
-export const criarEmLote = async (contexto, registros) => {
-  const auth = exigirAuthContext(contexto?.auth);
-  if (!Array.isArray(registros) || registros.length === 0) {
-    throw new AppError('VALIDATION_FAILED', 'lista vazia');
-  }
-  const prisma = getPrismaClient();
-  const criados = await prisma.$transaction(async (tx) => {
-    const saida = [];
-    for (const entrada of registros) {
-      const dados = montarDocumento(auth.clienteId, entrada);
-      // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
-      await exigirFatoGenericoForaDoLedger(tx, auth.clienteId, [dados], 'MovimentacaoPecuaria');
-      await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados]);
-      const registro = await inserirRegistro(tx, dados);
-      saida.push(registro);
-    }
-    return saida;
-  });
-  return criados.map(documentoComoPublico);
 };
 
 /**
