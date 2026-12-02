@@ -12036,7 +12036,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 
 **Data:** 2026-12-02 · **Origem:** relato do proprietário no APK de teste e no Chrome do celular ("telas para cima, posições diferentes, de vez em quando desbuga"; "os mapas somem"; "alguns módulos aparecem certos, o mapa e alguns outros não"), com foto · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** não precisa de APK novo (chega pela atualização automática) · **Relatório:** [`MAIKE-TELA-PRESA-D422-REPORT.md`](./MAIKE-TELA-PRESA-D422-REPORT.md)
 
-> **Numeração:** nasceu D-PROD-420 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-420 ao código morto do rebanho e a D-PROD-421 à transferência com vários produtos e passou a indicar `Próxima decisão: D-PROD-422`, que é esta. O marcador passa a D-PROD-423. Conferir de novo antes do merge (regra A5).
+> **Numeração:** nasceu D-PROD-420 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-420 ao código morto do rebanho e a D-PROD-421 à transferência com vários produtos e passou a indicar `Próxima decisão: D-PROD-422`, que é esta. A `main` a deixou reservada para esta PR, deu a D-PROD-423 à procedência do rebanho e passou a indicar `Próxima decisão: D-PROD-424`.
 
 - **Problema (a foto):** no Mapa Geral só a barra Lotes · Pontos · Tarefas aparecia; o botão Mover (que fica embaixo, à direita) estava encostado nela, os outros botões sumiram e o resto da tela ficava vazio. No navegador, com a conta do proprietário, o mapa abre certo; a mesma imagem da foto se repete quando a casca do app (`h-[100dvh]`) recebe uma altura pequena. A unidade `dvh` do navegador (1% da altura visível) vinha, de vez em quando, muito menor que a tela naquele celular (no Chrome e no app, que usam o mesmo motor). As telas que usam `dvh` (a casca, folhas, detalhes, listas do cadastro) quebravam; as outras não.
 - **Decisão 1 — altura medida pelo app:** `src/lib/app/alturaDaTela.js` (`ligarAlturaDaTela`, em `src/main.jsx`) mede a altura da página (`documentElement.clientHeight`; abaixo de 200 px a medida é descartada) e grava `--mk-dvh` (1% dela, em px) no `<html>`, refeita a cada mudança de tamanho, ao girar, ao voltar para o app e ao abrir. Todo `Ndvh` do `src/` virou `calc(N * var(--mk-dvh, 1dvh))` (sem a variável, vale o `dvh` de antes). Teste de contrato: nenhum `dvh` solto no `src/`.
@@ -12045,4 +12045,14 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fora:** a parte nativa do APK não muda.
 - **Testes:** `tests/smoke/alturaDaTelaD422.test.js` (AT1 medida, AT2 variável, AT3 sem `dvh` solto); `tests/smoke/telaPresaD422.test.js` (TP1, TP2).
 
-<!-- Próxima decisão: D-PROD-423 -->
+## D-PROD-423 — Rebanho: a procedência (`origens[]`) é recalculada ao editar um registro antigo
+
+**Data:** 2026-12-02 · **Origem:** decisão do proprietário, pergunta em aberto de [`REBANHO-MISSAO-FECHAMENTO-REPORT.md`](./REBANHO-MISSAO-FECHAMENTO-REPORT.md) (resposta: "Recalcular") · **Migration:** nenhuma · **Código:** nenhum (confirma o comportamento atual)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-423 (a D-PROD-422 está reservada pela PR #514). O marcador passa a D-PROD-424.
+
+- **Decisão:** quando um registro antigo de sanidade, manejo técnico ou cocho é editado, o servidor refaz o retrato `origens[]` (o saldo por entrada de animais do grupo na data do registro) com o rebanho como está no dia da edição (`backend/src/shared/lotes/loteVivo.js`). Não se congela o retrato da primeira gravação.
+- **Por quê:** se alguém corrigiu o passado do rebanho (transferência com data antiga, entrada corrigida, movimento cancelado), a procedência certa é a corrigida. Sem correção no passado, o resultado é o mesmo da gravação.
+- **O que não muda:** a gravação nova continua fazendo o retrato na data do registro; registros não editados não mudam.
+
+<!-- Próxima decisão: D-PROD-424 -->
