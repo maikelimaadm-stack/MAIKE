@@ -206,6 +206,19 @@ test('P413-SEM-FAZENDA-SEM-LEDGER: saldo de volta no cabeçalho da entrada falha
   assert.match(r.output, /P413-SEM-FAZENDA-SEM-LEDGER: EntradaAnimais voltou a ter a coluna quantidade_cabecas/);
 });
 
+test('P415-NOMES-DA-ENTRADA: o nome antigo de volta no model da entrada falha', () => {
+  const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace(/  tipo {26}String {4}@db\.VarChar\(32\)/, '  motivo_entrada                String    @db.VarChar(32)')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P415-NOMES-DA-ENTRADA: EntradaAnimais voltou a ter a coluna motivo_entrada/);
+  assert.match(r.output, /P415-NOMES-DA-ENTRADA: EntradaAnimais sem a coluna tipo/);
+});
+
+test('P415-NOMES-DA-ENTRADA: a resposta da entrada sem o espelho dos nomes antigos falha (janela do app)', () => {
+  const r = comCopia((dir) => editar(dir, 'backend/src/modules/lotes/loteService.js', (s) => s.replace('comEspelhoDosNomesAntigos(comoLotePublicoDe(', '((comoLotePublicoDe(')));
+  assert.notEqual(r.status, 0);
+  assert.match(r.output, /P415-NOMES-DA-ENTRADA: .*espelho dos nomes antigos/);
+});
+
 test('P413-SEM-FAZENDA-SEM-LEDGER: lote_id de volta na tarefa falha', () => {
   const r = comCopia((dir) => editar(dir, 'backend/prisma/schema.prisma', (s) => s.replace(/(\nmodel LancamentoTarefa \{\n)/, '$1  lote_id String? @db.VarChar(64)\n')));
   assert.notEqual(r.status, 0);

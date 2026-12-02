@@ -460,7 +460,7 @@ const nomeDoFornecedor = async (tx, clienteId, fornecedorId) =>
     ? (await tx.fornecedor.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: String(fornecedorId) } }, select: { nome: true } }))?.nome ?? null
     : null;
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
+/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} corpo */
 export const criar = async (contexto, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
   // Etapa 3D: nomes antigos (app antigo, fila do aparelho) viram os novos — também para quem chama o serviço direto.
@@ -619,7 +619,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
   return criado;
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} entrada */
+/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} corpo */
 export const atualizar = async (contexto, id, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
   // Etapa 3D: nomes antigos (app antigo, fila do aparelho) viram os novos — também para quem chama o serviço direto.
