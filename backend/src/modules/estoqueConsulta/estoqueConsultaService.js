@@ -29,7 +29,7 @@ import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec } from '../financeiro/decimalFinanceiro.js';
 import { unidadePublica } from '../produtos/unidadeLancamento.js';
 import { unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
-import { ORIGEM_SAIDA_ESTOQUE, loteVencido, lotesFifo, ordenarFefo } from '../estoqueFisico/estoqueFisicoMotor.js';
+import { ORIGEM_SAIDA_ESTOQUE, TIPO_DOCUMENTO_POR_ORIGEM, loteVencido, lotesFifo, ordenarFefo } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { MARCA_EXCLUSAO_RECALCULO } from '../estoqueRecalculo/estoqueReplay.js';
 import { exigirEmpresaDoTenant, invalido, textoDeBusca } from '../gestao/gestaoComum.js';
@@ -586,8 +586,11 @@ export const movimentos = async (contexto, query = {}) => {
  * (`lancamento_origem_id`, gravado pelo motor); a transferência pela perna de saída (a de entrada aponta para ela em
  * `movimento_pai_id`); o resto (atividade, cocho, financeiro, abastecimento…) é um documento por movimento.
  */
+const ORIGENS_DOCUMENTO = Object.keys(TIPO_DOCUMENTO_POR_ORIGEM);
+/** @param {string} tipo 'entrada' | 'saida' | 'ajuste' */
+const origemDoTipo = (tipo) => /** @type {string} */ (ORIGENS_DOCUMENTO.find((o) => /** @type {any} */ (TIPO_DOCUMENTO_POR_ORIGEM)[o] === tipo));
 const CHAVE_DOCUMENTO = Prisma.sql`CASE
-    WHEN m.origem_sistema IN ('entrada_estoque', 'saida_estoque', 'ajuste_estoque') AND m.lancamento_origem_id IS NOT NULL
+    WHEN m.origem_sistema IN (${Prisma.join(ORIGENS_DOCUMENTO)}) AND m.lancamento_origem_id IS NOT NULL
       THEN m.origem_sistema || ':' || m.lancamento_origem_id
     WHEN m.tipo_detalhado = 'transferencia_enviada' THEN 'trf:' || m.id
     WHEN m.tipo_detalhado = 'transferencia_recebida' AND m.movimento_pai_id IS NOT NULL THEN 'trf:' || m.movimento_pai_id
@@ -596,11 +599,9 @@ const CHAVE_DOCUMENTO = Prisma.sql`CASE
 
 /** @param {string} chave */
 const tipoDoDocumento = (chave) => {
-  if (chave.startsWith('entrada_estoque:')) return 'entrada';
-  if (chave.startsWith('saida_estoque:')) return 'saida';
-  if (chave.startsWith('ajuste_estoque:')) return 'ajuste';
   if (chave.startsWith('trf:')) return 'transferencia';
-  return 'outro';
+  const origem = chave.slice(0, chave.indexOf(':'));
+  return /** @type {Record<string, string>} */ (TIPO_DOCUMENTO_POR_ORIGEM)[origem] ?? 'outro';
 };
 
 /**
@@ -669,9 +670,9 @@ export const documentos = async (contexto, query = {}) => {
                ${incluirExcluidos ? Prisma.sql`(m.id IN ${IDS_EXCLUIDOS})` : Prisma.sql`false`} AS excluido,
                COALESCE(ee.numero, se.numero, ae.numero) AS documento_numero
           FROM "MovimentacaoEstoque" m ${JUNCAO_PRODUTO}
-          LEFT JOIN "EntradaEstoque" ee ON m.origem_sistema = 'entrada_estoque' AND ee.cliente_id = m.cliente_id AND ee.id = m.lancamento_origem_id
-          LEFT JOIN "SaidaEstoque" se ON m.origem_sistema = 'saida_estoque' AND se.cliente_id = m.cliente_id AND se.id = m.lancamento_origem_id
-          LEFT JOIN "AjusteEstoque" ae ON m.origem_sistema = 'ajuste_estoque' AND ae.cliente_id = m.cliente_id AND ae.id = m.lancamento_origem_id
+          LEFT JOIN "EntradaEstoque" ee ON m.origem_sistema = ${origemDoTipo('entrada')} AND ee.cliente_id = m.cliente_id AND ee.id = m.lancamento_origem_id
+          LEFT JOIN "SaidaEstoque" se ON m.origem_sistema = ${origemDoTipo('saida')} AND se.cliente_id = m.cliente_id AND se.id = m.lancamento_origem_id
+          LEFT JOIN "AjusteEstoque" ae ON m.origem_sistema = ${origemDoTipo('ajuste')} AND ae.cliente_id = m.cliente_id AND ae.id = m.lancamento_origem_id
          WHERE m.cliente_id = ${cli} AND m.empresa_id = ${empresaId} ${semExcluidos}
            AND ${CHAVE_DOCUMENTO} IN (${Prisma.join(chaves)})
          ORDER BY m.numero_movimentacao::text, m.id`))
