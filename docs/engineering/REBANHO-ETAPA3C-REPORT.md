@@ -1,4 +1,4 @@
-# ETAPA 3C — Sai a fazenda sem ledger, o saldo e o nome do cabeçalho da entrada e o lote da tarefa · branch claude/rebanho-etapa3c-cabecalho · PR #__PR__
+# ETAPA 3C — Sai a fazenda sem ledger, o saldo e o nome do cabeçalho da entrada e o lote da tarefa · branch claude/rebanho-etapa3c-cabecalho · PR #503
 
 Decisão: **D-PROD-413**. Base: [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) (D-PROD-389; seção 1.4, o rótulo automático), [`REBANHO-ETAPA3B2-REPORT.md`](./REBANHO-ETAPA3B2-REPORT.md) (D-PROD-411, "Colunas que ficam, e por quê" e "Pendências"). Runbook: [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md). Também fecha a pendência da etapa 5 ([`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md), D-PROD-412): as últimas leituras de `LancamentoTarefa.lote_id`/`lote_nome` saem do código e as duas colunas saem do banco na mesma migration.
 
