@@ -15,7 +15,6 @@ import {
   listLotes,
   createLote,
   updateLote,
-  deleteLote,
   consultarElegibilidadeExclusaoLote,
   consultarElegibilidadeCorrecaoEntradaLote,
   corrigirEntradaLote,
@@ -24,7 +23,6 @@ import {
   pendenciasOfflineLote,
   listMovimentacoes,
   listMovimentacoesPecuarias,
-  listTodasMovimentacoes,
   listFornecedores,
   listCategoriasManejo,
   listSuplementacaoLotes,
@@ -32,11 +30,9 @@ import {
 import { listAreas } from '@/apis/mapa';
 import { listLancamentos } from '@/apis/tarefas';
 import { listManejosTecnicos } from '@/apis/rebanho';
-import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
-import { assertExclusaoPermitida } from './deleteGuardService';
+import { API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { updateMapaCachedData } from './mapaCacheService';
-import { ehLoteDerivadoDeManejo, motivoDeHistoricoDoLote } from '@/domain/lotes/saldoLote';
-import { TIPOS_EXCLUSAO, mensagemDoMotivoExclusao } from '@/domain/lotes/exclusaoLote';
+import { TIPOS_EXCLUSAO } from '@/domain/lotes/exclusaoLote';
 
 /**
  * Origens geradas pelo próprio sistema.
@@ -106,31 +102,10 @@ export const listarLotes = async ({ empresaId, incluirSistema = true } = {}) => 
   );
 };
 
-/** @returns {Promise<object|null>} */
-export const buscarLotePorId = async (id) => {
-  const todos = await listLotes();
-  return todos.find((lote) => lote.id === id) || null;
-};
-
 /** @returns {Promise<any[]>} */
 export const listarAreasAtivas = async (empresaId) => {
   const todas = await listAreas();
   return daEmpresa(todas, empresaId).filter((area) => area.ativo !== false);
-};
-
-/**
- * Ids de lotes que já têm movimentação — usados para bloquear exclusão na UI.
- * @returns {Promise<string[]>}
- */
-export const listarIdsDeLotesComMovimentacao = async (empresaId) => {
-  const [pecuarias, doMapa] = await Promise.all([
-    listMovimentacoesPecuarias(),
-    listTodasMovimentacoes(),
-  ]);
-  const ids = [...daEmpresa(pecuarias, empresaId), ...daEmpresa(doMapa, empresaId)]
-    .filter((mov) => mov.lote_id)
-    .map((mov) => mov.lote_id);
-  return [...new Set(ids)];
 };
 
 /**
@@ -236,14 +211,9 @@ export const corrigirEntradaDoLote = async (id, { campos, motivo, updatedDate })
   }
 };
 
-export const excluirLote = async (id) => deleteLote(id);
-
 /**
- * O lote pode ser excluído?
- *
- * Usa a tabela provider-agnostic da P1.2 com carregadores explícitos por
- * dependência. Bloqueio vira `LOTE_DELETE_BLOCKED` — a UI trata por código e
- * nunca lê texto de erro.
+ * Registros que citam o lote e travam editar/excluir no Cadastro (lidos por
+ * `listarIdsDeLotesComRegistros`). Quem decide a exclusão é o servidor.
  */
 const CARREGADORES_DE_DEPENDENCIA = Object.freeze({
   MovimentacaoMapa: () => listMovimentacoes(),
@@ -252,23 +222,6 @@ const CARREGADORES_DE_DEPENDENCIA = Object.freeze({
   LancamentoTarefa: () => listLancamentos(),
   ManejoTecnicoRebanho: () => listManejosTecnicos(),
 });
-
-/**
- * Elegibilidade de exclusão vinda do SERVIDOR (MAIKE-LOTES-R1). Lança
- * `LOTE_DELETE_BLOCKED` quando bloqueado (contrato anterior desta função).
- * @param {string} id
- */
-export const validarExclusaoDeLote = async (id) => {
-  const r = /** @type {any} */ (await consultarElegibilidadeExclusaoLote(id));
-  if (r?.tipo === TIPOS_EXCLUSAO.BLOQUEADO) {
-    throw new ApiError(API_ERROR_CODES.LOTE_DELETE_BLOCKED, {
-      operation: 'validarExclusaoDeLote',
-      resource: 'Lote',
-      details: { id, motivo: r.motivo ?? null, mensagem: mensagemDoMotivoExclusao(r.motivo) },
-    });
-  }
-  return r;
-};
 
 /**
  * Elegibilidade de vários lotes (para a confirmação). Só leitura.

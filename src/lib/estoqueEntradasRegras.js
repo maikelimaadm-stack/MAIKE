@@ -117,6 +117,21 @@ const siglaDeEstoque = (u) => {
 /** "kg", "L" ou a sigla (a unidade de estoque na frase). @param {string} estoque */
 const rotuloEstoque = (estoque) => (estoque === 'KG' ? 'kg' : estoque);
 
+/**
+ * D-PROD-424 — o nome da unidade de ESTOQUE num rótulo ("Quantidade (litros)", "Quantidade (LT)", "Quantidade (kg)"):
+ * a do cadastro do produto, nunca "kg" só por não ser "L" (o produto em LT, UN ou SC aparecia como kg).
+ * @param {unknown} sigla
+ */
+export const nomeDaUnidadeDeEstoque = (sigla) => {
+  const s = siglaDeEstoque(sigla);
+  return s === 'L' ? 'litros' : rotuloEstoque(s);
+};
+/** "por litro", "por kg", "por LT" (custo por unidade de estoque). @param {unknown} sigla */
+export const custoPorUnidadeDeEstoque = (sigla) => {
+  const s = siglaDeEstoque(sigla);
+  return s === 'L' ? 'litro' : rotuloEstoque(s);
+};
+
 /** D-PROD-288: as conversões ativas do produto (o servidor manda só as ativas nas opções). @param {any} produto */
 export const conversoesDoProduto = (produto) => (Array.isArray(produto?.unidades_conversao) ? produto.unidades_conversao.filter((c) => c && c.ativa !== false) : []);
 

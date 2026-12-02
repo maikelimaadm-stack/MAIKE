@@ -41,6 +41,14 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · runbook [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md) |
 | Próximas | renames de coluna da entrada; offline |
 
+## Missão ativa (2026-12-02) — MAIKE-ESTOQUE: a unidade do cadastro nos rótulos (D-PROD-424)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-424**: o produto em LT (ou UN, SC…) aparece com a sigla dele, não como kg, na transferência, nos detalhes da entrada e da saída e no ajuste |
+| Banco | sem migration (só tela) |
+| Relatório | [`MAIKE-ESTOQUE-UNIDADE-ROTULO-D424-REPORT.md`](./MAIKE-ESTOQUE-UNIDADE-ROTULO-D424-REPORT.md) |
+
 ## Missão ativa (2026-12-02) — MAIKE-ESTOQUE-MOVIMENTOS: transferência com vários produtos (D-PROD-421)
 
 | Item | Estado |

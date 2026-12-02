@@ -47,6 +47,8 @@ import {
   montarCorpoEntrada,
   tiposPermitidos,
   unidadesDoProduto,
+  unidadeEstoqueDe,
+  nomeDaUnidadeDeEstoque,
   equivalenciaDaLinha,
   validarFormularioEntrada,
   validarTransferenciaVarios,
@@ -861,7 +863,9 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                 const unidades = unidadesDoProduto(linha.produto);
                 const conta = quantidadeDaTransferencia(transferenciaDaLinha(transf, linha));
                 const mudarLinha = (/** @type {any} */ patch) => mudarTransf({ itens: transf.itens.map((l) => (l.chave === linha.chave ? { ...l, ...patch } : l)) });
-                const estoque = linha.produto?.unidade_estoque === "L" ? "L" : "kg";
+                // D-PROD-422: a unidade de estoque do cadastro (LT, UN, SC…), não só L ou kg.
+                const sigla = unidadeEstoqueDe(linha.produto);
+                const estoque = sigla === "KG" ? "kg" : sigla;
                 return (
                   <div key={linha.chave} className="col-span-12 grid grid-cols-12 gap-3 border-b border-[var(--mg-divider,#E8E7E2)] pb-3" data-testid={`transferencia-linha-${k}`}>
                     <SeletorPaginadoGestao
@@ -886,7 +890,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       />
                     ) : null}
                     <CampoNumero
-                      label={`Quantidade (${conta.unidade ?? (estoque === "L" ? "litros" : "kg")})`}
+                      label={`Quantidade (${conta.unidade ?? nomeDaUnidadeDeEstoque(sigla)})`}
                       value={linha.quantidade}
                       onChange={(v) => mudarLinha({ quantidade: v })}
                       locale={LOCALE_ENTRADA}

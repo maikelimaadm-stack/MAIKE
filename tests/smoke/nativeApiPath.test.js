@@ -2,7 +2,7 @@
  * Prefixo `/api/native` — cliente, adaptador Vercel e Fastify.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   comPrefixoApiNativa,
   semPrefixoApiNativa,
@@ -42,5 +42,10 @@ describe('nativeApiPath — SSOT', () => {
   it('adaptador Vercel normaliza ingresso serverless antes do Fastify', () => {
     const fonte = readFileSync('api/fastify.js', 'utf8');
     expect(fonte).toContain('normalizarIngressoServerlessVercel');
+  });
+
+  it('o servidor reescreve o prefixo direto pelo SSOT (o invólucro sem chamador saiu)', () => {
+    expect(readFileSync('backend/src/app.js', 'utf8')).toContain('reescreverUrlApiNativa');
+    expect(existsSync('backend/src/shared/http/nativeApiPathPrefix.js')).toBe(false);
   });
 });
