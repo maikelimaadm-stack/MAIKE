@@ -11,6 +11,8 @@ import { AvisoGestao, CampoSelect, CampoTexto, SecaoForm } from "@/components/ge
 import { CampoDia, CampoNumero, EscolhaSegmentada, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { useCelular } from "@/components/common/MobileSheet";
+import { codigoDoServidor, detalhesDoServidor, mensagemDaRecusaTransferencia } from "@/components/mapa/deposito/CancelarTransferenciaDeposito";
+import { cancelarTransferenciaEntreDepositos } from "@/services/suplementacaoEstoqueService";
 import { formatarReais } from "@/lib/estoqueConsultaRegras";
 import { lerNumeroLocal, somar } from "@/lib/dinheiroDecimal";
 import {
@@ -22,6 +24,7 @@ import {
   TIPO_ENTRADA,
   TIPO_AJUSTE,
   TIPO_SAIDA,
+  TIPO_TRANSFERENCIA,
   chaveDeOperacao,
   comProduto,
   comValor,
@@ -30,6 +33,7 @@ import {
   erroDoMotivoDaEdicao,
   formularioDaEntrada,
   formularioVazioEntrada,
+  formularioDaTransferencia,
   formularioVazioTransferencia,
   quantidadeDaTransferencia,
   paraCampo,
@@ -79,8 +83,9 @@ export const FORMULARIO_NOVO_MOVIMENTO_ID = "formulario-novo-movimento-estoque";
  * @param {{ tipo: string, documento: any } | null | undefined} edicao @param {{ tipo: string, documento: any } | null | undefined} [copia]
  */
 export const tituloDoMovimento = (edicao, copia = null) => {
-  if (edicao) return `Editar ${edicao.tipo === TIPO_SAIDA ? "saída" : "entrada"} nº ${edicao.documento?.numero ?? ""}`;
-  if (copia) return `Novo movimento (cópia da ${copia.tipo === TIPO_SAIDA ? "saída" : "entrada"} nº ${copia.documento?.numero ?? ""})`;
+  const nome = (/** @type {string} */ t) => (t === TIPO_SAIDA ? "saída" : t === TIPO_TRANSFERENCIA ? "transferência" : "entrada");
+  if (edicao) return `Editar ${nome(edicao.tipo)} nº ${edicao.documento?.numero ?? ""}`;
+  if (copia) return `Novo movimento (cópia da ${nome(copia.tipo)} nº ${copia.documento?.numero ?? ""})`;
   return "Novo movimento de estoque";
 };
 
@@ -415,8 +420,8 @@ function detalheDaSaida({ linha, indice, empresaId, erros, onMudar }) {
  * `onEnviando` avisa quem monta a tela quando um envio começa e termina (para travar o ✕/✓ da barra).
  * @param {{ empresaId: string, hoje: string, podeEntrada?: boolean, podeSaida?: boolean, podeAjuste?: boolean, onFechar: () => void,
  *   onEnviando?: (enviando: boolean) => void,
- *   edicao?: { tipo: 'entrada'|'saida', documento: any } | null,
- *   copia?: { tipo: 'entrada'|'saida', documento: any } | null,
+ *   edicao?: { tipo: 'entrada'|'saida'|'transferencia', documento: any } | null,
+ *   copia?: { tipo: 'entrada'|'saida'|'transferencia', documento: any } | null,
  *   onLancado: (r: { tipo: string, entrada?: any, saida?: any, ajuste?: any, editada?: boolean }) => void }} props
  */
 export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada = true, podeSaida = false, podeAjuste = false, edicao = null, copia = null, onFechar, onLancado, onEnviando = undefined }) {
@@ -430,7 +435,13 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     edicao?.tipo === TIPO_SAIDA ? formularioDaSaida(edicao.documento) : copia?.tipo === TIPO_SAIDA ? formularioDaCopiaSaida(copia.documento, hoje) : formularioVazioSaida(hoje));
   const [ajuste, setAjuste] = useState(() => formularioVazioAjuste());
   const [motivoEdicao, setMotivoEdicao] = useState("");
-  const [transf, setTransf] = useState(() => formularioVazioTransferencia(hoje));
+  // D-PROD-417: a transferência também se edita (a data dela) e se duplica (hoje), a partir da linha de Movimentos.
+  const [transf, setTransf] = useState(() =>
+    edicao?.tipo === TIPO_TRANSFERENCIA ? formularioDaTransferencia(edicao.documento, edicao.documento?.data || hoje)
+      : copia?.tipo === TIPO_TRANSFERENCIA ? formularioDaTransferencia(copia.documento, hoje) : formularioVazioTransferencia(hoje));
+  // A transferência antiga já foi excluída nesta edição (o novo lançamento falhou): o reenvio não exclui de novo.
+  const antigaExcluida = useRef(false);
+  const idDaExclusao = useRef(/** @type {string|null} */ (null));
   // D-PROD-310: as unidades do produto da transferência e a conta da quantidade para a unidade de estoque.
   const unidadesTransf = unidadesDoProduto(transf.produto);
   const transfConta = quantidadeDaTransferencia(transf);
@@ -509,7 +520,17 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
     setEnviando(true);
     setErroEnvio(null);
     try {
-      if (edicao && tipo === TIPO_ENTRADA) {
+      if (edicao && tipo === TIPO_TRANSFERENCIA) {
+        // D-PROD-417: editar a transferência = excluir a antiga (o estorno seguro do servidor) e lançar a nova.
+        if (!antigaExcluida.current) {
+          const corpo = { movimentacaoId: String(edicao.documento.id), empresaId, motivo: "Edição da transferência" };
+          await cancelarTransferenciaEntreDepositos({ ...corpo, operationId: idDaExclusao.current ?? (idDaExclusao.current = chaveDeOperacao("trf-ed")) });
+          antigaExcluida.current = true;
+        }
+        const id = idDaOperacao("trf", dadosDaTransferencia(transf, ""));
+        await transferirEntreDepositos(empresaId, dadosDaTransferencia(transf, id));
+        onLancado({ tipo, editada: true });
+      } else if (edicao && tipo === TIPO_ENTRADA) {
         const dados = { versao: edicao.documento.versao, motivoEdicao };
         const id = idDaOperacao("ent-ed", montarCorpoEdicaoEntrada(empresaId, entrada, dados, ""));
         const editada = await substituirEntradaEstoque(String(edicao.documento.id), montarCorpoEdicaoEntrada(empresaId, entrada, dados, id));
@@ -542,7 +563,11 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
         ? `Não foi possível salvar a edição d${oQue}. Verifique a conexão e tente de novo.`
         : `Não foi possível lançar ${oQue}. Verifique a conexão e tente de novo.`;
       const vigentes = Array.isArray(edicao?.documento?.itens) ? edicao.documento.itens : [];
-      if (editando) setErroEnvio(tipo === TIPO_SAIDA ? mensagemErroEdicaoSaida(erro, padrao, saida.itens, vigentes) : mensagemErroEdicaoEntrada(erro, padrao, vigentes));
+      if (tipo === TIPO_TRANSFERENCIA && edicao) {
+        setErroEnvio(antigaExcluida.current
+          ? `A transferência antiga já foi excluída, mas a nova não foi lançada: ${mensagemErroEntrada(erro, "verifique os dados e a conexão")} Corrija e salve de novo; sem isso, o produto fica no depósito de origem.`
+          : (codigoDoServidor(erro) ? mensagemDaRecusaTransferencia(codigoDoServidor(erro), detalhesDoServidor(erro)) : padrao));
+      } else if (editando) setErroEnvio(tipo === TIPO_SAIDA ? mensagemErroEdicaoSaida(erro, padrao, saida.itens, vigentes) : mensagemErroEdicaoEntrada(erro, padrao, vigentes));
       else {
         setErroEnvio(
           tipo === TIPO_SAIDA ? mensagemErroSaida(erro, padrao, saida.itens) : tipo === TIPO_AJUSTE ? mensagemErroAjuste(erro, padrao, ajuste.itens) : mensagemErroEntrada(erro, padrao),
@@ -881,7 +906,11 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
             </>
           )}
 
-          {editando ? (
+          {editando && tipo === TIPO_TRANSFERENCIA ? (
+            <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="transferencia-aviso-edicao">
+              Ao salvar, a transferência antiga é excluída (o produto volta ao depósito de origem) e a nova é lançada com estes dados.
+            </p>
+          ) : editando ? (
             <>
               <SecaoForm titulo="Edição" />
               <Observacao

@@ -12,6 +12,8 @@ import TelaNovoMovimentoEstoque, { FORMULARIO_NOVO_MOVIMENTO_ID, tituloDoMovimen
 import JanelaSaidaEstoque, { chaveDetalheSaida } from "@/components/estoque/JanelaSaidaEstoque";
 import JanelaAjusteEstoque from "@/components/estoque/JanelaAjusteEstoque";
 import { AvisoGestao } from "@/components/gestao/GestaoFormParts";
+import CancelarTransferenciaDeposito from "@/components/mapa/deposito/CancelarTransferenciaDeposito";
+import { usePodeCancelarLancamentosEstoque } from "@/components/mapa/deposito/usePodeCancelarLancamentosEstoque";
 import { opcoesDeDeposito } from "@/components/estoque/SaldoEstoque";
 import TabelaMovimentosEstoque, {
   MOVIMENTOS_ESTOQUE_CAMPOS_CARD,
@@ -69,9 +71,12 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
   const [entradaAberta, setEntradaAberta] = useState(/** @type {{ id: string, numero: string } | null} */ (null));
   const [saidaAberta, setSaidaAberta] = useState(/** @type {{ id: string, numero: string } | null} */ (null));
   const [ajusteAberto, setAjusteAberto] = useState(/** @type {{ id: string, numero: string } | null} */ (null));
-  const [editando, setEditando] = useState(/** @type {{ tipo: 'entrada'|'saida', documento: any } | null} */ (null));
+  const [editando, setEditando] = useState(/** @type {{ tipo: 'entrada'|'saida'|'transferencia', documento: any } | null} */ (null));
   // D-PROD-382: "Duplicar" abre o Novo movimento com os dados do documento copiado (um movimento NOVO).
-  const [copiando, setCopiando] = useState(/** @type {{ tipo: 'entrada'|'saida', documento: any } | null} */ (null));
+  const [copiando, setCopiando] = useState(/** @type {{ tipo: 'entrada'|'saida'|'transferencia', documento: any } | null} */ (null));
+  // D-PROD-417: a transferência entre depósitos que o ⚡ (ou a barra) mandou excluir; o diálogo é o mesmo do mapa.
+  const [transferenciaExcluindo, setTransferenciaExcluindo] = useState(/** @type {any} */ (null));
+  const { pode: podeExcluirTransferencia, escopo: escopoDoUsuario } = usePodeCancelarLancamentosEstoque();
   // Fuso da FAZENDA (o "hoje" do lançamento): o mesmo resumo de empresas do Layout.
   const empresasQuery = useQuery({ queryKey: ["empresas"], queryFn: () => listEmpresas(), enabled: Boolean(empresaId) && podeAlgum, staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false });
   const fuso = useMemo(() => {
@@ -146,9 +151,15 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
    * D-PROD-382: abre o documento (entrada ou saída) no modo pedido. "Editar" e "Duplicar" leem o detalhe completo (o
    * mesmo do detalhe do documento) e vão direto para a tela do movimento; sem o detalhe, ou com o documento já
    * excluído, abre o detalhe dele (que mostra a situação e o erro).
-   * @param {{ tipo: 'entrada'|'saida'|'ajuste', id: string }} doc @param {'editar'|'duplicar'|'excluir'} acao @param {string} numero
+   * D-PROD-417: a transferência usa a própria linha (não há detalhe a buscar): "Excluir" abre o diálogo do mapa.
+   * @param {{ tipo: 'entrada'|'saida'|'ajuste'|'transferencia', id: string }} doc @param {'editar'|'duplicar'|'excluir'} acao @param {string} numero @param {any} [linha]
    */
-  const abrirDocumento = async (doc, acao, numero) => {
+  const abrirDocumento = async (doc, acao, numero, linha = null) => {
+    if (doc.tipo === "transferencia") {
+      if (!linha) return undefined;
+      if (acao === "excluir") return setTransferenciaExcluindo({ ...linha, numero_movimentacao: linha.numero, unidade_medida: linha.unidade });
+      return acao === "duplicar" ? setCopiando({ tipo: "transferencia", documento: linha }) : setEditando({ tipo: "transferencia", documento: linha });
+    }
     /** @param {string} [modo] */
     const abrirJanela = (modo) => {
       const alvo = { id: doc.id, numero, ...(modo ? { acao: modo } : {}) };
@@ -170,7 +181,17 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
   };
 
   /** A ação da tela que o documento exige (`entrada`, `saida` ou `ajuste`). @param {{ tipo: string } | null} doc */
-  const podeNoDocumento = (doc) => (doc ? (doc.tipo === "entrada" ? podeLancar : doc.tipo === "saida" ? podeSaida : podeAjuste) : false);
+  const podeNoDocumento = (doc) => (doc ? (doc.tipo === "entrada" ? podeLancar : doc.tipo === "saida" ? podeSaida : doc.tipo === "transferencia" ? podeLancar || podeExcluirTransferencia : podeAjuste) : false);
+  /**
+   * D-PROD-417: na transferência, lançar (Duplicar) pede a ação `entrada`; excluir pede a permissão de excluir
+   * lançamentos do estoque; editar (excluir a antiga e lançar a nova) pede as duas.
+   * @param {{ tipo: string } | null} doc @param {'editar'|'duplicar'|'excluir'} acao
+   */
+  const podeAcao = (doc, acao) => {
+    if (!doc || doc.tipo !== "transferencia") return podeNoDocumento(doc);
+    if (acao === "duplicar") return podeLancar;
+    return acao === "excluir" ? podeExcluirTransferencia : podeLancar && podeExcluirTransferencia;
+  };
 
   /**
    * D-PROD-382: os botões Editar, Duplicar e Excluir da barra de cima (padrão dos cadastros Base1) agem no movimento
@@ -186,10 +207,10 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     const linha = controller.visibleRows.find((/** @type {any} */ r) => String(r.id) === String(ids[0]));
     const doc = documentoDaLinha(linha);
     if (!doc) {
-      toast.info("Este movimento vem de outro lançamento (atividade, cocho, financeiro, transferência ou abastecimento): corrija ou exclua por lá. Veja a origem em \"Ver detalhes\".");
+      toast.info("Este movimento vem de outro lançamento (atividade, cocho, financeiro ou abastecimento): corrija ou exclua por lá. Veja a origem em \"Ver detalhes\".");
       return false;
     }
-    if (!podeNoDocumento(doc)) {
+    if (!podeAcao(doc, acao)) {
       toast.error("Você não tem permissão para esta ação neste movimento.");
       return false;
     }
@@ -201,7 +222,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
       toast.info("Configure o fuso horário da fazenda (Empresa) para editar ou duplicar movimentos.");
       return false;
     }
-    void abrirDocumento(doc, acao, String(linha?.numero ?? ""));
+    void abrirDocumento(doc, acao, String(linha?.numero ?? ""), linha);
     return true;
   };
 
@@ -214,10 +235,10 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
     if (doc && pode) {
       // Editar e Duplicar usam a tela do movimento, que precisa do fuso da fazenda (o "hoje"); o ajuste só se exclui.
       if (doc.tipo !== "ajuste" && fuso) {
-        acoes.push({ key: "editar", label: "Editar", onSelect: () => void abrirDocumento(doc, "editar", numero) });
-        acoes.push({ key: "duplicar", label: "Duplicar", onSelect: () => void abrirDocumento(doc, "duplicar", numero) });
+        if (podeAcao(doc, "editar")) acoes.push({ key: "editar", label: "Editar", onSelect: () => void abrirDocumento(doc, "editar", numero, linha) });
+        if (podeAcao(doc, "duplicar")) acoes.push({ key: "duplicar", label: "Duplicar", onSelect: () => void abrirDocumento(doc, "duplicar", numero, linha) });
       }
-      acoes.push({ key: "excluir", label: "Excluir", danger: true, onSelect: () => void abrirDocumento(doc, "excluir", numero) });
+      if (podeAcao(doc, "excluir")) acoes.push({ key: "excluir", label: "Excluir", danger: true, onSelect: () => void abrirDocumento(doc, "excluir", numero, linha) });
     }
     return (
       <B1MenuAcoesDaLinha
@@ -278,6 +299,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
       // Cancelar a edição volta ao detalhe do documento.
       const { tipo: tipoEditado, documento } = editando;
       setEditando(null);
+      if (tipoEditado === "transferencia") return; // a transferência não tem janela de detalhe própria
       const doc = { id: String(documento.id), numero: String(documento.numero ?? "") };
       if (tipoEditado === "saida") setSaidaAberta(doc);
       else setEntradaAberta(doc);
@@ -433,6 +455,17 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         setCopiando({ tipo: "saida", documento: detalhe });
       } : undefined}
     />
+    {transferenciaExcluindo && empresaId ? (
+      <CancelarTransferenciaDeposito
+        key={`excluir-transferencia-${transferenciaExcluindo.id}`}
+        movimento={transferenciaExcluindo}
+        empresaId={empresaId}
+        escopo={escopoDoUsuario}
+        semGatilho
+        onCancelado={() => void queryClient.invalidateQueries({ queryKey: ["estoque"] })}
+        onFechado={() => setTransferenciaExcluindo(null)}
+      />
+    ) : null}
     <JanelaAjusteEstoque ajuste={ajusteAberto} empresaId={empresaId} podeAjuste={podeAjuste} onFechar={() => setAjusteAberto(null)} />
     </div>
   );

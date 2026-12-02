@@ -154,10 +154,15 @@ export const ehDia = (dia) => typeof dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.t
  * Movimento de outra origem (atividade, cocho, financeiro, transferência, abastecimento), estorno ou já excluído: `null`
  * — esse se corrige no lançamento de origem.
  * @param {any} m a linha da lista
- * @returns {{ tipo: 'entrada'|'saida'|'ajuste', id: string } | null}
+ * D-PROD-417: a TRANSFERÊNCIA entre depósitos (qualquer das duas pernas, ainda ativa) também é um documento do
+ * estoque: o id é o do próprio movimento (o servidor acha o par por qualquer perna).
+ * @returns {{ tipo: 'entrada'|'saida'|'ajuste'|'transferencia', id: string } | null}
  */
 export const documentoDaLinha = (m) => {
   if (!m || m.excluido === true || m.estorno === true) return null;
+  if (m.tipo_detalhado === 'transferencia_enviada' || m.tipo_detalhado === 'transferencia_recebida') {
+    return m.status === 'Ativa' && m.id ? { tipo: 'transferencia', id: String(m.id) } : null;
+  }
   const id = typeof m.lancamento_origem_id === 'string' ? m.lancamento_origem_id : '';
   if (!id) return null;
   if (m.origem_sistema === 'entrada_estoque') return { tipo: 'entrada', id };

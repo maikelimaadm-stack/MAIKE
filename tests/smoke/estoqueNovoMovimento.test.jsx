@@ -98,6 +98,14 @@ const MOV_ENTRADA = {
   movimento_pai_id: null, movimento_filho_id: null, lancamento_origem_id: 'e1',
 };
 
+/** D-PROD-417: a perna de saída de uma transferência entre depósitos (o servidor acha o par por qualquer perna). */
+const MOV_TRANSF = {
+  id: 'mt1', numero: '120', data: '2026-11-15', tipo: 'Saída', tipo_detalhado: 'transferencia_enviada', origem_sistema: 'deposito', status: 'Ativa', estorno: false,
+  produto_id: 'p-ureia', produto_nome: 'Ureia', produto_codigo: null, quantidade: '140.0000', unidade: 'KG', valor_unitario: '3.4000', valor_total: '476.0000',
+  local_origem_id: 'l-galpao', local_origem: 'Galpão insumos', local_destino_id: 'l-tanque', local_destino: 'Tanque diesel sede', saldo_antes: '1500.0000', saldo_depois: '1360.0000',
+  movimento_pai_id: null, movimento_filho_id: 'mt2', lancamento_origem_id: null,
+};
+
 /** Saldo e custo médio de cada produto × depósito (rota do ajuste). Sal mineral no Tanque não tem saldo (sem custo médio). */
 const SALDOS_AJUSTE = {
   'p-ureia|l-galpao': { saldo: '100.0000', custo_medio: '3.0000' },
@@ -191,7 +199,7 @@ const criarRoteador = () => {
     }
     if (path === '/estoque/movimentos' && method === 'GET') {
       const base = await rotearEstoque(req);
-      return { ...base, body: { ...base.body, items: [MOV_AJUSTE, MOV_SAIDA, MOV_ENTRADA, ...base.body.items] } };
+      return { ...base, body: { ...base.body, items: [MOV_TRANSF, MOV_AJUSTE, MOV_SAIDA, MOV_ENTRADA, ...base.body.items] } };
     }
     // D-PROD-272 — ajustes de inventário.
     if (path === '/estoque/ajustes/saldo' && method === 'GET') {
@@ -279,6 +287,12 @@ const criarRoteador = () => {
       estado.entradas = estado.entradas.map((x) => (x.id === e.id ? excluida : x));
       return { status: 200, body: { ...excluida, replay: false } };
     }
+    if (path === '/movimentacoes-estoque/mt1/elegibilidade-cancelamento-transferencia' && method === 'GET') return { status: 200, body: { elegivel: true, pode_cancelar: true, codigo: null, motivo: null, detalhes: null, efeitos: null } };
+    if (path === '/movimentacoes-estoque/mt1/cancelar-transferencia' && method === 'POST') {
+      if (estado.falhaDoCancelamento) return estado.falhaDoCancelamento;
+      return { status: 200, body: { committed: true, replay: false, operation_id: body.operation_id } };
+    }
+    if (path === '/movimentacoes-estoque/comandos/transferencia-locais' && method === 'POST' && estado.falhaDaTransferencia) return estado.falhaDaTransferencia;
     if (path === '/movimentacoes-estoque/comandos/transferencia-locais' && method === 'POST') return { status: 201, body: { committed: true, operation_id: body.operation_id, replay: false } };
     return rotearEstoque(req);
   };
@@ -1352,6 +1366,89 @@ describe('D-PROD-382 — Editar, Duplicar e Excluir no ⚡ da linha de Movimento
     expect(itensDoMenu(await abrirAcoes('108'))).toEqual(['Ver detalhes']);
     fireEvent.keyDown(document.activeElement, { key: 'Escape' });
     expect(itensDoMenu(await abrirAcoes('106'))).toEqual(['Ver detalhes']);
+  });
+});
+
+describe('D-PROD-417 — Editar, Duplicar e Excluir na transferência entre depósitos', () => {
+  const TRANSF = '/movimentacoes-estoque/comandos/transferencia-locais';
+  const CANCELAR = '/movimentacoes-estoque/mt1/cancelar-transferencia';
+  const abrirAcoes = async (numero) => {
+    fireEvent.click(await screen.findByRole('button', { name: `Ações do movimento nº ${numero}` }));
+    return screen.findByRole('menu');
+  };
+  const itensDoMenu = (menu) => within(menu).getAllByRole('menuitem').map((i) => i.textContent.trim());
+  const comExclusao = () => { sessao.permissao = { ...permissaoCom({ entrada: true }), is_admin: true }; };
+
+  it('o ⚡ da transferência tem Editar, Duplicar e Excluir; sem a permissão de excluir lançamentos, só Duplicar', async () => {
+    await abrirMovimentos();
+    expect(itensDoMenu(await abrirAcoes('120'))).toEqual(['Ver detalhes', 'Duplicar']);
+    cleanup();
+    comExclusao();
+    await abrirMovimentos();
+    expect(itensDoMenu(await abrirAcoes('120'))).toEqual(['Ver detalhes', 'Editar', 'Duplicar', 'Excluir']);
+  });
+
+  it('"Duplicar" abre uma transferência NOVA com produto, depósitos e quantidade; lançar chama só o comando de transferência', async () => {
+    await abrirMovimentos();
+    fireEvent.click(within(await abrirAcoes('120')).getByRole('menuitem', { name: 'Duplicar' }));
+    const tela = await screen.findByTestId('tela-novo-movimento-estoque');
+    expect(screen.getAllByText('Novo movimento (cópia da transferência nº 120)').length).toBeGreaterThan(0);
+    expect(within(tela).getByTestId('transferencia-produto').textContent).toContain('Ureia');
+    expect(within(tela).getByTestId('transferencia-quantidade').value).toBe('140');
+    expect(within(tela).getByTestId('transferencia-data').value).not.toBe('2026-11-15');
+    await act(async () => fireEvent.click(within(tela).getByTestId('movimento-lancar')));
+    await waitFor(() => expect(posts(TRANSF)).toHaveLength(1));
+    expect(posts(TRANSF)[0].body).toMatchObject({ produto_id: 'p-ureia', local_origem_id: 'l-galpao', local_destino_id: 'l-tanque', quantidade: 140 });
+    expect(posts(CANCELAR)).toHaveLength(0);
+  });
+
+  it('"Editar" abre a transferência com a data dela; salvar exclui a antiga e lança a nova, nessa ordem', async () => {
+    comExclusao();
+    await abrirMovimentos();
+    fireEvent.click(within(await abrirAcoes('120')).getByRole('menuitem', { name: 'Editar' }));
+    const tela = await screen.findByTestId('tela-novo-movimento-estoque');
+    expect(screen.getAllByText('Editar transferência nº 120').length).toBeGreaterThan(0);
+    expect(within(tela).getByTestId('transferencia-data').value).toBe('2026-11-15');
+    expect(within(tela).queryByTestId('movimento-motivo-edicao')).toBeNull();
+    expect(within(tela).getByTestId('transferencia-aviso-edicao')).toBeTruthy();
+    digitar(within(tela).getByTestId('transferencia-quantidade'), '100');
+    await act(async () => fireEvent.click(within(tela).getByTestId('movimento-lancar')));
+    await waitFor(() => expect(posts(TRANSF)).toHaveLength(1));
+    expect(posts(CANCELAR)).toHaveLength(1);
+    expect(posts(CANCELAR)[0].body).toMatchObject({ empresa_id: 'emp-1', motivo: 'Edição da transferência' });
+    expect(posts(TRANSF)[0].body).toMatchObject({ produto_id: 'p-ureia', local_origem_id: 'l-galpao', local_destino_id: 'l-tanque', quantidade: 100, data_movimentacao: '2026-11-15' });
+    const ordem = backend.chamadas.filter((c) => c.method === 'POST').map((c) => c.path);
+    expect(ordem.indexOf(CANCELAR)).toBeLessThan(ordem.indexOf(TRANSF));
+    await waitFor(() => expect(screen.queryByTestId('tela-novo-movimento-estoque')).toBeNull());
+  });
+
+  it('"Editar": se a nova não é lançada depois de excluir a antiga, a tela avisa e o reenvio NÃO exclui de novo', async () => {
+    comExclusao();
+    roteador.estado.falhaDaTransferencia = { status: 422, body: { code: 'ESTOQUE_SALDO_INSUFICIENTE', message: 'saldo insuficiente' } };
+    await abrirMovimentos();
+    fireEvent.click(within(await abrirAcoes('120')).getByRole('menuitem', { name: 'Editar' }));
+    const tela = await screen.findByTestId('tela-novo-movimento-estoque');
+    await act(async () => fireEvent.click(within(tela).getByTestId('movimento-lancar')));
+    expect(await within(tela).findByText(/transferência antiga já foi excluída, mas a nova não foi lançada/)).toBeTruthy();
+    roteador.estado.falhaDaTransferencia = null;
+    await act(async () => fireEvent.click(within(tela).getByTestId('movimento-lancar')));
+    await waitFor(() => expect(posts(TRANSF)).toHaveLength(2));
+    expect(posts(CANCELAR)).toHaveLength(1);
+  });
+
+  it('"Excluir" abre o diálogo da transferência e exclui com o motivo e a operation_id', async () => {
+    comExclusao();
+    await abrirMovimentos();
+    fireEvent.click(within(await abrirAcoes('120')).getByRole('menuitem', { name: 'Excluir' }));
+    const dialogo = await screen.findByRole('dialog');
+    expect(within(dialogo).getByText(/Ureia · 140 kg · Galpão insumos → Tanque diesel sede · nº 120/)).toBeTruthy();
+    const botao = await within(dialogo).findByRole('button', { name: 'Excluir transferência' });
+    await waitFor(() => expect(botao.disabled).toBe(false));
+    await act(async () => fireEvent.click(botao));
+    await waitFor(() => expect(posts(CANCELAR)).toHaveLength(1));
+    expect(posts(CANCELAR)[0].body.empresa_id).toBe('emp-1');
+    expect(String(posts(CANCELAR)[0].body.operation_id).length).toBeGreaterThan(7);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
 

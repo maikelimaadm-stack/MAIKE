@@ -362,6 +362,19 @@ export const formularioVazioTransferencia = (hoje) => ({
 });
 
 /**
+ * D-PROD-417 — o formulário da transferência a partir de uma linha de Movimentos (qualquer perna), para "Editar" (a
+ * data do lançamento) e "Duplicar" (`hoje`). A quantidade vai na unidade de estoque, como o movimento guarda.
+ * @param {any} m a linha da lista @param {string} dia a data do formulário (AAAA-MM-DD)
+ */
+export const formularioDaTransferencia = (m, dia) => ({
+  ...formularioVazioTransferencia(dia),
+  produto: m?.produto_id ? { id: String(m.produto_id), rotulo: String(m.produto_nome ?? ''), unidade_estoque: String(m.unidade ?? '').toUpperCase().startsWith('L') ? 'L' : 'KG' } : null,
+  origem: m?.local_origem_id ? { id: String(m.local_origem_id), rotulo: String(m.local_origem ?? '') } : null,
+  destino: m?.local_destino_id ? { id: String(m.local_destino_id), rotulo: String(m.local_destino ?? '') } : null,
+  quantidade: m?.quantidade ? paraCampo(String(m.quantidade)) : '',
+});
+
+/**
  * D-PROD-310 — a quantidade da transferência na unidade de ESTOQUE (texto canônico) e a unidade de conversão escolhida
  * (null na de estoque). `null` na quantidade se ainda não dá para saber.
  * @param {any} form
