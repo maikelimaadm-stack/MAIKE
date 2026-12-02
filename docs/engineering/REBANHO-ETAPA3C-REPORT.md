@@ -143,7 +143,7 @@ Observação: numa primeira rodada, `estoqueP0ReconciliacaoR2` (RX1, orçamento 
 ## Pendências
 
 - ~~Aplicar a migration em produção pelo runbook, com o GO escrito do proprietário, logo antes do merge.~~ Feito em 2026-12-02; números de antes e depois no "Registro" do runbook: **4.329 = 4.329** cabeças.
-- Renames de coluna da entrada (`numero_entrada`, `tipo`, `area_destino_*`), com a janela de compatibilidade da fila do aparelho (tabela acima).
+- ~~Renames de coluna da entrada (`numero_entrada`, `tipo`, `area_destino_*`), com a janela de compatibilidade da fila do aparelho (tabela acima).~~ Feito na etapa 3D (D-PROD-415, [`REBANHO-ETAPA3D-REPORT.md`](./REBANHO-ETAPA3D-REPORT.md)).
 - (Resolvido na revisão da PR) O rateio antigo do consumo do cocho (`calcularConsumoLotesPonderadoPorTempo`), para linhas antigas só com `lote_id`, não pondera mais sem as cabeças da entrada: devolve lista vazia e o fechamento usa as cabeças gravadas na linha (`cabecas_na_area`), em vez de gravar consumo zero (teste `tests/smoke/rebanhoEtapa3cFechamentoLegado.test.js`).
 - ~~O POST genérico `/movimentacoes-mapa` e `/movimentacoes-pecuaria` ainda aceita o fato material numa fazenda sem a ativação (`rebanhoLedgerGuardaGenerica.js`). Depois desta migration nenhuma fazenda fica sem a ativação, então esse caminho não acontece mais em produção; tirá-lo do código muda os testes de outros módulos que usam o POST genérico e fica para a etapa 5.~~ Feito nas sobras 3C/5 (D-PROD-416, [`REBANHO-SOBRAS-REPORT.md`](./REBANHO-SOBRAS-REPORT.md)): sem a ativação → 409 `REBANHO_LEDGER_INATIVO`.
 - ~~A capacidade `rebanho-ledger-cutover-r6` do `/health` continua (marca a versão do servidor; o script que a lia saiu).~~ Saiu nas sobras 3C/5 (D-PROD-416): nada a lia.

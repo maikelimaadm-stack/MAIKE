@@ -2,19 +2,19 @@
  * Rebanho por pasto × categoria, etapa 3A (D-PROD-400, D-PROD-389) — a ORIGEM NASCIMENTO.
  *
  * No modelo `pasto_categoria` toda cabeça tem origem. A dos filhotes é uma entrada (`CADANIMAIS`) com
- * `motivo_entrada = 'NASCIMENTO'` e `nascimento_evento_id` = o `EventoRebanho` NASCIMENTO que a criou — escondida da
+ * `tipo = 'NASCIMENTO'` e `nascimento_evento_id` = o `EventoRebanho` NASCIMENTO que a criou — escondida da
  * lista "Entrada de animais" (`GET /lotes` não a mostra). É a ÚNICA escrita na entrada permitida ao motor do rebanho
  * (exceção fechada do gate `gate:rebanho-ssot`, P107-LEDGER-SEM-LOTE): só este arquivo chama `tx.entradaAnimais.create`, uma
- * vez, sempre com `motivo_entrada: 'NASCIMENTO'` e `nascimento_evento_id`.
+ * vez, sempre com `tipo: 'NASCIMENTO'` e `nascimento_evento_id`.
  *
  * Contrato da origem criada:
- *  - `cliente_id`/`empresa_id` do evento; `numero_lote` pela mesma sequência das entradas (`EntidadeCodigoSequencia`,
+ *  - `cliente_id`/`empresa_id` do evento; `numero_entrada` pela mesma sequência das entradas (`EntidadeCodigoSequencia`,
  *    entidade `Lote`, escopo do tenant — como o cadastro); o rótulo é calculado na leitura ("Nascimento · Nº <n> ·
  *    dd/mm/aaaa"; etapa 3C: sem `nome` gravado);
  *  - `data_entrada` = dia do evento; `area_entrada_*` = a área do nascimento (setor da área);
  *  - UMA linha (`CADANIMAISLINHA`, etapa 3B-2) com os filhotes do evento e a classificação do filhote (categoria vazia
  *    quando o evento tem filhotes de mais de uma classificação); etapa 3C: o cabeçalho não guarda saldo;
- *  - `origem 'NASCIMENTO'`, `motivo_entrada 'NASCIMENTO'`, `nascimento_evento_id`;
+ *  - `origem 'NASCIMENTO'`, `tipo 'NASCIMENTO'`, `nascimento_evento_id`;
  *  - NÃO passa por `registrarEntrada` (as cabeças entram pela partida do próprio nascimento, com esta origem).
  *
  * Decisão do WP-B: UMA origem por EVENTO de nascimento (a mesma regra da migração: "uma origem NASCIMENTO por evento"),
@@ -44,7 +44,7 @@ export const rotuloDaOrigemNascimento = (numero, dia) => `Nascimento · Nº ${nu
  * @param {{ clienteId: string, empresaId: string, evento: {id: string, data_operacional: Date}, dia: string,
  *   areaId: string, areaNome: string|null, quantidade: number, categoria: string|null, sexo: string|null,
  *   categoriaManejoId: string|null, categoriaManejoNome: string|null }} p
- * @returns {Promise<{id: string, numero_lote: string, data_entrada: Date, motivo_entrada: 'NASCIMENTO', nascimento_evento_id: string}>}
+ * @returns {Promise<{id: string, numero_entrada: string, data_entrada: Date, tipo: 'NASCIMENTO', nascimento_evento_id: string}>}
  */
 export const criarOrigemNascimento = async (tx, contexto, p) => {
   const area = await tx.areaPastagem.findFirst({ where: { cliente_id: p.clienteId, empresa_id: p.empresaId, id: p.areaId }, select: { nome: true, setor_id: true, setor_nome: true } });
@@ -54,13 +54,13 @@ export const criarOrigemNascimento = async (tx, contexto, p) => {
     data: {
       cliente_id: p.clienteId,
       empresa_id: p.empresaId,
-      numero_lote: numero,
+      numero_entrada: numero,
       setor_id: area?.setor_id ?? null,
       setor_nome: area?.setor_nome ?? null,
-      area_entrada_id: p.areaId,
-      area_entrada_nome: areaNome,
+      area_destino_id: p.areaId,
+      area_destino_nome: areaNome,
       data_entrada: p.evento.data_operacional,
-      motivo_entrada: 'NASCIMENTO',
+      tipo: 'NASCIMENTO',
       origem: 'NASCIMENTO',
       nascimento_evento_id: p.evento.id,
       campos_personalizados: {},
@@ -81,8 +81,8 @@ export const criarOrigemNascimento = async (tx, contexto, p) => {
     entidade: 'Lote',
     entidadeId: origem.id,
     dadosNovos: {
-      id: origem.id, empresa_id: origem.empresa_id, numero_lote: origem.numero_lote, rotulo: rotuloDaOrigemNascimento(numero, p.dia), motivo_entrada: origem.motivo_entrada,
-      nascimento_evento_id: p.evento.id, data_entrada: p.dia, area_entrada_id: p.areaId, quantidade_entrada: p.quantidade, categoria_entrada: p.categoria ?? null, sexo: p.sexo ?? null,
+      id: origem.id, empresa_id: origem.empresa_id, numero_entrada: origem.numero_entrada, rotulo: rotuloDaOrigemNascimento(numero, p.dia), tipo: origem.tipo,
+      nascimento_evento_id: p.evento.id, data_entrada: p.dia, area_destino_id: p.areaId, quantidade_entrada: p.quantidade, categoria_entrada: p.categoria ?? null, sexo: p.sexo ?? null,
     },
   }, tx);
   return /** @type {any} */ (origem);

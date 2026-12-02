@@ -1,0 +1,280 @@
+/**
+ * D-PROD-415 — a migration CONTRACT `20261205100000_rebanho_cadanimais_renomes_contract` (rebanho por pasto ×
+ * categoria, etapa 3D: as colunas da entrada de animais ganham os nomes do plano) de ponta a ponta, contra PostgreSQL
+ * real, num banco PRÓPRIO criado e apagado por este teste (o banco da suíte não é tocado).
+ *
+ * Partida: todas as pastas menos esta (as 90 de produção), pelo Prisma a partir de uma cópia temporária, com um
+ * rebanho como o de produção depois da etapa 3C: entradas (uma excluída e a origem NASCIMENTO), linhas, grupos,
+ * partidas, pesos e eventos.
+ *
+ * RED (nada muda; a falha aberta é resolvida com `migrate resolve --rolled-back`): função que cita "CADANIMAIS", uma
+ * coluna de nome novo já existente, o índice único com outro nome. Toda recusa começa com `cadanimais_renomes:`.
+ *
+ * GREEN: aplicada, as 4 colunas têm os nomes novos com os MESMOS valores (nenhuma linha muda, nada é apagado), o
+ * índice único e a FK têm os nomes novos e continuam valendo (número repetido na mesma conta e área inexistente são
+ * recusados), a RLS segue, e o `migrate diff` contra o schema do repositório é vazio. A 2ª execução não muda nada.
+ */
+import { describe, test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PrismaClient } from '@prisma/client';
+
+import { getPrismaClient } from '../src/database/prismaClient.js';
+import { encerrar } from './helpers.mjs';
+import { motivoAlvoProtegido } from '../../scripts/auth/alvoProtegido.mjs';
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PRISMA_CLI = join(RAIZ, 'node_modules', 'prisma', 'build', 'index.js');
+const SCHEMA = join(RAIZ, 'backend', 'prisma', 'schema.prisma');
+const MIGRATIONS = join(RAIZ, 'backend', 'prisma', 'migrations');
+const NOME_CONTRACT = '20261205100000_rebanho_cadanimais_renomes_contract';
+const PASTAS = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+const PARTIDA = Object.freeze(PASTAS.filter((n) => n < NOME_CONTRACT));
+const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));
+const BANCO = 'maike_ren_teste';
+const ANTIGAS = Object.freeze(['numero_lote', 'motivo_entrada', 'area_entrada_id', 'area_entrada_nome']);
+const NOVAS = Object.freeze(['numero_entrada', 'tipo', 'area_destino_id', 'area_destino_nome']);
+
+/** @type {string} */ let URL_T;
+/** @type {PrismaClient} */ let db;
+
+const exigirUrlLocal = (url) => {
+  const motivo = motivoAlvoProtegido({}, url);
+  if (!url || motivo) throw new Error(`teste D-PROD-415: só banco LOCAL e descartável (${motivo ?? 'URL ausente'}); nada foi feito`);
+  return url;
+};
+const comBanco = (url, banco) => Object.assign(new URL(url), { pathname: `/${banco}` }).toString();
+const rodar = (comando, args, { env = process.env, cwd = RAIZ } = {}) =>
+  new Promise((resolve) => {
+    const filho = spawn(comando, args, { cwd, env, shell: false });
+    let saida = '';
+    filho.stdout.on('data', (d) => (saida += d));
+    filho.stderr.on('data', (d) => (saida += d));
+    filho.on('close', (status) => resolve({ status: status ?? 1, saida }));
+  });
+const ambienteBase = () => {
+  const env = { ...process.env };
+  for (const k of ['POSTGRES_PRISMA_URL', 'POSTGRES_URL', 'MIGRATION_DATABASE_URL', 'MIGRATION_EXIGIR_CONFERENCIA', 'MIGRATION_EXPECTED_SYSTEM_IDENTIFIER', 'MIGRATION_CONTRACT_AUTORIZADO']) delete env[k];
+  return env;
+};
+const prisma = (args, url) => rodar(process.execPath, [PRISMA_CLI, ...args], { env: { ...ambienteBase(), DATABASE_URL: url } });
+
+/** Aplica as pastas `nomes` (cópia temporária) pelo Prisma. */
+const aplicarPastas = async (url, nomes) => {
+  const dir = mkdtempSync(join(tmpdir(), 'maike-ren-'));
+  try {
+    mkdirSync(join(dir, 'migrations'));
+    for (const d of nomes) cpSync(join(MIGRATIONS, d), join(dir, 'migrations', d), { recursive: true });
+    cpSync(join(MIGRATIONS, 'migration_lock.toml'), join(dir, 'migrations', 'migration_lock.toml'));
+    writeFileSync(join(dir, 'schema.prisma'), 'datasource db {\n  provider = "postgresql"\n  url      = env("DATABASE_URL")\n}\n');
+    return await prisma(['migrate', 'deploy', '--schema', join(dir, 'schema.prisma')], url);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+const resolverRevertida = async (url) => {
+  const dir = mkdtempSync(join(tmpdir(), 'maike-ren-r-'));
+  try {
+    writeFileSync(join(dir, 'schema.prisma'), 'datasource db {\n  provider = "postgresql"\n  url      = env("DATABASE_URL")\n}\n');
+    mkdirSync(join(dir, 'migrations'));
+    cpSync(join(MIGRATIONS, NOME_CONTRACT), join(dir, 'migrations', NOME_CONTRACT), { recursive: true });
+    const r = await prisma(['migrate', 'resolve', '--rolled-back', NOME_CONTRACT, '--schema', join(dir, 'schema.prisma')], url);
+    assert.equal(r.status, 0, r.saida);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const sql = (texto) => db.$executeRawUnsafe(texto);
+const um = async (texto) => (await db.$queryRawUnsafe(texto))[0];
+const colunas = async (tabela) => (await db.$queryRawUnsafe(`SELECT a.attname::text AS n FROM pg_attribute a WHERE a.attrelid = 'public."${tabela}"'::regclass AND a.attnum > 0 AND NOT a.attisdropped`)).map((r) => r.n);
+const historico = async () => um(`SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL)::int AS concluidas,
+  count(*) FILTER (WHERE migration_name = '${NOME_CONTRACT}' AND finished_at IS NOT NULL AND rolled_back_at IS NULL)::int AS esta FROM _prisma_migrations`);
+const indices = async () => (await db.$queryRawUnsafe(`SELECT indexname::text AS n FROM pg_indexes WHERE tablename = 'CADANIMAIS' ORDER BY 1`)).map((x) => x.n);
+const constraints = async () => (await db.$queryRawUnsafe(`SELECT conname::text AS n FROM pg_constraint WHERE conrelid = '"CADANIMAIS"'::regclass AND contype <> 'n' ORDER BY 1`)).map((x) => x.n);
+
+/**
+ * Retrato do que NÃO pode mudar, com as 4 colunas pelo NÚMERO da coluna (não pelo nome): o valor de cada linha nas
+ * colunas que trocam de nome, o resto do cabeçalho, as linhas, os grupos, as partidas, os pesos e os eventos.
+ * `nomes` diz como as 4 colunas se chamam no momento.
+ */
+const retrato = async (nomes) => ({
+  entradas: await db.$queryRawUnsafe(`SELECT id, empresa_id, "${nomes[0]}" AS numero, "${nomes[1]}" AS tipo, "${nomes[2]}" AS area_id, "${nomes[3]}" AS area_nome,
+    origem, data_entrada::text AS data, setor_id, fornecedor_nome, excluido_em IS NOT NULL AS excluida, nascimento_evento_id, "updatedAt"::text AS alterada FROM "CADANIMAIS" ORDER BY id`),
+  linhas: await db.$queryRawUnsafe(`SELECT id, entrada_id, ordem, categoria, sexo, cabecas, peso_medio_kg::text AS peso FROM "CADANIMAISLINHA" ORDER BY id`),
+  grupos: await db.$queryRawUnsafe(`SELECT id, area_id, chave_identidade, nome, categoria, sexo, quantidade_cabecas, peso_medio_kg::text AS peso FROM "PosicaoRebanho" ORDER BY id`),
+  partidas: await db.$queryRawUnsafe(`SELECT id, evento_id, posicao_id, origem_id, delta, ativa FROM "PartidaRebanho" ORDER BY id`),
+  pesos: await db.$queryRawUnsafe(`SELECT id, evento_id, posicao_id, peso_medio_kg::text AS peso, ativa FROM "PesoRebanho" ORDER BY id`),
+  eventos: await db.$queryRawUnsafe(`SELECT id, tipo, situacao, dados::text AS dados FROM "EventoRebanho" ORDER BY id`),
+  total: (await um(`SELECT COALESCE(sum(quantidade_cabecas), 0)::int AS n FROM "PosicaoRebanho"`)).n,
+});
+
+const C = 'cli-ren';
+const E = 'emp-ren';
+
+/** Rebanho como o de produção depois da etapa 3C (toda fazenda no ledger; o cabeçalho só com o cadastro). */
+const semear = async () => {
+  await sql(`INSERT INTO "Cliente" (id, codigo, nome, "updatedAt") VALUES ('${C}', 'ren', 'Cliente REN', now())`);
+  await sql(`INSERT INTO "Empresa" (id, cliente_id, apelido, nome, numero_empresa, "updatedAt") VALUES ('${E}', '${C}', 'KAI', 'FAZENDA DE TESTE', 1, now())`);
+  await sql(`INSERT INTO "RebanhoLedgerAtivacao" (id, cliente_id, empresa_id, data_corte, modo, modelo, modelo_ativado_em, "updatedAt")
+    VALUES ('atv-1', '${C}', '${E}', DATE '2026-10-01', 'entradas', 'pasto_categoria', now(), now())`);
+  await sql(`INSERT INTO "Setor" (id, cliente_id, empresa_id, numero_setor, nome, "updatedAt") VALUES ('set-1', '${C}', '${E}', '1', 'SETOR 1', now())`);
+  await sql(`INSERT INTO "AreaPastagem" (id, cliente_id, empresa_id, setor_id, setor_nome, numero_area, nome, tamanho_hectares, "updatedAt")
+    VALUES ('ar-1', '${C}', '${E}', 'set-1', 'SETOR 1', '1', 'PASTO 1', 10, now()), ('ar-2', '${C}', '${E}', 'set-1', 'SETOR 1', '2', 'PASTO 2', 10, now())`);
+  await sql(`INSERT INTO "CADANIMAIS" (id, cliente_id, empresa_id, numero_lote, area_entrada_id, area_entrada_nome, setor_id, data_entrada, motivo_entrada, origem,
+      fornecedor_nome, excluido_em, nascimento_evento_id, "createdAt", "updatedAt") VALUES
+    ('lote-1', '${C}', '${E}', '1', 'ar-1', 'PASTO 1', 'set-1', DATE '2026-10-01', 'Compra', 'COMPRA', 'FAZ. BOA VISTA', NULL, NULL, TIMESTAMP '2026-10-01 10:00', TIMESTAMP '2026-10-01 10:00'),
+    ('lote-2', '${C}', '${E}', '2', 'ar-2', 'PASTO 2', 'set-1', DATE '2026-10-02', 'Saldo inicial', 'SALDO', NULL, NULL, NULL, TIMESTAMP '2026-10-02 10:00', TIMESTAMP '2026-10-02 10:00'),
+    ('lote-3', '${C}', '${E}', '3', 'ar-1', 'PASTO 1', 'set-1', DATE '2026-10-03', 'Compra', 'COMPRA', NULL, now(), NULL, TIMESTAMP '2026-10-03 10:00', TIMESTAMP '2026-10-03 10:00'),
+    ('nasc-1', '${C}', '${E}', '4', 'ar-1', 'PASTO 1', 'set-1', DATE '2026-11-01', 'NASCIMENTO', 'NASCIMENTO', NULL, NULL, 'ev-3', TIMESTAMP '2026-11-01 10:00', TIMESTAMP '2026-11-01 10:00'),
+    ('lote-5', '${C}', '${E}', '5', NULL, NULL, NULL, NULL, 'Ajuste', 'AJUSTE', NULL, NULL, NULL, TIMESTAMP '2026-11-10 10:00', TIMESTAMP '2026-11-10 10:00')`);
+  await sql(`INSERT INTO "CADANIMAISLINHA" (id, cliente_id, empresa_id, entrada_id, ordem, categoria, sexo, cabecas, peso_medio_kg, "updatedAt") VALUES
+    ('lin-1', '${C}', '${E}', 'lote-1', 0, 'Garrote', 'Macho', 50, 280, now()),
+    ('lin-2', '${C}', '${E}', 'lote-2', 0, 'Vaca', 'Fêmea', 20, 400, now()),
+    ('lin-3', '${C}', '${E}', 'lote-3', 0, 'Vaca', 'Fêmea', 12, 400, now()),
+    ('lin-4', '${C}', '${E}', 'nasc-1', 0, 'Bezerro', 'Macho', 3, NULL, now())`);
+  await sql(`INSERT INTO "PosicaoRebanho" (id, cliente_id, empresa_id, area_id, chave_identidade, nome, categoria, sexo, quantidade_cabecas, peso_medio_kg, "updatedAt") VALUES
+    ('grp-1', '${C}', '${E}', 'ar-1', '["pc","garrote","macho",null,null]', 'PASTO 1 · Garrote', 'Garrote', 'Macho', 50, 280, now()),
+    ('grp-2', '${C}', '${E}', 'ar-2', '["pc","vaca","femea",null,null]', 'PASTO 2 · Vaca', 'Vaca', 'Fêmea', 20, 400, now()),
+    ('grp-3', '${C}', '${E}', 'ar-1', '["pc","bezerro","macho",null,null]', 'PASTO 1 · Bezerro', 'Bezerro', 'Macho', 3, NULL, now())`);
+  await sql(`INSERT INTO "EventoRebanho" (id, cliente_id, empresa_id, tipo, data_operacional, operation_id, dados, "updatedAt") VALUES
+    ('ev-1', '${C}', '${E}', 'ENTRADA', DATE '2026-10-01', 'entrada-lote-1', '{"lote_id":"lote-1","modelo":"pasto_categoria"}', now()),
+    ('ev-2', '${C}', '${E}', 'ENTRADA', DATE '2026-10-02', 'entrada-lote-2', '{"lote_id":"lote-2","modelo":"pasto_categoria"}', now()),
+    ('ev-3', '${C}', '${E}', 'NASCIMENTO', DATE '2026-11-01', 'nasc-1', '{"modelo":"pasto_categoria"}', now())`);
+  // Soma: 50 + 20 + 3 = 73 cabeças.
+  await sql(`INSERT INTO "PartidaRebanho" (id, cliente_id, empresa_id, evento_id, posicao_id, data_operacional, delta, ativa, origem_id, "updatedAt") VALUES
+    ('pt-1', '${C}', '${E}', 'ev-1', 'grp-1', DATE '2026-10-01', 50, true, 'lote-1', now()),
+    ('pt-2', '${C}', '${E}', 'ev-2', 'grp-2', DATE '2026-10-02', 20, true, 'lote-2', now()),
+    ('pt-3', '${C}', '${E}', 'ev-3', 'grp-3', DATE '2026-11-01', 3, true, 'nasc-1', now())`);
+  await sql(`INSERT INTO "PesoRebanho" (id, cliente_id, empresa_id, evento_id, posicao_id, data_operacional, peso_medio_kg, medido, ativa, "updatedAt") VALUES
+    ('w-1', '${C}', '${E}', 'ev-1', 'grp-1', DATE '2026-10-01', 280, false, true, now())`);
+};
+
+/** Um caso RED: muda o banco, aplica (a guarda recusa com `mensagem`), confere que NADA mudou, resolve e desfaz. */
+const vermelho = async ({ preparar, desfazer, mensagem }) => {
+  const antes = await retrato(ANTIGAS);
+  await preparar();
+  const r = await aplicarPastas(URL_T, ATE_ESTA);
+  assert.notEqual(r.status, 0, 'a guarda tinha de recusar');
+  assert.match(r.saida, mensagem);
+  assert.match(r.saida, /cadanimais_renomes:/);
+  const cols = await colunas('CADANIMAIS');
+  for (const c of ANTIGAS) assert.ok(cols.includes(c), `nada foi renomeado: ${c}`);
+  assert.equal((await historico()).esta, 0);
+  await resolverRevertida(URL_T);
+  await desfazer();
+  assert.deepEqual(await retrato(ANTIGAS), antes);
+};
+
+before(async () => {
+  const p = getPrismaClient();
+  URL_T = comBanco(exigirUrlLocal(process.env.DATABASE_URL), BANCO);
+  await p.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${BANCO} WITH (FORCE)`);
+  await p.$executeRawUnsafe(`CREATE DATABASE ${BANCO}`);
+  const r = await aplicarPastas(URL_T, PARTIDA);
+  assert.equal(r.status, 0, r.saida);
+  db = new PrismaClient({ datasourceUrl: URL_T });
+  await semear();
+});
+
+after(async () => {
+  await db?.$disconnect();
+  const p = getPrismaClient();
+  await p.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${BANCO} WITH (FORCE)`);
+  await encerrar();
+});
+
+describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, etapa 3D do rebanho (PostgreSQL real)', () => {
+  test('REN-01 partida: todas as pastas anteriores concluídas (as 90 de produção); as 4 colunas, o índice único e a FK têm os nomes antigos', async () => {
+    assert.equal(PASTAS.at(-1), NOME_CONTRACT, 'a CONTRACT é a pasta de nome mais recente');
+    assert.equal(PARTIDA.length, 90);
+    const h = await historico();
+    assert.equal(h.concluidas, 90);
+    assert.equal(h.esta, 0);
+    const cols = await colunas('CADANIMAIS');
+    for (const c of ANTIGAS) assert.ok(cols.includes(c), c);
+    for (const c of NOVAS) assert.ok(!cols.includes(c), c);
+    assert.ok((await indices()).includes('CADANIMAIS_cliente_id_numero_lote_key'));
+    assert.ok((await constraints()).includes('CADANIMAIS_cliente_id_area_entrada_id_fkey'));
+  });
+
+  test('REN-02 RED: função que cita "CADANIMAIS" pelo nome físico → recusa, nada muda', async () => {
+    await vermelho({
+      preparar: () => sql(`CREATE FUNCTION public.ren_teste_cita() RETURNS text LANGUAGE sql AS 'SELECT max(numero_lote) FROM public."CADANIMAIS"'`),
+      desfazer: () => sql(`DROP FUNCTION public.ren_teste_cita()`),
+      mensagem: /função ou procedure cita a tabela das entradas/,
+    });
+  });
+
+  test('REN-03 RED: uma coluna de nome novo já existe → recusa, nada muda', async () => {
+    await vermelho({
+      preparar: () => sql(`ALTER TABLE "CADANIMAIS" ADD COLUMN "tipo" varchar(32)`),
+      desfazer: () => sql(`ALTER TABLE "CADANIMAIS" DROP COLUMN "tipo"`),
+      mensagem: /já tem 1 das 4 colunas de nome novo/,
+    });
+  });
+
+  test('REN-04 RED: o índice único do número com outro nome → recusa, nada muda', async () => {
+    await vermelho({
+      preparar: () => sql(`ALTER INDEX "CADANIMAIS_cliente_id_numero_lote_key" RENAME TO "CADANIMAIS_numero_outro"`),
+      desfazer: () => sql(`ALTER INDEX "CADANIMAIS_numero_outro" RENAME TO "CADANIMAIS_cliente_id_numero_lote_key"`),
+      mensagem: /o índice único do número ou a FK da área não existem com o nome antigo/,
+    });
+  });
+
+  test('REN-05 GREEN: aplica; as 4 colunas, o índice e a FK com os nomes novos e os MESMOS valores; nada apagado; unique e FK valem; RLS; migrate diff vazio', async () => {
+    const antes = await retrato(ANTIGAS);
+    assert.equal(antes.total, 73);
+    assert.equal(antes.entradas.length, 5);
+    const r = await aplicarPastas(URL_T, ATE_ESTA);
+    assert.equal(r.status, 0, r.saida);
+    const h = await historico();
+    assert.equal(h.concluidas, ATE_ESTA.length);
+    assert.equal(h.esta, 1);
+
+    const cols = await colunas('CADANIMAIS');
+    for (const c of ANTIGAS) assert.ok(!cols.includes(c), `renomeada: ${c}`);
+    for (const c of NOVAS) assert.ok(cols.includes(c), `existe: ${c}`);
+    assert.deepEqual(await indices(), ['CADANIMAIS_cliente_id_empresa_id_id_key', 'CADANIMAIS_cliente_id_empresa_id_idx', 'CADANIMAIS_cliente_id_id_key', 'CADANIMAIS_cliente_id_numero_entrada_key',
+      'CADANIMAIS_cliente_id_setor_id_idx', 'CADANIMAIS_cliente_id_updatedAt_id_idx', 'CADANIMAIS_cliente_nascimento_evento_idx', 'CADANIMAIS_pkey'].sort());
+    assert.deepEqual(await constraints(), ['CADANIMAIS_cliente_id_area_destino_id_fkey', 'CADANIMAIS_cliente_id_fkey', 'CADANIMAIS_cliente_id_setor_id_fkey', 'CADANIMAIS_pkey']);
+    const def = await um(`SELECT pg_get_indexdef('public."CADANIMAIS_cliente_id_numero_entrada_key"'::regclass) AS d`);
+    assert.match(def.d, /UNIQUE INDEX .* \(cliente_id, numero_entrada\)/);
+    const fk = await um(`SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'CADANIMAIS_cliente_id_area_destino_id_fkey'`);
+    assert.match(fk.d, /FOREIGN KEY \(cliente_id, area_destino_id\) REFERENCES "AreaPastagem"\(cliente_id, id\)/);
+    assert.equal((await um(`SELECT relrowsecurity AS r FROM pg_class WHERE relname = 'CADANIMAIS'`)).r, true, 'a RLS segue a tabela');
+
+    // GARANTIA: nenhuma linha muda (nem o updatedAt) e nada é apagado — o valor de cada entrada nas 4 colunas é o mesmo.
+    assert.deepEqual(await retrato(NOVAS), antes, 'entradas (com os 4 valores), linhas, grupos, partidas, pesos, eventos e o total (73) não mudam');
+
+    // A unique [cliente_id, numero_entrada] continua valendo: o mesmo número na mesma conta é recusado.
+    await assert.rejects(
+      sql(`INSERT INTO "CADANIMAIS" (id, cliente_id, empresa_id, numero_entrada, tipo, "updatedAt") VALUES ('lote-dup', '${C}', '${E}', '1', 'Compra', now())`),
+      (e) => /23505[\s\S]*\(cliente_id, numero_entrada\)=\(cli-ren, 1\) already exists/.test(String(e?.message ?? e)),
+    );
+    // E a FK da área: área que não existe é recusada.
+    await assert.rejects(
+      sql(`INSERT INTO "CADANIMAIS" (id, cliente_id, empresa_id, numero_entrada, tipo, area_destino_id, "updatedAt") VALUES ('lote-fk', '${C}', '${E}', '98', 'Compra', 'ar-x', now())`),
+      (e) => /23503|CADANIMAIS_cliente_id_area_destino_id_fkey/.test(String(e?.message ?? e)),
+    );
+    // A entrada nova é gravada com os nomes novos.
+    await sql(`INSERT INTO "CADANIMAIS" (id, cliente_id, empresa_id, numero_entrada, tipo, area_destino_id, area_destino_nome, "updatedAt") VALUES ('lote-n', '${C}', '${E}', '97', 'Compra', 'ar-2', 'PASTO 2', now())`);
+    await sql(`DELETE FROM "CADANIMAIS" WHERE id = 'lote-n'`);
+
+    const diff = await prisma(['migrate', 'diff', '--from-url', URL_T, '--to-schema-datamodel', SCHEMA, '--exit-code'], URL_T);
+    assert.equal(diff.status, 0, `migrate diff não está vazio:\n${diff.saida}`);
+  });
+
+  test('REN-06 2ª execução: nada pendente e nada muda', async () => {
+    const antes = await retrato(NOVAS);
+    const r = await aplicarPastas(URL_T, ATE_ESTA);
+    assert.equal(r.status, 0, r.saida);
+    assert.match(r.saida, /No pending migrations to apply/);
+    assert.equal((await historico()).concluidas, ATE_ESTA.length);
+    assert.deepEqual(await retrato(NOVAS), antes);
+  });
+});

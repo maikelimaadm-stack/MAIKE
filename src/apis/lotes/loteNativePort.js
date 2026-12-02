@@ -14,6 +14,7 @@ import {
 } from '@/lib/offline/offlineEntityRuntime';
 import { ApiError, API_ERROR_CODES } from '../_core/ApiError.js';
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { comNomesNovosDaEntrada } from '@/domain/rebanho/nomesDaEntrada';
 
 const RESOURCE = 'Lote';
 const CAMINHO = '/lotes';
@@ -35,11 +36,11 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
   'sexo',
   'peso_medio_kg',
   'setor_id',
-  'area_entrada_id',
+  'area_destino_id',
   'area_atual_id',
   'sistema_produtivo',
   'data_entrada',
-  'motivo_entrada',
+  'tipo',
   'origem',
   'fornecedor_id',
   'fornecedor_nome',
@@ -69,7 +70,7 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
 ]);
 
 const CAMPOS_DE_ATUALIZACAO = Object.freeze(
-  CAMPOS_DE_CRIACAO.filter((campo) => campo !== 'empresa_id' && campo !== 'area_entrada_id' && campo !== 'linhas')
+  CAMPOS_DE_CRIACAO.filter((campo) => campo !== 'empresa_id' && campo !== 'area_destino_id' && campo !== 'linhas')
 );
 
 const valorDeEnvio = (valor) => {
@@ -100,7 +101,8 @@ export const operacoesNativas = Object.freeze({
       {
         method: 'POST',
         body: {
-          ...corpoDeEnvio(dados, CAMPOS_DE_CRIACAO),
+          // Etapa 3D (D-PROD-415): o item que já estava na fila sem internet traz os nomes antigos da entrada.
+          ...corpoDeEnvio(comNomesNovosDaEntrada(dados), CAMPOS_DE_CRIACAO),
           ...(eIdDoAparelho(/** @type {any} */ (dados)?.id) ? { id: /** @type {any} */ (dados).id } : {}),
         },
         autenticado: true,
@@ -113,7 +115,7 @@ export const operacoesNativas = Object.freeze({
       `${CAMINHO}/${encodeURIComponent(id)}`,
       // D-PROD-335: a versão que a pessoa viu (D-PROD-316) vai junto; sem ela o servidor não confere e a edição
       // feita sem internet apagava, sem aviso, o que outra pessoa mudou no lote.
-      { method: 'PATCH', body: corpoDeEnvio(dados, [...CAMPOS_DE_ATUALIZACAO, 'versao_esperada']), autenticado: true },
+      { method: 'PATCH', body: corpoDeEnvio(comNomesNovosDaEntrada(dados), [...CAMPOS_DE_ATUALIZACAO, 'versao_esperada']), autenticado: true },
       ctx('updateLote')
     ),
 

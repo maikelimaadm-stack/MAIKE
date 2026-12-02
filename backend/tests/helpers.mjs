@@ -248,7 +248,7 @@ export const garantirEmpresaDeTeste = async (prisma, clienteId, empresaId) => {
  * Etapa 3C (D-PROD-413): toda entrada de animais entra no ledger, que exige o pasto (área de entrada) e a data. Cria
  * (uma vez por fazenda) um setor e um pasto de teste (e o fuso, se faltar) e devolve os campos que o corpo da entrada leva.
  * @param {any} prisma @param {string} clienteId @param {string} empresaId @param {{ data?: string }} [opcoes]
- * @returns {Promise<{ setor_id: string, area_entrada_id: string, data_entrada: string }>}
+ * @returns {Promise<{ setor_id: string, area_destino_id: string, data_entrada: string }>}
  */
 export const pastoDeTeste = async (prisma, clienteId, empresaId, { data = '2026-10-01' } = {}) => {
   // A entrada no ledger exige o fuso da fazenda (D-PROD-122): a fazenda de teste sem fuso ganha o de São Paulo.
@@ -261,7 +261,7 @@ export const pastoDeTeste = async (prisma, clienteId, empresaId, { data = '2026-
       select: { id: true, setor_id: true },
     });
   }
-  return { setor_id: area.setor_id, area_entrada_id: area.id, data_entrada: data };
+  return { setor_id: area.setor_id, area_destino_id: area.id, data_entrada: data };
 };
 
 /**

@@ -50,8 +50,8 @@ const cenario = async () => {
 };
 const entrada = async (c, { nome = 'LOTE', qtd = 40, area = c.A, data = '2026-10-25', categoria = BOI, sexo = 'Macho', peso = 400 } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -75,7 +75,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
   return v;
 };
-const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.area_entrada_id, l.origem, l.excluido_em ? 'X' : '']);
+const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.area_destino_id, l.origem, l.excluido_em ? 'X' : '']);
 const contagem = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
@@ -109,7 +109,7 @@ const transferir = (c, itens, destino, dia) =>
 const VACA = 'Vaca + 36 meses';
 const CODIGO = 'LOTE_CADASTRO_SOMENTE_ENTRADAS';
 /** Entradas no cadastro (a origem NASCIMENTO do modelo pasto × categoria, D-PROD-400, não é entrada). */
-const qtdLotes = (c) => prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } } });
+const qtdLotes = (c) => prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, NOT: { tipo: 'NASCIMENTO' } } });
 
 // ═══ Empresa LEGADA (pré-cutover): manejo nunca fabrica registro no cadastro de entradas ═══
 
@@ -132,7 +132,7 @@ describe('R4 L — cadastro só de entradas (etapa 3C: toda fazenda nasce no led
   test('L3: cadastro manual com origem de manejo (Movimentação, Mudança de Categoria) → 409; entrada genuína → 201', async () => {
     const c = await cenario();
     for (const origem of ['Movimentação', 'Mudança de Categoria', 'Reversão Movimentação']) {
-      const r = await req('POST', '/lotes', c.tok, { empresa_id: c.empresa.id, nome: 'X', quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', origem });
+      const r = await req('POST', '/lotes', c.tok, { empresa_id: c.empresa.id, nome: 'X', quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', origem });
       assert.equal(r.statusCode, 409, r.body);
       assert.equal(r.json().code, CODIGO);
     }
@@ -150,7 +150,7 @@ describe('R4 L — cadastro só de entradas (etapa 3C: toda fazenda nasce no led
     assert.equal((await pos(c, daEntrada(l, c.B))).quantidade_cabecas, 48);
     assert.equal(await qtdLotes(c), 1);
     const cad = await prisma().entradaAnimais.findUnique({ where: { id: l.id }, include: { linhas: true } });
-    assert.deepEqual([cad.linhas.reduce((t, x) => t + x.cabecas, 0), cad.area_entrada_id], [50, c.A.id]);
+    assert.deepEqual([cad.linhas.reduce((t, x) => t + x.cabecas, 0), cad.area_destino_id], [50, c.A.id]);
   });
 });
 
@@ -184,7 +184,7 @@ describe('R4 C — contrato das três responsabilidades (empresa no ledger)', ()
     // Lote: só as entradas, intactas
     assert.equal(await qtdLotes(c), entradas, 'nenhum Lote criado por manejo');
     const cad = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: l.id } }, include: { linhas: true } });
-    assert.deepEqual([cad.linhas.reduce((t, x) => t + x.cabecas, 0), cad.area_entrada_id, Number(cad.linhas[0].peso_medio_kg)], [500, c.A.id, 400]);
+    assert.deepEqual([cad.linhas.reduce((t, x) => t + x.cabecas, 0), cad.area_destino_id, Number(cad.linhas[0].peso_medio_kg)], [500, c.A.id, 400]);
     void v;
     // MovimentacaoMapa: um registro certificado por manejo, 1:1 com o evento interno
     const movs = await prisma().movimentacaoMapa.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { createdAt: 'asc' } });
@@ -197,7 +197,7 @@ describe('R4 C — contrato das três responsabilidades (empresa no ledger)', ()
 
   test('C2: posição pública traz os atributos atuais E a proveniência da entrada (sistema, data de entrada); cadastro não muda', async () => {
     const c = await cenario();
-    const r = await req('POST', '/lotes', c.tok, { empresa_id: c.empresa.id, nome: 'NELORE', quantidade_cabecas: 30, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400, raca_predominante: 'Nelore', sistema_produtivo: 'Recria' });
+    const r = await req('POST', '/lotes', c.tok, { empresa_id: c.empresa.id, nome: 'NELORE', quantidade_cabecas: 30, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400, raca_predominante: 'Nelore', sistema_produtivo: 'Recria' });
     assert.equal(r.statusCode, 201, r.body);
     await ativar(c);
     const p = await pos(c, daEntrada(r.json(), c.A));

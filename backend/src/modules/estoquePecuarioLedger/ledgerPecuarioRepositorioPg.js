@@ -214,7 +214,7 @@ export const travarLoteReferencia = async (tx, clienteId, empresaId, loteId) => 
   // da entrada = as da primeira linha. A trava continua na linha da entrada. Etapa 3C: sem a situação e a
   // classificação ATUAIS do cabeçalho (saíram do banco); a entrada é comparada só com o que entrou.
   const linhas = await tx.$queryRawUnsafe(
-    `SELECT l.id, l.origem, l.area_entrada_id,
+    `SELECT l.id, l.origem, l.area_destino_id,
             (SELECT COALESCE(SUM(x.cabecas), 0) FROM "CADANIMAISLINHA" x WHERE x.cliente_id = l.cliente_id AND x.entrada_id = l.id) AS quantidade_entrada,
             (SELECT x.categoria_manejo_id FROM "CADANIMAISLINHA" x WHERE x.cliente_id = l.cliente_id AND x.entrada_id = l.id ORDER BY x.ordem LIMIT 1) AS categoria_manejo_entrada_id,
             (SELECT NULLIF(x.categoria, '') FROM "CADANIMAISLINHA" x WHERE x.cliente_id = l.cliente_id AND x.entrada_id = l.id ORDER BY x.ordem LIMIT 1) AS categoria_entrada

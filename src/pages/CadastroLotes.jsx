@@ -86,27 +86,27 @@ export default function CadastroLotes() {
     getExportFieldValue: getLoteFieldValue,
     getRecordTitle: (/** @type {any} */ item) => {
       if (item?._isDuplicate) return "Duplicar entrada de animais";
-      if (item?.id) return rotuloDoRegistro(item) || item.numero_lote || "Entrada de animais";
+      if (item?.id) return rotuloDoRegistro(item) || item.numero_entrada || "Entrada de animais";
       return "Nova entrada de animais";
     },
     getRecordCode: (/** @type {any} */ item) =>
-      item?.numero_lote ? String(item.numero_lote) : undefined,
+      item?.numero_entrada ? String(item.numero_entrada) : undefined,
     getSearchHaystack: (/** @type {any} */ lote) =>
       [
-        lote.numero_lote,
+        lote.numero_entrada,
         rotuloDoRegistro(lote),
         lote.fornecedor_nome,
         lote.identificador_nome,
         lote.identificador_sigla,
         lote.categoria_entrada,
-        lote.area_entrada_nome,
+        lote.area_destino_nome,
       ]
         .filter(Boolean)
         .join(" "),
     mapSearchSuggestion: (/** @type {any} */ lote) => ({
       id: String(lote.id),
-      label: rotuloDoRegistro(lote) || lote.numero_lote || "Entrada de animais",
-      secondary: lote.numero_lote ? String(lote.numero_lote) : undefined,
+      label: rotuloDoRegistro(lote) || lote.numero_entrada || "Entrada de animais",
+      secondary: lote.numero_entrada ? String(lote.numero_entrada) : undefined,
     }),
     matchRowId: (/** @type {any} */ lote, id) => String(lote.id) === String(id),
     getRowId: (/** @type {any} */ lote) => String(lote.id),
@@ -344,7 +344,7 @@ export default function CadastroLotes() {
   const editingRecord = /** @type {any} */ (controller.editingItem);
   const attachLabel =
     (editingRecord?.id ? rotuloDoRegistro(editingRecord) : "") ||
-    editingRecord?.numero_lote ||
+    editingRecord?.numero_entrada ||
     (controller.showForm && !editingRecord?.id ? "Nova entrada de animais" : "Entrada de animais");
 
   const openAttachments = () => {
@@ -355,7 +355,7 @@ export default function CadastroLotes() {
     }
   };
 
-  const recordCode = editingRecord?.numero_lote ? String(editingRecord.numero_lote) : undefined;
+  const recordCode = editingRecord?.numero_entrada ? String(editingRecord.numero_entrada) : undefined;
 
   const avisarHistorico = useCallback((acao) => {
     notifyWarning(

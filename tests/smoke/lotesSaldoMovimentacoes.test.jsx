@@ -29,36 +29,36 @@ import campoEngine from "@/services/campoEngine";
 const LOTE_1 = Object.freeze({
   id: "cmvve89ny0002l808lh34ice3",
   empresa_id: "emp-1",
-  numero_lote: "1",
+  numero_entrada: "1",
   nome: "TESTE",
   origem: "AJUSTE",
-  motivo_entrada: "Ajuste",
+  tipo: "Ajuste",
   motivo_ajuste: "TESTE",
   status: "Ativo",
   quantidade_entrada: 500,
   quantidade_cabecas: 450,
-  area_entrada_id: "area-teste",
+  area_destino_id: "area-teste",
   setor_id: "s1",
   setor_nome: "SETOR 1",
-  area_entrada_nome: "TESTE",
+  area_destino_nome: "TESTE",
   area_atual_id: "area-teste",
   area_atual_nome: "TESTE",
 });
 const LOTE_2 = Object.freeze({
   id: "cmvved55m0002ju08dyje7kkd",
   empresa_id: "emp-1",
-  numero_lote: "2",
+  numero_entrada: "2",
   nome: "TESTE",
   origem: "MOVIMENTAÇÃO",
-  motivo_entrada: "Outros",
+  tipo: "Outros",
   motivo_outros: "Movimentação parcial",
   status: "Ativo",
   quantidade_entrada: 50,
   quantidade_cabecas: 50,
-  area_entrada_id: "area-tet",
+  area_destino_id: "area-tet",
   setor_id: "s1",
   setor_nome: "SETOR 1",
-  area_entrada_nome: "TET",
+  area_destino_nome: "TET",
   area_atual_id: "area-tet",
   area_atual_nome: "TET",
 });
@@ -113,7 +113,7 @@ describe("domain/lotes/saldoLote — só a entrada (caso real: lançou 500, depo
 });
 
 describe("motivoDeHistoricoDoLote — editar/excluir só sem nada depois da entrada (D-PROD-87)", () => {
-  const livre = { id: "x", origem: "COMPRA", quantidade_entrada: 40, quantidade_cabecas: 40, area_entrada_id: "a", area_atual_id: "a", categoria_manejo_entrada_id: "c", categoria_manejo_id: "c" };
+  const livre = { id: "x", origem: "COMPRA", quantidade_entrada: 40, quantidade_cabecas: 40, area_destino_id: "a", area_atual_id: "a", categoria_manejo_entrada_id: "c", categoria_manejo_id: "c" };
   it("sem nada depois: null (editável e excluível)", () => {
     expect(motivoDeHistoricoDoLote(livre, new Set())).toBeNull();
     expect(motivoDeHistoricoDoLote({ ...livre, quantidade_cabecas: "40" }, new Set())).toBeNull();
@@ -333,7 +333,7 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
   it("lote zerado (saiu inteiro) pode ser editado: quantidade 0 não bloqueia o salvar", async () => {
     const { onSubmit } = await renderForm({ initialData: { ...LOTE_1, quantidade_cabecas: 0, status: "Inativo" }, isEditing: true });
     const payload = await submeter(onSubmit);
-    expect(payload.motivo_entrada).toBe("Ajuste");
+    expect(payload.tipo).toBe("Ajuste");
     // Etapa 2: ninguém digita nome de lote — a edição não manda nome.
     expect(payload).not.toHaveProperty("nome");
   });
@@ -341,7 +341,7 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
   it("R2 — lote que SAIU E VOLTOU (mesma área, mesmo saldo): edição não move a área atual", async () => {
     // Saldo líquido zero e área igual não provam que o lote nunca movimentou.
     // Antes (R1) este caso reenviava area_atual_id = área de entrada do form,
-    // e o port nativo descarta area_entrada_id no PATCH: "editar a área de
+    // e o port nativo descarta area_destino_id no PATCH: "editar a área de
     // entrada" só movia o lote fisicamente, sem movimentação.
     const saiuEVoltou = { ...LOTE_1, quantidade_cabecas: 500 };
     const { onSubmit } = await renderForm({ initialData: saiuEVoltou, isEditing: true });
@@ -384,7 +384,7 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
     fireEvent.keyDown(input, { key: "Enter" });
     return input;
   };
-  const CAMPOS_HISTORICOS = ["setor_id", "setor_nome", "area_entrada_id", "area_entrada_nome", "area_atual_id", "area_atual_nome", "quantidade_cabecas", "quantidade_entrada"];
+  const CAMPOS_HISTORICOS = ["setor_id", "setor_nome", "area_destino_id", "area_destino_nome", "area_atual_id", "area_atual_nome", "quantidade_cabecas", "quantidade_entrada"];
 
   for (const [rotulo, lote] of [
     ["manual", LOTE_1],
@@ -398,7 +398,7 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
       expect(campoSetor().querySelector("button")).toBeNull(); // sem o "x" de limpar
       // Área de Entrada continua preenchida (o valor exibido é o nome da área).
       const area = screen.getByText("Área de Entrada").closest(".mg-field").querySelector("input");
-      expect(area.value).toBe(lote.area_entrada_nome);
+      expect(area.value).toBe(lote.area_destino_nome);
       // Etapa 2: o nome virou rótulo automático; o metadado editável do exemplo é o identificador.
       fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
       fireEvent.change(screen.getByPlaceholderText("EX: CONFINAMENTO"), { target: { value: "TESTE RENOMEADO" } });
@@ -417,7 +417,7 @@ describe("FormularioLote — edição não regrava quantidade nem desfaz movimen
     expect(input.readOnly).toBe(false);
     const payload = await submeter(onSubmit);
     expect(payload.setor_id).toBe("s1");
-    expect(payload.area_entrada_id).toBe("area-teste");
+    expect(payload.area_destino_id).toBe("area-teste");
     expect(payload.area_atual_id).toBe("area-teste");
     // Etapa 2: a linha duplicada leva as cabeças da ENTRADA de origem (500), não o saldo de hoje (450) — o
     // cadastro é o lançamento da entrada (D-PROD-85).

@@ -266,6 +266,9 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   '20261203100000_rebanho_cadanimais_contract': '8d7b442ed35e8bcd8a66ed249aff0aa5079c8380c3492bb087495f0faecbd485',
   // D-PROD-413 (etapa 3C): CONTRACT — sai o saldo e o nome do cabeçalho da entrada e o lote da tarefa (entrada em MIGRATIONS_CONTRACT_APROVADAS).
   '20261204100000_rebanho_cadanimais_cabecalho_contract': '7953afced1792d00879da9d9e7fa1b6009efbc2e06ba733913ad05c5ce960c2e',
+  // D-PROD-415 (etapa 3D): CONTRACT — os nomes do plano nas colunas da entrada (numero_entrada, tipo, area_destino_*),
+  // com o índice único e a FK renomeados; nada apagado (entrada em MIGRATIONS_CONTRACT_APROVADAS).
+  '20261205100000_rebanho_cadanimais_renomes_contract': '87fae5a710d21d02ba916644ff2941f1af150074ea4ff528192a4a048c722185',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -358,7 +361,9 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * sempre, sem resto: os 3 DROP TABLE do rastreio da migração do rebanho e as 37 instruções da etapa 3B-2 — backfill das
  * linhas, DELETE das posições antigas, RENAME Lote → CADANIMAIS, DROP COLUMN, NOT NULL, UNIQUE, FK e CHECK) e D-PROD-413
  * (formato de sempre, sem DROP TABLE e sem resto: a ativação das fazendas vazias, a FK, os 3 índices e as 10 colunas
- * do saldo e do nome do cabeçalho da entrada; a FK, o índice e as 2 colunas de lote da tarefa). São vinte e duas.
+ * do saldo e do nome do cabeçalho da entrada; a FK, o índice e as 2 colunas de lote da tarefa) e D-PROD-415 (formato
+ * de sempre, sem DROP e sem resto: os RENAME das 4 colunas da entrada para os nomes do plano, do índice único do número
+ * e da FK da área). São vinte e três.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -975,6 +980,29 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
     ]),
   }),
   // <<< D-PROD-413
+  // >>> D-PROD-415 (gerado do texto pinado da migration)
+  // D-PROD-415 (rebanho por pasto × categoria, etapa 3D): as colunas da entrada de animais ganham os nomes do plano
+  // (seção 1.1). Formato de sempre, sem DROP e sem resto: depois da guarda (hash pinado; a tabela existe, as 4 colunas
+  // de nome antigo existem e as 4 de nome novo não; o índice único do número e a FK da área existem com o nome antigo e
+  // o nome novo está livre; nenhuma rotina cita "CADANIMAIS"; trava "CADANIMAIS" em ACCESS EXCLUSIVE), EXATAMENTE as 6
+  // instruções abaixo, nesta ordem (texto pinado): os RENAME COLUMN de "numero_lote", "motivo_entrada",
+  // "area_entrada_id" e "area_entrada_nome", o RENAME do índice único e o da FK. Nada é apagado; nenhum valor muda.
+  // A guarda só cita a tabela das entradas.
+  '20261205100000_rebanho_cadanimais_renomes_contract': Object.freeze({
+    decisao: 'D-PROD-415',
+    guarda_sha256: '2ce27b4205ea46248b4a4e38204005104a3929d9739eb0c16df28050930b3a8c',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['CADANIMAIS']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "CADANIMAIS" RENAME COLUMN "numero_lote" TO "numero_entrada"',
+      'ALTER TABLE "CADANIMAIS" RENAME COLUMN "motivo_entrada" TO "tipo"',
+      'ALTER TABLE "CADANIMAIS" RENAME COLUMN "area_entrada_id" TO "area_destino_id"',
+      'ALTER TABLE "CADANIMAIS" RENAME COLUMN "area_entrada_nome" TO "area_destino_nome"',
+      'ALTER INDEX "CADANIMAIS_cliente_id_numero_lote_key" RENAME TO "CADANIMAIS_cliente_id_numero_entrada_key"',
+      'ALTER TABLE "CADANIMAIS" RENAME CONSTRAINT "CADANIMAIS_cliente_id_area_entrada_id_fkey" TO "CADANIMAIS_cliente_id_area_destino_id_fkey"',
+    ]),
+  }),
+  // <<< D-PROD-415
 });
 
 /**

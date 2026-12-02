@@ -64,7 +64,8 @@ export const noEstadoDeEntrada = (x) =>
   x.quantidade_cabecas === x.quantidade_entrada &&
   x.quantidade_cabecas > 0 &&
   x.status === 'Ativo' &&
-  nulo(x.area_atual_id) === nulo(x.area_entrada_id) &&
+  // Etapa 3D: esses retratos são de antes dos renomes — a área de entrada está no nome antigo (`area_entrada_id`).
+  nulo(x.area_atual_id) === nulo(x.area_entrada_id ?? x.area_destino_id) &&
   // Com snapshot da entrada, a classificação atual TEM de ser igual à da entrada.
   // Sem snapshot (legado anterior ao campo) não há o que comparar; saldo, área e
   // status acima continuam exigidos. (Forma explícita do mesmo predicado — R3.)

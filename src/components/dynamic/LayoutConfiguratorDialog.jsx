@@ -9,7 +9,8 @@ import TopNoticeDialog from "@/components/common/TopNoticeDialog";
 
 const SYSTEM_PANEL_IDS = ["principal", "geral", "compra", "identificacao", "observacoes", "campos_personalizados"];
 const FIXED_PANEL_IDS = ["principal"];
-const FIXED_VISIBLE_FIELD_IDS = ["status", "numero_lote"];
+// Etapa 3D (D-PROD-415): o número da entrada é `numero_entrada` (era `numero_lote`).
+const FIXED_VISIBLE_FIELD_IDS = ["status", "numero_lote", "numero_entrada"];
 const AGGREGATION_OPTIONS = [
 { value: "sum", label: "Soma" },
 { value: "avg", label: "Média" },

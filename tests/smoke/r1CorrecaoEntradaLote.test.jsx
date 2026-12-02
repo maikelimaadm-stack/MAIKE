@@ -12,18 +12,18 @@ import * as correcaoEntrada from "@/domain/lotes/correcaoEntrada";
 import { camposDaCorrecaoDeEntrada, camposAdministrativosAlterados, somenteCamposAlterados, CAMPOS_FORA_DO_PATCH, mensagemDoMotivoCorrecao } from "@/domain/lotes/correcaoEntrada";
 
 const ENTRADA = Object.freeze({
-  id: "l9", numero_lote: "9", nome: "NOVO", origem: "COMPRA", motivo_entrada: "Compra", empresa_id: "emp-1", status: "Ativo",
+  id: "l9", numero_entrada: "9", nome: "NOVO", origem: "COMPRA", tipo: "Compra", empresa_id: "emp-1", status: "Ativo",
   quantidade_entrada: 40, quantidade_cabecas: 40, peso_entrada_kg: 300, peso_medio_kg: 300, data_entrada: "2026-10-25",
-  categoria: "BOI", categoria_entrada: "BOI", sexo: "Macho", setor_id: "s1", area_entrada_id: "a1", area_atual_id: "a1",
+  categoria: "BOI", categoria_entrada: "BOI", sexo: "Macho", setor_id: "s1", area_destino_id: "a1", area_atual_id: "a1",
   updated_date: "2026-11-05T10:00:00.000Z",
 });
 
 describe("R1 domínio — o que a correção muda", () => {
   it("só os campos da entrada que mudaram; vazio = sem valor", () => {
-    const form = { quantidade_cabecas: "40", peso_medio_kg: "300", data_entrada: "2026-10-25", categoria: "BOI", sexo: "Macho", setor_id: "s1", area_entrada_id: "a1" };
+    const form = { quantidade_cabecas: "40", peso_medio_kg: "300", data_entrada: "2026-10-25", categoria: "BOI", sexo: "Macho", setor_id: "s1", area_destino_id: "a1" };
     expect(camposDaCorrecaoDeEntrada(ENTRADA, form)).toEqual({});
-    expect(camposDaCorrecaoDeEntrada(ENTRADA, { ...form, quantidade_cabecas: "120", peso_medio_kg: "310", data_entrada: "2026-10-20", area_entrada_id: "a2" })).toEqual({
-      quantidade: 120, peso_entrada_kg: 310, data_entrada: "2026-10-20", area_entrada_id: "a2",
+    expect(camposDaCorrecaoDeEntrada(ENTRADA, { ...form, quantidade_cabecas: "120", peso_medio_kg: "310", data_entrada: "2026-10-20", area_destino_id: "a2" })).toEqual({
+      quantidade: 120, peso_entrada_kg: 310, data_entrada: "2026-10-20", area_destino_id: "a2",
     });
     expect(camposDaCorrecaoDeEntrada(ENTRADA, { ...form, peso_medio_kg: "" })).toEqual({ peso_entrada_kg: null });
     expect(camposDaCorrecaoDeEntrada(ENTRADA, { ...form, categoria: "VACA", sexo: "Fêmea" })).toEqual({ categoria: "VACA", sexo: "Fêmea" });
@@ -48,7 +48,7 @@ describe("R1 domínio — o que a correção muda", () => {
   });
 
   it("R3: quantidade digitada nunca é truncada — 100.5 / 100abc / 0 / vazio são inválidos; inteiros válidos passam", () => {
-    const form = { quantidade_cabecas: "40", peso_medio_kg: "300", data_entrada: "2026-10-25", categoria: "BOI", sexo: "Macho", setor_id: "s1", area_entrada_id: "a1" };
+    const form = { quantidade_cabecas: "40", peso_medio_kg: "300", data_entrada: "2026-10-25", categoria: "BOI", sexo: "Macho", setor_id: "s1", area_destino_id: "a1" };
     for (const ruim of ["100.5", "100abc", "0", "", "  ", "-5", "1e2", "100,0"]) {
       expect(() => camposDaCorrecaoDeEntrada(ENTRADA, { ...form, quantidade_cabecas: ruim }), ruim).toThrow(/inteiro positivo/);
     }
@@ -59,7 +59,7 @@ describe("R1 domínio — o que a correção muda", () => {
   });
 
   it("R3: peso com lixo (300abc, 1.2.3) é inválido — nunca vira null em silêncio; vazio = sem peso; vírgula aceita", () => {
-    const form = { quantidade_cabecas: "40", peso_medio_kg: "300", data_entrada: "2026-10-25", categoria: "BOI", sexo: "Macho", setor_id: "s1", area_entrada_id: "a1" };
+    const form = { quantidade_cabecas: "40", peso_medio_kg: "300", data_entrada: "2026-10-25", categoria: "BOI", sexo: "Macho", setor_id: "s1", area_destino_id: "a1" };
     for (const ruim of ["300abc", "1.2.3", "abc", "-1"]) {
       expect(() => camposDaCorrecaoDeEntrada(ENTRADA, { ...form, peso_medio_kg: ruim }), ruim).toThrow(/peso/);
     }
@@ -112,7 +112,7 @@ const gradePropsSpy = vi.fn();
 vi.mock("@/components/cadastro/base1/CadastroBase1Grade", () => ({
   default: (props) => {
     gradePropsSpy(props);
-    return <div data-testid="grade-lotes">{props.rows.map((r) => r.numero_lote).join(",")}</div>;
+    return <div data-testid="grade-lotes">{props.rows.map((r) => r.numero_entrada).join(",")}</div>;
   },
 }));
 vi.mock("@/hooks/useSetorAreas", () => ({
@@ -265,10 +265,10 @@ describe("R1 página — enviar a correção", () => {
   // de vir da ENTRADA (linhas), senão a correção salvaria `categoria: null`, `peso_entrada_kg: null`.
   it("3C: reabrir com a elegibilidade em cache e corrigir só o identificador não apaga categoria nem peso", async () => {
     const ENTRADA_3C = {
-      id: "l9", numero_lote: "9", origem: "COMPRA", motivo_entrada: "Compra", empresa_id: "emp-1", rotulo: "Compra · 25/10/2026",
+      id: "l9", numero_entrada: "9", origem: "COMPRA", tipo: "Compra", empresa_id: "emp-1", rotulo: "Compra · 25/10/2026",
       quantidade_entrada: 40, categoria_entrada: "BOI", categoria_manejo_entrada_id: "cm-boi", peso_entrada_kg: 300, data_entrada: "2026-10-25",
       linhas: [{ ordem: 0, categoria: "BOI", sexo: "Macho", categoria_manejo_id: "cm-boi", cabecas: 40, peso_medio_kg: 300 }],
-      setor_id: "s1", area_entrada_id: "a1", updated_date: ENTRADA.updated_date,
+      setor_id: "s1", area_destino_id: "a1", updated_date: ENTRADA.updated_date,
     };
     serviceMock.listarLotes.mockResolvedValue([ENTRADA_3C]);
     serviceMock.corrigirEntradaDoLote.mockResolvedValue({ lote_id: "l9", lote: { ...ENTRADA_3C, identificador_nome: "LOTE ANGUS" } });
@@ -367,8 +367,8 @@ describe("D-PROD-196 — formulário do lote sem raça predominante e idade méd
   it("layout salvo antes (ordem antiga com raça e idade) dá lugar à ordem padrão da aba Geral", async () => {
     localStorage.setItem("cadastro_lotes_form_layout_config", JSON.stringify({
       layout: {
-        geral: ["setor_id", "area_entrada_id", "categoria_manejo_id", "sexo", "raca_predominante", "quantidade_cabecas", "peso_medio_kg", "idade_media_meses", "sistema_produtivo"],
-        compra: ["motivo_entrada", "fornecedor_id"],
+        geral: ["setor_id", "area_destino_id", "categoria_manejo_id", "sexo", "raca_predominante", "quantidade_cabecas", "peso_medio_kg", "idade_media_meses", "sistema_produtivo"],
+        compra: ["tipo", "fornecedor_id"],
       },
       hiddenFieldIds: [], requiredFieldIds: ["raca_predominante"],
     }));

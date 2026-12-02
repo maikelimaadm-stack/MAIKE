@@ -31,7 +31,7 @@ import { comoPosicaoPublicaGrupo, identificadorNormalizado, MODELO_PASTO_CATEGOR
 import { diaDoBanco } from './rebanhoLedgerNucleo.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from './rebanhoLedgerTempo.js';
 
-/** Tipo da origem NASCIMENTO no cadastro (`Lote.motivo_entrada`). No rótulo aparece como "Nascimento". */
+/** Tipo da origem NASCIMENTO no cadastro (`CADANIMAIS.tipo`). No rótulo aparece como "Nascimento". */
 const TIPO_NASCIMENTO = 'NASCIMENTO';
 
 /** Compara textos sem localidade (determinístico); vazio/nulo por último. */
@@ -69,33 +69,33 @@ const origensPorPosicao = async (prisma, clienteId, ids) => {
   /** @type {Map<string, Array<OrigemDoGrupo & {sistema_produtivo: string|null}>>} */
   const porPosicao = new Map(ids.map((id) => [id, []]));
   if (!ids.length) return porPosicao;
-  const linhas = /** @type {Array<{posicao_id: string, origem_id: string|null, saldo: number, data_entrada: Date|null, numero_lote: string|null,
-    motivo_entrada: string|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (
+  const linhas = /** @type {Array<{posicao_id: string, origem_id: string|null, saldo: number, data_entrada: Date|null, numero_entrada: string|null,
+    tipo: string|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (
     await prisma.$queryRaw`
       SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS saldo,
-             l.data_entrada, l.numero_lote, l.motivo_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
+             l.data_entrada, l.numero_entrada, l.tipo, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
         FROM "PartidaRebanho" x
         LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
        WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa
-       GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_lote, l.motivo_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
+       GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_entrada, l.tipo, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
       HAVING SUM(x.delta) > 0`
   );
   for (const l of linhas) {
     const dataEntrada = l.data_entrada ? diaDoBanco(l.data_entrada) : null;
-    const cadastrada = Boolean(l.origem_id && l.motivo_entrada !== null);
+    const cadastrada = Boolean(l.origem_id && l.tipo !== null);
     porPosicao.get(l.posicao_id)?.push({
       origem_id: l.origem_id ?? null,
       cabecas: l.saldo,
-      numero_entrada: l.numero_lote ?? null,
-      tipo: l.motivo_entrada ?? null,
+      numero_entrada: l.numero_entrada ?? null,
+      tipo: l.tipo ?? null,
       data_entrada: dataEntrada,
       rotulo: cadastrada
         ? rotuloDaEntrada({
-          motivo_entrada: l.motivo_entrada === TIPO_NASCIMENTO ? 'Nascimento' : l.motivo_entrada,
+          tipo: l.tipo === TIPO_NASCIMENTO ? 'Nascimento' : l.tipo,
           fornecedor_nome: l.fornecedor_nome,
           cidade_origem: l.cidade_origem,
           estado_origem: l.estado_origem,
-          numero_lote: l.numero_lote,
+          numero_entrada: l.numero_entrada,
           data_entrada: dataEntrada,
         })
         : null,

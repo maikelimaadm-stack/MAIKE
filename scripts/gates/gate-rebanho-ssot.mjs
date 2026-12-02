@@ -10,7 +10,7 @@
  *                          categoria, D-PROD-389): só
  *                          `rebanhoLedgerOrigemNascimento.js` pode chamar
  *                          `tx.entradaAnimais.create(` — e só criando a origem com
- *                          `motivo_entrada: 'NASCIMENTO'` e `nascimento_evento_id`;
+ *                          `tipo: 'NASCIMENTO'` e `nascimento_evento_id`;
  *                          nenhuma outra escrita em `Lote`, nem nele;
  *  P107-LEDGER-PROJECAO    a projeção de posição é escrita fora do motor
  *                          (`posicaoRebanho.update*` de `quantidade_cabecas`,
@@ -47,6 +47,11 @@
  *                          ou ela deixa de recusar partida sem `origem_id`; ou se
  *                          a ativação do ledger deixa de nascer com
  *                          `modelo: MODELO_PASTO_CATEGORIA`.
+ *  P415-NOMES-DA-ENTRADA   etapa 3D (D-PROD-415): o model `EntradaAnimais` tem
+ *                          `numero_entrada`, `tipo` e `area_destino_id/nome` (e a
+ *                          unique [cliente_id, numero_entrada]) e não os nomes
+ *                          antigos; a resposta da entrada (`comoLotePublico`) leva
+ *                          o espelho dos nomes antigos até a janela do app acabar.
  *  P413-SEM-FAZENDA-SEM-LEDGER etapa 3C (D-PROD-413): toda fazenda está no
  *                          ledger. Falha se o model `EntradaAnimais` volta a ter
  *                          coluna de saldo do cabeçalho (`quantidade_cabecas`,
@@ -97,8 +102,8 @@ for (const rel of ledger) {
     if (/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"(Lote|CADANIMAIS)"/i.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote por SQL`);
     const criacoes = [...src.matchAll(/\.(lote|entradaAnimais)\.create\s*\(/g)].length;
     if (criacoes > 1) falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote em mais de um ponto (só a origem NASCIMENTO)`);
-    if (criacoes && (!/motivo_entrada:\s*'NASCIMENTO'/.test(src) || !/\bnascimento_evento_id\b/.test(src))) {
-      falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote sem motivo_entrada: 'NASCIMENTO' e nascimento_evento_id`);
+    if (criacoes && (!/tipo:\s*'NASCIMENTO'/.test(src) || !/\bnascimento_evento_id\b/.test(src))) {
+      falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote sem tipo: 'NASCIMENTO' e nascimento_evento_id`);
     }
   } else if (/\.(lote|entradaAnimais)\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote`);
   if (/posicaoRebanho\.(update|updateMany)\s*\([^)]*quantidade_cabecas/s.test(src)) falha('P107-LEDGER-PROJECAO', `${rel} escreve quantidade_cabecas fora da reprojeção`);
@@ -244,6 +249,21 @@ if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
     if (colunasTarefa.includes(c)) falha('P413-SEM-FAZENDA-SEM-LEDGER', `LancamentoTarefa voltou a ter ${c} (a tarefa cita só o grupo do pasto, posicao_id)`);
   }
 }
+// D-PROD-415 — etapa 3D: as colunas da entrada com os nomes do plano; os nomes antigos só vivem na janela de
+// compatibilidade da API (`nomesDaEntrada.js`), e a resposta da entrada passa por ela.
+if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
+  const corpo = ler(SCHEMA_PRISMA).match(/\nmodel EntradaAnimais \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  const colunas = corpo.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
+  for (const [antiga, nova] of [['numero_lote', 'numero_entrada'], ['motivo_entrada', 'tipo'], ['area_entrada_id', 'area_destino_id'], ['area_entrada_nome', 'area_destino_nome']]) {
+    if (colunas.includes(antiga)) falha('P415-NOMES-DA-ENTRADA', `EntradaAnimais voltou a ter a coluna ${antiga} (o nome é ${nova})`);
+    if (!colunas.includes(nova)) falha('P415-NOMES-DA-ENTRADA', `EntradaAnimais sem a coluna ${nova}`);
+  }
+  if (!/@@unique\(\[cliente_id, numero_entrada\]\)/.test(corpo)) falha('P415-NOMES-DA-ENTRADA', 'EntradaAnimais sem a unique [cliente_id, numero_entrada]');
+}
+const SERVICO_LOTE = 'backend/src/modules/lotes/loteService.js';
+if (!existsSync(join(ROOT, SERVICO_LOTE)) || !/export const comoLotePublico = \(registro\) =>\s*comEspelhoDosNomesAntigos\(/.test(semComentarios(ler(SERVICO_LOTE)))) {
+  falha('P415-NOMES-DA-ENTRADA', `${SERVICO_LOTE}: a resposta da entrada deixou de levar o espelho dos nomes antigos (janela de compatibilidade do app, comEspelhoDosNomesAntigos)`);
+}
 for (const rel of ['scripts/ops/cutover-rebanho.mjs', 'scripts/ops/cutoverRebanhoLib.mjs', 'scripts/ops/reset-rebanho-empresa-teste.mjs', 'scripts/ops/resetRebanhoEmpresaTesteLib.mjs']) {
   if (existsSync(join(ROOT, rel))) falha('P413-SEM-FAZENDA-SEM-LEDGER', `${rel} voltou (cutover e reset da fazenda sem ledger saíram)`);
 }
@@ -272,7 +292,7 @@ if (existsSync(join(ROOT, SERVICO_LEDGER))) {
 }
 
 if (falhas.length) {
-  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-410, D-PROD-413).`);
+  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-410, D-PROD-413, D-PROD-415).`);
   process.exit(1);
 }
 console.log(`gate:rebanho-ssot — PASSOU (${ledger.length} arquivo(s) do ledger; ${COMANDOS.length} comandos do mapa só pelo ledger; ${mapa.length} arquivo(s) do mapa sem escrita em Lote; um modelo só, toda partida com origem, toda fazenda no ledger)`);

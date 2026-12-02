@@ -93,29 +93,31 @@ describe('L — cadastro de lotes', () => {
   });
 
   it('L3 — próximo número é max + 1, tolerando valor não numérico', () => {
-    expect(proximoNumeroLote([{ numero_lote: '7' }, { numero_lote: 'x' }, { numero_lote: 3 }])).toBe('8');
+    expect(proximoNumeroLote([{ numero_entrada: '7' }, { numero_entrada: 'x' }, { numero_entrada: 3 }])).toBe('8');
+    // Etapa 3D: registro guardado antes, só com o nome antigo.
+    expect(proximoNumeroLote([{ numero_lote: '9' }, { numero_entrada: '4' }])).toBe('10');
     expect(proximoNumeroLote([])).toBe('1');
   });
 
-  it('L4 — criar aplica empresa e campos personalizados (numero_lote no servidor; etapa 3C: sem situação)', async () => {
+  it('L4 — criar aplica empresa e campos personalizados (numero_entrada no servidor; etapa 3C: sem situação)', async () => {
     lotes.createLote.mockResolvedValue({ id: 'novo' });
     await loteCadastro.criarLote({}, { empresaId: EMPRESA });
     expect(lotes.createLote).toHaveBeenCalledWith(
       expect.objectContaining({
         empresa_id: EMPRESA,
         campos_personalizados: {},
-        motivo_entrada: 'Inventário',
+        tipo: 'Inventário',
       })
     );
-    expect(lotes.createLote.mock.calls[0][0]).not.toHaveProperty('numero_lote');
+    expect(lotes.createLote.mock.calls[0][0]).not.toHaveProperty('numero_entrada');
     expect(lotes.createLote.mock.calls[0][0]).not.toHaveProperty('status');
   });
 
-  it('L4b — motivo_entrada maiúsculo vira enum do backend', async () => {
+  it('L4b — tipo maiúsculo vira enum do backend', async () => {
     lotes.createLote.mockResolvedValue({ id: 'novo' });
-    await loteCadastro.criarLote({ nome: 'L', motivo_entrada: 'COMPRA' }, { empresaId: EMPRESA });
+    await loteCadastro.criarLote({ nome: 'L', tipo: 'COMPRA' }, { empresaId: EMPRESA });
     expect(lotes.createLote).toHaveBeenCalledWith(
-      expect.objectContaining({ motivo_entrada: 'Compra' })
+      expect.objectContaining({ tipo: 'Compra' })
     );
   });
 

@@ -7,6 +7,7 @@
 
 import { runProviderCall, assertArgument } from '../_core/normalizeApiError.js';
 import { lotePort, operacoesDeExclusao, operacoesDeCorrecaoEntrada } from './loteNativePort.js';
+import { comNomesNovosDaEntrada } from '@/domain/rebanho/nomesDaEntrada';
 import {
   listMovimentacoesMapaNativas,
   filterMovimentacoesMapaNativas,
@@ -53,13 +54,15 @@ const ctx = (operation) => ({ operation, resource: RESOURCE });
 const coincideComCriterio = (registro, criterio) =>
   Object.entries(criterio).every(([campo, valor]) => registro[campo] === valor);
 
+// Etapa 3D (D-PROD-415): a cópia do aparelho guardada antes desta versão (e o item ainda na fila) só tem os nomes
+// antigos da entrada; a lista sai com os nomes novos.
 export const listLotes = async () =>
-  comoLista(await runProviderCall(() => lotePort.list(), ctx('listLotes')));
+  comoLista(await runProviderCall(() => lotePort.list(), ctx('listLotes'))).map(comNomesNovosDaEntrada);
 
 export const filterLotes = async (criterio) => {
   const contexto = ctx('filterLotes');
   assertArgument(isObjeto(criterio), 'criterio', contexto);
-  const todos = comoLista(await runProviderCall(() => lotePort.list(), contexto));
+  const todos = comoLista(await runProviderCall(() => lotePort.list(), contexto)).map(comNomesNovosDaEntrada);
   return todos.filter((item) => coincideComCriterio(item, criterio));
 };
 

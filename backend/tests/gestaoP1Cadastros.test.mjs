@@ -175,7 +175,7 @@ describe('T2 — retrocompatibilidade do Fornecedor e do Cadastro de Lotes', () 
     const p = prisma();
     const legado = await p.fornecedor.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_cadastro: 'L1', tipo_pessoa: 'Física', nome: 'LEGADO', cpf: '529.982.247-25', tipos: [] } });
     const comAlias = await p.fornecedor.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_cadastro: 'L2', tipo_pessoa: 'Jurídica', nome: 'ALIAS', tipos: ['Fornecedor', 'Transportadora', 'PARCEIRO_ESPECIAL'] } });
-    const lote = await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_lote: '1', motivo_entrada: 'Compra', fornecedor_id: legado.id, fornecedor_nome: 'LEGADO' } });
+    const lote = await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_entrada: '1', tipo: 'Compra', fornecedor_id: legado.id, fornecedor_nome: 'LEGADO' } });
     const proibidasAntes = await fotografiaProibidas(c.cliente.id);
 
     const lido = await ok(req('GET', `/parceiros/${comAlias.id}?empresa_id=${c.e1.id}`, c.par));
@@ -237,7 +237,7 @@ describe('T2 — retrocompatibilidade do Fornecedor e do Cadastro de Lotes', () 
     assert.ok(outro.id);
 
     // fornecedor referenciado por Lote não é apagado (409); sem histórico pode ser apagado
-    await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_lote: '1', motivo_entrada: 'Compra', fornecedor_id: a.id, fornecedor_nome: 'X' } });
+    await p.entradaAnimais.create({ data: { cliente_id: c.cliente.id, empresa_id: c.e1.id, numero_entrada: '1', tipo: 'Compra', fornecedor_id: a.id, fornecedor_nome: 'X' } });
     r = await req('DELETE', `/fornecedores/${a.id}`, c.adm);
     assert.equal(r.statusCode, 409, r.body);
     assert.ok(await p.fornecedor.findUnique({ where: { id: a.id } }), 'fornecedor com histórico continua');

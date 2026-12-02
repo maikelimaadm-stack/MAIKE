@@ -56,8 +56,8 @@ const base = async () => {
 };
 const entrada = async (c, { nome, qtd, area = c.A, categoria = BOI, sexo = 'Macho', peso = 400, data = '2026-10-01' }) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -100,7 +100,7 @@ const excluir = (c, id) => req('POST', `/movimentacoes-mapa/${id}/exclusao`, c.t
 // ── fotografias e invariantes ───────────────────────────────────────────────
 const projecao = async (c) => (await prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } }))
   .map((x) => [x.id, x.area_id, x.categoria, x.quantidade_cabecas, x.peso_medio_kg === null ? null : Number(x.peso_medio_kg), JSON.stringify(x.linhagem)]);
-const lotes = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, NOT: { motivo_entrada: 'NASCIMENTO' } }, orderBy: { id: 'asc' } }))
+const lotes = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, NOT: { tipo: 'NASCIMENTO' } }, orderBy: { id: 'asc' } }))
   .map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.peso_medio_kg === null ? null : Number(l.peso_medio_kg)]);
 const foto = async (c) => {
   const w = { cliente_id: c.cliente.id };
@@ -140,7 +140,7 @@ const conservacao = async (c) => {
     assert.equal(e.partidas.filter((x) => x.ativa).reduce((t, x) => t + x.delta, 0), 0, `${e.tipo} ${e.id} não cria nem destrói cabeças`);
   }
   // A origem NASCIMENTO (D-PROD-400) não é entrada: as cabeças dela são do evento NASCIMENTO.
-  const entradas = (await p.entradaAnimais.findMany({ where: { ...w, empresa_id: c.empresa.id, excluido_em: null, NOT: { motivo_entrada: 'NASCIMENTO' } }, include: { linhas: true } })).reduce((t, l) => t + l.linhas.reduce((u, x) => u + x.cabecas, 0), 0);
+  const entradas = (await p.entradaAnimais.findMany({ where: { ...w, empresa_id: c.empresa.id, excluido_em: null, NOT: { tipo: 'NASCIMENTO' } }, include: { linhas: true } })).reduce((t, l) => t + l.linhas.reduce((u, x) => u + x.cabecas, 0), 0);
   const atuais = (await p.posicaoRebanho.findMany({ where: { ...w, empresa_id: c.empresa.id } })).reduce((t, x) => t + x.quantidade_cabecas, 0);
   assert.equal(soma('ENTRADA'), entradas, 'ENTRADA do ledger = cadastro');
   assert.equal(atuais, entradas + soma('NASCIMENTO') + soma('MORTE') + soma('ABATE'), 'conservação de cabeças');

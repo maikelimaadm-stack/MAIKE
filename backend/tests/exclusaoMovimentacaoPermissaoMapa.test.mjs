@@ -53,7 +53,7 @@ const cenario = async () => {
   const c = { adm, cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
   c.lote = await ok(req('POST', '/lotes', tok, {
     empresa_id: empresa.id, nome: 'LOTE', quantidade_cabecas: 10, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id,
-    area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
+    area_destino_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-01', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400,
   }));
   await ok(ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
   c.posA = await posicaoDaEntrada(c.cliente.id, c.lote.id, c.A.id);

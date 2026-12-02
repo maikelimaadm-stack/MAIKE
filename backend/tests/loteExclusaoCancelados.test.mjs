@@ -51,7 +51,7 @@ const cenario = async () => {
 const criarLote = async (c, { nome = 'NELORE', qtd = 500, area, categoria = 'BOI', extra = {} }) => {
   const r = await req('POST', '/lotes', c.tokAdm, {
     empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo: 'Macho', setor_id: c.setor.id,
-    area_entrada_id: area.id, area_atual_id: area.id, data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', ...extra,
+    area_destino_id: area.id, area_atual_id: area.id, data_entrada: '2026-10-01', tipo: 'Compra', status: 'Ativo', ...extra,
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -81,7 +81,7 @@ const garantirLedger = async (c) => {
 const posicaoDe = async (c, l, area = null) => {
   await garantirLedger(c);
   const itens = (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tokAdm)).json().itens;
-  const p = itens.find((x) => temOrigem(x, l.id) && x.area_atual_id === (area?.id ?? l.area_entrada_id ?? l.area_atual_id));
+  const p = itens.find((x) => temOrigem(x, l.id) && x.area_atual_id === (area?.id ?? l.area_destino_id ?? l.area_atual_id));
   assert.ok(p, `posição do lote ${l.id}`);
   return p;
 };
@@ -148,7 +148,7 @@ describe('LOTES-R1 1 — só histórico cancelado: exclusão LÓGICA', () => {
     assert.ok(t.excluido_em instanceof Date);
     assert.ok(t.excluido_por_usuario_id);
     // Etapa 3C (D-PROD-413): o cabeçalho não guarda saldo nem pasto atual — só o que entrou (linhas) e o pasto de entrada.
-    assert.deepEqual([t.quantidade_entrada, t.area_entrada_id, t.numero_lote], [500, c.A.id, l.numero_lote]);
+    assert.deepEqual([t.quantidade_entrada, t.area_destino_id, t.numero_entrada], [500, c.A.id, l.numero_entrada]);
     assert.ok(!(await listaIds(c)).includes(l.id), 'fora da lista operacional');
     assert.deepEqual((await mov(m.id)).dados, movAntes.dados, 'movimento cancelado intocado');
     assert.equal(await auditDe(c, l.id, 'exclusao_logica'), 1);

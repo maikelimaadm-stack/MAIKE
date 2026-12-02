@@ -73,10 +73,10 @@ const verificarModel = () => {
   }
 
   const uniqueNumero = lote.uniques.some(
-    (colunas) => colunas.length === 2 && colunas[0] === TENANT && colunas[1] === 'numero_lote'
+    (colunas) => colunas.length === 2 && colunas[0] === TENANT && colunas[1] === 'numero_entrada'
   );
   if (!uniqueNumero) {
-    registrar('P51-LOTE-MODEL', `${MODEL} precisa @@unique([cliente_id, numero_lote])`);
+    registrar('P51-LOTE-MODEL', `${MODEL} precisa @@unique([cliente_id, numero_entrada]) (era numero_lote até a etapa 3D, D-PROD-415)`);
   }
 
   const uniqueId = lote.uniques.some(

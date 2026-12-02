@@ -358,7 +358,7 @@ describe('F8 — anexos: com a tela de Lotes, só anexo de Lote existente no ten
   const anexo = (clienteId, entidade, entidade_id, criado_por) =>
     prisma().registroAnexo.create({ data: { cliente_id: clienteId, entidade, entidade_id, nome_original: 'c.pdf', storage_key: `k-${randomUUID()}`, mime_type: 'application/pdf', tamanho_bytes: 10, criado_por } });
   const lote = (clienteId) =>
-    prisma().entradaAnimais.create({ data: { cliente_id: clienteId, empresa_id: 'e1', numero_lote: String(Math.floor(Math.random() * 1e6)), motivo_entrada: 'Compra' } });
+    prisma().entradaAnimais.create({ data: { cliente_id: clienteId, empresa_id: 'e1', numero_entrada: String(Math.floor(Math.random() * 1e6)), tipo: 'Compra' } });
 
   test('A-01 pec-lotes novo+excluir: entidade≠Lote 403, Lote inexistente/alheio 404, Lote do tenant 201; excluir só anexo de Lote', async () => {
     const f = await fazenda();

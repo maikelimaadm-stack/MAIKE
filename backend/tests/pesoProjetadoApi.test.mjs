@@ -83,7 +83,7 @@ describe('D-PROD-198 — peso projetado na lista de posições', () => {
     const cat = (await novaCategoria(c, { peso_objetivo_kg: 420 })).json();
     const r = await req('POST', '/lotes', c.tok, {
       empresa_id: c.empresa.id, nome: 'LOTE 1', quantidade_cabecas: 20, categoria: BOI, sexo: 'Macho', categoria_manejo_id: cat.id,
-      setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2027-06-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
+      setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2027-06-01', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400,
     });
     assert.equal(r.statusCode, 201, r.body);
     const at = await ativacaoJaFeita({ operation_id: `op-${randomUUID()}`, empresa_id: c.empresa.id, modo: 'entradas' });
@@ -116,7 +116,7 @@ describe('D-PROD-198 — peso projetado na lista de posições', () => {
     const cat = (await novaCategoria(c)).json();
     const r = await req('POST', '/lotes', c.tok, {
       empresa_id: c.empresa.id, nome: 'LOTE 2', quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho', categoria_manejo_id: cat.id,
-      setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2027-06-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
+      setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2027-06-01', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400,
     });
     assert.equal(r.statusCode, 201, r.body);
     const at = await ativacaoJaFeita({ operation_id: `op-${randomUUID()}`, empresa_id: c.empresa.id, modo: 'entradas' });

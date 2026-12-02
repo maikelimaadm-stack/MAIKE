@@ -3,7 +3,7 @@ import { entradaHistoricaDoLote } from "@/domain/lotes/saldoLote";
 import { rotuloDaEntrada } from "@/domain/rebanho/compraDaEntrada";
 
 const FIXED_LOTE_FIELDS = {
-  codigo: "numero_lote",
+  codigo: "numero_entrada",
   nome: "nome",
   identificador: "identificador_nome",
   sigla: "identificador_sigla",
@@ -14,9 +14,9 @@ const FIXED_LOTE_FIELDS = {
   sexo: "sexo",
   peso: "peso_entrada_kg",
   setor: "setor_nome",
-  area: "area_entrada_nome",
+  area: "area_destino_nome",
   sistema_produtivo: "sistema_produtivo",
-  motivo: "motivo_entrada",
+  motivo: "tipo",
   data: "data_entrada",
   valor: "valor_total_compra",
   fornecedor: "fornecedor_nome",
@@ -61,7 +61,7 @@ const getRawValue = (registro, campo) => {
   if (campo.id === "peso") return registro.peso_entrada_kg ?? registro.peso_medio_kg ?? "";
   // Etapa 3C (D-PROD-413): o sexo da entrada é o da primeira linha (o cabeçalho não guarda mais sexo).
   if (campo.id === "sexo") return (Array.isArray(registro.linhas) && registro.linhas[0]?.sexo) || registro.sexo || "";
-  if (campo.id === "motivo") return registro.motivo_entrada || registro.origem || "";
+  if (campo.id === "motivo") return registro.tipo || registro.origem || "";
   return registro[fieldName] ?? "";
 };
 

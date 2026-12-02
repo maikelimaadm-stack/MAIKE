@@ -74,8 +74,8 @@ describe('V1 — ledger do rebanho: o rateio cancelado deixa de bloquear o cance
     const A = await area(1, 'PASTO A');
     const B = await area(2, 'PASTO B');
     ok(await req('POST', '/lotes', tok, {
-      empresa_id: empresa.id, nome: 'LOTE', quantidade_cabecas: 500, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_entrada_id: A.id, area_atual_id: A.id,
-      data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
+      empresa_id: empresa.id, nome: 'LOTE', quantidade_cabecas: 500, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_destino_id: A.id, area_atual_id: A.id,
+      data_entrada: '2026-10-01', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400,
     }), 201);
     ok(await ativacaoJaFeita({ operation_id: op(), empresa_id: empresa.id, modo: 'entradas' }), 201);
     const posA = await p.posicaoRebanho.findFirst({ where: { cliente_id: c, area_id: A.id } });

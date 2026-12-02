@@ -202,7 +202,7 @@ export const planejarEntrada = (entrada) => {
 
 /**
  * @typedef {{
- *   origem?: unknown, quantidade_entrada?: unknown, area_entrada_id?: unknown,
+ *   origem?: unknown, quantidade_entrada?: unknown, area_destino_id?: unknown,
  *   categoria_manejo_entrada_id?: unknown, categoria_entrada?: unknown,
  *   categoria_manejo_id?: unknown, categoria?: unknown,
  * }} SnapshotLote
@@ -229,7 +229,7 @@ export const categoriaHistoricaDaEntrada = (lote) => {
 /**
  * A entrada do ledger precisa BATER com o snapshot histórico do cadastro:
  * quantidade = `quantidade_entrada` (não a atual `quantidade_cabecas`), área =
- * `area_entrada_id`, categoria = categoria histórica. Divergência é recusada —
+ * `area_destino_id` (era `area_entrada_id`), categoria = categoria histórica. Divergência é recusada —
  * nunca "ajustada" em silêncio. Origem derivada/nascimento: fora do L1.
  * @param {EventoPlanejado} plano
  * @param {SnapshotLote} lote
@@ -249,7 +249,7 @@ export const validarEntradaContraLote = (plano, lote) => {
   if (!(typeof lote.quantidade_entrada === 'number' && Number.isInteger(lote.quantidade_entrada) && lote.quantidade_entrada === plano.quantidade)) {
     divergente('quantidade', 'diferente_de_quantidade_entrada');
   }
-  if (lote.area_entrada_id !== plano.area_destino_id) divergente('area_id', 'diferente_de_area_entrada_id');
+  if (lote.area_destino_id !== plano.area_destino_id) divergente('area_id', 'diferente_de_area_entrada_id');
   const cat = categoriaHistoricaDaEntrada(lote);
   if (!cat.confiavel) divergente('categoria_manejo_id', cat.motivo || 'categoria_historica_nao_comprovavel');
   if (cat.chave !== plano.categoria_chave) divergente('categoria_manejo_id', 'diferente_da_categoria_de_entrada');

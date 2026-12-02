@@ -126,17 +126,17 @@ const origensDasPartidas = (partidas) => {
  */
 const publicasDosGrupos = async (tx, clienteId, posicoes, areaNome) => {
   const ids = posicoes.map((p) => p.id);
-  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_lote: string|null, motivo_entrada: string|null, data_entrada: Date|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
-    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_lote, l.motivo_entrada, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
+  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_entrada: string|null, tipo: string|null, data_entrada: Date|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
+    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_entrada, l.tipo, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
       FROM "PartidaRebanho" x
       LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
      WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa AND x.origem_id IS NOT NULL
-     GROUP BY x.posicao_id, x.origem_id, l.numero_lote, l.motivo_entrada, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
+     GROUP BY x.posicao_id, x.origem_id, l.numero_entrada, l.tipo, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
     HAVING SUM(x.delta) > 0`);
   const chave = (o) => ({ origem_id: o.origem_id, saldo: o.cabecas, data_entrada: o.data_entrada, numero_entrada: o.numero_entrada });
   return posicoes.map((p) => {
     const os = linhas.filter((l) => l.posicao_id === p.id).map((l) => ({
-      origem_id: l.origem_id, cabecas: l.cabecas, numero_entrada: l.numero_lote ?? null, tipo: l.motivo_entrada ?? null,
+      origem_id: l.origem_id, cabecas: l.cabecas, numero_entrada: l.numero_entrada ?? null, tipo: l.tipo ?? null,
       data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null, rotulo: rotuloDaOrigem({ ...l, data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null }), sistema_produtivo: l.sistema_produtivo ?? null,
     })).sort((a, b) => compararOrigens(chave(a), chave(b)));
     const maior = os.reduce((m, o) => (!m || o.cabecas > m.cabecas ? o : m), /** @type {(typeof os)[number]|null} */ (null));

@@ -43,18 +43,18 @@ export const origensDasPosicoesNaData = async (tx, clienteId, posicaoIds, data) 
   const porPosicao = new Map(ids.map((id) => [id, []]));
   if (!ids.length) return /** @type {any} */ (porPosicao);
   const dia = typeof data === 'string' && DIA.test(data) ? data : null;
-  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, saldo: number, data_entrada: Date|null, numero_lote: string|null}>} */ (
+  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, saldo: number, data_entrada: Date|null, numero_entrada: string|null}>} */ (
     await tx.$queryRaw`
-      SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS saldo, l.data_entrada, l.numero_lote
+      SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS saldo, l.data_entrada, l.numero_entrada
         FROM "PartidaRebanho" x
         LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
        WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa
          ${dia ? Prisma.sql`AND x.data_operacional <= ${dia}::date` : Prisma.empty}
-       GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_lote
+       GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_entrada
       HAVING SUM(x.delta) > 0`
   );
   for (const l of linhas) {
-    porPosicao.get(l.posicao_id)?.push({ origem_id: l.origem_id, cabecas: l.saldo, data_entrada: l.data_entrada, numero_entrada: l.numero_lote });
+    porPosicao.get(l.posicao_id)?.push({ origem_id: l.origem_id, cabecas: l.saldo, data_entrada: l.data_entrada, numero_entrada: l.numero_entrada });
   }
   /** @type {Map<string, RetratoDaOrigem[]>} */
   const saida = new Map();

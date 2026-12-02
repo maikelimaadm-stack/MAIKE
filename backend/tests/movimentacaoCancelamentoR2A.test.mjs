@@ -66,10 +66,10 @@ const criarLote = async (c, { nome = 'NELORE', qtd = 500, area, extra = {} }) =>
     categoria: 'BOI',
     sexo: 'Macho',
     setor_id: c.setor.id,
-    area_entrada_id: area.id,
+    area_destino_id: area.id,
     area_atual_id: area.id,
     data_entrada: '2026-10-01',
-    motivo_entrada: 'Compra',
+    tipo: 'Compra',
     status: 'Ativo',
     ...extra,
   });
@@ -225,7 +225,7 @@ describe('R2A-R1 — saldo do lote (etapa 3C: só por evento do ledger)', () => 
       assert.equal(r.json().code, 'REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO', JSON.stringify(corpo));
     }
     const d = await lote(l.id);
-    assert.equal(d.area_entrada_id, c.A.id);
+    assert.equal(d.area_destino_id, c.A.id);
     assert.equal((await prisma().entradaAnimaisLinha.findFirst({ where: { entrada_id: l.id } })).cabecas, 500);
   });
 });

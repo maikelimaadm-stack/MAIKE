@@ -52,8 +52,8 @@ const cenario = async ({ nome = 'NELORE' } = {}) => {
   const area = (n, nomeArea) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome: nomeArea, tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tok, tokComum, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
   const r = await req('POST', '/lotes', tok, {
-    empresa_id: empresa.id, nome, quantidade_cabecas: 500, categoria: BOI, sexo: 'Macho', setor_id: setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-    data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
+    empresa_id: empresa.id, nome, quantidade_cabecas: 500, categoria: BOI, sexo: 'Macho', setor_id: setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id,
+    data_entrada: '2026-10-01', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400,
   });
   assert.equal(r.statusCode, 201, r.body);
   c.lote = r.json();
@@ -78,7 +78,7 @@ const mov = (id) => prisma().movimentacaoMapa.findUnique({ where: { id } });
 const loteFixo = async (c) => {
   // Etapa 3C (D-PROD-413): o cadastro guarda só o que entrou (linhas) e o pasto de entrada — sem saldo nem situação.
   const l = await prisma().entradaAnimais.findUnique({ where: { id: c.lote.id }, include: { linhas: true } });
-  return [l.linhas.reduce((t, x) => t + x.cabecas, 0), l.excluido_em, l.area_entrada_id];
+  return [l.linhas.reduce((t, x) => t + x.cabecas, 0), l.excluido_em, l.area_destino_id];
 };
 const foto = async (c) => {
   const w = { cliente_id: c.cliente.id };

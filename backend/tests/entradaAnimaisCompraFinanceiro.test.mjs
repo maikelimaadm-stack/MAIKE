@@ -57,8 +57,8 @@ const cenario = async ({ financeiro = true } = {}) => {
 
 /** Compra de 40 cabeças a R$ 3.000 por cabeça + R$ 2.000 de frete = custo R$ 122.000. */
 const compra = (x, extra = {}) => ({
-  empresa_id: x.empresa.id, setor_id: x.setor.id, area_entrada_id: x.A.id, area_atual_id: x.A.id,
-  data_entrada: '2027-06-10', motivo_entrada: 'Compra', status: 'Ativo',
+  empresa_id: x.empresa.id, setor_id: x.setor.id, area_destino_id: x.A.id, area_atual_id: x.A.id,
+  data_entrada: '2027-06-10', tipo: 'Compra', status: 'Ativo',
   fornecedor_id: x.forn.id, fornecedor_nome: 'Faz. Boa Vista',
   linhas: [{ categoria: 'Garrote', sexo: 'Macho', cabecas: 40, peso_medio_kg: 300 }],
   preco_forma: 'por_cabeca', preco_valor: 3000, valor_frete: 2000,
@@ -161,7 +161,7 @@ describe('CF-3 — recusas', () => {
     const semPreco = await req('POST', '/lotes', x.tok, compra(x, { preco_forma: null, preco_valor: null, valor_frete: null, pagamento: { forma: 'a_vista', natureza_id: x.nat.id } }));
     assert.equal(semPreco.statusCode, 422, semPreco.body);
     assert.equal(semPreco.json().reason, 'sem_custo');
-    const ajuste = await req('POST', '/lotes', x.tok, compra(x, { motivo_entrada: 'Ajuste', pagamento: { forma: 'a_vista', natureza_id: x.nat.id } }));
+    const ajuste = await req('POST', '/lotes', x.tok, compra(x, { tipo: 'Ajuste', pagamento: { forma: 'a_vista', natureza_id: x.nat.id } }));
     assert.equal(ajuste.statusCode, 422, ajuste.body);
     assert.equal(ajuste.json().reason, 'so_compra');
     assert.equal((await lotes(x.c)).length, 0);

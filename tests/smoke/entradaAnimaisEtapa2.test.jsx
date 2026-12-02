@@ -115,7 +115,7 @@ describe("Entrada de animais — cabeçalho + linhas (uma por categoria)", () =>
     // nova, sem tipo ainda: "Entrada · {data de hoje}"
     expect(rotulo.value).toMatch(/^Entrada · \d{2}\/\d{2}\/\d{4}$/);
     cleanup();
-    await renderForm({ initialData: { id: "e1", numero_lote: "17", motivo_entrada: "Compra", fornecedor_nome: "FAZ. BOA VISTA", data_entrada: "2026-08-10", rotulo: "Compra · FAZ. BOA VISTA · 10/08/2026", quantidade_entrada: 10, quantidade_cabecas: 10 }, isEditing: true, readOnly: true });
+    await renderForm({ initialData: { id: "e1", numero_entrada: "17", tipo: "Compra", fornecedor_nome: "FAZ. BOA VISTA", data_entrada: "2026-08-10", rotulo: "Compra · FAZ. BOA VISTA · 10/08/2026", quantidade_entrada: 10, quantidade_cabecas: 10 }, isEditing: true, readOnly: true });
     expect(screen.getByTestId("rotulo-da-entrada").value).toBe("Compra · FAZ. BOA VISTA · 10/08/2026");
     expect(screen.getByText("Nº da entrada")).toBeTruthy();
   });
@@ -127,8 +127,8 @@ describe("Entrada de animais — cabeçalho + linhas (uma por categoria)", () =>
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     const payload = onSubmit.mock.calls[0][0];
     expect(payload).not.toHaveProperty("nome");
-    expect(payload.area_entrada_id).toBe("a1");
-    expect(payload.motivo_entrada).toBe("Inventário");
+    expect(payload.area_destino_id).toBe("a1");
+    expect(payload.tipo).toBe("Inventário");
     expect(payload.quantidade_cabecas).toBe(42);
     expect(payload.linhas).toEqual([
       expect.objectContaining({ categoria_manejo_id: "cm-garrote", categoria_manejo_nome: "GARROTE", sexo: "Macho", cabecas: 30, peso_medio_kg: 280.5, peso_origem_medio_kg: null }),
@@ -161,8 +161,8 @@ describe("Entrada de animais — cabeçalho + linhas (uma por categoria)", () =>
 
   it("entrada gravada: as linhas aparecem só para leitura (o servidor não edita linhas)", async () => {
     const gravada = {
-      id: "e9", numero_lote: "9", motivo_entrada: "Compra", data_entrada: "2026-10-01", quantidade_entrada: 50, quantidade_cabecas: 50,
-      setor_id: "s1", area_entrada_id: "a1", area_atual_id: "a1",
+      id: "e9", numero_entrada: "9", tipo: "Compra", data_entrada: "2026-10-01", quantidade_entrada: 50, quantidade_cabecas: 50,
+      setor_id: "s1", area_destino_id: "a1", area_atual_id: "a1",
       linhas: [
         { ordem: 0, categoria: "GARROTE", sexo: "Macho", categoria_manejo_id: "cm-garrote", categoria_manejo_nome: "GARROTE", cabecas: 40, peso_medio_kg: 290, peso_origem_medio_kg: 300, raca: "NELORE", idade_media_meses: 18 },
         { ordem: 1, categoria: "NOVILHA", sexo: "Fêmea", categoria_manejo_id: "cm-novilha", categoria_manejo_nome: "NOVILHA", cabecas: 10, peso_medio_kg: 245, peso_origem_medio_kg: 250, raca: null, idade_media_meses: null },
@@ -213,7 +213,7 @@ describe("Entrada de animais — compra", () => {
     salvar();
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     const payload = onSubmit.mock.calls[0][0];
-    expect(payload).toMatchObject({ motivo_entrada: "Compra", preco_forma: "por_arroba", preco_valor: 310, valor_frete: 1000, divisor_arroba: 15 });
+    expect(payload).toMatchObject({ tipo: "Compra", preco_forma: "por_arroba", preco_valor: 310, valor_frete: 1000, divisor_arroba: 15 });
     expect(payload.linhas.map((l) => l.peso_origem_medio_kg)).toEqual([300, 250]);
     expect(payload).not.toHaveProperty("nome");
   });
@@ -239,8 +239,8 @@ describe("Entrada de animais — lista e menu", () => {
     expect(COLUNAS_DISPONIVEIS.find((c) => c.id === "codigo").label).toBe("Nº da entrada");
     const coluna = COLUNAS_DISPONIVEIS.find((c) => c.id === "nome");
     expect(campoEngine.getValorCampo({ nome: "LOTE VELHO", rotulo: "Compra · FAZ. BOA VISTA · 10/08/2026" }, coluna, {})).toBe("Compra · FAZ. BOA VISTA · 10/08/2026");
-    expect(campoEngine.getValorCampo({ nome: "LOTE VELHO", motivo_entrada: "Ajuste", numero_lote: "3", data_entrada: "2026-08-10" }, coluna, {})).toBe("Ajuste · Nº 3 · 10/08/2026");
-    expect(campoEngine.getValorCampo({ numero_lote: "3" }, COLUNAS_DISPONIVEIS.find((c) => c.id === "codigo"), {})).toBe("3");
+    expect(campoEngine.getValorCampo({ nome: "LOTE VELHO", tipo: "Ajuste", numero_entrada: "3", data_entrada: "2026-08-10" }, coluna, {})).toBe("Ajuste · Nº 3 · 10/08/2026");
+    expect(campoEngine.getValorCampo({ numero_entrada: "3" }, COLUNAS_DISPONIVEIS.find((c) => c.id === "codigo"), {})).toBe("3");
   });
 
   it("a tela e o menu chamam 'Entrada de animais'; a rota continua CadastroLotes", async () => {

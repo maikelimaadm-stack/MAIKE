@@ -80,8 +80,8 @@ const cenario = async () => {
 };
 const entrada = async (c, { nome, qtd, area = c.A, categoria = BOI, sexo = 'Macho', peso = 400, extra = {} }) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}), ...extra,
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}), ...extra,
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
@@ -256,8 +256,8 @@ describe('R5 conv. — baixa: alocação determinística, filtro e metadados', (
     assert.deepEqual([(await pos(c, c.bois1)).quantidade_cabecas, (await pos(c, c.bois2)).quantidade_cabecas], [b1.quantidade_cabecas, 25]);
     // Fêmea classificada numa categoria oficial masculina: a baixa por categoria recusa às cegas.
     const r = await req('POST', '/lotes', c.tok, {
-      empresa_id: c.empresa.id, nome: 'ERRADO', quantidade_cabecas: 5, categoria: BOI, sexo: 'Fêmea', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-      data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo',
+      empresa_id: c.empresa.id, nome: 'ERRADO', quantidade_cabecas: 5, categoria: BOI, sexo: 'Fêmea', setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id,
+      data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo',
     });
     assert.equal(r.statusCode, 201, r.body);
     await exigirNadaGravado(c, () => baixa(c, 'Morte', morteBoi(1)), 409, 'BAIXA_CLASSIFICACAO_DIVERGENTE');

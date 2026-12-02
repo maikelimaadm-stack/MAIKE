@@ -85,11 +85,11 @@ const cenarioModeloNovo = async () => {
     data: { cliente_id: cid, empresa_id: eid, data_corte: dia('2026-09-01'), modo: 'entradas', modelo: 'pasto_categoria', modelo_ativado_em: new Date() },
   });
   const origem = (numero, campos) => p.entradaAnimais.create({
-    data: { cliente_id: cid, empresa_id: eid, numero_lote: numero, ...campos },
+    data: { cliente_id: cid, empresa_id: eid, numero_entrada: numero, ...campos },
   });
-  const L1 = await origem('7', { motivo_entrada: 'Compra', fornecedor_nome: 'Fazenda Boa Vista', data_entrada: dia('2026-10-05'), sistema_produtivo: 'Pasto' });
-  const L2 = await origem('3', { motivo_entrada: 'Saldo inicial', cidade_origem: 'Goiânia', estado_origem: 'GO', data_entrada: dia('2026-09-01'), sistema_produtivo: 'Confinamento' });
-  const N = await origem('9', { motivo_entrada: 'NASCIMENTO', origem: 'NASCIMENTO', data_entrada: dia('2026-11-10') });
+  const L1 = await origem('7', { tipo: 'Compra', fornecedor_nome: 'Fazenda Boa Vista', data_entrada: dia('2026-10-05'), sistema_produtivo: 'Pasto' });
+  const L2 = await origem('3', { tipo: 'Saldo inicial', cidade_origem: 'Goiânia', estado_origem: 'GO', data_entrada: dia('2026-09-01'), sistema_produtivo: 'Confinamento' });
+  const N = await origem('9', { tipo: 'NASCIMENTO', origem: 'NASCIMENTO', data_entrada: dia('2026-11-10') });
 
   const grupo = (area, molde, { qtd, peso = null, nome = 'nome gravado antigo' }) => p.posicaoRebanho.create({
     data: {
@@ -256,8 +256,8 @@ describe('etapa 3B-1 — a leitura só segue o modelo pasto × categoria', () =>
     const ativ = await prisma().rebanhoLedgerAtivacao.findFirst({ where: { cliente_id: c.cliente.id, empresa_id: c.empresa.id } });
     assert.equal(ativ.modelo, 'pasto_categoria');
     const x = await req('POST', '/lotes', c.tok, {
-      empresa_id: c.empresa.id, nome: 'LOTE 001', quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-      data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400, sistema_produtivo: 'Pasto',
+      empresa_id: c.empresa.id, nome: 'LOTE 001', quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id,
+      data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400, sistema_produtivo: 'Pasto',
     });
     assert.equal(x.statusCode, 201, x.body);
     const lista = await listar(c);

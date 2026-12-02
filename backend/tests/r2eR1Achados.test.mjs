@@ -45,8 +45,8 @@ const cenario = async () => {
 };
 const entrada = async (c, { nome = 'LOTE 001', qtd = 500, area = c.A, data = '2026-10-25' } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400,
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();

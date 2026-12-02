@@ -44,8 +44,8 @@ export const DEMO = Object.freeze({
   // Etapa 3C (D-PROD-413): a entrada de demonstração não tem nome nem saldo no cabeçalho (o rótulo é calculado; as
   // cabeças entram pelo cadastro da entrada, com o fato no ledger). Aqui ela fica sem cabeças: só o vínculo da tarefa.
   lote: {
-    numero_lote: 'SEED-L01',
-    motivo_entrada: 'Compra',
+    numero_entrada: 'SEED-L01',
+    tipo: 'Compra',
   },
   grupoAtividade: {
     nome_grupo: 'SEED Grupo Demo',
@@ -170,22 +170,22 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
   }
 
   const loteExistente = await prisma.entradaAnimais.findUnique({
-    where: { cliente_id_numero_lote: { cliente_id: clienteId, numero_lote: DEMO.lote.numero_lote } },
+    where: { cliente_id_numero_entrada: { cliente_id: clienteId, numero_entrada: DEMO.lote.numero_entrada } },
   });
   if (loteExistente) {
-    ignorados.push(`Lote ${DEMO.lote.numero_lote}`);
+    ignorados.push(`Lote ${DEMO.lote.numero_entrada}`);
   } else {
     await prisma.entradaAnimais.create({
       data: {
         cliente_id: clienteId,
         empresa_id: empresaId,
-        numero_lote: DEMO.lote.numero_lote,
-        motivo_entrada: DEMO.lote.motivo_entrada,
+        numero_entrada: DEMO.lote.numero_entrada,
+        tipo: DEMO.lote.tipo,
         setor_id: setor?.id ?? null,
         setor_nome: setor?.nome ?? null,
       },
     });
-    criados.push(`Lote ${DEMO.lote.numero_lote}`);
+    criados.push(`Lote ${DEMO.lote.numero_entrada}`);
   }
 
   let grupo = await prisma.grupoAtividade.findUnique({

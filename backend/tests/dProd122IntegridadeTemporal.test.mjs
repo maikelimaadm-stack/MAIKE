@@ -93,8 +93,8 @@ const cenario = async ({ fuso = SP, papelTenant = 'administrador' } = {}) => {
 };
 const entrada = async (c, { nome = 'LOTE', qtd = 40, area = c.A, data = '2026-10-25', categoria = BOI, sexo = 'Macho', peso = 400 } = {}) =>
   ok(req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
   }));
 const ativar = (c, corpo = { modo: 'entradas' }) => ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, ...corpo });
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
@@ -150,8 +150,8 @@ const CAMINHOS = {
   pesagem: (c, data) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Pesagem', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: data, linhas: [{ lote_id: c.p1.id, peso_medio_kg: 420 }] }),
   'mudança de categoria': (c, data) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo: 'Mudança de Categoria', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: data, linhas: [{ categoria_atual: BOI, categoria_nova: TOURO, quantidade: 2 }] }),
   'entrada (cadastro de Lote em empresa ativada)': (c, data) => req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome: `NOVO-${randomUUID().slice(0, 6)}`, quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 380,
+    empresa_id: c.empresa.id, nome: `NOVO-${randomUUID().slice(0, 6)}`, quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', peso_medio_kg: 380,
   }),
 };
 
@@ -456,7 +456,7 @@ describe('D-PROD-122 — configuração do fuso da Empresa (admin, auditada)', (
     const p = prisma();
     const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: sem.id, numero_setor: '1', nome: 'S' } });
     const area = await p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: sem.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: '1', nome: 'A', tamanho_hectares: 10 } });
-    const corpoLote = { empresa_id: sem.id, nome: 'L', quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho', setor_id: setor.id, area_entrada_id: area.id, area_atual_id: area.id, data_entrada: HOJE, motivo_entrada: 'Compra', status: 'Ativo' };
+    const corpoLote = { empresa_id: sem.id, nome: 'L', quantidade_cabecas: 5, categoria: BOI, sexo: 'Macho', setor_id: setor.id, area_destino_id: area.id, area_atual_id: area.id, data_entrada: HOJE, tipo: 'Compra', status: 'Ativo' };
     const c = { cliente: adm.cliente };
     await exigirNadaGravado(c, () => req('POST', '/lotes', tok, corpoLote), 409, 'EMPRESA_FUSO_NAO_CONFIGURADO');
     await ok(req('PUT', `/empresas/${sem.id}/fuso-horario`, tok, { fuso_horario: SP }), 200);

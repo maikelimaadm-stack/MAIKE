@@ -61,8 +61,8 @@ const cenario = async () => {
   await ativarEmpresaDeTeste(adm.cliente.id, empresa.id);
   const c = { cliente: adm.cliente, tok, empresa, setor, A };
   const entrada = (qtd, data, peso) => ok(req('POST', '/lotes', tok, {
-    empresa_id: empresa.id, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: setor.id, area_entrada_id: A.id, area_atual_id: A.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: peso,
+    empresa_id: empresa.id, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: setor.id, area_destino_id: A.id, area_atual_id: A.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', peso_medio_kg: peso,
   }));
   const L1 = await entrada(6, '2026-10-01', 300);
   const L2 = await entrada(4, '2026-10-02', 360);

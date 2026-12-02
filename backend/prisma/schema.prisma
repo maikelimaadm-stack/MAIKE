@@ -876,7 +876,7 @@ model AreaPastagem {
   cliente       Cliente @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   setor         Setor   @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
   cultura       Cultura? @relation(fields: [cliente_id, empresa_id, cultura_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
-  lotesEntrada  EntradaAnimais[]   @relation("LoteAreaEntrada")
+  entradasDestino EntradaAnimais[] @relation("EntradaAreaDestino")
   lancamentos   LancamentoTarefa[]
 
   posicoesRebanho PosicaoRebanho[]
@@ -1004,7 +1004,9 @@ model EntradaAnimais {
   id                            String    @id @default(cuid())
   cliente_id                    String    @db.VarChar(64)
   empresa_id                    String    @db.VarChar(64)
-  numero_lote                   String    @db.VarChar(32)
+  // Etapa 3D: `numero_entrada`, `tipo` e `area_destino_*` eram `numero_lote`, `motivo_entrada` e `area_entrada_*`
+  // (só o nome mudou; a API ainda aceita e devolve os nomes antigos na janela de compatibilidade do app).
+  numero_entrada                String    @db.VarChar(32)
   // Etapa 3C: sem `nome` (o rótulo é calculado: tipo · fornecedor ou cidade/UF · data) e sem o saldo do cabeçalho
   // (`quantidade_cabecas`, `categoria`, `categoria_manejo_*`, `sexo`, `peso_medio_kg`, `area_atual_*`, `status`): o
   // que entrou mora nas linhas e o saldo nos grupos (posições e partidas). Toda fazenda está no ledger.
@@ -1013,11 +1015,11 @@ model EntradaAnimais {
   identificador_cor             String?   @db.VarChar(32)
   setor_id                      String?   @db.VarChar(64)
   setor_nome                    String?   @db.VarChar(255)
-  area_entrada_id               String?   @db.VarChar(64)
-  area_entrada_nome             String?   @db.VarChar(255)
+  area_destino_id               String?   @db.VarChar(64)
+  area_destino_nome             String?   @db.VarChar(255)
   sistema_produtivo             String?   @db.VarChar(128)
   data_entrada                  DateTime? @db.Date
-  motivo_entrada                String    @db.VarChar(32)
+  tipo                          String    @db.VarChar(32)
   origem                        String?   @db.VarChar(128)
   fornecedor_id                 String?   @db.VarChar(64)
   fornecedor_nome               String?   @db.VarChar(255)
@@ -1057,12 +1059,12 @@ model EntradaAnimais {
 
   cliente     Cliente       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   setor       Setor?        @relation(fields: [cliente_id, setor_id], references: [cliente_id, id], onDelete: Restrict)
-  areaEntrada AreaPastagem?      @relation("LoteAreaEntrada", fields: [cliente_id, area_entrada_id], references: [cliente_id, id], onDelete: Restrict)
+  areaDestino AreaPastagem?      @relation("EntradaAreaDestino", fields: [cliente_id, area_destino_id], references: [cliente_id, id], onDelete: Restrict)
 
   linhas          EntradaAnimaisLinha[]
   // Etapa 3B-2: as partidas cuja origem é esta entrada (FK composta pelo tenant e pela fazenda).
   partidas        PartidaRebanho[]
-  @@unique([cliente_id, numero_lote])
+  @@unique([cliente_id, numero_entrada])
   @@unique([cliente_id, id])
   /// Etapa 3B-2: alvo da FK composta da origem da partida.
   @@unique([cliente_id, empresa_id, id])

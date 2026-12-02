@@ -170,11 +170,11 @@ export const listarFornecedores = async (empresaId) => {
  */
 export const criarLote = async (dados, { empresaId } = {}) => {
   const motivo =
-    normalizarMotivoEntrada(dados.motivo_entrada) ?? dados.motivo_entrada ?? 'Inventário';
+    normalizarMotivoEntrada(dados.tipo) ?? dados.tipo ?? 'Inventário';
   return createLote({
     ...dados,
     empresa_id: empresaId || dados.empresa_id,
-    motivo_entrada: motivo,
+    tipo: motivo,
     campos_personalizados: dados.campos_personalizados || {},
   });
 };

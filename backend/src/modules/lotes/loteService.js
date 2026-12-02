@@ -1,7 +1,7 @@
 /**
  * Serviço de Lote (P5.1, D-PROD-47).
  *
- * Tenant do `auth_context`; `numero_lote` por sequência na mesma transação;
+ * Tenant do `auth_context`; `numero_entrada` por sequência na mesma transação;
  * caches (`setor_nome`, `area_*_nome`) derivados das FKs nativas na escrita.
  */
 
@@ -19,6 +19,7 @@ import { cancelarEntradaParaExclusao, registrarEntrada, travarAreasDoLoteNoLedge
 import { buscarSetor } from '../setores/setorRepository.js';
 import { contasDaCompra, rotuloDaEntrada, FORMAS_DE_PRECO } from './compraDaEntrada.js';
 import { resumoDasLinhas } from './entradaDasLinhas.js';
+import { comEspelhoDosNomesAntigos, comNomesNovos } from './nomesDaEntrada.js';
 import { buscarArea } from '../areas/areaPastagemRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
 import { pagamentoDoCorpo, gerarContaAPagarDaEntrada, contaAPagarAtiva } from './contaAPagarDaEntrada.js';
@@ -100,15 +101,18 @@ export const linhasDaEntrada = (registro) => {
  * Etapa 3C: sem o saldo do cabeçalho (`quantidade_cabecas`, `categoria`, `categoria_manejo_*`, `sexo`,
  * `peso_medio_kg`, `area_atual_*`, `status`) nem `nome`: o saldo é dos grupos (`GET /rebanho/posicoes`) e o nome da
  * entrada é o `rotulo` calculado.
+ * Etapa 3D (D-PROD-415): `numero_entrada`, `tipo` e `area_destino_*`, com o espelho dos nomes antigos (`numero_lote`,
+ * `motivo_entrada`, `area_entrada_*`, mesmo valor) durante a janela de compatibilidade do app (`nomesDaEntrada.js`).
  * @param {any} registro
  */
-export const comoLotePublico = (registro) => comoLotePublicoDe({ ...registro, ...resumoDasLinhas(linhasDaEntrada(registro)) });
+export const comoLotePublico = (registro) =>
+  comEspelhoDosNomesAntigos(comoLotePublicoDe({ ...registro, ...resumoDasLinhas(linhasDaEntrada(registro)) }));
 
 /** @param {any} registro */
 const comoLotePublicoDe = (registro) => ({
   id: registro.id,
   empresa_id: registro.empresa_id,
-  numero_lote: registro.numero_lote,
+  numero_entrada: registro.numero_entrada,
   identificador_nome: registro.identificador_nome ?? null,
   identificador_sigla: registro.identificador_sigla ?? null,
   identificador_cor: registro.identificador_cor ?? null,
@@ -119,11 +123,11 @@ const comoLotePublicoDe = (registro) => ({
   peso_entrada_kg: comoNumero(registro.peso_entrada_kg),
   setor_id: registro.setor_id ?? null,
   setor_nome: registro.setor_nome ?? null,
-  area_entrada_id: registro.area_entrada_id ?? null,
-  area_entrada_nome: registro.area_entrada_nome ?? null,
+  area_destino_id: registro.area_destino_id ?? null,
+  area_destino_nome: registro.area_destino_nome ?? null,
   sistema_produtivo: registro.sistema_produtivo ?? null,
   data_entrada: comoDataIso(registro.data_entrada),
-  motivo_entrada: registro.motivo_entrada,
+  tipo: registro.tipo,
   origem: registro.origem ?? null,
   fornecedor_id: registro.fornecedor_id ?? null,
   fornecedor_nome: registro.fornecedor_nome ?? null,
@@ -179,7 +183,7 @@ const CAMPOS_EDITAVEIS = Object.freeze({
     const texto = String(v).slice(0, 10);
     return new Date(`${texto}T00:00:00.000Z`);
   },
-  motivo_entrada: (v) => textoOuNulo(v),
+  tipo: (v) => textoOuNulo(v),
   origem: (v) => textoOuNulo(v),
   fornecedor_id: (v) => textoOuNulo(v),
   fornecedor_nome: (v) => textoOuNulo(v),
@@ -202,7 +206,7 @@ const CAMPOS_EDITAVEIS = Object.freeze({
   motivo_outros: (v) => textoOuNulo(v),
   observacoes: (v) => textoOuNulo(v),
   campos_personalizados: (v) => (v === undefined ? undefined : v && typeof v === 'object' ? v : {}),
-  area_entrada_id: (v) => textoOuNulo(v),
+  area_destino_id: (v) => textoOuNulo(v),
 });
 
 /** @param {Record<string, unknown>} entrada */
@@ -250,11 +254,11 @@ const resolverArea = async (tx, clienteId, areaId) => {
 export const CAMPOS_DE_SALDO = Object.freeze([
   'quantidade_cabecas', 'status', 'area_atual_id', 'area_atual_nome', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo', 'peso_medio_kg',
 ]);
-const CAMPOS_DO_EVENTO_DE_ENTRADA = Object.freeze(['data_entrada', 'area_entrada_id']);
+const CAMPOS_DO_EVENTO_DE_ENTRADA = Object.freeze(['data_entrada', 'area_destino_id']);
 
 const CAMPOS_SO_DO_CADASTRO = Object.freeze(new Set([
   'setor_id', 'sistema_produtivo', 'data_entrada',
-  'motivo_entrada', 'motivo_ajuste', 'motivo_outros', 'origem', 'fornecedor_id', 'fornecedor_nome',
+  'tipo', 'motivo_ajuste', 'motivo_outros', 'origem', 'fornecedor_id', 'fornecedor_nome',
   'nota_fiscal', 'chave_nfe', 'numero_gta', 'cidade_origem', 'estado_origem',
   'valor_total_compra', 'valor_por_cabeca', 'valor_frete', 'observacoes', 'campos_personalizados',
 ]));
@@ -300,7 +304,7 @@ export const mudancas = async (contexto, query) => {
     selecao: SELECAO,
     publico: comoLotePublico,
     // Etapa 3A: a origem NASCIMENTO fica por trás (não é entrada digitada): o aparelho a recebe como excluída.
-    excluido: (r) => Boolean(/** @type {any} */ (r).excluido_em) || /** @type {any} */ (r).motivo_entrada === MOTIVO_ORIGEM_NASCIMENTO,
+    excluido: (r) => Boolean(/** @type {any} */ (r).excluido_em) || /** @type {any} */ (r).tipo === MOTIVO_ORIGEM_NASCIMENTO,
   });
 };
 
@@ -456,9 +460,11 @@ const nomeDoFornecedor = async (tx, clienteId, fornecedorId) =>
     ? (await tx.fornecedor.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: String(fornecedorId) } }, select: { nome: true } }))?.nome ?? null
     : null;
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
-export const criar = async (contexto, entrada) => {
+/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} corpo */
+export const criar = async (contexto, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
+  // Etapa 3D: nomes antigos (app antigo, fila do aparelho) viram os novos — também para quem chama o serviço direto.
+  const entrada = comNomesNovos(corpo);
   const prisma = getPrismaClient();
   const doCorpo = linhasDoCorpo(entrada?.linhas);
   /** @type {Record<string, any>} */
@@ -512,7 +518,7 @@ export const criar = async (contexto, entrada) => {
 const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, linhas = [], pagamento = null) => {
   const criado = await prisma.$transaction(async (tx) => {
     const empresaId = String(campos.empresa_id);
-    const motivo = String(campos.motivo_entrada);
+    const motivo = String(campos.tipo);
 
     const setorId =
       campos.setor_id === undefined || campos.setor_id === null
@@ -520,9 +526,9 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
         : String(campos.setor_id);
     // Etapa 3C: o app antigo mandava a área só como `area_atual_id` (que saiu do cabeçalho): vale como área de entrada.
     const areaEntradaId =
-      campos.area_entrada_id === undefined || campos.area_entrada_id === null
+      campos.area_destino_id === undefined || campos.area_destino_id === null
         ? (typeof campos.area_atual_do_corpo === 'string' ? campos.area_atual_do_corpo : null)
-        : String(campos.area_entrada_id);
+        : String(campos.area_destino_id);
 
     const setor = await resolverSetor(tx, auth.clienteId, setorId);
     const areaEntrada = await resolverArea(tx, auth.clienteId, areaEntradaId);
@@ -552,17 +558,17 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       ...(idDoAparelho ? { id: idDoAparelho } : {}),
       cliente_id: auth.clienteId,
       empresa_id: empresaId,
-      numero_lote: String(numero),
+      numero_entrada: String(numero),
       identificador_nome: campos.identificador_nome ?? null,
       identificador_sigla: campos.identificador_sigla ?? null,
       identificador_cor: campos.identificador_cor ?? null,
       setor_id: setor.setor_id,
       setor_nome: setor.setor_nome,
-      area_entrada_id: areaEntrada.id,
-      area_entrada_nome: areaEntrada.nome,
+      area_destino_id: areaEntrada.id,
+      area_destino_nome: areaEntrada.nome,
       sistema_produtivo: campos.sistema_produtivo ?? null,
       data_entrada: campos.data_entrada ?? null,
-      motivo_entrada: motivo,
+      tipo: motivo,
       origem: campos.origem ?? null,
       fornecedor_id: campos.fornecedor_id ?? null,
       fornecedor_nome: campos.fornecedor_nome ?? null,
@@ -613,9 +619,11 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
   return criado;
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} entrada */
-export const atualizar = async (contexto, id, entrada) => {
+/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} corpo */
+export const atualizar = async (contexto, id, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
+  // Etapa 3D: nomes antigos (app antigo, fila do aparelho) viram os novos — também para quem chama o serviço direto.
+  const entrada = comNomesNovos(corpo);
   const prisma = getPrismaClient();
 
   return prisma.$transaction(async (tx) => {

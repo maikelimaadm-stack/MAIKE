@@ -27,7 +27,7 @@ import { ehPosicaoDoGrupo } from './rebanhoLedgerGrupo.js';
 import { compararOrigens, repartirProporcional } from './proporcional.js';
 
 /**
- * @typedef {{ posicao_id: string, origem_id: string|null, saldo: number, data_entrada: string|null, numero_entrada: string|null, motivo_entrada: string|null }} SaldoDaOrigem
+ * @typedef {{ posicao_id: string, origem_id: string|null, saldo: number, data_entrada: string|null, numero_entrada: string|null, tipo: string|null }} SaldoDaOrigem
  */
 
 /**
@@ -54,15 +54,15 @@ export const saldosPorOrigemNaData = async (tx, clienteId, posicaoIds, dia, { se
              OR (x.data_operacional = ${comoData(dia)}::date
                  AND (ev.registrado_em, ev.id) < (SELECT r.registrado_em, r.id FROM "EventoRebanho" r WHERE r.cliente_id = ${clienteId} AND r.id = ${antesDe.id})))`
     : Prisma.sql`AND x.data_operacional <= ${comoData(dia)}::date AND (${semEventoId}::text IS NULL OR x.evento_id <> ${semEventoId})`;
-  const linhas = /** @type {Array<{posicao_id: string, origem_id: string|null, saldo: number, data_entrada: Date|null, numero_entrada: string|null, motivo_entrada: string|null}>} */ (
+  const linhas = /** @type {Array<{posicao_id: string, origem_id: string|null, saldo: number, data_entrada: Date|null, numero_entrada: string|null, tipo: string|null}>} */ (
     await tx.$queryRaw`
-      SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS saldo, l.data_entrada, l.numero_lote AS numero_entrada, l.motivo_entrada
+      SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS saldo, l.data_entrada, l.numero_entrada, l.tipo
         FROM "PartidaRebanho" x
         JOIN "EventoRebanho" ev ON ev.cliente_id = x.cliente_id AND ev.id = x.evento_id
         LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
        WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa
          ${corte}
-       GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_lote, l.motivo_entrada
+       GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_entrada, l.tipo
       HAVING SUM(x.delta) <> 0`
   );
   for (const l of linhas) {
@@ -72,7 +72,7 @@ export const saldosPorOrigemNaData = async (tx, clienteId, posicaoIds, dia, { se
       saldo: l.saldo,
       data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null,
       numero_entrada: l.numero_entrada ?? null,
-      motivo_entrada: l.motivo_entrada ?? null,
+      tipo: l.tipo ?? null,
     });
   }
   for (const lista of porPosicao.values()) lista.sort((a, b) => compararOrigens({ ...a, origem_id: a.origem_id ?? '' }, { ...b, origem_id: b.origem_id ?? '' }));
@@ -174,14 +174,14 @@ export const validarEReprojetarPorOrigem = async (tx, clienteId, posicaoIds, cod
   if (porOrigem.length) {
     const primeiro = [...porOrigem].sort((a, b) => diaDoBanco(a.dia).localeCompare(diaDoBanco(b.dia)) || String(a.posicao_id).localeCompare(String(b.posicao_id)))[0];
     const origem = primeiro.origem_id
-      ? await tx.entradaAnimais.findFirst({ where: { cliente_id: clienteId, id: primeiro.origem_id }, select: { numero_lote: true, motivo_entrada: true, data_entrada: true } })
+      ? await tx.entradaAnimais.findFirst({ where: { cliente_id: clienteId, id: primeiro.origem_id }, select: { numero_entrada: true, tipo: true, data_entrada: true } })
       : null;
     throw recusa('REBANHO_SALDO_ORIGEM_NEGATIVO', 'o fato deixaria o saldo de uma origem negativo numa data; os rateios já feitos não mudam (nada foi gravado)', {
       data: diaDoBanco(primeiro.dia),
       posicao_id: primeiro.posicao_id,
       origem_id: primeiro.origem_id ?? null,
-      numero_entrada: origem?.numero_lote ?? null,
-      tipo: origem?.motivo_entrada ?? null,
+      numero_entrada: origem?.numero_entrada ?? null,
+      tipo: origem?.tipo ?? null,
       data_entrada: origem?.data_entrada ? diaDoBanco(origem.data_entrada) : null,
       saldo_resultante: primeiro.saldo,
     });

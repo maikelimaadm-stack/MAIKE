@@ -64,8 +64,8 @@ const cenario = async () => {
   return c;
 };
 const entrada = (c, { qtd, data, peso = 300 }) => ok(req('POST', '/lotes', c.tok, {
-  empresa_id: c.empresa.id, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-  data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: peso,
+  empresa_id: c.empresa.id, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id,
+  data_entrada: data, tipo: 'Compra', status: 'Ativo', peso_medio_kg: peso,
 }));
 /** 10 cabeças de duas origens no mesmo grupo: L1 = 6 (300 kg, mais antiga), L2 = 4 (360 kg). */
 const duasOrigens = async (c) => {

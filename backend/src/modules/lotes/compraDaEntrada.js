@@ -16,7 +16,7 @@
 export const FORMAS_DE_PRECO = Object.freeze(['por_cabeca', 'por_arroba', 'por_kg', 'total']);
 export const DIVISOR_ARROBA_PADRAO = 30;
 
-/** Tipos da entrada (o `motivo_entrada` que já existe no cadastro). Nascimento continua sendo manejo. */
+/** Tipos da entrada (o `tipo` que já existe no cadastro). Nascimento continua sendo manejo. */
 export const TIPOS_DE_ENTRADA = Object.freeze(['Compra', 'Saldo inicial', 'Transferência', 'Ajuste', 'Inventário', 'Outros']);
 
 const num = (v) => {
@@ -102,12 +102,12 @@ const dataBr = (d) => {
 /**
  * O rótulo automático da entrada (só para consulta e rastreio; ninguém digita nome de lote):
  * "{Tipo} · {Fornecedor ou cidade/UF} · {dd/mm/aaaa}"; sem fornecedor nem cidade, "{Tipo} · Nº {número} · {data}".
- * @param {{ motivo_entrada?: string|null, fornecedor_nome?: string|null, cidade_origem?: string|null,
- *   estado_origem?: string|null, numero_lote?: string|number|null, data_entrada?: any }} e
+ * @param {{ tipo?: string|null, fornecedor_nome?: string|null, cidade_origem?: string|null,
+ *   estado_origem?: string|null, numero_entrada?: string|number|null, data_entrada?: any }} e
  */
 export function rotuloDaEntrada(e) {
-  const tipo = String(e?.motivo_entrada || 'Entrada').trim() || 'Entrada';
+  const tipo = String(e?.tipo || 'Entrada').trim() || 'Entrada';
   const cidade = [e?.cidade_origem, e?.estado_origem].map((x) => String(x || '').trim()).filter(Boolean).join('/');
-  const quem = String(e?.fornecedor_nome || '').trim() || cidade || (e?.numero_lote ? `Nº ${e.numero_lote}` : '');
+  const quem = String(e?.fornecedor_nome || '').trim() || cidade || (e?.numero_entrada ? `Nº ${e.numero_entrada}` : '');
   return [tipo, quem, dataBr(e?.data_entrada)].filter(Boolean).join(' · ').slice(0, 255);
 }
