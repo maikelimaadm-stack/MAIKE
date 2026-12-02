@@ -1,6 +1,6 @@
 # Código morto fora do rebanho — relatório
 
-Decisão: **D-PROD-424**. Base: o "O que ficou" de [`REBANHO-CODIGO-MORTO-REPORT.md`](./REBANHO-CODIGO-MORTO-REPORT.md) (D-PROD-420), que deixou três itens sem chamador anotados para outra missão.
+Decisão: **D-PROD-425**. Base: o "O que ficou" de [`REBANHO-CODIGO-MORTO-REPORT.md`](./REBANHO-CODIGO-MORTO-REPORT.md) (D-PROD-420), que deixou três itens sem chamador anotados para outra missão.
 
 **Sem migration.** O `schema.prisma` não muda. Só sai código sem chamador. A busca foi feita no app, no servidor, nos scripts, nos gates, nos testes, no E2E e no `apps/admin`.
 

@@ -44,7 +44,7 @@ Decisão: **D-PROD-420**. Base: o "O que ficou" de [`REBANHO-SOBRAS-REPORT.md`](
 - **Tarefa** (`lancamentosTarefa`, tela de tarefas): outra missão em paralelo.
 - **Gate do rebanho** (`gate-rebanho-ssot.mjs`): os nomes `ativarLedger`, `rebanhoLedgerModeloNovo`, `cutover`, `/comandos/juncao-lotes` aparecem nele como **proibição** (impedem a volta); não é código morto.
 - **`quantidade_cabecas`/`area_atual_id`/`status` no app:** vivos — são os campos do grupo como o servidor o entrega (`rebanhoLedgerNucleo`), não do cabeçalho da entrada.
-- ~~**Fora do rebanho, sem chamador, não tocados** (candidatos para outra missão): `buscarLotePorId` em `loteCadastroService.js`, `categoriaManejoParaMudanca` em `categoriaOficialDerivada.js`, `nativeApiPathPrefix.js` no servidor.~~ Saíram na D-PROD-424 ([`CODIGO-MORTO-FORA-REBANHO-REPORT.md`](./CODIGO-MORTO-FORA-REBANHO-REPORT.md)).
+- ~~**Fora do rebanho, sem chamador, não tocados** (candidatos para outra missão): `buscarLotePorId` em `loteCadastroService.js`, `categoriaManejoParaMudanca` em `categoriaOficialDerivada.js`, `nativeApiPathPrefix.js` no servidor.~~ Saíram na D-PROD-425 ([`CODIGO-MORTO-FORA-REBANHO-REPORT.md`](./CODIGO-MORTO-FORA-REBANHO-REPORT.md)).
 
 ## Resultado
 
