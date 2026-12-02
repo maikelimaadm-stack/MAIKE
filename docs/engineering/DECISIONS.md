@@ -12032,4 +12032,14 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Transferências antigas** (um produto, sem grupo) continuam como estão e seguem o caminho de antes.
 - **Testes:** `backend/tests/depositoCancelarTransferencia.test.mjs` (grupo, lista por documento, replay, tudo ou nada, produto repetido, exclusão do grupo, reconciliação limpa); `tests/smoke/estoqueNovoMovimento.test.jsx` (várias linhas, produto repetido, comando novo, exclusão do grupo).
 
-<!-- Próxima decisão: D-PROD-422 -->
+## D-PROD-423 — Rebanho: a procedência (`origens[]`) é recalculada ao editar um registro antigo
+
+**Data:** 2026-12-02 · **Origem:** decisão do proprietário, pergunta em aberto de [`REBANHO-MISSAO-FECHAMENTO-REPORT.md`](./REBANHO-MISSAO-FECHAMENTO-REPORT.md) (resposta: "Recalcular") · **Migration:** nenhuma · **Código:** nenhum (confirma o comportamento atual)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-423 (a D-PROD-422 está reservada pela PR #514). O marcador passa a D-PROD-424.
+
+- **Decisão:** quando um registro antigo de sanidade, manejo técnico ou cocho é editado, o servidor refaz o retrato `origens[]` (o saldo por entrada de animais do grupo na data do registro) com o rebanho como está no dia da edição (`backend/src/shared/lotes/loteVivo.js`). Não se congela o retrato da primeira gravação.
+- **Por quê:** se alguém corrigiu o passado do rebanho (transferência com data antiga, entrada corrigida, movimento cancelado), a procedência certa é a corrigida. Sem correção no passado, o resultado é o mesmo da gravação.
+- **O que não muda:** a gravação nova continua fazendo o retrato na data do registro; registros não editados não mudam.
+
+<!-- Próxima decisão: D-PROD-424 -->
