@@ -30,6 +30,8 @@ export const operacoesNativas = Object.freeze({
   lotesDisponiveis: (filtros) => nativeRequest(comQuery('/estoque/lotes-disponiveis', filtros), { autenticado: true }, ctx('listLotesDisponiveis')),
   /** @param {Record<string, unknown>} filtros */
   movimentos: (filtros) => nativeRequest(comQuery('/estoque/movimentos', filtros), { autenticado: true }, ctx('listMovimentosEstoque')),
+  /** D-PROD-418: os movimentos agrupados por documento, com os produtos. @param {Record<string, unknown>} filtros */
+  documentos: (filtros) => nativeRequest(comQuery('/estoque/documentos', filtros), { autenticado: true }, ctx('listDocumentosEstoque')),
   /** @param {string} id @param {string} empresaId */
   movimento: (id, empresaId) =>
     nativeRequest(comQuery(`/estoque/movimentos/${encodeURIComponent(id)}`, { empresa_id: empresaId }), { autenticado: true }, ctx('getMovimentoEstoque', { id })),

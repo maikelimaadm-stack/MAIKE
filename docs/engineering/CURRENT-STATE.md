@@ -41,6 +41,14 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · runbook [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md) |
 | Próximas | renames de coluna da entrada; offline |
 
+## Missão ativa (2026-12-02) — MAIKE-ESTOQUE-MOVIMENTOS: lista por documento com a linha que abre os produtos (D-PROD-418)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-418**: Movimentos mostra uma linha por documento; a seta abre a subtabela dos produtos; "Ver: Por produto" volta à lista linha a linha |
+| Banco | sem migration (consulta nova `GET /estoque/documentos`) |
+| Relatório | [`MAIKE-ESTOQUE-MOVIMENTOS-DOCUMENTO-D418-REPORT.md`](./MAIKE-ESTOQUE-MOVIMENTOS-DOCUMENTO-D418-REPORT.md) |
+
 ## Missão ativa (2026-12-02) — MAIKE-ESTOQUE-MOVIMENTOS: Editar, Duplicar e Excluir na transferência (D-PROD-417)
 
 | Item | Estado |

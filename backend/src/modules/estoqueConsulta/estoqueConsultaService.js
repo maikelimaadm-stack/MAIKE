@@ -579,6 +579,167 @@ export const movimentos = async (contexto, query = {}) => {
   };
 };
 
+// ─── movimentos por DOCUMENTO (D-PROD-418) ──────────────────────────────────
+
+/**
+ * A chave do documento de cada movimento: a entrada, a saída manual e o ajuste do estoque pelo id do documento
+ * (`lancamento_origem_id`, gravado pelo motor); a transferência pela perna de saída (a de entrada aponta para ela em
+ * `movimento_pai_id`); o resto (atividade, cocho, financeiro, abastecimento…) é um documento por movimento.
+ */
+const CHAVE_DOCUMENTO = Prisma.sql`CASE
+    WHEN m.origem_sistema IN ('entrada_estoque', 'saida_estoque', 'ajuste_estoque') AND m.lancamento_origem_id IS NOT NULL
+      THEN m.origem_sistema || ':' || m.lancamento_origem_id
+    WHEN m.tipo_detalhado = 'transferencia_enviada' THEN 'trf:' || m.id
+    WHEN m.tipo_detalhado = 'transferencia_recebida' AND m.movimento_pai_id IS NOT NULL THEN 'trf:' || m.movimento_pai_id
+    ELSE 'mov:' || m.id
+  END`;
+
+/** @param {string} chave */
+const tipoDoDocumento = (chave) => {
+  if (chave.startsWith('entrada_estoque:')) return 'entrada';
+  if (chave.startsWith('saida_estoque:')) return 'saida';
+  if (chave.startsWith('ajuste_estoque:')) return 'ajuste';
+  if (chave.startsWith('trf:')) return 'transferencia';
+  return 'outro';
+};
+
+/**
+ * D-PROD-418 — Movimentos agrupados por DOCUMENTO (uma linha por entrada, saída, ajuste ou transferência, com os
+ * produtos dentro). Os mesmos filtros e a mesma regra dos excluídos de `movimentos`; um documento entra se ALGUM
+ * movimento dele passa nos filtros, e vem com TODOS os produtos dele. A transferência mostra só a perna de saída (o
+ * produto que foi), com a origem e o destino. Ordem: data mais recente primeiro; keyset (data, chave). Só leitura.
+ * @param {any} contexto
+ * @param {{ empresa_id?: string, produto_id?: string, local_estoque_id?: string, origem_sistema?: string, tipo_movimentacao?: string,
+ *   data_de?: string, data_ate?: string, q?: string, incluir_excluidos?: boolean|string, limit?: number|string, cursor?: string }} query
+ */
+export const documentos = async (contexto, query = {}) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const prisma = getPrismaClient();
+  const empresaId = await exigirEmpresaDoTenant(prisma, cli, query.empresa_id);
+  const limite = limiteDe(query.limit);
+  const de = query.data_de || null;
+  const ate = query.data_ate || null;
+  exigirPeriodo(de, ate);
+  if (query.origem_sistema && !ORIGEM_VALIDA.test(query.origem_sistema)) {
+    throw invalido('origem_sistema desconhecida', { field: 'origem_sistema', reason: 'origem_desconhecida' });
+  }
+  const q = buscaLiteral(query.q);
+  const incluirExcluidos = ehVerdade(query.incluir_excluidos);
+  const amarra = ['documentos', cli, empresaId, query.produto_id ?? null, query.local_estoque_id ?? null, query.origem_sistema ?? null,
+    query.tipo_movimentacao ?? null, de, ate, q, limite, incluirExcluidos];
+  const posicao = query.cursor ? decodificarCursorConsulta(query.cursor, amarra) : null;
+  const cursorData = posicao && posicao.length === 2 && typeof posicao[0] === 'string' && typeof posicao[1] === 'string' ? new Date(posicao[0]) : null;
+  if (posicao && (!cursorData || Number.isNaN(cursorData.getTime()))) {
+    throw invalido('cursor inválido; recomece a consulta sem cursor', { field: 'cursor', reason: 'cursor_invalido' });
+  }
+
+  // Filtros de cada movimento (o documento passa se algum movimento dele passar).
+  const filtros = [];
+  if (query.produto_id) filtros.push(Prisma.sql`m.produto_id = ${query.produto_id}`);
+  if (query.local_estoque_id) filtros.push(Prisma.sql`(m.local_estoque_origem = ${query.local_estoque_id} OR m.local_estoque_destino = ${query.local_estoque_id})`);
+  if (query.origem_sistema) filtros.push(Prisma.sql`m.origem_sistema = ${query.origem_sistema}`);
+  if (query.tipo_movimentacao) filtros.push(Prisma.sql`m.tipo_movimentacao = ${query.tipo_movimentacao}`);
+  if (de) filtros.push(Prisma.sql`m.data_movimentacao >= ${comoTimestamp(new Date(`${de}T00:00:00.000Z`))}`);
+  if (ate) filtros.push(Prisma.sql`m.data_movimentacao < ${comoTimestamp(new Date(new Date(`${ate}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000))}`);
+  if (q) {
+    const padrao = `%${q}%`;
+    filtros.push(Prisma.sql`(m.numero_movimentacao ILIKE ${padrao} OR m.produto_nome ILIKE ${padrao} OR p.nome_produto ILIKE ${padrao} OR m.numero_documento ILIKE ${padrao} OR m.motivo_movimentacao ILIKE ${padrao})`);
+  }
+  const passa = filtros.length ? Prisma.join(filtros, ' AND ') : Prisma.sql`TRUE`;
+  const semExcluidos = incluirExcluidos ? Prisma.empty : Prisma.sql`AND m.id NOT IN ${IDS_EXCLUIDOS}`;
+  const pares = paresExcluidosCte(cli, empresaId, null);
+  const base = Prisma.sql`base AS (
+      SELECT m.id, m.data_movimentacao, ${CHAVE_DOCUMENTO} AS chave, (${passa}) AS passa
+        FROM "MovimentacaoEstoque" m ${JUNCAO_PRODUTO}
+       WHERE m.cliente_id = ${cli} AND m.empresa_id = ${empresaId} ${semExcluidos}),
+    docs AS (SELECT chave, MAX(data_movimentacao) AS data FROM base GROUP BY chave HAVING bool_or(passa))`;
+  const depoisDoCursor = cursorData
+    ? Prisma.sql`WHERE (d.data, d.chave) < (${comoTimestamp(cursorData)}, ${/** @type {string} */ (posicao?.[1])})`
+    : Prisma.empty;
+
+  const [contagem, pagina, linhas] = await emTransacao(LEITURA, async (tx) => {
+    const c = await tx.$queryRaw(Prisma.sql`${pares}, ${base} SELECT COUNT(*)::int AS total FROM docs`);
+    const d = /** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`${pares}, ${base}
+      SELECT d.chave, d.data FROM docs d ${depoisDoCursor} ORDER BY d.data DESC, d.chave DESC LIMIT ${limite + 1}`));
+    const chaves = d.slice(0, limite).map((x) => x.chave);
+    const l = chaves.length
+      ? /** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`${pares}
+        SELECT ${COLUNAS_RESUMO}, m.motivo_movimentacao, ${CHAVE_DOCUMENTO} AS chave,
+               ${incluirExcluidos ? Prisma.sql`(m.id IN ${IDS_EXCLUIDOS})` : Prisma.sql`false`} AS excluido,
+               COALESCE(ee.numero, se.numero, ae.numero) AS documento_numero
+          FROM "MovimentacaoEstoque" m ${JUNCAO_PRODUTO}
+          LEFT JOIN "EntradaEstoque" ee ON m.origem_sistema = 'entrada_estoque' AND ee.cliente_id = m.cliente_id AND ee.id = m.lancamento_origem_id
+          LEFT JOIN "SaidaEstoque" se ON m.origem_sistema = 'saida_estoque' AND se.cliente_id = m.cliente_id AND se.id = m.lancamento_origem_id
+          LEFT JOIN "AjusteEstoque" ae ON m.origem_sistema = 'ajuste_estoque' AND ae.cliente_id = m.cliente_id AND ae.id = m.lancamento_origem_id
+         WHERE m.cliente_id = ${cli} AND m.empresa_id = ${empresaId} ${semExcluidos}
+           AND ${CHAVE_DOCUMENTO} IN (${Prisma.join(chaves)})
+         ORDER BY m.numero_movimentacao::text, m.id`))
+      : [];
+    return [c, d, l];
+  });
+
+  const temMais = pagina.length > limite;
+  const doPagina = temMais ? pagina.slice(0, limite) : pagina;
+  /** @type {Map<string, any[]>} */
+  const porChave = new Map();
+  for (const l of linhas) porChave.set(l.chave, [...(porChave.get(l.chave) ?? []), l]);
+  const items = doPagina.map((d) => comoDocumento(d.chave, porChave.get(d.chave) ?? []));
+  const ultimo = doPagina[doPagina.length - 1];
+  return {
+    items,
+    next_cursor: temMais && ultimo ? codificarCursorConsulta(amarra, [instante(ultimo.data), ultimo.chave]) : null,
+    has_more: temMais,
+    total: Number(/** @type {any[]} */ (contagem)[0]?.total ?? 0),
+    limit: limite,
+  };
+};
+
+/**
+ * O documento (a linha de cima) e os produtos (a subtabela). Na transferência, os produtos são a perna de saída.
+ * @param {string} chave @param {any[]} linhas
+ */
+const comoDocumento = (chave, linhas) => {
+  const tipo = tipoDoDocumento(chave);
+  const itens = (tipo === 'transferencia' ? linhas.filter((l) => l.tipo_detalhado !== 'transferencia_recebida') : linhas)
+    .sort((a, b) => Number(a.numero_movimentacao) - Number(b.numero_movimentacao) || String(a.id).localeCompare(String(b.id)));
+  const lista = itens.length ? itens : linhas;
+  const primeiro = lista[0] ?? {};
+  const recebida = linhas.find((l) => l.tipo_detalhado === 'transferencia_recebida');
+  const valor = lista.reduce((t, l) => (l.valor_total === null || l.valor_total === undefined ? t : t.plus(dec(l.valor_total))), dec(0));
+  const comValor = lista.some((l) => l.valor_total !== null && l.valor_total !== undefined);
+  const resumo = comoMovimentoResumo(primeiro);
+  return {
+    // A transferência e o movimento avulso usam o id do movimento (as ações e o detalhe partem dele).
+    id: tipo === 'transferencia' || tipo === 'outro' ? String(primeiro.id) : chave,
+    chave,
+    tipo_documento: tipo,
+    numero: primeiro.documento_numero ?? primeiro.numero_movimentacao,
+    data: dia(primeiro.data_movimentacao),
+    tipo: primeiro.tipo_movimentacao,
+    tipo_detalhado: primeiro.tipo_detalhado ?? null,
+    origem_sistema: primeiro.origem_sistema,
+    status: lista.every((l) => l.status === 'Ativa') ? 'Ativa' : primeiro.status,
+    estorno: lista.every((l) => typeof l.tipo_detalhado === 'string' && l.tipo_detalhado.startsWith('estorno')),
+    excluido: lista.every((l) => l.excluido === true),
+    motivo: primeiro.motivo_movimentacao ?? null,
+    lancamento_origem_id: primeiro.lancamento_origem_id ?? null,
+    movimento_id: String(primeiro.id ?? ''),
+    local_origem_id: primeiro.local_estoque_origem ?? null,
+    local_origem: primeiro.local_origem ?? null,
+    local_destino_id: primeiro.local_estoque_destino ?? recebida?.local_estoque_destino ?? null,
+    local_destino: primeiro.local_destino ?? recebida?.local_destino ?? null,
+    // Um produto só: os dados dele no documento (a transferência abre a edição com eles).
+    produto_id: resumo.produto_id,
+    produto_nome: lista.length === 1 ? resumo.produto_nome : null,
+    quantidade: lista.length === 1 ? resumo.quantidade : null,
+    unidade: lista.length === 1 ? resumo.unidade : null,
+    itens_quantidade: lista.length,
+    valor_total: comValor ? valor.toFixed(CASAS_CUSTO) : null,
+    itens: lista.map((l) => comoMovimentoResumo(l)),
+  };
+};
+
 /** Documento de origem do movimento (para o link da tela), pela FK do documento ou pelo vínculo do motor. */
 const documentoDeOrigem = async (tx, cli, m) => {
   const porMovimento = { OR: [{ movimentacao_estoque_id: m.id }, { movimentacao_estorno_id: m.id }] };
