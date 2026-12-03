@@ -12156,7 +12156,21 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Ajuste depois do teste no celular (2026-12-03):** o proprietário: "no arrasto ele fica mostrando uma mensagem tire a mensagem" e "quando eu movo ele abre a tela de detalhes no fundo deve mostrar apenas o campo de movimentação".
   - No app que arrasta, a faixa não aparece; ela volta só quando um lote foi pego por toque (diz o pasto e tem "Cancelar").
   - Arrastar e dois toques abrem **só** a janela "Mover Lotes" (`DetalhesLote` com `apenasMovimentacao`), sem o painel do pasto ao fundo. Fechar, cancelar ou gravar fecha tudo. O botão "Mover" dentro dos detalhes do pasto continua como antes.
+- **Segundo ajuste (2026-12-03):** o proprietário: "quando ele está ativo eu posso mover o gado e clicar em outros lugar… depois ele fica aparecendo aquelas letras… eu não preciso ficar clicando para eu mover se eu segurar e arrastar já funciona".
+  - No app que arrasta, o "Mover" ligado é **só arrastar**: os dois toques saem e a faixa nunca aparece. Tocar no lote, no pasto ou em qualquer lugar faz o de sempre (abre os detalhes), como antes do D-PROD-414.
+  - No site (o ícone não arrasta), os dois toques e a faixa continuam.
 - **Onde:** `src/lib/mapaNativo/marcadoresNativos.js` (`draggable`, `devolver`), `src/components/mapa/useMarcadoresGoogle.js` (`aoSoltar` no ícone do lote), `src/components/mapa/MapaGoogleNativo.jsx` (ouvinte do "soltou", `arrastaLotes`), `src/domain/mapa/moverLotePorToque.js` (`fraseDoMoverLotes`), `src/pages/MapaGeral.jsx` (a faixa; arrastar solta o lote pego), `src/styles/mapa-controles-v13.css`, `src/components/app/SeloDeTeste.jsx`.
 - **Testes:** `tests/smoke/moverLotesArrastandoD430.test.jsx` (MA1 a MA7); `tests/smoke/moverLotePorToqueD414.test.js` (a frase saiu do Mapa Geral para a regra).
 
-<!-- Próxima decisão: D-PROD-431 -->
+## D-PROD-431 — Atribuição do satélite: só "Google" no mapa
+
+**Data:** 2026-12-03 · **Origem:** o proprietário: "as informações que ficam aparecendo do google a gente consegue remover? e deixar apenas o nome google" · **Migration:** nenhuma · **Servidor:** não muda · **Relatório:** [`MAIKE-ATRIBUICAO-GOOGLE-D431-REPORT.md`](./MAIKE-ATRIBUICAO-GOOGLE-D431-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-431 (a D-PROD-426 a D-PROD-430 estão reservadas pelas PRs #520 a #523). O marcador passa a D-PROD-432. Conferir de novo antes do merge (regra A5).
+
+- **Decisão:** no satélite do Google, a linha de atribuição do Mapa Geral e do editor mostra só "Google" (com o ⓘ). Tocar abre o texto completo ("Google Maps" e o copyright das imagens). O texto não some de vez: as regras de uso das imagens pedem que ele esteja acessível.
+- **Fica igual:** outros provedores (texto curto direto, longo atrás de "Fontes de dados"); o logo que o próprio mapa nativo do Google desenha no app (o app não controla).
+- **Onde:** `src/components/mapa/BasemapAtribuicao.jsx`.
+- **Testes:** `tests/smoke/mapaV2Visualizacao.test.jsx`.
+
+<!-- Próxima decisão: D-PROD-432 -->

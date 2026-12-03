@@ -75,6 +75,12 @@ Saem a linha dos tempos da abertura e o "· tabela". Fica só a pílula "TESTE N
 | `verify-all` (sem `test:backend`, o servidor não muda) | PASS: todos os gates, lint, tipos, build; smoke 427 arquivos / 4.929 testes |
 | Canal de teste (branch combinada com #520, #521 e #522) | publicado como **TESTE 69** |
 
+## Segundo ajuste (2026-12-03)
+
+- No app que arrasta, o "Mover" ligado é só arrastar: sem dois toques e sem a faixa. Tocar faz o de sempre.
+- `src/pages/MapaGeral.jsx`: `moverPorToque` exige `!mapaGoogleWeb?.arrastaLotes`.
+- Teste MA8 atualizado.
+
 ## O que fica
 
 - Testar no celular pelo canal de teste: segurar o lote, arrastar até outro pasto e conferir que abre a movimentação.

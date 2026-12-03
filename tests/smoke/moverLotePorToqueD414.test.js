@@ -55,7 +55,7 @@ describe("ML3 — a faixa", () => {
 describe("ML4 — o Mapa Geral usa a regra", () => {
   const src = readFileSync("src/pages/MapaGeral.jsx", "utf8");
   it("só no mapa do Google, com a permissão de mover e o botão ligado; desligar solta o lote pego", () => {
-    expect(src).toContain("const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled);");
+    expect(src).toContain("const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);");
     expect(src).toMatch(/if \(!moverPorToque\) setLotePego\(null\);/);
   });
   it("o toque no lote e no pasto passam pela regra; a faixa diz o próximo passo", () => {
