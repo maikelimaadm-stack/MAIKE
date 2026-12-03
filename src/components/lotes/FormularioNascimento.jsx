@@ -17,10 +17,11 @@ const FL = LancField;
  * quantidade e peso médio lado a lado.
  */
 export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
-  const maes = agruparPorCategoria(Array.isArray(lote) ? lote : [lote], ehLoteDeMatriz).map((g) => g.categoria);
+  // D-PROD-435: as mães pelo nome do cadastro; o servidor recebe a categoria oficial delas.
+  const maes = agruparPorCategoria(Array.isArray(lote) ? lote : [lote], ehLoteDeMatriz);
   const [data, setData] = useState(getTodayLocalDate());
   const [sexo, setSexo] = useState("");
-  const [mae, setMae] = useState(maes.length === 1 ? maes[0] : "");
+  const [mae, setMae] = useState(maes.length === 1 ? maes[0].chave : "");
   const [quantidade, setQuantidade] = useState("");
   const [peso, setPeso] = useState("");
   const [observacoes, setObservacoes] = useState("");
@@ -30,13 +31,14 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
     e.preventDefault();
     if (saving) return;
     const qtd = Number(quantidade);
-    if (!sexo || !mae || !(qtd > 0) || !Number.isInteger(qtd)) {
+    const grupoMae = maes.find((g) => g.chave === mae);
+    if (!sexo || !grupoMae || !(qtd > 0) || !Number.isInteger(qtd)) {
       notifyWarning("Atenção", "Escolha o sexo e a categoria da mãe e informe a quantidade inteira maior que zero");
       return;
     }
     setSaving(true);
     try {
-      await onSubmit({ data_nascimento: data, observacoes, linhas: [{ categoria_mae: mae, quantidade: qtd, sexo, peso_medio: positivo(peso) }] });
+      await onSubmit({ data_nascimento: data, observacoes, linhas: [{ categoria_mae: grupoMae.categoria, quantidade: qtd, sexo, peso_medio: positivo(peso) }] });
     } finally {
       setSaving(false);
     }
@@ -48,7 +50,7 @@ export default function FormularioNascimento({ lote, onSubmit, onCancel }) {
       <section className="mk-mv__card">
         <Escolhas titulo="Sexo" opcoes={["Macho", "Fêmea"]} value={sexo} onChange={setSexo} />
         {maes.length > 0
-          ? <Escolhas titulo="Categoria da mãe" opcoes={maes} value={mae} onChange={setMae} />
+          ? <Escolhas titulo="Categoria da mãe" opcoes={maes.map((g) => ({ valor: g.chave, rotulo: g.nome }))} value={mae} onChange={setMae} />
           : <p className="mk-lt__aviso">Nenhum lote de matriz (vaca ou novilha) neste pasto.</p>}
       </section>
       <section className="mk-mv__card">

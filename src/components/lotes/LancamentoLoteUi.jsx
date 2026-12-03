@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import MobileSheet, { useCelular, useMediaQuery, MobileSheetPortalCtx } from "@/components/common/MobileSheet";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
+import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 /*
  * Peças comuns dos lançamentos de lote do Mapa Geral (Morte, Abate,
@@ -68,10 +69,11 @@ const escondido = (/** @type {Element} */ el) => Boolean(el.closest('[aria-hidde
  * pílula que o abriu), se ainda estiver na tela — o Radix, sem gatilho, o deixava
  * no <body>.
  *
- * @param {{ open: boolean, onOpenChange: (v: boolean) => void, titulo: string, lotes?: Array<{ nome?: string }>, largo?: boolean, amplo?: boolean, somenteLeitura?: boolean, folhaMobile?: boolean, popupDesde?: "desktop" | "tablet", focoInicial?: "corpo", children: React.ReactNode }} props
+ * @param {{ open: boolean, onOpenChange: (v: boolean) => void, titulo: string, lotes?: Array<Record<string, any>>, largo?: boolean, amplo?: boolean, somenteLeitura?: boolean, folhaMobile?: boolean, popupDesde?: "desktop" | "tablet", focoInicial?: "corpo", children: React.ReactNode }} props
  */
 export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = false, amplo = false, somenteLeitura = false, folhaMobile = false, popupDesde = "desktop", focoInicial = undefined, children }) {
-  const nomes = (lotes || []).map((l) => l?.nome).filter(Boolean).join(" · ");
+  // D-PROD-435: a categoria do cadastro de cada grupo, sem repetir e sem o pasto.
+  const nomes = [...new Set((lotes || []).filter(Boolean).map((l) => nomeDoGrupo(l)).filter((n) => n && n !== "Sem categoria"))].join(" · ");
   const conteudoRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
   // Quem tinha o foco quando o diálogo abriu (a pílula, o botão): recebe o foco de volta ao fechar.
   const focoAnterior = React.useRef(/** @type {HTMLElement | null} */ (null));

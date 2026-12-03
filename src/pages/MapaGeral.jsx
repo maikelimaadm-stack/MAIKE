@@ -64,6 +64,7 @@ import { casarNomes } from "@/domain/assistente/filtroTela";
 import { mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "@/lib/maplibre/falhaWebGL";
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
 import { fecharMapaGoogleAberto, gravarPreferenciaMapaGoogle, limparMapaGoogleOrfao, temMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
+import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 /** D-PROD-366: o mapa do Google (nativo no app, Maps JavaScript API no site) só é carregado quando ligado. */
 const MapaGoogleNativo = componenteSobDemanda(() => import("@/components/mapa/MapaGoogleNativo.jsx"));
@@ -713,7 +714,8 @@ export default function MapaGeral({ ativo = true } = {}) {
     return { ...lote, alertas };
   }), [lotes, alertasMapa]);
 
-  const categorias = useMemo(() => [...new Set(lotes.map((l) => l.categoria).filter(Boolean))].sort(), [lotes]);
+  // D-PROD-435: filtro, cores e legenda pela categoria do cadastro.
+  const categorias = useMemo(() => [...new Set(lotes.map((l) => categoriaDoGrupo(l)).filter(Boolean))].sort(), [lotes]);
   const identificadores = useMemo(() => [...new Set(lotes.map((l) => l.identificador_nome || l.identificador_sigla).filter(Boolean))].sort(), [lotes]);
   const tiposPastagem = useMemo(() => [...new Set(areas.map((a) => a.tipo_pastagem).filter(Boolean))].sort(), [areas]);
   const sistemasProdutivos = useMemo(() => [...new Set(lotes.map((l) => l.sistema_produtivo).filter(Boolean))].sort(), [lotes]);
@@ -822,7 +824,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   // Filtrar lotes
   const lotesFiltrados = useMemo(() => filtrarLotesPorArea(lotesComAlerta, { filtroAreaAtivo, areaIdsFiltrados }).filter((lote) => {
     if (!filtrosDeLoteValem) return true;
-    if (!filtroInclui(filtroCategoria, lote.categoria)) return false;
+    if (!filtroInclui(filtroCategoria, categoriaDoGrupo(lote))) return false;
     const identificadorLote = lote.identificador_nome || lote.identificador_sigla || '';
     if (!filtroInclui(filtroIdentificador, identificadorLote)) return false;
     if (showAlertas && !filtroInclui(filtroStatus, lote.alertas.length ? 'com_alerta' : 'sem_alerta')) return false;
@@ -928,7 +930,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (modoColoracao === 'categoria_gado') {
       const lotesNaArea = lotes.filter((l) => l.area_atual_id === area.id);
       if (lotesNaArea.length === 0) return '#d1d5db';
-      const cat = lotesNaArea[0].categoria;
+      const cat = categoriaDoGrupo(lotesNaArea[0]);
       return categoriasGadoCores[cat] || '#94a3b8';
     }
     if (modoColoracao === 'ua_ha') {

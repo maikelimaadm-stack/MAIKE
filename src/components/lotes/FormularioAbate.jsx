@@ -4,7 +4,7 @@ import { getTodayLocalDate } from "../utils/pecuariaUtils";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
-import { agruparPorCategoria, CardData, LinhaCategoria, Resumo, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, CardData, LinhaCategoria, Resumo, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
@@ -27,24 +27,27 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
   const [linhas, setLinhas] = useState(/** @type {Record<string, {quantidade: string, vivo: string, carcaca: string}>} */ ({}));
   const [observacoes, setObservacoes] = useState("");
 
-  const validas = grupos.filter((g) => linhas[g.categoria] && parseInt(linhas[g.categoria].quantidade) > 0);
-  const total = validas.reduce((s, g) => s + parseInt(linhas[g.categoria].quantidade), 0);
-  const vivo = validas.reduce((s, g) => s + (positivo(linhas[g.categoria].vivo) ?? 0), 0);
-  const carcaca = validas.reduce((s, g) => s + (positivo(linhas[g.categoria].carcaca) ?? 0), 0);
+  const validas = grupos.filter((g) => linhas[g.chave] && parseInt(linhas[g.chave].quantidade) > 0);
+  const total = validas.reduce((s, g) => s + parseInt(linhas[g.chave].quantidade), 0);
+  const vivo = validas.reduce((s, g) => s + (positivo(linhas[g.chave].vivo) ?? 0), 0);
+  const carcaca = validas.reduce((s, g) => s + (positivo(linhas[g.chave].carcaca) ?? 0), 0);
   const rendimento = vivo > 0 && carcaca > 0 ? (carcaca / vivo) * 100 : null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (validas.length === 0) { notifyWarning("Atenção", "Marque pelo menos uma categoria com quantidade"); return; }
+    const juntas = mesmaFaixaParcial(validas, (g) => parseInt(linhas[g.chave].quantidade));
+    if (juntas) { notifyWarning("Atenção", `Lance ${juntas.join(" e ")} em vezes separadas`); return; }
     if (enviando) return;
     onSubmit({
       data_abate: data,
       observacoes,
+      lote_ids: idsDosGrupos(validas),
       linhas: validas.map((g) => ({
         categoria: g.categoria,
-        quantidade: parseInt(linhas[g.categoria].quantidade),
-        peso_vivo_total: positivo(linhas[g.categoria].vivo),
-        peso_carcaca_total: positivo(linhas[g.categoria].carcaca),
+        quantidade: parseInt(linhas[g.chave].quantidade),
+        peso_vivo_total: positivo(linhas[g.chave].vivo),
+        peso_carcaca_total: positivo(linhas[g.chave].carcaca),
         destino,
         destino_nome: pedeNome(destino) ? destinoNome : undefined,
       })),
@@ -74,16 +77,16 @@ export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = f
       <section className="mk-mv__card mk-mv__cats" data-testid="abate-categorias">
         <div className="mk-mv__card-tit">Categorias</div>
         {grupos.map((g) => {
-          const l = linhas[g.categoria];
+          const l = linhas[g.chave];
           return (
-            <LinhaCategoria key={g.categoria} verbo="Abater" categoria={g.categoria} total={g.total} marcada={!!l}
-              onMarcar={(sim) => marcar(g.categoria, sim)} quantidade={l?.quantidade ?? ""} onQuantidade={(v) => muda(g.categoria, "quantidade", v)}>
+            <LinhaCategoria key={g.chave} verbo="Abater" categoria={g.nome} total={g.total} marcada={!!l}
+              onMarcar={(sim) => marcar(g.chave, sim)} quantidade={l?.quantidade ?? ""} onQuantidade={(v) => muda(g.chave, "quantidade", v)}>
               <div className="mk-lt__par">
                 <FL label="Vivo total (kg)">
-                  <Input type="number" inputMode="decimal" step="0.1" value={l?.vivo ?? ""} onChange={(e) => muda(g.categoria, "vivo", e.target.value)} className={LL_CTL} />
+                  <Input type="number" inputMode="decimal" step="0.1" value={l?.vivo ?? ""} onChange={(e) => muda(g.chave, "vivo", e.target.value)} className={LL_CTL} />
                 </FL>
                 <FL label="Carcaça (kg)">
-                  <Input type="number" inputMode="decimal" step="0.1" value={l?.carcaca ?? ""} onChange={(e) => muda(g.categoria, "carcaca", e.target.value)} className={LL_CTL} />
+                  <Input type="number" inputMode="decimal" step="0.1" value={l?.carcaca ?? ""} onChange={(e) => muda(g.chave, "carcaca", e.target.value)} className={LL_CTL} />
                 </FL>
               </div>
             </LinhaCategoria>

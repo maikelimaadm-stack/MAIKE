@@ -209,9 +209,10 @@ export default function PainelPasto({
   let cab = null;
   if (topo.tipo === "lote") {
     const categoria = loteVm?.categoria && loteVm.categoria !== VAZIO ? String(loteVm.categoria) : "";
-    cab = { titulo: nomeLote || "Lote", sub: [categoria, areaNome].filter(Boolean).join(" · ") };
+    // D-PROD-435: o nome já é a categoria do cadastro; o subtítulo só traz o que falta (o pasto).
+    cab = { titulo: nomeLote || categoria || "Lote", sub: [nomeLote.startsWith(categoria) ? null : categoria, areaNome].filter(Boolean).join(" · ") };
   } else if (topo.tipo === "manejos") {
-    cab = { titulo: "Manejos e históricos", sub: topo.loteId ? (nomeLote ? `Lote ${nomeLote}` : "") : areaNome };
+    cab = { titulo: "Manejos e históricos", sub: topo.loteId ? `Lote ${nomeLote}` : areaNome };
   } else if (topo.tipo === "configurarTabela") {
     cab = { titulo: "Configurar tabela", sub: "" };
   }

@@ -81,7 +81,7 @@ export function VistaResumo() {
             cor={l.ident.identificadorCor}
             titulo={l.nome}
             title={`${l.nome}: ${l.textos.meta.replace(" cb ·", " cab ·")} · ${l.textos.pesoKg}`}
-            meta={`${l.nome === l.categoria ? l.textos.meta.replace(" cb ·", " cab ·").replace(` · ${l.categoria}`, "") : l.textos.meta.replace(" cb ·", " cab ·")} · ${l.textos.pesoKg}`}
+            meta={`${String(l.nome).startsWith(l.categoria) ? l.textos.meta.replace(" cb ·", " cab ·").replace(` · ${l.categoria}`, "") : l.textos.meta.replace(" cb ·", " cab ·")} · ${l.textos.pesoKg}`}
             sub={<BarrasParticipacao curto cab={l.valores?.partCab} ua={l.valores?.partUA} />}
             chip={<ChipSituacao situacao={l.situacao} />}
             chevron

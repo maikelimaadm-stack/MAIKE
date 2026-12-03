@@ -143,12 +143,18 @@ export const lerEntradaRebanho = (entrada) => {
     const nova = categoriaOficial(l.categoria_nova);
     if (!atual) throw invalido('categoria atual obrigatória', { field: campo('categoria_atual') });
     if (!nova) throw invalido('categoria nova fora das categorias oficiais', { field: campo('categoria_nova') });
-    if (normal(atual) === normal(nova)) throw invalido('categoria nova igual à atual', { field: campo('categoria_nova') });
+    const manejoAtual = texto(l.categoria_manejo_id_atual);
+    const manejoNovo = texto(l.categoria_manejo_id_novo);
+    // D-PROD-435: na mesma faixa oficial só vale entre duas categorias do cadastro diferentes (mamando → desmama).
+    if (normal(atual) === normal(nova) && !(manejoAtual && manejoNovo && manejoAtual !== manejoNovo)) {
+      throw invalido('categoria nova igual à atual', { field: campo('categoria_nova') });
+    }
     return {
       categoria_atual: atual,
       categoria_nova: nova,
       quantidade: inteiroPositivo(l.quantidade, campo('quantidade')),
-      categoria_manejo_id_novo: texto(l.categoria_manejo_id_novo),
+      ...(manejoAtual ? { categoria_manejo_id_atual: manejoAtual } : {}),
+      categoria_manejo_id_novo: manejoNovo,
       peso_medio_kg: pesoDaEntrada(l.peso_medio_kg, campo('peso_medio_kg'), false),
     };
   });

@@ -782,7 +782,11 @@ export const mudancaCategoriaPastoCategoria = async (tx, contexto, e, deps, ativ
   for (const linha of e.linhas) {
     const sexoNovo = deps.CATEGORIAS_OFICIAIS[linha.categoria_nova];
     const cm = await deps.resolverCategoriaManejo(tx, auth.clienteId, e.empresaId, linha.categoria_nova, linha.categoria_manejo_id_novo);
-    const fontes = vivas.filter((p) => normal(p.categoria) === normal(linha.categoria_atual)).sort(ordemEstavel);
+    // D-PROD-435: com a categoria do cadastro de onde sai, só os grupos dela.
+    const fontes = vivas
+      .filter((p) => normal(p.categoria) === normal(linha.categoria_atual))
+      .filter((p) => !linha.categoria_manejo_id_atual || String(p.categoria_manejo_id ?? '') === linha.categoria_manejo_id_atual)
+      .sort(ordemEstavel);
     const disponivel = fontes.reduce((t, p) => t + livre.get(p.id), 0);
     if (disponivel < linha.quantidade) throw recusa('MANEJO_SALDO_INSUFICIENTE', 'saldo insuficiente na categoria nesta área', { categoria: linha.categoria_atual, disponivel, pedido: linha.quantidade });
     let restante = linha.quantidade;

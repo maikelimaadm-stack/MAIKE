@@ -121,6 +121,8 @@ const MANEJO_REBANHO_SCHEMA = {
             categoria_atual: TEXTO_CURTO,
             categoria_nova: TEXTO_CURTO,
             categoria_manejo_id_novo: { type: 'string', minLength: 1, maxLength: 64 },
+            // D-PROD-435: o grupo de onde sai (a categoria do cadastro); sem ela, todos os da categoria atual.
+            categoria_manejo_id_atual: { type: 'string', minLength: 1, maxLength: 64 },
             // Comuns
             quantidade: QUANTIDADE_SCHEMA,
             peso_medio_kg: PESO_SCHEMA,

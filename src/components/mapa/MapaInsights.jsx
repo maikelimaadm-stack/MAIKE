@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, TrendingUp, Beef, MapPin, Droplets, BarChart3, Scale, Target } from "lucide-react";
 import { fmtNum, fmtHa, fmtKg } from "../common/formatNumber";
+import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplementacao, pontosReferencia = [] }) {
   const insights = useMemo(() => {
@@ -186,7 +187,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     const pesosPorCategoria = {};
     lotes.forEach(l => {
       if (!l.peso_medio_kg) return;
-      const cat = l.categoria || 'Sem categoria';
+      const cat = categoriaDoGrupo(l);
       if (!pesosPorCategoria[cat]) pesosPorCategoria[cat] = { total: 0, count: 0, cabecas: 0 };
       pesosPorCategoria[cat].total += l.peso_medio_kg * (l.quantidade_cabecas || 1);
       pesosPorCategoria[cat].cabecas += (l.quantidade_cabecas || 1);
@@ -332,7 +333,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     // Categorias em campo
     const categoriasCounts = {};
     lotes.forEach(l => {
-      const cat = l.categoria || 'Sem categoria';
+      const cat = categoriaDoGrupo(l);
       categoriasCounts[cat] = (categoriasCounts[cat] || 0) + (l.quantidade_cabecas || 0);
     });
 

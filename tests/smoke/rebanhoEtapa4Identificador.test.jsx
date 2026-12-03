@@ -199,7 +199,9 @@ describe("formulário do Identificador", () => {
     await renderizar([grupoNovo("p1")]);
     await abrirManejos();
     await clicar(screen.getByRole("button", { name: "Identificador" }));
-    expect(screen.getByTestId("identificador-alvo").textContent).toContain("PASTO A · BOI p1");
+    // D-PROD-435: o grupo aparece pela categoria de manejo cadastrada, sem o nome montado pelo servidor.
+    expect(screen.getByTestId("identificador-alvo").textContent).toContain("Recria");
+    expect(screen.getByTestId("identificador-alvo").textContent).not.toContain("PASTO A · BOI");
     // data padrão: hoje
     expect(screen.getByLabelText("Data").value).toBe(isoLocal(new Date()));
     await digitar("Quantidade de animais", "5");

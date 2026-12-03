@@ -360,7 +360,9 @@ describe("DetalhesLote: as categorias de manejo vêm do cache do mapa", () => {
     await clicar(screen.getByRole("button", { name: "Manejos", exact: true }));
     await clicar(screen.getByRole("button", { name: "Morte" }));
     // D-PROD-434: a Morte lista as categorias do pasto (padrão do Mover), sem subícone.
-    expect(screen.getByRole("checkbox", { name: /Baixar Bezerra 0 a 12 meses/ })).toBeTruthy();
+    // D-PROD-435: pelo nome da Categoria de Manejo cadastrada, não pela categoria oficial.
+    expect(screen.getByRole("checkbox", { name: /Baixar MANEJO FEMEA-9-12/ })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Bezerra 0 a 12 meses/ })).toBeNull();
 
     // Ninguém consultou o ícone de Lote por upload, e ele não aparece em lugar nenhum.
     expect(icones.listarIconesDaEmpresa).not.toHaveBeenCalled();

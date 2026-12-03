@@ -12225,4 +12225,21 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Envio:** os mesmos `linhas`/`mudancas` de antes; o servidor não muda.
 - **Testes:** `tests/smoke/lancamentosLotePadraoD434.test.jsx` (LP1 a LP3); ajustados `mudancaCategoriaManejoDestino`, `subiconeLote` e `lancamentoLoteUi`.
 
-<!-- Próxima decisão: D-PROD-435 -->
+## D-PROD-435 — A categoria que aparece é a do cadastro, uma vez só
+
+**Data:** 2026-12-03 · **Origem:** o proprietário viu o nome da categoria duas vezes ("KM - 16 · Garrote 13 a 24 meses" e "GARROTE 13 A 24 MESES"), as categorias oficiais antigas ("eu não tenho mais categorias de 0 a 12 meses"), duas escolhas na Mudança de categoria e duas na Entrada de animais ("vamos ter que ajustar isso") · **Migration:** nenhuma · **Servidor:** um campo opcional na Mudança · **APK:** não precisa · **Relatório:** [`MAIKE-CATEGORIA-CADASTRO-D435-REPORT.md`](./MAIKE-CATEGORIA-CADASTRO-D435-REPORT.md)
+
+> **Numeração:** a D-PROD-434 indica `Próxima decisão: D-PROD-435`, que é esta; o marcador passa a D-PROD-436. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** na tela, o grupo do pasto se chama pela **Categoria de Manejo do cadastro** (mais a sigla do identificador, quando tem). A categoria oficial (sexo + faixa de idade) continua por trás, derivada, para os comandos e o histórico; não aparece como segunda escolha nem como segundo nome.
+- **Uma regra só:** `src/domain/rebanho/nomeDoGrupo.js` (`nomeDoGrupo`, `categoriaDoGrupo`). Vale para grupos do modelo `pasto_categoria`; lote antigo mantém o nome dele.
+- **O nome montado pelo servidor não muda** ("Pasto · categoria oficial"): o histórico procura por `lote_nomes`. A troca é só na exibição.
+- **Onde:** detalhes do pasto (resumo, lista, blocos, cabeçalho), Editar informação, Identificador, cabeçalho dos lançamentos, Suplementação, Excluir movimentação, Mover, filtro e cores do mapa, insights, coluna Categoria da tabela de lotes (a coluna "Categoria de manejo" sai do padrão).
+- **Lançamentos (Morte, Abate, Nascimento, Pesagem, Mudança):** uma linha por categoria do cadastro, mesmo quando duas têm a mesma oficial (mamando e desmama). Morte e Abate mandam os grupos marcados (`lote_ids`); com duas linhas da mesma oficial e baixa parcial, pede lançar separado. Pesagem manda o peso por grupo (`por_lote`).
+- **Mudança de categoria:** uma escolha só — "Para" lista as categorias do cadastro ativas, do mesmo sexo, menos a do próprio grupo. A oficial nova sai da escolhida. Sem destino, avisa.
+- **Servidor:** a linha da Mudança aceita `categoria_manejo_id_atual` (opcional). Com ele, a mudança dentro da mesma faixa oficial (mamando → desmama) passa e só tira do grupo daquela categoria; sem ele, tudo como antes. Só vale no app depois do merge na `main` (o app de teste usa a API de produção).
+- **Entrada de animais:** uma coluna "Categoria" (a do cadastro) e "Sexo"; a coluna da oficial sai.
+- **Dados de produção:** "GARROTE 13 A 24 MESES" Fêmea 37+ e "TESTE" Macho 0–8 estavam mal configuradas. Com o GO do proprietário ("já corrija por favor", 2026-12-03), as duas foram **inativadas** (`ativo = false`, como o botão Inativar do cadastro). Nenhum grupo, linha de entrada nem regra de formulação apontava para elas. Reverter: reativar no cadastro.
+- **Testes:** `tests/smoke/categoriaCadastroD435.test.jsx`; reescritos os da Mudança (`mudancaCategoriaManejoDestino`); ajustados `pesagemVisualD433`, `subiconeLote`, `rebanhoEtapa4Identificador`; servidor: R4b em `backend/tests/r2eR5ComandosLedgerConvertidos.test.mjs`.
+
+<!-- Próxima decisão: D-PROD-436 -->
