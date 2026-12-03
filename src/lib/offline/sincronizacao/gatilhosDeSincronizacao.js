@@ -32,6 +32,7 @@ import {
   liberarEsperaDeRede,
   aliviarAnexosAntigos,
 } from './motorDeSincronizacao.js';
+import { EVENTO_SERVIDOR_DE_VOLTA } from '@/lib/app/servidorDeVolta';
 
 // D-PROD-308: registro do motor que cita um cadastro criado no aparelho (cocho, lote) ainda
 // na fila antiga espera essa criação chegar ao servidor — senão iria antes e seria recusado.
@@ -186,6 +187,10 @@ export const iniciarSincronizacaoAutomatica = () => {
   });
   window.addEventListener('online', () => {
     setTimeout(() => void sincronizarTudo({ jaEmVoltaDaRede: true }), 1000);
+  });
+  // D-PROD-426: o servidor voltou sem o aviso `online` (a abertura não conseguiu falar com ele): o mesmo da volta da rede.
+  window.addEventListener(EVENTO_SERVIDOR_DE_VOLTA, () => {
+    setTimeout(() => void sincronizarTudo({ jaEmVoltaDaRede: true }), 500);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void sincronizarTudo({ jaEmVoltaDaRede: true });

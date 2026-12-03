@@ -22,6 +22,7 @@
  */
 
 import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura';
+import { avisarServidorDeVolta } from '@/lib/app/servidorDeVolta';
 import React, { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import {
@@ -102,6 +103,9 @@ const MENSAGEM_POR_RAZAO = Object.freeze({
 
 const MENSAGEM_PADRAO = 'Failed to load app';
 
+/** D-PROD-426: as primeiras novas tentativas de confirmar a sessão, contadas desde a abertura sem servidor (ms). */
+export const TENTATIVAS_RAPIDAS_MS = Object.freeze([3_000, 8_000, 15_000, 30_000]);
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [clienteId, setClienteId] = useState(null);
@@ -117,6 +121,8 @@ export const AuthProvider = ({ children }) => {
   // contexto que ele confirmou. Revalida sozinho quando a rede volta.
   const [sessaoOffline, setSessaoOffline] = useState(false);
   const revalidandoRef = useRef(false);
+  /** D-PROD-426: a confirmação em segundo plano já falhou desta vez (a volta do servidor é avisada às telas). */
+  const semServidorRef = useRef(false);
   /** A revalidação em segundo plano, para a abertura com a sessão guardada chamá-la (é definida mais abaixo). */
   const revalidarRef = useRef(/** @type {(() => Promise<void>) | null} */ (null));
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(true);
@@ -245,7 +251,10 @@ export const AuthProvider = ({ children }) => {
       const veredito = await restaurarSessaoNativaAtual();
       marcarTempoDeAbertura(veredito.offline === true ? 'sessao-sem-rede' : 'sessao');
       if (veredito.autenticado && veredito.contexto) {
-        if (veredito.offline === true) return;
+        if (veredito.offline === true) {
+          semServidorRef.current = true;
+          return;
+        }
         // No app: se a pessoa saiu ou trocou de conta enquanto o servidor respondia, esta resposta não vale mais.
         if (isAppNativo()) {
           const agora = sessaoNativaGuardada();
@@ -256,6 +265,11 @@ export const AuthProvider = ({ children }) => {
         setClienteId(veredito.contexto.cliente_id);
         setSessaoOffline(false);
         renovarSessaoNativaAtual();
+        // D-PROD-426: falhou antes e agora respondeu: as listas do mapa e a fila não esperam o aviso `online`.
+        if (semServidorRef.current) {
+          semServidorRef.current = false;
+          avisarServidorDeVolta();
+        }
         return;
       }
       resetAppQueryCache();
@@ -265,6 +279,7 @@ export const AuthProvider = ({ children }) => {
       setSessionState(ESTADOS_DE_SESSAO.NAO_AUTENTICADA);
     } catch {
       // Ainda sem servidor: fica com os dados salvos.
+      semServidorRef.current = true;
     } finally {
       revalidandoRef.current = false;
     }
@@ -278,9 +293,13 @@ export const AuthProvider = ({ children }) => {
       revalidarEmSegundoPlano();
     };
     window.addEventListener('online', aoVoltarARede);
+    // D-PROD-426: logo depois de abrir sem servidor, tenta de novo em poucos segundos (antes só no aviso `online` ou
+    // a cada minuto); depois segue de minuto em minuto.
+    const tentativas = TENTATIVAS_RAPIDAS_MS.map((ms) => window.setTimeout(aoVoltarARede, ms));
     const intervalo = window.setInterval(aoVoltarARede, 60_000);
     return () => {
       window.removeEventListener('online', aoVoltarARede);
+      tentativas.forEach((t) => window.clearTimeout(t));
       window.clearInterval(intervalo);
     };
   }, [sessaoOffline, revalidarEmSegundoPlano]);
