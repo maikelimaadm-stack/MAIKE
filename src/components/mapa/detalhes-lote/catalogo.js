@@ -112,6 +112,7 @@ const DIA_MS = 86400000;
  *   partCab: number|null, partUA: number|null, diasPastejo: number|null,
  *   pesagem: PesagemVm,
  *   projecao: any,
+ *   aguardandoEnvio: boolean,
  *   ident: IdentVm,
  *   grupo: GrupoVm,
  *   alertas: Alerta[], alertasVisiveis: Alerta[],
@@ -896,6 +897,8 @@ const montarLote = (raw, ctx) => {
     pesagem,
     // D-PROD-198: projeção do servidor (lista de posições); indisponível → null.
     projecao: raw?.projecao_peso && raw.projecao_peso.disponivel ? raw.projecao_peso : null,
+    // D-PROD-429: um manejo feito sem internet mexeu neste grupo e ainda espera envio (os números já contam com ele).
+    aguardandoEnvio: raw?._aguardandoEnvio === true,
     ident: {
       sexo,
       sistema: texto(raw?.sistema_produtivo),

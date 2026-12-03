@@ -198,6 +198,7 @@ function LinhaDaTabela({ lote, cols, onAbrir, zebra = false }) {
             {/* D-PROD-435: o nome do grupo já é a categoria; embaixo, só o que falta. */}
             <small>{String(lote.nome).startsWith(lote.categoria) && lote.sexo !== VAZIO ? lote.sexo : lote.sub}</small>
             {lote.grupo?.avisoIdentificador ? <small className="mk-dp-aviso-ident" data-testid="aviso-identificador">{lote.grupo.avisoIdentificador}</small> : null}
+            {lote.aguardandoEnvio ? <small className="mk-dp-aviso-ident" data-testid="aviso-aguardando-envio">aguardando envio</small> : null}
           </span>
         </button>
       </div>

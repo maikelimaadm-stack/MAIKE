@@ -47,6 +47,7 @@ import {
 
 import MobileSheet from "@/components/common/MobileSheet";
 import MobileModulesView from "@/components/navigation/MobileModulesView";
+import { useVoltar } from "@/lib/app/botaoVoltar";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { instalarTecladoDoFormulario } from "@/lib/tecladoFormulario";
 import useDeslizarParaVoltar, { useDeslizarParaFechar } from "@/hooks/useDeslizarParaVoltar";
@@ -518,6 +519,13 @@ function LayoutShell({ children, currentPageName }) {
   useDeslizarParaVoltar({ ativo: Boolean(mobileBack), onVoltar: mobileBack?.run, alvoRef: mainRef });
   // Com uma janela aberta (lançamento, histórico, detalhes, folha), o mesmo gesto a fecha.
   useDeslizarParaFechar();
+  // D-PROD-427: o voltar do Android, sem janela aberta, faz o mesmo ‹ do cabeçalho (registro → lista, tela → módulo).
+  // No Mapa Geral não há para onde voltar: o app vai para o fundo.
+  useVoltar(() => {
+    if (!mobileBack) return false;
+    mobileBack.run();
+    return true;
+  });
 
   const userMenu =
   <DropdownMenu>
@@ -904,7 +912,8 @@ function LayoutShell({ children, currentPageName }) {
             onAbrirTela={(e, url) => {
               aoClicarMenu(e, createPageUrl(url));
               fecharModulos();
-            }} /> :
+            }}
+            onVoltar={() => (mobileModuloId ? setMobileModuloId(null) : fecharModulos())} /> :
           null}
         </div>
       </main>

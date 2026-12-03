@@ -12,7 +12,7 @@
  * por (escopo, ação, empresa, alvo) até a resposta DEFINITIVA do servidor.
  * Sem resposta (rede, prazo, 5xx), REPETIR aquele envio reaproveita o MESMO id:
  * o servidor devolve o resultado gravado (replay) em vez de gravar de novo.
- * Mesmo padrão de `manejoRebanhoService.enviarManejoRebanho`.
+ * O mesmo padrão que os manejos do rebanho usavam antes de irem para o motor de sincronização (D-PROD-429).
  *
  * A chave pendente só serve para repetir o MESMO envio (revisão adversarial,
  * rodada 2): onde o alvo aceita o mesmo conteúdo como fato novo (2 rascunhos

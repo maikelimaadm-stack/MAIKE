@@ -13,7 +13,7 @@
  * Funciona como protocolo do MapLibre (`maike-sat://`). Sem Cache Storage
  * (teste em Node, navegador restrito) a fonte pede `https://` direto.
  */
-import maplibregl from "maplibre-gl";
+import { mapLibreCarregada } from "./carregarMapLibre.js";
 
 export const PROTOCOLO_SATELITE = "maike-sat";
 const NOME_DO_CACHE = "maike-satelite-v1";
@@ -168,6 +168,9 @@ export const carregarTileSatelite = async (params, abortController, deps = {}) =
 export const ativarSateliteGuardado = () => {
   if (registrado) return true;
   if (!sateliteGuardadoDisponivel()) return false;
+  // D-PROD-426: só com a biblioteca do mapa carregada (o satélite só entra num mapa já aberto).
+  const maplibregl = mapLibreCarregada();
+  if (!maplibregl) return false;
   try {
     maplibregl.addProtocol(PROTOCOLO_SATELITE, (params, abortController) =>
       carregarTileSatelite(/** @type {any} */ (params), abortController)
