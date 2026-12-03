@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Lock } from "lucide-react";
 import { listarTodosPontosSuplementacao } from "@/services/mapaService";
 import { listarEventosSuplementacao } from "@/services/loteManejoService";
 import useSetorAreas from "@/hooks/useSetorAreas";
@@ -531,17 +532,17 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
             <div className="mk-mv__trilho" aria-hidden>
               <span className="mk-mv__ponto" />
               <span className="mk-mv__linha" />
-              <span className="mk-mv__seta">▼</span>
+              <span className="mk-mv__seta">↓</span>
               <span className="mk-mv__ponto mk-mv__ponto--destino" />
             </div>
             <div className="mk-mv__locais">
               {origemFixa ?
               <div data-testid="mov-saida-fixa" className="mk-mv__campo mk-mv__campo--travado" aria-readonly="true">
-                  <span className="mk-mv__rotulo">Saindo de</span>
+                  <span className="mk-mv__rotulo"><Lock size={11} aria-label="bloqueado" />Saindo de</span>
                   <span className="mk-mv__valor">
-                    {[setorSaidaInfo?.nome, areaSaidaInfo ? (areaSaidaInfo.numero_area ? `${areaSaidaInfo.numero_area} - ${areaSaidaInfo.nome}` : areaSaidaInfo.nome) : null].filter(Boolean).join(" · ") || "pasto atual do lote"}
+                    {setorSaidaInfo?.nome ? `${setorSaidaInfo.nome} · ` : ""}
+                    <b>{areaSaidaInfo ? (areaSaidaInfo.numero_area ? `${areaSaidaInfo.numero_area} - ${areaSaidaInfo.nome}` : areaSaidaInfo.nome) : "pasto atual do lote"}</b>
                   </span>
-                  <span className="mk-mv__cadeado" aria-label="bloqueado">🔒</span>
                 </div> :
               <>
               <FL label="Setor de saída" required>
@@ -591,27 +592,31 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
           </div>
 
           <div className="mk-mv__cats" data-testid="mov-categorias">
+            <div className="mk-mv__cats-tit">Categorias</div>
             {formData.movimentacoes.map((mov, index) => {
               const todos = formData.mover_todos === 'sim';
               const marcada = mov.selecionada !== false;
               return (
-                <div key={mov.categoria} className="mk-mv__cat" data-testid="mov-categoria">
+                <div key={mov.categoria} className={`mk-mv__cat${!todos && !marcada ? ' mk-mv__cat--fora' : ''}`} data-testid="mov-categoria">
                   {!todos &&
                   <input type="checkbox" className="mk-mv__check" aria-label={`Mover ${mov.categoria}`} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
                   }
-                  <span className="mk-mv__cat-nome">{mov.categoria}</span>
-                  {todos || !marcada ?
-                  <span className="mk-mv__cat-total">{mov.quantidade_maxima} cab</span> :
+                  <span className="mk-mv__cat-txt">
+                    <span className="mk-mv__cat-nome">{mov.categoria}</span>
+                    {!todos && !marcada && <span className="mk-mv__cat-sub">{mov.quantidade_maxima} cab</span>}
+                  </span>
+                  {todos && <span className="mk-mv__cat-total">{mov.quantidade_maxima} cab</span>}
+                  {!todos && marcada &&
                   <span className="mk-mv__qtd">
                       <input type="number" inputMode="numeric" min="1" max={mov.quantidade_maxima} aria-label={`Quantidade de ${mov.categoria}`} className="mk-mv__qtd-ed" value={mov.quantidade}
                         onChange={(e) => { const v = e.target.value; if (v === '' || parseFloat(v) <= mov.quantidade_maxima) handleMovimentacaoChange(index, 'quantidade', v); }} />
                       <span className="mk-mv__de">de</span>
-                      <span className="mk-mv__qtd-max" aria-readonly="true">🔒{mov.quantidade_maxima}</span>
+                      <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${mov.quantidade_maxima}`}><Lock size={12} aria-hidden />{mov.quantidade_maxima}</span>
                     </span>
                   }
                 </div>);
             })}
-            <div className="mk-mv__resumo" data-testid="mov-resumo">Movendo <strong>{totalMovendo}</strong> de {totalDisponivel} cab</div>
+            <div className="mk-mv__resumo" data-testid="mov-resumo"><span>Movendo</span><strong>{totalMovendo} de {totalDisponivel} cab</strong></div>
           </div>
 
           <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={loading} textoAcao="Confirmar Movimentação" textoEnviando="Movimentando..." enviando={loading} />

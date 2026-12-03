@@ -19,3 +19,16 @@
 
 ## Verificação
 - `npm run verify:all`: tudo verde, menos `test:backend`, que pede banco local; o servidor não muda.
+
+## Ajuste de fidelidade (2026-12-03)
+O proprietário: "modelo que você gerou não está fiel ao da imagem".
+- "Entrando em" e a data saíam cinza: a regra padrão do campo (`.cadastro-b1 .mg-field … !important`) vencia. Agora ficam brancos, com borda fina.
+- Trilho: a origem é um anel cinza, a seta é ↓ e o destino uma bolinha verde.
+- "Saindo de" tem o cadeado antes do rótulo e o nome do pasto em negrito.
+- Categorias:
+  - ganharam o título "Categorias" e nomes em negrito;
+  - a caixa de marcar é verde e arredondada;
+  - a categoria desmarcada fica clara, com "N cab" embaixo;
+  - as caixas de quantidade são maiores, e o total travado leva o ícone de cadeado.
+- O resumo é "Movendo" à esquerda e "X de Y cab" em negrito à direita.
+- Conferido numa prévia real do formulário (navegador, 390 px) lado a lado com a imagem aprovada.
