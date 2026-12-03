@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { ArrowDown, Calendar, Check, ChevronDown, Lock, Search, X } from "lucide-react";
+import { ArrowDown, Calendar, ChevronDown, Lock, Search, X } from "lucide-react";
 import MobileSheet from "@/components/common/MobileSheet";
 import { listarTodosPontosSuplementacao } from "@/services/mapaService";
 import { listarEventosSuplementacao } from "@/services/loteManejoService";
@@ -736,6 +736,7 @@ function EscolhaPasto({ setores, areas, setorInicial, value, onChange }) {
       </button>
       {aberto ?
       <MobileSheet open onClose={() => setAberto(false)} label="Entrando em" title="Entrando em" initialLarge>
+          <div className="mk-mv__filtros">
           <div className="mk-mv__busca">
             <Search size={20} aria-hidden />
             <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar pasto…" aria-label="Pesquisar pasto" />
@@ -747,12 +748,13 @@ function EscolhaPasto({ setores, areas, setorInicial, value, onChange }) {
             <button key={s.id} type="button" role="radio" aria-checked={s.id === setorId} className={`mk-mv__setor${s.id === setorId ? " is-on" : ""}`} onClick={() => setSetorId(s.id)}>{s.nome}</button>
             )}
           </div>
+          </div>
           <div className="mk-mv__pastos" role="listbox" aria-label="Pastos">
             {!lista.length ? <div className="mk-mv__pastos-vazio">Nenhum pasto</div> : null}
             {lista.map((a) =>
             <button key={a.id} type="button" role="option" aria-selected={a.id === value} className={`mk-mv__pasto${a.id === value ? " is-on" : ""}`} onClick={() => { onChange(a); setAberto(false); }}>
-                <span>{nomeArea(a)}</span>
-                {a.id === value ? <Check size={20} aria-hidden /> : null}
+                <span className="mk-mv__radio" aria-hidden />
+                <span className="mk-mv__pasto-nome">{nomeArea(a)}</span>
               </button>
             )}
           </div>
