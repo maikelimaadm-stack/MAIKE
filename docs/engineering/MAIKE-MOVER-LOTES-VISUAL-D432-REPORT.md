@@ -49,3 +49,5 @@ Os botões de setor ficaram menores (32 px) e numa linha só, que rola para o la
 
 - Os pastos aparecem só pelo nome, sem o código do cadastro: no "Saindo de", no "Entrando em" e na lista.
 - A lista de pastos é marcada `data-no-sheet-drag`. Rolar a lista para cima não recolhe mais a folha; para fechar, arraste pelo topo da folha.
+
+- A letra da lista de pastos ficou do mesmo tamanho da dos filtros de setor (13 px).
