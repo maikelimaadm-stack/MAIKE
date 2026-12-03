@@ -50,7 +50,7 @@ import { useVoltar } from "@/lib/app/botaoVoltar";
 import { useLocalizacaoNoMapa } from "@/components/mapa/useLocalizacaoNoMapa";
 import { boundsDasAreas, lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
 import { parseVertices } from "@/lib/geografia/coords.js";
-import { fraseDoLotePego, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
+import { fraseDoLotePego, fraseDoMoverLotes, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
 import useBasemap from "../components/mapa/useBasemap";
 import BasemapAtribuicao from "../components/mapa/BasemapAtribuicao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -1382,6 +1382,8 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   const handleDragLotes = useCallback((newPos, lotesNaArea, areaId, allAreas) => {
     if (!mapaGeralPermissions.mover_lotes) return;
+    // D-PROD-430: arrastou (mapa do Google do app): um lote pego por toque antes fica solto
+    setLotePego(null);
     const orig = allAreas.find((a) => a.id === areaId);
     if (orig) {if (ptInPoly(newPos, parseVertices(orig.coordenadas?.coords))) {toast.error('Arraste para outra área');return;}}
     let dest = null;
@@ -1863,12 +1865,13 @@ export default function MapaGeral({ ativo = true } = {}) {
         <MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate} />
         }
 
-        {/* D-PROD-414: o mover dos lotes no mapa do Google é por dois toques: a faixa diz o próximo passo */}
+        {/* D-PROD-414: o mover dos lotes no mapa do Google é por dois toques: a faixa diz o próximo passo.
+            D-PROD-430: no app, o ícone também arrasta (segurar e arrastar até o pasto); a faixa diz isso primeiro. */}
         {moverPorToque && !editorAberto &&
         <div role="status" data-testid="faixa-mover-lote" className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
             <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
               <span className="truncate">
-                {lotePego ? fraseDoLotePego(lotePego, areas.find((a) => String(a.id) === lotePego.areaId)?.nome || '') : 'Mover lotes: toque no lote que quer mover'}
+                {lotePego ? fraseDoLotePego(lotePego, areas.find((a) => String(a.id) === lotePego.areaId)?.nome || '') : fraseDoMoverLotes(Boolean(mapaGoogleWeb?.arrastaLotes))}
               </span>
               {lotePego ?
               <button type="button" className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold" onClick={() => setLotePego(null)} data-testid="mover-lote-cancelar">Cancelar</button> :

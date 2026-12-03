@@ -436,6 +436,15 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
               const area = tag != null ? areasPorIdRef.current.get(String(tag)) : null;
               if (area) cliqueRef.current?.(area);
             });
+            // D-PROD-430: o ícone do lote arrastado (com o "Mover" ligado) foi solto: ele volta para o lugar dele e quem
+            // o pôs recebe o lugar onde o dedo soltou (o Mapa Geral abre a movimentação para o pasto desse lugar).
+            if (typeof mapa.setOnMarkerDragEndListener === "function") {
+              await mapa.setOnMarkerDragEndListener((/** @type {any} */ e) => {
+                const m = nativos.marcadorDoToque(e?.markerId);
+                nativos.devolver(e?.markerId);
+                if (m?.aoSoltar && Number.isFinite(e?.latitude) && Number.isFinite(e?.longitude)) m.aoSoltar(e.latitude, e.longitude);
+              });
+            }
           }
           // Todo toque fora de ícone nativo vai para o mapa: no APK antigo, o ícone de cima nesse ponto abre o detalhe
           // dele; sem ícone, a área nesse ponto.
@@ -478,6 +487,8 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
           alvoDosMarcadores
             ? {
                 definirMarcadores: (/** @type {string} */ g, /** @type {any[]} */ l) => alvoDosMarcadores.definir(g, l),
+                // D-PROD-430: os ícones dos lotes arrastam (marcadores do próprio mapa nativo)
+                arrastaLotes: Boolean(nativos && typeof mapa.setOnMarkerDragEndListener === "function"),
                 // D-PROD-379/384: nos marcadores do mapa nativo, o nome tem tamanho fixo e segue a tabela (regrasDosNomes.js)
                 nomesFixos: Boolean(nativos),
                 /** D-PROD-385: o ponto do mapa no meio da tela (a mira do editor), da última vez que o mapa parou. */

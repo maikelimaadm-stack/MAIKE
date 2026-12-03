@@ -62,7 +62,8 @@ describe("ML4 — o Mapa Geral usa a regra", () => {
     expect(src).toContain("aplicarToqueAoMover(toqueNoLoteAoMover({ pego: lotePegoRef.current, lotesTocados: l }));");
     expect(src).toContain("aplicarToqueAoMover(toqueNoPastoAoMover({ pego: lotePegoRef.current, areaTocadaId: area?.id }));");
     expect(src).toContain('data-testid="faixa-mover-lote"');
-    expect(src).toContain("Mover lotes: toque no lote que quer mover");
+    // D-PROD-430: a frase sem lote pego veio para a regra (`fraseDoMoverLotes`; no app ensina o arrastar)
+    expect(src).toContain("fraseDoMoverLotes(Boolean(mapaGoogleWeb?.arrastaLotes))");
   });
   it("mover pelo toque e pelo arrastar abrem a mesma movimentação com o pasto de destino", () => {
     expect(src).toContain("abrirMovimentacaoPara(acao.lotes, acao.destinoId);");
