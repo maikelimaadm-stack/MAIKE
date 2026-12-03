@@ -38,3 +38,4 @@ O proprietário: "modelo que você gerou não está fiel ao da imagem".
 - Ícones vetoriais (lucide).
 - "Entrando em" abre uma folha com pesquisa, o setor (um só) e os pastos do setor, só com o nome.
 - A Pesagem e os outros lançamentos ficam para depois, num PR separado.
+- Correção: na folha "Entrando em", a pesquisa e os setores encolhiam e se sobrepunham à lista. Agora ficam fixos no topo e só a lista de pastos rola.
