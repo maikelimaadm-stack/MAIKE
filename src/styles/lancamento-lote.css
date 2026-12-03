@@ -1374,3 +1374,8 @@
 .mk-mv__pasto.is-on .mk-mv__radio { border-color: #40de63; }
 .mk-mv__pasto.is-on .mk-mv__radio::after { content: ""; width: 10px; height: 10px; border-radius: 9999px; background: #40de63; }
 .mk-mv__filtros ~ .mk-mv__pastos { flex: 0 1 auto; }
+/* Setores compactos: uma linha só, rola para o lado sem barra visível. */
+.mk-mv__setores { flex-wrap: nowrap; gap: 6px; -webkit-overflow-scrolling: touch; -ms-overflow-style: none; scrollbar-width: none; }
+.mk-mv__setores::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.mk-mv__setor { height: 32px; padding: 0 12px; font-size: 13px; }
+.mk-mv__setor-tit { margin-bottom: 6px; }
