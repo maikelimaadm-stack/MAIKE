@@ -197,6 +197,7 @@ function LinhaDaTabela({ lote, cols, onAbrir, zebra = false }) {
             <strong>{lote.nome}</strong>
             <small>{lote.sub}</small>
             {lote.grupo?.avisoIdentificador ? <small className="mk-dp-aviso-ident" data-testid="aviso-identificador">{lote.grupo.avisoIdentificador}</small> : null}
+            {lote.aguardandoEnvio ? <small className="mk-dp-aviso-ident" data-testid="aviso-aguardando-envio">aguardando envio</small> : null}
           </span>
         </button>
       </div>

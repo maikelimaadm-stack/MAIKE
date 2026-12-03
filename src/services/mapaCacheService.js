@@ -20,6 +20,7 @@
  */
 
 import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
+import { comManejosDoRebanhoAguardando } from '@/services/rebanhoAguardandoEnvioService';
 import {
   getEntityCacheItems,
   getEntityCacheRecord,
@@ -288,6 +289,9 @@ const VISAO_DO_QUE_ESPERA_ENVIO = {
   areas: (itens, empresaId) => comFilaDaEntidade('AreaPastagem', itens, empresaId, { ativo: true }, ativoNoMapa),
   pontos: (itens, empresaId) => comFilaDaEntidade('PontoReferencia', itens, empresaId, { ativo: true }, ativoNoMapa),
   linhas: (itens, empresaId) => comFilaDaEntidade('LinhaGeografica', itens, empresaId, { ativo: true }, ativoNoMapa),
+  // D-PROD-429: os manejos do rebanho feitos SEM internet (mover, morte, abate, nascimento, pesagem, mudança de
+  // categoria, identificador) já contam no mapa, no resumo e nos formulários.
+  lotes: (itens, empresaId) => comManejosDoRebanhoAguardando(itens, empresaId),
   leiturasCocho: async (itens, empresaId) => [...(await leiturasAguardandoEnvio(empresaId)), ...SEM_MARCAS(itens)],
   eventosSuplementacao: (itens, empresaId) => comLancamentosAguardandoEnvio(SEM_MARCAS(itens), empresaId),
   estoqueLotes: async (itens, empresaId) =>

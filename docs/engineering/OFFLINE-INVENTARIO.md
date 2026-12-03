@@ -1,6 +1,6 @@
 # Inventário: o que funciona sem internet (app)
 
-Situação em **2026-12-03**, revisada na D-PROD-428: o código foi lido, os documentos conferidos e o app foi testado
+Situação em **2026-12-03**, revisada na D-PROD-428 e atualizada na D-PROD-429 (manejos do rebanho): o código foi lido, os documentos conferidos e o app foi testado
 sem internet (o build fazendo papel do APK, com a conta do proprietário, só leitura). Atualizar a cada manejo que
 passar a funcionar sem internet.
 
@@ -49,9 +49,11 @@ passar a funcionar sem internet.
 | `deposito.cancelamento-transferencia` | cancelar uma transferência já enviada | D-PROD-298 |
 | `tarefa.acao` | iniciar, pausar, retomar, concluir, reabrir, cancelar | D-PROD-398 |
 | `tarefa.comentario` | comentário com texto, foto ou áudio | D-PROD-398 |
+| `rebanho.comando` | manejos do lote: mover, saída, morte, nascimento, pesar, mudar categoria, identificador (o fechamento do consumo da origem sobe junto, depois da confirmação) | **D-PROD-429** |
 
 Enquanto espera, o aparelho já mostra o efeito (o cocho com o trato, o saldo do depósito descontado, o histórico com
-"aguardando envio"). Só o **último** de cada sequência se edita ou exclui (D-PROD-311).
+"aguardando envio", os grupos do rebanho com as cabeças movidas e o aviso "aguardando envio"). Um grupo que nasceu de
+um manejo sem internet tem id provisório; o manejo seguinte nele espera o primeiro subir e sai com o id real. Só o **último** de cada sequência se edita ou exclui (D-PROD-311).
 
 ### Fila antiga, por cadastro (`offlineEntityRuntime`)
 
@@ -74,18 +76,20 @@ ponto e linha simples, régua e GPS. O que foi criado sem internet aparece no ma
 
 | O quê | Por quê |
 |---|---|
-| **Manejos do lote**: mover, pesar, morte, saída, nascimento, mudar categoria, identificador, editar informação | comando direto; sem internet o formulário abre, mas ao gravar avisa "Sem conexão… Nada foi gravado" (`MANEJO_REBANHO_OFFLINE`). É a próxima missão |
+| **Editar informação** do grupo do rebanho | comando direto (os outros manejos do lote funcionam sem internet desde a D-PROD-429) |
+| Sobras do cocho do destino ao mover | abrem um lançamento novo no cocho; sem internet o formulário não as oferece |
 | Cancelar ou excluir uma movimentação do rebanho; corrigir ou excluir uma entrada de animais | só com confirmação do servidor |
 | Entrada, saída e ajuste de estoque; transferência com vários produtos | gravação direta, sem fila |
 | Excluir pasto ou ponto ligado a cocho, depósito ou bebedouro; importar KML/KMZ | o servidor confere as ligações |
-| Números calculados pelo servidor (saldo, posição do rebanho depois de um manejo, fechamento do cocho por cabeças × dias) | só atualizam com internet; sem internet o fechamento usa a conta simples |
+| Números calculados pelo servidor (saldo, fechamento do cocho por cabeças × dias, projeção de peso depois da pesagem, descanso dos pastos) | só atualizam com internet; sem internet o fechamento usa a conta simples, e a posição do rebanho depois de um manejo é a conta do aparelho (D-PROD-429) |
+| Histórico de movimentação com o manejo que espera envio | o histórico mostra o que o servidor gravou; o que espera está na janela "Sincronização" |
 | Comentários de tarefa nunca aberta com internet | a lista dela não foi baixada |
 | Satélite de região nunca vista com internet | política do provedor de imagens |
 
 ## Em aberto (ver as decisões citadas)
 
-- **Lotes sem internet** (próxima missão): os manejos do lote no motor (`rebanho.*`), `cocho.lancamento` na `versao: 2`,
-  fim da janela dos nomes antigos da entrada e subir `nativoMinimo` — plano em
+- **Lotes sem internet, etapa 2:** `cocho.lancamento` na `versao: 2`, fim da janela dos nomes antigos da entrada e subir
+  `nativoMinimo` (a etapa 1, os manejos no motor, é a D-PROD-429) — plano em
   [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) §5.
 - **Versão mínima de verdade:** hoje `nativoMinimo` só impede a atualização automática de chegar a um APK antigo; não
   bloqueia o app nem os envios dele, e o servidor não sabe a versão de quem envia (D-PROD-343, "O que ficou").

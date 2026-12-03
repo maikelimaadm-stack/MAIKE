@@ -10,7 +10,6 @@ import { getCurrentUser } from "@/services/sessionService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { aposEscritaNoRebanho } from "./invalidarCachesMapa";
 import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
-import { aplicarFechamentoSeAindaAberto } from "@/services/suplementacaoService";
 import { toast } from "sonner";
 import AcoesDoLote from "./AcoesDoLote";
 import FormularioMovimentacaoLote from "../lotes/FormularioMovimentacaoLote";
@@ -32,8 +31,7 @@ import { escopoValido } from "@/components/mapa/detalhes-lote/preferencias";
 import "@/styles/mk-detalhes-lote.css";
 import { IconeEditarInformacao, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao, IconeMorte, IconeMoverAnimais, IconeMudarCategoria, IconeNascimento, IconePesar, IconeSaida } from "@/components/mapa/IconesManejo";
 import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpoTransferenciaLedger, ehPosicaoDoLedger, ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
-import { enviarManejoRebanho, enviarBaixaRebanho, enviarTransferenciaLedger, enviarIdentificador, mensagemDaTransferenciaLedger, mensagemDoErro, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
-import { escopoDoUsuario } from "../lotes/ExcluirMovimentacao";
+import { registrarComandoDoRebanho, mensagemDeGuardadoNoAparelho, mensagemDaTransferenciaLedger, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 
 /**
@@ -44,6 +42,9 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
  * (D-PROD-413): toda fazenda está no ledger; sem posição na tela (nada a manejar),
  * o manejo é recusado aqui, sem requisição.
  */
+/** D-PROD-429: a ação que só existe com o grupo já no servidor. */
+const AVISO_GRUPO_SO_NO_APARELHO = 'Este grupo nasceu de um manejo feito sem internet e ainda espera envio: editar a informação dele fica para depois do envio.';
+
 const recusarManejoSemLedger = () => {
   toast.error(MENSAGENS_MANEJO_REBANHO.REBANHO_LEDGER_INATIVO);
 };
@@ -88,6 +89,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const transferenciaEmAndamento = useRef(false);
   /** PR174-R1: aviso quando a transferência gravou e um passo seguinte (fechamento do consumo, sobras) falhou. */
   const avisoSobrasLedger = useRef(/** @type {string|null} */ (null));
+  /** D-PROD-429: a transferência ficou guardada no aparelho (sem internet). */
+  const transferenciaGuardada = useRef(false);
   // PR174-R1 (D-PROD-107): no ledger TODOS os manejos (Morte, Abate, Nascimento,
   // Pesagem, Mudança de Categoria, Transferência) vão pelos mesmos
   // comandos atômicos do servidor, que operam sobre as POSIÇÕES desta área.
@@ -276,6 +279,9 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   }), [permissions]);
 
   const movimentacaoMutation = useMutation({
+    // D-PROD-429: sem internet a transferência fica guardada no aparelho. Com o modo padrão ('online') o React Query
+    // PAUSARIA a mutação sem internet e o botão ficaria "Movimentando…" para sempre.
+    networkMode: 'always',
     mutationFn: async (formData) => {
       console.log('🔄 INICIANDO MOVIMENTAÇÃO');
       if (!modoLedger) {
@@ -393,33 +399,41 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         if (!chaveTransferenciaLedger.current) {
           chaveTransferenciaLedger.current = `ledger-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
         }
-        let resposta;
+        // D-PROD-137 (SUP-01): o fechamento do consumo da ORIGEM, calculado no
+        // passo do consumo, só é gravado com a transferência confirmada (recusa,
+        // cancelamento e offline não deixam período fechado sem o gado ter saído).
+        // D-PROD-429: vai junto da transferência e o envio dela o aplica depois da
+        // confirmação — também quando ela fica guardada sem internet e sobe depois.
+        // Só grava se o período continua aberto (não sobrescreve quem fechou no meio tempo).
+        const fechamentos = Array.isArray(dadosLedger.fechamentos_consumo) ? dadosLedger.fechamentos_consumo : [];
+        const origens = [...new Set(lotes.filter((l) => corpo.itens.some((i) => i.posicao_id === l.id)).map((l) => l.area_atual_id).filter(Boolean))];
+        const nomeOrigem = lotes.find((l) => l.area_atual_id === origens[0])?.area_atual_nome || 'pasto';
+        const totalMovido = corpo.itens.reduce((s, i) => s + Number(i.quantidade || 0), 0);
+        const rotulo = `Transferência · ${totalMovido} cab · ${nomeOrigem} → ${areaEntrada?.nome || 'pasto'}`;
+        let envio;
         try {
-          resposta = /** @type {any} */ (await enviarTransferenciaLedger({ operation_id: chaveTransferenciaLedger.current, ...corpo }, { escopo: escopoDoUsuario(user) }));
+          envio = await registrarComandoDoRebanho('transferencia', corpo, {
+            operationId: chaveTransferenciaLedger.current,
+            empresaId: empresaSelecionadaId,
+            tela: { rotulo, areas: [...origens, corpo.area_destino_id], area_destino_nome: areaEntrada?.nome ?? null },
+            fechamentos,
+          });
         } catch (erro) {
           throw Object.assign(new Error('ledger'), { mensagemTela: mensagemDaTransferenciaLedger(erro) });
         }
-        const avisosFechamento = [];
-        // D-PROD-137 (SUP-01): o fechamento do consumo da ORIGEM, calculado no
-        // passo do consumo, só é gravado agora — com a transferência confirmada
-        // (recusa, cancelamento e offline não deixam período fechado sem o gado
-        // ter saído). Também no replay: nesta abertura do diálogo ele só roda
-        // depois de uma resposta de sucesso, então um replay significa que a
-        // resposta anterior se perdeu antes dele. E só grava se o período
-        // continua aberto (não sobrescreve quem fechou no meio tempo).
-        const fechamentos = Array.isArray(dadosLedger.fechamentos_consumo) ? dadosLedger.fechamentos_consumo : [];
-        const naoFechados = [];
-        const jaFechados = [];
-        for (const fechamento of fechamentos) {
-          const cocho = fechamento?.ponto_nome || 'cocho';
-          try {
-            const r = await aplicarFechamentoSeAindaAberto(fechamento);
-            if (r.motivo === 'ja_fechado') jaFechados.push(cocho);
-            else if (!r.aplicado) naoFechados.push(`${cocho} (período não encontrado)`);
-          } catch (erroFechamento) {
-            naoFechados.push(`${cocho} (${/** @type {any} */ (erroFechamento)?.message || 'erro'})`);
+        if (envio.aguardandoEnvio) {
+          // As sobras do destino abrem um lançamento novo no cocho: só com internet (o formulário já não as oferece
+          // sem internet). Se a rede caiu bem no envio, com sobras escolhidas, a pessoa fica sabendo.
+          transferenciaGuardada.current = true;
+          if (Array.isArray(dadosLedger.sobras_destino_aproveitar) && dadosLedger.sobras_destino_aproveitar.length > 0) {
+            avisoSobrasLedger.current = 'As sobras do cocho do destino NÃO foram registradas: registre a suplementação no cocho do destino quando houver internet.';
           }
+          return [];
         }
+        const resposta = /** @type {any} */ (envio.resposta);
+        const avisosFechamento = [];
+        const naoFechados = resposta?.fechamento_consumo?.naoFechados ?? [];
+        const jaFechados = resposta?.fechamento_consumo?.jaFechados ?? [];
         if (naoFechados.length) {
           avisosFechamento.push(`Transferência registrada, mas o consumo de ${naoFechados.join(', ')} NÃO foi fechado. Feche-o no cocho (Lançar).`);
         }
@@ -444,7 +458,15 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       }
     },
     onSuccess: async () => {
-      if (avisoSobrasLedger.current) {
+      if (transferenciaGuardada.current) {
+        transferenciaGuardada.current = false;
+        if (avisoSobrasLedger.current) {
+          toast.warning(`${mensagemDeGuardadoNoAparelho('Transferência')} ${avisoSobrasLedger.current}`);
+          avisoSobrasLedger.current = null;
+        } else {
+          toast.info(mensagemDeGuardadoNoAparelho('Transferência'));
+        }
+      } else if (avisoSobrasLedger.current) {
         toast.warning(avisoSobrasLedger.current);
         avisoSobrasLedger.current = null;
       } else {
@@ -469,12 +491,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     // servidor responder e um segundo toque não vira segundo envio (achado no E2E).
     if (modoLedger) {
       if (transferenciaEmAndamento.current) return;
-      // Offline o React Query PAUSA a mutação (networkMode 'online') e o botão
-      // ficaria "Movimentando…" para sempre: recusa explícita antes de tudo.
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        toast.error(mensagemDoErro({ code: 'MANEJO_REBANHO_OFFLINE' }));
-        return;
-      }
+      // D-PROD-429: sem internet a transferência fica guardada no aparelho (a mutação roda com `networkMode: 'always'`).
       transferenciaEmAndamento.current = true;
       try {
         await movimentacaoMutation.mutateAsync(formData);
@@ -506,7 +523,19 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     setEnviandoBaixa(true);
     try {
       const corpo = corpoBaixa({ tipo, empresaId: empresaSelecionadaId, areaId: areaDoManejo(), data, observacoes: formData.observacoes, linhas: formData.linhas, loteIds: lotes.map((l) => l.id) });
-      const resposta = /** @type {any} */ (await enviarBaixaRebanho(corpo, { escopo: escopoDoUsuario(user) }));
+      const total = (corpo.linhas || []).reduce((s, l) => s + Number(l.quantidade || 0), 0);
+      const envio = await registrarComandoDoRebanho('baixa', corpo, {
+        empresaId: empresaSelecionadaId,
+        tela: { rotulo: `${tipo} · ${total} cab · ${nomeDoPastoDoManejo()}`, area_nome: nomeDoPastoDoManejo() },
+      });
+      if (envio.aguardandoEnvio) {
+        toast.info(mensagemDeGuardadoNoAparelho(tipo));
+        fechar(false);
+        onClose();
+        void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
+        return;
+      }
+      const resposta = /** @type {any} */ (envio.resposta);
       const distribuicao = (resposta?.movimentacao?.baixa?.lotes || []).map((l) => `${l.nome}: ${l.quantidade}`).join(', ');
       toast.success(
         resposta?.replay
@@ -533,20 +562,41 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
    * POST+PATCH soltos). Erro: nada gravado, mensagem clara; o formulário fica
    * aberto para corrigir ou reenviar o MESMO registro (mesma chave).
    */
+  const manejoEmAndamento = useRef(false);
   const executarManejoRebanho = async (corpo, rotulo, fechar) => {
     if (!modoLedger) return recusarManejoSemLedger();
+    // Trava síncrona: um segundo toque antes da resposta não vira um segundo manejo.
+    if (manejoEmAndamento.current) return;
+    manejoEmAndamento.current = true;
     try {
-      const resposta = /** @type {any} */ (await enviarManejoRebanho(corpo, { escopo: escopoDoUsuario(user) }));
-      toast.success(resposta?.replay ? `${rotulo}: o servidor já tinha este registro (nada duplicado)` : `${rotulo} registrado`);
+      const cabecas = (corpo.linhas || []).reduce((s, l) => s + Number(l.quantidade || 0), 0);
+      const envio = await registrarComandoDoRebanho('manejo', corpo, {
+        empresaId: empresaSelecionadaId,
+        tela: {
+          rotulo: `${rotulo}${cabecas > 0 ? ` · ${cabecas} cab` : ''} · ${nomeDoPastoDoManejo()}`,
+          area_nome: nomeDoPastoDoManejo(),
+          categorias_manejo_nome: nomesDasCategoriasDeManejo(),
+        },
+      });
+      const resposta = /** @type {any} */ (envio.resposta);
+      if (envio.aguardandoEnvio) toast.info(mensagemDeGuardadoNoAparelho(rotulo));
+      else toast.success(resposta?.replay ? `${rotulo}: o servidor já tinha este registro (nada duplicado)` : `${rotulo} registrado`);
       fechar(false);
       onClose();
       void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
     } catch (erro) {
       toast.error(mensagemDaTransferenciaLedger(erro));
+    } finally {
+      manejoEmAndamento.current = false;
     }
   };
 
   const areaDoManejo = () => lotes[0]?.area_atual_id;
+  /** D-PROD-429: o nome do pasto no rótulo da janela Sincronização. */
+  const nomeDoPastoDoManejo = () => lotes[0]?.area_atual_nome || 'pasto';
+  /** D-PROD-429: nome da categoria de manejo nova (o grupo que nasce no aparelho já aparece com ele). */
+  const nomesDasCategoriasDeManejo = () =>
+    Object.fromEntries((Array.isArray(categoriasManejo) ? categoriasManejo : []).filter((c) => c?.id).map((c) => [c.id, c.nome ?? null]));
 
   /**
    * Etapa 4: manejo "Identificador" de um grupo do modelo novo (pasto +
@@ -557,8 +607,17 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const enviarIdentificadorDoGrupo = async (corpo) => {
     if (!modoLedger) return recusarManejoSemLedger();
     try {
-      const resposta = /** @type {any} */ (await enviarIdentificador(corpo, { escopo: escopoDoUsuario(user) }));
-      toast.success(resposta?.replay ? 'Identificador: o servidor já tinha este registro (nada duplicado)' : 'Identificador registrado');
+      const grupo = (lotes || []).find((l) => l.id === corpo.posicao_id);
+      const envio = await registrarComandoDoRebanho('identificador', corpo, {
+        empresaId: empresaSelecionadaId,
+        tela: {
+          rotulo: `Identificador · ${corpo.quantidade} cab · ${grupo?.nome || nomeDoPastoDoManejo()}`,
+          areas: grupo?.area_atual_id ? [grupo.area_atual_id] : [],
+        },
+      });
+      const resposta = /** @type {any} */ (envio.resposta);
+      if (envio.aguardandoEnvio) toast.info(mensagemDeGuardadoNoAparelho('Identificador'));
+      else toast.success(resposta?.replay ? 'Identificador: o servidor já tinha este registro (nada duplicado)' : 'Identificador registrado');
       setShowIdentificador(false);
       onClose();
       void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
@@ -612,6 +671,12 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         const abrirRenomear = () => {
           // D-PROD-139: no ledger, edita nome e identificação da POSIÇÃO (este
           // grupo nesta área) por comando próprio; o Cadastro de Lotes não é escrito.
+          // D-PROD-429: um grupo que só existe no aparelho (nasceu de um manejo feito sem internet) ainda não tem
+          // posição no servidor: editar a informação dele fica para depois do envio.
+          if (lotes.length === 1 && lotes[0]?._grupoNovoNoAparelho) {
+            toast.info(AVISO_GRUPO_SO_NO_APARELHO);
+            return;
+          }
           if (lotes.length === 1) {
             setLoteParaRenomear(lotes[0]);
           } else {
@@ -750,7 +815,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           {!loteParaRenomear && lotes.length > 1 ?
             <div className="mk-ll">
               <p className="mk-ll__texto">Selecione o grupo desta área para editar:</p>
-              {lotes.map((l) =>
+              {lotes.filter((l) => !l._grupoNovoNoAparelho).map((l) =>
               <button type="button" key={l.id} className="mk-ll__opcao" onClick={() => {
                 setLoteParaRenomear(l);
               }}>
