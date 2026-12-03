@@ -12167,7 +12167,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Mudança de categoria:** uma escolha só — "Para" lista as categorias do cadastro ativas, do mesmo sexo, menos a do próprio grupo. A oficial nova sai da escolhida. Sem destino, avisa.
 - **Servidor:** a linha da Mudança aceita `categoria_manejo_id_atual` (opcional). Com ele, a mudança dentro da mesma faixa oficial (mamando → desmama) passa e só tira do grupo daquela categoria; sem ele, tudo como antes. Só vale no app depois do merge na `main` (o app de teste usa a API de produção).
 - **Entrada de animais:** uma coluna "Categoria" (a do cadastro) e "Sexo"; a coluna da oficial sai.
-- **Dados de produção (sem mexer):** "GARROTE 13 A 24 MESES" Fêmea 37+ e "TESTE" Macho 0–8 estão mal configuradas; corrigir só com o GO do proprietário.
+- **Dados de produção:** "GARROTE 13 A 24 MESES" Fêmea 37+ e "TESTE" Macho 0–8 estavam mal configuradas. Com o GO do proprietário ("já corrija por favor", 2026-12-03), as duas foram **inativadas** (`ativo = false`, como o botão Inativar do cadastro). Nenhum grupo, linha de entrada nem regra de formulação apontava para elas. Reverter: reativar no cadastro.
 - **Testes:** `tests/smoke/categoriaCadastroD435.test.jsx`; reescritos os da Mudança (`mudancaCategoriaManejoDestino`); ajustados `pesagemVisualD433`, `subiconeLote`, `rebanhoEtapa4Identificador`; servidor: R4b em `backend/tests/r2eR5ComandosLedgerConvertidos.test.mjs`.
 
 <!-- Próxima decisão: D-PROD-436 -->

@@ -30,7 +30,7 @@ A Mudança aceita `categoria_manejo_id_atual` (opcional). Serve para trocar entr
 - "GARROTE 13 A 24 MESES" cadastrada como Fêmea, 37+ meses: deriva "Vaca + 36".
 - "TESTE" Macho 0–8: mesma faixa de BEZERRO MAMANDO; o nascimento de macho fica ambíguo.
 
-Corrigir só com o GO do proprietário.
+**Corrigido em 2026-12-03, com o GO do proprietário:** as duas foram inativadas (`UPDATE "CADCATEGORIA" SET ativo = false` só nesses dois ids, com a condição de não haver grupo nelas). Antes, conferido: 0 grupos (`PosicaoRebanho`), 0 linhas de entrada (`CADANIMAISLINHA`), 0 regras de formulação (`CADFORMULACAOREGRA`). O servidor só usa categorias ativas; com isso some a ambiguidade do nascimento de macho (BEZERRO MAMANDO fica a única de 0–8). Para desfazer, reativar no cadastro.
 
 ## Verificação
 
