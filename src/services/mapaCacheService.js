@@ -20,6 +20,7 @@
  */
 
 import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
+import { comManejosDoRebanhoAguardando } from '@/services/rebanhoAguardandoEnvioService';
 import {
   getEntityCacheItems,
   getEntityCacheRecord,
@@ -63,6 +64,7 @@ import {
   listEventosSanitarios,
   listManejosTecnicos,
 } from '@/apis/rebanho';
+import { EVENTO_SERVIDOR_DE_VOLTA } from '@/lib/app/servidorDeVolta';
 
 export const MIN_REFRESH_INTERVAL_MS = 60000;
 export const RATE_LIMIT_COOLDOWN_MS = 120000;
@@ -287,6 +289,9 @@ const VISAO_DO_QUE_ESPERA_ENVIO = {
   areas: (itens, empresaId) => comFilaDaEntidade('AreaPastagem', itens, empresaId, { ativo: true }, ativoNoMapa),
   pontos: (itens, empresaId) => comFilaDaEntidade('PontoReferencia', itens, empresaId, { ativo: true }, ativoNoMapa),
   linhas: (itens, empresaId) => comFilaDaEntidade('LinhaGeografica', itens, empresaId, { ativo: true }, ativoNoMapa),
+  // D-PROD-429: os manejos do rebanho feitos SEM internet (mover, morte, abate, nascimento, pesagem, mudança de
+  // categoria, identificador) já contam no mapa, no resumo e nos formulários.
+  lotes: (itens, empresaId) => comManejosDoRebanhoAguardando(itens, empresaId),
   leiturasCocho: async (itens, empresaId) => [...(await leiturasAguardandoEnvio(empresaId)), ...SEM_MARCAS(itens)],
   eventosSuplementacao: (itens, empresaId) => comLancamentosAguardandoEnvio(SEM_MARCAS(itens), empresaId),
   estoqueLotes: async (itens, empresaId) =>
@@ -398,6 +403,8 @@ const mereceCooldown = (erro) =>
 // com o sinal bom.
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => rateLimitedUntil.clear());
+  // D-PROD-426: o mesmo quando o servidor volta a responder sem o aviso `online` (ver `servidorDeVolta.js`).
+  window.addEventListener(EVENTO_SERVIDOR_DE_VOLTA, () => rateLimitedUntil.clear());
 }
 
 /**

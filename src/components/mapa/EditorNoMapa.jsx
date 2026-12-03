@@ -22,6 +22,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { COR_DESENHO } from "@/lib/maplibre/estiloAreas.js";
 import { CLIQUE_MAXIMO_PX, MEDIDA_VISUAL, VISUAL, alvoNaTela, alvosDoIma, cabeNaTela, grudar, hectaresDepoisDaForma, mesmosPontos, metrosDoLado, pontosDoMeio, temMouse } from "@/lib/mapaNativo/editorNoMapa.js";
 import "@/styles/editor-no-mapa.css";
+import { useVoltar } from "@/lib/app/botaoVoltar";
 
 const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "mapa-pontos-supl"];
 /** O que o Mapa Geral relê depois de cada gravação daqui: só o que mudou (e não as doze leituras do mapa). */
@@ -702,6 +703,11 @@ export default function EditorNoMapa({
     else sairDoDesenho();
   };
   const rotuloDoVoltar = passoAtras ? "Cancelar" : parado ? "Fechar editor" : soRegua ? "Fechar régua" : pedido?.acao === "lote" && !lote.itens.length ? "Fechar" : "Descartar";
+  // D-PROD-427: o voltar do Android é o mesmo ✕ do cabeçalho do editor (um passo de cada vez); com a janela dos dados
+  // aberta por cima, ela recebe o voltar (como o ✕ Descartar dela).
+  useVoltar(voltar);
+  const janelaRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  useVoltar(() => descartarJanela(), { ativo: Boolean(janela), camada: janelaRef });
 
   // o que os ouvintes (toque no desenho, mouse no mapa) usam: sempre o de agora, sem religar a cada mudança
   maoRef.current = {
@@ -1039,7 +1045,7 @@ export default function EditorNoMapa({
 
       {/* a janela dos dados, por cima do mapa: ✕ Descartar · título · ✓ Salvar, e o formulário de sempre */}
       {janela && createPortal(
-        <div className="mk-editor-janela" role="dialog" aria-modal="true" aria-label="Dados" data-testid="editor-janela">
+        <div ref={janelaRef} className="mk-editor-janela" role="dialog" aria-modal="true" aria-label="Dados" data-testid="editor-janela">
           <div className="mk-mhdr mk-mhdr--edit mk-editor-janela__cab">
             <button type="button" className="mk-mhdr__round" aria-label="Descartar" title="Descartar" onClick={descartarJanela}>
               <X size={20} aria-hidden />
@@ -1213,9 +1219,12 @@ function Opcao({ icone, texto, onClick }) {
 /** A folha de baixo das escolhas: ✕, o título e os blocos (ícone em cima, nome embaixo), lado a lado.
  * @param {{ titulo: string, onFechar: () => void, children: React.ReactNode, testId?: string }} p */
 function Folha({ titulo, onFechar, children, testId }) {
+  const folhaRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  // D-PROD-427: o voltar do Android fecha a folha (o mesmo ✕).
+  useVoltar(onFechar, { camada: folhaRef });
   return (
     <div className="mk-editor-mapa__fundo mk-editor-mapa__fundo--leve" onClick={onFechar}>
-      <div className="mk-editor-mapa__folha" onClick={(e) => e.stopPropagation()} data-testid={testId} role="dialog" aria-label={titulo}>
+      <div ref={folhaRef} className="mk-editor-mapa__folha" onClick={(e) => e.stopPropagation()} data-testid={testId} role="dialog" aria-label={titulo}>
         <div className="mk-editor-mapa__folha-cab">
           <button type="button" className="mk-mhdr__round" aria-label="Fechar" onClick={onFechar}>
             <X size={20} aria-hidden />

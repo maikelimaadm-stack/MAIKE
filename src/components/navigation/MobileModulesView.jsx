@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { useVoltar } from "@/lib/app/botaoVoltar";
 import {
   Boxes,
   Briefcase,
@@ -88,10 +89,14 @@ const contarTelas = (n) => `${n} ${n === 1 ? "tela" : "telas"}`;
  *   moduloAtualId: string | null,
  *   paginaAtualUrl: string | null,
  *   onAbrirTela: (event: React.MouseEvent, url: string) => void,
+ *   onVoltar?: (() => void) | null,
  * }} props
  */
-export default function MobileModulesView({ menuItems, moduloId, onModulo, moduloAtualId, paginaAtualUrl, onAbrirTela }) {
+export default function MobileModulesView({ menuItems, moduloId, onModulo, moduloAtualId, paginaAtualUrl, onAbrirTela, onVoltar = null }) {
   const [busca, setBusca] = React.useState("");
+  const raizRef = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  // D-PROD-427: o voltar do Android: de um módulo para todos os módulos; de todos os módulos, fecha.
+  useVoltar(() => onVoltar?.(), { ativo: Boolean(onVoltar), camada: raizRef });
   const termo = busca.trim().toLowerCase();
 
   const modulos = React.useMemo(
@@ -138,7 +143,7 @@ export default function MobileModulesView({ menuItems, moduloId, onModulo, modul
   };
 
   return (
-    <div className="mk-mods lg:hidden" role="dialog" aria-label="Módulos">
+    <div ref={raizRef} className="mk-mods lg:hidden" role="dialog" aria-label="Módulos">
       <div className="mk-mods__inner">
         <div className="mk-pill" role="search">
           {busca ? (

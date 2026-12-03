@@ -3,6 +3,9 @@ import { Aviso, Cartao, Celula, Chip, Grade, Linha, SecaoDetalhe } from "@/compo
 import { IconeCategoria } from "@/components/mapa/detalhes-lote/pecas";
 import { VAZIO, camposDoLote, fmtDataCurta, fmtNum } from "@/components/mapa/detalhes-lote/catalogo";
 
+/** D-PROD-429: o grupo mexido por um manejo feito sem internet que ainda espera envio. */
+const AVISO_AGUARDANDO_ENVIO = "Manejo feito sem internet aguardando envio: os números já contam com ele.";
+
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').LoteVm} LoteVm */
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').CampoTexto} CampoTexto */
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').Situacao} Situacao */
@@ -191,6 +194,11 @@ export function BlocosLote({ lote, mostrarNome = true, categoriaNoCabecalho = fa
         sub={sub || undefined}
         chip={<ChipSituacao situacao={lote.situacao} />}
       />
+      {lote.aguardandoEnvio ? (
+        <Aviso tom="neutro">
+          <span data-testid="aviso-aguardando-envio">{AVISO_AGUARDANDO_ENVIO}</span>
+        </Aviso>
+      ) : null}
       {lote.alertas.map((a) => (
         <Aviso key={a.tipo} tom={a.nivel >= 2 ? "atencao" : "neutro"}>
           {a.frase}

@@ -70,6 +70,8 @@ describe("maplibre/lifecycle", () => {
   });
 
   it("createEditorMap + dispose chama map.remove e impede late-init lógico", async () => {
+    // D-PROD-426: a biblioteca do mapa carrega sob demanda; quem cria o mapa espera ela.
+    await (await import("@/lib/maplibre/carregarMapLibre.js")).carregarMapLibre();
     const { createEditorMap, ensureBusinessLayers } = await import("@/lib/maplibre/lifecycle.js");
     const container = document.createElement("div");
     const { map, dispose, getCancelled } = createEditorMap(container, { basemapId: "ruas" });
@@ -83,6 +85,8 @@ describe("maplibre/lifecycle", () => {
   });
 
   it("ensureBusinessLayers é idempotente", async () => {
+    // D-PROD-426: a biblioteca do mapa carrega sob demanda; quem cria o mapa espera ela.
+    await (await import("@/lib/maplibre/carregarMapLibre.js")).carregarMapLibre();
     const { createEditorMap, ensureBusinessLayers } = await import("@/lib/maplibre/lifecycle.js");
     const { map } = createEditorMap(document.createElement("div"));
     ensureBusinessLayers(map);

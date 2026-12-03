@@ -1,61 +1,32 @@
 /**
- * Envio do comando atômico do rebanho (R2B-P1, D-PROD-101).
+ * Envio dos comandos do rebanho (R2B-P1, D-PROD-101; sem internet, D-PROD-429).
  *
- * Online-only: offline o envio é recusado ANTES de qualquer gravação — não há
- * fallback POST+PATCH nem fila de operações parciais.
+ * Os quatro comandos (transferência, baixa — morte e abate —, manejo — nascimento, pesagem e mudança de categoria — e
+ * identificador) vão pelo MOTOR de sincronização, num tipo só (`rebanho.comando`, na ordem em que foram feitos):
+ *  - com internet, direto ao servidor; recusa volta para a tela na hora, como sempre;
+ *  - sem internet (ou se a rede cair no meio), o manejo fica guardado no aparelho com o MESMO código (`operation_id`)
+ *    e sobe depois; o servidor nunca grava duas vezes (OperacaoIdempotente). Recusado depois (o saldo mudou por outro
+ *    aparelho), fica em "precisa de atenção" na janela Sincronização, com o motivo.
  *
- * Pendência idempotente (padrão do cancelamento R2A): a chave e o conteúdo são
- * gravados ANTES do envio e mantidos enquanto o resultado for desconhecido
- * (rede, timeout, 5xx). Reenviar o MESMO conteúdo reaproveita a chave — o
- * servidor devolve o que já gravou, nunca grava duas vezes. Conteúdo diferente
- * com pendência aberta só segue se o usuário descartar a pendência
- * conscientemente. Escopo por tenant + usuário + tipo + área.
+ * Enquanto espera, o mapa já mostra o efeito (`rebanhoAguardandoEnvioService`). Um grupo que só existe no aparelho
+ * (nasceu de um manejo que ainda não subiu) tem um id provisório (referência ao resultado): o motor o troca pelo id
+ * real quando o manejo anterior sobe, e o manejo seguinte espera por ele.
+ *
+ * O que só a tela usa (nomes dos pastos, rótulo, pastos tocados) vai em `tela` e não segue para o servidor (o schema
+ * recusa campo desconhecido). O fechamento do consumo do cocho da origem (D-PROD-137) vai junto da transferência e só
+ * roda depois de o servidor confirmá-la.
  */
 
 import { registrarManejoRebanho, registrarBaixaRebanho, registrarTransferenciaLedger, registrarIdentificadorRebanho } from '@/services/loteManejoService';
-import { confirmar } from '@/lib/maikeConfirmar';
+import { enviarOuGuardar, registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { TIPO_COMANDO_REBANHO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
+import { API_ERROR_CODES } from '@/apis/_core/ApiError';
+import { gruposDaResposta } from '@/domain/rebanho/manejosNoAparelho';
 
 export const CODIGO_OFFLINE = 'MANEJO_REBANHO_OFFLINE';
-export const CODIGO_PENDENTE = 'MANEJO_REBANHO_PENDENTE_DIVERGENTE';
-
-/** Recusas em que o servidor respondeu e NADA foi gravado: a pendência pode sair. */
-const RECUSAS_DEFINITIVAS = new Set([
-  'REQUEST_VALIDATION_FAILED',
-  'IDEMPOTENCY_CONFLICT',
-  'EMPRESA_NOT_FOUND',
-  'AREA_NOT_FOUND',
-  'LOTE_NOT_FOUND',
-  'MANEJO_SALDO_INSUFICIENTE',
-  'MANEJO_ESTADO_INVALIDO',
-  'MANEJO_CATEGORIA_MAE_INVALIDA',
-  'MANEJO_CATEGORIA_INVALIDA',
-  'MANEJO_CATEGORIA_AMBIGUA',
-  'MANEJO_CATEGORIA_INCOMPATIVEL',
-  'MANEJO_DESTINO_AMBIGUO',
-  'BAIXA_SALDO_INSUFICIENTE',
-  'BAIXA_CLASSIFICACAO_DIVERGENTE',
-  'BAIXA_DATA_RETROATIVA',
-  'REBANHO_SALDO_HISTORICO_NEGATIVO',
-  'REBANHO_PESO_DEPENDENCIA_CAUSAL',
-  'REBANHO_DEPENDENCIA_FATO_SEM_SALDO',
-  'LOTE_CADASTRO_SOMENTE_ENTRADAS',
-  'REBANHO_LEDGER_SOMENTE_POR_COMANDO',
-  'IDEMPOTENCY_EFEITO_DESFEITO',
-  'REBANHO_ANTES_DO_CORTE',
-  'REBANHO_DESTINO_IGUAL_ORIGEM',
-  'REBANHO_AREA_INATIVA',
-  'REBANHO_LEDGER_INATIVO',
-  'POSICAO_REBANHO_NOT_FOUND',
-  // Etapa 4 (identificador do grupo, modelo pasto + categoria).
-  'REBANHO_IDENTIFICADOR_IGUAL',
-  'REBANHO_POSICAO_MIGRADA',
-  'REBANHO_SALDO_ORIGEM_NEGATIVO',
-  'REBANHO_IDENTIFICADOR_POR_COMANDO',
-]);
-
 export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
-  [CODIGO_OFFLINE]: 'Sem conexão: este manejo (nascimento, pesagem, mudança de categoria, morte ou abate) só pode ser registrado online. Nada foi gravado.',
-  [CODIGO_PENDENTE]: 'Há um envio anterior sem confirmação. Reenvie o mesmo registro para concluir, ou confira o histórico antes de registrar outro.',
+  // D-PROD-429: sem internet o manejo fica no aparelho; isto só aparece se o aparelho não conseguiu guardá-lo.
+  [CODIGO_OFFLINE]: 'Sem conexão, e este aparelho não conseguiu guardar o manejo para enviar depois. Nada foi gravado.',
   MANEJO_SALDO_INSUFICIENTE: 'Saldo insuficiente na categoria. Nada foi gravado.',
   MANEJO_ESTADO_INVALIDO: 'Um lote não está mais como na tela (categoria, situação ou área mudaram). Recarregue o mapa. Nada foi gravado.',
   MANEJO_CATEGORIA_MAE_INVALIDA: 'Categoria da mãe inválida: é preciso lote ativo de FÊMEAS de categoria de matriz (Vaca ou Novilha) nesta área. Nada foi gravado.',
@@ -95,7 +66,10 @@ export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
 
 /** Código estável do servidor (preservado no `cause` do ApiError) ou local. */
 export const codigoDoErro = (erro) =>
-  (typeof erro?.cause?.code === 'string' && erro.cause.code) || (typeof erro?.code === 'string' && erro.code.startsWith('MANEJO_REBANHO') ? erro.code : null);
+  (typeof erro?.cause?.code === 'string' && erro.cause.code) ||
+  (typeof erro?.code === 'string' && erro.code.startsWith('MANEJO_REBANHO') ? erro.code : null) ||
+  // D-PROD-429: o motor recusou guardar (sem internet e sem a fila do aparelho).
+  (erro?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE && erro?.tipo === TIPO_COMANDO_REBANHO ? CODIGO_OFFLINE : null);
 
 export const mensagemDoErro = (erro) => {
   const codigo = codigoDoErro(erro);
@@ -103,91 +77,6 @@ export const mensagemDoErro = (erro) => {
   return 'Resultado desconhecido (conexão ou servidor). Confira o histórico ou reenvie o MESMO registro: ele não será duplicado.';
 };
 
-const erroLocal = (code) => Object.assign(new Error(MENSAGENS_MANEJO_REBANHO[code]), { code });
-
-/** Pendência por tenant + usuário (escopo), tipo, empresa e área. */
-const chavePendencia = (escopo, corpo) =>
-  `maike_manejo_rebanho_pendente:${escopo}:${corpo.tipo || TIPO_JUNCAO_CHAVE}:${corpo.empresa_id}:${corpo.area_id}`;
-const TIPO_JUNCAO_CHAVE = 'Junção de Lotes';
-
-const novaChave = () =>
-  `rebanho-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
-
-const armazenamentoPadrao = () => {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
-  } catch {
-    return null;
-  }
-};
-
-export const lerPendencia = (escopo, corpo, storage = armazenamentoPadrao()) => {
-  try {
-    const bruto = storage?.getItem(chavePendencia(escopo, corpo));
-    const dados = bruto ? JSON.parse(bruto) : null;
-    return dados && typeof dados.operation_id === 'string' && typeof dados.conteudo === 'string' ? dados : null;
-  } catch {
-    return null;
-  }
-};
-const gravarPendencia = (escopo, corpo, dados, storage) => {
-  try {
-    storage?.setItem(chavePendencia(escopo, corpo), JSON.stringify({ ...dados, em: new Date().toISOString() }));
-  } catch {
-    /* sem storage: a chave vale só nesta tentativa */
-  }
-};
-const limparPendencia = (escopo, corpo, storage) => {
-  try {
-    storage?.removeItem(chavePendencia(escopo, corpo));
-  } catch {
-    /* idem */
-  }
-};
-
-/**
- * @param {Record<string, any>} corpo sem `operation_id`
- * @param {{ escopo: string, enviar?: (c: any) => Promise<any>, online?: () => boolean,
- *   confirmarDescarte?: (mensagem: string) => boolean | Promise<boolean>, storage?: Storage|null }} opcoes
- */
-export const enviarManejoRebanho = async (corpo, opcoes) => {
-  const {
-    escopo,
-    enviar = registrarManejoRebanho,
-    online = () => typeof navigator === 'undefined' || navigator.onLine !== false,
-    confirmarDescarte = (mensagem) => confirmar({ titulo: 'Envio anterior sem confirmação', descricao: mensagem, textoConfirmar: 'Descartar e registrar', textoCancelar: 'Manter', perigo: true }),
-    storage = armazenamentoPadrao(),
-  } = opcoes;
-  if (!online()) throw erroLocal(CODIGO_OFFLINE);
-
-  const conteudo = JSON.stringify(corpo);
-  let pendencia = lerPendencia(escopo, corpo, storage);
-  if (pendencia && pendencia.conteudo !== conteudo) {
-    const descartar = await confirmarDescarte(
-      'Há um envio anterior deste manejo nesta área sem confirmação do servidor. Confira o histórico antes.\n\nDescartar e registrar: descarta o envio anterior e registra este.\nManter: reenvie o mesmo registro para concluir.'
-    );
-    if (!descartar) throw erroLocal(CODIGO_PENDENTE);
-    pendencia = null;
-  }
-  const operationId = pendencia?.operation_id || novaChave();
-  gravarPendencia(escopo, corpo, { operation_id: operationId, conteudo }, storage);
-  try {
-    const resposta = await enviar({ operation_id: operationId, ...corpo });
-    limparPendencia(escopo, corpo, storage);
-    return resposta;
-  } catch (erro) {
-    if (RECUSAS_DEFINITIVAS.has(codigoDoErro(erro) ?? '')) limparPendencia(escopo, corpo, storage);
-    throw erro;
-  }
-};
-
-/**
- * Baixa multi-lote — Morte/Abate (R2D-P1, D-PROD-105): mesmo envio online-only
- * com pendência idempotente (tenant + usuário + tipo + empresa + área). Uma
- * confirmação do formulário = UM POST; o servidor escolhe os lotes.
- * @param {Record<string, any>} corpo
- * @param {{ escopo: string, enviar?: (c: any) => Promise<any>, online?: () => boolean, confirmarDescarte?: (m: string) => boolean | Promise<boolean>, storage?: Storage|null }} opcoes
- */
 /**
  * R2E-P1 (D-PROD-107): mensagem com o veredito do servidor (data, área,
  * disponível e pedido) quando a linha do tempo recusa a transferência.
@@ -213,37 +102,128 @@ export const mensagemDaTransferenciaLedger = (erro) => {
   return mensagemDoErro(erro);
 };
 
-/**
- * Transferência no ledger: online-only e com pendência idempotente (mesmo
- * padrão dos outros comandos). `tipo`/`area_id` só compõem a chave local da
- * pendência — não vão no corpo (o servidor recusa campo desconhecido).
- * @param {Record<string, any>} corpo
- * @param {{ escopo: string, online?: () => boolean, confirmarDescarte?: (m: string) => boolean | Promise<boolean>, storage?: Storage|null, enviar?: (c: any) => Promise<any> }} opcoes
- */
-export const enviarTransferenciaLedger = (corpo, opcoes) =>
-  enviarManejoRebanho(
-    { tipo: 'TRANSFERENCIA_LEDGER', area_id: corpo.area_destino_id, ...corpo },
-    {
-      ...opcoes,
-      enviar: ({ tipo: _t, area_id: _a, ...limpo }) => (opcoes.enviar ?? registrarTransferenciaLedger)(limpo),
-    }
-  );
-
-export const enviarBaixaRebanho = (corpo, opcoes) => enviarManejoRebanho(corpo, { enviar: registrarBaixaRebanho, ...opcoes });
+/** O que cada comando chama no servidor (lido na hora do envio). */
+const ENVIO_DO_COMANDO = Object.freeze({
+  transferencia: (/** @type {any} */ c) => registrarTransferenciaLedger(c),
+  baixa: (/** @type {any} */ c) => registrarBaixaRebanho(c),
+  manejo: (/** @type {any} */ c) => registrarManejoRebanho(c),
+  identificador: (/** @type {any} */ c) => registrarIdentificadorRebanho(c),
+});
 
 /**
- * Etapa 4: identificador de um grupo do modelo novo (pôr, trocar ou tirar).
- * Online-only com pendência idempotente, como os outros comandos. A chave local
- * da pendência é por grupo (`posicao_id` no lugar da área); `tipo`/`area_id`
- * não vão no corpo (o servidor recusa campo desconhecido).
- * @param {Record<string, any>} corpo de `corpoIdentificador` (sem `operation_id`)
- * @param {{ escopo: string, online?: () => boolean, confirmarDescarte?: (m: string) => boolean | Promise<boolean>, storage?: Storage|null, enviar?: (c: any) => Promise<any> }} opcoes
+ * D-PROD-137: fecha o consumo dos cochos da ORIGEM depois da transferência confirmada (só se o período continua
+ * aberto). Qualquer falha (também de rede) vira aviso, e o item fica confirmado: a transferência já está gravada.
+ * @param {unknown} fechamentos
+ * @returns {Promise<{ naoFechados: string[], jaFechados: string[] }>}
  */
-export const enviarIdentificador = (corpo, opcoes) =>
-  enviarManejoRebanho(
-    { tipo: 'IDENTIFICADOR', area_id: corpo.posicao_id, ...corpo },
-    {
-      ...opcoes,
-      enviar: ({ tipo: _t, area_id: _a, ...limpo }) => (opcoes.enviar ?? registrarIdentificadorRebanho)(limpo),
+const fecharConsumoDaOrigem = async (fechamentos) => {
+  const lista = Array.isArray(fechamentos) ? fechamentos : [];
+  /** @type {string[]} */
+  const naoFechados = [];
+  /** @type {string[]} */
+  const jaFechados = [];
+  if (!lista.length) return { naoFechados, jaFechados };
+  const { aplicarFechamentoSeAindaAberto } = await import('@/services/suplementacaoService');
+  for (const fechamento of lista) {
+    const cocho = fechamento?.ponto_nome || 'cocho';
+    try {
+      const r = await aplicarFechamentoSeAindaAberto(fechamento);
+      if (r.motivo === 'ja_fechado') jaFechados.push(cocho);
+      else if (!r.aplicado) naoFechados.push(`${cocho} (período não encontrado)`);
+    } catch (erro) {
+      // A transferência JÁ está gravada: o fechamento que falhou (também por rede) não faz o item voltar para a fila
+      // — senão o mapa contaria a transferência duas vezes enquanto ele espera. O período continua aberto e o próximo
+      // trato do cocho o fecha; com a tela aberta, a pessoa vê o aviso.
+      const semRede = /** @type {any} */ (erro)?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE;
+      naoFechados.push(`${cocho} (${semRede ? 'sem conexão' : /** @type {any} */ (erro)?.message || 'erro'})`);
     }
-  );
+  }
+  return { naoFechados, jaFechados };
+};
+
+/**
+ * Envia um comando guardado (ou direto). O resultado leva `grupos` (chave do aparelho → id), para o manejo seguinte
+ * que cita um grupo nascido deste.
+ * @param {any} p payload `{ comando, corpo, tela?, fechamentos? }`
+ * @param {{ operationId: string }} contexto
+ */
+export const executarComandoDoRebanho = async (p, { operationId }) => {
+  const enviar = ENVIO_DO_COMANDO[/** @type {keyof typeof ENVIO_DO_COMANDO} */ (p?.comando)];
+  if (!enviar) throw Object.assign(new Error('Este manejo do rebanho não é conhecido por esta versão do app.'), { code: 'REBANHO_COMANDO_DESCONHECIDO' });
+  let resposta;
+  try {
+    resposta = /** @type {any} */ (await enviar({ ...p.corpo, operation_id: operationId }));
+  } catch (erro) {
+    // A explicação da tela vai junto para "precisa de atenção" (o código do servidor sozinho diria pouco).
+    if (codigoDoErro(erro) && erro && typeof erro === 'object') {
+      try {
+        /** @type {any} */ (erro).mensagemDaFila = mensagemDaTransferenciaLedger(erro);
+      } catch {
+        // objeto travado: fica a mensagem do servidor
+      }
+    }
+    throw erro;
+  }
+  const fechamento = p.comando === 'transferencia' ? await fecharConsumoDaOrigem(p.fechamentos) : { naoFechados: [], jaFechados: [] };
+  return { ...(resposta ?? {}), grupos: gruposDaResposta(resposta), fechamento_consumo: fechamento };
+};
+
+/** Pastos que o comando toca: o que se faz num pasto sai na ordem. @param {any} p */
+export const pastosDoComando = (p) => {
+  const da = Array.isArray(p?.tela?.areas) ? p.tela.areas : [];
+  const corpo = p?.corpo ?? {};
+  return [...new Set([...da, corpo.area_id, corpo.area_destino_id].filter((a) => typeof a === 'string' && a))];
+};
+
+/** @param {any} p */
+const rotuloDoComando = (p) => {
+  if (typeof p?.tela?.rotulo === 'string' && p.tela.rotulo.trim()) return p.tela.rotulo.trim();
+  const nomes = { transferencia: 'Transferência', baixa: p?.corpo?.tipo || 'Baixa', manejo: p?.corpo?.tipo || 'Manejo', identificador: 'Identificador' };
+  return `${nomes[/** @type {keyof typeof nomes} */ (p?.comando)] ?? 'Manejo do rebanho'} · rebanho`;
+};
+
+/** Registra o tipo no motor. Roda ao carregar este arquivo; exportado para os testes (que zeram o motor). */
+export const registrarEnvioDoRebanho = () =>
+  registrarTipoDeEnvio({
+    tipo: TIPO_COMANDO_REBANHO,
+    versao: 1,
+    offline: true,
+    recursos: (p) => pastosDoComando(p).map((a) => `rebanho:area:${a}`),
+    rotulo: rotuloDoComando,
+    // O mapa relê o rebanho quando o manejo chega ao servidor (as mesmas chaves de `aposEscritaNoRebanho`).
+    atualiza: ['lotes', 'areas', 'movimentacoes', 'movimentacoesHistorico', 'descansoPastos'],
+    enviar: executarComandoDoRebanho,
+  });
+
+registrarEnvioDoRebanho();
+
+/**
+ * Registra um manejo do rebanho: com internet vai direto; sem internet, fica no aparelho e sobe depois.
+ *
+ * @param {'transferencia'|'baixa'|'manejo'|'identificador'} comando
+ * @param {Record<string, any>} corpo o corpo do servidor, SEM `operation_id` (o motor dá o código)
+ * @param {{ operationId?: string, empresaId?: string|null, tela?: Record<string, any>, fechamentos?: any[] }} [opcoes]
+ *   `operationId`: o mesmo código num reenvio do mesmo diálogo (não duplica); `tela`: nomes, rótulo e pastos tocados
+ * @returns {Promise<{ aguardandoEnvio: boolean, operationId: string, resposta: any }>}
+ */
+export const registrarComandoDoRebanho = async (comando, corpo, opcoes = {}) => {
+  const { operation_id: _semCodigo, ...limpo } = /** @type {any} */ (corpo ?? {});
+  const payload = {
+    comando,
+    corpo: limpo,
+    tela: opcoes.tela ?? {},
+    ...(Array.isArray(opcoes.fechamentos) && opcoes.fechamentos.length ? { fechamentos: opcoes.fechamentos } : {}),
+  };
+  const r = await enviarOuGuardar(TIPO_COMANDO_REBANHO, payload, {
+    empresaId: opcoes.empresaId ?? limpo.empresa_id ?? null,
+    ...(opcoes.operationId ? { operationId: opcoes.operationId } : {}),
+    ...(typeof opcoes.tela?.rotulo === 'string' ? { rotulo: opcoes.tela.rotulo } : {}),
+  });
+  return r.estado === 'enviado'
+    ? { aguardandoEnvio: false, operationId: r.operationId, resposta: r.resultado }
+    : { aguardandoEnvio: true, operationId: r.operationId, resposta: null };
+};
+
+/** D-PROD-429: a mensagem da tela quando o manejo ficou guardado no aparelho. @param {string} rotulo */
+export const mensagemDeGuardadoNoAparelho = (rotulo) =>
+  `${rotulo}: sem internet, ficou guardado neste aparelho e sobe sozinho quando houver conexão. O mapa já mostra o resultado.`;

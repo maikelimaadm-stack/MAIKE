@@ -318,7 +318,14 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     } catch (error) {
       console.error('Erro ao calcular o fechamento:', error);
       setProgresso({ show: false, atual: 0, total: 0, mensagem: '' });
-      notifyError('Erro', 'Não foi possível calcular o fechamento do consumo. Nada foi gravado.');
+      // D-PROD-429: sem internet o cálculo pode faltar (lê o rebanho do período no servidor); a mudança segue sem ele.
+      const semInternet = typeof navigator !== 'undefined' && navigator.onLine === false;
+      notifyError(
+        'Erro',
+        semInternet
+          ? 'Sem internet, o fechamento do consumo não pôde ser calculado. Nada foi gravado. Para mover agora, volte e escolha "Não fechar"; feche o consumo depois, no cocho (Lançar).'
+          : 'Não foi possível calcular o fechamento do consumo. Nada foi gravado.'
+      );
     } finally {
       setLoading(false);
     }
@@ -358,8 +365,9 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     }
 
     // R2E-P1 (D-PROD-107): no ledger (posições) e sem conexão, não busca sobras
-    // (a busca falharia em silêncio): segue para o envio, que recusa com
-    // "Sem conexão" ANTES de qualquer requisição. O fluxo legado não muda.
+    // (a busca falharia em silêncio): segue para o envio. D-PROD-429: sem conexão
+    // a transferência fica guardada no aparelho e sobe depois; as sobras do cocho
+    // do destino (um lançamento novo) ficam para quando houver internet.
     const ehLedger = lotesOriginais.some((l) => l?.__posicao === true);
     if (ehLedger && typeof navigator !== 'undefined' && navigator.onLine === false) {
       await executarMovimentacao(formData, []);

@@ -19,6 +19,9 @@ const LIMITE_TEXTO_CURTO = 48;
  * internet, cota, chave), o mapa segue com o fundo normal, em silêncio.
  * `status`, `mensagem` e `onRetry` continuam aceitos pelas telas, sem uso.
  *
+ * D-PROD-431 (pedido do proprietário): no satélite do Google, a linha mostra só "Google". O texto completo
+ * ("Google Maps" e o copyright das imagens) fica atrás desse botão, ao tocar, como pedem as regras de uso.
+ *
  * @param {{ atribuicao?: string | null, status?: string, mensagem?: string | null, onRetry?: () => void, className?: string }} props
  */
 export default function BasemapAtribuicao({ atribuicao, className = "" }) {
@@ -27,7 +30,8 @@ export default function BasemapAtribuicao({ atribuicao, className = "" }) {
     if (!atribuicao) setAberto(false);
   }, [atribuicao]);
 
-  const longo = (atribuicao || "").length > LIMITE_TEXTO_CURTO;
+  const doGoogle = /^Google\b/.test(atribuicao || "");
+  const longo = doGoogle || (atribuicao || "").length > LIMITE_TEXTO_CURTO;
 
   return (
     <>
@@ -52,7 +56,7 @@ export default function BasemapAtribuicao({ atribuicao, className = "" }) {
                   title="Fontes de dados"
                   onClick={() => setAberto((v) => !v)}>
                   <Info size={11} aria-hidden />
-                  Fontes de dados
+                  {doGoogle ? "Google" : "Fontes de dados"}
                 </button>
               </>
             ) : (
