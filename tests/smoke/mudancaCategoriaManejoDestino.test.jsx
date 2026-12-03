@@ -57,14 +57,14 @@ const escolher = async (rotulo, nome) => {
   throw new Error(`opção ${nome} não apareceu em ${rotulo}`);
 };
 
-/** Abre o formulário, adiciona uma linha, informa 10 cabeças e a categoria nova. */
+/** Abre o formulário, marca a categoria, informa 10 cabeças e a categoria nova (D-PROD-434). */
 const montarMudanca = async (onSubmit) => {
   wrap(<FormularioMudancaCategoria lote={[LOTE]} onSubmit={onSubmit} onCancel={() => {}} />);
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar/i }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Mudar / }));
   });
-  fireEvent.change(screen.getByLabelText(/^Quantidade/), { target: { value: "10" } });
-  await escolher(/^Nova Categoria/, "Boi 25 a 36 meses");
+  fireEvent.change(screen.getByLabelText(/^Quantidade de/), { target: { value: "10" } });
+  await escolher(/^Para/, "Boi 25 a 36 meses");
 };
 
 const enviar = async () => {

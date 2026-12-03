@@ -1,155 +1,55 @@
 import React, { useState } from "react";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { figuraDaPosicao, figuraDoGrupo, urlSubiconeLote } from "@/assets/icones/lotes";
 import { getTodayLocalDate } from "../utils/pecuariaUtils";
-import B1Select from "@/components/cadastro/base1/B1Select";
-import LancField from "@/components/cadastro/base1/LancField";
-import { LancLoteForm, LancLoteItens, LancLoteItem, LancLoteAdicionar, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { LancLoteForm, LancLoteRodape } from "@/components/lotes/LancamentoLoteUi";
+import { agruparPorCategoria, CardData, Escolhas, LinhaCategoria, Resumo, CardObservacoes } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
-/** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
-const FL = LancField;
-
-/** Largura do ícone no cabeçalho do item (`.mk-ll__item-ic`): o subícone é montado nela. */
-const SUBICONE_PX = 22;
+export const CAUSAS_MORTE = ["Doença", "Acidente", "Predador", "Natural", "Desconhecida", "Outra"];
 
 /**
  * R2D-P1 (D-PROD-105): UMA confirmação = UM envio com todas as categorias
  * (`linhas`); o servidor escolhe os lotes e baixa tudo numa transação.
- *
- * `categoriasManejo` (cache do mapa): o subícone de cada linha vem do código pela
- * Categoria de Manejo das posições (D-PROD-191).
+ * D-PROD-434: padrão visual do Mover — a causa vale para todas as linhas.
  */
-export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = false, categoriasManejo = [] }) {
-  const lotesArray = Array.isArray(lote) ? lote : [lote];
+export default function FormularioMorte({ lote, onSubmit, onCancel, enviando = false }) {
+  const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
+  const [data, setData] = useState(getTodayLocalDate());
+  const [causa, setCausa] = useState("");
+  const [marcadas, setMarcadas] = useState(/** @type {Record<string, string>} */ ({}));
+  const [observacoes, setObservacoes] = useState("");
 
-  const lotesPorCategoria = lotesArray.reduce((acc, l) => {
-    const cat = l.categoria || 'SEM CATEGORIA';
-    if (!acc[cat]) {
-      acc[cat] = { categoria: cat, lotes: [], totalCabecas: 0 };
-    }
-    acc[cat].lotes.push(l);
-    acc[cat].totalCabecas += l.quantidade_cabecas || 0;
-    return acc;
-  }, {});
-
-  const categoriasDisponiveis = Object.keys(lotesPorCategoria).sort();
-
-  const [formData, setFormData] = useState({
-    data_ocorrencia: getTodayLocalDate(),
-    mortes: [],
-    observacoes: ""
-  });
+  const validas = grupos.filter((g) => marcadas[g.categoria] !== undefined && parseInt(marcadas[g.categoria]) > 0);
+  const total = validas.reduce((s, g) => s + parseInt(marcadas[g.categoria]), 0);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const mortesValidas = formData.mortes.filter(m => parseInt(m.quantidade) > 0 && m.causa_morte);
-    if (mortesValidas.length === 0) {
-      notifyWarning("Atenção", "Preencha pelo menos uma morte com quantidade e causa");
-      return;
-    }
-    
+    if (!causa) { notifyWarning("Atenção", "Escolha a causa da morte"); return; }
+    if (validas.length === 0) { notifyWarning("Atenção", "Marque pelo menos uma categoria com quantidade"); return; }
     if (enviando) return;
     onSubmit({
-      data_ocorrencia: formData.data_ocorrencia,
-      observacoes: formData.observacoes,
-      linhas: mortesValidas.map((morte) => ({
-        categoria: morte.categoria,
-        quantidade: parseInt(morte.quantidade),
-        causa_morte: morte.causa_morte,
-      })),
+      data_ocorrencia: data,
+      observacoes,
+      linhas: validas.map((g) => ({ categoria: g.categoria, quantidade: parseInt(marcadas[g.categoria]), causa_morte: causa })),
     });
   };
 
-  const adicionarCategoria = () => {
-    const primeiraCategoria = categoriasDisponiveis[0];
-    setFormData(prev => ({
-      ...prev,
-      mortes: [...prev.mortes, {
-        categoria: primeiraCategoria,
-        quantidade: "",
-        causa_morte: ""
-      }]
-    }));
-  };
-
-  const removerCategoria = (index) => {
-    setFormData(prev => ({
-      ...prev,
-      mortes: prev.mortes.filter((_, i) => i !== index)
-    }));
-  };
-
-  const handleMorteChange = (index, field, value) => {
-    const novasMortes = [...formData.mortes];
-    novasMortes[index] = { ...novasMortes[index], [field]: value };
-    setFormData({ ...formData, mortes: novasMortes });
-  };
-
+  const marcar = (cat, sim) => setMarcadas((m) => { const n = { ...m }; if (sim) n[cat] = "1"; else delete n[cat]; return n; });
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <FL label="Data da Ocorrência" required>
-        <Input type="date" value={formData.data_ocorrencia} onChange={(e) => setFormData({ ...formData, data_ocorrencia: e.target.value })} className={LL_CTL} required />
-      </FL>
-
-      <LancLoteItens>
-        {formData.mortes.map((morte, index) => {
-          const infoCategoria = lotesPorCategoria[morte.categoria];
-          // D-PROD-191: o animal das posições desta categoria (sexo + faixa da Categoria de
-          // Manejo; reserva: o texto da categoria oficial), na cor do sexo. Nunca misto.
-          const figura = figuraDoGrupo(infoCategoria?.lotes, categoriasManejo) ?? figuraDaPosicao({ categoria: morte.categoria }, categoriasManejo);
-          const iconeUrl = urlSubiconeLote(figura?.figura, SUBICONE_PX);
-
-          return (
-            <LancLoteItem key={index} titulo={`Categoria ${index + 1}`} icone={iconeUrl} onRemover={() => removerCategoria(index)} rotuloRemover="Remover categoria">
-              <FL label="Categoria" className="mk-ll__cheio">
-                <B1Select value={(morte.categoria) ?? ""} onChange={(e) => { const v = e.target.value; handleMorteChange(index, 'categoria', v); }} className={LL_CTL}>
-                    {categoriasDisponiveis.map(cat => {
-                      const info = lotesPorCategoria[cat];
-                      return (
-                        <option key={cat} value={cat}>
-                          {info.totalCabecas} cb - {cat}
-                        </option>
-                      );
-                    })}
-                </B1Select>
-              </FL>
-
-              <FL label="Quantidade" required>
-                <Input
-                  type="number"
-                  min="0"
-                  max={infoCategoria.totalCabecas}
-                  value={morte.quantidade}
-                  onChange={(e) => handleMorteChange(index, 'quantidade', e.target.value)}
-                  className={LL_CTL}
-                  placeholder="0"
-                  required
-                />
-              </FL>
-
-              <FL label="Causa da Morte" required>
-                <B1Select value={(morte.causa_morte) ?? ""} onChange={(e) => { const v = e.target.value; handleMorteChange(index, 'causa_morte', v); }} className={LL_CTL}>
-                    <option value="Doença">Doença</option>
-                    <option value="Acidente">Acidente</option>
-                    <option value="Predador">Predador</option>
-                    <option value="Natural">Natural</option>
-                    <option value="Desconhecida">Desconhecida</option>
-                    <option value="Outra">Outra</option>
-                </B1Select>
-              </FL>
-            </LancLoteItem>
-          );
-        })}
-
-        <LancLoteAdicionar onClick={adicionarCategoria} />
-      </LancLoteItens>
-
-      <FL label="Observações Gerais">
-        <Textarea value={formData.observacoes} onChange={(e) => setFormData({ ...formData, observacoes: e.target.value })} className={LL_CTL} rows={2} />
-      </FL>
+      <CardData rotulo="Data da Ocorrência" value={data} onChange={setData} />
+      <section className="mk-mv__card">
+        <Escolhas titulo="Causa" opcoes={CAUSAS_MORTE} value={causa} onChange={setCausa} />
+      </section>
+      <section className="mk-mv__card mk-mv__cats" data-testid="morte-categorias">
+        <div className="mk-mv__card-tit">Categorias</div>
+        {grupos.map((g) => (
+          <LinhaCategoria key={g.categoria} verbo="Baixar" categoria={g.categoria} total={g.total} marcada={marcadas[g.categoria] !== undefined}
+            onMarcar={(sim) => marcar(g.categoria, sim)} quantidade={marcadas[g.categoria] ?? ""} onQuantidade={(v) => setMarcadas((m) => ({ ...m, [g.categoria]: v }))} />
+        ))}
+        <Resumo rotulo="Baixa" testId="morte-resumo">{total} cab</Resumo>
+      </section>
+      <CardObservacoes value={observacoes} onChange={setObservacoes} />
       <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Mortes" enviando={enviando} textoEnviando="Registrando…" />
     </LancLoteForm>
   );
