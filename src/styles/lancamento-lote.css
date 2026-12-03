@@ -1355,3 +1355,8 @@
 .mk-mv__pasto { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 6px; border: 0; border-top: 1px solid #eef0f3; background: transparent; font-size: 16px; color: #111827; text-align: left; }
 .mk-mv__pasto.is-on { color: #16a34a; font-weight: 700; }
 .mk-mv__pastos-vazio { padding: 16px 6px; font-size: 14px; color: #94a3b8; }
+/* A folha é uma coluna flex com altura limitada: pesquisa e setores não encolhem (antes se sobrepunham); só a lista rola. */
+.mk-mv__busca, .mk-mv__setor-tit, .mk-mv__setores { flex-shrink: 0; }
+.mk-mv__setores { min-height: 52px; }
+.mk-mv__pastos { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.mk-mv__pasto { flex-shrink: 0; }
