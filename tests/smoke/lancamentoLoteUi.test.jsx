@@ -127,7 +127,8 @@ describe("LancLoteDialogo (D-PROD-115)", () => {
     for (const f of ["Abate", "Morte", "Nascimento", "Pesagem", "MudancaCategoria", "MovimentacaoLote"]) {
       const fonte = readFileSync(`src/components/lotes/Formulario${f}.jsx`, "utf8");
       expect(fonte, f).not.toMatch(/@\/components\/ui\/select/);
-      expect(fonte, f).toMatch(/<B1Select\b/);
+      // D-PROD-433: a Pesagem não tem mais lista (uma linha por categoria).
+      if (f !== "Pesagem") expect(fonte, f).toMatch(/<B1Select\b/);
     }
   });
 
