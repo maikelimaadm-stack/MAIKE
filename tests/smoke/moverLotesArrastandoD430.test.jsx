@@ -362,3 +362,12 @@ describe("MA9 — no app, arrastar sem ligar o Mover (pedido de 2026-12-03)", ()
     expect(mapaGeral).toContain("focoAtivo === 'lotes' && !arrastaSempre}");
   });
 });
+
+describe("MA10 — saída automática no formulário de mover (pedido de 2026-12-03)", () => {
+  const form = readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8");
+  it("com a origem conhecida, mostra 'Saindo de' e só pede a entrada", () => {
+    expect(form).toContain("const origemFixa = Boolean(areaOrigem?.id || lotesOriginais[0]?.area_atual_id);");
+    expect(form).toContain('data-testid="mov-saida-fixa"');
+    expect(form.indexOf("{origemFixa ?")).toBeLessThan(form.indexOf('label="Setor de saída"'));
+  });
+});

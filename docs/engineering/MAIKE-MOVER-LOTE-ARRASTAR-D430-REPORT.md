@@ -85,6 +85,10 @@ Saem a linha dos tempos da abertura e o "· tabela". Fica só a pílula "TESTE N
 
 - No app, o lote arrasta sempre, sem ligar o "Mover"; o botão some no app (`arrastaSempre` em `MapaGeral.jsx`). Teste MA9.
 
+## Quarto ajuste (2026-12-03)
+
+- Mover Lotes: com a origem conhecida, sem os campos de saída; linha "Saindo de". Teste MA10.
+
 ## O que fica
 
 - Testar no celular pelo canal de teste: segurar o lote, arrastar até outro pasto e conferir que abre a movimentação.
