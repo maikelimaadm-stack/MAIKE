@@ -59,6 +59,9 @@ const recusarManejoSemLedger = () => {
  * a prop chega como `lotesDoPasto` e `lotes`, abaixo, é o alvo — o código dos
  * manejos continua lendo `lotes`. O modelo e a exibição usam `lotesDoPasto`.
  *
+ * D-PROD-430: `apenasMovimentacao` ({ areaDestinoId }) abre SÓ a janela de mover (arrastar e dois toques no mapa), sem
+ * o painel do pasto; fechar a janela fecha tudo (`onClose`).
+ *
  * @param {{
  *   lotes: any[],
  *   onClose: () => void,
@@ -66,9 +69,10 @@ const recusarManejoSemLedger = () => {
  *   setorNome?: string,
  *   suplementacao?: null | { pontos: any[], eventos: any[], hoje: any },
  *   onAbrirCocho?: null | ((ponto: any) => void),
+ *   apenasMovimentacao?: null | { areaDestinoId?: string|null },
  * }} props
  */
-export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions = {}, setorNome = "", suplementacao = null, onAbrirCocho = null }) {
+export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions = {}, setorNome = "", suplementacao = null, onAbrirCocho = null, apenasMovimentacao = null }) {
   /** Alvo dos manejos (ids das posições); `null` = o pasto inteiro. */
   const [alvoIds, setAlvoIds] = useState(/** @type {string[] | null} */ (null));
   const lotes = useMemo(() => {
@@ -95,7 +99,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   // Pesagem, Mudança de Categoria, Transferência) vão pelos mesmos
   // comandos atômicos do servidor, que operam sobre as POSIÇÕES desta área.
   const empresaSelecionadaId = useEmpresaSelecionadaId();
-  const [showMovimentacao, setShowMovimentacao] = useState(false);
+  const [showMovimentacao, setShowMovimentacao] = useState(Boolean(apenasMovimentacao));
   const [showMorte, setShowMorte] = useState(false);
   const [showNascimento, setShowNascimento] = useState(false);
   const [showAbate, setShowAbate] = useState(false);
@@ -111,7 +115,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   useEffect(() => {
     if (!showMovimentacao) chaveTransferenciaLedger.current = null;
   }, [showMovimentacao]);
-  const [areaDestinoPreSelecionada, setAreaDestinoPreSelecionada] = useState(null);
+  const [areaDestinoPreSelecionada, setAreaDestinoPreSelecionada] = useState(apenasMovimentacao?.areaDestinoId ?? null);
   const queryClient = useQueryClient();
   const { data: user } = useQuery({ queryKey: ['detalhes-lote-user'], queryFn: () => getCurrentUser(), staleTime: 10 * 60 * 1000 });
 
@@ -123,6 +127,15 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     }
     abrir(true);
   };
+
+  // D-PROD-430: só a movimentação, mas sem posição para mover: recusa e fecha.
+  React.useEffect(() => {
+    if (apenasMovimentacao && !modoLedger) {
+      recusarManejoSemLedger();
+      onClose?.();
+    }
+    // só ao abrir
+  }, []);
 
   // Listener para abrir movimentação via drag-and-drop
   React.useEffect(() => {
@@ -650,6 +663,33 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     await executarManejoRebanho(corpo, 'Pesagem', setShowPesagem);
   };
 
+  // D-PROD-430: a janela de mover (sozinha com `apenasMovimentacao`).
+  const dialogoMover = (
+    <>
+      <LancLoteDialogo open={showMovimentacao} onOpenChange={(open) => {
+          setShowMovimentacao(open);
+          if (!open) setAreaDestinoPreSelecionada(null);
+          if (!open && apenasMovimentacao) onClose?.();
+        }} titulo="Mover Lotes" lotes={lotes} largo>
+          <FormularioMovimentacaoLote
+              lotesOriginais={lotes}
+              areaOrigem={areaAtual}
+              areaDestinoPreSelecionada={areaDestinoPreSelecionada}
+              podeLancarSuplementacao={/** @type {Record<string, unknown>} */ (permissions).lancar_suplementacao === true}
+              categoriasManejo={categoriasManejo}
+              onSubmit={handleMovimentacao}
+              onCancel={() => {
+                setAreaDestinoPreSelecionada(null);
+                setShowMovimentacao(false);
+                if (apenasMovimentacao) onClose?.();
+              }} />
+      </LancLoteDialogo>
+    </>
+  );
+
+  // D-PROD-430: só a movimentação (arrastar e dois toques): sem o painel do pasto ao fundo.
+  if (apenasMovimentacao) return modoLedger ? dialogoMover : null;
+
   if (loadingInicial) {
     return (
       // Mesma raiz da casca v12 (diálogo já no tamanho final, sem pular quando os dados chegam).
@@ -717,22 +757,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         onAlvo={aoMudarAlvo}
         escopoPreferencias={escopoPreferencias} />
 
-      <LancLoteDialogo open={showMovimentacao} onOpenChange={(open) => {
-          setShowMovimentacao(open);
-          if (!open) setAreaDestinoPreSelecionada(null);
-        }} titulo="Mover Lotes" lotes={lotes} largo>
-          <FormularioMovimentacaoLote
-              lotesOriginais={lotes}
-              areaOrigem={areaAtual}
-              areaDestinoPreSelecionada={areaDestinoPreSelecionada}
-              podeLancarSuplementacao={/** @type {Record<string, unknown>} */ (permissions).lancar_suplementacao === true}
-              categoriasManejo={categoriasManejo}
-              onSubmit={handleMovimentacao}
-              onCancel={() => {
-                setAreaDestinoPreSelecionada(null);
-                setShowMovimentacao(false);
-              }} />
-      </LancLoteDialogo>
+      {dialogoMover}
 
       <LancLoteDialogo open={showMorte} onOpenChange={setShowMorte} titulo="Registrar Morte" lotes={lotes}>
           {showMorte &&

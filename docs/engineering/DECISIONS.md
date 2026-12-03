@@ -12138,4 +12138,33 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **GARANTIA:** com internet, o mesmo corpo e o mesmo código vão ao servidor; nada é gravado duas vezes (o servidor responde o recibo guardado); a cópia do servidor no aparelho nunca é escrita com o efeito provisório.
 - **Ajuste depois do teste no celular (2026-12-03):** o proprietário fez movimentações que não apareceram no histórico ("não aparece no histórico para eu ver e excluir"). No servidor não chegou nenhuma transferência depois do TESTE 69: elas ficaram guardadas no aparelho. O Histórico de Movimentação passa a mostrar no topo o bloco **"Ainda neste aparelho"** (`MovimentacoesNoAparelho.jsx`), com os manejos do rebanho deste pasto ou destes lotes que ainda não chegaram ao sistema: a situação (aguardando envio, enviado esperando resposta, precisa de atenção com o motivo), **"Enviar agora"** e **"Excluir"** (com confirmação e a mesma regra da tela Sincronização: o mais recente sai primeiro). Sai o limite "o histórico não lista o que espera envio". Testes: `tests/smoke/movimentacoesNoAparelhoD429.test.js`.
 
-<!-- Próxima decisão: D-PROD-430 -->
+## D-PROD-430 — Mover lotes arrastando no mapa do app; o botão "Mover" com a sombra dos outros; o selo de teste sem os tempos
+
+**Data:** 2026-12-03 · **Origem:** o proprietário: "O botão de mover não está na mesma personalização de cor sombra etc e também não funciona eu tenho que arrastar e ele fica pedindo para clicar no pasto"; e "Depois já tire o aviso da tela de teste de temporizador etc" · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa (o plugin do mapa que já está no APK arrasta marcadores; chega pela atualização do app) · **Relatório:** [`MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md`](./MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-430: a `main` indica `Próxima decisão: D-PROD-426`, e as PRs abertas reservam a D-PROD-426 e a D-PROD-427 (#520), a D-PROD-428 (#521) e a D-PROD-429 (#522). O marcador passa a D-PROD-431. Conferir de novo antes do merge (regra A5).
+
+- **Causa (arrastar):** desde a D-PROD-414, o mapa do Google move lotes por dois toques. No app, quem tenta arrastar o lote faz o mapa entender um toque: o lote fica "pego" e a faixa pede o pasto ("toque no pasto de destino"). A D-PROD-414 dizia que os marcadores nativos não arrastam sem mudar o APK, mas o plugin do mapa que já está no APK (a partir do 1.0.8) aceita `draggable` e avisa quando o marcador é solto (`onMarkerDragEnd`, com o lugar).
+- **Decisão (arrastar):** no app, com o "Mover" ligado e a permissão `mover_lotes`, o ícone do lote **arrasta**: segurar o ícone e arrastar até o pasto de destino.
+  - Ao soltar, o ícone volta para o lugar dele (o mapa só muda quando a movimentação for gravada) e abre a **mesma movimentação** do arrastar do outro mapa (`handleDragLotes`): soltar no próprio pasto avisa "Arraste para outra área"; fora de pasto, "Solte sobre outra área".
+  - A faixa passa a "Mover lotes: segure o lote e arraste até o pasto de destino". Os dois toques continuam valendo; arrastar solta um lote pego por toque antes.
+  - O identificador ao lado do lote não arrasta. No site (o mapa do Google da página), segue por dois toques.
+  - APK sem o ouvinte do "soltou": nada arrasta e a faixa segue a dos dois toques.
+- **Causa (botão):** a pilha do botão "Mover" (`.mk-mapa-pilha`, `mk-mapa-superficie.css`) recorta com `overflow: hidden`. No mapa novo (v13) ela ficou sem folga e cortava a sombra do botão, que parecia chapado ao lado da régua e da localização. Cor, tamanho, raio e sombra calculados já eram os mesmos.
+- **Decisão (botão):** a pilha do mapa novo não recorta (`overflow: visible`, sem raio). O botão fica com a mesma sombra dos outros.
+- **Selo de teste:** saem a linha dos tempos da abertura e o "· tabela"; fica a pílula "TESTE N". As marcações de tempo continuam no código, sem aparecer.
+- **Ajuste depois do teste no celular (2026-12-03):** o proprietário: "no arrasto ele fica mostrando uma mensagem tire a mensagem" e "quando eu movo ele abre a tela de detalhes no fundo deve mostrar apenas o campo de movimentação".
+  - No app que arrasta, a faixa não aparece; ela volta só quando um lote foi pego por toque (diz o pasto e tem "Cancelar").
+  - Arrastar e dois toques abrem **só** a janela "Mover Lotes" (`DetalhesLote` com `apenasMovimentacao`), sem o painel do pasto ao fundo. Fechar, cancelar ou gravar fecha tudo. O botão "Mover" dentro dos detalhes do pasto continua como antes.
+- **Segundo ajuste (2026-12-03):** o proprietário: "quando ele está ativo eu posso mover o gado e clicar em outros lugar… depois ele fica aparecendo aquelas letras… eu não preciso ficar clicando para eu mover se eu segurar e arrastar já funciona".
+  - No app que arrasta, o "Mover" ligado é **só arrastar**: os dois toques saem e a faixa nunca aparece. Tocar no lote, no pasto ou em qualquer lugar faz o de sempre (abre os detalhes), como antes do D-PROD-414.
+  - No site (o ícone não arrasta), os dois toques e a faixa continuam.
+- **Terceiro ajuste (2026-12-03):** o proprietário: "ainda tenho que ficar clicando para arrastar… atualmente ela só tem por botão".
+  - No app, o lote arrasta **sempre** (com a permissão de mover), sem ligar o "Mover"; o botão "Mover" some no app. No site, nada muda.
+  - Segurar e arrastar: o mapa do Google no Android começa o arrasto de um ícone com um toque mais longo (ele é quem decide). Um toque rápido no lote continua abrindo os detalhes, e arrastar o mapa continua movendo o mapa.
+- **Quarto ajuste (2026-12-03):** o proprietário: "como ele já tem áreas de saída que é automática… não precisa colocar os campos de setor de saída ou áreas… só precisa do de entrada".
+  - No formulário "Mover Lotes" (`FormularioMovimentacaoLote.jsx`), com a origem conhecida (o pasto de onde se abriu ou o pasto do lote), os campos de saída saem e fica uma linha "Saindo de: setor · pasto". Só se pede setor e área de entrada. Lote sem pasto continua com os campos de saída.
+- **Onde:** `src/lib/mapaNativo/marcadoresNativos.js` (`draggable`, `devolver`), `src/components/mapa/useMarcadoresGoogle.js` (`aoSoltar` no ícone do lote), `src/components/mapa/MapaGoogleNativo.jsx` (ouvinte do "soltou", `arrastaLotes`), `src/domain/mapa/moverLotePorToque.js` (`fraseDoMoverLotes`), `src/pages/MapaGeral.jsx` (a faixa; arrastar solta o lote pego), `src/styles/mapa-controles-v13.css`, `src/components/app/SeloDeTeste.jsx`.
+- **Testes:** `tests/smoke/moverLotesArrastandoD430.test.jsx` (MA1 a MA7); `tests/smoke/moverLotePorToqueD414.test.js` (a frase saiu do Mapa Geral para a regra).
+
+<!-- Próxima decisão: D-PROD-431 -->

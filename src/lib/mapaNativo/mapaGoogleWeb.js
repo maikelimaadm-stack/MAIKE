@@ -22,7 +22,8 @@ import { caixaDoMarcador, porNaCaixa } from "./posicaoDoMarcador.js";
  * tamanho segue o zoom do MapLibre), `ancora` ("centro" ou "topo") e `semToque` (o nome do pasto: o clique passa
  * para a área), ver `posicaoDoMarcador.js`. D-PROD-375: `zNativo` (a ordem no mapa nativo do app, quando difere).
  * D-PROD-384: `oculto` (no app: o marcador fica no mapa escondido, pronto para aparecer sem ser refeito).
- * @typedef {{ id: string, lat: number, lng: number, url: string, w: number, h: number, dx?: number, dy?: number, z?: number, titulo?: string, onClick?: () => void, escala?: (zoom: number) => number, ancora?: "centro" | "topo", semToque?: boolean, zNativo?: number, oculto?: boolean }} MarcadorWeb
+ * D-PROD-430: `arrastavel` e `aoSoltar(lat, lng)` (no app: o ícone do lote com o "Mover" ligado; o site não arrasta).
+ * @typedef {{ id: string, lat: number, lng: number, url: string, w: number, h: number, dx?: number, dy?: number, z?: number, titulo?: string, onClick?: () => void, escala?: (zoom: number) => number, ancora?: "centro" | "topo", semToque?: boolean, zNativo?: number, oculto?: boolean, arrastavel?: boolean, aoSoltar?: (lat: number, lng: number) => void }} MarcadorWeb
  */
 
 /** @param {string} tipo "Satellite" | "Normal" (os nomes do plugin) */

@@ -11,6 +11,9 @@
  * mapa para.
  *
  * O toque no marcador é do Mapa Geral (o remendo faz o mapa não centralizar nem abrir balão): `tocar(idNativo)`.
+ *
+ * D-PROD-430: com o "Mover" ligado, o ícone do lote é `arrastavel` (o mapa do Android arrasta ao segurar o ícone). Ao
+ * soltar, `devolver(idNativo)` põe o ícone de volta no lugar dele (o mapa só muda quando a movimentação for gravada).
  */
 
 /** @typedef {import('./mapaGoogleWeb.js').MarcadorWeb} Marcador */
@@ -121,7 +124,8 @@ export function criarMarcadoresNativos(mapa, { mostrar } = {}) {
   /** @param {Marcador} m */
   const assinatura = (m) => {
     const g = geometriaNoZoom(m, zoom);
-    return [m.url.length, m.url.slice(-48), g.w.toFixed(1), g.h.toFixed(1), g.ax.toFixed(1), g.ay.toFixed(1), m.z ?? 0, m.lat, m.lng].join("|");
+    // D-PROD-430: arrastar ou não é do marcador nativo (não muda depois de posto): ligar o "Mover" refaz o ícone
+    return [m.url.length, m.url.slice(-48), g.w.toFixed(1), g.h.toFixed(1), g.ax.toFixed(1), g.ay.toFixed(1), m.z ?? 0, m.lat, m.lng, m.arrastavel ? "a" : ""].join("|");
   };
 
   /** @param {Marcador} m */
@@ -136,6 +140,8 @@ export function criarMarcadoresNativos(mapa, { mostrar } = {}) {
       iconAnchor: { x: img.ax, y: img.ay },
       // o nome por baixo dos ícones; quem pede outra ordem no app (o ponto azul) usa `zNativo`
       zIndex: m.zNativo ?? (m.semToque ? Z_NOME_NATIVO : m.z ?? 0),
+      // D-PROD-430: o ícone do lote com o "Mover" ligado: segurar e arrastar
+      ...(m.arrastavel ? { draggable: true } : {}),
     };
   };
 
@@ -395,6 +401,20 @@ export function criarMarcadoresNativos(mapa, { mostrar } = {}) {
     marcadorDoToque(idNativo) {
       const k = porNativo.get(String(idNativo));
       return k ? itens.get(k)?.m || null : null;
+    },
+    /**
+     * D-PROD-430: o ícone arrastado volta para o lugar dele: o mapa do Android deixou o marcador onde o dedo soltou;
+     * ele é refeito no ponto certo (uma troca seca, sem passagem). Quem soltou decide o que fazer com o lugar.
+     * @param {string} idNativo
+     */
+    devolver(idNativo) {
+      const k = porNativo.get(String(idNativo));
+      const it = k ? itens.get(k) : null;
+      if (!k || !it) return;
+      it.assinatura = ""; // outro "desenho": a próxima troca tira este marcador e põe um novo no ponto do lote
+      const grupo = k.slice(0, k.indexOf("|"));
+      const lista = listas.get(grupo);
+      if (lista) void definir(grupo, lista);
     },
     /**
      * O mapa parou num zoom: o que muda de tamanho com o zoom (os nomes) é refeito no tamanho dele, se mudou o bastante.
