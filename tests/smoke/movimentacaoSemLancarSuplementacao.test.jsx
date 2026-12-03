@@ -56,15 +56,15 @@ describe("R4 — mover sem permissão de lançar suplementação", () => {
 
   it("a chave de mover o lote inteiro alterna a edição parcial sem mudar o fluxo de consumo", async () => {
     montar({ podeLancarSuplementacao: false });
-    const chave = await screen.findByRole("switch", { name: "Movimentar todo o lote?" });
+    const chave = await screen.findByRole("switch", { name: "Mover todos?" });
     expect(chave.getAttribute("aria-checked")).toBe("true");
-    expect(screen.queryByText("Categoria 1")).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     fireEvent.click(chave);
     expect(chave.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText("Categoria 1")).toBeTruthy();
+    expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
     fireEvent.click(chave);
     expect(chave.getAttribute("aria-checked")).toBe("true");
-    expect(screen.queryByText("Categoria 1")).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(fechar).not.toHaveBeenCalled();
   });
 

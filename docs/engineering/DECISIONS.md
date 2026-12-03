@@ -12178,4 +12178,19 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Onde:** `src/components/mapa/BasemapAtribuicao.jsx`.
 - **Testes:** `tests/smoke/mapaV2Visualizacao.test.jsx`.
 
-<!-- Próxima decisão: D-PROD-432 -->
+## D-PROD-432 — Mover Lotes com rota empilhada, "Mover todos?" e quantidade "X de Y"
+
+**Data:** 2026-12-03 · **Origem:** o proprietário aprovou o modelo visual do formulário "Mover Lotes" (série de imagens até a z2) e pediu: "faça a implementação só confirme se o toggle está igual o nosso" · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-MOVER-LOTES-VISUAL-D432-REPORT.md`](./MAIKE-MOVER-LOTES-VISUAL-D432-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-432 (a D-PROD-431 está reservada pela PR #524). Esta PR sai em cima da #523 (D-PROD-430). O marcador passa a D-PROD-433. Conferir de novo antes do merge (regra A5).
+
+- **Ordem:** "Saindo de" e "Entrando em" um embaixo do outro, com um trilho à esquerda (bolinhas e seta). Depois a data e o "Mover todos?". Por último as categorias e o total "Movendo X de Y cab". O ✕ e o ✓ continuam no topo, como nos outros lançamentos.
+- **Campos:** "Saindo de" é cinza, com cadeado, e não se mexe. "Entrando em", a data e as quantidades são brancos, com borda fina. "Entrando em" é uma lista só ("setor · pasto"), que preenche setor e pasto de entrada. Lote sem pasto continua com os campos de saída.
+- **Chave:** é o `ToggleSwitch` padrão do app (D-PROD-95), o mesmo de antes, com o texto "Mover todos?".
+- **Categorias:**
+  - Ligado: todas as categorias com o total ("150 cab"), sem caixas; vai tudo.
+  - Desligado: aparece a caixa de cada categoria. A marcada mostra a quantidade para digitar, "de" e o total travado ("🔒150"). Caixas de tamanho fixo; nome longo quebra a linha.
+  - Saem o "Categoria N", o "+ adicionar" e o "remover"; o envio leva só as marcadas.
+- **Testes:** `tests/smoke/moverLotesVisualD432.test.jsx` (MV1 a MV3); `tests/smoke/movimentacaoSemLancarSuplementacao.test.jsx` (texto da chave e caixas).
+
+<!-- Próxima decisão: D-PROD-433 -->

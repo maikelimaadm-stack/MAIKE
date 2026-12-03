@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { listarTodosPontosSuplementacao } from "@/services/mapaService";
-import { figuraDaPosicao, figuraDoGrupo, urlSubiconeLote } from "@/assets/icones/lotes";
 import { listarEventosSuplementacao } from "@/services/loteManejoService";
 import useSetorAreas from "@/hooks/useSetorAreas";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,7 +10,7 @@ import { toast } from "sonner";
 import { calcularDiasPeriodo } from "../utils/consumoUtils";
 import { prepararFechamentoPeriodo } from "@/services/suplementacaoService";
 import { getTodayLocalDate } from "../utils/pecuariaUtils";
-import { LancLoteForm, LancLoteItens, LancLoteItem, LancLoteAdicionar, LancLoteRodape, LancLoteAviso, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { LancLoteForm, LancLoteItens, LancLoteItem, LancLoteRodape, LancLoteAviso, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
@@ -19,9 +18,6 @@ import { notifyWarning, notifyError } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
-
-/** Largura do ícone no cabeçalho do item (`.mk-ll__item-ic`): o subícone é montado nela. */
-const SUBICONE_PX = 22;
 
 /**
  * `podeLancarSuplementacao` (R4, PR #199): só quem tem "lançar suplementação"
@@ -70,7 +66,8 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
       categoria: cat.categoria,
       quantidade: cat.quantidade_total,
       peso_medio: cat.peso_medio,
-      quantidade_maxima: cat.quantidade_total
+      quantidade_maxima: cat.quantidade_total,
+      selecionada: true
     }));
 
     // Área de saída: priorizar areaOrigem, depois pegar do primeiro lote
@@ -115,6 +112,13 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   const setorSaidaInfo = setores.find((item) => item.id === (areaSaidaInfo?.setor_id || formData.setor_saida_id)) || null;
   const areasSaida = formData.setor_saida_id ? getAreasBySetor(formData.setor_saida_id) : [];
   const areasEntrada = formData.setor_entrada_id ? getAreasBySetor(formData.setor_entrada_id).filter((item) => item.id !== formData.area_saida_id) : [];
+
+  const rotuloArea = (area) => {
+    const setor = setores.find((item) => item.id === area.setor_id);
+    const nome = area.numero_area ? `${area.numero_area} - ${area.nome}` : area.nome;
+    return setor?.nome ? `${setor.nome} · ${nome}` : nome;
+  };
+  const areasDestino = areas.filter((item) => item.id !== formData.area_saida_id);
 
   React.useEffect(() => {
     setSobraDestinoDecidida(false);
@@ -199,39 +203,31 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
 
 
 
-  const adicionarMovimentacao = () => {
-    const primeiraCategoria = categorias[0];
-    setFormData((prev) => ({
-      ...prev,
-      movimentacoes: [...prev.movimentacoes, {
-        categoria: primeiraCategoria.categoria,
-        quantidade: "",
-        peso_medio: primeiraCategoria.peso_medio,
-        quantidade_maxima: primeiraCategoria.quantidade_total
-      }]
-    }));
+
+  const handleMovimentacaoChange = (index, field, value) => {
+    setFormData((prev) => {
+      const novasMovimentacoes = [...prev.movimentacoes];
+      novasMovimentacoes[index] = {
+        ...novasMovimentacoes[index],
+        [field]: field === 'quantidade' || field === 'peso_medio' ? value === '' ? '' : parseFloat(value) || 0 : value
+      };
+      return { ...prev, movimentacoes: novasMovimentacoes };
+    });
   };
 
-  const categoriasDisponiveis = categorias.map((c) => c.categoria);
-  const totaisSolicitadosPorCategoria = formData.movimentacoes.reduce((acc, item) => {
+  // D-PROD-432: só as categorias marcadas seguem; "Mover todos?" ligado = todas, com o total.
+  const movimentacoesEfetivas = (dados) => dados.mover_todos === 'sim'
+    ? dados.movimentacoes.map(({ selecionada, ...m }) => ({ ...m, quantidade: m.quantidade_maxima }))
+    : dados.movimentacoes.filter((m) => m.selecionada !== false).map(({ selecionada, ...m }) => m);
+  const totalDisponivel = formData.movimentacoes.reduce((s, m) => s + (Number(m.quantidade_maxima) || 0), 0);
+  const totalMovendo = movimentacoesEfetivas(formData).reduce((s, m) => s + (Number(m.quantidade) || 0), 0);
+  const totaisSolicitadosPorCategoria = movimentacoesEfetivas(formData).reduce((acc, item) => {
     const categoria = item.categoria;
     acc[categoria] = (acc[categoria] || 0) + (parseFloat(item.quantidade) || 0);
     return acc;
   }, {});
 
-  const handleMovimentacaoChange = (index, field, value) => {
-    const novasMovimentacoes = [...formData.movimentacoes];
-    novasMovimentacoes[index] = {
-      ...novasMovimentacoes[index],
-      [field]: field === 'quantidade' || field === 'peso_medio' ? value === '' ? '' : parseFloat(value) || 0 : value
-    };
-    setFormData({ ...formData, movimentacoes: novasMovimentacoes });
-  };
 
-  const handleRemoveMovimentacao = (index) => {
-    const novasMovimentacoes = formData.movimentacoes.filter((_, i) => i !== index);
-    setFormData({ ...formData, movimentacoes: novasMovimentacoes });
-  };
 
   const buscarSobrasDestinoPendentes = async () => {
     if (!formData.area_entrada_id) return [];
@@ -271,7 +267,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     console.log('Enviando movimentação:', { ...dados, sobras_destino_aproveitar: sobrasAproveitar });
     setLoading(true);
     try {
-      await onSubmit({ ...dados, sobras_destino_aproveitar: sobrasAproveitar });
+      await onSubmit({ ...dados, movimentacoes: movimentacoesEfetivas(dados), sobras_destino_aproveitar: sobrasAproveitar });
     } finally {
       setLoading(false);
     }
@@ -353,12 +349,12 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     }
 
     if (formData.mover_todos === 'nao') {
-      if (formData.movimentacoes.length === 0) {
-        notifyWarning("Atenção", 'Adicione pelo menos uma movimentação');
+      if (movimentacoesEfetivas(formData).length === 0) {
+        notifyWarning("Atenção", 'Marque pelo menos uma categoria');
         return;
       }
 
-      const temQuantidadeInvalida = formData.movimentacoes.some((m) => !m.quantidade || m.quantidade <= 0);
+      const temQuantidadeInvalida = movimentacoesEfetivas(formData).some((m) => !m.quantidade || m.quantidade <= 0);
       if (temQuantidadeInvalida) {
         notifyWarning("Atenção", 'Todas as movimentações devem ter quantidade maior que zero');
         return;
@@ -530,134 +526,93 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
               </p>
             </LancLoteAviso>
           }
-          <div className="mk-ll__grade mk-ll__movement-options">
-            <FL label="Data da Movimentação" required>
-              {/* Com fechamento calculado, a data é a do fechamento (dias do período): fica fixa. */}
-              {fechamentosPendentes.length > 0 ?
-              <input type="date" value={formData.data_movimentacao} readOnly disabled className={`flex w-full rounded-md px-3 py-1 disabled:cursor-not-allowed disabled:opacity-50 ${LL_CTL}`} /> :
-              <Input type="date" value={formData.data_movimentacao} onChange={(e) => setFormData({ ...formData, data_movimentacao: e.target.value })} className={LL_CTL} required />
-              }
-            </FL>
-            <label className="mk-ll__whole-lot">
-              <span>Movimentar todo o lote? <span className="req">*</span></span>
-              <ToggleSwitch ariaLabel="Movimentar todo o lote?" checked={formData.mover_todos === "sim"} onChange={(checked) => setFormData({ ...formData, mover_todos: checked ? "sim" : "nao" })} />
-            </label>
-          </div>
-          <div className="mk-ll__grade">
-            {origemFixa ?
-            <div data-testid="mov-saida-fixa" className="col-span-full text-sm text-slate-700">
-                <span className="font-semibold">Saindo de:</span>{" "}
-                {[setorSaidaInfo?.nome, areaSaidaInfo ? (areaSaidaInfo.numero_area ? `${areaSaidaInfo.numero_area} - ${areaSaidaInfo.nome}` : areaSaidaInfo.nome) : null].filter(Boolean).join(" · ") || "pasto atual do lote"}
-              </div> :
-            <>
-            <FL label="Setor de saída" required>
-              <B1Select value={formData.setor_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, setor_saida_id: v === '__none__' ? '' : v, area_saida_id: '' }); }} className={LL_CTL}>
-                  {setores.map((setor) =>
-                  <option key={setor.id} value={setor.id}>{setor.nome}</option>
-                  )}
-              </B1Select>
-            </FL>
-            <FL label="Área e módulo de saída" required>
-              <B1Select value={formData.area_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, area_saida_id: v === '__none__' ? '' : v }); }} disabled={!formData.setor_saida_id} className={LL_CTL}>
-                  {areasSaida.map((area) =>
-                  <option key={area.id} value={area.id}>
-                      {area.numero_area ? `${area.numero_area} - ${area.nome}` : area.nome}
-                    </option>
-                  )}
-              </B1Select>
-            </FL>
-            </>
-            }
-            <FL label="Setor de entrada" required>
-              <B1Select value={formData.setor_entrada_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, setor_entrada_id: v === '__none__' ? '' : v, area_entrada_id: '' }); }} className={LL_CTL}>
-                  {setores.map((setor) =>
-                  <option key={setor.id} value={setor.id}>{setor.nome}</option>
-                  )}
-              </B1Select>
-            </FL>
-            <FL label="Área e módulo de entrada" required>
-              <B1Select value={formData.area_entrada_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, area_entrada_id: v === '__none__' ? '' : v }); }} disabled={!formData.setor_entrada_id} className={LL_CTL}>
-                  {areasEntrada.map((area) =>
-                  <option key={area.id} value={area.id}>
+          {/* D-PROD-432: rota empilhada (saindo de → entrando em), depois data + "Mover todos?", depois as categorias. */}
+          <div className="mk-mv__rota" data-testid="mov-rota">
+            <div className="mk-mv__trilho" aria-hidden>
+              <span className="mk-mv__ponto" />
+              <span className="mk-mv__linha" />
+              <span className="mk-mv__seta">▼</span>
+              <span className="mk-mv__ponto mk-mv__ponto--destino" />
+            </div>
+            <div className="mk-mv__locais">
+              {origemFixa ?
+              <div data-testid="mov-saida-fixa" className="mk-mv__campo mk-mv__campo--travado" aria-readonly="true">
+                  <span className="mk-mv__rotulo">Saindo de</span>
+                  <span className="mk-mv__valor">
+                    {[setorSaidaInfo?.nome, areaSaidaInfo ? (areaSaidaInfo.numero_area ? `${areaSaidaInfo.numero_area} - ${areaSaidaInfo.nome}` : areaSaidaInfo.nome) : null].filter(Boolean).join(" · ") || "pasto atual do lote"}
+                  </span>
+                  <span className="mk-mv__cadeado" aria-label="bloqueado">🔒</span>
+                </div> :
+              <>
+              <FL label="Setor de saída" required>
+                <B1Select value={formData.setor_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, setor_saida_id: v === '__none__' ? '' : v, area_saida_id: '' }); }} className={LL_CTL}>
+                    {setores.map((setor) =>
+                    <option key={setor.id} value={setor.id}>{setor.nome}</option>
+                    )}
+                </B1Select>
+              </FL>
+              <FL label="Área e módulo de saída" required>
+                <B1Select value={formData.area_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, area_saida_id: v === '__none__' ? '' : v }); }} disabled={!formData.setor_saida_id} className={LL_CTL}>
+                    {areasSaida.map((area) =>
+                    <option key={area.id} value={area.id}>
                         {area.numero_area ? `${area.numero_area} - ${area.nome}` : area.nome}
                       </option>
-                  )}
-              </B1Select>
-            </FL>
+                    )}
+                </B1Select>
+              </FL>
+              </>
+              }
+              <div className="mk-mv__campo mk-mv__campo--ativo">
+                <FL label="Entrando em" required>
+                  <B1Select value={formData.area_entrada_id || ''} onChange={(e) => { const v = e.target.value === '__none__' ? '' : e.target.value; const ar = areas.find((x) => x.id === v); setFormData({ ...formData, area_entrada_id: v, setor_entrada_id: ar?.setor_id || '' }); }} className={LL_CTL}>
+                      {areasDestino.map((area) =>
+                      <option key={area.id} value={area.id}>{rotuloArea(area)}</option>
+                      )}
+                  </B1Select>
+                </FL>
+              </div>
+            </div>
           </div>
 
-          {formData.mover_todos === 'nao' &&
-          <LancLoteItens>
-              {Object.entries(totaisSolicitadosPorCategoria).some(([categoria, total]) => total > (categoriasPorLote[categoria]?.quantidade_total || 0)) && (
-                <div className="mk-ll__aviso mk-ll__aviso--vermelho">
-                  A soma solicitada por categoria ultrapassa o total disponível em pelo menos um grupo.
-                </div>
-              )}
-              {formData.movimentacoes.map((mov, index) => {
-              const infoCategoria = categoriasPorLote[mov.categoria];
-              // D-PROD-191: o animal das posições desta categoria (sexo + faixa da Categoria de
-              // Manejo; reserva: o texto da categoria oficial), na cor do sexo. Nunca misto.
-              const figura = figuraDoGrupo(infoCategoria?.lotes, categoriasManejo) ?? figuraDaPosicao({ categoria: mov.categoria }, categoriasManejo);
-              const iconeUrl = urlSubiconeLote(figura?.figura, SUBICONE_PX);
+          <div className="mk-ll__grade mk-ll__movement-options">
+            <div className="mk-mv__campo mk-mv__campo--ativo">
+              <FL label="Data da Movimentação" required>
+                {/* Com fechamento calculado, a data é a do fechamento (dias do período): fica fixa. */}
+                {fechamentosPendentes.length > 0 ?
+                <input type="date" value={formData.data_movimentacao} readOnly disabled className={`flex w-full rounded-md px-3 py-1 disabled:cursor-not-allowed disabled:opacity-50 ${LL_CTL}`} /> :
+                <Input type="date" value={formData.data_movimentacao} onChange={(e) => setFormData({ ...formData, data_movimentacao: e.target.value })} className={LL_CTL} required />
+                }
+              </FL>
+            </div>
+            <label className="mk-ll__whole-lot">
+              <span>Mover todos? <span className="req">*</span></span>
+              <ToggleSwitch ariaLabel="Mover todos?" checked={formData.mover_todos === "sim"} onChange={(checked) => setFormData({ ...formData, mover_todos: checked ? "sim" : "nao" })} />
+            </label>
+          </div>
 
+          <div className="mk-mv__cats" data-testid="mov-categorias">
+            {formData.movimentacoes.map((mov, index) => {
+              const todos = formData.mover_todos === 'sim';
+              const marcada = mov.selecionada !== false;
               return (
-                <LancLoteItem key={index} titulo={`Categoria ${index + 1}`} icone={iconeUrl} onRemover={() => handleRemoveMovimentacao(index)} rotuloRemover="Remover categoria">
-
-                    <FL label="Categoria" className="mk-ll__cheio">
-                    <B1Select value={(mov.categoria) ?? ""} onChange={(e) => { const v = e.target.value; const cat = categoriasPorLote[v];
-                      handleMovimentacaoChange(index, 'categoria', v);
-                      handleMovimentacaoChange(index, 'quantidade_maxima', cat.quantidade_total);
-                      handleMovimentacaoChange(index, 'peso_medio', cat.peso_medio); }} className={LL_CTL}>
-                        {categoriasDisponiveis.map((cat) => {
-                        const info = categoriasPorLote[cat];
-                        return (
-                          <option key={cat} value={cat}>
-                              {info.quantidade_total} cb - {cat}
-                            </option>);
-
-                      })}
-                    </B1Select>
-                    </FL>
-
-                    <>
-                      <FL label="Quantidade" required>
-                        <Input
-                        type="number"
-                        value={mov.quantidade}
-                        onChange={(e) => {
-                          const valor = e.target.value;
-                          if (valor === '' || parseFloat(valor) <= mov.quantidade_maxima) {
-                            handleMovimentacaoChange(index, 'quantidade', valor);
-                          }
-                        }}
-                        max={mov.quantidade_maxima}
-                        className={LL_CTL}
-                        placeholder="0"
-                        required />
-                      </FL>
-                      <span className="mk-ll__item-rodape self-center">Máximo: {mov.quantidade_maxima} cabeças</span>
-
-                      
-
-
-
-
-
-
-
-
-
-
-                    </>
-                  </LancLoteItem>);
-
+                <div key={mov.categoria} className="mk-mv__cat" data-testid="mov-categoria">
+                  {!todos &&
+                  <input type="checkbox" className="mk-mv__check" aria-label={`Mover ${mov.categoria}`} checked={marcada} onChange={(e) => handleMovimentacaoChange(index, 'selecionada', e.target.checked)} />
+                  }
+                  <span className="mk-mv__cat-nome">{mov.categoria}</span>
+                  {todos || !marcada ?
+                  <span className="mk-mv__cat-total">{mov.quantidade_maxima} cab</span> :
+                  <span className="mk-mv__qtd">
+                      <input type="number" inputMode="numeric" min="1" max={mov.quantidade_maxima} aria-label={`Quantidade de ${mov.categoria}`} className="mk-mv__qtd-ed" value={mov.quantidade}
+                        onChange={(e) => { const v = e.target.value; if (v === '' || parseFloat(v) <= mov.quantidade_maxima) handleMovimentacaoChange(index, 'quantidade', v); }} />
+                      <span className="mk-mv__de">de</span>
+                      <span className="mk-mv__qtd-max" aria-readonly="true">🔒{mov.quantidade_maxima}</span>
+                    </span>
+                  }
+                </div>);
             })}
-
-              <LancLoteAdicionar onClick={adicionarMovimentacao} />
-            </LancLoteItens>
-          }
-
-
+            <div className="mk-mv__resumo" data-testid="mov-resumo">Movendo <strong>{totalMovendo}</strong> de {totalDisponivel} cab</div>
+          </div>
 
           <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={loading} textoAcao="Confirmar Movimentação" textoEnviando="Movimentando..." enviando={loading} />
     </LancLoteForm>
