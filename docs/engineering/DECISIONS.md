@@ -12077,4 +12077,15 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Saiu do servidor:** `backend/src/shared/http/nativeApiPathPrefix.js` (ninguém importava; o servidor tira o prefixo `/api/native` com `reescreverUrlApiNativa` de `config/nativeApiPath.js`).
 - **GARANTIA:** nada grava ou lê diferente; nenhuma tela muda.
 
-<!-- Próxima decisão: D-PROD-426 -->
+## D-PROD-431 — Atribuição do satélite: só "Google" no mapa
+
+**Data:** 2026-12-03 · **Origem:** o proprietário: "as informações que ficam aparecendo do google a gente consegue remover? e deixar apenas o nome google" · **Migration:** nenhuma · **Servidor:** não muda · **Relatório:** [`MAIKE-ATRIBUICAO-GOOGLE-D431-REPORT.md`](./MAIKE-ATRIBUICAO-GOOGLE-D431-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-431 (a D-PROD-426 a D-PROD-430 estão reservadas pelas PRs #520 a #523). O marcador passa a D-PROD-432. Conferir de novo antes do merge (regra A5).
+
+- **Decisão:** no satélite do Google, a linha de atribuição do Mapa Geral e do editor mostra só "Google" (com o ⓘ). Tocar abre o texto completo ("Google Maps" e o copyright das imagens). O texto não some de vez: as regras de uso das imagens pedem que ele esteja acessível.
+- **Fica igual:** outros provedores (texto curto direto, longo atrás de "Fontes de dados"); o logo que o próprio mapa nativo do Google desenha no app (o app não controla).
+- **Onde:** `src/components/mapa/BasemapAtribuicao.jsx`.
+- **Testes:** `tests/smoke/mapaV2Visualizacao.test.jsx`.
+
+<!-- Próxima decisão: D-PROD-432 -->
