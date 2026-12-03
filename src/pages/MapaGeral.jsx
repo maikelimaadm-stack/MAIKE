@@ -143,6 +143,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-213: Resumo do Rebanho (abre pelo cartão do resumo inferior).
   const [showResumoRebanho, setShowResumoRebanho] = useState(false);
   const [selectedLote, setSelectedLote] = useState(null);
+  /** D-PROD-430: a movimentação aberta pelo arrastar ou pelos dois toques, sem os detalhes ao fundo. */
+  const [movimentacaoSozinha, setMovimentacaoSozinha] = useState(/** @type {{ lotes: any[], destinoId: string|null, chave: number } | null} */ (null));
   const [showDetalhesArea, setShowDetalhesArea] = useState(false);
   const [selectedArea, setSelectedArea] = useState(null);
   const [showDetalhesPontoSupl, setShowDetalhesPontoSupl] = useState(false);
@@ -1365,10 +1367,10 @@ export default function MapaGeral({ ativo = true } = {}) {
   const abrirTarefaDaLista = useCallback((t) => {setSelectedTarefa(t);setAnimTelaTarefa('empurrar');setShowDetalhesTarefa(true);}, []);
 
   /** Abre a movimentação dos lotes com o pasto de destino (a mesma do arrastar). */
+  // D-PROD-430 (3): só a janela da movimentação, sem os detalhes do pasto ao fundo.
   const abrirMovimentacaoPara = useCallback((lotesNaArea, destinoId) => {
-    setSelectedLote(lotesNaArea);
-    setShowDetalhesLote(true);
-    queueMicrotask(() => window.dispatchEvent(new CustomEvent('open-movimentacao', { detail: { areaDestinoId: destinoId } })));
+    setShowDetalhesLote(false);
+    setMovimentacaoSozinha({ lotes: Array.isArray(lotesNaArea) ? lotesNaArea : [lotesNaArea], destinoId: destinoId ?? null, chave: Date.now() });
   }, []);
 
   aplicarToqueAoMoverRef.current = (acao) => {
@@ -1867,7 +1869,8 @@ export default function MapaGeral({ ativo = true } = {}) {
 
         {/* D-PROD-414: o mover dos lotes no mapa do Google é por dois toques: a faixa diz o próximo passo.
             D-PROD-430: no app, o ícone também arrasta (segurar e arrastar até o pasto); a faixa diz isso primeiro. */}
-        {moverPorToque && !editorAberto &&
+        {/* D-PROD-430 (2): no app, que arrasta, a faixa não aparece; só com um lote pego por toque (diz o pasto) */}
+        {moverPorToque && !editorAberto && (lotePego || !mapaGoogleWeb?.arrastaLotes) &&
         <div role="status" data-testid="faixa-mover-lote" className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
             <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
               <span className="truncate">
@@ -2043,6 +2046,11 @@ export default function MapaGeral({ ativo = true } = {}) {
       <LancLoteDialogo open={showDetalhesLote} onOpenChange={(open) => {setShowDetalhesLote(open);if (!open) refetchLotes();}} titulo={areaDoDetalhe || "Detalhes do Lote"} lotes={setorDoDetalhe ? [{ nome: setorDoDetalhe }] : undefined} largo somenteLeitura popupDesde="tablet">
           {selectedLote && <DetalhesLote lotes={Array.isArray(selectedLote) ? selectedLote : [selectedLote]} permissions={mapaGeralPermissions} setorNome={setorDoDetalhe} suplementacao={{ pontos: pontosSuplementacaoDecorados, eventos: eventosSupl, hoje }} onAbrirCocho={handleClickPontoSupl} onClose={() => {setShowDetalhesLote(false);refetchLotes();}} />}
       </LancLoteDialogo>
+
+      {/* D-PROD-430 (3): a movimentação do arrastar e dos dois toques, sozinha */}
+      {movimentacaoSozinha &&
+      <DetalhesLote key={movimentacaoSozinha.chave} apenasMovimentacao={{ areaDestinoId: movimentacaoSozinha.destinoId }} lotes={movimentacaoSozinha.lotes} permissions={mapaGeralPermissions} onClose={() => {setMovimentacaoSozinha(null);refetchLotes();}} />
+      }
 
       <LancLoteDialogo open={showResumoRebanho && mapaGeralPermissions.visualizar_lotes} onOpenChange={setShowResumoRebanho} titulo="Resumo do Rebanho" lotes={hoje ? [{ nome: `Posição em ${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}` }] : undefined} largo somenteLeitura>
           <PainelResumoRebanho posicoes={lotes} areas={areas} categoriasManejo={categoriasManejo} hoje={hoje} />

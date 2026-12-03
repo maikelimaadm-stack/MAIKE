@@ -68,6 +68,8 @@ describe("ML4 — o Mapa Geral usa a regra", () => {
   it("mover pelo toque e pelo arrastar abrem a mesma movimentação com o pasto de destino", () => {
     expect(src).toContain("abrirMovimentacaoPara(acao.lotes, acao.destinoId);");
     expect(src).toContain("if (dest) abrirMovimentacaoPara(lotesNaArea, dest.id);");
-    expect(src).toContain("new CustomEvent('open-movimentacao', { detail: { areaDestinoId: destinoId } })");
+    // D-PROD-430: a movimentação abre sozinha, sem os detalhes do pasto ao fundo
+    expect(src).toMatch(/setMovimentacaoSozinha\(\{ lotes: [^}]*destinoId: destinoId \?\? null/);
+    expect(src).toContain("apenasMovimentacao={{ areaDestinoId: movimentacaoSozinha.destinoId }}");
   });
 });

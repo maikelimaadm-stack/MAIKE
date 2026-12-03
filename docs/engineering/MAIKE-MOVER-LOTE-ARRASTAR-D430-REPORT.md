@@ -39,6 +39,11 @@ A caixa do botão no mapa novo não corta mais a sombra. O "Mover" fica com a me
 
 Saem a linha dos tempos da abertura e o "· tabela". Fica só a pílula "TESTE N", que mostra qual atualização de teste está rodando.
 
+### Ajuste depois do teste no celular
+
+- No arrastar, a faixa do alto não aparece mais. Ela só volta se você pegar um lote com um toque (aí diz o pasto e tem "Cancelar").
+- Arrastar ou mover por toques abre **só** a janela "Mover Lotes". Os detalhes do pasto não abrem ao fundo. Fechar, cancelar ou gravar fecha tudo.
+
 ## Arquivos
 
 - `src/lib/mapaNativo/marcadoresNativos.js`: o marcador `arrastavel` vai ao mapa com `draggable`; `devolver(id)` refaz o ícone no ponto do lote.
@@ -67,7 +72,8 @@ Saem a linha dos tempos da abertura e o "· tabela". Fica só a pílula "TESTE N
 | Verificação | Resultado |
 |---|---|
 | Testes do mapa, do mover e do selo (20 arquivos) | PASS |
-| `verify-all` (sem `test:backend`) | ver a PR |
+| `verify-all` (sem `test:backend`, o servidor não muda) | PASS: todos os gates, lint, tipos, build; smoke 427 arquivos / 4.929 testes |
+| Canal de teste (branch combinada com #520, #521 e #522) | publicado como **TESTE 69** |
 
 ## O que fica
 

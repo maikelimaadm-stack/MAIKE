@@ -300,6 +300,29 @@ describe("MA5 — o Mapa Geral", () => {
   });
 });
 
+describe("MA8 — arrastar sem faixa e a movimentação sozinha (pedido de 2026-12-03)", () => {
+  const mapaGeral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
+  const detalhes = readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8");
+
+  it("no app que arrasta, a faixa só aparece com um lote pego por toque", () => {
+    expect(mapaGeral).toContain("{moverPorToque && !editorAberto && (lotePego || !mapaGoogleWeb?.arrastaLotes) &&");
+  });
+
+  it("arrastar e dois toques abrem só a janela de mover, sem os detalhes do pasto ao fundo", () => {
+    const abrir = mapaGeral.slice(mapaGeral.indexOf("const abrirMovimentacaoPara"), mapaGeral.indexOf("}, []);", mapaGeral.indexOf("const abrirMovimentacaoPara")));
+    expect(abrir).toContain("setShowDetalhesLote(false);");
+    expect(abrir).not.toContain("setShowDetalhesLote(true)");
+    expect(abrir).not.toContain("open-movimentacao");
+    expect(mapaGeral).toContain("apenasMovimentacao={{ areaDestinoId: movimentacaoSozinha.destinoId }}");
+    expect(detalhes).toContain("if (apenasMovimentacao) return modoLedger ? dialogoMover : null;");
+    expect(detalhes).toContain("useState(Boolean(apenasMovimentacao))");
+    expect(detalhes).toContain("useState(apenasMovimentacao?.areaDestinoId ?? null)");
+    // fechar ou cancelar a janela fecha tudo
+    expect(detalhes.match(/if \(!open && apenasMovimentacao\) onClose\?\.\(\);/g)).toHaveLength(1);
+    expect(detalhes).toContain("if (apenasMovimentacao) onClose?.();");
+  });
+});
+
 describe("MA6 — o botão Mover com a mesma sombra dos outros", () => {
   it("a pilha do mapa novo não recorta a sombra (overflow visível, sem a cápsula antiga)", () => {
     const css = readFileSync("src/styles/mapa-controles-v13.css", "utf8");

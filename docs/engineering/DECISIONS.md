@@ -12153,6 +12153,9 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Causa (botão):** a pilha do botão "Mover" (`.mk-mapa-pilha`, `mk-mapa-superficie.css`) recorta com `overflow: hidden`. No mapa novo (v13) ela ficou sem folga e cortava a sombra do botão, que parecia chapado ao lado da régua e da localização. Cor, tamanho, raio e sombra calculados já eram os mesmos.
 - **Decisão (botão):** a pilha do mapa novo não recorta (`overflow: visible`, sem raio). O botão fica com a mesma sombra dos outros.
 - **Selo de teste:** saem a linha dos tempos da abertura e o "· tabela"; fica a pílula "TESTE N". As marcações de tempo continuam no código, sem aparecer.
+- **Ajuste depois do teste no celular (2026-12-03):** o proprietário: "no arrasto ele fica mostrando uma mensagem tire a mensagem" e "quando eu movo ele abre a tela de detalhes no fundo deve mostrar apenas o campo de movimentação".
+  - No app que arrasta, a faixa não aparece; ela volta só quando um lote foi pego por toque (diz o pasto e tem "Cancelar").
+  - Arrastar e dois toques abrem **só** a janela "Mover Lotes" (`DetalhesLote` com `apenasMovimentacao`), sem o painel do pasto ao fundo. Fechar, cancelar ou gravar fecha tudo. O botão "Mover" dentro dos detalhes do pasto continua como antes.
 - **Onde:** `src/lib/mapaNativo/marcadoresNativos.js` (`draggable`, `devolver`), `src/components/mapa/useMarcadoresGoogle.js` (`aoSoltar` no ícone do lote), `src/components/mapa/MapaGoogleNativo.jsx` (ouvinte do "soltou", `arrastaLotes`), `src/domain/mapa/moverLotePorToque.js` (`fraseDoMoverLotes`), `src/pages/MapaGeral.jsx` (a faixa; arrastar solta o lote pego), `src/styles/mapa-controles-v13.css`, `src/components/app/SeloDeTeste.jsx`.
 - **Testes:** `tests/smoke/moverLotesArrastandoD430.test.jsx` (MA1 a MA7); `tests/smoke/moverLotePorToqueD414.test.js` (a frase saiu do Mapa Geral para a regra).
 
