@@ -12077,4 +12077,22 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Saiu do servidor:** `backend/src/shared/http/nativeApiPathPrefix.js` (ninguém importava; o servidor tira o prefixo `/api/native` com `reescreverUrlApiNativa` de `config/nativeApiPath.js`).
 - **GARANTIA:** nada grava ou lê diferente; nenhuma tela muda.
 
-<!-- Próxima decisão: D-PROD-426 -->
+## D-PROD-430 — Mover lotes arrastando no mapa do app; o botão "Mover" com a sombra dos outros; o selo de teste sem os tempos
+
+**Data:** 2026-12-03 · **Origem:** o proprietário: "O botão de mover não está na mesma personalização de cor sombra etc e também não funciona eu tenho que arrastar e ele fica pedindo para clicar no pasto"; e "Depois já tire o aviso da tela de teste de temporizador etc" · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa (o plugin do mapa que já está no APK arrasta marcadores; chega pela atualização do app) · **Relatório:** [`MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md`](./MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-430: a `main` indica `Próxima decisão: D-PROD-426`, e as PRs abertas reservam a D-PROD-426 e a D-PROD-427 (#520), a D-PROD-428 (#521) e a D-PROD-429 (#522). O marcador passa a D-PROD-431. Conferir de novo antes do merge (regra A5).
+
+- **Causa (arrastar):** desde a D-PROD-414, o mapa do Google move lotes por dois toques. No app, quem tenta arrastar o lote faz o mapa entender um toque: o lote fica "pego" e a faixa pede o pasto ("toque no pasto de destino"). A D-PROD-414 dizia que os marcadores nativos não arrastam sem mudar o APK, mas o plugin do mapa que já está no APK (a partir do 1.0.8) aceita `draggable` e avisa quando o marcador é solto (`onMarkerDragEnd`, com o lugar).
+- **Decisão (arrastar):** no app, com o "Mover" ligado e a permissão `mover_lotes`, o ícone do lote **arrasta**: segurar o ícone e arrastar até o pasto de destino.
+  - Ao soltar, o ícone volta para o lugar dele (o mapa só muda quando a movimentação for gravada) e abre a **mesma movimentação** do arrastar do outro mapa (`handleDragLotes`): soltar no próprio pasto avisa "Arraste para outra área"; fora de pasto, "Solte sobre outra área".
+  - A faixa passa a "Mover lotes: segure o lote e arraste até o pasto de destino". Os dois toques continuam valendo; arrastar solta um lote pego por toque antes.
+  - O identificador ao lado do lote não arrasta. No site (o mapa do Google da página), segue por dois toques.
+  - APK sem o ouvinte do "soltou": nada arrasta e a faixa segue a dos dois toques.
+- **Causa (botão):** a pilha do botão "Mover" (`.mk-mapa-pilha`, `mk-mapa-superficie.css`) recorta com `overflow: hidden`. No mapa novo (v13) ela ficou sem folga e cortava a sombra do botão, que parecia chapado ao lado da régua e da localização. Cor, tamanho, raio e sombra calculados já eram os mesmos.
+- **Decisão (botão):** a pilha do mapa novo não recorta (`overflow: visible`, sem raio). O botão fica com a mesma sombra dos outros.
+- **Selo de teste:** saem a linha dos tempos da abertura e o "· tabela"; fica a pílula "TESTE N". As marcações de tempo continuam no código, sem aparecer.
+- **Onde:** `src/lib/mapaNativo/marcadoresNativos.js` (`draggable`, `devolver`), `src/components/mapa/useMarcadoresGoogle.js` (`aoSoltar` no ícone do lote), `src/components/mapa/MapaGoogleNativo.jsx` (ouvinte do "soltou", `arrastaLotes`), `src/domain/mapa/moverLotePorToque.js` (`fraseDoMoverLotes`), `src/pages/MapaGeral.jsx` (a faixa; arrastar solta o lote pego), `src/styles/mapa-controles-v13.css`, `src/components/app/SeloDeTeste.jsx`.
+- **Testes:** `tests/smoke/moverLotesArrastandoD430.test.jsx` (MA1 a MA7); `tests/smoke/moverLotePorToqueD414.test.js` (a frase saiu do Mapa Geral para a regra).
+
+<!-- Próxima decisão: D-PROD-431 -->

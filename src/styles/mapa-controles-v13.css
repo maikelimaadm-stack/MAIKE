@@ -235,6 +235,10 @@
   padding: 0;
   background: transparent;
   box-shadow: none;
+  /* D-PROD-430: a cápsula antiga (`.mk-mapa-pilha`, mk-mapa-superficie.css) recortava com `overflow: hidden`: sem a
+     folga de antes, ela cortava a sombra do Mover, que parecia chapado e diferente da régua e da localização. */
+  overflow: visible;
+  border-radius: 0;
 }
 .mk-mapa--v13 .mk13-btn:not(#mk13a),
 .mk-mapa--v13 .mk-mapa-regua:not(#mk13a),
