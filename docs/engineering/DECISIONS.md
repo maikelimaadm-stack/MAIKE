@@ -12159,6 +12159,9 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Segundo ajuste (2026-12-03):** o proprietário: "quando ele está ativo eu posso mover o gado e clicar em outros lugar… depois ele fica aparecendo aquelas letras… eu não preciso ficar clicando para eu mover se eu segurar e arrastar já funciona".
   - No app que arrasta, o "Mover" ligado é **só arrastar**: os dois toques saem e a faixa nunca aparece. Tocar no lote, no pasto ou em qualquer lugar faz o de sempre (abre os detalhes), como antes do D-PROD-414.
   - No site (o ícone não arrasta), os dois toques e a faixa continuam.
+- **Terceiro ajuste (2026-12-03):** o proprietário: "ainda tenho que ficar clicando para arrastar… atualmente ela só tem por botão".
+  - No app, o lote arrasta **sempre** (com a permissão de mover), sem ligar o "Mover"; o botão "Mover" some no app. No site, nada muda.
+  - Segurar e arrastar: o mapa do Google no Android começa o arrasto de um ícone com um toque mais longo (ele é quem decide). Um toque rápido no lote continua abrindo os detalhes, e arrastar o mapa continua movendo o mapa.
 - **Onde:** `src/lib/mapaNativo/marcadoresNativos.js` (`draggable`, `devolver`), `src/components/mapa/useMarcadoresGoogle.js` (`aoSoltar` no ícone do lote), `src/components/mapa/MapaGoogleNativo.jsx` (ouvinte do "soltou", `arrastaLotes`), `src/domain/mapa/moverLotePorToque.js` (`fraseDoMoverLotes`), `src/pages/MapaGeral.jsx` (a faixa; arrastar solta o lote pego), `src/styles/mapa-controles-v13.css`, `src/components/app/SeloDeTeste.jsx`.
 - **Testes:** `tests/smoke/moverLotesArrastandoD430.test.jsx` (MA1 a MA7); `tests/smoke/moverLotePorToqueD414.test.js` (a frase saiu do Mapa Geral para a regra).
 

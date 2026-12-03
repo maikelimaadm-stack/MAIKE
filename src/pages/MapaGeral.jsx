@@ -1213,6 +1213,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-414: mover lotes no mapa do Google por dois toques (o Google não arrasta os ícones dos lotes)
   // D-PROD-430 (4): onde o ícone arrasta (app), o mover é SÓ arrastar: sem dois toques e sem a faixa; tocar no lote,
   // no pasto ou em qualquer lugar faz o de sempre, mesmo com o "Mover" ligado.
+  // D-PROD-430 (5): no app que arrasta, o lote arrasta SEMPRE (com a permissão), sem ligar o "Mover"; o botão some.
+  const arrastaSempre = Boolean(mapaGoogle && mapaGoogleWeb?.arrastaLotes);
   const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);
   const moverPorToqueRef = useRef(false);
   moverPorToqueRef.current = moverPorToque;
@@ -1738,7 +1740,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     alvo.syncPontosSuplementacao(pontosVisiveis, mapaGeralPermissions.visualizar_cochos_suplementacao && (showCochos || showDepositos) && camadasFoco.suplementacao, iconesConfig, handleClickPontoSupl);
   }, [cochosFiltrados, depositosFiltrados, showCochos, showDepositos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_cochos_suplementacao, camadasFoco, handleClickPontoSupl]);
   // Lotes só no foco Lotes; tarefas em Lotes e Tarefas (D-PROD-218).
-  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncLotes(lotesFiltrados, areas, mapaGeralPermissions.visualizar_lotes && showLotes && camadasFoco.lotes, categoriasManejo, handleClickLotes, handleDragLotes, mapaGeralPermissions.mover_lotes && dragLotesEnabled, showAlertas && !filtroInclui(filtroStatus, 'sem_alerta'));}, [lotesFiltrados, areas, showLotes, camadasFoco, categoriasManejo, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_lotes, mapaGeralPermissions.mover_lotes, dragLotesEnabled, showAlertas, filtroStatus, handleClickLotes, handleDragLotes]);
+  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncLotes(lotesFiltrados, areas, mapaGeralPermissions.visualizar_lotes && showLotes && camadasFoco.lotes, categoriasManejo, handleClickLotes, handleDragLotes, mapaGeralPermissions.mover_lotes && (dragLotesEnabled || arrastaSempre), showAlertas && !filtroInclui(filtroStatus, 'sem_alerta'));}, [lotesFiltrados, areas, showLotes, camadasFoco, categoriasManejo, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_lotes, mapaGeralPermissions.mover_lotes, dragLotesEnabled, arrastaSempre, showAlertas, filtroStatus, handleClickLotes, handleDragLotes]);
   useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncTarefas(podeUsarTarefasMapa && (showTaskIcons || focoAtivo === 'tarefas') && camadasFoco.tarefas ? tarefasMapaFiltradas : [], areas, iconesConfig, handleClickTarefa, hoje);}, [tarefasMapaFiltradas, areas, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, podeUsarTarefasMapa, showTaskIcons, camadasFoco, handleClickTarefa, focoAtivo, hoje]);
   useEffect(() => {if (mapReady) renderer.syncUserLocation(userLocation, mapaGeralPermissions.visualizar_localizacao && showUserLocation);}, [userLocation, showUserLocation, mapReady, mapaGeralPermissions.visualizar_localizacao]);
 
@@ -1795,7 +1797,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
           /* Mover só com a permissão que o faz funcionar: sem ela o toque só mudaria uma preferência gravada que o
              usuário não vê (PREF-04). D-PROD-385: e só na aba Lotes, a única que mostra os lotes. */
-          showMoverButton={mapaGeralPermissions.mover_lotes && focoAtivo === 'lotes'}
+          showMoverButton={mapaGeralPermissions.mover_lotes && focoAtivo === 'lotes' && !arrastaSempre}
           dragEnabled={dragLotesEnabled}
           onToggleDrag={() => {if (!mapaGeralPermissions.mover_lotes) return;setDragLotesEnabled((prev) => !prev);}}
           /* D-PROD-218: barra do topo ⚙ · Lotes · Pastos · Tarefas no lugar dos

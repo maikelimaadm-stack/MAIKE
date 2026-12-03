@@ -353,3 +353,12 @@ describe("MA7 — o selo de teste sem a linha dos tempos", () => {
     expect(r.queryByTestId("tempos-de-abertura")).toBeNull();
   });
 });
+
+describe("MA9 — no app, arrastar sem ligar o Mover (pedido de 2026-12-03)", () => {
+  const mapaGeral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
+  it("o lote arrasta sempre no app e o botão Mover some lá", () => {
+    expect(mapaGeral).toContain("const arrastaSempre = Boolean(mapaGoogle && mapaGoogleWeb?.arrastaLotes);");
+    expect(mapaGeral).toContain("mapaGeralPermissions.mover_lotes && (dragLotesEnabled || arrastaSempre)");
+    expect(mapaGeral).toContain("focoAtivo === 'lotes' && !arrastaSempre}");
+  });
+});
