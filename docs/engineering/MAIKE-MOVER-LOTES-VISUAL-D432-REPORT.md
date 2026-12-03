@@ -40,3 +40,7 @@ O proprietário: "modelo que você gerou não está fiel ao da imagem".
 - A Pesagem e os outros lançamentos ficam para depois, num PR separado.
 - Correção: na folha "Entrando em", a pesquisa e os setores encolhiam e se sobrepunham à lista. Agora ficam fixos no topo e só a lista de pastos rola.
 - Modelo G aprovado para a folha "Entrando em": pesquisa + setor num card, setor escolhido em verde (#40de63), pastos num card só com bolinha de seleção.
+
+## Ajuste: setores compactos
+
+Os botões de setor ficaram menores (32 px) e numa linha só, que rola para o lado sem barra de rolagem visível.
