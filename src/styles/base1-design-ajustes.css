@@ -462,33 +462,35 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
   display: none;
 }
 
-/* ── Campos Base1 no padrão Caixa Preenchida (fundo suave arredondado + rótulo interno + foco verde + pesquisa inline) ── */
+/* ── Campos Base1: fundo cinza mais claro (#f6f7f9), sombreamento dos botões (--mk-btn-sombra) e rótulo interno no topo (#373733) ── */
 .cadastro-b1 .mg-field:not(.mg-field--switch):not(#mk-padrao) {
-  background: #f1f3f5 !important;
-  border: 1.5px solid transparent !important;
-  border-radius: 8px !important;
-  box-shadow: none !important;
+  background: #f6f7f9 !important;
+  border: 1.5px solid #e5e7eb !important;
+  border-radius: 18px !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
   transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch):not(.mg-field--disabled):not(.mg-field--locked):hover:not(#mk-padrao) {
-  background: #eaedf0 !important;
+  background: #eef0f3 !important;
+  border-color: #d1d5db !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch) .mg-field__label:not(#mk-padrao) {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-  color: #6b7280;
+  padding-left: 18px !important;
+  padding-right: 18px !important;
+  color: #373733 !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch).mg-has-value .mg-field__label:not(#mk-padrao),
 .cadastro-b1 .mg-field:not(.mg-field--switch):is(:focus-within, .is-open) .mg-field__label:not(#mk-padrao),
 .cadastro-b1 .mg-field--multiline .mg-field__label:not(#mk-padrao),
 .cadastro-b1 .mg-field:not(.mg-field--switch):has(input[type="date"], input[type="datetime-local"], input[type="time"], .b1-select-btn[data-placeholder]) .mg-field__label:not(#mk-padrao) {
-  padding-top: 5px !important;
+  padding-top: 2px !important;
   font-size: 11px !important;
   line-height: 1.15 !important;
-  color: #6b7280;
+  color: #373733 !important;
 }
 
 /* Botão Sim/Não (.mg-field--switch): limpo na célula (sem caixa cinza), botão logo à frente do nome */
@@ -515,26 +517,32 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch) .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input, .b1-select-btn):not(#mk-padrao) {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
+  padding-left: 18px !important;
+  padding-right: 16px !important;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
 }
 
+.cadastro-b1 .mg-field:not(.mg-field--switch):is(.mg-has-value, :focus-within, .is-open) .mg-field__control :is(input, select, .cmd-display, .mg-dp-field, .mg-input, .b1-select-btn):not(#mk-padrao) {
+  padding-top: 20px !important;
+  padding-bottom: 3px !important;
+  align-items: flex-end !important;
+}
+
 .cadastro-b1 .mg-field:not(.mg-field--switch):is(:focus-within, .is-open):not(.mg-field--disabled):not(#mk-padrao) {
   background: #ffffff !important;
-  border: 1.5px solid #00a859 !important;
-  box-shadow: 0 0 0 3px rgba(0, 168, 89, 0.12) !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 0 0 2px rgba(115, 114, 108, 0.12), var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch):is(:focus-within, .is-open):not(.mg-field--disabled) .mg-field__label:not(#mk-padrao) {
-  color: #00a859 !important;
+  color: #373733 !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch).is-invalid:not(#mk-padrao) {
   background: #fef2f2 !important;
-  border: 1.5px solid #dc2626 !important;
+  border-color: #dc2626 !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch).is-invalid .mg-field__label:not(#mk-padrao) {
@@ -543,6 +551,7 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 
 .cadastro-b1 :is(.mg-field--multiline, .mg-field:has(textarea)):not(#mk-padrao) {
   min-height: var(--mg-field-h, 46px) !important;
+  border-radius: 18px !important;
 }
 
 .cadastro-b1 :is(.mg-field--multiline, .mg-field:has(textarea)) .mg-field__control:not(#mk-padrao) {
@@ -553,7 +562,7 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 .cadastro-b1 .mg-field .mg-field__control textarea:not(#mk-padrao) {
   height: 46px;
   min-height: 46px !important;
-  padding: 19px 12px 5px !important;
+  padding: 21px 18px 4px !important;
   resize: vertical !important;
   overflow: auto !important;
   line-height: 1.35;
@@ -561,8 +570,15 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 
 .cadastro-b1 .mg-field:not(.mg-field--switch):is(.mg-field--disabled, .mg-field--locked):not(#mk-padrao) {
   background: #f5f6f8 !important;
-  border: 1.5px solid transparent !important;
+  border-color: #e5e7eb !important;
   color: #9ca3af;
+}
+
+.cadastro-b1 .mg-field:not(.mg-field--switch).mg-field--disabled:not(.mg-field--locked):not(#mk-padrao) {
+  background: transparent !important;
+  border-color: transparent !important;
+  border-bottom-color: #e5e7eb !important;
+  border-radius: 0 !important;
 }
 
 /* Densidades rotulo-acima / rotulo-a-frente: a caixa preenchida vive no .mg-field__control */
@@ -758,15 +774,24 @@ body.b1-tela .b1-lista-pop .mk-sel-lista.b1-lista:not(#mk-padrao) {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: #f1f3f5;
-  color: #6b7280;
+  padding: 0 14px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 18px;
+  background: #f6f7f9;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1));
+  color: #373733;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cadastro-b1 .b1-panel-sidebar__busca:hover {
+  background: #eef0f3;
+  border-color: #d1d5db;
 }
 
 .cadastro-b1 .b1-panel-sidebar__busca:focus-within {
   background: #ffffff;
-  box-shadow: 0 0 0 1.5px #00a859;
+  border-color: #cbd5e1;
+  box-shadow: 0 0 0 2px rgba(115, 114, 108, 0.12), var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1));
 }
 
 .cadastro-b1 .b1-panel-sidebar__busca-ico {
@@ -797,21 +822,24 @@ body.b1-tela .b1-lista-pop .mk-sel-lista.b1-lista:not(#mk-padrao) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 0;
+  border: 1.5px solid #e5e7eb;
   border-radius: 999px;
-  background: #f1f3f5;
-  color: #374151;
+  background: #f6f7f9;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1));
+  color: #373733;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .cadastro-b1 .b1-panel-sidebar__toggle:hover {
-  background: #e5e7eb;
+  background: #eef0f3;
+  border-color: #d1d5db;
 }
 
 .cadastro-b1 .b1-panel-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
 .cadastro-b1 .b1-panel-list__tab {
@@ -821,25 +849,29 @@ body.b1-tela .b1-lista-pop .mk-sel-lista.b1-lista:not(#mk-padrao) {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 8px;
+  padding: 8px 14px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
   background: transparent;
-  color: #374151;
+  box-shadow: none;
+  color: #373733;
   font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .cadastro-b1 .b1-panel-list__tab:hover:not(.is-active):not(:disabled) {
-  background: #f3f4f6;
+  background: #f6f7f9;
+  box-shadow: none;
 }
 
 .cadastro-b1 .b1-panel-list__tab.is-active {
-  background: #e6f4ee;
-  color: #065f46;
+  background: #eef0f3;
+  border-color: #e5e7eb;
+  box-shadow: none;
+  color: #141413;
   font-weight: 600;
 }
 
@@ -1008,4 +1040,64 @@ body.b1-tela .b1-lista-pop .mk-sel-lista.b1-lista:not(#mk-padrao) {
 
 :is(.cadastro-b1, body.b1-tela) .mg-grid thead th .th-menu:not(#mk-padrao):not(#mk-b) {
   color: #374151 !important;
+}
+
+/* ── Unificação Base1: pesquisas/seleções sem sombra e mais claras (#f6f7f9); botões redondos (999px) com sombra ── */
+.cadastro-b1 :is(.mg-search-pill, .b1-pq):not(#mk-padrao) {
+  border-radius: 18px !important;
+  border: 1.5px solid #e5e7eb !important;
+  background: #f6f7f9 !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+  color: #373733 !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cadastro-b1 :is(.mg-search-pill, .b1-pq):hover:not(#mk-padrao) {
+  background: #eef0f3 !important;
+  border-color: #d1d5db !important;
+}
+
+.cadastro-b1 :is(.mg-search-pill, .b1-pq):focus-within:not(#mk-padrao) {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 0 0 2px rgba(115, 114, 108, 0.12), var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+}
+
+body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:not(#mk-padrao) {
+  border-radius: 18px !important;
+  border: 1.5px solid #e5e7eb !important;
+  background: #f6f7f9 !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+  color: #373733 !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+body.b1-tela .b1-lista-pop .mk-sel-busca.b1-lista-busca:focus-within:not(#mk-padrao) {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 0 0 2px rgba(115, 114, 108, 0.12), var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+}
+
+body.b1-tela .b1-lista-pop .mk-sel-op:not(#mk-padrao) {
+  border-radius: 999px !important;
+  color: #373733;
+}
+
+body.b1-tela .b1-lista-pop .mk-sel-op:hover:not(#mk-padrao) {
+  background: #f6f7f9 !important;
+}
+
+.cadastro-b1 :is(.b1-fr-chip, .b1-fr-add, .b1-mais__btn, .mg-rec-pager__btn):not(#mk-padrao),
+.cadastro-b1 .mg-toolbar__btns button:not(.mg-act-salvar):not(.mg-act-excluir):not(#mk-padrao) {
+  border-radius: 999px !important;
+  border: 1.5px solid transparent !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+  color: #373733;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cadastro-b1 :is(.b1-fr-chip, .b1-fr-add, .b1-mais__btn, .mg-rec-pager__btn):focus-visible:not(#mk-padrao),
+.cadastro-b1 .mg-toolbar__btns button:not(.mg-act-salvar):not(.mg-act-excluir):focus-visible:not(#mk-padrao) {
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 0 0 2px rgba(115, 114, 108, 0.12), var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
 }
