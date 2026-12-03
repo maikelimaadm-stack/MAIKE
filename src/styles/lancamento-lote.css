@@ -1300,23 +1300,32 @@
   }
 }
 
-/* D-PROD-432: Mover Lotes — fiel ao modelo aprovado: rota com trilho, campos ativos brancos, origem travada cinza. */
+/* D-PROD-432: Mover Lotes — cards brancos com campos cinza (padrão do app), ícones lucide, escolha de pasto por setor. */
+.mk-mv__card { background: #fff; border: 1px solid #e7eaee; border-radius: 16px; padding: 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.mk-mv__card-tit { font-size: 12px; font-weight: 700; color: #64748b; margin: 0 2px 8px; }
+.mk-mv__card--linha { display: flex; align-items: center; gap: 10px; }
 .mk-mv__rota { display: flex; gap: 10px; align-items: stretch; }
-.mk-mv__trilho { display: flex; flex-direction: column; align-items: center; width: 16px; padding: 22px 0 24px; flex: none; }
+.mk-mv__trilho { display: flex; flex-direction: column; align-items: center; width: 14px; padding: 20px 0; flex: none; color: #64748b; }
 .mk-mv__ponto { width: 12px; height: 12px; border-radius: 9999px; border: 3px solid #94a3b8; background: #fff; flex: none; box-sizing: border-box; }
 .mk-mv__ponto--destino { border-color: #40de63; background: #40de63; }
-.mk-mv__linha { flex: 1; width: 2px; background: #cbd5e1; min-height: 6px; }
-.mk-mv__seta { font-size: 12px; line-height: 1; color: #64748b; margin: 1px 0; background: #fff; }
+.mk-mv__linha { flex: 1; width: 2px; background: #cbd5e1; min-height: 4px; }
+.mk-mv__seta { flex: none; margin: 1px 0; }
 .mk-mv__locais { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.mk-mv__campo { min-width: 0; }
-.mk-mv__campo--ativo .cadastro-b1 .mg-field:not(.mg-field--switch):not(.mg-field--locked):not(#mk-padrao):not(#mk-mv) { background: #fff !important; border: 1px solid #e2e6ea !important; border-radius: 10px; }
-.mk-mv__campo--travado { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 6px 14px; background: #f1f3f5; border-radius: 10px; }
+.mk-mv__campo { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 7px 40px 7px 12px; background: #f1f3f5; border: 0; border-radius: 10px; text-align: left; width: 100%; box-sizing: border-box; font: inherit; }
+.mk-mv__escolha { cursor: pointer; }
 .mk-mv__rotulo { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #64748b; }
+.mk-mv__rotulo .req, .mk-mv__todos .req { color: #ef4444; }
 .mk-mv__valor { font-size: 14px; color: #64748b; overflow-wrap: anywhere; }
 .mk-mv__valor b { font-weight: 700; }
-.mk-mv__cats { display: flex; flex-direction: column; border: 1px solid #e7eaee; border-radius: 12px; background: #fff; overflow: hidden; }
-.mk-mv__cats-tit { padding: 12px 14px; font-size: 13px; font-weight: 700; color: #111827; border-bottom: 2px solid #eef0f3; }
-.mk-mv__cat { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #e7eaee; min-height: 56px; box-sizing: border-box; }
+.mk-mv__valor--ativo { color: #111827; }
+.mk-mv__vazio { color: #94a3b8; }
+.mk-mv__chev { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; }
+.mk-mv__data { position: relative; flex: 1; min-width: 0; }
+.mk-mv__data-ic { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; }
+.mk-mv__data input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0; }
+.mk-mv__todos { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 0 4px; font-size: 12px; color: #64748b; white-space: nowrap; }
+.mk-mv__cats { padding-bottom: 0; }
+.mk-mv__cat { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid #eef0f3; min-height: 56px; box-sizing: border-box; }
 .mk-mv__cat--fora .mk-mv__cat-nome, .mk-mv__cat--fora .mk-mv__cat-sub { color: #9ca3af; }
 .mk-mv__cat .mk-mv__check:not(#mk-padrao) { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; flex: none; margin: 0; border: 2px solid #d1d5db; border-radius: 6px; background: #fff; display: grid; place-content: center; cursor: pointer; }
 .mk-mv__cat .mk-mv__check:not(#mk-padrao):checked { background: #40de63; border-color: #40de63; }
@@ -1326,11 +1335,23 @@
 .mk-mv__cat-sub { font-size: 13px; }
 .mk-mv__cat-total { font-size: 16px; font-weight: 700; color: #111827; white-space: nowrap; }
 .mk-mv__qtd { display: flex; align-items: center; gap: 8px; flex: none; }
-.mk-mv__qtd-ed, .mk-mv__qtd-max { width: 64px; height: 42px; border-radius: 10px; font-size: 17px; text-align: center; box-sizing: border-box; }
-.mk-mv__qtd-ed:focus { outline: none; border-color: #40de63; box-shadow: 0 0 0 2px rgba(64,222,99,.2); }
-.mk-mv__qtd-ed { background: #fff; border: 1px solid #e2e6ea; color: #111827; font-weight: 700; -moz-appearance: textfield; }
+.mk-mv__qtd-ed, .mk-mv__qtd-max { width: 64px; height: 42px; border-radius: 10px; font-size: 17px; text-align: center; box-sizing: border-box; border: 0; }
+.mk-mv__qtd-ed { background: #f1f3f5; color: #111827; font-weight: 700; -moz-appearance: textfield; }
+.mk-mv__qtd-ed:focus { outline: none; box-shadow: 0 0 0 2px rgba(64, 222, 99, .45); }
 .mk-mv__qtd-ed::-webkit-outer-spin-button, .mk-mv__qtd-ed::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .mk-mv__qtd-max { display: inline-flex; align-items: center; justify-content: center; gap: 3px; background: #f1f3f5; color: #9ca3af; font-weight: 600; }
 .mk-mv__de { font-size: 13px; color: #64748b; }
-.mk-mv__resumo { display: flex; justify-content: space-between; padding: 12px 14px; font-size: 13px; color: #374151; }
+.mk-mv__resumo { display: flex; justify-content: space-between; padding: 12px 2px; border-top: 1px solid #eef0f3; font-size: 13px; color: #374151; }
 .mk-mv__resumo strong { color: #111827; }
+/* Folha "Entrando em": pesquisa, setor (um só) e pastos — tamanhos de toque grandes. */
+.mk-mv__busca { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; margin-bottom: 14px; background: #f1f3f5; border-radius: 12px; color: #94a3b8; }
+.mk-mv__busca input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 16px; color: #111827; }
+.mk-mv__busca button { border: 0; background: transparent; color: #64748b; padding: 4px; display: grid; }
+.mk-mv__setor-tit { font-size: 13px; font-weight: 700; color: #64748b; margin-bottom: 8px; }
+.mk-mv__setores { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
+.mk-mv__setor { flex: none; height: 40px; padding: 0 16px; border-radius: 9999px; border: 0; background: #f1f3f5; font-size: 14px; font-weight: 600; color: #374151; white-space: nowrap; }
+.mk-mv__setor.is-on { background: #111827; color: #fff; }
+.mk-mv__pastos { display: flex; flex-direction: column; }
+.mk-mv__pasto { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 6px; border: 0; border-top: 1px solid #eef0f3; background: transparent; font-size: 16px; color: #111827; text-align: left; }
+.mk-mv__pasto.is-on { color: #16a34a; font-weight: 700; }
+.mk-mv__pastos-vazio { padding: 16px 6px; font-size: 14px; color: #94a3b8; }

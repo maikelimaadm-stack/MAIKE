@@ -12191,6 +12191,10 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - Ligado: todas as categorias com o total ("150 cab"), sem caixas; vai tudo.
   - Desligado: aparece a caixa de cada categoria. A marcada mostra a quantidade para digitar, "de" e o total travado ("🔒150"). Caixas de tamanho fixo; nome longo quebra a linha.
   - Saem o "Categoria N", o "+ adicionar" e o "remover"; o envio leva só as marcadas.
-- **Testes:** `tests/smoke/moverLotesVisualD432.test.jsx` (MV1 a MV3); `tests/smoke/movimentacaoSemLancarSuplementacao.test.jsx` (texto da chave e caixas).
+- **Ajuste (2026-12-03), modelo de cards aprovado:** o proprietário pediu os campos dentro de cards brancos, ícones vetoriais, o título "Trajeto" e a escolha do pasto por setor com pesquisa.
+  - Três cards brancos: "Trajeto" (saindo → entrando), data com "Mover todos?" e "Categorias". Os campos voltam ao cinza padrão do app; quem destaca é o card.
+  - Ícones lucide (cadeado, calendário, seta, setinha do campo); nenhum emoji.
+  - "Entrando em" abre uma folha com "Pesquisar pasto…", o setor em botões (um só, sem "Todos"; começa no setor do destino ou da origem) e a lista de pastos do setor, só com o nome. Escolher preenche setor e pasto.
+- **Testes:** `tests/smoke/moverLotesVisualD432.test.jsx` (MV1 a MV5); `tests/smoke/movimentacaoSemLancarSuplementacao.test.jsx` (texto da chave e caixas).
 
 <!-- Próxima decisão: D-PROD-433 -->
