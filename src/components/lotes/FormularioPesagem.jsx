@@ -16,27 +16,22 @@ const numero = (v) => {
 };
 
 /**
- * Linhas da pesagem (D-PROD-433, padrão visual do Mover): uma por categoria; a
- * categoria cujos lotes têm pesos diferentes abre uma linha por lote, para cada
- * um receber o seu peso (antes era o modo "Por Lote").
+ * Linhas da pesagem (D-PROD-433, fiel ao modelo): uma por categoria, sem nome de
+ * pasto ou de lote. Lotes da mesma categoria com pesos diferentes mostram como
+ * "atual" a média ponderada pelas cabeças; o peso digitado vale para todos eles.
  */
 export function linhasPesagem(lotes) {
   /** @type {Record<string, any[]>} */
   const grupos = {};
   for (const l of lotes) (grupos[l.categoria || "SEM CATEGORIA"] ||= []).push(l);
-  const linhas = [];
-  for (const categoria of Object.keys(grupos).sort()) {
+  return Object.keys(grupos).sort().map((categoria) => {
     const doGrupo = grupos[categoria];
-    const pesos = new Set(doGrupo.map((l) => Number(l.peso_medio_kg) || 0));
-    if (doGrupo.length > 1 && pesos.size > 1) {
-      for (const l of doGrupo) {
-        linhas.push({ chave: `lote:${l.id}`, titulo: l.nome || categoria, categoria, lotes: [l], cabecas: Number(l.quantidade_cabecas) || 0, pesoAtual: Number(l.peso_medio_kg) || 0 });
-      }
-    } else {
-      linhas.push({ chave: `cat:${categoria}`, titulo: categoria, categoria, lotes: doGrupo, cabecas: doGrupo.reduce((s, l) => s + (Number(l.quantidade_cabecas) || 0), 0), pesoAtual: Number(doGrupo[0].peso_medio_kg) || 0 });
-    }
-  }
-  return linhas;
+    const cabecas = doGrupo.reduce((s, l) => s + (Number(l.quantidade_cabecas) || 0), 0);
+    const comPeso = doGrupo.filter((l) => Number(l.peso_medio_kg) > 0);
+    const cabComPeso = comPeso.reduce((s, l) => s + (Number(l.quantidade_cabecas) || 0), 0);
+    const pesoAtual = cabComPeso > 0 ? Math.round(comPeso.reduce((s, l) => s + Number(l.peso_medio_kg) * (Number(l.quantidade_cabecas) || 0), 0) / cabComPeso) : 0;
+    return { chave: `cat:${categoria}`, titulo: categoria, categoria, lotes: doGrupo, cabecas, pesoAtual };
+  });
 }
 
 export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
@@ -44,7 +39,6 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
   const lotesArray = (Array.isArray(lote) ? lote : [lote]).filter(Boolean);
   const linhas = linhasPesagem(lotesArray);
   const categorias = [...new Set(linhas.map((l) => l.categoria))];
-  const porLote = linhas.some((l) => l.chave.startsWith("lote:"));
 
   const [data, setData] = useState(getTodayLocalDate());
   const [mesmoPeso, setMesmoPeso] = useState(false);
@@ -71,9 +65,7 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
       if (pesadas.length === 0) { notifyWarning("Atenção", "Informe o peso de pelo menos uma categoria"); return; }
       const cats = [...new Set(pesadas.map((l) => l.categoria))];
       const pesoCat = Object.fromEntries(cats.map((c) => [c, pesoDaLinha(pesadas.find((l) => l.categoria === c))]));
-      corpo = porLote
-        ? { modo: "por_lote", categorias_selecionadas: cats, pesos_por_categoria: pesoCat, pesos_por_lote: Object.fromEntries(pesadas.flatMap((l) => l.lotes.map((x) => [x.id, pesoDaLinha(l)]))) }
-        : { modo: "por_categoria", categorias_selecionadas: cats, pesos_por_categoria: pesoCat };
+      corpo = { modo: "por_categoria", categorias_selecionadas: cats, pesos_por_categoria: pesoCat };
     }
     setSaving(true);
     try {
@@ -113,7 +105,7 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
             <span className="mk-mv__cat-txt">
               <span className="mk-mv__cat-nome">{linha.titulo}</span>
               <span className="mk-mv__cat-sub mk-pes__sub">
-                {linha.chave.startsWith("lote:") ? `${linha.categoria} · ` : ""}{linha.cabecas} cab{linha.pesoAtual > 0 ? ` · atual ${linha.pesoAtual} kg` : ""}
+                {linha.cabecas} cab{linha.pesoAtual > 0 ? ` · atual ${linha.pesoAtual} kg` : ""}
               </span>
             </span>
             {mesmoPeso ? (
