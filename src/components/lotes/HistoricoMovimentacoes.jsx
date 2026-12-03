@@ -19,6 +19,7 @@ import {
   tipoTemExclusao,
 } from "@/domain/lotes/situacaoMovimento";
 import ExcluirMovimentacao from "./ExcluirMovimentacao";
+import MovimentacoesNoAparelho from "./MovimentacoesNoAparelho";
 import { useLancLoteDialogo } from "./LancamentoLoteUi";
 import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { LIMITE_CACHE_MOVIMENTACOES, estaOnline, usePaginasDoHistorico } from "./usePaginasDoHistorico";
@@ -504,10 +505,14 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
     </>
   );
 
+  // D-PROD-429: o que ainda está só neste aparelho aparece no topo, com "Enviar agora" e "Excluir".
+  const noAparelho = <MovimentacoesNoAparelho areaId={escopoEfetivo === ESCOPO_AREA ? areaId : null} lotesIds={loteIds} />;
+
   if (carregando) {
     return (
       <Moldura>
         {cabecalho(null)}
+        {noAparelho}
         <Corpo className="p-4">
           <div role="status" className="text-center text-sm text-slate-500">Carregando histórico...</div>
         </Corpo>
@@ -519,6 +524,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
     return (
       <Moldura>
         {cabecalho(null)}
+        {noAparelho}
         <Corpo className="p-4">
           <div role="alert" className="space-y-2 py-6 text-center text-sm text-slate-600">
             <div>Não foi possível carregar o histórico.</div>
@@ -537,6 +543,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
     return (
       <Moldura>
         {cabecalho(null)}
+        {noAparelho}
         {avisoDeOrigem}
         <Corpo className="p-4">
           <div className="text-center py-8 text-slate-500 text-sm">
@@ -555,6 +562,7 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
     <>
       <Moldura>
         {cabecalho(historicoVisivel.length)}
+        {noAparelho}
         {avisoDeOrigem}
         {avisoDeCobertura}
         <Corpo className="p-2">

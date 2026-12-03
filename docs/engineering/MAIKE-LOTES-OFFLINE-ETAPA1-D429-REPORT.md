@@ -84,3 +84,8 @@ como antes, sem ficar na fila.
 |---|---|
 | gates (39 etapas), testes dos gates, `gate:types`, lint, build, build do admin | **PASS** |
 | `test:smoke` | na 1ª rodada, `movimentacaoFechamentoAposTransferencia` ainda esperava a recusa sem internet (contrato antigo) e mostrou que um fechamento que falhava por rede devolvia a transferência à fila; o teste passou ao contrato novo e o fechamento deixou de devolver o item (MB7). Na 2ª rodada **PASS**: 429 arquivos, 4.930 testes, 0 falha |
+
+
+## Ajuste depois do teste no celular (2026-12-03)
+
+As movimentações feitas no TESTE 69 não chegaram ao servidor (nenhuma transferência registrada depois dele) e não apareciam no histórico. O Histórico de Movimentação ganhou o bloco **"Ainda neste aparelho"** (`src/components/lotes/MovimentacoesNoAparelho.jsx`): lista os manejos do rebanho do pasto ou dos lotes em foco que ainda estão na fila, com a situação, o motivo quando há, **"Enviar agora"** e **"Excluir"** (confirmação; o mais recente sai primeiro). Testes em `tests/smoke/movimentacoesNoAparelhoD429.test.js`.
