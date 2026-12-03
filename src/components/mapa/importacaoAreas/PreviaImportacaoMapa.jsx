@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createEditorMap, maplibregl, setSourceData } from "@/lib/maplibre/lifecycle.js";
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { toGeoJsonPolygon } from "@/lib/geografia";
+import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
 
 const SOURCE = "importacao-areas";
 const FILL = "importacao-areas-fill";
@@ -21,6 +22,7 @@ const LINE = "importacao-areas-line";
  */
 export default function PreviaImportacaoMapa({ linhas, foco, onFocar }) {
   const containerRef = useRef(null);
+  const mapLibrePronta = useMapLibrePronta();
   const mapRef = useRef(/** @type {import('maplibre-gl').Map | null} */ (null));
   const linhasRef = useRef(linhas);
   const onFocarRef = useRef(onFocar);
@@ -58,6 +60,8 @@ export default function PreviaImportacaoMapa({ linhas, foco, onFocar }) {
   };
 
   useEffect(() => {
+    // D-PROD-426: a biblioteca do mapa carrega só agora (fora do pacote inicial).
+    if (!mapLibrePronta) return undefined;
     if (!containerRef.current) return undefined;
     let criado;
     try {
@@ -104,7 +108,7 @@ export default function PreviaImportacaoMapa({ linhas, foco, onFocar }) {
       mapRef.current = null;
       dispose();
     };
-  }, []);
+  }, [mapLibrePronta]);
 
   useEffect(() => {
     const map = mapRef.current;
