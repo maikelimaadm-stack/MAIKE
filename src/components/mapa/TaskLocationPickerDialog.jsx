@@ -29,6 +29,7 @@ import {
 } from "@/lib/maplibre/taskLocationPicker.js";
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { pontaNaCaixa } from "@/lib/maplibre/pontosNoMapa.js";
+import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
 
 /**
  * Seletor de local da tarefa — MapLibre M2-B1 (sem Maps JS de terceiros).
@@ -57,6 +58,7 @@ export default function TaskLocationPickerDialog({
   onSelect,
 }) {
   const mapRef = useRef(null);
+  const mapLibrePronta = useMapLibrePronta();
   const mapInstanceRef = useRef(null);
   const disposeRef = useRef(null);
   const labelMarkersRef = useRef([]);
@@ -188,6 +190,8 @@ export default function TaskLocationPickerDialog({
       setMapError(null);
       return undefined;
     }
+    // D-PROD-426: a biblioteca do mapa carrega só agora (fora do pacote inicial).
+    if (!mapLibrePronta) return undefined;
 
     handledRef.current = false;
     let cancelled = false;
@@ -277,7 +281,7 @@ export default function TaskLocationPickerDialog({
       window.clearTimeout(t);
       disposeMap();
     };
-  }, [open, mapEpoch, disposeMap]);
+  }, [open, mapEpoch, disposeMap, mapLibrePronta]);
 
   // Clique + hover nas áreas (uma vez por mapa ready)
   useEffect(() => {

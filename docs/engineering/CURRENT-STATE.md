@@ -9,6 +9,16 @@ rollout pausado **D-PROD-41**)
 
 ---
 
+## Missão ativa (2026-12-02) — MAIKE-APP: abertura rápida e botão voltar do Android (D-PROD-426 e D-PROD-427)
+
+| Item | Estado |
+|---|---|
+| Decisões | **D-PROD-426**: a biblioteca do mapa do site carrega só quando um mapa dela abre (pacote inicial 2,56 → 1,48 MB), leituras repetidas viram uma, o ponto do nome do pasto é guardado e, depois de uma falha, o servidor é procurado de novo em 3, 8, 15 e 30 s · **D-PROD-427**: o voltar do celular anda um passo para trás (camada aberta, passo da tela, e no fim o app vai para o fundo) |
+| Banco | sem migration; servidor sem mudança |
+| Entrega | atualização automática do app e do site; APK de teste novo com as duas |
+| Relatório | [`MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md`](./MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md) |
+| Falta | a confirmação do proprietário no celular |
+
 ## Missão concluída (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA: rebanho por pasto × categoria, com a origem guardada por trás (D-PROD-389 a D-PROD-416)
 
 | Item | Estado |

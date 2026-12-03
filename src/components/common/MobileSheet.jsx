@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { movimentoBase1Ligado } from "@/components/cadastro/base1/movimentoBase1";
+import { useVoltar } from "@/lib/app/botaoVoltar";
 
 /** Altura média ao abrir (cartão flutuante); a grande vai até perto do topo. */
 const FRACAO_MEDIA = 0.62;
@@ -95,6 +96,9 @@ export default function MobileSheet({
     setSaindo(true);
     window.setTimeout(() => fecharRef.current?.(), 200);
   }, []);
+
+  // D-PROD-427: o voltar do Android fecha esta folha (quando ela é a de cima), com a mesma saída do ✕.
+  useVoltar(fecharAnimado, { ativo: open, camada: sheetRef });
 
   React.useEffect(() => {
     if (!open) {
