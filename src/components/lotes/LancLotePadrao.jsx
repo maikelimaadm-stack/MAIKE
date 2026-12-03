@@ -10,8 +10,12 @@ import { LL_CTL } from "@/components/lotes/LancamentoLoteUi";
  * escolha (verdes quando marcados) e observações. Usam as classes `mk-mv__*`.
  */
 
-/** Categorias dos lotes: `{ categoria, lotes, total }`, em ordem alfabética. */
-export function agruparPorCategoria(lotes, filtro = () => true) {
+/**
+ * Categorias dos lotes: `{ categoria, lotes, total }`, em ordem alfabética.
+ * @param {any[]} lotes
+ * @param {(lote: any) => boolean} [filtro]
+ */
+export function agruparPorCategoria(lotes, filtro = (_lote) => true) {
   /** @type {Record<string, { categoria: string, lotes: any[], total: number }>} */
   const g = {};
   for (const l of lotes || []) {
@@ -23,7 +27,10 @@ export function agruparPorCategoria(lotes, filtro = () => true) {
   return Object.keys(g).sort().map((k) => g[k]);
 }
 
-/** Card com a data (ícone de calendário) e, embaixo, o que vier em `children`. */
+/**
+ * Card com a data (ícone de calendário) e, embaixo, o que vier em `children`.
+ * @param {{ rotulo: string, value: string, onChange: (v: string) => void, children?: React.ReactNode }} props
+ */
 export function CardData({ rotulo, value, onChange, children }) {
   return (
     <section className="mk-mv__card">
@@ -57,6 +64,8 @@ export function Escolhas({ titulo, opcoes, value, onChange }) {
 /**
  * Linha de categoria: caixa de marcar; marcada mostra "quantidade de 🔒total"
  * (e `children` embaixo); desmarcada fica apagada com "N cab".
+ * @param {{ verbo: string, categoria: string, total: number, marcada: boolean, onMarcar: (sim: boolean) => void,
+ *   quantidade?: string, onQuantidade?: (v: string) => void, children?: React.ReactNode, semQuantidade?: boolean }} props
  */
 export function LinhaCategoria({ verbo, categoria, total, marcada, onMarcar, quantidade, onQuantidade, children, semQuantidade = false }) {
   return (

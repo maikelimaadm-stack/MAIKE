@@ -763,7 +763,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           {showMorte &&
             <FormularioMorte
               lote={lotes}
-              categoriasManejo={categoriasManejo}
               onSubmit={handleMorte}
               enviando={enviandoBaixa}
               onCancel={() => setShowMorte(false)} />
@@ -775,7 +774,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           {showNascimento &&
             <FormularioNascimento
               lote={lotes}
-              categoriasManejo={categoriasManejo}
               onSubmit={handleNascimento}
               onCancel={() => setShowNascimento(false)} />
 
@@ -786,7 +784,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           {showAbate &&
             <FormularioAbate
               lote={lotes}
-              categoriasManejo={categoriasManejo}
               onSubmit={handleAbate}
               enviando={enviandoBaixa}
               onCancel={() => setShowAbate(false)} />
@@ -797,7 +794,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       <LancLoteDialogo open={showMudancaCategoria} onOpenChange={setShowMudancaCategoria} titulo="Mudança de Categoria" lotes={lotes}>
           <FormularioMudancaCategoria
               lote={lotes}
-              categoriasManejo={categoriasManejo}
               onSubmit={handleMudancaCategoria}
               onCancel={() => setShowMudancaCategoria(false)} />
       </LancLoteDialogo>
@@ -806,7 +802,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
           {showPesagem &&
             <FormularioPesagem
               lote={lotes}
-              categoriasManejo={categoriasManejo}
               onSubmit={handlePesagem}
               onCancel={() => setShowPesagem(false)} />
 
