@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "lucide-react";
 import { getTodayLocalDate } from "../utils/pecuariaUtils";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
@@ -86,14 +85,14 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-      <section className="mk-mv__card mk-mv__card--linha">
+      <section className="mk-mv__card">
         <div className="mk-mv__data">
           <FL label="Data da Pesagem" required>
             <Input type="date" value={data} onChange={(e) => setData(e.target.value)} className={LL_CTL} required />
           </FL>
           <Calendar size={18} className="mk-mv__data-ic" aria-hidden />
         </div>
-        <label className="mk-mv__todos">
+        <label className="mk-pes__todos">
           <span>Mesmo peso para todos?</span>
           <ToggleSwitch ariaLabel="Mesmo peso para todos?" checked={mesmoPeso} onChange={setMesmoPeso} />
         </label>
@@ -113,7 +112,7 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
           <div key={linha.chave} className="mk-mv__cat" data-testid="pes-linha">
             <span className="mk-mv__cat-txt">
               <span className="mk-mv__cat-nome">{linha.titulo}</span>
-              <span className="mk-mv__cat-sub">
+              <span className="mk-mv__cat-sub mk-pes__sub">
                 {linha.chave.startsWith("lote:") ? `${linha.categoria} · ` : ""}{linha.cabecas} cab{linha.pesoAtual > 0 ? ` · atual ${linha.pesoAtual} kg` : ""}
               </span>
             </span>
@@ -126,13 +125,13 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
           </div>
         ))}
         {ganhoMedio !== null && (
-          <div className="mk-mv__resumo" data-testid="pes-resumo"><span>Ganho médio</span><strong>{ganhoMedio >= 0 ? "+" : ""}{Math.round(ganhoMedio * 10) / 10} kg</strong></div>
+          <div className="mk-mv__resumo" data-testid="pes-resumo"><span>Ganho médio</span><strong>{ganhoMedio >= 0 ? "+" : ""}{(Math.round(ganhoMedio * 10) / 10).toLocaleString("pt-BR")} kg</strong></div>
         )}
       </section>
 
       <section className="mk-mv__card">
         <FL label="Observações">
-          <Textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={LL_CTL} rows={2} />
+          <Input value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={LL_CTL} placeholder="Opcional" />
         </FL>
       </section>
 

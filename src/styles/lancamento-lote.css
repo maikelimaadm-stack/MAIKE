@@ -1381,3 +1381,7 @@
 .mk-mv__setor-tit { margin-bottom: 6px; }
 /* Letra da lista igual à dos filtros de setor. */
 .mk-mv__pastos .mk-mv__pasto { font-size: 13px; font-weight: 600; min-height: 48px; }
+/* D-PROD-433 Pesagem: chave numa linha abaixo da data; texto da linha em cinza. */
+.mk-pes__todos { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 0 2px; font-size: 12px; color: #64748b; }
+.mk-mv__cat-sub.mk-pes__sub { color: #64748b; }
+.mk-mv__cat .mk-mv__qtd-ed::placeholder { color: #9ca3af; font-weight: 600; }
