@@ -12108,7 +12108,6 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Testes:** `tests/smoke/rebanhoSemInternetD429.test.js` (RA1–RA9 a conta no aparelho; MB1–MB7 pelo motor). Ajustados `movimentacaoFechamentoAposTransferencia` (sem internet: guardada, e o fechamento depois do envio), os de mensagens das etapas R2B, R2D e R2E e `detalhesLoteSemPosicao`.
 - **GARANTIA:** com internet, o mesmo corpo e o mesmo código vão ao servidor; nada é gravado duas vezes (o servidor responde o recibo guardado); a cópia do servidor no aparelho nunca é escrita com o efeito provisório.
 
-<!-- Próxima decisão: D-PROD-430 -->
 ## D-PROD-426 — Abertura rápida e sem ruído, com e sem internet
 
 **Data:** 2026-12-02 · **Origem:** o proprietário, depois do TESTE 66, com a foto do selo de tempos de abertura: otimizar ao máximo a abertura, com e sem internet, lisa, sem ruído e rápida · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** chega pela atualização automática; vai junto no APK de teste novo · **Relatório:** [`MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md`](./MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md)
@@ -12138,4 +12137,4 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Onde se registrou:** `MobileSheet` (a folha de baixo), `MobileModulesView` (lista de módulos), `Layout` (o ‹ do cabeçalho), `EditorNoMapa` (passo, janela e folha do editor) e o Mapa Geral (modo de mover lotes).
 - **Testes:** `tests/smoke/botaoVoltarD427.test.jsx` (BV1 a BV8).
 
-<!-- Próxima decisão: D-PROD-428 -->
+<!-- Próxima decisão: D-PROD-430 -->
