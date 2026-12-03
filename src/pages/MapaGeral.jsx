@@ -1204,7 +1204,9 @@ export default function MapaGeral({ ativo = true } = {}) {
   const lugarDe = (c) => (c && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng)) ? { lat: Number(c.lat), lng: Number(c.lng) } : null);
 
   // D-PROD-414: mover lotes no mapa do Google por dois toques (o Google não arrasta os ícones dos lotes)
-  const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled);
+  // D-PROD-430 (4): onde o ícone arrasta (app), o mover é SÓ arrastar: sem dois toques e sem a faixa; tocar no lote,
+  // no pasto ou em qualquer lugar faz o de sempre, mesmo com o "Mover" ligado.
+  const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);
   const moverPorToqueRef = useRef(false);
   moverPorToqueRef.current = moverPorToque;
   const [lotePego, setLotePego] = useState(/** @type {null | { lotes: any[], areaId: string }} */ (null));
@@ -1849,7 +1851,7 @@ export default function MapaGeral({ ativo = true } = {}) {
         {/* D-PROD-414: o mover dos lotes no mapa do Google é por dois toques: a faixa diz o próximo passo.
             D-PROD-430: no app, o ícone também arrasta (segurar e arrastar até o pasto); a faixa diz isso primeiro. */}
         {/* D-PROD-430 (2): no app, que arrasta, a faixa não aparece; só com um lote pego por toque (diz o pasto) */}
-        {moverPorToque && !editorAberto && (lotePego || !mapaGoogleWeb?.arrastaLotes) &&
+        {moverPorToque && !editorAberto &&
         <div role="status" data-testid="faixa-mover-lote" className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
             <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
               <span className="truncate">

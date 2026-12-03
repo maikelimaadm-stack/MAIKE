@@ -304,8 +304,9 @@ describe("MA8 — arrastar sem faixa e a movimentação sozinha (pedido de 2026-
   const mapaGeral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
   const detalhes = readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8");
 
-  it("no app que arrasta, a faixa só aparece com um lote pego por toque", () => {
-    expect(mapaGeral).toContain("{moverPorToque && !editorAberto && (lotePego || !mapaGoogleWeb?.arrastaLotes) &&");
+  it("no app que arrasta, mover é só arrastar: sem dois toques e sem faixa", () => {
+    expect(mapaGeral).toContain("{moverPorToque && !editorAberto &&");
+    expect(mapaGeral).toContain("dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);");
   });
 
   it("arrastar e dois toques abrem só a janela de mover, sem os detalhes do pasto ao fundo", () => {
