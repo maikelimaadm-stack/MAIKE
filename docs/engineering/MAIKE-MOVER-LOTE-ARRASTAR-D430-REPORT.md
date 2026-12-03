@@ -67,7 +67,8 @@ Saem a linha dos tempos da abertura e o "· tabela". Fica só a pílula "TESTE N
 | Verificação | Resultado |
 |---|---|
 | Testes do mapa, do mover e do selo (20 arquivos) | PASS |
-| `verify-all` (sem `test:backend`) | ver a PR |
+| `verify-all` (sem `test:backend`, o servidor não muda) | PASS: todos os gates, lint, tipos, build; smoke 427 arquivos / 4.929 testes |
+| Canal de teste (branch combinada com #520, #521 e #522) | publicado como **TESTE 69** |
 
 ## O que fica
 
