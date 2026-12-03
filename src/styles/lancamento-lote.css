@@ -1381,3 +1381,20 @@
 .mk-mv__setor-tit { margin-bottom: 6px; }
 /* Letra da lista igual à dos filtros de setor. */
 .mk-mv__pastos .mk-mv__pasto { font-size: 13px; font-weight: 600; min-height: 48px; }
+/* D-PROD-433 Pesagem: chave numa linha abaixo da data; texto da linha em cinza. */
+.mk-pes__todos { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 0 2px; font-size: 12px; color: #64748b; }
+.mk-mv__cat-sub.mk-pes__sub { color: #64748b; }
+.mk-mv__cat .mk-mv__qtd-ed::placeholder { color: #9ca3af; font-weight: 600; }
+/* D-PROD-434 — padrão do Mover nos outros lançamentos de lote. */
+.mk-mv__cat-bloco { border-top: 1px solid #eef0f3; }
+.mk-mv__cat-bloco:first-of-type { border-top: 0; }
+.mk-mv__cat-bloco > .mk-mv__cat { border-top: 0 !important; }
+.mk-lt__sob { display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px; }
+.mk-lt__par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: stretch; }
+.mk-lt__par > * { min-width: 0; }
+.mk-lt__para { display: flex; align-items: center; gap: 6px; }
+.mk-lt__para > :first-child { flex: 1 1 0; min-width: 0; }
+.mk-lt__mais { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.mk-lt__grupo + .mk-lt__grupo { margin-top: 14px; }
+.mk-lt__chips { flex-wrap: wrap; overflow: visible; padding-bottom: 0; min-height: 0; }
+.mk-lt__aviso { margin: 12px 2px 0; font-size: 13px; color: #64748b; }

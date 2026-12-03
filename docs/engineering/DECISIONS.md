@@ -12197,4 +12197,32 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
   - "Entrando em" abre uma folha com "Pesquisar pasto…", o setor em botões (um só, sem "Todos"; começa no setor do destino ou da origem) e a lista de pastos do setor, só com o nome. Escolher preenche setor e pasto.
 - **Testes:** `tests/smoke/moverLotesVisualD432.test.jsx` (MV1 a MV5); `tests/smoke/movimentacaoSemLancarSuplementacao.test.jsx` (texto da chave e caixas).
 
-<!-- Próxima decisão: D-PROD-433 -->
+## D-PROD-433 — Pesagem no padrão visual do Mover
+
+**Data:** 2026-12-03 · **Origem:** o proprietário aprovou os modelos dos lançamentos de lote no padrão do Mover ("perfeito pode fazer ok") e pediu começar pela Pesagem · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-PESAGEM-VISUAL-D433-REPORT.md`](./MAIKE-PESAGEM-VISUAL-D433-REPORT.md)
+
+> **Numeração:** a branch da D-PROD-432 (PR #525) indica `Próxima decisão: D-PROD-433`, que é esta. Esta PR sai em cima da #525 e usa as classes `mk-mv__*` dela. O marcador passa a D-PROD-434. Conferir de novo antes do merge (regra A5).
+
+- **Cards:** data + "Mesmo peso para todos?" (o `ToggleSwitch` padrão), Categorias e Observações, com as mesmas letras, negritos e cores do Mover. O ✕ e o ✓ continuam no topo.
+- **Linhas:** uma por categoria, com "N cab · atual X kg" e a caixa do novo peso, sem nome de pasto ou de lote. Lotes da mesma categoria com pesos diferentes mostram a média ponderada pelas cabeças; o peso digitado vale para todos eles (sai o modo "Por Lote").
+- **Envio:** sem mudança no servidor. Sai `por_categoria` só com as preenchidas; com a chave ligada, sai `todos`.
+- **Resumo:** "Ganho médio" ponderado pelas cabeças das linhas preenchidas.
+- **Saem:** o seletor de três modos, o "Categoria N", o "+ adicionar", o "remover" e os subícones na Pesagem.
+- **Testes:** `tests/smoke/pesagemVisualD433.test.jsx` (PS1 a PS4); sai o caso de subícone da Pesagem em `subiconeLote.test.jsx`.
+
+## D-PROD-434 — Morte, Abate, Nascimento e Mudança de categoria no padrão visual do Mover
+
+**Data:** 2026-12-03 · **Origem:** o proprietário pediu todos os modelos aprovados, não só a Pesagem ("tem que fazer todos entendeu […] mande para teste") · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-PESAGEM-VISUAL-D433-REPORT.md`](./MAIKE-PESAGEM-VISUAL-D433-REPORT.md)
+
+> **Numeração:** a D-PROD-433 (Pesagem) indica `Próxima decisão: D-PROD-434`, que é esta; o marcador passa a D-PROD-435. Conferir de novo antes do merge (regra A5).
+
+- **Peças comuns:** `src/components/lotes/LancLotePadrao.jsx` — card da data, linha de categoria (caixa de marcar, "X de 🔒Y" quando marcada, "N cab" apagada quando não), botões de escolha verdes, resumo e observações; mesmas classes `mk-mv__*` do Mover.
+- **Morte:** causa em botões (Doença, Acidente, Predador, Natural, Desconhecida, Outra), uma para todas as categorias marcadas; resumo "Baixa N cab".
+- **Abate:** destino (e nome) no card da data, valendo para todas as linhas; cada categoria marcada tem "Vivo total" e "Carcaça"; resumo "Abatendo N cab" e "Rendimento".
+- **Nascimento:** sexo e categoria da mãe (só matrizes) em botões; quantidade e peso médio lado a lado; um nascimento por envio.
+- **Mudança de categoria:** cada categoria marcada tem "Para" (lista), a quantidade "X de 🔒Y" e, quando preciso, a categoria de manejo (D-PROD-199); resumo "Mudando N cab". O peso médio da mudança sai.
+- **Saem:** "Categoria N", "+ adicionar", "remover" e os subícones nesses formulários.
+- **Envio:** os mesmos `linhas`/`mudancas` de antes; o servidor não muda.
+- **Testes:** `tests/smoke/lancamentosLotePadraoD434.test.jsx` (LP1 a LP3); ajustados `mudancaCategoriaManejoDestino`, `subiconeLote` e `lancamentoLoteUi`.
+
+<!-- Próxima decisão: D-PROD-435 -->
