@@ -12162,6 +12162,8 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Terceiro ajuste (2026-12-03):** o proprietário: "ainda tenho que ficar clicando para arrastar… atualmente ela só tem por botão".
   - No app, o lote arrasta **sempre** (com a permissão de mover), sem ligar o "Mover"; o botão "Mover" some no app. No site, nada muda.
   - Segurar e arrastar: o mapa do Google no Android começa o arrasto de um ícone com um toque mais longo (ele é quem decide). Um toque rápido no lote continua abrindo os detalhes, e arrastar o mapa continua movendo o mapa.
+- **Quarto ajuste (2026-12-03):** o proprietário: "como ele já tem áreas de saída que é automática… não precisa colocar os campos de setor de saída ou áreas… só precisa do de entrada".
+  - No formulário "Mover Lotes" (`FormularioMovimentacaoLote.jsx`), com a origem conhecida (o pasto de onde se abriu ou o pasto do lote), os campos de saída saem e fica uma linha "Saindo de: setor · pasto". Só se pede setor e área de entrada. Lote sem pasto continua com os campos de saída.
 - **Onde:** `src/lib/mapaNativo/marcadoresNativos.js` (`draggable`, `devolver`), `src/components/mapa/useMarcadoresGoogle.js` (`aoSoltar` no ícone do lote), `src/components/mapa/MapaGoogleNativo.jsx` (ouvinte do "soltou", `arrastaLotes`), `src/domain/mapa/moverLotePorToque.js` (`fraseDoMoverLotes`), `src/pages/MapaGeral.jsx` (a faixa; arrastar solta o lote pego), `src/styles/mapa-controles-v13.css`, `src/components/app/SeloDeTeste.jsx`.
 - **Testes:** `tests/smoke/moverLotesArrastandoD430.test.jsx` (MA1 a MA7); `tests/smoke/moverLotePorToqueD414.test.js` (a frase saiu do Mapa Geral para a regra).
 
