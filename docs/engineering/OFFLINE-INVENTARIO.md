@@ -1,68 +1,97 @@
 # Inventário: o que funciona sem internet (app)
 
-Situação em 2026-11-25, depois da D-PROD-311 (só o último da sequência). Atualizar
-a cada manejo ligado ao motor.
+Situação em **2026-12-03**, revisada na D-PROD-428: o código foi lido, os documentos conferidos e o app foi testado
+sem internet (o build fazendo papel do APK, com a conta do proprietário, só leitura). Atualizar a cada manejo que
+passar a funcionar sem internet.
 
-> **D-PROD-399 (2026-11-30):** no app (APK novo, com os plugins), tudo o que aparece abaixo como "IndexedDB" fica no
-> **SQLite** (fila do motor, fila antiga, cópias das listas, respostas guardadas), e fotos e áudios ficam como arquivos
-> na pasta do app. O site, os testes e o APK antigo seguem no IndexedDB. Ver `src/lib/armazenamento/`.
+> **Onde fica cada coisa (D-PROD-399, etapa 1c):** no APK novo, as filas de envio, as fotos e os áudios ficam no
+> **SQLite** e em arquivos do app; as cópias do servidor (respostas guardadas e listas do mapa) ficam no **IndexedDB**.
+> O site e o APK antigo usam só o IndexedDB. O site não baixa nada para usar sem internet: a baixa e a sincronização
+> automática são só do app.
 
-## Funciona sem internet
+## Base (vale para tudo)
 
 | O quê | Como | Decisão |
 |---|---|---|
-| Abrir o app e continuar conectado | sessão lembrada + último contexto confirmado | D-PROD-294 |
-| Mapa: áreas, lotes, setores, cochos, depósitos, bebedouros | cache do mapa + fundo local | D-PROD-294 |
-| Satélite das regiões vistas com internet nas últimas 24 h | cache HTTP do aparelho (Google `max-age`) | D-PROD-294 |
-| Consultar listas, detalhes, cadastros, estoque, histórico, tarefas | leituras guardadas (IndexedDB) + baixa na 1ª abertura | D-PROD-294 |
-| Ver o que está esperando envio e o que precisa de atenção | ícone no topo + janela "Sincronização" → Envio | D-PROD-295/300 |
-| Saber quando cada parte foi baixada e sincronizar na hora | janela "Sincronização" → Dados no celular · Sincronizar agora | D-PROD-301 |
-| Abrir detalhe do depósito (saldo, histórico, cochos) | consultas leem do celular (`networkMode: 'always'`) | D-PROD-301 |
-| Cadastro que o servidor recusou de vez (fila antiga) | fica retido com o motivo em "precisa de atenção" (Tentar de novo · Descartar); não trava o resto | D-PROD-307 |
-| Várias sincronizações juntas (automática, "Sincronizar agora", volta da internet) | uma de cada vez (`vezDaSincronia`); baixa pedida durante outra acompanha a mesma | D-PROD-307 |
-| Criar cocho ou lote sem internet e já lançar nele | o registro nasce com o id definitivo do aparelho; a leitura/lançamento espera a criação subir e vai com o mesmo id | D-PROD-308 |
-| Envio com internet que cai no meio (ou app fechado) | gravado no aparelho antes de sair; termina depois com o mesmo código, sem duplicar | D-PROD-308 |
-| Duas abas abertas no navegador | uma sincroniza de cada vez (`navigator.locks`) | D-PROD-308 |
-| Sincronizar lotes, cochos, leituras e lançamentos | só o que mudou desde a última vez (inclusive exclusões); com internet fraca, a tela abre com a cópia em até 6 s e a sincronização termina por trás | D-PROD-309 |
+| Abrir o app e continuar conectado | sessão lembrada; até 30 dias sem internet; abre na hora com a sessão guardada e confirma por trás | D-PROD-294, D-PROD-401 |
+| Servidor de volta depois de uma falha | novas tentativas em 3, 8, 15 e 30 s; ao responder, sincroniza | D-PROD-426 |
+| Baixa dos dados | na 1ª abertura (tela de preparo): mapa, cadastros e telas | D-PROD-294, D-PROD-301 |
+| Sincronização automática | a leve (envia + só o que mudou) ao abrir, ao voltar ao app ou à internet e a cada 15 min; a completa a cada 12 h ou em "Sincronizar agora" | D-PROD-380 |
+| Listas que baixam só o que mudou | lotes, cochos e depósitos, leituras de cocho, eventos de suplementação, pontos, linhas, tarefas, comentários e anexos | D-PROD-309, D-PROD-345, D-PROD-392 |
+| Nada some, nada duplica | código único por envio; o registro é gravado no aparelho antes de sair; uma sincronização de cada vez | D-PROD-295, D-PROD-307, D-PROD-308 |
+| Registro criado no aparelho com o id definitivo | lote (entrada), cocho, depósito, medição, tarefa, evento de suplementação, área, ponto, linha, setor | D-PROD-308, D-PROD-319, D-PROD-355 |
+| Edição com a versão vista (não grava por cima de quem mudou) | lote, cocho, área, ponto, linha, tarefa | D-PROD-316, D-PROD-344, D-PROD-358 |
+| Janela "Sincronização" | tudo o que espera envio (motor, fila antiga, fotos), com detalhes, "Tentar de novo" e "Excluir"; quando cada parte foi baixada | D-PROD-301, D-PROD-328 |
+| Lista guardada com outro tamanho de página | sem internet, a tela aceita a mesma lista guardada com outro `limit` (a baixa guarda 100, o celular pede 200) | **D-PROD-428** |
+| Item de uma parte que saiu do sistema | fica de lado com o motivo; não trava mais a fila antiga | **D-PROD-428** |
 
-## Grava sem internet e envia depois
+## Consultar sem internet
 
-### Motor de sincronização (D-PROD-295/296): código único, ordem, "precisa de atenção"
+| O quê | Situação conferida em 2026-12-03 |
+|---|---|
+| Mapa Geral (pastos, lotes, cochos, depósitos, bebedouros, tarefas, linhas) | abre em ~0,3 s com o rebanho todo |
+| Resumo do rebanho, pasto com os lotes, detalhe do lote (peso, projeção, origem) | abre |
+| Entradas de animais, categorias de manejo, bebedouros | abre |
+| Estoque (saldo), locais de estoque, produtos, setores, unidades, marcas, parceiros, bens, abastecimentos | abre desde a D-PROD-428 (antes: "Serviço de dados indisponível" num celular que não tinha aberto a tela com internet) |
+| Detalhe do cocho e do depósito | abre (D-PROD-301, D-PROD-303) |
+| Satélite | Google: o visto nas últimas 24 h; com a chave do outro provedor de imagens, até 30 dias (D-PROD-294) |
 
-| Tipo | Tela | O que faz no aparelho enquanto espera |
+## Gravar sem internet e enviar depois
+
+### Motor de sincronização (código único, ordem, "precisa de atenção")
+
+| Tipo | O que é | Decisão |
 |---|---|---|
-| `cocho.leitura` | `FormularioLeituraCocho` | aparece no cocho com "aguardando envio"; excluir tira só do aparelho |
-| `cocho.lancamento` (baixa + lançamento + fechamento do período anterior) | `FormularioLancamentoSuplementacao` | aparece como último lançamento do cocho; o período anterior aparece fechado; o saldo do depósito desconta a baixa; a baixa aparece no histórico do depósito (D-PROD-301) |
-| `deposito.transferencia` | `FormularioTransferenciaDeposito` | o saldo da origem desconta e o destino ganha o lote; aparece no histórico das duas pontas com "aguardando envio" (D-PROD-301) |
+| `cocho.leitura` | leitura de cocho | D-PROD-296 |
+| `cocho.lancamento` | trato do cocho (baixa do depósito + lançamento + fechamento do período anterior); ainda `versao: 1` | D-PROD-296, D-PROD-412 |
+| `cocho.cancelamento` | cancelar um trato já enviado | D-PROD-298 |
+| `deposito.transferencia` | transferência entre depósitos pelo mapa | D-PROD-296 |
+| `deposito.cancelamento-transferencia` | cancelar uma transferência já enviada | D-PROD-298 |
+| `tarefa.acao` | iniciar, pausar, retomar, concluir, reabrir, cancelar | D-PROD-398 |
+| `tarefa.comentario` | comentário com texto, foto ou áudio | D-PROD-398 |
 
-| `cocho.cancelamento` | `CancelarLancamentoCocho` (sem internet) | o lançamento some do cocho; o período que ele fechou reabre; o produto volta ao depósito |
-| `deposito.cancelamento-transferencia` | `CancelarTransferenciaDeposito` (sem internet) | as duas pernas somem do histórico; o saldo volta |
+Enquanto espera, o aparelho já mostra o efeito (o cocho com o trato, o saldo do depósito descontado, o histórico com
+"aguardando envio"). Só o **último** de cada sequência se edita ou exclui (D-PROD-311).
 
-Corrigir antes de subir (D-PROD-298): o lançamento do cocho e a transferência que esperam envio têm **Editar** e **Excluir** (no cocho, no depósito e na janela "Sincronização"); a leitura de cocho tem **Excluir**. Nada disso deixa rastro no banco. Desde a D-PROD-311, só o **último** de cada sequência (o mais recente do cocho, ou do mesmo estoque) se edita ou exclui; a tela diz qual excluir antes.
+### Fila antiga, por cadastro (`offlineEntityRuntime`)
 
-### Fila antiga por entidade (`offlineEntityRuntime`)
+Criação, edição e exclusão gravadas no aparelho e enviadas depois. Os cadastros ligados a ela hoje: aplicação de
+medicamento, área de pastagem, bebedouro, categoria, categoria de manejo (criação só com internet), empresa, evento
+sanitário, fornecedor, grupo de atividade, lançamento, histórico e tipo de tarefa, leitura de cocho (só as de versões
+antigas), local de estoque, lote de nota e movimentação de estoque (só edição), lote (entrada de animais; exclusão e
+correção só com internet), manejo técnico do rebanho, geografia do mapa (ícone, ponto, linha), marca, medição de
+forragem, movimentação do mapa, permissão, ponto de suplementação, produto, setor, evento e lote de suplementação,
+unidade de medida.
 
-Grava no aparelho sem internet e, desde a D-PROD-295, **é enviada** (antes
-guardava e nunca enviava). Sem código único no servidor: se a resposta de uma
-criação se perder, ela pode repetir. Cada entidade sai daqui quando passar para
-o motor.
+Saíram da lista: tipo de atividade (módulo removido, D-PROD-383) e movimentação pecuária (nunca gravou pela fila).
 
-Entidades com criação, edição ou exclusão pela fila: aplicação de medicamento,
-área de pastagem (criar/editar), tipo de atividade, bebedouro (e alertas,
-histórico, sanidade), categoria, empresa, evento sanitário, fornecedor, leitura
-de cocho (só as gravadas por versão anterior do app), local de estoque, lote (exclusão só com internet), manejo técnico do
-rebanho, geografia do mapa, marca, medição de forragem, movimentação do mapa,
-movimentação pecuária, permissão, ponto de suplementação, produto, setor
-(criar/editar), evento e lote de suplementação, grupo de atividade, histórico e
-lançamento de tarefa, tipo de tarefa, unidade de medida. Categoria de manejo:
-criação só com internet. Lote de nota e movimentação de estoque: só edição.
+### Mapa: cadastro no próprio mapa (D-PROD-361 a D-PROD-367)
+
+Criar pasto, ponto e linha (toque, mira ou andando com o GPS), mudar o desenho, mover pontos, editar dados, excluir
+ponto e linha simples, régua e GPS. O que foi criado sem internet aparece no mapa na hora (D-PROD-343).
 
 ## Precisa de internet
 
 | O quê | Por quê |
 |---|---|
-| Entrada, saída e ajuste de estoque; motivos | gravação direta, sem fila |
-| Manejos de gado por comando (movimentação, junção, baixa, rebanho) | comandos com `operation_id`, gravação direta |
-| Exclusão de lote, de categoria de manejo e o que exige elegibilidade | só com confirmação do servidor |
-| Números calculados pelo servidor (saldo, posição do rebanho depois de um manejo) | só atualizam com internet |
-| Satélite de região nunca vista com internet | política do Google |
+| **Manejos do lote**: mover, pesar, morte, saída, nascimento, mudar categoria, identificador, editar informação | comando direto; sem internet o formulário abre, mas ao gravar avisa "Sem conexão… Nada foi gravado" (`MANEJO_REBANHO_OFFLINE`). É a próxima missão |
+| Cancelar ou excluir uma movimentação do rebanho; corrigir ou excluir uma entrada de animais | só com confirmação do servidor |
+| Entrada, saída e ajuste de estoque; transferência com vários produtos | gravação direta, sem fila |
+| Excluir pasto ou ponto ligado a cocho, depósito ou bebedouro; importar KML/KMZ | o servidor confere as ligações |
+| Números calculados pelo servidor (saldo, posição do rebanho depois de um manejo, fechamento do cocho por cabeças × dias) | só atualizam com internet; sem internet o fechamento usa a conta simples |
+| Comentários de tarefa nunca aberta com internet | a lista dela não foi baixada |
+| Satélite de região nunca vista com internet | política do provedor de imagens |
+
+## Em aberto (ver as decisões citadas)
+
+- **Lotes sem internet** (próxima missão): os manejos do lote no motor (`rebanho.*`), `cocho.lancamento` na `versao: 2`,
+  fim da janela dos nomes antigos da entrada e subir `nativoMinimo` — plano em
+  [`REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md`](./REBANHO-PASTO-CATEGORIA-ORIGEM-PLANO.md) §5.
+- **Versão mínima de verdade:** hoje `nativoMinimo` só impede a atualização automática de chegar a um APK antigo; não
+  bloqueia o app nem os envios dele, e o servidor não sabe a versão de quem envia (D-PROD-343, "O que ficou").
+- **Itens antigos de antes da mudança do rebanho** que nunca subiram (tarefa com `lote_id`, trato com o grupo antigo)
+  podem ser recusados ou gravados no grupo antigo.
+- **Fila antiga sem código único** em parte dos cadastros (marca, produto, unidade, categoria, bebedouro, fornecedor):
+  uma criação cuja resposta se perdeu pode repetir (D-PROD-307, D-PROD-319 etapa 5).
+- Achados da D-PROD-311 ainda sem decisão (ordem das datas do cocho no servidor, saldo do aparelho em FIFO e o do
+  servidor em FEFO, entre outros) e as etapas 2 e 3 do SQLite (D-PROD-399).
