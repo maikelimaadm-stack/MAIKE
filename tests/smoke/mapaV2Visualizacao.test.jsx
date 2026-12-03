@@ -126,6 +126,15 @@ describe("Atribuição e aviso do satélite discretos", () => {
     expect(screen.getByRole("region", { name: "Fontes de dados do mapa" }).textContent).toBe(LONGO);
   });
 
+  it("D-PROD-431: no satélite do Google, só 'Google'; o texto completo aparece ao tocar", () => {
+    const texto = "Google Maps · Imagens ©2026 Maxar";
+    render(<BasemapAtribuicao atribuicao={texto} status="pronto" />);
+    const botao = screen.getByRole("button", { name: "Google" });
+    expect(screen.queryByText(/Imagens/, { selector: ":not(.sr-only)" })).toBeNull();
+    fireEvent.click(botao);
+    expect(screen.getByRole("region", { name: "Fontes de dados do mapa" }).textContent).toBe(texto);
+  });
+
   it("D-PROD-294: sem aviso do satélite — nem carregando nem falha (o mapa segue com o fundo normal)", () => {
     const { rerender } = render(<BasemapAtribuicao status="erro" mensagem="Satélite não configurado." onRetry={vi.fn()} />);
     expect(screen.queryByRole("alert")).toBeNull();
