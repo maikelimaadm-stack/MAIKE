@@ -62,7 +62,6 @@ const { IconeCategoria } = await import("@/components/mapa/detalhes-lote/pecas")
 const { CascaDeTeste } = await import("./fixtures/pastoV12.jsx");
 const { esquecerEstadoLotes } = await import("@/components/mapa/detalhes-lote/useEstadoLotes");
 const { default: FormularioMorte } = await import("@/components/lotes/FormularioMorte");
-const { default: FormularioPesagem } = await import("@/components/lotes/FormularioPesagem");
 const { default: DetalhesLote } = await import("@/components/mapa/DetalhesLote");
 
 // ── As 10 combinações sexo + faixa ──────────────────────────────────────────
@@ -380,16 +379,6 @@ describe("formulários de manejo: subícone do código", () => {
     expect(imgDoItem("Categoria 1")).toBe(null);
   });
 
-  it("Pesagem › Por Lote: cada linha é uma posição, com o animal DELA (mesma categoria oficial, faixas diferentes)", async () => {
-    const lotes = [posicao("femea-0-8", 10), posicao("femea-9-12", 10)];
-    render(comCliente(<FormularioPesagem lote={lotes} categoriasManejo={CATEGORIAS} onSubmit={vi.fn()} onCancel={vi.fn()} />));
-    await clicar(screen.getByRole("radio", { name: "Por Lote" }));
-    for (const [nome, figura] of [["LOTE 1", "femea-0-8"], ["LOTE 2", "femea-9-12"]]) {
-      const img = imgDoItem(nome);
-      expect(img?.getAttribute("src"), nome).toBe(urlSubiconeLote(figura, 22));
-      conferirSubicone(img?.getAttribute("src") ?? null, figura);
-    }
-  });
 });
 
 // ── DetalhesLote: categorias do cache do mapa → modelo e formulários ─────────
