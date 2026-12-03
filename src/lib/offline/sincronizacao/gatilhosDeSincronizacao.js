@@ -83,6 +83,8 @@ const carregarQuemEnvia = () =>
     import('@/services/suplementacaoService'),
     import('@/services/suplementacaoEstoqueService'),
     import('@/services/suplementacaoCancelamentoService'),
+    // D-PROD-429: os manejos do rebanho guardados sem internet.
+    import('@/services/manejoRebanhoService'),
     import('@/apis/offline').then((m) => m.carregarTodasAsPortas()),
   ]).then(() => undefined);
 

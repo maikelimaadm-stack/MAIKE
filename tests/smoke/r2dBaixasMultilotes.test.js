@@ -5,17 +5,13 @@
  * idempotente; DetalhesLote sem laço de comandos por lote nem POST+PATCH
  * legado; histórico legível; cancelamento oferecido só com proveniência.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 import { corpoBaixa, descreverLinhasDoMovimento } from '@/domain/lotes/manejoRebanho';
-import { enviarBaixaRebanho, mensagemDoErro, CODIGO_OFFLINE } from '@/services/manejoRebanhoService';
+import { mensagemDoErro } from '@/services/manejoRebanhoService';
 import { tipoTemCancelamento, motivoSemCancelamento, MENSAGEM_LEGADO_SEM_PROVA } from '@/domain/lotes/situacaoMovimento';
 
-const memoria = () => {
-  const m = new Map();
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m };
-};
 const erroServidor = (code) => Object.assign(new Error(code), { code: 'API_OPERATION_FAILED', cause: { code } });
 const BOI = 'Boi 25 a 36 meses';
 
@@ -42,28 +38,8 @@ describe('R2D corpo da baixa (um envio por confirmação)', () => {
   });
 });
 
-describe('R2D envio (online-only, idempotente, 1 POST)', () => {
-  const corpo = { tipo: 'Morte', empresa_id: 'e', area_id: 'A', data_movimentacao: '2026-10-30T12:00:00.000Z', linhas: [{ categoria: BOI, quantidade: 60, causa_morte: 'Doença' }] };
-  it('offline: recusa ANTES de qualquer requisição e sem fila', async () => {
-    const enviar = vi.fn();
-    const storage = memoria();
-    await expect(enviarBaixaRebanho(corpo, { escopo: 'c:u', enviar, online: () => false, storage })).rejects.toMatchObject({ code: CODIGO_OFFLINE });
-    expect(enviar).not.toHaveBeenCalled();
-    expect([...storage.m.keys()]).toEqual([]);
-  });
-  it('resultado desconhecido: reenvio do MESMO conteúdo reaproveita a chave; recusa definitiva limpa a pendência', async () => {
-    const storage = memoria();
-    const enviar = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce({ replay: true });
-    await expect(enviarBaixaRebanho(corpo, { escopo: 'c:u', enviar, online: () => true, storage })).rejects.toThrow();
-    expect([...storage.m.keys()]).toEqual(['maike_manejo_rebanho_pendente:c:u:Morte:e:A']);
-    await enviarBaixaRebanho(corpo, { escopo: 'c:u', enviar, online: () => true, storage });
-    expect(enviar).toHaveBeenCalledTimes(2);
-    expect(enviar.mock.calls[0][0].operation_id).toBe(enviar.mock.calls[1][0].operation_id);
-    expect([...storage.m.keys()]).toEqual([]);
-    const recusa = vi.fn().mockRejectedValue(erroServidor('BAIXA_SALDO_INSUFICIENTE'));
-    await expect(enviarBaixaRebanho(corpo, { escopo: 'c:u', enviar: recusa, online: () => true, storage })).rejects.toThrow();
-    expect([...storage.m.keys()]).toEqual([]);
-  });
+// O envio (com e sem internet, pelo motor de sincronização) é testado em `rebanhoSemInternetD429.test.js`.
+describe('R2D mensagens da baixa', () => {
   it('mensagens claras para as recusas da baixa', () => {
     expect(mensagemDoErro(erroServidor('BAIXA_SALDO_INSUFICIENTE'))).toMatch(/Nada foi baixado/);
     expect(mensagemDoErro(erroServidor('BAIXA_DATA_RETROATIVA'))).toMatch(/registro posterior/);
@@ -77,7 +53,7 @@ describe('R2D DetalhesLote e formulários', () => {
   const trecho = (de, ate) => fonte.slice(fonte.indexOf(de), fonte.indexOf(ate, fonte.indexOf(de)));
   it('Morte/Abate: um comando por confirmação; nada de laço de registrarManejoLote, criarMovimentacao ou atualizarLote', () => {
     const baixa = trecho('const executarBaixa', 'const handleNascimento');
-    expect(baixa).toMatch(/enviarBaixaRebanho/);
+    expect(baixa).toMatch(/registrarComandoDoRebanho\('baixa'/);
     expect(baixa).not.toMatch(/registrarManejoLote|criarMovimentacao|atualizarLote|for \(/);
     expect(fonte).toMatch(/const handleMorte = \(formData\) => executarBaixa\('Morte'/);
     expect(fonte).toMatch(/const handleAbate = \(formData\) => executarBaixa\('Abate'/);

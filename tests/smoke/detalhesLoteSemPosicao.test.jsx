@@ -101,13 +101,9 @@ describe("REBANHO_LEDGER_INATIVO: mensagem própria e recusa definitiva (o códi
     expect(MENSAGENS_MANEJO_REBANHO.REBANHO_LEDGER_INATIVO).toBe(MSG);
     expect(MENSAGENS_MANEJO_REBANHO.REBANHO_CUTOVER_PENDENTE).toBeUndefined();
   });
-  it("409 do servidor vira a mensagem e limpa a pendência (nada foi gravado)", async () => {
-    const { enviarManejoRebanho, mensagemDaTransferenciaLedger, lerPendencia } = await import("@/services/manejoRebanhoService");
-    const storage = { dados: {}, getItem(k) { return this.dados[k] ?? null; }, setItem(k, v) { this.dados[k] = v; }, removeItem(k) { delete this.dados[k]; } };
+  it("409 do servidor vira a mensagem (nada foi gravado; o envio com o motor é testado na D-PROD-429)", async () => {
+    const { mensagemDaTransferenciaLedger } = await import("@/services/manejoRebanhoService");
     const erro = Object.assign(new Error("x"), { code: "API_OPERATION_FAILED", cause: { code: "REBANHO_LEDGER_INATIVO" } });
-    const corpo = { tipo: "Pesagem", empresa_id: "emp-1", area_id: "a1", linhas: [] };
-    await expect(enviarManejoRebanho(corpo, { escopo: "s", storage, enviar: async () => { throw erro; } })).rejects.toBe(erro);
-    expect(lerPendencia("s", corpo, storage)).toBe(null);
     expect(mensagemDaTransferenciaLedger(erro)).toBe(MSG);
   });
 });
