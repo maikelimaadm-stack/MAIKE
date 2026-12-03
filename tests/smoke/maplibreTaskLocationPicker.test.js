@@ -181,6 +181,10 @@ describe("maplibre/taskLocationPicker — layers + lifecycle fake map", () => {
     });
     vi.doMock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 
+    // D-PROD-426: a biblioteca do mapa carrega sob demanda; quem cria o mapa espera ela.
+
+    await (await import("@/lib/maplibre/carregarMapLibre.js")).carregarMapLibre();
+
     const { createEditorMap } = await import("@/lib/maplibre/lifecycle.js");
     const { ensureTaskPickerLayers: ensure } = await import("@/lib/maplibre/taskLocationPicker.js");
     const { map, dispose, getCancelled } = createEditorMap(document.createElement("div"), {

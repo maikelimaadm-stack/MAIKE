@@ -11,6 +11,8 @@ import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura'
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto'
 import { prenderTela } from '@/lib/app/telaPresa'
 import { ligarAlturaDaTela } from '@/lib/app/alturaDaTela'
+import { ligarBotaoVoltar } from '@/lib/app/botaoVoltar'
+import { App as AppNativo } from '@capacitor/app'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   // <React.StrictMode>
@@ -26,6 +28,9 @@ ligarAlturaDaTela()
 
 // D-PROD-294: app Android/iOS — avisa que este pacote abriu e confere versão nova.
 iniciarAtualizacaoAutomatica()
+
+// D-PROD-427: no app, o voltar do Android fecha o que está aberto e volta um passo; no Mapa Geral, manda o app para o fundo.
+if (isAppNativo()) ligarBotaoVoltar({ App: AppNativo })
 
 // SQLite no app: o banco do aparelho começa a abrir já, junto com a tela (no site responde na hora, sem fazer nada).
 // Assim o mapa não espera a abertura do banco quando pergunta o que está na fila.
