@@ -44,6 +44,7 @@ import {
 } from "@/lib/maplibre/gpsCapture.js";
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { PASSO_PADRAO_M, PRECISAO_MAXIMA_M, deveGravar, simplificarTrilha } from "@/lib/maplibre/gravacaoCaminhando.js";
+import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
 
 const COR_AREA = "#10b981";
 const COR_LINHA = "#f59e0b";
@@ -189,6 +190,7 @@ export default function CapturaGPSPoligono({ tipo = "area", onSalvar, onCancelar
   localizacaoRef.current = localizacaoAtual;
 
   const mapRef = useRef(null);
+  const mapLibrePronta = useMapLibrePronta();
   const mapInstanceRef = useRef(null);
   const disposeRef = useRef(null);
   const watchIdRef = useRef(null);
@@ -291,6 +293,8 @@ export default function CapturaGPSPoligono({ tipo = "area", onSalvar, onCancelar
 
   // Mapa MapLibre — uma instância por epoch (retry).
   useEffect(() => {
+    // D-PROD-426: a biblioteca do mapa carrega só agora (fora do pacote inicial).
+    if (!mapLibrePronta) return undefined;
     if (!mapRef.current) return undefined;
     let cancelled = false;
     setMapReady(false);
@@ -372,7 +376,7 @@ export default function CapturaGPSPoligono({ tipo = "area", onSalvar, onCancelar
       mapInstanceRef.current = null;
       if (mountedRef.current) setMapReady(false);
     };
-  }, [mapEpoch, limparVertexMarkers]);
+  }, [mapEpoch, limparVertexMarkers, mapLibrePronta]);
 
   // Posição do usuário + círculo de precisão + follow opcional.
   useEffect(() => {

@@ -18,6 +18,34 @@ rollout pausado **D-PROD-41**)
 | Relatório | [`MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md`](./MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md) |
 | Próxima | testar no celular pelo canal de teste |
 
+## Missão concluída (2026-12-03) — MAIKE-LOTES-OFFLINE, etapa 1: os manejos do rebanho sem internet (D-PROD-429)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-429**: mover, saída, morte, nascimento, pesar, mudar categoria e identificador passam pelo motor (tipo `rebanho.comando`); sem internet ficam no aparelho, o mapa já mostra o efeito e sobem sozinhos; com internet nada muda |
+| Migration | nenhuma · servidor não muda · sem APK novo |
+| Relatório | [`MAIKE-LOTES-OFFLINE-ETAPA1-D429-REPORT.md`](./MAIKE-LOTES-OFFLINE-ETAPA1-D429-REPORT.md) · inventário [`OFFLINE-INVENTARIO.md`](./OFFLINE-INVENTARIO.md) atualizado |
+| Próxima | **etapa 2**: `cocho.lancamento` na `versao: 2`, fim da janela dos nomes antigos da entrada e subir `nativoMinimo` (APK novo) |
+
+## Missão concluída (2026-12-03) — MAIKE-OFFLINE: conferência e dois ajustes antes dos lotes sem internet (D-PROD-428)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-428**: sem internet, a tela usa a mesma lista guardada com outro tamanho de página (9 telas de cadastro e do Estoque voltam a abrir); a fila antiga põe de lado o item de uma parte retirada do sistema em vez de parar |
+| Migration | nenhuma · servidor não muda · sem APK novo |
+| Relatório | [`MAIKE-OFFLINE-AJUSTES-D428-REPORT.md`](./MAIKE-OFFLINE-AJUSTES-D428-REPORT.md) · inventário [`OFFLINE-INVENTARIO.md`](./OFFLINE-INVENTARIO.md) reescrito |
+| Próxima | **lotes sem internet**, etapa 1: os manejos do lote no motor (`rebanho.*`) |
+
+## Missão concluída (2026-12-02) — MAIKE-APP: abertura rápida e botão voltar do Android (D-PROD-426 e D-PROD-427)
+
+| Item | Estado |
+|---|---|
+| Decisões | **D-PROD-426**: a biblioteca do mapa do site carrega só quando um mapa dela abre (pacote inicial 2,56 → 1,48 MB), leituras repetidas viram uma, o ponto do nome do pasto é guardado e, depois de uma falha, o servidor é procurado de novo em 3, 8, 15 e 30 s · **D-PROD-427**: o voltar do celular anda um passo para trás (camada aberta, passo da tela, e no fim o app vai para o fundo) |
+| Banco | sem migration; servidor sem mudança |
+| Entrega | atualização automática do app e do site; APK de teste novo com as duas |
+| Relatório | [`MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md`](./MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md) |
+| Falta | a confirmação do proprietário no celular |
+
 ## Missão concluída (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA: rebanho por pasto × categoria, com a origem guardada por trás (D-PROD-389 a D-PROD-416)
 
 | Item | Estado |

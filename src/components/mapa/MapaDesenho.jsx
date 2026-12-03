@@ -70,6 +70,7 @@ import {
 } from "@/lib/maplibre/editorInteraction.js";
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { acaoDaMira, centroDaMira } from "@/lib/maplibre/miraDoEditor.js";
+import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
 
 /**
  * Ponto médio exato da aresta i→i+1 (fecho incluso por módulo).
@@ -137,6 +138,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
   const meiosNoCadastro = modoInteracao === MODOS.DESENHAR && tipoDesenho === "area" && !drawingClosed && !itemEditando;
 
   const mapRef = useRef(null);
+  const mapLibrePronta = useMapLibrePronta();
   const mapInstanceRef = useRef(null);
   const disposeRef = useRef(null);
   const labelsRef = useRef([]);
@@ -423,6 +425,8 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
 
   // Init MapLibre — depende de mapEpoch para retry limpo (R5-06)
   useEffect(() => {
+    // D-PROD-426: a biblioteca do mapa carrega só agora (fora do pacote inicial).
+    if (!mapLibrePronta) return undefined;
     if (!mapRef.current) return undefined;
     let cancelled = false;
     setMapError(null);
@@ -504,7 +508,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
       mapInstanceRef.current = null;
       if (mountedRef.current) setMapReady(false);
     };
-  }, [mapEpoch, clearLabels]);
+  }, [mapEpoch, clearLabels, mapLibrePronta]);
 
   // Carregar item em edição — bloquear se geometria legada corrompida (R5-08)
   useEffect(() => {
