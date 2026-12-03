@@ -170,6 +170,19 @@ export const resetOfflineEntityRuntime = () => {
   CATALOGO.clear();
   legadoDescartado.clear();
   listenerInstalado = false;
+  todasAsPortasCarregadas = false;
+};
+
+/**
+ * D-PROD-428 — todas as portas de módulo já carregaram (cada uma registra a sua entidade no catálogo). Depois disso,
+ * uma entidade que continua fora do catálogo saiu do sistema (ex.: "TipoAtividade", D-PROD-383): o item dela fica de
+ * lado na fila, com o motivo, e a passada segue. Antes disso, a entidade pode só não ter carregado ainda: a passada
+ * para no item, como sempre (o gatilho carrega as portas e tenta de novo).
+ */
+let todasAsPortasCarregadas = false;
+/** Chamado por `carregarTodasAsPortas` quando TODAS carregaram sem erro. */
+export const marcarTodasAsPortasCarregadas = () => {
+  todasAsPortasCarregadas = true;
 };
 
 /** Nomes registrados no catálogo offline. */
@@ -1305,7 +1318,12 @@ const passarPelaFilaDeEntidades = async (onProgress) => {
     try {
       entrada = armazenamentoDe(item.entity_name);
     } catch (erro) {
-      // Entidade fora do catálogo: erro explícito, item intacto na fila.
+      if (todasAsPortasCarregadas) {
+        // D-PROD-428: a entidade saiu do sistema. O item fica de lado (a pessoa vê o motivo e exclui) e o resto segue.
+        await reter(qualquerPorta, item, { saiu_do_sistema: true });
+        continue;
+      }
+      // Entidade fora do catálogo (a porta ainda não carregou): erro explícito, item intacto na fila.
       return {
         success: false,
         code: API_ERROR_CODES.OFFLINE_ENTITY_UNSUPPORTED,
@@ -1675,9 +1693,11 @@ export const listarItensDaFilaDeEntidades = async () =>
           ? item.quarentena?.motivo || "O servidor não aceitou este registro."
           : codigo === API_ERROR_CODES.OFFLINE_DELETE_QUARANTINED
             ? "Esta exclusão só pode ser feita com internet, na própria tela."
-            : situacao === "retido"
-              ? "Este tipo de registro não sobe pela fila do aparelho."
-              : item.ultimo_erro?.mensagem ?? null;
+            : item.quarentena?.saiu_do_sistema
+              ? "Esta parte do sistema foi retirada: este registro não pode mais ser enviado. Pode excluir."
+              : situacao === "retido"
+                ? "Este tipo de registro não sobe pela fila do aparelho."
+                : item.ultimo_erro?.mensagem ?? null;
       return {
         id: item.id,
         entidade: item.entity_name,

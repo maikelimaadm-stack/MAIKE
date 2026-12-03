@@ -20,3 +20,8 @@ export const TIPO_CANCELAMENTO_TRANSFERENCIA = 'deposito.cancelamento-transferen
 export const TIPO_ACAO_TAREFA = 'tarefa.acao';
 /** D-PROD-398: comentário da tarefa (texto, foto e/ou áudio). */
 export const TIPO_COMENTARIO_TAREFA = 'tarefa.comentario';
+/**
+ * D-PROD-429: manejo do rebanho — transferência, baixa (morte, abate), manejo (nascimento, pesagem, mudança de
+ * categoria) e identificador. Um tipo só, para os manejos saírem na ordem em que foram feitos (o comando vai no payload).
+ */
+export const TIPO_COMANDO_REBANHO = 'rebanho.comando';

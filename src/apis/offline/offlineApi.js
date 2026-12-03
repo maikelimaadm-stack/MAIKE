@@ -12,7 +12,7 @@ import { nativeRequest } from '../_core/nativeHttpClient.js';
 import { getOfflineTenant } from '@/lib/offline/offlineTenant';
 import { esquecerResposta, listarCaminhosGuardados } from '@/lib/offline/respostasOffline';
 import { classificarFalhaDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
-import { baixarEntidadesParaOffline } from '@/lib/offline/offlineEntityRuntime';
+import { baixarEntidadesParaOffline, marcarTodasAsPortasCarregadas } from '@/lib/offline/offlineEntityRuntime';
 import { leiturasOfflineRegistradas } from '@/lib/offline/leiturasOffline';
 
 /** Leituras ao mesmo tempo ao baixar (D-PROD-294: preparo mais rápido). */
@@ -46,7 +46,9 @@ const PORTAS = import.meta.glob('../*/*Port.js');
 
 /** Carrega todas as portas (registram as leituras delas). Nunca lança. */
 export const carregarTodasAsPortas = async () => {
-  await Promise.all(Object.values(PORTAS).map((carregar) => carregar().catch(() => null)));
+  const carregaram = await Promise.all(Object.values(PORTAS).map((carregar) => carregar().then(() => true, () => false)));
+  // D-PROD-428: com todas carregadas, o que continua fora do catálogo saiu do sistema (a fila antiga não trava nele).
+  if (carregaram.every(Boolean)) marcarTodasAsPortasCarregadas();
 };
 
 /**

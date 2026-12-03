@@ -1,21 +1,17 @@
 /**
  * R2B-P1 (D-PROD-101) — frontend do comando atômico do rebanho.
  *
- * Corpo do comando por formulário, envio online-only com pendência
- * idempotente (sem duplicar e sem replay de conteúdo divergente), botão de
- * cancelamento só com proveniência R2B, e histórico por qualquer participante.
+ * Corpo do comando por formulário, botão de cancelamento só com proveniência
+ * R2B, e histórico por qualquer participante. O envio (com e sem internet, pelo
+ * motor de sincronização) é testado em `rebanhoSemInternetD429.test.js`.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
 import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, descreverLinhasDoMovimento, idsDeLotesDoMovimento } from '@/domain/lotes/manejoRebanho';
-import { enviarManejoRebanho, lerPendencia, mensagemDoErro, CODIGO_OFFLINE, CODIGO_PENDENTE } from '@/services/manejoRebanhoService';
+import { mensagemDoErro } from '@/services/manejoRebanhoService';
 import { tipoTemCancelamento, motivoSemCancelamento, MENSAGEM_LEGADO_SEM_PROVA } from '@/domain/lotes/situacaoMovimento';
 import { filtrarMovimentacoes, ESCOPO_LOTES } from '@/domain/lotes/historicoMovimentacoes';
 
-const memoria = () => {
-  const m = new Map();
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m };
-};
 const erroServidor = (code) => Object.assign(new Error(code), { code: 'API_OPERATION_FAILED', cause: { code } });
 
 const LOTES = [
@@ -63,58 +59,6 @@ describe('R2B corpo do comando (um envio por confirmação)', () => {
       { categoria_atual: 'Garrote 13 a 24 meses', categoria_nova: 'Boi 25 a 36 meses', quantidade: 20, categoria_manejo_id_novo: 'cm1', peso_medio_kg: null },
       { categoria_atual: 'Garrote 13 a 24 meses', categoria_nova: 'Touro + 36 meses', quantidade: 5, peso_medio_kg: null },
     ]);
-  });
-});
-
-describe('R2B envio: online-only e pendência idempotente', () => {
-  const corpo = { tipo: 'Pesagem', empresa_id: 'e', area_id: 'A', data_movimentacao: '2026-10-30T12:00:00.000Z', linhas: [{ lote_id: 'l1', peso_medio_kg: 410 }] };
-  let storage;
-  beforeEach(() => { storage = memoria(); });
-
-  it('offline: recusa ANTES de enviar e não cria pendência', async () => {
-    const enviar = vi.fn();
-    await expect(enviarManejoRebanho(corpo, { escopo: 'c:u', enviar, online: () => false, storage })).rejects.toMatchObject({ code: CODIGO_OFFLINE });
-    expect(enviar).not.toHaveBeenCalled();
-    expect(storage.m.size).toBe(0);
-  });
-
-  it('resultado desconhecido (rede/5xx): mantém a chave; reenvio do MESMO conteúdo usa a MESMA operation_id', async () => {
-    const enviar = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce({ replay: true });
-    await expect(enviarManejoRebanho(corpo, { escopo: 'c:u', enviar, online: () => true, storage })).rejects.toThrow();
-    const pend = lerPendencia('c:u', corpo, storage);
-    expect(pend?.operation_id).toMatch(/^rebanho-/);
-    await enviarManejoRebanho(corpo, { escopo: 'c:u', enviar, online: () => true, storage });
-    expect(enviar.mock.calls[0][0].operation_id).toBe(enviar.mock.calls[1][0].operation_id);
-    expect(lerPendencia('c:u', corpo, storage)).toBeNull();
-  });
-
-  it('500 do servidor também mantém a chave (pode ter havido commit? não; mas reenviar é seguro)', async () => {
-    const enviar = vi.fn().mockRejectedValue(erroServidor('INTERNAL_ERROR'));
-    await expect(enviarManejoRebanho(corpo, { escopo: 'c:u', enviar, online: () => true, storage })).rejects.toThrow();
-    expect(lerPendencia('c:u', corpo, storage)).not.toBeNull();
-  });
-
-  it('recusa definitiva 4xx limpa a pendência e mostra mensagem estável', async () => {
-    const enviar = vi.fn().mockRejectedValue(erroServidor('MANEJO_SALDO_INSUFICIENTE'));
-    const erro = await enviarManejoRebanho(corpo, { escopo: 'c:u', enviar, online: () => true, storage }).catch((e) => e);
-    expect(lerPendencia('c:u', corpo, storage)).toBeNull();
-    expect(mensagemDoErro(erro)).toMatch(/Saldo insuficiente.*Nada foi gravado/);
-  });
-
-  it('pendência aberta + conteúdo DIFERENTE: sem confirmação não envia; com descarte consciente usa chave nova', async () => {
-    const enviar = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue({});
-    await enviarManejoRebanho(corpo, { escopo: 'c:u', enviar, online: () => true, storage }).catch(() => {});
-    const outro = { ...corpo, linhas: [{ lote_id: 'l1', peso_medio_kg: 999 }] };
-    await expect(enviarManejoRebanho(outro, { escopo: 'c:u', enviar, online: () => true, storage, confirmarDescarte: () => false })).rejects.toMatchObject({ code: CODIGO_PENDENTE });
-    expect(enviar).toHaveBeenCalledTimes(1);
-    await enviarManejoRebanho(outro, { escopo: 'c:u', enviar, online: () => true, storage, confirmarDescarte: () => true });
-    expect(enviar.mock.calls[1][0].operation_id).not.toBe(enviar.mock.calls[0][0].operation_id);
-  });
-
-  it('escopo por usuário: pendência de um usuário não vale para outro', async () => {
-    const enviar = vi.fn().mockRejectedValueOnce(new TypeError('x'));
-    await enviarManejoRebanho(corpo, { escopo: 'c:u1', enviar, online: () => true, storage }).catch(() => {});
-    expect(lerPendencia('c:u2', corpo, storage)).toBeNull();
   });
 });
 

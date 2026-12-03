@@ -44,6 +44,9 @@ import { buildMapaAlertasSuplementacao } from "../components/mapa/mapaAlertasSup
 import { normalizeText } from "../components/suplementacao/estoqueSuplementacaoUtils";
 import { BASEMAP_IDS, CENTRO_PADRAO } from "@/lib/maplibre/basemap.js";
 import { createEditorMap } from "@/lib/maplibre/lifecycle.js";
+import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
+import { EVENTO_SERVIDOR_DE_VOLTA } from "@/lib/app/servidorDeVolta";
+import { useVoltar } from "@/lib/app/botaoVoltar";
 import { useLocalizacaoNoMapa } from "@/components/mapa/useLocalizacaoNoMapa";
 import { boundsDasAreas, lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
 import { parseVertices } from "@/lib/geografia/coords.js";
@@ -98,6 +101,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // aparelho. Decidido ao abrir a página:
   // trocar a escolha recarrega a página.
   const [mapaGoogle] = useState(() => usarMapaGoogle());
+  // D-PROD-426: com o mapa do Google a biblioteca do mapa do site nem carrega.
+  const mapLibrePronta = useMapLibrePronta(!mapaGoogle);
   const [prefShowAreas, setShowAreas] = useState(true);
   const [prefShowPontos, setShowPontos] = useState(true);
   const [prefShowLinhas, setShowLinhas] = useState(true);
@@ -968,6 +973,8 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // ─── Inicializar Mapa (MapLibre, uma instância; recriada só por retry) ───
   useEffect(() => {
+    // D-PROD-426: a biblioteca do mapa carrega só agora (fora do pacote inicial).
+    if (!mapLibrePronta) return undefined;
     let cancelled = false;
     setMapLoadError(null);
     const t = window.setTimeout(() => {
@@ -1034,7 +1041,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       window.clearTimeout(t);
       teardownMapInstance();
     };
-  }, [teardownMapInstance, mapEpoch]);
+  }, [teardownMapInstance, mapEpoch, mapLibrePronta]);
 
   const retryMapa = useCallback(() => {
     teardownMapInstance();
@@ -1217,6 +1224,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   useEffect(() => {
     if (!moverPorToque) setLotePego(null);
   }, [moverPorToque]);
+  // D-PROD-427: o voltar do Android no modo de mover lotes: solta o lote pego; sem lote pego, sai do modo.
+  useVoltar(() => {
+    if (lotePegoRef.current) setLotePego(null);
+    else setDragLotesEnabled(false);
+  }, { ativo: moverPorToque && !editorAberto });
   const aplicarToqueAoMoverRef = useRef((/** @type {any} */ _acao) => {});
   const aplicarToqueAoMover = useCallback((/** @type {any} */ acao) => aplicarToqueAoMoverRef.current(acao), []);
 
@@ -1435,7 +1447,16 @@ export default function MapaGeral({ ativo = true } = {}) {
     };
     atualizar();
     document.addEventListener('visibilitychange', atualizar);
-    return () => document.removeEventListener('visibilitychange', atualizar);
+    // D-PROD-426: a abertura não falou com o servidor e agora ele respondeu: relê já (a leitura da abertura falhou).
+    const aoServidorVoltar = () => {
+      ultimaAtualizacaoRef.current = 0;
+      atualizar();
+    };
+    window.addEventListener(EVENTO_SERVIDOR_DE_VOLTA, aoServidorVoltar);
+    return () => {
+      document.removeEventListener('visibilitychange', atualizar);
+      window.removeEventListener(EVENTO_SERVIDOR_DE_VOLTA, aoServidorVoltar);
+    };
   }, [ativo]);
 
   // Permissão e escopo lidos por ref na hora do toque E na hora da resposta: o
