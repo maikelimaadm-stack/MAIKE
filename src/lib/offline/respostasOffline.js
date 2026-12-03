@@ -134,7 +134,12 @@ const primeiraPaginaSemTamanho = (caminho) => {
   if (!Number.isFinite(limite) || limite < 1) return null;
   if (PARAMETROS_DE_PAGINA.some((p) => params.has(p))) return null;
   params.delete('limit');
-  const resto = [...params.entries()].sort(([a, va], [b, vb]) => (a === b ? va.localeCompare(vb) : a.localeCompare(b)));
+  /** @type {Array<[string, string]>} */
+  const resto = [];
+  params.forEach((valor, chave) => {
+    resto.push([chave, valor]);
+  });
+  resto.sort(([a, va], [b, vb]) => (a === b ? va.localeCompare(vb) : a.localeCompare(b)));
   return { base: `${caminho.slice(0, i)}?${new URLSearchParams(resto).toString()}`, limite };
 };
 

@@ -75,4 +75,10 @@ que está em aberto.
 
 ## Resultado
 
-Ver a seção "Resultado" preenchida no fim da missão (abaixo).
+`node scripts/gates/verify-all.mjs --pular=test:backend` local (o servidor não mudou; `test:backend` roda na CI):
+
+| Parte | Resultado |
+|---|---|
+| gates, testes dos gates, lint, build, build do admin | **PASS** |
+| `gate:types` | na 1ª rodada acusou `URLSearchParams.entries` (diagnóstico novo); trocado por `forEach`, **PASS** (302 diagnósticos, um a menos que a `main`) |
+| `test:smoke` | **PASS**: 428 arquivos, 4.924 testes, 0 falha |
