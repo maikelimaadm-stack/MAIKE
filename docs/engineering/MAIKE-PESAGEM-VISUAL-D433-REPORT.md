@@ -30,3 +30,11 @@ Morte, Abate, Nascimento e Mudança de categoria, cada um na sua PR.
 - Texto "N cab · atual X kg" em cinza.
 - Observações em campo de uma linha.
 - Ganho médio com vírgula.
+
+## Ajuste: uma linha por categoria
+
+No app aparecia o nome do lote (que é o nome do pasto) e a categoria de novo quando os lotes de uma categoria tinham pesos diferentes. Agora a Pesagem tem sempre uma linha por categoria, com a média ponderada como "atual". O envio é sempre `por_categoria` (ou `todos`).
+
+## Os outros lançamentos (D-PROD-434)
+
+Morte, Abate, Nascimento e Mudança de categoria seguem o mesmo padrão, com as peças de `LancLotePadrao.jsx`. Os detalhes estão na D-PROD-434.

@@ -5,7 +5,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import FormularioMorte from "@/components/lotes/FormularioMorte";
 import FormularioAbate from "@/components/lotes/FormularioAbate";
 import FormularioNascimento from "@/components/lotes/FormularioNascimento";
@@ -43,13 +43,15 @@ describe("D-PROD-434", () => {
     expect(onSubmit.mock.calls[0][0].linhas[0]).toMatchObject({ categoria: "Boi 25 a 36 meses", quantidade: 30, peso_vivo_total: 16200, peso_carcaca_total: 8700 });
   });
 
-  it("LP3 Nascimento: sexo e mãe em botões; só matrizes viram opção de mãe", () => {
+  it("LP3 Nascimento: sexo e mãe em botões; só matrizes viram opção de mãe", async () => {
     const onSubmit = vi.fn();
     render(<FormularioNascimento lote={LOTES} onSubmit={onSubmit} onCancel={vi.fn()} />);
     expect(screen.queryByRole("radio", { name: "Boi 25 a 36 meses" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Fêmea" }));
     fireEvent.change(screen.getByLabelText(/^Quantidade/), { target: { value: "12" } });
     enviar();
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Fêmea" })).toBeTruthy());
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0].linhas).toEqual([{ categoria_mae: "Vaca + 36 meses", quantidade: 12, sexo: "Fêmea", peso_medio: null }]);
   });
 });

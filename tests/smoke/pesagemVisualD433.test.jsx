@@ -43,16 +43,15 @@ describe("Pesagem D-PROD-433", () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ modo: "todos", pesos_por_categoria: { BOI: 400, NOVILHA: 400 } });
   });
 
-  it("PS4: categoria com pesos diferentes abre uma linha por lote e envia por_lote", async () => {
-    const lotes = [...LOTES, { id: "l3", nome: "LOTE 3", categoria: "BOI", quantidade_cabecas: 10, peso_medio_kg: 380 }];
-    expect(linhasPesagem(lotes).map((l) => l.titulo)).toEqual(["LOTE 1", "LOTE 3", "NOVILHA"]);
+  it("PS4: categoria com pesos diferentes fica numa linha só, com a média ponderada e sem nome de lote", async () => {
+    const lotes = [...LOTES, { id: "l3", nome: "PASTO X", categoria: "BOI", quantidade_cabecas: 50, peso_medio_kg: 380 }];
+    expect(linhasPesagem(lotes).map((l) => [l.titulo, l.cabecas, l.pesoAtual])).toEqual([["BOI", 200, 410], ["NOVILHA", 40, 310]]);
     const onSubmit = vi.fn();
     render(<FormularioPesagem lote={lotes} onSubmit={onSubmit} onCancel={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Peso de LOTE 3"), { target: { value: "390" } });
-    fireEvent.change(screen.getByLabelText("Peso de NOVILHA"), { target: { value: "320" } });
+    expect(screen.queryByText(/PASTO X|LOTE 1/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Peso de BOI"), { target: { value: "430" } });
     enviar();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ modo: "por_lote", pesos_por_lote: { l3: 390, l2: 320 } });
-    expect(onSubmit.mock.calls[0][0].pesos_por_lote.l1).toBeUndefined();
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ modo: "por_categoria", pesos_por_categoria: { BOI: 430 } });
   });
 });
