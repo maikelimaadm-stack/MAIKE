@@ -27,7 +27,7 @@ import { ehPosicaoDoGrupo } from './rebanhoLedgerGrupo.js';
 import { compararOrigens, repartirProporcional } from './proporcional.js';
 
 /**
- * @typedef {{ posicao_id: string, origem_id: string|null, saldo: number, data_entrada: string|null, numero_entrada: string|null, motivo_entrada: string|null }} SaldoDaOrigem
+ * @typedef {{ posicao_id: string, origem_id: string|null, saldo: number, data_entrada: string|null, numero_entrada: string|null, tipo: string|null }} SaldoDaOrigem
  */
 
 /**
@@ -54,15 +54,15 @@ export const saldosPorOrigemNaData = async (tx, clienteId, posicaoIds, dia, { se
              OR (x.data_operacional = ${comoData(dia)}::date
                  AND (ev.registrado_em, ev.id) < (SELECT r.registrado_em, r.id FROM "EventoRebanho" r WHERE r.cliente_id = ${clienteId} AND r.id = ${antesDe.id})))`
     : Prisma.sql`AND x.data_operacional <= ${comoData(dia)}::date AND (${semEventoId}::text IS NULL OR x.evento_id <> ${semEventoId})`;
-  const linhas = /** @type {Array<{posicao_id: string, origem_id: string|null, saldo: number, data_entrada: Date|null, numero_entrada: string|null, motivo_entrada: string|null}>} */ (
+  const linhas = /** @type {Array<{posicao_id: string, origem_id: string|null, saldo: number, data_entrada: Date|null, numero_entrada: string|null, tipo: string|null}>} */ (
     await tx.$queryRaw`
-      SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS saldo, l.data_entrada, l.numero_lote AS numero_entrada, l.motivo_entrada
+      SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS saldo, l.data_entrada, l.numero_entrada, l.tipo
         FROM "PartidaRebanho" x
         JOIN "EventoRebanho" ev ON ev.cliente_id = x.cliente_id AND ev.id = x.evento_id
-        LEFT JOIN "Lote" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
+        LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
        WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa
          ${corte}
-       GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_lote, l.motivo_entrada
+       GROUP BY x.posicao_id, x.origem_id, l.data_entrada, l.numero_entrada, l.tipo
       HAVING SUM(x.delta) <> 0`
   );
   for (const l of linhas) {
@@ -72,7 +72,7 @@ export const saldosPorOrigemNaData = async (tx, clienteId, posicaoIds, dia, { se
       saldo: l.saldo,
       data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null,
       numero_entrada: l.numero_entrada ?? null,
-      motivo_entrada: l.motivo_entrada ?? null,
+      tipo: l.tipo ?? null,
     });
   }
   for (const lista of porPosicao.values()) lista.sort((a, b) => compararOrigens({ ...a, origem_id: a.origem_id ?? '' }, { ...b, origem_id: b.origem_id ?? '' }));
@@ -160,7 +160,7 @@ export const primeirosSaldosNegativosPorOrigem = async (tx, clienteId, posicaoId
 
 /**
  * Valida a linha do tempo das posições — por posição (409 `codigo` do chamador, com `detalhar`, igual a
- * `validarEReprojetar`) e por origem (409 REBANHO_SALDO_ORIGEM_NEGATIVO: "recusar com aviso", os rateios já feitos não
+ * a de saldo do motor) e por origem (409 REBANHO_SALDO_ORIGEM_NEGATIVO: "recusar com aviso", os rateios já feitos não
  * mudam) — e reprojeta. A transação do chamador desfaz tudo.
  * @param {(neg: {posicao_id: string, dia: string, saldo: number}) => Record<string, unknown>} detalhar
  */
@@ -174,14 +174,14 @@ export const validarEReprojetarPorOrigem = async (tx, clienteId, posicaoIds, cod
   if (porOrigem.length) {
     const primeiro = [...porOrigem].sort((a, b) => diaDoBanco(a.dia).localeCompare(diaDoBanco(b.dia)) || String(a.posicao_id).localeCompare(String(b.posicao_id)))[0];
     const origem = primeiro.origem_id
-      ? await tx.lote.findFirst({ where: { cliente_id: clienteId, id: primeiro.origem_id }, select: { numero_lote: true, motivo_entrada: true, data_entrada: true } })
+      ? await tx.entradaAnimais.findFirst({ where: { cliente_id: clienteId, id: primeiro.origem_id }, select: { numero_entrada: true, tipo: true, data_entrada: true } })
       : null;
     throw recusa('REBANHO_SALDO_ORIGEM_NEGATIVO', 'o fato deixaria o saldo de uma origem negativo numa data; os rateios já feitos não mudam (nada foi gravado)', {
       data: diaDoBanco(primeiro.dia),
       posicao_id: primeiro.posicao_id,
       origem_id: primeiro.origem_id ?? null,
-      numero_entrada: origem?.numero_lote ?? null,
-      tipo: origem?.motivo_entrada ?? null,
+      numero_entrada: origem?.numero_entrada ?? null,
+      tipo: origem?.tipo ?? null,
       data_entrada: origem?.data_entrada ? diaDoBanco(origem.data_entrada) : null,
       saldo_resultante: primeiro.saldo,
     });
@@ -191,33 +191,24 @@ export const validarEReprojetarPorOrigem = async (tx, clienteId, posicaoIds, cod
 
 /**
  * A guarda temporal única (peso causal dos fatos derivados + pré-condições de pesagem e nascimento) só sobre os
- * eventos do modelo novo (`dados.modelo`); matrizes antigas citadas são traduzidas pela `RebanhoPosicaoMigrada`.
+ * eventos do modelo novo (`dados.modelo`).
  */
 export const verificarDependenciasTemporaisModeloNovo = (tx, clienteId, posicaoIds, diaMin, { exceto = null } = {}) =>
-  verificarDependenciasTemporais(tx, clienteId, posicaoIds, diaMin, { exceto, modeloNovo: true });
+  verificarDependenciasTemporais(tx, clienteId, posicaoIds, diaMin, { exceto });
 
 /**
- * Numa fazenda do modelo novo, o comando só aceita GRUPOS. Posição antiga (migrada) → 409 REBANHO_POSICAO_MIGRADA com
- * o grupo para onde ela foi (`posicao_nova_id`, da última migração não desfeita), para a tela recarregar.
- * @param {any} tx
- * @param {string} clienteId
+ * O comando só aceita GRUPOS. Etapa 3B-2: as posições antigas (anteriores ao modelo pasto × categoria) saíram do banco;
+ * esta conferência fica como defesa — uma posição que não é grupo → 409 REBANHO_POSICAO_MIGRADA, para a tela recarregar.
+ * @param {any} _tx
+ * @param {string} _clienteId
  * @param {Iterable<any>} posicoes posições já lidas (com `id` e `chave_identidade`)
  */
-export const exigirPosicoesDoModelo = async (tx, clienteId, posicoes) => {
-  const antigas = [...posicoes].filter((p) => p && !ehPosicaoDoGrupo(p));
-  if (!antigas.length) return;
-  const ids = antigas.map((p) => p.id);
-  const [m] = /** @type {Array<{posicao_antiga_id: string, posicao_nova_id: string}>} */ (await tx.$queryRaw`
-    SELECT pm.posicao_antiga_id, pm.posicao_nova_id
-      FROM "RebanhoPosicaoMigrada" pm
-      JOIN "RebanhoMigracaoModelo" mm ON mm.cliente_id = pm.cliente_id AND mm.id = pm.migracao_id AND mm.desfeita_em IS NULL
-     WHERE pm.cliente_id = ${clienteId} AND pm.posicao_antiga_id = ANY(${ids}::text[])
-     ORDER BY mm.ativada_em DESC, mm.id DESC, pm.posicao_antiga_id
-     LIMIT 1`);
-  const posicaoId = m?.posicao_antiga_id ?? ids[0];
-  throw recusa('REBANHO_POSICAO_MIGRADA', 'esta posição é do modelo antigo e foi migrada para o grupo pasto × categoria; recarregue o mapa (nada foi gravado)', {
-    posicao_id: posicaoId,
-    posicao_nova_id: m?.posicao_nova_id ?? null,
+export const exigirPosicoesDoModelo = async (_tx, _clienteId, posicoes) => {
+  const antiga = [...posicoes].find((p) => p && !ehPosicaoDoGrupo(p));
+  if (!antiga) return;
+  throw recusa('REBANHO_POSICAO_MIGRADA', 'esta posição é do modelo antigo do rebanho; recarregue o mapa (nada foi gravado)', {
+    posicao_id: antiga.id,
+    posicao_nova_id: null,
   });
 };
 

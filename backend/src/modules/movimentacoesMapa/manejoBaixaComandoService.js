@@ -9,7 +9,7 @@
  *      canônico (replay idêntico devolve o mesmo resultado; mesma chave com
  *      conteúdo diferente → 409);
  *   3. empresa do tenant, que precisa estar no ledger de posições
- *      (`exigirEmpresaNoLedger`; sem cutover → 409 `REBANHO_CUTOVER_PENDENTE`);
+ *      (`exigirEmpresaNoLedger`; sem a ativação → 409 `REBANHO_LEDGER_INATIVO`);
  *   4. a baixa é do ledger (`baixaNoLedger`) sobre as POSIÇÕES da área, com a
  *      política determinística `distribuirBaixa` / `POLITICA_ALOCACAO`.
  *      `Lote` é só o cadastro de entrada e nunca recebe efeito de manejo

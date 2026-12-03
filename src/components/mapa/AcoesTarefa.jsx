@@ -69,11 +69,14 @@ const soltarPrevia = (u) => {
  *   tarefa: any,
  *   acesso: any,
  *   onFeito?: (tarefa: any, estado: 'enviado'|'aguardando', acao: string) => void,
+ *   pedidoDeCancelar?: number,
  * }} props
  *   `acesso`: o `useAcessoATarefas()` de quem monta a tela.
  *   `onFeito`: a tarefa como ficou (do servidor ou a cópia do aparelho) — quem monta atualiza a tela e as listas.
+ *   `pedidoDeCancelar`: D-PROD-419 — cada número novo (> 0) abre a janela "Cancelar tarefa" (o aviso de "não pode ser
+ *   apagada, só cancelada" do detalhe oferece o botão ali mesmo).
  */
-export default function AcoesTarefa({ tarefa, acesso, onFeito }) {
+export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar = 0 }) {
   const [aberta, setAberta] = useState(/** @type {string | null} */ (null));
   const [texto, setTexto] = useState("");
   const [fotos, setFotos] = useState(/** @type {Blob[]} */ ([]));
@@ -85,6 +88,18 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito }) {
   const previasRef = useRef(previas);
   previasRef.current = previas;
   useEffect(() => () => previasRef.current.forEach(soltarPrevia), []);
+  // D-PROD-419: o detalhe pediu "Cancelar tarefa" (do aviso de que ela não pode ser apagada).
+  useEffect(() => {
+    if (!pedidoDeCancelar || !tarefa || !podeAgirNaTarefa(tarefa, acesso)) return;
+    if (!acoesPossiveis(normalizarStatus(tarefa.status)).includes("cancelar")) return;
+    previasRef.current.forEach(soltarPrevia);
+    setTexto("");
+    setFotos([]);
+    setPrevias([]);
+    setFaltaTexto(false);
+    setAberta("cancelar");
+    // Só o pedido novo abre a janela; mudar a tarefa ou o acesso não reabre.
+  }, [pedidoDeCancelar]);
 
   if (!tarefa || !podeAgirNaTarefa(tarefa, acesso)) return null;
   const acoes = acoesPossiveis(normalizarStatus(tarefa.status)) || [];

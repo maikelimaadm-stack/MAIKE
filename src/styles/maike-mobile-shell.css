@@ -1268,7 +1268,7 @@
 
   .mk-select {
     width: 100% !important;
-    max-height: 62dvh !important;
+    max-height: calc(62 * var(--mk-dvh, 1dvh)) !important;
     padding: 26px 0 env(safe-area-inset-bottom, 0px);
     border: 0 !important;
     border-radius: 18px 18px 0 0 !important;
@@ -1297,7 +1297,7 @@
   .mk-select [data-radix-select-viewport] {
     height: auto !important;
     min-width: 0 !important;
-    max-height: calc(62dvh - 26px);
+    max-height: calc(calc(62 * var(--mk-dvh, 1dvh)) - 26px);
     padding: 4px 8px 8px !important;
   }
 
@@ -1771,7 +1771,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
     left: 50%;
     width: min(460px, calc(100% - 32px));
     height: auto !important;
-    max-height: 82dvh !important;
+    max-height: calc(82 * var(--mk-dvh, 1dvh)) !important;
     padding-bottom: 8px;
     border-radius: 14px;
     box-shadow: 0 24px 60px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.25);
@@ -2177,8 +2177,8 @@ form[data-mk-lanc] button[class*="border-dashed"] {
     right: 0;
     bottom: 0;
     left: 0;
-    height: calc(62dvh + var(--mk-folha-margem) + env(safe-area-inset-bottom, 0px));
-    max-height: calc(62dvh + var(--mk-folha-margem) + env(safe-area-inset-bottom, 0px));
+    height: calc(calc(62 * var(--mk-dvh, 1dvh)) + var(--mk-folha-margem) + env(safe-area-inset-bottom, 0px));
+    max-height: calc(calc(62 * var(--mk-dvh, 1dvh)) + var(--mk-folha-margem) + env(safe-area-inset-bottom, 0px));
     padding: 0 var(--mk-folha-margem) calc(var(--mk-folha-margem) + env(safe-area-inset-bottom, 0px));
     border-radius: 0;
     box-shadow: none;
@@ -2193,8 +2193,8 @@ form[data-mk-lanc] button[class*="border-dashed"] {
   }
 
   .mk-sheet.is-large {
-    height: calc(100dvh - 10px - var(--mk-safe-top));
-    max-height: calc(100dvh - 10px - var(--mk-safe-top));
+    height: calc(calc(100 * var(--mk-dvh, 1dvh)) - 10px - var(--mk-safe-top));
+    max-height: calc(calc(100 * var(--mk-dvh, 1dvh)) - 10px - var(--mk-safe-top));
     clip-path: inset(0 0 0 0 round 38px 38px 0 0);
   }
 
@@ -2513,7 +2513,7 @@ form[data-mk-lanc] button[class*="border-dashed"] {
 @media (min-width: 640px) {
   .mk-sheet.mk-cr {
     width: min(760px, calc(100% - 32px));
-    height: 86dvh !important;
+    height: calc(86 * var(--mk-dvh, 1dvh)) !important;
   }
 }
 

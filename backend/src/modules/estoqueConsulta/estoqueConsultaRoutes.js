@@ -13,6 +13,7 @@
  *  GET /estoque/movimentos          kardex paginado (keyset + cursor assinado; sem os excluídos, salvo
  *                                   `incluir_excluidos=true`, D-PROD-273)
  *  GET /estoque/movimentos/:id      detalhe de um movimento
+ *  GET /estoque/documentos          os movimentos agrupados por documento, com os produtos (D-PROD-418)
  *  GET /estoque/opcoes/produtos     filtro de produto (por nome, keyset)
  *  GET /estoque/opcoes/locais       filtro de depósito (por nome, keyset)
  *  GET /estoque/relatorio/estoque-atual  relatório do estoque atual por categoria, com o cabeçalho da empresa (D-PROD-386)
@@ -25,7 +26,7 @@ import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { TAMANHO_MAXIMO_CURSOR } from './estoqueConsultaCursor.js';
-import { lotesDisponiveis, movimento, movimentos, opcoesLocais, opcoesProdutos, relatorioEstoqueAtual, saldo } from './estoqueConsultaService.js';
+import { documentos, lotesDisponiveis, movimento, movimentos, opcoesLocais, opcoesProdutos, relatorioEstoqueAtual, saldo } from './estoqueConsultaService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const DIA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
@@ -122,6 +123,12 @@ export const registrarEstoqueConsultaRoutes = async (app) => {
   app.get('/estoque/movimentos', { ...guarda, schema: MOVIMENTOS }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return movimentos(request.contexto, /** @type {any} */ (request.query));
+  });
+
+  // D-PROD-418: os mesmos filtros de /estoque/movimentos, uma linha por documento.
+  app.get('/estoque/documentos', { ...guarda, schema: MOVIMENTOS }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return documentos(request.contexto, /** @type {any} */ (request.query));
   });
 
   app.get('/estoque/movimentos/:id', { ...guarda, schema: DETALHE }, async (request) => {

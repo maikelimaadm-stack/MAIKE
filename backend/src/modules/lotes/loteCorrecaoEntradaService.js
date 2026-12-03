@@ -15,17 +15,15 @@
  *  - nenhuma movimentação do mapa que o cite — ATIVA ou CANCELADA (a cancelada
  *    carrega a referência e o histórico; corrigir por baixo dela mudaria o que
  *    ela documenta);
- *  - lote no retrato exato da entrada e toda auditoria explicada (ida e volta
- *    de saldo não passa: "saldo igual ao da entrada" não prova ausência de manejo);
- *  - no ledger: exatamente UMA posição da linhagem, cujas partidas e pesos —
- *    ativos OU inativos — são todos do evento ENTRADA próprio deste lote, e
- *    nenhuma tarefa ou movimentação cita a posição.
+ *  - toda auditoria explicada (ida e volta de saldo de um retrato antigo não
+ *    passa: "saldo igual ao da entrada" não prova ausência de manejo);
+ *  - no ledger (modelo pasto × categoria, o único desde a etapa 3B-1,
+ *    D-PROD-410): todas as partidas da origem (`origem_id` = este lote, ativas
+ *    OU inativas) são do evento ENTRADA próprio e nada depois toca o grupo
+ *    (`avaliarCorrecaoEntradaPastoCategoria`).
  *
- * Fail-closed explícito (recusa com motivo, sem suporte parcial):
- *  - entrada que veio da ATIVAÇÃO (evento agregado do modo `entradas`, ou
- *    SALDO_ABERTURA do modo `saldo_abertura`): o evento cobre vários lotes;
- *    reescrever a data/quantidade dele como se fosse de um lote só não é seguro;
- *  - mais de uma posição da linhagem (lote já dividido/derivado).
+ * Fail-closed explícito (recusa com motivo, sem suporte parcial): entrada que
+ * veio da ATIVAÇÃO agregada (SALDO_ABERTURA) ou da migração da etapa 3A.
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -37,26 +35,27 @@ import { buscarLote, atualizarLotePorId } from './loteRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
 import { camposDe, conferirCompra, exigirSemContaAPagarAtiva, linhasDaEntrada } from './loteService.js';
 import { origemDerivadaDeManejo } from './loteOrigem.js';
-import { noEstadoDeEntrada, movimentosQueCitam, temLegadoPorNome, outraFonteVinculada, auditoriaExplicada } from './loteExclusaoService.js';
-import { TIPOS_EVENTO, ativacaoTravadaDaEmpresa, travarAreas, dataOperacionalValida, comoData, diaDoBanco, peso4, pesoNum, ponto } from '../rebanhoLedger/rebanhoLedgerNucleo.js';
+import { comChavesAntigas, comNomesNovos, NOMES_ANTIGOS_DA_ENTRADA } from './nomesDaEntrada.js';
+import { movimentosQueCitam, temLegadoPorNome, outraFonteVinculada, auditoriaExplicada } from './loteExclusaoService.js';
+import { ativacaoTravadaDaEmpresa, travarAreas, dataOperacionalValida, comoData, diaDoBanco, peso4, pesoNum, ponto } from '../rebanhoLedger/rebanhoLedgerNucleo.js';
 import { corrigirEntradaNoLedger } from '../rebanhoLedger/rebanhoLedgerCorrecaoEntrada.js';
-import { ehPastoCategoria } from '../rebanhoLedger/rebanhoLedgerGrupo.js';
 import { posicoesDaOrigem } from '../rebanhoLedger/rebanhoLedgerOrigem.js';
 import { avaliarCorrecaoEntradaPastoCategoria } from '../rebanhoLedger/rebanhoLedgerPastoCategoria.js';
 
 export const TIPO_OPERACAO_CORRECAO_ENTRADA = 'correcao_entrada_lote';
 /** Campos da ENTRADA que mexem no ledger (fato, partida, peso, posição). */
 export const CAMPOS_OPERACIONAIS_DA_ENTRADA = Object.freeze([
-  'quantidade', 'peso_entrada_kg', 'data_entrada', 'categoria', 'categoria_manejo_id', 'sexo', 'setor_id', 'area_entrada_id',
+  'quantidade', 'peso_entrada_kg', 'data_entrada', 'categoria', 'categoria_manejo_id', 'sexo', 'setor_id', 'area_destino_id',
 ]);
 /**
  * R1-R2: campos ADMINISTRATIVOS do lançamento da entrada, já existentes no
  * modelo e no formulário — gravados no MESMO comando e na MESMA transação.
  * Nunca: saldo/posição calculados, status, área atual, tenant, usuário, número.
+ * Etapa 3C: sem `nome` (o rótulo é calculado); se vier (app antigo), é ignorado.
  */
 export const CAMPOS_ADMINISTRATIVOS_DA_ENTRADA = Object.freeze([
-  'nome', 'identificador_nome', 'identificador_sigla', 'identificador_cor', 'sistema_produtivo',
-  'observacoes', 'motivo_entrada', 'motivo_ajuste', 'motivo_outros', 'origem', 'fornecedor_id',
+  'identificador_nome', 'identificador_sigla', 'identificador_cor', 'sistema_produtivo',
+  'observacoes', 'tipo', 'motivo_ajuste', 'motivo_outros', 'origem', 'fornecedor_id',
   'fornecedor_nome', 'nota_fiscal', 'chave_nfe', 'numero_gta', 'cidade_origem', 'estado_origem', 'valor_total_compra',
   'valor_por_cabeca', 'valor_frete', 'campos_personalizados',
   // Etapa 2: a compra (forma do preço, pesos, despesas, divisor) vai no mesmo comando — senão se perderia.
@@ -64,52 +63,11 @@ export const CAMPOS_ADMINISTRATIVOS_DA_ENTRADA = Object.freeze([
   'divisor_arroba',
 ]);
 export const CAMPOS_CORRIGIVEIS = Object.freeze([...CAMPOS_OPERACIONAIS_DA_ENTRADA, ...CAMPOS_ADMINISTRATIVOS_DA_ENTRADA]);
-/** Exibição do cadastro que acompanha a posição PRÓPRIA da entrada (mesma regra do PATCH). */
-const CAMPOS_DE_EXIBICAO_DA_POSICAO = Object.freeze(['nome', 'identificador_nome', 'identificador_sigla', 'identificador_cor']);
 const SEXOS = ['Macho', 'Fêmea', 'Misto'];
 
 const bloqueio = (motivo, detalhes = {}) => ({ elegivel: false, motivo, detalhes });
 
 const invalido = (mensagem, details = {}) => new AppError('REQUEST_VALIDATION_FAILED', mensagem, { details });
-
-/** Evento é da ATIVAÇÃO (agregado/abertura), não a entrada própria do lote. */
-/** @param {any} ev */
-const eventoDaAtivacao = (ev) => ev.tipo === TIPOS_EVENTO.ABERTURA || (ev.tipo === TIPOS_EVENTO.ENTRADA && !ev.dados?.lote_id);
-
-/**
- * Dependências da entrada no ledger. Devolve bloqueio ou o retrato do fato.
- * @param {import('@prisma/client').Prisma.TransactionClient} tx
- */
-const avaliarNoLedger = async (tx, clienteId, lote) => {
-  const posicoes = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, lote_entrada_id: lote.id } });
-  if (posicoes.length === 0) return { bloqueio: bloqueio('entrada_sem_posicao_no_ledger') };
-  if (posicoes.length > 1) return { bloqueio: bloqueio('posicoes_derivadas', { posicoes: posicoes.length }) };
-  const [posicao] = posicoes;
-  const partidas = await tx.partidaRebanho.findMany({ where: { cliente_id: clienteId, posicao_id: posicao.id }, include: { evento: true } });
-  const pesos = await tx.pesoRebanho.findMany({ where: { cliente_id: clienteId, posicao_id: posicao.id }, include: { evento: true } });
-  const eventos = new Map([...partidas, ...pesos].map((x) => [x.evento.id, x.evento]));
-  for (const ev of eventos.values()) {
-    if (eventoDaAtivacao(ev)) return { bloqueio: bloqueio('entrada_por_ativacao_agregada', { evento_id: ev.id, tipo: ev.tipo }) };
-  }
-  /** @type {any[]} */
-  const listaEventos = [...eventos.values()];
-  const proprios = listaEventos.filter((ev) => ev.tipo === TIPOS_EVENTO.ENTRADA && ev.dados?.lote_id === lote.id);
-  const alheio = listaEventos.find((ev) => !(ev.tipo === TIPOS_EVENTO.ENTRADA && ev.dados?.lote_id === lote.id));
-  if (alheio) return { bloqueio: bloqueio('evento_posterior', { evento_id: alheio.id, tipo: alheio.tipo, situacao: alheio.situacao }) };
-  if (proprios.length !== 1) return { bloqueio: bloqueio('entrada_ambigua_no_ledger', { eventos: proprios.length }) };
-  const [evento] = proprios;
-  if (evento.situacao !== 'ativo') return { bloqueio: bloqueio('entrada_cancelada', { evento_id: evento.id }) };
-  // O evento da entrada só pode ter a partida desta posição.
-  const partidasDoEvento = await tx.partidaRebanho.count({ where: { cliente_id: clienteId, evento_id: evento.id } });
-  if (partidasDoEvento !== 1 || partidas.length !== 1 || !partidas[0].ativa) {
-    return { bloqueio: bloqueio('entrada_ambigua_no_ledger', { partidas: partidasDoEvento }) };
-  }
-  const tarefas = await tx.lancamentoTarefa.count({ where: { cliente_id: clienteId, posicao_id: posicao.id } });
-  if (tarefas) return { bloqueio: bloqueio('lancamentos_tarefa', { posicao_id: posicao.id }) };
-  const movsDaPosicao = await movimentosQueCitam(tx, clienteId, posicao.id);
-  if (movsDaPosicao.length) return { bloqueio: bloqueio('movimentacao_da_posicao', { movimentacao_id: movsDaPosicao[0].id }) };
-  return { fato: { posicao, evento, partida: partidas[0], pesos } };
-};
 
 /**
  * Elegibilidade da correção da entrada. Chamar dentro da transação, com o lote
@@ -131,13 +89,13 @@ export const avaliarCorrecaoEntrada = async (tx, clienteId, lote) => {
     const ativo = movimentos.find((m) => m.situacao !== 'cancelado');
     return ativo ? bloqueio('movimentacao_ativa', { movimentacao_id: ativo.id }) : bloqueio('movimentacao_cancelada', { movimentacao_id: movimentos[0].id });
   }
-  if (!noEstadoDeEntrada(lote)) return bloqueio('estado_divergente_da_entrada');
   const auditoria = await auditoriaExplicada(tx, clienteId, lote.id, new Set());
   if (!auditoria.ok) return bloqueio('alteracao_sem_comprovacao', { auditoria_id: auditoria.auditoria_id });
   const ativacao = await ativacaoTravadaDaEmpresa(tx, clienteId, lote.empresa_id);
-  if (!ativacao) return { elegivel: true, motivo: null, detalhes: {}, ledger: false };
-  // Etapa 3A (modelo pasto × categoria): as partidas da origem, não a posição da linhagem.
-  const r = ehPastoCategoria(ativacao) ? await avaliarCorrecaoEntradaPastoCategoria(tx, clienteId, lote, ativacao) : await avaliarNoLedger(tx, clienteId, lote);
+  // Etapa 3C: toda fazenda está no ledger; sem a ativação, nada é corrigido.
+  if (!ativacao) return bloqueio('fazenda_sem_ledger');
+  // Modelo pasto × categoria (o único desde a etapa 3B-1): as partidas da origem.
+  const r = await avaliarCorrecaoEntradaPastoCategoria(tx, clienteId, lote, ativacao);
   if (r.bloqueio) return r.bloqueio;
   return { elegivel: true, motivo: null, detalhes: { modo_ativacao: ativacao.modo }, ledger: true, ativacao, fato: r.fato };
 };
@@ -154,7 +112,8 @@ export const elegibilidadeCorrecaoEntrada = async (contexto, id) => {
       elegivel: r.elegivel,
       motivo: r.motivo,
       detalhes: r.detalhes,
-      campos: r.elegivel ? CAMPOS_CORRIGIVEIS : [],
+      // Etapa 3D: os nomes antigos também (janela de compatibilidade do app; o corpo os aceita).
+      campos: r.elegivel ? [...CAMPOS_CORRIGIVEIS, ...Object.entries(NOMES_ANTIGOS_DA_ENTRADA).filter(([, novo]) => CAMPOS_CORRIGIVEIS.includes(novo)).map(([antigo]) => antigo)] : [],
       updated_date: lote.updatedAt instanceof Date ? lote.updatedAt.toISOString() : lote.updatedAt,
     };
   });
@@ -170,8 +129,13 @@ export const lerCorrecaoEntrada = (corpo) => {
   if (!motivo) throw invalido('motivo da correção é obrigatório', { field: 'motivo' });
   const esperado = corpo?.estado_esperado?.updated_date;
   if (typeof esperado !== 'string' || !esperado) throw invalido('estado_esperado.updated_date é obrigatório', { field: 'estado_esperado.updated_date' });
-  const c = corpo?.campos;
-  if (!c || typeof c !== 'object' || Array.isArray(c)) throw invalido('campos é obrigatório', { field: 'campos' });
+  // Etapa 3D: `motivo_entrada` e `area_entrada_id` (nomes antigos) viram `tipo` e `area_destino_id`.
+  const bruto = comNomesNovos(corpo?.campos, 'campos.');
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) throw invalido('campos é obrigatório', { field: 'campos' });
+  // Etapa 3C: o nome saiu da entrada (rótulo calculado) — o do app antigo é ignorado, não recusado.
+  /** @type {Record<string, any>} */
+  const c = { ...bruto };
+  delete c.nome;
   /** @type {Record<string, any>} */
   const campos = {};
   if ('quantidade' in c) {
@@ -190,7 +154,7 @@ export const lerCorrecaoEntrada = (corpo) => {
     }
     campos.data_entrada = c.data_entrada;
   }
-  for (const k of ['categoria', 'categoria_manejo_id', 'setor_id', 'area_entrada_id']) {
+  for (const k of ['categoria', 'categoria_manejo_id', 'setor_id', 'area_destino_id']) {
     if (k in c) {
       const v = textoOuNulo(c[k]);
       if (v === undefined) throw invalido(`${k} deve ser texto ou null`, { field: `campos.${k}` });
@@ -206,8 +170,7 @@ export const lerCorrecaoEntrada = (corpo) => {
   // Administrativos: mesma normalização do cadastro (texto aparado, número, inteiro).
   const brutosAdm = Object.fromEntries(Object.entries(c).filter(([k]) => CAMPOS_ADMINISTRATIVOS_DA_ENTRADA.includes(k)));
   const administrativos = camposDe(brutosAdm);
-  if ('nome' in brutosAdm && !administrativos.nome) throw invalido('nome não pode ficar vazio', { field: 'campos.nome' });
-  if ('motivo_entrada' in brutosAdm && !administrativos.motivo_entrada) throw invalido('motivo_entrada não pode ficar vazio', { field: 'campos.motivo_entrada' });
+  if ('tipo' in brutosAdm && !administrativos.tipo) throw invalido('tipo não pode ficar vazio', { field: 'campos.tipo' });
   if ('origem' in administrativos && origemDerivadaDeManejo(administrativos.origem)) {
     throw invalido('a origem da entrada não pode virar origem de manejo', { field: 'campos.origem', reason: 'classe_de_origem_imutavel' });
   }
@@ -227,7 +190,9 @@ const isoDe = (d) => (d instanceof Date ? d.toISOString() : String(d));
 export const corrigirEntradaLote = async (contexto, id, corpo, comoLotePublico) => {
   const auth = exigirAuthContext(contexto?.auth);
   const e = lerCorrecaoEntrada(corpo);
-  const fingerprint = fingerprintDePayload({ id, campos: e.campos, administrativos: e.administrativos, motivo: e.motivo, esperado: e.esperado });
+  // Etapa 3D: a impressão digital usa as chaves com os nomes antigos (mesma ordem): a correção gravada antes dos
+  // renomes e repetida depois (resposta perdida, fila do aparelho) continua sendo a MESMA operação.
+  const fingerprint = fingerprintDePayload({ id, campos: comChavesAntigas(e.campos), administrativos: comChavesAntigas(e.administrativos), motivo: e.motivo, esperado: e.esperado });
   const r = await getPrismaClient().$transaction(async (tx) =>
     executarComIdempotencia(tx, {
       clienteId: auth.clienteId,
@@ -248,13 +213,11 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
   if (!previa) throw loteNotFound();
   const ativacaoPrevia = await ativacaoTravadaDaEmpresa(tx, clienteId, previa.empresa_id);
   if (ativacaoPrevia) {
-    // Etapa 3A (modelo pasto × categoria): os grupos com partidas desta origem, no lugar das posições da linhagem.
-    const posicoesPrevias = ehPastoCategoria(ativacaoPrevia)
-      ? await posicoesDaOrigem(tx, clienteId, id)
-      : await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, lote_entrada_id: id }, select: { area_id: true } });
-    await travarAreas(tx, clienteId, previa.empresa_id, [previa.area_entrada_id, previa.area_atual_id, e.campos.area_entrada_id, ...posicoesPrevias.map((p) => p.area_id)]);
+    // Os grupos com partidas desta origem.
+    const posicoesPrevias = await posicoesDaOrigem(tx, clienteId, id);
+    await travarAreas(tx, clienteId, previa.empresa_id, [previa.area_destino_id, e.campos.area_destino_id, ...posicoesPrevias.map((p) => p.area_id)]);
   }
-  await tx.$queryRaw`SELECT id FROM "Lote" WHERE cliente_id = ${clienteId} AND id = ${id} FOR NO KEY UPDATE`;
+  await tx.$queryRaw`SELECT id FROM "CADANIMAIS" WHERE cliente_id = ${clienteId} AND id = ${id} FOR NO KEY UPDATE`;
   const lote = await buscarLote(clienteId, id, tx);
   if (!lote || lote.excluido_em) throw loteNotFound();
   if (isoDe(lote.updatedAt) !== e.esperado) {
@@ -275,11 +238,12 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
     quantidade: c.quantidade ?? lote.quantidade_entrada,
     peso: 'peso_entrada_kg' in c ? c.peso_entrada_kg : pesoNum(lote.peso_entrada_kg),
     dia: c.data_entrada ?? (lote.data_entrada ? diaDoBanco(lote.data_entrada) : null),
-    categoria: 'categoria' in c ? c.categoria : lote.categoria_entrada ?? lote.categoria ?? null,
-    categoriaManejoId: 'categoria_manejo_id' in c ? c.categoria_manejo_id : lote.categoria_manejo_entrada_id ?? lote.categoria_manejo_id ?? null,
-    sexo: 'sexo' in c ? c.sexo : lote.sexo ?? null,
+    categoria: 'categoria' in c ? c.categoria : lote.categoria_entrada ?? null,
+    categoriaManejoId: 'categoria_manejo_id' in c ? c.categoria_manejo_id : lote.categoria_manejo_entrada_id ?? null,
+    // Etapa 3C: o sexo da entrada é o da linha (o cabeçalho não guarda sexo).
+    sexo: 'sexo' in c ? c.sexo : (Array.isArray(lote.linhas) && lote.linhas[0]?.sexo) || null,
     setorId: 'setor_id' in c ? c.setor_id : lote.setor_id ?? null,
-    areaId: 'area_entrada_id' in c ? c.area_entrada_id : lote.area_entrada_id ?? null,
+    areaId: 'area_destino_id' in c ? c.area_destino_id : lote.area_destino_id ?? null,
   };
 
   // Referências: mesmo tenant e mesma empresa do lote.
@@ -299,7 +263,7 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
     area = await tx.areaPastagem.findFirst({ where: { cliente_id: clienteId, id: novo.areaId, empresa_id: lote.empresa_id }, select: { id: true, nome: true, setor_id: true, ativo: true } });
     if (!area) throw areaNotFound();
     // Compatibilidade setor × área só quando um dos dois está sendo corrigido (não reprova cadastro antigo por outro campo).
-    if (setor && area.setor_id !== setor.id && ('setor_id' in c || 'area_entrada_id' in c)) throw invalido('a área de entrada não pertence ao setor informado', { field: 'campos.area_entrada_id', reason: 'area_fora_do_setor' });
+    if (setor && area.setor_id !== setor.id && ('setor_id' in c || 'area_destino_id' in c)) throw invalido('a área de entrada não pertence ao setor informado', { field: 'campos.area_destino_id', reason: 'area_fora_do_setor' });
   }
 
   const anteriorPublico = comoLotePublico(lote);
@@ -307,10 +271,10 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
   const resposta = { lote_id: id };
 
   const mexeNoLedger = CAMPOS_OPERACIONAIS_DA_ENTRADA.some((k) => k in c);
-  if (avaliacao.ledger && mexeNoLedger) {
-    if (!novo.areaId) throw invalido('no ledger a entrada precisa de área', { field: 'campos.area_entrada_id' });
+  if (mexeNoLedger) {
+    if (!novo.areaId) throw invalido('no ledger a entrada precisa de área', { field: 'campos.area_destino_id' });
     if (!novo.dia) throw invalido('no ledger a entrada precisa de data', { field: 'campos.data_entrada' });
-    if (area && area.ativo === false && novo.areaId !== lote.area_entrada_id) throw new AppError('REBANHO_AREA_INATIVA', 'área de entrada inativa');
+    if (area && area.ativo === false && novo.areaId !== lote.area_destino_id) throw new AppError('REBANHO_AREA_INATIVA', 'área de entrada inativa');
     // A reescrita do fato (posição, partida, peso, evento, projeção) é do MOTOR do ledger.
     const r = await corrigirEntradaNoLedger(tx, contexto, {
       clienteId, empresaId: lote.empresa_id, loteId: id, ativacao: avaliacao.ativacao, fato: avaliacao.fato,
@@ -346,16 +310,22 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
   };
   await exigirSemContaAPagarAtiva(tx, clienteId, lote, { ...e.administrativos, quantidade_entrada: novo.quantidade, peso_entrada_kg: novo.peso, data_entrada: loteCorrigido.data_entrada });
   // A compra é recalculada com as cabeças e o peso corrigidos (preço por cabeça/@/kg muda o total).
-  const compra = conferirCompra(
-    { ...comoLotePublico(lote), ...e.administrativos, quantidade_cabecas: novo.quantidade },
-    linhasDaEntrada(loteCorrigido),
-  );
+  const compra = conferirCompra({ ...comoLotePublico(lote), ...e.administrativos }, linhasDaEntrada(loteCorrigido));
 
-  if (linhaGuardada && linhaCorrigida) {
+  if (!linhaGuardada) {
+    // Etapa 3B-2: entrada sem linha (sem cabeças) ganha a linha corrigida.
+    await tx.entradaAnimaisLinha.create({
+      data: {
+        cliente_id: clienteId, empresa_id: lote.empresa_id, entrada_id: id, ordem: 0, categoria: novo.categoria ?? '', sexo: novo.sexo ?? null,
+        categoria_manejo_id: novo.categoriaManejoId ?? null, categoria_manejo_nome: categoriaManejoNome, cabecas: novo.quantidade,
+        peso_medio_kg: novo.peso ?? null, sistema_produtivo: sistemaCorrigido,
+      },
+    });
+  } else if (linhaCorrigida) {
     await tx.entradaAnimaisLinha.update({
       where: { cliente_id_id: { cliente_id: clienteId, id: linhaGuardada.id } },
       data: {
-        categoria: linhaCorrigida.categoria, sexo: linhaCorrigida.sexo, categoria_manejo_id: linhaCorrigida.categoria_manejo_id,
+        categoria: linhaCorrigida.categoria ?? '', sexo: linhaCorrigida.sexo, categoria_manejo_id: linhaCorrigida.categoria_manejo_id,
         categoria_manejo_nome: linhaCorrigida.categoria_manejo_nome, cabecas: linhaCorrigida.cabecas,
         peso_medio_kg: linhaCorrigida.peso_medio_kg, sistema_produtivo: linhaCorrigida.sistema_produtivo,
       },
@@ -363,37 +333,20 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
   }
 
   ponto('correcao_entrada:antes_do_lote');
-  // Snapshot da entrada: entrada e "atual" iguais (o lote está no retrato da entrada),
-  // mais os administrativos — um único UPDATE do Lote.
+  // A linha (acima) guarda o que entrou; o cabeçalho, a data, o setor e a área da entrada, mais os administrativos —
+  // um único UPDATE da entrada. Etapa 3B-2: as colunas da entrada no cabeçalho saíram (a resposta as calcula da
+  // linha); etapa 3C: o saldo do cabeçalho também (o saldo é dos grupos).
   const atualizado = await atualizarLotePorId(tx, clienteId, id, {
     ...e.administrativos,
     ...compra,
-    quantidade_entrada: novo.quantidade,
-    quantidade_cabecas: novo.quantidade,
-    peso_entrada_kg: novo.peso,
-    peso_medio_kg: novo.peso,
     data_entrada: novo.dia ? comoData(novo.dia) : null,
-    categoria: novo.categoria,
-    categoria_entrada: novo.categoria,
-    categoria_manejo_id: novo.categoriaManejoId,
-    categoria_manejo_nome: categoriaManejoNome,
-    categoria_manejo_entrada_id: novo.categoriaManejoId,
-    categoria_manejo_entrada_nome: categoriaManejoNome,
-    sexo: novo.sexo,
     setor_id: setor?.id ?? null,
     setor_nome: setor?.nome ?? null,
-    area_entrada_id: area?.id ?? null,
-    area_entrada_nome: area?.nome ?? null,
-    area_atual_id: area?.id ?? null,
-    area_atual_nome: area?.nome ?? null,
+    area_destino_id: area?.id ?? null,
+    area_destino_nome: area?.nome ?? null,
   });
-  if (avaliacao.ledger) {
-    // Nome/identificação do cadastro acompanham a posição PRÓPRIA desta entrada (elegível = exatamente uma).
-    const exibicao = Object.fromEntries(CAMPOS_DE_EXIBICAO_DA_POSICAO.filter((k) => k in e.administrativos).map((k) => [k, e.administrativos[k]]));
-    if (Object.keys(exibicao).length) {
-      await tx.posicaoRebanho.updateMany({ where: { cliente_id: clienteId, lote_entrada_id: id }, data: exibicao });
-    }
-  }
+  // Etapa 3B-1 (D-PROD-410): no modelo pasto × categoria o nome do grupo é calculado e o identificador muda só pelo
+  // comando do identificador; o cadastro da entrada não reescreve posição.
   ponto('correcao_entrada:apos_lote');
   const publico = comoLotePublico(atualizado);
   await registrarEvento(contexto, {

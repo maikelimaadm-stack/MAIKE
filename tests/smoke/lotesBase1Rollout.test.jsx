@@ -53,7 +53,7 @@ vi.mock("@/components/cadastro/base1/CadastroBase1Grade", () => ({
 const LOTES = [
   {
     id: "l1",
-    numero_lote: "1",
+    numero_entrada: "1",
     nome: "LOTE A",
     quantidade_cabecas: 50,
     empresa_id: "emp-1",

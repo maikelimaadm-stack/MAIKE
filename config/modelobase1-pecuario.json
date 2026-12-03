@@ -26,7 +26,7 @@
     "businessIdentifiers": {
       "isPrimaryKey": false,
       "kind": "business-code",
-      "notes": "Códigos humanos e números sequenciais (numero_lote, numero_setor, codigo) identificam negócio, nunca linha. Vivem sob unique tenant-scoped e sob a política de numeração."
+      "notes": "Códigos humanos e números sequenciais (numero_entrada, numero_setor, codigo) identificam negócio, nunca linha. Vivem sob unique tenant-scoped e sob a política de numeração."
     }
   },
 

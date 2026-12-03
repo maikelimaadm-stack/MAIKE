@@ -31,7 +31,8 @@ import {
   calcularDiasPeriodo,
 } from '@/components/utils/consumoUtils';
 import { comandoLancamentoComLotes } from '@/apis/suplementacao-eventos';
-import { listarPosicoesRebanhoServidor } from '@/apis/lotes';
+import { consultarCabecasNoPeriodoServidor, listarPosicoesRebanhoServidor } from '@/apis/lotes';
+import { alocacoesPeloRebanhoDoPasto } from '@/components/suplementacao/timeWeightedAllocation';
 import { listFormulacoesOpcoesLancamento } from '@/apis/formulacoes';
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { contadorDeCopiasDoAparelho } from '@/lib/offline/copiasDoAparelho';
@@ -84,21 +85,19 @@ export const carregarPontoAtualizado = async (pontoId) => {
 
 export const listarPontosDaEmpresa = async (empresaId) => daEmpresa(await listPontosSuplementacao(), empresaId);
 export const listarAreasDaEmpresa = async (empresaId) => daEmpresa(await listAreas(), empresaId);
-export const listarLotesDaEmpresa = async (empresaId) => daEmpresa(await listLotesRebanho(), empresaId);
 
 /**
  * D-PROD-201 — rebanho ATIVO da empresa para o lançamento de suplementação, da
- * MESMA fonte do mapa (D-PROD-107): empresa no ledger → as POSIÇÕES (cabeças
- * atuais por área, com `projecao_peso`); legado → os Lotes ativos. Antes o
- * formulário lia o cadastro de Lote, que no ledger é só o cadastro de entrada
- * (cabeças e área desatualizados). Erro na consulta propaga: nunca cai para o
- * Lote como saldo numa empresa ativada.
+ * MESMA fonte do mapa (D-PROD-107): os grupos do pasto (cabeças atuais por
+ * área, com `projecao_peso`). Etapa 3C (D-PROD-413): não existe mais fazenda
+ * sem ledger, então não há mais leitura do cadastro de entradas como saldo
+ * (o cabeçalho da entrada não tem mais cabeças nem situação). Erro na consulta
+ * propaga.
  * @param {string} empresaId
  */
 export const listarRebanhoParaSuplementacao = async (empresaId) => {
   const ledger = /** @type {{ativo?: boolean, itens?: any[]}} */ (await listarPosicoesRebanhoServidor(empresaId));
-  if (ledger?.ativo) return (Array.isArray(ledger.itens) ? ledger.itens : []).filter((p) => p?.status === 'Ativo');
-  return (await listarLotesDaEmpresa(empresaId)).filter((l) => l?.status === 'Ativo');
+  return ledger?.ativo ? (Array.isArray(ledger.itens) ? ledger.itens : []).filter((p) => p?.status === 'Ativo') : [];
 };
 export const listarProdutosDaEmpresa = async (empresaId) => daEmpresa(await listProdutos(), empresaId);
 /**
@@ -269,14 +268,31 @@ const sobraHerdadaDoEvento = async (evento) => {
   }
 };
 
-/** Alocações ponderadas por tempo, com os dados carregados aqui. */
+/**
+ * Alocações ponderadas por tempo, com os dados carregados aqui.
+ *
+ * Etapa 5 (D-PROD-412): as linhas que citam o grupo do pasto (`posicao_id`) usam as cabeças × dias do REBANHO do pasto
+ * no período (`GET /rebanho/periodo`), não o cadastro de entrada congelado. Sem internet (ou com erro na consulta), a
+ * lista volta vazia e o fechamento usa o rateio simples pelas cabeças do lançamento (o mesmo de sempre). As linhas
+ * antigas (só `lote_id`) seguem o cálculo de antes.
+ */
 export const calcularAlocacoesDoPeriodo = async ({ evento, diasPeriodo, consumoTotal }) => {
-  const [todosLotesSupl, lotesAtivos, movimentacoes] = await Promise.all([
-    listLotesSuplementacao(),
-    listLotesRebanho(),
-    listMovimentacoesPecuarias(),
-  ]);
+  const todosLotesSupl = await listLotesSuplementacao();
+  const doEvento = todosLotesSupl.filter((l) => l.suplementacao_evento_id === evento.id);
+  const posicaoIds = [...new Set(doEvento.map((l) => l.posicao_id).filter((id) => typeof id === 'string' && id))];
+  if (posicaoIds.length) {
+    const de = String(evento.data_lancamento ?? '').slice(0, 10);
+    const ate = de ? somarDias(de, Math.max(1, Math.round(Number(diasPeriodo) || 1))) : null;
+    if (!de || !ate || !evento.empresa_id) return [];
+    try {
+      const resposta = /** @type {{posicoes?: any[]}} */ (await consultarCabecasNoPeriodoServidor({ empresaId: evento.empresa_id, de, ate, posicaoIds }));
+      return alocacoesPeloRebanhoDoPasto({ periodos: resposta?.posicoes ?? [], consumoTotalPeriodo: consumoTotal });
+    } catch {
+      return [];
+    }
+  }
 
+  const [lotesAtivos, movimentacoes] = await Promise.all([listLotesRebanho(), listMovimentacoesPecuarias()]);
   return calcularConsumoLotesPonderadoPorTempo({
     evento,
     diasPeriodo,

@@ -8,10 +8,9 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
-import { criarEmLote as criarMovMapaEmLote } from '../src/modules/movimentacoesMapa/movimentacaoMapaService.js';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -42,28 +41,28 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   return { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
 };
 const entrada = async (c, { nome = 'LOTE', qtd = 40, area = c.A, data = '2026-10-25', categoria = BOI, sexo = 'Macho', peso = 400 } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
 /** Empresa reconstruída pelas entradas (linha do tempo completa desde cada entrada). */
 const ativar = async (c) => {
-  const r = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
+  const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
 const pos = async (c, filtro) => (await posicoes(c)).find(filtro);
-const daEntrada = (lote, area) => (p) => p.lote_entrada_id === lote.id && p.area_atual_id === area.id;
+const daEntrada = (lote, area) => (p) => temOrigem(p, lote.id) && p.area_atual_id === area.id;
 const ok = async (r, status = 201) => {
   const x = await r;
   assert.equal(x.statusCode, status, x.body);
@@ -74,7 +73,7 @@ const verificar = async (c) => {
   assert.equal(v.integro, true, JSON.stringify(v));
   return v;
 };
-const loteFixo = async (c) => (await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
+const loteFixo = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.origem]);
 const contagem = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
@@ -217,16 +216,15 @@ describe('R3 P2 — nascimento conserva as matrizes certificadas', () => {
     await verificar(c);
   });
 
-  test('P2.3 controles: retirada parcial que mantém matrizes (201); vacas que CHEGAM depois não “salvam” nascimento sem as certificadas', async () => {
+  test('P2.3 controles: retirada parcial que mantém matrizes (201); retirar as restantes antes do nascimento → 409', async () => {
     const c = await cenario();
     const v = await vacas(c, 20);
     await ativar(c);
     const pv = await pos(c, daEntrada(v, c.A));
     await ok(nascimento(c, 2, '05'));
     await ok(transferir(c, [{ posicao_id: pv.id, quantidade: 15 }], c.B, '01'));
-    // Outras vacas (outra linhagem, outra posição) chegam a A no dia 03: não são as certificadas do nascimento.
-    const v2 = await entrada(c, { nome: 'VACAS NOVAS', qtd: 9, categoria: VACA, sexo: 'Fêmea', peso: 430, area: c.B });
-    await ok(transferir(c, [{ posicao_id: (await pos(c, daEntrada(v2, c.B))).id, quantidade: 9 }], c.A, '03'));
+    // Etapa 3B-1 (D-PROD-410): no modelo pasto × categoria as vacas que chegam a A entram no MESMO grupo das
+    // certificadas (são mães do grupo); o controle que fica é a retirada das restantes antes do nascimento.
     await exigirNadaGravado(c, () => transferir(c, [{ posicao_id: pv.id, quantidade: 5 }], c.B, '02'), 409, SEM_SALDO);
     await verificar(c);
   });
@@ -248,19 +246,11 @@ describe('R3 P3 — renomeação informativa tem formato fechado', () => {
     const real = await req('POST', '/movimentacoes-mapa', c.tok, ren);
     assert.equal(real.statusCode, 201, real.body);
     assert.equal(await prisma().partidaRebanho.count({ where: { cliente_id: c.cliente.id, NOT: { evento: { tipo: 'ENTRADA' } } } }), 0);
-    const contexto = { auth: { clienteId: c.cliente.id, usuarioId: (await prisma().usuario.findFirst({ where: { cliente_id: c.cliente.id } })).id }, requestId: 'r3' };
-    const antes = await contagem(c);
-    await assert.rejects(criarMovMapaEmLote(contexto, [{ ...ren, quantidade_animais: 100 }]), (e) => e.code === 'REBANHO_LEDGER_SOMENTE_POR_COMANDO');
-    assert.deepEqual(await contagem(c), antes);
+    // Sobras 3C/5 (D-PROD-416): o caminho em lote pelo service (`criarEmLote`, sem rota nem chamador) saiu.
     await verificar(c);
   });
 
-  test('P3.2 empresa LEGADA: renomeação do formulário antigo (com quantidade) segue aceita', async () => {
-    const c = await cenario();
-    const l = await entrada(c, { qtd: 100 });
-    const r = await req('POST', '/movimentacoes-mapa', c.tok, { empresa_id: c.empresa.id, tipo: 'Entrada', motivo: 'Renomear Lote', lote_id: l.id, lote: 'NOVO', quantidade_animais: 100, area_origem_id: c.A.id });
-    assert.equal(r.statusCode, 201, r.body);
-  });
+  // Etapa 3C (D-PROD-413): o P3.2 (empresa legada) saiu — toda fazenda nasce no ledger.
 });
 
 // ═══ Verificação, proprietário, concorrência, idempotência, tenant ═════════
@@ -290,7 +280,7 @@ describe('R3 — verificação, caso do proprietário, concorrência 3×, idempo
     await ok(transferir(c, [{ posicao_id: pA.id, quantidade: 100 }], c.B, '01'));
     const pB = await pos(c, daEntrada(l, c.B));
     assert.deepEqual([(await posDb(pA.id)).quantidade_cabecas, (await posDb(pB.id)).quantidade_cabecas], [300, 200]);
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 1, 'nenhum Lote derivado');
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 1, 'nenhum Lote derivado');
     assert.equal(Number((await posDb(pB.id)).peso_medio_kg), 400);
     const v = await verificar(c);
     assert.deepEqual([v.conservacao.entradas, v.conservacao.saldo], [500, 500]);

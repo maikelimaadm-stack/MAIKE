@@ -168,7 +168,7 @@
   right: calc(100% + 8px);
   display: flex;
   width: min(288px, calc(100vw - var(--mk-mapa-alto) - var(--mk-mapa-gap) * 3));
-  max-height: calc(100dvh - 190px);
+  max-height: calc(calc(100 * var(--mk-dvh, 1dvh)) - 190px);
   flex-direction: column;
   overflow: hidden;
   animation: mk-mapa-pop 0.16s ease-out;

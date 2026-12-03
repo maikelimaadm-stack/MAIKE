@@ -5,8 +5,9 @@
  *  EA-1. Sem nome de lote: a entrada ganha o rótulo automático; o número continua.
  *  EA-2. Várias categorias: uma linha por categoria; no rebanho, um grupo por categoria no pasto, no MESMO evento.
  *  EA-3. Compra: preço por @ / por cabeça / por kg / total → total, por cabeça; quebra de peso; despesas; custo.
- *  EA-4. Garantia: entrada no formato antigo (nome + uma categoria) grava igual a antes e é lida como UMA linha.
- *  EA-5. Recusas: sem linha, categoria repetida, forma inválida, preço por @ sem peso; várias categorias sem ledger.
+ *  EA-4. Garantia: entrada no formato antigo (nome + uma categoria) continua aceita; a categoria vira UMA linha gravada
+ *        (etapa 3B-2, D-PROD-411) e o nome é ignorado (etapa 3C, D-PROD-413).
+ *  EA-5. Recusas: sem linha, categoria repetida, forma inválida, preço por @ sem peso; fazenda sem a ativação do ledger.
  *  EA-6. Edição da compra recalcula o total; a correção de entrada recusa a entrada com várias categorias.
  */
 
@@ -14,7 +15,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { contasDaCompra, rotuloDaEntrada } from '../src/modules/lotes/compraDaEntrada.js';
 
@@ -49,21 +50,24 @@ const cenario = async ({ ativar = true } = {}) => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const A = await p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: '4', nome: 'PASTO 4', tamanho_hectares: 10 } });
   const curva = await criarCurvaGanhoDeTeste(p, { clienteId: adm.cliente.id, empresaId: empresa.id });
   const cm = await p.categoriaManejo.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, nome: 'RECRIA', curva_ganho_id: curva.id } });
+  // Etapa 3C (D-PROD-413): a fazenda nasce no ledger; `ativar: false` simula a fazenda sem a ativação (só no teste).
   if (ativar) {
-    const r = await req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'saldo_abertura', data_corte: '2026-10-01' });
+    const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id });
     assert.equal(r.statusCode, 201, r.body);
+  } else {
+    await p.rebanhoLedgerAtivacao.deleteMany({ where: { cliente_id: adm.cliente.id, empresa_id: empresa.id } });
   }
   return { cliente: adm.cliente, tok, empresa, setor, A, cm };
 };
 
 const base = (c, extra = {}) => ({
-  empresa_id: c.empresa.id, setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-  data_entrada: '2026-10-10', motivo_entrada: 'Compra', status: 'Ativo', ...extra,
+  empresa_id: c.empresa.id, setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id,
+  data_entrada: '2026-10-10', tipo: 'Compra', status: 'Ativo', ...extra,
 });
 
 describe('EA-1/EA-2 — várias categorias, sem nome de lote', () => {
@@ -79,21 +83,25 @@ describe('EA-1/EA-2 — várias categorias, sem nome de lote', () => {
     assert.equal(r.statusCode, 201, r.body);
     const e = r.json();
     assert.equal(e.rotulo, 'Compra · Faz. Boa Vista · 10/10/2026');
-    assert.equal(e.nome, e.rotulo);
-    assert.ok(e.numero_lote);
+    assert.equal(e.nome, undefined, 'etapa 3C: sem nome gravado (vale o rótulo)');
+    assert.ok(e.numero_entrada);
     assert.equal(e.quantidade_entrada, 50);
     assert.equal(e.linhas.length, 2);
     assert.deepEqual(e.linhas.map((l) => [l.categoria, l.cabecas, l.peso_medio_kg]), [['Garrote', 40, 300], ['Novilha', 10, 280]]);
-    // peso médio do cabeçalho ponderado: (40×300 + 10×280) / 50 = 296
-    assert.equal(e.peso_medio_kg, 296);
+    // peso de entrada ponderado: (40×300 + 10×280) / 50 = 296 (etapa 3C: o cabeçalho não tem mais peso "atual")
+    assert.equal(e.peso_entrada_kg, 296);
+    assert.equal(e.peso_medio_kg, undefined);
 
     const p = prisma();
     const posicoes = await p.posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, area_id: c.A.id }, orderBy: { categoria: 'asc' } });
-    assert.deepEqual(posicoes.map((x) => [x.categoria, x.quantidade_cabecas, x.lote_entrada_id]), [['Garrote', 40, e.id], ['Novilha', 10, e.id]]);
+    // Etapa 3B-1 (D-PROD-410): o grupo não guarda a entrada; ela vive em cada partida (origem_id). Etapa 3B-2 (D-PROD-411):
+    // a coluna `lote_entrada_id` saiu da posição.
+    assert.deepEqual(posicoes.map((x) => [x.categoria, x.quantidade_cabecas, 'lote_entrada_id' in x]), [['Garrote', 40, false], ['Novilha', 10, false]]);
     const eventos = await p.eventoRebanho.findMany({ where: { cliente_id: c.cliente.id, tipo: 'ENTRADA' } });
     assert.equal(eventos.length, 1);
     const partidas = await p.partidaRebanho.findMany({ where: { cliente_id: c.cliente.id, evento_id: eventos[0].id } });
     assert.equal(partidas.length, 2);
+    assert.ok(partidas.every((x) => x.origem_id === e.id), 'as duas partidas têm a origem = a entrada');
     assert.equal(partidas.reduce((t, x) => t + x.delta, 0), 50);
     const pesos = await p.pesoRebanho.findMany({ where: { cliente_id: c.cliente.id, evento_id: eventos[0].id } });
     assert.deepEqual(pesos.map((x) => Number(x.peso_medio_kg)).sort(), [280, 300]);
@@ -131,19 +139,21 @@ describe('EA-3 — a compra', () => {
     assert.equal(contasDaCompra({ linhas, preco_forma: 'total', preco_valor: 33333 }).preco_por_cabeca, 3333.3);
     assert.equal(contasDaCompra({ linhas, preco_forma: 'por_arroba', preco_valor: 300, divisor_arroba: 15 }).preco_total, 60000);
     assert.equal(contasDaCompra({ linhas, preco_forma: 'por_arroba', preco_valor: 300 }).arrobas, 100);
-    assert.equal(rotuloDaEntrada({ motivo_entrada: 'Saldo inicial', numero_lote: '12', data_entrada: '2026-08-10' }), 'Saldo inicial · Nº 12 · 10/08/2026');
-    assert.equal(rotuloDaEntrada({ motivo_entrada: 'Compra', cidade_origem: 'Goiânia', estado_origem: 'GO', data_entrada: '2026-08-10' }), 'Compra · Goiânia/GO · 10/08/2026');
+    assert.equal(rotuloDaEntrada({ tipo: 'Saldo inicial', numero_entrada: '12', data_entrada: '2026-08-10' }), 'Saldo inicial · Nº 12 · 10/08/2026');
+    assert.equal(rotuloDaEntrada({ tipo: 'Compra', cidade_origem: 'Goiânia', estado_origem: 'GO', data_entrada: '2026-08-10' }), 'Compra · Goiânia/GO · 10/08/2026');
   });
 });
 
 describe('EA-4 — garantia: o formato antigo continua igual', () => {
-  test('nome + uma categoria nas colunas: grava igual a antes, sem linha gravada, e é lida como UMA linha', async () => {
+  test('nome + uma categoria nas colunas: aceito; a categoria vira UMA linha gravada (etapa 3B-2) e o nome é ignorado (etapa 3C)', async () => {
     const c = await cenario();
     const r = await req('POST', '/lotes', c.tok, base(c, { nome: 'LOTE 001', quantidade_cabecas: 100, categoria: 'Boi', sexo: 'Macho', peso_medio_kg: 450 }));
     assert.equal(r.statusCode, 201, r.body);
     const e = r.json();
-    assert.equal(e.nome, 'LOTE 001');
-    assert.equal(await prisma().entradaAnimaisLinha.count({ where: { entrada_id: e.id } }), 0);
+    assert.equal(e.nome, undefined, 'etapa 3C (D-PROD-413): o nome do corpo antigo é ignorado');
+    assert.match(e.rotulo, /^Compra · Nº \d+ · 10\/10\/2026$/);
+    assert.equal(await prisma().entradaAnimaisLinha.count({ where: { entrada_id: e.id } }), 1);
+    assert.equal(e.quantidade_entrada, 100, 'a resposta mantém o campo, calculado da linha');
     assert.deepEqual(e.linhas.map((l) => [l.categoria, l.cabecas, l.peso_medio_kg]), [['Boi', 100, 450]]);
     const pos = await prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id } });
     assert.deepEqual(pos.map((x) => [x.categoria, x.quantidade_cabecas, Number(x.peso_medio_kg)]), [['Boi', 100, 450]]);
@@ -164,15 +174,17 @@ describe('EA-5 — recusas', () => {
     const semPeso = await req('POST', '/lotes', c.tok, base(c, { linhas: [{ categoria: 'Boi', cabecas: 1 }], preco_forma: 'por_arroba', preco_valor: 300 }));
     assert.equal(semPeso.statusCode, 422);
     assert.equal(semPeso.json().code, 'ENTRADA_PRECO_SEM_PESO');
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 0);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 0);
   });
 
-  test('várias categorias numa fazenda que ainda não usa o rebanho por lançamentos: 409, nada gravado', async () => {
+  test('etapa 3C (D-PROD-413): fazenda sem a ativação do ledger recusa qualquer entrada (uma ou várias categorias): 409, nada gravado', async () => {
     const c = await cenario({ ativar: false });
-    const r = await req('POST', '/lotes', c.tok, base(c, { linhas: [{ categoria: 'Boi', cabecas: 1 }, { categoria: 'Vaca', cabecas: 1 }] }));
-    assert.equal(r.statusCode, 409, r.body);
-    assert.equal(r.json().code, 'ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER');
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 0);
+    for (const linhas of [[{ categoria: 'Boi', cabecas: 1 }], [{ categoria: 'Boi', cabecas: 1 }, { categoria: 'Vaca', cabecas: 1 }]]) {
+      const r = await req('POST', '/lotes', c.tok, base(c, { linhas }));
+      assert.equal(r.statusCode, 409, r.body);
+      assert.equal(r.json().code, 'REBANHO_LEDGER_INATIVO');
+    }
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 0);
   });
 });
 
@@ -207,8 +219,8 @@ describe('EA-7 — correção de entrada leva a compra junto', () => {
       campos: { quantidade: 12, preco_valor: 2100, valor_comissao: 300 },
     });
     assert.equal(r.statusCode, 200, r.body);
-    const l = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } } });
-    assert.equal(l.quantidade_entrada, 12);
+    const l = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
+    assert.equal(l.linhas.reduce((t, x) => t + x.cabecas, 0), 12);
     assert.equal(Number(l.preco_valor), 2100);
     assert.equal(Number(l.valor_comissao), 300);
     assert.equal(Number(l.valor_total_compra), 25200);
@@ -229,14 +241,14 @@ describe('EA-8 — correção de entrada com a linha guardada', () => {
       operation_id: opId(), motivo: 'anotação', estado_esperado: { updated_date: e.updated_date }, campos: { observacoes: 'ok' },
     });
     assert.equal(r1.statusCode, 200, r1.body);
-    let l = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
+    let l = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
     assert.equal(Number(l.valor_total_compra), 30000);
     // corrige as cabeças: a linha acompanha, o peso na origem fica
     const r2 = await req('POST', `/lotes/${e.id}/correcao-entrada`, c.tok, {
       operation_id: opId(), motivo: 'contagem', estado_esperado: { updated_date: l.updatedAt.toISOString() }, campos: { quantidade: 12 },
     });
     assert.equal(r2.statusCode, 200, r2.body);
-    l = await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
+    l = await prisma().entradaAnimais.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e.id } }, include: { linhas: true } });
     assert.equal(l.linhas.length, 1);
     assert.equal(l.linhas[0].cabecas, 12);
     assert.equal(Number(l.linhas[0].peso_origem_medio_kg), 300);

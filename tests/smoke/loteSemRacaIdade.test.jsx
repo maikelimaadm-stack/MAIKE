@@ -17,7 +17,7 @@ const REMOVIDOS = ["raca_predominante", "idade_media_meses"];
 describe("D-PROD-196 — lote sem raça predominante e idade média", () => {
   it("(a) a porta não envia os campos removidos (POST e PATCH)", async () => {
     const { operacoesNativas } = await import("@/apis/lotes/loteNativePort.js");
-    const antigo = { empresa_id: "e1", nome: "L1", quantidade_cabecas: 10, motivo_entrada: "Compra", raca_predominante: "NELORE", idade_media_meses: 12 };
+    const antigo = { empresa_id: "e1", nome: "L1", quantidade_cabecas: 10, tipo: "Compra", raca_predominante: "NELORE", idade_media_meses: 12 };
     await operacoesNativas.create(antigo);
     await operacoesNativas.update("l1", { nome: "L2", raca_predominante: "ANGUS", idade_media_meses: 24 });
     const [post, patch] = nativeRequest.mock.calls.map(([, opts]) => opts.body);

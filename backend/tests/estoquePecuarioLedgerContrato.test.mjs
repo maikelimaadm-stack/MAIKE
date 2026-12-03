@@ -177,7 +177,7 @@ describe('R2 — origem do lote e snapshot histórico de entrada (puro)', () => 
   });
 
   test('validarEntradaContraLote: bate com quantidade_entrada/area_entrada/categoria de entrada; nunca com a atual', () => {
-    const lote = { origem: 'Compra', quantidade_entrada: 150, area_entrada_id: 'X', categoria_manejo_entrada_id: 'boi', categoria_manejo_id: 'vaca' };
+    const lote = { origem: 'Compra', quantidade_entrada: 150, area_destino_id: 'X', categoria_manejo_entrada_id: 'boi', categoria_manejo_id: 'vaca' };
     const plano = planejarEntrada({ ...base, area_id: 'X', quantidade: 150, lote_referencia_id: 'L' });
     validarEntradaContraLote(plano, lote);
     assert.throws(() => validarEntradaContraLote(planejarEntrada({ ...base, area_id: 'X', quantidade: 135, lote_referencia_id: 'L' }), lote), erroCom(C.ENTRADA_DIVERGENTE_DO_LOTE));
@@ -202,8 +202,8 @@ describe('reconciliação read-only do legado (dry-run)', () => {
   test('R2 P0 — transferência TOTAL com origem Inativo: A=0, B=1000, total 1000, sem lacuna nem entrada dupla', () => {
     const r = auditarLedgerPecuario({
       lotes: [
-        lote({ id: 'L', status: 'Inativo', quantidade_entrada: 1000, quantidade_cabecas: 0, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'G', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 1000, quantidade_cabecas: 1000, area_entrada_id: 'B', area_atual_id: 'B' }),
+        lote({ id: 'L', status: 'Inativo', quantidade_entrada: 1000, quantidade_cabecas: 0, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'G', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 1000, quantidade_cabecas: 1000, area_destino_id: 'B', area_atual_id: 'B' }),
       ],
       movimentacoes_mapa: [transf('M', { lote_id: 'L', quantidade_animais: 1000, area_origem_id: 'A', area_destino_id: 'B' })],
     }, { mostrarIds: true });
@@ -221,9 +221,9 @@ describe('reconciliação read-only do legado (dry-run)', () => {
   // própria área; 250 → 50 parcial (gera lote MOVIMENTAÇÃO) → 200 total.
   const casoReal = {
     lotes: [
-      lote({ id: 'L1', quantidade_entrada: 150, quantidade_cabecas: 135, area_entrada_id: 'X', area_atual_id: 'X' }),
-      lote({ id: 'L2', status: 'Ativo', quantidade_entrada: 250, quantidade_cabecas: 200, area_entrada_id: 'P', area_atual_id: 'R' }),
-      lote({ id: 'L3', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 50, quantidade_cabecas: 50, area_entrada_id: 'Q', area_atual_id: 'Q' }),
+      lote({ id: 'L1', quantidade_entrada: 150, quantidade_cabecas: 135, area_destino_id: 'X', area_atual_id: 'X' }),
+      lote({ id: 'L2', status: 'Ativo', quantidade_entrada: 250, quantidade_cabecas: 200, area_destino_id: 'P', area_atual_id: 'R' }),
+      lote({ id: 'L3', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 50, quantidade_cabecas: 50, area_destino_id: 'Q', area_atual_id: 'Q' }),
     ],
     movimentacoes_mapa: [
       transf('M1', { lote_id: 'L1', quantidade_animais: 15, area_origem_id: 'X', area_destino_id: 'X', data_movimentacao: '2026-10-20T12:00:00Z' }),
@@ -248,7 +248,7 @@ describe('reconciliação read-only do legado (dry-run)', () => {
 
   test('R2 P1 — lote que MUDOU de categoria: entrada pela categoria histórica, posição pela atual; movimento ambíguo em quarentena; bloqueia', () => {
     const r = auditarLedgerPecuario({
-      lotes: [lote({ id: 'L', categoria_manejo_entrada_id: 'bezerro', categoria_manejo_id: 'garrote', quantidade_entrada: 10, quantidade_cabecas: 10, area_entrada_id: 'A', area_atual_id: 'B' })],
+      lotes: [lote({ id: 'L', categoria_manejo_entrada_id: 'bezerro', categoria_manejo_id: 'garrote', quantidade_entrada: 10, quantidade_cabecas: 10, area_destino_id: 'A', area_atual_id: 'B' })],
       movimentacoes_mapa: [transf('M', { lote_id: 'L', quantidade_animais: 10, area_origem_id: 'A', area_destino_id: 'B' })],
     }, { mostrarIds: true });
     const entrada = r.matriz.find((l) => l.entradas > 0);
@@ -262,7 +262,7 @@ describe('reconciliação read-only do legado (dry-run)', () => {
 
   test('R2 P1 — categoria só textual: impeditiva; mapeamento explícito vira trilha auditável', () => {
     const semId = {
-      lotes: [{ id: 'L', empresa_id: 'E', origem: 'Compra', status: 'Ativo', categoria: 'BOI', quantidade_entrada: 5, quantidade_cabecas: 5, area_entrada_id: 'A', area_atual_id: 'A' }],
+      lotes: [{ id: 'L', empresa_id: 'E', origem: 'Compra', status: 'Ativo', categoria: 'BOI', quantidade_entrada: 5, quantidade_cabecas: 5, area_destino_id: 'A', area_atual_id: 'A' }],
       movimentacoes_mapa: [{ id: 'M', empresa_id: 'E', dados: { tipo: 'Transferência de Área', categoria_animal: 'BOI', quantidade_animais: 2, area_origem_id: 'A', area_destino_id: 'B' } }],
     };
     const r = auditarLedgerPecuario(semId, { mostrarIds: true });
@@ -277,10 +277,10 @@ describe('reconciliação read-only do legado (dry-run)', () => {
   test('R2 P1 — quantidades inválidas vão para quarentena, não são truncadas nem contadas', () => {
     const r = auditarLedgerPecuario({
       lotes: [
-        lote({ id: 'A1', quantidade_entrada: 10.5, quantidade_cabecas: 10, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'A2', quantidade_entrada: '', quantidade_cabecas: 1, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'A3', quantidade_entrada: -4, quantidade_cabecas: 1, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'A4', quantidade_entrada: '12abc', quantidade_cabecas: 1, area_entrada_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'A1', quantidade_entrada: 10.5, quantidade_cabecas: 10, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'A2', quantidade_entrada: '', quantidade_cabecas: 1, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'A3', quantidade_entrada: -4, quantidade_cabecas: 1, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'A4', quantidade_entrada: '12abc', quantidade_cabecas: 1, area_destino_id: 'A', area_atual_id: 'A' }),
       ],
       movimentacoes_mapa: [transf('M', { lote_id: 'A1', quantidade_animais: '3.2', area_origem_id: 'A', area_destino_id: 'B' })],
     }, { mostrarIds: true });
@@ -293,10 +293,10 @@ describe('reconciliação read-only do legado (dry-run)', () => {
   test('R2 P0 — status com cara de anulação: conta e quarentena (sem exclusão silenciosa); nascimento conta e bloqueia; reversão/mudança de categoria não são compra', () => {
     const r = auditarLedgerPecuario({
       lotes: [
-        lote({ id: 'C', status: 'Cancelado', quantidade_entrada: 8, quantidade_cabecas: 0, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'N', origem: 'Nascimento', quantidade_entrada: 3, quantidade_cabecas: 3, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'R', origem: 'REVERSÃO MOVIMENTAÇÃO', quantidade_entrada: 4, quantidade_cabecas: 4, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'K', origem: 'MUDANÇA DE CATEGORIA', quantidade_entrada: 2, quantidade_cabecas: 2, area_entrada_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'C', status: 'Cancelado', quantidade_entrada: 8, quantidade_cabecas: 0, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'N', origem: 'Nascimento', quantidade_entrada: 3, quantidade_cabecas: 3, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'R', origem: 'REVERSÃO MOVIMENTAÇÃO', quantidade_entrada: 4, quantidade_cabecas: 4, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'K', origem: 'MUDANÇA DE CATEGORIA', quantidade_entrada: 2, quantidade_cabecas: 2, area_destino_id: 'A', area_atual_id: 'A' }),
       ],
       movimentacoes_mapa: [{ id: 'X', empresa_id: 'E', dados: { tipo: 'Morte', lote_id: 'N', quantidade_animais: 1, area_origem_id: 'A' } }],
     }, { mostrarIds: true });
@@ -326,7 +326,7 @@ describe('reconciliação read-only do legado (dry-run)', () => {
 });
 
 describe('R3 — categoria do movimento só com prova (fail-closed)', () => {
-  const lote = (o) => ({ id: 'L', empresa_id: 'E', origem: 'Compra', status: 'Ativo', categoria: 'BOI', quantidade_entrada: 10, quantidade_cabecas: 10, area_entrada_id: 'A', area_atual_id: 'B', ...o });
+  const lote = (o) => ({ id: 'L', empresa_id: 'E', origem: 'Compra', status: 'Ativo', categoria: 'BOI', quantidade_entrada: 10, quantidade_cabecas: 10, area_destino_id: 'A', area_atual_id: 'B', ...o });
   const mov = (dados = {}) => ({ id: 'M', empresa_id: 'E', dados: { tipo: 'Transferência de Área', lote_id: 'L', quantidade_animais: 10, area_origem_id: 'A', area_destino_id: 'B', ...dados } });
   const aplicado = (r) => r.matriz.some((l) => l.transf_out > 0 || l.transf_in > 0);
   const motivos = (r) => r.quarentena.map((q) => q.motivo);
@@ -394,8 +394,8 @@ describe('R3 — apto_para_backfill (fail-closed)', () => {
   test('1000 A→B integralmente conciliado → apto=true (geral e por empresa)', () => {
     const r = auditarLedgerPecuario({
       lotes: [
-        lote({ id: 'L', status: 'Inativo', quantidade_entrada: 1000, quantidade_cabecas: 0, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'G', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 1000, quantidade_cabecas: 1000, area_entrada_id: 'B', area_atual_id: 'B' }),
+        lote({ id: 'L', status: 'Inativo', quantidade_entrada: 1000, quantidade_cabecas: 0, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'G', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 1000, quantidade_cabecas: 1000, area_destino_id: 'B', area_atual_id: 'B' }),
       ],
       movimentacoes_mapa: [transf('M', { lote_id: 'L', quantidade_animais: 1000, area_origem_id: 'A', area_destino_id: 'B' })],
       manifesto_snapshot: manifestoV1({ empresas: ['E'], lotes: 2, movimentacoes_mapa: 1 }),
@@ -409,7 +409,7 @@ describe('R3 — apto_para_backfill (fail-closed)', () => {
 
   test('150/135 + self-target de 15 → reconciliacao_parcial e apto=false', () => {
     const r = auditarLedgerPecuario({
-      lotes: [lote({ id: 'L1', quantidade_entrada: 150, quantidade_cabecas: 135, area_entrada_id: 'X', area_atual_id: 'X' })],
+      lotes: [lote({ id: 'L1', quantidade_entrada: 150, quantidade_cabecas: 135, area_destino_id: 'X', area_atual_id: 'X' })],
       movimentacoes_mapa: [transf('M1', { lote_id: 'L1', quantidade_animais: 15, area_origem_id: 'X', area_destino_id: 'X' })],
     }, { mostrarIds: true });
     assert.equal(r.estado, 'reconciliacao_parcial');
@@ -418,13 +418,13 @@ describe('R3 — apto_para_backfill (fail-closed)', () => {
   });
 
   test('quarentena impeditiva → apto=false', () => {
-    const r = auditarLedgerPecuario({ lotes: [lote({ id: 'N', origem: 'Nascimento', quantidade_entrada: 3, quantidade_cabecas: 3, area_entrada_id: 'A', area_atual_id: 'A' })], movimentacoes_mapa: [] }, { mostrarIds: true });
+    const r = auditarLedgerPecuario({ lotes: [lote({ id: 'N', origem: 'Nascimento', quantidade_entrada: 3, quantidade_cabecas: 3, area_destino_id: 'A', area_atual_id: 'A' })], movimentacoes_mapa: [] }, { mostrarIds: true });
     assert.equal(r.estado, 'bloqueada_para_backfill');
     assert.equal(r.apto_para_backfill, false);
   });
 
   test('diferença TOTAL zero com duas lacunas opostas por área → apto=false', () => {
-    const r = auditarLedgerPecuario({ lotes: [lote({ id: 'L', quantidade_entrada: 10, quantidade_cabecas: 10, area_entrada_id: 'A', area_atual_id: 'B' })], movimentacoes_mapa: [] }, { mostrarIds: true });
+    const r = auditarLedgerPecuario({ lotes: [lote({ id: 'L', quantidade_entrada: 10, quantidade_cabecas: 10, area_destino_id: 'A', area_atual_id: 'B' })], movimentacoes_mapa: [] }, { mostrarIds: true });
     assert.equal(r.resumo.diferenca_total, 0);
     assert.equal(r.resumo.linhas_com_lacuna, 2);
     assert.equal(r.apto_para_backfill, false);
@@ -432,7 +432,7 @@ describe('R3 — apto_para_backfill (fail-closed)', () => {
 
   test('self-target SEM lacuna (só suspeita) → apto=false', () => {
     const r = auditarLedgerPecuario({
-      lotes: [lote({ id: 'L', quantidade_entrada: 20, quantidade_cabecas: 20, area_entrada_id: 'A', area_atual_id: 'A' })],
+      lotes: [lote({ id: 'L', quantidade_entrada: 20, quantidade_cabecas: 20, area_destino_id: 'A', area_atual_id: 'A' })],
       movimentacoes_mapa: [transf('M', { lote_id: 'L', quantidade_animais: 5, area_origem_id: 'A', area_destino_id: 'A' })],
     }, { mostrarIds: true });
     assert.equal(r.resumo.linhas_com_lacuna, 0);
@@ -442,9 +442,9 @@ describe('R3 — apto_para_backfill (fail-closed)', () => {
   test('empresa só com quarentena/suspeita aparece em por_empresa e não é apta; sem empresa → (sem_empresa); dump vazio → sem_dados', () => {
     const r = auditarLedgerPecuario({
       lotes: [
-        lote({ id: 'OK', quantidade_entrada: 5, quantidade_cabecas: 5, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'Q', empresa_id: 'F', quantidade_entrada: '1.5', quantidade_cabecas: 0, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'S', empresa_id: null, quantidade_entrada: 4, quantidade_cabecas: 4, area_entrada_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'OK', quantidade_entrada: 5, quantidade_cabecas: 5, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'Q', empresa_id: 'F', quantidade_entrada: '1.5', quantidade_cabecas: 0, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'S', empresa_id: null, quantidade_entrada: 4, quantidade_cabecas: 4, area_destino_id: 'A', area_atual_id: 'A' }),
       ],
       movimentacoes_mapa: [],
       manifesto_snapshot: manifestoV1({ empresas: ['E', 'F'], lotes: 3, movimentacoes_mapa: 0 }),
@@ -460,8 +460,8 @@ describe('R3 — apto_para_backfill (fail-closed)', () => {
     // Mesmo cenário sem o lote órfão e com manifesto coerente: E é apta, F não, geral não.
     const r2 = auditarLedgerPecuario({
       lotes: [
-        lote({ id: 'OK', quantidade_entrada: 5, quantidade_cabecas: 5, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'Q', empresa_id: 'F', quantidade_entrada: '1.5', quantidade_cabecas: 0, area_entrada_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'OK', quantidade_entrada: 5, quantidade_cabecas: 5, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'Q', empresa_id: 'F', quantidade_entrada: '1.5', quantidade_cabecas: 0, area_destino_id: 'A', area_atual_id: 'A' }),
       ],
       movimentacoes_mapa: [],
       manifesto_snapshot: manifestoV1({ empresas: ['E', 'F'], lotes: 2, movimentacoes_mapa: 0 }),
@@ -489,7 +489,7 @@ describe('R3 — quantidades: inteiro seguro até int4, sem truncar', () => {
 
   test('quantidade acima de int4 vai para quarentena (entrada e movimento), nunca para a matriz', () => {
     const r = auditarLedgerPecuario({
-      lotes: [{ id: 'L', empresa_id: 'E', origem: 'Compra', status: 'Ativo', categoria_manejo_id: 'b', categoria_manejo_entrada_id: 'b', quantidade_entrada: Number.MAX_SAFE_INTEGER + 1, quantidade_cabecas: 2 ** 31, area_entrada_id: 'A', area_atual_id: 'A' }],
+      lotes: [{ id: 'L', empresa_id: 'E', origem: 'Compra', status: 'Ativo', categoria_manejo_id: 'b', categoria_manejo_entrada_id: 'b', quantidade_entrada: Number.MAX_SAFE_INTEGER + 1, quantidade_cabecas: 2 ** 31, area_destino_id: 'A', area_atual_id: 'A' }],
       movimentacoes_mapa: [{ id: 'M', empresa_id: 'E', dados: { tipo: 'Transferência de Área', lote_id: 'L', quantidade_animais: 2 ** 31, area_origem_id: 'A', area_destino_id: 'B' } }],
     }, { mostrarIds: true });
     const m = r.quarentena.map((q) => q.motivo);
@@ -506,14 +506,14 @@ describe('R4 — integridade do snapshot (manifesto externo v1)', () => {
   // Cenário conciliado de referência: 1000 cabeças A→B na empresa E (2 lotes, 1 movimento).
   const conciliado = (extra = {}) => ({
     lotes: [
-      lote({ id: 'L', status: 'Inativo', quantidade_entrada: 1000, quantidade_cabecas: 0, area_entrada_id: 'A', area_atual_id: 'A' }),
-      lote({ id: 'G', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 1000, quantidade_cabecas: 1000, area_entrada_id: 'B', area_atual_id: 'B' }),
+      lote({ id: 'L', status: 'Inativo', quantidade_entrada: 1000, quantidade_cabecas: 0, area_destino_id: 'A', area_atual_id: 'A' }),
+      lote({ id: 'G', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 1000, quantidade_cabecas: 1000, area_destino_id: 'B', area_atual_id: 'B' }),
     ],
     movimentacoes_mapa: [transf('M', { lote_id: 'L', quantidade_animais: 1000, area_origem_id: 'A', area_destino_id: 'B' })],
     manifesto_snapshot: manifestoV1({ empresas: ['E'], lotes: 2, movimentacoes_mapa: 1 }),
     ...extra,
   });
-  const umLote = (extra = {}) => ({ lotes: [lote({ id: 'L', quantidade_entrada: 7, quantidade_cabecas: 7, area_entrada_id: 'A', area_atual_id: 'A' })], ...extra });
+  const umLote = (extra = {}) => ({ lotes: [lote({ id: 'L', quantidade_entrada: 7, quantidade_cabecas: 7, area_destino_id: 'A', area_atual_id: 'A' })], ...extra });
   const auditar = (dump) => auditarLedgerPecuario(dump, { mostrarIds: true });
   const motivos = (r) => r.motivos_bloqueio_backfill;
 
@@ -587,7 +587,7 @@ describe('R4 — integridade do snapshot (manifesto externo v1)', () => {
     const malf = auditar({ ...base, manifesto_snapshot: manifestoV1({ empresas: ['E'], lotes: 1, movimentacoes_mapa: 0, por_empresa: [] }) });
     assert.ok(motivos(malf).includes('manifesto_por_empresa_malformado'));
     // Registro de empresa fora do escopo declarado bloqueia.
-    const extra = auditar({ lotes: [...base.lotes, lote({ id: 'X', empresa_id: 'Y', quantidade_entrada: 1, quantidade_cabecas: 1, area_entrada_id: 'A', area_atual_id: 'A' })], movimentacoes_mapa: [], manifesto_snapshot: manifestoV1({ empresas: ['E'], lotes: 2, movimentacoes_mapa: 0 }) });
+    const extra = auditar({ lotes: [...base.lotes, lote({ id: 'X', empresa_id: 'Y', quantidade_entrada: 1, quantidade_cabecas: 1, area_destino_id: 'A', area_atual_id: 'A' })], movimentacoes_mapa: [], manifesto_snapshot: manifestoV1({ empresas: ['E'], lotes: 2, movimentacoes_mapa: 0 }) });
     assert.ok(motivos(extra).includes('registro_fora_do_escopo'));
     assert.deepEqual(extra.snapshot.empresas.fora_do_escopo, ['Y']);
     assert.equal(extra.apto_para_backfill, false);
@@ -608,7 +608,7 @@ describe('R4 — integridade do snapshot (manifesto externo v1)', () => {
 
   test('(H) ID de lote/movimento duplicado ou vazio → quarentena impeditiva, nunca "a última linha vence"', () => {
     const dupLote = conciliado({ manifesto_snapshot: manifestoV1({ empresas: ['E'], lotes: 3, movimentacoes_mapa: 1 }) });
-    dupLote.lotes.push(lote({ id: 'L', quantidade_entrada: 1000, quantidade_cabecas: 0, area_entrada_id: 'A', area_atual_id: 'A' }));
+    dupLote.lotes.push(lote({ id: 'L', quantidade_entrada: 1000, quantidade_cabecas: 0, area_destino_id: 'A', area_atual_id: 'A' }));
     const r1 = auditar(dupLote);
     const m1 = r1.quarentena.map((q) => q.motivo);
     assert.ok(m1.includes('lote_id_duplicado'));
@@ -649,15 +649,15 @@ describe('R4 — integridade do snapshot (manifesto externo v1)', () => {
   test('(J) regressões da R3 continuam inaptas mesmo com manifesto VÁLIDO', () => {
     const casos = [
       // 150/135 + self-target
-      { lotes: [lote({ id: 'L1', quantidade_entrada: 150, quantidade_cabecas: 135, area_entrada_id: 'X', area_atual_id: 'X' })], movimentacoes_mapa: [transf('M1', { lote_id: 'L1', quantidade_animais: 15, area_origem_id: 'X', area_destino_id: 'X' })], n: [1, 1] },
+      { lotes: [lote({ id: 'L1', quantidade_entrada: 150, quantidade_cabecas: 135, area_destino_id: 'X', area_atual_id: 'X' })], movimentacoes_mapa: [transf('M1', { lote_id: 'L1', quantidade_animais: 15, area_origem_id: 'X', area_destino_id: 'X' })], n: [1, 1] },
       // categoria do movimento não comprovável
-      { lotes: [lote({ id: 'L', categoria_manejo_entrada_id: null, quantidade_entrada: 10, quantidade_cabecas: 10, area_entrada_id: 'A', area_atual_id: 'B' })], movimentacoes_mapa: [transf('M', { lote_id: 'L', quantidade_animais: 10, area_origem_id: 'A', area_destino_id: 'B' })], n: [1, 1] },
+      { lotes: [lote({ id: 'L', categoria_manejo_entrada_id: null, quantidade_entrada: 10, quantidade_cabecas: 10, area_destino_id: 'A', area_atual_id: 'B' })], movimentacoes_mapa: [transf('M', { lote_id: 'L', quantidade_animais: 10, area_origem_id: 'A', area_destino_id: 'B' })], n: [1, 1] },
       // lacunas opostas
-      { lotes: [lote({ id: 'L', quantidade_entrada: 10, quantidade_cabecas: 10, area_entrada_id: 'A', area_atual_id: 'B' })], movimentacoes_mapa: [], n: [1, 0] },
+      { lotes: [lote({ id: 'L', quantidade_entrada: 10, quantidade_cabecas: 10, area_destino_id: 'A', area_atual_id: 'B' })], movimentacoes_mapa: [], n: [1, 0] },
       // nascimento
-      { lotes: [lote({ id: 'N', origem: 'Nascimento', quantidade_entrada: 3, quantidade_cabecas: 3, area_entrada_id: 'A', area_atual_id: 'A' })], movimentacoes_mapa: [], n: [1, 0] },
+      { lotes: [lote({ id: 'N', origem: 'Nascimento', quantidade_entrada: 3, quantidade_cabecas: 3, area_destino_id: 'A', area_atual_id: 'A' })], movimentacoes_mapa: [], n: [1, 0] },
       // acima de int4
-      { lotes: [lote({ id: 'L', quantidade_entrada: 2 ** 31, quantidade_cabecas: 1, area_entrada_id: 'A', area_atual_id: 'A' })], movimentacoes_mapa: [], n: [1, 0] },
+      { lotes: [lote({ id: 'L', quantidade_entrada: 2 ** 31, quantidade_cabecas: 1, area_destino_id: 'A', area_atual_id: 'A' })], movimentacoes_mapa: [], n: [1, 0] },
     ];
     for (const { n, ...d } of casos) {
       const r = auditar({ ...d, manifesto_snapshot: manifestoV1({ empresas: ['E'], lotes: n[0], movimentacoes_mapa: n[1] }) });
@@ -683,8 +683,8 @@ describe('R4 — integridade do snapshot (manifesto externo v1)', () => {
   test('(L) isolamento por empresa e tenant: duas empresas com tenant presente e igual → aptas; divergente bloqueia', () => {
     const dump = {
       lotes: [
-        lote({ id: 'L1', quantidade_entrada: 5, quantidade_cabecas: 5, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'L2', empresa_id: 'F', quantidade_entrada: 9, quantidade_cabecas: 9, area_entrada_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'L1', quantidade_entrada: 5, quantidade_cabecas: 5, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'L2', empresa_id: 'F', quantidade_entrada: 9, quantidade_cabecas: 9, area_destino_id: 'A', area_atual_id: 'A' }),
       ],
       movimentacoes_mapa: [],
       manifesto_snapshot: manifestoV1({ empresas: ['E', 'F'], lotes: 2, movimentacoes_mapa: 0 }),
@@ -767,8 +767,8 @@ describe('R5 — tenant verificado em TODA linha e capturado_em como instante UT
   // 1000 A→B conciliado; tenant em todas as linhas (controle positivo).
   const conciliado = () => ({
     lotes: [
-      lote({ id: 'L', status: 'Inativo', quantidade_entrada: 1000, quantidade_cabecas: 0, area_entrada_id: 'A', area_atual_id: 'A' }),
-      lote({ id: 'G', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 1000, quantidade_cabecas: 1000, area_entrada_id: 'B', area_atual_id: 'B' }),
+      lote({ id: 'L', status: 'Inativo', quantidade_entrada: 1000, quantidade_cabecas: 0, area_destino_id: 'A', area_atual_id: 'A' }),
+      lote({ id: 'G', origem: 'MOVIMENTAÇÃO', quantidade_entrada: 1000, quantidade_cabecas: 1000, area_destino_id: 'B', area_atual_id: 'B' }),
     ],
     movimentacoes_mapa: [transf('M', { lote_id: 'L', quantidade_animais: 1000, area_origem_id: 'A', area_destino_id: 'B' })],
     manifesto_snapshot: manifestoV1({ empresas: ['E'], lotes: 2, movimentacoes_mapa: 1 }),
@@ -839,7 +839,7 @@ describe('R5 — tenant verificado em TODA linha e capturado_em como instante UT
 
   test('(7) estado matemático × aptidão: conta quebrada E tenant ausente mostram os dois motivos, sem um esconder o outro', () => {
     const d = {
-      lotes: [{ id: 'L1', empresa_id: 'E', origem: 'Compra', status: 'Ativo', categoria_manejo_id: 'boi', categoria_manejo_entrada_id: 'boi', quantidade_entrada: 150, quantidade_cabecas: 135, area_entrada_id: 'X', area_atual_id: 'X' }],
+      lotes: [{ id: 'L1', empresa_id: 'E', origem: 'Compra', status: 'Ativo', categoria_manejo_id: 'boi', categoria_manejo_entrada_id: 'boi', quantidade_entrada: 150, quantidade_cabecas: 135, area_destino_id: 'X', area_atual_id: 'X' }],
       movimentacoes_mapa: [],
       manifesto_snapshot: manifestoV1({ empresas: ['E'], lotes: 1, movimentacoes_mapa: 0 }),
     };
@@ -854,8 +854,8 @@ describe('R5 — tenant verificado em TODA linha e capturado_em como instante UT
   test('multitenant + multiempresa com escopo explícito: uma linha de outro tenant derruba tudo; saída padrão sem tenant cru', () => {
     const base = () => ({
       lotes: [
-        lote({ id: 'E1', quantidade_entrada: 5, quantidade_cabecas: 5, area_entrada_id: 'A', area_atual_id: 'A' }),
-        lote({ id: 'F1', empresa_id: 'F', quantidade_entrada: 9, quantidade_cabecas: 9, area_entrada_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'E1', quantidade_entrada: 5, quantidade_cabecas: 5, area_destino_id: 'A', area_atual_id: 'A' }),
+        lote({ id: 'F1', empresa_id: 'F', quantidade_entrada: 9, quantidade_cabecas: 9, area_destino_id: 'A', area_atual_id: 'A' }),
       ],
       movimentacoes_mapa: [],
       manifesto_snapshot: manifestoV1({ empresas: ['E', 'F'], lotes: 2, movimentacoes_mapa: 0 }),

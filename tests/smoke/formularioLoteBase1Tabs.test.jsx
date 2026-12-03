@@ -1,5 +1,5 @@
 /**
- * MOTORBASE1-TABS-01 — FormularioLote Base1: abas novas + Ativo compacto.
+ * MOTORBASE1-TABS-01 — FormularioLote Base1: abas novas (etapa 3C: sem a chave Ativo).
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -69,27 +69,18 @@ describe("FormularioLote — Base1 tabs e Ativo", () => {
     expect(screen.getByRole("tab", { name: "Observações" })).toBeTruthy();
   });
 
-  it("Ativo é chave em caixa, na linha de base dos campos (D-PROD-164)", async () => {
+  it("etapa 3C (D-PROD-413): sem a chave Ativo — a entrada não tem situação (o saldo é dos grupos no mapa)", async () => {
     await renderForm();
-    const statusField = document.querySelector('[data-field="status"]');
-    expect(statusField).toBeTruthy();
-    expect(statusField.querySelector("[data-chave-row]")).toBeTruthy();
-    expect(statusField.querySelector(".mg-field.mg-field--switch")).toBeTruthy();
-    expect(within(statusField).getByRole("switch")).toBeTruthy();
+    expect(document.querySelector('[data-field="status"]')).toBeNull();
   });
 
-  it("preserva valor ao trocar aba e alterna status string via switch", async () => {
+  it("preserva valor ao trocar aba", async () => {
     await renderForm();
     // Etapa 2: ninguém digita nome de lote; o valor de exemplo é o das cabeças da primeira linha.
     const desc = screen.getByLabelText("Cabeças da linha 1");
     fireEvent.change(desc, { target: { value: "42" } });
-    const statusWrap = document.querySelector('[data-field="status"]');
-    fireEvent.click(within(statusWrap).getByRole("switch"));
     fireEvent.click(screen.getByRole("tab", { name: "Observações" }));
     fireEvent.click(screen.getByRole("tab", { name: "Geral" }));
     expect(screen.getByLabelText("Cabeças da linha 1")).toHaveValue("42");
-    expect(within(statusWrap).getByRole("switch").getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(within(statusWrap).getByRole("switch"));
-    expect(within(statusWrap).getByRole("switch").getAttribute("aria-checked")).toBe("true");
   });
 });

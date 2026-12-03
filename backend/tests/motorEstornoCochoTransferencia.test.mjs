@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import {
   estornarSaidaSuplementacao, estornarTransferenciaEstoque, descobrirParDeTransferencia, exigirLocaisEstoque, numerarMovimentos, numeroMovimentoProvisorio,
@@ -43,7 +43,7 @@ let seq = 0;
 const cenario = async () => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda ${c}` } });
+  const e = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda ${c}` } });
   const p = await prisma().produto.create({ data: { cliente_id: c, empresa_id: e.id, numero_produto: String(++seq + 1000), nome_produto: 'Sal mineral', unidade_principal_estoque: 'KG' } });
   const outro = await prisma().produto.create({ data: { cliente_id: c, empresa_id: e.id, numero_produto: String(++seq + 1000), nome_produto: 'Ureia', unidade_principal_estoque: 'KG' } });
   const local = (nome) => prisma().localEstoque.create({ data: { cliente_id: c, numero_local: String(++seq + 5000), nome } });
@@ -381,7 +381,7 @@ describe('D-PROD-268 motor — estornarTransferenciaEstoque', () => {
     const y = await cenario();
     await entrar(y, '100', '2');
     const u = await transferir(y, 40);
-    const outraEmpresa = await prisma().empresa.create({ data: { cliente_id: y.c, numero_empresa: 2, apelido: 'E2', fuso_horario: 'America/Sao_Paulo', nome: `Outra ${y.c}` } });
+    const outraEmpresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: y.c, numero_empresa: 2, apelido: 'E2', fuso_horario: 'America/Sao_Paulo', nome: `Outra ${y.c}` } });
     assert.deepEqual((await recusa(cancelarTransferencia(y, u.s.id, { empresaId: outraEmpresa.id }))).slice(0, 1), ['MOVIMENTACAO_ESTOQUE_NOT_FOUND']);
     const outro = await cenario();
     const ret = await retrato(y);

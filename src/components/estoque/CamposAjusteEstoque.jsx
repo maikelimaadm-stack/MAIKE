@@ -7,7 +7,7 @@ import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginado
 import { useCelular } from "@/components/common/MobileSheet";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
 import { formatarCustoUnitario, formatarDia, formatarQtd } from "@/lib/estoqueConsultaRegras";
-import { LIMITES_ENTRADA, LOCALE_ENTRADA, comProduto, equivalenciaDaLinha, unidadesDoProduto } from "@/lib/estoqueEntradasRegras";
+import { LIMITES_ENTRADA, LOCALE_ENTRADA, comProduto, equivalenciaDaLinha, unidadeEstoqueDe, unidadesDoProduto } from "@/lib/estoqueEntradasRegras";
 import { FALTA, MAX_ITENS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, SOBRA, diferencaDaLinha, formatarDiferenca, linhaVaziaAjuste, precisaCusto } from "@/lib/estoqueAjustesRegras";
 import { listarCentrosDaEntrada, listarDepositosDaEntrada, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
 
@@ -36,7 +36,7 @@ const COLUNAS_AJUSTE = [
  */
 function contaDaLinha(linha, saldo) {
   const info = saldo?.data ?? null;
-  const unidadeEstoque = info?.unidade_estoque ?? (linha.produto?.unidade_estoque === "L" ? "L" : "KG");
+  const unidadeEstoque = info?.unidade_estoque ?? unidadeEstoqueDe(linha.produto);
   const dif = diferencaDaLinha(linha, info);
   return { info, unidadeEstoque, dif, pedeCusto: precisaCusto(linha, info) };
 }

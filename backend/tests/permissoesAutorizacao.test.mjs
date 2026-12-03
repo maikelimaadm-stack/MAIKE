@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -51,12 +51,12 @@ const cenario = async () => {
   const login = `oper-${randomUUID().slice(0, 8)}`;
   await p.usuario.create({ data: { cliente_id: adm.cliente.id, nome: 'Operador', login, senha_hash: senhaHash, papel_tenant: 'usuario' } });
   const tokOp = (await autenticarNoApp(app, { login, senha: adm.credenciais.senha })).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   const A = await area(1, 'PASTO A');
   const B = await area(2, 'PASTO B');
-  const at = await req('POST', '/rebanho/ativacao', tokAdm, { operation_id: opId(), empresa_id: empresa.id, data_corte: '2026-10-01' });
+  const at = await ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, data_corte: '2026-10-01' });
   assert.equal(at.statusCode, 201, at.body);
   const c = { cliente: adm.cliente, tokAdm, tokOp, login, empresa, setor, A, B };
   c.permitir = (dados) =>
@@ -65,11 +65,11 @@ const cenario = async () => {
       create: { cliente_id: adm.cliente.id, user_email: login, user_nome: 'Operador', ...dados },
       update: dados,
     });
-  c.corpoLote = (nome = 'LOTE') => ({ empresa_id: empresa.id, nome, quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_entrada_id: A.id, area_atual_id: A.id, data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 300 });
+  c.corpoLote = (nome = 'LOTE') => ({ empresa_id: empresa.id, nome, quantidade_cabecas: 100, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_destino_id: A.id, area_atual_id: A.id, data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 300 });
   const lote = await req('POST', '/lotes', tokAdm, c.corpoLote('BASE'));
   assert.equal(lote.statusCode, 201, lote.body);
   c.lote = lote.json();
-  c.posicao = await p.posicaoRebanho.findFirst({ where: { cliente_id: adm.cliente.id, lote_entrada_id: c.lote.id } });
+  c.posicao = await posicaoDaEntrada(adm.cliente.id, c.lote.id);
   return c;
 };
 
@@ -77,13 +77,13 @@ const contar = async (c) => {
   const p = prisma();
   const where = { cliente_id: c.cliente.id };
   return JSON.stringify([
-    await p.lote.count({ where }),
+    await p.entradaAnimais.count({ where }),
     await p.eventoRebanho.count({ where }),
     await p.partidaRebanho.count({ where }),
     await p.movimentacaoMapa.count({ where }),
     await p.areaPastagem.count({ where }),
     await p.auditLog.count({ where }),
-    (await p.lote.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.nome, l.raca_predominante, l.updatedAt.toISOString()]),
+    (await p.entradaAnimais.findMany({ where, orderBy: { id: 'asc' } })).map((l) => [l.nome, l.raca_predominante, l.updatedAt.toISOString()]),
   ]);
 };
 const negado = async (c, acao) => {
@@ -103,7 +103,6 @@ const COMANDOS_DO_MAPA = {
   nascimento: (c, tok) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', tok, { operation_id: opId(), tipo: 'Nascimento', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-01', linhas: [{ sexo: 'Macho', categoria_mae: 'Vaca', quantidade: 2, peso_medio_kg: 35 }] }),
   pesagem: (c, tok) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', tok, { operation_id: opId(), tipo: 'Pesagem', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-01', linhas: [{ lote_id: c.posicao.id, peso_medio_kg: 420 }] }),
   'mudança de categoria': (c, tok) => req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', tok, { operation_id: opId(), tipo: 'Mudança de Categoria', empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-01', linhas: [{ categoria_atual: BOI, categoria_nova: 'Touro', quantidade: 2 }] }),
-  junção: (c, tok) => req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: c.posicao.id, lote_origem_ids: [c.posicao.id], data_movimentacao: '2026-11-01' }),
   'lançamento genérico': (c, tok) => req('POST', '/movimentacoes-mapa', tok, { empresa_id: c.empresa.id, tipo: 'Pesagem', lote_id: c.lote.id }),
 };
 
@@ -130,7 +129,7 @@ describe('operador sem nenhuma permissão (sem linha) — nada por requisição 
 });
 
 describe('configuração real do proprietário: só ver o Mapa Geral', () => {
-  test('transferência, junção, pesagem, nascimento, morte, abate, mudança de categoria, renomear → 403 sem escrita', async () => {
+  test('transferência, pesagem, nascimento, morte, abate, mudança de categoria, renomear → 403 sem escrita', async () => {
     const c = await cenario();
     await c.permitir(SO_VER_MAPA);
     await negado(c, () => transferir(c, c.tokOp));

@@ -220,7 +220,7 @@ describe('regras MISTO (regra visual do catálogo, não sexo do lote)', () => {
     await ok(escrever('POST', '/catalogo-global/admin/regras-misto', { tipo_id: tipo.id, icone_id: iMisto.id, categoria_ids: [bezerro.id, garrote.id, vaca.id] }));
     const audit = await prisma().auditoriaCatalogoGlobal.findMany({ where: { entidade: 'CatalogoRegraMisto' } });
     assert.deepEqual([...new Set(audit.map((a) => a.acao))].sort(), ['atualizar', 'criar', 'desativar', 'publicar']);
-    assert.equal(await prisma().lote.count(), 0, 'MISTO do catálogo não toca em Lote (sexo)');
+    assert.equal(await prisma().entradaAnimais.count(), 0, 'MISTO do catálogo não toca em Lote (sexo)');
   });
 
   test('M-02 validação aponta duplicata, empate, ícone não publicado e categoria sem ícone', async () => {

@@ -140,10 +140,10 @@ export const NOME_LEITURA = '20261115100000_leitura_cocho';
 // D-PROD-383: as que nascem no GREEN e saem nele mesmo, com a última CONTRACT (AtividadeArea, AtividadePlantio, Planejamento,
 // PlanejamentoArea e as 3 da mistura), não contam.
 // D-PROD-396: e a CADANIMAISLINHA (as linhas da entrada de animais), da EXPAND posterior.
-// D-PROD-400: e as 3 da migração do modelo do rebanho, da EXPAND posterior.
+// D-PROD-400: as 3 da migração do modelo do rebanho nascem no GREEN e saem nele (D-PROD-411): não contam.
 // D-PROD-392: e as 3 das tarefas no padrão de campo (EXPAND, depois da D-PROD-383).
 const TABELAS_DAS_TAREFAS = ['TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa'];
-export const TABELAS_CRIADAS_NO_GREEN = Object.freeze([...TABELAS_DA_FORMULACAO, 'LEITURACOCHO', 'CADCULTURAS', 'MEDICAOFORRAGEM', 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', ...TABELAS_DAS_TAREFAS, 'CADANIMAISLINHA', 'RebanhoMigracaoModelo', 'RebanhoPosicaoMigrada', 'RebanhoMigracaoItem']);
+export const TABELAS_CRIADAS_NO_GREEN = Object.freeze([...TABELAS_DA_FORMULACAO, 'LEITURACOCHO', 'CADCULTURAS', 'MEDICAOFORRAGEM', 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', ...TABELAS_DAS_TAREFAS, 'CADANIMAISLINHA']);
 /** D-PROD-383: as 9 tabelas das atividades que existem na partida e a última CONTRACT apaga no GREEN. */
 export const TABELAS_APAGADAS_NO_GREEN = Object.freeze(['TipoAtividade', 'Atividade', 'AtividadeApontamento', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote', 'AtividadeApontamentoMaquina', 'AtividadeApontamentoMaoObra', 'AtividadeApontamentoServico', 'Servico']);
 /**
@@ -215,7 +215,13 @@ export const NOME_TAREFAS_PADRAO_CAMPO = '20261130200000_tarefas_padrao_campo';
 export const NOME_ENTRADA_ANIMAIS_LINHAS = '20261201100000_entrada_animais_linhas';
 /** D-PROD-400: a EXPAND do modelo pasto × categoria do rebanho (3 tabelas novas, 7 colunas anuláveis e 3 índices em tabelas antigas), também posterior (fora da partida). */
 export const NOME_REBANHO_MODELO_PASTO_CATEGORIA = '20261202100000_rebanho_modelo_pasto_categoria';
-export const NOMES_DEPOIS_DO_CONTRACT = Object.freeze([NOME_CURVA_NA_CATEGORIA, NOME_PESO_OBJETIVO, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_BASE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_CONTROLE_LOTE, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA]);
+/** D-PROD-411: a CONTRACT da etapa 3B-2 do rebanho (Lote → CADANIMAIS; exige a CADANIMAISLINHA e o rastreio da D-PROD-400), também posterior (fora da partida). */
+export const NOME_REBANHO_CADANIMAIS = '20261203100000_rebanho_cadanimais_contract';
+/** D-PROD-413: a CONTRACT da etapa 3C do rebanho (o saldo e o nome saem do cabeçalho da entrada; a fazenda vazia sem a ativação ganha a ativação), também posterior (fora da partida). */
+export const NOME_REBANHO_CADANIMAIS_CABECALHO = '20261204100000_rebanho_cadanimais_cabecalho_contract';
+/** D-PROD-415: a CONTRACT da etapa 3D do rebanho (os nomes do plano nas colunas da entrada de animais), também posterior (fora da partida). */
+export const NOME_REBANHO_CADANIMAIS_RENOMES = '20261205100000_rebanho_cadanimais_renomes_contract';
+export const NOMES_DEPOIS_DO_CONTRACT = Object.freeze([NOME_CURVA_NA_CATEGORIA, NOME_PESO_OBJETIVO, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_BASE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_CONTROLE_LOTE, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA, NOME_REBANHO_CADANIMAIS, NOME_REBANHO_CADANIMAIS_CABECALHO, NOME_REBANHO_CADANIMAIS_RENOMES]);
 export const NOMES_POSTERIORES_NA_PARTIDA = Object.freeze(
   readdirSync(MIGRATIONS, { withFileTypes: true })
     .filter((d) => d.isDirectory() && d.name > NOME_CONTRACT && !NOMES_DEPOIS_DO_CONTRACT.includes(d.name)).map((d) => d.name).sort()

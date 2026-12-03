@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { acoes, docCom, montarTenant } from './gestaoP3Cenario.mjs';
 import { MIGRATIONS_CONTRACT_APROVADAS } from '../../scripts/deploy/premergeMigrateLib.mjs';
@@ -40,7 +40,7 @@ const local = (c, nome) => prisma().localEstoque.create({ data: { cliente_id: c,
 const cenario = async () => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda ${c}` } });
+  const e = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda ${c}` } });
   const galpao = await local(c, 'Galpão');
   const { corpo } = await autenticarNoApp(app, adm.credenciais);
   const token = corpo.token;

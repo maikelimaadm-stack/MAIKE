@@ -52,7 +52,7 @@ export const DELETE_RULES = {
     { entity: "MovimentacaoPecuaria", fields: ["setor_id", "setor_origem_id", "setor_destino_id"], valueMatches: [{ sourceField: "nome", targetFields: ["setor_nome", "setor_origem_nome", "setor_destino_nome", "transferencia_origem", "transferencia_destino"] }], label: "movimentações pecuárias" },
   ],
   AreaPastagem: [
-    { entity: "Lote", fields: ["area_entrada_id", "area_atual_id"], label: "lotes" },
+    { entity: "Lote", fields: ["area_destino_id", "area_atual_id"], label: "lotes" },
     { entity: "MovimentacaoMapa", fields: ["area_id", "area_origem_id", "area_destino_id"], label: "movimentações do mapa" },
     { entity: "MovimentacaoPecuaria", fields: ["area_origem_id", "area_destino_id"], label: "movimentações pecuárias" },
     { entity: "SuplementacaoEvento", fields: ["area_id"], arrayFields: ["area_ids"], label: "lançamentos de suplementação" },
@@ -83,7 +83,6 @@ export const DELETE_RULES = {
   Lote: [
     { entity: "MovimentacaoMapa", fields: ["lote_id"], label: "movimentações do mapa" },
     { entity: "SuplementacaoLote", fields: ["lote_id"], label: "lotes de suplementação" },
-    { entity: "LancamentoTarefa", fields: ["lote_id"], label: "lançamentos de tarefas" },
     { entity: "MovimentacaoPecuaria", fields: ["lote_id"], label: "movimentações pecuárias" },
     { entity: "ManejoTecnicoRebanho", fields: ["lote_id"], label: "manejos técnicos" },
   ],

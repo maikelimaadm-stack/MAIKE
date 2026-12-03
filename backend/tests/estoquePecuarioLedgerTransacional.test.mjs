@@ -7,7 +7,7 @@
  * OperacaoIdempotente são as tabelas reais do schema Prisma.
  *
  * R2: toda ENTRADA referencia um Lote real (cadastro = entrada histórica) cujo
- * snapshot (quantidade_entrada, area_entrada_id, categoria_manejo_entrada_id)
+ * snapshot (quantidade_entrada, area_destino_id, categoria_manejo_entrada_id)
  * precisa bater; entradas concorrentes do mesmo lote são serializadas pela
  * trava do Lote.
  */
@@ -21,7 +21,7 @@ import { criarLedgerPecuario, TIPO_OPERACAO_IDEMPOTENTE } from '../src/modules/e
 import { ddlLedgerPecuario, ddlRemoverLedgerPecuario, gerarEsquemaDescartavel } from '../src/modules/estoquePecuarioLedger/ledgerPecuarioDdl.js';
 import { CODIGOS_LEDGER_PECUARIO as C, ehErroLedger } from '../src/modules/estoquePecuarioLedger/ledgerPecuarioErros.js';
 import { CATEGORIA_SEM } from '../src/modules/estoquePecuarioLedger/ledgerPecuarioContrato.js';
-import { criarTenant, encerrar, limparBanco, criarCurvaGanhoDeTeste } from './helpers.mjs';
+import { criarTenant, encerrar, limparBanco, criarCurvaGanhoDeTeste, criarEmpresaNoLedger } from './helpers.mjs';
 
 const ESQUEMA = gerarEsquemaDescartavel();
 const DATA = '2026-10-29';
@@ -42,7 +42,7 @@ const esquemasL1 = async () =>
 const criarCenario = async (opcoes = {}) => {
   const { cliente, usuario } = await criarTenant();
   const ctx = { auth: { clienteId: cliente.id, usuarioId: usuario.id, login: 'operador' }, requestId: `req-${randomUUID()}` };
-  const empresa = await prisma.empresa.create({ data: { cliente_id: cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda L1' } });
+  const empresa = await criarEmpresaNoLedger(prisma, { data: { cliente_id: cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda L1' } });
   const setor = await prisma.setor.create({ data: { cliente_id: cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const areas = [];
   for (let i = 0; i < (opcoes.areas ?? 4); i += 1) {
@@ -67,24 +67,22 @@ const criarCenario = async (opcoes = {}) => {
 const criarLote = async (cen, o) => {
   numeroLote += 1;
   const catEntrada = o.categoriaId === undefined ? cen.boi.id : o.categoriaId;
-  return prisma.lote.create({
+  const lote = await prisma.entradaAnimais.create({
     data: {
       cliente_id: cen.cliente.id,
       empresa_id: cen.empresa.id,
-      numero_lote: `L${numeroLote}`,
-      nome: `Lote ${numeroLote}`,
-      quantidade_entrada: o.quantidade,
-      quantidade_cabecas: o.quantidadeCabecas ?? o.quantidade,
-      categoria_manejo_entrada_id: catEntrada,
-      categoria_manejo_id: o.categoriaAtualId === undefined ? catEntrada : o.categoriaAtualId,
-      categoria: o.categoriaTexto ?? (catEntrada ? 'BOI' : null),
-      area_entrada_id: o.areaId,
-      area_atual_id: o.areaId,
-      motivo_entrada: 'Compra',
+      numero_entrada: `L${numeroLote}`,
+      // Etapa 3C (D-PROD-413): o cabeçalho não guarda saldo (cabeças, categoria e situação atuais) nem nome.
+      area_destino_id: o.areaId,
+      tipo: 'Compra',
       origem: o.origem ?? 'Compra',
-      status: o.status ?? 'Ativo',
     },
   });
+  // D-PROD-411: o que entrou (cabeças e categoria de manejo) mora na linha da entrada.
+  if (o.quantidade > 0) {
+    await prisma.entradaAnimaisLinha.create({ data: { cliente_id: cen.cliente.id, empresa_id: cen.empresa.id, entrada_id: lote.id, ordem: 0, categoria: o.categoriaTexto ?? (catEntrada ? 'BOI' : ''), categoria_manejo_id: catEntrada, cabecas: o.quantidade } });
+  }
+  return lote;
 };
 
 /** ENTRADA coerente com o lote recém-cadastrado. */
@@ -161,10 +159,10 @@ describe('ledger pecuário L1 — cenário do proprietário', () => {
     await assertProjecaoConsistente(cen);
     const ev = await prisma.$queryRawUnsafe(`SELECT quantidade, area_destino_id FROM "${ESQUEMA}".ledger_pecuario_evento WHERE cliente_id = $1 AND tipo = 'ENTRADA'`, cen.cliente.id);
     assert.deepEqual(ev.map((e) => [Number(e.quantidade), e.area_destino_id]), [[1000, A]]);
-    const loteDepois = await prisma.lote.findUnique({ where: { id: lote.id } });
-    assert.equal(loteDepois.quantidade_entrada, 1000);
-    assert.equal(loteDepois.quantidade_cabecas, 1000);
-    assert.equal(loteDepois.area_atual_id, A);
+    const loteDepois = await prisma.entradaAnimais.findUnique({ where: { id: lote.id } });
+    assert.equal((await prisma.entradaAnimaisLinha.findFirst({ where: { entrada_id: lote.id } })).cabecas, 1000);
+    // Etapa 3C (D-PROD-413): o cabeçalho da entrada não tem mais saldo nem área atual.
+    assert.ok(!('quantidade_cabecas' in loteDepois) && !('area_atual_id' in loteDepois));
     assert.equal(loteDepois.updatedAt.getTime(), lote.updatedAt.getTime(), 'o ledger não escreve no Lote');
   });
 
@@ -326,7 +324,7 @@ describe('ledger pecuário L1 — invariantes e recusas sem gravação parcial',
     await rejeitaCom(transferir(cen, A, B, 1, cen.vaca.id), C.SALDO_INSUFICIENTE);
     await entrar(cen, A, 7, null);
     assert.deepEqual(await saldosPorArea(cen, CATEGORIA_SEM), { [A]: 7 });
-    const outra = await prisma.empresa.create({ data: { cliente_id: cen.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
+    const outra = await criarEmpresaNoLedger(prisma, { data: { cliente_id: cen.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
     const curvaOutra = await criarCurvaGanhoDeTeste(prisma, { clienteId: cen.cliente.id, empresaId: outra.id });
     const catOutra = await prisma.categoriaManejo.create({ data: { cliente_id: cen.cliente.id, empresa_id: outra.id, nome: 'BOI', curva_ganho_id: curvaOutra.id } });
     await rejeitaCom(transferir(cen, A, B, 1, catOutra.id), C.CATEGORIA_INVALIDA);
@@ -343,7 +341,7 @@ describe('ledger pecuário L1 — invariantes e recusas sem gravação parcial',
     );
     assert.deepEqual(await ledger.listarPosicoes(t2.ctx, t1.empresa.id), []);
     await rejeitaCom(transferir(t1, A1, t2.areas[0].id, 1), C.DESTINO_INVALIDO);
-    const outra = await prisma.empresa.create({ data: { cliente_id: t1.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
+    const outra = await criarEmpresaNoLedger(prisma, { data: { cliente_id: t1.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
     const setor2 = await prisma.setor.create({ data: { cliente_id: t1.cliente.id, empresa_id: outra.id, numero_setor: '2', nome: 'S2' } });
     const areaOutra = await prisma.areaPastagem.create({ data: { cliente_id: t1.cliente.id, empresa_id: outra.id, setor_id: setor2.id, setor_nome: 'S2', numero_area: '99', nome: 'X', tamanho_hectares: 1 } });
     await rejeitaCom(transferir(t1, A1, areaOutra.id, 1), C.DESTINO_INVALIDO);

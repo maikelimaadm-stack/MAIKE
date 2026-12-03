@@ -21,7 +21,9 @@ const SERVICE_FRONT = 'src/services/loteCadastroService.js';
 const PROVIDER = 'src/apis/_providers/base44Provider.js';
 const MIGRATIONS = 'backend/prisma/migrations';
 
-const MODEL = 'Lote';
+// D-PROD-411 (etapa 3B-2 do rebanho): o model Lote passou a EntradaAnimais (tabela física CADANIMAIS, @@map), com os
+// mesmos ids e as mesmas regras.
+const MODEL = 'EntradaAnimais';
 const TENANT = 'cliente_id';
 
 const falhas = [];
@@ -71,10 +73,10 @@ const verificarModel = () => {
   }
 
   const uniqueNumero = lote.uniques.some(
-    (colunas) => colunas.length === 2 && colunas[0] === TENANT && colunas[1] === 'numero_lote'
+    (colunas) => colunas.length === 2 && colunas[0] === TENANT && colunas[1] === 'numero_entrada'
   );
   if (!uniqueNumero) {
-    registrar('P51-LOTE-MODEL', `${MODEL} precisa @@unique([cliente_id, numero_lote])`);
+    registrar('P51-LOTE-MODEL', `${MODEL} precisa @@unique([cliente_id, numero_entrada]) (era numero_lote até a etapa 3D, D-PROD-415)`);
   }
 
   const uniqueId = lote.uniques.some(
@@ -92,8 +94,16 @@ const verificarModel = () => {
       return existsSync(sql) && /CREATE TABLE "Lote"/.test(readFileSync(sql, 'utf8'));
     });
 
-  if (!temMigration) {
-    registrar('P51-LOTE-MODEL', 'migration versionada ausente para Lote');
+  // D-PROD-411: a tabela nasceu "Lote" e foi renomeada para CADANIMAIS por migration versionada.
+  const temRename =
+    existsSync(dirMigrations) &&
+    readdirSync(dirMigrations).some((nome) => {
+      const sql = join(dirMigrations, nome, 'migration.sql');
+      return existsSync(sql) && /ALTER TABLE "Lote" RENAME TO "CADANIMAIS"/.test(readFileSync(sql, 'utf8'));
+    });
+
+  if (!temMigration || !temRename) {
+    registrar('P51-LOTE-MODEL', 'migration versionada ausente para Lote/CADANIMAIS');
   }
 };
 

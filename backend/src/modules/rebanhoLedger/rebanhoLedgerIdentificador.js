@@ -1,15 +1,15 @@
 /**
  * Rebanho por pasto × categoria, etapa 4 — o comando do IDENTIFICADOR (`POST /rebanho/comandos/identificador`).
  *
- * Só para fazendas no modelo `pasto_categoria` (desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md). Pôr, trocar
+ * Modelo `pasto_categoria`, o único desde a etapa 3B-1 (desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md). Pôr, trocar
  * ou tirar o identificador de N cabeças de um grupo é um MOVIMENTO entre dois grupos do mesmo pasto e da mesma
  * categoria: sai do grupo de origem e chega ao grupo com o identificador novo (`null` = tirar → grupo sem
  * identificador). Decisão do proprietário (2026-12-01): quem está no campo nunca escolhe a origem; a origem é só
  * rastreio automático, repartida pela regra proporcional na data do fato.
  *
  * Contrato (o mesmo dos outros comandos do modelo novo, `rebanhoLedgerPastoCategoria.js`):
- *  - trava da empresa primeiro (`ativacaoTravadaDaEmpresa`); fazenda fora do modelo novo → 409
- *    REBANHO_MODELO_NOVO_INATIVO; depois área → posições (ordem de id);
+ *  - trava da empresa primeiro (`ativacaoTravadaDaEmpresa`); fazenda sem ledger → 409 REBANHO_LEDGER_INATIVO;
+ *    depois área → posições (ordem de id);
  *  - posição antiga → `exigirPosicoesDoModelo` (409 REBANHO_POSICAO_MIGRADA);
  *  - mesmo identificador (normalizado) → 409 REBANHO_IDENTIFICADOR_IGUAL;
  *  - saída proporcional entre as origens imediatamente ANTES do fato (`saldosPorOrigemNaData` + `repartirSaida`);
@@ -17,7 +17,7 @@
  *    como na mudança de categoria);
  *  - evento `MUDANCA_CATEGORIA` com `dados.modelo`, `dados.comando = 'identificador'` e `dados.origens`; ponte
  *    `MovimentacaoMapa` com `tipo: 'Identificador'` e `linhas[].partes` na MESMA forma da mudança de categoria (a
- *    migração, a volta e o cancelamento pareiam sem mudança);
+ *    o cancelamento pareia sem mudança);
  *  - idempotência por `operation_id` no tipo de operação do comando do rebanho (`manejo_mapa_rebanho`), que o
  *    cancelamento já reconhece como origem certificada de um fato do ledger;
  *  - fechamento: `validarEReprojetarPorOrigem` + `verificarDependenciasTemporaisModeloNovo`, auditoria.
@@ -25,6 +25,7 @@
  * Resposta 201: `{ evento, movimentacao, posicoes, lotes, replay }` — `posicoes` na forma de `comoPosicaoPublicaGrupo`.
  */
 
+import { rotuloDaOrigem } from '../lotes/entradaDasLinhas.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
@@ -53,7 +54,7 @@ import {
   travarAreas,
   travarPosicoes,
 } from './rebanhoLedgerNucleo.js';
-import { MODELO_PASTO_CATEGORIA, chaveDoGrupo, comoPosicaoPublicaGrupo, ehPastoCategoria, identificadorNormalizado, modeloDaAtivacao, moldeDoGrupo, posicaoDoGrupo } from './rebanhoLedgerGrupo.js';
+import { MODELO_PASTO_CATEGORIA, chaveDoGrupo, comoPosicaoPublicaGrupo, identificadorNormalizado, moldeDoGrupo, posicaoDoGrupo } from './rebanhoLedgerGrupo.js';
 import {
   exigirPosicoesDoModelo,
   inserirPartidasComOrigem,
@@ -125,18 +126,18 @@ const origensDasPartidas = (partidas) => {
  */
 const publicasDosGrupos = async (tx, clienteId, posicoes, areaNome) => {
   const ids = posicoes.map((p) => p.id);
-  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_lote: string|null, motivo_entrada: string|null, data_entrada: Date|null, nome: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
-    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
+  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_entrada: string|null, tipo: string|null, data_entrada: Date|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
+    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_entrada, l.tipo, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
       FROM "PartidaRebanho" x
-      LEFT JOIN "Lote" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
+      LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
      WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa AND x.origem_id IS NOT NULL
-     GROUP BY x.posicao_id, x.origem_id, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
+     GROUP BY x.posicao_id, x.origem_id, l.numero_entrada, l.tipo, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
     HAVING SUM(x.delta) > 0`);
   const chave = (o) => ({ origem_id: o.origem_id, saldo: o.cabecas, data_entrada: o.data_entrada, numero_entrada: o.numero_entrada });
   return posicoes.map((p) => {
     const os = linhas.filter((l) => l.posicao_id === p.id).map((l) => ({
-      origem_id: l.origem_id, cabecas: l.cabecas, numero_entrada: l.numero_lote ?? null, tipo: l.motivo_entrada ?? null,
-      data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null, rotulo: l.nome ?? null, sistema_produtivo: l.sistema_produtivo ?? null,
+      origem_id: l.origem_id, cabecas: l.cabecas, numero_entrada: l.numero_entrada ?? null, tipo: l.tipo ?? null,
+      data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null, rotulo: rotuloDaOrigem({ ...l, data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null }), sistema_produtivo: l.sistema_produtivo ?? null,
     })).sort((a, b) => compararOrigens(chave(a), chave(b)));
     const maior = os.reduce((m, o) => (!m || o.cabecas > m.cabecas ? o : m), /** @type {(typeof os)[number]|null} */ (null));
     return comoPosicaoPublicaGrupo(p, {
@@ -159,13 +160,9 @@ export const executarIdentificador = async (tx, contexto, e) => {
   const clienteId = auth.clienteId;
   const empresa = await tx.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: e.empresaId } }, select: { id: true } });
   if (!empresa) throw new AppError('EMPRESA_NOT_FOUND', 'empresa não encontrada');
-  // Trava da empresa ANTES de tudo: a ativação e a volta do modelo trocam `modelo` sob `FOR UPDATE`.
+  // Trava da empresa ANTES de tudo (a ativação do ledger trava a Empresa `FOR UPDATE`).
   const ativacao = await ativacaoTravadaDaEmpresa(tx, clienteId, e.empresaId);
-  if (!ehPastoCategoria(ativacao)) {
-    throw recusa('REBANHO_MODELO_NOVO_INATIVO', 'o comando do identificador é do modelo pasto × categoria e esta fazenda não o usa (nada foi gravado)', {
-      empresa_id: e.empresaId, modelo: ativacao ? modeloDaAtivacao(ativacao) : null,
-    });
-  }
+  if (!ativacao) throw recusa('REBANHO_LEDGER_INATIVO', 'o ledger de posições não está ativo nesta empresa', { empresa_id: e.empresaId });
   await exigirDiaNoLedger(tx, clienteId, ativacao, e.dia);
   // Leitura sem trava só para saber a área; a trava vem em seguida, na ordem área → posição.
   const previa = await tx.posicaoRebanho.findFirst({ where: { cliente_id: clienteId, id: e.posicaoId }, select: { id: true, area_id: true, empresa_id: true } });

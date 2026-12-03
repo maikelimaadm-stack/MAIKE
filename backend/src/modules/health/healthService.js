@@ -19,12 +19,12 @@ import { variaveisObrigatoriasAusentes } from '../../config/env.js';
 
 /**
  * PR174-R6: `release` (SHA do commit publicado, variável de sistema da Vercel;
- * público, não é segredo) e `capacidades` deixam o cutover provar que o
- * backend em produção já é o novo (o antigo não expõe a capacidade).
+ * público, não é segredo) mostra qual versão do servidor está publicada. A lista
+ * `capacidades` (que só levava `rebanho-ledger-cutover-r6`, lida pelo script do
+ * cutover que já saiu) foi retirada nas sobras 3C/5 (D-PROD-416): nada a lia.
  * @returns {Promise<{status: 'ok'|'degraded', processo: 'up', banco: 'up'|'down',
- *                    configuracaoIncompleta: string[], release: string|null, capacidades: string[], implantacao: {ambiente: string|null, repositorio: string|null, dominio_producao: string|null}}>}
+ *                    configuracaoIncompleta: string[], release: string|null, implantacao: {ambiente: string|null, repositorio: string|null, dominio_producao: string|null}}>}
  */
-export const CAPACIDADE_CUTOVER = 'rebanho-ledger-cutover-r6';
 const SEGURO = /^[A-Za-z0-9._/-]{1,200}$/;
 const seguro = (v) => (typeof v === 'string' && SEGURO.test(v) ? v : null);
 export const identidadeDaImplantacao = (env = process.env) => ({
@@ -52,7 +52,6 @@ export const verificarSaude = async () => {
     banco,
     configuracaoIncompleta,
     release: /^[0-9a-f]{40}$/.test(process.env.VERCEL_GIT_COMMIT_SHA ?? '') ? process.env.VERCEL_GIT_COMMIT_SHA : null,
-    capacidades: [CAPACIDADE_CUTOVER],
     // PR174-R7: identidade do deploy (variáveis de SISTEMA da Vercel, públicas): ambiente,
     // repositório de origem e domínio de produção do projeto — o cutover exige as três.
     implantacao: identidadeDaImplantacao(),

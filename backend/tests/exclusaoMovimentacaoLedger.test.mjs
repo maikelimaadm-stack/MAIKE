@@ -15,7 +15,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, posicaoDaEntrada, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 
@@ -58,21 +58,21 @@ const base = async () => {
   });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
   const tokComum = (await autenticarNoApp(app, { login: comum.login, senha: adm.credenciais.senha })).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   return { cliente: adm.cliente, usuario: adm.usuario, tok, tokComum, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B'), C: await area(3, 'PASTO C') };
 };
 const entrada = async (c, { nome = 'LOTE', qtd = 10, area = c.A, data = '2026-10-01', categoria = BOI, sexo = 'Macho', peso = 400 } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
 const ativar = async (c) => {
-  const r = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
+  const r = await ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
   assert.equal(r.statusCode, 201, r.body);
 };
 /** B6: 10 cabeças em A, empresa ativada. */
@@ -84,7 +84,7 @@ const cenario = async () => {
   return c;
 };
 // Posição DA ENTRADA (a primeira criada): ordem explícita, como no CERT (ver D-PROD-122).
-const posDe = (c, lote, area) => prisma().posicaoRebanho.findFirst({ where: { cliente_id: c.cliente.id, lote_entrada_id: lote.id, area_id: area.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+const posDe = (c, lote, area) => posicaoDaEntrada(c.cliente.id, lote.id, area.id);
 const saldo = async (c, lote, area) => (await posDe(c, lote, area))?.quantidade_cabecas ?? 0;
 const ok = async (r, status = 201) => {
   const x = await r;
@@ -105,8 +105,6 @@ const rebanho = (c, tipo, linhas, extra = {}) =>
   req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-20', linhas, ...extra });
 const baixa = (c, tipo, linhas) =>
   req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-20', linhas });
-const juntar = (c, principal, origens) =>
-  req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: principal.id, lote_origem_ids: origens.map((o) => o.id), data_movimentacao: '2026-10-20' });
 
 const excluir = (c, id, token = c.tok, body = { operation_id: opId(), motivo: 'lançado errado' }) => req('POST', `/movimentacoes-mapa/${id}/exclusao`, token, body);
 const elegibilidade = async (c, id, token = c.tok) => (await req('GET', `/movimentacoes-mapa/${id}/elegibilidade-exclusao`, token)).json();
@@ -121,7 +119,8 @@ const verificar = async (c) => {
   const v = (await req('GET', `/rebanho/verificacao?empresa_id=${c.empresa.id}`, c.tok)).json();
   assert.equal(v.integro, true, JSON.stringify(v));
 };
-const lotesFixos = async (c) => (await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } }))
+/** Entradas do cadastro (a origem NASCIMENTO do modelo pasto × categoria, D-PROD-400, é rastreio e fica de fora). */
+const lotesFixos = async (c) => (await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, NOT: { tipo: 'NASCIMENTO' } }, orderBy: { id: 'asc' } }))
   .map((l) => [l.id, l.quantidade_cabecas, l.quantidade_entrada, l.status, l.area_atual_id, l.categoria, l.excluido_em]);
 /** Estado das posições (projeção completa). */
 const posicoes = async (c) => (await prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } }))
@@ -468,7 +467,6 @@ describe('EX-T — cada manejo: excluir devolve a projeção exata de antes; Lot
     Nascimento: (c) => rebanho(c, 'Nascimento', [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 3, peso_medio_kg: 35 }]),
     Pesagem: (c) => rebanho(c, 'Pesagem', [{ lote_id: c.p1.id, peso_medio_kg: 455 }]),
     'Mudança de Categoria': (c) => rebanho(c, 'Mudança de Categoria', [{ categoria_atual: GARROTE, categoria_nova: BOI, quantidade: 5 }]),
-    Junção: (c) => juntar(c, c.p1, [c.p2]),
     'Transferência parcial retroativa': (c) => transferencia(c, c.p1, 7, c.B, '2026-10-05'),
   };
   for (const [nome, fazer] of Object.entries(casos)) {
@@ -501,7 +499,8 @@ describe('EX-R2 — recibo de origem exato por (cliente, chave, tipo)', () => {
     const { TIPOS_OPERACAO_ORIGEM_LEDGER, TIPO_OPERACAO_TRANSFERENCIA } = await import('../src/modules/rebanhoLedger/rebanhoLedgerService.js');
     const { TIPO_OPERACAO_MANEJO } = await import('../src/modules/movimentacoesMapa/manejoMapaComandoService.js');
     const { TIPO_OPERACAO_REBANHO } = await import('../src/modules/movimentacoesMapa/manejoRebanhoComandoService.js');
-    const { TIPO_OPERACAO_JUNCAO } = await import('../src/modules/movimentacoesMapa/juncaoConstantes.js');
+    // Etapa 3B-1: o comando de junção saiu; a marca dele fica para reconhecer (e cancelar) as junções antigas.
+    const { COMANDO_JUNCAO: TIPO_OPERACAO_JUNCAO } = await import('../src/modules/movimentacoesMapa/juncaoConstantes.js');
     const { TIPO_OPERACAO_BAIXA } = await import('../src/modules/movimentacoesMapa/baixaConstantes.js');
     assert.deepEqual([...TIPOS_OPERACAO_ORIGEM_LEDGER].sort(), [TIPO_OPERACAO_TRANSFERENCIA, TIPO_OPERACAO_MANEJO, TIPO_OPERACAO_REBANHO, TIPO_OPERACAO_JUNCAO, TIPO_OPERACAO_BAIXA].sort());
   });

@@ -1,10 +1,9 @@
 /**
  * Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — os CAMINHOS DE ESCRITA do modelo `pasto_categoria`.
  *
- * Contrato (desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 2). Cada função existente do ledger ganhou UMA
- * linha `if (ehPastoCategoria(ativacao)) return <funcao>PastoCategoria(...)`; o caminho `por_origem` não muda. Aqui
- * fica o par de cada uma, com a MESMA assinatura da função que substitui mais a `ativacao` já lida (quando quem
- * despacha já a tem) e a MESMA forma de resposta (o mapa e os formulários não mudam).
+ * Contrato (desenho: docs/engineering/REBANHO-ETAPA3A-DESENHO.md, seção 2). Desde a etapa 3B-1 (D-PROD-410) é a ÚNICA
+ * implementação: cada função do ledger (serviço, manejos, correção, informação) chama direto a sua daqui, com a
+ * `ativacao` já lida sob a trava da empresa, e a mesma forma de resposta de antes (o mapa e os formulários não mudam).
  *
  * Regras comuns a todos os caminhos:
  *  - travas: área (ordem de id) → posição (ordem de id), como hoje;
@@ -25,6 +24,7 @@
  * (início da ocupação contínua) é da leitura `GET /rebanho/posicoes` e vem nula aqui.
  */
 
+import { rotuloDaOrigem } from '../lotes/entradaDasLinhas.js';
 import { Prisma } from '@prisma/client';
 
 import { AppError } from '../../shared/errors/AppError.js';
@@ -45,7 +45,6 @@ import {
   garantirPesoBase,
   invalido,
   normal,
-  pesoAntesDoEvento,
   pesoDerivado,
   pesoNaData,
   pesoNum,
@@ -78,8 +77,6 @@ import { reciboDeOrigemDoFato, registrosPosterioresDoMovimento, vinculosCausaisD
  * @typedef {{ posicao_id: string, origem_id: string, delta: number }} PartidaComOrigem
  */
 
-/** Limite de origens numa junção (o mesmo do comando R2C e do modelo por origem). */
-const MAX_ORIGENS_JUNCAO = 20;
 
 // ─── Utilidades comuns do modelo novo ──────────────────────────────────────
 
@@ -149,17 +146,17 @@ const origensAtuais = async (tx, clienteId, posicaoIds) => {
   /** @type {Map<string, any[]>} */
   const m = new Map(ids.map((id) => [id, []]));
   if (!ids.length) return m;
-  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_lote: string|null, motivo_entrada: string|null, data_entrada: Date|null, nome: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
-    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
+  const linhas = /** @type {Array<{posicao_id: string, origem_id: string, cabecas: number, numero_entrada: string|null, tipo: string|null, data_entrada: Date|null, fornecedor_nome: string|null, cidade_origem: string|null, estado_origem: string|null, sistema_produtivo: string|null}>} */ (await tx.$queryRaw`
+    SELECT x.posicao_id, x.origem_id, SUM(x.delta)::int AS cabecas, l.numero_entrada, l.tipo, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
       FROM "PartidaRebanho" x
-      LEFT JOIN "Lote" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
+      LEFT JOIN "CADANIMAIS" l ON l.cliente_id = x.cliente_id AND l.id = x.origem_id
      WHERE x.cliente_id = ${clienteId} AND x.posicao_id = ANY(${ids}::text[]) AND x.ativa AND x.origem_id IS NOT NULL
-     GROUP BY x.posicao_id, x.origem_id, l.numero_lote, l.motivo_entrada, l.data_entrada, l.nome, l.sistema_produtivo
+     GROUP BY x.posicao_id, x.origem_id, l.numero_entrada, l.tipo, l.data_entrada, l.fornecedor_nome, l.cidade_origem, l.estado_origem, l.sistema_produtivo
     HAVING SUM(x.delta) <> 0`);
   for (const l of linhas) {
     m.get(l.posicao_id)?.push({
-      origem_id: l.origem_id, cabecas: l.cabecas, numero_entrada: l.numero_lote ?? null, tipo: l.motivo_entrada ?? null,
-      data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null, rotulo: l.nome ?? null, sistema_produtivo: l.sistema_produtivo ?? null,
+      origem_id: l.origem_id, cabecas: l.cabecas, numero_entrada: l.numero_entrada ?? null, tipo: l.tipo ?? null,
+      data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null, rotulo: rotuloDaOrigem({ ...l, data_entrada: l.data_entrada ? diaDoBanco(l.data_entrada) : null }), sistema_produtivo: l.sistema_produtivo ?? null,
     });
   }
   for (const lista of m.values()) lista.sort((a, b) => compararOrigens({ ...a, saldo: a.cabecas }, { ...b, saldo: b.cabecas }));
@@ -202,7 +199,7 @@ const comSaldoNaData = async (tx, clienteId, posicoes, areaId, dia) => {
   return m;
 };
 
-/** Mesma ordem estável do modelo por origem (numero_lote — nulo nos grupos — e id). */
+/** Mesma ordem estável do modelo por origem (numero_lote da posição — nulo nos grupos — e id). */
 const ordemEstavel = (a, b) => {
   const n = (p) => (/^\d+$/.test(String(p.numero_lote ?? '').trim()) ? Number(String(p.numero_lote).trim()) : Number.POSITIVE_INFINITY);
   return n(a) - n(b) || String(a.numero_lote ?? '').localeCompare(String(b.numero_lote ?? '')) || String(a.id).localeCompare(String(b.id));
@@ -260,13 +257,17 @@ const concluir = async (tx, contexto, { e, evento, partidas, envolvidas, antes, 
 
 // ─── Entrada (cadastro da entrada de animais) ──────────────────────────────
 
-/** Linhas da entrada (uma por categoria) — sem linha gravada, a entrada antiga é uma linha só (como o modelo por origem). */
-const linhasDaEntrada = (lote) => (Array.isArray(lote.linhas) && lote.linhas.length
-  ? lote.linhas.map((l) => ({ categoria: l.categoria, sexo: l.sexo ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, categoria_manejo_nome: l.categoria_manejo_nome ?? null, quantidade: Number(l.cabecas), peso: pesoNum(l.peso_medio_kg) }))
-  : [{ categoria: lote.categoria ?? null, sexo: lote.sexo ?? null, categoria_manejo_id: lote.categoria_manejo_id ?? null, categoria_manejo_nome: lote.categoria_manejo_nome ?? null, quantidade: Number(lote.quantidade_entrada ?? lote.quantidade_cabecas), peso: pesoNum(lote.peso_entrada_kg) ?? pesoNum(lote.peso_medio_kg) }]);
+/**
+ * Linhas da entrada (uma por categoria). Etapa 3B-2: toda entrada com cabeças tem linha gravada (sem linha, nada
+ * entra). A categoria vazia de uma entrada antiga sem categoria é o grupo sem categoria (null), como antes.
+ */
+const linhasDaEntrada = (lote) => (Array.isArray(lote.linhas)
+  ? [...lote.linhas].sort((a, b) => Number(a.ordem ?? 0) - Number(b.ordem ?? 0))
+    .map((l) => ({ categoria: l.categoria || null, sexo: l.sexo ?? null, categoria_manejo_id: l.categoria_manejo_id ?? null, categoria_manejo_nome: l.categoria_manejo_nome ?? null, quantidade: Number(l.cabecas), peso: pesoNum(l.peso_medio_kg) }))
+  : []);
 
 /**
- * ENTRADA — par de `registrarEntradaSeAtivo` (rebanhoLedgerService). Uma posição de GRUPO por linha da entrada (na
+ * ENTRADA — par de `registrarEntrada` (rebanhoLedgerService). Uma posição de GRUPO por linha da entrada (na
  * área de entrada; o identificador do grupo é o da entrada), partida `+cabeças` com `origem_id = lote.id`, peso da
  * linha ponderado com o que o grupo já tinha na data (peso desconhecido contamina: `pesoDerivado`/`combinarPesos`),
  * todas as linhas no MESMO evento ENTRADA (`operation_id = entrada-<lote.id>`, `dados.lote_id`, `dados.modelo`,
@@ -282,8 +283,8 @@ export const registrarEntradaPastoCategoria = async (tx, contexto, lote, ativaca
   const clienteId = auth.clienteId;
   const linhas = linhasDaEntrada(lote);
   const quantidade = linhas.reduce((t, l) => t + (Number(l.quantidade) || 0), 0);
-  const areaId = lote.area_entrada_id ?? lote.area_atual_id;
-  if (!areaId) throw invalido('lote precisa de área de entrada no ledger', { field: 'area_entrada_id' });
+  const areaId = lote.area_destino_id;
+  if (!areaId) throw invalido('lote precisa de área de entrada no ledger', { field: 'area_destino_id' });
   if (!lote.data_entrada) throw invalido('lote precisa de data de entrada no ledger', { field: 'data_entrada' });
   const dia = diaDoBanco(lote.data_entrada);
   await exigirDiaNoLedger(tx, clienteId, ativacao, dia);
@@ -354,6 +355,21 @@ export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lo
   }
   const eventos = [...new Map(partidas.map((p) => [p.evento_id, p.evento])).values()];
   const tocadas = [...new Set(partidas.map((p) => p.posicao_id))];
+  // D-PROD-410: as cabeças vieram de um evento AGREGADO da ativação (saldo de abertura ou migração) que também pôs
+  // outras origens no mesmo grupo — o peso gravado é a média das origens e não se separa por origem. Excluir só esta
+  // entrada deixaria as outras com o peso errado; recusa (o grupo fica como está).
+  for (const ev of eventos) {
+    if (eventoDaEntradaDoLote(ev, lote.id)) continue;
+    const outra = await tx.partidaRebanho.findFirst({
+      where: { cliente_id: clienteId, evento_id: ev.id, posicao_id: { in: tocadas }, ativa: true, NOT: { origem_id: lote.id } },
+      select: { posicao_id: true },
+    });
+    if (outra) {
+      throw new AppError('REBANHO_ENTRADA_ABERTURA_COMPARTILHADA', 'as cabeças desta entrada vieram do saldo de abertura junto com outras entradas do mesmo grupo; o peso do grupo é a média delas e não se separa — a entrada não pode ser excluída sozinha (nada foi alterado)', {
+        details: { id: lote.id, evento_id: ev.id, evento_tipo: ev.tipo, posicao_id: outra.posicao_id },
+      });
+    }
+  }
   // Nada depois: nenhum fato ativo posterior à entrada nos grupos dela (o grupo é compartilhado com outras origens).
   for (const ev of eventos) {
     const depois = await fatoPosteriorNasPosicoes(tx, clienteId, tocadas, { id: ev.id, dia: diaDoBanco(ev.data_operacional), registrado_em: ev.registrado_em }, { excluir: eventos.map((x) => x.id) });
@@ -818,96 +834,6 @@ export const rebanhoPastoCategoria = (tx, contexto, e, deps, ativacao) => {
   return mudancaCategoriaPastoCategoria(tx, contexto, e, deps, ativacao);
 };
 
-// ─── Junção ────────────────────────────────────────────────────────────────
-
-/**
- * JUNÇÃO — par de `juncaoNoLedger` (sai na etapa 4). Grupo igual já é a mesma posição; entre identificadores
- * diferentes vira um movimento TOTAL por origem (todas as cabeças de cada origem da fonte, na data, vão para o
- * grupo principal com a mesma origem). Sem `linhagem` (a composição se lê das partidas).
- * @param {Tx} tx @param {Contexto} contexto @param {any} e @param {{SEXOS: readonly string[]}} deps @param {Ativacao} ativacao
- * @returns {Promise<{httpStatus: number, body: Record<string, unknown>}>}
- */
-export const juncaoPastoCategoria = async (tx, contexto, e, deps, ativacao) => {
-  const auth = exigirAuthContext(contexto?.auth);
-  const clienteId = auth.clienteId;
-  const dia = diaDe(e.dataMovimentacao);
-  await exigirDiaNoLedger(tx, clienteId, ativacao, dia);
-  if (e.origens.length > MAX_ORIGENS_JUNCAO) throw recusa('JUNCAO_LOTE_INELEGIVEL', `no máximo ${MAX_ORIGENS_JUNCAO} origens por junção`);
-  const ids = [e.principalId, ...e.origens];
-  const { area, areas, posicoes } = await travarAreaEPosicoes(tx, clienteId, e.empresaId, e.areaId, ids);
-  for (const id of ids) {
-    const p = posicoes.get(id);
-    if (!p || p.empresa_id !== e.empresaId) throw new AppError('POSICAO_REBANHO_NOT_FOUND', 'posição não encontrada nesta empresa', { details: { posicao_id: id } });
-  }
-  await exigirPosicoesDoModelo(tx, clienteId, ids.map((id) => posicoes.get(id)));
-  for (const id of ids) {
-    const p = posicoes.get(id);
-    if (p.area_id !== area.id || p.quantidade_cabecas <= 0) throw recusa('JUNCAO_LOTE_INELEGIVEL', 'posição fora da área ou sem cabeças', { posicao_id: id, area_atual_id: p.area_id, quantidade_cabecas: p.quantidade_cabecas });
-  }
-  const principal = posicoes.get(e.principalId);
-  if (!deps.SEXOS.some((s) => normal(s) === normal(principal.sexo))) throw recusa('JUNCAO_CLASSIFICACAO_DIVERGENTE', 'a posição principal não tem sexo definido', { posicao_id: principal.id, campo: 'sexo' });
-  for (const id of e.origens) {
-    const o = posicoes.get(id);
-    const campos = [];
-    if (!principal.categoria || normal(o.categoria) !== normal(principal.categoria)) campos.push('categoria');
-    if (normal(o.sexo) !== normal(principal.sexo)) campos.push('sexo');
-    if ((o.categoria_manejo_id ?? null) !== (principal.categoria_manejo_id ?? null)) campos.push('categoria_manejo_id');
-    if (campos.length) throw recusa('JUNCAO_CLASSIFICACAO_DIVERGENTE', 'as posições não têm a mesma classificação', { posicao_id: o.id, campos });
-  }
-  const evento = await criarEvento(tx, {
-    clienteId, empresaId: e.empresaId, tipo: TIPOS_EVENTO.JUNCAO, dia, usuarioId: auth.usuarioId, operationKey: e.operationKey,
-    dados: comModelo({ principal_posicao_id: principal.id, origem_posicao_ids: e.origens, area_id: area.id, ...(e.observacoes ? { observacoes: e.observacoes } : {}) }),
-  });
-  for (const id of ids) await garantirPesoBase(tx, clienteId, posicoes.get(id));
-  const sP = await saldoNaData(tx, clienteId, principal.id, dia);
-  const repartidor = criarRepartidor(await saldosPorOrigemNaData(tx, clienteId, e.origens, dia, { antesDe: evento }));
-  let acumulado = sP;
-  const entradasDePeso = [];
-  const pesosDasOrigens = new Map();
-  /** @type {PartidaComOrigem[]} */
-  const partidas = [];
-  const pedidos = new Map();
-  const contribuicoes = [];
-  for (const id of e.origens) {
-    const o = posicoes.get(id);
-    const q = await saldoNaData(tx, clienteId, o.id, dia);
-    if (q <= 0) throw recusa('JUNCAO_LOTE_INELEGIVEL', 'a posição de origem não tinha cabeças na data da junção', { posicao_id: o.id, data: dia });
-    // Movimento TOTAL: todas as cabeças de cada origem que a fonte tinha no fato vão para o principal, mesma origem.
-    const porOrigem = repartidor.tudo(o.id);
-    const movidas = porOrigem.reduce((t, pt) => t + pt.quantidade, 0);
-    if (movidas <= 0) throw recusa('JUNCAO_LOTE_INELEGIVEL', 'a posição de origem não tinha cabeças na data da junção', { posicao_id: o.id, data: dia });
-    entradasDePeso.push({ q: movidas, posicao_id: o.id, peso_informado: null });
-    pesosDasOrigens.set(o.id, (await pesoAntesDoEvento(tx, clienteId, o.id, dia, evento)) ?? null);
-    acumulado += movidas;
-    for (const pt of porOrigem) partidas.push({ posicao_id: o.id, origem_id: pt.origem_id, delta: -pt.quantidade }, { posicao_id: principal.id, origem_id: pt.origem_id, delta: pt.quantidade });
-    pedidos.set(o.id, movidas);
-    contribuicoes.push({ posicao_id: o.id, nome: o.nome, quantidade: movidas, origens: porOrigem });
-  }
-  await inserirPartidasComOrigem(tx, { clienteId, empresaId: e.empresaId, eventoId: evento.id, dia, partidas });
-  ponto('apos_primeira_partida');
-  const peso = (await registrarPesosDerivados(tx, { clienteId, empresaId: e.empresaId, evento, dia, destinos: new Map([[principal.id, entradasDePeso]]) })).get(principal.id) ?? null;
-  return concluir(tx, contexto, {
-    e, evento, partidas, envolvidas: ids, antes: posicoes, areas, pedidos, dia,
-    dadosPonte: {
-      tipo: 'Junção de Lotes',
-      lote: principal.nome,
-      lote_id: principal.id,
-      quantidade_animais: acumulado - sP,
-      data_movimentacao: e.dataMovimentacao,
-      area_origem_id: area.id,
-      area_origem_nome: area.nome,
-      categoria_animal: principal.categoria ?? null,
-      juncao: {
-        principal: { lote_id: principal.id, posicao_id: principal.id, lote_entrada_id: null, nome: principal.nome, numero_lote: null, quantidade_antes: sP, quantidade_depois: acumulado, peso_antes_kg: pesoNum(principal.peso_medio_kg), peso_depois_kg: peso },
-        politica_peso: peso === null ? 'desconhecido_sem_media' : 'media_ponderada',
-        total_cabecas: acumulado,
-      },
-      linhas: contribuicoes.map((c) => ({ lote_id: c.posicao_id, posicao_id: c.posicao_id, lote_entrada_id: null, nome: c.nome, numero_lote: null, quantidade: c.quantidade, peso_medio_kg: pesosDasOrigens.get(c.posicao_id) ?? null, origens: c.origens })),
-      ...(e.observacoes ? { observacoes: e.observacoes } : {}),
-    },
-  });
-};
-
 // ─── Correção de entrada ───────────────────────────────────────────────────
 
 const bloqueio = (motivo, detalhes = {}) => ({ elegivel: false, motivo, detalhes });
@@ -916,8 +842,8 @@ const bloqueio = (motivo, detalhes = {}) => ({ elegivel: false, motivo, detalhes
  * Elegibilidade da CORREÇÃO DE ENTRADA — par de `avaliarNoLedger` (loteCorrecaoEntradaService). Elegível só se TODAS
  * as partidas da origem (`origem_id = lote.id`, ativas ou não) são do evento ENTRADA próprio e nada depois toca o
  * grupo; senão `{bloqueio}` com motivo `origem_com_movimento` (o comando responde LOTE_CORRECAO_ENTRADA_BLOQUEADA).
- * Entrada trazida do modelo antigo por uma migração ainda não desfeita: motivo `entrada_migrada` (a volta restaura
- * a partida como a migração a gravou; corrigir aqui quebraria a conferência da volta).
+ * Entrada trazida do modelo antigo pela migração da etapa 3A: motivo `entrada_migrada` (a partida foi reapontada ou
+ * dividida pela migração; corrigi-la reescreveria o histórico migrado). Só entradas lançadas no modelo novo se corrigem.
  * @param {Tx} tx
  * @param {string} clienteId
  * @param {any} lote
@@ -928,15 +854,13 @@ export const avaliarCorrecaoEntradaPastoCategoria = async (tx, clienteId, lote, 
   void ativacao;
   const partidas = await tx.partidaRebanho.findMany({ where: { cliente_id: clienteId, origem_id: lote.id }, include: { evento: true } });
   if (!partidas.length) return { bloqueio: bloqueio('entrada_sem_posicao_no_ledger') };
-  // Entrada que veio do modelo antigo pela migração (partida reapontada ou dividida numa migração não desfeita): a
-  // volta devolve a partida com o delta e a posição gravados na migração, então uma correção feita no modelo novo
-  // faria a conferência da volta divergir (REBANHO_VOLTA_DIVERGENTE). Só entradas lançadas depois da ativação se corrigem.
-  const migrada = await tx.rebanhoMigracaoItem.findFirst({
-    where: { cliente_id: clienteId, tipo: { in: ['partida_reapontada', 'partida_dividida'] }, registro_id: { in: partidas.map((p) => p.id) }, migracao: { desfeita_em: null } },
-    select: { migracao_id: true },
-  });
-  if (migrada) return { bloqueio: bloqueio('entrada_migrada', { migracao_id: migrada.migracao_id }) };
   const eventos = new Map(partidas.map((p) => [p.evento.id, p.evento]));
+  // Entrada que veio do modelo antigo pela migração da etapa 3A: o evento dela é do modelo antigo (sem `dados.modelo`;
+  // a migração reapontou ou dividiu a partida e não reescreveu evento). A partida guarda o que a migração gravou, então
+  // não se reescreve. Só entradas lançadas no modelo novo se corrigem. (Etapa 3B-2: o rastreio da migração saiu do
+  // banco; o evento sem `dados.modelo` é a mesma prova.)
+  const antigo = [...eventos.values()].find((ev) => !(ev.dados && typeof ev.dados === 'object' && 'modelo' in ev.dados));
+  if (antigo) return { bloqueio: bloqueio('entrada_migrada', { evento_id: antigo.id }) };
   for (const ev of eventos.values()) {
     if (eventoDaAtivacao(ev)) return { bloqueio: bloqueio('entrada_por_ativacao_agregada', { evento_id: ev.id, tipo: ev.tipo }) };
   }

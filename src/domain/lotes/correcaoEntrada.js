@@ -121,9 +121,10 @@ export const camposDaCorrecaoDeEntrada = (lote, form) => {
   const pares = [
     ['categoria', lote?.categoria_entrada ?? lote?.categoria, form?.categoria],
     ['categoria_manejo_id', lote?.categoria_manejo_entrada_id ?? lote?.categoria_manejo_id, form?.categoria_manejo_id],
-    ['sexo', lote?.sexo, form?.sexo],
+    // Etapa 3C: o sexo da entrada é o da primeira linha (o cabeçalho não guarda mais sexo).
+    ['sexo', lote?.linhas?.[0]?.sexo ?? lote?.sexo, form?.sexo],
     ['setor_id', lote?.setor_id, form?.setor_id],
-    ['area_entrada_id', lote?.area_entrada_id, form?.area_entrada_id],
+    ['area_destino_id', lote?.area_destino_id, form?.area_destino_id],
   ];
   for (const [campo, antes, depois] of pares) {
     if (texto(antes) !== texto(depois)) campos[campo] = texto(depois);
@@ -134,9 +135,11 @@ export const camposDaCorrecaoDeEntrada = (lote, form) => {
 /** Campos que a edição do cadastro NUNCA manda pelo PATCH genérico (vão pela correção). */
 export const CAMPOS_FORA_DO_PATCH = Object.freeze([
   'quantidade_cabecas', 'quantidade_entrada', 'area_atual_id', 'area_atual_nome', 'setor_id', 'setor_nome',
-  'area_entrada_id', 'area_entrada_nome', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo',
+  'area_destino_id', 'area_destino_nome', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo',
   'peso_medio_kg', 'categoria_entrada', 'categoria_manejo_entrada_id', 'categoria_manejo_entrada_nome',
   'peso_entrada_kg', 'data_entrada',
+  // Etapa 3C: a situação e o nome saíram do cabeçalho da entrada (o servidor recusa a situação e ignora o nome).
+  'status', 'nome',
 ]);
 
 const comparavel = (v) => {
@@ -164,13 +167,13 @@ export const somenteCamposAlterados = (anterior, dados) => {
 
 /**
  * R1-R2: campos ADMINISTRATIVOS do lançamento da entrada (mesma lista do
- * servidor) e o tipo usado para comparar sem diferença espúria
+ * servidor; etapa 3C: sem `nome`, o rótulo é calculado) e o tipo usado para comparar sem diferença espúria
  * ("" = null; "0"/0 em campo numérico vazio do formulário não conta).
  */
 export const CAMPOS_ADMINISTRATIVOS_DA_ENTRADA = Object.freeze({
-  nome: 'texto', identificador_nome: 'texto', identificador_sigla: 'texto', identificador_cor: 'texto',
+  identificador_nome: 'texto', identificador_sigla: 'texto', identificador_cor: 'texto',
   sistema_produtivo: 'texto', observacoes: 'texto',
-  motivo_entrada: 'texto', motivo_ajuste: 'texto', motivo_outros: 'texto', origem: 'texto', fornecedor_id: 'texto',
+  tipo: 'texto', motivo_ajuste: 'texto', motivo_outros: 'texto', origem: 'texto', fornecedor_id: 'texto',
   fornecedor_nome: 'texto', nota_fiscal: 'texto', chave_nfe: 'texto', numero_gta: 'texto', cidade_origem: 'texto',
   estado_origem: 'texto', valor_total_compra: 'numero', valor_por_cabeca: 'numero', valor_frete: 'numero',
   campos_personalizados: 'json',

@@ -165,12 +165,11 @@ export const propagarNomeDoSetor = async (tx, clienteId, setorId, setorNome) => 
 /**
  * Gado por área, numa consulta agregada por tenant (G4).
  *
- * A fonte é a MESMA do Mapa Geral (`mapaCacheService.lotes`): empresa com o
- * ledger de rebanho ativado (`RebanhoLedgerAtivacao`) mostra as POSIÇÕES com
- * saldo (`PosicaoRebanho.quantidade_cabecas > 0`); as demais mostram os lotes
- * `status = 'Ativo'` (não excluídos) pela `area_atual_id`. Só conta gado da
- * mesma empresa da área, como o mapa, que filtra lotes e áreas pela empresa
- * selecionada.
+ * A fonte é a MESMA do Mapa Geral: as POSIÇÕES (grupos) com saldo
+ * (`PosicaoRebanho.quantidade_cabecas > 0`). Etapa 3C: toda fazenda está no
+ * ledger — o caminho que lia o saldo do cabeçalho da entrada (`area_atual_id`,
+ * `status`) saiu com as colunas. Só conta gado da mesma empresa da área, como o
+ * mapa, que filtra grupos e áreas pela empresa selecionada.
  *
  * @param {string} clienteId
  * @param {{areaIds?: string[] | null, tx?: import('@prisma/client').Prisma.TransactionClient}} [opcoes]
@@ -181,27 +180,12 @@ export const gadoPorArea = async (clienteId, { areaIds = null, tx } = {}) => {
   if (Array.isArray(areaIds) && areaIds.length === 0) return new Map();
   const soAreas = Array.isArray(areaIds) ? Prisma.sql`AND a.id = ANY(${areaIds}::text[])` : Prisma.empty;
   const linhas = /** @type {Array<{area_id: string, cabecas: number, kg: number}>} */ (await cliente.$queryRaw`
-    WITH ledger AS (
-      SELECT empresa_id FROM "RebanhoLedgerAtivacao" WHERE cliente_id = ${clienteId}
-    ), gado AS (
-      SELECT p.area_id, p.quantidade_cabecas AS cab, COALESCE(p.peso_medio_kg, 0) AS peso
-        FROM "PosicaoRebanho" p
-        JOIN "AreaPastagem" a ON a.cliente_id = p.cliente_id AND a.id = p.area_id AND a.empresa_id = p.empresa_id
-       WHERE p.cliente_id = ${clienteId} ${soAreas}
-         AND p.quantidade_cabecas > 0
-         AND p.empresa_id IN (SELECT empresa_id FROM ledger)
-      UNION ALL
-      SELECT l.area_atual_id AS area_id, l.quantidade_cabecas AS cab, COALESCE(l.peso_medio_kg, 0) AS peso
-        FROM "Lote" l
-        JOIN "AreaPastagem" a ON a.cliente_id = l.cliente_id AND a.id = l.area_atual_id AND a.empresa_id = l.empresa_id
-       WHERE l.cliente_id = ${clienteId} ${soAreas}
-         AND l.status = 'Ativo' AND l.excluido_em IS NULL
-         AND l.quantidade_cabecas > 0
-         AND l.empresa_id NOT IN (SELECT empresa_id FROM ledger)
-    )
-    SELECT area_id, SUM(cab)::float8 AS cabecas, SUM(cab * peso)::float8 AS kg
-      FROM gado
-     GROUP BY area_id`);
+    SELECT p.area_id, SUM(p.quantidade_cabecas)::float8 AS cabecas, SUM(p.quantidade_cabecas * COALESCE(p.peso_medio_kg, 0))::float8 AS kg
+      FROM "PosicaoRebanho" p
+      JOIN "AreaPastagem" a ON a.cliente_id = p.cliente_id AND a.id = p.area_id AND a.empresa_id = p.empresa_id
+     WHERE p.cliente_id = ${clienteId} ${soAreas}
+       AND p.quantidade_cabecas > 0
+     GROUP BY p.area_id`);
   return new Map(linhas.map((l) => [l.area_id, { cabecas: Number(l.cabecas) || 0, kg: Number(l.kg) || 0 }]));
 };
 

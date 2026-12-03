@@ -5,7 +5,7 @@
 import {
   listLotesDisponiveis,
   listSaldoEstoque,
-  listMovimentosEstoque,
+  listMovimentosEstoque, listDocumentosEstoque,
   getMovimentoEstoque,
   getPreviaExclusaoMovimento,
   listOpcoesProdutosEstoque,
@@ -48,6 +48,29 @@ export const listarMovimentosEstoque = async (empresaId, opts = {}) => {
   const limit = opts.limit ?? POR_PAGINA_ESTOQUE;
   if (!empresaId) return paginaVazia(limit);
   return listMovimentosEstoque({
+    empresa_id: empresaId,
+    produto_id: textoOuIndefinido(opts.produtoId),
+    local_estoque_id: textoOuIndefinido(opts.localId),
+    origem_sistema: textoOuIndefinido(opts.origem),
+    tipo_movimentacao: textoOuIndefinido(opts.tipo),
+    data_de: textoOuIndefinido(opts.dataDe),
+    data_ate: textoOuIndefinido(opts.dataAte),
+    q: textoOuIndefinido(opts.q),
+    incluir_excluidos: opts.incluirExcluidos === true ? 'true' : undefined,
+    limit,
+    cursor: textoOuIndefinido(opts.cursor),
+  });
+};
+
+/**
+ * D-PROD-418: os movimentos agrupados por documento (uma linha por entrada, saída, ajuste ou transferência, com os
+ * produtos dentro). Os mesmos filtros de `listarMovimentosEstoque`.
+ * @param {string|null} empresaId @param {any} [opts]
+ */
+export const listarDocumentosEstoque = async (empresaId, opts = {}) => {
+  const limit = opts.limit ?? POR_PAGINA_ESTOQUE;
+  if (!empresaId) return paginaVazia(limit);
+  return listDocumentosEstoque({
     empresa_id: empresaId,
     produto_id: textoOuIndefinido(opts.produtoId),
     local_estoque_id: textoOuIndefinido(opts.localId),

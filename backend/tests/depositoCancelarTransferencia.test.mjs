@@ -9,7 +9,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import {
   cancelarTransferencia as cancelarNoServico,
@@ -46,8 +46,8 @@ let seq = 0;
 const cenario = async () => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda ${c}` } });
-  const e2 = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda 2 ${c}` } });
+  const e = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda ${c}` } });
+  const e2 = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda 2 ${c}` } });
   const p = await prisma().produto.create({ data: { cliente_id: c, empresa_id: e.id, numero_produto: String(++seq + 1000), nome_produto: 'Sal mineral', unidade_principal_estoque: 'KG' } });
   const outro = await prisma().produto.create({ data: { cliente_id: c, empresa_id: e.id, numero_produto: String(++seq + 1000), nome_produto: 'Ureia', unidade_principal_estoque: 'KG' } });
   const local = (nome) => prisma().localEstoque.create({ data: { cliente_id: c, numero_local: String(++seq + 5000), nome } });
@@ -400,5 +400,70 @@ describe('D-PROD-268 depósito — POST cancelar-transferencia', () => {
     assert.deepEqual(await camadas(x, x.galpao), origemAntes);
     assert.equal(await prisma().movimentacaoEstoque.count({ where: { cliente_id: x.c, tipo_detalhado: TIPO_ESTORNO_TRANSFERENCIA_ENVIADA } }), 1);
     await reconciliacaoLimpa(x);
+  });
+});
+
+describe('D-PROD-421 — transferência de vários produtos (um documento)', () => {
+  const VARIOS = '/movimentacoes-estoque/comandos/transferencia-locais-varios';
+  const transferirVarios = (x, itens, extra = {}) => chamar('POST', VARIOS, x.token, {
+    operation_id: `trv-${randomUUID()}`, empresa_id: x.e.id, local_origem_id: x.galpao.id, local_destino_id: x.barracao.id, itens, ...extra,
+  });
+
+  test('transfere os produtos numa transação; as pernas levam o grupo; a lista por documento mostra um documento só; reconciliação limpa', async () => {
+    const x = await cenario();
+    await entrar(x, '100', '2');
+    await entrar(x, '50', '3', x.galpao, x.outro);
+    const op = `trv-${randomUUID()}`;
+    const itens = [{ produto_id: x.p.id, quantidade: 40 }, { produto_id: x.outro.id, quantidade: 10 }];
+    const r = await transferirVarios(x, itens, { operation_id: op });
+    assert.equal(r.statusCode, 201, r.body);
+    const corpo = r.json();
+    assert.match(corpo.grupo_id, /^trg_/);
+    assert.equal(corpo.itens.length, 2);
+    const pernas = await prisma().movimentacaoEstoque.findMany({ where: { cliente_id: x.c, lancamento_origem_id: corpo.grupo_id } });
+    assert.equal(pernas.length, 4);
+    assert.ok(pernas.every((m) => m.origem_sistema === 'deposito' && m.status === 'Ativa'));
+    const docs = (await chamar('GET', `/estoque/documentos${qs({ empresa_id: x.e.id })}`, x.token)).json();
+    const trf = docs.items.find((d) => d.tipo_documento === 'transferencia');
+    assert.equal(trf.transferencia_grupo_id, corpo.grupo_id);
+    assert.equal(trf.itens_quantidade, 2);
+    assert.deepEqual(trf.itens.map((i) => i.produto_nome).sort(), ['Sal mineral', 'Ureia']);
+    assert.equal(docs.items.filter((d) => d.tipo_documento === 'transferencia').length, 1);
+    await reconciliacaoLimpa(x);
+    // Reenvio com a mesma chave e o mesmo corpo: replay, sem nada novo.
+    const mesmo = await transferirVarios(x, itens, { operation_id: op });
+    assert.equal(mesmo.statusCode, 200, mesmo.body);
+    assert.equal(mesmo.json().replay, true);
+    assert.equal(await prisma().movimentacaoEstoque.count({ where: { cliente_id: x.c, lancamento_origem_id: corpo.grupo_id } }), 4);
+  });
+
+  test('tudo ou nada: um produto sem saldo recusa a transferência inteira; produto repetido é recusado', async () => {
+    const x = await cenario();
+    await entrar(x, '100', '2');
+    const antes = await retrato(x);
+    const r = await transferirVarios(x, [{ produto_id: x.p.id, quantidade: 40 }, { produto_id: x.outro.id, quantidade: 10 }]);
+    assert.equal(r.statusCode >= 400 && r.statusCode < 500, true, r.body);
+    const depois = await retrato(x);
+    assert.deepEqual(depois.movimentos, antes.movimentos);
+    assert.deepEqual(depois.lotes, antes.lotes);
+    const rep = await transferirVarios(x, [{ produto_id: x.p.id, quantidade: 1 }, { produto_id: x.p.id, quantidade: 2 }]);
+    erro(rep, 400, 'REQUEST_VALIDATION_FAILED', 'produto_repetido');
+  });
+
+  test('excluir o grupo estorna todos os pares numa operação; reconciliação limpa; segunda vez é 404', async () => {
+    const x = await cenario();
+    await entrar(x, '100', '2');
+    await entrar(x, '50', '3', x.galpao, x.outro);
+    const { grupo_id: grupo } = (await transferirVarios(x, [{ produto_id: x.p.id, quantidade: 40 }, { produto_id: x.outro.id, quantidade: 10 }])).json();
+    const r = await chamar('POST', `/movimentacoes-estoque/transferencias/${grupo}/cancelar`, x.token, { empresa_id: x.e.id, motivo: 'lançada errada', operation_id: opId() });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(r.json().pares.length, 2);
+    const pernas = await prisma().movimentacaoEstoque.findMany({ where: { cliente_id: x.c, lancamento_origem_id: grupo } });
+    assert.ok(pernas.every((m) => m.status === 'Estornada'));
+    await reconciliacaoLimpa(x);
+    const docs = (await chamar('GET', `/estoque/documentos${qs({ empresa_id: x.e.id })}`, x.token)).json();
+    assert.equal(docs.items.filter((d) => d.tipo_documento === 'transferencia').length, 0);
+    const de_novo = await chamar('POST', `/movimentacoes-estoque/transferencias/${grupo}/cancelar`, x.token, { empresa_id: x.e.id, motivo: 'lançada errada', operation_id: opId() });
+    assert.equal(de_novo.statusCode, 404, de_novo.body);
   });
 });

@@ -28,9 +28,9 @@ const SELECAO = Object.freeze({
   data_conclusao: true,
   area_id: true,
   area_nome: true,
-  lote_id: true,
   posicao_id: true,
-  lote_nome: true,
+  // Etapa 5 (D-PROD-412): o nome do grupo vem do próprio grupo (as colunas lote_id/lote_nome não são mais lidas).
+  posicao: { select: { nome: true } },
   ponto_suplementacao_id: true,
   coordenadas: true,
   responsavel_id: true,

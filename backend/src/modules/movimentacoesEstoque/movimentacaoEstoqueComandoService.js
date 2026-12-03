@@ -16,6 +16,7 @@
  * idempotência (quantidade em Number, mesmas chaves e ordem) — um recibo antigo
  * continua dando replay. Todas as validações novas ficam DENTRO de `executar`.
  */
+import { randomUUID } from 'node:crypto';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
@@ -50,6 +51,10 @@ import {
 
 const TIPO_SAIDA = 'saida_suplementacao';
 const TIPO_TRANSFERENCIA = 'transferencia_locais';
+/** D-PROD-421: a transferência de vários produtos (um recibo, uma transação). */
+const TIPO_TRANSFERENCIA_VARIOS = 'transferencia_locais_varios';
+/** D-PROD-421: no máximo tantos produtos numa transferência. */
+export const MAXIMO_ITENS_TRANSFERENCIA = 50;
 
 // Uma sequência ÚNICA de movimentos por tenant: o motor numera no fim com a
 // mesma entidade que o CRUD de movimentos usa (fail-closed se divergirem).
@@ -447,4 +452,107 @@ export const comandoTransferenciaEntreLocais = async (contexto, entrada) => {
     return { ...resultado.body, replay: true };
   }
   return resultado.body;
+};
+
+/**
+ * D-PROD-421 — TRANSFERÊNCIA DE VÁRIOS PRODUTOS entre os mesmos dois depósitos, numa transação só (tudo ou nada) e um
+ * recibo idempotente. Cada produto vira o par de sempre (Saída `transferencia_enviada` + Entrada
+ * `transferencia_recebida`, pelo motor); todas as pernas levam o id do grupo em `lancamento_origem_id`, que faz delas
+ * um documento na lista de Movimentos. Produtos repetidos são recusados (some a quantidade numa linha só).
+ * @param {{requestId: string, auth: any}} contexto
+ * @param {Record<string, any>} entrada { operation_id, empresa_id, local_origem_id, local_destino_id, data_movimentacao?,
+ *   observacoes?, itens: [{ produto_id, quantidade? | unidade_lancamento + quantidade_lancamento, lotes? }] }
+ */
+export const comandoTransferenciaVarios = async (contexto, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
+  const operationKey = exigirOperationId(String(entrada.operation_id ?? ''));
+  const empresaId = String(entrada.empresa_id || '').trim();
+  const localOrigemId = String(entrada.local_origem_id || '').trim();
+  const localDestinoId = String(entrada.local_destino_id || '').trim();
+  if (localOrigemId === localDestinoId) {
+    throw new AppError('REQUEST_VALIDATION_FAILED', 'Origem e destino devem ser distintos', { details: { field: 'local_destino_id', reason: 'invalid' } });
+  }
+  const brutos = Array.isArray(entrada.itens) ? entrada.itens : [];
+  if (!brutos.length || brutos.length > MAXIMO_ITENS_TRANSFERENCIA) {
+    throw new AppError('REQUEST_VALIDATION_FAILED', `Informe de 1 a ${MAXIMO_ITENS_TRANSFERENCIA} produtos`, { details: { field: 'itens', reason: 'quantidade_de_itens' } });
+  }
+  const itens = brutos.map((i, linha) => ({
+    linha,
+    produtoId: String(i?.produto_id || '').trim(),
+    corpo: i ?? {},
+    quantidade: i?.quantidade === undefined || i?.quantidade === null ? null : parseNumero(i.quantidade),
+    lotes: normalizarLotesEscolhidos(i?.lotes),
+    unidade: unidadeDoCorpo(i ?? {}),
+  }));
+  const vistos = new Set();
+  for (const i of itens) {
+    if (!i.produtoId) throw new AppError('REQUEST_VALIDATION_FAILED', 'Produto obrigatório', { details: { field: `itens[${i.linha}].produto_id`, reason: 'required', linha: i.linha } });
+    if (vistos.has(i.produtoId)) {
+      throw new AppError('REQUEST_VALIDATION_FAILED', 'O mesmo produto aparece em duas linhas: some as quantidades numa linha só', { details: { field: `itens[${i.linha}].produto_id`, reason: 'produto_repetido', linha: i.linha } });
+    }
+    vistos.add(i.produtoId);
+  }
+  const fingerprint = fingerprintDePayload({
+    empresa_id: empresaId, local_origem_id: localOrigemId, local_destino_id: localDestinoId,
+    data_movimentacao: entrada.data_movimentacao ?? null, observacoes: entrada.observacoes ?? null,
+    itens: itens.map((i) => ({ produto_id: i.produtoId, quantidade: i.quantidade, ...(i.lotes ? { lotes: i.lotes } : {}), ...unidadeNoFingerprint(i.unidade) })),
+  });
+
+  const resultado = await emTransacao(TRANSACAO_CURTA, async (tx) => executarComIdempotencia(tx, {
+    clienteId: cli,
+    operationKey,
+    tipoOperacao: TIPO_TRANSFERENCIA_VARIOS,
+    fingerprint,
+    executar: async () => {
+      await exigirEmpresaDoTenant(tx, cli, empresaId);
+      const instante = dataMovimentacaoDeEntrada(entrada.data_movimentacao);
+      for (const i of itens) if (!i.unidade) kgDeEntrada(i.corpo.quantidade);
+      const locais = await exigirLocaisEstoque(tx, cli, [
+        { id: localOrigemId, field: 'local_origem_id', exigirAtivo: false },
+        { id: localDestinoId, field: 'local_destino_id', exigirAtivo: true },
+      ]);
+      // Todos os produtos travados de uma vez (em ordem de id, pelo motor), antes de ler qualquer lote.
+      await travarProdutosEstoque(tx, cli, empresaId, itens.map((i) => i.produtoId));
+      const origem = /** @type {{ id: string, nome: string }} */ (locais.get(localOrigemId));
+      const destino = /** @type {{ id: string, nome: string }} */ (locais.get(localDestinoId));
+      const grupoId = `trg_${randomUUID()}`;
+      const pares = [];
+      for (const i of itens) {
+        const produto = await exigirProdutoDaEmpresa(tx, cli, i.produtoId, empresaId);
+        const { kg, colunas: colunasUnidade } = await quantidadeDoComando(tx, cli, produto, i.corpo, i.unidade, null);
+        const t = await aplicarTransferenciaEstoque(tx, contexto, {
+          empresaId,
+          produto,
+          origem: { id: origem.id, nome: origem.nome },
+          destino: { id: destino.id, nome: destino.nome },
+          quantidadeKg: kg,
+          instante,
+          grupoId,
+          numeros: { saida: numeroMovimentoProvisorio(), entrada: numeroMovimentoProvisorio() },
+          contextoErro: { field: `itens[${i.linha}].quantidade`, linha: i.linha },
+          lotes: i.lotes,
+          complemento: (plano) => ({
+            observacoes: comporObservacoes(entrada.observacoes, plano.fatias),
+            custo_medio_antes: paraBanco(plano.custoMedioAntes, CASAS_CUSTO),
+            custo_medio_depois: paraBanco(plano.custoMedioDepois, CASAS_CUSTO),
+            ...colunasUnidade,
+          }),
+        });
+        pares.push(t);
+      }
+      // Numeração no FIM, na ordem das linhas (saída, entrada de cada produto).
+      await numerarMovimentos(tx, cli, pares.flatMap((t) => [t.saida.id, t.entrada.id]));
+      const publicos = [];
+      for (const t of pares) {
+        const s = comoPublico(await relerMovimento(tx, cli, t.saida.id));
+        const e = comoPublico(await relerMovimento(tx, cli, t.entrada.id));
+        await registrarEvento(contexto, { acao: 'create', entidade: 'MovimentacaoEstoque', entidadeId: t.saida.id, dadosNovos: s }, tx);
+        await registrarEvento(contexto, { acao: 'create', entidade: 'MovimentacaoEstoque', entidadeId: t.entrada.id, dadosNovos: e }, tx);
+        publicos.push({ movimentacao_saida: s, movimentacao_entrada: e, rateio: rateioLegado(t.fatias) });
+      }
+      return { httpStatus: 201, body: { committed: true, operation_id: operationKey, replay: false, grupo_id: grupoId, itens: publicos } };
+    },
+  }));
+  return resultado.replay ? { ...resultado.body, replay: true } : resultado.body;
 };

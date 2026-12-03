@@ -87,10 +87,6 @@ export const cancelarMovimentacaoMapaNativa = (id, corpo) =>
 export const executarManejoRebanhoNativo = (corpo) =>
   nativeRequest(`${CAMINHO}/comandos/manejo-rebanho`, { method: 'POST', body: corpo, autenticado: true }, ctx('executarManejoRebanho'));
 
-/** Comando atômico de junção de lotes (R2C-P1, D-PROD-104). Só online. */
-export const executarJuncaoLotesNativo = (corpo) =>
-  nativeRequest(`${CAMINHO}/comandos/juncao-lotes`, { method: 'POST', body: corpo, autenticado: true }, ctx('executarJuncaoLotes'));
-
 /** Comando atômico de baixa multi-lote — Morte/Abate (R2D-P1, D-PROD-105). Só online. */
 export const executarBaixaRebanhoNativo = (corpo) =>
   nativeRequest(`${CAMINHO}/comandos/baixa-rebanho`, { method: 'POST', body: corpo, autenticado: true }, ctx('executarBaixaRebanho'));
@@ -98,6 +94,17 @@ export const executarBaixaRebanhoNativo = (corpo) =>
 /** R2E-P1 (D-PROD-107): posições do ledger da empresa (`{ativo, data_corte, itens}`). */
 export const listarPosicoesRebanhoNativo = (empresaId) =>
   nativeRequest(`/rebanho/posicoes?empresa_id=${encodeURIComponent(empresaId)}`, { autenticado: true }, ctx('listarPosicoesRebanho'));
+
+/**
+ * Etapa 5 (D-PROD-412): cabeças × dias de cada grupo do pasto no período [de, ate) — o fechamento do consumo do cocho.
+ * @param {{ empresaId: string, de: string, ate: string, posicaoIds: string[] }} p
+ */
+export const consultarCabecasNoPeriodoNativo = ({ empresaId, de, ate, posicaoIds }) =>
+  nativeRequest(
+    `/rebanho/periodo?empresa_id=${encodeURIComponent(empresaId)}&de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}&posicao_ids=${encodeURIComponent(posicaoIds.join(','))}`,
+    { autenticado: true },
+    ctx('consultarCabecasNoPeriodo')
+  );
 
 /** R2E-P1: transferência retroativa no ledger (uma confirmação = um POST). Só online. */
 /** D-PROD-139: Editar Informação da posição (nome e identificação). Só online; nunca vai para a fila. */
@@ -132,9 +139,6 @@ export const removerMovimentacaoDosCachesOffline = (id) => removerRegistroDosCac
 export const pendenciasOfflineDaMovimentacao = (id) => pendenciasOfflineDoRegistro(ENTIDADE_OFFLINE, id);
 /** Nome do evento de janela emitido a cada mudança da fila offline (inclusive ao sincronizar). */
 export const eventoMudancaFilaOffline = () => getOfflineSyncEventName();
-
-export const elegibilidadeCancelamentoMovimentacaoMapaNativa = (id) =>
-  nativeRequest(`${CAMINHO}/${encodeURIComponent(id)}/elegibilidade-cancelamento`, { autenticado: true }, ctx('elegibilidadeCancelamentoMovimentacaoMapa'));
 
 export const movimentacaoMapaPort = offlineStorageDisponivel()
   ? createOfflineEntityAdapter({

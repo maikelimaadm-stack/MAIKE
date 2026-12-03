@@ -650,6 +650,9 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
 
         return {
           empresa_id: empresaSelecionadaId,
+          // Etapa 5 (D-PROD-412): o grupo do pasto (pasto × categoria). `lote_id` segue com o mesmo id para o servidor
+          // antigo e a fila do aparelho; o servidor guarda só `posicao_id` e as origens do grupo na data.
+          posicao_id: lote.posicao_id ?? null,
           lote_id: lote.id,
           lote_nome: lote.nome,
           categoria: lote.categoria,

@@ -52,13 +52,13 @@ const gradePropsSpy = vi.fn();
 vi.mock("@/components/cadastro/base1/CadastroBase1Grade", () => ({
   default: (props) => {
     gradePropsSpy(props);
-    return <div data-testid="grade-lotes">{props.rows.map((r) => r.numero_lote).join(",")}</div>;
+    return <div data-testid="grade-lotes">{props.rows.map((r) => r.numero_entrada).join(",")}</div>;
   },
 }));
 
-const LOTE_1 = { id: "l1", numero_lote: "1", nome: "TESTE", origem: "AJUSTE", empresa_id: "emp-1", status: "Ativo", quantidade_entrada: 500, quantidade_cabecas: 450 };
-const LOTE_2 = { id: "l2", numero_lote: "2", nome: "TESTE", origem: "MOVIMENTAÇÃO", empresa_id: "emp-1", status: "Ativo", quantidade_entrada: 50, quantidade_cabecas: 50 };
-const NASC = { id: "l3", numero_lote: "3", nome: "BEZERROS", origem: "Nascimento", empresa_id: "emp-1", status: "Ativo", quantidade_entrada: 3, quantidade_cabecas: 3 };
+const LOTE_1 = { id: "l1", numero_entrada: "1", nome: "TESTE", origem: "AJUSTE", empresa_id: "emp-1", status: "Ativo", quantidade_entrada: 500, quantidade_cabecas: 450 };
+const LOTE_2 = { id: "l2", numero_entrada: "2", nome: "TESTE", origem: "MOVIMENTAÇÃO", empresa_id: "emp-1", status: "Ativo", quantidade_entrada: 50, quantidade_cabecas: 50 };
+const NASC = { id: "l3", numero_entrada: "3", nome: "BEZERROS", origem: "Nascimento", empresa_id: "emp-1", status: "Ativo", quantidade_entrada: 3, quantidade_cabecas: 3 };
 
 const renderPagina = async () => {
   const { default: CadastroLotes } = await import("@/pages/CadastroLotes");
@@ -124,14 +124,14 @@ describe("Cadastro de Lotes — só entradas, nada do que acontece depois", () =
 });
 
 describe("Editar/excluir só sem nada depois da entrada (D-PROD-87)", () => {
-  const LIVRE = { id: "l9", numero_lote: "9", nome: "NOVO", origem: "COMPRA", empresa_id: "emp-1", status: "Ativo", quantidade_entrada: 40, quantidade_cabecas: 40, area_entrada_id: "a1", area_atual_id: "a1" };
+  const LIVRE = { id: "l9", numero_entrada: "9", nome: "NOVO", origem: "COMPRA", empresa_id: "emp-1", status: "Ativo", quantidade_entrada: 40, quantidade_cabecas: 40, area_destino_id: "a1", area_atual_id: "a1" };
   const selecionar = async (id) => {
     await waitFor(() => expect(gradePropsSpy).toHaveBeenCalled());
     await act(async () => gradePropsSpy.mock.calls.at(-1)[0].onSelectionChange([id]));
   };
 
   it("lote 1 (com movimentação ATIVA): Editar não libera; Excluir consulta o servidor, explica o motivo e não confirma", async () => {
-    serviceMock.listarLotes.mockResolvedValue([{ ...LOTE_1, area_entrada_id: "a1", area_atual_id: "a1" }, LIVRE]);
+    serviceMock.listarLotes.mockResolvedValue([{ ...LOTE_1, area_destino_id: "a1", area_atual_id: "a1" }, LIVRE]);
     serviceMock.listarIdsDeLotesComRegistros.mockResolvedValue(new Set(["l1"]));
     serviceMock.consultarExclusaoDeLotes.mockResolvedValue([{ id: "l1", tipo: "bloqueado", motivo: "movimentacao_ativa" }]);
     await renderPagina();
@@ -150,7 +150,7 @@ describe("Editar/excluir só sem nada depois da entrada (D-PROD-87)", () => {
   });
 
   it("MAIKE-LOTES-R1: lote com histórico SÓ cancelado — Excluir pede confirmação explicando que os cancelados ficam para auditoria", async () => {
-    serviceMock.listarLotes.mockResolvedValue([{ ...LOTE_1, area_entrada_id: "a1", area_atual_id: "a1" }]);
+    serviceMock.listarLotes.mockResolvedValue([{ ...LOTE_1, area_destino_id: "a1", area_atual_id: "a1" }]);
     serviceMock.listarIdsDeLotesComRegistros.mockResolvedValue(new Set(["l1"]));
     serviceMock.consultarExclusaoDeLotes.mockResolvedValue([{ id: "l1", tipo: "exclusao_logica", motivo: "historico_somente_cancelado" }]);
     await renderPagina();
@@ -177,14 +177,8 @@ describe("Editar/excluir só sem nada depois da entrada (D-PROD-87)", () => {
     }
   });
 
-  it("lote que mudou desde a entrada sem registro que o cite (destino de unificação): também travado", async () => {
-    serviceMock.listarLotes.mockResolvedValue([{ ...LIVRE, quantidade_cabecas: 80 }]);
-    await renderPagina();
-    await waitFor(() => expect(serviceMock.listarIdsDeLotesComRegistros).toHaveBeenCalled());
-    await selecionar("l9");
-    fireEvent.click(screen.getByRole("button", { name: /Editar/ }));
-    expect(notifyWarning).toHaveBeenCalledWith("Entrada com histórico", expect.stringMatching(/não pode ser editada/));
-  });
+  // Etapa 3C (D-PROD-413): saiu o caso "lote que mudou desde a entrada" (o cabeçalho da entrada não tem mais saldo para
+  // comparar com o que entrou; o que trava a edição é o registro que cita a entrada).
 
   it("lote sem nada depois da entrada: Editar abre a edição e Excluir pede confirmação", async () => {
     serviceMock.listarLotes.mockResolvedValue([LIVRE]);

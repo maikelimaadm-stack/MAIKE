@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { criarTenant, criarApp, autenticarNoApp, limparBanco, encerrar } from './helpers.mjs';
+import { criarTenant, criarApp, autenticarNoApp, limparBanco, encerrar, criarEmpresaNoLedger } from './helpers.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../../scripts/ops/inicializar-tenant-maike.mjs', import.meta.url));
 const SENHA = 'Pasto-Verde_Chuva-2026!';
@@ -28,7 +28,7 @@ const contar = async () => {
   return {
     clientes: await p.cliente.count(),
     usuarios: await p.usuario.count(),
-    lotes: await p.lote.count(),
+    lotes: await p.entradaAnimais.count(),
     auditoria: await p.auditLog.count(),
     categorias: await p.categoria.count(),
     historicos: await p.historicoLancamentoTarefa.count(),
@@ -43,16 +43,16 @@ const semear = async () => {
   for (const t of [a, b]) {
     const c = t.cliente.id;
     await p.permissao.create({ data: { cliente_id: c, user_email: t.usuario.login, is_admin: true } });
-    const emp = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'E', nome: 'EMPRESA' } });
+    const emp = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'E', nome: 'EMPRESA' } });
     const setor = await p.setor.create({ data: { cliente_id: c, empresa_id: emp.id, numero_setor: '1', nome: 'S' } });
     const area = await p.areaPastagem.create({ data: { cliente_id: c, empresa_id: emp.id, setor_id: setor.id, setor_nome: 'S', numero_area: '1', nome: 'A', tamanho_hectares: 1 } });
-    const lote = await p.lote.create({ data: { cliente_id: c, empresa_id: emp.id, numero_lote: '1', nome: 'L', quantidade_cabecas: 5, quantidade_entrada: 5, motivo_entrada: 'Compra' } });
+    const lote = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: emp.id, numero_entrada: '1', tipo: 'Compra' } });
     void area;
     const pai = await p.categoria.create({ data: { cliente_id: c, numero_categoria: '1', nome: 'PAI' } });
     await p.categoria.create({ data: { cliente_id: c, numero_categoria: '2', nome: 'FILHA', categoria_pai_id: pai.id } });
     const g = await p.grupoAtividade.create({ data: { cliente_id: c, nome_grupo: 'G' } });
     const tt = await p.tipoTarefa.create({ data: { cliente_id: c, nome_tipo: 'T', grupo_atividade_id: g.id, grupo_atividade_nome: 'G' } });
-    const tarefa = await p.lancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, titulo: 'X', tipo: 'Tarefa', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T', lote_id: lote.id } });
+    const tarefa = await p.lancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, titulo: 'X', tipo: 'Tarefa', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T' } });
     await p.historicoLancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, tarefa_id: tarefa.id, evento: 'criada', data_evento: new Date() } });
     await p.movimentacaoMapa.create({ data: { cliente_id: c, empresa_id: emp.id } });
     await p.auditLog.create({ data: { cliente_id: c, usuario_id: t.usuario.id, acao: 'criar', entidade: 'Lote', entidade_id: lote.id, request_id: 'req-teste' } });
@@ -268,7 +268,7 @@ describe('inicializar-tenant-maike (operação única)', () => {
     assert.equal(rodar(['--sistema', SID, '--executar'], [frase, SENHA, SENHA]).status, 0);
     const p = prisma();
     const cli = await p.cliente.findFirst();
-    await p.empresa.create({ data: { cliente_id: cli.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'REAL', nome: 'EMPRESA REAL' } });
+    await criarEmpresaNoLedger(p, { data: { cliente_id: cli.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'REAL', nome: 'EMPRESA REAL' } });
     for (const argv of [['--sistema', SID], ['--sistema', SID, '--executar']]) {
       const r = rodar(argv, ['x', SENHA, SENHA]);
       assert.equal(r.status, 1);

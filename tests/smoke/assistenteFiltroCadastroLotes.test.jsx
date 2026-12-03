@@ -47,8 +47,8 @@ vi.mock("@/components/cadastro/base1/CadastroBase1Grade", () => ({
 }));
 
 const LOTES = [
-  { id: "l1", numero_lote: "1", nome: "LOTE A", quantidade_entrada: 50, quantidade_cabecas: 50, sexo: "Macho", empresa_id: "emp-1", status: "Ativo" },
-  { id: "l2", numero_lote: "2", nome: "LOTE B", quantidade_entrada: 20, quantidade_cabecas: 20, sexo: "Fêmea", empresa_id: "emp-1", status: "Ativo" },
+  { id: "l1", numero_entrada: "1", identificador_nome: "LOTE A", quantidade_entrada: 50, quantidade_cabecas: 50, sexo: "Macho", empresa_id: "emp-1", status: "Ativo" },
+  { id: "l2", numero_entrada: "2", identificador_nome: "LOTE B", quantidade_entrada: 20, quantidade_cabecas: 20, sexo: "Fêmea", empresa_id: "emp-1", status: "Ativo" },
 ];
 
 const pedirFiltro = async (filtros) => {

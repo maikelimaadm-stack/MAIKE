@@ -41,13 +41,11 @@ export const DEMO = Object.freeze({
     // entra por Entradas/Movimentações (motor físico); o cadastro nasce com 0.
     estoque_atual: 0,
   },
+  // Etapa 3C (D-PROD-413): a entrada de demonstração não tem nome nem saldo no cabeçalho (o rótulo é calculado; as
+  // cabeças entram pelo cadastro da entrada, com o fato no ledger). Aqui ela fica sem cabeças: só o vínculo da tarefa.
   lote: {
-    numero_lote: 'SEED-L01',
-    nome: 'Lote demo seed',
-    quantidade_cabecas: 25,
-    quantidade_entrada: 25,
-    motivo_entrada: 'Compra',
-    status: 'Ativo',
+    numero_entrada: 'SEED-L01',
+    tipo: 'Compra',
   },
   grupoAtividade: {
     nome_grupo: 'SEED Grupo Demo',
@@ -171,27 +169,23 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
     criados.push(`Produto ${DEMO.produto.numero_produto}`);
   }
 
-  const loteExistente = await prisma.lote.findUnique({
-    where: { cliente_id_numero_lote: { cliente_id: clienteId, numero_lote: DEMO.lote.numero_lote } },
+  const loteExistente = await prisma.entradaAnimais.findUnique({
+    where: { cliente_id_numero_entrada: { cliente_id: clienteId, numero_entrada: DEMO.lote.numero_entrada } },
   });
   if (loteExistente) {
-    ignorados.push(`Lote ${DEMO.lote.numero_lote}`);
+    ignorados.push(`Lote ${DEMO.lote.numero_entrada}`);
   } else {
-    await prisma.lote.create({
+    await prisma.entradaAnimais.create({
       data: {
         cliente_id: clienteId,
         empresa_id: empresaId,
-        numero_lote: DEMO.lote.numero_lote,
-        nome: DEMO.lote.nome,
-        quantidade_cabecas: DEMO.lote.quantidade_cabecas,
-        quantidade_entrada: DEMO.lote.quantidade_entrada,
-        motivo_entrada: DEMO.lote.motivo_entrada,
-        status: DEMO.lote.status,
+        numero_entrada: DEMO.lote.numero_entrada,
+        tipo: DEMO.lote.tipo,
         setor_id: setor?.id ?? null,
         setor_nome: setor?.nome ?? null,
       },
     });
-    criados.push(`Lote ${DEMO.lote.numero_lote}`);
+    criados.push(`Lote ${DEMO.lote.numero_entrada}`);
   }
 
   let grupo = await prisma.grupoAtividade.findUnique({
@@ -238,9 +232,7 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
     criados.push(`TipoTarefa ${DEMO.tipoTarefa.nome_tipo}`);
   }
 
-  const lote = await prisma.lote.findUnique({
-    where: { cliente_id_numero_lote: { cliente_id: clienteId, numero_lote: DEMO.lote.numero_lote } },
-  });
+  // Etapa 3C (D-PROD-413): a tarefa demo não cita a entrada de animais (a tarefa cita só o grupo do pasto).
 
   const lancExistente = await prisma.lancamentoTarefa.findFirst({
     where: { cliente_id: clienteId, titulo: DEMO.lancamento.titulo },
@@ -260,8 +252,6 @@ export const seedDemoTenant = async (prisma, { clienteId, empresaId }) => {
         grupo_atividade_nome: grupo.nome_grupo,
         status: DEMO.lancamento.status,
         prioridade: DEMO.lancamento.prioridade,
-        lote_id: lote?.id ?? null,
-        lote_nome: lote?.nome ?? null,
         setor_nome: setor?.nome ?? null,
       },
     });

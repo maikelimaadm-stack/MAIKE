@@ -93,54 +93,39 @@ describe('L — cadastro de lotes', () => {
   });
 
   it('L3 — próximo número é max + 1, tolerando valor não numérico', () => {
-    expect(proximoNumeroLote([{ numero_lote: '7' }, { numero_lote: 'x' }, { numero_lote: 3 }])).toBe('8');
+    expect(proximoNumeroLote([{ numero_entrada: '7' }, { numero_entrada: 'x' }, { numero_entrada: 3 }])).toBe('8');
+    // Etapa 3D: registro guardado antes, só com o nome antigo.
+    expect(proximoNumeroLote([{ numero_lote: '9' }, { numero_entrada: '4' }])).toBe('10');
     expect(proximoNumeroLote([])).toBe('1');
   });
 
-  it('L4 — criar aplica empresa, status e campos personalizados (numero_lote no servidor)', async () => {
+  it('L4 — criar aplica empresa e campos personalizados (numero_entrada no servidor; etapa 3C: sem situação)', async () => {
     lotes.createLote.mockResolvedValue({ id: 'novo' });
-    await loteCadastro.criarLote({ nome: 'L' }, { empresaId: EMPRESA });
+    await loteCadastro.criarLote({}, { empresaId: EMPRESA });
     expect(lotes.createLote).toHaveBeenCalledWith(
       expect.objectContaining({
         empresa_id: EMPRESA,
-        status: 'Ativo',
         campos_personalizados: {},
-        motivo_entrada: 'Inventário',
+        tipo: 'Inventário',
       })
     );
-    expect(lotes.createLote.mock.calls[0][0]).not.toHaveProperty('numero_lote');
+    expect(lotes.createLote.mock.calls[0][0]).not.toHaveProperty('numero_entrada');
+    expect(lotes.createLote.mock.calls[0][0]).not.toHaveProperty('status');
   });
 
-  it('L4b — motivo_entrada maiúsculo vira enum do backend', async () => {
+  it('L4b — tipo maiúsculo vira enum do backend', async () => {
     lotes.createLote.mockResolvedValue({ id: 'novo' });
-    await loteCadastro.criarLote({ nome: 'L', motivo_entrada: 'COMPRA' }, { empresaId: EMPRESA });
+    await loteCadastro.criarLote({ nome: 'L', tipo: 'COMPRA' }, { empresaId: EMPRESA });
     expect(lotes.createLote).toHaveBeenCalledWith(
-      expect.objectContaining({ motivo_entrada: 'Compra' })
+      expect.objectContaining({ tipo: 'Compra' })
     );
   });
 
-  it('L5 — atualizar sincroniza referências depois de gravar', async () => {
-    lotes.updateLote.mockResolvedValue({ id: 'l1', nome: 'NOVO' });
-    await loteCadastro.atualizarLote('l1', { nome: 'NOVO' }, { registroAnterior: { nome: 'VELHO' } });
-    expect(lotes.updateLote).toHaveBeenCalled();
-    expect(lotes.sincronizarReferenciasLote).toHaveBeenCalledWith({
-      registro: { id: 'l1', nome: 'NOVO' },
-      registroAnterior: { nome: 'VELHO' },
-    });
-  });
-
-  // MAIKE-LOTES-R1: quem decide é o servidor (elegibilidade); listas da tela não autorizam nem bloqueiam.
-  it('L6 — delete guard bloqueia por código (servidor), não por texto', async () => {
-    lotes.consultarElegibilidadeExclusaoLote.mockResolvedValue({ lote_id: 'l1', tipo: 'bloqueado', motivo: 'movimentacao_ativa' });
-    const erro = await loteCadastro.validarExclusaoDeLote('l1').catch((e) => e);
-    expect(hasApiErrorCode(erro, API_ERROR_CODES.LOTE_DELETE_BLOCKED)).toBe(true);
-    expect(getApiErrorMessage(erro)).not.toMatch(/undefined|\[object/);
-    expect(lotes.listMovimentacoes).not.toHaveBeenCalled();
-  });
-
-  it('L6b — servidor libera (física ou lógica): a guarda devolve o tipo', async () => {
-    lotes.consultarElegibilidadeExclusaoLote.mockResolvedValue({ lote_id: 'l1', tipo: 'exclusao_logica', motivo: 'historico_somente_cancelado' });
-    await expect(loteCadastro.validarExclusaoDeLote('l1')).resolves.toMatchObject({ tipo: 'exclusao_logica' });
+  it('L5 — etapa 3C (D-PROD-413): atualizar só grava o cadastro (sem sincronizar nome: a entrada não tem nome gravado)', async () => {
+    lotes.updateLote.mockResolvedValue({ id: 'l1', observacoes: 'NOVO' });
+    await loteCadastro.atualizarLote('l1', { observacoes: 'NOVO' }, { registroAnterior: { observacoes: 'VELHO' } });
+    expect(lotes.updateLote).toHaveBeenCalledWith('l1', { observacoes: 'NOVO', campos_personalizados: {} });
+    expect(lotes.sincronizarReferenciasLote).not.toHaveBeenCalled();
   });
 
   it('L7 — áreas ativas da empresa', async () => {
@@ -152,16 +137,6 @@ describe('L — cadastro de lotes', () => {
     expect((await loteCadastro.listarAreasAtivas(EMPRESA)).map((a) => a.id)).toEqual(['a1']);
   });
 
-  it('L8 — ids com movimentação vêm das duas origens, sem repetir', async () => {
-    lotes.listMovimentacoesPecuarias.mockResolvedValue([{ lote_id: 'l1', empresa_id: EMPRESA }]);
-    lotes.listTodasMovimentacoes.mockResolvedValue([
-      { lote_id: 'l1', empresa_id: EMPRESA },
-      { lote_id: 'l2', empresa_id: EMPRESA },
-      { lote_id: 'l3', empresa_id: 'outra' },
-    ]);
-    expect(await loteCadastro.listarIdsDeLotesComMovimentacao(EMPRESA)).toEqual(['l1', 'l2']);
-  });
-
   it('L9/L10 — categorias de manejo ativas e fornecedores por empresa', async () => {
     lotes.listCategoriasManejo.mockResolvedValue([
       { id: 'c1', empresa_id: EMPRESA, ativo: true }, { id: 'c2', empresa_id: EMPRESA, ativo: false },
@@ -169,6 +144,14 @@ describe('L — cadastro de lotes', () => {
     lotes.listFornecedores.mockResolvedValue([{ id: 'f1', empresa_id: EMPRESA }, { id: 'f2', empresa_id: 'x' }]);
     expect((await loteCadastro.listarCategoriasManejoAtivas(EMPRESA)).map((c) => c.id)).toEqual(['c1']);
     expect((await loteCadastro.listarFornecedores(EMPRESA)).map((f) => f.id)).toEqual(['f1']);
+  });
+
+  // Código morto fora do rebanho: sem chamador no app; a exclusão é decidida
+  // pelo servidor (`consultarExclusaoDeLotes`/`excluirLotes`).
+  it('L11 — o service não expõe mais leituras e guardas sem chamador', () => {
+    for (const nome of ['buscarLotePorId', 'listarIdsDeLotesComMovimentacao', 'validarExclusaoDeLote', 'excluirLote']) {
+      expect(loteCadastro[nome], nome).toBeUndefined();
+    }
   });
 
 });

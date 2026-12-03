@@ -264,27 +264,22 @@ const semear = async (rotulo) => {
         coordenadas: { coords: POLIGONO, cor: '#16a34a' },
       },
     });
-    await tx.lote.create({
+    // Etapa 3C (D-PROD-413): toda fazenda nasce no ledger (a API grava a ativação na criação da empresa).
+    await tx.rebanhoLedgerAtivacao.create({ data: { ...base, data_corte: new Date(`${somarDias(hojeEm(FUSO), -365)}T00:00:00.000Z`), modo: 'entradas', modelo: 'pasto_categoria', modelo_ativado_em: new Date() } });
+    const entradaCriada = await tx.entradaAnimais.create({
       data: {
         ...base,
-        numero_lote: '1',
-        nome: 'BOIS DE RECRIA NÍVEIS',
-        quantidade_cabecas: 100,
-        quantidade_entrada: 100,
-        categoria: 'Boi 13 a 24 meses',
-        sexo: 'Macho',
-        peso_medio_kg: '250.0000',
+        numero_entrada: '1',
         setor_id: setor.id,
         setor_nome: setor.nome,
-        area_entrada_id: area.id,
-        area_entrada_nome: area.nome,
-        area_atual_id: area.id,
-        area_atual_nome: area.nome,
+        area_destino_id: area.id,
+        area_destino_nome: area.nome,
         data_entrada: new Date(`${somarDias(hojeEm(FUSO), -60)}T00:00:00.000Z`),
-        motivo_entrada: 'Compra',
-        status: 'Ativo',
+        tipo: 'Compra',
       },
     });
+    // Etapa 3B-2 (D-PROD-411): o que entrou mora na linha da entrada (CADANIMAISLINHA).
+    await tx.entradaAnimaisLinha.create({ data: { cliente_id: base.cliente_id, empresa_id: base.empresa_id, ordem: 0, categoria: 'Boi 13 a 24 meses', sexo: 'Macho', cabecas: 100, peso_medio_kg: '250.0000', entrada_id: entradaCriada.id } });
     const local = await tx.localEstoque.create({ data: { cliente_id: c, numero_local: '1', nome: 'DEPÓSITO CENTRAL' } });
     const categoria = await tx.categoria.create({ data: { cliente_id: c, numero_categoria: '1', nome: 'SUPLEMENTOS' } });
     await tx.unidadeMedida.create({ data: { cliente_id: c, numero_unidade: '1', sigla: 'KG', descricao: 'QUILOGRAMA' } });

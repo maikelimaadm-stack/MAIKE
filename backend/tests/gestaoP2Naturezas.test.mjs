@@ -19,7 +19,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -54,8 +54,8 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e1 = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}` } });
-  const e2 = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${c}` } });
+  const e1 = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda 1 ${c}` } });
+  const e2 = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 2, apelido: 'E2', nome: `Fazenda 2 ${c}` } });
   const hash = (await p.usuario.findUnique({ where: { id: adm.usuario.id } })).senha_hash;
   const conta = async (permissao, extra = {}) => {
     const login = `op-${randomUUID().slice(0, 8)}`;
@@ -88,7 +88,7 @@ const fotografiaProibidas = async (clienteId) => {
   const p = prisma();
   const w = { where: { cliente_id: clienteId } };
   return JSON.stringify({
-    lote: await p.lote.count(w), produto: await p.produto.count(w), mov: await p.movimentacaoEstoque.count(w),
+    lote: await p.entradaAnimais.count(w), produto: await p.produto.count(w), mov: await p.movimentacaoEstoque.count(w),
     nota: await p.estoqueLoteNota.count(w), posicao: await p.posicaoRebanho.count(w), evento: await p.eventoRebanho.count(w),
     movMapa: await p.movimentacaoMapa.count(w), fornecedor: await p.fornecedor.count(w), cc: await p.centroCusto.count(w), cr: await p.centroResultado.count(w),
   });

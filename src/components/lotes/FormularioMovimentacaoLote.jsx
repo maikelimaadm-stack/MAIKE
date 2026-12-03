@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { useQuery } from "@tanstack/react-query";
 import { listarTodosPontosSuplementacao } from "@/services/mapaService";
 import { figuraDaPosicao, figuraDoGrupo, urlSubiconeLote } from "@/assets/icones/lotes";
-import { listarTodosLotes, listarEventosSuplementacao } from "@/services/loteManejoService";
+import { listarEventosSuplementacao } from "@/services/loteManejoService";
 import useSetorAreas from "@/hooks/useSetorAreas";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -174,15 +173,6 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
 
     verificarEventosAbertos();
   }, [areaSaidaResolvida, empresaSelecionadaId]);
-
-  const { data: todosLotes = [] } = useQuery({
-    queryKey: ['lotes', empresaSelecionadaId],
-    queryFn: async () => {
-      const all = await listarTodosLotes();
-      return all.filter((l) => l.empresa_id === empresaSelecionadaId && l.status === 'Ativo');
-    },
-    enabled: !!empresaSelecionadaId
-  });
 
   // Agrupar lotes por categoria
   const categoriasPorLote = lotesOriginais.reduce((acc, lote) => {

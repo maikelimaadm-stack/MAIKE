@@ -4338,7 +4338,7 @@ A auditoria do HEAD `0187cdd` encontrou sete achados (A–G). Esta revisão os f
   - Junção (1/5/20 origens, contribuições na `linhagem` do principal);
   - Transferência.
   Manejos retroativos distribuem pelo saldo NA DATA. A linha do tempo inteira é revalidada (409 `REBANHO_SALDO_HISTORICO_NEGATIVO` com data e área). O cancelamento genérico desativa partidas e pesos e remove contribuições.
-- **E — retroatividade desde a entrada real:** ativação `modo: 'entradas'` sem corte: um evento ENTRADA por cadastro na `data_entrada`. Recusa (`REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO`) se houver movimento legado ativo ou lote fora do estado de entrada. Para empresas de TESTE com histórico há o reset controlado `scripts/ops/reset-rebanho-empresa-teste.mjs`:
+- **E — retroatividade desde a entrada real:** ativação `modo: 'entradas'` sem corte: um evento ENTRADA por cadastro na `data_entrada`. Recusa (`REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO`) se houver movimento legado ativo ou lote fora do estado de entrada. Para empresas de TESTE com histórico há o reset controlado scripts/ops/reset-rebanho-empresa-teste.mjs (removido na etapa 3C, D-PROD-413):
   - escopo cliente+empresa;
   - simulação por padrão;
   - nome de confirmação e backup JSON antes de alterar;
@@ -4447,7 +4447,7 @@ Auditoria do HEAD `ce1ab5b`: três hipóteses reproduzidas em RED (PostgreSQL re
   - empresa ainda não migrada → 409 `REBANHO_CUTOVER_PENDENTE`;
   - os ramos que escreviam saldo em Lote foram REMOVIDOS do backend e do navegador (sem reserva).
 - **Empresa nova nasce ativada** (`modo: entradas`, na transação de criação). Não existe empresa nova no legado.
-- **Cutover das empresas existentes:** ação administrativa ÚNICA por `cliente_id + empresa_id` (`scripts/ops/cutover-rebanho.mjs`):
+- **Cutover das empresas existentes:** ação administrativa ÚNICA por `cliente_id + empresa_id` (scripts/ops/cutover-rebanho.mjs (removido na etapa 3C, D-PROD-413)):
   - diagnóstico somente leitura;
   - estratégias `entradas`, `reset_e_entradas` (reset autorizado, com backup e confirmação pelo nome) ou `saldo_abertura` (preserva o histórico);
   - assinatura por administrador do próprio cliente;
@@ -11827,4 +11827,254 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Onde:** `src/domain/mapa/pedidoDoEditor.js` (novo), `src/domain/mapa/cadastroPontosEmLote.js`, `src/Layout.jsx`, `src/pages/MapaGeral.jsx`, `src/pages/MapaCadastro.jsx`, `src/components/mapa/EditorNoMapa.jsx` (`soLote` virou `pedido`).
 - **Testes:** `tests/smoke/cadastroNoEditorD408.test.jsx` (N1 regra pura, N2 Cadastro, N3 editor com o pedido), `tests/smoke/cadastroNoEditorMapaGeralD408.test.jsx` (G1 a G5, com o MapaGeral real), `tests/smoke/permissoesPontaAPonta.test.jsx` (PERM-D408) e o ADM-03 de `menuAdministradorFazenda.test.js` (a regra nova do `podeVerEstaTela`). Ajustados de propósito: os que esperavam o `MapaDesenho` no `?novo=` e no "Editar no mapa" (`cadastroMapaCelularD333`, `cadastroMapaFecharD340`, `mapaCadastroNoDedoD361` MC-02/03, `cadastroMapaMotor`) agora conferem o endereço do editor do Mapa Geral; `pontosEmLoteD405` passou de `soLote` a `pedido` e lê o endereço do lote do módulo novo.
 
-<!-- Próxima decisão: D-PROD-409 -->
+## D-PROD-409 — Pontos em lote: o "Para todos" mostra os dados do tipo (cocho, depósito, bebedouro)
+
+**Data:** 2026-12-01 · **Origem:** o proprietário: "em pontos em lote quando escolho exemplo cocho não aparece as outras informações necessárias a preencher" · **Migration:** nenhuma · **APK:** não precisa (o painel é do site; o app recebe na próxima atualização do site) · **Relatório:** [`MAIKE-PONTOS-EM-LOTE-DADOS-D409-REPORT.md`](./MAIKE-PONTOS-EM-LOTE-DADOS-D409-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-409. O marcador passa a D-PROD-410. Conferir de novo antes do merge (regra A5).
+
+- **Antes:** no painel do lote (D-PROD-405), o "Para todos" pedia só tipo, nome e sigla. Escolhido "Cocho", nada mais aparecia; os campos obrigatórios do cocho (depósito, limite, metragem, cobertura) só existiam abrindo ponto a ponto, e o Salvar recusava o lote com "Selecione o depósito vinculado ao cocho." sem a pessoa ver onde preencher.
+- **Decisão:** escolhido o tipo no "Para todos", aparecem logo abaixo os **dados do tipo que valem para todos os pontos**, com os mesmos rótulos e opções do formulário de um ponto:
+  - **Cocho:** depósito de onde sai o produto (padrão "o mais perto de cada ponto", o depósito a até 20 m da D-PROD-405), produto padrão, limite (kg), metragem (m) e cobertura;
+  - **Depósito:** limite (kg) e estoque mínimo (kg);
+  - **Bebedouro:** tipo, capacidade de água (litros), origem da água e as rotinas de limpeza e inspeção (padrões 30 e 7 dias);
+  - outros tipos: nada a mais.
+- "Aplicar a todos" leva o tipo, os nomes em sequência e esses dados a cada ponto (`aplicarTipoATodos` com `dados`). Só entram os campos do tipo escolhido (`dadosComunsDoTipo`), e um campo deixado vazio **não apaga** o que o ponto já tinha. **Setor e pastos continuam os do lugar** de cada ponto (o pasto em que ele foi marcado): dependem do lugar, não valem para todos. Cada ponto continua podendo ser aberto e ajustado no formulário de sempre.
+- **Onde:** `src/domain/mapa/cadastroPontosEmLote.js` (`dadosComunsDoTipo`, `aplicarTipoATodos`), `src/components/mapa/PainelPontosEmLote.jsx`, `src/components/mapa/useLoteDePontos.js` (os depósitos da fazenda), `src/components/mapa/FormularioPonto.jsx` (`ProdutoSuplementacaoSelect` exportado, o mesmo seletor de produto), `src/styles/editor-no-mapa.css`.
+- **Testes:** `tests/smoke/pontosEmLoteDadosD409.test.jsx` (LD1 regra pura, LD2 painel); `pontosEmLoteD405` ganhou o seletor de produto no formulário falso.
+
+## D-PROD-410 — Rebanho por pasto × categoria, etapa 3B-1: o modelo antigo sai do código (sem a volta, sem junção)
+
+**Data:** 2026-12-01 · **Origem:** o proprietário, depois da ativação da FAZENDA KAIMAN I (D-PROD-407): remover o modelo antigo por completo, inclusive a volta; nenhuma fazenda volta ao modelo antigo · **Migration:** nenhuma (o `schema.prisma` não muda) · **Relatório:** [`REBANHO-ETAPA3B1-REPORT.md`](./REBANHO-ETAPA3B1-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-408; antes do merge, a `main` deu a D-PROD-408 ao Cadastro do Mapa e a D-PROD-409 aos pontos em lote, e esta passou a D-PROD-410. O marcador passa a D-PROD-411. Conferir de novo antes do merge (regra A5).
+
+- **Um modelo só:** todo comando do rebanho (entrada, exclusão e correção da entrada, transferência, morte/abate, nascimento, pesagem, mudança de categoria, identificador, editar informação, cancelamento) chama direto a implementação do modelo pasto × categoria. Saem o modelo por origem (`por_origem`), o desvio `ehPastoCategoria`, `modeloDaAtivacao` e as primitivas da identidade antiga (`posicaoDaIdentidade`, `moldeDe`, `chaveIdentidade`, a gravação de partida sem origem).
+- **Junção de lotes sai:** no modelo pasto × categoria o grupo igual no mesmo pasto já é um só (D-PROD-403). Saem a rota `POST /movimentacoes-mapa/comandos/juncao-lotes`, o comando, o botão "Juntar Lotes", o formulário e as funções de envio do app. As junções antigas continuam no histórico e no cancelamento; o POST genérico continua recusando junção (`JUNCAO_SOMENTE_POR_COMANDO`).
+- **A troca de modelo sai:** as rotas `/rebanho/modelo-novo/simulacao`, `ativacao`, `volta` e `situacao`, a volta, a migração e a conferência saem do código, com a trava `REBANHO_MODELO_NOVO_ATIVACAO`. As tabelas de rastreio (`RebanhoMigracaoModelo`, `RebanhoPosicaoMigrada`, `RebanhoMigracaoItem`) ficam no banco, sem mudança: a recusa de posição antiga (`REBANHO_POSICAO_MIGRADA`) e a guarda de nascimento ainda as leem.
+- **Ativação do ledger já no modelo novo:** `ativarEmpresaNaTransacao` (empresa nova, `POST /rebanho/ativacao` e o cutover) grava `modelo = 'pasto_categoria'`. No modo `entradas`, cada lote vira a ENTRADA dele pela mesma função do cadastro de uma entrada nova (grupo, origem, peso). No modo `saldo_abertura`, uma ABERTURA no corte põe o saldo de cada lote no grupo (área atual × classificação × identificador), com a origem = a entrada rastreada (ou o próprio lote, sem prova) e o peso do grupo ponderado. Não reusa o cálculo da migração: ele saiu, e montar os grupos direto é mais simples.
+- **Ativação antiga (`modelo` NULL):** sem partida ativa, o primeiro comando a passa ao modelo novo; com partida ativa, comandos e leituras recusam com 409 `REBANHO_MODELO_ANTIGO` (falha fechada). Os códigos da troca de modelo e da junção saem do catálogo.
+- **Toda partida com origem:** a única gravação de `PartidaRebanho` é `inserirPartidasComOrigem`, que recusa partida sem `origem_id` (preparo da 3B-2, que torna a coluna NOT NULL). A verificação (`GET /rebanho/verificacao`) conta QUALQUER partida ativa sem origem.
+- **Exclusão de entrada da abertura compartilhada:** a entrada cujas cabeças vieram de um evento agregado da ativação (saldo de abertura ou migração) junto com outras origens no mesmo grupo não é excluída sozinha (409 `REBANHO_ENTRADA_ABERTURA_COMPARTILHADA`): o peso gravado é a média e não se separa por origem.
+- **Gate:** `gate:rebanho-ssot` ganha a regra `P410-MODELO-UNICO` (nada do modelo antigo, da trava nem das rotas que saíram; partida só por `inserirPartidasComOrigem`, com a recusa; ativação só no serviço, com `modelo: MODELO_PASTO_CATEGORIA`), com 17 provas novas.
+- **Fica para a 3B-2:** rename `CADANIMAIS`, saída das colunas velhas (`PosicaoRebanho.lote_entrada_id`, `linhagem`, `numero_lote`; colunas de saldo do `Lote`), `origem_id` NOT NULL + FK, e a leitura de empresa sem ledger (`areaPastagemRepository`, cadastro de lotes).
+
+## D-PROD-411 — Rebanho por pasto × categoria, etapa 3B-2: CADANIMAIS e limpeza do banco (CONTRACT)
+
+**Data:** 2026-12-01 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA" (etapa 3B, segunda parte), depois da 3B-1 (D-PROD-410) · **Migration:** `20261203100000_rebanho_cadanimais_contract` (CONTRACT) · **Relatório:** [`REBANHO-ETAPA3B2-REPORT.md`](./REBANHO-ETAPA3B2-REPORT.md) · **Runbook:** [`REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-411 (a D-PROD-410 estava reservada pela PR #498, já mergeada). O marcador passa a D-PROD-412. Conferir de novo antes do merge (regra A5).
+
+- **Banco (CONTRACT, vigésima primeira entrada de `MIGRATIONS_CONTRACT_APROVADAS`, formato de sempre, sem resto):** depois da guarda pinada,
+  1. saem as 3 tabelas do rastreio da migração da etapa 3A (`RebanhoMigracaoItem`, `RebanhoPosicaoMigrada`, `RebanhoMigracaoModelo`): a volta saiu do código na 3B-1;
+  2. cada entrada com cabeças e sem linha ganha UMA linha em `CADANIMAISLINHA` (ordem 0, id `'linha_' || id`), das colunas que o servidor e o app já liam (`linhasDaEntrada`), inclusive a entrada excluída e a origem NASCIMENTO;
+  3. saem as posições antigas (chave que não começa por `["pc",`), vazias, com os pesos e as partidas INATIVOS que ainda as citavam;
+  4. `PosicaoRebanho` perde `lote_entrada_id` (FK e índice), `linhagem` e `numero_lote`;
+  5. `Lote` passa a **`CADANIMAIS`** (mesmos ids, OID, RLS, políticas e grants), com a pkey, as 4 FKs e os 9 índices renomeados; o model Prisma passa a **`EntradaAnimais`** com `@@map("CADANIMAIS")`;
+  6. `CADANIMAIS` perde as 7 colunas da entrada que as linhas guardam: `quantidade_entrada`, `categoria_entrada`, `categoria_manejo_entrada_id`, `categoria_manejo_entrada_nome`, `peso_entrada_kg`, `idade_media_meses`, `raca_predominante`;
+  7. `PartidaRebanho.origem_id` NOT NULL, com UNIQUE `(cliente_id, empresa_id, id)` em `CADANIMAIS` e a FK composta `(cliente_id, empresa_id, origem_id)`, RESTRICT;
+  8. `RebanhoLedgerAtivacao.modelo` NOT NULL DEFAULT `'pasto_categoria'`, com CHECK `modelo = 'pasto_categoria'`.
+- **Guarda (falha fechada):** recusa se alguma ativação não está no modelo `pasto_categoria`, se alguma partida não tem origem ou tem origem que não é entrada da mesma fazenda, se alguma posição antiga tem cabeças, partida ou peso ativos ou tarefa, se algum grupo tem `lote_entrada_id`/`numero_lote`/`linhagem`, se uma entrada que vai ganhar a linha não tem fazenda, se a soma das linhas de uma entrada difere de `quantidade_entrada`, ou se alguma função cita `"Lote"` ou o rastreio.
+- **Ficam no cabeçalho (com uso real):** as colunas de saldo do cadastro (`quantidade_cabecas`, `categoria`, `categoria_manejo_*`, `sexo`, `peso_medio_kg`, `area_atual_*`, `status`), lidas e gravadas pelo caminho da fazenda SEM ledger (cadastro, ocupação do pasto, ativação de fazenda antiga) — saem quando esse caminho sair; `nome` (o rótulo gravado, citado em documentos de outros módulos, na propagação de nomes e na busca); `setor_*` (propagação do nome do setor); `sistema_produtivo` (lido pela leitura dos grupos); `valor_por_cabeca` (entrada antiga sem a forma do preço); `origem` (separa entrada de lote gerado por manejo); `motivo_ajuste`/`motivo_outros` (do cadastro); `PosicaoRebanho.nome` (nome do grupo, gravado e lido). Os renames de coluna do plano (`numero_lote`→`numero_entrada`, `motivo_entrada`→`tipo`, `area_entrada_*`→`area_destino_*`) ficam para depois: mudariam o contrato da API, o app e o aparelho sem ganho no banco.
+- **Código:** o que entrou vem sempre das linhas (`entradaDasLinhas.js`: `resumoDasLinhas`, `comEntradaDasLinhas`). A resposta da API da entrada continua com os mesmos campos (`quantidade_entrada`, `categoria_entrada`, `categoria_manejo_entrada_*`, `peso_entrada_kg`), calculados das linhas. Corpo no formato antigo (sem `linhas`) vira uma linha; a origem NASCIMENTO nasce com a linha dela; a correção da entrada grava só a linha e o saldo do cabeçalho. A ativação lida é sempre do modelo novo (o desvio de `modelo` NULL e o código `REBANHO_MODELO_ANTIGO` saem). A entrada que veio da migração da etapa 3A é reconhecida pelo evento sem `dados.modelo` (antes, pelo rastreio que saiu). A posição antiga não existe mais: `REBANHO_POSICAO_MIGRADA` fica só como defesa.
+- **Ordem da release:** a CONTRACT é aplicada logo antes do merge (o runtime novo lê `CADANIMAIS`, o antigo lê `Lote`); a janela entre a aplicação e a publicação do servidor novo fica no runbook.
+- **Pendências:** renames de coluna; saída do caminho sem ledger (e das colunas de saldo do cabeçalho); documentos de outros módulos que citam ids de posições antigas (etapa 5).
+
+## D-PROD-412 — Rebanho por pasto × categoria, etapa 5: os outros módulos leem e gravam no rebanho novo
+
+**Data:** 2026-12-02 · **Origem:** prompt do proprietário "REBANHO POR PASTO × CATEGORIA" (etapa 5), depois da 3B-2 (D-PROD-411) · **Migration:** nenhuma (o `schema.prisma` não muda) · **Relatório:** [`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-412. O marcador passa a D-PROD-413. Conferir de novo antes do merge (regra A5).
+
+- **Retrato das origens (`loteVivo.js`):** sanidade (`AplicacaoMedicamento`, `EventoSanitario`), manejo técnico e suplementação (`SuplementacaoLote`, também pelo comando do lançamento do cocho) chamam `exigirLotesDosDocumentos(..., { origens: true })`. O documento que cita um grupo do pasto (`lote_id` com o id do grupo, ou `posicao_id`) grava `posicao_id`, `lote_id = null` e **`origens: [{origem_id, cabecas}]`**: o saldo por entrada de animais daquele grupo no fim do dia do documento (`data_aplicacao`, `data_evento`, `data_lancamento` ou `data`; sem data, hoje), das partidas ativas, na ordem de desempate do proporcional. O servidor calcula; o que o app mandar em `origens` é trocado. A edição recalcula (vale a verdade do rebanho na data do documento). As origens do retrato passam pela mesma trava `FOR SHARE` e recusa de entrada excluída (`LOTE_EXCLUIDO`) do `lote_id`. As movimentações não levam o retrato: a origem delas mora na partida. A leitura das partidas fica dentro do motor (`rebanhoLedger/rebanhoLedgerRetratos.js`), como pede o `gate:rebanho-ssot`.
+- **Documento antigo:** o que cita um grupo que já não existe (posição antiga, que saiu na 3B-2) ou uma entrada em `lote_id` é gravado e lido como antes, sem retrato. No histórico do grupo, os registros de outras fontes casam por `posicao_id` (e, no registro antigo, por `lote_id`); o que cita um grupo antigo continua no banco e nas listas, mas não aparece no histórico dos grupos de hoje (o rastreio da troca saiu na 3B-2).
+- **Tarefas:** a tarefa fica só no grupo do pasto (`LancamentoTarefa.posicao_id`). A API aceita `posicao_id` e, do app antigo e da fila do aparelho, `lote_id` com o id do grupo; `lote_id` vazio do app antigo **não tira** a tarefa do grupo (desde a 3B-2 a tarefa lida vinha com `lote_id` nulo e o app antigo devolvia esse nulo em toda edição). Id que não é grupo deste cliente → 404 `LOTE_NOT_FOUND`. O código não grava nem lê mais `lote_id`/`lote_nome` da tarefa: a resposta traz `lote_id: null`, `posicao_nome` e `lote_nome` (o nome do grupo, pela relação). O painel de tarefas do grupo filtra por `posicao_id` (antes comparava a entrada com o grupo). As colunas saem numa migration CONTRACT própria, junto com as leituras que ainda restam no cadastro de entradas (`loteExclusaoService`, `loteRepository`) e a regra de propagação do nome (`propagationRules`).
+- **Cocho (fechamento do consumo):** novo `GET /rebanho/periodo?empresa_id&de&ate&posicao_ids` (só leitura; até 367 dias e 200 grupos) devolve, por grupo, as cabeças × dias do período `[de, ate)` (saldo de fim de cada dia), os dias com cabeças, as cabeças no início e o último peso até o início. O fechamento (`calcularAlocacoesDoPeriodo`) reparte o consumo por essas cabeças-dia quando as linhas citam o grupo (`alocacoesPeloRebanhoDoPasto`), e a linha lançada sem peso usa o peso do grupo no início. Sem internet ou com erro, fica o rateio simples pelas cabeças do lançamento (o de sempre). As linhas antigas (só `lote_id`) seguem o cálculo antigo. O formulário do lançamento grava `posicao_id` em cada linha; `lote_id` continua indo (servidor antigo e fila). A fila do aparelho (`cocho.lancamento`) não muda de versão.
+- **Bebedouro:** "Animais consumindo água" soma os grupos com cabeças dos pastos do bebedouro, da mesma fonte do mapa (`bebedouroRebanhoService.js`, cópia do aparelho sem internet), e não mais `Lote.area_atual_id`.
+- **DELETE `/lancamentos-tarefa/:id` em produção (2026-12-01, 19:58–19:59):** os logs mostram 409 em 5 tentativas na mesma tarefa e em outra (`TAREFA_COM_EXECUCAO`, a única saída 409 do DELETE: a tarefa já teve início, pausa ou conclusão e só se cancela) e 404 em 2 tentativas numa terceira, cujo `GET …/comentarios` também deu 404 antes (a tarefa não estava no servidor: só na cópia do aparelho). Nenhum dos dois é do rebanho novo; fica registrado no relatório.
+
+## D-PROD-413 — Rebanho por pasto × categoria, etapa 3C: sai a fazenda sem ledger, o saldo e o nome do cabeçalho da entrada e o lote da tarefa (CONTRACT)
+
+**Data:** 2026-12-02 · **Origem:** pedido do proprietário "Rebanho — ETAPA 3C: sai o caminho da fazenda sem ledger e as colunas de saldo do cabeçalho da entrada", depois da 3B-2 (D-PROD-411); "nome sai de vez" (rótulo automático, plano seção 1.4) · **Migration:** `20261204100000_rebanho_cadanimais_cabecalho_contract` (CONTRACT) · **Relatório:** [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) · **Runbook:** [`REBANHO-ETAPA3C-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md)
+
+> **Numeração:** a etapa 5 (PR #502) ficou com D-PROD-412; depois do merge da `main` (`6a550ca3`), `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-413. O marcador passa a D-PROD-414. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** toda fazenda está no ledger do rebanho (modelo pasto × categoria). Não existe mais fazenda "sem ledger" com o saldo no cabeçalho da entrada, nem ativação de fazenda antiga, nem cutover.
+  1. **Empresa nova nasce no ledger:** `POST /empresas` grava a ativação na mesma transação (`ativarEmpresaNova`: só a fazenda vazia, modo `entradas`, modelo `pasto_categoria`, sem fato). Saem a rota `POST /rebanho/ativacao`, a ativação por saldo de abertura e a reconstrução pelas entradas (`ativarLedger`, `ativarEmpresaNaTransacao`), o cutover (scripts/ops/cutover-rebanho.mjs (removido na etapa 3C, D-PROD-413) e a biblioteca) e o reset de dados de teste "antes da ativação" (scripts/ops/reset-rebanho-empresa-teste.mjs (removido na etapa 3C, D-PROD-413)).
+  2. **Sem ativação, nada entra:** a entrada de animais (`registrarEntrada`) e os comandos do mapa recusam com 409 `REBANHO_LEDGER_INATIVO` e não gravam nada. Saem os códigos `REBANHO_CUTOVER_PENDENTE`, `ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER`, `REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO`, `REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO` e `REBANHO_ATIVACAO_LOTE_SEM_AREA`; entra `REBANHO_ATIVACAO_EMPRESA_NAO_VAZIA` (só para a ativação da fazenda nova).
+  3. **O cabeçalho da entrada é só o cadastro:** o saldo é dos grupos (posições e partidas). Saem do código e do banco `CADANIMAIS.quantidade_cabecas`, `categoria`, `categoria_manejo_id`, `categoria_manejo_nome`, `sexo`, `peso_medio_kg`, `area_atual_id`, `area_atual_nome`, `status` e `nome` (com a FK da área atual e os índices da área atual, da situação e do nome). A API da entrada deixa de devolver esses campos; o nome da entrada é o `rotulo` calculado (tipo · fornecedor ou cidade/UF · data). A ocupação do pasto (`gadoPorArea`), o mapa e o assistente leem só os grupos.
+  4. **Compatibilidade do app antigo e da fila do aparelho:** o corpo antigo continua aceito. Na criação sem `linhas`, as cabeças e a categoria viram a linha única (e `area_atual_id` sem `area_entrada_id` vale como área de entrada); `nome` e `status` são ignorados. No PATCH, os campos de saldo são recusados (409 `REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO`, como já era para a fazenda no ledger) e `nome` é ignorado; `estado_esperado` é aceito e ignorado.
+  5. **Histórico:** os nomes já gravados em documentos de outros módulos (`lote`, `lote_nome`) ficam como estão (a propagação do nome da entrada sai: `ORIGENS.Lote`). A busca de vínculo legado só por nome passa a olhar o rótulo e todo nome que a entrada teve, lido da auditoria dela.
+  6. **Tarefa só no grupo (fecha a pendência da etapa 5, D-PROD-412):** saem as últimas leituras de `LancamentoTarefa.lote_id`/`lote_nome` (a trava da exclusão da entrada em `loteExclusaoService` e `loteRepository`, a regra de exclusão do app em `src/domain/deleteRules.js`, a semente de demonstração e os testes que a gravavam). A tarefa não prende mais a entrada: quem a prende é o grupo (`posicao_id`, trava da exclusão do grupo). A API da tarefa continua aceitando `lote_id` (app antigo e fila: vira `posicao_id`) e devolvendo `lote_id: null` e `lote_nome` com o nome do grupo.
+  7. **Lançamento do cocho:** o rebanho do formulário vem só dos grupos (sai a leitura das entradas `status = 'Ativo'` para fazenda sem ledger).
+- **Banco (CONTRACT, vigésima segunda entrada de `MIGRATIONS_CONTRACT_APROVADAS`, formato de sempre, sem DROP TABLE e sem resto):** depois da guarda pinada, as 19 instruções pinadas: a ativação das fazendas VAZIAS que ainda não a têm (id `'ativacao_' || id`; em produção, nenhuma), a FK `CADANIMAIS_cliente_id_area_atual_id_fkey`, os índices `CADANIMAIS_cliente_id_area_atual_id_idx`, `CADANIMAIS_cliente_id_status_idx` e `CADANIMAIS_cliente_id_nome_idx`, o DROP das 10 colunas, a FK `LancamentoTarefa_cliente_id_lote_id_fkey`, o índice `LancamentoTarefa_cliente_id_lote_id_idx` e o DROP de `LancamentoTarefa.lote_id` e `lote_nome`.
+- **Guarda (falha fechada):** recusa se alguma fazenda COM entrada ou grupo não tem a ativação do ledger, se alguma ativação não é `pasto_categoria`, se alguma entrada tem cabeças no cabeçalho e nenhuma linha, se alguma tarefa ainda cita uma entrada (`LancamentoTarefa.lote_id` não nulo; em produção, 0 de 9) ou se alguma função cita `"CADANIMAIS"`. A fazenda vazia sem a ativação (só existe em banco de teste) não é recusada: ganha a ativação na própria migration, para que, depois dela, toda fazenda esteja no ledger.
+- **GARANTIA:** os totais de cabeças são os mesmos (o saldo vem das posições e das partidas, que a migration não toca; prova CAB-05 e, em produção, 4.329 cabeças).
+- **Fica para depois:** os renames de coluna do plano (`numero_lote`→`numero_entrada`, `motivo_entrada`→`tipo`, `area_entrada_*`→`area_destino_*`). O rateio antigo do consumo do cocho para linhas antigas só com `lote_id` não pondera sem as cabeças da entrada: cai nas cabeças gravadas na linha (nunca grava consumo zero).
+- **Gate:** `gate:rebanho-ssot` ganha a regra `P413-SEM-FAZENDA-SEM-LEDGER` (as colunas não voltam ao model, a rota de ativação, o cutover e o reset não voltam, a criação da empresa ativa o ledger e a entrada recusa sem a ativação).
+
+## D-PROD-414 — Mover lotes no mapa do Google: dois toques (pega o lote, toca no pasto de destino)
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: "Ajuste o botão de arrastar para mover lotes, eu clico nele mas a função não está funcionando" · **Migration:** nenhuma · **APK:** não precisa (o Mapa Geral é do site; o app recebe na próxima atualização do site) · **Relatório:** [`MAIKE-MOVER-LOTE-GOOGLE-D414-REPORT.md`](./MAIKE-MOVER-LOTE-GOOGLE-D414-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-414. O marcador passa a D-PROD-415. Conferir de novo antes do merge (regra A5).
+
+- **Causa:** o arrastar dos lotes (D-PROD-349) só existe no mapa MapLibre. No mapa do Google, que o site e o app usam hoje (D-PROD-366/369/372), `useMarcadoresGoogle.syncLotes` recebia o "pode arrastar" e o ignorava ("arrastar fica para depois"). O botão "Mover" ligava, mas nada no mapa respondia ao gesto. No app os lotes são marcadores nativos do Google, que não arrastam sem mudar o APK.
+- **Decisão:** no mapa do Google, com o "Mover" ligado e a permissão `mover_lotes`, mover é por **dois toques**, igual no site e no app:
+  1. aparece a faixa "Mover lotes: toque no lote que quer mover" (com "Sair", que desliga o Mover);
+  2. o toque no lote o **pega** (todos os lotes daquele ícone); a faixa passa a "Lote X (PASTO): toque no pasto de destino", com "Cancelar";
+  3. o toque num **outro pasto** (ou no lote de outro pasto) abre a **mesma movimentação** que o arrastar abre no MapLibre, já com o pasto de destino (`open-movimentacao` com `areaDestinoId`). Tocar de novo no lote pego, ou no próprio pasto dele, solta sem mover.
+- Com o Mover ligado no mapa do Google, o toque no lote pega em vez de abrir os detalhes. Sem lote pego, o toque no pasto abre o pasto como sempre. Desligar o Mover solta o lote pego. No MapLibre nada muda: o arrastar continua como estava.
+- **Onde:** `src/domain/mapa/moverLotePorToque.js` (novo, puro: `toqueNoLoteAoMover`, `toqueNoPastoAoMover`, `fraseDoLotePego`), `src/pages/MapaGeral.jsx` (o estado do lote pego, a faixa, `abrirMovimentacaoPara`, que o arrastar também usa).
+- **Testes:** `tests/smoke/moverLotePorToqueD414.test.js` (ML1 a ML4).
+
+## D-PROD-415 — Rebanho por pasto × categoria, etapa 3D: os nomes do plano nas colunas da entrada de animais, com compatibilidade (CONTRACT)
+
+**Data:** 2026-12-02 · **Origem:** pedido do proprietário "Rebanho — ETAPA 3D: renomear as colunas da entrada de animais, com compatibilidade", pendência da etapa 3C (D-PROD-413, "Renames de coluna") e do plano (seção 1.1) · **Migration:** `20261205100000_rebanho_cadanimais_renomes_contract` (CONTRACT) · **Relatório:** [`REBANHO-ETAPA3D-REPORT.md`](./REBANHO-ETAPA3D-REPORT.md) · **Runbook:** [`REBANHO-ETAPA3D-RUNBOOK-RELEASE.md`](./REBANHO-ETAPA3D-RUNBOOK-RELEASE.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-415 (o marcador da `main` é D-PROD-414, reservado pela PR #505). O marcador passou a D-PROD-416 e, com a D-PROD-416 da PR #507 (sobras) já na `main`, fica em D-PROD-417. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** as colunas da entrada de animais (`CADANIMAIS`, model `EntradaAnimais`) têm os nomes do plano: `numero_lote` → `numero_entrada` (a unique continua `[cliente_id, numero_entrada]`), `motivo_entrada` → `tipo`, `area_entrada_id`/`area_entrada_nome` → `area_destino_id`/`area_destino_nome`. O banco, o servidor e o app web usam só os nomes novos.
+- **Banco (CONTRACT, vigésima terceira entrada de `MIGRATIONS_CONTRACT_APROVADAS`, formato de sempre, sem DROP e sem resto):** depois da guarda pinada, as 6 instruções pinadas: os 4 `RENAME COLUMN`, o índice único `CADANIMAIS_cliente_id_numero_lote_key` → `CADANIMAIS_cliente_id_numero_entrada_key` e a FK `CADANIMAIS_cliente_id_area_entrada_id_fkey` → `CADANIMAIS_cliente_id_area_destino_id_fkey` (nomes da regra do Prisma; `migrate diff` vazio). Nada é apagado; nenhum valor muda. Guarda: as 4 colunas antigas existem e as novas não; o índice e a FK com o nome antigo existem e o nome novo está livre; nenhuma função cita `"CADANIMAIS"`; trava a tabela.
+- **Janela de compatibilidade da API (`/lotes`):** o servidor ACEITA no corpo os nomes antigos (`motivo_entrada`, `area_entrada_id`, também em `campos` da correção da entrada; troca antes da validação, `comNomesNovos`; os dois nomes com valores diferentes → 400) e DEVOLVE os nomes antigos ao lado dos novos, com o mesmo valor (`comEspelhoDosNomesAntigos`: criação, edição, correção, leitura por id, lista e `/lotes/mudancas`). A impressão digital da correção da entrada usa as chaves antigas: a operação repetida dos dois lados da release é a mesma. `numero_lote`/`area_entrada_nome` nunca foram aceitos no corpo (o servidor numera; o nome vem da área) e continuam não sendo.
+- **Fim da janela:** quando a missão do modo sem internet subir a versão mínima do app (`nativoMinimo` em `app-version.json`) acima da primeira versão com os nomes novos, saem a troca, o espelho, `backend/src/modules/lotes/nomesDaEntrada.js`, as pontes do aparelho (`src/domain/rebanho/nomesDaEntrada.js`) e a regra do espelho do gate. O banco não muda nesse dia.
+- **App:** o formulário, a lista, a busca, o rótulo, a correção e a porta da entrada usam os nomes novos. Pontes do aparelho para o que foi guardado antes desta versão: a lista vinda da cópia do aparelho ganha os nomes novos (`listLotes`), o item que já estava na fila sem internet sai com os nomes novos no corpo (porta da entrada) e a configuração de tela salva cita os ids novos. Fila do aparelho: nada mais muda (modo sem internet é missão posterior).
+- **Histórico:** documentos JSON já gravados (auditoria da entrada, eventos, documentos de outros módulos) não são migrados; quem os lê aceita os dois nomes (`noEstadoDeEntrada` lê `area_entrada_id` do retrato antigo; a auditoria do livro pecuário lê `area_destino_id` ou `area_entrada_id`).
+- **Fora:** os campos `numero_lote` dos GRUPOS (posições, sempre nulos) e a política de baixa `numero_lote_crescente_depois_id` são de outro contrato (o do grupo) e ficam.
+- **Gate:** `gate:rebanho-ssot` ganha `P415-NOMES-DA-ENTRADA` (o model não volta aos nomes antigos, tem a unique nova, e a resposta leva o espelho até a janela acabar); `gate:lote-native` exige a unique `[cliente_id, numero_entrada]`.
+
+## D-PROD-416 — Rebanho: sobras das etapas 3C e 5 (só código, sem migration)
+
+**Data:** 2026-12-02 · **Origem:** pedido do proprietário "Rebanho — sobras das etapas 3C e 5 (só código, sem migration)", das pendências de [`REBANHO-ETAPA3C-REPORT.md`](./REBANHO-ETAPA3C-REPORT.md) e [`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md) · **Migration:** nenhuma · **APK:** não precisa (só servidor) · **Relatório:** [`REBANHO-SOBRAS-REPORT.md`](./REBANHO-SOBRAS-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-416 (a D-PROD-414 foi da PR #505, já na `main`, e a D-PROD-415 está reservada pela PR #506, renomes da entrada). O marcador passa a D-PROD-417. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** o POST genérico `/movimentacoes-mapa` e `/movimentacoes-pecuaria` não grava fato material em fazenda nenhuma. Com a ativação do ledger, continua 409 `REBANHO_LEDGER_SOMENTE_POR_COMANDO`; **sem a ativação, passa a 409 `REBANHO_LEDGER_INATIVO`** (antes gravava). Desde a etapa 3C (D-PROD-413) toda fazenda tem a ativação, então em produção nada muda. Só a renomeação informativa (whitelist fechada, D-PROD-107) passa.
+- **Saiu do código (morto):** o caminho que gravava o fato sem ledger (`rebanhoLedgerGuardaGenerica.js`); a resolução do nome da área pelo id no POST genérico (`comNomesDeAreaResolvidos`, `buscarNomesDeAreas`), que só servia ao documento com área — os comandos do rebanho leem o nome no banco; o `criarEmLote` dos dois services (sem rota HTTP nem chamador); a lista `capacidades` do `/health` (só levava `rebanho-ledger-cutover-r6`, que o script do cutover lia; o script saiu na 3C e nada mais a lê — nem o app, nem scripts, nem a CI).
+- **GARANTIA:** nada grava rebanho diferente; os totais são os mesmos (nenhum comando, posição, partida ou leitura mudou).
+- **Fica:** a rota `POST /movimentacoes-pecuaria` (responde 409 com o motivo; tirar a rota muda o contrato HTTP e as permissões); o `createMovimentacao`/`criarMovimentacao` do app (`src/apis/lotes/lotesApi.js`, `src/services/loteManejoService.js`, sem uso; arquivos da missão paralela dos renomes); o comentário de `backend/src/modules/referencias/propagationRules.js` que cita `CAMPOS_DE_AREA` (o arquivo é da missão do CONTRACT da tarefa); a fila offline.
+
+## D-PROD-417 — Estoque: Editar, Duplicar e Excluir na transferência entre depósitos
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: "lancei um movimento de produto no estoque [...] e não consigo editar; eu tenho que poder editar etc. iguais os outros" (a transferência nº 148/149) · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-417. O marcador passa a D-PROD-418.
+
+- **Problema:** em Estoque → Movimentos, a transferência entre depósitos só tinha "Ver detalhes"; a barra dizia para corrigir "por lá", mas a transferência é lançada nesta mesma tela.
+- **Decisão:** as duas pernas de uma transferência ativa ganham Editar, Duplicar e Excluir, no ⚡ da linha e na barra de cima.
+  - **Excluir:** o mesmo diálogo e o mesmo estorno seguro do mapa (D-PROD-268): o produto volta ao depósito de origem.
+  - **Duplicar:** abre uma transferência nova com produto, depósitos e quantidade, na data de hoje.
+  - **Editar:** abre a transferência com a data dela; salvar exclui a antiga e lança a nova, nessa ordem. Não é uma operação única no servidor: se a nova falhar depois da exclusão, a tela avisa, fica aberta e o reenvio não exclui de novo.
+  - **Permissões:** Duplicar pede a ação `entrada`; Excluir pede a permissão de excluir lançamentos do estoque (a do mapa); Editar pede as duas.
+  - **Servidor:** nada mudou; a tela usa os comandos que já existiam.
+- **Testes:** `tests/smoke/estoqueNovoMovimento.test.jsx` (menu por permissão, duplicar, editar na ordem certa, falha no meio da edição, excluir).
+
+## D-PROD-418 — Estoque: Movimentos por documento, com a linha que abre os produtos
+
+**Data:** 2026-12-02 · **Origem:** o proprietário, comparando com o sistema de referência de estoque: "o movimento que contém produtos [...] virá um movimento único com vários produtos e não separado [...] quando eu vou editar eu já edito o documento todo"; escolheu "a linha que expande" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-418. O marcador passa a D-PROD-419.
+
+- **Problema:** no servidor, a entrada, a saída e o ajuste já eram um documento com vários produtos, e o "Editar" já editava o documento inteiro. A lista de Movimentos, porém, mostrava uma linha por produto, e o documento parecia separado.
+- **Decisão:** a lista de Movimentos passa a mostrar, por padrão, **uma linha por documento** (entrada, saída, ajuste ou transferência), com a seta ▸ que abre a subtabela dos produtos logo abaixo, na própria lista.
+  - **Colunas:** Data, Nº (o do documento), Tipo, Produtos ("Ureia e mais 3"), Depósito, Itens, Valor e Situação; Motivo é opcional.
+  - **Subtabela:** produto, depósito, quantidade, custo, valor e saldo depois.
+  - **Ações:** Editar, Duplicar e Excluir do ⚡ e da barra agem no documento inteiro (as regras de D-PROD-382 e D-PROD-417). Dois cliques e "Ver detalhes" abrem o documento; a transferência e o movimento avulso abrem o detalhe do movimento.
+  - **Outros módulos:** o movimento lançado pela atividade, pelo cocho, pelo financeiro ou pelo abastecimento é um documento de um produto, só para consulta.
+  - **Por produto:** o filtro "Ver" volta à lista linha a linha (com o saldo depois); a escolha fica guardada no aparelho.
+- **Servidor:** `GET /estoque/documentos`, com os mesmos filtros e a mesma regra dos excluídos de `/estoque/movimentos`. Um documento entra se algum movimento dele passa nos filtros, e vem com todos os produtos. Keyset por (data, chave). A transferência mostra a perna de saída.
+- **Base1:** `Base1Grid` ganha o opt-in `renderDetalheDaLinha` (uma linha extra abaixo da linha); com ele a grade não virtualiza. Sem o opt-in, nenhuma outra tela muda.
+- **Testes:** `backend/tests/estoqueConsulta.test.mjs` (agrupamento, transferência, avulso, filtro, cursor, isolamento); `tests/smoke/estoqueNovoMovimento.test.jsx` (seta, subtabela, editar o documento, dois cliques).
+
+## D-PROD-419 — Tarefas: apagar a tarefa explica o motivo quando não pode
+
+**Data:** 2026-12-02 · **Origem:** logs de produção de 2026-12-01 ([`REBANHO-ETAPA5-REPORT.md`](./REBANHO-ETAPA5-REPORT.md), seção do DELETE `/lancamentos-tarefa/:id`): 409 `TAREFA_COM_EXECUCAO` em 6 tentativas (5 na mesma tarefa) e 404 numa tarefa que só existia no celular · **Migration:** nenhuma · **Servidor:** nada muda · **Relatório:** [`TAREFA-APAGAR-MENSAGEM-REPORT.md`](./TAREFA-APAGAR-MENSAGEM-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-418 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-418 aos Movimentos do estoque por documento (PR #512) e passou a indicar `Próxima decisão: D-PROD-419`, que é esta. O marcador passa a D-PROD-420. Conferir de novo antes do merge (regra A5).
+
+- **Problema:** o "Excluir" do detalhe da tarefa mostrava "Não foi possível concluir a operação." no 409 (o código do servidor não é catalogado no app) e "O registro deste anexo não foi encontrado." no 404. A pessoa tentava de novo.
+- **Regra do servidor (igual):** tarefa com execução (Início, Pausa, Retomada, Conclusão, Reabertura ou Cancelamento) não se apaga; se cancela (D-PROD-392).
+- **Tela (`DetalhesTarefaMapa`, serviço `src/services/exclusaoDeTarefaService.js`):**
+  - **Com execução já conhecida** (histórico da tarefa ou ação ainda no celular, com a mesma lista de eventos do servidor): "Excluir" não pergunta nem chama o servidor. Aviso: "Essa tarefa já foi feita (tem execução). Ela não pode ser apagada, só cancelada." com o botão **"Cancelar tarefa"**, que abre a mesma janela do motivo do rodapé (`AcoesTarefa`, prop `pedidoDeCancelar`). O botão só aparece se a tarefa ainda pode ser cancelada e a pessoa pode agir nela. Tarefa já cancelada: "… Ela não pode ser apagada. Ela já está cancelada.". O "Excluir" continua visível (para quem pode excluir): tocar nele explica o motivo, em vez de sumir sem explicação.
+  - **409 do servidor** (a tela tinha dados velhos): o mesmo aviso; o histórico é relido e o toque seguinte não chama o servidor de novo.
+  - **404 com a criação da tarefa na fila do celular** (inclusive a recusada, "precisa de atenção"): a criação sai da fila pelo mesmo "Excluir" da janela de sincronização (`descartarRegistroNaoEnviado`, que leva as fotos guardadas junto). Aviso: "Essa tarefa ainda não tinha sido enviada. Ela foi apagada do celular." Nenhuma fila nova.
+  - **404 sem criação na fila:** a tarefa sai da cópia do celular (`removerRegistroDosCachesOffline`) e da lista. Aviso: "Essa tarefa já tinha sido apagada."
+  - Outros erros: como antes.
+- **Fora:** o `delete` que entra na fila sem internet e recebe 409 ao subir continua indo para "precisa de atenção" (modo sem internet é missão posterior); com a execução conhecida, a tela já não o coloca na fila.
+- **Testes:** `tests/smoke/tarefaApagarMensagemD419.test.jsx` (TA-01..06).
+
+## D-PROD-420 — Rebanho: código morto que sobrou das etapas 3C, 3D e 5 (só código, sem migration)
+
+**Data:** 2026-12-02 · **Origem:** pedido do proprietário "Rebanho — código morto que sobrou das etapas 3C/3D/5", das pendências de [`REBANHO-SOBRAS-REPORT.md`](./REBANHO-SOBRAS-REPORT.md) (D-PROD-416) · **Migration:** nenhuma · **APK:** não precisa (nada muda na tela) · **Relatório:** [`REBANHO-CODIGO-MORTO-REPORT.md`](./REBANHO-CODIGO-MORTO-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-418 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-418 aos Movimentos do estoque por documento (PR #512) e a D-PROD-419 à mensagem de apagar a tarefa (PR #511) e passou a indicar `Próxima decisão: D-PROD-420`, que é esta. O marcador passa a D-PROD-421. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** sai só o que não tem chamador (conferido por busca no app, no servidor, nos scripts e nos testes). Nenhuma rota, resposta, comando, leitura ou fila muda.
+- **Saiu do app:** `criarMovimentacao`/`createMovimentacao` (o POST solto do movimento, que a D-PROD-416 deixou "fica") e os invólucros que só ele usava; a validação de ordem temporal do navegador (`validarOrdemTemporalLote(s)`, `validarSemRegistrosPosteriores` e o arquivo `src/domain/lotes/ordemTemporal.js`); as decisões do manejo antigo pelo saldo do cabeçalho da entrada em `src/domain/lotes/movimentacaoLote.js` (destino compatível, total × parcial, saldo e status da origem, filhote, peso); leituras sem chamador do service e da API de lotes; `cabecasDasLinhas`, `TIPOS_MANEJO_REBANHO`.
+- **Saiu do servidor:** `partesDaChaveDoGrupo` (sem chamador desde a etapa 3A).
+- **Corrigido:** o comentário de `propagationRules.js` (não cita mais `CAMPOS_DE_AREA`) e o da origem do nascimento (`area_destino_*`, etapa 3D).
+- **GARANTIA:** nada grava ou lê diferente; os totais de cabeças são os mesmos.
+- **Fica:** a janela de compatibilidade dos nomes antigos da entrada (`nomesDaEntrada.js` e o espelho, até a missão do modo sem internet), inclusive `proximoNumeroLote` (sem chamador no app, mas lê o `numero_lote` antigo: sai com a janela); a fila offline (o `create`/`filter` da porta do movimento continuam no adaptador offline); a leitura de documentos antigos (`lote_id`, `lote_nome`, junção antiga); os arquivos da tarefa (outra missão).
+
+## D-PROD-421 — Estoque: transferência entre depósitos com vários produtos (um documento)
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: "na transferência não consigo fazer igual em entrada com vários produtos, tem que arrumar isso" · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-420; antes do merge, a `main` deu a D-PROD-420 ao código morto do rebanho e passou a indicar `Próxima decisão: D-PROD-421`, que é esta. O marcador passa a D-PROD-422.
+
+- **Decisão:** a transferência do "Novo movimento" leva **vários produtos** entre os mesmos dois depósitos, com "Adicionar produto", como a entrada. É um documento só: na lista por documento, uma linha com os produtos na subtabela; Editar, Duplicar e Excluir agem no documento inteiro.
+- **Servidor, sem migration:**
+  - `POST /movimentacoes-estoque/comandos/transferencia-locais-varios`: todos os produtos numa transação e um recibo idempotente (tudo ou nada). Cada produto é o par de sempre do motor (`transferencia_enviada` + `transferencia_recebida`). As pernas levam o id do grupo (`trg_…`) em `lancamento_origem_id`; a origem continua `deposito`, que não é documento inteiro nem estorno em lote.
+  - `POST /movimentacoes-estoque/transferencias/:grupo/cancelar`: exclui todos os pares do grupo numa transação, pelo mesmo caminho do cancelamento de um par (travas, cintos, recálculo). Se um par não pode ser excluído, nada é.
+  - As guardas são as mesmas da transferência e do cancelamento de um produto. Produto repetido no mesmo comando é recusado (`produto_repetido`). No máximo 50 produtos.
+  - `GET /estoque/documentos` agrupa as pernas pelo grupo (`transferencia_grupo_id` no documento).
+- **Tela:** o formulário tem origem e destino uma vez e uma linha por produto (produto, unidade, quantidade, lotes). Editar exclui a transferência antiga (o grupo, ou o par da transferência antiga de um produto) e lança a nova. O Excluir da transferência de vários produtos abre uma janela própria.
+- **Transferências antigas** (um produto, sem grupo) continuam como estão e seguem o caminho de antes.
+- **Testes:** `backend/tests/depositoCancelarTransferencia.test.mjs` (grupo, lista por documento, replay, tudo ou nada, produto repetido, exclusão do grupo, reconciliação limpa); `tests/smoke/estoqueNovoMovimento.test.jsx` (várias linhas, produto repetido, comando novo, exclusão do grupo).
+
+## D-PROD-422 — Telas no lugar no celular: a altura da tela medida pelo app e a raiz da página presa
+
+**Data:** 2026-12-02 · **Origem:** relato do proprietário no APK de teste e no Chrome do celular ("telas para cima, posições diferentes, de vez em quando desbuga"; "os mapas somem"; "alguns módulos aparecem certos, o mapa e alguns outros não"), com foto · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** não precisa de APK novo (chega pela atualização automática) · **Relatório:** [`MAIKE-TELA-PRESA-D422-REPORT.md`](./MAIKE-TELA-PRESA-D422-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-420 (`node scripts/dev/proxima-decisao.mjs`). Antes do merge, a `main` deu a D-PROD-420 ao código morto do rebanho e a D-PROD-421 à transferência com vários produtos e passou a indicar `Próxima decisão: D-PROD-422`, que é esta. A `main` a deixou reservada para esta PR, deu a D-PROD-423 à procedência do rebanho e passou a indicar `Próxima decisão: D-PROD-424`.
+
+- **Problema (a foto):** no Mapa Geral só a barra Lotes · Pontos · Tarefas aparecia; o botão Mover (que fica embaixo, à direita) estava encostado nela, os outros botões sumiram e o resto da tela ficava vazio. No navegador, com a conta do proprietário, o mapa abre certo; a mesma imagem da foto se repete quando a casca do app (`h-[100dvh]`) recebe uma altura pequena. A unidade `dvh` do navegador (1% da altura visível) vinha, de vez em quando, muito menor que a tela naquele celular (no Chrome e no app, que usam o mesmo motor). As telas que usam `dvh` (a casca, folhas, detalhes, listas do cadastro) quebravam; as outras não.
+- **Decisão 1 — altura medida pelo app:** `src/lib/app/alturaDaTela.js` (`ligarAlturaDaTela`, em `src/main.jsx`) mede a altura da página (`documentElement.clientHeight`; abaixo de 200 px a medida é descartada) e grava `--mk-dvh` (1% dela, em px) no `<html>`, refeita a cada mudança de tamanho, ao girar, ao voltar para o app e ao abrir. Todo `Ndvh` do `src/` virou `calc(N * var(--mk-dvh, 1dvh))` (sem a variável, vale o `dvh` de antes). Teste de contrato: nenhum `dvh` solto no `src/`.
+- **Decisão 2 — raiz presa:** `src/lib/app/telaPresa.js` (`prenderTela`) devolve `html`, `body` e `#root` (todos com `overflow: hidden`) ao zero quando o navegador os rola por código (teclado trazendo um campo, `scrollIntoView` de formulário); com um campo de texto em uso, espera ele perder o foco. Primeira hipótese do relato; sozinha não resolveu, fica como proteção.
+- **Conferido no navegador (conta do proprietário, tamanho de celular, mapa do Google):** com a altura da casca forçada pequena, a tela fica igual à foto; com `--mk-dvh`, a casca volta a 658 de 658 px e os botões voltam para baixo.
+- **Fora:** a parte nativa do APK não muda.
+- **Testes:** `tests/smoke/alturaDaTelaD422.test.js` (AT1 medida, AT2 variável, AT3 sem `dvh` solto); `tests/smoke/telaPresaD422.test.js` (TP1, TP2).
+
+## D-PROD-423 — Rebanho: a procedência (`origens[]`) é recalculada ao editar um registro antigo
+
+**Data:** 2026-12-02 · **Origem:** decisão do proprietário, pergunta em aberto de [`REBANHO-MISSAO-FECHAMENTO-REPORT.md`](./REBANHO-MISSAO-FECHAMENTO-REPORT.md) (resposta: "Recalcular") · **Migration:** nenhuma · **Código:** nenhum (confirma o comportamento atual)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-423 (a D-PROD-422 está reservada pela PR #514). O marcador passa a D-PROD-424.
+
+- **Decisão:** quando um registro antigo de sanidade, manejo técnico ou cocho é editado, o servidor refaz o retrato `origens[]` (o saldo por entrada de animais do grupo na data do registro) com o rebanho como está no dia da edição (`backend/src/shared/lotes/loteVivo.js`). Não se congela o retrato da primeira gravação.
+- **Por quê:** se alguém corrigiu o passado do rebanho (transferência com data antiga, entrada corrigida, movimento cancelado), a procedência certa é a corrigida. Sem correção no passado, o resultado é o mesmo da gravação.
+- **O que não muda:** a gravação nova continua fazendo o retrato na data do registro; registros não editados não mudam.
+
+## D-PROD-424 — Estoque: a unidade de estoque do cadastro nos rótulos (LT não vira kg)
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: o TRICLOPIR 480 EC CCAB "o cadastro dele tá em LT, porém aí fica me mostrando kg" (transferência) · **Migration:** nenhuma
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-424. O marcador passa a D-PROD-425.
+
+- **Problema:** desde a D-PROD-371 a unidade de estoque é a do cadastro (LT, UN, SC…), mas a tela ainda tratava como litro só a sigla "L" e mostrava "kg" para qualquer outra. A conta e o servidor estavam certos; só o rótulo estava errado.
+- **Decisão:** os rótulos usam a sigla do cadastro: "Quantidade (litros)" para L, "Quantidade (kg)" para KG e SACO, e a própria sigla para as demais ("Quantidade (LT)").
+  - **Onde:** a linha da transferência, a conversão ("= 10 LT"), o custo "por …" no detalhe da entrada e da saída, e a unidade do saldo no ajuste.
+- **Testes:** `tests/smoke/estoqueControleLote.test.jsx` (`nomeDaUnidadeDeEstoque`, `custoPorUnidadeDeEstoque`).
+
+## D-PROD-425 — Código morto fora do rebanho (só código, sem migration)
+
+**Data:** 2026-12-02 · **Origem:** pedido do proprietário para tirar os três itens sem chamador que o "O que ficou" de [`REBANHO-CODIGO-MORTO-REPORT.md`](./REBANHO-CODIGO-MORTO-REPORT.md) (D-PROD-420) deixou anotados · **Migration:** nenhuma · **APK:** não precisa (nada muda na tela) · **Relatório:** [`CODIGO-MORTO-FORA-REBANHO-REPORT.md`](./CODIGO-MORTO-FORA-REBANHO-REPORT.md)
+
+> **Numeração:** nasceu D-PROD-423; antes do merge, a `main` deu a D-PROD-423 à procedência recalculada (PR #517), e a D-PROD-424 ficou reservada pela PR #518; esta passa a D-PROD-425 (a D-PROD-422 segue reservada pela PR #514). O marcador passa a D-PROD-426. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** como na D-PROD-420, sai só o que não tem chamador (conferido por busca no app, no servidor, nos scripts, nos gates, nos testes, no E2E e no `apps/admin`). Nenhuma rota, resposta, comando, leitura ou fila muda.
+- **Saiu do app:** `buscarLotePorId` de `src/services/loteCadastroService.js` e, no mesmo arquivo, os irmãos sem chamador `listarIdsDeLotesComMovimentacao`, `validarExclusaoDeLote` (a tela usa `consultarExclusaoDeLotes`/`excluirLotes`; quem decide é o servidor) e `excluirLote`, além de imports sem uso; `categoriaManejoParaMudanca` de `src/domain/lotes/categoriaOficialDerivada.js` (a tela da Mudança de Categoria usa `categoriasManejoParaMudanca` desde a D-PROD-199).
+- **Saiu do servidor:** `backend/src/shared/http/nativeApiPathPrefix.js` (ninguém importava; o servidor tira o prefixo `/api/native` com `reescreverUrlApiNativa` de `config/nativeApiPath.js`).
+- **GARANTIA:** nada grava ou lê diferente; nenhuma tela muda.
+
+<!-- Próxima decisão: D-PROD-426 -->

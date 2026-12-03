@@ -59,6 +59,13 @@ export const listMovimentosEstoque = async (filtros = {}) => {
   return normalizarPagina(await runProviderCall(() => operacoesNativas.movimentos(filtros), contexto), Number(filtros.limit) || 100);
 };
 
+/** D-PROD-418: uma linha por documento, com os produtos. @param {Record<string, unknown>} filtros */
+export const listDocumentosEstoque = async (filtros = {}) => {
+  const contexto = ctx('listDocumentosEstoque');
+  assertArgument(isId(filtros.empresa_id), 'empresa_id', contexto);
+  return normalizarPagina(await runProviderCall(() => operacoesNativas.documentos(filtros), contexto), Number(filtros.limit) || 100);
+};
+
 /** @param {string} id @param {string} empresaId */
 export const getMovimentoEstoque = async (id, empresaId) => {
   const contexto = ctx('getMovimentoEstoque');

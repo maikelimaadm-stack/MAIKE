@@ -15,7 +15,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, pastoDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -40,10 +40,12 @@ const req = (metodo, url, token, payload) =>
 const conta = async () => {
   const c = await criarTenant();
   const { corpo } = await autenticarNoApp(app, c.credenciais);
-  const empresa = await prisma().empresa.create({
+  const empresa = await criarEmpresaNoLedger(prisma(), {
     data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' },
   });
-  return { ...c, token: corpo.token, empresa };
+  // Etapa 3C (D-PROD-413): toda entrada entra no ledger (pasto e data obrigatórios).
+  const pasto = await pastoDeTeste(prisma(), c.cliente.id, empresa.id);
+  return { ...c, token: corpo.token, empresa, pasto };
 };
 
 const novoLote = (c, id) => ({
@@ -51,7 +53,8 @@ const novoLote = (c, id) => ({
   empresa_id: c.empresa.id,
   nome: 'LOTE DO CAMPO',
   quantidade_cabecas: 30,
-  motivo_entrada: 'Compra',
+  tipo: 'Compra',
+  ...c.pasto,
 });
 
 describe('D-PROD-308 — lote com id do aparelho', () => {
@@ -64,8 +67,8 @@ describe('D-PROD-308 — lote com id do aparelho', () => {
     const b = await req('POST', '/lotes', c.token, novoLote(c, id.toUpperCase()));
     assert.equal(b.statusCode, 201, b.body);
     assert.equal(b.json().id, id);
-    assert.equal(b.json().numero_lote, a.json().numero_lote);
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 1);
+    assert.equal(b.json().numero_entrada, a.json().numero_entrada);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 1);
     const criacoes = await prisma().auditLog.count({ where: { cliente_id: c.cliente.id, entidade: 'Lote', acao: 'create' } });
     assert.equal(criacoes, 1);
   });
@@ -78,7 +81,7 @@ describe('D-PROD-308 — lote com id do aparelho', () => {
     assert.equal(b.statusCode, 201, b.body);
     assert.equal(a.json().id, id);
     assert.equal(b.json().id, id);
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 1);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 1);
   });
 
   test('ID-03 o mesmo id em outro tenant: 409 ID_DO_APARELHO_EM_USO, nada vaza', async () => {
@@ -90,30 +93,30 @@ describe('D-PROD-308 — lote com id do aparelho', () => {
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code ?? r.json().error?.code, 'ID_DO_APARELHO_EM_USO');
     assert.ok(!r.body.includes('LOTE DO CAMPO'));
-    assert.equal(await prisma().lote.count({ where: { cliente_id: b.cliente.id } }), 0);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: b.cliente.id } }), 0);
   });
 
   test('ID-04 lote excluído: repetir a criação não recria', async () => {
     const c = await conta();
     const id = randomUUID();
     assert.equal((await req('POST', '/lotes', c.token, novoLote(c, id))).statusCode, 201);
-    await prisma().lote.update({ where: { id }, data: { excluido_em: new Date() } });
+    await prisma().entradaAnimais.update({ where: { id }, data: { excluido_em: new Date() } });
     const r = await req('POST', '/lotes', c.token, novoLote(c, id));
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code ?? r.json().error?.code, 'ID_DO_APARELHO_EXCLUIDO');
   });
 
-  test('ID-08 lote apagado de vez (sem histórico): repetir a criação não recria', async () => {
+  test('ID-08 etapa 3C (D-PROD-413): no ledger a entrada nunca sai de vez (tombstone); repetir a criação não recria', async () => {
     const c = await conta();
     const id = randomUUID();
     assert.equal((await req('POST', '/lotes', c.token, novoLote(c, id))).statusCode, 201);
     const del = await req('DELETE', `/lotes/${id}`, c.token);
     assert.ok([200, 204].includes(del.statusCode), del.body);
-    assert.equal(await prisma().lote.count({ where: { id } }), 0, 'exclusão física');
+    assert.equal(await prisma().entradaAnimais.count({ where: { id, excluido_em: { not: null } } }), 1, 'exclusão lógica');
     const r = await req('POST', '/lotes', c.token, novoLote(c, id));
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code ?? r.json().error?.code, 'ID_DO_APARELHO_EXCLUIDO');
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id } }), 0);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id } }), 1);
   });
 
   test('ID-07a sem id: o servidor gera o id, como sempre', async () => {

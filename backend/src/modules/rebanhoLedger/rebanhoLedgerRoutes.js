@@ -4,12 +4,11 @@
  * servidor; qualquer outro campo é 400.
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { ativarLedger, listarPosicoes, MAX_ITENS_TRANSFERENCIA, MODOS_ATIVACAO, saldosNaData, transferir, verificarLedger } from './rebanhoLedgerService.js';
+import { listarPosicoes, MAX_ITENS_TRANSFERENCIA, saldosNaData, transferir, verificarLedger } from './rebanhoLedgerService.js';
 import { porMapa } from '../../shared/auth/autorizacaoTela.js';
 import { editarInformacaoPosicao } from './rebanhoLedgerInformacao.js';
-import { ativarModeloNovo, simularModeloNovo, situacaoModeloNovo } from './rebanhoLedgerModeloNovo.js';
-import { MOTIVO_VOLTA_MAX, voltarModeloNovo } from './rebanhoLedgerVolta.js';
 import { executarComandoIdentificador } from './rebanhoLedgerIdentificador.js';
+import { cabecasNoPeriodo } from './rebanhoLedgerRetratos.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64 };
 const OPERATION_ID = { type: 'string', minLength: 8, maxLength: 160, pattern: '^[A-Za-z0-9_.:-]+$' };
@@ -39,14 +38,7 @@ const TRANSFERENCIA_SCHEMA = {
     },
   },
 };
-const ATIVACAO_SCHEMA = {
-  body: {
-    type: 'object',
-    required: ['operation_id', 'empresa_id'],
-    additionalProperties: false,
-    properties: { operation_id: OPERATION_ID, empresa_id: ID, modo: { type: 'string', enum: [...MODOS_ATIVACAO] }, data_corte: { type: 'string', minLength: 10, maxLength: 10 } },
-  },
-};
+// Etapa 3C: sem a rota de ativação — toda fazenda nasce no ledger (`ativarEmpresaNova`, na criação da empresa).
 /**
  * D-PROD-139: Editar Informação da posição. Só os campos descritivos; qualquer
  * outro (quantidade, área, peso, categoria, sexo, manejo, identidade, linhagem,
@@ -69,31 +61,12 @@ const INFORMACAO_POSICAO_SCHEMA = {
     },
   },
 };
-/**
- * Etapa 3A (D-PROD-400): o modelo pasto × categoria por fazenda. Admin do tenant (relido dentro da transação, no
- * serviço); corpo estrito. A assinatura é o sha256 (hex) do relatório da simulação.
+/*
+ * Etapa 3B-1 (D-PROD-410): as rotas da troca de modelo (`/rebanho/modelo-novo/simulacao`, `ativacao`, `volta` e
+ * `situacao`, D-PROD-400) saíram — toda fazenda está no modelo pasto × categoria e nenhuma volta ao antigo.
  */
-const MODELO_NOVO_SIMULACAO_SCHEMA = {
-  body: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } },
-};
-const MODELO_NOVO_ATIVACAO_SCHEMA = {
-  body: {
-    type: 'object',
-    required: ['operation_id', 'empresa_id', 'assinatura_simulacao'],
-    additionalProperties: false,
-    properties: { operation_id: OPERATION_ID, empresa_id: ID, assinatura_simulacao: { type: 'string', minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' } },
-  },
-};
-const MODELO_NOVO_VOLTA_SCHEMA = {
-  body: {
-    type: 'object',
-    required: ['operation_id', 'empresa_id', 'motivo'],
-    additionalProperties: false,
-    properties: { operation_id: OPERATION_ID, empresa_id: ID, motivo: { type: 'string', minLength: 1, maxLength: MOTIVO_VOLTA_MAX, pattern: '\\S' } },
-  },
-};
 /**
- * Etapa 4: o comando do identificador (modelo pasto × categoria). `identificador: null` (ou sem sigla e sem nome) =
+ * Etapa 4: o comando do identificador. `identificador: null` (ou sem sigla e sem nome) =
  * tirar o identificador. A origem nunca vem do cliente: é repartida pela regra proporcional no servidor.
  */
 const IDENTIFICADOR_SCHEMA = {
@@ -130,33 +103,17 @@ export const registrarRebanhoLedgerRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     return saldosNaData(request.contexto, /** @type {any} */ (request.query));
   });
+  // Etapa 5 (D-PROD-412): cabeças-dia de cada grupo num período (o fechamento do consumo do cocho reparte por elas).
+  app.get('/rebanho/periodo', {
+    onRequest: [app.autenticar],
+    schema: EMPRESA_QUERY({ de: { type: 'string', minLength: 10, maxLength: 10 }, ate: { type: 'string', minLength: 10, maxLength: 10 }, posicao_ids: { type: 'string', maxLength: 13000 } }, ['de', 'ate', 'posicao_ids']),
+  }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return cabecasNoPeriodo(request.contexto, /** @type {any} */ (request.query));
+  });
   app.get('/rebanho/verificacao', { onRequest: [app.autenticar], schema: EMPRESA_QUERY() }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return verificarLedger(request.contexto, /** @type {any} */ (request.query));
-  });
-  app.post('/rebanho/ativacao', { onRequest: [app.autenticar], schema: ATIVACAO_SCHEMA }, async (request, reply) => {
-    exigirAuthContext(request.contexto.auth);
-    const { status, body } = await ativarLedger(request.contexto, /** @type {any} */ (request.body));
-    return reply.status(status).send(body);
-  });
-  app.post('/rebanho/modelo-novo/simulacao', { onRequest: [app.autenticar], schema: MODELO_NOVO_SIMULACAO_SCHEMA }, async (request, reply) => {
-    exigirAuthContext(request.contexto.auth);
-    const { status, body } = await simularModeloNovo(request.contexto, /** @type {any} */ (request.body));
-    return reply.status(status).send(body);
-  });
-  app.post('/rebanho/modelo-novo/ativacao', { onRequest: [app.autenticar], schema: MODELO_NOVO_ATIVACAO_SCHEMA }, async (request, reply) => {
-    exigirAuthContext(request.contexto.auth);
-    const { status, body } = await ativarModeloNovo(request.contexto, /** @type {any} */ (request.body));
-    return reply.status(status).send(body);
-  });
-  app.post('/rebanho/modelo-novo/volta', { onRequest: [app.autenticar], schema: MODELO_NOVO_VOLTA_SCHEMA }, async (request, reply) => {
-    exigirAuthContext(request.contexto.auth);
-    const { status, body } = await voltarModeloNovo(request.contexto, /** @type {any} */ (request.body));
-    return reply.status(status).send(body);
-  });
-  app.get('/rebanho/modelo-novo/situacao', { onRequest: [app.autenticar], schema: EMPRESA_QUERY() }, async (request) => {
-    exigirAuthContext(request.contexto.auth);
-    return situacaoModeloNovo(request.contexto, /** @type {any} */ (request.query));
   });
   app.patch('/rebanho/posicoes/:id/informacoes', { onRequest: [app.autenticar], preHandler: [porMapa('renomear_lotes')], schema: INFORMACAO_POSICAO_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);

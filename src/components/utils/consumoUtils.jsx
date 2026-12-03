@@ -131,6 +131,11 @@ export function calcularConsumoLotesPonderadoPorTempo({
   // `null.getTime()` no meio do fechamento; devolver lista vazia faz o
   // chamador cair no rateio simples por cabeças, que é o fallback já previsto.
   if (!inicio) return [];
+  // Etapa 3C (D-PROD-413): a entrada de animais (`/lotes`) não traz mais as cabeças (o saldo é dos grupos). Sem as
+  // cabeças de TODOS os lotes citados, a ponderação começaria o rebanho em zero e gravaria consumo zero; devolver lista
+  // vazia faz o fechamento cair no rateio pelas cabeças gravadas na linha (`cabecas_na_area`).
+  const temCabecas = (lote) => lote?.quantidade_cabecas !== undefined && lote?.quantidade_cabecas !== null && Number.isFinite(Number(lote.quantidade_cabecas));
+  if (!lotesRelacionados.length || !lotesRelacionados.every(temCabecas)) return [];
   const dataFim = new Date(inicio.getTime() + Math.max(1, Number(diasPeriodo || 1)) * 86400000);
 
   return buildTimeWeightedLoteAllocations({
@@ -184,8 +189,10 @@ export function calcularFechamentoDePeriodo({
 
   const alocacaoMap = new Map((alocacoes || []).map((item) => [item.loteId, item]));
 
+  // Etapa 5 (D-PROD-412): a linha cita o grupo do pasto (`posicao_id`); a linha antiga, o lote (`lote_id`).
+  const chaveDaLinha = (loteSupl) => loteSupl?.posicao_id || loteSupl?.lote_id;
   const patchesDeLote = (lotesDoEvento || []).map((loteSupl) => {
-    const alocacao = alocacaoMap.get(loteSupl.lote_id);
+    const alocacao = alocacaoMap.get(chaveDaLinha(loteSupl));
     const percentualLote = alocacao?.percentualParticipacao ?? safeDivide(loteSupl.cabecas_na_area, evento.total_cabecas_afetadas);
     const consumoDiarioLote = consumoDiarioGrupo * percentualLote;
     const consumoCabecaLote = alocacao?.consumoPorCabecaDiaKg ?? safeDivide(consumoDiarioLote, loteSupl.cabecas_na_area);
@@ -215,7 +222,15 @@ export function calcularFechamentoDePeriodo({
     faixaPercentual,
     custoUnitarioKg,
     compartilhado,
-    pesoMedio: pesoMedioDoPeriodo({ evento, lotesDoEvento, diasPeriodo }),
+    // Etapa 5 (D-PROD-412): a linha lançada sem peso usa o peso do grupo no rebanho no início do período.
+    pesoMedio: pesoMedioDoPeriodo({
+      evento,
+      lotesDoEvento: (lotesDoEvento || []).map((l) => {
+        const pesoDoRebanho = Number(alocacaoMap.get(chaveDaLinha(l))?.pesoMedioKg || 0);
+        return !(Number(l?.peso_medio_lote_kg) > 0) && pesoDoRebanho > 0 ? { ...l, peso_medio_lote_kg: pesoDoRebanho } : l;
+      }),
+      diasPeriodo,
+    }),
     sobraInicialKg,
     sobraHerdada,
   });

@@ -14,12 +14,9 @@ const servico = vi.hoisted(() => ({
   criarEventoSuplementacao: vi.fn(),
   registrarSuplementacaoEmLote: vi.fn(),
   registrarManejoRebanho: vi.fn(),
-  registrarJuncaoLotes: vi.fn(),
   registrarBaixaRebanho: vi.fn(),
   registrarTransferenciaLedger: vi.fn(),
   registrarIdentificadorRebanho: vi.fn(),
-  atualizarLote: vi.fn(),
-  criarMovimentacao: vi.fn(),
   listarTodasMovimentacoes: vi.fn(async () => []),
   editarInformacaoPosicaoNoServidor: vi.fn(),
 }));
@@ -56,7 +53,6 @@ vi.mock("@/components/lotes/FormularioMudancaCategoria", formulario("mudanca"));
 vi.mock("@/components/lotes/FormularioPesagem", formulario("pesagem"));
 vi.mock("@/components/lotes/HistoricoMovimentacoes", formulario("historico"));
 vi.mock("@/components/suplementacao/HistoricoSuplementacaoLote", formulario("historico-supl"));
-vi.mock("@/components/lotes/RenomearLoteForm", formulario("renomear"));
 
 const { default: DetalhesLote } = await import("@/components/mapa/DetalhesLote");
 const { BlocosLote } = await import("@/components/mapa/detalhes-lote/BlocosLote");
@@ -189,10 +185,10 @@ describe("Junção e Identificador nos manejos", () => {
     expect(screen.getByRole("button", { name: "Identificador" })).toBeTruthy();
   });
 
-  it("modelo antigo: Juntar Lotes continua; sem Identificador", async () => {
+  it("posição antiga (anterior à migração): sem Juntar Lotes (saiu na etapa 3B-1) e sem Identificador", async () => {
     await renderizar([posicaoAntiga("p1"), posicaoAntiga("p2")]);
     await abrirManejos();
-    expect(screen.getByRole("button", { name: "Juntar Lotes" }).disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Juntar Lotes" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Identificador" })).toBeNull();
   });
 });
@@ -224,7 +220,7 @@ describe("formulário do Identificador", () => {
     expect(JSON.stringify(corpo)).not.toMatch(/origem|lote_entrada|numero_lote/);
     expect(toast.success).toHaveBeenCalledWith("Identificador registrado");
     expect(onClose).toHaveBeenCalled();
-    for (const fn of ["registrarManejoRebanho", "registrarJuncaoLotes", "registrarBaixaRebanho", "registrarTransferenciaLedger", "editarInformacaoPosicaoNoServidor"]) {
+    for (const fn of ["registrarManejoRebanho", "registrarBaixaRebanho", "registrarTransferenciaLedger", "editarInformacaoPosicaoNoServidor"]) {
       expect(servico[fn], fn).not.toHaveBeenCalled();
     }
   });

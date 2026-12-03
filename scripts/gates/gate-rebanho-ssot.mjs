@@ -4,13 +4,13 @@
  *
  * Absoluto, estático (sem banco). Falha se:
  *  P107-LEDGER-SEM-LOTE    o módulo do ledger cria/altera/apaga `Lote`
- *                          (`inserirLote`, `tx.lote.create/update/upsert/delete*`)
+ *                          (`inserirLote`, `tx.entradaAnimais.create/update/upsert/delete*`)
  *                          — movimento nunca fabrica cadastro. EXCEÇÃO FECHADA
  *                          (D-PROD-400, origem NASCIMENTO do modelo pasto ×
  *                          categoria, D-PROD-389): só
  *                          `rebanhoLedgerOrigemNascimento.js` pode chamar
- *                          `tx.lote.create(` — e só criando a origem com
- *                          `motivo_entrada: 'NASCIMENTO'` e `nascimento_evento_id`;
+ *                          `tx.entradaAnimais.create(` — e só criando a origem com
+ *                          `tipo: 'NASCIMENTO'` e `nascimento_evento_id`;
  *                          nenhuma outra escrita em `Lote`, nem nele;
  *  P107-LEDGER-PROJECAO    a projeção de posição é escrita fora do motor
  *                          (`posicaoRebanho.update*` de `quantidade_cabecas`,
@@ -18,11 +18,11 @@
  *  P107-LEGADO-DELEGA      um dos quatro comandos do mapa não passa pelo guarda
  *                          único `await exigirEmpresaNoLedger(tx, auth.clienteId,
  *                          e.empresaId)` seguido de `*NoLedger(tx, contexto, e…)`
- *                          (R2E-R1 → PR174-R5: sem modelo legado; empresa sem
- *                          cutover recebe 409 REBANHO_CUTOVER_PENDENTE);
+ *                          (R2E-R1 → PR174-R5: sem modelo legado; etapa 3C: empresa
+ *                          sem a ativação recebe 409 REBANHO_LEDGER_INATIVO);
  *  P174-MAPA-SEM-LOTE      um arquivo de `movimentacoesMapa/` (os comandos do
  *                          mapa e o cancelamento entre eles) escreve em `Lote`
- *                          (`inserirLote`, `atualizarLote*`, `tx.lote.create/
+ *                          (`inserirLote`, `atualizarLote*`, `tx.entradaAnimais.create/
  *                          update/upsert/delete*`, `lote.updateMany`, SQL
  *                          INSERT/UPDATE/DELETE em "Lote") — Lote é só o
  *                          cadastro de entrada e nunca recebe efeito de manejo;
@@ -34,7 +34,38 @@
  *                          único `rebanhoLedgerExclusao.js`, ou o motor deixou de
  *                          reverter pelo cancelamento certificado / o comando de
  *                          exclusão deixou de exigir admin + idempotência + trava
- *                          (D-PROD-110).
+ *                          (D-PROD-110);
+ *  P410-MODELO-UNICO       etapa 3B-1 (D-PROD-410): só existe o modelo pasto ×
+ *                          categoria. Falha se o backend volta a citar o modelo
+ *                          antigo (`ehPastoCategoria`, `modeloDaAtivacao`,
+ *                          `MODELO_POR_ORIGEM`, `'por_origem'`), a trava
+ *                          `REBANHO_MODELO_NOVO_ATIVACAO`, as rotas
+ *                          `/rebanho/modelo-novo/*` ou `/comandos/juncao-lotes`;
+ *                          se volta um arquivo da volta, da troca de modelo ou da
+ *                          junção; se uma partida é gravada fora de
+ *                          `inserirPartidasComOrigem` (`rebanhoLedgerOrigem.js`)
+ *                          ou ela deixa de recusar partida sem `origem_id`; ou se
+ *                          a ativação do ledger deixa de nascer com
+ *                          `modelo: MODELO_PASTO_CATEGORIA`.
+ *  P415-NOMES-DA-ENTRADA   etapa 3D (D-PROD-415): o model `EntradaAnimais` tem
+ *                          `numero_entrada`, `tipo` e `area_destino_id/nome` (e a
+ *                          unique [cliente_id, numero_entrada]) e não os nomes
+ *                          antigos; a resposta da entrada (`comoLotePublico`) leva
+ *                          o espelho dos nomes antigos até a janela do app acabar.
+ *  P413-SEM-FAZENDA-SEM-LEDGER etapa 3C (D-PROD-413): toda fazenda está no
+ *                          ledger. Falha se o model `EntradaAnimais` volta a ter
+ *                          coluna de saldo do cabeçalho (`quantidade_cabecas`,
+ *                          `categoria`, `categoria_manejo_id/nome`, `sexo`,
+ *                          `peso_medio_kg`, `area_atual_id/nome`, `status`) ou
+ *                          `nome`, ou o model `LancamentoTarefa` volta a ter
+ *                          `lote_id`/`lote_nome`; se volta a rota `/rebanho/ativacao`, a ativação
+ *                          de fazenda antiga (`saldo_abertura`, `ativarLedger`,
+ *                          `ativarEmpresaNaTransacao`), o código
+ *                          `REBANHO_CUTOVER_PENDENTE` ou o script de cutover; se a
+ *                          criação da empresa deixa de ativar o ledger
+ *                          (`ativarEmpresaNova`); ou se o cadastro da entrada deixa
+ *                          de passar por `registrarEntrada` (que recusa sem a
+ *                          ativação).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -58,6 +89,7 @@ const arquivosJs = (dir) => {
 const ledger = arquivosJs(LEDGER_DIR);
 if (!ledger.length) falha('P107-LEDGER-SEM-LOTE', `módulo ausente: ${LEDGER_DIR}`);
 /**
+ * D-PROD-411: o model Lote passou a EntradaAnimais (tabela CADANIMAIS); as regras valem para os dois nomes.
  * D-PROD-400 (D-PROD-389): a origem NASCIMENTO do modelo pasto × categoria é uma linha em `Lote` (escondida da lista
  * de entradas) criada pelo manejo de nascimento. Único arquivo do motor autorizado, e só a `create` dela.
  */
@@ -66,14 +98,14 @@ for (const rel of ledger) {
   const src = semComentarios(ler(rel));
   if (/\binserirLote\b/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} usa inserirLote`);
   if (rel === ORIGEM_NASCIMENTO) {
-    if (/\.lote\.(createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote além de criar a origem NASCIMENTO`);
-    if (/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"Lote"/i.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote por SQL`);
-    const criacoes = [...src.matchAll(/\.lote\.create\s*\(/g)].length;
+    if (/\.(lote|entradaAnimais)\.(createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote além de criar a origem NASCIMENTO`);
+    if (/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"(Lote|CADANIMAIS)"/i.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote por SQL`);
+    const criacoes = [...src.matchAll(/\.(lote|entradaAnimais)\.create\s*\(/g)].length;
     if (criacoes > 1) falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote em mais de um ponto (só a origem NASCIMENTO)`);
-    if (criacoes && (!/motivo_entrada:\s*'NASCIMENTO'/.test(src) || !/\bnascimento_evento_id\b/.test(src))) {
-      falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote sem motivo_entrada: 'NASCIMENTO' e nascimento_evento_id`);
+    if (criacoes && (!/tipo:\s*'NASCIMENTO'/.test(src) || !/\bnascimento_evento_id\b/.test(src))) {
+      falha('P107-LEDGER-SEM-LOTE', `${rel} cria Lote sem tipo: 'NASCIMENTO' e nascimento_evento_id`);
     }
-  } else if (/\.lote\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote`);
+  } else if (/\.(lote|entradaAnimais)\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/.test(src)) falha('P107-LEDGER-SEM-LOTE', `${rel} escreve em Lote`);
   if (/posicaoRebanho\.(update|updateMany)\s*\([^)]*quantidade_cabecas/s.test(src)) falha('P107-LEDGER-PROJECAO', `${rel} escreve quantidade_cabecas fora da reprojeção`);
 }
 for (const rel of arquivosJs('backend/src').filter((r) => !r.startsWith(LEDGER_DIR))) {
@@ -85,7 +117,6 @@ for (const rel of arquivosJs('backend/src').filter((r) => !r.startsWith(LEDGER_D
 const MAPA_DIR = 'backend/src/modules/movimentacoesMapa';
 const COMANDOS = [
   `${MAPA_DIR}/manejoRebanhoComandoService.js`,
-  `${MAPA_DIR}/manejoJuncaoComandoService.js`,
   `${MAPA_DIR}/manejoBaixaComandoService.js`,
 ];
 const CANCELAMENTO = `${MAPA_DIR}/movimentacaoMapaCancelamentoService.js`;
@@ -105,8 +136,8 @@ for (const rel of COMANDOS) {
 const ESCRITA_LOTE = [
   [/\binserirLote\b/, 'inserirLote'],
   [/\batualizarLote\w*/, 'atualizarLote*'],
-  [/\blote\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/, 'lote.create/update/upsert/delete*'],
-  [/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"Lote"/i, 'SQL de escrita em "Lote"'],
+  [/\b(lote|entradaAnimais)\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/, 'lote/entradaAnimais.create/update/upsert/delete*'],
+  [/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"(Lote|CADANIMAIS)"/i, 'SQL de escrita em "Lote"'],
 ];
 const mapa = arquivosJs(MAPA_DIR);
 for (const rel of [...COMANDOS, CANCELAMENTO]) if (!mapa.includes(rel)) falha('P174-MAPA-SEM-LOTE', `arquivo esperado ausente: ${rel}`);
@@ -118,7 +149,7 @@ for (const rel of mapa) {
 const servicoLote = 'backend/src/modules/lotes/loteService.js';
 if (existsSync(join(ROOT, servicoLote))) {
   const src = semComentarios(ler(servicoLote));
-  if (!/REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO/.test(src) || !/registrarEntradaSeAtivo\(tx,/.test(src)) falha('P107-PATCH-LOTE', `${servicoLote} perdeu a separação cadastro × saldo no ledger`);
+  if (!/REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO/.test(src) || !/registrarEntrada\(tx,/.test(src)) falha('P107-PATCH-LOTE', `${servicoLote} perdeu a separação cadastro × saldo no ledger`);
 }
 
 const MIG = 'backend/prisma/migrations/20261102200000_rebanho_ledger_posicoes/migration.sql';
@@ -153,8 +184,115 @@ else {
   }
 }
 
+// D-PROD-410 — etapa 3B-1: um modelo só (pasto × categoria), toda partida com origem.
+const ORIGEM = `${LEDGER_DIR}/rebanhoLedgerOrigem.js`;
+const SERVICO_LEDGER = `${LEDGER_DIR}/rebanhoLedgerService.js`;
+for (const rel of [
+  `${LEDGER_DIR}/rebanhoLedgerVolta.js`,
+  `${LEDGER_DIR}/rebanhoLedgerModeloNovo.js`,
+  `${LEDGER_DIR}/rebanhoLedgerMigracaoCalculo.js`,
+  `${LEDGER_DIR}/rebanhoLedgerConferencia.js`,
+  `${MAPA_DIR}/manejoJuncaoComandoService.js`,
+]) {
+  if (existsSync(join(ROOT, rel))) falha('P410-MODELO-UNICO', `${rel} voltou (a volta, a troca de modelo e a junção saíram)`);
+}
+const PROIBIDOS_408 = [
+  [/\behPastoCategoria\b/, 'ehPastoCategoria'],
+  [/\bmodeloDaAtivacao\b/, 'modeloDaAtivacao'],
+  [/\bMODELO_POR_ORIGEM\b/, 'MODELO_POR_ORIGEM'],
+  [/['"`]por_origem['"`]/, "'por_origem'"],
+  [/REBANHO_MODELO_NOVO_ATIVACAO/, 'a trava REBANHO_MODELO_NOVO_ATIVACAO'],
+  [/\/rebanho\/modelo-novo/, 'rota /rebanho/modelo-novo'],
+  [/\/comandos\/juncao-lotes/, 'rota /comandos/juncao-lotes'],
+];
+for (const rel of arquivosJs('backend/src')) {
+  const src = semComentarios(ler(rel));
+  for (const [re, nome] of PROIBIDOS_408) if (re.test(src)) falha('P410-MODELO-UNICO', `${rel} cita o modelo antigo ou a troca de modelo (${nome})`);
+  if (rel !== ORIGEM && /\bpartidaRebanho\.(create|createMany|upsert)\s*\(|INSERT\s+INTO\s+"PartidaRebanho"/i.test(src)) {
+    falha('P410-MODELO-UNICO', `${rel} grava partida fora de inserirPartidasComOrigem (${ORIGEM})`);
+  }
+  if (rel !== SERVICO_LEDGER && /\brebanhoLedgerAtivacao\.(create|createMany|upsert)\s*\(/.test(src)) {
+    falha('P410-MODELO-UNICO', `${rel} cria a ativação do ledger fora de ativarEmpresaNova (${SERVICO_LEDGER})`);
+  }
+}
+if (!existsSync(join(ROOT, ORIGEM))) falha('P410-MODELO-UNICO', `arquivo ausente: ${ORIGEM}`);
+else {
+  const src = semComentarios(ler(ORIGEM));
+  if ([...src.matchAll(/\bpartidaRebanho\.createMany\s*\(/g)].length !== 1 || !/if \(!p\.origem_id\) throw/.test(src) || !/origem_id: p\.origem_id/.test(src)) {
+    falha('P410-MODELO-UNICO', `${ORIGEM} deixou de ser a única escrita de partida ou de recusar partida sem origem_id`);
+  }
+}
+if (existsSync(join(ROOT, SERVICO_LEDGER))) {
+  const src = semComentarios(ler(SERVICO_LEDGER));
+  const cria = src.search(/rebanhoLedgerAtivacao\.create\(/);
+  // Só dentro da chamada do create (até o primeiro `})`), não no registro de auditoria logo depois.
+  const chamada = cria < 0 ? '' : src.slice(cria, src.indexOf('})', cria) + 2);
+  if (cria < 0 || !/modelo: MODELO_PASTO_CATEGORIA/.test(chamada)) {
+    falha('P410-MODELO-UNICO', `${SERVICO_LEDGER} não cria a ativação do ledger com modelo: MODELO_PASTO_CATEGORIA`);
+  }
+}
+
+// D-PROD-413 — etapa 3C: não existe fazenda sem ledger nem saldo/nome no cabeçalho da entrada.
+const SCHEMA_PRISMA = 'backend/prisma/schema.prisma';
+if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
+  const schema = ler(SCHEMA_PRISMA);
+  const corpo = schema.match(/\nmodel EntradaAnimais \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  if (!corpo) falha('P413-SEM-FAZENDA-SEM-LEDGER', `${SCHEMA_PRISMA} sem o model EntradaAnimais`);
+  const colunas = corpo.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
+  for (const c of ['nome', 'quantidade_cabecas', 'categoria', 'categoria_manejo_id', 'categoria_manejo_nome', 'sexo', 'peso_medio_kg', 'area_atual_id', 'area_atual_nome', 'status']) {
+    if (colunas.includes(c)) falha('P413-SEM-FAZENDA-SEM-LEDGER', `EntradaAnimais voltou a ter a coluna ${c} (saldo ou nome no cabeçalho da entrada)`);
+  }
+  // A tarefa cita só o grupo do pasto: as colunas de lote da tarefa saíram na mesma migration.
+  const tarefa = schema.match(/\nmodel LancamentoTarefa \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  const colunasTarefa = tarefa.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
+  for (const c of ['lote_id', 'lote_nome', 'lote']) {
+    if (colunasTarefa.includes(c)) falha('P413-SEM-FAZENDA-SEM-LEDGER', `LancamentoTarefa voltou a ter ${c} (a tarefa cita só o grupo do pasto, posicao_id)`);
+  }
+}
+// D-PROD-415 — etapa 3D: as colunas da entrada com os nomes do plano; os nomes antigos só vivem na janela de
+// compatibilidade da API (`nomesDaEntrada.js`), e a resposta da entrada passa por ela.
+if (existsSync(join(ROOT, SCHEMA_PRISMA))) {
+  const corpo = ler(SCHEMA_PRISMA).match(/\nmodel EntradaAnimais \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  const colunas = corpo.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]).filter(Boolean);
+  for (const [antiga, nova] of [['numero_lote', 'numero_entrada'], ['motivo_entrada', 'tipo'], ['area_entrada_id', 'area_destino_id'], ['area_entrada_nome', 'area_destino_nome']]) {
+    if (colunas.includes(antiga)) falha('P415-NOMES-DA-ENTRADA', `EntradaAnimais voltou a ter a coluna ${antiga} (o nome é ${nova})`);
+    if (!colunas.includes(nova)) falha('P415-NOMES-DA-ENTRADA', `EntradaAnimais sem a coluna ${nova}`);
+  }
+  if (!/@@unique\(\[cliente_id, numero_entrada\]\)/.test(corpo)) falha('P415-NOMES-DA-ENTRADA', 'EntradaAnimais sem a unique [cliente_id, numero_entrada]');
+}
+const SERVICO_LOTE = 'backend/src/modules/lotes/loteService.js';
+if (!existsSync(join(ROOT, SERVICO_LOTE)) || !/export const comoLotePublico = \(registro\) =>\s*comEspelhoDosNomesAntigos\(/.test(semComentarios(ler(SERVICO_LOTE)))) {
+  falha('P415-NOMES-DA-ENTRADA', `${SERVICO_LOTE}: a resposta da entrada deixou de levar o espelho dos nomes antigos (janela de compatibilidade do app, comEspelhoDosNomesAntigos)`);
+}
+for (const rel of ['scripts/ops/cutover-rebanho.mjs', 'scripts/ops/cutoverRebanhoLib.mjs', 'scripts/ops/reset-rebanho-empresa-teste.mjs', 'scripts/ops/resetRebanhoEmpresaTesteLib.mjs']) {
+  if (existsSync(join(ROOT, rel))) falha('P413-SEM-FAZENDA-SEM-LEDGER', `${rel} voltou (cutover e reset da fazenda sem ledger saíram)`);
+}
+const PROIBIDOS_412 = [
+  [/\/rebanho\/ativacao/, 'rota /rebanho/ativacao'],
+  [/['"`]saldo_abertura['"`]/, "a ativação 'saldo_abertura'"],
+  [/\bativarLedger\b/, 'ativarLedger'],
+  [/\bativarEmpresaNaTransacao\b/, 'ativarEmpresaNaTransacao'],
+  [/REBANHO_CUTOVER_PENDENTE/, 'REBANHO_CUTOVER_PENDENTE'],
+  [/\bregistrarEntradaSeAtivo\b/, 'registrarEntradaSeAtivo'],
+];
+for (const rel of arquivosJs('backend/src')) {
+  const src = semComentarios(ler(rel));
+  for (const [re, nome] of PROIBIDOS_412) if (re.test(src)) falha('P413-SEM-FAZENDA-SEM-LEDGER', `${rel} cita o caminho da fazenda sem ledger (${nome})`);
+}
+const SERVICO_EMPRESA = 'backend/src/modules/empresas/empresaService.js';
+if (!existsSync(join(ROOT, SERVICO_EMPRESA)) || !/await ativarEmpresaNova\(tx, contexto, registro\.id\)/.test(semComentarios(ler(SERVICO_EMPRESA)))) {
+  falha('P413-SEM-FAZENDA-SEM-LEDGER', `${SERVICO_EMPRESA} deixou de ativar o ledger na criação da empresa (ativarEmpresaNova)`);
+}
+if (existsSync(join(ROOT, SERVICO_LEDGER))) {
+  const src = semComentarios(ler(SERVICO_LEDGER));
+  const i = src.search(/export const registrarEntrada = /);
+  if (i < 0 || !/if \(!ativacao\) throw recusa\('REBANHO_LEDGER_INATIVO'/.test(src.slice(i, i + 600))) {
+    falha('P413-SEM-FAZENDA-SEM-LEDGER', `${SERVICO_LEDGER} deixou de recusar a entrada sem a ativação (registrarEntrada)`);
+  }
+}
+
 if (falhas.length) {
-  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107).`);
+  console.error(`gate:rebanho-ssot — FALHOU (${falhas.length})\n  - ${falhas.join('\n  - ')}\n\nVer docs/engineering/DECISIONS.md (D-PROD-107, D-PROD-410, D-PROD-413, D-PROD-415).`);
   process.exit(1);
 }
-console.log(`gate:rebanho-ssot — PASSOU (${ledger.length} arquivo(s) do ledger; ${COMANDOS.length} comandos do mapa só pelo ledger; ${mapa.length} arquivo(s) do mapa sem escrita em Lote)`);
+console.log(`gate:rebanho-ssot — PASSOU (${ledger.length} arquivo(s) do ledger; ${COMANDOS.length} comandos do mapa só pelo ledger; ${mapa.length} arquivo(s) do mapa sem escrita em Lote; um modelo só, toda partida com origem, toda fazenda no ledger)`);

@@ -11,7 +11,7 @@
  *   5. qualquer outro movimento (anterior ao ledger) NUNCA é revertido: o
  *      modelo legado que escrevia em `Lote` não existe mais (PR174-R5).
  *      Empresa ativada → 409 `REBANHO_LEDGER_CANCELAMENTO_LEGADO`; empresa
- *      sem cutover → 409 `REBANHO_CUTOVER_PENDENTE`. Nada é gravado.
+ *      sem a ativação → 409 `REBANHO_LEDGER_INATIVO`. Nada é gravado.
  *
  * Tudo vem do servidor: o corpo só traz `operation_id` e `motivo`.
  */
@@ -55,8 +55,8 @@ const buscarMovimento = async (tx, clienteId, id, travar) => {
 
 /**
  * PR174-R5: movimento que não é do ledger nunca é revertido pelo modelo antigo.
- * Empresa ativada → `REBANHO_LEDGER_CANCELAMENTO_LEGADO`; sem cutover →
- * `REBANHO_CUTOVER_PENDENTE` (o mesmo guarda dos comandos do mapa). Sempre lança.
+ * Empresa ativada → `REBANHO_LEDGER_CANCELAMENTO_LEGADO`; sem a ativação →
+ * `REBANHO_LEDGER_INATIVO` (o mesmo guarda dos comandos do mapa). Sempre lança.
  */
 const recusarCancelamentoLegado = async (tx, clienteId, mov) => {
   await exigirCancelamentoLegadoPermitido(tx, clienteId, mov);

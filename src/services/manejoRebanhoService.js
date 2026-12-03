@@ -12,7 +12,7 @@
  * conscientemente. Escopo por tenant + usuário + tipo + área.
  */
 
-import { registrarManejoRebanho, registrarJuncaoLotes, registrarBaixaRebanho, registrarTransferenciaLedger, registrarIdentificadorRebanho } from '@/services/loteManejoService';
+import { registrarManejoRebanho, registrarBaixaRebanho, registrarTransferenciaLedger, registrarIdentificadorRebanho } from '@/services/loteManejoService';
 import { confirmar } from '@/lib/maikeConfirmar';
 
 export const CODIGO_OFFLINE = 'MANEJO_REBANHO_OFFLINE';
@@ -32,9 +32,6 @@ const RECUSAS_DEFINITIVAS = new Set([
   'MANEJO_CATEGORIA_AMBIGUA',
   'MANEJO_CATEGORIA_INCOMPATIVEL',
   'MANEJO_DESTINO_AMBIGUO',
-  'JUNCAO_LOTE_INELEGIVEL',
-  'JUNCAO_CLASSIFICACAO_DIVERGENTE',
-  'JUNCAO_DATA_RETROATIVA',
   'BAIXA_SALDO_INSUFICIENTE',
   'BAIXA_CLASSIFICACAO_DIVERGENTE',
   'BAIXA_DATA_RETROATIVA',
@@ -49,17 +46,15 @@ const RECUSAS_DEFINITIVAS = new Set([
   'REBANHO_AREA_INATIVA',
   'REBANHO_LEDGER_INATIVO',
   'POSICAO_REBANHO_NOT_FOUND',
-  'REBANHO_CUTOVER_PENDENTE',
   // Etapa 4 (identificador do grupo, modelo pasto + categoria).
   'REBANHO_IDENTIFICADOR_IGUAL',
-  'REBANHO_MODELO_NOVO_INATIVO',
   'REBANHO_POSICAO_MIGRADA',
   'REBANHO_SALDO_ORIGEM_NEGATIVO',
   'REBANHO_IDENTIFICADOR_POR_COMANDO',
 ]);
 
 export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
-  [CODIGO_OFFLINE]: 'Sem conexão: este manejo (nascimento, pesagem, mudança de categoria, junção, morte ou abate) só pode ser registrado online. Nada foi gravado.',
+  [CODIGO_OFFLINE]: 'Sem conexão: este manejo (nascimento, pesagem, mudança de categoria, morte ou abate) só pode ser registrado online. Nada foi gravado.',
   [CODIGO_PENDENTE]: 'Há um envio anterior sem confirmação. Reenvie o mesmo registro para concluir, ou confira o histórico antes de registrar outro.',
   MANEJO_SALDO_INSUFICIENTE: 'Saldo insuficiente na categoria. Nada foi gravado.',
   MANEJO_ESTADO_INVALIDO: 'Um lote não está mais como na tela (categoria, situação ou área mudaram). Recarregue o mapa. Nada foi gravado.',
@@ -68,9 +63,6 @@ export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
   MANEJO_CATEGORIA_AMBIGUA: 'Há mais de uma categoria de manejo para esta categoria. Escolha uma no cadastro. Nada foi gravado.',
   MANEJO_CATEGORIA_INCOMPATIVEL: 'A categoria nova não combina com o sexo do lote. Nada foi gravado.',
   MANEJO_DESTINO_AMBIGUO: 'Há mais de um lote de bezerros do mesmo sexo nesta área; não há junção automática. Ajuste os lotes antes. Nada foi gravado.',
-  JUNCAO_LOTE_INELEGIVEL: 'Um dos lotes não está mais ativo nesta área (ou está sem cabeças). Recarregue o mapa. Nada foi gravado.',
-  JUNCAO_CLASSIFICACAO_DIVERGENTE: 'Os lotes não têm a mesma categoria, sexo ou categoria de manejo (ou falta o sexo). Não é possível juntar. Nada foi gravado.',
-  JUNCAO_DATA_RETROATIVA: 'Há registro posterior à data escolhida num dos lotes. Use uma data igual ou posterior. Nada foi gravado.',
   BAIXA_SALDO_INSUFICIENTE: 'A categoria não tem cabeças suficientes nos lotes ativos desta área. Recarregue o mapa. Nada foi baixado.',
   BAIXA_CLASSIFICACAO_DIVERGENTE: 'Há lote desta categoria com sexo incompatível. Corrija o cadastro do lote antes. Nada foi baixado.',
   BAIXA_DATA_RETROATIVA: 'Há registro posterior à data escolhida num dos lotes. Use uma data igual ou posterior. Nada foi baixado.',
@@ -80,7 +72,6 @@ export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
   REBANHO_AREA_INATIVA: 'A área de destino está inativa. Nada foi gravado.',
   REBANHO_LEDGER_INATIVO: 'O controle por posições não está ativo nesta fazenda. Recarregue o mapa. Nada foi gravado.',
   REBANHO_LEDGER_OPERACAO_NAO_MIGRADA: 'Esta operação ainda não foi migrada para o controle por posições. Nada foi gravado.',
-  REBANHO_CUTOVER_PENDENTE: 'Esta fazenda ainda não foi migrada para o controle por posições. O administrador precisa concluir a migração; nada foi gravado.',
   POSICAO_REBANHO_NOT_FOUND: 'Uma posição não está mais nesta área. Recarregue o mapa. Nada foi gravado.',
   LOTE_NOT_FOUND: 'Um lote não está mais ativo nesta área. Recarregue o mapa. Nada foi gravado.',
   AREA_NOT_FOUND: 'Área não encontrada nesta fazenda. Nada foi gravado.',
@@ -97,7 +88,6 @@ export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
   IDEMPOTENCY_EFEITO_DESFEITO: 'Este envio foi desfeito por um reset de dados de teste. Abra o formulário de novo. Nada foi gravado.',
   // Etapa 4: identificador do grupo (modelo pasto + categoria).
   REBANHO_IDENTIFICADOR_IGUAL: 'Estes animais já estão com este identificador. Nada foi gravado.',
-  REBANHO_MODELO_NOVO_INATIVO: 'Esta fazenda ainda não usa o controle por pasto e categoria. Nada foi gravado.',
   REBANHO_POSICAO_MIGRADA: 'Este grupo mudou desde que a tela abriu. O mapa foi recarregado: abra o grupo de novo. Nada foi gravado.',
   REBANHO_SALDO_ORIGEM_NEGATIVO: 'Não há animais suficientes neste grupo nessa data. Confira a quantidade e a data. Nada foi gravado.',
   REBANHO_IDENTIFICADOR_POR_COMANDO: 'Neste grupo o identificador muda pelo manejo "Identificador". Nada foi gravado.',
@@ -190,14 +180,6 @@ export const enviarManejoRebanho = async (corpo, opcoes) => {
     throw erro;
   }
 };
-
-/**
- * Junção de Lotes (R2C-P1, D-PROD-104): mesmo envio online-only com pendência
- * idempotente; o corpo só tem ids, data e observação.
- * @param {Record<string, any>} corpo
- * @param {{ escopo: string, enviar?: (c: any) => Promise<any>, online?: () => boolean, confirmarDescarte?: (m: string) => boolean | Promise<boolean>, storage?: Storage|null }} opcoes
- */
-export const enviarJuncaoLotes = (corpo, opcoes) => enviarManejoRebanho(corpo, { enviar: registrarJuncaoLotes, ...opcoes });
 
 /**
  * Baixa multi-lote — Morte/Abate (R2D-P1, D-PROD-105): mesmo envio online-only

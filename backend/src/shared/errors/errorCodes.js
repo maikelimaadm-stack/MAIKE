@@ -533,7 +533,6 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ENTRADA_VALOR_NEGATIVO: { http: 422, meaning: 'valor ou peso negativo na compra (details.field)' },
   ENTRADA_DIVISOR_ARROBA_INVALIDO: { http: 422, meaning: 'o divisor da arroba tem de ser maior que zero' },
   ENTRADA_PRECO_SEM_PESO: { http: 422, meaning: 'o preço por @ ou por kg precisa do peso da compra' },
-  ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER: { http: 409, meaning: 'a fazenda ainda não usa o rebanho por lançamentos: uma categoria por entrada; nada foi gravado' },
   // Etapa 2 — pagamento da compra (conta a pagar gerada pela Central de Lançamentos na transação da entrada).
   ENTRADA_PAGAMENTO_INVALIDO: { http: 422, meaning: 'pagamento da entrada recusado (details.reason: so_compra, sem_custo, sem_data, vencimentos, natureza_obrigatoria); nada foi gravado' },
   ENTRADA_PAGAMENTO_SOMA_DIFERENTE: { http: 422, meaning: 'a soma dos vencimentos difere do custo total da compra em mais de 0,01 (details.esperado/informado); nada foi gravado' },
@@ -714,28 +713,19 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     http: 409,
     meaning: 'mais de uma categoria de manejo ativa corresponde à categoria oficial; o formulário precisa escolher; nada foi gravado',
   },
-  // R2C-P1 (D-PROD-104) — Junção de Lotes.
-  JUNCAO_LOTE_INELEGIVEL: {
-    http: 409,
-    meaning: 'lote da junção fora da área, inativo ou sem cabeças; nada foi gravado',
-  },
-  JUNCAO_CLASSIFICACAO_DIVERGENTE: {
-    http: 409,
-    meaning: 'lotes com categoria, sexo ou categoria de manejo diferentes (ou sexo indefinido); nada foi gravado',
-  },
-  JUNCAO_DATA_RETROATIVA: {
-    http: 409,
-    meaning: 'há registro ativo posterior à data da junção num dos lotes; nada foi gravado',
-  },
+  // R2C-P1 (D-PROD-104) — Junção de Lotes. Etapa 3B-1 (D-PROD-410): o comando saiu (o grupo igual já é um só); fica
+  // só a recusa do POST genérico.
   JUNCAO_SOMENTE_POR_COMANDO: {
     http: 409,
-    meaning: 'junção de lotes só pelo comando /movimentacoes-mapa/comandos/juncao-lotes; o POST genérico recusa; nada foi gravado',
+    meaning: 'junção de lotes não existe mais (no modelo pasto × categoria o grupo igual já é um só); o POST genérico recusa; nada foi gravado',
   },
   // R2E-P1 (D-PROD-107) — ledger do rebanho por posição.
   POSICAO_REBANHO_NOT_FOUND: { http: 404, meaning: 'posição do rebanho não encontrada nesta empresa' },
   POSICAO_REBANHO_VAZIA: { http: 409, meaning: 'a posição não tem cabeças (não aparece no mapa); nada foi gravado' },
   REBANHO_LEDGER_INATIVO: { http: 409, meaning: 'o ledger de posições não está ativo nesta empresa' },
   REBANHO_LEDGER_JA_ATIVO: { http: 409, meaning: 'o ledger de posições já está ativo nesta empresa' },
+  // Etapa 3C: só a fazenda nova, vazia, é ativada (na criação dela).
+  REBANHO_ATIVACAO_EMPRESA_NAO_VAZIA: { http: 409, meaning: 'só a fazenda nova, sem entrada de animais nem grupo, é ativada no ledger; nada foi gravado' },
   REBANHO_LEDGER_OPERACAO_NAO_MIGRADA: { http: 409, meaning: 'empresa no ledger: esta operação ainda não foi migrada para ele e foi recusada sem gravar nada' },
   REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO: { http: 409, meaning: 'empresa no ledger: saldo, área, status e classificação do lote só mudam por evento' },
   REBANHO_SALDO_HISTORICO_NEGATIVO: { http: 409, meaning: 'o fato deixaria saldo negativo em alguma data; nada foi gravado' },
@@ -749,7 +739,6 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   HISTORICO_CURSOR_INVALIDO: { http: 400, meaning: 'cursor do histórico inválido (versão antiga, malformado, adulterado ou de outra consulta); recomece do início' },
   REBANHO_DESTINO_IGUAL_ORIGEM: { http: 409, meaning: 'área de destino igual à de origem' },
   REBANHO_AREA_INATIVA: { http: 409, meaning: 'área de destino inativa' },
-  REBANHO_ATIVACAO_LOTE_SEM_AREA: { http: 409, meaning: 'há lote ativo com cabeças e sem área válida; corrija antes de ativar' },
   // D-PROD-110 — exclusão definitiva segura de movimentação do rebanho.
   REGISTRO_VERSAO_CONFLITO: { http: 409, meaning: 'o registro foi alterado depois que a pessoa o abriu (a versao_esperada, o updatedAt lido, não é mais a atual); details.versao_atual/alterado_por_nome/alterado_em; abra de novo e refaça; nada foi gravado (D-PROD-316)' },
   REBANHO_EXCLUSAO_REGISTRO_POSTERIOR: { http: 409, meaning: 'há registro posterior (movimentação, pesagem, nutrição, sanidade, tarefa) na origem ou no destino desta movimentação; exclua primeiro o mais recente; nada foi alterado (D-PROD-311)' },
@@ -763,20 +752,12 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   IDEMPOTENCY_EFEITO_DESFEITO: { http: 409, meaning: 'a operação com esta chave teve o efeito desfeito por reset controlado de dados de teste; não há replay — envie como operação nova' },
   REBANHO_LEDGER_SOMENTE_POR_COMANDO: { http: 409, meaning: 'empresa no ledger: fato que muda saldo, classificação, peso ou estado do rebanho só entra pelos comandos certificados; o POST genérico não grava' },
   REBANHO_CANCELAMENTO_VINCULO_POSTERIOR: { http: 409, meaning: 'cancelamento recusado: lançamento de outro módulo cita (por id) a posição criada pela movimentação ou o próprio movimento' },
-  REBANHO_CUTOVER_PENDENTE: { http: 409, meaning: 'empresa ainda não migrada para o controle por posições; manejo bloqueado até o cutover administrativo (scripts/ops/cutover-rebanho.mjs)' },
   LOTE_CADASTRO_SOMENTE_ENTRADAS: { http: 409, meaning: 'o cadastro de lotes guarda só entradas; manejo (inclusive no modelo legado) não cria lote derivado — ative o controle por posições' },
   REBANHO_DEPENDENCIA_FATO_SEM_SALDO: { http: 409, meaning: 'um fato posterior sem movimento de cabeças (pesagem ou nascimento) perderia a pré-condição na data dele; cancele-o antes' },
   REBANHO_PESO_DEPENDENCIA_CAUSAL: { http: 409, meaning: 'a mudança alteraria o peso calculado por um fato posterior; desfaça os fatos dependentes na ordem inversa antes' },
   REBANHO_LEDGER_CANCELAMENTO_LEGADO: { http: 409, meaning: 'empresa no ledger: movimento anterior à ativação fica no histórico e não é desfeito pelo modelo antigo; registre a correção como manejo novo' },
-  REBANHO_ATIVACAO_ENTRADAS_COM_HISTORICO: { http: 409, meaning: 'reconstrução pelas entradas exige empresa sem movimentação legada ativa e lotes no estado da própria entrada' },
-  REBANHO_ATIVACAO_CORTE_ANTERIOR_AO_HISTORICO: { http: 409, meaning: 'há movimentação legada ativa depois da data de corte' },
-  // Rebanho por pasto × categoria, etapa 3A (D-PROD-400) — o modelo novo, a migração por fazenda e a volta.
-  REBANHO_MODELO_NOVO_DESLIGADO: { http: 409, meaning: 'a ativação do modelo pasto × categoria está desligada neste ambiente (trava REBANHO_MODELO_NOVO_ATIVACAO); nada foi gravado' },
-  REBANHO_MODELO_NOVO_JA_ATIVO: { http: 409, meaning: 'a fazenda já usa o modelo pasto × categoria; nada foi gravado' },
-  REBANHO_MODELO_NOVO_INATIVO: { http: 409, meaning: 'a fazenda não usa o modelo pasto × categoria (não há o que desfazer); nada foi gravado' },
-  REBANHO_MODELO_NOVO_SIMULACAO_DESATUALIZADA: { http: 409, meaning: 'o rebanho mudou desde a simulação (a assinatura não confere); simule de novo antes de ativar; nada foi gravado' },
-  REBANHO_MIGRACAO_DIVERGENTE: { http: 409, meaning: 'a conferência da migração achou diferença entre o modelo antigo e o novo (details.diferencas); nada foi gravado' },
-  REBANHO_VOLTA_DIVERGENTE: { http: 409, meaning: 'a conferência da volta achou diferença entre o modelo novo e o antigo (details.diferencas); nada foi gravado' },
+  // Rebanho por pasto × categoria (D-PROD-400; único modelo desde a etapa 3B-1, D-PROD-410).
+  REBANHO_ENTRADA_ABERTURA_COMPARTILHADA: { http: 409, meaning: 'a entrada veio do saldo de abertura junto com outras no mesmo grupo (peso médio não separável); não pode ser excluída sozinha; nada foi alterado (D-PROD-410)' },
   REBANHO_SALDO_ORIGEM_NEGATIVO: { http: 409, meaning: 'o fato deixaria o saldo de uma origem negativo em alguma data (os rateios já feitos não mudam); nada foi gravado' },
   // Reservado e sem uso: o usuário nunca escolhe a origem (decisão de 2026-12-01; a origem é rastreio proporcional).
   REBANHO_ORIGEM_SEM_SALDO: { http: 409, meaning: 'a origem escolhida não tem cabeças nesta posição na data do fato; nada foi gravado' },

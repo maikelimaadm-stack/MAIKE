@@ -18,7 +18,6 @@ vi.mock("@/services/mapaService", () => ({
   listarTodosPontosSuplementacao: vi.fn(async () => [{ id: "p1", nome_ponto: "COCHO 1" }]),
 }));
 vi.mock("@/services/loteManejoService", () => ({
-  listarTodosLotes: vi.fn(async () => []),
   listarEventosSuplementacao: vi.fn(async () => [EVENTO_ABERTO]),
 }));
 vi.mock("@/services/suplementacaoService", () => ({ fecharPeriodoSuplementacao: fechar }));

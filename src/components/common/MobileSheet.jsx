@@ -22,9 +22,9 @@ const medirAltura = (expr) => {
   return h;
 };
 /** Mesmas contas do CSS (`.mk-sheet.is-large` e `.mk-sheet`) — sem salto ao trocar a altura no fim. */
-const alturaGrande = () => medirAltura(`calc(100dvh - ${FOLGA_TOPO}px - env(safe-area-inset-top, 0px))`) || window.innerHeight - FOLGA_TOPO;
+const alturaGrande = () => medirAltura(`calc(100 * var(--mk-dvh, 1dvh) - ${FOLGA_TOPO}px - env(safe-area-inset-top, 0px))`) || window.innerHeight - FOLGA_TOPO;
 const alturaMedia = () =>
-  medirAltura("calc(62dvh + 8px + env(safe-area-inset-bottom, 0px))") || window.innerHeight * FRACAO_MEDIA;
+  medirAltura("calc(62 * var(--mk-dvh, 1dvh) + 8px + env(safe-area-inset-bottom, 0px))") || window.innerHeight * FRACAO_MEDIA;
 
 /**
  * Onde a folha é montada. Padrão: `document.body`. Dentro de um diálogo do

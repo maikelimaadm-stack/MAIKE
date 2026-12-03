@@ -74,9 +74,12 @@ export const comoLancamentoPublico = (registro, opcoes = {}) => ({
   data_conclusao: comoDataIso(registro.data_conclusao),
   area_id: registro.area_id ?? null,
   area_nome: registro.area_nome ?? null,
-  lote_id: registro.lote_id ?? null,
+  // Etapa 5 (D-PROD-412): a tarefa fica no grupo do pasto. `lote_id` sai sempre nulo (contrato de sempre); o nome do
+  // grupo sai em `posicao_nome` e, para o app antigo, também em `lote_nome`.
+  lote_id: null,
   posicao_id: registro.posicao_id ?? null,
-  lote_nome: registro.lote_nome ?? null,
+  posicao_nome: registro.posicao?.nome ?? null,
+  lote_nome: registro.posicao?.nome ?? null,
   ponto_suplementacao_id: registro.ponto_suplementacao_id ?? null,
   coordenadas: registro.coordenadas ?? null,
   responsavel_id: registro.responsavel_id ?? null,

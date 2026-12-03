@@ -148,7 +148,7 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
 
   return (
     <div className="mk-login fixed inset-0 overflow-y-auto bg-[#FAFCFE]">
-      <div className="flex min-h-[100dvh] w-full">
+      <div className="flex min-h-[calc(100*var(--mk-dvh,1dvh))] w-full">
         {/* Painel da marca — só a partir do notebook. */}
         <aside
           aria-hidden

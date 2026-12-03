@@ -12,7 +12,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -47,23 +47,23 @@ const cenario = async ({ nome = 'NELORE' } = {}) => {
   });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
   const tokComum = (await autenticarNoApp(app, { login: comum.login, senha: adm.credenciais.senha })).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nomeArea) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome: nomeArea, tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tok, tokComum, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
   const r = await req('POST', '/lotes', tok, {
-    empresa_id: empresa.id, nome, quantidade_cabecas: 500, categoria: BOI, sexo: 'Macho', setor_id: setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-    data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
+    empresa_id: empresa.id, nome, quantidade_cabecas: 500, categoria: BOI, sexo: 'Macho', setor_id: setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id,
+    data_entrada: '2026-10-01', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400,
   });
   assert.equal(r.statusCode, 201, r.body);
   c.lote = r.json();
-  const a = await req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' });
+  const a = await ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' });
   assert.equal(a.statusCode, 201, a.body);
   c.posA = await posicao(c, c.A);
   return c;
 };
 const posicao = async (c, area) =>
-  (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens.find((x) => x.lote_entrada_id === c.lote.id && x.area_atual_id === area.id);
+  (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens.find((x) => temOrigem(x, c.lote.id) && x.area_atual_id === area.id);
 const saldo = async (c, area) => (await posicao(c, area))?.quantidade_cabecas ?? 0;
 const morte = async (c, q, token = c.tok) => {
   const r = await req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', token, {
@@ -76,8 +76,9 @@ const morte = async (c, q, token = c.tok) => {
 const cancelar = (c, id, token = c.tok, body = { operation_id: opId(), motivo: 'lançado por engano' }) => req('POST', `/movimentacoes-mapa/${id}/cancelamento`, token, body);
 const mov = (id) => prisma().movimentacaoMapa.findUnique({ where: { id } });
 const loteFixo = async (c) => {
-  const l = await prisma().lote.findUnique({ where: { id: c.lote.id } });
-  return [l.quantidade_cabecas, l.status, l.area_atual_id];
+  // Etapa 3C (D-PROD-413): o cadastro guarda só o que entrou (linhas) e o pasto de entrada — sem saldo nem situação.
+  const l = await prisma().entradaAnimais.findUnique({ where: { id: c.lote.id }, include: { linhas: true } });
+  return [l.linhas.reduce((t, x) => t + x.cabecas, 0), l.excluido_em, l.area_destino_id];
 };
 const foto = async (c) => {
   const w = { cliente_id: c.cliente.id };
@@ -112,7 +113,7 @@ describe('R5 cancelamento no ledger — rotas, autorização e proveniência', (
     for (const [metodo, corpo] of [['DELETE', undefined], ['PATCH', { observacoes: 'x' }]]) {
       assert.equal((await req(metodo, `/movimentacoes-mapa/${m.id}`, outro.tok, corpo)).statusCode, 404);
     }
-    assert.deepEqual(await loteFixo(c), [500, 'Ativo', c.A.id], 'Lote intacto');
+    assert.deepEqual(await loteFixo(c), [500, null, c.A.id], 'Lote intacto');
   });
 
   test('CL2: autorização — comum 403, outro tenant 404 (cancelamento e elegibilidade), sem token 401, cliente_id no corpo 400, admin revogado 403 — nada muda', async () => {
@@ -144,7 +145,7 @@ describe('R5 cancelamento no ledger — rotas, autorização e proveniência', (
     // O original segue cancelável e devolve exatamente as cabeças dele.
     assert.equal((await cancelar(c, m.id)).statusCode, 200);
     assert.equal(await saldo(c, c.A), 500);
-    assert.deepEqual(await loteFixo(c), [500, 'Ativo', c.A.id]);
+    assert.deepEqual(await loteFixo(c), [500, null, c.A.id]);
   });
 
   test('CL4: duas mortes iguais — cada cancelamento desfaz só o próprio fato (500 → 400 → 450 → 500); repetir → CANCELAMENTO_JA_REALIZADO', async () => {
@@ -157,7 +158,7 @@ describe('R5 cancelamento no ledger — rotas, autorização e proveniência', (
     await exigirNadaMuda(c, () => cancelar(c, m2.id), 409, 'CANCELAMENTO_JA_REALIZADO');
     assert.equal((await cancelar(c, m1.id)).statusCode, 200);
     assert.equal(await saldo(c, c.A), 500);
-    assert.deepEqual(await loteFixo(c), [500, 'Ativo', c.A.id]);
+    assert.deepEqual(await loteFixo(c), [500, null, c.A.id]);
   });
 });
 
@@ -225,27 +226,5 @@ describe('R5 cancelamento no ledger — concorrência, rollback e replay', () =>
     assert.deepEqual([await saldo(a, a.A), await saldo(b, b.A)], [500, 470]);
     assert.deepEqual(await foto(b), antesB);
   });
-
-  test('CL9: identificação nunca é sobrescrita — junção (com origem identificada) e o cancelamento dela não tocam identificador do cadastro nem da posição principal', async () => {
-    const c = await cenario();
-    const ident = (x) => [x.identificador_nome ?? null, x.identificador_sigla ?? null, x.identificador_cor ?? null];
-    const r = await req('POST', '/lotes', c.tok, {
-      empresa_id: c.empresa.id, nome: 'ORIGEM', quantidade_cabecas: 100, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-      data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', identificador_nome: 'ORIGEM', identificador_sigla: 'ORG', identificador_cor: '#ff0000',
-    });
-    assert.equal(r.statusCode, 201, r.body);
-    const origem = r.json();
-    await prisma().lote.update({ where: { id: c.lote.id }, data: { identificador_nome: 'DESTINO', identificador_sigla: 'DST', identificador_cor: '#112233' } });
-    const lotesAntes = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
-    const posOrigem = (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}`, c.tok)).json().itens.find((x) => x.lote_entrada_id === origem.id);
-    const principalAntes = ident(await prisma().posicaoRebanho.findUnique({ where: { id: c.posA.id } }));
-    const j = await req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, {
-      operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: c.posA.id, lote_origem_ids: [posOrigem.id], data_movimentacao: '2026-10-30',
-    });
-    assert.equal(j.statusCode, 201, j.body);
-    assert.deepEqual(ident(await prisma().posicaoRebanho.findUnique({ where: { id: c.posA.id } })), principalAntes, 'principal mantém a própria identificação');
-    assert.equal((await cancelar(c, j.json().movimentacao.id)).statusCode, 200);
-    assert.deepEqual(ident(await prisma().posicaoRebanho.findUnique({ where: { id: c.posA.id } })), principalAntes);
-    assert.deepEqual(await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } }), lotesAntes, 'cadastro (Lote) intocado pela junção e pelo cancelamento');
-  });
+  // CL9 (junção) saiu na etapa 3B-1 (D-PROD-410): o comando de junção não existe mais.
 });

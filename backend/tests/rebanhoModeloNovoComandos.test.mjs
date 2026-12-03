@@ -11,7 +11,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -45,26 +45,23 @@ const BOI = 'Boi 25 a 36 meses';
 const GARROTE = 'Garrote 13 a 24 meses';
 const VACA = 'Vaca + 36 meses';
 
-/** Empresa nova no ledger (modo entradas, sem histórico) e já no modelo pasto × categoria. */
+/** Empresa nova no ledger (modo entradas, sem histórico): desde a etapa 3B-1 a ativação já nasce no modelo pasto × categoria. */
 const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
-  await ok(req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
-  await p.rebanhoLedgerAtivacao.update({
-    where: { cliente_id_empresa_id: { cliente_id: adm.cliente.id, empresa_id: empresa.id } },
-    data: { modelo: 'pasto_categoria', modelo_ativado_em: new Date() },
-  });
+  const at = await ok(ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' }));
+  assert.equal(at.modelo, 'pasto_categoria');
   return c;
 };
 
 const entrada = async (c, { qtd = 10, area = c.A, data = '2026-10-01', categoria = BOI, sexo = 'Macho', peso = 300, extra = {} } = {}) => ok(req('POST', '/lotes', c.tok, {
-  empresa_id: c.empresa.id, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-  data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}), ...extra,
+  empresa_id: c.empresa.id, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+  data_entrada: data, tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}), ...extra,
 }));
 
 /** Grupo (posição do modelo novo) da área pela categoria e identificador normalizado. */
@@ -128,8 +125,6 @@ const baixa = (c, tipo, linhas, extra = {}) =>
   req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas, ...extra });
 const rebanho = (c, tipo, linhas, extra = {}) =>
   req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', c.tok, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas, ...extra });
-const juntar = (c, principal, origens, extra = {}) =>
-  req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: principal.id, lote_origem_ids: origens.map((o) => o.id), data_movimentacao: '2026-11-02', ...extra });
 const cancelar = (c, movId) => req('POST', `/movimentacoes-mapa/${movId}/cancelamento`, c.tok, { operation_id: opId(), motivo: 'teste do modelo novo' });
 const eventoDe = async (c, id) => prisma().eventoRebanho.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id } } });
 
@@ -142,8 +137,7 @@ describe('Modelo novo — entrada', () => {
     const e2 = await entrada(c, { qtd: 10, peso: 400, data: '2026-10-05' });
     const g = await grupo(c, c.A, BOI);
     assert.ok(g, 'grupo pasto × categoria criado');
-    assert.equal(g.lote_entrada_id, null);
-    assert.deepEqual(g.linhagem, []);
+    assert.ok(!('lote_entrada_id' in g) && !('linhagem' in g), 'etapa 3B-2: as colunas antigas saíram da posição');
     assert.equal(g.nome, `PASTO A · ${BOI}`);
     assert.equal(await prisma().posicaoRebanho.count({ where: { cliente_id: c.cliente.id } }), 1, 'uma posição só');
     assert.equal(await qtd(c, g.id), 20);
@@ -164,14 +158,15 @@ describe('Modelo novo — entrada', () => {
     assert.equal(gAz.nome, `PASTO A · ${BOI} · AZ`);
     assert.equal(gAz.identificador_desde.toISOString().slice(0, 10), '2026-10-07');
     assert.deepEqual(await porOrigem(c, gAz.id), { [e4.id]: 7 });
-    assert.equal((await prisma().lote.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: e1.id } } })).quantidade_cabecas, 10, 'Lote não é escrito pelo motor');
+    // Etapa 3C (D-PROD-413): o cabeçalho da entrada não tem mais saldo; o que entrou fica na linha.
+    assert.equal((await prisma().entradaAnimaisLinha.findFirst({ where: { cliente_id: c.cliente.id, entrada_id: e1.id } })).cabecas, 10, 'a linha da entrada não é escrita pelo motor');
     await conferir(c);
   });
 
   test('E2: entrada com várias categorias → um grupo por linha, no MESMO evento, com a mesma origem', async () => {
     const c = await cenario();
     const r = await ok(req('POST', '/lotes', c.tok, {
-      empresa_id: c.empresa.id, setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-10', motivo_entrada: 'Compra', status: 'Ativo',
+      empresa_id: c.empresa.id, setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id, data_entrada: '2026-10-10', tipo: 'Compra', status: 'Ativo',
       linhas: [{ categoria: GARROTE, sexo: 'Macho', cabecas: 40, peso_medio_kg: 300 }, { categoria: 'Novilha 13 a 24 meses', sexo: 'Fêmea', cabecas: 10, peso_medio_kg: 280 }],
     }));
     const gG = await grupo(c, c.A, GARROTE);
@@ -283,35 +278,18 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     await conferir(c);
   });
 
-  test('J1: junção entre identificadores diferentes = movimento TOTAL por origem para o principal', async () => {
-    const c = await cenario();
-    const a = await entrada(c, { qtd: 10, data: '2026-10-01', peso: 300, extra: { identificador_sigla: 'P' } });
-    const b = await entrada(c, { qtd: 6, data: '2026-10-02', peso: 400, extra: { identificador_sigla: 'Q' } });
-    const gP = await grupo(c, c.A, BOI, 'P');
-    const gQ = await grupo(c, c.A, BOI, 'Q');
-    const r = await ok(juntar(c, gP, [gQ]));
-    assert.deepEqual(await porOrigem(c, gP.id), { [a.id]: 10, [b.id]: 6 });
-    assert.deepEqual(await porOrigem(c, gQ.id), {});
-    assert.equal(await peso(c, gP.id), 337.5, '(10×300 + 6×400) / 16');
-    assert.deepEqual((await prisma().posicaoRebanho.findUnique({ where: { cliente_id_id: { cliente_id: c.cliente.id, id: gP.id } } })).linhagem, [], 'sem linhagem');
-    const ev = await eventoDe(c, r.evento.id);
-    assert.equal(ev.tipo, 'JUNCAO');
-    assert.equal(ev.dados.modelo, 'pasto_categoria');
-    assert.deepEqual(r.movimentacao.linhas[0].origens, [{ origem_id: b.id, quantidade: 6 }]);
-    await conferir(c);
-  });
-
   test('N1: nascimento cria a origem NASCIMENTO (escondida de GET /lotes) e põe os filhotes no grupo com ela', async () => {
     const c = await cenario();
     const m = await entrada(c, { qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
     const r = await ok(rebanho(c, 'Nascimento', [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 3, peso_medio_kg: 30 }, { sexo: 'Fêmea', categoria_mae: VACA, quantidade: 2 }]));
-    const origens = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } });
+    const origens = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id, tipo: 'NASCIMENTO' }, include: { linhas: true } });
     assert.equal(origens.length, 1, 'uma origem por evento');
     const o = origens[0];
     assert.equal(o.nascimento_evento_id, r.evento.id);
-    assert.equal(o.quantidade_entrada, 5);
+    // Etapa 3B-2 (D-PROD-411): a origem NASCIMENTO nasce com a linha dela (cabeças do evento, sem classificação única).
+    assert.deepEqual(o.linhas.map((l) => [l.ordem, l.cabecas, l.categoria]), [[0, 5, '']]);
     assert.equal(o.data_entrada.toISOString().slice(0, 10), '2026-11-02');
-    assert.match(o.nome, /^Nascimento · Nº \d+ · 02\/11\/2026$/);
+    assert.ok(!('nome' in o), 'etapa 3C (D-PROD-413): a origem nasce sem nome (o rótulo é calculado)');
     const lista = await ok(req('GET', '/lotes', c.tok), 200);
     const ids = (Array.isArray(lista) ? lista : lista.itens ?? lista.data ?? []).map((l) => l.id);
     assert.ok(ids.includes(m.id));
@@ -332,7 +310,7 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
     // Cancelar o nascimento: os filhotes saem; a origem fica (sem cabeças).
     await ok(cancelar(c, r.movimentacao.id), 200);
     assert.equal(await qtd(c, bz.id), 0);
-    assert.equal(await prisma().lote.count({ where: { cliente_id: c.cliente.id, motivo_entrada: 'NASCIMENTO' } }), 1);
+    assert.equal(await prisma().entradaAnimais.count({ where: { cliente_id: c.cliente.id, tipo: 'NASCIMENTO' } }), 1);
     await conferir(c);
   });
 
@@ -354,35 +332,35 @@ describe('Modelo novo — manejos do comando do rebanho e junção', () => {
 
 // ═══ Posição antiga, identificador, exclusão e correção de entrada ═════════
 
-/** Posição ANTIGA (chave por origem) já migrada para o grupo `g`, gravada à mão. */
+/**
+ * Posição ANTIGA (chave por origem), gravada à mão. Etapa 3B-2 (D-PROD-411): elas saíram do banco na migration e o
+ * rastreio da migração também; a recusa fica como defesa (sem o grupo novo, que não é mais rastreado).
+ */
 const posicaoMigrada = async (c, g, lote) => {
-  const p = prisma();
-  const antiga = await p.posicaoRebanho.create({
+  void g;
+  return prisma().posicaoRebanho.create({
     data: {
       cliente_id: c.cliente.id, empresa_id: c.empresa.id, area_id: c.A.id, chave_identidade: JSON.stringify([lote.id, 'BOI 25 A 36 MESES', 'MACHO', null]),
-      lote_entrada_id: lote.id, linhagem: [], nome: 'LOTE ANTIGO', numero_lote: lote.numero_lote, categoria: BOI, sexo: 'Macho', quantidade_cabecas: 0,
+      nome: 'LOTE ANTIGO', categoria: BOI, sexo: 'Macho', quantidade_cabecas: 0,
     },
   });
-  const mig = await p.rebanhoMigracaoModelo.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, operation_id: opId(), assinatura: 'x'.repeat(64), ativada_em: new Date() } });
-  await p.rebanhoPosicaoMigrada.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, migracao_id: mig.id, posicao_antiga_id: antiga.id, posicao_nova_id: g.id, origem_antiga: lote.id, origem_id: lote.id } });
-  return antiga;
 };
 
 describe('Modelo novo — guardas do modelo', () => {
-  test('G1: id de posição antiga (migrada) → 409 REBANHO_POSICAO_MIGRADA com o grupo novo', async () => {
+  test('G1: id de posição antiga (defesa: elas saíram do banco na etapa 3B-2) → 409 REBANHO_POSICAO_MIGRADA', async () => {
     const c = await cenario();
     const l = await entrada(c, { qtd: 10 });
     const g = await grupo(c, c.A, BOI);
     const antiga = await posicaoMigrada(c, g, l);
     const r = await transferir(c, [{ posicao_id: antiga.id, quantidade: 1 }], c.B);
     assert.equal(r.statusCode, 409, r.body);
-    assert.deepEqual([r.json().code, r.json().details.posicao_id, r.json().details.posicao_nova_id], ['REBANHO_POSICAO_MIGRADA', antiga.id, g.id]);
+    assert.deepEqual([r.json().code, r.json().details.posicao_id, r.json().details.posicao_nova_id], ['REBANHO_POSICAO_MIGRADA', antiga.id, null]);
     const p = await rebanho(c, 'Pesagem', [{ lote_id: antiga.id, peso_medio_kg: 400 }]);
     assert.equal(p.statusCode, 409, p.body);
     assert.equal(p.json().code, 'REBANHO_POSICAO_MIGRADA');
-    const j = await juntar(c, g, [antiga]);
-    assert.equal(j.statusCode, 409, j.body);
-    assert.equal(j.json().code, 'REBANHO_POSICAO_MIGRADA');
+    // Etapa 3B-1 (D-PROD-410): a junção saiu (o grupo igual já é um só) — a rota não existe mais.
+    const j = await req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: g.id, lote_origem_ids: [antiga.id], data_movimentacao: '2026-11-02' });
+    assert.equal(j.statusCode, 404, j.body);
     const ed = await req('PATCH', `/rebanho/posicoes/${antiga.id}/informacoes`, c.tok, { empresa_id: c.empresa.id, nome: 'X' });
     assert.equal(ed.statusCode, 409, ed.body);
     assert.equal(ed.json().code, 'REBANHO_POSICAO_MIGRADA');
@@ -435,7 +413,7 @@ describe('Modelo novo — guardas do modelo', () => {
     assert.equal(elegivel.elegivel, true, JSON.stringify(elegivel));
     const atual = (await ok(req('GET', `/lotes/${l.id}`, c.tok), 200)).updated_date;
     const r = await ok(req('POST', `/lotes/${l.id}/correcao-entrada`, c.tok, {
-      operation_id: opId(), motivo: 'pasto errado', estado_esperado: { updated_date: atual }, campos: { quantidade: 12, peso_entrada_kg: 400, area_entrada_id: c.B.id },
+      operation_id: opId(), motivo: 'pasto errado', estado_esperado: { updated_date: atual }, campos: { quantidade: 12, peso_entrada_kg: 400, area_destino_id: c.B.id },
     }), 200);
     const gA = await grupo(c, c.A, BOI);
     const gB = await grupo(c, c.B, BOI);

@@ -9,7 +9,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, transferenciaComDerivadoLegado, baixaLegada } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -36,7 +36,7 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   const grupo = await p.grupoAtividade.create({ data: { cliente_id: adm.cliente.id, nome_grupo: 'Manejo' } });
@@ -45,44 +45,18 @@ const cenario = async () => {
 };
 const entrada = async (c, { nome = 'LOTE 001', qtd = 500, area = c.A, data = '2026-10-25' } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: data, motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria: BOI, sexo: 'Macho', setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: data, tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400,
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
-const ativar = (c, extra = {}) => req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, data_corte: '2026-11-01', ...extra });
+const ativar = (c, extra = {}) => ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, data_corte: '2026-11-01', ...extra });
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}`, c.tok)).json().itens;
 
 describe('PR174-R1 achados (comportamento correto)', () => {
-  test('A: derivado legado (origem MOVIMENTAÇÃO) NÃO vira segunda entrada na ativação: linhagem rastreada até a entrada original', async () => {
-    const c = await cenario();
-    const l = await entrada(c);
-    // PR174-R4: o derivado é DADO LEGADO pré-existente (o manejo não fabrica mais lote).
-    const t = await transferenciaComDerivadoLegado(app, { token: c.tok, empresaId: c.empresa.id, setorId: c.setor.id, origem: l, quantidade: 100, areaDestinoId: c.B.id, data: '2026-10-28T12:00:00.000Z' });
-    const derivado = { id: t.derivadoId };
-    assert.equal((await ativar(c)).statusCode, 201);
-    const ps = await posicoes(c);
-    console.log(`  posições: ${JSON.stringify(ps.map((p) => [p.area_atual_nome, p.quantidade_cabecas, p.lote_entrada_id === l.id ? 'ENTRADA ORIGINAL' : p.lote_entrada_id === derivado.id ? 'DERIVADO COMO ENTRADA' : p.lote_entrada_id]))}`);
-    assert.ok(!ps.some((p) => p.lote_entrada_id === derivado.id), 'derivado não pode ser lote_entrada_id');
-    assert.equal(ps.find((p) => p.area_atual_id === c.B.id)?.lote_entrada_id, l.id, 'posição em B pertence à entrada original');
-  });
-
-  test('B: cancelamento de movimento LEGADO numa empresa ativada não pode mexer em Lote (drift) — recusa estável', async () => {
-    const c = await cenario();
-    const l = await entrada(c);
-    // PR174-R5: movimento legado = dado pré-existente (base anterior ao cutover).
-    const m = await baixaLegada({ lote: l, quantidade: 5, data: '2026-10-28T12:00:00.000Z' });
-    assert.equal((await ativar(c)).statusCode, 201);
-    const antes = (await prisma().lote.findUnique({ where: { id: l.id } })).quantidade_cabecas;
-    const r = await req('POST', `/movimentacoes-mapa/${m.movimentacao.id}/cancelamento`, c.tok, { operation_id: opId(), motivo: 'teste drift' });
-    const depois = (await prisma().lote.findUnique({ where: { id: l.id } })).quantidade_cabecas;
-    const ledger = (await posicoes(c)).reduce((t, p) => t + p.quantidade_cabecas, 0);
-    console.log(`  cancelamento legado: HTTP ${r.statusCode} ${r.json().code ?? ''}; Lote ${antes}→${depois}; ledger ${ledger}`);
-    assert.equal(r.statusCode, 409, r.body);
-    assert.equal(r.json().code, 'REBANHO_LEDGER_CANCELAMENTO_LEGADO');
-    assert.equal(depois, antes);
-  });
+  // Etapa 3C (D-PROD-413): A (derivado legado na ativação) e B (cancelar movimento legado em empresa ativada) saíram —
+  // não existe mais ativação de fazenda antiga nem cabeçalho com saldo.
 
   test('E: empresa reconstruída pelas ENTRADAS (sem histórico legado): transferência com data entre a entrada e hoje é aceita', async () => {
     const c = await cenario();
@@ -90,7 +64,7 @@ describe('PR174-R1 achados (comportamento correto)', () => {
     const a = await ativar(c, { modo: 'entradas', data_corte: undefined });
     console.log(`  ativação modo entradas: HTTP ${a.statusCode} ${a.json().code ?? ''}`);
     assert.equal(a.statusCode, 201, a.body);
-    const pA = (await posicoes(c)).find((p) => p.lote_entrada_id === l.id);
+    const pA = (await posicoes(c)).find((p) => temOrigem(p, l.id));
     const t = await req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-10-26', itens: [{ posicao_id: pA.id, quantidade: 100 }] });
     assert.equal(t.statusCode, 201, t.body);
   });
@@ -103,11 +77,13 @@ describe('PR174-R1 achados (comportamento correto)', () => {
     const s = await req('POST', '/suplementacao-lotes', c.tok, { empresa_id: c.empresa.id, lote_id: p.id, lote_nome: p.nome, data_lancamento: '2026-11-02' });
     console.log(`  suplementação: HTTP ${s.statusCode} lote_id=${s.json().lote_id === p.id ? 'ID DA POSIÇÃO' : s.json().lote_id === l.id ? 'entrada' : s.json().lote_id} posicao_id=${s.json().posicao_id ?? '-'}`);
     assert.equal(s.statusCode, 201, s.body);
-    assert.deepEqual([s.json().lote_id, s.json().posicao_id], [l.id, p.id]);
+    // Etapa 3B-1: o grupo não tem uma entrada só (lote_id fica nulo até a etapa 5, D-PROD-400); a posição fica.
+    void l;
+    assert.deepEqual([s.json().lote_id, s.json().posicao_id], [null, p.id]);
     const t = await req('POST', '/lancamentos-tarefa', c.tok, { empresa_id: c.empresa.id, titulo: 'T', tipo: 'Manejo', tipo_tarefa_id: c.tipo.id, lote_id: p.id });
     console.log(`  tarefa: HTTP ${t.statusCode} ${t.json().code ?? ''}`);
     assert.equal(t.statusCode, 201, t.body);
-    assert.deepEqual([t.json().lote_id, t.json().posicao_id], [l.id, p.id]);
+    assert.deepEqual([t.json().lote_id, t.json().posicao_id], [null, p.id]);
   });
 
   test('D: manejos na empresa ativada funcionam pelo ledger (Morte, Pesagem) — sem OPERACAO_NAO_MIGRADA', async () => {

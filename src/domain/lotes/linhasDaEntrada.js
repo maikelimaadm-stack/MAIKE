@@ -12,12 +12,6 @@ import { inteiroPositivoDigitado, pesoDigitado } from "@/domain/lotes/correcaoEn
 /** Limite do servidor (`MAX_LINHAS_DA_ENTRADA`). */
 export const MAX_LINHAS_DA_ENTRADA = 30;
 
-/** Código que o servidor devolve quando a fazenda ainda não usa o rebanho por lançamentos e veio mais de uma linha. */
-export const CODIGO_VARIAS_CATEGORIAS_SEM_LEDGER = "ENTRADA_VARIAS_CATEGORIAS_SEM_LEDGER";
-
-/** Mensagem da tela para essa recusa (a do servidor, quando vier, tem preferência). */
-export const MENSAGEM_VARIAS_CATEGORIAS_SEM_LEDGER =
-  "Esta fazenda ainda não usa o rebanho por lançamentos: cadastre uma categoria por entrada.";
 
 let sequencia = 0;
 
@@ -135,19 +129,3 @@ export const linhasParaContas = (linhas) =>
       peso_origem_medio_kg: typeof origem === "number" && origem > 0 ? origem : null,
     };
   });
-
-/** Total de cabeças das linhas (o que não é inteiro positivo não conta). @param {Array<Record<string, any>>} linhas */
-export const cabecasDasLinhas = (linhas) => linhasParaContas(linhas).reduce((t, l) => t + l.cabecas, 0);
-
-/**
- * Etapa 2: a recusa do servidor para mais de uma categoria numa fazenda que ainda não usa o rebanho por lançamentos.
- * @param {unknown} err
- * @returns {string|null} a mensagem a mostrar, ou null se a recusa é outra
- */
-export const mensagemDeVariasCategoriasSemLedger = (err) => {
-  const corpo = /** @type {any} */ (err)?.cause;
-  const codigo = corpo?.code ?? /** @type {any} */ (err)?.code;
-  if (codigo !== CODIGO_VARIAS_CATEGORIAS_SEM_LEDGER) return null;
-  const doServidor = typeof corpo?.message === "string" && corpo.message.trim() ? corpo.message.trim() : "";
-  return doServidor ? `${doServidor.charAt(0).toUpperCase()}${doServidor.slice(1)}.`.replace(/\.\.$/, ".") : MENSAGEM_VARIAS_CATEGORIAS_SEM_LEDGER;
-};

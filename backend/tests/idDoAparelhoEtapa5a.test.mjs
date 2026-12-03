@@ -18,7 +18,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -46,7 +46,7 @@ const conta = async () => {
   seq += 1;
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const empresa = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'FAZ', nome: `Fazenda ${c}`, fuso_horario: 'America/Sao_Paulo' } });
+  const empresa = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'FAZ', nome: `Fazenda ${c}`, fuso_horario: 'America/Sao_Paulo' } });
   const setor = await prisma().setor.create({ data: { cliente_id: c, empresa_id: empresa.id, numero_setor: '1', nome: 'SETOR 1' } });
   const pasto = await prisma().areaPastagem.create({
     data: { cliente_id: c, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: `A${seq}-${randomUUID().slice(0, 6)}`, nome: `PASTO ${seq}`, tamanho_hectares: 8 },

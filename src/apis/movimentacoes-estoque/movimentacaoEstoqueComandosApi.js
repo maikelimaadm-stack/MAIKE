@@ -26,6 +26,13 @@ export const comandoTransferenciaEntreLocais = (body) =>
   );
 
 /**
+ * D-PROD-421 — transferência de VÁRIOS produtos entre os mesmos dois depósitos (uma transação).
+ * @param {Record<string, unknown>} body
+ */
+export const comandoTransferenciaVarios = (body) =>
+  nativeRequest(`${BASE}/transferencia-locais-varios`, { method: 'POST', body, autenticado: true }, ctx('comandoTransferenciaVarios'));
+
+/**
  * D-PROD-268 — tempo do cancelamento da transferência: o servidor espera até 30 s pelas
  * travas (TRANSACAO_LONGA) e o diálogo reenvia a MESMA `operation_id`; cortar aos 20 s
  * padrão só criaria "resultado desconhecido" sem motivo.
@@ -45,6 +52,17 @@ export const cancelarTransferenciaEntreLocais = (movimentacaoId, body) =>
     `/movimentacoes-estoque/${encodeURIComponent(movimentacaoId)}/cancelar-transferencia`,
     { method: 'POST', body, autenticado: true, timeoutMs: TIMEOUT_CANCELAR_TRANSFERENCIA_MS },
     ctx('cancelarTransferenciaEntreLocais')
+  );
+
+/**
+ * D-PROD-421 — exclui a transferência de vários produtos inteira (todos os pares do grupo).
+ * @param {string} grupoId @param {{ empresa_id: string, motivo: string, operation_id: string }} body
+ */
+export const cancelarTransferenciaGrupo = (grupoId, body) =>
+  nativeRequest(
+    `/movimentacoes-estoque/transferencias/${encodeURIComponent(grupoId)}/cancelar`,
+    { method: 'POST', body, autenticado: true, timeoutMs: TIMEOUT_CANCELAR_TRANSFERENCIA_MS },
+    ctx('cancelarTransferenciaGrupo')
   );
 
 /**

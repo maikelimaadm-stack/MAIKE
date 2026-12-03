@@ -11,7 +11,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -38,8 +38,8 @@ const cenario = async () => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tokAdm = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
-  const outraEmpresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const outraEmpresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = async (n, nome, emp = empresa) =>
     p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: emp.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
@@ -49,12 +49,11 @@ const cenario = async () => {
 const criarLote = async (c, { nome = 'NELORE', qtd = 500, area, categoria = 'BOI' }) => {
   const r = await req('POST', '/lotes', c.tokAdm, {
     empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo: 'Macho', setor_id: c.setor.id,
-    area_entrada_id: area.id, area_atual_id: area.id, data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo',
+    area_destino_id: area.id, area_atual_id: area.id, data_entrada: '2026-10-01', tipo: 'Compra', status: 'Ativo',
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
-const lote = (id) => prisma().lote.findUnique({ where: { id } });
 const DATA_MANEJO = '2026-10-30T12:00:00.000Z';
 const morte = (c, area, data = DATA_MANEJO) =>
   req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', c.tokAdm, {
@@ -67,12 +66,12 @@ const transferir = (c, p, areaDestino) =>
 /** PR174-R5: manejo só no ledger — ativa a empresa (pelas entradas) e devolve a posição da entrada. */
 const posicaoNoLedger = async (c, l) => {
   if (!c.ativo) {
-    const a = await req('POST', '/rebanho/ativacao', c.tokAdm, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
+    const a = await ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
     assert.equal(a.statusCode, 201, a.body);
     c.ativo = true;
   }
   const itens = (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tokAdm)).json().itens;
-  return itens.find((x) => x.lote_entrada_id === l.id);
+  return itens.find((x) => temOrigem(x, l.id));
 };
 describe('R2A-R2 P0-C — o comando não confia no formulário', () => {
   for (const data of ['ontem', '2026-13-45', '2026-02-30T12:00:00.000Z', '']) {
@@ -81,7 +80,8 @@ describe('R2A-R2 P0-C — o comando não confia no formulário', () => {
       const l = await criarLote(c, { area: c.A });
       const r = await morte(c, c.A, data);
       assert.equal(r.statusCode, 400, r.body);
-      assert.equal((await lote(l.id)).quantidade_cabecas, 500);
+      // Etapa 3C (D-PROD-413): o saldo é o do grupo no ledger (o cabeçalho não guarda saldo).
+      assert.equal((await posicaoNoLedger(c, l)).quantidade_cabecas, 500);
       assert.equal(await prisma().movimentacaoMapa.count(), 0);
     });
   }

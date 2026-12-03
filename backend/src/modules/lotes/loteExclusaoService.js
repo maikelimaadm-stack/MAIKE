@@ -50,20 +50,27 @@ const nulo = (v) => (v === undefined || v === '' ? null : v);
 /**
  * O lote está no retrato da ENTRADA? Saldo = entrada, área atual = de entrada,
  * categoria (quando a entrada a tem) = de entrada, situação Ativo.
+ * Etapa 3C: o cabeçalho não guarda saldo — o retrato SEM `quantidade_cabecas`
+ * (a entrada lida hoje e a auditoria gravada desde a etapa) é só o cadastro e
+ * está no estado da entrada; o que aconteceu depois está no ledger (a exclusão e
+ * a correção conferem as partidas da origem). O predicado abaixo vale para os
+ * retratos antigos da auditoria, que ainda têm o saldo.
  * @param {Record<string, any>} x snapshot do lote (linha do banco ou AuditLog)
  */
 export const noEstadoDeEntrada = (x) =>
   !!x &&
+  (!Object.prototype.hasOwnProperty.call(x, 'quantidade_cabecas') || (
   typeof x.quantidade_cabecas === 'number' &&
   x.quantidade_cabecas === x.quantidade_entrada &&
   x.quantidade_cabecas > 0 &&
   x.status === 'Ativo' &&
-  nulo(x.area_atual_id) === nulo(x.area_entrada_id) &&
+  // Etapa 3D: esses retratos são de antes dos renomes — a área de entrada está no nome antigo (`area_entrada_id`).
+  nulo(x.area_atual_id) === nulo(x.area_entrada_id ?? x.area_destino_id) &&
   // Com snapshot da entrada, a classificação atual TEM de ser igual à da entrada.
   // Sem snapshot (legado anterior ao campo) não há o que comparar; saldo, área e
   // status acima continuam exigidos. (Forma explícita do mesmo predicado — R3.)
   (nulo(x.categoria_entrada) === null || nulo(x.categoria) === nulo(x.categoria_entrada)) &&
-  (nulo(x.categoria_manejo_entrada_id) === null || nulo(x.categoria_manejo_id) === nulo(x.categoria_manejo_entrada_id));
+  (nulo(x.categoria_manejo_entrada_id) === null || nulo(x.categoria_manejo_id) === nulo(x.categoria_manejo_entrada_id))));
 
 const bloqueio = (motivo, detalhes = {}) => ({ tipo: TIPO_BLOQUEADO, motivo, detalhes });
 
@@ -90,16 +97,26 @@ export const movimentosQueCitam = async (tx, clienteId, loteId) =>
          )`
   );
 
-/** Registro legado só por NOME (sem `lote_id`) na mesma empresa: identidade não demonstrável. */
+/**
+ * Registro legado só por NOME (sem `lote_id`) na mesma empresa: identidade não demonstrável. Etapa 3C: o nome não é
+ * mais gravado na entrada — valem o rótulo calculado e todo nome que a entrada já teve, lido da auditoria dela
+ * (`dados_novos.nome` / `dados_anteriores.nome`, histórico).
+ */
 export const temLegadoPorNome = async (tx, clienteId, lote) => {
-  const nome = String(lote.nome || '').trim().toUpperCase();
-  if (!nome) return null;
+  const historicos = /** @type {Array<{nome: string|null}>} */ (
+    await tx.$queryRaw`
+      SELECT DISTINCT upper(btrim(n.nome)) AS nome FROM "AuditLog" a
+       CROSS JOIN LATERAL (VALUES (a.dados_novos->>'nome'), (a.dados_anteriores->>'nome')) AS n(nome)
+       WHERE a.cliente_id = ${clienteId} AND a.entidade = 'Lote' AND a.entidade_id = ${lote.id} AND btrim(COALESCE(n.nome, '')) <> ''`
+  );
+  const nomes = [...new Set([String(lote.nome || '').trim().toUpperCase(), ...historicos.map((h) => String(h.nome || ''))].filter(Boolean))];
+  if (!nomes.length) return null;
   const [mapa] = /** @type {Array<{n: number}>} */ (
     await tx.$queryRaw`
       SELECT COUNT(*)::int AS n FROM "MovimentacaoMapa" m
        WHERE m.cliente_id = ${clienteId} AND m.empresa_id = ${lote.empresa_id}
          AND COALESCE(m.dados->>'lote_id', '') = ''
-         AND upper(btrim(COALESCE(m.dados->>'lote', ''))) = ${nome}`
+         AND upper(btrim(COALESCE(m.dados->>'lote', ''))) = ANY(${nomes}::text[])`
   );
   if (mapa?.n) return 'MovimentacaoMapa';
   for (const fonte of FONTES_JSON) {
@@ -108,7 +125,7 @@ export const temLegadoPorNome = async (tx, clienteId, lote) => {
         SELECT COUNT(*)::int AS n FROM ${Prisma.raw(`"${fonte.tabela}"`)} d
          WHERE d.cliente_id = ${clienteId} AND d.empresa_id = ${lote.empresa_id}
            AND COALESCE(d.dados->>'lote_id', '') = ''
-           AND upper(btrim(COALESCE(d.dados->>'lote', d.dados->>'lote_nome', d.dados->>'nome_lote', ''))) = ${nome}`
+           AND upper(btrim(COALESCE(d.dados->>'lote', d.dados->>'lote_nome', d.dados->>'nome_lote', ''))) = ANY(${nomes}::text[])`
     );
     if (linha?.n) return fonte.tabela;
   }
@@ -126,8 +143,7 @@ export const outraFonteVinculada = async (tx, clienteId, loteId) => {
     );
     if (linha?.n) return fonte.motivo;
   }
-  const tarefas = await tx.lancamentoTarefa.count({ where: { cliente_id: clienteId, lote_id: loteId } });
-  if (tarefas) return 'lancamentos_tarefa';
+  // Etapa 3C: a tarefa cita só o grupo do pasto (`posicao_id`); as colunas `lote_id`/`lote_nome` da tarefa saíram.
   return null;
 };
 

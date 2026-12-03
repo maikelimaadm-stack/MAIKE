@@ -179,7 +179,7 @@ describe('D-PROD-90 — importação de áreas', () => {
     assert.equal(/** @type {any} */ (a.coordenadas).cor, '#f8f9fa');
     assert.equal(await contarAuditoria(cliente.id), 2);
     // Nada além de áreas: nenhum lote, ponto ou linha.
-    assert.equal(await getPrismaClient().lote.count({ where: { cliente_id: cliente.id } }), 0);
+    assert.equal(await getPrismaClient().entradaAnimais.count({ where: { cliente_id: cliente.id } }), 0);
     assert.equal(await getPrismaClient().pontoReferencia.count({ where: { cliente_id: cliente.id } }), 0);
     assert.equal(await getPrismaClient().linhaGeografica.count({ where: { cliente_id: cliente.id } }), 0);
   });

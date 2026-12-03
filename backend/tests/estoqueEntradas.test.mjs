@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { ACOES_ESTOQUE_EXTRAS } from '../src/shared/auth/autorizacaoTela.js';
 
@@ -42,7 +42,7 @@ const local = (c, nome) => prisma().localEstoque.create({ data: { cliente_id: c,
 const cenario = async () => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const c = adm.cliente.id;
-  const e = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda ${c}` } });
+  const e = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', fuso_horario: 'America/Sao_Paulo', nome: `Fazenda ${c}` } });
   const ureia = await produto(c, e.id, 'Ureia', 'KG');
   const sal = await produto(c, e.id, 'Sal mineral', 'KG', { peso_por_saco_kg: '25' });
   const diesel = await produto(c, e.id, 'Diesel', 'L');
@@ -651,7 +651,7 @@ describe('D-PROD-259 — fornecedor, centros, lote e validade', () => {
     const x = await cenario();
     const inativo = await fornecedorDe(x, 'Parado', ['fornecedor'], { ativo: false });
     const soCliente = await fornecedorDe(x, 'Comprador', ['cliente']);
-    const outra = await prisma().empresa.create({ data: { cliente_id: x.c, numero_empresa: 2, apelido: 'E2', fuso_horario: 'America/Sao_Paulo', nome: `Outra ${x.c}` } });
+    const outra = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: x.c, numero_empresa: 2, apelido: 'E2', fuso_horario: 'America/Sao_Paulo', nome: `Outra ${x.c}` } });
     const deOutra = await prisma().fornecedor.create({ data: { cliente_id: x.c, empresa_id: outra.id, numero_cadastro: `F-${++seq}`, tipo_pessoa: 'Jurídica', nome: 'Longe', tipos: ['fornecedor'] } });
     for (const [f, reason] of [[inativo, 'fornecedor_inativo'], [soCliente, 'fornecedor_sem_papel'], [deOutra, 'fornecedor_inexistente']]) {
       const r = await criar(x, { motivo: 'COMPRA', fornecedor_id: f.id }, { custo_unitario: '1' });

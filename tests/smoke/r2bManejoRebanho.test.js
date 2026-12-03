@@ -173,29 +173,13 @@ describe('PR168-R2 paridade frontend × servidor (nascimento)', () => {
   });
 });
 
-describe('R2C-P1 junção de lotes — frontend', () => {
-  it('corpo só com ids, data e observação (sem saldo nem peso); principal nunca entre as origens', async () => {
-    const { corpoJuncao } = await import('@/domain/lotes/manejoRebanho');
-    expect(corpoJuncao({ empresaId: 'e', areaId: 'A', principalId: 'p', origemIds: ['a', 'p', 'a', 'b'], data: '2026-10-30' })).toEqual({
-      empresa_id: 'e', area_id: 'A', lote_principal_id: 'p', lote_origem_ids: ['a', 'b'], data_movimentacao: '2026-10-30T12:00:00.000Z',
-    });
-  });
-  it('prévia: peso desconhecido NÃO vira zero (sem média) — aviso na tela', async () => {
-    const { previaJuncao } = await import('@/domain/lotes/manejoRebanho');
-    expect(previaJuncao([{ quantidade_cabecas: 40, peso_medio_kg: 400 }, { quantidade_cabecas: 30, peso_medio_kg: 380 }])).toEqual({ total: 70, pesoConhecido: true, pesoMedio: 391.43 });
-    expect(previaJuncao([{ quantidade_cabecas: 40, peso_medio_kg: 400 }, { quantidade_cabecas: 30, peso_medio_kg: null }])).toEqual({ total: 70, pesoConhecido: false, pesoMedio: null });
-  });
-  it('envio online-only com pendência idempotente; offline não chama o servidor', async () => {
-    const { enviarJuncaoLotes } = await import('@/services/manejoRebanhoService');
-    const storage = memoria();
-    const corpo = { empresa_id: 'e', area_id: 'A', lote_principal_id: 'p', lote_origem_ids: ['a'], data_movimentacao: '2026-10-30T12:00:00.000Z' };
-    const enviar = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce({ replay: true });
-    await expect(enviarJuncaoLotes(corpo, { escopo: 'c:u', enviar, online: () => false, storage })).rejects.toMatchObject({ code: CODIGO_OFFLINE });
-    expect(enviar).not.toHaveBeenCalled();
-    await expect(enviarJuncaoLotes(corpo, { escopo: 'c:u', enviar, online: () => true, storage })).rejects.toThrow();
-    await enviarJuncaoLotes(corpo, { escopo: 'c:u', enviar, online: () => true, storage });
-    expect(enviar.mock.calls[0][0].operation_id).toBe(enviar.mock.calls[1][0].operation_id);
-    expect([...storage.m.keys()]).toEqual([]);
+describe('R2C-P1 junção de lotes — frontend (etapa 3B-1: o comando saiu; o histórico fica)', () => {
+  it('o envio da junção saiu do app (D-PROD-410): sem corpo, prévia nem envio de junção', async () => {
+    const dominio = await import('@/domain/lotes/manejoRebanho');
+    const servico = await import('@/services/manejoRebanhoService');
+    expect(dominio.corpoJuncao).toBeUndefined();
+    expect(dominio.previaJuncao).toBeUndefined();
+    expect(servico.enviarJuncaoLotes).toBeUndefined();
   });
   it('cancelamento: junção certificada oferece botão; junção legada (Entrada + motivo/marcador) nunca', async () => {
     const { MENSAGEM_JUNCAO_LEGADA } = await import('@/domain/lotes/situacaoMovimento');

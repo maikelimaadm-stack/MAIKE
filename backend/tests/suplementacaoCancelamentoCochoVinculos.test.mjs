@@ -12,7 +12,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { acoes, docCom, montarTenant } from './gestaoP3Cenario.mjs';
 
@@ -68,16 +68,16 @@ describe('V1 — ledger do rebanho: o rateio cancelado deixa de bloquear o cance
     const adm = await criarTenant({ papelTenant: 'administrador' });
     const c = adm.cliente.id;
     const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-    const empresa = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: `Fazenda ${c}` } });
+    const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: `Fazenda ${c}` } });
     const setor = await p.setor.create({ data: { cliente_id: c, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
     const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: c, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
     const A = await area(1, 'PASTO A');
     const B = await area(2, 'PASTO B');
     ok(await req('POST', '/lotes', tok, {
-      empresa_id: empresa.id, nome: 'LOTE', quantidade_cabecas: 500, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_entrada_id: A.id, area_atual_id: A.id,
-      data_entrada: '2026-10-01', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 400,
+      empresa_id: empresa.id, nome: 'LOTE', quantidade_cabecas: 500, categoria: 'Boi 25 a 36 meses', sexo: 'Macho', setor_id: setor.id, area_destino_id: A.id, area_atual_id: A.id,
+      data_entrada: '2026-10-01', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 400,
     }), 201);
-    ok(await req('POST', '/rebanho/ativacao', tok, { operation_id: op(), empresa_id: empresa.id, modo: 'entradas' }), 201);
+    ok(await ativacaoJaFeita({ operation_id: op(), empresa_id: empresa.id, modo: 'entradas' }), 201);
     const posA = await p.posicaoRebanho.findFirst({ where: { cliente_id: c, area_id: A.id } });
     const transf = ok(await req('POST', '/rebanho/comandos/transferencia', tok, {
       operation_id: op(), empresa_id: empresa.id, area_destino_id: B.id, data_movimentacao: '2026-10-10', itens: [{ posicao_id: posA.id, quantidade: 100 }],

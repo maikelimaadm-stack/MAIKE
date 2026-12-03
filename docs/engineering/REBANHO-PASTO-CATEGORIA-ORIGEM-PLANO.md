@@ -4,6 +4,34 @@ ETAPA 1 — Levantamento e decisão escrita · branch `claude/rebanho-etapa1-lev
 
 **Data:** 2026-11-30 · **Missão:** REBANHO POR PASTO × CATEGORIA (5 etapas, uma PR por etapa) · **Esta etapa:** só levantamento e plano, sem código de produto e sem migration.
 
+## Situação (2026-12-02)
+
+**A missão terminou**, menos o modo sem internet, que é missão própria (abaixo). Fechamento: [`REBANHO-MISSAO-FECHAMENTO-REPORT.md`](./REBANHO-MISSAO-FECHAMENTO-REPORT.md). O plano abaixo fica como foi escrito em 2026-11-30; as mudanças pedidas pelo proprietário no caminho estão nas decisões de cada etapa.
+
+Datas de produção: dia (UTC) do merge na `main`, que publica o servidor e o site; nas etapas com banco, a migration foi aplicada logo antes do merge, pelo runbook.
+
+| Etapa | PR | Decisão | Em produção | Relatório |
+|---|---|---|---|---|
+| 1 — plano | #480 | D-PROD-389 | não se aplica (só documento) | este plano |
+| 2 — entrada de animais | #486 | D-PROD-396 | sim, 2026-11-30 (EXPAND) | [relatório](./REBANHO-ENTRADA-ANIMAIS-ETAPA2-REPORT.md) · [runbook](./REBANHO-ENTRADA-ANIMAIS-RUNBOOK-RELEASE.md) |
+| 3A — modelo novo | #488 | D-PROD-400 | sim, 2026-12-01 (EXPAND) | [relatório](./REBANHO-ETAPA3A-REPORT.md) · [desenho](./REBANHO-ETAPA3A-DESENHO.md) · [runbook](./REBANHO-ETAPA3A-RUNBOOK-RELEASE.md) |
+| 4 — movimentações | #490 | D-PROD-403 | sim, 2026-12-01 | [relatório](./REBANHO-ETAPA4-REPORT.md) |
+| Simulação para o administrador | #492 | D-PROD-404 | sim, 2026-12-01 | [relatório](./REBANHO-SIMULACAO-ADMIN-REPORT.md) |
+| Ativação para o administrador | #494 e #495 (ajuste da tela) | D-PROD-406 | sim, 2026-12-01 | [relatório](./REBANHO-ATIVACAO-ADMIN-REPORT.md) |
+| FAZENDA KAIMAN I ativada; botão removido | #496 | D-PROD-407 | sim, 2026-12-01 | [relatório](./REBANHO-ATIVACAO-KAIMAN-REPORT.md) |
+| 3B-1 — o modelo antigo sai do código | #498 | D-PROD-410 | sim, 2026-12-01 | [relatório](./REBANHO-ETAPA3B1-REPORT.md) |
+| 3B-2 — `CADANIMAIS` (CONTRACT) | #500 (registro #501) | D-PROD-411 | sim, 2026-12-01 | [relatório](./REBANHO-ETAPA3B2-REPORT.md) · [runbook](./REBANHO-ETAPA3B2-RUNBOOK-RELEASE.md) |
+| 5 — outros módulos | #502 | D-PROD-412 | sim, 2026-12-02 | [relatório](./REBANHO-ETAPA5-REPORT.md) |
+| 3C — saldo e nome do cabeçalho (CONTRACT) | #503 (registro #504) | D-PROD-413 | sim, 2026-12-02 | [relatório](./REBANHO-ETAPA3C-REPORT.md) · [runbook](./REBANHO-ETAPA3C-RUNBOOK-RELEASE.md) |
+| Sobras das etapas 3C e 5 | #507 | D-PROD-416 | sim, 2026-12-02 | [relatório](./REBANHO-SOBRAS-REPORT.md) |
+| 3D — nomes das colunas da entrada (CONTRACT) | #506 (registro #509) | D-PROD-415 | sim, 2026-12-02 | [relatório](./REBANHO-ETAPA3D-REPORT.md) · [runbook](./REBANHO-ETAPA3D-RUNBOOK-RELEASE.md) |
+
+**Fica para a missão do modo sem internet** (seção 5; nada começado):
+- tipos `rebanho.*` na fila única do aparelho (`rebanho.entrada`, `rebanho.transferencia`, `rebanho.baixa`, `rebanho.nascimento`, `rebanho.pesagem`, `rebanho.categoria`, `rebanho.identificador`); hoje os comandos do rebanho são só online;
+- fila `cocho.lancamento` na `versao: 2` (pendência da etapa 5);
+- fim da janela de compatibilidade dos nomes da entrada: saem `backend/src/modules/lotes/nomesDaEntrada.js`, `src/domain/rebanho/nomesDaEntrada.js` e a regra `P415-NOMES-DA-ENTRADA` do gate (etapa 3D);
+- subir `nativoMinimo` em `app-version.json` acima da primeira versão do app que usa os nomes novos (é o que fecha a janela).
+
 Levantamento feito por quatro frentes em paralelo:
 - **A:** o motor do rebanho;
 - **B:** os comandos e as telas;

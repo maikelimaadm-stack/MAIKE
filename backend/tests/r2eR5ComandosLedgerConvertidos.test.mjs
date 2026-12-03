@@ -15,7 +15,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarCurvaGanhoDeTeste, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { definirFalhaInjetadaLedger } from '../src/modules/rebanhoLedger/rebanhoLedgerService.js';
 import { distribuirBaixa, ordemDeAlocacao } from '../src/modules/movimentacoesMapa/manejoBaixaComandoService.js';
@@ -62,31 +62,33 @@ const cenario = async () => {
   await p.permissao.create({ data: { cliente_id: adm.cliente.id, user_email: comum.login, user_nome: 'Comum', is_admin: true } });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
   const tokComum = (await autenticarNoApp(app, { login: comum.login, senha: adm.credenciais.senha })).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   // D-PROD-195: toda categoria de manejo exige a curva de ganho da mesma fazenda.
   const curva = await criarCurvaGanhoDeTeste(p, { clienteId: adm.cliente.id, empresaId: empresa.id });
   const c = { cliente: adm.cliente, tok, tokComum, empresa, setor, curva, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
   c.bois1 = await entrada(c, { nome: 'BOIS 1', qtd: 40, peso: 400 });
-  c.bois2 = await entrada(c, { nome: 'BOIS 2', qtd: 30, peso: 420 });
+  // Etapa 3B-1 (D-PROD-410): a mesma categoria no mesmo pasto é UM grupo — BOIS 2 tem identificador próprio para
+  // continuar sendo outro grupo (duas posições de bois no pasto A).
+  c.bois2 = await entrada(c, { nome: 'BOIS 2', qtd: 30, peso: 420, extra: { identificador_sigla: 'B2' } });
   c.vacas = await entrada(c, { nome: 'VACAS', qtd: 20, categoria: VACA, sexo: 'Fêmea', peso: 450 });
   c.garrotes = await entrada(c, { nome: 'GARROTES', qtd: 50, categoria: GARROTE, peso: 300 });
-  const a = await req('POST', '/rebanho/ativacao', tok, { operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' });
+  const a = await ativacaoJaFeita({ operation_id: opId(), empresa_id: empresa.id, modo: 'entradas' });
   assert.equal(a.statusCode, 201, a.body);
   return c;
 };
-const entrada = async (c, { nome, qtd, area = c.A, categoria = BOI, sexo = 'Macho', peso = 400 }) => {
+const entrada = async (c, { nome, qtd, area = c.A, categoria = BOI, sexo = 'Macho', peso = 400, extra = {} }) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}),
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', ...(peso !== null ? { peso_medio_kg: peso } : {}), ...extra,
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
 const pos = async (c, lote, area = c.A, categoria = null) =>
-  (await posicoes(c)).find((p) => p.lote_entrada_id === lote.id && p.area_atual_id === area.id && (!categoria || p.categoria === categoria));
+  (await posicoes(c)).find((p) => temOrigem(p, lote.id) && p.area_atual_id === area.id && (!categoria || p.categoria === categoria));
 const total = async (c) => (await posicoes(c)).reduce((t, p) => t + p.quantidade_cabecas, 0);
 const ok = async (r, status = 201) => {
   const x = await r;
@@ -97,7 +99,7 @@ const foto = async (c) => {
   const p = prisma();
   const w = { cliente_id: c.cliente.id };
   return {
-    lotes: (await p.lote.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.area_atual_id, l.categoria, l.peso_medio_kg === null ? null : Number(l.peso_medio_kg), l.excluido_em ? 'X' : '-']),
+    lotes: (await p.entradaAnimais.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.area_atual_id, l.categoria, l.peso_medio_kg === null ? null : Number(l.peso_medio_kg), l.excluido_em ? 'X' : '-']),
     posicoes: (await p.posicaoRebanho.findMany({ where: w, orderBy: { id: 'asc' } })).map((x) => [x.id, x.quantidade_cabecas, x.peso_medio_kg === null ? null : Number(x.peso_medio_kg), JSON.stringify(x.linhagem)]),
     eventos: await p.eventoRebanho.count({ where: w }),
     partidas: await p.partidaRebanho.count({ where: w }),
@@ -120,8 +122,6 @@ const rebanho = (c, tipo, linhas, extra = {}, token = c.tok) =>
   req('POST', '/movimentacoes-mapa/comandos/manejo-rebanho', token, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas, ...extra });
 const baixa = (c, tipo, linhas, extra = {}, token = c.tok) =>
   req('POST', '/movimentacoes-mapa/comandos/baixa-rebanho', token, { operation_id: opId(), tipo, empresa_id: c.empresa.id, area_id: c.A.id, data_movimentacao: '2026-11-02', linhas, ...extra });
-const juntar = (c, principal, origens, extra = {}) =>
-  req('POST', '/movimentacoes-mapa/comandos/juncao-lotes', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_id: c.A.id, lote_principal_id: principal.id, lote_origem_ids: origens.map((o) => o.id), data_movimentacao: '2026-11-02', ...extra });
 const morteBoi = (q) => [{ categoria: BOI, quantidade: q, causa_morte: 'Doença' }];
 
 /** Um corpo válido de cada comando (url + corpo), relido do cenário. */
@@ -132,13 +132,12 @@ const comandos = async (c) => {
     nascimento: ['/movimentacoes-mapa/comandos/manejo-rebanho', { ...base, tipo: 'Nascimento', linhas: [{ categoria_mae: VACA, sexo: 'Macho', quantidade: 3, peso_medio_kg: 30 }, { categoria_mae: VACA, sexo: 'Fêmea', quantidade: 2 }] }],
     pesagem: ['/movimentacoes-mapa/comandos/manejo-rebanho', { ...base, tipo: 'Pesagem', linhas: [{ lote_id: b1.id, peso_medio_kg: 410 }, { lote_id: b2.id, peso_medio_kg: 430 }, { lote_id: g.id, peso_medio_kg: 310 }] }],
     mudanca: ['/movimentacoes-mapa/comandos/manejo-rebanho', { ...base, tipo: 'Mudança de Categoria', linhas: [{ categoria_atual: GARROTE, categoria_nova: BOI, quantidade: 20 }, { categoria_atual: BOI, categoria_nova: 'Touro + 36 meses', quantidade: 10 }] }],
-    juncao: ['/movimentacoes-mapa/comandos/juncao-lotes', { ...base, lote_principal_id: b1.id, lote_origem_ids: [b2.id] }],
     baixa: ['/movimentacoes-mapa/comandos/baixa-rebanho', { ...base, tipo: 'Morte', linhas: [...morteBoi(45), { categoria: GARROTE, quantidade: 5, causa_morte: 'Predador' }] }],
   };
 };
 
 describe('R5 conv. — atomicidade e idempotência de cada comando', () => {
-  test('A1: falha injetada (após validar, após 1ª partida, antes da auditoria) em nascimento, pesagem, mudança, junção e baixa multi-linha → 500 e ZERO mudança (inclusive reserva idempotente); retry da mesma chave conclui', async () => {
+  test('A1: falha injetada (após validar, após 1ª partida, antes da auditoria) em nascimento, pesagem, mudança e baixa multi-linha → 500 e ZERO mudança (inclusive reserva idempotente); retry da mesma chave conclui', async () => {
     const c = await cenario();
     for (const [nome, [url, corpo]] of Object.entries(await comandos(c))) {
       const body = { ...corpo, operation_id: opId() };
@@ -183,7 +182,7 @@ describe('R5 conv. — atomicidade e idempotência de cada comando', () => {
     await exigirNadaGravado(c, () => baixa(c, 'Morte', [...morteBoi(5), { categoria: NOVILHA, quantidade: 1, causa_morte: 'Doença' }]), 409, 'BAIXA_SALDO_INSUFICIENTE');
     const [b1, v] = [await pos(c, c.bois1), await pos(c, c.vacas)];
     await exigirNadaGravado(c, () => rebanho(c, 'Pesagem', [{ lote_id: b1.id, peso_medio_kg: 410 }, { lote_id: 'nao-existe', peso_medio_kg: 400 }]), 404);
-    await exigirNadaGravado(c, () => juntar(c, b1, [v]), 409, 'JUNCAO_CLASSIFICACAO_DIVERGENTE');
+    void v;
   });
 
   test('A4: contrato de forma → 400 antes de qualquer gravação (sexo, quantidade, peso, data impossível, linhas vazias, campo reservado, principal entre origens)', async () => {
@@ -197,7 +196,6 @@ describe('R5 conv. — atomicidade e idempotência de cada comando', () => {
       rebanho(c, 'Nascimento', []),
       baixa(c, 'Morte', [{ categoria: BOI, quantidade: 1 }]),
       baixa(c, 'Morte', morteBoi(1), { efeito_servidor: { comando: 'x' } }),
-      juntar(c, b1, [b1]),
     ];
     for (const r of casos) await exigirNadaGravado(c, () => r, 400);
   });
@@ -207,7 +205,7 @@ describe('R5 conv. — tenant, empresa e permissão', () => {
   test('T1: área de outra empresa do mesmo tenant, área inexistente e posição de outro tenant → 404 sem gravar, em cada comando', async () => {
     const c = await cenario();
     const outro = await cenario();
-    const outra = await prisma().empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
+    const outra = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
     const s2 = await prisma().setor.create({ data: { cliente_id: c.cliente.id, empresa_id: outra.id, numero_setor: '9', nome: 'S9' } });
     const alheia = await prisma().areaPastagem.create({ data: { cliente_id: c.cliente.id, empresa_id: outra.id, setor_id: s2.id, setor_nome: 'S9', numero_area: '9', nome: 'ALHEIA', tamanho_hectares: 1 } });
     const pOutro = await pos(outro, outro.bois1, outro.A);
@@ -217,8 +215,6 @@ describe('R5 conv. — tenant, empresa e permissão', () => {
       }
     }
     await exigirNadaGravado(c, () => rebanho(c, 'Pesagem', [{ lote_id: pOutro.id, peso_medio_kg: 400 }]), 404);
-    const pb2 = await pos(c, c.bois2);
-    await exigirNadaGravado(c, () => juntar(c, { id: pOutro.id }, [pb2]), 404);
     await exigirNadaGravado(c, () => baixa(c, 'Morte', morteBoi(1), { lotes_selecionados: [pOutro.id] }), 404);
     assert.equal((await pos(outro, outro.bois1, outro.A)).quantidade_cabecas, 40, 'outro tenant intacto');
   });
@@ -260,8 +256,8 @@ describe('R5 conv. — baixa: alocação determinística, filtro e metadados', (
     assert.deepEqual([(await pos(c, c.bois1)).quantidade_cabecas, (await pos(c, c.bois2)).quantidade_cabecas], [b1.quantidade_cabecas, 25]);
     // Fêmea classificada numa categoria oficial masculina: a baixa por categoria recusa às cegas.
     const r = await req('POST', '/lotes', c.tok, {
-      empresa_id: c.empresa.id, nome: 'ERRADO', quantidade_cabecas: 5, categoria: BOI, sexo: 'Fêmea', setor_id: c.setor.id, area_entrada_id: c.A.id, area_atual_id: c.A.id,
-      data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo',
+      empresa_id: c.empresa.id, nome: 'ERRADO', quantidade_cabecas: 5, categoria: BOI, sexo: 'Fêmea', setor_id: c.setor.id, area_destino_id: c.A.id, area_atual_id: c.A.id,
+      data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo',
     });
     assert.equal(r.statusCode, 201, r.body);
     await exigirNadaGravado(c, () => baixa(c, 'Morte', morteBoi(1)), 409, 'BAIXA_CLASSIFICACAO_DIVERGENTE');
@@ -285,7 +281,8 @@ describe('R5 conv. — regras de cada comando sobre posições', () => {
   test('R2: nascimento — duas linhas do mesmo sexo vão para a MESMA posição de nascidos; peso ponderado só com todos os pesos conhecidos (desconhecido nunca vale zero)', async () => {
     const c = await cenario();
     await ok(rebanho(c, 'Nascimento', [{ categoria_mae: VACA, sexo: 'Macho', quantidade: 20, peso_medio_kg: 100 }, { categoria_mae: VACA, sexo: 'Macho', quantidade: 10, peso_medio_kg: 40 }]));
-    const nascidos = () => posicoes(c).then((ps) => ps.filter((p) => !p.lote_entrada_id && p.sexo === 'Macho'));
+    // Etapa 3B-1: os nascidos estão no grupo cuja origem é NASCIMENTO (D-PROD-400).
+    const nascidos = () => posicoes(c).then((ps) => ps.filter((p) => p.origens.length && p.origens.every((o) => o.tipo === 'NASCIMENTO') && p.sexo === 'Macho'));
     let ps = await nascidos();
     assert.equal(ps.length, 1);
     assert.deepEqual([ps[0].quantidade_cabecas, Number(ps[0].peso_medio_kg)], [30, 80]);
@@ -364,18 +361,7 @@ describe('R5 conv. — regras de cada comando sobre posições', () => {
     assert.equal(await total(c), 140);
   });
 
-  test('R5: junção — posição zerada, de entrada excluída ou de outra área → recusa estável (JUNCAO_LOTE_INELEGIVEL), nada gravado', async () => {
-    const c = await cenario();
-    const [b1, b2] = [await pos(c, c.bois1), await pos(c, c.bois2)];
-    await ok(baixa(c, 'Morte', morteBoi(30), { lotes_selecionados: [b2.id] }));
-    await exigirNadaGravado(c, () => juntar(c, b1, [b2]), 409, 'JUNCAO_LOTE_INELEGIVEL');
-    const outraArea = await entrada(c, { nome: 'BOIS B', qtd: 10, area: c.B });
-    await exigirNadaGravado(c, () => pos(c, outraArea, c.B).then((pb) => juntar(c, b1, [pb])), 409, 'JUNCAO_LOTE_INELEGIVEL');
-    const excl = await entrada(c, { nome: 'BOIS EXCL', qtd: 10 });
-    const pe = await pos(c, excl);
-    assert.equal((await req('DELETE', `/lotes/${excl.id}`, c.tok)).statusCode, 204);
-    await exigirNadaGravado(c, () => juntar(c, b1, [pe]), 409, 'JUNCAO_LOTE_INELEGIVEL');
-  });
+  // R5 (junção) saiu na etapa 3B-1 (D-PROD-410): o comando de junção não existe mais.
 });
 
 describe('R5 conv. — concorrência real (3 rodadas)', () => {
@@ -397,11 +383,12 @@ describe('R5 conv. — concorrência real (3 rodadas)', () => {
       ]);
       assert.deepEqual([n1.statusCode, n2.statusCode], [201, 201], `${n1.body} / ${n2.body}`);
       assert.equal(await total(c), antes + 6);
-      const nascidos = (await posicoes(c)).filter((p) => p.origem === 'nascimento' || (Array.isArray(p.linhagem) && p.linhagem[0]?.classe === 'nascimento'));
+      // Etapa 3B-1: os nascidos estão no grupo cuja origem é NASCIMENTO (D-PROD-400).
+      const nascidos = (await posicoes(c)).filter((p) => p.origens.length && p.origens.every((o) => o.tipo === 'NASCIMENTO'));
       assert.equal(nascidos.filter((p) => p.sexo === 'Macho').length, 1, 'uma posição de nascidos machos na área');
     });
 
-    test(`K2.${rodada}: mudanças competindo pelo mesmo saldo (50 + 50 de 50); baixas 70 + 70 de 120; junções com origem compartilhada → uma aceita, a outra 409; conservação, sem 500`, async () => {
+    test(`K2.${rodada}: mudanças competindo pelo mesmo saldo (50 + 50 de 50); baixas 70 + 70 de 120; conservação, sem 500`, async () => {
       const c = await cenario();
       const [m1, m2] = await Promise.all([
         rebanho(c, 'Mudança de Categoria', [{ categoria_atual: GARROTE, categoria_nova: BOI, quantidade: 50 }]),
@@ -412,12 +399,6 @@ describe('R5 conv. — concorrência real (3 rodadas)', () => {
       const [b1, b2] = await Promise.all([baixa(c, 'Morte', morteBoi(70)), baixa(c, 'Morte', morteBoi(70))]);
       assert.deepEqual([b1.statusCode, b2.statusCode].sort(), [201, 409], `${b1.body} / ${b2.body}`);
       assert.equal(await total(c), 70);
-      const c2 = await cenario();
-      const [p1, p2, g] = [await pos(c2, c2.bois1), await pos(c2, c2.bois2), await pos(c2, c2.garrotes)];
-      const [j1, j2] = await Promise.all([juntar(c2, p1, [p2]), juntar(c2, g, [p2])]);
-      assert.ok(![j1.statusCode, j2.statusCode].includes(500), `${j1.body} / ${j2.body}`);
-      assert.ok(!(j1.statusCode === 201 && j2.statusCode === 201), 'a mesma origem não é absorvida duas vezes');
-      assert.equal(await total(c2), 140);
     });
 
     test(`K3.${rodada}: cancelar pesagem × nova pesagem posterior em paralelo; dois cancelamentos simultâneos da baixa → nunca reverte por cima, reversão única`, async () => {
@@ -438,13 +419,14 @@ describe('R5 conv. — concorrência real (3 rodadas)', () => {
 });
 
 describe('R5 conv. — histórico e exclusão do Cadastro (#167)', () => {
-  test('H1: histórico pela ENTRADA e pela área acha o movimento agregado (baixa multi-posição, junção) por QUALQUER participante; não-participante não', async () => {
+  test('H1: histórico pela ENTRADA e pela área acha o movimento agregado (baixa multi-posição, transferência) por QUALQUER participante; não-participante não', async () => {
     const c = await cenario();
-    const [b1, b2] = [await pos(c, c.bois1), await pos(c, c.bois2)];
+    const [, b2] = [await pos(c, c.bois1), await pos(c, c.bois2)];
     const m = await ok(baixa(c, 'Morte', [...morteBoi(5), { categoria: GARROTE, quantidade: 5, causa_morte: 'Doença' }]));
-    const j = await ok(juntar(c, b1, [b2], { data_movimentacao: '2026-11-03' }));
+    // Etapa 3B-1: no lugar da junção (saiu), uma transferência do grupo de BOIS 2.
+    const j = await ok(req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-11-03', itens: [{ posicao_id: b2.id, quantidade: 5 }] }));
     const hist = async (filtro) => (await req('GET', `/movimentacoes-mapa/historico?empresa_id=${c.empresa.id}&${filtro}&limit=50`, c.tok)).json().items.map((x) => x.id);
-    for (const [filtro, esperados] of [[`lote_ids=${c.bois1.id}`, [m, j]], [`lote_ids=${c.garrotes.id}`, [m]], [`lote_ids=${c.bois2.id}`, [j]], [`lote_ids=${b2.id}`, [j]], [`area_id=${c.A.id}`, [m, j]]]) {
+    for (const [filtro, esperados] of [[`lote_ids=${c.garrotes.id}`, [m]], [`lote_ids=${c.bois2.id}`, [j]], [`lote_ids=${b2.id}`, [j]], [`area_id=${c.A.id}`, [m, j]]]) {
       const ids = await hist(filtro);
       assert.ok(esperados.every((x) => ids.includes(x.movimentacao.id)), `${filtro}: ${JSON.stringify(ids)}`);
     }
@@ -452,17 +434,19 @@ describe('R5 conv. — histórico e exclusão do Cadastro (#167)', () => {
     assert.ok(!ids.includes(m.movimentacao.id) && !ids.includes(j.movimentacao.id), 'vacas não participaram');
   });
 
-  test('H2: #167 — participante de pesagem, mudança, junção ou baixa ATIVA não sai do Cadastro; cancelado o fato, sai por exclusão lógica (histórico preservado)', async () => {
+  test('H2: #167 — participante de pesagem, mudança, transferência ou baixa ATIVA não sai do Cadastro; cancelado o fato, sai por exclusão lógica (histórico preservado)', async () => {
     const c = await cenario();
     const eleg = async (lote) => (await req('GET', `/lotes/${lote.id}/elegibilidade-exclusao`, c.tok)).json();
+    // Etapa 3B-1: a pesagem do grupo não move cabeças nem cita as origens no histórico; a entrada não sai porque a
+    // exclusão recusa o fato posterior no grupo (o `DELETE` responde 409), mesmo com a elegibilidade sem o vínculo.
     const casos = [
-      [c.bois1, async () => ok(rebanho(c, 'Pesagem', [{ lote_id: (await pos(c, c.bois1)).id, peso_medio_kg: 410 }]))],
+      [c.bois1, async () => ok(rebanho(c, 'Pesagem', [{ lote_id: (await pos(c, c.bois1)).id, peso_medio_kg: 410 }])), 'so_delete'],
       [c.garrotes, async () => ok(rebanho(c, 'Mudança de Categoria', [{ categoria_atual: GARROTE, categoria_nova: BOI, quantidade: 10 }]))],
-      [c.bois2, async () => ok(juntar(c, await pos(c, c.bois1), [await pos(c, c.bois2)]))],
+      [c.bois2, async () => ok(req('POST', '/rebanho/comandos/transferencia', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-11-03', itens: [{ posicao_id: (await pos(c, c.bois2)).id, quantidade: 5 }] }))],
     ];
-    for (const [lote, fazer] of casos) {
+    for (const [lote, fazer, modo] of casos) {
       const m = await fazer();
-      assert.deepEqual([(await eleg(lote)).tipo, (await eleg(lote)).motivo], ['bloqueado', 'movimentacao_ativa'], lote.nome);
+      if (modo !== 'so_delete') assert.deepEqual([(await eleg(lote)).tipo, (await eleg(lote)).motivo], ['bloqueado', 'movimentacao_ativa'], lote.nome);
       const d = await req('DELETE', `/lotes/${lote.id}`, c.tok);
       assert.equal(d.statusCode, 409, d.body);
       assert.equal((await cancelar(c, m.movimentacao.id)).statusCode, 200, lote.nome);
@@ -473,7 +457,7 @@ describe('R5 conv. — histórico e exclusão do Cadastro (#167)', () => {
     for (const lote of [c.bois1, c.bois2, c.garrotes]) {
       assert.equal((await eleg(lote)).tipo, 'exclusao_logica', lote.nome);
       assert.equal((await req('DELETE', `/lotes/${lote.id}`, c.tok)).statusCode, 204, lote.nome);
-      assert.ok((await prisma().lote.findUnique({ where: { id: lote.id } })).excluido_em, lote.nome);
+      assert.ok((await prisma().entradaAnimais.findUnique({ where: { id: lote.id } })).excluido_em, lote.nome);
     }
     assert.equal(await prisma().movimentacaoMapa.count({ where: { cliente_id: c.cliente.id, dados: { path: ['situacao'], equals: 'cancelado' } } }), 4, 'histórico cancelado preservado');
   });

@@ -103,7 +103,7 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
             return doc;
           });
           // Lote excluído do cadastro não recebe rateio novo (MAIKE-LOTES-R1).
-          await exigirLotesDosDocumentos(tx, auth.clienteId, linhas.map((l) => l.dados));
+          await exigirLotesDosDocumentos(tx, auth.clienteId, linhas.map((l) => l.dados), { origens: true });
           await inserirLotesSuplementacao(tx, linhas);
         }
 

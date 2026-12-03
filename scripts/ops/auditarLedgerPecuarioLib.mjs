@@ -345,21 +345,22 @@ export const auditarLedgerPecuario = (dump, opcoes = {}) => {
     const ehEntrada = classe === 'cadastro' || classe === 'nascimento';
 
     if (!ehEntrada) {
-      lotesGerados.push({ lote: rot(lote.id), classe, quantidade_entrada: inteiroPositivoEstrito(lote.quantidade_entrada), area_entrada: rot(lote.area_entrada_id) });
+      lotesGerados.push({ lote: rot(lote.id), classe, quantidade_entrada: inteiroPositivoEstrito(lote.quantidade_entrada), area_entrada: rot(lote.area_destino_id ?? lote.area_entrada_id) });
       if (classe !== 'derivado_movimento') quarentenar(empresa, `lote_${classe}_sem_evento_no_l1`, true, { lote: rot(lote.id) });
     } else {
       const q = inteiroPositivoEstrito(lote.quantidade_entrada);
       const cat = categoriaHistoricaDaEntrada(lote);
       if (q === null) {
         quarentenar(empresa, 'quantidade_entrada_invalida', true, { lote: rot(lote.id), valor: lote.quantidade_entrada ?? null });
-      } else if (!lote.area_entrada_id) {
+      } else if (!(lote.area_destino_id ?? lote.area_entrada_id)) {
         quarentenar(empresa, 'entrada_sem_area', true, { lote: rot(lote.id) });
       } else {
         // Categoria histórica não comprovável: a entrada é real e CONTA (sob a
         // chave textual), mas a linha fica impeditiva para backfill.
         const chave = cat.confiavel ? /** @type {string} */ (cat.chave) : `texto:${semAcento(lote.categoria_entrada ?? lote.categoria) || 'SEM_TEXTO'}`;
         if (!cat.confiavel) suspeitar(empresa, 'categoria_somente_texto', true, { lote: rot(lote.id), onde: 'entrada' });
-        linha(empresa, rot(lote.area_entrada_id), chave).entradas += q;
+        // Etapa 3D (D-PROD-415): dump novo traz `area_destino_id`; o antigo, `area_entrada_id`.
+        linha(empresa, rot(lote.area_destino_id ?? lote.area_entrada_id), chave).entradas += q;
         if (classe === 'nascimento') quarentenar(empresa, 'nascimento_sem_contrato_l1', true, { lote: rot(lote.id), quantidade: q });
         if (STATUS_COM_CARA_DE_ANULACAO.has(semAcento(lote.status))) {
           quarentenar(empresa, 'status_de_anulacao_sem_prova_formal', true, { lote: rot(lote.id), status: lote.status });

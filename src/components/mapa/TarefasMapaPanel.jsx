@@ -87,7 +87,8 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
     queryFn: async () => {
       let filtered = await listarTarefasDaEmpresa(empresaSelecionadaId, { order: '-updated_date' });
       if (areaId) filtered = filtered.filter((t) => t.area_id === areaId);
-      if (loteId) filtered = filtered.filter((t) => t.lote_id === loteId);
+      // Etapa 5 (D-PROD-412): o `loteId` do mapa é o grupo do pasto; a tarefa guarda o grupo em `posicao_id`.
+      if (loteId) filtered = filtered.filter((t) => t.posicao_id === loteId);
       if (pontoSuplId) filtered = filtered.filter((t) => t.ponto_suplementacao_id === pontoSuplId);
       return filtered;
     },
@@ -225,8 +226,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
             prioridade: normalizeTaskPriority(data.prioridade),
             area_id: data.area_id || areaId,
             area_nome: data.area_nome || areaNome,
-            lote_id: data.lote_id || loteId,
-            lote_nome: data.lote_nome || loteNome,
+            posicao_id: data.posicao_id || loteId,
             ponto_suplementacao_id: data.ponto_suplementacao_id || pontoSuplId,
             coordenadas: data.coordenadas,
           };

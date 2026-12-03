@@ -32,7 +32,6 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import {
   AppError,
   setorNotFound,
-  loteNotFound,
   produtoNotFound,
   tipoTarefaNotFound,
   grupoAtividadeNotFound,
@@ -42,7 +41,6 @@ import { ORIGENS } from './propagationRules.js';
 
 const NAO_ENCONTRADO = Object.freeze({
   Setor: setorNotFound,
-  Lote: loteNotFound,
   Produto: produtoNotFound,
   TipoTarefa: tipoTarefaNotFound,
   GrupoAtividade: grupoAtividadeNotFound,

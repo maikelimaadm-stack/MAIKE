@@ -13,7 +13,6 @@ export const MORTE = 'Morte';
 export const ABATE = 'Abate';
 export const PESAGEM = 'Pesagem';
 export const MUDANCA_CATEGORIA = 'Mudança de Categoria';
-export const TIPOS_MANEJO_REBANHO = Object.freeze([NASCIMENTO, PESAGEM, MUDANCA_CATEGORIA]);
 
 const SEM_CATEGORIA = 'SEM CATEGORIA';
 
@@ -100,20 +99,6 @@ export const corpoMudancaCategoria = ({ empresaId, areaId, formData }) => ({
     ...(m.categoria_manejo_id_novo ? { categoria_manejo_id_novo: m.categoria_manejo_id_novo } : {}),
     peso_medio_kg: numeroPositivo(m.peso_medio),
   })),
-});
-
-/**
- * Junção de Lotes (R2C-P1): só ids, data e observação — saldo, peso e efeitos
- * são do servidor.
- * @param {{ empresaId: string, areaId: string, principalId: string, origemIds: string[], data: string, observacoes?: string }} p
- */
-export const corpoJuncao = ({ empresaId, areaId, principalId, origemIds, data, observacoes }) => ({
-  empresa_id: empresaId,
-  area_id: areaId,
-  lote_principal_id: principalId,
-  lote_origem_ids: [...new Set(origemIds)].filter((id) => id && id !== principalId),
-  data_movimentacao: dataOperacional(data),
-  ...(typeof observacoes === 'string' && observacoes.trim() ? { observacoes: observacoes.trim() } : {}),
 });
 
 /**
@@ -226,15 +211,6 @@ export const corpoTransferenciaLedger = ({ empresaId, areaDestinoId, data, posic
     },
     faltando,
   };
-};
-
-/** Prévia da junção na tela (o servidor recalcula): total e se o peso médio é demonstrável. */
-export const previaJuncao = (lotes) => {
-  const lista = Array.isArray(lotes) ? lotes : [];
-  const total = lista.reduce((t, l) => t + (Number(l?.quantidade_cabecas) || 0), 0);
-  const pesoConhecido = lista.length > 0 && lista.every((l) => typeof l?.peso_medio_kg === 'number' && Number.isFinite(l.peso_medio_kg));
-  const pesoMedio = pesoConhecido && total > 0 ? Number((lista.reduce((t, l) => t + l.quantidade_cabecas * l.peso_medio_kg, 0) / total).toFixed(2)) : null;
-  return { total, pesoConhecido, pesoMedio };
 };
 
 /** Lotes de matrizes considerados no nascimento (categoria/área; não é a mãe individual). */

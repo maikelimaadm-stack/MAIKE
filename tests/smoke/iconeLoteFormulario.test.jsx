@@ -39,8 +39,8 @@ const CATEGORIAS_MANEJO = [
 ];
 
 const LOTE = {
-  id: "lote-1", nome: "LOTE 1", quantidade_cabecas: 10, peso_medio_kg: 180, area_entrada_id: "a1", setor_id: "s1",
-  motivo_entrada: "COMPRA", categoria_manejo_id: "cm-novilha", data_entrada: "2026-10-01",
+  id: "lote-1", nome: "LOTE 1", quantidade_cabecas: 10, peso_medio_kg: 180, area_destino_id: "a1", setor_id: "s1",
+  tipo: "COMPRA", categoria_manejo_id: "cm-novilha", data_entrada: "2026-10-01",
 };
 
 /** @type {QueryClient} */

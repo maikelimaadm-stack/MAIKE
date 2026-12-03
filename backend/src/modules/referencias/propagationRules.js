@@ -39,7 +39,7 @@ export const ORIGENS = Object.freeze({
     dependentes: [
       { tabela: 'AreaPastagem', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
       { tabela: 'PontoSuplementacao', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
-      { tabela: 'Lote', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
+      { tabela: 'CADANIMAIS', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
       // G4 — o bebedouro guarda o nome do setor como o cocho guarda.
       { tabela: 'Bebedouro', chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
       { tabela: 'MovimentacaoMapa', documento: true, chave: 'setor_id', valores: nomeDoSetor('setor_nome') },
@@ -75,18 +75,8 @@ export const ORIGENS = Object.freeze({
       },
     ],
   },
-  Lote: {
-    tabela: 'Lote',
-    delegate: 'lote',
-    porEmpresa: true,
-    // Ordem deliberada (documentos JSON antes da tarefa): o teste de falha no
-    // meio prova que o que já foi escrito é desfeito.
-    dependentes: [
-      { tabela: 'MovimentacaoMapa', documento: true, chave: 'lote_id', valores: (o) => ({ lote: o.nome }) },
-      { tabela: 'SuplementacaoLote', documento: true, chave: 'lote_id', valores: (o) => ({ lote_nome: o.nome }) },
-      { tabela: 'LancamentoTarefa', chave: 'lote_id', valores: (o) => ({ lote_nome: o.nome }) },
-    ],
-  },
+  // Etapa 3C: a entrada de animais (CADANIMAIS) não é mais origem — o nome saiu (o rótulo é calculado). Os nomes já
+  // gravados nos documentos (`lote`, `lote_nome`) ficam como histórico.
   Produto: {
     tabela: 'Produto',
     delegate: 'produto',
@@ -116,13 +106,14 @@ const nomeDaArea = (campo) => (o) => ({ [campo]: o.nome });
  * @type {readonly Dependente[]}
  */
 export const DEPENDENTES_NOME_AREA = Object.freeze([
-  { tabela: 'Lote', chave: 'area_atual_id', valores: nomeDaArea('area_atual_nome') },
-  { tabela: 'Lote', chave: 'area_entrada_id', valores: nomeDaArea('area_entrada_nome') },
+  { tabela: 'CADANIMAIS', chave: 'area_destino_id', valores: nomeDaArea('area_destino_nome') },
   { tabela: 'LancamentoTarefa', chave: 'area_id', valores: nomeDaArea('area_nome') },
   { tabela: 'PontoSuplementacao', chave: 'area_vinculada_id', valores: nomeDaArea('area_vinculada_nome') },
   { tabela: 'Bebedouro', chave: 'pasto_id', valores: nomeDaArea('pasto_nome') },
   { tabela: 'MovimentacaoEstoque', chave: 'area_vinculada_id', valores: nomeDaArea('area_vinculada_nome') },
-  // Os mesmos pares que movimentacaoMapaService resolve na escrita (CAMPOS_DE_AREA).
+  // Pares id → nome da área gravados nos documentos do mapa (os antigos também): o nome novo continua chegando a eles.
+  // O POST genérico que resolvia esses nomes na escrita saiu nas sobras 3C/5 (D-PROD-416); os comandos do rebanho
+  // gravam o nome lido do banco. Na entrada (CADANIMAIS, acima) a área é `area_destino_*` desde a etapa 3D.
   { tabela: 'MovimentacaoMapa', documento: true, chave: 'area_id', valores: nomeDaArea('area_nome') },
   { tabela: 'MovimentacaoMapa', documento: true, chave: 'area_origem_id', valores: nomeDaArea('area_origem_nome') },
   { tabela: 'MovimentacaoMapa', documento: true, chave: 'area_destino_id', valores: nomeDaArea('area_destino_nome') },

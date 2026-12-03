@@ -32,7 +32,7 @@ import assert from 'node:assert/strict';
 import { createHmac, hkdfSync, randomUUID } from 'node:crypto';
 import { Prisma, PrismaClient } from '@prisma/client';
 
-import { criarApp, criarTenant, limparBanco, encerrar } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, criarEmpresaNoLedger } from './helpers.mjs';
 import { acoes, codigo, docCom, montarTenant, opId, prisma } from './gestaoP3Cenario.mjs';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -188,7 +188,7 @@ const tenantComSeisProdutos = async () => {
 const tenantSemProduto = async () => {
   const t = await criarTenant({ papelTenant: 'administrador' });
   const c = t.cliente.id;
-  const e = await prisma().empresa.create({ data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda ${c}` } });
+  const e = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c, numero_empresa: 1, apelido: 'E1', nome: `Fazenda ${c}` } });
   const local = await prisma().localEstoque.create({ data: { cliente_id: c, numero_local: '1', nome: `DEPOSITO ${c}` } });
   return { c, e, local };
 };

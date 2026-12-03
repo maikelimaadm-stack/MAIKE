@@ -16,7 +16,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger, pastoDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { LIMITE_EXCLUIDOS } from '../src/shared/sincronizacao/mudancasIncrementais.js';
 
@@ -42,14 +42,16 @@ const req = (metodo, url, token, payload) =>
 const conta = async () => {
   const c = await criarTenant();
   const { corpo } = await autenticarNoApp(app, c.credenciais);
-  const empresa = await prisma().empresa.create({
+  const empresa = await criarEmpresaNoLedger(prisma(), {
     data: { cliente_id: c.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' },
   });
-  return { ...c, token: corpo.token, empresa };
+  // Etapa 3C (D-PROD-413): toda entrada entra no ledger (pasto e data obrigatórios).
+  const pasto = await pastoDeTeste(prisma(), c.cliente.id, empresa.id);
+  return { ...c, token: corpo.token, empresa, pasto };
 };
 
 const criarLote = async (c, nome) => {
-  const r = await req('POST', '/lotes', c.token, { empresa_id: c.empresa.id, nome, quantidade_cabecas: 10, motivo_entrada: 'Compra' });
+  const r = await req('POST', '/lotes', c.token, { empresa_id: c.empresa.id, observacoes: nome, quantidade_cabecas: 10, tipo: 'Compra', ...c.pasto });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
@@ -71,7 +73,7 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
       const corpo = r.json();
       assert.ok(Date.parse(corpo.agora));
       assert.equal(corpo.recarregar, false);
-      vistos.push(...corpo.itens.map((l) => l.nome));
+      vistos.push(...corpo.itens.map((l) => l.observacoes));
       cursor = corpo.proximo;
       paginas += 1;
     } while (cursor);
@@ -84,36 +86,36 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
       daMudanca.map((l) => l.id).sort(),
       lista.map((l) => l.id).sort()
     );
-    assert.deepEqual(daMudanca.find((l) => l.nome === 'A'), lista.find((l) => l.nome === 'A'));
+    assert.deepEqual(daMudanca.find((l) => l.observacoes === 'A'), lista.find((l) => l.observacoes === 'A'));
   });
 
   test('MU-02 com `desde`: só o que mudou depois (menos a margem)', async () => {
     const c = await conta();
     const velho = await criarLote(c, 'VELHO');
     const mexido = await criarLote(c, 'MEXIDO');
-    await envelhecer('Lote', velho.id);
-    await envelhecer('Lote', mexido.id);
+    await envelhecer('CADANIMAIS', velho.id);
+    await envelhecer('CADANIMAIS', mexido.id);
     const desde = new Date().toISOString();
     const r1 = (await req('GET', `/lotes/mudancas?desde=${encodeURIComponent(desde)}`, c.token)).json();
     assert.deepEqual(r1.itens, []);
     assert.deepEqual(r1.excluidos, []);
-    const p = await req('PATCH', `/lotes/${mexido.id}`, c.token, { nome: 'MEXIDO 2' });
+    const p = await req('PATCH', `/lotes/${mexido.id}`, c.token, { observacoes: 'MEXIDO 2' });
     assert.equal(p.statusCode, 200, p.body);
     const novo = await criarLote(c, 'NOVO');
     const r2 = (await req('GET', `/lotes/mudancas?desde=${encodeURIComponent(desde)}`, c.token)).json();
     assert.deepEqual(r2.itens.map((l) => l.id).sort(), [mexido.id, novo.id].sort());
-    assert.equal(r2.itens.find((l) => l.id === mexido.id).nome, 'MEXIDO 2');
+    assert.equal(r2.itens.find((l) => l.id === mexido.id).observacoes, 'MEXIDO 2');
   });
 
   test('MU-03 lote excluído logicamente e ponto apagado de vez saem em `excluidos`', async () => {
     const c = await conta();
     const lote = await criarLote(c, 'SAI');
-    await envelhecer('Lote', lote.id);
+    await envelhecer('CADANIMAIS', lote.id);
     const idPonto = randomUUID();
     assert.equal((await req('POST', '/pontos-suplementacao', c.token, { id: idPonto, empresa_id: c.empresa.id, nome_ponto: 'C', categoria_ponto: 'COCHO' })).statusCode, 201);
     await envelhecer('PontoSuplementacao', idPonto);
     const desde = new Date().toISOString();
-    await prisma().lote.update({ where: { id: lote.id }, data: { excluido_em: new Date() } });
+    await prisma().entradaAnimais.update({ where: { id: lote.id }, data: { excluido_em: new Date() } });
     const del = await req('DELETE', `/pontos-suplementacao/${idPonto}`, c.token);
     assert.ok([200, 204].includes(del.statusCode), del.body);
 
@@ -145,10 +147,10 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
     const a = await conta();
     const b = await conta();
     const loteA = await criarLote(a, 'DE A');
-    await envelhecer('Lote', loteA.id);
+    await envelhecer('CADANIMAIS', loteA.id);
     const desde = new Date().toISOString();
     await req('PATCH', `/lotes/${loteA.id}`, a.token, { nome: 'DE A 2' });
-    await prisma().lote.update({ where: { id: loteA.id }, data: { excluido_em: new Date() } });
+    await prisma().entradaAnimais.update({ where: { id: loteA.id }, data: { excluido_em: new Date() } });
     const rb = (await req('GET', '/lotes/mudancas', b.token)).json();
     assert.deepEqual(rb.itens, []);
     const rb2 = (await req('GET', `/lotes/mudancas?desde=${encodeURIComponent(desde)}`, b.token)).json();
@@ -224,7 +226,7 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
       return linhas.map((l) => l['QUERY PLAN']).join('\n');
     };
     for (const [tabela, indice] of [
-      ['Lote', 'Lote_cliente_id_updatedAt_id_idx'],
+      ['CADANIMAIS', 'CADANIMAIS_cliente_id_updatedAt_id_idx'],
       ['PontoSuplementacao', 'PontoSuplementacao_cliente_id_updatedAt_id_idx'],
       ['LEITURACOCHO', 'LEITURACOCHO_cliente_id_updatedAt_id_idx'],
       ['SuplementacaoEvento', 'SuplementacaoEvento_cliente_id_updatedAt_id_idx'],

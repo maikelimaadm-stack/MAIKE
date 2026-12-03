@@ -30,7 +30,7 @@ export const criar = async (contexto, entrada) => {
   const criado = await prisma.$transaction(async (tx) => {
     const dados = montarDocumento(auth.clienteId, entrada);
     // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
-    await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados]);
+    await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados], { origens: true });
     const registro = await inserirRegistro(tx, dados);
     await registrarEvento(
       contexto,
@@ -53,7 +53,7 @@ export const criarEmLote = async (contexto, registros) => {
     for (const entrada of registros) {
       const dados = montarDocumento(auth.clienteId, entrada);
       // Lote excluído do cadastro não recebe registro novo (MAIKE-LOTES-R1).
-      await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados]);
+      await exigirLotesDosDocumentos(tx, auth.clienteId, [dados.dados], { origens: true });
       const registro = await inserirRegistro(tx, dados);
       saida.push(registro);
     }
@@ -69,7 +69,7 @@ export const atualizar = async (contexto, id, entrada) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
     const patch = montarDocumento(auth.clienteId, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
-    await exigirLotesDosDocumentos(tx, auth.clienteId, [patch.dados]);
+    await exigirLotesDosDocumentos(tx, auth.clienteId, [patch.dados], { origens: true });
     const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, patch);
     await registrarEvento(
       contexto,

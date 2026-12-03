@@ -262,6 +262,13 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // modelo_ativado_por_usuario_id; PosicaoRebanho.identificador_desde, DATE; Lote.nascimento_evento_id) e 3 índices
   // não únicos nelas. Sem FK, UNIQUE, CHECK ou DEFAULT em tabela antiga; sem DML.
   '20261202100000_rebanho_modelo_pasto_categoria': '2b5e34d81081c5664ca08635b6d5511ca3a605e5abc855c687496033efb265b0',
+  // D-PROD-411 (etapa 3B-2): CONTRACT — CADANIMAIS e limpeza do banco (entrada em MIGRATIONS_CONTRACT_APROVADAS).
+  '20261203100000_rebanho_cadanimais_contract': '8d7b442ed35e8bcd8a66ed249aff0aa5079c8380c3492bb087495f0faecbd485',
+  // D-PROD-413 (etapa 3C): CONTRACT — sai o saldo e o nome do cabeçalho da entrada e o lote da tarefa (entrada em MIGRATIONS_CONTRACT_APROVADAS).
+  '20261204100000_rebanho_cadanimais_cabecalho_contract': '7953afced1792d00879da9d9e7fa1b6009efbc2e06ba733913ad05c5ce960c2e',
+  // D-PROD-415 (etapa 3D): CONTRACT — os nomes do plano nas colunas da entrada (numero_entrada, tipo, area_destino_*),
+  // com o índice único e a FK renomeados; nada apagado (entrada em MIGRATIONS_CONTRACT_APROVADAS).
+  '20261205100000_rebanho_cadanimais_renomes_contract': '87fae5a710d21d02ba916644ff2941f1af150074ea4ff528192a4a048c722185',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -350,7 +357,13 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * D-PROD-282 (formato de sempre, aditivo: o controle de lote), D-PROD-288 (formato CONVERSÃO sem DROP: as unidades de
  * conversão, os CHECKs de unidade alargados e a cópia na cauda), D-PROD-371 (formato de sempre, sem DROP TABLE e sem
  * resto: os 6 CHECKs de unidade alargados) e D-PROD-383 (a segunda com `drop_no_fim` sem conversão, como a D-PROD-208:
- * depois das 7 instruções em AbastecimentoBem, os 16 DROP TABLE das atividades no fim; sem resto). São vinte.
+ * depois das 7 instruções em AbastecimentoBem, os 16 DROP TABLE das atividades no fim; sem resto) e D-PROD-411 (formato de
+ * sempre, sem resto: os 3 DROP TABLE do rastreio da migração do rebanho e as 37 instruções da etapa 3B-2 — backfill das
+ * linhas, DELETE das posições antigas, RENAME Lote → CADANIMAIS, DROP COLUMN, NOT NULL, UNIQUE, FK e CHECK) e D-PROD-413
+ * (formato de sempre, sem DROP TABLE e sem resto: a ativação das fazendas vazias, a FK, os 3 índices e as 10 colunas
+ * do saldo e do nome do cabeçalho da entrada; a FK, o índice e as 2 colunas de lote da tarefa) e D-PROD-415 (formato
+ * de sempre, sem DROP e sem resto: os RENAME das 4 colunas da entrada para os nomes do plano, do índice único do número
+ * e da FK da área). São vinte e três.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -867,6 +880,129 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "AbastecimentoBem" DROP COLUMN "atividade_id"',
     ]),
   }),
+  // >>> D-PROD-411 (gerado do texto pinado da migration)
+  // D-PROD-411 (rebanho por pasto × categoria, etapa 3B-2): CADANIMAIS e limpeza do banco. Formato de sempre (como a
+  // D-PROD-187 e a D-PROD-195), sem resto: depois da guarda (hash pinado; as tabelas existem, CADANIMAIS e os nomes novos
+  // estão livres, as colunas que saem existem, origem_id e modelo ainda anuláveis, nenhuma rotina cita "Lote" nem o
+  // rastreio; trava as 10 tabelas em ACCESS EXCLUSIVE; aborta se alguma ativação não é 'pasto_categoria', se alguma
+  // partida não tem origem ou tem origem que não é entrada da mesma fazenda, se alguma posição antiga tem cabeças,
+  // partida ou peso ativos ou tarefa, se algum grupo tem lote_entrada_id/numero_lote/linhagem, se alguma entrada que vai
+  // ganhar a linha não tem fazenda ou se a soma das linhas difere de quantidade_entrada), EXATAMENTE os 3 DROP TABLE do
+  // rastreio da migração da etapa 3A (filhas antes da mãe) e as 37 instruções abaixo, nesta ordem (texto pinado): o
+  // backfill de uma linha (ordem 0, id 'linha_' || id) por entrada com cabeças e sem linha; os DELETE dos pesos, das
+  // partidas (inativos) e das posições antigas (chave fora de ["pc",); a FK, o índice e as 3 colunas antigas da posição;
+  // o RENAME "Lote" → "CADANIMAIS" com a pkey, as 4 FKs e os 9 índices; o DROP das 7 colunas da entrada que as linhas
+  // guardam; o UNIQUE (cliente_id, empresa_id, id) e a FK composta da origem da partida, com o NOT NULL; e o modelo
+  // NOT NULL DEFAULT 'pasto_categoria' com o CHECK. RENAME, DML e DROP continuam PROIBIDOS no caminho EXPAND: só existem
+  // como texto pinado desta entrada. A guarda só cita as 10 tabelas, "Empresa" e "CADANIMAIS".
+  '20261203100000_rebanho_cadanimais_contract': Object.freeze({
+    decisao: 'D-PROD-411',
+    guarda_sha256: '1621bedcbf25e429ceb03715cbb08362067f6f9a2d71533d0c2ca53f4f1272bc',
+    drop: Object.freeze(['RebanhoMigracaoItem', 'RebanhoPosicaoMigrada', 'RebanhoMigracaoModelo']),
+    literais_guarda: Object.freeze(['Lote', 'CADANIMAISLINHA', 'PosicaoRebanho', 'PartidaRebanho', 'PesoRebanho', 'RebanhoLedgerAtivacao', 'LancamentoTarefa', 'Empresa', 'CADANIMAIS']),
+    alter_antigas: Object.freeze([
+      'INSERT INTO "CADANIMAISLINHA" ("id", "cliente_id", "empresa_id", "entrada_id", "ordem", "categoria", "sexo", "categoria_manejo_id", "categoria_manejo_nome", "cabecas", "peso_medio_kg", "peso_origem_medio_kg", "raca", "idade_media_meses", "sistema_produtivo", "createdAt", "updatedAt") SELECT \'linha_\' || l."id", l."cliente_id", l."empresa_id", l."id", 0, coalesce(l."categoria_entrada", l."categoria", \'\'), l."sexo", coalesce(l."categoria_manejo_entrada_id", l."categoria_manejo_id"), coalesce(l."categoria_manejo_entrada_nome", l."categoria_manejo_nome"), l."quantidade_entrada", CASE WHEN coalesce(l."peso_entrada_kg", l."peso_medio_kg") > 0 THEN coalesce(l."peso_entrada_kg", l."peso_medio_kg") END, NULL, l."raca_predominante", l."idade_media_meses", l."sistema_produtivo", l."createdAt", l."createdAt" FROM "Lote" AS l WHERE l."quantidade_entrada" > 0 AND NOT EXISTS (SELECT 1 FROM "CADANIMAISLINHA" AS x WHERE x."cliente_id" = l."cliente_id" AND x."entrada_id" = l."id")',
+      'DELETE FROM "PesoRebanho" AS w USING "PosicaoRebanho" AS p WHERE p."cliente_id" = w."cliente_id" AND p."id" = w."posicao_id" AND left(p."chave_identidade", 6) <> \'["pc",\'',
+      'DELETE FROM "PartidaRebanho" AS x USING "PosicaoRebanho" AS p WHERE p."cliente_id" = x."cliente_id" AND p."id" = x."posicao_id" AND left(p."chave_identidade", 6) <> \'["pc",\'',
+      'DELETE FROM "PosicaoRebanho" WHERE left("chave_identidade", 6) <> \'["pc",\'',
+      'ALTER TABLE "PosicaoRebanho" DROP CONSTRAINT "PosicaoRebanho_cliente_id_lote_entrada_id_fkey"',
+      'DROP INDEX "PosicaoRebanho_cliente_id_lote_entrada_id_idx"',
+      'ALTER TABLE "PosicaoRebanho" DROP COLUMN "lote_entrada_id"',
+      'ALTER TABLE "PosicaoRebanho" DROP COLUMN "linhagem"',
+      'ALTER TABLE "PosicaoRebanho" DROP COLUMN "numero_lote"',
+      'ALTER TABLE "Lote" RENAME TO "CADANIMAIS"',
+      'ALTER TABLE "CADANIMAIS" RENAME CONSTRAINT "Lote_pkey" TO "CADANIMAIS_pkey"',
+      'ALTER TABLE "CADANIMAIS" RENAME CONSTRAINT "Lote_cliente_id_fkey" TO "CADANIMAIS_cliente_id_fkey"',
+      'ALTER TABLE "CADANIMAIS" RENAME CONSTRAINT "Lote_cliente_id_setor_id_fkey" TO "CADANIMAIS_cliente_id_setor_id_fkey"',
+      'ALTER TABLE "CADANIMAIS" RENAME CONSTRAINT "Lote_cliente_id_area_entrada_id_fkey" TO "CADANIMAIS_cliente_id_area_entrada_id_fkey"',
+      'ALTER TABLE "CADANIMAIS" RENAME CONSTRAINT "Lote_cliente_id_area_atual_id_fkey" TO "CADANIMAIS_cliente_id_area_atual_id_fkey"',
+      'ALTER INDEX "Lote_cliente_id_id_key" RENAME TO "CADANIMAIS_cliente_id_id_key"',
+      'ALTER INDEX "Lote_cliente_id_numero_lote_key" RENAME TO "CADANIMAIS_cliente_id_numero_lote_key"',
+      'ALTER INDEX "Lote_cliente_id_empresa_id_idx" RENAME TO "CADANIMAIS_cliente_id_empresa_id_idx"',
+      'ALTER INDEX "Lote_cliente_id_setor_id_idx" RENAME TO "CADANIMAIS_cliente_id_setor_id_idx"',
+      'ALTER INDEX "Lote_cliente_id_area_atual_id_idx" RENAME TO "CADANIMAIS_cliente_id_area_atual_id_idx"',
+      'ALTER INDEX "Lote_cliente_id_status_idx" RENAME TO "CADANIMAIS_cliente_id_status_idx"',
+      'ALTER INDEX "Lote_cliente_id_nome_idx" RENAME TO "CADANIMAIS_cliente_id_nome_idx"',
+      'ALTER INDEX "Lote_cliente_id_updatedAt_id_idx" RENAME TO "CADANIMAIS_cliente_id_updatedAt_id_idx"',
+      'ALTER INDEX "Lote_cliente_nascimento_evento_idx" RENAME TO "CADANIMAIS_cliente_nascimento_evento_idx"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "quantidade_entrada"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "categoria_entrada"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "categoria_manejo_entrada_id"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "categoria_manejo_entrada_nome"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "peso_entrada_kg"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "idade_media_meses"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "raca_predominante"',
+      'CREATE UNIQUE INDEX "CADANIMAIS_cliente_id_empresa_id_id_key" ON "CADANIMAIS"("cliente_id", "empresa_id", "id")',
+      'ALTER TABLE "PartidaRebanho" ALTER COLUMN "origem_id" SET NOT NULL',
+      'ALTER TABLE "PartidaRebanho" ADD CONSTRAINT "PartidaRebanho_cliente_id_empresa_id_origem_id_fkey" FOREIGN KEY ("cliente_id", "empresa_id", "origem_id") REFERENCES "CADANIMAIS"("cliente_id", "empresa_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
+      'ALTER TABLE "RebanhoLedgerAtivacao" ALTER COLUMN "modelo" SET DEFAULT \'pasto_categoria\'',
+      'ALTER TABLE "RebanhoLedgerAtivacao" ALTER COLUMN "modelo" SET NOT NULL',
+      'ALTER TABLE "RebanhoLedgerAtivacao" ADD CONSTRAINT "RebanhoLedgerAtivacao_modelo_valido" CHECK ("modelo" = \'pasto_categoria\')',
+    ]),
+  }),
+  // <<< D-PROD-411
+  // >>> D-PROD-413 (gerado do texto pinado da migration)
+  // D-PROD-413 (rebanho por pasto × categoria, etapa 3C): sai o caminho da fazenda sem ledger e, com ele, o saldo e o
+  // nome do cabeçalho da entrada. Formato de sempre (como a D-PROD-183), sem DROP TABLE e sem resto: depois da guarda
+  // (hash pinado; as tabelas, as 10 colunas, a FK e os 3 índices existem, e as 2 colunas de lote da tarefa com a FK e
+  // o índice delas; nenhuma rotina cita "CADANIMAIS"; trava "Empresa" em SHARE e "RebanhoLedgerAtivacao", "CADANIMAIS",
+  // "CADANIMAISLINHA", "PosicaoRebanho" e "LancamentoTarefa" em ACCESS EXCLUSIVE; aborta se alguma fazenda com entrada
+  // ou grupo não tem a ativação do ledger, se alguma ativação não é 'pasto_categoria', se alguma entrada tem cabeças no
+  // cabeçalho e nenhuma linha ou se alguma tarefa ainda cita uma entrada em "lote_id"), EXATAMENTE as 19 instruções
+  // abaixo, nesta ordem (texto pinado): a ativação das fazendas VAZIAS que ainda não a têm (em produção, nenhuma), a FK
+  // da área atual, os índices da área atual, da situação e do nome, o DROP das 10 colunas, e a FK, o índice e as 2
+  // colunas de lote da tarefa. A guarda só cita as 6 tabelas.
+  '20261204100000_rebanho_cadanimais_cabecalho_contract': Object.freeze({
+    decisao: 'D-PROD-413',
+    guarda_sha256: '60dc50d91af154d66a8186b4c92667159c8ab29e9188220a782733d6dd729a90',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['CADANIMAIS', 'CADANIMAISLINHA', 'Empresa', 'RebanhoLedgerAtivacao', 'PosicaoRebanho', 'LancamentoTarefa']),
+    alter_antigas: Object.freeze([
+      'INSERT INTO "RebanhoLedgerAtivacao" ("id", "cliente_id", "empresa_id", "data_corte", "modo", "modelo", "modelo_ativado_em", "createdAt", "updatedAt") SELECT \'ativacao_\' || e."id", e."cliente_id", e."id", CURRENT_DATE, \'entradas\', \'pasto_categoria\', now(), now(), now() FROM "Empresa" AS e WHERE NOT EXISTS (SELECT 1 FROM "RebanhoLedgerAtivacao" AS a WHERE a."cliente_id" = e."cliente_id" AND a."empresa_id" = e."id")',
+      'ALTER TABLE "CADANIMAIS" DROP CONSTRAINT "CADANIMAIS_cliente_id_area_atual_id_fkey"',
+      'DROP INDEX "CADANIMAIS_cliente_id_area_atual_id_idx"',
+      'DROP INDEX "CADANIMAIS_cliente_id_status_idx"',
+      'DROP INDEX "CADANIMAIS_cliente_id_nome_idx"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "nome"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "quantidade_cabecas"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "categoria"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "categoria_manejo_id"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "categoria_manejo_nome"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "sexo"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "peso_medio_kg"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "area_atual_id"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "area_atual_nome"',
+      'ALTER TABLE "CADANIMAIS" DROP COLUMN "status"',
+      'ALTER TABLE "LancamentoTarefa" DROP CONSTRAINT "LancamentoTarefa_cliente_id_lote_id_fkey"',
+      'DROP INDEX "LancamentoTarefa_cliente_id_lote_id_idx"',
+      'ALTER TABLE "LancamentoTarefa" DROP COLUMN "lote_id"',
+      'ALTER TABLE "LancamentoTarefa" DROP COLUMN "lote_nome"',
+    ]),
+  }),
+  // <<< D-PROD-413
+  // >>> D-PROD-415 (gerado do texto pinado da migration)
+  // D-PROD-415 (rebanho por pasto × categoria, etapa 3D): as colunas da entrada de animais ganham os nomes do plano
+  // (seção 1.1). Formato de sempre, sem DROP e sem resto: depois da guarda (hash pinado; a tabela existe, as 4 colunas
+  // de nome antigo existem e as 4 de nome novo não; o índice único do número e a FK da área existem com o nome antigo e
+  // o nome novo está livre; nenhuma rotina cita "CADANIMAIS"; trava "CADANIMAIS" em ACCESS EXCLUSIVE), EXATAMENTE as 6
+  // instruções abaixo, nesta ordem (texto pinado): os RENAME COLUMN de "numero_lote", "motivo_entrada",
+  // "area_entrada_id" e "area_entrada_nome", o RENAME do índice único e o da FK. Nada é apagado; nenhum valor muda.
+  // A guarda só cita a tabela das entradas.
+  '20261205100000_rebanho_cadanimais_renomes_contract': Object.freeze({
+    decisao: 'D-PROD-415',
+    guarda_sha256: '2ce27b4205ea46248b4a4e38204005104a3929d9739eb0c16df28050930b3a8c',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['CADANIMAIS']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "CADANIMAIS" RENAME COLUMN "numero_lote" TO "numero_entrada"',
+      'ALTER TABLE "CADANIMAIS" RENAME COLUMN "motivo_entrada" TO "tipo"',
+      'ALTER TABLE "CADANIMAIS" RENAME COLUMN "area_entrada_id" TO "area_destino_id"',
+      'ALTER TABLE "CADANIMAIS" RENAME COLUMN "area_entrada_nome" TO "area_destino_nome"',
+      'ALTER INDEX "CADANIMAIS_cliente_id_numero_lote_key" RENAME TO "CADANIMAIS_cliente_id_numero_entrada_key"',
+      'ALTER TABLE "CADANIMAIS" RENAME CONSTRAINT "CADANIMAIS_cliente_id_area_entrada_id_fkey" TO "CADANIMAIS_cliente_id_area_destino_id_fkey"',
+    ]),
+  }),
+  // <<< D-PROD-415
 });
 
 /**

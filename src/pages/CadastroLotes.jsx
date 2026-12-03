@@ -24,7 +24,6 @@ import { persistirAnexosPendentes } from "@/services/anexoService";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { aposEscritaNoRebanho } from "@/components/mapa/invalidarCachesMapa";
 import { ehEntradaNoRebanho, motivoDeHistoricoDoLote } from "@/domain/lotes/saldoLote";
-import { mensagemDeVariasCategoriasSemLedger } from "@/domain/lotes/linhasDaEntrada";
 import { rotuloDaEntrada } from "@/domain/rebanho/compraDaEntrada";
 import { getApiErrorMessage, hasApiErrorCode, API_ERROR_CODES } from "@/apis/_core/ApiError";
 import {
@@ -87,30 +86,27 @@ export default function CadastroLotes() {
     getExportFieldValue: getLoteFieldValue,
     getRecordTitle: (/** @type {any} */ item) => {
       if (item?._isDuplicate) return "Duplicar entrada de animais";
-      if (item?.id) return rotuloDoRegistro(item) || item.numero_lote || "Entrada de animais";
+      if (item?.id) return rotuloDoRegistro(item) || item.numero_entrada || "Entrada de animais";
       return "Nova entrada de animais";
     },
     getRecordCode: (/** @type {any} */ item) =>
-      item?.numero_lote ? String(item.numero_lote) : undefined,
+      item?.numero_entrada ? String(item.numero_entrada) : undefined,
     getSearchHaystack: (/** @type {any} */ lote) =>
       [
-        lote.numero_lote,
+        lote.numero_entrada,
         rotuloDoRegistro(lote),
-        lote.nome,
         lote.fornecedor_nome,
         lote.identificador_nome,
         lote.identificador_sigla,
-        lote.categoria,
-        lote.status,
-        lote.area_entrada_nome,
-        lote.area_atual_nome,
+        lote.categoria_entrada,
+        lote.area_destino_nome,
       ]
         .filter(Boolean)
         .join(" "),
     mapSearchSuggestion: (/** @type {any} */ lote) => ({
       id: String(lote.id),
-      label: rotuloDoRegistro(lote) || lote.numero_lote || "Entrada de animais",
-      secondary: lote.numero_lote ? String(lote.numero_lote) : undefined,
+      label: rotuloDoRegistro(lote) || lote.numero_entrada || "Entrada de animais",
+      secondary: lote.numero_entrada ? String(lote.numero_entrada) : undefined,
     }),
     matchRowId: (/** @type {any} */ lote, id) => String(lote.id) === String(id),
     getRowId: (/** @type {any} */ lote) => String(lote.id),
@@ -210,12 +206,6 @@ export default function CadastroLotes() {
       notifySuccess("Sucesso", "Entrada de animais cadastrada");
     },
     onError: (err) => {
-      // Etapa 2: mais de uma categoria numa fazenda sem o rebanho por lançamentos → a mensagem do servidor, clara.
-      const variasCategorias = mensagemDeVariasCategoriasSemLedger(err);
-      if (variasCategorias) {
-        notifyWarning("Uma categoria por entrada", variasCategorias);
-        return;
-      }
       notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar a entrada de animais."));
     },
   });
@@ -354,7 +344,7 @@ export default function CadastroLotes() {
   const editingRecord = /** @type {any} */ (controller.editingItem);
   const attachLabel =
     (editingRecord?.id ? rotuloDoRegistro(editingRecord) : "") ||
-    editingRecord?.numero_lote ||
+    editingRecord?.numero_entrada ||
     (controller.showForm && !editingRecord?.id ? "Nova entrada de animais" : "Entrada de animais");
 
   const openAttachments = () => {
@@ -365,7 +355,7 @@ export default function CadastroLotes() {
     }
   };
 
-  const recordCode = editingRecord?.numero_lote ? String(editingRecord.numero_lote) : undefined;
+  const recordCode = editingRecord?.numero_entrada ? String(editingRecord.numero_entrada) : undefined;
 
   const avisarHistorico = useCallback((acao) => {
     notifyWarning(

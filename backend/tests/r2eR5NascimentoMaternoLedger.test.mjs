@@ -10,7 +10,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp } from './helpers.mjs';
+import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, temOrigem, criarEmpresaNoLedger, ativacaoJaFeita } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 /** @type {import('fastify').FastifyInstance} */
@@ -41,7 +41,7 @@ const cenario = async ({ ativar = true } = {}) => {
   const p = prisma();
   const adm = await criarTenant({ papelTenant: 'administrador' });
   const tok = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
-  const empresa = await p.empresa.create({ data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
+  const empresa = await criarEmpresaNoLedger(p, { data: { cliente_id: adm.cliente.id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'FAZ', nome: 'Fazenda' } });
   const setor = await p.setor.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, numero_setor: '1', nome: 'Setor 1' } });
   const area = (n, nome) => p.areaPastagem.create({ data: { cliente_id: adm.cliente.id, empresa_id: empresa.id, setor_id: setor.id, setor_nome: setor.nome, numero_area: String(n), nome, tamanho_hectares: 10 } });
   const c = { cliente: adm.cliente, tok, empresa, setor, A: await area(1, 'PASTO A'), B: await area(2, 'PASTO B') };
@@ -49,19 +49,19 @@ const cenario = async ({ ativar = true } = {}) => {
   return c;
 };
 const ativarLedger = async (c) => {
-  const a = await req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
+  const a = await ativacaoJaFeita({ operation_id: opId(), empresa_id: c.empresa.id, modo: 'entradas' });
   assert.equal(a.statusCode, 201, a.body);
 };
 const entrada = async (c, { nome = 'VACAS', qtd = 20, area = c.A, categoria = VACA, sexo = 'Fêmea' } = {}) => {
   const r = await req('POST', '/lotes', c.tok, {
-    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_entrada_id: area.id, area_atual_id: area.id,
-    data_entrada: '2026-10-25', motivo_entrada: 'Compra', status: 'Ativo', peso_medio_kg: 450,
+    empresa_id: c.empresa.id, nome, quantidade_cabecas: qtd, categoria, sexo, setor_id: c.setor.id, area_destino_id: area.id, area_atual_id: area.id,
+    data_entrada: '2026-10-25', tipo: 'Compra', status: 'Ativo', peso_medio_kg: 450,
   });
   assert.equal(r.statusCode, 201, r.body);
   return r.json();
 };
 const posicoes = async (c) => (await req('GET', `/rebanho/posicoes?empresa_id=${c.empresa.id}&incluir_vazias=true`, c.tok)).json().itens;
-const pos = async (c, lote, area = c.A) => (await posicoes(c)).find((p) => p.lote_entrada_id === lote.id && p.area_atual_id === area.id);
+const pos = async (c, lote, area = c.A) => (await posicoes(c)).find((p) => temOrigem(p, lote.id) && p.area_atual_id === area.id);
 const ok = async (r, status = 201) => {
   const x = await r;
   assert.equal(x.statusCode, status, x.body);
@@ -76,7 +76,7 @@ const cancelar = (c, movId) => req('POST', `/movimentacoes-mapa/${movId}/cancela
 const foto = async (c) => {
   const w = { cliente_id: c.cliente.id };
   return {
-    lotes: (await prisma().lote.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.excluido_em ? 'X' : '-']),
+    lotes: (await prisma().entradaAnimais.findMany({ where: w, orderBy: { id: 'asc' } })).map((l) => [l.id, l.quantidade_cabecas, l.status, l.excluido_em ? 'X' : '-']),
     posicoes: (await prisma().posicaoRebanho.findMany({ where: w, orderBy: { id: 'asc' } })).map((x) => [x.id, x.quantidade_cabecas]),
     partidas: await prisma().partidaRebanho.count({ where: w }),
     movs: await prisma().movimentacaoMapa.count({ where: w }),
@@ -114,10 +114,10 @@ describe('R5 materno — quem é mãe', () => {
     const c = await cenario();
     await entrada(c, { nome: 'VACAS B', area: c.B });
     await exigirNadaGravado(c, () => nascer(c, macho()), 409, MAE_INVALIDA);
-    const outra = await prisma().empresa.create({ data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
+    const outra = await criarEmpresaNoLedger(prisma(), { data: { cliente_id: c.cliente.id, numero_empresa: 2, fuso_horario: 'America/Sao_Paulo', apelido: 'OUT', nome: 'Outra' } });
     const s2 = await prisma().setor.create({ data: { cliente_id: c.cliente.id, empresa_id: outra.id, numero_setor: '9', nome: 'S9' } });
     const a2 = await prisma().areaPastagem.create({ data: { cliente_id: c.cliente.id, empresa_id: outra.id, setor_id: s2.id, setor_nome: 'S9', numero_area: '9', nome: 'PASTO X', tamanho_hectares: 5 } });
-    await ok(req('POST', '/rebanho/ativacao', c.tok, { operation_id: opId(), empresa_id: outra.id, modo: 'entradas' }));
+    await ok(ativacaoJaFeita({ operation_id: opId(), empresa_id: outra.id, modo: 'entradas' }));
     await entrada({ ...c, empresa: outra, setor: s2 }, { nome: 'VACAS OUTRA', area: a2 });
     await exigirNadaGravado(c, () => nascer(c, macho()), 409, MAE_INVALIDA);
     // Área da outra empresa no corpo: 404 (não vira "mãe emprestada").
@@ -136,12 +136,15 @@ describe('R5 materno — quem é mãe', () => {
     const c = await cenario();
     const maes = [];
     for (const categoria of [VACA_25, VACA, NOVILHA]) maes.push(await entrada(c, { nome: `MAES ${categoria}`, categoria }));
-    const lotesAntes = await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
+    const lotesAntes = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
     const antes = await Promise.all(maes.map(async (m) => (await pos(c, m)).quantidade_cabecas));
     const n = await ok(nascer(c, [{ categoria_mae: VACA_25, sexo: 'Macho', quantidade: 1 }, { categoria_mae: VACA, sexo: 'Fêmea', quantidade: 2 }, { categoria_mae: NOVILHA, sexo: 'Macho', quantidade: 3 }]));
     assert.deepEqual(await Promise.all(maes.map(async (m) => (await pos(c, m)).quantidade_cabecas)), antes, 'mães intactas');
-    assert.deepEqual(await prisma().lote.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } }), lotesAntes, 'nenhum Lote criado ou alterado');
-    const nascidas = (await posicoes(c)).filter((p) => !p.lote_entrada_id);
+    // Etapa 3B-1 (D-PROD-410): o nascimento cria só a origem NASCIMENTO (D-PROD-400); nenhum outro Lote muda.
+    const lotesDepois = await prisma().entradaAnimais.findMany({ where: { cliente_id: c.cliente.id }, orderBy: { id: 'asc' } });
+    assert.deepEqual(lotesDepois.filter((l) => l.tipo !== 'NASCIMENTO'), lotesAntes, 'nenhum Lote de entrada criado ou alterado');
+    assert.ok(lotesDepois.filter((l) => l.tipo === 'NASCIMENTO').length >= 1, 'a origem NASCIMENTO');
+    const nascidas = (await posicoes(c)).filter((p) => p.origens.length && p.origens.every((o) => o.tipo === 'NASCIMENTO'));
     assert.equal(nascidas.reduce((t, p) => t + p.quantidade_cabecas, 0), 6);
     assert.deepEqual(n.movimentacao.linhas.map((l) => l.maes_lote_ids.length), [1, 1, 1], 'cada linha certifica as matrizes da categoria');
   });
@@ -158,7 +161,7 @@ describe('R5 materno — elo matriz ↔ nascimento (#167, histórico, cancelamen
     assert.equal((await cancelar(c, n.movimentacao.id)).statusCode, 200);
     assert.equal((await req('GET', `/lotes/${v.id}/elegibilidade-exclusao`, c.tok)).json().tipo, 'exclusao_logica');
     assert.equal((await req('DELETE', `/lotes/${v.id}`, c.tok)).statusCode, 204);
-    assert.ok((await prisma().lote.findUnique({ where: { id: v.id } })).excluido_em);
+    assert.ok((await prisma().entradaAnimais.findUnique({ where: { id: v.id } })).excluido_em);
   });
 
   test('MC2: histórico pela matriz acha o nascimento; homônimo (outro id), outra empresa e outro tenant não', async () => {

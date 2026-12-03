@@ -9,12 +9,21 @@ import { listar, criar, atualizar, excluir, buscarPorId, elegibilidadeExclusao, 
 import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { elegibilidadeCorrecaoEntrada, corrigirEntradaLote, CAMPOS_ADMINISTRATIVOS_DA_ENTRADA } from './loteCorrecaoEntradaService.js';
 import { autorizar, porTela, telaPermite, mapaPermite, TELAS } from '../../shared/auth/autorizacaoTela.js';
+import { comNomesNovos } from './nomesDaEntrada.js';
 
 // Etapa 2 (pasto × categoria): os tipos da entrada de animais. Nascimento continua sendo manejo.
 const MOTIVOS = ['Compra', 'Saldo inicial', 'Transferência', 'Ajuste', 'Inventário', 'Outros'];
 const STATUS = ['Ativo', 'Inativo', 'Vendido', 'Abatido', 'Transferido'];
 const SEXOS = ['Macho', 'Fêmea', 'Misto'];
 
+/**
+ * Etapa 3D: `tipo` e `area_destino_id` eram `motivo_entrada` e `area_entrada_id` — os nomes antigos continuam aceitos
+ * (`aceitarNomesAntigos`, antes do schema).
+ * Etapa 3C: `nome`, `quantidade_cabecas`, `categoria`, `categoria_manejo_*`, `sexo`, `peso_medio_kg`, `area_atual_id` e
+ * `status` não existem mais no cabeçalho da entrada. Continuam ACEITOS no corpo só para não recusar o app antigo nem a
+ * fila do aparelho: na criação sem `linhas`, as cabeças e a categoria formam a linha única e o resto é ignorado; no
+ * PATCH, o saldo é recusado (409 REBANHO_LEDGER_SALDO_SOMENTE_POR_EVENTO) e o `nome` é ignorado.
+ */
 const CAMPOS_CRIACAO = Object.freeze({
   empresa_id: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
   nome: { type: 'string', minLength: 1, maxLength: 255, pattern: '\\S' },
@@ -28,11 +37,11 @@ const CAMPOS_CRIACAO = Object.freeze({
   sexo: { type: ['string', 'null'], enum: [...SEXOS, null] },
   peso_medio_kg: { type: ['number', 'null'], minimum: 0, maximum: 99999999.9999 },
   setor_id: { type: ['string', 'null'], maxLength: 64 },
-  area_entrada_id: { type: ['string', 'null'], maxLength: 64 },
+  area_destino_id: { type: ['string', 'null'], maxLength: 64 },
   area_atual_id: { type: ['string', 'null'], maxLength: 64 },
   sistema_produtivo: { type: ['string', 'null'], maxLength: 128 },
   data_entrada: { type: ['string', 'null'], maxLength: 32 },
-  motivo_entrada: { type: 'string', enum: MOTIVOS },
+  tipo: { type: 'string', enum: MOTIVOS },
   origem: { type: ['string', 'null'], maxLength: 128 },
   fornecedor_id: { type: ['string', 'null'], maxLength: 64 },
   fornecedor_nome: { type: ['string', 'null'], maxLength: 255 },
@@ -114,7 +123,7 @@ const PAGAMENTO_DA_ENTRADA = {
 
 const CAMPOS_ATUALIZACAO = Object.freeze(
   Object.fromEntries(
-    Object.entries(CAMPOS_CRIACAO).filter(([campo]) => campo !== 'empresa_id' && campo !== 'area_entrada_id')
+    Object.entries(CAMPOS_CRIACAO).filter(([campo]) => campo !== 'empresa_id' && campo !== 'area_destino_id')
   )
 );
 
@@ -123,7 +132,7 @@ const CRIAR_SCHEMA = {
     type: 'object',
     // Etapa 2: o nome deixou de ser exigido (vale o rótulo automático) e as cabeças podem vir pelas linhas por
     // categoria; o app antigo (nome + uma categoria nas colunas) continua aceito.
-    required: ['empresa_id', 'motivo_entrada'],
+    required: ['empresa_id', 'tipo'],
     additionalProperties: false,
     // D-PROD-308: `id` opcional, gerado no aparelho (UUID); repetir a criação devolve o mesmo lote.
     properties: {
@@ -150,7 +159,8 @@ const ATUALIZAR_SCHEMA = {
       ...CAMPOS_ATUALIZACAO,
       // D-PROD-316: a versão do lote que a pessoa viu (o `updated_date`); diferente da atual → 409, nada gravado.
       versao_esperada: SCHEMA_VERSAO_ESPERADA,
-      // R2A-R1 (D-PROD-99a): compare-and-swap dos campos de saldo/posição.
+      // R2A-R1 (D-PROD-99a): compare-and-swap dos campos de saldo/posição. Etapa 3C: aceito e ignorado (o saldo não
+      // muda por PATCH; o corpo com saldo é recusado inteiro).
       estado_esperado: {
         type: 'object',
         additionalProperties: false,
@@ -202,7 +212,7 @@ const CORRIGIR_ENTRADA_SCHEMA = {
           categoria_manejo_id: { type: ['string', 'null'], maxLength: 64 },
           sexo: { type: ['string', 'null'], enum: [...SEXOS, null] },
           setor_id: { type: ['string', 'null'], maxLength: 64 },
-          area_entrada_id: { type: ['string', 'null'], maxLength: 64 },
+          area_destino_id: { type: ['string', 'null'], maxLength: 64 },
           // R1-R2: administrativos da entrada, mesmas regras da criação (mesma transação).
           ...Object.fromEntries(CAMPOS_ADMINISTRATIVOS_DA_ENTRADA.map((k) => [k, CAMPOS_CRIACAO[k]])),
         },
@@ -224,6 +234,24 @@ const autorizarPatchLote = autorizar((req, aut) => {
   if (chaves.length && chaves.every((k) => CAMPOS_DE_RENOMEAR.includes(k)) && mapaPermite(aut, 'renomear_lotes')) return true;
   return { tela: TELAS.LOTES.tela, acao: 'editar' };
 });
+
+/**
+ * Etapa 3D (D-PROD-415), janela de compatibilidade: o corpo com os nomes antigos (`motivo_entrada`, `area_entrada_id`,
+ * de app antigo ou de item que já estava na fila do aparelho) é trocado pelos nomes novos ANTES da validação do
+ * schema, que só conhece os novos. Os dois nomes com valores diferentes: 400.
+ * @param {import('fastify').FastifyRequest} request
+ */
+const aceitarNomesAntigos = async (request) => {
+  request.body = comNomesNovos(request.body);
+};
+
+/** O mesmo, dentro de `campos` da correção da entrada. @param {import('fastify').FastifyRequest} request */
+const aceitarNomesAntigosNaCorrecao = async (request) => {
+  const corpo = /** @type {Record<string, unknown> | null} */ (request.body);
+  if (corpo && typeof corpo === 'object' && corpo.campos && typeof corpo.campos === 'object') {
+    request.body = { ...corpo, campos: comNomesNovos(corpo.campos, 'campos.') };
+  }
+};
 
 /** @param {unknown} corpo @returns {Record<string, unknown>} */
 const corpoValidado = (corpo) => /** @type {Record<string, unknown>} */ (corpo);
@@ -261,20 +289,20 @@ export const registrarLoteRoutes = async (app) => {
     return elegibilidadeCorrecaoEntrada(request.contexto, id);
   });
 
-  app.post('/lotes/:id/correcao-entrada', { onRequest: [app.autenticar], preHandler: [porTela(TELAS.LOTES, 'editar')], schema: CORRIGIR_ENTRADA_SCHEMA }, async (request, reply) => {
+  app.post('/lotes/:id/correcao-entrada', { onRequest: [app.autenticar], preValidation: [aceitarNomesAntigosNaCorrecao], preHandler: [porTela(TELAS.LOTES, 'editar')], schema: CORRIGIR_ENTRADA_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
     const r = await corrigirEntradaLote(request.contexto, id, corpoValidado(request.body), comoLotePublico);
     return reply.status(r.status).send(r.body);
   });
 
-  app.post('/lotes', { onRequest: [app.autenticar], preHandler: [porTela(TELAS.LOTES, 'novo')], schema: CRIAR_SCHEMA }, async (request, reply) => {
+  app.post('/lotes', { onRequest: [app.autenticar], preValidation: [aceitarNomesAntigos], preHandler: [porTela(TELAS.LOTES, 'novo')], schema: CRIAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const lote = await criar(request.contexto, corpoValidado(request.body));
     return reply.status(201).send(lote);
   });
 
-  app.patch('/lotes/:id', { onRequest: [app.autenticar], preHandler: [autorizarPatchLote], schema: ATUALIZAR_SCHEMA }, async (request) => {
+  app.patch('/lotes/:id', { onRequest: [app.autenticar], preValidation: [aceitarNomesAntigos], preHandler: [autorizarPatchLote], schema: ATUALIZAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
     return atualizar(request.contexto, id, corpoValidado(request.body));

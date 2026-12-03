@@ -64,6 +64,9 @@ export const SELECT_COLUMN_WIDTH_ACOES = 84;
  *   linha, na célula de seleção ao lado da caixa; o cabeçalho ganha "Ações" ao lado do "selecionar todos". Sem ele
  *   (padrão), a grade fica como sempre.
  * @param {string} [props.rotuloAcoesDaLinha]
+ * @param {(r: object) => import('react').ReactNode} [props.renderDetalheDaLinha] opt-in (D-PROD-418): conteúdo de uma
+ *   linha extra, na largura toda, logo abaixo da linha (a subtabela de um documento aberto). Devolve null para não
+ *   mostrar. Com ele a grade não virtualiza (as linhas abertas têm alturas diferentes).
  */
 export default function Base1Grid({
   columns,
@@ -95,6 +98,7 @@ export default function Base1Grid({
   colunaSelecao = true,
   renderAcoesDaLinha = undefined,
   rotuloAcoesDaLinha = "Ações",
+  renderDetalheDaLinha = undefined,
 }) {
   const portalSkin = usePortalComprasSkin();
   const key = rowKey ?? ((r) => String(r.id));
@@ -260,7 +264,7 @@ export default function Base1Grid({
 
   const scrollRef = React.useRef(/** @type {HTMLDivElement|null} */ (null));
   useBlockNativeTextSelection(scrollRef);
-  const virtualizar = !loading && rows.length >= VIRTUALIZE_FROM;
+  const virtualizar = !loading && rows.length >= VIRTUALIZE_FROM && typeof renderDetalheDaLinha !== "function";
   const rowVirtualizer = useVirtualizer({
     count: virtualizar ? rows.length : 0,
     getScrollElement: () => scrollRef.current,
@@ -276,6 +280,20 @@ export default function Base1Grid({
     : 0;
 
   const renderRow = (r, ri) => {
+    const linha = renderLinha(r, ri);
+    const detalhe = typeof renderDetalheDaLinha === "function" ? renderDetalheDaLinha(r) : null;
+    if (detalhe == null || detalhe === false) return linha;
+    return (
+      <React.Fragment key={key(r)}>
+        {linha}
+        <tr className="b1-row-detalhe" data-testid="b1-row-detalhe">
+          <td colSpan={Math.max(1, colSpanVazio)} className="b1-row-detalhe__td">{detalhe}</td>
+        </tr>
+      </React.Fragment>
+    );
+  };
+
+  const renderLinha = (r, ri) => {
     const id = key(r);
     const on = selected.has(id);
     return (

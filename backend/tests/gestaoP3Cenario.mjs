@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { criarTenant, autenticarNoApp } from './helpers.mjs';
+import { criarTenant, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 export const TELA = 'ges-lancamentos-financeiros';
@@ -66,7 +66,7 @@ export const montarTenant = async (app, opcoes = {}) => {
   const hash = (await p.usuario.findUnique({ where: { id: adm.usuario.id } })).senha_hash;
   const token = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
   const empresa = async (n) => {
-    const e = await p.empresa.create({ data: { cliente_id: c, numero_empresa: n, apelido: `E${n}`, nome: `Fazenda ${n} ${c}`, fuso_horario: fuso } });
+    const e = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: n, apelido: `E${n}`, nome: `Fazenda ${n} ${c}`, fuso_horario: fuso } });
     const base = { cliente_id: c, empresa_id: e.id };
     const forn = await p.fornecedor.create({ data: { ...base, numero_cadastro: `${n}01`, tipo_pessoa: 'Jurídica', nome: `AGRO INSUMOS ${n}`, tipos: ['fornecedor'] } });
     const prest = await p.fornecedor.create({ data: { ...base, numero_cadastro: `${n}02`, tipo_pessoa: 'Jurídica', nome: `PRESTADOR ${n}`, tipos: ['prestador_servico'] } });

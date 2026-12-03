@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 
 import { getPrismaClient } from '../src/database/prismaClient.js';
-import { criarTenant, criarApp, autenticarNoApp, limparBanco, encerrar } from './helpers.mjs';
+import { criarTenant, criarApp, autenticarNoApp, limparBanco, encerrar, criarEmpresaNoLedger } from './helpers.mjs';
 
 const DIR = fileURLToPath(new URL('../../scripts/ops/sql-editor/', import.meta.url));
 const ler = (f) => readFileSync(join(DIR, f), 'utf8');
@@ -72,7 +72,7 @@ const resultado = (r) => {
 const contar = async () => {
   const p = prisma();
   const tab = await p.$queryRawUnsafe(
-    `SELECT (SELECT count(*) FROM "Cliente")::int c, (SELECT count(*) FROM "Usuario")::int u, (SELECT count(*) FROM "Lote")::int l,
+    `SELECT (SELECT count(*) FROM "Cliente")::int c, (SELECT count(*) FROM "Usuario")::int u, (SELECT count(*) FROM "CADANIMAIS")::int l,
             (SELECT count(*) FROM "AuditLog")::int a, (SELECT count(*) FROM "Categoria")::int cat, (SELECT count(*) FROM "MovimentacaoMapa")::int mm,
             (SELECT count(*) FROM "CatalogoTipoEntidade")::int glob, (SELECT count(*) FROM "_prisma_migrations")::int mig`
   );
@@ -87,17 +87,17 @@ const semear = async ({ clientes = 1 } = {}) => {
     const t = await criarTenant({ semPermissao: true, login: i === 0 ? 'legado.admin' : undefined });
     const c = t.cliente.id;
     await p.permissao.create({ data: { cliente_id: c, user_email: t.usuario.login, is_admin: true } });
-    const emp = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'E', nome: 'EMPRESA' } });
+    const emp = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'E', nome: 'EMPRESA' } });
     const setor = await p.setor.create({ data: { cliente_id: c, empresa_id: emp.id, numero_setor: '1', nome: 'S' } });
     // D-PROD-216: a área ligada a uma cultura (FK RESTRICT) prova a ordem AreaPastagem → CADCULTURAS → Empresa.
     const culturaDaArea = await p.cultura.create({ data: { cliente_id: c, empresa_id: emp.id, codigo: '001', tipo: 'PASTAGEM', nome: 'MARANDU' } });
     await p.areaPastagem.create({ data: { cliente_id: c, empresa_id: emp.id, setor_id: setor.id, setor_nome: 'S', numero_area: '1', nome: 'A', tamanho_hectares: 1, cultura_id: culturaDaArea.id } });
-    const lote = await p.lote.create({ data: { cliente_id: c, empresa_id: emp.id, numero_lote: '1', nome: 'L', quantidade_cabecas: 5, quantidade_entrada: 5, motivo_entrada: 'Compra' } });
+    const lote = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: emp.id, numero_entrada: '1', tipo: 'Compra' } });
     const pai = await p.categoria.create({ data: { cliente_id: c, numero_categoria: '1', nome: 'PAI' } });
     await p.categoria.create({ data: { cliente_id: c, numero_categoria: '2', nome: 'FILHA', categoria_pai_id: pai.id } });
     const g = await p.grupoAtividade.create({ data: { cliente_id: c, nome_grupo: 'G' } });
     const tt = await p.tipoTarefa.create({ data: { cliente_id: c, nome_tipo: 'T', grupo_atividade_id: g.id, grupo_atividade_nome: 'G' } });
-    const tarefa = await p.lancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, titulo: 'X', tipo: 'Tarefa', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T', lote_id: lote.id } });
+    const tarefa = await p.lancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, titulo: 'X', tipo: 'Tarefa', tipo_tarefa_id: tt.id, tipo_tarefa_nome: 'T' } });
     await p.historicoLancamentoTarefa.create({ data: { cliente_id: c, empresa_id: emp.id, tarefa_id: tarefa.id, evento: 'criada', data_evento: new Date() } });
     // D-PROD-383: as atividades (Atividade*, TipoAtividade, Servico, Planejamento*) saíram; a semente ainda cria centros,
     // unidade, estoque, bem e parceiros para provar a ordem de exclusão do que ficou.
@@ -166,7 +166,7 @@ describe('SQL Editor — 01 precheck', () => {
     // Todas as do repositório (25 até a PR #145; a D-PROD-79 acrescentou mais).
     assert.ok(Number(l['migrations concluídas'].valor) >= 25);
     assert.equal(l['migrations concluídas'].status, 'OK');
-    assert.equal(l['tabelas em public'].valor, '106', '53 + 5 do ledger R2E-P1/R1 (D-PROD-107) + 3 de Gestão P1 (D-PROD-146) + 1 de Gestão P2 (D-PROD-153) + 8 de Gestão P3-01 (D-PROD-155) + 1 de Gestão P3-02 (D-PROD-156) + 1 de Gestão P3-03 (D-PROD-158) + 10 de Patrimônio P1-01 (D-PROD-157) + 3 de Patrimônio P1-02 (D-PROD-159) − 13 + 7 do Patrimônio simplificado (D-PROD-162) + 1 TipoAtividade (D-PROD-182) + 1 CADESTACOES (D-PROD-188) + 1 CADCURVAGANHO (D-PROD-189) + 1 ApontamentoAtividade (D-PROD-190) + 2 de itens do apontamento (D-PROD-193) − 3 do apontamento antigo + 2 da atividade em dois níveis (D-PROD-200) + 3 das linhas de produto e de máquina (D-PROD-202) + 3 das Formulações (D-PROD-203) + 1 LEITURACOCHO (D-PROD-205) + 4 da mão de obra e do serviço (D-PROD-207) − Funcionario (D-PROD-208) + CADCULTURAS (D-PROD-215) + MEDICAOFORRAGEM (D-PROD-219) + AtividadeArea (D-PROD-249) + 3 das Entradas do Estoque (D-PROD-257) + MotivoEntradaEstoque (D-PROD-259) + 4 da saída manual do Estoque (D-PROD-264) + 3 do ajuste de inventário (D-PROD-272) + AtividadePlantio (D-PROD-274) + Planejamento e PlanejamentoArea (D-PROD-276) + ProdutoUnidadeConversao (D-PROD-288) + 3 do Diário da máquina (D-PROD-323, − 16 das atividades, D-PROD-383) + 3 das tarefas no padrão de campo (D-PROD-392) + CADANIMAISLINHA (D-PROD-396) + 3 da migração do modelo do rebanho (D-PROD-400)');
+    assert.equal(l['tabelas em public'].valor, '103', '53 + 5 do ledger R2E-P1/R1 (D-PROD-107) + 3 de Gestão P1 (D-PROD-146) + 1 de Gestão P2 (D-PROD-153) + 8 de Gestão P3-01 (D-PROD-155) + 1 de Gestão P3-02 (D-PROD-156) + 1 de Gestão P3-03 (D-PROD-158) + 10 de Patrimônio P1-01 (D-PROD-157) + 3 de Patrimônio P1-02 (D-PROD-159) − 13 + 7 do Patrimônio simplificado (D-PROD-162) + 1 TipoAtividade (D-PROD-182) + 1 CADESTACOES (D-PROD-188) + 1 CADCURVAGANHO (D-PROD-189) + 1 ApontamentoAtividade (D-PROD-190) + 2 de itens do apontamento (D-PROD-193) − 3 do apontamento antigo + 2 da atividade em dois níveis (D-PROD-200) + 3 das linhas de produto e de máquina (D-PROD-202) + 3 das Formulações (D-PROD-203) + 1 LEITURACOCHO (D-PROD-205) + 4 da mão de obra e do serviço (D-PROD-207) − Funcionario (D-PROD-208) + CADCULTURAS (D-PROD-215) + MEDICAOFORRAGEM (D-PROD-219) + AtividadeArea (D-PROD-249) + 3 das Entradas do Estoque (D-PROD-257) + MotivoEntradaEstoque (D-PROD-259) + 4 da saída manual do Estoque (D-PROD-264) + 3 do ajuste de inventário (D-PROD-272) + AtividadePlantio (D-PROD-274) + Planejamento e PlanejamentoArea (D-PROD-276) + ProdutoUnidadeConversao (D-PROD-288) + 3 do Diário da máquina (D-PROD-323, − 16 das atividades, D-PROD-383) + 3 das tarefas no padrão de campo (D-PROD-392) + CADANIMAISLINHA (D-PROD-396) + 3 da migração do modelo do rebanho (D-PROD-400) − essas 3 e Lote → CADANIMAIS (D-PROD-411)');
     assert.match(l.VEREDITO.valor, /PRONTO PARA O 02/);
     assert.deepEqual(await contar(), antes, 'precheck não altera nada');
     const i1 = impressaoAtual();
@@ -409,7 +409,7 @@ describe('SQL Editor — 02 sucesso + 03 postcheck + API real', () => {
     assert.equal(res2.senha, null, 'senha nunca é mostrada de novo');
     const depois = await p.usuario.findFirst();
     assert.deepEqual([depois.id, depois.senha_hash], [conta.id, conta.senha_hash]);
-    await p.empresa.create({ data: { cliente_id: conta.cliente_id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'REAL', nome: 'REAL' } });
+    await criarEmpresaNoLedger(p, { data: { cliente_id: conta.cliente_id, numero_empresa: 1, fuso_horario: 'America/Sao_Paulo', apelido: 'REAL', nome: 'REAL' } });
     assert.match(psql(reset({ impressao: impressaoAtual() })).stderr, /ANOMALIA/);
     assert.equal(await p.empresa.count(), 1);
     assert.equal(await p.usuario.count(), 1);

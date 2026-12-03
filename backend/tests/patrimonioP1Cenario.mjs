@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
-import { autenticarNoApp, criarTenant } from './helpers.mjs';
+import { autenticarNoApp, criarTenant, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 
 const AGORA = '2027-06-15T15:00:00.000Z';
@@ -122,7 +122,7 @@ const FORA_DO_PATRIMONIO = Object.freeze(
  * tanques (`produtoL`/`produtoKG`), e o cadastro do bem nunca cria nem muda um.
  */
 export const ESTOQUE_FINANCEIRO_VAZIOS = Object.freeze([
-  'movimentacaoEstoque', 'estoqueLoteNota', 'operacaoFinanceira', 'operacaoFinanceiraItem', 'tituloFinanceiro', 'liquidacaoFinanceira', 'lote',
+  'movimentacaoEstoque', 'estoqueLoteNota', 'operacaoFinanceira', 'operacaoFinanceiraItem', 'tituloFinanceiro', 'liquidacaoFinanceira', 'entradaAnimais',
   'naturezaFinanceira', 'perfilFinanceiroEmpresa', 'localEstoque', 'centroResultado', 'centroCustoResultado',
 ]);
 
@@ -154,8 +154,8 @@ export const montarPatrimonio = async (app, { fuso = FUSO, catalogo = true } = {
   const c = adm.cliente.id;
   const token = (await autenticarNoApp(app, adm.credenciais)).corpo.token;
   const sufixo = randomUUID().slice(0, 6);
-  const e1 = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 1, fuso_horario: fuso, apelido: 'F1', nome: `Fazenda 1 ${sufixo}` } });
-  const e2 = await p.empresa.create({ data: { cliente_id: c, numero_empresa: 2, fuso_horario: fuso, apelido: 'F2', nome: `Fazenda 2 ${sufixo}` } });
+  const e1 = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 1, fuso_horario: fuso, apelido: 'F1', nome: `Fazenda 1 ${sufixo}` } });
+  const e2 = await criarEmpresaNoLedger(p, { data: { cliente_id: c, numero_empresa: 2, fuso_horario: fuso, apelido: 'F2', nome: `Fazenda 2 ${sufixo}` } });
   if (catalogo) {
     const r = await req('POST', '/patrimonio-catalogo-padrao', token, {});
     assert.equal(r.statusCode, 200, r.body);
