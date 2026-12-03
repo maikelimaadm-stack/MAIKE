@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Lock } from "lucide-react";
+import { ArrowDown, Calendar, Check, ChevronDown, Lock, Search, X } from "lucide-react";
+import MobileSheet from "@/components/common/MobileSheet";
 import { listarTodosPontosSuplementacao } from "@/services/mapaService";
 import { listarEventosSuplementacao } from "@/services/loteManejoService";
 import useSetorAreas from "@/hooks/useSetorAreas";
@@ -114,11 +115,6 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   const areasSaida = formData.setor_saida_id ? getAreasBySetor(formData.setor_saida_id) : [];
   const areasEntrada = formData.setor_entrada_id ? getAreasBySetor(formData.setor_entrada_id).filter((item) => item.id !== formData.area_saida_id) : [];
 
-  const rotuloArea = (area) => {
-    const setor = setores.find((item) => item.id === area.setor_id);
-    const nome = area.numero_area ? `${area.numero_area} - ${area.nome}` : area.nome;
-    return setor?.nome ? `${setor.nome} · ${nome}` : nome;
-  };
   const areasDestino = areas.filter((item) => item.id !== formData.area_saida_id);
 
   React.useEffect(() => {
@@ -519,18 +515,21 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
               </p>
             </LancLoteAviso>
           }
-          {/* D-PROD-432: rota empilhada (saindo de → entrando em), depois data + "Mover todos?", depois as categorias. */}
-          <div className="mk-mv__rota" data-testid="mov-rota">
+          {/* D-PROD-432: cards brancos — Trajeto (saindo → entrando), data + "Mover todos?", Categorias. */}
+          <section className="mk-mv__card" data-testid="mov-rota">
+            <div className="mk-mv__card-tit">Trajeto</div>
+            <div className="mk-mv__rota">
             <div className="mk-mv__trilho" aria-hidden>
               <span className="mk-mv__ponto" />
               <span className="mk-mv__linha" />
-              <span className="mk-mv__seta">↓</span>
+              <ArrowDown size={12} className="mk-mv__seta" />
+              <span className="mk-mv__linha" />
               <span className="mk-mv__ponto mk-mv__ponto--destino" />
             </div>
             <div className="mk-mv__locais">
               {origemFixa ?
               <div data-testid="mov-saida-fixa" className="mk-mv__campo mk-mv__campo--travado" aria-readonly="true">
-                  <span className="mk-mv__rotulo"><Lock size={11} aria-label="bloqueado" />Saindo de</span>
+                  <span className="mk-mv__rotulo"><Lock size={12} aria-label="bloqueado" />Saindo de</span>
                   <span className="mk-mv__valor">
                     {setorSaidaInfo?.nome ? `${setorSaidaInfo.nome} · ` : ""}
                     <b>{areaSaidaInfo ? (areaSaidaInfo.numero_area ? `${areaSaidaInfo.numero_area} - ${areaSaidaInfo.nome}` : areaSaidaInfo.nome) : "pasto atual do lote"}</b>
@@ -555,20 +554,18 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
               </FL>
               </>
               }
-              <div className="mk-mv__campo mk-mv__campo--ativo">
-                <FL label="Entrando em" required>
-                  <B1Select value={formData.area_entrada_id || ''} onChange={(e) => { const v = e.target.value === '__none__' ? '' : e.target.value; const ar = areas.find((x) => x.id === v); setFormData({ ...formData, area_entrada_id: v, setor_entrada_id: ar?.setor_id || '' }); }} className={LL_CTL}>
-                      {areasDestino.map((area) =>
-                      <option key={area.id} value={area.id}>{rotuloArea(area)}</option>
-                      )}
-                  </B1Select>
-                </FL>
-              </div>
+              <EscolhaPasto
+                setores={setores}
+                areas={areasDestino}
+                setorInicial={formData.setor_entrada_id || setorSaidaInfo?.id || ''}
+                value={formData.area_entrada_id || ''}
+                onChange={(area) => setFormData((prev) => ({ ...prev, area_entrada_id: area.id, setor_entrada_id: area.setor_id || '' }))} />
             </div>
-          </div>
+            </div>
+          </section>
 
-          <div className="mk-ll__grade mk-ll__movement-options">
-            <div className="mk-mv__campo mk-mv__campo--ativo">
+          <section className="mk-mv__card mk-mv__card--linha">
+            <div className="mk-mv__data">
               <FL label="Data da Movimentação" required>
                 {/* Com fechamento calculado, a data é a do fechamento (dias do período): fica fixa. */}
                 {fechamentosPendentes.length > 0 ?
@@ -576,15 +573,16 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                 <Input type="date" value={formData.data_movimentacao} onChange={(e) => setFormData({ ...formData, data_movimentacao: e.target.value })} className={LL_CTL} required />
                 }
               </FL>
+              <Calendar size={18} className="mk-mv__data-ic" aria-hidden />
             </div>
-            <label className="mk-ll__whole-lot">
+            <label className="mk-mv__todos">
               <span>Mover todos? <span className="req">*</span></span>
               <ToggleSwitch ariaLabel="Mover todos?" checked={formData.mover_todos === "sim"} onChange={(checked) => setFormData({ ...formData, mover_todos: checked ? "sim" : "nao" })} />
             </label>
-          </div>
+          </section>
 
-          <div className="mk-mv__cats" data-testid="mov-categorias">
-            <div className="mk-mv__cats-tit">Categorias</div>
+          <section className="mk-mv__card mk-mv__cats" data-testid="mov-categorias">
+            <div className="mk-mv__card-tit">Categorias</div>
             {formData.movimentacoes.map((mov, index) => {
               const todos = formData.mover_todos === 'sim';
               const marcada = mov.selecionada !== false;
@@ -609,7 +607,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                 </div>);
             })}
             <div className="mk-mv__resumo" data-testid="mov-resumo"><span>Movendo</span><strong>{totalMovendo} de {totalDisponivel} cab</strong></div>
-          </div>
+          </section>
 
           <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={loading} textoAcao="Confirmar Movimentação" textoEnviando="Movimentando..." enviando={loading} />
     </LancLoteForm>
@@ -694,4 +692,63 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     </AlertDialog>
     </>);
 
+}
+
+const nomeArea = (area) => (area?.numero_area ? `${area.numero_area} - ${area.nome}` : area?.nome || "");
+
+/**
+ * D-PROD-432: "Entrando em" — escolhe o setor (um só, em botões) e o pasto do setor, com pesquisa.
+ * A lista mostra só o nome do pasto: o setor já está escolhido em cima.
+ */
+function EscolhaPasto({ setores, areas, setorInicial, value, onChange }) {
+  const [aberto, setAberto] = useState(false);
+  const [busca, setBusca] = useState("");
+  const atual = areas.find((a) => a.id === value) || null;
+  const setoresComPasto = setores.filter((s) => areas.some((a) => a.setor_id === s.id));
+  const [setorId, setSetorId] = useState("");
+  const setorAtual = setores.find((s) => s.id === atual?.setor_id) || null;
+  const abrir = () => {
+    const inicial = atual?.setor_id || setorInicial;
+    setSetorId(setoresComPasto.some((s) => s.id === inicial) ? inicial : setoresComPasto[0]?.id || "");
+    setBusca("");
+    setAberto(true);
+  };
+  const termo = busca.trim().toLowerCase();
+  const lista = areas
+    .filter((a) => a.setor_id === setorId)
+    .filter((a) => !termo || nomeArea(a).toLowerCase().includes(termo));
+  return (
+    <>
+      <button type="button" className="mk-mv__campo mk-mv__escolha" aria-haspopup="dialog" aria-label="Entrando em" onClick={abrir}>
+        <span className="mk-mv__rotulo">Entrando em <span className="req">*</span></span>
+        <span className="mk-mv__valor mk-mv__valor--ativo">
+          {atual ? <>{setorAtual?.nome ? `${setorAtual.nome} · ` : ""}<b>{nomeArea(atual)}</b></> : <span className="mk-mv__vazio">Escolha o pasto</span>}
+        </span>
+        <ChevronDown size={18} className="mk-mv__chev" aria-hidden />
+      </button>
+      {aberto ?
+      <MobileSheet open onClose={() => setAberto(false)} label="Entrando em" title="Entrando em" initialLarge>
+          <div className="mk-mv__busca">
+            <Search size={20} aria-hidden />
+            <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar pasto…" aria-label="Pesquisar pasto" />
+            {busca ? <button type="button" aria-label="Limpar pesquisa" onClick={() => setBusca("")}><X size={18} /></button> : null}
+          </div>
+          <div className="mk-mv__setor-tit">Setor</div>
+          <div className="mk-mv__setores" role="radiogroup" aria-label="Setor">
+            {setoresComPasto.map((s) =>
+            <button key={s.id} type="button" role="radio" aria-checked={s.id === setorId} className={`mk-mv__setor${s.id === setorId ? " is-on" : ""}`} onClick={() => setSetorId(s.id)}>{s.nome}</button>
+            )}
+          </div>
+          <div className="mk-mv__pastos" role="listbox" aria-label="Pastos">
+            {!lista.length ? <div className="mk-mv__pastos-vazio">Nenhum pasto</div> : null}
+            {lista.map((a) =>
+            <button key={a.id} type="button" role="option" aria-selected={a.id === value} className={`mk-mv__pasto${a.id === value ? " is-on" : ""}`} onClick={() => { onChange(a); setAberto(false); }}>
+                <span>{nomeArea(a)}</span>
+                {a.id === value ? <Check size={20} aria-hidden /> : null}
+              </button>
+            )}
+          </div>
+        </MobileSheet> :
+      null}
+    </>);
 }

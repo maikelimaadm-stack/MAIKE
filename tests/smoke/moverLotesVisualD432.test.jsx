@@ -62,3 +62,22 @@ describe("D-PROD-432 — visual do Mover Lotes", () => {
     expect(dados.movimentacoes).toEqual([{ categoria: "BOI", quantidade: 50, peso_medio: 0, quantidade_maxima: 150 }]);
   });
 });
+
+describe("D-PROD-432 — escolher o pasto de entrada", () => {
+  it("MV4: escolhe o setor (um só, sem 'Todos') e o pasto, que aparece só com o nome", async () => {
+    render(<FormularioMovimentacaoLote lotesOriginais={LOTES} areaOrigem={{ id: "area-a", nome: "PASTO A", setor_id: "s1" }} onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Entrando em" }));
+    expect(screen.queryByRole("radio", { name: "Todos" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "SETOR 1" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByRole("option", { name: "PASTO A" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Pesquisar pasto"), { target: { value: "b" } });
+    fireEvent.click(screen.getByRole("option", { name: "PASTO B" }));
+    expect(screen.getByRole("button", { name: "Entrando em" }).textContent).toContain("PASTO B");
+  });
+
+  it("MV5: os cards se chamam 'Trajeto' e 'Categorias'", async () => {
+    montar();
+    expect(await screen.findByText("Trajeto")).toBeTruthy();
+    expect(screen.getByText("Categorias")).toBeTruthy();
+  });
+});

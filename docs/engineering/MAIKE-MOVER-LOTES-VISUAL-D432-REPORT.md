@@ -32,3 +32,9 @@ O proprietário: "modelo que você gerou não está fiel ao da imagem".
   - as caixas de quantidade são maiores, e o total travado leva o ícone de cadeado.
 - O resumo é "Movendo" à esquerda e "X de Y cab" em negrito à direita.
 - Conferido numa prévia real do formulário (navegador, 390 px) lado a lado com a imagem aprovada.
+
+## Modelo de cards (2026-12-03)
+- Os blocos viraram cards brancos ("Trajeto", data com "Mover todos?", "Categorias"), com os campos cinza padrão dentro.
+- Ícones vetoriais (lucide).
+- "Entrando em" abre uma folha com pesquisa, o setor (um só) e os pastos do setor, só com o nome.
+- A Pesagem e os outros lançamentos ficam para depois, num PR separado.
