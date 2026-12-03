@@ -45,7 +45,7 @@ describe("D-PROD-432 — visual do Mover Lotes", () => {
     expect(chave.getAttribute("aria-checked")).toBe("true");
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.getByText("150 cab")).toBeTruthy();
-    expect(screen.getByTestId("mov-resumo").textContent).toBe("Movendo 190 de 190 cab");
+    expect(screen.getByTestId("mov-resumo").textContent).toBe("Movendo190 de 190 cab");
     expect(screen.getByTestId("mov-saida-fixa").textContent).toContain("Saindo de");
   });
 
@@ -54,8 +54,8 @@ describe("D-PROD-432 — visual do Mover Lotes", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "Mover todos?" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Mover VACA" }));
     fireEvent.change(screen.getByRole("spinbutton", { name: "Quantidade de BOI" }), { target: { value: "50" } });
-    expect(screen.getByText("🔒150")).toBeTruthy();
-    expect(screen.getByTestId("mov-resumo").textContent).toBe("Movendo 50 de 190 cab");
+    expect(screen.getByLabelText("total 150")).toBeTruthy();
+    expect(screen.getByTestId("mov-resumo").textContent).toBe("Movendo50 de 190 cab");
     fireEvent.submit(screen.getByTestId("mov-rota").closest("form"));
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     const dados = onSubmit.mock.calls[0][0];
