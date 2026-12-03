@@ -30,7 +30,7 @@ import { getNativeApiUrl } from '@/config/runtimeConfig';
 import { ApiError, API_ERROR_CODES } from './ApiError.js';
 import { getNativeToken } from '@/lib/auth/nativeTokenStorage';
 import { getOfflineTenant } from '@/lib/offline/offlineTenant';
-import { guardarResposta, lerResposta } from '@/lib/offline/respostasOffline';
+import { guardarResposta, lerResposta, lerRespostaDaMesmaLista } from '@/lib/offline/respostasOffline';
 import { FORMATO_INCREMENTAL, incrementalDe, lerIncremental } from '@/lib/offline/sincronizacaoIncremental';
 import { registrarCopiaServida } from '@/lib/offline/copiasDoAparelho';
 import { registrarHoraDaResposta } from '@/lib/offline/horaDasRespostas';
@@ -449,6 +449,11 @@ export const nativeRequest = async (caminho, opcoes, contexto) => {
   const podeUsarGuardado = opcoes.somenteRede !== true;
   const guardada = podeUsarGuardado ? await lerResposta(tenant, caminho) : undefined;
   if (guardada && semInternetAgora()) return daCopia(guardada, tenant, caminho);
+  // D-PROD-428: sem a cópia exata e sem internet, a mesma lista guardada com outro tamanho de página.
+  if (!guardada && podeUsarGuardado && semInternetAgora()) {
+    const parecida = await lerRespostaDaMesmaLista(tenant, caminho);
+    if (parecida) return daCopia(parecida, tenant, caminho);
+  }
 
   // Internet fraca (campo): com uma cópia guardada, não espera os 20 s do
   // servidor — em 6 s sem resposta, a tela abre com a cópia do aparelho.
@@ -514,8 +519,12 @@ export const nativeRequest = async (caminho, opcoes, contexto) => {
     registrarHoraDaResposta(tenant, caminho, pedidoEm);
     return corpo;
   } catch (erro) {
-    if (guardada && /** @type {any} */ (erro)?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE && !opcoes.signal?.aborted) {
-      return daCopia(guardada, tenant, caminho);
+    const semRede = /** @type {any} */ (erro)?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE && !opcoes.signal?.aborted;
+    if (guardada && semRede) return daCopia(guardada, tenant, caminho);
+    // D-PROD-428: a rede falhou (sinal fraco, servidor fora) e não há a cópia exata: a mesma lista com outro tamanho.
+    if (!guardada && semRede && podeUsarGuardado) {
+      const parecida = await lerRespostaDaMesmaLista(tenant, caminho);
+      if (parecida) return daCopia(parecida, tenant, caminho);
     }
     throw erro;
   }

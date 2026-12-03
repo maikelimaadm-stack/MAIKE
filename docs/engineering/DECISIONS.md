@@ -12077,4 +12077,18 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Saiu do servidor:** `backend/src/shared/http/nativeApiPathPrefix.js` (ninguém importava; o servidor tira o prefixo `/api/native` com `reescreverUrlApiNativa` de `config/nativeApiPath.js`).
 - **GARANTIA:** nada grava ou lê diferente; nenhuma tela muda.
 
-<!-- Próxima decisão: D-PROD-426 -->
+## D-PROD-428 — Sem internet: a mesma lista com outro tamanho de página e a fila antiga que não trava numa parte retirada
+
+**Data:** 2026-12-03 · **Origem:** pedido do proprietário para conferir de novo tudo o que funciona sem internet antes de começar os lotes sem internet · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa (chega pela atualização automática) · **Relatório:** [`MAIKE-OFFLINE-AJUSTES-D428-REPORT.md`](./MAIKE-OFFLINE-AJUSTES-D428-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-428: a `main` diz D-PROD-426, e a PR #520 (abertura rápida e botão voltar) reserva a D-PROD-426 e a D-PROD-427. O marcador passa a D-PROD-429. Conferir de novo antes do merge (regra A5).
+
+- **Achado 1 (telas que não abriam):** a baixa dos dados guarda as listas com `limit=100`; no celular, as telas de cadastro e o Estoque pedem 200 por vez (`CadastroListaChrome`). Sem internet, a tela procurava a cópia exata, não achava e mostrava "Serviço de dados indisponível" — em nove telas (saldo e locais de estoque, produtos, setores, unidades, marcas, parceiros, bens, abastecimentos), num celular que nunca as tinha aberto com internet.
+- **Decisão 1:** sem a cópia exata, e só sem internet (ou com a rede falhando), a leitura usa a **mesma lista** guardada com outro tamanho de página — a de maior tamanho. "Mesma lista" = mesmo caminho e mesmos parâmetros, só o `limit` diferente, e só a primeira página (com `cursor`, `offset`, `page`, `pagina` ou `skip` nenhuma outra serve). Com internet nada muda: a tela vai ao servidor e guarda a cópia exata. Em `respostasOffline.js` (`mesmaListaComOutroTamanho`, `lerRespostaDaMesmaLista`) e `nativeHttpClient.js`.
+- **Achado 2 (fila antiga parada):** um item guardado de uma parte que saiu do sistema (ex.: "tipo de atividade", D-PROD-383) parava a fila antiga inteira para sempre: a passada parava nele a cada vez, e os registros de trás nunca subiam.
+- **Decisão 2:** depois que **todas** as portas dos módulos carregaram sem erro (`carregarTodasAsPortas` → `marcarTodasAsPortasCarregadas`), uma entidade que continua fora do catálogo saiu do sistema: o item fica de lado (`quarentena.saiu_do_sistema`), a janela "Sincronização" mostra "Esta parte do sistema foi retirada: este registro não pode mais ser enviado. Pode excluir.", e o resto da fila segue. Antes disso (uma porta pode só não ter carregado ainda), a passada para no item, como sempre. Nada é apagado sozinho.
+- **Inventário:** [`OFFLINE-INVENTARIO.md`](./OFFLINE-INVENTARIO.md) reescrito com o estado de hoje (SQLite etapa 1c, tarefas, mapa, rebanho só leitura, o que precisa de internet e o que está em aberto).
+- **Testes:** `tests/smoke/listaGuardadaOutroTamanhoD428.test.js` (LG1–LG5) e `tests/smoke/filaAntigaEntidadeQueSaiuD428.test.js` (FE1–FE3).
+- **GARANTIA:** nada grava diferente; o servidor não muda; nenhum item da fila é apagado sem a pessoa pedir.
+
+<!-- Próxima decisão: D-PROD-429 -->
