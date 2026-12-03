@@ -540,7 +540,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                   <span className="mk-mv__rotulo"><Lock size={12} aria-label="bloqueado" />Saindo de</span>
                   <span className="mk-mv__valor">
                     {setorSaidaInfo?.nome ? `${setorSaidaInfo.nome} · ` : ""}
-                    <b>{areaSaidaInfo ? (areaSaidaInfo.numero_area ? `${areaSaidaInfo.numero_area} - ${areaSaidaInfo.nome}` : areaSaidaInfo.nome) : "pasto atual do lote"}</b>
+                    <b>{areaSaidaInfo ? areaSaidaInfo.nome : "pasto atual do lote"}</b>
                   </span>
                 </div> :
               <>
@@ -555,7 +555,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                 <B1Select value={formData.area_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, area_saida_id: v === '__none__' ? '' : v }); }} disabled={!formData.setor_saida_id} className={LL_CTL}>
                     {areasSaida.map((area) =>
                     <option key={area.id} value={area.id}>
-                        {area.numero_area ? `${area.numero_area} - ${area.nome}` : area.nome}
+                        {area.nome}
                       </option>
                     )}
                 </B1Select>
@@ -702,7 +702,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
 
 }
 
-const nomeArea = (area) => (area?.numero_area ? `${area.numero_area} - ${area.nome}` : area?.nome || "");
+const nomeArea = (area) => area?.nome || "";
 
 /**
  * D-PROD-432: "Entrando em" — escolhe o setor (um só, em botões) e o pasto do setor, com pesquisa.
@@ -749,7 +749,7 @@ function EscolhaPasto({ setores, areas, setorInicial, value, onChange }) {
             )}
           </div>
           </div>
-          <div className="mk-mv__pastos" role="listbox" aria-label="Pastos">
+          <div className="mk-mv__pastos" data-no-sheet-drag role="listbox" aria-label="Pastos">
             {!lista.length ? <div className="mk-mv__pastos-vazio">Nenhum pasto</div> : null}
             {lista.map((a) =>
             <button key={a.id} type="button" role="option" aria-selected={a.id === value} className={`mk-mv__pasto${a.id === value ? " is-on" : ""}`} onClick={() => { onChange(a); setAberto(false); }}>
