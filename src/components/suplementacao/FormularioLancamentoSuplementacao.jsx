@@ -50,6 +50,7 @@ import { createPageUrl } from "@/utils";
 import { QUERY_FORMULACOES_LANCAMENTO, rotuloDoTipo } from "@/services/formulacaoCadastroService";
 import CampoLotes from "@/components/estoque/CampoLotes";
 import { ESCOLHA_LOTE_INICIAL, corpoDaEscolha, mensagemDeLoteVencido, pendenciaDoLote } from "@/lib/estoqueLotesRegras";
+import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 /** D-PROD-268 — 409 LANCAMENTO_DESATUALIZADO do comando de lançamento. */
 export const MENSAGEM_LANCAMENTO_DESATUALIZADO = "O cocho mudou (um lançamento foi excluído ou registrado em outra tela). Confira e salve de novo.";
@@ -990,7 +991,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
                     return (
                       <LancLoteItem
                         key={lote.id}
-                        titulo={lote.nome}
+                        titulo={nomeDoGrupo(lote)}
                         sub={`Área: ${lote.area_atual_nome || areaNomesResolvidos.join(", ") || ponto.area_vinculada_nome || "-"} · ${formatDecimal(percentualConsumo, 1)}%`}
                       >
                         <Kpis

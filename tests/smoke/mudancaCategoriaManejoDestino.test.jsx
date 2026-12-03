@@ -31,7 +31,6 @@ const CM = (id, nome, sexo, de, ate, extra = {}) => ({ id, nome, sexo, idade_min
 const GARROTE = CM("g", "GARROTE 13 A 24 MESES", "Macho", 13, 24);
 const BOI = CM("b", "BOI 25 A 36 MESES", "Macho", 25, 36);
 const BOI_CONF = CM("bc", "BOI CONFINAMENTO", "Macho", 25, 36);
-const LOTE = { id: "p1", nome: "LOTE 1", categoria: "Garrote 13 a 24 meses", quantidade_cabecas: 30 };
 
 const wrap = (ui) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -57,14 +56,20 @@ const escolher = async (rotulo, nome) => {
   throw new Error(`opção ${nome} não apareceu em ${rotulo}`);
 };
 
-/** Abre o formulário, marca a categoria, informa 10 cabeças e a categoria nova (D-PROD-434). */
-const montarMudanca = async (onSubmit) => {
-  wrap(<FormularioMudancaCategoria lote={[LOTE]} onSubmit={onSubmit} onCancel={() => {}} />);
+/** Grupo do pasto já na categoria do cadastro `cm` (modelo pasto_categoria). */
+const grupoDe = (cm, oficial, extra = {}) => ({
+  id: `p-${cm.id}`, nome: `PASTO A · ${oficial}`, modelo: "pasto_categoria", categoria: oficial, sexo: cm.sexo,
+  categoria_manejo_id: cm.id, categoria_manejo_nome: cm.nome, quantidade_cabecas: 30, ...extra,
+});
+
+/** Abre o formulário, marca a linha, informa 10 cabeças e escolhe `para` (uma escolha só, D-PROD-435). */
+const montarMudanca = async (onSubmit, lotes, para) => {
+  wrap(<FormularioMudancaCategoria lote={lotes} onSubmit={onSubmit} onCancel={() => {}} />);
   await act(async () => {
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Mudar / }));
+    fireEvent.click(screen.getAllByRole("checkbox", { name: /^Mudar / })[0]);
   });
-  fireEvent.change(screen.getByLabelText(/^Quantidade de/), { target: { value: "10" } });
-  await escolher(/^Para/, "Boi 25 a 36 meses");
+  fireEvent.change(screen.getAllByLabelText(/^Quantidade de/)[0], { target: { value: "10" } });
+  if (para) await escolher(/^Para/, para);
 };
 
 const enviar = async () => {
@@ -106,43 +111,49 @@ describe("D-PROD-199 — funções puras", () => {
   });
 });
 
-describe("D-PROD-199 — Mudança de Categoria", () => {
-  it("uma categoria de manejo possível: mostra qual é e envia o id dela", async () => {
-    categorias.atual = [GARROTE, BOI];
+describe("D-PROD-435 — Mudança de Categoria: uma escolha só, pelo cadastro", () => {
+  it("a linha e o 'Para' mostram as categorias do cadastro; a oficial sai da escolhida", async () => {
+    categorias.atual = [GARROTE, BOI, BOI_CONF, CM("f", "NOVILHA", "Fêmea", 13, 24)];
     const onSubmit = vi.fn(async () => {});
-    await montarMudanca(onSubmit);
-    expect(await screen.findByTestId("mudanca-manejo-unica")).toHaveTextContent("BOI 25 A 36 MESES");
+    await montarMudanca(onSubmit, [grupoDe(GARROTE, "Garrote 13 a 24 meses")], "BOI CONFINAMENTO");
+    expect(screen.getByRole("checkbox", { name: /Mudar GARROTE 13 A 24 MESES/ })).toBeTruthy();
+    // Só uma escolha: nada de segundo seletor de "Categoria de Manejo" nem a categoria oficial.
+    expect(screen.queryByLabelText(/^Categoria de Manejo/)).toBeNull();
     expect(screen.queryByTestId("mudanca-manejo-escolha")).toBeNull();
-    await enviar();
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-    const [m] = onSubmit.mock.calls[0][0].mudancas;
-    expect(m).toMatchObject({ categoria_nova: "Boi 25 a 36 meses", quantidade: 10, categoria_manejo_id_novo: "b", categoria_manejo_nome_novo: "BOI 25 A 36 MESES", sexo_novo: "Macho" });
-  });
-
-  it("duas possíveis: pede a escolha, não envia sem ela e envia a escolhida", async () => {
-    categorias.atual = [GARROTE, BOI, BOI_CONF];
-    const onSubmit = vi.fn(async () => {});
-    await montarMudanca(onSubmit);
-    await screen.findByTestId("mudanca-manejo-escolha");
-    expect(screen.queryByTestId("mudanca-manejo-unica")).toBeNull();
-    await enviar();
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(notifyWarning).toHaveBeenCalledWith("Atenção", expect.stringMatching(/Escolha a categoria de manejo/));
-
-    await escolher(/^Categoria de Manejo/, "BOI CONFINAMENTO");
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Para/)); });
+    const opcoes = screen.queryAllByRole("option").map((o) => o.textContent);
+    expect(opcoes).toEqual(expect.arrayContaining(["BOI 25 A 36 MESES", "BOI CONFINAMENTO"]));
+    expect(opcoes).not.toContain("Boi 25 a 36 meses");
+    expect(opcoes).not.toContain("NOVILHA"); // outro sexo
+    expect(opcoes).not.toContain("GARROTE 13 A 24 MESES"); // a própria
     await enviar();
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0][0].mudancas[0]).toMatchObject({ categoria_manejo_id_novo: "bc", categoria_manejo_nome_novo: "BOI CONFINAMENTO" });
+    const [m] = onSubmit.mock.calls[0][0].mudancas;
+    expect(m).toMatchObject({ categoria_atual: "Garrote 13 a 24 meses", categoria_nova: "Boi 25 a 36 meses", quantidade: 10, categoria_manejo_id_novo: "bc", categoria_manejo_nome_novo: "BOI CONFINAMENTO", sexo_novo: "Macho" });
+    expect(m).not.toHaveProperty("categoria_manejo_id_atual");
   });
 
-  it("nenhuma possível: avisa que o lote fica sem curva e envia sem categoria de manejo", async () => {
+  it("mesma faixa oficial (mamando → desmama): envia de qual categoria do cadastro sai", async () => {
+    const mamando = CM("m", "BEZERRO MAMANDO", "Macho", 0, 8);
+    const desmama = CM("d", "BEZERRO DESMAMA", "Macho", 9, 12);
+    categorias.atual = [mamando, desmama];
+    const onSubmit = vi.fn(async () => {});
+    await montarMudanca(onSubmit, [grupoDe(mamando, "Bezerro 0 a 12 meses")], "BEZERRO DESMAMA");
+    await enviar();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].mudancas[0]).toMatchObject({
+      categoria_atual: "Bezerro 0 a 12 meses", categoria_nova: "Bezerro 0 a 12 meses", categoria_manejo_id_atual: "m", categoria_manejo_id_novo: "d",
+    });
+  });
+
+  it("sem outra categoria do mesmo sexo: avisa e não envia", async () => {
     categorias.atual = [GARROTE];
     const onSubmit = vi.fn(async () => {});
-    await montarMudanca(onSubmit);
-    expect(await screen.findByTestId("mudanca-manejo-nenhuma")).toHaveTextContent(/sem curva de ganho/);
+    await montarMudanca(onSubmit, [grupoDe(GARROTE, "Garrote 13 a 24 meses")], null);
+    expect(await screen.findByTestId("mudanca-sem-destino")).toBeTruthy();
     await enviar();
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit.mock.calls[0][0].mudancas[0].categoria_manejo_id_novo).toBeUndefined();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(notifyWarning).toHaveBeenCalledWith("Atenção", expect.stringMatching(/escolha para qual vai/));
   });
 });
 

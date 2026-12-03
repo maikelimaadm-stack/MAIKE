@@ -33,6 +33,7 @@ import { IconeEditarInformacao, IconeHistoricoMovimentacao, IconeHistoricoSuplem
 import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpoTransferenciaLedger, ehPosicaoDoLedger, ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
 import { registrarComandoDoRebanho, mensagemDeGuardadoNoAparelho, mensagemDaTransferenciaLedger, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 /**
  * Contrato do dono (D-PROD-107): `Lote` é só o cadastro de ENTRADA. O navegador
@@ -535,7 +536,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     baixaEmAndamento.current = true;
     setEnviandoBaixa(true);
     try {
-      const corpo = corpoBaixa({ tipo, empresaId: empresaSelecionadaId, areaId: areaDoManejo(), data, observacoes: formData.observacoes, linhas: formData.linhas, loteIds: lotes.map((l) => l.id) });
+      const corpo = corpoBaixa({ tipo, empresaId: empresaSelecionadaId, areaId: areaDoManejo(), data, observacoes: formData.observacoes, linhas: formData.linhas, loteIds: formData.lote_ids?.length ? formData.lote_ids : lotes.map((l) => l.id) });
       const total = (corpo.linhas || []).reduce((s, l) => s + Number(l.quantidade || 0), 0);
       const envio = await registrarComandoDoRebanho('baixa', corpo, {
         empresaId: empresaSelecionadaId,
@@ -839,8 +840,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
               <button type="button" key={l.id} className="mk-ll__opcao" onClick={() => {
                 setLoteParaRenomear(l);
               }}>
-                  <span>{l.nome}</span>
-                  <span>{l.quantidade_cabecas} cab · {l.categoria}{modoLedger && l.area_atual_nome ? ` · ${l.area_atual_nome}` : ''}</span>
+                  <span>{nomeDoGrupo(l)}</span>
+                  <span>{l.quantidade_cabecas} cab</span>
                 </button>
               )}
             </div> :

@@ -8,69 +8,53 @@ import { agruparPorCategoria, CardData, LinhaCategoria, Resumo } from "@/compone
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { notifyWarning } from "@/lib/maikeNotify";
-import { CATEGORIAS_OFICIAIS, categoriasManejoParaMudanca } from "@/domain/lotes/categoriaOficialDerivada";
+import { categoriaOficialDaCategoriaManejo, sexoOficial } from "@/domain/lotes/categoriaOficialDerivada";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
 
-/** As 8 categorias oficiais (mesma ordem do servidor) — fonte única em `categoriaOficialDerivada`. */
-const CATEGORIAS = CATEGORIAS_OFICIAIS;
-
-
 /**
- * D-PROD-199 — a categoria de manejo que a linha vai receber: a escolhida (se
- * ainda é candidata), senão a única candidata; com mais de uma e nenhuma
- * escolhida, `null` (a tela pede a escolha e não envia).
- * @param {{ categoria_manejo_id_novo?: string }} mudanca
- * @param {Array<{ id: unknown, nome?: string, sexo?: string }>} candidatas
+ * D-PROD-435 — para onde o grupo pode ir: as categorias do cadastro ATIVAS que
+ * têm categoria oficial (sexo + faixa de idade), do mesmo sexo do grupo e
+ * diferentes da dele. Uma escolha só: a oficial sai da categoria escolhida.
+ * @param {any[]} categorias
+ * @param {{ categoriaManejoId: string|null, sexo: string|null }} grupo
  */
-export const categoriaManejoDaLinha = (mudanca, candidatas) => {
-  const escolhida = candidatas.find((c) => String(c.id) === String(mudanca?.categoria_manejo_id_novo ?? ""));
-  if (escolhida) return escolhida;
-  return candidatas.length === 1 ? candidatas[0] : null;
-};
+export const destinosDaMudanca = (categorias, grupo) =>
+  (categorias || [])
+    .filter((c) => c && c.ativo !== false && categoriaOficialDaCategoriaManejo(c))
+    .filter((c) => String(c.id) !== String(grupo.categoriaManejoId ?? ""))
+    .filter((c) => !sexoOficial(grupo.sexo) || sexoOficial(c.sexo) === sexoOficial(grupo.sexo))
+    .sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 
 /**
- * `categoriasManejo` (cache do mapa, ativas e inativas): o subícone de cada linha vem do
- * código pela Categoria de Manejo das posições (D-PROD-191). A categoria de manejo NOVA
- * sai das ativas lidas do servidor (`categoriasManejoAtivas`), como antes.
+ * Mudança de Categoria no padrão do Mover (D-PROD-434): uma linha por categoria
+ * do cadastro (D-PROD-435); marcada, escolhe "Para" (outra categoria do
+ * cadastro) e a quantidade.
  */
 export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel }) {
   const empresaSelecionadaId = localStorage.getItem('empresa_selecionada_id');
-  const { data: categoriasManejoAtivas = [] } = useQuery({
+  const { data: categoriasManejo = [] } = useQuery({
     queryKey: ['categorias-manejo-mudanca', empresaSelecionadaId],
-    queryFn: async () => {
-      const categorias = await listarCategoriasManejoDaEmpresa(empresaSelecionadaId);
-      return categorias.filter((c) => c.ativo !== false);
-    },
+    queryFn: () => listarCategoriasManejoDaEmpresa(empresaSelecionadaId),
     enabled: !!empresaSelecionadaId,
   });
 
   const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
   const [data, setData] = useState(getTodayLocalDate());
-  /** D-PROD-434: uma mudança por categoria marcada (padrão visual do Mover). */
-  const [linhas, setLinhas] = useState(/** @type {Record<string, any>} */ ({}));
+  const [linhas, setLinhas] = useState(/** @type {Record<string, { quantidade: string, para: string }>} */ ({}));
   const [saving, setSaving] = useState(false);
 
-  const mudancas = grupos.filter((g) => linhas[g.categoria]).map((g) => ({ categoria_atual: g.categoria, peso_medio: "", ...linhas[g.categoria] }));
-  const mudando = mudancas.reduce((s, m) => s + (parseInt(m.quantidade) || 0), 0);
+  const marcados = grupos.filter((g) => linhas[g.chave]);
+  const mudando = marcados.reduce((s, g) => s + (parseInt(linhas[g.chave].quantidade) || 0), 0);
 
   /** R2B-P1 (D-PROD-101): uma confirmação = um envio (tudo ou nada no servidor); duplo clique bloqueado. */
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
-    const mudancasValidas = mudancas.filter(m => m.categoria_nova && parseInt(m.quantidade) > 0);
-    if (mudancasValidas.length === 0) {
-      notifyWarning("Atenção", "Marque pelo menos uma categoria com quantidade e a categoria nova");
-      return;
-    }
-    // D-PROD-199: com mais de uma categoria de manejo possível, a escolha é obrigatória (não se adivinha).
-    const semEscolha = mudancasValidas.find(
-      (m) => categoriasManejoParaMudanca(categoriasManejoAtivas, m.categoria_nova).length > 1 &&
-        !categoriaManejoDaLinha(m, categoriasManejoParaMudanca(categoriasManejoAtivas, m.categoria_nova)),
-    );
-    if (semEscolha) {
-      notifyWarning("Atenção", `Escolha a categoria de manejo para ${semEscolha.categoria_nova}: há mais de uma cadastrada.`);
+    const validos = marcados.filter((g) => linhas[g.chave].para && parseInt(linhas[g.chave].quantidade) > 0);
+    if (validos.length === 0) {
+      notifyWarning("Atenção", "Marque pelo menos uma categoria, escolha para qual vai e informe a quantidade");
       return;
     }
     setSaving(true);
@@ -78,30 +62,31 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
       await onSubmit({
         data_mudanca: data,
         observacoes: "",
-        mudancas: mudancasValidas.map(m => {
-          const cm = categoriaManejoDaLinha(m, categoriasManejoParaMudanca(categoriasManejoAtivas, m.categoria_nova));
+        mudancas: validos.map((g) => {
+          const cm = categoriasManejo.find((c) => String(c.id) === linhas[g.chave].para);
+          const nova = categoriaOficialDaCategoriaManejo(cm);
+          // De onde sai: necessário quando outra categoria do cadastro tem a mesma oficial no pasto
+          // (ou na mesma faixa, como mamando → desmama); sem isso o servidor tiraria de qualquer uma.
+          const precisaDeOnde = g.categoriaManejoId && (nova === g.categoria || grupos.some((x) => x !== g && x.categoria === g.categoria));
           return {
-            ...m,
+            categoria_atual: g.categoria,
+            categoria_nova: nova,
+            ...(precisaDeOnde ? { categoria_manejo_id_atual: g.categoriaManejoId } : {}),
             sexo_novo: cm?.sexo || undefined,
-            categoria_manejo_id_novo: cm?.id || undefined,
+            categoria_manejo_id_novo: String(cm?.id ?? ""),
             categoria_manejo_nome_novo: cm?.nome || undefined,
-            quantidade: parseInt(m.quantidade),
-            peso_medio: null
+            quantidade: parseInt(linhas[g.chave].quantidade),
+            peso_medio: null,
           };
-        })
+        }),
       });
     } finally {
       setSaving(false);
     }
   };
 
-  const muda = (cat, campo, v) => setLinhas((l) => {
-    const linha = { ...l[cat], [campo]: v };
-    // D-PROD-199: trocar a nova limpa a escolha da categoria de manejo.
-    if (campo === 'categoria_nova') linha.categoria_manejo_id_novo = undefined;
-    return { ...l, [cat]: linha };
-  });
-  const marcar = (cat, sim) => setLinhas((l) => { const n = { ...l }; if (sim) n[cat] = { quantidade: "", categoria_nova: "" }; else delete n[cat]; return n; });
+  const muda = (chave, campo, v) => setLinhas((l) => ({ ...l, [chave]: { ...l[chave], [campo]: v } }));
+  const marcar = (chave, sim) => setLinhas((l) => { const n = { ...l }; if (sim) n[chave] = { quantidade: "", para: "" }; else delete n[chave]; return n; });
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
@@ -109,30 +94,27 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
       <section className="mk-mv__card mk-mv__cats" data-testid="mudanca-categorias">
         <div className="mk-mv__card-tit">Categorias</div>
         {grupos.map((g) => {
-          const l = linhas[g.categoria];
+          const l = linhas[g.chave];
+          const destinos = destinosDaMudanca(categoriasManejo, g);
           return (
-            <LinhaCategoria key={g.categoria} verbo="Mudar" categoria={g.categoria} total={g.total} marcada={!!l} semQuantidade
-              onMarcar={(sim) => marcar(g.categoria, sim)}>
+            <LinhaCategoria key={g.chave} verbo="Mudar" categoria={g.nome} total={g.total} marcada={!!l} semQuantidade
+              onMarcar={(sim) => marcar(g.chave, sim)}>
               <div className="mk-lt__para">
                 <FL label="Para" required>
-                  <B1Select value={l?.categoria_nova ?? ""} onChange={(e) => muda(g.categoria, 'categoria_nova', e.target.value)} className={LL_CTL}>
+                  <B1Select value={l?.para ?? ""} onChange={(e) => muda(g.chave, 'para', e.target.value)} className={LL_CTL}>
                     <option value="">Escolha</option>
-                    {CATEGORIAS.filter(c => c !== g.categoria).map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                    {destinos.map((c) => <option key={String(c.id)} value={String(c.id)}>{c.nome}</option>)}
                   </B1Select>
                 </FL>
                 <span className="mk-mv__qtd">
-                  <input type="number" inputMode="numeric" min="1" max={g.total} aria-label={`Quantidade de ${g.categoria}`} className="mk-mv__qtd-ed" value={l?.quantidade ?? ""}
-                    onChange={(e) => { const v = e.target.value; if (v === "" || parseFloat(v) <= g.total) muda(g.categoria, 'quantidade', v); }} />
+                  <input type="number" inputMode="numeric" min="1" max={g.total} aria-label={`Quantidade de ${g.nome}`} className="mk-mv__qtd-ed" value={l?.quantidade ?? ""}
+                    onChange={(e) => { const v = e.target.value; if (v === "" || parseFloat(v) <= g.total) muda(g.chave, 'quantidade', v); }} />
                   <span className="mk-mv__de">de</span>
                   <span className="mk-mv__qtd-max" aria-readonly="true" aria-label={`total ${g.total}`}><Lock size={12} aria-hidden />{g.total}</span>
                 </span>
               </div>
-              {l?.categoria_nova ? (
-                <CategoriaManejoDestino
-                  mudanca={l}
-                  candidatas={categoriasManejoParaMudanca(categoriasManejoAtivas, l.categoria_nova)}
-                  onEscolher={(id) => muda(g.categoria, 'categoria_manejo_id_novo', id || undefined)}
-                />
+              {l && destinos.length === 0 ? (
+                <p className="mk-lt__aviso" data-testid="mudanca-sem-destino">Nenhuma outra categoria ativa do mesmo sexo no cadastro.</p>
               ) : null}
             </LinhaCategoria>
           );
@@ -141,46 +123,5 @@ export default function FormularioMudancaCategoria({ lote, onSubmit, onCancel })
       </section>
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={saving} textoAcao="Confirmar Mudanças" textoEnviando="Salvando..." enviando={saving} />
     </LancLoteForm>
-  );
-}
-
-/**
- * D-PROD-199 — a categoria de manejo que o lote vai receber. Uma candidata: mostra
- * qual é (e o sexo). Mais de uma: select obrigatório, sem pré-escolha. Nenhuma:
- * avisa que o lote fica sem categoria de manejo (sem curva de ganho nem objetivo).
- * @param {{ mudanca: any, candidatas: any[], onEscolher: (id: string) => void }} props
- */
-function CategoriaManejoDestino({ mudanca, candidatas, onEscolher }) {
-  if (candidatas.length === 0) {
-    return (
-      <div className="text-xs text-amber-700" data-testid="mudanca-manejo-nenhuma">
-        Nenhuma categoria de manejo ativa para {mudanca.categoria_nova}: o lote fica sem curva de ganho e sem peso objetivo.
-      </div>
-    );
-  }
-  if (candidatas.length === 1) {
-    const c = candidatas[0];
-    return (
-      <div className="text-xs text-slate-500" data-testid="mudanca-manejo-unica">
-        Categoria de manejo: <span className="font-semibold text-slate-700">{c.nome}</span>
-        {c.sexo ? <> · Sexo: <span className="font-semibold text-slate-700">{c.sexo}</span></> : null}
-      </div>
-    );
-  }
-  const escolhida = categoriaManejoDaLinha(mudanca, candidatas);
-  return (
-    <FL label="Categoria de Manejo" required>
-      <B1Select
-        value={escolhida ? String(escolhida.id) : ""}
-        onChange={(e) => onEscolher(e.target.value)}
-        className={LL_CTL}
-        data-testid="mudanca-manejo-escolha"
-      >
-        <option value="">ESCOLHA ({candidatas.length} cadastradas)</option>
-        {candidatas.map((c) => (
-          <option key={String(c.id)} value={String(c.id)}>{c.nome}</option>
-        ))}
-      </B1Select>
-    </FL>
   );
 }

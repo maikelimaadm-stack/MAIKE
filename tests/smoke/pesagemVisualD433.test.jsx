@@ -30,7 +30,9 @@ describe("Pesagem D-PROD-433", () => {
     expect(screen.getByTestId("pes-resumo").textContent).toBe("Ganho médio+30 kg");
     enviar();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ modo: "por_categoria", categorias_selecionadas: ["BOI"], pesos_por_categoria: { BOI: 450 } });
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ modo: "por_lote", pesos_por_lote: { l1: 450 } });
+    // D-PROD-435: a linha é a categoria de manejo; o peso vai para os grupos dela (por id).
+    expect(onSubmit.mock.calls[0][0].pesos_por_lote).not.toHaveProperty("l2");
   });
 
   it("PS3: 'Mesmo peso para todos?' envia o modo todos", async () => {
@@ -52,6 +54,7 @@ describe("Pesagem D-PROD-433", () => {
     fireEvent.change(screen.getByLabelText("Peso de BOI"), { target: { value: "430" } });
     enviar();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ modo: "por_categoria", pesos_por_categoria: { BOI: 430 } });
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ modo: "por_lote" });
+    expect(onSubmit.mock.calls[0][0].pesos_por_lote).toEqual({ l1: 430, l3: 430 });
   });
 });

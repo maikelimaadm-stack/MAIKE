@@ -17,6 +17,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
 import { notifyWarning, notifyError } from "@/lib/maikeNotify";
+import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -50,7 +51,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
 
     // Agrupar lotes por categoria e pré-preencher movimentações
     const categoriasPorLote = lotesOriginais.reduce((acc, lote) => {
-      const cat = lote.categoria?.toUpperCase() || 'SEM CATEGORIA';
+      const cat = categoriaDoGrupo(lote).toUpperCase(); // D-PROD-435: a categoria do cadastro
       if (!acc[cat]) {
         acc[cat] = {
           categoria: cat,
@@ -182,7 +183,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
 
   // Agrupar lotes por categoria
   const categoriasPorLote = lotesOriginais.reduce((acc, lote) => {
-    const cat = lote.categoria?.toUpperCase() || 'SEM CATEGORIA';
+    const cat = categoriaDoGrupo(lote).toUpperCase(); // D-PROD-435: a categoria do cadastro
     if (!acc[cat]) {
       acc[cat] = {
         categoria: cat,
