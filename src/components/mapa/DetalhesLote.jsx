@@ -59,6 +59,9 @@ const recusarManejoSemLedger = () => {
  * a prop chega como `lotesDoPasto` e `lotes`, abaixo, é o alvo — o código dos
  * manejos continua lendo `lotes`. O modelo e a exibição usam `lotesDoPasto`.
  *
+ * D-PROD-430: `apenasMovimentacao` ({ areaDestinoId }) abre SÓ a janela de mover (arrastar e dois toques no mapa), sem
+ * o painel do pasto; fechar a janela fecha tudo (`onClose`).
+ *
  * @param {{
  *   lotes: any[],
  *   onClose: () => void,
@@ -66,11 +69,8 @@ const recusarManejoSemLedger = () => {
  *   setorNome?: string,
  *   suplementacao?: null | { pontos: any[], eventos: any[], hoje: any },
  *   onAbrirCocho?: null | ((ponto: any) => void),
+ *   apenasMovimentacao?: null | { areaDestinoId?: string|null },
  * }} props
- */
-/**
- * D-PROD-430: `apenasMovimentacao` ({ areaDestinoId }) abre SÓ a janela de mover (arrastar e dois toques no mapa), sem
- * o painel do pasto; fechar a janela fecha tudo (`onClose`).
  */
 export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions = {}, setorNome = "", suplementacao = null, onAbrirCocho = null, apenasMovimentacao = null }) {
   /** Alvo dos manejos (ids das posições); `null` = o pasto inteiro. */
