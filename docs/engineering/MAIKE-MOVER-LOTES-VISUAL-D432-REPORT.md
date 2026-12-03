@@ -44,3 +44,8 @@ O proprietário: "modelo que você gerou não está fiel ao da imagem".
 ## Ajuste: setores compactos
 
 Os botões de setor ficaram menores (32 px) e numa linha só, que rola para o lado sem barra de rolagem visível.
+
+## Ajuste: sem código de área e lista que rola sem fechar
+
+- Os pastos aparecem só pelo nome, sem o código do cadastro: no "Saindo de", no "Entrando em" e na lista.
+- A lista de pastos é marcada `data-no-sheet-drag`. Rolar a lista para cima não recolhe mais a folha; para fechar, arraste pelo topo da folha.
