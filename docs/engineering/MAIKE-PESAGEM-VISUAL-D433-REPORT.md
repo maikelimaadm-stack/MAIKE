@@ -23,3 +23,10 @@ O proprietário aprovou os modelos dos lançamentos de lote no padrão do Mover 
 ## Próximos
 
 Morte, Abate, Nascimento e Mudança de categoria, cada um na sua PR.
+
+## Ajuste de fidelidade (TESTE 82)
+
+- Data na linha inteira e "Mesmo peso para todos?" embaixo, com a chave à direita.
+- Texto "N cab · atual X kg" em cinza.
+- Observações em campo de uma linha.
+- Ganho médio com vírgula.
