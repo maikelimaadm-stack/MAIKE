@@ -55,18 +55,21 @@ describe("ML3 — a faixa", () => {
 describe("ML4 — o Mapa Geral usa a regra", () => {
   const src = readFileSync("src/pages/MapaGeral.jsx", "utf8");
   it("só no mapa do Google, com a permissão de mover e o botão ligado; desligar solta o lote pego", () => {
-    expect(src).toContain("const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled);");
+    expect(src).toContain("const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);");
     expect(src).toMatch(/if \(!moverPorToque\) setLotePego\(null\);/);
   });
   it("o toque no lote e no pasto passam pela regra; a faixa diz o próximo passo", () => {
     expect(src).toContain("aplicarToqueAoMover(toqueNoLoteAoMover({ pego: lotePegoRef.current, lotesTocados: l }));");
     expect(src).toContain("aplicarToqueAoMover(toqueNoPastoAoMover({ pego: lotePegoRef.current, areaTocadaId: area?.id }));");
     expect(src).toContain('data-testid="faixa-mover-lote"');
-    expect(src).toContain("Mover lotes: toque no lote que quer mover");
+    // D-PROD-430: a frase sem lote pego veio para a regra (`fraseDoMoverLotes`; no app ensina o arrastar)
+    expect(src).toContain("fraseDoMoverLotes(Boolean(mapaGoogleWeb?.arrastaLotes))");
   });
   it("mover pelo toque e pelo arrastar abrem a mesma movimentação com o pasto de destino", () => {
     expect(src).toContain("abrirMovimentacaoPara(acao.lotes, acao.destinoId);");
     expect(src).toContain("if (dest) abrirMovimentacaoPara(lotesNaArea, dest.id);");
-    expect(src).toContain("new CustomEvent('open-movimentacao', { detail: { areaDestinoId: destinoId } })");
+    // D-PROD-430: a movimentação abre sozinha, sem os detalhes do pasto ao fundo
+    expect(src).toMatch(/setMovimentacaoSozinha\(\{ lotes: [^}]*destinoId: destinoId \?\? null/);
+    expect(src).toContain("apenasMovimentacao={{ areaDestinoId: movimentacaoSozinha.destinoId }}");
   });
 });

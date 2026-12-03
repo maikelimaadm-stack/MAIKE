@@ -108,6 +108,11 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     }));
   }, [areas, formData.area_saida_id, formData.area_entrada_id]);
 
+  // D-PROD-430 (6): a saída já é conhecida (o pasto de onde se abriu ou o pasto do lote): não se pede de novo.
+  // Os campos de saída só aparecem quando o lote não tem pasto.
+  const origemFixa = Boolean(areaOrigem?.id || lotesOriginais[0]?.area_atual_id);
+  const areaSaidaInfo = areas.find((item) => item.id === formData.area_saida_id) || areaOrigem || null;
+  const setorSaidaInfo = setores.find((item) => item.id === (areaSaidaInfo?.setor_id || formData.setor_saida_id)) || null;
   const areasSaida = formData.setor_saida_id ? getAreasBySetor(formData.setor_saida_id) : [];
   const areasEntrada = formData.setor_entrada_id ? getAreasBySetor(formData.setor_entrada_id).filter((item) => item.id !== formData.area_saida_id) : [];
 
@@ -320,7 +325,14 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     } catch (error) {
       console.error('Erro ao calcular o fechamento:', error);
       setProgresso({ show: false, atual: 0, total: 0, mensagem: '' });
-      notifyError('Erro', 'Não foi possível calcular o fechamento do consumo. Nada foi gravado.');
+      // D-PROD-429: sem internet o cálculo pode faltar (lê o rebanho do período no servidor); a mudança segue sem ele.
+      const semInternet = typeof navigator !== 'undefined' && navigator.onLine === false;
+      notifyError(
+        'Erro',
+        semInternet
+          ? 'Sem internet, o fechamento do consumo não pôde ser calculado. Nada foi gravado. Para mover agora, volte e escolha "Não fechar"; feche o consumo depois, no cocho (Lançar).'
+          : 'Não foi possível calcular o fechamento do consumo. Nada foi gravado.'
+      );
     } finally {
       setLoading(false);
     }
@@ -360,8 +372,9 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     }
 
     // R2E-P1 (D-PROD-107): no ledger (posições) e sem conexão, não busca sobras
-    // (a busca falharia em silêncio): segue para o envio, que recusa com
-    // "Sem conexão" ANTES de qualquer requisição. O fluxo legado não muda.
+    // (a busca falharia em silêncio): segue para o envio. D-PROD-429: sem conexão
+    // a transferência fica guardada no aparelho e sobe depois; as sobras do cocho
+    // do destino (um lançamento novo) ficam para quando houver internet.
     const ehLedger = lotesOriginais.some((l) => l?.__posicao === true);
     if (ehLedger && typeof navigator !== 'undefined' && navigator.onLine === false) {
       await executarMovimentacao(formData, []);
@@ -531,6 +544,12 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
             </label>
           </div>
           <div className="mk-ll__grade">
+            {origemFixa ?
+            <div data-testid="mov-saida-fixa" className="col-span-full text-sm text-slate-700">
+                <span className="font-semibold">Saindo de:</span>{" "}
+                {[setorSaidaInfo?.nome, areaSaidaInfo ? (areaSaidaInfo.numero_area ? `${areaSaidaInfo.numero_area} - ${areaSaidaInfo.nome}` : areaSaidaInfo.nome) : null].filter(Boolean).join(" · ") || "pasto atual do lote"}
+              </div> :
+            <>
             <FL label="Setor de saída" required>
               <B1Select value={formData.setor_saida_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, setor_saida_id: v === '__none__' ? '' : v, area_saida_id: '' }); }} className={LL_CTL}>
                   {setores.map((setor) =>
@@ -547,6 +566,8 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
                   )}
               </B1Select>
             </FL>
+            </>
+            }
             <FL label="Setor de entrada" required>
               <B1Select value={formData.setor_entrada_id || ''} onChange={(e) => { const v = e.target.value; setFormData({ ...formData, setor_entrada_id: v === '__none__' ? '' : v, area_entrada_id: '' }); }} className={LL_CTL}>
                   {setores.map((setor) =>

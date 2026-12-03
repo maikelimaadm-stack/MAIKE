@@ -9,9 +9,11 @@
  * saído — e a tela dizia "Nada foi gravado".
  *
  * Contrato: o fechamento é CALCULADO no passo do consumo (sem gravar) e só é
- * gravado DEPOIS de a transferência ser confirmada pelo servidor. Recusa,
- * cancelamento ou offline → nada gravado (a mensagem "Nada foi gravado" passa a
- * ser verdade). Transferência gravada e fechamento falhou → aviso explícito.
+ * gravado DEPOIS de a transferência ser confirmada pelo servidor. Recusa ou
+ * cancelamento → nada gravado (a mensagem "Nada foi gravado" passa a ser
+ * verdade). Sem internet (D-PROD-429) → a transferência fica guardada no
+ * aparelho com o fechamento, e ele só é gravado depois de ela subir.
+ * Transferência gravada e fechamento falhou → aviso explícito.
  *
  * Mocks só nas bordas: rede (`nativeRequest`), cache local do mapa, sessão e o
  * `toast` (para ler a mensagem).
@@ -142,14 +144,38 @@ describe('SUP-01 — fechamento do consumo só depois da transferência confirma
     expect(rede.chamadas.some((c) => c.metodo === 'POST')).toBe(false);
   });
 
-  it('offline na confirmação: recusa sem requisição e sem fechamento', async () => {
-    await fecharConsumoNoFormulario();
-    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
-    fireEvent.click(screen.getByRole('button', { name: /Confirmar Movimentação/ }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(String(toast.error.mock.calls[0][0])).toMatch(/Sem conexão.*Nada foi gravado/);
-    expect(patches()).toEqual([]);
-    expect(rede.chamadas.some((c) => c.metodo === 'POST')).toBe(false);
+  it('sem internet na confirmação (D-PROD-429): fica guardada no aparelho, sem requisição e sem fechamento; ao voltar a internet, a transferência sobe e o fechamento vem DEPOIS', async () => {
+    const motor = await import('@/lib/offline/sincronizacao/motorDeSincronizacao');
+    const { criarFilaEmMemoria } = await import('@/lib/offline/sincronizacao/filaDeEnvio');
+    const fila = criarFilaEmMemoria();
+    motor.configurarMotorDeSincronizacao({ porta: fila, online: () => navigator.onLine !== false });
+    // A configuração de teste zera os tipos: o do rebanho entra de novo (o arquivo já pode ter sido carregado antes).
+    (await import('@/services/manejoRebanhoService')).registrarEnvioDoRebanho();
+    motor.definirSessaoDaFila({ cliente_id: 'tenant-1', usuario_id: 'u-1' });
+    try {
+      await fecharConsumoNoFormulario();
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+      fireEvent.click(screen.getByRole('button', { name: /Confirmar Movimentação/ }));
+      await waitFor(() => expect(toast.info).toHaveBeenCalled(), { timeout: 4000 });
+      expect(String(toast.info.mock.calls[0][0])).toMatch(/Transferência: sem internet, ficou guardado neste aparelho/);
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(patches(), 'sem confirmação, nada de fechamento').toEqual([]);
+      expect(rede.chamadas.some((c) => c.metodo === 'POST')).toBe(false);
+      const [item] = await fila.listar();
+      expect(item).toMatchObject({ tipo: 'rebanho.comando', estado: 'pendente' });
+      expect(item.payload.fechamentos).toHaveLength(1);
+
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+      await act(async () => { await motor.sincronizar(); });
+      const iTransf = indice((c) => c.metodo === 'POST' && c.caminho === '/rebanho/comandos/transferencia');
+      const iEvento = indice((c) => c.metodo === 'PATCH' && c.caminho.startsWith('/suplementacao-eventos/ev-1'));
+      expect(iTransf).toBeGreaterThanOrEqual(0);
+      expect(rede.chamadas[iTransf].body.operation_id, 'o código do item').toBe(item.id);
+      expect(iEvento, 'fechamento gravado depois da transferência').toBeGreaterThan(iTransf);
+      expect((await fila.listar())[0].estado).toBe('enviado');
+    } finally {
+      motor.definirSessaoDaFila(null);
+    }
   });
 
   it('controle positivo: transferência confirmada → o fechamento é gravado DEPOIS dela, com os valores do passo do consumo', async () => {

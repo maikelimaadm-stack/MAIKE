@@ -63,6 +63,8 @@ describe("R5-05 style swap rehydrate", () => {
   });
 
   it("applyBasemapStyle cancela style.load anterior e reaplica layers", async () => {
+    // D-PROD-426: a biblioteca do mapa carrega sob demanda; quem cria o mapa espera ela.
+    await (await import("@/lib/maplibre/carregarMapLibre.js")).carregarMapLibre();
     const { createEditorMap, ensureBusinessLayers, applyBasemapStyle, setSourceData } = await import(
       "@/lib/maplibre/lifecycle.js"
     );

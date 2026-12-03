@@ -29,6 +29,7 @@ import {
   resolverDepositoSelecionado,
 } from "@/lib/maplibre/selecaoDepositoMapa.js";
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
+import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
 
 const CORES_ESTADO = {
   selecionado: DEPOSITO_CORES.SELECIONADO,
@@ -70,6 +71,7 @@ function pintarMarcador(entry, estado) {
 export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId, onSelect, onClose }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const mapRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const mapLibrePronta = useMapLibrePronta();
   const mapInstanceRef = useRef(/** @type {import('maplibre-gl').Map | null} */ (null));
   const disposeRef = useRef(/** @type {(() => void) | null} */ (null));
   const markersRef = useRef(/** @type {Map<unknown, any>} */ (new Map()));
@@ -186,6 +188,8 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
 
   // Instância única; recriada só por retry (mapEpoch).
   useEffect(() => {
+    // D-PROD-426: a biblioteca do mapa carrega só agora (fora do pacote inicial).
+    if (!mapLibrePronta) return undefined;
     let cancelled = false;
     setMapReady(false);
     setMapError(null);
@@ -251,7 +255,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
       disposeMap();
     };
     // cochoEstavel só define o centro inicial; mudança posterior não recria o mapa.
-  }, [mapEpoch, disposeMap]);
+  }, [mapEpoch, disposeMap, mapLibrePronta]);
 
   // Marcador do cocho.
   useEffect(() => {

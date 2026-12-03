@@ -1,0 +1,118 @@
+/**
+ * D-PROD-429 — no Histórico de Movimentação, os manejos do rebanho (transferência, baixa, manejo) que ainda estão
+ * só neste aparelho. Antes eles ficavam na fila sem aparecer no histórico: a pessoa não via nem conseguia excluir.
+ * Mostra a situação (aguardando envio, enviado sem resposta, precisa de atenção com o motivo) e oferece
+ * "Enviar agora" e "Excluir" (com a mesma regra da tela Sincronização: o mais recente sai primeiro).
+ */
+import React from "react";
+import { Button } from "@/components/ui/button";
+import { registrosDoAparelhoDoTipo } from "@/lib/offline/sincronizacao/motorDeSincronizacao";
+import { TIPO_COMANDO_REBANHO } from "@/lib/offline/sincronizacao/tiposDeEnvio";
+import {
+  dependentesDoRegistro,
+  descartarRegistroNaoEnviado,
+  eventosDaFilaDeEnvio,
+  lerFilaDeEnvio,
+  tentarEnviarDeNovo,
+} from "@/services/sincronizacaoService";
+import { pastosDoComando } from "@/services/manejoRebanhoService";
+import { confirmar } from "@/lib/maikeConfirmar";
+import { notifyError } from "@/lib/maikeNotify";
+
+/**
+ * O registro toca este pasto ou estes lotes? Regra pura (testada).
+ * @param {any} payload @param {{ areaId?: string|null, lotesIds?: string[] }} foco
+ */
+export const registroDoFoco = (payload, { areaId = null, lotesIds = [] } = {}) => {
+  if (areaId && pastosDoComando(payload).includes(String(areaId))) return true;
+  if (!lotesIds.length) return !areaId;
+  const texto = JSON.stringify(payload?.corpo ?? {});
+  return lotesIds.some((id) => id && texto.includes(`"${id}"`));
+};
+
+/** @param {{ estado: string }} item */
+export const situacaoDoRegistro = (item) =>
+  item.estado === "atencao" ? "Precisa de atenção" : item.estado === "confirmando" ? "Enviado, esperando resposta" : "Aguardando envio";
+
+export default function MovimentacoesNoAparelho({ areaId = null, lotesIds = [] }) {
+  const [itens, setItens] = React.useState(/** @type {any[]} */ ([]));
+  const [ocupado, setOcupado] = React.useState(false);
+  const chaveLotes = lotesIds.join("|");
+
+  const ler = React.useCallback(async () => {
+    try {
+      const [registros, fila] = await Promise.all([registrosDoAparelhoDoTipo(TIPO_COMANDO_REBANHO), lerFilaDeEnvio()]);
+      const daFila = new Map(fila.itens.map((i) => [String(i.id), i]));
+      const ids = chaveLotes ? chaveLotes.split("|") : [];
+      setItens(
+        registros
+          .filter((r) => r.estado !== "enviado" && daFila.has(String(r.operationId)))
+          .filter((r) => registroDoFoco(r.payload, { areaId, lotesIds: ids }))
+          .map((r) => daFila.get(String(r.operationId)))
+      );
+    } catch {
+      setItens([]);
+    }
+  }, [areaId, chaveLotes]);
+
+  React.useEffect(() => {
+    void ler();
+    const eventos = eventosDaFilaDeEnvio();
+    const aoMudar = () => void ler();
+    eventos.forEach((e) => window.addEventListener(e, aoMudar));
+    return () => eventos.forEach((e) => window.removeEventListener(e, aoMudar));
+  }, [ler]);
+
+  if (!itens.length) return null;
+
+  const executar = async (acao) => {
+    setOcupado(true);
+    try {
+      await acao();
+    } finally {
+      setOcupado(false);
+      void ler();
+    }
+  };
+
+  const excluir = async (item) => {
+    const dependentes = await dependentesDoRegistro(item.id);
+    if (dependentes.length) {
+      notifyError("Exclua primeiro o mais recente", `Este registro tem outro depois dele que depende dele. Exclua antes: ${dependentes.map((d) => d.rotulo).join("; ")}.`);
+      return;
+    }
+    const ok = await confirmar({
+      titulo: "Excluir esta movimentação?",
+      descricao: `"${item.rotulo}" ainda não chegou ao sistema e não vai chegar.${item.avisoAoExcluir ? ` ${item.avisoAoExcluir}` : ""} Isso não pode ser desfeito.`,
+      textoConfirmar: "Excluir",
+      perigo: true,
+    });
+    if (ok) {
+      await executar(() => descartarRegistroNaoEnviado(item.id));
+      window.dispatchEvent(new CustomEvent("atualizar-mapa"));
+    }
+  };
+
+  return (
+    <div data-testid="movimentacoes-no-aparelho" className="mx-2 mt-2 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2">
+      <div className="text-xs font-semibold text-amber-900">Ainda neste aparelho (não chegaram ao sistema)</div>
+      {itens.map((item) => (
+        <div key={item.id} className="rounded-md border border-amber-200 bg-white p-2 text-[11px] text-slate-700 space-y-1">
+          <div className="font-semibold text-slate-900">{item.rotulo}</div>
+          <div>
+            <strong>Situação:</strong> {situacaoDoRegistro(item)}
+            {item.motivo ? <> · {item.motivo}</> : null}
+          </div>
+          <div className="flex gap-2 pt-1">
+            <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" disabled={ocupado} onClick={() => executar(() => tentarEnviarDeNovo(item.id))}>
+              Enviar agora
+            </Button>
+            <Button type="button" size="sm" variant="outline" className="h-7 text-[11px] text-red-700 border-red-300" disabled={ocupado} onClick={() => excluir(item)}>
+              Excluir
+            </Button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

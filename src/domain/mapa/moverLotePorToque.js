@@ -6,6 +6,9 @@
  * "toque no pasto de destino"); o toque num pasto (ou no lote de outro pasto) leva à movimentação com aquele pasto de
  * destino, a mesma que o arrastar abre no outro mapa. Tocar de novo no mesmo lote, ou no próprio pasto dele, solta sem
  * mover. Sem React e sem servidor.
+ *
+ * D-PROD-430: no app (marcadores do próprio mapa nativo), o ícone do lote também ARRASTA: segurar o ícone e arrastar
+ * até o pasto abre a mesma movimentação. Os dois toques continuam valendo.
  */
 
 /**
@@ -51,4 +54,13 @@ export function fraseDoLotePego(pego, nomeDoPasto = "") {
   const quem = n === 1 ? `Lote ${pego.lotes[0]?.nome || ""}`.trim() : `${n} lotes`;
   const de = nomeDoPasto ? ` (${nomeDoPasto})` : "";
   return `${quem}${de}: toque no pasto de destino`;
+}
+
+/**
+ * D-PROD-430: a frase da faixa com o "Mover" ligado e nenhum lote pego. Onde o ícone arrasta (app), ensina o arrastar;
+ * os dois toques continuam valendo.
+ * @param {boolean} arrasta
+ */
+export function fraseDoMoverLotes(arrasta) {
+  return arrasta ? "Mover lotes: segure o lote e arraste até o pasto de destino" : "Mover lotes: toque no lote que quer mover";
 }
