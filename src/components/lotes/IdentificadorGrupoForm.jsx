@@ -7,6 +7,7 @@ import { LancLoteForm, LancLoteRodape, LancLoteSegmento, LL_CTL } from "@/compon
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { corpoIdentificador } from "@/domain/lotes/manejoRebanho";
 import { getTodayLocalDate } from "../utils/pecuariaUtils";
+import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 const FL = LancField;
 /** O Input do shadcn não declara as props nativas no JSDoc. */
@@ -97,14 +98,14 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
           <B1Select value={grupoId} onChange={mudar(escolherGrupo)} className={LL_CTL} aria-label="Grupo">
             <option value="">Escolha o grupo</option>
             {lista.map((g) => (
-              <option key={g.id} value={String(g.id)}>{`${g.nome} · ${g.quantidade_cabecas} cab`}</option>
+              <option key={g.id} value={String(g.id)}>{`${nomeDoGrupo(g)} · ${g.quantidade_cabecas} cab`}</option>
             ))}
           </B1Select>
         </FL>
       ) : null}
       {grupo ? (
         <p className="mk-ll__texto" data-testid="identificador-alvo">
-          Grupo: <strong>{grupo.nome}</strong> · {grupo.quantidade_cabecas} cab · Identificador atual: <strong>{identAtual(grupo) || "nenhum"}</strong>
+          Grupo: <strong>{nomeDoGrupo(grupo)}</strong> · {grupo.quantidade_cabecas} cab · Identificador atual: <strong>{identAtual(grupo) || "nenhum"}</strong>
         </p>
       ) : null}
 

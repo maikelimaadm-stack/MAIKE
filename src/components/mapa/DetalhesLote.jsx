@@ -35,6 +35,7 @@ import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpo
 import { enviarManejoRebanho, enviarBaixaRebanho, enviarTransferenciaLedger, enviarIdentificador, mensagemDaTransferenciaLedger, mensagemDoErro, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { escopoDoUsuario } from "../lotes/ExcluirMovimentacao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 /**
  * Contrato do dono (D-PROD-107): `Lote` é só o cadastro de ENTRADA. O navegador
@@ -518,7 +519,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     baixaEmAndamento.current = true;
     setEnviandoBaixa(true);
     try {
-      const corpo = corpoBaixa({ tipo, empresaId: empresaSelecionadaId, areaId: areaDoManejo(), data, observacoes: formData.observacoes, linhas: formData.linhas, loteIds: lotes.map((l) => l.id) });
+      const corpo = corpoBaixa({ tipo, empresaId: empresaSelecionadaId, areaId: areaDoManejo(), data, observacoes: formData.observacoes, linhas: formData.linhas, loteIds: formData.lote_ids?.length ? formData.lote_ids : lotes.map((l) => l.id) });
       const resposta = /** @type {any} */ (await enviarBaixaRebanho(corpo, { escopo: escopoDoUsuario(user) }));
       const distribuicao = (resposta?.movimentacao?.baixa?.lotes || []).map((l) => `${l.nome}: ${l.quantidade}`).join(', ');
       toast.success(
@@ -774,8 +775,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
               <button type="button" key={l.id} className="mk-ll__opcao" onClick={() => {
                 setLoteParaRenomear(l);
               }}>
-                  <span>{l.nome}</span>
-                  <span>{l.quantidade_cabecas} cab · {l.categoria}{modoLedger && l.area_atual_nome ? ` · ${l.area_atual_nome}` : ''}</span>
+                  <span>{nomeDoGrupo(l)}</span>
+                  <span>{l.quantidade_cabecas} cab</span>
                 </button>
               )}
             </div> :

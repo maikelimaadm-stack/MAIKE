@@ -23,6 +23,7 @@ import { PESAGEM, ehGrupoPastoCategoria } from '@/domain/lotes/manejoRebanho';
 import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import { calcularSituacaoPasto } from '@/domain/mapa/mapaGeralDerivados';
 import { figuraDaPosicao, figuraDoGrupo, mapaDeCategorias } from '@/assets/icones/lotes';
+import { categoriaDoGrupo, nomeDoGrupo } from '@/domain/rebanho/nomeDoGrupo';
 
 export const VAZIO = '—';
 /** 1 UA = 450 kg de peso vivo — o mesmo de MapaInsights.jsx ("UA do animal = peso médio / 450"). */
@@ -863,7 +864,8 @@ const montarLote = (raw, ctx) => {
   const pesoTotal = peso !== null ? peso * cab : null;
   const ua = pesoTotal !== null ? pesoTotal / UA_KG : null;
   const entrada = dataLocal(raw?.data_entrada);
-  const categoria = texto(raw?.categoria);
+  // D-PROD-435: a categoria que a pessoa cadastrou, uma vez só (nunca "pasto · oficial" + manejo).
+  const categoria = texto(categoriaDoGrupo(raw));
   const sexo = texto(raw?.sexo);
   const pesagem = pesagemDe(raw, ctx.hoje, ctx.movimentacoes);
   const alertas = alertasDe(pesagem);
@@ -876,7 +878,7 @@ const montarLote = (raw, ctx) => {
   /** @type {LoteVm} */
   const vm = {
     id: String(raw?.id ?? ''),
-    nome: raw?.nome ? String(raw.nome) : VAZIO,
+    nome: raw ? nomeDoGrupo(raw) : VAZIO,
     categoria,
     sexo,
     sub: juntar([categoria, sexo]) || VAZIO,

@@ -7,6 +7,7 @@ import LancField from "@/components/cadastro/base1/LancField";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { mensagemErroInformacaoPosicao, salvarInformacaoPosicao, valoresDaPosicao } from "@/services/informacaoPosicaoService";
 import { ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
+import { categoriaDoGrupo, nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 const FL = LancField;
 /** O Input do shadcn não declara as props nativas no JSDoc. */
@@ -66,7 +67,7 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
   return (
     <LancLoteForm onSubmit={(e) => { e.preventDefault(); handleSalvar(); }}>
       <p className="mk-ll__texto" data-testid="info-posicao-alvo">
-        Grupo: <strong>{posicao.nome}</strong> · Área: <strong>{texto(posicao.area_atual_nome)}</strong> · {posicao.quantidade_cabecas ?? 0} cab · {texto(posicao.categoria)}
+        Grupo: <strong>{nomeDoGrupo(posicao)}</strong> · Área: <strong>{texto(posicao.area_atual_nome)}</strong> · {posicao.quantidade_cabecas ?? 0} cab
       </p>
 
       <fieldset className="mk-ll__grade" aria-label="Informações do grupo (editáveis)">
@@ -95,9 +96,9 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
         <legend className="mk-ll__texto"><strong>{modeloNovo ? "Dados do grupo (somente leitura)" : "Origem e cadastro da entrada (somente leitura)"}</strong></legend>
         <dl className="mk-ll__texto grid grid-cols-2 gap-x-3 gap-y-1">
           {!modeloNovo && <><dt>Nº do lote</dt><dd>{texto(posicao.numero_lote)}</dd></>}
-          <dt>Categoria</dt><dd>{texto(posicao.categoria)}</dd>
+          <dt>Categoria</dt><dd>{texto(categoriaDoGrupo(posicao))}</dd>
           <dt>Sexo</dt><dd>{texto(posicao.sexo)}</dd>
-          <dt>Categoria de manejo</dt><dd>{texto(posicao.categoria_manejo_nome)}</dd>
+          {posicao.categoria_manejo_nome && categoriaDoGrupo(posicao) !== String(posicao.categoria_manejo_nome).trim() && <><dt>Categoria de manejo</dt><dd>{texto(posicao.categoria_manejo_nome)}</dd></>}
           <dt>Cabeças</dt><dd>{texto(posicao.quantidade_cabecas)}</dd>
           <dt>Peso médio (kg)</dt><dd>{texto(posicao.peso_medio_kg)}</dd>
           <dt>Sistema produtivo</dt><dd>{texto(posicao.sistema_produtivo)}</dd>

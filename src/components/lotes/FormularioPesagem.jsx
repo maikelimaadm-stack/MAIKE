@@ -6,6 +6,7 @@ import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/Lancame
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
 import { notifyWarning } from "@/lib/maikeNotify";
+import { agruparPorCategoria } from "@/components/lotes/LancLotePadrao";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -16,21 +17,18 @@ const numero = (v) => {
 };
 
 /**
- * Linhas da pesagem (D-PROD-433, fiel ao modelo): uma por categoria, sem nome de
- * pasto ou de lote. Lotes da mesma categoria com pesos diferentes mostram como
- * "atual" a média ponderada pelas cabeças; o peso digitado vale para todos eles.
+ * Linhas da pesagem (D-PROD-433, fiel ao modelo): uma por categoria DO CADASTRO
+ * (D-PROD-435), sem nome de pasto ou de lote. Grupos da mesma categoria com
+ * pesos diferentes mostram como "atual" a média ponderada pelas cabeças; o peso
+ * digitado vale para todos eles.
+ * @param {any[]} lotes
  */
 export function linhasPesagem(lotes) {
-  /** @type {Record<string, any[]>} */
-  const grupos = {};
-  for (const l of lotes) (grupos[l.categoria || "SEM CATEGORIA"] ||= []).push(l);
-  return Object.keys(grupos).sort().map((categoria) => {
-    const doGrupo = grupos[categoria];
-    const cabecas = doGrupo.reduce((s, l) => s + (Number(l.quantidade_cabecas) || 0), 0);
-    const comPeso = doGrupo.filter((l) => Number(l.peso_medio_kg) > 0);
+  return agruparPorCategoria(lotes).map((g) => {
+    const comPeso = g.lotes.filter((l) => Number(l.peso_medio_kg) > 0);
     const cabComPeso = comPeso.reduce((s, l) => s + (Number(l.quantidade_cabecas) || 0), 0);
     const pesoAtual = cabComPeso > 0 ? Math.round(comPeso.reduce((s, l) => s + Number(l.peso_medio_kg) * (Number(l.quantidade_cabecas) || 0), 0) / cabComPeso) : 0;
-    return { chave: `cat:${categoria}`, titulo: categoria, categoria, lotes: doGrupo, cabecas, pesoAtual };
+    return { chave: g.chave, titulo: g.nome, categoria: g.categoria, lotes: g.lotes, cabecas: g.total, pesoAtual };
   });
 }
 
@@ -63,9 +61,8 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
       corpo = { modo: "todos", categorias_selecionadas: categorias, pesos_por_categoria: Object.fromEntries(categorias.map((c) => [c, peso])) };
     } else {
       if (pesadas.length === 0) { notifyWarning("Atenção", "Informe o peso de pelo menos uma categoria"); return; }
-      const cats = [...new Set(pesadas.map((l) => l.categoria))];
-      const pesoCat = Object.fromEntries(cats.map((c) => [c, pesoDaLinha(pesadas.find((l) => l.categoria === c))]));
-      corpo = { modo: "por_categoria", categorias_selecionadas: cats, pesos_por_categoria: pesoCat };
+      // D-PROD-435: o peso vai para os grupos da linha (categoria do cadastro), nunca para a faixa oficial inteira.
+      corpo = { modo: "por_lote", pesos_por_lote: Object.fromEntries(pesadas.flatMap((l) => l.lotes.map((x) => [String(x.id), pesoDaLinha(l)]))) };
     }
     setSaving(true);
     try {

@@ -65,7 +65,7 @@ export default function LinhasDaEntrada({
   };
 
   const colunas = [
-    "Categoria de manejo",
+    // D-PROD-435: uma escolha só — a categoria do cadastro; a oficial vem dela, por trás.
     "Categoria",
     "Sexo",
     "Cabeças",
@@ -98,8 +98,7 @@ export default function LinhasDaEntrada({
               if (somenteLeitura) {
                 return (
                   <tr key={l.chave ?? l.ordem ?? i} data-testid="linha-da-entrada">
-                    <td className="px-1">{fmt(l.categoria_manejo_nome)}</td>
-                    <td className="px-1">{fmt(l.categoria)}</td>
+                    <td className="px-1">{fmt(l.categoria_manejo_nome || l.categoria)}</td>
                     <td className="px-1">{fmt(l.sexo)}</td>
                     <td className="px-1 tabular-nums">{fmt(l.cabecas)}</td>
                     <td className="px-1 tabular-nums">{fmt(l.peso_medio_kg)}</td>
@@ -128,9 +127,6 @@ export default function LinhasDaEntrada({
                     </div>
                     {/* D-PROD-191: o animal da categoria de manejo escolhida, vindo do código. */}
                     {mostrarIcone ? <IconeLotePreview categoria={cm ?? null} /> : null}
-                  </td>
-                  <td>
-                    <input aria-label={`Categoria da linha ${n}`} value={l.categoria || ""} readOnly tabIndex={-1} className={`${CELULA} ${CELULA_LEITURA}`} />
                   </td>
                   <td>
                     {/* O sexo vem da categoria de manejo; sem sexo na categoria, a pessoa escolhe. */}

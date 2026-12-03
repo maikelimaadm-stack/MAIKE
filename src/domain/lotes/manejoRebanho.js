@@ -7,6 +7,8 @@
  * servidor numa transação — nada aqui é verdade sobre saldo.
  */
 
+import { categoriaDoGrupo } from '@/domain/rebanho/nomeDoGrupo';
+
 export const NASCIMENTO = 'Nascimento';
 export const JUNCAO = 'Junção de Lotes';
 export const MORTE = 'Morte';
@@ -96,6 +98,7 @@ export const corpoMudancaCategoria = ({ empresaId, areaId, formData }) => ({
     categoria_atual: m.categoria_atual,
     categoria_nova: m.categoria_nova,
     quantidade: Number(m.quantidade),
+    ...(m.categoria_manejo_id_atual ? { categoria_manejo_id_atual: m.categoria_manejo_id_atual } : {}),
     ...(m.categoria_manejo_id_novo ? { categoria_manejo_id_novo: m.categoria_manejo_id_novo } : {}),
     peso_medio_kg: numeroPositivo(m.peso_medio),
   })),
@@ -191,7 +194,7 @@ export const corpoTransferenciaLedger = ({ empresaId, areaDestinoId, data, posic
     for (const mov of formData?.movimentacoes || []) {
       let restante = Number(mov?.quantidade || 0);
       if (!(restante > 0)) continue;
-      for (const p of ativas.filter((x) => semAcento(x.categoria) === semAcento(mov.categoria)).sort(ordemDasPosicoes)) {
+      for (const p of ativas.filter((x) => semAcento(categoriaDoGrupo(x)) === semAcento(mov.categoria)).sort(ordemDasPosicoes)) {
         if (restante <= 0) break;
         const livre = Number(p.quantidade_cabecas) - (qtd.get(p.id) ?? 0);
         const q = Math.min(livre, restante);
