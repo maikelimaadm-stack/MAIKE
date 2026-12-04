@@ -105,8 +105,18 @@ Ciclo: base 462 kg, um grupo de 200 cabeças × 0,314 = 62,8 kg/dia, fator 1.
   - `motorEstornoCochoTransferencia`: 13/13;
   - `suplementacaoCancelamentoCocho`: 25/25.
 - **Gates:** `import-integrity`, `source-closure` (847/847, 0 na lista de órfãos) e `sem-referencias-externas` passaram.
-- **`npm run verify:all` local:** VERIFY_ALL_RESULTADO
-- **CI da PR #534:** CI_RESULTADO
+- **`npm run verify:all` local** (saída 1, 2 etapas com falha, nenhuma desta fatia):
+  - **`governance-paths`** falhou porque a verificação começou no commit `3e9ec0faf`. A decisão e o estado atual foram escritos durante a rodada e já apontavam para este relatório antes de ele existir. Rodado de novo depois do relatório, PASSOU. No CI também passou.
+  - **App:** 446 arquivos, 5.207/5.207 testes.
+  - **Gates e scripts:** 1.169/1.169.
+  - **Servidor:** 2.560 de 2.567 testes passaram, 6 estão marcados "a fazer" e 1 falhou. É o mesmo das fatias 1 a 4, num arquivo que esta fatia não toca: `estoqueP0ReconciliacaoR2` RX. Ele mede as linhas de AuditLog lidas, e o banco local está cheio de rodadas anteriores. No CI, com banco limpo, passa.
+  - As outras etapas (tipos, lint, build e os demais gates) passaram.
+- **CI da PR #534** (`350437d9a`): **verde em todos os jobs**:
+  - classify;
+  - estatico;
+  - smoke 1/2 e 2/2;
+  - backend 1/4 a 4/4;
+  - verify:all.
 
 ## Decisão
 
