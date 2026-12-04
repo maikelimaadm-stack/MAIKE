@@ -1,4 +1,4 @@
-FATIA 5b — CONTRACT da coluna acesso · branch claude/cocho-leitura-acesso-contract · PR #(a abrir)
+FATIA 5b — CONTRACT da coluna acesso · branch claude/cocho-leitura-acesso-contract · PR #536
 
 # Cocho de suplementação, fatia 5b: sai a coluna "acesso" da leitura de cocho (D-PROD-442)
 
