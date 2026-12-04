@@ -12,7 +12,7 @@ rollout pausado **D-PROD-41**)
 ## Missão ativa (2026-12-04) — MAIKE-PARIDADE-APP-SITE: o que vale no app vale no site (D-PROD-445)
 
 - Causa: o site estava no código atual, mas o mapa do Google era uma escolha de cada aparelho (ligada no APK, desligada no navegador) e o mover lotes tinha regra própria do app.
-- O mapa do Google passa a ser o padrão no app e no site (computador e celular); só quem desligar volta ao outro mapa.
+- O mapa do Google passa a ser O mapa no app e no site (computador e celular), sem escolha: sai a chave "Mapa do Google (teste)" do painel. Se ele não abrir, o outro mapa vale só até fechar.
 - No site, o ícone do lote arrasta como no app: sem o botão "Mover" e sem os dois toques.
 - Regra R14 e `gate:paridade-app-site`: só os arquivos de `config/paridade-app-site.json` perguntam se a tela roda no app, e só por coisa do aparelho.
 - Decisão: D-PROD-445. Relatório: [`MAIKE-PARIDADE-APP-SITE-D445-REPORT.md`](./MAIKE-PARIDADE-APP-SITE-D445-REPORT.md).

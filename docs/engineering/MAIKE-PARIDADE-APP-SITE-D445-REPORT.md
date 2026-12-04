@@ -1,4 +1,4 @@
-PARIDADE APP × SITE · branch claude/paridade-app-site · D-PROD-445
+PARIDADE APP × SITE · branch claude/paridade-app-site · PR #540 · D-PROD-445
 
 # Paridade app × site: o mesmo mapa e o mesmo mover em todo lugar (D-PROD-445)
 
@@ -18,9 +18,10 @@ O proprietário: "o que for de configuração do APK tem que ser mesmo web […]
 
 ## O que foi feito
 
-1. **Mapa do Google como padrão em todo lugar.**
-   - `lerPreferenciaMapaGoogle` liga quando não há nada gravado (ou com o "1" antigo).
-   - `gravarPreferenciaMapaGoogle(false)` grava "0", e só esse "0" desliga.
+1. **O mapa do Google é o mapa em todo lugar, sem escolha.**
+   - Sai do painel Visualização a chave "Mapa do Google (teste)". O proprietário: "eu vou usar o mapa do Google, mas tem que remover aquele filtro".
+   - A escolha gravada no aparelho deixa de valer: `usarMapaGoogle` é só "o Google pode abrir aqui".
+   - Quando o Google não abre, o outro mapa vale só até fechar o app ou a aba (`marcarFalhaDoMapaGoogle`, em `sessionStorage`). A próxima abertura tenta o Google de novo.
 2. **O lote arrasta no site.**
    - `mapaGoogleWeb.js` ganhou `ligarArrasto` na camada dos ícones e `arrastaLotes: true`.
    - O Mapa Geral já tinha a regra do app pronta para quem arrasta: o lote arrasta sempre, sem o botão "Mover" e sem os dois toques. Com isso o site passa a seguir a mesma regra, sem mudança no Mapa Geral.
@@ -33,15 +34,16 @@ O proprietário: "o que for de configuração do APK tem que ser mesmo web […]
 
 ## O que NÃO foi feito, e por quê
 
-- **O outro mapa (MapLibre) continua no código.** Ele é a reserva onde o Google não existe e a escolha de quem desligar. Tirar o outro mapa é outra missão.
+- **O outro mapa (MapLibre) continua no código.** Ele é só a reserva onde o Google não existe ou não abriu. Tirar o outro mapa é outra missão.
 - **O que é do aparelho fica só no app.** São os dados guardados para usar sem internet, o botão voltar, a atualização do app, a sessão guardada, os avisos do sistema e o satélite guardado. O site não tem como fazer essas coisas.
-- **Escolha do mapa por usuário no servidor:** não feita. A escolha continua por aparelho, mas agora o padrão é o mesmo em todos.
 
 ## Arquivos
 
 - `src/lib/mapaNativo/mapaGoogleNativo.js`: o padrão da escolha.
 - `src/lib/mapaNativo/mapaGoogleWeb.js`: o arrastar do ícone no site.
-- `src/pages/MapaGeral.jsx`, `src/components/mapa/useMarcadoresGoogle.js`: só comentários.
+- `src/components/mapa/MapaVisualizacao.jsx`: sai a chave "Mapa do Google (teste)".
+- `src/pages/MapaGeral.jsx`: sem o alternar; a falha do Google vale só na sessão.
+- `src/components/mapa/useMarcadoresGoogle.js`: só comentários.
 - `config/paridade-app-site.json` e `scripts/gates/gate-paridade-app-site.mjs` (novos).
 - `package.json`, `scripts/gates/verify-all.mjs`, `docs/engineering/GATE-REGISTRY.md`, `CLAUDE.md`.
 
@@ -52,13 +54,14 @@ O proprietário: "o que for de configuração do APK tem que ser mesmo web […]
   - P2: mouse, arrasto e clique simples;
   - P3: dedo que anda antes do tempo, dedo parado o tempo, gesto cancelado;
   - P4: ícone que não arrasta.
-- `tests/smoke/mapaGoogleNativoD366.test.jsx`: a escolha com o padrão novo, mais um caso para o padrão.
+- `tests/smoke/mapaGoogleNativoD366.test.jsx`: sem escolha (a gravada antiga não vale), a falha vale só na sessão, o painel sem a chave.
+- `tests/smoke/render.test.jsx`: o fallback do Mapa Geral pela falha da sessão.
 - `scripts/tests/gates/paridade-app-site.test.mjs` (novo, 4).
 - Os vizinhos passaram: `mapaGoogleMarcadoresD369`, `moverLotesArrastandoD430` e `moverLotePorToqueD414`.
 
 ## Para conferir no site depois do merge
 
-1. Abrir o Mapa Geral no computador: abre no mapa do Google, com os mesmos ícones e nomes do app.
+1. Abrir o Mapa Geral no computador: abre no mapa do Google, com os mesmos ícones e nomes do app. O painel Visualização não tem mais a chave "Mapa do Google (teste)".
 2. Segurar um lote com o mouse e soltar em outro pasto: abre só a janela "Mover Lotes", com o pasto de destino.
 3. No celular, pelo navegador: segurar o lote um instante e arrastar.
 4. O botão "Mover" não aparece, igual no app.

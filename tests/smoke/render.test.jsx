@@ -40,6 +40,7 @@ const wrapper = ({ children }) => {
 beforeEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   localStorage.setItem('empresa_selecionada_id', 'empresa-smoke');
 });
 
@@ -64,9 +65,9 @@ describe('MapaGeral — superfície primária', () => {
 
   it('a mensagem de fallback não vaza nenhuma chave', async () => {
     vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'AIzaFAKEFAKEFAKEFAKEFAKE');
-    // D-PROD-445: com a chave, o mapa do Google é o padrão; o "0" do aparelho (quem desligou) leva ao outro mapa,
+    // D-PROD-445: com a chave, o mapa do Google é sempre o mapa; só a falha dele nesta sessão leva ao outro mapa,
     // que no jsdom (sem WebGL) mostra o fallback
-    localStorage.setItem('mk_mapa_google_nativo', '0');
+    sessionStorage.setItem('mk_mapa_google_falhou', '1');
     const { default: MapaGeral } = await import('@/pages/MapaGeral');
     const { container } = render(<MapaGeral />, { wrapper });
 
