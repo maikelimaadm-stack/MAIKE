@@ -219,6 +219,18 @@ describe("FR-3 — a sobra antiga sai primeiro no custo", () => {
     const semCusto = dominio.calcularFechamentoConsumo({ evento: EVENTO_PV, consumoTotalKg: 950, diasPeriodo: 10, sobraInicialKg: 100, sobraHerdada: { custoAnteriorKg: 3 } });
     expect([semCusto.custo_total_periodo, semCusto.custo_cab_dia, semCusto.sobra_final_camadas]).toEqual([null, null, null]);
   });
+
+  it("D-PROD-443 (E4): o descarte e a devolução encolhem as camadas — o ciclo novo herda só o que FICA, em proporção", () => {
+    // Ciclo anterior fechou com 40 kg a R$ 2,00; mediu 40, descartou 30, ficam 10 (`sobra_kg`).
+    expect(dominio.camadasDaSobraHerdada({ sobraKg: 10, camadas: [{ kg: 40, custo_kg: 2 }], custoLancamentoKg: 4 }))
+      .toEqual({ camadas: [{ kg: 10, custo_kg: 2 }], aproximado: false });
+    // Duas camadas (20 a R$ 1,00 e 20 a R$ 3,00) e 10 kg que ficam: 5 de cada, no custo de cada uma.
+    expect(dominio.camadasDaSobraHerdada({ sobraKg: 10, camadas: [{ kg: 20, custo_kg: 1 }, { kg: 20, custo_kg: 3 }], custoLancamentoKg: 4 }))
+      .toEqual({ camadas: [{ kg: 5, custo_kg: 1 }, { kg: 5, custo_kg: 3 }], aproximado: false });
+    // Tudo descartado ou devolvido (fica 0): nada herdado.
+    expect(dominio.camadasDaSobraHerdada({ sobraKg: 0, camadas: [{ kg: 40, custo_kg: 2 }], custoLancamentoKg: 4 }))
+      .toEqual({ camadas: [], aproximado: false });
+  });
 });
 
 describe("FR-4 — o servidor aceita o patch do fechamento e da reabertura (lista fechada, tipos conferidos)", () => {

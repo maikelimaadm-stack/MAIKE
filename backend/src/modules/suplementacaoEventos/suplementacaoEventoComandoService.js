@@ -76,6 +76,7 @@ import { passagensDoCiclo, sincronizarPassagensDoCiclo } from './passagensCocho.
 import { reajustarNoAbastecimento } from './reajusteCocho.js';
 import { farolDoCiclo, presencaNoCiclo, ratearCicloPelasPassagens } from './saldoDoCocho.js';
 import { CAMPO_BASE_CICLO, CAMPO_SOBRA_MEDIDA_FECHAMENTO } from './fatorDoGrupoCocho.js';
+import { numerarEAuditarDevolucao, registrarSobraNoEstoque } from './sobraNoEstoqueCocho.js';
 
 const TIPO = 'lancamento_suplementacao';
 
@@ -395,9 +396,11 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
         }
 
         const ponto = textoOuNulo(evento.ponto_suplementacao_id);
+        /** @type {any} */
+        let ultimo = null;
         if (ponto) {
           await travarCocho(tx, auth.clienteId, empresaId, ponto);
-          const ultimo = await ultimoEventoAtivoDoCocho(tx, auth.clienteId, empresaId, ponto);
+          ultimo = await ultimoEventoAtivoDoCocho(tx, auth.clienteId, empresaId, ponto);
           if (conferirAnterior && (ultimo?.id ?? null) !== anteriorInformado) {
             throw new AppError('LANCAMENTO_DESATUALIZADO', 'o cocho mudou: um lançamento foi cancelado ou registrado em outra tela; recarregue; nada foi gravado', {
               details: { field: 'evento_anterior_id', evento_anterior_id: ultimo?.id ?? null, informado: anteriorInformado },
@@ -416,7 +419,11 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
         // D-PROD-335: o código da operação fica no lançamento. O app que tentou enviar sem receber a resposta
         // (sinal fraco) confere por ele se o lançamento já está na lista do servidor — sem isso o lançamento sumia da
         // tela e a pessoa lançava de novo. Fica fora do fingerprint (o replay não muda).
-        const dadosEvento = montarDocumento(auth.clienteId, { ...eventoGravado, operation_id: operationKey });
+        // D-PROD-443 (fatia 6): a perda pelo descarte e a devolução da sobra ao depósito (mesma transação, mesma chave).
+        const sobra = await registrarSobraNoEstoque(tx, contexto, {
+          cli: auth.clienteId, empresaId, ponto, anterior: ultimo, evento: eventoGravado, operationKey,
+        });
+        const dadosEvento = montarDocumento(auth.clienteId, { ...eventoGravado, ...sobra.campos, operation_id: operationKey });
         const registroEvento = await inserirEvento(tx, dadosEvento);
         const eventoPublico = documentoComoPublico(registroEvento);
 
@@ -454,11 +461,16 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
           await sincronizarPassagensDoCiclo(tx, contexto, { evento: novo, origem: { tipo: 'lancamento', id: registroEvento.id } });
         }
 
+        // D-PROD-443: a devolução numerada no FIM (sequência única de movimentos) e auditada.
+        const devolucao = await numerarEAuditarDevolucao(tx, contexto, auth.clienteId, sobra.movimento);
+
         const body = {
           committed: true,
           operation_id: operationKey,
           replay: false,
           evento: eventoPublico,
+          // D-PROD-443: o movimento da devolução da sobra ao depósito (null sem devolução ou sem depósito).
+          devolucao: devolucao ? { movimentacao_id: devolucao.id, numero: devolucao.numero_movimentacao, quantidade: Number(devolucao.quantidade), valor_unitario: Number(devolucao.valor_unitario), local_estoque_id: devolucao.local_estoque_destino, produto_id: devolucao.produto_id } : null,
           lotes_gravados: lotes.length,
           fechamento: fechou.situacao,
           // D-PROD-438: o que o fechamento ensinou ao fator de cada grupo ([] quando ninguém aprendeu).

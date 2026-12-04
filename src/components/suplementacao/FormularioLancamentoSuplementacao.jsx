@@ -781,7 +781,8 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
       }
       let resultado;
       try {
-        const dadosDoLancamento = { saida: saidaCorpo, evento: eventoPayload, lotes: lotesPayload, eventoAnterior: ultimoEvento ?? null, fechamento };
+        // D-PROD-443: o local do depósito do cocho — palpite da devolução da sobra na visão do estoque sem internet.
+        const dadosDoLancamento = { saida: saidaCorpo, evento: eventoPayload, lotes: lotesPayload, eventoAnterior: ultimoEvento ?? null, fechamento, localDepositoId: depositoVinculado?.local_estoque_id ?? null };
         const rotuloDaFila = `Lançamento · ${ponto.nome_ponto ?? "cocho"}`;
         resultado = opEmEdicao
           ? await alterarLancamentoDoCocho(opEmEdicao, dadosDoLancamento, { rotulo: rotuloDaFila })

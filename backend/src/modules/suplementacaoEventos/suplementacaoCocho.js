@@ -52,6 +52,16 @@ export const CAMPOS_RESERVADOS_SUPLEMENTACAO = Object.freeze([
   'recalculado_em',
   'recalculado_por',
   'recalculo_indisponivel',
+  // D-PROD-443 (cocho, fatia 6): a perda pelo descarte e a devolução da sobra ao depósito — só o servidor grava, na
+  // transação do lançamento (`sobraNoEstoqueCocho.js`).
+  'perda_descarte_kg',
+  'perda_custo_kg',
+  'perda_valor',
+  'perda_ciclo_evento_id',
+  'devolucao_situacao',
+  'devolucao_movimentacao_id',
+  'devolucao_custo_kg',
+  'devolucao_valor',
 ]);
 
 /**
