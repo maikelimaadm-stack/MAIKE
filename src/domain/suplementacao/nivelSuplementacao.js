@@ -960,6 +960,8 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
  *    consumo real gravado vem de consumo = fornecido + sobra inicial − sobra
  *    final; logo base = consumo real/dia × dias + sobra final. Sem consumo real
  *    gravado, a base não é conhecida (null) — nunca fornecido + sobra final.
+ *    D-PROD-438: o consumo real/dia é sobre os DIAS DE CONSUMO (`dias_consumo`,
+ *    sem os dias de cocho vazio); evento fechado antes dela, `dias_periodo`.
  * O nível do cocho NÃO usa isto (período fechado não tem ciclo aberto).
  * @param {any} evento
  * @returns {number|null}
@@ -968,7 +970,7 @@ export function baseDoCicloDoEvento(evento) {
   if (!evento) return null;
   if (evento.dias_periodo == null) return kgOuZero(evento.quantidade_total_kg) + kgOuZero(evento.sobra_kg);
   const consumoReal = numeroOuNulo(evento.consumo_diario_grupo_kg);
-  const dias = numeroOuNulo(evento.dias_periodo);
+  const dias = numeroOuNulo(evento.dias_consumo) ?? numeroOuNulo(evento.dias_periodo);
   if (consumoReal == null || consumoReal < 0 || dias == null || dias <= 0) return null;
   return consumoReal * dias + kgOuZero(evento.sobra_kg);
 }

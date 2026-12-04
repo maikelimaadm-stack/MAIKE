@@ -23,6 +23,8 @@ export const CAMPOS_RESERVADOS_SUPLEMENTACAO = Object.freeze([
   'reaberto_por_cancelamento',
   'fechado_por_tipo',
   'fechado_por_evento_id',
+  // D-PROD-438 (cocho, fatia 2): o que o fechamento ensinou ao fator do grupo (o servidor grava e desfaz).
+  'fatores_aprendidos',
 ]);
 
 /**

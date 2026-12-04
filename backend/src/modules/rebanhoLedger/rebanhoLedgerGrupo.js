@@ -11,7 +11,7 @@
  * banco, junto com `lote_entrada_id`, `linhagem` e `numero_lote` da posição.
  */
 
-import { MODELO_PASTO_CATEGORIA, comoData, diaDoBanco, normal, pesoNum } from './rebanhoLedgerNucleo.js';
+import { MODELO_PASTO_CATEGORIA, comoData, diaDoBanco, fatorConsumoNum, normal, pesoNum } from './rebanhoLedgerNucleo.js';
 
 export { MODELO_PASTO_CATEGORIA };
 /** Prefixo da chave do grupo (primeiro item do JSON). */
@@ -140,6 +140,7 @@ export const moldeDoGrupo = (p, sobrescritas = {}) => ({
  * posição não tem mais essas colunas), mais `origens[]`,
  * `data_entrada` (início da ocupação contínua) e `sistema_produtivo` (da origem com mais cabeças), que a leitura
  * calcula e passa em `extras`. Cada item leva `modelo: 'pasto_categoria'` e `identificador_desde` (AAAA-MM-DD ou null).
+ * D-PROD-438: e `fator_consumo` (4 casas, ou null = 1,00 e "ainda não aprendeu") com `fator_consumo_aprendido`.
  * @param {any} p
  * @param {{areaNome?: string|null, origens?: OrigemPublica[], data_entrada?: string|null, sistema_produtivo?: string|null}} [extras]
  */
@@ -168,6 +169,8 @@ export const comoPosicaoPublicaGrupo = (p, { areaNome = null, origens = [], data
   identificador_sigla: p.identificador_sigla ?? null,
   identificador_cor: p.identificador_cor ?? null,
   identificador_desde: p.identificador_desde ? diaDoBanco(p.identificador_desde) : null,
+  fator_consumo: fatorConsumoNum(p.fator_consumo),
+  fator_consumo_aprendido: p.fator_consumo !== null && p.fator_consumo !== undefined,
   sistema_produtivo,
   data_entrada,
   origens,

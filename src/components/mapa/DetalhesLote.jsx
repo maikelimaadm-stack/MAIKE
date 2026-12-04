@@ -376,7 +376,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
               lote_id: lote.id,
               lote_nome: lote.nome,
               categoria: lote.categoria,
-              fator_consumo: 1,
+              // D-PROD-438: o fator do grupo, vindo da posição (nulo = ainda não aprendeu = 1).
+              fator_consumo: lote.fator_consumo ?? 1,
               peso_medio_lote_kg: Number(lote.peso_medio_kg || 0) || null,
               consumo_esperado_pv_lote_kg: percentualPV > 0 && Number(lote.peso_medio_kg || 0) > 0
                 ? Number(lote.peso_medio_kg || 0) * (percentualPV / 100) * Number(lote.quantidade_cabecas || 0)

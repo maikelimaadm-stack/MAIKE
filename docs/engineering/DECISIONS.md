@@ -12284,4 +12284,91 @@ O proprietário autorizou no chat ("GO migration"), e isso fica registrado como 
 
 `SCHEMA_APPLIED_PROD: SIM`. O registro está no §7 do [runbook](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
 
-<!-- Próxima decisão: D-PROD-438 -->
+## D-PROD-438 — Cocho de suplementação, fatia 2: as contas (dias de consumo, fator do grupo, ritmo e sugestão)
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário (fatias 2 a 6). Esta é a fatia 2 (contas).
+**Migration:** `20261207100000_posicao_rebanho_fator_consumo`, EXPAND: uma coluna anulável em `PosicaoRebanho`.
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA2-D438-REPORT.md`](./MAIKE-COCHO-FATIA2-D438-REPORT.md).
+
+> **Numeração:** a D-PROD-437 indica `Próxima decisão: D-PROD-438`, que é esta; o marcador passa a D-PROD-439. Conferir de novo antes do merge (regra A5).
+
+### Domínio puro
+
+As contas ficam em `src/domain/suplementacao/contasDoCocho.js`, uma só fonte para a tela e o servidor.
+
+- **Dias de consumo:** máx(1, dias do período − dias vazio − dias sem grupo no pasto).
+- **Fechamento do ciclo:**
+  - consumo = base − sobra MEDIDA;
+  - o descarte é PERDA e fica fora do consumo;
+  - consumo/dia = consumo ÷ dias de consumo;
+  - rel = consumo ÷ Σ(esperado/dia do grupo × dias presente).
+- **Aprendizado do fator:**
+  - a rel é limitada a 0,50–1,50 para aprender;
+  - α = 0,5 × (dias presente ÷ dias de consumo);
+  - fator novo = fator + α × (rel − fator), com 4 casas.
+- **Quem não aprende:**
+  - o grupo que saiu antes do fechamento;
+  - todos os grupos, quando o ciclo não tem esperado;
+  - todos, quando o cocho é compartilhado e não há rel;
+  - todos, quando o pasto ficou sem gado mais de 3 dias, salvo se houve leitura na chegada.
+- **Transferência:** quem recebe gado fica com a média dos dois fatores, ponderada pelas cabeças.
+- **Ritmo e sugestão:**
+  - ritmo = Σ(esperado × fator);
+  - margem de +10% quando a sobra medida é 0;
+  - a quantidade sugerida respeita a capacidade do cocho ("volte em X dias") e é arredondada em sacos inteiros, ou em kg inteiros quando não há saco;
+  - lançamento atrasado não ganha sugestão (motivo `lancamento_atrasado`), nem ciclo sem esperado (motivo `sem_esperado`);
+  - `daPara` diz para quantos dias dá a quantidade digitada, e `volteAte` dá a data da volta.
+
+### Precisão da rel (emenda)
+
+`consumo_relacao_esperado` passa a ser gravada com **6 casas**. Ainda é UMA conta só: a mesma rel que dá o farol ensina o fator. Com 4 casas o E2 do plano dava fator 1,0834, e o pedido é 1,0833.
+
+### Fechamento que já existia (`calcularFechamentoDePeriodo`)
+
+- Consumo/dia, g/cab/dia, %PV, custo/cab/dia e farol passam a usar os dias de consumo. O vazio vem do `vazio_dias` do lançamento novo, que ainda é 0 até o formulário da fatia 3 perguntar.
+- `dias_periodo` continua contando os dias do calendário; o patch ganha `dias_consumo`.
+- A sobra final continua sendo a que FICA; a troca para a sobra medida é da fatia 3.
+
+### Fator do grupo no servidor
+
+- **Onde fica:** `PosicaoRebanho.fator_consumo` (DECIMAL(6,4); nulo = 1,00, "ainda não aprendeu"). A posição pública devolve `fator_consumo` e `fator_consumo_aprendido`.
+- **Quem grava:** só o servidor, em `rebanhoLedgerFatorConsumo.js`, que é a única escrita além do motor do rebanho (gate `rebanho-ssot`). Nenhuma rota do cliente aceita o fator.
+- **Quando aprende:** no comando `lancamento-com-lotes`, quando o fechamento é feito agora, na mesma transação e com as posições travadas.
+  - Usa a rel do patch.
+  - O evento fechado guarda `fatores_aprendidos` (antes e depois), e a resposta do comando também traz a lista.
+  - Replay não reaprende.
+- **Quando desfaz:** quando o período reabre, pelo cancelamento do lançamento que fechou ou pelo PATCH de reabertura. Cada posição volta ao `antes` se ainda está no `depois`.
+- **Na linha do lançamento:** o app manda `fator_consumo` = o fator do grupo.
+
+### Fica para depois
+
+Estas partes só passam a valer quando houver as passagens da fatia 4:
+- dias sem grupo;
+- pasto vazio;
+- dias presente por grupo;
+- fator na transferência (hoje só a conta);
+- reajuste do grupo que saiu.
+
+O formulário em 2 passos, que usa a sugestão, é da fatia 3.
+
+### Release
+
+A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md) e com o GO do proprietário.
+
+**Nota de aplicação (2026-12-04).** A migration `20261207100000_posicao_rebanho_fator_consumo` foi aplicada em produção às 09:47:56 UTC, **antes do merge**, pelo **caminho B**: uma única `execute_sql` do conector do banco, numa transação, com a guarda, o `migration.sql` e o `INSERT` em `_prisma_migrations` com o checksum pinado.
+- **GO:** o proprietário escreveu no chat "Gi migration tá autorizado". Fica registrado como desvio da D-PROD-74 só para esta migration.
+- **Conferência:** 93 concluídas e 0 abertas; checksum igual ao pinado; `fator_consumo` numeric(6,4), anulável, sem DEFAULT; as 99 posições continuam com o fator nulo.
+- `SCHEMA_APPLIED_PROD: SIM`.
+
+### Testes
+
+- **App:**
+  - `tests/smoke/contasDoCocho.test.js`: exemplos E1–E11 e recusas R1–R6;
+  - `tests/smoke/contasDoCochoParidade.test.js`: paridade entre app e servidor;
+  - `tests/smoke/fechamentoConsumo.test.jsx`: dias de consumo.
+- **Servidor:** `backend/tests/cochoFatia2D438.test.mjs`, T2-01 a T2-11.
+- **Deploy:** `premerge-migrate` (B58a–c) e `preflight-schema`.
+
+<!-- Próxima decisão: D-PROD-439 -->

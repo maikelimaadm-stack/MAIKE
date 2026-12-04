@@ -38,6 +38,8 @@ const PARTIDA = Object.freeze(PASTAS.filter((n) => n < NOME_CONTRACT));
 const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));
 /** D-PROD-437: a EXPAND da leitura de cocho com sobra (5 colunas anuláveis na LEITURACOCHO), posterior a esta. */
 const NOME_LEITURA_COCHO_SOBRA = '20261206100000_leitura_cocho_sobra';
+/** D-PROD-438: a EXPAND do fator de consumo do grupo (1 coluna anulável na PosicaoRebanho), posterior a esta. */
+const NOME_POSICAO_FATOR_CONSUMO = '20261207100000_posicao_rebanho_fator_consumo';
 /** D-PROD-437: as pastas posteriores a esta; sobem só antes do `migrate diff` (o schema do repositório já as tem). */
 const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_ren_teste';
@@ -197,7 +199,8 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
   test('REN-01 partida: todas as pastas anteriores concluídas (as 90 de produção); as 4 colunas, o índice único e a FK têm os nomes antigos', async () => {
     assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT, 'a CONTRACT é a última pasta aplicada aqui (D-PROD-437: a EXPAND da leitura de cocho com sobra vem depois)');
     // D-PROD-437: a EXPAND da leitura de cocho com sobra, também posterior: agora 1.
-    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA]);
+    // D-PROD-438: a EXPAND do fator de consumo do grupo, também posterior: agora 2.
+    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO]);
     assert.equal(PARTIDA.length, 90);
     const h = await historico();
     assert.equal(h.concluidas, 90);
@@ -272,8 +275,9 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
     await sql(`INSERT INTO "CADANIMAIS" (id, cliente_id, empresa_id, numero_entrada, tipo, area_destino_id, area_destino_nome, "updatedAt") VALUES ('lote-n', '${C}', '${E}', '97', 'Compra', 'ar-2', 'PASTO 2', now())`);
     await sql(`DELETE FROM "CADANIMAIS" WHERE id = 'lote-n'`);
 
-    // D-PROD-437: o schema do repositório já tem as pastas posteriores (a EXPAND da leitura de cocho com sobra); elas
-    // sobem agora, depois desta, para o `migrate diff` comparar o banco inteiro.
+    // D-PROD-437: o schema do repositório já tem as pastas posteriores (a EXPAND da leitura de cocho com sobra e, desde a
+    // D-PROD-438, a do fator de consumo do grupo); elas sobem agora, depois desta, para o `migrate diff` comparar o
+    // banco inteiro.
     const todas = await aplicarPastas(URL_T, PASTAS);
     assert.equal(todas.status, 0, todas.saida);
     assert.equal((await historico()).concluidas, PASTAS.length);

@@ -380,6 +380,8 @@ describe('SP — fechamento e reabertura de período', () => {
 
     expect(suplementacao.updateEvento).toHaveBeenCalledWith('e1', {
       sobra_kg: 10, dias_periodo: 5, consumo_diario_grupo_kg: 18,
+      // D-PROD-438: os dias de consumo (sem cocho vazio, os 5 do calendário).
+      dias_consumo: 5,
       // D-PROD-206: o fechamento do consumo. Sem esperado no evento → sem referência; sem custo; faixa padrão;
       // sem `sobraInformada` não se sabe se a sobra foi medida (null).
       consumo_g_cab_dia: 1800, consumo_real_pv_percentual: null, consumo_esperado_pv_percentual: null,
@@ -419,6 +421,8 @@ describe('SP — fechamento e reabertura de período', () => {
     });
     expect(suplementacao.updateEvento).toHaveBeenCalledWith('e1', {
       dias_periodo: null, consumo_diario_grupo_kg: null,
+      // D-PROD-438: e os dias de consumo.
+      dias_consumo: null,
       // D-PROD-206: a reabertura limpa o fechamento do consumo (o custo/kg do lançamento fica).
       consumo_g_cab_dia: null, consumo_real_pv_percentual: null, consumo_esperado_pv_percentual: null, consumo_relacao_esperado: null,
       farol_consumo: null, farol_consumo_motivo: null, faixa_tolerancia_aplicada: null, base_consumo_aplicada: null, sobra_informada: null,

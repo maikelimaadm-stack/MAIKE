@@ -320,8 +320,10 @@ export const calcularAlocacoesDoPeriodo = async ({ evento, diasPeriodo, consumoT
  * @param {boolean|null} [p.sobraInformada] D-PROD-206: a sobra final foi medida? null = não se sabe
  * @param {boolean} [p.compartilhado] D-PROD-206: ciclo de cocho compartilhado; sem ele, confere pelo cache do mapa
  * @param {{ tipo: 'lancamento' | 'movimentacao_gado', eventoId?: string } | null} [p.fechadoPor] D-PROD-268: quem fecha o período
+ * @param {number|null} [p.vazioDias] D-PROD-438: dias em que o cocho ficou vazio (`vazio_dias` do lançamento NOVO);
+ *   sem ele (a movimentação do gado não tem lançamento novo), 0. As contas por dia usam os dias de consumo.
  */
-export const prepararFechamentoPeriodo = async ({ evento, diasPeriodo, sobraFinal, sobraInicial, sobraInformada = null, compartilhado, fechadoPor = null }) => {
+export const prepararFechamentoPeriodo = async ({ evento, diasPeriodo, sobraFinal, sobraInicial, sobraInformada = null, compartilhado, fechadoPor = null, vazioDias = 0 }) => {
   const lotesSupl = await listLotesSuplementacao();
   const lotesDoEvento = lotesSupl.filter((lote) => lote.suplementacao_evento_id === evento.id);
   // D-PROD-206: faixa da formulação, custo da saída de estoque e cocho compartilhado — o que o fechamento do
@@ -360,6 +362,7 @@ export const prepararFechamentoPeriodo = async ({ evento, diasPeriodo, sobraFina
     custoUnitarioKg,
     compartilhado: cicloCompartilhado,
     sobraHerdada,
+    vazioDias: vazioDias ?? 0,
   });
 
   return {
@@ -508,7 +511,8 @@ const prepararFechamentoDoLancamento = async (p) => {
     if (!aberto) return { fechamentoAnterior: null, fechamento: 'ja_fechado' };
     const { dataFim: _dataFim, ...paraFechar } = p.fechamento;
     // D-PROD-437: sem `fechadoPor` — o servidor grava a origem (o lançamento novo, que só ele conhece o id).
-    const preparado = await prepararFechamentoPeriodo({ evento: anterior, ...paraFechar, fechadoPor: null });
+    // D-PROD-438: os dias em que o cocho ficou vazio vêm do lançamento NOVO (`vazio_dias`, só com a sobra medida 0).
+    const preparado = await prepararFechamentoPeriodo({ evento: anterior, ...paraFechar, fechadoPor: null, vazioDias: p.evento?.vazio_dias ?? 0 });
     // Os lotes do período também têm de vir do servidor (sem eles, o rateio do fechamento sairia errado).
     if (contadorDeCopiasDoAparelho() !== copiasAntes) throw semRedeNoFechamento();
     const { fechado_por_tipo: _tipo, fechado_por_evento_id: _por, ...patchEvento } = /** @type {Record<string, unknown>} */ (preparado.patchEvento ?? {});

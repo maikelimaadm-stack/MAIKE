@@ -5,7 +5,8 @@
  *        15% e 80%/120% com 20%), sem esperado, sem peso, sem custo, sobra não medida,
  *        cocho compartilhado, quem não consome fora das cabeças e do peso vivo;
  *  FC-2. `calcularFechamentoDePeriodo` grava os campos novos no patch do evento e a
- *        reabertura os limpa (o custo/kg do lançamento fica);
+ *        reabertura os limpa (o custo/kg do lançamento fica); D-PROD-438: com o cocho
+ *        vazio parte do período, as contas por dia usam os dias de consumo;
  *  FC-3. `resumoDoFechamento`: o gravado vale como está; evento fechado ANTES desta
  *        decisão é calculado na hora com o que há;
  *  FC-4. o serviço acha a faixa da formulação e o custo do movimento para evento antigo,
@@ -129,6 +130,26 @@ describe("FC-2 — fechamento do período grava o consumo e a reabertura o limpa
     expect(r.patchEvento).toMatchObject({ sobra_kg: 40, dias_periodo: 7, consumo_diario_grupo_kg: 40, farol_consumo: "dentro", sobra_informada: true, custo_cab_dia: 1.4, faixa_tolerancia_aplicada: 15 });
     for (const campo of dominio.CAMPOS_FECHAMENTO_CONSUMO) expect(consumo.PATCH_REABERTURA_EVENTO[campo], campo).toBeNull();
     expect("custo_unitario_kg" in consumo.PATCH_REABERTURA_EVENTO).toBe(false);
+  });
+
+  it("D-PROD-438: vazio 2 de 7 dias → 5 dias de consumo, consumo/dia = consumo ÷ 5, Σ das linhas = consumo; sem vazio, igual a antes", () => {
+    const linhas = [{ id: "l1", cabecas_na_area: 60 }, { id: "l2", cabecas_na_area: 40 }];
+    const base = { evento: EVENTO, diasPeriodo: 7, sobraFinal: 40, sobraInicial: 20, lotesDoEvento: linhas, alocacoes: [], sobraInformada: true, custoUnitarioKg: 3.5 };
+    const r = consumo.calcularFechamentoDePeriodo({ ...base, vazioDias: 2 });
+    // 280 kg em 5 dias = 56 kg/dia; esperado 40 → 140%.
+    expect(r.patchEvento).toMatchObject({ dias_periodo: 7, dias_consumo: 5, consumo_diario_grupo_kg: 56, consumo_relacao_esperado: 1.4, farol_consumo: "acima", custo_cab_dia: 1.96 });
+    expect(r.patchesDeLote.reduce((t, l) => t + l.patch.consumo_total_lote_periodo_kg, 0)).toBeCloseTo(280, 9);
+    expect(r.patchesDeLote.every((l) => l.patch.dias_periodo === 7)).toBe(true);
+    // Com a alocação ponderada (cabeças × dias do calendário): o total dela fica; o por cabeça por dia vai para os 5 dias.
+    const alocacoes = [{ loteId: "l1", percentualParticipacao: 0.6, consumoTotalLotePeriodoKg: 168, consumoPorCabecaDiaKg: 168 / 420 }, { loteId: "l2", percentualParticipacao: 0.4, consumoTotalLotePeriodoKg: 112, consumoPorCabecaDiaKg: 112 / 280 }];
+    const ponderado = consumo.calcularFechamentoDePeriodo({ ...base, vazioDias: 2, lotesDoEvento: linhas.map((l) => ({ ...l, posicao_id: l.id })), alocacoes });
+    expect(ponderado.patchesDeLote.map((l) => l.patch.consumo_total_lote_periodo_kg)).toEqual([168, 112]);
+    expect(ponderado.patchesDeLote[0].patch.consumo_por_cabeca_dia_kg).toBeCloseTo(0.56, 9);
+    // Sem vazio: o mesmo de antes (7 dias de consumo).
+    const semVazio = consumo.calcularFechamentoDePeriodo(base);
+    expect(semVazio.patchEvento).toMatchObject({ dias_periodo: 7, dias_consumo: 7, consumo_diario_grupo_kg: 40, consumo_relacao_esperado: 1, farol_consumo: "dentro", custo_cab_dia: 1.4 });
+    expect(semVazio.patchesDeLote.map((l) => l.patch.consumo_total_lote_periodo_kg)).toEqual([168, 112]);
+    expect(consumo.PATCH_REABERTURA_EVENTO.dias_consumo).toBeNull();
   });
 });
 

@@ -127,6 +127,8 @@ const COLUNAS_OK = [
   { table_name: 'LEITURACOCHO', column_name: 'desvio_percentual' },
   { table_name: 'LEITURACOCHO', column_name: 'motivo_desvio' },
   { table_name: 'LEITURACOCHO', column_name: 'cocho_precisa' },
+  // D-PROD-438 (cocho, fatia 2): o fator de consumo do grupo na posição do rebanho.
+  { table_name: 'PosicaoRebanho', column_name: 'fator_consumo' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

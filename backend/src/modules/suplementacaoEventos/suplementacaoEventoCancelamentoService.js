@@ -17,6 +17,8 @@
  *   5. o período anterior só é reaberto quando há PROVA de que este lançamento o fechou
  *      (`fechado_por_evento_id`, ou o rastro legado no AuditLog) e nada mudou depois (deriva):
  *      volta exatamente ao retrato de antes do fechamento (sobra inicial, custo, camadas…);
+ *      D-PROD-438: e o que aquele fechamento ensinou ao fator de cada grupo é desfeito (a posição volta ao
+ *      `antes` se o fator ainda é o `depois`) e `fatores_aprendidos` sai do evento reaberto;
  *   6. a baixa do depósito é estornada pelo MOTOR (`estornarSaidaSuplementacao`: camadas por CAS,
  *      poço com o valor exato) e numerada no fim. D-PROD-273 (fatia 4): com movimento depois no depósito
  *      (descontados os pares neutros), a exclusão RECALCULA o custo de tudo que veio depois
@@ -48,11 +50,17 @@ import {
   travarProdutosEstoque,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { ACAO_AUDITORIA_RECALCULO, aplicarExclusaoComRecalculo, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
-import { CAMPOS_PATCH_PERMITIDOS as CAMPOS_FECHAMENTO_EVENTO } from './camposFechamentoEvento.js';
+import { CAMPOS_PATCH_PERMITIDOS } from './camposFechamentoEvento.js';
+import { CAMPO_FATORES_APRENDIDOS, desfazerFatoresAprendidos } from './fatorDoGrupoCocho.js';
 import { CAMPOS_PATCH_PERMITIDOS as CAMPOS_FECHAMENTO_LOTE } from '../suplementacaoLotes/suplementacaoLoteService.js';
 import { SITUACAO_CANCELADO, documentoCancelado, diaDoLancamento, eventosAtivosDoCocho, lerParaAtualizar, textoOuNulo, travarCocho } from './suplementacaoCocho.js';
 
 export const TIPO_OPERACAO_CANCELAMENTO_COCHO = 'cancelamento_lancamento_cocho';
+/**
+ * Campos que o fechamento grava no evento e a reabertura devolve ao retrato de antes: a lista do PATCH e, desde a
+ * D-PROD-438, `fatores_aprendidos` (gravado só pelo servidor no fechamento feito pelo comando de lançamento).
+ */
+const CAMPOS_FECHAMENTO_EVENTO = Object.freeze([...CAMPOS_PATCH_PERMITIDOS, CAMPO_FATORES_APRENDIDOS]);
 const TIPO_LANCAMENTO = 'lancamento_suplementacao';
 const TIPO_SAIDA = 'saida_suplementacao';
 const ENTIDADE_EVENTO = 'SuplementacaoEvento';
@@ -400,9 +408,15 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
     });
     auditorias.push({ acao: 'cancelamento', entidade: ENTIDADE_LOTE, entidadeId: lote.id, dadosAnteriores: documentoComoPublico(lote), dadosNovos: documentoComoPublico(novo) });
   }
+  /** @type {Array<{ posicao_id: string, de: number|null, para: number|null }>} */
+  let fatoresDesfeitos = [];
   if (plano) {
     const reaberto = await tx.suplementacaoEvento.update({ where: { cliente_id_id: { cliente_id: cli, id: plano.evento.id } }, data: { dados: plano.restaurado } });
     auditorias.push({ acao: 'reabertura', entidade: ENTIDADE_EVENTO, entidadeId: plano.evento.id, dadosAnteriores: documentoComoPublico(plano.evento), dadosNovos: documentoComoPublico(reaberto) });
+    // D-PROD-438: o fator de cada grupo volta ao de antes do fechamento (se ninguém aprendeu depois).
+    const desfeito = await desfazerFatoresAprendidos(tx, cli, plano.evento);
+    fatoresDesfeitos = desfeito.desfeitos;
+    auditorias.push(...desfeito.auditorias);
     for (const { lote, restaurado } of plano.lotes) {
       const novo = await tx.suplementacaoLote.update({ where: { cliente_id_id: { cliente_id: cli, id: lote.id } }, data: { dados: restaurado } });
       auditorias.push({ acao: 'reabertura', entidade: ENTIDADE_LOTE, entidadeId: lote.id, dadosAnteriores: documentoComoPublico(lote), dadosNovos: documentoComoPublico(novo) });
@@ -456,6 +470,8 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
           data_lancamento: plano.evento.dados?.data_lancamento ?? null,
           sobra_inicial_restaurada_kg: plano.restaurado.sobra_kg ?? null,
           lotes_reabertos: plano.lotes.length,
+          // D-PROD-438: as posições cujo fator voltou ao de antes do fechamento.
+          fatores_desfeitos: fatoresDesfeitos,
         }
       : null,
   };

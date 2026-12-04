@@ -394,7 +394,7 @@ export const calcularFechamentoConsumo = ({
     consumo_esperado_pv_percentual: base === 'PV' && pv && esperado !== null && esperado > 0 ? arred((esperado / pv) * 100, 4) : null,
     base_consumo_aplicada: base,
     consumo_esperado_g_cab_dia: gEsperado === null ? null : arred(gEsperado, 1),
-    consumo_relacao_esperado: relacao === null ? null : arred(relacao, 4),
+    consumo_relacao_esperado: relacao === null ? null : arred(relacao, 6),
     farol_consumo: farol,
     farol_consumo_motivo: motivo,
     faixa_tolerancia_aplicada: faixa,
