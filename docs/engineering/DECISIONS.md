@@ -12482,6 +12482,8 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 10. **Nomes:** venda e consumo interno são o Abate com destino; compra é a entrada de animais.
 11. **As contas são domínio puro com espelho no servidor** e teste de paridade: `passagensDoCocho.js`, `saldoDoCocho.js` e `reajustePorMedicao.js`.
 12. **Depois de qualquer gravação no rebanho, o mapa relê também os dados do cocho**, para o nível mostrar as passagens na hora.
+13. **Quem soma as linhas do lote conta cada grupo uma vez só.** O helper `linhasParaContar` (domínio puro, com espelho no servidor) tira as linhas canceladas, conta a linha do lançamento pelas cabeças da passagem dela e junta as passagens do mesmo grupo no mesmo ciclo numa linha só: 120 → 70 + 50 dá 120, nunca 240. Usam o helper o histórico de suplementação do lote, o histórico de movimentações e o peso médio do fechamento no app; o animal-dia das linhas com passagem vem do rateio. No servidor, a conferência do cancelamento do lançamento ignora as linhas do servidor (`linhaDoServidor`); antes, uma saída parcial fazia o cancelamento ser recusado com `rateio_divergente`. Ciclo antigo continua igual.
+14. **`src/domain/suplementacao/reajustePorMedicao.js`** fica justificado em `orphanAllowlist` (`config/mapa-manejo-scope.json`): o servidor usa o espelho, e esta cópia é a referência do teste de paridade; o app passa a usá-la na fatia 5 (leitura como ajuste).
 
 ### Exemplos que os testes conferem
 

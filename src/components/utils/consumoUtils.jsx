@@ -18,6 +18,7 @@ import { buildTimeWeightedLoteAllocations } from "../suplementacao/timeWeightedA
 import { calcularFechamentoConsumo, pesoMedioDoPeriodo, PATCH_REABERTURA_CONSUMO } from "@/domain/suplementacao/fechamentoConsumo";
 import { diasDeConsumo } from "@/domain/suplementacao/contasDoCocho";
 import { ratearCicloPelasPassagens, linhaTemPassagem } from "@/domain/suplementacao/saldoDoCocho";
+import { linhaDoServidor } from "@/domain/suplementacao/passagensDoCocho";
 import { somarDias } from "@/lib/diaCivil";
 
 export const parseDateLocal = (value) => {
@@ -271,9 +272,11 @@ export function calcularFechamentoDePeriodo({
     custoUnitarioKg,
     compartilhado,
     // Etapa 5 (D-PROD-412): a linha lançada sem peso usa o peso do grupo no rebanho no início do período.
+    // D-PROD-440: o peso do período corrige o peso vivo do LANÇAMENTO; as passagens que o servidor criou (sem peso
+    // nem curva) ficam fora, como antes delas.
     pesoMedio: pesoMedioDoPeriodo({
       evento,
-      lotesDoEvento: (lotesDoEvento || []).map((l) => {
+      lotesDoEvento: (lotesDoEvento || []).filter((l) => !linhaDoServidor(l)).map((l) => {
         const pesoDoRebanho = Number(alocacaoMap.get(chaveDaLinha(l))?.pesoMedioKg || 0);
         return !(Number(l?.peso_medio_lote_kg) > 0) && pesoDoRebanho > 0 ? { ...l, peso_medio_lote_kg: pesoDoRebanho } : l;
       }),

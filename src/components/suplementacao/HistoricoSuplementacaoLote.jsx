@@ -7,6 +7,7 @@ import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheSe
 import { formatDateBR } from "../utils/pecuariaUtils";
 import { formatConsumoGramasCabDia, formatConsumoKgCabDia, formatQuantidadeTecnica } from "./formatters";
 import { calcularResumoHistorico, filtrarHistoricoPorMeses, montarSerieConsumoDiario, montarSerieMensal } from "./suplementacaoResumoUtils";
+import { linhasParaContar } from "@/domain/suplementacao/passagensDoCocho";
 function DesvioIndicador({ real, esperado }) {
   if (!esperado || esperado <= 0 || !real) return <span className="text-slate-400">-</span>;
   const desvio = ((real - esperado) / esperado) * 100;
@@ -46,7 +47,8 @@ export default function HistoricoSuplementacaoLote({ loteId, loteNome }) {
     enabled: !!empresaSelecionadaId && !!loteId,
   });
 
-  const historicoFiltrado = useMemo(() => filtrarHistoricoPorMeses(historico, periodoMeses), [historico, periodoMeses]);
+  // D-PROD-440: as passagens do mesmo grupo no mesmo ciclo contam como UMA linha (sem somar as cabeças em dobro).
+  const historicoFiltrado = useMemo(() => filtrarHistoricoPorMeses(linhasParaContar(historico), periodoMeses), [historico, periodoMeses]);
   const resumo = useMemo(() => calcularResumoHistorico(historicoFiltrado), [historicoFiltrado]);
   const dadosGraficoConsumo = useMemo(() => montarSerieConsumoDiario(historicoFiltrado), [historicoFiltrado]);
   const dadosGraficoMensal = useMemo(() => montarSerieMensal(historicoFiltrado), [historicoFiltrado]);

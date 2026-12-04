@@ -24,6 +24,8 @@
  *        rateio, sem mexer em estoque, quantidades ou fator
  * T4-08  isolamento por cliente
  * T4-09  PATCH de app antigo com `fechado_por_tipo = 'movimentacao_gado'` → 409 "Atualize o app"
+ * T4-11  leitores: lançamento atrasado (a saída parcial já estava gravada) → a parte que saiu é linha do servidor; o
+ *        cancelamento do lançamento conta só as linhas do lançamento (não recusa por `rateio_divergente`)
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -455,5 +457,26 @@ describe('D-PROD-440 — tenant e app antigo', () => {
     assert.match(r.json().message ?? r.body, /Atualize o app/);
     assert.deepEqual(await eventoDb(m.evento.id), antes, 'nada gravado no cocho');
     assert.equal((await prisma().posicaoRebanho.findUnique({ where: { id: m.posA.id } })).quantidade_cabecas, 0, 'a movimentação já gravada continua');
+  });
+});
+
+describe('D-PROD-440 — leitores das linhas', () => {
+  test('T4-11 lançamento atrasado com saída parcial já gravada: o cancelamento conta só as linhas do lançamento', async () => {
+    const x = await cenario();
+    const a = await entrada(x, { area: x.A, cabecas: 120, nome: 'BOIS' });
+    // A saída parcial (50 de 120 no dia 3) é gravada ANTES do lançamento do dia 0 (lançamento atrasado).
+    await transferir(x, { posicao: a.posicao, cabecas: 50, destino: x.B, dia: D[3] });
+    const l = ok(await lancar(x, { data: D[0], kg: 420, evento: { sobra_kg: 0 }, grupos: [{ posicao: a.posicao, cabecas: 120, esperadoKgDia: 39.6 }] }));
+    const linhas = await linhasDoEvento(x, l.evento.id);
+    assert.equal(linhas.length, 2, JSON.stringify(linhas));
+    const doLancamento = linhas.find((p) => p.passagem_chave === `l:${p.id}`);
+    const saiu = linhas.find((p) => p.passagem_chave !== `l:${p.id}`);
+    // A linha do lançamento guarda as 120 cabeças lançadas; a passagem dela tem as 70 que ficaram.
+    assert.deepEqual([doLancamento.cabecas_na_area, doLancamento.passagem_cabecas, saiu.cabecas_na_area], [120, 70, 50]);
+
+    const r = await chamar('POST', `/suplementacao-eventos/${l.evento.id}/cancelamento`, x.token, { empresa_id: x.e.id, operation_id: op('canc'), motivo: 'lançado por engano' });
+    assert.ok(r.statusCode === 200 || r.statusCode === 201, r.body);
+    assert.equal((await eventoDb(l.evento.id)).situacao, 'cancelado');
+    assert.equal((await linhasDoEvento(x, l.evento.id)).length, 0, 'as linhas do lançamento cancelado saem');
   });
 });

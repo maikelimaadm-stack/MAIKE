@@ -58,6 +58,7 @@ import {
   desfazerFatoresAprendidos,
 } from './fatorDoGrupoCocho.js';
 import { sincronizarPassagensDoCiclo } from './passagensCocho.js';
+import { linhaDoServidor } from './passagensDoCocho.js';
 import { desfazerReajusteDoAbastecimento } from './reajusteCocho.js';
 import { CAMPOS_PATCH_PERMITIDOS as CAMPOS_FECHAMENTO_LOTE } from '../suplementacaoLotes/suplementacaoLoteService.js';
 import { SITUACAO_CANCELADO, documentoCancelado, diaDoLancamento, eventosAtivosDoCocho, lerParaAtualizar, textoOuNulo, travarCocho } from './suplementacaoCocho.js';
@@ -341,8 +342,9 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
       AND "createdAt" >= ${desde} AND "createdAt" <= ${ate} AND response_json->'evento'->>'id' = ${N.id}`);
   if (recibos.length !== 1) throw bloqueado('sem_recibo');
   const reciboLancamento = recibos[0];
-  // D-PROD-440: as linhas que o servidor criou para as passagens (gado que entrou no ciclo) não são do lançamento.
-  const lotesDoLancamento = lotesN.filter((l) => l.dados?.passagem_aberta_por?.tipo !== 'evento_rebanho');
+  // D-PROD-440: as linhas que o servidor criou para as passagens (quem entrou, a parte que saiu de uma linha do
+  // lançamento, a conferência do dia do abastecimento; chave ≠ `l:<id>`) não são do lançamento.
+  const lotesDoLancamento = lotesN.filter((l) => !linhaDoServidor({ ...(l.dados ?? {}), id: l.id }));
   if (Number(reciboLancamento.response_json?.lotes_gravados) !== lotesDoLancamento.length) {
     throw bloqueado('rateio_divergente', { lotes_gravados: reciboLancamento.response_json?.lotes_gravados ?? null, lotes_atuais: lotesDoLancamento.length });
   }

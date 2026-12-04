@@ -196,5 +196,12 @@
     "LancamentoTarefaForm",
     "TiposDocumento"
   ],
-  "orphanAllowlist": []
+  "orphanAllowlist": [
+    {
+      "path": "src/domain/suplementacao/reajustePorMedicao.js",
+      "justification": "Conta pura do reajuste por medição no pasto vazio. O servidor usa o espelho (backend/src/modules/suplementacaoEventos/reajustePorMedicao.js), e esta cópia é a referência do teste de paridade app × servidor; o app só passa a usá-la na leitura como ajuste (fatia 5).",
+      "dynamicConsumer": "tests/smoke/passagensDoCochoParidade.test.js",
+      "decision": "D-PROD-440"
+    }
+  ]
 }

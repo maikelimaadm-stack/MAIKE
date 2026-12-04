@@ -44,6 +44,16 @@ const reconstruir = (mod, { mudancas, medicoes, fim = null }) =>
 const PASSAGENS = Object.fromEntries(Object.entries(RECONSTRUCOES).map(([nome, e]) => [nome, reconstruir(appPassagens, e).passagens]));
 
 describe("passagensDoCocho — o app e o servidor dão o mesmo resultado", () => {
+  it("linhaDoServidor e linhasParaContar (saída parcial, cancelada, ciclo antigo)", () => {
+    const lanc = { id: "l1", suplementacao_evento_id: "ev", posicao_id: "p", cabecas_na_area: 120, consumo_esperado_pv_lote_kg: 39.6, passagem_chave: "l:l1", passagem_de: D[0], passagem_cabecas: 70, animal_dias_periodo: 840, consumo_por_cabeca_dia_kg: 0.275, consumo_total_lote_periodo_kg: 231 };
+    const saiu = { id: "s1", suplementacao_evento_id: "ev", posicao_id: "p", cabecas_na_area: 50, consumo_esperado_pv_lote_kg: 16.5, passagem_chave: "l:l1|s:x", passagem_de: D[0], passagem_cabecas: 50, animal_dias_periodo: 150, consumo_por_cabeca_dia_kg: 0.33, consumo_total_lote_periodo_kg: 49.5 };
+    const velha = { id: "v1", suplementacao_evento_id: "ev-velho", lote_id: "x", cabecas_na_area: 30 };
+    for (const linhas of [[saiu, lanc], [lanc], [{ ...saiu, situacao: "cancelado" }, lanc, velha], [velha], [], null]) {
+      expect(appPassagens.linhasParaContar(linhas), JSON.stringify(linhas)).toEqual(srvPassagens.linhasParaContar(linhas));
+    }
+    for (const l of [lanc, saiu, velha, { id: " a ", passagem_chave: "l:a" }, null]) expect(appPassagens.linhaDoServidor(l)).toBe(srvPassagens.linhaDoServidor(l));
+  });
+
   it("exporta as mesmas funções e constantes", () => {
     expect(Object.keys(srvPassagens).sort()).toEqual(Object.keys(appPassagens).sort());
     expect(appPassagens.FIM_PASSAGEM).toEqual(srvPassagens.FIM_PASSAGEM);

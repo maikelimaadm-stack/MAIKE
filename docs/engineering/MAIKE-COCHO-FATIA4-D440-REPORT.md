@@ -19,6 +19,12 @@ FATIA 4 — Passagens do grupo no cocho · branch claude/cocho-fatia-4-passagens
 5. **Medição no pasto vazio reajusta quem saiu** (fora de 15% da base). O aprendizado segue o gado até o pasto de destino.
 6. **Movimentação atrasada num ciclo fechado** refaz as passagens e o rateio daquele ciclo, sem mexer em estoque, quantidades ou fator.
 7. **App antigo:** o PATCH que fechava o ciclo pela movimentação recebe 409 com "Atualize o app".
+8. **Quem soma as linhas do lote não conta em dobro.** Cada passagem é uma linha, então uma saída parcial (120 → 70 + 50) poderia aparecer como 240 cabeças ou como dois lançamentos. O helper `linhasParaContar` junta as passagens do mesmo grupo no ciclo e tira as canceladas. Corrigidos:
+   - histórico de suplementação do lote (1 lançamento, 120 cabeças);
+   - histórico de movimentações (uma "Nutrição" por grupo e ciclo);
+   - animal-dia no resumo (quem saiu no dia 3 não conta 12 dias);
+   - peso médio do fechamento no app (as linhas do servidor, sem peso, ficam fora);
+   - **no servidor, um defeito real:** cancelar o lançamento depois de uma saída parcial era recusado com `rateio_divergente`. Agora passa.
 
 ## Decisões sobre as ambiguidades
 
@@ -38,9 +44,10 @@ FATIA 4 — Passagens do grupo no cocho · branch claude/cocho-fatia-4-passagens
 14. **Nomes:** venda e consumo interno são o Abate com destino; compra é a entrada de animais.
 15. App antigo: `fechamentos` na fila são ignorados; PATCH `movimentacao_gado` dá 409.
 
-Duas regras a mais, decididas durante a fatia:
+Três regras a mais, decididas durante a fatia:
 - **Todo lançamento novo já nasce carimbado** com as passagens de abertura, mesmo sem movimentação, para o fechamento sempre ratear pelas passagens. Só o ciclo antigo (sem carimbo e sem movimentação) fica como o app mandou.
 - **Movimentação no dia do abastecimento** registrada antes do lançamento já está nas cabeças de abertura e não abre passagem de novo.
+- **Leitores das linhas** contam cada grupo uma vez por ciclo (`linhasParaContar`); ciclo antigo continua igual.
 
 ## Exemplos do plano (esperado × obtido)
 
@@ -77,7 +84,7 @@ Conferidos com valor exato nas funções puras (`tests/smoke/passagensDoCocho.te
 ## Arquivos e funções (nomes reais)
 
 **Domínio puro, com espelho no servidor e paridade**
-- `src/domain/suplementacao/passagensDoCocho.js`: `diasDaPassagem`, `passagemDaLinha`, `esperadoPorCabecaDaLinha`, `esperadoDoGrupoKgDia`, `consumoEstimadoDaSaida`, `aplicarSaida`, `aplicarEntrada`, `reconstruirPassagens`, `camposDaPassagem`.
+- `src/domain/suplementacao/passagensDoCocho.js`: `linhasParaContar`, `linhaDoServidor`, `diasDaPassagem`, `passagemDaLinha`, `esperadoPorCabecaDaLinha`, `esperadoDoGrupoKgDia`, `consumoEstimadoDaSaida`, `aplicarSaida`, `aplicarEntrada`, `reconstruirPassagens`, `camposDaPassagem`.
 - `src/domain/suplementacao/saldoDoCocho.js`: `ritmoNoDia`, `trechosDeRitmo`, `saldoEstimadoNoDia`, `presencaNoCiclo`, `ratearCicloPelasPassagens`, `saldoDoNivel`.
 - `src/domain/suplementacao/reajustePorMedicao.js`: `TOLERANCIA_REAJUSTE`, `medicaoNoPastoVazio`, `reajusteDaPassagem`, `dividirReajuste`, `relacaoDaPassagem`.
 
@@ -91,17 +98,20 @@ Conferidos com valor exato nas funções puras (`tests/smoke/passagensDoCocho.te
 **App**
 - `src/components/lotes/FormularioMovimentacaoLote.jsx`, `src/components/mapa/DetalhesLote.jsx`, `src/services/manejoRebanhoService.js`: saem as perguntas e os `fechamentos`.
 - `src/components/mapa/invalidarCachesMapa.js`: os dados do cocho entram na releitura depois de gravar no rebanho.
+- `src/components/suplementacao/HistoricoSuplementacaoLote.jsx`, `suplementacaoResumoUtils.jsx` (`animalDiasDaLinha`), `src/components/lotes/HistoricoMovimentacoes.jsx`: contam cada grupo uma vez.
+- `config/mapa-manejo-scope.json`: `reajustePorMedicao.js` justificado em `orphanAllowlist` (referência da paridade; o app usa na fatia 5).
 - `src/domain/suplementacao/nivelSuplementacao.js`, `fechamentoConsumo.js`, `src/components/utils/consumoUtils.jsx`, `src/components/suplementacao/timeWeightedAllocation.jsx`, `src/services/suplementacaoService.js`: nível e rateio pelas passagens.
 
 ## Testes
 
 - **App (vitest):**
   - `passagensDoCocho.test.js` (novo): 15/15;
-  - `passagensDoCochoParidade.test.js` (novo): 34/34;
+  - `passagensDoCochoParidade.test.js` (novo): 35/35, com `linhasParaContar` e `linhaDoServidor`;
+  - `passagensLeitores.test.js` (novo, 7 casos) e o caso D-PROD-440 de `historicoMovimentacoes.test.jsx`: os 23 arquivos dos módulos tocados, 326/326;
   - movimentação (27 arquivos que tocam o formulário, o detalhe do lote e o serviço do rebanho): 300/300;
   - nível, fechamento e rateio (15 arquivos): 306/306.
 - **Servidor** (cada frente num banco próprio, porque o banco local compartilhado tinha limpeza concorrente entre as frentes):
-  - `cochoFatia4D440.test.mjs` (novo, T4-01 a T4-10): 10/10;
+  - `cochoFatia4D440.test.mjs` (novo, T4-01 a T4-11): 11/11. O T4-11 (cancelar o lançamento depois de uma saída parcial) falhava antes da correção com `rateio_divergente`;
   - `cochoFatia1D437`: 26/26 (T1-09 passa a esperar 10 kg/dia, a regra nova; T1-13 espera o 409 do app antigo);
   - `cochoFatia2D438` 11/11; `cochoFatia3D439` 2/2; `suplementacaoCancelamentoCocho` 25/25; `suplementacaoCancelamentoCochoVinculos` 2/2; `leituraCochoNativo` 15/15;
   - rebanho: `rebanhoModeloNovoComandos` 12/12, `rebanhoModeloNovoIdentificador` 5/5, `r2eR5CancelamentoLedger` 8/8, `r1CorrecaoEntradaLote` 30/30, `rebanhoEtapa3b1ModeloUnico` 5/5, `exclusaoMovimentacaoLedger` 28/28, `entradaAnimaisLinhas` 9/9, `r2eR1ManejosLedger` 11/11, `r2eR5NascimentoMaternoLedger` 14/14, `motorEstornoCochoTransferencia` 13/13, `loteExclusaoCancelados` 19/19.

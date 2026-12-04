@@ -678,3 +678,100 @@ export const diaSeguinte = (dia) => somarDias(dia, 1);
 
 /** b − a em dias. @param {string} a @param {string} b */
 export const diasEntreDias = (a, b) => diasEntre(a, b);
+
+/**
+ * A linha é uma passagem que o SERVIDOR criou (`passagem_chave` ≠ `l:<id da linha>`)? A linha do lançamento não tem
+ * chave (ciclo antigo) ou tem `l:<id dela>`. Linha achatada (`id` + os campos de `dados`).
+ * @param {any} linha
+ * @returns {boolean}
+ */
+export const linhaDoServidor = (linha) => {
+  const chave = texto(linha?.passagem_chave);
+  return chave !== null && chave !== `l:${texto(linha?.id) ?? ''}`;
+};
+
+/** Campos que se SOMAM quando as passagens de um mesmo grupo viram uma linha só. */
+const CAMPOS_SOMADOS = Object.freeze([
+  'cabecas_na_area', 'peso_consumo_lote', 'consumo_esperado_pv_lote_kg', 'consumo_total_lote_periodo_kg', 'animal_dias_periodo',
+  'percentual_consumo_lote',
+]);
+
+/**
+ * A linha do LANÇAMENTO de um ciclo com passagens conta pelas cabeças da passagem dela (a linha guarda as cabeças
+ * lançadas em `cabecas_na_area`; quem saiu está em outra linha). A do servidor já traz as cabeças da passagem.
+ * @param {any} linha
+ */
+const contadaPelaPassagem = (linha) => {
+  if (linhaDoServidor(linha) || diaOuNulo(linha?.passagem_de) === null || num(linha?.passagem_cabecas) === null) return linha;
+  const cabecas = Math.round(naoNegativo(linha.passagem_cabecas));
+  const porCabeca = esperadoPorCabecaDaLinha(linha);
+  return {
+    ...linha,
+    cabecas_na_area: cabecas,
+    peso_consumo_lote: cabecas,
+    consumo_esperado_pv_lote_kg: porCabeca === null ? linha.consumo_esperado_pv_lote_kg ?? null : esperadoDoTotal(cabecas, porCabeca),
+  };
+};
+
+/**
+ * Soma duas linhas do mesmo grupo (posição) do mesmo ciclo. A identidade (id, data, produto, peso…) é a da linha do
+ * lançamento quando houver; consumo/cabeça/dia = média pelos animal-dia (sem eles, o da base).
+ * @param {any} a @param {any} b
+ */
+const somarLinhas = (a, b) => {
+  const base = linhaDoServidor(a) && !linhaDoServidor(b) ? b : a;
+  /** @type {Record<string, unknown>} */
+  const soma = { ...base };
+  for (const campo of CAMPOS_SOMADOS) {
+    const x = num(a?.[campo]);
+    const y = num(b?.[campo]);
+    soma[campo] = x === null && y === null ? base[campo] ?? null : arred((x ?? 0) + (y ?? 0), 6);
+  }
+  const adA = num(a?.animal_dias_periodo);
+  const adB = num(b?.animal_dias_periodo);
+  const pcA = num(a?.consumo_por_cabeca_dia_kg);
+  const pcB = num(b?.consumo_por_cabeca_dia_kg);
+  if (adA !== null && adB !== null && adA + adB > 0 && pcA !== null && pcB !== null) {
+    soma.consumo_por_cabeca_dia_kg = arred((pcA * adA + pcB * adB) / (adA + adB), 6);
+  }
+  return soma;
+};
+
+/**
+ * As linhas de `SuplementacaoLote` que valem para CONTAR e LISTAR (cabeças, esperado, consumo, animal-dia, número de
+ * lançamentos), linhas achatadas. Ciclo (evento) sem nenhuma passagem (`passagem_chave`): as linhas como vieram
+ * (o mesmo array quando nenhum ciclo tem passagens). Ciclo com passagens: sem as canceladas; a linha do lançamento
+ * conta pelas cabeças da passagem dela (não pelas lançadas) e as passagens do mesmo grupo (posição) viram UMA linha,
+ * com as cabeças, o esperado, o consumo e os animal-dia somados (120 lançadas → 70 que ficaram + 50 que saíram = 120,
+ * nunca 120 + 50). A linha somada fica no lugar da primeira linha do grupo.
+ * @param {any[]|null|undefined} linhas
+ * @returns {any[]}
+ */
+export const linhasParaContar = (linhas) => {
+  const lista = Array.isArray(linhas) ? linhas : [];
+  const eventoDe = (/** @type {any} */ l) => texto(l?.suplementacao_evento_id) ?? '';
+  const comPassagens = new Set(lista.filter((l) => texto(l?.passagem_chave) !== null).map(eventoDe));
+  if (!comPassagens.size) return lista;
+  /** @type {any[]} */
+  const saida = [];
+  /** @type {Map<string, number>} */
+  const grupos = new Map();
+  for (const l of lista) {
+    const evento = eventoDe(l);
+    if (!comPassagens.has(evento)) {
+      saida.push(l);
+      continue;
+    }
+    if (l?.situacao === 'cancelado') continue;
+    const contada = contadaPelaPassagem(l);
+    const chave = `${evento}\u0000${texto(l?.posicao_id) ?? texto(l?.lote_id) ?? `#${texto(l?.id) ?? saida.length}`}`;
+    const i = grupos.get(chave);
+    if (i === undefined) {
+      grupos.set(chave, saida.length);
+      saida.push(contada);
+    } else {
+      saida[i] = somarLinhas(saida[i], contada);
+    }
+  }
+  return saida;
+};
