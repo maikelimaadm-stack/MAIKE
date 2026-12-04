@@ -108,7 +108,17 @@ O teste `tests/smoke/contasDoCocho.test.js` confere cada número com valor exato
   - `cochoFatia2D438.test.mjs`: T2-01 a T2-11, 11/11;
   - também passaram `cochoFatia1D437` (26/26), `suplementacaoCancelamentoCocho` (25/25), os testes do rebanho modelo novo e os testes de migrations antigas;
   - deploy: `premerge-migrate` 254/254 e `preflight-schema` 11/11.
-- **`npm run verify:all`:** VERIFY_ALL_RESULTADO
+- **`npm run verify:all` local** (`457d4b44b`):
+  - todas as etapas estáticas passaram (gates, tipos, lint, build);
+  - app: 440 arquivos, 5.054/5.054 testes;
+  - servidor: 2.543 de 2.550 testes passaram, 6 estão marcados como "a fazer" e 1 falhou, num arquivo que esta fatia não toca. É o mesmo da fatia 1: `estoqueP0ReconciliacaoR2` RX1 ("1361 linhas de AuditLog lidas, orçamento 250"). O teste mede quantas linhas de AuditLog são lidas, e o banco local está cheio de rodadas anteriores. No CI, com banco limpo, passou;
+  - desta vez o `transporteNativo` passou, porque a rodada já tinha `FRONTEND_ORIGINS`.
+- **CI da PR #531** (`457d4b44b`): **verde em todos os jobs**:
+  - classify;
+  - estatico;
+  - smoke 1/2 e 2/2;
+  - backend 1/4 a 4/4;
+  - verify:all.
 
 ## Decisão
 
