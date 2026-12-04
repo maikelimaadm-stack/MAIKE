@@ -32,7 +32,8 @@ import {
 } from '@/components/utils/consumoUtils';
 import { comandoLancamentoComLotes } from '@/apis/suplementacao-eventos';
 import { consultarCabecasNoPeriodoServidor, listarPosicoesRebanhoServidor } from '@/apis/lotes';
-import { alocacoesPeloRebanhoDoPasto } from '@/components/suplementacao/timeWeightedAllocation';
+import { alocacoesPeloRebanhoDoPasto, alocacoesPelasPassagens } from '@/components/suplementacao/timeWeightedAllocation';
+import { linhaTemPassagem } from '@/domain/suplementacao/saldoDoCocho';
 import { listFormulacoesOpcoesLancamento } from '@/apis/formulacoes';
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { contadorDeCopiasDoAparelho } from '@/lib/offline/copiasDoAparelho';
@@ -275,10 +276,20 @@ const sobraHerdadaDoEvento = async (evento) => {
  * no período (`GET /rebanho/periodo`), não o cadastro de entrada congelado. Sem internet (ou com erro na consulta), a
  * lista volta vazia e o fechamento usa o rateio simples pelas cabeças do lançamento (o mesmo de sempre). As linhas
  * antigas (só `lote_id`) seguem o cálculo de antes.
+ *
+ * D-PROD-440 (fatia 4): o ciclo com PASSAGENS (linhas com `passagem_de`, gravadas pelo servidor na movimentação do
+ * gado) é alocado por elas (`alocacoesPelasPassagens`, chave = id da linha), sem consulta ao servidor; as linhas sem
+ * passagem seguem o rateio de antes (por lote / pelo rebanho do pasto).
  */
 export const calcularAlocacoesDoPeriodo = async ({ evento, diasPeriodo, consumoTotal }) => {
   const todosLotesSupl = await listLotesSuplementacao();
-  const doEvento = todosLotesSupl.filter((l) => l.suplementacao_evento_id === evento.id);
+  const doEvento = todosLotesSupl.filter((l) => l.suplementacao_evento_id === evento.id && l.situacao !== 'cancelado');
+  const passagens = doEvento.filter(linhaTemPassagem);
+  if (passagens.length) {
+    const inicio = String(evento.data_lancamento ?? '').slice(0, 10);
+    const fim = inicio ? somarDias(inicio, Math.max(1, Math.round(Number(diasPeriodo) || 1))) : '';
+    return fim ? alocacoesPelasPassagens({ passagens, inicio, fim, consumoTotalPeriodo: consumoTotal }) : [];
+  }
   const posicaoIds = [...new Set(doEvento.map((l) => l.posicao_id).filter((id) => typeof id === 'string' && id))];
   if (posicaoIds.length) {
     const de = String(evento.data_lancamento ?? '').slice(0, 10);
@@ -636,13 +647,30 @@ const reajustarLancamentoDoCocho = async (p, { ultimoErro }) => {
   };
 };
 
+/**
+ * D-PROD-440 — os pastos do cocho no lançamento (`area_ids`, ou `area_id`), sem repetir.
+ * @param {any} p payload do lançamento
+ * @returns {string[]}
+ */
+const pastosDoLancamento = (p) => {
+  const ev = p?.evento ?? {};
+  const lista = [...(Array.isArray(ev.area_ids) ? ev.area_ids : []), ev.area_id];
+  return [...new Set(lista.filter((a) => typeof a === 'string' && a))];
+};
+
 // D-PROD-437: o payload guardado continua o MESMO (versão 1): o fechamento é montado no envio, a partir de
 // `fechamento` + `evento_anterior_id` — os registros já na fila sobem com o fechamento dentro do comando.
 registrarTipoDeEnvio({
   tipo: TIPO_LANCAMENTO_COCHO,
   versao: 1,
   offline: true,
-  recursos: (p) => [`cocho:${p?.evento?.ponto_suplementacao_id ?? ''}`, ...(p?.saida?.local_origem_id ? [`estoque:${p.saida.local_origem_id}`] : [])],
+  // D-PROD-440: + o rebanho de cada pasto do cocho — o motor ordena o lançamento e a movimentação do gado do mesmo
+  // pasto (as passagens do ciclo dependem da ordem dos dois).
+  recursos: (p) => [
+    `cocho:${p?.evento?.ponto_suplementacao_id ?? ''}`,
+    ...(p?.saida?.local_origem_id ? [`estoque:${p.saida.local_origem_id}`] : []),
+    ...pastosDoLancamento(p).map((a) => `rebanho:area:${a}`),
+  ],
   rotulo: (p) => `Lançamento · ${p?.evento?.ponto_nome ?? 'cocho'}`,
   atualiza: ['eventosSuplementacao', 'suplementacaoLote', 'movimentacaoEstoque', 'estoqueLotes'],
   enviar: executarLancamentoDoCocho,

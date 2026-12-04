@@ -37,6 +37,7 @@ import {
   recortarPelaFronteira,
 } from "@/domain/lotes/historicoMovimentacoes";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { linhasParaContar } from "@/domain/suplementacao/passagensDoCocho";
 
 // `ui/card` é forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Card = CardUi;
@@ -270,7 +271,8 @@ export default function HistoricoMovimentacoes({ lotes = [], lotesIds = [], area
     };
 
     const suplementacoes = filtrarRegistrosDeLote({
-      registros: registros.suplementacoes,
+      // D-PROD-440: as passagens do mesmo grupo no mesmo ciclo do cocho viram um item só (cabeças sem dobra).
+      registros: linhasParaContar(registros.suplementacoes),
       loteId: idDoGrupoDoRegistro,
       loteNome: (r) => r.lote_nome,
       criadoEm: (r) => r.created_date || r.data_lancamento,

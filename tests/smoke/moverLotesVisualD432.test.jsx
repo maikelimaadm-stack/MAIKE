@@ -10,7 +10,6 @@ import { readFileSync } from "node:fs";
 
 vi.mock("@/services/mapaService", () => ({ listarTodosPontosSuplementacao: vi.fn(async () => []) }));
 vi.mock("@/services/loteManejoService", () => ({ listarEventosSuplementacao: vi.fn(async () => []) }));
-vi.mock("@/services/suplementacaoService", () => ({ prepararFechamentoPeriodo: vi.fn() }));
 const SETOR_AREAS = vi.hoisted(() => ({
   setores: [{ id: "s1", nome: "SETOR 1" }],
   areas: [{ id: "area-a", nome: "PASTO A", setor_id: "s1" }, { id: "area-b", nome: "PASTO B", setor_id: "s1" }],

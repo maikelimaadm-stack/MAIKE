@@ -1,10 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import {
-  listarProdutosDaEmpresa,
-  criarEventoSuplementacao,
-  registrarSuplementacaoEmLote,
-} from "@/services/loteManejoService";
 import { areaPorId } from "@/domain/lotes/movimentacaoLote";
 import { getCurrentUser } from "@/services/sessionService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -92,8 +87,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   /** R2E-P1 (D-PROD-107): o mapa entregou POSIÇÕES do ledger (empresa ativada), não Lotes. */
   const modoLedger = (lotes || []).some(ehPosicaoDoLedger);
   const transferenciaEmAndamento = useRef(false);
-  /** PR174-R1: aviso quando a transferência gravou e um passo seguinte (fechamento do consumo, sobras) falhou. */
-  const avisoSobrasLedger = useRef(/** @type {string|null} */ (null));
   /** D-PROD-429: a transferência ficou guardada no aparelho (sem internet). */
   const transferenciaGuardada = useRef(false);
   // PR174-R1 (D-PROD-107): no ledger TODOS os manejos (Morte, Abate, Nascimento,
@@ -317,86 +310,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       }
       const areaEntrada = areaPorId(areasConhecidas, formData.area_entrada_id);
 
-      /**
-       * Sobras do cocho do destino: abre o novo lançamento de suplementação com
-       * a sobra anterior e o vincula às cabeças que ficaram na área de destino.
-       * No ledger (PR174-R1) isto é um PASSO SEPARADO, depois do comando da
-       * transferência: as linhas citam posições e o servidor grava posicao_id +
-       * lote_id da entrada (resolverPosicoesNosDocumentos).
-       */
-      const registrarSobrasNoDestino = async (lotesAtualizadosDestino) => {
-        const totalMovimentado = formData.mover_todos === 'sim'
-          ? lotes.reduce((sum, lote) => sum + Number(lote.quantidade_cabecas || 0), 0)
-          : (formData.movimentacoes || []).reduce((sum, mov) => sum + Number(mov.quantidade || 0), 0);
-
-        const produtosEmpresa = await listarProdutosDaEmpresa(empresaSelecionadaId);
-        const lotesParaHistoricoSuplementacao = lotesAtualizadosDestino.filter((lote) =>
-          lote.area_atual_id === formData.area_entrada_id &&
-          lote.status === 'Ativo' &&
-          Number(lote.quantidade_cabecas || 0) > 0
-        );
-        const totalCabecasHistorico = lotesParaHistoricoSuplementacao.reduce((sum, lote) => sum + Number(lote.quantidade_cabecas || 0), 0);
-        const pesoMedioHistorico = totalCabecasHistorico > 0
-          ? lotesParaHistoricoSuplementacao.reduce((sum, lote) => sum + Number(lote.peso_medio_kg || 0) * Number(lote.quantidade_cabecas || 0), 0) / totalCabecasHistorico
-          : 0;
-
-        for (const sobra of formData.sobras_destino_aproveitar) {
-          const produtoSobra = produtosEmpresa.find((produto) => produto.id === sobra.produto_id || produto.nome_produto === sobra.produto) || null;
-          const percentualPV = Number(produtoSobra?.percentual_consumo_pv || 0);
-          const consumoEsperadoGrupo = percentualPV > 0 && pesoMedioHistorico > 0
-            ? (pesoMedioHistorico * (percentualPV / 100)) * totalCabecasHistorico
-            : null;
-          const novoEventoSuplementacao = await criarEventoSuplementacao({
-            empresa_id: empresaSelecionadaId,
-            ponto_suplementacao_id: sobra.ponto_id,
-            ponto_nome: sobra.ponto_nome,
-            area_id: formData.area_entrada_id,
-            area_nome: areaEntrada?.nome || '',
-            area_ids: [formData.area_entrada_id],
-            area_nomes: [areaEntrada?.nome || ''].filter(Boolean),
-            data_lancamento: formData.data_movimentacao,
-            produto: sobra.produto,
-            produto_id: sobra.produto_id || null,
-            tipo_consumo: sobra.tipo_consumo || null,
-            quantidade_total_kg: 0,
-            sobra_kg: Number(sobra.sobra_kg || 0),
-            dias_periodo: null,
-            consumo_diario_grupo_kg: null,
-            total_cabecas_afetadas: totalCabecasHistorico || totalMovimentado,
-            peso_medio_lotes_kg: pesoMedioHistorico || null,
-            consumo_esperado_pv_kg: consumoEsperadoGrupo,
-            percentual_consumo_pv_usado: percentualPV > 0 ? percentualPV : null,
-            observacoes: `Novo lançamento de consumo aberto automaticamente após movimentação, aproveitando sobra anterior de ${Number(sobra.sobra_kg || 0).toFixed(2)} kg.`,
-          });
-
-          if (lotesParaHistoricoSuplementacao.length > 0) {
-            await registrarSuplementacaoEmLote(lotesParaHistoricoSuplementacao.map((lote) => ({
-              empresa_id: empresaSelecionadaId,
-              suplementacao_evento_id: novoEventoSuplementacao.id,
-              lote_id: lote.id,
-              lote_nome: lote.nome,
-              categoria: lote.categoria,
-              // D-PROD-438: o fator do grupo, vindo da posição (nulo = ainda não aprendeu = 1).
-              fator_consumo: lote.fator_consumo ?? 1,
-              peso_medio_lote_kg: Number(lote.peso_medio_kg || 0) || null,
-              consumo_esperado_pv_lote_kg: percentualPV > 0 && Number(lote.peso_medio_kg || 0) > 0
-                ? Number(lote.peso_medio_kg || 0) * (percentualPV / 100) * Number(lote.quantidade_cabecas || 0)
-                : null,
-              data_lancamento: formData.data_movimentacao,
-              produto: sobra.produto,
-              cabecas_na_area: Number(lote.quantidade_cabecas || 0),
-              peso_consumo_lote: Number(lote.quantidade_cabecas || 0),
-              percentual_consumo_lote: totalMovimentado > 0 ? Number(lote.quantidade_cabecas || 0) / totalMovimentado : 0,
-              dias_periodo: null,
-              consumo_unitario_dia: null,
-              consumo_por_cabeca_dia_kg: null,
-              consumo_total_lote_periodo_kg: null,
-            })));
-          }
-        }
-      
-      };
-
       // R2E-P1 (D-PROD-107): empresa no ledger → UM comando do servidor por
       // confirmação (posições + quantidades). Sem validação temporal no
       // navegador (o servidor confere a linha do tempo inteira), sem PATCH/POST
@@ -404,7 +317,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
       // (recusado no topo desta função, antes de qualquer requisição).
       if (modoLedger) {
         const dadosLedger = /** @type {any} */ (formData);
-        avisoSobrasLedger.current = null;
         const { corpo, faltando } = corpoTransferenciaLedger({ empresaId: empresaSelecionadaId, areaDestinoId: dadosLedger.area_entrada_id, data: dadosLedger.data_movimentacao, posicoes: lotes, formData: dadosLedger });
         if (faltando.length || !corpo.itens.length) {
           throw Object.assign(new Error('ledger'), { mensagemTela: `Quantidade maior que as posições desta área (${faltando.map((f) => `${f.categoria}: faltam ${f.faltam}`).join(', ') || 'nada a mover'}). Nada foi gravado.` });
@@ -414,13 +326,8 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         if (!chaveTransferenciaLedger.current) {
           chaveTransferenciaLedger.current = `ledger-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
         }
-        // D-PROD-137 (SUP-01): o fechamento do consumo da ORIGEM, calculado no
-        // passo do consumo, só é gravado com a transferência confirmada (recusa,
-        // cancelamento e offline não deixam período fechado sem o gado ter saído).
-        // D-PROD-429: vai junto da transferência e o envio dela o aplica depois da
-        // confirmação — também quando ela fica guardada sem internet e sobe depois.
-        // Só grava se o período continua aberto (não sobrescreve quem fechou no meio tempo).
-        const fechamentos = Array.isArray(dadosLedger.fechamentos_consumo) ? dadosLedger.fechamentos_consumo : [];
+        // D-PROD-440 (fatia 4): a transferência vai SEM fechamento do cocho. O servidor fecha a passagem de quem saiu
+        // (estimada) e abre a de quem entrou na mesma transação; o ciclo do cocho continua aberto.
         const origens = [...new Set(lotes.filter((l) => corpo.itens.some((i) => i.posicao_id === l.id)).map((l) => l.area_atual_id).filter(Boolean))];
         const nomeOrigem = lotes.find((l) => l.area_atual_id === origens[0])?.area_atual_nome || 'pasto';
         const totalMovido = corpo.itens.reduce((s, i) => s + Number(i.quantidade || 0), 0);
@@ -431,59 +338,22 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
             operationId: chaveTransferenciaLedger.current,
             empresaId: empresaSelecionadaId,
             tela: { rotulo, areas: [...origens, corpo.area_destino_id], area_destino_nome: areaEntrada?.nome ?? null },
-            fechamentos,
           });
         } catch (erro) {
           throw Object.assign(new Error('ledger'), { mensagemTela: mensagemDaTransferenciaLedger(erro) });
         }
         if (envio.aguardandoEnvio) {
-          // As sobras do destino abrem um lançamento novo no cocho: só com internet (o formulário já não as oferece
-          // sem internet). Se a rede caiu bem no envio, com sobras escolhidas, a pessoa fica sabendo.
           transferenciaGuardada.current = true;
-          if (Array.isArray(dadosLedger.sobras_destino_aproveitar) && dadosLedger.sobras_destino_aproveitar.length > 0) {
-            avisoSobrasLedger.current = 'As sobras do cocho do destino NÃO foram registradas: registre a suplementação no cocho do destino quando houver internet.';
-          }
           return [];
         }
         const resposta = /** @type {any} */ (envio.resposta);
-        const avisosFechamento = [];
-        const naoFechados = resposta?.fechamento_consumo?.naoFechados ?? [];
-        const jaFechados = resposta?.fechamento_consumo?.jaFechados ?? [];
-        if (naoFechados.length) {
-          avisosFechamento.push(`Transferência registrada, mas o consumo de ${naoFechados.join(', ')} NÃO foi fechado. Feche-o no cocho (Lançar).`);
-        }
-        if (jaFechados.length) {
-          avisosFechamento.push(`O consumo de ${jaFechados.join(', ')} já tinha sido fechado por outro lançamento e não foi alterado.`);
-        }
-        // A transferência JÁ está gravada. As sobras são um segundo passo
-        // explícito: se falharem, o usuário vê exatamente isso (sem falso
-        // sucesso e sem dizer "nada foi gravado" sobre a transferência).
-        if (Array.isArray(dadosLedger.sobras_destino_aproveitar) && dadosLedger.sobras_destino_aproveitar.length > 0 && !resposta?.replay) {
-          try {
-            const posicoesAtuais = /** @type {any[]} */ ((await refreshMapaCacheEntry('lotes', empresaSelecionadaId, { force: true })) || []);
-            await registrarSobrasNoDestino(posicoesAtuais);
-          } catch (erroSobras) {
-            avisoSobrasLedger.current = `Transferência registrada, mas as sobras do cocho NÃO foram registradas (${/** @type {any} */ (erroSobras)?.message || 'erro'}). Registre a suplementação no cocho do destino.`;
-          }
-        }
-        if (avisosFechamento.length) {
-          avisoSobrasLedger.current = [...avisosFechamento, avisoSobrasLedger.current].filter(Boolean).join(' ');
-        }
         return resposta?.movimentacao ? [resposta.movimentacao] : [];
       }
     },
     onSuccess: async () => {
       if (transferenciaGuardada.current) {
         transferenciaGuardada.current = false;
-        if (avisoSobrasLedger.current) {
-          toast.warning(`${mensagemDeGuardadoNoAparelho('Transferência')} ${avisoSobrasLedger.current}`);
-          avisoSobrasLedger.current = null;
-        } else {
-          toast.info(mensagemDeGuardadoNoAparelho('Transferência'));
-        }
-      } else if (avisoSobrasLedger.current) {
-        toast.warning(avisoSobrasLedger.current);
-        avisoSobrasLedger.current = null;
+        toast.info(mensagemDeGuardadoNoAparelho('Transferência'));
       } else {
         toast.success('Gado movido com sucesso!');
       }
@@ -677,7 +547,6 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
               lotesOriginais={lotes}
               areaOrigem={areaAtual}
               areaDestinoPreSelecionada={areaDestinoPreSelecionada}
-              podeLancarSuplementacao={/** @type {Record<string, unknown>} */ (permissions).lancar_suplementacao === true}
               categoriasManejo={categoriasManejo}
               onSubmit={handleMovimentacao}
               onCancel={() => {

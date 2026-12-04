@@ -97,6 +97,7 @@ const lancar = async (x, { kg, sobra = 0, data, anterior = null, fechar = true, 
 
 /** O fechamento do período anterior que o formulário grava (D-PROD-212 + D-PROD-268). */
 const fecharAnterior = async (x, anterior, novo, { sobra, dias = 5, custo = 2.5, tipo = 'lancamento', semOrigem = false }) => {
+  if (tipo === 'movimentacao_gado') return fecharPelaMovimentacaoAntiga(x, anterior, { sobra, dias, custo });
   const patch = {
     sobra_kg: sobra, dias_periodo: dias, consumo_diario_grupo_kg: 4, custo_unitario_kg: custo, custo_total_periodo: 50,
     sobra_herdada_kg: Number(anterior.sobra_kg ?? 0), sobra_final_camadas: [{ kg: sobra, custo_kg: custo }], farol_consumo: 'dentro',
@@ -107,6 +108,27 @@ const fecharAnterior = async (x, anterior, novo, { sobra, dias = 5, custo = 2.5,
     ok(await chamar('PATCH', `/suplementacao-lotes/${l.id}`, x.token, {
       dias_periodo: dias, consumo_unitario_dia: 1, consumo_por_cabeca_dia_kg: 0.1, consumo_total_lote_periodo_kg: 20, percentual_consumo_lote: 0.9, animal_dias_periodo: 50, dias_ativos_periodo: dias,
     }));
+  }
+};
+
+/**
+ * D-PROD-440: a movimentação do gado não fecha mais o ciclo (o PATCH com `movimentacao_gado` vem de app antigo → 409).
+ * O período fechado assim ANTES da fatia 4 continua existindo: gravado direto no banco, como ficou.
+ */
+const fecharPelaMovimentacaoAntiga = async (x, anterior, { sobra, dias, custo }) => {
+  const ev = await prisma().suplementacaoEvento.findUnique({ where: { id: anterior.id } });
+  const fechado = { ...ev.dados, sobra_kg: sobra, dias_periodo: dias, consumo_diario_grupo_kg: 4, custo_unitario_kg: custo, custo_total_periodo: 50, farol_consumo: 'dentro', fechado_por_tipo: 'movimentacao_gado' };
+  await prisma().suplementacaoEvento.update({ where: { id: ev.id }, data: { dados: fechado } });
+  // O AuditLog do PATCH de fechamento daquela época (aberto → fechado), como o PATCH gravava.
+  const criacao = await prisma().auditLog.findFirst({ where: { cliente_id: x.c, entidade: 'SuplementacaoEvento', entidade_id: ev.id, acao: 'create' } });
+  await prisma().auditLog.create({
+    data: {
+      cliente_id: x.c, usuario_id: criacao.usuario_id, acao: 'update', entidade: 'SuplementacaoEvento', entidade_id: ev.id,
+      dados_anteriores: { ...ev.dados, id: ev.id }, dados_novos: { ...fechado, id: ev.id }, request_id: 'movimentacao-antiga',
+    },
+  });
+  for (const l of await lotesDoEvento(x, anterior.id)) {
+    await prisma().suplementacaoLote.update({ where: { id: l.id }, data: { dados: { ...l.dados, dias_periodo: dias, consumo_total_lote_periodo_kg: 20 } } });
   }
 };
 
@@ -547,7 +569,8 @@ describe('D-PROD-268 — escritores endurecidos', () => {
     assert.deepEqual(recusa(await patchA({ fechado_por_tipo: 'lancamento', fechado_por_evento_id: a.evento.id })), [409, 'LANCAMENTO_DESATUALIZADO', 'nao_e_o_predecessor']);
     assert.deepEqual(recusa(await patchA({ fechado_por_tipo: 'lancamento', fechado_por_evento_id: 'nao-existe' })), [409, 'LANCAMENTO_DESATUALIZADO', 'lancamento_inexistente_ou_cancelado']);
     assert.deepEqual(recusa(await patchA({ fechado_por_tipo: 'lancamento', fechado_por_evento_id: b.evento.id, sobra_kg: 4 })), [409, 'LANCAMENTO_DESATUALIZADO', 'sobra_divergente']);
-    assert.deepEqual(recusa(await patchA({ fechado_por_tipo: 'movimentacao_gado' })), [409, 'LANCAMENTO_DESATUALIZADO', 'nao_e_o_ultimo']);
+    // D-PROD-440: o fechamento pela movimentação do gado só vem de app antigo → "Atualize o app".
+    assert.deepEqual(recusa(await patchA({ fechado_por_tipo: 'movimentacao_gado' })), [409, 'LANCAMENTO_DESATUALIZADO', 'app_desatualizado']);
     assert.equal((await patchA({ fechado_por_tipo: 'qualquer' })).statusCode, 400);
     const [loteA] = await lotesDoEvento(x, a.evento.id);
     assert.deepEqual(recusa(await chamar('PATCH', `/suplementacao-lotes/${loteA.id}`, x.token, { dias_periodo: 1 })), [409, 'LANCAMENTO_DESATUALIZADO', 'evento_aberto']);

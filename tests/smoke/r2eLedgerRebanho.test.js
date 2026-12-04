@@ -68,16 +68,14 @@ describe('R2E mapa e DetalhesLote no modo ledger', () => {
     const abrirManejo = fonte.slice(fonte.indexOf('  const abrirManejo = (abrir) => {'), fonte.indexOf('  // Listener para abrir movimentação via drag-and-drop'));
     expect(abrirManejo).toMatch(/if \(!modoLedger\) \{\s*recusarManejoSemLedger\(\);\s*return;\s*\}\s*abrir\(true\);/);
   });
-  it('PR174-R1 sobras no ledger: passo SEPARADO depois do comando; falha vira aviso explícito (sem falso sucesso)', () => {
+  it('D-PROD-440 (fatia 4): a transferência no ledger é UM comando; nada de lançamento de sobra nem fechamento do cocho pelo app', () => {
     const fonte = readFileSync('src/components/mapa/DetalhesLote.jsx', 'utf8');
     const ledger = fonte.slice(fonte.indexOf('      if (modoLedger) {'), fonte.indexOf('    onSuccess: async'));
-    const iCmd = ledger.indexOf("await registrarComandoDoRebanho('transferencia'");
-    const iSobras = ledger.indexOf('await registrarSobrasNoDestino(posicoesAtuais)');
-    expect(iCmd).toBeGreaterThan(-1);
-    expect(iSobras).toBeGreaterThan(iCmd);
+    expect(ledger.indexOf("await registrarComandoDoRebanho('transferencia'")).toBeGreaterThan(-1);
     expect(ledger).not.toMatch(/ainda não está disponível no controle por posições/);
-    expect(ledger).toMatch(/avisoSobrasLedger\.current = `Transferência registrada, mas as sobras do cocho NÃO foram registradas/);
-    expect(fonte).toMatch(/toast\.warning\(avisoSobrasLedger\.current\)/);
+    // O servidor abre/fecha as passagens do cocho na mesma transação: o app não abre lançamento nem fecha ciclo.
+    expect(fonte).not.toMatch(/registrarSobrasNoDestino|criarEventoSuplementacao|registrarSuplementacaoEmLote|sobras_destino_aproveitar/);
+    expect(ledger).not.toMatch(/fechamentos/);
   });
 });
 

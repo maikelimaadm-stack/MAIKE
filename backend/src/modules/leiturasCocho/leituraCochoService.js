@@ -28,6 +28,14 @@
  *    `desvio_percentual` (número, pode ser negativo), `motivo_desvio` e
  *    `cocho_precisa` (valores fechados). Erro → 400 com `field`/`reason`
  *    (`type`, `range`, `enum`). O escore continua obrigatório nesta fatia.
+ *  - D-PROD-440 (fatia 4, regra 4): a leitura trava o cocho (a MESMA trava do lançamento e da movimentação:
+ *    `travarCocho`, ordem cocho → evento → posição). Com a sobra em kg (`sobra_estimada_kg`) dentro do ciclo ABERTO
+ *    do cocho que já anda pelas passagens (`ritmo_trechos`): no pasto vazio, depois que o gado saiu, reajusta a
+ *    passagem de quem saiu quando a sobra fica fora da tolerância (`reajusteCocho.js`); e põe as passagens do ciclo
+ *    em dia com a medição (o gado que entrar depois começa com o saldo MEDIDO; o ponto do nível passa a ser a
+ *    leitura — `saldo_ponto`). A leitura NÃO abre nem fecha ciclo e NÃO mexe em estoque.
+ *  - D-PROD-440: excluir a leitura que reajustou desfaz o reajuste (consumo e fator) com o ciclo aberto e refaz as
+ *    passagens; com o ciclo já fechado, 409 `LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO` e nada é apagado.
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -39,6 +47,9 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { leituraCochoNotFound } from '../../shared/errors/AppError.js';
 import { exigirEmpresaDoTenant, invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
 import { COCHO_PRECISA } from '../suplementacaoEventos/camposSobraLancamento.js';
+import { sincronizarPassagensDoCiclo } from '../suplementacaoEventos/passagensCocho.js';
+import { desfazerReajusteDaLeitura, reajustarSeMedicaoNoPastoVazio } from '../suplementacaoEventos/reajusteCocho.js';
+import { diaDoLancamento, travarCocho, ultimoEventoAtivoDoCocho } from '../suplementacaoEventos/suplementacaoCocho.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import {
   listarLeituras,
@@ -184,6 +195,35 @@ const operationIdDaEntrada = (valor) => {
 };
 
 /**
+ * D-PROD-440 — o ciclo ABERTO do cocho que contém o dia da leitura e já anda pelas passagens (`ritmo_trechos`), ou
+ * null (sem lançamento, ciclo fechado, leitura de antes do abastecimento, ciclo antigo: a leitura não mexe nele).
+ * Quem chama segura a trava do cocho.
+ * @param {any} tx @param {string} clienteId @param {string} empresaId @param {string} pontoId @param {string} dia
+ */
+const cicloAbertoComPassagens = async (tx, clienteId, empresaId, pontoId, dia) => {
+  const ev = await ultimoEventoAtivoDoCocho(tx, clienteId, empresaId, pontoId);
+  if (!ev) return null;
+  const dados = ev.dados ?? {};
+  const fechado = dados.dias_periodo !== null && dados.dias_periodo !== undefined;
+  const inicio = diaDoLancamento(dados.data_lancamento);
+  if (fechado || !DIA.test(inicio) || dia < inicio || !Array.isArray(dados.ritmo_trechos)) return null;
+  return ev;
+};
+
+/**
+ * D-PROD-440 (regra 4) — a medição da leitura no ciclo aberto: reajuste no pasto vazio e as passagens em dia.
+ * @param {any} tx @param {any} contexto @param {string} clienteId
+ * @param {{ empresaId: string, pontoId: string, dia: string, sobraKg: number, leituraId: string }} m
+ */
+const aplicarMedicaoNoCiclo = async (tx, contexto, clienteId, { empresaId, pontoId, dia, sobraKg, leituraId }) => {
+  const ev = await cicloAbertoComPassagens(tx, clienteId, empresaId, pontoId, dia);
+  if (!ev) return;
+  const origem = { tipo: 'leitura', id: leituraId };
+  await reajustarSeMedicaoNoPastoVazio(tx, contexto, { evento: ev, dia, sobraMedidaKg: sobraKg, origem });
+  await sincronizarPassagensDoCiclo(tx, contexto, { evento: ev, origem });
+};
+
+/**
  * Valida e grava uma leitura dentro da transação.
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {any} contexto
@@ -203,6 +243,8 @@ const gravarLeitura = async (tx, contexto, auth, entrada) => {
   if (!semAcento(ponto.categoria_ponto || 'COCHO').includes('COCHO')) {
     throw invalido('só cocho tem leitura (depósito não)', { field: 'ponto_suplementacao_id', reason: 'ponto_nao_e_cocho' });
   }
+  // D-PROD-440: a mesma trava do lançamento e da movimentação (cocho → evento → posição).
+  await travarCocho(tx, auth.clienteId, empresaId, ponto.id);
 
   const dia = diaValido(entrada.data_leitura);
   if (!dia) throw invalido('data_leitura deve ser uma data válida (AAAA-MM-DD)', { field: 'data_leitura', reason: 'data_invalida' });
@@ -248,6 +290,10 @@ const gravarLeitura = async (tx, contexto, auth, entrada) => {
     cocho_precisa: cochoPrecisa,
   });
   await registrarEvento(contexto, { acao: 'create', entidade: ENTIDADE, entidadeId: registro.id, dadosNovos: comoLeituraPublica(registro) }, tx);
+  // D-PROD-440: com a sobra em kg, a medição entra no ciclo aberto (reajuste no pasto vazio; passagens em dia).
+  if (sobraEstimada !== null) {
+    await aplicarMedicaoNoCiclo(tx, contexto, auth.clienteId, { empresaId, pontoId: ponto.id, dia, sobraKg: sobraEstimada, leituraId: registro.id });
+  }
   return registro;
 };
 
@@ -300,7 +346,15 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const existente = await buscarLeitura(tx, auth.clienteId, id);
     if (!existente) throw leituraCochoNotFound();
+    // D-PROD-440: a trava do cocho; o reajuste que a leitura fez é desfeito (ciclo fechado → 409, nada é apagado).
+    await travarCocho(tx, auth.clienteId, existente.empresa_id, existente.ponto_suplementacao_id);
+    await desfazerReajusteDaLeitura(tx, contexto, { leituraId: id });
     await excluirLeituraPorId(tx, auth.clienteId, id);
     await registrarEvento(contexto, { acao: 'delete', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: comoLeituraPublica(existente) }, tx);
+    // Sem a medição, as passagens do ciclo aberto voltam ao saldo estimado (e o ponto do nível, ao anterior).
+    if (existente.sobra_estimada_kg !== null && existente.sobra_estimada_kg !== undefined) {
+      const ev = await cicloAbertoComPassagens(tx, auth.clienteId, existente.empresa_id, existente.ponto_suplementacao_id, diaDe(existente.data_leitura));
+      if (ev) await sincronizarPassagensDoCiclo(tx, contexto, { evento: ev, origem: { tipo: 'leitura', id } });
+    }
   });
 };

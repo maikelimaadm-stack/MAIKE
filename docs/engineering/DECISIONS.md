@@ -12432,4 +12432,69 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - `tests/smoke/lancamentoCochoOffline.test.js`: LCO-20 e LCO-22, a sobra medida no envio e no "Tentar de novo".
 - **Servidor:** `backend/tests/cochoFatia3D439.test.mjs` (T3-01 e T3-02, E4 pelo comando e pelo PATCH) e `cochoFatia1D437` ajustado à sobra medida.
 
-<!-- Próxima decisão: D-PROD-440 -->
+## D-PROD-440 — Cocho de suplementação, fatia 4: passagens do grupo no cocho e fechamento automático
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário. Esta é a fatia 4 (movimentação, passagens e fechamento automático), que usa as contas da fatia 2 (D-PROD-438) e o lançamento em 2 passos da fatia 3 (D-PROD-439).
+**Migration:** nenhuma. As passagens vivem no JSON `dados` das linhas do lote (`SuplementacaoLote`) e do ciclo (`EventoSuplementacao`).
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA4-D440-REPORT.md`](./MAIKE-COCHO-FATIA4-D440-REPORT.md).
+
+> **Numeração:** a D-PROD-439 indica `Próxima decisão: D-PROD-440`, que é esta; o marcador passa a D-PROD-441. Conferir de novo antes do merge (regra A5).
+
+### O que fica decidido
+
+1. **A movimentação de gado não pergunta mais nada sobre o cocho.**
+   - Saem a pergunta "Existe consumo em aberto… Deseja fechar o consumo antes de mover?", a tela da sobra e a pergunta "Aproveitar sobra no cocho de destino?".
+   - Fica só um aviso que não bloqueia: "Cocho <nome> com ~<kg> kg (estimado)" ou "Pasto destino sem cocho", pelo nível que já existe. Sem dado do cocho (por exemplo, sem internet), o aviso não aparece.
+   - A transferência vai sem `fechamentos`. Um comando antigo ainda na fila com `fechamentos` sobe só a transferência; o ciclo não fecha.
+   - Um PATCH de app antigo com `fechado_por_tipo='movimentacao_gado'` recebe 409 com "Atualize o app"; a movimentação já gravada não se perde.
+2. **Cada grupo (posição pasto × categoria) que passa pelo cocho dentro de um ciclo é uma passagem**, uma linha do lote com os campos `passagem_*` (de, até, cabeças, esperado por cabeça, fator, saldo inicial, estimada, começou com saldo estimado, fim, consumo, custo, reajuste, aberta por, fechada por).
+   - As linhas do lançamento são as passagens de abertura. **Todo lançamento novo já nasce carimbado**, mesmo sem nenhuma movimentação, com `ritmo_trechos` e `saldo_ponto` no ciclo.
+   - As outras linhas são do servidor. Têm `data_lancamento` igual à data do ciclo e, quando deixam de valer, ficam canceladas, nunca apagadas.
+   - Ciclo antigo (sem carimbo e sem movimentação) fica como o app mandou.
+   - Os campos `passagem_*` e os novos do ciclo (`ritmo_trechos`, `saldo_ponto`, `base_ciclo_kg`, `sobra_medida_fechamento_kg`, `dias_sem_grupo`, `recalculado_em`, `recalculado_por`, `recalculo_indisponivel`) são reservados ao servidor. O PATCH do app não grava esses campos e não os apaga.
+3. **As passagens são gravadas na mesma transação de cada movimentação do rebanho** (transferência, baixa, morte, abate, nascimento, mudança de categoria, entrada, correção, cancelamento e exclusão), com a ordem de trava área → cocho → posição.
+   - O dia da movimentação conta no **destino**.
+   - Uma movimentação no dia do abastecimento registrada antes do lançamento já está nas cabeças de abertura e não abre passagem de novo.
+   - As passagens do próprio movimento não impedem o cancelamento dele; cancelar desfaz as passagens, a mistura de fator e o reajuste que dependia delas.
+4. **Quem sai do pasto fecha a passagem com consumo estimado** (esperado × fator × dias).
+   - Saída parcial: as cabeças saem de forma proporcional às cabeças de cada passagem aberta da mesma posição.
+   - Teto (M4): o estimado não passa do saldo disponível, que é o ponto medido (ou a base) menos os consumos já fechados e o estimado das outras passagens abertas.
+   - Troca dentro do mesmo cocho (transferência entre pastos do mesmo cocho, mudança de categoria): fecha com `troca_no_cocho`, sem estimar, e entra no rateio final.
+   - Quem entra começa com o saldo estimado, a menos que haja medição depois da última saída ou abastecimento.
+   - Custo do consumo estimado: `custo_unitario_kg` do ciclo.
+   - O esperado de cada passagem é o retrato da abertura; uma pesagem no meio do ciclo não muda.
+5. **O saldo do cocho segue o ritmo de quem está no pasto.** Com o pasto vazio, o nível fica parado e não mostra dias restantes. O nível usa a última leitura com kg como ponto medido.
+6. **O fechamento automático (o lançamento seguinte) rateia o ciclo pelas passagens.**
+   - Consumo do ciclo = base − sobra medida. As passagens que saíram ficam com o estimado; quem ficou divide o resto.
+   - A relação do ciclo é consumo ÷ esperado das passagens. Os dias de consumo tiram os dias vazios (`vazio_dias`) do ciclo, e cada passagem conta os dias dela dentro do ciclo.
+   - O servidor sobrescreve o rateio, a relação, os dias de consumo e o farol que o app mandou.
+   - Aprende quem ficou até o fechamento. Quem saiu não aprende pelo fechamento. Pasto vazio por mais de 3 dias sem leitura na chegada: ninguém aprende. Cocho compartilhado: ninguém aprende.
+   - Cancelar o lançamento que fechou reabre as passagens do ciclo e desfaz o reajuste feito no abastecimento.
+7. **Medição no pasto vazio reajusta quem saiu** (leitura de cocho com sobra, ou abastecimento com o pasto vazio).
+   - Dentro de 15% da base, o estimado fica. Fora, a diferença vai para as passagens que saíram estimadas (uma vez só), dividida pelo esperado × dias de cada uma.
+   - **O aprendizado segue o gado.** Numa transferência, aprende a posição de destino dos animais que saíram, na proporção das cabeças que chegaram. A origem aprende também, se ainda tiver cabeças. Venda, morte e abate não aprendem.
+   - Excluir a leitura desfaz o reajuste com o ciclo aberto. Com o ciclo fechado, o servidor recusa com 409 `LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO`.
+   - A leitura não abre nem fecha ciclo e não mexe em estoque.
+8. **Movimentação atrasada dentro de um ciclo fechado** refaz as passagens, o rateio e a relação daquele ciclo e marca `recalculado_por:'movimentacao'`. Não reaprende o fator e não mexe em estoque nem em quantidades. Ciclo fechado antigo, sem `base_ciclo_kg`, fica com `recalculo_indisponivel`.
+9. **Mistura de fator na transferência** (fatia 2): gravada pelo rebanho, com o antes e o depois em `EventoRebanho.dados.fatores_misturados`, para o cancelamento desfazer.
+10. **Nomes:** venda e consumo interno são o Abate com destino; compra é a entrada de animais.
+11. **As contas são domínio puro com espelho no servidor** e teste de paridade: `passagensDoCocho.js`, `saldoDoCocho.js` e `reajustePorMedicao.js`.
+12. **Depois de qualquer gravação no rebanho, o mapa relê também os dados do cocho**, para o nível mostrar as passagens na hora.
+13. **Quem soma as linhas do lote conta cada grupo uma vez só.** O helper `linhasParaContar` (domínio puro, com espelho no servidor) tira as linhas canceladas, conta a linha do lançamento pelas cabeças da passagem dela e junta as passagens do mesmo grupo no mesmo ciclo numa linha só: 120 → 70 + 50 dá 120, nunca 240. Usam o helper o histórico de suplementação do lote, o histórico de movimentações e o peso médio do fechamento no app; o animal-dia das linhas com passagem vem do rateio. No servidor, a conferência do cancelamento do lançamento ignora as linhas do servidor (`linhaDoServidor`); antes, uma saída parcial fazia o cancelamento ser recusado com `rateio_divergente`. Ciclo antigo continua igual.
+14. **`src/domain/suplementacao/reajustePorMedicao.js`** fica justificado em `orphanAllowlist` (`config/mapa-manejo-scope.json`): o servidor usa o espelho, e esta cópia é a referência do teste de paridade; o app passa a usá-la na fatia 5 (leitura como ajuste).
+
+### Exemplos que os testes conferem
+
+- **M1:** base 420; A (39,6 kg/dia) sai no dia 3 com 118,8; saldo 301,2; dias 3–6 parados; C (30 kg/dia) entra no dia 6; sobra 90 no dia 12 → C 211,2; relação 1,1044; 9 dias de consumo; só C aprende → fator 1,0348.
+- **M2:** leitura no dia 5 com o pasto vazio: 280 mantém; 220 reajusta A para 200 (+81,2), C entra com 220 e o destino de A aprende → fator 1,25.
+- **M3:** 50 de 120 saem no dia 3 → passagem dos 50 = 49,5; os 70 seguem.
+- **M4:** com saldo 20, a saída fecha com 20.
+
+### Testes
+
+- **App:** `tests/smoke/passagensDoCocho.test.js` (M1–M4 e as recusas), `tests/smoke/passagensDoCochoParidade.test.js` (app × servidor) e os testes da movimentação ajustados (`movimentacaoSemLancarSuplementacao`, `movimentacaoFechamentoAposTransferencia`, `rebanhoSemInternetD429`).
+- **Servidor:** `backend/tests/cochoFatia4D440.test.mjs` (T4-01 a T4-10), mais `cochoFatia1D437` (T1-09 e T1-13 ajustados à regra nova) e `suplementacaoCancelamentoCocho`.
+
+<!-- Próxima decisão: D-PROD-441 -->

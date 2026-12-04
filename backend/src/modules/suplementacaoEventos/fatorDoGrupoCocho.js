@@ -16,6 +16,15 @@
  * Devolve a lista `[{ posicao_id, antes, depois }]` (antes null = nunca tinha aprendido) que vai para o evento fechado
  * em `dados.fatores_aprendidos` e para a resposta do comando.
  *
+ * D-PROD-440 (fatia 4) — com PASSAGENS no ciclo (`pelasPassagens`), a presença vem delas:
+ *  - grupos = as posições das passagens (e das linhas ativas); presente no fechamento = além da regra acima, com uma
+ *    passagem no cocho no ÚLTIMO dia do ciclo (quem saiu antes não aprende com este ciclo: 'saiu_antes');
+ *  - dias presente = os dias de consumo em que a posição esteve no cocho; dias de consumo = os do ciclo menos vazio
+ *    e dias sem nenhum grupo; pasto vazio = o maior trecho sem gado (acima de 3 dias ninguém aprende, salvo leitura na
+ *    chegada do gado novo);
+ *  - relação = a do ciclo pelas passagens (consumo ÷ Σ esperado × dias de todas); cocho compartilhado → sem relação
+ *    (ninguém aprende).
+ *
  * Desfazer (`desfazerFatoresAprendidos`), quando o servidor reabre um período fechado (cancelamento do lançamento que
  * o fechou; PATCH de reabertura): cada posição volta ao `antes` SE o fator atual ainda é o `depois` (senão alguém
  * aprendeu depois e o fator fica). Quem chama limpa `fatores_aprendidos` do evento e grava a auditoria.
@@ -28,6 +37,24 @@ import { documentoCancelado, textoOuNulo } from './suplementacaoCocho.js';
 
 /** Campo do evento FECHADO com o que o fechamento ensinou (só o servidor grava). */
 export const CAMPO_FATORES_APRENDIDOS = 'fatores_aprendidos';
+
+/** D-PROD-440: a BASE do ciclo (colocado + sobra herdada), gravada no evento FECHADO (só o servidor grava). */
+export const CAMPO_BASE_CICLO = 'base_ciclo_kg';
+/** D-PROD-440: a sobra MEDIDA com que o ciclo fechou, gravada no evento FECHADO (só o servidor grava). */
+export const CAMPO_SOBRA_MEDIDA_FECHAMENTO = 'sobra_medida_fechamento_kg';
+/** D-PROD-440: o que o fechamento pelas passagens grava no evento e a reabertura tira. */
+export const CAMPOS_EVENTO_FECHAMENTO_PASSAGENS = Object.freeze([CAMPO_BASE_CICLO, CAMPO_SOBRA_MEDIDA_FECHAMENTO]);
+/**
+ * D-PROD-440: o que o fechamento pelas passagens grava na LINHA (além do rateio) e a reabertura devolve ao de antes:
+ * a passagem aberta fecha com o ciclo, e quem dividiu o resto guarda o consumo e o custo.
+ */
+export const CAMPOS_LINHA_FECHAMENTO_PASSAGENS = Object.freeze([
+  'passagem_ate',
+  'passagem_fim',
+  'passagem_consumo_kg',
+  'passagem_custo_kg_total',
+  'passagem_fechada_por',
+]);
 
 const ENTIDADE_POSICAO = 'PosicaoRebanho';
 
@@ -54,6 +81,8 @@ const areasDoCocho = (dados) => {
 
 /**
  * @typedef {{ posicao_id: string, antes: number|null, depois: number }} FatorAprendido
+ * @typedef {{ relacao: number|null, diasConsumo: number, diasPastoVazio: number, leituraNaChegada: boolean,
+ *   diasPresentePorPosicao: Record<string, number>, presentesNoFim: Set<string> }} PresencaPelasPassagens
  */
 
 /**
@@ -64,31 +93,38 @@ const areasDoCocho = (dados) => {
  * @param {string} cli
  * @param {any} anterior o evento anterior (já travado, não cancelado)
  * @param {Record<string, unknown>} patch o patch do fechamento (como veio do app)
+ * @param {PresencaPelasPassagens|null} [pelasPassagens] D-PROD-440: a presença e a relação pelas passagens do ciclo
  * @returns {Promise<FatorAprendido[]>}
  */
-export const aprenderFatoresNoFechamento = async (tx, contexto, cli, anterior, patch) => {
+export const aprenderFatoresNoFechamento = async (tx, contexto, cli, anterior, patch, pelasPassagens = null) => {
   const linhas = /** @type {any[]} */ (await tx.$queryRaw`SELECT id, dados FROM "SuplementacaoLote"
     WHERE cliente_id = ${cli} AND dados->>'suplementacao_evento_id' = ${anterior.id} ORDER BY id`);
-  const posicaoIds = [...new Set(linhas
-    .filter((l) => !documentoCancelado(l.dados))
-    .map((l) => textoOuNulo(l.dados?.posicao_id))
-    .filter((id) => id !== null))].sort();
+  const posicaoIds = [...new Set([
+    ...linhas
+      .filter((l) => !documentoCancelado(l.dados))
+      .map((l) => textoOuNulo(l.dados?.posicao_id)),
+    ...(pelasPassagens ? Object.keys(pelasPassagens.diasPresentePorPosicao) : []),
+  ].filter((id) => id !== null))].sort();
   if (!posicaoIds.length) return [];
 
   const posicoes = await travarPosicoes(tx, cli, posicaoIds);
   const areas = areasDoCocho(anterior.dados ?? {});
-  const diasConsumo = numeroOuNulo(patch.dias_consumo) ?? numeroOuNulo(patch.dias_periodo);
+  const compartilhado = patch.farol_consumo_motivo === 'cocho_compartilhado';
+  const diasConsumo = pelasPassagens ? pelasPassagens.diasConsumo : numeroOuNulo(patch.dias_consumo) ?? numeroOuNulo(patch.dias_periodo);
   const resultado = aprenderFatoresDoFechamento({
     grupos: posicaoIds.map((id) => {
       const p = posicoes.get(id);
-      const presente = Boolean(p) && p.empresa_id === anterior.empresa_id && p.quantidade_cabecas > 0 && areas.has(p.area_id);
-      return { id, fator: p ? fatorDoBanco(p.fator_consumo) : null, diasPresente: diasConsumo, presenteNoFechamento: presente };
+      const noPasto = Boolean(p) && p.empresa_id === anterior.empresa_id && p.quantidade_cabecas > 0 && areas.has(p.area_id);
+      const presente = noPasto && (!pelasPassagens || pelasPassagens.presentesNoFim.has(id));
+      const diasPresente = pelasPassagens ? pelasPassagens.diasPresentePorPosicao[id] ?? 0 : diasConsumo;
+      return { id, fator: p ? fatorDoBanco(p.fator_consumo) : null, diasPresente, presenteNoFechamento: presente };
     }),
-    relacao: patch.consumo_relacao_esperado,
+    // D-PROD-440: a relação do ciclo pelas passagens; compartilhado, sem relação (ninguém aprende).
+    relacao: pelasPassagens ? (compartilhado ? null : pelasPassagens.relacao) : patch.consumo_relacao_esperado,
     diasConsumo,
-    compartilhado: patch.farol_consumo_motivo === 'cocho_compartilhado',
-    diasPastoVazio: 0,
-    leituraNaChegada: false,
+    compartilhado,
+    diasPastoVazio: pelasPassagens ? pelasPassagens.diasPastoVazio : 0,
+    leituraNaChegada: pelasPassagens ? pelasPassagens.leituraNaChegada : false,
   });
 
   /** @type {FatorAprendido[]} */
