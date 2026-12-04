@@ -183,6 +183,11 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // D-PROD-438 (cocho, fatia 2): toda leitura da posição do rebanho pelo Prisma traz o fator de consumo; sem a migration
   // `20261207100000_posicao_rebanho_fator_consumo`, o mapa, o rebanho e o lançamento do cocho respondem 500.
   ['PosicaoRebanho', 'fator_consumo'],
+  // ATIVIDADES-A (Tipo de atividade): toda leitura do tipo de tarefa traz o "Gera atividade"; sem a migration
+  // `20261208100000_tipo_atividade_cadastro`, o cadastro de tipos de tarefa responde 500. (A tabela
+  // TipoAtividade não entra aqui: a B12b recusa exigir o nome que a D-PROD-383 apagou, e a coluna do TipoTarefa já
+  // prova esta migration.)
+  ['TipoTarefa', 'tipo_atividade_id'],
 ]);
 
 /**

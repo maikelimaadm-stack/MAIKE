@@ -46,6 +46,8 @@ export const DEFAULT_MENU = [
       // D-PROD-255 — Estoque (Saldo e Movimentos, só consulta), logo abaixo dos Locais de Estoque.
       { id: "sup-estoque", title: "Estoque", url: "Estoque" },
       { id: "sup-tipos-tarefa", title: "Tipos de Tarefa", url: "TiposTarefa" },
+      // ATIVIDADES-A — id novo de propósito: as linhas antigas `sup-tipos-atividade` (D-PROD-383) continuam inertes.
+      { id: "sup-tipos-de-atividade", title: "Tipos de Atividade", url: "TiposAtividade" },
       { id: "sup-grupos-atividades", title: "Grupos de Atividades", url: "GruposAtividades" },
     ],
   },

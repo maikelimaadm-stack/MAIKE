@@ -21,6 +21,8 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
   'grupo_atividade_id',
   'ativo',
   'descricao',
+  // ATIVIDADES-A: "Gera atividade" (opcional; null tira o vínculo).
+  'tipo_atividade_id',
 ]);
 
 const CAMPOS_DE_ATUALIZACAO = Object.freeze([...CAMPOS_DE_CRIACAO]);

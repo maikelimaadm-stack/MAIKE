@@ -11,6 +11,8 @@ const CAMPOS = Object.freeze({
   grupo_atividade_id: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
   ativo: { type: 'boolean' },
   descricao: { type: ['string', 'null'], maxLength: 2000 },
+  // ATIVIDADES-A — "Gera atividade" (opcional): null tira o vínculo.
+  tipo_atividade_id: { type: ['string', 'null'], minLength: 1, maxLength: 64 },
 });
 
 /**

@@ -114,6 +114,10 @@ const ESCRITAS = (c) => {
     ['categoria (DELETE)', 'DELETE', `/categorias/${ID}`],
     ['unidade de medida (DELETE)', 'DELETE', `/unidades-medida/${ID}`],
     ['tipo de tarefa (DELETE)', 'DELETE', `/tipos-tarefa/${ID}`],
+    // ATIVIDADES-A — Tipos de atividade: escrita guardada pela tela sup-tipos-de-atividade.
+    ['tipo de atividade (POST)', 'POST', '/tipos-atividade', { nome: 'HACK', grupo_atividade_id: 'g-1' }],
+    ['tipo de atividade (PATCH)', 'PATCH', `/tipos-atividade/${ID}`, { nome: 'HACK' }],
+    ['tipo de atividade (DELETE)', 'DELETE', `/tipos-atividade/${ID}`],
     // D-PROD-188 — Estações da fazenda: escrita guardada pela tela pec-estacoes.
     ['estação (POST)', 'POST', '/estacoes', { empresa_id: E, nome: 'HACK', tipo: 'SECA', data_inicio: '2026-06-01', data_fim: '2026-09-30' }],
     ['estação (PATCH)', 'PATCH', `/estacoes/${ID}`, { empresa_id: E, nome: 'HACK' }],
@@ -225,14 +229,14 @@ describe('R2-ROT — concessão explícita libera exatamente a ação da interfa
     assert.notEqual((await req('POST', '/lancamentos-tarefa', c.tokOp, tarefa)).statusCode, 403);
   });
 
-  test('D-PROD-383 — as rotas das atividades, dos tipos de atividade, dos serviços e da reforma não existem mais: 404 até para o administrador real', async () => {
+  test('D-PROD-383 — as rotas das atividades, dos serviços e da reforma (e as opções do tipo de atividade antigo) não existem mais: 404 até para o administrador real', async () => {
     const c = await cenario();
     const E = c.empresa.id;
     for (const [metodo, url] of [
       ['GET', `/atividades?empresa_id=${E}`], ['POST', '/atividades'], ['PATCH', `/atividades/${ID}`],
       ['GET', `/atividades/${ID}/apontamentos?empresa_id=${E}`], ['POST', `/atividades/${ID}/apontamentos`],
       ['GET', `/atividades-opcoes/bens?empresa_id=${E}`],
-      ['GET', '/tipos-atividade'], ['POST', '/tipos-atividade'], ['DELETE', `/tipos-atividade/${ID}`],
+      // ATIVIDADES-A: /tipos-atividade voltou com o cadastro novo; a rota de opções do antigo continua sem existir.
       ['GET', `/tipos-atividade/opcoes/centros-custo?empresa_id=${E}`],
       ['GET', `/servicos?empresa_id=${E}`], ['POST', '/servicos'], ['PATCH', `/servicos/${ID}`],
       ['GET', `/planejamentos?empresa_id=${E}`], ['POST', '/planejamentos'],

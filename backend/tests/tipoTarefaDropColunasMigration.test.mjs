@@ -47,7 +47,7 @@ import { PrismaClient } from '@prisma/client';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { encerrar } from './helpers.mjs';
 import {
-  ARQUIVO_CONTRACT, CENARIOS_RED, COLUNAS, COLUNAS_ANTES, COLUNAS_QUE_FICAM, DECISAO, IMPRESSAO_ERRADA, IMPRESSAO_VAZIA,
+  ARQUIVO_CONTRACT, CENARIOS_RED, COLUNAS, COLUNAS_ANTES, COLUNAS_DEPOIS, DECISAO, IMPRESSAO_ERRADA, IMPRESSAO_VAZIA,
   MIGRATIONS_PARTIDA, NOME_CONTRACT, SQL_IMPRESSAO, TOTAL_MIGRATIONS, TRECHOS_DA_GUARDA,
   aplicarMigrationsDaMain, aplicarPeloRunner, colunasTipoTarefa, comBanco, comImpressao, contagens, exigirUrlLocal,
   historico, impressao, intrusos, migrateDeploy, migrateDiff, resolverRevertida, retrato, rodarCenarioRed, semear, sistema,
@@ -108,7 +108,7 @@ describe('D-PROD-183 — migration CONTRACT que remove as 4 colunas dormentes de
     assert.equal(h.concluidas, MIGRATIONS_PARTIDA);
     assert.equal(h.abertas, 0);
     assert.equal(h.contract_concluida + h.contract_aberta, 0);
-    assert.equal(partida.colunas, 13);
+    assert.equal(partida.colunas, COLUNAS_ANTES.length);
     assert.deepEqual(await colunasTipoTarefa(db), [...COLUNAS_ANTES]);
     assert.notEqual(partida.flags, null);
     assert.equal(partida.TipoTarefa.n, 10);
@@ -152,7 +152,7 @@ describe('D-PROD-183 — migration CONTRACT que remove as 4 colunas dormentes de
       const r = await rodarCenarioRed(cenario, { db, url: URL_T });
       assert.notEqual(r.status, 0, r.saida);
       assert.match(r.saida, cenario.esperado);
-      assert.equal(r.antes.colunas, 13);
+      assert.equal(r.antes.colunas, COLUNAS_ANTES.length);
       assert.deepEqual(r.depois, r.antes, 'nenhuma coluna, linha ou flag mudou');
       assert.equal(r.historico.contract_concluida, 0);
       assert.equal(r.historico.contract_aberta, 1, 'a linha da migration fica com finished_at NULL');
@@ -197,9 +197,9 @@ describe('D-PROD-183 — migration CONTRACT que remove as 4 colunas dormentes de
     assert.equal(h.abertas, 0);
     assert.equal(h.contract_concluida, 1);
 
-    assert.deepEqual(await colunasTipoTarefa(db), [...COLUNAS_QUE_FICAM]);
+    assert.deepEqual(await colunasTipoTarefa(db), [...COLUNAS_DEPOIS]);
     const depois = await retrato(db);
-    assert.equal(depois.colunas, 9);
+    assert.equal(depois.colunas, COLUNAS_DEPOIS.length);
     assert.equal(depois.flags, null, 'as 4 colunas sumiram');
     assert.deepEqual(depois.TipoTarefa, partida.TipoTarefa, 'as linhas nas 9 colunas que ficam não mudaram');
     assert.equal(depois.tabelas, partida.tabelas, 'nenhuma tabela criada nem apagada');
@@ -227,7 +227,7 @@ describe('D-PROD-183 — migration CONTRACT que remove as 4 colunas dormentes de
     dbVazio = new PrismaClient({ datasourceUrl: URL_V });
     await semear(dbVazio, { clientes: 1, apenasFalse: true });
     const partidaV = await retrato(dbVazio);
-    assert.equal(partidaV.colunas, 13);
+    assert.equal(partidaV.colunas, COLUNAS_ANTES.length);
     assert.equal(partidaV.TipoTarefa.n, 1, 'um tipo, todo false');
     assert.deepEqual(await impressao(dbVazio), { linhas: 0, impressao: IMPRESSAO_VAZIA });
 
@@ -248,7 +248,7 @@ describe('D-PROD-183 — migration CONTRACT que remove as 4 colunas dormentes de
     assert.equal(h.concluidas, TOTAL_MIGRATIONS);
     assert.equal(h.abertas, 0);
     assert.equal(h.contract_concluida, 1);
-    assert.deepEqual(await colunasTipoTarefa(dbVazio), [...COLUNAS_QUE_FICAM]);
+    assert.deepEqual(await colunasTipoTarefa(dbVazio), [...COLUNAS_DEPOIS]);
     const depois = await retrato(dbVazio);
     assert.deepEqual(depois.TipoTarefa, partidaV.TipoTarefa);
     assert.equal(depois.tabelas, partidaV.tabelas);
@@ -271,7 +271,7 @@ describe('D-PROD-183 — migration CONTRACT que remove as 4 colunas dormentes de
       const h = await historico(dbVI);
       assert.equal(h.concluidas, TOTAL_MIGRATIONS);
       assert.equal(h.contract_concluida, 1);
-      assert.deepEqual(await colunasTipoTarefa(dbVI), [...COLUNAS_QUE_FICAM]);
+      assert.deepEqual(await colunasTipoTarefa(dbVI), [...COLUNAS_DEPOIS]);
       assert.deepEqual((await retrato(dbVI)).TipoTarefa, partidaVI.TipoTarefa);
     } finally {
       await dbVI.$disconnect();

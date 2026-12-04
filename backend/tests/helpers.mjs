@@ -95,6 +95,8 @@ const ORDEM_DE_LIMPEZA = [
   'unidadeMedida',
   // P5.0 — TipoTarefa referencia GrupoAtividade (FK composta, Restrict).
   'tipoTarefa',
+  // ATIVIDADES-A: o tipo de tarefa aponta para o tipo de atividade (RESTRICT); os dois moram no grupo.
+  'tipoAtividade',
   'grupoAtividade',
   'setor',
   'operacaoIdempotente',

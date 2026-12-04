@@ -20,6 +20,10 @@ import {
   createTipo,
   updateTipo,
   deleteTipo,
+  listTiposAtividade,
+  createTipoAtividade,
+  updateTipoAtividade,
+  deleteTipoAtividade,
   sincronizarReferenciasTarefa,
 } from '@/apis/tarefas';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
@@ -46,15 +50,21 @@ export const atualizarTipo = async ({ id, dados, oldData }) => {
   return atualizado;
 };
 
-/** `GrupoAtividade` depende de `TipoTarefa` e `LancamentoTarefa` (D-PROD-383: o Tipo de Atividade saiu). */
+/** `GrupoAtividade` depende de `TipoTarefa`, `LancamentoTarefa` e (ATIVIDADES-A) `TipoAtividade`. */
 const carregadoresDeGrupo = {
   TipoTarefa: () => listTipos(),
   LancamentoTarefa: () => listLancamentos(),
+  TipoAtividade: () => listTiposAtividade(),
 };
 
 /** `TipoTarefa` depende de `LancamentoTarefa`. */
 const carregadoresDeTipo = {
   LancamentoTarefa: () => listLancamentos(),
+};
+
+/** ATIVIDADES-A: `TipoAtividade` depende de `TipoTarefa` ("Gera atividade"). */
+const carregadoresDeTipoAtividade = {
+  TipoTarefa: () => listTipos(),
 };
 
 const excluirEmLote = async ({ ids, registros, entityName, carregadores, blockedCode, operation, remover }) => {
@@ -102,4 +112,22 @@ export const excluirTipos = (ids, { tipos = [] } = {}) =>
     blockedCode: API_ERROR_CODES.TIPO_TAREFA_DELETE_BLOCKED,
     operation: 'excluirTipos',
     remover: deleteTipo,
+  });
+
+// ── ATIVIDADES-A: tipos de atividade ──────────────────────────────────────
+// O servidor leva o nome novo aos tipos de tarefa: aqui não há sincronização de referências.
+
+export const listarTiposAtividade = () => listTiposAtividade();
+export const criarTipoAtividade = (dados) => createTipoAtividade(dados);
+export const atualizarTipoAtividade = ({ id, dados }) => updateTipoAtividade(id, dados);
+
+export const excluirTiposAtividade = (ids, { tiposAtividade = [] } = {}) =>
+  excluirEmLote({
+    ids,
+    registros: tiposAtividade,
+    entityName: 'TipoAtividade',
+    carregadores: carregadoresDeTipoAtividade,
+    blockedCode: API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED,
+    operation: 'excluirTiposAtividade',
+    remover: deleteTipoAtividade,
   });

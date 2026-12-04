@@ -16,6 +16,7 @@ import TabelaTiposTarefa, {
 import {
   listarGruposSimples,
   listarTipos,
+  listarTiposAtividade,
   criarTipo,
   atualizarTipo,
   excluirTipos,
@@ -30,6 +31,13 @@ export default function TiposTarefa() {
   const { data: grupos = [] } = useQuery({
     queryKey: ["grupos-atividades"],
     queryFn: () => listarGruposSimples(),
+    initialData: [],
+  });
+
+  // ATIVIDADES-A: o "Gera atividade" escolhe entre os tipos de atividade.
+  const { data: tiposAtividade = [] } = useQuery({
+    queryKey: ["tipos-atividade"],
+    queryFn: () => listarTiposAtividade(),
     initialData: [],
   });
 
@@ -178,6 +186,7 @@ export default function TiposTarefa() {
           isSubmitting={saving}
           initialData={controller.editingItem}
           grupos={grupos}
+          tiposAtividade={tiposAtividade}
           isEditing={!!controller.editingItem?.id}
           onSubmit={controller.handleSubmit}
           onCancel={controller.cancelForm}

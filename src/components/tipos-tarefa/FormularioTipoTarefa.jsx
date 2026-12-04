@@ -9,11 +9,14 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 export const FORMULARIO_TIPO_TAREFA_ID = "formulario-tipo-tarefa-base1";
 
 const SELECT_EMPTY = "__VAZIO__";
+/** ATIVIDADES-A: "Gera atividade" vazio é uma escolha ("NÃO GERA"), mostrada no campo. */
+const NAO_GERA = "__NAO_GERA__";
 const UPPERCASE_FIELDS = ["nome_tipo", "descricao"];
 
 export default function FormularioTipoTarefa({
   initialData,
   grupos = [],
+  tiposAtividade = [],
   isEditing,
   onSubmit,
   onCancel,
@@ -31,6 +34,7 @@ export default function FormularioTipoTarefa({
     grupo_atividade_nome: initialData?.grupo_atividade_nome || "",
     ativo: initialData?.ativo ?? true,
     descricao: initialData?.descricao || "",
+    tipo_atividade_id: initialData?.tipo_atividade_id || "",
   }));
 
   const handleChange = (field, value) => {
@@ -57,8 +61,25 @@ export default function FormularioTipoTarefa({
       nome_tipo: String(formData.nome_tipo || "").toUpperCase(),
       descricao: String(formData.descricao || "").toUpperCase(),
       grupo_atividade_nome: grupo?.nome_grupo || formData.grupo_atividade_nome || "",
+      // "NÃO GERA" vai como null (tira o vínculo).
+      tipo_atividade_id: formData.tipo_atividade_id || null,
     });
   };
+
+  // ATIVIDADES-A: os tipos de atividade ATIVOS; o gravado, se inativo (ou ainda fora da lista), continua visível.
+  const tipoAtividadeGravado = tiposAtividade.find((t) => t.id === formData.tipo_atividade_id);
+  const opcoesTipoAtividade = tiposAtividade
+    .filter((t) => t.ativo !== false || t.id === formData.tipo_atividade_id)
+    .map((t) => ({ id: t.id, nome: `${String(t.nome || "").toUpperCase()}${t.ativo === false ? " (INATIVO)" : ""}` }));
+  if (formData.tipo_atividade_id && !tipoAtividadeGravado && initialData?.tipo_atividade_id === formData.tipo_atividade_id) {
+    opcoesTipoAtividade.push({
+      id: formData.tipo_atividade_id,
+      nome: String(initialData?.tipo_atividade_nome || "").toUpperCase(),
+    });
+  }
+  const tipoAtividadeLabel = formData.tipo_atividade_id
+    ? opcoesTipoAtividade.find((t) => t.id === formData.tipo_atividade_id)?.nome || ""
+    : "NÃO GERA";
 
   const grupoLabel =
     grupos.find((g) => g.id === formData.grupo_atividade_id)?.nome_grupo ||
@@ -117,6 +138,32 @@ export default function FormularioTipoTarefa({
               <option key={grupo.id} value={grupo.id}>
                 {String(grupo.nome_grupo || "").toUpperCase()}
                 {grupo.ativo === false ? " (INATIVO)" : ""}
+              </option>
+            ))}
+          </B1Select>
+        )}
+      </B1Field>
+
+      <B1Field
+        label="Gera atividade"
+        span={6}
+        hasValue
+        locked={readOnly}
+        disabled={readOnly || isSubmitting}
+      >
+        {readOnly ? (
+          <input type="text" readOnly value={tipoAtividadeLabel} className={B1_FIELD_CTL_CLS} />
+        ) : (
+          <B1Select
+            value={formData.tipo_atividade_id || NAO_GERA}
+            onChange={(e) => handleChange("tipo_atividade_id", e.target.value === NAO_GERA ? "" : e.target.value)}
+            className={B1_FIELD_CTL_CLS}
+            aria-label="Gera atividade"
+          >
+            <option value={NAO_GERA}>NÃO GERA</option>
+            {opcoesTipoAtividade.map((tipo) => (
+              <option key={tipo.id} value={tipo.id}>
+                {tipo.nome}
               </option>
             ))}
           </B1Select>

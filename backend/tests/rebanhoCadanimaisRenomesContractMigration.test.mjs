@@ -40,6 +40,8 @@ const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));
 const NOME_LEITURA_COCHO_SOBRA = '20261206100000_leitura_cocho_sobra';
 /** D-PROD-438: a EXPAND do fator de consumo do grupo (1 coluna anulável na PosicaoRebanho), posterior a esta. */
 const NOME_POSICAO_FATOR_CONSUMO = '20261207100000_posicao_rebanho_fator_consumo';
+/** ATIVIDADES-A: a EXPAND do tipo de atividade, posterior a esta. */
+const NOME_TIPO_ATIVIDADE_CADASTRO = '20261208100000_tipo_atividade_cadastro';
 /** D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho (sai a coluna da LEITURACOCHO), posterior a esta. */
 const NOME_LEITURA_COCHO_ACESSO = '20261209100000_leitura_cocho_acesso_contract';
 /** D-PROD-437: as pastas posteriores a esta; sobem só antes do `migrate diff` (o schema do repositório já as tem). */
@@ -202,8 +204,9 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
     assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT, 'a CONTRACT é a última pasta aplicada aqui (D-PROD-437: a EXPAND da leitura de cocho com sobra vem depois)');
     // D-PROD-437: a EXPAND da leitura de cocho com sobra, também posterior: agora 1.
     // D-PROD-438: a EXPAND do fator de consumo do grupo, também posterior: agora 2.
-    // D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho, também posterior: agora 3.
-    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_LEITURA_COCHO_ACESSO]);
+    // ATIVIDADES-A: a EXPAND do tipo de atividade (20261208100000), também posterior: agora 3.
+    // D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho, também posterior: agora 4.
+    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO]);
     assert.equal(PARTIDA.length, 90);
     const h = await historico();
     assert.equal(h.concluidas, 90);

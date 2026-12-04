@@ -188,7 +188,7 @@ export const tarefaMotivoObrigatorio = (acao) =>
 export const tarefaObservacaoObrigatoria = () =>
   new AppError('TAREFA_OBSERVACAO_OBRIGATORIA', 'para concluir a tarefa, escreva o que foi feito', { details: { field: 'observacao', acao: 'concluir' } });
 
-// D-PROD-182 — Tipo de Atividade (cadastro nativo, irmão do Tipo de Tarefa).
+// ATIVIDADES-A — Tipo de atividade (recomeço depois da D-PROD-383): o serviço feito na área.
 export const tipoAtividadeNotFound = (message, options) =>
   new AppError('TIPO_ATIVIDADE_NOT_FOUND', message || 'tipo de atividade não encontrado', options);
 
@@ -199,50 +199,42 @@ export const tipoAtividadeNomeConflito = (message, options) =>
     options
   );
 
-// D-PROD-190 — a FK RESTRICT do apontamento barrava a exclusão do tipo usado.
-// D-PROD-200 — agora é a FK da atividade (o cabeçalho; o apontamento é filho dela).
+/** O tipo de atividade está ligado a tipos de tarefa ("Gera atividade"): não sai; inative. */
 export const tipoAtividadeDeleteBlocked = (message, options) =>
   new AppError(
     'TIPO_ATIVIDADE_DELETE_BLOCKED',
-    message || 'não é possível excluir tipo de atividade usado em atividades; inative-o',
+    message || 'este tipo de atividade está ligado a tipos de tarefa e não pode ser excluído; inative-o',
     options
   );
 
 /**
- * D-PROD-197 — frase de cada padrão recusado do Tipo de Atividade, por coluna e `reason`.
+ * ATIVIDADES-A — frase de cada recusa de regra do Tipo de atividade (e do "Gera atividade" do Tipo de tarefa),
+ * por campo e `reason`.
  * @type {Readonly<Record<string, Readonly<Record<string, string>>>>}
  */
-const MENSAGENS_PADRAO_TIPO_ATIVIDADE = Object.freeze({
-  centro_custo_padrao_id: Object.freeze({
-    nao_encontrado: 'o centro de custo padrão não foi encontrado',
-    inativo: 'o centro de custo padrão está inativo: escolha um centro ativo',
+const MENSAGENS_TIPO_ATIVIDADE_INVALIDO = Object.freeze({
+  dias_carencia: Object.freeze({
+    obrigatorio: 'com carência, informe os dias (de 1 a 365)',
+    fora_da_faixa: 'os dias de carência vão de 1 a 365',
   }),
-  centro_resultado_padrao_id: Object.freeze({
-    nao_encontrado: 'o centro de resultado padrão não foi encontrado',
-    inativo: 'o centro de resultado padrão está inativo: escolha um centro ativo',
-    empresas_diferentes: 'o centro de resultado padrão é de outra fazenda que o centro de custo padrão: os dois têm de ser da mesma fazenda',
+  grupo_atividade_id: Object.freeze({
+    inativo: 'o grupo está inativo: escolha um grupo ativo',
   }),
-  unidade_producao_id: Object.freeze({
-    nao_encontrado: 'a unidade de produção não foi encontrada',
-    inativo: 'a unidade de produção está inativa: escolha uma unidade ativa',
-  }),
-  coeficiente_padrao: Object.freeze({
-    nao_positivo: 'o coeficiente padrão deve ser maior que zero',
+  tipo_atividade_id: Object.freeze({
+    inativo: 'o tipo de atividade está inativo: escolha um tipo de atividade ativo',
   }),
 });
 
 /**
- * D-PROD-197 — padrão do Tipo de Atividade recusado (um só código;
- * `details.field`/`details.reason` dizem qual). Id de outro tenant é
- * `nao_encontrado`, como o inexistente (sem oráculo).
- * @param {'centro_custo_padrao_id'|'centro_resultado_padrao_id'|'unidade_producao_id'|'coeficiente_padrao'} field
- * @param {'nao_encontrado'|'inativo'|'empresas_diferentes'|'nao_positivo'} reason
+ * ATIVIDADES-A — regra do Tipo de atividade recusada (um só código; `details.field`/`details.reason` dizem qual).
+ * @param {'dias_carencia'|'grupo_atividade_id'|'tipo_atividade_id'} field
+ * @param {'obrigatorio'|'fora_da_faixa'|'inativo'} reason
  * @param {{cause?: unknown, details?: Record<string, unknown>}} [options]
  */
-export const tipoAtividadePadraoInvalido = (field, reason, options) =>
+export const tipoAtividadeInvalido = (field, reason, options) =>
   new AppError(
-    'TIPO_ATIVIDADE_PADRAO_INVALIDO',
-    `${MENSAGENS_PADRAO_TIPO_ATIVIDADE[field]?.[reason] ?? 'padrão do tipo de atividade recusado'}; nada foi gravado`,
+    'TIPO_ATIVIDADE_INVALIDO',
+    `${MENSAGENS_TIPO_ATIVIDADE_INVALIDO[field]?.[reason] ?? 'tipo de atividade recusado'}; nada foi gravado`,
     { ...options, details: { ...(options?.details ?? {}), field, reason } }
   );
 

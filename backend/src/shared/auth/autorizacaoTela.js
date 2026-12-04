@@ -54,6 +54,9 @@ export const TELAS = Object.freeze({
   UNIDADES: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-unidades' }),
   LOCAIS: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-locais' }),
   TIPOS_TAREFA: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-tipos-tarefa' }),
+  // ATIVIDADES-A — id NOVO de propósito (o antigo `sup-tipos-atividade` saiu na D-PROD-383 e as permissões
+  // gravadas com ele continuam inertes). Sem concessão automática: tela nova não herda permissão de outra.
+  TIPOS_ATIVIDADE: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-tipos-de-atividade' }),
   // D-PROD-383: os tipos de atividade, as atividades e os serviços saíram; o grupo ficou só para as tarefas.
   GRUPOS_ATIVIDADE: Object.freeze({ modulo: 'suporte-mapa', tela: 'sup-grupos-atividades' }),
   EMPRESA: Object.freeze({ modulo: 'administracao', tela: 'adm-empresa' }),

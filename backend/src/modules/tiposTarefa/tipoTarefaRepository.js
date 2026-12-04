@@ -12,6 +12,8 @@ const SELECAO = Object.freeze({
   grupo_atividade_nome: true,
   ativo: true,
   descricao: true,
+  tipo_atividade_id: true,
+  tipo_atividade_nome: true,
   createdAt: true,
   updatedAt: true,
 });

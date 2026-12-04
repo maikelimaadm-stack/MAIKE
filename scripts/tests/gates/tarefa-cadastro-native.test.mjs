@@ -68,8 +68,13 @@ const CASOS = Object.freeze([
     /TipoTarefa não pode ter a flag exige_area/],
   ['migration nova devolvendo flag ao TipoTarefa', (d) => writeFile(d, 'backend/prisma/migrations/29990101000000_x/migration.sql', 'ALTER TABLE "TipoTarefa" ADD COLUMN "permite_produto" BOOLEAN NOT NULL DEFAULT false;\n'),
     /29990101000000_x devolve ao TipoTarefa a flag permite_produto/],
-  ['TipoAtividade de volta no schema', (d) => reescrever(d, SCHEMA, (s) => `${s}\nmodel TipoAtividade {\n  id         String @id @default(uuid())\n  cliente_id String\n}\n`),
-    /o schema voltou a ter o model TipoAtividade/],
+  // ATIVIDADES-A: o TipoAtividade voltou com o cadastro novo e simples; nada do antigo volta com ele.
+  ['flag antiga de volta no TipoAtividade novo', (d) => reescrever(d, SCHEMA, (s) => trocar(s, /^(model TipoAtividade \{\n)/m, '$1  permite_produto      Boolean  @default(false)\n')),
+    /TipoAtividade não pode ter de volta a coluna antiga permite_produto/],
+  ['padrão antigo de volta no TipoAtividade novo', (d) => reescrever(d, SCHEMA, (s) => trocar(s, /^(model TipoAtividade \{\n)/m, '$1  unidade_producao_id  String?\n')),
+    /TipoAtividade não pode ter de volta a coluna antiga unidade_producao_id/],
+  ['TipoAtividade sumiu do schema', (d) => reescrever(d, SCHEMA, (s) => s.replace(/^model TipoAtividade \{[\s\S]*?^\}\n/m, '')),
+    /model TipoAtividade ausente/],
 ]);
 
 for (const [rotulo, mudar, esperado] of CASOS) {

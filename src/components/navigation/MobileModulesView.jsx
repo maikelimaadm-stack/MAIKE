@@ -33,6 +33,7 @@ import {
   Truck,
   Users,
   Warehouse,
+  Wrench,
   X,
 } from "lucide-react";
 import { createPageUrl } from "@/utils";
@@ -60,6 +61,7 @@ export const ICONE_TELA = {
   LocaisEstoque: Warehouse,
   Estoque: Boxes, // D-PROD-255
   TiposTarefa: ListChecks,
+  TiposAtividade: Wrench, // ATIVIDADES-A
   GruposAtividades: Folder,
   Empresa: Building2,
   Usuarios: Users,

@@ -109,10 +109,30 @@ const verificarMigrationsTipoTarefa = () => {
   }
 };
 
-/** D-PROD-383: o TipoAtividade saiu (as atividades recomeçam do zero); o model não volta por aqui. */
-const verificarSemTipoAtividade = () => {
-  if (lerModels(ler(SCHEMA)).some((m) => m.nome === 'TipoAtividade')) {
-    registrar('P50-TAREFA-CADASTRO-MODEL', 'o schema voltou a ter o model TipoAtividade (D-PROD-383: saiu com as atividades)');
+/**
+ * D-PROD-383 apagou o TipoAtividade antigo; ATIVIDADES-A recomeça com um cadastro novo e simples. O model novo tem
+ * de existir com cliente, grupo e nome, e NÃO traz de volta nada do antigo: as 8 flags (`exige_*`/`permite_*`) nem os
+ * padrões de lançamento (centro de custo/resultado, unidade de produção, coeficiente, alvo).
+ */
+const COLUNAS_DO_TIPO_ATIVIDADE_ANTIGO = Object.freeze([
+  ...FLAGS_TIPO_ATIVIDADE,
+  'centro_custo_padrao_id', 'centro_resultado_padrao_id', 'unidade_producao_id', 'coeficiente_padrao', 'alvo',
+]);
+const verificarTipoAtividadeNovo = () => {
+  const model = lerModels(ler(SCHEMA)).find((m) => m.nome === 'TipoAtividade');
+  if (!model) {
+    registrar('P50-TAREFA-CADASTRO-MODEL', 'model TipoAtividade ausente (ATIVIDADES-A: o cadastro novo)');
+    return;
+  }
+  for (const campo of ['cliente_id', 'grupo_atividade_id', 'nome']) {
+    if (!new RegExp(`^\\s+${campo}\\s`, 'm').test(model.corpo)) {
+      registrar('P50-TAREFA-CADASTRO-MODEL', `TipoAtividade sem o campo ${campo}`);
+    }
+  }
+  for (const antiga of COLUNAS_DO_TIPO_ATIVIDADE_ANTIGO) {
+    if (new RegExp(`^\\s+${antiga}\\s`, 'm').test(model.corpo)) {
+      registrar('P50-TAREFA-CADASTRO-MODEL', `TipoAtividade não pode ter de volta a coluna antiga ${antiga} (D-PROD-383; ATIVIDADES-A recomeça simples)`);
+    }
   }
 };
 
@@ -193,7 +213,7 @@ if (!existe(SCHEMA)) {
   verificarModelTipoTarefaSemFlags();
   verificarMigration();
   verificarMigrationsTipoTarefa();
-  verificarSemTipoAtividade();
+  verificarTipoAtividadeNovo();
 }
 verificarSemBase44();
 verificarPortas();
