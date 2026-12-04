@@ -25,6 +25,7 @@ export const ENTITY_LABELS = {
   Bebedouro: "bebedouro",
   GrupoAtividade: "grupo de atividades",
   TipoTarefa: "tipo de tarefa",
+  TipoAtividade: "tipo de atividade",
 };
 
 const EMPRESA_DEPENDENCIES = [
@@ -110,9 +111,14 @@ export const DELETE_RULES = {
   GrupoAtividade: [
     { entity: "TipoTarefa", fields: ["grupo_atividade_id"], label: "tipos de tarefa" },
     { entity: "LancamentoTarefa", fields: ["grupo_atividade_id"], label: "lançamentos de tarefas" },
+    { entity: "TipoAtividade", fields: ["grupo_atividade_id"], label: "tipos de atividade" },
   ],
   TipoTarefa: [
     { entity: "LancamentoTarefa", fields: ["tipo_tarefa_id"], label: "lançamentos de tarefas" },
+  ],
+  // ATIVIDADES-A: o tipo de tarefa que "gera atividade" segura o tipo de atividade (o servidor também barra).
+  TipoAtividade: [
+    { entity: "TipoTarefa", fields: ["tipo_atividade_id"], label: "tipos de tarefa" },
   ],
 };
 

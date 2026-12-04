@@ -65,6 +65,7 @@ model Cliente {
   unidadesMedida     UnidadeMedida[]
   gruposAtividade    GrupoAtividade[]
   tiposTarefa        TipoTarefa[]
+  tiposAtividade     TipoAtividade[]
   // D-PROD-188 — estações (águas/transição/seca) por fazenda; tabela CADESTACOES.
   estacoes           CadEstacao[]
   // D-PROD-189 — curvas de ganho de peso (GMD por estação) por fazenda; tabela CADCURVAGANHO.
@@ -523,6 +524,7 @@ model GrupoAtividade {
 
   cliente               Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   tipos                 TipoTarefa[]
+  tiposAtividade        TipoAtividade[]
   lancamentos           LancamentoTarefa[]
   // D-PROD-190 — snapshot do grupo no apontamento de atividade.
 
@@ -551,12 +553,55 @@ model TipoTarefa {
   // banco (migration CONTRACT `20261113200000_tipo_tarefa_drop_colunas`).
   // Elas não voltam aqui: as opções equivalentes nascem no apontamento.
 
+  // ATIVIDADES-A — "Gera atividade" (opcional): o tipo de atividade que a tarefa vai lançar (fatia futura).
+  // `tipo_atividade_nome` é cache do nome, como `grupo_atividade_nome`. Vazio = a tarefa só conclui.
+  tipo_atividade_id    String?  @db.VarChar(64)
+  tipo_atividade_nome  String?  @db.VarChar(255)
+
   cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   grupo        GrupoAtividade   @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  tipoAtividade TipoAtividade?  @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
   lancamentos  LancamentoTarefa[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, grupo_atividade_id, nome_tipo])
+  @@index([cliente_id, tipo_atividade_id])
+  @@index([cliente_id, grupo_atividade_id])
+  @@index([cliente_id, ativo])
+}
+
+// ---------------------------------------------------------------------------
+// TipoAtividade — ATIVIDADES-A: o SERVIÇO feito na área (gera custo, usa
+// produto/máquina). Recomeço do zero depois da D-PROD-383. Irmão do TipoTarefa
+// debaixo do mesmo GrupoAtividade (FK composta, nome do grupo em cache). O
+// cadastro só diz COMO o lançamento funciona; qual máquina, produto, dose,
+// preço e fornecedor são do lançamento (fatia futura). Domínios e a faixa da
+// carência: CHECK na migration; o serviço valida antes com mensagem clara.
+// ---------------------------------------------------------------------------
+model TipoAtividade {
+  id                   String   @id @default(cuid())
+  cliente_id           String   @db.VarChar(64)
+  nome                 String   @db.VarChar(255)
+  grupo_atividade_id   String   @db.VarChar(64)
+  grupo_atividade_nome String   @db.VarChar(255)
+  vale_para            String   @default("PASTAGEM") @db.VarChar(16)
+  medido_em            String   @default("HA") @db.VarChar(16)
+  pede_produto         Boolean  @default(false)
+  pede_maquina         Boolean  @default(false)
+  pede_mao_de_obra     Boolean  @default(false)
+  tem_carencia         Boolean  @default(false)
+  dias_carencia        Int?
+  descricao            String?  @db.VarChar(2000)
+  ativo                Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  cliente      Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  grupo        GrupoAtividade @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  tiposTarefa  TipoTarefa[]
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, grupo_atividade_id, nome])
   @@index([cliente_id, grupo_atividade_id])
   @@index([cliente_id, ativo])
 }

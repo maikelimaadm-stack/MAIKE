@@ -12602,4 +12602,50 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - `backend/tests/leituraCochoNativo.test.mjs` (LC-ID-06), `cochoFatia5D441.test.mjs` e `cochoFatia1D437.test.mjs`;
   - `tests/smoke/leituraCocho.test.jsx`, `leituraCochoOffline.test.js` (LO-07) e `detalhesV12Cocho.test.jsx`.
 
-<!-- Próxima decisão: D-PROD-443 -->
+## D-PROD-444 — Atividades, fatia A: cadastro de Tipo de atividade e "Gera atividade" no Tipo de tarefa
+
+**Data:** 2026-12-04 · **Origem:** pedido do proprietário, "ATIVIDADES · FATIA A — Cadastro de Tipo de atividade"; recomeço depois da D-PROD-383 · **Migration:** `20261208100000_tipo_atividade_cadastro` (EXPAND) · **APK:** não precisa · **Relatório:** [`MAIKE-ATIVIDADES-A-REPORT.md`](./MAIKE-ATIVIDADES-A-REPORT.md) · **PR:** #535
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-444 na hora do merge: o marcador da `main` é D-PROD-443, reservado pela PR #538 (cocho, fatia 6). O marcador passa a D-PROD-445. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+> **Aplicação:** a migration foi aplicada em produção em 2026-12-04 às 14:22:39 UTC, antes do merge, pelo caminho B, com o GO do proprietário ("aplica"). Ficou registrada como desvio da D-PROD-74 só para esta migration. Antes havia 93 migrations, depois 94; a CONTRACT da D-PROD-442 (`20261209100000`) veio depois dela.
+
+- **Regra:** o Tipo de atividade é o serviço feito na área (gradagem, calagem, roçada, cerca…). Ele mora num Grupo de atividade, ao lado dos tipos de tarefa.
+- **Campos:**
+  - `nome`: obrigatório, único por cliente e grupo;
+  - grupo: `grupo_atividade_id` e `grupo_atividade_nome`;
+  - `vale_para`: PASTAGEM, LAVOURA ou AMBOS (padrão PASTAGEM);
+  - `medido_em`: HA, HORA, METRO ou UNIDADE (padrão HA);
+  - `pede_produto`, `pede_maquina`, `pede_mao_de_obra`;
+  - `tem_carencia` e `dias_carencia` (1 a 365);
+  - `descricao` e `ativo`.
+- **Validações (servidor):**
+  - **carência:** com "sim", os dias são obrigatórios e vão de 1 a 365. Sem os dias, recusa com 422 `TIPO_ATIVIDADE_INVALIDO` `dias_carencia/obrigatorio`; fora da faixa, com `fora_da_faixa`. Com "não", os dias são gravados vazios. O banco repete a regra num CHECK;
+  - **grupo:** inexistente ou de outro cliente dá 404 `GRUPO_ATIVIDADE_NOT_FOUND`; inativo dá 422;
+  - **excluir:** só sem tipo de tarefa ligado. Com tipo ligado, recusa com 409 `TIPO_ATIVIDADE_DELETE_BLOCKED`, que pede para inativar.
+- **Ligação com o Tipo de tarefa e com o grupo:**
+  - **"Gera atividade":** `TipoTarefa.tipo_atividade_id` e `tipo_atividade_nome` são opcionais, e vazio = "não gera". O tipo de atividade precisa estar ativo e ser do mesmo cliente; inativo dá 422 `tipo_atividade_id/inativo`, e de outro cliente, 404. A validação só roda quando o vínculo muda, e as tarefas existentes seguem iguais;
+  - **nomes:** renomear o tipo de atividade leva o nome ao tipo de tarefa; renomear o grupo leva o nome ao tipo de atividade;
+  - **excluir o grupo:** bloqueado quando há tipo de atividade nele.
+- **Erros:**
+  - `TIPO_ATIVIDADE_NOT_FOUND`, `TIPO_ATIVIDADE_NAME_CONFLICT` e `TIPO_ATIVIDADE_DELETE_BLOCKED` foram reaproveitados com o sentido novo;
+  - `TIPO_ATIVIDADE_INVALIDO` (422) é novo e traz o campo e o motivo, com o catálogo fechado no servidor e no app;
+  - `TIPO_ATIVIDADE_PADRAO_INVALIDO` foi apagado.
+- **Permissão:** a tela nova é `sup-tipos-de-atividade` (módulo `suporte-mapa`), no padrão de Tipos de tarefa. O id antigo `sup-tipos-atividade` fica inerte, para que uma permissão velha não reabra nada.
+- **Banco (EXPAND):**
+  - a tabela nova `TipoAtividade` com `cliente_id`, FK composta para o grupo, índices tenant-first, 3 CHECKs e RLS no padrão;
+  - em `TipoTarefa`, 2 colunas anuláveis sem DEFAULT, o índice `(cliente_id, tipo_atividade_id)` e a FK composta ON DELETE RESTRICT;
+  - nenhuma linha muda.
+- **App:**
+  - a tela "Tipos de Atividade" no motor Base1, sem mudança visual, no menu e no celular;
+  - o campo "Gera atividade" no formulário do Tipo de tarefa;
+  - gravação só com internet; a leitura fica disponível sem internet.
+- **Fora (próximas fatias):** o modelo de processo, os cadastros de mão de obra e de manutenção, o lançamento de atividade e a tarefa concluída gerar o lançamento.
+- **Testes:**
+  - `backend/tests/tipoAtividadeCadastro.test.mjs` (14);
+  - `tests/smoke/tiposAtividade.test.jsx` (12);
+  - premerge B60a–B60c;
+  - espelhos de migration e scripts do editor SQL com a tabela nova;
+  - `gate:tarefa-cadastro-native` exige o model novo sem as colunas antigas.
+
+<!-- Próxima decisão: D-PROD-445 -->

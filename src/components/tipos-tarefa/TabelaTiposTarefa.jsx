@@ -16,6 +16,8 @@ export const TIPOS_TAREFA_COLUNAS = [
     cellKind: CADASTRO_BASE1_CELL_KIND.ATIVO_BADGE,
   },
   { id: "descricao", label: "Descrição", default: true, sortable: true, width: 260 },
+  // ATIVIDADES-A: o tipo de atividade que a tarefa gera (opcional).
+  { id: "tipo_atividade_nome", label: "Gera atividade", default: false, sortable: true, width: 200 },
   { id: "created_date", label: "Criado em", default: false, sortable: true, width: 170 },
   { id: "updated_date", label: "Atualizado em", default: true, sortable: true, width: 170 },
 ];
@@ -32,6 +34,7 @@ export function getTipoTarefaFieldValue(item, colunaId, grupos = []) {
       return item.grupo_atividade_nome || grupos.find((g) => g.id === item.grupo_atividade_id)?.nome_grupo || "";
     if (colunaId === "ativo") return getCadastroAtivoFieldValue(item, "ativo");
     if (colunaId === "descricao") return item.descricao || "";
+    if (colunaId === "tipo_atividade_nome") return item.tipo_atividade_nome || "";
     if (colunaId === "created_date") return formatarDataHora(item.created_date);
     if (colunaId === "updated_date") return formatarDataHora(item.updated_date);
   return "";

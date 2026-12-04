@@ -77,8 +77,16 @@ export const PARAMETRO_IMPRESSAO = 'maike.tipo_tarefa_flags_impressao';
 export const COLUNAS = Object.freeze(['exige_area', 'pode_ter_produto', 'pode_ter_maquina', 'pode_ter_implemento']);
 /** As 9 colunas que ficam em TipoTarefa, na ordem física (attnum). */
 export const COLUNAS_QUE_FICAM = Object.freeze(['id', 'cliente_id', 'nome_tipo', 'grupo_atividade_id', 'grupo_atividade_nome', 'ativo', 'descricao', 'createdAt', 'updatedAt']);
-/** As 13 colunas de TipoTarefa antes da CONTRACT, na ordem física. */
-export const COLUNAS_ANTES = Object.freeze([...COLUNAS_QUE_FICAM.slice(0, 7), ...COLUNAS, ...COLUNAS_QUE_FICAM.slice(7)]);
+/**
+ * As 2 colunas que a EXPAND posterior `20261208100000_tipo_atividade_cadastro` (Atividades, fatia A) acrescenta no fim
+ * de TipoTarefa ("Gera atividade"). A partida aplica todas as migrations menos a CONTRACT, então elas já estão lá; a
+ * CONTRACT não as toca. As linhas são comparadas só nas 9 colunas originais (COLUNAS_QUE_FICAM).
+ */
+export const COLUNAS_NOVAS_POSTERIORES = Object.freeze(['tipo_atividade_id', 'tipo_atividade_nome']);
+/** As colunas de TipoTarefa antes da CONTRACT, na ordem física (13 originais + as posteriores). */
+export const COLUNAS_ANTES = Object.freeze([...COLUNAS_QUE_FICAM.slice(0, 7), ...COLUNAS, ...COLUNAS_QUE_FICAM.slice(7), ...COLUNAS_NOVAS_POSTERIORES]);
+/** As colunas de TipoTarefa depois da CONTRACT, na ordem física (as 9 que ficam + as posteriores). */
+export const COLUNAS_DEPOIS = Object.freeze([...COLUNAS_QUE_FICAM, ...COLUNAS_NOVAS_POSTERIORES]);
 /** Impressão de um conjunto vazio (nenhum true): left(md5(''), 12). */
 export const IMPRESSAO_VAZIA = 'd41d8cd98f00';
 export const IMPRESSAO_ERRADA = 'abcdef123456';
@@ -423,7 +431,7 @@ if (ehEntradaDireta()) {
         for (const c of CENARIOS_RED) {
           const r = await rodarCenarioRed(c, { db, url });
           // Nada mudou: as 13 colunas, as mesmas linhas e flags; a linha aberta foi resolvida; nenhuma sobra do cenário.
-          const ok = r.status !== 0 && c.esperado.test(r.saida) && r.antes.colunas === 13 && JSON.stringify(r.depois) === JSON.stringify(r.antes)
+          const ok = r.status !== 0 && c.esperado.test(r.saida) && r.antes.colunas === COLUNAS_ANTES.length && JSON.stringify(r.depois) === JSON.stringify(r.antes)
             && r.historico.contract_concluida === 0 && r.historico.contract_aberta === 1 && r.resolvida?.status === 0
             && (await intrusos(db)).length === 0 && JSON.stringify(await retrato(db)) === JSON.stringify(partida) && !r.saida.includes(url);
           relatorio.red.push({ id: c.id, ok, status: r.status, ms: r.ms });
@@ -451,7 +459,7 @@ if (ehEntradaDireta()) {
         segunda: /No pending migrations/.test((await aplicarPeloRunner(url)).saida),
       };
       const g = relatorio.green;
-      if (g.status !== 0 || !g.autorizado || g.historico.concluidas !== TOTAL_MIGRATIONS || g.historico.abertas !== 0 || JSON.stringify(g.colunas) !== JSON.stringify(COLUNAS_QUE_FICAM)
+      if (g.status !== 0 || !g.autorizado || g.historico.concluidas !== TOTAL_MIGRATIONS || g.historico.abertas !== 0 || JSON.stringify(g.colunas) !== JSON.stringify(COLUNAS_DEPOIS)
         || !g.linhas_que_ficam_identicas || !g.demais_identicas || g.migrate_diff !== 0 || !g.segunda
         || relatorio.runner_sem_autorizacao.status === 0 || !relatorio.runner_sem_autorizacao.recusou || !relatorio.runner_sem_autorizacao.nada_mudou) relatorio.ok = false;
     } finally {

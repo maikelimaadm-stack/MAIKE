@@ -4,6 +4,7 @@ import { runProviderCall, assertArgument } from '../_core/normalizeApiError.js';
 import { sincronizarReferencias } from '@/apis/referencias';
 import { grupoAtividadePort } from './grupoAtividadeNativePort.js';
 import { tipoTarefaPort } from './tipoTarefaNativePort.js';
+import { tipoAtividadePort } from './tipoAtividadeNativePort.js';
 import { lancamentoTarefaPort } from './lancamentoTarefaNativePort.js';
 import { historicoLancamentoTarefaPort } from './historicoLancamentoTarefaNativePort.js';
 import { operacoesDaTarefa } from './lancamentoTarefaNativePort.js';
@@ -136,6 +137,30 @@ export const deleteTipo = async (id) => {
   const contexto = ctx('deleteTipo');
   assertArgument(isId(id), 'id', contexto);
   return runProviderCall(() => tipoTarefaPort.delete(id), { ...contexto, details: { id } });
+};
+
+// ── ATIVIDADES-A: cadastro de tipos de atividade (escrita só com internet) ──
+
+export const listTiposAtividade = async () =>
+  comoLista(await runProviderCall(() => tipoAtividadePort.list(), ctx('listTiposAtividade')));
+
+export const createTipoAtividade = async (dados) => {
+  const contexto = ctx('createTipoAtividade');
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => tipoAtividadePort.create(dados), contexto);
+};
+
+export const updateTipoAtividade = async (id, dados) => {
+  const contexto = ctx('updateTipoAtividade');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => tipoAtividadePort.update(id, dados), { ...contexto, details: { id } });
+};
+
+export const deleteTipoAtividade = async (id) => {
+  const contexto = ctx('deleteTipoAtividade');
+  assertArgument(isId(id), 'id', contexto);
+  return runProviderCall(() => tipoAtividadePort.delete(id), { ...contexto, details: { id } });
 };
 
 /**

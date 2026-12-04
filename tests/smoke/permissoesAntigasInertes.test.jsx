@@ -56,7 +56,11 @@ import { DEFAULT_MENU, getMenuModules } from '@/lib/menuConfig';
 import { EXTRA_ACTION_KEYS_BY_PAGE, canAccessPage, extraActionKeysOf, getPagePermission } from '@/lib/permissions';
 import { MODULO_PATRIMONIO, TELAS_PATRIMONIO, acoesDaTelaAbastecimento, acoesDaTelaPatrimonio, acoesDeCatalogoNoBem } from '@/lib/patrimonioPermissions';
 
-/** D-PROD-383 — as telas das atividades que saíram (no grupo `suporte-mapa`): [id, título]. */
+/**
+ * D-PROD-383 — as telas das atividades que saíram (no grupo `suporte-mapa`): [id, título].
+ * ATIVIDADES-A: Tipos de Atividade voltou com cadastro novo, mas com id de tela NOVO (`sup-tipos-de-atividade`): a linha
+ * antiga `sup-tipos-atividade` continua inerte (só ela, sem a nova, não mostra a tela no menu).
+ */
 const MODULO_SUPORTE = 'suporte-mapa';
 const ATIVIDADES_QUE_SAIRAM = [
   ['op-atividades', 'Lançamento de Atividades'],
