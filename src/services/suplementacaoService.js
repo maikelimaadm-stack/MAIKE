@@ -39,6 +39,7 @@ import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { contadorDeCopiasDoAparelho } from '@/lib/offline/copiasDoAparelho';
 import { getMapaCachedData } from '@/services/mapaCacheService';
 import { calcularNivelCocho } from '@/domain/suplementacao/nivelSuplementacao';
+import { perdasDoPeriodo } from '@/domain/suplementacao/perdasDoCocho';
 import { somarDias } from '@/lib/diaCivil';
 import { comEstoqueAguardandoEnvio } from '@/services/estoqueAguardandoEnvioService';
 import { comandoSaidaSuplementacao } from '@/apis/movimentacoes-estoque';
@@ -135,6 +136,15 @@ export const listarEventosDaEmpresa = async (empresaId) => {
   const eventos = await listEventos({ order: '-data_lancamento' });
   return comLancamentosAguardandoEnvio(daEmpresa(eventos, empresaId), empresaId);
 };
+
+/**
+ * D-PROD-443 — a perda (descarte da sobra) por cocho e por motivo no período, a partir dos lançamentos da fazenda
+ * (`perdasDoPeriodo`). O lançamento que ainda espera envio não tem perda: quem a grava é o servidor.
+ * @param {string} empresaId
+ * @param {{ de?: string|null, ate?: string|null }} [periodo] dias 'AAAA-MM-DD', inclusive
+ */
+export const perdasDoCochoNoPeriodo = async (empresaId, periodo = {}) =>
+  perdasDoPeriodo(await listarEventosDaEmpresa(empresaId), periodo);
 
 // ── Escrita do lançamento ─────────────────────────────────────────────────
 
@@ -626,12 +636,15 @@ const reajustarLancamentoDoCocho = async (p, { ultimoErro }) => {
   );
   const ordem = (/** @type {any} */ e) => `${String(e.data_lancamento ?? '').slice(0, 10)}|${String(e.createdAt ?? e.created_date ?? '')}`;
   const ultimo = eventos.reduce((/** @type {any} */ a, /** @type {any} */ b) => (!a || ordem(b) > ordem(a) ? b : a), null);
-  if (!ultimo) return { ...p, evento_anterior_id: null, fechamento: null };
+  // D-PROD-443: a devolução prevista era da baixa do anterior que a tela viu; com outro anterior, sai da visão
+  // (o servidor decide pela baixa do anterior de verdade).
+  const { devolucao_previa: _previa, ...semPrevia } = p ?? {};
+  if (!ultimo) return { ...semPrevia, evento_anterior_id: null, fechamento: null };
   const aberto = ultimo.dias_periodo === null || ultimo.dias_periodo === undefined;
   const dataFim = p.fechamento?.dataFim ?? p.evento?.data_lancamento;
   const dias = aberto ? calcularDiasPeriodo(ultimo.data_lancamento, dataFim) : 0;
   return {
-    ...p,
+    ...(ultimo.id === p.evento_anterior_id ? p : semPrevia),
     evento_anterior_id: ultimo.id,
     fechamento:
       aberto && dias > 0
@@ -694,7 +707,8 @@ const idOuReferenciaDoEvento = (evento) => {
  *
  * @param {{ saida: Record<string, unknown>|null, evento: Record<string, any>, lotes: Array<Record<string, unknown>>,
  *   eventoAnterior: any, fechamento: null | { diasPeriodo: number, sobraInicial: number, sobraFinal: number,
- *   sobraInformada: boolean|null, compartilhado?: boolean, dataFim?: string } }} dados
+ *   sobraInformada: boolean|null, compartilhado?: boolean, dataFim?: string }, localDepositoId?: string|null }} dados
+ *   `localDepositoId`: o local do depósito do cocho (D-PROD-443: palpite da devolução da sobra, ver `devolucaoPreviaDoLancamento`)
  * @param {{ operationId: string, rotulo?: string }} opcoes
  * @returns {Promise<{ aguardandoEnvio: boolean, evento: any, fechamento: string, avisos: any[] }>}
  */
@@ -707,8 +721,55 @@ const payloadDoLancamento = (dados) => ({
   fechamento: dados.eventoAnterior && dados.fechamento ? dados.fechamento : null,
 });
 
-export const registrarLancamentoDoCocho = async (dados, { operationId, rotulo }) => {
+/**
+ * D-PROD-443 — a devolução da sobra ao depósito, como o APARELHO a prevê para mostrar o estoque com o que espera
+ * envio (`estoqueAguardandoEnvioService`). Só visão: fica no registro da fila, FORA do `evento`, e nunca vai ao
+ * servidor (`executarLancamentoDoCocho` monta o corpo do comando campo a campo). Quem decide de verdade é o servidor:
+ * a devolução entra no local e no produto da BAIXA do lançamento anterior; sem essa baixa, ele só registra.
+ *
+ * De onde o aparelho tira o local e o produto, sem rede:
+ *  1. o anterior ainda espera envio: a baixa dele, que está no aparelho (`_baixaAguardando`); sem baixa → nada;
+ *  2. o anterior já está no servidor: o movimento da baixa dele (`movimentacao_estoque_id`) na cópia do mapa;
+ *     sem baixa (`movimentacao_estoque_id` vazio) → nada (o servidor só registra);
+ *  3. a baixa existe mas não está na cópia: o MELHOR PALPITE — o produto do anterior (`produto_id`) e o local do
+ *     depósito do cocho (`localDepositoId`, de onde a baixa sai pela tela). Sem os dois → nada.
+ * O servidor também exige a unidade em KG/L; o aparelho não confere (só aproxima a visão).
+ * @param {{ evento?: any, eventoAnterior?: any, localDepositoId?: string|null }} dados
+ * @returns {Promise<null | { produto_id: string, local_id: string, quantidade: number, data: string|null }>}
+ */
+export const devolucaoPreviaDoLancamento = async ({ evento, eventoAnterior, localDepositoId = null }) => {
+  const quantidade = numeroOuNulo(evento?.sobra_devolvida_estoque_kg);
+  if (!eventoAnterior || quantidade === null || !(quantidade > 0)) return null;
+  const data = typeof evento?.data_lancamento === 'string' ? evento.data_lancamento.slice(0, 10) : null;
+  const previa = (/** @type {unknown} */ produtoId, /** @type {unknown} */ localId) =>
+    typeof produtoId === 'string' && produtoId && typeof localId === 'string' && localId
+      ? { produto_id: produtoId, local_id: localId, quantidade, data }
+      : null;
+  if (eventoAnterior._aguardandoEnvio) return previa(eventoAnterior._baixaAguardando?.produto_id, eventoAnterior._baixaAguardando?.local_id);
+  const movId = eventoAnterior.movimentacao_estoque_id;
+  if (!movId) return null;
+  try {
+    const movimentos = await getMapaCachedData('movimentacaoEstoque', evento?.empresa_id ?? eventoAnterior.empresa_id);
+    const mov = (Array.isArray(movimentos) ? movimentos : []).find((m) => m?.id && String(m.id) === String(movId));
+    if (mov) return previa(mov.produto_id, mov.local_estoque_origem);
+  } catch {
+    // sem a cópia do movimento: o palpite abaixo
+  }
+  return previa(eventoAnterior.produto_id, localDepositoId);
+};
+
+/**
+ * O payload guardado, com a devolução prevista (D-PROD-443) só quando há uma — sem ela, o payload é o de sempre.
+ * @param {any} dados
+ */
+const payloadComDevolucaoPrevia = async (dados) => {
   const payload = payloadDoLancamento(dados);
+  const devolucao = await devolucaoPreviaDoLancamento(dados);
+  return devolucao ? { ...payload, devolucao_previa: devolucao } : payload;
+};
+
+export const registrarLancamentoDoCocho = async (dados, { operationId, rotulo }) => {
+  const payload = await payloadComDevolucaoPrevia(dados);
   const r = await enviarOuGuardar(TIPO_LANCAMENTO_COCHO, payload, { empresaId: dados.evento?.empresa_id ?? null, operationId, rotulo });
   if (r.estado === 'enviado') {
     const res = /** @type {any} */ (r.resultado) ?? {};
@@ -733,7 +794,7 @@ const naoDaMais = (mensagem) => {
  * @param {{ rotulo?: string }} [opcoes]
  */
 export const alterarLancamentoDoCocho = async (operationId, dados, opcoes = {}) => {
-  const payload = payloadDoLancamento(dados);
+  const payload = await payloadComDevolucaoPrevia(dados);
   const ok = await alterarNaFila(operationId, payload, { rotulo: opcoes.rotulo });
   if (!ok) throw naoDaMais('Este lançamento já está subindo ou já chegou ao sistema: não dá mais para editar aqui. Se precisar, exclua o lançamento depois que ele aparecer como enviado.');
   return { aguardandoEnvio: true, evento: lancamentoAguardandoComoEvento(payload, operationId, new Date().toISOString()), fechamento: 'aguardando' };

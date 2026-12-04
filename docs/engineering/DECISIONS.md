@@ -12602,4 +12602,67 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - `backend/tests/leituraCochoNativo.test.mjs` (LC-ID-06), `cochoFatia5D441.test.mjs` e `cochoFatia1D437.test.mjs`;
   - `tests/smoke/leituraCocho.test.jsx`, `leituraCochoOffline.test.js` (LO-07) e `detalhesV12Cocho.test.jsx`.
 
-<!-- Próxima decisão: D-PROD-443 -->
+## D-PROD-443 — Cocho de suplementação, fatia 6: devolução e perda da sobra no estoque
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário. Esta é a fatia 6 (estoque: devolução e perda). Usa a sobra informada no lançamento (fatia 1, D-PROD-437) e as camadas de custo da sobra (D-PROD-212).
+**Migration:** nenhuma. Os campos novos ficam no documento do lançamento (`dados`), e os tipos de movimento novos são texto.
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA6-D443-REPORT.md`](./MAIKE-COCHO-FATIA6-D443-REPORT.md).
+
+> **Numeração:** a D-PROD-442 indica `Próxima decisão: D-PROD-443`, que é esta; o marcador passa a D-PROD-444. Conferir de novo antes do merge (regra A5).
+
+### O que fica decidido
+
+1. **A devolução acontece na transação do comando do lançamento.** A trava do cocho já está tomada e o anterior já foi conferido como o último lançamento ATIVO do cocho.
+   - O servidor prova a baixa do anterior: Saída `suplementacao` ATIVA, do mesmo cocho, citada em `movimentacao_estoque_id` do anterior.
+   - Com ela, a quantidade devolvida entra no MESMO local e produto como Entrada `devolucao_suplementacao`:
+     - origem `suplementacao`;
+     - `lancamento_origem_id` = a operation_id do lançamento;
+     - `ponto_suplementacao_id` = o cocho;
+     - data do abastecimento;
+     - lote do fabricante da última fatia da baixa, quando o produto controla lote.
+   - Uma camada nova é criada pelo motor (`aplicarEntradaEstoque`), numerada no fim da transação e auditada.
+   - Sem essa baixa (o anterior foi lançado sem depósito, ou a baixa foi estornada), ou com unidade de estoque fora de KG/L: **só registra** (`devolucao_situacao = 'sem_deposito'`).
+   - A baixa do produto novo continua no comando dela, como antes, com a mesma operation_id.
+2. **O descarte não movimenta depósito.** O produto já saiu na baixa anterior. Fica no lançamento como perda:
+   - `perda_descarte_kg`;
+   - `perda_custo_kg`;
+   - `perda_valor` (null sem custo);
+   - `perda_ciclo_evento_id` = o anterior;
+   - o motivo é o `sobra_motivo_descarte` que já veio.
+
+   A perda fica fora do consumo e do custo por cabeça: o ciclo que fecha usa a sobra MEDIDA (D-PROD-439).
+3. **O custo do ciclo anterior é o mesmo para a perda e para a devolução:**
+   - o `valor_unitario` da baixa anterior;
+   - senão, o `custo_unitario_kg` gravado no anterior;
+   - senão, null.
+4. **Campos que só o servidor grava** no lançamento (reservados no corpo, 400 `CAMPO_RESERVADO_CANCELAMENTO`):
+   - `perda_descarte_kg`, `perda_custo_kg`, `perda_valor`, `perda_ciclo_evento_id`;
+   - `devolucao_situacao`, `devolucao_movimentacao_id`, `devolucao_custo_kg`, `devolucao_valor`.
+
+   A resposta do comando ganha `devolucao` (o movimento) ou null. O reenvio com a mesma chave devolve a resposta gravada e não devolve de novo.
+5. **Camadas de custo da sobra (D-PROD-212):** elas já encolhem pelo que saiu do cocho. O ciclo novo herda só `sobra_kg` (o que FICA), e `camadasDaSobraHerdada` reduz na proporção, com o custo que já tinha. Nada muda no código; agora há um teste do E4 (40 → 10).
+6. **Cancelar o lançamento desfaz tudo junto, na mesma transação:**
+   - primeiro estorna a devolução, com Saída `estorno_devolucao_suplementacao`, pai e filho, e a camada intocada zerada. O estorno leva a fatia da camada, para a reconciliação explicar a camada;
+   - depois estorna a baixa e reabre o anterior;
+   - se a camada da devolução já foi usada no depósito, o cancelamento é recusado (409 `SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO`, `devolucao_consumida`) e nada muda;
+   - a resposta ganha `estorno_devolucao`, e o cancelamento guarda `devolucao_estorno_id`.
+7. **Pronto para relatório:** `perdasDoPeriodo` soma a perda por cocho e por motivo no período. É domínio puro, com espelho no servidor e teste de paridade.
+   - No app, a função é `perdasDoCochoNoPeriodo`.
+   - Ainda não há tela para ela; a tela entra quando o relatório for pedido.
+8. **Sem internet:**
+   - o lançamento guardado no aparelho prevê a devolução (`devolucao_previa`, só visão, nunca vai ao servidor). O saldo do depósito mostra a entrada que espera envio;
+   - o cancelamento guardado tira essa devolução do saldo;
+   - quem decide de verdade é o servidor, pela baixa do anterior de verdade.
+9. **Visual:** nada muda.
+
+### Testes
+
+- **Servidor:** `backend/tests/cochoFatia6D443.test.mjs` (T6-01 a T6-06).
+- **App:**
+  - `tests/smoke/perdasDoCocho.test.js` e `perdasDoCochoParidade.test.js`;
+  - `sobraNoEstoqueOffline.test.js` (SE-1 a SE-5);
+  - o E4 das camadas em `fechamentoRefinamentos.test.jsx`.
+
+<!-- Próxima decisão: D-PROD-444 -->

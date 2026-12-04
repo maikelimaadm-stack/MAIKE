@@ -9,7 +9,7 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-04) — MAIKE-COCHO-LOGICA: cocho de suplementação, lógica e contas (fatias 1 a 5b, D-PROD-437 a D-PROD-442, mergeadas; a CONTRACT da coluna `acesso` aplicada em produção)
+## Missão ativa (2026-12-04) — MAIKE-COCHO-LOGICA: cocho de suplementação, lógica e contas (fatias 1 a 6, D-PROD-437 a D-PROD-443; a CONTRACT da coluna `acesso` aplicada em produção)
 
 - Fatia 1 (dados): campos novos da sobra no lançamento, 5 colunas novas na leitura de cocho (migration EXPAND), lançamento + fechamento do ciclo anterior gravados juntos, regras de data no servidor.
 - Banco: a migration `20261206100000_leitura_cocho_sobra` foi **aplicada em produção em 2026-12-04 às 09:12:09 UTC**, antes do merge (caminho B, com o GO do proprietário). Estado: `SCHEMA_APPLIED_PROD: SIM`, 92 migrations, 0 abertas. Registro no [runbook](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
@@ -18,9 +18,7 @@ rollout pausado **D-PROD-41**)
 - Fatia 4 (passagens, D-PROD-440): a movimentação de gado não pergunta mais nada sobre o cocho; cada grupo que passa pelo cocho vira uma passagem gravada pelo servidor na mesma transação da movimentação; o saldo segue o ritmo de quem está no pasto; o fechamento automático rateia o ciclo pelas passagens; a medição no pasto vazio reajusta quem saiu e o aprendizado segue o gado. Sem migration. Relatório: [`MAIKE-COCHO-FATIA4-D440-REPORT.md`](./MAIKE-COCHO-FATIA4-D440-REPORT.md).
 - Fatia 5 (leitura como ajuste, D-PROD-441): a leitura pergunta só a sobra, o que o cocho precisa e a observação; a conta diz se está dentro da tolerância (15% da base) e pede o motivo só fora dela; escore e estrutura são preenchidos pela conta; o nível passa a partir do abastecimento ou da última leitura fora da tolerância. Sem migration nesta PR. Relatório: [`MAIKE-COCHO-FATIA5-D441-REPORT.md`](./MAIKE-COCHO-FATIA5-D441-REPORT.md).
 - Fatia 5b (CONTRACT da coluna `acesso`, D-PROD-442, branch `claude/cocho-leitura-acesso-contract`, PR #536, mergeada em `1de655323`): sai a coluna `LEITURACOCHO.acesso` e o CHECK dela (migration CONTRACT `20261209100000_leitura_cocho_acesso_contract`, **aplicada em produção em 2026-12-04 às 16:06:31 UTC**, logo antes do merge, caminho B com GO; `SCHEMA_APPLIED_PROD: SIM`, 95 migrations; [runbook](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md)); o servidor aceita e ignora `acesso` e não o devolve. Relatório: [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md).
-- Próximas, uma PR por vez, pelo plano versão 2 do proprietário:
-  - CONTRACT da coluna `acesso` da leitura (PR à parte; produção só com GO);
-  - fatia 6: descarte e devolução no estoque.
+- Fatia 6 (estoque: devolução e perda, D-PROD-443, branch `claude/cocho-fatia-6-estoque`): a sobra devolvida volta ao depósito da baixa anterior na transação do lançamento (Entrada `devolucao_suplementacao`, mesma operation_id, custo do ciclo anterior; sem baixa, só registra); o descarte vira perda no lançamento (kg, motivo e custo), fora do consumo; cancelar o lançamento estorna a devolução junto; `perdasDoPeriodo` soma a perda por cocho e por motivo. Sem migration. Relatório: [`MAIKE-COCHO-FATIA6-D443-REPORT.md`](./MAIKE-COCHO-FATIA6-D443-REPORT.md).
 - Relatório: [`MAIKE-COCHO-FATIA1-D437-REPORT.md`](./MAIKE-COCHO-FATIA1-D437-REPORT.md).
 
 ## Missão ativa (2026-12-04) — MAIKE-AVISO-TAREFA: aviso de tarefa nova no celular, teste (D-PROD-436)
