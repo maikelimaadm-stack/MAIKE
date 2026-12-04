@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 
 /**
- * Botão flutuante de ações no celular (Speed Dial — `.mk-dial` de `Listagem_real`):
+ * Botão flutuante de ações no celular (Speed Dial, `.mk-dial` do modelo visual de referência):
  * abre leque de ações com véu e recolhe automaticamente ao rolar para baixo.
  *
  * @param {{

@@ -1,10 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { cabecalhoDaEmpresa, formatarDataHora } from "@/lib/estoqueRelatorioRegras";
-import { listEmpresas } from "@/services/empresaService";
-import { queryClientInstance } from "@/lib/query-client";
-import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
-import "@/styles/estoque-relatorio.css";
+import { useEmpresaDaFolhaImpressa } from "@/hooks/useEmpresaDaFolhaImpressa";
 
 /**
  * Monta o texto da linha de filtros no topo da folha impressa.
@@ -165,33 +162,7 @@ export default function ImpressaoCadastroBase1({
   geradoEm,
   onFim,
 }) {
-  const empresaId = useEmpresaSelecionadaId();
-  const [empresa, setEmpresa] = useState(null);
-  const [pronto, setPronto] = useState(false);
-
-  useEffect(() => {
-    let ativo = true;
-    queryClientInstance
-      .fetchQuery({
-        queryKey: ["empresas"],
-        queryFn: () => listEmpresas(),
-        staleTime: 5 * 60 * 1000,
-      })
-      .then((lista) => {
-        if (!ativo) return;
-        const arr = Array.isArray(lista) ? lista : [];
-        const atual = arr.find((e) => e?.id === empresaId) || arr[0] || null;
-        setEmpresa(atual);
-        setPronto(true);
-      })
-      .catch(() => {
-        if (!ativo) return;
-        setPronto(true);
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [empresaId]);
+  const { empresa, pronto } = useEmpresaDaFolhaImpressa();
 
   useEffect(() => {
     if (!pronto) return undefined;

@@ -951,8 +951,9 @@ describe('Bens — regras finas do formulário', () => {
     aba('Operação');
     await escolherOpcao(within(form).getByRole('combobox', { name: 'Medidor' }), 'Horímetro');
     const data = within(form).getByTestId('bem-medidor-data');
-    expect(data.value).toBe('2027-06-14');
-    expect(data.getAttribute('max')).toBe('2027-06-14');
+    // D-PROD-446: o campo de data mostra dd/mm/aaaa; o limite fica em data-max (AAAA-MM-DD).
+    expect(data.value).toBe('14/06/2027');
+    expect(data.getAttribute('data-max')).toBe('2027-06-14');
     fireEvent.change(within(form).getByLabelText('Leitura inicial (h)'), { target: { value: '0' } });
     salvar();
     await screen.findByText('Bem patrimonial criado');

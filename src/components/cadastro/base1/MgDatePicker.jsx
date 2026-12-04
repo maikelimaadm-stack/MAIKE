@@ -37,6 +37,25 @@ export const brToISO = (s) => {
   return Number.isNaN(d.getTime()) || d.getDate() !== Number(m[1]) ? "" : iso;
 };
 
+/** Data dentro do intervalo (`min`/`max` em AAAA-MM-DD; vazio = sem limite). */
+export const dentroDoIntervalo = (iso, min, max) => Boolean(iso) && (!min || iso >= min) && (!max || iso <= max);
+
+/**
+ * O que foi digitado ou colado no campo: AAAA-MM-DD colado vira a data na hora; o resto é formatado como
+ * dd/mm/aaaa e, completo e válido, também vale na hora (sem precisar sair do campo).
+ * @param {string} raw
+ * @returns {{ texto: string, iso: string }}
+ */
+export const lerDigitacaoDaData = (raw) => {
+  const colado = String(raw ?? "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (colado) {
+    const iso = brToISO(`${colado[3]}/${colado[2]}/${colado[1]}`);
+    if (iso) return { texto: isoToBR(iso), iso };
+  }
+  const texto = fmtInput(String(raw ?? ""));
+  return { texto, iso: texto.length === 10 ? brToISO(texto) : "" };
+};
+
 const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const fmtInput = (raw) => {
@@ -153,6 +172,8 @@ function PainelMgDpPadrao({ cursor, setCursor, view, setView, sel, today, pick }
  * @param {string} [props.className]
  * @param {(o: boolean) => void} [props.onOpenChange]
  * @param {string} [props.placeholder]
+ * @param {string} [props.min] primeiro dia aceito (AAAA-MM-DD); fora dele o dia não vale
+ * @param {string} [props.max] último dia aceito (AAAA-MM-DD)
  * @param {'central'|'mg'} [props.variant] `central` = painel vidro da central de vendas
  */
 export function MgDatePicker({
@@ -165,6 +186,8 @@ export function MgDatePicker({
   onOpenChange,
   placeholder = "dd/mm/aaaa",
   variant = "central",
+  min = undefined,
+  max = undefined,
   ...rest
 }) {
   const painel = variant === "central" ? painelCalendarioCentralVendas : null;
@@ -191,7 +214,9 @@ export function MgDatePicker({
   };
 
   const pick = (d) => {
-    onChange(toISO(d));
+    const iso = toISO(d);
+    if (!dentroDoIntervalo(iso, min, max)) return;
+    onChange(iso);
     setOpen(false);
   };
 
@@ -201,7 +226,7 @@ export function MgDatePicker({
       return;
     }
     const iso = brToISO(text);
-    if (iso) {
+    if (iso && dentroDoIntervalo(iso, min, max)) {
       if (iso !== value) onChange(iso);
     } else setText(isoToBR(value));
   };
@@ -239,7 +264,11 @@ export function MgDatePicker({
             value={text}
             placeholder={placeholder ?? " "}
             disabled={disabled}
-            onChange={(e) => setText(fmtInput(e.target.value))}
+            onChange={(e) => {
+              const { texto, iso } = lerDigitacaoDaData(e.target.value);
+              setText(texto);
+              if (iso && iso !== value && dentroDoIntervalo(iso, min, max)) onChange(iso);
+            }}
             onBlur={commitText}
             onKeyDown={onKey}
             onClick={() => setOpen(true)}
@@ -247,6 +276,8 @@ export function MgDatePicker({
               if (!open && e.currentTarget.matches(":focus-visible")) setOpen(true);
             }}
             autoComplete="off"
+            data-min={min || undefined}
+            data-max={max || undefined}
             {...rest}
           />
           {!painel?.semIcone ? (

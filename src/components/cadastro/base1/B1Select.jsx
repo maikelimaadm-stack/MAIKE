@@ -8,7 +8,7 @@ function textoDe(no) {
   if (no == null || typeof no === "boolean") return "";
   if (typeof no === "string" || typeof no === "number") return String(no);
   if (Array.isArray(no)) return no.map(textoDe).join("");
-  if (React.isValidElement(no)) return textoDe(/** @type {any} */(no.props).children);
+  if (React.isValidElement(no)) return textoDe(/** @type {any} */ (no.props).children);
   return "";
 }
 
@@ -49,15 +49,22 @@ export default function B1Select(props) {
   const dataAttrs = Object.fromEntries(Object.entries(props).filter(([k]) => k.startsWith("data-")));
   const [aberto, setAberto] = React.useState(false);
   const [busca, setBusca] = React.useState("");
-  const botao = React.useRef(/** @type {HTMLButtonElement | null} */(null));
-  const buscaRef = React.useRef(/** @type {HTMLInputElement | null} */(null));
+  const botao = React.useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const buscaRef = React.useRef(/** @type {HTMLInputElement | null} */ (null));
   // Desktop/tablet: com a lista aberta e sem pesquisa, o foco fica no botão do campo; ↑ ↓ Enter vão para o
   // painel por aqui (como o AutocompleteGenerico), senão a lista não se escolhe pelo teclado (D-PROD-222).
-  const controlePainel = React.useRef(/** @type {null | { tecla: (e: React.KeyboardEvent) => void }} */(null));
+  const controlePainel = React.useRef(/** @type {null | { tecla: (e: React.KeyboardEvent) => void }} */ (null));
   const ancora = React.useCallback(() => botao.current?.closest(".mg-field, .mk-sel-campo") ?? botao.current, []);
-  const focarBusca = React.useCallback(() => {
-    requestAnimationFrame(() => buscaRef.current?.focus());
-  }, []);
+  // Aberta pelo clique ou por uma letra, a pesquisa dentro do campo recebe o foco no mesmo ciclo (não
+  // num quadro depois): com o foco já nela, o painel que acabou de fechar não o puxa de volta para o
+  // campo anterior — o que fechava esta lista recém-aberta (`focoFicaOndeEsta`). Aberta por Enter/↓,
+  // o foco fica no botão do campo (D-PROD-222).
+  const focarBuscaAoAbrir = React.useRef(false);
+  React.useEffect(() => {
+    if (!aberto) return;
+    if (focarBuscaAoAbrir.current && !celular && !disabled) buscaRef.current?.focus();
+    focarBuscaAoAbrir.current = false;
+  }, [aberto, celular, disabled]);
 
   const opcoes = opcoesDe(children);
   const atual = opcoes.find((o) => o.value === String(value ?? ""));
@@ -78,7 +85,7 @@ export default function B1Select(props) {
     "Selecione";
   const escolher = (v) => {
     setAberto(false);
-    onChange?.(/** @type {any} */({ target: { value: v }, currentTarget: { value: v } }));
+    onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } }));
   };
   const limpar =
     aceitaVazio && !vazio && !disabled ? (
@@ -111,8 +118,14 @@ export default function B1Select(props) {
   if (!celular) {
     const abrirComBusca = (inicial = "") => {
       setBusca(inicial);
+      // Já aberta (por Enter/↓, com o foco no campo): a letra digitada leva o foco para a pesquisa agora,
+      // senão as próximas letras voltariam ao campo e trocariam a busca em vez de completá-la.
+      if (aberto) {
+        if (!disabled) buscaRef.current?.focus();
+        return;
+      }
+      focarBuscaAoAbrir.current = true;
       setAberto(true);
-      focarBusca();
     };
     return (
       <PainelSelecao

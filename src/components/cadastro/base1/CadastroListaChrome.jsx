@@ -511,6 +511,8 @@ export default function CadastroListaChrome({
       )}
     >
       <div className="mg-toolbar__row mg-toolbar__row--actions">
+        {/* Celular v2: Novo, Editar, Duplicar e Excluir ficam no botão flutuante; o resto, na linha da busca. */}
+        {mobileV2 ? null : (
         <FluidSlot open={showListPrimaryToolbar} className="mg-fluid-slot--primary">
           <div className="mg-fluid-slot__cluster">
             {onNew ? (
@@ -576,6 +578,7 @@ export default function CadastroListaChrome({
             ) : null}
           </div>
         </FluidSlot>
+        )}
         {showAttachControl && recordMode && recordEditing ? (
           <IconBtn
             aria-label="Anexos"
@@ -605,12 +608,12 @@ export default function CadastroListaChrome({
               </IconBtn>
             ))
           : null}
-        {celular ? maisOpcoesPopover : null}
+        {celular && !mobileV2 ? maisOpcoesPopover : null}
       </div>
       {!secondaryToolsLocked && joinedShell ? (
         <div className="mg-toolbar__btns ml-auto flex items-center justify-end">
-          {celular ? searchRow : null}
-          {fieldFilterAvailable && !recordMode ? (
+          {celular && !mobileV2 ? searchRow : null}
+          {fieldFilterAvailable && !recordMode && !mobileV2 ? (
             <IconBtn
               aria-label="Filtros"
               title="Filtros"
@@ -647,7 +650,7 @@ export default function CadastroListaChrome({
               <Paperclip className="h-4 w-4" aria-hidden />
             </IconBtn>
           ) : null}
-          {onViewModeChange ? (
+          {onViewModeChange && !mobileV2 ? (
             <div className="mg-toolbar__row mg-toolbar__row--views">
               <ViewSwitch
                 value={viewMode}
@@ -870,6 +873,7 @@ export default function CadastroListaChrome({
             <div className={cn("mk-v2-linha no-print", searchExpanded && "is-busca")}>
               {searchRow}
               <span className="mk-v2-linha__fim">
+                {extraToolbar}
                 {onViewModeChange ? (
                   <ViewSwitch
                     value={viewMode}

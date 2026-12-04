@@ -98,7 +98,8 @@ describe('UX-A01 — fluxo TP-02: máquina → Produto → quantidade → medido
     await montar();
     const form = await abrirNovo();
     // Data pré-preenchida com o "hoje" da fazenda.
-    expect(within(form).getByTestId('abastecimento-data')).toHaveValue(amb.estado.hoje);
+    // D-PROD-446: o campo de data mostra dd/mm/aaaa.
+    expect(within(form).getByTestId('abastecimento-data')).toHaveValue(amb.estado.hoje.split('-').reverse().join('/'));
     await preencherTrator(form);
     const grupo = within(form).getByTestId('abastecimento-produto');
     expect(grupo.getAttribute('aria-label')).toBe('Produto');

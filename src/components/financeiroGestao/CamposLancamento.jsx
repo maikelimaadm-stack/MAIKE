@@ -96,13 +96,15 @@ export function CampoNumero({
  * @param {{ label: string, value: string, onChange: (v: string) => void, readOnly?: boolean, required?: boolean,
  *   error?: string|null, span?: number, min?: string, max?: string, testId?: string }} props
  */
-export function CampoDia({ label, value, onChange, readOnly = false, required = false, error = null, span = 4, testId = undefined }) {
+export function CampoDia({ label, value, onChange, readOnly = false, required = false, error = null, span = 4, min = undefined, max = undefined, testId = undefined }) {
   return (
     <B1Field label={label} required={required} span={span} hasValue locked={readOnly} disabled={readOnly} error={error || undefined}>
       <B1DatePicker
         value={value ?? ""}
         onChange={onChange}
         disabled={readOnly}
+        min={min || undefined}
+        max={max || undefined}
         className={CTL_NUMERO}
         data-testid={testId}
       />
