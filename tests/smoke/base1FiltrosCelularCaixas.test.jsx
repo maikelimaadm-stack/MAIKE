@@ -72,10 +72,11 @@ afterEach(() => {
 });
 
 describe("celular: só o menu da coluna abre como 'Mais opções'; os filtros ficam nas folhas", () => {
-  it("sem a faixa de pílulas no celular (os filtros abrem pelo funil, na folha 'Filtros')", () => {
+  it("exibe a faixa de filtros rápidos do celular (.b1-fr__faixa--cel)", () => {
     render(<Faixa />);
-    expect(screen.queryByRole("button", { name: "Adicionar ou tirar filtros" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Sexo/ })).toBeNull();
+    expect(document.querySelector(".b1-fr__faixa--cel")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Adicionar ou tirar filtros" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Sexo/ })).toBeTruthy();
   });
 
   it("'Filtrar por campo' abre na folha de baixo", () => {

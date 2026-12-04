@@ -725,8 +725,8 @@ export default function FormularioLote({
         type: "text",
         readOnly: true,
         render: () => (
-          <div className="flex h-[22px] items-center gap-3 bg-[#FAFCFE] px-1 text-xs tabular-nums" data-testid="lote-quantidades">
-            <span title="Cabeças lançadas na entrada. Movimentações e saídas do mapa não mudam este número.">
+          <div className="mg-input flex h-full w-full min-w-0 items-end bg-transparent tabular-nums" data-testid="lote-quantidades">
+            <span className="truncate" title="Cabeças lançadas na entrada. Movimentações e saídas do mapa não mudam este número.">
               Qtd. entrada: {ehLoteDerivadoDeManejo(initialData) ? "— (gerado por manejo, não é entrada)" : entradaHistoricaDoLote(initialData).toLocaleString("pt-BR")}
             </span>
           </div>

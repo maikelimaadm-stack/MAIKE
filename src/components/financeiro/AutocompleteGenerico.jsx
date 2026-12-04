@@ -130,15 +130,33 @@ export default function AutocompleteGenerico({
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               abrir();
+            } else if ((e.key === "Backspace" || e.key === "Delete") && itemSelecionado && !disabled && !readOnly) {
+              e.preventDefault();
+              onChange("");
             }
           }}
           disabled={disabled}
           placeholder={placeholder}
           aria-haspopup="dialog"
           aria-expanded={open}
-          className={`flex w-full bg-transparent pr-8 h-8 text-xs rounded-none cursor-pointer outline-none ${uppercaseDisplay ? 'uppercase' : ''} ${inputClassName}`}
+          className={`flex w-full bg-transparent pr-10 h-8 text-xs rounded-none cursor-pointer outline-none ${uppercaseDisplay ? 'uppercase' : ''} ${inputClassName}`}
           style={uppercaseDisplay ? { textTransform: 'uppercase', caretColor: 'transparent' } : { caretColor: 'transparent' }} />
-        <ChevronDown className="mk-ac-chev" aria-hidden />
+        {itemSelecionado && !disabled && !readOnly ? (
+          <button
+            type="button"
+            aria-label="Limpar"
+            title="Limpar"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange("");
+            }}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-[2] inline-flex h-6 w-6 items-center justify-center rounded-full text-[#373733] hover:bg-slate-200/60"
+          >
+            <X className="w-4 h-4" aria-hidden />
+          </button>
+        ) : (
+          <Search className="mk-ac-chev" aria-hidden />
+        )}
         <MobileSheet
           className="mk-base1-sheet"
           open={open}
@@ -152,6 +170,7 @@ export default function AutocompleteGenerico({
         >
           {items.length > 8 || onCreateNew ? (
             <div className="b1-pq b1-pq--folha">
+              <Search size={15} className="shrink-0 text-[#6b7280]" aria-hidden />
               <input
                 className="b1-pq__in"
                 value={buscaCelular}
@@ -268,7 +287,7 @@ export default function AutocompleteGenerico({
               abrirDesktop(e.key);
             }
           }}
-          className={`flex w-full bg-transparent pr-8 h-8 text-xs rounded-none outline-none ${uppercaseDisplay && !open ? 'uppercase' : ''} ${inputClassName}`}
+          className={`flex w-full bg-transparent pr-10 h-8 text-xs rounded-none outline-none ${uppercaseDisplay && !open ? 'uppercase' : ''} ${inputClassName}`}
           style={uppercaseDisplay && !open ? { textTransform: 'uppercase' } : undefined} />
         {(open ? busca : itemSelecionado) && !bloqueado ?
         <button
@@ -284,11 +303,10 @@ export default function AutocompleteGenerico({
               onChange("");
             }
           }}
-          className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-            <X className="w-3.5 h-3.5" />
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 z-[2] inline-flex h-6 w-6 items-center justify-center rounded-full text-[#373733] hover:bg-slate-200/60">
+            <X className="w-4 h-4" aria-hidden />
           </button> :
-        null}
-        <ChevronDown className="mk-ac-chev" aria-hidden />
+        <Search className="mk-ac-chev" aria-hidden />}
       </div>
     </PainelSelecao>);
 

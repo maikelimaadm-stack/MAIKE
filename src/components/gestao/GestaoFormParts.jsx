@@ -1,6 +1,7 @@
 import React from "react";
 import B1Field, { B1_FIELD_CTL_CLS, B1TituloGrupo } from "@/components/cadastro/base1/B1Field";
 import B1Select from "@/components/cadastro/base1/B1Select";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 
 /**
  * Título de seção do formulário Base1 (ocupa a linha inteira). Desde a D-PROD-165 é o título de grupo do
@@ -38,18 +39,28 @@ export function CampoTexto({
 }) {
   return (
     <B1Field label={label} required={required} span={span} hasValue={Boolean(String(value ?? "").trim())} locked={readOnly} disabled={readOnly} error={error} dica={dica}>
-      <input
-        data-testid={testId}
-        type={type}
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className={keepCase ? B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case") : B1_FIELD_CTL_CLS}
-        autoComplete="off"
-        readOnly={readOnly}
-        maxLength={maxLength}
-        inputMode={/** @type {any} */ (inputMode)}
-      />
+      {type === "date" ? (
+        <B1DatePicker
+          value={value ?? ""}
+          onChange={onChange}
+          disabled={readOnly}
+          className={B1_FIELD_CTL_CLS}
+          data-testid={testId}
+        />
+      ) : (
+        <input
+          data-testid={testId}
+          type={type}
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className={keepCase ? B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case") : B1_FIELD_CTL_CLS}
+          autoComplete="off"
+          readOnly={readOnly}
+          maxLength={maxLength}
+          inputMode={/** @type {any} */ (inputMode)}
+        />
+      )}
     </B1Field>
   );
 }

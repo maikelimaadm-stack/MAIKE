@@ -795,7 +795,7 @@ function LayoutShell({ children, currentPageName }) {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Digite para buscar paginas..."
-              className="pl-10 h-10"
+              className="pl-10 h-10 rounded-[20px] border-[1.5px] border-[#e5e7eb] bg-[#f6f7f9] text-[13px] text-[#141413] placeholder:text-[#6b7280] shadow-[0_1px_3px_rgba(20,20,19,0.1)] focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-[#e5e7eb] focus-visible:bg-white"
               autoFocus />
 
             {searchTerm &&

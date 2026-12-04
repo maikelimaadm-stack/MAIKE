@@ -765,6 +765,7 @@ export default function CadastroBase1Grade({
           codeColId={cardsCodeColId}
           isInactive={ehInativo}
           emptyText={emptyText}
+          onClearFilters={Object.keys(headerFilters).length > 0 ? () => setHeaderFilters({}) : undefined}
           renderAcoesDaLinha={renderAcoesDaLinha}
           avatar={cardsAvatar}
           subtitle={cardsSubtitle}

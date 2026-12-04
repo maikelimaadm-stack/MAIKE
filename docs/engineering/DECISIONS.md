@@ -12731,4 +12731,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/paridadeAppSiteD445.test.jsx` (P1 a P4); `tests/smoke/mapaGoogleNativoD366.test.jsx` (sem escolha, a falha só na sessão, o painel sem a chave); `tests/smoke/render.test.jsx` (o fallback pela falha da sessão); `scripts/tests/gates/paridade-app-site.test.mjs`.
 - **Custo:** o mapa do Google no site conta cada abertura do mapa na cota da chave do Google do site (já configurada desde a D-PROD-366).
 
-<!-- Próxima decisão: D-PROD-446 -->
+## D-PROD-446 — Padronização visual Base1: campos, data, impressão e o modelo do celular (PR #539, organizada)
+
+**Data:** 2026-12-04 · **Origem:** o proprietário fez a PR #539 em outro ambiente e pediu: "organize ela e feche ela".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-446 (o marcador da `main`). O marcador passa a D-PROD-447. Conferir de novo antes do merge (regra A5).
+
+- **O que a PR traz (do proprietário):** campos, buscas e botões do Base1 com a mesma borda, sombra e ícones; o ✕ de limpar em todo campo de escolha que tem a opção vazia; o campo de data do sistema (`B1DatePicker`, dd/mm/aaaa com o calendário) no lugar do campo de data do navegador nos formulários Base1 (`CampoTexto` de data, `CampoDia`, `DynamicFormRenderer`); a folha de impressão padrão dos cadastros (`ImpressaoCadastroBase1`, no desenho do relatório de estoque); no celular, a linha única de busca + Registro/Cartões + Mais opções (`mk-v2-linha`), o botão flutuante de ações (`CadastroMobileDial`: Novo, Editar, Duplicar, Excluir), a faixa de filtros do celular e os cartões de produtos.
+- **O que a organização corrigiu (o CI estava vermelho: 1 gate e 34 testes):**
+  1. **Motor Base1 sem domínio (`gate:motorbase1-independence`):** a folha de impressão buscava a empresa no serviço de empresas e importava o CSS do relatório de dentro do motor. Isso passa para o hook `useEmpresaDaFolhaImpressa` (`src/hooks/`), e o motor só recebe a empresa.
+  2. **Celular sem nada repetido:** a linha nova do celular copiava a busca, o Registro/Cartões e o Mais opções que continuavam (escondidos pelo CSS) na barra antiga, e o Novo/Editar/Duplicar/Excluir ficavam duas vezes (barra antiga + botão flutuante). Agora, no celular da lista, cada um existe uma vez: a barra antiga não desenha o que foi para a linha nova ou para o botão flutuante. Os botões extras da tela (`extraToolbar`, ex.: o link do mapa) vão para a linha nova, em vez de sumirem com a barra antiga.
+  3. **Campo de data:** data completa digitada (ou AAAA-MM-DD colada) vale na hora, sem precisar sair do campo; incompleta só vale ao sair; inválida volta ao valor anterior. Os limites `min`/`max` (1º vencimento ≥ emissão; entrada, saída e transferência do estoque até hoje) tinham caído com o campo novo e voltam: dia fora do intervalo não é aceito (o limite fica visível em `data-min`/`data-max`).
+  4. **Escolha pelo teclado (D-PROD-222):** a PR tinha voltado o `B1Select` a uma versão antiga, em que a letra digitada com a lista aberta por Enter não ia para a pesquisa. Volta a lógica da D-PROD-222, com o visual novo (✕ e lupa).
+  5. **R13:** o nome do arquivo do modelo visual sai do código (fica "modelo visual de referência").
+- **Testes ajustados ao visual novo (não à regra):** os campos de data agora mostram dd/mm/aaaa; os testes que liam o valor AAAA-MM-DD do campo passam a ler dd/mm/aaaa (`bensPatrimoniais`, `estoqueNovoMovimento`, `patrimonioUx02Abastecimento`). O corpo enviado ao servidor continua AAAA-MM-DD, e os testes que conferem o corpo não mudaram.
+- **Paridade (R14):** nada pergunta pela plataforma; o modelo do celular vale igual no app e no site no celular (é corte por largura de tela).
+- **Onde:** `src/components/cadastro/base1/` (`B1Select`, `MgDatePicker`, `CadastroListaChrome`, `CadastroMobileDial`, `ImpressaoCadastroBase1`, `CadastroBase1Screen`, `FiltrosRapidos`, `Base1Cards`), `src/hooks/useEmpresaDaFolhaImpressa.js`, `src/components/financeiroGestao/CamposLancamento.jsx`, `src/components/gestao/GestaoFormParts.jsx`, `src/components/dynamic/DynamicFormRenderer.jsx`, `src/styles/base1-design-ajustes.css` e `base1-design-tokens.css`.
+- **Testes:** `tests/smoke/padronizacaoVisualD446.test.jsx` (V1 a V3: digitar, colar, limites, funções puras); `tests/smoke/base1ImpressaoPadrao.test.jsx` (da PR); os 11 arquivos que falhavam passam.
+
+<!-- Próxima decisão: D-PROD-447 -->

@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, Plus, X } from "lucide-react";
 import * as Popover from "@radix-ui/react-popover";
 import { focoFicaOndeEsta, trocaJanela } from "./janelaUnica";
 import { casaNoFiltroColuna, operadoresParaTipo, tipoFiltroDaColuna } from "./cadastroColunaFiltroLogic";
@@ -252,10 +252,10 @@ function LinhaDaJanela({ rotulo, on, onClick, conta = "", cor = "", unica = fals
 
 /**
  * Campo único de pesquisa no topo das janelas ("Pesquisar…"); com condição escolhida ele é o valor dela.
- * @param {{ valor: string, onChange: (v: string) => void, onLimpar: () => void, placeholder?: string, rotulo?: string,
+ * @param {{ valor: string, onChange: (v: string) => void, onLimpar: () => void, onEnter?: () => void, placeholder?: string, rotulo?: string,
  *   tipo?: string, modo?: string, condicao?: React.ReactNode, depois?: React.ReactNode }} props
  */
-function CampoDaJanela({ valor, onChange, onLimpar, placeholder = "Pesquisar…", rotulo = "Pesquisar", tipo = "text", modo = undefined, condicao = null, depois = null }) {
+function CampoDaJanela({ valor, onChange, onLimpar, onEnter = undefined, placeholder = "Pesquisar…", rotulo = "Pesquisar", tipo = "text", modo = undefined, condicao = null, depois = null }) {
   return (
     <div className="b1-fr-campos">
       <div className="b1-pq">
@@ -266,7 +266,10 @@ function CampoDaJanela({ valor, onChange, onLimpar, placeholder = "Pesquisar…"
           value={valor}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") e.preventDefault();
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onEnter?.();
+            }
           }}
           placeholder={placeholder}
           aria-label={rotulo}
@@ -340,12 +343,18 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
       ? casaNoFiltroColuna({ op, v1: rasc.v1, v2: rasc.v2, valores: null }, tipo, v)
       : !termo || txt(v).toLowerCase().includes(termo),
   );
+  const marcadosSet = rasc.valores && rasc.valores.length ? new Set(rasc.valores) : null;
+  if (marcadosSet) {
+    const marcados = visiveis.filter((v) => marcadosSet.has(v));
+    const resto = visiveis.filter((v) => !marcadosSet.has(v));
+    visiveis = [...marcados, ...resto];
+  }
   let maisOpcoes = "";
   if (visiveis.length > LIMITE_OPCOES) {
-    const marcados = rasc.valores ? visiveis.filter((v) => rasc.valores?.includes(v)) : [];
-    const resto = visiveis.filter((v) => !rasc.valores?.includes(v));
-    maisOpcoes = `Mostrando ${Math.max(LIMITE_OPCOES, marcados.length)} de ${visiveis.length.toLocaleString("pt-BR")} — digite para encontrar`;
-    visiveis = [...marcados, ...resto.slice(0, Math.max(0, LIMITE_OPCOES - marcados.length))];
+    const qtdMarcados = marcadosSet ? visiveis.filter((v) => marcadosSet.has(v)).length : 0;
+    const limite = Math.max(LIMITE_OPCOES, qtdMarcados);
+    maisOpcoes = `Mostrando ${limite} de ${visiveis.length.toLocaleString("pt-BR")} — digite para encontrar`;
+    visiveis = visiveis.slice(0, limite);
   }
 
   /** @returns {FiltroDaColuna | null} o que o ✓ aplicaria */
@@ -371,6 +380,24 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
 
   const ops = operadoresParaTipo(tipo);
   const rotuloOp = (/** @type {string} */ k) => (ops.find(([x]) => x === k) || ops[0])[1];
+  const SIMBOLO_OP = {
+    cont: "⊃",
+    ncont: "⊅",
+    ig: "=",
+    dif: "≠",
+    comeca: "A…",
+    termina: "…A",
+    vazio: "∅",
+    nvazio: "≠∅",
+    maior: ">",
+    maiorIg: "≥",
+    menor: "<",
+    menorIg: "≤",
+    entre: "a–b",
+    depois: ">",
+    antes: "<",
+  };
+  const simboloOp = (/** @type {string} */ k) => SIMBOLO_OP[k] || "•";
   const opPadrao = tipo === "texto" ? "cont" : "ig";
   // Um campo só: sem condição procura na lista; com condição é o valor dela.
   const usaValor = Boolean(op);
@@ -381,13 +408,14 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
       type="button"
       role="combobox"
       aria-label="Condição"
-      title="Condição"
+      title={op ? `Condição: ${rotuloOp(op)}` : "Condição"}
       aria-expanded={opAberto}
       className={cn("b1-pq__cond b1-fr-regra__sel", op && "is-on")}
       onClick={() => setOpAberto((a) => !a)}
     >
-      <span className="b1-fr-regra__sel-l">{op ? rotuloOp(op) : "Condição"}</span>
-      <ChevronDown className="b1-fr-regra__sel-c" size={14} aria-hidden />
+      <ListFilter className="b1-fr-regra__sel-ic" size={14} aria-hidden />
+      {op ? <span className="b1-pq__cond-simb" aria-hidden>{simboloOp(op)}</span> : null}
+      <ChevronDown className="b1-fr-regra__sel-c" size={12} aria-hidden />
     </button>
   ) : null;
 
@@ -400,6 +428,12 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
           inputMode={tipo === "num" ? "decimal" : undefined}
           value={ehData ? isoDeBr(rasc.v2) : rasc.v2}
           onChange={(e) => setRasc((r) => ({ ...r, v2: ehData ? brDeIso(e.target.value) : e.target.value }))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onAplicar(limpo());
+            }
+          }}
           placeholder="Até"
           aria-label="Até"
         />
@@ -451,17 +485,32 @@ export function JanelaDoFiltro({ rotulo, tipo, comCondicao, corNomes, ehCor, val
           valor={valorDoCampo}
           tipo={usaValor && ehData ? "date" : "text"}
           modo={usaValor && tipo === "num" ? "decimal" : undefined}
-          placeholder={op === "entre" ? "De" : "Pesquisar…"}
+          placeholder={op === "entre" ? "De" : op ? `${rotuloOp(op)}…` : "Pesquisar…"}
           rotulo={op === "entre" ? "De" : "Pesquisar"}
           onChange={(v) => {
             if (usaValor) setRasc((r) => ({ ...r, v1: ehData ? brDeIso(v) : v }));
             else setBusca(v);
           }}
           onLimpar={() => (usaValor ? setRasc((r) => ({ ...r, v1: "" })) : setBusca(""))}
+          onEnter={() => onAplicar(limpo())}
           condicao={condicao}
           depois={
             <>
               {segundoValor}
+              {op ? (
+                <div className="b1-fr-cond-ativa">
+                  <span>Condição: <b>{rotuloOp(op)}</b></span>
+                  <button
+                    type="button"
+                    className="b1-fr-cond-ativa__x"
+                    aria-label="Limpar condição"
+                    title="Limpar condição"
+                    onClick={() => setRasc((r) => ({ ...r, op: "", v1: "", v2: "" }))}
+                  >
+                    <X size={12} aria-hidden />
+                  </button>
+                </div>
+              ) : null}
               {listaDeCondicoes}
             </>
           }
@@ -550,11 +599,44 @@ export function JanelaDoPeriodo({ filtro, onAplicar, onCancelar, semRodape = fal
       />
     </label>
   );
+  const atalhoPeriodo = (/** @type {'hoje'|'7d'|'mes'|'mesPassado'} */ qual) => {
+    const hoje = new Date();
+    const iso = (/** @type {Date} */ d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+    if (qual === "hoje") {
+      const h = iso(hoje);
+      setDe(h);
+      setAte(h);
+    } else if (qual === "7d") {
+      const ini = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6);
+      setDe(iso(ini));
+      setAte(iso(hoje));
+    } else if (qual === "mes") {
+      const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+      setDe(iso(ini));
+      setAte(iso(hoje));
+    } else if (qual === "mesPassado") {
+      const ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+      const fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
+      setDe(iso(ini));
+      setAte(iso(fim));
+    }
+  };
   return (
     <>
       <div className="b1-fr-periodo" role="group" aria-label={filtro.rotulo}>
         {campo("De", de, setDe, "de")}
         {campo("Até", ate, setAte, "ate")}
+      </div>
+      <div className="b1-fr-periodo__atalhos" role="group" aria-label="Atalhos de período">
+        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("hoje")}>Hoje</button>
+        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("7d")}>7 dias</button>
+        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("mes")}>Este mês</button>
+        <button type="button" className="b1-fr-periodo__atalho" onClick={() => atalhoPeriodo("mesPassado")}>Mês passado</button>
       </div>
       {invertido ? (
         <p role="alert" className="b1-fr-periodo__erro" data-testid={tid ? `${tid}-invertido` : undefined}>
@@ -987,6 +1069,16 @@ export default function FiltrosRapidos({
   const ordemAberta = aberto === "#ordem";
   const maisAberto = aberto === "#mais";
 
+  /** Celular: tira um filtro (da faixa ou da tela) sem abrir a folha dele. @param {string} id */
+  const tirarFiltroCelular = (id) => {
+    if (id.startsWith("#tela:")) {
+      const f = daTela.find((x) => x.id === id.slice(6));
+      if (f) limparFiltroDaTela(f);
+      return;
+    }
+    onFilterChange(id, null);
+  };
+
   const fecharFolhas = () => {
     setFolha(null);
     onMenuCelularChange?.(false);
@@ -1037,19 +1129,31 @@ export default function FiltrosRapidos({
         <>
           <div className="mk-sel-lista b1-lista b1-fr-lista" role="list" aria-label="Filtros">
             {itens.map((it) => (
-              <button
-                key={it.id}
-                type="button"
-                className={cn("mk-sel-op b1-fr-op b1-fr-nav", it.ativo && "is-on")}
-                onClick={() => {
-                  setBuscaTela("");
-                  setFolha(it.id === "#ordem" ? "ordem" : it.id.startsWith("#tela:") ? { tela: it.id.slice(6) } : { fr: it.id });
-                }}
-              >
-                <span className="b1-fr-op__txt">{it.rotulo}</span>
-                <span className="b1-fr-nav__val">{it.valor}</span>
-                <ChevronRight className="b1-fr-nav__seta" size={16} aria-hidden />
-              </button>
+              <div key={it.id} className={cn("b1-fr-nav-linha", it.ativo && "is-on")} role="listitem">
+                <button
+                  type="button"
+                  className={cn("mk-sel-op b1-fr-op b1-fr-nav", it.ativo && "is-on")}
+                  onClick={() => {
+                    setBuscaTela("");
+                    setFolha(it.id === "#ordem" ? "ordem" : it.id.startsWith("#tela:") ? { tela: it.id.slice(6) } : { fr: it.id });
+                  }}
+                >
+                  <span className="b1-fr-op__txt">{it.rotulo}</span>
+                  <span className="b1-fr-nav__val">{it.valor}</span>
+                  {it.ativo ? null : <ChevronRight className="b1-fr-nav__seta" size={16} aria-hidden />}
+                </button>
+                {it.ativo ? (
+                  <button
+                    type="button"
+                    className="b1-fr-nav__x"
+                    aria-label={`Tirar filtro de ${it.rotulo}`}
+                    title={`Tirar filtro de ${it.rotulo}`}
+                    onClick={() => tirarFiltroCelular(it.id)}
+                  >
+                    <X size={14} aria-hidden />
+                  </button>
+                ) : null}
+              </div>
             ))}
           </div>
           {temFiltro ? (
@@ -1124,17 +1228,34 @@ export default function FiltrosRapidos({
       );
     } else {
       const id = folha.fr;
-      titulo = infoDoFiltro(id).rotulo || id;
+      const infoFolha = infoDoFiltro(id);
+      titulo = infoFolha.rotulo || id;
       aside = contaDaFolha;
       acao = botaoOk(() => controleDaFolha.current?.aplicar());
-      corpo = janelaDoFiltro(id, {
-        semRodape: true,
-        onCancelar: voltarAoMenu,
-        onAplicar: (novo) => {
-          onFilterChange(id, novo);
-          fecharFolhas();
-        },
-      });
+      corpo = (
+        <>
+          {janelaDoFiltro(id, {
+            semRodape: true,
+            onCancelar: voltarAoMenu,
+            onAplicar: (novo) => {
+              onFilterChange(id, novo);
+              fecharFolhas();
+            },
+          })}
+          {infoFolha.ativo ? (
+            <button
+              type="button"
+              className="b1-fr-menu__limpar b1-fr-sheet__limpar"
+              onClick={() => {
+                onFilterChange(id, null);
+                voltarAoMenu();
+              }}
+            >
+              Limpar este filtro
+            </button>
+          ) : null}
+        </>
+      );
     }
     folhaCelular = (
       <MobileSheet open onClose={aoFechar} label={titulo} title={titulo} aside={aside} headerAction={acao} className="mk-base1-sheet" role="dialog">
@@ -1148,7 +1269,92 @@ export default function FiltrosRapidos({
     {folhaCelular}
     {createPortal(
     <div className="b1-fr no-print" data-testid="b1-filtros-rapidos">
-      {celular ? null : (
+      {celular ? (
+        <div className="b1-fr__faixa b1-fr__faixa--cel">
+          <button
+            type="button"
+            className="b1-fr-add"
+            aria-haspopup="dialog"
+            aria-label="Adicionar ou tirar filtros"
+            onClick={() => setFolha("mais")}
+          >
+            <Plus size={14} aria-hidden />
+            <span>Filtro</span>
+          </button>
+          <div className="b1-fr__chips" role="toolbar" aria-label="Filtros rápidos">
+            {temFiltro ? (
+              <button type="button" className="b1-fr-add" onClick={limparTudo}>
+                <X size={14} aria-hidden />
+                <span>Limpar</span>
+              </button>
+            ) : null}
+            {[...daTela]
+              .sort((a, b) => Number(filtroDaTelaAtivo(b)) - Number(filtroDaTelaAtivo(a)))
+              .map((f) => {
+                const ativo = filtroDaTelaAtivo(f);
+                const semValor = !ativo && (f.tipo === "periodo" || Boolean(f.ocultarPadrao));
+                return (
+                  <span
+                    key={`#tela:${f.id}`}
+                    className={cn("b1-fr-chip", ativo && "is-on")}
+                    data-filtro-tela={f.id}
+                  >
+                    <button
+                      type="button"
+                      className="b1-fr-chip__btn"
+                      aria-haspopup="dialog"
+                      aria-label={f.nome}
+                      onClick={() => setFolha({ tela: f.id })}
+                    >
+                      <span className="b1-fr-chip__rot">{f.rotulo}</span>
+                      {semValor ? null : <span className="b1-fr-chip__val">{rotuloAtual(f)}</span>}
+                      {ativo ? null : <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />}
+                    </button>
+                    {ativo ? (
+                      <button
+                        type="button"
+                        className="b1-fr-chip__x"
+                        aria-label={`Tirar filtro de ${f.rotulo}`}
+                        onClick={() => limparFiltroDaTela(f)}
+                      >
+                        <X size={13} aria-hidden />
+                      </button>
+                    ) : null}
+                  </span>
+                );
+              })}
+            {[...naFaixa]
+              .sort((a, b) => Number(infoDoFiltro(b).ativo) - Number(infoDoFiltro(a).ativo))
+              .map((id) => {
+                const { rotulo, ativo, valor } = infoDoFiltro(id);
+                return (
+                  <span key={id} className={cn("b1-fr-chip", ativo && "is-on")}>
+                    <button
+                      type="button"
+                      className="b1-fr-chip__btn"
+                      aria-haspopup="dialog"
+                      onClick={() => setFolha({ fr: id })}
+                    >
+                      <span className="b1-fr-chip__rot">{rotulo}</span>
+                      {ativo && valor ? <span className="b1-fr-chip__val">{valor}</span> : null}
+                      {ativo ? null : <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />}
+                    </button>
+                    {ativo ? (
+                      <button
+                        type="button"
+                        className="b1-fr-chip__x"
+                        aria-label={`Tirar filtro de ${rotulo}`}
+                        onClick={() => onFilterChange(id, null)}
+                      >
+                        <X size={13} aria-hidden />
+                      </button>
+                    ) : null}
+                  </span>
+                );
+              })}
+          </div>
+        </div>
+      ) : (
       <div className="b1-fr__faixa">
         <div className="b1-fr__trilho">
           <button

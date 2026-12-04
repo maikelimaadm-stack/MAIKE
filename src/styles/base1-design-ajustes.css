@@ -462,33 +462,35 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
   display: none;
 }
 
-/* ── Campos Base1 no padrão Caixa Preenchida (fundo suave arredondado + rótulo interno + foco verde + pesquisa inline) ── */
+/* ── Campos Base1: fundo cinza mais claro (#f6f7f9), sombreamento dos botões (--mk-btn-sombra) e rótulo interno no topo (#373733) ── */
 .cadastro-b1 .mg-field:not(.mg-field--switch):not(#mk-padrao) {
-  background: #f1f3f5 !important;
-  border: 1.5px solid transparent !important;
-  border-radius: 8px !important;
-  box-shadow: none !important;
+  background: #f6f7f9 !important;
+  border: 1.5px solid #e5e7eb !important;
+  border-radius: 18px !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
   transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch):not(.mg-field--disabled):not(.mg-field--locked):hover:not(#mk-padrao) {
-  background: #eaedf0 !important;
+  background: #eef0f3 !important;
+  border-color: #d1d5db !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch) .mg-field__label:not(#mk-padrao) {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-  color: #6b7280;
+  padding-left: 18px !important;
+  padding-right: 18px !important;
+  color: #373733 !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch).mg-has-value .mg-field__label:not(#mk-padrao),
 .cadastro-b1 .mg-field:not(.mg-field--switch):is(:focus-within, .is-open) .mg-field__label:not(#mk-padrao),
 .cadastro-b1 .mg-field--multiline .mg-field__label:not(#mk-padrao),
-.cadastro-b1 .mg-field:not(.mg-field--switch):has(input[type="date"], input[type="datetime-local"], input[type="time"], .b1-select-btn[data-placeholder]) .mg-field__label:not(#mk-padrao) {
-  padding-top: 5px !important;
+.cadastro-b1 .mg-field:not(.mg-field--switch):has(input[type="date"], input[type="datetime-local"], input[type="time"], .mg-dp-field, .b1-select-btn[data-placeholder]) .mg-field__label:not(#mk-padrao) {
+  padding-top: 2px !important;
   font-size: 11px !important;
   line-height: 1.15 !important;
-  color: #6b7280;
+  color: #373733 !important;
 }
 
 /* Botão Sim/Não (.mg-field--switch): limpo na célula (sem caixa cinza), botão logo à frente do nome */
@@ -515,26 +517,32 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch) .mg-field__control :is(input, select, textarea, .cmd-display, .mg-dp-field, .mg-input, .b1-select-btn):not(#mk-padrao) {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
+  padding-left: 18px !important;
+  padding-right: 16px !important;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
 }
 
+.cadastro-b1 .mg-field:not(.mg-field--switch):is(.mg-has-value, :focus-within, .is-open, :has(.mg-dp-field)) .mg-field__control :is(input, select, .cmd-display, .mg-dp-field, .mg-input, .b1-select-btn):not(#mk-padrao) {
+  padding-top: 20px !important;
+  padding-bottom: 3px !important;
+  align-items: flex-end !important;
+}
+
 .cadastro-b1 .mg-field:not(.mg-field--switch):is(:focus-within, .is-open):not(.mg-field--disabled):not(#mk-padrao) {
   background: #ffffff !important;
-  border: 1.5px solid #00a859 !important;
-  box-shadow: 0 0 0 3px rgba(0, 168, 89, 0.12) !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 0 0 2px rgba(115, 114, 108, 0.12), var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch):is(:focus-within, .is-open):not(.mg-field--disabled) .mg-field__label:not(#mk-padrao) {
-  color: #00a859 !important;
+  color: #373733 !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch).is-invalid:not(#mk-padrao) {
   background: #fef2f2 !important;
-  border: 1.5px solid #dc2626 !important;
+  border-color: #dc2626 !important;
 }
 
 .cadastro-b1 .mg-field:not(.mg-field--switch).is-invalid .mg-field__label:not(#mk-padrao) {
@@ -543,6 +551,7 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 
 .cadastro-b1 :is(.mg-field--multiline, .mg-field:has(textarea)):not(#mk-padrao) {
   min-height: var(--mg-field-h, 46px) !important;
+  border-radius: 18px !important;
 }
 
 .cadastro-b1 :is(.mg-field--multiline, .mg-field:has(textarea)) .mg-field__control:not(#mk-padrao) {
@@ -553,7 +562,7 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 .cadastro-b1 .mg-field .mg-field__control textarea:not(#mk-padrao) {
   height: 46px;
   min-height: 46px !important;
-  padding: 19px 12px 5px !important;
+  padding: 21px 18px 4px !important;
   resize: vertical !important;
   overflow: auto !important;
   line-height: 1.35;
@@ -561,7 +570,7 @@ body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica):not(#mk-a):not(#mk-b):n
 
 .cadastro-b1 .mg-field:not(.mg-field--switch):is(.mg-field--disabled, .mg-field--locked):not(#mk-padrao) {
   background: #f5f6f8 !important;
-  border: 1.5px solid transparent !important;
+  border-color: #e5e7eb !important;
   color: #9ca3af;
 }
 
@@ -758,15 +767,25 @@ body.b1-tela .b1-lista-pop .mk-sel-lista.b1-lista:not(#mk-padrao) {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: #f1f3f5;
-  color: #6b7280;
+  padding: 0 14px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 18px;
+  background: #f6f7f9;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1));
+  color: #373733;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cadastro-b1 .b1-panel-sidebar__busca:hover {
+  background: #eef0f3;
+  border-color: #d1d5db;
 }
 
 .cadastro-b1 .b1-panel-sidebar__busca:focus-within {
   background: #ffffff;
-  box-shadow: 0 0 0 1.5px #00a859;
+  border-color: #e5e7eb;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1));
+  outline: none;
 }
 
 .cadastro-b1 .b1-panel-sidebar__busca-ico {
@@ -797,21 +816,24 @@ body.b1-tela .b1-lista-pop .mk-sel-lista.b1-lista:not(#mk-padrao) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 0;
+  border: 1.5px solid #e5e7eb;
   border-radius: 999px;
-  background: #f1f3f5;
-  color: #374151;
+  background: #ffffff;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1));
+  color: #373733;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .cadastro-b1 .b1-panel-sidebar__toggle:hover {
-  background: #e5e7eb;
+  background: #eef0f3;
+  border-color: #d1d5db;
 }
 
 .cadastro-b1 .b1-panel-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
 .cadastro-b1 .b1-panel-list__tab {
@@ -821,25 +843,29 @@ body.b1-tela .b1-lista-pop .mk-sel-lista.b1-lista:not(#mk-padrao) {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 8px;
+  padding: 8px 14px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
   background: transparent;
-  color: #374151;
+  box-shadow: none;
+  color: #373733;
   font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .cadastro-b1 .b1-panel-list__tab:hover:not(.is-active):not(:disabled) {
-  background: #f3f4f6;
+  background: #f6f7f9;
+  box-shadow: none;
 }
 
 .cadastro-b1 .b1-panel-list__tab.is-active {
-  background: #e6f4ee;
-  color: #065f46;
+  background: #eef0f3;
+  border-color: #e5e7eb;
+  box-shadow: none;
+  color: #141413;
   font-weight: 600;
 }
 
@@ -891,6 +917,16 @@ body.b1-tela .b1-lista-pop .mk-sel-lista.b1-lista:not(#mk-padrao) {
   margin: 0 0 16px;
   padding: 0 0 12px;
   border-bottom: 1px solid #e5e7eb;
+}
+
+.cadastro-b1 .mg-rec-pager:not(#mk-padrao):not(#mk-b),
+.cadastro-b1 .b1-form--abas-fora .b1-aba-cartao__cab .b1-panel-tabs-rail:not(#mk-padrao):not(#mk-b) {
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 
 .cadastro-b1 .b1-panel-main .b1-aba-cartao__titulo {
@@ -1008,4 +1044,1280 @@ body.b1-tela .b1-lista-pop .mk-sel-lista.b1-lista:not(#mk-padrao) {
 
 :is(.cadastro-b1, body.b1-tela) .mg-grid thead th .th-menu:not(#mk-padrao):not(#mk-b) {
   color: #374151 !important;
+}
+
+/* ── Unificação Base1: pesquisas (Buscar produto, filtros, colunas, listas) iguais a Buscar guia; botões redondos com borda e sombra ── */
+.cadastro-b1 :is(.mg-search-pill, .mg-search-pill.is-active, .cfgb, .cfgb.cfgb-lista):not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.b1-pq, .b1-fr-pop .b1-pq, .fpc .fpc__busca, .b1-lista-pop .mk-sel-busca.b1-lista-busca, .cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb):not(#mk-padrao):not(#mk-b) {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 18px !important;
+  border: 1.5px solid #e5e7eb !important;
+  background: #f6f7f9 !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+  color: #373733 !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+body.b1-tela :is(.b1-fr-pop .b1-pq, .fpc .fpc__busca):not(#mk-padrao):not(#mk-b) {
+  margin: 0 0 6px !important;
+}
+
+.cadastro-b1 :is(.cfgb, .cfgb.cfgb-lista):not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.cfgb, .cfgb.cfgb-lista):not(#mk-padrao):not(#mk-b) {
+  margin: 0 0 8px !important;
+}
+
+.cadastro-b1 :is(.mg-search-pill, .cfgb, .cfgb.cfgb-lista, .b1-panel-sidebar__busca):not(#mk-padrao):not(#mk-b) input,
+body.b1-tela :is(.b1-pq, .b1-fr-pop .b1-pq, .fpc .fpc__busca, .b1-lista-pop .mk-sel-busca.b1-lista-busca, .cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb):not(#mk-padrao):not(#mk-b) input {
+  height: 100% !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  font-size: 13px !important;
+  line-height: 1.3 !important;
+  color: #141413 !important;
+}
+
+.cadastro-b1 :is(.mg-search-pill, .cfgb, .cfgb.cfgb-lista, .b1-panel-sidebar__busca):not(#mk-padrao):not(#mk-b) input::placeholder,
+body.b1-tela :is(.b1-pq, .b1-fr-pop .b1-pq, .fpc .fpc__busca, .b1-lista-pop .mk-sel-busca.b1-lista-busca, .cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb):not(#mk-padrao):not(#mk-b) input::placeholder {
+  font-size: 13px !important;
+  color: #6b7280 !important;
+  opacity: 1 !important;
+}
+
+.cadastro-b1 :is(.mg-search-pill, .cfgb, .cfgb.cfgb-lista):not(#mk-padrao):not(#mk-b) > svg,
+body.b1-tela :is(.cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb):not(#mk-padrao):not(#mk-b) > svg,
+body.b1-tela .fpc .fpc__busca:not(#mk-padrao):not(#mk-b) .mk-pill__icon {
+  display: inline-flex !important;
+  width: 15px !important;
+  height: 15px !important;
+  flex: 0 0 auto;
+  color: #6b7280;
+}
+
+.cadastro-b1 :is(.mg-search-pill, .mg-search-pill.is-active, .cfgb, .cfgb.cfgb-lista):hover:not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.b1-pq, .b1-fr-pop .b1-pq, .fpc .fpc__busca, .b1-lista-pop .mk-sel-busca.b1-lista-busca, .cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb):hover:not(#mk-padrao):not(#mk-b) {
+  background: #eef0f3 !important;
+  border-color: #d1d5db !important;
+}
+
+.cadastro-b1 :is(.mg-search-pill, .cfgb, .cfgb.cfgb-lista):focus-within:not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.b1-pq, .b1-fr-pop .b1-pq, .fpc .fpc__busca, .b1-lista-pop .mk-sel-busca.b1-lista-busca, .cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb):focus-within:not(#mk-padrao):not(#mk-b) {
+  background: #ffffff !important;
+  border-color: #e5e7eb !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+  outline: none !important;
+}
+
+.cadastro-b1 :is(.mg-search-pill, .cfgb, .cfgb.cfgb-lista, .b1-panel-sidebar__busca) input:is(:focus, :focus-visible):not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.b1-pq, .b1-fr-pop .b1-pq, .fpc .fpc__busca, .b1-lista-pop .mk-sel-busca.b1-lista-busca, .cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb) input:is(:focus, :focus-visible):not(#mk-padrao):not(#mk-b) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.b1ref .dbox:not(#mk-padrao):not(#mk-b),
+.mk-config-dialog .dbox:not(#mk-padrao):not(#mk-b) {
+  overflow: visible !important;
+}
+
+body.b1-tela :is(.mk-sel-pop.b1-lista-pop, .b1-lista-pop.b1-fr-pop):not(#mk-padrao):not(#mk-b) {
+  padding: 6px !important;
+}
+
+body.b1-tela .b1-lista-pop .mk-sel-op:not(#mk-padrao) {
+  border-radius: 999px !important;
+  color: #373733;
+}
+
+body.b1-tela .b1-lista-pop .mk-sel-op:hover:not(#mk-padrao) {
+  background: #f6f7f9 !important;
+}
+
+/* Botões Base1 no modelo do botão de recolher guias (#ffffff, borda 1.5px #e5e7eb, pílula e sombra) */
+.cadastro-b1 :is(.b1-fr-chip:not(.is-on), .b1-fr-add, .b1-mais__btn, .mg-rec-pager__btn):not(#mk-padrao):not(#mk-b),
+.cadastro-b1 :not(.view-seg) > .tb-btn:not(.tb-btn-green):not(.tb-btn-red):not(.is-filter-on):not(.is-filter-active):not(.is-active):not(#mk-padrao):not(#mk-b),
+.cadastro-b1 .mg-toolbar__btns > button:not(.mg-act-salvar):not(.mg-act-excluir):not(.tb-btn-green):not(.tb-btn-red):not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.tb-btn.tb-btn-gray, .tb-btn.tb-btn-icon:not(.tb-btn-green):not(.tb-btn-red):not(.is-filter-on):not(.is-active), .mk-sheet__close, .mk-mhdr__round, .b1-fr-acoes .b1-fr-acoes__x, .b1-fr-acoes .b1-fr-acoes__btn:not(.b1-fr-acoes__aplicar)):not(#mk-padrao):not(#mk-b) {
+  border-radius: 999px !important;
+  border: 1.5px solid #e5e7eb !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+/* Botões somente ícone (sem nome): também padronizam a cor do ícone (#373733) */
+.cadastro-b1 :is(.tb-btn.tb-btn-icon:not(.tb-btn-green):not(.tb-btn-red):not(.is-filter-on):not(.is-active), .mg-rec-pager__btn):not(#mk-padrao):not(#mk-b),
+.cadastro-b1 :is(.tb-btn.tb-btn-icon:not(.tb-btn-green):not(.tb-btn-red):not(.is-filter-on):not(.is-active), .mg-rec-pager__btn):not(#mk-padrao):not(#mk-b) svg,
+body.b1-tela :is(.tb-btn.tb-btn-icon:not(.tb-btn-green):not(.tb-btn-red):not(.is-filter-on):not(.is-active), .mk-sheet__close, .mk-mhdr__round, .b1-fr-acoes .b1-fr-acoes__x):not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.tb-btn.tb-btn-icon:not(.tb-btn-green):not(.tb-btn-red):not(.is-filter-on):not(.is-active), .mk-sheet__close, .mk-mhdr__round, .b1-fr-acoes .b1-fr-acoes__x):not(#mk-padrao):not(#mk-b) svg {
+  color: #373733 !important;
+}
+
+.cadastro-b1 :is(.b1-fr-chip:not(.is-on), .b1-fr-add, .b1-mais__btn, .mg-rec-pager__btn):hover:not(:disabled):not(#mk-padrao):not(#mk-b),
+.cadastro-b1 :not(.view-seg) > .tb-btn:not(.tb-btn-green):not(.tb-btn-red):not(.is-filter-on):not(.is-filter-active):not(.is-active):hover:not(:disabled):not(#mk-padrao):not(#mk-b),
+.cadastro-b1 .mg-toolbar__btns > button:not(.mg-act-salvar):not(.mg-act-excluir):not(.tb-btn-green):not(.tb-btn-red):hover:not(:disabled):not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.tb-btn.tb-btn-gray, .tb-btn.tb-btn-icon:not(.tb-btn-green):not(.tb-btn-red):not(.is-filter-on):not(.is-active), .mk-sheet__close, .mk-mhdr__round, .b1-fr-acoes .b1-fr-acoes__x, .b1-fr-acoes .b1-fr-acoes__btn:not(.b1-fr-acoes__aplicar)):hover:not(:disabled):not(#mk-padrao):not(#mk-b) {
+  background: #eef0f3 !important;
+  background-color: #eef0f3 !important;
+  border-color: #d1d5db !important;
+}
+
+.cadastro-b1 :is(.b1-fr-chip, .b1-fr-add, .b1-mais__btn, .mg-rec-pager__btn):focus-visible:not(#mk-padrao):not(#mk-b),
+.cadastro-b1 :not(.view-seg) > .tb-btn:focus-visible:not(#mk-padrao):not(#mk-b),
+.cadastro-b1 .mg-toolbar__btns > button:not(.mg-act-salvar):not(.mg-act-excluir):focus-visible:not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.tb-btn, .mk-sheet__close, .mk-mhdr__round, .b1-fr-acoes .b1-fr-acoes__x, .b1-fr-acoes .b1-fr-acoes__btn):focus-visible:not(#mk-padrao):not(#mk-b) {
+  outline: none !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+}
+
+/* Seletor de visualização (.view-seg): mantém a pílula única sem borda/sombra nos botões internos */
+.cadastro-b1 .view-seg:not(#mk-padrao):not(#mk-b) {
+  border: 1.5px solid #e5e7eb !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+}
+
+.cadastro-b1 .view-seg button:not(#mk-padrao):not(#mk-b),
+.cadastro-b1 .view-seg button:focus-visible:not(#mk-padrao):not(#mk-b) {
+  border: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: #373733 !important;
+}
+
+.cadastro-b1 .view-seg button:hover:not([aria-pressed="true"]):not(.is-active):not(:disabled):not(#mk-padrao):not(#mk-b) {
+  border: 0 !important;
+  background: #f6f7f9 !important;
+  background-color: #f6f7f9 !important;
+  box-shadow: none !important;
+}
+
+.cadastro-b1 .view-seg button:is([aria-pressed="true"], .is-active):not(#mk-padrao):not(#mk-b),
+.cadastro-b1 .view-seg button:is([aria-pressed="true"], .is-active):hover:not(#mk-padrao):not(#mk-b) {
+  border: 0 !important;
+  background: rgba(64, 222, 99, 0.18) !important;
+  background-color: rgba(64, 222, 99, 0.18) !important;
+  box-shadow: none !important;
+  color: #15803d !important;
+}
+
+/* Remove o retângulo azul do autofill do navegador nos campos Base1 */
+.cadastro-b1 :is(input, textarea, select):is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus, :-webkit-autofill:active, :autofill):not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(input, textarea, select):is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus, :-webkit-autofill:active, :autofill):not(#mk-padrao):not(#mk-b) {
+  -webkit-text-fill-color: #141413 !important;
+  caret-color: #141413 !important;
+  border-radius: 8px !important;
+  -webkit-box-shadow: 0 0 0 1000px #f1f3f5 inset !important;
+  box-shadow: 0 0 0 1000px #f1f3f5 inset !important;
+  transition: background-color 999999s ease-in-out 0s, color 999999s ease-in-out 0s !important;
+}
+
+.cadastro-b1 textarea:is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus, :-webkit-autofill:active, :autofill):not(#mk-padrao):not(#mk-b),
+body.b1-tela textarea:is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus, :-webkit-autofill:active, :autofill):not(#mk-padrao):not(#mk-b) {
+  border-radius: 8px !important;
+}
+
+.cadastro-b1 .mg-field:not(.mg-field--switch):not(.mg-field--disabled):not(.mg-field--locked):hover :is(input, textarea, select):is(:-webkit-autofill, :autofill):not(#mk-padrao):not(#mk-b) {
+  -webkit-box-shadow: 0 0 0 1000px #eaedf0 inset !important;
+  box-shadow: 0 0 0 1000px #eaedf0 inset !important;
+}
+
+.cadastro-b1 :is(.mg-field:not(.mg-field--switch):is(:focus-within, .is-open), .mg-search-pill:focus-within, .b1-panel-sidebar__busca:focus-within) :is(input, textarea, select):is(:-webkit-autofill, :-webkit-autofill:focus, :autofill):not(#mk-padrao):not(#mk-b),
+body.b1-tela :is(.b1-pq:focus-within, .fpc__busca:focus-within, .b1-lista-busca:focus-within, .cfgb:focus-within, .fpop .mk-pill:focus-within, .mgs__busca:focus-within) input:is(:-webkit-autofill, :-webkit-autofill:focus, :autofill):not(#mk-padrao):not(#mk-b) {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+}
+
+.cadastro-b1 .mg-field:not(.mg-field--switch).is-invalid :is(input, textarea, select):is(:-webkit-autofill, :autofill):not(#mk-padrao):not(#mk-b) {
+  -webkit-box-shadow: 0 0 0 1000px #fef2f2 inset !important;
+  box-shadow: 0 0 0 1000px #fef2f2 inset !important;
+}
+
+.cadastro-b1 .mg-field:not(.mg-field--switch):is(.mg-field--disabled, .mg-field--locked) :is(input, textarea, select):is(:-webkit-autofill, :autofill):not(#mk-padrao):not(#mk-b) {
+  -webkit-box-shadow: 0 0 0 1000px #f5f6f8 inset !important;
+  box-shadow: 0 0 0 1000px #f5f6f8 inset !important;
+  -webkit-text-fill-color: #73726c !important;
+}
+
+/* Botão de condição dentro da busca de filtros: compacto com ícone em vez de texto longo */
+body.b1-tela .b1-pq .b1-pq__cond:not(#mk-padrao):not(#mk-b),
+body.b1-tela .b1-pq .b1-pq__cond:is(:focus, :focus-visible, [aria-expanded="true"]):not(#mk-padrao):not(#mk-b) {
+  height: 26px !important;
+  min-height: 26px !important;
+  width: auto !important;
+  padding: 0 7px !important;
+  gap: 3px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #6b7280 !important;
+}
+
+body.b1-tela .b1-pq .b1-pq__cond:hover:not(#mk-padrao):not(#mk-b),
+body.b1-tela .b1-pq .b1-pq__cond[aria-expanded="true"]:not(#mk-padrao):not(#mk-b) {
+  background: #eef0f3 !important;
+  color: #141413 !important;
+}
+
+body.b1-tela .b1-pq .b1-pq__cond.is-on:not(#mk-padrao):not(#mk-b) {
+  background: #e6f9ea !important;
+  color: #15803d !important;
+}
+
+body.b1-tela .b1-pq__cond-simb {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+body.b1-tela .b1-fr-cond-ativa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 2px 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ecfdf3;
+  color: #15803d;
+  font-size: 12px;
+}
+
+body.b1-tela .b1-fr-cond-ativa__x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #15803d;
+  cursor: pointer;
+}
+
+body.b1-tela .b1-fr-cond-ativa__x:hover {
+  background: rgba(21, 128, 61, 0.12);
+}
+
+body.b1-tela .b1-fr-periodo__atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 2px 2px;
+}
+
+body.b1-tela .b1-fr-periodo__atalho {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #373733;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+body.b1-tela .b1-fr-periodo__atalho:hover {
+  background: #f6f7f9;
+  border-color: #d1d5db;
+}
+
+/* Handle de redimensionar coluna invisível (mantém apenas cursor col-resize) */
+:is(.cadastro-b1, body.b1-tela) .mg-grid .mg-grid-resize-handle:not(#mk-padrao):not(#mk-b),
+:is(.cadastro-b1, body.b1-tela) .mg-grid thead th:hover .mg-grid-resize-handle:not(#mk-padrao):not(#mk-b),
+:is(.cadastro-b1, body.b1-tela) .mg-grid .mg-grid-resize-handle:hover:not(#mk-padrao):not(#mk-b),
+:is(.cadastro-b1, body.b1-tela) .mg-grid .mg-grid-resize-handle.is-active:not(#mk-padrao):not(#mk-b),
+:is(.cadastro-b1, body.b1-tela) .mg-grid thead th.is-resizing .mg-grid-resize-handle:not(#mk-padrao):not(#mk-b) {
+  background: transparent !important;
+}
+
+/* Celular: faixa de filtros rápidos sempre visível (funil com contador, Ordenar, pílulas e +) */
+.cadastro-b1 .b1-fr-movel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  margin: -6px 0 -8px;
+  padding: 6px 10px 10px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+
+.cadastro-b1 .b1-fr-movel::-webkit-scrollbar {
+  display: none;
+}
+
+.cadastro-b1 .b1-fr-movel > * {
+  scroll-snap-align: start;
+}
+
+.cadastro-b1 .b1-fr-movel :is(.b1-fr-movel__todos, .b1-fr-movel__add) {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1));
+  color: #373733;
+  cursor: pointer;
+}
+
+.cadastro-b1 .b1-fr-movel .b1-fr-movel__todos.is-on {
+  border-color: #86efac;
+  background: #e6f9ea;
+  color: #15803d;
+}
+
+.cadastro-b1 .b1-fr-movel__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.cadastro-b1 .b1-fr-movel .b1-fr-movel__chip:not(#mk-padrao):not(#mk-b) {
+  flex: 0 0 auto;
+  height: 40px !important;
+  border: 1.5px solid #e5e7eb !important;
+  background: #ffffff !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+}
+
+.cadastro-b1 .b1-fr-movel button.b1-fr-movel__chip:not(#mk-padrao):not(#mk-b) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  color: #373733;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cadastro-b1 .b1-fr-movel .b1-fr-movel__ic {
+  color: #6b7280;
+}
+
+.cadastro-b1 .b1-fr-movel .b1-fr-movel__chip.is-on:not(#mk-padrao):not(#mk-b) {
+  border-color: #86efac !important;
+  background: #e6f9ea !important;
+}
+
+.cadastro-b1 .b1-fr-movel .b1-fr-movel__chip.is-on .b1-fr-chip__rot {
+  color: #166534;
+}
+
+/* Celular: filtros ativos visíveis na tela (linha rolável com × em cada um) */
+.cadastro-b1 .b1-fr-ativos {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: -6px -8px -8px;
+  padding: 6px 8px 10px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cadastro-b1 .b1-fr-ativos::-webkit-scrollbar {
+  display: none;
+}
+
+.cadastro-b1 .b1-fr-ativos .b1-fr-ativos__chip:not(#mk-padrao):not(#mk-b) {
+  flex: 0 0 auto;
+  height: 36px;
+  border: 1.5px solid #bbf7d0 !important;
+  background: #e6f9ea !important;
+}
+
+/* Folha "Filtros" do celular: × direto na linha do filtro ativo */
+body.b1-tela .b1-fr-nav-linha {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+body.b1-tela .b1-fr-nav-linha > .b1-fr-nav {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+body.b1-tela .b1-fr-nav__x {
+  display: inline-flex;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  margin-right: 4px;
+  padding: 0;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1));
+  color: #373733;
+  cursor: pointer;
+}
+
+body.b1-tela .b1-fr-nav__x:active {
+  background: #eef0f3;
+}
+
+body.b1-tela .b1-fr-nav-linha.is-on .b1-fr-nav__val {
+  color: #15803d;
+  font-weight: 600;
+}
+
+/* Folha do filtro no celular: busca fixa no topo ao rolar e botão "Limpar este filtro" */
+body.b1-tela .mk-sheet .b1-fr-sheet .b1-fr-campos {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-top: 2px;
+  background: #ffffff;
+}
+
+body.b1-tela .b1-fr-sheet__limpar {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+
+@media (max-width: 1023px) {
+  body.b1-tela .b1-fr-periodo__atalho {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+}
+
+/* Pesquisa de módulos no mobile (.mk-mods .mk-pill) e seletores globais (.mk-sel-busca) no mesmo padrão */
+.mk-mods .mk-pill:not(#mk-padrao):not(#mk-b),
+.mk-sel-busca:not(#mk-padrao):not(#mk-b) {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 18px !important;
+  border: 1.5px solid #e5e7eb !important;
+  background: #f6f7f9 !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+  color: #373733 !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.mk-mods .mk-pill:hover:not(#mk-padrao):not(#mk-b),
+.mk-sel-busca:hover:not(#mk-padrao):not(#mk-b) {
+  background: #eef0f3 !important;
+  border-color: #d1d5db !important;
+}
+
+.mk-mods .mk-pill:focus-within:not(#mk-padrao):not(#mk-b),
+.mk-sel-busca:focus-within:not(#mk-padrao):not(#mk-b) {
+  background: #ffffff !important;
+  border-color: #e5e7eb !important;
+  box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+  outline: none !important;
+}
+
+.mk-mods .mk-pill:not(#mk-padrao):not(#mk-b) input,
+.mk-sel-busca:not(#mk-padrao):not(#mk-b) input {
+  height: 100% !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  font-size: 13px !important;
+  line-height: 1.3 !important;
+  color: #141413 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.mk-mods .mk-pill:not(#mk-padrao):not(#mk-b) input::placeholder,
+.mk-sel-busca:not(#mk-padrao):not(#mk-b) input::placeholder {
+  font-size: 13px !important;
+  color: #6b7280 !important;
+  opacity: 1 !important;
+}
+
+.mk-mods .mk-pill:not(#mk-padrao):not(#mk-b) .mk-pill__icon,
+.mk-sel-busca:not(#mk-padrao):not(#mk-b) .mk-sel-busca__ic {
+  color: #6b7280 !important;
+}
+
+/* Tablet e celular: mantém a formatação padrão do desktop com altura dos botões (40px) */
+@media (max-width: 1023px) {
+  .mk-mods .mk-pill:not(#mk-padrao):not(#mk-b),
+  .mk-sel-busca:not(#mk-padrao):not(#mk-b),
+  .cadastro-b1 :is(.mg-search-pill, .mg-search-pill.is-active, .cfgb, .cfgb.cfgb-lista, .b1-panel-sidebar__busca):not(#mk-padrao):not(#mk-b),
+  body.b1-tela :is(.b1-pq, .b1-fr-pop .b1-pq, .fpc .fpc__busca, .b1-lista-pop .mk-sel-busca.b1-lista-busca, .cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb, .mk-sheet .b1-pq, .mk-sheet .mk-sel-busca, .mk-sheet .mgs__busca, .mk-sheet .fpc__busca, .mk-sheet .cfgb):not(#mk-padrao):not(#mk-b) {
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 14px !important;
+    border-radius: 20px !important;
+    border: 1.5px solid #e5e7eb !important;
+    background: #f6f7f9 !important;
+    box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+    color: #373733 !important;
+  }
+
+  .mk-mods .mk-pill:focus-within:not(#mk-padrao):not(#mk-b),
+  .mk-sel-busca:focus-within:not(#mk-padrao):not(#mk-b),
+  .cadastro-b1 :is(.mg-search-pill, .cfgb, .cfgb.cfgb-lista, .b1-panel-sidebar__busca):focus-within:not(#mk-padrao):not(#mk-b),
+  body.b1-tela :is(.b1-pq, .b1-fr-pop .b1-pq, .fpc .fpc__busca, .b1-lista-pop .mk-sel-busca.b1-lista-busca, .cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb, .mk-sheet .b1-pq, .mk-sheet .mk-sel-busca, .mk-sheet .mgs__busca, .mk-sheet .fpc__busca, .mk-sheet .cfgb):focus-within:not(#mk-padrao):not(#mk-b) {
+    background: #ffffff !important;
+    border-color: #e5e7eb !important;
+    box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
+  }
+
+  .cadastro-b1 :is(.mg-search-pill, .cfgb, .cfgb.cfgb-lista, .b1-panel-sidebar__busca):not(#mk-padrao):not(#mk-b) input,
+  body.b1-tela :is(.b1-pq, .b1-fr-pop .b1-pq, .fpc .fpc__busca, .b1-lista-pop .mk-sel-busca.b1-lista-busca, .cfgb, .cfgb.cfgb-lista, .fpop .mk-pill, .mgs__busca, .mk-config-dialog .cfgb, .mk-sheet .b1-pq, .mk-sheet .mk-sel-busca, .mk-sheet .mgs__busca, .mk-sheet .fpc__busca, .mk-sheet .cfgb):not(#mk-padrao):not(#mk-b) input,
+  body.b1-tela :is(.b1-pq, .mk-sheet .b1-pq) .b1-pq__in:not(#mk-padrao):not(#mk-b),
+  body.b1-tela :is(.b1-pq, .mk-sheet .b1-pq) .b1-pq__in:focus:not(#mk-padrao):not(#mk-b) {
+    height: 100% !important;
+    min-height: 0 !important;
+    background: transparent !important;
+    font-size: 13px !important;
+    line-height: 1.3 !important;
+    color: #141413 !important;
+  }
+
+  body.b1-tela :is(.b1-pq, .mk-sheet .b1-pq) .b1-pq__btn:not(#mk-padrao):not(#mk-b) {
+    width: 30px !important;
+    height: 30px !important;
+    flex-basis: 30px !important;
+  }
+
+  body.b1-tela :is(.b1-pq, .mk-sheet .b1-pq) .b1-pq__cond:not(#mk-padrao):not(#mk-b),
+  body.b1-tela :is(.b1-pq, .mk-sheet .b1-pq) .b1-pq__cond:is(:focus, :focus-visible, [aria-expanded="true"]):not(#mk-padrao):not(#mk-b) {
+    height: 28px !important;
+    min-height: 28px !important;
+  }
+}
+
+/* Calendário do sistema (B1DatePicker / B1CalendarioDoSistema — port de CONTROLE-DE-ESTOQUE) */
+.cadastro-b1 .mg-field__control > .relative:has(.mg-dp-field):not(#mk-padrao) {
+  padding: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.cadastro-b1 .mg-field__control .mg-dp-field:not(#mk-padrao) {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  padding: 20px 44px 3px 18px !important;
+  font-size: 13.5px !important;
+  color: #141413 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cadastro-b1 .mg-field__control .mg-dp-icon:not(#mk-padrao) {
+  position: absolute;
+  right: 8px !important;
+  top: 50%;
+  margin-top: 0 !important;
+  transform: translateY(-50%);
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #373733;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 2;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cadastro-b1 .mg-field__control .mg-dp-icon:hover:not(:disabled):not(#mk-padrao) {
+  background: #eef0f3;
+  color: #141413;
+}
+
+.cadastro-b1 .mg-field__control .mg-dp-icon:not(#mk-padrao) svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.cadastro-b1.b1-calendario:not(#mk-padrao) {
+  z-index: 10050 !important;
+  width: 268px !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100vh - 24px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  box-sizing: border-box !important;
+  padding: 12px !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  border: 1.5px solid #e5e7eb !important;
+  box-shadow: 0 12px 32px rgba(20, 20, 19, 0.14) !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-cabecalho {
+  padding: 0 0 8px !important;
+  margin-bottom: 4px;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-titulo {
+  padding: 4px 8px !important;
+  margin-left: -8px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: #141413 !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-setas {
+  flex-direction: row !important;
+  gap: 2px;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-seta {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 999px !important;
+  color: #373733 !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-seta:hover {
+  background: #f6f7f9 !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-seta svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex-shrink: 0;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-semana {
+  height: 24px !important;
+  font-size: 11px !important;
+  color: #6b7280 !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-dia {
+  width: 30px !important;
+  height: 30px !important;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-dia:hover,
+.cadastro-b1.b1-calendario .b1-cal-celula:hover {
+  background: #f6f7f9 !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-dia[data-hoje],
+.cadastro-b1.b1-calendario .b1-cal-celula[data-hoje] {
+  color: var(--mg-accent, #40de63) !important;
+  border-color: var(--mg-accent, #40de63) !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-dia[aria-pressed="true"],
+.cadastro-b1.b1-calendario .b1-cal-celula[aria-pressed="true"] {
+  background: var(--mg-accent, #40de63) !important;
+  border-color: var(--mg-accent, #40de63) !important;
+  color: #ffffff !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-rodape {
+  margin-top: 8px !important;
+  padding-top: 8px !important;
+  border-top: 1px solid #eeede9 !important;
+}
+
+.cadastro-b1.b1-calendario .b1-cal-link {
+  height: 28px;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  color: #15803d !important;
+}
+
+/* Alinhamento, tamanho (16px) e cor (#373733) únicos para todos os ícones nos campos (cadeado, calendário, ×, lupa e seta) */
+.cadastro-b1 :is(.mk-ac-chev, .b1-select-btn__c):not(#mk-padrao) {
+  color: #373733 !important;
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.cadastro-b1 .mg-field__control .mk-ac-chev:not(#mk-padrao) {
+  right: 12px !important;
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.cadastro-b1 .mg-field__control .b1-select-btn:not(#mk-padrao) {
+  padding-right: 12px !important;
+}
+
+.cadastro-b1 form[data-densidade] .mg-field.mg-field--locked .mg-field__control:not(#mk-padrao) {
+  background-position: right 12px center !important;
+  background-size: 16px 16px !important;
+}
+
+.cadastro-b1 .mg-field:is(.mg-field--locked, .mg-field--disabled) :is(.mk-ac-chev, .b1-select-btn__c, .mg-dp-icon, button[aria-label="Limpar"], button[aria-label="Limpar pesquisa"]):not(#mk-padrao) {
+  display: none !important;
+}
+
+.cadastro-b1 .mg-field__control button:is([aria-label="Limpar"], [aria-label="Limpar pesquisa"]):not(#mk-padrao):not(#mk-b) {
+  right: 8px !important;
+  width: 28px !important;
+  height: 28px !important;
+  opacity: 1 !important;
+  color: #373733 !important;
+}
+
+.cadastro-b1 .mg-field__control button:is([aria-label="Limpar"], [aria-label="Limpar pesquisa"]):not(#mk-padrao):not(#mk-b) svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.cadastro-b1 .mk-sel-campo:has(button[aria-label="Limpar"], button[aria-label="Limpar pesquisa"]) .b1-select-btn__c:not(#mk-padrao) {
+  display: none !important;
+}
+
+.cadastro-b1 .mk-sel-campo:has(button[aria-label="Limpar"], button[aria-label="Limpar pesquisa"]) .b1-select-btn:not(#mk-padrao) {
+  padding-right: 40px !important;
+}
+
+
+/* ── Modelo mobile / cards / speed dial / toolbar v2 (modelo visual de referência, D-PROD-446) ── */
+.mk-dial__veu {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 44;
+  background: rgba(15, 23, 42, 0.4);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+
+.mk-dial.is-open .mk-dial__veu {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mk-dial__pilha {
+  position: fixed;
+  right: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 82px);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.mk-dial__fab {
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #3fd95f;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(22, 163, 74, 0.35);
+  pointer-events: auto;
+  transition: transform 0.16s ease, background 0.22s ease, box-shadow 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mk-dial__fab:active {
+  transform: scale(0.9);
+}
+
+.mk-dial__fab svg {
+  width: 26px;
+  height: 26px;
+  transition: transform 0.32s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.mk-dial.is-open .mk-dial__fab {
+  background: #111;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.mk-dial.is-open .mk-dial__fab svg {
+  transform: rotate(135deg);
+}
+
+.mk-dial__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px 0 0;
+  border: 0;
+  background: none;
+  opacity: 0;
+  transform: translateY(22px) scale(0.5);
+  transform-origin: calc(100% - 28px) 50%;
+  transition: transform 0.16s ease-in, opacity 0.12s ease-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mk-dial.is-open .mk-dial__item {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: transform 0.34s cubic-bezier(0.2, 1.35, 0.4, 1) var(--d), opacity 0.2s ease-out var(--d);
+}
+
+.mk-dial__rotulo {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.mk-dial__ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  transition: transform 0.12s ease;
+}
+
+.mk-dial__ic svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mk-dial__item--red .mk-dial__ic {
+  color: #dc2626;
+}
+
+.mk-dial__item:active .mk-dial__ic {
+  transform: scale(0.88);
+}
+
+.mk-dial.is-recolhido .mk-dial__fab {
+  transform: translateY(96px) scale(0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-dial__veu,
+  .mk-dial__fab,
+  .mk-dial__fab svg,
+  .mk-dial__item,
+  .mk-dial.is-open .mk-dial__item {
+    transition: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .cadastro-b1--full-page .mg-toolbar--v2:not(#mk-a):not(#mk-b) {
+    padding: 0 !important;
+    min-height: 0 !important;
+    border: 0 !important;
+    gap: 0 !important;
+  }
+
+  .cadastro-b1--full-page .mg-toolbar--v2 .mg-toolbar__row--actions:not(#mk-a):not(#mk-b) {
+    display: none;
+  }
+
+  .cadastro-b1--full-page .mg-toolbar--v2 .mg-filtros-btn:not(#mk-a) {
+    display: none !important;
+  }
+
+  .mk-v2-linha {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 10px 8px;
+  }
+
+  .mk-v2-linha__fim {
+    margin-left: auto;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mk-v2-linha .mg-toolbar__row--search {
+    display: flex;
+    flex: none;
+    min-width: 0;
+  }
+
+  .mk-v2-linha.is-busca .mg-toolbar__row--search {
+    flex: 1 1 0;
+  }
+
+  .cadastro-b1 .mk-v2-linha .mg-search-pill-wrap:not(#mk-a):not(#mk-b):not(#mk-c) {
+    width: 100% !important;
+    flex: 1 1 auto;
+  }
+
+  .cadastro-b1 .mk-v2-linha .mg-search-pill:not(#mk-a):not(#mk-b):not(#mk-c) {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    height: 44px !important;
+    padding: 0 14px !important;
+    border: 1px solid #3fd95f !important;
+    border-radius: 999px !important;
+    background: #fff !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  }
+
+  .mk-v2-linha .mg-search-pill .mg-search-pill-icon:not(#mk-a) {
+    display: block !important;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: #6b6b66;
+  }
+
+  .mk-v2-linha .mg-search-pill input:not(#mk-a) {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    font-size: 15px !important;
+  }
+
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > .b1-fr-slot,
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > .b1-fr-slot > .b1-fr:not(#mk-a) {
+    display: contents;
+  }
+
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) .b1-fr__faixa--cel:not(#mk-a) {
+    order: 1;
+    flex: none;
+    padding: 4px 0 0 10px;
+    gap: 8px;
+  }
+
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) .b1-fr__faixa--cel .b1-fr__chips:not(#mk-a) {
+    padding: 4px 10px 4px 2px !important;
+  }
+
+  .cadastro-b1 .mg-shell--join-table > .mk-v2-linha {
+    order: 2;
+    flex: none;
+  }
+
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) .b1-fr__resumo:not(#mk-a):not(#mk-b) {
+    order: 3;
+    flex: none;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > :is(.mg-shell__scroll, .mg-shell__body, .mg-form-scroll) {
+    order: 4;
+  }
+
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > .mg-summary {
+    order: 5;
+  }
+
+  .cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip__x:not(#mk-a) {
+    width: 34px;
+    height: 36px;
+    flex: 0 0 34px;
+    margin-right: 2px;
+  }
+
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > :is(.mg-shell__scroll, .mg-shell__body) {
+    padding-bottom: 96px !important;
+  }
+}
+
+.mk-pcard {
+  min-width: 0;
+}
+
+.mk-pcard__topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #eeede8;
+}
+
+.mk-pcard__selo {
+  display: inline-flex;
+  flex: 0 0 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mk-pcard__meio {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mk-pcard__nome {
+  overflow: hidden;
+  color: #1c1c1a;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-pcard__nome.is-inativo {
+  color: #9a9993;
+}
+
+.mk-pcard__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #8a8982;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.mk-pcard__tag {
+  display: inline-flex;
+  height: 19px;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #f1f1ee;
+  color: #73726c;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mk-pcard__tag--baixo {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.mk-pcard__tag--zerado {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.mk-pcard__fim {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.mk-pcard__rot {
+  color: #8a8982;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.mk-pcard__estoque {
+  color: #1c1c1a;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.mk-pcard__estoque small {
+  margin-left: 3px;
+  color: #8a8982;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.mk-pcard__estoque--baixo,
+.mk-pcard__estoque--zerado {
+  color: #dc2626;
+}
+
+.mk-pcard__campos {
+  display: grid;
+  grid-template-columns: 1.25fr 1.1fr 1fr;
+  gap: 8px 10px;
+  margin-top: 11px;
+}
+
+.mk-pcard__campo {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.mk-pcard__val {
+  overflow: hidden;
+  color: #3a3a37;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .cadastro-b1 .b1-card:has(.mk-pcard):not(#mk-a) {
+    padding: 13px 14px !important;
+  }
+
+  .cadastro-b1 .b1-card:has(.mk-pcard) .b1-card__select {
+    display: none;
+  }
+
+  .cadastro-b1 .mg-b1-cards-grid:has(.mk-pcard):not(#mk-a) {
+    gap: 8px !important;
+  }
+
+  .cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip.is-on:not(#mk-a) {
+    background: #22c55e !important;
+    border-color: #22c55e !important;
+    box-shadow: 0 3px 10px rgba(34, 197, 94, 0.3);
+  }
+
+  .cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip.is-on:not(#mk-a) :is(.b1-fr-chip__rot, .b1-fr-chip__val, .b1-fr-chip__x, .b1-fr-chip__btn) {
+    color: #fff !important;
+  }
+
+  .cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip.is-on:not(#mk-a) .b1-fr-chip__rot {
+    font-weight: 500;
+    opacity: 0.9;
+  }
+
+  .cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip.is-on:not(#mk-a) .b1-fr-chip__val {
+    font-weight: 700;
+  }
+
+  .cadastro-b1 .b1-card:not(#mk-a):not(#mk-b) {
+    padding: 13px 14px !important;
+  }
+
+  .cadastro-b1 .b1-card .mg-b1-card__fields:not(#mk-a):not(#mk-b) {
+    grid-template-columns: 1.25fr 1.1fr 1fr !important;
+    gap: 8px 10px !important;
+    margin-top: 11px;
+    padding-top: 11px;
+  }
+
+  .cadastro-b1 .b1-card .mg-b1-card__title:not(#mk-a):not(#mk-b) {
+    color: #1c1c1a;
+    font-size: 14.5px;
+    font-weight: 700 !important;
+  }
+
+  .cadastro-b1 .b1-card .mg-b1-card__sub:not(#mk-a):not(#mk-b) {
+    color: #8a8982;
+    font-size: 12px;
+    font-weight: 400 !important;
+  }
+
+  .cadastro-b1 .b1-card .mg-b1-card__label:not(#mk-a):not(#mk-b) {
+    color: #8a8982;
+    font-size: 11.5px;
+    font-weight: 400 !important;
+  }
+
+  .cadastro-b1 .b1-card .mg-b1-card__value:not(#mk-a):not(#mk-b),
+  .cadastro-b1 .b1-card .mg-b1-card__value:not(#mk-a):not(#mk-b) :is(span, b, strong) {
+    overflow: hidden;
+    color: #3a3a37;
+    font-size: 13px;
+    font-weight: 500 !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cadastro-b1 .b1-card .mg-b1-card__value:not(#mk-a) .text-red-600 {
+    color: #dc2626;
+  }
+
+  .cadastro-b1 .b1-fr__faixa--cel .b1-fr-chip.is-on {
+    order: -1;
+  }
+
+  .cadastro-b1 .b1-card .mg-b1-card__fields:not(:has(> .b1-card__par:nth-child(3))):not(#mk-a):not(#mk-b) {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) !important;
+    column-gap: 22px !important;
+  }
+
+  .cadastro-b1 .b1-card .mg-b1-card__fields:not(:has(> .b1-card__par:nth-child(2))):not(#mk-a):not(#mk-b) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .cadastro-b1 .b1-card .mg-b1-card__fields:not(#mk-a):empty {
+    display: none !important;
+  }
+}
+
+.cadastro-b1 .mk-vazio__limpar {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  margin: 14px auto 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #22c55e;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
 }

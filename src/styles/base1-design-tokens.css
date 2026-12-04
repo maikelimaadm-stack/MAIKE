@@ -69,14 +69,32 @@ body.b1-tela {
   --mk-btn-sombra: 0 1px 3px rgba(20, 20, 19, 0.1);
   --mk-chip-bg: var(--mk-sup-fundo, #f9f9f7);
 }
+:root {
+  --mk-busca-h: 36px;
+  --mk-busca-r: 18px;
+  --mk-busca-bg: #f6f7f9;
+  --mk-busca-bg-hover: #eef0f3;
+  --mk-busca-bg-focus: #ffffff;
+  --mk-busca-borda: #e5e7eb;
+  --mk-busca-borda-hover: #d1d5db;
+  --mk-busca-texto: #141413;
+  --mk-busca-placeholder: #6b7280;
+  --mk-busca-fonte: 13px;
+}
+@media (max-width: 1023px) {
+  :root {
+    --mk-busca-h: 40px;
+    --mk-busca-r: 20px;
+  }
+}
 body.b1-tela {
-  --mk-search-height: 36px;
+  --mk-search-height: var(--mk-busca-h);
   --mk-filter-row-height: 36px;
 }
-@media (max-width: 639px) {
+@media (max-width: 1023px) {
   body.b1-tela {
-    --mk-search-height: 44px;
-    --mk-filter-row-height: 44px;
+    --mk-search-height: var(--mk-busca-h);
+    --mk-filter-row-height: 40px;
   }
 }
 body.b1-tela {

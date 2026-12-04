@@ -4,13 +4,14 @@ import { Textarea } from "@/components/ui/textarea";
 import AutocompleteGenerico from "@/components/financeiro/AutocompleteGenerico";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import B1Field, { B1CampoChave } from "@/components/cadastro/base1/B1Field";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import {
   CADASTRO_AC_INPUT_CLS,
   CADASTRO_INPUT_CLS,
   CADASTRO_TEXTAREA_CLS,
 } from "@/components/cadastro/base1/cadastroBase1Form";
 
-function DefaultControl({ field, value, onChange, readOnly }) {
+function DefaultControl({ field, value, onChange, readOnly, useBase1 = false }) {
   if (field.type === "textarea") {
     return (
       <Textarea
@@ -50,6 +51,17 @@ function DefaultControl({ field, value, onChange, readOnly }) {
           disabled={readOnly || field.readOnly}
         />
       </div>
+    );
+  }
+
+  if (useBase1 && field.type === "date") {
+    return (
+      <B1DatePicker
+        value={value || ""}
+        onChange={(iso) => onChange(field.name, iso)}
+        disabled={readOnly || field.readOnly}
+        className={CADASTRO_INPUT_CLS}
+      />
     );
   }
 
@@ -252,6 +264,7 @@ export default function DynamicFormRenderer({
           value={value}
           onChange={onChange}
           readOnly={fieldReadOnly}
+          useBase1={useBase1}
         />
       );
     if (useBase1) {

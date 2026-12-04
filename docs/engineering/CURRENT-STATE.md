@@ -9,7 +9,13 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-04) — MAIKE-PARIDADE-APP-SITE: o que vale no app vale no site (D-PROD-445)
+## Missão ativa (2026-12-04) — MAIKE-PADRONIZACAO-VISUAL: campos, data, impressão e o modelo do celular no Base1 (D-PROD-446)
+
+- A PR #539, feita pelo proprietário em outro ambiente, organizada: mesmo visual em campos, buscas e botões; campo de data do sistema (dd/mm/aaaa); folha de impressão padrão dos cadastros; no celular, linha única de busca e botão flutuante de ações.
+- Corrigido para entrar: o motor Base1 sem import de domínio, o celular sem botões repetidos, a data digitada valendo na hora e com os limites de volta, e a escolha pelo teclado da D-PROD-222.
+- Decisão: D-PROD-446. Relatório: [`MAIKE-PADRONIZACAO-VISUAL-D446-REPORT.md`](./MAIKE-PADRONIZACAO-VISUAL-D446-REPORT.md).
+
+## Missão concluída (2026-12-04) — MAIKE-PARIDADE-APP-SITE: o que vale no app vale no site (D-PROD-445)
 
 - Causa: o site estava no código atual, mas o mapa do Google era uma escolha de cada aparelho (ligada no APK, desligada no navegador) e o mover lotes tinha regra própria do app.
 - O mapa do Google passa a ser O mapa no app e no site (computador e celular), sem escolha: sai a chave "Mapa do Google (teste)" do painel. Se ele não abrir, o outro mapa vale só até fechar.

@@ -385,6 +385,16 @@ export function useCadastroBase1HierarchicalController(config) {
     [chrome, visibleRows, editingItem, showForm, closeForm, revealRow],
   );
 
+  const printData = useMemo(
+    () => ({
+      columns: config.exportColumns ?? [],
+      rows: recordNavRows,
+      getFieldValue: config.getExportFieldValue,
+      record: showForm ? editingItem : null,
+    }),
+    [config.exportColumns, config.getExportFieldValue, recordNavRows, showForm, editingItem],
+  );
+
   return {
     chrome,
     cardsPrefs,
@@ -424,6 +434,7 @@ export function useCadastroBase1HierarchicalController(config) {
     handleOpenRecordSelected,
     handleDuplicateSelected,
     exportCsv,
+    printData,
     chromeFooter,
     handleRequestDelete,
     handleDeleteSelected,

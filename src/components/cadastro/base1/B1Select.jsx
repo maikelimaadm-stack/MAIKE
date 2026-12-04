@@ -75,8 +75,8 @@ export default function B1Select(props) {
   // com nome — ex.: "SEM VÍNCULO" — é uma escolha válida.
   const reais = opcoes.filter((o) => o.value !== "" || (!semOpcaoVazia && o.label.trim() !== "" && !/^selecione/i.test(o.label.trim())));
   const pesquisavel = pesquisa === "sempre" || reais.length > 8;
-  // Sem a opção vazia na lista, quem limpa é o ✕ do campo (como no campo de escolha do motor).
-  const aceitaVazio = semOpcaoVazia && opcoes.some((o) => o.value === "");
+  // Sempre permite limpar pelo ✕ quando o select tem opção vazia ("").
+  const aceitaVazio = opcoes.some((o) => o.value === "");
   const termo = busca.trim().toLowerCase();
   const vistas = termo ? reais.filter((o) => o.label.toLowerCase().includes(termo)) : reais;
   const rotulo =
@@ -97,14 +97,14 @@ export default function B1Select(props) {
           e.stopPropagation();
           escolher("");
         }}
-        className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 z-[2] inline-flex h-6 w-6 items-center justify-center rounded-full text-[#373733] hover:bg-slate-200/60"
       >
-        <X className="w-3.5 h-3.5" aria-hidden />
+        <X className="w-4 h-4" aria-hidden />
       </button>
     ) : null;
   /** @param {React.ReactElement} botaoDoCampo */
   const comLimpar = (botaoDoCampo) =>
-    semOpcaoVazia ? (
+    limpar ? (
       <div className="relative mk-sel-campo w-full">
         {botaoDoCampo}
         {limpar}
@@ -186,7 +186,7 @@ export default function B1Select(props) {
             }}
           >
             <span className="b1-select-btn__v">{aberto ? "" : vazio ? "" : atual.label}</span>
-            <ChevronDown aria-hidden className="b1-select-btn__c" />
+            {aberto && pesquisavel ? <Search aria-hidden className="b1-select-btn__c" /> : <ChevronDown aria-hidden className="b1-select-btn__c" />}
           </button>
           {aberto && !disabled ? (
             <input
@@ -220,9 +220,9 @@ export default function B1Select(props) {
                 setBusca("");
                 buscaRef.current?.focus();
               }}
-              className="absolute right-8 top-1/2 -translate-y-1/2 z-[2] text-slate-400 hover:text-slate-600"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 z-[2] inline-flex h-6 w-6 items-center justify-center rounded-full text-[#373733] hover:bg-slate-200/60"
             >
-              <X className="w-3.5 h-3.5" aria-hidden />
+              <X className="w-4 h-4" aria-hidden />
             </button>
           ) : limpar}
         </div>
@@ -233,25 +233,25 @@ export default function B1Select(props) {
   return (
     <>
       {comLimpar(
-      <button
-        ref={botao}
-        id={id}
-        type="button"
-        role="combobox"
-        aria-expanded={aberto}
-        aria-haspopup="listbox"
-        aria-label={props["aria-label"]}
-        disabled={disabled}
-        className={`${className ?? ""} b1-select-btn`}
-        {...(vazio ? { "data-placeholder": "" } : {})}
-        onClick={() => {
-          setBusca("");
-          setAberto(true);
-        }}
-      >
-        <span className="b1-select-btn__v">{vazio ? "" : atual.label}</span>
-        <ChevronDown aria-hidden className="b1-select-btn__c" />
-      </button>,
+        <button
+          ref={botao}
+          id={id}
+          type="button"
+          role="combobox"
+          aria-expanded={aberto}
+          aria-haspopup="listbox"
+          aria-label={props["aria-label"]}
+          disabled={disabled}
+          className={`${className ?? ""} b1-select-btn`}
+          {...(vazio ? { "data-placeholder": "" } : {})}
+          onClick={() => {
+            setBusca("");
+            setAberto(true);
+          }}
+        >
+          <span className="b1-select-btn__v">{vazio ? "" : atual.label}</span>
+          <ChevronDown aria-hidden className="b1-select-btn__c" />
+        </button>,
       )}
       {aberto ? (
         <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo} className={maiusculas ? "b1-maiusculas" : undefined}>

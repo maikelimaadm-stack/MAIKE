@@ -3,6 +3,7 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
+import { useCelular } from "@/components/common/MobileSheet";
 
 export const PRODUTOS_COLUNAS = [
   { id: "numero", label: "Nº", default: true, sortable: true, width: 70 },
@@ -83,7 +84,74 @@ function renderCell(produto, colunaId) {
   return "–";
 }
 
+const SELO_CORES = ["#3fd95f", "#0ea5e9", "#8b5cf6", "#f97316", "#14b8a6", "#ec4899", "#6366f1", "#64748b"];
+
+function corSeloCategoria(categoria) {
+  const txt = String(categoria || "").trim().toUpperCase();
+  if (!txt) return SELO_CORES[SELO_CORES.length - 1];
+  let hash = 0;
+  for (const ch of txt) hash = (hash * 31 + ch.codePointAt(0)) % 9973;
+  return SELO_CORES[hash % SELO_CORES.length];
+}
+
+function statusEstoqueProduto(item) {
+  const atual = Number(item.estoque_atual || 0);
+  const min = Number(item.estoque_minimo || 0);
+  if (atual <= 0) return "zerado";
+  if (min > 0 && atual <= min) return "baixo";
+  return "ok";
+}
+
+function ProdutoCardCelular(item) {
+  const status = statusEstoqueProduto(item);
+  const nome = item.nome_produto || "–";
+  const unidade = item.unidade_medida || "";
+  const selo = nome.replace(/[^\p{L}\p{N} ]/gu, "").trim().slice(0, 3).toUpperCase() || "—";
+  const campo = (rotulo, valor) => (
+    <span className="mk-pcard__campo">
+      <span className="mk-pcard__rot">{rotulo}</span>
+      <span className="mk-pcard__val" title={String(valor)}>
+        {valor}
+      </span>
+    </span>
+  );
+  return (
+    <div className="mk-pcard" data-testid="produto-card-celular">
+      <div className="mk-pcard__topo">
+        <span className="mk-pcard__selo" style={{ backgroundColor: corSeloCategoria(item.categoria) }} aria-hidden="true">
+          {selo}
+        </span>
+        <span className="mk-pcard__meio">
+          <span className={`mk-pcard__nome${item.ativo === false ? " is-inativo" : ""}`}>{nome}</span>
+          <span className="mk-pcard__sub">
+            Nº {item.numero_produto || "–"}
+            {status === "zerado" ? <span className="mk-pcard__tag mk-pcard__tag--zerado">Zerado</span> : null}
+            {status === "baixo" ? <span className="mk-pcard__tag mk-pcard__tag--baixo">Estoque baixo</span> : null}
+            {item.ativo === false ? <span className="mk-pcard__tag">Inativo</span> : null}
+          </span>
+        </span>
+        <span className="mk-pcard__fim">
+          <span className="mk-pcard__rot">Estoque</span>
+          <span className={`mk-pcard__estoque mk-pcard__estoque--${status}`}>
+            {formatarNumero(item.estoque_atual || 0)}
+            <small>{unidade}</small>
+          </span>
+        </span>
+      </div>
+      <div className="mk-pcard__campos">
+        {campo("Categoria", item.categoria || "–")}
+        {campo("Marca", item.marca || "–")}
+        {campo("Preço Custo", `R$ ${formatarNumero(item.preco_custo || 0)}`)}
+        {campo("Tipo de Uso", item.tipo_uso || "–")}
+        {campo("Estoque Mínimo", `${formatarNumero(item.estoque_minimo || 0)} ${unidade}`.trim())}
+        {campo("Preço Venda", `R$ ${formatarNumero(item.preco_venda || 0)}`)}
+      </div>
+    </div>
+  );
+}
+
 export default function TabelaProdutos(props) {
+  const celular = useCelular();
   return (
     <CadastroBase1Grade
       rows={props.produtos}
@@ -107,6 +175,7 @@ export default function TabelaProdutos(props) {
       cardFields={props.cardFields}
       cardsPerRow={props.cardsPerRow}
       cardsTitleColId="nome"
+      cardsBody={celular ? ProdutoCardCelular : undefined}
       cardsCodeColId="numero"
       {...BASE1_LISTA_INTEGRADA_VISUAL.grade}
       configureColumnsAnchorRef={props.configureColumnsAnchorRef}

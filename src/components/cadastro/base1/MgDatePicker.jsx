@@ -37,6 +37,25 @@ export const brToISO = (s) => {
   return Number.isNaN(d.getTime()) || d.getDate() !== Number(m[1]) ? "" : iso;
 };
 
+/** Data dentro do intervalo (`min`/`max` em AAAA-MM-DD; vazio = sem limite). */
+export const dentroDoIntervalo = (iso, min, max) => Boolean(iso) && (!min || iso >= min) && (!max || iso <= max);
+
+/**
+ * O que foi digitado ou colado no campo: AAAA-MM-DD colado vira a data na hora; o resto é formatado como
+ * dd/mm/aaaa e, completo e válido, também vale na hora (sem precisar sair do campo).
+ * @param {string} raw
+ * @returns {{ texto: string, iso: string }}
+ */
+export const lerDigitacaoDaData = (raw) => {
+  const colado = String(raw ?? "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (colado) {
+    const iso = brToISO(`${colado[3]}/${colado[2]}/${colado[1]}`);
+    if (iso) return { texto: isoToBR(iso), iso };
+  }
+  const texto = fmtInput(String(raw ?? ""));
+  return { texto, iso: texto.length === 10 ? brToISO(texto) : "" };
+};
+
 const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const fmtInput = (raw) => {
@@ -153,6 +172,8 @@ function PainelMgDpPadrao({ cursor, setCursor, view, setView, sel, today, pick }
  * @param {string} [props.className]
  * @param {(o: boolean) => void} [props.onOpenChange]
  * @param {string} [props.placeholder]
+ * @param {string} [props.min] primeiro dia aceito (AAAA-MM-DD); fora dele o dia não vale
+ * @param {string} [props.max] último dia aceito (AAAA-MM-DD)
  * @param {'central'|'mg'} [props.variant] `central` = painel vidro da central de vendas
  */
 export function MgDatePicker({
@@ -163,8 +184,11 @@ export function MgDatePicker({
   name,
   className,
   onOpenChange,
-  placeholder,
+  placeholder = "dd/mm/aaaa",
   variant = "central",
+  min = undefined,
+  max = undefined,
+  ...rest
 }) {
   const painel = variant === "central" ? painelCalendarioCentralVendas : null;
   const [open, setOpenState] = useState(false);
@@ -190,7 +214,9 @@ export function MgDatePicker({
   };
 
   const pick = (d) => {
-    onChange(toISO(d));
+    const iso = toISO(d);
+    if (!dentroDoIntervalo(iso, min, max)) return;
+    onChange(iso);
     setOpen(false);
   };
 
@@ -200,7 +226,7 @@ export function MgDatePicker({
       return;
     }
     const iso = brToISO(text);
-    if (iso) {
+    if (iso && dentroDoIntervalo(iso, min, max)) {
       if (iso !== value) onChange(iso);
     } else setText(isoToBR(value));
   };
@@ -228,17 +254,21 @@ export function MgDatePicker({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Anchor asChild>
-        <div ref={ancora} className={cn("relative flex w-full items-center", className)}>
+        <div ref={ancora} className={cn("relative flex h-full w-full min-w-0 items-center overflow-hidden", className)}>
           <input
             id={id}
             name={name}
             type="text"
             inputMode="numeric"
-            className="mg-dp-field"
+            className="mg-dp-field min-w-0"
             value={text}
             placeholder={placeholder ?? " "}
             disabled={disabled}
-            onChange={(e) => setText(fmtInput(e.target.value))}
+            onChange={(e) => {
+              const { texto, iso } = lerDigitacaoDaData(e.target.value);
+              setText(texto);
+              if (iso && iso !== value && dentroDoIntervalo(iso, min, max)) onChange(iso);
+            }}
             onBlur={commitText}
             onKeyDown={onKey}
             onClick={() => setOpen(true)}
@@ -246,11 +276,21 @@ export function MgDatePicker({
               if (!open && e.currentTarget.matches(":focus-visible")) setOpen(true);
             }}
             autoComplete="off"
+            data-min={min || undefined}
+            data-max={max || undefined}
+            {...rest}
           />
           {!painel?.semIcone ? (
-            <span className="mg-dp-icon">
+            <button
+              type="button"
+              tabIndex={-1}
+              className="mg-dp-icon"
+              aria-label="Abrir calendário"
+              disabled={disabled}
+              onClick={() => setOpen(!open)}
+            >
               <Calendar />
-            </span>
+            </button>
           ) : null}
         </div>
       </Popover.Anchor>
@@ -258,7 +298,9 @@ export function MgDatePicker({
         {painel ? (
           <Popover.Content
             align="start"
-            sideOffset={4}
+            sideOffset={6}
+            collisionPadding={12}
+            avoidCollisions
             className={painel.className}
             aria-label={painel.rotulo}
             onOpenAutoFocus={(e) => e.preventDefault()}
@@ -277,7 +319,9 @@ export function MgDatePicker({
         ) : (
           <Popover.Content
             align="start"
-            sideOffset={4}
+            sideOffset={6}
+            collisionPadding={12}
+            avoidCollisions
             className="mg-b1-glass-pop mg-dp-panel outline-none"
             onOpenAutoFocus={(e) => e.preventDefault()}
           >
@@ -299,19 +343,45 @@ export function MgDatePicker({
 
 /**
  * Campo de data para formulários Base1 (hidden ISO + picker central de vendas).
+ *
+ * @param {object} props
+ * @param {string} props.value
+ * @param {(iso: string) => void} props.onChange
+ * @param {boolean} [props.disabled]
+ * @param {string} [props.id]
+ * @param {string} [props.className]
+ * @param {(o: boolean) => void} [props.onOpenChange]
+ * @param {string} [props.placeholder]
+ * @param {string} [props.min] primeiro dia aceito (AAAA-MM-DD)
+ * @param {string} [props.max] último dia aceito (AAAA-MM-DD)
  */
-export function B1DatePicker({ value, onChange, disabled, id, className, onOpenChange }) {
+export function B1DatePicker({
+  value,
+  onChange,
+  disabled = false,
+  id = undefined,
+  className = undefined,
+  onOpenChange = undefined,
+  placeholder = "dd/mm/aaaa",
+  min = undefined,
+  max = undefined,
+  ...rest
+}) {
   return (
     <>
-      <input type="hidden" value={value} readOnly />
+      <input type="hidden" value={value ?? ""} readOnly />
       <MgDatePicker
         id={id}
         className={className}
-        value={value}
+        value={value ?? ""}
         onChange={onChange}
         disabled={disabled}
         onOpenChange={onOpenChange}
+        placeholder={placeholder}
+        min={min}
+        max={max}
         variant="central"
+        {...rest}
       />
     </>
   );

@@ -1140,7 +1140,7 @@ describe('D-PROD-271 — edição completa da entrada', () => {
     expect(screen.getByText('Editar entrada nº 7')).toBeTruthy();
     expect(screen.queryByTestId('janela-entrada-estoque')).toBeNull();
     expect(within(janela).queryAllByRole('radio')).toHaveLength(0);
-    expect(within(janela).getByTestId('entrada-data').value).toBe('2026-11-10');
+    expect(within(janela).getByTestId('entrada-data').value).toBe('10/11/2026');
     expect(within(janela).getByLabelText(/^Documento/).value).toBe('NF 77');
     expect(within(janela).getByTestId('entrada-observacao').value).toBe('compra avulsa');
     expect(within(janela).getByTestId('entrada-fornecedor').textContent).toContain('Agro Sul');
@@ -1151,7 +1151,7 @@ describe('D-PROD-271 — edição completa da entrada', () => {
     expect(within(janela).getByTestId('entrada-linha-0-custo').value).toBe('3,4');
     expect(within(janela).getByTestId('entrada-linha-0-total').value).toBe('5100');
     expect(within(janela).getByLabelText('Lote', { selector: 'input' }).value).toBe('L-77');
-    expect(within(janela).getByTestId('entrada-linha-0-validade').value).toBe('2027-03-31');
+    expect(within(janela).getByTestId('entrada-linha-0-validade').value).toBe('31/03/2027');
     expect(within(janela).getByTestId('movimento-motivo-edicao').value).toBe('');
     expect(within(janela).getByTestId('movimento-lancar').textContent).toBe('Salvar edição');
   });
@@ -1249,7 +1249,7 @@ describe('D-PROD-271 — edição completa da saída', () => {
     expect(screen.getByText('Editar saída nº 3')).toBeTruthy();
     expect(within(janela).queryAllByRole('radio')).toHaveLength(0);
     expect(within(janela).queryByTestId('entrada-data')).toBeNull();
-    expect(within(janela).getByTestId('saida-data').value).toBe('2026-11-12');
+    expect(within(janela).getByTestId('saida-data').value).toBe('12/11/2026');
     expect(within(janela).getByTestId('saida-observacao').value).toBe('sacos rasgados');
     expect(within(janela).getByTestId('saida-centro-resultado').textContent).toContain('Pecuária');
     expect(within(janela).getByTestId('saida-linha-0-produto').textContent).toContain('Ureia');
@@ -1447,7 +1447,7 @@ describe('D-PROD-417 — Editar, Duplicar e Excluir na transferência entre dep�
     fireEvent.click(within(await abrirAcoes('120')).getByRole('menuitem', { name: 'Editar' }));
     const tela = await screen.findByTestId('tela-novo-movimento-estoque');
     expect(screen.getAllByText('Editar transferência nº 120').length).toBeGreaterThan(0);
-    expect(within(tela).getByTestId('transferencia-data').value).toBe('2026-11-15');
+    expect(within(tela).getByTestId('transferencia-data').value).toBe('15/11/2026');
     expect(within(tela).queryByTestId('movimento-motivo-edicao')).toBeNull();
     expect(within(tela).getByTestId('transferencia-aviso-edicao')).toBeTruthy();
     digitar(within(tela).getByTestId('transferencia-quantidade'), '100');

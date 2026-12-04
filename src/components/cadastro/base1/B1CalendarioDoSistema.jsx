@@ -176,6 +176,6 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial }) {
 
 /** Painel vidro padrão para `MgDatePicker` (paridade `painelDoCalendarioPadrao`). */
 export const painelCalendarioCentralVendas = {
-  className: "mg-b1-glass-pop b1-calendario outline-none",
+  className: "cadastro-b1 mg-b1-glass-pop b1-calendario outline-none",
   desenhar: ({ valor, escolher }) => <B1CalendarioDoSistema valor={valor} escolher={escolher} />,
 };
