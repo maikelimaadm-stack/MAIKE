@@ -115,7 +115,16 @@ Os números das contas (E1–E11) continuam conferidos com valor exato em `tests
   - `cochoFatia2D438`: 11/11;
   - `suplementacaoCancelamentoCocho`: 25/25.
 - **Gates:** `import-integrity`, `sem-referencias-externas` e `types` passaram.
-- **`npm run verify:all`:** VERIFY_ALL_RESULTADO
+- **`npm run verify:all` local** (`6ad683275`):
+  - todas as etapas estáticas passaram (gates, tipos, lint, build);
+  - app: 441 arquivos, 5.101/5.101 testes;
+  - servidor: 2.545 de 2.552 testes passaram, 6 estão marcados "a fazer" e 1 falhou. É o mesmo das fatias 1 e 2, num arquivo que esta fatia não toca: `estoqueP0ReconciliacaoR2` RX1. Ele mede as linhas de AuditLog lidas, e o banco local está cheio de rodadas anteriores. No CI, com banco limpo, passa.
+- **CI da PR #532** (`6ad683275`): **verde em todos os jobs**:
+  - classify;
+  - estatico;
+  - smoke 1/2 e 2/2;
+  - backend 1/4 a 4/4;
+  - verify:all.
 
 ## Decisão
 
