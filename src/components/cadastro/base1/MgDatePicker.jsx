@@ -352,6 +352,8 @@ export function MgDatePicker({
  * @param {string} [props.className]
  * @param {(o: boolean) => void} [props.onOpenChange]
  * @param {string} [props.placeholder]
+ * @param {string} [props.min] primeiro dia aceito (AAAA-MM-DD)
+ * @param {string} [props.max] último dia aceito (AAAA-MM-DD)
  */
 export function B1DatePicker({
   value,
@@ -361,6 +363,8 @@ export function B1DatePicker({
   className = undefined,
   onOpenChange = undefined,
   placeholder = "dd/mm/aaaa",
+  min = undefined,
+  max = undefined,
   ...rest
 }) {
   return (
@@ -374,6 +378,8 @@ export function B1DatePicker({
         disabled={disabled}
         onOpenChange={onOpenChange}
         placeholder={placeholder}
+        min={min}
+        max={max}
         variant="central"
         {...rest}
       />
