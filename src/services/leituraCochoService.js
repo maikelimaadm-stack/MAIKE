@@ -34,14 +34,18 @@ export const leituraAguardandoComoRegistro = (corpo, operationId) => ({
 
 /**
  * Registra a leitura. Devolve a leitura (do servidor ou a que espera envio).
+ * D-PROD-441 (fatia 5): a leitura nova não leva mais `acesso` (o servidor grava o padrão 'BOM' até a coluna sair);
+ * a que já estava na fila do aparelho, de antes da atualização, sobe como foi guardada.
  * @param {Record<string, any>} corpo
  * @param {{rotulo?: string}} [opcoes]
  * @returns {Promise<{leitura: Record<string, any>, aguardandoEnvio: boolean}>}
  */
 export const registrarLeituraCocho = async (corpo, opcoes = {}) => {
-  const r = await enviarOuGuardar(TIPO_LEITURA_COCHO, corpo, { empresaId: corpo?.empresa_id ?? null, rotulo: opcoes.rotulo });
+  const { acesso: _acessoDescartado, ...semAcesso } = corpo ?? {};
+  void _acessoDescartado;
+  const r = await enviarOuGuardar(TIPO_LEITURA_COCHO, semAcesso, { empresaId: semAcesso.empresa_id ?? null, rotulo: opcoes.rotulo });
   if (r.estado === 'enviado') return { leitura: /** @type {any} */ (r.resultado), aguardandoEnvio: false };
-  return { leitura: leituraAguardandoComoRegistro(corpo, r.operationId), aguardandoEnvio: true };
+  return { leitura: leituraAguardandoComoRegistro(semAcesso, r.operationId), aguardandoEnvio: true };
 };
 
 /**

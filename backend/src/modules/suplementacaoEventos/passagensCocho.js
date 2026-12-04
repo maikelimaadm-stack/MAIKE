@@ -56,6 +56,7 @@ import {
   esperadoDoGrupoKgDia,
   esperadoPorCabecaDaLinha,
   fimDoCiclo,
+  medicoesDasLeituras,
   passagemDaLinha,
   reconstruirPassagens,
 } from './passagensDoCocho.js';
@@ -284,7 +285,9 @@ const formulacaoDoCiclo = async (tx, clienteId, empresaId, dados) => {
 };
 
 /**
- * Leituras do cocho com sobra em kg, no ciclo (dia > início e < limite): a última de cada dia.
+ * Leituras do cocho que são PONTO MEDIDO, no ciclo (dia > início e < limite): D-PROD-441 (fatia 5) — só as com sobra
+ * em kg FORA da tolerância (`leituraEhPontoMedido`; a de dentro não muda o nível; a da fatia 4, sem desvio gravado,
+ * continua ponto), a última de cada dia (`medicoesDasLeituras`, domínio puro).
  * @param {any} tx @param {string} clienteId @param {string} pontoId @param {string} inicio @param {string|null} limite
  * @returns {Promise<Array<{ dia: string, kg: number, origem: string }>>}
  */
@@ -298,11 +301,13 @@ const leiturasDoCiclo = async (tx, clienteId, pontoId, inicio, limite) => {
       data_leitura: { gt: new Date(`${inicio}T00:00:00.000Z`), ...(limite ? { lt: new Date(`${limite}T00:00:00.000Z`) } : {}) },
     },
     orderBy: [{ data_leitura: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-    select: { data_leitura: true, sobra_estimada_kg: true },
+    select: { data_leitura: true, sobra_estimada_kg: true, desvio_percentual: true },
   });
-  const porDia = new Map();
-  for (const l of leituras) porDia.set(l.data_leitura.toISOString().slice(0, 10), Number(l.sobra_estimada_kg));
-  return [...porDia.entries()].map(([dia, kg]) => ({ dia, kg, origem: ORIGEM_MEDICAO.leitura }));
+  return medicoesDasLeituras(leituras.map((/** @type {any} */ l) => ({
+    dia: l.data_leitura.toISOString().slice(0, 10),
+    sobra_estimada_kg: num(l.sobra_estimada_kg),
+    desvio_percentual: num(l.desvio_percentual),
+  })));
 };
 
 /**
@@ -569,7 +574,8 @@ const gravarPassagens = async (tx, contexto, ev, r, origem) => {
 };
 
 /**
- * Resumo do ciclo no evento: os trechos de ritmo, o último ponto medido (leitura) ou a base, e os dias sem gado.
+ * Resumo do ciclo no evento: os trechos de ritmo, o último ponto medido (D-PROD-441: a última leitura FORA da
+ * tolerância — `r.leituras` só tem essas) ou a base, e os dias sem gado.
  * @param {any} tx @param {string} clienteId @param {any} ev
  * @param {Awaited<ReturnType<typeof reconstruirDoBanco>>} r
  */

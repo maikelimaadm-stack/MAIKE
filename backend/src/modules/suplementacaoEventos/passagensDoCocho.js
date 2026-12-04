@@ -4,20 +4,22 @@
  *
  * Porte exato (mesma aritmética em Number, mesmos arredondamentos) de `src/domain/suplementacao/passagensDoCocho.js`:
  * `diasDaPassagem`, `esperadoPorCabecaDaLinha`, `passagemDaLinha`, `esperadoDoGrupoKgDia`, `consumoEstimadoDaSaida`,
- * `aplicarSaida`, `aplicarEntrada`, `reconstruirPassagens`, `camposDaPassagem`, `baseDoEvento`, `fimDoCiclo`. O
- * servidor grava as passagens na mesma transação da movimentação do gado (`passagensCocho.js`); a tela mostra as
- * mesmas contas. O teste do smoke compara as duas versões. O backend não importa nada de `src/`.
+ * `aplicarSaida`, `aplicarEntrada`, `reconstruirPassagens`, `medicoesDasLeituras`, `camposDaPassagem`, `baseDoEvento`,
+ * `fimDoCiclo`. O servidor grava as passagens na mesma transação da movimentação do gado (`passagensCocho.js`); a tela
+ * mostra as mesmas contas. O teste do smoke compara as duas versões. O backend não importa nada de `src/`.
  *
  * Regras (ver o cabeçalho do módulo da tela):
  *  - quem SAI fecha a passagem ESTIMADA (cabeças × esperado/dia por cabeça × dias × fator), com teto no saldo
  *    disponível do cocho; várias passagens abertas da mesma posição perdem cabeças de forma proporcional;
  *  - TROCA dentro do mesmo cocho fecha sem estimativa (`troca_no_cocho`; entra no rateio do fechamento);
  *  - quem ENTRA abre passagem com o saldo do dia (medido, se ninguém comeu desde a medição; senão estimado);
+ *  - D-PROD-441 (fatia 5): só a leitura FORA da tolerância (`leituraEhPontoMedido`) é medição (`medicoesDasLeituras`);
  *  - a reconstrução é determinística e preserva o retrato (esperado e fator) e o consumo das fechadas que não mudaram;
  *  - linha antiga sem `passagem_de` = passagem [data_lancamento, fechamento do ciclo).
  * Puro: sem banco.
  */
 
+import { leituraEhPontoMedido } from '../leiturasCocho/leituraComoAjuste.js';
 import { saldoEstimadoNoDia } from './saldoDoCocho.js';
 
 /** Como a passagem terminou. */
@@ -42,7 +44,7 @@ export const ORIGEM_MEDICAO = Object.freeze({ abastecimento: 'abastecimento', le
  * }} Passagem
  * @typedef {{ dia: string, posicao_id: string, delta: number, troca?: boolean, por?: Referencia|null,
  *   fator?: number|null, esperadoCabDiaKg?: number|null }} Mudanca
- * @typedef {{ dia: string, kg: number, origem?: string }} Medicao
+ * @typedef {{ dia: string, kg: number, origem?: string, desvio_percentual?: unknown }} Medicao
  */
 
 const MS_DIA = 86400000;
@@ -413,12 +415,44 @@ export const aplicarEntrada = ({
 };
 
 /**
- * As medições do ciclo em ordem: a base (abastecimento) e as leituras com kg.
+ * D-PROD-441 (fatia 5) — a leitura é PONTO MEDIDO do nível? Só a FORA da tolerância
+ * (`leituraEhPontoMedido`): a de dentro é leitura de olho que confirma a conta e não a substitui.
+ * Medição sem `desvio_percentual` (as de antes desta fatia) continua ponto (regra da fatia 4).
+ * @param {{ kg: unknown, desvio_percentual?: unknown }} m
+ */
+const leituraVaiParaONivel = (m) => leituraEhPontoMedido({
+  sobra_estimada_kg: m?.kg ?? null,
+  desvio_percentual: m?.desvio_percentual ?? null,
+});
+
+/**
+ * D-PROD-441 (fatia 5) — as leituras GRAVADAS do ciclo que viram medição (ponto medido): só as fora
+ * da tolerância (`leituraEhPontoMedido`), a última de cada dia, em ordem de dia. A ordem recebida é
+ * a de gravação (no mesmo dia vale a última). Leitura de dentro, sem kg ou com dia inválido fica fora.
+ * @param {Array<{ dia: unknown, sobra_estimada_kg: unknown, desvio_percentual?: unknown }>|null|undefined} leituras
+ * @returns {Array<{ dia: string, kg: number, origem: string, desvio_percentual: number|null }>}
+ */
+export const medicoesDasLeituras = (leituras) => {
+  const porDia = new Map();
+  for (const l of Array.isArray(leituras) ? leituras : []) {
+    const dia = diaOuNulo(l?.dia);
+    const kg = num(l?.sobra_estimada_kg);
+    const desvio = num(l?.desvio_percentual);
+    if (dia === null || kg === null || !leituraVaiParaONivel({ kg, desvio_percentual: desvio })) continue;
+    porDia.set(dia, { dia, kg, origem: ORIGEM_MEDICAO.leitura, desvio_percentual: desvio });
+  }
+  return [...porDia.values()].sort((a, b) => a.dia.localeCompare(b.dia));
+};
+
+/**
+ * As medições do ciclo em ordem: a base (abastecimento) e as leituras com kg que são ponto medido
+ * (D-PROD-441: a leitura dentro da tolerância não entra).
  * @param {unknown} medicoes
  * @returns {Array<{ dia: string, kg: number, origem: string }>}
  */
 const medicoesValidas = (medicoes) =>
   (Array.isArray(medicoes) ? medicoes : [])
+    .filter((m) => texto(m?.origem) === ORIGEM_MEDICAO.abastecimento || leituraVaiParaONivel({ kg: num(m?.kg), desvio_percentual: num(m?.desvio_percentual) }))
     .map((m) => ({ dia: diaOuNulo(m?.dia), kg: num(m?.kg), origem: texto(m?.origem) ?? ORIGEM_MEDICAO.leitura }))
     .filter((m) => m.dia !== null && m.kg !== null)
     .map((m) => ({ dia: /** @type {string} */ (m.dia), kg: Math.max(0, /** @type {number} */ (m.kg)), origem: m.origem }))

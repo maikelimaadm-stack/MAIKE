@@ -23,9 +23,11 @@
  *    O fator é gravado SÓ por `rebanhoLedgerFatorConsumo.js` (com auditoria) e o que mudou fica na linha
  *    (`passagem_reajuste_fator [{ posicao_id, antes, depois, papel: 'origem'|'destino' }]`) para desfazer.
  *
- * "Último saldo medido": a última leitura com kg do ciclo antes desta (a última de cada dia, como as passagens a
- * leem) — só quando nenhuma passagem atravessa o dia dela e todas as que serão reajustadas começaram depois dela;
- * senão, a base do ciclo, e os "outros consumos" são os de todas as passagens fechadas do ciclo que não são alvo.
+ * "Último saldo medido": a última leitura que é PONTO MEDIDO do ciclo antes desta (D-PROD-441: com kg e FORA da
+ * tolerância; a última de cada dia, como as passagens a leem) — só quando nenhuma passagem atravessa o dia dela e
+ * todas as que serão reajustadas começaram depois dela; senão, a base do ciclo, e os "outros consumos" são os de todas
+ * as passagens fechadas do ciclo que não são alvo. A MEDIÇÃO que dispara o reajuste continua sendo qualquer leitura
+ * com kg (ou o abastecimento seguinte): só o ponto de partida mudou na fatia 5.
  *
  * Desfazer (`desfazerReajustePor`): a passagem volta ao consumo estimado (e custo), sai o reajuste, e o fator volta ao
  * `antes` se o atual ainda é o `depois` (senão alguém aprendeu depois e fica). Ciclo já FECHADO → 409
@@ -41,7 +43,7 @@ import { gravarFatorConsumo } from '../rebanhoLedger/rebanhoLedgerFatorConsumo.j
 import { saldosNoFimDoDia } from '../rebanhoLedger/rebanhoLedgerPassagens.js';
 import { aprenderFator } from './contasDoCocho.js';
 import { passagensDoCiclo } from './passagensCocho.js';
-import { baseDoEvento } from './passagensDoCocho.js';
+import { baseDoEvento, medicoesDasLeituras } from './passagensDoCocho.js';
 import {
   diasDaPassagemReajustada,
   dividirReajuste,
@@ -89,8 +91,11 @@ const custoDoCiclo = (dados) => {
 const cicloFechado = (dados) => num(dados?.dias_periodo) !== null;
 
 /**
- * A última medição (leitura com kg) do cocho no ciclo, de (inicio, dia], sem a leitura `excetoId`: a última do dia
- * mais recente (a mesma regra com que as passagens leem as leituras).
+ * O último PONTO MEDIDO por leitura no ciclo, de (inicio, dia], sem a leitura `excetoId`: D-PROD-441 (fatia 5) — só a
+ * leitura com kg FORA da tolerância (`leituraEhPontoMedido`; a da fatia 4, sem desvio gravado, continua ponto), a
+ * última do dia mais recente (`medicoesDasLeituras`, a mesma regra com que as passagens e o nível leem as leituras).
+ * É só o PONTO DE PARTIDA do reajuste: a medição que dispara o reajuste no pasto vazio continua sendo QUALQUER leitura
+ * com kg (a tolerância do próprio reajuste decide).
  * @param {any} tx @param {string} clienteId @param {string} pontoId @param {string} inicio @param {string} dia
  * @param {string|null} excetoId
  * @returns {Promise<{ dia: string, kg: number }|null>}
@@ -105,12 +110,16 @@ const ultimaMedicaoAntes = async (tx, clienteId, pontoId, inicio, dia, excetoId)
       data_leitura: { gt: new Date(`${inicio}T00:00:00.000Z`), lte: new Date(`${dia}T00:00:00.000Z`) },
       ...(excetoId ? { id: { not: excetoId } } : {}),
     },
-    orderBy: [{ data_leitura: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
-    take: 1,
-    select: { data_leitura: true, sobra_estimada_kg: true },
+    orderBy: [{ data_leitura: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    select: { data_leitura: true, sobra_estimada_kg: true, desvio_percentual: true },
   });
-  const l = leituras[0];
-  return l ? { dia: l.data_leitura.toISOString().slice(0, 10), kg: Math.max(0, Number(l.sobra_estimada_kg)) } : null;
+  const pontos = medicoesDasLeituras(leituras.map((/** @type {any} */ l) => ({
+    dia: l.data_leitura.toISOString().slice(0, 10),
+    sobra_estimada_kg: num(l.sobra_estimada_kg),
+    desvio_percentual: num(l.desvio_percentual),
+  })));
+  const l = pontos.length ? pontos[pontos.length - 1] : null;
+  return l ? { dia: l.dia, kg: Math.max(0, l.kg) } : null;
 };
 
 /**

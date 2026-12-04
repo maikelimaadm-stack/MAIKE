@@ -315,7 +315,8 @@ export const ratearCicloPelasPassagens = ({ baseKg, sobraMedidaKg, passagens, in
 /**
  * Saldo do nível do cocho pelo ritmo de cada trecho do ciclo aberto (gravado pelo servidor em
  * `ritmo_trechos`), a partir do último ponto medido (`saldo_ponto`) ou da base (fornecido + sobra
- * herdada). Evento sem `ritmo_trechos` (antigo, ou sem passagens) → null: vale a regra de antes.
+ * herdada). D-PROD-441: o `saldo_ponto` de leitura é a última FORA da tolerância (o servidor só grava
+ * essas, `medicoesDasLeituras`); a leitura de dentro não muda o nível. Evento sem `ritmo_trechos` (antigo, ou sem passagens) → null: vale a regra de antes.
  * `parado` = ninguém no pasto hoje (o nível não anda).
  * @param {{ evento: any, hoje: string }} p
  * @returns {{ saldoKg: number, ritmoKgDia: number, parado: boolean, baseKg: number } | null}
