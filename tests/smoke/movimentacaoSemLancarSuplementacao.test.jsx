@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * PR #199 / R4 — o formulário de MOVER não oferece fechar consumo nem
- * aproveitar sobra a quem não tem "Lançar suplementação" (o servidor recusa
- * com 403). Avisa que o consumo continua aberto e segue para a movimentação.
+ * D-PROD-440 (fatia 4) — o formulário de MOVER não pergunta nada sobre o cocho, com ou sem a permissão
+ * "Lançar suplementação" (antes: PR #199 / R4 escondia a pergunta de quem não tinha a permissão). Saíram a pergunta
+ * "Deseja fechar o consumo antes de mover?", a etapa que pedia a sobra e a de "aproveitar sobra no destino".
+ * Fica só um aviso INFORMATIVO do cocho do destino, que não bloqueia.
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -10,20 +11,31 @@ import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 
-const EVENTO_ABERTO = { id: "ev-1", empresa_id: "emp-1", area_id: "area-a", dias_periodo: null, ponto_suplementacao_id: "p1", quantidade_total_kg: 100, sobra_kg: 0, data_lancamento: "2026-10-26" };
+// Cocho do pasto de ORIGEM com ciclo aberto; o pasto B tem o cocho P07 com ciclo aberto (base 420, 39,6 kg/dia).
+const dados = vi.hoisted(() => ({
+  pontos: [
+    { id: "p1", empresa_id: "emp-1", nome_ponto: "COCHO 1", categoria_ponto: "COCHO", area_vinculada_ids: ["area-a"], status: "Ativo" },
+    { id: "p7", empresa_id: "emp-1", nome_ponto: "P07", categoria_ponto: "COCHO", area_vinculada_ids: ["area-b"], status: "Ativo" },
+  ],
+  eventos: [
+    { id: "ev-1", empresa_id: "emp-1", area_id: "area-a", dias_periodo: null, ponto_suplementacao_id: "p1", quantidade_total_kg: 100, sobra_kg: 0, data_lancamento: "2026-10-26" },
+    { id: "ev-7", empresa_id: "emp-1", area_id: "area-b", area_ids: ["area-b"], dias_periodo: null, ponto_suplementacao_id: "p7", quantidade_total_kg: 420, sobra_kg: 0, consumo_esperado_pv_kg: 39.6, data_lancamento: "2026-11-01" },
+  ],
+}));
 const fechar = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/mapaService", () => ({
   listarIconesDaEmpresa: vi.fn(async () => []),
-  listarTodosPontosSuplementacao: vi.fn(async () => [{ id: "p1", nome_ponto: "COCHO 1" }]),
+  listarTodosPontosSuplementacao: vi.fn(async () => dados.pontos),
 }));
 vi.mock("@/services/loteManejoService", () => ({
-  listarEventosSuplementacao: vi.fn(async () => [EVENTO_ABERTO]),
+  listarEventosSuplementacao: vi.fn(async () => dados.eventos),
 }));
-vi.mock("@/services/suplementacaoService", () => ({ fecharPeriodoSuplementacao: fechar }));
+vi.mock("@/services/suplementacaoService", () => ({ fecharPeriodoSuplementacao: fechar, prepararFechamentoPeriodo: fechar, aplicarFechamentoSeAindaAberto: fechar }));
 // Referências estáveis (um array novo a cada render faria os efeitos do formulário rodarem sem parar).
-const SETOR_AREAS = vi.hoisted(() => ({ setores: [], areas: [{ id: "area-a", nome: "PASTO A" }, { id: "area-b", nome: "PASTO B" }], getAreasBySetor: () => [] }));
+const SETOR_AREAS = vi.hoisted(() => ({ setores: [], areas: [{ id: "area-a", nome: "PASTO A" }, { id: "area-b", nome: "PASTO B" }, { id: "area-c", nome: "PASTO C" }], getAreasBySetor: () => [] }));
 vi.mock("@/hooks/useSetorAreas", () => ({ default: () => SETOR_AREAS }));
+vi.mock("../../src/components/utils/pecuariaUtils", async (importOriginal) => ({ ...(await importOriginal()), getTodayLocalDate: () => "2026-11-04" }));
 
 import FormularioMovimentacaoLote from "@/components/lotes/FormularioMovimentacaoLote";
 
@@ -37,50 +49,73 @@ const montar = (props) =>
     </QueryClientProvider>
   );
 
+const semPerguntaDoCocho = () => {
+  expect(screen.queryByText(/Deseja fechar o consumo antes de mover/)).toBeNull();
+  expect(screen.queryByText("Fechar consumo")).toBeNull();
+  expect(screen.queryByText(/Aproveitar sobra/)).toBeNull();
+  expect(screen.queryByText(/Sobra no cocho/)).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+};
+
 beforeEach(() => {
   localStorage.setItem("empresa_selecionada_id", "emp-1");
   fechar.mockReset();
 });
 afterEach(cleanup);
 
-describe("R4 — mover sem permissão de lançar suplementação", () => {
-  it("sem a permissão: não pergunta se fecha o consumo, avisa que continua aberto e vai direto para a movimentação", async () => {
-    montar({ podeLancarSuplementacao: false });
-    expect(await screen.findByTestId("consumo-aberto-sem-permissao")).toBeTruthy();
-    expect(screen.getByText(/Há 1 consumo\(s\) de suplementação em aberto/)).toBeTruthy();
-    expect(screen.queryByText(/Deseja fechar o consumo antes de mover/)).toBeNull();
-    expect(screen.queryByText("Fechar consumo")).toBeNull();
-    expect(screen.getByText("Data da Movimentação")).toBeTruthy();
+describe("D-PROD-440 — mover sem perguntas do cocho", () => {
+  it("origem com cocho aberto, com ou sem a permissão: nenhuma pergunta; vai direto para a movimentação", async () => {
+    for (const podeLancarSuplementacao of [true, false, undefined]) {
+      montar({ podeLancarSuplementacao });
+      expect(await screen.findByText("Data da Movimentação")).toBeTruthy();
+      await waitFor(() => expect(screen.queryByTestId("aviso-cocho-destino")).toBeNull());
+      semPerguntaDoCocho();
+      expect(screen.queryByTestId("consumo-aberto-sem-permissao")).toBeNull();
+      cleanup();
+    }
     expect(fechar).not.toHaveBeenCalled();
   });
 
-  it("a chave de mover o lote inteiro alterna a edição parcial sem mudar o fluxo de consumo", async () => {
-    montar({ podeLancarSuplementacao: false });
-    const chave = await screen.findByRole("switch", { name: "Movimentar todo o lote?" });
+  it("confirmar com cocho aberto na origem e no destino: envia sem perguntar e sem nada do cocho no envio", async () => {
+    const onSubmit = vi.fn(async () => {});
+    montar({ onSubmit, areaDestinoPreSelecionada: "area-b" });
+    await screen.findByTestId("aviso-cocho-destino");
+    fireEvent.submit(screen.getByTestId("mov-rota").closest("form"));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    semPerguntaDoCocho();
+    const enviado = onSubmit.mock.calls[0][0];
+    expect(enviado).not.toHaveProperty("fechamentos_consumo");
+    expect(enviado).not.toHaveProperty("sobras_destino_aproveitar");
+    expect(enviado).not.toHaveProperty("sobras_cocho");
+    expect(fechar).not.toHaveBeenCalled();
+  });
+
+  it("aviso informativo: cocho do destino com o saldo estimado do nível; pasto sem cocho diz isso", async () => {
+    montar({ areaDestinoPreSelecionada: "area-b" });
+    // 420 − 39,6 × 3 dias = 301,2 → "~301 kg".
+    expect((await screen.findByTestId("aviso-cocho-destino")).textContent).toBe("Cocho P07 com ~301 kg (estimado)");
+    cleanup();
+    montar({ areaDestinoPreSelecionada: "area-c" });
+    expect((await screen.findByTestId("aviso-cocho-destino")).textContent).toBe("Pasto destino sem cocho");
+  });
+
+  it("a chave de mover o lote inteiro alterna a edição parcial", async () => {
+    montar({});
+    const chave = await screen.findByRole("switch", { name: "Mover todos?" });
     expect(chave.getAttribute("aria-checked")).toBe("true");
-    expect(screen.queryByText("Categoria 1")).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     fireEvent.click(chave);
     expect(chave.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText("Categoria 1")).toBeTruthy();
+    expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
     fireEvent.click(chave);
     expect(chave.getAttribute("aria-checked")).toBe("true");
-    expect(screen.queryByText("Categoria 1")).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(fechar).not.toHaveBeenCalled();
   });
 
-  it("sem a prop (padrão): o lado seguro — também não oferece fechamento", async () => {
-    montar({});
-    expect(await screen.findByTestId("consumo-aberto-sem-permissao")).toBeTruthy();
-  });
-
-  it("com a permissão: o fluxo de sempre — pergunta se fecha o consumo", async () => {
-    montar({ podeLancarSuplementacao: true });
-    await waitFor(() => expect(screen.getByText(/Deseja fechar o consumo antes de mover/)).toBeTruthy());
-    expect(screen.queryByTestId("consumo-aberto-sem-permissao")).toBeNull();
-  });
-
-  it("Detalhes do Lote passa a permissão real do mapa (=== true) e a sobra do destino só é oferecida com ela", () => {
-    expect(readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8")).toContain("(permissions).lancar_suplementacao === true}");
-    expect(readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8")).toContain("if (!sobraDestinoDecidida && podeLancarSuplementacao)");
+  it("o formulário não tem mais as perguntas nem a permissão que as escondia", () => {
+    const form = readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8");
+    expect(form).not.toMatch(/verificarEventosAbertos|handleFecharEventos|buscarSobrasDestinoPendentes|confirmar_consumo|AlertDialog|podeLancarSuplementacao/);
+    expect(readFileSync("src/components/mapa/DetalhesLote.jsx", "utf8")).not.toContain("podeLancarSuplementacao");
   });
 });

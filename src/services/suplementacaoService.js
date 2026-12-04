@@ -32,12 +32,14 @@ import {
 } from '@/components/utils/consumoUtils';
 import { comandoLancamentoComLotes } from '@/apis/suplementacao-eventos';
 import { consultarCabecasNoPeriodoServidor, listarPosicoesRebanhoServidor } from '@/apis/lotes';
-import { alocacoesPeloRebanhoDoPasto } from '@/components/suplementacao/timeWeightedAllocation';
+import { alocacoesPeloRebanhoDoPasto, alocacoesPelasPassagens } from '@/components/suplementacao/timeWeightedAllocation';
+import { linhaTemPassagem } from '@/domain/suplementacao/saldoDoCocho';
 import { listFormulacoesOpcoesLancamento } from '@/apis/formulacoes';
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { contadorDeCopiasDoAparelho } from '@/lib/offline/copiasDoAparelho';
 import { getMapaCachedData } from '@/services/mapaCacheService';
 import { calcularNivelCocho } from '@/domain/suplementacao/nivelSuplementacao';
+import { perdasDoPeriodo } from '@/domain/suplementacao/perdasDoCocho';
 import { somarDias } from '@/lib/diaCivil';
 import { comEstoqueAguardandoEnvio } from '@/services/estoqueAguardandoEnvioService';
 import { comandoSaidaSuplementacao } from '@/apis/movimentacoes-estoque';
@@ -134,6 +136,15 @@ export const listarEventosDaEmpresa = async (empresaId) => {
   const eventos = await listEventos({ order: '-data_lancamento' });
   return comLancamentosAguardandoEnvio(daEmpresa(eventos, empresaId), empresaId);
 };
+
+/**
+ * D-PROD-443 — a perda (descarte da sobra) por cocho e por motivo no período, a partir dos lançamentos da fazenda
+ * (`perdasDoPeriodo`). O lançamento que ainda espera envio não tem perda: quem a grava é o servidor.
+ * @param {string} empresaId
+ * @param {{ de?: string|null, ate?: string|null }} [periodo] dias 'AAAA-MM-DD', inclusive
+ */
+export const perdasDoCochoNoPeriodo = async (empresaId, periodo = {}) =>
+  perdasDoPeriodo(await listarEventosDaEmpresa(empresaId), periodo);
 
 // ── Escrita do lançamento ─────────────────────────────────────────────────
 
@@ -275,10 +286,20 @@ const sobraHerdadaDoEvento = async (evento) => {
  * no período (`GET /rebanho/periodo`), não o cadastro de entrada congelado. Sem internet (ou com erro na consulta), a
  * lista volta vazia e o fechamento usa o rateio simples pelas cabeças do lançamento (o mesmo de sempre). As linhas
  * antigas (só `lote_id`) seguem o cálculo de antes.
+ *
+ * D-PROD-440 (fatia 4): o ciclo com PASSAGENS (linhas com `passagem_de`, gravadas pelo servidor na movimentação do
+ * gado) é alocado por elas (`alocacoesPelasPassagens`, chave = id da linha), sem consulta ao servidor; as linhas sem
+ * passagem seguem o rateio de antes (por lote / pelo rebanho do pasto).
  */
 export const calcularAlocacoesDoPeriodo = async ({ evento, diasPeriodo, consumoTotal }) => {
   const todosLotesSupl = await listLotesSuplementacao();
-  const doEvento = todosLotesSupl.filter((l) => l.suplementacao_evento_id === evento.id);
+  const doEvento = todosLotesSupl.filter((l) => l.suplementacao_evento_id === evento.id && l.situacao !== 'cancelado');
+  const passagens = doEvento.filter(linhaTemPassagem);
+  if (passagens.length) {
+    const inicio = String(evento.data_lancamento ?? '').slice(0, 10);
+    const fim = inicio ? somarDias(inicio, Math.max(1, Math.round(Number(diasPeriodo) || 1))) : '';
+    return fim ? alocacoesPelasPassagens({ passagens, inicio, fim, consumoTotalPeriodo: consumoTotal }) : [];
+  }
   const posicaoIds = [...new Set(doEvento.map((l) => l.posicao_id).filter((id) => typeof id === 'string' && id))];
   if (posicaoIds.length) {
     const de = String(evento.data_lancamento ?? '').slice(0, 10);
@@ -320,8 +341,10 @@ export const calcularAlocacoesDoPeriodo = async ({ evento, diasPeriodo, consumoT
  * @param {boolean|null} [p.sobraInformada] D-PROD-206: a sobra final foi medida? null = não se sabe
  * @param {boolean} [p.compartilhado] D-PROD-206: ciclo de cocho compartilhado; sem ele, confere pelo cache do mapa
  * @param {{ tipo: 'lancamento' | 'movimentacao_gado', eventoId?: string } | null} [p.fechadoPor] D-PROD-268: quem fecha o período
+ * @param {number|null} [p.vazioDias] D-PROD-438: dias em que o cocho ficou vazio (`vazio_dias` do lançamento NOVO);
+ *   sem ele (a movimentação do gado não tem lançamento novo), 0. As contas por dia usam os dias de consumo.
  */
-export const prepararFechamentoPeriodo = async ({ evento, diasPeriodo, sobraFinal, sobraInicial, sobraInformada = null, compartilhado, fechadoPor = null }) => {
+export const prepararFechamentoPeriodo = async ({ evento, diasPeriodo, sobraFinal, sobraInicial, sobraInformada = null, compartilhado, fechadoPor = null, vazioDias = 0 }) => {
   const lotesSupl = await listLotesSuplementacao();
   const lotesDoEvento = lotesSupl.filter((lote) => lote.suplementacao_evento_id === evento.id);
   // D-PROD-206: faixa da formulação, custo da saída de estoque e cocho compartilhado — o que o fechamento do
@@ -360,6 +383,7 @@ export const prepararFechamentoPeriodo = async ({ evento, diasPeriodo, sobraFina
     custoUnitarioKg,
     compartilhado: cicloCompartilhado,
     sobraHerdada,
+    vazioDias: vazioDias ?? 0,
   });
 
   return {
@@ -405,8 +429,12 @@ export const aplicarFechamentoSeAindaAberto = async (preparado) => {
 };
 
 /**
- * Fecha o período: calcula e grava o evento e cada lote (lançamento novo no
- * cocho, que fecha o período anterior DEPOIS de gravar o novo).
+ * Fecha o período: calcula e grava o evento e cada lote por PATCH separado.
+ *
+ * D-PROD-437: o lançamento novo no cocho NÃO passa mais por aqui — o
+ * fechamento vai dentro do comando `lancamento-com-lotes`
+ * (`fechamento_anterior`, ver `executarLancamentoDoCocho`). Fica para quem
+ * ainda fecha por PATCH (o servidor continua aceitando).
  *
  * Mesmos valores do legado. Agora todas as leituras vêm antes da primeira
  * escrita: uma falha de leitura não deixa mais o evento fechado e os lotes não.
@@ -453,15 +481,20 @@ const custoDaSaida = (movimento) => {
 };
 
 /**
- * Os três passos do lançamento, na ordem e seguros para repetir com o MESMO
+ * Os passos do lançamento, na ordem e seguros para repetir com o MESMO
  * código (o motor reenvia depois de uma queda):
+ *  0. D-PROD-437: o fechamento do período anterior é PREPARADO antes de
+ *     qualquer escrita, com os dados do servidor (só leituras). Só fecha o que
+ *     está aberto; fechado (por outro, ou por este mesmo lançamento numa
+ *     tentativa anterior), não manda nada. Sem rede (ou com a cópia do
+ *     aparelho) nesta preparação, nada é gravado — nem a baixa — e o motor
+ *     tenta tudo de novo;
  *  1. a baixa do depósito (`saida-suplementacao`, deduplicada pelo código);
- *  2. o lançamento com os lotes (`lancamento-com-lotes`, deduplicado pelo código);
- *  3. o fechamento do período anterior, calculado AGORA com os dados do
- *     servidor. Só fecha o que está aberto ou que este mesmo lançamento já
- *     fechou (refazer grava os mesmos valores); fechado por outro, não mexe.
- *     Recusa do servidor no fechamento não desfaz o lançamento (como na tela
- *     com internet); falta de rede, sim, faz o motor tentar tudo de novo.
+ *  2. o lançamento com os lotes (`lancamento-com-lotes`, deduplicado pelo
+ *     código), levando DENTRO dele o fechamento preparado
+ *     (`fechamento_anterior`): o servidor grava o lançamento e fecha o período
+ *     anterior na mesma transação (antes era um PATCH separado depois do
+ *     comando, que podia falhar sozinho e deixar o período aberto).
  *
  * Erro nos passos 1–2 sai com `saidaFeita` (a baixa já gravada, se houve) e
  * `mensagemDaFila` (o que fazer, na lista de envio).
@@ -476,7 +509,76 @@ const semRedeNoFechamento = () =>
     resource: 'SuplementacaoEvento',
   });
 
+/**
+ * D-PROD-439 — a sobra com que o ciclo anterior FECHA: a sobra MEDIDA do lançamento novo
+ * (`evento.sobra_medida_kg`; descarte e devolução não são consumo), nunca a que fica no cocho
+ * (`sobra_kg`). Lançamento antigo, sem a medida: a sobra que veio no fechamento (`sobraFinal`).
+ * Todo caminho que monta ou refaz o fechamento do lançamento passa por aqui.
+ * @param {any} p payload do lançamento
+ * @returns {{ sobraFinal: number, sobraInformada: boolean|null }}
+ */
+export const sobraDoFechamentoDoLancamento = (p) => {
+  const bruta = p?.evento?.sobra_medida_kg;
+  const medida = bruta === null || bruta === undefined || bruta === '' ? NaN : Number(bruta);
+  if (Number.isFinite(medida) && medida >= 0) return { sobraFinal: medida, sobraInformada: true };
+  return { sobraFinal: p?.fechamento?.sobraFinal ?? 0, sobraInformada: p?.fechamento?.sobraInformada ?? null };
+};
+
+/**
+ * D-PROD-437 — prepara (sem gravar) o fechamento do período anterior que vai dentro do comando.
+ * `fechamentoAnterior` null = nada a mandar; `fechamento` diz por quê ('nenhum', 'ja_fechado', 'falhou').
+ * @param {any} p payload do lançamento
+ * @returns {Promise<{ fechamentoAnterior: null | { evento_id: string, patch_evento: Record<string, unknown>, patches_lote: Array<{ id: string, patch: Record<string, unknown> }> }, fechamento: 'nenhum'|'ja_fechado'|'falhou'|null }>}
+ */
+const prepararFechamentoDoLancamento = async (p) => {
+  if (!p.fechamento || !p.evento_anterior_id) return { fechamentoAnterior: null, fechamento: 'nenhum' };
+  // D-PROD-307: o fechamento lê pelo servidor. Sem internet agora, as leituras viriam da cópia do
+  // aparelho: o motor tenta tudo de novo (D-PROD-437: antes de qualquer escrita, nem a baixa sai).
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw semRedeNoFechamento();
+  const copiasAntes = contadorDeCopiasDoAparelho();
+  try {
+    const anterior = (await listEventos()).find((e) => e?.id === p.evento_anterior_id) || null;
+    // Leu a cópia do aparelho (a rede não respondeu a tempo): ela pode não ter o anterior,
+    // ou tê-lo aberto quando já foi fechado. Não decide com ela.
+    if (contadorDeCopiasDoAparelho() !== copiasAntes) throw semRedeNoFechamento();
+    // D-PROD-437: fechado (por outro, ou por este lançamento numa tentativa que subiu sem a
+    // resposta chegar) → não manda fechamento; o servidor devolve o lançamento já gravado.
+    const aberto = anterior && (anterior.dias_periodo === null || anterior.dias_periodo === undefined);
+    if (!aberto) return { fechamentoAnterior: null, fechamento: 'ja_fechado' };
+    const { dataFim: _dataFim, ...paraFechar } = p.fechamento;
+    // D-PROD-437: sem `fechadoPor` — o servidor grava a origem (o lançamento novo, que só ele conhece o id).
+    // D-PROD-438: os dias em que o cocho ficou vazio vêm do lançamento NOVO (`vazio_dias`, só com a sobra medida 0).
+    // D-PROD-439: fecha com a sobra MEDIDA do lançamento novo (o payload antigo, sem ela, com a que veio).
+    const preparado = await prepararFechamentoPeriodo({
+      evento: anterior,
+      ...paraFechar,
+      ...sobraDoFechamentoDoLancamento(p),
+      fechadoPor: null,
+      vazioDias: p.evento?.vazio_dias ?? 0,
+    });
+    // Os lotes do período também têm de vir do servidor (sem eles, o rateio do fechamento sairia errado).
+    if (contadorDeCopiasDoAparelho() !== copiasAntes) throw semRedeNoFechamento();
+    const { fechado_por_tipo: _tipo, fechado_por_evento_id: _por, ...patchEvento } = /** @type {Record<string, unknown>} */ (preparado.patchEvento ?? {});
+    return {
+      fechamentoAnterior: {
+        evento_id: String(anterior.id),
+        patch_evento: patchEvento,
+        patches_lote: (preparado.patchesDeLote ?? []).map(({ id, patch }) => ({ id, patch })),
+      },
+      fechamento: null,
+    };
+  } catch (erro) {
+    // D-PROD-307: só a RECUSA do servidor (numa leitura) deixa o fechamento para trás e o lançamento
+    // segue sem ele (como na tela com internet). Rede, sessão vencida ou erro passageiro: o motor
+    // tenta de novo — e nada foi gravado ainda.
+    if (classificarFalhaDeEnvio(erro) !== 'recusado') throw erro;
+    return { fechamentoAnterior: null, fechamento: 'falhou' };
+  }
+};
+
 const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso }) => {
+  // D-PROD-437: leituras antes de qualquer escrita — o fechamento sai pronto daqui.
+  const { fechamentoAnterior, fechamento: semFechamento } = await prepararFechamentoDoLancamento(p);
   let movimentacao = null;
   /** @type {any[]} */
   let avisos = [];
@@ -491,15 +593,16 @@ const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso })
     });
   }
   const evento = { ...p.evento, movimentacao_estoque_id: movimentacao?.id ?? null, custo_unitario_kg: custoDaSaida(movimentacao) };
-  let novoEvento;
+  let resposta;
   try {
-    const resposta = await comandoLancamentoComLotes({
+    resposta = await comandoLancamentoComLotes({
       operation_id: operationId,
       evento,
       lotes: Array.isArray(p.lotes) ? p.lotes : [],
       ...(p.evento_anterior_id !== undefined ? { evento_anterior_id: p.evento_anterior_id ?? null } : {}),
+      // D-PROD-437: o fechamento do período anterior na MESMA gravação do lançamento.
+      ...(fechamentoAnterior ? { fechamento_anterior: fechamentoAnterior } : {}),
     });
-    novoEvento = resposta.evento;
   } catch (erro) {
     if (movimentacao) {
       /** @type {any} */ (erro).saidaFeita = movimentacao;
@@ -507,37 +610,11 @@ const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso })
     }
     throw erro;
   }
-
-  let fechamento = /** @type {'nenhum'|'feito'|'ja_fechado'|'falhou'} */ ('nenhum');
-  if (p.fechamento && p.evento_anterior_id) {
-    // D-PROD-307: o fechamento lê e grava pelo servidor. Sem internet agora, as gravações
-    // iriam para a fila antiga (fora de ordem) e as leituras viriam da cópia do aparelho:
-    // o motor tenta tudo de novo (os passos 1 e 2 são deduplicados pelo código).
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw semRedeNoFechamento();
-    const copiasAntes = contadorDeCopiasDoAparelho();
-    try {
-      const anterior = (await listEventos()).find((e) => e?.id === p.evento_anterior_id) || null;
-      // Leu a cópia do aparelho (a rede não respondeu a tempo): ela pode não ter o anterior,
-      // ou tê-lo aberto quando já foi fechado. Não decide com ela.
-      if (contadorDeCopiasDoAparelho() !== copiasAntes) throw semRedeNoFechamento();
-      const aberto = anterior && (anterior.dias_periodo === null || anterior.dias_periodo === undefined || anterior.fechado_por_evento_id === novoEvento?.id);
-      if (aberto) {
-        const { dataFim: _dataFim, ...paraFechar } = p.fechamento;
-        await fecharPeriodoSuplementacao({ evento: anterior, ...paraFechar, fechadoPorEventoId: novoEvento.id });
-        fechamento = 'feito';
-      } else {
-        fechamento = 'ja_fechado';
-      }
-    } catch (erro) {
-      // D-PROD-307: só a RECUSA do servidor deixa o fechamento para trás (como na tela com
-      // internet). Rede, sessão vencida ou erro passageiro do servidor (trava concorrente,
-      // erro interno): o motor tenta de novo — antes o lançamento era dado como enviado e o
-      // período anterior ficava aberto sem aviso.
-      if (classificarFalhaDeEnvio(erro) !== 'recusado') throw erro;
-      fechamento = 'falhou';
-    }
-  }
-  return { evento: novoEvento, movimentacao, fechamento, avisos };
+  // D-PROD-437: com fechamento mandado, o que o servidor fez ('feito' | 'ja_fechado' | 'nenhum').
+  const fechamento = /** @type {'nenhum'|'feito'|'ja_fechado'|'falhou'} */ (
+    fechamentoAnterior ? (typeof resposta?.fechamento === 'string' ? resposta.fechamento : 'nenhum') : semFechamento ?? 'nenhum'
+  );
+  return { evento: resposta?.evento, movimentacao, fechamento, avisos };
 };
 
 /**
@@ -545,7 +622,7 @@ const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso })
  * (`LANCAMENTO_DESATUALIZADO`: outra pessoa lançou ou cancelou nesse meio
  * tempo). Busca no servidor o último lançamento ATIVO do cocho, liga a ele e
  * refaz o fechamento do período dele (dias até a data de fim deste, sobra
- * inicial dele, a sobra medida por quem lançou). A baixa já feita continua: o
+ * inicial dele, a sobra medida por quem lançou — D-PROD-439: `sobra_medida_kg`). A baixa já feita continua: o
  * código não muda, e o servidor devolve a mesma baixa. Outra recusa: payload
  * sem mudança.
  * @param {any} p
@@ -559,20 +636,23 @@ const reajustarLancamentoDoCocho = async (p, { ultimoErro }) => {
   );
   const ordem = (/** @type {any} */ e) => `${String(e.data_lancamento ?? '').slice(0, 10)}|${String(e.createdAt ?? e.created_date ?? '')}`;
   const ultimo = eventos.reduce((/** @type {any} */ a, /** @type {any} */ b) => (!a || ordem(b) > ordem(a) ? b : a), null);
-  if (!ultimo) return { ...p, evento_anterior_id: null, fechamento: null };
+  // D-PROD-443: a devolução prevista era da baixa do anterior que a tela viu; com outro anterior, sai da visão
+  // (o servidor decide pela baixa do anterior de verdade).
+  const { devolucao_previa: _previa, ...semPrevia } = p ?? {};
+  if (!ultimo) return { ...semPrevia, evento_anterior_id: null, fechamento: null };
   const aberto = ultimo.dias_periodo === null || ultimo.dias_periodo === undefined;
   const dataFim = p.fechamento?.dataFim ?? p.evento?.data_lancamento;
   const dias = aberto ? calcularDiasPeriodo(ultimo.data_lancamento, dataFim) : 0;
   return {
-    ...p,
+    ...(ultimo.id === p.evento_anterior_id ? p : semPrevia),
     evento_anterior_id: ultimo.id,
     fechamento:
       aberto && dias > 0
         ? {
             diasPeriodo: dias,
             sobraInicial: ultimo.sobra_kg || 0,
-            sobraFinal: p.fechamento?.sobraFinal ?? 0,
-            sobraInformada: p.fechamento?.sobraInformada ?? null,
+            // D-PROD-439: a sobra MEDIDA do lançamento novo (o antigo, sem ela, a que veio no fechamento).
+            ...sobraDoFechamentoDoLancamento(p),
             compartilhado: p.fechamento?.compartilhado,
             dataFim,
           }
@@ -580,11 +660,30 @@ const reajustarLancamentoDoCocho = async (p, { ultimoErro }) => {
   };
 };
 
+/**
+ * D-PROD-440 — os pastos do cocho no lançamento (`area_ids`, ou `area_id`), sem repetir.
+ * @param {any} p payload do lançamento
+ * @returns {string[]}
+ */
+const pastosDoLancamento = (p) => {
+  const ev = p?.evento ?? {};
+  const lista = [...(Array.isArray(ev.area_ids) ? ev.area_ids : []), ev.area_id];
+  return [...new Set(lista.filter((a) => typeof a === 'string' && a))];
+};
+
+// D-PROD-437: o payload guardado continua o MESMO (versão 1): o fechamento é montado no envio, a partir de
+// `fechamento` + `evento_anterior_id` — os registros já na fila sobem com o fechamento dentro do comando.
 registrarTipoDeEnvio({
   tipo: TIPO_LANCAMENTO_COCHO,
   versao: 1,
   offline: true,
-  recursos: (p) => [`cocho:${p?.evento?.ponto_suplementacao_id ?? ''}`, ...(p?.saida?.local_origem_id ? [`estoque:${p.saida.local_origem_id}`] : [])],
+  // D-PROD-440: + o rebanho de cada pasto do cocho — o motor ordena o lançamento e a movimentação do gado do mesmo
+  // pasto (as passagens do ciclo dependem da ordem dos dois).
+  recursos: (p) => [
+    `cocho:${p?.evento?.ponto_suplementacao_id ?? ''}`,
+    ...(p?.saida?.local_origem_id ? [`estoque:${p.saida.local_origem_id}`] : []),
+    ...pastosDoLancamento(p).map((a) => `rebanho:area:${a}`),
+  ],
   rotulo: (p) => `Lançamento · ${p?.evento?.ponto_nome ?? 'cocho'}`,
   atualiza: ['eventosSuplementacao', 'suplementacaoLote', 'movimentacaoEstoque', 'estoqueLotes'],
   enviar: executarLancamentoDoCocho,
@@ -608,7 +707,8 @@ const idOuReferenciaDoEvento = (evento) => {
  *
  * @param {{ saida: Record<string, unknown>|null, evento: Record<string, any>, lotes: Array<Record<string, unknown>>,
  *   eventoAnterior: any, fechamento: null | { diasPeriodo: number, sobraInicial: number, sobraFinal: number,
- *   sobraInformada: boolean|null, compartilhado?: boolean, dataFim?: string } }} dados
+ *   sobraInformada: boolean|null, compartilhado?: boolean, dataFim?: string }, localDepositoId?: string|null }} dados
+ *   `localDepositoId`: o local do depósito do cocho (D-PROD-443: palpite da devolução da sobra, ver `devolucaoPreviaDoLancamento`)
  * @param {{ operationId: string, rotulo?: string }} opcoes
  * @returns {Promise<{ aguardandoEnvio: boolean, evento: any, fechamento: string, avisos: any[] }>}
  */
@@ -621,8 +721,55 @@ const payloadDoLancamento = (dados) => ({
   fechamento: dados.eventoAnterior && dados.fechamento ? dados.fechamento : null,
 });
 
-export const registrarLancamentoDoCocho = async (dados, { operationId, rotulo }) => {
+/**
+ * D-PROD-443 — a devolução da sobra ao depósito, como o APARELHO a prevê para mostrar o estoque com o que espera
+ * envio (`estoqueAguardandoEnvioService`). Só visão: fica no registro da fila, FORA do `evento`, e nunca vai ao
+ * servidor (`executarLancamentoDoCocho` monta o corpo do comando campo a campo). Quem decide de verdade é o servidor:
+ * a devolução entra no local e no produto da BAIXA do lançamento anterior; sem essa baixa, ele só registra.
+ *
+ * De onde o aparelho tira o local e o produto, sem rede:
+ *  1. o anterior ainda espera envio: a baixa dele, que está no aparelho (`_baixaAguardando`); sem baixa → nada;
+ *  2. o anterior já está no servidor: o movimento da baixa dele (`movimentacao_estoque_id`) na cópia do mapa;
+ *     sem baixa (`movimentacao_estoque_id` vazio) → nada (o servidor só registra);
+ *  3. a baixa existe mas não está na cópia: o MELHOR PALPITE — o produto do anterior (`produto_id`) e o local do
+ *     depósito do cocho (`localDepositoId`, de onde a baixa sai pela tela). Sem os dois → nada.
+ * O servidor também exige a unidade em KG/L; o aparelho não confere (só aproxima a visão).
+ * @param {{ evento?: any, eventoAnterior?: any, localDepositoId?: string|null }} dados
+ * @returns {Promise<null | { produto_id: string, local_id: string, quantidade: number, data: string|null }>}
+ */
+export const devolucaoPreviaDoLancamento = async ({ evento, eventoAnterior, localDepositoId = null }) => {
+  const quantidade = numeroOuNulo(evento?.sobra_devolvida_estoque_kg);
+  if (!eventoAnterior || quantidade === null || !(quantidade > 0)) return null;
+  const data = typeof evento?.data_lancamento === 'string' ? evento.data_lancamento.slice(0, 10) : null;
+  const previa = (/** @type {unknown} */ produtoId, /** @type {unknown} */ localId) =>
+    typeof produtoId === 'string' && produtoId && typeof localId === 'string' && localId
+      ? { produto_id: produtoId, local_id: localId, quantidade, data }
+      : null;
+  if (eventoAnterior._aguardandoEnvio) return previa(eventoAnterior._baixaAguardando?.produto_id, eventoAnterior._baixaAguardando?.local_id);
+  const movId = eventoAnterior.movimentacao_estoque_id;
+  if (!movId) return null;
+  try {
+    const movimentos = await getMapaCachedData('movimentacaoEstoque', evento?.empresa_id ?? eventoAnterior.empresa_id);
+    const mov = (Array.isArray(movimentos) ? movimentos : []).find((m) => m?.id && String(m.id) === String(movId));
+    if (mov) return previa(mov.produto_id, mov.local_estoque_origem);
+  } catch {
+    // sem a cópia do movimento: o palpite abaixo
+  }
+  return previa(eventoAnterior.produto_id, localDepositoId);
+};
+
+/**
+ * O payload guardado, com a devolução prevista (D-PROD-443) só quando há uma — sem ela, o payload é o de sempre.
+ * @param {any} dados
+ */
+const payloadComDevolucaoPrevia = async (dados) => {
   const payload = payloadDoLancamento(dados);
+  const devolucao = await devolucaoPreviaDoLancamento(dados);
+  return devolucao ? { ...payload, devolucao_previa: devolucao } : payload;
+};
+
+export const registrarLancamentoDoCocho = async (dados, { operationId, rotulo }) => {
+  const payload = await payloadComDevolucaoPrevia(dados);
   const r = await enviarOuGuardar(TIPO_LANCAMENTO_COCHO, payload, { empresaId: dados.evento?.empresa_id ?? null, operationId, rotulo });
   if (r.estado === 'enviado') {
     const res = /** @type {any} */ (r.resultado) ?? {};
@@ -647,7 +794,7 @@ const naoDaMais = (mensagem) => {
  * @param {{ rotulo?: string }} [opcoes]
  */
 export const alterarLancamentoDoCocho = async (operationId, dados, opcoes = {}) => {
-  const payload = payloadDoLancamento(dados);
+  const payload = await payloadComDevolucaoPrevia(dados);
   const ok = await alterarNaFila(operationId, payload, { rotulo: opcoes.rotulo });
   if (!ok) throw naoDaMais('Este lançamento já está subindo ou já chegou ao sistema: não dá mais para editar aqui. Se precisar, exclua o lançamento depois que ele aparecer como enviado.');
   return { aguardandoEnvio: true, evento: lancamentoAguardandoComoEvento(payload, operationId, new Date().toISOString()), fechamento: 'aguardando' };

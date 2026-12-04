@@ -7,7 +7,7 @@
  *  G366-3. Componente: cria o mapa na vista salva, abre a "janela" (fundos transparentes) e devolve ao sair,
  *          satélite, polígonos, toque → área, vista gravada, primeira abertura enquadra a fazenda (espera as áreas
  *          carregarem), órfão de recarga destruído antes do mapa novo, falha avisa.
- *  G366-4. Painel Visualização: a escolha "Mapa do Google (teste)" só aparece com o plugin.
+ *  G366-4. Painel Visualização: sem a escolha "Mapa do Google (teste)" (D-PROD-445: o Google é sempre o mapa).
  */
 import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -77,13 +77,13 @@ vi.mock("@/lib/mapaNativo/mapaGoogleWeb.js", () => ({
 
 import { corExibidaNoMapa } from "@/lib/maplibre/estiloAreas.js";
 import {
-  CHAVE_PREFERENCIA,
+  CHAVE_FALHA_DA_SESSAO,
   escalaDoMapaGoogle,
   fecharMapaGoogleAberto,
   caixaDosPoligonos,
   estiloDoPoligono,
-  gravarPreferenciaMapaGoogle,
-  lerPreferenciaMapaGoogle,
+  mapaGoogleFalhouNestaSessao,
+  marcarFalhaDoMapaGoogle,
   poligonosDasAreas,
   configDoMapaGoogle,
   temMapaGoogle,
@@ -161,27 +161,49 @@ describe("G366-2 — caixa, tipo do mapa e escolha do aparelho", () => {
     expect(tipoDoMapaGoogle("roadmap")).toBe("Normal");
   });
 
-  it("app: só com o plugin no APK (APK antigo nunca liga, mesmo com a escolha gravada)", () => {
+  it("app: só com o plugin no APK (APK antigo nunca liga)", () => {
     vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "chave-site");
     try {
-      gravarPreferenciaMapaGoogle(true);
-      expect(localStorage.getItem(CHAVE_PREFERENCIA)).toBe("1");
-      expect(lerPreferenciaMapaGoogle()).toBe(true);
       plugin.nativo = true;
       plugin.disponivel = false;
       expect(temMapaGoogle()).toBe(false);
       expect(usarMapaGoogle()).toBe(false);
       plugin.disponivel = true;
       expect(usarMapaGoogle()).toBe(true);
-      gravarPreferenciaMapaGoogle(false);
-      expect(usarMapaGoogle()).toBe(false);
     } finally {
       vi.unstubAllEnvs();
     }
   });
 
+  it("D-PROD-445: o mapa do Google é sempre o mapa, sem escolha; a escolha antiga gravada não vale mais", () => {
+    vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "chave-site");
+    try {
+      expect(usarMapaGoogle()).toBe(true);
+      localStorage.setItem("mk_mapa_google_nativo", "0");
+      expect(usarMapaGoogle()).toBe(true);
+    } finally {
+      localStorage.removeItem("mk_mapa_google_nativo");
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("D-PROD-445: o Google não abriu, o outro mapa vale só até fechar (sessão); a próxima abertura tenta de novo", () => {
+    vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "chave-site");
+    try {
+      expect(mapaGoogleFalhouNestaSessao()).toBe(false);
+      marcarFalhaDoMapaGoogle();
+      expect(sessionStorage.getItem(CHAVE_FALHA_DA_SESSAO)).toBe("1");
+      expect(mapaGoogleFalhouNestaSessao()).toBe(true);
+      expect(usarMapaGoogle()).toBe(false);
+      sessionStorage.clear();
+      expect(usarMapaGoogle()).toBe(true);
+    } finally {
+      sessionStorage.clear();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("site: com a chave do Google (Maps JavaScript API); sem a chave, nunca", () => {
-    gravarPreferenciaMapaGoogle(true);
     vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "");
     try {
       expect(temMapaGoogle()).toBe(false);
@@ -414,7 +436,7 @@ describe("G366-3 — o mapa nativo no Mapa Geral", () => {
   });
 });
 
-describe("G366-4 — escolha no painel Visualização", () => {
+describe("G366-4 — painel Visualização sem a escolha do mapa (D-PROD-445)", () => {
   const base = {
     mapType: "satellite",
     setMapType: () => {},
@@ -424,15 +446,9 @@ describe("G366-4 — escolha no painel Visualização", () => {
     setModoColoracao: () => {},
   };
 
-  it("sem o plugin a escolha não aparece; com o plugin, mostra o estado e alterna", () => {
-    const { rerender } = render(<MapaVisualizacao {...base} />);
+  it("D-PROD-445: o painel não tem mais a chave \"Mapa do Google (teste)\"", () => {
+    render(<MapaVisualizacao {...base} />);
     expect(screen.queryByTestId("mapa-google-nativo-alternar")).toBeNull();
-    const alternar = vi.fn();
-    rerender(<MapaVisualizacao {...base} mapaGoogle={{ ligado: false, alternar }} />);
-    const botao = screen.getByTestId("mapa-google-nativo-alternar");
-    expect(botao.getAttribute("aria-checked")).toBe("false");
-    expect(botao.textContent).toContain("Mapa do Google (teste)");
-    fireEvent.click(botao);
-    expect(alternar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Mapa do Google/)).toBeNull();
   });
 });

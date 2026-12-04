@@ -1299,3 +1299,102 @@
     border-radius: 999px;
   }
 }
+
+/* D-PROD-432: Mover Lotes — cards brancos com campos cinza (padrão do app), ícones lucide, escolha de pasto por setor. */
+.mk-mv__card { background: #fff; border: 1px solid #e7eaee; border-radius: 16px; padding: 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.mk-mv__card-tit { font-size: 12px; font-weight: 700; color: #64748b; margin: 0 2px 8px; }
+.mk-mv__card--linha { display: flex; align-items: center; gap: 10px; }
+.mk-mv__rota { display: flex; gap: 10px; align-items: stretch; }
+.mk-mv__trilho { display: flex; flex-direction: column; align-items: center; width: 14px; padding: 20px 0; flex: none; color: #64748b; }
+.mk-mv__ponto { width: 12px; height: 12px; border-radius: 9999px; border: 3px solid #94a3b8; background: #fff; flex: none; box-sizing: border-box; }
+.mk-mv__ponto--destino { border-color: #40de63; background: #40de63; }
+.mk-mv__linha { flex: 1; width: 2px; background: #cbd5e1; min-height: 4px; }
+.mk-mv__seta { flex: none; margin: 1px 0; }
+.mk-mv__locais { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.mk-mv__campo { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 7px 40px 7px 12px; background: #f1f3f5; border: 0; border-radius: 10px; text-align: left; width: 100%; box-sizing: border-box; font: inherit; }
+.mk-mv__escolha { cursor: pointer; }
+.mk-mv__rotulo { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #64748b; }
+.mk-mv__rotulo .req, .mk-mv__todos .req { color: #ef4444; }
+.mk-mv__valor { font-size: 14px; color: #64748b; overflow-wrap: anywhere; }
+.mk-mv__valor b { font-weight: 700; }
+.mk-mv__valor--ativo { color: #111827; }
+.mk-mv__vazio { color: #94a3b8; }
+.mk-mv__chev { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; }
+.mk-mv__data { position: relative; flex: 1; min-width: 0; }
+.mk-mv__data-ic { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; }
+.mk-mv__data input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0; }
+.mk-mv__todos { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 0 4px; font-size: 12px; color: #64748b; white-space: nowrap; }
+.mk-mv__cats { padding-bottom: 0; }
+.mk-mv__cat { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid #eef0f3; min-height: 56px; box-sizing: border-box; }
+.mk-mv__cat--fora .mk-mv__cat-nome, .mk-mv__cat--fora .mk-mv__cat-sub { color: #9ca3af; }
+.mk-mv__cat .mk-mv__check:not(#mk-padrao) { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; flex: none; margin: 0; border: 2px solid #d1d5db; border-radius: 6px; background: #fff; display: grid; place-content: center; cursor: pointer; }
+.mk-mv__cat .mk-mv__check:not(#mk-padrao):checked { background: #40de63; border-color: #40de63; }
+.mk-mv__cat .mk-mv__check:not(#mk-padrao):checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+.mk-mv__cat-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mk-mv__cat-nome { font-size: 14px; font-weight: 600; color: #111827; overflow-wrap: anywhere; line-height: 1.25; }
+.mk-mv__cat-sub { font-size: 13px; }
+.mk-mv__cat-total { font-size: 16px; font-weight: 700; color: #111827; white-space: nowrap; }
+.mk-mv__qtd { display: flex; align-items: center; gap: 8px; flex: none; }
+.mk-mv__qtd-ed, .mk-mv__qtd-max { width: 64px; height: 42px; border-radius: 10px; font-size: 17px; text-align: center; box-sizing: border-box; border: 0; }
+.mk-mv__qtd-ed { background: #f1f3f5; color: #111827; font-weight: 700; -moz-appearance: textfield; }
+.mk-mv__qtd-ed:focus { outline: none; box-shadow: 0 0 0 2px rgba(64, 222, 99, .45); }
+.mk-mv__qtd-ed::-webkit-outer-spin-button, .mk-mv__qtd-ed::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.mk-mv__qtd-max { display: inline-flex; align-items: center; justify-content: center; gap: 3px; background: #f1f3f5; color: #9ca3af; font-weight: 600; }
+.mk-mv__de { font-size: 13px; color: #64748b; }
+.mk-mv__resumo { display: flex; justify-content: space-between; padding: 12px 2px; border-top: 1px solid #eef0f3; font-size: 13px; color: #374151; }
+.mk-mv__resumo strong { color: #111827; }
+/* Folha "Entrando em": pesquisa, setor (um só) e pastos — tamanhos de toque grandes. */
+.mk-mv__busca { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; margin-bottom: 14px; background: #f1f3f5; border-radius: 12px; color: #94a3b8; }
+.mk-mv__busca input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 16px; color: #111827; }
+.mk-mv__busca button { border: 0; background: transparent; color: #64748b; padding: 4px; display: grid; }
+.mk-mv__setor-tit { font-size: 13px; font-weight: 700; color: #64748b; margin-bottom: 8px; }
+.mk-mv__setores { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
+.mk-mv__setor { flex: none; height: 40px; padding: 0 16px; border-radius: 9999px; border: 0; background: #f1f3f5; font-size: 14px; font-weight: 600; color: #374151; white-space: nowrap; }
+.mk-mv__setor.is-on { background: #111827; color: #fff; }
+.mk-mv__pastos { display: flex; flex-direction: column; }
+.mk-mv__pasto { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 6px; border: 0; border-top: 1px solid #eef0f3; background: transparent; font-size: 16px; color: #111827; text-align: left; }
+.mk-mv__pasto.is-on { color: #16a34a; font-weight: 700; }
+.mk-mv__pastos-vazio { padding: 16px 6px; font-size: 14px; color: #94a3b8; }
+/* A folha é uma coluna flex com altura limitada: pesquisa e setores não encolhem (antes se sobrepunham); só a lista rola. */
+.mk-mv__busca, .mk-mv__setor-tit, .mk-mv__setores { flex-shrink: 0; }
+.mk-mv__setores { min-height: 52px; }
+.mk-mv__pastos { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.mk-mv__pasto { flex-shrink: 0; }
+/* Modelo G aprovado: pesquisa + setor num card; pastos num card só, com bolinha de seleção. Verde padrão do app. */
+.mk-mv__filtros { flex-shrink: 0; background: #fff; border: 1px solid #e7eaee; border-radius: 16px; padding: 12px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.mk-mv__filtros .mk-mv__busca { margin-bottom: 12px; }
+.mk-mv__filtros .mk-mv__setores { padding-bottom: 0; min-height: 0; }
+.mk-mv__setor.is-on { background: #40de63; color: #fff; }
+.mk-mv__pastos { background: #fff; border: 1px solid #e7eaee; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.mk-mv__pasto { justify-content: flex-start; gap: 12px; padding: 0 16px; font-weight: 600; }
+.mk-mv__pastos .mk-mv__pasto:first-child { border-top: 0; }
+.mk-mv__pasto.is-on { color: #111827; font-weight: 600; }
+.mk-mv__pasto-nome { flex: 1; min-width: 0; }
+.mk-mv__radio { width: 22px; height: 22px; flex: none; border-radius: 9999px; border: 2px solid #d1d5db; display: grid; place-content: center; box-sizing: border-box; }
+.mk-mv__pasto.is-on .mk-mv__radio { border-color: #40de63; }
+.mk-mv__pasto.is-on .mk-mv__radio::after { content: ""; width: 10px; height: 10px; border-radius: 9999px; background: #40de63; }
+.mk-mv__filtros ~ .mk-mv__pastos { flex: 0 1 auto; }
+/* Setores compactos: uma linha só, rola para o lado sem barra visível. */
+.mk-mv__setores { flex-wrap: nowrap; gap: 6px; -webkit-overflow-scrolling: touch; -ms-overflow-style: none; scrollbar-width: none; }
+.mk-mv__setores::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.mk-mv__setor { height: 32px; padding: 0 12px; font-size: 13px; }
+.mk-mv__setor-tit { margin-bottom: 6px; }
+/* Letra da lista igual à dos filtros de setor. */
+.mk-mv__pastos .mk-mv__pasto { font-size: 13px; font-weight: 600; min-height: 48px; }
+/* D-PROD-433 Pesagem: chave numa linha abaixo da data; texto da linha em cinza. */
+.mk-pes__todos { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 0 2px; font-size: 12px; color: #64748b; }
+.mk-mv__cat-sub.mk-pes__sub { color: #64748b; }
+.mk-mv__cat .mk-mv__qtd-ed::placeholder { color: #9ca3af; font-weight: 600; }
+/* D-PROD-434 — padrão do Mover nos outros lançamentos de lote. */
+.mk-mv__cat-bloco { border-top: 1px solid #eef0f3; }
+.mk-mv__cat-bloco:first-of-type { border-top: 0; }
+.mk-mv__cat-bloco > .mk-mv__cat { border-top: 0 !important; }
+.mk-lt__sob { display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px; }
+.mk-lt__par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: stretch; }
+.mk-lt__par > * { min-width: 0; }
+.mk-lt__para { display: flex; align-items: center; gap: 6px; }
+.mk-lt__para > :first-child { flex: 1 1 0; min-width: 0; }
+.mk-lt__mais { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.mk-lt__grupo + .mk-lt__grupo { margin-top: 14px; }
+.mk-lt__chips { flex-wrap: wrap; overflow: visible; padding-bottom: 0; min-height: 0; }
+.mk-lt__aviso { margin: 12px 2px 0; font-size: 13px; color: #64748b; }

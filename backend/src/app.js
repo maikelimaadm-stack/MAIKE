@@ -34,6 +34,7 @@ import { registrarMarcaRoutes } from './modules/marcas/marcaRoutes.js';
 import { registrarUnidadeMedidaRoutes } from './modules/unidadesMedida/unidadeMedidaRoutes.js';
 import { registrarGrupoAtividadeRoutes } from './modules/gruposAtividade/grupoAtividadeRoutes.js';
 import { registrarTipoTarefaRoutes } from './modules/tiposTarefa/tipoTarefaRoutes.js';
+import { registrarTipoAtividadeRoutes } from './modules/tiposAtividade/tipoAtividadeRoutes.js';
 import { registrarEstacaoRoutes } from './modules/estacoes/estacaoRoutes.js';
 import { registrarCurvaGanhoRoutes } from './modules/curvasGanho/curvaGanhoRoutes.js';
 import { registrarFormulacaoRoutes } from './modules/formulacoes/formulacaoRoutes.js';
@@ -213,6 +214,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarUnidadeMedidaRoutes);
   await app.register(registrarGrupoAtividadeRoutes);
   await app.register(registrarTipoTarefaRoutes);
+  await app.register(registrarTipoAtividadeRoutes);
   // D-PROD-188 — Estações da fazenda (tabela CADESTACOES).
   await app.register(registrarEstacaoRoutes);
   // D-PROD-189 — Curvas de Ganho de Peso da fazenda (tabela CADCURVAGANHO).
@@ -221,7 +223,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarFormulacaoRoutes);
   // D-PROD-215 — Cadastro de Culturas da fazenda (tabela CADCULTURAS).
   await app.register(registrarCulturaRoutes);
-  // D-PROD-205 — Leitura de cocho (escore, acesso, estrutura; tabela LEITURACOCHO). Não movimenta estoque.
+  // D-PROD-205 — Leitura de cocho (escore, estrutura e a sobra; tabela LEITURACOCHO). Não movimenta estoque.
   await app.register(registrarLeituraCochoRoutes);
   // D-PROD-219 — Medição de Forragem do pasto (régua, no olho e amostra de MS; tabela MEDICAOFORRAGEM).
   await app.register(registrarMedicaoForragemRoutes);

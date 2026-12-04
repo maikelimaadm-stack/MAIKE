@@ -72,7 +72,12 @@ const montar = async () => {
   );
   const form = await screen.findByTestId("form-lancamento-suplementacao");
   await assentar();
-  await waitFor(() => expect(within(form).getByTestId("suplementacao-saldo-deposito")).toBeTruthy());
+  // D-PROD-439: passo 1 (sobra 0) → "Continuar" → passo 2 (abastecer), com a formulação e o rebanho carregados.
+  const sobra = await within(form).findByLabelText(/Sobra no cocho \(kg\)/);
+  await act(async () => { fireEvent.change(sobra, { target: { value: "0" } }); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Continuar" })); });
+  await waitFor(() => expect(within(form).getByTestId("suplementacao-linha-cocho").textContent).toMatch(/animais/));
+  await waitFor(() => expect(within(form).getByText(/SAL MINERAL 80/)).toBeTruthy());
   return form;
 };
 const digitarKg = async (form, valor) => {

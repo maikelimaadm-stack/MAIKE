@@ -78,7 +78,6 @@ export const leitura = (id, pontoId, data, escore = "ADEQUADO") => ({
   ponto_suplementacao_id: pontoId,
   data_leitura: data,
   escore,
-  acesso: "BOM",
   estrutura: "BOA",
   created_date: `${data}T10:00:00.000Z`,
 });

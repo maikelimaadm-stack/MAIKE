@@ -24,6 +24,7 @@ import {
   contarPorTipoTarefa,
   propagarNomeTipoTarefa,
 } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
+import { tipoAtividadeAtivoParaTarefa } from '../tiposAtividade/tipoAtividadeService.js';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
@@ -45,6 +46,8 @@ export const comoTipoPublico = (registro) => ({
   grupo_atividade_nome: registro.grupo_atividade_nome,
   ativo: registro.ativo,
   descricao: registro.descricao ?? null,
+  tipo_atividade_id: registro.tipo_atividade_id ?? null,
+  tipo_atividade_nome: registro.tipo_atividade_nome ?? null,
   created_date:
     registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
   updated_date:
@@ -56,6 +59,7 @@ const CAMPOS_EDITAVEIS = Object.freeze({
   grupo_atividade_id: (v) => textoOuNulo(v),
   ativo: (v) => (v === undefined ? undefined : Boolean(v)),
   descricao: (v) => textoOuNulo(v),
+  tipo_atividade_id: (v) => textoOuNulo(v),
 });
 
 /** @param {Record<string, unknown>} entrada */
@@ -81,6 +85,27 @@ const resolverGrupo = async (tx, clienteId, grupoId) => {
   return grupo;
 };
 
+/**
+ * ATIVIDADES-A — "Gera atividade": acerta o cache do nome. Só confere o tipo de atividade quando ele MUDA (o tipo
+ * de tarefa que já gerava um tipo depois inativado continua salvando o resto como antes). null tira o vínculo.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId
+ * @param {Record<string, unknown>} campos @param {string|null} [atual]
+ */
+const resolverGeraAtividade = async (tx, clienteId, campos, atual = null) => {
+  if (!Object.prototype.hasOwnProperty.call(campos, 'tipo_atividade_id')) return;
+  const novo = campos.tipo_atividade_id ?? null;
+  if (novo === atual) {
+    delete campos.tipo_atividade_id;
+    return;
+  }
+  if (novo === null) {
+    campos.tipo_atividade_nome = null;
+    return;
+  }
+  const tipo = await tipoAtividadeAtivoParaTarefa(tx, clienteId, String(novo));
+  campos.tipo_atividade_nome = tipo.nome;
+};
+
 /** @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto */
 export const listar = async (contexto) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -102,6 +127,7 @@ export const criar = async (contexto, entrada) => {
     if (await existeTipoComNomeNoGrupo(auth.clienteId, grupoId, nome, undefined, tx)) {
       throw tipoTarefaNomeConflito();
     }
+    await resolverGeraAtividade(tx, auth.clienteId, campos);
 
     const registro = await inserirTipo(tx, {
       ...campos,
@@ -139,6 +165,7 @@ export const atualizar = async (contexto, id, entrada) => {
     if (!anterior) throw tipoTarefaNotFound();
 
     const campos = camposDe(entrada);
+    await resolverGeraAtividade(tx, auth.clienteId, campos, anterior.tipo_atividade_id ?? null);
     const grupoId = String(campos.grupo_atividade_id ?? anterior.grupo_atividade_id);
     let nomeGrupo = anterior.grupo_atividade_nome;
 

@@ -16,6 +16,10 @@
 import { safeDivide } from "./pecuariaUtils";
 import { buildTimeWeightedLoteAllocations } from "../suplementacao/timeWeightedAllocation";
 import { calcularFechamentoConsumo, pesoMedioDoPeriodo, PATCH_REABERTURA_CONSUMO } from "@/domain/suplementacao/fechamentoConsumo";
+import { diasDeConsumo } from "@/domain/suplementacao/contasDoCocho";
+import { ratearCicloPelasPassagens, linhaTemPassagem } from "@/domain/suplementacao/saldoDoCocho";
+import { linhaDoServidor } from "@/domain/suplementacao/passagensDoCocho";
+import { somarDias } from "@/lib/diaCivil";
 
 export const parseDateLocal = (value) => {
   if (!value) return null;
@@ -158,7 +162,24 @@ export function calcularConsumoLotesPonderadoPorTempo({
  * O `??` de cada campo preserva o fallback do legado: quando não há alocação
  * ponderada para o lote, vale o rateio simples por cabeças.
  *
- * @returns {{consumoTotal: number, consumoDiarioGrupo: number, consumoPorCabecaDia: number,
+ * D-PROD-438 (fatia 2): as contas por dia usam os DIAS DE CONSUMO — os dias do
+ * calendário menos os dias em que o cocho ficou vazio (`vazioDias`, do
+ * lançamento novo) e os dias sem grupo no pasto (`diasSemGrupo`; 0 por ora).
+ * Consumo/dia, g/cab/dia, %PV, custo/cab/dia, farol e o total de cada linha
+ * saem sobre eles; o total do período não muda (Σ das linhas = consumo).
+ * `dias_periodo` continua o calendário (o nível do cocho e o histórico leem) e
+ * o patch do evento grava `dias_consumo`. Sem vazio, tudo igual a antes.
+ *
+ * D-PROD-440 (fatia 4): as linhas do evento que são PASSAGENS (`passagem_de`,
+ * gravadas pelo servidor na movimentação do gado) são rateadas por
+ * `ratearCicloPelasPassagens`: quem saiu fica com o consumo estimado dele e as
+ * demais dividem o resto pelo esperado/dia × dias; os dias sem nenhum grupo no
+ * pasto saem dos dias de consumo e a relação usa o esperado de todas as
+ * passagens (`esperadoPeriodoPorPassagensKg`, a mesma conta do farol). O
+ * servidor refaz este rateio no fechamento e sobrescreve o que foi mandado.
+ * Linhas sem passagem (ciclo antigo) seguem o rateio de antes.
+ *
+ * @returns {{consumoTotal: number, consumoDiarioGrupo: number, consumoPorCabecaDia: number, diasConsumo: number,
  *            fechamentoConsumo: ReturnType<typeof calcularFechamentoConsumo>,
  *            patchEvento: object, patchesDeLote: Array<{id: string, patch: object}>}}
  */
@@ -177,26 +198,54 @@ export function calcularFechamentoDePeriodo({
   compartilhado = false,
   // D-PROD-212: custo da sobra herdada ({ camadas, custoAnteriorKg }); null = tudo ao custo do lançamento.
   sobraHerdada = null,
+  // D-PROD-438: dias que o cocho ficou vazio (`vazio_dias` do lançamento novo) e dias sem grupo no pasto.
+  vazioDias = 0,
+  diasSemGrupo = 0,
 }) {
   const sobraInicialKg = Number(sobraInicial ?? evento.sobra_kg ?? 0) || 0;
+  // D-PROD-440: o rateio pelas passagens (as linhas com `passagem_de`); sem elas, null (o rateio de antes).
+  const passagens = (lotesDoEvento || []).filter(linhaTemPassagem);
+  const inicioCiclo = String(evento?.data_lancamento ?? "").slice(0, 10);
+  const fimCiclo = inicioCiclo ? somarDias(inicioCiclo, Math.max(1, Math.round(Number(diasPeriodo) || 1))) : "";
+  const rateio = passagens.length && fimCiclo
+    ? ratearCicloPelasPassagens({
+      baseKg: (Number(evento.quantidade_total_kg) || 0) + sobraInicialKg,
+      sobraMedidaKg: Number(sobraFinal || 0),
+      passagens,
+      inicio: inicioCiclo,
+      fim: fimCiclo,
+      vazioDias,
+    })
+    : null;
+  const diasConsumo = rateio ? rateio.diasConsumo : diasDeConsumo({ diasPeriodo, vazioDias, diasSemGrupo });
+  const rateioDaLinha = new Map((rateio?.linhas || []).map((l) => [l.passagemId, l]));
   const { consumoTotal, consumoDiarioGrupo, consumoPorCabecaDia } = calcularConsumo({
     fornecido: evento.quantidade_total_kg,
     sobraFinal,
     sobraInicial: sobraInicial ?? evento.sobra_kg,
-    diasPeriodo,
+    diasPeriodo: diasConsumo,
     totalCabecas: evento.total_cabecas_afetadas,
   });
+  // A alocação ponderada conta cabeças × dias do CALENDÁRIO (o rebanho no pasto); o total dela já soma o consumo do
+  // período. Só o por cabeça por dia passa para os dias de consumo (sem vazio, a razão é 1 e nada muda).
+  const razaoDosDias = Number(diasPeriodo) > 0 ? Number(diasPeriodo) / diasConsumo : 1;
 
   const alocacaoMap = new Map((alocacoes || []).map((item) => [item.loteId, item]));
 
   // Etapa 5 (D-PROD-412): a linha cita o grupo do pasto (`posicao_id`); a linha antiga, o lote (`lote_id`).
   const chaveDaLinha = (loteSupl) => loteSupl?.posicao_id || loteSupl?.lote_id;
   const patchesDeLote = (lotesDoEvento || []).map((loteSupl) => {
-    const alocacao = alocacaoMap.get(chaveDaLinha(loteSupl));
+    const daPassagem = rateioDaLinha.get(String(loteSupl.id));
+    if (daPassagem) {
+      return { id: loteSupl.id, patch: patchDoRateioDaLinha(daPassagem, { diasPeriodo, consumoUnitarioDia: consumoPorCabecaDia }) };
+    }
+    const alocacao = alocacaoMap.get(String(loteSupl.id)) ?? alocacaoMap.get(chaveDaLinha(loteSupl));
     const percentualLote = alocacao?.percentualParticipacao ?? safeDivide(loteSupl.cabecas_na_area, evento.total_cabecas_afetadas);
     const consumoDiarioLote = consumoDiarioGrupo * percentualLote;
-    const consumoCabecaLote = alocacao?.consumoPorCabecaDiaKg ?? safeDivide(consumoDiarioLote, loteSupl.cabecas_na_area);
-    const consumoTotalLotePeriodo = alocacao?.consumoTotalLotePeriodoKg ?? consumoDiarioLote * diasPeriodo;
+    const consumoCabecaLote = alocacao?.consumoPorCabecaDiaKg != null
+      ? alocacao.consumoPorCabecaDiaKg * razaoDosDias
+      : safeDivide(consumoDiarioLote, loteSupl.cabecas_na_area);
+    const consumoTotalLotePeriodo = alocacao?.consumoTotalLotePeriodoKg ?? consumoDiarioLote * diasConsumo;
 
     return {
       id: loteSupl.id,
@@ -217,15 +266,17 @@ export function calcularFechamentoDePeriodo({
   const fechamentoConsumo = calcularFechamentoConsumo({
     evento,
     consumoTotalKg: consumoTotal,
-    diasPeriodo,
+    diasPeriodo: diasConsumo,
     sobraInformada,
     faixaPercentual,
     custoUnitarioKg,
     compartilhado,
     // Etapa 5 (D-PROD-412): a linha lançada sem peso usa o peso do grupo no rebanho no início do período.
+    // D-PROD-440: o peso do período corrige o peso vivo do LANÇAMENTO; as passagens que o servidor criou (sem peso
+    // nem curva) ficam fora, como antes delas.
     pesoMedio: pesoMedioDoPeriodo({
       evento,
-      lotesDoEvento: (lotesDoEvento || []).map((l) => {
+      lotesDoEvento: (lotesDoEvento || []).filter((l) => !linhaDoServidor(l)).map((l) => {
         const pesoDoRebanho = Number(alocacaoMap.get(chaveDaLinha(l))?.pesoMedioKg || 0);
         return !(Number(l?.peso_medio_lote_kg) > 0) && pesoDoRebanho > 0 ? { ...l, peso_medio_lote_kg: pesoDoRebanho } : l;
       }),
@@ -233,16 +284,19 @@ export function calcularFechamentoDePeriodo({
     }),
     sobraInicialKg,
     sobraHerdada,
+    esperadoPeriodoPorPassagensKg: rateio?.esperadoPeriodoKg ?? null,
   });
 
   return {
     consumoTotal,
     consumoDiarioGrupo,
     consumoPorCabecaDia,
+    diasConsumo,
     fechamentoConsumo,
     patchEvento: {
       sobra_kg: Number(sobraFinal || 0),
       dias_periodo: diasPeriodo,
+      dias_consumo: diasConsumo,
       consumo_diario_grupo_kg: consumoDiarioGrupo,
       ...fechamentoConsumo,
     },
@@ -250,9 +304,29 @@ export function calcularFechamentoDePeriodo({
   };
 }
 
+/**
+ * D-PROD-440 — o patch do fechamento de uma linha que é PASSAGEM, a partir da linha do rateio
+ * (`ratearCicloPelasPassagens`). O servidor grava o mesmo no fechamento.
+ * @param {{ consumoKg: number, percentual: number, porCabecaDiaKg: number|null, dias: number, cabecas: number }} linha
+ * @param {{ diasPeriodo: number, consumoUnitarioDia: number }} p
+ */
+export function patchDoRateioDaLinha(linha, { diasPeriodo, consumoUnitarioDia }) {
+  return {
+    dias_periodo: diasPeriodo,
+    consumo_unitario_dia: consumoUnitarioDia,
+    consumo_por_cabeca_dia_kg: linha.porCabecaDiaKg ?? 0,
+    consumo_total_lote_periodo_kg: linha.consumoKg,
+    percentual_consumo_lote: linha.percentual,
+    animal_dias_periodo: linha.cabecas * linha.dias,
+    dias_ativos_periodo: linha.dias,
+  };
+}
+
 /** Patch que reabre um período: métricas de consumo zeradas no evento (D-PROD-206: e o fechamento do consumo). */
 export const PATCH_REABERTURA_EVENTO = Object.freeze({
   dias_periodo: null,
+  // D-PROD-438
+  dias_consumo: null,
   consumo_diario_grupo_kg: null,
   ...PATCH_REABERTURA_CONSUMO,
 });

@@ -117,6 +117,75 @@ export const lerResposta = async (tenant, caminho) => {
     : undefined;
 };
 
+/** Parâmetros que dizem QUAL página da lista (não a primeira): com eles, nenhuma outra cópia serve. */
+const PARAMETROS_DE_PAGINA = Object.freeze(['cursor', 'offset', 'page', 'pagina', 'skip']);
+
+/**
+ * A primeira página de uma lista, sem o tamanho: `{ caminho, limite }`, ou `null` quando o caminho não é a primeira
+ * página de uma lista com `limit` (sem `limit`, ou pedindo outra página).
+ * @param {string} caminho
+ * @returns {{ base: string, limite: number } | null}
+ */
+const primeiraPaginaSemTamanho = (caminho) => {
+  const i = caminho.indexOf('?');
+  if (i < 0) return null;
+  const params = new URLSearchParams(caminho.slice(i + 1));
+  const limite = Number(params.get('limit'));
+  if (!Number.isFinite(limite) || limite < 1) return null;
+  if (PARAMETROS_DE_PAGINA.some((p) => params.has(p))) return null;
+  params.delete('limit');
+  /** @type {Array<[string, string]>} */
+  const resto = [];
+  params.forEach((valor, chave) => {
+    resto.push([chave, valor]);
+  });
+  resto.sort(([a, va], [b, vb]) => (a === b ? va.localeCompare(vb) : a.localeCompare(b)));
+  return { base: `${caminho.slice(0, i)}?${new URLSearchParams(resto).toString()}`, limite };
+};
+
+/**
+ * D-PROD-428 — `true` quando `guardado` é a mesma lista que `pedido`, só com outro tamanho de página (`limit`).
+ * @param {string} pedido @param {string} guardado
+ */
+export const mesmaListaComOutroTamanho = (pedido, guardado) => {
+  const a = primeiraPaginaSemTamanho(pedido);
+  const b = primeiraPaginaSemTamanho(guardado);
+  return Boolean(a && b && a.base === b.base && a.limite !== b.limite);
+};
+
+/**
+ * D-PROD-428 — sem a cópia exata, a mesma lista guardada com outro tamanho de página (a maior).
+ *
+ * A baixa dos dados guarda as listas com `limit=100`, e no celular as telas de cadastro e o Estoque pedem 200 por vez
+ * (`CadastroListaChrome`): sem internet, a tela não achava a cópia e mostrava "Serviço de dados indisponível" — num
+ * celular que nunca tinha aberto aquela tela com internet. Só vale para a PRIMEIRA página (sem `cursor`): o resto da
+ * lista, se houver, só com internet, como antes. Quem chama usa isto só sem internet (lê as chaves, não as respostas).
+ *
+ * @param {string|null} tenant
+ * @param {string} caminho
+ */
+export const lerRespostaDaMesmaLista = async (tenant, caminho) => {
+  if (!tenant || !caminho || !primeiraPaginaSemTamanho(caminho)) return undefined;
+  if (typeof IDBKeyRange === 'undefined') return undefined;
+  const prefixo = chaveDe(tenant, caminho.slice(0, caminho.indexOf('?') + 1));
+  const chaves = /** @type {string[]|undefined} */ (
+    await comLoja('readonly', (loja) => loja.getAllKeys(IDBKeyRange.bound(prefixo, `${prefixo}￿`)))
+  );
+  const inicio = `${tenant}|`.length;
+  let melhor = null;
+  let maior = 0;
+  for (const chave of chaves ?? []) {
+    const guardado = String(chave).slice(inicio);
+    if (!mesmaListaComOutroTamanho(caminho, guardado)) continue;
+    const limite = /** @type {{ limite: number }} */ (primeiraPaginaSemTamanho(guardado)).limite;
+    if (limite > maior) {
+      maior = limite;
+      melhor = guardado;
+    }
+  }
+  return melhor ? lerResposta(tenant, melhor) : undefined;
+};
+
 /**
  * Caminhos guardados do tenant (para atualizar tudo de uma vez).
  *

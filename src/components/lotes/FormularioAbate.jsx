@@ -1,196 +1,102 @@
 import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { figuraDaPosicao, figuraDoGrupo, urlSubiconeLote } from "@/assets/icones/lotes";
 import { getTodayLocalDate } from "../utils/pecuariaUtils";
-import { LancLoteForm, LancLoteItens, LancLoteItem, LancLoteAdicionar, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
+import { agruparPorCategoria, idsDosGrupos, mesmaFaixaParcial, CardData, LinhaCategoria, Resumo, CardObservacoes, positivo } from "@/components/lotes/LancLotePadrao";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
 
-/** Largura do ícone no cabeçalho do item (`.mk-ll__item-ic`): o subícone é montado nela. */
-const SUBICONE_PX = 22;
+const DESTINOS = ["Frigorífico", "Açougue", "Consumo Próprio", "Venda Direta", "Outro"];
+const pedeNome = (d) => d === "Frigorífico" || d === "Açougue" || d === "Venda Direta" || d === "Outro";
 
 /**
  * R2D-P1 (D-PROD-105): UMA confirmação = UM envio com todas as categorias
  * (`linhas`); pesos são totais da linha. O servidor escolhe os lotes.
- *
- * `categoriasManejo` (cache do mapa): o subícone de cada linha vem do código pela
- * Categoria de Manejo das posições (D-PROD-191).
+ * D-PROD-434: padrão visual do Mover — destino vale para todas as linhas; cada
+ * categoria marcada tem o seu "vivo total" e a sua "carcaça".
  */
-export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = false, categoriasManejo = [] }) {
-  const lotesArray = Array.isArray(lote) ? lote : [lote];
+export default function FormularioAbate({ lote, onSubmit, onCancel, enviando = false }) {
+  const grupos = agruparPorCategoria(Array.isArray(lote) ? lote : [lote]);
+  const [data, setData] = useState(getTodayLocalDate());
+  const [destino, setDestino] = useState("");
+  const [destinoNome, setDestinoNome] = useState("");
+  const [linhas, setLinhas] = useState(/** @type {Record<string, {quantidade: string, vivo: string, carcaca: string}>} */ ({}));
+  const [observacoes, setObservacoes] = useState("");
 
-  const lotesPorCategoria = lotesArray.reduce((acc, l) => {
-    const cat = l.categoria || 'SEM CATEGORIA';
-    if (!acc[cat]) {
-      acc[cat] = { categoria: cat, lotes: [], totalCabecas: 0 };
-    }
-    acc[cat].lotes.push(l);
-    acc[cat].totalCabecas += l.quantidade_cabecas || 0;
-    return acc;
-  }, {});
-
-  const categoriasDisponiveis = Object.keys(lotesPorCategoria).sort();
-
-  const [formData, setFormData] = useState({
-    data_abate: getTodayLocalDate(),
-    abates: [],
-    observacoes: ""
-  });
+  const validas = grupos.filter((g) => linhas[g.chave] && parseInt(linhas[g.chave].quantidade) > 0);
+  const total = validas.reduce((s, g) => s + parseInt(linhas[g.chave].quantidade), 0);
+  const vivo = validas.reduce((s, g) => s + (positivo(linhas[g.chave].vivo) ?? 0), 0);
+  const carcaca = validas.reduce((s, g) => s + (positivo(linhas[g.chave].carcaca) ?? 0), 0);
+  const rendimento = vivo > 0 && carcaca > 0 ? (carcaca / vivo) * 100 : null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const abatesValidos = formData.abates.filter(a => parseInt(a.quantidade) > 0);
-    if (abatesValidos.length === 0) {
-      notifyWarning("Atenção", "Preencha pelo menos um abate com quantidade");
-      return;
-    }
-    
+    if (validas.length === 0) { notifyWarning("Atenção", "Marque pelo menos uma categoria com quantidade"); return; }
+    const juntas = mesmaFaixaParcial(validas, (g) => parseInt(linhas[g.chave].quantidade));
+    if (juntas) { notifyWarning("Atenção", `Lance ${juntas.join(" e ")} em vezes separadas`); return; }
     if (enviando) return;
     onSubmit({
-      data_abate: formData.data_abate,
-      observacoes: formData.observacoes,
-      linhas: abatesValidos.map((abate) => ({
-        categoria: abate.categoria,
-        quantidade: parseInt(abate.quantidade),
-        peso_vivo_total: abate.peso_vivo_total ? parseFloat(abate.peso_vivo_total) : null,
-        peso_carcaca_total: abate.peso_carcaca_total ? parseFloat(abate.peso_carcaca_total) : null,
-        destino: abate.destino,
-        destino_nome: abate.destino_nome,
+      data_abate: data,
+      observacoes,
+      lote_ids: idsDosGrupos(validas),
+      linhas: validas.map((g) => ({
+        categoria: g.categoria,
+        quantidade: parseInt(linhas[g.chave].quantidade),
+        peso_vivo_total: positivo(linhas[g.chave].vivo),
+        peso_carcaca_total: positivo(linhas[g.chave].carcaca),
+        destino,
+        destino_nome: pedeNome(destino) ? destinoNome : undefined,
       })),
     });
   };
 
-  const adicionarCategoria = () => {
-    const primeiraCategoria = categoriasDisponiveis[0];
-    setFormData(prev => ({
-      ...prev,
-      abates: [...prev.abates, {
-        categoria: primeiraCategoria,
-        quantidade: "",
-        peso_vivo_total: "",
-        peso_carcaca_total: "",
-        destino: ""
-      }]
-    }));
-  };
-
-  const removerCategoria = (index) => {
-    setFormData(prev => ({
-      ...prev,
-      abates: prev.abates.filter((_, i) => i !== index)
-    }));
-  };
-
-  const handleAbateChange = (index, field, value) => {
-    const novosAbates = [...formData.abates];
-    novosAbates[index] = { ...novosAbates[index], [field]: value };
-    setFormData({ ...formData, abates: novosAbates });
-  };
-
+  const muda = (cat, campo, v) => setLinhas((l) => ({ ...l, [cat]: { ...l[cat], [campo]: v } }));
+  const marcar = (cat, sim) => setLinhas((l) => { const n = { ...l }; if (sim) n[cat] = { quantidade: "1", vivo: "", carcaca: "" }; else delete n[cat]; return n; });
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
-          <FL label="Data do Abate" required>
-            <Input type="date" value={formData.data_abate} onChange={(e) => setFormData({ ...formData, data_abate: e.target.value })} className={LL_CTL} required />
+      <CardData rotulo="Data do Abate" value={data} onChange={setData}>
+        <div className="mk-lt__mais">
+          <FL label="Destino">
+            <B1Select value={destino} onChange={(e) => setDestino(e.target.value)} className={LL_CTL}>
+              <option value="">Escolha o destino</option>
+              {DESTINOS.map((d) => <option key={d} value={d}>{d}</option>)}
+            </B1Select>
           </FL>
-
-          <LancLoteItens>
-            {formData.abates.map((abate, index) => {
-              const infoCategoria = lotesPorCategoria[abate.categoria];
-              // D-PROD-191: o animal das posições desta categoria (sexo + faixa da Categoria de
-              // Manejo; reserva: o texto da categoria oficial), na cor do sexo. Nunca misto.
-              const figura = figuraDoGrupo(infoCategoria?.lotes, categoriasManejo) ?? figuraDaPosicao({ categoria: abate.categoria }, categoriasManejo);
-              const iconeUrl = urlSubiconeLote(figura?.figura, SUBICONE_PX);
-
-              return (
-                <LancLoteItem key={index} titulo={`Categoria ${index + 1}`} icone={iconeUrl} onRemover={() => removerCategoria(index)} rotuloRemover="Remover categoria">
-
-                  <FL label="Categoria" className="mk-ll__cheio">
-                    <B1Select value={(abate.categoria) ?? ""} onChange={(e) => { const v = e.target.value; handleAbateChange(index, 'categoria', v); }} className={LL_CTL}>
-                        {categoriasDisponiveis.map(cat => {
-                          const info = lotesPorCategoria[cat];
-                          return (
-                            <option key={cat} value={cat}>
-                              {info.totalCabecas} cb - {cat}
-                            </option>
-                          );
-                        })}
-                    </B1Select>
-                  </FL>
-
-                  <>
-                    <FL label="Quantidade" required>
-                      <Input
-                        type="number"
-                        min="0"
-                        max={infoCategoria.totalCabecas}
-                        value={abate.quantidade}
-                        onChange={(e) => handleAbateChange(index, 'quantidade', e.target.value)}
-                        className={LL_CTL}
-                        placeholder="0"
-                        required
-                      />
-                    </FL>
-                    <FL label="Peso Vivo Total (kg)">
-                      <Input
-                        type="number"
-                        step="0.1"
-                        value={abate.peso_vivo_total}
-                        onChange={(e) => handleAbateChange(index, 'peso_vivo_total', e.target.value)}
-                        className={LL_CTL}
-                        placeholder="0"
-                      />
-                    </FL>
-                    <FL label="Peso Carcaça Total (kg)">
-                      <Input
-                        type="number"
-                        step="0.1"
-                        value={abate.peso_carcaca_total}
-                        onChange={(e) => handleAbateChange(index, 'peso_carcaca_total', e.target.value)}
-                        className={LL_CTL}
-                        placeholder="0"
-                      />
-                    </FL>
-
-                    <FL label="Destino">
-                      <B1Select value={(abate.destino) ?? ""} onChange={(e) => { const v = e.target.value; handleAbateChange(index, 'destino', v); }} className={LL_CTL}>
-                          <option value="Frigorífico">Frigorífico</option>
-                          <option value="Açougue">Açougue</option>
-                          <option value="Consumo Próprio">Consumo Próprio</option>
-                          <option value="Venda Direta">Venda Direta</option>
-                          <option value="Outro">Outro</option>
-                      </B1Select>
-                    </FL>
-
-                    {(abate.destino === "Frigorífico" || abate.destino === "Açougue" || abate.destino === "Venda Direta" || abate.destino === "Outro") && (
-                      <FL label={abate.destino === "Frigorífico" ? "Nome do Frigorífico" : "Nome do Cliente"} required>
-                        <Input
-                          value={abate.destino_nome || ""}
-                          onChange={(e) => handleAbateChange(index, 'destino_nome', e.target.value.toUpperCase())}
-                          className="h-7 text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent"
-                          style={{ textTransform: 'uppercase' }}
-                          placeholder={abate.destino === "Frigorífico" ? "NOME DO FRIGORÍFICO" : "NOME DO CLIENTE"}
-                          required
-                        />
-                      </FL>
-                    )}
-                  </>
-                </LancLoteItem>
-              );
-            })}
-
-            <LancLoteAdicionar onClick={adicionarCategoria} />
-          </LancLoteItens>
-
-          <FL label="Observações Gerais">
-            <Textarea value={formData.observacoes} onChange={(e) => setFormData({ ...formData, observacoes: e.target.value })} className={LL_CTL} rows={2} />
-          </FL>
-          <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Abates" textoEnviando="Registrando…" enviando={enviando} />
-        </LancLoteForm>
+          {pedeNome(destino) && (
+            <FL label={destino === "Frigorífico" ? "Nome do Frigorífico" : "Nome do Cliente"} required>
+              <Input value={destinoNome} onChange={(e) => setDestinoNome(e.target.value.toUpperCase())} className={LL_CTL} style={{ textTransform: "uppercase" }} required />
+            </FL>
+          )}
+        </div>
+      </CardData>
+      <section className="mk-mv__card mk-mv__cats" data-testid="abate-categorias">
+        <div className="mk-mv__card-tit">Categorias</div>
+        {grupos.map((g) => {
+          const l = linhas[g.chave];
+          return (
+            <LinhaCategoria key={g.chave} verbo="Abater" categoria={g.nome} total={g.total} marcada={!!l}
+              onMarcar={(sim) => marcar(g.chave, sim)} quantidade={l?.quantidade ?? ""} onQuantidade={(v) => muda(g.chave, "quantidade", v)}>
+              <div className="mk-lt__par">
+                <FL label="Vivo total (kg)">
+                  <Input type="number" inputMode="decimal" step="0.1" value={l?.vivo ?? ""} onChange={(e) => muda(g.chave, "vivo", e.target.value)} className={LL_CTL} />
+                </FL>
+                <FL label="Carcaça (kg)">
+                  <Input type="number" inputMode="decimal" step="0.1" value={l?.carcaca ?? ""} onChange={(e) => muda(g.chave, "carcaca", e.target.value)} className={LL_CTL} />
+                </FL>
+              </div>
+            </LinhaCategoria>
+          );
+        })}
+        <Resumo rotulo="Abatendo" testId="abate-resumo">{total} cab</Resumo>
+        {rendimento !== null && <Resumo rotulo="Rendimento" testId="abate-rendimento">{(Math.round(rendimento * 10) / 10).toLocaleString("pt-BR")}%</Resumo>}
+      </section>
+      <CardObservacoes value={observacoes} onChange={setObservacoes} />
+      <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Abates" textoEnviando="Registrando…" enviando={enviando} />
+    </LancLoteForm>
   );
 }

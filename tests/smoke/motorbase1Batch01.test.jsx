@@ -44,6 +44,8 @@ vi.mock("@/services/tarefaCadastroService", () => ({
   criarTipo: vi.fn(),
   atualizarTipo: vi.fn(),
   excluirTipos: vi.fn(),
+  // ATIVIDADES-A: o "Gera atividade" do tipo de tarefa lista os tipos de atividade.
+  listarTiposAtividade: vi.fn(async () => []),
 }));
 
 vi.mock("@/services/categoriaProdutoService", () => ({

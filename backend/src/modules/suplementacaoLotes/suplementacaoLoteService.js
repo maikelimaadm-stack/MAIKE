@@ -135,8 +135,7 @@ export const atualizar = async (contexto, id, entrada) => {
     if (!existente) throw erroNaoEncontrado();
     if (textoOuNulo(existente.dados?.suplementacao_evento_id) !== paiId) throw new AppError('CONCURRENCY_CONFLICT', MENSAGEM_CONFLITO_SEM_CHAVE);
     if (documentoCancelado(existente.dados)) throw registroCancelado(ENTIDADE, id);
-    exigirSomenteCamposPermitidos(entrada, CAMPOS_PATCH_PERMITIDOS, { entidade: ENTIDADE, empresaAtual: existente.empresa_id });
-    exigirNumerosOuNulo(entrada, ENTIDADE);
+    exigirCamposDoPatchDoLote(existente, entrada);
     const fechando = Object.prototype.hasOwnProperty.call(entrada, 'dias_periodo') && !nulo(entrada.dias_periodo) && nulo(existente.dados?.dias_periodo);
     // Lote sem evento-pai de cocho (legado) fecha como antes: não há cadeia de períodos a proteger.
     if (fechando && pai && textoOuNulo(pai.dados?.ponto_suplementacao_id) && nulo(pai.dados?.dias_periodo)) {
@@ -144,23 +143,43 @@ export const atualizar = async (contexto, id, entrada) => {
         details: { field: 'dias_periodo', reason: 'evento_aberto', suplementacao_evento_id: paiId },
       });
     }
-    const patch = montarDocumento(cli, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
-    await exigirLotesDosDocumentos(tx, cli, [patch.dados], { origens: true });
-    const registro = await atualizarRegistroPorId(tx, cli, id, patch);
-    await registrarEvento(
-      contexto,
-      {
-        acao: 'update',
-        entidade: ENTIDADE,
-        entidadeId: id,
-        dadosAnteriores: documentoComoPublico(existente),
-        dadosNovos: documentoComoPublico(registro),
-      },
-      tx
-    );
-    return registro;
+    return gravarPatchDoLote(tx, contexto, cli, existente, entrada);
   }, {}, MENSAGEM_CONFLITO_SEM_CHAVE);
   return documentoComoPublico(atualizado);
+};
+
+/**
+ * Lista fechada e tipos do PATCH do lote (o mesmo do PATCH e, desde a D-PROD-437, dos `patches_lote`
+ * do fechamento do período anterior dentro do comando `lancamento-com-lotes`).
+ * @param {any} existente @param {Record<string, unknown>} entrada
+ */
+export const exigirCamposDoPatchDoLote = (existente, entrada) => {
+  exigirSomenteCamposPermitidos(entrada, CAMPOS_PATCH_PERMITIDOS, { entidade: ENTIDADE, empresaAtual: existente.empresa_id });
+  exigirNumerosOuNulo(entrada, ENTIDADE);
+};
+
+/**
+ * Grava o patch (já conferido) num lote JÁ travado (`FOR UPDATE`, não cancelado): o lote do cadastro
+ * continua vivo, a linha é atualizada e auditada como no PATCH. D-PROD-437: reaproveitada pelo comando.
+ * @param {any} tx @param {any} contexto @param {string} cli @param {any} existente @param {Record<string, unknown>} entrada
+ */
+export const gravarPatchDoLote = async (tx, contexto, cli, existente, entrada) => {
+  const id = existente.id;
+  const patch = montarDocumento(cli, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
+  await exigirLotesDosDocumentos(tx, cli, [patch.dados], { origens: true });
+  const registro = await atualizarRegistroPorId(tx, cli, id, patch);
+  await registrarEvento(
+    contexto,
+    {
+      acao: 'update',
+      entidade: ENTIDADE,
+      entidadeId: id,
+      dadosAnteriores: documentoComoPublico(existente),
+      dadosNovos: documentoComoPublico(registro),
+    },
+    tx
+  );
+  return registro;
 };
 
 /** R2A (D-PROD-99): DELETE desmontaria o evento sem devolver estoque — nada é removido. */

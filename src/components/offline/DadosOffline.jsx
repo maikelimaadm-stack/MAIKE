@@ -11,6 +11,7 @@ import { dadosNoFormatoAtual, estaSemInternet, situacaoDaBaixa, ultimaBaixaDosDa
 import { sincronizarNosDoisSentidos, deveSincronizarSozinho } from '@/services/sincronizacaoCompletaService';
 import { ligarEnvioDaSessao } from '@/services/sincronizacaoService';
 import { ligarAvisoDeEnvio } from '@/lib/app/avisoDeEnvio';
+import { desligarAvisosDeTarefa, ligarAvisosDeTarefa } from '@/lib/app/avisoDeTarefas';
 import FilaDeEnvio from '@/components/offline/FilaDeEnvio';
 
 /** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
@@ -93,6 +94,9 @@ export default function DadosOffline() {
     ligarEnvioDaSessao(isAuthenticated && clienteId ? { clienteId, usuarioId } : null);
     // D-PROD-346: com o app fechado, o Android avisa o que ainda espera envio (APK 1.0.5 em diante).
     if (isAuthenticated && clienteId) ligarAvisoDeEnvio();
+    // D-PROD-436: aviso de tarefa nova no celular (teste); sem sessão, desliga.
+    if (isAuthenticated && clienteId) ligarAvisosDeTarefa();
+    else void desligarAvisosDeTarefa();
     return () => ligarEnvioDaSessao(null);
   }, [isAuthenticated, clienteId, usuarioId]);
 

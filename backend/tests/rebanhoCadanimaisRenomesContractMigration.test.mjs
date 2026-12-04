@@ -12,7 +12,8 @@
  *
  * GREEN: aplicada, as 4 colunas têm os nomes novos com os MESMOS valores (nenhuma linha muda, nada é apagado), o
  * índice único e a FK têm os nomes novos e continuam valendo (número repetido na mesma conta e área inexistente são
- * recusados), a RLS segue, e o `migrate diff` contra o schema do repositório é vazio. A 2ª execução não muda nada.
+ * recusados), a RLS segue, e o `migrate diff` contra o schema do repositório é vazio (D-PROD-437: depois de aplicar também
+ * as pastas posteriores, como a EXPAND da leitura de cocho com sobra). A 2ª execução não muda nada.
  */
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,6 +36,16 @@ const NOME_CONTRACT = '20261205100000_rebanho_cadanimais_renomes_contract';
 const PASTAS = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const PARTIDA = Object.freeze(PASTAS.filter((n) => n < NOME_CONTRACT));
 const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));
+/** D-PROD-437: a EXPAND da leitura de cocho com sobra (5 colunas anuláveis na LEITURACOCHO), posterior a esta. */
+const NOME_LEITURA_COCHO_SOBRA = '20261206100000_leitura_cocho_sobra';
+/** D-PROD-438: a EXPAND do fator de consumo do grupo (1 coluna anulável na PosicaoRebanho), posterior a esta. */
+const NOME_POSICAO_FATOR_CONSUMO = '20261207100000_posicao_rebanho_fator_consumo';
+/** ATIVIDADES-A: a EXPAND do tipo de atividade, posterior a esta. */
+const NOME_TIPO_ATIVIDADE_CADASTRO = '20261208100000_tipo_atividade_cadastro';
+/** D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho (sai a coluna da LEITURACOCHO), posterior a esta. */
+const NOME_LEITURA_COCHO_ACESSO = '20261209100000_leitura_cocho_acesso_contract';
+/** D-PROD-437: as pastas posteriores a esta; sobem só antes do `migrate diff` (o schema do repositório já as tem). */
+const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_ren_teste';
 const ANTIGAS = Object.freeze(['numero_lote', 'motivo_entrada', 'area_entrada_id', 'area_entrada_nome']);
 const NOVAS = Object.freeze(['numero_entrada', 'tipo', 'area_destino_id', 'area_destino_nome']);
@@ -190,7 +201,12 @@ after(async () => {
 
 describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, etapa 3D do rebanho (PostgreSQL real)', () => {
   test('REN-01 partida: todas as pastas anteriores concluídas (as 90 de produção); as 4 colunas, o índice único e a FK têm os nomes antigos', async () => {
-    assert.equal(PASTAS.at(-1), NOME_CONTRACT, 'a CONTRACT é a pasta de nome mais recente');
+    assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT, 'a CONTRACT é a última pasta aplicada aqui (D-PROD-437: a EXPAND da leitura de cocho com sobra vem depois)');
+    // D-PROD-437: a EXPAND da leitura de cocho com sobra, também posterior: agora 1.
+    // D-PROD-438: a EXPAND do fator de consumo do grupo, também posterior: agora 2.
+    // ATIVIDADES-A: a EXPAND do tipo de atividade (20261208100000), também posterior: agora 3.
+    // D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho, também posterior: agora 4.
+    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO]);
     assert.equal(PARTIDA.length, 90);
     const h = await historico();
     assert.equal(h.concluidas, 90);
@@ -265,16 +281,23 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
     await sql(`INSERT INTO "CADANIMAIS" (id, cliente_id, empresa_id, numero_entrada, tipo, area_destino_id, area_destino_nome, "updatedAt") VALUES ('lote-n', '${C}', '${E}', '97', 'Compra', 'ar-2', 'PASTO 2', now())`);
     await sql(`DELETE FROM "CADANIMAIS" WHERE id = 'lote-n'`);
 
+    // D-PROD-437: o schema do repositório já tem as pastas posteriores (a EXPAND da leitura de cocho com sobra e, desde a
+    // D-PROD-438, a do fator de consumo do grupo; desde a D-PROD-442, a CONTRACT do acesso da leitura de cocho); elas
+    // sobem agora, depois desta, para o `migrate diff` comparar o banco inteiro.
+    const todas = await aplicarPastas(URL_T, PASTAS);
+    assert.equal(todas.status, 0, todas.saida);
+    assert.equal((await historico()).concluidas, PASTAS.length);
     const diff = await prisma(['migrate', 'diff', '--from-url', URL_T, '--to-schema-datamodel', SCHEMA, '--exit-code'], URL_T);
     assert.equal(diff.status, 0, `migrate diff não está vazio:\n${diff.saida}`);
   });
 
   test('REN-06 2ª execução: nada pendente e nada muda', async () => {
     const antes = await retrato(NOVAS);
-    const r = await aplicarPastas(URL_T, ATE_ESTA);
+    // D-PROD-437: o REN-05 já subiu as posteriores; a 2ª execução é de todas as pastas.
+    const r = await aplicarPastas(URL_T, PASTAS);
     assert.equal(r.status, 0, r.saida);
     assert.match(r.saida, /No pending migrations to apply/);
-    assert.equal((await historico()).concluidas, ATE_ESTA.length);
+    assert.equal((await historico()).concluidas, PASTAS.length);
     assert.deepEqual(await retrato(NOVAS), antes);
   });
 });

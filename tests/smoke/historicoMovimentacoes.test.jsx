@@ -359,6 +359,21 @@ describe("HistoricoMovimentacoes — troca de empresa e offline", () => {
     expect(document.body.textContent).not.toMatch(/cancel|estorn/i);
   });
 
+  it("D-PROD-440: as passagens do mesmo grupo no ciclo (120 lançadas → 70 + 50 que saíram) viram UMA nutrição de 120; a cancelada não aparece", async () => {
+    const base = { empresa_id: EMP, suplementacao_evento_id: "ev-1", posicao_id: "lote-1", lote_nome: "TESTE", data_lancamento: "2026-10-29", produto: "Sal", passagem_de: "2026-10-29" };
+    cache.refreshMapaCacheEntry.mockImplementation(async (chave) =>
+      chave === "suplementacaoLote"
+        ? [
+          { ...base, id: "s0", lote_id: "lote-1", cabecas_na_area: 50, passagem_chave: "l:l1|s:2026-10-30", passagem_cabecas: 50, situacao: "cancelado" },
+          { ...base, id: "s1", lote_id: "lote-1", cabecas_na_area: 50, passagem_chave: "l:l1|s:2026-10-31", passagem_cabecas: 50, created_date: "2026-10-31T10:00:00.000Z" },
+          { ...base, id: "l1", lote_id: "lote-1", cabecas_na_area: 120, passagem_chave: "l:l1", passagem_cabecas: 70, created_date: "2026-10-29T10:00:00.000Z" },
+        ]
+        : []
+    );
+    renderizar({ areaId: undefined });
+    expect(await screen.findAllByText("Nutrição: para excluir, use o histórico do cocho.")).toHaveLength(1);
+  });
+
   it("textos sem a ação falam em exclusão (junção antiga, tipo sem exclusão), nunca em cancelamento", async () => {
     servico.listarHistoricoMovimentacoesPagina.mockImplementation(async () =>
       pagina([

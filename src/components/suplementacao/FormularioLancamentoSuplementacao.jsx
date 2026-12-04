@@ -7,13 +7,10 @@ import {
   LancLoteAviso,
   LancLoteForm,
   LancLoteGrade,
-  LancLoteItem,
-  LancLoteItens,
   LancLoteRodape,
   LL_CTL,
 } from "@/components/lotes/LancamentoLoteUi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/services/sessionService";
 import {
   carregarPontoAtualizado,
@@ -23,7 +20,6 @@ import {
   listarProdutosDaEmpresa,
   listarFormulacoesParaLancamento,
   listarLotesNotaDaEmpresa,
-  listarMovimentacoesPecuariasDaEmpresa,
   listarEventosDoPonto,
   ultimoEventoDoPonto,
   registrarLancamentoDoCocho,
@@ -37,19 +33,34 @@ import { montarCorpoDaSaidaSuplementacao } from "@/services/suplementacaoEstoque
 import { idDoAnteriorCitado } from "@/services/lancamentoCochoAguardandoService";
 import { formatDecimal } from "./formatters";
 import { calcularDiasPeriodo } from "../utils/consumoUtils";
-import { buildTimeWeightedLoteAllocations } from "./timeWeightedAllocation";
-import { safeDivide } from "../utils/pecuariaUtils";
-import { produtoSuportaSacos, kgParaSacos } from "./unidadeConversaoUtils";
+import { produtoSuportaSacos } from "./unidadeConversaoUtils";
 import { avisoLotesEmEstoque, canonicoDigitado, conversaoEscolhida, conversoesOferecidas, opcoesDeUnidade, quantidadeEmEstoque, textoDaConversao, unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
 import { baseDoConsumo, consumoEsperadoPorFormulacao, pesoDeConsumoDoLote, resumoPesoDosLotes } from "./consumoPVUtils";
 import { curvaDaProjecaoDePeso } from "@/domain/rebanho/ganhoPelaCurva";
-import SobraHerdadaDialog from "./SobraHerdadaDialog";
 import { listEmpresas } from "@/services/empresaService";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { createPageUrl } from "@/utils";
 import { QUERY_FORMULACOES_LANCAMENTO, rotuloDoTipo } from "@/services/formulacaoCadastroService";
 import CampoLotes from "@/components/estoque/CampoLotes";
 import { ESCOLHA_LOTE_INICIAL, corpoDaEscolha, mensagemDeLoteVencido, pendenciaDoLote } from "@/lib/estoqueLotesRegras";
+import { margemDaSugestao, origemDaSugestao, ritmoDoCocho, sugestaoDeQuantidade } from "@/domain/suplementacao/contasDoCocho";
+import {
+  DESTINO_SOBRA,
+  DIAS_VOLTAR_MAX,
+  DIAS_VOLTAR_MIN,
+  ROTULO_COCHO_PRECISA,
+  ROTULO_MOTIVO_DESCARTE,
+  avisoAtrasado,
+  diasParaVoltarPadrao,
+  formulacaoPadraoDoCocho,
+  limitarContador,
+  linhaDoCocho,
+  resumoDaQuantidade,
+  situacaoDaData,
+  textoOrigemDaSugestao,
+  validarPasso1,
+} from "@/domain/suplementacao/lancamentoDoisPassos";
+import PassoEncontrouCocho, { ContadorDias, PASSO1_INICIAL } from "./PassoEncontrouCocho";
 
 /** D-PROD-268 — 409 LANCAMENTO_DESATUALIZADO do comando de lançamento. */
 export const MENSAGEM_LANCAMENTO_DESATUALIZADO = "O cocho mudou (um lançamento foi excluído ou registrado em outra tela). Confira e salve de novo.";
@@ -58,27 +69,50 @@ export const MENSAGEM_LANCAMENTO_DESATUALIZADO = "O cocho mudou (um lançamento 
  * depois cancelado em outra tela (o estoque já voltou). A operação acabou: a chave é descartada.
  */
 export const MENSAGEM_LANCAMENTO_JA_CANCELADO = "Este lançamento já tinha sido salvo e foi excluído em outra tela; o estoque já voltou ao depósito. Nada foi gravado agora. Confira o cocho e, se for o caso, lance de novo.";
+/** A sugestão de quantidade quando há sugestão (`motivo` null). @typedef {Extract<ReturnType<typeof sugestaoDeQuantidade>, { sugeridoKg: number }>} SugestaoPronta */
+/** A recusa do passo 1. @typedef {Extract<import("@/domain/suplementacao/lancamentoDoisPassos").ResultadoPasso1, { ok: false }>} RecusaPasso1 */
+
+/** D-PROD-439 — data do abastecimento depois de hoje na fazenda (o servidor também recusa, fatia 1). */
+export const MENSAGEM_DATA_FUTURA = "A data do abastecimento não pode ser posterior a hoje na fazenda: só se lança abastecimento já feito.";
 
 /**
  * Lançamento de suplementação no cocho, no desenho do lançamento de manejo do lote (D-PROD-222): quem abre
  * é um `LancLoteDialogo` ("Lançar Suplementação", subtítulo = o cocho); aqui o corpo é o `LancLoteForm`
- * (cada campo num `LancField`, avisos e informações em `LancLoteAviso`, a unidade num seletor ao lado da quantidade, o
- * consumo por lote em `LancLoteItens`) e o `LancLoteRodape` vira o ✕/✓ do cabeçalho — o ✓ grava (botão
- * comum: Enter num campo não grava, como antes). Os dados, as contas, as validações e as mensagens são os de
- * antes; enquanto salva, os campos ficam travados, o passo aparece no topo e o ✕ não fecha (como fazia o
- * diálogo de progresso).
+ * (cada campo num `LancField`, avisos em `LancLoteAviso`, a unidade num seletor ao lado da quantidade) e o
+ * `LancLoteRodape` vira o ✕/✓ do cabeçalho — o ✓ é um botão comum: Enter num campo não grava. Enquanto
+ * salva, os campos ficam travados, o passo aparece no topo e o ✕ não fecha.
+ *
+ * D-PROD-439 (fatia 3) — DOIS PASSOS:
+ *  1. "o que encontrou" (`PassoEncontrouCocho`, só no lançamento NOVO): a sobra MEDIDA no cocho, o destino
+ *     dela (manter, descarte com motivo, devolver ao estoque), há quantos dias acabou (sobra 0) e se o cocho
+ *     precisa de limpeza ou conserto. O ✓ é "Continuar": confere (`validarPasso1`) e vai ao passo 2. Nada é
+ *     gravado no passo 1.
+ *  2. "abastecer": data (padrão hoje na fazenda; sem futuro; sem antes do último abastecimento), formulação
+ *     (padrão `formulacaoPadraoDoCocho`), a linha do cocho (`linhaDoCocho`: pastos, animais, ritmo), "Volto ao
+ *     cocho em quantos dias?", a SUGESTÃO (fatia 2, só com a data = hoje) com "Usar sugestão", unidade e
+ *     quantidade colocada (obrigatória, grava em kg), o "dá para N dias" quando a quantidade difere da
+ *     sugerida, observações e o ✓ "Salvar novo ciclo" — o MESMO envio de antes (baixa, operation_id, fila,
+ *     409s, edição). Data passada: aviso de lançamento atrasado, sem sugestão e sem "volto em"; com a
+ *     quantidade, o que resta hoje (ou desde quando deveria ter voltado).
+ *  O evento leva os campos do passo 1 (`sobra_kg` = a sobra que FICA), `dias_ate_voltar` e
+ *  `quantidade_sugerida_kg` (só com data = hoje); o fechamento do ciclo anterior recebe a sobra MEDIDA
+ *  (`sobraFinal`), sempre medida (`sobraInformada: true`). O passo 2 tem o botão de voltar ao passo 1.
+ *  Saíram da tela (continuam na aba Suplementação, para o gestor): o resumo do cocho, "Data fim consumo
+ *  anterior", as dicas, o saldo do depósito, o consumo por lote e a sobra herdada — ficam só os avisos que
+ *  IMPEDEM (sem formulação, sem saldo, a escolha do lote do produto que controla lote).
  *
  * `cicloCompartilhado` (D-PROD-206): o nível do cocho marcou o ciclo aberto como compartilhado (os mesmos
  * animais com o mesmo produto em outro cocho). O fechamento desse ciclo vai sem farol ("sem referência"):
  * não se rateia o consumo. Sem a prop, o serviço confere pelo cache do mapa.
  *
  * `edicao` (D-PROD-298): corrigir o lançamento feito sem internet que ainda não subiu. O formulário
- * abre preenchido com ele, o "último lançamento" é o de antes dele, o saldo não desconta ele mesmo, e
- * salvar o substitui na fila (mesma posição e mesmo código).
+ * abre preenchido com ele, direto no passo 2 (o passo 1 vem do evento; o lançamento antigo, sem os campos
+ * do passo 1, usa a sobra gravada), o "último lançamento" é o de antes dele, o saldo não desconta ele
+ * mesmo, e salvar o substitui na fila (mesma posição e mesmo código).
  * @param {{ ponto: any, onSubmit?: any, onCancel: () => void, cicloCompartilhado?: boolean,
  *   edicao?: { operationId: string, payload: any } | null }} props
  */
-export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onCancel, cicloCompartilhado, edicao = null }) {
+export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cicloCompartilhado, edicao = null }) {
   const opEmEdicao = edicao?.operationId ?? null;
   const eventoEmEdicao = edicao?.payload?.evento ?? null;
   const empresaSelecionadaId = localStorage.getItem("empresa_selecionada_id");
@@ -97,9 +131,15 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
   };
   const queryClient = useQueryClient();
   const [progresso, setProgresso] = useState({ show: false, atual: 0, total: 0, mensagem: "" });
-  const [mostrarConsumoLote, setMostrarConsumoLote] = useState(false);
-  const [sobraHerdadaDecidida, setSobraHerdadaDecidida] = useState(false);
-  const [sobraHerdadaKg, setSobraHerdadaKg] = useState(0);
+  // D-PROD-439: o passo 1 só no lançamento novo; a edição abre no passo 2 (o passo 1 vem do evento).
+  const [passo, setPasso] = useState(eventoEmEdicao ? 2 : 1);
+  const [passo1, setPasso1] = useState(() => passo1DoEvento(edicao));
+  // O campo da última recusa do passo 1 (fica marcado; a frase vai no toast).
+  const [erroPasso1, setErroPasso1] = useState(/** @type {string|null} */ (null));
+  // "Volto ao cocho em quantos dias?": null = o padrão do cocho (`diasParaVoltarPadrao`); texto = o que a pessoa mexeu.
+  const [diasVoltarTexto, setDiasVoltarTexto] = useState(
+    /** @type {string|null} */ (eventoEmEdicao?.dias_ate_voltar != null ? String(eventoEmEdicao.dias_ate_voltar) : null),
+  );
   // D-PROD-282 em todas as telas: a escolha do lote da baixa (só produto que controla lote; null = FEFO).
   const [escolhaLote, setEscolhaLote] = useState(/** @type {any} */ (ESCOLHA_LOTE_INICIAL));
   // D-PROD-178: a data PADRÃO é o dia civil da FAZENDA (`Empresa.fuso_horario`),
@@ -124,17 +164,15 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
   // formulário aberto na virada do dia, a data que a pessoa já viu não muda
   // sozinha (nem o `dias_periodo` do ciclo anterior).
   const padraoDoFusoAplicado = useRef(false);
+  // D-PROD-439: a formulação escolhida pela pessoa (ou a do lançamento em edição) não é trocada pelo padrão do cocho.
+  const formulacaoEscolhida = useRef(Boolean(eventoEmEdicao?.formulacao_id));
   const [formData, setFormData] = useState(() => {
     const campo = (/** @type {unknown} */ v) => (v === null || v === undefined ? "" : String(v));
     return {
       data_lancamento: eventoEmEdicao?.data_lancamento ? String(eventoEmEdicao.data_lancamento).slice(0, 10) : hojeNoFuso(null),
-      data_fim_consumo_anterior:
-        edicao?.payload?.fechamento?.dataFim && edicao.payload.fechamento.dataFim !== eventoEmEdicao?.data_lancamento ? String(edicao.payload.fechamento.dataFim) : "",
       // D-PROD-203: a FORMULAÇÃO é obrigatória; o produto que vai ao cocho (e que se baixa) é o dela.
       formulacao_id: campo(eventoEmEdicao?.formulacao_id),
       quantidade_total_kg: campo(eventoEmEdicao?.quantidade_total_kg),
-      // D-PROD-206: vazio = sobra NÃO medida (o fechamento conta 0 e marca "Aproximado"); 0 digitado = medida.
-      sobra_kg: eventoEmEdicao ? (edicao?.payload?.fechamento?.sobraInformada === false ? "" : campo(eventoEmEdicao.sobra_kg)) : "",
       // D-PROD-310: a unidade da quantidade ('' = kg, a de estoque) e a quantidade nela. O lançamento antigo em sacos
       // (unidade "SACO" e `quantidade_sacos`) abre na unidade SACO.
       unidade_lancamento: eventoEmEdicao?.unidade_lancamento && eventoEmEdicao.unidade_lancamento !== "KG" ? String(eventoEmEdicao.unidade_lancamento) : "",
@@ -151,10 +189,10 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
     setFormData((prev) => (prev.data_lancamento === hojeFazenda ? prev : { ...prev, data_lancamento: hojeFazenda }));
   }, [fusoFazenda]);
 
-  const { data: user } = useQuery({ queryKey: ["user-suplementacao-form"], queryFn: () => getCurrentUser() });
+  useQuery({ queryKey: ["user-suplementacao-form"], queryFn: () => getCurrentUser() });
 
   // Busca o ponto SEMPRE do banco para garantir deposito_origem_id e area_vinculada_ids corretos (ignora cache)
-  const { data: pontoFresh = null, isLoading: loadingPontoFresh } = useQuery({
+  const { data: pontoFresh = null } = useQuery({
     queryKey: ["ponto-fresh-lancamento", ponto?.id],
     queryFn: async () => {
       if (!ponto?.id) return null;
@@ -196,6 +234,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
 
   // D-PROD-201: o rebanho vem da MESMA fonte do mapa — as posições do ledger
   // (cabeças atuais e peso projetado) ou, no legado, os Lotes ativos.
+  // D-PROD-439: cada posição já traz o fator do grupo (`fator_consumo`, `fator_consumo_aprendido`), que faz o ritmo.
   const { data: lotes = [], isLoading: loadingLotes } = useQuery({
     queryKey: ["rebanho-area-suplementacao", empresaSelecionadaId, areaIdsVinculados.join("|")],
     queryFn: async () => {
@@ -267,66 +306,20 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
     enabled: !!empresaSelecionadaId,
   });
 
+  // D-PROD-439: os últimos abastecimentos do cocho fazem o padrão do "Volto ao cocho em quantos dias?".
   const { data: eventosRecentes = [] } = useQuery({
     queryKey: ["eventos-recentes-ponto", empresaSelecionadaId, ponto?.id],
     queryFn: () => listarEventosDoPonto({ empresaId: empresaSelecionadaId, pontoId: ponto?.id, limit: 12 }),
     enabled: !!empresaSelecionadaId && !!ponto?.id,
   });
 
-  const { data: movimentacoesPecuaria = [] } = useQuery({
-    queryKey: ["movimentacoes-pecuaria-suplementacao", empresaSelecionadaId],
-    queryFn: () => listarMovimentacoesPecuariasDaEmpresa(empresaSelecionadaId),
-    enabled: !!empresaSelecionadaId,
-    staleTime: 2 * 60 * 1000,
-  });
-
-  // === SOBRA HERDADA: detecta se o último evento tinha sobra E o cocho ficou sem lote no pasto ===
-  // Condição: último evento com sobra_kg > 0 + nenhum lote ativo na área no momento atual seria "fechamento sem reabertura"
-  // Mas o usuário pode estar abrindo o form justamente porque retornou lote — então usamos: se último evento foi um fechamento (dias_periodo preenchido) com sobra > 0 e ainda não tem evento de abertura depois.
-  const sobraPendenteDoCochoKg = useMemo(() => {
-    if (!ultimoEvento) return 0;
-    const sobra = Number(ultimoEvento.sobra_kg || 0);
-    // Considera sobra pendente apenas se o último evento foi um fechamento (dias_periodo preenchido) com sobra > 0
-    if (sobra > 0 && ultimoEvento.dias_periodo != null) return sobra;
-    return 0;
-  }, [ultimoEvento]);
-
-  const precisaDecidirSobra = sobraPendenteDoCochoKg > 0 && !sobraHerdadaDecidida;
-
-  // Usa a sobra do último fechamento como saldo inicial de um NOVO lançamento aberto.
-  // Não reabre nem altera o evento fechado anterior.
-  const handleAproveitarSobra = () => {
-    setSobraHerdadaKg(sobraPendenteDoCochoKg);
-    setFormData((prev) => ({
-      ...prev,
-      quantidade_total_kg: prev.quantidade_total_kg || "0",
-      sobra_kg: sobraPendenteDoCochoKg.toFixed(2),
-      observacoes: prev.observacoes || `Novo ciclo iniciado aproveitando sobra anterior de ${sobraPendenteDoCochoKg.toFixed(2)} kg.`,
-    }));
-    setSobraHerdadaDecidida(true);
-    // D-PROD-137 (SUP-02): aqui só se preenche o formulário — nada foi gravado.
-    // Antes o toast VERDE dizia "Novo lançamento aberto"; fechar a tela não
-    // deixava registro nenhum. O aviso diz o que de fato aconteceu.
-    toast.info(`Sobra de ${sobraPendenteDoCochoKg.toFixed(2)} kg aplicada como saldo inicial. Para registrar, confirme no ✓ (Salvar novo ciclo).`);
-  };
-
-  const handleDescartarSobra = () => {
-    setSobraHerdadaKg(0);
-    setFormData((prev) => ({ ...prev, sobra_kg: "0" }));
-    setSobraHerdadaDecidida(true);
-  };
-
-  // D-PROD-222: decidida a sobra, o foco volta ao lançamento pelo `LancLoteDialogo` da sobra: ao ✕ do
-  // lançamento (quem tinha o foco quando ela abriu) ou, se ela abriu junto com ele (dados já em cache), ao
-  // primeiro controle do lançamento — a pílula que o abriu fica escondida por baixo.
-
   // === CÁLCULOS ===
   const totalCabecas = lotes.reduce((total, lote) => total + (lote.quantidade_cabecas || 0), 0);
   // D-PROD-201: peso projetado de hoje (ou o último peso); lote sem peso fica FORA da média.
   const resumoPeso = useMemo(() => resumoPesoDosLotes(lotes), [lotes]);
   const pesoMedioGeral = resumoPeso.pesoMedio;
-  const closingDateForPreviousPeriod = formData.data_fim_consumo_anterior || formData.data_lancamento;
-  const diasPeriodo = ultimoEvento ? calcularDiasPeriodo(ultimoEvento.data_lancamento, closingDateForPreviousPeriod) : null;
+  // D-PROD-439: o período anterior fecha na data do novo abastecimento ("Data fim consumo anterior" saiu da tela).
+  const closingDateForPreviousPeriod = formData.data_lancamento;
 
   const formulacaoSelecionada = useMemo(
     () => formulacoes.find((f) => String(f.id) === String(formData.formulacao_id)) || null,
@@ -362,10 +355,12 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
     return c ? Number(c.fator) : null;
   })();
 
-  const sobraInformada = parseNumber(formData.sobra_kg || 0);
-  // D-PROD-206: a sobra foi MEDIDA (inclusive 0 digitado)? Vazio = não medida.
-  const sobraFoiInformada = String(formData.sobra_kg ?? "").trim() !== "";
-
+  // D-PROD-439: o passo 1 conferido (as contas e as recusas são do domínio). Inválido → null (o salvar volta ao passo 1).
+  const resultadoPasso1 = useMemo(() => validarPasso1(passo1), [passo1]);
+  const camposPasso1 = resultadoPasso1.ok ? resultadoPasso1.campos : null;
+  /** A sobra MEDIDA (o que o fechamento do ciclo anterior recebe) e a que FICA no cocho (base do ciclo novo). */
+  const sobraMedidaKg = camposPasso1?.sobra_medida_kg ?? 0;
+  const ficaKg = camposPasso1?.sobra_kg ?? 0;
 
   // D-PROD-203: consumo esperado por %PV da FORMULAÇÃO, lote a lote (regra da categoria ou o padrão;
   // categoria que não consome entra com 0; lote sem peso usa a média ponderada dos lotes com peso).
@@ -379,61 +374,28 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
     [lotes, formulacaoSelecionada],
   );
   const consumoEsperadoGrupoDiaPV = consumoPV.totalKgDia;
-  const consumoEsperadoCabDiaPV = consumoPV.cabecasConsomem > 0 ? safeDivide(consumoEsperadoGrupoDiaPV, consumoPV.cabecasConsomem) : 0;
   const consumoDoLote = useMemo(() => new Map(consumoPV.porLote.map((l) => [l.id, l])), [consumoPV]);
 
-  // Consumo estimado do novo lançamento.
-  // O cocho não tem faixa de frequência esperada (não existe `frequencia_esperada_dias*` em
-  // PontoSuplementacao): a confirmação "Duração fora do esperado" lia campos inexistentes e nunca aparecia.
-  const consumoReferenciaGrupoDia = consumoEsperadoGrupoDiaPV > 0
-    ? consumoEsperadoGrupoDiaPV
-    : (Number(ponto?.consumo_ideal_por_cabeca_kg || 0) * totalCabecas);
-  const totalDisponivelNovo = Math.max(0, quantidadeKg + sobraInformada);
-  const duracaoDiasNovoPeriodo = consumoReferenciaGrupoDia > 0 ? safeDivide(totalDisponivelNovo, consumoReferenciaGrupoDia) : 0;
-  const duracaoDiasInteira = Math.max(0, Math.round(duracaoDiasNovoPeriodo || 0));
-  const dataEstimadaProxima = (() => {
-    const dataBase = parseDateLocal(formData.data_lancamento);
-    if (!dataBase || duracaoDiasInteira <= 0) return null;
-    return new Date(dataBase.getTime() + duracaoDiasInteira * 86400000);
-  })();
-
-
-  // Médias recentes
-  const mediaRecente7Dias = (() => {
-    const limite = new Date(formData.data_lancamento || new Date().toISOString().split("T")[0]);
-    limite.setDate(limite.getDate() - 7);
-    const fechados = eventosRecentes.filter((evento) => evento?.dias_periodo > 0 && new Date(evento.data_lancamento) >= limite && (evento.total_cabecas_afetadas || 0) > 0 && (evento.consumo_diario_grupo_kg || 0) > 0);
-    if (!fechados.length) return 0;
-    const totalAnimalDias = fechados.reduce((sum, evento) => sum + ((evento.total_cabecas_afetadas || 0) * (evento.dias_periodo || 0)), 0);
-    const totalConsumido = fechados.reduce((sum, evento) => sum + ((evento.consumo_diario_grupo_kg || 0) * (evento.dias_periodo || 0)), 0);
-    return safeDivide(totalConsumido, totalAnimalDias);
-  })();
-
-  const ultimoConsumoCabDia = ultimoEvento?.consumo_diario_grupo_kg
-    ? safeDivide(ultimoEvento.consumo_diario_grupo_kg, ultimoEvento.total_cabecas_afetadas || 0)
-    : 0;
-
-  const alocacaoTemporalPreview = useMemo(() => {
-    if (!ultimoEvento || !diasPeriodo) return [];
-    const consumoTotalPreview = Math.max(0, (ultimoEvento.quantidade_total_kg || 0) - sobraInformada + (ultimoEvento.sobra_kg || 0));
-    return buildTimeWeightedLoteAllocations({
-      lotes,
-      movimentacoes: movimentacoesPecuaria,
-      areaIds: areaIdsVinculados,
-      dataInicio: ultimoEvento.data_lancamento,
-      dataFim: closingDateForPreviousPeriod,
-      consumoTotalPeriodo: consumoTotalPreview,
-    });
-  }, [ultimoEvento, diasPeriodo, lotes, movimentacoesPecuaria, areaIdsVinculados, closingDateForPreviousPeriod, sobraInformada]);
+  // D-PROD-439: RITMO do cocho = Σ (esperado/dia de cada grupo presente × fator do grupo) — fatia 2.
+  const gruposDoRitmo = useMemo(
+    () =>
+      lotes.map((lote) => ({
+        esperadoKgDia: consumoDoLote.get(lote.id)?.esperadoKgDia ?? 0,
+        fator: lote.fator_consumo ?? 1,
+        fatorAprendido: lote.fator_consumo_aprendido === true,
+      })),
+    [lotes, consumoDoLote],
+  );
+  const ritmoKgDia = ritmoDoCocho(gruposDoRitmo);
 
   // Formulações disponíveis: com depósito vinculado, só as cujo produto tem saldo nele (ou é o
   // produto padrão do cocho), com saldo primeiro — o mesmo filtro que valia para os produtos.
+  const nomeDoProdutoDaFormulacao = (/** @type {any} */ f) => produtoDaFormulacao(f)?.nome_produto || f.produto_nome || "";
   const formulacoesDisponiveis = useMemo(() => {
     if (!depositoVinculado?.local_estoque_id) return formulacoes;
     const saldo = (/** @type {any} */ f) => obterSaldoProdutoLocal(lotesNota, f.produto_id, depositoVinculado.local_estoque_id);
-    const nomeDoProduto = (/** @type {any} */ f) => produtoDaFormulacao(f)?.nome_produto || f.produto_nome || "";
     return formulacoes
-      .filter((f) => saldo(f) > 0 || normalizeText(nomeDoProduto(f)) === normalizeText(ponto?.produto_padrao || ""))
+      .filter((f) => saldo(f) > 0 || normalizeText(nomeDoProdutoDaFormulacao(f)) === normalizeText(ponto?.produto_padrao || ""))
       .sort((a, b) => {
         const saldoA = saldo(a);
         const saldoB = saldo(b);
@@ -448,12 +410,24 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
     return obterSaldoProdutoLocal(lotesNota, produtoSelecionado.id, depositoVinculado.local_estoque_id);
   }, [depositoVinculado, produtoSelecionado, lotesNota]);
 
-  // Auto-selecionar a formulação única
+  // D-PROD-439: a formulação padrão do cocho — a do último abastecimento → a do produto padrão → a única. Enquanto
+  // a pessoa não escolheu, acompanha a lista (que muda quando o depósito e o saldo chegam).
+  const formulacaoPadrao = useMemo(
+    () =>
+      loadingUltimoEvento
+        ? ""
+        : formulacaoPadraoDoCocho({
+            formulacoes: formulacoesDisponiveis,
+            ultimoEvento: ultimoEvento ?? null,
+            produtoPadraoNome: ponto?.produto_padrao ?? null,
+            nomeDoProduto: nomeDoProdutoDaFormulacao,
+          }),
+    [formulacoesDisponiveis, ultimoEvento, loadingUltimoEvento, ponto?.produto_padrao, produtosDaEmpresa],
+  );
   useEffect(() => {
-    if (!formData.formulacao_id && formulacoesDisponiveis.length === 1) {
-      setFormData((prev) => ({ ...prev, formulacao_id: String(formulacoesDisponiveis[0].id) }));
-    }
-  }, [formData.formulacao_id, formulacoesDisponiveis]);
+    if (formulacaoEscolhida.current || !formulacaoPadrao) return;
+    setFormData((prev) => (prev.formulacao_id === formulacaoPadrao ? prev : { ...prev, formulacao_id: formulacaoPadrao }));
+  }, [formulacaoPadrao]);
 
   // D-PROD-282: trocar o produto ou o depósito volta a escolha do lote para a sugestão (FEFO).
   useEffect(() => {
@@ -480,15 +454,110 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
     });
   };
 
+  // === PASSO 2: data, "volto em", sugestão e o "dá para" (D-PROD-439) ===
+  const hojeFazenda = hojeNoFuso(fusoFazenda);
+  const situacaoData = situacaoDaData({ data: formData.data_lancamento, hoje: hojeFazenda, ultimaData: ultimoEvento?.data_lancamento ?? null });
+  const ehHoje = situacaoData === "hoje";
+  const atrasado = situacaoData === "atrasado";
+  // Os últimos abastecimentos ATIVOS do cocho (sem os excluídos e sem o próprio lançamento em edição).
+  const diasVoltarPadrao = useMemo(
+    () =>
+      diasParaVoltarPadrao({
+        datasAbastecimentos: (Array.isArray(eventosRecentes) ? eventosRecentes : [])
+          .filter((e) => e && e.situacao !== "cancelado" && !(opEmEdicao && e._operationId === opEmEdicao))
+          .map((e) => String(e.data_lancamento ?? "").slice(0, 10)),
+        // O cadastro do cocho não tem prazo de reposição (`dias_alerta_reposicao` é a antecedência do alerta de
+        // reposição do nível, não o intervalo entre abastecimentos): sem histórico, o padrão é 7.
+        prazoCadastro: null,
+      }),
+    [eventosRecentes, opEmEdicao],
+  );
+  const diasVoltarCampo = diasVoltarTexto ?? String(diasVoltarPadrao);
+  const diasVoltar = limitarContador(diasVoltarCampo, DIAS_VOLTAR_MIN, DIAS_VOLTAR_MAX);
+  /** Peso do saco: o fator da conversão SACO do produto, senão o `peso_por_saco_kg` (sem saco: kg inteiro). */
+  const pesoSacoKg = fatorDoSaco ?? (pesoPorSaco > 0 ? pesoPorSaco : null);
+  const capacidadeKg = pontoAtivo?.capacidade_cocho_kg ?? ponto?.capacidade_cocho_kg ?? null;
+  // A sugestão (fatia 2-C) só com a data = hoje e o passo 1 conferido.
+  const sugestao = useMemo(() => {
+    if (!ehHoje || !camposPasso1) return null;
+    const s = sugestaoDeQuantidade({
+      ritmoKgDia,
+      dias: diasVoltar,
+      ficaKg,
+      sobraMedidaKg,
+      capacidadeKg,
+      pesoSacoKg,
+      ehHoje: true,
+      origem: origemDaSugestao(gruposDoRitmo),
+    });
+    return s.motivo === null ? /** @type {SugestaoPronta} */ (s) : null;
+  }, [ehHoje, camposPasso1, ritmoKgDia, diasVoltar, ficaKg, sobraMedidaKg, capacidadeKg, pesoSacoKg, gruposDoRitmo]);
+  const margem = sugestao ? sugestao.margem : margemDaSugestao({ sobraMedidaKg: camposPasso1 ? sobraMedidaKg : null });
+  const quantidadeTexto = unidadeDigitada
+    ? `${String(formData.quantidade_digitada ?? "").trim()} ${unidadeDigitada}`
+    : `${quantidadeKg.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} kg`;
+  const diferenteDaSugerida = !sugestao || Math.abs(quantidadeKg - sugestao.sugeridoKg) > 1e-4;
+  const resumoQuantidade =
+    (ehHoje || atrasado) && camposPasso1 && quantidadeKg > 0 && diferenteDaSugerida
+      ? resumoDaQuantidade({ data: formData.data_lancamento, hoje: hojeFazenda, ritmoKgDia, ficaKg, quantidadeKg, margem, quantidadeTexto })
+      : null;
+  const textoResumoQuantidade = resumoQuantidade
+    ? [resumoQuantidade.texto, atrasado ? (resumoQuantidade.jaPassou ? resumoQuantidade.textoPassou : resumoQuantidade.textoRestam) : null].filter(Boolean).join(" · ")
+    : "";
+  // "Pasto 07 + Pasto 08 · 200 animais (120 + 80) · consomem ~62,8 kg/dia": os pastos do cocho com gado.
+  const linhaContexto = useMemo(() => {
+    const nomesPorId = new Map(areas.map((area) => [area.id, area.nome]));
+    const pastos = areaIdsVinculados.map((id, i) => ({
+      nome: nomesPorId.get(id) || areaNomesVinculados[i] || "",
+      cabecas: lotes.filter((l) => l.area_atual_id === id).reduce((s, l) => s + Number(l.quantidade_cabecas || 0), 0),
+    }));
+    const comGado = pastos.filter((p) => p.cabecas > 0);
+    return linhaDoCocho({ pastos: comGado.length ? comGado : pastos, ritmoKgDia });
+  }, [areas, areaIdsVinculados, areaNomesVinculados, lotes, ritmoKgDia]);
+
+  /** "Usar sugestão": a quantidade sugerida (kg) na unidade escolhida. */
+  const usarSugestao = () => {
+    if (!sugestao) return;
+    const texto = quantidadeNaUnidade(produtoSelecionado, unidadeDigitada, sugestao.sugeridoKg);
+    if (!texto) return;
+    setFormData((prev) => (unidadeDigitada ? { ...prev, quantidade_digitada: texto } : { ...prev, quantidade_total_kg: texto }));
+  };
+
+  /** "Continuar" do passo 1: confere e vai ao passo 2; recusado, fica no passo 1. Nada é gravado. */
+  const continuar = () => {
+    const r = validarPasso1(passo1);
+    if (!r.ok) {
+      const recusa = /** @type {RecusaPasso1} */ (r);
+      setErroPasso1(recusa.campo);
+      toast.error(recusa.erro);
+      return;
+    }
+    setErroPasso1(null);
+    setPasso(2);
+  };
+  /** @param {Partial<import("./PassoEncontrouCocho").ValoresPasso1>} patch */
+  const mudarPasso1 = (patch) => {
+    setErroPasso1(null);
+    setPasso1((prev) => ({ ...prev, ...patch }));
+  };
+
   // === SALVAR ===
   const handleSalvar = async () => {
     if (progresso.show) return;
 
+    // D-PROD-439: o passo 1 (a sobra medida e o destino) vai junto; inválido (lançamento antigo em edição sem a
+    // sobra medida), volta para ele.
+    if (!resultadoPasso1.ok) {
+      const recusa = /** @type {RecusaPasso1} */ (resultadoPasso1);
+      setErroPasso1(recusa.campo);
+      setPasso(1);
+      return toast.error(recusa.erro);
+    }
+    const campos = resultadoPasso1.campos;
     if (!formulacoes.length) return toast.error("Não há formulação ativa nesta fazenda. Cadastre uma em Formulações antes de lançar.");
     if (!formulacaoSelecionada) return toast.error("Selecione a formulação.");
     if (unidadeDigitada && String(formData.quantidade_digitada ?? "").trim() && !quantidadeDigitadaCanonica) return toast.error("Quantidade inválida (até 4 casas decimais).");
-    if (quantidadeKg <= 0 && sobraInformada <= 0) return toast.error("Informe a quantidade fornecida ou aproveite uma sobra anterior.");
-    if (sobraInformada < 0) return toast.error("A sobra informada não pode ser negativa.");
+    if (quantidadeKg <= 0) return toast.error("Informe a quantidade colocada.");
     if (totalCabecas <= 0) return toast.error("Não há cabeças ativas nas áreas vinculadas.");
     if (depositoVinculado?.local_estoque_id && !produtosDaEmpresa.some((p) => String(p.id) === String(formulacaoSelecionada.produto_id))) {
       return toast.error("O produto da formulação não foi encontrado no cadastro de Produtos.");
@@ -502,17 +571,18 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
     if (pendenciaLote) return toast.error(pendenciaLote);
 
     if (loadingUltimoEvento) return toast.error("Aguarde: carregando o último lançamento deste cocho.");
+    // D-PROD-439: sem data futura (o servidor também recusa, fatia 1).
+    if (situacaoData === "futura") return toast.error(MENSAGEM_DATA_FUTURA);
     // D-PROD-201: lançamento fora de ordem fechava o período ERRADO (o mais novo, com 1 dia).
     const erroData = erroDeDataDoLancamento({
       dataLancamento: formData.data_lancamento,
-      dataFimAnterior: formData.data_fim_consumo_anterior,
       ultimaData: ultimoEvento?.data_lancamento,
     });
     if (erroData) return toast.error(erroData);
 
     if (ultimoEvento) {
       const saldoFisicoMaximo = (ultimoEvento.quantidade_total_kg || 0) + (ultimoEvento.sobra_kg || 0);
-      if (sobraInformada > saldoFisicoMaximo) {
+      if (campos.sobra_medida_kg > saldoFisicoMaximo) {
         return toast.error("A sobra informada é maior que o total fisicamente disponível no período anterior.");
       }
     }
@@ -593,7 +663,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
       // D-PROD-310: o histórico antigo lê `quantidade_sacos` e `peso_por_saco_kg`; na unidade SACO, eles continuam.
       const quantidadeDigitada = unidadeDigitada && quantidadeDigitadaCanonica ? Number(quantidadeDigitadaCanonica) : null;
       const sacosLancamento = unidadeDigitada === "SACO" ? quantidadeDigitada : null;
-      
+
       const eventoPayload = {
         empresa_id: empresaSelecionadaId,
         ponto_suplementacao_id: ponto.id,
@@ -616,7 +686,12 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
         unidade_lancamento: unidadeDigitada || "KG",
         // D-PROD-310: a quantidade digitada na unidade de conversão (nula em kg).
         quantidade_lancamento: quantidadeDigitada,
-        sobra_kg: parseNumber(formData.sobra_kg || 0),
+        // D-PROD-439: o passo 1 (fatia 1, D-PROD-437) — a sobra medida, o descarte (com o motivo), a devolução,
+        // os dias de cocho vazio, o que o cocho precisa e `sobra_kg` = a sobra que FICA no cocho (a base do ciclo novo).
+        ...campos,
+        // "Volto ao cocho em quantos dias?" e a sugestão mostrada: só com a data = hoje (atrasado não tem).
+        dias_ate_voltar: ehHoje ? diasVoltar : null,
+        quantidade_sugerida_kg: ehHoje && sugestao ? sugestao.sugeridoKg : null,
         dias_periodo: null,
         consumo_diario_grupo_kg: null,
         total_cabecas_afetadas: totalCabecas,
@@ -656,7 +731,8 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
           lote_id: lote.id,
           lote_nome: lote.nome,
           categoria: lote.categoria,
-          fator_consumo: 1,
+          // D-PROD-438: o fator do grupo, vindo da posição (nulo = ainda não aprendeu = 1).
+          fator_consumo: lote.fator_consumo ?? 1,
           peso_medio_lote_kg: pesoMedioLote || null,
           // D-PROD-203: %PV deste lote (regra da categoria ou o padrão; 0 = não consome) e o esperado dele.
           percentual_pv_lote: doLote && !baseEmGramas ? doLote.percentualPV : null,
@@ -683,6 +759,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
       // D-PROD-296: um registro só (motor de sincronização) com a baixa, o lançamento e o fechamento
       // do período anterior. D-PROD-268: o último lançamento ATIVO que esta tela viu vai junto — o
       // servidor recusa (409 LANCAMENTO_DESATUALIZADO) se o cocho mudou entre a leitura e o envio.
+      // D-PROD-439: o fechamento recebe a sobra MEDIDA (descarte e devolução não são consumo), sempre medida.
       /** @type {null | { diasPeriodo: number, sobraInicial: number, sobraFinal: number, sobraInformada: boolean, compartilhado: boolean | undefined, dataFim: string }} */
       let fechamento = null;
       if (ultimoEvento && ultimoEvento.dias_periodo == null) {
@@ -691,8 +768,8 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
           fechamento = {
             diasPeriodo: diasPeriodoCalculado,
             sobraInicial: ultimoEvento.sobra_kg || 0,
-            sobraFinal: parseNumber(formData.sobra_kg || 0),
-            sobraInformada: sobraFoiInformada,
+            sobraFinal: campos.sobra_medida_kg,
+            sobraInformada: true,
             compartilhado: cicloCompartilhado,
             // A data de fim do período anterior: o "Tentar de novo" refaz o fechamento com ela
             // se o cocho mudar antes de o lançamento subir (D-PROD-296).
@@ -704,7 +781,8 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
       }
       let resultado;
       try {
-        const dadosDoLancamento = { saida: saidaCorpo, evento: eventoPayload, lotes: lotesPayload, eventoAnterior: ultimoEvento ?? null, fechamento };
+        // D-PROD-443: o local do depósito do cocho — palpite da devolução da sobra na visão do estoque sem internet.
+        const dadosDoLancamento = { saida: saidaCorpo, evento: eventoPayload, lotes: lotesPayload, eventoAnterior: ultimoEvento ?? null, fechamento, localDepositoId: depositoVinculado?.local_estoque_id ?? null };
         const rotuloDaFila = `Lançamento · ${ponto.nome_ponto ?? "cocho"}`;
         resultado = opEmEdicao
           ? await alterarLancamentoDoCocho(opEmEdicao, dadosDoLancamento, { rotulo: rotuloDaFila })
@@ -780,78 +858,62 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
     }
   };
 
-  const botaoHabilitado = totalCabecas > 0 && Boolean(formulacaoSelecionada) && totalDisponivelNovo > 0 && !loadingUltimoEvento;
+  const botaoHabilitado = totalCabecas > 0 && Boolean(formulacaoSelecionada) && quantidadeKg > 0 && !loadingUltimoEvento;
   const semFormulacao = !!empresaSelecionadaId && !loadingFormulacoes && formulacoes.length === 0;
   const salvando = progresso.show;
   const percentualProgresso = progresso.total ? (progresso.atual / progresso.total) * 100 : 0;
 
-  // O ✓ do cabeçalho (ou o do rodapé, fora do diálogo) é um botão comum que chama o `handleSalvar`, com as
-  // mesmas validações e mensagens de antes. O <form> não grava sozinho: Enter num campo não envia, como antes
-  // (o "Salvar novo ciclo" era `type="button"`). O lançamento do cocho baixa o estoque e fecha o período
-  // anterior, e não tem estorno pela tela (D-PROD-94a): um Enter para ir ao próximo campo não pode gravar.
+  // O ✓ do cabeçalho (ou o do rodapé, fora do diálogo) é um botão comum que chama o `handleSalvar` (passo 2) ou
+  // o `continuar` (passo 1). O <form> não grava sozinho: Enter num campo não envia. O lançamento do cocho baixa o
+  // estoque e fecha o período anterior, e não tem estorno pela tela (D-PROD-94a): um Enter para ir ao próximo
+  // campo não pode gravar.
   const naoGravaPeloEnter = (/** @type {React.FormEvent} */ e) => e.preventDefault();
 
   return (
-    <>
-      <SobraHerdadaDialog
-        open={precisaDecidirSobra}
-        sobraKg={sobraPendenteDoCochoKg}
-        pontoNome={ponto?.nome_ponto}
-        ultimoLancamentoData={ultimoEvento?.data_lancamento}
-        onAproveitar={handleAproveitarSobra}
-        onDescartar={handleDescartarSobra}
-        onCancel={onCancel}
-      />
-      {/* `noValidate`: quem valida é o `handleSalvar` (as mensagens de sempre), não o navegador. */}
-      <LancLoteForm onSubmit={naoGravaPeloEnter} noValidate data-testid="form-lancamento-suplementacao">
-        {/* Progresso do salvamento (antes um diálogo por cima): fica no topo enquanto salva. */}
-        {salvando ? (
-          <div className="sticky top-0 z-10">
-            <LancLoteAviso tom="neutro" data-testid="suplementacao-progresso">
-              <div className="flex items-center justify-between gap-2">
-                <span role="status" aria-live="polite">
-                  <strong className="font-semibold">Salvando...</strong> {progresso.mensagem}
-                </span>
-                <span className="text-[11px] text-slate-500">{progresso.atual}/{progresso.total}</span>
-              </div>
-              <div
-                role="progressbar"
-                aria-label="Progresso do salvamento"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(percentualProgresso)}
-                className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
-              >
-                <div className="h-full rounded-full bg-[#40de63] transition-all duration-300" style={{ width: `${percentualProgresso}%` }} />
-              </div>
-            </LancLoteAviso>
-          </div>
-        ) : null}
-
-        {/* Enquanto salva, nada muda (o diálogo de progresso cobria a tela): os campos ficam travados. */}
-        <fieldset disabled={salvando} className="mk-ll m-0 min-w-0 border-0 p-0">
-          {/* Resumo do cocho: o que o lançamento vai usar. */}
-          <LancLoteAviso tom="neutro" data-testid="suplementacao-resumo-cocho">
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
-              <Info rotulo="Áreas">{areaNomesResolvidos.join(", ") || ponto?.area_vinculada_nome || "-"}</Info>
-              <Info rotulo="Depósito">{loadingPontoFresh ? "..." : (depositoVinculado?.nome_ponto || depositoOrigemNome || "Não vinculado")}</Info>
-              <Info rotulo="Lotes">{loadingLotes ? "..." : `${formatDecimal(lotes.length, 0, true)} lote(s) - ${formatDecimal(totalCabecas, 0, true)} cabeças`}</Info>
-              <Info rotulo="Peso médio">{pesoMedioGeral > 0 ? `${formatDecimal(pesoMedioGeral, 1)} kg` : "-"}</Info>
+    <LancLoteForm onSubmit={naoGravaPeloEnter} noValidate data-testid="form-lancamento-suplementacao" data-passo={passo}>
+      {/* Progresso do salvamento (antes um diálogo por cima): fica no topo enquanto salva. */}
+      {salvando ? (
+        <div className="sticky top-0 z-10">
+          <LancLoteAviso tom="neutro" data-testid="suplementacao-progresso">
+            <div className="flex items-center justify-between gap-2">
+              <span role="status" aria-live="polite">
+                <strong className="font-semibold">Salvando...</strong> {progresso.mensagem}
+              </span>
+              <span className="text-[11px] text-slate-500">{progresso.atual}/{progresso.total}</span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Progresso do salvamento"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(percentualProgresso)}
+              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+            >
+              <div className="h-full rounded-full bg-[#40de63] transition-all duration-300" style={{ width: `${percentualProgresso}%` }} />
             </div>
           </LancLoteAviso>
-          <AvisoSemPeso resumo={resumoPeso} totalCabecas={totalCabecas} baseEmGramas={baseEmGramas} />
+        </div>
+      ) : null}
 
-          {!depositoVinculado?.local_estoque_id ? (
-            <LancLoteAviso tom="neutro" data-testid="suplementacao-sem-deposito">Este cocho ainda não tem depósito vinculado. Lançamento sem baixa automática.</LancLoteAviso>
-          ) : null}
-          {semFormulacao ? (
-            <LancLoteAviso tom="ambar" role="alert" data-testid="suplementacao-sem-formulacao">
-              Não há formulação ativa nesta fazenda: o lançamento precisa de uma. Cadastre em{" "}
-              <a href={createPageUrl("Formulacoes")} className="font-semibold underline">Formulações</a> (menu Manejo) o produto pronto ou a batelada e o consumo (% PV ou g/cab/dia).
-            </LancLoteAviso>
-          ) : null}
+      {/* Enquanto salva, nada muda (o diálogo de progresso cobria a tela): os campos ficam travados. */}
+      <fieldset disabled={salvando} className="mk-ll m-0 min-w-0 border-0 p-0">
+        {semFormulacao ? (
+          <LancLoteAviso tom="ambar" role="alert" data-testid="suplementacao-sem-formulacao">
+            Não há formulação ativa nesta fazenda: o lançamento precisa de uma. Cadastre em{" "}
+            <a href={createPageUrl("Formulacoes")} className="font-semibold underline">Formulações</a> (menu Manejo) o produto pronto ou a batelada e o consumo (% PV ou g/cab/dia).
+          </LancLoteAviso>
+        ) : null}
 
-          <LancLoteGrade className="items-start">
+        {passo === 1 ? (
+          <PassoEncontrouCocho valores={passo1} onMudar={mudarPasso1} erroCampo={erroPasso1} />
+        ) : (
+          <>
+            {/* Voltar ao passo 1 (o que encontrou no cocho), com o que foi informado nele. */}
+            <button type="button" className="mk-ll__opcao" aria-label="Voltar ao passo 1: o que encontrou no cocho" onClick={() => setPasso(1)} data-testid="suplementacao-voltar-passo1">
+              <span>{textoDoPasso1(camposPasso1)}</span>
+              <span>Voltar</span>
+            </button>
+
             <LancField label="Data do abastecimento" required>
               <Input
                 type="date"
@@ -864,176 +926,210 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
                 className={LL_CTL}
               />
             </LancField>
-            <LancField label="Data fim consumo anterior">
-              <Input type="date" value={formData.data_fim_consumo_anterior} onChange={(e) => setFormData((prev) => ({ ...prev, data_fim_consumo_anterior: e.target.value }))} className={LL_CTL} />
-            </LancField>
-          </LancLoteGrade>
-
-          <LancField label="Formulação" required>
-            <B1Select
-              value={formData.formulacao_id}
-              onChange={(e) => {
-                const valor = e.target.value;
-                setFormData((prev) => ({ ...prev, formulacao_id: valor }));
-              }}
-              disabled={semFormulacao}
-              className={LL_CTL}
-            >
-              {formulacoesDisponiveis.map((f) => (
-                <option key={f.id} value={String(f.id)}>{rotuloDaFormulacao(f, produtoDaFormulacao(f))}</option>
-              ))}
-            </B1Select>
-          </LancField>
-
-          <LancLoteGrade className="items-start">
-            {/* D-PROD-310: a unidade ao lado da quantidade (kg e as conversões do cadastro do produto); o estoque é em kg. */}
-            {opcoesUnidade.length > 1 ? (
-              <LancField label="Unidade">
-                <B1Select value={unidadeDigitada || unidadeDeEstoqueDoProduto(produtoSelecionado)} onChange={(e) => trocarUnidade(e.target.value)} className={LL_CTL}>
-                  {opcoesUnidade.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </B1Select>
-              </LancField>
+            {atrasado ? (
+              <LancLoteAviso tom="ambar" data-testid="suplementacao-atrasado">{avisoAtrasado(formData.data_lancamento)}</LancLoteAviso>
             ) : null}
-            <div className="flex min-w-0 flex-col gap-1">
-              {unidadeDigitada ? (
-                <LancField label={`Quantidade fornecida (${unidadeDigitada})`} required>
-                  <Input type="text" inputMode="decimal" aria-label={`Quantidade fornecida (${unidadeDigitada})`} value={formData.quantidade_digitada} onChange={(e) => setFormData((prev) => ({ ...prev, quantidade_digitada: e.target.value }))} className={LL_CTL} placeholder="0" data-testid="suplementacao-quantidade-digitada" />
+
+            <LancField label="Formulação" required>
+              <B1Select
+                value={formData.formulacao_id}
+                onChange={(e) => {
+                  const valor = e.target.value;
+                  formulacaoEscolhida.current = true;
+                  setFormData((prev) => ({ ...prev, formulacao_id: valor }));
+                }}
+                disabled={semFormulacao}
+                className={LL_CTL}
+              >
+                {formulacoesDisponiveis.map((f) => (
+                  <option key={f.id} value={String(f.id)}>{rotuloDaFormulacao(f, produtoDaFormulacao(f))}</option>
+                ))}
+              </B1Select>
+            </LancField>
+
+            {!loadingLotes && linhaContexto ? (
+              <p className="mk-ll__texto" data-testid="suplementacao-linha-cocho">{linhaContexto}</p>
+            ) : null}
+
+            {ehHoje ? (
+              <ContadorDias
+                rotulo="Volto ao cocho em quantos dias?"
+                valor={diasVoltarCampo}
+                onChange={(v) => setDiasVoltarTexto(v)}
+                min={DIAS_VOLTAR_MIN}
+                max={DIAS_VOLTAR_MAX}
+                testId="suplementacao-dias-voltar"
+              />
+            ) : null}
+
+            {sugestao ? (
+              <LancLoteAviso tom="neutro" data-testid="suplementacao-sugestao">
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    Sugestão: <strong className="font-semibold">{textoDaSugestao(sugestao)}</strong>
+                  </span>
+                  <button type="button" className="mk-ll__btn mk-ll__btn--cinza" onClick={usarSugestao}>Usar sugestão</button>
+                </div>
+                <div className="text-[11px] text-slate-500" data-testid="suplementacao-sugestao-origem">{textoOrigemDaSugestao(sugestao)}</div>
+                {sugestao.aviso ? <div data-testid="suplementacao-sugestao-aviso">{sugestao.aviso}</div> : null}
+              </LancLoteAviso>
+            ) : null}
+
+            <LancLoteGrade className="items-start">
+              {/* D-PROD-310: a unidade ao lado da quantidade (kg e as conversões do cadastro do produto); o estoque é em kg. */}
+              {opcoesUnidade.length > 1 ? (
+                <LancField label="Unidade">
+                  <B1Select value={unidadeDigitada || unidadeDeEstoqueDoProduto(produtoSelecionado)} onChange={(e) => trocarUnidade(e.target.value)} className={LL_CTL}>
+                    {opcoesUnidade.map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </B1Select>
                 </LancField>
-              ) : (
-                <LancField label="Quantidade total fornecida (kg)" required>
-                  <Input type="text" inputMode="decimal" value={formData.quantidade_total_kg} onChange={(e) => setFormData((prev) => ({ ...prev, quantidade_total_kg: e.target.value }))} className={LL_CTL} placeholder="0,00" />
-                </LancField>
-              )}
-              {unidadeDigitada && quantidadeDigitadaCanonica ? (
-                <p className="mk-ll__item-rodape" data-testid="suplementacao-conversao">{textoDaConversao(produtoSelecionado, unidadeDigitada, quantidadeDigitadaCanonica, { uso: "venda" })}</p>
               ) : null}
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <LancField
-                label={
-                  <>
-                    Sobra no cocho (kg)
-                    {sobraHerdadaKg > 0 ? <span className="ml-1 font-semibold text-amber-700">• Herdada do ciclo anterior</span> : null}
-                  </>
-                }
-              >
-                <Input type="text" inputMode="decimal" aria-label="Sobra no cocho (kg)" value={formData.sobra_kg} onChange={(e) => setFormData((prev) => ({ ...prev, sobra_kg: e.target.value }))} className={LL_CTL} placeholder="Não medida" />
-              </LancField>
-            </div>
-          </LancLoteGrade>
-
-          {/* Saldo do depósito e a baixa automática. */}
-          {depositoVinculado?.local_estoque_id && produtoSelecionado ? (
-            <LancLoteAviso tom="neutro" data-testid="suplementacao-saldo-deposito">
-              <div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
-                <Info rotulo="Saldo depósito">{`${saldoNoDeposito.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${produtoSelecionado.unidade_medida || "KG"}`}</Info>
-                {suportaSacos && pesoPorSaco > 0 ? (
-                  <Info rotulo="Sacos">{`${kgParaSacos(saldoNoDeposito, pesoPorSaco).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} sacos`}</Info>
+              <div className="flex min-w-0 flex-col gap-1">
+                {unidadeDigitada ? (
+                  <LancField label="Quantidade colocada" required>
+                    <Input type="text" inputMode="decimal" aria-label="Quantidade colocada" value={formData.quantidade_digitada} onChange={(e) => setFormData((prev) => ({ ...prev, quantidade_digitada: e.target.value }))} className={LL_CTL} placeholder="0" data-testid="suplementacao-quantidade-digitada" />
+                  </LancField>
+                ) : (
+                  <LancField label="Quantidade colocada" required>
+                    <Input type="text" inputMode="decimal" aria-label="Quantidade colocada" value={formData.quantidade_total_kg} onChange={(e) => setFormData((prev) => ({ ...prev, quantidade_total_kg: e.target.value }))} className={LL_CTL} placeholder="0,00" data-testid="suplementacao-quantidade-kg" />
+                  </LancField>
+                )}
+                {unidadeDigitada && quantidadeDigitadaCanonica ? (
+                  <p className="mk-ll__item-rodape" data-testid="suplementacao-conversao">{textoDaConversao(produtoSelecionado, unidadeDigitada, quantidadeDigitadaCanonica, { uso: "venda" })}</p>
                 ) : null}
-                <Info rotulo="Baixa automática"><span className="text-emerald-700">Ativa</span></Info>
               </div>
-            </LancLoteAviso>
-          ) : null}
-          {/* D-PROD-282: produto com lote — sugestão FEFO, escolher e dividir, aviso de vencido. */}
-          {depositoVinculado?.local_estoque_id && produtoSelecionado?.controla_lote ? (
-            <CampoLotes
-              empresaId={empresaSelecionadaId}
-              produto={produtoSelecionado}
-              localId={depositoVinculado.local_estoque_id}
-              quantidade={quantidadeKg}
-              lotes={escolhaLote.lotes}
-              confirmaVencido={escolhaLote.confirmaVencido}
-              loteVencido={escolhaLote.loteVencido}
-              erroLote={escolhaLote.erroLote}
-              onMudar={(patch) => setEscolhaLote((atual) => ({ ...atual, ...patch }))}
-              desabilitado={salvando}
-              className=""
-              testId="suplementacao-lotes"
-            />
-          ) : null}
-          {depositoVinculado?.local_estoque_id && produtoSelecionado?.controla_lote && unidadeDigitada ? (
-            <p className="mk-ll__item-rodape" data-testid="suplementacao-lotes-em-estoque">{avisoLotesEmEstoque(produtoSelecionado)}</p>
-          ) : null}
-          {depositoVinculado?.local_estoque_id && formulacaoSelecionada && produtoSelecionado && saldoNoDeposito <= 0 ? (
-            <LancLoteAviso tom="vermelho" data-testid="suplementacao-sem-saldo">Produto sem saldo disponível neste depósito/local de estoque.</LancLoteAviso>
-          ) : null}
+            </LancLoteGrade>
+            {textoResumoQuantidade ? (
+              <p className="mk-ll__item-rodape" data-testid="suplementacao-resumo-quantidade">{textoResumoQuantidade}</p>
+            ) : null}
 
-          {/* Consumo por lote (novo lançamento): um item por lote, como os itens dos manejos. */}
-          {quantidadeKg > 0 && totalCabecas > 0 && lotes.length > 0 ? (
-            <LancLoteItens>
-              <button
-                type="button"
-                className="mk-ll__opcao"
-                aria-expanded={mostrarConsumoLote}
-                data-testid="suplementacao-consumo-por-lote"
-                onClick={() => setMostrarConsumoLote((prev) => !prev)}
-              >
-                <span>Consumo por Lote (novo lançamento)</span>
-                <span>{mostrarConsumoLote ? "Ocultar" : "Ver"}</span>
-              </button>
-              {mostrarConsumoLote
-                ? lotes.map((lote) => {
-                    const percentualConsumo = totalCabecas > 0 ? ((lote.quantidade_cabecas || 0) / totalCabecas) * 100 : 0;
-                    const pesoMedioLote = Number(lote.peso_medio_kg || 0);
-                    const quantidadeLoteKg = totalDisponivelNovo * (percentualConsumo / 100);
-                    const esperadoLote = consumoDoLote.get(lote.id)?.esperadoKgDia || 0;
-                    const duracaoLoteDias = lote.quantidade_cabecas > 0 && esperadoLote > 0
-                      ? Math.max(0, Math.round(safeDivide(quantidadeLoteKg, esperadoLote)))
-                      : duracaoDiasInteira;
-                    const dataReposicaoLote = (() => {
-                      const dataBase = parseDateLocal(formData.data_lancamento);
-                      if (!dataBase || duracaoLoteDias <= 0) return null;
-                      return new Date(dataBase.getTime() + duracaoLoteDias * 86400000);
-                    })();
-                    return (
-                      <LancLoteItem
-                        key={lote.id}
-                        titulo={lote.nome}
-                        sub={`Área: ${lote.area_atual_nome || areaNomesResolvidos.join(", ") || ponto.area_vinculada_nome || "-"} · ${formatDecimal(percentualConsumo, 1)}%`}
-                      >
-                        <Kpis
-                          className="mk-ll__cheio"
-                          colunas={5}
-                          itens={[
-                            { rotulo: "Cabeças", valor: formatDecimal(lote.quantidade_cabecas || 0, 0, true) },
-                            { rotulo: "Peso médio", valor: pesoMedioLote > 0 ? `${formatDecimal(pesoMedioLote, 0)} kg` : "-" },
-                            { rotulo: "Qtd. lote", valor: `${formatDecimal(quantidadeLoteKg, 2)} kg` },
-                            { rotulo: "Duração", valor: duracaoLoteDias > 0 ? `${formatDecimal(duracaoLoteDias, 0, true)} dia(s)` : "-" },
-                            { rotulo: "Próx. reposição", valor: dataReposicaoLote ? dataReposicaoLote.toLocaleDateString("pt-BR") : "-" },
-                          ]}
-                        />
-                      </LancLoteItem>
-                    );
-                  })
-                : null}
-            </LancLoteItens>
-          ) : null}
+            {/* D-PROD-282: produto com lote — sugestão FEFO, escolher e dividir, aviso de vencido. */}
+            {depositoVinculado?.local_estoque_id && produtoSelecionado?.controla_lote ? (
+              <CampoLotes
+                empresaId={empresaSelecionadaId}
+                produto={produtoSelecionado}
+                localId={depositoVinculado.local_estoque_id}
+                quantidade={quantidadeKg}
+                lotes={escolhaLote.lotes}
+                confirmaVencido={escolhaLote.confirmaVencido}
+                loteVencido={escolhaLote.loteVencido}
+                erroLote={escolhaLote.erroLote}
+                onMudar={(patch) => setEscolhaLote((atual) => ({ ...atual, ...patch }))}
+                desabilitado={salvando}
+                className=""
+                testId="suplementacao-lotes"
+              />
+            ) : null}
+            {depositoVinculado?.local_estoque_id && produtoSelecionado?.controla_lote && unidadeDigitada ? (
+              <p className="mk-ll__item-rodape" data-testid="suplementacao-lotes-em-estoque">{avisoLotesEmEstoque(produtoSelecionado)}</p>
+            ) : null}
+            {depositoVinculado?.local_estoque_id && formulacaoSelecionada && produtoSelecionado && saldoNoDeposito <= 0 ? (
+              <LancLoteAviso tom="vermelho" data-testid="suplementacao-sem-saldo">Produto sem saldo disponível neste depósito/local de estoque.</LancLoteAviso>
+            ) : null}
 
-          <LancField label="Observações">
-            <Textarea value={formData.observacoes} onChange={(e) => setFormData((prev) => ({ ...prev, observacoes: e.target.value }))} className={LL_CTL} rows={3} />
-          </LancField>
-        </fieldset>
+            <LancField label="Observações">
+              <Textarea value={formData.observacoes} onChange={(e) => setFormData((prev) => ({ ...prev, observacoes: e.target.value }))} className={LL_CTL} rows={3} />
+            </LancField>
+          </>
+        )}
+      </fieldset>
 
-        {/* Dentro do diálogo vira o ✕/✓ do cabeçalho; fora dele, o rodapé Cancelar + Salvar. */}
-        <LancLoteRodape
-          onCancelar={() => {
-            // Salvando, o ✕ (e o Esc da tela cheia) não fecha: o diálogo de progresso também não deixava.
-            if (!salvando) onCancel();
-          }}
-          cancelarDesabilitado={salvando}
-          tipoAcao="button"
-          onAcao={() => handleSalvar()}
-          textoAcao="Salvar novo ciclo"
-          textoEnviando="Registrando..."
-          enviando={salvando}
-          disabled={!botaoHabilitado}
-        />
-      </LancLoteForm>
-    </>
+      {/* Dentro do diálogo vira o ✕/✓ do cabeçalho; fora dele, o rodapé Cancelar + ação. Passo 1: "Continuar". */}
+      <LancLoteRodape
+        onCancelar={() => {
+          // Salvando, o ✕ (e o Esc da tela cheia) não fecha: o diálogo de progresso também não deixava.
+          if (!salvando) onCancel();
+        }}
+        cancelarDesabilitado={salvando}
+        tipoAcao="button"
+        onAcao={() => (passo === 1 ? continuar() : handleSalvar())}
+        textoAcao={passo === 1 ? "Continuar" : "Salvar novo ciclo"}
+        textoEnviando="Registrando..."
+        enviando={salvando}
+        disabled={passo === 1 ? false : !botaoHabilitado}
+      />
+    </LancLoteForm>
   );
 }
+
+/**
+ * D-PROD-439 — o passo 1 a partir do lançamento em edição (os campos da fatia 1). O lançamento antigo, sem
+ * eles, usa a sobra gravada (`sobra_kg`, que era a medida; "não medida" fica vazia e o passo 1 pede de novo).
+ * Lançamento novo → o passo 1 vazio.
+ * @param {{ payload?: any } | null} edicao
+ * @returns {import("./PassoEncontrouCocho").ValoresPasso1}
+ */
+function passo1DoEvento(edicao) {
+  const ev = edicao?.payload?.evento;
+  if (!ev) return { ...PASSO1_INICIAL };
+  // A vírgula decimal do campo (o domínio lê pt-BR: "12.5" seria 125).
+  const campo = (/** @type {unknown} */ v) => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
+  const naoMedida = ev.sobra_medida_kg == null && edicao?.payload?.fechamento?.sobraInformada === false;
+  const medida = ev.sobra_medida_kg ?? (naoMedida ? null : ev.sobra_kg);
+  const descartada = Number(ev.sobra_descartada_kg || 0);
+  const devolvida = Number(ev.sobra_devolvida_estoque_kg || 0);
+  const destino = descartada > 0 ? DESTINO_SOBRA.DESCARTE : devolvida > 0 ? DESTINO_SOBRA.DEVOLVER : Number(medida || 0) > 0 ? DESTINO_SOBRA.MANTER : "";
+  return {
+    sobraKg: campo(medida),
+    destino,
+    quantidadeDestinoKg: descartada > 0 ? campo(descartada) : devolvida > 0 ? campo(devolvida) : "",
+    motivoDescarte: typeof ev.sobra_motivo_descarte === "string" ? ev.sobra_motivo_descarte : "",
+    vazioDias: ev.vazio_dias == null ? "0" : String(ev.vazio_dias),
+    cochoPrecisa: typeof ev.cocho_precisa === "string" && ev.cocho_precisa ? ev.cocho_precisa : "NADA",
+  };
+}
+
+/** kg com até 2 casas, vírgula decimal. @param {number} v */
+const kgCurto = (v) => Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
+/**
+ * O que foi informado no passo 1, numa linha (o botão de voltar a ele):
+ * "Sobra no cocho: 40 kg · Descarte 30 kg (Molhado)", "Sobra no cocho: 0 kg · acabou há 2 dias · Limpar".
+ * @param {import("@/domain/suplementacao/lancamentoDoisPassos").CamposPasso1 | null} c
+ */
+function textoDoPasso1(c) {
+  if (!c) return "O que encontrou no cocho";
+  const partes = [`Sobra no cocho: ${kgCurto(c.sobra_medida_kg)} kg`];
+  if (c.sobra_medida_kg === 0) {
+    partes.push(c.vazio_dias ? `acabou há ${c.vazio_dias} ${c.vazio_dias === 1 ? "dia" : "dias"}` : "acabou hoje");
+  } else if (c.sobra_descartada_kg) {
+    partes.push(`Descarte ${kgCurto(c.sobra_descartada_kg)} kg${c.sobra_motivo_descarte ? ` (${ROTULO_MOTIVO_DESCARTE[c.sobra_motivo_descarte]})` : ""}`);
+  } else if (c.sobra_devolvida_estoque_kg) {
+    partes.push(`Devolver ao estoque ${kgCurto(c.sobra_devolvida_estoque_kg)} kg`);
+  } else {
+    partes.push("Manter no cocho");
+  }
+  if (c.cocho_precisa && c.cocho_precisa !== "NADA") partes.push(ROTULO_COCHO_PRECISA[c.cocho_precisa]);
+  return partes.join(" · ");
+}
+
+/**
+ * "18 sacos (450 kg)" com peso de saco; senão "430 kg".
+ * @param {{ sacos: number|null, sugeridoKg: number }} s
+ */
+const textoDaSugestao = (s) =>
+  s.sacos != null ? `${s.sacos} ${s.sacos === 1 ? "saco" : "sacos"} (${kgCurto(s.sugeridoKg)} kg)` : `${kgCurto(s.sugeridoKg)} kg`;
+
+/**
+ * D-PROD-439 — a quantidade em kg (a sugestão) na unidade escolhida, no formato do campo (vírgula, até 4 casas,
+ * sem separador de milhar). `unidade` '' = kg (a de estoque). Conversão MULTIPLICA: 1 unidade = fator kg;
+ * DIVIDE: 1 unidade = 1/fator kg. Sem conversão conhecida ou kg ≤ 0 → ''.
+ * @param {any} produto @param {string} unidade @param {number} kg
+ * @returns {string}
+ */
+export function quantidadeNaUnidade(produto, unidade, kg) {
+  const k = Number(kg);
+  if (!Number.isFinite(k) || !(k > 0)) return "";
+  const noCampo = (/** @type {number} */ n) => Number(n.toFixed(4)).toLocaleString("pt-BR", { maximumFractionDigits: 4, useGrouping: false });
+  if (!unidade) return noCampo(k);
+  const c = conversoesOferecidas(produto, "venda").find((x) => x.sigla === unidade);
+  const fator = Number(c?.fator);
+  if (!c || !(fator > 0)) return "";
+  return noCampo(c.operacao === "DIVIDE" ? k * fator : k / fator);
+}
+
 /**
  * D-PROD-201 — chave dos valores de uma baixa de estoque: mudou a chave depois
  * de a baixa ser feita, salvar de novo NÃO pode baixar outra vez. D-PROD-282: a escolha manual dos lotes entra na
@@ -1137,47 +1233,3 @@ const rotuloDaFormulacao = (f, produto) =>
       : ` (${formatDecimal(Number(f.percentual_pv_padrao || 0), 3)}% PV)`
   }${produto?.unidade_principal_estoque === "SACO" ? ` • Saco ${produto.peso_por_saco_kg}kg` : ""}`;
 
-/**
- * Uma informação do resumo ("Áreas: PASTO 07"), dentro de um `LancLoteAviso`.
- * @param {{ rotulo: string, children: React.ReactNode }} props
- */
-function Info({ rotulo, children }) {
-  return (
-    <div className="min-w-0 text-slate-500">
-      {rotulo}: <strong className="font-semibold text-slate-800">{children}</strong>
-    </div>
-  );
-}
-
-/**
- * Números de um painel (rótulo em cima, valor embaixo), sem caixa dentro de caixa.
- * @param {{ itens: Array<{ rotulo: string, valor: React.ReactNode, testId?: string }>, colunas?: 4 | 5, className?: string }} props
- */
-function Kpis({ itens, colunas = 4, className }) {
-  return (
-    <dl className={cn("mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5", colunas === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4", className)}>
-      {itens.map((item) => (
-        <div key={item.rotulo} className="min-w-0">
-          <dt className="text-[11px] text-slate-500">{item.rotulo}</dt>
-          <dd className="font-semibold text-slate-800" data-testid={item.testId}>{item.valor}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/**
- * D-PROD-201 — aviso de cabeças sem peso (elas não entram na média; antes entravam como 0 kg).
- * D-PROD-210: na base g/cab/dia a meta não usa peso — o aviso de falta de peso não aparece.
- * @param {{ resumo: ReturnType<typeof resumoPesoDosLotes>, totalCabecas: number, baseEmGramas?: boolean }} props
- */
-function AvisoSemPeso({ resumo, totalCabecas, baseEmGramas = false }) {
-  if (!(totalCabecas > 0) || baseEmGramas || !(resumo.cabecasSemPeso > 0)) return null;
-  return (
-    <LancLoteAviso tom="ambar" data-testid="suplementacao-sem-peso">
-      {resumo.cabecasComPeso > 0
-        ? `${formatDecimal(resumo.cabecasSemPeso, 0, true)} cabeça(s) sem peso (${resumo.lotesSemPeso.map((l) => l.nome).filter(Boolean).join(", ") || "lote sem nome"}): o consumo esperado usa o peso médio dos lotes com peso.`
-        : "Nenhum lote do pasto tem peso: o consumo esperado por %PV não é calculado. Registre uma pesagem."}
-    </LancLoteAviso>
-  );
-}

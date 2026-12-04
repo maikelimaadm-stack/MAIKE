@@ -5,16 +5,12 @@
  * lendo posições quando a empresa está ativada e DetalhesLote sem validação
  * temporal do navegador nem PATCH/POST legado no modo ledger.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 import { corpoTransferenciaLedger, ehPosicaoDoLedger } from '@/domain/lotes/manejoRebanho';
-import { enviarTransferenciaLedger, mensagemDaTransferenciaLedger, CODIGO_OFFLINE } from '@/services/manejoRebanhoService';
+import { mensagemDaTransferenciaLedger } from '@/services/manejoRebanhoService';
 
-const memoria = () => {
-  const m = new Map();
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m };
-};
 const BOI = 'Boi 25 a 36 meses';
 const P = (id, numero, qtd, categoria = BOI) => ({ id, __posicao: true, numero_lote: numero, quantidade_cabecas: qtd, categoria, area_atual_id: 'A' });
 
@@ -39,25 +35,8 @@ describe('R2E corpo da transferência no ledger', () => {
   });
 });
 
-describe('R2E envio e mensagens', () => {
-  const corpo = { empresa_id: 'e', area_destino_id: 'B', data_movimentacao: '2026-11-01T12:00:00.000Z', itens: [{ posicao_id: 'p', quantidade: 1 }] };
-  it('offline: recusa ANTES de requisição e sem fila; online: corpo enviado sem campos locais', async () => {
-    const enviar = vi.fn().mockResolvedValue({ movimentacao: { id: 'm' } });
-    const storage = memoria();
-    await expect(enviarTransferenciaLedger(corpo, { escopo: 'c:u', enviar, online: () => false, storage })).rejects.toMatchObject({ code: CODIGO_OFFLINE });
-    expect(enviar).not.toHaveBeenCalled();
-    await enviarTransferenciaLedger(corpo, { escopo: 'c:u', enviar, online: () => true, storage });
-    const enviado = enviar.mock.calls[0][0];
-    expect(Object.keys(enviado).sort()).toEqual(['area_destino_id', 'data_movimentacao', 'empresa_id', 'itens', 'operation_id']);
-    expect([...storage.m.keys()]).toEqual([]);
-  });
-  it('resultado desconhecido reaproveita a chave no reenvio do mesmo conteúdo', async () => {
-    const storage = memoria();
-    const enviar = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce({ replay: true });
-    await expect(enviarTransferenciaLedger(corpo, { escopo: 'c:u', enviar, online: () => true, storage })).rejects.toThrow();
-    await enviarTransferenciaLedger(corpo, { escopo: 'c:u', enviar, online: () => true, storage });
-    expect(enviar.mock.calls[0][0].operation_id).toBe(enviar.mock.calls[1][0].operation_id);
-  });
+// O envio (com e sem internet, pelo motor de sincronização) é testado em `rebanhoSemInternetD429.test.js`.
+describe('R2E mensagens', () => {
   it('veredito temporal do servidor vira mensagem com data, área, disponível e pedido', () => {
     const erro = Object.assign(new Error('x'), { code: 'API_OPERATION_FAILED', cause: { code: 'REBANHO_SALDO_HISTORICO_NEGATIVO', details: { data: '2026-11-01', area_nome: 'PASTO A', disponivel: 400, pedido: 450 } } });
     expect(mensagemDaTransferenciaLedger(erro)).toBe('Saldo insuficiente em PASTO A no dia 01/11/2026. Disponível na data: 400 cab; pedido: 450 cab. Nada foi gravado.');
@@ -75,7 +54,7 @@ describe('R2E mapa e DetalhesLote no modo ledger', () => {
   it('transferência no ledger: um comando, sem validarOrdemTemporal, sem PATCH/POST/criarLote; PR174-R1: todas as operações abrem (sem seMigrado)', () => {
     const fonte = readFileSync('src/components/mapa/DetalhesLote.jsx', 'utf8');
     const ledger = fonte.slice(fonte.indexOf('      if (modoLedger) {'), fonte.indexOf('    onSuccess: async'));
-    expect(ledger).toMatch(/enviarTransferenciaLedger\(\{ operation_id: chaveTransferenciaLedger\.current, \.\.\.corpo \}/);
+    expect(ledger).toMatch(/registrarComandoDoRebanho\('transferencia', corpo, \{\s*operationId: chaveTransferenciaLedger\.current/);
     expect(ledger).not.toMatch(/validarOrdemTemporal|atualizarLote|criarMovimentacao|criarLote|registrarManejoLote/);
     expect(ledger).toMatch(/return resposta\?\.movimentacao/);
     expect(ledger.length).toBeGreaterThan(0);
@@ -89,16 +68,14 @@ describe('R2E mapa e DetalhesLote no modo ledger', () => {
     const abrirManejo = fonte.slice(fonte.indexOf('  const abrirManejo = (abrir) => {'), fonte.indexOf('  // Listener para abrir movimentação via drag-and-drop'));
     expect(abrirManejo).toMatch(/if \(!modoLedger\) \{\s*recusarManejoSemLedger\(\);\s*return;\s*\}\s*abrir\(true\);/);
   });
-  it('PR174-R1 sobras no ledger: passo SEPARADO depois do comando; falha vira aviso explícito (sem falso sucesso)', () => {
+  it('D-PROD-440 (fatia 4): a transferência no ledger é UM comando; nada de lançamento de sobra nem fechamento do cocho pelo app', () => {
     const fonte = readFileSync('src/components/mapa/DetalhesLote.jsx', 'utf8');
     const ledger = fonte.slice(fonte.indexOf('      if (modoLedger) {'), fonte.indexOf('    onSuccess: async'));
-    const iCmd = ledger.indexOf('await enviarTransferenciaLedger(');
-    const iSobras = ledger.indexOf('await registrarSobrasNoDestino(posicoesAtuais)');
-    expect(iCmd).toBeGreaterThan(-1);
-    expect(iSobras).toBeGreaterThan(iCmd);
+    expect(ledger.indexOf("await registrarComandoDoRebanho('transferencia'")).toBeGreaterThan(-1);
     expect(ledger).not.toMatch(/ainda não está disponível no controle por posições/);
-    expect(ledger).toMatch(/avisoSobrasLedger\.current = `Transferência registrada, mas as sobras do cocho NÃO foram registradas/);
-    expect(fonte).toMatch(/toast\.warning\(avisoSobrasLedger\.current\)/);
+    // O servidor abre/fecha as passagens do cocho na mesma transação: o app não abre lançamento nem fecha ciclo.
+    expect(fonte).not.toMatch(/registrarSobrasNoDestino|criarEventoSuplementacao|registrarSuplementacaoEmLote|sobras_destino_aproveitar/);
+    expect(ledger).not.toMatch(/fechamentos/);
   });
 });
 

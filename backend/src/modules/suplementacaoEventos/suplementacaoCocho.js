@@ -23,6 +23,45 @@ export const CAMPOS_RESERVADOS_SUPLEMENTACAO = Object.freeze([
   'reaberto_por_cancelamento',
   'fechado_por_tipo',
   'fechado_por_evento_id',
+  // D-PROD-438 (cocho, fatia 2): o que o fechamento ensinou ao fator do grupo (o servidor grava e desfaz).
+  'fatores_aprendidos',
+  // D-PROD-440 (cocho, fatia 4): as PASSAGENS (na linha) e o resumo do ciclo pelas passagens (no evento) — só o
+  // servidor grava, na mesma transação da movimentação do gado ou do fechamento (`passagensCocho.js`).
+  'passagem_chave',
+  'passagem_de',
+  'passagem_ate',
+  'passagem_cabecas',
+  'passagem_esperado_cab_dia_kg',
+  'passagem_fator',
+  'passagem_saldo_inicial_kg',
+  'passagem_estimada',
+  'passagem_comecou_saldo_estimado',
+  'passagem_fim',
+  'passagem_consumo_kg',
+  'passagem_custo_kg_total',
+  'passagem_reajuste',
+  'passagem_reajuste_fator',
+  'passagem_limitada_pelo_saldo',
+  'passagem_aberta_por',
+  'passagem_fechada_por',
+  'ritmo_trechos',
+  'saldo_ponto',
+  'base_ciclo_kg',
+  'sobra_medida_fechamento_kg',
+  'dias_sem_grupo',
+  'recalculado_em',
+  'recalculado_por',
+  'recalculo_indisponivel',
+  // D-PROD-443 (cocho, fatia 6): a perda pelo descarte e a devolução da sobra ao depósito — só o servidor grava, na
+  // transação do lançamento (`sobraNoEstoqueCocho.js`).
+  'perda_descarte_kg',
+  'perda_custo_kg',
+  'perda_valor',
+  'perda_ciclo_evento_id',
+  'devolucao_situacao',
+  'devolucao_movimentacao_id',
+  'devolucao_custo_kg',
+  'devolucao_valor',
 ]);
 
 /**

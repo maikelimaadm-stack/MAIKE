@@ -328,6 +328,26 @@ describe('R5 conv. — regras de cada comando sobre posições', () => {
     assert.deepEqual([depois.quantidade_cabecas, Number(depois.peso_medio_kg)], [40, 412]);
   });
 
+  test('R4b (D-PROD-435): mudança entre duas categorias do cadastro da MESMA faixa oficial (mamando → desmama) com a categoria de onde sai; sem as duas → 400; a de onde sai filtra os grupos', async () => {
+    const c = await cenario();
+    const BEZERRO = 'Bezerro 0 a 12 meses';
+    const cm = (nome, idade_minima_meses, idade_maxima_meses) =>
+      prisma().categoriaManejo.create({ data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, curva_ganho_id: c.curva.id, nome, sexo: 'Macho', idade_minima_meses, idade_maxima_meses, ativo: true } });
+    const mamando = await cm('BEZERRO MAMANDO', 0, 8);
+    const desmama = await cm('BEZERRO DESMAMA', 9, 12);
+    await ok(rebanho(c, 'Nascimento', [{ categoria_mae: VACA, sexo: 'Macho', quantidade: 5 }]));
+    const linha = (quantidade, extra = {}) => [{ categoria_atual: BEZERRO, categoria_nova: BEZERRO, quantidade, ...extra }];
+    const ids = { categoria_manejo_id_atual: mamando.id, categoria_manejo_id_novo: desmama.id };
+    await exigirNadaGravado(c, () => rebanho(c, 'Mudança de Categoria', linha(2)), 400);
+    await exigirNadaGravado(c, () => rebanho(c, 'Mudança de Categoria', linha(2, { categoria_manejo_id_atual: mamando.id, categoria_manejo_id_novo: mamando.id })), 400);
+    await ok(rebanho(c, 'Mudança de Categoria', linha(2, ids)));
+    const grupos = async () => Object.fromEntries((await prisma().posicaoRebanho.findMany({ where: { cliente_id: c.cliente.id, categoria: BEZERRO } }))
+      .map((p) => [p.categoria_manejo_nome, p.quantidade_cabecas]));
+    assert.deepEqual(await grupos(), { 'BEZERRO MAMANDO': 3, 'BEZERRO DESMAMA': 2 });
+    // Só o grupo de onde sai conta: 4 do mamando (3) é saldo insuficiente, mesmo com 5 bezerros no pasto.
+    await exigirNadaGravado(c, () => rebanho(c, 'Mudança de Categoria', linha(4, ids), { data_movimentacao: '2026-11-03' }), 409, 'MANEJO_SALDO_INSUFICIENTE');
+  });
+
   test('R4: mudança de categoria — uma linha de 70 sobre duas posições (40 + 30) conserva 70; categoria de manejo casa pela oficial DERIVADA de sexo + faixa de idade (nunca pelo nome): "BOI + 36 MESES" Macho 37+ resolve Touro + 36 meses; nome igual ao texto oficial sem faixa não casa; id de categoria de outra faixa → 409 MANEJO_CATEGORIA_INVALIDA; duas ativas derivando a mesma oficial sem escolha → 409 MANEJO_CATEGORIA_AMBIGUA', async () => {
     const c = await cenario();
     const TOURO = 'Touro + 36 meses';

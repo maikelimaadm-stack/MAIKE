@@ -1,4 +1,5 @@
 import { safeDivide } from "../utils/pecuariaUtils";
+import { ratearCicloPelasPassagens } from "@/domain/suplementacao/saldoDoCocho";
 
 const DAY_MS = 86400000;
 
@@ -162,4 +163,34 @@ export function alocacoesPeloRebanhoDoPasto({ periodos = [], consumoTotalPeriodo
       timeline: [],
     };
   });
+}
+/**
+ * D-PROD-440 (fatia 4) — a alocação do período pelas PASSAGENS do cocho (as linhas com `passagem_de`, gravadas pelo
+ * servidor quando o gado entra ou sai do pasto): quem saiu fica com o consumo estimado dele e as demais dividem o
+ * resto pelo esperado/dia × dias de cada uma (`ratearCicloPelasPassagens`, a mesma conta do servidor). A chave de
+ * cada alocação é o id da LINHA (`loteId` = `linhaId`): a mesma posição pode ter mais de uma passagem no ciclo.
+ *
+ * @param {object} p
+ * @param {Array<any>} p.passagens linhas de suplementação com `passagem_de`
+ * @param {string} p.inicio dia do lançamento (AAAA-MM-DD)
+ * @param {string} p.fim dia do fechamento (exclusivo)
+ * @param {number} [p.consumoTotalPeriodo]
+ * @param {number} [p.vazioDias]
+ */
+export function alocacoesPelasPassagens({ passagens = [], inicio, fim, consumoTotalPeriodo = 0, vazioDias = 0 }) {
+  const r = ratearCicloPelasPassagens({ baseKg: Number(consumoTotalPeriodo || 0), sobraMedidaKg: 0, passagens, inicio, fim, vazioDias });
+  return r.linhas.map((l) => ({
+    loteId: l.passagemId,
+    linhaId: l.passagemId,
+    posicaoId: l.posicaoId,
+    cabecasAtuais: l.cabecas,
+    diasAtivos: l.dias,
+    animalDias: l.cabecas * l.dias,
+    percentualParticipacao: l.percentual,
+    consumoTotalLotePeriodoKg: l.consumoKg,
+    consumoPorCabecaDiaKg: l.porCabecaDiaKg ?? 0,
+    esperadoKg: l.esperadoKg,
+    estimada: l.estimada,
+    timeline: [],
+  }));
 }

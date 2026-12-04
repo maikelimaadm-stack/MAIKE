@@ -269,6 +269,19 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-415 (etapa 3D): CONTRACT — os nomes do plano nas colunas da entrada (numero_entrada, tipo, area_destino_*),
   // com o índice único e a FK renomeados; nada apagado (entrada em MIGRATIONS_CONTRACT_APROVADAS).
   '20261205100000_rebanho_cadanimais_renomes_contract': '87fae5a710d21d02ba916644ff2941f1af150074ea4ff528192a4a048c722185',
+  // D-PROD-437 (cocho, fatia 1): EXPAND — 5 colunas anuláveis, sem DEFAULT, na LEITURACOCHO (sobra estimada e esperada,
+  // desvio, motivo do desvio e o que o cocho precisa). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
+  '20261206100000_leitura_cocho_sobra': '323e6faab3786cb214dc9537195a5af94767e189bbce917c7bee9ffa944e1b2f',
+  // D-PROD-438 (cocho, fatia 2): EXPAND — 1 coluna anulável, sem DEFAULT, na PosicaoRebanho (o fator de consumo do
+  // grupo, aprendido no fechamento do ciclo do cocho). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
+  '20261207100000_posicao_rebanho_fator_consumo': '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89',
+  // ATIVIDADES-A (Tipo de atividade): EXPAND — a tabela nova TipoAtividade (recomeço depois da D-PROD-383), com RLS,
+  // índices tenant-first e 3 CHECKs nela; no TipoTarefa antigo, 2 colunas anuláveis sem DEFAULT ("Gera atividade"),
+  // o índice não único e a FK composta (cliente_id, tipo_atividade_id) para a tabela nova, ON DELETE RESTRICT.
+  '20261208100000_tipo_atividade_cadastro': '262a31e7b1f1ba0ecd65a0af63e0c3aa3b63304cd67634e0eaed58aa8b54d43d',
+  // D-PROD-442 (cocho, fatia 5b): CONTRACT — sai a coluna "acesso" da LEITURACOCHO, com o CHECK dela; nada mais muda
+  // (entrada em MIGRATIONS_CONTRACT_APROVADAS).
+  '20261209100000_leitura_cocho_acesso_contract': '1c07e99df30c30ff96526145db1fd43ec58f20704f130209accc8ac9a122d340',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -363,7 +376,8 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * (formato de sempre, sem DROP TABLE e sem resto: a ativação das fazendas vazias, a FK, os 3 índices e as 10 colunas
  * do saldo e do nome do cabeçalho da entrada; a FK, o índice e as 2 colunas de lote da tarefa) e D-PROD-415 (formato
  * de sempre, sem DROP e sem resto: os RENAME das 4 colunas da entrada para os nomes do plano, do índice único do número
- * e da FK da área). São vinte e três.
+ * e da FK da área) e D-PROD-442 (formato de sempre, sem DROP TABLE e sem resto: o CHECK e a coluna "acesso" da leitura
+ * de cocho). São vinte e quatro.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1003,6 +1017,24 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
     ]),
   }),
   // <<< D-PROD-415
+  // >>> D-PROD-442 (gerado do texto pinado da migration)
+  // D-PROD-442 (cocho, fatia 5b): sai a coluna "acesso" da leitura de cocho. Formato de sempre (como a D-PROD-183), sem
+  // DROP TABLE e sem resto: depois da guarda (hash pinado; a tabela existe, a coluna "acesso" e o CHECK dela existem com
+  // o nome pinado; nenhuma rotina cita "LEITURACOCHO"; trava "LEITURACOCHO" em ACCESS EXCLUSIVE; NÃO depende de a
+  // tabela estar vazia), EXATAMENTE as 2 instruções abaixo, nesta ordem (texto pinado): o DROP CONSTRAINT do CHECK do
+  // acesso e o DROP COLUMN. CASCADE, IF EXISTS, outra coluna ou outra tabela → CONTRACT_ALTER_FORA_DO_CONTRATO.
+  // A guarda só cita a tabela das leituras de cocho.
+  '20261209100000_leitura_cocho_acesso_contract': Object.freeze({
+    decisao: 'D-PROD-442',
+    guarda_sha256: 'bd057cd4662224aa459be59167ecc240aa2be871c2dcba8ee947cfd06722043a',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['LEITURACOCHO']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "LEITURACOCHO" DROP CONSTRAINT "LEITURACOCHO_acesso_check"',
+      'ALTER TABLE "LEITURACOCHO" DROP COLUMN "acesso"',
+    ]),
+  }),
+  // <<< D-PROD-442
 });
 
 /**

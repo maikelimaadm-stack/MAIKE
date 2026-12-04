@@ -77,10 +77,18 @@ registrarTipoDeEnvio({
  */
 export const cancelarLancamentoCochoSemInternet = async ({ evento, motivo, operationId }) => {
   let estorno = null;
+  // D-PROD-443: o lançamento que devolveu sobra ao depósito (Entrada `devolucao_suplementacao`): o cancelamento a
+  // desfaz no servidor; aqui, só a visão do saldo (sai do local onde a devolução entrou).
+  let estornoDevolucao = null;
   try {
     const movimentos = await getMapaCachedData('movimentacaoEstoque', evento.empresa_id);
-    const mov = (Array.isArray(movimentos) ? movimentos : []).find((m) => m?.id && m.id === evento.movimentacao_estoque_id);
+    const lista = Array.isArray(movimentos) ? movimentos : [];
+    const mov = lista.find((m) => m?.id && m.id === evento.movimentacao_estoque_id);
     if (mov) estorno = { produto_id: mov.produto_id, local_id: mov.local_estoque_origem, quantidade: Number(mov.quantidade) || 0, data: mov.data_movimentacao ?? null };
+    const devolucao = evento.devolucao_movimentacao_id ? lista.find((m) => m?.id && m.id === evento.devolucao_movimentacao_id) : null;
+    if (devolucao?.local_estoque_destino && devolucao.produto_id) {
+      estornoDevolucao = { produto_id: devolucao.produto_id, local_id: devolucao.local_estoque_destino, quantidade: Number(devolucao.quantidade) || 0, data: devolucao.data_movimentacao ?? null };
+    }
   } catch {
     // sem a cópia do movimento, o saldo só volta quando o cancelamento subir
   }
@@ -93,6 +101,7 @@ export const cancelarLancamentoCochoSemInternet = async ({ evento, motivo, opera
       ponto_nome: evento.ponto_nome ?? null,
       motivo: String(motivo ?? '').trim(),
       estorno,
+      ...(estornoDevolucao ? { estorno_devolucao: estornoDevolucao } : {}),
     },
     { empresaId: evento.empresa_id, operationId }
   );

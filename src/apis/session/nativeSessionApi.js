@@ -103,6 +103,7 @@ const contextoValido = (corpo) =>
  * estado que abriu o defeito de replay cruzado da P4.1-R1.
  */
 const descartarSessaoLocal = () => {
+  esquecerConfirmacaoDoContexto();
   clearNativeToken();
   clearOfflineTenant();
   esquecerSessaoOffline();
@@ -161,7 +162,7 @@ export const login = async (credenciais) => {
   setNativeToken(corpo.token, { lembrar });
 
   try {
-    await obterContexto();
+    await obterContexto({ reaproveitar: false });
   } catch (erro) {
     descartarSessaoLocal();
     throw isApiError(erro) ? erro : new ApiError(API_ERROR_CODES.OPERATION_FAILED, ctx('login'));
@@ -252,8 +253,51 @@ export const concluirTrocaSenhaInicial = async ({ senhaAtual, novaSenha }) => {
  *
  * @returns {Promise<ContextoDeSessao>}
  */
-export const obterContexto = async () => {
+/**
+ * D-PROD-426 — a última confirmação do servidor, reaproveitada por poucos segundos: na abertura, a sessão, o menu e o
+ * Mapa Geral pediam `/auth/contexto` três vezes seguidas. Só vale para o MESMO token (saiu, entrou outra conta ou o
+ * token foi renovado: pergunta de novo) e só guarda confirmação, nunca falha. O token é reconhecido pela geração dele
+ * (`geracaoDoToken`, que muda a cada token gravado ou apagado): só o cliente HTTP lê o token (P4-NATIVE-HTTP-BOUNDARY).
+ * @type {{ geracao: number, em: number, corpo: any } | null}
+ */
+let ultimaConfirmacao = null;
+const CONFIRMACAO_VALE_MS = 15_000;
+
+/** Esquece a confirmação reaproveitável (saída da conta; testes). */
+export const esquecerConfirmacaoDoContexto = () => {
+  ultimaConfirmacao = null;
+};
+
+/**
+ * @param {boolean} reaproveitar `false` (a confirmação da sessão): pergunta sempre ao servidor e guarda a resposta
+ * @returns {Promise<any>}
+ */
+const pedirContexto = async (reaproveitar) => {
+  const temToken = hasNativeToken();
+  const geracao = geracaoDoToken();
+  const agora = Date.now();
+  if (
+    reaproveitar &&
+    temToken &&
+    ultimaConfirmacao &&
+    ultimaConfirmacao.geracao === geracao &&
+    agora - ultimaConfirmacao.em < CONFIRMACAO_VALE_MS
+  ) {
+    return structuredClone(ultimaConfirmacao.corpo);
+  }
   const corpo = await nativeRequest('/auth/contexto', { autenticado: true }, ctx('obterContexto'));
+  if (temToken && contextoValido(corpo) && hasNativeToken() && geracaoDoToken() === geracao) {
+    ultimaConfirmacao = { geracao, em: Date.now(), corpo: structuredClone(corpo) };
+  }
+  return corpo;
+};
+
+/**
+ * @param {{ reaproveitar?: boolean }} [opcoes] `reaproveitar: false` — a confirmação da sessão (`restaurarSessao`)
+ *   sempre pergunta ao servidor; quem só quer saber quem está logado (o usuário do menu, das telas) reaproveita.
+ */
+export const obterContexto = async ({ reaproveitar = true } = {}) => {
+  const corpo = await pedirContexto(reaproveitar);
   if (!contextoValido(corpo)) {
     throw new ApiError(API_ERROR_CODES.OPERATION_FAILED, ctx('obterContexto'));
   }
@@ -343,7 +387,7 @@ export const restaurarSessao = async () => {
   if (!hasNativeToken()) return { autenticado: false, contexto: null };
 
   try {
-    return { autenticado: true, contexto: await obterContexto() };
+    return { autenticado: true, contexto: await obterContexto({ reaproveitar: false }) };
   } catch (erro) {
     // O único caso em que o servidor se pronunciou sobre a credencial. Deixar
     // um token recusado guardado só produz um 401 por requisição até alguém

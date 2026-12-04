@@ -44,10 +44,13 @@ import { buildMapaAlertasSuplementacao } from "../components/mapa/mapaAlertasSup
 import { normalizeText } from "../components/suplementacao/estoqueSuplementacaoUtils";
 import { BASEMAP_IDS, CENTRO_PADRAO } from "@/lib/maplibre/basemap.js";
 import { createEditorMap } from "@/lib/maplibre/lifecycle.js";
+import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
+import { EVENTO_SERVIDOR_DE_VOLTA } from "@/lib/app/servidorDeVolta";
+import { useVoltar } from "@/lib/app/botaoVoltar";
 import { useLocalizacaoNoMapa } from "@/components/mapa/useLocalizacaoNoMapa";
 import { boundsDasAreas, lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
 import { parseVertices } from "@/lib/geografia/coords.js";
-import { fraseDoLotePego, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
+import { fraseDoLotePego, fraseDoMoverLotes, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
 import useBasemap from "../components/mapa/useBasemap";
 import BasemapAtribuicao from "../components/mapa/BasemapAtribuicao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -60,7 +63,8 @@ import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
 import { casarNomes } from "@/domain/assistente/filtroTela";
 import { mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "@/lib/maplibre/falhaWebGL";
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
-import { fecharMapaGoogleAberto, gravarPreferenciaMapaGoogle, limparMapaGoogleOrfao, temMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
+import { fecharMapaGoogleAberto, limparMapaGoogleOrfao, marcarFalhaDoMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
+import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 /** D-PROD-366: o mapa do Google (nativo no app, Maps JavaScript API no site) só é carregado quando ligado. */
 const MapaGoogleNativo = componenteSobDemanda(() => import("@/components/mapa/MapaGoogleNativo.jsx"));
@@ -94,10 +98,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [mapEpoch, setMapEpoch] = useState(0);
   const [mapInstance, setMapInstance] = useState(null);
   const [mapType, setMapTypeState] = useState('satellite');
-  // D-PROD-366: mapa do Google (no app o nativo, com o plugin no APK; no site o Maps JavaScript API) + escolha do
-  // aparelho. Decidido ao abrir a página:
-  // trocar a escolha recarrega a página.
+  // D-PROD-366/445: o mapa do Google (no app o nativo, com o plugin no APK; no site o Maps JavaScript API) é O mapa,
+  // sem escolha. Decidido ao abrir a página; só a falha dele leva ao outro mapa, até fechar.
   const [mapaGoogle] = useState(() => usarMapaGoogle());
+  // D-PROD-426: com o mapa do Google a biblioteca do mapa do site nem carrega.
+  const mapLibrePronta = useMapLibrePronta(!mapaGoogle);
   const [prefShowAreas, setShowAreas] = useState(true);
   const [prefShowPontos, setShowPontos] = useState(true);
   const [prefShowLinhas, setShowLinhas] = useState(true);
@@ -138,6 +143,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-213: Resumo do Rebanho (abre pelo cartão do resumo inferior).
   const [showResumoRebanho, setShowResumoRebanho] = useState(false);
   const [selectedLote, setSelectedLote] = useState(null);
+  /** D-PROD-430: a movimentação aberta pelo arrastar ou pelos dois toques, sem os detalhes ao fundo. */
+  const [movimentacaoSozinha, setMovimentacaoSozinha] = useState(/** @type {{ lotes: any[], destinoId: string|null, chave: number } | null} */ (null));
   const [showDetalhesArea, setShowDetalhesArea] = useState(false);
   const [selectedArea, setSelectedArea] = useState(null);
   const [showDetalhesPontoSupl, setShowDetalhesPontoSupl] = useState(false);
@@ -706,7 +713,8 @@ export default function MapaGeral({ ativo = true } = {}) {
     return { ...lote, alertas };
   }), [lotes, alertasMapa]);
 
-  const categorias = useMemo(() => [...new Set(lotes.map((l) => l.categoria).filter(Boolean))].sort(), [lotes]);
+  // D-PROD-435: filtro, cores e legenda pela categoria do cadastro.
+  const categorias = useMemo(() => [...new Set(lotes.map((l) => categoriaDoGrupo(l)).filter(Boolean))].sort(), [lotes]);
   const identificadores = useMemo(() => [...new Set(lotes.map((l) => l.identificador_nome || l.identificador_sigla).filter(Boolean))].sort(), [lotes]);
   const tiposPastagem = useMemo(() => [...new Set(areas.map((a) => a.tipo_pastagem).filter(Boolean))].sort(), [areas]);
   const sistemasProdutivos = useMemo(() => [...new Set(lotes.map((l) => l.sistema_produtivo).filter(Boolean))].sort(), [lotes]);
@@ -815,7 +823,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   // Filtrar lotes
   const lotesFiltrados = useMemo(() => filtrarLotesPorArea(lotesComAlerta, { filtroAreaAtivo, areaIdsFiltrados }).filter((lote) => {
     if (!filtrosDeLoteValem) return true;
-    if (!filtroInclui(filtroCategoria, lote.categoria)) return false;
+    if (!filtroInclui(filtroCategoria, categoriaDoGrupo(lote))) return false;
     const identificadorLote = lote.identificador_nome || lote.identificador_sigla || '';
     if (!filtroInclui(filtroIdentificador, identificadorLote)) return false;
     if (showAlertas && !filtroInclui(filtroStatus, lote.alertas.length ? 'com_alerta' : 'sem_alerta')) return false;
@@ -921,7 +929,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (modoColoracao === 'categoria_gado') {
       const lotesNaArea = lotes.filter((l) => l.area_atual_id === area.id);
       if (lotesNaArea.length === 0) return '#d1d5db';
-      const cat = lotesNaArea[0].categoria;
+      const cat = categoriaDoGrupo(lotesNaArea[0]);
       return categoriasGadoCores[cat] || '#94a3b8';
     }
     if (modoColoracao === 'ua_ha') {
@@ -966,6 +974,8 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // ─── Inicializar Mapa (MapLibre, uma instância; recriada só por retry) ───
   useEffect(() => {
+    // D-PROD-426: a biblioteca do mapa carrega só agora (fora do pacote inicial).
+    if (!mapLibrePronta) return undefined;
     let cancelled = false;
     setMapLoadError(null);
     const t = window.setTimeout(() => {
@@ -1032,7 +1042,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       window.clearTimeout(t);
       teardownMapInstance();
     };
-  }, [teardownMapInstance, mapEpoch]);
+  }, [teardownMapInstance, mapEpoch, mapLibrePronta]);
 
   const retryMapa = useCallback(() => {
     teardownMapInstance();
@@ -1202,7 +1212,12 @@ export default function MapaGeral({ ativo = true } = {}) {
   const lugarDe = (c) => (c && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng)) ? { lat: Number(c.lat), lng: Number(c.lng) } : null);
 
   // D-PROD-414: mover lotes no mapa do Google por dois toques (o Google não arrasta os ícones dos lotes)
-  const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled);
+  // D-PROD-430 (4): onde o ícone arrasta (app), o mover é SÓ arrastar: sem dois toques e sem a faixa; tocar no lote,
+  // no pasto ou em qualquer lugar faz o de sempre, mesmo com o "Mover" ligado.
+  // D-PROD-430 (5): no app que arrasta, o lote arrasta SEMPRE (com a permissão), sem ligar o "Mover"; o botão some.
+  // D-PROD-445: o mapa do Google do site também arrasta (`arrastaLotes`): a mesma regra no app e no site.
+  const arrastaSempre = Boolean(mapaGoogle && mapaGoogleWeb?.arrastaLotes);
+  const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);
   const moverPorToqueRef = useRef(false);
   moverPorToqueRef.current = moverPorToque;
   const [lotePego, setLotePego] = useState(/** @type {null | { lotes: any[], areaId: string }} */ (null));
@@ -1211,6 +1226,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   useEffect(() => {
     if (!moverPorToque) setLotePego(null);
   }, [moverPorToque]);
+  // D-PROD-427: o voltar do Android no modo de mover lotes: solta o lote pego; sem lote pego, sai do modo.
+  useVoltar(() => {
+    if (lotePegoRef.current) setLotePego(null);
+    else setDragLotesEnabled(false);
+  }, { ativo: moverPorToque && !editorAberto });
   const aplicarToqueAoMoverRef = useRef((/** @type {any} */ _acao) => {});
   const aplicarToqueAoMover = useCallback((/** @type {any} */ acao) => aplicarToqueAoMoverRef.current(acao), []);
 
@@ -1253,17 +1273,11 @@ export default function MapaGeral({ ativo = true } = {}) {
     setShowDetalhesArea(true);
   }, [selecionandoLocalTarefa, handleSelectTaskLocation, mapaGeralPermissions, mapaGoogle]);
 
-  // D-PROD-366: ligar/desligar o mapa do Google (no app só com o plugin no APK); a troca recarrega a página.
-  // O mapa nativo é destruído ANTES de recarregar: recarregar não roda a limpeza do React e ele ficaria vivo atrás da
-  // página, pegando os toques daquele pedaço da tela.
-  const alternarMapaGoogle = useCallback(async () => {
-    gravarPreferenciaMapaGoogle(!mapaGoogle);
-    await fecharMapaGoogleAberto();
-    window.location.reload();
-  }, [mapaGoogle]);
-  // O mapa do Google não abriu (sem chave, sem Google Play Services, Maps JavaScript API desligado…): volta ao mapa de sempre.
+  // O mapa do Google não abriu (sem chave, sem Google Play Services, Maps JavaScript API desligado…): usa o outro mapa
+  // até fechar (D-PROD-445). O mapa nativo é destruído ANTES de recarregar: recarregar não roda a limpeza do React e
+  // ele ficaria vivo atrás da página, pegando os toques daquele pedaço da tela.
   const falhaDoMapaGoogle = useCallback(() => {
-    gravarPreferenciaMapaGoogle(false);
+    marcarFalhaDoMapaGoogle();
     toast.error('O mapa do Google não abriu. Voltando ao mapa de sempre.');
     window.setTimeout(async () => {
       await fecharMapaGoogleAberto();
@@ -1353,10 +1367,10 @@ export default function MapaGeral({ ativo = true } = {}) {
   const abrirTarefaDaLista = useCallback((t) => {setSelectedTarefa(t);setAnimTelaTarefa('empurrar');setShowDetalhesTarefa(true);}, []);
 
   /** Abre a movimentação dos lotes com o pasto de destino (a mesma do arrastar). */
+  // D-PROD-430 (3): só a janela da movimentação, sem os detalhes do pasto ao fundo.
   const abrirMovimentacaoPara = useCallback((lotesNaArea, destinoId) => {
-    setSelectedLote(lotesNaArea);
-    setShowDetalhesLote(true);
-    queueMicrotask(() => window.dispatchEvent(new CustomEvent('open-movimentacao', { detail: { areaDestinoId: destinoId } })));
+    setShowDetalhesLote(false);
+    setMovimentacaoSozinha({ lotes: Array.isArray(lotesNaArea) ? lotesNaArea : [lotesNaArea], destinoId: destinoId ?? null, chave: Date.now() });
   }, []);
 
   aplicarToqueAoMoverRef.current = (acao) => {
@@ -1370,6 +1384,8 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   const handleDragLotes = useCallback((newPos, lotesNaArea, areaId, allAreas) => {
     if (!mapaGeralPermissions.mover_lotes) return;
+    // D-PROD-430: arrastou (mapa do Google do app): um lote pego por toque antes fica solto
+    setLotePego(null);
     const orig = allAreas.find((a) => a.id === areaId);
     if (orig) {if (ptInPoly(newPos, parseVertices(orig.coordenadas?.coords))) {toast.error('Arraste para outra área');return;}}
     let dest = null;
@@ -1427,7 +1443,16 @@ export default function MapaGeral({ ativo = true } = {}) {
     };
     atualizar();
     document.addEventListener('visibilitychange', atualizar);
-    return () => document.removeEventListener('visibilitychange', atualizar);
+    // D-PROD-426: a abertura não falou com o servidor e agora ele respondeu: relê já (a leitura da abertura falhou).
+    const aoServidorVoltar = () => {
+      ultimaAtualizacaoRef.current = 0;
+      atualizar();
+    };
+    window.addEventListener(EVENTO_SERVIDOR_DE_VOLTA, aoServidorVoltar);
+    return () => {
+      document.removeEventListener('visibilitychange', atualizar);
+      window.removeEventListener(EVENTO_SERVIDOR_DE_VOLTA, aoServidorVoltar);
+    };
   }, [ativo]);
 
   // Permissão e escopo lidos por ref na hora do toque E na hora da resposta: o
@@ -1711,7 +1736,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     alvo.syncPontosSuplementacao(pontosVisiveis, mapaGeralPermissions.visualizar_cochos_suplementacao && (showCochos || showDepositos) && camadasFoco.suplementacao, iconesConfig, handleClickPontoSupl);
   }, [cochosFiltrados, depositosFiltrados, showCochos, showDepositos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_cochos_suplementacao, camadasFoco, handleClickPontoSupl]);
   // Lotes só no foco Lotes; tarefas em Lotes e Tarefas (D-PROD-218).
-  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncLotes(lotesFiltrados, areas, mapaGeralPermissions.visualizar_lotes && showLotes && camadasFoco.lotes, categoriasManejo, handleClickLotes, handleDragLotes, mapaGeralPermissions.mover_lotes && dragLotesEnabled, showAlertas && !filtroInclui(filtroStatus, 'sem_alerta'));}, [lotesFiltrados, areas, showLotes, camadasFoco, categoriasManejo, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_lotes, mapaGeralPermissions.mover_lotes, dragLotesEnabled, showAlertas, filtroStatus, handleClickLotes, handleDragLotes]);
+  useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncLotes(lotesFiltrados, areas, mapaGeralPermissions.visualizar_lotes && showLotes && camadasFoco.lotes, categoriasManejo, handleClickLotes, handleDragLotes, mapaGeralPermissions.mover_lotes && (dragLotesEnabled || arrastaSempre), showAlertas && !filtroInclui(filtroStatus, 'sem_alerta'));}, [lotesFiltrados, areas, showLotes, camadasFoco, categoriasManejo, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_lotes, mapaGeralPermissions.mover_lotes, dragLotesEnabled, arrastaSempre, showAlertas, filtroStatus, handleClickLotes, handleDragLotes]);
   useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncTarefas(podeUsarTarefasMapa && (showTaskIcons || focoAtivo === 'tarefas') && camadasFoco.tarefas ? tarefasMapaFiltradas : [], areas, iconesConfig, handleClickTarefa, hoje);}, [tarefasMapaFiltradas, areas, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, podeUsarTarefasMapa, showTaskIcons, camadasFoco, handleClickTarefa, focoAtivo, hoje]);
   useEffect(() => {if (mapReady) renderer.syncUserLocation(userLocation, mapaGeralPermissions.visualizar_localizacao && showUserLocation);}, [userLocation, showUserLocation, mapReady, mapaGeralPermissions.visualizar_localizacao]);
 
@@ -1768,7 +1793,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
           /* Mover só com a permissão que o faz funcionar: sem ela o toque só mudaria uma preferência gravada que o
              usuário não vê (PREF-04). D-PROD-385: e só na aba Lotes, a única que mostra os lotes. */
-          showMoverButton={mapaGeralPermissions.mover_lotes && focoAtivo === 'lotes'}
+          showMoverButton={mapaGeralPermissions.mover_lotes && focoAtivo === 'lotes' && !arrastaSempre}
           dragEnabled={dragLotesEnabled}
           onToggleDrag={() => {if (!mapaGeralPermissions.mover_lotes) return;setDragLotesEnabled((prev) => !prev);}}
           /* D-PROD-218: barra do topo ⚙ · Lotes · Pastos · Tarefas no lugar dos
@@ -1806,8 +1831,7 @@ export default function MapaGeral({ ativo = true } = {}) {
             mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
             estiloPasto={estiloPasto} setEstiloPasto={setEstiloPasto}
             modoColoracao={modoColoracao} setModoColoracao={setModoColoracao}
-            podeColorir={podeColorir}
-            mapaGoogle={temMapaGoogle() ? { ligado: mapaGoogle, alternar: alternarMapaGoogle } : null} />
+            podeColorir={podeColorir} />
           } />
 
       <div className="mk-mapa-area relative min-h-0 w-full flex-1">
@@ -1842,12 +1866,14 @@ export default function MapaGeral({ ativo = true } = {}) {
         <MapaBotoesLocalizacao ligada={showUserLocation} onAlternar={alternarLocalizacao} onCentralizar={handleLocate} />
         }
 
-        {/* D-PROD-414: o mover dos lotes no mapa do Google é por dois toques: a faixa diz o próximo passo */}
+        {/* D-PROD-414: o mover dos lotes no mapa do Google é por dois toques: a faixa diz o próximo passo.
+            D-PROD-430: no app, o ícone também arrasta (segurar e arrastar até o pasto); a faixa diz isso primeiro. */}
+        {/* D-PROD-430 (2): no app, que arrasta, a faixa não aparece; só com um lote pego por toque (diz o pasto) */}
         {moverPorToque && !editorAberto &&
         <div role="status" data-testid="faixa-mover-lote" className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
             <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
               <span className="truncate">
-                {lotePego ? fraseDoLotePego(lotePego, areas.find((a) => String(a.id) === lotePego.areaId)?.nome || '') : 'Mover lotes: toque no lote que quer mover'}
+                {lotePego ? fraseDoLotePego(lotePego, areas.find((a) => String(a.id) === lotePego.areaId)?.nome || '') : fraseDoMoverLotes(Boolean(mapaGoogleWeb?.arrastaLotes))}
               </span>
               {lotePego ?
               <button type="button" className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold" onClick={() => setLotePego(null)} data-testid="mover-lote-cancelar">Cancelar</button> :
@@ -2019,6 +2045,11 @@ export default function MapaGeral({ ativo = true } = {}) {
       <LancLoteDialogo open={showDetalhesLote} onOpenChange={(open) => {setShowDetalhesLote(open);if (!open) refetchLotes();}} titulo={areaDoDetalhe || "Detalhes do Lote"} lotes={setorDoDetalhe ? [{ nome: setorDoDetalhe }] : undefined} largo somenteLeitura popupDesde="tablet">
           {selectedLote && <DetalhesLote lotes={Array.isArray(selectedLote) ? selectedLote : [selectedLote]} permissions={mapaGeralPermissions} setorNome={setorDoDetalhe} suplementacao={{ pontos: pontosSuplementacaoDecorados, eventos: eventosSupl, hoje }} onAbrirCocho={handleClickPontoSupl} onClose={() => {setShowDetalhesLote(false);refetchLotes();}} />}
       </LancLoteDialogo>
+
+      {/* D-PROD-430 (3): a movimentação do arrastar e dos dois toques, sozinha */}
+      {movimentacaoSozinha &&
+      <DetalhesLote key={movimentacaoSozinha.chave} apenasMovimentacao={{ areaDestinoId: movimentacaoSozinha.destinoId }} lotes={movimentacaoSozinha.lotes} permissions={mapaGeralPermissions} onClose={() => {setMovimentacaoSozinha(null);refetchLotes();}} />
+      }
 
       <LancLoteDialogo open={showResumoRebanho && mapaGeralPermissions.visualizar_lotes} onOpenChange={setShowResumoRebanho} titulo="Resumo do Rebanho" lotes={hoje ? [{ nome: `Posição em ${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}` }] : undefined} largo somenteLeitura>
           <PainelResumoRebanho posicoes={lotes} areas={areas} categoriasManejo={categoriasManejo} hoje={hoje} />

@@ -65,6 +65,7 @@ model Cliente {
   unidadesMedida     UnidadeMedida[]
   gruposAtividade    GrupoAtividade[]
   tiposTarefa        TipoTarefa[]
+  tiposAtividade     TipoAtividade[]
   // D-PROD-188 — estações (águas/transição/seca) por fazenda; tabela CADESTACOES.
   estacoes           CadEstacao[]
   // D-PROD-189 — curvas de ganho de peso (GMD por estação) por fazenda; tabela CADCURVAGANHO.
@@ -73,7 +74,7 @@ model Cliente {
   formulacoes        Formulacao[]
   ingredientesFormulacao FormulacaoIngrediente[]
   regrasFormulacao       FormulacaoRegraCategoria[]
-  // D-PROD-205 — leituras de cocho (escore, acesso, estrutura); tabela LEITURACOCHO.
+  // D-PROD-205 — leituras de cocho (escore e estrutura; o acesso saiu na fatia 5b); tabela LEITURACOCHO.
   leiturasCocho          LeituraCocho[]
   // D-PROD-215 — culturas (pastagem, capineira, lavoura, silagem) por fazenda; tabela CADCULTURAS.
   culturas               Cultura[]
@@ -523,6 +524,7 @@ model GrupoAtividade {
 
   cliente               Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   tipos                 TipoTarefa[]
+  tiposAtividade        TipoAtividade[]
   lancamentos           LancamentoTarefa[]
   // D-PROD-190 — snapshot do grupo no apontamento de atividade.
 
@@ -551,12 +553,55 @@ model TipoTarefa {
   // banco (migration CONTRACT `20261113200000_tipo_tarefa_drop_colunas`).
   // Elas não voltam aqui: as opções equivalentes nascem no apontamento.
 
+  // ATIVIDADES-A — "Gera atividade" (opcional): o tipo de atividade que a tarefa vai lançar (fatia futura).
+  // `tipo_atividade_nome` é cache do nome, como `grupo_atividade_nome`. Vazio = a tarefa só conclui.
+  tipo_atividade_id    String?  @db.VarChar(64)
+  tipo_atividade_nome  String?  @db.VarChar(255)
+
   cliente Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   grupo        GrupoAtividade   @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  tipoAtividade TipoAtividade?  @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
   lancamentos  LancamentoTarefa[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, grupo_atividade_id, nome_tipo])
+  @@index([cliente_id, tipo_atividade_id])
+  @@index([cliente_id, grupo_atividade_id])
+  @@index([cliente_id, ativo])
+}
+
+// ---------------------------------------------------------------------------
+// TipoAtividade — ATIVIDADES-A: o SERVIÇO feito na área (gera custo, usa
+// produto/máquina). Recomeço do zero depois da D-PROD-383. Irmão do TipoTarefa
+// debaixo do mesmo GrupoAtividade (FK composta, nome do grupo em cache). O
+// cadastro só diz COMO o lançamento funciona; qual máquina, produto, dose,
+// preço e fornecedor são do lançamento (fatia futura). Domínios e a faixa da
+// carência: CHECK na migration; o serviço valida antes com mensagem clara.
+// ---------------------------------------------------------------------------
+model TipoAtividade {
+  id                   String   @id @default(cuid())
+  cliente_id           String   @db.VarChar(64)
+  nome                 String   @db.VarChar(255)
+  grupo_atividade_id   String   @db.VarChar(64)
+  grupo_atividade_nome String   @db.VarChar(255)
+  vale_para            String   @default("PASTAGEM") @db.VarChar(16)
+  medido_em            String   @default("HA") @db.VarChar(16)
+  pede_produto         Boolean  @default(false)
+  pede_maquina         Boolean  @default(false)
+  pede_mao_de_obra     Boolean  @default(false)
+  tem_carencia         Boolean  @default(false)
+  dias_carencia        Int?
+  descricao            String?  @db.VarChar(2000)
+  ativo                Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  cliente      Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  grupo        GrupoAtividade @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  tiposTarefa  TipoTarefa[]
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, grupo_atividade_id, nome])
   @@index([cliente_id, grupo_atividade_id])
   @@index([cliente_id, ativo])
 }
@@ -1704,8 +1749,9 @@ model PontoSuplementacao {
 // ---------------------------------------------------------------------------
 // LeituraCocho — leitura de cocho feita no campo (D-PROD-205, etapa 3 da
 // suplementação). Tabela física "LEITURACOCHO". Registra o que se viu no cocho
-// num dia: escore (VAZIO | ADEQUADO | CHEIO), acesso (BOM | RUIM) e estrutura
-// (BOA | REPARO | QUEBRADA). NÃO movimenta estoque. Alimenta o farol do cocho
+// num dia: escore (VAZIO | ADEQUADO | CHEIO) e estrutura (BOA | REPARO |
+// QUEBRADA); o acesso (BOM | RUIM) saiu na fatia 5b (CONTRACT
+// 20261209100000_leitura_cocho_acesso_contract). NÃO movimenta estoque. Alimenta o farol do cocho
 // no mapa. `registrado_por_nome` vem do auth_context, nunca do corpo.
 // FKs tenant-safe: (cliente_id, empresa_id) → Empresa, Restrict;
 // (cliente_id, ponto_suplementacao_id) → PontoSuplementacao(cliente_id, id),
@@ -1718,10 +1764,16 @@ model LeituraCocho {
   ponto_suplementacao_id String   @db.VarChar(64)
   data_leitura           DateTime @db.Date
   escore                 String   @db.VarChar(16)
-  acesso                 String   @db.VarChar(8)
   estrutura              String   @db.VarChar(16)
   observacoes            String?  @db.VarChar(2000)
   registrado_por_nome    String?  @db.VarChar(255)
+  /// D-PROD-437 (fatia 1): sobra estimada no campo, sobra esperada pela conta do período, o desvio entre as duas,
+  /// o motivo do desvio e o que o cocho precisa. Anuláveis (nulo = leitura antiga); valores fechados no serviço.
+  sobra_estimada_kg      Decimal? @db.Decimal(12, 3)
+  sobra_esperada_kg      Decimal? @db.Decimal(12, 3)
+  desvio_percentual      Decimal? @db.Decimal(9, 3)
+  motivo_desvio          String?  @db.VarChar(16)
+  cocho_precisa          String?  @db.VarChar(16)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
@@ -2371,6 +2423,9 @@ model PosicaoRebanho {
   identificador_cor     String?  @db.VarChar(32)
   /// Etapa 3A (modelo pasto × categoria): desde quando o grupo tem o identificador (aviso de 30 dias).
   identificador_desde   DateTime? @db.Date
+  /// D-PROD-438 (cocho, fatia 2): fator de consumo do grupo (quanto come em relação ao esperado), aprendido no
+  /// fechamento do ciclo do cocho. Anulável: nulo = 1,00 e "ainda não aprendeu". Só o servidor grava.
+  fator_consumo         Decimal? @db.Decimal(6, 4)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 

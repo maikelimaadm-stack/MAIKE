@@ -12077,4 +12077,658 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Saiu do servidor:** `backend/src/shared/http/nativeApiPathPrefix.js` (ninguém importava; o servidor tira o prefixo `/api/native` com `reescreverUrlApiNativa` de `config/nativeApiPath.js`).
 - **GARANTIA:** nada grava ou lê diferente; nenhuma tela muda.
 
-<!-- Próxima decisão: D-PROD-426 -->
+## D-PROD-426 — Abertura rápida e sem ruído, com e sem internet
+
+**Data:** 2026-12-02 · **Origem:** o proprietário, depois do TESTE 66, com a foto do selo de tempos de abertura: otimizar ao máximo a abertura, com e sem internet, lisa, sem ruído e rápida · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** chega pela atualização automática; vai junto no APK de teste novo · **Relatório:** [`MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md`](./MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-426. Esta e a D-PROD-427 (botão voltar) vão na mesma PR, porque o proprietário pediu as duas no mesmo APK de teste. O marcador passa a D-PROD-428.
+
+- **Medido:** no celular, o mapa aparecia em cerca de 2,1 s, mas a confirmação do servidor só chegava em 36 s: o primeiro contato falhava rápido (0,7 s) e a nova tentativa esperava o aviso de rede do aparelho. No site, com o processador 4× mais lento, havia leituras repetidas (`/auth/contexto` 3×, `/permissoes` 2×, `/areas-pastagem` 2×) e o cálculo do ponto do nome de cada pasto era o trecho mais caro. A biblioteca do mapa do site era 1 MB dos 2,5 MB do pacote inicial, e o mapa do Google não usa nada dela.
+- **Decisão 1 — biblioteca do mapa sob demanda:** `src/lib/maplibre/carregarMapLibre.js` carrega a biblioteca e o CSS dela só quando um mapa dela vai abrir (uma vez; pedidos juntos dividem o carregamento; falhou, o próximo tenta de novo). As sete telas com esse mapa esperam `useMapLibrePronta`; o Mapa Geral só carrega quando o mapa do Google está desligado. Pacote inicial: **2,56 MB → 1,48 MB** de JS (−42%) e **585 KB → 515 KB** de CSS.
+- **Decisão 2 — uma leitura por vez:** `nativeHttpClient` divide a mesma leitura (GET sem corpo e sem `signal`, mesma credencial, mesmo caminho e limite) pedida ao mesmo tempo; cada um recebe a sua cópia. A confirmação de `/auth/contexto` vale 15 s para quem só quer saber quem está entrando (a restauração da sessão e o login perguntam sempre; sair da sessão esquece a confirmação).
+- **Decisão 3 — ponto do nome guardado:** `pontoEFolga` (`mapaGeralRender.js`) guarda o resultado por forma do pasto (até 4.000 formas; depois recomeça). O resultado é o mesmo; a mesma forma não é recalculada a cada desenho.
+- **Decisão 4 — servidor de volta sem esperar:** depois de uma falha de contato, a sessão tenta de novo em 3, 8, 15 e 30 s (`TENTATIVAS_RAPIDAS_MS` em `AuthContext.jsx`), sem depender do aviso de rede. Quando o servidor responde, o aviso `maike:servidor-de-volta` (`src/lib/app/servidorDeVolta.js`) solta a espera do cache do mapa, roda a sincronização e atualiza o Mapa Geral.
+- **Sem internet:** nada muda no que é guardado; o app abre do que está guardado como antes, com menos código para preparar.
+- **Fora:** o desenho dos ícones dos marcadores e o CSS restante ficam como estão (ganho pequeno para o risco).
+- **Testes:** `tests/smoke/aberturaRapidaD426.test.js` (AR1 a AR6); os testes do mapa do site carregam a biblioteca antes de criar o mapa.
+
+## D-PROD-427 — Botão voltar do Android pelo Capacitor
+
+**Data:** 2026-12-02 · **Origem:** o proprietário: "o novo apk deve usar a função de voltar do telefone [...] faça isso com o capacitor organize isso" · **Migration:** nenhuma · **Servidor:** nada muda · **APK:** o plugin `@capacitor/app` já está no app; vai no APK de teste novo · **Relatório:** [`MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md`](./MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md)
+
+> **Numeração:** a seguinte à D-PROD-426, na mesma PR. O marcador passa a D-PROD-428.
+
+- **Problema:** o voltar do celular fazia o que o navegador interno faz (sair da página ou fechar o app), mesmo com uma janela, folha ou menu aberto.
+- **Decisão:** `src/lib/app/botaoVoltar.js` liga `App.addListener('backButton')` uma vez, só no app (`src/main.jsx`). Cada toque anda **um passo para trás**:
+  1. **camada aberta por cima** (janela, folha, menu, lista de opções; a última aberta): a ação registrada por ela (`useVoltar` com `camada`) ou um Esc, que todas as janelas do sistema já entendem como fechar ou voltar. Se em 300 ms a camada não reagir, o botão Voltar/Fechar/Cancelar/Descartar dela é tocado;
+  2. **passo da tela** (`useVoltar` sem `camada`, o último registrado primeiro; `false` passa a vez): sair do modo de mover lotes, o editor do mapa voltando um passo, a tela voltando para os módulos (o mesmo ‹ do cabeçalho), a lista de módulos voltando um nível ou fechando;
+  3. **nada disso** (o Mapa Geral sem nada aberto): o app vai para o fundo (`App.minimizeApp()`), como o botão de início; não fecha.
+- **Onde se registrou:** `MobileSheet` (a folha de baixo), `MobileModulesView` (lista de módulos), `Layout` (o ‹ do cabeçalho), `EditorNoMapa` (passo, janela e folha do editor) e o Mapa Geral (modo de mover lotes).
+- **Testes:** `tests/smoke/botaoVoltarD427.test.jsx` (BV1 a BV8).
+
+## D-PROD-428 — Sem internet: a mesma lista com outro tamanho de página e a fila antiga que não trava numa parte retirada
+
+**Data:** 2026-12-03 · **Origem:** pedido do proprietário para conferir de novo tudo o que funciona sem internet antes de começar os lotes sem internet · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa (chega pela atualização automática) · **Relatório:** [`MAIKE-OFFLINE-AJUSTES-D428-REPORT.md`](./MAIKE-OFFLINE-AJUSTES-D428-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-428: a `main` diz D-PROD-426, e a PR #520 (abertura rápida e botão voltar) reserva a D-PROD-426 e a D-PROD-427. O marcador passa a D-PROD-429. Conferir de novo antes do merge (regra A5).
+
+- **Achado 1 (telas que não abriam):** a baixa dos dados guarda as listas com `limit=100`; no celular, as telas de cadastro e o Estoque pedem 200 por vez (`CadastroListaChrome`). Sem internet, a tela procurava a cópia exata, não achava e mostrava "Serviço de dados indisponível" — em nove telas (saldo e locais de estoque, produtos, setores, unidades, marcas, parceiros, bens, abastecimentos), num celular que nunca as tinha aberto com internet.
+- **Decisão 1:** sem a cópia exata, e só sem internet (ou com a rede falhando), a leitura usa a **mesma lista** guardada com outro tamanho de página — a de maior tamanho. "Mesma lista" = mesmo caminho e mesmos parâmetros, só o `limit` diferente, e só a primeira página (com `cursor`, `offset`, `page`, `pagina` ou `skip` nenhuma outra serve). Com internet nada muda: a tela vai ao servidor e guarda a cópia exata. Em `respostasOffline.js` (`mesmaListaComOutroTamanho`, `lerRespostaDaMesmaLista`) e `nativeHttpClient.js`.
+- **Achado 2 (fila antiga parada):** um item guardado de uma parte que saiu do sistema (ex.: "tipo de atividade", D-PROD-383) parava a fila antiga inteira para sempre: a passada parava nele a cada vez, e os registros de trás nunca subiam.
+- **Decisão 2:** depois que **todas** as portas dos módulos carregaram sem erro (`carregarTodasAsPortas` → `marcarTodasAsPortasCarregadas`), uma entidade que continua fora do catálogo saiu do sistema: o item fica de lado (`quarentena.saiu_do_sistema`), a janela "Sincronização" mostra "Esta parte do sistema foi retirada: este registro não pode mais ser enviado. Pode excluir.", e o resto da fila segue. Antes disso (uma porta pode só não ter carregado ainda), a passada para no item, como sempre. Nada é apagado sozinho.
+- **Inventário:** [`OFFLINE-INVENTARIO.md`](./OFFLINE-INVENTARIO.md) reescrito com o estado de hoje (SQLite etapa 1c, tarefas, mapa, rebanho só leitura, o que precisa de internet e o que está em aberto).
+- **Testes:** `tests/smoke/listaGuardadaOutroTamanhoD428.test.js` (LG1–LG5) e `tests/smoke/filaAntigaEntidadeQueSaiuD428.test.js` (FE1–FE3).
+- **GARANTIA:** nada grava diferente; o servidor não muda; nenhum item da fila é apagado sem a pessoa pedir.
+
+## D-PROD-429 — Lotes sem internet, etapa 1: os manejos do rebanho guardados no aparelho e enviados pelo motor
+
+**Data:** 2026-12-03 · **Origem:** pedido do proprietário ("quero começar agora com os lotes offline") · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa (chega pela atualização automática) · **Relatório:** [`MAIKE-LOTES-OFFLINE-ETAPA1-D429-REPORT.md`](./MAIKE-LOTES-OFFLINE-ETAPA1-D429-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-428, que é a da PR curta dos ajustes sem internet (PR #521, branch `claude/offline-ajustes`, base desta); a PR #520 reserva a D-PROD-426 e a D-PROD-427. Esta é a **D-PROD-429**; o marcador passa a D-PROD-430. Conferir de novo antes do merge (regra A5).
+
+- **Antes:** os manejos do lote (mover, saída, morte, nascimento, pesar, mudar categoria, identificador) eram comando direto; sem internet o formulário avisava "Sem conexão… Nada foi gravado". A pendência guardada no `localStorage` só servia para repetir o mesmo envio com o mesmo código.
+- **Decisão 1 (um tipo no motor):** os quatro comandos do rebanho (`/rebanho/comandos/transferencia`, `/movimentacoes-mapa/comandos/baixa-rebanho`, `/movimentacoes-mapa/comandos/manejo-rebanho`, `/rebanho/comandos/identificador`) passam pelo motor de sincronização com o tipo **`rebanho.comando`** (`versao: 1`). O corpo é o mesmo de antes; o `operation_id` é o código do item (o servidor já guardava o recibo por ele). Com internet nada muda para a pessoa: o item é gravado, sai na hora, e a recusa volta para a tela e sai da fila. Sem internet (ou com a rede falhando), fica no aparelho e sobe sozinho; recusado depois, fica em "precisa de atenção" com a mesma explicação da tela.
+- **Decisão 2 (ordem):** cada item ocupa os pastos que toca (`rebanho:area:<id>`, origem e destino). Dois manejos no mesmo pasto sobem na ordem em que foram feitos; em pastos diferentes, não esperam um pelo outro.
+- **Decisão 3 (o mapa já conta com ele):** enquanto espera, a lista de grupos do mapa recebe o efeito por cima, na leitura, sem gravar na cópia do servidor (`VISAO_DO_QUE_ESPERA_ENVIO.lotes` → `comManejosDoRebanhoAguardando`). A conta (`src/domain/rebanho/manejosNoAparelho.js`) repete as regras do servidor: destino = o mesmo grupo (categoria, sexo, identificador) no pasto de destino; saída em ordem de id; peso médio ponderado, e peso desconhecido deixa desconhecido; procedência repartida pelo maior resto; bezerros em "Bezerro/Bezerra 0 a 12 meses". Os grupos tocados mostram "aguardando envio". O recusado não entra na conta.
+- **Decisão 4 (grupo que só existe no aparelho):** quando o manejo cria um grupo que o servidor ainda não tem (ex.: mover para um pasto sem aquela categoria), ele aparece com um id provisório que aponta para o resultado do envio (`@@resultado:<op>:grupos.<chave>`). Um manejo seguinte nele (pesar, morte, mover de novo) espera o primeiro subir e sai com o id real. A resposta do servidor vira o mapa `grupos` (chave → id) no resultado do item. "Editar informação" desse grupo fica para depois do envio (aviso na tela).
+- **Decisão 5 (fechamento do consumo na transferência):** o fechamento do consumo da origem vai junto do item e é aplicado **depois** de o servidor confirmar a transferência, só se o período continua aberto — com internet como antes, e também quando a transferência sobe mais tarde. Se o fechamento falhar (também por rede), o item fica confirmado e o resultado guarda o aviso ("NÃO foi fechado"): não volta para a fila, senão o mapa contaria a transferência duas vezes; o período continua aberto e o próximo trato do cocho o fecha. Sem internet, se o cálculo do fechamento não puder ser feito, o formulário explica e oferece seguir com "Não fechar". As sobras do cocho do destino continuam só com internet (o formulário não as oferece sem internet; se a rede cair bem no envio, o aviso diz que não foram registradas).
+- **Saiu:** a pendência do `localStorage` (`lerPendencia` e companhia) e os quatro envios diretos de `manejoRebanhoService` (`enviarManejoRebanho`, `enviarBaixaRebanho`, `enviarTransferenciaLedger`, `enviarIdentificador`); as mensagens ficaram.
+- **Limites conhecidos (anotados no inventário):** o histórico de movimentação não lista o que espera envio; o descanso dos pastos só conta depois do envio; "Editar informação" continua só com internet.
+- **Testes:** `tests/smoke/rebanhoSemInternetD429.test.js` (RA1–RA9 a conta no aparelho; MB1–MB7 pelo motor). Ajustados `movimentacaoFechamentoAposTransferencia` (sem internet: guardada, e o fechamento depois do envio), os de mensagens das etapas R2B, R2D e R2E e `detalhesLoteSemPosicao`.
+- **GARANTIA:** com internet, o mesmo corpo e o mesmo código vão ao servidor; nada é gravado duas vezes (o servidor responde o recibo guardado); a cópia do servidor no aparelho nunca é escrita com o efeito provisório.
+- **Ajuste depois do teste no celular (2026-12-03):** o proprietário fez movimentações que não apareceram no histórico ("não aparece no histórico para eu ver e excluir"). No servidor não chegou nenhuma transferência depois do TESTE 69: elas ficaram guardadas no aparelho. O Histórico de Movimentação passa a mostrar no topo o bloco **"Ainda neste aparelho"** (`MovimentacoesNoAparelho.jsx`), com os manejos do rebanho deste pasto ou destes lotes que ainda não chegaram ao sistema: a situação (aguardando envio, enviado esperando resposta, precisa de atenção com o motivo), **"Enviar agora"** e **"Excluir"** (com confirmação e a mesma regra da tela Sincronização: o mais recente sai primeiro). Sai o limite "o histórico não lista o que espera envio". Testes: `tests/smoke/movimentacoesNoAparelhoD429.test.js`.
+
+## D-PROD-430 — Mover lotes arrastando no mapa do app; o botão "Mover" com a sombra dos outros; o selo de teste sem os tempos
+
+**Data:** 2026-12-03 · **Origem:** o proprietário: "O botão de mover não está na mesma personalização de cor sombra etc e também não funciona eu tenho que arrastar e ele fica pedindo para clicar no pasto"; e "Depois já tire o aviso da tela de teste de temporizador etc" · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa (o plugin do mapa que já está no APK arrasta marcadores; chega pela atualização do app) · **Relatório:** [`MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md`](./MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-430: a `main` indica `Próxima decisão: D-PROD-426`, e as PRs abertas reservam a D-PROD-426 e a D-PROD-427 (#520), a D-PROD-428 (#521) e a D-PROD-429 (#522). O marcador passa a D-PROD-431. Conferir de novo antes do merge (regra A5).
+
+- **Causa (arrastar):** desde a D-PROD-414, o mapa do Google move lotes por dois toques. No app, quem tenta arrastar o lote faz o mapa entender um toque: o lote fica "pego" e a faixa pede o pasto ("toque no pasto de destino"). A D-PROD-414 dizia que os marcadores nativos não arrastam sem mudar o APK, mas o plugin do mapa que já está no APK (a partir do 1.0.8) aceita `draggable` e avisa quando o marcador é solto (`onMarkerDragEnd`, com o lugar).
+- **Decisão (arrastar):** no app, com o "Mover" ligado e a permissão `mover_lotes`, o ícone do lote **arrasta**: segurar o ícone e arrastar até o pasto de destino.
+  - Ao soltar, o ícone volta para o lugar dele (o mapa só muda quando a movimentação for gravada) e abre a **mesma movimentação** do arrastar do outro mapa (`handleDragLotes`): soltar no próprio pasto avisa "Arraste para outra área"; fora de pasto, "Solte sobre outra área".
+  - A faixa passa a "Mover lotes: segure o lote e arraste até o pasto de destino". Os dois toques continuam valendo; arrastar solta um lote pego por toque antes.
+  - O identificador ao lado do lote não arrasta. No site (o mapa do Google da página), segue por dois toques.
+  - APK sem o ouvinte do "soltou": nada arrasta e a faixa segue a dos dois toques.
+- **Causa (botão):** a pilha do botão "Mover" (`.mk-mapa-pilha`, `mk-mapa-superficie.css`) recorta com `overflow: hidden`. No mapa novo (v13) ela ficou sem folga e cortava a sombra do botão, que parecia chapado ao lado da régua e da localização. Cor, tamanho, raio e sombra calculados já eram os mesmos.
+- **Decisão (botão):** a pilha do mapa novo não recorta (`overflow: visible`, sem raio). O botão fica com a mesma sombra dos outros.
+- **Selo de teste:** saem a linha dos tempos da abertura e o "· tabela"; fica a pílula "TESTE N". As marcações de tempo continuam no código, sem aparecer.
+- **Ajuste depois do teste no celular (2026-12-03):** o proprietário: "no arrasto ele fica mostrando uma mensagem tire a mensagem" e "quando eu movo ele abre a tela de detalhes no fundo deve mostrar apenas o campo de movimentação".
+  - No app que arrasta, a faixa não aparece; ela volta só quando um lote foi pego por toque (diz o pasto e tem "Cancelar").
+  - Arrastar e dois toques abrem **só** a janela "Mover Lotes" (`DetalhesLote` com `apenasMovimentacao`), sem o painel do pasto ao fundo. Fechar, cancelar ou gravar fecha tudo. O botão "Mover" dentro dos detalhes do pasto continua como antes.
+- **Segundo ajuste (2026-12-03):** o proprietário: "quando ele está ativo eu posso mover o gado e clicar em outros lugar… depois ele fica aparecendo aquelas letras… eu não preciso ficar clicando para eu mover se eu segurar e arrastar já funciona".
+  - No app que arrasta, o "Mover" ligado é **só arrastar**: os dois toques saem e a faixa nunca aparece. Tocar no lote, no pasto ou em qualquer lugar faz o de sempre (abre os detalhes), como antes do D-PROD-414.
+  - No site (o ícone não arrasta), os dois toques e a faixa continuam.
+- **Terceiro ajuste (2026-12-03):** o proprietário: "ainda tenho que ficar clicando para arrastar… atualmente ela só tem por botão".
+  - No app, o lote arrasta **sempre** (com a permissão de mover), sem ligar o "Mover"; o botão "Mover" some no app. No site, nada muda.
+  - Segurar e arrastar: o mapa do Google no Android começa o arrasto de um ícone com um toque mais longo (ele é quem decide). Um toque rápido no lote continua abrindo os detalhes, e arrastar o mapa continua movendo o mapa.
+- **Quarto ajuste (2026-12-03):** o proprietário: "como ele já tem áreas de saída que é automática… não precisa colocar os campos de setor de saída ou áreas… só precisa do de entrada".
+  - No formulário "Mover Lotes" (`FormularioMovimentacaoLote.jsx`), com a origem conhecida (o pasto de onde se abriu ou o pasto do lote), os campos de saída saem e fica uma linha "Saindo de: setor · pasto". Só se pede setor e área de entrada. Lote sem pasto continua com os campos de saída.
+- **Onde:** `src/lib/mapaNativo/marcadoresNativos.js` (`draggable`, `devolver`), `src/components/mapa/useMarcadoresGoogle.js` (`aoSoltar` no ícone do lote), `src/components/mapa/MapaGoogleNativo.jsx` (ouvinte do "soltou", `arrastaLotes`), `src/domain/mapa/moverLotePorToque.js` (`fraseDoMoverLotes`), `src/pages/MapaGeral.jsx` (a faixa; arrastar solta o lote pego), `src/styles/mapa-controles-v13.css`, `src/components/app/SeloDeTeste.jsx`.
+- **Testes:** `tests/smoke/moverLotesArrastandoD430.test.jsx` (MA1 a MA7); `tests/smoke/moverLotePorToqueD414.test.js` (a frase saiu do Mapa Geral para a regra).
+
+## D-PROD-431 — Atribuição do satélite: só "Google" no mapa
+
+**Data:** 2026-12-03 · **Origem:** o proprietário: "as informações que ficam aparecendo do google a gente consegue remover? e deixar apenas o nome google" · **Migration:** nenhuma · **Servidor:** não muda · **Relatório:** [`MAIKE-ATRIBUICAO-GOOGLE-D431-REPORT.md`](./MAIKE-ATRIBUICAO-GOOGLE-D431-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-431 (a D-PROD-426 a D-PROD-430 estão reservadas pelas PRs #520 a #523). O marcador passa a D-PROD-432. Conferir de novo antes do merge (regra A5).
+
+- **Decisão:** no satélite do Google, a linha de atribuição do Mapa Geral e do editor mostra só "Google" (com o ⓘ). Tocar abre o texto completo ("Google Maps" e o copyright das imagens). O texto não some de vez: as regras de uso das imagens pedem que ele esteja acessível.
+- **Fica igual:** outros provedores (texto curto direto, longo atrás de "Fontes de dados"); o logo que o próprio mapa nativo do Google desenha no app (o app não controla).
+- **Onde:** `src/components/mapa/BasemapAtribuicao.jsx`.
+- **Testes:** `tests/smoke/mapaV2Visualizacao.test.jsx`.
+
+## D-PROD-432 — Mover Lotes com rota empilhada, "Mover todos?" e quantidade "X de Y"
+
+**Data:** 2026-12-03 · **Origem:** o proprietário aprovou o modelo visual do formulário "Mover Lotes" (série de imagens até a z2) e pediu: "faça a implementação só confirme se o toggle está igual o nosso" · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-MOVER-LOTES-VISUAL-D432-REPORT.md`](./MAIKE-MOVER-LOTES-VISUAL-D432-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-432 (a D-PROD-431 está reservada pela PR #524). Esta PR sai em cima da #523 (D-PROD-430). O marcador passa a D-PROD-433. Conferir de novo antes do merge (regra A5).
+
+- **Ordem:** "Saindo de" e "Entrando em" um embaixo do outro, com um trilho à esquerda (bolinhas e seta). Depois a data e o "Mover todos?". Por último as categorias e o total "Movendo X de Y cab". O ✕ e o ✓ continuam no topo, como nos outros lançamentos.
+- **Campos:** "Saindo de" é cinza, com cadeado, e não se mexe. "Entrando em", a data e as quantidades são brancos, com borda fina. "Entrando em" é uma lista só ("setor · pasto"), que preenche setor e pasto de entrada. Lote sem pasto continua com os campos de saída.
+- **Chave:** é o `ToggleSwitch` padrão do app (D-PROD-95), o mesmo de antes, com o texto "Mover todos?".
+- **Categorias:**
+  - Ligado: todas as categorias com o total ("150 cab"), sem caixas; vai tudo.
+  - Desligado: aparece a caixa de cada categoria. A marcada mostra a quantidade para digitar, "de" e o total travado ("🔒150"). Caixas de tamanho fixo; nome longo quebra a linha.
+  - Saem o "Categoria N", o "+ adicionar" e o "remover"; o envio leva só as marcadas.
+- **Ajuste (2026-12-03), modelo de cards aprovado:** o proprietário pediu os campos dentro de cards brancos, ícones vetoriais, o título "Trajeto" e a escolha do pasto por setor com pesquisa.
+  - Três cards brancos: "Trajeto" (saindo → entrando), data com "Mover todos?" e "Categorias". Os campos voltam ao cinza padrão do app; quem destaca é o card.
+  - Ícones lucide (cadeado, calendário, seta, setinha do campo); nenhum emoji.
+  - "Entrando em" abre uma folha com "Pesquisar pasto…", o setor em botões (um só, sem "Todos"; começa no setor do destino ou da origem) e a lista de pastos do setor, só com o nome. Escolher preenche setor e pasto.
+- **Testes:** `tests/smoke/moverLotesVisualD432.test.jsx` (MV1 a MV5); `tests/smoke/movimentacaoSemLancarSuplementacao.test.jsx` (texto da chave e caixas).
+
+## D-PROD-433 — Pesagem no padrão visual do Mover
+
+**Data:** 2026-12-03 · **Origem:** o proprietário aprovou os modelos dos lançamentos de lote no padrão do Mover ("perfeito pode fazer ok") e pediu começar pela Pesagem · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-PESAGEM-VISUAL-D433-REPORT.md`](./MAIKE-PESAGEM-VISUAL-D433-REPORT.md)
+
+> **Numeração:** a branch da D-PROD-432 (PR #525) indica `Próxima decisão: D-PROD-433`, que é esta. Esta PR sai em cima da #525 e usa as classes `mk-mv__*` dela. O marcador passa a D-PROD-434. Conferir de novo antes do merge (regra A5).
+
+- **Cards:** data + "Mesmo peso para todos?" (o `ToggleSwitch` padrão), Categorias e Observações, com as mesmas letras, negritos e cores do Mover. O ✕ e o ✓ continuam no topo.
+- **Linhas:** uma por categoria, com "N cab · atual X kg" e a caixa do novo peso, sem nome de pasto ou de lote. Lotes da mesma categoria com pesos diferentes mostram a média ponderada pelas cabeças; o peso digitado vale para todos eles (sai o modo "Por Lote").
+- **Envio:** sem mudança no servidor. Sai `por_categoria` só com as preenchidas; com a chave ligada, sai `todos`.
+- **Resumo:** "Ganho médio" ponderado pelas cabeças das linhas preenchidas.
+- **Saem:** o seletor de três modos, o "Categoria N", o "+ adicionar", o "remover" e os subícones na Pesagem.
+- **Testes:** `tests/smoke/pesagemVisualD433.test.jsx` (PS1 a PS4); sai o caso de subícone da Pesagem em `subiconeLote.test.jsx`.
+
+## D-PROD-434 — Morte, Abate, Nascimento e Mudança de categoria no padrão visual do Mover
+
+**Data:** 2026-12-03 · **Origem:** o proprietário pediu todos os modelos aprovados, não só a Pesagem ("tem que fazer todos entendeu […] mande para teste") · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-PESAGEM-VISUAL-D433-REPORT.md`](./MAIKE-PESAGEM-VISUAL-D433-REPORT.md)
+
+> **Numeração:** a D-PROD-433 (Pesagem) indica `Próxima decisão: D-PROD-434`, que é esta; o marcador passa a D-PROD-435. Conferir de novo antes do merge (regra A5).
+
+- **Peças comuns:** `src/components/lotes/LancLotePadrao.jsx` — card da data, linha de categoria (caixa de marcar, "X de 🔒Y" quando marcada, "N cab" apagada quando não), botões de escolha verdes, resumo e observações; mesmas classes `mk-mv__*` do Mover.
+- **Morte:** causa em botões (Doença, Acidente, Predador, Natural, Desconhecida, Outra), uma para todas as categorias marcadas; resumo "Baixa N cab".
+- **Abate:** destino (e nome) no card da data, valendo para todas as linhas; cada categoria marcada tem "Vivo total" e "Carcaça"; resumo "Abatendo N cab" e "Rendimento".
+- **Nascimento:** sexo e categoria da mãe (só matrizes) em botões; quantidade e peso médio lado a lado; um nascimento por envio.
+- **Mudança de categoria:** cada categoria marcada tem "Para" (lista), a quantidade "X de 🔒Y" e, quando preciso, a categoria de manejo (D-PROD-199); resumo "Mudando N cab". O peso médio da mudança sai.
+- **Saem:** "Categoria N", "+ adicionar", "remover" e os subícones nesses formulários.
+- **Envio:** os mesmos `linhas`/`mudancas` de antes; o servidor não muda.
+- **Testes:** `tests/smoke/lancamentosLotePadraoD434.test.jsx` (LP1 a LP3); ajustados `mudancaCategoriaManejoDestino`, `subiconeLote` e `lancamentoLoteUi`.
+
+## D-PROD-435 — A categoria que aparece é a do cadastro, uma vez só
+
+**Data:** 2026-12-03 · **Origem:** o proprietário viu o nome da categoria duas vezes ("KM - 16 · Garrote 13 a 24 meses" e "GARROTE 13 A 24 MESES"), as categorias oficiais antigas ("eu não tenho mais categorias de 0 a 12 meses"), duas escolhas na Mudança de categoria e duas na Entrada de animais ("vamos ter que ajustar isso") · **Migration:** nenhuma · **Servidor:** um campo opcional na Mudança · **APK:** não precisa · **Relatório:** [`MAIKE-CATEGORIA-CADASTRO-D435-REPORT.md`](./MAIKE-CATEGORIA-CADASTRO-D435-REPORT.md)
+
+> **Numeração:** a D-PROD-434 indica `Próxima decisão: D-PROD-435`, que é esta; o marcador passa a D-PROD-436. Conferir de novo antes do merge (regra A5).
+
+- **Regra:** na tela, o grupo do pasto se chama pela **Categoria de Manejo do cadastro** (mais a sigla do identificador, quando tem). A categoria oficial (sexo + faixa de idade) continua por trás, derivada, para os comandos e o histórico; não aparece como segunda escolha nem como segundo nome.
+- **Uma regra só:** `src/domain/rebanho/nomeDoGrupo.js` (`nomeDoGrupo`, `categoriaDoGrupo`). Vale para grupos do modelo `pasto_categoria`; lote antigo mantém o nome dele.
+- **O nome montado pelo servidor não muda** ("Pasto · categoria oficial"): o histórico procura por `lote_nomes`. A troca é só na exibição.
+- **Onde:** detalhes do pasto (resumo, lista, blocos, cabeçalho), Editar informação, Identificador, cabeçalho dos lançamentos, Suplementação, Excluir movimentação, Mover, filtro e cores do mapa, insights, coluna Categoria da tabela de lotes (a coluna "Categoria de manejo" sai do padrão).
+- **Lançamentos (Morte, Abate, Nascimento, Pesagem, Mudança):** uma linha por categoria do cadastro, mesmo quando duas têm a mesma oficial (mamando e desmama). Morte e Abate mandam os grupos marcados (`lote_ids`); com duas linhas da mesma oficial e baixa parcial, pede lançar separado. Pesagem manda o peso por grupo (`por_lote`).
+- **Mudança de categoria:** uma escolha só — "Para" lista as categorias do cadastro ativas, do mesmo sexo, menos a do próprio grupo. A oficial nova sai da escolhida. Sem destino, avisa.
+- **Servidor:** a linha da Mudança aceita `categoria_manejo_id_atual` (opcional). Com ele, a mudança dentro da mesma faixa oficial (mamando → desmama) passa e só tira do grupo daquela categoria; sem ele, tudo como antes. Só vale no app depois do merge na `main` (o app de teste usa a API de produção).
+- **Entrada de animais:** uma coluna "Categoria" (a do cadastro) e "Sexo"; a coluna da oficial sai.
+- **Dados de produção:** "GARROTE 13 A 24 MESES" Fêmea 37+ e "TESTE" Macho 0–8 estavam mal configuradas. Com o GO do proprietário ("já corrija por favor", 2026-12-03), as duas foram **inativadas** (`ativo = false`, como o botão Inativar do cadastro). Nenhum grupo, linha de entrada nem regra de formulação apontava para elas. Reverter: reativar no cadastro.
+- **Testes:** `tests/smoke/categoriaCadastroD435.test.jsx`; reescritos os da Mudança (`mudancaCategoriaManejoDestino`); ajustados `pesagemVisualD433`, `subiconeLote`, `rebanhoEtapa4Identificador`; servidor: R4b em `backend/tests/r2eR5ComandosLedgerConvertidos.test.mjs`.
+
+## D-PROD-436 — Aviso de tarefa nova no celular (teste, sem serviço externo)
+
+**Data:** 2026-12-04 · **Origem:** o proprietário pediu uma notificação "igual de banco" quando uma tarefa é lançada, para testar no APK de teste, primeiro com o nosso sistema, sem WhatsApp e sem o serviço de avisos instantâneos do Google
+
+> **Numeração:** a D-PROD-435 indica `Próxima decisão: D-PROD-436`, que é esta; o marcador passa a D-PROD-437. Conferir de novo antes do merge (regra A5).
+
+- **Como funciona:** o celular confere. O Android acorda `AvisoDeTarefaWorker` a cada ~15 minutos, só com internet, **mesmo com o app fechado**; com o app aberto, o app pede uma conferência por minuto. A conferência pergunta ao servidor e mostra "Nova tarefa para você — título · local · Prazo dd/mm/aaaa hh:mm". O toque abre o app.
+- **Servidor:** `GET /lancamentos-tarefa/avisos?desde=` devolve as tarefas em que a pessoa (do `auth_context`) foi **incluída como responsável** na janela (`desde`, agora], abertas (não Concluída/Cancelada), no máximo 20, e o novo `agora`. Sem `desde` (primeira conferência do aparelho) só devolve o ponto de partida: não avisa o que já existia. Mais de 3 dias sem conferir: só os últimos 3 dias. Somente leitura, sem migration.
+- **Sem internet:** o aviso nasce do que já chegou ao servidor. Tarefa lançada sem internet avisa depois que sobe; responsável sem internet recebe quando o celular pegar sinal.
+- **Sessão:** só a sessão "Manter conectado" (a que já fica guardada no aparelho, D-PROD-136) vai ao Android, por `credencialDoAvisoNativo()` em `nativeHttpClient.js` (a fronteira do Bearer continua única, `gate:native-api`). Sessão só da aba, sair da conta ou sessão recusada pelo servidor (401/403): o Android para de conferir e esquece a sessão.
+- **Fase de teste:** quem lança uma tarefa para si mesmo **também** é avisado (é assim que o dono testa sozinho). Tirar o aviso de quem lançou e abrir a tarefa direto no toque ficam para a versão definitiva.
+- **Limites conhecidos:** não é instantâneo (o Android decide o momento, ~15 min ou mais com economia de bateria); "Forçar parada" do app ou economia de bateria agressiva param a conferência até o app ser aberto. O instantâneo exige o serviço de avisos do Google (passo do proprietário), fora desta decisão.
+- **Só no APK novo:** a parte nativa (plugin `AvisoDeEnvio` com `configurarAvisoDeTarefas`/`pararAvisoDeTarefas` e o novo canal "Tarefas novas") só existe no APK gerado a partir desta mudança; no APK antigo, no iPhone e na web nada acontece. O APK de teste usa a API de produção: o aviso só chega depois do merge na `main`.
+- **Testes:** `backend/tests/avisoDeTarefaD436.test.mjs` (AT-01..04), `tests/smoke/avisoDeTarefaD436.test.js` (AT-05..08). Relatório: `docs/engineering/MAIKE-AVISO-TAREFA-D436-REPORT.md`.
+
+## D-PROD-437 — Cocho de suplementação, fatia 1: dados novos e gravação única
+
+**Data:** 2026-12-04 · **Origem:** missão "Cocho de suplementação — lógica e contas" do proprietário (5 fatias, uma PR por fatia); esta é a fatia 1 (dados). Substitui o prompt antigo de ajustes do cocho (escore em 5 notas, régua +20/−20, foto sorteada não valem mais; nada dele estava no repositório) · **Migration:** `20261206100000_leitura_cocho_sobra` (EXPAND: 5 colunas novas anuláveis na LEITURACOCHO) · **APK:** não precisa · **Relatório:** [`MAIKE-COCHO-FATIA1-D437-REPORT.md`](./MAIKE-COCHO-FATIA1-D437-REPORT.md)
+
+> **Numeração:** a D-PROD-436 indica `Próxima decisão: D-PROD-437`, que é esta; o marcador passa a D-PROD-438. Conferir de novo antes do merge (regra A5).
+
+- **Lançamento do cocho (SuplementacaoEvento, documento JSON, sem migration):** campos novos opcionais `sobra_medida_kg`, `sobra_descartada_kg` + `sobra_motivo_descarte` (MOLHADO · EMPEDRADO · SUJO · MOFADO), `sobra_devolvida_estoque_kg`, `vazio_dias`, `cocho_precisa` (NADA · LIMPAR · CONSERTAR), `dias_ate_voltar`, `quantidade_sugerida_kg`. `sobra_kg` continua sendo a sobra que FICA. Regra única no servidor (`camposSobraLancamento.js`, `normalizarSobraDoLancamento`): descartada + devolvida ≤ medida; `sobra_kg` = medida − descartada − devolvida (o servidor preenche quando falta); motivo obrigatório com descarte; `vazio_dias` só com medida 0. Vale no comando e no POST genérico. Registro antigo, sem os campos, continua válido.
+- **Leitura de cocho:** colunas novas anuláveis `sobra_estimada_kg`, `sobra_esperada_kg`, `desvio_percentual`, `motivo_desvio` (MAIS_ANIMAIS · PASTO_FRACO · PERDA · AGUA_LONGE · PASTO_BOM · COCHO_RUIM · GADO_SAIU · OUTRO), `cocho_precisa`. O serviço aceita e devolve; **o escore continua obrigatório nesta fatia**. Tornar escore/acesso/estrutura anuláveis é `DROP NOT NULL` em tabela antiga, que o classificador do deploy só aceita como CONTRACT (decisão e release próprias): fica para a fatia 4, junto com a troca do formulário.
+- **Gravação única:** o comando `lancamento-com-lotes` aceita `fechamento_anterior` (`evento_id`, `patch_evento`, `patches_lote`) e grava o lançamento novo **e** o fechamento do ciclo anterior na MESMA transação e com o MESMO `operation_id`. O servidor confere o patch com as mesmas regras do PATCH (lista fechada, tipos, sobra igual à do evento novo) e **põe ele mesmo** a origem (`fechado_por_tipo = 'lancamento'`, `fechado_por_evento_id` = o novo). Anterior já fechado: não mexe (`fechamento: 'ja_fechado'`). Qualquer erro desfaz tudo. O fingerprint continua `{ evento, lotes }` (recibos antigos dão replay). Sem `fechamento_anterior` o comando funciona como antes (apps antigos).
+- **App:** `executarLancamentoDoCocho` prepara o fechamento **antes** de qualquer escrita (antes da baixa do estoque) e manda tudo no comando; o PATCH separado depois do lançamento saiu. Sem rede na preparação: nada é gravado e o motor tenta de novo. O fechamento pela movimentação do gado continua por PATCH. Fila: mesmo formato (versão 1).
+- **Datas (servidor):** data do abastecimento depois de hoje no fuso da fazenda → 400 `data_futura`; antes do último abastecimento ATIVO do cocho → 409 `DATA_ANTERIOR_AO_ULTIMO_ABASTECIMENTO` "Já existe abastecimento em DD/MM/AAAA. Para corrigir, edite aquele lançamento."; mesma data ou data passada posterior → aceita (lançamento atrasado). Conferido sob a trava do cocho.
+- **Fora desta fatia:** as contas novas (dias de consumo, fator, sugestão) são a fatia 2; o formulário em 2 passos, a fatia 3; a leitura como ajuste, a fatia 4; devolução e perda no estoque, a fatia 5.
+- **Testes:** `backend/tests/cochoFatia1D437.test.mjs` (T1-01..T1-26); app: `tests/smoke/lancamentoCochoOffline.test.js` (LCO-17..21), `tests/smoke/leituraCochoOffline.test.js` (LO-06), `tests/smoke/leituraCocho.test.jsx`; deploy: `scripts/tests/deploy/premerge-migrate.test.mjs` (B57a..c), `preflight-schema.test.mjs`.
+
+**Nota de aplicação (2026-12-04).** A migration `20261206100000_leitura_cocho_sobra` foi aplicada em produção às 09:12:09 UTC, **antes do merge**, pelo **caminho B**: o conector do banco, numa única `execute_sql` dentro de uma transação, com:
+- uma guarda (91 concluídas, 0 abertas, a migration ainda não registrada, as colunas ausentes);
+- o conteúdo do `migration.sql`;
+- o `INSERT` em `_prisma_migrations` com o checksum pinado.
+
+O proprietário autorizou no chat ("GO migration"), e isso fica registrado como desvio da D-PROD-74 só para esta migration. Conferência depois:
+- 92 concluídas e 0 abertas;
+- checksum igual ao pinado;
+- as 5 colunas novas anuláveis;
+- escore, acesso e estrutura continuam `NOT NULL`.
+
+`SCHEMA_APPLIED_PROD: SIM`. O registro está no §7 do [runbook](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
+
+## D-PROD-438 — Cocho de suplementação, fatia 2: as contas (dias de consumo, fator do grupo, ritmo e sugestão)
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário (fatias 2 a 6). Esta é a fatia 2 (contas).
+**Migration:** `20261207100000_posicao_rebanho_fator_consumo`, EXPAND: uma coluna anulável em `PosicaoRebanho`.
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA2-D438-REPORT.md`](./MAIKE-COCHO-FATIA2-D438-REPORT.md).
+
+> **Numeração:** a D-PROD-437 indica `Próxima decisão: D-PROD-438`, que é esta; o marcador passa a D-PROD-439. Conferir de novo antes do merge (regra A5).
+
+### Domínio puro
+
+As contas ficam em `src/domain/suplementacao/contasDoCocho.js`, uma só fonte para a tela e o servidor.
+
+- **Dias de consumo:** máx(1, dias do período − dias vazio − dias sem grupo no pasto).
+- **Fechamento do ciclo:**
+  - consumo = base − sobra MEDIDA;
+  - o descarte é PERDA e fica fora do consumo;
+  - consumo/dia = consumo ÷ dias de consumo;
+  - rel = consumo ÷ Σ(esperado/dia do grupo × dias presente).
+- **Aprendizado do fator:**
+  - a rel é limitada a 0,50–1,50 para aprender;
+  - α = 0,5 × (dias presente ÷ dias de consumo);
+  - fator novo = fator + α × (rel − fator), com 4 casas.
+- **Quem não aprende:**
+  - o grupo que saiu antes do fechamento;
+  - todos os grupos, quando o ciclo não tem esperado;
+  - todos, quando o cocho é compartilhado e não há rel;
+  - todos, quando o pasto ficou sem gado mais de 3 dias, salvo se houve leitura na chegada.
+- **Transferência:** quem recebe gado fica com a média dos dois fatores, ponderada pelas cabeças.
+- **Ritmo e sugestão:**
+  - ritmo = Σ(esperado × fator);
+  - margem de +10% quando a sobra medida é 0;
+  - a quantidade sugerida respeita a capacidade do cocho ("volte em X dias") e é arredondada em sacos inteiros, ou em kg inteiros quando não há saco;
+  - lançamento atrasado não ganha sugestão (motivo `lancamento_atrasado`), nem ciclo sem esperado (motivo `sem_esperado`);
+  - `daPara` diz para quantos dias dá a quantidade digitada, e `volteAte` dá a data da volta.
+
+### Precisão da rel (emenda)
+
+`consumo_relacao_esperado` passa a ser gravada com **6 casas**. Ainda é UMA conta só: a mesma rel que dá o farol ensina o fator. Com 4 casas o E2 do plano dava fator 1,0834, e o pedido é 1,0833.
+
+### Fechamento que já existia (`calcularFechamentoDePeriodo`)
+
+- Consumo/dia, g/cab/dia, %PV, custo/cab/dia e farol passam a usar os dias de consumo. O vazio vem do `vazio_dias` do lançamento novo, que ainda é 0 até o formulário da fatia 3 perguntar.
+- `dias_periodo` continua contando os dias do calendário; o patch ganha `dias_consumo`.
+- A sobra final continua sendo a que FICA; a troca para a sobra medida é da fatia 3.
+
+### Fator do grupo no servidor
+
+- **Onde fica:** `PosicaoRebanho.fator_consumo` (DECIMAL(6,4); nulo = 1,00, "ainda não aprendeu"). A posição pública devolve `fator_consumo` e `fator_consumo_aprendido`.
+- **Quem grava:** só o servidor, em `rebanhoLedgerFatorConsumo.js`, que é a única escrita além do motor do rebanho (gate `rebanho-ssot`). Nenhuma rota do cliente aceita o fator.
+- **Quando aprende:** no comando `lancamento-com-lotes`, quando o fechamento é feito agora, na mesma transação e com as posições travadas.
+  - Usa a rel do patch.
+  - O evento fechado guarda `fatores_aprendidos` (antes e depois), e a resposta do comando também traz a lista.
+  - Replay não reaprende.
+- **Quando desfaz:** quando o período reabre, pelo cancelamento do lançamento que fechou ou pelo PATCH de reabertura. Cada posição volta ao `antes` se ainda está no `depois`.
+- **Na linha do lançamento:** o app manda `fator_consumo` = o fator do grupo.
+
+### Fica para depois
+
+Estas partes só passam a valer quando houver as passagens da fatia 4:
+- dias sem grupo;
+- pasto vazio;
+- dias presente por grupo;
+- fator na transferência (hoje só a conta);
+- reajuste do grupo que saiu.
+
+O formulário em 2 passos, que usa a sugestão, é da fatia 3.
+
+### Release
+
+A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md) e com o GO do proprietário.
+
+**Nota de aplicação (2026-12-04).** A migration `20261207100000_posicao_rebanho_fator_consumo` foi aplicada em produção às 09:47:56 UTC, **antes do merge**, pelo **caminho B**: uma única `execute_sql` do conector do banco, numa transação, com a guarda, o `migration.sql` e o `INSERT` em `_prisma_migrations` com o checksum pinado.
+- **GO:** o proprietário escreveu no chat "Gi migration tá autorizado". Fica registrado como desvio da D-PROD-74 só para esta migration.
+- **Conferência:** 93 concluídas e 0 abertas; checksum igual ao pinado; `fator_consumo` numeric(6,4), anulável, sem DEFAULT; as 99 posições continuam com o fator nulo.
+- `SCHEMA_APPLIED_PROD: SIM`.
+
+### Testes
+
+- **App:**
+  - `tests/smoke/contasDoCocho.test.js`: exemplos E1–E11 e recusas R1–R6;
+  - `tests/smoke/contasDoCochoParidade.test.js`: paridade entre app e servidor;
+  - `tests/smoke/fechamentoConsumo.test.jsx`: dias de consumo.
+- **Servidor:** `backend/tests/cochoFatia2D438.test.mjs`, T2-01 a T2-11.
+- **Deploy:** `premerge-migrate` (B58a–c) e `preflight-schema`.
+
+## D-PROD-439 — Cocho de suplementação, fatia 3: lançar em 2 passos (o que encontrou e abastecer)
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário. Esta é a fatia 3 (lançar em 2 passos), que usa as contas da fatia 2 (D-PROD-438).
+**Migration:** nenhuma. Os campos novos do lançamento já existem desde a fatia 1 (D-PROD-437).
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA3-D439-REPORT.md`](./MAIKE-COCHO-FATIA3-D439-REPORT.md).
+
+> **Numeração:** a D-PROD-438 indica `Próxima decisão: D-PROD-439`, que é esta; o marcador passa a D-PROD-440. Conferir de novo antes do merge (regra A5).
+
+### O que fica decidido
+
+1. **O lançamento NOVO no cocho tem 2 passos.** A edição de um lançamento que ainda não subiu abre direto no passo 2, com o passo 1 preenchido.
+   - **Passo 1, o que encontrou:**
+     - "Sobra no cocho (kg)", obrigatória;
+     - com sobra, o destino (Manter no cocho · Descarte · Devolver ao estoque), com a quantidade (vem com a sobra inteira) e, no descarte, o motivo obrigatório;
+     - sem sobra, "Acabou há quantos dias?" (0 a 60);
+     - "O cocho precisa de" (Nada · Limpar · Consertar).
+
+     Nada é gravado no passo 1.
+   - **Passo 2, abastecer:**
+     - data, formulação e a linha "<pastos> · <N> animais · consomem ~<ritmo> kg/dia";
+     - "Volto ao cocho em quantos dias?" e a quantidade sugerida, com "Usar sugestão" e a origem;
+     - unidade, "Quantidade colocada" e, quando difere da sugerida, "Com <qtd> dá para N dias · volte até DD/MM";
+     - observações e "Salvar novo ciclo", que grava tudo de uma vez pelo comando da fatia 1.
+2. **As regras do passo a passo são domínio puro** em `src/domain/suplementacao/lancamentoDoisPassos.js`. Ritmo, sugestão e "dá para" são as contas da fatia 2 (`contasDoCocho.js`), sem segunda conta.
+3. **O fechamento do ciclo anterior usa a sobra MEDIDA**, nunca a sobra que fica. Isso vale:
+   - no formulário;
+   - no envio pela fila (`prepararFechamentoDoLancamento`);
+   - no "Tentar de novo" (`reajustarLancamentoDoCocho`);
+   - no servidor: `exigirFechamentoCoerente` compara com `sobra_medida_kg` do lançamento que fecha, ou com `sobra_kg` no lançamento antigo sem ela.
+
+   O lançamento novo guarda em `sobra_kg` a sobra que fica. O descarte e a devolução ficam fora do consumo. No exemplo E4, o ciclo fecha com consumo de 260 kg, e não 290.
+4. **Data.**
+   - **Hoje:** sugestão e "volto em".
+   - **Passada:** "Lançamento atrasado (DD/MM/AAAA): sem sugestão.", sem "volto em"; com a quantidade, "hoje restam ~X kg" ou "deveria ter voltado em DD/MM (há N dias)".
+   - **Futura ou antes do último abastecimento:** não salva.
+
+   `dias_ate_voltar` e `quantidade_sugerida_kg` só são gravados quando a data é hoje.
+5. **"Volto ao cocho em quantos dias?"**
+   - O padrão é a média dos intervalos entre os últimos 4 abastecimentos do cocho.
+   - Sem histórico, são 7 dias, sempre entre 1 e 60.
+   - O cadastro não tem um "prazo de reposição": `dias_alerta_reposicao` é a antecedência do alerta (padrão 3), não o prazo. Por isso não é usado.
+6. **Saem do formulário:**
+   - o resumo do cocho e "Data fim consumo anterior" (o período anterior fecha na data do abastecimento);
+   - as dicas, o produto no cocho e o saldo do depósito;
+   - o bloco de fechamento e estimativa e os painéis %PV e g/cab/dia;
+   - o consumo por lote;
+   - o diálogo de sobra herdada (o passo 1 o substitui).
+
+   Tudo continua na aba Suplementação e nos detalhes do cocho. Ficam só os avisos que impedem: sem formulação, sem saldo e produto com lote.
+7. **Sem mudança visual:** só controles que já existem. O contador "− e +" é feito com os botões e o campo do próprio formulário.
+
+### Testes
+
+- **App:**
+  - `tests/smoke/lancamentoDoisPassos.test.js`: as regras e as recusas do passo a passo;
+  - `tests/smoke/lancamentoCochoDoisPassos.test.jsx`: o formulário com os exemplos E1, E2, E4, E5, E6 e o lançamento atrasado;
+  - `tests/smoke/lancamentoCochoOffline.test.js`: LCO-20 e LCO-22, a sobra medida no envio e no "Tentar de novo".
+- **Servidor:** `backend/tests/cochoFatia3D439.test.mjs` (T3-01 e T3-02, E4 pelo comando e pelo PATCH) e `cochoFatia1D437` ajustado à sobra medida.
+
+## D-PROD-440 — Cocho de suplementação, fatia 4: passagens do grupo no cocho e fechamento automático
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário. Esta é a fatia 4 (movimentação, passagens e fechamento automático), que usa as contas da fatia 2 (D-PROD-438) e o lançamento em 2 passos da fatia 3 (D-PROD-439).
+**Migration:** nenhuma. As passagens vivem no JSON `dados` das linhas do lote (`SuplementacaoLote`) e do ciclo (`EventoSuplementacao`).
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA4-D440-REPORT.md`](./MAIKE-COCHO-FATIA4-D440-REPORT.md).
+
+> **Numeração:** a D-PROD-439 indica `Próxima decisão: D-PROD-440`, que é esta; o marcador passa a D-PROD-441. Conferir de novo antes do merge (regra A5).
+
+### O que fica decidido
+
+1. **A movimentação de gado não pergunta mais nada sobre o cocho.**
+   - Saem a pergunta "Existe consumo em aberto… Deseja fechar o consumo antes de mover?", a tela da sobra e a pergunta "Aproveitar sobra no cocho de destino?".
+   - Fica só um aviso que não bloqueia: "Cocho <nome> com ~<kg> kg (estimado)" ou "Pasto destino sem cocho", pelo nível que já existe. Sem dado do cocho (por exemplo, sem internet), o aviso não aparece.
+   - A transferência vai sem `fechamentos`. Um comando antigo ainda na fila com `fechamentos` sobe só a transferência; o ciclo não fecha.
+   - Um PATCH de app antigo com `fechado_por_tipo='movimentacao_gado'` recebe 409 com "Atualize o app"; a movimentação já gravada não se perde.
+2. **Cada grupo (posição pasto × categoria) que passa pelo cocho dentro de um ciclo é uma passagem**, uma linha do lote com os campos `passagem_*` (de, até, cabeças, esperado por cabeça, fator, saldo inicial, estimada, começou com saldo estimado, fim, consumo, custo, reajuste, aberta por, fechada por).
+   - As linhas do lançamento são as passagens de abertura. **Todo lançamento novo já nasce carimbado**, mesmo sem nenhuma movimentação, com `ritmo_trechos` e `saldo_ponto` no ciclo.
+   - As outras linhas são do servidor. Têm `data_lancamento` igual à data do ciclo e, quando deixam de valer, ficam canceladas, nunca apagadas.
+   - Ciclo antigo (sem carimbo e sem movimentação) fica como o app mandou.
+   - Os campos `passagem_*` e os novos do ciclo (`ritmo_trechos`, `saldo_ponto`, `base_ciclo_kg`, `sobra_medida_fechamento_kg`, `dias_sem_grupo`, `recalculado_em`, `recalculado_por`, `recalculo_indisponivel`) são reservados ao servidor. O PATCH do app não grava esses campos e não os apaga.
+3. **As passagens são gravadas na mesma transação de cada movimentação do rebanho** (transferência, baixa, morte, abate, nascimento, mudança de categoria, entrada, correção, cancelamento e exclusão), com a ordem de trava área → cocho → posição.
+   - O dia da movimentação conta no **destino**.
+   - Uma movimentação no dia do abastecimento registrada antes do lançamento já está nas cabeças de abertura e não abre passagem de novo.
+   - As passagens do próprio movimento não impedem o cancelamento dele; cancelar desfaz as passagens, a mistura de fator e o reajuste que dependia delas.
+4. **Quem sai do pasto fecha a passagem com consumo estimado** (esperado × fator × dias).
+   - Saída parcial: as cabeças saem de forma proporcional às cabeças de cada passagem aberta da mesma posição.
+   - Teto (M4): o estimado não passa do saldo disponível, que é o ponto medido (ou a base) menos os consumos já fechados e o estimado das outras passagens abertas.
+   - Troca dentro do mesmo cocho (transferência entre pastos do mesmo cocho, mudança de categoria): fecha com `troca_no_cocho`, sem estimar, e entra no rateio final.
+   - Quem entra começa com o saldo estimado, a menos que haja medição depois da última saída ou abastecimento.
+   - Custo do consumo estimado: `custo_unitario_kg` do ciclo.
+   - O esperado de cada passagem é o retrato da abertura; uma pesagem no meio do ciclo não muda.
+5. **O saldo do cocho segue o ritmo de quem está no pasto.** Com o pasto vazio, o nível fica parado e não mostra dias restantes. O nível usa a última leitura com kg como ponto medido.
+6. **O fechamento automático (o lançamento seguinte) rateia o ciclo pelas passagens.**
+   - Consumo do ciclo = base − sobra medida. As passagens que saíram ficam com o estimado; quem ficou divide o resto.
+   - A relação do ciclo é consumo ÷ esperado das passagens. Os dias de consumo tiram os dias vazios (`vazio_dias`) do ciclo, e cada passagem conta os dias dela dentro do ciclo.
+   - O servidor sobrescreve o rateio, a relação, os dias de consumo e o farol que o app mandou.
+   - Aprende quem ficou até o fechamento. Quem saiu não aprende pelo fechamento. Pasto vazio por mais de 3 dias sem leitura na chegada: ninguém aprende. Cocho compartilhado: ninguém aprende.
+   - Cancelar o lançamento que fechou reabre as passagens do ciclo e desfaz o reajuste feito no abastecimento.
+7. **Medição no pasto vazio reajusta quem saiu** (leitura de cocho com sobra, ou abastecimento com o pasto vazio).
+   - Dentro de 15% da base, o estimado fica. Fora, a diferença vai para as passagens que saíram estimadas (uma vez só), dividida pelo esperado × dias de cada uma.
+   - **O aprendizado segue o gado.** Numa transferência, aprende a posição de destino dos animais que saíram, na proporção das cabeças que chegaram. A origem aprende também, se ainda tiver cabeças. Venda, morte e abate não aprendem.
+   - Excluir a leitura desfaz o reajuste com o ciclo aberto. Com o ciclo fechado, o servidor recusa com 409 `LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO`.
+   - A leitura não abre nem fecha ciclo e não mexe em estoque.
+8. **Movimentação atrasada dentro de um ciclo fechado** refaz as passagens, o rateio e a relação daquele ciclo e marca `recalculado_por:'movimentacao'`. Não reaprende o fator e não mexe em estoque nem em quantidades. Ciclo fechado antigo, sem `base_ciclo_kg`, fica com `recalculo_indisponivel`.
+9. **Mistura de fator na transferência** (fatia 2): gravada pelo rebanho, com o antes e o depois em `EventoRebanho.dados.fatores_misturados`, para o cancelamento desfazer.
+10. **Nomes:** venda e consumo interno são o Abate com destino; compra é a entrada de animais.
+11. **As contas são domínio puro com espelho no servidor** e teste de paridade: `passagensDoCocho.js`, `saldoDoCocho.js` e `reajustePorMedicao.js`.
+12. **Depois de qualquer gravação no rebanho, o mapa relê também os dados do cocho**, para o nível mostrar as passagens na hora.
+13. **Quem soma as linhas do lote conta cada grupo uma vez só.** O helper `linhasParaContar` (domínio puro, com espelho no servidor) tira as linhas canceladas, conta a linha do lançamento pelas cabeças da passagem dela e junta as passagens do mesmo grupo no mesmo ciclo numa linha só: 120 → 70 + 50 dá 120, nunca 240. Usam o helper o histórico de suplementação do lote, o histórico de movimentações e o peso médio do fechamento no app; o animal-dia das linhas com passagem vem do rateio. No servidor, a conferência do cancelamento do lançamento ignora as linhas do servidor (`linhaDoServidor`); antes, uma saída parcial fazia o cancelamento ser recusado com `rateio_divergente`. Ciclo antigo continua igual.
+14. **`src/domain/suplementacao/reajustePorMedicao.js`** fica justificado em `orphanAllowlist` (`config/mapa-manejo-scope.json`): o servidor usa o espelho, e esta cópia é a referência do teste de paridade; o app passa a usá-la na fatia 5 (leitura como ajuste).
+
+### Exemplos que os testes conferem
+
+- **M1:** base 420; A (39,6 kg/dia) sai no dia 3 com 118,8; saldo 301,2; dias 3–6 parados; C (30 kg/dia) entra no dia 6; sobra 90 no dia 12 → C 211,2; relação 1,1044; 9 dias de consumo; só C aprende → fator 1,0348.
+- **M2:** leitura no dia 5 com o pasto vazio: 280 mantém; 220 reajusta A para 200 (+81,2), C entra com 220 e o destino de A aprende → fator 1,25.
+- **M3:** 50 de 120 saem no dia 3 → passagem dos 50 = 49,5; os 70 seguem.
+- **M4:** com saldo 20, a saída fecha com 20.
+
+### Testes
+
+- **App:** `tests/smoke/passagensDoCocho.test.js` (M1–M4 e as recusas), `tests/smoke/passagensDoCochoParidade.test.js` (app × servidor) e os testes da movimentação ajustados (`movimentacaoSemLancarSuplementacao`, `movimentacaoFechamentoAposTransferencia`, `rebanhoSemInternetD429`).
+- **Servidor:** `backend/tests/cochoFatia4D440.test.mjs` (T4-01 a T4-10), mais `cochoFatia1D437` (T1-09 e T1-13 ajustados à regra nova) e `suplementacaoCancelamentoCocho`.
+
+## D-PROD-441 — Cocho de suplementação, fatia 5: leitura de cocho como ajuste
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário. Esta é a fatia 5 (leitura como ajuste), que usa as contas da fatia 2 (D-PROD-438) e as passagens da fatia 4 (D-PROD-440).
+**Migration:** nenhuma nesta PR. A coluna `acesso` da leitura sai numa migration CONTRACT própria, em PR à parte, que só vai para produção com o GO do proprietário.
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA5-D441-REPORT.md`](./MAIKE-COCHO-FATIA5-D441-REPORT.md).
+
+> **Numeração:** a D-PROD-440 indica `Próxima decisão: D-PROD-441`, que é esta; o marcador passa a D-PROD-442. Conferir de novo antes do merge (regra A5).
+
+### O que fica decidido
+
+1. **O formulário da leitura pergunta só o que o peão vê:**
+   - "Data da Leitura" (sem futuro);
+   - "Como está a sobra (kg)", obrigatória, com a dica "esperado ~X kg";
+   - "O cocho precisa de" (Nada · Limpar · Consertar), o mesmo controle do lançamento;
+   - "Observação".
+
+   Saem escore, acesso e estrutura. Fora da tolerância aparece "Motivo da diferença", obrigatório. Quando há ritmo, aparece a linha "Dá para N dias · volte até DD/MM".
+2. **A conta é domínio puro**, em `src/domain/suplementacao/leituraComoAjuste.js`, com espelho exato em `backend/src/modules/leiturasCocho/leituraComoAjuste.js` e teste de paridade:
+   - esperado hoje = máx(0, saldo do último ponto medido − Σ ritmo de cada dia). Usa `saldoEstimadoNoDia` e não cria conta nova;
+   - diferença = sobra informada − esperado;
+   - tolerância = 15% da BASE do ciclo aberto (a mesma `TOLERANCIA_REAJUSTE` da fatia 4);
+   - desvio = diferença ÷ base × 100, arredondado a 3 casas.
+3. **O valor gravado decide.** Fora da tolerância ⇔ |desvio gravado| > 15. App e servidor nunca discordam, porque os dois leem o mesmo número.
+   - **DENTRO:** salva direto. O estimado não muda: a leitura de olho confirma a conta e não a substitui.
+   - **MENOS sal** (comeu mais rápido): motivo obrigatório entre Mais animais · Pasto fraco · Chuva/perda · Outro.
+   - **MAIS sal** (comeu menos): motivo obrigatório entre Água longe · Pasto bom · Cocho sujo/molhado · Gado saiu · Outro.
+   - O servidor recusa a leitura fora da tolerância sem motivo (400 `motivo_desvio`/`required`) ou com motivo do lado errado (400 `enum`). Nada é gravado.
+4. **Escore e estrutura são preenchidos pela conta, sem perguntar ao peão:**
+   - escore VAZIO quando "dá para" ≤ 1 dia; CHEIO quando há mais sal; ADEQUADO nos outros casos;
+   - estrutura REPARO quando o cocho precisa de conserto; BOA nos outros casos.
+
+   O farol do mapa (`farolDoCocho`) continua igual.
+5. **Sem ciclo aberto** (ou sem trechos de ritmo): a leitura salva só a sobra, sem esperado e sem motivo. O escore fica VAZIO com sobra 0 e ADEQUADO nos outros casos.
+6. **Nível do cocho: o "ponto medido" mudou.**
+   - **Antes da fatia 4 (D-PROD-178):** o nível era base − taxa × dias e a leitura não mudava o nível.
+   - **Na fatia 4 (D-PROD-440):** o nível andava pelo ritmo dos grupos presentes, a partir do último ponto medido. O ponto era o abastecimento ou a última leitura com kg, qualquer que fosse.
+   - **Agora:** o ponto é o abastecimento (base) ou a última leitura **fora da tolerância** (`leituraEhPontoMedido`), o que for mais recente.
+     - saldo = máx(0, ponto − Σ ritmo de cada dia), com o ritmo de cada dia pelos grupos presentes nele. A data de acabar sai desse saldo.
+     - A mesma regra vale para o saldo de quem entra no pasto, o teto da saída e o ponto de partida do reajuste no pasto vazio. A escolha fica em `medicoesDasLeituras`, no domínio das passagens, com paridade.
+     - A medição que **dispara** o reajuste no pasto vazio continua sendo qualquer leitura com kg, porque a tolerância do próprio reajuste decide.
+     - A leitura gravada na fatia 4 (com kg e sem desvio) continua valendo como ponto.
+7. **A leitura NÃO abre nem fecha ciclo, NÃO mexe em estoque e NÃO muda fator**, salvo o reajuste do pasto vazio da fatia 4.
+8. **`acesso`:**
+   - o app não manda mais `acesso`, e o servidor continua aceitando sem ele, com padrão 'BOM';
+   - a coluna, o campo do Prisma e o aviso "Acesso ruim" saem na CONTRACT à parte;
+   - o detalhe do cocho mostra "Acesso" só na leitura antiga, sem kg.
+
+   Leitura de app desatualizado (escore, acesso e estrutura, sem kg) continua valendo como antes. A leitura que já estava na fila do aparelho sobe como foi guardada.
+9. **Sem internet:**
+   - a conta do formulário usa o ciclo e as leituras do cache do mapa, incluindo a leitura fora da tolerância que ainda espera envio;
+   - o nível no aparelho só muda depois que o servidor regrava o `saldo_ponto`, como na fatia 4.
+10. **Ponto em aberto:** uma leitura com kg no mesmo dia do abastecimento, feita antes dele, ainda conta como ponto do ciclo novo pelo cache, porque só a data não separa as duas.
+
+### Testes
+
+- **App:**
+  - `tests/smoke/leituraComoAjuste.test.js`: L1–L4, a borda de 15%, a estrutura, `leituraEhPontoMedido` e as recusas;
+  - `tests/smoke/leituraComoAjusteParidade.test.js`: app × servidor;
+  - `tests/smoke/passagensDoCocho*.test.js`: `medicoesDasLeituras` e o C4-M2 com leitura dentro e fora;
+  - `tests/smoke/leituraCocho.test.jsx` e `leituraCochoOffline.test.js`: o formulário, o envio sem `acesso` e a fila.
+- **Servidor:** `backend/tests/cochoFatia5D441.test.mjs` (T5-01 a T5-04).
+
+## D-PROD-442 — Cocho de suplementação, fatia 5b: sai a coluna "acesso" da leitura de cocho (CONTRACT)
+
+**Data:** 2026-12-04 · **Origem:** D-PROD-441, item 8 ("a coluna, o campo do Prisma e o aviso 'Acesso ruim' saem na CONTRACT à parte") · **Migration:** `20261209100000_leitura_cocho_acesso_contract` (CONTRACT) · **APK:** não precisa · **Relatório:** [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md) · **Runbook:** [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-442 (o marcador da `main` é D-PROD-441, reservado pela PR #534, fatia 5). O marcador passa a D-PROD-443. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql` (só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`): renumerar não muda o checksum.
+
+> **Aplicação:** em produção em 2026-12-04 às 16:06:31 UTC, com o GO do proprietário, pelo caminho B do runbook, depois do ensaio com ROLLBACK; PR #536 mergeada logo depois (`1de655323`). O carimbo passou de `20261208100000` a `20261209100000` antes da aplicação, porque a migration de Atividades (PR #535) já estava em produção com o mesmo dia; o SQL e o checksum não mudaram. `SCHEMA_APPLIED_PROD: SIM`, 95 migrations.
+
+- **Regra:** a leitura de cocho não tem mais `acesso` (BOM | RUIM). Saem a coluna `LEITURACOCHO.acesso` (VARCHAR(8) NOT NULL), o CHECK dela (`LEITURACOCHO_acesso_check`) e o campo do model `LeituraCocho`.
+- **Banco (CONTRACT, vigésima quarta entrada de `MIGRATIONS_CONTRACT_APROVADAS`, formato de sempre, sem DROP TABLE e sem resto):**
+  - depois da guarda pinada, as 2 instruções pinadas, nesta ordem: o `DROP CONSTRAINT` do CHECK e o `DROP COLUMN`;
+  - o CHECK sai à parte, escrito, para que nada saia sem estar no texto (o `DROP COLUMN` o levaria junto);
+  - sem `CASCADE` e sem `IF EXISTS`: visão, regra ou objeto de fora que dependa da coluna faz o DROP falhar e desfaz tudo.
+- **Guarda (falha fechada):**
+  - `lock_timeout` 5s e `statement_timeout` 300s locais à transação; a trava do `prisma migrate`;
+  - a tabela, a coluna e o CHECK com o nome pinado existem;
+  - nenhuma função ou procedure de schema não-sistema cita `"LEITURACOCHO"`;
+  - trava a tabela em ACCESS EXCLUSIVE antes de remover.
+
+  A guarda NÃO depende de a tabela estar vazia (produção tinha 0 leituras em 04/12/2026). Com leituras gravadas, só o acesso delas se perde.
+- **Servidor:**
+  - não lê nem grava a coluna; a leitura pública não tem mais `acesso`;
+  - o POST de `/leituras-cocho` ainda ACEITA `acesso` (BOM, RUIM ou null) e o ignora. O app de antes da fatia 5 e a fila do aparelho continuam subindo;
+  - valor fora de BOM/RUIM continua 400, como antes;
+  - o `acesso` do corpo continua na impressão digital do código único (`operation_id`). Assim, o reenvio de uma leitura que já chegou com `acesso` casa com o recibo, em vez de dar 409 `IDEMPOTENCY_CONFLICT`;
+  - o assistente não cita mais o acesso.
+- **App:**
+  - saem `ACESSOS`, `ROTULO_ACESSO` e o aviso "Acesso ruim" do farol;
+  - sai a célula "Acesso" do detalhe do cocho. A leitura antiga sem kg mostra escore e estrutura;
+  - a porta não manda `acesso` na leitura nova;
+  - a leitura que já estava na fila do aparelho, guardada por versão antiga, sobe com o `acesso` como foi guardado (`corpoDaLeituraDaFila`), só para o código único casar.
+- **Ordem da release:** a migration entra logo antes do merge, pelo runbook, com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-442` e o GO do proprietário. Entre a migration e o servidor novo no ar, o servidor antigo grava `acesso` (NOT NULL) e o lê na lista: a leitura de cocho responde 500 por alguns minutos. O mapa abre, mas sem leituras. A janela e o ensaio com ROLLBACK estão no runbook.
+- **Reversão:** não há reversão automática. A coluna volta numa migration nova (VARCHAR(8) com DEFAULT 'BOM' e o CHECK), junto com o servidor antigo; os valores gravados só voltam do backup.
+- **Testes:**
+  - `scripts/tests/deploy/premerge-migrate.test.mjs`: B59a–B59c, com B1 e B8-0 em vinte e quatro;
+  - `scripts/tests/deploy/migrations.test.mjs`: B36 (a barreira do runner);
+  - `scripts/tests/deploy/alvo-banco.test.mjs`: AB-05;
+  - `backend/tests/leituraCochoAcessoContractMigration.test.mjs`: LCA-01 a LCA-07, com PostgreSQL real, RED e GREEN;
+  - `backend/tests/leituraCochoNativo.test.mjs` (LC-ID-06), `cochoFatia5D441.test.mjs` e `cochoFatia1D437.test.mjs`;
+  - `tests/smoke/leituraCocho.test.jsx`, `leituraCochoOffline.test.js` (LO-07) e `detalhesV12Cocho.test.jsx`.
+
+## D-PROD-443 — Cocho de suplementação, fatia 6: devolução e perda da sobra no estoque
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário. Esta é a fatia 6 (estoque: devolução e perda). Usa a sobra informada no lançamento (fatia 1, D-PROD-437) e as camadas de custo da sobra (D-PROD-212).
+**Migration:** nenhuma. Os campos novos ficam no documento do lançamento (`dados`), e os tipos de movimento novos são texto.
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA6-D443-REPORT.md`](./MAIKE-COCHO-FATIA6-D443-REPORT.md).
+
+> **Numeração:** a D-PROD-442 indicou `Próxima decisão: D-PROD-443`, que é esta (reservada para a PR #538; a D-PROD-444, das Atividades, entrou antes na `main` respeitando a reserva). O marcador fica em D-PROD-445. Conferir de novo antes do merge (regra A5).
+
+### O que fica decidido
+
+1. **A devolução acontece na transação do comando do lançamento.** A trava do cocho já está tomada e o anterior já foi conferido como o último lançamento ATIVO do cocho.
+   - O servidor prova a baixa do anterior: Saída `suplementacao` ATIVA, do mesmo cocho, citada em `movimentacao_estoque_id` do anterior.
+   - Com ela, a quantidade devolvida entra no MESMO local e produto como Entrada `devolucao_suplementacao`:
+     - origem `suplementacao`;
+     - `lancamento_origem_id` = a operation_id do lançamento;
+     - `ponto_suplementacao_id` = o cocho;
+     - data do abastecimento;
+     - lote do fabricante da última fatia da baixa, quando o produto controla lote.
+   - Uma camada nova é criada pelo motor (`aplicarEntradaEstoque`), numerada no fim da transação e auditada.
+   - Sem essa baixa (o anterior foi lançado sem depósito, ou a baixa foi estornada), ou com unidade de estoque fora de KG/L: **só registra** (`devolucao_situacao = 'sem_deposito'`).
+   - A baixa do produto novo continua no comando dela, como antes, com a mesma operation_id.
+2. **O descarte não movimenta depósito.** O produto já saiu na baixa anterior. Fica no lançamento como perda:
+   - `perda_descarte_kg`;
+   - `perda_custo_kg`;
+   - `perda_valor` (null sem custo);
+   - `perda_ciclo_evento_id` = o anterior;
+   - o motivo é o `sobra_motivo_descarte` que já veio.
+
+   A perda fica fora do consumo e do custo por cabeça: o ciclo que fecha usa a sobra MEDIDA (D-PROD-439).
+3. **O custo do ciclo anterior é o mesmo para a perda e para a devolução:**
+   - o `valor_unitario` da baixa anterior;
+   - senão, o `custo_unitario_kg` gravado no anterior;
+   - senão, null.
+4. **Campos que só o servidor grava** no lançamento (reservados no corpo, 400 `CAMPO_RESERVADO_CANCELAMENTO`):
+   - `perda_descarte_kg`, `perda_custo_kg`, `perda_valor`, `perda_ciclo_evento_id`;
+   - `devolucao_situacao`, `devolucao_movimentacao_id`, `devolucao_custo_kg`, `devolucao_valor`.
+
+   A resposta do comando ganha `devolucao` (o movimento) ou null. O reenvio com a mesma chave devolve a resposta gravada e não devolve de novo.
+5. **Camadas de custo da sobra (D-PROD-212):** elas já encolhem pelo que saiu do cocho. O ciclo novo herda só `sobra_kg` (o que FICA), e `camadasDaSobraHerdada` reduz na proporção, com o custo que já tinha. Nada muda no código; agora há um teste do E4 (40 → 10).
+6. **Cancelar o lançamento desfaz tudo junto, na mesma transação:**
+   - primeiro estorna a devolução, com Saída `estorno_devolucao_suplementacao`, pai e filho, e a camada intocada zerada. O estorno leva a fatia da camada, para a reconciliação explicar a camada;
+   - depois estorna a baixa e reabre o anterior;
+   - se a camada da devolução já foi usada no depósito, o cancelamento é recusado (409 `SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO`, `devolucao_consumida`) e nada muda;
+   - a resposta ganha `estorno_devolucao`, e o cancelamento guarda `devolucao_estorno_id`.
+7. **Pronto para relatório:** `perdasDoPeriodo` soma a perda por cocho e por motivo no período. É domínio puro, com espelho no servidor e teste de paridade.
+   - No app, a função é `perdasDoCochoNoPeriodo`.
+   - Ainda não há tela para ela; a tela entra quando o relatório for pedido.
+8. **Sem internet:**
+   - o lançamento guardado no aparelho prevê a devolução (`devolucao_previa`, só visão, nunca vai ao servidor). O saldo do depósito mostra a entrada que espera envio;
+   - o cancelamento guardado tira essa devolução do saldo;
+   - quem decide de verdade é o servidor, pela baixa do anterior de verdade.
+9. **Visual:** nada muda.
+
+### Testes
+
+- **Servidor:** `backend/tests/cochoFatia6D443.test.mjs` (T6-01 a T6-06).
+- **App:**
+  - `tests/smoke/perdasDoCocho.test.js` e `perdasDoCochoParidade.test.js`;
+  - `sobraNoEstoqueOffline.test.js` (SE-1 a SE-5);
+  - o E4 das camadas em `fechamentoRefinamentos.test.jsx`.
+
+## D-PROD-444 — Atividades, fatia A: cadastro de Tipo de atividade e "Gera atividade" no Tipo de tarefa
+
+**Data:** 2026-12-04 · **Origem:** pedido do proprietário, "ATIVIDADES · FATIA A — Cadastro de Tipo de atividade"; recomeço depois da D-PROD-383 · **Migration:** `20261208100000_tipo_atividade_cadastro` (EXPAND) · **APK:** não precisa · **Relatório:** [`MAIKE-ATIVIDADES-A-REPORT.md`](./MAIKE-ATIVIDADES-A-REPORT.md) · **PR:** #535
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-444 na hora do merge: o marcador da `main` é D-PROD-443, reservado pela PR #538 (cocho, fatia 6). O marcador passa a D-PROD-445. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+> **Aplicação:** a migration foi aplicada em produção em 2026-12-04 às 14:22:39 UTC, antes do merge, pelo caminho B, com o GO do proprietário ("aplica"). Ficou registrada como desvio da D-PROD-74 só para esta migration. Antes havia 93 migrations, depois 94; a CONTRACT da D-PROD-442 (`20261209100000`) veio depois dela.
+
+- **Regra:** o Tipo de atividade é o serviço feito na área (gradagem, calagem, roçada, cerca…). Ele mora num Grupo de atividade, ao lado dos tipos de tarefa.
+- **Campos:**
+  - `nome`: obrigatório, único por cliente e grupo;
+  - grupo: `grupo_atividade_id` e `grupo_atividade_nome`;
+  - `vale_para`: PASTAGEM, LAVOURA ou AMBOS (padrão PASTAGEM);
+  - `medido_em`: HA, HORA, METRO ou UNIDADE (padrão HA);
+  - `pede_produto`, `pede_maquina`, `pede_mao_de_obra`;
+  - `tem_carencia` e `dias_carencia` (1 a 365);
+  - `descricao` e `ativo`.
+- **Validações (servidor):**
+  - **carência:** com "sim", os dias são obrigatórios e vão de 1 a 365. Sem os dias, recusa com 422 `TIPO_ATIVIDADE_INVALIDO` `dias_carencia/obrigatorio`; fora da faixa, com `fora_da_faixa`. Com "não", os dias são gravados vazios. O banco repete a regra num CHECK;
+  - **grupo:** inexistente ou de outro cliente dá 404 `GRUPO_ATIVIDADE_NOT_FOUND`; inativo dá 422;
+  - **excluir:** só sem tipo de tarefa ligado. Com tipo ligado, recusa com 409 `TIPO_ATIVIDADE_DELETE_BLOCKED`, que pede para inativar.
+- **Ligação com o Tipo de tarefa e com o grupo:**
+  - **"Gera atividade":** `TipoTarefa.tipo_atividade_id` e `tipo_atividade_nome` são opcionais, e vazio = "não gera". O tipo de atividade precisa estar ativo e ser do mesmo cliente; inativo dá 422 `tipo_atividade_id/inativo`, e de outro cliente, 404. A validação só roda quando o vínculo muda, e as tarefas existentes seguem iguais;
+  - **nomes:** renomear o tipo de atividade leva o nome ao tipo de tarefa; renomear o grupo leva o nome ao tipo de atividade;
+  - **excluir o grupo:** bloqueado quando há tipo de atividade nele.
+- **Erros:**
+  - `TIPO_ATIVIDADE_NOT_FOUND`, `TIPO_ATIVIDADE_NAME_CONFLICT` e `TIPO_ATIVIDADE_DELETE_BLOCKED` foram reaproveitados com o sentido novo;
+  - `TIPO_ATIVIDADE_INVALIDO` (422) é novo e traz o campo e o motivo, com o catálogo fechado no servidor e no app;
+  - `TIPO_ATIVIDADE_PADRAO_INVALIDO` foi apagado.
+- **Permissão:** a tela nova é `sup-tipos-de-atividade` (módulo `suporte-mapa`), no padrão de Tipos de tarefa. O id antigo `sup-tipos-atividade` fica inerte, para que uma permissão velha não reabra nada.
+- **Banco (EXPAND):**
+  - a tabela nova `TipoAtividade` com `cliente_id`, FK composta para o grupo, índices tenant-first, 3 CHECKs e RLS no padrão;
+  - em `TipoTarefa`, 2 colunas anuláveis sem DEFAULT, o índice `(cliente_id, tipo_atividade_id)` e a FK composta ON DELETE RESTRICT;
+  - nenhuma linha muda.
+- **App:**
+  - a tela "Tipos de Atividade" no motor Base1, sem mudança visual, no menu e no celular;
+  - o campo "Gera atividade" no formulário do Tipo de tarefa;
+  - gravação só com internet; a leitura fica disponível sem internet.
+- **Fora (próximas fatias):** o modelo de processo, os cadastros de mão de obra e de manutenção, o lançamento de atividade e a tarefa concluída gerar o lançamento.
+- **Testes:**
+  - `backend/tests/tipoAtividadeCadastro.test.mjs` (14);
+  - `tests/smoke/tiposAtividade.test.jsx` (12);
+  - premerge B60a–B60c;
+  - espelhos de migration e scripts do editor SQL com a tabela nova;
+  - `gate:tarefa-cadastro-native` exige o model novo sem as colunas antigas.
+
+## D-PROD-445 — Paridade app × site: o mesmo mapa e o mesmo mover em todo lugar, e a regra R14
+
+**Data:** 2026-12-04 · **Origem:** o proprietário: "tem umas configurações que a gente fez no APK, que é mapa, essas coisas, movimentações, etc. […] nada entrou no meu do web […] o que for de configuração do APK tem que ser mesmo web […] regras para também desktop web […] organiza isso para mim" · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa (chega pela atualização do app) · **Relatório:** [`MAIKE-PARIDADE-APP-SITE-D445-REPORT.md`](./MAIKE-PARIDADE-APP-SITE-D445-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-445 (o marcador da `main`). O marcador passa a D-PROD-446. Conferir de novo antes do merge (regra A5).
+
+- **O que estava diferente (conferido):** o site em produção está no mesmo código da `main` (deploy de `6d40d6c26`), e todas as PRs testadas no APK de teste foram mergeadas (D-PROD-430 a D-PROD-436). A diferença vinha de duas regras:
+  1. **O mapa do Google era uma escolha de cada aparelho** (`localStorage`, ligada só com "1"). O APK tinha a escolha ligada; o navegador, não, e abria o outro mapa (MapLibre). Tudo o que foi feito no mapa do Google desde a D-PROD-369 (ícones, nomes, editor, mover, atribuição) não aparecia no site. A D-PROD-366 já previa: "depois disso, o mapa do Google vira o padrão no app e no site", e isso não tinha sido feito.
+  2. **Mover lotes tinha uma regra para o app e outra para o site** (D-PROD-430): no app, o lote arrasta sempre e o botão "Mover" some; no site, botão + dois toques.
+- **Decisão 1 (mapa):** o mapa do Google é **o** mapa do Mapa Geral no app e no site (computador e celular), sempre que existe (o plugin no APK, a chave no site). **Sem escolha:** sai do painel Visualização a chave "Mapa do Google (teste)", e a escolha antiga gravada no aparelho deixa de valer (o proprietário: "eu vou usar o mapa do Google, mas tem que remover aquele filtro"). Quando o Google não abre (sem chave, sem o serviço do Google no aparelho), o Mapa Geral usa o outro mapa só até fechar o app ou a aba (`sessionStorage`); a próxima abertura tenta o Google de novo.
+- **Decisão 2 (mover):** no mapa do Google do site, o ícone do lote **arrasta**, como no app. Com isso o site segue a mesma regra do app (D-PROD-430): o lote arrasta sempre (com a permissão `mover_lotes`), sem o botão "Mover" e sem os dois toques; solto, abre só a janela "Mover Lotes" com o pasto de destino.
+  - Mouse: apertar no ícone e andar 5 px já arrasta (o mapa não anda a partir do ícone). Dedo: segurar 350 ms parado no ícone e arrastar; se o dedo andar antes, é o mapa que anda (como o mapa do app decide).
+  - Enquanto o ícone anda, os gestos do mapa ficam travados; ao soltar, o ícone volta ao lugar (o mapa só muda quando a movimentação for gravada), os gestos voltam e o clique que vem junto não abre o detalhe.
+- **Decisão 3 (regra R14 e gate):** regra de negócio, tela, formulário, configuração e gesto valem igual no app, no site no computador e no site no celular. Perguntar "estou no app?" (`isNativePlatform`, `getPlatform`, `isAppNativo`, `ehMapaGoogleNativo`, `camadaNativaDisponivel`, `isPluginAvailable`) só nos 18 arquivos de `config/paridade-app-site.json`, cada um com o motivo do aparelho (armazenamento, botão voltar, atualização do app, sessão guardada, avisos do sistema, o desenho do mapa nativo, o satélite guardado para usar sem internet). O `gate:paridade-app-site` falha com arquivo fora da lista (`R14-SO-NO-APP`), item que não pergunta mais (`R14-LISTA-SOBRANDO`) ou sem motivo (`R14-SEM-MOTIVO`). O tamanho da tela (celular × tablet × computador) não é plataforma: já vale igual no app e no site.
+- **Conferido e igual nos dois (não mexido):** os formulários dos lançamentos de lote (Mover, Pesagem, Morte, Abate, Nascimento, Mudança, D-PROD-432 a D-PROD-435), a categoria do cadastro, o cocho (D-PROD-437 a D-PROD-443) e as Atividades (D-PROD-444) são as mesmas peças no app e no site; só a moldura muda com o tamanho da tela (folha no celular, janela no computador), igual nos dois.
+- **Fica só no app (do aparelho):** dados guardados para usar sem internet, botão voltar do Android, atualização do pacote do app, sessão sempre guardada (sem "Lembrar"), avisos do sistema, satélite que pode ficar guardado no aparelho.
+- **Onde:** `src/lib/mapaNativo/mapaGoogleNativo.js` (`usarMapaGoogle`, `marcarFalhaDoMapaGoogle`, `mapaGoogleFalhouNestaSessao`; saem `lerPreferenciaMapaGoogle` e `gravarPreferenciaMapaGoogle`), `src/components/mapa/MapaVisualizacao.jsx` (sai a chave), `src/pages/MapaGeral.jsx`, `src/lib/mapaNativo/mapaGoogleWeb.js` (`ligarArrasto`, `arrastaLotes`), `config/paridade-app-site.json`, `scripts/gates/gate-paridade-app-site.mjs`, `CLAUDE.md` (R14), `GATE-REGISTRY.md`.
+- **Testes:** `tests/smoke/paridadeAppSiteD445.test.jsx` (P1 a P4); `tests/smoke/mapaGoogleNativoD366.test.jsx` (sem escolha, a falha só na sessão, o painel sem a chave); `tests/smoke/render.test.jsx` (o fallback pela falha da sessão); `scripts/tests/gates/paridade-app-site.test.mjs`.
+- **Custo:** o mapa do Google no site conta cada abertura do mapa na cota da chave do Google do site (já configurada desde a D-PROD-366).
+
+<!-- Próxima decisão: D-PROD-446 -->

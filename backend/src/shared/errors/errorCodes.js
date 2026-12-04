@@ -239,6 +239,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO: { http: 409, meaning: 'o lançamento de cocho não pode ser cancelado com segurança agora (details.reason); nada foi alterado' },
   SUPLEMENTACAO_REGISTRO_CANCELADO: { http: 409, meaning: 'o documento de suplementação foi cancelado e não aceita alteração; nada foi alterado' },
   LANCAMENTO_DESATUALIZADO: { http: 409, meaning: 'o cocho recebeu outro lançamento ou cancelamento enquanto a tela estava aberta (details.evento_anterior_id); recarregue; nada foi gravado' },
+  // D-PROD-437 (fatia 1) — o lançamento do cocho não entra ANTES do último abastecimento ativo do mesmo cocho (a cadeia
+  // de períodos ficaria fora de ordem); a correção é editar aquele lançamento.
+  DATA_ANTERIOR_AO_ULTIMO_ABASTECIMENTO: { http: 409, meaning: 'a data do lançamento é anterior ao último abastecimento ativo do cocho (details.field/ultimo_evento_id/ultima_data); edite aquele lançamento; nada foi gravado' },
   // D-PROD-273 (fatia 3) — exclusão com recálculo do custo médio (prévia sem escrita; a exclusão vem nas fatias 4 e 5).
   ESTOQUE_EXCLUSAO_SALDO_NEGATIVO: { http: 409, meaning: 'refeita a sequência do produto sem o movimento, o saldo de um depósito ficaria negativo (details.local_estoque_id/movimento_id/movimento_numero/saldo); nada foi alterado' },
   ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR: { http: 409, meaning: 'há registro lançado depois deste movimento, no mesmo produto e depósito (origem ou destino), que ainda vale (details.posterior_id/posterior_numero/posterior_tipo/posterior_data/local_estoque_id/local_nome); exclua primeiro o mais recente; nada foi alterado (D-PROD-314)' },
@@ -306,25 +309,22 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   TAREFA_ANEXO_LIMITE: { http: 400, meaning: 'anexo acima do limite: áudio até 180 s e 2 MB, até 10 anexos por tarefa (fora as fotos) e 3 por comentário; nada foi gravado' },
   TAREFA_MOTIVO_OBRIGATORIO: { http: 400, meaning: 'reabrir e cancelar a tarefa exigem o motivo' },
   TAREFA_OBSERVACAO_OBRIGATORIA: { http: 400, meaning: 'concluir a tarefa exige a observação do que foi feito' },
-  // D-PROD-182 — Tipo de Atividade.
+  // ATIVIDADES-A — Tipo de atividade (recomeço depois da D-PROD-383).
   TIPO_ATIVIDADE_NOT_FOUND: {
     http: 404,
-    meaning: 'id não identifica tipo de atividade deste tenant',
+    meaning: 'id não identifica tipo de atividade deste tenant (também no "Gera atividade" do tipo de tarefa)',
   },
   TIPO_ATIVIDADE_NAME_CONFLICT: {
     http: 409,
     meaning: 'já existe tipo de atividade com este nome no grupo',
   },
-  // D-PROD-190 — a FK RESTRICT do apontamento barrava a exclusão do tipo usado.
-  // D-PROD-200 — agora é a FK da atividade (o apontamento é filho dela).
   TIPO_ATIVIDADE_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'tipo de atividade usado por atividade; inative em vez de excluir',
+    meaning: 'tipo de atividade ligado a tipos de tarefa ("Gera atividade"); inative em vez de excluir',
   },
-  // D-PROD-197 — padrões do Tipo de Atividade, conferidos só quando o padrão muda.
-  TIPO_ATIVIDADE_PADRAO_INVALIDO: {
+  TIPO_ATIVIDADE_INVALIDO: {
     http: 422,
-    meaning: 'padrão do tipo de atividade recusado (details.field: centro_custo_padrao_id | centro_resultado_padrao_id | unidade_producao_id | coeficiente_padrao; details.reason: nao_encontrado — também de outro tenant, sem oráculo — | inativo | empresas_diferentes | nao_positivo); nada foi gravado',
+    meaning: 'regra do tipo de atividade recusada (details.field: dias_carencia | grupo_atividade_id | tipo_atividade_id; details.reason: obrigatorio | fora_da_faixa | inativo); nada foi gravado',
   },
   // D-PROD-200 — Lançamento de Atividades (Fatia 2): o CABEÇALHO (Atividade) e o
   // APONTAMENTO do dia/turno (AtividadeApontamento), contrato §10.
@@ -510,6 +510,8 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ASSISTENTE_INDISPONIVEL: { http: 503, meaning: 'a API do assistente não respondeu; tentar de novo' },
   // D-PROD-205 — Leitura de cocho (tabela LEITURACOCHO).
   LEITURA_COCHO_NOT_FOUND: { http: 404, meaning: 'id não identifica leitura de cocho deste tenant' },
+  // D-PROD-440 (cocho, fatia 4) — a leitura reajustou a passagem de quem saiu num ciclo que já fechou.
+  LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO: { http: 409, meaning: 'a leitura reajustou o consumo de quem saiu do pasto e o ciclo do cocho já fechou (details.suplementacao_evento_id); a exclusão desfaria um fechamento; nada foi apagado' },
   LOTE_NOT_FOUND: { http: 404, meaning: 'id não identifica lote deste tenant' },
   CATEGORIA_MANEJO_NOT_FOUND: { http: 404, meaning: 'id não identifica categoria de manejo deste tenant' },
   LOTE_DELETE_BLOCKED: {

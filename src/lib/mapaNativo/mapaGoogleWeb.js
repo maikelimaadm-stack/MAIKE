@@ -22,8 +22,15 @@ import { caixaDoMarcador, porNaCaixa } from "./posicaoDoMarcador.js";
  * tamanho segue o zoom do MapLibre), `ancora` ("centro" ou "topo") e `semToque` (o nome do pasto: o clique passa
  * para a área), ver `posicaoDoMarcador.js`. D-PROD-375: `zNativo` (a ordem no mapa nativo do app, quando difere).
  * D-PROD-384: `oculto` (no app: o marcador fica no mapa escondido, pronto para aparecer sem ser refeito).
- * @typedef {{ id: string, lat: number, lng: number, url: string, w: number, h: number, dx?: number, dy?: number, z?: number, titulo?: string, onClick?: () => void, escala?: (zoom: number) => number, ancora?: "centro" | "topo", semToque?: boolean, zNativo?: number, oculto?: boolean }} MarcadorWeb
+ * D-PROD-430: `arrastavel` e `aoSoltar(lat, lng)`: o ícone do lote arrasta. D-PROD-445: no site também, com a mesma
+ * regra do app (mouse: segurar e arrastar; dedo: segurar um instante e arrastar).
+ * @typedef {{ id: string, lat: number, lng: number, url: string, w: number, h: number, dx?: number, dy?: number, z?: number, titulo?: string, onClick?: () => void, escala?: (zoom: number) => number, ancora?: "centro" | "topo", semToque?: boolean, zNativo?: number, oculto?: boolean, arrastavel?: boolean, aoSoltar?: (lat: number, lng: number) => void }} MarcadorWeb
  */
+
+/** D-PROD-445: dedo parado por este tempo em cima do ícone que arrasta começa o arrasto (antes disso, é o mapa). */
+export const ESPERA_SEGURAR_MS = 350;
+/** D-PROD-445: o mouse andou isto com o botão apertado: virou arrasto. O dedo andou isto antes do tempo: é o mapa. */
+export const FOLGA_ARRASTO_PX = 5;
 
 /** @param {string} tipo "Satellite" | "Normal" (os nomes do plugin) */
 const tipoDaApi = (tipo) => (String(tipo).toLowerCase() === "satellite" ? "satellite" : "roadmap");
@@ -31,9 +38,12 @@ const tipoDaApi = (tipo) => (String(tipo).toLowerCase() === "satellite" ? "satel
 /**
  * Camada dos marcadores: um `div` no painel que recebe o mouse, uma imagem por marcador, reposicionadas no `draw`.
  * A classe nasce depois que a API carregou (`google.maps.OverlayView` não existe antes).
+ * D-PROD-445: `arrasto` liga o ícone que arrasta ao mapa: o lugar do mapa num ponto da tela e a trava dos gestos do
+ * mapa enquanto o ícone anda.
  * @param {any} g `google.maps`
+ * @param {{ lugarNaTela: (x: number, y: number) => ({ lat: number, lng: number } | null), travarMapa: (travar: boolean) => void }} [arrasto]
  */
-function criarCamada(g) {
+function criarCamada(g, arrasto) {
   class CamadaDeMarcadores extends g.OverlayView {
     constructor() {
       super();
@@ -42,6 +52,10 @@ function criarCamada(g) {
       this.div.dataset.testid = "mapa-google-marcadores";
       /** @type {Map<string, { m: MarcadorWeb, el: HTMLImageElement }>} */
       this.itens = new Map();
+      /** D-PROD-445: um ícone está sendo arrastado (um de cada vez) */
+      this.arrastando = false;
+      /** D-PROD-445: o arrasto acabou de soltar (o clique que vem junto não abre o detalhe) */
+      this.acabouDeArrastar = false;
     }
 
     onAdd() {
@@ -101,8 +115,11 @@ function criarCamada(g) {
           // polígono é do marcador é o gesto que o começou (`gestoNoMarcador`, no mapa).
           el.addEventListener("click", (e) => {
             e.stopPropagation();
+            // o clique que o navegador manda depois de soltar um arrasto não abre o detalhe
+            if (this.acabouDeArrastar) return;
             this.itens.get(k)?.m.onClick?.();
           });
+          if (arrasto) this.ligarArrasto(k, el);
           this.div.appendChild(el);
           it = { m, el };
           this.itens.set(k, it);
@@ -116,11 +133,122 @@ function criarCamada(g) {
         }
         // o nome do pasto não pega o clique: ele passa para a área por baixo
         el.style.pointerEvents = m.semToque ? "none" : "";
-        el.style.cursor = m.semToque ? "" : "pointer";
+        el.style.cursor = m.semToque ? "" : m.arrastavel && m.aoSoltar ? "grab" : "pointer";
         el.style.zIndex = String(m.z ?? 0);
         el.title = m.titulo || "";
         if (proj) this.posicionar(proj, m, el);
       }
+    }
+
+    /**
+     * D-PROD-445: o ícone com `arrastavel` + `aoSoltar` arrasta, como no app (D-PROD-430). Mouse: apertou no ícone e
+     * andou {@link FOLGA_ARRASTO_PX}, arrasta (o mapa não anda a partir do ícone). Dedo: parado {@link ESPERA_SEGURAR_MS}
+     * em cima do ícone, arrasta; andou antes disso, o gesto é do mapa (como o mapa do Google do app decide). Enquanto
+     * arrasta, os gestos do mapa ficam travados. Ao soltar, o ícone volta ao lugar dele (o mapa só muda quando a
+     * movimentação for gravada) e `aoSoltar` recebe o lugar do mapa onde ele foi solto.
+     * @param {string} k @param {HTMLImageElement} el
+     */
+    ligarArrasto(k, el) {
+      if (!arrasto) return;
+      const ctx = arrasto;
+      /** @type {null | { id: number, x0: number, y0: number, mouse: boolean, ativo: boolean, timer: any }} */
+      let gesto = null;
+      const pode = () => {
+        const m = this.itens.get(k)?.m;
+        return Boolean(m && !m.semToque && m.arrastavel && typeof m.aoSoltar === "function");
+      };
+      const soltarOuvintes = () => {
+        window.removeEventListener("pointermove", aoMover, true);
+        window.removeEventListener("pointerup", aoSoltar, true);
+        window.removeEventListener("pointercancel", aoCancelar, true);
+      };
+      const terminar = () => {
+        if (!gesto) return;
+        clearTimeout(gesto.timer);
+        const estavaAtivo = gesto.ativo;
+        gesto = null;
+        soltarOuvintes();
+        el.style.translate = "";
+        if (estavaAtivo) {
+          el.style.cursor = pode() ? "grab" : "pointer";
+          ctx.travarMapa(false);
+          this.arrastando = false;
+        }
+      };
+      const comecar = () => {
+        if (!gesto || gesto.ativo || !pode()) return;
+        gesto.ativo = true;
+        this.arrastando = true;
+        el.style.cursor = "grabbing";
+        ctx.travarMapa(true);
+      };
+      /** @param {PointerEvent} e */
+      const aoMover = (e) => {
+        if (!gesto || e.pointerId !== gesto.id) return;
+        const dx = e.clientX - gesto.x0;
+        const dy = e.clientY - gesto.y0;
+        if (!gesto.ativo) {
+          if (Math.hypot(dx, dy) < FOLGA_ARRASTO_PX) return;
+          if (gesto.mouse) comecar();
+          else {
+            // o dedo andou antes do tempo: é o mapa que anda
+            terminar();
+            return;
+          }
+        }
+        if (!gesto?.ativo) return;
+        e.preventDefault();
+        e.stopPropagation();
+        el.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
+      };
+      /** @param {PointerEvent} e */
+      const aoSoltar = (e) => {
+        if (!gesto || e.pointerId !== gesto.id) return;
+        const ativo = gesto.ativo;
+        const m = this.itens.get(k)?.m;
+        terminar();
+        if (!ativo) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.acabouDeArrastar = true;
+        setTimeout(() => {
+          this.acabouDeArrastar = false;
+        }, 0);
+        const lugar = ctx.lugarNaTela(e.clientX, e.clientY);
+        if (lugar && typeof m?.aoSoltar === "function") m.aoSoltar(lugar.lat, lugar.lng);
+      };
+      const aoCancelar = () => terminar();
+      el.addEventListener("pointerdown", (e) => {
+        if (gesto || this.arrastando || !pode()) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const mouse = e.pointerType === "mouse";
+        // mouse: o arrasto que começa no ícone é do ícone (o mapa não anda); dedo: o mapa decide até o tempo passar
+        if (mouse) e.stopPropagation();
+        gesto = { id: e.pointerId, x0: e.clientX, y0: e.clientY, mouse, ativo: false, timer: 0 };
+        if (!mouse) gesto.timer = setTimeout(comecar, ESPERA_SEGURAR_MS);
+        window.addEventListener("pointermove", aoMover, true);
+        window.addEventListener("pointerup", aoSoltar, true);
+        window.addEventListener("pointercancel", aoCancelar, true);
+      });
+      // o mouse apertado no ícone que arrasta não chega ao mapa (senão o mapa anda junto)
+      el.addEventListener("mousedown", (e) => {
+        if (pode()) e.stopPropagation();
+      });
+      // enquanto o ícone anda com o dedo, a página e o mapa não rolam
+      el.addEventListener(
+        "touchmove",
+        (e) => {
+          if (gesto?.ativo) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        },
+        { passive: false }
+      );
+      // segurar o dedo no ícone não abre o menu da imagem do navegador
+      el.addEventListener("contextmenu", (e) => {
+        if (pode()) e.preventDefault();
+      });
     }
   }
   return new CamadaDeMarcadores();
@@ -156,7 +284,17 @@ export async function criarMapaGoogleWeb({ element, config }) {
   const circulos = new Map();
   /** @type {null | ((e: { polylineId: string, tag?: string }) => void)} */
   let aoClicarLinha = null;
-  const camada = criarCamada(g);
+  // D-PROD-445: os gestos do mapa como foram criados (o site usa "greedy"), para voltar depois do arrasto de um ícone
+  const gestosDoMapa = config.gestureHandling ?? "greedy";
+  const camada = criarCamada(g, {
+    lugarNaTela: (x, y) => {
+      const proj = camada.getProjection?.();
+      const caixa = div.getBoundingClientRect();
+      const ll = proj?.fromContainerPixelToLatLng?.(new g.Point(x - caixa.left, y - caixa.top));
+      return ll && typeof ll.lat === "function" ? { lat: ll.lat(), lng: ll.lng() } : null;
+    },
+    travarMapa: (travar) => mapa.setOptions?.({ gestureHandling: travar ? "none" : gestosDoMapa }),
+  });
   camada.setMap(mapa);
   // Cada gesto (mouse, dedo ou caneta) que começa no mapa diz se começou num marcador; o clique no polígono que esse
   // gesto gerar é ignorado. Um arrasto que saiu do marcador não gera clique, e o próximo gesto, fora dele, libera a
@@ -337,6 +475,8 @@ export async function criarMapaGoogleWeb({ element, config }) {
     },
     /** D-PROD-384: os nomes dos pastos no site seguem a mesma tabela do app (tamanho fixo, letra com sombra). */
     nomesFixos: true,
+    /** D-PROD-445: os ícones dos lotes arrastam no site, como no app (D-PROD-430): o mesmo "mover" nos dois. */
+    arrastaLotes: true,
     async destroy() {
       div.removeEventListener("pointerdown", aoComecarGesto, true);
       ouvintes.forEach((o) => o.remove?.());

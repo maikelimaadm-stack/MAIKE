@@ -37,6 +37,7 @@ Todos têm teste unitário com casos de falha reais em `scripts/tests/gates/`.
 | **sql-editor 04** *(operação única, fora do `verify:all`)* | `scripts/ops/sql-editor/04-limpeza-preservando-maike.sql` com a impressão do 01 | Para cliente e conta `maike` já existentes: atômico e fail-closed (alvo, 25/25 + checksums das 7, 53 tabelas, RLS/grants, FKs de qualquer schema, tudo do cliente `maike`, reconferido sob trava + impressão), apaga só o teste exceto a conta, preserva id/hash/cliente e promove só `papel_tenant`. 01 sem falso positivo. Executados com `psql` em `backend/tests/sqlEditorPreservaMaike.test.mjs` | D-PROD-76 | `scripts/ops/sql-editor/` |
 | **no-secrets** | `npm run gate:no-secrets` | Nenhum segredo literal em **arquivo versionado ou não ignorado**; nenhum `.env` versionado | D-PROD-07 · D-PROD-14 | `scripts/gates/gate-no-hardcoded-secrets.mjs` |
 | **sem-referencias-externas** | `npm run gate:sem-referencias-externas` | Nenhum arquivo versionado ou não ignorado (código, testes, scripts, documentos, nome do arquivo) cita outro aplicativo, sistema ou empresa de software usado como referência de produto (R13). A lista fica só como sha256 do nome normalizado (minúsculas, sem acento, palavras juntas); confere cada palavra, cada pedaço de camelCase e cada par de palavras vizinhas. Fontes técnicas e ferramentas usadas por dentro ficam fora. Também roda no `verify:docs-fast`. Testado em `scripts/tests/gates/sem-referencias-externas.test.mjs` (nomes inventados) | D-PROD-393 | `scripts/gates/gate-sem-referencias-externas.mjs` |
+| **paridade-app-site** | `npm run gate:paridade-app-site` | O que vale no app vale no site, no computador e no celular (R14). Só os arquivos de `config/paridade-app-site.json` podem perguntar se a tela roda no app (`isNativePlatform`, `getPlatform`, `isAppNativo`, `ehMapaGoogleNativo`, `camadaNativaDisponivel`, `isPluginAvailable`), cada um com o motivo do aparelho; a lista é exata (item sobrando ou sem motivo falha). Tamanho da tela não é plataforma. Testado em `scripts/tests/gates/paridade-app-site.test.mjs` | D-PROD-445 | `scripts/gates/gate-paridade-app-site.mjs` |
 | **base44** | `npm run gate:base44` | Acoplamento com a Base44 só diminui (catraca, 10 eixos) | D-PROD-04 | `scripts/gates/gate-base44-ratchet.mjs` |
 | **modelobase1-pecuario** | `npm run gate:modelobase1-pecuario` | O contrato base de persistência e domínio: identidade, tenancy, timestamps, auditoria, numeração, anexos, exclusão, concorrência, códigos de erro, padrões proibidos e handoff da P3 | D-PROD-21 | `scripts/gates/gate-modelobase1-pecuario.mjs` |
 | **motorbase1-independence** | `npm run gate:motorbase1-independence` | Motor Base1 compartilhado (`base1/`, hooks `useCadastro*`, `lib/cadastro*`) não importa Mapa, entidades, páginas, services nem apis | D-PROD-55 | `scripts/gates/gate-motorbase1-independence.mjs` |
@@ -54,7 +55,7 @@ Contratos baratos primeiro, build por último:
 ```
 test:gates → governance-paths → package-sync → product-scope → api-boundary
 → native-api → setor-native → source-closure → import-integrity → no-secrets → sem-referencias-externas
-→ base44 → modelobase1-pecuario → motorbase1-independence → tenancy → indices → deploy-migrations
+→ paridade-app-site → base44 → modelobase1-pecuario → motorbase1-independence → tenancy → indices → deploy-migrations
 → supabase-public-grants → types → typecheck:backend → lint → test:backend → test:smoke → build
 ```
 
@@ -117,6 +118,9 @@ Nenhuma etapa é ignorada nem tem o exit code convertido em sucesso.
 | `P01-SECRET-HARDCODED` | no-secrets |
 | `P01-SECRET-ENV-TRACKED` | no-secrets |
 | `R13-REFERENCIA-EXTERNA` | sem-referencias-externas |
+| `R14-SO-NO-APP` | paridade-app-site |
+| `R14-LISTA-SOBRANDO` | paridade-app-site |
+| `R14-SEM-MOTIVO` | paridade-app-site |
 | `P01-BASE44-BASELINE` | base44 |
 | `P01-BASE44-CONTRACT` | base44 |
 | `P01-BASE44-REGRESSION` | base44 |

@@ -10,6 +10,9 @@
  * de não repetir a baixa do mesmo código (`operation_id`).
  *
  * O serviço real (com o motor) é testado em `lancamentoCochoOffline.test.js`.
+ * D-PROD-437: no serviço real o fechamento é preparado antes da baixa e vai
+ * DENTRO do comando (`fechamento_anterior`), sem PATCH depois; aqui o passo
+ * `fechar` continua só para os testes do formulário verem o que ele pediu.
  */
 
 /** @param {any} movimento */

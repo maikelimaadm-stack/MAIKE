@@ -8,9 +8,9 @@
  *   API, que o MapLibre usa hoje, conta cada imagem.
  *
  * Etapa 1: só as áreas (polígonos com as cores do Mapa Geral) sobre o satélite do Google, e o toque na área abre o
- * mesmo detalhe. Fica atrás de uma escolha do próprio aparelho ("Mapa do Google (teste)"). No app ela só aparece com
- * o plugin nativo instalado (APK 1.0.6 em diante); no site, com a chave do Google configurada. Sem isso — APK antigo
- * recebendo a atualização automática, testes — nada muda: o Mapa Geral segue no MapLibre.
+ * mesmo detalhe. D-PROD-445: sem escolha — é O mapa do Mapa Geral sempre que pode abrir (no app, com o plugin nativo,
+ * APK 1.0.6 em diante; no site, com a chave do Google). Sem isso — APK antigo recebendo a atualização automática,
+ * testes — ou quando ele não abre (só até fechar), o Mapa Geral segue no MapLibre.
  */
 import { App } from "@capacitor/app";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -23,8 +23,12 @@ import { corDaAreaNoMapaGeral } from "@/lib/maplibre/mapaGeralRender.js";
 
 /** Nome com que o plugin `@capacitor/google-maps` se registra. */
 export const PLUGIN_MAPA_GOOGLE = "CapacitorGoogleMaps";
-/** Escolha do aparelho (localStorage): "1" liga o mapa do Google no Mapa Geral. */
-export const CHAVE_PREFERENCIA = "mk_mapa_google_nativo";
+/**
+ * D-PROD-445: o mapa do Google é O mapa do Mapa Geral no app e no site (computador e celular); não há mais escolha.
+ * Só quando ele não abre (sem chave, sem o serviço do Google no aparelho…) o Mapa Geral usa o outro mapa, e só até
+ * fechar o app ou a aba (`sessionStorage`): a próxima abertura tenta o Google de novo.
+ */
+export const CHAVE_FALHA_DA_SESSAO = "mk_mapa_google_falhou";
 /** Cor de reserva da área sem cor (a mesma do MapLibre). */
 export const COR_AREA_PADRAO = "#94a3b8";
 
@@ -50,28 +54,27 @@ export function temMapaGoogle() {
   }
 }
 
-/** A pessoa ligou o mapa do Google neste aparelho? */
-export function lerPreferenciaMapaGoogle() {
+/** O mapa do Google não abriu nesta sessão (D-PROD-445)? */
+export function mapaGoogleFalhouNestaSessao() {
   try {
-    return localStorage.getItem(CHAVE_PREFERENCIA) === "1";
+    return sessionStorage.getItem(CHAVE_FALHA_DA_SESSAO) === "1";
   } catch {
     return false;
   }
 }
 
-/** @param {boolean} ligado */
-export function gravarPreferenciaMapaGoogle(ligado) {
+/** Marca que o mapa do Google não abriu: até fechar, o Mapa Geral usa o outro mapa (D-PROD-445). */
+export function marcarFalhaDoMapaGoogle() {
   try {
-    if (ligado) localStorage.setItem(CHAVE_PREFERENCIA, "1");
-    else localStorage.removeItem(CHAVE_PREFERENCIA);
+    sessionStorage.setItem(CHAVE_FALHA_DA_SESSAO, "1");
   } catch {
-    /* armazenamento indisponível: a escolha vale só até fechar */
+    /* armazenamento indisponível */
   }
 }
 
-/** O Mapa Geral usa o mapa do Google agora (pode abrir aqui e a escolha está ligada). */
+/** O Mapa Geral usa o mapa do Google: sempre que ele pode abrir aqui e não falhou nesta sessão (D-PROD-445). */
 export function usarMapaGoogle() {
-  return temMapaGoogle() && lerPreferenciaMapaGoogle();
+  return temMapaGoogle() && !mapaGoogleFalhouNestaSessao();
 }
 
 /**

@@ -177,7 +177,10 @@ const limparPendente = (escopo, id) => {
 
 /** Linha de efeito vinda do servidor (o navegador não calcula saldo). */
 export const descreverEfeito = (efeito) => {
-  const onde = [efeito?.nome, efeito?.area_nome].filter(Boolean).join(" · ") || "Posição";
+  // D-PROD-435: nome antigo do servidor vinha "Pasto · Categoria"; o pasto não se repete.
+  const area = efeito?.area_nome ? String(efeito.area_nome) : "";
+  const nome = efeito?.nome ? String(efeito.nome).replace(area ? `${area} · ` : /^$/, "") : "";
+  const onde = [nome, area].filter(Boolean).join(" · ") || "Posição";
   const partes = [];
   const delta = Number(efeito?.delta_desfeito ?? 0);
   if (delta !== 0) partes.push(`${delta > 0 ? "+" : ""}${delta} cab (fica ${efeito?.quantidade_depois ?? 0})`);

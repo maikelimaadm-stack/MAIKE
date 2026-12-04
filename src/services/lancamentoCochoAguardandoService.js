@@ -23,6 +23,8 @@ export const idDoAnteriorCitado = (eventoAnteriorId) => {
 
 /**
  * Como o lançamento que ainda não subiu aparece nas telas.
+ * D-PROD-443: com baixa do depósito, `_baixaAguardando` diz de onde ela sai (produto e local) — o lançamento
+ * SEGUINTE, feito sem internet, prevê nela a devolução da sobra ao depósito (só visão; nunca vai ao servidor).
  * @param {any} p payload
  * @param {string} operationId
  * @param {string} criadoEm
@@ -37,6 +39,9 @@ export const lancamentoAguardandoComoEvento = (p, operationId, criadoEm) => ({
   created_date: criadoEm,
   _aguardandoEnvio: true,
   _operationId: operationId,
+  ...(p?.saida?.produto_id && p.saida.local_origem_id
+    ? { _baixaAguardando: { produto_id: p.saida.produto_id, local_id: p.saida.local_origem_id } }
+    : {}),
 });
 
 /**

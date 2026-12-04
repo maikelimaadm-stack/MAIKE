@@ -3,6 +3,9 @@ import { Aviso, Cartao, Celula, Chip, Grade, Linha, SecaoDetalhe } from "@/compo
 import { IconeCategoria } from "@/components/mapa/detalhes-lote/pecas";
 import { VAZIO, camposDoLote, fmtDataCurta, fmtNum } from "@/components/mapa/detalhes-lote/catalogo";
 
+/** D-PROD-429: o grupo mexido por um manejo feito sem internet que ainda espera envio. */
+const AVISO_AGUARDANDO_ENVIO = "Manejo feito sem internet aguardando envio: os números já contam com ele.";
+
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').LoteVm} LoteVm */
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').CampoTexto} CampoTexto */
 /** @typedef {import('@/components/mapa/detalhes-lote/catalogo').Situacao} Situacao */
@@ -168,7 +171,7 @@ export function ExtrasDoGrupo({ lote }) {
  * @param {{ lote: LoteVm, mostrarNome?: boolean, categoriaNoCabecalho?: boolean }} props
  */
 export function BlocosLote({ lote, mostrarNome = true, categoriaNoCabecalho = false }) {
-  const sub = [categoriaNoCabecalho || (mostrarNome && lote.categoria === lote.nome) ? null : lote.categoria, lote.sexo].filter((t) => t && t !== VAZIO).join(" · ");
+  const sub = [categoriaNoCabecalho || (mostrarNome && String(lote.nome).startsWith(lote.categoria)) ? null : lote.categoria, lote.sexo].filter((t) => t && t !== VAZIO).join(" · ");
   // Só reorganiza a apresentação: o catálogo da Lista e suas preferências
   // continuam completos. Categoria e sexo já estão na identidade/cabeçalho.
   const lotacao = camposDoLote(lote, "Lotação");
@@ -181,7 +184,7 @@ export function BlocosLote({ lote, mostrarNome = true, categoriaNoCabecalho = fa
     { titulo: "Lotação", campos: lotacao.filter((c) => !["peso", "ocupacao", "partCab", "partUA"].includes(c.chave || "")) },
     { titulo: "Pesagem", campos: [...lotacao.filter((c) => c.chave === "peso"), ...pesagem.filter((c) => !chavesProjecao.has(c.chave || "") && !(temOrigem && c.chave === "origem"))] },
     { titulo: "Projeção de peso", campos: pesagem.filter((c) => chavesProjecao.has(c.chave || "") && c.chave !== "projMeses") },
-    { titulo: "Identificação", campos: camposDoLote(lote, "Identificação").filter((c) => (c.chave !== "categoria" || lote.categoria === VAZIO) && (c.chave !== "sexo" || lote.sexo === VAZIO)) },
+    { titulo: "Identificação", campos: camposDoLote(lote, "Identificação").filter((c) => (c.chave !== "categoria" || lote.categoria === VAZIO) && (c.chave !== "sexo" || lote.sexo === VAZIO) && !(c.chave === "manejo" && c.texto === lote.categoria)) },
   ];
   return (
     <div className="mk-dp-lote-organizado mk-dp-lote13">
@@ -191,6 +194,11 @@ export function BlocosLote({ lote, mostrarNome = true, categoriaNoCabecalho = fa
         sub={sub || undefined}
         chip={<ChipSituacao situacao={lote.situacao} />}
       />
+      {lote.aguardandoEnvio ? (
+        <Aviso tom="neutro">
+          <span data-testid="aviso-aguardando-envio">{AVISO_AGUARDANDO_ENVIO}</span>
+        </Aviso>
+      ) : null}
       {lote.alertas.map((a) => (
         <Aviso key={a.tipo} tom={a.nivel >= 2 ? "atencao" : "neutro"}>
           {a.frase}

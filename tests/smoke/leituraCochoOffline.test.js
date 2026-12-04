@@ -20,7 +20,7 @@ const respostaJson = (status, corpo) => ({
 let online = true;
 
 const corpo = (extra = {}) => ({
-  empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: '2026-11-12', escore: 'VAZIO', acesso: 'BOM', estrutura: 'BOA', observacoes: null, ...extra,
+  empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: '2026-11-12', escore: 'VAZIO', estrutura: 'BOA', observacoes: null, ...extra,
 });
 
 const carregar = async () => {
@@ -63,7 +63,8 @@ describe('D-PROD-296 — leitura de cocho sem internet', () => {
     expect(url).toBe(`${API}/api/native/leituras-cocho`);
     const enviado = JSON.parse(init.body);
     expect(enviado.operation_id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(Object.keys(enviado).sort()).toEqual(['acesso', 'data_leitura', 'empresa_id', 'escore', 'estrutura', 'observacoes', 'operation_id', 'ponto_suplementacao_id']);
+    // D-PROD-441: a leitura nova não leva mais o acesso (fatia 5b: a coluna saiu; o servidor ignora o campo).
+    expect(Object.keys(enviado).sort()).toEqual(['data_leitura', 'empresa_id', 'escore', 'estrutura', 'observacoes', 'operation_id', 'ponto_suplementacao_id']);
   });
 
   it('LO-02 sem internet: fica no aparelho, aparece como "aguardando envio" e sobe depois com o mesmo código', async () => {
@@ -71,9 +72,11 @@ describe('D-PROD-296 — leitura de cocho sem internet', () => {
     online = false;
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const r = await servico.registrarLeituraCocho(corpo(), { rotulo: 'Leitura · COCHO 1' });
+    // Mesmo que alguém passe o acesso, ele não vai para a fila.
+    const r = await servico.registrarLeituraCocho(corpo({ acesso: 'BOM' }), { rotulo: 'Leitura · COCHO 1' });
     expect(r.aguardandoEnvio).toBe(true);
     expect(r.leitura).toMatchObject({ _aguardandoEnvio: true, escore: 'VAZIO' });
+    expect(r.leitura).not.toHaveProperty('acesso');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await servico.leiturasAguardandoEnvio(EMP)).toHaveLength(1);
     expect(await servico.leiturasAguardandoEnvio('outra-fazenda')).toHaveLength(0);
@@ -118,6 +121,42 @@ describe('D-PROD-296 — leitura de cocho sem internet', () => {
     window.addEventListener(motor.EVENTO_FILA_DE_ENVIO, ouvir);
     await motor.sincronizar();
     window.removeEventListener(motor.EVENTO_FILA_DE_ENVIO, ouvir);
-    expect(ouvidos).toContainEqual(['leiturasCocho']);
+    // D-PROD-441: a leitura mexe no evento do ciclo aberto (ponto medido, passagens): o mapa relê também o evento e as linhas.
+    expect(ouvidos).toContainEqual(['leiturasCocho', 'eventosSuplementacao', 'suplementacaoLote']);
+  });
+
+  it('LO-06 D-PROD-437: os campos novos (sobra estimada/esperada, desvio, motivo, o que o cocho precisa) ficam no "aguardando" e sobem no POST', async () => {
+    const { servico, motor } = await carregar();
+    const novos = { sobra_estimada_kg: 12.5, sobra_esperada_kg: 10, desvio_percentual: -25, motivo_desvio: 'PASTO_FRACO', cocho_precisa: 'LIMPAR' };
+    online = false;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const r = await servico.registrarLeituraCocho(corpo(novos));
+    expect(r.leitura).toMatchObject({ _aguardandoEnvio: true, ...novos });
+    const [aguardando] = await servico.leiturasAguardandoEnvio(EMP);
+    expect(aguardando).toMatchObject(novos);
+
+    online = true;
+    fetchMock.mockResolvedValue(respostaJson(201, { ...corpo(novos), id: 'l-6' }));
+    await motor.sincronizar();
+    const enviado = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(enviado).toMatchObject({ ...novos, operation_id: r.leitura._operationId });
+  });
+
+  it('LO-07 fatia 5b: a leitura que uma versão antiga do app deixou na fila (com acesso) sobe como foi guardada, para o código único casar com o recibo; a nova sobe sem acesso', async () => {
+    const { motor } = await carregar();
+    const { TIPO_LEITURA_COCHO } = await import('@/lib/offline/sincronizacao/tiposDeEnvio');
+    online = false;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    // Como a versão antiga guardava: o payload com o acesso, direto na fila.
+    const antiga = await motor.enviarOuGuardar(TIPO_LEITURA_COCHO, corpo({ acesso: 'RUIM' }), { empresaId: EMP });
+    expect(antiga.estado).not.toBe('enviado');
+
+    online = true;
+    fetchMock.mockResolvedValue(respostaJson(201, { ...corpo(), id: 'l-7' }));
+    await motor.sincronizar();
+    const enviado = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(enviado).toMatchObject({ acesso: 'RUIM', operation_id: antiga.operationId });
   });
 });

@@ -117,14 +117,13 @@ export const API_ERROR_CODES = Object.freeze({
   TIPO_TAREFA_NOT_FOUND: 'TIPO_TAREFA_NOT_FOUND',
   TIPO_TAREFA_NAME_CONFLICT: 'TIPO_TAREFA_NAME_CONFLICT',
 
-  // Cadastro de TipoAtividade (D-PROD-182).
+  // ATIVIDADES-A — cadastro de Tipo de atividade (recomeço depois da D-PROD-383).
   TIPO_ATIVIDADE_NOT_FOUND: 'TIPO_ATIVIDADE_NOT_FOUND',
   TIPO_ATIVIDADE_NAME_CONFLICT: 'TIPO_ATIVIDADE_NAME_CONFLICT',
-  // D-PROD-190/198 — a FK RESTRICT da atividade barra a exclusão do tipo usado.
+  // Ligado a tipos de tarefa ("Gera atividade"): não sai; inative.
   TIPO_ATIVIDADE_DELETE_BLOCKED: 'TIPO_ATIVIDADE_DELETE_BLOCKED',
-  // D-PROD-197 — padrão recusado (centro, unidade de produção ou coeficiente):
-  // `details.field` diz qual e `details.reason`, por quê (texto por motivo).
-  TIPO_ATIVIDADE_PADRAO_INVALIDO: 'TIPO_ATIVIDADE_PADRAO_INVALIDO',
+  // Regra recusada: `details.field` diz qual campo e `details.reason`, por quê (texto por motivo).
+  TIPO_ATIVIDADE_INVALIDO: 'TIPO_ATIVIDADE_INVALIDO',
 
   // Lançamento de Atividades (D-PROD-200): a ATIVIDADE (cabeçalho aberto) e o
   // APONTAMENTO do dia/turno. A tela age sobre cada um: relê (não encontrado,
@@ -276,11 +275,10 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.TIPO_ATIVIDADE_NOT_FOUND]:
     'Este tipo de atividade não foi encontrado. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.TIPO_ATIVIDADE_NAME_CONFLICT]:
-    'Já existe um tipo de atividade cadastrado com este nome neste grupo.',
+    'Já existe um tipo de atividade com este nome neste grupo.',
   [API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED]:
-    'Não é possível excluir o tipo de atividade: há atividades vinculadas. Inative o tipo em vez de excluir.',
-  [API_ERROR_CODES.TIPO_ATIVIDADE_PADRAO_INVALIDO]:
-    'Um dos padrões do tipo de atividade (centro de custo, centro de resultado, unidade de produção ou coeficiente) não pode ser usado. Nada foi gravado.',
+    'Este tipo de atividade está ligado a tipos de tarefa e não pode ser excluído. Inative-o em vez de excluir.',
+  [API_ERROR_CODES.TIPO_ATIVIDADE_INVALIDO]: 'O tipo de atividade foi recusado. Nada foi gravado.',
   [API_ERROR_CODES.ATIVIDADE_NOT_FOUND]:
     'Esta atividade não foi encontrada nesta fazenda. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.PLANEJAMENTO_NOT_FOUND]:
@@ -361,44 +359,23 @@ const MENSAGENS = Object.freeze({
 });
 
 /**
- * D-PROD-197 — texto de `TIPO_ATIVIDADE_PADRAO_INVALIDO` por campo (`details.field`)
- * e motivo (`details.reason`). Vocabulário fechado: nada do servidor é ecoado.
+ * ATIVIDADES-A — texto de `TIPO_ATIVIDADE_INVALIDO` por campo (`details.field`) e motivo (`details.reason`), as
+ * mesmas frases do servidor. Vocabulário fechado: nada do servidor é ecoado (motivo desconhecido fica com a frase geral).
  * @type {Readonly<Record<string, Readonly<Record<string, string>>>>}
  */
-const MENSAGENS_PADRAO_TIPO_ATIVIDADE = Object.freeze({
-  centro_custo_padrao_id: Object.freeze({
-    nao_encontrado: 'O centro de custo padrão não foi encontrado. Atualize a lista e escolha outro. Nada foi gravado.',
-    inativo: 'O centro de custo padrão está inativo. Escolha um centro ativo ou deixe o campo vazio. Nada foi gravado.',
+const MENSAGENS_TIPO_ATIVIDADE_INVALIDO = Object.freeze({
+  dias_carencia: Object.freeze({
+    obrigatorio: 'Com carência, informe os dias (de 1 a 365). Nada foi gravado.',
+    fora_da_faixa: 'Os dias de carência vão de 1 a 365. Nada foi gravado.',
   }),
-  centro_resultado_padrao_id: Object.freeze({
-    nao_encontrado: 'O centro de resultado padrão não foi encontrado. Atualize a lista e escolha outro. Nada foi gravado.',
-    inativo: 'O centro de resultado padrão está inativo. Escolha um centro ativo ou deixe o campo vazio. Nada foi gravado.',
+  grupo_atividade_id: Object.freeze({
+    inativo: 'O grupo está inativo: escolha um grupo ativo. Nada foi gravado.',
   }),
-  unidade_producao_id: Object.freeze({
-    nao_encontrado: 'A unidade de produção não foi encontrada. Atualize a lista e escolha outra. Nada foi gravado.',
-    inativo: 'A unidade de produção está inativa. Escolha uma unidade ativa ou deixe o campo vazio. Nada foi gravado.',
+  tipo_atividade_id: Object.freeze({
+    inativo: 'O tipo de atividade está inativo: escolha um tipo de atividade ativo. Nada foi gravado.',
   }),
 });
 
-/**
- * Por motivo, quando o campo não tem frase própria (e para os motivos de um campo só).
- * @type {Readonly<Record<string, string>>}
- */
-const MENSAGEM_PADRAO_TIPO_ATIVIDADE_POR_MOTIVO = Object.freeze({
-  nao_encontrado: 'Um dos padrões escolhidos não foi encontrado. Atualize a lista e escolha de novo. Nada foi gravado.',
-  inativo: 'Um dos padrões escolhidos está inativo. Escolha um ativo ou deixe o campo vazio. Nada foi gravado.',
-  empresas_diferentes:
-    'O centro de custo padrão e o centro de resultado padrão são de fazendas diferentes: escolha os dois da mesma fazenda. Nada foi gravado.',
-  nao_positivo: 'O coeficiente padrão precisa ser maior que zero. Nada foi gravado.',
-});
-
-/**
- * Texto da recusa de padrão do tipo de atividade, ou `null` se o erro não é ela.
- * Campo e motivo vêm de `details` (o transporte nativo os separa do corpo) e
- * escolhem a frase do catálogo acima; motivo desconhecido fica com a frase geral.
- * @param {ApiError} erro
- * @returns {string|null}
- */
 /** D-PROD-316: o nome do registro na mensagem do conflito de versão, pela entidade. */
 const ROTULO_DA_ENTIDADE = Object.freeze({ Lote: 'Este lote', PontoSuplementacao: 'Este cocho' });
 
@@ -423,19 +400,21 @@ const mensagemDoConflitoDeVersao = (erro) => {
   return `${rotulo} foi alterado${quem}${quando}, depois que você o abriu. Abra de novo, confira e refaça a alteração. Nada foi gravado.`;
 };
 
-const mensagemDoPadraoTipoAtividade = (erro) => {
-  const codigo = API_ERROR_CODES.TIPO_ATIVIDADE_PADRAO_INVALIDO;
+/**
+ * Texto da recusa de regra do tipo de atividade, ou `null` se o erro não é ela.
+ * @param {ApiError} erro
+ * @returns {string|null}
+ */
+const mensagemDoTipoAtividadeInvalido = (erro) => {
+  const codigo = API_ERROR_CODES.TIPO_ATIVIDADE_INVALIDO;
   if (erro.code !== codigo) return null;
   const detalhes = /** @type {{ field?: unknown, reason?: unknown }} */ (erro.details ?? {});
   const field = typeof detalhes.field === 'string' ? detalhes.field : '';
   const reason = typeof detalhes.reason === 'string' ? detalhes.reason : '';
-  const doCampo = Object.prototype.hasOwnProperty.call(MENSAGENS_PADRAO_TIPO_ATIVIDADE, field)
-    ? MENSAGENS_PADRAO_TIPO_ATIVIDADE[field]
+  const doCampo = Object.prototype.hasOwnProperty.call(MENSAGENS_TIPO_ATIVIDADE_INVALIDO, field)
+    ? MENSAGENS_TIPO_ATIVIDADE_INVALIDO[field]
     : null;
   if (doCampo && Object.prototype.hasOwnProperty.call(doCampo, reason)) return doCampo[reason];
-  if (Object.prototype.hasOwnProperty.call(MENSAGEM_PADRAO_TIPO_ATIVIDADE_POR_MOTIVO, reason)) {
-    return MENSAGEM_PADRAO_TIPO_ATIVIDADE_POR_MOTIVO[reason];
-  }
   return MENSAGENS[codigo];
 };
 
@@ -516,8 +495,8 @@ export const getApiErrorMessage = (erro, fallback = MENSAGEM_PADRAO) => {
       const especifica = mensagemValidacaoSegura(erro.details);
       if (especifica) return especifica;
     }
-    const padraoDoTipo = mensagemDoPadraoTipoAtividade(erro);
-    if (padraoDoTipo) return padraoDoTipo;
+    const tipoAtividade = mensagemDoTipoAtividadeInvalido(erro);
+    if (tipoAtividade) return tipoAtividade;
     const conflito = mensagemDoConflitoDeVersao(erro);
     if (conflito) return conflito;
     if (typeof erro.message === 'string' && erro.message.trim()) {

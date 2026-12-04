@@ -1,6 +1,6 @@
 # Estado Atual
 
-**Atualizado em:** 2026-12-02 (missão concluída: rebanho por pasto × categoria, D-PROD-389 a D-PROD-416, fechamento sem decisão nova; próxima do rebanho: o modo sem internet; missões ativas D-PROD-415 (rebanho por pasto × categoria: etapa 3D, os nomes do plano nas colunas da entrada de animais, CONTRACT, com a janela de compatibilidade do app), D-PROD-413 (rebanho por pasto × categoria: etapa 3C, sai a fazenda sem ledger e o saldo e o nome do cabeçalho da entrada, CONTRACT; e as colunas de lote da tarefa), D-PROD-412 (rebanho por pasto × categoria: etapa 5, os outros módulos leem e gravam no rebanho novo), D-PROD-411 (rebanho por pasto × categoria: etapa 3B-2, CADANIMAIS e limpeza do banco, CONTRACT), D-PROD-410 (rebanho por pasto × categoria: etapa 3B-1, o modelo antigo, a volta e a junção saem do código), D-PROD-407 (rebanho por pasto × categoria: FAZENDA KAIMAN I ativada, cartão removido), D-PROD-406 (rebanho por pasto × categoria: botão de ativação para o administrador), D-PROD-404 (rebanho por pasto × categoria: botão de simulação para o administrador), D-PROD-403 (rebanho por pasto × categoria: etapa 4, movimentações no modelo novo e identificador), D-PROD-400 (rebanho por pasto × categoria: etapa 3A, modelo novo com simulação, ativação e volta), D-PROD-399 (SQLite no app, etapa 1: base sem perder nada), D-PROD-398 (tarefas no app: ações, comentários com áudio, lista e vários responsáveis, fatia 3 de 6), D-PROD-396 (rebanho por pasto × categoria: etapa 2, entrada de animais), D-PROD-392 (tarefas no servidor, fatia 2 de 6), D-PROD-391 (tarefas e offline no padrão do app de campo de referência: levantamento, fatia 1 de 6), D-PROD-393 (sem referências externas: regra R13 e gate), D-PROD-389 (rebanho por pasto × categoria com origem: etapa 1, plano), D-PROD-388 (estoque: impressão pelo Saldo), D-PROD-387 (tarefas sem internet: ponto, fotos, histórico e fila), D-PROD-386 (estoque: relatório "Estoque atual" por categoria), D-PROD-385 (editor no próprio Mapa Geral, app e site; régua; botões; APK 1.0.10), D-PROD-384 (mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto), D-PROD-383 (atividades removidas para recomeçar do zero), D-PROD-382 (estoque: Editar, Duplicar e Excluir no ⚡ da linha), D-PROD-381 (canal de teste do app), D-PROD-380 (sincronização: leve e por baixo), D-PROD-379 (nomes com contorno; no app, tamanho fixo e somem quando não cabem), D-PROD-378 (camada nativa desligada, volta aos marcadores do mapa), D-PROD-376 (mapa do Google no app: camada nativa do Android, APK 1.0.9), D-PROD-375 (mapa do Google, etapa 4: linhas, localização e "Localizar"), D-PROD-374 (mapa do Google: nomes dos pastos e ícones nativos no app, APK 1.0.8), D-PROD-373 (mapa do Google no app: ícones andam com o mapa, APK 1.0.7), D-PROD-371 (estoque na unidade do cadastro, UE-1), D-PROD-372 (mapa do Google no app: marcadores), D-PROD-370 (cadastro de ponto simples), D-PROD-369 (mapa do Google, etapa 2: marcadores no site), D-PROD-368 (cadastro de produto, conversão de unidades), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
+**Atualizado em:** 2026-12-04 (missão ativa D-PROD-445: paridade app × site, o mesmo mapa e o mesmo mover em todo lugar e a regra R14; antes D-PROD-444: atividades, fatia A, cadastro de Tipo de atividade; antes D-PROD-441: cocho de suplementação, fatia 5 de 6, leitura de cocho como ajuste; antes D-PROD-440: fatia 4, passagens do grupo no cocho e fechamento automático; antes D-PROD-439: fatia 3, lançar em 2 passos; antes D-PROD-438: fatia 2, as contas; antes D-PROD-437: fatia 1, dados novos e gravação única; antes D-PROD-436: aviso de tarefa nova no celular, teste sem serviço externo; antes 2026-12-03, D-PROD-435: a categoria que aparece é a do cadastro, uma vez só; antes, D-PROD-430 a D-PROD-434: mover lotes arrastando e os lançamentos de lote no padrão do Mover; antes 2026-12-02: missão concluída: rebanho por pasto × categoria, D-PROD-389 a D-PROD-416, fechamento sem decisão nova; próxima do rebanho: o modo sem internet; missões ativas D-PROD-415 (rebanho por pasto × categoria: etapa 3D, os nomes do plano nas colunas da entrada de animais, CONTRACT, com a janela de compatibilidade do app), D-PROD-413 (rebanho por pasto × categoria: etapa 3C, sai a fazenda sem ledger e o saldo e o nome do cabeçalho da entrada, CONTRACT; e as colunas de lote da tarefa), D-PROD-412 (rebanho por pasto × categoria: etapa 5, os outros módulos leem e gravam no rebanho novo), D-PROD-411 (rebanho por pasto × categoria: etapa 3B-2, CADANIMAIS e limpeza do banco, CONTRACT), D-PROD-410 (rebanho por pasto × categoria: etapa 3B-1, o modelo antigo, a volta e a junção saem do código), D-PROD-407 (rebanho por pasto × categoria: FAZENDA KAIMAN I ativada, cartão removido), D-PROD-406 (rebanho por pasto × categoria: botão de ativação para o administrador), D-PROD-404 (rebanho por pasto × categoria: botão de simulação para o administrador), D-PROD-403 (rebanho por pasto × categoria: etapa 4, movimentações no modelo novo e identificador), D-PROD-400 (rebanho por pasto × categoria: etapa 3A, modelo novo com simulação, ativação e volta), D-PROD-399 (SQLite no app, etapa 1: base sem perder nada), D-PROD-398 (tarefas no app: ações, comentários com áudio, lista e vários responsáveis, fatia 3 de 6), D-PROD-396 (rebanho por pasto × categoria: etapa 2, entrada de animais), D-PROD-392 (tarefas no servidor, fatia 2 de 6), D-PROD-391 (tarefas e offline no padrão do app de campo de referência: levantamento, fatia 1 de 6), D-PROD-393 (sem referências externas: regra R13 e gate), D-PROD-389 (rebanho por pasto × categoria com origem: etapa 1, plano), D-PROD-388 (estoque: impressão pelo Saldo), D-PROD-387 (tarefas sem internet: ponto, fotos, histórico e fila), D-PROD-386 (estoque: relatório "Estoque atual" por categoria), D-PROD-385 (editor no próprio Mapa Geral, app e site; régua; botões; APK 1.0.10), D-PROD-384 (mapa do Google: nomes por tabela, ícone e nome presos ao ponto, mapa do app reto), D-PROD-383 (atividades removidas para recomeçar do zero), D-PROD-382 (estoque: Editar, Duplicar e Excluir no ⚡ da linha), D-PROD-381 (canal de teste do app), D-PROD-380 (sincronização: leve e por baixo), D-PROD-379 (nomes com contorno; no app, tamanho fixo e somem quando não cabem), D-PROD-378 (camada nativa desligada, volta aos marcadores do mapa), D-PROD-376 (mapa do Google no app: camada nativa do Android, APK 1.0.9), D-PROD-375 (mapa do Google, etapa 4: linhas, localização e "Localizar"), D-PROD-374 (mapa do Google: nomes dos pastos e ícones nativos no app, APK 1.0.8), D-PROD-373 (mapa do Google no app: ícones andam com o mapa, APK 1.0.7), D-PROD-371 (estoque na unidade do cadastro, UE-1), D-PROD-372 (mapa do Google no app: marcadores), D-PROD-370 (cadastro de ponto simples), D-PROD-369 (mapa do Google, etapa 2: marcadores no site), D-PROD-368 (cadastro de produto, conversão de unidades), D-PROD-366 (mapa do Google no app e no site, etapa 1) e D-PROD-360 (mapa leve, etapa 5); antes D-PROD-367 (cadastro no mapa, etapa 5), D-PROD-364 (etapa 4), D-PROD-363 (etapa 3), D-PROD-362 (etapa 2), D-PROD-361 (etapa 1); antes D-PROD-358 e D-PROD-354 (mapa leve, etapa 4); antes D-PROD-357, D-PROD-355; antes missões ativas D-PROD-353 (mapa leve, etapa 3) e D-PROD-350 (celular compartilhado, PR #438); antes D-PROD-349 (mapa leve, etapa 2, PR #437), D-PROD-346, D-PROD-347 (mapa leve, PR #436) e D-PROD-348 (diário, PR #434); antes D-PROD-345, D-PROD-344, D-PROD-343, D-PROD-342, D-PROD-341 (diário, PR #426), D-PROD-340, D-PROD-338, D-PROD-337, D-PROD-335, D-PROD-333, D-PROD-332 (diário das atividades, PR #420), D-PROD-331, D-PROD-330, D-PROD-329, D-PROD-328, D-PROD-327, D-PROD-326, D-PROD-325, D-PROD-324, D-PROD-321, D-PROD-320, D-PROD-319, D-PROD-318, D-PROD-316, D-PROD-315, D-PROD-314, D-PROD-313, D-PROD-312, D-PROD-311, D-PROD-310, D-PROD-309, D-PROD-308, D-PROD-307, D-PROD-306, D-PROD-305, D-PROD-304, D-PROD-303, D-PROD-302, D-PROD-301, D-PROD-300, D-PROD-299, D-PROD-298, D-PROD-297, D-PROD-296; antes D-PROD-295, D-PROD-293; antes D-PROD-287, D-PROD-284 e D-PROD-282; blocos abaixo por data) · antes: 2026-10-27 (**pós-P7** + auditoria de gap — PR **#85** mergeada;
 dados e SDK Base44 fora do runtime; Supabase `_prisma_migrations` **14/14** e **38**
 tabelas de app alinhadas ao Prisma — ver
 [`GAP-AUDIT-POS-BASE44-2026-10-27.md`](./GAP-AUDIT-POS-BASE44-2026-10-27.md) e
@@ -8,6 +8,91 @@ tabelas de app alinhadas ao Prisma — ver
 rollout pausado **D-PROD-41**)
 
 ---
+
+## Missão ativa (2026-12-04) — MAIKE-PARIDADE-APP-SITE: o que vale no app vale no site (D-PROD-445)
+
+- Causa: o site estava no código atual, mas o mapa do Google era uma escolha de cada aparelho (ligada no APK, desligada no navegador) e o mover lotes tinha regra própria do app.
+- O mapa do Google passa a ser O mapa no app e no site (computador e celular), sem escolha: sai a chave "Mapa do Google (teste)" do painel. Se ele não abrir, o outro mapa vale só até fechar.
+- No site, o ícone do lote arrasta como no app: sem o botão "Mover" e sem os dois toques.
+- Regra R14 e `gate:paridade-app-site`: só os arquivos de `config/paridade-app-site.json` perguntam se a tela roda no app, e só por coisa do aparelho.
+- Decisão: D-PROD-445. Relatório: [`MAIKE-PARIDADE-APP-SITE-D445-REPORT.md`](./MAIKE-PARIDADE-APP-SITE-D445-REPORT.md).
+
+---
+
+## Missão ativa (2026-12-04) — MAIKE-ATIVIDADES-A: cadastro de Tipo de atividade (fatia A, D-PROD-444)
+
+- Cadastro novo "Tipos de Atividade" ao lado de "Tipos de Tarefa", no motor Base1. Campos: nome, grupo, vale para, medido em, o que o lançamento pede, carência e ativo.
+- O Tipo de tarefa ganha "Gera atividade", opcional. As tarefas antigas seguem iguais.
+- Banco: a migration EXPAND `20261208100000_tipo_atividade_cadastro` foi **aplicada em produção em 2026-12-04 às 14:22:39 UTC**, antes do merge, pelo caminho B, com o GO do proprietário. Estado: `SCHEMA_APPLIED_PROD: SIM`, 94 migrations. Registro no relatório.
+- Fora desta fatia: modelo de processo, mão de obra, manutenção, lançamento de atividade e a tarefa concluída gerar o lançamento.
+- Decisão: D-PROD-444. Na produção, a CONTRACT do cocho `20261209100000_leitura_cocho_acesso_contract` (D-PROD-442) veio depois desta: hoje são 95 migrations.
+- Relatório: [`MAIKE-ATIVIDADES-A-REPORT.md`](./MAIKE-ATIVIDADES-A-REPORT.md).
+
+---
+
+## Missão ativa (2026-12-04) — MAIKE-COCHO-LOGICA: cocho de suplementação, lógica e contas (fatias 1 a 6, D-PROD-437 a D-PROD-443; a CONTRACT da coluna `acesso` aplicada em produção)
+
+- Fatia 1 (dados): campos novos da sobra no lançamento, 5 colunas novas na leitura de cocho (migration EXPAND), lançamento + fechamento do ciclo anterior gravados juntos, regras de data no servidor.
+- Banco: a migration `20261206100000_leitura_cocho_sobra` foi **aplicada em produção em 2026-12-04 às 09:12:09 UTC**, antes do merge (caminho B, com o GO do proprietário). Estado: `SCHEMA_APPLIED_PROD: SIM`, 92 migrations, 0 abertas. Registro no [runbook](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
+- Fatia 2 (contas, D-PROD-438): as contas em `src/domain/suplementacao/contasDoCocho.js`, com espelho no servidor; o fechamento por dias de consumo; o fator do grupo guardado na posição (migration EXPAND `20261207100000_posicao_rebanho_fator_consumo`, **aplicada em produção em 2026-12-04 às 09:47:56 UTC**, antes do merge, caminho B com GO; `SCHEMA_APPLIED_PROD: SIM`, 93 migrations; [runbook](./MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md)). Relatório: [`MAIKE-COCHO-FATIA2-D438-REPORT.md`](./MAIKE-COCHO-FATIA2-D438-REPORT.md).
+- Fatia 3 (lançar em 2 passos, D-PROD-439): o formulário do cocho pergunta primeiro o que encontrou (sobra medida, destino, dias vazio, o que o cocho precisa) e depois abastece com a sugestão da fatia 2; o fechamento do ciclo anterior usa a sobra medida em todos os caminhos. Sem migration. Relatório: [`MAIKE-COCHO-FATIA3-D439-REPORT.md`](./MAIKE-COCHO-FATIA3-D439-REPORT.md).
+- Fatia 4 (passagens, D-PROD-440): a movimentação de gado não pergunta mais nada sobre o cocho; cada grupo que passa pelo cocho vira uma passagem gravada pelo servidor na mesma transação da movimentação; o saldo segue o ritmo de quem está no pasto; o fechamento automático rateia o ciclo pelas passagens; a medição no pasto vazio reajusta quem saiu e o aprendizado segue o gado. Sem migration. Relatório: [`MAIKE-COCHO-FATIA4-D440-REPORT.md`](./MAIKE-COCHO-FATIA4-D440-REPORT.md).
+- Fatia 5 (leitura como ajuste, D-PROD-441): a leitura pergunta só a sobra, o que o cocho precisa e a observação; a conta diz se está dentro da tolerância (15% da base) e pede o motivo só fora dela; escore e estrutura são preenchidos pela conta; o nível passa a partir do abastecimento ou da última leitura fora da tolerância. Sem migration nesta PR. Relatório: [`MAIKE-COCHO-FATIA5-D441-REPORT.md`](./MAIKE-COCHO-FATIA5-D441-REPORT.md).
+- Fatia 5b (CONTRACT da coluna `acesso`, D-PROD-442, branch `claude/cocho-leitura-acesso-contract`, PR #536, mergeada em `1de655323`): sai a coluna `LEITURACOCHO.acesso` e o CHECK dela (migration CONTRACT `20261209100000_leitura_cocho_acesso_contract`, **aplicada em produção em 2026-12-04 às 16:06:31 UTC**, logo antes do merge, caminho B com GO; `SCHEMA_APPLIED_PROD: SIM`, 95 migrations; [runbook](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md)); o servidor aceita e ignora `acesso` e não o devolve. Relatório: [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md).
+- Fatia 6 (estoque: devolução e perda, D-PROD-443, branch `claude/cocho-fatia-6-estoque`, PR #538): a sobra devolvida volta ao depósito da baixa anterior na transação do lançamento (Entrada `devolucao_suplementacao`, mesma operation_id, custo do ciclo anterior; sem baixa, só registra); o descarte vira perda no lançamento (kg, motivo e custo), fora do consumo; cancelar o lançamento estorna a devolução junto; `perdasDoPeriodo` soma a perda por cocho e por motivo. Sem migration. Relatório: [`MAIKE-COCHO-FATIA6-D443-REPORT.md`](./MAIKE-COCHO-FATIA6-D443-REPORT.md).
+- Relatório: [`MAIKE-COCHO-FATIA1-D437-REPORT.md`](./MAIKE-COCHO-FATIA1-D437-REPORT.md).
+
+## Missão ativa (2026-12-04) — MAIKE-AVISO-TAREFA: aviso de tarefa nova no celular, teste (D-PROD-436)
+
+- O Android confere a cada ~15 min (mesmo com o app fechado; com o app aberto, a cada minuto) se a pessoa foi incluída como responsável em alguma tarefa e mostra "Nova tarefa para você". Rota `GET /lancamentos-tarefa/avisos?desde=`, somente leitura, sem migration.
+- Só com a sessão "Manter conectado"; precisa do APK novo; o APK de teste só recebe depois do merge na `main`.
+- Relatório: [`MAIKE-AVISO-TAREFA-D436-REPORT.md`](./MAIKE-AVISO-TAREFA-D436-REPORT.md).
+
+## Missão concluída (2026-12-03) — MAIKE-CATEGORIA-CADASTRO: a categoria do cadastro em todo lugar, uma vez só (D-PROD-435)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-435**: o grupo aparece pela Categoria de Manejo do cadastro; lançamentos por ela; Mudança com uma escolha só; Entrada sem a coluna da categoria oficial; a Mudança aceita `categoria_manejo_id_atual` (mamando → desmama) |
+| Migration | nenhuma · servidor: um campo opcional na Mudança · sem APK novo |
+| Dados | duas categorias mal configuradas inativadas com o GO do proprietário |
+| Relatório | [`MAIKE-CATEGORIA-CADASTRO-D435-REPORT.md`](./MAIKE-CATEGORIA-CADASTRO-D435-REPORT.md) |
+
+## Missão concluída (2026-12-03) — MAIKE-MOVER-LOTE-ARRASTAR: mover lotes arrastando no mapa do app (D-PROD-430)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-430**: no app, com o "Mover" ligado, segurar o ícone do lote e arrastar até o pasto abre a movimentação (os dois toques continuam); o botão "Mover" com a mesma sombra dos outros; o selo de teste só com "TESTE N" |
+| Migration | nenhuma · servidor não muda · sem APK novo |
+| Relatório | [`MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md`](./MAIKE-MOVER-LOTE-ARRASTAR-D430-REPORT.md) |
+| Próxima | testar no celular pelo canal de teste |
+
+## Missão concluída (2026-12-03) — MAIKE-LOTES-OFFLINE, etapa 1: os manejos do rebanho sem internet (D-PROD-429)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-429**: mover, saída, morte, nascimento, pesar, mudar categoria e identificador passam pelo motor (tipo `rebanho.comando`); sem internet ficam no aparelho, o mapa já mostra o efeito e sobem sozinhos; com internet nada muda |
+| Migration | nenhuma · servidor não muda · sem APK novo |
+| Relatório | [`MAIKE-LOTES-OFFLINE-ETAPA1-D429-REPORT.md`](./MAIKE-LOTES-OFFLINE-ETAPA1-D429-REPORT.md) · inventário [`OFFLINE-INVENTARIO.md`](./OFFLINE-INVENTARIO.md) atualizado |
+| Próxima | **etapa 2**: `cocho.lancamento` na `versao: 2`, fim da janela dos nomes antigos da entrada e subir `nativoMinimo` (APK novo) |
+
+## Missão concluída (2026-12-03) — MAIKE-OFFLINE: conferência e dois ajustes antes dos lotes sem internet (D-PROD-428)
+
+| Item | Estado |
+|---|---|
+| Decisão | **D-PROD-428**: sem internet, a tela usa a mesma lista guardada com outro tamanho de página (9 telas de cadastro e do Estoque voltam a abrir); a fila antiga põe de lado o item de uma parte retirada do sistema em vez de parar |
+| Migration | nenhuma · servidor não muda · sem APK novo |
+| Relatório | [`MAIKE-OFFLINE-AJUSTES-D428-REPORT.md`](./MAIKE-OFFLINE-AJUSTES-D428-REPORT.md) · inventário [`OFFLINE-INVENTARIO.md`](./OFFLINE-INVENTARIO.md) reescrito |
+| Próxima | **lotes sem internet**, etapa 1: os manejos do lote no motor (`rebanho.*`) |
+
+## Missão concluída (2026-12-02) — MAIKE-APP: abertura rápida e botão voltar do Android (D-PROD-426 e D-PROD-427)
+
+| Item | Estado |
+|---|---|
+| Decisões | **D-PROD-426**: a biblioteca do mapa do site carrega só quando um mapa dela abre (pacote inicial 2,56 → 1,48 MB), leituras repetidas viram uma, o ponto do nome do pasto é guardado e, depois de uma falha, o servidor é procurado de novo em 3, 8, 15 e 30 s · **D-PROD-427**: o voltar do celular anda um passo para trás (camada aberta, passo da tela, e no fim o app vai para o fundo) |
+| Banco | sem migration; servidor sem mudança |
+| Entrega | atualização automática do app e do site; APK de teste novo com as duas |
+| Relatório | [`MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md`](./MAIKE-ABERTURA-RAPIDA-VOLTAR-D426-D427-REPORT.md) |
+| Falta | a confirmação do proprietário no celular |
 
 ## Missão concluída (2026-12-02) — MAIKE-REBANHO-PASTO-CATEGORIA: rebanho por pasto × categoria, com a origem guardada por trás (D-PROD-389 a D-PROD-416)
 

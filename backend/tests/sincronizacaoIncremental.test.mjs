@@ -194,7 +194,6 @@ describe('D-PROD-309 — GET /lotes/mudancas', () => {
         ponto_suplementacao_id: p.json().id,
         data_leitura: new Date('2026-11-20T00:00:00Z'),
         escore: 'VAZIO',
-        acesso: 'BOM',
         estrutura: 'BOA',
       },
     });

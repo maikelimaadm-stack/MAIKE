@@ -57,6 +57,8 @@ export const ORIGENS = Object.freeze({
     dependentes: [
       { tabela: 'TipoTarefa', chave: 'grupo_atividade_id', valores: (o) => ({ grupo_atividade_nome: o.nome_grupo }) },
       { tabela: 'LancamentoTarefa', chave: 'grupo_atividade_id', valores: (o) => ({ grupo_atividade_nome: o.nome_grupo }) },
+      // ATIVIDADES-A: o tipo de atividade também guarda o nome do grupo.
+      { tabela: 'TipoAtividade', chave: 'grupo_atividade_id', valores: (o) => ({ grupo_atividade_nome: o.nome_grupo }) },
     ],
   },
   TipoTarefa: {

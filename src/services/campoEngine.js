@@ -56,7 +56,8 @@ const getRawValue = (registro, campo) => {
   // Etapa 2 (pasto × categoria): a coluna "nome" mostra o rótulo automático da entrada (o servidor manda `rotulo`;
   // registro da cópia local sem ele, o mesmo rótulo calculado aqui).
   if (campo.id === "nome") return registro.rotulo || rotuloDaEntrada(registro);
-  if (campo.id === "categoria") return registro.categoria_entrada || registro.categoria || "";
+  // D-PROD-435: a categoria que a pessoa cadastrou; a oficial só em dado antigo sem ela.
+  if (campo.id === "categoria") return registro.categoria_manejo_entrada_nome || registro.categoria_manejo_nome || registro.categoria_entrada || registro.categoria || "";
   if (campo.id === "categoria_manejo") return registro.categoria_manejo_entrada_nome || registro.categoria_manejo_nome || "";
   if (campo.id === "peso") return registro.peso_entrada_kg ?? registro.peso_medio_kg ?? "";
   // Etapa 3C (D-PROD-413): o sexo da entrada é o da primeira linha (o cabeçalho não guarda mais sexo).

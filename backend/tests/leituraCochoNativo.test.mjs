@@ -2,8 +2,9 @@
  * Leitura de cocho (D-PROD-205, etapa 3 da suplementação), tabela física
  * "LEITURACOCHO" — PostgreSQL real.
  *
- * Escore VAZIO | ADEQUADO | CHEIO (obrigatório), acesso BOM | RUIM (padrão BOM),
- * estrutura BOA | REPARO | QUEBRADA (padrão BOA). Só cocho DESTA fazenda (outra
+ * Escore VAZIO | ADEQUADO | CHEIO (obrigatório), estrutura BOA | REPARO | QUEBRADA
+ * (padrão BOA). O acesso saiu na fatia 5b (CONTRACT): o campo de app antigo é
+ * aceito (BOM | RUIM, como antes) e ignorado; não é gravado nem devolvido. Só cocho DESTA fazenda (outra
  * fazenda, outro tenant ou depósito → 400). Data AAAA-MM-DD não posterior a hoje
  * no fuso da fazenda. `registrado_por_nome` vem da conta autenticada. Listar é
  * só autenticado; criar e excluir com a chave do mapa `lancar_suplementacao`.
@@ -39,9 +40,12 @@ beforeEach(async () => {
 const req = (metodo, url, token, payload) =>
   app.inject({ method: metodo, url, headers: token ? { authorization: `Bearer ${token}` } : {}, ...(payload !== undefined ? { payload } : {}) });
 
+// Fatia 5b: sem 'acesso' (a coluna saiu).
 const CAMPOS_PUBLICOS = [
-  'acesso', 'created_date', 'data_leitura', 'empresa_id', 'escore', 'estrutura', 'id', 'observacoes', 'ponto_suplementacao_id',
+  'created_date', 'data_leitura', 'empresa_id', 'escore', 'estrutura', 'id', 'observacoes', 'ponto_suplementacao_id',
   'registrado_por_nome', 'updated_date',
+  // D-PROD-437 (cocho, fatia 1): os 5 campos novos da leitura (null na leitura antiga).
+  'sobra_estimada_kg', 'sobra_esperada_kg', 'desvio_percentual', 'motivo_desvio', 'cocho_precisa',
 ].sort();
 
 let seq = 0;
@@ -88,14 +92,15 @@ const contaCom = async (cen, extra = {}) => {
 const leitura = (cen, extra = {}) => ({ empresa_id: cen.e1.id, ponto_suplementacao_id: cen.cocho.id, data_leitura: '2027-06-15', escore: 'VAZIO', ...extra });
 
 describe('D-PROD-205 — leitura de cocho', () => {
-  test('LC-01 cria com os padrões (acesso BOM, estrutura BOA), quem registrou vem da conta e o formato público é fechado', async () => {
+  test('LC-01 cria com o padrão (estrutura BOA), quem registrou vem da conta e o formato público é fechado (sem acesso)', async () => {
     const cen = await cenario();
     const r = await req('POST', '/leituras-cocho', cen.token, leitura(cen, { observacoes: '  sobrou pouco  ' }));
     assert.equal(r.statusCode, 201, r.body);
     const l = r.json();
     assert.deepEqual(Object.keys(l).sort(), CAMPOS_PUBLICOS);
     assert.equal(l.data_leitura, '2027-06-15');
-    assert.deepEqual([l.escore, l.acesso, l.estrutura, l.observacoes], ['VAZIO', 'BOM', 'BOA', 'sobrou pouco']);
+    assert.deepEqual([l.escore, l.estrutura, l.observacoes], ['VAZIO', 'BOA', 'sobrou pouco']);
+    assert.equal(Object.hasOwn(l, 'acesso'), false, 'fatia 5b: o acesso não volta');
     const usuario = await prisma().usuario.findUnique({ where: { id: cen.adm.usuario.id } });
     assert.equal(l.registrado_por_nome, usuario.nome);
     const banco = await prisma().leituraCocho.findUnique({ where: { id: l.id } });
@@ -103,7 +108,7 @@ describe('D-PROD-205 — leitura de cocho', () => {
     assert.equal(banco.empresa_id, cen.e1.id);
   });
 
-  test('LC-02 os três escores, acesso RUIM e estrutura REPARO/QUEBRADA; a lista vem da mais recente para a mais antiga e filtra por fazenda e por cocho', async () => {
+  test('LC-02 os três escores e estrutura REPARO/QUEBRADA (com o acesso de app antigo aceito e ignorado); a lista vem da mais recente para a mais antiga e filtra por fazenda e por cocho', async () => {
     const cen = await cenario();
     for (const [dia, escore, acesso, estrutura] of [['2027-06-13', 'CHEIO', 'BOM', 'BOA'], ['2027-06-15', 'ADEQUADO', 'RUIM', 'QUEBRADA'], ['2027-06-14', 'VAZIO', 'RUIM', 'REPARO']]) {
       const r = await req('POST', '/leituras-cocho', cen.token, leitura(cen, { data_leitura: dia, escore, acesso, estrutura }));
@@ -112,9 +117,10 @@ describe('D-PROD-205 — leitura de cocho', () => {
     const r2 = await req('POST', '/leituras-cocho', cen.token, { empresa_id: cen.e2.id, ponto_suplementacao_id: cen.cochoE2.id, data_leitura: '2027-06-15', escore: 'CHEIO' });
     assert.equal(r2.statusCode, 201, r2.body);
     const lista = (await req('GET', `/leituras-cocho?empresa_id=${cen.e1.id}`, cen.token)).json();
-    assert.deepEqual(lista.map((l) => [l.data_leitura, l.escore, l.acesso, l.estrutura]), [
-      ['2027-06-15', 'ADEQUADO', 'RUIM', 'QUEBRADA'], ['2027-06-14', 'VAZIO', 'RUIM', 'REPARO'], ['2027-06-13', 'CHEIO', 'BOM', 'BOA'],
+    assert.deepEqual(lista.map((l) => [l.data_leitura, l.escore, l.estrutura]), [
+      ['2027-06-15', 'ADEQUADO', 'QUEBRADA'], ['2027-06-14', 'VAZIO', 'REPARO'], ['2027-06-13', 'CHEIO', 'BOA'],
     ]);
+    assert.ok(lista.every((l) => !Object.hasOwn(l, 'acesso')), 'fatia 5b: o acesso enviado foi ignorado e não volta');
     const doCocho = (await req('GET', `/leituras-cocho?ponto_suplementacao_id=${cen.cochoE2.id}`, cen.token)).json();
     assert.deepEqual(doCocho.map((l) => l.empresa_id), [cen.e2.id]);
     assert.equal((await req('GET', '/leituras-cocho', cen.token)).json().length, 4);
@@ -231,10 +237,12 @@ describe('D-PROD-205 — leitura de cocho', () => {
     assert.equal(await prisma().leituraCocho.count(), 0);
   });
 
-  test('LC-10 o banco é a última barreira: CHECK recusa escore, acesso e estrutura fora da lista', async () => {
+  test('LC-10 o banco é a última barreira: CHECK recusa escore e estrutura fora da lista; a coluna acesso não existe mais (fatia 5b)', async () => {
     const cen = await cenario();
-    const base = { cliente_id: cen.clienteId, empresa_id: cen.e1.id, ponto_suplementacao_id: cen.cocho.id, data_leitura: new Date('2027-06-15T00:00:00Z'), escore: 'VAZIO', acesso: 'BOM', estrutura: 'BOA' };
-    for (const ruim of [{ escore: 'vazio' }, { acesso: 'OTIMO' }, { estrutura: 'NOVA' }]) {
+    const base = { cliente_id: cen.clienteId, empresa_id: cen.e1.id, ponto_suplementacao_id: cen.cocho.id, data_leitura: new Date('2027-06-15T00:00:00Z'), escore: 'VAZIO', estrutura: 'BOA' };
+    const colunaAcesso = await prisma().$queryRaw`SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'LEITURACOCHO' AND column_name = 'acesso'`;
+    assert.equal(colunaAcesso.length, 0, 'a coluna acesso saiu');
+    for (const ruim of [{ escore: 'vazio' }, { estrutura: 'NOVA' }]) {
       await assert.rejects(() => prisma().leituraCocho.create({ data: { ...base, ...ruim } }), /check constraint|violates/i, JSON.stringify(ruim));
     }
     await assert.rejects(
@@ -293,5 +301,22 @@ describe('D-PROD-296 — leitura de cocho com código único (app sem internet)'
     assert.equal(futura.statusCode, 400, futura.body);
     const ok = await req('POST', '/leituras-cocho', cen.token, leitura(cen, { operation_id: id }));
     assert.equal(ok.statusCode, 201, ok.body);
+  });
+
+  test('LC-ID-06 fatia 5b: a leitura de app antigo (com acesso) que sai da fila do aparelho é aceita, o acesso é ignorado, e o reenvio com o MESMO corpo casa com o recibo; sem o acesso é outro conteúdo (409)', async () => {
+    const cen = await cenario();
+    const id = randomUUID();
+    const corpo = leitura(cen, { operation_id: id, acesso: 'RUIM', estrutura: 'REPARO' });
+    const r1 = await req('POST', '/leituras-cocho', cen.token, corpo);
+    assert.equal(r1.statusCode, 201, r1.body);
+    assert.equal(Object.hasOwn(r1.json(), 'acesso'), false, 'o acesso não volta');
+    const r2 = await req('POST', '/leituras-cocho', cen.token, corpo);
+    assert.equal(r2.statusCode, 201, r2.body);
+    assert.deepEqual(r2.json(), r1.json(), 'o reenvio da fila devolve a mesma leitura');
+    // O acesso continua no fingerprint (como sempre esteve): a fila do aparelho reenvia o corpo como foi guardado.
+    const semAcesso = await req('POST', '/leituras-cocho', cen.token, leitura(cen, { operation_id: id, estrutura: 'REPARO' }));
+    assert.equal(semAcesso.statusCode, 409, semAcesso.body);
+    assert.equal(semAcesso.json().code, 'IDEMPOTENCY_CONFLICT');
+    assert.equal(await prisma().leituraCocho.count({ where: { cliente_id: cen.clienteId } }), 1);
   });
 });

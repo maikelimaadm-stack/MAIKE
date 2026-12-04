@@ -30,7 +30,8 @@ export const COLUNAS_DISPONIVEIS = [
   // nenhuma movimentação/saída do mapa altera. O id "cabecas" é o do layout salvo.
   { id: "cabecas", label: "Qtd. entrada", default: true, sortable: true, align: "right", width: 110, filterKind: /** @type {"num"} */ ("num") },
   { id: "categoria", label: "Categoria", default: true, sortable: true, align: "left", width: 160 },
-  { id: "categoria_manejo", label: "Categoria Manejo", default: true, sortable: true, align: "left", width: 180 },
+  // D-PROD-435: "Categoria" já mostra a do cadastro; esta só aparece se a pessoa ligar.
+  { id: "categoria_manejo", label: "Categoria Manejo", default: false, sortable: true, align: "left", width: 180 },
   { id: "sexo", label: "Sexo", default: true, sortable: true, align: "left", width: 100 },
   { id: "peso", label: "Peso Médio", default: true, sortable: true, align: "right", width: 120, filterKind: /** @type {"num"} */ ("num") },
   { id: "setor", label: "Setor", default: true, sortable: true, align: "left", width: 160 },

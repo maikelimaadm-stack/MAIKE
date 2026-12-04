@@ -11,6 +11,10 @@
  *  - a saída consome os lotes da origem em FIFO (data do documento, depois id);
  *  - a entrada aparece como um lote do destino, marcado `_aguardandoEnvio`;
  *  - os registros entram na ordem em que foram feitos.
+ *
+ * D-PROD-443: um registro pode mexer em mais de um lugar (o efeito devolve uma lista): o lançamento do cocho
+ * baixa o produto novo E devolve ao depósito a sobra tirada do cocho (`devolucao_previa`, prevista pelo aparelho);
+ * o cancelamento dele devolve a baixa E desfaz essa devolução (`estorno_devolucao`).
  */
 
 import {
@@ -29,7 +33,9 @@ import { getOfflineTenant } from '@/lib/offline/offlineTenant';
  *   local_origem_id: string|null, local_destino_id: string|null, data: string|null }} MovimentoAguardando
  */
 
-/** Tipos que mexem no estoque e como cada um vira movimento. */
+/** @typedef {(payload: any, operationId: string) => MovimentoAguardando|null|Array<MovimentoAguardando|null>} EfeitoNoEstoque */
+
+/** Tipos que mexem no estoque e como cada um vira movimento (ou movimentos). @type {Array<{ tipo: string, movimento: EfeitoNoEstoque }>} */
 const EFEITOS = [
   {
     tipo: TIPO_TRANSFERENCIA_DEPOSITO,
@@ -46,9 +52,10 @@ const EFEITOS = [
   },
   {
     // A baixa do depósito do lançamento do cocho (só saída; o destino é o cocho).
+    // D-PROD-443: e a sobra devolvida ao depósito (só entrada), quando o aparelho a previu (`devolucao_previa`).
     tipo: TIPO_LANCAMENTO_COCHO,
-    /** @param {any} p @param {string} operationId @returns {MovimentoAguardando|null} */
-    movimento: (p, operationId) =>
+    /** @param {any} p @param {string} operationId @returns {Array<MovimentoAguardando|null>} */
+    movimento: (p, operationId) => [
       p?.saida
         ? {
             operationId,
@@ -60,12 +67,25 @@ const EFEITOS = [
             data: p.saida.data_movimentacao ?? null,
           }
         : null,
+      p?.devolucao_previa?.local_id && p.devolucao_previa.produto_id
+        ? {
+            operationId: `${operationId}:devolucao`,
+            empresa_id: p.evento?.empresa_id,
+            produto_id: p.devolucao_previa.produto_id,
+            quantidade: Number(p.devolucao_previa.quantidade) || 0,
+            local_origem_id: null,
+            local_destino_id: p.devolucao_previa.local_id,
+            data: p.devolucao_previa.data ?? null,
+          }
+        : null,
+    ],
   },
   {
     // D-PROD-298: o cancelamento do lançamento devolve ao depósito a baixa dele.
+    // D-PROD-443: e tira do depósito a sobra que o lançamento tinha devolvido (`estorno_devolucao`).
     tipo: TIPO_CANCELAMENTO_LANCAMENTO_COCHO,
-    /** @param {any} p @param {string} operationId @returns {MovimentoAguardando|null} */
-    movimento: (p, operationId) =>
+    /** @param {any} p @param {string} operationId @returns {Array<MovimentoAguardando|null>} */
+    movimento: (p, operationId) => [
       p?.estorno?.local_id && p.estorno.produto_id
         ? {
             operationId,
@@ -77,6 +97,18 @@ const EFEITOS = [
             data: p.estorno.data ?? null,
           }
         : null,
+      p?.estorno_devolucao?.local_id && p.estorno_devolucao.produto_id
+        ? {
+            operationId: `${operationId}:estorno-devolucao`,
+            empresa_id: p.empresa_id,
+            produto_id: p.estorno_devolucao.produto_id,
+            quantidade: Number(p.estorno_devolucao.quantidade) || 0,
+            local_origem_id: p.estorno_devolucao.local_id,
+            local_destino_id: null,
+            data: p.estorno_devolucao.data ?? null,
+          }
+        : null,
+    ],
   },
   {
     // D-PROD-298: o cancelamento da transferência faz o caminho de volta (destino → origem).
@@ -100,7 +132,7 @@ const EFEITOS = [
 /**
  * Registra outro tipo que mexe no estoque (ex.: a baixa do lançamento do cocho).
  * @param {string} tipo
- * @param {(payload: any, operationId: string) => MovimentoAguardando|null} movimento
+ * @param {EfeitoNoEstoque} movimento
  */
 export const registrarEfeitoNoEstoque = (tipo, movimento) => {
   if (!EFEITOS.some((e) => e.tipo === tipo)) EFEITOS.push({ tipo, movimento });
@@ -135,7 +167,8 @@ export const movimentosDeEstoqueAguardando = async (opcoes = {}) => {
       (await registrosDoAparelhoDoTipo(tipo))
         // Recusado pelo servidor ("precisa de atenção"): não vale no saldo.
         .filter((r) => r.estado !== 'atencao' && r.operationId !== opcoes.ignorar && aindaNaoNaCopia(r, opcoes.copiaDe))
-        .map((r) => ({ criado_em: r.criado_em, mov: movimento(r.payload, r.operationId) }))
+        // D-PROD-443: um registro pode dar mais de um movimento (na ordem em que o servidor os faz).
+        .flatMap((r) => [movimento(r.payload, r.operationId)].flat().map((mov) => ({ criado_em: r.criado_em, mov })))
     )
   );
   return porTipo

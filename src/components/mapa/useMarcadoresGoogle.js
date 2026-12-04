@@ -76,10 +76,11 @@ export function urlDaImagem(r, chave) {
 
 /**
  * Marcador de uma imagem pronta, ou null se não há imagem.
- * @param {{ id: string, lngLat: [number, number], r: any, chave: string, dx?: number, dy?: number, z: number, titulo?: string, onClick?: () => void, escala?: (zoom: number) => number, ancora?: "centro" | "topo", semToque?: boolean, fator?: number }} p
+ * @param {{ id: string, lngLat: [number, number], r: any, chave: string, dx?: number, dy?: number, z: number, titulo?: string, onClick?: () => void, escala?: (zoom: number) => number, ancora?: "centro" | "topo", semToque?: boolean, fator?: number, aoSoltar?: ((lat: number, lng: number) => void) | null }} p
+ *   `aoSoltar` (D-PROD-430/445): o ícone arrasta (no app e no site) e, solto, chama com o lugar
  * @returns {import('@/lib/mapaNativo/mapaGoogleWeb.js').MarcadorWeb | null}
  */
-function marcador({ id, lngLat, r, chave, dx = 0, dy = 0, z, titulo, onClick, escala, ancora, semToque, fator = 1 }) {
+function marcador({ id, lngLat, r, chave, dx = 0, dy = 0, z, titulo, onClick, escala, ancora, semToque, fator = 1, aoSoltar = null }) {
   if (!r) return null;
   const url = urlDaImagem(r, chave);
   if (!url) return null;
@@ -89,6 +90,10 @@ function marcador({ id, lngLat, r, chave, dx = 0, dy = 0, z, titulo, onClick, es
   if (escala) m.escala = escala;
   if (ancora) m.ancora = ancora;
   if (semToque) m.semToque = true;
+  if (aoSoltar) {
+    m.arrastavel = true;
+    m.aoSoltar = aoSoltar;
+  }
   return m;
 }
 
@@ -99,7 +104,8 @@ function marcador({ id, lngLat, r, chave, dx = 0, dy = 0, z, titulo, onClick, es
  * `definirMarcadores`), não faz nada.
  *
  * D-PROD-374: os nomes dos pastos (`syncLabels`), com o nível revisto a cada câmera (`aoMudarCamera` do mapa).
- * Ainda não: arrastar lote, piscar o identificador do lote com alerta.
+ * D-PROD-430: no app, com o "Mover" ligado, o ícone do lote arrasta (segurar e arrastar até o pasto). No site, não
+ * (lá o mover é por dois toques, D-PROD-414). Ainda não: piscar o identificador do lote com alerta.
  * @param {any} mapa o objeto de `criarMapaGoogleWeb` (ou null)
  */
 /**
@@ -336,10 +342,13 @@ export default function useMarcadoresGoogle(mapa) {
     };
 
     const api = {
-      /** Mesmos argumentos do `useMapRenderer.syncLotes` (arrastar e piscar ficam para depois). */
-      syncLotes(lotesFiltrados, areas, show, categoriasManejo, onClickLotes, _onDragLotes, _canDragLotes, blinkAlerts = false) {
+      /**
+       * Mesmos argumentos do `useMapRenderer.syncLotes` (piscar fica para depois). D-PROD-430: com `canDragLotes`, o
+       * ícone do lote arrasta no app e no site (D-PROD-445); solto, `onDragLotes(lugar, lotes do pasto, id do pasto, áreas)` — o mesmo do MapLibre.
+       */
+      syncLotes(lotesFiltrados, areas, show, categoriasManejo, onClickLotes, onDragLotes, canDragLotes, blinkAlerts = false) {
         if (!temMarcadores) return Promise.resolve();
-        argsLotesRef.current = [lotesFiltrados, areas, show, categoriasManejo, onClickLotes, _onDragLotes, _canDragLotes, blinkAlerts];
+        argsLotesRef.current = [lotesFiltrados, areas, show, categoriasManejo, onClickLotes, onDragLotes, canDragLotes, blinkAlerts];
         const pr = pixelRatioDaTela();
         const { itens, pedidos } = itensDosLotes({ lotesFiltrados, areas, show, categoriasManejo, blinkAlerts, pixelRatio: pr });
         return publicar("lotes", pedidos, () => {
@@ -352,6 +361,7 @@ export default function useMarcadoresGoogle(mapa) {
             const pronta = imagemPronta(item.imagem, pr);
             const r = pronta || desenharImagemReserva(pr);
             const aoClicar = () => onClickLotes?.(l.lotesNaArea);
+            const aoSoltar = canDragLotes && onDragLotes ? (/** @type {number} */ lat, /** @type {number} */ lng) => onDragLotes({ lat, lng }, l.lotesNaArea, areaId, areas) : null;
             // site: pasto com nome, o par ícone + nome (o ícone sobe, D-PROD-128/349). App (D-PROD-384): a ponta do
             // ícone SEMPRE no ponto do pasto (não pula quando o nome aparece ou some); o nome fica logo abaixo dela
             const [dx, dy] = !nomesFixos && nomesRef.current.has(areaId) ? OFFSET_LOTE_COM_NOME_PX : OFFSET_LOTE_PX;
@@ -366,6 +376,7 @@ export default function useMarcadoresGoogle(mapa) {
                 dy,
                 z: item.alerta ? ORDEM_GOOGLE.loteComAlerta : ORDEM_GOOGLE.lote,
                 onClick: aoClicar,
+                aoSoltar,
               })
             );
             if (item.ident) {

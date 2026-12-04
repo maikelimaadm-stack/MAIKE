@@ -1,6 +1,6 @@
 import React from "react";
 import { TituloBloco } from "@/components/mapa/detalhes-lote/blocos";
-import { TONS, colunasPorChave, fmtInt, ordenarLotes } from "@/components/mapa/detalhes-lote/catalogo";
+import { TONS, VAZIO, colunasPorChave, fmtInt, ordenarLotes } from "@/components/mapa/detalhes-lote/catalogo";
 import { usePasto } from "@/components/mapa/detalhes-lote/pastoContexto";
 import { useColunasLote } from "@/components/mapa/detalhes-lote/preferencias";
 import { useOrdemLista } from "@/components/mapa/detalhes-lote/useEstadoLotes";
@@ -195,8 +195,10 @@ function LinhaDaTabela({ lote, cols, onAbrir, zebra = false }) {
           <span className="mk-dp-tabela__bolinha" style={{ background: corSituacao }} aria-hidden="true" />
           <span className="mk-dp-tabela__nome-txt">
             <strong>{lote.nome}</strong>
-            <small>{lote.sub}</small>
+            {/* D-PROD-435: o nome do grupo já é a categoria; embaixo, só o que falta. */}
+            <small>{String(lote.nome).startsWith(lote.categoria) && lote.sexo !== VAZIO ? lote.sexo : lote.sub}</small>
             {lote.grupo?.avisoIdentificador ? <small className="mk-dp-aviso-ident" data-testid="aviso-identificador">{lote.grupo.avisoIdentificador}</small> : null}
+            {lote.aguardandoEnvio ? <small className="mk-dp-aviso-ident" data-testid="aviso-aguardando-envio">aguardando envio</small> : null}
           </span>
         </button>
       </div>

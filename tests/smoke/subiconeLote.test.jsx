@@ -61,8 +61,6 @@ const { montarModeloDetalhes } = await import("@/components/mapa/detalhes-lote/c
 const { IconeCategoria } = await import("@/components/mapa/detalhes-lote/pecas");
 const { CascaDeTeste } = await import("./fixtures/pastoV12.jsx");
 const { esquecerEstadoLotes } = await import("@/components/mapa/detalhes-lote/useEstadoLotes");
-const { default: FormularioMorte } = await import("@/components/lotes/FormularioMorte");
-const { default: FormularioPesagem } = await import("@/components/lotes/FormularioPesagem");
 const { default: DetalhesLote } = await import("@/components/mapa/DetalhesLote");
 
 // ── As 10 combinações sexo + faixa ──────────────────────────────────────────
@@ -336,61 +334,8 @@ describe("o modelo não lê ConfiguracaoIcone", () => {
 });
 
 // ── Formulários de manejo ───────────────────────────────────────────────────
-
-/** Imagem do cabeçalho do item que contém `texto`. @param {string} texto */
-const imgDoItem = (texto) => /** @type {HTMLElement} */ (screen.getByText(texto).closest("section")).querySelector("img");
-
-describe("formulários de manejo: subícone do código", () => {
-  it("Morte: a linha mostra o animal da categoria escolhida e troca junto com a escolha", async () => {
-    const lotes = [posicao("femea-13-24", 20), posicao("macho-37-mais", 5)];
-    render(comCliente(<FormularioMorte lote={lotes} categoriasManejo={CATEGORIAS} onSubmit={vi.fn()} onCancel={vi.fn()} />));
-    await clicar(screen.getByRole("button", { name: /Adicionar Categoria/ }));
-
-    // 1ª categoria (ordem alfabética): Novilha 13 a 24 meses → fêmea 13–24, amarela.
-    let img = imgDoItem("Categoria 1");
-    expect(img?.getAttribute("src")).toBe(urlSubiconeLote("femea-13-24", 22));
-    conferirSubicone(img?.getAttribute("src") ?? null, "femea-13-24");
-
-    // Escolhe Touro + 36 meses → macho 37+, azul.
-    const item = within(/** @type {HTMLElement} */ (screen.getByText("Categoria 1").closest("section")));
-    await clicar(item.getAllByRole("combobox")[0]);
-    await clicar(screen.getByRole("option", { name: /Touro \+ 36 meses/ }));
-    img = imgDoItem("Categoria 1");
-    expect(img?.getAttribute("src")).toBe(urlSubiconeLote("macho-37-mais", 22));
-    conferirSubicone(img?.getAttribute("src") ?? null, "macho-37-mais");
-    expect(icones.listarIconesDaEmpresa).not.toHaveBeenCalled();
-  });
-
-  it("Morte: a categoria das posições manda (9–12 pela Categoria de Manejo); sem ela, o texto oficial (0–12 → 0–8)", async () => {
-    const comManejo = render(comCliente(<FormularioMorte lote={[posicao("macho-9-12", 10)]} categoriasManejo={CATEGORIAS} onSubmit={vi.fn()} onCancel={vi.fn()} />));
-    await clicar(screen.getByRole("button", { name: /Adicionar Categoria/ }));
-    conferirSubicone(imgDoItem("Categoria 1")?.getAttribute("src") ?? null, "macho-9-12");
-    comManejo.unmount();
-
-    const soTexto = { ...posicao("macho-9-12", 10), categoria_manejo_id: null, sexo: null };
-    render(comCliente(<FormularioMorte lote={[soTexto]} categoriasManejo={[]} onSubmit={vi.fn()} onCancel={vi.fn()} />));
-    await clicar(screen.getByRole("button", { name: /Adicionar Categoria/ }));
-    expect(soTexto.categoria).toBe("Bezerro 0 a 12 meses");
-    conferirSubicone(imgDoItem("Categoria 1")?.getAttribute("src") ?? null, "macho-0-8");
-  });
-
-  it("Morte: categoria sem sexo nem faixa conhecidos fica sem ícone (nada de upload)", async () => {
-    render(comCliente(<FormularioMorte lote={[{ ...posicao("macho-37-mais"), categoria: "NOVILHA ESPECIAL", sexo: null, categoria_manejo_id: null }]} categoriasManejo={CATEGORIAS} onSubmit={vi.fn()} onCancel={vi.fn()} />));
-    await clicar(screen.getByRole("button", { name: /Adicionar Categoria/ }));
-    expect(imgDoItem("Categoria 1")).toBe(null);
-  });
-
-  it("Pesagem › Por Lote: cada linha é uma posição, com o animal DELA (mesma categoria oficial, faixas diferentes)", async () => {
-    const lotes = [posicao("femea-0-8", 10), posicao("femea-9-12", 10)];
-    render(comCliente(<FormularioPesagem lote={lotes} categoriasManejo={CATEGORIAS} onSubmit={vi.fn()} onCancel={vi.fn()} />));
-    await clicar(screen.getByRole("radio", { name: "Por Lote" }));
-    for (const [nome, figura] of [["LOTE 1", "femea-0-8"], ["LOTE 2", "femea-9-12"]]) {
-      const img = imgDoItem(nome);
-      expect(img?.getAttribute("src"), nome).toBe(urlSubiconeLote(figura, 22));
-      conferirSubicone(img?.getAttribute("src") ?? null, figura);
-    }
-  });
-});
+// D-PROD-434: os lançamentos de lote (Morte, Abate, Nascimento, Mudança, Pesagem) seguem o
+// padrão do Mover — uma linha por categoria, sem subícone; não há mais caso de figura neles.
 
 // ── DetalhesLote: categorias do cache do mapa → modelo e formulários ─────────
 
@@ -414,9 +359,10 @@ describe("DetalhesLote: as categorias de manejo vêm do cache do mapa", () => {
     // Rodapé "Manejos" → tela "Manejos e históricos" → "Morte".
     await clicar(screen.getByRole("button", { name: "Manejos", exact: true }));
     await clicar(screen.getByRole("button", { name: "Morte" }));
-    await clicar(screen.getByRole("button", { name: /Adicionar Categoria/ }));
-    // 1ª categoria: Bezerra 0 a 12 meses — a figura veio das categorias que o DetalhesLote passou.
-    conferirSubicone(imgDoItem("Categoria 1")?.getAttribute("src") ?? null, "femea-9-12");
+    // D-PROD-434: a Morte lista as categorias do pasto (padrão do Mover), sem subícone.
+    // D-PROD-435: pelo nome da Categoria de Manejo cadastrada, não pela categoria oficial.
+    expect(screen.getByRole("checkbox", { name: /Baixar MANEJO FEMEA-9-12/ })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Bezerra 0 a 12 meses/ })).toBeNull();
 
     // Ninguém consultou o ícone de Lote por upload, e ele não aparece em lugar nenhum.
     expect(icones.listarIconesDaEmpresa).not.toHaveBeenCalled();

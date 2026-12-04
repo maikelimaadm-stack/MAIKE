@@ -6,8 +6,25 @@ import { nativeRequest } from '../_core/nativeHttpClient.js';
 const ctx = (operation) => ({ operation, resource: 'SuplementacaoEventoComando' });
 
 /**
- * @param {{ operation_id: string, evento: object, lotes?: object[] }} body
- * @returns {Promise<{ committed?: boolean; evento?: object; operation_id?: string; replay?: boolean }>}
+ * D-PROD-268: `evento_anterior_id` é o último lançamento ATIVO do cocho que a tela viu (409
+ * `LANCAMENTO_DESATUALIZADO` se mudou).
+ *
+ * D-PROD-437: `fechamento_anterior` (opcional) fecha o período do lançamento anterior na MESMA
+ * transação: `evento_id` igual a `evento_anterior_id`, `patch_evento` (campos do fechamento, com
+ * `sobra_kg` igual à do evento novo; a origem — `fechado_por_tipo`/`fechado_por_evento_id` — quem põe
+ * é o servidor) e `patches_lote` (lotes ativos do anterior). Anterior já fechado: o servidor não mexe
+ * (`fechamento: 'ja_fechado'`). Erro no fechamento desfaz o lançamento também. No replay, ignorado.
+ * Os campos da sobra do evento (`sobra_medida_kg`, `sobra_descartada_kg`, `sobra_motivo_descarte`,
+ * `sobra_devolvida_estoque_kg`, `vazio_dias`, `cocho_precisa`, `dias_ate_voltar`,
+ * `quantidade_sugerida_kg`) vão dentro de `evento`, todos opcionais.
+ * @param {{
+ *   operation_id: string,
+ *   evento: object,
+ *   lotes?: object[],
+ *   evento_anterior_id?: string | null,
+ *   fechamento_anterior?: { evento_id: string, patch_evento: object, patches_lote: Array<{ id: string, patch: object }> },
+ * }} body
+ * @returns {Promise<{ committed?: boolean; evento?: object; operation_id?: string; replay?: boolean; fechamento?: 'feito' | 'ja_fechado' | 'nenhum' }>}
  */
 export const comandoLancamentoComLotes = (body) =>
   nativeRequest('/suplementacao-eventos/comandos/lancamento-com-lotes', {

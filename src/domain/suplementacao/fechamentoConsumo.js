@@ -308,6 +308,9 @@ export const custoDoConsumoComSobraPrimeiro = ({ consumoKg, sobraHerdada, fornec
  * @param {unknown} [p.sobraInicialKg] D-PROD-212: kg herdados do período anterior
  * @param {{ camadas?: unknown, custoAnteriorKg?: unknown }|null} [p.sobraHerdada] D-PROD-212: custo da sobra herdada
  *   (null = custo todo pelo lançamento, como antes — prévia e eventos antigos)
+ * @param {unknown} [p.esperadoPeriodoPorPassagensKg] D-PROD-440: Σ(esperado/dia × dias) de TODAS as passagens do ciclo
+ *   (`ratearCicloPelasPassagens`). Com ele (> 0), a relação = consumo do ciclo ÷ ele — o esperado de quem entrou ou
+ *   saiu no meio do ciclo conta pelos dias dele; sem ele, a regra de antes.
  */
 export const calcularFechamentoConsumo = ({
   evento,
@@ -320,6 +323,7 @@ export const calcularFechamentoConsumo = ({
   pesoMedio = null,
   sobraInicialKg = null,
   sobraHerdada = null,
+  esperadoPeriodoPorPassagensKg = null,
 }) => {
   const dias = Math.max(1, Math.round(num(diasPeriodo) ?? 1));
   const total = Math.max(0, num(consumoTotalKg) ?? 0);
@@ -342,9 +346,14 @@ export const calcularFechamentoConsumo = ({
     : gEsperadoGravado !== null && gEsperadoGravado > 0
       ? gEsperadoGravado
       : esperadoLanc !== null && esperadoLanc > 0 && cab > 0 ? (esperadoLanc / cab) * 1000 : null;
-  const relacao = base === 'G_CAB_DIA'
-    ? (gReal !== null && gEsperado !== null && gEsperado > 0 ? gReal / gEsperado : null)
-    : esperado !== null && esperado > 0 ? kgDia / esperado : null;
+  // D-PROD-440: com as passagens do ciclo, a relação é o consumo do ciclo ÷ o esperado de todas elas (a mesma conta,
+  // agora com quem passou pelo cocho); sem elas, a de antes (pela base da formulação).
+  const esperadoPassagens = num(esperadoPeriodoPorPassagensKg);
+  const relacao = esperadoPassagens !== null && esperadoPassagens > 0
+    ? total / esperadoPassagens
+    : base === 'G_CAB_DIA'
+      ? (gReal !== null && gEsperado !== null && gEsperado > 0 ? gReal / gEsperado : null)
+      : esperado !== null && esperado > 0 ? kgDia / esperado : null;
   /** @type {FarolConsumo} */
   let farol = farolPelaRelacao(relacao, faixa);
   /** @type {null|'sem_esperado'|'cocho_compartilhado'} */
@@ -394,7 +403,7 @@ export const calcularFechamentoConsumo = ({
     consumo_esperado_pv_percentual: base === 'PV' && pv && esperado !== null && esperado > 0 ? arred((esperado / pv) * 100, 4) : null,
     base_consumo_aplicada: base,
     consumo_esperado_g_cab_dia: gEsperado === null ? null : arred(gEsperado, 1),
-    consumo_relacao_esperado: relacao === null ? null : arred(relacao, 4),
+    consumo_relacao_esperado: relacao === null ? null : arred(relacao, 6),
     farol_consumo: farol,
     farol_consumo_motivo: motivo,
     faixa_tolerancia_aplicada: faixa,

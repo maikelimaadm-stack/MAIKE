@@ -132,7 +132,7 @@ export const DEFINICOES_FERRAMENTAS = Object.freeze([
   },
   {
     name: 'leituras_cocho_recentes',
-    description: 'Leituras de cocho mais recentes da fazenda: data, cocho, escore de sobra (VAZIO, ADEQUADO, CHEIO), acesso e estrutura. Filtros opcionais por cocho, escore e período.',
+    description: 'Leituras de cocho mais recentes da fazenda: data, cocho, escore de sobra (VAZIO, ADEQUADO, CHEIO) e estrutura. Filtros opcionais por cocho, escore e período.',
     input_schema: {
       type: 'object',
       properties: {
@@ -440,7 +440,7 @@ export const criarExecutor = async (contexto, empresaId) => {
         total,
         mostrados: leituras.length,
         cortado: total > leituras.length,
-        leituras: leituras.map((l) => ({ data: dia(l.data_leitura), cocho: nomes.get(l.ponto_suplementacao_id) ?? null, escore: l.escore ?? null, acesso: l.acesso ?? null, estrutura: l.estrutura ?? null })),
+        leituras: leituras.map((l) => ({ data: dia(l.data_leitura), cocho: nomes.get(l.ponto_suplementacao_id) ?? null, escore: l.escore ?? null, estrutura: l.estrutura ?? null })),
       };
     },
     // Não lê dados: devolve a ação validada que a tela aplica (assistenteAcoes.js).

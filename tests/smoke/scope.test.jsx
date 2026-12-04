@@ -75,8 +75,8 @@ describe('escopo do produto', () => {
     // +1 Apontamentos de Atividade (D-PROD-190), trocado por Lançamento de Atividades (D-PROD-200, uma por uma);
     // +1 Formulações (D-PROD-203); +2 Funcionários e Serviços (D-PROD-207); −1 Funcionários (D-PROD-208: papel do parceiro);
     // +1 Culturas (D-PROD-215); +1 Estoque (D-PROD-255); −3 Tipos de Atividade, Lançamento de Atividades e Serviços
-    // (D-PROD-383).
-    expect(scope.allowedPages).toHaveLength(29);
+    // (D-PROD-383); +1 Tipos de Atividade (ATIVIDADES-A: voltou com cadastro novo).
+    expect(scope.allowedPages).toHaveLength(30);
   });
 
   it('D-PROD-208: a tela Funcionários saiu (o funcionário é papel do parceiro)', () => {
@@ -90,20 +90,31 @@ describe('escopo do produto', () => {
     expect(existsSync('src/services/funcionarioCadastroService.js')).toBe(false);
   });
 
-  it('D-PROD-383: as atividades saíram para recomeçar do zero — Tipos de Atividade, Lançamento de Atividades e Serviços (página, registro, manifesto e menu); Grupos de Atividades fica (é das tarefas)', () => {
+  // ATIVIDADES-A: Tipos de Atividade voltou com cadastro novo (página, componentes e módulo do servidor `tiposAtividade`);
+  // os demais continuam fora.
+  it('D-PROD-383: as atividades saíram para recomeçar do zero — Lançamento de Atividades e Serviços (página, registro, manifesto e menu); Grupos de Atividades fica (é das tarefas)', () => {
     const doMenu = flattenMenuPages(DEFAULT_MENU).map((page) => page.url);
-    for (const nome of ['ApontamentosAtividade', 'TiposAtividade', 'LancamentoAtividades', 'Servicos']) {
+    for (const nome of ['ApontamentosAtividade', 'LancamentoAtividades', 'Servicos']) {
       expect(PAGES[nome], nome).toBeUndefined();
       expect(scope.allowedPages, nome).not.toContain(nome);
       expect(doMenu, nome).not.toContain(nome);
       expect(existsSync(`src/pages/${nome}.jsx`), nome).toBe(false);
     }
-    for (const pasta of ['src/components/lancamento-atividades', 'src/components/tipos-atividade', 'src/components/servicos', 'src/apis/atividades', 'src/apis/servicos', 'backend/src/modules/atividades', 'backend/src/modules/tiposAtividade', 'backend/src/modules/servicos']) {
+    for (const pasta of ['src/components/lancamento-atividades', 'src/components/servicos', 'src/apis/atividades', 'src/apis/servicos', 'backend/src/modules/atividades', 'backend/src/modules/servicos']) {
       expect(existsSync(pasta), pasta).toBe(false);
     }
     expect(typeof PAGES.GruposAtividades).toBe('function');
     expect(scope.allowedPages).toContain('GruposAtividades');
     expect(doMenu).toContain('GruposAtividades');
+  });
+
+  it('ATIVIDADES-A: Tipos de Atividade voltou com cadastro novo (página, manifesto e menu, id de tela novo)', () => {
+    const paginas = flattenMenuPages(DEFAULT_MENU);
+    expect(typeof PAGES.TiposAtividade).toBe('function');
+    expect(scope.allowedPages).toContain('TiposAtividade');
+    const doMenu = paginas.find((page) => page.url === 'TiposAtividade');
+    expect(doMenu?.id).toBe('sup-tipos-de-atividade');
+    expect(paginas.some((page) => page.id === 'sup-tipos-atividade')).toBe(false);
   });
 
   it('PageNotFound continua registrado como catch-all', () => {

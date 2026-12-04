@@ -28,9 +28,9 @@
 import { comPrefixoApiNativa } from '@/config/nativeApiPath.js';
 import { getNativeApiUrl } from '@/config/runtimeConfig';
 import { ApiError, API_ERROR_CODES } from './ApiError.js';
-import { getNativeToken } from '@/lib/auth/nativeTokenStorage';
+import { getNativeToken, tokenLembrado } from '@/lib/auth/nativeTokenStorage';
 import { getOfflineTenant } from '@/lib/offline/offlineTenant';
-import { guardarResposta, lerResposta } from '@/lib/offline/respostasOffline';
+import { guardarResposta, lerResposta, lerRespostaDaMesmaLista } from '@/lib/offline/respostasOffline';
 import { FORMATO_INCREMENTAL, incrementalDe, lerIncremental } from '@/lib/offline/sincronizacaoIncremental';
 import { registrarCopiaServida } from '@/lib/offline/copiasDoAparelho';
 import { registrarHoraDaResposta } from '@/lib/offline/horaDasRespostas';
@@ -72,13 +72,13 @@ const CODIGOS_PRESERVADOS = Object.freeze({
   GRUPO_ATIVIDADE_DELETE_BLOCKED: API_ERROR_CODES.GRUPO_ATIVIDADE_DELETE_BLOCKED,
   TIPO_TAREFA_NOT_FOUND: API_ERROR_CODES.TIPO_TAREFA_NOT_FOUND,
   TIPO_TAREFA_NAME_CONFLICT: API_ERROR_CODES.TIPO_TAREFA_NAME_CONFLICT,
+  // ATIVIDADES-A — Tipo de atividade (e o "Gera atividade" do tipo de tarefa).
   TIPO_ATIVIDADE_NOT_FOUND: API_ERROR_CODES.TIPO_ATIVIDADE_NOT_FOUND,
   TIPO_ATIVIDADE_NAME_CONFLICT: API_ERROR_CODES.TIPO_ATIVIDADE_NAME_CONFLICT,
-  // D-PROD-197 — padrão do Tipo de Atividade recusado: `field`/`reason` (em
-  // `details`) escolhem o texto do motivo no catálogo.
-  TIPO_ATIVIDADE_PADRAO_INVALIDO: API_ERROR_CODES.TIPO_ATIVIDADE_PADRAO_INVALIDO,
-  // D-PROD-190/198 — a atividade barra a exclusão do tipo usado.
+  // Ligado a tipos de tarefa: não sai; inative.
   TIPO_ATIVIDADE_DELETE_BLOCKED: API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED,
+  // Regra recusada: `field`/`reason` (em `details`) escolhem o texto do motivo no catálogo.
+  TIPO_ATIVIDADE_INVALIDO: API_ERROR_CODES.TIPO_ATIVIDADE_INVALIDO,
   // D-PROD-200 — Lançamento de Atividades (cabeçalho e apontamentos): a tela relê
   // ou diz o campo recusado; sem estes, a recusa viraria OPERATION_FAILED.
   ATIVIDADE_NOT_FOUND: API_ERROR_CODES.ATIVIDADE_NOT_FOUND,
@@ -255,7 +255,7 @@ const lerCorpo = async (resposta) => {
  * @param {{operation: string, resource: string, details?: object}} contexto
  * @returns {Promise<unknown>}
  */
-const requisitarNaRede = async (caminho, opcoes, contexto) => {
+const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
   const { method = 'GET', body = null, autenticado = false } = opcoes;
   const limiteMs =
     Number.isFinite(opcoes.timeoutMs) && /** @type {number} */ (opcoes.timeoutMs) > 0
@@ -359,6 +359,49 @@ const requisitarNaRede = async (caminho, opcoes, contexto) => {
   });
 };
 
+/**
+ * D-PROD-426 — a MESMA leitura pedida de novo enquanto a primeira ainda está a caminho não sai outra vez: espera a
+ * mesma resposta. Na abertura, telas e ganchos diferentes pediam juntos as mesmas listas (as áreas iam e voltavam em
+ * dobro). Só `GET` sem `signal` (o cancelamento de um não pode derrubar o outro), com o mesmo token e o mesmo prazo;
+ * quem chega depois recebe uma CÓPIA do corpo (ninguém altera o objeto do outro). Acabou a viagem, o próximo pedido
+ * vai à rede de novo — nada de resposta velha.
+ * @type {Map<string, Promise<unknown>>}
+ */
+const leiturasACaminho = new Map();
+
+/** @param {unknown} corpo */
+const copiaDoCorpo = (corpo) => {
+  if (corpo === null || typeof corpo !== 'object') return corpo;
+  try {
+    return typeof structuredClone === 'function' ? structuredClone(corpo) : JSON.parse(JSON.stringify(corpo));
+  } catch {
+    return corpo;
+  }
+};
+
+/**
+ * `requisitarNaRede` com as leituras iguais divididas (ver acima).
+ * @param {string} caminho
+ * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal}} opcoes
+ * @param {{operation: string, resource: string, details?: object}} contexto
+ * @returns {Promise<unknown>}
+ */
+const requisitarNaRede = (caminho, opcoes, contexto) => {
+  if ((opcoes.method ?? 'GET') !== 'GET' || opcoes.signal || (opcoes.body ?? null) !== null) {
+    return requisitarNaRedeSemDividir(caminho, opcoes, contexto);
+  }
+  const limiteMs = Number.isFinite(opcoes.timeoutMs) && /** @type {number} */ (opcoes.timeoutMs) > 0 ? opcoes.timeoutMs : TIMEOUT_MS;
+  const credencial = opcoes.autenticado ? getNativeToken() || '' : opcoes.tokenDeEtapa || '';
+  const chave = `${limiteMs}\u0000${credencial}\u0000${caminho}`;
+  const aCaminho = leiturasACaminho.get(chave);
+  if (aCaminho) return aCaminho.then(copiaDoCorpo);
+  const viagem = requisitarNaRedeSemDividir(caminho, opcoes, contexto).finally(() => {
+    if (leiturasACaminho.get(chave) === viagem) leiturasACaminho.delete(chave);
+  });
+  leiturasACaminho.set(chave, viagem);
+  return viagem;
+};
+
 const semInternetAgora = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 /**
@@ -449,6 +492,11 @@ export const nativeRequest = async (caminho, opcoes, contexto) => {
   const podeUsarGuardado = opcoes.somenteRede !== true;
   const guardada = podeUsarGuardado ? await lerResposta(tenant, caminho) : undefined;
   if (guardada && semInternetAgora()) return daCopia(guardada, tenant, caminho);
+  // D-PROD-428: sem a cópia exata e sem internet, a mesma lista guardada com outro tamanho de página.
+  if (!guardada && podeUsarGuardado && semInternetAgora()) {
+    const parecida = await lerRespostaDaMesmaLista(tenant, caminho);
+    if (parecida) return daCopia(parecida, tenant, caminho);
+  }
 
   // Internet fraca (campo): com uma cópia guardada, não espera os 20 s do
   // servidor — em 6 s sem resposta, a tela abre com a cópia do aparelho.
@@ -514,8 +562,12 @@ export const nativeRequest = async (caminho, opcoes, contexto) => {
     registrarHoraDaResposta(tenant, caminho, pedidoEm);
     return corpo;
   } catch (erro) {
-    if (guardada && /** @type {any} */ (erro)?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE && !opcoes.signal?.aborted) {
-      return daCopia(guardada, tenant, caminho);
+    const semRede = /** @type {any} */ (erro)?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE && !opcoes.signal?.aborted;
+    if (guardada && semRede) return daCopia(guardada, tenant, caminho);
+    // D-PROD-428: a rede falhou (sinal fraco, servidor fora) e não há a cópia exata: a mesma lista com outro tamanho.
+    if (!guardada && semRede && podeUsarGuardado) {
+      const parecida = await lerRespostaDaMesmaLista(tenant, caminho);
+      if (parecida) return daCopia(parecida, tenant, caminho);
     }
     throw erro;
   }
@@ -623,4 +675,18 @@ export const nativeStream = async (caminho, opcoes, contexto, aoEvento) => {
     if (erro instanceof ApiError) throw erro;
     throw marcar(erroDeIndisponibilidade(contexto, erro), recebeuAlgo);
   }
+};
+
+/**
+ * D-PROD-436 — o endereço do servidor e a sessão para o Android conferir tarefas novas com o app fechado.
+ * Só a sessão "Manter conectado" (a que já fica guardada no aparelho) sai daqui; sem ela, `null`.
+ * Esta é a única porta: o Bearer continua nascendo neste arquivo.
+ *
+ * @returns {{ url: string, token: string } | null}
+ */
+export const credencialDoAvisoNativo = () => {
+  const url = getNativeApiUrl();
+  const token = getNativeToken();
+  if (!url || !token || !tokenLembrado()) return null;
+  return { url, token };
 };
