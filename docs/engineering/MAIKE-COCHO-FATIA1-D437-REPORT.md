@@ -1,4 +1,4 @@
-FATIA 1 — Dados: campos novos e gravação única · branch claude/cocho-fatia-1-dados · PR #NUMERO_DA_PR
+FATIA 1 — Dados: campos novos e gravação única · branch claude/cocho-fatia-1-dados · PR #530
 
 # Cocho de suplementação, fatia 1 (D-PROD-437)
 
