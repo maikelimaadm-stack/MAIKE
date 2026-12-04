@@ -185,11 +185,11 @@ Não há reversão automática. O acesso das leituras gravadas só volta do **ba
 
 | Passo | Quando | Quem | Resultado |
 |---|---|---|---|
-| GO da migration e da lista "O que sai do banco" | — | proprietário | pendente |
-| Backup | — | — | pendente |
-| Antes (§3) | — | — | pendente |
-| Ensaio com ROLLBACK (§4) | — | — | pendente |
-| Aplicação (§5) | — | — | pendente |
-| Merge da PR | — | — | pendente |
-| Depois (§6) | — | — | pendente |
-| Servidor novo no ar | — | — | pendente |
+| GO da migration e da lista "O que sai do banco" | 2026-12-04 | proprietário | "GO migration"; depois do ajuste do carimbo (a migration de Atividades, da PR #535, já estava em produção), "pode seguir" para o ensaio e a aplicação |
+| Backup | 2026-12-04 | Claude | sem cópia manual: a tabela `LEITURACOCHO` estava vazia (0 linhas); vale o backup diário automático do banco |
+| Antes (§3) | 2026-12-04 ~15h00 UTC | Claude | confere: 94 concluídas, 0 abertas, não existia; última `20261208100000_tipo_atividade_cadastro` com checksum `262a31e7…d43d`; coluna `acesso` VARCHAR(8) NOT NULL; 3 CHECKs (acesso, escore, estrutura); 0 funções citando a tabela; 0 dependências da coluna; 0 linhas |
+| Ensaio com ROLLBACK (§4) | 2026-12-04 ~16h05 UTC | Claude | `migration.sql` integral seguido de um bloco que confere e aborta de propósito (`ENSAIO_OK_DESFEITO coluna=0 checks=LEITURACOCHO_escore_check,LEITURACOCHO_estrutura_check`): a transação inteira foi desfeita |
+| Aplicação (§5) | 2026-12-04 16:06:31 UTC | Claude | caminho B, uma `execute_sql` numa transação: guarda do histórico + `migration.sql` integral + registro em `_prisma_migrations` (checksum `1c07e99d…d340`, 1 passo) |
+| Merge da PR | 2026-12-04 ~16:06:43 UTC | Claude | PR #536 mergeada (`1de655323`), cerca de 12 s depois da aplicação |
+| Depois (§6) | 2026-12-04 ~16h07 UTC | Claude | confere: 95 concluídas, 0 abertas; a nova com o checksum pinado; coluna `acesso` ausente; CHECKs só escore e estrutura; 0 linhas; RLS ligada; 0 grants para anon/authenticated |
+| Servidor novo no ar | 2026-12-04 16:08:09 UTC | Vercel | publicação de produção de `1de655323` pronta, cerca de 1,5 min depois da aplicação; 0 erros de runtime desde 16:00 UTC. O painel administrativo (projeto à parte) falhou na publicação, como já falhava no merge anterior (`3927227ef`): não é desta mudança |
