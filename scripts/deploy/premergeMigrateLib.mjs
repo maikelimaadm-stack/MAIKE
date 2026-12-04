@@ -277,7 +277,7 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   '20261207100000_posicao_rebanho_fator_consumo': '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89',
   // D-PROD-442 (cocho, fatia 5b): CONTRACT — sai a coluna "acesso" da LEITURACOCHO, com o CHECK dela; nada mais muda
   // (entrada em MIGRATIONS_CONTRACT_APROVADAS).
-  '20261208100000_leitura_cocho_acesso_contract': '1c07e99df30c30ff96526145db1fd43ec58f20704f130209accc8ac9a122d340',
+  '20261209100000_leitura_cocho_acesso_contract': '1c07e99df30c30ff96526145db1fd43ec58f20704f130209accc8ac9a122d340',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -1020,7 +1020,7 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   // tabela estar vazia), EXATAMENTE as 2 instruções abaixo, nesta ordem (texto pinado): o DROP CONSTRAINT do CHECK do
   // acesso e o DROP COLUMN. CASCADE, IF EXISTS, outra coluna ou outra tabela → CONTRACT_ALTER_FORA_DO_CONTRATO.
   // A guarda só cita a tabela das leituras de cocho.
-  '20261208100000_leitura_cocho_acesso_contract': Object.freeze({
+  '20261209100000_leitura_cocho_acesso_contract': Object.freeze({
     decisao: 'D-PROD-442',
     guarda_sha256: 'bd057cd4662224aa459be59167ecc240aa2be871c2dcba8ee947cfd06722043a',
     drop: Object.freeze([]),

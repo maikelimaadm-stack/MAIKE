@@ -9,14 +9,14 @@ Decisão: [D-PROD-442](./DECISIONS.md) · Relatório: [`MAIKE-LEITURA-COCHO-ACES
 ## 0. Pré-requisitos
 
 - A PR da fatia 5 (D-PROD-441, PR #534) já está na `main` e o servidor dela está no ar. Desde ela, o app não manda `acesso`, e o servidor grava 'BOM' quando o campo não vem.
-- As migrations anteriores estão aplicadas em produção, inclusive as da fatia 1 (`20261206100000_leitura_cocho_sobra`, D-PROD-437) e da fatia 2 (`20261207100000_posicao_rebanho_fator_consumo`, D-PROD-438). São **93 concluídas e 0 abertas**.
+- As migrations anteriores estão aplicadas em produção, inclusive as da fatia 1 (`20261206100000_leitura_cocho_sobra`, D-PROD-437) e da fatia 2 (`20261207100000_posicao_rebanho_fator_consumo`, D-PROD-438). São **94 concluídas e 0 abertas** (leitura de 04/12/2026, 14h50 UTC): a 94ª é `20261208100000_tipo_atividade_cadastro` (EXPAND da PR #535, Atividades, aplicada antes do merge dela), checksum `262a31e7b1f1ba0ecd65a0af63e0c3aa3b63304cd67634e0eaed58aa8b54d43d`. Por isso esta migration usa o carimbo `20261209100000`: fica depois dela na ordem. Como a branch não tem o arquivo dessa migration, a ferramenta `premerge-migrate` recusaria o alvo ("migration no banco sem arquivo nesta release"); por isso a aplicação é pelo caminho B (§5).
 - Esta PR está atualizada com a `main`, e o `npm run verify:all` passa nela.
 
 ## 1. A migration
 
 | Item | Valor |
 |---|---|
-| Nome | `20261208100000_leitura_cocho_acesso_contract` |
+| Nome | `20261209100000_leitura_cocho_acesso_contract` |
 | Natureza | **CONTRACT**: vigésima quarta entrada de `MIGRATIONS_CONTRACT_APROVADAS`, decisão `D-PROD-442`. Guarda pinada e 2 instruções pinadas, sem DROP TABLE e sem resto |
 | SHA-256 do arquivo (`MIGRATIONS_APROVADAS`, o checksum de `_prisma_migrations`) | `1c07e99df30c30ff96526145db1fd43ec58f20704f130209accc8ac9a122d340` |
 | SHA-256 da guarda (`guarda_sha256`) | `bd057cd4662224aa459be59167ecc240aa2be871c2dcba8ee947cfd06722043a` |
@@ -84,10 +84,10 @@ O servidor novo é compatível com o app antigo e com a fila do aparelho:
 ```sql
 SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS concluidas,
        count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS abertas,
-       bool_or(migration_name = '20261208100000_leitura_cocho_acesso_contract') AS ja_existe
-  FROM "_prisma_migrations";                                   -- esperado: 93, 0, false
+       bool_or(migration_name = '20261209100000_leitura_cocho_acesso_contract') AS ja_existe
+  FROM "_prisma_migrations";                                   -- esperado: 94, 0, false
 SELECT migration_name, checksum FROM "_prisma_migrations" ORDER BY started_at DESC LIMIT 1;
-  -- 20261207100000_posicao_rebanho_fator_consumo, 2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89
+  -- 20261208100000_tipo_atividade_cadastro, 262a31e7b1f1ba0ecd65a0af63e0c3aa3b63304cd67634e0eaed58aa8b54d43d
 SELECT column_name, data_type, character_maximum_length, is_nullable FROM information_schema.columns
  WHERE table_name = 'LEITURACOCHO' AND column_name = 'acesso';  -- acesso, character varying, 8, NO
 SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
@@ -130,19 +130,19 @@ Enquanto o ensaio está aberto, a tabela fica travada (ACCESS EXCLUSIVE): leitur
   node scripts/deploy/premerge-migrate.mjs --sha <SHA> --contract D-PROD-442 --aplicar
   ```
 - **Caminho B**: uma `execute_sql`, numa transação só, como nas releases anteriores. São 3 partes:
-  1. uma guarda sobre o histórico. Ela aborta se `_prisma_migrations` não tiver exatamente **93 concluídas e 0 abertas**, se a última (`20261207100000_posicao_rebanho_fator_consumo`) não tiver o checksum `2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89` ou se a nova já existir:
+  1. uma guarda sobre o histórico. Ela aborta se `_prisma_migrations` não tiver exatamente **94 concluídas e 0 abertas**, se a última (`20261208100000_tipo_atividade_cadastro`) não tiver o checksum `262a31e7b1f1ba0ecd65a0af63e0c3aa3b63304cd67634e0eaed58aa8b54d43d` ou se a nova já existir:
      ```sql
      DO $$
      DECLARE concluidas int; abertas int; ultima text; soma text; existe boolean;
      BEGIN
        SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL),
               count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL),
-              bool_or(migration_name = '20261208100000_leitura_cocho_acesso_contract')
+              bool_or(migration_name = '20261209100000_leitura_cocho_acesso_contract')
          INTO concluidas, abertas, existe FROM "_prisma_migrations";
        SELECT migration_name, checksum INTO ultima, soma FROM "_prisma_migrations"
         WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY started_at DESC, migration_name DESC LIMIT 1;
-       IF concluidas <> 93 OR abertas <> 0 OR existe OR ultima <> '20261207100000_posicao_rebanho_fator_consumo'
-          OR soma <> '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89' THEN
+       IF concluidas <> 94 OR abertas <> 0 OR existe OR ultima <> '20261208100000_tipo_atividade_cadastro'
+          OR soma <> '262a31e7b1f1ba0ecd65a0af63e0c3aa3b63304cd67634e0eaed58aa8b54d43d' THEN
          RAISE EXCEPTION 'RELEASE_BLOCKED: histórico fora do esperado (% concluídas, % abertas, última %)', concluidas, abertas, ultima;
        END IF;
      END $$;
@@ -151,7 +151,7 @@ Enquanto o ensaio está aberto, a tabela fica travada (ACCESS EXCLUSIVE): leitur
   3. o registro:
      ```sql
      INSERT INTO "_prisma_migrations" (id, checksum, finished_at, migration_name, logs, rolled_back_at, started_at, applied_steps_count)
-     VALUES (gen_random_uuid()::text, '1c07e99df30c30ff96526145db1fd43ec58f20704f130209accc8ac9a122d340', now(), '20261208100000_leitura_cocho_acesso_contract', NULL, NULL, now(), 1);
+     VALUES (gen_random_uuid()::text, '1c07e99df30c30ff96526145db1fd43ec58f20704f130209accc8ac9a122d340', now(), '20261209100000_leitura_cocho_acesso_contract', NULL, NULL, now(), 1);
      ```
 
   Qualquer erro desfaz a transação inteira: nada muda.
@@ -159,8 +159,8 @@ Enquanto o ensaio está aberto, a tabela fica travada (ACCESS EXCLUSIVE): leitur
 ## 6. Depois (só leitura)
 
 ```sql
-SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) FROM "_prisma_migrations";  -- 94
-SELECT checksum FROM "_prisma_migrations" WHERE migration_name = '20261208100000_leitura_cocho_acesso_contract';  -- igual ao pinado
+SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) FROM "_prisma_migrations";  -- 95
+SELECT checksum FROM "_prisma_migrations" WHERE migration_name = '20261209100000_leitura_cocho_acesso_contract';  -- igual ao pinado
 SELECT column_name FROM information_schema.columns WHERE table_name = 'LEITURACOCHO' AND column_name = 'acesso';  -- nenhuma linha
 SELECT conname FROM pg_constraint WHERE conrelid = '"LEITURACOCHO"'::regclass AND contype = 'c' ORDER BY 1;
   -- LEITURACOCHO_escore_check, LEITURACOCHO_estrutura_check

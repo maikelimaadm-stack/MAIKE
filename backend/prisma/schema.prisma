@@ -1706,7 +1706,7 @@ model PontoSuplementacao {
 // suplementação). Tabela física "LEITURACOCHO". Registra o que se viu no cocho
 // num dia: escore (VAZIO | ADEQUADO | CHEIO) e estrutura (BOA | REPARO |
 // QUEBRADA); o acesso (BOM | RUIM) saiu na fatia 5b (CONTRACT
-// 20261208100000_leitura_cocho_acesso_contract). NÃO movimenta estoque. Alimenta o farol do cocho
+// 20261209100000_leitura_cocho_acesso_contract). NÃO movimenta estoque. Alimenta o farol do cocho
 // no mapa. `registrado_por_nome` vem do auth_context, nunca do corpo.
 // FKs tenant-safe: (cliente_id, empresa_id) → Empresa, Restrict;
 // (cliente_id, ponto_suplementacao_id) → PontoSuplementacao(cliente_id, id),

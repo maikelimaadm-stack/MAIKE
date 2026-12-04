@@ -6,7 +6,7 @@ FATIA 5b — CONTRACT da coluna acesso · branch claude/cocho-leitura-acesso-con
 
 ## O que foi feito
 
-1. **Migration CONTRACT `20261208100000_leitura_cocho_acesso_contract`**, a 94ª pasta:
+1. **Migration CONTRACT `20261209100000_leitura_cocho_acesso_contract`**, a 94ª pasta:
    - **guarda DO pinada**, como primeira instrução:
      - `lock_timeout` 5s e `statement_timeout` 300s, locais à transação;
      - `pg_advisory_xact_lock(72707369)`;
@@ -77,7 +77,7 @@ Classificação, sozinha como na release: `ok`, modo `CONTRACT`. O descritor:
 
 ## Arquivos mexidos
 
-- **Migration:** `backend/prisma/migrations/20261208100000_leitura_cocho_acesso_contract/migration.sql` (nova).
+- **Migration:** `backend/prisma/migrations/20261209100000_leitura_cocho_acesso_contract/migration.sql` (nova).
 - **Prisma:** `backend/prisma/schema.prisma`.
 - **Premerge:**
   - `scripts/deploy/premergeMigrateLib.mjs`: `MIGRATIONS_APROVADAS` e `MIGRATIONS_CONTRACT_APROVADAS`;
@@ -107,7 +107,7 @@ Todos rodaram localmente. O Postgres foi o local, no banco `maike_contract_acess
 - **Classificador** (`scripts/tests/deploy/premerge-migrate.test.mjs`):
   - **B59a:** a migration sozinha é CONTRACT; checksum, guarda e as 2 instruções pinados; é a última do manifesto;
   - **B59b:** recusa com CASCADE, IF EXISTS, outra coluna, ordem trocada, sem o DROP do CHECK, guarda alterada, instrução a mais, outro nome e byte a mais;
-  - **B59c:** ordem de produção. Com 93 concluídas, a única pendente é esta. A barreira exige a D-PROD-442 exata e a release isolada. Depois dela ficam 94, sem nada pendente;
+  - **B59c:** ordem de produção. Com 94 concluídas (a 94ª é `20261208100000_tipo_atividade_cadastro`, da PR #535, aplicada antes do merge dela), a única pendente é esta. A barreira exige a D-PROD-442 exata e a release isolada. Depois dela ficam 95, sem nada pendente;
   - B1, B8-0 (vinte e quatro entradas), B58a/B58c e as contagens 93 → 94 ajustados.
 - **Barreira do runner** (`scripts/tests/deploy/migrations.test.mjs`): **B36-1 a B36-4**, com recusa sem a decisão exata, segue com `D-PROD-442`, recusa junto da D-PROD-415 e a linha aberta ou revertida continua pendente. Também **AB-05** (`alvo-banco.test.mjs`).
 - **PostgreSQL real** (`backend/tests/leituraCochoAcessoContractMigration.test.mjs`):
@@ -136,7 +136,7 @@ Pelo [runbook](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md):
 
 1. GO;
 2. backup;
-3. o "antes" (93 concluídas e o número de leituras);
+3. o "antes" (94 concluídas e o número de leituras);
 4. o ensaio com ROLLBACK;
 5. a aplicação (caminho A com `--contract D-PROD-442` ou caminho B);
 6. o merge logo depois;

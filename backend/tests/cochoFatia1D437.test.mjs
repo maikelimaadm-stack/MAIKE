@@ -529,5 +529,5 @@ describe('D-PROD-437 — leitura de cocho', () => {
   });
 
   // T1-27 (escore/acesso/estrutura anuláveis no banco) fica para a fatia 4: é ALTER COLUMN em tabela antiga (CONTRACT).
-  // Fatia 5b: o acesso saiu de vez (DROP COLUMN na CONTRACT `20261208100000_leitura_cocho_acesso_contract`).
+  // Fatia 5b: o acesso saiu de vez (DROP COLUMN na CONTRACT `20261209100000_leitura_cocho_acesso_contract`).
 });

@@ -12563,7 +12563,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 ## D-PROD-442 — Cocho de suplementação, fatia 5b: sai a coluna "acesso" da leitura de cocho (CONTRACT)
 
-**Data:** 2026-12-04 · **Origem:** D-PROD-441, item 8 ("a coluna, o campo do Prisma e o aviso 'Acesso ruim' saem na CONTRACT à parte") · **Migration:** `20261208100000_leitura_cocho_acesso_contract` (CONTRACT) · **APK:** não precisa · **Relatório:** [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md) · **Runbook:** [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md)
+**Data:** 2026-12-04 · **Origem:** D-PROD-441, item 8 ("a coluna, o campo do Prisma e o aviso 'Acesso ruim' saem na CONTRACT à parte") · **Migration:** `20261209100000_leitura_cocho_acesso_contract` (CONTRACT) · **APK:** não precisa · **Relatório:** [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md) · **Runbook:** [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md)
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-442 (o marcador da `main` é D-PROD-441, reservado pela PR #534, fatia 5). O marcador passa a D-PROD-443. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql` (só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`): renumerar não muda o checksum.
 

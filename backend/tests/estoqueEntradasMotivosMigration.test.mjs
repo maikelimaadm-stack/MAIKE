@@ -87,7 +87,7 @@ const NOME_LEITURA_COCHO_SOBRA = '20261206100000_leitura_cocho_sobra';
 /** D-PROD-438: a EXPAND do fator de consumo do grupo (1 coluna anulável na PosicaoRebanho), também posterior. */
 const NOME_POSICAO_FATOR_CONSUMO = '20261207100000_posicao_rebanho_fator_consumo';
 /** D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho (sai a coluna da LEITURACOCHO), também posterior. */
-const NOME_LEITURA_COCHO_ACESSO = '20261208100000_leitura_cocho_acesso_contract';
+const NOME_LEITURA_COCHO_ACESSO = '20261209100000_leitura_cocho_acesso_contract';
 const BANCO = 'maike_eem_teste';
 const PAPEL_BACKEND = 'maike_vercel';
 

@@ -4,7 +4,7 @@
  *
  * Uma leitura registra o que se viu no cocho num dia:
  *  - escore: VAZIO | ADEQUADO | CHEIO (obrigatório; desde a fatia 5 o app manda o escore CALCULADO);
- *  - acesso: SAIU (fatia 5b, CONTRACT `20261208100000_leitura_cocho_acesso_contract`). O app novo não manda; o campo
+ *  - acesso: SAIU (fatia 5b, CONTRACT `20261209100000_leitura_cocho_acesso_contract`). O app novo não manda; o campo
  *    vindo de app antigo ou da fila do aparelho é ACEITO e IGNORADO (nada é gravado nem devolvido), e só entra no
  *    fingerprint da idempotência, como sempre entrou, para o reenvio de uma leitura antiga casar com o recibo dela;
  *  - estrutura: BOA | REPARO | QUEBRADA (padrão BOA);

@@ -1,5 +1,5 @@
 /**
- * D-PROD-442 — a migration CONTRACT `20261208100000_leitura_cocho_acesso_contract` (cocho, fatia 5b: sai a coluna
+ * D-PROD-442 — a migration CONTRACT `20261209100000_leitura_cocho_acesso_contract` (cocho, fatia 5b: sai a coluna
  * "acesso" da leitura de cocho) de ponta a ponta, contra PostgreSQL real, num banco PRÓPRIO criado e apagado por este
  * teste (o banco da suíte não é tocado).
  *
@@ -32,7 +32,7 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PRISMA_CLI = join(RAIZ, 'node_modules', 'prisma', 'build', 'index.js');
 const SCHEMA = join(RAIZ, 'backend', 'prisma', 'schema.prisma');
 const MIGRATIONS = join(RAIZ, 'backend', 'prisma', 'migrations');
-const NOME_CONTRACT = '20261208100000_leitura_cocho_acesso_contract';
+const NOME_CONTRACT = '20261209100000_leitura_cocho_acesso_contract';
 const PASTAS = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const PARTIDA = Object.freeze(PASTAS.filter((n) => n < NOME_CONTRACT));
 const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));

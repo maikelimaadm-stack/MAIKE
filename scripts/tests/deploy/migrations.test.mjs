@@ -348,7 +348,7 @@ const com415Concluida = (h) => (h.some((l) => l.migration_name === CONTRACT_415)
  * D-PROD-415. Os cenários anteriores (B11…B35) são de antes dela: `rodarBarreiraContract` a acrescenta como CONCLUÍDA,
  * salvo com `sem442` (o B36).
  */
-const CONTRACT_442 = '20261208100000_leitura_cocho_acesso_contract';
+const CONTRACT_442 = '20261209100000_leitura_cocho_acesso_contract';
 /** O histórico com a D-PROD-442 concluída (se ele ainda não a cita). */
 const com442Concluida = (h) => (h.some((l) => l.migration_name === CONTRACT_442) ? h : [...h, concluida(CONTRACT_442)]);
 const ALVO_REMOTO = `postgresql://ops:${SENHA_FIXTURE}@db.exemplo.invalido:5432/postgres`;

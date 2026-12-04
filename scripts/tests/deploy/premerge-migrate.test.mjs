@@ -581,7 +581,7 @@ const NOME_FCN = '20261207100000_posicao_rebanho_fator_consumo';
  * grupo (D-PROD-438). Formato de sempre, sem DROP TABLE e sem resto: a guarda e as 2 instruções pinadas (o DROP do CHECK
  * do acesso e o DROP da coluna). Nada é criado.
  */
-const NOME_LCA = '20261208100000_leitura_cocho_acesso_contract';
+const NOME_LCA = '20261209100000_leitura_cocho_acesso_contract';
 const CONTRACT_LCA = {
   migration: NOME_LCA, decisao: 'D-PROD-442', tabelas_removidas: [], constraints_alargadas: [],
   colunas_removidas: ['LEITURACOCHO.acesso'], constraints_removidas: ['LEITURACOCHO.LEITURACOCHO_acesso_check'], indices_removidos: [],
