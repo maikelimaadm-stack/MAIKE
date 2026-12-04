@@ -12255,6 +12255,7 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fase de teste:** quem lança uma tarefa para si mesmo **também** é avisado (é assim que o dono testa sozinho). Tirar o aviso de quem lançou e abrir a tarefa direto no toque ficam para a versão definitiva.
 - **Limites conhecidos:** não é instantâneo (o Android decide o momento, ~15 min ou mais com economia de bateria); "Forçar parada" do app ou economia de bateria agressiva param a conferência até o app ser aberto. O instantâneo exige o serviço de avisos do Google (passo do proprietário), fora desta decisão.
 - **Só no APK novo:** a parte nativa (plugin `AvisoDeEnvio` com `configurarAvisoDeTarefas`/`pararAvisoDeTarefas` e o novo canal "Tarefas novas") só existe no APK gerado a partir desta mudança; no APK antigo, no iPhone e na web nada acontece. O APK de teste usa a API de produção: o aviso só chega depois do merge na `main`.
+- **Visual (ajuste depois do primeiro teste, 2026-12-04):** a notificação saía com um ícone genérico do Android. Agora: o "M" do logo em branco na barra (`drawable-*/ic_stat_mak.png`, tirado do ícone do app; o Android só aceita ícone pequeno de uma cor), a logo colorida ao lado do texto e o verde da marca no nome do app.
 - **Testes:** `backend/tests/avisoDeTarefaD436.test.mjs` (AT-01..04), `tests/smoke/avisoDeTarefaD436.test.js` (AT-05..08). Relatório: `docs/engineering/MAIKE-AVISO-TAREFA-D436-REPORT.md`.
 
 <!-- Próxima decisão: D-PROD-437 -->
