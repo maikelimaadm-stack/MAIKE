@@ -7,7 +7,9 @@ import android.os.Build;
 
 import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 
@@ -104,5 +106,53 @@ public class AvisoDeEnvioPlugin extends Plugin {
         JSObject resposta = new JSObject();
         resposta.put("concedida", concedida);
         call.resolve(resposta);
+    }
+
+    // ─── D-PROD-436 — aviso de tarefa nova (teste) ─────────────────────────────────────────────────────────────────
+
+    static final String TRABALHO_TAREFAS = "maike-aviso-de-tarefa";
+    static final String CONFERENCIA_TAREFAS = "maike-aviso-de-tarefa-agora";
+
+    /**
+     * O app passa o endereço do servidor e a sessão "Manter conectado"; o Android passa a conferir a cada ~15 min
+     * (mesmo com o app fechado) e já confere uma vez agora.
+     */
+    @PluginMethod
+    public void configurarAvisoDeTarefas(PluginCall call) {
+        String url = call.getString("url");
+        String token = call.getString("token");
+        if (url == null || url.isEmpty() || token == null || token.isEmpty()) {
+            call.reject("url e token são obrigatórios");
+            return;
+        }
+        android.content.SharedPreferences prefs = AvisoDeTarefaWorker.preferencias(getContext());
+        String anterior = prefs.getString(AvisoDeTarefaWorker.URL_BASE, null);
+        android.content.SharedPreferences.Editor edicao = prefs.edit().putString(AvisoDeTarefaWorker.URL_BASE, url).putString(AvisoDeTarefaWorker.TOKEN, token);
+        // Outro servidor: recomeça do zero (a primeira conferência só marca o ponto de partida).
+        if (anterior != null && !anterior.equals(url)) edicao.remove(AvisoDeTarefaWorker.DESDE).remove(AvisoDeTarefaWorker.AVISADAS);
+        edicao.apply();
+        Constraints comInternet = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+        WorkManager trabalhos = WorkManager.getInstance(getContext());
+        trabalhos.enqueueUniquePeriodicWork(
+            TRABALHO_TAREFAS,
+            ExistingPeriodicWorkPolicy.KEEP,
+            new PeriodicWorkRequest.Builder(AvisoDeTarefaWorker.class, 15, TimeUnit.MINUTES).setConstraints(comInternet).build()
+        );
+        trabalhos.enqueueUniqueWork(
+            CONFERENCIA_TAREFAS,
+            ExistingWorkPolicy.KEEP,
+            new OneTimeWorkRequest.Builder(AvisoDeTarefaWorker.class).setConstraints(comInternet).build()
+        );
+        call.resolve();
+    }
+
+    /** Saiu da conta (ou a sessão não é "Manter conectado"): para de conferir e esquece a sessão. */
+    @PluginMethod
+    public void pararAvisoDeTarefas(PluginCall call) {
+        WorkManager trabalhos = WorkManager.getInstance(getContext());
+        trabalhos.cancelUniqueWork(TRABALHO_TAREFAS);
+        trabalhos.cancelUniqueWork(CONFERENCIA_TAREFAS);
+        AvisoDeTarefaWorker.preferencias(getContext()).edit().clear().apply();
+        call.resolve();
     }
 }

@@ -28,7 +28,7 @@
 import { comPrefixoApiNativa } from '@/config/nativeApiPath.js';
 import { getNativeApiUrl } from '@/config/runtimeConfig';
 import { ApiError, API_ERROR_CODES } from './ApiError.js';
-import { getNativeToken } from '@/lib/auth/nativeTokenStorage';
+import { getNativeToken, tokenLembrado } from '@/lib/auth/nativeTokenStorage';
 import { getOfflineTenant } from '@/lib/offline/offlineTenant';
 import { guardarResposta, lerResposta, lerRespostaDaMesmaLista } from '@/lib/offline/respostasOffline';
 import { FORMATO_INCREMENTAL, incrementalDe, lerIncremental } from '@/lib/offline/sincronizacaoIncremental';
@@ -675,4 +675,18 @@ export const nativeStream = async (caminho, opcoes, contexto, aoEvento) => {
     if (erro instanceof ApiError) throw erro;
     throw marcar(erroDeIndisponibilidade(contexto, erro), recebeuAlgo);
   }
+};
+
+/**
+ * D-PROD-436 — o endereço do servidor e a sessão para o Android conferir tarefas novas com o app fechado.
+ * Só a sessão "Manter conectado" (a que já fica guardada no aparelho) sai daqui; sem ela, `null`.
+ * Esta é a única porta: o Bearer continua nascendo neste arquivo.
+ *
+ * @returns {{ url: string, token: string } | null}
+ */
+export const credencialDoAvisoNativo = () => {
+  const url = getNativeApiUrl();
+  const token = getNativeToken();
+  if (!url || !token || !tokenLembrado()) return null;
+  return { url, token };
 };
