@@ -74,10 +74,9 @@ describe("LancLoteDialogo (D-PROD-115)", () => {
     expect(ok.hasAttribute("disabled")).toBe(false);
   });
 
-  it("fechamento de consumo aceita sobra até o fornecido + a sobra anterior (mesmo limite do envio)", () => {
+  it("D-PROD-440 (fatia 4): o Mover não pede a sobra do cocho (a etapa de fechamento do consumo saiu)", () => {
     const fonte = readFileSync("src/components/lotes/FormularioMovimentacaoLote.jsx", "utf8");
-    expect(fonte).toMatch(/max=\{\(evento\.quantidade_total_kg \|\| 0\) \+ \(evento\.sobra_kg \|\| 0\)\}/);
-    expect(fonte).toMatch(/saldoFisicoMaximo = \(evento\.quantidade_total_kg \|\| 0\) \+ \(evento\.sobra_kg \|\| 0\)/);
+    expect(fonte).not.toMatch(/Sobra no cocho \(kg\)|saldoFisicoMaximo|fechamento_consumo|Fechar Consumos e Continuar/);
   });
 
   it("fora do diálogo o rodapé desenha Cancelar e a ação (desabilitada ao enviar)", () => {

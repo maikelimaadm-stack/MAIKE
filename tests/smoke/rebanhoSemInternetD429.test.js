@@ -17,8 +17,9 @@
  *   MB3 o manejo seguinte no grupo novo espera o anterior e sobe com o id real
  *   MB4 com internet e recusa do servidor: o erro volta para a tela e nada fica na fila
  *   MB5 recusado depois, ao subir: "precisa de atenção" com a explicação, e não conta no mapa
- *   MB6 transferência com o fechamento do consumo da origem: só depois de o servidor confirmar
- *   MB7 o fechamento falhou por rede depois da transferência gravada: o item fica confirmado, com o aviso no resultado
+ *   MB6 D-PROD-440: comando antigo na fila com `fechamentos` (app de antes da fatia 4): sobe só a transferência; o ciclo
+ *       do cocho NÃO é fechado pelo app (o servidor trata as passagens)
+ *   MB7 D-PROD-440: a transferência vai sem `fechamentos`; ao subir, o mapa relê também o cocho (eventos e linhas)
  */
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -319,34 +320,40 @@ describe('D-PROD-429 — pelo motor de sincronização', () => {
     expect(porId(await visao.comManejosDoRebanhoAguardando([G('a1', 'A', BOI, 30)], 'e1')).a1.quantidade_cabecas).toBe(30);
   });
 
-  it('MB6 transferência com o fechamento do consumo da origem: só depois de o servidor confirmar', async () => {
+  it('MB6 D-PROD-440: comando antigo na fila com `fechamentos` → sobe só a transferência; o ciclo do cocho não é fechado', async () => {
     online(false);
+    // Guardado por um app de antes da fatia 4 (o payload ainda leva o fechamento calculado no aparelho).
     const fechamento = { eventoId: 'ev1', ponto_nome: 'Cocho 1', patchEvento: {}, patchesDeLote: [] };
-    await svc.registrarComandoDoRebanho('transferencia', TRANSFERENCIA, { empresaId: 'e1', tela: TELA, fechamentos: [fechamento] });
-    expect(supl.aplicarFechamentoSeAindaAberto).not.toHaveBeenCalled();
-    online(true);
-    servidor.registrarTransferenciaLedger.mockResolvedValue({ movimentacao: { id: 'm1' }, posicoes: [] });
-    supl.aplicarFechamentoSeAindaAberto.mockResolvedValue({ aplicado: false, motivo: 'ja_fechado' });
-    await motor.sincronizar();
-    expect(supl.aplicarFechamentoSeAindaAberto).toHaveBeenCalledWith(fechamento);
-    expect(servidor.registrarTransferenciaLedger.mock.invocationCallOrder[0]).toBeLessThan(supl.aplicarFechamentoSeAindaAberto.mock.invocationCallOrder[0]);
-    const [item] = await fila.listar();
-    expect(item.resultado.fechamento_consumo).toEqual({ naoFechados: [], jaFechados: ['Cocho 1'] });
-  });
-
-  it('MB7 o fechamento falhou por rede depois da transferência gravada: o item fica confirmado (não volta à fila nem conta duas vezes)', async () => {
-    online(false);
-    const fechamento = { eventoId: 'ev1', ponto_nome: 'Cocho 1', patchEvento: {}, patchesDeLote: [] };
-    await svc.registrarComandoDoRebanho('transferencia', TRANSFERENCIA, { empresaId: 'e1', tela: TELA, fechamentos: [fechamento] });
+    const { TIPO_COMANDO_REBANHO } = await import('@/lib/offline/sincronizacao/tiposDeEnvio');
+    await motor.enviarOuGuardar(TIPO_COMANDO_REBANHO, { comando: 'transferencia', corpo: TRANSFERENCIA, tela: TELA, fechamentos: [fechamento] }, { empresaId: 'e1' });
     online(true);
     servidor.registrarTransferenciaLedger.mockResolvedValue({ movimentacao: { id: 'm1' }, posicoes: [G('a1', 'A', BOI, 20), G('b1', 'B', BOI, 15)] });
-    supl.aplicarFechamentoSeAindaAberto.mockRejectedValue(Object.assign(new Error('rede'), { code: 'API_PROVIDER_UNAVAILABLE' }));
     await motor.sincronizar();
+    expect(servidor.registrarTransferenciaLedger).toHaveBeenCalledTimes(1);
+    expect(servidor.registrarTransferenciaLedger.mock.calls[0][0]).not.toHaveProperty('fechamentos');
+    expect(supl.aplicarFechamentoSeAindaAberto).not.toHaveBeenCalled();
     const [item] = await fila.listar();
     expect(item.estado).toBe('enviado');
-    expect(item.resultado.fechamento_consumo.naoFechados).toEqual(['Cocho 1 (sem conexão)']);
+    expect(item.resultado).not.toHaveProperty('fechamento_consumo');
+  });
+
+  it('MB7 D-PROD-440: a transferência vai sem `fechamentos`; ao subir, o mapa relê também o cocho', async () => {
     online(false);
-    // Sem internet de novo: a lista do servidor já tem a transferência; a visão não soma outra vez.
-    expect(porId(await visao.comManejosDoRebanhoAguardando([G('a1', 'A', BOI, 20), G('b1', 'B', BOI, 15)], 'e1')).b1.quantidade_cabecas).toBe(15);
+    // Mesmo que alguém ainda passe `fechamentos` (chamada antiga), não entra no que fica no aparelho.
+    await svc.registrarComandoDoRebanho('transferencia', TRANSFERENCIA, { empresaId: 'e1', tela: TELA, fechamentos: [{ eventoId: 'ev1' }] });
+    const [guardado] = await fila.listar();
+    expect(guardado.payload).not.toHaveProperty('fechamentos');
+    const relidos = [];
+    const ouvir = (e) => relidos.push(...(e.detail?.atualizar ?? []));
+    window.addEventListener(motor.EVENTO_FILA_DE_ENVIO, ouvir);
+    try {
+      online(true);
+      servidor.registrarTransferenciaLedger.mockResolvedValue({ movimentacao: { id: 'm1' }, posicoes: [] });
+      await motor.sincronizar();
+    } finally {
+      window.removeEventListener(motor.EVENTO_FILA_DE_ENVIO, ouvir);
+    }
+    expect(relidos).toEqual(expect.arrayContaining(['lotes', 'eventosSuplementacao', 'suplementacaoLote']));
+    expect(supl.aplicarFechamentoSeAindaAberto).not.toHaveBeenCalled();
   });
 });

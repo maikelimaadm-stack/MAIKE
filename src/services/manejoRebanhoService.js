@@ -13,8 +13,12 @@
  * real quando o manejo anterior sobe, e o manejo seguinte espera por ele.
  *
  * O que só a tela usa (nomes dos pastos, rótulo, pastos tocados) vai em `tela` e não segue para o servidor (o schema
- * recusa campo desconhecido). O fechamento do consumo do cocho da origem (D-PROD-137) vai junto da transferência e só
- * roda depois de o servidor confirmá-la.
+ * recusa campo desconhecido).
+ *
+ * D-PROD-440 (fatia 4): a transferência NÃO leva mais o fechamento do consumo do cocho da origem. O servidor fecha a
+ * passagem de quem saiu (estimada) e abre a de quem entrou na mesma transação; o ciclo do cocho continua aberto. Um
+ * comando antigo ainda na fila com `fechamentos` (de antes desta versão) sobe só com a movimentação: os `fechamentos`
+ * são ignorados e o ciclo NÃO é fechado.
  */
 
 import { registrarManejoRebanho, registrarBaixaRebanho, registrarTransferenciaLedger, registrarIdentificadorRebanho } from '@/services/loteManejoService';
@@ -111,40 +115,9 @@ const ENVIO_DO_COMANDO = Object.freeze({
 });
 
 /**
- * D-PROD-137: fecha o consumo dos cochos da ORIGEM depois da transferência confirmada (só se o período continua
- * aberto). Qualquer falha (também de rede) vira aviso, e o item fica confirmado: a transferência já está gravada.
- * @param {unknown} fechamentos
- * @returns {Promise<{ naoFechados: string[], jaFechados: string[] }>}
- */
-const fecharConsumoDaOrigem = async (fechamentos) => {
-  const lista = Array.isArray(fechamentos) ? fechamentos : [];
-  /** @type {string[]} */
-  const naoFechados = [];
-  /** @type {string[]} */
-  const jaFechados = [];
-  if (!lista.length) return { naoFechados, jaFechados };
-  const { aplicarFechamentoSeAindaAberto } = await import('@/services/suplementacaoService');
-  for (const fechamento of lista) {
-    const cocho = fechamento?.ponto_nome || 'cocho';
-    try {
-      const r = await aplicarFechamentoSeAindaAberto(fechamento);
-      if (r.motivo === 'ja_fechado') jaFechados.push(cocho);
-      else if (!r.aplicado) naoFechados.push(`${cocho} (período não encontrado)`);
-    } catch (erro) {
-      // A transferência JÁ está gravada: o fechamento que falhou (também por rede) não faz o item voltar para a fila
-      // — senão o mapa contaria a transferência duas vezes enquanto ele espera. O período continua aberto e o próximo
-      // trato do cocho o fecha; com a tela aberta, a pessoa vê o aviso.
-      const semRede = /** @type {any} */ (erro)?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE;
-      naoFechados.push(`${cocho} (${semRede ? 'sem conexão' : /** @type {any} */ (erro)?.message || 'erro'})`);
-    }
-  }
-  return { naoFechados, jaFechados };
-};
-
-/**
  * Envia um comando guardado (ou direto). O resultado leva `grupos` (chave do aparelho → id), para o manejo seguinte
  * que cita um grupo nascido deste.
- * @param {any} p payload `{ comando, corpo, tela?, fechamentos? }`
+ * @param {any} p payload `{ comando, corpo, tela? }` (um `fechamentos` de app antigo é ignorado — D-PROD-440)
  * @param {{ operationId: string }} contexto
  */
 export const executarComandoDoRebanho = async (p, { operationId }) => {
@@ -164,8 +137,7 @@ export const executarComandoDoRebanho = async (p, { operationId }) => {
     }
     throw erro;
   }
-  const fechamento = p.comando === 'transferencia' ? await fecharConsumoDaOrigem(p.fechamentos) : { naoFechados: [], jaFechados: [] };
-  return { ...(resposta ?? {}), grupos: gruposDaResposta(resposta), fechamento_consumo: fechamento };
+  return { ...(resposta ?? {}), grupos: gruposDaResposta(resposta) };
 };
 
 /** Pastos que o comando toca: o que se faz num pasto sai na ordem. @param {any} p */
@@ -190,8 +162,9 @@ export const registrarEnvioDoRebanho = () =>
     offline: true,
     recursos: (p) => pastosDoComando(p).map((a) => `rebanho:area:${a}`),
     rotulo: rotuloDoComando,
-    // O mapa relê o rebanho quando o manejo chega ao servidor (as mesmas chaves de `aposEscritaNoRebanho`).
-    atualiza: ['lotes', 'areas', 'movimentacoes', 'movimentacoesHistorico', 'descansoPastos'],
+    // O mapa relê o rebanho quando o manejo chega ao servidor (as mesmas chaves de `aposEscritaNoRebanho`) e o cocho:
+    // D-PROD-440, o servidor grava as passagens do cocho na mesma transação do manejo.
+    atualiza: ['lotes', 'areas', 'movimentacoes', 'movimentacoesHistorico', 'descansoPastos', 'eventosSuplementacao', 'suplementacaoLote'],
     enviar: executarComandoDoRebanho,
   });
 
@@ -202,7 +175,7 @@ registrarEnvioDoRebanho();
  *
  * @param {'transferencia'|'baixa'|'manejo'|'identificador'} comando
  * @param {Record<string, any>} corpo o corpo do servidor, SEM `operation_id` (o motor dá o código)
- * @param {{ operationId?: string, empresaId?: string|null, tela?: Record<string, any>, fechamentos?: any[] }} [opcoes]
+ * @param {{ operationId?: string, empresaId?: string|null, tela?: Record<string, any> }} [opcoes]
  *   `operationId`: o mesmo código num reenvio do mesmo diálogo (não duplica); `tela`: nomes, rótulo e pastos tocados
  * @returns {Promise<{ aguardandoEnvio: boolean, operationId: string, resposta: any }>}
  */
@@ -212,7 +185,6 @@ export const registrarComandoDoRebanho = async (comando, corpo, opcoes = {}) => 
     comando,
     corpo: limpo,
     tela: opcoes.tela ?? {},
-    ...(Array.isArray(opcoes.fechamentos) && opcoes.fechamentos.length ? { fechamentos: opcoes.fechamentos } : {}),
   };
   const r = await enviarOuGuardar(TIPO_COMANDO_REBANHO, payload, {
     empresaId: opcoes.empresaId ?? limpo.empresa_id ?? null,
