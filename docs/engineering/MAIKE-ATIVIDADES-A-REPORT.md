@@ -166,6 +166,7 @@ Os exemplos do proprietário, cadastrados pela API:
 | CI da PR, 1ª rodada (`43fe2f7`) | backend 1/4 e 4/4, smoke 1/2 e 2/2 e estático verdes. **Vermelhos:** backend 3/4, com 13 falhas no espelho `tipoTarefaDropColunasMigration` (esperava 13 colunas no TipoTarefa, que agora tem 15), e backend 2/4, com 15 falhas nos scripts do editor SQL (`sqlEditorBootstrap`, `sqlEditorPreservaMaike`), que não conheciam a tabela nova |
 | Correção | `scripts/dev/ensaio-tipo-tarefa-drop-colunas.mjs` ganhou `COLUNAS_NOVAS_POSTERIORES`/`COLUNAS_DEPOIS`. Os 4 scripts `scripts/ops/sql-editor/0*.sql` ganharam `TipoAtividade` entre `TipoTarefa` e `AreaPastagem` (ordem de FK), com 104 tabelas e 89 de tenant. Localmente: `tipoTarefaDropColunasMigration` 15/15 e os dois do editor SQL 19/19 |
 | CI da PR, 2ª rodada (`ae8bb48`) | **verde**: verify:all, backend 1/4 a 4/4, smoke 1/2 e 2/2, estático |
+| Depois do rebase no main (com a D-PROD-442 do cocho) | testes tocados de novo: smoke 123/123, scripts 158/158, premerge 260/260, backend tocados todos verdes; o teste LCA-01 do main passou a contar 94 na partida (o tipo de atividade entrou antes do CONTRACT do cocho) |
 
 ## 6. Runbook da migration (EXPAND, antes do merge)
 
