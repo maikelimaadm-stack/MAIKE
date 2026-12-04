@@ -81,7 +81,15 @@ FATIA 1 — Dados: campos novos e gravação única · branch claude/cocho-fatia
   - LCO-20 e LCO-21: os campos novos chegam à fila e ao comando;
   - LO-06: os campos novos da leitura.
 - **Deploy:** `premerge-migrate` 251/251 e `preflight-schema` 11/11.
-- **`npm run verify:all`:** VERIFY_ALL_RESULTADO
+- **`npm run verify:all` local** (`5573a4174`): todas as etapas estáticas (gates, tipos, lint) passaram, e o app passou com 438 arquivos e 4.994/4.994 testes. No servidor, 2.529 de 2.539 testes passaram e 4 falharam, em 2 arquivos que esta fatia não toca:
+  - `transporteNativo` (CORS, 3 testes): a rodada local não tinha a variável `FRONTEND_ORIGINS` que o CI define. Com ela, 20/20 passaram;
+  - `estoqueP0ReconciliacaoR2` RX1 (1 teste): o teste mede quantas linhas de AuditLog são lidas, e o banco local está cheio de dados de rodadas anteriores. No CI, com banco limpo, passou.
+- **CI da PR #530** (`5573a4174`): **verde em todos os jobs**:
+  - classify;
+  - estatico;
+  - smoke 1/2 e 2/2;
+  - backend 1/4 a 4/4;
+  - verify:all.
 
 ## Decisão
 
@@ -95,4 +103,4 @@ Ainda não há tela nova; a mudança aparece no comportamento:
 3. Tente lançar num cocho com a data de um dia **antes** do último abastecimento. Deve aparecer "Já existe abastecimento em DD/MM/AAAA. Para corrigir, edite aquele lançamento."
 4. Tente lançar com a data de amanhã. Deve ser recusado.
 
-A migration da leitura de cocho roda no deploy, depois do merge. Ela só acrescenta colunas.
+A migration da leitura de cocho vai para o banco de produção **antes** do merge, porque a hospedagem não aplica migrations. Ela só acrescenta colunas. O passo a passo está em [`MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md`](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
