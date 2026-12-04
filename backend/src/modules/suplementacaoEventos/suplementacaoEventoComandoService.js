@@ -32,6 +32,19 @@
  * aprende o fator pela relação do farol (`fatorDoGrupoCocho.js`); o evento fechado guarda
  * `fatores_aprendidos [{ posicao_id, antes, depois }]` e a resposta devolve a mesma lista ([] sem
  * aprendizado). O replay devolve a resposta gravada (não reaprende).
+ *
+ * D-PROD-440 (fatia 4) — passagens e fechamento automático:
+ *  - no lançamento, as linhas gravadas são as passagens de ABERTURA do ciclo novo: o servidor as carimba
+ *    (`sincronizarPassagensDoCiclo`, mesma transação, depois do fechamento do anterior);
+ *  - no fechamento do anterior, as passagens do ciclo que fecha são postas em dia até o dia do abastecimento novo;
+ *    com medição no pasto vazio (o abastecimento achou o cocho sem gado), a passagem de quem saiu é reajustada
+ *    (`reajustarNoAbastecimento`); então o servidor RATEIA o ciclo pelas passagens (`ratearCicloPelasPassagens`:
+ *    quem saiu fica com o consumo estimado dele; as demais dividem o resto pelo esperado/dia × dias) e SOBRESCREVE o
+ *    rateio que o app mandou nas linhas; fecha as passagens abertas (`passagem_fim = 'fechamento_ciclo'`, consumo e
+ *    custo pelo custo do ciclo); grava no evento fechado `base_ciclo_kg` e `sobra_medida_fechamento_kg`, os dias de
+ *    consumo (sem os dias sem nenhum grupo) e a relação do ciclo pelas passagens (com o farol pela faixa); e o
+ *    fator aprende pela presença das passagens (só quem está no cocho no fim; pasto vazio > 3 dias sem leitura na
+ *    chegada → ninguém).
  */
 import { exigirLotesDosDocumentos } from '../../shared/lotes/loteVivo.js';
 import { TRANSACAO_CURTA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
@@ -53,12 +66,16 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { inserirRegistro as inserirEvento } from './suplementacaoEventoRepository.js';
 import { inserirRegistros as inserirLotesSuplementacao } from '../suplementacaoLotes/suplementacaoLoteRepository.js';
 import { normalizarSobraDoLancamento } from './camposSobraLancamento.js';
-import { CAMPO_FECHADO_POR_EVENTO, CAMPO_FECHADO_POR_TIPO } from './camposFechamentoEvento.js';
+import { CAMPO_FECHADO_POR_EVENTO, CAMPO_FECHADO_POR_TIPO, exigirTiposDoFechamento } from './camposFechamentoEvento.js';
 import { CAMPO_FATORES_APRENDIDOS, aprenderFatoresNoFechamento } from './fatorDoGrupoCocho.js';
 import { aplicarPatchDoEvento } from './suplementacaoEventoService.js';
 import { exigirCamposDoPatchDoLote, gravarPatchDoLote } from '../suplementacaoLotes/suplementacaoLoteService.js';
 import { FUSO_RESERVA } from '../leiturasCocho/leituraCochoService.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
+import { passagensDoCiclo, sincronizarPassagensDoCiclo } from './passagensCocho.js';
+import { reajustarNoAbastecimento } from './reajusteCocho.js';
+import { farolDoCiclo, presencaNoCiclo, ratearCicloPelasPassagens } from './saldoDoCocho.js';
+import { CAMPO_BASE_CICLO, CAMPO_SOBRA_MEDIDA_FECHAMENTO } from './fatorDoGrupoCocho.js';
 
 const TIPO = 'lancamento_suplementacao';
 
@@ -103,6 +120,30 @@ const diaInformadoDoLancamento = (valor) => {
 
 /** AAAA-MM-DD → DD/MM/AAAA. @param {string} dia */
 const diaBrasileiro = (dia) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
+
+/** AAAA-MM-DD + n dias (UTC). @param {string} dia @param {number} n */
+const somarDia = (dia, n) => new Date(Date.parse(`${dia}T00:00:00.000Z`) + n * 86400000).toISOString().slice(0, 10);
+
+/** @param {unknown} v */
+const numeroOuZero = (v) => {
+  const n = Number(v);
+  return v === null || v === undefined || v === '' || !Number.isFinite(n) ? 0 : n;
+};
+
+/**
+ * D-PROD-440 — o patch do fechamento de uma linha que é passagem, pela linha do rateio (o mesmo que a tela grava em
+ * `patchDoRateioDaLinha`, consumoUtils.jsx).
+ * @param {{ consumoKg: number, percentual: number, porCabecaDiaKg: number|null, dias: number, cabecas: number }} linha
+ * @param {number} diasPeriodo
+ */
+const patchDoRateioDaLinha = (linha, diasPeriodo) => ({
+  dias_periodo: diasPeriodo,
+  consumo_por_cabeca_dia_kg: linha.porCabecaDiaKg ?? 0,
+  consumo_total_lote_periodo_kg: linha.consumoKg,
+  percentual_consumo_lote: linha.percentual,
+  animal_dias_periodo: linha.cabecas * linha.dias,
+  dias_ativos_periodo: linha.dias,
+});
 
 /**
  * @typedef {{ evento_id: string, patch_evento: Record<string, unknown>, patches_lote: Array<{id: string, patch: Record<string, unknown>}> }} FechamentoAnterior
@@ -153,13 +194,15 @@ const lerFechamentoAnterior = (entrada, { conferirAnterior, anteriorInformado, p
  * o evento por `aplicarPatchDoEvento` (lista fechada, tipos e `exigirFechamentoCoerente`) com a
  * origem forçada; cada lote por `exigirCamposDoPatchDoLote` + `gravarPatchDoLote`. D-PROD-438: no
  * fechamento feito, os grupos aprendem o fator (`aprenderFatoresNoFechamento`) e a lista vai no evento.
+ * D-PROD-440: com passagens, o rateio, a relação, os dias de consumo e o aprendizado vêm delas (`pelasPassagens`).
  * @param {any} tx @param {any} contexto @param {string} cli
  * @param {FechamentoAnterior} fechamento
  * @param {string} novoEventoId
+ * @param {Record<string, any>} [novo] o evento novo (como gravado): `vazio_dias`, `data_lancamento`
  * @returns {Promise<{ situacao: 'feito'|'ja_fechado', fatores: import('./fatorDoGrupoCocho.js').FatorAprendido[] }>}
  */
-const fecharPeriodoAnterior = async (tx, contexto, cli, fechamento, novoEventoId) => {
-  const anterior = await lerParaAtualizar(tx, 'SuplementacaoEvento', cli, fechamento.evento_id);
+const fecharPeriodoAnterior = async (tx, contexto, cli, fechamento, novoEventoId, novo = {}) => {
+  let anterior = await lerParaAtualizar(tx, 'SuplementacaoEvento', cli, fechamento.evento_id);
   if (!anterior || documentoCancelado(anterior.dados)) {
     throw new AppError('LANCAMENTO_DESATUALIZADO', 'o lançamento anterior não está mais ativo; recarregue; nada foi gravado', {
       details: { field: 'evento_anterior_id', evento_anterior_id: fechamento.evento_id },
@@ -168,32 +211,134 @@ const fecharPeriodoAnterior = async (tx, contexto, cli, fechamento, novoEventoId
   // Já fechado (outra tela, a fila do app, a movimentação do gado): não mexe.
   if (!nulo(anterior.dados?.dias_periodo)) return { situacao: 'ja_fechado', fatores: [] };
 
-  const patch = fechamento.patch_evento;
-  const dias = patch.dias_periodo;
+  const patchApp = fechamento.patch_evento;
+  const dias = patchApp.dias_periodo;
   if (nulo(dias)) throw invalido('dias_periodo', 'required', 'o fechamento do período exige dias_periodo');
   if (typeof dias !== 'number' || !Number.isFinite(dias)) throw invalido('dias_periodo', 'type', 'dias_periodo deve ser número');
   if (dias <= 0) throw invalido('dias_periodo', 'range', 'dias_periodo deve ser maior que zero');
-  if (nulo(patch.sobra_kg)) throw invalido('sobra_kg', 'required', 'o fechamento do período exige sobra_kg (a sobra do lançamento novo)');
+  if (nulo(patchApp.sobra_kg)) throw invalido('sobra_kg', 'required', 'o fechamento do período exige sobra_kg (a sobra do lançamento novo)');
+  // Os tipos do que o app mandou, antes de o servidor sobrescrever parte dele com o rateio pelas passagens (D-PROD-440).
+  exigirTiposDoFechamento(patchApp, 'SuplementacaoEvento');
+
+  // Os patches das linhas que vieram do app: conferidos antes de qualquer escrita (lista fechada, tipos, do anterior).
+  const lotesApp = [...fechamento.patches_lote].sort((a, b) => a.id.localeCompare(b.id));
+  const patchAppDaLinha = new Map(lotesApp.map((l) => [l.id, l.patch]));
+
+  // D-PROD-440: as passagens do ciclo, em dia até o abastecimento novo, e o rateio por elas.
+  const pelas = await fechamentoPelasPassagens(tx, contexto, cli, anterior, { patch: patchApp, novoEventoId, novo });
+  // O resumo das passagens foi gravado no evento: relê (o patch é montado sobre o evento atual).
+  if (pelas) anterior = await lerParaAtualizar(tx, 'SuplementacaoEvento', cli, anterior.id);
+  const patch = pelas ? { ...patchApp, ...pelas.patchEvento } : patchApp;
+
   // D-PROD-438: o fator de cada grupo aprende com a relação do farol (mesma transação: qualquer erro adiante desfaz).
-  const fatores = await aprenderFatoresNoFechamento(tx, contexto, cli, anterior, patch);
+  const fatores = await aprenderFatoresNoFechamento(tx, contexto, cli, anterior, patch, pelas?.presenca ?? null);
   // O servidor diz quem fechou (o que vier no patch é trocado): o lançamento que acabou de entrar.
   await aplicarPatchDoEvento(tx, contexto, cli, anterior, {
     ...patch,
     [CAMPO_FECHADO_POR_TIPO]: 'lancamento',
     [CAMPO_FECHADO_POR_EVENTO]: novoEventoId,
-  }, { [CAMPO_FATORES_APRENDIDOS]: fatores });
+  }, { [CAMPO_FATORES_APRENDIDOS]: fatores, ...(pelas?.doServidor ?? {}) });
 
   // Em ordem de id: dois escritores nunca prendem os mesmos lotes em ordens diferentes.
-  const lotes = [...fechamento.patches_lote].sort((a, b) => a.id.localeCompare(b.id));
-  for (const { id, patch: patchLote } of lotes) {
+  const ids = [...new Set([...lotesApp.map((l) => l.id), ...(pelas ? [...pelas.linhas.keys()] : [])])].sort();
+  for (const id of ids) {
     const lote = await lerParaAtualizar(tx, 'SuplementacaoLote', cli, id);
+    const patchLote = patchAppDaLinha.get(id);
     if (!lote || textoOuNulo(lote.dados?.suplementacao_evento_id) !== anterior.id || documentoCancelado(lote.dados)) {
+      if (!patchLote) continue;
       throw invalido('fechamento_anterior.patches_lote', 'lote_fora_do_anterior', 'o lote não é um rateio ativo do lançamento anterior; nada foi gravado', { id });
     }
-    exigirCamposDoPatchDoLote(lote, patchLote);
-    await gravarPatchDoLote(tx, contexto, cli, lote, patchLote);
+    if (patchLote) exigirCamposDoPatchDoLote(lote, patchLote);
+    // D-PROD-440: o rateio pelas passagens SOBRESCREVE o que o app mandou para a linha.
+    const doServidor = pelas?.linhas.get(id) ?? null;
+    if (!patchLote && !doServidor) continue;
+    await gravarPatchDoLote(tx, contexto, cli, lote, { ...(patchLote ?? {}), ...(doServidor ?? {}) });
   }
   return { situacao: 'feito', fatores };
+};
+
+/**
+ * D-PROD-440 — o fechamento do ciclo pelas PASSAGENS (sem gravar o evento; as passagens e o reajuste, sim):
+ *  1. as passagens do ciclo em dia até o dia do abastecimento novo (`sincronizarPassagensDoCiclo` com `ate`);
+ *  2. a medição no pasto vazio que o abastecimento fez (sobra medida com o cocho sem gado) reajusta a passagem de quem
+ *     saiu (`reajustarNoAbastecimento`, regra 4);
+ *  3. o rateio (`ratearCicloPelasPassagens`) e a presença (`presencaNoCiclo`) do ciclo.
+ * Devolve o patch do evento (dias de consumo, consumo/dia, relação e farol), os campos só do servidor (base e sobra
+ * medida), o patch de cada linha (rateio + fechamento das passagens abertas) e a presença para o aprendizado. Ciclo
+ * sem data ou sem passagens (nenhuma linha) → null: o fechamento segue como veio do app (regra de antes).
+ * @param {any} tx @param {any} contexto @param {string} cli @param {any} anterior
+ * @param {{ patch: Record<string, unknown>, novoEventoId: string, novo: Record<string, any> }} a
+ */
+const fechamentoPelasPassagens = async (tx, contexto, cli, anterior, { patch, novoEventoId, novo }) => {
+  const inicio = diaDoLancamento(anterior.dados?.data_lancamento);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio)) return null;
+  const diasPeriodo = Math.round(Number(patch.dias_periodo));
+  const fim = somarDia(inicio, diasPeriodo);
+  const origem = { tipo: 'lancamento', id: novoEventoId };
+  await sincronizarPassagensDoCiclo(tx, contexto, { evento: anterior, ate: fim, origem });
+  const sobraMedidaKg = Number(patch.sobra_kg);
+  // Regra 4: o abastecimento mediu o cocho com o pasto vazio → reajusta a passagem de quem saiu (uma vez só).
+  await reajustarNoAbastecimento(tx, contexto, { evento: anterior, dia: fim, sobraMedidaKg, origem });
+  const passagens = await passagensDoCiclo(tx, cli, anterior.id);
+  if (!Array.isArray(passagens) || !passagens.length) return null;
+
+  const d = anterior.dados ?? {};
+  const baseKg = numeroOuZero(d.quantidade_total_kg) + numeroOuZero(d.sobra_kg);
+  const vazioDias = numeroOuZero(novo?.vazio_dias);
+  const rateio = ratearCicloPelasPassagens({ baseKg, sobraMedidaKg, passagens, inicio, fim, vazioDias });
+  const presenca = presencaNoCiclo({ passagens, inicio, fim, vazioDias });
+  const ultimoDia = somarDia(fim, -1);
+  const presentesNoFim = new Set(passagens
+    .filter((p) => p.posicaoId && p.de <= ultimoDia && (p.ate === null || p.ate === undefined || p.ate > ultimoDia))
+    .map((p) => /** @type {string} */ (p.posicaoId)));
+  const compartilhado = patch.farol_consumo_motivo === 'cocho_compartilhado';
+  // Sem esperado nas passagens (as linhas não trazem o esperado do grupo): a relação e o farol ficam os do app
+  // (a regra de antes, a mesma que o app usa quando não tem o esperado das passagens).
+  const semEsperadoDasPassagens = rateio.esperadoPeriodoKg === null;
+  const relacaoApp = nulo(patch.consumo_relacao_esperado) ? null : Number(patch.consumo_relacao_esperado);
+  const relacao = semEsperadoDasPassagens ? (Number.isFinite(relacaoApp) ? relacaoApp : null) : rateio.relacao;
+  const custoKg = Number(d.custo_unitario_kg);
+  const temCusto = d.custo_unitario_kg !== null && d.custo_unitario_kg !== undefined && d.custo_unitario_kg !== '' && Number.isFinite(custoKg) && custoKg >= 0;
+
+  /** @type {Map<string, Record<string, unknown>>} */
+  const linhas = new Map();
+  const porId = new Map(passagens.map((p) => [String(p.id), p]));
+  for (const l of rateio.linhas) {
+    if (!l.passagemId) continue;
+    const p = porId.get(l.passagemId);
+    /** @type {Record<string, unknown>} */
+    const campos = patchDoRateioDaLinha(l, diasPeriodo);
+    if (p && !l.estimada) {
+      // Quem dividiu o resto: o consumo e o custo da passagem; a aberta fecha com o ciclo.
+      campos.passagem_consumo_kg = l.consumoKg;
+      campos.passagem_custo_kg_total = temCusto ? Number((l.consumoKg * custoKg).toFixed(4)) : null;
+      if (p.ate === null || p.ate === undefined) {
+        campos.passagem_ate = fim;
+        campos.passagem_fim = 'fechamento_ciclo';
+        campos.passagem_fechada_por = origem;
+      }
+    }
+    linhas.set(l.passagemId, campos);
+  }
+
+  return {
+    patchEvento: {
+      dias_consumo: rateio.diasConsumo,
+      consumo_diario_grupo_kg: rateio.consumoCicloKg / rateio.diasConsumo,
+      consumo_relacao_esperado: relacao,
+      ...(compartilhado || semEsperadoDasPassagens ? {} : { farol_consumo: farolDoCiclo(relacao, patch.faixa_tolerancia_aplicada), farol_consumo_motivo: relacao === null ? 'sem_esperado' : null }),
+    },
+    doServidor: { [CAMPO_BASE_CICLO]: Number(baseKg.toFixed(4)), [CAMPO_SOBRA_MEDIDA_FECHAMENTO]: sobraMedidaKg },
+    linhas,
+    presenca: {
+      relacao,
+      diasConsumo: presenca.diasConsumo,
+      diasPastoVazio: presenca.diasPastoVazio,
+      leituraNaChegada: presenca.leituraNaChegada,
+      diasPresentePorPosicao: presenca.diasPresentePorPosicao,
+      presentesNoFim,
+    },
+  };
 };
 
 /**
@@ -300,7 +445,14 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
         );
 
         // D-PROD-437: o fechamento do período anterior, na mesma transação (qualquer erro desfaz o lançamento também).
-        const fechou = fechamento ? await fecharPeriodoAnterior(tx, contexto, auth.clienteId, fechamento, registroEvento.id) : { situacao: 'nenhum', fatores: [] };
+        const fechou = fechamento
+          ? await fecharPeriodoAnterior(tx, contexto, auth.clienteId, fechamento, registroEvento.id, /** @type {any} */ (registroEvento).dados ?? {})
+          : { situacao: 'nenhum', fatores: [] };
+        // D-PROD-440: as linhas do lançamento são as passagens de abertura do ciclo novo (carimbadas pelo servidor).
+        if (ponto) {
+          const novo = await lerParaAtualizar(tx, 'SuplementacaoEvento', auth.clienteId, registroEvento.id);
+          await sincronizarPassagensDoCiclo(tx, contexto, { evento: novo, origem: { tipo: 'lancamento', id: registroEvento.id } });
+        }
 
         const body = {
           committed: true,

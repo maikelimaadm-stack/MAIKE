@@ -11,7 +11,14 @@ import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument
 import { exigirSomenteCamposPermitidos, movimentoExigeCancelamento } from '../../shared/operacional/protecaoOperacional.js';
 import { CAMPOS_PATCH_PERMITIDOS, CAMPO_FECHADO_POR_EVENTO, CAMPO_FECHADO_POR_TIPO, exigirTiposDoFechamento } from './camposFechamentoEvento.js';
 import { normalizarSobraDoLancamento } from './camposSobraLancamento.js';
-import { CAMPO_FATORES_APRENDIDOS, desfazerFatoresAprendidos } from './fatorDoGrupoCocho.js';
+import {
+  CAMPOS_EVENTO_FECHAMENTO_PASSAGENS,
+  CAMPOS_LINHA_FECHAMENTO_PASSAGENS,
+  CAMPO_FATORES_APRENDIDOS,
+  desfazerFatoresAprendidos,
+} from './fatorDoGrupoCocho.js';
+import { sincronizarPassagensDoCiclo } from './passagensCocho.js';
+import { desfazerReajusteDoAbastecimento } from './reajusteCocho.js';
 import { TRANSACAO_CURTA, emTransacao, MENSAGEM_CONFLITO_SEM_CHAVE } from '../../shared/prisma/transacaoConcorrente.js';
 import {
   documentoCancelado,
@@ -149,7 +156,10 @@ const fechamentoInvalido = (reason, extra = {}) =>
  *  - `'lancamento'`: `fechado_por_evento_id` é um evento ATIVO do mesmo cocho e empresa, o evento
  *    fechado é o predecessor ATIVO imediato dele e `sobra_kg` do patch é a sobra dele (D-PROD-439:
  *    a sobra MEDIDA, `sobra_medida_kg`, quando ele a tem; senão `sobra_kg`);
- *  - `'movimentacao_gado'`: sem evento; o evento fechado é o ÚLTIMO ativo do cocho.
+ *  - `'movimentacao_gado'`: sem evento; o evento fechado é o ÚLTIMO ativo do cocho. D-PROD-440 (fatia 4): a
+ *    movimentação do gado não fecha mais o ciclo (fecha só as passagens de quem saiu, no servidor); o PATCH de
+ *    fechamento com `'movimentacao_gado'` vem de um app antigo → 409 `LANCAMENTO_DESATUALIZADO` (reason
+ *    `app_desatualizado`, "Atualize o app"); a movimentação já gravada não se perde.
  * Fora da transição, `fechado_por_*` só passa se for igual ao gravado. Evento sem cocho (legado,
  * sem cadeia de períodos e sem cancelamento) fecha como antes. Senão 409, nada gravado.
  * Assim um PATCH atrasado (fila offline, aba antiga) não fecha o período em nome de um
@@ -178,9 +188,10 @@ const exigirFechamentoCoerente = async (tx, cli, existente, entrada) => {
   const posicao = ativos.findIndex((e) => e.id === existente.id);
   if (posicao < 0) throw fechamentoInvalido('evento_inativo');
   if (tipo === 'movimentacao_gado') {
-    if (!nulo(entrada[CAMPO_FECHADO_POR_EVENTO])) throw fechamentoInvalido('movimentacao_com_evento');
-    if (posicao !== ativos.length - 1) throw fechamentoInvalido('nao_e_o_ultimo', { evento_posterior_id: ativos[ativos.length - 1].id });
-    return;
+    // D-PROD-440: só um app antigo fecha o ciclo pela movimentação (a passagem de quem saiu já fechou no servidor).
+    throw new AppError('LANCAMENTO_DESATUALIZADO', 'Atualize o app: a movimentação do gado não fecha mais o consumo do cocho (o sistema fecha sozinho a parte de quem saiu); a movimentação já gravada continua valendo; nada foi gravado no cocho', {
+      details: { field: CAMPO_FECHADO_POR_TIPO, reason: 'app_desatualizado', evento_id: existente.id },
+    });
   }
   const fechadorId = textoOuNulo(entrada[CAMPO_FECHADO_POR_EVENTO]);
   const fechador = fechadorId ? ativos.find((e) => e.id === fechadorId) : null;
@@ -230,6 +241,9 @@ export const atualizar = async (contexto, id, entrada) => {
  * (o comando põe `fatores_aprendidos` no evento que fechou). Na REABERTURA (`dias_periodo` preenchido → null), o que o
  * fechamento ensinou ao fator do grupo é desfeito (cada posição volta ao `antes` se ainda está no `depois`) e
  * `fatores_aprendidos` sai do evento.
+ *
+ * D-PROD-440 (fatia 4): na reabertura saem também a base e a sobra medida do fechamento pelas passagens; as passagens
+ * que o fechamento fechou voltam a ficar abertas e as do ciclo são reconstruídas (`sincronizarPassagensDoCiclo`).
  * @param {any} tx @param {any} contexto @param {string} cli @param {any} existente @param {Record<string, unknown>} entrada
  * @param {Record<string, unknown>} [doServidor]
  */
@@ -241,9 +255,13 @@ export const aplicarPatchDoEvento = async (tx, contexto, cli, existente, entrada
   const reabrindo = Object.prototype.hasOwnProperty.call(entrada, 'dias_periodo') && nulo(entrada.dias_periodo) && !nulo(existente.dados?.dias_periodo);
   const desfazer = reabrindo ? await desfazerFatoresAprendidos(tx, cli, existente) : { auditorias: [] };
   const patch = montarDocumento(cli, { ...documentoComoPublico(existente), ...entrada, ...doServidor }, { atualizacao: true, id, dadosAnteriores: existente.dados });
-  if (reabrindo) delete patch.dados[CAMPO_FATORES_APRENDIDOS];
-  const registro = await atualizarRegistroPorId(tx, cli, id, patch);
+  if (reabrindo) {
+    delete patch.dados[CAMPO_FATORES_APRENDIDOS];
+    for (const c of CAMPOS_EVENTO_FECHAMENTO_PASSAGENS) delete patch.dados[c];
+  }
+  let registro = await atualizarRegistroPorId(tx, cli, id, patch);
   for (const auditoria of desfazer.auditorias) await registrarEvento(contexto, auditoria, tx);
+  if (reabrindo) registro = await reabrirPassagensDoCiclo(tx, contexto, cli, existente, registro);
   await registrarEvento(
     contexto,
     {
@@ -256,6 +274,38 @@ export const aplicarPatchDoEvento = async (tx, contexto, cli, existente, entrada
     tx
   );
   return registro;
+};
+
+/**
+ * D-PROD-440 — reabertura por PATCH: as passagens que o fechamento do ciclo fechou (`passagem_fim =
+ * 'fechamento_ciclo'`, fechadas pelo lançamento que fechou o período) voltam a ficar abertas, e as passagens do ciclo
+ * são reconstruídas pela linha do tempo do rebanho. Devolve o evento relido (o resumo das passagens mudou nele).
+ * @param {any} tx @param {any} contexto @param {string} cli @param {any} existente o evento antes da reabertura
+ * @param {any} registro o evento reaberto
+ */
+const reabrirPassagensDoCiclo = async (tx, contexto, cli, existente, registro) => {
+  const ponto = textoOuNulo(existente.dados?.ponto_suplementacao_id);
+  if (!ponto) return registro;
+  const fechouPor = textoOuNulo(existente.dados?.[CAMPO_FECHADO_POR_EVENTO]);
+  const linhas = /** @type {any[]} */ (await tx.$queryRaw`SELECT id, cliente_id, empresa_id, dados, "createdAt", "updatedAt" FROM "SuplementacaoLote"
+    WHERE cliente_id = ${cli} AND dados->>'suplementacao_evento_id' = ${existente.id} ORDER BY id FOR UPDATE`);
+  for (const linha of linhas) {
+    const d = linha.dados ?? {};
+    if (documentoCancelado(d) || d.passagem_fim !== 'fechamento_ciclo') continue;
+    if (fechouPor && d.passagem_fechada_por?.id && d.passagem_fechada_por.id !== fechouPor) continue;
+    const dados = { ...d };
+    for (const c of CAMPOS_LINHA_FECHAMENTO_PASSAGENS) dados[c] = null;
+    const novo = await tx.suplementacaoLote.update({ where: { cliente_id_id: { cliente_id: cli, id: linha.id } }, data: { dados } });
+    await registrarEvento(contexto, {
+      acao: 'update', entidade: 'SuplementacaoLote', entidadeId: linha.id,
+      dadosAnteriores: documentoComoPublico(linha), dadosNovos: { ...documentoComoPublico(novo), comando: 'reabrir_passagem' },
+    }, tx);
+  }
+  // O reajuste que o abastecimento que fechou fez (medição no pasto vazio) é desfeito com o ciclo reaberto.
+  if (fechouPor) await desfazerReajusteDoAbastecimento(tx, contexto, { lancamentoId: fechouPor });
+  const reaberto = await lerParaAtualizar(tx, ENTIDADE, cli, existente.id);
+  await sincronizarPassagensDoCiclo(tx, contexto, { evento: reaberto, origem: { tipo: 'lancamento', id: fechouPor ?? existente.id } });
+  return (await lerParaAtualizar(tx, ENTIDADE, cli, existente.id)) ?? registro;
 };
 
 /** R2A (D-PROD-99): DELETE desmontaria o evento sem devolver estoque — nada é removido. */

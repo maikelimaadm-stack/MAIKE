@@ -250,6 +250,8 @@ export const vinculosCausaisDoMovimento = async (tx, clienteId, evento, moviment
          FROM "${tabela}" t
         WHERE t.cliente_id = $1 AND t.empresa_id = $2
           AND COALESCE(t.dados->>'situacao', '') <> 'cancelado'
+          -- D-PROD-440: a passagem do cocho que o servidor gravou pela movimentação não é vínculo (é efeito dela).
+          AND NOT (t.dados ? 'passagem_chave' AND t.dados->>'passagem_chave' <> ('l:' || t.id))
           AND (t.dados->>'movimentacao_id' = $3
                OR t.dados->>'posicao_id' = ANY($4::text[]) OR t.dados->>'lote_id' = ANY($4::text[])
                OR (jsonb_typeof(t.dados->'posicao_ids') = 'array' AND t.dados->'posicao_ids' ?| $4::text[])
@@ -319,6 +321,9 @@ export const registrosPosterioresDoMovimento = async (tx, clienteId, evento) => 
            FROM "${tabela}" t
           WHERE t.cliente_id = $1 AND t.empresa_id = $2
             AND COALESCE(t.dados->>'situacao', '') <> 'cancelado'
+            -- D-PROD-440: a passagem do cocho que o servidor gravou pelas movimentações não é registro posterior (o
+            -- fato que a abriu já é); a linha do lançamento (chave l:<id>) continua contando.
+            AND NOT (t.dados ? 'passagem_chave' AND t.dados->>'passagem_chave' <> ('l:' || t.id))
             AND (t.dados->>'posicao_id' = ANY($3::text[]) OR t.dados->>'lote_id' = ANY($3::text[])
                  OR (jsonb_typeof(t.dados->'posicao_ids') = 'array' AND t.dados->'posicao_ids' ?| $3::text[])
                  OR (jsonb_typeof(t.dados->'lote_ids') = 'array' AND t.dados->'lote_ids' ?| $3::text[]))

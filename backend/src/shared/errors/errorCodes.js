@@ -513,6 +513,8 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   ASSISTENTE_INDISPONIVEL: { http: 503, meaning: 'a API do assistente não respondeu; tentar de novo' },
   // D-PROD-205 — Leitura de cocho (tabela LEITURACOCHO).
   LEITURA_COCHO_NOT_FOUND: { http: 404, meaning: 'id não identifica leitura de cocho deste tenant' },
+  // D-PROD-440 (cocho, fatia 4) — a leitura reajustou a passagem de quem saiu num ciclo que já fechou.
+  LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO: { http: 409, meaning: 'a leitura reajustou o consumo de quem saiu do pasto e o ciclo do cocho já fechou (details.suplementacao_evento_id); a exclusão desfaria um fechamento; nada foi apagado' },
   LOTE_NOT_FOUND: { http: 404, meaning: 'id não identifica lote deste tenant' },
   CATEGORIA_MANEJO_NOT_FOUND: { http: 404, meaning: 'id não identifica categoria de manejo deste tenant' },
   LOTE_DELETE_BLOCKED: {

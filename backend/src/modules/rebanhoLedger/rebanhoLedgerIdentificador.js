@@ -63,6 +63,7 @@ import {
   validarEReprojetarPorOrigem,
   verificarDependenciasTemporaisModeloNovo,
 } from './rebanhoLedgerOrigem.js';
+import { sincronizarCochosDasAreas, travarCochosDasAreas } from '../suplementacaoEventos/passagensCocho.js';
 
 /** Tipo de operação da idempotência: o do comando do rebanho (o cancelamento o aceita como recibo do fato). */
 export const TIPO_OPERACAO_IDENTIFICADOR = 'manejo_mapa_rebanho';
@@ -168,6 +169,7 @@ export const executarIdentificador = async (tx, contexto, e) => {
   const previa = await tx.posicaoRebanho.findFirst({ where: { cliente_id: clienteId, id: e.posicaoId }, select: { id: true, area_id: true, empresa_id: true } });
   if (!previa || previa.empresa_id !== e.empresaId) throw new AppError('POSICAO_REBANHO_NOT_FOUND', 'posição não encontrada nesta empresa', { details: { posicao_id: e.posicaoId } });
   const areas = await travarAreas(tx, clienteId, e.empresaId, [previa.area_id]);
+  await travarCochosDasAreas(tx, clienteId, [previa.area_id]); // D-PROD-440: área → cocho → posição
   const area = areas.get(previa.area_id);
   if (!area) throw new AppError('AREA_NOT_FOUND', 'área não encontrada nesta empresa');
   // Todas as posições do pasto (o destino, se já existe, fica travado na mesma ordem de id).
@@ -225,6 +227,8 @@ export const executarIdentificador = async (tx, contexto, e) => {
   await validarEReprojetarPorOrigem(tx, clienteId, envolvidas, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'o identificador deixaria saldo negativo numa data; nada foi gravado',
     detalheSaldo(posicoes, areas, new Map([[fonte.id, e.quantidade]]), e.dia));
   await verificarDependenciasTemporaisModeloNovo(tx, clienteId, envolvidas, e.dia, { exceto: evento.id });
+  // D-PROD-440: troca de grupo dentro do mesmo cocho → as passagens fecham `troca_no_cocho` e reabrem no grupo novo.
+  await sincronizarCochosDasAreas(tx, contexto, { areaIds: [area.id], dias: [e.dia], origem: { tipo: 'evento_rebanho', id: evento.id } });
   ponto('apos_validar_manejo');
 
   const parte = { modo: e.quantidade === disponivel ? 'total' : 'parcial', quantidade: e.quantidade, de_posicao_id: fonte.id, para_posicao_id: destino.id, origens: porOrigem };

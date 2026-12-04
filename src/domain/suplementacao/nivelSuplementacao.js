@@ -59,6 +59,7 @@
 
 import { diasEntre, ehDiaValido, formatarDia, somarDias } from '@/lib/diaCivil';
 import { normalizarTexto } from '@/domain/mapa/pontoCascata';
+import { saldoDoNivel } from '@/domain/suplementacao/saldoDoCocho';
 
 // ── Tipos públicos ─────────────────────────────────────────────────────────
 
@@ -98,7 +99,7 @@ import { normalizarTexto } from '@/domain/mapa/pontoCascata';
  * @property {number|null} taxaConsumoKgDia       `consumo_esperado_pv_kg` (> 0) ou null
  * @property {number|null} taxaRegistradaKgDia    taxa do rebanho gravada no lançamento do ciclo aberto (qualquer confiabilidade); para a cobertura do depósito, NUNCA para estimar o saldo do cocho
  * @property {{ evento: any, taxaKgDia: number, dia: string }[]} consumosParaDeposito ciclos que puxam do depósito (o vigente e, se houver, o futuro), cada um com o próprio produto
- * @property {'pv_no_lancamento'|null} fonteConsumo
+ * @property {'pv_no_lancamento'|'passagens'|null} fonteConsumo
  * @property {number|null} diasDecorridos         dias civis desde o lançamento
  * @property {number|null} consumoEstimadoKg      min(base, taxa × dias)
  * @property {number|null} saldoKg               estimado (aberto) ou informado (fechado)
@@ -888,8 +889,34 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
   const ciclo = taxa != null ? { dia, base, taxa } : null;
   const compartilhamento = ciclo ? compartilhamentoDoCocho(ponto, ultimo, eventos, pontos, hojeValido ? hoje : null) : { compartilhadoCom: [], conjunto: null };
   const dias = hojeValido ? diasEntre(dia, hoje) : null;
+  // D-PROD-440 (fatia 4): o ciclo com passagens (o servidor grava `ritmo_trechos` quando o gado entra ou sai) anda
+  // pelo ritmo de cada trecho, a partir do último ponto medido; pasto vazio → o nível para. Sem trechos, a regra de antes.
+  const pelasPassagens = hojeValido && dias != null && dias >= 0 ? saldoDoNivel({ evento: ultimo, hoje }) : null;
 
-  if (taxa == null || dias == null) {
+  if (pelasPassagens && !compartilhamento.compartilhadoCom.length) {
+    const ritmo = pelasPassagens.ritmoKgDia;
+    n.confiabilidade = 'estimada';
+    n.taxaConsumoKgDia = ritmo;
+    n.fonteConsumo = 'passagens';
+    n.diasDecorridos = Math.max(0, /** @type {number} */ (dias));
+    n.saldoKg = pelasPassagens.saldoKg;
+    n.consumoEstimadoKg = Math.min(base, Math.max(0, base - pelasPassagens.saldoKg));
+    n.saldoTipo = 'estimado';
+    // Pasto vazio: o nível está parado — sem previsão de esgotar.
+    n.diasRestantesEstimados = pelasPassagens.parado ? null : pelasPassagens.saldoKg / ritmo;
+    n.dataEsgotamentoEstimada = pelasPassagens.parado ? null : fimMinimoDoCiclo(/** @type {string} */ (hoje), pelasPassagens.saldoKg, ritmo);
+    if (base > 0) {
+      n.duracaoCicloEstimadaDias = pelasPassagens.parado ? null : n.diasDecorridos + pelasPassagens.saldoKg / ritmo;
+      n.fracaoCiclo = clamp01(n.saldoKg / base);
+      n.neutro = false;
+      n.fracaoParaSvg = quantizar(n.fracaoCiclo);
+      n.rotuloCurto = `${Math.round(n.fracaoParaSvg * 100)}%`;
+      n.mensagem = `Restante estimado: ${formatarKgNivel(n.saldoKg)} de ${formatarKgNivel(base)} (${n.rotuloCurto}).`;
+    } else {
+      n.rotuloCurto = 'Sem quantidade';
+      n.mensagem = MENSAGENS_NIVEL.cicloSemQuantidade;
+    }
+  } else if (taxa == null || dias == null) {
     n.confiabilidade = 'indisponivel';
     n.rotuloCurto = 'Sem estimativa';
     n.mensagem = MENSAGENS_NIVEL.estimativaIndisponivel;
@@ -936,10 +963,10 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
   const alertas = [];
   const avisoConfigurado = numeroOuNulo(ponto?.dias_alerta_reposicao);
   const diasAviso = avisoConfigurado != null && avisoConfigurado >= 0 ? Math.floor(avisoConfigurado) : 1;
-  if (n.confiabilidade === 'estimada' && n.saldoKg != null && n.diasRestantesEstimados != null) {
+  if (n.confiabilidade === 'estimada' && n.saldoKg != null && (n.diasRestantesEstimados != null || n.saldoKg <= 0)) {
     if (n.saldoKg <= 0) {
       alertas.push({ tipo: 'cocho_sem_produto', severidade: 'critico', titulo: 'Cocho sem produto', descricao: 'A cobertura estimada do cocho foi esgotada.' });
-    } else if (n.diasRestantesEstimados <= diasAviso) {
+    } else if (n.diasRestantesEstimados != null && n.diasRestantesEstimados <= diasAviso) {
       alertas.push({ tipo: 'cocho_baixo', severidade: 'alerta', titulo: 'Reposição próxima', descricao: `Cobertura estimada restante: ${numeroPtBR(n.diasRestantesEstimados, 1)} dia(s).` });
     }
   }

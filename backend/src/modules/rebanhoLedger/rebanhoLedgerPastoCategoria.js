@@ -69,6 +69,12 @@ import {
 import { compararOrigens } from './proporcional.js';
 import { criarOrigemNascimento } from './rebanhoLedgerOrigemNascimento.js';
 import { reciboDeOrigemDoFato, registrosPosterioresDoMovimento, vinculosCausaisDoMovimento } from './rebanhoLedgerService.js';
+import {
+  desfazerPassagensDoMovimento,
+  misturarFatorNaTransferencia,
+  sincronizarCochosDasAreas,
+  travarCochosDasAreas,
+} from '../suplementacaoEventos/passagensCocho.js';
 
 /**
  * @typedef {import('@prisma/client').Prisma.TransactionClient | any} Tx
@@ -181,6 +187,8 @@ const publicasDosGrupos = async (tx, clienteId, posicoes, areas) => {
 /** Trava a área e as posições dela (ordem área → posição); devolve área e mapa. */
 const travarAreaEPosicoes = async (tx, clienteId, empresaId, areaId, extras = []) => {
   const areas = await travarAreas(tx, clienteId, empresaId, [areaId]);
+  // D-PROD-440: área → COCHO → posição (as passagens do cocho mudam na mesma transação).
+  await travarCochosDasAreas(tx, clienteId, [areaId]);
   const area = areas.get(areaId);
   if (!area) throw new AppError('AREA_NOT_FOUND', 'área não encontrada nesta empresa');
   const daArea = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, area_id: areaId }, select: { id: true } });
@@ -244,6 +252,9 @@ const concluir = async (tx, contexto, { e, evento, partidas, envolvidas, antes, 
   await validarEReprojetarPorOrigem(tx, auth.clienteId, envolvidas, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'o manejo deixaria saldo negativo numa data; nada foi gravado',
     detalheSaldo(antes, areas, pedidos, dia));
   await verificarDependenciasTemporaisModeloNovo(tx, auth.clienteId, envolvidas, dia, { exceto: evento.id });
+  // D-PROD-440: cabeças mudaram (baixa, nascimento, mudança de categoria) → as passagens dos cochos do pasto, na mesma
+  // transação (ciclo aberto; ciclo fechado que contém o dia: regra 7). Pesagem não mexe em cabeças.
+  if (partidas.length) await sincronizarCochosDasAreas(tx, contexto, { areaIds: [...areas.keys()], dias: [dia], origem: { tipo: 'evento_rebanho', id: evento.id } });
   ponto('apos_validar_manejo');
   const mov = await criarPonteMovimentacao(tx, contexto, {
     clienteId: auth.clienteId, empresaId: e.empresaId, evento, operationKey: e.operationKey, usuarioId: auth.usuarioId,
@@ -290,6 +301,7 @@ export const registrarEntradaPastoCategoria = async (tx, contexto, lote, ativaca
   await exigirDiaNoLedger(tx, clienteId, ativacao, dia);
   if (!(quantidade > 0)) return null;
   const areas = await travarAreas(tx, clienteId, lote.empresa_id, [areaId]);
+  await travarCochosDasAreas(tx, clienteId, [areaId]); // D-PROD-440: área → cocho → posição
   const area = areas.get(areaId);
   if (!area) throw new AppError('AREA_NOT_FOUND', 'área de entrada não encontrada nesta empresa');
   const evento = await criarEvento(tx, {
@@ -320,6 +332,8 @@ export const registrarEntradaPastoCategoria = async (tx, contexto, lote, ativaca
   await gravarOrigensNoEvento(tx, clienteId, evento, partidas);
   await validarEReprojetarPorOrigem(tx, clienteId, posicoes, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'a entrada deixaria saldo negativo', (n) => n);
   await verificarDependenciasTemporaisModeloNovo(tx, clienteId, posicoes, dia, { exceto: evento.id });
+  // D-PROD-440: a entrada (compra) num pasto com cocho de ciclo aberto abre a passagem de quem chegou.
+  await sincronizarCochosDasAreas(tx, contexto, { areaIds: [areaId], dias: [dia], origem: { tipo: 'evento_rebanho', id: evento.id } });
   await registrarEvento(contexto, { acao: 'create', entidade: 'EventoRebanho', entidadeId: evento.id, dadosNovos: { tipo: evento.tipo, lote_id: lote.id, posicao_id: posicoes[0], posicao_ids: posicoes, quantidade, data_operacional: dia, modelo: MODELO_PASTO_CATEGORIA } }, tx);
   return { evento_id: evento.id, posicao_id: posicoes[0], posicao_ids: posicoes };
 };
@@ -344,6 +358,7 @@ export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lo
   const clienteId = auth.clienteId;
   const grupos = await posicoesDaOrigem(tx, clienteId, lote.id);
   await travarAreas(tx, clienteId, ativacao.empresa_id, grupos.map((g) => g.area_id));
+  await travarCochosDasAreas(tx, clienteId, grupos.map((g) => g.area_id)); // D-PROD-440: área → cocho → posição
   await travarPosicoes(tx, clienteId, grupos.map((g) => g.id));
   const partidas = await tx.partidaRebanho.findMany({ where: { cliente_id: clienteId, origem_id: lote.id, ativa: true }, include: { evento: true } });
   const proprio = (ev) => eventoDaEntradaDoLote(ev, lote.id) || eventoDaAtivacao(ev);
@@ -397,10 +412,47 @@ export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lo
     if (!eventoDaEntradaDoLote(ev, lote.id)) continue;
     await tx.eventoRebanho.update({ where: { cliente_id_id: { cliente_id: clienteId, id: ev.id } }, data: { situacao: 'cancelado', cancelado_em: new Date(), cancelado_por_usuario_id: auth.usuarioId, motivo_cancelamento: 'exclusão do lote no cadastro' } });
   }
+  // D-PROD-440: as passagens que a entrada abriu saem (as partidas dela já estão inativas).
+  const proprios = eventos.filter((ev) => eventoDaEntradaDoLote(ev, lote.id));
+  if (proprios.length) {
+    await sincronizarCochosDasAreas(tx, contexto, {
+      areaIds: grupos.map((g) => g.area_id), dias: proprios.map((ev) => diaDoBanco(ev.data_operacional)), origem: { tipo: 'evento_rebanho', id: proprios[0].id },
+    });
+  }
   return { ativo: true, posicoes: tocadas.length };
 };
 
 // ─── Transferência ─────────────────────────────────────────────────────────
+
+/**
+ * D-PROD-440 — mistura de fator na transferência, item a item: cada grupo de destino fica com a média dos fatores
+ * pelas cabeças (as que já tinha + as que chegaram antes no mesmo fato). Anotada no fato para o cancelamento desfazer.
+ * @param {Tx} tx @param {Contexto} contexto
+ * @param {{ itens: Array<{posicao_id: string, quantidade: number}>, destinos: Map<string, string>, antes: Map<string, any>, eventoId: string }} p
+ */
+const misturarFatoresDaTransferencia = async (tx, contexto, { itens, destinos, antes, eventoId }) => {
+  /** @type {Map<string, { cabecas: number, fator: number|null }>} */
+  const estado = new Map();
+  for (const it of itens) {
+    const destinoId = destinos.get(it.posicao_id);
+    const fonte = antes.get(it.posicao_id);
+    if (!destinoId || !fonte) continue;
+    const d = antes.get(destinoId);
+    const atual = estado.get(destinoId) ?? { cabecas: Math.max(0, Number(d?.quantidade_cabecas ?? 0)), fator: fatorDoGrupo(d) };
+    const item = await misturarFatorNaTransferencia(tx, contexto, {
+      posicaoDestinoId: destinoId,
+      cabecasDestinoAntes: atual.cabecas,
+      fatorDestino: atual.fator,
+      cabecasChegando: it.quantidade,
+      fatorChegando: fatorDoGrupo(fonte),
+      eventoRebanhoId: eventoId,
+    });
+    estado.set(destinoId, { cabecas: atual.cabecas + it.quantidade, fator: item ? item.depois : atual.fator });
+  }
+};
+
+/** Fator de consumo do grupo (null = ainda não aprendeu). @param {any} p */
+const fatorDoGrupo = (p) => (p?.fator_consumo === null || p?.fator_consumo === undefined ? null : Number(Number(p.fator_consumo).toFixed(4)));
 
 /**
  * TRANSFERÊNCIA — par de `executarTransferencia` (entrada já normalizada por `lerEntradaTransferencia`). Em cada
@@ -426,6 +478,7 @@ export const executarTransferenciaPastoCategoria = async (tx, contexto, e, ativa
   }
   await exigirPosicoesDoModelo(tx, clienteId, previas);
   const areas = await travarAreas(tx, clienteId, e.empresaId, [e.areaDestinoId, ...previas.map((p) => p.area_id)]);
+  await travarCochosDasAreas(tx, clienteId, [e.areaDestinoId, ...previas.map((p) => p.area_id)]); // D-PROD-440: área → cocho → posição
   const destino = areas.get(e.areaDestinoId);
   if (!destino) throw new AppError('AREA_NOT_FOUND', 'área de destino não encontrada nesta empresa');
   if (destino.ativo === false) throw recusa('REBANHO_AREA_INATIVA', 'área de destino inativa');
@@ -496,6 +549,10 @@ export const executarTransferenciaPastoCategoria = async (tx, contexto, e, ativa
   await validarEReprojetarPorOrigem(tx, clienteId, envolvidas, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'a transferência deixaria saldo negativo numa data; nada foi gravado',
     detalheSaldo(todas, areas, new Map(e.itens.map((it) => [it.posicao_id, it.quantidade])), e.dia));
   await verificarDependenciasTemporaisModeloNovo(tx, clienteId, envolvidas, e.dia, { exceto: evento.id });
+  // D-PROD-440: o fator anda com o gado — o grupo de destino mistura o fator de quem chegou (média pelas cabeças) — e
+  // as passagens dos cochos da origem e do destino mudam na mesma transação.
+  await misturarFatoresDaTransferencia(tx, contexto, { itens: e.itens, destinos, antes, eventoId: evento.id });
+  await sincronizarCochosDasAreas(tx, contexto, { areaIds: [...areas.keys()], dias: [e.dia], origem: { tipo: 'evento_rebanho', id: evento.id } });
   ponto('apos_segunda_posicao');
 
   const primeira = todas.get(e.itens[0].posicao_id);
@@ -905,6 +962,7 @@ export const corrigirEntradaPastoCategoria = async (tx, contexto, p) => {
   await exigirDiaNoLedger(tx, clienteId, ativacao, novo.dia);
   const { posicao: previa, evento, partida, pesos } = fato;
   const areas = await travarAreas(tx, clienteId, empresaId, [previa.area_id, novo.areaId]);
+  await travarCochosDasAreas(tx, clienteId, [previa.area_id, novo.areaId]); // D-PROD-440: área → cocho → posição
   const area = areas.get(novo.areaId);
   if (!area) throw new AppError('AREA_NOT_FOUND', 'área de entrada não encontrada nesta empresa');
   // O identificador do grupo fica (muda só pelo comando do identificador, etapa 4).
@@ -951,6 +1009,10 @@ export const corrigirEntradaPastoCategoria = async (tx, contexto, p) => {
   await validarEReprojetarPorOrigem(tx, clienteId, grupos, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'a correção deixaria saldo negativo', (n) => n);
   const diaMin = [eventoAntes.data_operacional, novo.dia].sort()[0];
   await verificarDependenciasTemporaisModeloNovo(tx, clienteId, grupos, diaMin, { exceto: evento.id });
+  // D-PROD-440: a entrada mudou de dia/quantidade/pasto → as passagens dos cochos dos dois pastos (e a regra 7).
+  await sincronizarCochosDasAreas(tx, contexto, {
+    areaIds: [previa.area_id, novo.areaId], dias: [eventoAntes.data_operacional, novo.dia], origem: { tipo: 'evento_rebanho', id: evento.id },
+  });
   ponto('correcao_entrada:apos_projecao');
   const final = await tx.posicaoRebanho.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: destino.id } } });
   await registrarEvento(contexto, {
@@ -1008,6 +1070,7 @@ export const cancelarMovimentoPastoCategoria = async (tx, contexto, mov, motivo,
   const ids = [...new Set([...partidas.map((p) => p.posicao_id), ...pesos.map((p) => p.posicao_id)])];
   const previas = await tx.posicaoRebanho.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { area_id: true } });
   const areas = await travarAreas(tx, clienteId, evento.empresa_id, previas.map((p) => p.area_id));
+  await travarCochosDasAreas(tx, clienteId, previas.map((p) => p.area_id)); // D-PROD-440: área → cocho → posição
   const antes = await travarPosicoes(tx, clienteId, ids);
   await tx.partidaRebanho.updateMany({ where: { cliente_id: clienteId, evento_id: evento.id }, data: { ativa: false } });
   await tx.pesoRebanho.updateMany({ where: { cliente_id: clienteId, evento_id: evento.id }, data: { ativa: false } });
@@ -1039,6 +1102,9 @@ export const cancelarMovimentoPastoCategoria = async (tx, contexto, mov, motivo,
     where: { cliente_id_id: { cliente_id: clienteId, id: evento.id } },
     data: { situacao: 'cancelado', cancelado_em: agora, cancelado_por_usuario_id: auth.usuarioId, motivo_cancelamento: motivo },
   });
+  // D-PROD-440: desfaz a mistura de fator do fato e refaz as passagens dos cochos (as que ele abriu saem; as que ele
+  // fechou reabrem; ciclo fechado que contém o dia: regra 7).
+  await desfazerPassagensDoMovimento(tx, contexto, evento.id);
   const depois = await auditarPosicoes(contexto, tx, clienteId, ids, antes);
   const efeitos = origensDasPartidas(partidas.map((p) => ({ posicao_id: p.posicao_id, origem_id: p.origem_id ?? '', delta: p.delta }))).map((p) => ({
     posicao_id: p.posicao_id, origem_id: p.origem_id || null, delta_desfeito: -p.delta, depois: depois.get(p.posicao_id)?.quantidade_cabecas ?? null,

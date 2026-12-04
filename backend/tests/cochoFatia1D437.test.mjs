@@ -243,12 +243,18 @@ describe('D-PROD-437 — gravação única do lançamento com o fechamento do an
     const ant = await eventoDb(a.evento.id);
     assert.equal(ant.dados.dias_periodo, 4);
     assert.equal(Number(ant.dados.sobra_kg), 10);
-    assert.equal(ant.dados.consumo_diario_grupo_kg, 6);
-    assert.equal(ant.dados.farol_consumo, 'dentro');
+    // D-PROD-440: o consumo do ciclo é do servidor (rateio pelas passagens): base 50 − sobra medida 10 = 40 kg em 4 dias.
+    assert.equal(ant.dados.consumo_diario_grupo_kg, 10);
+    assert.equal(ant.dados.farol_consumo, 'dentro', 'sem esperado nas passagens: o farol fica o do app');
     assert.equal(ant.dados.fechado_por_tipo, 'lancamento');
     assert.equal(ant.dados.fechado_por_evento_id, novoId);
     const [lote] = await lotesDoEvento(x, a.evento.id);
-    for (const [k, v] of Object.entries(PATCH_LOTE)) assert.equal(lote.dados[k], v, `lote: ${k}`);
+    // D-PROD-440: a linha recebe o patch, com o rateio pelas passagens por cima (uma passagem só: os 40 kg do ciclo).
+    const esperadoLote = { ...PATCH_LOTE, consumo_total_lote_periodo_kg: 40, percentual_consumo_lote: 1 };
+    for (const [k, v] of Object.entries(esperadoLote)) {
+      if (k === 'consumo_por_cabeca_dia_kg' || k === 'animal_dias_periodo') continue;
+      assert.equal(lote.dados[k], v, `lote: ${k}`);
+    }
     // Auditoria de update do anterior e do lote, como os PATCHs fazem.
     const updates = await prisma().auditLog.findMany({ where: { cliente_id: x.c, acao: 'update' } });
     assert.ok(updates.some((u) => u.entidade === 'SuplementacaoEvento' && u.entidade_id === a.evento.id), 'audit do evento anterior');
@@ -318,8 +324,14 @@ describe('D-PROD-437 — gravação única do lançamento com o fechamento do an
   test("T1-13 anterior já fechado → 'ja_fechado' e o anterior (e os lotes) não mudam", async () => {
     const x = await cenario();
     const a = await anteriorAberto(x);
-    // Fecha A pela movimentação do gado (PATCH antigo; A é o último ativo).
-    ok(await chamar('PATCH', `/suplementacao-eventos/${a.evento.id}`, x.token, { ...patchEvento(1), fechado_por_tipo: 'movimentacao_gado' }), 200);
+    // D-PROD-440: o PATCH de fechamento pela movimentação do gado vem de app antigo → 409 "Atualize o app", nada gravado.
+    const antigo = await chamar('PATCH', `/suplementacao-eventos/${a.evento.id}`, x.token, { ...patchEvento(1), fechado_por_tipo: 'movimentacao_gado' });
+    assert.equal(antigo.statusCode, 409, antigo.body);
+    assert.equal(antigo.json().details?.reason ?? antigo.json().reason, 'app_desatualizado');
+    assert.match(antigo.json().message, /Atualize o app/);
+    // A, fechado pela movimentação ANTES da fatia 4 (como ficou no banco).
+    const ev = await eventoDb(a.evento.id);
+    await prisma().suplementacaoEvento.update({ where: { id: ev.id }, data: { dados: { ...ev.dados, ...patchEvento(1), fechado_por_tipo: 'movimentacao_gado' } } });
     const antes = (await eventoDb(a.evento.id)).dados;
     const antesLote = (await lotesDoEvento(x, a.evento.id))[0].dados;
     const r = ok(await lancar(x, { data: '2027-06-05', anterior: a.evento.id, evento: { ...NOVO }, fechamento: fechamento(a) }));

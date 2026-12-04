@@ -60,7 +60,9 @@ const posicaoSemUso = async (tx, clienteId, empresaId, posicaoId) => {
   if (Number(r.usos) > 0) return false;
   for (const tabela of FONTES_JSON_CAUSAIS) {
     const [x] = /** @type {Array<{n: bigint|number}>} */ (await tx.$queryRawUnsafe(
-      `SELECT count(*) AS n FROM "${tabela}" t WHERE t.cliente_id = $1 AND t.empresa_id = $2 AND strpos(t.dados::text, $3) > 0`,
+      // D-PROD-440: a passagem do cocho que o servidor gravou e cancelou (o movimento foi desfeito) não segura a posição.
+      `SELECT count(*) AS n FROM "${tabela}" t WHERE t.cliente_id = $1 AND t.empresa_id = $2 AND strpos(t.dados::text, $3) > 0
+          AND NOT (COALESCE(t.dados->>'situacao', '') = 'cancelado' AND t.dados ? 'passagem_chave' AND t.dados->>'passagem_chave' <> ('l:' || t.id))`,
       clienteId, empresaId, posicaoId,
     ));
     if (Number(x.n) > 0) return false;

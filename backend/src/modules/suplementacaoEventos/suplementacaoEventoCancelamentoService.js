@@ -51,7 +51,14 @@ import {
 } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { ACAO_AUDITORIA_RECALCULO, aplicarExclusaoComRecalculo, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
 import { CAMPOS_PATCH_PERMITIDOS } from './camposFechamentoEvento.js';
-import { CAMPO_FATORES_APRENDIDOS, desfazerFatoresAprendidos } from './fatorDoGrupoCocho.js';
+import {
+  CAMPOS_EVENTO_FECHAMENTO_PASSAGENS,
+  CAMPOS_LINHA_FECHAMENTO_PASSAGENS,
+  CAMPO_FATORES_APRENDIDOS,
+  desfazerFatoresAprendidos,
+} from './fatorDoGrupoCocho.js';
+import { sincronizarPassagensDoCiclo } from './passagensCocho.js';
+import { desfazerReajusteDoAbastecimento } from './reajusteCocho.js';
 import { CAMPOS_PATCH_PERMITIDOS as CAMPOS_FECHAMENTO_LOTE } from '../suplementacaoLotes/suplementacaoLoteService.js';
 import { SITUACAO_CANCELADO, documentoCancelado, diaDoLancamento, eventosAtivosDoCocho, lerParaAtualizar, textoOuNulo, travarCocho } from './suplementacaoCocho.js';
 
@@ -60,7 +67,13 @@ export const TIPO_OPERACAO_CANCELAMENTO_COCHO = 'cancelamento_lancamento_cocho';
  * Campos que o fechamento grava no evento e a reabertura devolve ao retrato de antes: a lista do PATCH e, desde a
  * D-PROD-438, `fatores_aprendidos` (gravado só pelo servidor no fechamento feito pelo comando de lançamento).
  */
-const CAMPOS_FECHAMENTO_EVENTO = Object.freeze([...CAMPOS_PATCH_PERMITIDOS, CAMPO_FATORES_APRENDIDOS]);
+const CAMPOS_FECHAMENTO_EVENTO = Object.freeze([...CAMPOS_PATCH_PERMITIDOS, CAMPO_FATORES_APRENDIDOS, ...CAMPOS_EVENTO_FECHAMENTO_PASSAGENS]);
+/**
+ * D-PROD-440: o que a reabertura devolve em cada linha do período: o rateio (lista do PATCH) e o fechamento das
+ * passagens que o fechamento pelas passagens fez (a passagem aberta volta a ficar aberta). A deriva é conferida só no
+ * rateio; as passagens são reconstruídas depois (`sincronizarPassagensDoCiclo`).
+ */
+const CAMPOS_REABERTURA_LOTE = Object.freeze([...CAMPOS_FECHAMENTO_LOTE, ...CAMPOS_LINHA_FECHAMENTO_PASSAGENS]);
 const TIPO_LANCAMENTO = 'lancamento_suplementacao';
 const TIPO_SAIDA = 'saida_suplementacao';
 const ENTIDADE_EVENTO = 'SuplementacaoEvento';
@@ -232,7 +245,7 @@ const planejarReabertura = async (tx, cli, { N, P, lotesP, criacaoN, em, operati
     if (!CAMPOS_FECHAMENTO_LOTE.every((k) => mesmoCampo(lote.dados, B.dados_novos, k))) {
       throw bloqueado('periodo_anterior_alterado', { evento_anterior_id: P.id, lote_id: lote.id });
     }
-    lotes.push({ lote, restaurado: restaurar(lote.dados, B.dados_anteriores, CAMPOS_FECHAMENTO_LOTE) });
+    lotes.push({ lote, restaurado: restaurar(lote.dados, B.dados_anteriores, CAMPOS_REABERTURA_LOTE) });
   }
   return { evento: P, restaurado, lotes };
 };
@@ -246,6 +259,10 @@ const mesmaQuantidade = (kg, valor) => {
     return false;
   }
 };
+
+/** As áreas do lançamento (`area_id` e `area_ids`), sem repetir e em ordem. @param {any} dados @returns {string[]} */
+const areasDoLancamento = (dados) =>
+  [...new Set([dados?.area_id, ...(Array.isArray(dados?.area_ids) ? dados.area_ids : [])].filter((v) => typeof v === 'string' && v))].sort();
 
 /**
  * Recusa `gado_movimentado` se há MovimentacaoMapa ativa gravada depois de N nas áreas dele
@@ -279,6 +296,10 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
   const ponto = textoOuNulo(previa.dados?.ponto_suplementacao_id);
   if (documentoCancelado(previa.dados)) throw new AppError('CANCELAMENTO_JA_REALIZADO', 'este lançamento de cocho já foi cancelado', { details: { evento_id: id } });
   if (!ponto) throw bloqueado('sem_recibo');
+  // D-PROD-440: a movimentação do gado trava área → cocho; o cancelamento, a mesma ordem (as áreas do lançamento não
+  // mudam: nenhum PATCH as aceita). Ver o passo 6.
+  const areas = areasDoLancamento(previa.dados);
+  await travarAreas(tx, cli, empresaId, areas);
   await travarCocho(tx, cli, empresaId, ponto);
   const N = await lerParaAtualizar(tx, ENTIDADE_EVENTO, cli, id);
   if (!N || N.empresa_id !== empresaId) throw naoEncontrado();
@@ -308,8 +329,8 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
   //    comandos do ledger do rebanho tomam antes de gravar a MovimentacaoMapa: com elas, ou a
   //    movimentação espera este cancelamento, ou ele a vê e recusa. A checagem se repete logo antes
   //    da auditoria (fim da transação) para os escritores genéricos, que ainda não tomam a trava.
-  const areas = [...new Set([N.dados?.area_id, ...(Array.isArray(N.dados?.area_ids) ? N.dados.area_ids : [])].filter((v) => typeof v === 'string' && v))];
-  await travarAreas(tx, cli, empresaId, areas);
+  //    D-PROD-440: as áreas já foram travadas no passo 3 (antes do cocho, a ordem da movimentação).
+  if (areasDoLancamento(N.dados).join('|') !== areas.join('|')) throw new AppError('CONCURRENCY_CONFLICT', 'o lançamento mudou durante o cancelamento; tente de novo com a mesma operation_id');
   await exigirGadoParado(tx, cli, empresaId, N, areas);
 
   // 7. Recibos do servidor: o do lançamento (único), o rateio dele e o da saída (mesma chave).
@@ -320,8 +341,10 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
       AND "createdAt" >= ${desde} AND "createdAt" <= ${ate} AND response_json->'evento'->>'id' = ${N.id}`);
   if (recibos.length !== 1) throw bloqueado('sem_recibo');
   const reciboLancamento = recibos[0];
-  if (Number(reciboLancamento.response_json?.lotes_gravados) !== lotesN.length) {
-    throw bloqueado('rateio_divergente', { lotes_gravados: reciboLancamento.response_json?.lotes_gravados ?? null, lotes_atuais: lotesN.length });
+  // D-PROD-440: as linhas que o servidor criou para as passagens (gado que entrou no ciclo) não são do lançamento.
+  const lotesDoLancamento = lotesN.filter((l) => l.dados?.passagem_aberta_por?.tipo !== 'evento_rebanho');
+  if (Number(reciboLancamento.response_json?.lotes_gravados) !== lotesDoLancamento.length) {
+    throw bloqueado('rateio_divergente', { lotes_gravados: reciboLancamento.response_json?.lotes_gravados ?? null, lotes_atuais: lotesDoLancamento.length });
   }
   const reciboSaida = await tx.operacaoIdempotente.findUnique({
     where: { cliente_id_operation_key_tipo_operacao: { cliente_id: cli, operation_key: reciboLancamento.operation_key, tipo_operacao: TIPO_SAIDA } },
@@ -421,6 +444,11 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
       const novo = await tx.suplementacaoLote.update({ where: { cliente_id_id: { cliente_id: cli, id: lote.id } }, data: { dados: restaurado } });
       auditorias.push({ acao: 'reabertura', entidade: ENTIDADE_LOTE, entidadeId: lote.id, dadosAnteriores: documentoComoPublico(lote), dadosNovos: documentoComoPublico(novo) });
     }
+    // D-PROD-440: o reajuste que este abastecimento fez (medição no pasto vazio) é desfeito, e as passagens do ciclo
+    // reaberto são reconstruídas (a aberta volta a andar; o resumo do evento também).
+    await desfazerReajusteDoAbastecimento(tx, contexto, { lancamentoId: N.id });
+    const cicloReaberto = await lerParaAtualizar(tx, ENTIDADE_EVENTO, cli, plano.evento.id);
+    await sincronizarPassagensDoCiclo(tx, contexto, { evento: cicloReaberto, origem: { tipo: 'lancamento', id: N.id } });
   }
 
   // 12b. D-PROD-273 (fatia 4): o recálculo do que veio depois (com o evento já cancelado e o período anterior reaberto).
