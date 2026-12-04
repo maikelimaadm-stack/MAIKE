@@ -147,7 +147,8 @@ const fechamentoInvalido = (reason, extra = {}) =>
 /**
  * D-PROD-268 — o fechamento (transição `dias_periodo` nulo → preenchido) diz QUEM fechou:
  *  - `'lancamento'`: `fechado_por_evento_id` é um evento ATIVO do mesmo cocho e empresa, o evento
- *    fechado é o predecessor ATIVO imediato dele e `sobra_kg` do patch é a sobra dele;
+ *    fechado é o predecessor ATIVO imediato dele e `sobra_kg` do patch é a sobra dele (D-PROD-439:
+ *    a sobra MEDIDA, `sobra_medida_kg`, quando ele a tem; senão `sobra_kg`);
  *  - `'movimentacao_gado'`: sem evento; o evento fechado é o ÚLTIMO ativo do cocho.
  * Fora da transição, `fechado_por_*` só passa se for igual ao gravado. Evento sem cocho (legado,
  * sem cadeia de períodos e sem cancelamento) fecha como antes. Senão 409, nada gravado.
@@ -185,8 +186,11 @@ const exigirFechamentoCoerente = async (tx, cli, existente, entrada) => {
   const fechador = fechadorId ? ativos.find((e) => e.id === fechadorId) : null;
   if (!fechador) throw fechamentoInvalido('lancamento_inexistente_ou_cancelado', { fechado_por_evento_id: fechadorId });
   if (ativos[ativos.indexOf(fechador) - 1]?.id !== existente.id) throw fechamentoInvalido('nao_e_o_predecessor', { fechado_por_evento_id: fechadorId });
+  // D-PROD-439: o ciclo fecha com a sobra MEDIDA do lançamento novo (descarte e devolução não são
+  // consumo); o lançamento antigo, sem a medida, fecha com a sobra dele (`sobra_kg`), como antes.
   const sobraPatch = Number(entrada.sobra_kg);
-  const sobraNova = Number(fechador.dados?.sobra_kg ?? 0);
+  const medida = fechador.dados?.sobra_medida_kg;
+  const sobraNova = Number(nulo(medida) ? fechador.dados?.sobra_kg ?? 0 : medida);
   if (!Number.isFinite(sobraPatch) || Math.abs(sobraPatch - sobraNova) > 1e-9) throw fechamentoInvalido('sobra_divergente', { fechado_por_evento_id: fechadorId });
 };
 

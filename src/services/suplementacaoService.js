@@ -489,6 +489,21 @@ const semRedeNoFechamento = () =>
   });
 
 /**
+ * D-PROD-439 — a sobra com que o ciclo anterior FECHA: a sobra MEDIDA do lançamento novo
+ * (`evento.sobra_medida_kg`; descarte e devolução não são consumo), nunca a que fica no cocho
+ * (`sobra_kg`). Lançamento antigo, sem a medida: a sobra que veio no fechamento (`sobraFinal`).
+ * Todo caminho que monta ou refaz o fechamento do lançamento passa por aqui.
+ * @param {any} p payload do lançamento
+ * @returns {{ sobraFinal: number, sobraInformada: boolean|null }}
+ */
+export const sobraDoFechamentoDoLancamento = (p) => {
+  const bruta = p?.evento?.sobra_medida_kg;
+  const medida = bruta === null || bruta === undefined || bruta === '' ? NaN : Number(bruta);
+  if (Number.isFinite(medida) && medida >= 0) return { sobraFinal: medida, sobraInformada: true };
+  return { sobraFinal: p?.fechamento?.sobraFinal ?? 0, sobraInformada: p?.fechamento?.sobraInformada ?? null };
+};
+
+/**
  * D-PROD-437 — prepara (sem gravar) o fechamento do período anterior que vai dentro do comando.
  * `fechamentoAnterior` null = nada a mandar; `fechamento` diz por quê ('nenhum', 'ja_fechado', 'falhou').
  * @param {any} p payload do lançamento
@@ -512,7 +527,14 @@ const prepararFechamentoDoLancamento = async (p) => {
     const { dataFim: _dataFim, ...paraFechar } = p.fechamento;
     // D-PROD-437: sem `fechadoPor` — o servidor grava a origem (o lançamento novo, que só ele conhece o id).
     // D-PROD-438: os dias em que o cocho ficou vazio vêm do lançamento NOVO (`vazio_dias`, só com a sobra medida 0).
-    const preparado = await prepararFechamentoPeriodo({ evento: anterior, ...paraFechar, fechadoPor: null, vazioDias: p.evento?.vazio_dias ?? 0 });
+    // D-PROD-439: fecha com a sobra MEDIDA do lançamento novo (o payload antigo, sem ela, com a que veio).
+    const preparado = await prepararFechamentoPeriodo({
+      evento: anterior,
+      ...paraFechar,
+      ...sobraDoFechamentoDoLancamento(p),
+      fechadoPor: null,
+      vazioDias: p.evento?.vazio_dias ?? 0,
+    });
     // Os lotes do período também têm de vir do servidor (sem eles, o rateio do fechamento sairia errado).
     if (contadorDeCopiasDoAparelho() !== copiasAntes) throw semRedeNoFechamento();
     const { fechado_por_tipo: _tipo, fechado_por_evento_id: _por, ...patchEvento } = /** @type {Record<string, unknown>} */ (preparado.patchEvento ?? {});
@@ -579,7 +601,7 @@ const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso })
  * (`LANCAMENTO_DESATUALIZADO`: outra pessoa lançou ou cancelou nesse meio
  * tempo). Busca no servidor o último lançamento ATIVO do cocho, liga a ele e
  * refaz o fechamento do período dele (dias até a data de fim deste, sobra
- * inicial dele, a sobra medida por quem lançou). A baixa já feita continua: o
+ * inicial dele, a sobra medida por quem lançou — D-PROD-439: `sobra_medida_kg`). A baixa já feita continua: o
  * código não muda, e o servidor devolve a mesma baixa. Outra recusa: payload
  * sem mudança.
  * @param {any} p
@@ -605,8 +627,8 @@ const reajustarLancamentoDoCocho = async (p, { ultimoErro }) => {
         ? {
             diasPeriodo: dias,
             sobraInicial: ultimo.sobra_kg || 0,
-            sobraFinal: p.fechamento?.sobraFinal ?? 0,
-            sobraInformada: p.fechamento?.sobraInformada ?? null,
+            // D-PROD-439: a sobra MEDIDA do lançamento novo (o antigo, sem ela, a que veio no fechamento).
+            ...sobraDoFechamentoDoLancamento(p),
             compartilhado: p.fechamento?.compartilhado,
             dataFim,
           }
