@@ -2047,7 +2047,8 @@ const fatiasLegiveis = (fatias, { comDestino = false } = {}) => {
  * @param {{auth: any}} ctx
  * @param {{ empresaId: string, movimentoId: string, produto: any, local: { id: string, nome?: string|null }, dia: string,
  *   origem: { operacaoId: string, motivoEstorno: string }, numeroMovimento?: string|number,
- *   vinculo?: { pontoSuplementacaoId?: string|null, quantidadeKg?: any }, exigirUltimo?: boolean }} a
+ *   vinculo?: { pontoSuplementacaoId?: string|null, quantidadeKg?: any }, exigirUltimo?: boolean,
+ *   ignorarIds?: string[] }} a  D-PROD-443: `ignorarIds` — movimentos posteriores que não impedem o estorno (a devolução do mesmo lançamento e o estorno dela)
  * @returns {Promise<{ movimento: any, original: { id: string, numero_movimentacao: string }, quantidade: any, valor_total: any,
  *   fatias: Array<{ lote_id: string, quantidade: any }> }>}
  */

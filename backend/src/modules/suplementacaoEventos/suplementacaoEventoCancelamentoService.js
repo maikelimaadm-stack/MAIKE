@@ -394,9 +394,10 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
   /** @type {import('../estoqueRecalculo/estoqueExclusaoRecalculo.js').PlanoRecalculo[]} */
   let planos = [];
   // D-PROD-443: os locais e os produtos da baixa E da devolução, numa trava só (a ordem do protocolo: locais → produtos).
+  /** @type {Array<{ id: string, field: 'local_origem_id'|'local_destino_id', exigirAtivo: boolean }>} */
   const pedidosLocais = [
-    ...(M ? [{ id: M.local_estoque_origem, field: 'local_origem_id', exigirAtivo: false }] : []),
-    ...(D && D.local_estoque_destino !== M?.local_estoque_origem ? [{ id: D.local_estoque_destino, field: 'local_destino_id', exigirAtivo: false }] : []),
+    ...(M ? [{ id: M.local_estoque_origem, field: /** @type {const} */ ('local_origem_id'), exigirAtivo: false }] : []),
+    ...(D && D.local_estoque_destino !== M?.local_estoque_origem ? [{ id: D.local_estoque_destino, field: /** @type {const} */ ('local_destino_id'), exigirAtivo: false }] : []),
   ];
   const locais = pedidosLocais.length ? await exigirLocaisEstoque(tx, cli, pedidosLocais) : new Map();
   if (M || D) await travarProdutosEstoque(tx, cli, empresaId, [M?.produto_id, D?.produto_id]);
