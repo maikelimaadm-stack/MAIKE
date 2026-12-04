@@ -12257,4 +12257,31 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Só no APK novo:** a parte nativa (plugin `AvisoDeEnvio` com `configurarAvisoDeTarefas`/`pararAvisoDeTarefas` e o novo canal "Tarefas novas") só existe no APK gerado a partir desta mudança; no APK antigo, no iPhone e na web nada acontece. O APK de teste usa a API de produção: o aviso só chega depois do merge na `main`.
 - **Testes:** `backend/tests/avisoDeTarefaD436.test.mjs` (AT-01..04), `tests/smoke/avisoDeTarefaD436.test.js` (AT-05..08). Relatório: `docs/engineering/MAIKE-AVISO-TAREFA-D436-REPORT.md`.
 
-<!-- Próxima decisão: D-PROD-437 -->
+## D-PROD-437 — Cocho de suplementação, fatia 1: dados novos e gravação única
+
+**Data:** 2026-12-04 · **Origem:** missão "Cocho de suplementação — lógica e contas" do proprietário (5 fatias, uma PR por fatia); esta é a fatia 1 (dados). Substitui o prompt antigo de ajustes do cocho (escore em 5 notas, régua +20/−20, foto sorteada não valem mais; nada dele estava no repositório) · **Migration:** `20261206100000_leitura_cocho_sobra` (EXPAND: 5 colunas novas anuláveis na LEITURACOCHO) · **APK:** não precisa · **Relatório:** [`MAIKE-COCHO-FATIA1-D437-REPORT.md`](./MAIKE-COCHO-FATIA1-D437-REPORT.md)
+
+> **Numeração:** a D-PROD-436 indica `Próxima decisão: D-PROD-437`, que é esta; o marcador passa a D-PROD-438. Conferir de novo antes do merge (regra A5).
+
+- **Lançamento do cocho (SuplementacaoEvento, documento JSON, sem migration):** campos novos opcionais `sobra_medida_kg`, `sobra_descartada_kg` + `sobra_motivo_descarte` (MOLHADO · EMPEDRADO · SUJO · MOFADO), `sobra_devolvida_estoque_kg`, `vazio_dias`, `cocho_precisa` (NADA · LIMPAR · CONSERTAR), `dias_ate_voltar`, `quantidade_sugerida_kg`. `sobra_kg` continua sendo a sobra que FICA. Regra única no servidor (`camposSobraLancamento.js`, `normalizarSobraDoLancamento`): descartada + devolvida ≤ medida; `sobra_kg` = medida − descartada − devolvida (o servidor preenche quando falta); motivo obrigatório com descarte; `vazio_dias` só com medida 0. Vale no comando e no POST genérico. Registro antigo, sem os campos, continua válido.
+- **Leitura de cocho:** colunas novas anuláveis `sobra_estimada_kg`, `sobra_esperada_kg`, `desvio_percentual`, `motivo_desvio` (MAIS_ANIMAIS · PASTO_FRACO · PERDA · AGUA_LONGE · PASTO_BOM · COCHO_RUIM · GADO_SAIU · OUTRO), `cocho_precisa`. O serviço aceita e devolve; **o escore continua obrigatório nesta fatia**. Tornar escore/acesso/estrutura anuláveis é `DROP NOT NULL` em tabela antiga, que o classificador do deploy só aceita como CONTRACT (decisão e release próprias): fica para a fatia 4, junto com a troca do formulário.
+- **Gravação única:** o comando `lancamento-com-lotes` aceita `fechamento_anterior` (`evento_id`, `patch_evento`, `patches_lote`) e grava o lançamento novo **e** o fechamento do ciclo anterior na MESMA transação e com o MESMO `operation_id`. O servidor confere o patch com as mesmas regras do PATCH (lista fechada, tipos, sobra igual à do evento novo) e **põe ele mesmo** a origem (`fechado_por_tipo = 'lancamento'`, `fechado_por_evento_id` = o novo). Anterior já fechado: não mexe (`fechamento: 'ja_fechado'`). Qualquer erro desfaz tudo. O fingerprint continua `{ evento, lotes }` (recibos antigos dão replay). Sem `fechamento_anterior` o comando funciona como antes (apps antigos).
+- **App:** `executarLancamentoDoCocho` prepara o fechamento **antes** de qualquer escrita (antes da baixa do estoque) e manda tudo no comando; o PATCH separado depois do lançamento saiu. Sem rede na preparação: nada é gravado e o motor tenta de novo. O fechamento pela movimentação do gado continua por PATCH. Fila: mesmo formato (versão 1).
+- **Datas (servidor):** data do abastecimento depois de hoje no fuso da fazenda → 400 `data_futura`; antes do último abastecimento ATIVO do cocho → 409 `DATA_ANTERIOR_AO_ULTIMO_ABASTECIMENTO` "Já existe abastecimento em DD/MM/AAAA. Para corrigir, edite aquele lançamento."; mesma data ou data passada posterior → aceita (lançamento atrasado). Conferido sob a trava do cocho.
+- **Fora desta fatia:** as contas novas (dias de consumo, fator, sugestão) são a fatia 2; o formulário em 2 passos, a fatia 3; a leitura como ajuste, a fatia 4; devolução e perda no estoque, a fatia 5.
+- **Testes:** `backend/tests/cochoFatia1D437.test.mjs` (T1-01..T1-26); app: `tests/smoke/lancamentoCochoOffline.test.js` (LCO-17..21), `tests/smoke/leituraCochoOffline.test.js` (LO-06), `tests/smoke/leituraCocho.test.jsx`; deploy: `scripts/tests/deploy/premerge-migrate.test.mjs` (B57a..c), `preflight-schema.test.mjs`.
+
+**Nota de aplicação (2026-12-04).** A migration `20261206100000_leitura_cocho_sobra` foi aplicada em produção às 09:12:09 UTC, **antes do merge**, pelo **caminho B**: o conector do banco, numa única `execute_sql` dentro de uma transação, com:
+- uma guarda (91 concluídas, 0 abertas, a migration ainda não registrada, as colunas ausentes);
+- o conteúdo do `migration.sql`;
+- o `INSERT` em `_prisma_migrations` com o checksum pinado.
+
+O proprietário autorizou no chat ("GO migration"), e isso fica registrado como desvio da D-PROD-74 só para esta migration. Conferência depois:
+- 92 concluídas e 0 abertas;
+- checksum igual ao pinado;
+- as 5 colunas novas anuláveis;
+- escore, acesso e estrutura continuam `NOT NULL`.
+
+`SCHEMA_APPLIED_PROD: SIM`. O registro está no §7 do [runbook](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
+
+<!-- Próxima decisão: D-PROD-438 -->

@@ -269,6 +269,9 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-415 (etapa 3D): CONTRACT — os nomes do plano nas colunas da entrada (numero_entrada, tipo, area_destino_*),
   // com o índice único e a FK renomeados; nada apagado (entrada em MIGRATIONS_CONTRACT_APROVADAS).
   '20261205100000_rebanho_cadanimais_renomes_contract': '87fae5a710d21d02ba916644ff2941f1af150074ea4ff528192a4a048c722185',
+  // D-PROD-437 (cocho, fatia 1): EXPAND — 5 colunas anuláveis, sem DEFAULT, na LEITURACOCHO (sobra estimada e esperada,
+  // desvio, motivo do desvio e o que o cocho precisa). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
+  '20261206100000_leitura_cocho_sobra': '323e6faab3786cb214dc9537195a5af94767e189bbce917c7bee9ffa944e1b2f',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([

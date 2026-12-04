@@ -405,8 +405,12 @@ export const aplicarFechamentoSeAindaAberto = async (preparado) => {
 };
 
 /**
- * Fecha o período: calcula e grava o evento e cada lote (lançamento novo no
- * cocho, que fecha o período anterior DEPOIS de gravar o novo).
+ * Fecha o período: calcula e grava o evento e cada lote por PATCH separado.
+ *
+ * D-PROD-437: o lançamento novo no cocho NÃO passa mais por aqui — o
+ * fechamento vai dentro do comando `lancamento-com-lotes`
+ * (`fechamento_anterior`, ver `executarLancamentoDoCocho`). Fica para quem
+ * ainda fecha por PATCH (o servidor continua aceitando).
  *
  * Mesmos valores do legado. Agora todas as leituras vêm antes da primeira
  * escrita: uma falha de leitura não deixa mais o evento fechado e os lotes não.
@@ -453,15 +457,20 @@ const custoDaSaida = (movimento) => {
 };
 
 /**
- * Os três passos do lançamento, na ordem e seguros para repetir com o MESMO
+ * Os passos do lançamento, na ordem e seguros para repetir com o MESMO
  * código (o motor reenvia depois de uma queda):
+ *  0. D-PROD-437: o fechamento do período anterior é PREPARADO antes de
+ *     qualquer escrita, com os dados do servidor (só leituras). Só fecha o que
+ *     está aberto; fechado (por outro, ou por este mesmo lançamento numa
+ *     tentativa anterior), não manda nada. Sem rede (ou com a cópia do
+ *     aparelho) nesta preparação, nada é gravado — nem a baixa — e o motor
+ *     tenta tudo de novo;
  *  1. a baixa do depósito (`saida-suplementacao`, deduplicada pelo código);
- *  2. o lançamento com os lotes (`lancamento-com-lotes`, deduplicado pelo código);
- *  3. o fechamento do período anterior, calculado AGORA com os dados do
- *     servidor. Só fecha o que está aberto ou que este mesmo lançamento já
- *     fechou (refazer grava os mesmos valores); fechado por outro, não mexe.
- *     Recusa do servidor no fechamento não desfaz o lançamento (como na tela
- *     com internet); falta de rede, sim, faz o motor tentar tudo de novo.
+ *  2. o lançamento com os lotes (`lancamento-com-lotes`, deduplicado pelo
+ *     código), levando DENTRO dele o fechamento preparado
+ *     (`fechamento_anterior`): o servidor grava o lançamento e fecha o período
+ *     anterior na mesma transação (antes era um PATCH separado depois do
+ *     comando, que podia falhar sozinho e deixar o período aberto).
  *
  * Erro nos passos 1–2 sai com `saidaFeita` (a baixa já gravada, se houve) e
  * `mensagemDaFila` (o que fazer, na lista de envio).
@@ -476,7 +485,53 @@ const semRedeNoFechamento = () =>
     resource: 'SuplementacaoEvento',
   });
 
+/**
+ * D-PROD-437 — prepara (sem gravar) o fechamento do período anterior que vai dentro do comando.
+ * `fechamentoAnterior` null = nada a mandar; `fechamento` diz por quê ('nenhum', 'ja_fechado', 'falhou').
+ * @param {any} p payload do lançamento
+ * @returns {Promise<{ fechamentoAnterior: null | { evento_id: string, patch_evento: Record<string, unknown>, patches_lote: Array<{ id: string, patch: Record<string, unknown> }> }, fechamento: 'nenhum'|'ja_fechado'|'falhou'|null }>}
+ */
+const prepararFechamentoDoLancamento = async (p) => {
+  if (!p.fechamento || !p.evento_anterior_id) return { fechamentoAnterior: null, fechamento: 'nenhum' };
+  // D-PROD-307: o fechamento lê pelo servidor. Sem internet agora, as leituras viriam da cópia do
+  // aparelho: o motor tenta tudo de novo (D-PROD-437: antes de qualquer escrita, nem a baixa sai).
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw semRedeNoFechamento();
+  const copiasAntes = contadorDeCopiasDoAparelho();
+  try {
+    const anterior = (await listEventos()).find((e) => e?.id === p.evento_anterior_id) || null;
+    // Leu a cópia do aparelho (a rede não respondeu a tempo): ela pode não ter o anterior,
+    // ou tê-lo aberto quando já foi fechado. Não decide com ela.
+    if (contadorDeCopiasDoAparelho() !== copiasAntes) throw semRedeNoFechamento();
+    // D-PROD-437: fechado (por outro, ou por este lançamento numa tentativa que subiu sem a
+    // resposta chegar) → não manda fechamento; o servidor devolve o lançamento já gravado.
+    const aberto = anterior && (anterior.dias_periodo === null || anterior.dias_periodo === undefined);
+    if (!aberto) return { fechamentoAnterior: null, fechamento: 'ja_fechado' };
+    const { dataFim: _dataFim, ...paraFechar } = p.fechamento;
+    // D-PROD-437: sem `fechadoPor` — o servidor grava a origem (o lançamento novo, que só ele conhece o id).
+    const preparado = await prepararFechamentoPeriodo({ evento: anterior, ...paraFechar, fechadoPor: null });
+    // Os lotes do período também têm de vir do servidor (sem eles, o rateio do fechamento sairia errado).
+    if (contadorDeCopiasDoAparelho() !== copiasAntes) throw semRedeNoFechamento();
+    const { fechado_por_tipo: _tipo, fechado_por_evento_id: _por, ...patchEvento } = /** @type {Record<string, unknown>} */ (preparado.patchEvento ?? {});
+    return {
+      fechamentoAnterior: {
+        evento_id: String(anterior.id),
+        patch_evento: patchEvento,
+        patches_lote: (preparado.patchesDeLote ?? []).map(({ id, patch }) => ({ id, patch })),
+      },
+      fechamento: null,
+    };
+  } catch (erro) {
+    // D-PROD-307: só a RECUSA do servidor (numa leitura) deixa o fechamento para trás e o lançamento
+    // segue sem ele (como na tela com internet). Rede, sessão vencida ou erro passageiro: o motor
+    // tenta de novo — e nada foi gravado ainda.
+    if (classificarFalhaDeEnvio(erro) !== 'recusado') throw erro;
+    return { fechamentoAnterior: null, fechamento: 'falhou' };
+  }
+};
+
 const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso }) => {
+  // D-PROD-437: leituras antes de qualquer escrita — o fechamento sai pronto daqui.
+  const { fechamentoAnterior, fechamento: semFechamento } = await prepararFechamentoDoLancamento(p);
   let movimentacao = null;
   /** @type {any[]} */
   let avisos = [];
@@ -491,15 +546,16 @@ const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso })
     });
   }
   const evento = { ...p.evento, movimentacao_estoque_id: movimentacao?.id ?? null, custo_unitario_kg: custoDaSaida(movimentacao) };
-  let novoEvento;
+  let resposta;
   try {
-    const resposta = await comandoLancamentoComLotes({
+    resposta = await comandoLancamentoComLotes({
       operation_id: operationId,
       evento,
       lotes: Array.isArray(p.lotes) ? p.lotes : [],
       ...(p.evento_anterior_id !== undefined ? { evento_anterior_id: p.evento_anterior_id ?? null } : {}),
+      // D-PROD-437: o fechamento do período anterior na MESMA gravação do lançamento.
+      ...(fechamentoAnterior ? { fechamento_anterior: fechamentoAnterior } : {}),
     });
-    novoEvento = resposta.evento;
   } catch (erro) {
     if (movimentacao) {
       /** @type {any} */ (erro).saidaFeita = movimentacao;
@@ -507,37 +563,11 @@ const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso })
     }
     throw erro;
   }
-
-  let fechamento = /** @type {'nenhum'|'feito'|'ja_fechado'|'falhou'} */ ('nenhum');
-  if (p.fechamento && p.evento_anterior_id) {
-    // D-PROD-307: o fechamento lê e grava pelo servidor. Sem internet agora, as gravações
-    // iriam para a fila antiga (fora de ordem) e as leituras viriam da cópia do aparelho:
-    // o motor tenta tudo de novo (os passos 1 e 2 são deduplicados pelo código).
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw semRedeNoFechamento();
-    const copiasAntes = contadorDeCopiasDoAparelho();
-    try {
-      const anterior = (await listEventos()).find((e) => e?.id === p.evento_anterior_id) || null;
-      // Leu a cópia do aparelho (a rede não respondeu a tempo): ela pode não ter o anterior,
-      // ou tê-lo aberto quando já foi fechado. Não decide com ela.
-      if (contadorDeCopiasDoAparelho() !== copiasAntes) throw semRedeNoFechamento();
-      const aberto = anterior && (anterior.dias_periodo === null || anterior.dias_periodo === undefined || anterior.fechado_por_evento_id === novoEvento?.id);
-      if (aberto) {
-        const { dataFim: _dataFim, ...paraFechar } = p.fechamento;
-        await fecharPeriodoSuplementacao({ evento: anterior, ...paraFechar, fechadoPorEventoId: novoEvento.id });
-        fechamento = 'feito';
-      } else {
-        fechamento = 'ja_fechado';
-      }
-    } catch (erro) {
-      // D-PROD-307: só a RECUSA do servidor deixa o fechamento para trás (como na tela com
-      // internet). Rede, sessão vencida ou erro passageiro do servidor (trava concorrente,
-      // erro interno): o motor tenta de novo — antes o lançamento era dado como enviado e o
-      // período anterior ficava aberto sem aviso.
-      if (classificarFalhaDeEnvio(erro) !== 'recusado') throw erro;
-      fechamento = 'falhou';
-    }
-  }
-  return { evento: novoEvento, movimentacao, fechamento, avisos };
+  // D-PROD-437: com fechamento mandado, o que o servidor fez ('feito' | 'ja_fechado' | 'nenhum').
+  const fechamento = /** @type {'nenhum'|'feito'|'ja_fechado'|'falhou'} */ (
+    fechamentoAnterior ? (typeof resposta?.fechamento === 'string' ? resposta.fechamento : 'nenhum') : semFechamento ?? 'nenhum'
+  );
+  return { evento: resposta?.evento, movimentacao, fechamento, avisos };
 };
 
 /**
@@ -580,6 +610,8 @@ const reajustarLancamentoDoCocho = async (p, { ultimoErro }) => {
   };
 };
 
+// D-PROD-437: o payload guardado continua o MESMO (versão 1): o fechamento é montado no envio, a partir de
+// `fechamento` + `evento_anterior_id` — os registros já na fila sobem com o fechamento dentro do comando.
 registrarTipoDeEnvio({
   tipo: TIPO_LANCAMENTO_COCHO,
   versao: 1,

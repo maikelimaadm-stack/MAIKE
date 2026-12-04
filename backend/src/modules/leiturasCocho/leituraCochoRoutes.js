@@ -11,7 +11,7 @@
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { querystringListagemEmpresa } from '../../shared/http/listQueryLimit.js';
-import { listar, criar, excluir, ESCORES, ACESSOS, ESTRUTURAS, mudancas } from './leituraCochoService.js';
+import { listar, criar, excluir, ESCORES, ACESSOS, ESTRUTURAS, MOTIVOS_DESVIO, COCHO_PRECISA, mudancas } from './leituraCochoService.js';
 import { schemaMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
@@ -33,6 +33,13 @@ const CRIAR_SCHEMA = {
       acesso: { type: ['string', 'null'], enum: [...ACESSOS, null] },
       estrutura: { type: ['string', 'null'], enum: [...ESTRUTURAS, null] },
       observacoes: { type: ['string', 'null'], maxLength: 2000 },
+      // D-PROD-437 (fatia 1): sobra estimada × esperada, desvio, motivo e o que o cocho precisa. Opcionais; faixas e
+      // valores conferidos no serviço (400 com field/reason).
+      sobra_estimada_kg: { type: ['number', 'null'] },
+      sobra_esperada_kg: { type: ['number', 'null'] },
+      desvio_percentual: { type: ['number', 'null'] },
+      motivo_desvio: { type: ['string', 'null'], enum: [...MOTIVOS_DESVIO, null] },
+      cocho_precisa: { type: ['string', 'null'], enum: [...COCHO_PRECISA, null] },
       // D-PROD-296: código único do app (reenvio sem internet não duplica). Opcional.
       operation_id: { type: 'string', minLength: 8, maxLength: 128 },
     },
