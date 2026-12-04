@@ -16,6 +16,7 @@
 import { safeDivide } from "./pecuariaUtils";
 import { buildTimeWeightedLoteAllocations } from "../suplementacao/timeWeightedAllocation";
 import { calcularFechamentoConsumo, pesoMedioDoPeriodo, PATCH_REABERTURA_CONSUMO } from "@/domain/suplementacao/fechamentoConsumo";
+import { diasDeConsumo } from "@/domain/suplementacao/contasDoCocho";
 
 export const parseDateLocal = (value) => {
   if (!value) return null;
@@ -158,7 +159,15 @@ export function calcularConsumoLotesPonderadoPorTempo({
  * O `??` de cada campo preserva o fallback do legado: quando não há alocação
  * ponderada para o lote, vale o rateio simples por cabeças.
  *
- * @returns {{consumoTotal: number, consumoDiarioGrupo: number, consumoPorCabecaDia: number,
+ * D-PROD-438 (fatia 2): as contas por dia usam os DIAS DE CONSUMO — os dias do
+ * calendário menos os dias em que o cocho ficou vazio (`vazioDias`, do
+ * lançamento novo) e os dias sem grupo no pasto (`diasSemGrupo`; 0 por ora).
+ * Consumo/dia, g/cab/dia, %PV, custo/cab/dia, farol e o total de cada linha
+ * saem sobre eles; o total do período não muda (Σ das linhas = consumo).
+ * `dias_periodo` continua o calendário (o nível do cocho e o histórico leem) e
+ * o patch do evento grava `dias_consumo`. Sem vazio, tudo igual a antes.
+ *
+ * @returns {{consumoTotal: number, consumoDiarioGrupo: number, consumoPorCabecaDia: number, diasConsumo: number,
  *            fechamentoConsumo: ReturnType<typeof calcularFechamentoConsumo>,
  *            patchEvento: object, patchesDeLote: Array<{id: string, patch: object}>}}
  */
@@ -177,15 +186,22 @@ export function calcularFechamentoDePeriodo({
   compartilhado = false,
   // D-PROD-212: custo da sobra herdada ({ camadas, custoAnteriorKg }); null = tudo ao custo do lançamento.
   sobraHerdada = null,
+  // D-PROD-438: dias que o cocho ficou vazio (`vazio_dias` do lançamento novo) e dias sem grupo no pasto.
+  vazioDias = 0,
+  diasSemGrupo = 0,
 }) {
   const sobraInicialKg = Number(sobraInicial ?? evento.sobra_kg ?? 0) || 0;
+  const diasConsumo = diasDeConsumo({ diasPeriodo, vazioDias, diasSemGrupo });
   const { consumoTotal, consumoDiarioGrupo, consumoPorCabecaDia } = calcularConsumo({
     fornecido: evento.quantidade_total_kg,
     sobraFinal,
     sobraInicial: sobraInicial ?? evento.sobra_kg,
-    diasPeriodo,
+    diasPeriodo: diasConsumo,
     totalCabecas: evento.total_cabecas_afetadas,
   });
+  // A alocação ponderada conta cabeças × dias do CALENDÁRIO (o rebanho no pasto); o total dela já soma o consumo do
+  // período. Só o por cabeça por dia passa para os dias de consumo (sem vazio, a razão é 1 e nada muda).
+  const razaoDosDias = Number(diasPeriodo) > 0 ? Number(diasPeriodo) / diasConsumo : 1;
 
   const alocacaoMap = new Map((alocacoes || []).map((item) => [item.loteId, item]));
 
@@ -195,8 +211,10 @@ export function calcularFechamentoDePeriodo({
     const alocacao = alocacaoMap.get(chaveDaLinha(loteSupl));
     const percentualLote = alocacao?.percentualParticipacao ?? safeDivide(loteSupl.cabecas_na_area, evento.total_cabecas_afetadas);
     const consumoDiarioLote = consumoDiarioGrupo * percentualLote;
-    const consumoCabecaLote = alocacao?.consumoPorCabecaDiaKg ?? safeDivide(consumoDiarioLote, loteSupl.cabecas_na_area);
-    const consumoTotalLotePeriodo = alocacao?.consumoTotalLotePeriodoKg ?? consumoDiarioLote * diasPeriodo;
+    const consumoCabecaLote = alocacao?.consumoPorCabecaDiaKg != null
+      ? alocacao.consumoPorCabecaDiaKg * razaoDosDias
+      : safeDivide(consumoDiarioLote, loteSupl.cabecas_na_area);
+    const consumoTotalLotePeriodo = alocacao?.consumoTotalLotePeriodoKg ?? consumoDiarioLote * diasConsumo;
 
     return {
       id: loteSupl.id,
@@ -217,7 +235,7 @@ export function calcularFechamentoDePeriodo({
   const fechamentoConsumo = calcularFechamentoConsumo({
     evento,
     consumoTotalKg: consumoTotal,
-    diasPeriodo,
+    diasPeriodo: diasConsumo,
     sobraInformada,
     faixaPercentual,
     custoUnitarioKg,
@@ -239,10 +257,12 @@ export function calcularFechamentoDePeriodo({
     consumoTotal,
     consumoDiarioGrupo,
     consumoPorCabecaDia,
+    diasConsumo,
     fechamentoConsumo,
     patchEvento: {
       sobra_kg: Number(sobraFinal || 0),
       dias_periodo: diasPeriodo,
+      dias_consumo: diasConsumo,
       consumo_diario_grupo_kg: consumoDiarioGrupo,
       ...fechamentoConsumo,
     },
@@ -253,6 +273,8 @@ export function calcularFechamentoDePeriodo({
 /** Patch que reabre um período: métricas de consumo zeradas no evento (D-PROD-206: e o fechamento do consumo). */
 export const PATCH_REABERTURA_EVENTO = Object.freeze({
   dias_periodo: null,
+  // D-PROD-438
+  dias_consumo: null,
   consumo_diario_grupo_kg: null,
   ...PATCH_REABERTURA_CONSUMO,
 });

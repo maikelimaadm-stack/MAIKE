@@ -405,8 +405,10 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
     limite.setDate(limite.getDate() - 7);
     const fechados = eventosRecentes.filter((evento) => evento?.dias_periodo > 0 && new Date(evento.data_lancamento) >= limite && (evento.total_cabecas_afetadas || 0) > 0 && (evento.consumo_diario_grupo_kg || 0) > 0);
     if (!fechados.length) return 0;
-    const totalAnimalDias = fechados.reduce((sum, evento) => sum + ((evento.total_cabecas_afetadas || 0) * (evento.dias_periodo || 0)), 0);
-    const totalConsumido = fechados.reduce((sum, evento) => sum + ((evento.consumo_diario_grupo_kg || 0) * (evento.dias_periodo || 0)), 0);
+    // D-PROD-438: o consumo/dia gravado é sobre os dias de consumo (sem os dias de cocho vazio); evento antigo, dias_periodo.
+    const diasDeConsumoDo = (evento) => evento.dias_consumo ?? evento.dias_periodo ?? 0;
+    const totalAnimalDias = fechados.reduce((sum, evento) => sum + ((evento.total_cabecas_afetadas || 0) * diasDeConsumoDo(evento)), 0);
+    const totalConsumido = fechados.reduce((sum, evento) => sum + ((evento.consumo_diario_grupo_kg || 0) * diasDeConsumoDo(evento)), 0);
     return safeDivide(totalConsumido, totalAnimalDias);
   })();
 
@@ -657,7 +659,8 @@ export default function FormularioLancamentoSuplementacao({ ponto, onSubmit, onC
           lote_id: lote.id,
           lote_nome: lote.nome,
           categoria: lote.categoria,
-          fator_consumo: 1,
+          // D-PROD-438: o fator do grupo, vindo da posição (nulo = ainda não aprendeu = 1).
+          fator_consumo: lote.fator_consumo ?? 1,
           peso_medio_lote_kg: pesoMedioLote || null,
           // D-PROD-203: %PV deste lote (regra da categoria ou o padrão; 0 = não consome) e o esperado dele.
           percentual_pv_lote: doLote && !baseEmGramas ? doLote.percentualPV : null,
