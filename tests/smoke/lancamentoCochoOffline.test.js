@@ -588,8 +588,10 @@ describe('D-PROD-437 — o fechamento do período anterior dentro do comando do 
     await motor.sincronizar();
     const comando = srv.chamadas.find((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes');
     expect(comando.corpo.evento).toMatchObject(camposNovos);
-    // O fechamento do anterior leva a sobra que FICA no cocho (a mesma do lançamento novo).
-    expect(comando.corpo.fechamento_anterior.patch_evento.sobra_kg).toBe(9);
+    // D-PROD-439: o fechamento do anterior leva a sobra MEDIDA (12), nunca a que fica (9) — mesmo que o
+    // fechamento guardado na fila tenha vindo com a que fica.
+    expect(comando.corpo.fechamento_anterior.patch_evento.sobra_kg).toBe(12);
+    expect(comando.corpo.fechamento_anterior.patch_evento.sobra_informada).toBe(true);
   });
 
   it('LCO-21 cocho vazio: `vazio_dias` passa pela fila e chega ao comando', async () => {
@@ -606,5 +608,32 @@ describe('D-PROD-437 — o fechamento do período anterior dentro do comando do 
     const comando = srv.chamadas.find((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes');
     expect(comando.corpo.evento).toMatchObject({ sobra_medida_kg: 0, vazio_dias: 2, cocho_precisa: 'NADA' });
     expect(comando.corpo).not.toHaveProperty('fechamento_anterior');
+  });
+
+  it('LCO-22 D-PROD-439 "Tentar de novo" (o cocho mudou): o fechamento refeito usa a sobra MEDIDA do lançamento (E4: 40, não 10)', async () => {
+    const srv = servidor();
+    vi.stubGlobal('fetch', srv.fetch);
+    const { sup, motor } = await carregar();
+    online = false;
+    // E4: medida 40, descartou 30 (MOLHADO), fica 10. O fechamento guardado veio com a que fica.
+    const e4 = { sobra_medida_kg: 40, sobra_descartada_kg: 30, sobra_motivo_descarte: 'MOLHADO', sobra_kg: 10 };
+    await sup.registrarLancamentoDoCocho(
+      { saida: null, evento: evento({ data_lancamento: '2026-11-14', ...e4 }), lotes: [], eventoAnterior: srv.eventos[0], fechamento: { ...fechamento(), sobraFinal: 10, dataFim: '2026-11-14' } },
+      { operationId: 'op-lanc-0022' }
+    );
+    srv.eventos.push({ id: 'ev-2', empresa_id: EMP, ponto_suplementacao_id: 'c1', data_lancamento: '2026-11-12', quantidade_total_kg: 300, sobra_kg: 0, total_cabecas_afetadas: 50, dias_periodo: null, createdAt: '2026-11-12T10:00:00Z' });
+    srv.falharLancamento = 'LANCAMENTO_DESATUALIZADO';
+    online = true;
+    expect((await motor.sincronizar()).atencao).toBe(1);
+
+    srv.falharLancamento = null;
+    expect(await motor.tentarDeNovo('op-lanc-0022')).toBe(true);
+    await motor.sincronizar();
+    const lancado = srv.chamadas.filter((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes').pop();
+    expect(lancado.corpo.evento_anterior_id).toBe('ev-2');
+    expect(lancado.corpo.evento).toMatchObject(e4);
+    // Base 300 − medida 40 = 260 consumidos (e não 290); o ciclo novo começa com os 10 que ficaram.
+    expect(lancado.corpo.fechamento_anterior.patch_evento).toMatchObject({ dias_periodo: 2, sobra_kg: 40, sobra_informada: true });
+    expect(lancado.corpo.fechamento_anterior.patch_evento.consumo_diario_grupo_kg * 2).toBeCloseTo(260, 6);
   });
 });

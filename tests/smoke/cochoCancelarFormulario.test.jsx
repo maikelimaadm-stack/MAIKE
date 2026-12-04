@@ -7,7 +7,8 @@
  *  CF-3. 409 SUPLEMENTACAO_REGISTRO_CANCELADO (o reenvio achou o lançamento já cancelado em outra
  *        tela): frase própria, sem fechar o anterior, sem "registrada com sucesso", e a próxima
  *        tentativa é OUTRA operação (nova baixa, nova chave).
- * Montagem copiada de suplementacaoLancamentoBase.test.jsx (mesmos mocks).
+ * Montagem copiada de suplementacaoLancamentoBase.test.jsx (mesmos mocks). D-PROD-439: o lançamento é em 2
+ * passos — `montar` preenche o passo 1 (sobra 0) e vai ao passo 2 ("Continuar").
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -65,7 +66,7 @@ const posicao = (id, nome, cab, extra = {}) => ({ id, posicao_id: id, __posicao:
 const projecao = (peso) => ({ disponivel: true, peso_kg: peso });
 
 const assentar = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-// O primeiro "0,00" é a quantidade fornecida (o segundo, a sobra).
+// No passo 2 o único "0,00" é a quantidade colocada (a sobra é do passo 1).
 const campoKg = () => /** @type {HTMLInputElement} */ (screen.getAllByPlaceholderText("0,00")[0]);
 const salvar = async () => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Salvar novo ciclo" })); });
@@ -80,8 +81,12 @@ const montar = async () => {
     render(<QueryClientProvider client={client}><FormularioLancamentoSuplementacao ponto={PONTO} onCancel={onCancel} /></QueryClientProvider>);
   });
   await assentar();
+  // D-PROD-439: passo 1 (sobra 0) → "Continuar" → passo 2.
+  const sobra = await screen.findByLabelText(/Sobra no cocho \(kg\)/);
+  await act(async () => { fireEvent.change(sobra, { target: { value: "0" } }); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Continuar" })); });
   await screen.findByText(/Data do abastecimento/);
-  await waitFor(() => expect(screen.getByText(/cabeças/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/animais/)).toBeTruthy());
   return { onCancel };
 };
 

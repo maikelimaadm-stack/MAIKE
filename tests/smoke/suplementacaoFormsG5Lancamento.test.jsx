@@ -70,8 +70,12 @@ describe("G5-1 — lançamento do cocho com muitos pastos", () => {
       render(<QueryClientProvider client={client}><FormularioLancamentoSuplementacao ponto={PONTO} onCancel={() => {}} /></QueryClientProvider>);
     });
     await assentar();
+    // D-PROD-439: passo 1 (sobra 0) → "Continuar" → passo 2.
+    const sobra = await screen.findByLabelText(/Sobra no cocho \(kg\)/);
+    await act(async () => { fireEvent.change(sobra, { target: { value: "0" } }); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Continuar" })); });
     await screen.findByText(/Data do abastecimento/);
-    await waitFor(() => expect(screen.getByText(/cabeças/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/animais/)).toBeTruthy());
 
     const nomesCompletos = AREAS.map((a) => a.nome).join(", ");
     expect(nomesCompletos.length).toBeGreaterThan(255);

@@ -224,12 +224,12 @@ const patchEvento = (sobra, extra = {}) => ({
   sobra_kg: sobra, dias_periodo: 4, consumo_diario_grupo_kg: 6, custo_unitario_kg: 2.5, custo_total_periodo: 50,
   sobra_herdada_kg: 0, sobra_final_camadas: [{ kg: sobra, custo_kg: 2.5 }], farol_consumo: 'dentro', ...extra,
 });
-const fechamento = (a, { patch = patchEvento(5), lotes } = {}) => ({
+const fechamento = (a, { patch = patchEvento(10), lotes } = {}) => ({
   evento_id: a.evento.id,
   patch_evento: patch,
   patches_lote: lotes ?? [{ id: a.lote.id, patch: { ...PATCH_LOTE } }],
 });
-/** Novo B (06-05) com sobra que fica 5 (medida 10 − 2 descartados − 3 devolvidos). */
+/** Novo B (06-05): medida 10 − 2 descartados − 3 devolvidos = 5 que ficam. D-PROD-439: o anterior fecha com a MEDIDA (10). */
 const NOVO = Object.freeze({ ...CAMPOS_VALIDOS });
 
 describe('D-PROD-437 — gravação única do lançamento com o fechamento do anterior', () => {
@@ -242,7 +242,7 @@ describe('D-PROD-437 — gravação única do lançamento com o fechamento do an
     const novoId = r.evento.id;
     const ant = await eventoDb(a.evento.id);
     assert.equal(ant.dados.dias_periodo, 4);
-    assert.equal(Number(ant.dados.sobra_kg), 5);
+    assert.equal(Number(ant.dados.sobra_kg), 10);
     assert.equal(ant.dados.consumo_diario_grupo_kg, 6);
     assert.equal(ant.dados.farol_consumo, 'dentro');
     assert.equal(ant.dados.fechado_por_tipo, 'lancamento');
@@ -258,7 +258,7 @@ describe('D-PROD-437 — gravação única do lançamento com o fechamento do an
   test('T1-10 o servidor força a origem do fechamento (fechado_por_tipo/evento_id que vierem são ignorados)', async () => {
     const x = await cenario();
     const a = await anteriorAberto(x);
-    const patch = patchEvento(5, { fechado_por_tipo: 'movimentacao_gado', fechado_por_evento_id: 'outro-evento-qualquer' });
+    const patch = patchEvento(10, { fechado_por_tipo: 'movimentacao_gado', fechado_por_evento_id: 'outro-evento-qualquer' });
     const r = ok(await lancar(x, { data: '2027-06-05', anterior: a.evento.id, evento: { ...NOVO }, fechamento: fechamento(a, { patch }) }));
     assert.equal(r.fechamento, 'feito');
     const ant = await eventoDb(a.evento.id);
@@ -278,10 +278,12 @@ describe('D-PROD-437 — gravação única do lançamento com o fechamento do an
     const totalAntes = (await eventosDo(x)).length;
 
     const invalidos = [
-      ['campo fora da lista no evento', fechamento(a, { patch: patchEvento(5, { quantidade_total_kg: 99 }) })],
+      ['campo fora da lista no evento', fechamento(a, { patch: patchEvento(10, { quantidade_total_kg: 99 }) })],
       ['sobra_kg divergente da sobra do novo', fechamento(a, { patch: patchEvento(7) })],
-      ['sem dias_periodo', fechamento(a, { patch: patchEvento(5, { dias_periodo: null }) })],
-      ['dias_periodo zero', fechamento(a, { patch: patchEvento(5, { dias_periodo: 0 }) })],
+      // D-PROD-439: o ciclo fecha com a sobra MEDIDA (10), nunca com a que fica (5).
+      ['sobra que fica no lugar da medida', fechamento(a, { patch: patchEvento(5) })],
+      ['sem dias_periodo', fechamento(a, { patch: patchEvento(10, { dias_periodo: null }) })],
+      ['dias_periodo zero', fechamento(a, { patch: patchEvento(10, { dias_periodo: 0 }) })],
       ['lote de outro evento', fechamento(a, { lotes: [{ id: outro.lote.id, patch: { ...PATCH_LOTE } }] })],
       ['campo fora da lista no lote', fechamento(a, { lotes: [{ id: a.lote.id, patch: { ...PATCH_LOTE, lote_id: 'lote-b' } }] })],
       ['tipo errado no lote', fechamento(a, { lotes: [{ id: a.lote.id, patch: { ...PATCH_LOTE, dias_periodo: '4' } }] })],

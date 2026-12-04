@@ -52,6 +52,10 @@ const montar = async () => {
     render(<QueryClientProvider client={client}><FormularioLancamentoSuplementacao ponto={PONTO} onSubmit={() => {}} onCancel={() => {}} /></QueryClientProvider>);
   });
   await assentar();
+  // D-PROD-439: a data é do passo 2 — passo 1 (sobra 0) e "Continuar".
+  const sobra = await screen.findByLabelText(/Sobra no cocho \(kg\)/);
+  await act(async () => { fireEvent.change(sobra, { target: { value: '0' } }); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar' })); });
   await screen.findByText('Data do abastecimento');
 };
 

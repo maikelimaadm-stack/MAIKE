@@ -4,7 +4,7 @@
  * lote (Registrar Pesagem, Morte, Mover…). Montado pelo rodapé do cocho no pasto
  * (`AcoesCochoPasto`) com o `FormularioLancamentoSuplementacao` REAL; só a rede é
  * de mentira. As regras (D-PROD-137, 201, 203, 206, 210) continuam provadas em
- * suplementacaoLancamentoBase, sobraHerdadaSemFalsoSucesso e companhia; aqui:
+ * suplementacaoLancamentoBase, lancamentoCochoDoisPassos e companhia; aqui:
  *
  *  LM-1. abre num `LancLoteDialogo` largo: título = a ação, subtítulo = o cocho;
  *        popup no desktop com ✕/✓ no cabeçalho; nada do desenho antigo (cartão
@@ -18,10 +18,12 @@
  *        tela cheia não fecha, campos travados e o passo no topo;
  *  LM-6. produto em sacos (D-PROD-310): a unidade num seletor ao lado da quantidade
  *        (kg e as conversões do cadastro); a conta "= 200 kg" embaixo; sem conversão, nada novo;
- *  LM-7. avisos e informações em `LancLoteAviso`, no tom de cada um;
- *  LM-8. consumo por lote: um `LancLoteItem` por lote, atrás do Ver/Ocultar;
- *  LM-9. sobra herdada: o diálogo de confirmação abre por cima, aproveitar a sobra
- *        preenche o campo e o foco volta ao lançamento.
+ *  LM-7. só os avisos que IMPEDEM, em `LancLoteAviso` no tom de cada um (sem formulação, sem saldo);
+ *  LM-8. a linha do cocho (pastos, animais, ritmo) no lugar do resumo e do consumo por lote;
+ *  LM-9. sem a confirmação da sobra herdada: o passo 1 pergunta a sobra medida; o passo 2 volta ao 1.
+ *
+ * D-PROD-439 (fatia 3): o lançamento é em 2 passos — o ✓ do passo 1 é "Continuar" (nada é gravado) e o do
+ * passo 2 é "Salvar novo ciclo". `abrirLancar` faz o passo 1 (sobra 0) e chega ao passo 2.
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -103,12 +105,20 @@ const montar = async () => {
   );
   return { invalidar, qc };
 };
-/** Toca em "Lançar" e espera o formulário com o rebanho carregado. */
-const abrirLancar = async () => {
+/** D-PROD-439: passo 1 (a sobra medida) e o ✓ "Continuar" → passo 2 com o rebanho carregado. */
+const continuarPasso1 = async (dialogo, sobra = "0") => {
+  const campo = await within(dialogo).findByLabelText(/Sobra no cocho \(kg\)/);
+  await act(async () => { fireEvent.change(campo, { target: { value: sobra } }); });
+  await act(async () => { fireEvent.click(within(dialogo).getByRole("button", { name: "Continuar" })); });
+  await waitFor(() => expect(within(dialogo).getByText(/animais/)).toBeTruthy());
+};
+/** Toca em "Lançar" e espera o formulário; com `passo1` (padrão), já no passo 2. */
+const abrirLancar = async ({ passo1 = true } = {}) => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Lançar" })); });
   const dialogo = await screen.findByRole("dialog", { name: "Lançar Suplementação" });
   await assentar();
-  await waitFor(() => expect(within(dialogo).getByText(/cabeças/)).toBeTruthy());
+  await within(dialogo).findByLabelText(/Sobra no cocho \(kg\)/);
+  if (passo1) await continuarPasso1(dialogo);
   return dialogo;
 };
 const campoKg = (dialogo) => /** @type {HTMLInputElement} */ (within(dialogo).getByPlaceholderText("0,00"));
@@ -147,7 +157,11 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
   it("LM-1 — LancLoteDialogo largo: título = a ação, subtítulo = o cocho; popup com ✕/✓ no cabeçalho e nada do desenho antigo", async () => {
     largura(1280);
     await montar();
-    const dialogo = await abrirLancar();
+    const dialogo = await abrirLancar({ passo1: false });
+    // Passo 1 (D-PROD-439): o ✓ do cabeçalho é "Continuar".
+    const acoesPasso1 = /** @type {HTMLElement} */ (dialogo.querySelector(".mk-ll-dlg__head .mk-ll-dlg__acoes"));
+    expect(within(acoesPasso1).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Cancelar", "Continuar"]);
+    await continuarPasso1(dialogo);
     expect(screen.getByRole("dialog", { name: "Lançar Suplementação", description: "COCHO 1" })).toBe(dialogo);
     expect(dialogo.querySelector(".mk-ll-dlg__titulo")?.textContent).toBe("Lançar Suplementação");
     expect(dialogo.querySelector(".mk-ll-dlg__lotes")?.textContent).toBe("COCHO 1");
@@ -189,24 +203,30 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
   it("LM-3 — cada campo é um LancField: rótulo dentro da caixa, * no obrigatório, rótulo ligado ao controle", async () => {
     largura(1280);
     await montar();
-    const dialogo = await abrirLancar();
-    const campos = [
+    const dialogo = await abrirLancar({ passo1: false });
+    const conferir = (campos) => {
+      for (const [texto, obrigatorio, seletor] of campos) {
+        const r = rotulo(dialogo, texto);
+        const caixa = r.closest(".mk-lanc .mg-field");
+        expect(caixa, texto).toBeTruthy();
+        expect(Boolean(r.querySelector(".req")), texto).toBe(obrigatorio);
+        const controle = document.getElementById(r.htmlFor);
+        expect(controle?.matches(seletor), texto).toBe(true);
+        expect(caixa?.contains(controle), texto).toBe(true);
+      }
+    };
+    // Passo 1 (D-PROD-439): a sobra (obrigatória); com 0, há quantos dias acabou.
+    conferir([["Sobra no cocho (kg)", true, 'input[inputmode="decimal"]']]);
+    await act(async () => { fireEvent.change(within(dialogo).getByLabelText(/Sobra no cocho \(kg\)/), { target: { value: "0" } }); });
+    conferir([["Acabou há quantos dias?", false, 'input[inputmode="numeric"]']]);
+    await continuarPasso1(dialogo);
+    conferir([
       ["Data do abastecimento", true, 'input[type="date"]'],
-      ["Data fim consumo anterior", false, 'input[type="date"]'],
       ["Formulação", true, 'button[role="combobox"]'],
-      ["Quantidade total fornecida (kg)", true, 'input[inputmode="decimal"]'],
-      ["Sobra no cocho (kg)", false, 'input[inputmode="decimal"]'],
+      ["Volto ao cocho em quantos dias?", false, 'input[inputmode="numeric"]'],
+      ["Quantidade colocada", true, 'input[inputmode="decimal"]'],
       ["Observações", false, "textarea"],
-    ];
-    for (const [texto, obrigatorio, seletor] of campos) {
-      const r = rotulo(dialogo, texto);
-      const caixa = r.closest(".mk-lanc .mg-field");
-      expect(caixa, texto).toBeTruthy();
-      expect(Boolean(r.querySelector(".req")), texto).toBe(obrigatorio);
-      const controle = document.getElementById(r.htmlFor);
-      expect(controle?.matches(seletor), texto).toBe(true);
-      expect(caixa?.contains(controle), texto).toBe(true);
-    }
+    ]);
     // A formulação única já vem escolhida (D-PROD-203) e aparece dentro do campo.
     expect(document.getElementById(rotulo(dialogo, "Formulação").htmlFor)?.textContent).toMatch(/SAL MINERAL 80 • Produto pronto \(0,100% PV\)/);
   });
@@ -304,11 +324,11 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     await act(async () => { fireEvent.click(opcao); });
     expect(unidade?.textContent).toBe("SACO (1 SACO = 25 KG)");
 
-    const campoSacos = document.getElementById(rotulo(dialogo, "Quantidade fornecida (SACO)").htmlFor);
+    const campoSacos = document.getElementById(rotulo(dialogo, "Quantidade colocada").htmlFor);
     await act(async () => { fireEvent.change(/** @type {HTMLInputElement} */ (campoSacos), { target: { value: "8" } }); });
     expect(within(dialogo).getByTestId("suplementacao-conversao").textContent).toBe("= 200 kg");
-    // Saldo em kg e em sacos, com a baixa automática.
-    expect(within(dialogo).getByTestId("suplementacao-saldo-deposito").textContent).toMatch(/Saldo depósito: 5\.000,00 KG.*Sacos: 200,0 sacos.*Baixa automática: Ativa/);
+    // D-PROD-439: o saldo do depósito saiu do lançamento (fica na aba Suplementação).
+    expect(within(dialogo).queryByTestId("suplementacao-saldo-deposito")).toBeNull();
 
     await act(async () => { fireEvent.click(within(dialogo).getByRole("button", { name: "Salvar novo ciclo" })); });
     await assentar();
@@ -322,7 +342,7 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     await montar();
     const dialogo = await abrirLancar();
     expect(within(dialogo).queryByText("Unidade", { selector: "label.mg-field__label" })).toBeNull();
-    const campoKg = document.getElementById(rotulo(dialogo, "Quantidade total fornecida (kg)").htmlFor);
+    const campoKg = document.getElementById(rotulo(dialogo, "Quantidade colocada").htmlFor);
     await act(async () => { fireEvent.change(/** @type {HTMLInputElement} */ (campoKg), { target: { value: "120" } }); });
     expect(within(dialogo).queryByTestId("suplementacao-conversao")).toBeNull();
     await act(async () => { fireEvent.click(within(dialogo).getByRole("button", { name: "Salvar novo ciclo" })); });
@@ -332,23 +352,20 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     expect(lancar.mock.calls[0][0].evento).toMatchObject({ quantidade_total_kg: 120, unidade_lancamento: "KG", quantidade_sacos: null, quantidade_lancamento: null });
   });
 
-  it("LM-7 — avisos e informações em LancLoteAviso, no tom de cada um", async () => {
+  it("LM-7 — D-PROD-439: só os avisos que IMPEDEM, em LancLoteAviso no tom de cada um", async () => {
     largura(1280);
     estado.rebanho = [posicao("pa", "LOTE A", 30, { peso_medio_kg: 400 }), posicao("pb", "LOTE B", 20, { peso_medio_kg: null })];
     estado.lotesNota = [];
     await montar();
     let dialogo = await abrirLancar();
     const tom = (id) => /** @type {HTMLElement} */ (within(dialogo).getByTestId(id)).className;
-    expect(tom("suplementacao-resumo-cocho")).toBe("mk-ll__aviso mk-ll__aviso--neutro");
-    const resumo = within(dialogo).getByTestId("suplementacao-resumo-cocho").textContent;
-    for (const trecho of ["Áreas: PASTO A", "Depósito: DEPÓSITO", "Lotes: 2 lote(s) - 50 cabeças", "Peso médio: 400,0 kg"]) expect(resumo).toContain(trecho);
-    expect(resumo).not.toContain("Peso para o consumo:");
-    expect(tom("suplementacao-sem-peso")).toBe("mk-ll__aviso mk-ll__aviso--ambar");
-    expect(within(dialogo).getByTestId("suplementacao-sem-peso").textContent).toMatch(/20 cabeça\(s\) sem peso \(LOTE B\)/);
+    // Saíram: o resumo do cocho, o aviso de "sem peso" e o de "sem depósito" (informam, não impedem).
+    for (const id of ["suplementacao-resumo-cocho", "suplementacao-sem-peso", "suplementacao-sem-deposito", "suplementacao-saldo-deposito"]) {
+      expect(within(dialogo).queryByTestId(id), id).toBeNull();
+    }
     // Formulação padrão do cocho sem saldo no depósito: o aviso vermelho de sempre.
     expect(tom("suplementacao-sem-saldo")).toBe("mk-ll__aviso mk-ll__aviso--vermelho");
     expect(within(dialogo).getByTestId("suplementacao-sem-saldo").textContent).toBe("Produto sem saldo disponível neste depósito/local de estoque.");
-    expect(within(dialogo).queryByTestId("suplementacao-sem-deposito")).toBeNull();
     cleanup();
 
     // Sem depósito e sem formulação ativa.
@@ -356,8 +373,7 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     estado.formulacoes = [];
     await montar();
     dialogo = await abrirLancar();
-    expect(tom("suplementacao-sem-deposito")).toBe("mk-ll__aviso mk-ll__aviso--neutro");
-    expect(within(dialogo).getByTestId("suplementacao-sem-deposito").textContent).toBe("Este cocho ainda não tem depósito vinculado. Lançamento sem baixa automática.");
+    expect(within(dialogo).queryByTestId("suplementacao-sem-deposito")).toBeNull();
     const semFormulacao = within(dialogo).getByRole("alert");
     expect(semFormulacao).toBe(within(dialogo).getByTestId("suplementacao-sem-formulacao"));
     expect(semFormulacao.className).toBe("mk-ll__aviso mk-ll__aviso--ambar");
@@ -368,99 +384,42 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     expect(/** @type {HTMLButtonElement} */ (within(dialogo).getByRole("button", { name: "Salvar novo ciclo" })).disabled).toBe(true);
   });
 
-  it("LM-8 — consumo por lote: um LancLoteItem por lote, atrás do Ver/Ocultar", async () => {
+  it("LM-8 — D-PROD-439: a linha do cocho (pastos, animais, ritmo) no lugar do consumo por lote", async () => {
     largura(1280);
     await montar();
     const dialogo = await abrirLancar();
-    expect(within(dialogo).queryByRole("button", { name: /Consumo por Lote/ })).toBeNull(); // sem quantidade, sem consumo
+    // 30 × 400 × 0,1% + 20 × 380 × 0,1% = 12 + 7,6 = 19,6 kg/dia (fator 1).
+    expect(within(dialogo).getByTestId("suplementacao-linha-cocho").textContent).toBe("PASTO A · 50 animais · consomem ~19,6 kg/dia");
     await act(async () => { fireEvent.change(campoKg(dialogo), { target: { value: "200" } }); });
-    const botao = within(dialogo).getByRole("button", { name: /Consumo por Lote \(novo lançamento\)/ });
-    expect(botao.getAttribute("aria-expanded")).toBe("false");
-    expect(botao.textContent).toMatch(/Ver$/);
+    expect(within(dialogo).queryByRole("button", { name: /Consumo por Lote/ })).toBeNull();
     expect(dialogo.querySelectorAll(".mk-ll__item")).toHaveLength(0);
-    await act(async () => { fireEvent.click(botao); });
-    expect(botao.getAttribute("aria-expanded")).toBe("true");
-    expect(botao.textContent).toMatch(/Ocultar$/);
-    const itens = [...dialogo.querySelectorAll(".mk-ll__itens .mk-ll__item")];
-    expect(itens.map((i) => i.querySelector(".mk-ll__item-titulo")?.textContent)).toEqual(["LOTE A", "LOTE B"]);
-    expect(itens[0].querySelector(".mk-ll__item-sub")?.textContent).toBe("Área: PASTO A · 60,0%");
-    const valores = [...itens[0].querySelectorAll("dt")].map((dt) => `${dt.textContent}=${dt.nextElementSibling?.textContent}`);
-    expect(valores.slice(0, 3)).toEqual(["Cabeças=30", "Peso médio=400 kg", "Qtd. lote=120,00 kg"]);
   });
 
-  it("LM-9 — sobra herdada: a confirmação abre por cima; aproveitar preenche a sobra e o foco volta ao lançamento", async () => {
+  it("LM-9 — D-PROD-439: sem a confirmação da sobra herdada; o passo 1 pergunta a sobra medida e o passo 2 volta a ele", async () => {
     largura(1280);
+    // O último fechamento deixou sobra: antes abria "Sobra do ciclo anterior"; agora a sobra é medida no passo 1.
     estado.ultimoEvento = { id: "ev-0", data_lancamento: "2026-10-20", quantidade_total_kg: 100, sobra_kg: 30, dias_periodo: 5 };
     await montar();
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Lançar" })); });
-    const confirmacao = await screen.findByRole("dialog", { name: "Sobra do ciclo anterior" });
-    // A confirmação também no desenho do manejo: LancLoteDialogo, o cocho no subtítulo, avisos e as opções do
-    // manejo (antes o diálogo antigo cortava o texto à direita). A data é o dia gravado (20/10, não 19/10).
-    expect(confirmacao.classList.contains("mk-ll-dlg")).toBe(true);
-    expect(confirmacao.querySelector(".mk-ll-dlg__lotes")?.textContent).toBe("COCHO 1");
-    expect(within(confirmacao).getByTestId("sobra-herdada-registrada").textContent).toBe("Sobra registrada: 30,00 kg · Fechamento em 20/10/2026");
-    expect([...confirmacao.querySelectorAll(".mk-ll__opcao.mk-ll__opcao--coluna")].map((b) => b.firstElementChild?.textContent)).toEqual([
-      "Usar essa sobra no novo ciclo",
-      "Sobra já foi descartada/baixada",
-    ]);
-    // É uma escolha: o foco abre na primeira opção, dentro da confirmação — não no ✕ do lançamento, escondido
-    // por baixo (um Enter ali cancelava o lançamento).
-    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^Usar essa sobra no novo ciclo/));
-    expect(confirmacao.contains(document.activeElement)).toBe(true);
-    await act(async () => { fireEvent.click(within(confirmacao).getByRole("button", { name: /Usar essa sobra no novo ciclo/ })); });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sobra do ciclo anterior" })).toBeNull());
-
-    const dialogo = await screen.findByRole("dialog", { name: "Lançar Suplementação" });
-    expect(/** @type {HTMLInputElement} */ (within(dialogo).getByLabelText("Sobra no cocho (kg)")).value).toBe("30.00");
-    expect(within(dialogo).getByText(/Herdada do ciclo anterior/).closest("label.mg-field__label")).toBeTruthy();
-    expect(toast.success).not.toHaveBeenCalled();
-    // O aviso aponta para o ✓ do cabeçalho (o "Salvar novo ciclo" não é mais um botão com texto).
-    expect(toast.info).toHaveBeenCalledWith("Sobra de 30.00 kg aplicada como saldo inicial. Para registrar, confirme no ✓ (Salvar novo ciclo).");
-    // O foco volta ao lançamento, no ✕, como ao abrir (o diálogo da sobra devolve o foco a quem o tinha).
-    await waitFor(() => expect(dialogo.contains(document.activeElement)).toBe(true));
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Cancelar");
-  });
-
-  it("LM-9b — com o último lançamento já em cache, a confirmação abre junto com o lançamento; decidida a sobra, o foco fica no lançamento, não na pílula escondida por baixo", async () => {
-    largura(1280);
-    estado.ultimoEvento = { id: "ev-0", data_lancamento: "2026-10-20", quantidade_total_kg: 100, sobra_kg: 30, dias_periodo: 5 };
-    const { qc } = await montar();
-    // Cache quente (ex.: o Lançar reaberto dentro do gcTime): a sobra abre no mesmo render do lançamento,
-    // e quem tinha o foco era a pílula — que fica por baixo, escondida pelo diálogo do lançamento.
-    qc.setQueryData(["ultimo-evento-ponto", "emp-1", "p1"], estado.ultimoEvento);
-    const pilula = screen.getByRole("button", { name: "Lançar" });
-    pilula.focus();
-    await act(async () => { fireEvent.click(pilula); });
-    const confirmacao = await screen.findByRole("dialog", { name: "Sobra do ciclo anterior" });
-    await waitFor(() => expect(confirmacao.contains(document.activeElement)).toBe(true));
-    await act(async () => { fireEvent.click(within(confirmacao).getByRole("button", { name: /Usar essa sobra no novo ciclo/ })); });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sobra do ciclo anterior" })).toBeNull());
-    const dialogo = await screen.findByRole("dialog", { name: "Lançar Suplementação" });
+    const dialogo = await abrirLancar({ passo1: false });
     await assentar();
-    // O foco não volta à pílula escondida: fica no lançamento, no ✕, como ao abrir.
-    expect(document.activeElement).not.toBe(pilula);
-    await waitFor(() => expect(dialogo.contains(document.activeElement)).toBe(true));
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Cancelar");
-  });
+    expect(screen.queryByRole("dialog", { name: "Sobra do ciclo anterior" })).toBeNull();
+    expect(/** @type {HTMLInputElement} */ (within(dialogo).getByLabelText(/Sobra no cocho \(kg\)/)).value).toBe("");
+    expect(within(dialogo).queryByText(/Herdada do ciclo anterior/)).toBeNull();
 
-  it("LM-13 — a data do fechamento na confirmação da sobra é o dia gravado, sem passar por fuso", async () => {
-    const { diaDoFechamento } = await import("@/components/suplementacao/SobraHerdadaDialog");
-    expect(diaDoFechamento("2026-10-20")).toBe("20/10/2026");
-    // 23:30 no Brasil já é o dia 21 em UTC: o dia gravado continua 20.
-    expect(diaDoFechamento("2026-10-20T23:30:00-03:00")).toBe("20/10/2026");
-    expect(diaDoFechamento(null)).toBeNull();
-    expect(diaDoFechamento("")).toBeNull();
-  });
+    await act(async () => { fireEvent.change(within(dialogo).getByLabelText(/Sobra no cocho \(kg\)/), { target: { value: "12" } }); });
+    await act(async () => { fireEvent.click(within(dialogo).getByRole("button", { name: "Continuar" })); });
+    // Com sobra, o destino é obrigatório: "Continuar" recusa e fica no passo 1.
+    expect(toast.error).toHaveBeenLastCalledWith("Escolha o destino da sobra.");
+    await act(async () => { fireEvent.click(within(dialogo).getByRole("radio", { name: "Manter no cocho" })); });
+    await act(async () => { fireEvent.click(within(dialogo).getByRole("button", { name: "Continuar" })); });
+    await waitFor(() => expect(within(dialogo).getByText(/Data do abastecimento/)).toBeTruthy());
 
-  it("LM-12 — o ✕ da confirmação da sobra sai do lançamento, como o \"Cancelar\" de antes, sem gravar", async () => {
-    largura(1280);
-    estado.ultimoEvento = { id: "ev-0", data_lancamento: "2026-10-20", quantidade_total_kg: 100, sobra_kg: 30, dias_periodo: 5 };
-    await montar();
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Lançar" })); });
-    const confirmacao = await screen.findByRole("dialog", { name: "Sobra do ciclo anterior" });
-    await act(async () => { fireEvent.click(within(confirmacao).getByRole("button", { name: "Fechar" })); });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sobra do ciclo anterior" })).toBeNull());
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Lançar Suplementação" })).toBeNull());
+    // Voltar ao passo 1: o que foi informado continua lá.
+    const voltar = within(dialogo).getByRole("button", { name: /Voltar ao passo 1/ });
+    expect(voltar.textContent).toMatch(/Sobra no cocho: 12 kg · Manter no cocho/);
+    await act(async () => { fireEvent.click(voltar); });
+    expect(/** @type {HTMLInputElement} */ (within(dialogo).getByLabelText(/Sobra no cocho \(kg\)/)).value).toBe("12");
+    expect(within(dialogo).getByRole("radio", { name: "Manter no cocho" }).getAttribute("aria-checked")).toBe("true");
     expect(saida).not.toHaveBeenCalled();
     expect(lancar).not.toHaveBeenCalled();
   });
@@ -474,6 +433,8 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     expect(within(dialogo).queryByTestId("suplementacao-fechamento-anterior")).toBeNull();
     expect(within(dialogo).queryByTestId("fechamento-consumo-previa")).toBeNull();
     expect(within(dialogo).queryByText(/Informe o dia em que o sal foi colocado/)).toBeNull();
+    // D-PROD-439: o fim do consumo anterior é a data do abastecimento ("Data fim consumo anterior" saiu).
+    expect(within(dialogo).queryByText("Data fim consumo anterior", { selector: "label.mg-field__label" })).toBeNull();
   });
 
   it("LM-10 — Enter num campo não grava (como antes): só o ✓ grava; o lançamento do cocho não tem estorno pela tela", async () => {
