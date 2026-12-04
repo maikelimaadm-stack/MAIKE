@@ -11,6 +11,9 @@
  *        conta como salvo — antes `toast.warn` (inexistente) virava "Não foi possível registrar";
  *  SB-6. funções puras (peso de consumo, datas, chave da baixa) e o motivo "sem peso" no mapa.
  *
+ * D-PROD-439 (fatia 3): o lançamento é em 2 passos — `montar` preenche o passo 1 (sobra 0) e vai ao passo 2
+ * ("Continuar"); o resumo do cocho e o aviso de "sem peso" saíram da tela (a linha do cocho fica).
+ *
  * D-PROD-203 — a FORMULAÇÃO é obrigatória no lançamento (o %PV não vem mais do produto):
  *  SF-1. sem formulação ativa: aviso com o caminho para Formulações e nada é gravado;
  *  SF-2. regra por categoria: quem não consome sai do esperado (e é contado à parte), quem
@@ -76,14 +79,23 @@ const posicao = (id, nome, cab, extra = {}) => ({ id, posicao_id: id, __posicao:
 const projecao = (peso) => ({ disponivel: true, peso_kg: peso });
 
 const assentar = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-// O primeiro "0,00" é a quantidade fornecida (o segundo, a sobra).
+// No passo 2 o único "0,00" é a quantidade colocada (a sobra é do passo 1).
 const campoKg = () => /** @type {HTMLInputElement} */ (screen.getAllByPlaceholderText("0,00")[0]);
 const salvar = async () => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Salvar novo ciclo" })); });
   await assentar();
 };
 
-const montar = async () => {
+const sobraCampo = () => /** @type {HTMLInputElement} */ (screen.getByLabelText(/Sobra no cocho \(kg\)/));
+/** D-PROD-439: passo 1 (a sobra medida; 0 = o cocho estava vazio) e "Continuar" → passo 2 com o rebanho carregado. */
+const fazerPasso1 = async (sobra = "0") => {
+  await act(async () => { fireEvent.change(sobraCampo(), { target: { value: sobra } }); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Continuar" })); });
+  await screen.findByText(/Data do abastecimento/);
+  await waitFor(() => expect(screen.getByText(/animais/)).toBeTruthy());
+};
+
+const montar = async ({ passo1 = true } = {}) => {
   const { default: FormularioLancamentoSuplementacao } = await import("@/components/suplementacao/FormularioLancamentoSuplementacao");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onCancel = vi.fn();
@@ -91,8 +103,8 @@ const montar = async () => {
     render(<QueryClientProvider client={client}><FormularioLancamentoSuplementacao ponto={PONTO} onCancel={onCancel} /></QueryClientProvider>);
   });
   await assentar();
-  await screen.findByText(/Data do abastecimento/);
-  await waitFor(() => expect(screen.getByText(/cabeças/)).toBeTruthy());
+  await screen.findByLabelText(/Sobra no cocho \(kg\)/);
+  if (passo1) await fazerPasso1();
   return { onCancel };
 };
 
@@ -115,12 +127,13 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("D-PROD-201 — rebanho e peso do lançamento", () => {
-  it("SB-1 — posições do mapa, peso projetado, lote sem peso fora da média e com aviso", async () => {
+  it("SB-1 — posições do mapa, peso projetado, lote sem peso fora da média (o evento conta as cabeças sem peso)", async () => {
     await montar();
-    expect(screen.getByText(/2 lote\(s\) - 50 cabeças/)).toBeTruthy();
-    // 30 cab × 400 kg (projetado) → 400 kg; o LOTE B (sem peso) não puxa para 240.
-    expect(screen.getByText(/Peso médio:/).textContent).toMatch(/400,0 kg/);
-    expect(screen.getByTestId("suplementacao-sem-peso").textContent).toMatch(/20 cabeça\(s\) sem peso \(LOTE B\)/);
+    // D-PROD-439: a linha do cocho no lugar do resumo; 50 cab × 400 kg (a média dos com peso) × 0,1% = 20 kg/dia.
+    expect(screen.getByTestId("suplementacao-linha-cocho").textContent).toBe("PASTO A · 50 animais · consomem ~20,0 kg/dia");
+    // O resumo do cocho e o aviso de "sem peso" saíram do lançamento (ficam na aba Suplementação).
+    expect(screen.queryByTestId("suplementacao-resumo-cocho")).toBeNull();
+    expect(screen.queryByTestId("suplementacao-sem-peso")).toBeNull();
     expect(screen.queryByTestId("suplementacao-peso-origem")).toBeNull();
 
     await act(async () => { fireEvent.change(campoKg(), { target: { value: "200" } }); });
@@ -262,9 +275,11 @@ describe("D-PROD-201 — funções puras", () => {
 });
 
 describe("D-PROD-203 — formulação obrigatória no lançamento", () => {
-  it("SF-1 — sem formulação ativa: aviso com o caminho para Formulações, botão travado e nada gravado", async () => {
+  it("SF-1 — sem formulação ativa: aviso com o caminho para Formulações (já no passo 1), botão travado e nada gravado", async () => {
     estado.formulacoes = [];
-    await montar();
+    await montar({ passo1: false });
+    expect((await screen.findByTestId("suplementacao-sem-formulacao")).textContent).toMatch(/Não há formulação ativa nesta fazenda/);
+    await fazerPasso1();
     const aviso = await screen.findByTestId("suplementacao-sem-formulacao");
     expect(aviso.textContent).toMatch(/Não há formulação ativa nesta fazenda/);
     expect(aviso.querySelector("a").getAttribute("href")).toMatch(/Formulacoes/i);
@@ -358,30 +373,23 @@ describe("D-PROD-203 — formulação obrigatória no lançamento", () => {
 });
 
 describe("D-PROD-206 — o lançamento grava o que o fechamento do consumo precisa", () => {
-  const sobraCampo = () => /** @type {HTMLInputElement} */ (screen.getByLabelText("Sobra no cocho (kg)"));
-
-  it("SF-5 — sobra vazia = não medida (fecha com sobraInformada false e avisa); 0 digitado = medida (true)", async () => {
+  it("SF-5 — D-PROD-439: a sobra é sempre MEDIDA — vazia não passa do passo 1; 0 digitado fecha com sobraFinal 0 e sobraInformada true", async () => {
     estado.ultimoEvento = { id: "ev-1", data_lancamento: "2020-01-10", quantidade_total_kg: 100, sobra_kg: 0, dias_periodo: null };
-    await montar();
+    await montar({ passo1: false });
     expect(sobraCampo().value).toBe("");
-    expect(sobraCampo().placeholder).toBe("Não medida");
-    expect(screen.queryByTestId("suplementacao-sobra-nao-medida")).toBeNull();
+    // Sem a sobra: a recusa e o passo 1 continua (nada foi gravado).
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Continuar" })); });
+    expect(toast.error).toHaveBeenLastCalledWith("Informe a sobra no cocho (kg).");
+    expect(screen.queryByText(/Data do abastecimento/)).toBeNull();
+    expect(lancar).not.toHaveBeenCalled();
+
+    await fazerPasso1("0");
     await act(async () => { fireEvent.change(campoKg(), { target: { value: "200" } }); });
     await salvar();
     expect(fechar).toHaveBeenCalledTimes(1);
-    expect(fechar.mock.calls[0][0]).toMatchObject({ sobraFinal: 0, sobraInformada: false });
+    expect(fechar.mock.calls[0][0]).toMatchObject({ sobraFinal: 0, sobraInformada: true });
     // Sem a prop, o serviço confere o compartilhamento pelo cache (o formulário não decide).
     expect(fechar.mock.calls[0][0].compartilhado).toBeUndefined();
-
-    cleanup();
-    fechar.mockClear();
-    lancar.mockClear();
-    await montar();
-    await act(async () => { fireEvent.change(campoKg(), { target: { value: "200" } }); });
-    await act(async () => { fireEvent.change(sobraCampo(), { target: { value: "0" } }); });
-    expect(screen.queryByTestId("suplementacao-sobra-nao-medida")).toBeNull();
-    await salvar();
-    expect(fechar.mock.calls[0][0]).toMatchObject({ sobraFinal: 0, sobraInformada: true });
   });
 
   it("SF-6 — custo/kg da saída (FIFO), faixa da formulação e peso vivo de quem consome vão no evento", async () => {
@@ -413,7 +421,8 @@ describe("D-PROD-206 — o lançamento grava o que o fechamento do consumo preci
       render(<QueryClientProvider client={client}><FormularioLancamentoSuplementacao ponto={PONTO} cicloCompartilhado onCancel={() => {}} /></QueryClientProvider>);
     });
     await assentar();
-    await waitFor(() => expect(screen.getByText(/cabeças/)).toBeTruthy());
+    await screen.findByLabelText(/Sobra no cocho \(kg\)/);
+    await fazerPasso1();
     await act(async () => { fireEvent.change(campoKg(), { target: { value: "200" } }); });
     await salvar();
     expect(lancar.mock.calls[0][0].evento.faixa_tolerancia_percentual).toBeNull();
