@@ -64,6 +64,9 @@ describe('MapaGeral — superfície primária', () => {
 
   it('a mensagem de fallback não vaza nenhuma chave', async () => {
     vi.stubEnv('VITE_GOOGLE_MAPS_API_KEY', 'AIzaFAKEFAKEFAKEFAKEFAKE');
+    // D-PROD-445: com a chave, o mapa do Google é o padrão; o "0" do aparelho (quem desligou) leva ao outro mapa,
+    // que no jsdom (sem WebGL) mostra o fallback
+    localStorage.setItem('mk_mapa_google_nativo', '0');
     const { default: MapaGeral } = await import('@/pages/MapaGeral');
     const { container } = render(<MapaGeral />, { wrapper });
 
