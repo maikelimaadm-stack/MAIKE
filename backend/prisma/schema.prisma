@@ -73,7 +73,7 @@ model Cliente {
   formulacoes        Formulacao[]
   ingredientesFormulacao FormulacaoIngrediente[]
   regrasFormulacao       FormulacaoRegraCategoria[]
-  // D-PROD-205 — leituras de cocho (escore, acesso, estrutura); tabela LEITURACOCHO.
+  // D-PROD-205 — leituras de cocho (escore e estrutura; o acesso saiu na fatia 5b); tabela LEITURACOCHO.
   leiturasCocho          LeituraCocho[]
   // D-PROD-215 — culturas (pastagem, capineira, lavoura, silagem) por fazenda; tabela CADCULTURAS.
   culturas               Cultura[]
@@ -1704,8 +1704,9 @@ model PontoSuplementacao {
 // ---------------------------------------------------------------------------
 // LeituraCocho — leitura de cocho feita no campo (D-PROD-205, etapa 3 da
 // suplementação). Tabela física "LEITURACOCHO". Registra o que se viu no cocho
-// num dia: escore (VAZIO | ADEQUADO | CHEIO), acesso (BOM | RUIM) e estrutura
-// (BOA | REPARO | QUEBRADA). NÃO movimenta estoque. Alimenta o farol do cocho
+// num dia: escore (VAZIO | ADEQUADO | CHEIO) e estrutura (BOA | REPARO |
+// QUEBRADA); o acesso (BOM | RUIM) saiu na fatia 5b (CONTRACT
+// 20261209100000_leitura_cocho_acesso_contract). NÃO movimenta estoque. Alimenta o farol do cocho
 // no mapa. `registrado_por_nome` vem do auth_context, nunca do corpo.
 // FKs tenant-safe: (cliente_id, empresa_id) → Empresa, Restrict;
 // (cliente_id, ponto_suplementacao_id) → PontoSuplementacao(cliente_id, id),
@@ -1718,7 +1719,6 @@ model LeituraCocho {
   ponto_suplementacao_id String   @db.VarChar(64)
   data_leitura           DateTime @db.Date
   escore                 String   @db.VarChar(16)
-  acesso                 String   @db.VarChar(8)
   estrutura              String   @db.VarChar(16)
   observacoes            String?  @db.VarChar(2000)
   registrado_por_nome    String?  @db.VarChar(255)

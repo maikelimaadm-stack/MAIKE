@@ -6,7 +6,7 @@
  * já pode haver item dele guardado em celular, então nunca muda.
  */
 
-/** Leitura de cocho (escore, acesso, estrutura). */
+/** Leitura de cocho (a sobra, escore e estrutura). */
 export const TIPO_LEITURA_COCHO = 'cocho.leitura';
 /** Transferência entre locais de estoque (entrada/saída do depósito). */
 export const TIPO_TRANSFERENCIA_DEPOSITO = 'deposito.transferencia';

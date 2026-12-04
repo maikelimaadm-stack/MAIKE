@@ -96,7 +96,7 @@ describe('G2 — exclusão do cocho/depósito com histórico', () => {
     const c = await conta();
     const cocho = await criarSupl(c, { numero_ponto: '10' });
     await prisma().leituraCocho.create({
-      data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, ponto_suplementacao_id: cocho.id, data_leitura: new Date('2026-10-01'), escore: 'ADEQUADO', acesso: 'BOM', estrutura: 'BOA' },
+      data: { cliente_id: c.cliente.id, empresa_id: c.empresa.id, ponto_suplementacao_id: cocho.id, data_leitura: new Date('2026-10-01'), escore: 'ADEQUADO', estrutura: 'BOA' },
     });
 
     const eleg = await req('GET', `/pontos-suplementacao/${cocho.id}/elegibilidade-exclusao`, c.token);

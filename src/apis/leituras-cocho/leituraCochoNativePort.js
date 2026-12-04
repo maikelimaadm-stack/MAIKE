@@ -24,17 +24,28 @@ export const ENTIDADE_OFFLINE = 'LeituraCocho';
  * Os únicos campos que o servidor aceita no POST.
  * D-PROD-437: + a sobra estimada/esperada, o desvio (%) e o motivo dele e o que o cocho precisa
  * (todos opcionais; a leitura antiga continua indo só com os de antes).
- * D-PROD-441: a leitura nova não leva `acesso` (`leituraCochoService`); ele continua na lista só para a leitura
- * que já estava na fila do aparelho antes da atualização subir como foi guardada (sai com a coluna, na CONTRACT).
+ * Fatia 5b: sem `acesso` (a coluna saiu do banco; a leitura nova nunca o leva).
  */
 export const CAMPOS_DA_LEITURA = Object.freeze([
-  'empresa_id', 'ponto_suplementacao_id', 'data_leitura', 'escore', 'acesso', 'estrutura', 'observacoes',
+  'empresa_id', 'ponto_suplementacao_id', 'data_leitura', 'escore', 'estrutura', 'observacoes',
   'sobra_estimada_kg', 'sobra_esperada_kg', 'desvio_percentual', 'motivo_desvio', 'cocho_precisa',
 ]);
 
 /** @param {Record<string, unknown>} dados */
 export const corpoDaLeitura = (dados) =>
   Object.fromEntries(CAMPOS_DA_LEITURA.filter((k) => dados?.[k] !== undefined).map((k) => [k, dados[k]]));
+
+/**
+ * Fatia 5b: o corpo da leitura que sai da FILA do aparelho. Uma leitura guardada por uma versão antiga do app (antes
+ * da fatia 5) tem `acesso`; ele vai junto, como foi guardado, só para o código único casar com o recibo que o
+ * servidor já tiver dela (o acesso faz parte do conteúdo conferido no reenvio). O servidor o aceita e ignora: nada é
+ * gravado. A leitura nova não tem `acesso` e sai igual a `corpoDaLeitura`.
+ * @param {Record<string, unknown>} dados
+ */
+export const corpoDaLeituraDaFila = (dados) => {
+  const corpo = corpoDaLeitura(dados);
+  return typeof dados?.acesso === 'string' ? { ...corpo, acesso: dados.acesso } : corpo;
+};
 
 /** @param {string} operation */
 const ctx = (operation) => ({ operation, resource: RESOURCE });
@@ -93,7 +104,7 @@ registrarTipoDeEnvio({
   enviar: (p, { operationId }) =>
     nativeRequest(
       CAMINHO,
-      { method: 'POST', body: { ...corpoDaLeitura(p), operation_id: operationId }, autenticado: true },
+      { method: 'POST', body: { ...corpoDaLeituraDaFila(p), operation_id: operationId }, autenticado: true },
       ctx('createLeituraCocho')
     ),
 });

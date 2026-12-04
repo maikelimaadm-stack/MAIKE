@@ -4,22 +4,24 @@
  *  - domínio puro: VAZIO → vermelho, ADEQUADO → verde, CHEIO → azul; sem leitura
  *    ou com mais de 2 dias → cinza "Sem leitura recente" (hoje, ontem e anteontem
  *    valem); a última leitura é a do dia mais recente (empate: a registrada
- *    depois); avisos de acesso ruim e estrutura vêm da última leitura, mesmo vencida;
+ *    depois); avisos de estrutura vêm da última leitura, mesmo vencida (o "Acesso ruim" saiu
+ *    na fatia 5b);
  *  - formulário (D-PROD-441): data padrão = hoje da fazenda e não depois dele; a sobra (kg)
  *    obrigatória com a dica do esperado; o que o cocho precisa; motivo só fora da tolerância;
  *    escore e estrutura pela conta, sem acesso; grava no cache do mapa;
- *  - porta: o POST leva só os campos que o servidor aceita (o replay offline traz mais);
+ *  - porta: o POST leva só os campos que o servidor aceita (o replay offline traz mais); sem
+ *    acesso desde a fatia 5b, salvo a leitura antiga que sai da fila como foi guardada;
  *  - detalhe do cocho: botão "Leitura" com `lancar_suplementacao`, seção "Leitura do
  *    cocho" com o farol, os avisos e as últimas leituras, e excluir com confirmação.
  *    D-PROD-220 (desenho v12): cada leitura é uma linha — a data à esquerda, a
- *    observação embaixo dela e "ESCORE · ACESSO · ESTRUTURA" à direita.
+ *    observação embaixo dela e "ESCORE · ESTRUTURA" à direita (o acesso saiu na fatia 5b).
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { farolDoCocho, leiturasDoPonto, ultimaLeituraDoPonto, avisosDaLeitura, descreverFarol } from '@/domain/suplementacao/leituraCocho';
-import { corpoDaLeitura } from '@/apis/leituras-cocho/leituraCochoNativePort';
+import { corpoDaLeitura, corpoDaLeituraDaFila } from '@/apis/leituras-cocho/leituraCochoNativePort';
 
 const EMP = 'emp-1';
 const dados = vi.hoisted(() => ({ cache: {}, empresas: [] }));
@@ -53,7 +55,7 @@ vi.mock('@/components/suplementacao/HistoricoSuplementacaoPonto', () => ({ defau
 vi.mock('@/components/mapa/DetalhesDepositoSuplementacao', () => ({ default: () => null }));
 
 const L = (id, data_leitura, escore, extra = {}) => ({
-  id, empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura, escore, acesso: 'BOM', estrutura: 'BOA',
+  id, empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura, escore, estrutura: 'BOA',
   created_date: `${data_leitura}T12:00:00.000Z`, registrado_por_nome: 'JOÃO', ...extra,
 });
 
@@ -80,8 +82,10 @@ describe('D-PROD-205 — farol do cocho (puro)', () => {
     expect(leiturasDoPonto(lista, 'c1').map((l) => l.id)).toEqual(['c', 'b', 'a']);
   });
 
-  it('avisos de acesso e estrutura vêm da última leitura, mesmo vencida; o texto do marcador junta tudo', () => {
-    expect(avisosDaLeitura(L('a', HOJE, 'VAZIO', { acesso: 'RUIM', estrutura: 'QUEBRADA' })).map((a) => a.texto)).toEqual(['Acesso ruim ao cocho', 'Estrutura quebrada']);
+  it('avisos de estrutura vêm da última leitura, mesmo vencida; o texto do marcador junta tudo; o acesso não gera aviso (fatia 5b)', () => {
+    // Fatia 5b: uma leitura antiga ainda guardada no aparelho com acesso RUIM não dá mais o aviso "Acesso ruim".
+    expect(avisosDaLeitura(L('a', HOJE, 'VAZIO', { acesso: 'RUIM', estrutura: 'QUEBRADA' })).map((a) => a.texto)).toEqual(['Estrutura quebrada']);
+    expect(avisosDaLeitura(L('a', HOJE, 'VAZIO', { acesso: 'RUIM' }))).toEqual([]);
     expect(avisosDaLeitura(L('a', HOJE, 'VAZIO', { estrutura: 'REPARO' })).map((a) => a.texto)).toEqual(['Estrutura precisa de reparo']);
     const vencida = farolDoCocho({ leituras: [L('a', '2026-11-01', 'CHEIO', { estrutura: 'REPARO' })], pontoId: 'c1', hoje: HOJE });
     expect(vencida.cor).toBe('cinza');
@@ -89,9 +93,16 @@ describe('D-PROD-205 — farol do cocho (puro)', () => {
     expect(descreverFarol(vencida)).toBe('Leitura: Sem leitura recente · Estrutura precisa de reparo');
   });
 
-  it('a porta envia só os campos da leitura (o replay offline acrescenta created_date, updated_date…)', () => {
+  it('a porta envia só os campos da leitura (o replay offline acrescenta created_date, updated_date…); sem acesso (fatia 5b)', () => {
     expect(corpoDaLeitura({ empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: HOJE, escore: 'VAZIO', acesso: 'BOM', estrutura: 'BOA', observacoes: null, created_date: 'x', updated_date: 'y', _isOffline: true, cliente_id: 'z' }))
-      .toEqual({ empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: HOJE, escore: 'VAZIO', acesso: 'BOM', estrutura: 'BOA', observacoes: null });
+      .toEqual({ empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: HOJE, escore: 'VAZIO', estrutura: 'BOA', observacoes: null });
+  });
+
+  it('fatia 5b: a leitura que sai da fila do aparelho leva o acesso só se foi guardada com ele (versão antiga do app)', () => {
+    const base = { empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: HOJE, escore: 'VAZIO', estrutura: 'BOA', observacoes: null };
+    expect(corpoDaLeituraDaFila({ ...base, acesso: 'RUIM', created_date: 'x', _isOffline: true })).toEqual({ ...base, acesso: 'RUIM' });
+    expect(corpoDaLeituraDaFila({ ...base, created_date: 'x' })).toEqual(base);
+    expect(corpoDaLeituraDaFila({ ...base, acesso: null })).toEqual(base);
   });
 
   it('D-PROD-437: a porta envia também a sobra estimada/esperada, o desvio, o motivo e o que o cocho precisa', () => {
@@ -300,30 +311,31 @@ describe('D-PROD-205 — detalhe do cocho', () => {
   it('mostra o farol da última leitura, quem leu, os avisos e as últimas leituras; excluir pede confirmação', async () => {
     dados.cache.leiturasCocho = [
       L('l-1', '2026-11-11', 'CHEIO'),
+      // Fatia 5b: a leitura antiga guardada no aparelho ainda pode ter `acesso`; a tela não o mostra mais.
       L('l-2', '2026-11-12', 'VAZIO', { acesso: 'RUIM', estrutura: 'QUEBRADA', observacoes: 'cocho virado' }),
     ];
     await renderizar({});
     await waitFor(() => expect(within(secao()).getByTestId('farol-cocho')).toHaveAttribute('data-cor', 'vermelho'));
     expect(within(secao()).getByText('Cocho vazio')).toBeTruthy();
     expect(within(secao()).getByText(/JOÃO/)).toBeTruthy();
-    // v13: a situação é o título, a etiqueta leva data · quem leu e escore · acesso · estrutura vão em grade (sem faixas repetidas).
+    // v13: a situação é o título, a etiqueta leva data · quem leu e escore · estrutura vão em grade (sem faixas repetidas).
     const linhaFarol = within(secao()).getByTestId('farol-cocho').closest('.mk-dp-linha');
     expect(linhaFarol.querySelector('.mk-dp-linha__sub')).toBeNull();
     expect(linhaFarol.querySelector('.mk-dp-linha__val')?.textContent).toBe('12/11/2026 · JOÃO');
     const grade = within(secao()).getByTestId('leitura-cocho-grade');
     expect([...grade.querySelectorAll('.mk-dp-cel')].map((c) => `${c.querySelector('dt')?.textContent}=${c.querySelector('dd')?.textContent}`))
-      .toEqual(['Escore=Vazio', 'Acesso=Ruim', 'Estrutura=Quebrada']);
+      .toEqual(['Escore=Vazio', 'Estrutura=Quebrada']);
     expect(within(secao()).queryAllByTestId('aviso-leitura-cocho')).toHaveLength(0);
     expect(within(secao()).queryByRole('list')).toBeNull();
     await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Histórico' })); });
     const itens = within(screen.getByRole('list', { name: 'Últimas leituras' })).getAllByRole('listitem');
     expect(itens).toHaveLength(2);
-    // A mais recente primeiro: data, escore · acesso · estrutura e a observação.
+    // A mais recente primeiro: data, escore · estrutura e a observação.
     expect(within(itens[0]).getByText('12/11/2026')).toBeTruthy();
-    expect(within(itens[0]).getByText('VAZIO · RUIM · QUEBRADA')).toBeTruthy();
+    expect(within(itens[0]).getByText('VAZIO · QUEBRADA')).toBeTruthy();
     expect(within(itens[0]).getByText('cocho virado')).toBeTruthy();
     expect(within(itens[1]).getByText('11/11/2026')).toBeTruthy();
-    expect(within(itens[1]).getByText('CHEIO · BOM · BOA')).toBeTruthy();
+    expect(within(itens[1]).getByText('CHEIO · BOA')).toBeTruthy();
 
     avisos.confirmar.mockResolvedValueOnce(false);
     await act(async () => {
@@ -342,7 +354,7 @@ describe('D-PROD-205 — detalhe do cocho', () => {
     await waitFor(() => expect(within(secao()).getByTestId('farol-cocho')).toHaveAttribute('data-cor', 'azul'));
   });
 
-  it('D-PROD-441: a leitura nova (com a sobra em kg) não mostra o acesso; a antiga continua mostrando', async () => {
+  it('D-PROD-441 e fatia 5b: nenhuma leitura mostra o acesso, nem a nova (com a sobra em kg) nem a antiga guardada com ele', async () => {
     dados.cache.leiturasCocho = [
       L('l-1', '2026-11-11', 'CHEIO', { acesso: 'RUIM' }),
       L('l-2', '2026-11-12', 'ADEQUADO', { estrutura: 'REPARO', sobra_estimada_kg: 250, desvio_percentual: -5.108, cocho_precisa: 'CONSERTAR' }),
@@ -356,7 +368,8 @@ describe('D-PROD-205 — detalhe do cocho', () => {
     const itens = within(screen.getByRole('list', { name: 'Últimas leituras' })).getAllByRole('listitem');
     expect(within(itens[0]).getByText('ADEQUADO · REPARO')).toBeTruthy();
     expect(within(itens[0]).getByText('Adequado · estrutura precisa de reparo')).toBeTruthy();
-    expect(within(itens[1]).getByText('CHEIO · RUIM · BOA')).toBeTruthy();
+    expect(within(itens[1]).getByText('CHEIO · BOA')).toBeTruthy();
+    expect(within(itens[1]).queryByText(/RUIM|acesso/i)).toBeNull();
   });
 
   it('sem lancar_suplementacao não há "Excluir" nas leituras', async () => {

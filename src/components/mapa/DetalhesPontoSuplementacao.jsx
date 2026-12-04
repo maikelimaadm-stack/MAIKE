@@ -27,7 +27,6 @@ import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
 import {
   COR_FAROL,
-  ROTULO_ACESSO,
   ROTULO_ESCORE,
   ROTULO_ESTRUTURA,
   farolDoCocho,
@@ -94,12 +93,6 @@ const diaBR = (data) => formatarDia(String(data ?? "").slice(0, 10));
 
 /** @param {unknown} texto */
 const minusculo = (texto) => String(texto ?? "").toLowerCase();
-
-/**
- * D-PROD-441: a leitura nova (com a sobra em kg) não pergunta o acesso — a tela só o mostra na leitura antiga.
- * @param {any} leitura
- */
-const mostraAcesso = (leitura) => leitura?.sobra_estimada_kg == null;
 
 /** Cor do farol do consumo (D-PROD-206) nas cores do sistema; sem referência, cinza. */
 const COR_DO_FAROL_CONSUMO = Object.freeze({ vermelho: COR_FAROL.vermelho, verde: COR_FAROL.verde, azul: COR_FAROL.azul });
@@ -801,10 +794,10 @@ function InformacoesDoCocho({ ponto, nivel, areaNomes }) {
 
 /**
  * D-PROD-205 — leitura do cocho. Resumo (aba Detalhes, v13): o título é a situação da
- * última leitura, a etiqueta à direita leva o farol, a data e quem leu, e escore · acesso ·
- * estrutura ficam em grade de 3. Histórico: a lista completa (mais recente primeiro), cada
- * uma com a data, escore · acesso (só na leitura antiga, sem kg — D-PROD-441) · estrutura embaixo, a etiqueta da situação (cor do
- * escore), a observação e o "Excluir".
+ * última leitura, a etiqueta à direita leva o farol, a data e quem leu, e escore · estrutura
+ * ficam em grade. Histórico: a lista completa (mais recente primeiro), cada uma com a data,
+ * escore · estrutura embaixo, a etiqueta da situação (cor do escore), a observação e o
+ * "Excluir". O acesso saiu na fatia 5b (a coluna saiu do banco; nenhuma leitura o tem mais).
  * @param {{ farol: import("@/domain/suplementacao/leituraCocho").FarolCocho, ultimas: any[], podeExcluir: boolean, onExcluir: (l: any) => void, mostrarResumo?: boolean }} props
  */
 function PainelLeitura({ farol, ultimas, podeExcluir, onExcluir, mostrarResumo = true }) {
@@ -822,7 +815,6 @@ function PainelLeitura({ farol, ultimas, podeExcluir, onExcluir, mostrarResumo =
         {mostrarResumo && l ? (
           <Grade className="mk-dp-c13-grade" data-testid="leitura-cocho-grade">
             <Celula rotulo="Escore" valor={ROTULO_ESCORE[l.escore] ?? l.escore ?? "—"} />
-            {mostraAcesso(l) ? <Celula rotulo="Acesso" valor={ROTULO_ACESSO[l.acesso] ?? l.acesso ?? "—"} /> : null}
             <Celula rotulo="Estrutura" valor={ROTULO_ESTRUTURA[l.estrutura] ?? l.estrutura ?? "—"} />
           </Grade>
         ) : null}
@@ -832,17 +824,17 @@ function PainelLeitura({ farol, ultimas, podeExcluir, onExcluir, mostrarResumo =
             const dia = diaBR(u.data_leitura);
             return (
               <li key={u.id}>
-                  {/* A etiqueta da situação vai junto do "Excluir" à direita; escore · acesso · estrutura
+                  {/* A etiqueta da situação vai junto do "Excluir" à direita; escore · estrutura
                       por extenso embaixo da data. A observação (texto livre, às vezes longa) fica na largura toda. */}
                   <Linha
                   className={u.observacoes ? "mk-dp-cocho__linha--fraca mk-dp-cocho__linha--com-obs" : "mk-dp-cocho__linha--fraca"}
                   rotulo={dia}
-                  sub={`${ROTULO_ESCORE[u.escore] ?? u.escore ?? "—"}${mostraAcesso(u) ? ` · acesso ${minusculo(ROTULO_ACESSO[u.acesso] ?? u.acesso)}` : ""} · estrutura ${minusculo(ROTULO_ESTRUTURA[u.estrutura] ?? u.estrutura)}${u._aguardandoEnvio ? " · aguardando envio" : ""}`}
+                  sub={`${ROTULO_ESCORE[u.escore] ?? u.escore ?? "—"} · estrutura ${minusculo(ROTULO_ESTRUTURA[u.estrutura] ?? u.estrutura)}${u._aguardandoEnvio ? " · aguardando envio" : ""}`}
                   valor={
                   <>
                         <span className="mk-dp-cocho__escore mk-dp-c13-chip">
                           <span className="mk-dp-bolinha" style={{ background: corDoEscore(u) }} aria-hidden="true" />
-                          {(mostraAcesso(u) ? [u.escore, u.acesso, u.estrutura] : [u.escore, u.estrutura]).map((v) => String(v ?? "—").toUpperCase()).join(" · ")}
+                          {[u.escore, u.estrutura].map((v) => String(v ?? "—").toUpperCase()).join(" · ")}
                         </span>
                         {podeExcluir ?
                     <Acao tom="perigo" onClick={() => onExcluir(u)} aria-label={`Excluir a leitura de ${dia}`}>

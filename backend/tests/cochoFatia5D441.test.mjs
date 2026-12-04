@@ -11,10 +11,11 @@
  *        da lista errada (PASTO_BOM) → 400 `enum`, nada gravado; com PASTO_FRACO → 201, o `saldo_ponto` do evento vira
  *        { dia 3, 150 } e o nível no dia 5 = 150 − 62,8 × 2 = 24,4 (L2)
  * T5-02  "mais sal": 400 no dia 3 (desvio +27,359) com motivo do menos (PASTO_FRACO) → 400 `enum`; com GADO_SAIU → 201
- * T5-03  leitura DENTRO (250, desvio −5,108), sem motivo e SEM `acesso` → 201, gravada com acesso 'BOM'; o `saldo_ponto`
- *        NÃO muda (continua a base) e o nível segue a conta (dia 5 = 462 − 62,8 × 5 = 148); a borda (desvio 15) também
- *        é dentro
- * T5-04  leitura antiga (escore/acesso/estrutura, sem kg) → 201, gravada como veio; o nível não muda
+ * T5-03  leitura DENTRO (250, desvio −5,108), sem motivo e SEM `acesso` → 201, sem acesso na resposta nem no banco
+ *        (fatia 5b: a coluna saiu); o `saldo_ponto` NÃO muda (continua a base) e o nível segue a conta
+ *        (dia 5 = 462 − 62,8 × 5 = 148); a borda (desvio 15) também é dentro
+ * T5-04  leitura antiga (escore/acesso/estrutura, sem kg) → 201, gravada como veio menos o acesso (fatia 5b: aceito e
+ *        ignorado); o nível não muda
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -154,7 +155,7 @@ describe('D-PROD-441 — a leitura como ajuste no servidor', () => {
     assert.equal(leitura.motivo_desvio, 'PASTO_FRACO');
     assert.equal(leitura.cocho_precisa, 'NADA');
     assert.equal(leitura.escore, 'ADEQUADO');
-    assert.equal(leitura.acesso, 'BOM', 'sem acesso no corpo → BOM');
+    assert.equal(Object.hasOwn(leitura, 'acesso'), false, 'fatia 5b: a leitura não tem mais acesso');
     const gravadas = await leiturasDb(x);
     assert.equal(gravadas.length, 1);
     assert.equal(Number(gravadas[0].desvio_percentual), -26.753);
@@ -184,13 +185,14 @@ describe('D-PROD-441 — a leitura como ajuste no servidor', () => {
     proximo(ev.saldo_ponto?.kg, 400, 'ponto medido');
   });
 
-  test('T5-03 DENTRO (250, −5,108) sem motivo e sem acesso → 201 com acesso BOM; o ponto continua a base; a borda (15) é dentro', async () => {
+  test('T5-03 DENTRO (250, −5,108) sem motivo e sem acesso → 201 sem acesso (fatia 5b); o ponto continua a base; a borda (15) é dentro', async () => {
     const x = await cenario();
     const m = await montarCiclo(x);
     const leitura = ok(await ler(x, { kg: 250, desvio: -5.108 }));
-    assert.deepEqual([leitura.acesso, leitura.motivo_desvio, leitura.desvio_percentual], ['BOM', null, -5.108]);
+    assert.deepEqual([leitura.motivo_desvio, leitura.desvio_percentual], [null, -5.108]);
+    assert.equal(Object.hasOwn(leitura, 'acesso'), false, 'fatia 5b: sem acesso na resposta');
     const [gravada] = await leiturasDb(x);
-    assert.equal(gravada.acesso, 'BOM', 'gravada com acesso BOM');
+    assert.equal(Object.hasOwn(gravada, 'acesso'), false, 'fatia 5b: sem acesso no banco');
     let ev = await eventoDb(m.evento.id);
     assert.deepEqual(ev.saldo_ponto, BASE_PONTO, 'dentro: o ponto NÃO muda (continua a base)');
     assert.equal(saldoDoNivel({ evento: ev, hoje: D[5] })?.saldoKg, 148, 'o nível segue a conta: 462 − 62,8 × 5');
@@ -202,7 +204,7 @@ describe('D-PROD-441 — a leitura como ajuste no servidor', () => {
     assert.equal((await leiturasDb(x)).length, 2);
   });
 
-  test('T5-04 leitura antiga (escore/acesso/estrutura, sem kg) → 201 como veio; o nível não muda', async () => {
+  test('T5-04 leitura antiga (escore/acesso/estrutura, sem kg) → 201 como veio, com o acesso aceito e ignorado (fatia 5b); o nível não muda', async () => {
     const x = await cenario();
     const m = await montarCiclo(x);
     const r = await chamar('POST', '/leituras-cocho', x.token, {
@@ -210,11 +212,13 @@ describe('D-PROD-441 — a leitura como ajuste no servidor', () => {
     });
     const leitura = ok(r);
     assert.deepEqual(
-      [leitura.escore, leitura.acesso, leitura.estrutura, leitura.sobra_estimada_kg, leitura.desvio_percentual, leitura.motivo_desvio],
-      ['VAZIO', 'RUIM', 'QUEBRADA', null, null, null],
+      [leitura.escore, leitura.estrutura, leitura.sobra_estimada_kg, leitura.desvio_percentual, leitura.motivo_desvio],
+      ['VAZIO', 'QUEBRADA', null, null, null],
     );
+    assert.equal(Object.hasOwn(leitura, 'acesso'), false, 'fatia 5b: o acesso do app antigo é ignorado e não volta');
     const [gravada] = await leiturasDb(x);
-    assert.deepEqual([gravada.escore, gravada.acesso, gravada.estrutura], ['VAZIO', 'RUIM', 'QUEBRADA']);
+    assert.deepEqual([gravada.escore, gravada.estrutura], ['VAZIO', 'QUEBRADA']);
+    assert.equal(Object.hasOwn(gravada, 'acesso'), false, 'fatia 5b: nada de acesso no banco');
     assert.deepEqual((await eventoDb(m.evento.id)).saldo_ponto, BASE_PONTO, 'sem kg: o ponto não muda');
   });
 });

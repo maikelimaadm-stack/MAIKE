@@ -12561,4 +12561,43 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - `tests/smoke/leituraCocho.test.jsx` e `leituraCochoOffline.test.js`: o formulário, o envio sem `acesso` e a fila.
 - **Servidor:** `backend/tests/cochoFatia5D441.test.mjs` (T5-01 a T5-04).
 
-<!-- Próxima decisão: D-PROD-442 -->
+## D-PROD-442 — Cocho de suplementação, fatia 5b: sai a coluna "acesso" da leitura de cocho (CONTRACT)
+
+**Data:** 2026-12-04 · **Origem:** D-PROD-441, item 8 ("a coluna, o campo do Prisma e o aviso 'Acesso ruim' saem na CONTRACT à parte") · **Migration:** `20261209100000_leitura_cocho_acesso_contract` (CONTRACT) · **APK:** não precisa · **Relatório:** [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-D442-REPORT.md) · **Runbook:** [`MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md`](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-442 (o marcador da `main` é D-PROD-441, reservado pela PR #534, fatia 5). O marcador passa a D-PROD-443. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql` (só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`): renumerar não muda o checksum.
+
+- **Regra:** a leitura de cocho não tem mais `acesso` (BOM | RUIM). Saem a coluna `LEITURACOCHO.acesso` (VARCHAR(8) NOT NULL), o CHECK dela (`LEITURACOCHO_acesso_check`) e o campo do model `LeituraCocho`.
+- **Banco (CONTRACT, vigésima quarta entrada de `MIGRATIONS_CONTRACT_APROVADAS`, formato de sempre, sem DROP TABLE e sem resto):**
+  - depois da guarda pinada, as 2 instruções pinadas, nesta ordem: o `DROP CONSTRAINT` do CHECK e o `DROP COLUMN`;
+  - o CHECK sai à parte, escrito, para que nada saia sem estar no texto (o `DROP COLUMN` o levaria junto);
+  - sem `CASCADE` e sem `IF EXISTS`: visão, regra ou objeto de fora que dependa da coluna faz o DROP falhar e desfaz tudo.
+- **Guarda (falha fechada):**
+  - `lock_timeout` 5s e `statement_timeout` 300s locais à transação; a trava do `prisma migrate`;
+  - a tabela, a coluna e o CHECK com o nome pinado existem;
+  - nenhuma função ou procedure de schema não-sistema cita `"LEITURACOCHO"`;
+  - trava a tabela em ACCESS EXCLUSIVE antes de remover.
+
+  A guarda NÃO depende de a tabela estar vazia (produção tinha 0 leituras em 04/12/2026). Com leituras gravadas, só o acesso delas se perde.
+- **Servidor:**
+  - não lê nem grava a coluna; a leitura pública não tem mais `acesso`;
+  - o POST de `/leituras-cocho` ainda ACEITA `acesso` (BOM, RUIM ou null) e o ignora. O app de antes da fatia 5 e a fila do aparelho continuam subindo;
+  - valor fora de BOM/RUIM continua 400, como antes;
+  - o `acesso` do corpo continua na impressão digital do código único (`operation_id`). Assim, o reenvio de uma leitura que já chegou com `acesso` casa com o recibo, em vez de dar 409 `IDEMPOTENCY_CONFLICT`;
+  - o assistente não cita mais o acesso.
+- **App:**
+  - saem `ACESSOS`, `ROTULO_ACESSO` e o aviso "Acesso ruim" do farol;
+  - sai a célula "Acesso" do detalhe do cocho. A leitura antiga sem kg mostra escore e estrutura;
+  - a porta não manda `acesso` na leitura nova;
+  - a leitura que já estava na fila do aparelho, guardada por versão antiga, sobe com o `acesso` como foi guardado (`corpoDaLeituraDaFila`), só para o código único casar.
+- **Ordem da release:** a migration entra logo antes do merge, pelo runbook, com `MIGRATION_CONTRACT_AUTORIZADO=D-PROD-442` e o GO do proprietário. Entre a migration e o servidor novo no ar, o servidor antigo grava `acesso` (NOT NULL) e o lê na lista: a leitura de cocho responde 500 por alguns minutos. O mapa abre, mas sem leituras. A janela e o ensaio com ROLLBACK estão no runbook.
+- **Reversão:** não há reversão automática. A coluna volta numa migration nova (VARCHAR(8) com DEFAULT 'BOM' e o CHECK), junto com o servidor antigo; os valores gravados só voltam do backup.
+- **Testes:**
+  - `scripts/tests/deploy/premerge-migrate.test.mjs`: B59a–B59c, com B1 e B8-0 em vinte e quatro;
+  - `scripts/tests/deploy/migrations.test.mjs`: B36 (a barreira do runner);
+  - `scripts/tests/deploy/alvo-banco.test.mjs`: AB-05;
+  - `backend/tests/leituraCochoAcessoContractMigration.test.mjs`: LCA-01 a LCA-07, com PostgreSQL real, RED e GREEN;
+  - `backend/tests/leituraCochoNativo.test.mjs` (LC-ID-06), `cochoFatia5D441.test.mjs` e `cochoFatia1D437.test.mjs`;
+  - `tests/smoke/leituraCocho.test.jsx`, `leituraCochoOffline.test.js` (LO-07) e `detalhesV12Cocho.test.jsx`.
+
+<!-- Próxima decisão: D-PROD-443 -->

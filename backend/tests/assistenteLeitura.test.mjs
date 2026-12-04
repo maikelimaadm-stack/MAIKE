@@ -431,7 +431,7 @@ describe('assistente só de leitura (D-PROD-230)', () => {
     const e = a.empresa.id;
     const ponto = await prisma().pontoSuplementacao.create({ data: { cliente_id: c, empresa_id: e, numero_ponto: `C-${randomUUID().slice(0, 6)}`, nome_ponto: 'COCHO VELHO' } });
     const outro = await prisma().pontoSuplementacao.create({ data: { cliente_id: c, empresa_id: e, numero_ponto: `C-${randomUUID().slice(0, 6)}`, nome_ponto: 'COCHO NOVO' } });
-    const base = { cliente_id: c, empresa_id: e, escore: 'ADEQUADO', acesso: 'BOM', estrutura: 'BOA', updatedAt: new Date() };
+    const base = { cliente_id: c, empresa_id: e, escore: 'ADEQUADO', estrutura: 'BOA', updatedAt: new Date() };
     // 600 leituras recentes de outro cocho; 1 leitura antiga e CHEIA no COCHO VELHO.
     await prisma().leituraCocho.createMany({
       data: Array.from({ length: 600 }, (_, i) => ({ ...base, id: randomUUID(), ponto_suplementacao_id: outro.id, data_leitura: new Date(Date.UTC(2027, 5, 14) - (i % 30) * 86400000) })),

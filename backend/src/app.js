@@ -221,7 +221,7 @@ export const construirApp = async (opcoes = {}) => {
   await app.register(registrarFormulacaoRoutes);
   // D-PROD-215 — Cadastro de Culturas da fazenda (tabela CADCULTURAS).
   await app.register(registrarCulturaRoutes);
-  // D-PROD-205 — Leitura de cocho (escore, acesso, estrutura; tabela LEITURACOCHO). Não movimenta estoque.
+  // D-PROD-205 — Leitura de cocho (escore, estrutura e a sobra; tabela LEITURACOCHO). Não movimenta estoque.
   await app.register(registrarLeituraCochoRoutes);
   // D-PROD-219 — Medição de Forragem do pasto (régua, no olho e amostra de MS; tabela MEDICAOFORRAGEM).
   await app.register(registrarMedicaoForragemRoutes);

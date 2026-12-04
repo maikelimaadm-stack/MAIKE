@@ -119,7 +119,7 @@ const CAPACIDADES = {
   // inativas: uma posição antiga pode apontar para uma delas.
   categoriasManejo: async (empresaId) => daEmpresa(await listCategoriasManejo(), empresaId),
   eventosSuplementacao: async (empresaId) => daEmpresa(await listSuplementacaoEventos(), empresaId),
-  // D-PROD-205: leituras de cocho (escore, acesso, estrutura) — o farol do cocho no mapa, também sem rede.
+  // D-PROD-205: leituras de cocho (escore, estrutura e a sobra) — o farol do cocho no mapa, também sem rede.
   leiturasCocho: async (empresaId) => daEmpresa(await listLeiturasCocho(), empresaId),
   // D-PROD-219: medições de forragem dos pastos (régua, no olho, amostra de MS), também sem rede.
   medicoesForragem: async (empresaId) => daEmpresa(await listMedicoesForragem(), empresaId),

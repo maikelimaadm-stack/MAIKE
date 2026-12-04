@@ -98,7 +98,7 @@ const C02 = cocho('c02', 'Cocho 02', 'a-p02', 'SAL MINERAL 80');
 const DE_OUTRO_DEPOSITO = cocho('c09', 'Cocho 09', 'a-p05', 'SAL', { deposito_origem_id: 'd2' });
 const PONTOS = [C05, C02, DE_OUTRO_DEPOSITO, DEPOSITO];
 const loteNota = (qtd) => ({ id: 'l1', empresa_id: EMP, produto_id: SAL.id, produto_nome: SAL.nome_produto, local_estoque_id: LOCAL, quantidade_disponivel: qtd, status: 'Disponivel' });
-const leitura = (id, pontoId, escore) => ({ id, empresa_id: EMP, ponto_suplementacao_id: pontoId, data_leitura: HOJE, escore, acesso: 'BOM', estrutura: 'BOA', created_date: `${HOJE}T10:00:00.000Z` });
+const leitura = (id, pontoId, escore) => ({ id, empresa_id: EMP, ponto_suplementacao_id: pontoId, data_leitura: HOJE, escore, estrutura: 'BOA', created_date: `${HOJE}T10:00:00.000Z` });
 /** Lançamento de ontem no Cocho 02: 200 kg a 50 kg/dia → o SSOT estima o ciclo (nível > 0). */
 const EVENTO_C02 = {
   id: 'e-c02', empresa_id: EMP, ponto_suplementacao_id: 'c02', data_lancamento: somarDias(HOJE, -1), produto: 'SAL MINERAL 80',

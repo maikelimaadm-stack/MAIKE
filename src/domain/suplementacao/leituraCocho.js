@@ -11,20 +11,19 @@
  *  - CHEIO → azul (sobrando: o gado come menos que o previsto);
  *  - sem leitura, ou a última com mais de `diasValidade` dias (padrão 2) → cinza
  *    "Sem leitura recente". Hoje, ontem e anteontem valem; 3 dias atrás, não.
- * Avisos (acesso RUIM, estrutura REPARO/QUEBRADA) vêm SEMPRE da última leitura,
- * mesmo vencida, com a data: um cocho quebrado continua quebrado até alguém
- * registrar o contrário.
+ * Avisos (estrutura REPARO/QUEBRADA) vêm SEMPRE da última leitura, mesmo
+ * vencida, com a data: um cocho quebrado continua quebrado até alguém registrar
+ * o contrário. O acesso (BOM | RUIM) e o aviso "Acesso ruim" saíram na fatia 5b
+ * (a coluna saiu do banco; a leitura não o tem mais).
  * A leitura não movimenta estoque e não muda o nível do cocho (D-PROD-178).
  */
 
 import { diasEntre, ehDiaValido } from '@/lib/diaCivil';
 
 export const ESCORES = Object.freeze(['VAZIO', 'ADEQUADO', 'CHEIO']);
-export const ACESSOS = Object.freeze(['BOM', 'RUIM']);
 export const ESTRUTURAS = Object.freeze(['BOA', 'REPARO', 'QUEBRADA']);
 
 export const ROTULO_ESCORE = Object.freeze({ VAZIO: 'Vazio', ADEQUADO: 'Adequado', CHEIO: 'Cheio' });
-export const ROTULO_ACESSO = Object.freeze({ BOM: 'Bom', RUIM: 'Ruim' });
 export const ROTULO_ESTRUTURA = Object.freeze({ BOA: 'Boa', REPARO: 'Precisa de reparo', QUEBRADA: 'Quebrada' });
 
 /** Validade padrão da leitura no farol, em dias. */
@@ -57,14 +56,13 @@ export const leiturasDoPonto = (leituras, pontoId) =>
 export const ultimaLeituraDoPonto = (leituras, pontoId) => leiturasDoPonto(leituras, pontoId)[0] ?? null;
 
 /**
- * Avisos de manutenção de uma leitura (acesso ruim, estrutura com problema).
+ * Avisos de manutenção de uma leitura (estrutura com problema).
  * @param {any} leitura
- * @returns {Array<{ tipo: 'acesso'|'estrutura', texto: string }>}
+ * @returns {Array<{ tipo: 'estrutura', texto: string }>}
  */
 export const avisosDaLeitura = (leitura) => {
   if (!leitura) return [];
   const avisos = [];
-  if (leitura.acesso === 'RUIM') avisos.push({ tipo: /** @type {const} */ ('acesso'), texto: 'Acesso ruim ao cocho' });
   if (leitura.estrutura === 'REPARO') avisos.push({ tipo: /** @type {const} */ ('estrutura'), texto: 'Estrutura precisa de reparo' });
   if (leitura.estrutura === 'QUEBRADA') avisos.push({ tipo: /** @type {const} */ ('estrutura'), texto: 'Estrutura quebrada' });
   return avisos;
@@ -78,7 +76,7 @@ export const avisosDaLeitura = (leitura) => {
  *   leitura: any|null,
  *   idadeDias: number|null,
  *   vencida: boolean,
- *   avisos: Array<{ tipo: 'acesso'|'estrutura', texto: string }>,
+ *   avisos: Array<{ tipo: 'estrutura', texto: string }>,
  * }} FarolCocho
  */
 
