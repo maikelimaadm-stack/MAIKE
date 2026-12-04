@@ -1,6 +1,6 @@
 # MAIKE — Cocho, fatia 1: runbook de release EXPAND (D-PROD-437)
 
-> **Estado: AGUARDANDO O GO DO PROPRIETÁRIO.** `SCHEMA_APPLIED_PROD: NÃO`.
+> **Estado: APLICADA EM PRODUÇÃO em 2026-12-04 às 09:12:09 UTC, pelo caminho B.** `SCHEMA_APPLIED_PROD: SIM`. Registro no §7.
 >
 > Cada passo exige o GO do proprietário e para no primeiro desvio com **`RELEASE_BLOCKED`**.
 
@@ -49,3 +49,25 @@ Só depois do §4, com o CI verde: merge da PR #530.
 ## 6. Reversão (não executada em produção)
 
 `ALTER TABLE "LEITURACOCHO" DROP COLUMN` das 5 colunas — nenhuma tabela antiga perde dado.
+
+## 7. Registro da aplicação (2026-12-04)
+
+- **GO:** o proprietário respondeu no chat "GO migration" depois de ver o caminho B proposto. Isso fica registrado como desvio da D-PROD-74 só para esta migration.
+- **Antes (leitura):**
+  - 91 concluídas e 0 abertas;
+  - a última é `20261205100000_rebanho_cadanimais_renomes_contract`;
+  - a migration ainda não estava registrada;
+  - 0 das 5 colunas existiam;
+  - `LEITURACOCHO` com 0 linhas.
+- **Aplicação:** uma única `execute_sql`, numa transação `BEGIN … COMMIT`, com três partes:
+  1. a guarda `DO $$` (91/0, a migration ausente, 0 colunas; senão `RELEASE_BLOCKED`);
+  2. os 5 `ALTER TABLE "LEITURACOCHO" ADD COLUMN` do `migration.sql`;
+  3. o `INSERT` em `_prisma_migrations` com o checksum `323e6faab3786cb214dc9537195a5af94767e189bbce917c7bee9ffa944e1b2f`.
+
+  `finished_at` 2026-12-04 09:12:09 UTC.
+- **Depois (leitura):**
+  - 92 concluídas e 0 abertas;
+  - checksum igual ao pinado;
+  - `cocho_precisa` varchar(16), `desvio_percentual` numeric(9), `motivo_desvio` varchar(16), `sobra_esperada_kg` numeric(12) e `sobra_estimada_kg` numeric(12), todas anuláveis;
+  - `escore`, `acesso` e `estrutura` continuam `NOT NULL`.
+- **Merge da PR #530:** depois deste registro, com o CI verde (§5).

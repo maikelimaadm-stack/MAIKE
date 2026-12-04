@@ -103,4 +103,4 @@ Ainda não há tela nova; a mudança aparece no comportamento:
 3. Tente lançar num cocho com a data de um dia **antes** do último abastecimento. Deve aparecer "Já existe abastecimento em DD/MM/AAAA. Para corrigir, edite aquele lançamento."
 4. Tente lançar com a data de amanhã. Deve ser recusado.
 
-A migration da leitura de cocho vai para o banco de produção **antes** do merge, porque a hospedagem não aplica migrations. Ela só acrescenta colunas. O passo a passo está em [`MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md`](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
+A migration da leitura de cocho **já foi aplicada no banco de produção** em 2026-12-04, antes do merge, porque a hospedagem não aplica migrations. Ela só acrescenta colunas. O registro está em [`MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md`](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).

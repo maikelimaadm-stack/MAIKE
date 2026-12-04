@@ -12271,4 +12271,17 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Fora desta fatia:** as contas novas (dias de consumo, fator, sugestão) são a fatia 2; o formulário em 2 passos, a fatia 3; a leitura como ajuste, a fatia 4; devolução e perda no estoque, a fatia 5.
 - **Testes:** `backend/tests/cochoFatia1D437.test.mjs` (T1-01..T1-26); app: `tests/smoke/lancamentoCochoOffline.test.js` (LCO-17..21), `tests/smoke/leituraCochoOffline.test.js` (LO-06), `tests/smoke/leituraCocho.test.jsx`; deploy: `scripts/tests/deploy/premerge-migrate.test.mjs` (B57a..c), `preflight-schema.test.mjs`.
 
+**Nota de aplicação (2026-12-04).** A migration `20261206100000_leitura_cocho_sobra` foi aplicada em produção às 09:12:09 UTC, **antes do merge**, pelo **caminho B**: o conector do banco, numa única `execute_sql` dentro de uma transação, com:
+- uma guarda (91 concluídas, 0 abertas, a migration ainda não registrada, as colunas ausentes);
+- o conteúdo do `migration.sql`;
+- o `INSERT` em `_prisma_migrations` com o checksum pinado.
+
+O proprietário autorizou no chat ("GO migration"), e isso fica registrado como desvio da D-PROD-74 só para esta migration. Conferência depois:
+- 92 concluídas e 0 abertas;
+- checksum igual ao pinado;
+- as 5 colunas novas anuláveis;
+- escore, acesso e estrutura continuam `NOT NULL`.
+
+`SCHEMA_APPLIED_PROD: SIM`. O registro está no §7 do [runbook](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
+
 <!-- Próxima decisão: D-PROD-438 -->

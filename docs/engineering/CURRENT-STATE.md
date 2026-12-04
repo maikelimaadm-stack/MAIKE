@@ -9,10 +9,16 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-04) — MAIKE-COCHO-LOGICA: cocho de suplementação, lógica e contas (fatia 1 de 5, D-PROD-437)
+## Missão ativa (2026-12-04) — MAIKE-COCHO-LOGICA: cocho de suplementação, lógica e contas (fatia 1 de 6, D-PROD-437)
 
 - Fatia 1 (dados): campos novos da sobra no lançamento, 5 colunas novas na leitura de cocho (migration EXPAND), lançamento + fechamento do ciclo anterior gravados juntos, regras de data no servidor.
-- Próximas, uma PR por vez: fatia 2 (contas, domínio puro), 3 (lançar em 2 passos), 4 (leitura como ajuste), 5 (descarte e devolução no estoque).
+- Banco: a migration `20261206100000_leitura_cocho_sobra` foi **aplicada em produção em 2026-12-04 às 09:12:09 UTC**, antes do merge (caminho B, com o GO do proprietário). Estado: `SCHEMA_APPLIED_PROD: SIM`, 92 migrations, 0 abertas. Registro no [runbook](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
+- Próximas, uma PR por vez, pelo plano versão 2 do proprietário:
+  - fatia 2: contas, domínio puro;
+  - fatia 3: lançar em 2 passos;
+  - fatia 4: movimentação, passagens e fechamento automático;
+  - fatia 5: leitura como ajuste;
+  - fatia 6: descarte e devolução no estoque.
 - Relatório: [`MAIKE-COCHO-FATIA1-D437-REPORT.md`](./MAIKE-COCHO-FATIA1-D437-REPORT.md).
 
 ## Missão ativa (2026-12-04) — MAIKE-AVISO-TAREFA: aviso de tarefa nova no celular, teste (D-PROD-436)
