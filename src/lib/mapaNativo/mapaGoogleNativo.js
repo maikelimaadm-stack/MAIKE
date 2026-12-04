@@ -23,7 +23,10 @@ import { corDaAreaNoMapaGeral } from "@/lib/maplibre/mapaGeralRender.js";
 
 /** Nome com que o plugin `@capacitor/google-maps` se registra. */
 export const PLUGIN_MAPA_GOOGLE = "CapacitorGoogleMaps";
-/** Escolha do aparelho (localStorage): "1" liga o mapa do Google no Mapa Geral. */
+/**
+ * Escolha do aparelho (localStorage). D-PROD-445: o mapa do Google é o PADRÃO no app e no site (computador e
+ * celular), como a D-PROD-366 previa; só "0" (a pessoa desligou neste aparelho) volta ao outro mapa.
+ */
 export const CHAVE_PREFERENCIA = "mk_mapa_google_nativo";
 /** Cor de reserva da área sem cor (a mesma do MapLibre). */
 export const COR_AREA_PADRAO = "#94a3b8";
@@ -50,20 +53,20 @@ export function temMapaGoogle() {
   }
 }
 
-/** A pessoa ligou o mapa do Google neste aparelho? */
+/** O mapa do Google fica ligado neste aparelho? Sim, a não ser que a pessoa o tenha desligado aqui (D-PROD-445). */
 export function lerPreferenciaMapaGoogle() {
   try {
-    return localStorage.getItem(CHAVE_PREFERENCIA) === "1";
+    return localStorage.getItem(CHAVE_PREFERENCIA) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 
 /** @param {boolean} ligado */
 export function gravarPreferenciaMapaGoogle(ligado) {
   try {
-    if (ligado) localStorage.setItem(CHAVE_PREFERENCIA, "1");
-    else localStorage.removeItem(CHAVE_PREFERENCIA);
+    if (ligado) localStorage.removeItem(CHAVE_PREFERENCIA);
+    else localStorage.setItem(CHAVE_PREFERENCIA, "0");
   } catch {
     /* armazenamento indisponível: a escolha vale só até fechar */
   }

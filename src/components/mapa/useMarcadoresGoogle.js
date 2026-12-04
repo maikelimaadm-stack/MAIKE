@@ -77,7 +77,7 @@ export function urlDaImagem(r, chave) {
 /**
  * Marcador de uma imagem pronta, ou null se não há imagem.
  * @param {{ id: string, lngLat: [number, number], r: any, chave: string, dx?: number, dy?: number, z: number, titulo?: string, onClick?: () => void, escala?: (zoom: number) => number, ancora?: "centro" | "topo", semToque?: boolean, fator?: number, aoSoltar?: ((lat: number, lng: number) => void) | null }} p
- *   `aoSoltar` (D-PROD-430): o ícone arrasta (no app) e, solto, chama com o lugar
+ *   `aoSoltar` (D-PROD-430/445): o ícone arrasta (no app e no site) e, solto, chama com o lugar
  * @returns {import('@/lib/mapaNativo/mapaGoogleWeb.js').MarcadorWeb | null}
  */
 function marcador({ id, lngLat, r, chave, dx = 0, dy = 0, z, titulo, onClick, escala, ancora, semToque, fator = 1, aoSoltar = null }) {
@@ -344,7 +344,7 @@ export default function useMarcadoresGoogle(mapa) {
     const api = {
       /**
        * Mesmos argumentos do `useMapRenderer.syncLotes` (piscar fica para depois). D-PROD-430: com `canDragLotes`, o
-       * ícone do lote arrasta no app; solto, `onDragLotes(lugar, lotes do pasto, id do pasto, áreas)` — o mesmo do MapLibre.
+       * ícone do lote arrasta no app e no site (D-PROD-445); solto, `onDragLotes(lugar, lotes do pasto, id do pasto, áreas)` — o mesmo do MapLibre.
        */
       syncLotes(lotesFiltrados, areas, show, categoriasManejo, onClickLotes, onDragLotes, canDragLotes, blinkAlerts = false) {
         if (!temMarcadores) return Promise.resolve();

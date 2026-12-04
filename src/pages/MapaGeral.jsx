@@ -1216,6 +1216,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-430 (4): onde o ícone arrasta (app), o mover é SÓ arrastar: sem dois toques e sem a faixa; tocar no lote,
   // no pasto ou em qualquer lugar faz o de sempre, mesmo com o "Mover" ligado.
   // D-PROD-430 (5): no app que arrasta, o lote arrasta SEMPRE (com a permissão), sem ligar o "Mover"; o botão some.
+  // D-PROD-445: o mapa do Google do site também arrasta (`arrastaLotes`): a mesma regra no app e no site.
   const arrastaSempre = Boolean(mapaGoogle && mapaGoogleWeb?.arrastaLotes);
   const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);
   const moverPorToqueRef = useRef(false);

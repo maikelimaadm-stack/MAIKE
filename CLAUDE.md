@@ -50,6 +50,7 @@ low-code ou intelligence engines (D-PROD-03).
 | R7 | 1 missão = 1 PR. Sem misturar missões | revisão humana |
 | R8 | Toda missão termina com relatório em `docs/engineering/` | revisão humana |
 | R13 | **Sem referências externas:** nenhum nome de outro aplicativo, sistema ou empresa de software em código, testes, scripts, documentos, nomes de arquivo, commits ou PRs. Para uma referência, escreva "app de referência", sem nome nem endereço. Fontes técnicas (ex.: pesquisa pública de pastagens) e as ferramentas usadas por dentro ficam fora (D-PROD-393) | `gate:sem-referencias-externas` |
+| R14 | **Paridade app × site:** regra de negócio, tela, formulário, configuração e gesto valem igual no app, no site no computador e no site no celular. Só os arquivos de `config/paridade-app-site.json` perguntam se a tela roda no app, e só por coisa do aparelho (D-PROD-445) | `gate:paridade-app-site` |
 
 Desde a **P3** as regras de backend deixaram de ser futuras e têm gate próprio:
 

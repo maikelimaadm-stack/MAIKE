@@ -165,7 +165,8 @@ describe("G366-2 — caixa, tipo do mapa e escolha do aparelho", () => {
     vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "chave-site");
     try {
       gravarPreferenciaMapaGoogle(true);
-      expect(localStorage.getItem(CHAVE_PREFERENCIA)).toBe("1");
+      // D-PROD-445: ligado é o padrão (nada gravado); desligado grava "0"
+      expect(localStorage.getItem(CHAVE_PREFERENCIA)).toBeNull();
       expect(lerPreferenciaMapaGoogle()).toBe(true);
       plugin.nativo = true;
       plugin.disponivel = false;
@@ -174,8 +175,25 @@ describe("G366-2 — caixa, tipo do mapa e escolha do aparelho", () => {
       plugin.disponivel = true;
       expect(usarMapaGoogle()).toBe(true);
       gravarPreferenciaMapaGoogle(false);
+      expect(localStorage.getItem(CHAVE_PREFERENCIA)).toBe("0");
       expect(usarMapaGoogle()).toBe(false);
     } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("D-PROD-445: sem escolha gravada, o mapa do Google é o padrão (app e site); a escolha antiga \"1\" segue ligada", () => {
+    vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "chave-site");
+    try {
+      localStorage.removeItem(CHAVE_PREFERENCIA);
+      expect(lerPreferenciaMapaGoogle()).toBe(true);
+      expect(usarMapaGoogle()).toBe(true);
+      localStorage.setItem(CHAVE_PREFERENCIA, "1");
+      expect(usarMapaGoogle()).toBe(true);
+      localStorage.setItem(CHAVE_PREFERENCIA, "0");
+      expect(usarMapaGoogle()).toBe(false);
+    } finally {
+      localStorage.removeItem(CHAVE_PREFERENCIA);
       vi.unstubAllEnvs();
     }
   });
