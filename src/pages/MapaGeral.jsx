@@ -63,7 +63,7 @@ import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
 import { casarNomes } from "@/domain/assistente/filtroTela";
 import { mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "@/lib/maplibre/falhaWebGL";
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
-import { fecharMapaGoogleAberto, gravarPreferenciaMapaGoogle, limparMapaGoogleOrfao, temMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
+import { fecharMapaGoogleAberto, limparMapaGoogleOrfao, marcarFalhaDoMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 /** D-PROD-366: o mapa do Google (nativo no app, Maps JavaScript API no site) só é carregado quando ligado. */
@@ -98,9 +98,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   const [mapEpoch, setMapEpoch] = useState(0);
   const [mapInstance, setMapInstance] = useState(null);
   const [mapType, setMapTypeState] = useState('satellite');
-  // D-PROD-366: mapa do Google (no app o nativo, com o plugin no APK; no site o Maps JavaScript API) + escolha do
-  // aparelho. Decidido ao abrir a página:
-  // trocar a escolha recarrega a página.
+  // D-PROD-366/445: o mapa do Google (no app o nativo, com o plugin no APK; no site o Maps JavaScript API) é O mapa,
+  // sem escolha. Decidido ao abrir a página; só a falha dele leva ao outro mapa, até fechar.
   const [mapaGoogle] = useState(() => usarMapaGoogle());
   // D-PROD-426: com o mapa do Google a biblioteca do mapa do site nem carrega.
   const mapLibrePronta = useMapLibrePronta(!mapaGoogle);
@@ -1216,6 +1215,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-430 (4): onde o ícone arrasta (app), o mover é SÓ arrastar: sem dois toques e sem a faixa; tocar no lote,
   // no pasto ou em qualquer lugar faz o de sempre, mesmo com o "Mover" ligado.
   // D-PROD-430 (5): no app que arrasta, o lote arrasta SEMPRE (com a permissão), sem ligar o "Mover"; o botão some.
+  // D-PROD-445: o mapa do Google do site também arrasta (`arrastaLotes`): a mesma regra no app e no site.
   const arrastaSempre = Boolean(mapaGoogle && mapaGoogleWeb?.arrastaLotes);
   const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);
   const moverPorToqueRef = useRef(false);
@@ -1273,17 +1273,11 @@ export default function MapaGeral({ ativo = true } = {}) {
     setShowDetalhesArea(true);
   }, [selecionandoLocalTarefa, handleSelectTaskLocation, mapaGeralPermissions, mapaGoogle]);
 
-  // D-PROD-366: ligar/desligar o mapa do Google (no app só com o plugin no APK); a troca recarrega a página.
-  // O mapa nativo é destruído ANTES de recarregar: recarregar não roda a limpeza do React e ele ficaria vivo atrás da
-  // página, pegando os toques daquele pedaço da tela.
-  const alternarMapaGoogle = useCallback(async () => {
-    gravarPreferenciaMapaGoogle(!mapaGoogle);
-    await fecharMapaGoogleAberto();
-    window.location.reload();
-  }, [mapaGoogle]);
-  // O mapa do Google não abriu (sem chave, sem Google Play Services, Maps JavaScript API desligado…): volta ao mapa de sempre.
+  // O mapa do Google não abriu (sem chave, sem Google Play Services, Maps JavaScript API desligado…): usa o outro mapa
+  // até fechar (D-PROD-445). O mapa nativo é destruído ANTES de recarregar: recarregar não roda a limpeza do React e
+  // ele ficaria vivo atrás da página, pegando os toques daquele pedaço da tela.
   const falhaDoMapaGoogle = useCallback(() => {
-    gravarPreferenciaMapaGoogle(false);
+    marcarFalhaDoMapaGoogle();
     toast.error('O mapa do Google não abriu. Voltando ao mapa de sempre.');
     window.setTimeout(async () => {
       await fecharMapaGoogleAberto();
@@ -1837,8 +1831,7 @@ export default function MapaGeral({ ativo = true } = {}) {
             mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
             estiloPasto={estiloPasto} setEstiloPasto={setEstiloPasto}
             modoColoracao={modoColoracao} setModoColoracao={setModoColoracao}
-            podeColorir={podeColorir}
-            mapaGoogle={temMapaGoogle() ? { ligado: mapaGoogle, alternar: alternarMapaGoogle } : null} />
+            podeColorir={podeColorir} />
           } />
 
       <div className="mk-mapa-area relative min-h-0 w-full flex-1">
