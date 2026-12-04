@@ -215,9 +215,11 @@ export const NOME_REBANHO_CADANIMAIS_RENOMES = '20261205100000_rebanho_cadanimai
 export const NOME_LEITURA_COCHO_SOBRA = '20261206100000_leitura_cocho_sobra';
 /** D-PROD-438: a EXPAND do fator de consumo do grupo (1 coluna anulável na PosicaoRebanho), também posterior (fora da partida). */
 export const NOME_POSICAO_FATOR_CONSUMO = '20261207100000_posicao_rebanho_fator_consumo';
+/** ATIVIDADES-A: a EXPAND do tipo de atividade (tabela nova e 2 colunas anuláveis no TipoTarefa), também posterior (fora da partida). */
+export const NOME_TIPO_ATIVIDADE_CADASTRO = '20261208100000_tipo_atividade_cadastro';
 /** D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho (sai a coluna da LEITURACOCHO), também posterior (fora da partida). */
 export const NOME_LEITURA_COCHO_ACESSO = '20261209100000_leitura_cocho_acesso_contract';
-export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA, NOME_REBANHO_CADANIMAIS, NOME_REBANHO_CADANIMAIS_CABECALHO, NOME_REBANHO_CADANIMAIS_RENOMES, NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_LEITURA_COCHO_ACESSO]);
+export const MIGRATIONS_DEPOIS_DO_CONTRACT = Object.freeze(['20261113700000_apontamento_atividade', '20261113800000_apontamento_atividade_item', NOME_ATIVIDADE_CABECALHO, NOME_ATIVIDADE_LINHAS, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_ATIVIDADE_MAO_OBRA, NOME_MAO_OBRA_PARCEIRO, NOME_FUNCIONARIO_TIPO, NOME_BASE, NOME_ABASTECIMENTO_ATIVIDADE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_ABASTECIMENTO_FK_APONTAMENTO, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA, NOME_REBANHO_CADANIMAIS, NOME_REBANHO_CADANIMAIS_CABECALHO, NOME_REBANHO_CADANIMAIS_RENOMES, NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO]);
 /** As 3 tabelas das linhas de produto e de máquina (D-PROD-202) e as 4 da mão de obra e do serviço (D-PROD-207). */
 const TABELAS_LINHAS = ['AtividadeApontamentoMaquina', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote',
   'AtividadeApontamentoMaoObra', 'AtividadeApontamentoServico', 'Funcionario', 'Servico'];
@@ -274,7 +276,8 @@ const TABELAS_DO_REBANHO_3B2 = ['Lote', 'CADANIMAIS', 'PosicaoRebanho', 'Partida
  * (posterior, sobe no GREEN): sem as 8 colunas da compra da entrada de animais em Lote. D-PROD-400 (posterior, sobe no
  * GREEN): sem as 7 colunas e os 3 índices do modelo pasto × categoria em PartidaRebanho, RebanhoLedgerAtivacao,
  * PosicaoRebanho e Lote. D-PROD-413 (posterior, sobe no GREEN): sem `LancamentoTarefa.lote_id`/`lote_nome` e o índice
- * delas (a FK já estava fora, D-PROD-411).
+ * delas (a FK já estava fora, D-PROD-411). ATIVIDADES-A (posterior, sobe no GREEN): sem as 2 colunas, a FK e o índice
+ * do "Gera atividade" em TipoTarefa; o TipoAtividade novo já fica fora (o nome é o da partida).
  */
 export const SQL_FINGERPRINT_V2 = `WITH patr(t) AS (VALUES ${[...TABELAS_APAGADAS, 'TanqueBemProduto', 'TipoAtividade', ...TABELAS_DEPOIS_DO_CONTRACT, ...TABELAS_DO_REBANHO_3B2].map((t) => `('${t}')`).join(',')}),
 tab AS (
@@ -317,6 +320,8 @@ linhas AS (
      AND NOT (t.t = 'Lote' AND a.attname::text = 'nascimento_evento_id')
      -- D-PROD-413 (posterior, sobe no GREEN): a entrada citada pela tarefa sai.
      AND NOT (t.t = 'LancamentoTarefa' AND a.attname::text IN ('lote_id', 'lote_nome'))
+     -- ATIVIDADES-A (posterior, sobe no GREEN): o "Gera atividade" do tipo de tarefa.
+     AND NOT (t.t = 'TipoTarefa' AND a.attname::text IN ('tipo_atividade_id', 'tipo_atividade_nome'))
   UNION ALL
   SELECT 'constraint', t.t || '|' || k.conname::text || '|' || k.contype::text || '|' || pg_get_constraintdef(k.oid, true)
     FROM tab t JOIN pg_constraint k ON k.conrelid = t.oid
@@ -325,6 +330,8 @@ linhas AS (
      AND NOT (t.t = 'AreaPastagem' AND k.conname = 'AreaPastagem_cliente_id_empresa_id_cultura_id_fkey')
      -- D-PROD-411 (posterior, sobe no GREEN): a FK da tarefa para a entrada passa a citar "CADANIMAIS" (o mesmo OID).
      AND NOT (t.t = 'LancamentoTarefa' AND k.conname = 'LancamentoTarefa_cliente_id_lote_id_fkey')
+     -- ATIVIDADES-A (posterior, sobe no GREEN): a FK do "Gera atividade" para o tipo de atividade novo.
+     AND NOT (t.t = 'TipoTarefa' AND k.conname = 'TipoTarefa_cliente_id_tipo_atividade_id_fkey')
   UNION ALL
   SELECT 'indice', t.t || '|' || i.relname::text || '|' || pg_get_indexdef(i.oid)
     FROM tab t JOIN pg_index x ON x.indrelid = t.oid JOIN pg_class i ON i.oid = x.indexrelid
@@ -337,6 +344,8 @@ linhas AS (
      AND i.relname::text NOT IN ('PartidaRebanho_posicao_origem_dia_idx', 'PartidaRebanho_cliente_origem_idx', 'Lote_cliente_nascimento_evento_idx')
      -- D-PROD-413 (posterior, sobe no GREEN): o índice da entrada citada pela tarefa sai.
      AND i.relname::text <> 'LancamentoTarefa_cliente_id_lote_id_idx'
+     -- ATIVIDADES-A (posterior, sobe no GREEN): o índice do "Gera atividade".
+     AND i.relname::text <> 'TipoTarefa_cliente_id_tipo_atividade_id_idx'
   UNION ALL
   SELECT 'politica', p.tablename::text || '|' || p.policyname::text || '|' || p.cmd || '|' || array_to_string(p.roles, ',') || '|' || coalesce(p.qual, '') || '|' || coalesce(p.with_check, '')
     FROM pg_policies p JOIN tab t ON t.t = p.tablename::text WHERE p.schemaname = 'public'

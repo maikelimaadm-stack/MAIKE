@@ -24,6 +24,7 @@ import {
   contarPorGrupoAtividade,
   propagarNomeGrupoAtividade,
 } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
+import { contarTiposAtividadeDoGrupo, propagarNomeGrupoNosTiposAtividade } from '../tiposAtividade/tipoAtividadeRepository.js';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
@@ -139,6 +140,7 @@ export const atualizar = async (contexto, id, entrada) => {
       const nomeGrupo = String(registro.nome_grupo);
       await propagarNomeGrupoNosTipos(tx, auth.clienteId, id, nomeGrupo);
       await propagarNomeGrupoAtividade(tx, auth.clienteId, id, nomeGrupo);
+      await propagarNomeGrupoNosTiposAtividade(tx, auth.clienteId, id, nomeGrupo);
     }
 
     const publico = comoGrupoPublico(registro);
@@ -173,12 +175,16 @@ export const excluir = async (contexto, id) => {
       throw grupoAtividadeDeleteBlocked();
     }
 
+    // ATIVIDADES-A: o tipo de atividade também mora no grupo.
+    if ((await contarTiposAtividadeDoGrupo(tx, auth.clienteId, id)) > 0) {
+      throw grupoAtividadeDeleteBlocked('não é possível excluir grupo com tipos de atividade vinculados');
+    }
+
     const lancamentos = await contarPorGrupoAtividade(tx, auth.clienteId, id);
     if (lancamentos > 0) {
       throw grupoAtividadeDeleteBlocked('não é possível excluir grupo com lançamentos de tarefa vinculados');
     }
 
-    // D-PROD-383: os tipos de atividade e as atividades saíram; o grupo serve só às tarefas.
     await excluirGrupoPorId(tx, auth.clienteId, id);
 
     await registrarEvento(

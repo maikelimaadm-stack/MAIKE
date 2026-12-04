@@ -3,7 +3,7 @@
  * "acesso" da leitura de cocho) de ponta a ponta, contra PostgreSQL real, num banco PRÓPRIO criado e apagado por este
  * teste (o banco da suíte não é tocado).
  *
- * Partida: todas as pastas menos esta (as 93 de produção), pelo Prisma a partir de uma cópia temporária, com leituras
+ * Partida: todas as pastas menos esta (as 94 de produção: as 93 de antes + o tipo de atividade, D-PROD-444, que veio antes desta), pelo Prisma a partir de uma cópia temporária, com leituras
  * de cocho gravadas (acesso BOM e RUIM, com e sem a sobra, uma com observação). A guarda NÃO depende de a tabela estar
  * vazia: produção tinha 0 leituras no dia, mas aqui há leituras de propósito.
  *
@@ -161,12 +161,12 @@ after(async () => {
 });
 
 describe('D-PROD-442 — migration CONTRACT da coluna "acesso" da leitura de cocho, fatia 5b (PostgreSQL real)', () => {
-  test('LCA-01 partida: todas as pastas anteriores concluídas (as 93 de produção); a coluna e o CHECK do acesso existem; há leituras gravadas', async () => {
+  test('LCA-01 partida: todas as pastas anteriores concluídas (as 94 de produção, com o tipo de atividade da D-PROD-444); a coluna e o CHECK do acesso existem; há leituras gravadas', async () => {
     assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT);
     assert.deepEqual(POSTERIORES, [], 'a CONTRACT é a última pasta do repositório no dia dela');
-    assert.equal(PARTIDA.length, 93);
+    assert.equal(PARTIDA.length, 94);
     const h = await historico();
-    assert.equal(h.concluidas, 93);
+    assert.equal(h.concluidas, 94);
     assert.equal(h.esta, 0);
     assert.ok((await colunas()).includes('acesso'));
     assert.deepEqual(await checks(), ['LEITURACOCHO_acesso_check', 'LEITURACOCHO_escore_check', 'LEITURACOCHO_estrutura_check']);

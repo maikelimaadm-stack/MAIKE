@@ -120,7 +120,10 @@ describe('P5.0 — TipoTarefa', () => {
     const FLAGS = ['exige_area', 'pode_ter_produto', 'pode_ter_maquina', 'pode_ter_implemento'];
     const CAMPOS_PUBLICOS = [
       'ativo', 'created_date', 'descricao', 'grupo_atividade_id', 'grupo_atividade_nome',
-      'id', 'nome_tipo', 'updated_date',
+      'id', 'nome_tipo',
+      // ATIVIDADES-A: o "Gera atividade" (opcional; null quando não gera).
+      'tipo_atividade_id', 'tipo_atividade_nome',
+      'updated_date',
     ];
 
     const grupo = await app.inject({

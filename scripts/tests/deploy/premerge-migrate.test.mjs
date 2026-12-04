@@ -577,7 +577,14 @@ const COLUNAS_LCS = ['LEITURACOCHO.cocho_precisa', 'LEITURACOCHO.desvio_percentu
  */
 const NOME_FCN = '20261207100000_posicao_rebanho_fator_consumo';
 /**
- * D-PROD-442 (cocho, fatia 5b): o CONTRACT da coluna "acesso" da leitura de cocho, a 94ª, depois do fator de consumo do
+ * ATIVIDADES-A (Tipo de atividade): EXPAND puro, a 94ª, depois do fator de consumo (D-PROD-438) e antes do CONTRACT do
+ * acesso da leitura de cocho (D-PROD-442). A tabela nova TipoAtividade (recomeço depois da D-PROD-383) com RLS e 3 CHECKs
+ * nela; no TipoTarefa, 2 colunas anuláveis sem DEFAULT, o índice não único e a FK composta para a tabela nova. Nenhum
+ * ALTER COLUMN, CHECK em tabela antiga, DROP ou DML.
+ */
+const NOME_TAC = '20261208100000_tipo_atividade_cadastro';
+/**
+ * D-PROD-442 (cocho, fatia 5b): o CONTRACT da coluna "acesso" da leitura de cocho, a 95ª (o tipo de atividade, ATIVIDADES-A, é a 94ª), depois do fator de consumo do
  * grupo (D-PROD-438). Formato de sempre, sem DROP TABLE e sem resto: a guarda e as 2 instruções pinadas (o DROP do CHECK
  * do acesso e o DROP da coluna). Nada é criado.
  */
@@ -662,7 +669,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
   // D-PROD-276: Atividade.planejamento_id também fica fora (Atividade é criada no lote; sozinha, B42a, ela aparece).
   // D-PROD-310: das 6 colunas da unidade convertida, só as 3 de MovimentacaoEstoque entram aqui (AtividadeApontamentoProduto
   // é criada no próprio lote; sozinha, B46a, a migration declara as 6).
-  assert.deepEqual([...c.colunas_novas_em_tabelas_antigas].sort(), ['AreaPastagem.altura_entrada_cm', 'AreaPastagem.altura_saida_cm', 'AreaPastagem.dias_descanso', 'CADCATEGORIA.peso_objetivo_kg', 'CADFORMULACAO.consumo_maximo_pv', 'CADFORMULACAO.consumo_minimo_pv', 'Cliente.sessao_epoca', 'Empresa.fuso_horario', 'EntradaEstoque.motivo_id', 'HistoricoLancamentoTarefa.autor_id', 'HistoricoLancamentoTarefa.autor_nome', 'LancamentoTarefa.em_andamento_desde', 'LancamentoTarefa.hora_prevista', 'LancamentoTarefa.posicao_id', 'LancamentoTarefa.trabalhado_segundos', 'Lote.divisor_arroba', 'Lote.nascimento_evento_id', 'Lote.operacao_financeira_id', 'Lote.peso_chegada_total_kg', 'Lote.peso_origem_total_kg', 'Lote.preco_forma', 'Lote.preco_valor', 'Lote.valor_comissao', 'Lote.valor_outras_despesas', 'MovimentacaoEstoque.fator_lancamento', 'MovimentacaoEstoque.quantidade_lancamento', 'MovimentacaoEstoque.unidade_lancamento', 'Produto.carencia_dias', 'Produto.quantidade_padrao', 'Produto.quantidade_padrao_unidade', 'Usuario.sessao_epoca', 'Usuario.troca_senha_pendente']);
+  assert.deepEqual([...c.colunas_novas_em_tabelas_antigas].sort(), ['AreaPastagem.altura_entrada_cm', 'AreaPastagem.altura_saida_cm', 'AreaPastagem.dias_descanso', 'CADCATEGORIA.peso_objetivo_kg', 'CADFORMULACAO.consumo_maximo_pv', 'CADFORMULACAO.consumo_minimo_pv', 'Cliente.sessao_epoca', 'Empresa.fuso_horario', 'EntradaEstoque.motivo_id', 'HistoricoLancamentoTarefa.autor_id', 'HistoricoLancamentoTarefa.autor_nome', 'LancamentoTarefa.em_andamento_desde', 'LancamentoTarefa.hora_prevista', 'LancamentoTarefa.posicao_id', 'LancamentoTarefa.trabalhado_segundos', 'Lote.divisor_arroba', 'Lote.nascimento_evento_id', 'Lote.operacao_financeira_id', 'Lote.peso_chegada_total_kg', 'Lote.peso_origem_total_kg', 'Lote.preco_forma', 'Lote.preco_valor', 'Lote.valor_comissao', 'Lote.valor_outras_despesas', 'MovimentacaoEstoque.fator_lancamento', 'MovimentacaoEstoque.quantidade_lancamento', 'MovimentacaoEstoque.unidade_lancamento', 'Produto.carencia_dias', 'Produto.quantidade_padrao', 'Produto.quantidade_padrao_unidade', 'TipoTarefa.tipo_atividade_id', 'TipoTarefa.tipo_atividade_nome', 'Usuario.sessao_epoca', 'Usuario.troca_senha_pendente']);
   // As sete CONTRACT, na ordem do manifesto: as colunas removidas não viram "coluna nova em tabela antiga", o RENAME
   // da D-PROD-187 não cria tabela nova, a CADCURVAGANHO recriada pela D-PROD-194 não aparece duas vezes em tabelas_novas,
   // as colunas que o texto pinado acrescenta — a NOT NULL da D-PROD-195 e as 13 da D-PROD-197 — ficam no descritor de
@@ -683,7 +690,7 @@ test('B1: as migrations do manifesto passam (pinadas + estrutura): só tabelas n
   assert.deepEqual(c.contract, [CONTRACT_C, CONTRACT_T, CONTRACT_D, CONTRACT_K, CONTRACT_G, CONTRACT_P, CONTRACT_V, CONTRACT_PP, CONTRACT_TT, CONTRACT_BC, CONTRACT_AB, CONTRACT_AC, CONTRACT_FA, CONTRACT_ARA, CONTRACT_EEM, CONTRACT_DT, CONTRACT_LOTE, CONTRACT_UNID, CONTRACT_EUC, CONTRACT_RA, CONTRACT_CAD, CONTRACT_CAB, CONTRACT_REN, CONTRACT_LCA]);
   // Todas as pastas de migration desde o manifesto da PR #174 estão nele; as 27 anteriores ficam fora por construção.
   const pastas = readdirSync('backend/prisma/migrations', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.equal(pastas.length, 94);
+  assert.equal(pastas.length, 95);
   assert.deepEqual(pastas.filter((n) => n >= NOMES[0]).sort(), [...NOMES].sort());
 });
 
@@ -1625,7 +1632,7 @@ test('B15k (D-PROD-187/D-PROD-189/D-PROD-190): ordem de produção — alvo com 
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // Produção no dia desta CONTRACT: as pastas até a última POSTERIOR. As de releases seguintes, com nome depois dela
   // (os itens do apontamento, D-PROD-193, `20261113800000_apontamento_atividade_item`, a curva mensal, D-PROD-194, ver
   // B16k, a curva na categoria, D-PROD-195, ver B18k, os padrões do TipoAtividade, D-PROD-197, ver B19k, o peso
@@ -1901,7 +1908,7 @@ test('B16k (D-PROD-194/D-PROD-187/D-PROD-189/D-PROD-190/D-PROD-185/D-PROD-193): 
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // Produção no dia desta CONTRACT: a curva mensal era a pasta de nome mais recente. A curva na categoria (D-PROD-195,
   // `20261114200000_cadcategoria_curva_ganho`, ver B18k), os padrões do TipoAtividade (D-PROD-197,
   // `20261114300000_tipo_atividade_defaults`, ver B19k), o peso objetivo (D-PROD-198,
@@ -2218,7 +2225,7 @@ test('B18k (D-PROD-195/D-PROD-194): ordem de produção no dia da D-PROD-195 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // Produção no dia desta CONTRACT: a curva na categoria era a pasta de nome mais recente. Os padrões do TipoAtividade
   // (D-PROD-197, `20261114300000_tipo_atividade_defaults`, ver B19k), o peso objetivo (D-PROD-198,
   // `20261114400000_cadcategoria_peso_objetivo`, ver B20k), a Atividade cabeçalho (D-PROD-200,
@@ -2281,7 +2288,7 @@ test('B20k (D-PROD-198): ordem de produção no dia da D-PROD-198 — alvo com a
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-198 o peso objetivo era a pasta de nome mais recente; a Atividade cabeçalho (D-PROD-200,
   // `20261114500000_atividade_cabecalho`, ver B21m), as linhas de produto e de máquina (D-PROD-202,
   // `20261114600000_atividade_linhas_produto_maquina`, ver B22k) as Formulações (D-PROD-203, ver B23k) e a mão de obra e o serviço (D-PROD-207, ver B26k) vieram depois
@@ -2675,7 +2682,7 @@ test('B19k (D-PROD-197/D-PROD-195): ordem de produção no dia da D-PROD-197 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // Produção no dia desta CONTRACT: os padrões do TipoAtividade eram a pasta de nome mais recente. O peso objetivo
   // (D-PROD-198, `20261114400000_cadcategoria_peso_objetivo`, ver B20k), a Atividade cabeçalho (D-PROD-200,
   // `20261114500000_atividade_cabecalho`, ver B21m), as linhas de produto e de máquina (D-PROD-202,
@@ -3065,7 +3072,7 @@ test('B21m (D-PROD-200/D-PROD-198/D-PROD-197): ordem de produção no dia da D-P
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-200 a Atividade cabeçalho era a pasta de nome mais recente; as linhas de produto e de máquina
   // (D-PROD-202, `20261114600000_atividade_linhas_produto_maquina`, ver B22k) e as Formulações (D-PROD-203,
   // `20261114700000_cadformulacao`, ver B23k) e a mão de obra e o serviço (D-PROD-207,
@@ -3206,7 +3213,7 @@ test('B22k (D-PROD-202/D-PROD-200): ordem de produção no dia da D-PROD-202 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-202 as linhas de produto e de máquina eram a pasta de nome mais recente; as Formulações
   // (D-PROD-203, `20261114700000_cadformulacao`, ver B23k) e a mão de obra e o serviço (D-PROD-207,
   // `20261115900000_atividade_mao_obra_servico`, ver B26k) vieram depois dela, nas releases seguintes: 54 pastas.
@@ -3280,7 +3287,7 @@ test('B23k (D-PROD-203/D-PROD-202): ordem de produção no dia da D-PROD-203 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-203 as Formulações eram a pasta de nome mais recente; a Leitura de cocho (D-PROD-205,
   // `20261115100000_leitura_cocho`, ver B24k), a faixa de tolerância (D-PROD-206,
   // `20261115200000_formulacao_faixa_tolerancia`, ver B25k) e a mão de obra e o serviço (D-PROD-207,
@@ -3355,7 +3362,7 @@ test('B24k (D-PROD-205/D-PROD-203): ordem de produção no dia da D-PROD-205 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-205 a Leitura de cocho era a pasta de nome mais recente; a faixa de tolerância (D-PROD-206,
   // `20261115200000_formulacao_faixa_tolerancia`, ver B25k) e a mão de obra e o serviço (D-PROD-207,
   // `20261115900000_atividade_mao_obra_servico`, ver B26k) vieram depois dela, em releases seguintes: 56 pastas.
@@ -3422,7 +3429,7 @@ test('B25k (D-PROD-206/D-PROD-205): ordem de produção hoje — alvo com as 56 
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-206 a faixa de tolerância era a pasta de nome mais recente; a mão de obra e o serviço (D-PROD-207,
   // `20261115900000_atividade_mao_obra_servico`, ver B26k) vieram depois dela, na release seguinte: 57 pastas.
   const locais = todas.filter((l) => l.nome <= NOME_FT);
@@ -3564,7 +3571,7 @@ test('B26k (D-PROD-207/D-PROD-206): ordem de produção no dia da D-PROD-207 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-207 a mão de obra e o serviço eram a pasta de nome mais recente; o ajuste (D-PROD-208,
   // `20261116000000_mao_obra_parceiro`, ver B27m) veio depois dela, na release seguinte: 58 pastas.
   const locais = todas.filter((l) => l.nome <= NOME_MO);
@@ -3891,7 +3898,7 @@ test('B27m (D-PROD-208/D-PROD-207): ordem de produção no dia da D-PROD-208 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-208 o ajuste era a pasta de nome mais recente; o tipo Terceirizado (D-PROD-209,
   // `20261116100000_funcionario_tipo_terceirizado`, ver B28m) veio depois dela, na release seguinte: 59 pastas.
   const locais = todas.filter((l) => l.nome <= NOME_PP);
@@ -4155,7 +4162,7 @@ test('B28m (D-PROD-209/D-PROD-208): ordem de produção no dia da D-PROD-209 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-209 o tipo Terceirizado era a pasta de nome mais recente; a base do consumo (D-PROD-210,
   // `20261116200000_formulacao_base_consumo`, ver B29m) e o abastecimento ligado à atividade (D-PROD-211,
   // `20261116300000_abastecimento_atividade`, ver B30m) vieram depois dela, nas releases seguintes: 60 pastas.
@@ -4432,7 +4439,7 @@ test('B30m (D-PROD-211/D-PROD-210): ordem de produção no dia da D-PROD-211 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-211 o abastecimento ligado à atividade era a pasta de nome mais recente; o Cadastro de Culturas
   // (D-PROD-215, `20261116500000_cadculturas`, ver B31k), a Área ligada à Cultura (D-PROD-216, ver B32k) e o reforço
   // (D-PROD-217, `20261117100000_abastecimento_fk_apontamento_atividade`, ver B33m) vieram depois dele, em releases
@@ -4478,7 +4485,7 @@ test('B31a (D-PROD-215): o Cadastro de Culturas classificado SOZINHO, como na re
   assert.equal(MIGRATIONS_APROVADAS[NOME_CU], '37a71c46f138f457022fbab8316d645eb4f39a6e2a3ddfe4c8a3394e19665715');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_CU), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_CU), 'o RLS da nova é corpo pinado');
-  assert.equal(NOMES.at(-32), NOME_CU, 'a décima quarta a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; depois dela vieram a Área ligada à Cultura, D-PROD-216, o reforço, D-PROD-217, a Medição de Forragem, D-PROD-219, os dias de descanso, D-PROD-223, as áreas da atividade, D-PROD-249, e as Entradas do Estoque, D-PROD-257)');
+  assert.equal(NOMES.at(-33), NOME_CU, 'a décima quarta a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; depois dela vieram a Área ligada à Cultura, D-PROD-216, o reforço, D-PROD-217, a Medição de Forragem, D-PROD-219, os dias de descanso, D-PROD-223, as áreas da atividade, D-PROD-249, e as Entradas do Estoque, D-PROD-257)');
 });
 
 test('B31b (D-PROD-215): o mesmo arquivo com DDL em tabela antiga (coluna da cultura em AreaPastagem, CHECK em Empresa, UNIQUE em Cliente), a lista de referência como DML de semente ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou)', () => {
@@ -4506,7 +4513,7 @@ test('B31k (D-PROD-215/D-PROD-211): ordem de produção no dia da D-PROD-215 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-215 o Cadastro de Culturas era a pasta de nome mais recente; a Área ligada à Cultura (D-PROD-216,
   // `20261117000000_area_cultura`, ver B32k) e o reforço (D-PROD-217, `20261117100000_abastecimento_fk_apontamento_atividade`,
   // ver B33m) vieram depois dele, nas releases seguintes: 63 pastas.
@@ -4557,7 +4564,7 @@ test('B32a (D-PROD-216): a Área ligada à Cultura classificada SOZINHA, como na
   assert.deepEqual([...k.alter_antigas], [...ALTER_AC]);
   assert.equal(k.conversao, undefined);
   assert.equal(k.drop_no_fim, undefined);
-  assert.equal(NOMES.at(-31), NOME_AC, 'a décima terceira a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-217: o reforço, D-PROD-219: a Medição de Forragem, D-PROD-223: os dias de descanso, D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque, depois dela)');
+  assert.equal(NOMES.at(-32), NOME_AC, 'a décima terceira a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-217: o reforço, D-PROD-219: a Medição de Forragem, D-PROD-223: os dias de descanso, D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque, depois dela)');
 });
 
 test('B32b (D-PROD-216): o mesmo arquivo com a coluna NOT NULL, a FK por SET NULL/CASCADE ou só pelo tenant, o UNIQUE trocado, DML (backfill) ou DROP é recusado; guarda alterada ou ausente também; o contrato é do NOME', () => {
@@ -4600,7 +4607,7 @@ test('B32k (D-PROD-216/D-PROD-215): ordem de produção no dia da D-PROD-216 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-216 a Área ligada à Cultura era a pasta de nome mais recente; o reforço (D-PROD-217,
   // `20261117100000_abastecimento_fk_apontamento_atividade`, ver B33m) veio depois dela, na release seguinte: 64 pastas.
   const locais = todas.filter((l) => l.nome <= NOME_AC);
@@ -4752,7 +4759,7 @@ test('B29m (D-PROD-210/D-PROD-209): ordem de produção no dia da D-PROD-210 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-210 a base do consumo era a pasta de nome mais recente; o abastecimento ligado à atividade
   // (D-PROD-211, `20261116300000_abastecimento_atividade`, ver B30m) veio depois dela, na release seguinte: 61 pastas.
   const locais = todas.filter((l) => l.nome <= NOME_BC);
@@ -5019,7 +5026,7 @@ test('B33m (D-PROD-217/D-PROD-216): ordem de produção — alvo com as 64 da ma
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-217 o reforço era a pasta de nome mais recente; a Medição de Forragem (D-PROD-219,
   // `20261117200000_medicao_forragem`, ver B34k) veio depois dele, em release seguinte: 65 pastas.
   const locais = todas.filter((l) => l.nome <= NOME_FA);
@@ -5076,8 +5083,8 @@ test('B34a (D-PROD-219): a Medição de Forragem classificada SOZINHA, como na r
   assert.equal(MIGRATIONS_APROVADAS[NOME_MF], '66f5fb51b3d2c92419bd8d2320f33b7c632b03edf29a0b598686622e92e7b62f');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_MF), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_MF), 'o RLS da nova é corpo pinado');
-  assert.equal(NOMES.at(-29), NOME_MF, 'a décima primeira a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-223: os dias de descanso, D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque vieram depois)');
-  assert.equal(NOMES.at(-30), NOME_FA, 'depois do reforço (D-PROD-217)');
+  assert.equal(NOMES.at(-30), NOME_MF, 'a décima primeira a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-223: os dias de descanso, D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque vieram depois)');
+  assert.equal(NOMES.at(-31), NOME_FA, 'depois do reforço (D-PROD-217)');
 });
 
 test('B34b (D-PROD-219): o mesmo arquivo com DDL em tabela antiga (coluna NOT NULL em AreaPastagem, CHECK em CADCULTURAS, UNIQUE em AreaPastagem), DML (semente ou backfill) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou)', () => {
@@ -5104,7 +5111,7 @@ test('B34k (D-PROD-219/D-PROD-217): ordem de produção no dia da D-PROD-219 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-219 a Medição de Forragem era a pasta de nome mais recente; os dias de descanso (D-PROD-223,
   // `20261117300000_descanso_e_alturas_por_area`, ver B35k) vieram depois, em release seguinte: 66 pastas.
   const locais = todas.filter((l) => l.nome <= NOME_MF);
@@ -5146,8 +5153,8 @@ test('B35a (D-PROD-223): os dias de descanso e os parâmetros do pasto classific
   assert.equal(MIGRATIONS_APROVADAS[NOME_DD], sha256(readFileSync(`backend/prisma/migrations/${NOME_DD}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_DD], 'c391e4b0c28dbefdafa8d0819d948efde952bf8ee5adc20ff58aa930239b477e');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_DD), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-28), NOME_DD, 'a décima a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque vieram depois)');
-  assert.equal(NOMES.at(-29), NOME_MF, 'depois da Medição de Forragem (D-PROD-219)');
+  assert.equal(NOMES.at(-29), NOME_DD, 'a décima a contar do fim do manifesto (D-PROD-274: os campos por tipo também; D-PROD-272: o ajuste de inventário também; D-PROD-265: a data de término do apontamento também; D-PROD-264: a saída manual do Estoque também; D-PROD-259: os motivos das Entradas também; D-PROD-249: as áreas da atividade e D-PROD-257: as Entradas do Estoque vieram depois)');
+  assert.equal(NOMES.at(-30), NOME_MF, 'depois da Medição de Forragem (D-PROD-219)');
 });
 
 test('B35b (D-PROD-223): o mesmo arquivo com CHECK em CADCULTURAS ou AreaPastagem, coluna NOT NULL ou semente dos dias (UPDATE) é recusado; byte diferente do pinado diverge', () => {
@@ -5172,7 +5179,7 @@ test('B35k (D-PROD-223/D-PROD-219): ordem de produção no dia da D-PROD-223 —
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // No dia da D-PROD-223 os dias de descanso eram a migration de nome mais recente; as áreas da atividade (D-PROD-249,
   // ver B36k) vieram depois.
   const locais = todas.filter((l) => l.nome <= NOME_DD);
@@ -5221,14 +5228,14 @@ test('B36a (D-PROD-249): as áreas da atividade classificadas SOZINHAS, como na 
   assert.deepEqual([...k.alter_antigas], ['ALTER TABLE "AtividadeApontamento" ADD COLUMN "atividade_area_id" VARCHAR(64)']);
   assert.equal(k.conversao.length, 3);
   assert.ok(DO_RLS_APROVADOS.includes('7121f5a6d09747d8c3479411ef0be47cc92eb9a11cf59865429134b18fdd6984'), 'o RLS da nova é corpo pinado');
-  assert.equal(NOMES.at(-27), NOME_ARA, 'a nona a contar do fim do manifesto (D-PROD-257: as Entradas do Estoque, D-PROD-259: os motivos delas, D-PROD-264: a saída manual, D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-26), '20261119100000_estoque_entradas', 'a oitava a contar do fim do manifesto: as Entradas do Estoque (D-PROD-257), EXPAND');
-  assert.equal(NOMES.at(-25), '20261119200000_estoque_entradas_motivos', 'a sétima a contar do fim do manifesto: os motivos das Entradas (D-PROD-259), CONTRACT');
-  assert.equal(NOMES.at(-24), '20261120100000_estoque_saidas', 'a sexta a contar do fim do manifesto: a saída manual do Estoque (D-PROD-264), EXPAND');
-  assert.equal(NOMES.at(-23), '20261120200000_apontamento_data_termino', 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
-  assert.equal(NOMES.at(-22), '20261120300000_estoque_ajustes', 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
-  assert.equal(NOMES.at(-21), '20261121100000_atividade_campos_por_tipo', 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
-  assert.equal(NOMES.at(-28), NOME_DD, 'depois dos dias de descanso (D-PROD-223)');
+  assert.equal(NOMES.at(-28), NOME_ARA, 'a nona a contar do fim do manifesto (D-PROD-257: as Entradas do Estoque, D-PROD-259: os motivos delas, D-PROD-264: a saída manual, D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-27), '20261119100000_estoque_entradas', 'a oitava a contar do fim do manifesto: as Entradas do Estoque (D-PROD-257), EXPAND');
+  assert.equal(NOMES.at(-26), '20261119200000_estoque_entradas_motivos', 'a sétima a contar do fim do manifesto: os motivos das Entradas (D-PROD-259), CONTRACT');
+  assert.equal(NOMES.at(-25), '20261120100000_estoque_saidas', 'a sexta a contar do fim do manifesto: a saída manual do Estoque (D-PROD-264), EXPAND');
+  assert.equal(NOMES.at(-24), '20261120200000_apontamento_data_termino', 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
+  assert.equal(NOMES.at(-23), '20261120300000_estoque_ajustes', 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
+  assert.equal(NOMES.at(-22), '20261121100000_atividade_campos_por_tipo', 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-29), NOME_DD, 'depois dos dias de descanso (D-PROD-223)');
 });
 
 test('B36b (D-PROD-249): o mesmo arquivo sem a FK na cauda, com a FK no resto, com o backfill trocado, com DML a mais, com DROP ou com a guarda mexida é recusado; byte diferente do pinado diverge', () => {
@@ -5297,11 +5304,11 @@ test('B37a (D-PROD-259): os motivos das Entradas classificados SOZINHOS, como na
   assert.equal(MIGRATIONS_APROVADAS[NOME_EEM], sha256(ler(NOME_EEM).sql));
   assert.equal(MIGRATIONS_CONTRACT_APROVADAS[NOME_EEM].guarda_sha256, 'a6db1e3e10a7cef99976c687b88c46ad7555528a3bbcce9a41fed61ac841a0b1');
   assert.ok(DO_RLS_APROVADOS.includes('82d403a361510ea74e0216379f21912e5a4b68493eac13786fbbb9334f8c0f70'));
-  assert.equal(NOMES.at(-25), NOME_EEM, 'a sétima a contar do fim do manifesto (D-PROD-264: a saída manual do Estoque, D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-24), NOME_SAI, 'a sexta a contar do fim do manifesto: a saída manual do Estoque (D-PROD-264), EXPAND');
-  assert.equal(NOMES.at(-23), NOME_DT, 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
-  assert.equal(NOMES.at(-22), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
-  assert.equal(NOMES.at(-21), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-26), NOME_EEM, 'a sétima a contar do fim do manifesto (D-PROD-264: a saída manual do Estoque, D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-25), NOME_SAI, 'a sexta a contar do fim do manifesto: a saída manual do Estoque (D-PROD-264), EXPAND');
+  assert.equal(NOMES.at(-24), NOME_DT, 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
+  assert.equal(NOMES.at(-23), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
+  assert.equal(NOMES.at(-22), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
 });
 
 test('B37b (D-PROD-259): o mesmo arquivo com a guarda mexida, um CHECK diferente, uma FK com CASCADE ou a FK do motivo para tabela antiga é recusado', () => {
@@ -5322,7 +5329,7 @@ test('B37k (D-PROD-259/D-PROD-257): ordem de produção hoje — alvo com as 69 
   // D-PROD-264: "hoje" é o dia da D-PROD-259; a saída manual do Estoque (D-PROD-264, ver B38k) veio depois: 70 pastas.
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   const locais = todas.filter((l) => l.nome <= NOME_EEM);
   for (const n of [NOME_SAI, NOME_DT, NOME_AJU, NOME_CPT]) assert.ok(todas.some((l) => l.nome === n) && !locais.some((l) => l.nome === n), n);
   assert.equal(locais.length, 70);
@@ -5351,11 +5358,11 @@ test('B38a (D-PROD-264): a saída manual do Estoque classificada SOZINHA, como n
   assert.equal(MIGRATIONS_APROVADAS[NOME_SAI], '3cc70cddeb743261344ea1641f2e81e6294ed31d077fbef812f55444888114e0');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_SAI), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_SAI), 'o RLS das novas é corpo pinado');
-  assert.equal(NOMES.at(-24), NOME_SAI, 'a sexta a contar do fim do manifesto (D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-23), NOME_DT, 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
-  assert.equal(NOMES.at(-22), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
-  assert.equal(NOMES.at(-21), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
-  assert.equal(NOMES.at(-25), NOME_EEM, 'depois dos motivos das Entradas (D-PROD-259)');
+  assert.equal(NOMES.at(-25), NOME_SAI, 'a sexta a contar do fim do manifesto (D-PROD-265: a data de término, D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-24), NOME_DT, 'a quinta a contar do fim do manifesto: a data de término do apontamento (D-PROD-265), CONTRACT');
+  assert.equal(NOMES.at(-23), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
+  assert.equal(NOMES.at(-22), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-26), NOME_EEM, 'depois dos motivos das Entradas (D-PROD-259)');
 });
 
 test('B38b (D-PROD-264): o mesmo arquivo com DDL em tabela antiga (coluna NOT NULL em MovimentacaoEstoque, CHECK em Produto, UNIQUE em LocalEstoque), DML (semente dos motivos ou backfill) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5385,7 +5392,7 @@ test('B38k (D-PROD-264/D-PROD-259): ordem de produção hoje — alvo com as 70 
   // D-PROD-265/D-PROD-272/D-PROD-274: "hoje" é o dia da D-PROD-264; a data de término do apontamento (D-PROD-265, ver B39k), o ajuste de inventário (D-PROD-272, ver B40k) e os campos por tipo (D-PROD-274, ver B41k) vieram depois: 71 pastas; a reforma (D-PROD-276, ver B42k), também depois.
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   const locais = todas.filter((l) => l.nome <= NOME_SAI);
   for (const n of [NOME_DT, NOME_AJU, NOME_CPT]) assert.ok(todas.some((l) => l.nome === n) && !locais.some((l) => l.nome === n), n);
   assert.equal(locais.length, 71);
@@ -5432,10 +5439,10 @@ test('B39a (D-PROD-265): a data de término do apontamento classificada SOZINHA,
   assert.deepEqual([...k.alter_antigas], [...ALTER_DT]);
   assert.equal(k.conversao, undefined);
   assert.equal(k.drop_no_fim, undefined);
-  assert.equal(NOMES.at(-23), NOME_DT, 'a quinta a contar do fim do manifesto (D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-22), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
-  assert.equal(NOMES.at(-21), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
-  assert.equal(NOMES.at(-24), NOME_SAI, 'depois da saída manual do Estoque (D-PROD-264)');
+  assert.equal(NOMES.at(-24), NOME_DT, 'a quinta a contar do fim do manifesto (D-PROD-272: o ajuste de inventário e D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-23), NOME_AJU, 'a quarta a contar do fim do manifesto: o ajuste de inventário (D-PROD-272), EXPAND');
+  assert.equal(NOMES.at(-22), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-25), NOME_SAI, 'depois da saída manual do Estoque (D-PROD-264)');
 });
 
 test('B39b (D-PROD-265): o mesmo arquivo com a coluna NOT NULL ou com DEFAULT, o CHECK trocado ou NOT VALID, DML (backfill), índice único ou DROP é recusado; guarda alterada ou ausente também; o contrato é do NOME; sozinho no caminho EXPAND, DATE e CHECK em tabela antiga continuam recusados', () => {
@@ -5485,7 +5492,7 @@ test('B39k (D-PROD-265/D-PROD-264): ordem de produção hoje — alvo com as 71 
   // D-PROD-272/D-PROD-274: "hoje" é o dia da D-PROD-265; o ajuste de inventário (D-PROD-272, ver B40k) e os campos por tipo (D-PROD-274, ver B41k) vieram depois: 72 pastas; a reforma (D-PROD-276, ver B42k), também depois.
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   const locais = todas.filter((l) => l.nome <= NOME_DT);
   for (const n of [NOME_AJU, NOME_CPT]) assert.ok(todas.some((l) => l.nome === n) && !locais.some((l) => l.nome === n), n);
   assert.equal(locais.length, 72);
@@ -5527,10 +5534,10 @@ test('B40a (D-PROD-272): o ajuste de inventário classificado SOZINHO, como na r
   assert.equal(MIGRATIONS_APROVADAS[NOME_AJU], 'ac836ddf1b4830c4cd73ca1894e9925a77a8ea6c2bda735ad1859c830f26ccc9');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_AJU), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_AJU), 'o RLS das novas é corpo pinado');
-  assert.equal(NOMES.at(-22), NOME_AJU, 'a quarta a contar do fim do manifesto (D-PROD-274: os campos por tipo vieram depois)');
-  assert.equal(NOMES.at(-21), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
-  assert.equal(NOMES.at(-23), NOME_DT, 'depois da data de término do apontamento (D-PROD-265)');
-  assert.equal(NOMES.at(-24), NOME_SAI, 'e da saída manual do Estoque (D-PROD-264)');
+  assert.equal(NOMES.at(-23), NOME_AJU, 'a quarta a contar do fim do manifesto (D-PROD-274: os campos por tipo vieram depois)');
+  assert.equal(NOMES.at(-22), NOME_CPT, 'a antepenúltima do manifesto: os campos por tipo (D-PROD-274), EXPAND');
+  assert.equal(NOMES.at(-24), NOME_DT, 'depois da data de término do apontamento (D-PROD-265)');
+  assert.equal(NOMES.at(-25), NOME_SAI, 'e da saída manual do Estoque (D-PROD-264)');
 });
 
 test('B40b (D-PROD-272): o mesmo arquivo com DDL em tabela antiga (coluna NOT NULL em MovimentacaoEstoque, CHECK em EstoqueLoteNota, UNIQUE em LocalEstoque), DML (semente ou acerto de saldo no lote) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5560,7 +5567,7 @@ test('B40k (D-PROD-272/D-PROD-265): ordem de produção hoje — alvo com as 72 
   // D-PROD-274: "hoje" é o dia da D-PROD-272; os campos por tipo (D-PROD-274, ver B41k) vieram depois: 73 pastas; a reforma (D-PROD-276, ver B42k), também depois.
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   const locais = todas.filter((l) => l.nome <= NOME_AJU);
   assert.ok(todas.some((l) => l.nome === NOME_CPT) && !locais.some((l) => l.nome === NOME_CPT), NOME_CPT);
   assert.equal(locais.length, 73);
@@ -5604,9 +5611,9 @@ test('B41a (D-PROD-274): os campos por tipo classificados SOZINHOS, como na rele
   assert.equal(MIGRATIONS_APROVADAS[NOME_CPT], '9e6487ffddb92a35945c675c1924f363c3396e97dac52e56e8d3c94c20a32a58');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_CPT), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_CPT), 'o RLS da nova é corpo pinado');
-  assert.equal(NOMES.at(-21), NOME_CPT, 'a antepenúltima do manifesto (D-PROD-276: a reforma veio depois)');
-  assert.equal(NOMES.at(-22), NOME_AJU, 'depois do ajuste de inventário (D-PROD-272)');
-  assert.equal(NOMES.at(-23), NOME_DT, 'e da data de término do apontamento (D-PROD-265)');
+  assert.equal(NOMES.at(-22), NOME_CPT, 'a antepenúltima do manifesto (D-PROD-276: a reforma veio depois)');
+  assert.equal(NOMES.at(-23), NOME_AJU, 'depois do ajuste de inventário (D-PROD-272)');
+  assert.equal(NOMES.at(-24), NOME_DT, 'e da data de término do apontamento (D-PROD-265)');
 });
 
 test('B41b (D-PROD-274): o mesmo arquivo com coluna NOT NULL ou com DEFAULT em tabela antiga, CHECK em tabela antiga (a faixa do VC ou da carência), UNIQUE em tabela antiga, DML (backfill do capim ou da safra) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5644,7 +5651,7 @@ test('B41k (D-PROD-274/D-PROD-272): ordem de produção hoje — alvo com as 73 
   // D-PROD-276: "hoje" é o dia da D-PROD-274; a reforma (D-PROD-276, ver B42k) veio depois: 75 pastas.
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   const locais = todas.filter((l) => l.nome <= NOME_CPT);
   assert.ok(todas.some((l) => l.nome === NOME_RF) && !locais.some((l) => l.nome === NOME_RF), NOME_RF);
   assert.equal(locais.length, 74);
@@ -5686,9 +5693,9 @@ test('B42a (D-PROD-276): a reforma classificada SOZINHA, como na release: ok, EX
   assert.equal(MIGRATIONS_APROVADAS[NOME_RF], '27f16e1d44df673e97a62ef2122199c94d8d6adcdd07d006180ef0f90b873a10');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_RF), false, 'EXPAND: sem entrada CONTRACT');
   assert.ok(DO_RLS_APROVADOS.includes(DO_RF), 'o RLS das novas é corpo pinado');
-  assert.equal(NOMES.at(-20), NOME_RF, 'a penúltima do manifesto (D-PROD-282: o produto do implemento veio depois)');
-  assert.equal(NOMES.at(-21), NOME_CPT, 'depois dos campos por tipo (D-PROD-274)');
-  assert.equal(NOMES.at(-22), NOME_AJU, 'e do ajuste de inventário (D-PROD-272)');
+  assert.equal(NOMES.at(-21), NOME_RF, 'a penúltima do manifesto (D-PROD-282: o produto do implemento veio depois)');
+  assert.equal(NOMES.at(-22), NOME_CPT, 'depois dos campos por tipo (D-PROD-274)');
+  assert.equal(NOMES.at(-23), NOME_AJU, 'e do ajuste de inventário (D-PROD-272)');
 });
 
 test('B42b (D-PROD-276): o mesmo arquivo com a coluna NOT NULL, com DEFAULT ou DATE em tabela antiga, a FK pela fazenda (3 colunas) ou para tabela antiga, CHECK ou UNIQUE em tabela antiga, DML (ligar as atividades que já existem) ou o RLS citando tabela antiga é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5729,7 +5736,7 @@ test('B42k (D-PROD-276/D-PROD-274): ordem de produção hoje — alvo com as 74 
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // D-PROD-279: "hoje" é o dia da D-PROD-276; o produto do implemento (D-PROD-279, ver B43k) veio depois: 75 pastas.
   const locais = todas.filter((l) => l.nome <= NOME_RF);
   assert.equal(locais.length, 75);
@@ -5769,9 +5776,9 @@ test('B43a (D-PROD-279): o produto do implemento classificado SOZINHO, como na r
   assert.equal(MIGRATIONS_APROVADAS[NOME_TIP], sha256(readFileSync(`backend/prisma/migrations/${NOME_TIP}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_TIP], 'a18362400ec4345487bca6bb4b6c94c62991cb120bb36786448a46c39a64ae45');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_TIP), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-19), NOME_TIP, 'a última do manifesto no dia dele (depois vieram o controle de lote e o insumo por jato)');
-  assert.equal(NOMES.at(-20), NOME_RF, 'depois da reforma (D-PROD-276)');
-  assert.equal(NOMES.at(-21), NOME_CPT, 'e dos campos por tipo (D-PROD-274)');
+  assert.equal(NOMES.at(-20), NOME_TIP, 'a última do manifesto no dia dele (depois vieram o controle de lote e o insumo por jato)');
+  assert.equal(NOMES.at(-21), NOME_RF, 'depois da reforma (D-PROD-276)');
+  assert.equal(NOMES.at(-22), NOME_CPT, 'e dos campos por tipo (D-PROD-274)');
 });
 
 test('B43b (D-PROD-279): o mesmo arquivo com coluna NOT NULL ou com DEFAULT, CHECK (a forma, a unidade ou a faixa da capacidade), UNIQUE em TipoPatrimonial ou DML (preencher os tipos que já existem) é recusado (a allowlist EXPAND não afrouxou); byte diferente do pinado diverge', () => {
@@ -5804,7 +5811,7 @@ test('B43k (D-PROD-279/D-PROD-276): ordem de produção hoje — alvo com as 75 
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // D-PROD-282 e D-PROD-283: o controle de lote e o insumo por jato vieram depois; no dia dele, o produto do implemento era a mais recente.
   const locais = todas.filter((l) => l.nome <= NOME_TIP);
   assert.equal(locais.length, 76);
@@ -5850,8 +5857,8 @@ test('B43m (D-PROD-282): o controle de lote classificado SOZINHO, como na releas
   assert.deepEqual([...k.alter_antigas], [...ALTER_LOTE]);
   assert.equal(k.conversao, undefined);
   assert.equal(k.drop_no_fim, undefined);
-  assert.equal(NOMES.at(-18), NOME_LOTE, 'a última do manifesto no dia dele (depois veio o insumo por jato, D-PROD-283)');
-  assert.equal(NOMES.at(-19), NOME_TIP, 'depois do produto do implemento (D-PROD-279)');
+  assert.equal(NOMES.at(-19), NOME_LOTE, 'a última do manifesto no dia dele (depois veio o insumo por jato, D-PROD-283)');
+  assert.equal(NOMES.at(-20), NOME_TIP, 'depois do produto do implemento (D-PROD-279)');
 });
 
 test('B43n (D-PROD-282): o mesmo arquivo com o Sim/Não sem DEFAULT ou true, o CHECK trocado, DML (marcar produtos), índice único, DROP ou índice sem o tenant na frente é recusado; guarda alterada ou ausente também; o contrato é do NOME', () => {
@@ -5893,7 +5900,7 @@ test('B43l (D-PROD-282/D-PROD-279): ordem de produção hoje — alvo com as 76 
   const raiz = 'backend/prisma/migrations';
   const todas = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(todas.length, 94);
+  assert.equal(todas.length, 95);
   // D-PROD-283: o insumo por jato veio depois; no dia dele, o controle de lote era a mais recente.
   const locais = todas.filter((l) => l.nome <= NOME_LOTE);
   assert.equal(locais.length, 77);
@@ -5929,8 +5936,8 @@ test('B43o (D-PROD-283): o insumo por jato classificado SOZINHO, como na release
   assert.equal(MIGRATIONS_APROVADAS[NOME_JATO], sha256(readFileSync(`backend/prisma/migrations/${NOME_JATO}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_JATO], '725a8c5ac873ad19d0c191cd7c2f303dc84ef97170b74c0bb2133479c76d3551');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_JATO), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-17), NOME_JATO, 'a última do manifesto');
-  assert.equal(NOMES.at(-18), NOME_LOTE, 'depois do controle de lote (D-PROD-282)');
+  assert.equal(NOMES.at(-18), NOME_JATO, 'a última do manifesto');
+  assert.equal(NOMES.at(-19), NOME_LOTE, 'depois do controle de lote (D-PROD-282)');
 });
 
 test('B43p (D-PROD-283): o mesmo arquivo com a coluna NOT NULL ou com DEFAULT, CHECK da faixa, UNIQUE por jato ou DML (numerar as linhas antigas) é recusado; byte diferente do pinado diverge', () => {
@@ -5959,7 +5966,7 @@ test('B43q (D-PROD-283/D-PROD-282): ordem de produção hoje — alvo com as 77 
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   // D-PROD-288: as unidades de conversão vieram depois (e o produto do implemento no bem, D-PROD-297); no dia dele, o insumo por jato era a mais recente.
-  assert.equal(locais.length, 94);
+  assert.equal(locais.length, 95);
   locais.splice(0, locais.length, ...locais.filter((l) => l.nome <= NOME_JATO));
   assert.equal(locais.length, 78);
   assert.ok(locais.every((l) => l.nome <= NOME_JATO), 'no dia dele, o insumo por jato (D-PROD-283) era a migration de nome mais recente');
@@ -6001,8 +6008,8 @@ test('B44a (D-PROD-288): as unidades de conversão classificadas SOZINHAS, como 
   assert.ok(k.conversao[0].startsWith('INSERT INTO "ProdutoUnidadeConversao"') && k.conversao[0].includes('\'SACO\', \'MULTIPLICA\', p."peso_por_saco_kg"'));
   assert.ok(k.conversao[0].includes('p."unidade_principal_estoque" <> \'L\''), 'produto de litros não ganha SACO');
   assert.ok(k.conversao[1].startsWith('UPDATE "CADFORMULACAO" AS f SET "consumo_minimo_pv"'));
-  assert.equal(NOMES.at(-16), NOME_UNID, 'a última do manifesto');
-  assert.equal(NOMES.at(-17), NOME_JATO, 'depois do insumo por jato (D-PROD-283)');
+  assert.equal(NOMES.at(-17), NOME_UNID, 'a última do manifesto');
+  assert.equal(NOMES.at(-18), NOME_JATO, 'depois do insumo por jato (D-PROD-283)');
 });
 
 test('B44n (D-PROD-288): o mesmo arquivo com CHECK trocado, cópia alterada (sem o filtro de litros), DML no resto, único sem o tenant na frente, DROP ou guarda alterada/ausente é recusado; o contrato é do NOME', () => {
@@ -6037,7 +6044,7 @@ test('B44l (D-PROD-288/D-PROD-283): ordem de produção hoje — alvo com as 78 
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   // D-PROD-297: o produto do implemento no bem veio depois; no dia dela, as unidades de conversão eram a mais recente.
-  assert.equal(locais.length, 94);
+  assert.equal(locais.length, 95);
   locais.splice(0, locais.length, ...locais.filter((l) => l.nome <= NOME_UNID));
   assert.equal(locais.length, 79);
   assert.ok(locais.every((l) => l.nome <= NOME_UNID), 'as unidades de conversão (D-PROD-288) são a migration de nome mais recente');
@@ -6072,8 +6079,8 @@ test('B45a (D-PROD-297): o produto do implemento no bem classificado SOZINHO, co
   assert.equal(MIGRATIONS_APROVADAS[NOME_BEMP], sha256(readFileSync(`backend/prisma/migrations/${NOME_BEMP}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_BEMP], '330d9318d1658720ffd0871eff4577d7367e5fca58d765fb50b7ab0dde6defbe');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_BEMP), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-15), NOME_BEMP, 'a penúltima do manifesto (D-PROD-310: a unidade convertida veio depois)');
-  assert.equal(NOMES.at(-16), NOME_UNID, 'depois das unidades de conversão (D-PROD-288)');
+  assert.equal(NOMES.at(-16), NOME_BEMP, 'a penúltima do manifesto (D-PROD-310: a unidade convertida veio depois)');
+  assert.equal(NOMES.at(-17), NOME_UNID, 'depois das unidades de conversão (D-PROD-288)');
 });
 
 test('B45b (D-PROD-297): o mesmo arquivo com coluna NOT NULL ou com DEFAULT, CHECK do domínio ou DML (marcar os bens antigos) é recusado; byte diferente do pinado diverge', () => {
@@ -6101,7 +6108,7 @@ test('B45c (D-PROD-297/D-PROD-288): ordem de produção hoje — alvo com as 79 
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   // D-PROD-310: a unidade convertida veio depois; no dia dela, o produto do implemento no bem era a mais recente.
-  assert.equal(locais.length, 94);
+  assert.equal(locais.length, 95);
   locais.splice(0, locais.length, ...locais.filter((l) => l.nome <= NOME_BEMP));
   assert.equal(locais.length, 80);
   assert.ok(locais.every((l) => l.nome <= NOME_BEMP), 'o produto do implemento no bem (D-PROD-297) é a migration de nome mais recente');
@@ -6139,8 +6146,8 @@ test('B46a (D-PROD-310): a unidade convertida classificada SOZINHA, como na rele
   assert.equal(MIGRATIONS_APROVADAS[NOME_UCL], sha256(readFileSync(`backend/prisma/migrations/${NOME_UCL}/migration.sql`, 'utf8')));
   assert.equal(MIGRATIONS_APROVADAS[NOME_UCL], '3644b7fd9aef0362ecfb8584904aaee6c3844cd1ca981c9691c3db8a1ccbf169');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_UCL), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-14), NOME_UCL, 'a penúltima do manifesto (D-PROD-315: os índices da sincronização vieram depois)');
-  assert.equal(NOMES.at(-15), NOME_BEMP, 'depois do produto do implemento no bem (D-PROD-297)');
+  assert.equal(NOMES.at(-15), NOME_UCL, 'a penúltima do manifesto (D-PROD-315: os índices da sincronização vieram depois)');
+  assert.equal(NOMES.at(-16), NOME_BEMP, 'depois do produto do implemento no bem (D-PROD-297)');
 });
 
 test('B46b (D-PROD-310): o mesmo arquivo com coluna NOT NULL ou com DEFAULT, CHECK da unidade ou DML (converter os movimentos antigos) é recusado; byte diferente do pinado diverge', () => {
@@ -6169,7 +6176,7 @@ test('B46c (D-PROD-310/D-PROD-297): ordem de produção hoje — alvo com as 80 
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   // D-PROD-315: os índices da sincronização vieram depois; no dia dela, a unidade convertida era a mais recente.
-  assert.equal(locais.length, 94);
+  assert.equal(locais.length, 95);
   locais.splice(0, locais.length, ...locais.filter((l) => l.nome <= NOME_UCL));
   assert.equal(locais.length, 81);
   assert.ok(locais.every((l) => l.nome <= NOME_UCL), 'a unidade convertida (D-PROD-310) é a migration de nome mais recente');
@@ -6230,8 +6237,8 @@ test('B47a (D-PROD-315): os índices da sincronização classificados SOZINHOS, 
   assert.equal(MIGRATIONS_APROVADAS[NOME_SII], sha256(sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_SII], 'a1cdcd2f6f4b21499f5d1b1b5a905abeb1ef84e426d85c460bb03a8edb5ffc3c');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_SII), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-13), NOME_SII, 'a última do manifesto');
-  assert.equal(NOMES.at(-14), NOME_UCL, 'depois da unidade convertida (D-PROD-310)');
+  assert.equal(NOMES.at(-14), NOME_SII, 'a última do manifesto');
+  assert.equal(NOMES.at(-15), NOME_UCL, 'depois da unidade convertida (D-PROD-310)');
 });
 
 test('B47b (D-PROD-315): o mesmo arquivo com índice ÚNICO em tabela antiga ou com DML é recusado; byte diferente do pinado diverge', () => {
@@ -6249,7 +6256,7 @@ test('B47b (D-PROD-315): o mesmo arquivo com índice ÚNICO em tabela antiga ou 
 test('B47c (D-PROD-315/D-PROD-310): ordem de produção hoje — alvo com as 81 da main concluídas (por último a unidade convertida, D-PROD-310, checksum 3644b7fd…f169): o histórico confere, a única pendente são os índices, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 82 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-323: a mistura no implemento (NOME_DM) é de release posterior; "hoje" a main ainda não a tem.
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_DM && d.name !== NOME_EUC && d.name !== NOME_RA && d.name !== NOME_TPC && d.name !== NOME_EA && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_DM && d.name !== NOME_EUC && d.name !== NOME_RA && d.name !== NOME_TPC && d.name !== NOME_EA && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 82);
   assert.ok(locais.every((l) => l.nome <= NOME_SII), 'os índices da sincronização (D-PROD-315) são a migration de nome mais recente');
@@ -6295,8 +6302,8 @@ test('B49a (D-PROD-371): o estoque na unidade do cadastro classificado SOZINHO, 
   assert.equal(novos.length, 6);
   for (const a of novos) assert.ok(!a.includes('<> \'UN\'') && !a.includes('NOT IN') && !a.includes('IN (\'L\', \'KG\')'), a);
   assert.ok(novos[4].includes('"tipo_item" = \'SERVICO\'') && novos[4].includes('"unidade" = \'UN\''), 'o serviço continua em UN');
-  assert.equal(NOMES.at(-11), NOME_EUC, 'a penúltima do manifesto (D-PROD-383: o domínio das atividades saiu depois)');
-  assert.equal(NOMES.at(-12), NOME_DM, 'depois do diário da máquina (D-PROD-323)');
+  assert.equal(NOMES.at(-12), NOME_EUC, 'a penúltima do manifesto (D-PROD-383: o domínio das atividades saiu depois)');
+  assert.equal(NOMES.at(-13), NOME_DM, 'depois do diário da máquina (D-PROD-323)');
 });
 
 test('B49b (D-PROD-371): o mesmo arquivo com CHECK trocado (ainda recusando UN), DML (mudar a unidade dos produtos), DROP, coluna nova ou guarda alterada/ausente é recusado; o contrato é do NOME', () => {
@@ -6327,7 +6334,7 @@ test('B49b (D-PROD-371): o mesmo arquivo com CHECK trocado (ainda recusando UN),
 test('B49c (D-PROD-371/D-PROD-323): ordem de produção hoje — alvo com as 83 da main concluídas (por último o diário da máquina, D-PROD-323, checksum b1896a7c…aeb): o histórico confere, a única pendente é o estoque na unidade do cadastro e a barreira do CONTRACT a exige; checksum diferente ou registro parcial é divergência; depois dela, 84 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-383: o domínio das atividades (NOME_RA) é de release posterior; "hoje" a main ainda não o tem (nem as tarefas, D-PROD-392).
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_RA && d.name !== NOME_TPC && d.name !== NOME_EA && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_RA && d.name !== NOME_TPC && d.name !== NOME_EA && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 84);
   assert.ok(locais.every((l) => l.nome <= NOME_EUC), 'o estoque na unidade do cadastro (D-PROD-371) é a migration de nome mais recente');
@@ -6392,8 +6399,8 @@ test('B50a (D-PROD-383): o domínio das atividades classificado SOZINHO, como na
   // Nada de CASCADE, IF EXISTS, NOT VALID, DEFAULT, criação ou DML fora da guarda.
   const semGuarda = semComent.slice(semComent.indexOf('END $$;'));
   assert.doesNotMatch(semGuarda, /CASCADE|IF EXISTS|NOT VALID|\bDEFAULT\b|\bCREATE\b|\bADD\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b|\bTRUNCATE\b/);
-  assert.equal(NOMES.at(-10), NOME_RA, 'a penúltima do manifesto (D-PROD-392: as tarefas no padrão de campo vieram depois)');
-  assert.equal(NOMES.at(-11), NOME_EUC, 'depois do estoque na unidade do cadastro (D-PROD-371)');
+  assert.equal(NOMES.at(-11), NOME_RA, 'a penúltima do manifesto (D-PROD-392: as tarefas no padrão de campo vieram depois)');
+  assert.equal(NOMES.at(-12), NOME_EUC, 'depois do estoque na unidade do cadastro (D-PROD-371)');
 });
 
 test('B50b (D-PROD-383): o mesmo arquivo com uma das 7 instruções em AbastecimentoBem trocada, faltando ou fora de ordem, um DROP com CASCADE, IF EXISTS, fora de ordem, faltando, de outra tabela ou com instrução depois, DML no resto, a guarda alterada, ausente ou citando outra tabela é recusado; sem `drop_no_fim` o arquivo real não casa; o contrato é do NOME', () => {
@@ -6450,7 +6457,7 @@ test('B50b (D-PROD-383): o mesmo arquivo com uma das 7 instruções em Abastecim
 test('B50c (D-PROD-383/D-PROD-371): ordem de produção hoje — alvo com as 84 da main concluídas (por último o estoque na unidade do cadastro, D-PROD-371, checksum f9719220…877f): o histórico confere, a única pendente é o domínio das atividades e a barreira do CONTRACT a exige; checksum diferente ou registro parcial é divergência; depois dela, 85 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-392: as tarefas no padrão de campo (NOME_TPC) vieram depois; "hoje" a main ainda não as tem (nem a D-PROD-396).
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TPC && d.name !== NOME_EA && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_TPC && d.name !== NOME_EA && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 85);
   assert.ok(locais.every((l) => l.nome <= NOME_RA), 'o domínio das atividades (D-PROD-383) é a migration de nome mais recente');
@@ -6495,8 +6502,8 @@ test('B51a (D-PROD-392): as tarefas no padrão de campo classificadas SOZINHAS, 
     assert.match(sql, new RegExp(`ALTER TABLE "${t}" ADD COLUMN\\s+"${nome}" (VARCHAR\\(\\d+\\)|INTEGER|TIMESTAMP\\(3\\));`), col);
   }
   for (const fk of sql.matchAll(/FOREIGN KEY \(([^)]*)\)/g)) assert.ok(fk[1].startsWith('"cliente_id"'), fk[0]);
-  assert.equal(NOMES.at(-9), NOME_TPC, 'a antepenúltima do manifesto (D-PROD-396: as linhas da entrada de animais e D-PROD-400: o modelo pasto × categoria vieram depois)');
-  assert.equal(NOMES.at(-10), NOME_RA, 'depois do domínio das atividades (D-PROD-383)');
+  assert.equal(NOMES.at(-10), NOME_TPC, 'a antepenúltima do manifesto (D-PROD-396: as linhas da entrada de animais e D-PROD-400: o modelo pasto × categoria vieram depois)');
+  assert.equal(NOMES.at(-11), NOME_RA, 'depois do domínio das atividades (D-PROD-383)');
 });
 
 test('B51b (D-PROD-392): o mesmo arquivo com DML (copiar os responsáveis na migration), coluna NOT NULL com DEFAULT em tabela antiga, UNIQUE em tabela antiga ou RLS citando tabela antiga é recusado; byte diferente do pinado diverge', () => {
@@ -6521,7 +6528,7 @@ test('B51b (D-PROD-392): o mesmo arquivo com DML (copiar os responsáveis na mig
 test('B51c (D-PROD-392/D-PROD-383): ordem de produção — alvo com as 85 da main concluídas (por último o domínio das atividades, D-PROD-383, checksum ea08ab3d…6139): o histórico confere, a única pendente são as tarefas no padrão de campo, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 86 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-396: as linhas da entrada de animais (NOME_EA) são de release posterior.
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_EA && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_EA && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 86);
   assert.ok(locais.every((l) => l.nome <= NOME_TPC), 'as tarefas no padrão de campo (D-PROD-392) são a migration de nome mais recente');
@@ -6545,8 +6552,8 @@ test('B51c (D-PROD-392/D-PROD-383): ordem de produção — alvo com as 85 da ma
 });
 
 test('B52a (D-PROD-396): as linhas da entrada de animais classificadas SOZINHAS, como na release: ok, EXPAND puro, a tabela nova CADANIMAISLINHA e as 8 colunas anuláveis no Lote, nenhum CONTRACT; checksum e RLS pinados; a penúltima do manifesto', () => {
-  assert.equal(NOMES.at(-8), NOME_EA, 'a penúltima do manifesto (D-PROD-400: o modelo pasto × categoria veio depois)');
-  assert.equal(NOMES.at(-9), NOME_TPC, 'depois das tarefas no padrão de campo (D-PROD-392)');
+  assert.equal(NOMES.at(-9), NOME_EA, 'a penúltima do manifesto (D-PROD-400: o modelo pasto × categoria veio depois)');
+  assert.equal(NOMES.at(-10), NOME_TPC, 'depois das tarefas no padrão de campo (D-PROD-392)');
   const sql = readFileSync(`backend/prisma/migrations/${NOME_EA}/migration.sql`, 'utf8');
   assert.equal(sha256(sql), MIGRATIONS_APROVADAS[NOME_EA]);
   const c = classificarMigrations([{ nome: NOME_EA, sql }]);
@@ -6563,7 +6570,7 @@ test('B52a (D-PROD-396): as linhas da entrada de animais classificadas SOZINHAS,
 test('B52c (D-PROD-396/D-PROD-392): ordem de produção — alvo com as 86 da main concluídas (por último as tarefas no padrão de campo, D-PROD-392, checksum 4c4b4720…96fd): o histórico confere, a única pendente são as linhas da entrada de animais, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 87 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-400: o modelo pasto × categoria do rebanho (NOME_RMPC) é de release posterior.
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_RMPC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 87);
   assert.ok(locais.every((l) => l.nome <= NOME_EA), 'as linhas da entrada de animais (D-PROD-396) são a migration de nome mais recente');
@@ -6587,8 +6594,8 @@ test('B52c (D-PROD-396/D-PROD-392): ordem de produção — alvo com as 86 da ma
 });
 
 test('B53a (D-PROD-400): o modelo pasto × categoria do rebanho classificado SOZINHO, como na release: ok, EXPAND puro, as 3 tabelas novas com RLS, as 7 colunas anuláveis em tabelas antigas (uma DATE), nenhum CONTRACT; checksum e RLS pinados; a última do manifesto', () => {
-  assert.equal(NOMES.at(-7), NOME_RMPC, 'a última do manifesto');
-  assert.equal(NOMES.at(-8), NOME_EA, 'depois das linhas da entrada de animais (D-PROD-396)');
+  assert.equal(NOMES.at(-8), NOME_RMPC, 'a última do manifesto');
+  assert.equal(NOMES.at(-9), NOME_EA, 'depois das linhas da entrada de animais (D-PROD-396)');
   const sql = readFileSync(`backend/prisma/migrations/${NOME_RMPC}/migration.sql`, 'utf8');
   assert.equal(sha256(sql), MIGRATIONS_APROVADAS[NOME_RMPC]);
   assert.equal(MIGRATIONS_APROVADAS[NOME_RMPC], '2b5e34d81081c5664ca08635b6d5511ca3a605e5abc855c687496033efb265b0');
@@ -6651,7 +6658,7 @@ test('B53b (D-PROD-400): DATE anulável sem DEFAULT em tabela antiga passa pelo 
 test('B53c (D-PROD-400/D-PROD-396): ordem de produção — alvo com as 87 da main concluídas (por último as linhas da entrada de animais, D-PROD-396, checksum 0b15862d…7f39): o histórico confere, a única pendente é o modelo pasto × categoria, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 88 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-411: o CONTRACT da etapa 3B-2 (NOME_CAD) é de release posterior.
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_CAD && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 88);
   assert.ok(locais.every((l) => l.nome <= NOME_RMPC), 'o modelo pasto × categoria (D-PROD-400) é a migration de nome mais recente');
@@ -6732,7 +6739,7 @@ test('B54b (D-PROD-411): fora do contrato → recusa — instrução pinada alte
 test('B54c (D-PROD-411/D-PROD-400): ordem de produção — alvo com as 88 da main concluídas (por último o modelo pasto × categoria, D-PROD-400, checksum 2b5e34d8…65b0): o histórico confere, a única pendente é o CONTRACT da etapa 3B-2 e a barreira o exige (só com a decisão exata, release isolada); checksum diferente ou registro parcial é divergência; depois dela, 89 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-413: o CONTRACT da etapa 3C (NOME_CAB) é de release posterior.
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_CAB && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 89);
   assert.ok(locais.every((l) => l.nome <= NOME_CAD), 'o CONTRACT da etapa 3B-2 (D-PROD-411) é a migration de nome mais recente');
@@ -6789,8 +6796,8 @@ test('B55a (D-PROD-413): o CONTRACT da etapa 3C classificado SOZINHO, como na re
     'ALTER TABLE "LancamentoTarefa" DROP COLUMN "lote_nome"',
   ]);
   assert.ok(k.alter_antigas.every((a) => !/\bCASCADE\b/.test(a) && !/IF (NOT )?EXISTS/.test(a)));
-  assert.equal(NOMES.at(-5), NOME_CAB, 'a penúltima do manifesto (D-PROD-415: os renomes da etapa 3D vieram depois)');
-  assert.equal(NOMES.at(-6), NOME_CAD, 'depois do CONTRACT da etapa 3B-2 (D-PROD-411)');
+  assert.equal(NOMES.at(-6), NOME_CAB, 'a penúltima do manifesto (D-PROD-415: os renomes da etapa 3D vieram depois)');
+  assert.equal(NOMES.at(-7), NOME_CAD, 'depois do CONTRACT da etapa 3B-2 (D-PROD-411)');
 });
 
 test('B55b (D-PROD-413): fora do contrato → recusa — instrução pinada alterada, trocada de ordem ou com CASCADE; ativação de toda fazenda; guarda alterada; instrução a mais depois (o resto é EXPAND e recusa DML e DROP COLUMN); o mesmo SQL com outro nome', () => {
@@ -6821,7 +6828,7 @@ test('B55b (D-PROD-413): fora do contrato → recusa — instrução pinada alte
 test('B55c (D-PROD-413/D-PROD-411): ordem de produção — alvo com as 89 da main concluídas (por último o CONTRACT da etapa 3B-2, checksum 8d7b442e…d485): o histórico confere, a única pendente é o CONTRACT da etapa 3C e a barreira o exige (só com a decisão exata, release isolada); checksum diferente ou registro parcial é divergência; depois dela, 90 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-415: o CONTRACT da etapa 3D (NOME_REN) é de release posterior.
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_REN && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 90);
   assert.ok(locais.every((l) => l.nome <= NOME_CAB), 'o CONTRACT da etapa 3C (D-PROD-413) é a migration de nome mais recente');
@@ -6874,8 +6881,8 @@ test('B56a (D-PROD-415): o CONTRACT da etapa 3D classificado SOZINHO, como na re
     'ALTER TABLE "CADANIMAIS" RENAME CONSTRAINT "CADANIMAIS_cliente_id_area_entrada_id_fkey" TO "CADANIMAIS_cliente_id_area_destino_id_fkey"',
   ]);
   assert.ok(k.alter_antigas.every((a) => !/\bCASCADE\b/.test(a) && !/IF (NOT )?EXISTS/.test(a) && !/\bDROP\b/.test(a)), 'nada é apagado');
-  assert.equal(NOMES.at(-4), NOME_REN, 'a penúltima do manifesto (D-PROD-437: a leitura de cocho com a sobra veio depois)');
-  assert.equal(NOMES.at(-5), NOME_CAB, 'depois do CONTRACT da etapa 3C (D-PROD-413)');
+  assert.equal(NOMES.at(-5), NOME_REN, 'a penúltima do manifesto (D-PROD-437: a leitura de cocho com a sobra veio depois)');
+  assert.equal(NOMES.at(-6), NOME_CAB, 'depois do CONTRACT da etapa 3C (D-PROD-413)');
 });
 
 test('B56b (D-PROD-415): fora do contrato → recusa — RENAME para outro nome, trocado de ordem ou com CASCADE; guarda alterada; instrução a mais depois (o resto é EXPAND e recusa RENAME, DML e DROP COLUMN); o mesmo SQL com outro nome', () => {
@@ -6905,7 +6912,7 @@ test('B56c (D-PROD-415/D-PROD-413): ordem de produção — alvo com as 90 da ma
   const raiz = 'backend/prisma/migrations';
   // D-PROD-437: a leitura de cocho com a sobra (NOME_LCS) é de release posterior; D-PROD-438: o fator de consumo
   // (NOME_FCN) também.
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_LCS && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 91);
   assert.ok(locais.every((l) => l.nome <= NOME_REN), 'o CONTRACT da etapa 3D (D-PROD-415) é a migration de nome mais recente');
@@ -6948,8 +6955,8 @@ test('B57a (D-PROD-437): a leitura de cocho com a sobra classificada SOZINHA, co
   assert.equal(MIGRATIONS_APROVADAS[NOME_LCS], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_LCS], '323e6faab3786cb214dc9537195a5af94767e189bbce917c7bee9ffa944e1b2f');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_LCS), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-3), NOME_LCS, 'a penúltima do manifesto (D-PROD-438: o fator de consumo do grupo veio depois)');
-  assert.equal(NOMES.at(-4), NOME_REN, 'depois do CONTRACT da etapa 3D (D-PROD-415)');
+  assert.equal(NOMES.at(-4), NOME_LCS, 'a penúltima do manifesto (D-PROD-438: o fator de consumo do grupo veio depois)');
+  assert.equal(NOMES.at(-5), NOME_REN, 'depois do CONTRACT da etapa 3D (D-PROD-415)');
 });
 
 test('B57b (D-PROD-437): o mesmo arquivo com ALTER COLUMN (escore anulável), CHECK em tabela antiga, DEFAULT ou DML é recusado; byte diferente do pinado diverge', () => {
@@ -6973,7 +6980,7 @@ test('B57b (D-PROD-437): o mesmo arquivo com ALTER COLUMN (escore anulável), CH
 test('B57c (D-PROD-437/D-PROD-415): ordem de produção — alvo com as 91 da main concluídas (por último o CONTRACT da etapa 3D, checksum 87fae5a7…2185): o histórico confere, a única pendente é a leitura de cocho com a sobra, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 92 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-438: o fator de consumo do grupo (NOME_FCN) é de release posterior.
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_FCN && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_FCN && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 92);
   assert.ok(locais.every((l) => l.nome <= NOME_LCS), 'a leitura de cocho com a sobra (D-PROD-437) é a migration de nome mais recente');
@@ -7011,8 +7018,8 @@ test('B58a (D-PROD-438): o fator de consumo do grupo classificado SOZINHO, como 
   assert.equal(MIGRATIONS_APROVADAS[NOME_FCN], sha256(m.sql));
   assert.equal(MIGRATIONS_APROVADAS[NOME_FCN], '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89');
   assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_FCN), false, 'EXPAND: sem entrada CONTRACT');
-  assert.equal(NOMES.at(-2), NOME_FCN, 'a penúltima do manifesto (D-PROD-442: o CONTRACT do acesso da leitura de cocho veio depois)');
-  assert.equal(NOMES.at(-3), NOME_LCS, 'depois da leitura de cocho com a sobra (D-PROD-437)');
+  assert.equal(NOMES.at(-3), NOME_FCN, 'a penúltima do manifesto (D-PROD-442: o CONTRACT do acesso da leitura de cocho veio depois)');
+  assert.equal(NOMES.at(-4), NOME_LCS, 'depois da leitura de cocho com a sobra (D-PROD-437)');
 });
 
 test('B58b (D-PROD-438): o mesmo arquivo com DEFAULT, NOT NULL, CHECK em tabela antiga ou DML (preencher 1,00) é recusado; byte diferente do pinado diverge', () => {
@@ -7036,7 +7043,7 @@ test('B58b (D-PROD-438): o mesmo arquivo com DEFAULT, NOT NULL, CHECK em tabela 
 test('B58c (D-PROD-438/D-PROD-437): ordem de produção — alvo com as 92 da main concluídas (por último a leitura de cocho com a sobra, checksum 323e6faa…1b2f): o histórico confere, a única pendente é o fator de consumo do grupo, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 93 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   // D-PROD-442: o CONTRACT da coluna "acesso" da leitura de cocho (NOME_LCA) é de release posterior.
-  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_LCA)
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_TAC && d.name !== NOME_LCA)
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
   assert.equal(locais.length, 93);
   assert.ok(locais.every((l) => l.nome <= NOME_FCN), 'o fator de consumo do grupo (D-PROD-438) é a migration de nome mais recente');
@@ -7087,7 +7094,8 @@ test('B59a (D-PROD-442): o CONTRACT da coluna "acesso" da leitura de cocho class
   const semComentarios = m.sql.replace(/^--.*$/gm, '');
   assert.doesNotMatch(semComentarios, /\b(DROP TABLE|CREATE|UPDATE|INSERT|DELETE|RENAME)\b/, 'só o CHECK e a coluna saem; nada é criado nem reescrito');
   assert.equal(NOMES.at(-1), NOME_LCA, 'a última do manifesto');
-  assert.equal(NOMES.at(-2), NOME_FCN, 'depois do fator de consumo do grupo (D-PROD-438)');
+  assert.equal(NOMES.at(-2), NOME_TAC, 'depois do tipo de atividade (ATIVIDADES-A)');
+  assert.equal(NOMES.at(-3), NOME_FCN, 'e antes dele o fator de consumo do grupo (D-PROD-438)');
 });
 
 test('B59b (D-PROD-442): fora do contrato → recusa — CASCADE, IF EXISTS, outra coluna, ordem trocada, sem o DROP do CHECK; guarda alterada; instrução a mais depois (o resto é EXPAND e recusa DROP COLUMN e DML); o mesmo SQL com outro nome; byte diferente do pinado diverge', () => {
@@ -7117,18 +7125,21 @@ test('B59b (D-PROD-442): fora do contrato → recusa — CASCADE, IF EXISTS, out
   assert.deepEqual(codigos(classificarMigrations([{ nome: NOME_LCA, sql: `${sql} ` }])), ['MIGRATION_CHECKSUM_DIVERGENTE']);
 });
 
-test('B59c (D-PROD-442/D-PROD-438): ordem de produção — alvo com as 93 da main concluídas (por último o fator de consumo do grupo, checksum 2d6ec987…ea89): o histórico confere, a única pendente é o CONTRACT do acesso da leitura de cocho e a barreira o exige (só com a decisão exata, release isolada); checksum diferente ou registro parcial é divergência; depois dela, 94 e nada pendente', () => {
+test('B59c (D-PROD-442/D-PROD-438): ordem de produção — alvo com as 94 concluídas (por último o tipo de atividade, ATIVIDADES-A, checksum 262a31e7…d43d, e antes o fator de consumo do grupo, 2d6ec987…ea89): o histórico confere, a única pendente é o CONTRACT do acesso da leitura de cocho e a barreira o exige (só com a decisão exata, release isolada); checksum diferente ou registro parcial é divergência; depois dela, 94 e nada pendente', () => {
   const raiz = 'backend/prisma/migrations';
   const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory())
     .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
-  assert.equal(locais.length, 94);
+  assert.equal(locais.length, 95);
   assert.ok(locais.every((l) => l.nome <= NOME_LCA), 'o CONTRACT do acesso da leitura de cocho (D-PROD-442) é a migration de nome mais recente');
   const t0 = Date.parse('2026-01-01T00:00:00Z');
   const linhas = locais.filter((l) => l.nome !== NOME_LCA).sort((a, b) => a.nome.localeCompare(b.nome))
     .map((l, i) => ({ migration_name: l.nome, checksum: l.checksum, finished_at: new Date(t0 + i * 1000), rolled_back_at: null }));
-  assert.equal(linhas.length, 93);
-  assert.equal(linhas.at(-1).migration_name, NOME_FCN);
-  assert.equal(linhas.at(-1).checksum, '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89');
+  assert.equal(linhas.length, 94);
+  // ATIVIDADES-A: o tipo de atividade (EXPAND) entrou antes, aplicado em produção antes do merge dele.
+  assert.equal(linhas.at(-1).migration_name, NOME_TAC);
+  assert.equal(linhas.at(-1).checksum, '262a31e7b1f1ba0ecd65a0af63e0c3aa3b63304cd67634e0eaed58aa8b54d43d');
+  assert.equal(linhas.at(-2).migration_name, NOME_FCN);
+  assert.equal(linhas.at(-2).checksum, '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89');
   assert.deepEqual(conferirHistoricoRemoto({ locais, linhas }), { ok: true, codigo: null, pendentes: [NOME_LCA], falhas: [] });
   assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas }), [{ nome: NOME_LCA, decisao: 'D-PROD-442' }], 'CONTRACT: a barreira exige a D-PROD-442');
   const classificacao = classificarMigrations([ler(NOME_LCA)]);
@@ -7143,6 +7154,73 @@ test('B59c (D-PROD-442/D-PROD-438): ordem de produção — alvo com as 93 da ma
   }
   assert.equal(conferirHistoricoRemoto({ locais, linhas: [...linhas, linhaL(MIGRATIONS_APROVADAS[NOME_LCA], { finished_at: null })] }).codigo, 'PREMERGE_MIGRATIONS_NAO_COMPROVADAS');
   const depois = [...linhas, linhaL(MIGRATIONS_APROVADAS[NOME_LCA])];
+  assert.equal(depois.length, 95);
+  assert.deepEqual(conferirHistoricoRemoto({ locais, linhas: depois }), { ok: true, codigo: null, pendentes: [], falhas: [] });
+  assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: depois }), []);
+});
+
+test('B60a (ATIVIDADES-A): o tipo de atividade classificado SOZINHO, como na release: ok, EXPAND puro, a tabela nova TipoAtividade e as 2 colunas anuláveis no TipoTarefa, nenhum CONTRACT; checksum pinado; a penúltima do manifesto (o CONTRACT do acesso da leitura de cocho, D-PROD-442, veio depois)', () => {
+  const m = ler(NOME_TAC);
+  const c = classificarMigrations([m]);
+  assert.deepEqual(c.violacoes, []);
+  assert.equal(c.ok, true);
+  assert.equal(c.expand, true);
+  assert.equal(c.modo, 'EXPAND');
+  assert.deepEqual(c.tabelas_novas, ['TipoAtividade']);
+  assert.deepEqual([...c.colunas_novas_em_tabelas_antigas].sort(), ['TipoTarefa.tipo_atividade_id', 'TipoTarefa.tipo_atividade_nome']);
+  assert.deepEqual(c.contract, []);
+  const semComentarios = m.sql.replace(/^--.*$/gm, '');
+  assert.doesNotMatch(semComentarios, /\bDROP (TABLE|COLUMN)\b|\bRENAME\b|^\s*(UPDATE|INSERT|DELETE)\b|ALTER COLUMN/m, 'nada sai nem muda de valor');
+  assert.doesNotMatch(semComentarios, /ALTER TABLE "TipoTarefa" ADD CONSTRAINT "[^"]+" CHECK/, 'sem CHECK na tabela antiga');
+  assert.equal(MIGRATIONS_APROVADAS[NOME_TAC], sha256(m.sql));
+  assert.equal(MIGRATIONS_APROVADAS[NOME_TAC], '262a31e7b1f1ba0ecd65a0af63e0c3aa3b63304cd67634e0eaed58aa8b54d43d');
+  assert.equal(Object.prototype.hasOwnProperty.call(MIGRATIONS_CONTRACT_APROVADAS, NOME_TAC), false, 'EXPAND: sem entrada CONTRACT');
+  assert.equal(NOMES.at(-2), NOME_TAC, 'a penúltima do manifesto');
+  assert.equal(NOMES.at(-1), NOME_LCA, 'depois dela, o CONTRACT do acesso da leitura de cocho (D-PROD-442)');
+  assert.equal(NOMES.at(-3), NOME_FCN, 'antes dela, o fator de consumo (D-PROD-438)');
+});
+
+test('B60b (ATIVIDADES-A): o mesmo arquivo com DEFAULT ou NOT NULL nas colunas do TipoTarefa, CHECK ou UNIQUE na tabela antiga, ou DML (ligar os tipos existentes) é recusado; byte diferente do pinado diverge', () => {
+  const { sql } = ler(NOME_TAC);
+  const comManifesto = (x) => classificarMigrations([{ nome: NOME_TAC, sql: x }], { manifesto: { [NOME_TAC]: sha256(x) } });
+  assert.equal(comManifesto(sql).ok, true, 'o original passa com o manifesto sintético');
+  const coluna = 'ALTER TABLE "TipoTarefa" ADD COLUMN "tipo_atividade_id" VARCHAR(64);';
+  const casos = {
+    default: [trocar(sql, coluna, 'ALTER TABLE "TipoTarefa" ADD COLUMN "tipo_atividade_id" VARCHAR(64) DEFAULT \'x\';'), 'ALTER_EM_TABELA_ANTIGA'],
+    not_null: [trocar(sql, coluna, 'ALTER TABLE "TipoTarefa" ADD COLUMN "tipo_atividade_id" VARCHAR(64) NOT NULL;'), 'ALTER_EM_TABELA_ANTIGA'],
+    check: [`${sql}\nALTER TABLE "TipoTarefa" ADD CONSTRAINT "TipoTarefa_gera_check" CHECK ("tipo_atividade_id" IS NOT NULL);\n`, 'ALTER_EM_TABELA_ANTIGA'],
+    unique: [`${sql}\nCREATE UNIQUE INDEX "TipoTarefa_gera_key" ON "TipoTarefa"("cliente_id", "tipo_atividade_id");\n`, 'UNIQUE_EM_TABELA_ANTIGA'],
+    dml: [`${sql}\nUPDATE "TipoTarefa" SET "tipo_atividade_nome" = 'X';\n`, 'SQL_NAO_RECONHECIDO'],
+  };
+  for (const [caso, [x, codigo]] of Object.entries(casos)) {
+    const c = comManifesto(x);
+    assert.equal(c.ok, false, caso);
+    assert.ok(codigos(c).includes(codigo), `${caso}: ${JSON.stringify(c.violacoes)}`);
+  }
+  assert.deepEqual(codigos(classificarMigrations([{ nome: NOME_TAC, sql: `${sql} ` }])), ['MIGRATION_CHECKSUM_DIVERGENTE']);
+});
+
+test('B60c (ATIVIDADES-A/D-PROD-438): ordem de produção — alvo com as 93 da main concluídas (por último o fator de consumo, checksum 2d6ec987…ea89): o histórico confere, a única pendente é o tipo de atividade, nenhum CONTRACT a autorizar; checksum diferente ou registro parcial é divergência; depois dela, 94 e nada pendente', () => {
+  const raiz = 'backend/prisma/migrations';
+  // D-PROD-442: o CONTRACT do acesso da leitura de cocho (NOME_LCA) é de release posterior.
+  const locais = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== NOME_LCA)
+    .map((d) => ({ nome: d.name, checksum: sha256(readFileSync(`${raiz}/${d.name}/migration.sql`, 'utf8')) }));
+  assert.equal(locais.length, 94);
+  assert.ok(locais.every((l) => l.nome <= NOME_TAC), 'o tipo de atividade (ATIVIDADES-A) é a migration de nome mais recente');
+  const t0 = Date.parse('2026-01-01T00:00:00Z');
+  const linhas = locais.filter((l) => l.nome !== NOME_TAC).sort((a, b) => a.nome.localeCompare(b.nome))
+    .map((l, i) => ({ migration_name: l.nome, checksum: l.checksum, finished_at: new Date(t0 + i * 1000), rolled_back_at: null }));
+  assert.equal(linhas.length, 93);
+  assert.equal(linhas.at(-1).migration_name, NOME_FCN);
+  assert.equal(linhas.at(-1).checksum, '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89');
+  assert.deepEqual(conferirHistoricoRemoto({ locais, linhas }), { ok: true, codigo: null, pendentes: [NOME_TAC], falhas: [] });
+  assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas }), [], 'EXPAND: nenhum CONTRACT a autorizar');
+  const linhaT = (checksum, extra = {}) => ({ migration_name: NOME_TAC, checksum, finished_at: new Date(t0 + 99_000), rolled_back_at: null, ...extra });
+  for (const errado of [MIGRATIONS_APROVADAS[NOME_FCN], 'manual']) {
+    assert.equal(conferirHistoricoRemoto({ locais, linhas: [...linhas, linhaT(errado)] }).codigo, 'PREMERGE_MIGRATIONS_NAO_COMPROVADAS', errado);
+  }
+  assert.equal(conferirHistoricoRemoto({ locais, linhas: [...linhas, linhaT(MIGRATIONS_APROVADAS[NOME_TAC], { finished_at: null })] }).codigo, 'PREMERGE_MIGRATIONS_NAO_COMPROVADAS');
+  const depois = [...linhas, linhaT(MIGRATIONS_APROVADAS[NOME_TAC])];
   assert.equal(depois.length, 94);
   assert.deepEqual(conferirHistoricoRemoto({ locais, linhas: depois }), { ok: true, codigo: null, pendentes: [], falhas: [] });
   assert.deepEqual(contractsPendentes({ locais: locais.map((l) => l.nome), linhas: depois }), []);

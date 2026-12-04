@@ -275,6 +275,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-438 (cocho, fatia 2): EXPAND — 1 coluna anulável, sem DEFAULT, na PosicaoRebanho (o fator de consumo do
   // grupo, aprendido no fechamento do ciclo do cocho). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
   '20261207100000_posicao_rebanho_fator_consumo': '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89',
+  // ATIVIDADES-A (Tipo de atividade): EXPAND — a tabela nova TipoAtividade (recomeço depois da D-PROD-383), com RLS,
+  // índices tenant-first e 3 CHECKs nela; no TipoTarefa antigo, 2 colunas anuláveis sem DEFAULT ("Gera atividade"),
+  // o índice não único e a FK composta (cliente_id, tipo_atividade_id) para a tabela nova, ON DELETE RESTRICT.
+  '20261208100000_tipo_atividade_cadastro': '262a31e7b1f1ba0ecd65a0af63e0c3aa3b63304cd67634e0eaed58aa8b54d43d',
   // D-PROD-442 (cocho, fatia 5b): CONTRACT — sai a coluna "acesso" da LEITURACOCHO, com o CHECK dela; nada mais muda
   // (entrada em MIGRATIONS_CONTRACT_APROVADAS).
   '20261209100000_leitura_cocho_acesso_contract': '1c07e99df30c30ff96526145db1fd43ec58f20704f130209accc8ac9a122d340',

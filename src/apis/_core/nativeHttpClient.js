@@ -72,13 +72,13 @@ const CODIGOS_PRESERVADOS = Object.freeze({
   GRUPO_ATIVIDADE_DELETE_BLOCKED: API_ERROR_CODES.GRUPO_ATIVIDADE_DELETE_BLOCKED,
   TIPO_TAREFA_NOT_FOUND: API_ERROR_CODES.TIPO_TAREFA_NOT_FOUND,
   TIPO_TAREFA_NAME_CONFLICT: API_ERROR_CODES.TIPO_TAREFA_NAME_CONFLICT,
+  // ATIVIDADES-A — Tipo de atividade (e o "Gera atividade" do tipo de tarefa).
   TIPO_ATIVIDADE_NOT_FOUND: API_ERROR_CODES.TIPO_ATIVIDADE_NOT_FOUND,
   TIPO_ATIVIDADE_NAME_CONFLICT: API_ERROR_CODES.TIPO_ATIVIDADE_NAME_CONFLICT,
-  // D-PROD-197 — padrão do Tipo de Atividade recusado: `field`/`reason` (em
-  // `details`) escolhem o texto do motivo no catálogo.
-  TIPO_ATIVIDADE_PADRAO_INVALIDO: API_ERROR_CODES.TIPO_ATIVIDADE_PADRAO_INVALIDO,
-  // D-PROD-190/198 — a atividade barra a exclusão do tipo usado.
+  // Ligado a tipos de tarefa: não sai; inative.
   TIPO_ATIVIDADE_DELETE_BLOCKED: API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED,
+  // Regra recusada: `field`/`reason` (em `details`) escolhem o texto do motivo no catálogo.
+  TIPO_ATIVIDADE_INVALIDO: API_ERROR_CODES.TIPO_ATIVIDADE_INVALIDO,
   // D-PROD-200 — Lançamento de Atividades (cabeçalho e apontamentos): a tela relê
   // ou diz o campo recusado; sem estes, a recusa viraria OPERATION_FAILED.
   ATIVIDADE_NOT_FOUND: API_ERROR_CODES.ATIVIDADE_NOT_FOUND,

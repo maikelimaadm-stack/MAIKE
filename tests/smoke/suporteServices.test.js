@@ -42,6 +42,8 @@ const tarefas = {
   listGrupos: vi.fn(), listTipos: vi.fn(), listLancamentos: vi.fn(),
   createGrupo: vi.fn(), updateGrupo: vi.fn(), deleteGrupo: vi.fn(),
   createTipo: vi.fn(), updateTipo: vi.fn(), deleteTipo: vi.fn(),
+  // ATIVIDADES-A: tipos de atividade.
+  listTiposAtividade: vi.fn(), createTipoAtividade: vi.fn(), updateTipoAtividade: vi.fn(), deleteTipoAtividade: vi.fn(),
   sincronizarReferenciasTarefa: vi.fn(),
 };
 const session = {
@@ -602,6 +604,24 @@ describe('TA — grupos e tipos de tarefa', () => {
     const r = await tarefaSvc.excluirTipos(['t1'], { tipos: [{ id: 't1' }] });
     expect(r.excluidos).toEqual([]);
     expect(r.bloqueados[0].code).toBe(API_ERROR_CODES.TIPO_TAREFA_DELETE_BLOCKED);
+  });
+
+  it('TA4 — ATIVIDADES-A: grupo com tipo de atividade é bloqueado', async () => {
+    tarefas.listTiposAtividade.mockResolvedValue([{ id: 'ta1', grupo_atividade_id: 'g1' }]);
+    const r = await tarefaSvc.excluirGrupos(['g1'], { grupos: [{ id: 'g1' }] });
+    expect(r.excluidos).toEqual([]);
+    expect(r.bloqueados[0].code).toBe(API_ERROR_CODES.GRUPO_ATIVIDADE_DELETE_BLOCKED);
+  });
+
+  it('TA5 — ATIVIDADES-A: tipo de atividade ligado a tipo de tarefa é bloqueado; o resto sai, sem sincronizar referências', async () => {
+    tarefas.listTipos.mockResolvedValue([{ id: 't1', tipo_atividade_id: 'ta1' }]);
+    const r = await tarefaSvc.excluirTiposAtividade(['ta1', 'ta2'], { tiposAtividade: [{ id: 'ta1' }, { id: 'ta2' }] });
+    expect(r.excluidos).toEqual(['ta2']);
+    expect(r.bloqueados[0]).toEqual({ id: 'ta1', code: API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED });
+    expect(tarefas.deleteTipoAtividade).toHaveBeenCalledTimes(1);
+    await tarefaSvc.atualizarTipoAtividade({ id: 'ta2', dados: { nome: 'ROÇADA' } });
+    expect(tarefas.updateTipoAtividade).toHaveBeenCalledWith('ta2', { nome: 'ROÇADA' });
+    expect(tarefas.sincronizarReferenciasTarefa).not.toHaveBeenCalled();
   });
 
 });

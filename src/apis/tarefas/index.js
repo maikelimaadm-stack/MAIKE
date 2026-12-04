@@ -17,6 +17,11 @@ export {
   createTipo,
   updateTipo,
   deleteTipo,
+  // ATIVIDADES-A: tipos de atividade
+  listTiposAtividade,
+  createTipoAtividade,
+  updateTipoAtividade,
+  deleteTipoAtividade,
   sincronizarReferenciasTarefa,
   HISTORICO_DEFAULT_ORDER,
   HISTORICO_DEFAULT_LIMIT,
