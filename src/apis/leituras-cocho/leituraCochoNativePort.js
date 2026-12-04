@@ -20,8 +20,15 @@ const RESOURCE = 'LeituraCocho';
 const CAMINHO = '/leituras-cocho';
 export const ENTIDADE_OFFLINE = 'LeituraCocho';
 
-/** Os únicos campos que o servidor aceita no POST. */
-export const CAMPOS_DA_LEITURA = Object.freeze(['empresa_id', 'ponto_suplementacao_id', 'data_leitura', 'escore', 'acesso', 'estrutura', 'observacoes']);
+/**
+ * Os únicos campos que o servidor aceita no POST.
+ * D-PROD-437: + a sobra estimada/esperada, o desvio (%) e o motivo dele e o que o cocho precisa
+ * (todos opcionais; a leitura antiga continua indo só com os de antes).
+ */
+export const CAMPOS_DA_LEITURA = Object.freeze([
+  'empresa_id', 'ponto_suplementacao_id', 'data_leitura', 'escore', 'acesso', 'estrutura', 'observacoes',
+  'sobra_estimada_kg', 'sobra_esperada_kg', 'desvio_percentual', 'motivo_desvio', 'cocho_precisa',
+]);
 
 /** @param {Record<string, unknown>} dados */
 export const corpoDaLeitura = (dados) =>

@@ -93,6 +93,12 @@ describe('D-PROD-205 — farol do cocho (puro)', () => {
     expect(corpoDaLeitura({ empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: HOJE, escore: 'VAZIO', acesso: 'BOM', estrutura: 'BOA', observacoes: null, created_date: 'x', updated_date: 'y', _isOffline: true, cliente_id: 'z' }))
       .toEqual({ empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: HOJE, escore: 'VAZIO', acesso: 'BOM', estrutura: 'BOA', observacoes: null });
   });
+
+  it('D-PROD-437: a porta envia também a sobra estimada/esperada, o desvio, o motivo e o que o cocho precisa', () => {
+    const novos = { sobra_estimada_kg: 8, sobra_esperada_kg: 10, desvio_percentual: -20, motivo_desvio: 'MAIS_ANIMAIS', cocho_precisa: 'CONSERTAR' };
+    expect(corpoDaLeitura({ empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: HOJE, escore: 'VAZIO', ...novos, created_date: 'x', _isOffline: true }))
+      .toEqual({ empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura: HOJE, escore: 'VAZIO', ...novos });
+  });
 });
 
 const PONTO = { id: 'c1', empresa_id: EMP, nome_ponto: 'COCHO c1', categoria_ponto: 'COCHO', status: 'Ativo', area_vinculada_id: 'a1', area_vinculada_ids: ['a1'] };

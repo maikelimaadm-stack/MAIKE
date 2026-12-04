@@ -32,6 +32,12 @@ const servidor = () => {
     avisosDaBaixa: /** @type {any[]} */ ([]),
     /** D-PROD-307: quantas vezes o fechamento do período anterior devolve erro interno. */
     falharFechamento: 0,
+    /** D-PROD-437: quantas vezes o comando do lançamento (com o fechamento dentro) devolve erro interno. */
+    falharComando: 0,
+    /** D-PROD-437: a leitura dos lançamentos (preparo do fechamento) sem rede. */
+    falharLeituraEventos: false,
+    /** D-PROD-437: lotes do período (SuplementacaoLote) que o servidor devolve. */
+    lotesSupl: /** @type {any[]} */ ([]),
   };
   s.fetch = vi.fn(async (url, init = {}) => {
     const metodo = init.method || 'GET';
@@ -48,12 +54,31 @@ const servidor = () => {
         throw new TypeError('Failed to fetch');
       }
       if (s.falharLancamento) return respostaJson(409, { code: s.falharLancamento, message: 'o cocho mudou' });
-      if (!s.lancamentos.has(corpo.operation_id)) {
-        const ev = { ...corpo.evento, id: `ev-${s.eventos.length + 1}`, dias_periodo: null };
-        s.eventos.push(ev);
-        s.lancamentos.set(corpo.operation_id, ev);
+      if (s.falharComando) {
+        s.falharComando -= 1;
+        return respostaJson(500, { code: 'INTERNAL_ERROR', message: 'erro interno' });
       }
-      return respostaJson(201, { committed: true, evento: s.lancamentos.get(corpo.operation_id) });
+      if (s.lancamentos.has(corpo.operation_id)) {
+        // Replay: o fechamento é ignorado (como no servidor de verdade).
+        return respostaJson(201, { committed: true, replay: true, evento: s.lancamentos.get(corpo.operation_id), fechamento: 'nenhum' });
+      }
+      const ev = { ...corpo.evento, id: `ev-${s.eventos.length + 1}`, dias_periodo: null };
+      s.eventos.push(ev);
+      s.lancamentos.set(corpo.operation_id, ev);
+      // D-PROD-437: o fechamento do anterior na MESMA gravação; a origem quem põe é o servidor.
+      let fechamento = 'nenhum';
+      const fa = corpo.fechamento_anterior;
+      if (fa) {
+        const anterior = s.eventos.find((e) => e.id === fa.evento_id);
+        if (anterior.dias_periodo !== null && anterior.dias_periodo !== undefined) {
+          fechamento = 'ja_fechado';
+        } else {
+          Object.assign(anterior, fa.patch_evento, { fechado_por_tipo: 'lancamento', fechado_por_evento_id: ev.id });
+          for (const { id, patch } of fa.patches_lote) Object.assign(s.lotesSupl.find((l) => l.id === id), patch);
+          fechamento = 'feito';
+        }
+      }
+      return respostaJson(201, { committed: true, evento: ev, fechamento });
     }
     if (metodo === 'PATCH' && caminho.startsWith('/suplementacao-eventos/')) {
       if (s.falharFechamento) {
@@ -65,7 +90,9 @@ const servidor = () => {
       Object.assign(ev, corpo);
       return respostaJson(200, ev);
     }
+    if (metodo === 'GET' && caminho.startsWith('/suplementacao-eventos') && s.falharLeituraEventos) throw new TypeError('Failed to fetch');
     if (metodo === 'GET' && caminho === '/suplementacao-eventos') return respostaJson(200, s.eventos);
+    if (metodo === 'GET' && caminho === '/suplementacao-lotes') return respostaJson(200, s.lotesSupl);
     if (metodo === 'GET') return respostaJson(200, []);
     return respostaJson(200, {});
   });
@@ -144,7 +171,7 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     expect(baixa).toMatchObject({ id: 'aguardando:op-lanc-0001:baixa', tipo_detalhado: 'suplementacao', quantidade: 80, local_estoque_origem: 'galpao', _aguardandoEnvio: true });
   });
 
-  it('LCO-02 ao voltar a internet: baixa, lançamento e fechamento, na ordem e com o MESMO código', async () => {
+  it('LCO-02 ao voltar a internet: baixa e lançamento (com o fechamento DENTRO, D-PROD-437), na ordem e com o MESMO código', async () => {
     const srv = servidor();
     vi.stubGlobal('fetch', srv.fetch);
     const { sup, motor } = await carregar();
@@ -161,7 +188,12 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     expect(escritas[0]).toMatchObject({ caminho: '/movimentacoes-estoque/comandos/saida-suplementacao', corpo: { operation_id: 'op-lanc-0002', quantidade: 80 } });
     expect(escritas[1]).toMatchObject({ caminho: '/suplementacao-eventos/comandos/lancamento-com-lotes', corpo: { operation_id: 'op-lanc-0002', evento_anterior_id: 'ev-1' } });
     expect(escritas[1].corpo.evento).toMatchObject({ movimentacao_estoque_id: 'mov-1', custo_unitario_kg: 2.5 });
-    expect(escritas.find((c) => c.metodo === 'PATCH' && c.caminho === '/suplementacao-eventos/ev-1').corpo).toMatchObject({ fechado_por_tipo: 'lancamento', fechado_por_evento_id: 'ev-2' });
+    // D-PROD-437: o fechamento do anterior vai no comando, sem a origem (quem põe é o servidor) — nenhum PATCH depois.
+    expect(escritas[1].corpo.fechamento_anterior).toMatchObject({ evento_id: 'ev-1', patch_evento: { dias_periodo: 2, sobra_kg: 5 }, patches_lote: [] });
+    expect(escritas[1].corpo.fechamento_anterior.patch_evento).not.toHaveProperty('fechado_por_tipo');
+    expect(escritas[1].corpo.fechamento_anterior.patch_evento).not.toHaveProperty('fechado_por_evento_id');
+    expect(escritas).toHaveLength(2);
+    expect(srv.eventos[0]).toMatchObject({ dias_periodo: 2, fechado_por_tipo: 'lancamento', fechado_por_evento_id: 'ev-2' });
   });
 
   it('LCO-03 dois lançamentos no mesmo cocho sem internet: o 2º cita o 1º e sai depois dele, com o id que o servidor deu', async () => {
@@ -184,7 +216,10 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     const lancamentos = srv.chamadas.filter((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes');
     expect(lancamentos.map((c) => c.corpo.operation_id)).toEqual(['op-lanc-0003', 'op-lanc-0004']);
     expect(lancamentos[1].corpo.evento_anterior_id).toBe('ev-2');
-    expect(srv.chamadas.some((c) => c.metodo === 'PATCH' && c.caminho === '/suplementacao-eventos/ev-2')).toBe(true);
+    // D-PROD-437: a referência ao 1º (ainda na fila quando o 2º foi feito) vira o id real também no fechamento.
+    expect(lancamentos[1].corpo.fechamento_anterior.evento_id).toBe('ev-2');
+    expect(srv.chamadas.some((c) => c.metodo === 'PATCH')).toBe(false);
+    expect(srv.eventos.find((e) => e.id === 'ev-2')).toMatchObject({ dias_periodo: 2, fechado_por_evento_id: 'ev-3' });
   });
 
   it('LCO-04 a rede cai depois da baixa: continua na fila; o reenvio repete a MESMA baixa (o servidor devolve a mesma) e conclui', async () => {
@@ -247,8 +282,10 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     expect(srv.baixas.size).toBe(1); // a mesma baixa, não uma segunda
     const lancado = srv.chamadas.filter((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes').pop();
     expect(lancado.corpo.evento_anterior_id).toBe('ev-2');
-    const patch = srv.chamadas.find((c) => c.metodo === 'PATCH' && c.caminho === '/suplementacao-eventos/ev-2');
-    expect(patch.corpo).toMatchObject({ fechado_por_tipo: 'lancamento', dias_periodo: 2 });
+    // D-PROD-437: o fechamento refeito (do ev-2) vai dentro do comando reenviado.
+    expect(lancado.corpo.fechamento_anterior).toMatchObject({ evento_id: 'ev-2', patch_evento: { dias_periodo: 2 } });
+    expect(srv.chamadas.some((c) => c.metodo === 'PATCH')).toBe(false);
+    expect(srv.eventos.find((e) => e.id === 'ev-2')).toMatchObject({ fechado_por_tipo: 'lancamento', dias_periodo: 2 });
   });
 
   it('LCO-07 o que já tentou subir não é descontado de novo no saldo do aparelho (o servidor já pode ter)', async () => {
@@ -393,26 +430,28 @@ describe('D-PROD-296 — lançamento do cocho pelo motor', () => {
     expect(baixa?.corpo).toMatchObject({ operation_id: 'op-lanc-0014', lotes });
   });
 
-  it('LCO-15 D-PROD-307: erro passageiro do servidor no FECHAMENTO do anterior não dá o lançamento como enviado — fica na fila e fecha depois', async () => {
+  it('LCO-15 D-PROD-307/437: erro passageiro do servidor no comando (com o fechamento dentro) não dá o lançamento como enviado — fica na fila e grava tudo junto depois', async () => {
     const srv = servidor();
-    srv.falharFechamento = 1;
+    srv.falharComando = 1;
     vi.stubGlobal('fetch', srv.fetch);
     const { sup, motor } = await carregar();
     const r = await sup.registrarLancamentoDoCocho(
       { saida: saidaCorpo(), evento: evento(), lotes: [{ lote_id: 'l1' }], eventoAnterior: srv.eventos[0], fechamento: fechamento() },
       { operationId: 'op-lanc-0015' }
     );
-    // Com internet: baixa e lançamento gravados; o fechamento falhou de passagem → na fila (não perdido).
+    // Com internet: a baixa gravada; o comando falhou de passagem → nem o lançamento nem o fechamento; na fila (não perdido).
     expect(r.aguardandoEnvio).toBe(true);
+    expect(srv.lancamentos.size).toBe(0);
     expect(srv.eventos[0].dias_periodo).toBeNull();
     expect((await motor.resumoDaFila()).aguardando).toBe(1);
 
-    // A próxima passada termina: sem baixar nem lançar de novo, fecha o período anterior.
+    // A próxima passada termina: sem baixar de novo, grava o lançamento e fecha o período anterior na mesma gravação.
     await motor.tentarDeNovo?.('op-lanc-0015');
     await motor.sincronizar();
     expect(srv.baixas.size).toBe(1);
     expect(srv.lancamentos.size).toBe(1);
     expect(srv.eventos[0]).toMatchObject({ fechado_por_evento_id: 'ev-2' });
+    expect(srv.chamadas.some((c) => c.metodo === 'PATCH')).toBe(false);
     expect((await motor.resumoDaFila()).aguardando).toBe(0);
   });
 });
@@ -451,3 +490,121 @@ describe('D-PROD-310 — a unidade de conversão no lançamento do cocho sem int
   });
 });
 
+
+describe('D-PROD-437 — o fechamento do período anterior dentro do comando do lançamento', () => {
+  it('LCO-17 com internet e anterior aberto: o comando leva `fechamento_anterior` (evento e lotes do anterior) e nada é gravado por PATCH', async () => {
+    const srv = servidor();
+    srv.lotesSupl = [
+      { id: 'ls-1', empresa_id: EMP, suplementacao_evento_id: 'ev-1', lote_id: 'l1', cabecas_na_area: 30, peso_consumo_lote: 30, percentual_consumo_lote: 0.6, data_lancamento: '2026-11-10' },
+      { id: 'ls-2', empresa_id: EMP, suplementacao_evento_id: 'ev-1', lote_id: 'l2', cabecas_na_area: 20, peso_consumo_lote: 20, percentual_consumo_lote: 0.4, data_lancamento: '2026-11-10' },
+      { id: 'ls-9', empresa_id: EMP, suplementacao_evento_id: 'ev-outro', lote_id: 'l9' },
+    ];
+    vi.stubGlobal('fetch', srv.fetch);
+    const { sup } = await carregar();
+    const r = await sup.registrarLancamentoDoCocho(
+      { saida: saidaCorpo(), evento: evento(), lotes: [{ lote_id: 'l1' }], eventoAnterior: srv.eventos[0], fechamento: fechamento() },
+      { operationId: 'op-lanc-0017' }
+    );
+    expect(r).toMatchObject({ aguardandoEnvio: false, fechamento: 'feito' });
+    const escritas = srv.chamadas.filter((c) => c.metodo !== 'GET');
+    expect(escritas.map((c) => c.caminho)).toEqual(['/movimentacoes-estoque/comandos/saida-suplementacao', '/suplementacao-eventos/comandos/lancamento-com-lotes']);
+    const fa = escritas[1].corpo.fechamento_anterior;
+    expect(fa).toMatchObject({ evento_id: 'ev-1', patch_evento: { dias_periodo: 2, sobra_kg: 5 } });
+    expect(escritas[1].corpo.evento_anterior_id).toBe(fa.evento_id);
+    expect(fa.patches_lote.map((l) => l.id).sort()).toEqual(['ls-1', 'ls-2']);
+    expect(fa.patches_lote.every((l) => l.patch && typeof l.patch === 'object')).toBe(true);
+    // Nenhum updateEvento/updateLoteSuplementacao (PATCH) antes ou depois do comando.
+    expect(srv.chamadas.some((c) => c.metodo === 'PATCH')).toBe(false);
+    expect(srv.eventos[0]).toMatchObject({ dias_periodo: 2, fechado_por_evento_id: 'ev-2' });
+  });
+
+  it('LCO-18 anterior já fechado no servidor: o comando vai SEM `fechamento_anterior` e o resultado diz "ja_fechado"', async () => {
+    const srv = servidor();
+    Object.assign(srv.eventos[0], { dias_periodo: 3, fechado_por_tipo: 'movimentacao_gado' });
+    vi.stubGlobal('fetch', srv.fetch);
+    const { sup } = await carregar();
+    const r = await sup.registrarLancamentoDoCocho(
+      { saida: null, evento: evento(), lotes: [], eventoAnterior: { ...srv.eventos[0], dias_periodo: null }, fechamento: fechamento() },
+      { operationId: 'op-lanc-0018' }
+    );
+    expect(r).toMatchObject({ aguardandoEnvio: false, fechamento: 'ja_fechado' });
+    const comando = srv.chamadas.find((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes');
+    expect(comando.corpo.evento_anterior_id).toBe('ev-1');
+    expect(comando.corpo).not.toHaveProperty('fechamento_anterior');
+    expect(srv.eventos[0]).toMatchObject({ dias_periodo: 3, fechado_por_tipo: 'movimentacao_gado' });
+    expect(srv.chamadas.some((c) => c.metodo === 'PATCH')).toBe(false);
+  });
+
+  it('LCO-19 sem rede na preparação do fechamento: nada é gravado (nem a baixa) e o lançamento fica na fila', async () => {
+    const srv = servidor();
+    srv.falharLeituraEventos = true;
+    vi.stubGlobal('fetch', srv.fetch);
+    const { sup, motor } = await carregar();
+    const r = await sup.registrarLancamentoDoCocho(
+      { saida: saidaCorpo(), evento: evento(), lotes: [], eventoAnterior: srv.eventos[0], fechamento: fechamento() },
+      { operationId: 'op-lanc-0019' }
+    );
+    expect(r.aguardandoEnvio).toBe(true);
+    expect(srv.chamadas.filter((c) => c.metodo !== 'GET')).toEqual([]);
+    expect(srv.baixas.size).toBe(0);
+    expect(srv.lancamentos.size).toBe(0);
+    const registro = await motor.registroNaFila('op-lanc-0019');
+    expect(registro?.progresso?.saida_feita).toBeUndefined();
+
+    // A rede volta: baixa e lançamento com o fechamento dentro.
+    srv.falharLeituraEventos = false;
+    await motor.tentarDeNovo?.('op-lanc-0019');
+    await motor.sincronizar();
+    expect(srv.baixas.size).toBe(1);
+    expect(srv.lancamentos.size).toBe(1);
+    expect(srv.eventos[0]).toMatchObject({ dias_periodo: 2, fechado_por_evento_id: 'ev-2' });
+  });
+
+  it('LCO-20 os campos novos da sobra (evento) passam intactos pela fila, pelo "aguardando envio" e chegam ao comando', async () => {
+    const srv = servidor();
+    vi.stubGlobal('fetch', srv.fetch);
+    const { sup, motor } = await carregar();
+    const camposNovos = {
+      sobra_medida_kg: 12,
+      sobra_descartada_kg: 2,
+      sobra_motivo_descarte: 'MOLHADO',
+      sobra_devolvida_estoque_kg: 1,
+      sobra_kg: 9,
+      cocho_precisa: 'LIMPAR',
+      dias_ate_voltar: 3,
+      quantidade_sugerida_kg: 90,
+    };
+    online = false;
+    const r = await sup.registrarLancamentoDoCocho(
+      { saida: null, evento: evento(camposNovos), lotes: [], eventoAnterior: srv.eventos[0], fechamento: { ...fechamento(), sobraFinal: 9 } },
+      { operationId: 'op-lanc-0020' }
+    );
+    expect(r.evento).toMatchObject(camposNovos);
+    expect((await motor.registroNaFila('op-lanc-0020')).payload.evento).toMatchObject(camposNovos);
+    const [aguardando] = await sup.comLancamentosAguardandoEnvio([{ ...srv.eventos[0] }], EMP, 'c1');
+    expect(aguardando).toMatchObject({ id: 'aguardando:op-lanc-0020', _aguardandoEnvio: true, ...camposNovos });
+
+    online = true;
+    await motor.sincronizar();
+    const comando = srv.chamadas.find((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes');
+    expect(comando.corpo.evento).toMatchObject(camposNovos);
+    // O fechamento do anterior leva a sobra que FICA no cocho (a mesma do lançamento novo).
+    expect(comando.corpo.fechamento_anterior.patch_evento.sobra_kg).toBe(9);
+  });
+
+  it('LCO-21 cocho vazio: `vazio_dias` passa pela fila e chega ao comando', async () => {
+    const srv = servidor();
+    vi.stubGlobal('fetch', srv.fetch);
+    const { sup, motor } = await carregar();
+    online = false;
+    await sup.registrarLancamentoDoCocho(
+      { saida: null, evento: evento({ sobra_medida_kg: 0, vazio_dias: 2, cocho_precisa: 'NADA' }), lotes: [], eventoAnterior: null, fechamento: null },
+      { operationId: 'op-lanc-0021' }
+    );
+    online = true;
+    await motor.sincronizar();
+    const comando = srv.chamadas.find((c) => c.caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes');
+    expect(comando.corpo.evento).toMatchObject({ sobra_medida_kg: 0, vazio_dias: 2, cocho_precisa: 'NADA' });
+    expect(comando.corpo).not.toHaveProperty('fechamento_anterior');
+  });
+});

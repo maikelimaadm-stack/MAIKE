@@ -120,4 +120,22 @@ describe('D-PROD-296 — leitura de cocho sem internet', () => {
     window.removeEventListener(motor.EVENTO_FILA_DE_ENVIO, ouvir);
     expect(ouvidos).toContainEqual(['leiturasCocho']);
   });
+
+  it('LO-06 D-PROD-437: os campos novos (sobra estimada/esperada, desvio, motivo, o que o cocho precisa) ficam no "aguardando" e sobem no POST', async () => {
+    const { servico, motor } = await carregar();
+    const novos = { sobra_estimada_kg: 12.5, sobra_esperada_kg: 10, desvio_percentual: -25, motivo_desvio: 'PASTO_FRACO', cocho_precisa: 'LIMPAR' };
+    online = false;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const r = await servico.registrarLeituraCocho(corpo(novos));
+    expect(r.leitura).toMatchObject({ _aguardandoEnvio: true, ...novos });
+    const [aguardando] = await servico.leiturasAguardandoEnvio(EMP);
+    expect(aguardando).toMatchObject(novos);
+
+    online = true;
+    fetchMock.mockResolvedValue(respostaJson(201, { ...corpo(novos), id: 'l-6' }));
+    await motor.sincronizar();
+    const enviado = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(enviado).toMatchObject({ ...novos, operation_id: r.leitura._operationId });
+  });
 });
