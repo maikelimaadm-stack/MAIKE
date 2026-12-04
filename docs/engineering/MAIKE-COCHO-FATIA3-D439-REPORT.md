@@ -1,4 +1,4 @@
-FATIA 3 — Lançar em 2 passos · branch claude/cocho-fatia-3-lancar-2-passos · PR #NUMERO_PR
+FATIA 3 — Lançar em 2 passos · branch claude/cocho-fatia-3-lancar-2-passos · PR #532
 
 # Cocho de suplementação, fatia 3 (D-PROD-439)
 
