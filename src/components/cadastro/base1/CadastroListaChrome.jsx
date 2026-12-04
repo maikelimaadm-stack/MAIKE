@@ -613,7 +613,7 @@ export default function CadastroListaChrome({
       {!secondaryToolsLocked && joinedShell ? (
         <div className="mg-toolbar__btns ml-auto flex items-center justify-end">
           {celular && !mobileV2 ? searchRow : null}
-          {fieldFilterAvailable && !recordMode && !mobileV2 ? (
+          {fieldFilterAvailable && !recordMode ? (
             <IconBtn
               aria-label="Filtros"
               title="Filtros"
