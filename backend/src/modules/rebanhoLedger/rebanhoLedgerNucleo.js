@@ -57,6 +57,11 @@ export const diaDe = (valor) => String(valor).slice(0, 10);
 export const comoData = (dia) => new Date(`${dia}T00:00:00.000Z`);
 export const diaDoBanco = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
 export const pesoNum = (v) => (v === null || v === undefined ? null : Number(v));
+/**
+ * D-PROD-438 (cocho, fatia 2): o fator de consumo do grupo na forma pública — número com 4 casas, ou null quando o
+ * grupo ainda não aprendeu (nulo = 1,00). Só o servidor grava a coluna (no fechamento do ciclo do cocho).
+ */
+export const fatorConsumoNum = (v) => (v === null || v === undefined ? null : Number(Number(v).toFixed(4)));
 export const peso4 = (v) => (v === null || v === undefined ? null : Number(Number(v).toFixed(4)));
 
 /**
@@ -164,6 +169,8 @@ export const comoPosicaoPublica = (p, areaNome = null) => ({
   identificador_nome: p.identificador_nome ?? null,
   identificador_sigla: p.identificador_sigla ?? null,
   identificador_cor: p.identificador_cor ?? null,
+  fator_consumo: fatorConsumoNum(p.fator_consumo),
+  fator_consumo_aprendido: p.fator_consumo !== null && p.fator_consumo !== undefined,
   sistema_produtivo: null,
   data_entrada: null,
   updated_date: p.updatedAt,

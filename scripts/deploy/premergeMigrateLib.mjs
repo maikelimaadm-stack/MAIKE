@@ -272,6 +272,9 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-437 (cocho, fatia 1): EXPAND — 5 colunas anuláveis, sem DEFAULT, na LEITURACOCHO (sobra estimada e esperada,
   // desvio, motivo do desvio e o que o cocho precisa). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
   '20261206100000_leitura_cocho_sobra': '323e6faab3786cb214dc9537195a5af94767e189bbce917c7bee9ffa944e1b2f',
+  // D-PROD-438 (cocho, fatia 2): EXPAND — 1 coluna anulável, sem DEFAULT, na PosicaoRebanho (o fator de consumo do
+  // grupo, aprendido no fechamento do ciclo do cocho). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
+  '20261207100000_posicao_rebanho_fator_consumo': '2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([

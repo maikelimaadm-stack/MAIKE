@@ -26,6 +26,12 @@
  *    `fechado_por_evento_id` = o evento novo). Qualquer erro desfaz tudo, o lançamento inclusive.
  *    Anterior já fechado → não mexe. A resposta diz `fechamento: 'feito' | 'ja_fechado' | 'nenhum'`.
  *    O fingerprint continua `{ evento, lotes }`: no replay o fechamento é ignorado.
+ *
+ * D-PROD-438 (fatia 2) — fator do grupo: quando o fechamento do anterior é FEITO agora, na mesma
+ * transação, cada grupo (posição do rebanho das linhas ativas do anterior) presente no fechamento
+ * aprende o fator pela relação do farol (`fatorDoGrupoCocho.js`); o evento fechado guarda
+ * `fatores_aprendidos [{ posicao_id, antes, depois }]` e a resposta devolve a mesma lista ([] sem
+ * aprendizado). O replay devolve a resposta gravada (não reaprende).
  */
 import { exigirLotesDosDocumentos } from '../../shared/lotes/loteVivo.js';
 import { TRANSACAO_CURTA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
@@ -48,6 +54,7 @@ import { inserirRegistro as inserirEvento } from './suplementacaoEventoRepositor
 import { inserirRegistros as inserirLotesSuplementacao } from '../suplementacaoLotes/suplementacaoLoteRepository.js';
 import { normalizarSobraDoLancamento } from './camposSobraLancamento.js';
 import { CAMPO_FECHADO_POR_EVENTO, CAMPO_FECHADO_POR_TIPO } from './camposFechamentoEvento.js';
+import { CAMPO_FATORES_APRENDIDOS, aprenderFatoresNoFechamento } from './fatorDoGrupoCocho.js';
 import { aplicarPatchDoEvento } from './suplementacaoEventoService.js';
 import { exigirCamposDoPatchDoLote, gravarPatchDoLote } from '../suplementacaoLotes/suplementacaoLoteService.js';
 import { FUSO_RESERVA } from '../leiturasCocho/leituraCochoService.js';
@@ -144,11 +151,12 @@ const lerFechamentoAnterior = (entrada, { conferirAnterior, anteriorInformado, p
  * D-PROD-437 — fecha o período anterior dentro da transação do lançamento (trava do cocho já
  * tomada; o anterior já foi conferido como o último ATIVO do cocho). Mesmas regras dos PATCHs:
  * o evento por `aplicarPatchDoEvento` (lista fechada, tipos e `exigirFechamentoCoerente`) com a
- * origem forçada; cada lote por `exigirCamposDoPatchDoLote` + `gravarPatchDoLote`.
+ * origem forçada; cada lote por `exigirCamposDoPatchDoLote` + `gravarPatchDoLote`. D-PROD-438: no
+ * fechamento feito, os grupos aprendem o fator (`aprenderFatoresNoFechamento`) e a lista vai no evento.
  * @param {any} tx @param {any} contexto @param {string} cli
  * @param {FechamentoAnterior} fechamento
  * @param {string} novoEventoId
- * @returns {Promise<'feito'|'ja_fechado'>}
+ * @returns {Promise<{ situacao: 'feito'|'ja_fechado', fatores: import('./fatorDoGrupoCocho.js').FatorAprendido[] }>}
  */
 const fecharPeriodoAnterior = async (tx, contexto, cli, fechamento, novoEventoId) => {
   const anterior = await lerParaAtualizar(tx, 'SuplementacaoEvento', cli, fechamento.evento_id);
@@ -158,7 +166,7 @@ const fecharPeriodoAnterior = async (tx, contexto, cli, fechamento, novoEventoId
     });
   }
   // Já fechado (outra tela, a fila do app, a movimentação do gado): não mexe.
-  if (!nulo(anterior.dados?.dias_periodo)) return 'ja_fechado';
+  if (!nulo(anterior.dados?.dias_periodo)) return { situacao: 'ja_fechado', fatores: [] };
 
   const patch = fechamento.patch_evento;
   const dias = patch.dias_periodo;
@@ -166,12 +174,14 @@ const fecharPeriodoAnterior = async (tx, contexto, cli, fechamento, novoEventoId
   if (typeof dias !== 'number' || !Number.isFinite(dias)) throw invalido('dias_periodo', 'type', 'dias_periodo deve ser número');
   if (dias <= 0) throw invalido('dias_periodo', 'range', 'dias_periodo deve ser maior que zero');
   if (nulo(patch.sobra_kg)) throw invalido('sobra_kg', 'required', 'o fechamento do período exige sobra_kg (a sobra do lançamento novo)');
+  // D-PROD-438: o fator de cada grupo aprende com a relação do farol (mesma transação: qualquer erro adiante desfaz).
+  const fatores = await aprenderFatoresNoFechamento(tx, contexto, cli, anterior, patch);
   // O servidor diz quem fechou (o que vier no patch é trocado): o lançamento que acabou de entrar.
   await aplicarPatchDoEvento(tx, contexto, cli, anterior, {
     ...patch,
     [CAMPO_FECHADO_POR_TIPO]: 'lancamento',
     [CAMPO_FECHADO_POR_EVENTO]: novoEventoId,
-  });
+  }, { [CAMPO_FATORES_APRENDIDOS]: fatores });
 
   // Em ordem de id: dois escritores nunca prendem os mesmos lotes em ordens diferentes.
   const lotes = [...fechamento.patches_lote].sort((a, b) => a.id.localeCompare(b.id));
@@ -183,7 +193,7 @@ const fecharPeriodoAnterior = async (tx, contexto, cli, fechamento, novoEventoId
     exigirCamposDoPatchDoLote(lote, patchLote);
     await gravarPatchDoLote(tx, contexto, cli, lote, patchLote);
   }
-  return 'feito';
+  return { situacao: 'feito', fatores };
 };
 
 /**
@@ -290,7 +300,7 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
         );
 
         // D-PROD-437: o fechamento do período anterior, na mesma transação (qualquer erro desfaz o lançamento também).
-        const situacaoFechamento = fechamento ? await fecharPeriodoAnterior(tx, contexto, auth.clienteId, fechamento, registroEvento.id) : 'nenhum';
+        const fechou = fechamento ? await fecharPeriodoAnterior(tx, contexto, auth.clienteId, fechamento, registroEvento.id) : { situacao: 'nenhum', fatores: [] };
 
         const body = {
           committed: true,
@@ -298,7 +308,9 @@ export const comandoLancamentoComLotes = async (contexto, entrada) => {
           replay: false,
           evento: eventoPublico,
           lotes_gravados: lotes.length,
-          fechamento: situacaoFechamento,
+          fechamento: fechou.situacao,
+          // D-PROD-438: o que o fechamento ensinou ao fator de cada grupo ([] quando ninguém aprendeu).
+          fatores_aprendidos: fechou.fatores,
         };
         return { httpStatus: 201, body };
       },

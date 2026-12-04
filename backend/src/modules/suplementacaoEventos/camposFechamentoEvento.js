@@ -35,7 +35,12 @@ export const CAMPOS_FECHAMENTO_NUMERICOS = Object.freeze([
   'consumo_esperado_fechamento_kg_dia',
   'sobra_herdada_kg',
   'custo_sobra_herdada_kg',
+  // D-PROD-438 (cocho, fatia 2): os dias em que o gado comeu (dias do período − dias de cocho vazio); inteiro ≥ 1.
+  'dias_consumo',
 ]);
+
+/** D-PROD-438: número inteiro ≥ 1 (ou null). */
+const CAMPOS_INTEIROS_POSITIVOS = new Set(['dias_consumo']);
 
 /** Fechamento do consumo, valor fechado ou null. */
 export const CAMPOS_FECHAMENTO_ENUM = Object.freeze({
@@ -92,6 +97,9 @@ export const exigirTiposDoFechamento = (entrada, entidade) => {
     if (campo === 'empresa_id' || valor === null) continue;
     if (NUMERICOS.has(campo)) {
       if (!numeroFinito(valor)) throw invalido(entidade, campo, 'type', 'métrica deve ser número ou null');
+      if (CAMPOS_INTEIROS_POSITIVOS.has(campo) && (!Number.isInteger(valor) || Number(valor) < 1)) {
+        throw invalido(entidade, campo, 'range', 'dias de consumo devem ser um número inteiro maior ou igual a 1');
+      }
       continue;
     }
     if (BOOLEANOS.has(campo)) {

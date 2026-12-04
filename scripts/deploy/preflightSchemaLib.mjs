@@ -180,6 +180,9 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['LEITURACOCHO', 'desvio_percentual'],
   ['LEITURACOCHO', 'motivo_desvio'],
   ['LEITURACOCHO', 'cocho_precisa'],
+  // D-PROD-438 (cocho, fatia 2): toda leitura da posição do rebanho pelo Prisma traz o fator de consumo; sem a migration
+  // `20261207100000_posicao_rebanho_fator_consumo`, o mapa, o rebanho e o lançamento do cocho respondem 500.
+  ['PosicaoRebanho', 'fator_consumo'],
 ]);
 
 /**

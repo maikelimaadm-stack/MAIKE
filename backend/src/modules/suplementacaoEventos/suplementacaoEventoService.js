@@ -11,6 +11,7 @@ import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument
 import { exigirSomenteCamposPermitidos, movimentoExigeCancelamento } from '../../shared/operacional/protecaoOperacional.js';
 import { CAMPOS_PATCH_PERMITIDOS, CAMPO_FECHADO_POR_EVENTO, CAMPO_FECHADO_POR_TIPO, exigirTiposDoFechamento } from './camposFechamentoEvento.js';
 import { normalizarSobraDoLancamento } from './camposSobraLancamento.js';
+import { CAMPO_FATORES_APRENDIDOS, desfazerFatoresAprendidos } from './fatorDoGrupoCocho.js';
 import { TRANSACAO_CURTA, emTransacao, MENSAGEM_CONFLITO_SEM_CHAVE } from '../../shared/prisma/transacaoConcorrente.js';
 import {
   documentoCancelado,
@@ -220,15 +221,25 @@ export const atualizar = async (contexto, id, entrada) => {
  * `FOR UPDATE`, não cancelado): lista fechada de campos, tipos, coerência do fechamento, gravação e
  * auditoria. Usada pelo PATCH e, desde a D-PROD-437, pelo fechamento do período anterior dentro do
  * comando `lancamento-com-lotes` (mesma transação do lançamento).
+ *
+ * D-PROD-438 (cocho, fatia 2): `doServidor` são campos que só o servidor grava, juntados DEPOIS da lista fechada
+ * (o comando põe `fatores_aprendidos` no evento que fechou). Na REABERTURA (`dias_periodo` preenchido → null), o que o
+ * fechamento ensinou ao fator do grupo é desfeito (cada posição volta ao `antes` se ainda está no `depois`) e
+ * `fatores_aprendidos` sai do evento.
  * @param {any} tx @param {any} contexto @param {string} cli @param {any} existente @param {Record<string, unknown>} entrada
+ * @param {Record<string, unknown>} [doServidor]
  */
-export const aplicarPatchDoEvento = async (tx, contexto, cli, existente, entrada) => {
+export const aplicarPatchDoEvento = async (tx, contexto, cli, existente, entrada, doServidor = {}) => {
   const id = existente.id;
   exigirSomenteCamposPermitidos(entrada, CAMPOS_PATCH_PERMITIDOS, { entidade: ENTIDADE, empresaAtual: existente.empresa_id });
   exigirTiposDoFechamento(entrada, ENTIDADE);
   await exigirFechamentoCoerente(tx, cli, existente, entrada);
-  const patch = montarDocumento(cli, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
+  const reabrindo = Object.prototype.hasOwnProperty.call(entrada, 'dias_periodo') && nulo(entrada.dias_periodo) && !nulo(existente.dados?.dias_periodo);
+  const desfazer = reabrindo ? await desfazerFatoresAprendidos(tx, cli, existente) : { auditorias: [] };
+  const patch = montarDocumento(cli, { ...documentoComoPublico(existente), ...entrada, ...doServidor }, { atualizacao: true, id, dadosAnteriores: existente.dados });
+  if (reabrindo) delete patch.dados[CAMPO_FATORES_APRENDIDOS];
   const registro = await atualizarRegistroPorId(tx, cli, id, patch);
+  for (const auditoria of desfazer.auditorias) await registrarEvento(contexto, auditoria, tx);
   await registrarEvento(
     contexto,
     {

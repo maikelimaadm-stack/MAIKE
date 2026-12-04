@@ -2378,6 +2378,9 @@ model PosicaoRebanho {
   identificador_cor     String?  @db.VarChar(32)
   /// Etapa 3A (modelo pasto × categoria): desde quando o grupo tem o identificador (aviso de 30 dias).
   identificador_desde   DateTime? @db.Date
+  /// D-PROD-438 (cocho, fatia 2): fator de consumo do grupo (quanto come em relação ao esperado), aprendido no
+  /// fechamento do ciclo do cocho. Anulável: nulo = 1,00 e "ainda não aprendeu". Só o servidor grava.
+  fator_consumo         Decimal? @db.Decimal(6, 4)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
