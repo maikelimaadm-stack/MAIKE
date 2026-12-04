@@ -99,4 +99,17 @@ E4: base 300 (o anterior colocou 300 a R$ 2/kg); sobra medida 40; tirou 30; fica
   - `sobraNoEstoqueOffline` 5/5;
   - `fechamentoRefinamentos` 19/19;
   - os 32 arquivos que importam os serviços mexidos: 367/367.
-- **`npm run verify:all`:** VERIFY_PENDENTE
+- **Erros achados pelo CI e corrigidos:**
+  - dois erros de tipo do servidor: `ignorarIds` sem declaração e o tipo dos locais travados no cancelamento;
+  - o teste G1-08 conferia o texto antigo do documento do lançamento.
+- **`npm run verify:all` local** (uma rodada, no fim, depois de juntar a `main` com as Atividades fatia A): 39 de 40 etapas passaram; saída 1.
+  - **App:** 450 arquivos, 5.240/5.240.
+  - **Gates e scripts:** 1.181/1.181.
+  - **Tipos, lint, build e os demais gates:** passaram.
+  - **Servidor:** 2.588 de 2.595 passaram, 6 marcados "a fazer" e 1 falhou. É o mesmo das fatias 1 a 5: `estoqueP0ReconciliacaoR2` RX, que mede as linhas de AuditLog lidas, e o banco local está cheio de rodadas anteriores. No CI, com banco limpo, passa.
+- **CI da PR #538** (`ed2e9aaa8`): verde em todos os jobs:
+  - classify;
+  - estatico;
+  - smoke 1/2 e 2/2;
+  - backend 1/4 a 4/4;
+  - verify:all.
