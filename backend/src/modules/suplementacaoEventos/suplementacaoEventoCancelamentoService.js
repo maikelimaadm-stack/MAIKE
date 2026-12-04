@@ -43,6 +43,7 @@ import { comoPublico as movimentoPublico } from '../movimentacoesEstoque/movimen
 import { CASAS_QUANTIDADE, Dec, dec } from '../financeiro/decimalFinanceiro.js';
 import {
   ORIGEM_SUPLEMENTACAO,
+  estornarDevolucaoSuplementacao,
   estornarSaidaSuplementacao,
   exigirLocaisEstoque,
   numerarMovimentos,
@@ -376,6 +377,13 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
     throw bloqueado('saida_nao_comprovada', { movimentacao_id: /** @type {any} */ (reciboSaida.response_json)?.movimentacao?.id ?? null });
   }
 
+  // 8b. D-PROD-443: a devolução da sobra ao depósito que este lançamento fez (Entrada; a prova inteira vem no motor).
+  const devolucaoId = textoOuNulo(N.dados?.devolucao_movimentacao_id);
+  const D = devolucaoId ? await tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: devolucaoId } } }) : null;
+  if (devolucaoId && (!D || D.empresa_id !== empresaId || typeof D.local_estoque_destino !== 'string' || !D.local_estoque_destino)) {
+    throw bloqueado('devolucao_nao_comprovada', { movimentacao_id: devolucaoId });
+  }
+
   // 9. Plano do período anterior (em memória).
   const criacaoN = await tx.auditLog.findFirst({ where: { cliente_id: cli, entidade: ENTIDADE_EVENTO, entidade_id: N.id, acao: 'create' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
   const em = agoraDoServidor().toISOString();
@@ -385,9 +393,34 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
   let estorno = null;
   /** @type {import('../estoqueRecalculo/estoqueExclusaoRecalculo.js').PlanoRecalculo[]} */
   let planos = [];
+  // D-PROD-443: os locais e os produtos da baixa E da devolução, numa trava só (a ordem do protocolo: locais → produtos).
+  const pedidosLocais = [
+    ...(M ? [{ id: M.local_estoque_origem, field: 'local_origem_id', exigirAtivo: false }] : []),
+    ...(D && D.local_estoque_destino !== M?.local_estoque_origem ? [{ id: D.local_estoque_destino, field: 'local_destino_id', exigirAtivo: false }] : []),
+  ];
+  const locais = pedidosLocais.length ? await exigirLocaisEstoque(tx, cli, pedidosLocais) : new Map();
+  if (M || D) await travarProdutosEstoque(tx, cli, empresaId, [M?.produto_id, D?.produto_id]);
+  // D-PROD-443: a devolução veio DEPOIS da baixa (na transação do lançamento): sai primeiro, pelo estorno exato da camada.
+  let estornoDevolucao = null;
+  if (D) {
+    const produtoD = await tx.produto.findFirst({ where: { cliente_id: cli, empresa_id: empresaId, id: D.produto_id } });
+    if (!produtoD) throw bloqueado('devolucao_nao_comprovada', { movimentacao_id: D.id });
+    const localD = /** @type {{ id: string, nome: string }} */ (locais.get(D.local_estoque_destino));
+    const r = await estornarDevolucaoSuplementacao(tx, contexto, {
+      empresaId,
+      movimentoId: D.id,
+      produto: produtoD,
+      local: { id: localD.id, nome: localD.nome },
+      dia: hoje,
+      operacaoId: N.id,
+      motivoEstorno: [...`Cancelamento do lançamento do cocho ${textoOuNulo(N.dados?.ponto_nome) ?? 'cocho'}: ${motivo}`].slice(0, LIMITE_MOTIVO_MOVIMENTO).join(''),
+      vinculo: { pontoSuplementacaoId: ponto, quantidadeKg: N.dados?.sobra_devolvida_estoque_kg },
+      numeroMovimento: numeroMovimentoProvisorio(),
+    });
+    estornoDevolucao = { r, local: localD, produto: produtoD };
+  }
+  const ignorarDevolucao = estornoDevolucao ? [estornoDevolucao.r.original.id, estornoDevolucao.r.movimento.id] : [];
   if (M) {
-    const locais = await exigirLocaisEstoque(tx, cli, [{ id: M.local_estoque_origem, field: 'local_origem_id', exigirAtivo: false }]);
-    await travarProdutosEstoque(tx, cli, empresaId, [M.produto_id]);
     const produto = await tx.produto.findFirst({ where: { cliente_id: cli, empresa_id: empresaId, id: M.produto_id } });
     if (!produto) throw bloqueado('saida_nao_comprovada', { movimentacao_id: M.id });
     const local = /** @type {{ id: string, nome: string }} */ (locais.get(M.local_estoque_origem));
@@ -396,6 +429,7 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
     // recalcula o que veio depois em vez de recusar; a prova (replay = gravado) vem antes de qualquer escrita.
     planos = await planejarExclusaoComRecalculo(tx, cli, {
       empresaId, movimentos: [{ id: M.id, produtoId: M.produto_id, localId: M.local_estoque_origem }], ignorarParesNeutros: true,
+      ignorarIds: ignorarDevolucao,
     });
     const r = await estornarSaidaSuplementacao(tx, contexto, {
       empresaId,
@@ -407,6 +441,7 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
       numeroMovimento: numeroMovimentoProvisorio(),
       vinculo: { pontoSuplementacaoId: ponto, quantidadeKg: N.dados?.quantidade_total_kg },
       exigirUltimo: planos.length === 0,
+      ignorarIds: ignorarDevolucao,
     });
     estorno = { r, local, produto };
   }
@@ -418,6 +453,8 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
     motivo,
     operation_id: operationKey,
     movimentacao_estorno_id: estorno?.r.movimento.id ?? null,
+    // D-PROD-443: o estorno da devolução da sobra ao depósito (null sem devolução no depósito).
+    devolucao_estorno_id: estornoDevolucao?.r.movimento.id ?? null,
     evento_reaberto_id: plano?.evento.id ?? null,
   };
   const eventoCancelado = await tx.suplementacaoEvento.update({
@@ -485,6 +522,27 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
     };
   }
 
+  // 13b. D-PROD-443: o estorno da devolução, numerado e auditado.
+  let resumoEstornoDevolucao = null;
+  if (estornoDevolucao) {
+    await numerarMovimentos(tx, cli, [estornoDevolucao.r.movimento.id]);
+    const saida = await tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: estornoDevolucao.r.movimento.id } } });
+    const original = await tx.movimentacaoEstoque.findUnique({ where: { cliente_id_id: { cliente_id: cli, id: estornoDevolucao.r.original.id } } });
+    auditorias.push({ acao: 'create', entidade: ENTIDADE_MOVIMENTO, entidadeId: saida.id, dadosNovos: movimentoPublico(saida) });
+    auditorias.push({
+      acao: 'estorno', entidade: ENTIDADE_MOVIMENTO, entidadeId: original.id,
+      dadosAnteriores: { status: 'Ativa', movimento_filho_id: null }, dadosNovos: { status: original.status, movimento_filho_id: original.movimento_filho_id },
+    });
+    resumoEstornoDevolucao = {
+      movimentacao_original_id: original.id,
+      movimentacao_estorno_id: saida.id,
+      numero_movimentacao: saida.numero_movimentacao,
+      quantidade: dec(saida.quantidade).toFixed(CASAS_QUANTIDADE),
+      local_estoque_id: estornoDevolucao.local.id,
+      produto_id: estornoDevolucao.produto.id,
+    };
+  }
+
   // 14. Gado de novo (fecha a janela do motor para quem grava sem a trava) e auditoria numa ida só.
   await exigirGadoParado(tx, cli, empresaId, N, areas);
   await registrarEventosEmLote(contexto, auditorias, tx);
@@ -493,6 +551,8 @@ export const cancelarLancamentoTravado = async (tx, contexto, { cli, empresaId, 
     evento: documentoComoPublico(eventoCancelado),
     lotes_cancelados: lotesN.length,
     estorno: resumoEstorno,
+    // D-PROD-443: a devolução da sobra que voltou a sair do depósito (null sem devolução no depósito).
+    estorno_devolucao: resumoEstornoDevolucao,
     recalculo,
     periodo_reaberto: plano
       ? {

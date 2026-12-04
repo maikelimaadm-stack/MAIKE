@@ -1191,7 +1191,11 @@ const marcarOriginalEstornado = async (tx, clienteId, original, estorno) => {
  * @param {any} tx
  * @param {{auth: any}} ctx
  * @param {{ empresaId: string, item: any, produto: any, local: {id: string, nome: string}, dia: string,
- *   documento?: any, parceiro?: any, origem: {operacaoId: string}, numeroMovimento?: string|number }} a
+ *   documento?: any, parceiro?: any, origem: {operacaoId: string, sistema?: string, tipoDetalhadoEstorno?: string, motivoEstorno?: string, fatiaNoEstorno?: boolean},
+ *   numeroMovimento?: string|number }} a
+ *   D-PROD-443 (aditivo): `origem.sistema`, `origem.tipoDetalhadoEstorno` e `origem.motivoEstorno` rotulam o estorno de
+ *   outra origem (a devolução da sobra do cocho); sem eles, o estorno da compra de sempre. `origem.fatiaNoEstorno` grava
+ *   a fatia da camada zerada no estorno (origem sem FK de fatia).
  */
 export const estornarEntrada = async (tx, ctx, a) => {
   const auth = exigirAuthContext(ctx?.auth);
@@ -1231,7 +1235,8 @@ export const estornarEntrada = async (tx, ctx, a) => {
       ...camposComuns(auth, a),
       numero_movimentacao: numero,
       tipo_movimentacao: 'Saída',
-      tipo_detalhado: 'estorno_compra',
+      // D-PROD-443: o rótulo do estorno vem de quem chama (a devolução do cocho); sem ele, o da compra, como sempre.
+      tipo_detalhado: a.origem.tipoDetalhadoEstorno ?? 'estorno_compra',
       data_movimentacao: instanteDoDia(a.dia),
       quantidade: paraBanco(kg, CASAS_QUANTIDADE),
       valor_unitario: original.valor_unitario,
@@ -1240,7 +1245,10 @@ export const estornarEntrada = async (tx, ctx, a) => {
       local_origem: a.local.nome ?? null,
       fornecedor_id: a.parceiro?.id ?? null,
       fornecedor_nome: a.parceiro?.nome ?? null,
-      motivo_movimentacao: 'Estorno de compra por cancelamento do lançamento financeiro',
+      motivo_movimentacao: a.origem.motivoEstorno ?? 'Estorno de compra por cancelamento do lançamento financeiro',
+      // D-PROD-443: a Saída de uma origem sem FK de fatia (o cocho) leva a fatia da camada zerada — é ela que a
+      // reconciliação lê para explicar a camada (sem fatia, a Saída do cocho seria lida como legada).
+      ...(a.origem.fatiaNoEstorno ? { lotes_consumidos: [fatiaGravada({ lote_id: lote.id, quantidade: entrada, custo_unitario: original.valor_unitario ?? 0 })] } : {}),
       movimento_pai_id: original.id,
       saldo_antes: paraBanco(saldoAntes, CASAS_QUANTIDADE),
       saldo_depois: paraBanco(saldoAntes.minus(kg), CASAS_QUANTIDADE),
@@ -2072,7 +2080,8 @@ export const estornarSaidaSuplementacao = async (tx, ctx, a) => {
   // depois (`planejarExclusaoComRecalculo`, sob a mesma trava): o estorno exato é gravado e o recálculo vem em seguida.
   if (a.exigirUltimo !== false) {
     const depois = await buscarMovimentoPosterior(tx, cli, {
-      empresaId: a.empresaId, produtoId: a.produto.id, locais: [a.local.id], ignorarIds: [m.id],
+      // D-PROD-443: `a.ignorarIds` (opcional) — a devolução da sobra do mesmo lançamento e o estorno dela, já desfeitos.
+      empresaId: a.empresaId, produtoId: a.produto.id, locais: [a.local.id], ignorarIds: [m.id, ...(a.ignorarIds ?? [])],
       desde: { createdAt: m.createdAt, numero: m.numero_movimentacao }, ignorarParesNeutros: true,
     });
     if (depois) throw cochoBloqueado('movimento_posterior_no_deposito', { ...extra, movimento_numero: depois.numero_movimentacao });
@@ -2102,6 +2111,99 @@ export const estornarSaidaSuplementacao = async (tx, ctx, a) => {
     valor_total: m.valor_total === null ? ZERO : dec(m.valor_total),
     fatias: fatias.map((f) => ({ lote_id: f.lote_id, quantidade: f.quantidade })),
   };
+};
+
+// ─── devolução da sobra do cocho ao depósito (D-PROD-443) ──────────────────
+export const TIPO_DEVOLUCAO_SUPLEMENTACAO = 'devolucao_suplementacao';
+export const TIPO_ESTORNO_DEVOLUCAO_SUPLEMENTACAO = 'estorno_devolucao_suplementacao';
+
+/**
+ * D-PROD-443 — a sobra do cocho DEVOLVIDA ao depósito: uma 'Entrada' `devolucao_suplementacao` (origem
+ * `suplementacao`, a do cocho) com camada nova ao custo informado (o custo do ciclo anterior) e o lote do fabricante
+ * informado (produto com controle de lote), `estoque_atual += kg`; o movimento leva o cocho
+ * (`ponto_suplementacao_id`). Quem chama já travou o cocho; aqui trava o local e o produto (a ordem do protocolo).
+ * A exclusão do movimento só acontece pelo cancelamento do lançamento (`exclusao_somente_em` da origem).
+ * @param {any} tx @param {{auth: any}} ctx
+ * @param {{ empresaId: string, produto: any, local: {id: string, nome?: string|null}, quantidadeKg: any, custoUnitarioKg: any,
+ *   dia: string, operacaoId: string, pontoSuplementacaoId: string, motivo: string, lote?: { fabricante?: string|null, validade?: string|null },
+ *   numeroMovimento?: string|number }} a
+ */
+export const aplicarDevolucaoSuplementacao = async (tx, ctx, a) => {
+  const auth = exigirAuthContext(ctx?.auth);
+  const cli = auth.clienteId;
+  if (!textoInformado(a.motivo)) throw new Error('aplicarDevolucaoSuplementacao: motivo é obrigatório');
+  if (!textoInformado(a.pontoSuplementacaoId)) throw new Error('aplicarDevolucaoSuplementacao: pontoSuplementacaoId é obrigatório');
+  await exigirLocaisEstoque(tx, cli, [{ id: a.local.id, field: 'local_origem_id', exigirAtivo: false }]);
+  await travarProdutosEstoque(tx, cli, a.empresaId, [a.produto.id]);
+  const kg = dec(a.quantidadeKg).toDecimalPlaces(CASAS_QUANTIDADE, Dec.ROUND_HALF_UP);
+  const custoKg = dec(a.custoUnitarioKg ?? 0).toDecimalPlaces(CASAS_CUSTO, Dec.ROUND_HALF_UP);
+  const r = await aplicarEntradaEstoque(tx, ctx, {
+    empresaId: a.empresaId,
+    produto: a.produto,
+    local: { id: a.local.id, nome: a.local.nome ?? null },
+    quantidadeKg: kg,
+    custoUnitarioKg: custoKg,
+    valorTotal: kg.times(custoKg).toDecimalPlaces(CASAS_CUSTO, Dec.ROUND_HALF_UP),
+    dia: a.dia,
+    origem: { operacaoId: a.operacaoId, sistema: ORIGEM_SUPLEMENTACAO, tipoDetalhado: TIPO_DEVOLUCAO_SUPLEMENTACAO, motivo: a.motivo },
+    numeroMovimento: a.numeroMovimento ?? numeroMovimentoProvisorio(),
+    lote: a.lote,
+  });
+  const movimento = await tx.movimentacaoEstoque.update({
+    where: { cliente_id_id: { cliente_id: cli, id: r.movimento.id } },
+    data: { ponto_suplementacao_id: a.pontoSuplementacaoId },
+  });
+  return { movimento, lote: r.lote };
+};
+
+/**
+ * D-PROD-443 — desfaz a devolução da sobra no cancelamento do lançamento do cocho: prova o movimento (Entrada
+ * `devolucao_suplementacao` ativa, do cocho, do produto, do local e da quantidade gravados no lançamento) e estorna
+ * a camada INTOCADA (`estornarEntrada`, rótulo `estorno_devolucao_suplementacao`). Camada já usada (alguém tirou do
+ * depósito o que voltou) → 409 `SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO` `devolucao_consumida`; nada é alterado.
+ * Quem chama já travou o local e o produto.
+ * @param {any} tx @param {{auth: any}} ctx
+ * @param {{ empresaId: string, movimentoId: string, produto: any, local: {id: string, nome?: string|null}, dia: string,
+ *   operacaoId: string, motivoEstorno: string, vinculo: { pontoSuplementacaoId: string, quantidadeKg: unknown }, numeroMovimento?: string|number }} a
+ */
+export const estornarDevolucaoSuplementacao = async (tx, ctx, a) => {
+  const auth = exigirAuthContext(ctx?.auth);
+  const cli = auth.clienteId;
+  if (!textoInformado(a.motivoEstorno)) throw new Error('estornarDevolucaoSuplementacao: motivoEstorno é obrigatório');
+  const extra = { movimentacao_id: a.movimentoId ?? null };
+  const [m] = /** @type {any[]} */ (a.movimentoId
+    ? await tx.$queryRaw`SELECT id, empresa_id, produto_id, tipo_movimentacao, origem_sistema, tipo_detalhado, status, movimento_filho_id,
+          local_estoque_origem, local_estoque_destino, ponto_suplementacao_id, quantidade, numero_movimentacao, "createdAt"
+        FROM "MovimentacaoEstoque" WHERE cliente_id = ${cli} AND id = ${a.movimentoId}`
+    : []);
+  const naoComprovada = !m || m.empresa_id !== a.empresaId || m.produto_id !== a.produto.id || m.tipo_movimentacao !== 'Entrada'
+    || m.origem_sistema !== ORIGEM_SUPLEMENTACAO || m.tipo_detalhado !== TIPO_DEVOLUCAO_SUPLEMENTACAO || m.local_estoque_destino !== a.local.id
+    || m.local_estoque_origem || (m.ponto_suplementacao_id ?? null) !== (a.vinculo.pontoSuplementacaoId ?? null)
+    || !mesmaQuantidade(m.quantidade, a.vinculo.quantidadeKg);
+  if (naoComprovada) throw cochoBloqueado('devolucao_nao_comprovada', extra);
+  if (m.status !== 'Ativa' || m.movimento_filho_id) throw cochoBloqueado('devolucao_estornada', extra);
+  const [camada] = /** @type {any[]} */ (await tx.$queryRaw`SELECT id FROM "EstoqueLoteNota"
+    WHERE cliente_id = ${cli} AND movimentacao_entrada_id = ${m.id} ORDER BY id`);
+  if (!camada) throw cochoBloqueado('devolucao_nao_comprovada', extra);
+  try {
+    const r = await estornarEntrada(tx, ctx, {
+      empresaId: a.empresaId,
+      item: { ordem: 1, quantidade_estoque: dec(m.quantidade).toFixed(CASAS_QUANTIDADE), estoque_lote_nota_id: camada.id, movimentacao_estoque_id: m.id },
+      produto: a.produto,
+      local: { id: a.local.id, nome: a.local.nome ?? null },
+      dia: a.dia,
+      origem: { operacaoId: a.operacaoId, sistema: ORIGEM_SUPLEMENTACAO, tipoDetalhadoEstorno: TIPO_ESTORNO_DEVOLUCAO_SUPLEMENTACAO, motivoEstorno: a.motivoEstorno, fatiaNoEstorno: true },
+      numeroMovimento: a.numeroMovimento ?? numeroMovimentoProvisorio(),
+    });
+    return { movimento: r.movimento, original: { id: m.id, numero_movimentacao: m.numero_movimentacao } };
+  } catch (erro) {
+    const e = /** @type {any} */ (erro);
+    if (e instanceof AppError && e.code === 'ESTOQUE_JA_CONSUMIDO') {
+      if (e.details?.reason === 'original_ja_estornado' || e.details?.reason === 'original_nao_ativo') throw cochoBloqueado('devolucao_estornada', extra);
+      throw cochoBloqueado('devolucao_consumida', extra);
+    }
+    throw erro;
+  }
 };
 
 // ─── estorno da transferência entre locais (D-PROD-268) ────────────────────
