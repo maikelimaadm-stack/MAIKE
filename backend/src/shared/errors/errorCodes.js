@@ -239,6 +239,9 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO: { http: 409, meaning: 'o lançamento de cocho não pode ser cancelado com segurança agora (details.reason); nada foi alterado' },
   SUPLEMENTACAO_REGISTRO_CANCELADO: { http: 409, meaning: 'o documento de suplementação foi cancelado e não aceita alteração; nada foi alterado' },
   LANCAMENTO_DESATUALIZADO: { http: 409, meaning: 'o cocho recebeu outro lançamento ou cancelamento enquanto a tela estava aberta (details.evento_anterior_id); recarregue; nada foi gravado' },
+  // D-PROD-437 (fatia 1) — o lançamento do cocho não entra ANTES do último abastecimento ativo do mesmo cocho (a cadeia
+  // de períodos ficaria fora de ordem); a correção é editar aquele lançamento.
+  DATA_ANTERIOR_AO_ULTIMO_ABASTECIMENTO: { http: 409, meaning: 'a data do lançamento é anterior ao último abastecimento ativo do cocho (details.field/ultimo_evento_id/ultima_data); edite aquele lançamento; nada foi gravado' },
   // D-PROD-273 (fatia 3) — exclusão com recálculo do custo médio (prévia sem escrita; a exclusão vem nas fatias 4 e 5).
   ESTOQUE_EXCLUSAO_SALDO_NEGATIVO: { http: 409, meaning: 'refeita a sequência do produto sem o movimento, o saldo de um depósito ficaria negativo (details.local_estoque_id/movimento_id/movimento_numero/saldo); nada foi alterado' },
   ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR: { http: 409, meaning: 'há registro lançado depois deste movimento, no mesmo produto e depósito (origem ou destino), que ainda vale (details.posterior_id/posterior_numero/posterior_tipo/posterior_data/local_estoque_id/local_nome); exclua primeiro o mais recente; nada foi alterado (D-PROD-314)' },

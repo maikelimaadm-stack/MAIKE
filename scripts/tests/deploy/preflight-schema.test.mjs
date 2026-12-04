@@ -121,6 +121,12 @@ const COLUNAS_OK = [
   { table_name: 'RebanhoLedgerAtivacao', column_name: 'modelo_ativado_por_usuario_id' },
   { table_name: 'PosicaoRebanho', column_name: 'identificador_desde' },
   { table_name: 'CADANIMAIS', column_name: 'nascimento_evento_id' },
+  // D-PROD-437 (cocho, fatia 1): as 5 colunas novas da leitura de cocho.
+  { table_name: 'LEITURACOCHO', column_name: 'sobra_estimada_kg' },
+  { table_name: 'LEITURACOCHO', column_name: 'sobra_esperada_kg' },
+  { table_name: 'LEITURACOCHO', column_name: 'desvio_percentual' },
+  { table_name: 'LEITURACOCHO', column_name: 'motivo_desvio' },
+  { table_name: 'LEITURACOCHO', column_name: 'cocho_precisa' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

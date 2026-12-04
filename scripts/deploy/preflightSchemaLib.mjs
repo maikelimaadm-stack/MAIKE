@@ -173,6 +173,13 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // D-PROD-411 (etapa 3B-2): "Lote" passa a CADANIMAIS (as colunas acima já usam o nome novo) e o rastreio da migração
   // da etapa 3A sai; sem a migration CONTRACT `20261203100000_rebanho_cadanimais_contract`, toda leitura da entrada de
   // animais responde 500 (o Prisma lê CADANIMAIS).
+  // D-PROD-437 (cocho, fatia 1): toda leitura de cocho pelo Prisma traz as 5 colunas novas; sem a migration
+  // `20261206100000_leitura_cocho_sobra`, `/leituras-cocho` e o farol do mapa respondem 500.
+  ['LEITURACOCHO', 'sobra_estimada_kg'],
+  ['LEITURACOCHO', 'sobra_esperada_kg'],
+  ['LEITURACOCHO', 'desvio_percentual'],
+  ['LEITURACOCHO', 'motivo_desvio'],
+  ['LEITURACOCHO', 'cocho_precisa'],
 ]);
 
 /**

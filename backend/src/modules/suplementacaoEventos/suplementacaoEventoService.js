@@ -10,6 +10,7 @@ import { criarComIdDoAparelho, idDoAparelhoDe } from '../../shared/idempotency/i
 import { documentoComoPublico, montarDocumento } from '../../shared/jsonDocument/jsonDocumentPublic.js';
 import { exigirSomenteCamposPermitidos, movimentoExigeCancelamento } from '../../shared/operacional/protecaoOperacional.js';
 import { CAMPOS_PATCH_PERMITIDOS, CAMPO_FECHADO_POR_EVENTO, CAMPO_FECHADO_POR_TIPO, exigirTiposDoFechamento } from './camposFechamentoEvento.js';
+import { normalizarSobraDoLancamento } from './camposSobraLancamento.js';
 import { TRANSACAO_CURTA, emTransacao, MENSAGEM_CONFLITO_SEM_CHAVE } from '../../shared/prisma/transacaoConcorrente.js';
 import {
   documentoCancelado,
@@ -59,9 +60,11 @@ export const mudancas = async (contexto, query) => {
  * recusa os campos reservados (400 `CAMPO_RESERVADO_CANCELAMENTO`) e, com cocho, toma a trava dele
  * antes de inserir (serializa com o cancelamento, o fechamento e o lançamento).
  */
-export const criar = async (contexto, entrada) => {
+export const criar = async (contexto, entradaBruta) => {
   const auth = exigirAuthContext(contexto?.auth);
-  rejeitarReservadosDaSuplementacao(entrada);
+  rejeitarReservadosDaSuplementacao(entradaBruta);
+  // D-PROD-437: os campos da sobra passam pela mesma conferência do comando (sobra_kg pela conta quando faltou).
+  const entrada = normalizarSobraDoLancamento(entradaBruta);
   // D-PROD-319 (Etapa 5a): id gerado no aparelho — repetir a criação (resposta perdida, app fechado no meio)
   // devolve o mesmo evento em vez de gravar outro (que dobraria o consumo do cocho). O evento nunca é apagado:
   // o cancelado conta como excluído (não é recriado).
@@ -106,10 +109,12 @@ export const criarEmLote = async (contexto, registros) => {
     throw new AppError('VALIDATION_FAILED', 'lista vazia');
   }
   for (const entrada of registros) rejeitarReservadosDaSuplementacao(entrada);
+  // D-PROD-437: cada evento passa pela conferência da sobra antes de qualquer gravação.
+  const normalizados = registros.map((entrada) => normalizarSobraDoLancamento(entrada));
   const prisma = getPrismaClient();
   const criados = await prisma.$transaction(async (tx) => {
     const saida = [];
-    for (const entrada of registros) {
+    for (const entrada of normalizados) {
       const dados = montarDocumento(auth.clienteId, entrada);
       const registro = await inserirRegistro(tx, dados);
       saida.push(registro);
@@ -205,25 +210,37 @@ export const atualizar = async (contexto, id, entrada) => {
     if (documentoCancelado(existente.dados)) {
       throw new AppError('SUPLEMENTACAO_REGISTRO_CANCELADO', 'este lançamento de suplementação foi cancelado e não aceita alteração', { details: { entidade: ENTIDADE, id } });
     }
-    exigirSomenteCamposPermitidos(entrada, CAMPOS_PATCH_PERMITIDOS, { entidade: ENTIDADE, empresaAtual: existente.empresa_id });
-    exigirTiposDoFechamento(entrada, ENTIDADE);
-    await exigirFechamentoCoerente(tx, cli, existente, entrada);
-    const patch = montarDocumento(cli, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
-    const registro = await atualizarRegistroPorId(tx, cli, id, patch);
-    await registrarEvento(
-      contexto,
-      {
-        acao: 'update',
-        entidade: ENTIDADE,
-        entidadeId: id,
-        dadosAnteriores: documentoComoPublico(existente),
-        dadosNovos: documentoComoPublico(registro),
-      },
-      tx
-    );
-    return registro;
+    return aplicarPatchDoEvento(tx, contexto, cli, existente, entrada);
   }, {}, MENSAGEM_CONFLITO_SEM_CHAVE);
   return documentoComoPublico(atualizado);
+};
+
+/**
+ * As regras do PATCH de fechamento/reabertura sobre um evento JÁ travado (trava do cocho e linha
+ * `FOR UPDATE`, não cancelado): lista fechada de campos, tipos, coerência do fechamento, gravação e
+ * auditoria. Usada pelo PATCH e, desde a D-PROD-437, pelo fechamento do período anterior dentro do
+ * comando `lancamento-com-lotes` (mesma transação do lançamento).
+ * @param {any} tx @param {any} contexto @param {string} cli @param {any} existente @param {Record<string, unknown>} entrada
+ */
+export const aplicarPatchDoEvento = async (tx, contexto, cli, existente, entrada) => {
+  const id = existente.id;
+  exigirSomenteCamposPermitidos(entrada, CAMPOS_PATCH_PERMITIDOS, { entidade: ENTIDADE, empresaAtual: existente.empresa_id });
+  exigirTiposDoFechamento(entrada, ENTIDADE);
+  await exigirFechamentoCoerente(tx, cli, existente, entrada);
+  const patch = montarDocumento(cli, { ...documentoComoPublico(existente), ...entrada }, { atualizacao: true, id, dadosAnteriores: existente.dados });
+  const registro = await atualizarRegistroPorId(tx, cli, id, patch);
+  await registrarEvento(
+    contexto,
+    {
+      acao: 'update',
+      entidade: ENTIDADE,
+      entidadeId: id,
+      dadosAnteriores: documentoComoPublico(existente),
+      dadosNovos: documentoComoPublico(registro),
+    },
+    tx
+  );
+  return registro;
 };
 
 /** R2A (D-PROD-99): DELETE desmontaria o evento sem devolver estoque — nada é removido. */

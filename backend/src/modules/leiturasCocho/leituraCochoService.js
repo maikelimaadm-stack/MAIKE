@@ -23,6 +23,11 @@
  *    tipo `leitura_cocho_criar`): o reenvio do app que ficou sem internet devolve
  *    a MESMA leitura, nunca uma segunda. Sem `operation_id` (versão antiga do
  *    app), cria como antes.
+ *  - D-PROD-437 (fatia 1): cinco campos novos, todos opcionais (nulo = leitura
+ *    antiga): `sobra_estimada_kg` e `sobra_esperada_kg` (número ≥ 0),
+ *    `desvio_percentual` (número, pode ser negativo), `motivo_desvio` e
+ *    `cocho_precisa` (valores fechados). Erro → 400 com `field`/`reason`
+ *    (`type`, `range`, `enum`). O escore continua obrigatório nesta fatia.
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -33,6 +38,7 @@ import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idem
 import { registrarEvento } from '../auditoria/auditService.js';
 import { leituraCochoNotFound } from '../../shared/errors/AppError.js';
 import { exigirEmpresaDoTenant, invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
+import { COCHO_PRECISA } from '../suplementacaoEventos/camposSobraLancamento.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import {
   listarLeituras,
@@ -48,12 +54,24 @@ const ENTIDADE = 'LeituraCocho';
 export const ESCORES = Object.freeze(['VAZIO', 'ADEQUADO', 'CHEIO']);
 export const ACESSOS = Object.freeze(['BOM', 'RUIM']);
 export const ESTRUTURAS = Object.freeze(['BOA', 'REPARO', 'QUEBRADA']);
+/** D-PROD-437: por que a sobra estimada no campo saiu diferente da esperada pela conta do período. */
+export const MOTIVOS_DESVIO = Object.freeze(['MAIS_ANIMAIS', 'PASTO_FRACO', 'PERDA', 'AGUA_LONGE', 'PASTO_BOM', 'COCHO_RUIM', 'GADO_SAIU', 'OUTRO']);
+/** D-PROD-437: o que o cocho precisa (a mesma lista do lançamento). */
+export { COCHO_PRECISA };
+/** D-PROD-437: campos novos da leitura, opcionais (fingerprint só com os presentes). */
+export const CAMPOS_NOVOS_LEITURA = Object.freeze(['sobra_estimada_kg', 'sobra_esperada_kg', 'desvio_percentual', 'motivo_desvio', 'cocho_precisa']);
+/** Limites das colunas: kg em Decimal(12,3), desvio em Decimal(9,3). */
+const MAX_KG = 999_999_999.999;
+const MAX_DESVIO = 999_999.999;
 /** Reserva quando a fazenda não tem fuso configurado (a leitura não é fato do rebanho). */
 export const FUSO_RESERVA = 'America/Sao_Paulo';
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
 /** @param {Date|string} d */
 const diaDe = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
+
+/** Decimal do banco (ou número) → número; nulo → null. @param {unknown} v */
+const numeroOuNulo = (v) => (v === null || v === undefined ? null : Number(v));
 
 /**
  * Formato público da leitura (data como AAAA-MM-DD).
@@ -69,6 +87,11 @@ export const comoLeituraPublica = (r) => ({
   estrutura: r.estrutura,
   observacoes: r.observacoes ?? null,
   registrado_por_nome: r.registrado_por_nome ?? null,
+  sobra_estimada_kg: numeroOuNulo(r.sobra_estimada_kg),
+  sobra_esperada_kg: numeroOuNulo(r.sobra_esperada_kg),
+  desvio_percentual: numeroOuNulo(r.desvio_percentual),
+  motivo_desvio: r.motivo_desvio ?? null,
+  cocho_precisa: r.cocho_precisa ?? null,
   created_date: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
   updated_date: r.updatedAt instanceof Date ? r.updatedAt.toISOString() : r.updatedAt,
 });
@@ -92,6 +115,28 @@ const valorFechado = (valor, campo, permitidos, padrao) => {
   if (!permitidos.includes(v)) {
     throw invalido(`${campo} deve ser um de: ${permitidos.join(', ')}`, { field: campo, reason: 'valor_invalido' });
   }
+  return v;
+};
+
+/**
+ * D-PROD-437 — número opcional da leitura (ausente/nulo → null).
+ * @param {unknown} valor @param {string} campo @param {{ negativo?: boolean, maximo: number }} opcoes
+ */
+const numeroOpcional = (valor, campo, { negativo = false, maximo }) => {
+  if (valor === undefined || valor === null) return null;
+  if (typeof valor !== 'number' || !Number.isFinite(valor)) throw invalido(`${campo} deve ser número`, { field: campo, reason: 'type' });
+  if ((!negativo && valor < 0) || Math.abs(valor) > maximo) throw invalido(`${campo} fora da faixa`, { field: campo, reason: 'range' });
+  return valor;
+};
+
+/**
+ * D-PROD-437 — valor fechado opcional da leitura (ausente/nulo/vazio → null).
+ * @param {unknown} valor @param {string} campo @param {readonly string[]} permitidos
+ */
+const fechadoOpcional = (valor, campo, permitidos) => {
+  if (valor === undefined || valor === null || valor === '') return null;
+  const v = typeof valor === 'string' ? semAcento(valor) : '';
+  if (!permitidos.includes(v)) throw invalido(`${campo} deve ser um de: ${permitidos.join(', ')}`, { field: campo, reason: 'enum' });
   return v;
 };
 
@@ -176,6 +221,13 @@ const gravarLeitura = async (tx, contexto, auth, entrada) => {
     throw invalido('observacoes passa de 2000 caracteres', { field: 'observacoes', reason: 'tamanho_excedido' });
   }
 
+  // D-PROD-437: sobra estimada × esperada, o desvio, o motivo e o que o cocho precisa (todos opcionais).
+  const sobraEstimada = numeroOpcional(entrada.sobra_estimada_kg, 'sobra_estimada_kg', { maximo: MAX_KG });
+  const sobraEsperada = numeroOpcional(entrada.sobra_esperada_kg, 'sobra_esperada_kg', { maximo: MAX_KG });
+  const desvio = numeroOpcional(entrada.desvio_percentual, 'desvio_percentual', { negativo: true, maximo: MAX_DESVIO });
+  const motivoDesvio = fechadoOpcional(entrada.motivo_desvio, 'motivo_desvio', MOTIVOS_DESVIO);
+  const cochoPrecisa = fechadoOpcional(entrada.cocho_precisa, 'cocho_precisa', COCHO_PRECISA);
+
   const usuario = await buscarNomeDoUsuario(tx, auth.clienteId, auth.usuarioId);
   const nome = (usuario?.nome || usuario?.login || auth.login || '').trim().slice(0, 255) || null;
 
@@ -189,6 +241,11 @@ const gravarLeitura = async (tx, contexto, auth, entrada) => {
     estrutura,
     observacoes,
     registrado_por_nome: nome,
+    sobra_estimada_kg: sobraEstimada,
+    sobra_esperada_kg: sobraEsperada,
+    desvio_percentual: desvio,
+    motivo_desvio: motivoDesvio,
+    cocho_precisa: cochoPrecisa,
   });
   await registrarEvento(contexto, { acao: 'create', entidade: ENTIDADE, entidadeId: registro.id, dadosNovos: comoLeituraPublica(registro) }, tx);
   return registro;
@@ -206,7 +263,11 @@ export const criar = async (contexto, entrada) => {
     const criado = await prisma.$transaction((tx) => gravarLeitura(tx, contexto, auth, entrada));
     return comoLeituraPublica(criado);
   }
-  // O fingerprint é do que define a leitura: o mesmo código com outro conteúdo é 409.
+  // O fingerprint é do que define a leitura: o mesmo código com outro conteúdo é 409. D-PROD-437: os campos novos
+  // entram só quando presentes — o reenvio de um app antigo (sem eles) continua dando replay do recibo antigo.
+  const novosPresentes = Object.fromEntries(
+    CAMPOS_NOVOS_LEITURA.filter((c) => entrada[c] !== undefined && entrada[c] !== null).map((c) => [c, entrada[c]])
+  );
   const fingerprint = fingerprintDePayload({
     empresa_id: entrada.empresa_id ?? null,
     ponto_suplementacao_id: entrada.ponto_suplementacao_id ?? null,
@@ -215,6 +276,7 @@ export const criar = async (contexto, entrada) => {
     acesso: entrada.acesso ?? null,
     estrutura: entrada.estrutura ?? null,
     observacoes: entrada.observacoes ?? null,
+    ...novosPresentes,
   });
   const idem = await prisma.$transaction((tx) =>
     executarComIdempotencia(tx, {

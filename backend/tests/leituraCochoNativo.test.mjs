@@ -42,6 +42,8 @@ const req = (metodo, url, token, payload) =>
 const CAMPOS_PUBLICOS = [
   'acesso', 'created_date', 'data_leitura', 'empresa_id', 'escore', 'estrutura', 'id', 'observacoes', 'ponto_suplementacao_id',
   'registrado_por_nome', 'updated_date',
+  // D-PROD-437 (cocho, fatia 1): os 5 campos novos da leitura (null na leitura antiga).
+  'sobra_estimada_kg', 'sobra_esperada_kg', 'desvio_percentual', 'motivo_desvio', 'cocho_precisa',
 ].sort();
 
 let seq = 0;

@@ -359,7 +359,14 @@ describe('D-PROD-268 — recusas (nada muda)', () => {
     const x = await cenario();
     await entrar(x, '100', '2');
     const b = await lancar(x, { kg: 10, data: '2027-06-08' });
-    const a = await lancar(x, { kg: 10, data: '2027-06-02' });
+    // D-PROD-437: o comando não aceita mais lançamento com data anterior ao último do cocho. O registro fora de ordem
+    // (legado, gravado antes da regra) é montado lançando na mesma data e voltando a data direto no banco.
+    const a = await lancar(x, { kg: 10, data: '2027-06-08' });
+    const ea = await evento(a.evento.id);
+    await prisma().suplementacaoEvento.update({ where: { id: ea.id }, data: { dados: { ...ea.dados, data_lancamento: '2027-06-02' } } });
+    for (const l of await lotesDoEvento(x, a.evento.id)) {
+      await prisma().suplementacaoLote.update({ where: { id: l.id }, data: { dados: { ...l.dados, data_lancamento: '2027-06-02' } } });
+    }
     await exigirRecusa(x, b.evento.id, 'lancamento_posterior');
     await exigirRecusa(x, a.evento.id, 'lancamento_posterior');
 

@@ -92,6 +92,35 @@ export const registrarSuplementacaoEventoRoutes = async (app) => {
             lotes: { type: 'array', items: { type: 'object' } },
             // D-PROD-268 — o último lançamento ATIVO que a tela viu (null: nenhum). Opcional.
             evento_anterior_id: { anyOf: [{ type: 'string', minLength: 1, maxLength: 64 }, { type: 'null' }] },
+            // D-PROD-437 — o fechamento do período anterior na mesma transação do lançamento. Opcional (apps antigos
+            // fecham pelo PATCH separado). Os campos de cada patch são conferidos no serviço, com as regras dos PATCHs.
+            fechamento_anterior: {
+              anyOf: [
+                {
+                  type: 'object',
+                  required: ['evento_id', 'patch_evento'],
+                  additionalProperties: false,
+                  properties: {
+                    evento_id: { type: 'string', minLength: 1, maxLength: 64 },
+                    patch_evento: { type: 'object' },
+                    patches_lote: {
+                      type: 'array',
+                      maxItems: 500,
+                      items: {
+                        type: 'object',
+                        required: ['id', 'patch'],
+                        additionalProperties: false,
+                        properties: {
+                          id: { type: 'string', minLength: 1, maxLength: 64 },
+                          patch: { type: 'object' },
+                        },
+                      },
+                    },
+                  },
+                },
+                { type: 'null' },
+              ],
+            },
           },
         },
       },
