@@ -2,7 +2,7 @@ FATIA 5b — CONTRACT da coluna acesso · branch claude/cocho-leitura-acesso-con
 
 # Cocho de suplementação, fatia 5b: sai a coluna "acesso" da leitura de cocho (D-PROD-442)
 
-> **Migration NÃO aplicada em produção.** `SCHEMA_APPLIED_PROD: NÃO`. Só vai para produção com o GO do proprietário, pelo [runbook](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md). Esta PR depende da PR #534 (fatia 5, D-PROD-441) e é aberta depois dela.
+> **Migration aplicada em produção em 2026-12-04 às 16:06:31 UTC**, com o GO do proprietário, pelo caminho B do [runbook](./MAIKE-LEITURA-COCHO-ACESSO-CONTRACT-RUNBOOK-RELEASE.md) (ensaio com ROLLBACK antes). `SCHEMA_APPLIED_PROD: SIM`, 95 migrations. A PR #536 foi mergeada logo depois (`1de655323`). O Registro do runbook tem o antes, o ensaio, a aplicação e o depois.
 
 ## O que foi feito
 

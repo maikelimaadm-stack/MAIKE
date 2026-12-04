@@ -12567,6 +12567,8 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-442 (o marcador da `main` é D-PROD-441, reservado pela PR #534, fatia 5). O marcador passa a D-PROD-443. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql` (só na entrada de `MIGRATIONS_CONTRACT_APROVADAS`): renumerar não muda o checksum.
 
+> **Aplicação:** em produção em 2026-12-04 às 16:06:31 UTC, com o GO do proprietário, pelo caminho B do runbook, depois do ensaio com ROLLBACK; PR #536 mergeada logo depois (`1de655323`). O carimbo passou de `20261208100000` a `20261209100000` antes da aplicação, porque a migration de Atividades (PR #535) já estava em produção com o mesmo dia; o SQL e o checksum não mudaram. `SCHEMA_APPLIED_PROD: SIM`, 95 migrations.
+
 - **Regra:** a leitura de cocho não tem mais `acesso` (BOM | RUIM). Saem a coluna `LEITURACOCHO.acesso` (VARCHAR(8) NOT NULL), o CHECK dela (`LEITURACOCHO_acesso_check`) e o campo do model `LeituraCocho`.
 - **Banco (CONTRACT, vigésima quarta entrada de `MIGRATIONS_CONTRACT_APROVADAS`, formato de sempre, sem DROP TABLE e sem resto):**
   - depois da guarda pinada, as 2 instruções pinadas, nesta ordem: o `DROP CONSTRAINT` do CHECK e o `DROP COLUMN`;
