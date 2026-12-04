@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome";
 import CadastroRecordHeader from "@/components/cadastro/base1/CadastroRecordHeader";
@@ -8,6 +8,7 @@ import { Check, X } from "lucide-react";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
+import ImpressaoCadastroBase1, { textoFiltrosImpressaoCadastro } from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 
 /**
  * Composição compartilhada Motor Base1 — workspace + chrome + registro.
@@ -69,6 +70,32 @@ export default function CadastroBase1Screen({
   permissaoExplicita = false,
   onCreate = undefined,
 }) {
+  const [impressao, setImpressao] = useState(/** @type {any} */ (null));
+  const fimDaImpressao = useCallback(() => setImpressao(null), []);
+  const handlePrintPadrao = useCallback(() => {
+    const pd = c?.printData;
+    if (!pd || !Array.isArray(pd.columns) || typeof pd.getFieldValue !== "function") {
+      window.print();
+      return;
+    }
+    const modo = c.showForm && pd.record ? "registro" : "lista";
+    setImpressao({
+      titulo: modo === "registro" && c.detailTitle ? c.detailTitle : workspaceTitle,
+      filtrosTexto: textoFiltrosImpressaoCadastro({
+        busca: c.chrome?.appliedSearch,
+        filtersActive: c.chrome?.filtersActive || Boolean(c.searchPickId),
+        codigo: recordCode,
+        modo,
+      }),
+      modo,
+      colunas: pd.columns,
+      linhas: pd.rows ?? [],
+      registro: pd.record ?? null,
+      getFieldValue: pd.getFieldValue,
+      geradoEm: new Date().toISOString(),
+    });
+  }, [c, workspaceTitle, recordCode]);
+
   return (
     <>
       <CadastroWorkspace mode="list" title={workspaceTitle} {...BASE1_LISTA_INTEGRADA_VISUAL.workspace}>
@@ -144,7 +171,7 @@ export default function CadastroBase1Screen({
           onDuplicate={showDuplicate ? c.handleDuplicateSelected : undefined}
           onDelete={showDelete ? c.handleDeleteSelected : undefined}
           onExportCsv={onExportCsv ?? c.exportCsv}
-          onPrint={onPrint ?? (() => window.print())}
+          onPrint={onPrint ?? handlePrintPadrao}
           extraToolbar={extraToolbar}
           createText={createText}
           additionalMoreActions={additionalMoreActions}
@@ -186,6 +213,7 @@ export default function CadastroBase1Screen({
         variant="destructive"
         onConfirm={c.handleConfirmDelete}
       />
+      {impressao ? <ImpressaoCadastroBase1 {...impressao} onFim={fimDaImpressao} /> : null}
     </>
   );
 }

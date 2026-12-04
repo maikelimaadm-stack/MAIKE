@@ -1,0 +1,88 @@
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Plus } from "lucide-react";
+
+/**
+ * Botão flutuante de ações no celular (Speed Dial — `.mk-dial` de `Listagem_real`):
+ * abre leque de ações com véu e recolhe automaticamente ao rolar para baixo.
+ *
+ * @param {{
+ *   acoes: Array<{ key: string, label: string, icon: React.ReactNode, tone?: string, onSelect: () => void }>,
+ *   rotulo?: string,
+ * }} props
+ */
+export default function CadastroMobileDial({ acoes, rotulo = "Ações" }) {
+  const [aberto, setAberto] = useState(false);
+  const [recolhido, setRecolhido] = useState(false);
+
+  useEffect(() => {
+    if (!aberto) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setAberto(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [aberto]);
+
+  useEffect(() => {
+    const pos = new WeakMap();
+    const onScroll = (e) => {
+      const alvo = e.target instanceof Element ? e.target : document.scrollingElement;
+      if (!alvo) return;
+      const atual = alvo.scrollTop;
+      const anterior = pos.get(alvo) ?? 0;
+      pos.set(alvo, atual);
+      if (atual - anterior > 6) setRecolhido(true);
+      else if (anterior - atual > 6 || atual <= 0) setRecolhido(false);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, []);
+
+  if (!acoes?.length || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div
+      className={[
+        "mk-dial",
+        aberto && "is-open",
+        recolhido && !aberto && "is-recolhido",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      data-testid="mk-dial"
+    >
+      <div className="mk-dial__veu" aria-hidden="true" onClick={() => setAberto(false)} />
+      <div className="mk-dial__pilha">
+        {acoes.map((item, idx) => (
+          <button
+            key={item.key}
+            type="button"
+            className={item.tone === "red" ? "mk-dial__item mk-dial__item--red" : "mk-dial__item"}
+            style={/** @type {React.CSSProperties} */ ({ "--d": `${(acoes.length - 1 - idx) * 38}ms` })}
+            tabIndex={aberto ? undefined : -1}
+            onClick={() => {
+              setAberto(false);
+              item.onSelect();
+            }}
+          >
+            <span className="mk-dial__rotulo">{item.label}</span>
+            <span className="mk-dial__ic" aria-hidden="true">
+              {item.icon}
+            </span>
+          </button>
+        ))}
+        <button
+          type="button"
+          className="mk-dial__fab"
+          aria-label={rotulo}
+          aria-expanded={aberto}
+          onClick={() => setAberto((v) => !v)}
+        >
+          <Plus aria-hidden="true" />
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+}

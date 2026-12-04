@@ -42,6 +42,7 @@ import { notifyWarning } from "@/lib/maikeNotify";
  * @property {() => boolean} handleEditSelected
  * @property {() => void} handleDuplicateSelected
  * @property {() => void} exportCsv
+ * @property {{ columns: object[], rows: object[], getFieldValue: (item: any, colId: string) => string, record: object|null }} [printData]
  * @property {object} chromeFooter
  * @property {(id: string|string[]) => void} handleRequestDelete
  * @property {() => void} handleDeleteSelected
@@ -424,6 +425,16 @@ export function useCadastroBase1Controller(config) {
     [chrome, visibleRows, editingItem, showForm, closeForm],
   );
 
+  const printData = useMemo(
+    () => ({
+      columns: config.exportColumns ?? [],
+      rows: recordNavRows,
+      getFieldValue: config.getExportFieldValue,
+      record: showForm ? editingItem : null,
+    }),
+    [config.exportColumns, config.getExportFieldValue, recordNavRows, showForm, editingItem],
+  );
+
   return {
     chrome,
     cardsPrefs,
@@ -461,6 +472,7 @@ export function useCadastroBase1Controller(config) {
     handleOpenRecordSelected,
     handleDuplicateSelected,
     exportCsv,
+    printData,
     chromeFooter,
     handleRequestDelete,
     handleDeleteSelected,

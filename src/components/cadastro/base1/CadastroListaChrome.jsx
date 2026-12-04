@@ -25,6 +25,7 @@ import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
 import { usePublishMobileShell } from "@/lib/mobileShellContext";
 import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
+import CadastroMobileDial from "./CadastroMobileDial";
 import {
   B1Popover,
   FluidSlot,
@@ -496,6 +497,7 @@ export default function CadastroListaChrome({
   ) : null;
 
   const barraNoCabecalho = Boolean(shellDoCelular && recordMode && recordEditing && secondaryToolsLocked);
+  const mobileV2 = Boolean(celular && !recordMode && joinedShell);
 
   const toolbarRow = (
     <div
@@ -504,6 +506,7 @@ export default function CadastroListaChrome({
         joinedShell
           ? "mg-toolbar mg-toolbar--join mg-toolbar--responsive no-print"
           : "mg-toolbar mg-card flex-wrap no-print",
+        mobileV2 && "mg-toolbar--v2",
         searchExpanded && "is-search-expanded",
       )}
     >
@@ -863,11 +866,49 @@ export default function CadastroListaChrome({
           {joinedShell && !recordMode ? (
             <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
           ) : null}
+          {mobileV2 ? (
+            <div className={cn("mk-v2-linha no-print", searchExpanded && "is-busca")}>
+              {searchRow}
+              <span className="mk-v2-linha__fim">
+                {onViewModeChange ? (
+                  <ViewSwitch
+                    value={viewMode}
+                    recordDisabled={!recordModeAvailable}
+                    cardsDisabled={!cardsModeAvailable}
+                    onChange={onViewModeChange}
+                  />
+                ) : null}
+                {maisOpcoesPopover}
+              </span>
+            </div>
+          ) : null}
           {shellBody}
           {listSummary}
         </div>
       </div>
       {recordPager}
+      {mobileV2 ? (
+        <CadastroMobileDial
+          acoes={[
+            onDelete && anySelected
+              ? {
+                  key: "excluir",
+                  label: selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir",
+                  icon: <Trash2 />,
+                  tone: "red",
+                  onSelect: onDelete,
+                }
+              : null,
+            onDuplicate && oneSelected
+              ? { key: "duplicar", label: "Duplicar", icon: <Copy />, onSelect: onDuplicate }
+              : null,
+            onEdit && oneSelected
+              ? { key: "editar", label: "Editar", icon: <Pencil />, onSelect: onEdit }
+              : null,
+            onNew ? { key: "novo", label: createLabel, icon: <Plus />, onSelect: onNew } : null,
+          ].filter(Boolean)}
+        />
+      ) : null}
 
       {cardsToolbarHosted ? (
         <div className="sr-only" aria-hidden="true">{cardsToolbarHosted}</div>

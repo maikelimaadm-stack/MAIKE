@@ -163,8 +163,9 @@ export function MgDatePicker({
   name,
   className,
   onOpenChange,
-  placeholder,
+  placeholder = "dd/mm/aaaa",
   variant = "central",
+  ...rest
 }) {
   const painel = variant === "central" ? painelCalendarioCentralVendas : null;
   const [open, setOpenState] = useState(false);
@@ -228,13 +229,13 @@ export function MgDatePicker({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Anchor asChild>
-        <div ref={ancora} className={cn("relative flex w-full items-center", className)}>
+        <div ref={ancora} className={cn("relative flex h-full w-full min-w-0 items-center overflow-hidden", className)}>
           <input
             id={id}
             name={name}
             type="text"
             inputMode="numeric"
-            className="mg-dp-field"
+            className="mg-dp-field min-w-0"
             value={text}
             placeholder={placeholder ?? " "}
             disabled={disabled}
@@ -246,11 +247,19 @@ export function MgDatePicker({
               if (!open && e.currentTarget.matches(":focus-visible")) setOpen(true);
             }}
             autoComplete="off"
+            {...rest}
           />
           {!painel?.semIcone ? (
-            <span className="mg-dp-icon">
+            <button
+              type="button"
+              tabIndex={-1}
+              className="mg-dp-icon"
+              aria-label="Abrir calendário"
+              disabled={disabled}
+              onClick={() => setOpen(!open)}
+            >
               <Calendar />
-            </span>
+            </button>
           ) : null}
         </div>
       </Popover.Anchor>
@@ -258,7 +267,9 @@ export function MgDatePicker({
         {painel ? (
           <Popover.Content
             align="start"
-            sideOffset={4}
+            sideOffset={6}
+            collisionPadding={12}
+            avoidCollisions
             className={painel.className}
             aria-label={painel.rotulo}
             onOpenAutoFocus={(e) => e.preventDefault()}
@@ -277,7 +288,9 @@ export function MgDatePicker({
         ) : (
           <Popover.Content
             align="start"
-            sideOffset={4}
+            sideOffset={6}
+            collisionPadding={12}
+            avoidCollisions
             className="mg-b1-glass-pop mg-dp-panel outline-none"
             onOpenAutoFocus={(e) => e.preventDefault()}
           >
@@ -299,19 +312,39 @@ export function MgDatePicker({
 
 /**
  * Campo de data para formulários Base1 (hidden ISO + picker central de vendas).
+ *
+ * @param {object} props
+ * @param {string} props.value
+ * @param {(iso: string) => void} props.onChange
+ * @param {boolean} [props.disabled]
+ * @param {string} [props.id]
+ * @param {string} [props.className]
+ * @param {(o: boolean) => void} [props.onOpenChange]
+ * @param {string} [props.placeholder]
  */
-export function B1DatePicker({ value, onChange, disabled, id, className, onOpenChange }) {
+export function B1DatePicker({
+  value,
+  onChange,
+  disabled = false,
+  id = undefined,
+  className = undefined,
+  onOpenChange = undefined,
+  placeholder = "dd/mm/aaaa",
+  ...rest
+}) {
   return (
     <>
-      <input type="hidden" value={value} readOnly />
+      <input type="hidden" value={value ?? ""} readOnly />
       <MgDatePicker
         id={id}
         className={className}
-        value={value}
+        value={value ?? ""}
         onChange={onChange}
         disabled={disabled}
         onOpenChange={onOpenChange}
+        placeholder={placeholder}
         variant="central"
+        {...rest}
       />
     </>
   );

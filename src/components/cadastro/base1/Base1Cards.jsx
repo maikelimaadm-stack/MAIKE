@@ -40,6 +40,7 @@ const gridCls = {
  * @param {string} [props.codeColId]
  * @param {(item: object) => boolean} [props.isInactive] mostra a tag "Inativo" ao lado do código
  * @param {string} [props.emptyText]
+ * @param {() => void} [props.onClearFilters]
  * @param {(row: object) => import('react').ReactNode} [props.renderAcoesDaLinha] opt-in (D-PROD-232): o botão ⚡ das ações
  *   do card, no topo, ao lado da caixa de marcar
  * @param {(row: object) => ({ texto: string, cor?: string } | null)} [props.avatar] opt-in (D-PROD-237): o selo do card
@@ -68,6 +69,7 @@ export function Base1Cards({
   codeColId,
   isInactive,
   emptyText = "Nenhum registro encontrado",
+  onClearFilters,
   renderAcoesDaLinha = undefined,
   avatar = undefined,
   subtitle = undefined,
@@ -118,7 +120,16 @@ export function Base1Cards({
     );
   }
   if (!rows.length) {
-    return <div className="cadastro-b1 mg-empty-state">{emptyText}</div>;
+    return (
+      <div className="cadastro-b1 mg-empty-state">
+        {emptyText}
+        {onClearFilters ? (
+          <button type="button" className="mk-vazio__limpar" onClick={onClearFilters}>
+            Limpar filtros
+          </button>
+        ) : null}
+      </div>
+    );
   }
 
   const text = (col, r) => {

@@ -1,5 +1,6 @@
 import React from "react";
 import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { exemploDoLocale, lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
 
 const CTL_NUMERO = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case tabular-nums");
@@ -95,18 +96,14 @@ export function CampoNumero({
  * @param {{ label: string, value: string, onChange: (v: string) => void, readOnly?: boolean, required?: boolean,
  *   error?: string|null, span?: number, min?: string, max?: string, testId?: string }} props
  */
-export function CampoDia({ label, value, onChange, readOnly = false, required = false, error = null, span = 4, min = undefined, max = undefined, testId = undefined }) {
+export function CampoDia({ label, value, onChange, readOnly = false, required = false, error = null, span = 4, testId = undefined }) {
   return (
     <B1Field label={label} required={required} span={span} hasValue locked={readOnly} disabled={readOnly} error={error || undefined}>
-      <input
-        type="date"
+      <B1DatePicker
         value={value ?? ""}
-        onChange={(e) => onChange(e.target.value)}
-        className={CTL_NUMERO}
-        readOnly={readOnly}
+        onChange={onChange}
         disabled={readOnly}
-        min={min || undefined}
-        max={max || undefined}
+        className={CTL_NUMERO}
         data-testid={testId}
       />
     </B1Field>
