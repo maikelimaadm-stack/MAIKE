@@ -13,7 +13,7 @@ rollout pausado **D-PROD-41**)
 
 - Fatia 1 (dados): campos novos da sobra no lançamento, 5 colunas novas na leitura de cocho (migration EXPAND), lançamento + fechamento do ciclo anterior gravados juntos, regras de data no servidor.
 - Banco: a migration `20261206100000_leitura_cocho_sobra` foi **aplicada em produção em 2026-12-04 às 09:12:09 UTC**, antes do merge (caminho B, com o GO do proprietário). Estado: `SCHEMA_APPLIED_PROD: SIM`, 92 migrations, 0 abertas. Registro no [runbook](./MAIKE-COCHO-FATIA1-D437-RUNBOOK-RELEASE.md).
-- Fatia 2 (contas, D-PROD-438): as contas em `src/domain/suplementacao/contasDoCocho.js`, com espelho no servidor; o fechamento por dias de consumo; o fator do grupo guardado na posição (migration EXPAND `20261207100000_posicao_rebanho_fator_consumo`, que vai para produção ANTES do merge, com GO, pelo [runbook](./MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md)). Relatório: [`MAIKE-COCHO-FATIA2-D438-REPORT.md`](./MAIKE-COCHO-FATIA2-D438-REPORT.md).
+- Fatia 2 (contas, D-PROD-438): as contas em `src/domain/suplementacao/contasDoCocho.js`, com espelho no servidor; o fechamento por dias de consumo; o fator do grupo guardado na posição (migration EXPAND `20261207100000_posicao_rebanho_fator_consumo`, **aplicada em produção em 2026-12-04 às 09:47:56 UTC**, antes do merge, caminho B com GO; `SCHEMA_APPLIED_PROD: SIM`, 93 migrations; [runbook](./MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md)). Relatório: [`MAIKE-COCHO-FATIA2-D438-REPORT.md`](./MAIKE-COCHO-FATIA2-D438-REPORT.md).
 - Próximas, uma PR por vez, pelo plano versão 2 do proprietário:
   - fatia 3: lançar em 2 passos;
   - fatia 4: movimentação, passagens e fechamento automático;

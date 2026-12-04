@@ -12355,7 +12355,12 @@ O formulário em 2 passos, que usa a sugestão, é da fatia 3.
 
 ### Release
 
-A migration vai para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md) e com o GO do proprietário.
+A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md) e com o GO do proprietário.
+
+**Nota de aplicação (2026-12-04).** A migration `20261207100000_posicao_rebanho_fator_consumo` foi aplicada em produção às 09:47:56 UTC, **antes do merge**, pelo **caminho B**: uma única `execute_sql` do conector do banco, numa transação, com a guarda, o `migration.sql` e o `INSERT` em `_prisma_migrations` com o checksum pinado.
+- **GO:** o proprietário escreveu no chat "Gi migration tá autorizado". Fica registrado como desvio da D-PROD-74 só para esta migration.
+- **Conferência:** 93 concluídas e 0 abertas; checksum igual ao pinado; `fator_consumo` numeric(6,4), anulável, sem DEFAULT; as 99 posições continuam com o fator nulo.
+- `SCHEMA_APPLIED_PROD: SIM`.
 
 ### Testes
 

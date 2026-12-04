@@ -116,7 +116,7 @@ D-PROD-438 em `docs/engineering/DECISIONS.md`.
 
 ## Release
 
-A migration vai para o banco de produção **antes** do merge, com o GO do proprietário. O passo a passo está em [`MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md`](./MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md).
+A migration **já foi aplicada no banco de produção** em 2026-12-04 às 09:47:56 UTC, antes do merge e com o GO do proprietário. São 93 migrations, a coluna é anulável e as 99 posições estão com o fator vazio. O passo a passo está em [`MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md`](./MAIKE-COCHO-FATIA2-D438-RUNBOOK-RELEASE.md).
 
 ## Para o proprietário testar à mão
 

@@ -1,6 +1,6 @@
 # MAIKE — Cocho, fatia 2: runbook de release EXPAND (D-PROD-438)
 
-> **Estado: AGUARDANDO O GO DO PROPRIETÁRIO.** `SCHEMA_APPLIED_PROD: NÃO`.
+> **Estado: APLICADA EM PRODUÇÃO em 2026-12-04 às 09:47:56 UTC, pelo caminho B.** `SCHEMA_APPLIED_PROD: SIM`. Registro no §7.
 >
 > Cada passo exige o GO do proprietário e para no primeiro desvio com **`RELEASE_BLOCKED`**.
 
@@ -50,3 +50,24 @@ Só depois do §4, com o CI verde: merge da PR da fatia 2.
 ## 6. Reversão (não executada em produção)
 
 `ALTER TABLE "PosicaoRebanho" DROP COLUMN "fator_consumo"`. Só o fator aprendido se perde; nenhum outro dado.
+
+## 7. Registro da aplicação (2026-12-04)
+
+- **GO:** o proprietário escreveu no chat "Gi migration tá autorizado", lido como o GO desta migration pelo caminho B. Fica registrado como desvio da D-PROD-74 só para esta migration.
+- **Antes (leitura):**
+  - 92 migrations concluídas e 0 abertas;
+  - a última é `20261206100000_leitura_cocho_sobra`;
+  - a coluna ainda não existia;
+  - 99 posições.
+- **Aplicação:** uma única `execute_sql`, numa transação `BEGIN … COMMIT`, com três partes:
+  1. a guarda `DO $$`: 92/0, a migration ainda ausente, a coluna ausente e a última migration conferida; qualquer diferença dá `RELEASE_BLOCKED`;
+  2. o `ALTER TABLE "PosicaoRebanho" ADD COLUMN "fator_consumo" DECIMAL(6,4)` do `migration.sql`;
+  3. o `INSERT` em `_prisma_migrations` com o checksum `2d6ec9875b1b099a1968f8e5a8b1329ecc327085c9f8b803e1d2c60ddfb1ea89`.
+
+  `finished_at`: 2026-12-04 09:47:56 UTC.
+- **Depois (leitura):**
+  - 93 migrations concluídas e 0 abertas;
+  - o checksum é igual ao pinado;
+  - `fator_consumo` é numeric(6,4), anulável e sem DEFAULT;
+  - as 99 posições continuam com o fator nulo (0 com fator).
+- **Merge da PR #531:** depois deste registro, com o CI verde (§5).
