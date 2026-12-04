@@ -10,6 +10,8 @@
  *  C4-M2  leitura no dia 5 (pasto vazio): 280 → mantém (|21,2| ≤ 63); 220 → A = 200 (+81,2), C entra com 220
  *  C4-M3  120 cab (39,6 kg/dia), 50 saem no dia 3 → passagem dos 50 = 49,5; os 70 continuam
  *  C4-M4  teto: saldo 20, a saída daria 49,5 → fecha 20
+ *  C5-P  D-PROD-441 (fatia 5): só a leitura FORA da tolerância é ponto medido (a de dentro não entra
+ *         nas medições; a da fatia 4, sem desvio gravado, continua ponto)
  *  C4-R1..R6 recusas e bordas: quem saiu não aprende; pasto vazio > 3 dias sem leitura na chegada →
  *         ninguém aprende; troca dentro do mesmo cocho não fecha estimada (decisão 5); o dia da
  *         movimentação conta no destino; linha antiga sem `passagem_de` é normalizada
@@ -28,6 +30,7 @@ import {
   aplicarSaida,
   aplicarEntrada,
   reconstruirPassagens,
+  medicoesDasLeituras,
 } from "@/domain/suplementacao/passagensDoCocho";
 import {
   ritmoNoDia,
@@ -307,5 +310,37 @@ describe("D-PROD-440 — recusas e bordas", () => {
     expect(esperadoDoGrupoKgDia({ formulacao: { base_consumo: "PV", percentual_pv_padrao: 0.1, regras }, categoriaManejoId: "bezerro", cabecas: 40, pesoKg: 150 }))
       .toEqual({ kgDia: 0, porCabecaKg: 0, consome: false });
     expect(esperadoDoGrupoKgDia({ formulacao: { base_consumo: "PV", percentual_pv_padrao: 0.1 }, cabecas: 40, pesoKg: null }).kgDia).toBeNull();
+  });
+});
+
+describe("D-PROD-441 — C5-P o ponto medido é a última leitura FORA da tolerância", () => {
+  it("C5-P1 medicoesDasLeituras: fora entra, dentro não, a da fatia 4 (sem desvio) entra, sem kg não; a última de cada dia", () => {
+    // Base 462 (15% = 69,3): 150 no dia 3 tem desvio −26,753 (fora); 250 tem −5,108 (dentro).
+    expect(medicoesDasLeituras([
+      { dia: D[3], sobra_estimada_kg: 150, desvio_percentual: -26.753 },
+      { dia: D[3], sobra_estimada_kg: 250, desvio_percentual: -5.108 },
+      { dia: D[4], sobra_estimada_kg: 400, desvio_percentual: "15.000" },
+      { dia: D[5], sobra_estimada_kg: 120, desvio_percentual: null },
+      { dia: D[6], sobra_estimada_kg: null, desvio_percentual: 40 },
+      { dia: "data ruim", sobra_estimada_kg: 10, desvio_percentual: 30 },
+      { dia: D[7], sobra_estimada_kg: "60", desvio_percentual: 15.001 },
+    ])).toEqual([
+      // A de dentro do mesmo dia não tira a de fora: a última do dia ENTRE as que são ponto.
+      { dia: D[3], kg: 150, origem: "leitura", desvio_percentual: -26.753 },
+      { dia: D[5], kg: 120, origem: "leitura", desvio_percentual: null },
+      { dia: D[7], kg: 60, origem: "leitura", desvio_percentual: 15.001 },
+    ]);
+    expect(medicoesDasLeituras(null)).toEqual([]);
+  });
+
+  it("C5-P2 C4-M2 com a leitura de dentro: C entra com o saldo ESTIMADO (301,2), como sem leitura; a de fora vale como antes", () => {
+    const [semLeitura] = de(passagensM1(), "pos-c");
+    expect([semLeitura.saldoInicialKg, semLeitura.comecouSaldoEstimado]).toEqual([301.2, true]);
+    // 280 no dia 5: desvio (280 − 301,2) ÷ 420 = −5,048% → dentro → não é medição.
+    const [dentro] = de(passagensM1([BASE, { dia: D[5], kg: 280, origem: "leitura", desvio_percentual: -5.048 }]), "pos-c");
+    expect([dentro.saldoInicialKg, dentro.comecouSaldoEstimado]).toEqual([301.2, true]);
+    // 220 no dia 5: −19,333% → fora → ponto medido.
+    const [fora] = de(passagensM1([BASE, { dia: D[5], kg: 220, origem: "leitura", desvio_percentual: -19.333 }]), "pos-c");
+    expect([fora.saldoInicialKg, fora.comecouSaldoEstimado]).toEqual([220, false]);
   });
 });

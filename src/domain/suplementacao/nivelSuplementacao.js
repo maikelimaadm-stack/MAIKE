@@ -891,6 +891,8 @@ export function calcularNivelCocho({ ponto, eventos: eventosRecebidos = [], hoje
   const dias = hojeValido ? diasEntre(dia, hoje) : null;
   // D-PROD-440 (fatia 4): o ciclo com passagens (o servidor grava `ritmo_trechos` quando o gado entra ou sai) anda
   // pelo ritmo de cada trecho, a partir do último ponto medido; pasto vazio → o nível para. Sem trechos, a regra de antes.
+  // D-PROD-441 (fatia 5): o ponto medido é o abastecimento ou a última leitura FORA da tolerância (o servidor grava em
+  // `saldo_ponto` só essas); a leitura de dentro não muda o nível — o saldo continua pela conta.
   const pelasPassagens = hojeValido && dias != null && dias >= 0 ? saldoDoNivel({ evento: ultimo, hoje }) : null;
 
   if (pelasPassagens && !compartilhamento.compartilhadoCom.length) {

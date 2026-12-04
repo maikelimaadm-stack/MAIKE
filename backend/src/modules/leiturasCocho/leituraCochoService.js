@@ -3,8 +3,8 @@
  * física "LEITURACOCHO".
  *
  * Uma leitura registra o que se viu no cocho num dia:
- *  - escore: VAZIO | ADEQUADO | CHEIO (obrigatório);
- *  - acesso: BOM | RUIM (padrão BOM);
+ *  - escore: VAZIO | ADEQUADO | CHEIO (obrigatório; desde a fatia 5 o app manda o escore CALCULADO);
+ *  - acesso: BOM | RUIM (padrão BOM; desde a fatia 5 o app não manda mais — a coluna sai na CONTRACT);
  *  - estrutura: BOA | REPARO | QUEBRADA (padrão BOA);
  *  - observação livre (opcional).
  * NÃO movimenta estoque. Alimenta o farol do cocho no mapa.
@@ -34,6 +34,10 @@
  *    passagem de quem saiu quando a sobra fica fora da tolerância (`reajusteCocho.js`); e põe as passagens do ciclo
  *    em dia com a medição (o gado que entrar depois começa com o saldo MEDIDO; o ponto do nível passa a ser a
  *    leitura — `saldo_ponto`). A leitura NÃO abre nem fecha ciclo e NÃO mexe em estoque.
+ *  - D-PROD-441 (fatia 5, leitura como AJUSTE): com `sobra_estimada_kg` e `desvio_percentual`, a leitura FORA da
+ *    tolerância (|desvio| > 15) exige `motivo_desvio` (400 `required`) da lista do lado certo (desvio < 0 →
+ *    menos sal; > 0 → mais sal; senão 400 `enum`) — `leituraComoAjuste.js`, o espelho da conta da tela. Leitura
+ *    antiga (sem kg ou sem desvio) continua valendo igual.
  *  - D-PROD-440: excluir a leitura que reajustou desfaz o reajuste (consumo e fator) com o ciclo aberto e refaz as
  *    passagens; com o ciclo já fechado, 409 `LEITURA_COCHO_REAJUSTE_EM_CICLO_FECHADO` e nada é apagado.
  */
@@ -47,6 +51,7 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { leituraCochoNotFound } from '../../shared/errors/AppError.js';
 import { exigirEmpresaDoTenant, invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
 import { COCHO_PRECISA } from '../suplementacaoEventos/camposSobraLancamento.js';
+import { MOTIVOS_MAIS, MOTIVOS_MENOS, SITUACAO_LEITURA, situacaoDoDesvio } from './leituraComoAjuste.js';
 import { sincronizarPassagensDoCiclo } from '../suplementacaoEventos/passagensCocho.js';
 import { desfazerReajusteDaLeitura, reajustarSeMedicaoNoPastoVazio } from '../suplementacaoEventos/reajusteCocho.js';
 import { diaDoLancamento, travarCocho, ultimoEventoAtivoDoCocho } from '../suplementacaoEventos/suplementacaoCocho.js';
@@ -149,6 +154,25 @@ const fechadoOpcional = (valor, campo, permitidos) => {
   const v = typeof valor === 'string' ? semAcento(valor) : '';
   if (!permitidos.includes(v)) throw invalido(`${campo} deve ser um de: ${permitidos.join(', ')}`, { field: campo, reason: 'enum' });
   return v;
+};
+
+/**
+ * D-PROD-441 (fatia 5) — com a sobra em kg e o desvio, a leitura FORA da tolerância (|desvio| > 15, pelo valor
+ * gravado: `situacaoDoDesvio`) exige o motivo, da lista do lado certo (desvio < 0 → menos sal; > 0 → mais sal).
+ * Dentro, sem kg ou sem desvio (leitura antiga) → nada muda (o motivo, se vier, segue a lista geral).
+ * @param {{ sobraEstimada: number|null, desvio: number|null, motivoDesvio: string|null }} p
+ */
+const exigirMotivoForaDaTolerancia = ({ sobraEstimada, desvio, motivoDesvio }) => {
+  if (sobraEstimada === null || desvio === null) return;
+  const situacao = situacaoDoDesvio(desvio);
+  if (situacao === SITUACAO_LEITURA.DENTRO) return;
+  if (motivoDesvio === null) {
+    throw invalido('motivo_desvio é obrigatório quando a sobra sai da tolerância', { field: 'motivo_desvio', reason: 'required' });
+  }
+  const permitidos = situacao === SITUACAO_LEITURA.MENOS ? MOTIVOS_MENOS : MOTIVOS_MAIS;
+  if (!permitidos.includes(motivoDesvio)) {
+    throw invalido(`motivo_desvio deve ser um de: ${permitidos.join(', ')}`, { field: 'motivo_desvio', reason: 'enum' });
+  }
 };
 
 /**
@@ -266,9 +290,12 @@ const gravarLeitura = async (tx, contexto, auth, entrada) => {
   // D-PROD-437: sobra estimada × esperada, o desvio, o motivo e o que o cocho precisa (todos opcionais).
   const sobraEstimada = numeroOpcional(entrada.sobra_estimada_kg, 'sobra_estimada_kg', { maximo: MAX_KG });
   const sobraEsperada = numeroOpcional(entrada.sobra_esperada_kg, 'sobra_esperada_kg', { maximo: MAX_KG });
-  const desvio = numeroOpcional(entrada.desvio_percentual, 'desvio_percentual', { negativo: true, maximo: MAX_DESVIO });
+  // D-PROD-441: o desvio é gravado em 3 casas (Decimal(9,3)); a tolerância é conferida já no valor gravado.
+  const desvioBruto = numeroOpcional(entrada.desvio_percentual, 'desvio_percentual', { negativo: true, maximo: MAX_DESVIO });
+  const desvio = desvioBruto === null ? null : Number(desvioBruto.toFixed(3));
   const motivoDesvio = fechadoOpcional(entrada.motivo_desvio, 'motivo_desvio', MOTIVOS_DESVIO);
   const cochoPrecisa = fechadoOpcional(entrada.cocho_precisa, 'cocho_precisa', COCHO_PRECISA);
+  exigirMotivoForaDaTolerancia({ sobraEstimada, desvio, motivoDesvio });
 
   const usuario = await buscarNomeDoUsuario(tx, auth.clienteId, auth.usuarioId);
   const nome = (usuario?.nome || usuario?.login || auth.login || '').trim().slice(0, 255) || null;

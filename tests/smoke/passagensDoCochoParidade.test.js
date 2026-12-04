@@ -1,5 +1,6 @@
 /**
  * D-PROD-440 (fatia 4 do cocho) — paridade das contas das PASSAGENS, do SALDO e do REAJUSTE.
+ * D-PROD-441 (fatia 5): as medições só com a leitura fora da tolerância (`medicoesDasLeituras`).
  *
  * A tela (src/domain/suplementacao/{passagensDoCocho,saldoDoCocho,reajustePorMedicao}.js) mostra o
  * saldo e o nível; o servidor (backend/src/modules/suplementacaoEventos/, os mesmos nomes) grava as
@@ -28,6 +29,8 @@ const RECONSTRUCOES = {
   "M1": { mudancas: [mud(D[3], "pos-a", -120, "s"), mud(D[6], "pos-c", 100, "e")], medicoes: [BASE] },
   "M2 leitura 280": { mudancas: [mud(D[3], "pos-a", -120, "s"), mud(D[6], "pos-c", 100, "e")], medicoes: [BASE, { dia: D[5], kg: 280, origem: "leitura" }] },
   "M2 leitura 220": { mudancas: [mud(D[3], "pos-a", -120, "s"), mud(D[6], "pos-c", 100, "e")], medicoes: [BASE, { dia: D[5], kg: 220, origem: "leitura" }] },
+  "M2 leitura 280 dentro (D-PROD-441)": { mudancas: [mud(D[3], "pos-a", -120, "s"), mud(D[6], "pos-c", 100, "e")], medicoes: [BASE, { dia: D[5], kg: 280, origem: "leitura", desvio_percentual: -5.048 }] },
+  "M2 leitura 220 fora (D-PROD-441)": { mudancas: [mud(D[3], "pos-a", -120, "s"), mud(D[6], "pos-c", 100, "e")], medicoes: [BASE, { dia: D[5], kg: 220, origem: "leitura", desvio_percentual: -19.333 }] },
   "M3 saída parcial": { mudancas: [mud(D[3], "pos-a", -50, "s")], medicoes: [BASE] },
   "M4 teto (base 60)": { mudancas: [mud(D[3], "pos-a", -50, "s")], medicoes: [{ ...BASE, kg: 60 }] },
   "troca no mesmo cocho": { mudancas: [mud(D[3], "pos-a", -120, "t", { troca: true }), mud(D[3], "pos-a2", 120, "t", { troca: true })], medicoes: [BASE] },
@@ -139,6 +142,19 @@ describe("passagensDoCocho — o app e o servidor dão o mesmo resultado", () =>
       expect(comAnteriores(srvPassagens).mudou).toBe(false);
     });
   }
+
+  it("medicoesDasLeituras (D-PROD-441: só a leitura fora da tolerância é ponto medido)", () => {
+    const leituras = [
+      { dia: D[3], sobra_estimada_kg: 150, desvio_percentual: -26.753 },
+      { dia: D[3], sobra_estimada_kg: 250, desvio_percentual: -5.108 },
+      { dia: D[5], sobra_estimada_kg: 120, desvio_percentual: null },
+      { dia: D[6], sobra_estimada_kg: 300, desvio_percentual: 15 },
+      { dia: D[7], sobra_estimada_kg: null, desvio_percentual: 40 },
+    ];
+    for (const l of [leituras, [], null, [{ dia: D[3], sobra_estimada_kg: "60", desvio_percentual: "-15.001" }]]) {
+      expect(appPassagens.medicoesDasLeituras(l), JSON.stringify(l)).toEqual(srvPassagens.medicoesDasLeituras(l));
+    }
+  });
 
   it("camposDaPassagem, baseDoEvento, fimDoCiclo, diaSeguinte, diasEntreDias", () => {
     for (const p of PASSAGENS.M1) expect(appPassagens.camposDaPassagem(p)).toEqual(srvPassagens.camposDaPassagem(p));

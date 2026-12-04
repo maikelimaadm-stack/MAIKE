@@ -25,7 +25,9 @@
  *     Σ(esperado/dia × dias) de TODAS as passagens (6 casas) (`ratearCicloPelasPassagens`). Os dias de
  *     cada passagem ficam limitados ao ciclo e aos dias de consumo (vazio e sem grupo saem do ciclo).
  *  5. NÍVEL: o evento aberto com `ritmo_trechos` tem o saldo pelo ritmo de cada trecho a partir do
- *     último ponto medido (`saldo_ponto`) ou da base; sem `ritmo_trechos` → null (regra de antes)
+ *     último ponto medido (`saldo_ponto`) ou da base; sem `ritmo_trechos` → null (regra de antes).
+ *     D-PROD-441 (fatia 5): ponto medido = o abastecimento ou a última leitura FORA da tolerância
+ *     (`leituraEhPontoMedido`), o que for mais recente; a leitura de dentro não muda o nível
  *     (`saldoDoNivel`).
  *
  * A passagem é lida de forma tolerante: o normalizado (`passagemDaLinha`, camelCase) ou os campos
@@ -340,7 +342,8 @@ export const ratearCicloPelasPassagens = ({ baseKg, sobraMedidaKg, passagens, in
 /**
  * Saldo do nível do cocho pelo ritmo de cada trecho do ciclo aberto (gravado pelo servidor em
  * `ritmo_trechos`), a partir do último ponto medido (`saldo_ponto`) ou da base (fornecido + sobra
- * herdada). Evento sem `ritmo_trechos` (antigo, ou sem passagens) → null: vale a regra de antes.
+ * herdada). D-PROD-441: o `saldo_ponto` de leitura é a última FORA da tolerância (o servidor só grava
+ * essas, `medicoesDasLeituras`); a leitura de dentro não muda o nível. Evento sem `ritmo_trechos` (antigo, ou sem passagens) → null: vale a regra de antes.
  * `parado` = ninguém no pasto hoje (o nível não anda).
  * @param {{ evento: any, hoje: string }} p
  * @returns {{ saldoKg: number, ritmoKgDia: number, parado: boolean, baseKg: number } | null}

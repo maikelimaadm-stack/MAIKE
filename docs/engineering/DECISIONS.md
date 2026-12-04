@@ -12497,4 +12497,68 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **App:** `tests/smoke/passagensDoCocho.test.js` (M1–M4 e as recusas), `tests/smoke/passagensDoCochoParidade.test.js` (app × servidor) e os testes da movimentação ajustados (`movimentacaoSemLancarSuplementacao`, `movimentacaoFechamentoAposTransferencia`, `rebanhoSemInternetD429`).
 - **Servidor:** `backend/tests/cochoFatia4D440.test.mjs` (T4-01 a T4-10), mais `cochoFatia1D437` (T1-09 e T1-13 ajustados à regra nova) e `suplementacaoCancelamentoCocho`.
 
-<!-- Próxima decisão: D-PROD-441 -->
+## D-PROD-441 — Cocho de suplementação, fatia 5: leitura de cocho como ajuste
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário. Esta é a fatia 5 (leitura como ajuste), que usa as contas da fatia 2 (D-PROD-438) e as passagens da fatia 4 (D-PROD-440).
+**Migration:** nenhuma nesta PR. A coluna `acesso` da leitura sai numa migration CONTRACT própria, em PR à parte, que só vai para produção com o GO do proprietário.
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA5-D441-REPORT.md`](./MAIKE-COCHO-FATIA5-D441-REPORT.md).
+
+> **Numeração:** a D-PROD-440 indica `Próxima decisão: D-PROD-441`, que é esta; o marcador passa a D-PROD-442. Conferir de novo antes do merge (regra A5).
+
+### O que fica decidido
+
+1. **O formulário da leitura pergunta só o que o peão vê:**
+   - "Data da Leitura" (sem futuro);
+   - "Como está a sobra (kg)", obrigatória, com a dica "esperado ~X kg";
+   - "O cocho precisa de" (Nada · Limpar · Consertar), o mesmo controle do lançamento;
+   - "Observação".
+
+   Saem escore, acesso e estrutura. Fora da tolerância aparece "Motivo da diferença", obrigatório. Quando há ritmo, aparece a linha "Dá para N dias · volte até DD/MM".
+2. **A conta é domínio puro**, em `src/domain/suplementacao/leituraComoAjuste.js`, com espelho exato em `backend/src/modules/leiturasCocho/leituraComoAjuste.js` e teste de paridade:
+   - esperado hoje = máx(0, saldo do último ponto medido − Σ ritmo de cada dia). Usa `saldoEstimadoNoDia` e não cria conta nova;
+   - diferença = sobra informada − esperado;
+   - tolerância = 15% da BASE do ciclo aberto (a mesma `TOLERANCIA_REAJUSTE` da fatia 4);
+   - desvio = diferença ÷ base × 100, arredondado a 3 casas.
+3. **O valor gravado decide.** Fora da tolerância ⇔ |desvio gravado| > 15. App e servidor nunca discordam, porque os dois leem o mesmo número.
+   - **DENTRO:** salva direto. O estimado não muda: a leitura de olho confirma a conta e não a substitui.
+   - **MENOS sal** (comeu mais rápido): motivo obrigatório entre Mais animais · Pasto fraco · Chuva/perda · Outro.
+   - **MAIS sal** (comeu menos): motivo obrigatório entre Água longe · Pasto bom · Cocho sujo/molhado · Gado saiu · Outro.
+   - O servidor recusa a leitura fora da tolerância sem motivo (400 `motivo_desvio`/`required`) ou com motivo do lado errado (400 `enum`). Nada é gravado.
+4. **Escore e estrutura são preenchidos pela conta, sem perguntar ao peão:**
+   - escore VAZIO quando "dá para" ≤ 1 dia; CHEIO quando há mais sal; ADEQUADO nos outros casos;
+   - estrutura REPARO quando o cocho precisa de conserto; BOA nos outros casos.
+
+   O farol do mapa (`farolDoCocho`) continua igual.
+5. **Sem ciclo aberto** (ou sem trechos de ritmo): a leitura salva só a sobra, sem esperado e sem motivo. O escore fica VAZIO com sobra 0 e ADEQUADO nos outros casos.
+6. **Nível do cocho: o "ponto medido" mudou.**
+   - **Antes da fatia 4 (D-PROD-178):** o nível era base − taxa × dias e a leitura não mudava o nível.
+   - **Na fatia 4 (D-PROD-440):** o nível andava pelo ritmo dos grupos presentes, a partir do último ponto medido. O ponto era o abastecimento ou a última leitura com kg, qualquer que fosse.
+   - **Agora:** o ponto é o abastecimento (base) ou a última leitura **fora da tolerância** (`leituraEhPontoMedido`), o que for mais recente.
+     - saldo = máx(0, ponto − Σ ritmo de cada dia), com o ritmo de cada dia pelos grupos presentes nele. A data de acabar sai desse saldo.
+     - A mesma regra vale para o saldo de quem entra no pasto, o teto da saída e o ponto de partida do reajuste no pasto vazio. A escolha fica em `medicoesDasLeituras`, no domínio das passagens, com paridade.
+     - A medição que **dispara** o reajuste no pasto vazio continua sendo qualquer leitura com kg, porque a tolerância do próprio reajuste decide.
+     - A leitura gravada na fatia 4 (com kg e sem desvio) continua valendo como ponto.
+7. **A leitura NÃO abre nem fecha ciclo, NÃO mexe em estoque e NÃO muda fator**, salvo o reajuste do pasto vazio da fatia 4.
+8. **`acesso`:**
+   - o app não manda mais `acesso`, e o servidor continua aceitando sem ele, com padrão 'BOM';
+   - a coluna, o campo do Prisma e o aviso "Acesso ruim" saem na CONTRACT à parte;
+   - o detalhe do cocho mostra "Acesso" só na leitura antiga, sem kg.
+
+   Leitura de app desatualizado (escore, acesso e estrutura, sem kg) continua valendo como antes. A leitura que já estava na fila do aparelho sobe como foi guardada.
+9. **Sem internet:**
+   - a conta do formulário usa o ciclo e as leituras do cache do mapa, incluindo a leitura fora da tolerância que ainda espera envio;
+   - o nível no aparelho só muda depois que o servidor regrava o `saldo_ponto`, como na fatia 4.
+10. **Ponto em aberto:** uma leitura com kg no mesmo dia do abastecimento, feita antes dele, ainda conta como ponto do ciclo novo pelo cache, porque só a data não separa as duas.
+
+### Testes
+
+- **App:**
+  - `tests/smoke/leituraComoAjuste.test.js`: L1–L4, a borda de 15%, a estrutura, `leituraEhPontoMedido` e as recusas;
+  - `tests/smoke/leituraComoAjusteParidade.test.js`: app × servidor;
+  - `tests/smoke/passagensDoCocho*.test.js`: `medicoesDasLeituras` e o C4-M2 com leitura dentro e fora;
+  - `tests/smoke/leituraCocho.test.jsx` e `leituraCochoOffline.test.js`: o formulário, o envio sem `acesso` e a fila.
+- **Servidor:** `backend/tests/cochoFatia5D441.test.mjs` (T5-01 a T5-04).
+
+<!-- Próxima decisão: D-PROD-442 -->

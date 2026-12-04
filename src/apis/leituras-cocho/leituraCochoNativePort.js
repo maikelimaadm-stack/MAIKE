@@ -24,6 +24,8 @@ export const ENTIDADE_OFFLINE = 'LeituraCocho';
  * Os únicos campos que o servidor aceita no POST.
  * D-PROD-437: + a sobra estimada/esperada, o desvio (%) e o motivo dele e o que o cocho precisa
  * (todos opcionais; a leitura antiga continua indo só com os de antes).
+ * D-PROD-441: a leitura nova não leva `acesso` (`leituraCochoService`); ele continua na lista só para a leitura
+ * que já estava na fila do aparelho antes da atualização subir como foi guardada (sai com a coluna, na CONTRACT).
  */
 export const CAMPOS_DA_LEITURA = Object.freeze([
   'empresa_id', 'ponto_suplementacao_id', 'data_leitura', 'escore', 'acesso', 'estrutura', 'observacoes',
@@ -85,7 +87,9 @@ registrarTipoDeEnvio({
   // só para subir na ordem em que foram feitas; excluir uma não prende a outra).
   independente: true,
   rotulo: (p) => `Leitura de cocho (${String(p?.data_leitura ?? '').split('-').reverse().join('/')})`,
-  atualiza: ['leiturasCocho'],
+  // D-PROD-441: a leitura fora da tolerância vira o ponto medido do nível (`saldo_ponto` do evento) e, no pasto vazio,
+  // pode reajustar a passagem de quem saiu: as telas releem também o evento e as linhas do cocho.
+  atualiza: ['leiturasCocho', 'eventosSuplementacao', 'suplementacaoLote'],
   enviar: (p, { operationId }) =>
     nativeRequest(
       CAMINHO,

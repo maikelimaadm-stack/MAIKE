@@ -63,7 +63,8 @@ describe('D-PROD-296 — leitura de cocho sem internet', () => {
     expect(url).toBe(`${API}/api/native/leituras-cocho`);
     const enviado = JSON.parse(init.body);
     expect(enviado.operation_id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(Object.keys(enviado).sort()).toEqual(['acesso', 'data_leitura', 'empresa_id', 'escore', 'estrutura', 'observacoes', 'operation_id', 'ponto_suplementacao_id']);
+    // D-PROD-441: a leitura nova não leva mais o acesso (o servidor grava o padrão até a coluna sair).
+    expect(Object.keys(enviado).sort()).toEqual(['data_leitura', 'empresa_id', 'escore', 'estrutura', 'observacoes', 'operation_id', 'ponto_suplementacao_id']);
   });
 
   it('LO-02 sem internet: fica no aparelho, aparece como "aguardando envio" e sobe depois com o mesmo código', async () => {
@@ -74,6 +75,7 @@ describe('D-PROD-296 — leitura de cocho sem internet', () => {
     const r = await servico.registrarLeituraCocho(corpo(), { rotulo: 'Leitura · COCHO 1' });
     expect(r.aguardandoEnvio).toBe(true);
     expect(r.leitura).toMatchObject({ _aguardandoEnvio: true, escore: 'VAZIO' });
+    expect(r.leitura).not.toHaveProperty('acesso');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await servico.leiturasAguardandoEnvio(EMP)).toHaveLength(1);
     expect(await servico.leiturasAguardandoEnvio('outra-fazenda')).toHaveLength(0);
@@ -118,7 +120,8 @@ describe('D-PROD-296 — leitura de cocho sem internet', () => {
     window.addEventListener(motor.EVENTO_FILA_DE_ENVIO, ouvir);
     await motor.sincronizar();
     window.removeEventListener(motor.EVENTO_FILA_DE_ENVIO, ouvir);
-    expect(ouvidos).toContainEqual(['leiturasCocho']);
+    // D-PROD-441: a leitura mexe no evento do ciclo aberto (ponto medido, passagens): o mapa relê também o evento e as linhas.
+    expect(ouvidos).toContainEqual(['leiturasCocho', 'eventosSuplementacao', 'suplementacaoLote']);
   });
 
   it('LO-06 D-PROD-437: os campos novos (sobra estimada/esperada, desvio, motivo, o que o cocho precisa) ficam no "aguardando" e sobem no POST', async () => {
