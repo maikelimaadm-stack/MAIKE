@@ -22,6 +22,7 @@ import {
   enumsContrato,
 } from './lancamentoTarefaService.js';
 import { executarAcao } from './tarefaAcoesService.js';
+import { avisosDeTarefa } from './tarefaAvisosService.js';
 import { criarAnexo, criarComentario, excluirAnexo, listarComentarios, mudancasAnexos, mudancasComentarios, TIPOS_ANEXO } from './tarefaComentariosService.js';
 import { guardaCriarTarefa, guardaEditarTarefa, guardaExcluirTarefa, guardaGerenciarTarefas } from './tarefaPermissoes.js';
 import { MAX_RESPONSAVEIS, NOMES_ACOES } from './tarefaRegras.js';
@@ -251,6 +252,19 @@ export const registrarLancamentoTarefaRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     return mudancas(request.contexto, /** @type {any} */ (request.query ?? {}));
   });
+
+  // D-PROD-436: tarefas em que a pessoa foi incluída como responsável desde a última conferência do aparelho.
+  app.get(
+    '/lancamentos-tarefa/avisos',
+    {
+      onRequest: [app.autenticar],
+      schema: { querystring: { type: 'object', additionalProperties: false, properties: { desde: { type: 'string', maxLength: 40 } } } },
+    },
+    async (request) => {
+      exigirAuthContext(request.contexto.auth);
+      return avisosDeTarefa(request.contexto, /** @type {any} */ (request.query ?? {}));
+    }
+  );
 
   app.post(
     '/lancamentos-tarefa',

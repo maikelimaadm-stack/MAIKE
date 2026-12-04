@@ -113,3 +113,19 @@ export const buscarAnexoDaTarefa = (tx, clienteId, tarefaId, id) =>
 /** @param {Tx} tx @param {string} clienteId @param {string} id */
 export const excluirAnexoPorId = (tx, clienteId, id) =>
   tx.anexoTarefa.delete({ where: { cliente_id_id: { cliente_id: clienteId, id } }, select: { id: true } });
+
+/**
+ * D-PROD-436 — as inclusões desta pessoa como responsável na janela (desde, ate], com o resumo da tarefa.
+ * @param {string} clienteId @param {string} usuarioId @param {Date} desde @param {Date} ate @param {number} limite
+ */
+export const listarInclusoesComoResponsavel = (clienteId, usuarioId, desde, ate, limite) =>
+  getPrismaClient().tarefaResponsavel.findMany({
+    where: { cliente_id: clienteId, usuario_id: usuarioId, createdAt: { gt: desde, lte: ate } },
+    orderBy: [{ createdAt: ASC }, { id: ASC }],
+    take: limite,
+    select: {
+      createdAt: true,
+      tarefa: { select: { id: true, titulo: true, area_nome: true, data_prevista: true, hora_prevista: true, status: true } },
+    },
+  });
+

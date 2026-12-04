@@ -12242,4 +12242,19 @@ No Diário, a lista "Em andamento neste pasto" mostra um cartão por frente (má
 - **Dados de produção:** "GARROTE 13 A 24 MESES" Fêmea 37+ e "TESTE" Macho 0–8 estavam mal configuradas. Com o GO do proprietário ("já corrija por favor", 2026-12-03), as duas foram **inativadas** (`ativo = false`, como o botão Inativar do cadastro). Nenhum grupo, linha de entrada nem regra de formulação apontava para elas. Reverter: reativar no cadastro.
 - **Testes:** `tests/smoke/categoriaCadastroD435.test.jsx`; reescritos os da Mudança (`mudancaCategoriaManejoDestino`); ajustados `pesagemVisualD433`, `subiconeLote`, `rebanhoEtapa4Identificador`; servidor: R4b em `backend/tests/r2eR5ComandosLedgerConvertidos.test.mjs`.
 
-<!-- Próxima decisão: D-PROD-436 -->
+## D-PROD-436 — Aviso de tarefa nova no celular (teste, sem serviço externo)
+
+**Data:** 2026-12-04 · **Origem:** o proprietário pediu uma notificação "igual de banco" quando uma tarefa é lançada, para testar no APK de teste, primeiro com o nosso sistema, sem WhatsApp e sem o serviço de avisos instantâneos do Google
+
+> **Numeração:** a D-PROD-435 indica `Próxima decisão: D-PROD-436`, que é esta; o marcador passa a D-PROD-437. Conferir de novo antes do merge (regra A5).
+
+- **Como funciona:** o celular confere. O Android acorda `AvisoDeTarefaWorker` a cada ~15 minutos, só com internet, **mesmo com o app fechado**; com o app aberto, o app pede uma conferência por minuto. A conferência pergunta ao servidor e mostra "Nova tarefa para você — título · local · Prazo dd/mm/aaaa hh:mm". O toque abre o app.
+- **Servidor:** `GET /lancamentos-tarefa/avisos?desde=` devolve as tarefas em que a pessoa (do `auth_context`) foi **incluída como responsável** na janela (`desde`, agora], abertas (não Concluída/Cancelada), no máximo 20, e o novo `agora`. Sem `desde` (primeira conferência do aparelho) só devolve o ponto de partida: não avisa o que já existia. Mais de 3 dias sem conferir: só os últimos 3 dias. Somente leitura, sem migration.
+- **Sem internet:** o aviso nasce do que já chegou ao servidor. Tarefa lançada sem internet avisa depois que sobe; responsável sem internet recebe quando o celular pegar sinal.
+- **Sessão:** só a sessão "Manter conectado" (a que já fica guardada no aparelho, D-PROD-136) vai ao Android, por `credencialDoAvisoNativo()` em `nativeHttpClient.js` (a fronteira do Bearer continua única, `gate:native-api`). Sessão só da aba, sair da conta ou sessão recusada pelo servidor (401/403): o Android para de conferir e esquece a sessão.
+- **Fase de teste:** quem lança uma tarefa para si mesmo **também** é avisado (é assim que o dono testa sozinho). Tirar o aviso de quem lançou e abrir a tarefa direto no toque ficam para a versão definitiva.
+- **Limites conhecidos:** não é instantâneo (o Android decide o momento, ~15 min ou mais com economia de bateria); "Forçar parada" do app ou economia de bateria agressiva param a conferência até o app ser aberto. O instantâneo exige o serviço de avisos do Google (passo do proprietário), fora desta decisão.
+- **Só no APK novo:** a parte nativa (plugin `AvisoDeEnvio` com `configurarAvisoDeTarefas`/`pararAvisoDeTarefas` e o novo canal "Tarefas novas") só existe no APK gerado a partir desta mudança; no APK antigo, no iPhone e na web nada acontece. O APK de teste usa a API de produção: o aviso só chega depois do merge na `main`.
+- **Testes:** `backend/tests/avisoDeTarefaD436.test.mjs` (AT-01..04), `tests/smoke/avisoDeTarefaD436.test.js` (AT-05..08). Relatório: `docs/engineering/MAIKE-AVISO-TAREFA-D436-REPORT.md`.
+
+<!-- Próxima decisão: D-PROD-437 -->
