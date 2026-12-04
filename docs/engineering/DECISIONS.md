@@ -12371,4 +12371,65 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Servidor:** `backend/tests/cochoFatia2D438.test.mjs`, T2-01 a T2-11.
 - **Deploy:** `premerge-migrate` (B58a–c) e `preflight-schema`.
 
-<!-- Próxima decisão: D-PROD-439 -->
+## D-PROD-439 — Cocho de suplementação, fatia 3: lançar em 2 passos (o que encontrou e abastecer)
+
+**Data:** 2026-12-04
+**Origem:** missão "Cocho de suplementação — lógica e contas", versão 2 do plano do proprietário. Esta é a fatia 3 (lançar em 2 passos), que usa as contas da fatia 2 (D-PROD-438).
+**Migration:** nenhuma. Os campos novos do lançamento já existem desde a fatia 1 (D-PROD-437).
+**APK:** não precisa.
+**Relatório:** [`MAIKE-COCHO-FATIA3-D439-REPORT.md`](./MAIKE-COCHO-FATIA3-D439-REPORT.md).
+
+> **Numeração:** a D-PROD-438 indica `Próxima decisão: D-PROD-439`, que é esta; o marcador passa a D-PROD-440. Conferir de novo antes do merge (regra A5).
+
+### O que fica decidido
+
+1. **O lançamento NOVO no cocho tem 2 passos.** A edição de um lançamento que ainda não subiu abre direto no passo 2, com o passo 1 preenchido.
+   - **Passo 1, o que encontrou:**
+     - "Sobra no cocho (kg)", obrigatória;
+     - com sobra, o destino (Manter no cocho · Descarte · Devolver ao estoque), com a quantidade (vem com a sobra inteira) e, no descarte, o motivo obrigatório;
+     - sem sobra, "Acabou há quantos dias?" (0 a 60);
+     - "O cocho precisa de" (Nada · Limpar · Consertar).
+
+     Nada é gravado no passo 1.
+   - **Passo 2, abastecer:**
+     - data, formulação e a linha "<pastos> · <N> animais · consomem ~<ritmo> kg/dia";
+     - "Volto ao cocho em quantos dias?" e a quantidade sugerida, com "Usar sugestão" e a origem;
+     - unidade, "Quantidade colocada" e, quando difere da sugerida, "Com <qtd> dá para N dias · volte até DD/MM";
+     - observações e "Salvar novo ciclo", que grava tudo de uma vez pelo comando da fatia 1.
+2. **As regras do passo a passo são domínio puro** em `src/domain/suplementacao/lancamentoDoisPassos.js`. Ritmo, sugestão e "dá para" são as contas da fatia 2 (`contasDoCocho.js`), sem segunda conta.
+3. **O fechamento do ciclo anterior usa a sobra MEDIDA**, nunca a sobra que fica. Isso vale:
+   - no formulário;
+   - no envio pela fila (`prepararFechamentoDoLancamento`);
+   - no "Tentar de novo" (`reajustarLancamentoDoCocho`);
+   - no servidor: `exigirFechamentoCoerente` compara com `sobra_medida_kg` do lançamento que fecha, ou com `sobra_kg` no lançamento antigo sem ela.
+
+   O lançamento novo guarda em `sobra_kg` a sobra que fica. O descarte e a devolução ficam fora do consumo. No exemplo E4, o ciclo fecha com consumo de 260 kg, e não 290.
+4. **Data.**
+   - **Hoje:** sugestão e "volto em".
+   - **Passada:** "Lançamento atrasado (DD/MM/AAAA): sem sugestão.", sem "volto em"; com a quantidade, "hoje restam ~X kg" ou "deveria ter voltado em DD/MM (há N dias)".
+   - **Futura ou antes do último abastecimento:** não salva.
+
+   `dias_ate_voltar` e `quantidade_sugerida_kg` só são gravados quando a data é hoje.
+5. **"Volto ao cocho em quantos dias?"**
+   - O padrão é a média dos intervalos entre os últimos 4 abastecimentos do cocho.
+   - Sem histórico, são 7 dias, sempre entre 1 e 60.
+   - O cadastro não tem um "prazo de reposição": `dias_alerta_reposicao` é a antecedência do alerta (padrão 3), não o prazo. Por isso não é usado.
+6. **Saem do formulário:**
+   - o resumo do cocho e "Data fim consumo anterior" (o período anterior fecha na data do abastecimento);
+   - as dicas, o produto no cocho e o saldo do depósito;
+   - o bloco de fechamento e estimativa e os painéis %PV e g/cab/dia;
+   - o consumo por lote;
+   - o diálogo de sobra herdada (o passo 1 o substitui).
+
+   Tudo continua na aba Suplementação e nos detalhes do cocho. Ficam só os avisos que impedem: sem formulação, sem saldo e produto com lote.
+7. **Sem mudança visual:** só controles que já existem. O contador "− e +" é feito com os botões e o campo do próprio formulário.
+
+### Testes
+
+- **App:**
+  - `tests/smoke/lancamentoDoisPassos.test.js`: as regras e as recusas do passo a passo;
+  - `tests/smoke/lancamentoCochoDoisPassos.test.jsx`: o formulário com os exemplos E1, E2, E4, E5, E6 e o lançamento atrasado;
+  - `tests/smoke/lancamentoCochoOffline.test.js`: LCO-20 e LCO-22, a sobra medida no envio e no "Tentar de novo".
+- **Servidor:** `backend/tests/cochoFatia3D439.test.mjs` (T3-01 e T3-02, E4 pelo comando e pelo PATCH) e `cochoFatia1D437` ajustado à sobra medida.
+
+<!-- Próxima decisão: D-PROD-440 -->
