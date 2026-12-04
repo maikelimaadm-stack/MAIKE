@@ -257,8 +257,9 @@ describe('D-PROD-335 — fila dos cochos e depósitos', () => {
 
 describe('D-PROD-335 — servidor', () => {
   it('G1-08 o lançamento do cocho guarda o código da operação (fora do fingerprint)', () => {
+    // D-PROD-437: o evento gravado é o normalizado pela regra da sobra (`eventoGravado`); o fingerprint continua o corpo como chegou.
     const src = readFileSync('backend/src/modules/suplementacaoEventos/suplementacaoEventoComandoService.js', 'utf8');
-    expect(src).toContain('montarDocumento(auth.clienteId, { ...evento, operation_id: operationKey })');
+    expect(src).toContain('montarDocumento(auth.clienteId, { ...eventoGravado, operation_id: operationKey })');
     expect(src.indexOf('fingerprintDePayload({ evento, lotes })')).toBeLessThan(src.indexOf('operation_id: operationKey }'));
   });
 });

@@ -124,5 +124,5 @@ export const normalizarSobraDoLancamento = (evento) => {
     }
     return /** @type {T} */ ({ ...e });
   }
-  return /** @type {T} */ ({ ...e, sobra_kg: resto });
+  return /** @type {T} */ (/** @type {unknown} */ ({ ...e, sobra_kg: resto }));
 };

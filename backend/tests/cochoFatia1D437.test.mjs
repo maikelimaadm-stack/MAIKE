@@ -134,7 +134,8 @@ describe('D-PROD-437 — campos novos do lançamento', () => {
 
   test('T1-03 sem sobra_kg, o servidor grava sobra_kg = medida − descartada − devolvida', async () => {
     const x = await cenario();
-    const { sobra_kg: _fora, ...semSobra } = CAMPOS_VALIDOS;
+    const semSobra = { ...CAMPOS_VALIDOS };
+    delete semSobra.sobra_kg;
     const corpo = ok(await lancar(x, { evento: { ...semSobra, sobra_medida_kg: 12.5, sobra_descartada_kg: 2.25, sobra_devolvida_estoque_kg: 0.25 } }));
     assert.ok(Math.abs(Number(corpo.evento.sobra_kg) - 10) < 1e-6, `sobra_kg na resposta: ${corpo.evento.sobra_kg}`);
     const banco = await eventoDb(corpo.evento.id);
