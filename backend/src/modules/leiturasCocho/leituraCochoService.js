@@ -4,7 +4,9 @@
  *
  * Uma leitura registra o que se viu no cocho num dia:
  *  - escore: VAZIO | ADEQUADO | CHEIO (obrigatório; desde a fatia 5 o app manda o escore CALCULADO);
- *  - acesso: BOM | RUIM (padrão BOM; desde a fatia 5 o app não manda mais — a coluna sai na CONTRACT);
+ *  - acesso: SAIU (fatia 5b, CONTRACT `20261208100000_leitura_cocho_acesso_contract`). O app novo não manda; o campo
+ *    vindo de app antigo ou da fila do aparelho é ACEITO e IGNORADO (nada é gravado nem devolvido), e só entra no
+ *    fingerprint da idempotência, como sempre entrou, para o reenvio de uma leitura antiga casar com o recibo dela;
  *  - estrutura: BOA | REPARO | QUEBRADA (padrão BOA);
  *  - observação livre (opcional).
  * NÃO movimenta estoque. Alimenta o farol do cocho no mapa.
@@ -68,7 +70,11 @@ import {
 
 const ENTIDADE = 'LeituraCocho';
 export const ESCORES = Object.freeze(['VAZIO', 'ADEQUADO', 'CHEIO']);
-export const ACESSOS = Object.freeze(['BOM', 'RUIM']);
+/**
+ * Fatia 5b: os valores de `acesso` que o servidor antigo aceitava. O campo saiu da tabela; a rota continua aceitando
+ * estes valores (app antigo, fila do aparelho) para não recusar a leitura, e o serviço os ignora.
+ */
+export const ACESSOS_LEGADOS = Object.freeze(['BOM', 'RUIM']);
 export const ESTRUTURAS = Object.freeze(['BOA', 'REPARO', 'QUEBRADA']);
 /** D-PROD-437: por que a sobra estimada no campo saiu diferente da esperada pela conta do período. */
 export const MOTIVOS_DESVIO = Object.freeze(['MAIS_ANIMAIS', 'PASTO_FRACO', 'PERDA', 'AGUA_LONGE', 'PASTO_BOM', 'COCHO_RUIM', 'GADO_SAIU', 'OUTRO']);
@@ -99,7 +105,6 @@ export const comoLeituraPublica = (r) => ({
   ponto_suplementacao_id: r.ponto_suplementacao_id,
   data_leitura: diaDe(r.data_leitura),
   escore: r.escore,
-  acesso: r.acesso,
   estrutura: r.estrutura,
   observacoes: r.observacoes ?? null,
   registrado_por_nome: r.registrado_por_nome ?? null,
@@ -280,7 +285,7 @@ const gravarLeitura = async (tx, contexto, auth, entrada) => {
   }
 
   const escore = valorFechado(entrada.escore, 'escore', ESCORES, null);
-  const acesso = valorFechado(entrada.acesso, 'acesso', ACESSOS, 'BOM');
+  // Fatia 5b: `entrada.acesso` (app antigo, fila do aparelho) é ignorado: a coluna saiu.
   const estrutura = valorFechado(entrada.estrutura, 'estrutura', ESTRUTURAS, 'BOA');
   const observacoes = textoDoCorpo(entrada.observacoes, 'observacoes') ?? null;
   if (observacoes && [...observacoes].length > 2000) {
@@ -306,7 +311,6 @@ const gravarLeitura = async (tx, contexto, auth, entrada) => {
     ponto_suplementacao_id: ponto.id,
     data_leitura: new Date(`${dia}T00:00:00.000Z`),
     escore,
-    acesso,
     estrutura,
     observacoes,
     registrado_por_nome: nome,
@@ -346,6 +350,8 @@ export const criar = async (contexto, entrada) => {
     ponto_suplementacao_id: entrada.ponto_suplementacao_id ?? null,
     data_leitura: entrada.data_leitura ?? null,
     escore: entrada.escore ?? null,
+    // Fatia 5b: o acesso não é mais gravado, mas continua no fingerprint como sempre esteve. O reenvio de uma leitura
+    // de app antigo (com acesso) precisa casar com o recibo gravado antes da CONTRACT; tirar a chave daria 409.
     acesso: entrada.acesso ?? null,
     estrutura: entrada.estrutura ?? null,
     observacoes: entrada.observacoes ?? null,

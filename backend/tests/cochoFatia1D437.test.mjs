@@ -492,7 +492,8 @@ describe('D-PROD-437 — leitura de cocho', () => {
   test('T1-24 leitura antiga (só escore) continua: os campos novos voltam null; escore ainda obrigatório nesta fatia', async () => {
     const x = await cenario();
     const l = ok(await chamar('POST', '/leituras-cocho', x.token, { empresa_id: x.e.id, ponto_suplementacao_id: x.cocho.id, data_leitura: '2027-06-15', escore: 'VAZIO' }));
-    assert.deepEqual([l.escore, l.acesso, l.estrutura], ['VAZIO', 'BOM', 'BOA']);
+    assert.deepEqual([l.escore, l.estrutura], ['VAZIO', 'BOA']);
+    assert.equal(Object.hasOwn(l, 'acesso'), false, 'fatia 5b: o acesso saiu da leitura');
     for (const k of Object.keys(NOVOS_LEITURA)) assert.equal(l[k], null, `${k} deve ser null`);
     const semEscore = await chamar('POST', '/leituras-cocho', x.token, leitura(x, { escore: undefined, ...NOVOS_LEITURA }));
     assert.equal(semEscore.statusCode, 400, semEscore.body);
@@ -528,4 +529,5 @@ describe('D-PROD-437 — leitura de cocho', () => {
   });
 
   // T1-27 (escore/acesso/estrutura anuláveis no banco) fica para a fatia 4: é ALTER COLUMN em tabela antiga (CONTRACT).
+  // Fatia 5b: o acesso saiu de vez (DROP COLUMN na CONTRACT `20261208100000_leitura_cocho_acesso_contract`).
 });

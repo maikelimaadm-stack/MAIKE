@@ -19,8 +19,9 @@
  *        permissão a pílula não aparece; sem nenhuma, sem rodapé); as pílulas
  *        abrem os diálogos de hoje.
  *  CV-5. leitura: farol na primeira linha; "Últimas leituras" com data,
- *        ESCORE · ACESSO · ESTRUTURA, observação embaixo e "Excluir" (com
- *        permissão); avisos da última leitura abaixo do cartão.
+ *        ESCORE · ESTRUTURA, observação embaixo e "Excluir" (com permissão);
+ *        avisos da última leitura abaixo do cartão. Fatia 5b: o acesso saiu (nem
+ *        a leitura antiga guardada no aparelho com acesso o mostra).
  *  CV-6. último período fechado: a grade do v12 (produto, lançamento, real ×
  *        esperado com a cor e o texto do farol, custo por cab/dia em R$) e o
  *        resto do resumo de hoje; base g/cab/dia; sobra antiga e peso médio.
@@ -102,7 +103,7 @@ const fechado = (extra = {}) => evento('e-fechado', {
   custo_unitario_kg: 0.7, created_date: '2026-10-27T12:00:00.000Z', ...extra,
 });
 const leitura = (id, data_leitura, escore, extra = {}) => ({
-  id, empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura, escore, acesso: 'BOM', estrutura: 'BOA',
+  id, empresa_id: EMP, ponto_suplementacao_id: 'c1', data_leitura, escore, estrutura: 'BOA',
   created_date: `${data_leitura}T12:00:00.000Z`, registrado_por_nome: 'JOÃO', ...extra,
 });
 
@@ -322,9 +323,10 @@ describe('CV-4 — rodapé de pílulas', () => {
 });
 
 describe('CV-5 — leitura do cocho', () => {
-  it('farol na primeira linha; últimas leituras com escore · acesso · estrutura, observação e Excluir; avisos abaixo', async () => {
+  it('farol na primeira linha; últimas leituras com escore · estrutura, observação e Excluir; avisos abaixo; sem acesso (fatia 5b)', async () => {
     dados.cache.leiturasCocho = [
       leitura('l-1', '2026-11-09', 'CHEIO'),
+      // Fatia 5b: uma leitura antiga guardada no aparelho ainda pode ter `acesso`; a tela não o mostra mais.
       leitura('l-2', '2026-11-12', 'ADEQUADO', { acesso: 'RUIM', estrutura: 'REPARO', observacoes: 'Lama na entrada.' }),
     ];
     await noDialogo(cocho());
@@ -333,12 +335,12 @@ describe('CV-5 — leitura do cocho', () => {
     const farol = within(secao).getByTestId('farol-cocho');
     expect(farol.getAttribute('data-cor')).toBe('verde');
     const linhaFarol = /** @type {HTMLElement} */ (farol.closest('.mk-dp-linha'));
-    // v13: escore · acesso · estrutura em grade de 3 embaixo do título (a situação).
+    // v13: escore · estrutura em grade embaixo do título (a situação); o acesso saiu na fatia 5b.
     expect(linhaFarol.querySelector('.mk-dp-linha__sub')).toBeNull();
     const grade = within(secao).getByTestId('leitura-cocho-grade');
     expect(grade.className).toContain('mk-dp-c13-grade');
     expect(valorDe(grade, 'Escore')).toBe('Adequado');
-    expect(valorDe(grade, 'Acesso')).toBe('Ruim');
+    expect(within(grade).queryByText('Acesso')).toBeNull();
     expect(valorDe(grade, 'Estrutura')).toBe('Precisa de reparo');
     expect(linhaFarol.querySelector('.mk-dp-linha__val')?.textContent).toBe('12/11/2026 · JOÃO');
     expect(/** @type {HTMLElement} */ (linhaFarol.querySelector('.mk-dp-bolinha')).style.background).toBeTruthy();
@@ -348,11 +350,12 @@ describe('CV-5 — leitura do cocho', () => {
     const itens = within(screen.getByRole('list', { name: 'Últimas leituras' })).getAllByRole('listitem');
     expect(itens).toHaveLength(2);
     expect(within(itens[0]).getByText('12/11/2026')).toBeTruthy();
-    expect(within(itens[0]).getByText('ADEQUADO · RUIM · REPARO').className).toContain('mk-dp-c13-chip');
-    expect(within(itens[0]).getByText('Adequado · acesso ruim · estrutura precisa de reparo')).toBeTruthy();
+    expect(within(itens[0]).getByText('ADEQUADO · REPARO').className).toContain('mk-dp-c13-chip');
+    expect(within(itens[0]).getByText('Adequado · estrutura precisa de reparo')).toBeTruthy();
+    expect(within(itens[0]).queryByText(/acesso|RUIM/i)).toBeNull();
     expect(within(itens[0]).getByText('Lama na entrada.').className).toBe('mk-dp-cocho__obs-leitura');
     expect(within(itens[0]).getByRole('button', { name: 'Excluir a leitura de 12/11/2026' }).className).toContain('mk-dp-acao--perigo');
-    expect(within(itens[1]).getByText('CHEIO · BOM · BOA')).toBeTruthy();
+    expect(within(itens[1]).getByText('CHEIO · BOA')).toBeTruthy();
     // A bolinha de cada leitura é a cor do escore (CHEIO = azul).
     expect(/** @type {HTMLElement} */ (itens[1].querySelector('.mk-dp-bolinha')).style.background).toBe('rgb(37, 99, 235)');
     expect(COR_FAROL.azul).toBe('#2563eb');

@@ -40,6 +40,8 @@ const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));
 const NOME_LEITURA_COCHO_SOBRA = '20261206100000_leitura_cocho_sobra';
 /** D-PROD-438: a EXPAND do fator de consumo do grupo (1 coluna anulável na PosicaoRebanho), posterior a esta. */
 const NOME_POSICAO_FATOR_CONSUMO = '20261207100000_posicao_rebanho_fator_consumo';
+/** D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho (sai a coluna da LEITURACOCHO), posterior a esta. */
+const NOME_LEITURA_COCHO_ACESSO = '20261208100000_leitura_cocho_acesso_contract';
 /** D-PROD-437: as pastas posteriores a esta; sobem só antes do `migrate diff` (o schema do repositório já as tem). */
 const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_ren_teste';
@@ -200,7 +202,8 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
     assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT, 'a CONTRACT é a última pasta aplicada aqui (D-PROD-437: a EXPAND da leitura de cocho com sobra vem depois)');
     // D-PROD-437: a EXPAND da leitura de cocho com sobra, também posterior: agora 1.
     // D-PROD-438: a EXPAND do fator de consumo do grupo, também posterior: agora 2.
-    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO]);
+    // D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho, também posterior: agora 3.
+    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_LEITURA_COCHO_ACESSO]);
     assert.equal(PARTIDA.length, 90);
     const h = await historico();
     assert.equal(h.concluidas, 90);
@@ -276,8 +279,8 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
     await sql(`DELETE FROM "CADANIMAIS" WHERE id = 'lote-n'`);
 
     // D-PROD-437: o schema do repositório já tem as pastas posteriores (a EXPAND da leitura de cocho com sobra e, desde a
-    // D-PROD-438, a do fator de consumo do grupo); elas sobem agora, depois desta, para o `migrate diff` comparar o
-    // banco inteiro.
+    // D-PROD-438, a do fator de consumo do grupo; desde a D-PROD-442, a CONTRACT do acesso da leitura de cocho); elas
+    // sobem agora, depois desta, para o `migrate diff` comparar o banco inteiro.
     const todas = await aplicarPastas(URL_T, PASTAS);
     assert.equal(todas.status, 0, todas.saida);
     assert.equal((await historico()).concluidas, PASTAS.length);
