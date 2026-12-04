@@ -1,4 +1,4 @@
-FATIA 6 — Estoque: devolução e perda · branch claude/cocho-fatia-6-estoque · PR #PENDENTE
+FATIA 6 — Estoque: devolução e perda · branch claude/cocho-fatia-6-estoque · PR #538
 
 # Cocho de suplementação, fatia 6 (D-PROD-443)
 
