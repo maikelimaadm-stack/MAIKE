@@ -115,7 +115,21 @@ Conferidos com valor exato nas funções puras (`tests/smoke/passagensDoCocho.te
   - `cochoFatia1D437`: 26/26 (T1-09 passa a esperar 10 kg/dia, a regra nova; T1-13 espera o 409 do app antigo);
   - `cochoFatia2D438` 11/11; `cochoFatia3D439` 2/2; `suplementacaoCancelamentoCocho` 25/25; `suplementacaoCancelamentoCochoVinculos` 2/2; `leituraCochoNativo` 15/15;
   - rebanho: `rebanhoModeloNovoComandos` 12/12, `rebanhoModeloNovoIdentificador` 5/5, `r2eR5CancelamentoLedger` 8/8, `r1CorrecaoEntradaLote` 30/30, `rebanhoEtapa3b1ModeloUnico` 5/5, `exclusaoMovimentacaoLedger` 28/28, `entradaAnimaisLinhas` 9/9, `r2eR1ManejosLedger` 11/11, `r2eR5NascimentoMaternoLedger` 14/14, `motorEstornoCochoTransferencia` 13/13, `loteExclusaoCancelados` 19/19.
-- **Gates:** `import-integrity`, `rebanho-ssot`, `tenancy`, `sem-referencias-externas` e o typecheck do servidor passaram.
+- **Gates:** `import-integrity`, `rebanho-ssot`, `tenancy`, `sem-referencias-externas`, `source-closure` e o typecheck do servidor passaram.
+- **`npm run verify:all` local** (`aee6a1e63`):
+  - todas as etapas estáticas passaram (gates, tipos, lint, build);
+  - app: 444 arquivos, 5.158/5.158 testes;
+  - servidor: 2.555 de 2.563 passaram, 6 estão marcados "a fazer" e 2 falharam, os dois em arquivos que esta fatia não toca:
+    - `estoqueP0ReconciliacaoR2` RX: o mesmo das fatias 1 a 3. Ele mede as linhas de AuditLog lidas, e o banco local está cheio de rodadas anteriores;
+    - `gestaoP3Rodada2` R7: é um teste de tempo (cancelar tem de custar menos que confirmar), e a máquina estava carregada. Rodado sozinho logo depois: 13/13, com cancelar 748 ms contra confirmar 4.656 ms.
+
+    No CI, com banco limpo, os dois passam.
+- **CI da PR #533** (`aee6a1e63`): **verde em todos os jobs**:
+  - classify;
+  - estatico;
+  - smoke 1/2 e 2/2;
+  - backend 1/4 a 4/4;
+  - verify:all.
 
 ## Decisão
 
