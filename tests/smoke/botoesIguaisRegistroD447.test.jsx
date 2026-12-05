@@ -1,0 +1,111 @@
+/**
+ * D-PROD-447 — o proprietário: "nos cards e na tabela o botão fica de um jeito […] na visualização de registro fica de
+ * outro jeito […] tem que ficar a mesma formatação".
+ *
+ *  B1. Celular, tabela, cards e registro em leitura: a mesma barra — a linha da busca com Registro/Tabela/Cards e o
+ *      botão flutuante (Novo, Editar, Duplicar, Excluir). Nenhum botão de ação solto na barra antiga.
+ *  B2. Celular, registro em edição: a barra própria da edição continua (o botão flutuante não aparece).
+ *  B3. Computador: tabela, cards e registro com os mesmos botões de ação na barra.
+ */
+import React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome";
+import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
+
+/** @param {boolean} celular */
+const tela = (celular) =>
+  vi.stubGlobal("matchMedia", (consulta) => ({
+    matches: celular ? /max-width/.test(consulta) : /min-width/.test(consulta),
+    media: consulta,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** @param {{ viewMode: string, recordMode?: boolean, recordEditing?: boolean }} p */
+const montar = ({ viewMode, recordMode = false, recordEditing = false }) =>
+  render(
+    <CadastroListaChrome
+      {...BASE1_LISTA_INTEGRADA_VISUAL.chrome}
+      selectedCount={1}
+      viewMode={viewMode}
+      onViewModeChange={vi.fn()}
+      recordMode={recordMode}
+      recordEditing={recordEditing}
+      recordModeAvailable
+      cardsModeAvailable
+      onNew={vi.fn()}
+      onEdit={vi.fn()}
+      onDuplicate={vi.fn()}
+      onDelete={vi.fn()}
+      searchValue=""
+      searchCommittedValue=""
+      onSearchChange={vi.fn()}
+      onSearchApply={vi.fn()}
+      searchPlaceholder="Buscar…"
+    >
+      <div>conteúdo</div>
+    </CadastroListaChrome>,
+  );
+
+/** O que a tela mostra de botões de ação: na barra antiga e no botão flutuante. */
+const acoes = () => {
+  const barra = screen.getByTestId("b1-toolbar");
+  const naBarra = ["Editar", "Duplicar", "Excluir"].filter((n) => within(barra).queryByRole("button", { name: n }));
+  const dial = screen.queryByTestId("mk-dial");
+  const noDial = dial ? within(dial).queryAllByRole("button").map((b) => b.textContent.trim() || b.getAttribute("aria-label")) : [];
+  return { naBarra, dial: Boolean(dial), noDial, linhaBusca: Boolean(document.querySelector(".mk-v2-linha")) };
+};
+
+describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra", () => {
+  for (const [nome, props] of [
+    ["tabela", { viewMode: "table" }],
+    ["cards", { viewMode: "cards" }],
+    ["registro em leitura", { viewMode: "record", recordMode: true, recordEditing: false }],
+  ]) {
+    it(nome, () => {
+      tela(true);
+      montar(props);
+      const a = acoes();
+      expect(a.linhaBusca).toBe(true);
+      expect(a.dial).toBe(true);
+      expect(a.naBarra).toEqual([]);
+      expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Ações"]);
+      // Registro/Tabela/Cards uma vez só
+      expect(screen.getAllByRole("button", { name: "Registro" })).toHaveLength(1);
+    });
+  }
+});
+
+describe("B2 — celular: a edição do registro mantém a barra própria", () => {
+  it("sem botão flutuante e sem a linha da busca", () => {
+    tela(true);
+    montar({ viewMode: "record", recordMode: true, recordEditing: true });
+    const a = acoes();
+    expect(a.dial).toBe(false);
+    expect(a.linhaBusca).toBe(false);
+  });
+});
+
+describe("B3 — computador: os mesmos botões de ação na tabela, nos cards e no registro", () => {
+  for (const [nome, props] of [
+    ["tabela", { viewMode: "table" }],
+    ["cards", { viewMode: "cards" }],
+    ["registro em leitura", { viewMode: "record", recordMode: true, recordEditing: false }],
+  ]) {
+    it(nome, () => {
+      tela(false);
+      montar(props);
+      const a = acoes();
+      expect(a.dial).toBe(false);
+      expect(a.naBarra).toEqual(["Editar", "Duplicar", "Excluir"]);
+    });
+  }
+});

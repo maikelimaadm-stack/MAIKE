@@ -12749,4 +12749,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Onde:** `src/components/cadastro/base1/` (`B1Select`, `MgDatePicker`, `CadastroListaChrome`, `CadastroMobileDial`, `ImpressaoCadastroBase1`, `CadastroBase1Screen`, `FiltrosRapidos`, `Base1Cards`), `src/hooks/useEmpresaDaFolhaImpressa.js`, `src/components/financeiroGestao/CamposLancamento.jsx`, `src/components/gestao/GestaoFormParts.jsx`, `src/components/dynamic/DynamicFormRenderer.jsx`, `src/styles/base1-design-ajustes.css` e `base1-design-tokens.css`.
 - **Testes:** `tests/smoke/padronizacaoVisualD446.test.jsx` (V1 a V3: digitar, colar, limites, funções puras); `tests/smoke/base1ImpressaoPadrao.test.jsx` (da PR); os 11 arquivos que falhavam passam.
 
-<!-- Próxima decisão: D-PROD-447 -->
+## D-PROD-447 — O mesmo jeito dos botões na tabela, nos cards e no registro (celular)
+
+**Data:** 2026-12-05 · **Origem:** o proprietário: "nos cards e tabela o botão fica de um jeito […] e na visualização de registro fica de outro jeito, tem que ajustar isso, tem que ficar a mesma formatação".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-447 (o marcador da `main`). O marcador passa a D-PROD-448. Conferir de novo antes do merge (regra A5).
+
+- **O que estava diferente (capturas no computador e no celular, com o backend falso das capturas visuais):**
+  - **Computador:** tabela, cards e registro já tinham os mesmos botões (Novo, Editar, Duplicar, Excluir com o nome). Nada a mudar.
+  - **Celular:** a tabela e os cards usavam o modelo da D-PROD-446 (uma linha com a busca, Registro/Tabela/Cards e o ⚡, e o botão flutuante + com Novo, Editar, Duplicar, Excluir). O **registro em leitura** ficava com a barra antiga: uma fileira de botões redondos (+, editar, duplicar, excluir) em cima e a busca numa segunda linha.
+- **Decisão:** no celular, o registro em leitura usa o mesmo modelo da tabela e dos cards. A linha da busca e o botão flutuante valem nas três visualizações. A navegação ≪ ‹ n/N › ≫ do registro continua embaixo.
+- **Só a edição do registro fica com a barra própria:** ✕ e ✓ no topo, sem o botão flutuante, porque nela não há Novo, Duplicar nem Excluir.
+- **Paridade (R14):** é corte por largura de tela, igual no app e no site no celular.
+- **Onde:** `src/components/cadastro/base1/CadastroListaChrome.jsx` (`mobileV2` passa a valer também no registro em leitura).
+- **Testes:** `tests/smoke/botoesIguaisRegistroD447.test.jsx`:
+  - B1: celular, nas três visualizações, a mesma barra e o mesmo botão flutuante;
+  - B2: a edição do registro fica com a barra própria;
+  - B3: no computador, os mesmos botões nas três visualizações.
+  - O B1 do registro falha sem a mudança.
+
+<!-- Próxima decisão: D-PROD-448 -->
