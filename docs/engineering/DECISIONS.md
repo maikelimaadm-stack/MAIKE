@@ -12842,4 +12842,24 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - S1/S2: as opções com as classes do `.mk-dial`, a ordem da subida, o véu, e o mesmo ícone com `aria-expanded`;
   - S3: o CSS com o verde, a sombra, o giro e o véu do `.mk-dial`, sem o verde antigo.
 
-<!-- Próxima decisão: D-PROD-450 -->
+## D-PROD-450 — Sem zoom ao digitar no celular
+
+**Data:** 2026-12-05 · **Origem:** o proprietário: "no mobile, textos etc., quando vou digitar, ele fica dando zoom no campo, e não pode".
+
+> **Numeração:** o marcador da `main` indicava D-PROD-450. O marcador passa a D-PROD-451. Conferir de novo antes do merge (regra A5).
+
+- **Causa:** o celular aumenta a tela sozinho quando a letra do campo tocado é menor que 16 px. Os campos do sistema usam letra de 13 a 15 px, seguindo o desenho Base1. A página permitia zoom, e por isso o celular aproximava a tela a cada campo.
+- **Decisão:** o sistema trava o zoom da página: `maximum-scale=1, user-scalable=no` na etiqueta `viewport` do `index.html`.
+  - Vale para o app (que abre o mesmo `index.html`) e para o site no celular.
+  - O painel do proprietário (`apps/admin/index.html`) segue a mesma regra.
+- **Por que não aumentar a letra dos campos para 16 px:** mudaria o desenho de todos os formulários, que acabaram de ser padronizados (D-PROD-447 e D-PROD-448).
+- **O que não muda:**
+  - O mapa continua aproximando e afastando com dois dedos, porque usa o próprio gesto e não o zoom da página.
+  - O tamanho das letras não muda.
+  - O ajuste de tamanho de fonte do próprio celular continua valendo (`text-size-adjust: 100%`, D-PROD-175).
+- **Chegada:** o `index.html` vai junto da atualização automática, então chega ao app oficial sem APK novo.
+- **Paridade (R14):** igual no app, no site no computador e no site no celular. No computador, o zoom do navegador (Ctrl +) continua funcionando.
+- **Onde:** `index.html`, `apps/admin/index.html`.
+- **Testes:** `tests/smoke/semZoomNoCampoD450.test.js` (Z1 sistema, Z2 painel do proprietário).
+
+<!-- Próxima decisão: D-PROD-451 -->

@@ -9,7 +9,12 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-05) — MAIKE-SPEED-DIAL-MAPA: o "+" do Mapa Geral igual ao botão flutuante dos cadastros (D-PROD-449)
+## Missão ativa (2026-12-05) — MAIKE-SEM-ZOOM-NO-CAMPO: o celular não aumenta a tela ao digitar (D-PROD-450)
+
+- No celular, tocar num campo fazia a tela aumentar sozinha, porque a letra dos campos é menor que 16 px. O zoom da página fica travado no app e no site. O mapa continua aproximando com dois dedos, e as letras não mudam de tamanho.
+- Decisão: D-PROD-450. Relatório: [`MAIKE-SEM-ZOOM-NO-CAMPO-D450-REPORT.md`](./MAIKE-SEM-ZOOM-NO-CAMPO-D450-REPORT.md).
+
+## Missão concluída (2026-12-05) — MAIKE-SPEED-DIAL-MAPA: o "+" do Mapa Geral igual ao botão flutuante dos cadastros (D-PROD-449)
 
 - O "+" do editor do mapa abre Área, Ponto e Linha como o botão flutuante dos cadastros: etiquetas brancas, as opções subindo uma a uma, o véu leve com desfoque, e o + girando até virar ✕ com o botão preto.
 - O "+" do Mapa Geral e a "Nova tarefa" ficam com o mesmo verde e a mesma sombra.
