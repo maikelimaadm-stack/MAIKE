@@ -111,27 +111,20 @@
   background: none;
   cursor: pointer;
 }
-/* o nome numa etiqueta escura de letra branca; o botão redondo branco de 48 px */
-.mk-editor-mapa__opcao span {
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.8);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-  white-space: nowrap;
-  box-shadow: 0 3px 5px -1px rgba(0, 0, 0, 0.2), 0 6px 10px rgba(0, 0, 0, 0.14);
+/* D-PROD-449: as opções são as do botão flutuante dos cadastros (.mk-dial__item, .mk-dial__rotulo, .mk-dial__ic em
+   base1-design-ajustes.css): etiqueta branca, botão redondo branco de 44 px. Como só existem com o menu aberto, sobem
+   por animação (uma a uma, `--d`), no lugar da transição do .mk-dial. */
+.mk-dial-mapa .mk-dial__item {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: mk-dial-mapa-sobe 0.34s cubic-bezier(0.2, 1.35, 0.4, 1) var(--d, 0ms) both;
 }
-.mk-editor-mapa__opcao i {
-  width: var(--mk-mapa-botao, 52px);
-  height: var(--mk-mapa-botao, 52px);
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: #fff;
-  color: #1f2937;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+.mk-dial-mapa .mk-dial__rotulo { white-space: nowrap; line-height: 20px; }
+@keyframes mk-dial-mapa-sobe {
+  from { opacity: 0; transform: translateY(22px) scale(0.5); }
+  to { opacity: 1; transform: none; }
 }
 
 /* O mapa escurecido atrás das opções e das folhas. */
@@ -142,6 +135,18 @@
   pointer-events: auto;
 }
 .mk-editor-mapa__fundo--leve { background: rgba(0, 0, 0, 0.4); }
+/* D-PROD-449: o véu do botão flutuante dos cadastros (.mk-dial__veu): mais leve, com desfoque, entrando suave. */
+.mk-editor-mapa__fundo.mk-dial-mapa__veu {
+  background: rgba(15, 23, 42, 0.4);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  animation: mk-dial-mapa-veu 0.24s ease both;
+}
+@keyframes mk-dial-mapa-veu { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .mk-dial-mapa .mk-dial__item,
+  .mk-editor-mapa__fundo.mk-dial-mapa__veu { animation: none; }
+}
 
 /* A barra de baixo: presa na borda, de lado a lado, com os botões do sistema dividindo a largura. */
 .mk-editor-mapa__rodape {
@@ -363,7 +368,8 @@
   /* o "+" e as folhas: menu do computador, sem escurecer o mapa (um clique fora fecha) */
   .mk-editor-mapa--computador .mk-editor-mapa__fundo,
   .mk-editor-mapa--computador .mk-editor-mapa__fundo--leve { background: transparent; }
-  .mk-editor-mapa--computador .mk-editor-mapa__opcao span { padding: 7px 10px; font-size: 13.5px; }
+  .mk-editor-mapa--computador .mk-editor-mapa__fundo.mk-dial-mapa__veu { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .mk-editor-mapa--computador .mk-editor-mapa__opcao .mk-dial__rotulo { padding: 7px 10px; font-size: 13.5px; }
   .mk-editor-mapa--computador .mk-editor-mapa__folha {
     left: auto;
     right: 16px;

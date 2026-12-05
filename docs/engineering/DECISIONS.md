@@ -12805,4 +12805,40 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - M4: os dias fora do limite ficam apagados.
   - Os testes da transferência (G5-2) e do abastecimento (LM-3) foram ajustados para o campo novo.
 
-<!-- Próxima decisão: D-PROD-449 -->
+## D-PROD-449 — O "+" do Mapa Geral com o mesmo botão flutuante dos cadastros
+
+**Data:** 2026-12-05 · **Origem:** o proprietário: "os botões de + etc., efeitos do speed dial etc. não estão iguais".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-449 (o marcador da `main`). O marcador passa a D-PROD-450. Conferir de novo antes do merge (regra A5).
+
+- **O que estava diferente** (capturas a 390 px, o editor do mapa ao lado do botão flutuante dos cadastros da D-PROD-446):
+
+  | | Cadastros (`.mk-dial`) | "+" do editor do mapa (antes) |
+  |---|---|---|
+  | Botão | verde `#3fd95f`, sombra verde | verde `#3fbf5f`, sombra cinza |
+  | Ao abrir | fica preto e o + gira até virar ✕ | o + era trocado de repente por um ✕, e o botão continuava verde |
+  | Opções | etiqueta branca arredondada e botão redondo branco de 44 px | etiqueta preta quadrada e botão de 52 px |
+  | Entrada | sobem uma a uma, com mola | aparecem de uma vez |
+  | Fundo | véu leve com desfoque, entrando suave | preto a 80 %, de uma vez |
+  | Toque | o botão encolhe | nada |
+
+- **Decisão:** o "+" do editor do mapa (Área, Ponto, Linha) usa o desenho e os efeitos do botão flutuante dos cadastros.
+  - As opções usam as mesmas classes (`.mk-dial__item`, `.mk-dial__rotulo`, `.mk-dial__ic`).
+  - Elas sobem uma a uma por animação, porque só existem com o menu aberto.
+  - O véu é o do `.mk-dial` (leve, com desfoque).
+  - O "+" fica com o mesmo ícone, que gira 135° e fica preto ao abrir.
+  - O "+" do Mapa Geral e a pílula "Nova tarefa" passam ao mesmo verde e à mesma sombra.
+- **O que não mudou:**
+  - O lugar do botão continua na coluna da direita do mapa, acima de Atualizar, Localizar e Mover. O botão flutuante dos cadastros fica preso ao canto da tela, que no mapa já é dessa coluna.
+  - O tamanho continua o tamanho único dos botões do mapa.
+  - No computador, as opções abrem sem escurecer o mapa, como antes (D-PROD-405).
+  - A escolha do tipo de ponto continua numa folha de baixo.
+- **Paridade (R14):** é só CSS e marcação, igual no app e no site.
+- **Onde:**
+  - `src/components/mapa/EditorNoMapa.jsx`
+  - `src/styles/editor-no-mapa.css`, `src/styles/mapa-geral.css`, `src/styles/mapa-controles-v13.css`
+- **Testes:** `tests/smoke/speedDialMapaD449.test.jsx`:
+  - S1/S2: as opções com as classes do `.mk-dial`, a ordem da subida, o véu, e o mesmo ícone com `aria-expanded`;
+  - S3: o CSS com o verde, a sombra, o giro e o véu do `.mk-dial`, sem o verde antigo.
+
+<!-- Próxima decisão: D-PROD-450 -->

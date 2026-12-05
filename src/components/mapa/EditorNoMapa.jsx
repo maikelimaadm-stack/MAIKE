@@ -887,20 +887,22 @@ export default function EditorNoMapa({
       {/* parado: as ferramentas e o "+" (com as opções que sobem dele, com o mapa escurecido) */}
       {parado && !tocado && menu !== "pontos" && (
         <>
-          {menu === "mais" && <div className="mk-editor-mapa__fundo" onClick={() => setMenu(null)} />}
-          <div className="mk-editor-mapa__coluna">
+          {/* D-PROD-449: o mesmo botão flutuante dos cadastros (.mk-dial): véu com desfoque, as opções sobem uma a uma
+              (etiqueta branca + botão redondo branco) e o + gira até virar ✕, com o fundo escuro. */}
+          {menu === "mais" && <div className="mk-editor-mapa__fundo mk-dial-mapa__veu" onClick={() => setMenu(null)} />}
+          <div className={menu === "mais" ? "mk-editor-mapa__coluna mk-dial-mapa is-open" : "mk-editor-mapa__coluna mk-dial-mapa"}>
             {menu !== "mais" && ferramentas}
             {menu === "mais" && (
               <div className="mk-editor-mapa__opcoes" role="menu" aria-label="O que adicionar">
-                <Opcao icone={<Hexagon size={22} aria-hidden />} texto="Área" onClick={() => comecar("area")} />
-                <Opcao icone={<MapPin size={22} aria-hidden />} texto="Ponto" onClick={() => setMenu("pontos")} />
-                <Opcao icone={<Spline size={22} aria-hidden />} texto="Linha" onClick={() => comecar("linha")} />
+                <Opcao icone={<Hexagon aria-hidden />} texto="Área" atraso={2} onClick={() => comecar("area")} />
+                <Opcao icone={<MapPin aria-hidden />} texto="Ponto" atraso={1} onClick={() => setMenu("pontos")} />
+                <Opcao icone={<Spline aria-hidden />} texto="Linha" atraso={0} onClick={() => comecar("linha")} />
               </div>
             )}
             {pode?.novo && (
               <button type="button" className="mk-mapa-novo-ponto" aria-label={menu === "mais" ? "Fechar" : "Adicionar no mapa"} aria-expanded={menu === "mais"} data-testid="editor-mais"
                 onClick={() => setMenu((m) => (m === "mais" ? null : "mais"))}>
-                {menu === "mais" ? <X size={24} strokeWidth={2.4} aria-hidden /> : <Plus size={26} strokeWidth={2.4} aria-hidden />}
+                <Plus size={26} strokeWidth={2.4} aria-hidden />
               </button>
             )}
           </div>
@@ -1205,13 +1207,15 @@ function Mira() {
   );
 }
 
-/** Uma opção do "+": o nome numa etiqueta escura e o botão redondo branco com o ícone.
- * @param {{ icone: React.ReactNode, texto: string, onClick: () => void }} p */
-function Opcao({ icone, texto, onClick }) {
+/** Uma opção do "+", no desenho do botão flutuante dos cadastros (`.mk-dial__item`): etiqueta branca e botão redondo.
+ * `atraso`: a ordem em que sobe (0 = a mais perto do +).
+ * @param {{ icone: React.ReactNode, texto: string, onClick: () => void, atraso?: number }} p */
+function Opcao({ icone, texto, onClick, atraso = 0 }) {
   return (
-    <button type="button" role="menuitem" className="mk-editor-mapa__opcao" onClick={onClick}>
-      <span>{texto}</span>
-      <i aria-hidden>{icone}</i>
+    <button type="button" role="menuitem" className="mk-editor-mapa__opcao mk-dial__item" onClick={onClick}
+      style={/** @type {React.CSSProperties} */ ({ "--d": `${atraso * 38}ms` })}>
+      <span className="mk-dial__rotulo">{texto}</span>
+      <span className="mk-dial__ic" aria-hidden>{icone}</span>
     </button>
   );
 }

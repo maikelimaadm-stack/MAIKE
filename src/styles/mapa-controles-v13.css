@@ -252,6 +252,9 @@
 .mk-mapa--v13 .mk13-btn:not(#mk13a) svg,
 .mk-mapa--v13 .mk-mapa-regua:not(#mk13a) svg { width: 22px; height: 22px; }
 .mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) svg { width: 26px; height: 26px; }
+/* D-PROD-449: o "+" com a sombra verde do botão flutuante dos cadastros (.mk-dial__fab); aberto, a sombra escura */
+.mk-mapa--v13 .mk-mapa-novo-ponto:not(#mk13a) { box-shadow: 0 6px 16px rgba(22, 163, 74, 0.35); }
+.mk-mapa--v13 .mk-mapa-novo-ponto[aria-expanded="true"]:not(#mk13a) { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .mk-mapa--v13 .mk13-btn + .mk13-btn::before { display: none; }
 .mk-mapa--v13 .mk13-btn:hover:not(#mk13a) { background: #f8fafc; }
 /* Ligado (Mover, Minha localização, ímã) = o verde dos botões do sistema, com o ícone branco. */

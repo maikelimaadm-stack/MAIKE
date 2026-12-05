@@ -544,11 +544,12 @@
   padding: 0 18px;
   border: 0;
   border-radius: 999px;
-  background: #3fbf5f;
+  /* D-PROD-449: o verde e a sombra do botão flutuante dos cadastros */
+  background: #3fd95f;
   color: #fff;
   font-size: 14px;
   font-weight: 700;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 6px 18px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 6px 16px rgba(22, 163, 74, 0.35);
   pointer-events: auto;
   cursor: pointer;
 }
@@ -567,11 +568,22 @@
   justify-content: center;
   border: 0;
   border-radius: 999px;
-  background: #3fbf5f;
+  /* D-PROD-449: o verde, a sombra e o toque do botão flutuante dos cadastros (.mk-dial__fab) */
+  background: #3fd95f;
   color: #fff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 6px 18px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 6px 16px rgba(22, 163, 74, 0.35);
   pointer-events: auto;
   cursor: pointer;
+  transition: transform 0.16s ease, background 0.22s ease, box-shadow 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.mk-mapa-novo-ponto:active { transform: scale(0.9); }
+.mk-mapa-novo-ponto svg { transition: transform 0.32s cubic-bezier(0.3, 1.5, 0.5, 1); }
+/* aberto: fundo escuro e o + gira até virar ✕ (como o .mk-dial.is-open) */
+.mk-mapa-novo-ponto[aria-expanded="true"] { background: #111; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.mk-mapa-novo-ponto[aria-expanded="true"] svg { transform: rotate(135deg); }
+@media (prefers-reduced-motion: reduce) {
+  .mk-mapa-novo-ponto, .mk-mapa-novo-ponto svg { transition: none; }
 }
 .mk-mapa-novo-ponto:focus-visible { outline: 2px solid #166534; outline-offset: 2px; }
 

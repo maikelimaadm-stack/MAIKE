@@ -9,7 +9,13 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-05) — MAIKE-PADRONIZACAO-MAPA-GERAL: o mesmo campo de data em todos os formulários do mapa (D-PROD-448)
+## Missão ativa (2026-12-05) — MAIKE-SPEED-DIAL-MAPA: o "+" do Mapa Geral igual ao botão flutuante dos cadastros (D-PROD-449)
+
+- O "+" do editor do mapa abre Área, Ponto e Linha como o botão flutuante dos cadastros: etiquetas brancas, as opções subindo uma a uma, o véu leve com desfoque, e o + girando até virar ✕ com o botão preto.
+- O "+" do Mapa Geral e a "Nova tarefa" ficam com o mesmo verde e a mesma sombra.
+- Decisão: D-PROD-449. Relatório: [`MAIKE-SPEED-DIAL-MAPA-D449-REPORT.md`](./MAIKE-SPEED-DIAL-MAPA-D449-REPORT.md).
+
+## Missão concluída (2026-12-05) — MAIKE-PADRONIZACAO-MAPA-GERAL: o mesmo campo de data em todos os formulários do mapa (D-PROD-448)
 
 - Os formulários abertos pelo Mapa Geral passam a usar o calendário Base1 (dd/mm/aaaa) no lugar do campo de data do navegador. São onze: Pesagem, Movimentação, Identificador, os lançamentos de lote, Tarefa, Transferência, Abastecimento e Leitura do cocho, Bebedouro e Medição de forragem.
 - Campos, escolhas e botões desses formulários já estavam no padrão. No calendário, o dia fora do limite fica apagado.
