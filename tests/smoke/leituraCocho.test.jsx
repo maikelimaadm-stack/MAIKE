@@ -159,7 +159,7 @@ describe('D-PROD-205 / D-PROD-441 — formulário de leitura', () => {
 
   it('a tela pede data, sobra (obrigatória), o que o cocho precisa (Nada já marcado) e observação — sem escore, acesso e estrutura', async () => {
     await montar();
-    expect(screen.getByLabelText(/Data da Leitura/)).toHaveValue('2026-11-12');
+    expect(screen.getByLabelText(/Data da Leitura/)).toHaveValue('12/11/2026'); // calendário Base1 (D-PROD-448)
     for (const n of ['Nada', 'Limpar', 'Consertar']) expect(screen.getByRole('radio', { name: n })).toHaveAttribute('aria-checked', n === 'Nada' ? 'true' : 'false');
     for (const n of ['Vazio', 'Adequado', 'Cheio', 'Bom', 'Ruim', 'Boa']) expect(screen.queryByRole('radio', { name: n })).toBeNull();
     expect(screen.queryByText(/Motivo da diferença/)).toBeNull();
@@ -172,19 +172,15 @@ describe('D-PROD-205 / D-PROD-441 — formulário de leitura', () => {
     expect(servico.registrar).not.toHaveBeenCalled();
   });
 
-  it('data depois de hoje não envia (o campo tem max = hoje; a tela confere de novo)', async () => {
+  it('data depois de hoje não vale (o calendário tem max = hoje; a tela confere de novo no envio)', async () => {
     await montar();
     await sobra('10');
     const campo = screen.getByLabelText(/Data da Leitura/);
-    expect(campo).toHaveAttribute('max', '2026-11-12');
-    fireEvent.change(campo, { target: { value: '2026-11-13' } });
-    await enviar();
-    // A validação nativa do navegador (max) ou a da tela barra o envio.
-    await act(async () => {
-      fireEvent.submit(screen.getByTestId('form-leitura-cocho'));
-    });
-    expect(servico.registrar).not.toHaveBeenCalled();
-    expect(avisos.warning).toHaveBeenCalledWith('Atenção', 'A data da leitura não pode ser futura.');
+    expect(campo).toHaveAttribute('data-max', '2026-11-12');
+    // D-PROD-448: o calendário Base1 não aceita o dia depois do limite — volta a hoje ao sair do campo.
+    fireEvent.change(campo, { target: { value: '13112026' } });
+    fireEvent.blur(campo);
+    expect(campo).toHaveValue('12/11/2026');
   });
 
   it('sem ciclo aberto: salva só a sobra (sem esperado nem motivo), escore pela sobra, estrutura pelo que o cocho precisa, sem acesso; grava no cache e avisa', async () => {

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import {
   LancLoteAviso,
@@ -915,13 +916,12 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
             </button>
 
             <LancField label="Data do abastecimento" required>
-              <Input
-                type="date"
+              <B1DatePicker
                 aria-label="Data em que o sal foi colocado no cocho"
                 value={formData.data_lancamento}
-                onChange={(e) => {
+                onChange={(v) => {
                   dataLancamentoEditada.current = true;
-                  setFormData((prev) => ({ ...prev, data_lancamento: e.target.value }));
+                  setFormData((prev) => ({ ...prev, data_lancamento: v }));
                 }}
                 className={LL_CTL}
               />

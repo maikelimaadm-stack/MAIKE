@@ -12768,4 +12768,41 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - B3: no computador, os mesmos botões nas três visualizações.
   - O B1 do registro falha sem a mudança.
 
-<!-- Próxima decisão: D-PROD-448 -->
+## D-PROD-448 — Mapa Geral no padrão Base1: o mesmo campo de data em todos os formulários
+
+**Data:** 2026-12-05 · **Origem:** o proprietário: "consegue ajustar a padronização agora de campos, botões etc. para o meu Mapa Geral".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-448 (o marcador da `main`). O marcador passa a D-PROD-449. Conferir de novo antes do merge (regra A5).
+
+- **O que foi conferido nos formulários abertos pelo Mapa Geral** (lotes, mapa, suplementação, bebedouros, pastagem):
+  - **Campos de texto e número:** já eram `LancField` (rótulo dentro, padrão Base1). Nada a mudar.
+  - **Escolhas:** já eram `B1Select`, direto ou pelo `SelectDoMotor` (ponto, linha, pontos em lote). Ficam de fora, de propósito:
+    - o seletor do assistente de importação de áreas, que é Radix por causa do toque no celular dentro do diálogo (D-PROD-90);
+    - as escolhas das ações em lote da seleção de áreas no mapa, no mesmo tipo de diálogo.
+  - **Botões:** os do rodapé e do cabeçalho já eram os do lançamento (`LancLoteRodape`: ✕ e ✓). Nada a mudar.
+  - **Data: era o que destoava.** Onze campos usavam o campo de data do navegador, cada um com a cara do aparelho: Pesagem, Movimentação, Identificador do grupo, os lançamentos de lote pelo `CardData` (Morte, Abate, Nascimento, Mudança de categoria…), Tarefa, Transferência do depósito, Abastecimento do cocho, Leitura do cocho, Bebedouro e Medição de forragem.
+- **Decisão:**
+  - Todos esses campos passam ao calendário Base1 (`B1DatePicker`), o mesmo dos cadastros e lançamentos do restante do sistema: dd/mm/aaaa, a data digitada vale na hora e o quadro do calendário abre no ícone.
+  - O valor continua AAAA-MM-DD, então nada muda no que é gravado.
+  - Sai o ícone de calendário solto por cima do campo (`.mk-mv__data-ic`): o calendário traz o próprio botão.
+- **Os limites continuam valendo:**
+  - "Data não pode ser futura" (transferência, identificador, leitura do cocho, medição de forragem) usa o `max` do calendário.
+  - No quadro, o dia fora do limite e o "Hoje" fora do limite ficam apagados.
+  - As setas ↑ ↓ também respeitam o limite. Antes, o quadro aceitava qualquer dia.
+  - A conferência no salvar continua lá.
+- **O que não mudou:** o campo de hora da tarefa e do bebedouro continua o do navegador, porque o Base1 não tem campo de hora próprio.
+- **Paridade (R14):** é o mesmo componente no app, no site no computador e no site no celular.
+- **Onde:**
+  - `src/components/lotes/{LancLotePadrao,FormularioPesagem,FormularioMovimentacaoLote,IdentificadorGrupoForm}.jsx`
+  - `src/components/mapa/{FormularioTarefaMapa,FormularioTransferenciaDeposito}.jsx`
+  - `src/components/suplementacao/{FormularioLancamentoSuplementacao,FormularioLeituraCocho}.jsx`
+  - `src/components/bebedouros/FormularioLancamentoBebedouro.jsx`, `src/components/pastagem/FormularioMedicaoForragem.jsx`
+  - `src/components/cadastro/base1/{MgDatePicker,B1CalendarioDoSistema}.jsx` (limites no quadro e nas setas)
+- **Testes:** `tests/smoke/padronizacaoMapaGeralD448.test.jsx`:
+  - M1: nenhum campo de data do navegador nas pastas do mapa;
+  - M2: o `CardData` mostra dd/mm/aaaa e aceita a data digitada;
+  - M3: as setas respeitam o `max`;
+  - M4: os dias fora do limite ficam apagados.
+  - Os testes da transferência (G5-2) e do abastecimento (LM-3) foram ajustados para o campo novo.
+
+<!-- Próxima decisão: D-PROD-449 -->

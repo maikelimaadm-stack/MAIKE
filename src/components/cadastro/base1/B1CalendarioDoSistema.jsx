@@ -28,9 +28,13 @@ const lerIso = (v) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(`${v.slice(0, 10)
  * @param {string} props.valor ISO AAAA-MM-DD
  * @param {(iso: string) => void} props.escolher
  * @param {Date} [props.inicial]
+ * @param {string} [props.min] primeiro dia que pode ser escolhido (AAAA-MM-DD); os de antes ficam apagados
+ * @param {string} [props.max] último dia que pode ser escolhido (AAAA-MM-DD)
  */
-export function B1CalendarioDoSistema({ valor, escolher, inicial }) {
+export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, min = undefined, max = undefined }) {
   const hoje = new Date();
+  // D-PROD-448: fora do limite (ex.: "data não pode ser futura") o dia não se escolhe.
+  const pode = (/** @type {string} */ iso) => (!min || iso >= min) && (!max || iso <= max);
   const escolhido = lerIso(valor);
   const base = escolhido ?? inicial ?? hoje;
   const [mes, setMes] = useState(() => new Date(base.getFullYear(), base.getMonth(), 1));
@@ -106,6 +110,7 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial }) {
                 aria-pressed={marcado}
                 data-fora={fora ? "" : undefined}
                 data-hoje={!marcado && mesmoDia(hoje, d) ? "" : undefined}
+                disabled={!pode(isoDe(d))}
                 onClick={() => escolher(isoDe(d))}
               >
                 {d.getDate()}
@@ -163,7 +168,7 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial }) {
         </div>
       ) : null}
       <div className="b1-cal-rodape">
-        <button type="button" className="b1-cal-link" onClick={() => escolher(isoDe(hoje))}>
+        <button type="button" className="b1-cal-link" disabled={!pode(isoDe(hoje))} onClick={() => escolher(isoDe(hoje))}>
           Hoje
         </button>
         <button type="button" className="b1-cal-link" onClick={() => escolher("")}>
@@ -177,5 +182,5 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial }) {
 /** Painel vidro padrão para `MgDatePicker` (paridade `painelDoCalendarioPadrao`). */
 export const painelCalendarioCentralVendas = {
   className: "cadastro-b1 mg-b1-glass-pop b1-calendario outline-none",
-  desenhar: ({ valor, escolher }) => <B1CalendarioDoSistema valor={valor} escolher={escolher} />,
+  desenhar: ({ valor, escolher, min = undefined, max = undefined }) => <B1CalendarioDoSistema valor={valor} escolher={escolher} min={min} max={max} />,
 };

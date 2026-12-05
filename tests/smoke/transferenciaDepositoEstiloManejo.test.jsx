@@ -235,9 +235,11 @@ describe('TM-3 — corpo: LancLoteForm com os campos em LancField', () => {
     controles.forEach((controle, i) => {
       expect(caixas[i].querySelector('.mg-field__control')?.contains(controle)).toBe(true);
       // Mesma classe dos controles do manejo (LL_CTL): sem borda nem sombra próprias, dentro da caixa.
-      for (const classe of LL_CTL.split(' ')) expect(controle.classList.contains(classe)).toBe(true);
+      // A data (calendário Base1, D-PROD-448) leva a classe na moldura do campo, em volta do texto.
+      const alvo = i === 0 ? /** @type {HTMLElement} */ (controle.parentElement) : controle;
+      for (const classe of LL_CTL.split(' ')) expect(alvo.classList.contains(classe)).toBe(true);
     });
-    expect(/** @type {HTMLInputElement} */ (controles[0]).type).toBe('date');
+    expect(controles[0].classList.contains('mg-dp-field')).toBe(true);
     expect(controles[4].getAttribute('placeholder')).toBe('0,00');
     // Produto e Unidade: o campo de escolha do manejo (B1Select), como Categoria e Causa na Morte e na Pesagem.
     expect(controles[2].classList.contains('b1-select-btn')).toBe(true);
@@ -326,9 +328,10 @@ describe('TM-5 — o ✓ do cabeçalho envia, com as validações e mensagens de
     await recusa('Selecione o local.');
     await escolherLocal(dialogo, /^Local de Destino/, LOCAL_RETIRO.nome);
     const data = /** @type {HTMLInputElement} */ (campo(dialogo, /^Data da movimentação/));
-    expect(data.value).toBe(HOJE);
-    expect(data.getAttribute('max')).toBe(HOJE);
+    expect(data.value).toBe(HOJE.split('-').reverse().join('/'));
+    expect(data.getAttribute('data-max')).toBe(HOJE);
     fireEvent.change(data, { target: { value: '' } });
+    fireEvent.blur(data);
     await recusa('Informe a data da movimentação.');
     fireEvent.change(data, { target: { value: HOJE } });
     await recusa('Selecione um produto.');

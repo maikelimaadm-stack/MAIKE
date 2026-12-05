@@ -81,7 +81,8 @@ const montarTransferencia = async (direcao, onSuccess = () => {}) => {
   await assentar();
   return client;
 };
-const campoData = () => /** @type {HTMLInputElement} */ (document.querySelector('input[type="date"]'));
+/** O calendário Base1 (D-PROD-448): mostra dd/mm/aaaa; o limite fica em `data-max`. */
+const campoData = () => /** @type {HTMLInputElement} */ (document.querySelector('input.mg-dp-field'));
 const opcoesDoLocal = () => Array.from(/** @type {HTMLSelectElement} */ (screen.getByLabelText('BUSCAR LOCAL...')).options).map((o) => o.textContent);
 
 beforeEach(() => {
@@ -127,21 +128,24 @@ describe('G5-1 — rótulo das áreas na saída de estoque do lançamento', () =
 describe('G5-2 — data padrão da transferência no dia da fazenda', () => {
   it('às 21h30 em São Paulo (já 17/11 em UTC) sugere 16/11 e limita o campo a hoje', async () => {
     await montarTransferencia('entrada');
-    expect(campoData().value).toBe('2026-11-16');
-    expect(campoData().getAttribute('max')).toBe('2026-11-16');
+    expect(campoData().value).toBe('16/11/2026');
+    expect(campoData().getAttribute('data-max')).toBe('2026-11-16');
   });
 
-  it('data futura é recusada com mensagem clara, sem chamar o servidor', async () => {
+  it('data futura não é aceita pelo calendário: o envio segue com hoje (D-PROD-448)', async () => {
     await montarTransferencia('saida');
     fireEvent.change(screen.getByLabelText('BUSCAR LOCAL...'), { target: { value: LOCAL_ATIVO.id } });
     await assentar();
     const [produto] = screen.getAllByLabelText('produto-ou-unidade');
     fireEvent.change(produto, { target: { value: PRODUTO.id } });
     fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '10' } });
-    fireEvent.change(campoData(), { target: { value: '2026-11-17' } });
+    fireEvent.change(campoData(), { target: { value: '17112026' } });
+    fireEvent.blur(campoData());
+    expect(campoData().value).toBe('16/11/2026');
     await act(async () => { fireEvent.submit(campoData().closest('form')); });
-    expect(h.toastError).toHaveBeenCalledWith('A data da movimentação não pode ser futura.');
-    expect(h.registrar).not.toHaveBeenCalled();
+    await assentar();
+    expect(h.toastError).not.toHaveBeenCalledWith('A data da movimentação não pode ser futura.');
+    expect(h.registrar.mock.calls[0][0]).toMatchObject({ dataMovimentacao: '2026-11-16' });
   });
 });
 

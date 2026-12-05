@@ -674,7 +674,7 @@ describe("Lançar por cima do detalhe, no desenho do manejo (D-PROD-222)", () =>
     await screen.findByText("189 cab");
     await clicar(screen.getByRole("button", { name: "Lançar" }));
     const lanc = ultimoDialogo();
-    expect(within(lanc).getByLabelText(/^Data/)).toHaveValue(hoje);
+    expect(within(lanc).getByLabelText(/^Data/)).toHaveValue(hoje.split("-").reverse().join("/")); // calendário Base1 (D-PROD-448)
     expect(within(lanc).getByLabelText(/^Hora/)).toHaveValue(agora);
     expect(within(lanc).getByRole("combobox", { name: /^Tipo/ })).toHaveTextContent("Inspeção");
     expect(within(lanc).getByRole("combobox", { name: /^Status/ })).toHaveTextContent("Concluído");

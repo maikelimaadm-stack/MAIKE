@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteGrade, LancLoteSegmento, LancLoteAviso, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { notifyError, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
@@ -161,7 +162,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
         ) : cultura || alturasDoPasto ? <> — sem alturas no cadastro</> : null}
       </LancLoteAviso>
       <LancField label="Data da Medição" required>
-        <Input type="date" value={form.data_medicao} max={hoje || undefined} onChange={(e) => muda("data_medicao")(e.target.value)} className={LL_CTL} required />
+        <B1DatePicker value={form.data_medicao} max={hoje || undefined} onChange={muda("data_medicao")} className={LL_CTL} required />
       </LancField>
       <LancLoteSegmento
         rotulo="Como foi avaliado" required name="metodo"

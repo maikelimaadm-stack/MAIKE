@@ -9,7 +9,13 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-05) — MAIKE-BOTOES-IGUAIS: o mesmo jeito dos botões na tabela, nos cards e no registro (D-PROD-447)
+## Missão ativa (2026-12-05) — MAIKE-PADRONIZACAO-MAPA-GERAL: o mesmo campo de data em todos os formulários do mapa (D-PROD-448)
+
+- Os formulários abertos pelo Mapa Geral passam a usar o calendário Base1 (dd/mm/aaaa) no lugar do campo de data do navegador. São onze: Pesagem, Movimentação, Identificador, os lançamentos de lote, Tarefa, Transferência, Abastecimento e Leitura do cocho, Bebedouro e Medição de forragem.
+- Campos, escolhas e botões desses formulários já estavam no padrão. No calendário, o dia fora do limite fica apagado.
+- Decisão: D-PROD-448. Relatório: [`MAIKE-PADRONIZACAO-MAPA-GERAL-D448-REPORT.md`](./MAIKE-PADRONIZACAO-MAPA-GERAL-D448-REPORT.md).
+
+## Missão concluída (2026-12-05) — MAIKE-BOTOES-IGUAIS: o mesmo jeito dos botões na tabela, nos cards e no registro (D-PROD-447)
 
 - No celular, o registro em leitura passa a ter a mesma barra da tabela e dos cards: a linha da busca com Registro/Tabela/Cards e o ⚡, e o botão flutuante + com Novo, Editar, Duplicar e Excluir.
 - A edição do registro continua com ✕ e ✓ no topo. No computador as três visualizações já eram iguais.

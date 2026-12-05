@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { ArrowDown, Calendar, ChevronDown, Lock, Search, X } from "lucide-react";
+import { ArrowDown, ChevronDown, Lock, Search, X } from "lucide-react";
 import MobileSheet from "@/components/common/MobileSheet";
 import { listarTodosPontosSuplementacao } from "@/services/mapaService";
 import { listarEventosSuplementacao } from "@/services/loteManejoService";
@@ -10,6 +10,7 @@ import { LancLoteForm, LancLoteRodape, LancLoteAviso, LL_CTL } from "@/component
 import B1Select from "@/components/cadastro/base1/B1Select";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { cochosDoPasto } from "@/components/mapa/detalhes-lote/suplementacaoDoPasto";
@@ -278,9 +279,8 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
           <section className="mk-mv__card mk-mv__card--linha">
             <div className="mk-mv__data">
               <FL label="Data da Movimentação" required>
-                <Input type="date" value={formData.data_movimentacao} onChange={(e) => setFormData({ ...formData, data_movimentacao: e.target.value })} className={LL_CTL} required />
+                <B1DatePicker value={formData.data_movimentacao} onChange={(v) => setFormData((prev) => ({ ...prev, data_movimentacao: v }))} className={LL_CTL} required />
               </FL>
-              <Calendar size={18} className="mk-mv__data-ic" aria-hidden />
             </div>
             <label className="mk-mv__todos">
               <span>Mover todos? <span className="req">*</span></span>
