@@ -15,6 +15,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
 import { ROTULO_FOTO_GUARDADA } from "@/components/tarefas/FotosTarefaGaleria";
 import useFotosGuardadasDaTarefa from "@/hooks/useFotosGuardadasDaTarefa";
@@ -505,7 +506,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
         </FL>
 
         <FL label="Prazo previsto">
-          <Input type="date" value={formData.data_prevista} onChange={(e) => { const valor = e.target.value; setFormData((prev) => ({ ...prev, data_prevista: valor, hora_prevista: valor ? prev.hora_prevista : "" })); }} className={LL_CTL} />
+          <B1DatePicker value={formData.data_prevista} onChange={(valor) => setFormData((prev) => ({ ...prev, data_prevista: valor, hora_prevista: valor ? prev.hora_prevista : "" }))} className={LL_CTL} />
         </FL>
 
         {/* D-PROD-398: a hora do prazo (opcional) só aparece com a data. */}

@@ -43,7 +43,9 @@ vi.mock('@/apis/_core/nativeHttpClient.js', async (importOriginal) => ({
 
 const PONTO = { id: 'p1', empresa_id: 'emp-1', nome_ponto: 'COCHO 1', categoria_ponto: 'COCHO', area_vinculada_ids: ['area-a'], produto_padrao: 'SAL MINERAL' };
 const assentar = () => act(async () => { await new Promise((r) => setTimeout(r, 60)); });
-const campoData = () => /** @type {HTMLInputElement} */ (document.querySelectorAll('input[type="date"]')[0]);
+/** O calendário Base1 (D-PROD-448) mostra dd/mm/aaaa; `diaDoCampo` lê o dia (AAAA-MM-DD). */
+const campoData = () => /** @type {HTMLInputElement} */ (document.querySelectorAll('input.mg-dp-field')[0]);
+const diaDoCampo = () => campoData().value.split('/').reverse().join('-');
 
 const montar = async () => {
   const { default: FormularioLancamentoSuplementacao } = await import('@/components/suplementacao/FormularioLancamentoSuplementacao');
@@ -85,11 +87,11 @@ describe('data padrão do lançamento no fuso da fazenda', () => {
     empresas.resposta = async () => [{ id: 'emp-1', nome: 'FAZENDA', fuso_horario: 'America/Cuiaba' }];
     expect(hojeNoFuso(null)).toBe('2026-11-13');
     await montar();
-    expect(campoData().value).toBe('2026-11-12');
+    expect(diaDoCampo()).toBe('2026-11-12');
 
     const nivel = calcularNivelCocho({
       ponto: PONTO,
-      eventos: [{ ponto_suplementacao_id: 'p1', data_lancamento: campoData().value, quantidade_total_kg: 100, sobra_kg: 0, dias_periodo: null, consumo_esperado_pv_kg: 20 }],
+      eventos: [{ ponto_suplementacao_id: 'p1', data_lancamento: diaDoCampo(), quantidade_total_kg: 100, sobra_kg: 0, dias_periodo: null, consumo_esperado_pv_kg: 20 }],
       hoje: hojeNoFuso('America/Cuiaba'),
     });
     expect(nivel.estado).toBe('ciclo_aberto');
@@ -99,7 +101,7 @@ describe('data padrão do lançamento no fuso da fazenda', () => {
   it('LD-2 — empresa sem fuso: relógio do navegador', async () => {
     empresas.resposta = async () => [{ id: 'emp-1', nome: 'FAZENDA', fuso_horario: null }];
     await montar();
-    expect(campoData().value).toBe('2026-11-13');
+    expect(diaDoCampo()).toBe('2026-11-13');
   });
 
   it('LD-3 — a data escolhida antes de o fuso chegar é mantida', async () => {
@@ -107,20 +109,20 @@ describe('data padrão do lançamento no fuso da fazenda', () => {
     let liberar = () => {};
     empresas.resposta = () => new Promise((resolve) => { liberar = resolve; });
     await montar();
-    expect(campoData().value).toBe('2026-11-13');
+    expect(diaDoCampo()).toBe('2026-11-13');
     await act(async () => { fireEvent.change(campoData(), { target: { value: '2026-11-10' } }); });
     await act(async () => { liberar([{ id: 'emp-1', nome: 'FAZENDA', fuso_horario: 'America/Cuiaba' }]); });
     await assentar();
-    expect(campoData().value).toBe('2026-11-10');
+    expect(diaDoCampo()).toBe('2026-11-10');
   });
   it('LD-4 — virada do dia com o formulário aberto: a data mostrada não muda sozinha', async () => {
     empresas.resposta = async () => [{ id: 'emp-1', nome: 'FAZENDA', fuso_horario: 'America/Cuiaba' }];
     await montar();
-    expect(campoData().value).toBe('2026-11-12');
+    expect(diaDoCampo()).toBe('2026-11-12');
     // 04:05 UTC de 13/11 = 00:05 de 13/11 em Cuiabá; foco na janela relê o dia.
     vi.setSystemTime(new Date('2026-11-13T04:05:00.000Z'));
     await act(async () => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); });
     await assentar();
-    expect(campoData().value).toBe('2026-11-12');
+    expect(diaDoCampo()).toBe('2026-11-12');
   });
 });

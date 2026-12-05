@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { LancLoteForm, LancLoteSegmento, LancLoteAviso, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { notifyError, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
@@ -224,11 +225,10 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
   return (
     <LancLoteForm onSubmit={enviar} data-testid="form-leitura-cocho">
       <LancField label="Data da Leitura" required error={erroCampo === "data_leitura"}>
-        <Input
-          type="date"
+        <B1DatePicker
           value={form.data_leitura}
           max={hoje || undefined}
-          onChange={(e) => muda("data_leitura")(e.target.value)}
+          onChange={muda("data_leitura")}
           className={LL_CTL}
           required
         />

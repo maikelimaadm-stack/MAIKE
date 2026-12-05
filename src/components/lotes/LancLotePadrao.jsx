@@ -1,7 +1,8 @@
 import React from "react";
 import { Input } from "@/components/ui/input";
-import { Calendar, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 
 /**
@@ -65,9 +66,8 @@ export function CardData({ rotulo, value, onChange, children }) {
     <section className="mk-mv__card">
       <div className="mk-mv__data">
         <LancField label={rotulo} required>
-          <Input type="date" value={value} onChange={(e) => onChange(e.target.value)} className={LL_CTL} required />
+          <B1DatePicker value={value} onChange={onChange} className={LL_CTL} required />
         </LancField>
-        <Calendar size={18} className="mk-mv__data-ic" aria-hidden />
       </div>
       {children}
     </section>

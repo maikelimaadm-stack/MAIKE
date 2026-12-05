@@ -3,6 +3,7 @@ import { Input as InputBase } from "@/components/ui/input";
 import { Textarea as TextareaBase } from "@/components/ui/textarea";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteRodape, LancLoteSegmento, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { corpoIdentificador } from "@/domain/lotes/manejoRebanho";
@@ -148,7 +149,7 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
       ) : null}
 
       <FL label="Data" required>
-        <Input type="date" value={data} max={getTodayLocalDate()} onChange={mudar(setData)} className={LL_CTL} aria-label="Data" />
+        <B1DatePicker value={data} max={getTodayLocalDate()} onChange={(v) => { setErro(null); setData(v); }} className={LL_CTL} aria-label="Data" />
       </FL>
       <FL label="Observações">
         <Textarea value={observacoes} onChange={mudar(setObservacoes)} className={LL_CTL} rows={2} aria-label="Observações" />

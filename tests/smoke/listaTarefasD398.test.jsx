@@ -241,7 +241,8 @@ const escolherResponsavel = async (nome) => {
   fireEvent.click(screen.getByRole('combobox', { name: 'Adicionar responsável' }));
   fireEvent.click(await screen.findByRole('option', { name: nome }));
 };
-const dataDoPrazo = () => document.querySelector('input[type="date"]');
+/** O calendário Base1 (D-PROD-448): AAAA-MM-DD colado vale na hora; apagar vale ao sair do campo. */
+const dataDoPrazo = () => document.querySelector('input.mg-dp-field');
 
 describe('FT — formulário da tarefa', () => {
   it('FT-01 a hora do prazo só aparece com a data e vai como hora_prevista', async () => {
@@ -259,6 +260,7 @@ describe('FT — formulário da tarefa', () => {
     const { onSubmit } = montarFormulario({ tarefa: { id: 't-1', titulo: 'X', data_prevista: '2026-12-12', hora_prevista: '08:30' } });
     expect(screen.getByLabelText('Hora do prazo').value).toBe('08:30');
     fireEvent.change(dataDoPrazo(), { target: { value: '' } });
+    fireEvent.blur(dataDoPrazo());
     expect(screen.queryByLabelText('Hora do prazo')).toBeNull();
     const dados = await enviar(onSubmit);
     expect(dados.hora_prevista).toBeNull();

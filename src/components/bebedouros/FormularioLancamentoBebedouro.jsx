@@ -11,6 +11,7 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteGrade, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 
 const AVALIACAO_AGUA_TYPES = new Set(["Análise da água", "Contaminação", "Inspeção", "Tratamento da água"]);
@@ -120,7 +121,7 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
     <LancLoteForm onSubmit={enviar} data-permissao-explicita="" data-testid="form-lancamento-bebedouro">
       <LancLoteGrade>
         <LancField label="Data" required>
-          <Input type="date" value={form.data_lancamento} onChange={(e) => setForm({ ...form, data_lancamento: e.target.value })} className={LL_CTL} required />
+          <B1DatePicker value={form.data_lancamento} onChange={(v) => setForm((f) => ({ ...f, data_lancamento: v }))} className={LL_CTL} required />
         </LancField>
         <LancField label="Hora">
           <Input type="time" value={form.hora_lancamento} onChange={(e) => setForm({ ...form, hora_lancamento: e.target.value })} className={LL_CTL} />

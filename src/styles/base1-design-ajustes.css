@@ -1743,6 +1743,13 @@ body.b1-tela .b1-fr-sheet__limpar {
   background: #f6f7f9 !important;
 }
 
+/* D-PROD-448: dia fora do limite (ex.: data futura onde não pode) — apagado, sem toque. */
+.cadastro-b1.b1-calendario :is(.b1-cal-dia, .b1-cal-link):disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  background: transparent !important;
+}
+
 .cadastro-b1.b1-calendario .b1-cal-dia[data-hoje],
 .cadastro-b1.b1-calendario .b1-cal-celula[data-hoje] {
   color: var(--mg-accent, #40de63) !important;

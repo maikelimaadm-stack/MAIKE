@@ -203,7 +203,7 @@ describe("formulário do Identificador", () => {
     expect(screen.getByTestId("identificador-alvo").textContent).toContain("Recria");
     expect(screen.getByTestId("identificador-alvo").textContent).not.toContain("PASTO A · BOI");
     // data padrão: hoje
-    expect(screen.getByLabelText("Data").value).toBe(isoLocal(new Date()));
+    expect(screen.getByLabelText("Data").value).toBe(isoLocal(new Date()).split("-").reverse().join("/")); // calendário Base1 (D-PROD-448)
     await digitar("Quantidade de animais", "5");
     await digitar("Sigla", " az ");
     await digitar("Data", "2026-11-20");

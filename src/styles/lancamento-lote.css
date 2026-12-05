@@ -1321,8 +1321,6 @@
 .mk-mv__vazio { color: #94a3b8; }
 .mk-mv__chev { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; }
 .mk-mv__data { position: relative; flex: 1; min-width: 0; }
-.mk-mv__data-ic { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; }
-.mk-mv__data input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0; }
 .mk-mv__todos { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 0 4px; font-size: 12px; color: #64748b; white-space: nowrap; }
 .mk-mv__cats { padding-bottom: 0; }
 .mk-mv__cat { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid #eef0f3; min-height: 56px; box-sizing: border-box; }

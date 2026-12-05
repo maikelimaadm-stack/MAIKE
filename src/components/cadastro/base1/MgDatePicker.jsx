@@ -175,6 +175,7 @@ function PainelMgDpPadrao({ cursor, setCursor, view, setView, sel, today, pick }
  * @param {string} [props.min] primeiro dia aceito (AAAA-MM-DD); fora dele o dia não vale
  * @param {string} [props.max] último dia aceito (AAAA-MM-DD)
  * @param {'central'|'mg'} [props.variant] `central` = painel vidro da central de vendas
+ * @param {boolean} [props.required] obrigatório (vai para o campo de texto)
  */
 export function MgDatePicker({
   value,
@@ -247,7 +248,7 @@ export function MgDatePicker({
       const base = sel ?? today;
       const d = new Date(base);
       d.setDate(d.getDate() + (e.key === "ArrowUp" ? -7 : 7));
-      onChange(toISO(d));
+      if (dentroDoIntervalo(toISO(d), min, max)) onChange(toISO(d));
     }
   };
 
@@ -310,7 +311,10 @@ export function MgDatePicker({
           >
             {painel.desenhar({
               valor: value,
+              min,
+              max,
               escolher: (iso) => {
+                if (iso && !dentroDoIntervalo(iso, min, max)) return;
                 onChange(iso);
                 setOpen(false);
               },
@@ -354,6 +358,7 @@ export function MgDatePicker({
  * @param {string} [props.placeholder]
  * @param {string} [props.min] primeiro dia aceito (AAAA-MM-DD)
  * @param {string} [props.max] último dia aceito (AAAA-MM-DD)
+ * @param {boolean} [props.required] obrigatório (vai para o campo de texto, como no `<input>`)
  */
 export function B1DatePicker({
   value,

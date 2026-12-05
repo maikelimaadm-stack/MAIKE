@@ -221,7 +221,7 @@ describe("D-PROD-222 — Lançar do cocho no desenho do lançamento de manejo", 
     conferir([["Acabou há quantos dias?", false, 'input[inputmode="numeric"]']]);
     await continuarPasso1(dialogo);
     conferir([
-      ["Data do abastecimento", true, 'input[type="date"]'],
+      ["Data do abastecimento", true, "input.mg-dp-field"],
       ["Formulação", true, 'button[role="combobox"]'],
       ["Volto ao cocho em quantos dias?", false, 'input[inputmode="numeric"]'],
       ["Quantidade colocada", true, 'input[inputmode="decimal"]'],

@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Calendar } from "lucide-react";
 import { getTodayLocalDate } from "../utils/pecuariaUtils";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { agruparPorCategoria } from "@/components/lotes/LancLotePadrao";
 
@@ -77,9 +77,8 @@ export default function FormularioPesagem({ lote, onSubmit, onCancel }) {
       <section className="mk-mv__card">
         <div className="mk-mv__data">
           <FL label="Data da Pesagem" required>
-            <Input type="date" value={data} onChange={(e) => setData(e.target.value)} className={LL_CTL} required />
+            <B1DatePicker value={data} onChange={setData} className={LL_CTL} required />
           </FL>
-          <Calendar size={18} className="mk-mv__data-ic" aria-hidden />
         </div>
         <label className="mk-pes__todos">
           <span>Mesmo peso para todos?</span>

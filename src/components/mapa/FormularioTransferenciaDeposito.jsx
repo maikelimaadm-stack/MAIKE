@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteGrade, LancLoteAviso, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import AutocompleteGenerico from "../financeiro/AutocompleteGenerico";
 import { toast } from "sonner";
@@ -334,7 +335,7 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
     <LancLoteForm onSubmit={handleSubmit} data-testid="form-transferencia-deposito">
       <LancLoteGrade>
         <LancField label="Data da movimentação" required>
-          <Input type="date" value={dataMovimentacao} max={hojeFazenda} onChange={(e) => { dataEditada.current = true; setDataMovimentacao(e.target.value); }} className={LL_CTL} />
+          <B1DatePicker value={dataMovimentacao} max={hojeFazenda} onChange={(v) => { dataEditada.current = true; setDataMovimentacao(v); }} className={LL_CTL} />
         </LancField>
         <LancField label={direction === "entrada" ? "Local de Origem" : "Local de Destino"} required>
           <AutocompleteGenerico
