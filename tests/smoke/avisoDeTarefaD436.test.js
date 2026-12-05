@@ -73,6 +73,8 @@ describe('D-PROD-436 — aviso de tarefa nova', () => {
     expect(worker).toContain('/api/native/lancamentos-tarefa/avisos');
     expect(worker).toMatch(/codigo == 401 \|\| codigo == 403[\s\S]*remove\(TOKEN\)/);
     expect(worker).toContain('"Nova tarefa para você"');
+    expect(worker).toContain('R.drawable.ic_stat_mak');
+    expect(worker).toContain('setLargeIcon(logo)');
     expect(worker).toContain('new Intent(contexto, MainActivity.class)');
   });
 });
