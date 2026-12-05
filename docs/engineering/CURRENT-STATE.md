@@ -9,7 +9,13 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-04) — MAIKE-PADRONIZACAO-VISUAL: campos, data, impressão e o modelo do celular no Base1 (D-PROD-446)
+## Missão ativa (2026-12-05) — MAIKE-BOTOES-IGUAIS: o mesmo jeito dos botões na tabela, nos cards e no registro (D-PROD-447)
+
+- No celular, o registro em leitura passa a ter a mesma barra da tabela e dos cards: a linha da busca com Registro/Tabela/Cards e o ⚡, e o botão flutuante + com Novo, Editar, Duplicar e Excluir.
+- A edição do registro continua com ✕ e ✓ no topo. No computador as três visualizações já eram iguais.
+- Decisão: D-PROD-447. Relatório: [`MAIKE-BOTOES-IGUAIS-D447-REPORT.md`](./MAIKE-BOTOES-IGUAIS-D447-REPORT.md).
+
+## Missão concluída (2026-12-04) — MAIKE-PADRONIZACAO-VISUAL: campos, data, impressão e o modelo do celular no Base1 (D-PROD-446)
 
 - A PR #539, feita pelo proprietário em outro ambiente, organizada: mesmo visual em campos, buscas e botões; campo de data do sistema (dd/mm/aaaa); folha de impressão padrão dos cadastros; no celular, linha única de busca e botão flutuante de ações.
 - Corrigido para entrar: o motor Base1 sem import de domínio, o celular sem botões repetidos, a data digitada valendo na hora e com os limites de volta, e a escolha pelo teclado da D-PROD-222.

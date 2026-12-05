@@ -497,7 +497,10 @@ export default function CadastroListaChrome({
   ) : null;
 
   const barraNoCabecalho = Boolean(shellDoCelular && recordMode && recordEditing && secondaryToolsLocked);
-  const mobileV2 = Boolean(celular && !recordMode && joinedShell);
+  // Celular: a lista (tabela e cards) e o registro em leitura têm a mesma barra — a linha da busca com
+  // Registro/Tabela/Cards e o ⚡, e o botão flutuante com Novo, Editar, Duplicar e Excluir (D-PROD-447).
+  // Só a edição do registro fica com a barra própria (Salvar/Cancelar).
+  const mobileV2 = Boolean(celular && joinedShell && (!recordMode || recordViewing));
 
   const toolbarRow = (
     <div
