@@ -8,6 +8,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
@@ -48,6 +51,8 @@ public class AvisoDeTarefaWorker extends Worker {
     static final String AVISADAS = "avisadas";
     static final String EXTRA_TAREFA = "maike_tarefa_id";
     private static final int MAX_AVISADAS = 50;
+    /** Verde do logo: pinta o "M" pequeno da barra e o nome do app na notificação. */
+    private static final int COR_DA_MARCA = Color.rgb(69, 195, 92);
     private static final Object TRAVA = new Object();
 
     public AvisoDeTarefaWorker(@NonNull Context contexto, @NonNull WorkerParameters parametros) {
@@ -143,7 +148,8 @@ public class AvisoDeTarefaWorker extends Worker {
         int numero = 47000 + (id.hashCode() & 0x0fff);
         PendingIntent aoTocar = PendingIntent.getActivity(contexto, numero, abrir, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder aviso = new NotificationCompat.Builder(contexto, CANAL)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_stat_mak)
+            .setColor(COR_DA_MARCA)
             .setContentTitle("Nova tarefa para você")
             .setContentText(texto.toString())
             .setStyle(new NotificationCompat.BigTextStyle().bigText(texto.toString()))
@@ -151,6 +157,8 @@ public class AvisoDeTarefaWorker extends Worker {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH);
+        Bitmap logo = BitmapFactory.decodeResource(contexto.getResources(), R.mipmap.ic_launcher);
+        if (logo != null) aviso.setLargeIcon(logo);
         try {
             NotificationManagerCompat.from(contexto).notify(numero, aviso.build());
         } catch (SecurityException semPermissao) {
