@@ -31,6 +31,10 @@ Os lançamentos de lote (Pesagem, Mover, Morte, Abate, Nascimento, Mudança de c
 - Os oito registros agrupam os campos em cartões com título, como a Pesagem. A tarefa, por exemplo, ficou em Tarefa, Local, Responsáveis e prazo, e Fotos.
 - Dentro do cartão, as escolhas de uma opção usam o título do cartão e o verde cheio.
 - O contador de dias do cocho ganhou botões com largura própria.
+- **Ajuste pedido na revisão:** o setor e o pasto da tarefa agora se escolhem como no "Entrando em" do Mover.
+  - É um campo só, que abre a folha com a pesquisa, o setor em botões e os pastos do setor.
+  - A peça (`EscolhaPasto`) passou a ser uma só para o Mover e a tarefa.
+  - A tarefa aberta num pasto mostra o setor e o pasto com o cadeado.
 
 ## O que NÃO foi feito, e por quê
 
@@ -40,6 +44,6 @@ Os lançamentos de lote (Pesagem, Mover, Morte, Abate, Nascimento, Mudança de c
 
 ## Testes
 
-- `tests/smoke/registrosDependentesD451.test.jsx` (R1 a R4).
+- `tests/smoke/registrosDependentesD451.test.jsx` (R1 a R5).
 - `tests/smoke/transferenciaDepositoEstiloManejo.test.jsx` (TM-4): o resumo continua logo depois da grade, agora dentro do cartão.
 - Testes da tarefa, do cocho, do bebedouro, da forragem e do identificador rodados sem mudança.

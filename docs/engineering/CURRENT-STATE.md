@@ -12,6 +12,7 @@ rollout pausado **D-PROD-41**)
 ## Missão ativa (2026-12-06) — MAIKE-REGISTROS-DEPENDENTES: tarefa, cocho, bebedouro e os outros no modelo dos lançamentos de lote (D-PROD-451)
 
 - Os registros abertos a partir de outro passam ao modelo da Pesagem e do Mover: campos em cartões brancos com título. São eles a tarefa, o abastecimento e a leitura do cocho, a transferência do depósito, o bebedouro, a medição de forragem, o identificador e o editar informação.
+- O setor e o pasto da tarefa se escolhem como no "Entrando em" do Mover: um campo só, que abre a folha com a pesquisa, os setores em botões e os pastos.
 - O contador de dias do cocho deixou de virar "−.." no celular.
 - As telas de estoque, financeiro e abastecimento de bens ficam para uma próxima etapa.
 - Decisão: D-PROD-451. Relatório: [`MAIKE-REGISTROS-DEPENDENTES-D451-REPORT.md`](./MAIKE-REGISTROS-DEPENDENTES-D451-REPORT.md).

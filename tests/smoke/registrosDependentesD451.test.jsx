@@ -9,12 +9,16 @@
  *      a `Nota` é o texto de apoio (cinza) ou o alerta (amarelo).
  *  R3. A tarefa fica em quatro cartões: Tarefa, Local, Responsáveis e prazo, Fotos.
  *  R4. O − e o + do contador de dias do cocho têm largura própria (antes viravam "−..").
+ *  R5. "Área e setor da tarefa iguais aos do lançamento": a tarefa escolhe o setor e o pasto pela mesma folha do
+ *      Mover (`EscolhaPasto`: pesquisa, setor em botões, pastos do setor); aberta num pasto, mostra os dois com o
+ *      cadeado.
  */
 import React from "react";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import EscolhaPasto from "@/components/lotes/EscolhaPasto";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { ContadorDias } from "@/components/suplementacao/PassoEncontrouCocho";
 
@@ -91,5 +95,56 @@ describe("R4 — contador de dias", () => {
     const css = ler("src/styles/lancamento-lote.css");
     expect(css).toMatch(/\.mk-lt__contador-bt:not\(#mk-padrao\) \{[^}]*width: 36px/);
     expect(css).toMatch(/\.mk-lt__cartao-corpo \{[^}]*gap: 8px/);
+  });
+});
+
+describe("R5 — setor e pasto da tarefa pela folha do Mover", () => {
+  const setores = [{ id: "s1", nome: "SETOR NORTE" }, { id: "s2", nome: "SETOR SUL" }];
+  const areas = [
+    { id: "a1", nome: "PASTO 01", setor_id: "s1" },
+    { id: "a2", nome: "PASTO 02", setor_id: "s1" },
+    { id: "a3", nome: "PIQUETE 1", setor_id: "s2" },
+  ];
+
+  it("a tarefa usa a EscolhaPasto e não tem mais os dois campos Setor e Local soltos", () => {
+    const src = ler("src/components/mapa/FormularioTarefaMapa.jsx");
+    expect(src).toMatch(/<EscolhaPasto\b/);
+    expect(src).not.toMatch(/<FL label="Setor">/);
+    expect(ler("src/components/lotes/FormularioMovimentacaoLote.jsx")).toMatch(/import EscolhaPasto from "@\/components\/lotes\/EscolhaPasto"/);
+  });
+
+  it("um campo abre a folha: setor em botões, os pastos do setor, a escolha volta com o setor", () => {
+    const onChange = vi.fn();
+    render(<EscolhaPasto rotulo="Local / pasto" obrigatorio={false} vazio="Escolha o setor e o pasto" setores={setores} areas={areas} setorInicial="s2" value="" onChange={onChange} />);
+    const campo = screen.getByRole("button", { name: "Local / pasto" });
+    expect(campo.textContent).toContain("Escolha o setor e o pasto");
+    expect(campo.textContent).not.toContain("*");
+    fireEvent.click(campo);
+    const setor = screen.getByRole("radiogroup", { name: "Setor" });
+    expect(within(setor).getByRole("radio", { name: "SETOR SUL" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(setor).getByRole("radio", { name: "SETOR NORTE" }));
+    const pastos = screen.getByRole("listbox", { name: "Pastos" });
+    expect(within(pastos).getAllByRole("option").map((o) => o.textContent)).toEqual(["PASTO 01", "PASTO 02"]);
+    fireEvent.change(screen.getByLabelText("Pesquisar pasto"), { target: { value: "02" } });
+    fireEvent.click(within(pastos).getByRole("option", { name: "PASTO 02" }));
+    expect(onChange).toHaveBeenCalledWith(areas[1]);
+  });
+
+  it("escolhido, mostra setor · pasto; dá para deixar sem pasto", () => {
+    const onLimpar = vi.fn();
+    render(<EscolhaPasto rotulo="Local / pasto" obrigatorio={false} setores={setores} areas={areas} value="a2" onChange={vi.fn()} onLimpar={onLimpar} />);
+    const campo = screen.getByRole("button", { name: "Local / pasto" });
+    expect(campo.textContent).toContain("SETOR NORTE · PASTO 02");
+    fireEvent.click(campo);
+    fireEvent.click(screen.getByRole("option", { name: "Sem pasto" }));
+    expect(onLimpar).toHaveBeenCalled();
+  });
+
+  it("aberta num pasto: setor e pasto com o cadeado, sem abrir a folha", () => {
+    render(<EscolhaPasto rotulo="Local / pasto" travado textoTravado={{ setor: "SETOR NORTE", pasto: "PASTO 02" }} setores={setores} areas={areas} value="a2" onChange={vi.fn()} />);
+    const travada = screen.getByTestId("escolha-pasto-travada");
+    expect(travada.getAttribute("aria-readonly")).toBe("true");
+    expect(travada.textContent).toContain("SETOR NORTE · PASTO 02");
+    expect(screen.queryByRole("button", { name: "Local / pasto" })).toBeNull();
   });
 });

@@ -16,6 +16,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import LancField from "@/components/cadastro/base1/LancField";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
+import EscolhaPasto from "@/components/lotes/EscolhaPasto";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
 import { ROTULO_FOTO_GUARDADA } from "@/components/tarefas/FotosTarefaGaleria";
@@ -115,7 +116,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [setorSelecionadoId, setSetorSelecionadoId] = useState("");
 
-  const { setores, areas, getAreasBySetor } = useSetorAreas(empresaSelecionadaId);
+  const { setores, areas } = useSetorAreas(empresaSelecionadaId);
 
   const { data: tiposTarefa = [] } = useQuery({
     queryKey: ["tipos-tarefa-mapa-form"],
@@ -304,7 +305,6 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
     }
   }, [formData.area_id, formData.area_nome, formData.setor_nome, areas, setores, setorSelecionadoId]);
 
-  const areasDoSetor = setorSelecionadoId ? getAreasBySetor(setorSelecionadoId) : [];
   // D-PROD-320: todos os tipos de uma vez (o grupo saiu da tela; ele vem do próprio tipo).
   const tiposTarefaOrdenados = useMemo(
     () => [...tiposTarefa].sort((a, b) => String(a.nome_tipo || "").localeCompare(String(b.nome_tipo || ""), "pt-BR", { sensitivity: "base" })),
@@ -484,24 +484,21 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
       </Cartao>
 
       <Cartao titulo="Local" testId="tarefa-cartao-local">
-        <div className="mk-ll__grade">
-        <FL label="Setor">
-          <B1Select value={setorSelecionadoId || ""} onChange={(e) => { const value = e.target.value; const setor = setores.find((item) => item.id === value); setSetorSelecionadoId(value); setFormData((prev) => ({ ...prev, setor_nome: setor?.nome || "", area_id: areaId || loteId ? prev.area_id : "", area_nome: areaId || loteId ? prev.area_nome : "" })); }} disabled={Boolean(areaId || loteId)} className={LL_CTL}>
-              {setores.map((setor) => <option key={setor.id} value={setor.id}>{(setor.nome || "").toUpperCase()}</option>)}
-          </B1Select>
-        </FL>
-
-        {!areaId && !loteId ?
-          <FL label="Local / pasto">
-            <B1Select value={formData.area_id ?? ""} onChange={(e) => handleAreaChange(e.target.value)} disabled={!setorSelecionadoId} className={LL_CTL}>{areasDoSetor.map((area) => <option key={area.id} value={area.id}>{(area.nome || "").toUpperCase()}</option>)}
-            </B1Select>
-          </FL> :
-          <FL label="Local / pasto">
-            <Input value={(formData.area_nome || formData.lote_nome || "").toUpperCase()} readOnly className="h-7 text-xs bg-[#FAFCFE] uppercase border-0 shadow-none focus-visible:ring-0" />
-          </FL>
-        }
-
-        </div>
+        {/* D-PROD-451: setor e pasto num campo só, com a mesma folha do lançamento de lotes (pesquisa, setor em
+            botões, pastos do setor). Aberta num pasto ou num lote, mostra os dois com o cadeado. */}
+        <EscolhaPasto
+          rotulo="Local / pasto"
+          obrigatorio={false}
+          vazio="Escolha o setor e o pasto"
+          setores={setores}
+          areas={areas}
+          setorInicial={setorSelecionadoId}
+          value={formData.area_id || ""}
+          travado={Boolean(areaId || loteId)}
+          textoTravado={{ setor: setores.find((item) => item.id === setorSelecionadoId)?.nome || formData.setor_nome || "", pasto: formData.area_nome || formData.lote_nome || "" }}
+          onChange={(area) => { setSetorSelecionadoId(area.setor_id || ""); handleAreaChange(area.id); }}
+          onLimpar={() => setFormData((prev) => ({ ...prev, area_id: "", area_nome: "" }))}
+        />
         {formData.coordenadas
           ? <Nota><MapPin className="inline w-3.5 h-3.5 align-[-2px]" aria-hidden /> Ponto no mapa: {formData.coordenadas.lat.toFixed(6)}, {formData.coordenadas.lng.toFixed(6)}</Nota>
           : <Nota>Marque o ponto exato no mapa para facilitar a execução.</Nota>}

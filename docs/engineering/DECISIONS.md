@@ -12887,6 +12887,11 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - **Identificador:** cartões Grupo, Identificador e Observações.
   - **Editar informação:** cartões "Informações do grupo" e o dos dados só de leitura, com o aviso amarelo dentro.
   - Dentro do cartão, a escolha de uma opção (ex.: "O cocho precisa de") usa o título do cartão e o verde cheio das escolhas dos lançamentos de lote.
+- **Setor e pasto da tarefa** (pedido do proprietário na revisão: "a área e o setor da tarefa iguais aos do lançamento"):
+  - Os dois campos soltos, Setor e Local / pasto, viram um campo só: "Local / pasto", com o mesmo jeito do "Entrando em" do Mover. Ele abre a folha com a pesquisa, o setor em botões e os pastos do setor, e mostra "SETOR · PASTO".
+  - A peça saiu do Mover para `src/components/lotes/EscolhaPasto.jsx`, e o Mover usa a mesma.
+  - Na tarefa, o campo não é obrigatório, e a folha tem "Sem pasto" para tirar o pasto escolhido.
+  - Com a tarefa aberta num pasto ou num lote, o campo mostra o setor e o pasto com o cadeado, como o "Saindo de" do Mover.
 - **Correção junto:** o − e o + do contador "Volto ao cocho em quantos dias?" / "Acabou há quantos dias?" encolhiam até virar "−.." e "+.." no celular. Agora têm largura própria.
 - **O que não mudou:**
   - Regras, campos, validações, textos dos campos e o que é gravado.
@@ -12900,11 +12905,13 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - `src/components/suplementacao/{FormularioLancamentoSuplementacao,PassoEncontrouCocho,FormularioLeituraCocho}.jsx`
   - `src/components/bebedouros/FormularioLancamentoBebedouro.jsx`, `src/components/pastagem/FormularioMedicaoForragem.jsx`
   - `src/components/lotes/{IdentificadorGrupoForm,EditarInformacaoPosicaoForm}.jsx`
+  - `src/components/lotes/EscolhaPasto.jsx` (saiu de `FormularioMovimentacaoLote.jsx`)
 - **Testes:** `tests/smoke/registrosDependentesD451.test.jsx`:
   - R1: os nove arquivos com o `Cartao`, sem a caixa antiga;
   - R2: `Cartao` e `Nota`;
   - R3: os quatro cartões da tarefa;
-  - R4: o contador.
+  - R4: o contador;
+  - R5: a escolha do setor e do pasto da tarefa.
   - O teste da transferência (TM-4) passou a conferir o resumo logo depois da grade, dentro do cartão.
 
 <!-- Próxima decisão: D-PROD-452 -->
