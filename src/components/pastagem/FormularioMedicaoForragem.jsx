@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteGrade, LancLoteSegmento, LancLoteAviso, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { notifyError, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { registrarMedicaoForragem } from "@/services/medicaoForragemService";
@@ -150,7 +151,9 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
 
   return (
     <LancLoteForm onSubmit={enviar} data-testid="form-medicao-forragem">
-      <LancLoteAviso tom="neutro" data-testid="medicao-cabecalho">
+      {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
+      <Cartao>
+      <Nota testId="medicao-cabecalho">
         <b>{area?.nome || "Pasto"}</b>
         {area?.tamanho_hectares ? <> · {fmt(area.tamanho_hectares, 1)} ha</> : null}
         {cultura ? <>{" · Cultura "}<b>{[cultura.codigo, cultura.nome].filter(Boolean).join(" · ")}</b></> : <> · sem cultura no cadastro da área</>}
@@ -160,7 +163,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
             {alturasDoPasto ? <> <b>(do pasto)</b></> : null}
           </span>
         ) : cultura || alturasDoPasto ? <> — sem alturas no cadastro</> : null}
-      </LancLoteAviso>
+      </Nota>
       <LancField label="Data da Medição" required>
         <B1DatePicker value={form.data_medicao} max={hoje || undefined} onChange={muda("data_medicao")} className={LL_CTL} required />
       </LancField>
@@ -169,10 +172,12 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
         opcoes={[{ value: "REGUA", label: "Régua" }, { value: "OLHO", label: "No olho" }]}
         valor={form.metodo} onChange={muda("metodo")}
       />
+      </Cartao>
 
       {regua ? (
         <>
-          <div className="mk-ll__seg-rotulo">Altura do capim · leituras da régua, em cm</div>
+          <Cartao titulo="Altura do capim (cm)">
+          <Nota>Leituras da régua, uma de cada vez.</Nota>
           <div className="flex items-stretch gap-2">
             <LancField label={`Leitura (cm)${form.leituras.length ? ` · ${form.leituras.length + 1}ª` : ""}`} required className="flex-1">
               <Input
@@ -188,7 +193,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => adicionarLeitura({ manterFoco: true })}
-              className="shrink-0 w-14 rounded-xl bg-[#16A34A] text-white text-2xl font-semibold leading-none active:opacity-80"
+              className="shrink-0 w-14 rounded-xl bg-[#40de63] text-white text-2xl font-semibold leading-none active:opacity-80"
               aria-label="Adicionar leitura" data-testid="medicao-adicionar-leitura"
             >+</button>
           </div>
@@ -210,8 +215,10 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               {leituras.invalidas.length ? <> Ignorada(s): {leituras.invalidas.join(", ")}.</> : null}
             </LancLoteAviso>
           ) : null}
+          </Cartao>
 
-          <div className="mk-ll__seg-rotulo">Amostra de corte · opcional — para matéria verde e matéria seca</div>
+          <Cartao titulo="Amostra de corte (opcional)">
+          <Nota>Para a matéria verde e a matéria seca.</Nota>
           <LancLoteGrade>
             <LancField label="Tamanho do quadrado (m²)"><Input value={form.quadro_m2} inputMode="decimal" onChange={(e) => muda("quadro_m2")(e.target.value)} className={LL_CTL} data-testid="medicao-quadro" /></LancField>
             <LancField label="Quantas amostras"><Input value={form.qtd_amostras} inputMode="numeric" onChange={(e) => muda("qtd_amostras")(e.target.value.replace(/\D/g, ""))} className={LL_CTL} /></LancField>
@@ -239,9 +246,10 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               {contas.materia_seca_pct === null ? <div style={{ fontSize: 12 }}>Sem o peso seco (ou a % do laboratório), só a matéria verde.</div> : null}
             </div>
           ) : null}
+          </Cartao>
         </>
       ) : (
-        <>
+        <Cartao>
           <LancLoteSegmento
             rotulo="Situação do pasto" required name="situacao"
             opcoes={SITUACOES.map((s) => ({ value: s, label: s === "DESCANSO" ? "Descanso" : ROTULO_SITUACAO[s] }))}
@@ -252,9 +260,10 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               {BOLINHA_SITUACAO[form.situacao]} <b>{ROTULO_SITUACAO[form.situacao]}</b> — avaliado no olho, sem número.
             </LancLoteAviso>
           ) : null}
-        </>
+        </Cartao>
       )}
 
+      <Cartao>
       <LancField label="Observação">
         <textarea
           value={form.observacoes} maxLength={2000} rows={2}
@@ -262,6 +271,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
           className="w-full resize-y bg-transparent px-2 py-1 text-xs outline-none"
         />
       </LancField>
+      </Cartao>
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={salvando} textoAcao="Salvar Medição" textoEnviando="Salvando..." enviando={salvando} />
     </LancLoteForm>
   );

@@ -9,7 +9,15 @@ rollout pausado **D-PROD-41**)
 
 ---
 
-## Missão ativa (2026-12-05) — MAIKE-SEM-ZOOM-NO-CAMPO: o celular não aumenta a tela ao digitar (D-PROD-450)
+## Missão ativa (2026-12-06) — MAIKE-REGISTROS-DEPENDENTES: tarefa, cocho, bebedouro e os outros no modelo dos lançamentos de lote (D-PROD-451)
+
+- Os registros abertos a partir de outro passam ao modelo da Pesagem e do Mover: campos em cartões brancos com título. São eles a tarefa, o abastecimento e a leitura do cocho, a transferência do depósito, o bebedouro, a medição de forragem, o identificador e o editar informação.
+- O setor e o pasto da tarefa se escolhem como no "Entrando em" do Mover: um campo só, que abre a folha com a pesquisa, os setores em botões e os pastos.
+- O contador de dias do cocho deixou de virar "−.." no celular.
+- As telas de estoque, financeiro e abastecimento de bens ficam para uma próxima etapa.
+- Decisão: D-PROD-451. Relatório: [`MAIKE-REGISTROS-DEPENDENTES-D451-REPORT.md`](./MAIKE-REGISTROS-DEPENDENTES-D451-REPORT.md).
+
+## Missão concluída (2026-12-05) — MAIKE-SEM-ZOOM-NO-CAMPO: o celular não aumenta a tela ao digitar (D-PROD-450)
 
 - No celular, tocar num campo fazia a tela aumentar sozinha, porque a letra dos campos é menor que 16 px. O zoom da página fica travado no app e no site. O mapa continua aproximando com dois dedos, e as letras não mudam de tamanho.
 - Decisão: D-PROD-450. Relatório: [`MAIKE-SEM-ZOOM-NO-CAMPO-D450-REPORT.md`](./MAIKE-SEM-ZOOM-NO-CAMPO-D450-REPORT.md).

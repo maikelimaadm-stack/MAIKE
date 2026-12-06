@@ -132,6 +132,34 @@ export function Resumo({ rotulo, children, testId }) {
   return <div className="mk-mv__resumo" data-testid={testId}><span>{rotulo}</span><strong>{children}</strong></div>;
 }
 
+/**
+ * D-PROD-451 — cartão branco do padrão dos lançamentos de lote, para os registros que dependem de outro
+ * (tarefa, cocho, bebedouro, forragem, identificador…): título opcional no mesmo cinza do "Categorias"
+ * da Pesagem, os campos empilhados com 8 px, e `acao` opcional à direita do título.
+ * @param {{ titulo?: React.ReactNode, acao?: React.ReactNode, className?: string, testId?: string, children?: React.ReactNode }} props
+ */
+export function Cartao({ titulo, acao, className = "", testId, children }) {
+  return (
+    <section className={`mk-mv__card mk-lt__cartao${className ? ` ${className}` : ""}`} data-testid={testId}>
+      {titulo || acao ? (
+        <div className="mk-lt__cartao-cab">
+          {titulo ? <div className="mk-mv__card-tit">{titulo}</div> : <span />}
+          {acao}
+        </div>
+      ) : null}
+      <div className="mk-lt__cartao-corpo">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * D-PROD-451 — texto de apoio dentro do cartão (cinza, letra pequena); `alerta` deixa em amarelo.
+ * @param {{ alerta?: boolean, testId?: string, children?: React.ReactNode }} props
+ */
+export function Nota({ alerta = false, testId, children }) {
+  return <p className={`mk-lt__nota${alerta ? " mk-lt__nota--alerta" : ""}`} data-testid={testId}>{children}</p>;
+}
+
 /** Card de Observações (campo de uma linha, "Opcional"). */
 export function CardObservacoes({ value, onChange }) {
   return (

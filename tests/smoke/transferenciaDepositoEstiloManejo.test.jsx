@@ -302,8 +302,8 @@ describe('TM-4 — Origem · Destino · Saldo num LancLoteAviso neutro', () => {
     // Cada item "Rótulo: valor" fica junto (a linha quebra entre os itens), com o valor em negrito.
     const itens = Array.from(resumo.querySelectorAll(':scope > span:not([aria-hidden])'));
     expect(itens.map((s) => s.querySelector('b')?.textContent)).toEqual([LOCAL_CENTRAL.nome, LOCAL_SEDE.nome, '900,000', '30,00']);
-    // O resumo fica depois da grade e antes das observações, como antes.
-    const blocos = Array.from(form.children);
+    // O resumo fica logo depois da grade, no mesmo cartão (D-PROD-451), e antes das observações, como antes.
+    const blocos = Array.from(/** @type {Element} */ (resumo.parentElement).children);
     expect(blocos.indexOf(resumo)).toBe(blocos.indexOf(/** @type {Element} */ (form.querySelector('.mk-ll__grade'))) + 1);
   });
 

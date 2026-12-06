@@ -12862,4 +12862,56 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Onde:** `index.html`, `apps/admin/index.html`.
 - **Testes:** `tests/smoke/semZoomNoCampoD450.test.js` (Z1 sistema, Z2 painel do proprietário).
 
-<!-- Próxima decisão: D-PROD-451 -->
+## D-PROD-451 — Os registros que dependem de outro no mesmo modelo dos lançamentos de lote
+
+**Data:** 2026-12-06 · **Origem:** o proprietário: "a gente resolveu o modelo e o estilo dos campos dos lançamentos dos lotes; vamos ter que fazer em tarefas etc. e nos outros também — todos os registros que dependerem de outro precisam organizar".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-451 (o marcador da `main`). O marcador passa a D-PROD-452. Conferir de novo antes do merge (regra A5).
+
+- **O modelo:** o dos lançamentos de lote (Pesagem, Mover, Morte etc., D-PROD-432 a D-PROD-434). Os campos ficam agrupados em cartões brancos (`mk-mv__card`), com um título cinza curto em cada um (como o "Categorias" da Pesagem). As observações ficam no próprio cartão, e o ✕/✓ continua no cabeçalho.
+- **O que estava diferente** (capturas a 390 px): tarefa, abastecimento e leitura do cocho, transferência do depósito, bebedouro, medição de forragem, identificador e editar informação do grupo tinham os campos soltos no fundo cinza.
+  - A tarefa misturava esses campos soltos com caixas de título em maiúsculas (`mk-ll__item`).
+  - O editar informação usava títulos em negrito soltos.
+- **Decisão:** esses registros passam ao modelo dos lançamentos de lote.
+  - Peças novas em `LancLotePadrao`:
+    - `Cartao`: título opcional, ação opcional à direita, campos empilhados com 8 px;
+    - `Nota`: texto de apoio cinza, ou alerta amarelo.
+  - **Tarefa:** quatro cartões — Tarefa (título, tipo, descrição), Local (setor, pasto, ponto no mapa), Responsáveis e prazo, Fotos. A linha "VINCULADO A:" saiu, porque repetia o campo Local / pasto. O texto do ponto no mapa passou a letra normal.
+  - **Suplementação:**
+    - passo 1 com os cartões "O que encontrou no cocho" e "O cocho precisa de";
+    - passo 2 com os cartões Abastecimento, Quantidade e Observações.
+  - **Leitura do cocho:** cartão da sobra, cartão "O cocho precisa de", cartão da observação com a nota do estoque.
+  - **Transferência:** os campos e o resumo Origem · Destino · Saldo num cartão; as observações em outro.
+  - **Bebedouro:** cartões Lançamento, Produto, Água e Observação (Produto e Água só quando o tipo pede).
+  - **Medição de forragem:** cartão do pasto, da data e do método; depois "Altura do capim (cm)", "Amostra de corte (opcional)" e Observação.
+  - **Identificador:** cartões Grupo, Identificador e Observações.
+  - **Editar informação:** cartões "Informações do grupo" e o dos dados só de leitura, com o aviso amarelo dentro.
+  - Dentro do cartão, a escolha de uma opção (ex.: "O cocho precisa de") usa o título do cartão e o verde cheio das escolhas dos lançamentos de lote.
+- **Setor e pasto da tarefa** (pedido do proprietário na revisão: "a área e o setor da tarefa iguais aos do lançamento"):
+  - Os dois campos soltos, Setor e Local / pasto, viram um campo só: "Local / pasto", com o mesmo jeito do "Entrando em" do Mover. Ele abre a folha com a pesquisa, o setor em botões e os pastos do setor, e mostra "SETOR · PASTO".
+  - A peça saiu do Mover para `src/components/lotes/EscolhaPasto.jsx`, e o Mover usa a mesma.
+  - Na tarefa, o campo não é obrigatório, e a folha tem "Sem pasto" para tirar o pasto escolhido.
+  - Com a tarefa aberta num pasto ou num lote, o campo mostra o setor e o pasto com o cadeado, como o "Saindo de" do Mover.
+- **Correção junto:** o − e o + do contador "Volto ao cocho em quantos dias?" / "Acabou há quantos dias?" encolhiam até virar "−.." e "+.." no celular. Agora têm largura própria.
+- **O que não mudou:**
+  - Regras, campos, validações, textos dos campos e o que é gravado.
+  - Os avisos coloridos (sem saldo, atrasado, sem formulação) continuam os mesmos.
+  - Os históricos (só leitura) ficam como estão.
+- **Fica para depois:** as telas cheias fora do Mapa Geral — o movimento de estoque, o lançamento financeiro e o abastecimento de bens do patrimônio — seguem o desenho de cadastro e ficam para uma próxima etapa, se o proprietário quiser.
+- **Paridade (R14):** é só marcação e CSS, igual no app, no site no computador e no site no celular.
+- **Onde:**
+  - `src/components/lotes/LancLotePadrao.jsx` (`Cartao`, `Nota`), `src/styles/lancamento-lote.css`
+  - `src/components/mapa/{FormularioTarefaMapa,FormularioTransferenciaDeposito}.jsx`
+  - `src/components/suplementacao/{FormularioLancamentoSuplementacao,PassoEncontrouCocho,FormularioLeituraCocho}.jsx`
+  - `src/components/bebedouros/FormularioLancamentoBebedouro.jsx`, `src/components/pastagem/FormularioMedicaoForragem.jsx`
+  - `src/components/lotes/{IdentificadorGrupoForm,EditarInformacaoPosicaoForm}.jsx`
+  - `src/components/lotes/EscolhaPasto.jsx` (saiu de `FormularioMovimentacaoLote.jsx`)
+- **Testes:** `tests/smoke/registrosDependentesD451.test.jsx`:
+  - R1: os nove arquivos com o `Cartao`, sem a caixa antiga;
+  - R2: `Cartao` e `Nota`;
+  - R3: os quatro cartões da tarefa;
+  - R4: o contador;
+  - R5: a escolha do setor e do pasto da tarefa.
+  - O teste da transferência (TM-4) passou a conferir o resumo logo depois da grade, dentro do cartão.
+
+<!-- Próxima decisão: D-PROD-452 -->

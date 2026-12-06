@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import LancField from "@/components/cadastro/base1/LancField";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { LancLoteGrade, LancLoteSegmento, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao } from "@/components/lotes/LancLotePadrao";
 import { cn } from "@/lib/utils";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import {
@@ -42,7 +43,7 @@ export function ContadorDias({ rotulo, valor, onChange, min, max, testId }) {
   return (
     <LancField label={rotulo}>
       <div className="flex items-center gap-1">
-        <button type="button" className="mk-ll__seg-op" aria-label="Diminuir" title="Diminuir" disabled={n <= min} onClick={() => onChange(String(n - 1))}>
+        <button type="button" className="mk-ll__seg-op mk-lt__contador-bt" aria-label="Diminuir" title="Diminuir" disabled={n <= min} onClick={() => onChange(String(n - 1))}>
           −
         </button>
         <Input
@@ -55,7 +56,7 @@ export function ContadorDias({ rotulo, valor, onChange, min, max, testId }) {
           className={cn(LL_CTL, "text-center")}
           data-testid={testId}
         />
-        <button type="button" className="mk-ll__seg-op" aria-label="Aumentar" title="Aumentar" disabled={n >= max} onClick={() => onChange(String(n + 1))}>
+        <button type="button" className="mk-ll__seg-op mk-lt__contador-bt" aria-label="Aumentar" title="Aumentar" disabled={n >= max} onClick={() => onChange(String(n + 1))}>
           +
         </button>
       </div>
@@ -89,8 +90,10 @@ export default function PassoEncontrouCocho({ valores, onMudar, erroCampo = null
     onMudar({ destino, quantidadeDestinoKg: destino === DESTINO_SOBRA.MANTER ? "" : quantidadeInicialDoDestino(valores.sobraKg) });
   };
 
+  // D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título.
   return (
     <>
+      <Cartao titulo="O que encontrou no cocho" testId="suplementacao-cartao-cocho">
       <LancField label="Sobra no cocho (kg)" required error={erroCampo === "sobraKg"}>
         <Input
           type="text"
@@ -154,8 +157,11 @@ export default function PassoEncontrouCocho({ valores, onMudar, erroCampo = null
           testId="suplementacao-vazio-dias"
         />
       ) : null}
+      </Cartao>
 
-      <LancLoteSegmento rotulo="O cocho precisa de" opcoes={OPCOES_COCHO_PRECISA} valor={valores.cochoPrecisa} onChange={(v) => onMudar({ cochoPrecisa: v })} />
+      <Cartao>
+        <LancLoteSegmento rotulo="O cocho precisa de" opcoes={OPCOES_COCHO_PRECISA} valor={valores.cochoPrecisa} onChange={(v) => onMudar({ cochoPrecisa: v })} />
+      </Cartao>
     </>
   );
 }

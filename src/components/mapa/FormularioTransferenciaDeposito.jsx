@@ -8,6 +8,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteGrade, LancLoteAviso, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao } from "@/components/lotes/LancLotePadrao";
 import AutocompleteGenerico from "../financeiro/AutocompleteGenerico";
 import { toast } from "sonner";
 import {
@@ -333,6 +334,8 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
 
   return (
     <LancLoteForm onSubmit={handleSubmit} data-testid="form-transferencia-deposito">
+      {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos. */}
+      <Cartao testId="transferencia-cartao">
       <LancLoteGrade>
         <LancField label="Data da movimentação" required>
           <B1DatePicker value={dataMovimentacao} max={hojeFazenda} onChange={(v) => { dataEditada.current = true; setDataMovimentacao(v); }} className={LL_CTL} />
@@ -382,6 +385,7 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
           </React.Fragment>
         ))}
       </LancLoteAviso>
+      </Cartao>
 
       {aviso ? (
         <LancLoteAviso tom="ambar" role="status" data-testid="transferencia-aviso-envio-anterior">
@@ -389,9 +393,11 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
         </LancLoteAviso>
       ) : null}
 
+      <Cartao>
       <LancField label="Observações">
         <Textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} className={LL_CTL} />
       </LancField>
+      </Cartao>
 
       <LancLoteRodape
         onCancelar={onCancel}

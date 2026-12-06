@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { ArrowDown, ChevronDown, Lock, Search, X } from "lucide-react";
-import MobileSheet from "@/components/common/MobileSheet";
+import { ArrowDown, Lock } from "lucide-react";
+import EscolhaPasto from "@/components/lotes/EscolhaPasto";
 import { listarTodosPontosSuplementacao } from "@/services/mapaService";
 import { listarEventosSuplementacao } from "@/services/loteManejoService";
 import useSetorAreas from "@/hooks/useSetorAreas";
@@ -320,65 +320,4 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
     </LancLoteForm>
     </>);
 
-}
-
-const nomeArea = (area) => area?.nome || "";
-
-/**
- * D-PROD-432: "Entrando em" — escolhe o setor (um só, em botões) e o pasto do setor, com pesquisa.
- * A lista mostra só o nome do pasto: o setor já está escolhido em cima.
- */
-function EscolhaPasto({ setores, areas, setorInicial, value, onChange }) {
-  const [aberto, setAberto] = useState(false);
-  const [busca, setBusca] = useState("");
-  const atual = areas.find((a) => a.id === value) || null;
-  const setoresComPasto = setores.filter((s) => areas.some((a) => a.setor_id === s.id));
-  const [setorId, setSetorId] = useState("");
-  const setorAtual = setores.find((s) => s.id === atual?.setor_id) || null;
-  const abrir = () => {
-    const inicial = atual?.setor_id || setorInicial;
-    setSetorId(setoresComPasto.some((s) => s.id === inicial) ? inicial : setoresComPasto[0]?.id || "");
-    setBusca("");
-    setAberto(true);
-  };
-  const termo = busca.trim().toLowerCase();
-  const lista = areas
-    .filter((a) => a.setor_id === setorId)
-    .filter((a) => !termo || nomeArea(a).toLowerCase().includes(termo));
-  return (
-    <>
-      <button type="button" className="mk-mv__campo mk-mv__escolha" aria-haspopup="dialog" aria-label="Entrando em" onClick={abrir}>
-        <span className="mk-mv__rotulo">Entrando em <span className="req">*</span></span>
-        <span className="mk-mv__valor mk-mv__valor--ativo">
-          {atual ? <>{setorAtual?.nome ? `${setorAtual.nome} · ` : ""}<b>{nomeArea(atual)}</b></> : <span className="mk-mv__vazio">Escolha o pasto</span>}
-        </span>
-        <ChevronDown size={18} className="mk-mv__chev" aria-hidden />
-      </button>
-      {aberto ?
-      <MobileSheet open onClose={() => setAberto(false)} label="Entrando em" title="Entrando em" initialLarge>
-          <div className="mk-mv__filtros">
-          <div className="mk-mv__busca">
-            <Search size={20} aria-hidden />
-            <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar pasto…" aria-label="Pesquisar pasto" />
-            {busca ? <button type="button" aria-label="Limpar pesquisa" onClick={() => setBusca("")}><X size={18} /></button> : null}
-          </div>
-          <div className="mk-mv__setor-tit">Setor</div>
-          <div className="mk-mv__setores" role="radiogroup" aria-label="Setor">
-            {setoresComPasto.map((s) =>
-            <button key={s.id} type="button" role="radio" aria-checked={s.id === setorId} className={`mk-mv__setor${s.id === setorId ? " is-on" : ""}`} onClick={() => setSetorId(s.id)}>{s.nome}</button>
-            )}
-          </div>
-          </div>
-          <div className="mk-mv__pastos" data-no-sheet-drag role="listbox" aria-label="Pastos">
-            {!lista.length ? <div className="mk-mv__pastos-vazio">Nenhum pasto</div> : null}
-            {lista.map((a) =>
-            <button key={a.id} type="button" role="option" aria-selected={a.id === value} className={`mk-mv__pasto${a.id === value ? " is-on" : ""}`} onClick={() => { onChange(a); setAberto(false); }}>
-                <span className="mk-mv__radio" aria-hidden />
-                <span className="mk-mv__pasto-nome">{nomeArea(a)}</span>
-              </button>
-            )}
-          </div>
-        </MobileSheet> :
-      null}
-    </>);
 }
