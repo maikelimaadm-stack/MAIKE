@@ -12914,4 +12914,44 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - R5: a escolha do setor e do pasto da tarefa.
   - O teste da transferência (TM-4) passou a conferir o resumo logo depois da grade, dentro do cartão.
 
-<!-- Próxima decisão: D-PROD-452 -->
+## D-PROD-452 — Movimento de estoque, lançamento financeiro e abastecimento de bens no modelo dos lançamentos de lote
+
+**Data:** 2026-12-06 · **Origem:** depois da D-PROD-451, o proprietário respondeu "Sim" a "quer que eu passe também o movimento de estoque, o lançamento financeiro e o abastecimento de bens para esse mesmo modelo?".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-452 (o marcador da `main`). O marcador passa a D-PROD-453. Conferir de novo antes do merge (regra A5).
+
+- **O que estava diferente** (capturas a 390 px e a 1280 px): as três telas usavam o desenho dos cadastros. Os campos ficavam soltos no fundo branco, separados por um título miúdo com uma linha (`SecaoForm`), e as escolhas eram pílulas com contorno, com o rótulo em maiúsculas.
+- **Decisão:** as três telas passam ao modelo dos lançamentos de lote (D-PROD-451), sem mexer nos campos.
+  - Peça nova em `GestaoFormParts`: `CartaoForm`. É o mesmo cartão branco com título cinza (`mk-mv__card`, `mk-lt__cartao`) e ação opcional à direita, mas o corpo continua sendo a grade Base1 (`mg-b1-form-grid`). Assim, os campos, as larguras (`span`), as regras e os testes de cada tela ficam iguais.
+  - A grade que recebe os cartões leva `mk-gf__cartoes`, o fundo cinza claro dos lançamentos.
+  - Dentro do cartão, a escolha (`EscolhaSegmentada`) vira a faixa cinza com a opção marcada em verde cheio (#40de63) e o rótulo no cinza do título do campo do lote, como "O cocho precisa de". As opções quebram linha quando não cabem (nenhuma fica escondida) e, no computador, a escolha ocupa duas das quatro colunas. É só CSS, e vale para as escolhas das três telas.
+  - **Abastecimento de bens:** cartões "Máquina e Produto" (máquina, produto, tanque, origem, local do estoque), "Abastecimento" (data, quantidade, valor da nota, leitura, lotes, tanque cheio) e um cartão para "Mais detalhes".
+  - **Movimento de estoque:** o tipo num cartão. Depois, em cada tipo:
+    - Entrada: os cartões "Entrada" e "Produtos";
+    - Saída: os cartões "Saída" e "Produtos";
+    - Ajuste: os cartões "Ajuste de inventário" e "Contagem";
+    - Transferência: os cartões "Transferência", "Produtos" e um cartão da observação;
+    - na edição, o cartão "Edição" com o motivo.
+  - **Lançamento financeiro:** as abas continuam (1. Tipo a 6. Prévia e confirmação), e cada painel vira cartões sobre o fundo cinza.
+    - Dados gerais: os cartões "Parceiro e documento", "Forma e histórico" e "Mercadoria" (só com mercadoria).
+    - Itens: um cartão com os itens e o cartão "Totais".
+    - Tipo, Valores, Rateio e Vencimentos: um cartão cada, porque a aba já dá o nome.
+    - A prévia e confirmação: o resumo vira o cartão.
+- **Correção junto:** no computador, a grade de 4 colunas tomava o item da compra (e a linha do rateio) por um campo e o espremia numa coluna só, deixando os campos de dentro ilegíveis ("Pro", "Loc"). Dentro do cartão, essas caixas ocupam a linha toda.
+- **O que não mudou:**
+  - Campos, regras, validações, textos, o que é gravado e os botões do rodapé.
+  - As abas do financeiro.
+  - As listas, os detalhes e a revisão (prévia) de cada tela.
+- **Paridade (R14):** é só marcação e CSS, igual no app, no site no computador e no site no celular.
+- **Onde:**
+  - `src/components/gestao/GestaoFormParts.jsx` (`CartaoForm`), `src/styles/lancamento-lote.css`
+  - `src/components/patrimonio/FormularioAbastecimento.jsx`
+  - `src/components/estoque/{TelaNovoMovimentoEstoque,CamposAjusteEstoque}.jsx`
+  - `src/components/financeiroGestao/FormularioLancamento.jsx`
+- **Testes:** `tests/smoke/formulariosGestaoCartoesD452.test.jsx`:
+  - C1: as quatro telas com o `CartaoForm`, sem o `SecaoForm`, e os títulos de cada cartão;
+  - C2: o `CartaoForm`;
+  - C3: o CSS (fundo, linha toda, escolha em faixa que quebra linha e ocupa duas colunas, caixas na linha toda).
+  - Os testes que já existiam das três telas passam sem mudança (abastecimento 75, estoque 178, financeiro 314).
+
+<!-- Próxima decisão: D-PROD-453 -->

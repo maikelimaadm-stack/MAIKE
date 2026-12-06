@@ -3,7 +3,7 @@ import { DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import { CheckCircle2, Save, Trash2 } from "lucide-react";
 import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
-import { AvisoGestao, CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
+import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { CampoDia, CampoNumero, EscolhaSegmentada, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import { SecaoItens, SecaoParcelas, SecaoRateio, SecaoRateioPorItem } from "@/components/financeiroGestao/SecoesLancamento";
@@ -395,86 +395,92 @@ export default function FormularioLancamento({
   const renderPainel = (panelId) => {
     if (panelId === "tipo") {
       return (
-        <div className="mg-b1-form-grid w-full min-h-0">
-          <EscolhaSegmentada
-            rotulo="Direção"
-            testId="escolha-direcao"
-            span={6}
-            value={form.direcao}
-            readOnly={readOnly}
-            onChange={trocarDirecao}
-            opcoes={[
-              { value: "PAGAR", label: "A pagar" },
-              { value: "RECEBER", label: "A receber" },
-            ]}
-          />
-          <EscolhaSegmentada
-            rotulo="Conteúdo"
-            testId="escolha-conteudo"
-            span={6}
-            value={form.conteudo}
-            readOnly={readOnly}
-            onChange={trocarConteudo}
-            opcoes={[
-              { value: "SEM_PRODUTOS", label: "Sem produtos" },
-              { value: "COM_PRODUTOS", label: "Com produtos" },
-            ]}
-          />
-          <EscolhaSegmentada
-            rotulo="Condição"
-            testId="escolha-condicao"
-            value={form.condicao}
-            readOnly={readOnly}
-            onChange={(v) => set("condicao", v)}
-            opcoes={[
-              { value: "AVISTA", label: "À vista" },
-              { value: "PRAZO", label: "A prazo" },
-              { value: "PARCELADO", label: "Parcelado" },
-            ]}
-          />
+        <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
+          <CartaoForm testId="lancamento-cartao-tipo">
+            <EscolhaSegmentada
+              rotulo="Direção"
+              testId="escolha-direcao"
+              span={6}
+              value={form.direcao}
+              readOnly={readOnly}
+              onChange={trocarDirecao}
+              opcoes={[
+                { value: "PAGAR", label: "A pagar" },
+                { value: "RECEBER", label: "A receber" },
+              ]}
+            />
+            <EscolhaSegmentada
+              rotulo="Conteúdo"
+              testId="escolha-conteudo"
+              span={6}
+              value={form.conteudo}
+              readOnly={readOnly}
+              onChange={trocarConteudo}
+              opcoes={[
+                { value: "SEM_PRODUTOS", label: "Sem produtos" },
+                { value: "COM_PRODUTOS", label: "Com produtos" },
+              ]}
+            />
+            <EscolhaSegmentada
+              rotulo="Condição"
+              testId="escolha-condicao"
+              value={form.condicao}
+              readOnly={readOnly}
+              onChange={(v) => set("condicao", v)}
+              opcoes={[
+                { value: "AVISTA", label: "À vista" },
+                { value: "PRAZO", label: "A prazo" },
+                { value: "PARCELADO", label: "Parcelado" },
+              ]}
+            />
+          </CartaoForm>
         </div>
       );
     }
 
     if (panelId === "dados") {
       return (
-        <div className="mg-b1-form-grid w-full min-h-0">
-          <SeletorPaginadoGestao
-            rotulo={pagar ? "Parceiro (fornecedor ou prestador)" : "Parceiro (cliente)"}
-            obrigatorio
-            span={12}
-            testId="seletor-parceiro"
-            chave={["parceiros", empresaId, form.direcao]}
-            buscar={(a) => buscarOpcoesLancamento("parceiros", empresaId, { ...a, direcao: form.direcao })}
-            value={form.parceiro}
-            readOnly={readOnly}
-            erro={erroDe("parceiro")}
-            detalheDaOpcao={(o) => (Array.isArray(o?.papeis) && o.papeis.length ? o.papeis.map((/** @type {string} */ p) => PAPEIS[p] ?? p).join(", ") : null)}
-            onChange={(o) => set("parceiro", o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null)}
-          />
-          <CampoDia label="Emissão" required span={6} value={form.data_emissao} onChange={(v) => set("data_emissao", v)} readOnly={readOnly} error={erroDe("data_emissao")} testId="data-emissao" />
-          <CampoTexto
-            label="Nº do documento"
-            span={6}
-            value={form.documento_referencia}
-            onChange={(v) => set("documento_referencia", v)}
-            readOnly={readOnly}
-            maxLength={64}
-            error={erroDe("documento_referencia")}
-            placeholder="NOTA, RECIBO…"
-          />
-          <CampoSelect
-            label="Forma preferida (preferência — não registra pagamento)"
-            span={12}
-            value={form.metodo_preferido}
-            onChange={(v) => set("metodo_preferido", v)}
-            readOnly={readOnly}
-            placeholder="— Sem preferência —"
-            options={metodos.map((m) => ({ value: m, label: ROTULO_METODO[/** @type {keyof typeof ROTULO_METODO} */ (m)] ?? m }))}
-          />
-          <CampoTexto label="Histórico (descrição)" span={12} value={form.descricao} onChange={(v) => set("descricao", v)} readOnly={readOnly} maxLength={500} keepCase error={erroDe("descricao")} />
+        <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
+          <CartaoForm titulo="Parceiro e documento" testId="lancamento-cartao-parceiro">
+            <SeletorPaginadoGestao
+              rotulo={pagar ? "Parceiro (fornecedor ou prestador)" : "Parceiro (cliente)"}
+              obrigatorio
+              span={12}
+              testId="seletor-parceiro"
+              chave={["parceiros", empresaId, form.direcao]}
+              buscar={(a) => buscarOpcoesLancamento("parceiros", empresaId, { ...a, direcao: form.direcao })}
+              value={form.parceiro}
+              readOnly={readOnly}
+              erro={erroDe("parceiro")}
+              detalheDaOpcao={(o) => (Array.isArray(o?.papeis) && o.papeis.length ? o.papeis.map((/** @type {string} */ p) => PAPEIS[p] ?? p).join(", ") : null)}
+              onChange={(o) => set("parceiro", o ? { id: String(o.id), rotulo: String(o.nome ?? "") } : null)}
+            />
+            <CampoDia label="Emissão" required span={6} value={form.data_emissao} onChange={(v) => set("data_emissao", v)} readOnly={readOnly} error={erroDe("data_emissao")} testId="data-emissao" />
+            <CampoTexto
+              label="Nº do documento"
+              span={6}
+              value={form.documento_referencia}
+              onChange={(v) => set("documento_referencia", v)}
+              readOnly={readOnly}
+              maxLength={64}
+              error={erroDe("documento_referencia")}
+              placeholder="NOTA, RECIBO…"
+            />
+          </CartaoForm>
+          <CartaoForm titulo="Forma e histórico" testId="lancamento-cartao-historico">
+            <CampoSelect
+              label="Forma preferida (preferência — não registra pagamento)"
+              span={12}
+              value={form.metodo_preferido}
+              onChange={(v) => set("metodo_preferido", v)}
+              readOnly={readOnly}
+              placeholder="— Sem preferência —"
+              options={metodos.map((m) => ({ value: m, label: ROTULO_METODO[/** @type {keyof typeof ROTULO_METODO} */ (m)] ?? m }))}
+            />
+            <CampoTexto label="Histórico (descrição)" span={12} value={form.descricao} onChange={(v) => set("descricao", v)} readOnly={readOnly} maxLength={500} keepCase error={erroDe("descricao")} />
+          </CartaoForm>
           {resumo.temMercadoria ? (
-            <>
+            <CartaoForm titulo="Mercadoria" testId="lancamento-cartao-mercadoria">
               <CampoDia
                 label={pagar ? "Dia do recebimento da mercadoria" : "Dia da entrega da mercadoria"}
                 required
@@ -503,7 +509,7 @@ export default function FormularioLancamento({
                 </label>
                 {erroDe("efeito_fisico_confirmado") ? <p className="mt-1 text-[11px] text-red-700">{erroDe("efeito_fisico_confirmado")}</p> : null}
               </div>
-            </>
+            </CartaoForm>
           ) : null}
         </div>
       );
@@ -511,97 +517,107 @@ export default function FormularioLancamento({
 
     if (panelId === "valores") {
       return (
-        <div className="mg-b1-form-grid w-full min-h-0">
-          {comProdutos ? <SecaoItens form={form} resumo={resumo} ctx={ctx} setForm={setForm} /> : null}
-          {!comProdutos ? (
+        <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
+          {comProdutos ? (
+            <CartaoForm testId="lancamento-cartao-itens">
+              <SecaoItens form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
+            </CartaoForm>
+          ) : null}
+          <CartaoForm titulo={comProdutos ? "Totais" : null} testId="lancamento-cartao-valores">
+            {!comProdutos ? (
+              <CampoNumero
+                label="Valor"
+                required
+                span={4}
+                locale={locale}
+                limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
+                casasMin={casas}
+                value={form.valor_bruto}
+                onChange={(v) => set("valor_bruto", v)}
+                readOnly={readOnly}
+                error={erroDe("valor_bruto")}
+                testId="valor-bruto"
+              />
+            ) : (
+              <ValorCalculado label="Soma dos itens" span={4} valor={resumo.bruto ? formatarMoeda(resumo.bruto, c) : "—"} testId="valor-bruto-itens" />
+            )}
             <CampoNumero
-              label="Valor"
-              required
+              label="Desconto"
               span={4}
               locale={locale}
               limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
               casasMin={casas}
-              value={form.valor_bruto}
-              onChange={(v) => set("valor_bruto", v)}
+              value={form.valor_desconto}
+              onChange={(v) => set("valor_desconto", v)}
               readOnly={readOnly}
-              error={erroDe("valor_bruto")}
-              testId="valor-bruto"
+              error={erroDe("valor_desconto")}
+              testId="valor-desconto"
             />
-          ) : (
-            <ValorCalculado label="Soma dos itens" span={4} valor={resumo.bruto ? formatarMoeda(resumo.bruto, c) : "—"} testId="valor-bruto-itens" />
-          )}
-          <CampoNumero
-            label="Desconto"
-            span={4}
-            locale={locale}
-            limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
-            casasMin={casas}
-            value={form.valor_desconto}
-            onChange={(v) => set("valor_desconto", v)}
-            readOnly={readOnly}
-            error={erroDe("valor_desconto")}
-            testId="valor-desconto"
-          />
-          <CampoNumero
-            label="Acréscimo"
-            span={4}
-            locale={locale}
-            limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
-            casasMin={casas}
-            value={form.valor_acrescimo}
-            onChange={(v) => set("valor_acrescimo", v)}
-            readOnly={readOnly}
-            error={erroDe("valor_acrescimo")}
-            testId="valor-acrescimo"
-          />
-          <ValorCalculado label={`Total (${moeda})`} span={12} destaque valor={resumo.total ? formatarMoeda(resumo.total, c) : "—"} testId="total-lancamento" />
-          {erroDe("total") ? <p className="col-span-12 text-[12px] text-red-700">{erroDe("total")}</p> : null}
-          {comProdutos ? (
-            <p className="col-span-12 text-[11px] text-[var(--mg-text-2,#475569)]">
-              Desconto e acréscimo são rateados entre os itens proporcionalmente ao subtotal. Na compra, o custo do lote é o valor líquido da mercadoria
-              (a prévia mostra o rateio por item).
-            </p>
-          ) : null}
+            <CampoNumero
+              label="Acréscimo"
+              span={4}
+              locale={locale}
+              limites={{ casas, inteiros: LIMITES.DINHEIRO.inteiros }}
+              casasMin={casas}
+              value={form.valor_acrescimo}
+              onChange={(v) => set("valor_acrescimo", v)}
+              readOnly={readOnly}
+              error={erroDe("valor_acrescimo")}
+              testId="valor-acrescimo"
+            />
+            <ValorCalculado label={`Total (${moeda})`} span={12} destaque valor={resumo.total ? formatarMoeda(resumo.total, c) : "—"} testId="total-lancamento" />
+            {erroDe("total") ? <p className="col-span-12 text-[12px] text-red-700">{erroDe("total")}</p> : null}
+            {comProdutos ? (
+              <p className="col-span-12 text-[11px] text-[var(--mg-text-2,#475569)]">
+                Desconto e acréscimo são rateados entre os itens proporcionalmente ao subtotal. Na compra, o custo do lote é o valor líquido da mercadoria
+                (a prévia mostra o rateio por item).
+              </p>
+            ) : null}
+          </CartaoForm>
         </div>
       );
     }
 
     if (panelId === "rateio") {
       return (
-        <div className="mg-b1-form-grid w-full min-h-0">
-          {comProdutos ? (
-            <EscolhaSegmentada
-              rotulo="Rateio"
-              testId="escolha-escopo-rateio"
-              value={form.rateio_escopo}
-              readOnly={readOnly}
-              onChange={trocarEscopo}
-              opcoes={[
-                { value: "GERAL", label: "Geral" },
-                { value: "POR_ITEM", label: "Por item" },
-              ]}
-            />
-          ) : null}
-          {porItem ? (
-            <SecaoRateioPorItem form={form} resumo={resumo} ctx={ctx} setForm={setForm} itemComErroServidor={chaveErroServidor ? erroDoServidor?.itemChave ?? null : null} />
-          ) : (
-            <SecaoRateio form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
-          )}
+        <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
+          <CartaoForm testId="lancamento-cartao-rateio">
+            {comProdutos ? (
+              <EscolhaSegmentada
+                rotulo="Rateio"
+                testId="escolha-escopo-rateio"
+                value={form.rateio_escopo}
+                readOnly={readOnly}
+                onChange={trocarEscopo}
+                opcoes={[
+                  { value: "GERAL", label: "Geral" },
+                  { value: "POR_ITEM", label: "Por item" },
+                ]}
+              />
+            ) : null}
+            {porItem ? (
+              <SecaoRateioPorItem form={form} resumo={resumo} ctx={ctx} setForm={setForm} itemComErroServidor={chaveErroServidor ? erroDoServidor?.itemChave ?? null : null} />
+            ) : (
+              <SecaoRateio form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
+            )}
+          </CartaoForm>
         </div>
       );
     }
 
     if (panelId === "vencimentos") {
       return (
-        <div className="mg-b1-form-grid w-full min-h-0">
-          <SecaoParcelas form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
+        <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
+          <CartaoForm testId="lancamento-cartao-vencimentos">
+            <SecaoParcelas form={form} resumo={resumo} ctx={ctx} setForm={setForm} />
+          </CartaoForm>
         </div>
       );
     }
 
     return (
-      <div className="mg-b1-form-grid w-full min-h-0">
-        <div className="col-span-12 min-w-0 rounded-lg border border-[var(--mg-divider,#cbd5e1)] bg-white p-3 text-[13px]" data-testid="resumo-confirmacao">
+      <div className="mg-b1-form-grid mk-gf__cartoes w-full min-h-0">
+        <section className="col-span-12 min-w-0 mk-mv__card mk-lt__cartao mk-gf__cartao text-[13px]" data-testid="resumo-confirmacao">
           <p>
             {resumo.parcelas.length} {resumo.parcelas.length === 1 ? "parcela" : "parcelas"} · {resumo.itensEstoque}{" "}
             {resumo.itensEstoque === 1 ? "item no estoque" : "itens no estoque"} · total {resumo.total ? formatarMoeda(resumo.total, c) : "—"}
@@ -663,7 +679,7 @@ export default function FormularioLancamento({
               {primeiroProblema ? ` — ${rotuloDoErro(primeiroProblema.chave)}: ${primeiroProblema.mensagem}.` : ": preencha os itens e as linhas de rateio."}
             </p>
           ) : null}
-        </div>
+        </section>
       </div>
     );
   };

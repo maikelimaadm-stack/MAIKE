@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import { ChevronDown, ChevronRight, Eye } from "lucide-react";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
-import { AvisoGestao, CampoSelect, CampoTexto, SecaoForm } from "@/components/gestao/GestaoFormParts";
+import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
 import { CampoDia, CampoNumero, EscolhaSegmentada, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { CampoTextoLongo } from "@/components/patrimonio/PatrimonioFormParts";
@@ -251,230 +251,234 @@ export default function FormularioAbastecimento({
   return (
     <CadastroFormShell embedded title="Novo abastecimento">
       <div className="mg-b1-record-form">
-        <form id={FORMULARIO_ABASTECIMENTO_ID} onSubmit={enviar} className="b1 mg-b1-form-grid w-full min-h-0" noValidate data-testid="abastecimento-form" data-densidade={DENSIDADE_BASE1}>
-          <SecaoForm titulo="Máquina e Produto" />
-          <SeletorPaginadoGestao
-            rotulo="Máquina/Veículo"
-            testId="abastecimento-bem"
-            chave={["patrimonio", "abastecimento", "bens", empresaId]}
-            buscar={({ q, cursor, limit }) => listarOpcoesAbastecimento("bens", empresaId, { q, cursor, limit, uso: "formulario" })}
-            value={form.bem ? { id: String(form.bem.id), rotulo: rotuloDoBem(form.bem) } : null}
-            onChange={(opcao) => {
-              // A MESMA máquina de novo não muda nada (o Produto único, o local e a leitura continuam).
-              if (opcao?.id != null && bemId && String(opcao.id) === bemId) return;
-              setIndisponivel(false);
-              mudar({ bem: opcao, ...SEM_PRODUTO, medidor_leitura: "" }, ["bem", "produto", "tanque_id", "local_estoque_id", "medidor_leitura"]);
-            }}
-            rotuloDaOpcao={rotuloDoBem}
-            detalheDaOpcao={(o) => ROTULO_NATUREZA_CURTO[String(o?.natureza ?? "")] ?? null}
-            obrigatorio
-            erro={erros.bem}
-            textoVazio="— Escolha a máquina ou veículo —"
-            span={12}
-            maiusculas={false}
-          />
-          {indisponivel && !produto ? (
-            <p role="alert" className="col-span-12 rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" data-testid="abastecimento-produto-indisponivel">
-              O Produto escolhido deixou de estar disponível para este bem. Escolha de novo.
-            </p>
-          ) : null}
-          {escolhaProduto}
-          <ErroDoCampo texto={bemId ? erros.produto : undefined} />
-          {produto && tanquesDoProduto.length > 1 ? (
-            <>
-              <EscolhaSegmentada
-                rotulo="Qual tanque será abastecido?"
-                testId="abastecimento-tanque"
-                value={String(form.tanque_id ?? "")}
-                onChange={(v) => mudar({ tanque_id: v }, ["tanque_id", "quantidade"])}
-                opcoes={tanquesDoProduto.map((t) => ({ value: String(t.id), label: rotuloDoTanque(t) }))}
-              />
-              <ErroDoCampo texto={erros.tanque_id} />
-            </>
-          ) : null}
-          <EscolhaSegmentada
-            rotulo="Origem"
-            testId="abastecimento-origem"
-            value={externo ? ORIGEM_EXTERNO : ORIGEM_ESTOQUE}
-            onChange={(v) =>
-              v === ORIGEM_EXTERNO
-                ? mudar({ origem: ORIGEM_EXTERNO, local_estoque_id: null }, ["local_estoque_id"])
-                : mudar({ origem: ORIGEM_ESTOQUE, custo_total: "" }, ["custo_total"])
-            }
-            opcoes={[
-              { value: ORIGEM_ESTOQUE, label: ROTULO_ORIGEM_ABASTECIMENTO.ESTOQUE },
-              { value: ORIGEM_EXTERNO, label: ROTULO_ORIGEM_ABASTECIMENTO.EXTERNO },
-            ]}
-          />
-          {externo ? (
-            <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--mg-text-2,#475569)]" data-testid="abastecimento-externo-nota">
-              Posto externo: o combustível não sai do estoque da fazenda. Informe o valor total da nota do posto.
-            </p>
-          ) : null}
-          {produtoId && !externo ? (
-            locaisQuery.isError ? (
-              <div className="col-span-12">
-                <AvisoGestao testId="abastecimento-locais-erro">
-                  {mensagemErroAbastecimento(locaisQuery.error, "Não foi possível ler o saldo. A confirmação confere de novo.")}{" "}
-                  <button type="button" className="underline" onClick={() => locaisQuery.refetch()}>
-                    Tentar novamente
-                  </button>
-                </AvisoGestao>
-              </div>
-            ) : locaisQuery.isLoading ? (
-              <p role="status" className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">
-                Conferindo o saldo deste Produto…
+        <form id={FORMULARIO_ABASTECIMENTO_ID} onSubmit={enviar} className="b1 mg-b1-form-grid mk-gf__cartoes w-full min-h-0" noValidate data-testid="abastecimento-form" data-densidade={DENSIDADE_BASE1}>
+          <CartaoForm titulo="Máquina e Produto" testId="abastecimento-cartao-maquina">
+            <SeletorPaginadoGestao
+              rotulo="Máquina/Veículo"
+              testId="abastecimento-bem"
+              chave={["patrimonio", "abastecimento", "bens", empresaId]}
+              buscar={({ q, cursor, limit }) => listarOpcoesAbastecimento("bens", empresaId, { q, cursor, limit, uso: "formulario" })}
+              value={form.bem ? { id: String(form.bem.id), rotulo: rotuloDoBem(form.bem) } : null}
+              onChange={(opcao) => {
+                // A MESMA máquina de novo não muda nada (o Produto único, o local e a leitura continuam).
+                if (opcao?.id != null && bemId && String(opcao.id) === bemId) return;
+                setIndisponivel(false);
+                mudar({ bem: opcao, ...SEM_PRODUTO, medidor_leitura: "" }, ["bem", "produto", "tanque_id", "local_estoque_id", "medidor_leitura"]);
+              }}
+              rotuloDaOpcao={rotuloDoBem}
+              detalheDaOpcao={(o) => ROTULO_NATUREZA_CURTO[String(o?.natureza ?? "")] ?? null}
+              obrigatorio
+              erro={erros.bem}
+              textoVazio="— Escolha a máquina ou veículo —"
+              span={12}
+              maiusculas={false}
+            />
+            {indisponivel && !produto ? (
+              <p role="alert" className="col-span-12 rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" data-testid="abastecimento-produto-indisponivel">
+                O Produto escolhido deixou de estar disponível para este bem. Escolha de novo.
               </p>
-            ) : !locais.length ? (
-              <div className="col-span-12">
-                <AvisoGestao testId="abastecimento-sem-saldo">Sem saldo deste Produto nesta fazenda.</AvisoGestao>
-              </div>
-            ) : locais.length === 1 ? (
+            ) : null}
+            {escolhaProduto}
+            <ErroDoCampo texto={bemId ? erros.produto : undefined} />
+            {produto && tanquesDoProduto.length > 1 ? (
               <>
-                <p className="col-span-12 min-w-0 break-words text-[13px]" data-testid="abastecimento-local-auto">
-                  Sai do estoque: <span className="font-semibold">{String(localEscolhido?.local_nome ?? locais[0].local_nome ?? "")}</span>
-                </p>
-                <ErroDoCampo texto={erros.local_estoque_id} />
+                <EscolhaSegmentada
+                  rotulo="Qual tanque será abastecido?"
+                  testId="abastecimento-tanque"
+                  value={String(form.tanque_id ?? "")}
+                  onChange={(v) => mudar({ tanque_id: v }, ["tanque_id", "quantidade"])}
+                  opcoes={tanquesDoProduto.map((t) => ({ value: String(t.id), label: rotuloDoTanque(t) }))}
+                />
+                <ErroDoCampo texto={erros.tanque_id} />
               </>
-            ) : (
-              <CampoSelect
-                label="De qual local do estoque?"
-                value={form.local_estoque_id ?? ""}
-                onChange={(v) => mudar({ local_estoque_id: v || null }, ["local_estoque_id"])}
-                options={locais.map((l) => ({ value: String(l.local_estoque_id), label: String(l.local_nome ?? "") }))}
-                placeholder="— Escolha o local —"
-                required
-                span={12}
-                error={erros.local_estoque_id}
-              />
-            )
-          ) : null}
+            ) : null}
+            <EscolhaSegmentada
+              rotulo="Origem"
+              testId="abastecimento-origem"
+              value={externo ? ORIGEM_EXTERNO : ORIGEM_ESTOQUE}
+              onChange={(v) =>
+                v === ORIGEM_EXTERNO
+                  ? mudar({ origem: ORIGEM_EXTERNO, local_estoque_id: null }, ["local_estoque_id"])
+                  : mudar({ origem: ORIGEM_ESTOQUE, custo_total: "" }, ["custo_total"])
+              }
+              opcoes={[
+                { value: ORIGEM_ESTOQUE, label: ROTULO_ORIGEM_ABASTECIMENTO.ESTOQUE },
+                { value: ORIGEM_EXTERNO, label: ROTULO_ORIGEM_ABASTECIMENTO.EXTERNO },
+              ]}
+            />
+            {externo ? (
+              <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--mg-text-2,#475569)]" data-testid="abastecimento-externo-nota">
+                Posto externo: o combustível não sai do estoque da fazenda. Informe o valor total da nota do posto.
+              </p>
+            ) : null}
+            {produtoId && !externo ? (
+              locaisQuery.isError ? (
+                <div className="col-span-12">
+                  <AvisoGestao testId="abastecimento-locais-erro">
+                    {mensagemErroAbastecimento(locaisQuery.error, "Não foi possível ler o saldo. A confirmação confere de novo.")}{" "}
+                    <button type="button" className="underline" onClick={() => locaisQuery.refetch()}>
+                      Tentar novamente
+                    </button>
+                  </AvisoGestao>
+                </div>
+              ) : locaisQuery.isLoading ? (
+                <p role="status" className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">
+                  Conferindo o saldo deste Produto…
+                </p>
+              ) : !locais.length ? (
+                <div className="col-span-12">
+                  <AvisoGestao testId="abastecimento-sem-saldo">Sem saldo deste Produto nesta fazenda.</AvisoGestao>
+                </div>
+              ) : locais.length === 1 ? (
+                <>
+                  <p className="col-span-12 min-w-0 break-words text-[13px]" data-testid="abastecimento-local-auto">
+                    Sai do estoque: <span className="font-semibold">{String(localEscolhido?.local_nome ?? locais[0].local_nome ?? "")}</span>
+                  </p>
+                  <ErroDoCampo texto={erros.local_estoque_id} />
+                </>
+              ) : (
+                <CampoSelect
+                  label="De qual local do estoque?"
+                  value={form.local_estoque_id ?? ""}
+                  onChange={(v) => mudar({ local_estoque_id: v || null }, ["local_estoque_id"])}
+                  options={locais.map((l) => ({ value: String(l.local_estoque_id), label: String(l.local_nome ?? "") }))}
+                  placeholder="— Escolha o local —"
+                  required
+                  span={12}
+                  error={erros.local_estoque_id}
+                />
+              )
+            ) : null}
+          </CartaoForm>
 
-          <SecaoForm titulo="Abastecimento" />
-          <CampoDia
-            label="Data do abastecimento"
-            value={form.data_operacional}
-            onChange={(v) => mudar({ data_operacional: v }, ["data_operacional"])}
-            max={hoje}
-            required
-            span={6}
-            error={erros.data_operacional}
-            testId="abastecimento-data"
-          />
-          <CampoNumero
-            label={unidadeProduto ? `Quantidade abastecida (${rotuloDaUnidade(unidadeProduto)})` : "Quantidade abastecida"}
-            value={form.quantidade}
-            onChange={(v) => mudar({ quantidade: v }, ["quantidade"])}
-            locale={LOCALE_ABASTECIMENTO}
-            limites={LIMITES_ABASTECIMENTO.QUANTIDADE}
-            required
-            span={6}
-            error={erros.quantidade}
-            testId="abastecimento-quantidade"
-          />
-          {dicaDaUnidade ? (
-            <p role="note" className="col-span-12 -mt-1 min-w-0 break-words rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" data-testid="abastecimento-dica-kg">
-              {dicaDaUnidade}
-            </p>
-          ) : null}
-          {externo ? (
-            <CampoNumero
-              label="Valor total da nota (R$)"
-              value={form.custo_total ?? ""}
-              onChange={(v) => mudar({ custo_total: v }, ["custo_total"])}
-              locale={LOCALE_ABASTECIMENTO}
-              limites={LIMITES_CUSTO_EXTERNO}
-              casasMin={2}
+          <CartaoForm titulo="Abastecimento" testId="abastecimento-cartao-abastecimento">
+            <CampoDia
+              label="Data do abastecimento"
+              value={form.data_operacional}
+              onChange={(v) => mudar({ data_operacional: v }, ["data_operacional"])}
+              max={hoje}
               required
               span={6}
-              error={erros.custo_total}
-              testId="abastecimento-custo-total"
+              error={erros.data_operacional}
+              testId="abastecimento-data"
             />
-          ) : null}
-          {contador ? (
-            <>
+            <CampoNumero
+              label={unidadeProduto ? `Quantidade abastecida (${rotuloDaUnidade(unidadeProduto)})` : "Quantidade abastecida"}
+              value={form.quantidade}
+              onChange={(v) => mudar({ quantidade: v }, ["quantidade"])}
+              locale={LOCALE_ABASTECIMENTO}
+              limites={LIMITES_ABASTECIMENTO.QUANTIDADE}
+              required
+              span={6}
+              error={erros.quantidade}
+              testId="abastecimento-quantidade"
+            />
+            {dicaDaUnidade ? (
+              <p role="note" className="col-span-12 -mt-1 min-w-0 break-words rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" data-testid="abastecimento-dica-kg">
+                {dicaDaUnidade}
+              </p>
+            ) : null}
+            {externo ? (
               <CampoNumero
-                label={ROTULO_LEITURA[tipoMedidor] ?? "Leitura do medidor"}
-                sufixo={unidade}
-                value={form.medidor_leitura}
-                onChange={(v) => mudar({ medidor_leitura: v }, ["medidor_leitura"])}
+                label="Valor total da nota (R$)"
+                value={form.custo_total ?? ""}
+                onChange={(v) => mudar({ custo_total: v }, ["custo_total"])}
                 locale={LOCALE_ABASTECIMENTO}
-                limites={LIMITES_ABASTECIMENTO.LEITURA}
+                limites={LIMITES_CUSTO_EXTERNO}
+                casasMin={2}
                 required
                 span={6}
-                error={erros.medidor_leitura}
-                testId="abastecimento-leitura"
+                error={erros.custo_total}
+                testId="abastecimento-custo-total"
               />
-              <div className="col-span-12 min-w-0 self-center break-words text-[12px] text-[var(--mg-text-2,#475569)] md:col-span-6" data-testid="abastecimento-ultima-leitura">
-                {leituraVigente?.leitura
-                  ? `Última leitura: ${formatarLeitura(leituraVigente.leitura)} ${unidade} em ${formatarDiaAbastecimento(leituraVigente.data)}${
-                      leituraVigente.origem === "CADASTRO" ? " (cadastro do bem)" : leituraVigente.numero ? ` (abastecimento nº ${leituraVigente.numero})` : ""
-                    }`
-                  : null}
-              </div>
-            </>
-          ) : null}
-          {/* D-PROD-282 em todas as telas: combustível com lote — sugestão FEFO, escolher e dividir, aviso de vencido. */}
-          {!externo && produto?.controla_lote && form.local_estoque_id ? (
-            <>
-              <CampoLotes
-                empresaId={empresaId}
-                produto={produto}
-                localId={String(form.local_estoque_id)}
-                quantidade={quantidadeDoEstoque(form.quantidade)}
-                lotes={form.lotes}
-                confirmaVencido={form.confirmaVencido}
-                loteVencido={form.loteVencido}
-                erroLote={form.erroLote}
-                onMudar={(patch) => {
-                  // O que a pessoa escolhe passa pelo `mudar` (limpa o erro); o que o campo devolve só marca o formulário.
-                  if ("lotes" in patch || "confirmaVencido" in patch) mudar(patch, ["lotes"]);
-                  else setForm((f) => ({ ...f, ...patch }));
-                }}
-                testId="abastecimento-lotes"
-              />
-              <ErroDoCampo texto={erros.lotes} />
-            </>
-          ) : null}
-          <EscolhaSegmentada
-            rotulo="Completou o tanque?"
-            testId="abastecimento-tanque-cheio"
-            value={form.tanque_cheio === true ? "sim" : "nao"}
-            onChange={(v) => mudar({ tanque_cheio: v === "sim" }, [])}
-            opcoes={[
-              { value: "sim", label: "Sim" },
-              { value: "nao", label: "Não" },
-            ]}
-          />
-          <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--mg-text-2,#475569)]">
-            Responda Sim só se encheu o tanque até o limite: o consumo (km/L, L/h, km/kg ou kg/h) é calculado entre dois abastecimentos com tanque cheio.
-          </p>
-          <div className="col-span-12 min-w-0">
-            <button
-              type="button"
-              className="inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-[13px] font-medium text-[var(--mg-text-1,#0f172a)] hover:bg-slate-50"
-              aria-expanded={mostrarDetalhes}
-              onClick={() => setMaisDetalhes((v) => (detalhesComErro ? true : !v))}
-              data-testid="abastecimento-mais-detalhes"
-            >
-              {mostrarDetalhes ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />} Mais detalhes
-            </button>
-          </div>
-          {mostrarDetalhes ? (
-            <>
-              <CampoTextoLongo label="Observação" value={form.observacao} onChange={(v) => mudar({ observacao: v }, ["observacao"])} maxLength={500} />
-              <ErroDoCampo texto={erros.observacao} />
-              <CampoTexto
-                label={externo ? "Número da nota ou cupom" : "Referência externa"}
-                value={form.referencia_externa}
-                onChange={(v) => mudar({ referencia_externa: v }, ["referencia_externa"])}
-                maxLength={64}
-                span={6}
-                keepCase
-                error={erros.referencia_externa}
-              />
-            </>
-          ) : null}
+            ) : null}
+            {contador ? (
+              <>
+                <CampoNumero
+                  label={ROTULO_LEITURA[tipoMedidor] ?? "Leitura do medidor"}
+                  sufixo={unidade}
+                  value={form.medidor_leitura}
+                  onChange={(v) => mudar({ medidor_leitura: v }, ["medidor_leitura"])}
+                  locale={LOCALE_ABASTECIMENTO}
+                  limites={LIMITES_ABASTECIMENTO.LEITURA}
+                  required
+                  span={6}
+                  error={erros.medidor_leitura}
+                  testId="abastecimento-leitura"
+                />
+                <div className="col-span-12 min-w-0 self-center break-words text-[12px] text-[var(--mg-text-2,#475569)] md:col-span-6" data-testid="abastecimento-ultima-leitura">
+                  {leituraVigente?.leitura
+                    ? `Última leitura: ${formatarLeitura(leituraVigente.leitura)} ${unidade} em ${formatarDiaAbastecimento(leituraVigente.data)}${
+                        leituraVigente.origem === "CADASTRO" ? " (cadastro do bem)" : leituraVigente.numero ? ` (abastecimento nº ${leituraVigente.numero})` : ""
+                      }`
+                    : null}
+                </div>
+              </>
+            ) : null}
+            {/* D-PROD-282 em todas as telas: combustível com lote — sugestão FEFO, escolher e dividir, aviso de vencido. */}
+            {!externo && produto?.controla_lote && form.local_estoque_id ? (
+              <>
+                <CampoLotes
+                  empresaId={empresaId}
+                  produto={produto}
+                  localId={String(form.local_estoque_id)}
+                  quantidade={quantidadeDoEstoque(form.quantidade)}
+                  lotes={form.lotes}
+                  confirmaVencido={form.confirmaVencido}
+                  loteVencido={form.loteVencido}
+                  erroLote={form.erroLote}
+                  onMudar={(patch) => {
+                    // O que a pessoa escolhe passa pelo `mudar` (limpa o erro); o que o campo devolve só marca o formulário.
+                    if ("lotes" in patch || "confirmaVencido" in patch) mudar(patch, ["lotes"]);
+                    else setForm((f) => ({ ...f, ...patch }));
+                  }}
+                  testId="abastecimento-lotes"
+                />
+                <ErroDoCampo texto={erros.lotes} />
+              </>
+            ) : null}
+            <EscolhaSegmentada
+              rotulo="Completou o tanque?"
+              testId="abastecimento-tanque-cheio"
+              value={form.tanque_cheio === true ? "sim" : "nao"}
+              onChange={(v) => mudar({ tanque_cheio: v === "sim" }, [])}
+              opcoes={[
+                { value: "sim", label: "Sim" },
+                { value: "nao", label: "Não" },
+              ]}
+            />
+            <p className="col-span-12 -mt-1 min-w-0 break-words text-[11px] text-[var(--mg-text-2,#475569)]">
+              Responda Sim só se encheu o tanque até o limite: o consumo (km/L, L/h, km/kg ou kg/h) é calculado entre dois abastecimentos com tanque cheio.
+            </p>
+          </CartaoForm>
+          <CartaoForm testId="abastecimento-cartao-detalhes">
+            <div className="col-span-12 min-w-0">
+              <button
+                type="button"
+                className="inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-[13px] font-medium text-[var(--mg-text-1,#0f172a)] hover:bg-slate-50"
+                aria-expanded={mostrarDetalhes}
+                onClick={() => setMaisDetalhes((v) => (detalhesComErro ? true : !v))}
+                data-testid="abastecimento-mais-detalhes"
+              >
+                {mostrarDetalhes ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />} Mais detalhes
+              </button>
+            </div>
+            {mostrarDetalhes ? (
+              <>
+                <CampoTextoLongo label="Observação" value={form.observacao} onChange={(v) => mudar({ observacao: v }, ["observacao"])} maxLength={500} />
+                <ErroDoCampo texto={erros.observacao} />
+                <CampoTexto
+                  label={externo ? "Número da nota ou cupom" : "Referência externa"}
+                  value={form.referencia_externa}
+                  onChange={(v) => mudar({ referencia_externa: v }, ["referencia_externa"])}
+                  maxLength={64}
+                  span={6}
+                  keepCase
+                  error={erros.referencia_externa}
+                />
+              </>
+            ) : null}
+          </CartaoForm>
           {situacaoPrevia === "invalidada" ? (
             <p role="status" className="col-span-12 rounded-md border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" data-testid="abastecimento-previa-invalidada">
               Os dados mudaram desde a revisão: revise de novo antes de confirmar.

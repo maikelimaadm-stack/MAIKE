@@ -1417,3 +1417,64 @@
 .mk-lt__dados { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; margin: 0 2px; font-size: 13px; }
 .mk-lt__dados dt { color: #64748b; }
 .mk-lt__dados dd { margin: 0; color: #111827; font-weight: 600; overflow-wrap: anywhere; }
+
+/* ============================================================================================================
+   D-PROD-452 — formulários de Gestão e Patrimônio que dependem de outro cadastro (abastecimento de bens,
+   movimento de estoque, lançamento financeiro) no MESMO modelo dos lançamentos de lote: fundo cinza claro,
+   cartões brancos com título (`CartaoForm`) e a escolha em faixa cinza com a opção marcada em verde.
+   ============================================================================================================ */
+.cadastro-b1 .mg-b1-form-grid.mk-gf__cartoes:not(#mk-padrao):not(#mk-b) {
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #f6f7f9;
+  align-content: start;
+}
+/* O cartão tem campos e escolhas dentro: a regra da grade de 4 colunas o tomaria por um campo (`:has(> .mg-field)`,
+   `:has([role="radiogroup"])`) e o espremeria numa coluna. Ele sempre ocupa a linha toda. */
+.cadastro-b1 .mg-b1-form-grid.mk-gf__cartoes > section.mk-gf__cartao.mk-lt__cartao:not(#mk-padrao):not(#mk-b) { grid-column: 1 / -1 !important; }
+.mk-gf__cartao > .mk-lt__cartao-cab > .mk-mv__card-tit { line-height: 1.3; }
+.cadastro-b1 .mk-gf__cartao-grade:not(#mk-padrao):not(#mk-b) { gap: 10px 14px; }
+/* Escolha (`EscolhaSegmentada`) dentro do cartão: rótulo como o título do campo do lote e faixa cinza. */
+.mk-gf__cartao div:has(> [role="radiogroup"]) > p:first-child:not(#mk-padrao) {
+  margin: 0 2px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #64748b;
+}
+.mk-gf__cartao [role="radiogroup"]:not(#mk-padrao) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f1f3f5;
+}
+.mk-gf__cartao [role="radiogroup"] > button[role="radio"]:not(#mk-padrao) {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 12px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #374151;
+  font-weight: 600;
+}
+.mk-gf__cartao [role="radiogroup"] > button[role="radio"][aria-checked="true"]:not(#mk-padrao) {
+  background: #40de63;
+  color: #fff;
+}
+/* Caixas que agrupam vários campos dentro do cartão (o item da compra, a linha do rateio, a parcela à vista): na grade
+   de 4 colunas do computador a regra dos campos as espremia numa coluna só (os campos de dentro ficavam ilegíveis). */
+.cadastro-b1 .mk-gf__cartao-grade > :is(.col-span-12.rounded-lg, .col-span-12.rounded-md):not(#mk-padrao):not(#mk-b) {
+  grid-column: 1 / -1 !important;
+}
+/* Na grade de 4 colunas do computador, a escolha ocupa duas colunas: as opções cabem lado a lado. */
+@media (min-width: 768px) {
+  .cadastro-b1 .mk-gf__cartao-grade > div:has(> [role="radiogroup"]):not(#mk-padrao):not(#mk-b) {
+    grid-column: span 2 / span 2 !important;
+  }
+}

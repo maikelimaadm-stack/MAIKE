@@ -7,7 +7,7 @@ import CadastroMotivosEstoque from "@/components/estoque/CadastroMotivosEstoque"
 import CamposAjusteEstoque from "@/components/estoque/CamposAjusteEstoque";
 import CampoLotesSaida from "@/components/estoque/CampoLotesSaida";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
-import { AvisoGestao, CampoSelect, CampoTexto, SecaoForm } from "@/components/gestao/GestaoFormParts";
+import { AvisoGestao, CampoSelect, CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
 import { CampoDia, CampoNumero, EscolhaSegmentada, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { useCelular } from "@/components/common/MobileSheet";
@@ -642,183 +642,189 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
           onVoltar={() => setModoMotivos(null)}
         />
       ) : (
-        <form id={FORMULARIO_NOVO_MOVIMENTO_ID} onSubmit={enviar} noValidate className="mg-b1-form-grid grid grid-cols-12 gap-x-3 gap-y-2" data-testid="formulario-novo-movimento">
+        <form id={FORMULARIO_NOVO_MOVIMENTO_ID} onSubmit={enviar} noValidate className="b1 mg-b1-form-grid mk-gf__cartoes grid grid-cols-12 gap-x-3 gap-y-2" data-testid="formulario-novo-movimento">
           {/* Com um tipo só (só a ação `saida`), não há o que escolher: a janela já abre nele. Na edição o tipo é fixo. */}
           {tipos.length > 1 && !editando ? (
-            <EscolhaSegmentada
-              rotulo="Tipo de movimento"
-              testId="movimento-tipo"
-              opcoes={tipos.map((t) => ({ value: t.value, label: t.label }))}
-              value={tipo}
-              onChange={(v) => {
-                setTipo(v);
-                setErros({});
-                setErroEnvio(null);
-              }}
-            />
+            <CartaoForm testId="movimento-cartao-tipo">
+              <EscolhaSegmentada
+                rotulo="Tipo de movimento"
+                testId="movimento-tipo"
+                opcoes={tipos.map((t) => ({ value: t.value, label: t.label }))}
+                value={tipo}
+                onChange={(v) => {
+                  setTipo(v);
+                  setErros({});
+                  setErroEnvio(null);
+                }}
+              />
+            </CartaoForm>
           ) : null}
 
           {tipo === TIPO_ENTRADA ? (
             <>
-              <SecaoForm titulo="Entrada" />
-              <CampoDia label="Data de entrada" value={entrada.data_entrada} onChange={(v) => mudarEntrada({ data_entrada: v })} max={hoje} required error={erros.data_entrada} span={4} testId="entrada-data" />
-              <CampoSelect
-                label="Motivo"
-                value={entrada.motivo?.id ?? ""}
-                onChange={(v) => {
-                  const m = motivos.find((/** @type {any} */ x) => x.id === v) ?? null;
-                  const proximo = m ? { id: m.id, nome: m.nome, natureza: m.natureza } : null;
-                  mudarEntrada(proximo?.natureza === MOTIVO_IMPLANTACAO ? { motivo: proximo, fornecedor: null, documento_numero: "" } : { motivo: proximo });
-                }}
-                options={opcoesDeMotivo(motivos, entrada.motivo)}
-                required
-                error={erros.motivo}
-                span={6}
-                placeholder={motivosQuery.isLoading ? "Carregando…" : undefined}
-              />
-              <div className="col-span-12 flex items-end md:col-span-2">
-                <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("entrada")} data-testid="entrada-gerenciar-motivos">
-                  Motivos…
-                </button>
-              </div>
-              {implantacao ? (
-                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="entrada-aviso-implantacao">
-                  Saldo de implantação: o estoque que já existia quando o produto passou a ser controlado aqui. Sem fornecedor e sem documento; só para produto que ainda não tem movimento.
-                </p>
-              ) : (
-                <>
-                  <SeletorPaginadoGestao
-                    rotulo="Fornecedor"
-                    testId="entrada-fornecedor"
-                    chave={["estoque", "entrada-fornecedores", empresaId]}
-                    buscar={({ q, cursor, limit }) => listarFornecedoresDaEntrada(empresaId, { q, cursor, limit })}
-                    value={entrada.fornecedor}
-                    onChange={(o) => mudarEntrada({ fornecedor: opcaoSimples(o) })}
-                    permitirLimpar
-                    erro={erros.fornecedor || undefined}
-                    span={8}
-                  />
-                  <CampoTexto label="Documento" value={entrada.documento_numero} onChange={(v) => mudarEntrada({ documento_numero: v })} maxLength={64} span={4} error={erros.documento_numero} keepCase />
-                </>
-              )}
-              <SeletorPaginadoGestao
-                rotulo="Centro de resultado"
-                testId="entrada-centro-resultado"
-                chave={["estoque", "entrada-centros-resultado", empresaId]}
-                buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("resultado", empresaId, { q, cursor, limit })}
-                value={entrada.centro_resultado}
-                onChange={(o) => mudarEntrada({ centro_resultado: opcaoSimples(o) })}
-                permitirLimpar
-                span={6}
-              />
-              <SeletorPaginadoGestao
-                rotulo="Centro de custo"
-                testId="entrada-centro-custo"
-                chave={["estoque", "entrada-centros-custo", empresaId]}
-                buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("custo", empresaId, { q, cursor, limit })}
-                value={entrada.centro_custo}
-                onChange={(o) => mudarEntrada({ centro_custo: opcaoSimples(o) })}
-                permitirLimpar
-                span={6}
-              />
-              <Observacao label="Observação" value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />
+              <CartaoForm titulo="Entrada" testId="entrada-cartao">
+                <CampoDia label="Data de entrada" value={entrada.data_entrada} onChange={(v) => mudarEntrada({ data_entrada: v })} max={hoje} required error={erros.data_entrada} span={4} testId="entrada-data" />
+                <CampoSelect
+                  label="Motivo"
+                  value={entrada.motivo?.id ?? ""}
+                  onChange={(v) => {
+                    const m = motivos.find((/** @type {any} */ x) => x.id === v) ?? null;
+                    const proximo = m ? { id: m.id, nome: m.nome, natureza: m.natureza } : null;
+                    mudarEntrada(proximo?.natureza === MOTIVO_IMPLANTACAO ? { motivo: proximo, fornecedor: null, documento_numero: "" } : { motivo: proximo });
+                  }}
+                  options={opcoesDeMotivo(motivos, entrada.motivo)}
+                  required
+                  error={erros.motivo}
+                  span={6}
+                  placeholder={motivosQuery.isLoading ? "Carregando…" : undefined}
+                />
+                <div className="col-span-12 flex items-end md:col-span-2">
+                  <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("entrada")} data-testid="entrada-gerenciar-motivos">
+                    Motivos…
+                  </button>
+                </div>
+                {implantacao ? (
+                  <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="entrada-aviso-implantacao">
+                    Saldo de implantação: o estoque que já existia quando o produto passou a ser controlado aqui. Sem fornecedor e sem documento; só para produto que ainda não tem movimento.
+                  </p>
+                ) : (
+                  <>
+                    <SeletorPaginadoGestao
+                      rotulo="Fornecedor"
+                      testId="entrada-fornecedor"
+                      chave={["estoque", "entrada-fornecedores", empresaId]}
+                      buscar={({ q, cursor, limit }) => listarFornecedoresDaEntrada(empresaId, { q, cursor, limit })}
+                      value={entrada.fornecedor}
+                      onChange={(o) => mudarEntrada({ fornecedor: opcaoSimples(o) })}
+                      permitirLimpar
+                      erro={erros.fornecedor || undefined}
+                      span={8}
+                    />
+                    <CampoTexto label="Documento" value={entrada.documento_numero} onChange={(v) => mudarEntrada({ documento_numero: v })} maxLength={64} span={4} error={erros.documento_numero} keepCase />
+                  </>
+                )}
+                <SeletorPaginadoGestao
+                  rotulo="Centro de resultado"
+                  testId="entrada-centro-resultado"
+                  chave={["estoque", "entrada-centros-resultado", empresaId]}
+                  buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("resultado", empresaId, { q, cursor, limit })}
+                  value={entrada.centro_resultado}
+                  onChange={(o) => mudarEntrada({ centro_resultado: opcaoSimples(o) })}
+                  permitirLimpar
+                  span={6}
+                />
+                <SeletorPaginadoGestao
+                  rotulo="Centro de custo"
+                  testId="entrada-centro-custo"
+                  chave={["estoque", "entrada-centros-custo", empresaId]}
+                  buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("custo", empresaId, { q, cursor, limit })}
+                  value={entrada.centro_custo}
+                  onChange={(o) => mudarEntrada({ centro_custo: opcaoSimples(o) })}
+                  permitirLimpar
+                  span={6}
+                />
+                <Observacao label="Observação" value={entrada.observacao} onChange={(v) => mudarEntrada({ observacao: v })} testId="entrada-observacao" />
+              </CartaoForm>
 
-              <SecaoForm titulo="Produtos" />
-              <TabelaProdutosMovimento
-                prefixo="entrada"
-                linhas={entrada.itens}
-                colunas={COLUNAS_ENTRADA}
-                celula={(linha, i, coluna) => celulaDeEntrada({ linha, indice: i, empresaId, erros, onMudar: (l) => mudarLinha(i, l) }, coluna)}
-                podeRemover={entrada.itens.length > 1}
-                onRemover={(i) => mudarEntrada({ itens: entrada.itens.filter((_, j) => j !== i) })}
-                total={{ rotulo: rotuloTotal(entrada.itens.length), porColuna: { total: totalEntrada ? formatarReais(totalEntrada) : "—" } }}
-                celular={celular}
-              />
-              {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
-              <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  className="tb-btn"
-                  disabled={entrada.itens.length >= MAX_ITENS_ENTRADA}
-                  onClick={() => mudarEntrada({ itens: [...entrada.itens, linhaVaziaEntrada()] })}
-                  data-testid="entrada-adicionar-produto"
-                >
-                  <Plus size={14} aria-hidden /> Adicionar produto
-                </button>
-              </div>
-              <ValorCalculado label="Valor total da entrada" valor={totalEntrada ? formatarReais(totalEntrada) : "—"} span={12} testId="entrada-valor-total" destaque />
+              <CartaoForm titulo="Produtos" testId="entrada-cartao-produtos">
+                <TabelaProdutosMovimento
+                  prefixo="entrada"
+                  linhas={entrada.itens}
+                  colunas={COLUNAS_ENTRADA}
+                  celula={(linha, i, coluna) => celulaDeEntrada({ linha, indice: i, empresaId, erros, onMudar: (l) => mudarLinha(i, l) }, coluna)}
+                  podeRemover={entrada.itens.length > 1}
+                  onRemover={(i) => mudarEntrada({ itens: entrada.itens.filter((_, j) => j !== i) })}
+                  total={{ rotulo: rotuloTotal(entrada.itens.length), porColuna: { total: totalEntrada ? formatarReais(totalEntrada) : "—" } }}
+                  celular={celular}
+                />
+                {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+                <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    className="tb-btn"
+                    disabled={entrada.itens.length >= MAX_ITENS_ENTRADA}
+                    onClick={() => mudarEntrada({ itens: [...entrada.itens, linhaVaziaEntrada()] })}
+                    data-testid="entrada-adicionar-produto"
+                  >
+                    <Plus size={14} aria-hidden /> Adicionar produto
+                  </button>
+                </div>
+                <ValorCalculado label="Valor total da entrada" valor={totalEntrada ? formatarReais(totalEntrada) : "—"} span={12} testId="entrada-valor-total" destaque />
+              </CartaoForm>
             </>
           ) : tipo === TIPO_SAIDA ? (
             <>
-              <SecaoForm titulo="Saída" />
-              <CampoDia label="Data de saída" value={saida.data_saida} onChange={(v) => mudarSaida({ data_saida: v })} max={hoje} required error={erros.data_saida} span={4} testId="saida-data" />
-              <CampoSelect
-                label="Motivo"
-                value={saida.motivo?.id ?? ""}
-                onChange={(v) => {
-                  const m = motivosSaida.find((/** @type {any} */ x) => x.id === v) ?? null;
-                  mudarSaida({ motivo: m ? { id: m.id, nome: m.nome } : null });
-                }}
-                options={opcoesDeMotivo(motivosSaida, saida.motivo)}
-                required
-                error={erros.motivo}
-                span={6}
-                placeholder={motivosSaidaQuery.isLoading ? "Carregando…" : undefined}
-              />
-              <div className="col-span-12 flex items-end md:col-span-2">
-                <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("saida")} data-testid="saida-gerenciar-motivos">
-                  Motivos…
-                </button>
-              </div>
-              <SeletorPaginadoGestao
-                rotulo="Centro de resultado"
-                testId="saida-centro-resultado"
-                chave={["estoque", "entrada-centros-resultado", empresaId]}
-                buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("resultado", empresaId, { q, cursor, limit })}
-                value={saida.centro_resultado}
-                onChange={(o) => mudarSaida({ centro_resultado: opcaoSimples(o) })}
-                permitirLimpar
-                span={6}
-              />
-              <SeletorPaginadoGestao
-                rotulo="Centro de custo"
-                testId="saida-centro-custo"
-                chave={["estoque", "entrada-centros-custo", empresaId]}
-                buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("custo", empresaId, { q, cursor, limit })}
-                value={saida.centro_custo}
-                onChange={(o) => mudarSaida({ centro_custo: opcaoSimples(o) })}
-                permitirLimpar
-                span={6}
-              />
-              <Observacao label="Observação" value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />
+              <CartaoForm titulo="Saída" testId="saida-cartao">
+                <CampoDia label="Data de saída" value={saida.data_saida} onChange={(v) => mudarSaida({ data_saida: v })} max={hoje} required error={erros.data_saida} span={4} testId="saida-data" />
+                <CampoSelect
+                  label="Motivo"
+                  value={saida.motivo?.id ?? ""}
+                  onChange={(v) => {
+                    const m = motivosSaida.find((/** @type {any} */ x) => x.id === v) ?? null;
+                    mudarSaida({ motivo: m ? { id: m.id, nome: m.nome } : null });
+                  }}
+                  options={opcoesDeMotivo(motivosSaida, saida.motivo)}
+                  required
+                  error={erros.motivo}
+                  span={6}
+                  placeholder={motivosSaidaQuery.isLoading ? "Carregando…" : undefined}
+                />
+                <div className="col-span-12 flex items-end md:col-span-2">
+                  <button type="button" className="tb-btn w-full" onClick={() => setModoMotivos("saida")} data-testid="saida-gerenciar-motivos">
+                    Motivos…
+                  </button>
+                </div>
+                <SeletorPaginadoGestao
+                  rotulo="Centro de resultado"
+                  testId="saida-centro-resultado"
+                  chave={["estoque", "entrada-centros-resultado", empresaId]}
+                  buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("resultado", empresaId, { q, cursor, limit })}
+                  value={saida.centro_resultado}
+                  onChange={(o) => mudarSaida({ centro_resultado: opcaoSimples(o) })}
+                  permitirLimpar
+                  span={6}
+                />
+                <SeletorPaginadoGestao
+                  rotulo="Centro de custo"
+                  testId="saida-centro-custo"
+                  chave={["estoque", "entrada-centros-custo", empresaId]}
+                  buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("custo", empresaId, { q, cursor, limit })}
+                  value={saida.centro_custo}
+                  onChange={(o) => mudarSaida({ centro_custo: opcaoSimples(o) })}
+                  permitirLimpar
+                  span={6}
+                />
+                <Observacao label="Observação" value={saida.observacao} onChange={(v) => mudarSaida({ observacao: v })} testId="saida-observacao" />
+              </CartaoForm>
 
-              <SecaoForm titulo="Produtos" />
-              <TabelaProdutosMovimento
-                prefixo="saida"
-                linhas={saida.itens}
-                colunas={COLUNAS_SAIDA}
-                celula={(linha, i, coluna) => celulaDeSaida({ linha, indice: i, empresaId, erros, onMudar: (l) => mudarLinhaSaida(i, l) }, coluna)}
-                detalhe={(linha, i) => detalheDaSaida({ linha, indice: i, empresaId, erros, onMudar: (l) => mudarLinhaSaida(i, l) })}
-                podeRemover={saida.itens.length > 1}
-                onRemover={(i) => mudarSaida({ itens: saida.itens.filter((_, j) => j !== i) })}
-                total={{ rotulo: rotuloTotal(saida.itens.length) }}
-                celular={celular}
-              />
-              {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
-              <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  className="tb-btn"
-                  disabled={saida.itens.length >= MAX_ITENS_SAIDA}
-                  onClick={() => mudarSaida({ itens: [...saida.itens, linhaVaziaSaida()] })}
-                  data-testid="saida-adicionar-produto"
-                >
-                  <Plus size={14} aria-hidden /> Adicionar produto
-                </button>
-              </div>
-              <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="saida-aviso-custo">
-                Não se digita valor: a saída é valorizada pelo custo médio do produto no depósito. O servidor confere se há saldo suficiente.
-              </p>
+              <CartaoForm titulo="Produtos" testId="saida-cartao-produtos">
+                <TabelaProdutosMovimento
+                  prefixo="saida"
+                  linhas={saida.itens}
+                  colunas={COLUNAS_SAIDA}
+                  celula={(linha, i, coluna) => celulaDeSaida({ linha, indice: i, empresaId, erros, onMudar: (l) => mudarLinhaSaida(i, l) }, coluna)}
+                  detalhe={(linha, i) => detalheDaSaida({ linha, indice: i, empresaId, erros, onMudar: (l) => mudarLinhaSaida(i, l) })}
+                  podeRemover={saida.itens.length > 1}
+                  onRemover={(i) => mudarSaida({ itens: saida.itens.filter((_, j) => j !== i) })}
+                  total={{ rotulo: rotuloTotal(saida.itens.length) }}
+                  celular={celular}
+                />
+                {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+                <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    className="tb-btn"
+                    disabled={saida.itens.length >= MAX_ITENS_SAIDA}
+                    onClick={() => mudarSaida({ itens: [...saida.itens, linhaVaziaSaida()] })}
+                    data-testid="saida-adicionar-produto"
+                  >
+                    <Plus size={14} aria-hidden /> Adicionar produto
+                  </button>
+                </div>
+                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="saida-aviso-custo">
+                  Não se digita valor: a saída é valorizada pelo custo médio do produto no depósito. O servidor confere se há saldo suficiente.
+                </p>
+              </CartaoForm>
             </>
           ) : tipo === TIPO_AJUSTE ? (
             <CamposAjusteEstoque
@@ -832,118 +838,122 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
             />
           ) : (
             <>
-              <SecaoForm titulo="Transferência" />
-              <CampoDia label="Data" value={transf.data} onChange={(v) => mudarTransf({ data: v })} max={hoje} required error={erros.data} span={4} testId="transferencia-data" />
-              <SeletorPaginadoGestao
-                rotulo="Local de origem"
-                testId="transferencia-origem"
-                chave={["estoque", "entrada-depositos"]}
-                buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
-                value={transf.origem}
-                onChange={(o) => mudarTransf({ origem: opcaoSimples(o), itens: transf.itens.map((l) => ({ ...l, lotes: null, confirmaVencido: false })) })}
-                obrigatorio
-                erro={erros.origem || undefined}
-                span={4}
-              />
-              <SeletorPaginadoGestao
-                rotulo="Local de destino"
-                testId="transferencia-destino"
-                chave={["estoque", "entrada-depositos"]}
-                buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
-                value={transf.destino}
-                onChange={(o) => mudarTransf({ destino: opcaoSimples(o) })}
-                obrigatorio
-                erro={erros.destino || undefined}
-                span={4}
-              />
+              <CartaoForm titulo="Transferência" testId="transferencia-cartao">
+                <CampoDia label="Data" value={transf.data} onChange={(v) => mudarTransf({ data: v })} max={hoje} required error={erros.data} span={4} testId="transferencia-data" />
+                <SeletorPaginadoGestao
+                  rotulo="Local de origem"
+                  testId="transferencia-origem"
+                  chave={["estoque", "entrada-depositos"]}
+                  buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
+                  value={transf.origem}
+                  onChange={(o) => mudarTransf({ origem: opcaoSimples(o), itens: transf.itens.map((l) => ({ ...l, lotes: null, confirmaVencido: false })) })}
+                  obrigatorio
+                  erro={erros.origem || undefined}
+                  span={4}
+                />
+                <SeletorPaginadoGestao
+                  rotulo="Local de destino"
+                  testId="transferencia-destino"
+                  chave={["estoque", "entrada-depositos"]}
+                  buscar={({ q, cursor, limit }) => listarDepositosDaEntrada({ q, cursor, limit })}
+                  value={transf.destino}
+                  onChange={(o) => mudarTransf({ destino: opcaoSimples(o) })}
+                  obrigatorio
+                  erro={erros.destino || undefined}
+                  span={4}
+                />
+              </CartaoForm>
               {/* D-PROD-421: vários produtos entre os mesmos dois depósitos (um documento, como a entrada). */}
-              <SecaoForm titulo="Produtos" />
-              {transf.itens.map((linha, k) => {
-                const sufixo = k === 0 ? "" : `-${k}`;
-                const unidades = unidadesDoProduto(linha.produto);
-                const conta = quantidadeDaTransferencia(transferenciaDaLinha(transf, linha));
-                const mudarLinha = (/** @type {any} */ patch) => mudarTransf({ itens: transf.itens.map((l) => (l.chave === linha.chave ? { ...l, ...patch } : l)) });
-                // D-PROD-422: a unidade de estoque do cadastro (LT, UN, SC…), não só L ou kg.
-                const sigla = unidadeEstoqueDe(linha.produto);
-                const estoque = sigla === "KG" ? "kg" : sigla;
-                return (
-                  <div key={linha.chave} className="col-span-12 grid grid-cols-12 gap-3 border-b border-[var(--mg-divider,#E8E7E2)] pb-3" data-testid={`transferencia-linha-${k}`}>
-                    <SeletorPaginadoGestao
-                      rotulo="Produto"
-                      testId={`transferencia-produto${sufixo}`}
-                      chave={["estoque", "entrada-produtos", empresaId]}
-                      buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
-                      value={linha.produto ? { id: linha.produto.id, rotulo: linha.produto.rotulo } : null}
-                      onChange={(o) => mudarLinha({ produto: opcaoProduto(o), unidade: "", lotes: null, confirmaVencido: false })}
-                      obrigatorio
-                      erro={erros[`linha-${k}-produto`] || undefined}
-                      span={unidades.length > 1 ? 5 : 7}
-                    />
-                    {/* D-PROD-310: a unidade ao lado da quantidade — a de estoque e as conversões ATIVAS do produto. */}
-                    {unidades.length > 1 ? (
-                      <CampoSelect
-                        label="Unidade"
-                        value={conta.unidade ?? unidades[0].value}
-                        onChange={(v) => mudarLinha({ unidade: v, lotes: null, confirmaVencido: false })}
-                        options={unidades}
-                        span={2}
+              <CartaoForm titulo="Produtos" testId="transferencia-cartao-produtos">
+                {transf.itens.map((linha, k) => {
+                  const sufixo = k === 0 ? "" : `-${k}`;
+                  const unidades = unidadesDoProduto(linha.produto);
+                  const conta = quantidadeDaTransferencia(transferenciaDaLinha(transf, linha));
+                  const mudarLinha = (/** @type {any} */ patch) => mudarTransf({ itens: transf.itens.map((l) => (l.chave === linha.chave ? { ...l, ...patch } : l)) });
+                  // D-PROD-422: a unidade de estoque do cadastro (LT, UN, SC…), não só L ou kg.
+                  const sigla = unidadeEstoqueDe(linha.produto);
+                  const estoque = sigla === "KG" ? "kg" : sigla;
+                  return (
+                    <div key={linha.chave} className="col-span-12 grid grid-cols-12 gap-3 border-b border-[var(--mg-divider,#E8E7E2)] pb-3" data-testid={`transferencia-linha-${k}`}>
+                      <SeletorPaginadoGestao
+                        rotulo="Produto"
+                        testId={`transferencia-produto${sufixo}`}
+                        chave={["estoque", "entrada-produtos", empresaId]}
+                        buscar={({ q, cursor, limit }) => listarProdutosDaEntrada(empresaId, { q, cursor, limit })}
+                        value={linha.produto ? { id: linha.produto.id, rotulo: linha.produto.rotulo } : null}
+                        onChange={(o) => mudarLinha({ produto: opcaoProduto(o), unidade: "", lotes: null, confirmaVencido: false })}
+                        obrigatorio
+                        erro={erros[`linha-${k}-produto`] || undefined}
+                        span={unidades.length > 1 ? 5 : 7}
                       />
-                    ) : null}
-                    <CampoNumero
-                      label={`Quantidade (${conta.unidade ?? nomeDaUnidadeDeEstoque(sigla)})`}
-                      value={linha.quantidade}
-                      onChange={(v) => mudarLinha({ quantidade: v })}
-                      locale={LOCALE_ENTRADA}
-                      limites={LIMITES_ENTRADA}
-                      required
-                      error={erros[`linha-${k}-quantidade`]}
-                      span={transf.itens.length > 1 ? 3 : 5}
-                      testId={`transferencia-quantidade${sufixo}`}
-                    />
-                    {transf.itens.length > 1 ? (
-                      <div className="col-span-2 flex items-end">
-                        <button type="button" className="tb-btn" onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })} data-testid={`transferencia-remover${sufixo}`}>
-                          Remover
-                        </button>
-                      </div>
-                    ) : null}
-                    {conta.unidade && conta.quantidade ? (
-                      <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-conversao${sufixo}`}>
-                        = {Number(conta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {estoque}
-                      </p>
-                    ) : null}
-                    {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque. */}
-                    <CampoLotesSaida
-                      empresaId={empresaId}
-                      linha={{ ...linha, deposito: transf.origem, unidade: "KG", quantidade: conta.unidade ? (conta.quantidade ? paraCampo(conta.quantidade) : "") : linha.quantidade }}
-                      onMudar={(patch) => mudarLinha(patch)}
-                      testId={`transferencia-lotes${sufixo}`}
-                    />
-                    {conta.unidade && linha.produto?.controla_lote ? (
-                      <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
-                        As quantidades dos lotes são em {estoque} (a unidade de estoque).
-                      </p>
-                    ) : null}
-                    {erros[`linha-${k}-lotes`] ? <p className="col-span-12 text-[12px] text-red-700" role="alert">{erros[`linha-${k}-lotes`]}</p> : null}
-                  </div>
-                );
-              })}
-              {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
-              <div className="col-span-12">
-                <button
-                  type="button"
-                  className="tb-btn"
-                  disabled={transf.itens.length >= MAX_ITENS_TRANSFERENCIA}
-                  onClick={() => mudarTransf({ itens: [...transf.itens, linhaVaziaTransferencia()] })}
-                  data-testid="transferencia-adicionar-produto"
-                >
-                  <Plus size={14} aria-hidden /> Adicionar produto
-                </button>
-              </div>
-              <Observacao label="Observação" value={transf.observacao} onChange={(v) => mudarTransf({ observacao: v })} testId="transferencia-observacao" />
-              <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">
-                O saldo sai do local de origem e entra no de destino com o mesmo custo médio. O servidor confere se há saldo suficiente.
-              </p>
+                      {/* D-PROD-310: a unidade ao lado da quantidade — a de estoque e as conversões ATIVAS do produto. */}
+                      {unidades.length > 1 ? (
+                        <CampoSelect
+                          label="Unidade"
+                          value={conta.unidade ?? unidades[0].value}
+                          onChange={(v) => mudarLinha({ unidade: v, lotes: null, confirmaVencido: false })}
+                          options={unidades}
+                          span={2}
+                        />
+                      ) : null}
+                      <CampoNumero
+                        label={`Quantidade (${conta.unidade ?? nomeDaUnidadeDeEstoque(sigla)})`}
+                        value={linha.quantidade}
+                        onChange={(v) => mudarLinha({ quantidade: v })}
+                        locale={LOCALE_ENTRADA}
+                        limites={LIMITES_ENTRADA}
+                        required
+                        error={erros[`linha-${k}-quantidade`]}
+                        span={transf.itens.length > 1 ? 3 : 5}
+                        testId={`transferencia-quantidade${sufixo}`}
+                      />
+                      {transf.itens.length > 1 ? (
+                        <div className="col-span-2 flex items-end">
+                          <button type="button" className="tb-btn" onClick={() => mudarTransf({ itens: transf.itens.filter((l) => l.chave !== linha.chave) })} data-testid={`transferencia-remover${sufixo}`}>
+                            Remover
+                          </button>
+                        </div>
+                      ) : null}
+                      {conta.unidade && conta.quantidade ? (
+                        <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-conversao${sufixo}`}>
+                          = {Number(conta.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 4 })} {estoque}
+                        </p>
+                      ) : null}
+                      {/* D-PROD-282: a transferência leva o lote (e a validade) para o destino. D-PROD-310: os lotes são na unidade de estoque. */}
+                      <CampoLotesSaida
+                        empresaId={empresaId}
+                        linha={{ ...linha, deposito: transf.origem, unidade: "KG", quantidade: conta.unidade ? (conta.quantidade ? paraCampo(conta.quantidade) : "") : linha.quantidade }}
+                        onMudar={(patch) => mudarLinha(patch)}
+                        testId={`transferencia-lotes${sufixo}`}
+                      />
+                      {conta.unidade && linha.produto?.controla_lote ? (
+                        <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid={`transferencia-lotes-em-estoque${sufixo}`}>
+                          As quantidades dos lotes são em {estoque} (a unidade de estoque).
+                        </p>
+                      ) : null}
+                      {erros[`linha-${k}-lotes`] ? <p className="col-span-12 text-[12px] text-red-700" role="alert">{erros[`linha-${k}-lotes`]}</p> : null}
+                    </div>
+                  );
+                })}
+                {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+                <div className="col-span-12">
+                  <button
+                    type="button"
+                    className="tb-btn"
+                    disabled={transf.itens.length >= MAX_ITENS_TRANSFERENCIA}
+                    onClick={() => mudarTransf({ itens: [...transf.itens, linhaVaziaTransferencia()] })}
+                    data-testid="transferencia-adicionar-produto"
+                  >
+                    <Plus size={14} aria-hidden /> Adicionar produto
+                  </button>
+                </div>
+              </CartaoForm>
+              <CartaoForm testId="transferencia-cartao-observacao">
+                <Observacao label="Observação" value={transf.observacao} onChange={(v) => mudarTransf({ observacao: v })} testId="transferencia-observacao" />
+                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]">
+                  O saldo sai do local de origem e entra no de destino com o mesmo custo médio. O servidor confere se há saldo suficiente.
+                </p>
+              </CartaoForm>
             </>
           )}
 
@@ -953,24 +963,25 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
             </p>
           ) : editando ? (
             <>
-              <SecaoForm titulo="Edição" />
-              <Observacao
-                label="Motivo da edição"
-                value={motivoEdicao}
-                onChange={(v) => {
-                  setMotivoEdicao(v);
-                  setErroEnvio(null);
-                }}
-                required
-                erro={erros.motivo_edicao || undefined}
-                testId="movimento-motivo-edicao"
-              />
-              <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="movimento-aviso-edicao">
-                {tipo === TIPO_SAIDA
-                  ? "Ao salvar, os lançamentos de estoque desta saída são estornados e refeitos com os dados novos. Só é possível se o produto não teve outro movimento naquele depósito depois dela."
-                  : "Ao salvar, os lançamentos de estoque desta entrada são estornados e refeitos com os dados novos. Só é possível se nada mexeu no estoque dela depois."}{" "}
-                O número continua o mesmo.
-              </p>
+              <CartaoForm titulo="Edição" testId="movimento-cartao-edicao">
+                <Observacao
+                  label="Motivo da edição"
+                  value={motivoEdicao}
+                  onChange={(v) => {
+                    setMotivoEdicao(v);
+                    setErroEnvio(null);
+                  }}
+                  required
+                  erro={erros.motivo_edicao || undefined}
+                  testId="movimento-motivo-edicao"
+                />
+                <p className="col-span-12 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="movimento-aviso-edicao">
+                  {tipo === TIPO_SAIDA
+                    ? "Ao salvar, os lançamentos de estoque desta saída são estornados e refeitos com os dados novos. Só é possível se o produto não teve outro movimento naquele depósito depois dela."
+                    : "Ao salvar, os lançamentos de estoque desta entrada são estornados e refeitos com os dados novos. Só é possível se nada mexeu no estoque dela depois."}{" "}
+                  O número continua o mesmo.
+                </p>
+              </CartaoForm>
             </>
           ) : null}
 
