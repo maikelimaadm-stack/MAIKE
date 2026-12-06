@@ -13,6 +13,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteGrade, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao } from "@/components/lotes/LancLotePadrao";
 
 const AVALIACAO_AGUA_TYPES = new Set(["Análise da água", "Contaminação", "Inspeção", "Tratamento da água"]);
 const PRODUTO_TYPES = new Set(["Tratamento da água", "Aplicação de produto", "Limpeza", "Abastecimento"]);
@@ -119,6 +120,8 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
 
   return (
     <LancLoteForm onSubmit={enviar} data-permissao-explicita="" data-testid="form-lancamento-bebedouro">
+      {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
+      <Cartao titulo="Lançamento" testId="bebedouro-cartao-lancamento">
       <LancLoteGrade>
         <LancField label="Data" required>
           <B1DatePicker value={form.data_lancamento} onChange={(v) => setForm((f) => ({ ...f, data_lancamento: v }))} className={LL_CTL} required />
@@ -137,8 +140,10 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
           </B1Select>
         </LancField>
       </LancLoteGrade>
+      </Cartao>
 
       {showProduto ? (
+        <Cartao titulo="Produto">
         <LancLoteGrade>
           <LancField label="Produto utilizado">
             <Input value={form.produto_utilizado} onChange={(e) => setForm({ ...form, produto_utilizado: e.target.value })} className={`${LL_CTL} uppercase`} />
@@ -147,10 +152,12 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
             <Input type="number" step="0.01" value={form.quantidade_utilizada} onChange={(e) => setForm({ ...form, quantidade_utilizada: e.target.value })} className={LL_CTL} />
           </LancField>
         </LancLoteGrade>
+        </Cartao>
       ) : null}
 
       {showAvaliacaoAgua ? (
         // Sem caixa dentro da caixa (como no manejo): o "da água" vai para o rótulo de cada campo.
+        <Cartao titulo="Água">
         <LancLoteGrade>
           <LancField label="Escore da água">
             <Input type="number" step="0.1" value={form.escore_agua} onChange={(e) => setForm({ ...form, escore_agua: e.target.value })} className={LL_CTL} />
@@ -161,8 +168,10 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
             </B1Select>
           </LancField>
         </LancLoteGrade>
+        </Cartao>
       ) : null}
 
+      <Cartao>
       {showCusto ? (
         <LancField label="Custo">
           <Input type="number" step="0.01" value={form.custo} onChange={(e) => setForm({ ...form, custo: e.target.value })} className={LL_CTL} />
@@ -172,6 +181,7 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
       <LancField label="Observação">
         <Textarea value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} rows={2} className={`${LL_CTL} uppercase`} />
       </LancField>
+      </Cartao>
 
       <LancLoteRodape onCancelar={onCancel} textoAcao="Registrar Lançamento" textoEnviando="Salvando..." enviando={mutation.isPending} />
     </LancLoteForm>

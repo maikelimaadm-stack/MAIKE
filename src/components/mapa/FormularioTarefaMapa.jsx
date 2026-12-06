@@ -15,6 +15,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import LancField from "@/components/cadastro/base1/LancField";
+import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
 import { ROTULO_FOTO_GUARDADA } from "@/components/tarefas/FotosTarefaGaleria";
@@ -467,11 +468,23 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
 
   return (
     <LancLoteForm onSubmit={handleSubmit} className="overflow-x-hidden" style={{ touchAction: 'pan-y pinch-zoom' }}>
+      {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos agrupados em cartões brancos com título. */}
+      <Cartao titulo="Tarefa" testId="tarefa-cartao-tarefa">
             <FL label="Título da tarefa" required error={errors.titulo} dataField="titulo">
               <Input value={formData.titulo} onChange={(e) => { setErrors((prev) => ({ ...prev, titulo: false })); setFormData((prev) => ({ ...prev, titulo: e.target.value })); }} placeholder="EX: CERCA QUEBRADA NA DIVISA" className="h-7 text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} />
             </FL>
+        <FL label="Tipo de tarefa (opcional)" dataField="tipo_tarefa_id">
+          <B1Select value={formData.tipo_tarefa_id ?? ""} onChange={(e) => handleTipoTarefaChange(e.target.value)} className={LL_CTL}>{tiposTarefaOrdenados.map((tipo) => <option key={tipo.id} value={tipo.id}>{(tipo.nome_tipo || "").toUpperCase()}</option>)}
+          </B1Select>
+        </FL>
 
-      <div className="mk-ll__grade mk-ll__grade--4">
+          <FL label="Descrição / observações">
+            <Textarea value={formData.descricao} onChange={(e) => setFormData((prev) => ({ ...prev, descricao: e.target.value }))} placeholder="O QUE PRECISA SER FEITO, DETALHES…" className="text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} rows={3} />
+          </FL>
+      </Cartao>
+
+      <Cartao titulo="Local" testId="tarefa-cartao-local">
+        <div className="mk-ll__grade">
         <FL label="Setor">
           <B1Select value={setorSelecionadoId || ""} onChange={(e) => { const value = e.target.value; const setor = setores.find((item) => item.id === value); setSetorSelecionadoId(value); setFormData((prev) => ({ ...prev, setor_nome: setor?.nome || "", area_id: areaId || loteId ? prev.area_id : "", area_nome: areaId || loteId ? prev.area_nome : "" })); }} disabled={Boolean(areaId || loteId)} className={LL_CTL}>
               {setores.map((setor) => <option key={setor.id} value={setor.id}>{(setor.nome || "").toUpperCase()}</option>)}
@@ -488,17 +501,39 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           </FL>
         }
 
-        <FL label="Tipo de tarefa (opcional)" dataField="tipo_tarefa_id">
-          <B1Select value={formData.tipo_tarefa_id ?? ""} onChange={(e) => handleTipoTarefaChange(e.target.value)} className={LL_CTL}>{tiposTarefaOrdenados.map((tipo) => <option key={tipo.id} value={tipo.id}>{(tipo.nome_tipo || "").toUpperCase()}</option>)}
-          </B1Select>
-        </FL>
+        </div>
+        {formData.coordenadas
+          ? <Nota><MapPin className="inline w-3.5 h-3.5 align-[-2px]" aria-hidden /> Ponto no mapa: {formData.coordenadas.lat.toFixed(6)}, {formData.coordenadas.lng.toFixed(6)}</Nota>
+          : <Nota>Marque o ponto exato no mapa para facilitar a execução.</Nota>}
+        <div>
+            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (onRequestSelectLocation) { onRequestSelectLocation(rascunhoParaOMapa()); return; } setShowLocationPicker(true); }}>
+              <Crosshair className="w-3.5 h-3.5" />
+              {formData.coordenadas ? "Alterar ponto no mapa" : "Marcar ponto no mapa"}
+            </Button>
+        </div>
+      </Cartao>
 
+      <Cartao titulo="Responsáveis e prazo" testId="tarefa-cartao-prazo">
         {/* D-PROD-398: vários responsáveis — cada escolha entra como um nome com ✕ (abaixo); até 10. */}
         <FL label={formData.responsaveis?.length ? `Responsáveis (${formData.responsaveis.length})` : "Responsáveis"} dataField="responsavel_id">
           <B1Select value="" onChange={(e) => adicionarResponsavel(e.target.value)} disabled={(formData.responsaveis?.length || 0) >= MAX_RESPONSAVEIS_TAREFA} className={LL_CTL} aria-label="Adicionar responsável">{usuariosOrdenados.filter((item) => !(formData.responsaveis || []).some((r) => r.usuario_id === item.id)).map((item) => <option key={item.id} value={item.id}>{nomeDoUsuario(item).toUpperCase()}</option>)}
           </B1Select>
         </FL>
 
+        {formData.responsaveis?.length ?
+          <div className="flex flex-wrap gap-1.5" data-mk-responsaveis="" aria-label="Responsáveis escolhidos">
+            {formData.responsaveis.map((r) => (
+              <span key={r.usuario_id} className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 pl-3 pr-1 py-1 text-xs font-medium text-emerald-900 uppercase">
+                {nomeDoResponsavel(r)}
+                <button type="button" onClick={() => removerResponsavel(r.usuario_id)} aria-label={`Tirar ${nomeDoResponsavel(r)} dos responsáveis`} className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600/10 text-emerald-900">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            ))}
+          </div> : null
+        }
+
+        <div className="mk-ll__grade">
         <FL label="Prioridade">
           <B1Select value={formData.prioridade ?? ""} onChange={(e) => { const value = e.target.value; setFormData((prev) => ({ ...prev, prioridade: value })); }} className={LL_CTL}>
               {PRIORIDADES_TAREFA.map((prioridade) => <option key={prioridade} value={prioridade}>{prioridade.toUpperCase()}</option>)}
@@ -516,44 +551,11 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           </FL> : null
         }
         </div>
-
-        {formData.responsaveis?.length ?
-          <div className="flex flex-wrap gap-1.5" data-mk-responsaveis="" aria-label="Responsáveis escolhidos">
-            {formData.responsaveis.map((r) => (
-              <span key={r.usuario_id} className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 pl-3 pr-1 py-1 text-xs font-medium text-emerald-900 uppercase">
-                {nomeDoResponsavel(r)}
-                <button type="button" onClick={() => removerResponsavel(r.usuario_id)} aria-label={`Tirar ${nomeDoResponsavel(r)} dos responsáveis`} className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600/10 text-emerald-900">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </span>
-            ))}
-          </div> : null
-        }
-
-        <div className="mk-ll__grade">
-          <FL label="Descrição / observações">
-            <Textarea value={formData.descricao} onChange={(e) => setFormData((prev) => ({ ...prev, descricao: e.target.value }))} placeholder="O QUE PRECISA SER FEITO, DETALHES…" className="text-xs uppercase border-0 shadow-none focus-visible:ring-0 bg-transparent" style={{ textTransform: "uppercase" }} rows={3} />
-          </FL>
-        </div>
-
-        <section className="mk-ll__item">
-          <header className="mk-ll__item-head"><div className="mk-ll__item-titulo">Local da tarefa no mapa</div></header>
-          <div className="space-y-2">
-            {(formData.area_nome || formData.lote_nome) && <div className="text-xs text-slate-600"><span className="font-medium">VINCULADO A:</span> {formData.area_nome || formData.lote_nome}</div>}
-            {formData.coordenadas ? <div className="text-xs text-slate-600 flex items-center gap-2"><MapPin className="w-3.5 h-3.5" />{formData.coordenadas.lat.toFixed(6)}, {formData.coordenadas.lng.toFixed(6)}</div> : <div className="text-xs text-slate-500">MARQUE O PONTO EXATO NO MAPA PARA FACILITAR A EXECUÇÃO.</div>}
-            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (onRequestSelectLocation) { onRequestSelectLocation(rascunhoParaOMapa()); return; } setShowLocationPicker(true); }}>
-              <Crosshair className="w-3.5 h-3.5" />
-              {formData.coordenadas ? "Alterar ponto no mapa" : "Marcar ponto no mapa"}
-            </Button>
-          </div>
-        </section>
+      </Cartao>
 
         {/* Seção de fotos */}
-        <section className="mk-ll__item">
-          <div className="mk-ll__item-head justify-between">
-            <div className="mk-ll__item-titulo">Fotos da tarefa</div>
-            {isOffline && <span className="flex items-center gap-1 text-[10px] text-amber-600"><WifiOff className="w-3 h-3" />Offline — fotos salvas localmente</span>}
-          </div>
+        <Cartao titulo="Fotos" testId="tarefa-cartao-fotos"
+          acao={isOffline ? <span className="flex items-center gap-1 text-[10px] text-amber-600"><WifiOff className="w-3 h-3" />Offline — fotos salvas localmente</span> : null}>
           {/* D-PROD-324: toda foto abre em tela cheia ao tocar; o ✕ fica sempre visível (no celular não há "passar o
               mouse"); editando, as fotos tiradas sem internet e guardadas no celular aparecem com "Aguardando envio". */}
           <div className="flex flex-wrap gap-2">
@@ -592,7 +594,7 @@ export default function FormularioTarefaMapa({ tarefa, areaId, areaNome, loteId,
           {pendingImageFiles.length > 0 && (
             <p className="text-[10px] text-emerald-700 pl-1">{pendingImageFiles.length} foto(s) nova(s) {isOffline ? '— serão enviadas ao sincronizar' : '— serão enviadas ao salvar'}</p>
           )}
-        </section>
+        </Cartao>
 
         <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={isSubmitting || externalSubmitting} textoAcao={tarefa ? "Atualizar" : "Salvar"} textoEnviando="Salvando..." enviando={isSubmitting || externalSubmitting} />
 

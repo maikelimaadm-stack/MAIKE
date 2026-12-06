@@ -1396,3 +1396,24 @@
 .mk-lt__grupo + .mk-lt__grupo { margin-top: 14px; }
 .mk-lt__chips { flex-wrap: wrap; overflow: visible; padding-bottom: 0; min-height: 0; }
 .mk-lt__aviso { margin: 12px 2px 0; font-size: 13px; color: #64748b; }
+
+/* D-PROD-451 — o mesmo cartão nos registros que dependem de outro (tarefa, cocho, bebedouro, forragem, identificador). */
+.mk-lt__cartao-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 8px; }
+.mk-lt__cartao-cab > .mk-mv__card-tit { margin: 0; }
+.mk-lt__cartao-corpo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mk-lt__cartao-corpo > .mk-lt__grupo + .mk-lt__grupo { margin-top: 6px; }
+.mk-lt__nota { margin: 0 2px; font-size: 12px; line-height: 1.4; color: #64748b; overflow-wrap: anywhere; }
+.mk-lt__nota b, .mk-lt__nota strong { color: #111827; font-weight: 600; }
+.mk-lt__nota--alerta { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fffbeb; color: #92400e; }
+/* Dentro do cartão: a escolha com o título do cartão e o verde cheio das Escolhas; aviso sem sombra. */
+.mk-lt__cartao .mk-ll__seg-rotulo { padding-left: 2px; font-size: 12px; font-weight: 700; color: #64748b; }
+.mk-lt__cartao .mk-ll__seg:not(#mk-padrao) { background: #f1f3f5; box-shadow: none; }
+.mk-lt__cartao .mk-ll__seg-op.is-on:not(#mk-padrao) { background: #40de63; color: #fff; }
+.mk-lt__cartao .mk-ll__aviso:not(#mk-padrao) { box-shadow: none; }
+/* D-PROD-451: o − e o + do contador de dias com largura própria (antes encolhiam e viravam "−.."). */
+.mk-lt__contador-bt:not(#mk-padrao) { flex: none; width: 36px; min-width: 36px; height: 32px; padding: 0; border-radius: 9999px; background: #e5e7eb; color: #111827; font-size: 18px; line-height: 1; text-overflow: clip; overflow: visible; }
+.mk-lt__contador-bt:not(#mk-padrao):disabled { opacity: .4; cursor: not-allowed; }
+/* D-PROD-451: dados só de leitura dentro do cartão (rótulo cinza, valor escuro). */
+.mk-lt__dados { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; margin: 0 2px; font-size: 13px; }
+.mk-lt__dados dt { color: #64748b; }
+.mk-lt__dados dd { margin: 0; color: #111827; font-weight: 600; overflow-wrap: anywhere; }

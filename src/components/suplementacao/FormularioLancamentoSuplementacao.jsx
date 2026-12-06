@@ -11,6 +11,7 @@ import {
   LancLoteRodape,
   LL_CTL,
 } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao } from "@/components/lotes/LancLotePadrao";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCurrentUser } from "@/services/sessionService";
 import {
@@ -915,6 +916,8 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               <span>Voltar</span>
             </button>
 
+            {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
+            <Cartao titulo="Abastecimento" testId="suplementacao-cartao-abastecimento">
             <LancField label="Data do abastecimento" required>
               <B1DatePicker
                 aria-label="Data em que o sal foi colocado no cocho"
@@ -948,7 +951,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
             </LancField>
 
             {!loadingLotes && linhaContexto ? (
-              <p className="mk-ll__texto" data-testid="suplementacao-linha-cocho">{linhaContexto}</p>
+              <p className="mk-lt__nota" data-testid="suplementacao-linha-cocho">{linhaContexto}</p>
             ) : null}
 
             {ehHoje ? (
@@ -961,7 +964,9 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
                 testId="suplementacao-dias-voltar"
               />
             ) : null}
+            </Cartao>
 
+            <Cartao titulo="Quantidade" testId="suplementacao-cartao-quantidade">
             {sugestao ? (
               <LancLoteAviso tom="neutro" data-testid="suplementacao-sugestao">
                 <div className="flex items-center justify-between gap-2">
@@ -997,12 +1002,12 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
                   </LancField>
                 )}
                 {unidadeDigitada && quantidadeDigitadaCanonica ? (
-                  <p className="mk-ll__item-rodape" data-testid="suplementacao-conversao">{textoDaConversao(produtoSelecionado, unidadeDigitada, quantidadeDigitadaCanonica, { uso: "venda" })}</p>
+                  <p className="mk-lt__nota" data-testid="suplementacao-conversao">{textoDaConversao(produtoSelecionado, unidadeDigitada, quantidadeDigitadaCanonica, { uso: "venda" })}</p>
                 ) : null}
               </div>
             </LancLoteGrade>
             {textoResumoQuantidade ? (
-              <p className="mk-ll__item-rodape" data-testid="suplementacao-resumo-quantidade">{textoResumoQuantidade}</p>
+              <p className="mk-lt__nota" data-testid="suplementacao-resumo-quantidade">{textoResumoQuantidade}</p>
             ) : null}
 
             {/* D-PROD-282: produto com lote — sugestão FEFO, escolher e dividir, aviso de vencido. */}
@@ -1023,15 +1028,18 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
               />
             ) : null}
             {depositoVinculado?.local_estoque_id && produtoSelecionado?.controla_lote && unidadeDigitada ? (
-              <p className="mk-ll__item-rodape" data-testid="suplementacao-lotes-em-estoque">{avisoLotesEmEstoque(produtoSelecionado)}</p>
+              <p className="mk-lt__nota" data-testid="suplementacao-lotes-em-estoque">{avisoLotesEmEstoque(produtoSelecionado)}</p>
             ) : null}
             {depositoVinculado?.local_estoque_id && formulacaoSelecionada && produtoSelecionado && saldoNoDeposito <= 0 ? (
               <LancLoteAviso tom="vermelho" data-testid="suplementacao-sem-saldo">Produto sem saldo disponível neste depósito/local de estoque.</LancLoteAviso>
             ) : null}
+            </Cartao>
 
+            <Cartao>
             <LancField label="Observações">
               <Textarea value={formData.observacoes} onChange={(e) => setFormData((prev) => ({ ...prev, observacoes: e.target.value }))} className={LL_CTL} rows={3} />
             </LancField>
+            </Cartao>
           </>
         )}
       </fieldset>

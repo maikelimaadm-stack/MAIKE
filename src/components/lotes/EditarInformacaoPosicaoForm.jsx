@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 import { Input as InputBase } from "@/components/ui/input";
 import B1Select from "@/components/cadastro/base1/B1Select";
-import { LancLoteForm, LancLoteRodape, LancLoteAviso, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { LancLoteForm, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import LancField from "@/components/cadastro/base1/LancField";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { mensagemErroInformacaoPosicao, salvarInformacaoPosicao, valoresDaPosicao } from "@/services/informacaoPosicaoService";
@@ -66,12 +67,13 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
 
   return (
     <LancLoteForm onSubmit={(e) => { e.preventDefault(); handleSalvar(); }}>
-      <p className="mk-ll__texto" data-testid="info-posicao-alvo">
+      {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
+      <Cartao titulo="Informações do grupo">
+      <p className="mk-lt__nota" data-testid="info-posicao-alvo">
         Grupo: <strong>{nomeDoGrupo(posicao)}</strong> · Área: <strong>{texto(posicao.area_atual_nome)}</strong> · {posicao.quantidade_cabecas ?? 0} cab
       </p>
 
       <fieldset className="mk-ll__grade" aria-label="Informações do grupo (editáveis)">
-        <legend className="mk-ll__texto"><strong>Informações do grupo (editáveis)</strong></legend>
         <FL label="Nome do grupo" required>
           <Input value={valores.nome} onChange={mudar("nome")} className={LL_CTL} aria-label="Nome do grupo" />
         </FL>
@@ -91,10 +93,11 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
         </FL>
         </>}
       </fieldset>
+      </Cartao>
 
+      <Cartao titulo={modeloNovo ? "Dados do grupo (somente leitura)" : "Origem e cadastro da entrada (somente leitura)"}>
       <fieldset className="mk-ll__grade" aria-label={modeloNovo ? "Dados do grupo (somente leitura)" : "Origem e cadastro da entrada (somente leitura)"} data-testid="info-posicao-somente-leitura">
-        <legend className="mk-ll__texto"><strong>{modeloNovo ? "Dados do grupo (somente leitura)" : "Origem e cadastro da entrada (somente leitura)"}</strong></legend>
-        <dl className="mk-ll__texto grid grid-cols-2 gap-x-3 gap-y-1">
+        <dl className="mk-lt__dados">
           {!modeloNovo && <><dt>Nº do lote</dt><dd>{texto(posicao.numero_lote)}</dd></>}
           <dt>Categoria</dt><dd>{texto(categoriaDoGrupo(posicao))}</dd>
           <dt>Sexo</dt><dd>{texto(posicao.sexo)}</dd>
@@ -105,16 +108,13 @@ export default function EditarInformacaoPosicaoForm({ posicao, empresaSelecionad
           <dt>Data de entrada</dt><dd>{dataBr(posicao.data_entrada)}</dd>
         </dl>
       </fieldset>
-
-      <LancLoteAviso tom="ambar">
-        {modeloNovo ? (
-          <p className="text-[11px]">Muda só o nome deste grupo nesta área. O identificador muda pelo manejo Identificador. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria.</p>
-        ) : (
-          <p className="text-[11px]">Muda só este grupo nesta área. Não altera o Cadastro de Lotes, o saldo nem o histórico. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria. Se o nome for trocado depois no Cadastro de Lotes, ele volta a valer para os grupos desta entrada.</p>
-        )}
-      </LancLoteAviso>
-
+      <Nota alerta>
+        {modeloNovo
+          ? "Muda só o nome deste grupo nesta área. O identificador muda pelo manejo Identificador. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria."
+          : "Muda só este grupo nesta área. Não altera o Cadastro de Lotes, o saldo nem o histórico. Quantidade, área, peso e categoria mudam por Mover, Pesar ou Mudar Categoria. Se o nome for trocado depois no Cadastro de Lotes, ele volta a valer para os grupos desta entrada."}
+      </Nota>
       {erro && <p role="alert" className="mk-ll__texto text-red-700">{erro}</p>}
+      </Cartao>
 
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={enviando} textoAcao="Salvar" textoEnviando="Salvando..." enviando={enviando} />
     </LancLoteForm>

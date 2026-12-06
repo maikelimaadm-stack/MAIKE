@@ -3,7 +3,8 @@ import { Input } from "@/components/ui/input";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import B1Select from "@/components/cadastro/base1/B1Select";
-import { LancLoteForm, LancLoteSegmento, LancLoteAviso, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { LancLoteForm, LancLoteSegmento, LancLoteRodape, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { notifyError, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { registrarLeituraCocho } from "@/services/leituraCochoService";
@@ -224,6 +225,8 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
 
   return (
     <LancLoteForm onSubmit={enviar} data-testid="form-leitura-cocho">
+      {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos. */}
+      <Cartao testId="leitura-cartao-sobra">
       <LancField label="Data da Leitura" required error={erroCampo === "data_leitura"}>
         <B1DatePicker
           value={form.data_leitura}
@@ -247,11 +250,11 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
           />
         </LancField>
         {esperado.esperadoKg !== null ? (
-          <p className="mk-ll__item-rodape" data-testid="leitura-esperado">esperado ~{kg1(esperado.esperadoKg)} kg</p>
+          <p className="mk-lt__nota" data-testid="leitura-esperado">esperado ~{kg1(esperado.esperadoKg)} kg</p>
         ) : null}
       </div>
       {avaliacao.daParaDias !== null && avaliacao.volteAte ? (
-        <p className="mk-ll__texto" data-testid="leitura-da-para">
+        <p className="mk-lt__nota" data-testid="leitura-da-para">
           Dá para {avaliacao.daParaDias} {avaliacao.daParaDias === 1 ? "dia" : "dias"} · volte até {diaMes(avaliacao.volteAte)}
         </p>
       ) : null}
@@ -265,7 +268,11 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
           </B1Select>
         </LancField>
       ) : null}
-      <LancLoteSegmento rotulo="O cocho precisa de" name="cocho_precisa" opcoes={OPCOES_COCHO_PRECISA} valor={form.cocho_precisa} onChange={muda("cocho_precisa")} />
+      </Cartao>
+      <Cartao>
+        <LancLoteSegmento rotulo="O cocho precisa de" name="cocho_precisa" opcoes={OPCOES_COCHO_PRECISA} valor={form.cocho_precisa} onChange={muda("cocho_precisa")} />
+      </Cartao>
+      <Cartao>
       <LancField label="Observação">
         <textarea
           value={form.observacoes}
@@ -275,7 +282,8 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
           className="w-full resize-y bg-transparent px-2 py-1 text-xs outline-none"
         />
       </LancField>
-      <LancLoteAviso tom="neutro">A leitura não mexe no estoque: só registra o que se viu no cocho.</LancLoteAviso>
+      <Nota>A leitura não mexe no estoque: só registra o que se viu no cocho.</Nota>
+      </Cartao>
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={salvando} textoAcao="Registrar Leitura" textoEnviando="Salvando..." enviando={salvando} />
     </LancLoteForm>
   );

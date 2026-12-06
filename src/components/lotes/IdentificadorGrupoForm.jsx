@@ -5,6 +5,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import LancField from "@/components/cadastro/base1/LancField";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { LancLoteForm, LancLoteRodape, LancLoteSegmento, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
+import { Cartao } from "@/components/lotes/LancLotePadrao";
 import { CORES_DISPONIVEIS } from "@/domain/areas/regrasCadastroArea";
 import { corpoIdentificador } from "@/domain/lotes/manejoRebanho";
 import { getTodayLocalDate } from "../utils/pecuariaUtils";
@@ -94,6 +95,8 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
 
   return (
     <LancLoteForm onSubmit={handleSubmit}>
+      {/* D-PROD-451: o mesmo desenho dos lançamentos de lote — campos em cartões brancos com título. */}
+      <Cartao titulo="Grupo" testId="identificador-cartao-grupo">
       {lista.length > 1 ? (
         <FL label="Grupo" required>
           <B1Select value={grupoId} onChange={mudar(escolherGrupo)} className={LL_CTL} aria-label="Grupo">
@@ -105,7 +108,7 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
         </FL>
       ) : null}
       {grupo ? (
-        <p className="mk-ll__texto" data-testid="identificador-alvo">
+        <p className="mk-lt__nota" data-testid="identificador-alvo">
           Grupo: <strong>{nomeDoGrupo(grupo)}</strong> · {grupo.quantidade_cabecas} cab · Identificador atual: <strong>{identAtual(grupo) || "nenhum"}</strong>
         </p>
       ) : null}
@@ -124,7 +127,9 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
           }}
         />
       ) : null}
+      </Cartao>
 
+      <Cartao titulo="Identificador" testId="identificador-cartao-dados">
       <FL label="Quantidade de animais" required>
         <Input type="number" inputMode="numeric" min={1} step={1} max={grupo?.quantidade_cabecas} value={quantidade} onChange={mudar(setQuantidade)} className={LL_CTL} aria-label="Quantidade de animais" />
       </FL>
@@ -151,11 +156,15 @@ export default function IdentificadorGrupoForm({ grupos, empresaSelecionadaId, o
       <FL label="Data" required>
         <B1DatePicker value={data} max={getTodayLocalDate()} onChange={(v) => { setErro(null); setData(v); }} className={LL_CTL} aria-label="Data" />
       </FL>
+      </Cartao>
+
+      <Cartao>
       <FL label="Observações">
         <Textarea value={observacoes} onChange={mudar(setObservacoes)} className={LL_CTL} rows={2} aria-label="Observações" />
       </FL>
 
       {erro ? <p role="alert" className="mk-ll__texto text-red-700">{erro}</p> : null}
+      </Cartao>
 
       <LancLoteRodape onCancelar={onCancel} cancelarDesabilitado={enviando} textoAcao="Registrar" textoEnviando="Salvando..." enviando={enviando} />
     </LancLoteForm>
