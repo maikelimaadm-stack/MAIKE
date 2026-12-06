@@ -1,7 +1,7 @@
 import React from "react";
 import { Plus } from "lucide-react";
 import B1Field from "@/components/cadastro/base1/B1Field";
-import { CampoSelect, SecaoForm } from "@/components/gestao/GestaoFormParts";
+import { CampoSelect, CartaoForm } from "@/components/gestao/GestaoFormParts";
 import { CampoNumero, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { useCelular } from "@/components/common/MobileSheet";
@@ -193,57 +193,59 @@ export default function CamposAjusteEstoque({ ajuste, empresaId, hoje, erros, sa
   const mudarLinha = (i, linha) => onMudar({ itens: ajuste.itens.map((/** @type {any} */ l, /** @type {number} */ j) => (j === i ? linha : l)) });
   return (
     <>
-      <SecaoForm titulo="Ajuste de inventário" />
-      <ValorCalculado label="Data" valor={`Hoje (${formatarDia(hoje)})`} span={4} testId="ajuste-data" />
-      <p className="col-span-12 self-end text-[12px] text-[var(--mg-text-2,#475569)] md:col-span-8">
-        Digite o saldo CONTADO de cada produto no depósito. A diferença para o saldo atual entra como sobra ou sai como falta, pelo custo médio do depósito.
-      </p>
-      <SeletorPaginadoGestao
-        rotulo="Centro de resultado"
-        testId="ajuste-centro-resultado"
-        chave={["estoque", "entrada-centros-resultado", empresaId]}
-        buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("resultado", empresaId, { q, cursor, limit })}
-        value={ajuste.centro_resultado}
-        onChange={(o) => onMudar({ centro_resultado: opcaoSimples(o) })}
-        permitirLimpar
-        span={6}
-      />
-      <SeletorPaginadoGestao
-        rotulo="Centro de custo"
-        testId="ajuste-centro-custo"
-        chave={["estoque", "entrada-centros-custo", empresaId]}
-        buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("custo", empresaId, { q, cursor, limit })}
-        value={ajuste.centro_custo}
-        onChange={(o) => onMudar({ centro_custo: opcaoSimples(o) })}
-        permitirLimpar
-        span={6}
-      />
-      {observacao}
+      <CartaoForm titulo="Ajuste de inventário" testId="ajuste-cartao">
+        <ValorCalculado label="Data" valor={`Hoje (${formatarDia(hoje)})`} span={4} testId="ajuste-data" />
+        <p className="col-span-12 self-end text-[12px] text-[var(--mg-text-2,#475569)] md:col-span-8">
+          Digite o saldo CONTADO de cada produto no depósito. A diferença para o saldo atual entra como sobra ou sai como falta, pelo custo médio do depósito.
+        </p>
+        <SeletorPaginadoGestao
+          rotulo="Centro de resultado"
+          testId="ajuste-centro-resultado"
+          chave={["estoque", "entrada-centros-resultado", empresaId]}
+          buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("resultado", empresaId, { q, cursor, limit })}
+          value={ajuste.centro_resultado}
+          onChange={(o) => onMudar({ centro_resultado: opcaoSimples(o) })}
+          permitirLimpar
+          span={6}
+        />
+        <SeletorPaginadoGestao
+          rotulo="Centro de custo"
+          testId="ajuste-centro-custo"
+          chave={["estoque", "entrada-centros-custo", empresaId]}
+          buscar={({ q, cursor, limit }) => listarCentrosDaEntrada("custo", empresaId, { q, cursor, limit })}
+          value={ajuste.centro_custo}
+          onChange={(o) => onMudar({ centro_custo: opcaoSimples(o) })}
+          permitirLimpar
+          span={6}
+        />
+        {observacao}
+      </CartaoForm>
 
-      <SecaoForm titulo="Contagem" />
-      <TabelaProdutosMovimento
-        prefixo="ajuste"
-        linhas={ajuste.itens}
-        colunas={COLUNAS_AJUSTE}
-        celula={(linha, i, coluna) => celulaDeAjuste({ linha, indice: i, empresaId, erros, saldo: saldos[i], onMudar: (l) => mudarLinha(i, l) }, coluna)}
-        detalhe={(linha, i) => detalheDoAjuste({ linha, indice: i, erros, saldo: saldos[i], onMudar: (l) => mudarLinha(i, l) })}
-        podeRemover={ajuste.itens.length > 1}
-        onRemover={(i) => onMudar({ itens: ajuste.itens.filter((/** @type {any} */ _, /** @type {number} */ j) => j !== i) })}
-        total={{ rotulo: `Total · ${ajuste.itens.length} ${ajuste.itens.length === 1 ? "produto" : "produtos"}` }}
-        celular={celular}
-      />
-      {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
-      <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          className="tb-btn"
-          disabled={ajuste.itens.length >= MAX_ITENS_AJUSTE}
-          onClick={() => onMudar({ itens: [...ajuste.itens, linhaVaziaAjuste()] })}
-          data-testid="ajuste-adicionar-produto"
-        >
-          <Plus size={14} aria-hidden /> Adicionar produto
-        </button>
-      </div>
+      <CartaoForm titulo="Contagem" testId="ajuste-cartao-contagem">
+        <TabelaProdutosMovimento
+          prefixo="ajuste"
+          linhas={ajuste.itens}
+          colunas={COLUNAS_AJUSTE}
+          celula={(linha, i, coluna) => celulaDeAjuste({ linha, indice: i, empresaId, erros, saldo: saldos[i], onMudar: (l) => mudarLinha(i, l) }, coluna)}
+          detalhe={(linha, i) => detalheDoAjuste({ linha, indice: i, erros, saldo: saldos[i], onMudar: (l) => mudarLinha(i, l) })}
+          podeRemover={ajuste.itens.length > 1}
+          onRemover={(i) => onMudar({ itens: ajuste.itens.filter((/** @type {any} */ _, /** @type {number} */ j) => j !== i) })}
+          total={{ rotulo: `Total · ${ajuste.itens.length} ${ajuste.itens.length === 1 ? "produto" : "produtos"}` }}
+          celular={celular}
+        />
+        {erros.itens ? <p className="col-span-12 text-[12px] text-red-800">{erros.itens}</p> : null}
+        <div className="col-span-12 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            className="tb-btn"
+            disabled={ajuste.itens.length >= MAX_ITENS_AJUSTE}
+            onClick={() => onMudar({ itens: [...ajuste.itens, linhaVaziaAjuste()] })}
+            data-testid="ajuste-adicionar-produto"
+          >
+            <Plus size={14} aria-hidden /> Adicionar produto
+          </button>
+        </div>
+      </CartaoForm>
     </>
   );
 }
