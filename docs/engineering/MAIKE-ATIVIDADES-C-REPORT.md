@@ -186,7 +186,7 @@ obtido Dessecação em 05/01/2027.
 - smoke `processosArea`, `datasPrevistasProcessoAreaParidade`, `scope`, `mapaGeral`, `crescimentoCapacidadeD458`: 80/80;
 - `gate:product-scope` e `gate:types`: PASS.
 
-**CI da PR #553:** CI_RESULTADO
+**CI da PR #553** (commit `629ea4722`): tudo verde. `verify:all` success; `verify:full` estático, backend 1–4/4 e smoke 1–2/2 success; `docs-fast` skipped (pulado por regra do próprio workflow).
 
 ## 6. Runbook da migration (EXPAND, antes do merge)
 
@@ -196,7 +196,8 @@ obtido Dessecação em 05/01/2027.
 | Natureza | **EXPAND puro**: 2 tabelas novas `ProcessoArea` e `ProcessoAreaEtapa`, com RLS, índices tenant-first, 3 CHECKs e o índice único parcial. Nenhuma tabela antiga muda |
 | SHA-256 pinado | `558ef3f0561da82072cd53191e10a9d82c19e9ca15f7715ba31a90b938e7b1ce` |
 | Antes (produção, leitura de 2026-12-07) | banco `7692130048193495360`; **97** concluídas, 0 abertas; a última é `20261211100000_modelo_processo_cadastro` (checksum `4d5d92e4…`); 106 tabelas; as 2 tabelas ausentes; 0 modelos de processo; 108 áreas |
-| Aplicada | **ainda não**: espera o GO escrito do proprietário |
+| Aplicada | **sim, em 2026-12-07**, com o GO escrito do proprietário ("go, pode aplicar e fazer o merge"). Caminho B, uma única transação; a guarda passou |
+| Depois (leitura de 2026-12-07) | **98** concluídas, 0 abertas; a nova com o checksum `558ef3f0…`; **108** tabelas; RLS ligado e a política `maike_backend_all` nas 2 tabelas; `ProcessoArea_area_aberto_key` é parcial (`WHERE situacao = 'ABERTO'`); FKs: etapa → processo CASCADE, as outras 6 RESTRICT; 0 linhas nas 2 tabelas |
 
 **Por que ANTES do merge:**
 

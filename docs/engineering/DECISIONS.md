@@ -13185,7 +13185,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Inativar modelo ou tipo não mexe nos processos. Só com internet, sem fila offline.
 - **Tela:** "Processos" no menu Manejo, no motor Base1, com componentes que já existiam; permissão `pec-processos` no padrão dos Modelos de Processo. Nada no Mapa Geral nem no detalhe do pasto.
 - **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
-- **Banco:** a migration `20261212100000_processo_area` é só EXPAND: 2 tabelas novas, `cliente_id`, índices que começam por `cliente_id`, 3 CHECKs, o índice único parcial `ProcessoArea_area_aberto_key` e RLS. FKs: etapa → processo `CASCADE`; processo → área, modelo e fazenda e etapa → tipo de atividade `RESTRICT`. Com a data de hoje ficaria antes de migrations já aplicadas, por isso `20261212100000`. Aplicação em produção só com o GO escrito do proprietário, antes do merge.
+- **Banco:** a migration `20261212100000_processo_area` é só EXPAND: 2 tabelas novas, `cliente_id`, índices que começam por `cliente_id`, 3 CHECKs, o índice único parcial `ProcessoArea_area_aberto_key` e RLS. FKs: etapa → processo `CASCADE`; processo → área, modelo e fazenda e etapa → tipo de atividade `RESTRICT`. Com a data de hoje ficaria antes de migrations já aplicadas, por isso `20261212100000`. Aplicada em produção em 2026-12-07, antes do merge, com o GO escrito do proprietário: 98 concluídas, 0 abertas, 108 tabelas.
 - **Fora desta fatia:** fatias D, E e F.
 - **Relatório:** [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
 
