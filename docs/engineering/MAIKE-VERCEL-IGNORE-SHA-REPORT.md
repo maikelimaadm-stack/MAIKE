@@ -59,6 +59,8 @@ Resultado:
 
 O primeiro commit da PR (`483f84b9`) tinha o comando em forma longa, com 283 (site) e 268 (admin) caracteres. Os dois previews da Vercel falharam na validação: "`ignoreCommand` should NOT be longer than 256 characters". Nada chegou à produção. O comando foi reescrito em forma compacta, com o mesmo comportamento, e o teste VI0 passou a conferir o limite.
 
+No segundo envio (`d2d36116`), a etapa estática do CI falhou no gate QP-G1 (`scripts/tests/gates/quality-profile.test.mjs`): o teste novo citava `docs/x.md` e `'docs'` como texto, e o gate os lê como documentos do repositório. O repositório temporário passou a usar `docs/nota.txt`, e o commit de teste ganhou outro nome; o gate voltou a 45/45 e o `test:gates` inteiro a 1191/1191.
+
 ## 5. Depois do merge
 
 - O próximo merge na `main` que toque o admin (ou cujo SHA anterior falte no clone) faz o build normalmente.

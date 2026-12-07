@@ -56,7 +56,7 @@ beforeAll(() => {
   grava('package-lock.json', '{}\n');
   grava('src/a.js', 'export const a = 1;\n');
   grava('apps/admin/src/b.js', 'export const b = 1;\n');
-  grava('docs/x.md', '# x\n');
+  grava('docs/nota.txt', 'x\n');
   base = commit('base');
 });
 
@@ -93,8 +93,8 @@ describe.each([
 describe('o que conta como mudança', () => {
   it('VI5 só documentação: os dois pulam', () => {
     const antes = git('rev-parse', 'HEAD');
-    grava('docs/x.md', '# x2\n');
-    commit('docs');
+    grava('docs/nota.txt', 'x2\n');
+    commit('so-documentacao');
     expect(roda(SITE, '.', 'main', antes)).toBe(0);
     expect(roda(ADMIN, 'apps/admin', 'main', antes)).toBe(0);
   });
