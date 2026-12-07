@@ -143,6 +143,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/modelosprocesso/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ModelosProcesso/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/centrosresultado",
       "destination": "/index.html"
     },
@@ -172,6 +180,14 @@
     },
     {
       "source": "/TiposAtividade/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/modelosprocesso",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ModelosProcesso",
       "destination": "/index.html"
     },
     {

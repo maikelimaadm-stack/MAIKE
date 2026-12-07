@@ -17,6 +17,7 @@ import {
   Layers,
   LayoutGrid,
   ListChecks,
+  ListOrdered,
   ListTree,
   Map,
   Package,
@@ -62,6 +63,7 @@ export const ICONE_TELA = {
   Estoque: Boxes, // D-PROD-255
   TiposTarefa: ListChecks,
   TiposAtividade: Wrench, // ATIVIDADES-A
+  ModelosProcesso: ListOrdered, // ATIVIDADES-B
   GruposAtividades: Folder,
   Empresa: Building2,
   Usuarios: Users,

@@ -126,8 +126,8 @@ export default function TiposAtividade() {
         notifyError(
           "Atenção",
           bloqueados.length === 1
-            ? "1 tipo de atividade não pôde ser excluído: está ligado a tipos de tarefa. Inative-o em vez de excluir."
-            : `${bloqueados.length} tipos de atividade não puderam ser excluídos: estão ligados a tipos de tarefa. Inative-os em vez de excluir.`,
+            ? "1 tipo de atividade não pôde ser excluído: está em uso (tipo de tarefa ou modelo de processo). Inative-o em vez de excluir."
+            : `${bloqueados.length} tipos de atividade não puderam ser excluídos: estão em uso (tipo de tarefa ou modelo de processo). Inative-os em vez de excluir.`,
         );
       }
     },

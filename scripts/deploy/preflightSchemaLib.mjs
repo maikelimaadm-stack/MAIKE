@@ -188,6 +188,9 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // TipoAtividade não entra aqui: a B12b recusa exigir o nome que a D-PROD-383 apagou, e a coluna do TipoTarefa já
   // prova esta migration.)
   ['TipoTarefa', 'tipo_atividade_id'],
+  // ATIVIDADES-B (Modelo de processo): a exclusão do tipo de atividade conta as etapas; sem a migration
+  // `20261210100000_modelo_processo_cadastro`, excluir tipo de atividade e `/modelos-processo` respondem 500.
+  ['ModeloProcessoEtapa', 'tipo_atividade_id'],
 ]);
 
 /**

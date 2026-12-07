@@ -22,6 +22,11 @@ export {
   createTipoAtividade,
   updateTipoAtividade,
   deleteTipoAtividade,
+  // ATIVIDADES-B: modelos de processo
+  listModelosProcesso,
+  createModeloProcesso,
+  updateModeloProcesso,
+  deleteModeloProcesso,
   sincronizarReferenciasTarefa,
   HISTORICO_DEFAULT_ORDER,
   HISTORICO_DEFAULT_LIMIT,

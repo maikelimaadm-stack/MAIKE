@@ -66,6 +66,9 @@ model Cliente {
   gruposAtividade    GrupoAtividade[]
   tiposTarefa        TipoTarefa[]
   tiposAtividade     TipoAtividade[]
+  // ATIVIDADES-B — modelos de processo (a receita do serviço em etapas) e as etapas deles.
+  modelosProcesso       ModeloProcesso[]
+  modelosProcessoEtapas ModeloProcessoEtapa[]
   // D-PROD-188 — estações (águas/transição/seca) por fazenda; tabela CADESTACOES.
   estacoes           CadEstacao[]
   // D-PROD-189 — curvas de ganho de peso (GMD por estação) por fazenda; tabela CADCURVAGANHO.
@@ -599,11 +602,64 @@ model TipoAtividade {
   cliente      Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   grupo        GrupoAtividade @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
   tiposTarefa  TipoTarefa[]
+  etapasModeloProcesso ModeloProcessoEtapa[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, grupo_atividade_id, nome])
   @@index([cliente_id, grupo_atividade_id])
   @@index([cliente_id, ativo])
+}
+
+// ---------------------------------------------------------------------------
+// ModeloProcesso — ATIVIDADES-B: a "receita" de um serviço em várias etapas
+// (ex.: Reforma completa de pastagem), cadastrada uma vez. Só cadastro: não
+// aplica em área nem cria atividade. Nome único por cliente. Domínio do
+// vale_para: CHECK na migration; o serviço valida antes com frase clara.
+// ---------------------------------------------------------------------------
+model ModeloProcesso {
+  id         String   @id @default(cuid())
+  cliente_id String   @db.VarChar(64)
+  nome       String   @db.VarChar(255)
+  vale_para  String   @default("PASTAGEM") @db.VarChar(16)
+  descricao  String?  @db.VarChar(2000)
+  ativo      Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cliente Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  etapas  ModeloProcessoEtapa[]
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, nome])
+  @@index([cliente_id, ativo])
+}
+
+// ---------------------------------------------------------------------------
+// ModeloProcessoEtapa — ATIVIDADES-B: etapa do modelo, na ordem 1..n sem buraco
+// (o servidor renumera ao salvar). `tipo_atividade_nome` é cache do nome, como
+// `grupo_atividade_nome`. O dia previsto NÃO é gravado: é a soma dos
+// `dias_apos_anterior` até a etapa (função pura). Sai junto com o modelo
+// (CASCADE); o tipo de atividade com etapa ligada não sai (RESTRICT).
+// ---------------------------------------------------------------------------
+model ModeloProcessoEtapa {
+  id                  String   @id @default(cuid())
+  cliente_id          String   @db.VarChar(64)
+  modelo_processo_id  String   @db.VarChar(64)
+  ordem               Int
+  tipo_atividade_id   String   @db.VarChar(64)
+  tipo_atividade_nome String   @db.VarChar(255)
+  dias_apos_anterior  Int      @default(0)
+  observacao          String?  @db.VarChar(2000)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  cliente       Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  modelo        ModeloProcesso @relation(fields: [cliente_id, modelo_processo_id], references: [cliente_id, id], onDelete: Cascade)
+  tipoAtividade TipoAtividade  @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, modelo_processo_id, ordem])
+  @@index([cliente_id, tipo_atividade_id])
 }
 
 // ---------------------------------------------------------------------------

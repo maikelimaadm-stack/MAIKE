@@ -48,6 +48,8 @@ export const DEFAULT_MENU = [
       { id: "sup-tipos-tarefa", title: "Tipos de Tarefa", url: "TiposTarefa" },
       // ATIVIDADES-A — id novo de propósito: as linhas antigas `sup-tipos-atividade` (D-PROD-383) continuam inertes.
       { id: "sup-tipos-de-atividade", title: "Tipos de Atividade", url: "TiposAtividade" },
+      // ATIVIDADES-B — Modelos de processo (as etapas de um serviço), ao lado dos tipos de atividade.
+      { id: "sup-modelos-de-processo", title: "Modelos de Processo", url: "ModelosProcesso" },
       { id: "sup-grupos-atividades", title: "Grupos de Atividades", url: "GruposAtividades" },
     ],
   },

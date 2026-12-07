@@ -320,11 +320,24 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   TIPO_ATIVIDADE_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'tipo de atividade ligado a tipos de tarefa ("Gera atividade"); inative em vez de excluir',
+    meaning: 'tipo de atividade ligado a tipos de tarefa ("Gera atividade") ou a etapas de modelo de processo; inative em vez de excluir',
   },
   TIPO_ATIVIDADE_INVALIDO: {
     http: 422,
     meaning: 'regra do tipo de atividade recusada (details.field: dias_carencia | grupo_atividade_id | tipo_atividade_id; details.reason: obrigatorio | fora_da_faixa | inativo); nada foi gravado',
+  },
+  // ATIVIDADES-B — Modelo de processo (a receita do serviço em etapas).
+  MODELO_PROCESSO_NOT_FOUND: {
+    http: 404,
+    meaning: 'id não identifica modelo de processo deste tenant',
+  },
+  MODELO_PROCESSO_NAME_CONFLICT: {
+    http: 409,
+    meaning: 'já existe modelo de processo com este nome',
+  },
+  MODELO_PROCESSO_INVALIDO: {
+    http: 422,
+    meaning: 'regra do modelo de processo recusada (details.field: etapas | tipo_atividade_id; details.reason: sem_etapas | nao_encontrado — também de outro tenant, sem oráculo — | inativo | incompativel; details.etapa: o número da etapa); nada foi gravado',
   },
   // D-PROD-200 — Lançamento de Atividades (Fatia 2): o CABEÇALHO (Atividade) e o
   // APONTAMENTO do dia/turno (AtividadeApontamento), contrato §10.
