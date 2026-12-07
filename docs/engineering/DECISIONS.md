@@ -13053,11 +13053,11 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Ajustes nos testes que listavam campos e colunas.
   - Contas de migration para a 96ª.
 
-## D-PROD-455 — Atividades, fatia B: cadastro de Modelo de processo
+## D-PROD-456 — Atividades, fatia B: cadastro de Modelo de processo
 
 **Data:** 2026-12-07 · **Origem:** pedido do proprietário ("FATIA B — Cadastro de Modelo de processo"), PR #548.
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-455 na hora do merge: o marcador da `main` era D-PROD-454, reservado pela PR #549 (UA pela regra da fazenda), que entrou antes; depois dela a `main` indica D-PROD-455, que é esta. O marcador passa a D-PROD-456. O número não está no `migration.sql`: renumerar não muda o checksum.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-456 na hora do merge: o marcador da `main` era D-PROD-455, reservado pelo título da PR #550 (aberta antes deste merge); a D-PROD-454 foi da PR #549 (UA pela regra da fazenda), que entrou antes. Esta é a D-PROD-456 e o marcador passa a D-PROD-457. O número não está no `migration.sql`: renumerar não muda o checksum.
 
 - **Decisão:** o Modelo de processo é a "receita" de um serviço em várias etapas, cadastrada uma vez.
   - Modelo: nome obrigatório e único por cliente; "Vale para" PASTAGEM, LAVOURA ou AMBOS (padrão PASTAGEM); descrição; ativo.
@@ -13080,4 +13080,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Aplicada em produção antes do merge, em 2026-12-07, com o GO escrito do proprietário, pelo caminho B (uma transação com guarda, o `migration.sql` e o registro em `_prisma_migrations`). Leituras: de 96 para 97 migrations concluídas, 0 abertas, checksum igual ao pinado.
 - **Relatório:** [`MAIKE-ATIVIDADES-B-REPORT.md`](./MAIKE-ATIVIDADES-B-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-456 -->
+<!-- Próxima decisão: D-PROD-457 -->
