@@ -117,4 +117,6 @@ As contas, as telas e o formulário são os mesmos no app, no site no computador
 - Testes ajustados porque ganharam campos ou colunas:
   - smoke: categorias, curva de ganho, culturas, fronteira da empresa e histórico de áreas do lote;
   - backend: área com cultura, categorias e culturas;
-  - as contas das migrations, para 96.
+  - as contas das migrations, para 96: `test:gates` foi de 1185 para 1188, com os novos B61a, B61b e B61c, e os testes de migration do servidor também foram ajustados. Há dois ajustes além da contagem:
+    - o teste da D-PROD-195 roda num banco parado numa migration antiga, mas lê as categorias com o Prisma do schema de hoje, que já tem `ua_cabeca`. Agora a consulta pede só as colunas que o teste confere, e nenhuma conferência saiu;
+    - o ensaio da simplificação do Patrimônio deixa de comparar as 3 colunas novas em tabelas que já existiam (`Empresa` e `CADCATEGORIA`), como já fazia com as da Atividades-A.
