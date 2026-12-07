@@ -202,7 +202,7 @@ O CI do commit final é o que libera o merge.
 
 ## 7. Decisão
 
-**D-PROD-456**, em `DECISIONS.md`. Na hora do merge, `proxima-decisao` indicou 456: a D-PROD-454 foi da PR #549 (que entrou antes) e a D-PROD-455 está reservada pelo título da PR #550. O marcador passa a D-PROD-457.
+**D-PROD-456**, em `DECISIONS.md`. Na hora do merge, `proxima-decisao` indicou 456: a D-PROD-454 foi da PR #549 e a D-PROD-455 da PR #550, que entraram antes. O marcador passa a D-PROD-457.
 
 ## 8. Teste manual para o proprietário (5 minutos)
 
