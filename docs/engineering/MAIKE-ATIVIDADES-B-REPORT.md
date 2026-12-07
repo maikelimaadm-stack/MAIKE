@@ -182,7 +182,7 @@ Decisão: o número D-PROD é pego **na hora do merge** (o próximo livre), como
 
 ## 7. Decisão
 
-Pega na hora do merge (o próximo número livre), registrada em `DECISIONS.md`.
+**D-PROD-455**, em `DECISIONS.md`. Na hora do merge, `proxima-decisao` indicou 455: o marcador da `main` era D-PROD-454, reservado pela PR #549. O marcador passa a D-PROD-456.
 
 ## 8. Teste manual para o proprietário (5 minutos)
 
