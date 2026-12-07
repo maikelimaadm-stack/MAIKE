@@ -2328,3 +2328,106 @@ body.b1-tela .b1-fr-sheet__limpar {
   font-size: 14px;
   font-weight: 600;
 }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   D-PROD-453 — Campo "branco fino" (F1) em todo o sistema, inclusive Mapa Geral.
+   Só visual: nenhuma altura, espaçamento, ordem ou texto muda. Valores em tokens (--b1-campo-*,
+   --b1-rotulo-*, --b1-valor-*, --b1-btn-*) definidos em base1-design-tokens.css.
+   Seletores sem escopo de tela: valem para .mg-field em qualquer superfície (cadastros, lançamentos,
+   janelas do Mapa Geral). Quatro `:not(#…)` vencem as regras antigas de um e dois ids. */
+
+/* rótulo e valor */
+.mg-field__label:not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  font-weight: var(--b1-rotulo-peso) !important;
+  color: var(--b1-rotulo-cor) !important;
+  letter-spacing: 0.01em !important;
+}
+.mg-field:focus-within:not(.mg-field--disabled):not(.mg-field--locked):not(.is-invalid) .mg-field__label:not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  color: var(--b1-rotulo-cor-foco) !important;
+}
+.mg-field.is-invalid .mg-field__label:not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  color: var(--b1-campo-erro) !important;
+}
+.mg-field__control :is(input, textarea, select, .cmd-display, .b1-select-btn):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  color: var(--b1-valor-cor) !important;
+  font-weight: var(--b1-valor-peso) !important;
+}
+.mg-field :is(.mk-sel-campo svg, .b1-select-btn svg, button[aria-label] svg):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  color: var(--b1-icone-campo) !important;
+}
+.mg-field:focus-within :is(.mk-sel-campo svg, .b1-select-btn svg, button[aria-label] svg):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  color: var(--b1-icone-campo-foco) !important;
+}
+.mg-b1-field-msg:not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  color: var(--b1-campo-erro) !important;
+  font-weight: 600 !important;
+}
+
+/* caixa do campo: branca, borda fina quente, raio um pouco menor */
+.mg-field:not(.mg-field--switch):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  background: var(--b1-campo-bg) !important;
+  border: 1px solid var(--b1-campo-borda) !important;
+  box-shadow: var(--b1-campo-sombra) !important;
+  border-radius: var(--b1-campo-raio) !important;
+}
+.mg-field:not(.mg-field--switch):not(.mg-field--disabled):not(.mg-field--locked):not(.is-invalid):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c):hover {
+  border-color: var(--b1-campo-borda-hover) !important;
+  background: var(--b1-campo-bg) !important;
+}
+.mg-field:not(.mg-field--disabled):not(.mg-field--locked):not(.is-invalid):is(:focus-within, .is-open, :has([aria-expanded="true"])):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  background: var(--b1-campo-bg) !important;
+  border-color: var(--b1-campo-foco-borda) !important;
+  box-shadow: var(--b1-campo-foco-anel) !important;
+}
+.mg-field:is(.mg-field--disabled, .mg-field--locked):not(.mg-field--switch):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  background: var(--b1-campo-travado-bg) !important;
+  border: 1px dashed var(--b1-campo-travado-borda) !important;
+  box-shadow: none !important;
+  color: var(--b1-rotulo-cor) !important;
+}
+.mg-field:is(.mg-field--disabled, .mg-field--locked) :is(input, textarea):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  color: var(--b1-rotulo-cor) !important;
+}
+.mg-field.is-invalid:not(.mg-field--switch):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  background: var(--b1-campo-bg) !important;
+  border-color: var(--b1-campo-erro) !important;
+  box-shadow: var(--b1-campo-erro-anel) !important;
+}
+
+/* botões — Cancelar branco (desktop pílula; celular e janela: redondo) */
+:is(.mg-act-cancelar.tb-btn, .mk-mhdr__round:not(.mk-mhdr__round--salvar), .mk-ll-dlg__redondo:not(.mk-ll-dlg__redondo--salvar)):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  background: var(--b1-btn-cancelar-bg) !important;
+  background-color: var(--b1-btn-cancelar-bg) !important;
+  color: var(--b1-btn-cancelar-cor) !important;
+  border: 1px solid var(--b1-btn-cancelar-borda) !important;
+  box-shadow: var(--b1-btn-cancelar-sombra) !important;
+}
+.mg-act-cancelar.tb-btn:not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  font-weight: 650 !important;
+}
+:is(.mk-mhdr__round:not(.mk-mhdr__round--salvar), .mk-ll-dlg__redondo:not(.mk-ll-dlg__redondo--salvar)):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  border-color: var(--b1-btn-redondo-borda) !important;
+  box-shadow: var(--b1-btn-redondo-sombra) !important;
+}
+
+/* botões — Salvar verde mais vivo, com brilho suave; ✓ do celular com check branco */
+:is(.mg-act-salvar.tb-btn, .mk-mhdr__round--salvar, .mk-ll-dlg__redondo--salvar):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c):not(:disabled) {
+  background: var(--b1-btn-salvar-bg) !important;
+  background-color: var(--b1-btn-salvar-bg) !important;
+  background-image: var(--b1-btn-salvar-grad) !important;
+  color: var(--b1-btn-salvar-cor) !important;
+  border: 1px solid transparent !important;
+  box-shadow: var(--b1-btn-salvar-sombra) !important;
+}
+.mg-act-salvar.tb-btn:not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c) {
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+}
+:is(.mk-mhdr__round--salvar, .mk-ll-dlg__redondo--salvar):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c):not(:disabled) {
+  box-shadow: var(--b1-btn-redondo-salvar-sombra) !important;
+}
+:is(.mk-mhdr__round--salvar, .mk-ll-dlg__redondo--salvar):not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c):not(:disabled) :is(svg, svg *) {
+  color: var(--b1-btn-salvar-cor) !important;
+  stroke: var(--b1-btn-salvar-cor) !important;
+  fill: none !important;
+}

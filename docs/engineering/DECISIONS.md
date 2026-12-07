@@ -12954,4 +12954,29 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - C3: o CSS (fundo, linha toda, escolha em faixa que quebra linha e ocupa duas colunas, caixas na linha toda).
   - Os testes que já existiam das três telas passam sem mudança (abastecimento 75, estoque 178, financeiro 314).
 
-<!-- Próxima decisão: D-PROD-453 -->
+## D-PROD-453 — Campo "branco fino" (F1) em todo o sistema
+
+**Data:** 2026-12-07 · **Origem:** pedido do Maike.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-453 (o marcador da `main`). O marcador passa a D-PROD-454. Conferir de novo antes do merge (regra A5).
+
+- **O que estava diferente:** os campos `.mg-field` tinham fundo cinza (#f6f7f9), raio de 18px e rótulo com peso comum. Os botões Cancelar e Salvar e o ✓ do celular não tinham o acabamento pedido.
+- **Decisão:** campo branco fino em todo o sistema.
+  - Campo: fundo branco, borda de 1px #e2e1dc, raio de 14px (no lugar de 18px), sombra leve.
+  - Rótulo com peso 600, na cor #6b6a63; ao focar, fica verde.
+  - Foco: anel verde suave.
+  - Campo travado: fundo cinza claro, borda tracejada e texto esmaecido.
+  - Erro: borda vermelha com anel vermelho suave.
+  - Botões: Cancelar branco; Salvar verde (#40de63) mais vivo, com brilho suave; no celular, o ✓ fica verde com o check branco.
+- **Onde vale:** os tokens `--b1-campo-*`, `--b1-rotulo-*`, `--b1-valor-*` e `--b1-btn-*` ficam em `src/styles/base1-design-tokens.css`; as regras ficam no fim de `src/styles/base1-design-ajustes.css`. Como o seletor não tem escopo de tela, valem para `.mg-field` em qualquer superfície: cadastros, lançamentos e as janelas do Mapa Geral.
+- **O que não mudou:**
+  - Alturas, espaçamento, ordem dos campos, textos, dados, banco e migrações.
+  - Campos, regras e validações.
+  - Os campos que não usam `.mg-field` (as caixas de peso da Pesagem, os chips) continuam como estavam.
+- **Paridade (R14):** é só cor, borda, raio, sombra e peso de texto, igual no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/campoBrancoFinoD453.test.jsx`:
+  - (a) os tokens existem com os valores pedidos;
+  - (b) as regras existem para `.mg-field`, travado, erro, cancelar e salvar;
+  - (c) o bloco não define altura, espaçamento, largura nem exibição.
+
+<!-- Próxima decisão: D-PROD-454 -->
