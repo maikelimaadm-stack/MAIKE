@@ -22,7 +22,7 @@ workflows:
     max_build_duration: 60
     environment:
       xcode: 26.5
-      node: 20.19.0
+      node: 22.12.0
       groups:
         - app_store_credentials
         - mak_build_env
@@ -39,7 +39,10 @@ workflows:
 
       - name: Frontend do app (mesmas variáveis do app-android.yml)
         script: |
-          npx vite build || exit 1
+          # Vite com Node 20.19.0 (o .nvmrc do projeto): no Node 22 o tailwind.config.js
+          # (CommonJS com "type": "module") quebra com "module is not defined".
+          # O Capacitor CLI, ao contrário, exige Node >= 22: usa o Node 22 do workflow.
+          npx -y node@20.19.0 ./node_modules/vite/bin/vite.js build || exit 1
           test -f dist/index.html
           node scripts/app/versao-do-pacote.mjs dist
           npx cap sync ios
