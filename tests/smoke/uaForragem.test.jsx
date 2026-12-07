@@ -8,7 +8,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup, within, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const notify = vi.hoisted(() => ({ notifyWarning: vi.fn(), notifySuccess: vi.fn(), notifyInfo: vi.fn(), notifyError: vi.fn() }));
@@ -17,7 +17,7 @@ const empresas = vi.hoisted(() => ({ listEmpresas: vi.fn(), configurarUnidadeAni
 vi.mock("@/services/empresaService", async (importOriginal) => ({ ...(await importOriginal()), ...empresas }));
 
 const {
-  CLASSES_UA, REGRA_UA_PESO, classeUaDaCategoria, descreverRegraUa, regraDeUa, somarUa, sugestaoUaDaCategoria,
+  CLASSES_UA, REGRA_UA_PESO, ROTULO_MODELO_UA, classeUaDaCategoria, descreverRegraUa, regraDeUa, somarUa, sugestaoUaDaCategoria,
   uaDaCategoria, uaDoGrupo, uaPorCabeca,
 } = await import("@/domain/pastagem/unidadeAnimal");
 const {
@@ -315,9 +315,11 @@ describe("telas — cultura, categorias, regra de UA e plano", () => {
       </QueryClientProvider>,
     );
     const select = await screen.findByTestId("regra-ua-modelo");
-    expect(select.value).toBe("PESO");
+    expect(select.textContent).toContain(ROTULO_MODELO_UA.PESO);
     expect(screen.queryByTestId("regra-ua-salvar")).toBeNull();
-    fireEvent.change(select, { target: { value: "PERCENTUAL_PV" } });
+    await act(async () => fireEvent.click(select));
+    const opcao = await screen.findByRole("option", { name: ROTULO_MODELO_UA.PERCENTUAL_PV });
+    await act(async () => fireEvent.click(opcao));
     const pct = screen.getByTestId("regra-ua-percentual");
     fireEvent.change(pct, { target: { value: "9" } });
     expect(screen.getByTestId("regra-ua-salvar").disabled).toBe(true);

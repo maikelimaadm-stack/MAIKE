@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listEmpresas, configurarUnidadeAnimalEmpresa } from "@/services/empresaService";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
+import B1Select from "@/components/cadastro/base1/B1Select";
 import {
   MODELOS_UA,
   MODELO_UA_PADRAO,
@@ -89,10 +90,11 @@ export default function RegraUaFazenda({ empresaId }) {
       className="cadastro-b1 mg-card p-3 text-xs border border-slate-200 bg-white mb-2 flex flex-wrap items-end gap-3"
       data-testid="regra-ua-fazenda"
     >
-      <label className="flex flex-col gap-1 min-w-[220px]">
+      <div className="flex flex-col gap-1 min-w-[220px]">
         <span className="font-semibold text-slate-700">Cálculo da UA nesta fazenda</span>
-        <select
+        <B1Select
           className="b1-input"
+          aria-label="Cálculo da UA nesta fazenda"
           data-testid="regra-ua-modelo"
           value={modelo}
           disabled={salvar.isPending}
@@ -103,8 +105,8 @@ export default function RegraUaFazenda({ empresaId }) {
               {ROTULO_MODELO_UA[m]}
             </option>
           ))}
-        </select>
-      </label>
+        </B1Select>
+      </div>
       {modelo === "PERCENTUAL_PV" ? (
         <label className="flex flex-col gap-1 w-[140px]">
           <span className="font-semibold text-slate-700">Consumo (% do PV)</span>
