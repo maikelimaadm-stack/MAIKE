@@ -289,8 +289,19 @@ const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
 export const processoAreaInvalido = (reason, onde = {}) => {
   const frase = MENSAGENS_PROCESSO_AREA_INVALIDO[reason] ?? 'processo recusado';
   const prefixo = onde.etapa ? `etapa ${onde.etapa}: ` : onde.area ? `área ${onde.area}: ` : '';
+  const field = reason.startsWith('modelo_')
+    ? 'modelo_processo_id'
+    : reason === 'tipo_inativo'
+      ? 'etapas'
+      : reason.startsWith('area_trabalhada')
+        ? 'area_trabalhada_ha'
+        : reason.startsWith('area_')
+          ? 'area_ids'
+          : reason === 'motivo_obrigatorio'
+            ? 'motivo'
+            : 'situacao';
   return new AppError('PROCESSO_AREA_INVALIDO', `${prefixo}${frase}; nada foi gravado`, {
-    details: { reason, ...onde },
+    details: { field, reason, ...onde },
   });
 };
 

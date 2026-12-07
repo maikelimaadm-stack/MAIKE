@@ -176,7 +176,7 @@ describe('ATIVIDADES-C — Processo na área', () => {
     const ok2 = await t2.area('B3');
     const r2 = await aplicar(t2, { modelo_processo_id: m2.id, area_ids: [ok1.id, ruim.id, ok2.id], data_inicio: '2027-01-05' });
     assert.equal(r2.statusCode, 422, r2.body);
-    assert.deepEqual([r2.json().code, r2.json().reason, r2.json().area], ['PROCESSO_AREA_INVALIDO', 'area_incompativel', 'RESERVA LEGAL']);
+    assert.deepEqual([r2.json().code, r2.json().reason, r2.json().details.area], ['PROCESSO_AREA_INVALIDO', 'area_incompativel', 'RESERVA LEGAL']);
     assert.match(r2.json().message, /área RESERVA LEGAL: .*nada foi gravado/);
     assert.deepEqual(await contarNoBanco(t2.clienteId), { processos: 0, etapas: 0 });
   });
@@ -190,7 +190,7 @@ describe('ATIVIDADES-C — Processo na área', () => {
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code, 'PROCESSO_AREA_ABERTO_CONFLITO');
     assert.match(r.json().message, /a área Pasto 1 já tem processo aberto: REFORMA COMPLETA DE PASTAGEM, início 05\/01\/2027/);
-    assert.equal(r.json().processo_id, primeiro.id);
+    assert.equal(r.json().details.processo_id, primeiro.id);
 
     // O banco também segura (índice único parcial), mesmo sem passar pelo serviço.
     await assert.rejects(
@@ -219,7 +219,7 @@ describe('ATIVIDADES-C — Processo na área', () => {
     assert.equal((await t.req('PATCH', `/tipos-atividade/${tipos[2].id}`, { ativo: false })).statusCode, 200);
     const tipoInativo = await aplicar(t, corpo);
     assert.equal(tipoInativo.statusCode, 422, tipoInativo.body);
-    assert.deepEqual([tipoInativo.json().reason, tipoInativo.json().etapa], ['tipo_inativo', 3]);
+    assert.deepEqual([tipoInativo.json().reason, tipoInativo.json().details.etapa], ['tipo_inativo', 3]);
     assert.match(tipoInativo.json().message, /^etapa 3: o tipo de atividade está inativo/);
     assert.equal((await t.req('PATCH', `/tipos-atividade/${tipos[2].id}`, { ativo: true })).statusCode, 200);
 
@@ -255,10 +255,10 @@ describe('ATIVIDADES-C — Processo na área', () => {
     for (const [corpo, reason, nome] of casos) {
       const r = await aplicar(t, { ...corpo, data_inicio: '2027-01-05' });
       assert.equal(r.statusCode, 422, r.body);
-      assert.deepEqual([r.json().reason, r.json().area], [reason, nome]);
+      assert.deepEqual([r.json().reason, r.json().details.area], [reason, nome]);
     }
     const r = await aplicar(t, { modelo_processo_id: modelo.id, area_ids: [alheia.id], data_inicio: '2027-01-05' });
-    assert.deepEqual([r.statusCode, r.json().reason, r.json().area_id], [422, 'area_nao_encontrada', alheia.id]);
+    assert.deepEqual([r.statusCode, r.json().reason, r.json().details.area_id], [422, 'area_nao_encontrada', alheia.id]);
     // Modelo de outro cliente: não encontrado (sem oráculo).
     const { modelo: alheio } = await criarModelo(outro);
     const m = await aplicar(t, { modelo_processo_id: alheio.id, area_ids: [pasto.id], data_inicio: '2027-01-05' });
@@ -275,7 +275,7 @@ describe('ATIVIDADES-C — Processo na área', () => {
     const outro = await t.area('Pasto 2');
     for (const valor of [0, -1, 8.0001]) {
       const r = await aplicar(t, { modelo_processo_id: modelo.id, area_ids: [pasto.id], data_inicio: '2027-01-05', area_trabalhada_ha: valor });
-      assert.deepEqual([r.statusCode, r.json().reason, r.json().area], [422, 'area_trabalhada_invalida', 'Pasto 1'], String(valor));
+      assert.deepEqual([r.statusCode, r.json().reason, r.json().details.area], [422, 'area_trabalhada_invalida', 'Pasto 1'], String(valor));
     }
     const varias = await aplicar(t, { modelo_processo_id: modelo.id, area_ids: [pasto.id, outro.id], data_inicio: '2027-01-05', area_trabalhada_ha: 3 });
     assert.deepEqual([varias.statusCode, varias.json().reason], [422, 'area_trabalhada_varias']);
