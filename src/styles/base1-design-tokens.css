@@ -233,3 +233,38 @@ body.b1-tela {
   --mkq-tw-gray-900: 20 20 19;
   --mkq-tw-gray-950: 10 10 9;
 }
+
+/* D-PROD-453 — Campo "branco fino" (F1): tokens visuais dos campos e dos botões de ação.
+   Só cor, borda, raio fino, sombra e peso de texto. Altura, espaçamento, ordem e textos não mudam.
+   Os tokens valem para todo o app (cadastros, lançamentos, Mapa Geral); trocar aqui troca em todo lugar. */
+:root {
+  --b1-campo-bg: #ffffff;
+  --b1-campo-borda: #e2e1dc;
+  --b1-campo-borda-hover: #c9c8c2;
+  --b1-campo-raio: 14px;
+  --b1-campo-sombra: 0 1px 2px rgba(20, 20, 19, 0.05);
+  --b1-campo-foco-borda: #40de63;
+  --b1-campo-foco-anel: 0 0 0 3px rgba(64, 222, 99, 0.2), 0 1px 2px rgba(20, 20, 19, 0.04);
+  --b1-campo-travado-bg: #f6f6f3;
+  --b1-campo-travado-borda: #d8d7d1;
+  --b1-campo-erro: #dc2626;
+  --b1-campo-erro-anel: 0 0 0 3px rgba(220, 38, 38, 0.12);
+  --b1-rotulo-cor: #6b6a63;
+  --b1-rotulo-cor-foco: #15803d;
+  --b1-rotulo-peso: 600;
+  --b1-valor-cor: #141413;
+  --b1-valor-peso: 550;
+  --b1-icone-campo: #8a897f;
+  --b1-icone-campo-foco: #16a34a;
+  --b1-btn-cancelar-bg: #ffffff;
+  --b1-btn-cancelar-cor: #373733;
+  --b1-btn-cancelar-borda: #d8d7d1;
+  --b1-btn-cancelar-sombra: 0 1px 2px rgba(20, 20, 19, 0.06);
+  --b1-btn-salvar-bg: #40de63;
+  --b1-btn-salvar-grad: linear-gradient(180deg, #4be56e 0%, #35d45a 100%);
+  --b1-btn-salvar-cor: #ffffff;
+  --b1-btn-salvar-sombra: 0 1px 2px rgba(20, 20, 19, 0.08), 0 4px 10px rgba(64, 222, 99, 0.35);
+  --b1-btn-redondo-borda: #e4e3de;
+  --b1-btn-redondo-sombra: 0 1px 2px rgba(20, 20, 19, 0.06), 0 4px 12px rgba(20, 20, 19, 0.04);
+  --b1-btn-redondo-salvar-sombra: 0 2px 8px rgba(64, 222, 99, 0.42);
+}
