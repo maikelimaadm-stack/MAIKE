@@ -221,7 +221,7 @@ export function Base1Cards({
             <>
             <div className={cn("flex items-center gap-2", comAcoes ? "pr-12 sm:pr-24" : "pr-7")}>
               <span
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--mg-accent)] text-[11px] font-bold text-white"
+                className="b1-card__avatar inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--mg-accent)] text-[11px] font-bold text-white"
                 style={selo?.cor ? { backgroundColor: selo.cor } : undefined}
                 data-testid="b1-card-avatar"
                 aria-hidden={selo ? true : undefined}

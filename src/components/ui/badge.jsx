@@ -23,12 +23,37 @@ const badgeVariants = cva(
   }
 )
 
+/**
+ * D-PROD-454 (Design System G3): o selo é ponto + texto, sem fundo colorido (.ds-selo em ds-selecao.css).
+ * A cor do ponto vem de `tom`; sem `tom`, sai da cor que a tela já pedia nas classes
+ * (verde → ok, âmbar/laranja → aviso, vermelho → erro, azul/roxo → info, o resto → neutro).
+ * @param {string} [variant]
+ * @param {string} [className]
+ * @returns {"ok" | "aviso" | "erro" | "info" | "neutro"}
+ */
+export function tomDoSelo(variant, className) {
+  const c = String(className || "");
+  if (/\b(?:bg|text|border)-(?:emerald|green)-/.test(c)) return "ok";
+  if (/\b(?:bg|text|border)-(?:amber|orange|yellow)-/.test(c)) return "aviso";
+  if (/\b(?:bg|text|border)-(?:red|rose)-/.test(c) || variant === "destructive") return "erro";
+  if (/\b(?:bg|text|border)-(?:blue|sky|indigo|violet|purple)-/.test(c)) return "info";
+  return "neutro";
+}
+
+/**
+ * @param {React.HTMLAttributes<HTMLDivElement> & {
+ *   variant?: "default" | "secondary" | "destructive" | "outline",
+ *   tom?: "ok" | "aviso" | "erro" | "info" | "neutro",
+ * }} props
+ */
 function Badge({
   className,
   variant,
+  tom,
   ...props
 }) {
-  return (<div className={cn(badgeVariants({ variant }), className)} {...props} />);
+  const t = tom || tomDoSelo(variant, className);
+  return (<div className={cn(badgeVariants({ variant }), className, "ds-selo", `ds-selo--${t}`)} {...props} />);
 }
 
 export { Badge, badgeVariants }

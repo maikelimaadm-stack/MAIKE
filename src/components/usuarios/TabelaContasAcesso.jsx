@@ -29,9 +29,9 @@ function renderCell(conta, colId) {
   if (colId === "nome") return conta.nome || conta.full_name || "—";
   if (colId === "status") {
     return conta.ativo === false ? (
-      <span className="inline-block px-2 py-0.5 rounded border text-[10px] text-slate-600">Inativa</span>
+      <span className="ds-selo ds-selo--neutro inline-block px-2 py-0.5 rounded border text-[10px] text-slate-600">Inativa</span>
     ) : (
-      <span className="inline-block px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px]">Ativa</span>
+      <span className="ds-selo ds-selo--ok inline-block px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px]">Ativa</span>
     );
   }
   return "—";
