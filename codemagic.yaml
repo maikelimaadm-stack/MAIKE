@@ -88,5 +88,6 @@ workflows:
         api_key: $APP_STORE_CONNECT_PRIVATE_KEY
         key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
         issuer_id: $APP_STORE_CONNECT_ISSUER_ID
-        # Envia o IPA ao TestFlight. Sem submit_to_app_store: nada vai para a revisão da loja.
-        submit_to_testflight: true
+        # Teste INTERNO: o upload já deixa o build disponível aos testadores internos do TestFlight.
+        # Sem submit_to_testflight (revisão beta, só para teste externo) e sem submit_to_app_store.
+        submit_to_testflight: false
