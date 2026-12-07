@@ -36,7 +36,7 @@ const NOME_CONTRACT = '20261209100000_leitura_cocho_acesso_contract';
 const PASTAS = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const PARTIDA = Object.freeze(PASTAS.filter((n) => n < NOME_CONTRACT));
 const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));
-/** As pastas posteriores a esta (nenhuma no dia dela); sobem só antes do `migrate diff`. */
+/** As pastas posteriores a esta (nenhuma no dia dela; depois, o modelo de processo, ATIVIDADES-B); sobem só antes do `migrate diff`. */
 const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_lca_teste';
 
@@ -163,7 +163,8 @@ after(async () => {
 describe('D-PROD-442 — migration CONTRACT da coluna "acesso" da leitura de cocho, fatia 5b (PostgreSQL real)', () => {
   test('LCA-01 partida: todas as pastas anteriores concluídas (as 94 de produção, com o tipo de atividade da D-PROD-444); a coluna e o CHECK do acesso existem; há leituras gravadas', async () => {
     assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT);
-    assert.deepEqual(POSTERIORES, [], 'a CONTRACT é a última pasta do repositório no dia dela');
+    // ATIVIDADES-B: o modelo de processo (EXPAND) veio depois; era a última pasta do repositório no dia dela.
+    assert.deepEqual(POSTERIORES, ['20261210100000_modelo_processo_cadastro']);
     assert.equal(PARTIDA.length, 94);
     const h = await historico();
     assert.equal(h.concluidas, 94);
