@@ -1,3 +1,5 @@
+/* D-PROD-454: tokens do Design System G3 primeiro (os outros CSS podem usar var(--ds-*)). */
+@import "./styles/ds-tokens.css";
 @import "./styles/cadastro-base1.css";
 @import "./styles/cadastro-b1-portal.css";
 @import "./styles/cadastro-b1-controls.css";
@@ -19,6 +21,8 @@
 @import "./styles/base1-paleta-tailwind.css";
 @import "./styles/base1-design-ajustes.css";
 @import "./styles/base1-tipografia.css";
+/* D-PROD-454: ponte dos tokens antigos para os --ds-* (por último). */
+@import "./styles/ds-legado.css";
 
 @tailwind base;
 @tailwind components;

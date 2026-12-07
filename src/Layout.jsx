@@ -23,9 +23,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger } from
 "@/components/ui/dropdown-menu";
+import { useTema } from "@/lib/tema";
 import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
@@ -78,6 +81,15 @@ const FIXED_MOBILE_NAV_ITEMS = [
 
 /** D-PROD-294: item do menu tipado (o DropdownMenuItem do ui não declara props). */
 /** @type {React.ComponentType<any>} */ const ItemDoMenu = DropdownMenuItem;
+/** D-PROD-454: grupo e opção do seletor de tema, tipados como o ItemDoMenu. */
+/** @type {React.ComponentType<any>} */ const GrupoTema = DropdownMenuRadioGroup;
+/** @type {React.ComponentType<any>} */ const OpcaoTema = DropdownMenuRadioItem;
+/** @type {React.ComponentType<any>} */ const RotuloTema = DropdownMenuLabel;
+/** Opções do tema no menu do usuário (mesmo menu no celular e no computador). */
+const OPCOES_TEMA = [
+{ valor: "sistema", rotulo: "Sistema" },
+{ valor: "claro", rotulo: "Claro" },
+{ valor: "escuro", rotulo: "Escuro" }];
 export default function Layout(props) {
   return (
     <MobileShellProvider>
@@ -288,6 +300,8 @@ function LayoutShell({ children, currentPageName }) {
   // aplicativo é própria, era esse o token que continuaria válido — o botão
   // pareceria funcionar e a sessão sobreviveria.
   const { logout: sairDaConta } = useAuth();
+  // D-PROD-454: tema claro/escuro escolhido no menu do usuário.
+  const tema = useTema();
   // D-PROD-295: registros feitos sem internet que ainda não chegaram ao sistema.
   const filaEnvio = useFilaDeEnvio();
   // D-PROD-304: a versão do app (APK · pacote) no menu do usuário — dá para saber se atualizou.
@@ -561,6 +575,15 @@ function LayoutShell({ children, currentPageName }) {
             </span>
           }
         </ItemDoMenu>
+        <DropdownMenuSeparator />
+        <RotuloTema className="text-xs text-slate-500 font-normal">Tema</RotuloTema>
+        <GrupoTema value={tema.preferencia} onValueChange={tema.trocar} data-testid="seletor-tema">
+          {OPCOES_TEMA.map((o) =>
+          <OpcaoTema key={o.valor} value={o.valor} className="text-xs" data-testid={`tema-${o.valor}`}>
+              {o.rotulo}
+            </OpcaoTema>
+          )}
+        </GrupoTema>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => { void handleLogout(); }} className="text-xs text-red-600">
           <LogOut className="w-3 h-3 mr-2" />

@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
+import { iniciarTema } from '@/lib/tema'
 import '@/lib/installToastsDoSistema'
 import '@/lib/installDeleteDialogInterceptor'
 import { iniciarAtualizacaoAutomatica } from '@/lib/app/atualizacaoAutomatica'
@@ -13,6 +14,9 @@ import { prenderTela } from '@/lib/app/telaPresa'
 import { ligarAlturaDaTela } from '@/lib/app/alturaDaTela'
 import { ligarBotaoVoltar } from '@/lib/app/botaoVoltar'
 import { App as AppNativo } from '@capacitor/app'
+
+// D-PROD-454: tema claro/escuro (o index.html já pôs o data-tema; aqui passa a seguir o aparelho).
+iniciarTema()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   // <React.StrictMode>

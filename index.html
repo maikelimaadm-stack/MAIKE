@@ -16,6 +16,17 @@
       rel="stylesheet"
     />
     <title>MAK Gestão</title>
+    <!-- D-PROD-454: tema claro/escuro antes do primeiro desenho (sem piscar). Mesma regra de src/lib/tema. -->
+    <script>
+      (function () {
+        var p = "sistema";
+        try { var v = localStorage.getItem("mk-tema"); if (v === "claro" || v === "escuro") p = v; } catch (e) {}
+        var escuro = p === "escuro";
+        if (p === "sistema") { try { escuro = window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) {} }
+        document.documentElement.setAttribute("data-tema", escuro ? "escuro" : "claro");
+        document.documentElement.setAttribute("data-tema-preferencia", p);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

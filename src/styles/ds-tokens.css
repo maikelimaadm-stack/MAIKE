@@ -1,0 +1,89 @@
+/* Design System G3 — tokens (D-PROD-454). Fonte única das cores do sistema.
+   Prefixo --ds-. Tema claro em :root; tema escuro em [data-tema="escuro"] no <html> (src/lib/tema).
+   Cor literal (#hex, rgb(), hsl()) só aqui: os outros arquivos ds-*.css usam var(--ds-*). */
+:root{
+  color-scheme:light;
+  /* —— superfícies e neutros (sem tinta verde) —— */
+  --ds-bg:#F5F5F5;               /* G3 #lg-fundo */
+  --ds-superficie:#FFFFFF;
+  --ds-superficie-2:#F4F4F2;     /* campo bloqueado/linha hover (F1 travado #F6F6F3) */
+  --ds-superficie-3:#EDEDEB;     /* selecionado neutro */
+  --ds-borda:#E2E1DC;            /* F1 --b1-campo-borda */
+  --ds-borda-hover:#C9C8C2;      /* F1 --b1-campo-borda-hover */
+  --ds-borda-forte:#D8D7D1;      /* botão Cancelar G3 */
+  --ds-borda-cartao:#EEEEEA;     /* cartões do celular G3 */
+  --ds-linha:#ECEBE7;
+  --ds-texto:#141413;            /* G3 --lg-texto */
+  --ds-texto-botao:#1C1C1E;      /* G3 Cancelar */
+  --ds-texto-2:#6B6A63;          /* G3 --lg-rotulo */
+  --ds-texto-3:#9A9990;
+  /* —— acento: único verde —— */
+  --ds-acento:#40DE63;           /* G3 --lg-accent */
+  --ds-acento-hover:#36CF59;
+  --ds-acento-texto:#15803D;     /* G3 --lg-accent-2 */
+  --ds-acento-sobre:#FFFFFF;     /* texto/ícone sobre o acento (branco, como o G3) */
+  --ds-acento-anel:rgba(64,222,99,.20);  /* F1 anel de foco */
+  /* —— semânticas —— */
+  --ds-erro:#DC2626; --ds-erro-anel:rgba(220,38,38,.12); --ds-aviso:#D97706; --ds-info:#2563EB;
+  /* —— tamanhos (G3 não alterou tamanhos: barra 32 / campo 40 desktop; celular barra 44 / campo 48) —— */
+  --ds-h-botao:32px; --ds-h-campo:40px; --ds-h-compacto:32px; --ds-h-icone:32px;
+  /* —— raios —— */
+  --ds-r-campo:14px; --ds-r-pill:999px; --ds-r-card:16px; --ds-r-card-desktop:22px; --ds-r-menu:14px;
+  --ds-r-painel:20px; --ds-r-janela:28px; --ds-r-header:24px; --ds-r-nav:18px; --ds-r-header-cel:22px; --ds-r-barra-baixo:28px; --ds-r-check:6px;
+  /* —— sombras (sem inset/bisel/gradiente) —— */
+  --ds-s1:0 1px 3px rgba(20,20,19,.06);        /* botões G3 */
+  --ds-s-campo:0 1px 2px rgba(20,20,19,.05);   /* F1 campo */
+  --ds-s-barra:0 4px 16px rgba(20,20,19,.06);  /* header celular, toolbar, nav */
+  --ds-s-header:0 6px 20px rgba(20,20,19,.06); /* header desktop (--lg-sombra) */
+  --ds-s-barra-baixo:0 8px 24px rgba(20,20,19,.10);
+  --ds-s2:0 8px 24px rgba(20,20,19,.12);       /* menus/popovers */
+  --ds-s3:0 12px 32px rgba(20,20,19,.16);      /* painéis/janelas sólidos */
+  /* —— vidro: SÓ header, menu superior, toolbar flutuante, header celular, barra de baixo —— */
+  --ds-vidro:rgba(255,255,255,.70);            /* G3 --lg-vidro (header/nav desktop) */
+  --ds-vidro-barra:rgba(255,255,255,.62);      /* toolbar e header celular */
+  --ds-vidro-baixo:rgba(255,255,255,.72);      /* barra de baixo */
+  --ds-vidro-forte:rgba(255,255,255,.86);      /* cartões desktop */
+  --ds-vidro-borda:rgba(20,20,19,.08);
+  --ds-blur:blur(28px); --ds-blur-barra:blur(24px); --ds-blur-cartao:blur(20px);
+  /* —— tipografia (G3: Inter) —— */
+  --ds-fonte:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ds-tracking:-0.011em;
+  --ds-t-tela:20px; --ds-t-secao:16px; --ds-t-corpo:14px; --ds-t-botao:13px; --ds-t-rotulo:12px; --ds-t-mini:11px; --ds-t-campo-mobile:16px; --ds-t-botao-barra:16px;
+  --ds-peso-rotulo:600; --ds-peso-valor:550; --ds-peso-salvar:700; --ds-peso-botao:600;
+  /* —— movimento —— */
+  --ds-dur:120ms;
+}
+/* celular (mesmo corte do max-md do app): barra 44 / campo 48 */
+@media (max-width: 767px){
+  :root{ --ds-h-botao:44px; --ds-h-campo:48px; --ds-h-compacto:40px; --ds-h-icone:44px; }
+}
+
+/* ============ TEMA ESCURO (mesma estrutura, sem tinta verde nas superfícies) ============ */
+[data-tema="escuro"]{
+  color-scheme:dark;
+  --ds-bg:#0F0F0E; --ds-superficie:#1A1A19; --ds-superficie-2:#222221; --ds-superficie-3:#2C2C2A;
+  --ds-borda:#33332F; --ds-borda-hover:#4A4A45; --ds-borda-forte:#3E3E39; --ds-borda-cartao:#2A2A28; --ds-linha:#2A2A27;
+  --ds-texto:#F2F2F0; --ds-texto-botao:#E8E8E4; --ds-texto-2:#A3A29A; --ds-texto-3:#74736C;
+  --ds-acento:#40DE63; --ds-acento-hover:#5AE67A; --ds-acento-texto:#5AE67A; --ds-acento-sobre:#0B2412; --ds-acento-anel:rgba(64,222,99,.30);
+  --ds-erro:#F87171; --ds-erro-anel:rgba(248,113,113,.22); --ds-aviso:#FBBF24; --ds-info:#60A5FA;
+  --ds-s1:0 1px 3px rgba(0,0,0,.40); --ds-s-campo:0 1px 2px rgba(0,0,0,.35); --ds-s-barra:0 4px 16px rgba(0,0,0,.35); --ds-s-header:0 6px 20px rgba(0,0,0,.40);
+  --ds-s-barra-baixo:0 8px 24px rgba(0,0,0,.50); --ds-s2:0 8px 24px rgba(0,0,0,.55); --ds-s3:0 12px 32px rgba(0,0,0,.60);
+  --ds-vidro:rgba(30,30,29,.70); --ds-vidro-barra:rgba(30,30,29,.62); --ds-vidro-baixo:rgba(30,30,29,.72); --ds-vidro-forte:rgba(30,30,29,.86);
+  --ds-vidro-borda:rgba(255,255,255,.10);
+}
+
+/* ============ PONTE para os componentes de UI (shadcn usa hsl(var(--x)) com o trio "H S% L%") ============
+   No claro os valores de index.css não mudam (zero regressão). No escuro, ds-legado.css aponta
+   --background, --card, --border... para estes trios, que repetem as cores --ds-* do escuro. */
+[data-tema="escuro"]{
+  --ds-hsl-bg:60 3.4% 5.7%;          /* --ds-bg */
+  --ds-hsl-superficie:60 2% 10%;     /* --ds-superficie */
+  --ds-hsl-superficie-2:60 1.5% 13.1%;
+  --ds-hsl-superficie-3:60 2.3% 16.9%;
+  --ds-hsl-borda:60 4.1% 19.2%;      /* --ds-borda */
+  --ds-hsl-texto:60 7.1% 94.5%;      /* --ds-texto */
+  --ds-hsl-texto-2:53.3 4.7% 62.2%;  /* --ds-texto-2 */
+  --ds-hsl-acento:133.3 70.5% 56.1%; /* --ds-acento */
+  --ds-hsl-acento-sobre:136.8 53.2% 9.2%;
+  --ds-hsl-erro:0 90.6% 70.8%;       /* --ds-erro */
+}

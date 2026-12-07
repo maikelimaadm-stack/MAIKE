@@ -1,0 +1,159 @@
+/* Design System G3 (D-PROD-454) — ponte dos tokens antigos para os --ds-*.
+ *
+ * Carregado por último (index.css). Duas partes:
+ *  1. Tema claro: só os tokens antigos cujo valor JÁ É igual ao do --ds-* passam a apontar para ele.
+ *     A aparência clara não muda nada; a diferença é que eles passam a seguir o tema.
+ *  2. Tema escuro: os tokens antigos de cor (campos, botões, superfícies, busca, texto, shadcn) apontam
+ *     para os --ds-* do escuro. Mesma técnica dos CSS antigos (:not(#mk-…)) para vencer as regras deles.
+ *
+ * Sem cor literal aqui: cor só em ds-tokens.css.
+ */
+
+/* ── 1. Claro: tokens antigos com o mesmo valor do --ds-* ─────────────────────────────── */
+:root {
+  --b1-campo-bg: var(--ds-superficie);
+  --b1-campo-borda: var(--ds-borda);
+  --b1-campo-borda-hover: var(--ds-borda-hover);
+  --b1-campo-raio: var(--ds-r-campo);
+  --b1-campo-sombra: var(--ds-s-campo);
+  --b1-campo-foco-borda: var(--ds-acento);
+  --b1-campo-travado-borda: var(--ds-borda-forte);
+  --b1-campo-erro: var(--ds-erro);
+  --b1-campo-erro-anel: 0 0 0 3px var(--ds-erro-anel);
+  --b1-rotulo-cor: var(--ds-texto-2);
+  --b1-rotulo-cor-foco: var(--ds-acento-texto);
+  --b1-rotulo-peso: var(--ds-peso-rotulo);
+  --b1-valor-cor: var(--ds-texto);
+  --b1-valor-peso: var(--ds-peso-valor);
+  --b1-btn-cancelar-bg: var(--ds-superficie);
+  --b1-btn-cancelar-borda: var(--ds-borda-forte);
+  --b1-btn-salvar-bg: var(--ds-acento);
+  --b1-btn-salvar-cor: var(--ds-acento-sobre);
+  --mk-busca-texto: var(--ds-texto);
+}
+.cadastro-b1 {
+  --mg-accent: var(--ds-acento);
+  --mg-red: var(--ds-erro);
+  --mg-bg-card: var(--ds-superficie);
+}
+
+/* ── 2. Escuro ───────────────────────────────────────────────────────────────────────── */
+
+/* Componentes de UI (shadcn: hsl(var(--x))). html[…] vence o :root de index.css (@layer base, vem depois). */
+html[data-tema="escuro"] {
+  --background: var(--ds-hsl-bg);
+  --foreground: var(--ds-hsl-texto);
+  --card: var(--ds-hsl-superficie);
+  --card-foreground: var(--ds-hsl-texto);
+  --popover: var(--ds-hsl-superficie);
+  --popover-foreground: var(--ds-hsl-texto);
+  --primary: var(--ds-hsl-texto);
+  --primary-foreground: var(--ds-hsl-bg);
+  --secondary: var(--ds-hsl-superficie-2);
+  --secondary-foreground: var(--ds-hsl-texto);
+  --muted: var(--ds-hsl-superficie-2);
+  --muted-foreground: var(--ds-hsl-texto-2);
+  --accent: var(--ds-hsl-superficie-3);
+  --accent-foreground: var(--ds-hsl-texto);
+  --destructive: var(--ds-hsl-erro);
+  --destructive-foreground: var(--ds-hsl-bg);
+  --border: var(--ds-hsl-borda);
+  --input: var(--ds-hsl-borda);
+  --ring: var(--ds-hsl-acento);
+  --sidebar-background: var(--ds-hsl-superficie);
+  --sidebar-foreground: var(--ds-hsl-texto);
+  --sidebar-primary: var(--ds-hsl-acento);
+  --sidebar-primary-foreground: var(--ds-hsl-acento-sobre);
+  --sidebar-accent: var(--ds-hsl-superficie-3);
+  --sidebar-accent-foreground: var(--ds-hsl-texto);
+  --sidebar-border: var(--ds-hsl-borda);
+  --sidebar-ring: var(--ds-hsl-acento);
+}
+
+/* Campos e botões F1 (D-PROD-453), superfície única (D-PROD-138) e busca. */
+html[data-tema="escuro"]:not(#mk-padrao):not(#mk-a):not(#mk-b) {
+  --b1-campo-foco-anel: 0 0 0 3px var(--ds-acento-anel), var(--ds-s-campo);
+  --b1-campo-travado-bg: var(--ds-superficie-2);
+  --b1-icone-campo: var(--ds-texto-3);
+  --b1-icone-campo-foco: var(--ds-acento-texto);
+  --b1-btn-cancelar-cor: var(--ds-texto-botao);
+  --b1-btn-cancelar-sombra: var(--ds-s1);
+  --b1-btn-salvar-sombra: var(--ds-s1);
+  --b1-btn-redondo-borda: var(--ds-borda-forte);
+  --b1-btn-redondo-sombra: var(--ds-s1);
+  --b1-btn-redondo-salvar-sombra: var(--ds-s1);
+
+  --mk-sup-fundo: var(--ds-bg);
+  --mk-sup-cartao: var(--ds-superficie);
+  --mk-sup-borda: var(--ds-borda-cartao);
+  --mk-sup-sombra: var(--ds-s1);
+  --mk-btn-bg: var(--ds-superficie);
+  --mk-btn-hover: var(--ds-superficie-2);
+  --mk-btn-ativo: var(--ds-superficie-3);
+  --mk-btn-sombra: var(--ds-s1);
+  --mk-chip-bg: var(--ds-superficie-2);
+
+  --mk-busca-bg: var(--ds-superficie);
+  --mk-busca-bg-hover: var(--ds-superficie-2);
+  --mk-busca-bg-focus: var(--ds-superficie);
+  --mk-busca-borda: var(--ds-borda);
+  --mk-busca-borda-hover: var(--ds-borda-hover);
+  --mk-busca-placeholder: var(--ds-texto-3);
+}
+
+/* Tela Base1 aberta: os mesmos tokens são redefinidos em body.b1-tela (base1-design-tokens.css e
+   base1-design.css, com :not(#mk-padrao)); aqui eles voltam para os --ds-* do escuro. */
+html[data-tema="escuro"] body.b1-tela:not(#mk-padrao):not(#mk-a):not(#mk-b) {
+  --mk-sup-fundo: var(--ds-bg);
+  --mk-sup-cartao: var(--ds-superficie);
+  --mk-sup-borda: var(--ds-borda-cartao);
+  --mk-sup-sombra: var(--ds-s1);
+  --mk-btn-bg: var(--ds-superficie);
+  --mk-btn-hover: var(--ds-superficie-2);
+  --mk-btn-ativo: var(--ds-superficie-3);
+  --mk-btn-sombra: var(--ds-s1);
+  --mk-chip-bg: var(--ds-superficie-2);
+  --mk-cartao-sombra: var(--ds-s1);
+  --mk-list-divider: var(--ds-linha);
+  --mk-sw-off: var(--ds-superficie-3);
+  --mk-sw-off-press: var(--ds-borda-hover);
+  --mk-action-fg: var(--ds-texto-botao);
+  --mk-action-fg-green: var(--ds-acento-texto);
+  --mk-action-fg-red: var(--ds-erro);
+  --mk-action-fg-muted: var(--ds-texto-2);
+  --mk-action-positive-bg: var(--ds-acento);
+  --mk-action-positive-hover: var(--ds-acento-hover);
+  --mk-action-positive-fg: var(--ds-acento-sobre);
+  --mk-icon-close: var(--ds-texto-2);
+  --mk-icon-field: var(--ds-texto-3);
+  --mk-text: var(--ds-texto);
+  --mk-text-strong: var(--ds-texto);
+  --mk-text-muted: var(--ds-texto-2);
+  --mk-check-on: var(--ds-acento);
+  --mk-check-row-on: var(--ds-superficie);
+  --mk-glass-bg: var(--ds-superficie);
+  --mk-glass-border: var(--ds-vidro-borda);
+}
+
+/* Paleta do cadastro (.cadastro-b1). */
+html[data-tema="escuro"] .cadastro-b1:not(#mk-padrao):not(#mk-a):not(#mk-b) {
+  --mg-accent-hover: var(--ds-acento-hover);
+  --mg-accent-light: var(--ds-acento-anel);
+  --mg-ink: var(--ds-texto);
+  --mg-icon: var(--ds-texto-2);
+  --mg-text-1: var(--ds-texto);
+  --mg-text-2: var(--ds-texto-2);
+  --mg-text-3: var(--ds-texto-3);
+  --mg-bg-page: var(--ds-bg);
+  --mg-page-bg: var(--ds-bg);
+  --mg-gray-fill: var(--ds-superficie-2);
+  --mg-gray-fill2: var(--ds-superficie-3);
+  --mg-divider: var(--ds-linha);
+  --mg-container-border: 1px solid var(--ds-linha);
+  --mg-table-line: var(--ds-linha);
+  --mg-card-shadow: var(--ds-s1);
+  --mg-focus-border: var(--ds-acento);
+  --mg-selection-bg: var(--ds-acento-anel);
+  --mg-row-alt: var(--ds-superficie-2);
+  --mg-row-hover: var(--ds-superficie-3);
+}
