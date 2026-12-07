@@ -13116,7 +13116,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 ## D-PROD-459 — Atividades, fatia C: Processo na área (o modelo aplicado no pasto, com as datas previstas)
 
-**Data:** 2026-12-07 · **Origem:** pedido do proprietário ("FATIA C — Processo na área"), PR #PR_NUMERO.
+**Data:** 2026-12-07 · **Origem:** pedido do proprietário ("FATIA C — Processo na área"), PR #553.
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-459: o marcador da `main` era D-PROD-458, reservada pela PR #552 (forragem). O marcador passa a D-PROD-460. Conferir de novo antes do merge. O número não está no `migration.sql`: renumerar não muda o checksum.
 

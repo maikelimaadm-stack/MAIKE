@@ -1,6 +1,6 @@
 # MAIKE-ATIVIDADES-C — Processo na área
 
-**FATIA C — Processo na área · `claude/atividades-c-processo-na-area` · PR #PR_NUMERO**
+**FATIA C — Processo na área · `claude/atividades-c-processo-na-area` · PR #553**
 
 Aplicar um Modelo de processo (fatia B) num ou em vários pastos, com uma data de início, e ver as datas previstas
 de cada etapa. É o planejamento: nada é lançado, nenhuma etapa é marcada feita.
