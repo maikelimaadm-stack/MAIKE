@@ -22,7 +22,7 @@ workflows:
     max_build_duration: 60
     environment:
       xcode: 26.5
-      node: 22.12.0
+      node: 20.19.0
       groups:
         - app_store_credentials
         - mak_build_env
