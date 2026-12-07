@@ -34,7 +34,7 @@
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: #fff;
+  background: var(--ds-superficie);
   box-shadow: 0 1px 3px rgba(20, 20, 19, 0.1);
 }
 
@@ -48,7 +48,7 @@
   display: grid;
   width: max-content;
   min-width: 100%;
-  color: #1f2328;
+  color: var(--ds-texto);
   font-size: 13px;
   line-height: 1.35;
 }
@@ -66,14 +66,14 @@
 
 /* Primeira coluna de cada seção (cabeçalho, células e total) */
 .mk-dp .mk-dp-sep {
-  border-left: 1px solid #e7e9ec;
+  border-left: 1px solid var(--ds-linha);
 }
 
 /* Linha dos grupos: LOTE · ALERTAS · LOTAÇÃO · PESAGEM · IDENTIFICAÇÃO */
 .mk-dp .mk-dp-tabela__g {
   padding: 8px 10px 2px;
-  background: #f6f7f8;
-  color: #6b7280;
+  background: var(--ds-superficie-suave);
+  color: var(--ds-texto-2);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -82,18 +82,18 @@
 }
 
 .mk-dp .mk-dp-tabela__g.mk-dp-fixo {
-  border-right: 1px solid #e7e9ec;
+  border-right: 1px solid var(--ds-linha);
 }
 
 /* Cabeçalho ordenável (o rótulo quebra nas colunas de largura fixa) */
 .mk-dp .mk-dp-tabela__th {
   display: flex;
-  border-bottom: 1px solid #e7e9ec;
-  background: #f6f7f8;
+  border-bottom: 1px solid var(--ds-linha);
+  background: var(--ds-superficie-suave);
 }
 
 .mk-dp .mk-dp-tabela__th.mk-dp-fixo {
-  border-right: 1px solid #e7e9ec;
+  border-right: 1px solid var(--ds-linha);
 }
 
 .mk-dp .mk-dp-tabela__ordenar {
@@ -102,7 +102,7 @@
   gap: 3px;
   width: 100%;
   padding: 2px 10px 8px;
-  color: #4b5563;
+  color: var(--ds-texto-2);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
@@ -110,7 +110,7 @@
 }
 
 .mk-dp .mk-dp-tabela__th.is-on .mk-dp-tabela__ordenar {
-  color: #1f2328;
+  color: var(--ds-texto);
   font-weight: 700;
 }
 
@@ -124,9 +124,9 @@
 .mk-dp .mk-dp-tabela__nome {
   display: flex;
   min-width: 0;
-  border-right: 1px solid #e7e9ec;
-  border-bottom: 1px solid #e7e9ec;
-  background: #fff;
+  border-right: 1px solid var(--ds-linha);
+  border-bottom: 1px solid var(--ds-linha);
+  background: var(--ds-superficie);
 }
 
 .mk-dp .mk-dp-tabela__abrir {
@@ -146,7 +146,7 @@
 }
 
 .mk-dp .mk-dp-tabela__nome-txt strong {
-  color: #1f2328;
+  color: var(--ds-texto);
   font-size: 13px;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -154,7 +154,7 @@
 
 .mk-dp .mk-dp-tabela__nome-txt small {
   overflow: hidden;
-  color: #6b7280;
+  color: var(--ds-texto-2);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -180,8 +180,8 @@
   justify-content: center;
   gap: 3px;
   padding: 9px 10px;
-  border-bottom: 1px solid #e7e9ec;
-  color: #1f2937;
+  border-bottom: 1px solid var(--ds-linha);
+  color: var(--ds-texto-forte);
   white-space: nowrap;
 }
 
@@ -202,7 +202,7 @@
   height: 3px;
   overflow: hidden;
   border-radius: 2px;
-  background: #eef0f2;
+  background: var(--ds-superficie-3);
 }
 
 .mk-dp .mk-dp-tabela__mini > span {
@@ -214,14 +214,14 @@
 /* Total da área */
 .mk-dp .mk-dp-tabela__tot {
   padding: 10px;
-  background: #f1f3f5;
-  color: #1f2328;
+  background: var(--ds-superficie-2);
+  color: var(--ds-texto);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .mk-dp .mk-dp-tabela__tot.mk-dp-fixo {
-  border-right: 1px solid #e7e9ec;
+  border-right: 1px solid var(--ds-linha);
 }
 
 /* Toque: o cabeçalho ordenável com 40 px (D-PROD-226) */
@@ -303,7 +303,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 6px;
-  color: #6b7280;
+  color: var(--ds-texto-2);
   font-size: 11px;
   line-height: 1.25;
 }
@@ -317,7 +317,7 @@
 
 .mk-dp .mk-dp-part__val {
   flex: 0 0 auto;
-  color: #1f2937;
+  color: var(--ds-texto-forte);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -327,7 +327,7 @@
   height: 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: #eef0f2;
+  background: var(--ds-superficie-3);
 }
 
 .mk-dp .mk-dp-part__trilha > span {
@@ -383,7 +383,7 @@
 
 .mk-dp .mk-dp-l13__barras + .mk-dp-l13 {
   margin-top: 8px;
-  border-top: 1px solid #e7e9ec;
+  border-top: 1px solid var(--ds-linha);
 }
 
 .mk-dp .mk-dp-l13__c {
@@ -398,7 +398,7 @@
 }
 
 .mk-dp .mk-dp-l13__rot {
-  color: #6b7280;
+  color: var(--ds-texto-2);
   font-size: 11px;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -409,7 +409,7 @@
   align-items: center;
   gap: 5px;
   margin: 0;
-  color: #1f2937;
+  color: var(--ds-texto-forte);
   font-size: 13.5px;
   font-weight: 500;
   line-height: 1.3;
@@ -424,15 +424,15 @@
 /* Lista — zebra, total preenchido, grupos discretos */
 .mk-dp .mk-dp-tabela__g {
   padding-top: 6px;
-  background: #fafbfb;
-  color: #8a9099;
+  background: var(--ds-superficie-suave);
+  color: var(--ds-texto-3);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
 }
 
 .mk-dp .mk-dp-tabela__th {
-  background: #fafbfb;
+  background: var(--ds-superficie-suave);
 }
 
 .mk-dp .mk-dp-tabela__th.is-on .mk-dp-tabela__ordenar,
@@ -446,18 +446,18 @@
 }
 
 .mk-dp .mk-dp-tabela :is(.mk-dp-tabela__nome, .mk-dp-tabela__td).is-zebra {
-  background: #f8fafb;
+  background: var(--ds-superficie-suave);
 }
 
 .mk-dp .mk-dp-tabela__tot {
-  background: #e9edf0;
+  background: var(--ds-superficie-3);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .mk-dp .mk-dp-tabela__dica {
   margin: 0;
-  color: #6b7280;
+  color: var(--ds-texto-2);
   font-size: 11.5px;
   text-align: center;
 }
@@ -514,7 +514,7 @@
 .mk-dp .mk-dp-aviso-ident,
 .mk-dp .mk-dp-tabela__nome-txt small.mk-dp-aviso-ident {
   display: block;
-  color: #b45309;
+  color: var(--ds-aviso-texto);
   font-size: 12px;
 }
 .mk-dp .mk-dp-l13__aviso-ident {

@@ -102,7 +102,7 @@
   min-width: 14px;
   min-height: 14px;
   border-radius: 3px;
-  border: 1px solid var(--mkq-cbd5e1, #cbd5e1);
+  border: 1px solid var(--mkq-cbd5e1, var(--ds-borda-forte));
   box-shadow: none;
 }
 /* Os botões de linha com role=checkbox não são o desenho do check. */
@@ -116,12 +116,12 @@
 :is(.b1ref .chk.on, .b1ref .chk.parte, .cadastro-b1 .mg-check.is-checked,
  .cadastro-b1 .mg-check.is-indeterminate, .mg-b1-check.is-on:not(.mg-b1-check--radio),
  button[role="checkbox"][data-state="checked"], button[role="checkbox"][data-state="indeterminate"]):not(#mk-padrao) {
-  background: #32d65e;
-  border-color: #32d65e;
-  color: #fff;
+  background: var(--ds-acento);
+  border-color: var(--ds-acento);
+  color: var(--ds-acento-sobre);
 }
 :is(.b1ref .chk, .cadastro-b1 .mg-check):not(#mk-padrao) svg { width: 10px; height: 10px; padding: 0; }
-input[type="checkbox"]:not(.mg-check__input) { accent-color: #32d65e; }
+input[type="checkbox"]:not(.mg-check__input) { accent-color: var(--ds-acento); }
 
 /* Listagens no mesmo corpo tipográfico (Filtros/Camadas do mapa têm CSS próprio). */
 :is(.fpc__item, .b1ref .fvr, .mgs__op, .mk-co__item, .cmd-option, .mk-sel-op,
@@ -156,7 +156,7 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: #32d65e; }
   -webkit-backdrop-filter: blur(22px) saturate(135%);
   backdrop-filter: blur(22px) saturate(135%);
   border: 1px solid var(--mk-glass-border);
-  box-shadow: 0 8px 28px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), .1), inset 0 1px 0 rgba(255, 255, 255, .8);
+  box-shadow: 0 8px 28px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), .1), inset 0 1px 0 var(--ds-realce);
 }
 .mk-map-filter-host--right > .mk-map-filter-sheet { margin-left: auto; }
 .mk-map-filter-sheet:not(#mk-padrao) { padding: 10px; }
@@ -173,7 +173,7 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: #32d65e; }
   padding: 0;
   border-radius: 12px;
   overflow: hidden;
-  background: #fff;
+  background: var(--ds-superficie);
   box-shadow: var(--mk-cartao-sombra);
 }
 .mk-vis :is(.mk-vis__seg-op, .mk-vis__chip):not(#mk-padrao) {
@@ -205,19 +205,19 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: #32d65e; }
   height: var(--mk-check-size);
   flex: none;
   box-sizing: border-box;
-  border: 1px solid var(--mkq-cbd5e1, #cbd5e1);
+  border: 1px solid var(--mkq-cbd5e1, var(--ds-borda-forte));
   border-radius: 3px;
-  background: #fff;
+  background: var(--ds-superficie);
 }
 .mk-check-row[aria-checked="true"]::before,
 .mk-vis :is(.mk-vis__seg-op, .mk-vis__chip)[aria-pressed="true"]::before {
-  background: var(--mk-check-on) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 6 3 3 5-6' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/10px no-repeat;
+  background: var(--mk-check-on) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 6 3 3 5-6' fill='none' stroke='var(--ds-superficie)' stroke-width='2'/%3E%3C/svg%3E") center/10px no-repeat;
   border-color: var(--mk-check-on);
 }
 /* Selecionado: só o checkbox verde muda — fundo permanece branco (sem cinza). */
 .mk-check-row[aria-checked="true"]:not(#mk-padrao),
 .mk-vis :is(.mk-vis__seg-op, .mk-vis__chip)[aria-pressed="true"]:not(#mk-padrao) {
-  color: var(--mkq-334155, #334155);
+  color: var(--mkq-334155, var(--ds-texto-forte));
   background: var(--mk-check-row-on);
 }
 .mk-check-row[aria-checked="true"]:hover:not(#mk-padrao),
@@ -234,7 +234,7 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: #32d65e; }
   color: var(--mk-text);
 }
 @media (prefers-reduced-transparency: reduce) {
-  :is(.mk-sheet, .mk-ll-dlg, .mk-config-dialog, .fpc--pop, .b1ref .fpop, .mk-map-filter-sheet):not(#mk-padrao) { background: var(--mkq-fafcfe, #FAFCFE); backdrop-filter: none; }
+  :is(.mk-sheet, .mk-ll-dlg, .mk-config-dialog, .fpc--pop, .b1ref .fpop, .mk-map-filter-sheet):not(#mk-padrao) { background: var(--mkq-fafcfe, var(--ds-superficie-suave)); backdrop-filter: none; }
 }
 
 /* As barras flutuantes do mapa acompanham o vidro dos painéis. */
@@ -285,8 +285,8 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: #32d65e; }
 
 /* Botões de ação: branco sólido (D-PROD-147). Painéis flutuantes seguem o vidro acima. */
 :root {
-  --mk-btn-bg: #ffffff;
-  --mk-btn-hover: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE));
+  --mk-btn-bg: var(--ds-superficie);
+  --mk-btn-hover: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave)));
   --mk-btn-sombra: 0 1px 3px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.1);
 }
 :is(.cadastro-b1, .b1ref, .mk-sheet, .mk-ll-dlg, .mk-mapa) {
@@ -303,9 +303,9 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: #32d65e; }
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.mk-ui-button:not(.text-destructive-foreground):not(.text-primary-foreground):not(#mk-padrao) { color: var(--mkq-334155, #334155); }
-.mk-ui-button.bg-primary:not(#mk-padrao) { color: var(--mkq-334155, #334155); }
-.mk-ui-button.bg-destructive:not(#mk-padrao) { color: #dc2626; }
+.mk-ui-button:not(.text-destructive-foreground):not(.text-primary-foreground):not(#mk-padrao) { color: var(--mkq-334155, var(--ds-texto-forte)); }
+.mk-ui-button.bg-primary:not(#mk-padrao) { color: var(--mkq-334155, var(--ds-texto-forte)); }
+.mk-ui-button.bg-destructive:not(#mk-padrao) { color: var(--ds-erro); }
 :is(.mk-mhdr__round, .mk-mhdr__back > span):not(#mk-padrao) {
   box-sizing: border-box;
   width: var(--mk-action-height) !important;
@@ -368,7 +368,7 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: #32d65e; }
 }
 .tb-btn.tb-btn-red:not(#mk-padrao),
 .mk-ll__remover:not(#mk-padrao) {
-  background: var(--mk-btn-bg, #ffffff) !important;
+  background: var(--mk-btn-bg, var(--ds-superficie)) !important;
   color: var(--mk-icon-danger) !important;
 }
 .tb-btn.tb-btn-red:not(#mk-padrao) svg,
@@ -378,7 +378,7 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: #32d65e; }
 }
 .tb-btn.tb-btn-gray:not(#mk-padrao),
 .tb-btn.tb-btn-icon:not(.tb-btn-green):not(.tb-btn-red):not(#mk-padrao) {
-  background: var(--mk-btn-bg, #ffffff) !important;
+  background: var(--mk-btn-bg, var(--ds-superficie)) !important;
   color: var(--mk-icon-edit);
 }
 
@@ -481,18 +481,18 @@ input[type="checkbox"]:not(.mg-check__input):not(.sr-only) {
   height: 14px;
   padding: 0;
   margin: 0;
-  border: 1px solid var(--mkq-cbd5e1, #cbd5e1);
+  border: 1px solid var(--mkq-cbd5e1, var(--ds-borda-forte));
   border-radius: 3px;
-  background: #fff;
+  background: var(--ds-superficie);
   vertical-align: middle;
 }
 input[type="checkbox"]:not(.mg-check__input):not(.sr-only):checked {
-  border-color: #32d65e;
-  background: #32d65e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 6 3 3 5-6' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/10px 10px no-repeat;
+  border-color: var(--ds-acento);
+  background: var(--ds-acento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 6 3 3 5-6' fill='none' stroke='var(--ds-superficie)' stroke-width='2'/%3E%3C/svg%3E") center/10px 10px no-repeat;
 }
 input[type="checkbox"]:not(.mg-check__input):not(.sr-only):indeterminate {
-  border-color: #32d65e;
-  background: #32d65e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6h8' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/10px 10px no-repeat;
+  border-color: var(--ds-acento);
+  background: var(--ds-acento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6h8' stroke='var(--ds-superficie)' stroke-width='2'/%3E%3C/svg%3E") center/10px 10px no-repeat;
 }
 input[type="checkbox"]:focus-visible { outline: 2px solid #5acbe9; outline-offset: 2px; }
 :is(.b1ref .chk.on, .b1ref .chk.parte, .mg-check.is-checked, button[role="checkbox"][data-state="checked"]) svg {
@@ -682,5 +682,5 @@ input[type="checkbox"]:focus-visible { outline: 2px solid #5acbe9; outline-offse
   opacity: 1;
   pointer-events: auto;
   cursor: pointer;
-  accent-color: var(--mk-check-on, #32d65e);
+  accent-color: var(--mk-check-on, var(--ds-acento));
 }

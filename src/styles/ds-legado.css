@@ -159,3 +159,54 @@ html[data-tema="escuro"] .cadastro-b1:not(#mk-padrao):not(#mk-a):not(#mk-b) {
   --mg-row-alt: var(--ds-superficie-2);
   --mg-row-hover: var(--ds-superficie-3);
 }
+
+/* Fase 7 — neutros frios dos CSS antigos (var(--mkq-<hex>, …), base1-design-tokens.css) e escala slate/gray do
+   Tailwind (tailwind.config.js → --mkq-tw-*): no escuro, os --ds-* do escuro. Vale fora e dentro de uma tela Base1. */
+html[data-tema="escuro"],
+html[data-tema="escuro"] body.b1-tela:not(#mk-padrao):not(#mk-a):not(#mk-b) {
+  --mkq-0f172a: var(--ds-texto);
+  --mkq-1e293b: var(--ds-texto-forte);
+  --mkq-1f2937: var(--ds-texto-forte);
+  --mkq-292a2d: var(--ds-texto-forte);
+  --mkq-334155: var(--ds-texto-forte);
+  --mkq-374151: var(--ds-texto-forte);
+  --mkq-475569: var(--ds-texto-2);
+  --mkq-5b6b80: var(--ds-texto-2);
+  --mkq-64748b: var(--ds-texto-2);
+  --mkq-6b7280: var(--ds-texto-2);
+  --mkq-94a3b8: var(--ds-texto-3);
+  --mkq-9ca3af: var(--ds-texto-3);
+  --mkq-cbd5e1: var(--ds-borda-forte);
+  --mkq-d1d5db: var(--ds-borda-forte);
+  --mkq-e2e8f0: var(--ds-borda);
+  --mkq-e5e7eb: var(--ds-borda);
+  --mkq-e7eaee: var(--ds-linha);
+  --mkq-eceef1: var(--ds-borda-cartao);
+  --mkq-eef0f2: var(--ds-borda-cartao);
+  --mkq-eef1f4: var(--ds-borda-cartao);
+  --mkq-f1f4f6: var(--ds-superficie-2);
+  --mkq-fafcfe: var(--ds-superficie-suave);
+  --mkq-rgb-15-23-42: 0, 0, 0;
+  --mkq-tw-slate-50: var(--ds-tw-50);
+  --mkq-tw-slate-100: var(--ds-tw-100);
+  --mkq-tw-slate-200: var(--ds-tw-200);
+  --mkq-tw-slate-300: var(--ds-tw-300);
+  --mkq-tw-slate-400: var(--ds-tw-400);
+  --mkq-tw-slate-500: var(--ds-tw-500);
+  --mkq-tw-slate-600: var(--ds-tw-600);
+  --mkq-tw-slate-700: var(--ds-tw-700);
+  --mkq-tw-slate-800: var(--ds-tw-800);
+  --mkq-tw-slate-900: var(--ds-tw-900);
+  --mkq-tw-slate-950: var(--ds-tw-950);
+  --mkq-tw-gray-50: var(--ds-tw-50);
+  --mkq-tw-gray-100: var(--ds-tw-100);
+  --mkq-tw-gray-200: var(--ds-tw-200);
+  --mkq-tw-gray-300: var(--ds-tw-300);
+  --mkq-tw-gray-400: var(--ds-tw-400);
+  --mkq-tw-gray-500: var(--ds-tw-500);
+  --mkq-tw-gray-600: var(--ds-tw-600);
+  --mkq-tw-gray-700: var(--ds-tw-700);
+  --mkq-tw-gray-800: var(--ds-tw-800);
+  --mkq-tw-gray-900: var(--ds-tw-900);
+  --mkq-tw-gray-950: var(--ds-tw-950);
+}

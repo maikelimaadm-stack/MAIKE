@@ -30,6 +30,8 @@
 @import "./styles/ds-vidro.css";
 /* D-PROD-454 (fase 6): painéis do Mapa Geral sólidos (V2) e o cromo do mapa em tokens. */
 @import "./styles/ds-mapa.css";
+/* D-PROD-454 (fase 7): tema escuro nas classes de cor do Tailwind (só com data-tema="escuro"). */
+@import "./styles/ds-tema-escuro.css";
 /* D-PROD-454: ponte dos tokens antigos para os --ds-* (por último). */
 @import "./styles/ds-legado.css";
 

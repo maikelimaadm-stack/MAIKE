@@ -87,8 +87,8 @@
 }
 
 .cadastro-b1--portal-compras .mg-grid .th-menu:hover {
-  background: var(--mg-gray-fill, #F9F9F7) !important;
-  color: #141413 !important;
+  background: var(--mg-gray-fill, var(--ds-superficie-suave)) !important;
+  color: var(--ds-texto) !important;
 }
 
 .cadastro-b1--portal-compras .mg-grid .th-menu.is-on {
@@ -108,7 +108,7 @@
   align-items: center;
   gap: 3px;
   margin-left: 2px;
-  color: #a3a29c !important;
+  color: var(--ds-texto-3) !important;
 }
 
 .cadastro-b1--portal-compras .view-seg {
@@ -118,7 +118,7 @@
   gap: 5px;
   border: 0;
   border-radius: 999px;
-  background: var(--mk-sup-fundo, #F9F9F7);
+  background: var(--mk-sup-fundo, var(--ds-superficie-suave));
   box-shadow: var(--portal-sombra);
   display: flex;
   align-items: center;
@@ -139,7 +139,7 @@
 }
 
 .cadastro-b1--portal-compras .view-seg button[aria-pressed="true"] {
-  background: #fff !important;
+  background: var(--ds-superficie) !important;
   color: var(--mg-accent) !important;
   box-shadow: 0 1px 2px rgba(20, 20, 19, 0.08) !important;
 }
@@ -167,14 +167,14 @@
 
 /* Novo / Salvar: verde do sistema + letra/ícone brancos */
 .cadastro-b1--portal-compras .mg-toolbar--join .tb-btn.tb-btn-green:not(.tb-btn-icon) {
-  background: var(--mk-action-positive-bg, var(--mg-accent, #40de63)) !important;
-  color: #fff !important;
+  background: var(--mk-action-positive-bg, var(--mg-accent, var(--ds-acento))) !important;
+  color: var(--ds-acento-sobre) !important;
   box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
 }
 
 .cadastro-b1--portal-compras .mg-toolbar--join .tb-btn.tb-btn-green:not(.tb-btn-icon):hover:not(:disabled) {
-  background: var(--mk-action-positive-hover, var(--mg-accent-hover, #36c956)) !important;
-  color: #fff !important;
+  background: var(--mk-action-positive-hover, var(--mg-accent-hover, var(--ds-acento-hover))) !important;
+  color: var(--ds-acento-sobre) !important;
   box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
 }
 
@@ -183,8 +183,8 @@
   height: 25px !important;
   min-height: 25px !important;
   min-width: 4.5rem;
-  border: 1px solid #deddd8 !important;
-  background: #fff !important;
+  border: 1px solid var(--ds-borda) !important;
+  background: var(--ds-superficie) !important;
   color: var(--portal-acao-fg) !important;
   box-shadow: var(--mg-field-edge-shadow) !important;
   border-radius: 999px !important;
@@ -217,7 +217,7 @@
 }
 
 .cadastro-b1--portal-compras .mg-toolbar--join .tb-btn.tb-btn-red:not(.tb-btn-icon):hover:not(:disabled) {
-  background: rgba(220, 38, 38, 0.08) !important;
+  background: var(--ds-erro-fundo) !important;
   color: var(--mg-red) !important;
   box-shadow: var(--portal-sombra-hover) !important;
 }
@@ -234,9 +234,9 @@
 .b1-portal-compras .fpop-f .tb-btn.tb-btn-icon.tb-btn-green,
 .b1-portal-compras .mdl-f .tb-btn.tb-btn-icon.tb-btn-green,
 .b1ref.b1-portal-compras .tb-btn.tb-btn-icon.tb-btn-green {
-  background: var(--mk-action-positive-bg, var(--mg-accent, #40de63)) !important;
+  background: var(--mk-action-positive-bg, var(--mg-accent, var(--ds-acento))) !important;
   border-color: transparent !important;
-  color: #fff !important;
+  color: var(--ds-acento-sobre) !important;
 }
 
 .cadastro-b1--portal-compras .tb-btn.tb-btn-icon.tb-btn-green:hover:not(:disabled),
@@ -245,9 +245,9 @@
 .b1-portal-compras .fpop-f .tb-btn.tb-btn-icon.tb-btn-green:hover:not(:disabled),
 .b1-portal-compras .mdl-f .tb-btn.tb-btn-icon.tb-btn-green:hover:not(:disabled),
 .b1ref.b1-portal-compras .tb-btn.tb-btn-icon.tb-btn-green:hover:not(:disabled) {
-  background: var(--mk-action-positive-hover, var(--mg-accent-hover, #36c956)) !important;
+  background: var(--mk-action-positive-hover, var(--mg-accent-hover, var(--ds-acento-hover))) !important;
   border-color: transparent !important;
-  color: #fff !important;
+  color: var(--ds-acento-sobre) !important;
 }
 
 .cadastro-b1--portal-compras .tb-btn.tb-btn-icon.tb-btn-green svg,
@@ -272,9 +272,9 @@
 }
 
 .b1-portal-compras.mg-pill-select-panel.cmd-panel {
-  border: 1px solid #deddd8 !important;
-  border-left: 1px solid #deddd8 !important;
-  border-right: 1px solid #deddd8 !important;
+  border: 1px solid var(--ds-borda) !important;
+  border-left: 1px solid var(--ds-borda) !important;
+  border-right: 1px solid var(--ds-borda) !important;
 }
 
 .b1-portal-compras .tb-btn,
@@ -284,7 +284,7 @@
   min-height: 25px !important;
   border-radius: 999px !important;
   border: 1px solid transparent !important;
-  background: var(--mk-btn-bg, #ffffff) !important;
+  background: var(--mk-btn-bg, var(--ds-superficie)) !important;
   color: #52514e !important;
   box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
   font-size: 12px !important;
@@ -294,25 +294,25 @@
 .b1-portal-compras .tb-btn:not(.tb-btn-green):hover:not(:disabled),
 .b1-portal-compras.fpop .tb-btn:not(.tb-btn-green):hover:not(:disabled),
 .b1-portal-compras .mdl-f .tb-btn:not(.tb-btn-green):hover:not(:disabled) {
-  background: #ecebe6 !important;
-  color: #141413 !important;
-  box-shadow: 0 3px 9px rgba(34, 197, 94, 0.36) !important;
+  background: var(--ds-superficie-3) !important;
+  color: var(--ds-texto) !important;
+  box-shadow: 0 3px 9px var(--ds-acento-anel) !important;
 }
 
 .b1-portal-compras .tb-btn.tb-btn-green,
 .b1-portal-compras.fpop .tb-btn.tb-btn-green,
 .b1-portal-compras .mdl-f .tb-btn.tb-btn-green {
-  background: var(--mk-action-positive-bg, var(--mg-accent, #40de63)) !important;
+  background: var(--mk-action-positive-bg, var(--mg-accent, var(--ds-acento))) !important;
   border-color: transparent !important;
-  color: #fff !important;
+  color: var(--ds-acento-sobre) !important;
 }
 
 .b1-portal-compras .tb-btn.tb-btn-green:hover:not(:disabled),
 .b1-portal-compras.fpop .tb-btn.tb-btn-green:hover:not(:disabled),
 .b1-portal-compras .mdl-f .tb-btn.tb-btn-green:hover:not(:disabled) {
-  background: var(--mk-action-positive-hover, var(--mg-accent-hover, #36c956)) !important;
+  background: var(--mk-action-positive-hover, var(--mg-accent-hover, var(--ds-acento-hover))) !important;
   border-color: transparent !important;
-  color: #fff !important;
+  color: var(--ds-acento-sobre) !important;
 }
 
 .b1-portal-compras .tb-btn-icon,
@@ -330,7 +330,7 @@
 .b1-portal-compras .mdl-f .tb-btn.tb-btn-icon:not(.tb-btn-green),
 .b1ref.b1-portal-compras .tb-btn.tb-btn-icon:not(.tb-btn-green),
 .b1ref.b1-portal-compras .rm {
-  background: var(--mk-btn-bg, #ffffff) !important;
+  background: var(--mk-btn-bg, var(--ds-superficie)) !important;
   border-color: transparent !important;
   color: #52514e !important;
   box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1)) !important;
@@ -343,9 +343,9 @@
 .b1-portal-compras .mdl-f .tb-btn.tb-btn-icon:not(.tb-btn-green):hover:not(:disabled),
 .b1ref.b1-portal-compras .tb-btn.tb-btn-icon:not(.tb-btn-green):hover:not(:disabled),
 .b1ref.b1-portal-compras .rm:hover {
-  background: #ecebe6 !important;
-  color: #141413 !important;
-  box-shadow: 0 3px 9px rgba(34, 197, 94, 0.36) !important;
+  background: var(--ds-superficie-3) !important;
+  color: var(--ds-texto) !important;
+  box-shadow: 0 3px 9px var(--ds-acento-anel) !important;
 }
 
 .b1-portal-compras .tb-btn.tb-btn-icon:not(.tb-btn-green) svg,
@@ -371,7 +371,7 @@
 
 .b1-portal-compras [role="menuitem"]:hover:not(:disabled),
 .b1-portal-compras .mg-b1-menuitem:hover:not(:disabled) {
-  background: var(--mg-bg-page, #F9F9F7) !important;
+  background: var(--mg-bg-page, var(--ds-superficie-suave)) !important;
 }
 
 .b1-portal-compras [role="menuitem"].is-danger,
@@ -413,22 +413,22 @@
   }
 
   .cadastro-b1--full-page .cadastro-b1--portal-compras .mg-toolbar--join .tb-btn-green {
-    background: var(--mk-action-positive-bg, var(--mg-accent, #40de63)) !important;
-    color: #fff !important;
+    background: var(--mk-action-positive-bg, var(--mg-accent, var(--ds-acento))) !important;
+    color: var(--ds-acento-sobre) !important;
   }
 
   .cadastro-b1--full-page .cadastro-b1--portal-compras .mg-toolbar--join .tb-btn-green:hover:not(:disabled) {
-    background: var(--mk-action-positive-hover, var(--mg-accent-hover, #36c956)) !important;
-    color: #fff !important;
+    background: var(--mk-action-positive-hover, var(--mg-accent-hover, var(--ds-acento-hover))) !important;
+    color: var(--ds-acento-sobre) !important;
   }
 
   .cadastro-b1--full-page .cadastro-b1--portal-compras .mg-toolbar--join .tb-btn-gray {
-    background: var(--mk-btn-bg, #ffffff) !important;
+    background: var(--mk-btn-bg, var(--ds-superficie)) !important;
     color: var(--mg-text-1) !important;
   }
 
   .cadastro-b1--full-page .cadastro-b1--portal-compras .mg-toolbar--join .tb-btn-gray:hover:not(:disabled) {
-    background: var(--mk-btn-hover, #F9F9F7) !important;
+    background: var(--mk-btn-hover, var(--ds-superficie-suave)) !important;
     color: var(--mg-text-1) !important;
   }
 
@@ -438,7 +438,7 @@
   }
 
   .cadastro-b1--full-page .cadastro-b1--portal-compras .mg-toolbar--join .tb-btn.tb-btn-red:not(.tb-btn-icon):hover:not(:disabled) {
-    background: rgba(220, 38, 38, 0.08) !important;
+    background: var(--ds-erro-fundo) !important;
     color: var(--mg-red) !important;
   }
 

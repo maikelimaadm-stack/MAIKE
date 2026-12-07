@@ -17,6 +17,9 @@
   --ds-texto-botao:#1C1C1E;      /* G3 Cancelar */
   --ds-texto-2:#6B6A63;          /* G3 --lg-rotulo */
   --ds-texto-3:#9A9990;
+  /* —— fase 7: tons dos CSS antigos que não tinham par (varredura de cores fixas) —— */
+  --ds-texto-forte:#373733;      /* títulos e valores dos cartões antigos */
+  --ds-superficie-suave:#F9F9F7; /* fundo de cartão/linha quase branco dos CSS antigos (D-PROD-164) */
   /* —— acento: único verde —— */
   --ds-acento:#40DE63;           /* G3 --lg-accent */
   --ds-acento-hover:#36CF59;
@@ -29,6 +32,9 @@
   --ds-botao-hover:#FAFAF9; --ds-erro-fundo:#FEF6F6; --ds-erro-borda:#F0C4C4; --ds-acento-press:#2FC453;
   /* —— interruptor e alça da folha (folha do Design System, seções 9 e 10) —— */
   --ds-trilho:#D6D5D0; --ds-bola:#FFFFFF;
+  /* —— aviso (âmbar) e realce claro das sombras antigas (some no escuro) —— */
+  --ds-aviso-fundo:#FEF3C7; --ds-aviso-texto:#B45309; --ds-aviso-borda:#FDE68A; --ds-realce:rgba(255,255,255,.90);
+  --ds-info-fundo:#EFF6FF; --ds-info-borda:#BFDBFE;
   /* —— tamanhos (G3 não alterou tamanhos: barra 32 / campo 40 desktop; celular barra 44 / campo 48) —— */
   --ds-h-botao:32px; --ds-h-campo:40px; --ds-h-compacto:32px; --ds-h-icone:32px;
   /* —— raios —— */
@@ -70,6 +76,9 @@
   --ds-bg:#0F0F0E; --ds-superficie:#1A1A19; --ds-superficie-2:#222221; --ds-superficie-3:#2C2C2A;
   --ds-borda:#33332F; --ds-borda-hover:#4A4A45; --ds-borda-forte:#3E3E39; --ds-borda-cartao:#2A2A28; --ds-linha:#2A2A27;
   --ds-texto:#F2F2F0; --ds-texto-botao:#E8E8E4; --ds-texto-2:#A3A29A; --ds-texto-3:#74736C;
+  --ds-texto-forte:#D6D5D0; --ds-superficie-suave:#1E1E1D;
+  --ds-aviso-fundo:#2A2212; --ds-aviso-texto:#FBBF24; --ds-aviso-borda:#4A3A14; --ds-realce:transparent;
+  --ds-info-fundo:#14202F; --ds-info-borda:#1E3A5F;
   --ds-acento:#40DE63; --ds-acento-hover:#5AE67A; --ds-acento-texto:#5AE67A; --ds-acento-sobre:#0B2412; --ds-acento-anel:rgba(64,222,99,.30);
   --ds-erro:#F87171; --ds-erro-anel:rgba(248,113,113,.22); --ds-aviso:#FBBF24; --ds-info:#60A5FA;
   --ds-botao-hover:#222221; --ds-erro-fundo:#2A1716; --ds-erro-borda:#5C2B2B; --ds-acento-press:#36CF59;
@@ -96,4 +105,13 @@
   --ds-hsl-acento:133.3 70.5% 56.1%; /* --ds-acento */
   --ds-hsl-acento-sobre:136.8 53.2% 9.2%;
   --ds-hsl-erro:0 90.6% 70.8%;       /* --ds-erro */
+}
+
+/* ============ ESCALA NEUTRA ESCURA para as classes slate/gray do Tailwind (fase 7) ============
+   tailwind.config.js pinta slate/gray com rgb(var(--mkq-tw-<família>-<tom>) / alfa); ds-legado.css aponta essas
+   variáveis para esta escala no escuro (tom 50 = fundo mais escuro … 950 = texto mais claro). Trio "R G B". */
+[data-tema="escuro"]{
+  --ds-tw-50:34 34 33;  --ds-tw-100:44 44 42; --ds-tw-200:51 51 47;   --ds-tw-300:74 74 69;   --ds-tw-400:116 115 108;
+  --ds-tw-500:163 162 154; --ds-tw-600:190 189 182; --ds-tw-700:214 213 208; --ds-tw-800:232 232 228; --ds-tw-900:242 242 240;
+  --ds-tw-950:250 250 248;
 }

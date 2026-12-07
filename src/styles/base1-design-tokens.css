@@ -58,27 +58,27 @@ body.b1-tela {
   }
 }
 body.b1-tela {
-  --mk-sup-fundo: #f9f9f7;
-  --mk-sup-cartao: #ffffff;
-  --mk-sup-borda: #eeede9;
+  --mk-sup-fundo: var(--ds-superficie-suave);
+  --mk-sup-cartao: var(--ds-superficie);
+  --mk-sup-borda: var(--ds-borda-cartao);
   --mk-sup-raio: 14px;
   --mk-sup-sombra: 0 1px 2px rgba(20, 20, 19, 0.05);
-  --mk-btn-bg: #ffffff;
-  --mk-btn-hover: var(--mk-sup-fundo, #f9f9f7);
-  --mk-btn-ativo: #eeede9;
+  --mk-btn-bg: var(--ds-superficie);
+  --mk-btn-hover: var(--mk-sup-fundo, var(--ds-superficie-suave));
+  --mk-btn-ativo: var(--ds-superficie-3);
   --mk-btn-sombra: 0 1px 3px rgba(20, 20, 19, 0.1);
-  --mk-chip-bg: var(--mk-sup-fundo, #f9f9f7);
+  --mk-chip-bg: var(--mk-sup-fundo, var(--ds-superficie-suave));
 }
 :root {
   --mk-busca-h: 36px;
   --mk-busca-r: 18px;
-  --mk-busca-bg: #f6f7f9;
-  --mk-busca-bg-hover: #eef0f3;
-  --mk-busca-bg-focus: #ffffff;
-  --mk-busca-borda: #e5e7eb;
-  --mk-busca-borda-hover: #d1d5db;
-  --mk-busca-texto: #141413;
-  --mk-busca-placeholder: #6b7280;
+  --mk-busca-bg: var(--ds-superficie-suave);
+  --mk-busca-bg-hover: var(--ds-superficie-3);
+  --mk-busca-bg-focus: var(--ds-superficie);
+  --mk-busca-borda: var(--ds-linha);
+  --mk-busca-borda-hover: var(--ds-borda-forte);
+  --mk-busca-texto: var(--ds-texto);
+  --mk-busca-placeholder: var(--ds-texto-2);
   --mk-busca-fonte: 13px;
 }
 @media (max-width: 1023px) {
@@ -108,7 +108,7 @@ body.b1-tela {
   }
 }
 body.b1-tela {
-  --mk-list-divider: #eeede9;
+  --mk-list-divider: var(--ds-borda-cartao);
 }
 body.b1-tela {
   --mk-list-row-height: 40px;
@@ -140,33 +140,33 @@ body.b1-tela {
   --mk-action-icon-touch: 17px;
   --mk-action-stroke: 2.25;
   --mk-action-font: 13px;
-  --mk-action-fg: #373733;
-  --mk-action-fg-green: #16a34a;
-  --mk-action-fg-red: #dc2626;
-  --mk-action-fg-muted: #6b6a66;
-  --mk-action-positive-bg: var(--mg-accent, #40de63);
-  --mk-action-positive-hover: var(--mg-accent-hover, #36c956);
-  --mk-action-positive-fg: #ffffff;
+  --mk-action-fg: var(--ds-texto-forte);
+  --mk-action-fg-green: var(--ds-acento-texto);
+  --mk-action-fg-red: var(--ds-erro);
+  --mk-action-fg-muted: var(--ds-texto-2);
+  --mk-action-positive-bg: var(--mg-accent, var(--ds-acento));
+  --mk-action-positive-hover: var(--mg-accent-hover, var(--ds-acento-hover));
+  --mk-action-positive-fg: var(--ds-acento-sobre);
   --mk-icon-edit: var(--mk-action-fg-muted);
-  --mk-icon-close: #73726c;
+  --mk-icon-close: var(--ds-texto-2);
   --mk-icon-danger: var(--mk-action-fg-red);
-  --mk-icon-field: #a3a29c;
+  --mk-icon-field: var(--ds-texto-3);
   --mk-icon-positive: var(--mk-action-fg-green);
-  --mk-text: #373733;
-  --mk-text-strong: #262624;
-  --mk-text-muted: #73726c;
+  --mk-text: var(--ds-texto-forte);
+  --mk-text-strong: var(--ds-texto-forte);
+  --mk-text-muted: var(--ds-texto-2);
   --mk-list-row-height: 36px;
   --mk-filter-row-height: 36px;
   --mk-check-size: 14px;
   --mk-check-on: #32d65e;
   --mk-check-row-on: #fff;
   --mk-search-height: 36px;
-  --mk-glass-bg: var(--mk-sup-fundo, #f9f9f7);
+  --mk-glass-bg: var(--mk-sup-fundo, var(--ds-superficie-suave));
   --mk-glass-border: rgba(255, 255, 255, 0.8);
 }
 body.b1-tela {
-  --mk-btn-bg: #ffffff;
-  --mk-btn-hover: var(--mk-sup-fundo, #f9f9f7);
+  --mk-btn-bg: var(--ds-superficie);
+  --mk-btn-hover: var(--mk-sup-fundo, var(--ds-superficie-suave));
   --mk-btn-sombra: 0 1px 3px rgba(20, 20, 19, 0.1);
 }
 @media (max-width: 1023px) {
@@ -238,33 +238,33 @@ body.b1-tela {
    Só cor, borda, raio fino, sombra e peso de texto. Altura, espaçamento, ordem e textos não mudam.
    Os tokens valem para todo o app (cadastros, lançamentos, Mapa Geral); trocar aqui troca em todo lugar. */
 :root {
-  --b1-campo-bg: #ffffff;
-  --b1-campo-borda: #e2e1dc;
-  --b1-campo-borda-hover: #c9c8c2;
+  --b1-campo-bg: var(--ds-superficie);
+  --b1-campo-borda: var(--ds-borda);
+  --b1-campo-borda-hover: var(--ds-borda-hover);
   --b1-campo-raio: 14px;
   --b1-campo-sombra: 0 1px 2px rgba(20, 20, 19, 0.05);
-  --b1-campo-foco-borda: #40de63;
-  --b1-campo-foco-anel: 0 0 0 3px rgba(64, 222, 99, 0.2), 0 1px 2px rgba(20, 20, 19, 0.04);
-  --b1-campo-travado-bg: #f6f6f3;
-  --b1-campo-travado-borda: #d8d7d1;
+  --b1-campo-foco-borda: var(--ds-acento);
+  --b1-campo-foco-anel: 0 0 0 3px var(--ds-acento-anel), 0 1px 2px rgba(20, 20, 19, 0.04);
+  --b1-campo-travado-bg: var(--ds-superficie-2);
+  --b1-campo-travado-borda: var(--ds-borda-forte);
   --b1-campo-erro: #dc2626;
   --b1-campo-erro-anel: 0 0 0 3px rgba(220, 38, 38, 0.12);
-  --b1-rotulo-cor: #6b6a63;
-  --b1-rotulo-cor-foco: #15803d;
+  --b1-rotulo-cor: var(--ds-texto-2);
+  --b1-rotulo-cor-foco: var(--ds-acento-texto);
   --b1-rotulo-peso: 600;
-  --b1-valor-cor: #141413;
+  --b1-valor-cor: var(--ds-texto);
   --b1-valor-peso: 550;
-  --b1-icone-campo: #8a897f;
-  --b1-icone-campo-foco: #16a34a;
-  --b1-btn-cancelar-bg: #ffffff;
-  --b1-btn-cancelar-cor: #373733;
-  --b1-btn-cancelar-borda: #d8d7d1;
+  --b1-icone-campo: var(--ds-texto-3);
+  --b1-icone-campo-foco: var(--ds-acento-texto);
+  --b1-btn-cancelar-bg: var(--ds-superficie);
+  --b1-btn-cancelar-cor: var(--ds-texto-forte);
+  --b1-btn-cancelar-borda: var(--ds-borda-forte);
   --b1-btn-cancelar-sombra: 0 1px 2px rgba(20, 20, 19, 0.06);
-  --b1-btn-salvar-bg: #40de63;
-  --b1-btn-salvar-grad: linear-gradient(180deg, #4be56e 0%, #35d45a 100%);
-  --b1-btn-salvar-cor: #ffffff;
-  --b1-btn-salvar-sombra: 0 1px 2px rgba(20, 20, 19, 0.08), 0 4px 10px rgba(64, 222, 99, 0.35);
-  --b1-btn-redondo-borda: #e4e3de;
+  --b1-btn-salvar-bg: var(--ds-acento);
+  --b1-btn-salvar-grad: linear-gradient(180deg, #4be56e 0%, var(--ds-acento) 100%);
+  --b1-btn-salvar-cor: var(--ds-acento-sobre);
+  --b1-btn-salvar-sombra: 0 1px 2px rgba(20, 20, 19, 0.08), 0 4px 10px var(--ds-acento-anel);
+  --b1-btn-redondo-borda: var(--ds-borda);
   --b1-btn-redondo-sombra: 0 1px 2px rgba(20, 20, 19, 0.06), 0 4px 12px rgba(20, 20, 19, 0.04);
-  --b1-btn-redondo-salvar-sombra: 0 2px 8px rgba(64, 222, 99, 0.42);
+  --b1-btn-redondo-salvar-sombra: 0 2px 8px var(--ds-acento-anel);
 }

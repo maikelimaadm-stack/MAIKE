@@ -141,8 +141,8 @@ describe("caixa de marcar à direita", () => {
   it("CSS: a caixa vai para o fim da linha (order), com borda e o ✓ branco no verde quando marcada", () => {
     const css = readFileSync(join(process.cwd(), "src/styles/base1-design-ajustes.css"), "utf8");
     const regra = css.slice(css.indexOf("body.b1-tela .b1-fr-op .b1-fr-box:not(.b1-fr-box--unica)"));
-    expect(regra.slice(0, regra.indexOf("}"))).toMatch(/order:\s*9;[\s\S]*width:\s*18px;[\s\S]*border:\s*1\.5px solid #D1D0CA/);
-    expect(css).toMatch(/\.b1-fr-op\[aria-selected="true"\] \.b1-fr-box:not\(\.b1-fr-box--unica\)[^{]*\{[^}]*background:\s*#32d65e[^}]*color:\s*#fff/);
+    expect(regra.slice(0, regra.indexOf("}"))).toMatch(/order:\s*9;[\s\S]*width:\s*18px;[\s\S]*border:\s*1\.5px solid var\(--ds-borda-forte\)/);
+    expect(css).toMatch(/\.b1-fr-op\[aria-selected="true"\] \.b1-fr-box:not\(\.b1-fr-box--unica\)[^{]*\{[^}]*background:\s*var\(--ds-acento\)[^}]*color:\s*var\(--ds-acento-sobre\)/);
     const unificado = readFileSync(join(process.cwd(), "src/styles/mk-unificado.css"), "utf8");
     expect(unificado).toMatch(/\.mk-map-multi-options label:not\(#mk-a\):not\(#mk-b\) \{[^}]*justify-content:\s*space-between/);
   });

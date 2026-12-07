@@ -1,0 +1,187 @@
+/* Design System G3 (D-PROD-454), fase 7 — tema escuro nas classes de cor do Tailwind.
+ *
+ * Só vale com data-tema="escuro" no <html>: no claro nada muda. As classes são as que os componentes usam hoje
+ * (bg-white, tons de verde/vermelho/âmbar/azul e as cores arbitrárias [#…] mais comuns). slate/gray não estão aqui:
+ * elas já usam variável (tailwind.config.js) e ds-legado.css aponta essas variáveis para a escala escura.
+ * Sem cor literal: só var(--ds-*). Para refazer depois de usar uma classe nova, siga a mesma tabela de papéis:
+ * fundo claro → superfície/tinta do papel; texto 500+ → cor do papel; borda clara → borda do papel.
+ */
+html[data-tema="escuro"] .bg-white,
+html[data-tema="escuro"] .bg-white\/95,
+html[data-tema="escuro"] .bg-white\/90,
+html[data-tema="escuro"] .hover\:bg-white:hover,
+html[data-tema="escuro"] .bg-white\/70 {
+  background-color: var(--ds-superficie);
+}
+html[data-tema="escuro"] .text-red-700,
+html[data-tema="escuro"] .text-red-800,
+html[data-tema="escuro"] .text-red-600,
+html[data-tema="escuro"] .text-red-500,
+html[data-tema="escuro"] .hover\:text-red-600:hover {
+  color: var(--ds-erro);
+}
+html[data-tema="escuro"] .bg-amber-50,
+html[data-tema="escuro"] .bg-orange-100,
+html[data-tema="escuro"] .bg-orange-50,
+html[data-tema="escuro"] .bg-amber-100,
+html[data-tema="escuro"] .hover\:bg-orange-50:hover,
+html[data-tema="escuro"] .hover\:bg-amber-50:hover,
+html[data-tema="escuro"] .bg-amber-50\/60 {
+  background-color: var(--ds-aviso-fundo);
+}
+html[data-tema="escuro"] .text-amber-900,
+html[data-tema="escuro"] .text-amber-800,
+html[data-tema="escuro"] .text-amber-700,
+html[data-tema="escuro"] .text-orange-700,
+html[data-tema="escuro"] .text-amber-600,
+html[data-tema="escuro"] .text-orange-800,
+html[data-tema="escuro"] .text-yellow-600,
+html[data-tema="escuro"] .text-orange-600,
+html[data-tema="escuro"] .text-amber-500 {
+  color: var(--ds-aviso-texto);
+}
+html[data-tema="escuro"] .bg-red-50,
+html[data-tema="escuro"] .hover\:bg-red-50:hover,
+html[data-tema="escuro"] .bg-red-100 {
+  background-color: var(--ds-erro-fundo);
+}
+html[data-tema="escuro"] .border-amber-200,
+html[data-tema="escuro"] .border-amber-300,
+html[data-tema="escuro"] .border-orange-300,
+html[data-tema="escuro"] .border-orange-200 {
+  border-color: var(--ds-aviso-borda);
+}
+html[data-tema="escuro"] .bg-emerald-50,
+html[data-tema="escuro"] .hover\:bg-emerald-50:hover,
+html[data-tema="escuro"] .bg-emerald-100,
+html[data-tema="escuro"] .bg-green-50,
+html[data-tema="escuro"] .hover\:bg-emerald-100:hover,
+html[data-tema="escuro"] .bg-emerald-50\/40 {
+  background-color: var(--ds-acento-anel);
+}
+html[data-tema="escuro"] .border-red-200,
+html[data-tema="escuro"] .border-red-300 {
+  border-color: var(--ds-erro-borda);
+}
+html[data-tema="escuro"] .text-emerald-800,
+html[data-tema="escuro"] .text-emerald-600,
+html[data-tema="escuro"] .text-emerald-700,
+html[data-tema="escuro"] .text-emerald-900,
+html[data-tema="escuro"] .text-green-600,
+html[data-tema="escuro"] .group:hover .group-hover\:text-emerald-700,
+html[data-tema="escuro"] .text-green-800,
+html[data-tema="escuro"] .text-green-700,
+html[data-tema="escuro"] .hover\:text-emerald-700:hover,
+html[data-tema="escuro"] .text-\[\#16a34a\],
+html[data-tema="escuro"] .text-\[\#15803d\],
+html[data-tema="escuro"] .text-\[\#1f8a47\],
+html[data-tema="escuro"] .peer:focus ~ .peer-focus\:text-\[\#16a34a\] {
+  color: var(--ds-acento-texto);
+}
+html[data-tema="escuro"] .border-emerald-200,
+html[data-tema="escuro"] .border-emerald-300,
+html[data-tema="escuro"] .border-green-200,
+html[data-tema="escuro"] .border-emerald-100 {
+  border-color: var(--ds-acento-anel);
+}
+html[data-tema="escuro"] .border-red-500,
+html[data-tema="escuro"] .border-red-400,
+html[data-tema="escuro"] .focus\:border-red-400:focus,
+html[data-tema="escuro"] .border-red-600 {
+  border-color: var(--ds-erro);
+}
+html[data-tema="escuro"] .bg-blue-50,
+html[data-tema="escuro"] .bg-sky-50,
+html[data-tema="escuro"] .bg-violet-50,
+html[data-tema="escuro"] .bg-violet-100,
+html[data-tema="escuro"] .bg-purple-50,
+html[data-tema="escuro"] .hover\:bg-violet-50:hover,
+html[data-tema="escuro"] .hover\:bg-blue-50:hover,
+html[data-tema="escuro"] .bg-purple-100,
+html[data-tema="escuro"] .bg-indigo-50,
+html[data-tema="escuro"] .bg-blue-50\/90,
+html[data-tema="escuro"] .bg-blue-50\/40,
+html[data-tema="escuro"] .bg-blue-100 {
+  background-color: var(--ds-info-fundo);
+}
+html[data-tema="escuro"] .border-emerald-600,
+html[data-tema="escuro"] .focus\:border-emerald-500:focus,
+html[data-tema="escuro"] .hover\:border-emerald-400:hover,
+html[data-tema="escuro"] .border-emerald-500,
+html[data-tema="escuro"] .border-emerald-400,
+html[data-tema="escuro"] .focus\:border-green-500:focus,
+html[data-tema="escuro"] .border-green-500,
+html[data-tema="escuro"] .border-green-400 {
+  border-color: var(--ds-acento);
+}
+html[data-tema="escuro"] .text-blue-700,
+html[data-tema="escuro"] .text-blue-800,
+html[data-tema="escuro"] .text-blue-900,
+html[data-tema="escuro"] .text-violet-700,
+html[data-tema="escuro"] .text-blue-600,
+html[data-tema="escuro"] .text-violet-800,
+html[data-tema="escuro"] .text-sky-900,
+html[data-tema="escuro"] .text-sky-700,
+html[data-tema="escuro"] .text-sky-600,
+html[data-tema="escuro"] .text-purple-700,
+html[data-tema="escuro"] .text-violet-900,
+html[data-tema="escuro"] .text-purple-800,
+html[data-tema="escuro"] .text-indigo-700 {
+  color: var(--ds-info);
+}
+html[data-tema="escuro"] .border-blue-200,
+html[data-tema="escuro"] .border-sky-200,
+html[data-tema="escuro"] .border-violet-300,
+html[data-tema="escuro"] .border-violet-200,
+html[data-tema="escuro"] .border-blue-300,
+html[data-tema="escuro"] .border-purple-300,
+html[data-tema="escuro"] .border-sky-300,
+html[data-tema="escuro"] .border-purple-200,
+html[data-tema="escuro"] .border-indigo-200,
+html[data-tema="escuro"] .border-blue-200\/80 {
+  border-color: var(--ds-info-borda);
+}
+html[data-tema="escuro"] .bg-slate-900,
+html[data-tema="escuro"] .bg-zinc-200,
+html[data-tema="escuro"] .hover\:bg-slate-900:hover,
+html[data-tema="escuro"] .hover\:bg-slate-800:hover,
+html[data-tema="escuro"] .bg-slate-900\/90,
+html[data-tema="escuro"] .bg-slate-900\/80,
+html[data-tema="escuro"] .bg-slate-800 {
+  background-color: var(--ds-superficie-3);
+}
+html[data-tema="escuro"] .text-zinc-800 {
+  color: var(--ds-texto);
+}
+html[data-tema="escuro"] .ring-red-500,
+html[data-tema="escuro"] .focus\:ring-red-400\/15:focus,
+html[data-tema="escuro"] .focus\:ring-red-400:focus {
+  --tw-ring-color: var(--ds-erro);
+}
+html[data-tema="escuro"] .border-zinc-400 {
+  border-color: var(--ds-borda);
+}
+html[data-tema="escuro"] .ring-emerald-600,
+html[data-tema="escuro"] .ring-emerald-400 {
+  --tw-ring-color: var(--ds-acento);
+}
+html[data-tema="escuro"] .hover\:bg-zinc-100:hover {
+  background-color: var(--ds-superficie-2);
+}
+html[data-tema="escuro"] .bg-\[\#FAFCFE\],
+html[data-tema="escuro"] .bg-\[\#FAFCFE\]\/50,
+html[data-tema="escuro"] .bg-\[\#FAFCFE\]\/80,
+html[data-tema="escuro"] .hover\:bg-\[\#FAFCFE\]:hover {
+  background-color: var(--ds-superficie-suave);
+}
+html[data-tema="escuro"] .text-\[\#3D3D3A\],
+html[data-tema="escuro"] .text-\[\#373733\] {
+  color: var(--ds-texto-forte);
+}
+html[data-tema="escuro"] .text-\[\#73726C\],
+html[data-tema="escuro"] .text-\[\#6b7280\] {
+  color: var(--ds-texto-2);
+}
+html[data-tema="escuro"] .text-\[\#94a3b8\] {
+  color: var(--ds-texto-3);
+}
