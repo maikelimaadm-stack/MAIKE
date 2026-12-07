@@ -285,7 +285,7 @@ export default function MapaFiltrosAvancados({
               {modoColoracao === 'ua_ha' &&
           <>
                   {Object.entries(CORES_UA_HA).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}
-                  <div className="text-[9px] text-slate-500 mt-1 italic">* Usa área efetiva (pastejada). 1 UA = 450 kg PV</div>
+                  <div className="text-[9px] text-slate-500 mt-1 italic">* Usa área efetiva (pastejada) e a UA como a fazenda calcula (Categorias de Manejo)</div>
                 </>
           }
               {modoColoracao === 'situacao_pasto' && Object.entries(CORES_SITUACAO_PASTO).map(([k, c]) => <LegendaItem key={k} cor={c} label={k} />)}

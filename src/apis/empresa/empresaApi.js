@@ -13,7 +13,7 @@
  */
 
 import { runProviderCall, assertArgument } from '../_core/normalizeApiError.js';
-import { empresaPort, configurarFusoHorarioNativo } from './empresaNativePort.js';
+import { empresaPort, configurarFusoHorarioNativo, configurarUnidadeAnimalNativo } from './empresaNativePort.js';
 import { projetarPayloadEmpresa } from '@/services/empresaWritePayload.js';
 
 const RESOURCE = 'Empresa';
@@ -81,6 +81,20 @@ export const configurarFusoHorarioEmpresa = async (id, dados) => {
   assertArgument(isPlainObject(dados) && isNonEmptyString(dados.fuso_horario), 'dados', contexto);
   const corpo = { fuso_horario: dados.fuso_horario.trim(), ...(isNonEmptyString(dados.motivo) ? { motivo: dados.motivo.trim() } : {}) };
   return runProviderCall(() => configurarFusoHorarioNativo(id, corpo), { ...contexto, details: { id } });
+};
+
+/**
+ * MAIKE-UA-FORRAGEM: como a fazenda calcula a UA (PESO, CATEGORIA ou PERCENTUAL_PV; online, sem fila offline).
+ * @param {string} id
+ * @param {{ua_modelo: string, ua_percentual_pv?: number|null}} dados
+ * @returns {Promise<object>}
+ */
+export const configurarUnidadeAnimalEmpresa = async (id, dados) => {
+  const contexto = { operation: 'configurarUnidadeAnimal', resource: RESOURCE };
+  assertArgument(isNonEmptyString(id), 'id', contexto);
+  assertArgument(isPlainObject(dados) && isNonEmptyString(dados.ua_modelo), 'dados', contexto);
+  const corpo = { ua_modelo: dados.ua_modelo, ...(dados.ua_percentual_pv !== undefined ? { ua_percentual_pv: dados.ua_percentual_pv } : {}) };
+  return runProviderCall(() => configurarUnidadeAnimalNativo(id, corpo), { ...contexto, details: { id } });
 };
 
 /**

@@ -188,6 +188,25 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // TipoAtividade não entra aqui: a B12b recusa exigir o nome que a D-PROD-383 apagou, e a coluna do TipoTarefa já
   // prova esta migration.)
   ['TipoTarefa', 'tipo_atividade_id'],
+  // MAIKE-UA-FORRAGEM: toda leitura da empresa, da categoria de manejo e da cultura pelo Prisma traz as colunas novas, e a
+  // ocupação das áreas lê a UA da categoria e da fazenda; sem a migration `20261210100000_ua_forragem`, o seletor de
+  // fazenda, o mapa, as categorias e as culturas respondem 500.
+  ['Empresa', 'ua_modelo'],
+  ['Empresa', 'ua_percentual_pv'],
+  ['CADCATEGORIA', 'ua_cabeca'],
+  ['CADCULTURAS', 'kg_ms_por_cm'],
+  ['CADCULTURAS', 'crescimento_jan'],
+  ['CADCULTURAS', 'crescimento_fev'],
+  ['CADCULTURAS', 'crescimento_mar'],
+  ['CADCULTURAS', 'crescimento_abr'],
+  ['CADCULTURAS', 'crescimento_mai'],
+  ['CADCULTURAS', 'crescimento_jun'],
+  ['CADCULTURAS', 'crescimento_jul'],
+  ['CADCULTURAS', 'crescimento_ago'],
+  ['CADCULTURAS', 'crescimento_set'],
+  ['CADCULTURAS', 'crescimento_out'],
+  ['CADCULTURAS', 'crescimento_nov'],
+  ['CADCULTURAS', 'crescimento_dez'],
 ]);
 
 /**

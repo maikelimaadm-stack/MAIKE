@@ -12979,4 +12979,78 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - (b) as regras existem para `.mg-field`, travado, erro, cancelar e salvar;
   - (c) o bloco não define altura, espaçamento, largura nem exibição.
 
-<!-- Próxima decisão: D-PROD-454 -->
+## D-PROD-454 — UA pela regra da fazenda, régua em kg MS/ha calibrada, crescimento por mês e dias de pastejo
+
+**Data:** 2026-12-07 · **Origem:** pedido do Maike, depois da análise do app de referência ("ajustar tudo isso igual eles fazem").
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-454 (o marcador da `main`). O marcador passa a D-PROD-455. Conferir de novo antes do merge (regra A5).
+
+- **O que tinha antes:**
+  - A UA era sempre peso vivo ÷ 450, repetida em vários lugares (mapa, insights, resumo do rebanho, detalhe do lote, ocupação no servidor).
+  - A régua dava só a altura média e a situação do pasto. Não havia massa em kg de matéria seca (MS), crescimento, sobra alvo nem dias de pastejo.
+- **Decisão, em quatro partes** (no código, a missão se chama `MAIKE-UA-FORRAGEM`):
+  1. **UA pela regra da fazenda.** A fazenda escolhe, na tela Categorias de Manejo, um de três jeitos:
+     - **Por peso** (o padrão, quando a fazenda não escolhe): 1 UA = 450 kg. Os números de antes não mudam.
+     - **Por categoria:** cada categoria tem a sua "UA por cabeça". Se a categoria não tem esse valor, o sistema sugere um pela classe:
+       - bezerro 0,191;
+       - desmama 0,439;
+       - garrote, novilha ou boi 0,955;
+       - vaca 1,26;
+       - touro 1,91.
+
+       A classe sai do nome; sem pista no nome, sai da idade e do sexo. Outras espécies não têm sugestão e caem no peso.
+     - **Por % do peso vivo:** o gado come X% do peso vivo em MS por dia, e 1 UA = 10 kg de MS por dia. O padrão é 2,5%, e o valor aceito vai de 0,5% a 5%.
+
+     A regra vale em todo lugar que mostrava UA: as cores e a ocupação do mapa, os insights, o resumo do rebanho, o detalhe do lote e a ocupação calculada no servidor.
+  2. **Régua em kg MS/ha, por cultura.** Cada cultura tem uma densidade em kg MS/ha por cm. Vazia, vale a sugestão pelo grupo da espécie:
+
+     | Grupo | kg MS/ha por cm |
+     |---|---|
+     | Cynodon | 180 |
+     | Humidicola | 150 |
+     | Decumbens | 130 |
+     | Brachiaria | 120 |
+     | Leguminosa | 100 |
+     | Genérico | 100 |
+     | Panicum | 80 |
+     | Elefante | 60 |
+
+     As amostras de corte da própria fazenda ajustam a densidade. Entram as medições pela régua, com amostra, da mesma cultura e dos últimos 365 dias. A conta é (n × densidade da fazenda + 2 × partida) ÷ (n + 2), em que n é o número de amostras e a densidade da fazenda é Σ massa ÷ Σ altura.
+  3. **Crescimento por mês e sobra alvo.**
+     - Cada cultura guarda o crescimento de cada um dos 12 meses, em kg MS/ha por dia. Mês vazio usa a sugestão: o pico da espécie nas águas × o fator do mês, para o Brasil Central.
+     - Sobra alvo = altura de saída (do pasto ou da cultura) × densidade.
+  4. **Dias de pastejo e saída prevista.**
+     - Consumo = UA × 10 ÷ hectares.
+     - Dias = arredondado para baixo de (massa de hoje − sobra) ÷ (consumo − crescimento do mês), no máximo 300. Se o pasto cresce mais do que o gado come, mostra "300+".
+     - A massa de hoje parte da última medição pela régua de até 60 dias. Ela é projetada dia a dia: soma o crescimento e, nos dias com gado, tira o consumo. Fica entre 0 e um teto de altura de entrada × 1,5 × densidade.
+     - Saída prevista = hoje + dias.
+     - Pasto vazio: mostra a forragem disponível e quantas diárias de UA ela dá.
+
+     Aparece em dois lugares, com a mesma conta (`usePlanoDoPasto`): o painel Forragem do pasto e a seção "Pastejo" do Detalhes do Lote.
+- **Diferenças do app de referência, de propósito:**
+  - Lá, a régua vira massa por uma tabela fixa, feita para pastos de clima temperado. Aqui, vira massa pela densidade da cultura, ajustada com as amostras de corte da fazenda.
+  - As sugestões aqui são de pastagem tropical.
+- **Banco:** migration EXPAND `20261210100000_ua_forragem`, a 96ª. Ela traz 16 colunas anuláveis, sem DEFAULT:
+  - `Empresa`: `ua_modelo` e `ua_percentual_pv`;
+  - `CADCATEGORIA`: `ua_cabeca`;
+  - `CADCULTURAS`: `kg_ms_por_cm` e `crescimento_jan` … `crescimento_dez`.
+
+  As faixas são conferidas na API, porque a allowlist do EXPAND não aceita CHECK em tabela antiga. Em produção, aplicar **antes do merge e só com o GO do Maike** (`docs/engineering/MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md`).
+- **API:**
+  - `PUT /empresas/:id/unidade-animal`: exige a tela Categorias de Manejo com "editar" e é auditado. A mesma escolha não grava nem audita de novo.
+  - Categorias: `ua_cabeca`, de 0,01 a 5, com 3 casas.
+  - Culturas: `kg_ms_por_cm`, maior que 0 e até 1000, e `crescimento_kg_ms_ha_dia`, uma lista de 12 valores de 0 a 500.
+  - As áreas devolvem a cultura com a espécie, a densidade e o crescimento.
+  - O servidor tem uma cópia de `unidadeAnimal.js` em `backend/src/shared/pecuaria/`. Um teste confere que as duas são iguais.
+- **Paridade (R14):** igual no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Limites conhecidos:**
+  - A entrada do gado no pasto vem da `data_entrada` da posição, a mesma que o Detalhes do Lote usa para "dias no pasto".
+  - A UA usa o peso médio gravado, sem projetar o ganho.
+  - As sugestões são um ponto de partida: a fazenda ajusta.
+- **Testes:**
+  - `tests/smoke/uaForragem.test.jsx`: 21 testes (domínio e telas).
+  - `backend/tests/uaForragem.test.mjs`: 8 testes, com cópia igual, rota, permissão, auditoria, categoria, cultura e ocupação.
+  - Ajustes nos testes que listavam campos e colunas.
+  - Contas de migration para a 96ª.
+
+<!-- Próxima decisão: D-PROD-455 -->
