@@ -1,0 +1,92 @@
+# MAK Gestão — build iOS no Codemagic (Mac na nuvem) e envio ao TestFlight.
+#
+# Só roda quando alguém clica em "Start new build" (escolher a branch e o workflow
+# ios-testflight). Não há `triggering`: nenhum push dispara build.
+#
+# Variáveis (grupos do Codemagic; os valores NUNCA ficam neste arquivo):
+#   app_store_credentials  APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER,
+#                          APP_STORE_CONNECT_PRIVATE_KEY (PEM completo do .p8),
+#                          CERTIFICATE_PRIVATE_KEY (RSA 2048 em PEM; o certificado de
+#                          distribuição criado fica ligado a ela). Todas secretas.
+#   mak_build_env          VITE_GOOGLE_MAPS_API_KEY, e opcionais VITE_MAPTILER_KEY e
+#                          VITE_GOOGLE_MAPS_IOS_KEY. (VITE_MAIKE_API_URL vai em `vars`.)
+#
+# O iOS vem do mesmo repositório do site e do Android (Capacitor). O número do build
+# (CFBundleVersion) segue o versionCode de app-version.json; se o TestFlight já tiver
+# esse número ou um maior, usa o último + 1 (a Apple recusa número repetido).
+
+workflows:
+  ios-testflight:
+    name: iOS TestFlight (MAK Gestão)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      node: 22.12.0
+      groups:
+        - app_store_credentials
+        - mak_build_env
+      vars:
+        NODE_ENV: production
+        VITE_MAIKE_API_URL: https://www.makgestao.com
+        BUNDLE_ID: com.makgestao.app
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        # ID do app no App Store Connect (não é segredo): lê o último build do TestFlight.
+        APP_STORE_APPLE_ID: 6844202527
+    scripts:
+      - name: Dependências
+        script: npm ci
+
+      - name: Frontend do app (mesmas variáveis do app-android.yml)
+        script: |
+          npx vite build
+          node scripts/app/versao-do-pacote.mjs dist
+          npx cap sync ios
+
+      - name: Número do build (versionCode de app-version.json, nunca repetido no TestFlight)
+        script: |
+          set -e
+          CODIGO=$(node -p "require('./app-version.json').versionCode")
+          ULTIMO=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null | grep -Eo '[0-9]+' | tail -1 || true)
+          ULTIMO=${ULTIMO:-0}
+          NUMERO=$CODIGO
+          if [ "$ULTIMO" -ge "$CODIGO" ]; then NUMERO=$((ULTIMO + 1)); fi
+          echo "versionCode=$CODIGO, último no TestFlight=$ULTIMO, build desta compilação=$NUMERO"
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9][0-9]*;/CURRENT_PROJECT_VERSION = $NUMERO;/g" ios/App/App.xcodeproj/project.pbxproj
+          grep -c "CURRENT_PROJECT_VERSION = $NUMERO;" ios/App/App.xcodeproj/project.pbxproj
+
+      - name: Pacotes Swift (SPM)
+        script: |
+          xcodebuild -resolvePackageDependencies -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME"
+
+      - name: Chaveiro
+        script: keychain initialize
+
+      - name: Certificado e perfil da Apple (cria se não existirem)
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+
+      - name: Certificados no chaveiro
+        script: keychain add-certificates
+
+      - name: Assinatura no projeto Xcode
+        script: xcode-project use-profiles
+
+      - name: Gerar o IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        # Envia o IPA ao TestFlight. Sem submit_to_app_store: nada vai para a revisão da loja.
+        submit_to_testflight: true
