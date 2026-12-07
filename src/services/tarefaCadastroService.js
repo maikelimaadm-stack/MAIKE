@@ -24,6 +24,10 @@ import {
   createTipoAtividade,
   updateTipoAtividade,
   deleteTipoAtividade,
+  listModelosProcesso,
+  createModeloProcesso,
+  updateModeloProcesso,
+  deleteModeloProcesso,
   sincronizarReferenciasTarefa,
 } from '@/apis/tarefas';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
@@ -130,4 +134,22 @@ export const excluirTiposAtividade = (ids, { tiposAtividade = [] } = {}) =>
     blockedCode: API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED,
     operation: 'excluirTiposAtividade',
     remover: deleteTipoAtividade,
+  });
+
+// ── ATIVIDADES-B: modelos de processo ─────────────────────────────────────
+// Ninguém depende do modelo de processo (as etapas saem junto com ele): a exclusão não tem o que conferir antes.
+
+export const listarModelosProcesso = () => listModelosProcesso();
+export const criarModeloProcesso = (dados) => createModeloProcesso(dados);
+export const atualizarModeloProcesso = ({ id, dados }) => updateModeloProcesso(id, dados);
+
+export const excluirModelosProcesso = (ids, { modelosProcesso = [] } = {}) =>
+  excluirEmLote({
+    ids,
+    registros: modelosProcesso,
+    entityName: 'ModeloProcesso',
+    carregadores: {},
+    blockedCode: API_ERROR_CODES.OPERATION_FAILED,
+    operation: 'excluirModelosProcesso',
+    remover: deleteModeloProcesso,
   });

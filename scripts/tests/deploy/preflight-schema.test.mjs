@@ -149,6 +149,8 @@ const COLUNAS_OK = [
   { table_name: 'CADCULTURAS', column_name: 'crescimento_out' },
   { table_name: 'CADCULTURAS', column_name: 'crescimento_nov' },
   { table_name: 'CADCULTURAS', column_name: 'crescimento_dez' },
+  // ATIVIDADES-B: as etapas do modelo de processo.
+  { table_name: 'ModeloProcessoEtapa', column_name: 'tipo_atividade_id' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

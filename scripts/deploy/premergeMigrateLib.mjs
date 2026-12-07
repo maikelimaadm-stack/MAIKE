@@ -286,9 +286,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // fazenda (Empresa.ua_modelo e ua_percentual_pv), a UA por cabeça da categoria (CADCATEGORIA.ua_cabeca) e a forragem
   // da cultura (CADCULTURAS.kg_ms_por_cm e crescimento_jan … crescimento_dez). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
   '20261210100000_ua_forragem': 'd0f90b0e0b714694d3e96262389c781fb6af9ecc119930132bac43af4000dacb',
+  // ATIVIDADES-B (Modelo de processo): EXPAND — 2 tabelas novas, ModeloProcesso e ModeloProcessoEtapa, com RLS, índices
+  // tenant-first e 4 CHECKs nelas; a etapa aponta para o modelo (FK composta ON DELETE CASCADE) e para o TipoAtividade
+  // (FK composta ON DELETE RESTRICT). Nenhuma tabela antiga muda.
+  '20261211100000_modelo_processo_cadastro': '4d5d92e4cc32b513a7883d37c2e534bef937f1a691e4f5c6f9630079cfcae34f',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // ATIVIDADES-B (Modelo de processo): RLS/REVOKE das 2 tabelas novas ModeloProcesso e ModeloProcessoEtapa (mesmo corpo, lista nova).
+  '3bb127570182d72b65a3fdda49f2e8c57631f9198bd8fb7691efc0b282875dab',
   // Rebanho por pasto × categoria, etapa 3A: RLS/REVOKE das 3 tabelas novas da migração do modelo (mesmo corpo, lista nova).
   'd7a1ba418a768c7d3f9c26b8b5824cefbed096b5c8f5bc1a56045a9fbeeaa335',
   // Rebanho por pasto × categoria, etapa 2: RLS/REVOKE da tabela nova CADANIMAISLINHA (mesmo corpo, lista nova).

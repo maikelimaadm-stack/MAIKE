@@ -44,6 +44,8 @@ const tarefas = {
   createTipo: vi.fn(), updateTipo: vi.fn(), deleteTipo: vi.fn(),
   // ATIVIDADES-A: tipos de atividade.
   listTiposAtividade: vi.fn(), createTipoAtividade: vi.fn(), updateTipoAtividade: vi.fn(), deleteTipoAtividade: vi.fn(),
+  // ATIVIDADES-B: modelos de processo.
+  listModelosProcesso: vi.fn(), createModeloProcesso: vi.fn(), updateModeloProcesso: vi.fn(), deleteModeloProcesso: vi.fn(),
   sincronizarReferenciasTarefa: vi.fn(),
 };
 const session = {
@@ -622,6 +624,16 @@ describe('TA — grupos e tipos de tarefa', () => {
     await tarefaSvc.atualizarTipoAtividade({ id: 'ta2', dados: { nome: 'ROÇADA' } });
     expect(tarefas.updateTipoAtividade).toHaveBeenCalledWith('ta2', { nome: 'ROÇADA' });
     expect(tarefas.sincronizarReferenciasTarefa).not.toHaveBeenCalled();
+  });
+
+  it('TA6 — ATIVIDADES-B: modelo de processo sai sem conferir dependências (as etapas vão junto); a falha do servidor fica com o código', async () => {
+    tarefas.deleteModeloProcesso.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ApiError(API_ERROR_CODES.MODELO_PROCESSO_NOT_FOUND));
+    const r = await tarefaSvc.excluirModelosProcesso(['mp1', 'mp2'], { modelosProcesso: [{ id: 'mp1' }, { id: 'mp2' }] });
+    expect(r.excluidos).toEqual(['mp1']);
+    expect(r.bloqueados).toEqual([{ id: 'mp2', code: API_ERROR_CODES.MODELO_PROCESSO_NOT_FOUND }]);
+    expect(tarefas.listTipos).not.toHaveBeenCalled();
+    await tarefaSvc.atualizarModeloProcesso({ id: 'mp1', dados: { nome: 'REFORMA' } });
+    expect(tarefas.updateModeloProcesso).toHaveBeenCalledWith('mp1', { nome: 'REFORMA' });
   });
 
 });

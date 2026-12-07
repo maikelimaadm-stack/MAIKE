@@ -207,6 +207,9 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['CADCULTURAS', 'crescimento_out'],
   ['CADCULTURAS', 'crescimento_nov'],
   ['CADCULTURAS', 'crescimento_dez'],
+  // ATIVIDADES-B (Modelo de processo): a exclusão do tipo de atividade conta as etapas; sem a migration
+  // `20261211100000_modelo_processo_cadastro`, excluir tipo de atividade e `/modelos-processo` respondem 500.
+  ['ModeloProcessoEtapa', 'tipo_atividade_id'],
 ]);
 
 /**

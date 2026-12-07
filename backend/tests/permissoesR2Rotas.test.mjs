@@ -118,6 +118,10 @@ const ESCRITAS = (c) => {
     ['tipo de atividade (POST)', 'POST', '/tipos-atividade', { nome: 'HACK', grupo_atividade_id: 'g-1' }],
     ['tipo de atividade (PATCH)', 'PATCH', `/tipos-atividade/${ID}`, { nome: 'HACK' }],
     ['tipo de atividade (DELETE)', 'DELETE', `/tipos-atividade/${ID}`],
+    // ATIVIDADES-B — Modelos de processo: escrita guardada pela tela sup-modelos-de-processo.
+    ['modelo de processo (POST)', 'POST', '/modelos-processo', { nome: 'HACK', etapas: [{ tipo_atividade_id: 't-1' }] }],
+    ['modelo de processo (PATCH)', 'PATCH', `/modelos-processo/${ID}`, { nome: 'HACK' }],
+    ['modelo de processo (DELETE)', 'DELETE', `/modelos-processo/${ID}`],
     // D-PROD-188 — Estações da fazenda: escrita guardada pela tela pec-estacoes.
     ['estação (POST)', 'POST', '/estacoes', { empresa_id: E, nome: 'HACK', tipo: 'SECA', data_inicio: '2026-06-01', data_fim: '2026-09-30' }],
     ['estação (PATCH)', 'PATCH', `/estacoes/${ID}`, { empresa_id: E, nome: 'HACK' }],

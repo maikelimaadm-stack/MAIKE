@@ -75,10 +75,14 @@ const CODIGOS_PRESERVADOS = Object.freeze({
   // ATIVIDADES-A — Tipo de atividade (e o "Gera atividade" do tipo de tarefa).
   TIPO_ATIVIDADE_NOT_FOUND: API_ERROR_CODES.TIPO_ATIVIDADE_NOT_FOUND,
   TIPO_ATIVIDADE_NAME_CONFLICT: API_ERROR_CODES.TIPO_ATIVIDADE_NAME_CONFLICT,
-  // Ligado a tipos de tarefa: não sai; inative.
+  // Em uso (tipo de tarefa ou modelo de processo): não sai; inative.
   TIPO_ATIVIDADE_DELETE_BLOCKED: API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED,
   // Regra recusada: `field`/`reason` (em `details`) escolhem o texto do motivo no catálogo.
   TIPO_ATIVIDADE_INVALIDO: API_ERROR_CODES.TIPO_ATIVIDADE_INVALIDO,
+  // ATIVIDADES-B — Modelo de processo: não encontrado, nome repetido e recusa de etapa (`details.etapa`).
+  MODELO_PROCESSO_NOT_FOUND: API_ERROR_CODES.MODELO_PROCESSO_NOT_FOUND,
+  MODELO_PROCESSO_NAME_CONFLICT: API_ERROR_CODES.MODELO_PROCESSO_NAME_CONFLICT,
+  MODELO_PROCESSO_INVALIDO: API_ERROR_CODES.MODELO_PROCESSO_INVALIDO,
   // D-PROD-200 — Lançamento de Atividades (cabeçalho e apontamentos): a tela relê
   // ou diz o campo recusado; sem estes, a recusa viraria OPERATION_FAILED.
   ATIVIDADE_NOT_FOUND: API_ERROR_CODES.ATIVIDADE_NOT_FOUND,

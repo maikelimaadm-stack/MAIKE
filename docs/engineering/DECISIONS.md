@@ -13075,4 +13075,31 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Onde:** `src/domain/mapa/moverLotePorToque.js` (`comoMoverLotes`), `src/pages/MapaGeral.jsx` (o botão, a faixa e o arrastar usam a função).
 - **Testes:** `tests/smoke/moverLotesAoAbrirD455.test.js` (MV1 a MV6); as conferências do texto do Mapa Geral em `moverLotePorToqueD414.test.js` e `moverLotesArrastandoD430.test.jsx` passam a olhar a função.
 
-<!-- Próxima decisão: D-PROD-456 -->
+## D-PROD-456 — Atividades, fatia B: cadastro de Modelo de processo
+
+**Data:** 2026-12-07 · **Origem:** pedido do proprietário ("FATIA B — Cadastro de Modelo de processo"), PR #548.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-456 na hora do merge: a D-PROD-454 foi da PR #549 (UA pela regra da fazenda) e a D-PROD-455 da PR #550 (o "Mover" ao abrir o mapa), que entraram antes. Esta é a D-PROD-456 e o marcador passa a D-PROD-457. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o Modelo de processo é a "receita" de um serviço em várias etapas, cadastrada uma vez.
+  - Modelo: nome obrigatório e único por cliente; "Vale para" PASTAGEM, LAVOURA ou AMBOS (padrão PASTAGEM); descrição; ativo.
+  - Etapa: ordem 1..n sem buraco, que o servidor renumera; o tipo de atividade (com o nome guardado na etapa); dias depois da anterior, de 0 a 365, e a etapa 1 sempre 0; observação.
+- **Regras:**
+  - Pelo menos 1 etapa.
+  - O tipo de atividade tem de ser do mesmo cliente, estar ativo e servir para o modelo. Modelo PASTAGEM aceita tipo PASTAGEM ou AMBOS; LAVOURA aceita LAVOURA ou AMBOS; AMBOS só aceita AMBOS. A recusa diz a etapa ("etapa N: …; nada foi gravado").
+  - O mesmo tipo pode aparecer em várias etapas.
+  - Gravar e editar numa transação só; editar troca a lista inteira de etapas.
+  - O dia previsto de cada etapa é a soma dos dias até ela. É calculado por uma função pura, igual no servidor e na tela, e **não é gravado**. A duração prevista é o dia da última etapa.
+  - Excluir o modelo leva as etapas junto.
+  - Inativar um tipo de atividade continua permitido. Editar um modelo com esse tipo pede trocar a etapa; só ligar ou desligar "Ativo" passa.
+  - Excluir um tipo de atividade usado em etapa é recusado com `TIPO_ATIVIDADE_DELETE_BLOCKED`, e a mensagem manda inativar.
+  - Renomear um tipo de atividade leva o nome novo às etapas.
+- **Fora desta fatia:** produto, dose, máquina e aplicar o modelo numa área.
+- **Tela:** "Modelos de Processo" nos cadastros, ao lado de Tipos de Atividade, no motor Base1, com componentes que já existiam. A lista mostra Nome, Vale para, Etapas, Duração prevista e Ativo. O formulário tem a lista de etapas: incluir, remover, subir e descer; o tipo vem filtrado por ativo e compatível; os dias com − e +, travados em 0 na etapa 1; observação; e "Dia X" em cada etapa. A permissão segue o padrão dos cadastros (`sup-modelos-de-processo`).
+- **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261211100000_modelo_processo_cadastro` é só EXPAND: 2 tabelas novas, `cliente_id`, índices que começam por `cliente_id`, 4 CHECKs e RLS. A FK da etapa para o modelo é `CASCADE`; para o tipo de atividade, `RESTRICT`.
+  - Nasceu `20261210100000_…` e foi renomeada porque outra frente aplicou `20261210100000_ua_forragem` em produção com o mesmo timestamp. O conteúdo e o checksum não mudaram.
+  - Aplicada em produção antes do merge, em 2026-12-07, com o GO escrito do proprietário, pelo caminho B (uma transação com guarda, o `migration.sql` e o registro em `_prisma_migrations`). Leituras: de 96 para 97 migrations concluídas, 0 abertas, checksum igual ao pinado.
+- **Relatório:** [`MAIKE-ATIVIDADES-B-REPORT.md`](./MAIKE-ATIVIDADES-B-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-457 -->

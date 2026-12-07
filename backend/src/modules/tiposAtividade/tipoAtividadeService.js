@@ -14,7 +14,9 @@ import {
   tipoAtividadeNomeConflito,
   tipoAtividadeDeleteBlocked,
   tipoAtividadeInvalido,
+  tipoAtividadeUsadoEmModeloProcesso,
 } from '../../shared/errors/AppError.js';
+import { contarEtapasComTipoAtividade, propagarNomeTipoAtividadeNasEtapas } from '../modelosProcesso/modeloProcessoRepository.js';
 import {
   listarTiposAtividade,
   buscarTipoAtividade,
@@ -188,6 +190,8 @@ export const atualizar = async (contexto, id, entrada) => {
     const registro = Object.keys(campos).length ? await atualizarTipoAtividadePorId(tx, auth.clienteId, id, campos) : anterior;
     if (registro.nome !== anterior.nome) {
       await propagarNomeTipoAtividade(tx, auth.clienteId, id, String(registro.nome));
+      // ATIVIDADES-B: o nome também é cache nas etapas dos modelos de processo.
+      await propagarNomeTipoAtividadeNasEtapas(tx, auth.clienteId, id, String(registro.nome));
     }
 
     const publico = comoTipoAtividadePublico(registro);
@@ -209,6 +213,8 @@ export const excluir = async (contexto, id) => {
     const anterior = await buscarTipoAtividade(auth.clienteId, id, tx);
     if (!anterior) throw tipoAtividadeNotFound();
     if ((await contarTiposTarefaLigados(tx, auth.clienteId, id)) > 0) throw tipoAtividadeDeleteBlocked();
+    // ATIVIDADES-B: etapa de modelo de processo também segura o tipo (a FK RESTRICT é a última barreira).
+    if ((await contarEtapasComTipoAtividade(tx, auth.clienteId, id)) > 0) throw tipoAtividadeUsadoEmModeloProcesso();
     await excluirTipoAtividadePorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,
