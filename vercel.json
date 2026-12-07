@@ -303,6 +303,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/privacidade/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Privacidade/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/bebedouros/",
       "destination": "/index.html"
     },
@@ -348,6 +356,14 @@
     },
     {
       "source": "/Permissoes/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/privacidade",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Privacidade",
       "destination": "/index.html"
     },
     {
@@ -487,6 +503,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/suporte/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Suporte/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/empresa",
       "destination": "/index.html"
     },
@@ -511,11 +535,35 @@
       "destination": "/index.html"
     },
     {
+      "source": "/termos/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Termos/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/suporte",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Suporte",
+      "destination": "/index.html"
+    },
+    {
       "source": "/marcas",
       "destination": "/index.html"
     },
     {
       "source": "/Marcas",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/termos",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Termos",
       "destination": "/index.html"
     }
   ],

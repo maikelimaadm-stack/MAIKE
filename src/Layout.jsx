@@ -562,6 +562,16 @@ function LayoutShell({ children, currentPageName }) {
           }
         </ItemDoMenu>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild className="text-xs">
+          <Link to="/privacidade">Política de Privacidade</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="text-xs">
+          <Link to="/termos">Termos de Uso</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="text-xs">
+          <Link to="/suporte">Suporte</Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => { void handleLogout(); }} className="text-xs text-red-600">
           <LogOut className="w-3 h-3 mr-2" />
           Sair

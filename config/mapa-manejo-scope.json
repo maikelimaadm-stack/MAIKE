@@ -33,7 +33,11 @@
     "Abastecimentos",
     "Estoque"
   ],
-  "allowedManualRoutes": [],
+  "allowedManualRoutes": [
+    "privacidade",
+    "termos",
+    "suporte"
+  ],
   "allowedBase44Entities": [
     "AplicacaoMedicamento",
     "AreaPastagem",

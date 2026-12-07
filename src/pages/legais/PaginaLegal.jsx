@@ -1,0 +1,119 @@
+/**
+ * Casca das páginas legais públicas (/privacidade, /termos, /suporte).
+ *
+ * Renderizada SEM login e SEM o Layout autenticado: a App Store e a LGPD precisam
+ * que o texto seja lido por qualquer pessoa, a qualquer momento. Visual do login
+ * (fundo claro, marca, verde da entrada), em uma coluna de leitura.
+ */
+
+import React from 'react';
+import { ArrowLeft, LogIn } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { DATA_VIGENCIA, NOME_PRODUTO } from '@/lib/legal/infoLegal';
+
+/** Ordem e rótulos da navegação entre as três páginas. */
+export const PAGINAS_LEGAIS = [
+  { slug: 'privacidade', rotulo: 'Privacidade' },
+  { slug: 'termos', rotulo: 'Termos de uso' },
+  { slug: 'suporte', rotulo: 'Suporte' },
+];
+
+/**
+ * @param {{
+ *   atual: 'privacidade' | 'termos' | 'suporte',
+ *   titulo: string,
+ *   autenticado: boolean,
+ *   children: React.ReactNode,
+ * }} props
+ */
+const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
+  const navigate = useNavigate();
+  const anoAtual = new Date().getFullYear();
+
+  // Com histórico dentro do app, o voltar desfaz a navegação; sem histórico (página
+  // aberta direto pelo link público), leva para a entrada do app.
+  const voltar = () => {
+    if (typeof window !== 'undefined' && window.history.state?.idx > 0) navigate(-1);
+    else navigate('/');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAFCFE] text-slate-800">
+      <header className="border-b border-slate-200/80 bg-white">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <Link to="/" aria-label={`${NOME_PRODUTO} — início`} className="shrink-0">
+            <img
+              src="/brand/mak-gestao-logo-horizontal.png"
+              alt={NOME_PRODUTO}
+              className="h-9 w-auto object-contain"
+            />
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#16a34a] transition hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63]"
+          >
+            <LogIn aria-hidden className="h-4 w-4" />
+            {autenticado ? 'Abrir o app' : 'Entrar'}
+          </Link>
+        </div>
+        <nav aria-label="Páginas legais" className="mx-auto max-w-3xl px-4 pb-3 sm:px-6">
+          <ul className="flex flex-wrap gap-2">
+            {PAGINAS_LEGAIS.map((pagina) => {
+              const ativa = pagina.slug === atual;
+              return (
+                <li key={pagina.slug}>
+                  <Link
+                    to={`/${pagina.slug}`}
+                    aria-current={ativa ? 'page' : undefined}
+                    className={`inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63] ${
+                      ativa
+                        ? 'bg-[#16a34a] text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800'
+                    }`}
+                  >
+                    {pagina.rotulo}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </header>
+
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
+        <button
+          type="button"
+          onClick={voltar}
+          className="mb-6 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#40de63]"
+        >
+          <ArrowLeft aria-hidden className="h-4 w-4" />
+          Voltar
+        </button>
+
+        <article className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm shadow-slate-900/5 sm:p-10">
+          <header className="border-b border-slate-100 pb-6">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{titulo}</h1>
+            <p className="mt-2 text-sm text-slate-500">Vigência: {DATA_VIGENCIA}</p>
+          </header>
+          <div className="legal-texto mt-6 space-y-5 text-[15px] leading-relaxed text-slate-700">
+            {children}
+          </div>
+        </article>
+      </main>
+
+      <footer className="mx-auto max-w-3xl px-4 pb-10 text-center text-xs text-slate-400 sm:px-6">
+        © {anoAtual} {NOME_PRODUTO}. Todos os direitos reservados.
+      </footer>
+    </div>
+  );
+};
+
+/** Título de seção dentro do texto legal. */
+export const SecaoLegal = ({ id, titulo, children }) => (
+  <section id={id} className="space-y-3 pt-2">
+    <h2 className="text-lg font-semibold text-slate-900">{titulo}</h2>
+    {children}
+  </section>
+);
+
+export default PaginaLegal;

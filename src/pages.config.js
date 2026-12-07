@@ -43,6 +43,9 @@ const BensPatrimoniais = paginaSobDemanda(() => import('./pages/BensPatrimoniais
 const Abastecimentos = paginaSobDemanda(() => import('./pages/Abastecimentos'));
 
 
+// Páginas legais públicas (/privacidade, /termos, /suporte) NÃO entram aqui: ficam em
+// src/pages/legais e são rotas manuais em config/mapa-manejo-scope.json (allowedManualRoutes).
+
 export const PAGES = {
     "MapaGeral": MapaGeral,
     "MapaCadastro": MapaCadastro,

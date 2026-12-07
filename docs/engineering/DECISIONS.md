@@ -12979,4 +12979,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - (b) as regras existem para `.mg-field`, travado, erro, cancelar e salvar;
   - (c) o bloco não define altura, espaçamento, largura nem exibição.
 
-<!-- Próxima decisão: D-PROD-454 -->
+## D-PROD-455 — Páginas legais públicas: /privacidade, /termos e /suporte
+
+**Data:** 2026-12-07 · **Origem:** exigência da App Store (política de privacidade e suporte acessíveis sem login).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-455 (o marcador da `main` é D-PROD-454, reservado pela PR #549). Conferir de novo antes do merge (regra A5).
+
+- **Decisão:** três páginas públicas em pt-BR, no visual do login: Política de Privacidade (LGPD), Termos de Uso e Suporte, com a seção de exclusão de conta.
+- **Não são página do produto:** ficam em `src/pages/legais/` e entram como `allowedManualRoutes` em `config/mapa-manejo-scope.json`. Não entram em `pages.config.js` (o escopo de páginas continua com 30).
+- **Sem login e sem Layout:** o `App` decide antes do fluxo de sessão (`EntradaDoRoteador`). Splash, preparo do app e troca de senha obrigatória não mudam.
+- **Dados que faltam:** ficam como marcadores literais em `src/lib/legal/infoLegal.js` (`PREENCHER_RESPONSAVEL`, `PREENCHER_CNPJ`, `PREENCHER_EMAIL_SUPORTE`). Nenhum nome, CNPJ, e-mail, telefone ou comarca foi inventado.
+- **Exclusão de conta:** a função no app ainda não existe. O texto diz isso, indica o e-mail de suporte como caminho e descreve o que é anonimizado (nome, login e senha) e o que é retido (registros financeiros e de auditoria, sem a identificação da conta).
+- **Rewrites:** `scripts/vercel/nativeApiRewriteRules.mjs` passa a emitir `allowedManualRoutes` (minúsculas e PascalCase, com e sem barra). `vercel.json` sincronizado: 134 rewrites.
+- **Links:** rodapé da entrada (`<a>`, porque a tela também roda fora do Router nos testes) e menu da conta no Layout (antes de "Sair").
+- **Testes:** `tests/smoke/paginasLegais.test.jsx`, `tests/smoke/loginLinksLegais.test.jsx`, e a seção `VERCEL-LEGAL` em `tests/smoke/vercelSpaRoutes.test.js`.
+
+<!-- Próxima decisão: D-PROD-456 -->

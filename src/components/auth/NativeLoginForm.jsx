@@ -331,7 +331,17 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
               {enviando ? 'Entrando…' : 'Entrar'}
             </button>
 
-            <p className="mt-6 text-center text-xs text-slate-400 lg:hidden">© {anoAtual} MAK Gestão</p>
+            <div className="mt-6 text-center text-xs text-slate-400">
+              <p className="lg:hidden">© {anoAtual} MAK Gestão</p>
+              {/* Links públicos (<a>, não <Link>): a tela renderiza também fora do Router nos testes. */}
+              <nav aria-label="Documentos legais" className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                <a href="/privacidade" className="underline-offset-2 hover:text-slate-600 hover:underline">Privacidade</a>
+                <span aria-hidden>·</span>
+                <a href="/termos" className="underline-offset-2 hover:text-slate-600 hover:underline">Termos</a>
+                <span aria-hidden>·</span>
+                <a href="/suporte" className="underline-offset-2 hover:text-slate-600 hover:underline">Suporte</a>
+              </nav>
+            </div>
           </form>
         </main>
       </div>

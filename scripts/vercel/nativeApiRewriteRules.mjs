@@ -25,7 +25,7 @@ const REWRITES_API_NATIVA = [
 /** @param {string} pageName */
 const pagePathFromName = (pageName) => `/${pageName.toLowerCase()}`;
 
-/** Paths de páginas SPA (SSOT: config/mapa-manejo-scope.json). */
+/** Paths de páginas SPA e rotas manuais públicas (SSOT: config/mapa-manejo-scope.json). */
 const buildSpaPageRewrites = () => {
   const scopePath = join(process.cwd(), 'config/mapa-manejo-scope.json');
   const scope = JSON.parse(readFileSync(scopePath, 'utf8'));
@@ -37,6 +37,12 @@ const buildSpaPageRewrites = () => {
     paths.push(`${lower}/`);
     paths.push(`/${pageName}`);
     paths.push(`/${pageName}/`);
+  }
+  // Rotas manuais públicas (ex.: páginas legais): minúsculas e PascalCase, com e sem barra final.
+  for (const rota of scope.allowedManualRoutes ?? []) {
+    const lower = pagePathFromName(rota);
+    const pascal = `/${rota.charAt(0).toUpperCase()}${rota.slice(1)}`;
+    paths.push(lower, `${lower}/`, pascal, `${pascal}/`);
   }
   const unique = [...new Set(paths)].sort((a, b) => b.length - a.length);
   return unique.map((source) => ({

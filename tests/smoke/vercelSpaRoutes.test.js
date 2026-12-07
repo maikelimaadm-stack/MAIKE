@@ -155,8 +155,9 @@ describe('VERCEL-SPA — matriz das páginas', () => {
     const scope = JSON.parse(readFileSync('config/mapa-manejo-scope.json', 'utf8'));
     expect(TODAS_PAGINAS_SPA).toHaveLength(30);
     expect([...TODAS_PAGINAS_SPA].sort()).toEqual([...scope.allowedPages].sort());
-    // 2 rewrites da API nativa + 4 por página (minúsculas e PascalCase, com e sem barra final).
-    expect(rewrites).toHaveLength(2 + 4 * 30);
+    // 2 rewrites da API nativa + 4 por página (minúsculas e PascalCase, com e sem barra final)
+    // + 4 por rota manual pública (privacidade, termos, suporte — páginas legais).
+    expect(rewrites).toHaveLength(2 + 4 * 30 + 4 * 3);
   });
 
   it('as páginas removidas (as quatro da D-PROD-162, o Apontamentos de Atividade, D-PROD-200, e Lançamento de Atividades e Serviços, D-PROD-383) não têm rewrite (nem no vercel.json)', () => {
@@ -201,5 +202,34 @@ describe('MAP-LOOP — AppRouteContent: um Mapa Geral só, nunca em paralelo com
     expect(fonte).toMatch(/naMapa \? null : <Outlet \/>/);
     expect(fonte.match(/<MapaGeral /g)).toHaveLength(1);
     expect(fonte).not.toContain('data-persistent-map');
+  });
+});
+
+describe('VERCEL-LEGAL — páginas legais públicas (rotas manuais)', () => {
+  const LEGAIS = ['privacidade', 'termos', 'suporte'];
+
+  it('o manifesto declara as três rotas manuais, e o gerador as emite', () => {
+    const scope = JSON.parse(readFileSync('config/mapa-manejo-scope.json', 'utf8'));
+    expect([...scope.allowedManualRoutes].sort()).toEqual([...LEGAIS].sort());
+  });
+
+  for (const nome of LEGAIS) {
+    const Nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+    for (const path of [`/${nome}`, `/${nome}/`, `/${Nome}`, `/${Nome}/`]) {
+      it(`${path} → index.html (documento HTML)`, () => {
+        const hit = resolveRewrite(rewrites, {
+          pathname: path,
+          headers: { accept: CHROME_ACCEPT },
+        });
+        expect(hit?.destination).toBe('/index.html');
+      });
+    }
+  }
+
+  it('o vercel.json traz as rotas legais (sincronizado com o gerador)', () => {
+    for (const nome of LEGAIS) {
+      const source = `/${nome}`;
+      expect(vercel.rewrites.find((r) => r.source === source && r.destination === '/index.html')).toBeTruthy();
+    }
   });
 });

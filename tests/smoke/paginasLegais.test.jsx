@@ -1,0 +1,80 @@
+/**
+ * Páginas legais públicas (/privacidade, /termos, /suporte): abrem sem login,
+ * mostram os marcadores de preenchimento e não puxam a tela de entrada.
+ */
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
+import { EMAIL_SUPORTE, RESPONSAVEL, CNPJ, ehMarcadorPendente } from '@/lib/legal/infoLegal';
+
+// Sem sessão: a página legal não pode depender do contexto de autenticação ter usuário.
+vi.mock('@/lib/AuthContext', () => ({
+  useAuth: () => ({ isAuthenticated: false }),
+}));
+
+const renderizar = (caminho) =>
+  render(
+    <MemoryRouter initialEntries={[caminho]}>
+      <RotaLegal pathname={caminho} />
+    </MemoryRouter>,
+  );
+
+describe('LEGAL — roteamento público', () => {
+  it('reconhece as três rotas, com maiúsculas e barra final', () => {
+    expect(paginaLegalDoPathname('/privacidade')).toBeTruthy();
+    expect(paginaLegalDoPathname('/Termos/')).toBeTruthy();
+    expect(paginaLegalDoPathname('/SUPORTE')).toBeTruthy();
+  });
+
+  it('não captura as outras rotas (o resto segue pelo fluxo de sessão)', () => {
+    expect(paginaLegalDoPathname('/')).toBeNull();
+    expect(paginaLegalDoPathname('/mapageral')).toBeNull();
+    expect(paginaLegalDoPathname('/privacidade-antiga')).toBeNull();
+  });
+});
+
+describe('LEGAL — páginas sem login', () => {
+  it('Privacidade: título, seções da LGPD e exclusão de conta sem afirmar que o botão existe', () => {
+    renderizar('/privacidade');
+    expect(screen.getByRole('heading', { level: 1, name: 'Política de Privacidade' })).toBeTruthy();
+    expect(screen.getByText(/Lei 13\.709\/2018/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '8. Exclusão de conta' })).toBeTruthy();
+    expect(screen.getByText(/ainda está em preparação/)).toBeTruthy();
+    expect(screen.getByText(/anonimizados/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /excluir conta/i })).toBeNull();
+  });
+
+  it('Termos e Suporte abrem com o título certo', () => {
+    const { unmount } = renderizar('/termos');
+    expect(screen.getByRole('heading', { level: 1, name: 'Termos de Uso' })).toBeTruthy();
+    unmount();
+    renderizar('/suporte');
+    expect(screen.getByRole('heading', { level: 1, name: 'Suporte' })).toBeTruthy();
+  });
+
+  it('mostra os marcadores de preenchimento (responsável, CNPJ e e-mail), sem inventar dados', () => {
+    renderizar('/privacidade');
+    expect(screen.getAllByText(RESPONSAVEL).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(CNPJ).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(EMAIL_SUPORTE).length).toBeGreaterThan(0);
+    expect(ehMarcadorPendente(RESPONSAVEL)).toBe(true);
+    expect(ehMarcadorPendente(CNPJ)).toBe(true);
+    expect(ehMarcadorPendente(EMAIL_SUPORTE)).toBe(true);
+  });
+
+  it('sem sessão mostra "Entrar" e não a tela de login', () => {
+    renderizar('/termos');
+    expect(screen.getByRole('link', { name: 'Entrar' })).toBeTruthy();
+    expect(screen.queryByText('Bem-vindo de volta')).toBeNull();
+  });
+
+  it('a navegação entre as três páginas existe', () => {
+    renderizar('/suporte');
+    const nav = screen.getByRole('navigation', { name: 'Páginas legais' });
+    expect(nav.querySelector('a[href="/privacidade"]')).toBeTruthy();
+    expect(nav.querySelector('a[href="/termos"]')).toBeTruthy();
+    expect(nav.querySelector('a[aria-current="page"]').textContent).toBe('Suporte');
+  });
+});
