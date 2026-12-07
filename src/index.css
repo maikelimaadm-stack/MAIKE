@@ -21,8 +21,9 @@
 @import "./styles/base1-paleta-tailwind.css";
 @import "./styles/base1-design-ajustes.css";
 @import "./styles/base1-tipografia.css";
-/* D-PROD-454: Design System G3 — botões (fase 1), depois dos CSS antigos. */
+/* D-PROD-454: Design System G3 — botões (fase 1) e campos/seleção/busca (fase 2), depois dos CSS antigos. */
 @import "./styles/ds-botoes.css";
+@import "./styles/ds-campos.css";
 /* D-PROD-454: ponte dos tokens antigos para os --ds-* (por último). */
 @import "./styles/ds-legado.css";
 

@@ -1,0 +1,289 @@
+/* Design System G3 (D-PROD-454), fase 2 — campos, seleção e busca.
+ *
+ * 1. Campo dos componentes de UI (shadcn <Input>, <Textarea>, <SelectTrigger>): marcador .ds-campo.
+ *    Peso baixo de propósito (uma classe, sem !important): as classes que a tela passa no className
+ *    (Tailwind, que vem depois no CSS) continuam valendo, e dentro de .mg-field / LancField o campo
+ *    continua sem caixa própria (as regras de .mg-field__control zeram borda, fundo e sombra).
+ * 2. Campo F1 (.mg-field / B1Field / LancField / B1Select dentro do campo): o desenho continua o do
+ *    bloco D-PROD-453 (base1-design-ajustes.css), agora com os tokens --b1-* apontando para --ds-*
+ *    (ds-legado.css). Aqui só o que o G3 acrescenta.
+ * 3. Seletor compacto (cápsula): seletor de empresa do cabeçalho e a pílula do rodapé das listas.
+ * 4. Listas de escolha: conteúdo do <Select> (.mk-select), janela do B1Select/autocompletes
+ *    (.mk-sel-pop.b1-lista-pop) e folhas do celular — itens com realce neutro, escolhido em
+ *    --ds-superficie-3 (nunca verde), visto em --ds-acento-texto.
+ * 5. Busca única: cápsula, lupa à esquerda, foco verde (borda --ds-acento + anel --ds-acento-anel).
+ *    Lista (.mg-search-pill), Buscar telas (.ds-busca no Layout), Buscar guia (.b1-panel-sidebar__busca),
+ *    Pesquisar das janelas (.b1-pq, .fpc__busca, .mk-pill/.mgs__busca, .cfgb).
+ *
+ * Especificidade: igual a ds-botoes.css — `:where()` com as famílias e `:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)`
+ * (cinco ids) para vencer os CSS antigos (até quatro ids). Alturas não mudam (desktop campo 40 / barra 32;
+ * celular campo 48 / barra 44 — G3). Sem cor literal: só var(--ds-*).
+ */
+
+/* ── 1. Campo dos componentes de UI (.ds-campo) ─────────────────────────────────────────────── */
+.ds-campo {
+  border: 1px solid var(--ds-borda);
+  border-radius: var(--ds-r-campo);
+  background-color: var(--ds-superficie);
+  color: var(--ds-texto);
+  box-shadow: var(--ds-s-campo);
+  transition: border-color var(--ds-dur) ease, box-shadow var(--ds-dur) ease;
+}
+.ds-campo::placeholder,
+.ds-campo[data-placeholder] {
+  color: var(--ds-texto-3);
+}
+.ds-campo:hover:not(:disabled):not(:focus-visible) {
+  border-color: var(--ds-borda-hover);
+}
+.ds-campo:focus-visible,
+.ds-campo:focus,
+.ds-campo[data-state="open"] {
+  outline: none;
+  border-color: var(--ds-acento);
+  box-shadow: 0 0 0 3px var(--ds-acento-anel), var(--ds-s-campo);
+}
+.ds-campo[aria-invalid="true"] {
+  border-color: var(--ds-erro);
+  box-shadow: 0 0 0 3px var(--ds-erro-anel);
+}
+.ds-campo:disabled {
+  background-color: var(--ds-superficie-2);
+  border-style: dashed;
+  border-color: var(--ds-borda-forte);
+  box-shadow: none;
+  color: var(--ds-texto-3);
+}
+.ds-campo > svg {
+  color: var(--ds-texto-2);
+}
+
+/* ── 2. Campo F1: valor no peso do G3, ícone do campo verde só no foco ──────────────────────── */
+.mg-field :where(.mk-sel-campo svg, .b1-select-btn__c):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2) !important;
+}
+.mg-field:focus-within :where(.mk-sel-campo svg, .b1-select-btn__c):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-acento-texto) !important;
+}
+.mg-field__label .req:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-erro) !important;
+}
+
+/* ── 3. Seletor compacto (cápsula) ─────────────────────────────────────────────────────────── */
+:where(.ds-seletor-compacto, .mg-pill-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  background-image: none !important;
+  border: 1px solid var(--ds-borda-forte) !important;
+  border-radius: var(--ds-r-pill) !important;
+  box-shadow: var(--ds-s1) !important;
+  color: var(--ds-texto) !important;
+  font-weight: var(--ds-peso-valor) !important;
+  padding-left: 12px !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:where(.ds-seletor-compacto, .mg-pill-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) svg {
+  color: var(--ds-texto-2) !important;
+  opacity: 1 !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.ds-seletor-compacto, .mg-pill-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover {
+    border-color: var(--ds-borda-hover) !important;
+  }
+}
+:where(.ds-seletor-compacto, .mg-pill-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):is(:focus-visible, [data-state="open"], [aria-expanded="true"]) {
+  outline: none !important;
+  border-color: var(--ds-acento) !important;
+  box-shadow: 0 0 0 3px var(--ds-acento-anel), var(--ds-s1) !important;
+}
+
+/* ── 4. Listas de escolha ──────────────────────────────────────────────────────────────────── */
+/* janela: um cartão só (no celular o <Select> é folha de baixo e mantém o desenho de folha) */
+@media (min-width: 640px) {
+  :where(.mk-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background: var(--ds-superficie) !important;
+    border: 1px solid var(--ds-borda) !important;
+    border-radius: var(--ds-r-menu) !important;
+    box-shadow: var(--ds-s2) !important;
+    color: var(--ds-texto) !important;
+    padding: 0 !important;
+  }
+  :where(.mk-select) [data-radix-select-viewport]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background: transparent !important;
+    padding: 6px !important;
+  }
+}
+:where(.mk-sel-pop.b1-lista-pop):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  border: 1px solid var(--ds-borda) !important;
+  border-radius: var(--ds-r-menu) !important;
+  box-shadow: var(--ds-s2) !important;
+  color: var(--ds-texto) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* itens: realce cinza claro, escolhido neutro em negrito, visto verde-de-texto */
+:where(.mk-select-item, .mk-sel-op, .mgs__op, .mk-co__item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-radius: 10px !important;
+  color: var(--ds-texto) !important;
+}
+:where(.mk-select-item[data-highlighted], .mk-sel-op.is-hi, .mgs__op:focus-visible):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-2) !important;
+  outline: none !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.mk-select-item, .mk-sel-op, .mgs__op, .mk-co__item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:disabled):not([data-disabled]) {
+    background: var(--ds-superficie-2) !important;
+  }
+}
+:where(
+  .mk-select-item[data-state="checked"],
+  .mk-sel-op.is-on,
+  .mgs__op.is-on,
+  .mk-co__item.is-on
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-3) !important;
+  border-color: transparent !important;
+  color: var(--ds-texto) !important;
+  font-weight: 650 !important;
+}
+:where(
+  .mk-select-item[data-state="checked"] > span:first-child,
+  .mk-sel-op.is-on .mk-sel-op__check,
+  .mgs__op.is-on > svg,
+  .mk-co__item.is-on > svg:last-child
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-acento-texto) !important;
+}
+:where(.mk-select-item[data-disabled], .mk-sel-op:disabled, .mgs__op:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-3) !important;
+}
+
+/* ── 5. Busca única: cápsula, lupa à esquerda, foco verde ─────────────────────────────────── */
+:where(
+  .mg-search-pill,
+  .b1-panel-sidebar__busca,
+  .b1-pq,
+  .fpc__busca,
+  .mk-pill,
+  .mgs__busca,
+  .cfgb,
+  .ds-busca
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  background-color: var(--ds-superficie) !important;
+  border: 1px solid var(--ds-borda) !important;
+  border-radius: var(--ds-r-pill) !important;
+  box-shadow: var(--ds-s1) !important;
+  color: var(--ds-texto) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(
+    .mg-search-pill,
+    .b1-panel-sidebar__busca,
+    .b1-pq,
+    .fpc__busca,
+    .mk-pill,
+    .mgs__busca,
+    .cfgb,
+    .ds-busca
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:focus-within) {
+    background: var(--ds-superficie) !important;
+    border-color: var(--ds-borda-hover) !important;
+  }
+}
+:where(
+  .mg-search-pill,
+  .b1-panel-sidebar__busca,
+  .b1-pq,
+  .fpc__busca,
+  .mk-pill,
+  .mgs__busca,
+  .cfgb,
+  .ds-busca
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-within {
+  background: var(--ds-superficie) !important;
+  border-color: var(--ds-acento) !important;
+  box-shadow: 0 0 0 3px var(--ds-acento-anel), var(--ds-s1) !important;
+  outline: none !important;
+}
+/* o texto digitado mora dentro da cápsula: sem caixa própria */
+:where(
+  .mg-search-pill,
+  .b1-panel-sidebar__busca,
+  .b1-pq,
+  .fpc__busca,
+  .mk-pill,
+  .mgs__busca,
+  .cfgb
+) :where(input):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--ds-texto) !important;
+}
+:where(
+  .mg-search-pill,
+  .b1-panel-sidebar__busca,
+  .b1-pq,
+  .fpc__busca,
+  .mk-pill,
+  .mgs__busca,
+  .cfgb
+) :where(input):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::placeholder,
+:where(.ds-busca):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::placeholder {
+  color: var(--ds-texto-3) !important;
+  opacity: 1 !important;
+}
+/* lupa (e ✕ de limpar, que ocupa o lugar dela): cinza; verde-de-texto no foco */
+:where(
+  .mg-search-pill > svg,
+  .mg-search-pill .mg-search-pill-icon,
+  .b1-panel-sidebar__busca-ico,
+  .mk-pill__icon,
+  .cfgb > svg,
+  .ds-busca-ico
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2) !important;
+}
+:where(
+  .mg-search-pill:focus-within .mg-search-pill-icon,
+  .b1-panel-sidebar__busca:focus-within .b1-panel-sidebar__busca-ico,
+  .mk-pill:focus-within .mk-pill__icon,
+  .cfgb:focus-within > svg,
+  :focus-within > .ds-busca-ico
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-acento-texto) !important;
+}
+/* .b1-pq (Pesquisar das janelas) não tem ícone no JSX: a lupa vem de uma máscara pintada com token */
+:where(.b1-pq):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  content: "";
+  display: inline-block;
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  margin-right: 8px;
+  background-color: var(--ds-texto-2);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+:where(.b1-pq):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-within::before {
+  background-color: var(--ds-acento-texto);
+}
+/* botões dentro da busca (✕ limpar, + novo, condição): planos, realce cinza */
+:where(.b1-pq__btn, .mg-search-pill-clear, .mk-pill__clear):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--ds-texto-2) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.b1-pq__btn, .mg-search-pill-clear, .mk-pill__clear):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover {
+    background: var(--ds-superficie-3) !important;
+    color: var(--ds-texto) !important;
+  }
+}

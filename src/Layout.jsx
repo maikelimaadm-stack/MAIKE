@@ -696,7 +696,7 @@ function LayoutShell({ children, currentPageName }) {
             <div className="flex items-center gap-2">
               {empresas.length > 0 &&
               <Select value={empresaSelecionada || ''} onValueChange={handleEmpresaChange}>
-                  <SelectTrigger className="h-8 w-[160px] text-xs hidden lg:flex border-slate-300">
+                  <SelectTrigger className="ds-seletor-compacto h-8 w-[160px] text-xs hidden lg:flex">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
@@ -813,12 +813,12 @@ function LayoutShell({ children, currentPageName }) {
           </DialogHeader>
 
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="ds-busca-ico absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" />
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Digite para buscar paginas..."
-              className="pl-10 h-10 rounded-[20px] border-[1.5px] border-[#e5e7eb] bg-[#f6f7f9] text-[13px] text-[#141413] placeholder:text-[#6b7280] shadow-[0_1px_3px_rgba(20,20,19,0.1)] focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-[#e5e7eb] focus-visible:bg-white"
+              className="ds-busca pl-10 h-10 text-[13px]"
               autoFocus />
 
             {searchTerm &&
