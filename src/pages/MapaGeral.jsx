@@ -64,6 +64,8 @@ import { casarNomes } from "@/domain/assistente/filtroTela";
 import { mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "@/lib/maplibre/falhaWebGL";
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
 import { fecharMapaGoogleAberto, limparMapaGoogleOrfao, marcarFalhaDoMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
+import { Capacitor } from "@capacitor/core";
+import { contextoWebGLPerdido } from "@/lib/mapaNativo/religarMapaIos.js";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 
 /** D-PROD-366: o mapa do Google (nativo no app, Maps JavaScript API no site) só é carregado quando ligado. */
@@ -1486,6 +1488,11 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (!map) return undefined;
     const id = window.requestAnimationFrame(() => {
       try {
+        // iOS: o WebGL de um canvas escondido pode ter sido perdido; resize() sai cedo nesse caso. Recria o mapa.
+        if (Capacitor.getPlatform() === 'ios' && contextoWebGLPerdido(map)) {
+          retryMapa();
+          return;
+        }
         map.resize();
         map.triggerRepaint?.();
       } catch {
@@ -1493,7 +1500,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       }
     });
     return () => window.cancelAnimationFrame(id);
-  }, [ativo, mapReady]);
+  }, [ativo, mapReady, retryMapa]);
 
   // D-PROD-385: o editor no mapa usa o mapa do Google ou, no site sem ele, o MapLibre (o mesmo contrato)
   const mapaLibreDoEditor = useMemo(() => mapaDoEditorMapLibre(() => mapInstanceRef.current), [mapEpoch]);
