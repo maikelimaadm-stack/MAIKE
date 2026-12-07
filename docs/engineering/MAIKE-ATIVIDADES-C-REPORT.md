@@ -167,7 +167,26 @@ obtido Dessecação em 05/01/2027.
 
 ## 5. Resultados reais
 
-RESULTADOS_REAIS
+**`npm run verify:all`** (local, com o backend e o banco de teste, commit `e932ca498`, antes de juntar a `main`):
+**TODAS AS ETAPAS PASSARAM**, saída 0, 43 etapas PASS.
+
+| Etapa | Resultado |
+|---|---|
+| gates (escopo, imports, segredos, sem referências externas, paridade app × site, tenancy, índices, deploy-migrations, grants…) | PASS |
+| `test:gates` | 1194/1194 |
+| `prisma:generate`, `gate:types`, `typecheck:backend`, `lint` | PASS |
+| `test:backend` | 2630 testes: 2624 pass, 0 fail, 6 todo (já existentes) |
+| `test:smoke` | 467 arquivos, 5422/5422 |
+| `build`, `build:admin`, isolamento do admin nos bundles | PASS |
+
+**Depois de juntar a `main` com a PR #552** (forragem, D-PROD-458, sem migration; conflito só em `DECISIONS.md` e
+`CURRENT-STATE.md`), local:
+
+- backend `processoAreaCadastro`, `modeloProcessoCadastro`, `permissoesR2Rotas`, `medicaoForragemNativo`: 52/52;
+- smoke `processosArea`, `datasPrevistasProcessoAreaParidade`, `scope`, `mapaGeral`, `crescimentoCapacidadeD458`: 80/80;
+- `gate:product-scope` e `gate:types`: PASS.
+
+**CI da PR #553:** CI_RESULTADO
 
 ## 6. Runbook da migration (EXPAND, antes do merge)
 
@@ -204,7 +223,7 @@ RESULTADOS_REAIS
 
 ## 7. Decisão
 
-**D-PROD-459**, em `DECISIONS.md`. `proxima-decisao` indicou 459: a D-PROD-458 está reservada pela PR #552.
+**D-PROD-459**, em `DECISIONS.md`. `proxima-decisao` indicou 459: a D-PROD-458 é da PR #552 (forragem), mergeada antes.
 Conferir de novo na hora do merge.
 
 ## 8. Teste manual para o proprietário (5 minutos)

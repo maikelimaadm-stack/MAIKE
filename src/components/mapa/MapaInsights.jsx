@@ -6,7 +6,7 @@ import { fmtNum, fmtHa, fmtKg } from "../common/formatNumber";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { REGRA_UA_PESO, descreverRegraUa, uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
 
-export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplementacao, pontosReferencia = [], regraUa = REGRA_UA_PESO }) {
+export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplementacao, pontosReferencia = [], regraUa = REGRA_UA_PESO, capacidades = null }) {
   const insights = useMemo(() => {
     const result = [];
 
@@ -212,8 +212,9 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     // UA total do lote = UA individual × quantidade de animais
     // UA total do pasto = soma de todas as UA dos lotes no pasto
     // Taxa de lotação = UA total do pasto / área efetiva (ha)
-    // Capacidade do pasto = área (ha) × capacidade de suporte (UA/ha) → campo capacidade_maxima
-    // Percentual de utilização = (UA atual / capacidade máxima) × 100
+    // Capacidade do pasto (D-PROD-458) = a CALCULADA pela forragem: crescimento do mês (kg MS/ha/dia) × ha ÷ 10 kg MS
+    // por UA por dia (`capacidades`, a mesma do Detalhes do pasto). Sem as calculadas, a digitada (`capacidade_maxima`).
+    // Percentual de utilização = (UA atual / capacidade) × 100
 
     const analiseAreas = [];
     let totalUA = 0;
@@ -237,8 +238,10 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       const cabTotal = lotesArea.reduce((s, l) => s + (l.quantidade_cabecas || 0), 0);
       const taxaLotacao = haEfetiva > 0 ? uaArea / haEfetiva : 0;
       
-      // Capacidade de suporte: campo capacidade_maxima (em UA)
-      const capacidadeMaxUA = area.capacidade_maxima || 0;
+      // Capacidade de suporte (em UA): a calculada; a digitada só quando a tela não passa as calculadas.
+      const capacidadeMaxUA = capacidades && typeof capacidades === 'object'
+        ? Number(capacidades[String(area.id)]?.ua) || 0
+        : Number(area.capacidade_maxima) || 0;
       totalCapacidade += capacidadeMaxUA;
 
       // Percentual de utilização
@@ -346,7 +349,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     }
 
     return result;
-  }, [lotes, areas, eventosSupl, pontosSuplementacao, regraUa]);
+  }, [lotes, areas, eventosSupl, pontosSuplementacao, regraUa, capacidades]);
 
   return (
     <div className="space-y-2 max-h-[70vh] overflow-y-auto">

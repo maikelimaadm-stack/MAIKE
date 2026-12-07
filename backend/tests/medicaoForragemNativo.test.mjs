@@ -366,4 +366,75 @@ describe('D-PROD-219 — medição de forragem (API)', () => {
     assert.equal(alheia.statusCode, 404, 'fazenda de outro tenant');
     assert.equal((await req('GET', '/medicoes-forragem/descanso', token)).statusCode, 400, 'empresa_id obrigatório');
   });
+
+  test('MF-13 (D-PROD-458) gado de cada pasto dia a dia: cabeças no início da janela, mudanças por dia, peso no início e pesagens; partida e peso cancelados não contam; outra fazenda e outro tenant fora', async () => {
+    const { token, clienteId: c, e1, e2, pasto, semCultura } = await cenario();
+    const p = prisma();
+    const dia = (d) => new Date(`${d}T00:00:00.000Z`);
+    let n = 0;
+    const origem = await p.entradaAnimais.create({ data: { cliente_id: c, empresa_id: e1.id, numero_entrada: 'MF11', tipo: 'Compra' } });
+    const evento = async (d) => {
+      n += 1;
+      return p.eventoRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, tipo: 'TRANSFERENCIA', data_operacional: dia(d), operation_id: `op${n}` } });
+    };
+    const grupo = async (area, pesoAtual) => {
+      n += 1;
+      return p.posicaoRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, area_id: area.id, chave_identidade: `k${n}`, nome: `LOTE ${n}`, quantidade_cabecas: 0, peso_medio_kg: pesoAtual } });
+    };
+    const partida = async (pos, d, delta, ativa = true) => {
+      const ev = await evento(d);
+      await p.partidaRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, evento_id: ev.id, posicao_id: pos.id, data_operacional: dia(d), delta, ativa, origem_id: origem.id } });
+    };
+    const peso = async (pos, d, kg, ativa = true) => {
+      const ev = await evento(d);
+      await p.pesoRebanho.create({ data: { cliente_id: c, empresa_id: e1.id, evento_id: ev.id, posicao_id: pos.id, data_operacional: dia(d), peso_medio_kg: kg, medido: true, ativa } });
+    };
+    // Grupo 1: 30 cab antes da janela (20 + 10), pesado com 400 antes; na janela, +5 e −35 no mesmo pasto e uma
+    // pesagem de 420 (a cancelada, 999, não conta).
+    const g1 = await grupo(pasto, 430);
+    await partida(g1, '2027-04-01', 20);
+    await partida(g1, '2027-04-20', 10);
+    await peso(g1, '2027-04-25', 400);
+    await partida(g1, '2027-05-03', 5);
+    await partida(g1, '2027-05-03', 2, false);
+    await partida(g1, '2027-05-12', -35);
+    await peso(g1, '2027-05-08', 420);
+    await peso(g1, '2027-05-09', 999, false);
+    // Grupo 2: entra e sai antes da janela (fica de fora).
+    const g2 = await grupo(semCultura, null);
+    await partida(g2, '2027-03-01', 8);
+    await partida(g2, '2027-03-10', -8);
+    // Grupo 3: entra na janela, sem pesagem.
+    const g3 = await grupo(semCultura, null);
+    await partida(g3, '2027-05-15', 4);
+
+    const r = await req('GET', `/medicoes-forragem/ocupacao?empresa_id=${e1.id}&desde=2027-05-01`, token);
+    assert.equal(r.statusCode, 200, r.body);
+    const porId = Object.fromEntries(r.json().map((x) => [x.id, x]));
+    assert.deepEqual(Object.keys(porId).sort(), [g1.id, g3.id].sort(), 'só quem teve cabeça no início ou mudança na janela');
+    assert.deepEqual(porId[g1.id], {
+      id: g1.id,
+      area_id: pasto.id,
+      categoria_manejo_id: null,
+      peso_atual: 430,
+      cabecas_inicio: 30,
+      peso_inicio: 400,
+      mudancas: [{ dia: '2027-05-03', delta: 5 }, { dia: '2027-05-12', delta: -35 }],
+      pesos: [{ dia: '2027-05-08', peso: 420 }],
+    });
+    assert.deepEqual(porId[g3.id], {
+      id: g3.id, area_id: semCultura.id, categoria_manejo_id: null, peso_atual: null, cabecas_inicio: 0, peso_inicio: null, mudancas: [{ dia: '2027-05-15', delta: 4 }], pesos: [],
+    });
+    // Sem `desde`: os últimos dois anos (a janela cabe toda aqui; os grupos aparecem com as mudanças desde o começo).
+    const tudo = await req('GET', `/medicoes-forragem/ocupacao?empresa_id=${e1.id}`, token);
+    assert.equal(tudo.statusCode, 200, tudo.body);
+    assert.equal(tudo.json().length >= 2, true);
+    const outra = await req('GET', `/medicoes-forragem/ocupacao?empresa_id=${e2.id}`, token);
+    assert.deepEqual(outra.json(), [], 'outra fazenda do mesmo tenant: só o gado dela');
+    assert.equal((await req('GET', `/medicoes-forragem/ocupacao?empresa_id=${e1.id}&desde=01-05-2027`, token)).statusCode, 400, 'dia AAAA-MM-DD');
+    assert.equal((await req('GET', '/medicoes-forragem/ocupacao', token)).statusCode, 400, 'empresa_id obrigatório');
+    const estranho = await criarTenant({ papelTenant: 'administrador' });
+    const { corpo } = await autenticarNoApp(app, estranho.credenciais);
+    assert.equal((await req('GET', `/medicoes-forragem/ocupacao?empresa_id=${e1.id}`, corpo.token)).statusCode, 404, 'fazenda de outro tenant');
+  });
 });

@@ -91,7 +91,7 @@ export function mapaPrecisaBuscarNoServidor(cacheKey) {
  * Chaves do cache do Mapa (`mapaCacheService`) que mostram dado derivado do
  * rebanho (posições, saldo e ocupação da área, pesos, movimentações, descanso e, desde a D-PROD-440, as passagens do grupo no cocho).
  */
-export const CHAVES_DO_MAPA_DO_REBANHO = Object.freeze(["lotes", "areas", "movimentacoes", "movimentacoesHistorico", "descansoPastos", "eventosSuplementacao", "suplementacaoLote"]);
+export const CHAVES_DO_MAPA_DO_REBANHO = Object.freeze(["lotes", "areas", "movimentacoes", "movimentacoesHistorico", "descansoPastos", "ocupacaoPastos", "eventosSuplementacao", "suplementacaoLote"]);
 
 /**
  * Primeiros elementos de queryKey (React Query) que leem dado do rebanho em

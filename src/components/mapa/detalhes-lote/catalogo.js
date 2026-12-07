@@ -422,7 +422,7 @@ export const CAMPOS_LOTE = [
     (m) => (m.ctx.ha !== null && m.lotes.some((l) => l.ua !== null) ? fmtNum(m.ctx.uaTotal / m.ctx.ha) : '')),
   campo('kgpvha', 'Lotação', 'kg PV/ha', 'peso vivo do lote ÷ hectares da área', (l) => cel(fmtInt(l.kgPvHa), ordemNum(l.kgPvHa)),
     (m) => (m.ctx.ha !== null && m.lotes.some((l) => l.pesoTotal !== null) ? fmtInt(m.ctx.pesoVivoTotal / m.ctx.ha) : '')),
-  campo('dias', 'Lotação', 'Dias pastejo', 'dias desde a data de entrada', (l) => cel(fmtInt(l.diasPastejo), ordemNum(l.diasPastejo)),
+  campo('dias', 'Lotação', 'Dias no pasto', 'dias desde a data de entrada', (l) => cel(fmtInt(l.diasPastejo), ordemNum(l.diasPastejo)),
     (m) => {
       const v = mediaPorCab(m.lotes, (l) => l.diasPastejo);
       return v === null ? '' : fmtInt(v);
@@ -713,7 +713,7 @@ const agregados = (lista, hoje, regraUa = REGRA_UA_PESO) => {
  * @param {Map<string, any>} categoriasPorId Categorias de Manejo por id (subícone)
  * @returns {AreaVm}
  */
-const montarArea = (area, lista, hoje, categoriasPorId, regraUa = REGRA_UA_PESO) => {
+const montarArea = (area, lista, hoje, categoriasPorId, regraUa = REGRA_UA_PESO, capacidadeCalculada = null) => {
   const hectares = positivo(area?.tamanho_hectares);
   const haPastejada = positivo(area?.area_pastejada);
   const ha = haPastejada ?? hectares; // efetiva, igual MapaInsights
@@ -721,10 +721,19 @@ const montarArea = (area, lista, hoje, categoriasPorId, regraUa = REGRA_UA_PESO)
   const ua = ag.temUa ? ag.ua : null;
   const uaHa = ua !== null && ha !== null ? ua / ha : null;
   const faixa = faixaDe(ag.cab, uaHa);
-  const capacidade = positivo(area?.capacidade_maxima); // UA TOTAL da área (MapaInsights)
-  const capUAha = capacidade !== null && ha !== null ? capacidade / ha : null;
+  // D-PROD-458: a capacidade é a CALCULADA pela forragem (crescimento do mês × ha ÷ 10 kg MS por UA por dia). A
+  // digitada no cadastro do pasto (`capacidade_maxima`, UA total) fica só como referência, na dica.
+  const capacidade = positivo(capacidadeCalculada?.ua);
+  const capUAha = capacidade !== null ? positivo(capacidadeCalculada?.uaHa) ?? (ha !== null ? capacidade / ha : null) : null;
+  const digitada = positivo(area?.capacidade_maxima);
+  const digitadaUAha = digitada !== null && ha !== null ? digitada / ha : null;
   const pctCap = capacidade !== null && ua !== null ? (ua / capacidade) * 100 : null;
   const acimaDaCapacidade = pctCap !== null && pctCap > 100;
+  const crescimento = positivo(capacidadeCalculada?.crescimentoKgHaDia);
+  const dicaCapacidade = [
+    crescimento !== null ? `o capim cresce ${fmtInt(crescimento)} kg MS/ha/dia ÷ 10 kg por UA` : 'crescimento do capim ÷ 10 kg MS por UA por dia',
+    digitadaUAha !== null ? `cadastrada: ${fmtNum(digitadaUAha)} UA/ha` : null,
+  ].filter(Boolean).join(' · ');
 
   // Composição por categoria (ordem alfabética)
   /** @type {Map<string, { cab: number, peso: number, cabPeso: number, posicoes: any[] }>} */
@@ -762,8 +771,8 @@ const montarArea = (area, lista, hoje, categoriasPorId, regraUa = REGRA_UA_PESO)
   if (acimaDaCapacidade) {
     alertas.push({
       frase: uaHa !== null && capUAha !== null
-        ? `Lotação de ${fmtNum(uaHa)} UA/ha acima da capacidade cadastrada (${fmtNum(capUAha)} UA/ha).`
-        : `Lotação de ${fmtNum(ua)} UA acima da capacidade cadastrada (${fmtNum(capacidade)} UA).`,
+        ? `Lotação de ${fmtNum(uaHa)} UA/ha acima da capacidade do capim (${fmtNum(capUAha)} UA/ha).`
+        : `Lotação de ${fmtNum(ua)} UA acima da capacidade do capim (${fmtNum(capacidade)} UA).`,
       tom: 'atencao',
     });
   }
@@ -780,14 +789,15 @@ const montarArea = (area, lista, hoje, categoriasPorId, regraUa = REGRA_UA_PESO)
       hectares: { chave: 'hectares', rotulo: 'Hectares', texto: fmtNum(hectares ?? ha) },
       haPastejada: { chave: 'haPastejada', rotulo: 'Área pastejada (ha)', texto: fmtNum(haPastejada) },
       pastagem: { chave: 'pastagem', rotulo: 'Pastagem', texto: cru(area?.tipo_pastagem) },
-      dias: { chave: 'dias', rotulo: 'Dias pastejo', texto: fmtInt(ag.dias) },
+      // D-PROD-458: há quantos dias o gado está no pasto (média por cabeça). "Dias de pastejo" é o que RESTA (Pastejo).
+      dias: { chave: 'dias', rotulo: 'Dias no pasto', texto: fmtInt(ag.dias) },
     },
     lotacao: [
       { chave: 'qtdLotes', rotulo: 'Qtd. Lotes', texto: fmtInt(lista.length) },
       { chave: 'qtdCab', rotulo: 'Qtd. Cabeças', texto: fmtInt(ag.cab) },
       { chave: 'uaTotal', rotulo: 'UA total', texto: fmtNum(ua ?? (ag.cab > 0 ? null : 0)), dica: dicaDaUa(regraUa) },
       { chave: 'uaHa', rotulo: 'UA/ha', texto: fmtNum(uaHa), dot: faixa.cor, ...(faixa.rotuloLongo !== VAZIO ? { dica: faixa.rotuloLongo } : {}) },
-      { chave: 'capacidade', rotulo: 'Capacidade (UA/ha)', texto: fmtNum(capUAha), dica: 'capacidade máxima ÷ hectares' },
+      { chave: 'capacidade', rotulo: 'Capacidade (UA/ha)', texto: fmtNum(capUAha), dica: dicaCapacidade },
       {
         chave: 'pctCap', rotulo: '% da capacidade', texto: fmtPct(pctCap), cor: acimaDaCapacidade ? COR_ATENCAO : COR_TEXTO,
         ...(pctCap !== null ? { barra: Math.min(100, pctCap) } : {}),
@@ -822,7 +832,7 @@ export function statusDaArea({ areaId, cab, movimentacoes, hoje }) {
 
 /**
  * As 6 células do cartão da área, na ordem do v12: Setor · Hectares · Área
- * pastejada (ha) · Pastagem · Status · Dias pastejo.
+ * pastejada (ha) · Pastagem · Status · Dias no pasto.
  * @param {AreaVm} area
  * @param {{ setor?: string|null, status: { texto: string, cor: string } }} extra
  * @returns {CampoTexto[]}
@@ -943,10 +953,12 @@ const montarLote = (raw, ctx) => {
  *   cada lote e de cada categoria da área (D-PROD-191). Ícone por upload (ConfiguracaoIcone)
  *   não entra aqui.
  * - `regraUa`: como a fazenda calcula a UA (MAIKE-UA-FORRAGEM; sem ela, 1 UA = 450 kg de peso vivo).
- * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date, regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa }} p
+ * - `capacidade`: a capacidade CALCULADA do pasto no mês (`capacidadeDoMes`, D-PROD-458); sem ela a
+ *   capacidade fica em branco.
+ * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date, regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa, capacidade?: { ua?: number|null, uaHa?: number|null, crescimentoKgHaDia?: number|null, digitada?: number|null }|null }} p
  * @returns {ModeloDetalhes}
  */
-export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movimentacoes = [], categoriasManejo = [], hoje, regraUa = REGRA_UA_PESO }) {
+export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movimentacoes = [], categoriasManejo = [], hoje, regraUa = REGRA_UA_PESO, capacidade = null }) {
   const h = hoje instanceof Date && !Number.isNaN(hoje.getTime()) ? new Date(hoje) : new Date();
   h.setHours(0, 0, 0, 0);
   const lista = Array.isArray(lotes) ? lotes : [];
@@ -954,7 +966,7 @@ export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movim
   const movs = Array.isArray(movimentacoes) ? movimentacoes : [];
   const categoriasPorId = mapaDeCategorias(categoriasManejo);
 
-  const areaVm = montarArea(area, naArea, h, categoriasPorId, regraUa);
+  const areaVm = montarArea(area, naArea, h, categoriasPorId, regraUa, capacidade);
   const ha = areaVm.ha;
   const ag = agregados(lista, h, regraUa);
   const lotesVm = lista.map((raw) => montarLote(raw, { hoje: h, ha, totalCab: ag.cab, uaTotal: ag.ua, movimentacoes: movs, categoriasPorId, regraUa }));

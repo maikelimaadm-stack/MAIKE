@@ -261,9 +261,11 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const regraUa = useRegraUa(empresaSelecionadaId, categoriasManejo);
   // MAIKE-UA-FORRAGEM: dias de pastejo e saída prevista do pasto (o mesmo cálculo do painel de Forragem).
   const planoDoPasto = usePlanoDoPasto({ area: areaAtual?.id ? areaAtual : null, lotesDaArea: todosLotesNaArea, categoriasManejo });
+  // D-PROD-458: a capacidade do pasto é a calculada pela forragem (a mesma do plano); a cadastrada fica de referência.
+  const capacidadeDoPasto = planoDoPasto?.capacidade ?? null;
   const modelo = useMemo(
-    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date(), regraUa }),
-    [areaAtual, lotesDoPasto, todosLotesNaArea, movimentacoes, categoriasManejo, regraUa]
+    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date(), regraUa, capacidade: capacidadeDoPasto }),
+    [areaAtual, lotesDoPasto, todosLotesNaArea, movimentacoes, categoriasManejo, regraUa, capacidadeDoPasto]
   );
 
   // Casca v12 (PainelPasto): o que as abas leem e o que cada permissão libera.

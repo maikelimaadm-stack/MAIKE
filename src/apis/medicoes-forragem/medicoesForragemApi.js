@@ -1,7 +1,7 @@
 /** API da Medição de Forragem (D-PROD-219). Lista do tenant (o cache do mapa filtra a fazenda); criação também offline. */
 
 import { runProviderCall, assertArgument } from '../_core/normalizeApiError.js';
-import { medicaoForragemPort, descansoDosPastosNativo } from './medicaoForragemNativePort.js';
+import { medicaoForragemPort, descansoDosPastosNativo, ocupacaoDosPastosNativo } from './medicaoForragemNativePort.js';
 
 const RESOURCE = 'MedicaoForragem';
 /** @param {unknown} v */
@@ -40,5 +40,18 @@ export const listDescansoPastos = async (empresaId) => {
   const contexto = ctx('listDescansoPastos');
   assertArgument(isId(empresaId), 'empresaId', contexto);
   const lista = await runProviderCall(() => descansoDosPastosNativo(empresaId), { ...contexto, details: { empresa_id: empresaId } });
+  return Array.isArray(lista) ? lista : [];
+};
+
+/**
+ * D-PROD-458 — o gado de cada pasto da fazenda dia a dia, por grupo (`{ id, area_id, categoria_manejo_id, peso_atual,
+ * cabecas_inicio, peso_inicio, mudancas: [{ dia, delta }], pesos: [{ dia, peso }] }`), dos últimos dois anos.
+ * @param {string} empresaId
+ * @returns {Promise<any[]>}
+ */
+export const listOcupacaoPastos = async (empresaId) => {
+  const contexto = ctx('listOcupacaoPastos');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  const lista = await runProviderCall(() => ocupacaoDosPastosNativo(empresaId), { ...contexto, details: { empresa_id: empresaId } });
   return Array.isArray(lista) ? lista : [];
 };
