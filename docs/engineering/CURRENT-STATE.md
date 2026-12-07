@@ -21,7 +21,7 @@ rollout pausado **D-PROD-41**)
 - A régua vira kg MS/ha pela densidade da cultura. A densidade é ajustada pelas amostras de corte da fazenda.
 - Cada cultura tem o crescimento dos 12 meses. A sobra alvo vem da altura de saída.
 - O painel Forragem do pasto e o Detalhes do Lote mostram três coisas: a massa de hoje, os dias de pastejo e a saída prevista.
-- **Banco:** migration EXPAND `20261210100000_ua_forragem`, a 96ª, com 16 colunas anuláveis. **Ainda não aplicada em produção.** Ela entra antes do merge, só com o GO do proprietário.
+- **Banco:** migration EXPAND `20261210100000_ua_forragem`, a 96ª, com 16 colunas anuláveis. **Aplicada em produção em 2026-12-07 às 18:42 UTC, com o GO do proprietário. Produção passou de 95 para 96 migrations.** O merge espera a ordem do proprietário.
 - Decisão: D-PROD-454. Relatório: [`MAIKE-UA-FORRAGEM-REPORT.md`](./MAIKE-UA-FORRAGEM-REPORT.md). Roteiro: [`MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md`](./MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md).
 
 

@@ -13035,7 +13035,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - `CADCATEGORIA`: `ua_cabeca`;
   - `CADCULTURAS`: `kg_ms_por_cm` e `crescimento_jan` … `crescimento_dez`.
 
-  As faixas são conferidas na API, porque a allowlist do EXPAND não aceita CHECK em tabela antiga. Em produção, aplicar **antes do merge e só com o GO do Maike** (`docs/engineering/MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md`).
+  As faixas são conferidas na API, porque a allowlist do EXPAND não aceita CHECK em tabela antiga. Foi aplicada em produção antes do merge, em 2026-12-07 às 18:42 UTC, com o GO do Maike, pelo caminho B (conector do banco). Produção passou de 95 para 96. O registro está em `docs/engineering/MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md` §7.
 - **API:**
   - `PUT /empresas/:id/unidade-animal`: exige a tela Categorias de Manejo com "editar" e é auditado. A mesma escolha não grava nem audita de novo.
   - Categorias: `ua_cabeca`, de 0,01 a 5, com 3 casas.

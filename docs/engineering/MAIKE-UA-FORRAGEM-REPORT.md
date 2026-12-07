@@ -84,7 +84,7 @@ Foram quatro etapas:
 
   As faixas válidas são conferidas na API.
 - Pinada em `MIGRATIONS_APROVADAS`, com as colunas exigidas pelo preflight. Os testes do caminho de migrations foram ajustados para 96.
-- Roteiro: [`MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md`](./MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md). Aplicar antes do merge, **só com o GO do proprietário**.
+- Roteiro: [`MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md`](./MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md). **Aplicada em produção em 2026-12-07 às 18:42 UTC**, com o GO do proprietário, antes do merge. Produção passou de 95 para 96 migrations.
 
 ### Correções achadas no caminho
 

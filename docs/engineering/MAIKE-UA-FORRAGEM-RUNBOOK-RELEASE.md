@@ -1,6 +1,6 @@
 # MAIKE — UA pela regra da fazenda e forragem em kg MS: runbook de release EXPAND (D-PROD-454)
 
-> **Estado: NÃO APLICADA EM PRODUÇÃO.** `SCHEMA_APPLIED_PROD: NÃO`.
+> **Estado: APLICADA EM PRODUÇÃO em 2026-12-07 às 18:42:00 UTC, pelo caminho B.** `SCHEMA_APPLIED_PROD: SIM`. Registro no §7.
 >
 > Cada passo exige o GO do proprietário. Se algo sair do esperado, o passo para com **`RELEASE_BLOCKED`**.
 
@@ -76,6 +76,28 @@ Um `ALTER TABLE … DROP COLUMN` para cada uma das 16 colunas e a remoção do r
 
 Fazer isso só com o servidor antigo no ar: o servidor novo lê essas colunas.
 
-## 7. Registro da aplicação
+## 7. Registro da aplicação (2026-12-07)
 
-*(vazio: preencher quando o GO vier)*
+- **GO:** o proprietário respondeu no chat "GO migration". O runner do caminho A precisa de uma máquina protegida com as variáveis de migração, e ela não estava disponível nesta sessão. Por isso a aplicação foi pelo caminho B, registrado como desvio da D-PROD-74 só para esta migration, como na D-PROD-437.
+- **Antes da aplicação:**
+  - o `migration.sql` local tinha o SHA-256 pinado (`d0f90b0e…dacb`) e era igual ao commit;
+  - leitura no banco: 95 concluídas e 0 abertas;
+  - a última era `20261209100000_leitura_cocho_acesso_contract`;
+  - a migration ainda não estava registrada;
+  - 0 das 16 colunas existiam;
+  - `Empresa` tinha 1 linha, `CADCATEGORIA` 10 e `CADCULTURAS` 11.
+- **Aplicação:** uma única `execute_sql`, numa transação `BEGIN … COMMIT`, em três partes:
+  1. a guarda `DO $$`, que exigia 95 concluídas, 0 abertas, a última certa, a migration ausente e 0 colunas (senão, `RELEASE_BLOCKED`);
+  2. os 16 `ALTER TABLE … ADD COLUMN` do `migration.sql`;
+  3. o `INSERT` em `_prisma_migrations` com o checksum `d0f90b0e0b714694d3e96262389c781fb6af9ecc119930132bac43af4000dacb`.
+
+  `finished_at` 2026-12-07 18:42:00 UTC.
+- **Depois:**
+  - 96 concluídas e 0 abertas, com o checksum igual ao pinado;
+  - as 16 colunas existem, todas anuláveis:
+    - `Empresa.ua_modelo`: varchar(16);
+    - `Empresa.ua_percentual_pv`: numeric(4,2);
+    - `CADCATEGORIA.ua_cabeca`: numeric(5,3);
+    - `CADCULTURAS.kg_ms_por_cm` e `crescimento_jan` … `crescimento_dez`: numeric(6,1);
+  - as contagens continuam 1, 10 e 11, e as colunas novas estão todas nulas.
+- **Merge:** ainda não. Ele espera o CI verde e a ordem do proprietário (§5).
