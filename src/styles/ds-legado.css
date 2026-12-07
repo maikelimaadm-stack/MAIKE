@@ -1,8 +1,10 @@
 /* Design System G3 (D-PROD-454) — ponte dos tokens antigos para os --ds-*.
  *
  * Carregado por último (index.css). Duas partes:
- *  1. Tema claro: só os tokens antigos cujo valor JÁ É igual ao do --ds-* passam a apontar para ele.
- *     A aparência clara não muda nada; a diferença é que eles passam a seguir o tema.
+ *  1. Os dois temas: os tokens antigos do campo e dos botões F1 (D-PROD-453) apontam para os --ds-*.
+ *     Fase 0: só os que já tinham o mesmo valor. Fases 1-2 (G3): também os que o G3 mudou — rótulo
+ *     cinza no foco, ícone do campo --ds-texto-2, anel de foco --ds-acento-anel, travado --ds-superficie-2,
+ *     botões sem gradiente nem brilho (sombra --ds-s1).
  *  2. Tema escuro: os tokens antigos de cor (campos, botões, superfícies, busca, texto, shadcn) apontam
  *     para os --ds-* do escuro. Mesma técnica dos CSS antigos (:not(#mk-…)) para vencer as regras deles.
  *
@@ -21,7 +23,18 @@
   --b1-campo-erro: var(--ds-erro);
   --b1-campo-erro-anel: 0 0 0 3px var(--ds-erro-anel);
   --b1-rotulo-cor: var(--ds-texto-2);
-  --b1-rotulo-cor-foco: var(--ds-acento-texto);
+  --b1-rotulo-cor-foco: var(--ds-texto-2);       /* G3: o rótulo não fica verde no foco */
+  --b1-campo-foco-anel: 0 0 0 3px var(--ds-acento-anel), var(--ds-s-campo);
+  --b1-campo-travado-bg: var(--ds-superficie-2);
+  --b1-icone-campo: var(--ds-texto-2);
+  --b1-icone-campo-foco: var(--ds-acento-texto);
+  --b1-btn-cancelar-cor: var(--ds-texto-botao);
+  --b1-btn-cancelar-sombra: var(--ds-s1);
+  --b1-btn-salvar-grad: none;                     /* G3: sem gradiente */
+  --b1-btn-salvar-sombra: var(--ds-s1);           /* G3: sem brilho verde */
+  --b1-btn-redondo-borda: var(--ds-borda-forte);
+  --b1-btn-redondo-sombra: var(--ds-s1);
+  --b1-btn-redondo-salvar-sombra: var(--ds-s1);
   --b1-rotulo-peso: var(--ds-peso-rotulo);
   --b1-valor-cor: var(--ds-texto);
   --b1-valor-peso: var(--ds-peso-valor);
@@ -70,19 +83,8 @@ html[data-tema="escuro"] {
   --sidebar-ring: var(--ds-hsl-acento);
 }
 
-/* Campos e botões F1 (D-PROD-453), superfície única (D-PROD-138) e busca. */
+/* Superfície única (D-PROD-138), botões de ação e busca. */
 html[data-tema="escuro"]:not(#mk-padrao):not(#mk-a):not(#mk-b) {
-  --b1-campo-foco-anel: 0 0 0 3px var(--ds-acento-anel), var(--ds-s-campo);
-  --b1-campo-travado-bg: var(--ds-superficie-2);
-  --b1-icone-campo: var(--ds-texto-3);
-  --b1-icone-campo-foco: var(--ds-acento-texto);
-  --b1-btn-cancelar-cor: var(--ds-texto-botao);
-  --b1-btn-cancelar-sombra: var(--ds-s1);
-  --b1-btn-salvar-sombra: var(--ds-s1);
-  --b1-btn-redondo-borda: var(--ds-borda-forte);
-  --b1-btn-redondo-sombra: var(--ds-s1);
-  --b1-btn-redondo-salvar-sombra: var(--ds-s1);
-
   --mk-sup-fundo: var(--ds-bg);
   --mk-sup-cartao: var(--ds-superficie);
   --mk-sup-borda: var(--ds-borda-cartao);

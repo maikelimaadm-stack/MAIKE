@@ -1,0 +1,335 @@
+/* Design System G3 (D-PROD-454), fase 1 — botões unificados.
+ *
+ * Um só desenho para as famílias de botão do sistema:
+ *   - shadcn <Button> (classe .mk-ui-button + marcador .ds-btn--<variante> de ui/button.jsx);
+ *   - .tb-btn / PillBtn (tb-btn-green | tb-btn-gray | tb-btn-red | tb-btn-outline | tb-btn-icon) e .mg-act-*;
+ *   - redondos .mk-mhdr__round (cabeçalho do celular) e .mk-ll-dlg__redondo (janela de lançamento);
+ *   - folhas .mk-sheet__new / .mk-sheet__close; paginador .mg-rec-pager__btn;
+ *   - botão flutuante .mk-dial (+ e opções) e os botões .mk-ll__* dos lançamentos.
+ *
+ * Regras do desenho (folha do Design System, seção 3):
+ *   - plano, cápsula, borda 1px, sombra --ds-s1; sem gradiente, sem inset, sem brilho;
+ *   - primário (Salvar, Novo, ✓, Aplicar) = --ds-acento, texto --ds-acento-sobre, peso 700;
+ *   - secundário (Cancelar, ✕, Editar, ícones) = superfície, borda --ds-borda-forte, peso 600;
+ *   - destrutivo (Excluir) = superfície com texto --ds-erro;
+ *   - selecionado = --ds-superficie-3 (neutro, nunca verde); desativado = --ds-superficie-2 e --ds-texto-3.
+ *   - tamanhos não mudam aqui: altura e largura continuam as dos CSS atuais (barra 32 no computador,
+ *     44 no celular — G3).
+ *
+ * Especificidade: os CSS antigos chegam a quatro ids (`:not(#mk-padrao):not(#mk-a):not(#mk-b):not(#mk-c)`)
+ * e muitas classes. Aqui toda regra leva cinco ids num só `:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)` (nenhum
+ * elemento tem esse id) e as famílias vão dentro de `:where()` (peso zero). Assim:
+ *   - qualquer regra daqui vence qualquer regra antiga, sem depender de quantas classes ela tem;
+ *   - entre as regras daqui decide só a ordem e o estado (:hover, :focus-visible, :disabled = +1 classe).
+ * Até a limpeza (remoção das regras antigas) isso é o que garante zero regressão de prioridade.
+ *
+ * Sem cor literal: só var(--ds-*) (ds-tokens.css).
+ */
+
+/* ── 1. Secundário (padrão) ──────────────────────────────────────────────────────────────── */
+:where(
+  .tb-btn,
+  .mk-ui-button.ds-btn--secundario,
+  .mk-ui-button.ds-btn--fantasma,
+  .mk-sheet__close,
+  .mk-ll-dlg__redondo,
+  .mk-mhdr__round,
+  .mk-mhdr__back > span,
+  .mg-rec-pager__btn,
+  .mk-ll__btn--cinza
+):not(:where(
+  .tb-btn-green, .tb-btn-red, .mg-act-novo, .mg-act-salvar, .mk-btn-ok,
+  .mk-mhdr__round--salvar, .mk-ll-dlg__redondo--salvar,
+  [class*="bg-emerald"], [class*="bg-green"], [class*="bg-red"],
+  .mg-fluid-slot__ghost
+)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  background-color: var(--ds-superficie) !important;
+  background-image: none !important;
+  color: var(--ds-texto-botao) !important;
+  border: 1px solid var(--ds-borda-forte) !important;
+  border-radius: var(--ds-r-pill) !important;
+  box-shadow: var(--ds-s1) !important;
+  font-weight: var(--ds-peso-botao) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  outline: none;
+  transition: background-color var(--ds-dur) ease, border-color var(--ds-dur) ease, box-shadow var(--ds-dur) ease, transform 0.1s ease;
+}
+
+/* selecionado (filtro ligado, modo ativo, alternância pressionada): neutro, nunca verde */
+:where(
+  .tb-btn,
+  .mk-ui-button.ds-btn--secundario,
+  .mk-ui-button.ds-btn--fantasma,
+  .mk-mhdr__round,
+  .mg-rec-pager__btn
+):not(:where(
+  .tb-btn-green, .tb-btn-red, .mg-act-novo, .mg-act-salvar, .mk-btn-ok,
+  .mk-mhdr__round--salvar, [class*="bg-emerald"], [class*="bg-green"], [class*="bg-red"],
+  .mg-fluid-slot__ghost
+)):where(.is-active, .is-filter-on, .is-filter-active, [aria-pressed="true"], [data-state="on"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-3) !important;
+  background-color: var(--ds-superficie-3) !important;
+  border-color: var(--ds-borda-hover) !important;
+  color: var(--ds-texto) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(
+    .tb-btn,
+    .mk-ui-button.ds-btn--secundario,
+  .mk-ui-button.ds-btn--fantasma,
+    .mk-sheet__close,
+    .mk-ll-dlg__redondo,
+    .mk-mhdr__round,
+    .mg-rec-pager__btn,
+    .mk-ll__btn--cinza
+  ):not(:where(
+    .tb-btn-green, .tb-btn-red, .mg-act-novo, .mg-act-salvar, .mk-btn-ok,
+    .mk-mhdr__round--salvar, .mk-ll-dlg__redondo--salvar,
+    [class*="bg-emerald"], [class*="bg-green"], [class*="bg-red"],
+    .mg-fluid-slot__ghost,
+    .is-active, .is-filter-on, .is-filter-active, [aria-pressed="true"], [data-state="on"]
+  )):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:disabled) {
+    background: var(--ds-botao-hover) !important;
+    background-color: var(--ds-botao-hover) !important;
+    border-color: var(--ds-borda-hover) !important;
+  }
+}
+
+/* ── 2. Fantasma (shadcn variant="ghost") ───────────────────────────────────────────────────
+   Na tela ele já era cápsula branca (D-PROD-147: todo .mk-ui-button branco sólido), inclusive os botões do
+   cabeçalho (usuário, buscar, ocultar menu). Deixá-lo transparente seria regressão: segue o secundário
+   (está na lista de cima e nas de hover, foco e desativado). */
+
+/* ── 3. Destrutivo: superfície com texto --ds-erro ───────────────────────────────────────── */
+:where(
+  .tb-btn.tb-btn-red,
+  .mk-ll__remover,
+  .mk-ui-button.ds-btn--destrutivo,
+  .mk-ui-button[class*="bg-red"]
+):not(:where(.mg-fluid-slot__ghost)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  background-color: var(--ds-superficie) !important;
+  background-image: none !important;
+  color: var(--ds-erro) !important;
+  border: 1px solid var(--ds-borda-forte) !important;
+  border-radius: var(--ds-r-pill) !important;
+  box-shadow: var(--ds-s1) !important;
+  font-weight: var(--ds-peso-botao) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  outline: none;
+}
+:where(
+  .tb-btn.tb-btn-red,
+  .mk-ll__remover,
+  .mk-ui-button.ds-btn--destrutivo,
+  .mk-ui-button[class*="bg-red"]
+):not(:where(.mg-fluid-slot__ghost)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) svg {
+  color: var(--ds-erro) !important;
+  stroke: currentColor;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(
+    .tb-btn.tb-btn-red,
+    .mk-ll__remover,
+    .mk-ui-button.ds-btn--destrutivo,
+    .mk-ui-button[class*="bg-red"]
+  ):not(:where(.mg-fluid-slot__ghost)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:disabled) {
+    background: var(--ds-erro-fundo) !important;
+    background-color: var(--ds-erro-fundo) !important;
+    border-color: var(--ds-erro-borda) !important;
+  }
+}
+
+/* ── 4. Primário: --ds-acento, texto --ds-acento-sobre, peso 700 ──────────────────────────── */
+:where(
+  .tb-btn.tb-btn-green,
+  .tb-btn.mg-act-novo,
+  .tb-btn.mg-act-salvar,
+  .mk-sheet__new,
+  .mk-btn-ok,
+  .mk-ll__btn--verde,
+  .mk-mhdr__round--salvar,
+  .mk-ll-dlg__redondo--salvar,
+  .mk-dial__fab,
+  .mk-ui-button.ds-btn--primario,
+  .mk-ui-button[class*="bg-emerald"],
+  .mk-ui-button[class*="bg-green"]
+):not(:where(.mg-fluid-slot__ghost)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-acento) !important;
+  background-color: var(--ds-acento) !important;
+  background-image: none !important;
+  color: var(--ds-acento-sobre) !important;
+  border: 1px solid var(--ds-acento) !important;
+  border-radius: var(--ds-r-pill) !important;
+  box-shadow: var(--ds-s1) !important;
+  font-weight: var(--ds-peso-salvar) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  outline: none;
+}
+:where(
+  .tb-btn.tb-btn-green,
+  .tb-btn.mg-act-novo,
+  .tb-btn.mg-act-salvar,
+  .mk-sheet__new,
+  .mk-btn-ok,
+  .mk-ll__btn--verde,
+  .mk-mhdr__round--salvar,
+  .mk-ll-dlg__redondo--salvar,
+  .mk-dial__fab,
+  .mk-ui-button.ds-btn--primario,
+  .mk-ui-button[class*="bg-emerald"],
+  .mk-ui-button[class*="bg-green"]
+):not(:where(.mg-fluid-slot__ghost)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) :is(svg, svg *) {
+  color: var(--ds-acento-sobre) !important;
+  stroke: currentColor !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(
+    .tb-btn.tb-btn-green,
+    .tb-btn.mg-act-novo,
+    .tb-btn.mg-act-salvar,
+    .mk-sheet__new,
+    .mk-btn-ok,
+    .mk-ll__btn--verde,
+    .mk-mhdr__round--salvar,
+    .mk-ll-dlg__redondo--salvar,
+    .mk-dial__fab,
+    .mk-ui-button.ds-btn--primario,
+    .mk-ui-button[class*="bg-emerald"],
+    .mk-ui-button[class*="bg-green"]
+  ):not(:where(.mg-fluid-slot__ghost)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:disabled) {
+    background: var(--ds-acento-hover) !important;
+    background-color: var(--ds-acento-hover) !important;
+    border-color: var(--ds-acento-hover) !important;
+    color: var(--ds-acento-sobre) !important;
+  }
+}
+:where(
+  .tb-btn.tb-btn-green,
+  .tb-btn.mg-act-novo,
+  .tb-btn.mg-act-salvar,
+  .mk-sheet__new,
+  .mk-btn-ok,
+  .mk-ll__btn--verde,
+  .mk-mhdr__round--salvar,
+  .mk-ll-dlg__redondo--salvar,
+  .mk-dial__fab,
+  .mk-ui-button.ds-btn--primario
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):active:not(:disabled) {
+  background: var(--ds-acento-press) !important;
+  background-color: var(--ds-acento-press) !important;
+  border-color: var(--ds-acento-press) !important;
+}
+
+/* ── 5. Foco do teclado: borda verde + anel (destrutivo: vermelho) ───────────────────────── */
+:where(
+  .tb-btn,
+  .mk-ui-button,
+  .mk-sheet__close,
+  .mk-sheet__new,
+  .mk-ll-dlg__redondo,
+  .mk-mhdr__round,
+  .mg-rec-pager__btn,
+  .mk-ll__btn,
+  .mk-dial__fab
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
+  outline: none !important;
+  border-color: var(--ds-acento) !important;
+  box-shadow: 0 0 0 3px var(--ds-acento-anel), var(--ds-s1) !important;
+}
+:where(
+  .tb-btn.tb-btn-red,
+  .mk-ll__remover,
+  .mk-ui-button.ds-btn--destrutivo,
+  .mk-ui-button[class*="bg-red"]
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
+  outline: none !important;
+  border-color: var(--ds-erro) !important;
+  box-shadow: 0 0 0 3px var(--ds-erro-anel), var(--ds-s1) !important;
+}
+
+/* ── 6. Desativado: plano, sem sombra (por último: vence hover e selecionado) ─────────────── */
+:where(
+  .tb-btn,
+  .mk-ui-button.ds-btn--secundario,
+  .mk-ui-button.ds-btn--fantasma,
+  .mk-ui-button.ds-btn--destrutivo,
+  .mk-sheet__close,
+  .mk-ll-dlg__redondo,
+  .mk-mhdr__round,
+  .mg-rec-pager__btn,
+  .mk-ll__btn--cinza,
+  .mk-ll__remover
+):not(:where(
+  .tb-btn-green, .mg-act-novo, .mg-act-salvar, .mk-btn-ok,
+  .mk-mhdr__round--salvar, .mk-ll-dlg__redondo--salvar,
+  [class*="bg-emerald"], [class*="bg-green"],
+  .mg-fluid-slot__ghost
+)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):disabled {
+  background: var(--ds-superficie-2) !important;
+  background-color: var(--ds-superficie-2) !important;
+  border-color: var(--ds-linha) !important;
+  color: var(--ds-texto-3) !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+:where(
+  .tb-btn.tb-btn-green,
+  .tb-btn.mg-act-novo,
+  .tb-btn.mg-act-salvar,
+  .mk-sheet__new,
+  .mk-btn-ok,
+  .mk-ll__btn--verde,
+  .mk-mhdr__round--salvar,
+  .mk-ll-dlg__redondo--salvar,
+  .mk-ui-button.ds-btn--primario,
+  .mk-ui-button[class*="bg-emerald"],
+  .mk-ui-button[class*="bg-green"]
+):not(:where(.mg-fluid-slot__ghost)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):disabled {
+  background: var(--ds-superficie-3) !important;
+  background-color: var(--ds-superficie-3) !important;
+  border-color: var(--ds-superficie-3) !important;
+  color: var(--ds-texto-3) !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+:where(
+  .tb-btn,
+  .mk-ui-button,
+  .mk-sheet__new,
+  .mk-btn-ok,
+  .mk-ll__btn,
+  .mk-ll__remover,
+  .mk-mhdr__round,
+  .mk-ll-dlg__redondo
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):disabled :is(svg, svg *) {
+  color: var(--ds-texto-3) !important;
+}
+
+/* ── 7. Botão flutuante dos cadastros no celular (.mk-dial) ──────────────────────────────── */
+/* aberto: o + vira ✕ secundário (antes: fundo preto) */
+.mk-dial.is-open :where(.mk-dial__fab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  background-color: var(--ds-superficie) !important;
+  border-color: var(--ds-borda-forte) !important;
+  color: var(--ds-texto-botao) !important;
+}
+.mk-dial.is-open :where(.mk-dial__fab):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) :is(svg, svg *) {
+  color: var(--ds-texto-botao) !important;
+}
+/* opções: etiqueta e círculo brancos com borda, sem sombra borrada */
+:where(.mk-dial__ic, .mk-dial__rotulo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie) !important;
+  color: var(--ds-texto-botao) !important;
+  border: 1px solid var(--ds-borda-forte) !important;
+  box-shadow: var(--ds-s1) !important;
+  font-weight: var(--ds-peso-botao) !important;
+}
+:where(.mk-dial__item--red .mk-dial__ic):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-erro) !important;
+}
