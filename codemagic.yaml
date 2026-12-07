@@ -27,7 +27,6 @@ workflows:
         - app_store_credentials
         - mak_build_env
       vars:
-        NODE_ENV: production
         VITE_MAIKE_API_URL: https://www.makgestao.com
         BUNDLE_ID: com.makgestao.app
         XCODE_PROJECT: ios/App/App.xcodeproj
@@ -36,11 +35,12 @@ workflows:
         APP_STORE_APPLE_ID: 6844202527
     scripts:
       - name: Dependências
-        script: npm ci
+        script: npm ci --include=dev
 
       - name: Frontend do app (mesmas variáveis do app-android.yml)
         script: |
-          npx vite build
+          npx vite build || exit 1
+          test -f dist/index.html
           node scripts/app/versao-do-pacote.mjs dist
           npx cap sync ios
 
