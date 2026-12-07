@@ -279,7 +279,9 @@ const TABELAS_DO_REBANHO_3B2 = ['Lote', 'CADANIMAIS', 'PosicaoRebanho', 'Partida
  * GREEN): sem as 7 colunas e os 3 índices do modelo pasto × categoria em PartidaRebanho, RebanhoLedgerAtivacao,
  * PosicaoRebanho e Lote. D-PROD-413 (posterior, sobe no GREEN): sem `LancamentoTarefa.lote_id`/`lote_nome` e o índice
  * delas (a FK já estava fora, D-PROD-411). ATIVIDADES-A (posterior, sobe no GREEN): sem as 2 colunas, a FK e o índice
- * do "Gera atividade" em TipoTarefa; o TipoAtividade novo já fica fora (o nome é o da partida).
+ * do "Gera atividade" em TipoTarefa; o TipoAtividade novo já fica fora (o nome é o da partida). MAIKE-UA-FORRAGEM
+ * (posterior, sobe no GREEN): sem as 2 colunas da UA em Empresa e a `ua_cabeca` da CADCATEGORIA (as 13 da CADCULTURAS
+ * já ficam fora com a tabela).
  */
 export const SQL_FINGERPRINT_V2 = `WITH patr(t) AS (VALUES ${[...TABELAS_APAGADAS, 'TanqueBemProduto', 'TipoAtividade', ...TABELAS_DEPOIS_DO_CONTRACT, ...TABELAS_DO_REBANHO_3B2].map((t) => `('${t}')`).join(',')}),
 tab AS (
@@ -324,6 +326,9 @@ linhas AS (
      AND NOT (t.t = 'LancamentoTarefa' AND a.attname::text IN ('lote_id', 'lote_nome'))
      -- ATIVIDADES-A (posterior, sobe no GREEN): o "Gera atividade" do tipo de tarefa.
      AND NOT (t.t = 'TipoTarefa' AND a.attname::text IN ('tipo_atividade_id', 'tipo_atividade_nome'))
+     -- MAIKE-UA-FORRAGEM (posterior, sobe no GREEN): a regra da UA da fazenda e a UA por cabeça da categoria.
+     AND NOT (t.t = 'Empresa' AND a.attname::text IN ('ua_modelo', 'ua_percentual_pv'))
+     AND NOT (t.t = 'CADCATEGORIA' AND a.attname::text = 'ua_cabeca')
   UNION ALL
   SELECT 'constraint', t.t || '|' || k.conname::text || '|' || k.contype::text || '|' || pg_get_constraintdef(k.oid, true)
     FROM tab t JOIN pg_constraint k ON k.conrelid = t.oid
