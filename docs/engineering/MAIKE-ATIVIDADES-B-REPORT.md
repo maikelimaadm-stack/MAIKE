@@ -143,7 +143,27 @@ Decisão: o número D-PROD é pego **na hora do merge** (o próximo livre), como
 
 ## 5. Resultados reais
 
-(preenchido no fim; ver abaixo)
+**CI da PR #548** (GitHub Actions, commit `3ef350105`, antes de juntar a `main` com a PR #549): tudo verde.
+
+| Job | Resultado |
+|---|---|
+| backend 1/4 | 605 testes, 605 passaram, 0 falhas |
+| backend 2/4 | 653 testes, 653 passaram, 0 falhas |
+| backend 3/4 | 777 testes, 771 passaram, 0 falhas, 6 `todo` |
+| backend 4/4 | 574 testes, 574 passaram, 0 falhas |
+| smoke 1/2 | 2462 passaram |
+| smoke 2/2 | 2889 passaram |
+| estático | 1188 testes, 1188 passaram, 0 falhas |
+| `verify:all` (agregado) | sucesso |
+
+**Depois de juntar a `main` com a UA e a forragem (PR #549)**, local, com o banco de teste:
+
+- testes de migration tocados (categoria, estoque, leitura de cocho, patrimônio, rebanho, editor SQL) e `modeloProcessoCadastro`: 78 testes, 78 passaram;
+- `premerge-migrate` e `preflight-schema`: 277 testes, 277 passaram (com os B62a/b/c desta fatia);
+- gates `tenancy`, `indices`, `product-scope`, `import-integrity`, `sem-referencias-externas`, `governance-paths`, `deploy-migrations`, `no-secrets` e `base44`: todos passaram;
+- `prisma validate`: schema válido.
+
+O CI do commit final é o que libera o merge.
 
 ## 6. Runbook da migration (EXPAND, antes do merge)
 
