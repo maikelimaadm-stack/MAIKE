@@ -13114,4 +13114,55 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Limite:** a Vercel recusa `ignoreCommand` com mais de 256 caracteres; o comando é escrito compacto (232 no site, 217 no admin).
 - **Testes:** `tests/smoke/vercelIgnoreCommand.test.js` (VI0 a VI8) confere o limite e roda os dois comandos num repositório git temporário; com os comandos antigos, os dois VI3 (SHA fora do clone) falham.
 
-<!-- Próxima decisão: D-PROD-458 -->
+## D-PROD-458 — Quanto o capim cresce com o gado dentro, e a capacidade calculada pela forragem
+
+**Data:** 2026-12-07 · **Origem:** o proprietário: "como vou saber quanto o capim cresce mesmo com o gado estando lá?" e "as informações nos detalhes, de capacidade, UA etc., precisamos ajustar tudo" · **Migration:** nenhuma · **Servidor:** +1 rota de leitura (`GET /medicoes-forragem/ocupacao`) · **APK:** não precisa (chega pela atualização do app) · **Relatório:** [`MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md`](./MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-458: a D-PROD-457 é da PR #551 (o "pular build" da Vercel), que entrou antes. Esta é a **D-PROD-458** e o marcador passa a D-PROD-459. Conferir de novo antes do merge (regra A5).
+
+- **O que estava errado (conferido no código da D-PROD-454):**
+  - O crescimento do capim era só o número do mês da cultura (digitado ou a sugestão). Com o gado dentro, uma medição sozinha não diz o crescimento: a altura cai pelo que o gado come e sobe pelo que o capim cresce.
+  - A massa de hoje projetava o gado de HOJE como se estivesse no pasto desde a data de entrada do lote. Gado que entrou depois, saiu ou mudou de peso no meio ficava errado.
+  - A "Capacidade (UA/ha)", a "% da capacidade", o aviso de capacidade, as cores do modo "Ocupação" do mapa e os Insights usavam a capacidade DIGITADA no cadastro do pasto (`capacidade_maxima`). Ela não tem ligação com o capim, e os números brigavam com os dias de pastejo.
+  - Havia dois "Dias de pastejo" com sentidos diferentes: no cartão da área, os dias desde a entrada; na seção Pastejo, os dias que restam.
+- **Decisão 1, o gado de cada dia:** a rota nova `GET /medicoes-forragem/ocupacao?empresa_id=&desde=` lê o registro do rebanho (só partidas e pesos ATIVOS). Para cada grupo do pasto ela devolve as cabeças no início da janela, as mudanças por dia, o peso no início e as pesagens por dia. Sem `desde`, a janela é de 730 dias.
+  - Classe (d): leitura autenticada; o tenant vem do auth_context e a fazenda é conferida nele.
+  - A consulta mora no módulo do ledger (`gate:rebanho-ssot`).
+  - Entra no cache do mapa como `ocupacaoPastos` e é relida depois de cada escrita no rebanho.
+  - A conta do dia segue a regra do cocho: quem entra no dia d come ali no dia d; quem sai no dia d não come mais ali.
+- **Decisão 2, o crescimento aprendido:** para duas medições pela régua seguidas do mesmo pasto:
+
+  crescimento = (massa da 2ª − massa da 1ª + o que o gado comeu entre as duas) ÷ dias
+
+  - O que o gado comeu = Σ UA de cada dia × 10 kg MS ÷ ha, pela regra de UA da fazenda.
+  - O par só vale quando:
+    - as medições estão de 3 a 60 dias uma da outra;
+    - as duas são da mesma cultura;
+    - o par está dentro de 1 ano;
+    - todo o gado do período tem UA conhecida.
+  - Crescimento negativo (seca, pisoteio, erro) vale 0; acima de 500 kg/ha/dia, o par não vale.
+  - O crescimento do mês da cultura mistura o de partida com o medido, pelos dias de medições: (Σ dias × medido + 15 × partida) ÷ (Σ dias + 15). Com 15 dias medidos no mês, a fazenda já pesa metade.
+  - O medido num pasto vale para todos os pastos da mesma cultura.
+- **Decisão 3, a massa de hoje com o gado de cada dia:** a projeção desde a última medição usa o gado de cada dia, quando a leitura bate com as cabeças de hoje. Se não bate (cópia velha) ou não há leitura (sem rede e sem cópia), vale a conta antiga e o crescimento não é aprendido.
+- **Decisão 4, a capacidade calculada vale em tudo (escolha do proprietário: "Calculada vale"):** capacidade do mês = crescimento do mês × ha ÷ 10 kg MS por UA por dia. É a lotação em que o gado come o que o capim cresce.
+  - Ela vale para:
+    - no Detalhes do pasto, a "Capacidade (UA/ha)", a "% da capacidade" e o aviso "acima da capacidade do capim";
+    - as cores do modo "Ocupação" do mapa;
+    - a Capacidade Total e a Lotação dos Insights;
+    - a linha nova "Capacidade em <mês>" no plano de pastejo.
+  - A digitada no cadastro fica só como referência: na dica da célula e na linha do plano. Área de infraestrutura não tem capacidade.
+  - O modo "UA/ha" do mapa continua com as faixas fixas de UA/ha (é a lotação absoluta, não a capacidade).
+- **Decisão 5, os nomes:** "Dias no pasto" (há quantos dias o gado está lá, média por cabeça), no cartão da área e na coluna do lote; "Dias de pastejo (restam)" no plano e na seção Pastejo.
+- **Achado no caminho (corrigido):** o painel de Forragem e o Detalhes do pasto liam as mesmas chaves do cache do Mapa Geral com outra função de leitura. O React Query guarda uma função só por chave, e a do painel podia tomar o lugar da do mapa: a leitura forçada depois de um cadastro (área nova) se perdia. Agora as duas usam a mesma função, `lerChaveDoMapa`.
+- **Paridade (R14):** as mesmas contas e telas no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:**
+  - servidor: `backend/src/modules/rebanhoLedger/rebanhoLedgerOcupacaoPasto.js` (`ocupacaoDiariaDosPastos`) e `backend/src/modules/medicoesForragem/` (serviço e rota);
+  - contas: `src/domain/pastagem/gadoNoPasto.js`, `crescimentoDaFazenda.js`, `capacidadeDoPasto.js` e `planejamentoPastejo.js`;
+  - leitura: `src/hooks/useForragemDaFazenda.js` e `src/components/mapa/lerChaveDoMapa.js`;
+  - telas: `PlanoPastejoLinhas.jsx`, o catálogo e a aba Detalhes do pasto, `mapaGeralDerivados.js`, `MapaGeral.jsx` e `MapaInsights.jsx`.
+- **Testes:**
+  - `tests/smoke/crescimentoCapacidadeD458.test.jsx` (GADO, CRESC, CAP, PLANO e TELAS, com as contas conferidas à mão);
+  - `backend/tests/medicaoForragemNativo.test.mjs` MF-13 (a rota, rodada num PostgreSQL local);
+  - os testes do Detalhes do Lote, do cache e do Mapa Geral foram ajustados aos nomes e à capacidade novos.
+
+<!-- Próxima decisão: D-PROD-459 -->

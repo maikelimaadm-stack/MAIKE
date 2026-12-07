@@ -29,6 +29,33 @@ export const textoOrigemDensidade = (densidade) => {
   return densidade.origem === "CULTURA" ? "da cultura" : "sugestão pela espécie";
 };
 
+/**
+ * D-PROD-458: de onde vem o crescimento do mês: medido na fazenda (com o de partida), da cultura ou a sugestão.
+ * @param {any} crescimento
+ */
+export const textoOrigemCrescimento = (crescimento) => {
+  if (!crescimento) return "";
+  if (crescimento.origem === "MEDIDO") {
+    const d = crescimento.dias_medidos;
+    const partida = crescimento.origem_partida === "CULTURA" ? "da cultura" : "da sugestão";
+    return `medido na fazenda: ${fmtInt(crescimento.da_fazenda)} kg em ${d} ${d === 1 ? "dia" : "dias"} de medições, junto com o ${fmtInt(crescimento.partida)} ${partida}`;
+  }
+  return crescimento.origem === "CULTURA" ? "da cultura (ainda sem medições seguidas para ajustar)" : "sugestão pela espécie (ainda sem medições seguidas para ajustar)";
+};
+
+/**
+ * D-PROD-458: a capacidade do mês, em uma frase: o total no pasto, quanto está ocupado e a digitada (só referência).
+ * @param {any} plano
+ */
+export const textoCapacidade = (plano) => {
+  const cap = plano?.capacidade;
+  if (!cap) return "";
+  const partes = [`${fmtDec(cap.ua)} UA no pasto (crescimento × ha ÷ 10 kg)`];
+  if (plano.pctCapacidade !== null && plano.pctCapacidade !== undefined) partes.push(`${fmtInt(plano.pctCapacidade)}% ocupada`);
+  if (cap.digitada !== null) partes.push(`cadastrada: ${fmtDec(cap.digitada)} UA`);
+  return partes.join(" · ");
+};
+
 /** "12 dias" / "300+ dias"; null sem cálculo. @param {any} plano */
 export const textoDiasPastejo = (plano) => {
   if (!plano?.dias) return null;
@@ -61,7 +88,7 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
           sub={
             plano.diaMedicao === hoje
               ? `medida hoje (${plano.massaMedida.origem === "AMOSTRA" ? "amostra de corte" : "régua"})`
-              : `medida em ${formatarDia(plano.diaMedicao)} (${plano.massaMedida.origem === "AMOSTRA" ? "amostra de corte" : "régua"}) e projetada até hoje`
+              : `medida em ${formatarDia(plano.diaMedicao)} (${plano.massaMedida.origem === "AMOSTRA" ? "amostra de corte" : "régua"}) e projetada até hoje${plano.gadoDiaADia ? " com o gado de cada dia" : ""}`
           }
           valor={`${fmtInt(plano.massaHoje)} kg MS/ha`}
         />
@@ -84,8 +111,16 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
         <Linha
           data-testid="plano-crescimento"
           rotulo={`Crescimento em ${rotuloMes}`}
-          sub={plano.crescimento.origem === "CULTURA" ? "da cultura" : "sugestão pela espécie"}
+          sub={textoOrigemCrescimento(plano.crescimento)}
           valor={`${fmtInt(plano.crescimento.kg_ms_ha_dia)} kg MS/ha/dia`}
+        />
+      ) : null}
+      {plano.capacidade ? (
+        <Linha
+          data-testid="plano-capacidade"
+          rotulo={`Capacidade em ${rotuloMes}`}
+          sub={textoCapacidade(plano)}
+          valor={`${fmtDec(plano.capacidade.uaHa, 2)} UA/ha`}
         />
       ) : null}
       {plano.ua !== null && plano.uaHa !== null ? (
@@ -99,7 +134,7 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
       {plano.dias ? (
         <Linha
           data-testid="plano-dias"
-          rotulo="Dias de pastejo"
+          rotulo="Dias de pastejo (restam)"
           sub={
             plano.dias.limitado
               ? "o pasto cresce mais do que o gado come"
@@ -116,7 +151,7 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
           valor={`${fmtInt(plano.disponivelKg)} kg MS`}
         />
       ) : null}
-      {pendenciaTexto ? <Linha data-testid="plano-pendencia" rotulo="Dias de pastejo" sub={pendenciaTexto} /> : null}
+      {pendenciaTexto ? <Linha data-testid="plano-pendencia" rotulo="Dias de pastejo (restam)" sub={pendenciaTexto} /> : null}
     </div>
   );
 }

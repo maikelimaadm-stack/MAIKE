@@ -1,10 +1,10 @@
 import { filtroInclui, filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
 import React, { useState, useRef, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
+import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { EVENTO_PERMISSOES_ATUALIZADAS, carregarPermissaoEfetiva, ehAdministrador, getCurrentUser } from "@/services/sessionService";
 import { listarBebedourosAtivos } from "@/services/mapaService";
-import { mapaPrecisaBuscarNoServidor } from "@/components/mapa/invalidarCachesMapa";
+import { lerChaveDoMapa } from "@/components/mapa/lerChaveDoMapa";
 import {
   bebedouroDoPonto, calcularSituacaoPasto, filtrarLotesPorArea, filtrarPontosSuplementacaoPorArea,
   filtrarTarefasPorArea, filtrarTarefasDoMapa, responsaveisDasTarefas, filtroDeAreaAtivo, statusOcupacaoPorArea } from "@/domain/mapa/mapaGeralDerivados";
@@ -55,6 +55,7 @@ import useBasemap from "../components/mapa/useBasemap";
 import BasemapAtribuicao from "../components/mapa/BasemapAtribuicao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
+import { useForragemDaFazenda } from "@/hooks/useForragemDaFazenda";
 import { listEmpresas } from "@/services/empresaService";
 import { lerFiltrosMapaGeral, salvarFiltrosMapaGeral, normalizarFiltrosMapa, camadasVisiveis, preferenciaAplicada } from "@/lib/mapaGeralFiltrosStorage";
 import { camadasDoFoco, focoEmVigor, focosPermitidos, painelDoFoco } from "@/lib/mapaFoco";
@@ -511,49 +512,19 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // ─── Queries ───
   const ST = 5 * 60 * 1000;
-  // Primeira leitura de uma chave depois de um cadastro/exclusão que a afeta:
-  // o IndexedDB ainda tem a cópia de antes e o refresh sem force devolveria
-  // essa cópia dentro da janela de 60 s, então vai ao servidor com force. Sem
-  // nada em memória (o mapa voltou depois do gcTime), mostra antes a cópia
-  // local e aplica a resposta quando chegar: em rede lenta o mapa não fica
-  // vazio esperando o servidor.
-  const lerDepoisDeCadastro = async (cacheKey, cacheEmpresa, queryKey) => {
-    if (queryClient.getQueryData(queryKey) === undefined) {
-      const local = await getMapaCachedData(cacheKey, cacheEmpresa);
-      if (local?.length) {
-        refreshMapaCacheEntry(cacheKey, cacheEmpresa, { force: true }).then((fresh) => {
-          queryClient.setQueryData(queryKey, fresh || []);
-        }).catch(() => {});
-        return local;
-      }
-    }
-    return await refreshMapaCacheEntry(cacheKey, cacheEmpresa, { force: true });
-  };
+  // Primeira leitura de uma chave depois de um cadastro/exclusão que a afeta vai ao servidor com force; com rede, a
+  // cópia do aparelho primeiro e o servidor em segundo plano. D-PROD-458: a função de leitura é a MESMA das telas que
+  // dividem a chave com o mapa (`lerChaveDoMapa`): o React Query guarda uma só por chave.
   const createMapaQuery = (cacheKey, options = {}) => ({
     queryKey: ['mapa-cache', cacheKey, empresaSelecionadaId, options.enabledKey || 'default'],
-    queryFn: async () => {
+    queryFn: () => lerChaveDoMapa({
+      queryClient,
+      chave: cacheKey,
       // Ícones e permissões são do TENANT: o mapaCacheService troca a empresa
       // pelo tenant da sessão (antes iam para `__GLOBAL__`, sem dono; D-PROD-137).
-      const cacheEmpresa = empresaSelecionadaId;
-      const queryKey = ['mapa-cache', cacheKey, empresaSelecionadaId, options.enabledKey || 'default'];
-      // Cadastro/exclusão que afeta ESTA chave (invalidarCachesDoMapa): vai ao servidor com force.
-      if (navigator.onLine && mapaPrecisaBuscarNoServidor(cacheKey)) {
-        return await lerDepoisDeCadastro(cacheKey, cacheEmpresa, queryKey);
-      }
-      const cached = await getMapaCachedData(cacheKey, cacheEmpresa);
-
-      if (navigator.onLine) {
-        if (cached?.length) {
-          refreshMapaCacheEntry(cacheKey, cacheEmpresa).then((fresh) => {
-            queryClient.setQueryData(queryKey, fresh || []);
-          }).catch(() => {});
-          return cached;
-        }
-        return await refreshMapaCacheEntry(cacheKey, cacheEmpresa);
-      }
-
-      return cached || [];
-    },
+      empresaId: empresaSelecionadaId,
+      queryKey: ['mapa-cache', cacheKey, empresaSelecionadaId, options.enabledKey || 'default'],
+    }),
     enabled: Boolean(options.enabled ?? !!empresaSelecionadaId),
     staleTime: options.staleTime ?? ST,
     refetchOnWindowFocus: options.refetchOnWindowFocus ?? false,
@@ -915,7 +886,19 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // Ocupação pelos lotes que o próprio mapa mostra na área (o `status_ocupacao`
   // gravado na área ficava "Disponível" com lote ativo dentro).
-  const ocupacaoPorArea = useMemo(() => statusOcupacaoPorArea(areas, lotes, regraUa), [areas, lotes, regraUa]);
+  // D-PROD-458: a capacidade de cada pasto é a calculada pela forragem (crescimento do mês × ha ÷ 10 kg MS por UA por
+  // dia), a mesma do Detalhes do pasto. Só carrega quando as cores de Ocupação ou os Insights estão na tela.
+  const { capacidades: capacidadesDosPastos } = useForragemDaFazenda({
+    empresaId: empresaSelecionadaId || null,
+    ligado: modoColoracao === 'ocupacao' || showInsights,
+    hoje,
+    categoriasManejo,
+    areas,
+  });
+  const ocupacaoPorArea = useMemo(
+    () => statusOcupacaoPorArea(areas, lotes, regraUa, capacidadesDosPastos),
+    [areas, lotes, regraUa, capacidadesDosPastos]
+  );
 
   // D-PROD-221: farol de forragem de todos os pastos de uma vez (última medição, 15 dias).
   // D-PROD-223: sem medição válida, a estimativa pelos dias de descanso da cultura.
@@ -2104,7 +2087,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
       <LancLoteDialogo open={showInsights} onOpenChange={setShowInsights} titulo="Insights do Mapa" largo somenteLeitura>
 
-          <MapaInsights lotes={lotesFiltrados} areas={areasFiltradas} eventosSupl={eventosSupl} pontosSuplementacao={pontosSuplementacaoDecorados} pontosReferencia={pontos} regraUa={regraUa} />
+          <MapaInsights lotes={lotesFiltrados} areas={areasFiltradas} eventosSupl={eventosSupl} pontosSuplementacao={pontosSuplementacaoDecorados} pontosReferencia={pontos} regraUa={regraUa} capacidades={capacidadesDosPastos} />
         </LancLoteDialogo>
     </div>);
 

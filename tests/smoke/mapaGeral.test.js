@@ -103,17 +103,22 @@ describe('MG3/MG4 — permissões', () => {
 
 describe('MG5/MG6 — origem do dado das queries do mapa', () => {
   const fonte = codigoDe(MAPA_GERAL);
+  // D-PROD-458: a leitura de cada chave é UMA função (`lerChaveDoMapa`), a mesma do mapa e das telas que dividem a
+  // chave com ele (o React Query guarda uma só por chave).
+  const leitura = codigoDe('src/components/mapa/lerChaveDoMapa.js');
 
   it('MG5 — a query lê o cache local antes de qualquer rede', () => {
-    expect(fonte).toContain('const cached = await getMapaCachedData(cacheKey, cacheEmpresa)');
+    expect(fonte).toMatch(/queryFn: \(\) => lerChaveDoMapa\(\{/);
+    expect(leitura).toContain('const cached = await getMapaCachedData(chave, empresaId)');
     // offline: devolve o cache e não chama refresh
-    expect(fonte).toMatch(/if \(navigator\.onLine\)/);
+    expect(leitura).toMatch(/if \(online\) \{/);
+    expect(leitura).toMatch(/return cached \|\| \[\];/);
   });
 
   it('MG6 — com cache quente, o refresh acontece em segundo plano e não bloqueia', () => {
-    const trecho = fonte.slice(fonte.indexOf('const createMapaQuery'), fonte.indexOf('const createMapaQuery') + 1200);
+    const trecho = leitura.slice(leitura.indexOf('const cached = await getMapaCachedData'));
     // o refresh é encadeado com .then e o retorno é o cache, não a promise da rede
-    expect(trecho).toMatch(/refreshMapaCacheEntry\(cacheKey, cacheEmpresa\)\s*\.then\(/);
+    expect(trecho).toMatch(/refreshMapaCacheEntry\(chave, empresaId\)\s*\.then\(/);
     expect(trecho).toMatch(/return cached;/);
     // e falha de refresh em segundo plano não derruba a query
     expect(trecho).toMatch(/\.catch\(\(\) => \{\}\)/);
@@ -124,8 +129,9 @@ describe('MG5/MG6 — origem do dado das queries do mapa', () => {
   // e o mapaCacheService resolve o dono (tenant da sessão) — testado em
   // mapaCacheIconesTenant.test.js.
   it('a tela não grava ícones/permissões na chave global; o dono vem do cache service', () => {
-    expect(fonte).toContain('const cacheEmpresa = empresaSelecionadaId;');
+    expect(fonte).toContain('empresaId: empresaSelecionadaId,');
     expect(fonte).not.toContain("'__GLOBAL__'");
+    expect(leitura).not.toContain("'__GLOBAL__'");
   });
 });
 

@@ -230,6 +230,8 @@ D-PROD-219: +3 rotas: `/medicoes-forragem` (Medição de Forragem, tabela MEDICA
 
 D-PROD-223: +1 rota: `GET /medicoes-forragem/descanso?empresa_id=` (classe (d), só leitura, tenant do auth_context): ocupação de cada pasto pelo ledger do rebanho e o dia em que o último lote saiu, para o farol estimado.
 
+D-PROD-458: +1 rota: `GET /medicoes-forragem/ocupacao?empresa_id=&desde=` (classe (d), só leitura, tenant do auth_context; `desde` AAAA-MM-DD opcional, padrão os últimos 730 dias): o gado de cada pasto dia a dia pelo ledger do rebanho (cabeças e peso por grupo), para a conta do crescimento do capim e da capacidade calculada.
+
 D-PROD-188: +5 rotas, todas classe (a): `/estacoes` (Estações da fazenda, tabela CADESTACOES). Leitura também pela tela `pec-estacoes` (`visualizar`), não só autenticada.
 
 D-PROD-215: +6 rotas, todas classe (a): `/culturas` (Cadastro de Culturas, tabela CADCULTURAS). Leitura e escrita pela tela `pec-culturas` (leitura com `visualizar`); o comando `POST /culturas/comandos/lista-referencia` cria registros e exige a ação de criar (`novo`/`salvar`). Sem concessão automática.
@@ -352,6 +354,7 @@ D-PROD-215: +6 rotas, todas classe (a): `/culturas` (Cadastro de Culturas, tabel
 | DELETE | `/leituras-cocho/:id` | `backend/src/modules/leiturasCocho/leituraCochoRoutes.js:61` | a — GUARDAS.leituraCocho.excluir (D-PROD-205: mapa `lancar_suplementacao`) |
 | GET | `/medicoes-forragem` | `backend/src/modules/medicoesForragem/medicaoForragemRoutes.js:63` | d — leitura autenticada, isolada por tenant (sem checagem de tela; D-PROD-219) |
 | GET | `/medicoes-forragem/descanso` | `backend/src/modules/medicoesForragem/medicaoForragemRoutes.js` | d — leitura autenticada, isolada por tenant (D-PROD-223: descanso dos pastos para o farol estimado) |
+| GET | `/medicoes-forragem/ocupacao` | `backend/src/modules/medicoesForragem/medicaoForragemRoutes.js` | d — leitura autenticada, isolada por tenant (D-PROD-458: gado de cada pasto dia a dia para o crescimento e a capacidade) |
 | POST | `/medicoes-forragem` | `backend/src/modules/medicoesForragem/medicaoForragemRoutes.js:68` | a — GUARDAS.medicaoForragem.criar (D-PROD-219: mapa `medir_forragem`) |
 | DELETE | `/medicoes-forragem/:id` | `backend/src/modules/medicoesForragem/medicaoForragemRoutes.js:74` | a — GUARDAS.medicaoForragem.excluir (D-PROD-219: mapa `medir_forragem`) |
 | GET | `/fornecedores` | `backend/src/modules/fornecedores/fornecedorRoutes.js:42` | a — porQualquer([TELAS.LOTES, 'visualizar']). (D-PROD-137) Projeção com CPF mascarado; completo só com acesso total |
