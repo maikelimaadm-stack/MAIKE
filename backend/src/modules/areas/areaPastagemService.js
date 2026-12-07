@@ -56,7 +56,8 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT, resolverEscopoId } from '../sequencias/entidadeCodigoService.js';
 import { garantirLinhaDaSequencia } from '../sequencias/entidadeCodigoRepository.js';
-import { AppError, areaNotFound, setorNotFound, culturaNotFound } from '../../shared/errors/AppError.js';
+import { AppError, areaNotFound, setorNotFound, culturaNotFound, areaPastagemDeleteBlocked } from '../../shared/errors/AppError.js';
+import { contarProcessosDaArea } from '../processosArea/processoAreaRepository.js';
 import { buscarSetor } from '../setores/setorRepository.js';
 import { alturaDoCorpo, diasDescansoDoCorpo, exigirAlturasCoerentes, COLUNAS_CRESCIMENTO } from '../culturas/culturaService.js';
 import { DEPENDENTES_NOME_AREA, LISTAS_NOME_AREA } from '../referencias/propagationRules.js';
@@ -487,6 +488,10 @@ export const atualizarNaTransacao = async (contexto, tx, id, entrada) => {
   });
 
   const campos = camposDe(entrada);
+  // ATIVIDADES-C: excluir área é desativar (não há DELETE). Área com processo (aberto ou cancelado) não sai.
+  if (campos.ativo === false && anterior.ativo !== false && (await contarProcessosDaArea(tx, auth.clienteId, id)) > 0) {
+    throw areaPastagemDeleteBlocked();
+  }
   // D-PROD-223: com as duas alturas próprias (a nova ou a gravada), a de saída é menor.
   exigirAlturasCoerentes(
     campos.altura_entrada_cm !== undefined ? campos.altura_entrada_cm : anterior.altura_entrada_cm,

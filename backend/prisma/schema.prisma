@@ -69,6 +69,9 @@ model Cliente {
   // ATIVIDADES-B — modelos de processo (a receita do serviço em etapas) e as etapas deles.
   modelosProcesso       ModeloProcesso[]
   modelosProcessoEtapas ModeloProcessoEtapa[]
+  // ATIVIDADES-C — processos aplicados nas áreas (o planejamento) e as etapas deles.
+  processosArea         ProcessoArea[]
+  processosAreaEtapas   ProcessoAreaEtapa[]
   // D-PROD-188 — estações (águas/transição/seca) por fazenda; tabela CADESTACOES.
   estacoes           CadEstacao[]
   // D-PROD-189 — curvas de ganho de peso (GMD por estação) por fazenda; tabela CADCURVAGANHO.
@@ -603,6 +606,7 @@ model TipoAtividade {
   grupo        GrupoAtividade @relation(fields: [cliente_id, grupo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
   tiposTarefa  TipoTarefa[]
   etapasModeloProcesso ModeloProcessoEtapa[]
+  etapasProcessoArea   ProcessoAreaEtapa[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, grupo_atividade_id, nome])
@@ -628,6 +632,8 @@ model ModeloProcesso {
 
   cliente Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   etapas  ModeloProcessoEtapa[]
+  // ATIVIDADES-C — processos aplicados com este modelo (RESTRICT: modelo com processo não sai).
+  processosArea ProcessoArea[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, nome])
@@ -659,6 +665,72 @@ model ModeloProcessoEtapa {
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, modelo_processo_id, ordem])
+  @@index([cliente_id, tipo_atividade_id])
+}
+
+// ---------------------------------------------------------------------------
+// ProcessoArea — ATIVIDADES-C: um Modelo de processo aplicado num pasto, com a
+// data de início. É o planejamento: NÃO lança atividade, NÃO marca etapa feita,
+// NÃO mexe em estoque, custo nem carência. `empresa_id` vem da área (nunca do
+// corpo); `area_nome` e `modelo_processo_nome` são o retrato do momento.
+// `situacao` ABERTO | CANCELADO é conferida no serviço (sem CHECK de domínio: a
+// fatia D acrescenta CONCLUIDO sem mexer no banco). Só 1 processo ABERTO por área:
+// índice único PARCIAL `ProcessoArea_area_aberto_key` (cliente_id, area_id)
+// WHERE situacao = 'ABERTO', criado só na migration (o Prisma não descreve índice
+// parcial). As datas previstas das etapas NÃO são gravadas: são calculadas.
+// ---------------------------------------------------------------------------
+model ProcessoArea {
+  id                   String   @id @default(cuid())
+  cliente_id           String   @db.VarChar(64)
+  empresa_id           String   @db.VarChar(64)
+  area_id              String   @db.VarChar(64)
+  area_nome            String   @db.VarChar(255)
+  modelo_processo_id   String   @db.VarChar(64)
+  modelo_processo_nome String   @db.VarChar(255)
+  data_inicio          DateTime @db.Date
+  area_trabalhada_ha   Decimal  @db.Decimal(14, 4)
+  situacao             String   @default("ABERTO") @db.VarChar(16)
+  motivo_cancelamento  String?  @db.VarChar(2000)
+  observacao           String?  @db.VarChar(2000)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  cliente Cliente             @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa Empresa             @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  area    AreaPastagem        @relation(fields: [cliente_id, area_id], references: [cliente_id, id], onDelete: Restrict)
+  modelo  ModeloProcesso      @relation(fields: [cliente_id, modelo_processo_id], references: [cliente_id, id], onDelete: Restrict)
+  etapas  ProcessoAreaEtapa[]
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, empresa_id, situacao])
+  @@index([cliente_id, area_id])
+  @@index([cliente_id, modelo_processo_id])
+}
+
+// ---------------------------------------------------------------------------
+// ProcessoAreaEtapa — ATIVIDADES-C: CÓPIA da etapa do modelo no momento de
+// aplicar (editar o modelo depois não muda o processo). Nesta fatia a etapa não
+// tem situação nem data real. Sai junto com o processo (CASCADE); o tipo de
+// atividade com etapa ligada não sai (RESTRICT).
+// ---------------------------------------------------------------------------
+model ProcessoAreaEtapa {
+  id                  String   @id @default(cuid())
+  cliente_id          String   @db.VarChar(64)
+  processo_area_id    String   @db.VarChar(64)
+  ordem               Int
+  tipo_atividade_id   String   @db.VarChar(64)
+  tipo_atividade_nome String   @db.VarChar(255)
+  dias_apos_anterior  Int      @default(0)
+  observacao          String?  @db.VarChar(2000)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  cliente       Cliente       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  processo      ProcessoArea  @relation(fields: [cliente_id, processo_area_id], references: [cliente_id, id], onDelete: Cascade)
+  tipoAtividade TipoAtividade @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@unique([cliente_id, processo_area_id, ordem])
   @@index([cliente_id, tipo_atividade_id])
 }
 
@@ -1003,6 +1075,8 @@ model AreaPastagem {
   // MAIKE-ENTREGA3 — a área numa reforma de pastagem.
   // D-PROD-219 — medições de forragem do pasto.
   medicoesForragem MedicaoForragem[]
+  // ATIVIDADES-C — processos aplicados no pasto (RESTRICT: área com processo não sai).
+  processosArea ProcessoArea[]
   @@unique([cliente_id, numero_area])
   @@unique([cliente_id, id])
   @@index([cliente_id, empresa_id])
@@ -1616,6 +1690,7 @@ model Empresa {
   // D-PROD-215 — culturas da fazenda.
   culturas               Cultura[]
   medicoesForragem       MedicaoForragem[]
+  processosArea          ProcessoArea[] // ATIVIDADES-C
   // D-PROD-190 — apontamentos de atividade da fazenda.
   // D-PROD-249 — as áreas das atividades da fazenda.
   // MAIKE-ENTREGA2 — os dados do plantio de pastagem.

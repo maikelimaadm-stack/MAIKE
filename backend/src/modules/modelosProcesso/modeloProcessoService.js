@@ -11,6 +11,7 @@ import {
   modeloProcessoNotFound,
   modeloProcessoNomeConflito,
   modeloProcessoInvalido,
+  modeloProcessoDeleteBlocked,
 } from '../../shared/errors/AppError.js';
 import {
   listarModelosProcesso,
@@ -23,6 +24,7 @@ import {
   excluirModeloProcessoPorId,
 } from './modeloProcessoRepository.js';
 import { diasPrevistosDasEtapas, duracaoPrevista } from './diasPrevistos.js';
+import { contarProcessosDoModelo } from '../processosArea/processoAreaRepository.js';
 
 export const VALE_PARA = Object.freeze(['PASTAGEM', 'LAVOURA', 'AMBOS']);
 export const DIAS_APOS_ANTERIOR_MAX = 365;
@@ -191,7 +193,10 @@ export const atualizar = async (contexto, id, entrada) => {
   });
 };
 
-/** Excluir é permitido nesta fatia (ainda não existe processo aplicado); as etapas saem junto (CASCADE). */
+/**
+ * Excluir: as etapas saem junto (CASCADE). ATIVIDADES-C: modelo já aplicado em área (processo aberto ou cancelado)
+ * não sai — inative (o banco também segura: FK RESTRICT).
+ */
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id */
 export const excluir = async (contexto, id) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -200,6 +205,7 @@ export const excluir = async (contexto, id) => {
   await prisma.$transaction(async (tx) => {
     const anterior = await buscarModeloProcesso(auth.clienteId, id, tx);
     if (!anterior) throw modeloProcessoNotFound();
+    if ((await contarProcessosDoModelo(tx, auth.clienteId, id)) > 0) throw modeloProcessoDeleteBlocked();
     await excluirModeloProcessoPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,
