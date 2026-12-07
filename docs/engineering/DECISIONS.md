@@ -12979,4 +12979,34 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - (b) as regras existem para `.mg-field`, travado, erro, cancelar e salvar;
   - (c) o bloco não define altura, espaçamento, largura nem exibição.
 
-<!-- Próxima decisão: D-PROD-454 -->
+## D-PROD-454 — Design System G3 com tema claro e escuro
+
+**Data:** 2026-12-07 · **Origem:** pedido do Maike (G3 aprovado; folha do Design System e painel do mapa V2).
+
+> **Numeração:** o marcador desta branch (criada da `main` com `Próxima decisão: D-PROD-454`) indicava a D-PROD-454, e a missão foi pedida com esse número. Antes do commit dos documentos, `node scripts/dev/proxima-decisao.mjs` (sem rede, só o marcador da `origin/main`) indicou **D-PROD-458**: a `main` já deu da D-PROD-454 à D-PROD-457 a outras PRs (UA pela regra da fazenda, "Mover" com o mapa abrindo, Modelo de processo e o "pular build"). **Antes do merge, esta decisão precisa ser renumerada** (regra A5): título, marcador, relatório, testes `*D454*` e comentários `D-PROD-454` do código desta branch.
+
+- **O que estava diferente:** cada parte da tela tinha o seu desenho de botão, campo, chip, menu e verde (cerca de 28 verdes), muitos com gradiente, brilho e sombra para dentro. As cores estavam escritas nos CSS, sem tema escuro.
+- **Decisão:** um Design System só, o **G3**, com tokens e dois temas.
+  - **Tokens** `--ds-*` em `src/styles/ds-tokens.css`: o claro em `:root`, o escuro em `[data-tema="escuro"]`. Cor literal só nesse arquivo. Os tokens antigos (`--b1-*`, `--mg-*`, `--mk-*`, `--mkq-*` e os da biblioteca de componentes de UI) apontam para os `--ds-*` em `src/styles/ds-legado.css`; no claro, o valor não muda.
+  - **Um verde só** (`--ds-acento`), para ação principal, foco, ligado/marcado e menu ativo. Texto sobre o verde em `--ds-acento-sobre`. Escolhido é neutro (`--ds-superficie-3`); nada de fundo verde cheio em chip, aba, segmentado, selo ou avatar.
+  - **Botões** planos em cápsula, borda de 1px, sombra `--ds-s1`, sem gradiente, sem `inset`, sem brilho. Primário `--ds-acento` com peso 700; secundário na superfície com `--ds-borda-forte`; destrutivo com texto `--ds-erro`.
+  - **Campos, seleção e busca** no mesmo desenho (borda fina, raio 14, foco verde com anel); busca em cápsula com a lupa à esquerda; seletor de empresa do cabeçalho em seletor compacto.
+  - **Menus, popovers, folhas, janelas e painéis sólidos**; menu superior com ativo em texto 600 e sublinhado verde de 2px; abas com a ativa em cápsula neutra.
+  - **Vidro só nas barras flutuantes** (cabeçalho e menu superior do computador, barra Cancelar/Salvar do cadastro, cabeçalho do celular e barras de baixo do celular), com volta ao sólido sem `backdrop-filter`, com `prefers-reduced-transparency` e em aparelho fraco (`html.ds-sem-vidro`: até 4 GB, até 4 núcleos, ou Android até o 9 sem informação de memória).
+  - **Painéis do Mapa Geral** (Pesagem, Morte, Mover…, editor no mapa) sólidos e sem escurecer o mapa: à direita com 400px no computador, folha de baixo com alça até 78% da altura no celular. Os botões do mapa saem da frente enquanto o painel está aberto (`src/lib/painelDoMapa.js`). As camadas do mapa não mudam.
+  - **Tema**: preferência `sistema` (padrão), `claro` ou `escuro`, guardada no aparelho (`localStorage`, chave `mk-tema`); o `<html>` recebe `data-tema`; o `index.html` aplica antes do primeiro desenho; segue a troca do aparelho e das outras abas. Seletor Sistema / Claro / Escuro no menu do usuário (`src/Layout.jsx`), igual no celular e no computador. O `dark:` do Tailwind passa a seguir o `data-tema`.
+  - **Fonte**: Inter (400–800) no mesmo link de fontes da DM Sans; o texto usa `--ds-fonte` (Inter, DM Sans e a fonte do aparelho de reserva — sem internet continua legível). Esta é a nova decisão que a D-PROD-175 pedia para trocar a família; a escala de tamanhos da D-PROD-175 não muda. O teste `tipografiaPreviaD175` passa a conferir a Inter carregada e aplicada.
+  - **Varredura**: cerca de 2.200 cores fixas dos CSS antigos viram o token do mesmo papel; classes de cor do Tailwind mais usadas ganham o par escuro em `src/styles/ds-tema-escuro.css` (só com `data-tema="escuro"`).
+- **Exceção de comportamento aprovada:** no celular, o registro em edição ganha a barra flutuante de baixo Cancelar/Salvar, que chama os mesmos handlers do ✕ e do ✓ do cabeçalho (que continuam). O conteúdo reserva o espaço da barra embaixo.
+- **O que não mudou:** tamanhos (computador: botão de barra 32px, campo 40px; celular: 44px e 48px), layout, ordem dos campos, textos, regras, dados, banco, migrações e backend.
+- **Onde vale:** `src/styles/ds-*.css`, importados em `src/index.css` (`ds-tokens.css` primeiro, `ds-legado.css` por último). Para vencer as regras antigas sem mexer nelas, as regras do DS levam cinco ids num `:not()` e `!important` onde o antigo tem; a limpeza fica para quando for segura. Guia para telas novas: [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md).
+- **Paridade (R14):** igual no app, no site no computador e no site no celular. A única coisa que depende do aparelho é o vidro em aparelho fraco, que vale igual no app e no site. `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/temaDesignSystemD454.test.js`, `designSystemBotoesCamposD454.test.js`, `designSystemSelecaoNavegacaoD454.test.js`, `designSystemVidroD454.test.js`, `designSystemMapaD454.test.js`, `temaEscuroVarreduraD454.test.js` e a guarda `guardaDesignSystemD454.test.js`:
+  - (a) cor literal (`#hex`, `rgb()`, `hsl()`) só em `ds-tokens.css`;
+  - (b) nenhuma sombra com `inset` nos `ds-*.css`;
+  - (c) nenhum gradiente em botão;
+  - (d) tema: padrão `sistema`, escolha no `localStorage`, `data-tema` sempre `claro` ou `escuro`, troca do aparelho e de outra aba.
+  Dez testes antigos de CSS passam a esperar o token com o mesmo papel (o claro resolve o mesmo valor).
+- **Relatório:** [`DESIGN-SYSTEM-G3-TEMAS-D454-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D454-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-455 -->
