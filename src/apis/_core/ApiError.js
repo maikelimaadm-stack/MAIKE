@@ -504,6 +504,7 @@ const mensagemDoTipoAtividadeEmUso = (erro) => {
  * ATIVIDADES-C — códigos cuja frase do servidor a tela mostra (ela diz QUAL área, QUAL etapa ou QUAL processo
  * aberto). Sem frase que sirva, fica a do catálogo.
  */
+/** @type {ReadonlyArray<string>} */
 const CODIGOS_COM_FRASE_DO_SERVIDOR = Object.freeze([
   API_ERROR_CODES.PROCESSO_AREA_INVALIDO,
   API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO,

@@ -256,7 +256,7 @@ export default function ProcessosArea() {
       return;
     }
     if (controller.editingItem?.id) {
-      if (controller.editingItem.situacao !== SITUACAO_ABERTO) {
+      if (/** @type {any} */ (controller.editingItem).situacao !== SITUACAO_ABERTO) {
         notifyWarning("Atenção", "Processo cancelado não pode ser editado.");
         return;
       }
@@ -271,12 +271,12 @@ export default function ProcessosArea() {
   };
 
   // O processo em foco: o registro aberto (gravado) ou a única linha marcada.
-  const alvo = useMemo(() => {
+  const alvo = /** @type {any} */ (useMemo(() => {
     if (controller.showForm) return controller.editingItem?.id ? controller.editingItem : null;
     const ids = controller.chrome.selectedIds;
     if (ids.length !== 1) return null;
     return controller.visibleRows.find((/** @type {any} */ p) => String(p.id) === String(ids[0])) ?? null;
-  }, [controller.showForm, controller.editingItem, controller.chrome.selectedIds, controller.visibleRows]);
+  }, [controller.showForm, controller.editingItem, controller.chrome.selectedIds, controller.visibleRows]));
   const alvoAberto = Boolean(alvo) && alvo.situacao === SITUACAO_ABERTO;
 
   /** Editar só o processo ABERTO (o cancelado não volta nem é editado). */
@@ -375,7 +375,7 @@ export default function ProcessosArea() {
         }}
         recordForm={
           <FormularioProcessoArea
-            key={`${controller.editingItem?.id ?? "processo-novo"}-${controller.editingItem?.situacao ?? ""}-${controller.formEpoch}`}
+            key={`${controller.editingItem?.id ?? "processo-novo"}-${/** @type {any} */ (controller.editingItem)?.situacao ?? ""}-${controller.formEpoch}`}
             variant="embedded"
             toolbarActions
             readOnly={!controller.isEditing}
