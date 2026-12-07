@@ -13102,4 +13102,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Aplicada em produção antes do merge, em 2026-12-07, com o GO escrito do proprietário, pelo caminho B (uma transação com guarda, o `migration.sql` e o registro em `_prisma_migrations`). Leituras: de 96 para 97 migrations concluídas, 0 abertas, checksum igual ao pinado.
 - **Relatório:** [`MAIKE-ATIVIDADES-B-REPORT.md`](./MAIKE-ATIVIDADES-B-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-457 -->
+## D-PROD-457 — O "pular build" da Vercel faz o build quando o último deploy não está no clone, em vez de falhar
+
+**Data:** 2026-12-07 · **Origem:** o deploy do admin no merge da PR #548 (`aa84908fb`) falhou com `fatal: bad object` no `ignoreCommand`; o proprietário pediu a correção · **Migration:** nenhuma · **Relatório:** [`MAIKE-VERCEL-IGNORE-SHA-REPORT.md`](./MAIKE-VERCEL-IGNORE-SHA-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-457 (o marcador da `main`, sem reserva). O marcador passa a D-PROD-458. Conferir de novo antes do merge (regra A5).
+
+- **Defeito:** a Vercel lê o `ignoreCommand` assim: 0 pula o build, 1 faz o build, qualquer outro código é falha. Quando o commit do último deploy bom (`VERCEL_GIT_PREVIOUS_SHA`) não está no clone raso, o `git diff` sai com 128 e o deploy falha. A D-PROD-275 já pedia "se ele não estiver no clone, o build roda".
+- **Decisão:** os `ignoreCommand` de `vercel.json` (site) e `apps/admin/vercel.json` (admin) conferem antes se o commit existe (`git cat-file -e`) e só saem com 0 ou 1: fora da `main`, 0; na `main`, 0 só quando o commit existe e nada mudou nos caminhos do projeto; em qualquer outro caso, 1 (falha aberta para publicar).
+- **Não muda:** os caminhos que cada projeto olha, o fato de só a `main` fazer build, código, banco, rotas, headers e funções.
+- **Testes:** `tests/smoke/vercelIgnoreCommand.test.js` (VI1 a VI8) roda os dois comandos num repositório git temporário; com os comandos antigos, os dois VI3 (SHA fora do clone) falham.
+
+<!-- Próxima decisão: D-PROD-458 -->
