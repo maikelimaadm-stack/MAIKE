@@ -210,6 +210,10 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // ATIVIDADES-B (Modelo de processo): a exclusão do tipo de atividade conta as etapas; sem a migration
   // `20261211100000_modelo_processo_cadastro`, excluir tipo de atividade e `/modelos-processo` respondem 500.
   ['ModeloProcessoEtapa', 'tipo_atividade_id'],
+  // ATIVIDADES-C (Processo na área): a exclusão da área e a do modelo de processo contam os processos; sem a migration
+  // `20261212100000_processo_area`, excluir área ou modelo de processo e `/processos-area` respondem 500.
+  ['ProcessoArea', 'modelo_processo_id'],
+  ['ProcessoAreaEtapa', 'tipo_atividade_id'],
 ]);
 
 /**

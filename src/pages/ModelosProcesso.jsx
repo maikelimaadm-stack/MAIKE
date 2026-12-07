@@ -6,7 +6,7 @@ import {
   notifySuccess,
   notifyWarning,
 } from "@/lib/maikeNotify";
-import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { API_ERROR_CODES, getApiErrorMessage } from "@/apis/_core/ApiError";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import FormularioModeloProcesso, {
   FORMULARIO_MODELO_PROCESSO_ID,
@@ -121,12 +121,23 @@ export default function ModelosProcesso() {
       if (excluidos.length) {
         notifyExclusoesEmpilhadas(excluidos.length, { singular: "Modelo de processo excluído" });
       }
-      if (bloqueados.length) {
+      // ATIVIDADES-C: o modelo já aplicado em área não sai (inative); o resto, atualize a lista.
+      const aplicados = bloqueados.filter((b) => b.code === API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED).length;
+      const outros = bloqueados.length - aplicados;
+      if (aplicados) {
         notifyError(
           "Atenção",
-          bloqueados.length === 1
+          aplicados === 1
+            ? "1 modelo de processo não pôde ser excluído: já foi aplicado em área. Inative-o em vez de excluir."
+            : `${aplicados} modelos de processo não puderam ser excluídos: já foram aplicados em área. Inative-os em vez de excluir.`,
+        );
+      }
+      if (outros) {
+        notifyError(
+          "Atenção",
+          outros === 1
             ? "1 modelo de processo não pôde ser excluído. Atualize a lista e tente de novo."
-            : `${bloqueados.length} modelos de processo não puderam ser excluídos. Atualize a lista e tente de novo.`,
+            : `${outros} modelos de processo não puderam ser excluídos. Atualize a lista e tente de novo.`,
         );
       }
     },
