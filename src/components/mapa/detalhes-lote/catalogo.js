@@ -953,7 +953,9 @@ const montarLote = (raw, ctx) => {
  *   cada lote e de cada categoria da área (D-PROD-191). Ícone por upload (ConfiguracaoIcone)
  *   não entra aqui.
  * - `regraUa`: como a fazenda calcula a UA (MAIKE-UA-FORRAGEM; sem ela, 1 UA = 450 kg de peso vivo).
- * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date, regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa }} p
+ * - `capacidade`: a capacidade CALCULADA do pasto no mês (`capacidadeDoMes`, D-PROD-458); sem ela a
+ *   capacidade fica em branco.
+ * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date, regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa, capacidade?: { ua?: number|null, uaHa?: number|null, crescimentoKgHaDia?: number|null, digitada?: number|null }|null }} p
  * @returns {ModeloDetalhes}
  */
 export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movimentacoes = [], categoriasManejo = [], hoje, regraUa = REGRA_UA_PESO, capacidade = null }) {
