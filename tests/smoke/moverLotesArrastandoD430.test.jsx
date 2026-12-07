@@ -306,7 +306,8 @@ describe("MA8 — arrastar sem faixa e a movimentação sozinha (pedido de 2026-
 
   it("no app que arrasta, mover é só arrastar: sem dois toques e sem faixa", () => {
     expect(mapaGeral).toContain("{moverPorToque && !editorAberto &&");
-    expect(mapaGeral).toContain("dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);");
+    // D-PROD-455: o mapa que arrasta nunca usa os dois toques (`comoMoverLotes`)
+    expect(mapaGeral).toContain("const moverPorToque = comoMover.porToque;");
   });
 
   it("arrastar e dois toques abrem só a janela de mover, sem os detalhes do pasto ao fundo", () => {
@@ -357,9 +358,9 @@ describe("MA7 — o selo de teste sem a linha dos tempos", () => {
 describe("MA9 — no app, arrastar sem ligar o Mover (pedido de 2026-12-03)", () => {
   const mapaGeral = readFileSync("src/pages/MapaGeral.jsx", "utf8");
   it("o lote arrasta sempre no app e o botão Mover some lá", () => {
-    expect(mapaGeral).toContain("const arrastaSempre = Boolean(mapaGoogle && mapaGoogleWeb?.arrastaLotes);");
+    expect(mapaGeral).toContain("const arrastaSempre = comoMover.arrastaSempre;");
     expect(mapaGeral).toContain("mapaGeralPermissions.mover_lotes && (dragLotesEnabled || arrastaSempre)");
-    expect(mapaGeral).toContain("focoAtivo === 'lotes' && !arrastaSempre}");
+    expect(mapaGeral).toContain("showMoverButton={comoMover.botao && focoAtivo === 'lotes'}");
   });
 });
 

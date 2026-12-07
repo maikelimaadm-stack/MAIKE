@@ -50,7 +50,7 @@ import { useVoltar } from "@/lib/app/botaoVoltar";
 import { useLocalizacaoNoMapa } from "@/components/mapa/useLocalizacaoNoMapa";
 import { boundsDasAreas, lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
 import { parseVertices } from "@/lib/geografia/coords.js";
-import { fraseDoLotePego, fraseDoMoverLotes, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
+import { comoMoverLotes, fraseDoLotePego, fraseDoMoverLotes, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
 import useBasemap from "../components/mapa/useBasemap";
 import BasemapAtribuicao from "../components/mapa/BasemapAtribuicao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -1221,8 +1221,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   // no pasto ou em qualquer lugar faz o de sempre, mesmo com o "Mover" ligado.
   // D-PROD-430 (5): no app que arrasta, o lote arrasta SEMPRE (com a permissão), sem ligar o "Mover"; o botão some.
   // D-PROD-445: o mapa do Google do site também arrasta (`arrastaLotes`): a mesma regra no app e no site.
-  const arrastaSempre = Boolean(mapaGoogle && mapaGoogleWeb?.arrastaLotes);
-  const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);
+  // D-PROD-455: com o mapa do Google ainda abrindo, nem o botão "Mover" nem a faixa (a escolha antiga "Mover ligado"
+  // mostrava a faixa dos dois toques no site até o mapa abrir).
+  const comoMover = comoMoverLotes({ mapaGoogle, mapa: mapaGoogleWeb, podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled });
+  const arrastaSempre = comoMover.arrastaSempre;
+  const moverPorToque = comoMover.porToque;
   const moverPorToqueRef = useRef(false);
   moverPorToqueRef.current = moverPorToque;
   const [lotePego, setLotePego] = useState(/** @type {null | { lotes: any[], areaId: string }} */ (null));
@@ -1798,7 +1801,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
           /* Mover só com a permissão que o faz funcionar: sem ela o toque só mudaria uma preferência gravada que o
              usuário não vê (PREF-04). D-PROD-385: e só na aba Lotes, a única que mostra os lotes. */
-          showMoverButton={mapaGeralPermissions.mover_lotes && focoAtivo === 'lotes' && !arrastaSempre}
+          showMoverButton={comoMover.botao && focoAtivo === 'lotes'}
           dragEnabled={dragLotesEnabled}
           onToggleDrag={() => {if (!mapaGeralPermissions.mover_lotes) return;setDragLotesEnabled((prev) => !prev);}}
           /* D-PROD-218: barra do topo ⚙ · Lotes · Pastos · Tarefas no lugar dos
