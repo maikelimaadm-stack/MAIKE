@@ -13070,6 +13070,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - **O mapa do Google ainda abrindo: nada, nem o botão nem a faixa**, porque ainda não se sabe se o lote arrasta.
   - O mapa do Google que arrasta (site e APK 9 em diante): o lote arrasta sempre, sem botão e sem faixa (D-PROD-430 e D-PROD-445).
   - O mapa do Google que não arrasta (APK antigo): o botão "Mover" e, ligado, os dois toques com a faixa (D-PROD-414).
+- **O APK de teste atrasado (conferido):** o APK de teste lê a atualização do canal de teste (D-PROD-381), que estava no merge da PR #529 (2026-12-05); as PRs #544 a #549 não tinham chegado a ele. O APK oficial estava em dia. O canal de teste é publicado de novo a partir desta branch e, daqui em diante, depois de cada merge.
 - **Não muda:** a escolha gravada "Mover ligado" continua guardada (só vale no outro mapa e no APK antigo); os dois toques, o arrastar e a janela "Mover Lotes" são os mesmos.
 - **Onde:** `src/domain/mapa/moverLotePorToque.js` (`comoMoverLotes`), `src/pages/MapaGeral.jsx` (o botão, a faixa e o arrastar usam a função).
 - **Testes:** `tests/smoke/moverLotesAoAbrirD455.test.js` (MV1 a MV6); as conferências do texto do Mapa Geral em `moverLotePorToqueD414.test.js` e `moverLotesArrastandoD430.test.jsx` passam a olhar a função.

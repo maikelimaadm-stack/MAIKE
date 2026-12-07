@@ -61,5 +61,19 @@ A função não pergunta se está no app: decide só pelo mapa aberto. Nenhum ar
 
 ## Outras diferenças entre o app e o site
 
-O proprietário citou "várias divergências", mas só esta foi descrita. As outras precisam ser listadas (de preferência com
+### O APK de teste estava atrasado
+
+- O APK oficial lê a atualização do próprio site (`/app-atualizacao/ultima.json`) e estava em dia: o mesmo commit do site.
+- O APK de teste lê a atualização do canal de teste (a Release `app-teste`, D-PROD-381), que só muda quando o workflow
+  `app-teste` roda. A última publicação era de 2026-12-05, do merge da PR #529.
+- Depois dela entraram no site as PRs #544, #545, #546, #547 e #549 (os formulários em cartões, o campo branco fino, a UA
+  e a forragem, entre outras). Nada disso tinha chegado ao APK de teste, por isso ele parecia diferente do site.
+- Correção: o canal de teste é publicado de novo a partir desta branch (a `main` mais esta correção). O APK de teste
+  baixa a atualização ao abrir e a aplica na abertura seguinte.
+- Regra que fica: depois de cada merge, publicar o canal de teste a partir da `main` (ou da branch seguinte), para o APK
+  de teste não ficar para trás.
+
+### As que faltam
+
+O proprietário citou "várias divergências". Além das duas acima, as outras precisam ser listadas (de preferência com
 captura de tela do app e do site) para virar missões próprias.
