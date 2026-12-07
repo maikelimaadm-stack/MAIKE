@@ -756,7 +756,7 @@ function LayoutShell({ children, currentPageName }) {
                         <ChevronDown className="w-3 h-3 opacity-50" />
                       </button>
 
-                      <div className="absolute left-0 mt-1 w-52 bg-white rounded-md shadow-lg border border-slate-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
+                      <div className="mk-topnav-sub absolute left-0 mt-1 w-52 bg-white rounded-md shadow-lg border border-slate-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
                         <div className="py-1">
                           {item.submenu.map((sub) => {
                             if (!sub.url) return null;
@@ -765,10 +765,10 @@ function LayoutShell({ children, currentPageName }) {
                                 key={sub.id}
                                 to={createPageUrl(sub.url)}
                                 onClick={(e) => aoClicarMenu(e, createPageUrl(sub.url))}
-                                className={`block px-4 py-2 text-xs hover:bg-[#FAFCFE] ${
+                                className={`mk-topnav-sub__item block px-4 py-2 text-xs ${
                                 location.pathname === createPageUrl(sub.url) ?
-                                'bg-emerald-50 text-emerald-800 font-medium' :
-                                'text-slate-700'}`
+                                'is-on' :
+                                ''}`
                                 }>
 
                                 {sub.title}
@@ -857,7 +857,7 @@ function LayoutShell({ children, currentPageName }) {
                         setSearchTerm("");
                       });
                     }}
-                    className="block px-3 py-2 text-sm hover:bg-emerald-50 rounded-md transition-colors">
+                    className="block px-3 py-2 text-sm hover:bg-[color:var(--ds-superficie-2)] rounded-md transition-colors">
 
                           <div className="font-medium text-slate-900">{page.title}</div>
                           <div className="text-xs text-slate-500">{categoria}</div>
