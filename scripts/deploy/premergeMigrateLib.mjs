@@ -285,7 +285,7 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // ATIVIDADES-B (Modelo de processo): EXPAND — 2 tabelas novas, ModeloProcesso e ModeloProcessoEtapa, com RLS, índices
   // tenant-first e 4 CHECKs nelas; a etapa aponta para o modelo (FK composta ON DELETE CASCADE) e para o TipoAtividade
   // (FK composta ON DELETE RESTRICT). Nenhuma tabela antiga muda.
-  '20261210100000_modelo_processo_cadastro': '4d5d92e4cc32b513a7883d37c2e534bef937f1a691e4f5c6f9630079cfcae34f',
+  '20261211100000_modelo_processo_cadastro': '4d5d92e4cc32b513a7883d37c2e534bef937f1a691e4f5c6f9630079cfcae34f',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([

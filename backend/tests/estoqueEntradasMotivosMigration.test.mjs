@@ -91,7 +91,7 @@ const NOME_TIPO_ATIVIDADE_CADASTRO = '20261208100000_tipo_atividade_cadastro';
 /** D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho (sai a coluna da LEITURACOCHO), também posterior. */
 const NOME_LEITURA_COCHO_ACESSO = '20261209100000_leitura_cocho_acesso_contract';
 // ATIVIDADES-B (Modelo de processo): EXPAND, a 96ª, depois do CONTRACT do acesso da leitura de cocho.
-const NOME_MODELO_PROCESSO_CADASTRO = '20261210100000_modelo_processo_cadastro';
+const NOME_MODELO_PROCESSO_CADASTRO = '20261211100000_modelo_processo_cadastro';
 const BANCO = 'maike_eem_teste';
 const PAPEL_BACKEND = 'maike_vercel';
 

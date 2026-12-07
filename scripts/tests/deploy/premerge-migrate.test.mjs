@@ -599,7 +599,7 @@ const CONTRACT_LCA = {
  * as 2 tabelas novas ModeloProcesso e ModeloProcessoEtapa, com RLS, índices tenant-first e 4 CHECKs; nenhuma tabela
  * antiga muda. A decisão fica fora do arquivo (renumerar não muda o checksum).
  */
-const NOME_MPC = '20261210100000_modelo_processo_cadastro';
+const NOME_MPC = '20261211100000_modelo_processo_cadastro';
 const RENOMES_REN = [['numero_lote', 'numero_entrada'], ['motivo_entrada', 'tipo'], ['area_entrada_id', 'area_destino_id'], ['area_entrada_nome', 'area_destino_nome']];
 const CONTRACT_REN = {
   migration: NOME_REN, decisao: 'D-PROD-415', tabelas_removidas: [], constraints_alargadas: [],

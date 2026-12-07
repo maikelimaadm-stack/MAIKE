@@ -1,6 +1,6 @@
 # MAIKE-ATIVIDADES-B — Cadastro de Modelo de processo
 
-**FATIA B — Modelo de processo · `claude/atividades-b-modelo-processo` · PR (número na abertura)**
+**FATIA B — Modelo de processo · `claude/atividades-b-modelo-processo` · PR #548**
 
 Decisão: o número D-PROD é pego **na hora do merge** (o próximo livre), como pedido; a entrada vai para
 `DECISIONS.md` nesse momento e este relatório recebe o número.
@@ -63,9 +63,11 @@ Decisão: o número D-PROD é pego **na hora do merge** (o próximo livre), como
 
 - `backend/prisma/schema.prisma`: models `ModeloProcesso` e `ModeloProcessoEtapa`; relações em `Cliente` e
   `TipoAtividade`.
-- `backend/prisma/migrations/20261210100000_modelo_processo_cadastro/migration.sql`: EXPAND puro (§6). O nome segue o
-  último já existente (`20261209…`); com o timestamp de hoje (2026-12-07) ele ficaria ANTES de migrations já aplicadas
-  em produção e quebraria a ordem.
+- `backend/prisma/migrations/20261211100000_modelo_processo_cadastro/migration.sql`: EXPAND puro (§6). Nasceu
+  `20261210100000_…`, logo depois do último já existente (com o timestamp de hoje, 2026-12-07, ficaria ANTES de
+  migrations já aplicadas). Na hora de aplicar, outra frente tinha aplicado `20261210100000_ua_forragem` em produção
+  com o mesmo timestamp; pela regra da missão, foi **renomeada para `20261211100000_…`**. O conteúdo não muda e o
+  checksum também não.
 
 **Servidor**
 
@@ -147,11 +149,12 @@ Decisão: o número D-PROD é pego **na hora do merge** (o próximo livre), como
 
 | Item | Valor |
 |---|---|
-| Migration | `20261210100000_modelo_processo_cadastro` (se colidir na hora do merge, renomear e repinar o hash) |
+| Migration | `20261211100000_modelo_processo_cadastro` (renomeada de `20261210100000_…` por colidir com `20261210100000_ua_forragem`, aplicada por outra frente) |
 | Natureza | **EXPAND puro**: 2 tabelas novas `ModeloProcesso` e `ModeloProcessoEtapa`, com RLS, índices tenant-first e 4 CHECKs. Nenhuma tabela antiga muda |
 | SHA-256 pinado | `4d5d92e4cc32b513a7883d37c2e534bef937f1a691e4f5c6f9630079cfcae34f` |
-| Antes (produção, leitura de 2026-12-07) | banco `7692130048193495360`; 95 concluídas, 0 abertas; a última é `20261209100000_leitura_cocho_acesso_contract` (checksum `1c07e99d…d340`); as 2 tabelas ausentes; 0 tipos de atividade |
-| Depois | **96** concluídas, 0 abertas, checksum igual ao pinado |
+| Antes (produção, leitura de 2026-12-07, logo antes de aplicar) | banco `7692130048193495360`; **96** concluídas, 0 abertas; a anterior da linha desta fatia é `20261209100000_leitura_cocho_acesso_contract` (checksum `1c07e99d…d340`) e a última é `20261210100000_ua_forragem` (checksum `d0f90b0e…dacb`, aplicada por outra frente às 18:42); 104 tabelas; as 2 tabelas ausentes; 0 tipos de atividade |
+| Aplicada | 2026-12-07, com o GO escrito do proprietário, pelo caminho B, numa única execução `BEGIN … COMMIT` |
+| Depois (leitura real) | **97** concluídas, 0 abertas; a última é `20261211100000_modelo_processo_cadastro` com o checksum pinado; 106 tabelas; as 2 com RLS ligado e a política `maike_backend_all` só para `maike_vercel`; `anon` sem leitura; 4 CHECKs; FKs da etapa: cliente `RESTRICT`, modelo `CASCADE`, tipo de atividade `RESTRICT`; 0 linhas |
 
 **Por que ANTES do merge:**
 
@@ -162,16 +165,16 @@ Decisão: o número D-PROD é pego **na hora do merge** (o próximo livre), como
 
 **Passos:**
 
-1. **Leituras antes:** 95 concluídas, 0 abertas, a última é a do acesso da leitura de cocho com o checksum acima; as 2
-   tabelas não existem. Qualquer desvio → **`RELEASE_BLOCKED`**.
+1. **Leituras antes:** 96 concluídas, 0 abertas; a do acesso da leitura de cocho e a `ua_forragem` com os
+   checksums acima; as 2 tabelas não existem. Qualquer desvio → **`RELEASE_BLOCKED`**.
 2. **Aplicar, só com o GO escrito do proprietário.** Caminho B (o mesmo da fatia A): uma única execução
    `BEGIN … COMMIT` com:
-   1. a guarda `DO $g$` (banco, 95/0, a anterior com o checksum, a nova ausente, as 2 tabelas ausentes);
+   1. a guarda `DO $g$` (banco, 96/0, as 2 anteriores com os checksums, a nova ausente, as 2 tabelas ausentes);
    2. o `migration.sql` byte a byte;
    3. o `INSERT` em `_prisma_migrations` com o checksum pinado.
 
    Fica registrado como desvio da D-PROD-74 só para esta migration.
-3. **Leituras depois:** 96 migrations, 0 abertas, checksum igual; as 2 tabelas com RLS ligado e a política
+3. **Leituras depois:** 97 migrations, 0 abertas, checksum igual; as 2 tabelas com RLS ligado e a política
    `maike_backend_all`; 4 CHECKs; FK da etapa para o modelo `CASCADE` e para o tipo de atividade `RESTRICT`; 0 linhas.
 4. **Merge:** depois do passo 3, com rebase na `main`, testes tocados de novo e CI verde.
 5. **Reversão (não executada):** `DROP TABLE "ModeloProcessoEtapa"` e `DROP TABLE "ModeloProcesso"`. Só os modelos

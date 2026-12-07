@@ -45,7 +45,7 @@ const NOME_TIPO_ATIVIDADE_CADASTRO = '20261208100000_tipo_atividade_cadastro';
 /** D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho (sai a coluna da LEITURACOCHO), posterior a esta. */
 const NOME_LEITURA_COCHO_ACESSO = '20261209100000_leitura_cocho_acesso_contract';
 // ATIVIDADES-B (Modelo de processo): EXPAND, a 96ª, depois do CONTRACT do acesso da leitura de cocho.
-const NOME_MODELO_PROCESSO_CADASTRO = '20261210100000_modelo_processo_cadastro';
+const NOME_MODELO_PROCESSO_CADASTRO = '20261211100000_modelo_processo_cadastro';
 /** D-PROD-437: as pastas posteriores a esta; sobem só antes do `migrate diff` (o schema do repositório já as tem). */
 const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_ren_teste';
