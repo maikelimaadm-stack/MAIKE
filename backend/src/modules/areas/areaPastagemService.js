@@ -190,7 +190,7 @@ const OCUPACOES_COM_GADO = Object.freeze(['Médio', 'Alto', 'Sobrepastoreado']);
  *    senão "Médio".
  *
  * @param {{capacidade_maxima?: unknown, status_ocupacao?: unknown}} area
- * @param {{cabecas: number, kg: number} | undefined} gado
+ * @param {{cabecas: number, kg: number, ua?: number} | undefined} gado `ua`: pela regra da fazenda (MAIKE-UA-FORRAGEM)
  * @returns {{quantidade_atual: number, status_ocupacao: string}}
  */
 export const derivarOcupacao = (area, gado) => {
