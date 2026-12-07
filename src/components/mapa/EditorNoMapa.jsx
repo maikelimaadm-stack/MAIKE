@@ -134,7 +134,7 @@ export default function EditorNoMapa({
   const [pontos, setPontos] = useState(/** @type {Array<{ lat: number, lng: number }>} */ ([]));
   /** a janela dos dados: de um desenho novo ou de um item que já existe (`item`) */
   const [janela, setJanela] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto", item?: any }} */ (null));
-  // D-PROD-454 (fase 6): no computador, a janela dos dados é o painel do mapa à direita, abaixo da barra do mapa.
+  // D-PROD-458 (fase 6): no computador, a janela dos dados é o painel do mapa à direita, abaixo da barra do mapa.
   usePainelDoMapa(Boolean(janela), CLASSE_PAINEL_EDITOR);
   /** a forma de um pasto ou de uma linha em edição no mapa */
   const [forma, setForma] = useState(/** @type {null | { tipo: "area" | "linha", item: any, estendendo: boolean, inicio: number, original?: Array<{ lat: number, lng: number }> }} */ (null));

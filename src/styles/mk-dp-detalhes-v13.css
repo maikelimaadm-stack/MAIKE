@@ -169,3 +169,10 @@
     transform: none;
   }
 }
+
+/* MAIKE-UA-FORRAGEM: o que falta para calcular os dias de pastejo (seção Pastejo). */
+.mk-dp .mk-dp-d13 .mk-dp-d13-pastejo__nota {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #6b7280;
+}

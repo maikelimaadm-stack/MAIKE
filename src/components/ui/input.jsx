@@ -10,7 +10,7 @@ const Input = React.forwardRef(
     (<input
       type={type}
       className={cn(
-        // Design System G3 (D-PROD-454): borda, raio, fundo, sombra e foco vêm de .ds-campo (ds-campos.css).
+        // Design System G3 (D-PROD-458): borda, raio, fundo, sombra e foco vêm de .ds-campo (ds-campos.css).
         "ds-campo flex h-9 w-full px-3 py-1 text-base file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground focus-visible:outline-none disabled:cursor-not-allowed md:text-sm",
         className
       )}

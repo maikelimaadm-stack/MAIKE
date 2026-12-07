@@ -120,10 +120,16 @@ export const API_ERROR_CODES = Object.freeze({
   // ATIVIDADES-A — cadastro de Tipo de atividade (recomeço depois da D-PROD-383).
   TIPO_ATIVIDADE_NOT_FOUND: 'TIPO_ATIVIDADE_NOT_FOUND',
   TIPO_ATIVIDADE_NAME_CONFLICT: 'TIPO_ATIVIDADE_NAME_CONFLICT',
-  // Ligado a tipos de tarefa ("Gera atividade"): não sai; inative.
+  // Em uso (tipo de tarefa com "Gera atividade" ou etapa de modelo de processo): não sai; inative.
   TIPO_ATIVIDADE_DELETE_BLOCKED: 'TIPO_ATIVIDADE_DELETE_BLOCKED',
   // Regra recusada: `details.field` diz qual campo e `details.reason`, por quê (texto por motivo).
   TIPO_ATIVIDADE_INVALIDO: 'TIPO_ATIVIDADE_INVALIDO',
+
+  // ATIVIDADES-B — cadastro de Modelo de processo (a receita de um serviço em etapas).
+  MODELO_PROCESSO_NOT_FOUND: 'MODELO_PROCESSO_NOT_FOUND',
+  MODELO_PROCESSO_NAME_CONFLICT: 'MODELO_PROCESSO_NAME_CONFLICT',
+  // Regra recusada: `details` traz `field`, `reason` e `etapa` (número da etapa); a frase do servidor já diz a etapa.
+  MODELO_PROCESSO_INVALIDO: 'MODELO_PROCESSO_INVALIDO',
 
   // Lançamento de Atividades (D-PROD-200): a ATIVIDADE (cabeçalho aberto) e o
   // APONTAMENTO do dia/turno. A tela age sobre cada um: relê (não encontrado,
@@ -277,8 +283,12 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.TIPO_ATIVIDADE_NAME_CONFLICT]:
     'Já existe um tipo de atividade com este nome neste grupo.',
   [API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED]:
-    'Este tipo de atividade está ligado a tipos de tarefa e não pode ser excluído. Inative-o em vez de excluir.',
+    'Este tipo de atividade está em uso (tipo de tarefa ou modelo de processo) e não pode ser excluído. Inative-o em vez de excluir.',
   [API_ERROR_CODES.TIPO_ATIVIDADE_INVALIDO]: 'O tipo de atividade foi recusado. Nada foi gravado.',
+  [API_ERROR_CODES.MODELO_PROCESSO_NOT_FOUND]:
+    'Este modelo de processo não foi encontrado. Atualize a lista e tente novamente.',
+  [API_ERROR_CODES.MODELO_PROCESSO_NAME_CONFLICT]: 'Já existe modelo de processo com este nome.',
+  [API_ERROR_CODES.MODELO_PROCESSO_INVALIDO]: 'O modelo de processo foi recusado. Confira as etapas. Nada foi gravado.',
   [API_ERROR_CODES.ATIVIDADE_NOT_FOUND]:
     'Esta atividade não foi encontrada nesta fazenda. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.PLANEJAMENTO_NOT_FOUND]:
@@ -418,6 +428,58 @@ const mensagemDoTipoAtividadeInvalido = (erro) => {
   return MENSAGENS[codigo];
 };
 
+/** Tamanho máximo da frase do servidor que a tela mostra (recusa do modelo de processo e do tipo de atividade em uso). */
+const MAX_FRASE_DO_SERVIDOR = 300;
+
+/**
+ * ATIVIDADES-B — a frase do servidor, arrumada para a tela, ou `null` quando não serve. Só para os códigos que a
+ * escolhem abaixo: texto de uma linha, curto e sem marcação; o "nada foi gravado" do fim vira frase própria.
+ * @param {ApiError} erro
+ * @returns {string|null}
+ */
+const fraseDoServidor = (erro) => {
+  const bruta = /** @type {any} */ (erro).cause?.message;
+  const frase = typeof bruta === 'string' ? bruta.trim() : '';
+  if (!frase || frase.length > MAX_FRASE_DO_SERVIDOR || /[\r\n<>]/.test(frase)) return null;
+  const nadaGravado = /[;.,]?\s*nada foi gravado\.?$/i.test(frase);
+  const corpo = frase.replace(/[;.,]?\s*nada foi gravado\.?$/i, '').replace(/[;.,\s]+$/, '');
+  if (!corpo) return null;
+  const comMaiuscula = corpo.charAt(0).toUpperCase() + corpo.slice(1);
+  return nadaGravado ? `${comMaiuscula}. Nada foi gravado.` : `${comMaiuscula}.`;
+};
+
+/**
+ * ATIVIDADES-B — texto da recusa do modelo de processo, ou `null` se o erro não é ela.
+ *
+ * Como a recusa da ação da tarefa (`tarefaAcoesNativePort`), esta mostra a frase do servidor: ela já diz a etapa e o
+ * que trocar ("etapa 3: o tipo de atividade está inativo: troque a etapa; nada foi gravado") e o catálogo do app não
+ * teria como dizer qual etapa. Sem frase que sirva, o número da etapa (`details.etapa`) com a frase do app, ou a geral.
+ * @param {ApiError} erro
+ * @returns {string|null}
+ */
+const mensagemDoModeloProcessoInvalido = (erro) => {
+  const codigo = API_ERROR_CODES.MODELO_PROCESSO_INVALIDO;
+  if (erro.code !== codigo) return null;
+  const doServidor = fraseDoServidor(erro);
+  if (doServidor) return /nada foi gravado/i.test(doServidor) ? doServidor : `${doServidor} Nada foi gravado.`;
+  const etapa = Number(/** @type {any} */ (erro.details ?? {}).etapa);
+  if (Number.isInteger(etapa) && etapa > 0) {
+    return `A etapa ${etapa} foi recusada: confira o tipo de atividade e os dias. Nada foi gravado.`;
+  }
+  return MENSAGENS[codigo];
+};
+
+/**
+ * ATIVIDADES-B — o tipo de atividade em uso: o servidor diz onde ("é etapa de modelo de processo"); a guarda do
+ * aparelho (sem frase do servidor) fica com a frase do catálogo.
+ * @param {ApiError} erro
+ * @returns {string|null}
+ */
+const mensagemDoTipoAtividadeEmUso = (erro) => {
+  if (erro.code !== API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED) return null;
+  return fraseDoServidor(erro) ?? MENSAGENS[API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED];
+};
+
 /** Falha transitória vale retentativa; erro de argumento e conflito, não. */
 const RETRYABLE = Object.freeze({
   [API_ERROR_CODES.PROVIDER_UNAVAILABLE]: true,
@@ -497,6 +559,10 @@ export const getApiErrorMessage = (erro, fallback = MENSAGEM_PADRAO) => {
     }
     const tipoAtividade = mensagemDoTipoAtividadeInvalido(erro);
     if (tipoAtividade) return tipoAtividade;
+    const modeloProcesso = mensagemDoModeloProcessoInvalido(erro);
+    if (modeloProcesso) return modeloProcesso;
+    const tipoEmUso = mensagemDoTipoAtividadeEmUso(erro);
+    if (tipoEmUso) return tipoEmUso;
     const conflito = mensagemDoConflitoDeVersao(erro);
     if (conflito) return conflito;
     if (typeof erro.message === 'string' && erro.message.trim()) {

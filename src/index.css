@@ -1,4 +1,4 @@
-/* D-PROD-454: tokens do Design System G3 primeiro (os outros CSS podem usar var(--ds-*)). */
+/* D-PROD-458: tokens do Design System G3 primeiro (os outros CSS podem usar var(--ds-*)). */
 @import "./styles/ds-tokens.css";
 @import "./styles/cadastro-base1.css";
 @import "./styles/cadastro-b1-portal.css";
@@ -21,25 +21,25 @@
 @import "./styles/base1-paleta-tailwind.css";
 @import "./styles/base1-design-ajustes.css";
 @import "./styles/base1-tipografia.css";
-/* D-PROD-454: Design System G3 — botões (fase 1), campos/seleção/busca (fase 2) chips/segmentado/status/toggles (fase 3) e menus/folhas/navegação/cabeçalhos (fase 4), depois dos CSS antigos. */
+/* D-PROD-458: Design System G3 — botões (fase 1), campos/seleção/busca (fase 2) chips/segmentado/status/toggles (fase 3) e menus/folhas/navegação/cabeçalhos (fase 4), depois dos CSS antigos. */
 @import "./styles/ds-botoes.css";
 @import "./styles/ds-campos.css";
 @import "./styles/ds-selecao.css";
 @import "./styles/ds-navegacao.css";
-/* D-PROD-454 (fase 5): vidro só nas barras flutuantes, com os fallbacks sólidos. */
+/* D-PROD-458 (fase 5): vidro só nas barras flutuantes, com os fallbacks sólidos. */
 @import "./styles/ds-vidro.css";
-/* D-PROD-454 (fase 6): painéis do Mapa Geral sólidos (V2) e o cromo do mapa em tokens. */
+/* D-PROD-458 (fase 6): painéis do Mapa Geral sólidos (V2) e o cromo do mapa em tokens. */
 @import "./styles/ds-mapa.css";
-/* D-PROD-454 (fase 7): tema escuro nas classes de cor do Tailwind (só com data-tema="escuro"). */
+/* D-PROD-458 (fase 7): tema escuro nas classes de cor do Tailwind (só com data-tema="escuro"). */
 @import "./styles/ds-tema-escuro.css";
-/* D-PROD-454: ponte dos tokens antigos para os --ds-* (por último). */
+/* D-PROD-458: ponte dos tokens antigos para os --ds-* (por último). */
 @import "./styles/ds-legado.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* D-PROD-454 (G3): Inter em todo o sistema (DM Sans fica de reserva em --ds-fonte). */
+/* D-PROD-458 (G3): Inter em todo o sistema (DM Sans fica de reserva em --ds-fonte). */
 body {
   font-family: var(--ds-fonte);
   letter-spacing: var(--ds-tracking);

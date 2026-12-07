@@ -24,10 +24,11 @@ import { ehMovimentoAtivo } from '@/domain/lotes/situacaoMovimento';
 import { calcularSituacaoPasto } from '@/domain/mapa/mapaGeralDerivados';
 import { figuraDaPosicao, figuraDoGrupo, mapaDeCategorias } from '@/assets/icones/lotes';
 import { categoriaDoGrupo, nomeDoGrupo } from '@/domain/rebanho/nomeDoGrupo';
+import { KG_POR_UA, REGRA_UA_PESO, descreverRegraUa, somarUa, uaDoGrupo } from '@/domain/pastagem/unidadeAnimal';
 
 export const VAZIO = '—';
-/** 1 UA = 450 kg de peso vivo — o mesmo de MapaInsights.jsx ("UA do animal = peso médio / 450"). */
-export const UA_KG = 450;
+/** 1 UA = 450 kg de peso vivo no modelo por peso (MAIKE-UA-FORRAGEM: a regra da fazenda decide; ver unidadeAnimal.js). */
+export const UA_KG = KG_POR_UA;
 /** Alerta "Pesagem atrasada" quando diasSemPesar > 60. */
 export const DIAS_PESAGEM_ATRASADA = 60;
 /** Alerta "Intervalo curto" quando o intervalo entre as 2 últimas pesagens < 28. */
@@ -413,7 +414,7 @@ export const CAMPOS_LOTE = [
     (m) => fmtNum(mediaPorCab(m.lotes, (l) => l.peso), 1)),
   campo('partCab', 'Lotação', '% área', 'participação nas cabeças da área', (l) => cel(fmtPct(l.partCab), ordemNum(l.partCab), l.partCab !== null ? { barra: l.partCab } : {}),
     (m) => (m.ctx.totalCab > 0 ? '100%' : '')),
-  campo('ua', 'Lotação', 'UA', 'peso vivo ÷ 450', (l) => cel(fmtNum(l.ua), ordemNum(l.ua)),
+  campo('ua', 'Lotação', 'UA', 'pela regra de UA da fazenda', (l) => cel(fmtNum(l.ua), ordemNum(l.ua)),
     (m) => (m.lotes.some((l) => l.ua !== null) ? fmtNum(m.ctx.uaTotal) : '')),
   campo('partUA', 'Lotação', '% lotação', 'participação na UA da área', (l) => cel(fmtPct(l.partUA), ordemNum(l.partUA), l.partUA !== null ? { barra: l.partUA } : {}),
     (m) => (m.ctx.uaTotal > 0 ? '100%' : '')),
@@ -673,8 +674,14 @@ const alertasDe = (p) => {
 
 // ─── Montagem do modelo ─────────────────────────────────────────────────────
 
-/** Totais crus de um conjunto de lotes/posições. @param {any[]} lista @param {Date} hoje */
-const agregados = (lista, hoje) => {
+/** Dica da UA total: a conta de sempre no padrão (por peso); senão a regra da fazenda. @param {import('@/domain/pastagem/unidadeAnimal').RegraUa} [regraUa] */
+const dicaDaUa = (regraUa) => (regraUa?.modelo === 'CATEGORIA' || regraUa?.modelo === 'PERCENTUAL_PV' ? descreverRegraUa(regraUa) : 'peso vivo ÷ 450');
+
+/**
+ * Totais crus de um conjunto de lotes/posições. A UA sai pela regra da fazenda (MAIKE-UA-FORRAGEM).
+ * @param {any[]} lista @param {Date} hoje @param {import('@/domain/pastagem/unidadeAnimal').RegraUa} [regraUa]
+ */
+const agregados = (lista, hoje, regraUa = REGRA_UA_PESO) => {
   let cab = 0;
   let cabComPeso = 0;
   let pesoVivo = 0;
@@ -688,11 +695,13 @@ const agregados = (lista, hoje) => {
     const e = dataLocal(l?.data_entrada);
     if (e && c > 0) { somaDias += Math.max(0, diasEntre(e, hoje)) * c; cabComDias += c; }
   }
+  const somaUa = somarUa(lista, regraUa);
   return {
     cab,
     pesoVivo,
     temPeso: cabComPeso > 0,
-    ua: pesoVivo / UA_KG,
+    temUa: somaUa.medidos > 0,
+    ua: somaUa.ua,
     pesoMedio: cabComPeso > 0 ? pesoVivo / cabComPeso : null,
     dias: cabComDias > 0 ? Math.round(somaDias / cabComDias) : null,
   };
@@ -704,12 +713,12 @@ const agregados = (lista, hoje) => {
  * @param {Map<string, any>} categoriasPorId Categorias de Manejo por id (subícone)
  * @returns {AreaVm}
  */
-const montarArea = (area, lista, hoje, categoriasPorId) => {
+const montarArea = (area, lista, hoje, categoriasPorId, regraUa = REGRA_UA_PESO) => {
   const hectares = positivo(area?.tamanho_hectares);
   const haPastejada = positivo(area?.area_pastejada);
   const ha = haPastejada ?? hectares; // efetiva, igual MapaInsights
-  const ag = agregados(lista, hoje);
-  const ua = ag.temPeso ? ag.ua : null;
+  const ag = agregados(lista, hoje, regraUa);
+  const ua = ag.temUa ? ag.ua : null;
   const uaHa = ua !== null && ha !== null ? ua / ha : null;
   const faixa = faixaDe(ag.cab, uaHa);
   const capacidade = positivo(area?.capacidade_maxima); // UA TOTAL da área (MapaInsights)
@@ -776,7 +785,7 @@ const montarArea = (area, lista, hoje, categoriasPorId) => {
     lotacao: [
       { chave: 'qtdLotes', rotulo: 'Qtd. Lotes', texto: fmtInt(lista.length) },
       { chave: 'qtdCab', rotulo: 'Qtd. Cabeças', texto: fmtInt(ag.cab) },
-      { chave: 'uaTotal', rotulo: 'UA total', texto: fmtNum(ua ?? (ag.cab > 0 ? null : 0)), dica: 'peso vivo ÷ 450' },
+      { chave: 'uaTotal', rotulo: 'UA total', texto: fmtNum(ua ?? (ag.cab > 0 ? null : 0)), dica: dicaDaUa(regraUa) },
       { chave: 'uaHa', rotulo: 'UA/ha', texto: fmtNum(uaHa), dot: faixa.cor, ...(faixa.rotuloLongo !== VAZIO ? { dica: faixa.rotuloLongo } : {}) },
       { chave: 'capacidade', rotulo: 'Capacidade (UA/ha)', texto: fmtNum(capUAha), dica: 'capacidade máxima ÷ hectares' },
       {
@@ -856,14 +865,14 @@ export function grupoDoItem(raw, hoje) {
 /**
  * Modelo de um lote/posição.
  * @param {any} raw
- * @param {{ hoje: Date, ha: number|null, totalCab: number, uaTotal: number, movimentacoes: any[], categoriasPorId: Map<string, any> }} ctx
+ * @param {{ hoje: Date, ha: number|null, totalCab: number, uaTotal: number, movimentacoes: any[], categoriasPorId: Map<string, any>, regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa }} ctx
  * @returns {LoteVm}
  */
 const montarLote = (raw, ctx) => {
   const cab = num(raw?.quantidade_cabecas) ?? 0;
   const peso = positivo(raw?.peso_medio_kg);
   const pesoTotal = peso !== null ? peso * cab : null;
-  const ua = pesoTotal !== null ? pesoTotal / UA_KG : null;
+  const ua = cab > 0 ? uaDoGrupo(raw, ctx.regraUa) : null;
   const entrada = dataLocal(raw?.data_entrada);
   // D-PROD-435: a categoria que a pessoa cadastrou, uma vez só (nunca "pasto · oficial" + manejo).
   const categoria = texto(categoriaDoGrupo(raw));
@@ -933,10 +942,11 @@ const montarLote = (raw, ctx) => {
  * - `categoriasManejo`: cache 'categoriasManejo' do mapa (lista ou Map por id) → subícone de
  *   cada lote e de cada categoria da área (D-PROD-191). Ícone por upload (ConfiguracaoIcone)
  *   não entra aqui.
- * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date }} p
+ * - `regraUa`: como a fazenda calcula a UA (MAIKE-UA-FORRAGEM; sem ela, 1 UA = 450 kg de peso vivo).
+ * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date, regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa }} p
  * @returns {ModeloDetalhes}
  */
-export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movimentacoes = [], categoriasManejo = [], hoje }) {
+export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movimentacoes = [], categoriasManejo = [], hoje, regraUa = REGRA_UA_PESO }) {
   const h = hoje instanceof Date && !Number.isNaN(hoje.getTime()) ? new Date(hoje) : new Date();
   h.setHours(0, 0, 0, 0);
   const lista = Array.isArray(lotes) ? lotes : [];
@@ -944,11 +954,11 @@ export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movim
   const movs = Array.isArray(movimentacoes) ? movimentacoes : [];
   const categoriasPorId = mapaDeCategorias(categoriasManejo);
 
-  const areaVm = montarArea(area, naArea, h, categoriasPorId);
+  const areaVm = montarArea(area, naArea, h, categoriasPorId, regraUa);
   const ha = areaVm.ha;
-  const ag = agregados(lista, h);
-  const lotesVm = lista.map((raw) => montarLote(raw, { hoje: h, ha, totalCab: ag.cab, uaTotal: ag.ua, movimentacoes: movs, categoriasPorId }));
-  const uaHa = ag.temPeso && ha !== null ? ag.ua / ha : null;
+  const ag = agregados(lista, h, regraUa);
+  const lotesVm = lista.map((raw) => montarLote(raw, { hoje: h, ha, totalCab: ag.cab, uaTotal: ag.ua, movimentacoes: movs, categoriasPorId, regraUa }));
+  const uaHa = ag.temUa && ha !== null ? ag.ua / ha : null;
 
   /** @type {ModeloDetalhes} */
   const modelo = {

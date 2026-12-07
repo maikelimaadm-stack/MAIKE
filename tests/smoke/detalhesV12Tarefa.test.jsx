@@ -593,7 +593,7 @@ describe("Outras aberturas e CSS", () => {
   it("o chip do status tem as cores do v12 no CSS da peça, sob .mk-dp", () => {
     const css = readFileSync("src/styles/mk-dp-tarefa.css", "utf8");
     const cores = {
-      // D-PROD-454: as cores do v12 viraram tokens --ds-* (mesmo papel; o escuro funciona).
+      // D-PROD-458: as cores do v12 viraram tokens --ds-* (mesmo papel; o escuro funciona).
       pendente: ["var\\(--ds-aviso-fundo\\)", "var\\(--ds-aviso-texto\\)"],
       andamento: ["var\\(--ds-info-fundo\\)", "var\\(--ds-info\\)"],
       concluida: ["var\\(--ds-acento-anel\\)", "var\\(--ds-acento-texto\\)"],

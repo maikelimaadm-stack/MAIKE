@@ -52,6 +52,8 @@ const ROTULOS = [
   "Altura de entrada (cm)",
   "Altura de saída (cm)",
   "Dias de descanso",
+  // MAIKE-UA-FORRAGEM: densidade da régua (o crescimento por mês é uma grade à parte, sem rótulo de campo).
+  "Densidade (kg MS/ha por cm)",
   "Ativo",
   "Observações",
 ];
@@ -96,7 +98,7 @@ afterEach(() => {
 });
 
 describe("CULT-FORM — formulário de cultura", () => {
-  it("CULT-FORM-1 — dez campos, nesta ordem; sem campo de fazenda, área ou lote", () => {
+  it("CULT-FORM-1 — onze campos, nesta ordem; sem campo de fazenda, área ou lote", () => {
     const { form } = montar();
     expect(rotulos(form)).toEqual(ROTULOS);
     expect(form.textContent).not.toMatch(/Fazenda|Empresa|Lote|Área/i);
@@ -135,6 +137,8 @@ describe("CULT-FORM — formulário de cultura", () => {
       altura_entrada_cm: "25.5",
       altura_saida_cm: "15",
       dias_descanso: null,
+      kg_ms_por_cm: null,
+      crescimento_kg_ms_ha_dia: null,
       observacoes: null,
       ativo: true,
     });

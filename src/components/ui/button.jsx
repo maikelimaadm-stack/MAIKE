@@ -4,7 +4,7 @@ import { cva } from "class-variance-authority";
 
 import { cn } from "@/lib/utils"
 
-// Design System G3 (D-PROD-454): cada variante leva um marcador `ds-btn--*` (primario | secundario |
+// Design System G3 (D-PROD-458): cada variante leva um marcador `ds-btn--*` (primario | secundario |
 // destrutivo | fantasma) que src/styles/ds-botoes.css pinta com os tokens --ds-*. O `default` continua
 // secundário (branco), como já era na tela desde D-PROD-147 — o `ghost` também; o verde fica para quem pede `bg-emerald`/`bg-green`.
 const buttonVariants = cva(

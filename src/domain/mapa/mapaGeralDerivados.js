@@ -7,9 +7,9 @@
  */
 import { filtroInclui, filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
 import { normalizarPrioridadeTarefa } from '@/lib/tarefas/prioridade';
+import { REGRA_UA_PESO, somarUa } from '@/domain/pastagem/unidadeAnimal';
 
 const TRANSFERENCIA = 'Transferência de Área';
-const UMA_UA_KG = 450;
 const DIA_MS = 86400000;
 
 /** @param {unknown} valor */
@@ -172,18 +172,12 @@ export const STATUS_OCUPACAO = Object.freeze(['Disponível', 'Médio', 'Alto', '
  *
  * @param {any} area
  * @param {any[]} lotesDaArea
+ * @param {import('@/domain/pastagem/unidadeAnimal').RegraUa} [regraUa]
  * @returns {'Disponível'|'Médio'|'Alto'|'Sobrepastoreado'}
  */
-export const statusOcupacaoDaArea = (area, lotesDaArea) => {
-  let cabecas = 0;
-  let ua = 0;
-  for (const lote of lotesDaArea || []) {
-    const cab = Number(lote?.quantidade_cabecas) || 0;
-    if (cab <= 0) continue;
-    cabecas += cab;
-    const peso = Number(lote?.peso_medio_kg) || 0;
-    if (peso > 0) ua += (peso * cab) / UMA_UA_KG;
-  }
+export const statusOcupacaoDaArea = (area, lotesDaArea, regraUa = REGRA_UA_PESO) => {
+  // MAIKE-UA-FORRAGEM: a UA de cada lote pela regra da fazenda (sem regra: 1 UA = 450 kg, como antes).
+  const { ua, cabecas } = somarUa(lotesDaArea, regraUa);
   if (cabecas <= 0) return 'Disponível';
   const capacidade = Number(area?.capacidade_maxima) || 0;
   if (capacidade > 0 && ua > 0) {
@@ -200,9 +194,10 @@ export const statusOcupacaoDaArea = (area, lotesDaArea) => {
 /**
  * @param {any[]} areas
  * @param {any[]} lotes lotes/posições ativos do mapa (com `area_atual_id`)
+ * @param {import('@/domain/pastagem/unidadeAnimal').RegraUa} [regraUa]
  * @returns {Record<string, string>}
  */
-export const statusOcupacaoPorArea = (areas, lotes) => {
+export const statusOcupacaoPorArea = (areas, lotes, regraUa = REGRA_UA_PESO) => {
   /** @type {Map<string, any[]>} */
   const porArea = new Map();
   for (const lote of lotes || []) {
@@ -212,7 +207,7 @@ export const statusOcupacaoPorArea = (areas, lotes) => {
   }
   /** @type {Record<string, string>} */
   const m = {};
-  for (const area of areas || []) m[area.id] = statusOcupacaoDaArea(area, porArea.get(area.id) || []);
+  for (const area of areas || []) m[area.id] = statusOcupacaoDaArea(area, porArea.get(area.id) || [], regraUa);
   return m;
 };
 

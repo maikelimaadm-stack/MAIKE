@@ -50,7 +50,7 @@ import { useVoltar } from "@/lib/app/botaoVoltar";
 import { useLocalizacaoNoMapa } from "@/components/mapa/useLocalizacaoNoMapa";
 import { boundsDasAreas, lerVisaoSalva } from "@/lib/maplibre/mapaGeralRender.js";
 import { parseVertices } from "@/lib/geografia/coords.js";
-import { fraseDoLotePego, fraseDoMoverLotes, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
+import { comoMoverLotes, fraseDoLotePego, fraseDoMoverLotes, toqueNoLoteAoMover, toqueNoPastoAoMover } from "@/domain/mapa/moverLotePorToque";
 import useBasemap from "../components/mapa/useBasemap";
 import BasemapAtribuicao from "../components/mapa/BasemapAtribuicao";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -65,6 +65,7 @@ import { mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
 import { fecharMapaGoogleAberto, limparMapaGoogleOrfao, marcarFalhaDoMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import { regraDeUa, uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
 
 /** D-PROD-366: o mapa do Google (nativo no app, Maps JavaScript API no site) só é carregado quando ligado. */
 const MapaGoogleNativo = componenteSobDemanda(() => import("@/components/mapa/MapaGoogleNativo.jsx"));
@@ -203,11 +204,14 @@ export default function MapaGeral({ ativo = true } = {}) {
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false
   });
-  const fusoFazenda = useMemo(() => {
+  const empresaDoMapa = useMemo(() => {
     const lista = Array.isArray(empresasQuery.data) ? empresasQuery.data : [];
-    const empresa = lista.find((e) => String(e?.id) === String(empresaSelecionadaId));
-    return typeof empresa?.fuso_horario === 'string' && empresa.fuso_horario ? empresa.fuso_horario : null;
+    return lista.find((e) => String(e?.id) === String(empresaSelecionadaId)) ?? null;
   }, [empresasQuery.data, empresaSelecionadaId]);
+  const fusoFazenda = useMemo(
+    () => (typeof empresaDoMapa?.fuso_horario === 'string' && empresaDoMapa.fuso_horario ? empresaDoMapa.fuso_horario : null),
+    [empresaDoMapa]
+  );
   const hoje = useDiaCivil(fusoFazenda);
 
   const mapRef = useRef(null);
@@ -566,6 +570,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-191: o ícone do lote vem do código, pela faixa de idade da Categoria de
   // Manejo de cada posição; a lista fica no cache do mapa e o ícone sai offline.
   const { data: categoriasManejo = [], refetch: refetchCategoriasManejo } = useQuery(createMapaQuery('categoriasManejo'));
+  // MAIKE-UA-FORRAGEM: a UA de cada lote pela regra da fazenda (por peso, por categoria ou por % do peso vivo).
+  const regraUa = useMemo(() => regraDeUa(empresaDoMapa, categoriasManejo), [empresaDoMapa, categoriasManejo]);
 
   useEffect(() => {
     iconesConfig.forEach((icone) => {
@@ -878,20 +884,19 @@ export default function MapaGeral({ ativo = true } = {}) {
     return m;
   }, [tiposPastagem]);
 
-  // Calcular UA por área (1 UA = 450 kg PV - padrão Embrapa)
+  // UA por área pela regra da fazenda (MAIKE-UA-FORRAGEM; sem escolha, 1 UA = 450 kg PV como antes).
   // Usa ÁREA EFETIVA (area_pastejada) para cálculo de UA/ha, não área total
   const uaPorAreaMap = useMemo(() => {
     const m = {};
     lotes.forEach((l) => {
       if (!l.area_atual_id) return;
       if (!m[l.area_atual_id]) m[l.area_atual_id] = { ua: 0, cabecas: 0 };
-      const peso = l.peso_medio_kg || 0;
       const cab = l.quantidade_cabecas || 0;
-      m[l.area_atual_id].ua += peso * cab / 450;
+      m[l.area_atual_id].ua += uaDoGrupo(l, regraUa) ?? 0;
       m[l.area_atual_id].cabecas += cab;
     });
     return m;
-  }, [lotes]);
+  }, [lotes, regraUa]);
 
   // Helper: retorna área efetiva (pastejada) se disponível, senão área total
   const getAreaEfetiva = useCallback((area) => {
@@ -910,7 +915,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // Ocupação pelos lotes que o próprio mapa mostra na área (o `status_ocupacao`
   // gravado na área ficava "Disponível" com lote ativo dentro).
-  const ocupacaoPorArea = useMemo(() => statusOcupacaoPorArea(areas, lotes), [areas, lotes]);
+  const ocupacaoPorArea = useMemo(() => statusOcupacaoPorArea(areas, lotes, regraUa), [areas, lotes, regraUa]);
 
   // D-PROD-221: farol de forragem de todos os pastos de uma vez (última medição, 15 dias).
   // D-PROD-223: sem medição válida, a estimativa pelos dias de descanso da cultura.
@@ -1216,8 +1221,11 @@ export default function MapaGeral({ ativo = true } = {}) {
   // no pasto ou em qualquer lugar faz o de sempre, mesmo com o "Mover" ligado.
   // D-PROD-430 (5): no app que arrasta, o lote arrasta SEMPRE (com a permissão), sem ligar o "Mover"; o botão some.
   // D-PROD-445: o mapa do Google do site também arrasta (`arrastaLotes`): a mesma regra no app e no site.
-  const arrastaSempre = Boolean(mapaGoogle && mapaGoogleWeb?.arrastaLotes);
-  const moverPorToque = Boolean(mapaGoogle && mapaGeralPermissions.mover_lotes && dragLotesEnabled && !mapaGoogleWeb?.arrastaLotes);
+  // D-PROD-455: com o mapa do Google ainda abrindo, nem o botão "Mover" nem a faixa (a escolha antiga "Mover ligado"
+  // mostrava a faixa dos dois toques no site até o mapa abrir).
+  const comoMover = comoMoverLotes({ mapaGoogle, mapa: mapaGoogleWeb, podeMover: Boolean(mapaGeralPermissions.mover_lotes), moverLigado: dragLotesEnabled });
+  const arrastaSempre = comoMover.arrastaSempre;
+  const moverPorToque = comoMover.porToque;
   const moverPorToqueRef = useRef(false);
   moverPorToqueRef.current = moverPorToque;
   const [lotePego, setLotePego] = useState(/** @type {null | { lotes: any[], areaId: string }} */ (null));
@@ -1793,7 +1801,7 @@ export default function MapaGeral({ ativo = true } = {}) {
           mapType={mapaGoogle ? mapType : mapTypeEfetivo} setMapType={setMapType}
           /* Mover só com a permissão que o faz funcionar: sem ela o toque só mudaria uma preferência gravada que o
              usuário não vê (PREF-04). D-PROD-385: e só na aba Lotes, a única que mostra os lotes. */
-          showMoverButton={mapaGeralPermissions.mover_lotes && focoAtivo === 'lotes' && !arrastaSempre}
+          showMoverButton={comoMover.botao && focoAtivo === 'lotes'}
           dragEnabled={dragLotesEnabled}
           onToggleDrag={() => {if (!mapaGeralPermissions.mover_lotes) return;setDragLotesEnabled((prev) => !prev);}}
           /* D-PROD-218: barra do topo ⚙ · Lotes · Pastos · Tarefas no lugar dos
@@ -2052,7 +2060,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       }
 
       <LancLoteDialogo open={showResumoRebanho && mapaGeralPermissions.visualizar_lotes} onOpenChange={setShowResumoRebanho} titulo="Resumo do Rebanho" lotes={hoje ? [{ nome: `Posição em ${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}` }] : undefined} largo somenteLeitura>
-          <PainelResumoRebanho posicoes={lotes} areas={areas} categoriasManejo={categoriasManejo} hoje={hoje} />
+          <PainelResumoRebanho posicoes={lotes} areas={areas} categoriasManejo={categoriasManejo} hoje={hoje} regraUa={regraUa} />
       </LancLoteDialogo>
 
       <LancLoteDialogo open={showDetalhesArea} onOpenChange={setShowDetalhesArea} titulo={selectedArea?.nome || "Detalhes da Área"} lotes={setorDaAreaSelecionada ? [{ nome: setorDaAreaSelecionada }] : undefined} largo somenteLeitura popupDesde="tablet">
@@ -2096,7 +2104,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
       <LancLoteDialogo open={showInsights} onOpenChange={setShowInsights} titulo="Insights do Mapa" largo somenteLeitura>
 
-          <MapaInsights lotes={lotesFiltrados} areas={areasFiltradas} eventosSupl={eventosSupl} pontosSuplementacao={pontosSuplementacaoDecorados} pontosReferencia={pontos} />
+          <MapaInsights lotes={lotesFiltrados} areas={areasFiltradas} eventosSupl={eventosSupl} pontosSuplementacao={pontosSuplementacaoDecorados} pontosReferencia={pontos} regraUa={regraUa} />
         </LancLoteDialogo>
     </div>);
 

@@ -1,6 +1,6 @@
-DESIGN SYSTEM G3 + TEMAS · branch feat/design-system-g3-temas · D-PROD-454
+DESIGN SYSTEM G3 + TEMAS · branch feat/design-system-g3-temas · D-PROD-458
 
-# Design System G3 com tema claro e escuro (D-PROD-454)
+# Design System G3 com tema claro e escuro (D-PROD-458)
 
 ## Pedido
 
@@ -21,8 +21,8 @@ handlers do ✕/✓) e o seletor de tema.
 | 5 | `ef6c0bf` | Vidro nas barras flutuantes com volta ao sólido (`ds-vidro.css`, `html.ds-sem-vidro`), barra de baixo Cancelar/Salvar do celular, fonte Inter |
 | 6 | `a59ab7d` | Painéis do Mapa Geral sólidos (V2), botões do mapa fora da frente do painel, cromo do mapa em tokens (`ds-mapa.css`, `src/lib/painelDoMapa.js`) |
 | 7 | `df13bce` | Varredura: cerca de 2.200 cores fixas dos CSS antigos viram tokens; classes de cor do Tailwind com par escuro (`ds-tema-escuro.css`) |
-| 8 | `07482d7` | Guarda: `tests/smoke/guardaDesignSystemD454.test.js` |
-| 9 | (este) | Guia `DESIGN-SYSTEM.md`, D-PROD-454, `CURRENT-STATE.md` e este relatório |
+| 8 | `07482d7` | Guarda: `tests/smoke/guardaDesignSystemD458.test.js` |
+| 9 | (este) | Guia `DESIGN-SYSTEM.md`, D-PROD-458, `CURRENT-STATE.md` e este relatório |
 
 ## O que foi conferido
 
@@ -57,16 +57,13 @@ aparelho fraco (memória, núcleos), que vale igual no app e no site. `config/pa
 
 ## Pendências
 
-- **Número da decisão.** A branch nasceu com `Próxima decisão: D-PROD-454`, mas a `main` já deu da D-PROD-454 à D-PROD-457
-  a outras PRs (`node scripts/dev/proxima-decisao.mjs` indicou D-PROD-458). Antes do merge, renumerar (regra A5): título e
-  marcador em `DECISIONS.md`, `CURRENT-STATE.md`, este relatório (nome do arquivo também), os testes `*D454*`, os
-  comentários `D-PROD-454` do código e o título da PR.
+- **Número da decisão.** Renumerada da D-PROD-454 para a D-PROD-458 depois de juntar a `main`, que deu da D-PROD-454 à D-PROD-457 a outras PRs (regra A5).
 - Limpeza dos `:not(#…)`/`!important` antigos, numa missão própria.
 
 ## Testes e gates
 
-- Testes novos: `temaDesignSystemD454`, `designSystemBotoesCamposD454`, `designSystemSelecaoNavegacaoD454`,
-  `designSystemVidroD454`, `designSystemMapaD454`, `temaEscuroVarreduraD454`, `guardaDesignSystemD454`.
+- Testes novos: `temaDesignSystemD458`, `designSystemBotoesCamposD458`, `designSystemSelecaoNavegacaoD458`,
+  `designSystemVidroD458`, `designSystemMapaD458`, `temaEscuroVarreduraD458`, `guardaDesignSystemD458`.
 - Ajustados: `tipografiaPreviaD175` (a família carregada e aplicada passa a ser a do DS) e dez testes de CSS que passam a
   esperar o token com o mesmo papel.
 - `npm run verify:all` (2026-12-07, depois da fase 9): todos os gates passam; `test:gates` 1185 aprovados, 0 falhas;

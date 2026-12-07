@@ -1,10 +1,10 @@
 /**
- * D-PROD-454 — Design System G3, fase 8: guarda dos CSS do DS e do tema.
+ * D-PROD-458 — Design System G3, fase 8: guarda dos CSS do DS e do tema.
  *   G1: cor literal (#hex, rgb(), hsl()) só em src/styles/ds-tokens.css; os outros ds-*.css usam var(--ds-*).
  *   G2: nenhuma sombra com `inset` (box-shadow e tokens de sombra), em nenhum ds-*.css.
  *   G3: nenhum gradiente em botão (regras de botão dos ds-*.css e tokens de botão).
  *   G4: o verificador pega o erro de verdade (CSS de exemplo com cada violação).
- *   G5: tema — preferência, localStorage, data-tema (complementa temaDesignSystemD454).
+ *   G5: tema — preferência, localStorage, data-tema (complementa temaDesignSystemD458).
  *
  * Só olha valores de declaração: `.text-\[\#16a34a\]` no seletor é nome de classe, não cor.
  */

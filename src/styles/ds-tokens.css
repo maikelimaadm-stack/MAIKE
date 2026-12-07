@@ -1,4 +1,4 @@
-/* Design System G3 — tokens (D-PROD-454). Fonte única das cores do sistema.
+/* Design System G3 — tokens (D-PROD-458). Fonte única das cores do sistema.
    Prefixo --ds-. Tema claro em :root; tema escuro em [data-tema="escuro"] no <html> (src/lib/tema).
    Cor literal (#hex, rgb(), hsl()) só aqui: os outros arquivos ds-*.css usam var(--ds-*). */
 :root{

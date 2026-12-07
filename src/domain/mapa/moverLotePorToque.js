@@ -64,3 +64,25 @@ export function fraseDoLotePego(pego, nomeDoPasto = "") {
 export function fraseDoMoverLotes(arrasta) {
   return arrasta ? "Mover lotes: segure o lote e arraste até o pasto de destino" : "Mover lotes: toque no lote que quer mover";
 }
+
+/**
+ * D-PROD-455: como o Mapa Geral oferece o mover dos lotes, a partir do mapa que está aberto. A mesma regra no app e no
+ * site (R14).
+ *  - Sem a permissão `mover_lotes`: nada.
+ *  - O outro mapa (só quando o Google não abriu nesta sessão): o botão "Mover" liga o arrastar, como sempre foi.
+ *  - O mapa do Google ainda abrindo (`mapa` vazio): nada, nem o botão nem a faixa, porque ainda não se sabe se o lote
+ *    arrasta. Antes, a escolha antiga "Mover ligado", gravada no aparelho, mostrava a faixa dos dois toques e o botão
+ *    no site até o mapa terminar de abrir.
+ *  - O mapa do Google que arrasta (site e APK 9 em diante): o lote arrasta sempre, sem o botão e sem a faixa.
+ *  - O mapa do Google que não arrasta (APK antigo): o botão "Mover" e, ligado, os dois toques com a faixa.
+ * @param {{ mapaGoogle: boolean, mapa: { arrastaLotes?: boolean } | null | undefined, podeMover: boolean, moverLigado: boolean }} p
+ * @returns {{ arrastaSempre: boolean, porToque: boolean, botao: boolean }}
+ */
+export function comoMoverLotes({ mapaGoogle, mapa, podeMover, moverLigado }) {
+  const nada = { arrastaSempre: false, porToque: false, botao: false };
+  if (!podeMover) return nada;
+  if (!mapaGoogle) return { ...nada, botao: true };
+  if (!mapa) return nada;
+  if (mapa.arrastaLotes) return { ...nada, arrastaSempre: true };
+  return { arrastaSempre: false, porToque: Boolean(moverLigado), botao: true };
+}

@@ -207,6 +207,43 @@ export const tipoAtividadeDeleteBlocked = (message, options) =>
     options
   );
 
+/** ATIVIDADES-B — o tipo de atividade é etapa de modelo de processo: não sai; inative. */
+export const tipoAtividadeUsadoEmModeloProcesso = () =>
+  tipoAtividadeDeleteBlocked(
+    'este tipo de atividade é etapa de modelo de processo e não pode ser excluído; inative-o',
+    { details: { motivo: 'modelo_processo' } }
+  );
+
+export const modeloProcessoNotFound = (message, options) =>
+  new AppError('MODELO_PROCESSO_NOT_FOUND', message || 'modelo de processo não encontrado', options);
+
+export const modeloProcessoNomeConflito = (message, options) =>
+  new AppError('MODELO_PROCESSO_NAME_CONFLICT', message || 'já existe modelo de processo com este nome', options);
+
+/** ATIVIDADES-B — frase de cada recusa de regra do Modelo de processo, por `reason`. */
+const MENSAGENS_MODELO_PROCESSO_INVALIDO = Object.freeze({
+  sem_etapas: 'o modelo precisa de pelo menos uma etapa',
+  nao_encontrado: 'o tipo de atividade não foi encontrado: escolha outro',
+  inativo: 'o tipo de atividade está inativo: troque a etapa',
+  incompativel: 'o tipo de atividade não serve para o "Vale para" do modelo: troque a etapa',
+});
+
+/**
+ * ATIVIDADES-B — regra do Modelo de processo recusada. A frase diz QUAL etapa (`details.etapa`).
+ * Tipo de atividade de outro tenant é `nao_encontrado`, como o inexistente (sem oráculo).
+ * @param {'sem_etapas'|'nao_encontrado'|'inativo'|'incompativel'} reason
+ * @param {number} [etapa] número da etapa (1..n)
+ */
+export const modeloProcessoInvalido = (reason, etapa) => {
+  const frase = MENSAGENS_MODELO_PROCESSO_INVALIDO[reason] ?? 'modelo de processo recusado';
+  const field = reason === 'sem_etapas' ? 'etapas' : 'tipo_atividade_id';
+  return new AppError(
+    'MODELO_PROCESSO_INVALIDO',
+    `${etapa ? `etapa ${etapa}: ` : ''}${frase}; nada foi gravado`,
+    { details: { field, reason, ...(etapa ? { etapa } : {}) } }
+  );
+};
+
 /**
  * ATIVIDADES-A — frase de cada recusa de regra do Tipo de atividade (e do "Gera atividade" do Tipo de tarefa),
  * por campo e `reason`.

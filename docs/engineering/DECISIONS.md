@@ -12979,11 +12979,146 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - (b) as regras existem para `.mg-field`, travado, erro, cancelar e salvar;
   - (c) o bloco não define altura, espaçamento, largura nem exibição.
 
-## D-PROD-454 — Design System G3 com tema claro e escuro
+## D-PROD-454 — UA pela regra da fazenda, régua em kg MS/ha calibrada, crescimento por mês e dias de pastejo
+
+**Data:** 2026-12-07 · **Origem:** pedido do Maike, depois da análise do app de referência ("ajustar tudo isso igual eles fazem").
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-454 (o marcador da `main`). O marcador passa a D-PROD-455. Conferir de novo antes do merge (regra A5).
+
+- **O que tinha antes:**
+  - A UA era sempre peso vivo ÷ 450, repetida em vários lugares (mapa, insights, resumo do rebanho, detalhe do lote, ocupação no servidor).
+  - A régua dava só a altura média e a situação do pasto. Não havia massa em kg de matéria seca (MS), crescimento, sobra alvo nem dias de pastejo.
+- **Decisão, em quatro partes** (no código, a missão se chama `MAIKE-UA-FORRAGEM`):
+  1. **UA pela regra da fazenda.** A fazenda escolhe, na tela Categorias de Manejo, um de três jeitos:
+     - **Por peso** (o padrão, quando a fazenda não escolhe): 1 UA = 450 kg. Os números de antes não mudam.
+     - **Por categoria:** cada categoria tem a sua "UA por cabeça". Se a categoria não tem esse valor, o sistema sugere um pela classe:
+       - bezerro 0,191;
+       - desmama 0,439;
+       - garrote, novilha ou boi 0,955;
+       - vaca 1,26;
+       - touro 1,91.
+
+       A classe sai do nome; sem pista no nome, sai da idade e do sexo. Outras espécies não têm sugestão e caem no peso.
+     - **Por % do peso vivo:** o gado come X% do peso vivo em MS por dia, e 1 UA = 10 kg de MS por dia. O padrão é 2,5%, e o valor aceito vai de 0,5% a 5%.
+
+     A regra vale em todo lugar que mostrava UA: as cores e a ocupação do mapa, os insights, o resumo do rebanho, o detalhe do lote e a ocupação calculada no servidor.
+  2. **Régua em kg MS/ha, por cultura.** Cada cultura tem uma densidade em kg MS/ha por cm. Vazia, vale a sugestão pelo grupo da espécie:
+
+     | Grupo | kg MS/ha por cm |
+     |---|---|
+     | Cynodon | 180 |
+     | Humidicola | 150 |
+     | Decumbens | 130 |
+     | Brachiaria | 120 |
+     | Leguminosa | 100 |
+     | Genérico | 100 |
+     | Panicum | 80 |
+     | Elefante | 60 |
+
+     As amostras de corte da própria fazenda ajustam a densidade. Entram as medições pela régua, com amostra, da mesma cultura e dos últimos 365 dias. A conta é (n × densidade da fazenda + 2 × partida) ÷ (n + 2), em que n é o número de amostras e a densidade da fazenda é Σ massa ÷ Σ altura.
+  3. **Crescimento por mês e sobra alvo.**
+     - Cada cultura guarda o crescimento de cada um dos 12 meses, em kg MS/ha por dia. Mês vazio usa a sugestão: o pico da espécie nas águas × o fator do mês, para o Brasil Central.
+     - Sobra alvo = altura de saída (do pasto ou da cultura) × densidade.
+  4. **Dias de pastejo e saída prevista.**
+     - Consumo = UA × 10 ÷ hectares.
+     - Dias = arredondado para baixo de (massa de hoje − sobra) ÷ (consumo − crescimento do mês), no máximo 300. Se o pasto cresce mais do que o gado come, mostra "300+".
+     - A massa de hoje parte da última medição pela régua de até 60 dias. Ela é projetada dia a dia: soma o crescimento e, nos dias com gado, tira o consumo. Fica entre 0 e um teto de altura de entrada × 1,5 × densidade.
+     - Saída prevista = hoje + dias.
+     - Pasto vazio: mostra a forragem disponível e quantas diárias de UA ela dá.
+
+     Aparece em dois lugares, com a mesma conta (`usePlanoDoPasto`): o painel Forragem do pasto e a seção "Pastejo" do Detalhes do Lote.
+- **Diferenças do app de referência, de propósito:**
+  - Lá, a régua vira massa por uma tabela fixa, feita para pastos de clima temperado. Aqui, vira massa pela densidade da cultura, ajustada com as amostras de corte da fazenda.
+  - As sugestões aqui são de pastagem tropical.
+- **Banco:** migration EXPAND `20261210100000_ua_forragem`, a 96ª. Ela traz 16 colunas anuláveis, sem DEFAULT:
+  - `Empresa`: `ua_modelo` e `ua_percentual_pv`;
+  - `CADCATEGORIA`: `ua_cabeca`;
+  - `CADCULTURAS`: `kg_ms_por_cm` e `crescimento_jan` … `crescimento_dez`.
+
+  As faixas são conferidas na API, porque a allowlist do EXPAND não aceita CHECK em tabela antiga. Foi aplicada em produção antes do merge, em 2026-12-07 às 18:42 UTC, com o GO do Maike, pelo caminho B (conector do banco). Produção passou de 95 para 96. O registro está em `docs/engineering/MAIKE-UA-FORRAGEM-RUNBOOK-RELEASE.md` §7.
+- **API:**
+  - `PUT /empresas/:id/unidade-animal`: exige a tela Categorias de Manejo com "editar" e é auditado. A mesma escolha não grava nem audita de novo.
+  - Categorias: `ua_cabeca`, de 0,01 a 5, com 3 casas.
+  - Culturas: `kg_ms_por_cm`, maior que 0 e até 1000, e `crescimento_kg_ms_ha_dia`, uma lista de 12 valores de 0 a 500.
+  - As áreas devolvem a cultura com a espécie, a densidade e o crescimento.
+  - O servidor tem uma cópia de `unidadeAnimal.js` em `backend/src/shared/pecuaria/`. Um teste confere que as duas são iguais.
+- **Paridade (R14):** igual no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Limites conhecidos:**
+  - A entrada do gado no pasto vem da `data_entrada` da posição, a mesma que o Detalhes do Lote usa para "dias no pasto".
+  - A UA usa o peso médio gravado, sem projetar o ganho.
+  - As sugestões são um ponto de partida: a fazenda ajusta.
+- **Testes:**
+  - `tests/smoke/uaForragem.test.jsx`: 21 testes (domínio e telas).
+  - `backend/tests/uaForragem.test.mjs`: 8 testes, com cópia igual, rota, permissão, auditoria, categoria, cultura e ocupação.
+  - Ajustes nos testes que listavam campos e colunas.
+  - Contas de migration para a 96ª.
+
+## D-PROD-455 — O "Mover" dos lotes não aparece enquanto o mapa do Google abre (site e app)
+
+**Data:** 2026-12-07 · **Origem:** o proprietário: "no meu web ainda mostra isso? Mover lotes: toque no lote que quer mover […] várias divergências entre os APKs e as webs" · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa (chega pela atualização do app) · **Relatório:** [`MAIKE-MOVER-AO-ABRIR-D455-REPORT.md`](./MAIKE-MOVER-AO-ABRIR-D455-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-455 (o marcador da `main`). O marcador passa a D-PROD-456. Conferir de novo antes do merge (regra A5).
+
+- **O que estava errado (conferido):**
+  - O site em produção já tem o código da D-PROD-445: o mapa do Google do site avisa que o lote arrasta (`arrastaLotes`), e aí não há botão "Mover" nem faixa.
+  - O app recebe o mesmo pacote do site (o manifesto da atualização aponta para o mesmo commit).
+  - O Mapa Geral só sabe que o lote arrasta **depois** que o mapa do Google termina de abrir. Até lá, o mapa vale vazio.
+  - Nesse intervalo, a regra antiga valia: com a escolha "Mover ligado" gravada no aparelho (de antes da D-PROD-445), aparecia a faixa "Mover lotes: toque no lote que quer mover" e o botão "Mover". Com internet lenta, o intervalo é longo; desde a D-PROD-445 não há mais como desligar essa escolha a não ser pelo "Sair" da própria faixa.
+- **Decisão:** a regra do mover sai do Mapa Geral e vira uma função pura, `comoMoverLotes`, a mesma no app e no site (R14):
+  - Sem a permissão `mover_lotes`: nada.
+  - O outro mapa (só quando o Google não abriu nesta sessão, D-PROD-445): o botão "Mover" liga o arrastar, como sempre.
+  - **O mapa do Google ainda abrindo: nada, nem o botão nem a faixa**, porque ainda não se sabe se o lote arrasta.
+  - O mapa do Google que arrasta (site e APK 9 em diante): o lote arrasta sempre, sem botão e sem faixa (D-PROD-430 e D-PROD-445).
+  - O mapa do Google que não arrasta (APK antigo): o botão "Mover" e, ligado, os dois toques com a faixa (D-PROD-414).
+- **O APK de teste atrasado (conferido):** o APK de teste lê a atualização do canal de teste (D-PROD-381), que estava no merge da PR #529 (2026-12-05); as PRs #544 a #549 não tinham chegado a ele. O APK oficial estava em dia. O canal de teste é publicado de novo a partir desta branch e, daqui em diante, depois de cada merge.
+- **Não muda:** a escolha gravada "Mover ligado" continua guardada (só vale no outro mapa e no APK antigo); os dois toques, o arrastar e a janela "Mover Lotes" são os mesmos.
+- **Onde:** `src/domain/mapa/moverLotePorToque.js` (`comoMoverLotes`), `src/pages/MapaGeral.jsx` (o botão, a faixa e o arrastar usam a função).
+- **Testes:** `tests/smoke/moverLotesAoAbrirD455.test.js` (MV1 a MV6); as conferências do texto do Mapa Geral em `moverLotePorToqueD414.test.js` e `moverLotesArrastandoD430.test.jsx` passam a olhar a função.
+
+## D-PROD-456 — Atividades, fatia B: cadastro de Modelo de processo
+
+**Data:** 2026-12-07 · **Origem:** pedido do proprietário ("FATIA B — Cadastro de Modelo de processo"), PR #548.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-456 na hora do merge: a D-PROD-454 foi da PR #549 (UA pela regra da fazenda) e a D-PROD-455 da PR #550 (o "Mover" ao abrir o mapa), que entraram antes. Esta é a D-PROD-456 e o marcador passa a D-PROD-457. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o Modelo de processo é a "receita" de um serviço em várias etapas, cadastrada uma vez.
+  - Modelo: nome obrigatório e único por cliente; "Vale para" PASTAGEM, LAVOURA ou AMBOS (padrão PASTAGEM); descrição; ativo.
+  - Etapa: ordem 1..n sem buraco, que o servidor renumera; o tipo de atividade (com o nome guardado na etapa); dias depois da anterior, de 0 a 365, e a etapa 1 sempre 0; observação.
+- **Regras:**
+  - Pelo menos 1 etapa.
+  - O tipo de atividade tem de ser do mesmo cliente, estar ativo e servir para o modelo. Modelo PASTAGEM aceita tipo PASTAGEM ou AMBOS; LAVOURA aceita LAVOURA ou AMBOS; AMBOS só aceita AMBOS. A recusa diz a etapa ("etapa N: …; nada foi gravado").
+  - O mesmo tipo pode aparecer em várias etapas.
+  - Gravar e editar numa transação só; editar troca a lista inteira de etapas.
+  - O dia previsto de cada etapa é a soma dos dias até ela. É calculado por uma função pura, igual no servidor e na tela, e **não é gravado**. A duração prevista é o dia da última etapa.
+  - Excluir o modelo leva as etapas junto.
+  - Inativar um tipo de atividade continua permitido. Editar um modelo com esse tipo pede trocar a etapa; só ligar ou desligar "Ativo" passa.
+  - Excluir um tipo de atividade usado em etapa é recusado com `TIPO_ATIVIDADE_DELETE_BLOCKED`, e a mensagem manda inativar.
+  - Renomear um tipo de atividade leva o nome novo às etapas.
+- **Fora desta fatia:** produto, dose, máquina e aplicar o modelo numa área.
+- **Tela:** "Modelos de Processo" nos cadastros, ao lado de Tipos de Atividade, no motor Base1, com componentes que já existiam. A lista mostra Nome, Vale para, Etapas, Duração prevista e Ativo. O formulário tem a lista de etapas: incluir, remover, subir e descer; o tipo vem filtrado por ativo e compatível; os dias com − e +, travados em 0 na etapa 1; observação; e "Dia X" em cada etapa. A permissão segue o padrão dos cadastros (`sup-modelos-de-processo`).
+- **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261211100000_modelo_processo_cadastro` é só EXPAND: 2 tabelas novas, `cliente_id`, índices que começam por `cliente_id`, 4 CHECKs e RLS. A FK da etapa para o modelo é `CASCADE`; para o tipo de atividade, `RESTRICT`.
+  - Nasceu `20261210100000_…` e foi renomeada porque outra frente aplicou `20261210100000_ua_forragem` em produção com o mesmo timestamp. O conteúdo e o checksum não mudaram.
+  - Aplicada em produção antes do merge, em 2026-12-07, com o GO escrito do proprietário, pelo caminho B (uma transação com guarda, o `migration.sql` e o registro em `_prisma_migrations`). Leituras: de 96 para 97 migrations concluídas, 0 abertas, checksum igual ao pinado.
+- **Relatório:** [`MAIKE-ATIVIDADES-B-REPORT.md`](./MAIKE-ATIVIDADES-B-REPORT.md).
+
+## D-PROD-457 — O "pular build" da Vercel faz o build quando o último deploy não está no clone, em vez de falhar
+
+**Data:** 2026-12-07 · **Origem:** o deploy do admin no merge da PR #548 (`aa84908fb`) falhou com `fatal: bad object` no `ignoreCommand`; o proprietário pediu a correção · **Migration:** nenhuma · **Relatório:** [`MAIKE-VERCEL-IGNORE-SHA-REPORT.md`](./MAIKE-VERCEL-IGNORE-SHA-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-457 (o marcador da `main`, sem reserva). O marcador passa a D-PROD-458. Conferir de novo antes do merge (regra A5).
+
+- **Defeito:** a Vercel lê o `ignoreCommand` assim: 0 pula o build, 1 faz o build, qualquer outro código é falha. Quando o commit do último deploy bom (`VERCEL_GIT_PREVIOUS_SHA`) não está no clone raso, o `git diff` sai com 128 e o deploy falha. A D-PROD-275 já pedia "se ele não estiver no clone, o build roda".
+- **Decisão:** os `ignoreCommand` de `vercel.json` (site) e `apps/admin/vercel.json` (admin) conferem antes se o commit existe (`git cat-file -e`) e só saem com 0 ou 1: fora da `main`, 0; na `main`, 0 só quando o commit existe e nada mudou nos caminhos do projeto; em qualquer outro caso, 1 (falha aberta para publicar).
+- **Não muda:** os caminhos que cada projeto olha, o fato de só a `main` fazer build, código, banco, rotas, headers e funções.
+- **Limite:** a Vercel recusa `ignoreCommand` com mais de 256 caracteres; o comando é escrito compacto (232 no site, 217 no admin).
+- **Testes:** `tests/smoke/vercelIgnoreCommand.test.js` (VI0 a VI8) confere o limite e roda os dois comandos num repositório git temporário; com os comandos antigos, os dois VI3 (SHA fora do clone) falham.
+
+## D-PROD-458 — Design System G3 com tema claro e escuro
 
 **Data:** 2026-12-07 · **Origem:** pedido do Maike (G3 aprovado; folha do Design System e painel do mapa V2).
 
-> **Numeração:** o marcador desta branch (criada da `main` com `Próxima decisão: D-PROD-454`) indicava a D-PROD-454, e a missão foi pedida com esse número. Antes do commit dos documentos, `node scripts/dev/proxima-decisao.mjs` (sem rede, só o marcador da `origin/main`) indicou **D-PROD-458**: a `main` já deu da D-PROD-454 à D-PROD-457 a outras PRs (UA pela regra da fazenda, "Mover" com o mapa abrindo, Modelo de processo e o "pular build"). **Antes do merge, esta decisão precisa ser renumerada** (regra A5): título, marcador, relatório, testes `*D454*` e comentários `D-PROD-454` do código desta branch.
+> **Numeração:** a branch nasceu da `main` com o marcador `Próxima decisão: D-PROD-454`, e o relatório e os testes saíram com esse número. Enquanto a branch estava aberta, a `main` deu da D-PROD-454 à D-PROD-457 a outras PRs (UA pela regra da fazenda, "Mover" com o mapa abrindo, Modelo de processo e o "pular build"). Depois de juntar a `main`, esta decisão foi renumerada para a **D-PROD-458** (regra A5): título, marcador, relatório, testes `*D458*` e comentários `D-PROD-458` do código. O marcador passa a D-PROD-459.
 
 - **O que estava diferente:** cada parte da tela tinha o seu desenho de botão, campo, chip, menu e verde (cerca de 28 verdes), muitos com gradiente, brilho e sombra para dentro. As cores estavam escritas nos CSS, sem tema escuro.
 - **Decisão:** um Design System só, o **G3**, com tokens e dois temas.
@@ -13001,12 +13136,12 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **O que não mudou:** tamanhos (computador: botão de barra 32px, campo 40px; celular: 44px e 48px), layout, ordem dos campos, textos, regras, dados, banco, migrações e backend.
 - **Onde vale:** `src/styles/ds-*.css`, importados em `src/index.css` (`ds-tokens.css` primeiro, `ds-legado.css` por último). Para vencer as regras antigas sem mexer nelas, as regras do DS levam cinco ids num `:not()` e `!important` onde o antigo tem; a limpeza fica para quando for segura. Guia para telas novas: [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md).
 - **Paridade (R14):** igual no app, no site no computador e no site no celular. A única coisa que depende do aparelho é o vidro em aparelho fraco, que vale igual no app e no site. `config/paridade-app-site.json` não muda.
-- **Testes:** `tests/smoke/temaDesignSystemD454.test.js`, `designSystemBotoesCamposD454.test.js`, `designSystemSelecaoNavegacaoD454.test.js`, `designSystemVidroD454.test.js`, `designSystemMapaD454.test.js`, `temaEscuroVarreduraD454.test.js` e a guarda `guardaDesignSystemD454.test.js`:
+- **Testes:** `tests/smoke/temaDesignSystemD458.test.js`, `designSystemBotoesCamposD458.test.js`, `designSystemSelecaoNavegacaoD458.test.js`, `designSystemVidroD458.test.js`, `designSystemMapaD458.test.js`, `temaEscuroVarreduraD458.test.js` e a guarda `guardaDesignSystemD458.test.js`:
   - (a) cor literal (`#hex`, `rgb()`, `hsl()`) só em `ds-tokens.css`;
   - (b) nenhuma sombra com `inset` nos `ds-*.css`;
   - (c) nenhum gradiente em botão;
   - (d) tema: padrão `sistema`, escolha no `localStorage`, `data-tema` sempre `claro` ou `escuro`, troca do aparelho e de outra aba.
   Dez testes antigos de CSS passam a esperar o token com o mesmo papel (o claro resolve o mesmo valor).
-- **Relatório:** [`DESIGN-SYSTEM-G3-TEMAS-D454-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D454-REPORT.md).
+- **Relatório:** [`DESIGN-SYSTEM-G3-TEMAS-D458-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D458-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-455 -->
+<!-- Próxima decisão: D-PROD-459 -->

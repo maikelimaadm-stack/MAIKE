@@ -1,5 +1,5 @@
 /**
- * D-PROD-454 — Design System G3, fase 6: painéis do Mapa Geral sólidos (V2) e o cromo do mapa em tokens.
+ * D-PROD-458 — Design System G3, fase 6: painéis do Mapa Geral sólidos (V2) e o cromo do mapa em tokens.
  *   M1: ds-mapa.css vem depois de ds-vidro.css e antes de ds-legado.css; sem cor literal, sem `inset`, sem gradiente,
  *       sem vidro (backdrop-filter só para desligar); toda regra com os cinco ids.
  *   M2: o lançamento é o painel (não o só leitura nem o amplo): classe no diálogo e no véu.

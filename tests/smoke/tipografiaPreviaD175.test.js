@@ -3,7 +3,7 @@
  * (prévia `maike-funzkhxes`, commit 836344f): DM Sans e os tamanhos de antes da D-PROD-167, com o mapa
  * como era antes da D-PROD-173. Este teste segura a volta: outra fonte ou outra escala só entra com nova decisão.
  *
- * D-PROD-454 (Design System G3) é essa nova decisão para a família: o G3 aprovado desenha em Inter. A Inter
+ * D-PROD-458 (Design System G3) é essa nova decisão para a família: o G3 aprovado desenha em Inter. A Inter
  * entra no MESMO link de fontes da DM Sans, o texto do sistema usa var(--ds-fonte) (Inter, com DM Sans e a
  * fonte do aparelho de reserva — o app sem internet continua legível). A escala de tamanhos não muda.
  */
@@ -22,7 +22,7 @@ const arquivos = (dir) =>
   });
 
 describe("fontes da prévia escolhida (D-PROD-175)", () => {
-  it("index.html carrega a Inter (G3, D-PROD-454) no mesmo link da DM Sans, sem Open Sans nem Lato", () => {
+  it("index.html carrega a Inter (G3, D-PROD-458) no mesmo link da DM Sans, sem Open Sans nem Lato", () => {
     const html = ler("index.html");
     expect(html).toMatch(/fonts\.googleapis\.com\/css2\?family=DM\+Sans[^"]*&family=Inter:wght@400\.\.800/);
     expect(html).not.toMatch(/Open\+Sans|family=Lato/);

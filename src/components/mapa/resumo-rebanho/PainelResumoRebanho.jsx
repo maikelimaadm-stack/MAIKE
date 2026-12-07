@@ -1,6 +1,7 @@
 import React from "react";
 import { DlUiProvider, useDlUi, COR, CartaoDl, PilulaTitulo } from "@/components/mapa/detalhes-lote/pecas";
-import { resumoDoRebanho, TODAS_FAZENDAS, DIAS_HORIZONTE, KG_POR_UA } from "@/domain/rebanho/resumoDoRebanho";
+import { resumoDoRebanho, TODAS_FAZENDAS, DIAS_HORIZONTE } from "@/domain/rebanho/resumoDoRebanho";
+import { REGRA_UA_PESO, descreverRegraUa } from "@/domain/pastagem/unidadeAnimal";
 import "@/styles/mk-detalhes-lote.css";
 
 /*
@@ -29,7 +30,7 @@ const EYEBROW = /** @type {React.CSSProperties} */ ({
 });
 
 /**
- * @param {{ posicoes: any[], areas: any[], categoriasManejo?: any[], hoje: string|null, abaInicial?: 'rebanho'|'pastos' }} props
+ * @param {{ posicoes: any[], areas: any[], categoriasManejo?: any[], hoje: string|null, abaInicial?: 'rebanho'|'pastos', regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa }} props
  */
 export default function PainelResumoRebanho(props) {
   return (
@@ -39,16 +40,16 @@ export default function PainelResumoRebanho(props) {
   );
 }
 
-/** @param {{ posicoes: any[], areas: any[], categoriasManejo?: any[], hoje: string|null, abaInicial?: 'rebanho'|'pastos' }} props */
-function Painel({ posicoes, areas, categoriasManejo = [], hoje, abaInicial = "rebanho" }) {
+/** @param {{ posicoes: any[], areas: any[], categoriasManejo?: any[], hoje: string|null, abaInicial?: 'rebanho'|'pastos', regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa }} props */
+function Painel({ posicoes, areas, categoriasManejo = [], hoje, abaInicial = "rebanho", regraUa = REGRA_UA_PESO }) {
   const ui = useDlUi();
   const idBase = `mk-rr-${React.useId().replace(/:/g, "")}`;
   const [aba, setAba] = React.useState(abaInicial);
   const [fazenda, setFazenda] = React.useState(TODAS_FAZENDAS);
 
   const resumo = React.useMemo(
-    () => resumoDoRebanho({ posicoes, areas, categoriasManejo, hoje, fazenda }),
-    [posicoes, areas, categoriasManejo, hoje, fazenda],
+    () => resumoDoRebanho({ posicoes, areas, categoriasManejo, hoje, fazenda, regraUa }),
+    [posicoes, areas, categoriasManejo, hoje, fazenda, regraUa],
   );
   // Uma fazenda do filtro que sumiu (troca de empresa) volta para "Todas".
   React.useEffect(() => {
@@ -111,7 +112,7 @@ function Painel({ posicoes, areas, categoriasManejo = [], hoje, abaInicial = "re
             {opcoesFazenda.length > 2 ? (
               <SeletorFazenda opcoes={opcoesFazenda} valor={fazenda} aoMudar={setFazenda} />
             ) : null}
-            {aba === "rebanho" ? <AbaRebanho resumo={resumo} /> : <AbaPastos resumo={resumo} />}
+            {aba === "rebanho" ? <AbaRebanho resumo={resumo} /> : <AbaPastos resumo={resumo} regraUa={regraUa} />}
             <p style={{ margin: "2px 2px 0", fontSize: 10, lineHeight: 1.4, color: COR.meta }}>
               Peso de hoje e de {DIAS_HORIZONTE} dias projetados pela curva de ganho. O ganho real aparece depois da segunda pesagem.
               {resumo.cabecasSemProjecao > 0
@@ -226,8 +227,8 @@ function AbaRebanho({ resumo }) {
   );
 }
 
-/** @param {{ resumo: import('@/domain/rebanho/resumoDoRebanho').ResumoRebanho }} props */
-function AbaPastos({ resumo }) {
+/** @param {{ resumo: import('@/domain/rebanho/resumoDoRebanho').ResumoRebanho, regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa }} props */
+function AbaPastos({ resumo, regraUa = REGRA_UA_PESO }) {
   const ui = useDlUi();
   const maxUa = Math.max(0, ...resumo.pastos.map((p) => p.uaHa ?? 0)) || 1;
   /** @type {React.CSSProperties} */
@@ -237,7 +238,7 @@ function AbaPastos({ resumo }) {
     <CartaoDl gap={0} padding="4px 10px">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 0 4px" }}>
         <PilulaTitulo>{`Pastos · ${resumo.pastos.length}`}</PilulaTitulo>
-        <span style={{ fontSize: 10, fontWeight: 600, color: COR.meta, whiteSpace: "nowrap" }}>{`Lotação em UA/ha · 1 UA = ${KG_POR_UA} kg`}</span>
+        <span style={{ fontSize: 10, fontWeight: 600, color: COR.meta, whiteSpace: "nowrap" }}>{`Lotação em UA/ha · ${descreverRegraUa(regraUa)}`}</span>
       </div>
       {resumo.pastos.length === 0 ? (
         <div style={{ padding: "8px 0", fontSize: 11, color: COR.meta }}>Nenhum animal no mapa.</div>

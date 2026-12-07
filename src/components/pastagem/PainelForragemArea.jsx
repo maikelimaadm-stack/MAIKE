@@ -14,6 +14,9 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { ROTULO_SITUACAO, parametrosDoPasto } from "@/domain/pastagem/medicaoForragem";
 import { DIAS_VALIDADE_FORRAGEM, estimativaDoPasto, farolDaMedicao, farolQueVale } from "@/domain/pastagem/farolForragem";
 import { Acao, Cartao, Linha, TituloBloco } from "@/components/mapa/detalhes-lote/blocos";
+import { massaDaMedicao } from "@/domain/pastagem/massaDeForragem";
+import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
+import PlanoPastejoLinhas from "./PlanoPastejoLinhas";
 
 /** Cores das bolinhas da situação no desenho v12 (as mesmas do 🔴🟡🟢🟣 do formulário). */
 const COR_SITUACAO = Object.freeze({ RAPADO: "#dc2626", DESCANSO: "#f59e0b", PRONTO: "#16a34a", PASSOU: "#7c3aed" });
@@ -29,12 +32,20 @@ const fmtCm = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 
 const fmtInt = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 const dia = (m) => formatarDia(String(m?.data_medicao ?? "").slice(0, 10));
 
-/** Resumo de uma medição numa linha: método, média, situação e MS. @param {any} m */
-export const resumoDaMedicao = (m) => {
+/**
+ * Resumo de uma medição numa linha: método, média, situação e MS. MAIKE-UA-FORRAGEM: com a densidade da régua
+ * (kg MS/ha por cm), a régua sem amostra de corte mostra a massa estimada ("≈ 2.400 kg MS/ha").
+ * @param {any} m @param {number|null} [kgMsPorCm]
+ */
+export const resumoDaMedicao = (m, kgMsPorCm = null) => {
   const partes = [m.metodo === "OLHO" ? "No olho" : `Régua ${fmt(m.altura_media_cm)} cm`];
   if (m.situacao) partes.push(ROTULO_SITUACAO[m.situacao] ?? m.situacao);
   if (m.massa_seca_kg_ha !== null && m.massa_seca_kg_ha !== undefined) partes.push(`${fmtInt(m.massa_seca_kg_ha)} kg MS/ha`);
   else if (m.massa_verde_kg_ha !== null && m.massa_verde_kg_ha !== undefined) partes.push(`${fmtInt(m.massa_verde_kg_ha)} kg/ha verde`);
+  else {
+    const estimada = kgMsPorCm ? massaDaMedicao(m, kgMsPorCm) : null;
+    if (estimada) partes.push(`≈ ${fmtInt(estimada.kg_ms_ha)} kg MS/ha`);
+  }
   return partes.join(" · ");
 };
 
@@ -125,6 +136,9 @@ export default function PainelForragemArea({ area }) {
   const parametros = useMemo(() => parametrosDoPasto(area, cultura), [area, cultura]);
   // D-PROD-221: o mesmo farol que pinta o pasto no modo "Forragem" do mapa (D-PROD-223: com a estimativa).
   const farol = useMemo(() => farolQueVale(ultima ? farolDaMedicao(ultima, hoje) : null, estimativa), [ultima, hoje, estimativa]);
+  // MAIKE-UA-FORRAGEM: massa de hoje, sobra alvo, crescimento, lotação, dias de pastejo e saída prevista.
+  const plano = usePlanoDoPasto({ area, cultura, hoje });
+  const kgMsPorCm = plano?.densidade?.kg_ms_por_cm ?? null;
   const textoParametros = [
     parametros.altura_entrada_cm !== null ? `entrada ${fmtCm(parametros.altura_entrada_cm)} cm (${ORIGEM[parametros.origem.altura_entrada_cm]})` : null,
     parametros.altura_saida_cm !== null ? `saída ${fmtCm(parametros.altura_saida_cm)} cm (${ORIGEM[parametros.origem.altura_saida_cm]})` : null,
@@ -140,7 +154,7 @@ export default function PainelForragemArea({ area }) {
   };
 
   const excluir = async (m) => {
-    const ok = await confirmarExclusao(`Excluir a medição de ${dia(m)} (${resumoDaMedicao(m)})?`);
+    const ok = await confirmarExclusao(`Excluir a medição de ${dia(m)} (${resumoDaMedicao(m, kgMsPorCm)})?`);
     if (!ok) return;
     try {
       await excluirMedicaoForragem(m.id);
@@ -160,6 +174,7 @@ export default function PainelForragemArea({ area }) {
           area={area}
           cultura={cultura}
           hoje={hoje}
+          kgMsPorCm={kgMsPorCm}
           onCancel={() => setAberto(false)}
           onSaved={async () => {
             setAberto(false);
@@ -206,10 +221,11 @@ export default function PainelForragemArea({ area }) {
         {estimativa?.emPastejo ? (
           <Linha data-testid="forragem-em-pastejo" rotulo="Em pastejo" sub="lote no pasto agora (sem estimativa pelos dias de descanso)" />
         ) : null}
+        <PlanoPastejoLinhas plano={plano} hoje={hoje} />
         {ultima ? (
           <Linha
             data-testid="ultima-medicao"
-            rotulo={resumoDaMedicao(ultima)}
+            rotulo={resumoDaMedicao(ultima, kgMsPorCm)}
             sub={ultima.observacoes || null}
             bolinha={ultima.situacao ? COR_SITUACAO[ultima.situacao] : null}
             valor={`${dia(ultima)}${ultima.registrado_por_nome ? ` · ${ultima.registrado_por_nome}` : ""}`}
@@ -228,7 +244,7 @@ export default function PainelForragemArea({ area }) {
                   bolinha={m.situacao ? COR_SITUACAO[m.situacao] : null}
                   valor={
                     <>
-                      {resumoDaMedicao(m)}
+                      {resumoDaMedicao(m, kgMsPorCm)}
                       <Acao tom="perigo" onClick={() => excluir(m)} aria-label={`Excluir a medição de ${dia(m)}`}>
                         Excluir
                       </Acao>
