@@ -26,6 +26,8 @@
 @import "./styles/ds-campos.css";
 @import "./styles/ds-selecao.css";
 @import "./styles/ds-navegacao.css";
+/* D-PROD-454 (fase 5): vidro só nas barras flutuantes, com os fallbacks sólidos. */
+@import "./styles/ds-vidro.css";
 /* D-PROD-454: ponte dos tokens antigos para os --ds-* (por último). */
 @import "./styles/ds-legado.css";
 
@@ -33,8 +35,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* D-PROD-454 (G3): Inter em todo o sistema (DM Sans fica de reserva em --ds-fonte). */
 body {
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ds-fonte);
+  letter-spacing: var(--ds-tracking);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 

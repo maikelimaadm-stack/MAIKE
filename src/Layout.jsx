@@ -529,6 +529,8 @@ function LayoutShell({ children, currentPageName }) {
 
   const mobileHeaderBorder = mobileMenuOpen || !shellMobile.listChrome || Boolean(mobileRecord?.editing);
   const mostrarNavInferior = !mobileRecord;
+  // D-PROD-454 (G3): no celular, o registro em edição ganha a barra de baixo Cancelar/Salvar — os mesmos ✕/✓ do cabeçalho.
+  const mostrarBarraDeBaixo = Boolean(mobileRecord?.editing && mobileRecord.formId);
   // Deslizar da borda esquerda = o mesmo voltar do cabeçalho (registro → lista, tela → módulo).
   useDeslizarParaVoltar({ ativo: Boolean(mobileBack), onVoltar: mobileBack?.run, alvoRef: mainRef });
   // Com uma janela aberta (lançamento, histórico, detalhes, folha), o mesmo gesto a fecha.
@@ -741,7 +743,7 @@ function LayoutShell({ children, currentPageName }) {
 
       <nav
         aria-label="Módulos"
-        className={`mk-topnav flex-none bg-white transition-all duration-300 hidden lg:block ${menuOculto ? 'lg:h-0 lg:overflow-hidden lg:border-0 lg:py-0' : ''}`}>
+        className={`mk-topnav flex-none bg-white transition-all duration-300 hidden lg:block ${menuOculto ? 'mk-topnav--oculto lg:h-0 lg:overflow-hidden lg:border-0 lg:py-0' : ''}`}>
         <div className="max-w-[1600px] mx-auto px-4">
           <div className="flex items-center gap-0.5 h-10">
             <div className="hidden lg:flex items-center gap-0.5">
@@ -916,7 +918,7 @@ function LayoutShell({ children, currentPageName }) {
             </button>;
         })}
       </nav>
-      <main ref={mainRef} className={`${telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "pb-[calc(66px+env(safe-area-inset-bottom))]" : "pb-0"}`}>
+      <main ref={mainRef} className={`${telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "pb-[calc(66px+env(safe-area-inset-bottom))]" : "pb-0"}${mostrarBarraDeBaixo ? " ds-com-barra-baixo" : ""}`}>
         <div className="relative h-full min-h-0 overflow-hidden">
           {paginaLiberada ? children : permissoesCarregadas ?
           <div role="alert" data-testid="acesso-sem-tela" className="mx-auto max-w-md p-6 text-center text-sm text-slate-700">
@@ -969,6 +971,23 @@ function LayoutShell({ children, currentPageName }) {
           })}
         </div>
       </MobileSheet>
+
+      {/* Barra de baixo do registro em edição (celular, G3): Cancelar = ✕ Descartar, Salvar = ✓ do cabeçalho. */}
+      {mostrarBarraDeBaixo ?
+      <div className="ds-barra-baixo md:hidden" data-testid="barra-baixo-edicao">
+          <button type="button" className="ds-barra-baixo__cancelar" onClick={() => mobileRecord.onBack?.()}>
+            Cancelar
+          </button>
+          <button
+          type="submit"
+          form={mobileRecord.formId}
+          className="ds-barra-baixo__salvar"
+          data-permissao-explicita={mobileRecord.permissaoExplicita ? "" : undefined}
+          disabled={mobileRecord.saving}>
+            {mobileRecord.saving ? "Salvando…" : "Salvar"}
+          </button>
+        </div> :
+      null}
 
       {/* Navegação inferior do celular — vidro, some com registro aberto */}
       {mostrarNavInferior ?

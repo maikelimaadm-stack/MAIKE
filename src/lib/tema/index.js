@@ -79,6 +79,41 @@ export function salvarPreferenciaTema(preferencia) {
   return p;
 }
 
+/*
+ * Vidro das barras flutuantes (D-PROD-454, fase 5). O desfoque custa GPU: em aparelho fraco as barras
+ * ficam com a superfície sólida. A classe vai no <html> e src/styles/ds-vidro.css troca os tokens
+ * --ds-vidro-* / --ds-blur-* por sólidos. Vale igual no app e no site (é o aparelho, não a plataforma — R14).
+ * O script inline de index.html repete a mesma regra antes do primeiro desenho.
+ */
+export const CLASSE_SEM_VIDRO = "ds-sem-vidro";
+
+/**
+ * Aparelho fraco para o vidro? Até 4 GB de memória ou até 4 núcleos; Android antigo (até o 9) sem
+ * informação de memória também conta como fraco.
+ * @param {{ deviceMemory?: number, hardwareConcurrency?: number, userAgent?: string } | undefined} [nav]
+ */
+export function aparelhoSemVidro(nav = typeof navigator === "undefined" ? undefined : navigator) {
+  if (!nav) return false;
+  const memoria = Number(nav.deviceMemory);
+  const nucleos = Number(nav.hardwareConcurrency);
+  if (Number.isFinite(memoria) && memoria > 0 && memoria <= 4) return true;
+  if (Number.isFinite(nucleos) && nucleos > 0 && nucleos <= 4) return true;
+  const android = /Android\s+(\d+)/i.exec(String(nav.userAgent || ""));
+  if (android && !(Number.isFinite(memoria) && memoria > 0) && Number(android[1]) <= 9) return true;
+  return false;
+}
+
+/** Põe (ou tira) html.ds-sem-vidro conforme o aparelho. @param {Parameters<typeof aparelhoSemVidro>[0]} [nav] */
+export function aplicarVidro(nav) {
+  const semVidro = aparelhoSemVidro(nav === undefined && typeof navigator !== "undefined" ? navigator : nav);
+  try {
+    document.documentElement.classList.toggle(CLASSE_SEM_VIDRO, semVidro);
+  } catch {
+    /* sem documento */
+  }
+  return semVidro;
+}
+
 let ligado = false;
 
 /**
@@ -87,6 +122,7 @@ let ligado = false;
  */
 export function iniciarTema() {
   aplicarTema();
+  aplicarVidro();
   if (ligado || typeof window === "undefined") return;
   ligado = true;
   const aoMudarSistema = () => {

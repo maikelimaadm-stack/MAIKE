@@ -92,7 +92,7 @@
   background: rgba(38, 41, 44, 0.94);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   color: #fff;
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ds-fonte);
   line-height: 1.35;
   -webkit-font-smoothing: antialiased;
 }

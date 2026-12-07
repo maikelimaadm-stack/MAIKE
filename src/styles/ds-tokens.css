@@ -50,8 +50,8 @@
   --ds-vidro-forte:rgba(255,255,255,.86);      /* cartões desktop */
   --ds-vidro-borda:rgba(20,20,19,.08);
   --ds-blur:blur(28px); --ds-blur-barra:blur(24px); --ds-blur-cartao:blur(20px);
-  /* —— tipografia (G3: Inter) —— */
-  --ds-fonte:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  /* —— tipografia (G3: Inter; DM Sans e a do sistema de reserva, para quando a Inter não carregar) —— */
+  --ds-fonte:Inter,"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ds-tracking:-0.011em;
   --ds-t-tela:20px; --ds-t-secao:16px; --ds-t-corpo:14px; --ds-t-botao:13px; --ds-t-rotulo:12px; --ds-t-mini:11px; --ds-t-campo-mobile:16px; --ds-t-botao-barra:16px;
   --ds-peso-rotulo:600; --ds-peso-valor:550; --ds-peso-salvar:700; --ds-peso-botao:600;

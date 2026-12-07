@@ -51,7 +51,7 @@
   min-height: 0;
   background: #F9F9F7;
   color: #1f2328;
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ds-fonte);
   font-size: 13px;
   font-weight: 400;
   line-height: 1.35;
@@ -1566,7 +1566,7 @@
 .mk-ll-dlg:has(> .mk-ll > .mk-dp) .mk-ll-dlg__titulo:not(#mk-padrao) {
   margin: 0;
   overflow: hidden;
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ds-fonte);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1575,7 +1575,7 @@
 .mk-ll-dlg:has(> .mk-ll > .mk-dp) .mk-ll-dlg__lotes:not(#mk-padrao) {
   margin: 1px 0 0;
   overflow: hidden;
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ds-fonte);
   font-size: 12.5px;
   line-height: 1.35;
   text-overflow: ellipsis;

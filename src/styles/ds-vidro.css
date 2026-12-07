@@ -1,0 +1,201 @@
+/* Design System G3 (D-PROD-454), fase 5 — vidro nas barras flutuantes.
+ *
+ * Vidro SÓ em quatro lugares (valores do G3, tokens em ds-tokens.css):
+ *   1. cabeçalho do computador (header.mk-topnav-header, >= 1024px): --ds-vidro + --ds-blur, raio --ds-r-header,
+ *      sombra --ds-s-header, solto 10px do topo e 14px das laterais;
+ *   2. menu superior (nav.mk-topnav, >= 1024px): --ds-vidro + --ds-blur, raio --ds-r-nav, sombra --ds-s-barra;
+ *   3. barra de ações Cancelar/Salvar do cadastro (.ds-barra-acoes, >= 768px): cápsula --ds-vidro-barra +
+ *      --ds-blur-barra, sombra --ds-s-barra;
+ *   4. celular (< 768px): cabeçalho .mk-mhdr (cartão de vidro --ds-vidro-barra + --ds-blur, raio
+ *      --ds-r-header-cel), barra de baixo da navegação (.mk-tabbar, --ds-vidro-baixo) e a barra de baixo
+ *      Cancelar/Salvar do registro em edição (.ds-barra-baixo, flutuante, raio --ds-r-barra-baixo,
+ *      sombra --ds-s-barra-baixo). A barra chama os mesmos ✕/✓ do cabeçalho (Layout.jsx).
+ * Painéis, menus, folhas e cartões ficam sólidos (fases 4 e 6).
+ *
+ * Vidro sólido (sem desfoque, superfície --ds-superficie) quando:
+ *   - o navegador não tem backdrop-filter (@supports not);
+ *   - o usuário pediu menos transparência (prefers-reduced-transparency: reduce);
+ *   - o aparelho é fraco: html.ds-sem-vidro (src/lib/tema → aparelhoSemVidro; index.html antes do primeiro desenho).
+ * Os três casos trocam os tokens --ds-vidro-* / --ds-blur-* no <html>; as regras abaixo não mudam.
+ *
+ * Especificidade: como nas fases 1-4, cinco ids num só :not() e as famílias dentro de :where().
+ * Tamanhos não mudam (G3): só fundo, borda, raio, sombra e o recorte flutuante das barras.
+ * Sem cor literal: só var(--ds-*).
+ */
+
+/* ── 0. Sem vidro: os tokens viram superfície sólida ─────────────────────────────────────── */
+html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --ds-vidro: var(--ds-superficie);
+  --ds-vidro-barra: var(--ds-superficie);
+  --ds-vidro-baixo: var(--ds-superficie);
+  --ds-vidro-forte: var(--ds-superficie);
+  --ds-blur: none;
+  --ds-blur-barra: none;
+  --ds-blur-cartao: none;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    --ds-vidro: var(--ds-superficie);
+    --ds-vidro-barra: var(--ds-superficie);
+    --ds-vidro-baixo: var(--ds-superficie);
+    --ds-vidro-forte: var(--ds-superficie);
+    --ds-blur: none;
+    --ds-blur-barra: none;
+    --ds-blur-cartao: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    --ds-vidro: var(--ds-superficie);
+    --ds-vidro-barra: var(--ds-superficie);
+    --ds-vidro-baixo: var(--ds-superficie);
+    --ds-vidro-forte: var(--ds-superficie);
+    --ds-blur: none;
+    --ds-blur-barra: none;
+    --ds-blur-cartao: none;
+  }
+}
+
+/* ── 1 e 2. Computador: cabeçalho e menu superior de vidro, soltos da borda ──────────────── */
+@media (min-width: 1024px) {
+  :where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin: 10px 14px 0 !important;
+    border: 1px solid var(--ds-vidro-borda) !important;
+    border-radius: var(--ds-r-header) !important;
+    background: var(--ds-vidro) !important;
+    box-shadow: var(--ds-s-header) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
+  }
+  :where(nav.mk-topnav):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    position: relative;
+    z-index: 20;
+    margin: 8px 14px 0 !important;
+    border: 1px solid var(--ds-vidro-borda) !important;
+    border-radius: var(--ds-r-nav) !important;
+    background: var(--ds-vidro) !important;
+    box-shadow: var(--ds-s-barra) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
+  }
+  /* menu escondido pelo olho: some de verdade (sem a cápsula vazia) */
+  :where(nav.mk-topnav.mk-topnav--oculto):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin-top: 0 !important;
+    border-width: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ── 3. Barra de ações Cancelar/Salvar do cadastro (tablet e computador) ─────────────────── */
+@media (min-width: 768px) {
+  :where(.mg-fluid-slot__cluster.ds-barra-acoes):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    border: 1px solid var(--ds-vidro-borda);
+    border-radius: var(--ds-r-pill);
+    background: var(--ds-vidro-barra);
+    box-shadow: var(--ds-s-barra);
+    -webkit-backdrop-filter: var(--ds-blur-barra);
+    backdrop-filter: var(--ds-blur-barra);
+  }
+  /* o slot aberto termina em filter: blur(0), que corta o desfoque da barra: aberto fica sem filtro */
+  :where(.mg-fluid-slot.is-open > .mg-fluid-slot__inner:has(> .ds-barra-acoes)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    filter: none;
+  }
+}
+
+/* ── 4. Celular: cabeçalho, navegação de baixo e barra de baixo do registro ──────────────── */
+@media (max-width: 767px) {
+  :where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-bottom: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  :where(header.mk-topnav-header > .mk-mhdr):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    margin: 8px 10px 0 !important;
+    border: 1px solid var(--ds-vidro-borda) !important;
+    border-radius: var(--ds-r-header-cel) !important;
+    background: var(--ds-vidro-barra) !important;
+    box-shadow: var(--ds-s-barra) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
+  }
+  :where(.mk-tabbar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-top: 1px solid var(--ds-vidro-borda) !important;
+    background: var(--ds-vidro-baixo) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
+  }
+
+  /* barra flutuante Cancelar/Salvar (registro em edição) */
+  :where(.ds-barra-baixo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--ds-vidro-borda);
+    border-radius: var(--ds-r-barra-baixo);
+    background: var(--ds-vidro-baixo);
+    box-shadow: var(--ds-s-barra-baixo);
+    -webkit-backdrop-filter: var(--ds-blur);
+    backdrop-filter: var(--ds-blur);
+  }
+  :where(.ds-barra-baixo__cancelar, .ds-barra-baixo__salvar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--ds-borda-forte);
+    border-radius: var(--ds-r-pill);
+    background: var(--ds-superficie);
+    box-shadow: var(--ds-s1);
+    color: var(--ds-texto-botao);
+    font-family: inherit;
+    font-size: var(--ds-t-botao-barra);
+    font-weight: 650;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform var(--ds-dur) ease, background-color var(--ds-dur) ease;
+  }
+  :where(.ds-barra-baixo__salvar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-color: var(--ds-acento);
+    background: var(--ds-acento);
+    color: var(--ds-acento-sobre);
+    font-weight: var(--ds-peso-salvar);
+  }
+  :where(.ds-barra-baixo__cancelar, .ds-barra-baixo__salvar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  :where(.ds-barra-baixo__cancelar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):active:not(:disabled) {
+    background: var(--ds-superficie-2);
+  }
+  :where(.ds-barra-baixo__salvar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):active:not(:disabled) {
+    border-color: var(--ds-acento-hover);
+    background: var(--ds-acento-hover);
+  }
+  :where(.ds-barra-baixo__cancelar, .ds-barra-baixo__salvar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--ds-acento-anel);
+  }
+  :where(.ds-barra-baixo__cancelar, .ds-barra-baixo__salvar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  /* reserva embaixo para a barra não cobrir o último campo (8 + 44 + 8 + bordas + 16 de folga ao fundo) */
+  :where(main.ds-com-barra-baixo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (min-width: 768px) {
+  :where(.ds-barra-baixo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    display: none !important;
+  }
+}
