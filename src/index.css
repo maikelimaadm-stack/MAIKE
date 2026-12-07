@@ -28,6 +28,8 @@
 @import "./styles/ds-navegacao.css";
 /* D-PROD-454 (fase 5): vidro só nas barras flutuantes, com os fallbacks sólidos. */
 @import "./styles/ds-vidro.css";
+/* D-PROD-454 (fase 6): painéis do Mapa Geral sólidos (V2) e o cromo do mapa em tokens. */
+@import "./styles/ds-mapa.css";
 /* D-PROD-454: ponte dos tokens antigos para os --ds-* (por último). */
 @import "./styles/ds-legado.css";
 

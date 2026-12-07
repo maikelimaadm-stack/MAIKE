@@ -42,6 +42,7 @@
   --ds-s-barra-baixo:0 8px 24px rgba(20,20,19,.10);
   --ds-s2:0 8px 24px rgba(20,20,19,.12);       /* menus/popovers */
   --ds-s3:0 12px 32px rgba(20,20,19,.16);      /* painéis/janelas sólidos */
+  --ds-s-flutuante:0 1px 2px rgba(20,20,19,.12), 0 4px 12px rgba(20,20,19,.18); /* botões redondos sobre o mapa */
   --ds-s-folha:0 -8px 28px rgba(20,20,19,.16); /* folha de baixo (sombra para cima) */
   /* —— vidro: SÓ header, menu superior, toolbar flutuante, header celular, barra de baixo —— */
   --ds-vidro:rgba(255,255,255,.70);            /* G3 --lg-vidro (header/nav desktop) */
@@ -75,6 +76,7 @@
   --ds-trilho:#4A4A45; --ds-bola:#F2F2F0;
   --ds-s1:0 1px 3px rgba(0,0,0,.40); --ds-s-campo:0 1px 2px rgba(0,0,0,.35); --ds-s-barra:0 4px 16px rgba(0,0,0,.35); --ds-s-header:0 6px 20px rgba(0,0,0,.40);
   --ds-s-barra-baixo:0 8px 24px rgba(0,0,0,.50); --ds-s2:0 8px 24px rgba(0,0,0,.55); --ds-s3:0 12px 32px rgba(0,0,0,.60);
+  --ds-s-flutuante:0 1px 2px rgba(0,0,0,.40), 0 4px 12px rgba(0,0,0,.50);
   --ds-s-folha:0 -8px 28px rgba(0,0,0,.60);
   --ds-vidro:rgba(30,30,29,.70); --ds-vidro-barra:rgba(30,30,29,.62); --ds-vidro-baixo:rgba(30,30,29,.72); --ds-vidro-forte:rgba(30,30,29,.86);
   --ds-vidro-borda:rgba(255,255,255,.10);

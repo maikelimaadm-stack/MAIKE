@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import MobileSheet, { useCelular, useMediaQuery, MobileSheetPortalCtx } from "@/components/common/MobileSheet";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
 import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import { CLASSE_PAINEL_FOLHA, CLASSE_PAINEL_LADO, usePainelDoMapa } from "@/lib/painelDoMapa";
 
 /*
  * Peças comuns dos lançamentos de lote do Mapa Geral (Morte, Abate,
@@ -84,6 +85,10 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
   }, [open]);
   const popup = useMediaQuery(popupDesde === "tablet" ? "(min-width: 768px)" : "(min-width: 1024px)");
   const folhaConsulta = useCelular() && folhaMobile;
+  // D-PROD-454 (fase 6): o lançamento (não o só leitura nem o amplo) é um painel do mapa (V2) — no computador, à
+  // direita, abaixo da barra do mapa, sem escurecer o mapa; no celular, folha de baixo. Só desenho (ds-mapa.css).
+  const painel = !somenteLeitura && !amplo && !folhaConsulta;
+  usePainelDoMapa(open && painel, popup ? CLASSE_PAINEL_LADO : CLASSE_PAINEL_FOLHA);
   const formId = `mk-ll-${React.useId().replace(/:/g, "")}`;
   const [acao, setAcao] = React.useState(/** @type {any} */ (null));
   // As listas do celular (folha) abrem dentro do diálogo (D-PROD-116).
@@ -140,7 +145,7 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(v) => (v ? onOpenChange(true) : fechar())}>
       <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="mk-ll-scrim fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+      <DialogPrimitive.Overlay className={cn("mk-ll-scrim", painel && "mk-ll-scrim--painel", "fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0")} />
       <DialogPrimitive.Content
         ref={conteudoRef}
         // Histórico: nada para preencher — não acende o ✕ ao abrir; o foco vai para o próprio diálogo.
@@ -195,6 +200,7 @@ export function LancLoteDialogo({ open, onOpenChange, titulo, lotes, largo = fal
           popup ? "is-desktop data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95" : "is-tela",
           largo && "mk-ll-dlg--largo",
           amplo && "mk-ll-dlg--amplo",
+          painel && "mk-ll-dlg--painel",
         )}
       >
         <div className="mk-ll-dlg__head">
