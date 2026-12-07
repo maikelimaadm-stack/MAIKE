@@ -75,8 +75,9 @@ describe('escopo do produto', () => {
     // +1 Apontamentos de Atividade (D-PROD-190), trocado por Lançamento de Atividades (D-PROD-200, uma por uma);
     // +1 Formulações (D-PROD-203); +2 Funcionários e Serviços (D-PROD-207); −1 Funcionários (D-PROD-208: papel do parceiro);
     // +1 Culturas (D-PROD-215); +1 Estoque (D-PROD-255); −3 Tipos de Atividade, Lançamento de Atividades e Serviços
-    // (D-PROD-383); +1 Tipos de Atividade (ATIVIDADES-A: voltou com cadastro novo); +1 Modelos de Processo (ATIVIDADES-B).
-    expect(scope.allowedPages).toHaveLength(31);
+    // (D-PROD-383); +1 Tipos de Atividade (ATIVIDADES-A: voltou com cadastro novo); +1 Modelos de Processo (ATIVIDADES-B);
+    // +1 Processos (ATIVIDADES-C).
+    expect(scope.allowedPages).toHaveLength(32);
   });
 
   it('D-PROD-208: a tela Funcionários saiu (o funcionário é papel do parceiro)', () => {
@@ -126,6 +127,18 @@ describe('escopo do produto', () => {
     const suporte = DEFAULT_MENU.find((modulo) => modulo.id === 'suporte-mapa');
     const urls = (suporte?.submenu ?? []).map((page) => page.url);
     expect(urls.indexOf('ModelosProcesso')).toBe(urls.indexOf('TiposAtividade') + 1);
+  });
+
+  it('ATIVIDADES-C: Processos (página, manifesto e menu Manejo, id de tela pec-processos, como o servidor)', () => {
+    const paginas = flattenMenuPages(DEFAULT_MENU);
+    expect(typeof PAGES.ProcessosArea).toBe('function');
+    expect(scope.allowedPages).toContain('ProcessosArea');
+    const doMenu = paginas.find((page) => page.url === 'ProcessosArea');
+    expect(doMenu?.id).toBe('pec-processos');
+    expect(doMenu?.title).toBe('Processos');
+    expect(doMenu?.moduleId).toBe('manejo');
+    const servidor = readFileSync('backend/src/shared/auth/autorizacaoTela.js', 'utf8');
+    expect(servidor).toMatch(/PROCESSOS_AREA: Object\.freeze\(\{ modulo: 'manejo', tela: 'pec-processos' \}\)/);
   });
 
   it('PageNotFound continua registrado como catch-all', () => {

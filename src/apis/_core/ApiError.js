@@ -130,6 +130,17 @@ export const API_ERROR_CODES = Object.freeze({
   MODELO_PROCESSO_NAME_CONFLICT: 'MODELO_PROCESSO_NAME_CONFLICT',
   // Regra recusada: `details` traz `field`, `reason` e `etapa` (número da etapa); a frase do servidor já diz a etapa.
   MODELO_PROCESSO_INVALIDO: 'MODELO_PROCESSO_INVALIDO',
+  // ATIVIDADES-C — o modelo já foi aplicado em área: não sai; inative.
+  MODELO_PROCESSO_DELETE_BLOCKED: 'MODELO_PROCESSO_DELETE_BLOCKED',
+
+  // ATIVIDADES-C — Processo na área (o modelo aplicado num pasto, com a data de início). A frase do servidor diz
+  // QUAL área ou QUAL etapa; a tela mostra essa frase.
+  PROCESSO_AREA_NOT_FOUND: 'PROCESSO_AREA_NOT_FOUND',
+  PROCESSO_AREA_INVALIDO: 'PROCESSO_AREA_INVALIDO',
+  // Só 1 processo ABERTO por área: `details` diz qual processo está aberto.
+  PROCESSO_AREA_ABERTO_CONFLITO: 'PROCESSO_AREA_ABERTO_CONFLITO',
+  // A área com processo (aberto ou cancelado) não é desativada.
+  AREA_PASTAGEM_DELETE_BLOCKED: 'AREA_PASTAGEM_DELETE_BLOCKED',
 
   // Lançamento de Atividades (D-PROD-200): a ATIVIDADE (cabeçalho aberto) e o
   // APONTAMENTO do dia/turno. A tela age sobre cada um: relê (não encontrado,
@@ -289,6 +300,15 @@ const MENSAGENS = Object.freeze({
     'Este modelo de processo não foi encontrado. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.MODELO_PROCESSO_NAME_CONFLICT]: 'Já existe modelo de processo com este nome.',
   [API_ERROR_CODES.MODELO_PROCESSO_INVALIDO]: 'O modelo de processo foi recusado. Confira as etapas. Nada foi gravado.',
+  [API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED]:
+    'Este modelo de processo já foi aplicado em área e não pode ser excluído. Inative-o em vez de excluir.',
+  [API_ERROR_CODES.PROCESSO_AREA_NOT_FOUND]:
+    'Este processo não foi encontrado. Atualize a lista e tente novamente.',
+  [API_ERROR_CODES.PROCESSO_AREA_INVALIDO]: 'O processo foi recusado. Confira o modelo e as áreas. Nada foi gravado.',
+  [API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO]:
+    'Uma das áreas já tem processo aberto. Cancele ou exclua o processo antes. Nada foi gravado.',
+  [API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED]:
+    'Esta área tem processo e não pode ser excluída. Exclua o processo antes.',
   [API_ERROR_CODES.ATIVIDADE_NOT_FOUND]:
     'Esta atividade não foi encontrada nesta fazenda. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.PLANEJAMENTO_NOT_FOUND]:
@@ -480,6 +500,27 @@ const mensagemDoTipoAtividadeEmUso = (erro) => {
   return fraseDoServidor(erro) ?? MENSAGENS[API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED];
 };
 
+/**
+ * ATIVIDADES-C — códigos cuja frase do servidor a tela mostra (ela diz QUAL área, QUAL etapa ou QUAL processo
+ * aberto). Sem frase que sirva, fica a do catálogo.
+ */
+const CODIGOS_COM_FRASE_DO_SERVIDOR = Object.freeze([
+  API_ERROR_CODES.PROCESSO_AREA_INVALIDO,
+  API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO,
+  API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED,
+  API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED,
+]);
+
+/**
+ * ATIVIDADES-C — texto do Processo na área (e dos bloqueios que ele criou), ou `null` se o erro não é deles.
+ * @param {ApiError} erro
+ * @returns {string|null}
+ */
+const mensagemDoProcessoArea = (erro) => {
+  if (!CODIGOS_COM_FRASE_DO_SERVIDOR.includes(erro.code)) return null;
+  return fraseDoServidor(erro) ?? MENSAGENS[erro.code];
+};
+
 /** Falha transitória vale retentativa; erro de argumento e conflito, não. */
 const RETRYABLE = Object.freeze({
   [API_ERROR_CODES.PROVIDER_UNAVAILABLE]: true,
@@ -563,6 +604,8 @@ export const getApiErrorMessage = (erro, fallback = MENSAGEM_PADRAO) => {
     if (modeloProcesso) return modeloProcesso;
     const tipoEmUso = mensagemDoTipoAtividadeEmUso(erro);
     if (tipoEmUso) return tipoEmUso;
+    const processoArea = mensagemDoProcessoArea(erro);
+    if (processoArea) return processoArea;
     const conflito = mensagemDoConflitoDeVersao(erro);
     if (conflito) return conflito;
     if (typeof erro.message === 'string' && erro.message.trim()) {

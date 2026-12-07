@@ -290,9 +290,16 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // tenant-first e 4 CHECKs nelas; a etapa aponta para o modelo (FK composta ON DELETE CASCADE) e para o TipoAtividade
   // (FK composta ON DELETE RESTRICT). Nenhuma tabela antiga muda.
   '20261211100000_modelo_processo_cadastro': '4d5d92e4cc32b513a7883d37c2e534bef937f1a691e4f5c6f9630079cfcae34f',
+  // ATIVIDADES-C (Processo na área): EXPAND — 2 tabelas novas, ProcessoArea e ProcessoAreaEtapa, com RLS, índices
+  // tenant-first, o índice único PARCIAL (1 processo ABERTO por área) e 3 CHECKs nelas; o processo aponta para a área,
+  // o modelo e a empresa e a etapa para o TipoAtividade (FKs compostas ON DELETE RESTRICT); a etapa aponta para o
+  // processo (FK composta ON DELETE CASCADE). Nenhuma tabela antiga muda.
+  '20261212100000_processo_area': '558ef3f0561da82072cd53191e10a9d82c19e9ca15f7715ba31a90b938e7b1ce',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // ATIVIDADES-C (Processo na área): RLS/REVOKE das 2 tabelas novas ProcessoArea e ProcessoAreaEtapa (mesmo corpo, lista nova).
+  'c71b7cd92cdbae410f0a55987236305362903f04db5e27a0fec1837d849944d4',
   // ATIVIDADES-B (Modelo de processo): RLS/REVOKE das 2 tabelas novas ModeloProcesso e ModeloProcessoEtapa (mesmo corpo, lista nova).
   '3bb127570182d72b65a3fdda49f2e8c57631f9198bd8fb7691efc0b282875dab',
   // Rebanho por pasto × categoria, etapa 3A: RLS/REVOKE das 3 tabelas novas da migração do modelo (mesmo corpo, lista nova).

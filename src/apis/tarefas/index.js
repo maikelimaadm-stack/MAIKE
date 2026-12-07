@@ -27,6 +27,12 @@ export {
   createModeloProcesso,
   updateModeloProcesso,
   deleteModeloProcesso,
+  // ATIVIDADES-C: processos na área
+  listProcessosArea,
+  createProcessosArea,
+  updateProcessoArea,
+  cancelarProcessoArea,
+  deleteProcessoArea,
   sincronizarReferenciasTarefa,
   HISTORICO_DEFAULT_ORDER,
   HISTORICO_DEFAULT_LIMIT,
