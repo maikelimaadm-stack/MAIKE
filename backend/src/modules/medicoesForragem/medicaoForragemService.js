@@ -35,7 +35,7 @@ import {
   buscarMedicaoPorIdEmQualquerTenant,
 } from './medicaoForragemRepository.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
-import { ocupacaoPorPasto } from '../rebanhoLedger/rebanhoLedgerOcupacaoPasto.js';
+import { ocupacaoDiariaDosPastos, ocupacaoPorPasto } from '../rebanhoLedger/rebanhoLedgerOcupacaoPasto.js';
 
 export { METODOS, SITUACOES };
 const ENTIDADE = 'MedicaoForragem';
@@ -160,6 +160,25 @@ export const descansoDosPastos = async (contexto, filtros = {}) => {
     const saida = !ocupada && l.ultima_saida instanceof Date ? l.ultima_saida.toISOString().slice(0, 10) : null;
     return { area_id: l.area_id, ocupada, ultima_saida: saida };
   });
+};
+
+/** D-PROD-458: quantos dias para trás vai o gado dia a dia, quando quem pede não diz (dois anos: o mês do ano passado
+ * também ensina o crescimento). */
+export const DIAS_OCUPACAO_DIARIA = 730;
+
+/**
+ * D-PROD-458 — o gado de cada pasto da fazenda dia a dia (por grupo: cabeças e peso), para a conta da forragem.
+ * `desde` (AAAA-MM-DD) opcional: sem ele, os últimos `DIAS_OCUPACAO_DIARIA` dias pelo relógio do servidor.
+ * @param {any} contexto auth_context da requisição (`contexto.auth`)
+ * @param {{ empresa_id?: unknown, desde?: unknown }} filtros
+ */
+export const ocupacaoDiaria = async (contexto, filtros = {}) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const empresaId = await exigirEmpresaDoTenant(getPrismaClient(), auth.clienteId, filtros.empresa_id);
+  const pedido = typeof filtros.desde === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(filtros.desde) ? filtros.desde : null;
+  const padrao = new Date(agoraDoServidor().getTime() - DIAS_OCUPACAO_DIARIA * 86400000).toISOString().slice(0, 10);
+  const desde = pedido && !Number.isNaN(new Date(`${pedido}T00:00:00.000Z`).getTime()) ? pedido : padrao;
+  return ocupacaoDiariaDosPastos(auth.clienteId, empresaId, desde);
 };
 
 export const listar = async (contexto, filtros = {}) => {

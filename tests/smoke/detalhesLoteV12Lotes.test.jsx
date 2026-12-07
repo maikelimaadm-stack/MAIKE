@@ -98,11 +98,11 @@ describe("aba Detalhes", () => {
     expect(grade(cartaoArea)).toEqual({
       "Área (ha)": "109,30",
       "Área pastejada (ha)": "102,70",
-      "Dias pastejo": "26",
+      "Dias no pasto": "26",
     });
     expect(cartaoArea.querySelector(".mk-dp-cel__barra")).toBeNull();
 
-    expect(painel.querySelector(".mk-dp-aviso--atencao").textContent).toBe("Lotação de 2,24 UA/ha acima da capacidade cadastrada (2,20 UA/ha).");
+    expect(painel.querySelector(".mk-dp-aviso--atencao").textContent).toBe("Lotação de 2,24 UA/ha acima da capacidade do capim (2,20 UA/ha).");
 
     expect(cartaoLotacao.querySelector(".mk-dp-d13-uaha__val").textContent).toBe("2,24");
     const faixa = cartaoLotacao.querySelector(".mk-dp-d13-faixa");
@@ -140,7 +140,7 @@ describe("aba Detalhes", () => {
     const status = cartaoArea.querySelector(".mk-dp-d13-status");
     expect(status.textContent).toBe("VAZIO · descanso há 21 dias");
     expect(status.classList.contains("mk-dp-chip--neutro")).toBe(true);
-    expect(area["Dias pastejo"]).toBe("—");
+    expect(area["Dias no pasto"]).toBe("—");
 
     const lot = grade(cartaoLotacao);
     expect(lot).toMatchObject({ "Qtd. Lotes": "0", "Qtd. Cabeças": "0", "UA total": "0,00", "% da capacidade": "—", "kg PV/ha": "—", "Cab/ha": "—", "Peso médio geral (kg)": "—" });
@@ -279,7 +279,7 @@ describe("aba Lotes › Lote", () => {
     const [, lotacao, pesagem, projecao, ident] = painel.querySelectorAll(".mk-dp-cartao");
     // v13: as duas participações viram barras no topo do bloco; o resto fica em grade.
     expect(grade(lotacao)).toEqual({
-      "Cab.": "38", UA: "37,96", "UA/ha": "0,37", "kg PV/ha": "166", "Dias pastejo": "56", "Peso total (kg)": "17.081",
+      "Cab.": "38", UA: "37,96", "UA/ha": "0,37", "kg PV/ha": "166", "Dias no pasto": "56", "Peso total (kg)": "17.081",
     });
     expect(barras(lotacao).map(([r, v]) => [r, v])).toEqual([["% das cabeças do pasto", "12%"], ["% da UA do pasto", "16%"]]);
     expect(barras(lotacao).every(([, , w]) => /^\d+(\.\d)?%$/.test(w))).toBe(true);

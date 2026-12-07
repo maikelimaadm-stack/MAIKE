@@ -74,8 +74,8 @@ export function ReguaUaHa({ texto, faixa }) {
 const ORDEM_LOTACAO = ["qtdLotes", "qtdCab", "uaTotal", "kgPvHa", "cabHa", "pesoMedio", "capacidade", "pctCap"];
 
 /**
- * Aba Detalhes do pasto (v13): cartão da área (capim, status, áreas e dias de
- * pastejo — o nome e o setor já estão no cabeçalho do diálogo), Lotação com a
+ * Aba Detalhes do pasto (v13): cartão da área (capim, status, áreas e dias no
+ * pasto — o nome e o setor já estão no cabeçalho do diálogo), Lotação com a
  * régua de UA/ha nas faixas do mapa e o aviso de capacidade. Tudo vem da casca
  * (`usePasto()`); a área usa todas as posições ativas dela (`lotesDaArea`).
  */
@@ -138,7 +138,7 @@ export function AbaDetalhes() {
           <Cartao className="mk-dp-d13-pastejo" data-testid="detalhes-pastejo">
             <Grade className="mk-dp-d13-grade mk-dp-d13-grade--3">
               <Celula textoAutomatico rotulo="Massa hoje (kg MS/ha)" valor={plano.massaHoje.toLocaleString("pt-BR")} />
-              <Celula textoAutomatico rotulo="Dias de pastejo" valor={textoDiasPastejo(plano) ?? VAZIO} />
+              <Celula textoAutomatico rotulo="Dias de pastejo (restam)" valor={textoDiasPastejo(plano) ?? VAZIO} />
               <Celula textoAutomatico rotulo="Saída prevista" valor={textoSaidaPrevista(plano) ?? VAZIO} />
             </Grade>
             {!plano.dias && plano.pendencia && plano.pendencia !== "SEM_GADO" ? (

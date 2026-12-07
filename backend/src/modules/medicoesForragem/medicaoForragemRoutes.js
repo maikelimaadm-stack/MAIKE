@@ -13,7 +13,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { querystringListagemEmpresa } from '../../shared/http/listQueryLimit.js';
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
-import { listar, criar, excluir, descansoDosPastos, METODOS, SITUACOES } from './medicaoForragemService.js';
+import { listar, criar, excluir, descansoDosPastos, ocupacaoDiaria, METODOS, SITUACOES } from './medicaoForragemService.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const NUMERO = { type: ['number', 'string', 'null'], maxLength: 32 };
@@ -57,6 +57,16 @@ const DESCANSO_SCHEMA = {
   querystring: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } },
 };
 
+/** D-PROD-458 — o gado de cada pasto dia a dia (só leitura): a fazenda é obrigatória; `desde` opcional. */
+const OCUPACAO_SCHEMA = {
+  querystring: {
+    type: 'object',
+    required: ['empresa_id'],
+    additionalProperties: false,
+    properties: { empresa_id: ID, desde: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } },
+  },
+};
+
 const EXCLUIR_SCHEMA = {
   params: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: ID } },
 };
@@ -76,6 +86,11 @@ export const registrarMedicaoForragemRoutes = async (app) => {
   app.get('/medicoes-forragem/descanso', { onRequest: [app.autenticar], schema: DESCANSO_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return descansoDosPastos(request.contexto, comoObjeto(request.query));
+  });
+
+  app.get('/medicoes-forragem/ocupacao', { onRequest: [app.autenticar], schema: OCUPACAO_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return ocupacaoDiaria(request.contexto, comoObjeto(request.query));
   });
 
   app.post('/medicoes-forragem', { onRequest: [app.autenticar], preHandler: [guarda.criar], schema: CRIAR_SCHEMA }, async (request, reply) => {

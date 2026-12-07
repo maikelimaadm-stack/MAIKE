@@ -88,7 +88,7 @@ describe("aba Detalhes: células", () => {
       ["Área pastejada (ha)", "102,70"],
       ["Pastagem", "Braquiária Brizantha"],
       ["Status", "OCUPADO"],
-      ["Dias pastejo", "26"],
+      ["Dias no pasto", "26"],
     ]);
     expect(area.sub).toBe("Pastagem / Braquiária Brizantha");
     expect(camposDoCartaoDaArea(area, { setor: "", status: { texto: "VAZIO", cor: "#64748b" } })[0].texto).toBe("—");
@@ -100,7 +100,8 @@ describe("aba Detalhes: células", () => {
     const por = Object.fromEntries(lotacao.map((c) => [c.rotulo, c]));
     expect(por["UA total"].dica).toBe("peso vivo ÷ 450");
     expect(por["UA/ha"]).toMatchObject({ texto: "2,24", dot: "#f59e0b", dica: "Alta (1,8 - 2,4 UA/ha)" });
-    expect(por["Capacidade (UA/ha)"]).toMatchObject({ texto: "2,20", dica: "capacidade máxima ÷ hectares" });
+    // D-PROD-458: a calculada pela forragem; a do cadastro aparece na dica, só de referência.
+    expect(por["Capacidade (UA/ha)"]).toMatchObject({ texto: "2,20", dica: "o capim cresce 22 kg MS/ha/dia ÷ 10 kg por UA · cadastrada: 2,20 UA/ha" });
     expect(por["% da capacidade"]).toMatchObject({ texto: "102%", cor: "#b45309", barra: 100, corBarra: "#f59e0b" });
     expect(lotacao.filter((c) => c.dica).map((c) => c.rotulo)).toEqual(["UA total", "UA/ha", "Capacidade (UA/ha)"]);
   });
@@ -193,13 +194,13 @@ describe("os mesmos campos do lote e da área (D-PROD-124), no v12", () => {
   it("lote: identificador, sigla, cabeças, peso médio, dias de pastejo, sistema, sexo e categoria de manejo", () => {
     const vaca = modeloV12().lotes[0];
     const todos = rotulos(SECOES_DO_LOTE.flatMap((s) => camposDoLote(vaca, s)));
-    for (const r of ["Identificador", "Sigla", "Cab.", "Peso médio (kg)", "Dias pastejo", "Sist. Rep.", "Sexo", "Cat. de manejo", "Categoria"]) expect(todos, r).toContain(r);
+    for (const r of ["Identificador", "Sigla", "Cab.", "Peso médio (kg)", "Dias no pasto", "Sist. Rep.", "Sexo", "Cat. de manejo", "Categoria"]) expect(todos, r).toContain(r);
   });
 
   it("área: hectares, UA/ha, UA total, lotes, cabeças, peso médio geral, pastagem e dias de pastejo", () => {
     const area = modeloV12().area;
     const todos = rotulos([...camposDoCartaoDaArea(area, { setor: "Retiro", status: { texto: "OCUPADO", cor: "" } }), ...area.lotacao]);
-    for (const r of ["Hectares", "UA/ha", "UA total", "Qtd. Lotes", "Qtd. Cabeças", "Peso médio geral (kg)", "Pastagem", "Dias pastejo", "Setor", "Status"]) expect(todos, r).toContain(r);
+    for (const r of ["Hectares", "UA/ha", "UA total", "Qtd. Lotes", "Qtd. Cabeças", "Peso médio geral (kg)", "Pastagem", "Dias no pasto", "Setor", "Status"]) expect(todos, r).toContain(r);
   });
 
   it("sem 'Categoria Oficial', 'Sistemas Reprodutivos' nem 'Lotes:'; sem Raça", () => {

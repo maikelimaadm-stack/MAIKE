@@ -57,6 +57,10 @@ const operacoesNativas = Object.freeze({
 export const descansoDosPastosNativo = (empresaId) =>
   nativeRequest(`${CAMINHO}/descanso?empresa_id=${encodeURIComponent(empresaId)}`, { autenticado: true }, ctx('listDescansoPastos'));
 
+/** D-PROD-458: o gado de cada pasto dia a dia (cabeças e peso por grupo), para a conta da forragem. */
+export const ocupacaoDosPastosNativo = (empresaId) =>
+  nativeRequest(`${CAMINHO}/ocupacao?empresa_id=${encodeURIComponent(empresaId)}`, { autenticado: true }, ctx('listOcupacaoPastos'));
+
 export const medicaoForragemPort = offlineStorageDisponivel()
   ? createOfflineEntityAdapter({
       entityName: ENTIDADE_OFFLINE,
