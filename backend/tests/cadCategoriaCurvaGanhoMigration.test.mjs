@@ -579,8 +579,9 @@ describe('D-PROD-195 — migration CONTRACT que torna a curva de ganho obrigató
     const [idx] = await db.$queryRawUnsafe(`SELECT indexdef AS def FROM pg_indexes WHERE indexname = 'CADCURVAGANHO_cliente_id_empresa_id_id_key'`);
     assert.match(idx.def, /^CREATE UNIQUE INDEX "CADCURVAGANHO_cliente_id_empresa_id_id_key" ON public\."CADCURVAGANHO" USING btree \(cliente_id, empresa_id, id\)$/);
 
-    // O Prisma Client lê a relação nova.
-    const lidas = await db.categoriaManejo.findMany({ orderBy: { id: 'asc' }, include: { curvaGanho: { select: { id: true, nome: true } } } });
+    // O Prisma Client lê a relação nova. MAIKE-UA-FORRAGEM: o Client é gerado do schema de hoje, que tem a
+    // CADCATEGORIA.ua_cabeca (posterior ao dia deste teste); por isso o select pede só as colunas que a prova lê.
+    const lidas = await db.categoriaManejo.findMany({ orderBy: { id: 'asc' }, select: { id: true, curva_ganho_id: true, curvaGanho: { select: { id: true, nome: true } } } });
     assert.equal(lidas.length, CATEGORIAS.length);
     for (const c of lidas) {
       assert.equal(c.curva_ganho_id, CURVA_ESPERADA[c.id]);

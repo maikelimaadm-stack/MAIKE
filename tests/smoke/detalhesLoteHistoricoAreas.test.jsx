@@ -89,8 +89,10 @@ describe("aba Histórico do pasto: nome da outra área pelas áreas do mapa (D-P
     );
     // As áreas do mapa chegaram ao DetalhesLote antes de abrir a aba.
     await waitFor(() => expect(client.getQueryData(["mapa-areas", EMP])).toEqual(AREAS_DO_MAPA));
+    // A aba é achada fora do act: esperar dentro dele (findBy) com leituras do mapa chegando gera aviso do React.
+    const abaHistorico = await screen.findByRole("tab", { name: "Histórico" });
     await act(async () => {
-      fireEvent.click(await screen.findByRole("tab", { name: "Histórico" }));
+      fireEvent.click(abaHistorico);
     });
     const lista = await screen.findByRole("list", { name: "Registros do pasto" });
     await waitFor(() => expect(lista.textContent).toContain("ANGUS 3"));

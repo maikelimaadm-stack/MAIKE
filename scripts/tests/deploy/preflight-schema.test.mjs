@@ -131,6 +131,24 @@ const COLUNAS_OK = [
   { table_name: 'PosicaoRebanho', column_name: 'fator_consumo' },
   // ATIVIDADES-A: o "Gera atividade" do tipo de tarefa.
   { table_name: 'TipoTarefa', column_name: 'tipo_atividade_id' },
+  // MAIKE-UA-FORRAGEM: a regra da UA da fazenda, a UA por cabeça da categoria e a forragem da cultura (kg de MS por cm e
+  // o crescimento de cada mês).
+  { table_name: 'Empresa', column_name: 'ua_modelo' },
+  { table_name: 'Empresa', column_name: 'ua_percentual_pv' },
+  { table_name: 'CADCATEGORIA', column_name: 'ua_cabeca' },
+  { table_name: 'CADCULTURAS', column_name: 'kg_ms_por_cm' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_jan' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_fev' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_mar' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_abr' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_mai' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_jun' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_jul' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_ago' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_set' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_out' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_nov' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_dez' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

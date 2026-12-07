@@ -98,6 +98,9 @@ export const comoCulturaPublica = (registro) => ({
   altura_entrada_cm: decimalPublico(registro.altura_entrada_cm),
   altura_saida_cm: decimalPublico(registro.altura_saida_cm),
   dias_descanso: registro.dias_descanso ?? null,
+  // MAIKE-UA-FORRAGEM — densidade e crescimento (12 meses, janeiro primeiro); null = a sugestão pela espécie.
+  kg_ms_por_cm: decimalPublico(registro.kg_ms_por_cm),
+  crescimento_kg_ms_ha_dia: COLUNAS_CRESCIMENTO.map((c) => decimalPublico(registro[c])),
   observacoes: registro.observacoes ?? null,
   ativo: registro.ativo,
   created_date: registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
@@ -163,6 +166,55 @@ export const alturaDoCorpo = (valor, campo) => {
   return (inteiro / 10).toFixed(1);
 };
 
+/**
+ * MAIKE-UA-FORRAGEM — forragem da cultura: a densidade (kg de MS por hectare por cm de altura) e o crescimento de cada
+ * mês (kg de MS por hectare por dia). Nulos = a sugestão pela espécie (a tela mostra). As faixas ficam na API (a
+ * allowlist EXPAND recusa CHECK em tabela antiga).
+ */
+export const KG_MS_POR_CM_MAXIMO = 1000;
+export const CRESCIMENTO_MAXIMO = 500;
+export const MESES_CRESCIMENTO = Object.freeze(['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']);
+/** As 12 colunas do crescimento, de janeiro a dezembro. */
+export const COLUNAS_CRESCIMENTO = Object.freeze(MESES_CRESCIMENTO.map((m) => `crescimento_${m}`));
+
+/**
+ * Número pt-BR com 1 casa ("120", "120,5", "120.5"): de `minimo` (aceito quando `zero`) a `maximo`.
+ * @param {unknown} valor @param {string} campo @param {{ maximo: number, zero: boolean, rotulo: string }} faixa
+ * @returns {string|null|undefined}
+ */
+const decimalDoCorpo = (valor, campo, { maximo, zero, rotulo }) => {
+  if (valor === undefined) return undefined;
+  if (valor === null || (typeof valor === 'string' && valor.trim() === '')) return null;
+  let numero;
+  if (typeof valor === 'number') numero = valor;
+  else if (typeof valor === 'string' && /^\s*\d+([.,]\d+)?\s*$/.test(valor)) numero = Number(valor.trim().replace(',', '.'));
+  else throw invalido(`${campo} deve ser um número (${rotulo})`, { field: campo, reason: 'numero_invalido' });
+  if (!Number.isFinite(numero) || numero < 0 || (!zero && numero === 0) || numero > maximo) {
+    throw invalido(`${campo} deve ser ${zero ? 'de 0' : 'maior que 0 e'} até ${maximo} (${rotulo})`, { field: campo, reason: 'fora_da_faixa' });
+  }
+  return (Math.round(numero * 10) / 10).toFixed(1);
+};
+
+/** @param {unknown} valor */
+export const kgMsPorCmDoCorpo = (valor) => decimalDoCorpo(valor, 'kg_ms_por_cm', { maximo: KG_MS_POR_CM_MAXIMO, zero: false, rotulo: 'kg MS/ha por cm' });
+
+/**
+ * O crescimento chega como lista de 12 (janeiro a dezembro; cada um número, texto ou null) ou null (apaga os 12).
+ * Devolve as colunas a gravar, ou undefined quando o corpo não traz o campo.
+ * @param {unknown} valor
+ * @returns {Record<string, string|null>|undefined}
+ */
+export const crescimentoDoCorpo = (valor) => {
+  if (valor === undefined) return undefined;
+  if (valor === null) return Object.fromEntries(COLUNAS_CRESCIMENTO.map((c) => [c, null]));
+  if (!Array.isArray(valor) || valor.length !== 12) {
+    throw invalido('crescimento_kg_ms_ha_dia deve ser uma lista de 12 meses (janeiro a dezembro)', { field: 'crescimento_kg_ms_ha_dia', reason: 'lista_invalida' });
+  }
+  return Object.fromEntries(
+    COLUNAS_CRESCIMENTO.map((c, i) => [c, decimalDoCorpo(valor[i] === undefined ? null : valor[i], `crescimento_kg_ms_ha_dia[${i}]`, { maximo: CRESCIMENTO_MAXIMO, zero: true, rotulo: 'kg MS/ha por dia' }) ?? null]),
+  );
+};
+
 /** D-PROD-223: faixa dos dias de descanso (a allowlist EXPAND recusa CHECK em tabela antiga; a API confere). */
 export const DIAS_DESCANSO_MAX = 365;
 
@@ -196,6 +248,17 @@ export const CAMPOS_PARAMETROS_PASTO = Object.freeze(['altura_entrada_cm', 'altu
 export const exigirParametrosSemCoercao = (corpo) => {
   if (!corpo || typeof corpo !== 'object') return;
   const registro = /** @type {Record<string, unknown>} */ (corpo);
+  // MAIKE-UA-FORRAGEM: a densidade e cada mês do crescimento também chegam como número, texto ou null de verdade.
+  if (Object.prototype.hasOwnProperty.call(registro, 'kg_ms_por_cm')) {
+    const v = registro.kg_ms_por_cm;
+    if (v !== null && typeof v !== 'number' && typeof v !== 'string') throw invalido('kg_ms_por_cm deve ser um número (kg MS/ha por cm)', { field: 'kg_ms_por_cm', reason: 'numero_invalido' });
+  }
+  if (Object.prototype.hasOwnProperty.call(registro, 'crescimento_kg_ms_ha_dia')) {
+    const v = registro.crescimento_kg_ms_ha_dia;
+    if (v !== null && (!Array.isArray(v) || v.some((m) => m !== null && typeof m !== 'number' && typeof m !== 'string'))) {
+      throw invalido('crescimento_kg_ms_ha_dia deve ser uma lista de 12 meses (janeiro a dezembro)', { field: 'crescimento_kg_ms_ha_dia', reason: 'lista_invalida' });
+    }
+  }
   for (const campo of CAMPOS_PARAMETROS_PASTO) {
     if (!Object.prototype.hasOwnProperty.call(registro, campo)) continue;
     const v = registro[campo];
@@ -230,6 +293,10 @@ const camposDe = (entrada) => {
   }
   const diasDescanso = diasDescansoDoCorpo(entrada.dias_descanso);
   if (diasDescanso !== undefined) campos.dias_descanso = diasDescanso;
+  const kgMsPorCm = kgMsPorCmDoCorpo(entrada.kg_ms_por_cm);
+  if (kgMsPorCm !== undefined) campos.kg_ms_por_cm = kgMsPorCm;
+  const crescimento = crescimentoDoCorpo(entrada.crescimento_kg_ms_ha_dia);
+  if (crescimento !== undefined) Object.assign(campos, crescimento);
   const observacoes = caberNaColuna(textoDoCorpo(entrada.observacoes, 'observacoes'), 'observacoes');
   if (observacoes !== undefined) campos.observacoes = observacoes;
   if (entrada.ativo !== undefined) campos.ativo = Boolean(entrada.ativo);

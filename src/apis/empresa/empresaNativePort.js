@@ -55,6 +55,14 @@ export const configurarFusoHorarioNativo = (id, corpo) =>
     ctx('configurarFusoHorarioEmpresa')
   );
 
+/** MAIKE-UA-FORRAGEM: como a fazenda calcula a UA (online; nunca entra na fila offline). */
+export const configurarUnidadeAnimalNativo = (id, corpo) =>
+  nativeRequest(
+    `${CAMINHO}/${encodeURIComponent(id)}/unidade-animal`,
+    { method: 'PUT', body: corpo, autenticado: true },
+    ctx('configurarUnidadeAnimalEmpresa')
+  );
+
 export const empresaPort = offlineStorageDisponivel()
   ? createOfflineEntityAdapter({
       entityName: ENTIDADE_OFFLINE,

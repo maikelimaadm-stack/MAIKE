@@ -282,6 +282,10 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-442 (cocho, fatia 5b): CONTRACT — sai a coluna "acesso" da LEITURACOCHO, com o CHECK dela; nada mais muda
   // (entrada em MIGRATIONS_CONTRACT_APROVADAS).
   '20261209100000_leitura_cocho_acesso_contract': '1c07e99df30c30ff96526145db1fd43ec58f20704f130209accc8ac9a122d340',
+  // MAIKE-UA-FORRAGEM: EXPAND — 16 colunas anuláveis, sem DEFAULT, em 3 tabelas antigas: o jeito de calcular a UA da
+  // fazenda (Empresa.ua_modelo e ua_percentual_pv), a UA por cabeça da categoria (CADCATEGORIA.ua_cabeca) e a forragem
+  // da cultura (CADCULTURAS.kg_ms_por_cm e crescimento_jan … crescimento_dez). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
+  '20261210100000_ua_forragem': 'd0f90b0e0b714694d3e96262389c781fb6af9ecc119930132bac43af4000dacb',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
