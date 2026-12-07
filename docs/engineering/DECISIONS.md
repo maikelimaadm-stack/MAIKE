@@ -13102,11 +13102,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - Aplicada em produção antes do merge, em 2026-12-07, com o GO escrito do proprietário, pelo caminho B (uma transação com guarda, o `migration.sql` e o registro em `_prisma_migrations`). Leituras: de 96 para 97 migrations concluídas, 0 abertas, checksum igual ao pinado.
 - **Relatório:** [`MAIKE-ATIVIDADES-B-REPORT.md`](./MAIKE-ATIVIDADES-B-REPORT.md).
 
+## D-PROD-457 — O "pular build" da Vercel faz o build quando o último deploy não está no clone, em vez de falhar
+
+**Data:** 2026-12-07 · **Origem:** o deploy do admin no merge da PR #548 (`aa84908fb`) falhou com `fatal: bad object` no `ignoreCommand`; o proprietário pediu a correção · **Migration:** nenhuma · **Relatório:** [`MAIKE-VERCEL-IGNORE-SHA-REPORT.md`](./MAIKE-VERCEL-IGNORE-SHA-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-457 (o marcador da `main`, sem reserva). O marcador passa a D-PROD-458. Conferir de novo antes do merge (regra A5).
+
+- **Defeito:** a Vercel lê o `ignoreCommand` assim: 0 pula o build, 1 faz o build, qualquer outro código é falha. Quando o commit do último deploy bom (`VERCEL_GIT_PREVIOUS_SHA`) não está no clone raso, o `git diff` sai com 128 e o deploy falha. A D-PROD-275 já pedia "se ele não estiver no clone, o build roda".
+- **Decisão:** os `ignoreCommand` de `vercel.json` (site) e `apps/admin/vercel.json` (admin) conferem antes se o commit existe (`git cat-file -e`) e só saem com 0 ou 1: fora da `main`, 0; na `main`, 0 só quando o commit existe e nada mudou nos caminhos do projeto; em qualquer outro caso, 1 (falha aberta para publicar).
+- **Não muda:** os caminhos que cada projeto olha, o fato de só a `main` fazer build, código, banco, rotas, headers e funções.
+- **Limite:** a Vercel recusa `ignoreCommand` com mais de 256 caracteres; o comando é escrito compacto (232 no site, 217 no admin).
+- **Testes:** `tests/smoke/vercelIgnoreCommand.test.js` (VI0 a VI8) confere o limite e roda os dois comandos num repositório git temporário; com os comandos antigos, os dois VI3 (SHA fora do clone) falham.
+
 ## D-PROD-458 — Quanto o capim cresce com o gado dentro, e a capacidade calculada pela forragem
 
 **Data:** 2026-12-07 · **Origem:** o proprietário: "como vou saber quanto o capim cresce mesmo com o gado estando lá?" e "as informações nos detalhes, de capacidade, UA etc., precisamos ajustar tudo" · **Migration:** nenhuma · **Servidor:** +1 rota de leitura (`GET /medicoes-forragem/ocupacao`) · **APK:** não precisa (chega pela atualização do app) · **Relatório:** [`MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md`](./MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs`: o marcador da `main` diz D-PROD-457, reservada pela PR #551. Esta é a **D-PROD-458** e o marcador passa a D-PROD-459. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-458: a D-PROD-457 é da PR #551 (o "pular build" da Vercel), que entrou antes. Esta é a **D-PROD-458** e o marcador passa a D-PROD-459. Conferir de novo antes do merge (regra A5).
 
 - **O que estava errado (conferido no código da D-PROD-454):**
   - O crescimento do capim era só o número do mês da cultura (digitado ou a sugestão). Com o gado dentro, uma medição sozinha não diz o crescimento: a altura cai pelo que o gado come e sobe pelo que o capim cresce.
