@@ -116,6 +116,8 @@ export default function PainelPasto({
       onAbrirCocho: dados?.onAbrirCocho ?? null,
       // Áreas do mapa: nome da outra área quando o registro antigo gravou vazio (D-PROD-220).
       areas: Array.isArray(dados?.areas) ? dados.areas : [],
+      // MAIKE-UA-FORRAGEM: plano de pastejo do pasto (massa de hoje, dias de pastejo, saída prevista).
+      plano: dados?.plano ?? null,
     }),
     [dados, modelo, setorNome],
   );

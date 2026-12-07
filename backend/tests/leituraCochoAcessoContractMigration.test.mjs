@@ -36,7 +36,9 @@ const NOME_CONTRACT = '20261209100000_leitura_cocho_acesso_contract';
 const PASTAS = readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const PARTIDA = Object.freeze(PASTAS.filter((n) => n < NOME_CONTRACT));
 const ATE_ESTA = Object.freeze(PASTAS.filter((n) => n <= NOME_CONTRACT));
-/** As pastas posteriores a esta (nenhuma no dia dela; depois, o modelo de processo, ATIVIDADES-B); sobem só antes do `migrate diff`. */
+/** MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem (16 colunas anuláveis na Empresa, na CADCATEGORIA e na CADCULTURAS), posterior a esta. */
+const NOME_UA_FORRAGEM = '20261210100000_ua_forragem';
+/** As pastas posteriores a esta (nenhuma no dia dela; depois, a MAIKE-UA-FORRAGEM); sobem só antes do `migrate diff`. */
 const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_lca_teste';
 
@@ -162,9 +164,10 @@ after(async () => {
 
 describe('D-PROD-442 — migration CONTRACT da coluna "acesso" da leitura de cocho, fatia 5b (PostgreSQL real)', () => {
   test('LCA-01 partida: todas as pastas anteriores concluídas (as 94 de produção, com o tipo de atividade da D-PROD-444); a coluna e o CHECK do acesso existem; há leituras gravadas', async () => {
-    assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT);
-    // ATIVIDADES-B: o modelo de processo (EXPAND) veio depois; era a última pasta do repositório no dia dela.
-    assert.deepEqual(POSTERIORES, ['20261211100000_modelo_processo_cadastro']);
+    assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT, 'a CONTRACT é a última pasta aplicada aqui (MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem vem depois)');
+    // No dia dela a CONTRACT era a última pasta do repositório. MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem, posterior: agora 1.
+    // ATIVIDADES-B: a EXPAND do modelo de processo, também posterior: agora 2.
+    assert.deepEqual(POSTERIORES, [NOME_UA_FORRAGEM, '20261211100000_modelo_processo_cadastro']);
     assert.equal(PARTIDA.length, 94);
     const h = await historico();
     assert.equal(h.concluidas, 94);
@@ -234,6 +237,8 @@ describe('D-PROD-442 — migration CONTRACT da coluna "acesso" da leitura de coc
     await sql(`INSERT INTO "LEITURACOCHO" (id, cliente_id, empresa_id, ponto_suplementacao_id, data_leitura, escore, estrutura, "updatedAt") VALUES ('lc-n', '${C}', '${E}', 'pt-2', DATE '2026-12-02', 'ADEQUADO', 'BOA', now())`);
     await sql(`DELETE FROM "LEITURACOCHO" WHERE id = 'lc-n'`);
 
+    // MAIKE-UA-FORRAGEM: o schema do repositório já tem a pasta posterior (a EXPAND da UA e da forragem); ela sobe agora,
+    // depois desta, para o `migrate diff` comparar o banco inteiro.
     const todas = await aplicarPastas(URL_T, PASTAS);
     assert.equal(todas.status, 0, todas.saida);
     assert.equal((await historico()).concluidas, PASTAS.length);

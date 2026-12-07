@@ -719,6 +719,21 @@ model Cultura {
   altura_saida_cm   Decimal? @db.Decimal(6, 1)
   // D-PROD-223 — descanso normal do pasto (dias), para o farol estimado. 1..365 pela API.
   dias_descanso     Int?
+  // MAIKE-UA-FORRAGEM — densidade da forragem (kg MS/ha por cm de altura) e crescimento por mês (kg MS/ha/dia).
+  // Nulos = a sugestão pela espécie; a densidade ainda se ajusta com as amostras de corte da fazenda.
+  kg_ms_por_cm      Decimal? @db.Decimal(6, 1)
+  crescimento_jan   Decimal? @db.Decimal(6, 1)
+  crescimento_fev   Decimal? @db.Decimal(6, 1)
+  crescimento_mar   Decimal? @db.Decimal(6, 1)
+  crescimento_abr   Decimal? @db.Decimal(6, 1)
+  crescimento_mai   Decimal? @db.Decimal(6, 1)
+  crescimento_jun   Decimal? @db.Decimal(6, 1)
+  crescimento_jul   Decimal? @db.Decimal(6, 1)
+  crescimento_ago   Decimal? @db.Decimal(6, 1)
+  crescimento_set   Decimal? @db.Decimal(6, 1)
+  crescimento_out   Decimal? @db.Decimal(6, 1)
+  crescimento_nov   Decimal? @db.Decimal(6, 1)
+  crescimento_dez   Decimal? @db.Decimal(6, 1)
   observacoes       String?  @db.VarChar(2000)
   ativo             Boolean  @default(true)
   createdAt         DateTime @default(now())
@@ -1564,6 +1579,10 @@ model Empresa {
   /// D-PROD-122 (S1/H1): fuso IANA da fazenda ("America/Cuiaba"). Define o
   /// "hoje" do ledger do rebanho; nulo = não configurado (fato novo falha fechado).
   fuso_horario       String?  @db.VarChar(64)
+  // MAIKE-UA-FORRAGEM — como a fazenda calcula a UA: PESO (peso ÷ 450, o padrão quando nulo), CATEGORIA (UA por cabeça
+  // da Categoria de Manejo) ou PERCENTUAL_PV (consumo em % do peso vivo ÷ 10 kg MS). Valores válidos na API.
+  ua_modelo          String?  @db.VarChar(16)
+  ua_percentual_pv   Decimal? @db.Decimal(4, 2)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -1705,6 +1724,8 @@ model CategoriaManejo {
   // D-PROD-198: peso que a categoria quer atingir (kg por cabeça), opcional; a
   // projeção do lote mostra quando ele chega lá.
   peso_objetivo_kg      Decimal? @db.Decimal(10, 2)
+  // MAIKE-UA-FORRAGEM — UA por cabeça da categoria (modelo CATEGORIA da fazenda). Nulo = a sugestão pelo nome/idade.
+  ua_cabeca             Decimal? @db.Decimal(5, 3)
   ativo                 Boolean  @default(true)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt

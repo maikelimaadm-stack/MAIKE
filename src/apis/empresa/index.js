@@ -10,5 +10,6 @@ export {
   updateEmpresa,
   deleteEmpresa,
   configurarFusoHorarioEmpresa,
+  configurarUnidadeAnimalEmpresa,
   EMPRESA_DEFAULT_ORDER,
 } from './empresaApi.js';

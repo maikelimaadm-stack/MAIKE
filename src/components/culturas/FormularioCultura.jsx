@@ -14,6 +14,14 @@ import {
   lerDiasDescanso,
   rotuloTipoCultura,
 } from "@/services/culturaCadastroService";
+import {
+  CRESCIMENTO_MAXIMO,
+  KG_MS_POR_CM_MAXIMO,
+  MESES,
+  ROTULO_MES,
+  crescimentoSugerido,
+  grupoDaCultura,
+} from "@/domain/pastagem/massaDeForragem";
 
 export const FORMULARIO_CULTURA_ID = "formulario-cultura-base1";
 
@@ -33,6 +41,8 @@ const UPPERCASE_FIELDS = ["codigo", "nome"];
  *   altura_entrada_cm?: number | null,
  *   altura_saida_cm?: number | null,
  *   dias_descanso?: number | null,
+ *   kg_ms_por_cm?: number | null,
+ *   crescimento_kg_ms_ha_dia?: Array<number | null> | null,
  *   observacoes?: string | null,
  *   ativo?: boolean,
  * }} CulturaInicial
@@ -45,6 +55,8 @@ const UPPERCASE_FIELDS = ["codigo", "nome"];
  *   altura_entrada_cm: string | null,
  *   altura_saida_cm: string | null,
  *   dias_descanso: number | null,
+ *   kg_ms_por_cm: number | null,
+ *   crescimento_kg_ms_ha_dia: Array<number | null> | null,
  *   observacoes: string | null,
  *   ativo: boolean,
  * }} CulturaEnvio
@@ -54,6 +66,26 @@ const UPPERCASE_FIELDS = ["codigo", "nome"];
 const textoOuNulo = (v) => {
   const t = String(v ?? "").trim();
   return t ? t : null;
+};
+
+/** 120.5 → "120,5"; vazio → "". @param {unknown} v */
+const textoDecimal = (v) => {
+  if (v === null || v === undefined || v === "") return "";
+  const n = Number(v);
+  return Number.isFinite(n) ? String(n).replace(".", ",") : "";
+};
+
+/**
+ * MAIKE-UA-FORRAGEM — número pt-BR com até 1 casa: vazio → null; inválido ou fora da faixa → undefined.
+ * @param {unknown} texto @param {{ maximo: number, zero: boolean }} faixa
+ */
+export const lerDecimalForragem = (texto, { maximo, zero }) => {
+  const t = String(texto ?? "").trim();
+  if (t === "") return null;
+  if (!/^\d+([.,]\d)?$/.test(t)) return undefined;
+  const n = Number(t.replace(",", "."));
+  if (!Number.isFinite(n) || n < 0 || (!zero && n === 0) || n > maximo) return undefined;
+  return n;
 };
 
 /**
@@ -97,6 +129,10 @@ export default function FormularioCultura({
     altura_entrada_cm: formatarAlturaCm(initialData?.altura_entrada_cm),
     altura_saida_cm: formatarAlturaCm(initialData?.altura_saida_cm),
     dias_descanso: initialData?.dias_descanso == null ? "" : String(initialData.dias_descanso),
+    kg_ms_por_cm: textoDecimal(initialData?.kg_ms_por_cm),
+    crescimento: MESES.map((_, i) =>
+      textoDecimal(Array.isArray(initialData?.crescimento_kg_ms_ha_dia) ? initialData.crescimento_kg_ms_ha_dia[i] : null),
+    ),
     observacoes: initialData?.observacoes || "",
     ativo: initialData?.ativo ?? true,
   }));
@@ -107,6 +143,12 @@ export default function FormularioCultura({
       UPPERCASE_FIELDS.includes(field) && typeof value === "string" ? value.toUpperCase() : value;
     setInvalidFields((prev) => prev.filter((f) => f !== field));
     setFormData((prev) => ({ ...prev, [field]: normalizedValue }));
+  };
+
+  /** @param {number} indice @param {string} valor */
+  const handleCrescimento = (indice, valor) => {
+    setInvalidFields((prev) => prev.filter((f) => f !== `crescimento_${indice}`));
+    setFormData((prev) => ({ ...prev, crescimento: prev.crescimento.map((v, i) => (i === indice ? valor : v)) }));
   };
 
   /** @param {string} campo @param {string} [texto] */
@@ -158,6 +200,19 @@ export default function FormularioCultura({
       notifyWarning("Atenção", "A altura de saída precisa ser menor que a altura de entrada.");
       return;
     }
+    const kgMsPorCm = lerDecimalForragem(formData.kg_ms_por_cm, { maximo: KG_MS_POR_CM_MAXIMO, zero: false });
+    if (kgMsPorCm === undefined) {
+      setInvalidFields(["kg_ms_por_cm"]);
+      notifyWarning("Atenção", `A densidade é em kg MS/ha por cm, maior que 0 e até ${KG_MS_POR_CM_MAXIMO}, com no máximo 1 casa decimal.`);
+      return;
+    }
+    const crescimento = formData.crescimento.map((v) => lerDecimalForragem(v, { maximo: CRESCIMENTO_MAXIMO, zero: true }));
+    const mesesInvalidos = crescimento.flatMap((v, i) => (v === undefined ? [`crescimento_${i}`] : []));
+    if (mesesInvalidos.length) {
+      setInvalidFields(mesesInvalidos);
+      notifyWarning("Atenção", `O crescimento é em kg MS/ha por dia, de 0 a ${CRESCIMENTO_MAXIMO}, com no máximo 1 casa decimal.`);
+      return;
+    }
     onSubmit({
       ...(codigo ? { codigo } : {}),
       nome: String(formData.nome || "").trim().toUpperCase(),
@@ -167,12 +222,17 @@ export default function FormularioCultura({
       altura_entrada_cm: entrada == null ? null : String(entrada),
       altura_saida_cm: saida == null ? null : String(saida),
       dias_descanso: diasDescanso,
+      kg_ms_por_cm: kgMsPorCm,
+      crescimento_kg_ms_ha_dia: crescimento.every((v) => v === null) ? null : /** @type {Array<number|null>} */ (crescimento),
       observacoes: textoOuNulo(formData.observacoes),
       ativo: formData.ativo !== false,
     });
   };
 
   const travado = readOnly || isSubmitting;
+  // MAIKE-UA-FORRAGEM: sugestões pela espécie (o que vale quando o campo fica vazio).
+  const grupoSugestao = grupoDaCultura(formData);
+  const crescimentoPadrao = crescimentoSugerido(formData);
 
   const formBody = (
     <form
@@ -348,6 +408,29 @@ export default function FormularioCultura({
         />
       </B1Field>
 
+      <B1Field
+        label="Densidade (kg MS/ha por cm)"
+        span={4}
+        hasValue={String(formData.kg_ms_por_cm ?? "").trim() !== ""}
+        locked={readOnly}
+        disabled={travado}
+        error={erroDe("kg_ms_por_cm", "Densidade inválida")}
+        dica={`Quanto cada cm da régua vale em matéria seca. Vazio: ${grupoSugestao.densidade} (${grupoSugestao.rotulo.toLowerCase()}). As amostras de corte ajustam esse número.`}
+      >
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label="Densidade (kg MS/ha por cm)"
+          data-testid="cultura-kg-ms-por-cm"
+          value={formData.kg_ms_por_cm}
+          onChange={(e) => handleChange("kg_ms_por_cm", e.target.value)}
+          placeholder={`SUGESTÃO: ${grupoSugestao.densidade}`}
+          maxLength={8}
+          className={`${B1_FIELD_CTL_CLS} tabular-nums`}
+          readOnly={readOnly}
+        />
+      </B1Field>
+
       <B1ChaveRow
         label="Ativo"
         span={4}
@@ -356,6 +439,34 @@ export default function FormularioCultura({
         disabled={travado}
         ariaLabel="Cultura ativa"
       />
+
+      <fieldset className="col-span-12 min-w-0" data-testid="cultura-crescimento" disabled={travado}>
+        <legend className="text-[11px] font-semibold text-slate-600 mb-1">
+          Crescimento do pasto (kg MS/ha por dia) — vazio usa a sugestão pela espécie
+        </legend>
+        <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
+          {MESES.map((mes, i) => (
+            <label key={mes} className="flex flex-col items-stretch gap-0.5 text-[10px] text-slate-500">
+              <span className="text-center">{ROTULO_MES[i]}</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label={`Crescimento em ${ROTULO_MES[i]} (kg MS/ha por dia)`}
+                aria-invalid={invalidFields.includes(`crescimento_${i}`) || undefined}
+                data-testid={`cultura-crescimento-${mes}`}
+                value={formData.crescimento[i]}
+                onChange={(e) => handleCrescimento(i, e.target.value)}
+                placeholder={String(crescimentoPadrao[i])}
+                maxLength={6}
+                className={`${B1_FIELD_CTL_CLS} tabular-nums text-center px-1 ${
+                  invalidFields.includes(`crescimento_${i}`) ? "border-red-400" : ""
+                }`}
+                readOnly={readOnly}
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <B1Field
         label="Observações"
