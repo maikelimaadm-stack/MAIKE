@@ -25,10 +25,10 @@ A D-PROD-275 já dizia "sem o SHA, ou se ele não estiver no clone, o build roda
 Os dois `ignoreCommand` (site e admin) passam a ter o mesmo formato, que só sai com 0 ou 1:
 
 ```sh
-[ "$VERCEL_GIT_COMMIT_REF" != "main" ] && exit 0;
-[ -n "$VERCEL_GIT_PREVIOUS_SHA" ] && git cat-file -e "$VERCEL_GIT_PREVIOUS_SHA^{commit}" 2>/dev/null \
-  && git diff --quiet "$VERCEL_GIT_PREVIOUS_SHA" HEAD -- <caminhos> && exit 0; exit 1
+[ "$VERCEL_GIT_COMMIT_REF" != main ]&&exit 0;S=$VERCEL_GIT_PREVIOUS_SHA;[ -n "$S" ]&&git cat-file -e "$S^{commit}" 2>/dev/null&&git diff --quiet "$S" HEAD -- <caminhos>&&exit 0;exit 1
 ```
+
+- O comando é escrito compacto de propósito: a Vercel recusa `ignoreCommand` com mais de 256 caracteres (o deploy falha na validação do `vercel.json`). O site fica com 232 e o admin com 217.
 
 | Situação | Antes | Agora |
 |---|---|---|
@@ -44,17 +44,22 @@ Os dois `ignoreCommand` (site e admin) passam a ter o mesmo formato, que só sai
 
 ## 3. Testes
 
-`tests/smoke/vercelIgnoreCommand.test.js` (VI1 a VI8) roda os dois comandos de verdade, com `sh`, num repositório git temporário:
+`tests/smoke/vercelIgnoreCommand.test.js` (VI0 a VI8) roda os dois comandos de verdade, com `sh`, num repositório git temporário:
 
+- VI0, para cada projeto: o comando cabe em 256 caracteres.
 - VI1 a VI4, para cada projeto: fora da `main` pula; sem SHA faz o build; **SHA fora do clone faz o build e não falha**; sem mudança pula.
 - VI5 a VI8: só documentação, os dois pulam; código do site, só o site faz o build; código do admin, os dois fazem o build; dependências da raiz, os dois fazem o build.
 
 Resultado:
 
-- Com a mudança: **12/12 verdes**.
+- Com a mudança: **14/14 verdes**.
 - Com os comandos antigos (conferência do defeito): **2 falhas**, exatamente os dois VI3 (site e admin), que saem com 128 em vez de 1.
 
-## 4. Depois do merge
+## 4. O primeiro envio desta PR
+
+O primeiro commit da PR (`483f84b9`) tinha o comando em forma longa, com 283 (site) e 268 (admin) caracteres. Os dois previews da Vercel falharam na validação: "`ignoreCommand` should NOT be longer than 256 characters". Nada chegou à produção. O comando foi reescrito em forma compacta, com o mesmo comportamento, e o teste VI0 passou a conferir o limite.
+
+## 5. Depois do merge
 
 - O próximo merge na `main` que toque o admin (ou cujo SHA anterior falte no clone) faz o build normalmente.
 - O deploy com falha de `aa84908fb` fica no histórico da Vercel; não precisa ser refeito, porque o admin não mudou nesse commit.

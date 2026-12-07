@@ -13111,6 +13111,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Defeito:** a Vercel lê o `ignoreCommand` assim: 0 pula o build, 1 faz o build, qualquer outro código é falha. Quando o commit do último deploy bom (`VERCEL_GIT_PREVIOUS_SHA`) não está no clone raso, o `git diff` sai com 128 e o deploy falha. A D-PROD-275 já pedia "se ele não estiver no clone, o build roda".
 - **Decisão:** os `ignoreCommand` de `vercel.json` (site) e `apps/admin/vercel.json` (admin) conferem antes se o commit existe (`git cat-file -e`) e só saem com 0 ou 1: fora da `main`, 0; na `main`, 0 só quando o commit existe e nada mudou nos caminhos do projeto; em qualquer outro caso, 1 (falha aberta para publicar).
 - **Não muda:** os caminhos que cada projeto olha, o fato de só a `main` fazer build, código, banco, rotas, headers e funções.
-- **Testes:** `tests/smoke/vercelIgnoreCommand.test.js` (VI1 a VI8) roda os dois comandos num repositório git temporário; com os comandos antigos, os dois VI3 (SHA fora do clone) falham.
+- **Limite:** a Vercel recusa `ignoreCommand` com mais de 256 caracteres; o comando é escrito compacto (232 no site, 217 no admin).
+- **Testes:** `tests/smoke/vercelIgnoreCommand.test.js` (VI0 a VI8) confere o limite e roda os dois comandos num repositório git temporário; com os comandos antigos, os dois VI3 (SHA fora do clone) falham.
 
 <!-- Próxima decisão: D-PROD-458 -->

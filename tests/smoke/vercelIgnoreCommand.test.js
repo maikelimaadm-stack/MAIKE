@@ -68,6 +68,10 @@ describe.each([
   ['site (vercel.json)', () => SITE, '.'],
   ['admin (apps/admin/vercel.json)', () => ADMIN, 'apps/admin'],
 ])('ignoreCommand do %s', (_nome, comando, pasta) => {
+  it('VI0 cabe no limite da Vercel (256 caracteres; acima disso o deploy é recusado)', () => {
+    expect(comando().length).toBeLessThanOrEqual(256);
+  });
+
   it('VI1 fora da main: pula (0)', () => {
     expect(roda(comando(), pasta, 'claude/qualquer', base)).toBe(0);
   });
