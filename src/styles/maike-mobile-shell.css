@@ -85,12 +85,27 @@
   white-space: nowrap;
 }
 
+/* ── Área segura embaixo (D-PROD-466) ──────────────────────────────────────
+   --mk-tabbar-fundo: a folga embaixo dos ícones da barra de baixo. No celular com barra de início (iPhone), a própria
+   área segura já é a folga: a barra fica da altura das barras do sistema, em vez de somar mais 8px. Sem área segura
+   (site, Android) continua 8px, igual a antes.
+   --mk-area-baixo-livre: quanto da área segura ainda falta cobrir embaixo do conteúdo. Com a barra de baixo, ela já
+   cobre: 0 (o resumo e os botões do mapa não sobem duas vezes). Sem a barra (tablet, computador), a área segura. */
+:root {
+  --mk-tabbar-fundo: calc(8px + env(safe-area-inset-bottom, 0px));
+  --mk-area-baixo-livre: env(safe-area-inset-bottom, 0px);
+}
+@media (max-width: 767px) {
+  :root { --mk-tabbar-fundo: max(8px, calc(env(safe-area-inset-bottom, 0px) - 6px)); }
+  main.mk-main--nav { --mk-area-baixo-livre: 0px; }
+}
+
 /* ── Barra inferior de vidro ───────────────────────────────────────────── */
 .mk-tabbar {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: end;
-  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 8px var(--mk-tabbar-fundo);
   border-top: 1px solid var(--mkq-e7eaee, #e7eaee);
   background: rgba(255, 255, 255, 0.92);
   -webkit-backdrop-filter: blur(14px);

@@ -1865,7 +1865,7 @@ body.b1-tela .b1-fr-sheet__limpar {
 .mk-dial__pilha {
   position: fixed;
   right: 14px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 82px);
+  bottom: calc(74px + var(--mk-tabbar-fundo));
   z-index: 45;
   display: flex;
   flex-direction: column;
