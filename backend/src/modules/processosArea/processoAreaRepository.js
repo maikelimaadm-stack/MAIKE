@@ -40,7 +40,8 @@ const SELECAO_APONTAMENTO = Object.freeze({
       fator: true,
       quantidade_estoque: true,
       movimentacao_estoque_id: true,
-      produto: { select: { nome_produto: true, unidade_principal_estoque: true } },
+      // ATIVIDADES-F2: a carência do produto (dias) lida do cadastro.
+      produto: { select: { nome_produto: true, unidade_principal_estoque: true, carencia_dias: true } },
       local: { select: { nome: true } },
       movimento: { select: { valor_total: true, numero_movimentacao: true } },
     },
@@ -88,7 +89,10 @@ const SELECAO_ETAPA_DO_PROCESSO = Object.freeze({
   situacao: true,
   data_conclusao: true,
   motivo_pulo: true,
-  tipoAtividade: { select: { medido_em: true, pede_produto: true, pede_maquina: true, pede_mao_de_obra: true } },
+  // ATIVIDADES-F2: a carência do tipo (`tem_carencia`, `dias_carencia`) lida do cadastro.
+  tipoAtividade: {
+    select: { medido_em: true, pede_produto: true, pede_maquina: true, pede_mao_de_obra: true, tem_carencia: true, dias_carencia: true },
+  },
   produtos: { select: SELECAO_PRODUTO_PREVISTO, orderBy: { ordem: /** @type {const} */ ('asc') } },
   apontamentos: {
     // ATIVIDADES-E1: o apontamento excluído (com produto, exclusão lógica) some de tudo.

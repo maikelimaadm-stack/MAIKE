@@ -37,7 +37,7 @@ import {
   contarApontamentosDoProcesso,
   travarProcessoArea,
 } from './processoAreaRepository.js';
-import { andamentoDoProcesso } from './datasPrevistas.js';
+import { andamentoDoProcesso, somarDiasCorridos } from './datasPrevistas.js';
 
 export const SITUACOES = Object.freeze(['ABERTO', 'CONCLUIDO', 'CANCELADO']);
 /** No máximo 20 produtos previstos por etapa do planejamento. */
@@ -155,6 +155,7 @@ const comoApontamentoSemCusto = (a) => ({
     quantidade_estoque: numeroOuNulo(l.quantidade_estoque),
     unidade_estoque: l.produto?.unidade_principal_estoque ?? null,
     valor_total: numeroOuNulo(l.movimento?.valor_total),
+    carencia_dias: numeroOuNulo(l.produto?.carencia_dias),
     movimento_numero: l.movimento?.numero_movimentacao ?? null,
   })),
   // ATIVIDADES-E2: as máquinas (leitura inicial → final, o uso na unidade do medidor) e a mão de obra.
@@ -207,6 +208,37 @@ const comoApontamentoPublico = (a) => {
   return { ...publico, custo: custoDoApontamento(publico) };
 };
 
+/** Dias de carência válidos (inteiro > 0) ou 0. @param {unknown} n */
+const diasDeCarencia = (n) => (Number.isInteger(Number(n)) && Number(n) > 0 ? Number(n) : 0);
+
+/**
+ * ATIVIDADES-F2 — a carência de um lançamento: o MAIOR entre a do tipo de atividade (quando `tem_carencia`) e a de cada
+ * produto gasto nele. O pasto fica sem gado do dia do lançamento até `ate` (data + dias), inclusive. Sem carência, nulo.
+ * @param {{data: string|null, produtos: Array<{carencia_dias: number|null}>}} apontamento
+ * @param {{tem_carencia?: boolean, dias_carencia?: number|null}|null|undefined} tipo
+ * @returns {{dias: number, ate: string}|null}
+ */
+export const carenciaDoApontamento = (apontamento, tipo) => {
+  const doTipo = tipo?.tem_carencia ? diasDeCarencia(tipo.dias_carencia) : 0;
+  const dosProdutos = (apontamento.produtos ?? []).map((p) => diasDeCarencia(p.carencia_dias));
+  const dias = Math.max(doTipo, ...dosProdutos, 0);
+  if (dias === 0 || !apontamento.data) return null;
+  const ate = somarDiasCorridos(apontamento.data, dias);
+  return ate ? { dias, ate } : null;
+};
+
+/**
+ * ATIVIDADES-F2 — a carência do processo: a última data de carência entre os lançamentos (de todas as etapas, em qualquer
+ * situação do processo: o produto foi aplicado). `ativa` = hoje ainda dentro dela; sem hoje (fazenda sem fuso), nulo.
+ * @param {Array<{apontamentos: Array<{carencia: {ate: string}|null}>}>} etapas @param {string|null} hoje
+ */
+export const carenciaDoProcesso = (etapas, hoje) => {
+  let ate = null;
+  for (const etapa of etapas) for (const a of etapa.apontamentos) if (a.carencia && (ate === null || a.carencia.ate > ate)) ate = a.carencia.ate;
+  if (ate === null) return null;
+  return { ate, ativa: hoje ? ate >= hoje : null };
+};
+
 /** ATIVIDADES-E1. @param {Record<string, any>} p */
 const comoProdutoPrevistoPublico = (p) => ({
   id: p.id,
@@ -241,7 +273,10 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
   const aberto = situacao === 'ABERTO';
   const mexivel = aberto || situacao === 'CONCLUIDO';
   const publicas = etapasDatas.map((etapa, indice) => {
-    const apontamentos = (Array.isArray(etapa.apontamentos) ? etapa.apontamentos : []).map(comoApontamentoPublico);
+    const apontamentos = (Array.isArray(etapa.apontamentos) ? etapa.apontamentos : []).map((bruto) => {
+      const a = comoApontamentoPublico(bruto);
+      return { ...a, carencia: carenciaDoApontamento(a, etapa.tipoAtividade) };
+    });
     const feito = arredondar(apontamentos.reduce((soma, a) => soma + (a.quantidade ?? 0), 0));
     const medidoEm = etapa.tipoAtividade?.medido_em ?? apontamentos[apontamentos.length - 1]?.medido_em ?? 'HA';
     const situacaoEtapa = etapa.situacao ?? 'PENDENTE';
@@ -255,6 +290,7 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
       pede_produto: Boolean(etapa.tipoAtividade?.pede_produto),
       pede_maquina: Boolean(etapa.tipoAtividade?.pede_maquina),
       pede_mao_de_obra: Boolean(etapa.tipoAtividade?.pede_mao_de_obra),
+      dias_carencia: etapa.tipoAtividade?.tem_carencia ? diasDeCarencia(etapa.tipoAtividade.dias_carencia) || null : null,
       produtos_previstos: (Array.isArray(etapa.produtos) ? etapa.produtos : []).map(comoProdutoPrevistoPublico),
       dias_apos_anterior: etapa.dias_apos_anterior,
       observacao: etapa.observacao ?? null,
@@ -299,6 +335,7 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
       ? { id: proxima.id, ordem: proxima.ordem, tipo_atividade_nome: proxima.tipo_atividade_nome, data_prevista: proxima.data_prevista, atraso_dias: proxima.atraso_dias }
       : null,
     custo: custoDoProcesso(publicas, areaTrabalhada),
+    carencia: carenciaDoProcesso(publicas, hoje),
     pode_editar_apontamentos: aberto,
     pode_excluir_apontamentos: mexivel,
     etapas: publicas.map((etapa) => (situacao === 'ABERTO' ? etapa : { ...etapa, atraso_dias: null })),
@@ -404,6 +441,27 @@ export const listar = async (contexto, filtros = {}) => {
   const empresaIds = [...new Set(registros.map((r) => r.empresa_id))];
   const fusos = new Map((empresaIds.length ? await buscarFusosDasEmpresas(auth.clienteId, empresaIds) : []).map((e) => [e.id, hojeNoFuso(e.fuso_horario)]));
   return registros.map((registro) => comoProcessoAreaPublico(registro, fusos.get(registro.empresa_id) ?? null));
+};
+
+/**
+ * ATIVIDADES-F2 — os pastos da fazenda que estão em carência hoje (para o aviso ao mover gado): por área, a última data
+ * de carência entre todos os processos dela. Sem fuso na fazenda, "hoje" é o dia do servidor (UTC). Sem valores (R$).
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{empresa_id: string}} filtros
+ * @returns {Promise<Array<{area_id: string, area_nome: string, ate: string}>>}
+ */
+export const carenciasDasAreas = async (contexto, filtros) => {
+  const processos = await listar(contexto, { empresa_id: filtros.empresa_id });
+  const hojeServidor = agoraDoServidor().toISOString().slice(0, 10);
+  /** @type {Map<string, {area_id: string, area_nome: string, ate: string}>} */
+  const porArea = new Map();
+  for (const p of processos) {
+    const ate = p.carencia?.ate;
+    if (!ate || ate < (p.hoje ?? hojeServidor)) continue;
+    const atual = porArea.get(String(p.area_id));
+    if (!atual || ate > atual.ate) porArea.set(String(p.area_id), { area_id: String(p.area_id), area_nome: p.area_nome, ate });
+  }
+  return [...porArea.values()].sort((a, b) => a.area_nome.localeCompare(b.area_nome));
 };
 
 /**

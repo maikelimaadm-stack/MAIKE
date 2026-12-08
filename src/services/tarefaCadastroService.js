@@ -43,6 +43,7 @@ import {
   listarOpcoesProdutosProcesso,
   listarOpcoesLocaisProcesso,
   listarOpcoesRecursosProcesso,
+  listarCarenciasDasAreas,
   lerLeituraMaquinaProcesso,
   sincronizarReferenciasTarefa,
 } from '@/apis/tarefas';
@@ -205,6 +206,8 @@ export const listarMaquinasParaProcesso = (empresaId) => listarOpcoesRecursosPro
 export const listarImplementosParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('implementos', empresaId);
 /** @param {string} empresaId */
 export const listarFuncionariosParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('funcionarios', empresaId);
+/** ATIVIDADES-F2 — os pastos em carência hoje (o aviso ao mover gado). */
+export const listarPastosEmCarencia = (empresaId) => listarCarenciasDasAreas(empresaId);
 /** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
 export const lerLeituraDaMaquina = (bemId, data, apontamentoId = null) => lerLeituraMaquinaProcesso(bemId, data, apontamentoId);
 

@@ -182,7 +182,7 @@ afterEach(() => {
 });
 
 describe("ATIVIDADES-C — lista do Processo na área", () => {
-  it("as colunas padrão são Área, Setor, Modelo, Início, Próxima etapa, Atraso, Fim previsto e Situação", () => {
+  it("as colunas padrão são Área, Setor, Modelo, Início, Próxima etapa, Atraso, Fim previsto, Situação e Carência", () => {
     expect(PROCESSOS_AREA_COLUNAS.filter((c) => c.default).map((c) => c.label)).toEqual([
       "Área",
       "Setor",
@@ -192,6 +192,7 @@ describe("ATIVIDADES-C — lista do Processo na área", () => {
       "Atraso",
       "Fim previsto",
       "Situação",
+      "Carência",
     ]);
   });
 

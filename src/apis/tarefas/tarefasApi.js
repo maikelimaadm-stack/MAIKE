@@ -295,6 +295,17 @@ export const listarOpcoesProdutosProcesso = async (empresaId) => {
   return Array.isArray(r?.itens) ? r.itens : [];
 };
 
+/**
+ * ATIVIDADES-F2 — os pastos da fazenda em carência hoje: `[{ area_id, area_nome, ate }]`.
+ * @param {string} empresaId
+ */
+export const listarCarenciasDasAreas = async (empresaId) => {
+  const contexto = ctx('carenciasProcessoArea');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.carencias(empresaId), { ...contexto, details: { empresaId } }));
+  return Array.isArray(r) ? r : [];
+};
+
 // ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura da máquina na data. ──
 
 const PAGINAS_MAXIMAS_RECURSOS = 20;

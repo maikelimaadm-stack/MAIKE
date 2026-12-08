@@ -14,6 +14,9 @@ import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { cochosDoPasto } from "@/components/mapa/detalhes-lote/suplementacaoDoPasto";
+import { listarPastosEmCarencia } from "@/services/tarefaCadastroService";
+import { confirmar } from "@/lib/maikeConfirmar";
+import { formatarDia } from "@/lib/diaCivil";
 
 /** Campo flutuante Base1 (rótulo dentro) — D-PROD-88. */
 const FL = LancField;
@@ -38,6 +41,20 @@ export function avisoDoCochoNoDestino({ areaId, empresaId, pontos, eventos, hoje
 }
 
 /**
+ * ATIVIDADES-F2 — a carência do pasto de destino na data da movimentação: a data final (`AAAA-MM-DD`) quando o pasto
+ * ainda está em carência nesse dia (inclusive), senão nulo. Sem a lista (ex.: sem internet), nulo: o aviso só informa.
+ * @param {{ areaId: string, carencias: Array<{area_id: string, ate: string}>|null, data: string }} p
+ * @returns {string|null}
+ */
+export function carenciaNoDestino({ areaId, carencias, data }) {
+  if (!areaId || !Array.isArray(carencias)) return null;
+  const item = carencias.find((c) => String(c?.area_id) === String(areaId));
+  if (!item?.ate) return null;
+  const dia = typeof data === "string" && data ? data.slice(0, 10) : "";
+  return !dia || item.ate >= dia ? item.ate : null;
+}
+
+/**
  * Mover o gado (D-PROD-432). D-PROD-440 (fatia 4): a movimentação NÃO pergunta nada sobre o cocho. Saíram a pergunta
  * "Deseja fechar o consumo antes de mover?" (com a etapa que fechava o ciclo pedindo a sobra) e a de "aproveitar sobra
  * no destino": o servidor abre e fecha as passagens do cocho na mesma transação da movimentação, e o gado que entra
@@ -51,6 +68,7 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   const [loading, setLoading] = useState(false);
   /** Pontos e lançamentos de suplementação, só para o aviso do cocho do destino (null = não carregou). */
   const [cochosDaFazenda, setCochosDaFazenda] = useState(/** @type {{ pontos: any[], eventos: any[] } | null} */ (null));
+  const [carenciasDaFazenda, setCarenciasDaFazenda] = useState(/** @type {Array<{area_id: string, ate: string}> | null} */ (null));
   const { setores, areas, getAreasBySetor } = useSetorAreas(empresaSelecionadaId);
 
   const [formData, setFormData] = useState(() => {
@@ -129,6 +147,24 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
       .catch(() => { /* o aviso só informa: sem os dados, não aparece */ });
     return () => { vivo = false; };
   }, [empresaSelecionadaId]);
+
+  // ATIVIDADES-F2: os pastos em carência, uma vez; falha (ex.: sem internet) = sem aviso.
+  useEffect(() => {
+    let vivo = true;
+    if (!empresaSelecionadaId) return undefined;
+    Promise.resolve()
+      .then(() => listarPastosEmCarencia(empresaSelecionadaId))
+      .then((lista) => {
+        if (vivo) setCarenciasDaFazenda(Array.isArray(lista) ? lista : []);
+      })
+      .catch(() => { /* o aviso só informa: sem os dados, não aparece */ });
+    return () => { vivo = false; };
+  }, [empresaSelecionadaId]);
+
+  const carenciaDestino = useMemo(
+    () => carenciaNoDestino({ areaId: formData.area_entrada_id, carencias: carenciasDaFazenda, data: formData.data_movimentacao }),
+    [formData.area_entrada_id, formData.data_movimentacao, carenciasDaFazenda],
+  );
 
   const avisoCochoDestino = useMemo(() => avisoDoCochoNoDestino({
     areaId: formData.area_entrada_id,
@@ -210,6 +246,19 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
       }
     }
 
+    // ATIVIDADES-F2: pasto de destino em carência → pergunta antes (pode mover mesmo assim).
+    if (carenciaDestino) {
+      const nome = areas.find((item) => item.id === formData.area_entrada_id)?.nome || "de destino";
+      const seguir = await confirmar({
+        titulo: "Pasto em carência",
+        descricao: `O pasto ${nome} está em carência até ${formatarDia(carenciaDestino)}. Mover o gado mesmo assim?`,
+        textoConfirmar: "Mover mesmo assim",
+        textoCancelar: "Voltar",
+        perigo: true,
+      });
+      if (!seguir) return;
+    }
+
     // D-PROD-440: vai direto (com ou sem internet — D-PROD-429); o cocho é tratado pelo servidor na mesma transação.
     setLoading(true);
     try {
@@ -222,6 +271,11 @@ export default function FormularioMovimentacaoLote({ lotesOriginais, areaOrigem,
   return (
     <>
     <LancLoteForm onSubmit={handleSubmit}>
+          {carenciaDestino ? (
+            <LancLoteAviso tom="ambar" data-testid="aviso-carencia-destino">
+              <p className="text-xs">Pasto em carência até {formatarDia(carenciaDestino)}</p>
+            </LancLoteAviso>
+          ) : null}
           {avisoCochoDestino &&
           <LancLoteAviso data-testid="aviso-cocho-destino">
               <p className="text-xs">{avisoCochoDestino}</p>

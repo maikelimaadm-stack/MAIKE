@@ -44,6 +44,7 @@ export {
   listarOpcoesProdutosProcesso,
   listarOpcoesLocaisProcesso,
   listarOpcoesRecursosProcesso,
+  listarCarenciasDasAreas,
   lerLeituraMaquinaProcesso,
   sincronizarReferenciasTarefa,
   HISTORICO_DEFAULT_ORDER,

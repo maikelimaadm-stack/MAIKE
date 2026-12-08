@@ -246,6 +246,15 @@ export const processoAreaPort = Object.freeze({
       ctx('opcoesProdutosProcessoArea')
     ),
 
+  // ATIVIDADES-F2 — os pastos em carência hoje (o aviso ao mover gado).
+  /** @param {string} empresaId */
+  carencias: (empresaId) =>
+    nativeRequest(
+      `${CAMINHO}/carencias?${new URLSearchParams({ empresa_id: String(empresaId) }).toString()}`,
+      { autenticado: true },
+      ctx('carenciasProcessoArea')
+    ),
+
   opcoesLocais: () => nativeRequest(`${CAMINHO}/opcoes/locais?limit=100`, { autenticado: true }, ctx('opcoesLocaisProcessoArea')),
 
   // ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura inicial da máquina na data. ──

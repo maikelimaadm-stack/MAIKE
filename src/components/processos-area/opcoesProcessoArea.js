@@ -114,6 +114,16 @@ export const formatarHectares = (valor) => {
   return `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} ha`;
 };
 
+/**
+ * ATIVIDADES-F2 — o texto da carência do processo: "Em carência até 10/02/2027" enquanto dura; "Carência até
+ * 10/02/2027" quando já passou ou sem "hoje" (fazenda sem fuso); "" sem carência.
+ * @param {{ate?: string|null, ativa?: boolean|null}|null|undefined} carencia
+ */
+export const textoDaCarencia = (carencia) => {
+  if (!carencia?.ate) return "";
+  return `${carencia.ativa ? "Em carência" : "Carência"} até ${formatarData(carencia.ate)}`;
+};
+
 /** ATIVIDADES-F1 — "R$ 1.234,56"; sem valor (ou sem permissão de ver custo), "". @param {unknown} valor */
 export const formatarReais = (valor) => {
   if (valor === null || valor === undefined || valor === "") return "";

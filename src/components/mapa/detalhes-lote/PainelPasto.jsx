@@ -11,6 +11,7 @@ import AbaSuplementacao from "./AbaSuplementacao";
 import TelaLote from "./TelaLote";
 import TelaManejos from "./TelaManejos";
 import TelaConfigurarTabela from "./TelaConfigurarTabela";
+import AvisoCarenciaPasto from "./AvisoCarenciaPasto";
 
 /*
  * Casca do Detalhes do Lote v12 (D-PROD-218). Raiz
@@ -287,6 +288,8 @@ export default function PainelPasto({
             onVoltar={naRaiz ? null : voltar}
           />
         ) : null}
+        {/* ATIVIDADES-F2: o pasto em carência (processo com tipo ou produto com carência). */}
+        {naRaiz ? <AvisoCarenciaPasto areaId={dadosPasto.areaId} empresaId={dadosPasto.empresaId} /> : null}
         {naRaiz ? <Abas abas={abas} ativa={aba} onMudar={irAba} idBase={idBase} /> : null}
         <div
           key={chaveTela}

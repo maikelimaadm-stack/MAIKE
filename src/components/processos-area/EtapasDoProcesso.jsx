@@ -11,6 +11,7 @@ import {
   formatarQuantidade,
   formatarReais,
   rotuloSituacaoEtapa,
+  textoDaCarencia,
   textoDoAtraso,
   textoDoFeito,
 } from "@/components/processos-area/opcoesProcessoArea";
@@ -145,6 +146,17 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
 
   return (
     <section className="col-span-12 min-w-0" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
+      {processo?.carencia?.ate ? (
+        <p
+          className={cn(
+            "mb-2 rounded border px-2 py-1 text-[12px]",
+            processo.carencia.ativa ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 text-[var(--mg-text-2,#475569)]",
+          )}
+          data-testid="processo-carencia"
+        >
+          {textoDaCarencia(processo.carencia)}
+        </p>
+      ) : null}
       {comCusto ? <ResumoDoCusto custo={processo.custo} /> : null}
       {acoes && proxima?.pode?.lancar ? (
         <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
@@ -333,6 +345,11 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                   {Array.isArray(a?.maquinas) && a.maquinas.length ? (
                                     <span className="block normal-case text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={`processo-etapa-${n}-apontamento-${k}-maquinas`}>
                                       {a.maquinas.map(textoDaMaquina).join(" · ")}
+                                    </span>
+                                  ) : null}
+                                  {a?.carencia?.ate ? (
+                                    <span className="block normal-case text-[11px] text-amber-700" data-testid={`processo-etapa-${n}-apontamento-${k}-carencia`}>
+                                      Carência de {a.carencia.dias} {a.carencia.dias === 1 ? "dia" : "dias"}, até {formatarData(a.carencia.ate)}
                                     </span>
                                   ) : null}
                                   {Array.isArray(a?.mao_de_obra) && a.mao_de_obra.length ? (

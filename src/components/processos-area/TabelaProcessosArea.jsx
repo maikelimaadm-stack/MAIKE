@@ -4,6 +4,7 @@ import {
   formatarData,
   formatarHectares,
   formatarReais,
+  textoDaCarencia,
   rotuloSituacao,
   textoDaProximaEtapa,
   textoDoAtraso,
@@ -20,6 +21,7 @@ export const PROCESSOS_AREA_COLUNAS = [
   { id: "atraso_dias", label: "Atraso", default: true, sortable: true, width: 100, align: "right" },
   { id: "fim_previsto", label: "Fim previsto", default: true, sortable: true, width: 120 },
   { id: "situacao", label: "Situação", default: true, sortable: true, width: 110 },
+  { id: "carencia", label: "Carência", default: true, sortable: true, width: 200 },
   { id: "area_trabalhada_ha", label: "Área trabalhada", default: false, sortable: true, width: 130, align: "right" },
   { id: "motivo_cancelamento", label: "Motivo do cancelamento", default: false, sortable: true, width: 240 },
   { id: "observacao", label: "Observação", default: false, sortable: true, width: 240 },
@@ -45,6 +47,7 @@ export function getProcessoAreaFieldValue(item, colunaId) {
   if (colunaId === "atraso_dias") return textoDoAtraso(item.atraso_dias);
   if (colunaId === "fim_previsto") return formatarData(item.fim_previsto);
   if (colunaId === "situacao") return rotuloSituacao(item.situacao);
+  if (colunaId === "carencia") return textoDaCarencia(item.carencia);
   if (colunaId === "area_trabalhada_ha") return formatarHectares(item.area_trabalhada_ha);
   if (colunaId === "motivo_cancelamento") return item.motivo_cancelamento || "";
   if (colunaId === "observacao") return item.observacao || "";
@@ -58,6 +61,7 @@ const VALOR_DE_ORDEM = {
   data_inicio: (/** @type {any} */ item) => item?.data_inicio || "",
   fim_previsto: (/** @type {any} */ item) => item?.fim_previsto || "",
   proxima_etapa: (/** @type {any} */ item) => item?.proxima_etapa?.data_prevista || "",
+  carencia: (/** @type {any} */ item) => item?.carencia?.ate || "",
 };
 
 /** @param {any} a @param {any} b @param {string} colId */

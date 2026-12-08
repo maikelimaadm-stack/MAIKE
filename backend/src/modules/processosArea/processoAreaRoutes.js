@@ -14,7 +14,7 @@ import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoq
 import { opcoesProdutos, opcoesLocais } from '../estoqueEntradas/entradaEstoqueService.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { leituraDaMaquina, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
-import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, PRODUTOS_PREVISTOS_POR_ETAPA_MAX } from './processoAreaService.js';
+import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, PRODUTOS_PREVISTOS_POR_ETAPA_MAX, carenciasDasAreas } from './processoAreaService.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
@@ -60,6 +60,16 @@ const PRODUTO_PREVISTO = Object.freeze({
   additionalProperties: false,
   properties: { produto_id: ID_TEXTO, dose_por_ha: DOSE_POR_HA },
 });
+
+/** ATIVIDADES-F2 — os pastos em carência de uma fazenda. */
+const CARENCIAS_SCHEMA = {
+  querystring: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['empresa_id'],
+    properties: { empresa_id: { type: 'string', minLength: 1, maxLength: 64 } },
+  },
+};
 
 const CRIAR_SCHEMA = {
   body: {
@@ -327,6 +337,7 @@ export const registrarProcessoAreaRoutes = async (app) => {
     if (reply.statusCode >= 400) return payload;
     const rota = request.routeOptions?.url ?? '';
     if (!rota.startsWith('/processos-area') || rota.startsWith('/processos-area/opcoes')) return payload;
+    if (rota === '/processos-area/carencias') return payload;
     if (payload === null || typeof payload !== 'object') return payload;
     const aut = await carregarAutorizacao(request.contexto);
     return telaPermite(aut, TELAS.PROCESSOS_AREA, 'ver_custo') ? payload : semValores(payload);
@@ -362,6 +373,13 @@ export const registrarProcessoAreaRoutes = async (app) => {
   app.get('/processos-area/opcoes/funcionarios', { onRequest: [app.autenticar], schema: OPCOES_SCHEMA(['empresa_id']) }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return opcoesFuncionarios(request.contexto, comoObjeto(request.query));
+  });
+
+  // ATIVIDADES-F2 — os pastos em carência hoje, para o aviso ao mover gado. Qualquer usuário logado (quem move gado
+  // nem sempre vê a tela Processos); só área, nome e data — nenhum valor.
+  app.get('/processos-area/carencias', { onRequest: [app.autenticar], schema: CARENCIAS_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return carenciasDasAreas(request.contexto, comoObjeto(request.query));
   });
 
   app.get('/processos-area', { onRequest: [app.autenticar], schema: LISTAR_SCHEMA }, async (request) => {

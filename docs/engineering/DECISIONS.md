@@ -13904,4 +13904,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Paridade (R14):** o mesmo no app, no site no computador e no site no celular.
 - **Relatório:** [`MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md`](./MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-490 -->
+## D-PROD-492 — Atividades, fatia F2: carência do planejamento e do pasto, com aviso ao mover gado
+
+**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F e escolheu a carência "o maior dos dois" (tipo de atividade e produto) e o efeito "mostrar e avisar"; depois da F1, liberou a F2 ("pode começar a F2"). Saiu da `main` depois da F1 (PR #577) e do Planejamento (PR #584, D-PROD-489).
+
+> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 é da PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferir de novo antes do merge (regra A5).
+
+- **Decisão:** a carência de um lançamento é o maior entre a do tipo de atividade (quando `tem_carencia`) e a de cada produto gasto (`carencia_dias`); o pasto fica sem gado do dia do lançamento até `data + dias`, inclusive. Calculada na leitura, sem migration; os dias vêm do cadastro atual.
+- **Resposta:** `carencia: { dias, ate }` no lançamento; `carencia: { ate, ativa }` no planejamento (a última data, em qualquer situação do planejamento; `ativa` pelo hoje da fazenda, nulo sem fuso); `dias_carencia` na etapa.
+- **Pastos em carência:** `GET /processos-area/carencias?empresa_id=` devolve `[{ area_id, area_nome, ate }]` dos pastos ainda em carência hoje, para qualquer usuário logado, sem valores.
+- **Tela (Planejamento):** coluna "Carência" e faixa no planejamento, prazo em cada lançamento; faixa "Em carência até …" no painel do pasto; ao mover gado (botão, arrastar e dois toques passam pelo mesmo formulário), aviso no formulário e a pergunta "Mover mesmo assim?". Sem a lista (sem internet), sem aviso.
+- **Não muda:** o servidor não recusa a movimentação; a entrada de animais não avisa.
+- **Paridade (R14):** o mesmo no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Relatório:** [`MAIKE-ATIVIDADES-F2-REPORT.md`](./MAIKE-ATIVIDADES-F2-REPORT.md). Contrato: [`MAIKE-ATIVIDADES-F2-CONTRATO.md`](./MAIKE-ATIVIDADES-F2-CONTRATO.md).
+
+<!-- Próxima decisão: D-PROD-493 -->
