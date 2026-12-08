@@ -242,9 +242,9 @@ describe("ATIVIDADES-B — formulário do Modelo de processo", () => {
       descricao: null,
       ativo: true,
       etapas: [
-        { tipo_atividade_id: "t1", dias_apos_anterior: 0, observacao: null },
-        { tipo_atividade_id: "t7", dias_apos_anterior: 1, observacao: "SEM GADO" },
-        { tipo_atividade_id: "t2", dias_apos_anterior: 15, observacao: null },
+        { tipo_atividade_id: "t1", dias_apos_anterior: 0, observacao: null, produtos: [] },
+        { tipo_atividade_id: "t7", dias_apos_anterior: 1, observacao: "SEM GADO", produtos: [] },
+        { tipo_atividade_id: "t2", dias_apos_anterior: 15, observacao: null, produtos: [] },
       ],
     });
   });
@@ -253,8 +253,8 @@ describe("ATIVIDADES-B — formulário do Modelo de processo", () => {
     expect(corpoDeEnvio({ id: "mp1", nome: "X", quantidade_etapas: 7, etapas: REFORMA.etapas.slice(0, 2) })).toEqual({
       nome: "X",
       etapas: [
-        { tipo_atividade_id: "t1", dias_apos_anterior: 0, observacao: null },
-        { tipo_atividade_id: "t2", dias_apos_anterior: 15, observacao: null },
+        { tipo_atividade_id: "t1", dias_apos_anterior: 0, observacao: null, produtos: [] },
+        { tipo_atividade_id: "t2", dias_apos_anterior: 15, observacao: null, produtos: [] },
       ],
     });
   });
@@ -304,5 +304,14 @@ describe("ATIVIDADES-B — mensagens dos erros", () => {
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.TIPO_ATIVIDADE_DELETE_BLOCKED))).toBe(
       "Este tipo de atividade está em uso (tipo de tarefa ou modelo de processo) e não pode ser excluído. Inative-o em vez de excluir.",
     );
+  });
+});
+
+describe("ATIVIDADES-E1 — produtos previstos no envio do modelo", () => {
+  it("a porta manda produto e dose em texto com ponto; linha sem produto não vai", () => {
+    const corpo = corpoDeEnvio({
+      etapas: [{ tipo_atividade_id: "t5", dias_apos_anterior: 0, produtos: [{ produto_id: "p1", dose_por_ha: "2,5", produto_nome: "UREIA" }, { produto_id: "", dose_por_ha: "1" }] }],
+    });
+    expect(corpo.etapas[0].produtos).toEqual([{ produto_id: "p1", dose_por_ha: "2.5" }]);
   });
 });

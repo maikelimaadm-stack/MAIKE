@@ -32,10 +32,26 @@ const BOTAO_ICONE =
 const CTL_NUMERO = `${B1_FIELD_CTL_CLS} text-center tabular-nums`;
 
 /**
+ * @typedef {{ chave: string, produto_id: string, produto_nome: string, unidade: string, dose_por_ha: string,
+ *   empresa_id?: string|null }} ProdutoPrevistoForm
  * @typedef {{ chave: string, tipo_atividade_id: string, tipo_atividade_nome: string, dias_apos_anterior: string,
- *   observacao: string }} EtapaForm
- * @typedef {{ id: string, nome?: string, ativo?: boolean, vale_para?: string }} TipoAtividadeOpcao
+ *   observacao: string, produtos: ProdutoPrevistoForm[] }} EtapaForm
+ * @typedef {{ id: string, nome?: string, ativo?: boolean, vale_para?: string, pede_produto?: boolean }} TipoAtividadeOpcao
+ * @typedef {{ id: string, nome: string, unidade_estoque?: string }} ProdutoOpcao
  */
+
+/** Dose gravada (número) → texto da tela, com vírgula. @param {unknown} dose */
+const doseDaTela = (dose) => (dose === null || dose === undefined || dose === "" ? "" : String(dose).replace(".", ","));
+
+/** "2,5" → 2.5; vazio ou inválido → NaN. @param {string} texto */
+const doseComoNumero = (texto) => Number(String(texto || "").trim().replace(/\./g, "").replace(",", "."));
+
+/** Até 10 dígitos inteiros e 4 casas, com vírgula. @param {string} texto */
+const limparDose = (texto) => {
+  const s = String(texto || "").replace(/[^\d,]/g, "");
+  const [inteiro = "", ...resto] = s.split(",");
+  return resto.length ? `${inteiro.slice(0, 10)},${resto.join("").slice(0, 4)}` : inteiro.slice(0, 10);
+};
 
 /**
  * Etapas gravadas (ou nada) → linhas do formulário, na ordem.
@@ -50,21 +66,33 @@ const etapasDoRegistro = (etapas, novaChave) =>
       tipo_atividade_nome: e?.tipo_atividade_nome || "",
       dias_apos_anterior: n === 0 ? "0" : String(limitarDias(e?.dias_apos_anterior)),
       observacao: e?.observacao || "",
+      produtos: (Array.isArray(e?.produtos) ? e.produtos : []).map((p) => ({
+        chave: novaChave(),
+        produto_id: p?.produto_id || "",
+        produto_nome: p?.produto_nome || "",
+        unidade: p?.unidade || "KG",
+        dose_por_ha: doseDaTela(p?.dose_por_ha),
+        empresa_id: p?.empresa_id ?? null,
+      })),
     }));
 
 /**
  * ATIVIDADES-B — formulário do Modelo de processo: Nome, Vale para, Descrição, Ativo e a lista de Etapas.
  * Cada etapa: Nº (a posição), o tipo de atividade, os dias depois da anterior (− e +; na etapa 1 é 0) e a observação;
  * ao lado, o "Dia X" previsto. Incluir, remover, subir e descer renumeram as etapas.
+ * ATIVIDADES-E1: na etapa cujo tipo pede produto, os "Produtos previstos" (produto da fazenda selecionada e dose por ha,
+ * na unidade de estoque). Ao aplicar o modelo, a dose × ha sugere a quantidade do Lançar.
  *
  * @param {{
- *   initialData?: any, tiposAtividade?: TipoAtividadeOpcao[], isEditing?: boolean, onSubmit: (dados: object) => void,
+ *   initialData?: any, tiposAtividade?: TipoAtividadeOpcao[], produtosDaFazenda?: ProdutoOpcao[], isEditing?: boolean,
+ *   onSubmit: (dados: object) => void,
  *   onCancel?: () => void, variant?: string, toolbarActions?: boolean, isSubmitting?: boolean, readOnly?: boolean,
  * }} props
  */
 export default function FormularioModeloProcesso({
   initialData,
   tiposAtividade = [],
+  produtosDaFazenda = [],
   isEditing,
   onSubmit,
   onCancel,
@@ -91,6 +119,7 @@ export default function FormularioModeloProcesso({
   }));
 
   const tiposPorId = useMemo(() => new Map(tiposAtividade.map((t) => [String(t.id), t])), [tiposAtividade]);
+  const produtosPorId = useMemo(() => new Map(produtosDaFazenda.map((p) => [String(p.id), p])), [produtosDaFazenda]);
 
   /** Os tipos que a etapa pode escolher: ativos e que servem para o "Vale para" do modelo, por nome. */
   const tiposQueServem = useMemo(
@@ -127,8 +156,14 @@ export default function FormularioModeloProcesso({
   const incluirEtapa = () =>
     mudarEtapas((etapas) => [
       ...etapas,
-      { chave: novaChave(), tipo_atividade_id: "", tipo_atividade_nome: "", dias_apos_anterior: "0", observacao: "" },
+      { chave: novaChave(), tipo_atividade_id: "", tipo_atividade_nome: "", dias_apos_anterior: "0", observacao: "", produtos: [] },
     ]);
+
+  /** @param {number} n @param {(produtos: ProdutoPrevistoForm[]) => ProdutoPrevistoForm[]} mudar */
+  const mudarProdutos = (n, mudar) => mudarEtapas((etapas) => etapas.map((e, k) => (k === n ? { ...e, produtos: mudar(e.produtos || []) } : e)));
+  /** @param {number} n */
+  const incluirProduto = (n) =>
+    mudarProdutos(n, (produtos) => [...produtos, { chave: novaChave(), produto_id: "", produto_nome: "", unidade: "KG", dose_por_ha: "" }]);
 
   /** @param {number} n */
   const removerEtapa = (n) => mudarEtapas((etapas) => etapas.filter((_, k) => k !== n));
@@ -162,6 +197,15 @@ export default function FormularioModeloProcesso({
       notifyWarning("Atenção", `Escolha o tipo de atividade da etapa ${semTipo + 1}.`);
       return;
     }
+    for (const [n, etapa] of formData.etapas.entries()) {
+      if (!pedeProduto(etapa)) continue;
+      const k = (etapa.produtos || []).findIndex((p) => !p.produto_id || !(doseComoNumero(p.dose_por_ha) > 0));
+      if (k >= 0) {
+        setInvalidFields([`etapas.${n}.produtos.${k}`]);
+        notifyWarning("Atenção", `Etapa ${n + 1}: escolha o produto e informe a dose por ha (maior que zero).`);
+        return;
+      }
+    }
     onSubmit({
       nome: String(formData.nome || "").toUpperCase(),
       vale_para: formData.vale_para,
@@ -171,12 +215,29 @@ export default function FormularioModeloProcesso({
         tipo_atividade_id: etapa.tipo_atividade_id,
         dias_apos_anterior: n === 0 ? 0 : limitarDias(etapa.dias_apos_anterior),
         observacao: String(etapa.observacao || "").trim().toUpperCase(),
+        produtos: pedeProduto(etapa)
+          ? (etapa.produtos || []).map((p) => ({ produto_id: p.produto_id, dose_por_ha: p.dose_por_ha }))
+          : [],
       })),
     });
   };
 
   /** @param {EtapaForm} etapa */
   const tipoDaEtapa = (etapa) => tiposPorId.get(String(etapa.tipo_atividade_id)) || null;
+
+  /** O tipo da etapa pede produto? @param {EtapaForm} etapa */
+  function pedeProduto(etapa) {
+    return tiposPorId.get(String(etapa.tipo_atividade_id))?.pede_produto === true;
+  }
+
+  /** Opções do produto: os da fazenda e, se o gravado é de outra fazenda, ele também, marcado. @param {ProdutoPrevistoForm} produto */
+  const opcoesDoProduto = (produto) => {
+    const opcoes = produtosDaFazenda.map((p) => ({ value: String(p.id), label: String(p.nome || "").toUpperCase() }));
+    if (produto.produto_id && !produtosPorId.has(String(produto.produto_id))) {
+      opcoes.unshift({ value: String(produto.produto_id), label: `${String(produto.produto_nome || "PRODUTO").toUpperCase()} (OUTRA FAZENDA)` });
+    }
+    return opcoes;
+  };
 
   /** Nome do tipo da etapa (do cadastro ou o gravado na etapa). @param {EtapaForm} etapa */
   const nomeDoTipo = (etapa) => String(tipoDaEtapa(etapa)?.nome || etapa.tipo_atividade_nome || "").toUpperCase();
@@ -469,6 +530,108 @@ export default function FormularioModeloProcesso({
                       />
                     </B1Field>
                   </div>
+                  {pedeProduto(etapa) || (etapa.produtos || []).length ? (
+                    <div className="mt-3 border-t border-[var(--mg-divider,#cbd5e1)] pt-2" data-testid={`modelo-processo-etapa-${n}-produtos`}>
+                      <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Produtos previstos</p>
+                      {!pedeProduto(etapa) ? (
+                        <p className="mg-b1-field-msg" role="alert">O tipo desta etapa não pede produto: tire os produtos.</p>
+                      ) : null}
+                      {(etapa.produtos || []).length === 0 ? (
+                        <p className="text-[12px] text-[var(--mg-text-2,#475569)]">Nenhum produto previsto.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {(etapa.produtos || []).map((produto, k) => {
+                            const opcao = produtosPorId.get(String(produto.produto_id));
+                            const unidade = opcao?.unidade_estoque || produto.unidade || "KG";
+                            const invalido = invalidFields.includes(`etapas.${n}.produtos.${k}`);
+                            return (
+                              <div key={produto.chave} className="grid grid-cols-12 items-start gap-2" data-testid={`modelo-processo-etapa-${n}-produto-${k}`}>
+                                <B1Field
+                                  label="Produto"
+                                  required
+                                  span={7}
+                                  hasValue={Boolean(produto.produto_id)}
+                                  locked={readOnly}
+                                  disabled={travado}
+                                  error={invalido && !produto.produto_id ? "Escolha o produto" : undefined}
+                                >
+                                  {readOnly ? (
+                                    <input type="text" readOnly value={String(produto.produto_nome || "").toUpperCase()} className={B1_FIELD_CTL_CLS} aria-label={`Produto ${k + 1} da etapa ${numero}`} />
+                                  ) : (
+                                    <B1Select
+                                      value={produto.produto_id}
+                                      onChange={(e) => {
+                                        const p = produtosPorId.get(e.target.value);
+                                        mudarProdutos(n, (lista) =>
+                                          lista.map((x, j) => (j === k ? { ...x, produto_id: e.target.value, produto_nome: p?.nome || "", unidade: p?.unidade_estoque || "KG" } : x)),
+                                        );
+                                      }}
+                                      className={B1_FIELD_CTL_CLS}
+                                      aria-label={`Produto ${k + 1} da etapa ${numero}`}
+                                      pesquisa="sempre"
+                                      maiusculas
+                                    >
+                                      <option value="">SELECIONE</option>
+                                      {opcoesDoProduto(produto).map((o) => (
+                                        <option key={o.value} value={o.value}>
+                                          {o.label}
+                                        </option>
+                                      ))}
+                                    </B1Select>
+                                  )}
+                                </B1Field>
+                                <B1Field
+                                  label={`Dose por ha (${unidade})`}
+                                  required
+                                  span={readOnly ? 5 : 4}
+                                  hasValue={Boolean(produto.dose_por_ha)}
+                                  locked={readOnly}
+                                  disabled={travado}
+                                  error={invalido && !(doseComoNumero(produto.dose_por_ha) > 0) ? "Maior que zero" : undefined}
+                                >
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={produto.dose_por_ha}
+                                    onChange={(e) => mudarProdutos(n, (lista) => lista.map((x, j) => (j === k ? { ...x, dose_por_ha: limparDose(e.target.value) } : x)))}
+                                    className={CTL_NUMERO}
+                                    readOnly={readOnly}
+                                    aria-label={`Dose por ha do produto ${k + 1} da etapa ${numero}`}
+                                    data-testid={`modelo-processo-etapa-${n}-produto-${k}-dose`}
+                                  />
+                                </B1Field>
+                                {readOnly ? null : (
+                                  <div className="col-span-1 flex items-end justify-end pt-5">
+                                    <button
+                                      type="button"
+                                      className={BOTAO_REMOVER}
+                                      aria-label={`Remover produto ${k + 1} da etapa ${numero}`}
+                                      title="Remover produto"
+                                      disabled={travado}
+                                      onClick={() => mudarProdutos(n, (lista) => lista.filter((_, j) => j !== k))}
+                                    >
+                                      <Trash2 size={16} aria-hidden />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {readOnly || !pedeProduto(etapa) ? null : (
+                        <button
+                          type="button"
+                          className="tb-btn tb-btn-gray mt-2 h-7 text-xs"
+                          onClick={() => incluirProduto(n)}
+                          disabled={travado || (etapa.produtos || []).length >= 20}
+                          data-testid={`modelo-processo-etapa-${n}-produto-incluir`}
+                        >
+                          <Plus aria-hidden className="h-3.5 w-3.5" /> Incluir produto
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               );
             })}

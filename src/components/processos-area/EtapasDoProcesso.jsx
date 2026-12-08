@@ -32,6 +32,17 @@ const naOrdem = (etapas) =>
  * }} AcoesDasEtapas
  */
 
+/** Número pt-BR com até 4 casas. @param {unknown} n */
+const numeroBr = (n) => (Number.isFinite(Number(n)) ? Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "—");
+
+/** ATIVIDADES-E1: "UREIA 2 KG/ha". @param {any} p */
+const textoDoPrevisto = (p) => `${String(p?.produto_nome || "").toUpperCase()} ${numeroBr(p?.dose_por_ha)} ${p?.unidade || "KG"}/ha`;
+
+/** ATIVIDADES-E1: "UREIA 40 KG (GALPÃO)" — o produto gasto, que saiu do estoque. @param {any} l */
+const textoDoGasto = (l) =>
+  `${String(l?.produto_nome || "").toUpperCase()} ${numeroBr(l?.quantidade)} ${l?.unidade || ""}`.trim() +
+  (l?.local_nome ? ` (${String(l.local_nome).toUpperCase()})` : "");
+
 /**
  * ATIVIDADES-D — as etapas do processo gravado, com o que foi lançado. Tudo vem pronto do servidor: a situação de cada
  * etapa, a data prevista, o "Feito", o atraso e o que cada uma pode (`pode.lancar`, `pode.pular`, `pode.reabrir`,
@@ -117,6 +128,11 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                       {etapa?.observacao ? (
                         <span className="block text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-observacao`}>
                           {etapa.observacao}
+                        </span>
+                      ) : null}
+                      {Array.isArray(etapa?.produtos_previstos) && etapa.produtos_previstos.length ? (
+                        <span className="block text-[11px] normal-case text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-previstos`}>
+                          Previsto: {etapa.produtos_previstos.map(textoDoPrevisto).join(" · ")}
                         </span>
                       ) : null}
                     </td>
@@ -216,7 +232,14 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                   {a?.concluiu_etapa ? <span className="ml-1 text-[11px] text-[var(--mg-text-2,#475569)]">(terminou)</span> : null}
                                 </td>
                                 <td className="py-0.5 pr-2">{a?.usuario_nome || "—"}</td>
-                                <td className="py-0.5 pr-2 uppercase">{a?.observacao || ""}</td>
+                                <td className="py-0.5 pr-2 uppercase">
+                                  {a?.observacao || ""}
+                                  {Array.isArray(a?.produtos) && a.produtos.length ? (
+                                    <span className="block normal-case text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={`processo-etapa-${n}-apontamento-${k}-produtos`}>
+                                      {a.produtos.map(textoDoGasto).join(" · ")}
+                                    </span>
+                                  ) : null}
+                                </td>
                                 {podeEditar || podeExcluir ? (
                                   <td className="py-0.5">
                                     <div className="flex flex-wrap justify-end gap-1">
