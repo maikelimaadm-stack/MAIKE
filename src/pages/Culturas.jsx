@@ -237,6 +237,20 @@ export default function Culturas() {
       </button>
     ) : null;
 
+  // D-PROD-491: no celular o mesmo botão vai para o menu "⋯" do cabeçalho.
+  const listaReferenciaNoMenu =
+    podeGravar && !controller.showForm
+      ? [
+          {
+            key: "lista-referencia",
+            label: listaReferenciaMutation.isPending ? "Incluindo…" : "Incluir lista de referência",
+            simbolo: "text.badge.plus",
+            disabled: listaReferenciaMutation.isPending,
+            onSelect: () => listaReferenciaMutation.mutate({ empresaId: /** @type {string} */ (empresaId) }),
+          },
+        ]
+      : [];
+
   const listErrorMessage = useMemo(
     () =>
       getApiErrorMessage(
@@ -265,6 +279,7 @@ export default function Culturas() {
       listBanner={aviso}
       recordCode={controller.showForm && /** @type {any} */ (controller.editingItem)?.codigo ? String(/** @type {any} */ (controller.editingItem).codigo) : undefined}
       extraToolbar={botaoListaReferencia}
+      extraToolbarNoMenu={listaReferenciaNoMenu}
       showCreate={podeGravar}
       showDuplicate={podeGravar}
       showEdit={podeGravar}

@@ -36,6 +36,7 @@ funciona nos dois temas sem nenhuma regra a mais.
 | Acento | `--ds-acento`, `--ds-acento-hover`, `--ds-acento-press`, `--ds-acento-texto`, `--ds-acento-sobre`, `--ds-acento-anel` | o único verde (regra 2) |
 | Semânticas | `--ds-erro`, `--ds-erro-anel`, `--ds-erro-fundo`, `--ds-erro-borda`, `--ds-aviso*`, `--ds-info*` | erro, aviso (âmbar) e informação (azul) |
 | Estados | `--ds-botao-hover`, `--ds-trilho`, `--ds-bola`, `--ds-realce` | hover do secundário; trilho e bola do interruptor (e a alça da folha); realce claro que some no escuro |
+| Busca no celular | `--ds-busca-fundo` | o cinza translúcido da busca das listas no celular, como no iPhone (D-PROD-491) |
 | Raios | `--ds-r-campo` 14, `--ds-r-pill` 999, `--ds-r-card` 16, `--ds-r-card-desktop` 22, `--ds-r-menu` 14, `--ds-r-painel` 20, `--ds-r-janela` 28, `--ds-r-header` 24, `--ds-r-nav` 18, `--ds-r-header-cel` 22, `--ds-r-barra-baixo` 28, `--ds-r-check` 6 | |
 | Sombras | `--ds-s1` (botão), `--ds-s-campo`, `--ds-s2` (menu), `--ds-s3` (painel/janela), `--ds-s-barra`, `--ds-s-header`, `--ds-s-barra-baixo`, `--ds-s-flutuante` (botão sobre o mapa), `--ds-s-folha` (folha de baixo) | nenhuma com `inset` |
 | Vidro | `--ds-vidro`, `--ds-vidro-barra`, `--ds-vidro-baixo`, `--ds-vidro-forte`, `--ds-vidro-borda`, `--ds-blur`, `--ds-blur-barra`, `--ds-blur-cartao` | só nas barras flutuantes |
@@ -81,7 +82,7 @@ Use os componentes que já existem; eles vêm com o desenho do DS.
 | Campo | `<Input>`, `<Textarea>`, `<SelectTrigger>` (classe `.ds-campo`), `B1Field` / `.mg-field`, `LancField` | borda `--ds-borda`, raio `--ds-r-campo`, foco verde com anel, erro em `--ds-erro`, bloqueado em `--ds-superficie-2` |
 | Lista de escolha | `<Select>`, `B1Select` (`.mk-sel-*`) | item escolhido neutro (`--ds-superficie-3`) com visto `--ds-acento-texto` |
 | Seletor compacto | `.ds-seletor-compacto` (ex.: seletor de empresa do cabeçalho) | cápsula |
-| Busca | `.ds-busca` / `.mg-search-pill` | cápsula, lupa à esquerda, foco verde |
+| Busca | `.ds-busca` / `.mg-search-pill` | cápsula, lupa à esquerda, foco verde; no celular, a das listas é a do iPhone: larga, cinza translúcida (`--ds-busca-fundo`), sem borda, com ⓧ para limpar (D-PROD-491) |
 | Chip de filtro | `.b1-fr-chip`, `.b1-fr-add` | desenho de antes do DS (pedido do proprietário); cores nos tokens |
 | Segmentado | `.view-seg` | desenho de antes do DS (pedido do proprietário); cores nos tokens |
 | Status | `<Badge tom="ok\|aviso\|erro\|info\|neutro">` (`.ds-selo`) | ponto colorido + texto, sem fundo cheio |
