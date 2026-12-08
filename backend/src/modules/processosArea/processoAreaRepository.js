@@ -59,6 +59,7 @@ const SELECAO_APONTAMENTO = Object.freeze({
       leitura_inicial: true,
       leitura_final: true,
       uso: true,
+      custo_unitario: true,
       bem: { select: { nome: true, codigo_frota: true } },
       implemento: { select: { nome: true } },
     },
@@ -66,7 +67,7 @@ const SELECAO_APONTAMENTO = Object.freeze({
   },
   maoObra: {
     where: { excluido_em: null },
-    select: { id: true, ordem: true, parceiro_id: true, unidade: true, quantidade: true, parceiro: { select: { nome: true } } },
+    select: { id: true, ordem: true, parceiro_id: true, unidade: true, quantidade: true, custo_unitario: true, parceiro: { select: { nome: true } } },
     orderBy: { ordem: /** @type {const} */ ('asc') },
   },
 });

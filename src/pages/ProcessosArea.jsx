@@ -15,11 +15,12 @@ import FormularioProcessoArea, {
   FORMULARIO_PROCESSO_AREA_ID,
 } from "@/components/processos-area/FormularioProcessoArea";
 import TabelaProcessosArea, {
-  PROCESSOS_AREA_COLUNAS,
-  PROCESSOS_AREA_STORAGE_KEY,
+  chaveDasColunas,
+  colunasDosProcessos,
   getProcessoAreaFieldValue,
 } from "@/components/processos-area/TabelaProcessosArea";
 import DialogoCancelarProcesso from "@/components/processos-area/DialogoCancelarProcesso";
+import DialogoCustoPorPasto from "@/components/processos-area/DialogoCustoPorPasto";
 import {
   DialogoConfirmarEtapa,
   DialogoLancarEtapa,
@@ -34,6 +35,7 @@ import {
   SITUACAO_FILTRO_PADRAO,
   filtrarProcessos,
   opcoesDoFiltro,
+  algumTemCusto,
 } from "@/components/processos-area/opcoesProcessoArea";
 import {
   listarModelosProcesso,
@@ -92,6 +94,7 @@ export default function ProcessosArea() {
   const [modeloFiltro, setModeloFiltro] = useState(FILTRO_TODOS);
   const [setorFiltro, setSetorFiltro] = useState(FILTRO_TODOS);
   const [atrasoFiltro, setAtrasoFiltro] = useState(FILTRO_TODOS);
+  const [vendoCustoPorPasto, setVendoCustoPorPasto] = useState(false);
   const [cancelando, setCancelando] = useState(/** @type {any} */ (null));
   // A janela da etapa aberta (lançar, editar ou excluir lançamento, pular, desfazer o pulo, reabrir) e a recusa do
   // servidor, mostrada nela como ele disse.
@@ -171,6 +174,10 @@ export default function ProcessosArea() {
     enabled: Boolean(empresaId),
   });
 
+  // ATIVIDADES-F1 — as colunas de custo só para quem o servidor mandou o custo (permissão `ver_custo`).
+  const mostrarCusto = algumTemCusto(todos);
+  const colunas = useMemo(() => colunasDosProcessos(mostrarCusto), [mostrarCusto]);
+
   const fetchAll = useCallback(
     async () =>
       filtrarProcessos(await lerTodos(), { situacao, modelo: modeloFiltro, setor: setorFiltro, atraso: atrasoFiltro }),
@@ -178,14 +185,14 @@ export default function ProcessosArea() {
   );
 
   const controller = useCadastroBase1FullListController({
-    storageKey: PROCESSOS_AREA_STORAGE_KEY,
-    columnIds: PROCESSOS_AREA_COLUNAS.map((c) => c.id),
+    storageKey: chaveDasColunas(mostrarCusto),
+    columnIds: colunas.map((c) => c.id),
     listEnabled: Boolean(empresaId),
     queryKey: [QUERY_RAIZ, empresaId, "lista", situacao, modeloFiltro, setorFiltro, atrasoFiltro],
     fetchAll,
     duplicateLabelField: "area_nome",
     exportFileName: "processos.csv",
-    exportColumns: PROCESSOS_AREA_COLUNAS,
+    exportColumns: colunas,
     getExportFieldValue: (/** @type {any} */ item, /** @type {string} */ colId) => getProcessoAreaFieldValue(item, colId),
     getRecordTitle: (/** @type {any} */ item) =>
       item?.id ? [item.area_nome, item.modelo_processo_nome].filter(Boolean).join(" · ") || "Processo" : "Novo processo",
@@ -481,6 +488,11 @@ export default function ProcessosArea() {
     });
   }
 
+  // ATIVIDADES-F1 — a soma por área de todos os processos (inclusive concluídos e cancelados).
+  if (mostrarCusto) {
+    acoesDoMenu.push({ key: "custo-por-pasto", label: "Custo por pasto", onSelect: () => setVendoCustoPorPasto(true) });
+  }
+
   const saving = createMutation.isPending || updateMutation.isPending;
 
   const listErrorMessage = useMemo(
@@ -631,7 +643,7 @@ export default function ProcessosArea() {
         workspaceTitle="Processos"
         searchPlaceholder="Buscar processos…"
         formId={FORMULARIO_PROCESSO_AREA_ID}
-        columnsForCardsToolbar={PROCESSOS_AREA_COLUNAS}
+        columnsForCardsToolbar={colunas}
         controller={screenController}
         listErrorMessage={listErrorMessage}
         listBanner={aviso}
@@ -666,7 +678,10 @@ export default function ProcessosArea() {
         }
         listSlot={
           <TabelaProcessosArea
+            key={chaveDasColunas(mostrarCusto)}
             processos={controller.visibleRows}
+            colunas={colunas}
+            storageKey={chaveDasColunas(mostrarCusto)}
             emptyText={empresaId ? "Nenhum processo encontrado" : "Selecione uma fazenda"}
             onEdit={controller.handleEdit}
             onDelete={controller.handleRequestDelete}
@@ -685,6 +700,9 @@ export default function ProcessosArea() {
           />
         }
       />
+      {vendoCustoPorPasto ? (
+        <DialogoCustoPorPasto aberto processos={todos} onFechar={() => setVendoCustoPorPasto(false)} />
+      ) : null}
       {cancelando ? (
         <DialogoCancelarProcesso
           aberto

@@ -83,6 +83,31 @@ export const paraBanco = (data) => new Date(`${data}T00:00:00.000Z`);
 /** Arredonda as somas de Decimal (evita 59.99999). @param {number} n */
 export const arredondar = (n) => Math.round(n * 10000) / 10000;
 
+/** ATIVIDADES-F1 — dinheiro com 2 casas. @param {number} n */
+const centavos = (n) => Math.round(n * 100) / 100;
+
+/**
+ * ATIVIDADES-F1 — o custo somado de um conjunto de linhas, separado em produto, máquina e mão de obra. Linha sem
+ * custo (valor da saída ausente, ou custo do cadastro vazio no dia) não soma e é contada em `linhas_sem_custo`.
+ * @param {{produtos: number, maquinas: number, mao_de_obra: number, linhas_sem_custo: number}[]} partes
+ */
+export const somarCustos = (partes) => {
+  const soma = { produtos: 0, maquinas: 0, mao_de_obra: 0, linhas_sem_custo: 0 };
+  for (const p of partes) {
+    soma.produtos += p.produtos;
+    soma.maquinas += p.maquinas;
+    soma.mao_de_obra += p.mao_de_obra;
+    soma.linhas_sem_custo += p.linhas_sem_custo;
+  }
+  const produtos = centavos(soma.produtos);
+  const maquinas = centavos(soma.maquinas);
+  const maoDeObra = centavos(soma.mao_de_obra);
+  return { produtos, maquinas, mao_de_obra: maoDeObra, total: centavos(produtos + maquinas + maoDeObra), linhas_sem_custo: soma.linhas_sem_custo };
+};
+
+/** Custo de uma linha: quantidade × custo unitário, ou nulo sem custo. @param {number|null} qtd @param {number|null} unit */
+const custoDaLinha = (qtd, unit) => (qtd === null || unit === null ? null : centavos(qtd * unit));
+
 /**
  * "Hoje" da fazenda para MOSTRAR o andamento (lista e respostas). Sem fuso configurado não há hoje: o andamento não
  * empurra nem marca atraso (o lançamento, esse sim, recusa sem fuso).
@@ -100,7 +125,7 @@ export const hojeParaMostrar = async (tx, clienteId, empresaId) => {
 };
 
 /** @param {Record<string, any>} a */
-const comoApontamentoPublico = (a) => ({
+const comoApontamentoSemCusto = (a) => ({
   id: a.id,
   data: comoDataPura(a.data),
   quantidade: numeroOuNulo(a.quantidade),
@@ -139,6 +164,8 @@ const comoApontamentoPublico = (a) => ({
     leitura_inicial: numeroOuNulo(l.leitura_inicial),
     leitura_final: numeroOuNulo(l.leitura_final),
     uso: numeroOuNulo(l.uso),
+    custo_unitario: numeroOuNulo(l.custo_unitario),
+    custo: custoDaLinha(numeroOuNulo(l.uso), numeroOuNulo(l.custo_unitario)),
   })),
   mao_de_obra: (Array.isArray(a.maoObra) ? a.maoObra : []).map((l) => ({
     id: l.id,
@@ -147,8 +174,31 @@ const comoApontamentoPublico = (a) => ({
     parceiro_nome: l.parceiro?.nome ?? null,
     unidade: l.unidade,
     quantidade: numeroOuNulo(l.quantidade),
+    custo_unitario: numeroOuNulo(l.custo_unitario),
+    custo: custoDaLinha(numeroOuNulo(l.quantidade), numeroOuNulo(l.custo_unitario)),
   })),
 });
+
+/**
+ * ATIVIDADES-F1 — o custo de um apontamento: a saída do estoque de cada produto (valor lido do movimento, que o
+ * recálculo do estoque mantém), o uso de cada máquina × o custo de uso guardado no dia e a mão de obra × o custo da
+ * hora ou da diária guardado no dia.
+ * @param {ReturnType<typeof comoApontamentoSemCusto>} a
+ */
+const custoDoApontamento = (a) => {
+  /** @param {Array<number|null>} valores */
+  const parte = (valores) => ({ soma: valores.reduce((t, v) => t + (v ?? 0), 0), sem: valores.filter((v) => v === null).length });
+  const p = parte(a.produtos.map((l) => l.valor_total));
+  const m = parte(a.maquinas.map((l) => l.custo));
+  const o = parte(a.mao_de_obra.map((l) => l.custo));
+  return somarCustos([{ produtos: p.soma, maquinas: m.soma, mao_de_obra: o.soma, linhas_sem_custo: p.sem + m.sem + o.sem }]);
+};
+
+/** @param {Record<string, any>} a */
+const comoApontamentoPublico = (a) => {
+  const publico = comoApontamentoSemCusto(a);
+  return { ...publico, custo: custoDoApontamento(publico) };
+};
 
 /** ATIVIDADES-E1. @param {Record<string, any>} p */
 const comoProdutoPrevistoPublico = (p) => ({
@@ -159,6 +209,15 @@ const comoProdutoPrevistoPublico = (p) => ({
   unidade: p.unidade,
   dose_por_ha: numeroOuNulo(p.dose_por_ha),
 });
+
+/**
+ * ATIVIDADES-F1 — o custo do processo: a soma das etapas e o R$/ha pela área trabalhada.
+ * @param {Array<{custo: ReturnType<typeof somarCustos>}>} etapas @param {number|null} areaTrabalhada
+ */
+const custoDoProcesso = (etapas, areaTrabalhada) => {
+  const soma = somarCustos(etapas.map((e) => e.custo));
+  return { ...soma, por_ha: areaTrabalhada && areaTrabalhada > 0 ? centavos(soma.total / areaTrabalhada) : null };
+};
 
 /**
  * ATIVIDADES-D — a forma pública do processo, com o andamento calculado (datas reprogramadas, atraso, próxima etapa,
@@ -198,6 +257,7 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
       data_prevista: andamento.etapas[indice]?.data_prevista ?? null,
       atraso_dias: andamento.etapas[indice]?.atraso_dias ?? null,
       feito_total: feito,
+      custo: somarCustos(apontamentos.map((a) => a.custo)),
       falta_ha: medidoEm === 'HA' && areaTrabalhada !== null ? Math.max(0, arredondar(areaTrabalhada - feito)) : null,
       pode: {
         lancar: aberto && emAberto,
@@ -231,6 +291,7 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
     proxima_etapa: proxima
       ? { id: proxima.id, ordem: proxima.ordem, tipo_atividade_nome: proxima.tipo_atividade_nome, data_prevista: proxima.data_prevista, atraso_dias: proxima.atraso_dias }
       : null,
+    custo: custoDoProcesso(publicas, areaTrabalhada),
     pode_editar_apontamentos: aberto,
     pode_excluir_apontamentos: mexivel,
     etapas: publicas.map((etapa) => (situacao === 'ABERTO' ? etapa : { ...etapa, atraso_dias: null })),
