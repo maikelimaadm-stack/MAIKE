@@ -13257,6 +13257,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - **Fonte**: Inter (400–800) no mesmo link de fontes da DM Sans; o texto usa `--ds-fonte` (Inter, DM Sans e a fonte do aparelho de reserva — sem internet continua legível). Esta é a nova decisão que a D-PROD-175 pedia para trocar a família; a escala de tamanhos da D-PROD-175 não muda. O teste `tipografiaPreviaD175` passa a conferir a Inter carregada e aplicada.
   - **Varredura**: cerca de 2.200 cores fixas dos CSS antigos viram o token do mesmo papel; classes de cor do Tailwind mais usadas ganham o par escuro em `src/styles/ds-tema-escuro.css` (só com `data-tema="escuro"`).
 - **Exceção de comportamento aprovada:** no celular, o registro em edição ganha o par flutuante Cancelar/Salvar embaixo, que chama os mesmos handlers do ✕ e do ✓ do cabeçalho (que continuam). O par flutua sem faixa nem pílula atrás; o conteúdo reserva o espaço embaixo.
+  **Superada pela D-PROD-467 (2026-12-08):** o par de baixo saiu; no celular, salvar e descartar ficam só no ✓ e no ✕ do cabeçalho.
 - **O que não mudou:** tamanhos (computador: botão de barra 32px, campo 40px; celular: 44px e 48px), layout, ordem dos campos, textos, regras, dados, banco, migrações e backend.
 - **Onde vale:** `src/styles/ds-*.css`, importados em `src/index.css` (`ds-tokens.css` primeiro, `ds-legado.css` por último). Para vencer as regras antigas sem mexer nelas, as regras do DS levam cinco ids num `:not()` e `!important` onde o antigo tem; a limpeza fica para quando for segura. Guia para telas novas: [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md).
 - **Paridade (R14):** igual no app, no site no computador e no site no celular. A única coisa que depende do aparelho é o vidro em aparelho fraco, que vale igual no app e no site. `config/paridade-app-site.json` não muda.
@@ -13340,4 +13341,18 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - a regra do topo com 4 itens.
 - **Relatório:** [`MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md`](./MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-467 -->
+## D-PROD-467 — No celular, Cancelar e Salvar ficam só lá em cima
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, depois de testar o design system no iPhone ("botões de salvar e cancelar nos mobiles não continuam lá em cima"). Na pergunta seguinte, escolheu "Só no topo" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-467; a PR #557 reserva a D-PROD-465. Conferir de novo antes do merge (regra A5).
+
+- **O que estava diferente:** a D-PROD-462 (design system) pôs no celular, no registro em edição, um par Cancelar/Salvar flutuando embaixo da tela, além do ✕ e do ✓ do cabeçalho. O conteúdo reservava 76px embaixo para ele.
+- **Decisão:** no celular, salvar e descartar ficam só no cabeçalho, lá em cima: o ✕ (descartar) à esquerda e o ✓ (salvar) à direita, como antes do design system. Sai o par de baixo (`.ds-barra-baixo` em `src/Layout.jsx` e `src/styles/ds-vidro.css`) e a reserva de espaço (`ds-com-barra-baixo`). O formulário volta a ir até o fim da tela.
+- **Não muda:** o ✕ e o ✓ do cabeçalho (os mesmos handlers, o mesmo bloqueio enquanto salva e a mesma marca de permissão), o computador e o tablet (o par Cancelar/Salvar da barra do registro continua o de antes) e o resto do design system.
+- **Medido (Produtos → +, celular de 393×852):** na `main` o par ficava a 792px do topo (365×44) e o conteúdo reservava 76px; nesta branch não há par embaixo e a reserva é 0. O ✕ e o ✓ ficam onde estavam (44×44, no topo).
+- **Paridade (R14):** vale igual no app (iPhone e Android) e no site no celular. `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/salvarNoTopoCelularD467.test.js` (3 casos): sem par embaixo nem reserva, no Layout e nos CSS; o ✕ e o ✓ do cabeçalho com o mesmo formulário e o mesmo bloqueio; o `<main>` sem a classe da reserva. Os testes da D-PROD-462 que conferiam o par de baixo (`designSystemVidroD462`, `safeAreaTopoD462`) passam a conferir que ele saiu.
+- **Relatório:** [`MAIKE-CELULAR-SALVAR-NO-TOPO-D467-REPORT.md`](./MAIKE-CELULAR-SALVAR-NO-TOPO-D467-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-468 -->

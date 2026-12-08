@@ -2,11 +2,12 @@
  * D-PROD-462 — Design System G3, fase 5: vidro nas barras flutuantes e a barra de baixo do celular.
  *   V1: ds-vidro.css vem depois de ds-navegacao.css e antes de ds-legado.css; sem cor literal, sem `inset`,
  *       sem gradiente; toda regra com os cinco ids.
- *   V2: vidro (backdrop-filter) só nas quatro barras: cabeçalho, menu superior, barra de ações e as do celular
- *       (cabeçalho, navegação de baixo e barra Cancelar/Salvar). Valores = tokens do G3.
+ *   V2: vidro (backdrop-filter) só nas barras: cabeçalho, menu superior e as do celular (cabeçalho e navegação
+ *       de baixo). Valores = tokens do G3.
  *   V3: sólido sem backdrop-filter, com prefers-reduced-transparency e em html.ds-sem-vidro.
  *   V4: aparelho fraco (memória/núcleos/Android antigo) → html.ds-sem-vidro, também antes do primeiro desenho.
- *   V5: a barra de baixo Cancelar/Salvar chama os mesmos ✕/✓ do cabeçalho e reserva espaço embaixo.
+ *   V5: Cancelar/Salvar do computador sem a cápsula do DS. No celular, o par de baixo saiu (D-PROD-467):
+ *       salvar e descartar ficam só no ✓ e no ✕ do cabeçalho (tests/smoke/salvarNoTopoCelularD467.test.js).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -74,18 +75,6 @@ describe("V2: vidro só nas barras flutuantes", () => {
     expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).not.toContain("ds-barra-acoes");
     expect(corpo("> .mk-mhdr")).toContain("background: var(--ds-vidro-barra) !important");
     expect(corpo("> .mk-mhdr")).toContain("border-radius: var(--ds-r-header-cel)");
-    // no celular o par flutua sem faixa atrás: cada botão tem o seu fundo
-    const barra = corpo(":where(.ds-barra-baixo)");
-    expect(barra).toContain("background: transparent");
-    expect(barra).toContain("border: 0");
-    expect(barra).toContain("box-shadow: none");
-    expect(barra).not.toMatch(/backdrop-filter/);
-  });
-  it("Salvar da barra de baixo: acento com texto --ds-acento-sobre e peso 700", () => {
-    const salvar = regras(limpo).find((r) => r.seletor === `:where(.ds-barra-baixo__salvar)${CINCO_IDS}`)?.corpo ?? "";
-    expect(salvar).toContain("background: var(--ds-acento)");
-    expect(salvar).toContain("color: var(--ds-acento-sobre)");
-    expect(salvar).toContain("font-weight: var(--ds-peso-salvar)");
   });
 });
 
@@ -133,29 +122,7 @@ describe("V4: aparelho fraco", () => {
   });
 });
 
-describe("V5: barra de baixo Cancelar/Salvar do celular", () => {
-  const layout = ler("src/Layout.jsx");
-  it("aparece no registro em edição com formulário, só no celular", () => {
-    expect(layout).toMatch(/const mostrarBarraDeBaixo = Boolean\(mobileRecord\?\.editing && mobileRecord\.formId\)/);
-    expect(layout).toContain('className="ds-barra-baixo md:hidden"');
-  });
-  it("Cancelar = ✕ Descartar; Salvar = ✓ (submit do mesmo formulário, mesmo bloqueio)", () => {
-    const i = layout.indexOf('className="ds-barra-baixo md:hidden"');
-    const barra = layout.slice(i, layout.indexOf("</div>", i));
-    expect(barra).toContain("onClick={() => mobileRecord.onBack?.()}");
-    expect(barra).toContain('type="submit"');
-    expect(barra).toContain("form={mobileRecord.formId}");
-    expect(barra).toContain("disabled={mobileRecord.saving}");
-    expect(barra).toContain('data-permissao-explicita={mobileRecord.permissaoExplicita ? "" : undefined}');
-    // o ✕ e o ✓ do cabeçalho continuam
-    expect(layout).toContain('aria-label="Descartar"');
-    expect(layout).toMatch(/className="mk-mhdr__round mk-mhdr__round--salvar"/);
-  });
-  it("reserva espaço embaixo para não cobrir o último campo", () => {
-    expect(layout).toContain('mostrarBarraDeBaixo ? " ds-com-barra-baixo" : ""');
-    const corpo = regras(limpo).find((r) => r.seletor.includes("main.ds-com-barra-baixo"))?.corpo ?? "";
-    expect(corpo).toMatch(/padding-bottom: calc\(76px \+ env\(safe-area-inset-bottom, 0px\)\)/);
-  });
+describe("V5: Cancelar/Salvar", () => {
   it("Cancelar/Salvar do computador sem a cápsula do DS: o grupo é o de antes", () => {
     expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).toContain(
       '<div className="mg-fluid-slot__cluster">{recordToolbar}</div>',
