@@ -35,6 +35,8 @@
   /* —— aviso (âmbar) e realce claro das sombras antigas (some no escuro) —— */
   --ds-aviso-fundo:#FEF3C7; --ds-aviso-texto:#B45309; --ds-aviso-borda:#FDE68A; --ds-realce:rgba(255,255,255,.90);
   --ds-info-fundo:#EFF6FF; --ds-info-borda:#BFDBFE;
+  /* —— busca da lista no celular (D-PROD-491): o cinza translúcido do campo de busca do iPhone —— */
+  --ds-busca-fundo:rgba(118,118,128,.12);
   /* —— tamanhos (G3 não alterou tamanhos: barra 32 / campo 40 desktop; celular barra 44 / campo 48) —— */
   --ds-h-botao:32px; --ds-h-campo:40px; --ds-h-compacto:32px; --ds-h-icone:32px;
   /* —— raios —— */
@@ -79,6 +81,7 @@
   --ds-texto-forte:#D6D5D0; --ds-superficie-suave:#1E1E1D;
   --ds-aviso-fundo:#2A2212; --ds-aviso-texto:#FBBF24; --ds-aviso-borda:#4A3A14; --ds-realce:transparent;
   --ds-info-fundo:#14202F; --ds-info-borda:#1E3A5F;
+  --ds-busca-fundo:rgba(118,118,128,.24);
   --ds-acento:#40DE63; --ds-acento-hover:#5AE67A; --ds-acento-texto:#5AE67A; --ds-acento-sobre:#0B2412; --ds-acento-anel:rgba(64,222,99,.30);
   --ds-erro:#F87171; --ds-erro-anel:rgba(248,113,113,.22); --ds-aviso:#FBBF24; --ds-info:#60A5FA;
   --ds-botao-hover:#222221; --ds-erro-fundo:#2A1716; --ds-erro-borda:#5C2B2B; --ds-acento-press:#36CF59;

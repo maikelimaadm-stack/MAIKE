@@ -301,8 +301,8 @@ export function Base1CardsToolbar({
         <>
           <IconBtn
             size="sm"
-            aria-label="Configurar layout dos cards"
-            title="Configurar layout dos cards"
+            aria-label="Configurar layout dos cartões"
+            title="Configurar layout dos cartões"
             active={layoutDialogOpen}
             onClick={() => setLayoutDialogOpen(true)}
           >
@@ -310,8 +310,8 @@ export function Base1CardsToolbar({
           </IconBtn>
           <IconBtn
             size="sm"
-            aria-label="Configurar campos dos cards"
-            title="Configurar campos dos cards"
+            aria-label="Configurar campos dos cartões"
+            title="Configurar campos dos cartões"
             active={fieldsDialogOpen}
             onClick={() => setFieldsDialogOpen(true)}
           >

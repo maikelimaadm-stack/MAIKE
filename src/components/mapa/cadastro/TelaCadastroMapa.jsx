@@ -197,6 +197,13 @@ export default function TelaCadastroMapa({
           </Menu.Portal>
         </Menu.Root>
       ) : null}
+      extraToolbarNoFlutuante={alvoEdicao && !controller.isEditing && !salvando ? [
+        // D-PROD-491: no celular, "Editar ▾" vira as duas ações do botão flutuante, ao lado de Novo e Excluir.
+        { key: "editar-detalhes", label: "Editar detalhes", icon: <Pencil aria-hidden="true" />, onSelect: () => controller.handleEditSelected() },
+        ...(editarMapa && !editarMapa.disabled
+          ? [{ key: "editar-mapa", label: rotuloGeometria, icon: <MapPinned aria-hidden="true" />, onSelect: editarMapa.onSelect }]
+          : []),
+      ] : []}
       additionalMoreActions={acoesDisponiveis.flatMap((acao) => acao.key !== "editar-no-mapa" ? [acao] : (
         controller.isEditing && editarMapa ? [{
           ...acao,

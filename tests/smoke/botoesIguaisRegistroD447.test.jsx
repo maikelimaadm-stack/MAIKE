@@ -2,8 +2,9 @@
  * D-PROD-447 — o proprietário: "nos cards e na tabela o botão fica de um jeito […] na visualização de registro fica de
  * outro jeito […] tem que ficar a mesma formatação".
  *
- *  B1. Celular, tabela, cards e registro em leitura: a mesma barra — a linha da busca com Registro/Tabela/Cards e o
- *      botão flutuante (Novo, Editar, Duplicar, Excluir). Nenhum botão de ação solto na barra antiga.
+ *  B1. Celular, tabela, cards e registro em leitura: a mesma barra — a linha da busca e o botão flutuante (Novo,
+ *      Editar, Duplicar, Excluir). Nenhum botão de ação solto na barra antiga. Registro/Tabela/Cartões estão uma vez
+ *      só, no menu "⋯" do cabeçalho (D-PROD-491), não mais na linha da busca.
  *  B2. Celular, registro em edição: a barra própria da edição continua (o botão flutuante não aparece).
  *  B3. Computador: tabela, cards e registro com os mesmos botões de ação na barra.
  */
@@ -11,6 +12,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome";
+import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 
 /** @param {boolean} celular */
@@ -29,9 +31,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** O menu "⋯" que a lista publica para o cabeçalho (D-PROD-491). */
+const menu = { atual: /** @type {any} */ (null) };
+function LeMenu() {
+  menu.atual = useMobileShellState().menu ?? null;
+  return null;
+}
+
 /** @param {{ viewMode: string, recordMode?: boolean, recordEditing?: boolean }} p */
 const montar = ({ viewMode, recordMode = false, recordEditing = false }) =>
   render(
+    <MobileShellProvider>
+    <LeMenu />
     <CadastroListaChrome
       {...BASE1_LISTA_INTEGRADA_VISUAL.chrome}
       selectedCount={1}
@@ -52,7 +63,8 @@ const montar = ({ viewMode, recordMode = false, recordEditing = false }) =>
       searchPlaceholder="Buscar…"
     >
       <div>conteúdo</div>
-    </CadastroListaChrome>,
+    </CadastroListaChrome>
+    </MobileShellProvider>,
   );
 
 /** O que a tela mostra de botões de ação: na barra antiga e no botão flutuante. */
@@ -78,8 +90,10 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
       expect(a.dial).toBe(true);
       expect(a.naBarra).toEqual([]);
       expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Ações"]);
-      // Registro/Tabela/Cards uma vez só
-      expect(screen.getAllByRole("button", { name: "Registro" })).toHaveLength(1);
+      // Registro/Tabela/Cartões uma vez só: no menu "⋯" do cabeçalho, não na página (D-PROD-491)
+      expect(screen.queryAllByRole("button", { name: "Registro" })).toHaveLength(0);
+      const ver = menu.atual?.itens?.find((/** @type {any} */ i) => i.id === "secao:ver");
+      expect(ver?.filhos.map((/** @type {any} */ f) => f.titulo)).toEqual(["Tabela", "Cartões", "Registro"]);
     });
   }
 });

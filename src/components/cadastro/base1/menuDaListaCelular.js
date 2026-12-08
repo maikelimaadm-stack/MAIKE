@@ -1,0 +1,163 @@
+/**
+ * D-PROD-491 — no celular, o menu "⋯" da lista, no modelo do iPhone.
+ *
+ * O que ficava na linha da busca (Registro/Tabela/Cards, o ⚡ "Mais opções" e o botão próprio da tela) vira um menu
+ * só, no cabeçalho, ao lado da sincronização e do usuário. O menu é descrito uma vez, do jeito que o sistema o
+ * desenha (seções, ✓ na forma de ver, símbolos): no iPhone ele é o menu do sistema (D-PROD-482); no site e no
+ * Android o cabeçalho desenha o mesmo menu na página. A escolha volta para o mesmo código da lista.
+ *
+ * Não pergunta pela plataforma.
+ */
+
+/** @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu */
+
+/** As formas de ver a lista, na ordem do menu (o nome em português — o proprietário: "Tá tudo em inglês"). */
+export const FORMAS_DE_VER = Object.freeze([
+  { valor: "table", titulo: "Tabela", simbolo: "tablecells" },
+  { valor: "cards", titulo: "Cartões", simbolo: "square.grid.2x2" },
+  { valor: "record", titulo: "Registro", simbolo: "doc.text" },
+]);
+
+/** O símbolo do sistema de cada item que a lista põe no menu (pela chave do item). */
+export const SIMBOLO_DO_ITEM = Object.freeze({
+  "attach-info": "paperclip",
+  "clear-filters": "xmark.circle",
+  export: "square.and.arrow.down",
+  print: "printer",
+  cfg: "rectangle.split.3x1",
+  "card-fields": "checklist",
+});
+
+/** O símbolo do sistema do ícone que a tela deu ao item (pelo nome do ícone da página). */
+export const SIMBOLO_DO_ICONE_DO_ITEM = Object.freeze({
+  Paperclip: "paperclip",
+  MapPinned: "mappin.and.ellipse",
+  Map: "map",
+  Settings2: "gearshape",
+  RefreshCw: "arrow.clockwise",
+  Download: "square.and.arrow.down",
+  Upload: "square.and.arrow.up",
+  FileSpreadsheet: "arrow.down.doc",
+  Pencil: "pencil",
+  ListPlus: "text.badge.plus",
+});
+
+/**
+ * @param {unknown} icone o ícone (elemento) que a tela deu ao item
+ * @returns {string | undefined}
+ */
+function simboloDoIcone(icone) {
+  const nome = /** @type {any} */ (icone)?.type?.displayName;
+  return typeof nome === "string" ? SIMBOLO_DO_ICONE_DO_ITEM[/** @type {keyof typeof SIMBOLO_DO_ICONE_DO_ITEM} */ (nome)] : undefined;
+}
+
+/** As chaves que são da lista (o resto do menu são ações da tela). */
+const DA_LISTA = new Set(["attach-info", "clear-filters", "export", "print", "cfg", "cards-layout", "card-fields"]);
+
+/** Prefixos dos ids: a forma de ver, uma ação da tela, um item do menu da lista. */
+export const PREFIXO = Object.freeze({ ver: "ver:", tela: "tela:", item: "item:" });
+
+/**
+ * @typedef {object} AcaoDoMenu
+ * @property {string} key
+ * @property {string} label
+ * @property {string} [simbolo] o símbolo do sistema (sem ele, o item vai sem ícone no iPhone)
+ * @property {boolean} [disabled]
+ * @property {string} [title] explica o item desativado
+ */
+
+/**
+ * @param {Record<string, any> | undefined} item
+ * @param {string} id
+ * @returns {ItemDeMenu}
+ */
+function folha(item, id) {
+  const simbolo =
+    item?.simbolo || SIMBOLO_DO_ITEM[/** @type {keyof typeof SIMBOLO_DO_ITEM} */ (item?.key)] || simboloDoIcone(item?.icon);
+  /** @type {ItemDeMenu} */
+  const pronto = { id, titulo: String(item?.label ?? "") };
+  if (simbolo) pronto.simbolo = simbolo;
+  if (item?.disabled) {
+    pronto.desativado = true;
+    // O porquê do item desativado vai embaixo dele; o aviso longo dos Anexos (sem auditoria nativa) fica de fora.
+    if (item.title && item.title !== item.label && item.key !== "attach-info") pronto.subtitulo = String(item.title);
+  }
+  return pronto;
+}
+
+/**
+ * Monta o menu "⋯" da lista do celular.
+ *
+ * Seções, na ordem: "Ver como" (✓ na forma atual; só com duas formas ou mais), as ações da tela (o botão próprio
+ * dela e os itens extras do menu) e as da lista (limpar filtros, exportar, imprimir, colunas ou campos dos cartões,
+ * anexos). "Configurar colunas" só aparece na tabela e "Campos dos cards" só nos cartões: no celular o menu mostra
+ * o que vale para o que está na tela.
+ *
+ * @param {object} p
+ * @param {string} [p.formaDeVer] a forma atual ("table", "cards" ou "record")
+ * @param {{ record?: boolean, table?: boolean, cards?: boolean } | null} [p.formas] as formas que a tela tem (sem
+ *   `onViewModeChange`, nenhuma: a seção não aparece)
+ * @param {AcaoDoMenu[]} [p.acoesDaTela] o botão próprio da tela, descrito como item (ex.: "Cadastrar no mapa")
+ * @param {Array<Record<string, any>>} [p.itens] os itens do menu da lista (`itensMenu` do chrome: extras da tela e os
+ *   da lista, com `key`, `label`, `disabled`, `title`)
+ * @returns {ItemDeMenu[]}
+ */
+export function itensDoMenuDaLista({ formaDeVer = "table", formas = null, acoesDaTela = [], itens = [] } = {}) {
+  /** @type {ItemDeMenu[]} */
+  const secoes = [];
+
+  const disponiveis = formas ? FORMAS_DE_VER.filter((f) => formas[/** @type {"record"|"table"|"cards"} */ (f.valor)]) : [];
+  if (disponiveis.length >= 2) {
+    secoes.push({
+      id: "secao:ver",
+      titulo: "Ver como",
+      emLinha: true,
+      filhos: disponiveis.map((f) => ({
+        id: `${PREFIXO.ver}${f.valor}`,
+        titulo: f.titulo,
+        simbolo: f.simbolo,
+        marcado: f.valor === formaDeVer,
+      })),
+    });
+  }
+
+  const daTela = [
+    ...(acoesDaTela ?? []).map((a) => folha(a, `${PREFIXO.tela}${a.key}`)),
+    ...(itens ?? []).filter((i) => !DA_LISTA.has(i.key)).map((i) => folha(i, `${PREFIXO.item}${i.key}`)),
+  ];
+  if (daTela.length) secoes.push({ id: "secao:tela", titulo: "", emLinha: true, filhos: daTela });
+
+  const daLista = (itens ?? [])
+    .filter((i) => DA_LISTA.has(i.key))
+    .filter((i) => i.key !== "cards-layout")
+    .filter((i) => (i.key === "cfg" ? formaDeVer === "table" : i.key === "card-fields" ? formaDeVer === "cards" : true))
+    // Anexos desativado (sem auditoria nativa) vai por último: é só um aviso.
+    .sort((a, b) => Number(a.key === "attach-info") - Number(b.key === "attach-info"))
+    .map((i) => folha(i, `${PREFIXO.item}${i.key}`));
+  if (daLista.length) secoes.push({ id: "secao:lista", titulo: "", emLinha: true, filhos: daLista });
+
+  return secoes;
+}
+
+/**
+ * A escolha no menu, de volta para quem sabe fazer.
+ * @param {string} id
+ * @param {{ aoVer?: (forma: string) => void, aoAcaoDaTela?: (key: string) => void, aoItem?: (key: string) => void }} alvo
+ * @returns {boolean} se o id era do menu da lista
+ */
+export function escolherNoMenuDaLista(id, { aoVer, aoAcaoDaTela, aoItem }) {
+  if (typeof id !== "string") return false;
+  if (id.startsWith(PREFIXO.ver)) {
+    aoVer?.(id.slice(PREFIXO.ver.length));
+    return true;
+  }
+  if (id.startsWith(PREFIXO.tela)) {
+    aoAcaoDaTela?.(id.slice(PREFIXO.tela.length));
+    return true;
+  }
+  if (id.startsWith(PREFIXO.item)) {
+    aoItem?.(id.slice(PREFIXO.item.length));
+    return true;
+  }
+  return false;
+}
