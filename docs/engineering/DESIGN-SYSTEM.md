@@ -103,7 +103,10 @@ Só quatro lugares têm vidro (fundo translúcido com desfoque):
 
 O par Cancelar/Salvar do computador e do tablet não tem fundo atrás. No celular não há par embaixo: o registro em edição salva e descarta pelo ✓ e pelo ✕ do cabeçalho (D-PROD-467).
 
-Tudo o mais é sólido. O vidro vira superfície sólida, sem nenhuma regra na tela, quando:
+Tudo o mais é sólido: botões, menus, opções, folhas e cartões. O vidro líquido das D-PROD-473, D-PROD-476 e
+D-PROD-478 foi desfeito pela D-PROD-479, a pedido do proprietário; não ponha vidro em botão nem em menu.
+
+O vidro das barras vira superfície sólida, sem nenhuma regra na tela, quando:
 
 - o navegador não tem `backdrop-filter` (`@supports not (backdrop-filter: blur(1px))`);
 - o aparelho pede menos transparência (`prefers-reduced-transparency: reduce`);

@@ -36,7 +36,7 @@ import { crescimentoDoMes, densidadeDaCultura, epocaDoMes, massaDaAltura, massaD
 import { parametrosDoPasto } from './medicaoForragem';
 import { crescimentoQueVale, hectaresDoPasto } from './crescimentoDaFazenda';
 import { gadoNoDia, gruposDoPasto } from './gadoNoPasto';
-import { capacidadeDoPasto, ehPasto, faltaParaCapacidade } from './capacidadeDoPasto';
+import { capacidadeDoPasto, capimDePastejo, ehPasto, faltaParaCapacidade } from './capacidadeDoPasto';
 
 export const DIAS_PASTEJO_MAXIMO = 300;
 /** Medição mais velha que isto (dias) não entra no plano. */
@@ -222,10 +222,13 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
     gadoDesde,
     /** D-PROD-458: o gado entre a medição e hoje veio do registro do rebanho (dia a dia). */
     gadoDiaADia: Boolean(consumoNoDia),
-    /** D-PROD-465: a capacidade do pasto (medida nele ou a cadastrada); null sem as duas. */
+    /** D-PROD-465: a capacidade do pasto (medida nele, a cadastrada ou, D-PROD-475, a estimada pelo capim); null sem capim. */
     capacidade,
-    /** D-PROD-470: sem capacidade, o que falta (a janela da próxima medição). */
-    faltaCapacidade: capacidade ? null : faltaParaCapacidade({ areaId: area?.id, medicoes, hoje }),
+    /** D-PROD-470 / D-PROD-475: sem capacidade ou com a estimada, o que falta para medir (a próxima entrada do gado). */
+    faltaCapacidade:
+      !capacidade || capacidade.origem === 'ESTIMADA'
+        ? faltaParaCapacidade({ areaId: area?.id, medicoes, hoje, semCapim: !capimDePastejo(cultura ?? area?.cultura ?? null) })
+        : null,
     /** A área tem forragem (não é infraestrutura): sem capacidade, a tela diz o que falta. */
     pasto: ehPasto(area),
     pctCapacidade: capacidade && capacidade.ua > 0 && ua !== null ? (ua / capacidade.ua) * 100 : null,

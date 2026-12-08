@@ -6,6 +6,7 @@ import { iniciarTema } from '@/lib/tema'
 import '@/lib/installToastsDoSistema'
 import '@/lib/installDeleteDialogInterceptor'
 import { iniciarAtualizacaoAutomatica } from '@/lib/app/atualizacaoAutomatica'
+import { iniciarConferenciaDeVersaoDoSite } from '@/lib/app/versaoDoSite'
 import { pedirArmazenamentoPersistente } from '@/lib/offline/armazenamentoPersistente'
 import { isAppNativo } from '@/config/runtimeConfig'
 import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura'
@@ -33,6 +34,8 @@ ligarAlturaDaTela()
 
 // D-PROD-294: app Android/iOS — avisa que este pacote abriu e confere versão nova.
 iniciarAtualizacaoAutomatica()
+// D-PROD-477: o site não tem pacote para baixar; ele confere se saiu versão nova publicada e avisa a pessoa.
+if (!isAppNativo()) iniciarConferenciaDeVersaoDoSite()
 
 // D-PROD-427: no app, o voltar do Android fecha o que está aberto e volta um passo; no Mapa Geral, manda o app para o fundo.
 if (isAppNativo()) ligarBotaoVoltar({ App: AppNativo })

@@ -2,8 +2,8 @@
   "$comentario": "D-PROD-445 (R14): o que vale no app vale no site, no computador e no celular. Só os arquivos abaixo podem perguntar se a tela roda no app (Capacitor), e só por um motivo do aparelho: armazenamento, botão voltar, atualização do app, sessão guardada, avisos do sistema, o desenho do mapa nativo, o satélite guardado para usar sem internet e os controles do sistema no iPhone (D-PROD-461: área do relógio, seletor de data, lista de opções, caixas de aviso, vibração; a IA desligada no iPhone por decisão do dono). Regra de negócio, tela, formulário, configuração e gesto NUNCA mudam por plataforma. Arquivo novo aqui só com decisão própria. Gate: gate:paridade-app-site.",
   "permitidos": [
     { "arquivo": "src/config/runtimeConfig.js", "motivo": "define isAppNativo() e o canal do app (teste/oficial)" },
-    { "arquivo": "src/main.jsx", "motivo": "liga o botão voltar do Android e a atualização automática do app" },
-    { "arquivo": "src/lib/app/atualizacaoAutomatica.js", "motivo": "atualização do pacote do app instalado (o site já é sempre o último)" },
+    { "arquivo": "src/main.jsx", "motivo": "liga o botão voltar do Android e a atualização automática do app; no site, liga a conferência de versão nova publicada (D-PROD-477: o app já tem a atualização dele)" },
+    { "arquivo": "src/lib/app/atualizacaoAutomatica.js", "motivo": "atualização do pacote do app instalado (o site não tem pacote: a janela confere a versão publicada e avisa, D-PROD-477)" },
     { "arquivo": "src/lib/app/avisoDeEnvio.js", "motivo": "aviso do sistema Android enquanto envia o que foi feito sem internet" },
     { "arquivo": "src/lib/armazenamento/plataforma.js", "motivo": "SQLite e arquivos do aparelho no app; IndexedDB no navegador (mesmos dados, outro cofre)" },
     { "arquivo": "src/lib/AuthContext.jsx", "motivo": "a sessão fica guardada no aparelho no app" },

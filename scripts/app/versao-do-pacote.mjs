@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
  * D-PROD-294 — grava `app-versao.json` no pacote web do app (pasta indicada).
+ * D-PROD-477 — e no site: o build da Vercel grava o mesmo arquivo em `dist`, e a janela do site confere por ele
+ * se saiu versão nova (`src/lib/app/versaoDoSite.js`).
  *
  * É a identidade do pacote que o app carrega: a atualização automática compara
  * esta versão com a publicada (`/app-atualizacao/ultima.json`). Versão = commit
