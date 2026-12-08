@@ -6,6 +6,8 @@ import Capacitor
 // A página manda a lista de abas (as mesmas do site e do Android), qual está ativa e se a barra aparece.
 // O sistema desenha a barra. Um toque numa aba volta para a página como o evento "abaTocada": quem navega
 // continua sendo a página. Sem a página pedir, a barra não aparece.
+//
+// D-PROD-481 — o topo também é o do sistema (TopoNativo.swift), no mesmo plugin.
 
 /// A página do app (Capacitor) com o plugin da barra ligado.
 final class PonteViewController: CAPBridgeViewController {
@@ -18,9 +20,15 @@ final class PonteViewController: CAPBridgeViewController {
 final class VistaDaCasa: UIView {
     weak var pagina: UIView?
     weak var abas: UITabBarController?
+    weak var topo: UINavigationBar?
     var barraAtiva = false
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        // A barra de cima: o toque dentro dela é dela (botões, título e menus).
+        if let topo = topo, !topo.isHidden, topo.alpha > 0.01 {
+            let p = convert(point, to: topo)
+            if topo.bounds.contains(p), let alvo = topo.hitTest(p, with: event) { return alvo }
+        }
         if barraAtiva, let abas = abas, !abas.view.isHidden {
             let barra = abas.tabBar
             if !barra.isHidden, barra.alpha > 0.01 {
@@ -52,6 +60,8 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
     private let abas = UITabBarController()
     private var itens: [AbaDaBarra] = []
     private var visivel = false
+    /// A barra de cima do sistema (D-PROD-481).
+    let topo = TopoDoSistema()
     /// Chamado quando a pessoa toca numa aba.
     var aoTocar: ((String) -> Void)?
 
@@ -79,9 +89,12 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
         view.addSubview(abas.view)
         abas.didMove(toParent: self)
 
+        topo.instalar(em: view)
+
         if let raiz = view as? VistaDaCasa {
             raiz.pagina = ponte.view
             raiz.abas = abas
+            raiz.topo = topo.barra
         }
     }
 
@@ -124,9 +137,10 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
         abas.view.isHidden = !pode
     }
 
-    /// O tema da barra: claro, escuro ou o do aparelho.
+    /// O tema das barras: claro, escuro ou o do aparelho.
     func tema(_ estilo: UIUserInterfaceStyle) {
         abas.overrideUserInterfaceStyle = estilo
+        topo.tema(estilo)
     }
 
     /// Quanto a barra ocupa, medido de baixo da tela até o topo dela.
@@ -157,7 +171,9 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "definirAbas", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "marcarAba", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "mostrarAbas", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "definirTema", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "definirTema", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "definirTopo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "mostrarTopo", returnType: CAPPluginReturnPromise)
     ]
 
     private var casa: CasaViewController? {
@@ -234,14 +250,57 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// D-PROD-481 — o que a barra de cima mostra agora.
+    /// `{ titulo, subtitulo, tituloTocavel, tituloDoMenu, menuDoTitulo, esquerda, direita, cor, centroY, visivel }`
+    @objc func definirTopo(_ call: CAPPluginCall) {
+        var descricao = DescricaoDoTopo()
+        descricao.titulo = call.getString("titulo") ?? ""
+        descricao.subtitulo = call.getString("subtitulo") ?? ""
+        descricao.tituloTocavel = call.getBool("tituloTocavel") ?? false
+        descricao.tituloDoMenu = call.getString("tituloDoMenu") ?? ""
+        descricao.menuDoTitulo = (call.getArray("menuDoTitulo") ?? []).compactMap { ItemDoMenuDoTopo($0) }
+        descricao.esquerda = (call.getArray("esquerda") ?? []).compactMap { BotaoDoTopo($0) }
+        descricao.direita = (call.getArray("direita") ?? []).compactMap { BotaoDoTopo($0) }
+        descricao.cor = call.getString("cor")
+        let centroY = call.getDouble("centroY")
+        let visivel = call.getBool("visivel")
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let casa = self.casa else {
+                call.reject("A barra do sistema não está disponível.")
+                return
+            }
+            guard UIDevice.current.userInterfaceIdiom == .phone else {
+                call.reject("A barra do sistema só vale no iPhone.")
+                return
+            }
+            casa.topo.aoTocar = { [weak self] id in
+                self?.notifyListeners("topoTocado", data: ["id": id])
+            }
+            casa.topo.aoEscolher = { [weak self] botao, item in
+                self?.notifyListeners("topoMenuEscolhido", data: ["botao": botao, "item": item])
+            }
+            casa.topo.definir(descricao, centroY: centroY.map { CGFloat($0) })
+            if let visivel = visivel { casa.topo.mostrar(visivel) }
+            call.resolve()
+        }
+    }
+
+    /// `{ visivel }`
+    @objc func mostrarTopo(_ call: CAPPluginCall) {
+        let visivel = call.getBool("visivel") ?? true
+        DispatchQueue.main.async { [weak self] in
+            guard let casa = self?.casa else {
+                call.reject("A barra do sistema não está disponível.")
+                return
+            }
+            casa.topo.mostrar(visivel)
+            call.resolve()
+        }
+    }
+
     /// "#rrggbb" → cor. Qualquer outra coisa: sem cor (fica a do sistema).
     private static func cor(_ texto: String?) -> UIColor? {
-        guard var hex = texto?.trimmingCharacters(in: .whitespacesAndNewlines), hex.hasPrefix("#") else { return nil }
-        hex.removeFirst()
-        guard hex.count == 6, let numero = UInt32(hex, radix: 16) else { return nil }
-        let r = CGFloat((numero >> 16) & 0xFF) / 255
-        let g = CGFloat((numero >> 8) & 0xFF) / 255
-        let b = CGFloat(numero & 0xFF) / 255
-        return UIColor(red: r, green: g, blue: b, alpha: 1)
+        return TopoDoSistema.cor(texto)
     }
 }

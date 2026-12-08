@@ -1,0 +1,197 @@
+/**
+ * D-PROD-481 — no iPhone, o topo é o do sistema: o mesmo cabeçalho, desenhado pelo aparelho.
+ *
+ * Este módulo lê o cabeçalho da página (o que ele mostra agora) e o descreve para a barra do sistema: título,
+ * subtítulo, os botões de cada lado e os menus. O toque na barra do sistema volta para cá e vira o toque no botão
+ * correspondente da página: a regra (permissão, salvar, voltar) continua num lugar só.
+ *
+ * Não pergunta em que aparelho está: quem liga é o `useTopoNativoIos`.
+ */
+
+/** O símbolo do sistema de cada ícone que o cabeçalho usa (pelo nome da classe do ícone da página). */
+export const SIMBOLO_DO_ICONE = Object.freeze({
+  "lucide-x": "xmark",
+  "lucide-check": "checkmark",
+  "lucide-chevron-left": "chevron.left",
+  "lucide-paperclip": "paperclip",
+  "lucide-map-pinned": "mappin.and.ellipse",
+  "lucide-cloud-upload": "icloud.and.arrow.up",
+  "lucide-cloud-off": "icloud.slash",
+  "lucide-triangle-alert": "exclamationmark.triangle",
+  "lucide-circle-check": "checkmark.circle",
+  "lucide-loader-circle": "arrow.triangle.2.circlepath",
+});
+
+/** Sem ícone conhecido: um símbolo neutro (um teste cobra os ícones que o cabeçalho usa hoje). */
+export const SIMBOLO_PADRAO = "circle";
+
+/** @typedef {{ id: string, titulo: string, subtitulo?: string, simbolo?: string, marcado?: boolean, destrutivo?: boolean, desativado?: boolean, emLinha?: boolean, filhos?: ItemDeMenu[] }} ItemDeMenu */
+/** @typedef {{ titulo?: string, itens: ItemDeMenu[], aoEscolher: (id: string) => void }} MenuDoTopo */
+
+/** @type {Map<string, MenuDoTopo>} */
+const menus = new Map();
+/** @type {Set<() => void>} */
+const ouvintes = new Set();
+
+/**
+ * Um menu do cabeçalho, pelo nome que o botão da página carrega em `data-topo-menu`.
+ * @param {string} nome
+ * @param {MenuDoTopo} menu
+ * @returns {() => void} desfaz
+ */
+export function registrarMenuDoTopo(nome, menu) {
+  menus.set(nome, menu);
+  ouvintes.forEach((avisar) => avisar());
+  return () => {
+    if (menus.get(nome) === menu) {
+      menus.delete(nome);
+      ouvintes.forEach((avisar) => avisar());
+    }
+  };
+}
+
+/** @param {string | null | undefined} nome */
+export const menuDoTopo = (nome) => (nome ? menus.get(nome) || null : null);
+
+/**
+ * Avisa quando um menu muda (a barra do sistema precisa ler de novo).
+ * @param {() => void} avisar
+ */
+export function ouvirMenusDoTopo(avisar) {
+  ouvintes.add(avisar);
+  return () => {
+    ouvintes.delete(avisar);
+  };
+}
+
+/** @param {Element | null | undefined} no */
+const texto = (no) => (no?.textContent || "").replace(/\s+/g, " ").trim();
+
+/** "rgb(r, g, b)" → "#rrggbb". Qualquer outra coisa: sem cor. */
+export function corEmHex(/** @type {string} */ rgb) {
+  const m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(String(rgb || ""));
+  if (!m) return undefined;
+  return `#${[m[1], m[2], m[3]].map((n) => Math.min(255, Number(n)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** @param {Element} botao */
+function simboloDoBotao(botao) {
+  const declarado = botao.getAttribute("data-topo-simbolo");
+  if (declarado) return declarado;
+  const icone = botao.querySelector("svg");
+  if (icone) {
+    for (const classe of Array.from(icone.classList)) {
+      const simbolo = SIMBOLO_DO_ICONE[/** @type {keyof typeof SIMBOLO_DO_ICONE} */ (classe)];
+      if (simbolo) return simbolo;
+    }
+  }
+  return SIMBOLO_PADRAO;
+}
+
+/** O botão está na tela (não escondido pelo estilo)? */
+function desenhado(/** @type {HTMLElement} */ no) {
+  try {
+    const estilo = getComputedStyle(no);
+    return estilo.display !== "none" && estilo.visibility !== "hidden";
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Lê o cabeçalho da página.
+ * @param {HTMLElement} ancora o cabeçalho (`.mk-mhdr`)
+ * @returns {{ descricao: { titulo: string, subtitulo: string, tituloTocavel: boolean, tituloDoMenu: string, menuDoTitulo: ItemDeMenu[], esquerda: any[], direita: any[] }, alvos: Map<string, HTMLElement> }}
+ */
+export function lerTopo(ancora) {
+  /** @type {Map<string, HTMLElement>} */
+  const alvos = new Map();
+  const noTitulo = ancora.querySelector(".mk-mhdr__title");
+  const principal = /** @type {HTMLElement | null} */ (ancora.querySelector(".mk-mhdr__main"));
+  const centro = principal || ancora.querySelector(".mk-mhdr__center") || noTitulo;
+
+  const menuTitulo = menuDoTopo(principal?.getAttribute("data-topo-menu"));
+  const tocavel = Boolean(principal?.hasAttribute("data-topo-toque")) && !menuTitulo;
+  if (principal) alvos.set("titulo", principal);
+
+  /** @type {any[]} */
+  const esquerda = [];
+  /** @type {any[]} */
+  const direita = [];
+  let n = 0;
+  for (const botao of /** @type {HTMLButtonElement[]} */ (Array.from(ancora.querySelectorAll("button")))) {
+    if (botao === principal || !desenhado(botao)) continue;
+    const id = `b${n++}`;
+    alvos.set(id, botao);
+    const icone = botao.querySelector("svg");
+    const girando = Boolean(icone?.classList.contains("animate-spin"));
+    const menu = menuDoTopo(botao.getAttribute("data-topo-menu"));
+    const selo = texto(botao.querySelector("[data-topo-selo]"));
+    const corPropria = botao.hasAttribute("data-topo-cor") && icone ? corEmHex(getComputedStyle(icone).color) : undefined;
+    const item = {
+      id,
+      simbolo: simboloDoBotao(botao),
+      rotulo: botao.getAttribute("aria-label") || botao.getAttribute("title") || texto(botao),
+      desativado: Boolean(botao.disabled),
+      destaque: botao.classList.contains("mk-mhdr__round--salvar"),
+      girando,
+      ...(selo ? { selo } : {}),
+      ...(corPropria ? { cor: corPropria } : {}),
+      ...(menu ? { menu: menu.itens } : {}),
+    };
+    const depoisDoCentro = centro ? Boolean(centro.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING) : true;
+    (depoisDoCentro ? direita : esquerda).push(item);
+  }
+
+  return {
+    descricao: {
+      titulo: texto(noTitulo),
+      subtitulo: texto(ancora.querySelector(".mk-mhdr__sub")),
+      tituloTocavel: tocavel,
+      tituloDoMenu: menuTitulo?.titulo || "",
+      menuDoTitulo: menuTitulo ? menuTitulo.itens : [],
+      esquerda,
+      direita,
+    },
+    alvos,
+  };
+}
+
+/** O meio do cabeçalho na tela, de cima para baixo (a barra do sistema se alinha por ele). */
+export function centroDoTopo(/** @type {HTMLElement} */ ancora) {
+  const r = ancora.getBoundingClientRect();
+  return Math.round((r.top + r.height / 2) * 2) / 2;
+}
+
+/**
+ * O toque num botão da barra do sistema: vira o toque no botão da página.
+ * Um botão que abre um menu da página (sem menu do sistema registrado) recebe o gesto que o abre.
+ * @param {HTMLElement | undefined | null} alvo
+ */
+export function acionar(alvo) {
+  if (!alvo || !alvo.isConnected || /** @type {any} */ (alvo).disabled) return false;
+  if (alvo.getAttribute("aria-haspopup") === "menu") {
+    try {
+      const Evento = typeof PointerEvent === "function" ? PointerEvent : MouseEvent;
+      alvo.dispatchEvent(new Evento("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+      return true;
+    } catch {
+      // sem gesto sintético: cai no clique
+    }
+  }
+  alvo.click();
+  return true;
+}
+
+/**
+ * A escolha num menu da barra do sistema.
+ * @param {Map<string, HTMLElement>} alvos
+ * @param {string} botao id do botão (ou "titulo")
+ * @param {string} item id do item
+ */
+export function escolher(alvos, botao, item) {
+  const menu = menuDoTopo(alvos.get(botao)?.getAttribute("data-topo-menu"));
+  if (!menu) return false;
+  menu.aoEscolher(item);
+  return true;
+}

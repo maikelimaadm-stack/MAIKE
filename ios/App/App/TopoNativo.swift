@@ -1,0 +1,245 @@
+import UIKit
+import Capacitor
+
+// D-PROD-481 — no iPhone, o topo é o do sistema.
+//
+// A página manda o que o cabeçalho dela mostra agora: título, subtítulo, os botões de cada lado e os menus.
+// O sistema desenha a barra, os botões e os menus. Um toque volta para a página como "topoTocado" ou
+// "topoMenuEscolhido": quem age continua sendo a página. Sem a página pedir, a barra não aparece.
+
+/// Um item de menu, como a página o descreve. Com `filhos`, é um grupo (submenu ou seção em linha).
+struct ItemDoMenuDoTopo: Equatable {
+    let id: String
+    let titulo: String
+    let subtitulo: String?
+    let simbolo: String?
+    let marcado: Bool
+    let destrutivo: Bool
+    let desativado: Bool
+    let emLinha: Bool
+    let filhos: [ItemDoMenuDoTopo]
+
+    init?(_ bruto: JSValue) {
+        guard let objeto = bruto as? JSObject, let titulo = objeto["titulo"] as? String else { return nil }
+        self.id = (objeto["id"] as? String) ?? ""
+        self.titulo = titulo
+        self.subtitulo = objeto["subtitulo"] as? String
+        self.simbolo = objeto["simbolo"] as? String
+        self.marcado = (objeto["marcado"] as? Bool) ?? false
+        self.destrutivo = (objeto["destrutivo"] as? Bool) ?? false
+        self.desativado = (objeto["desativado"] as? Bool) ?? false
+        self.emLinha = (objeto["emLinha"] as? Bool) ?? false
+        self.filhos = ((objeto["filhos"] as? JSArray) ?? []).compactMap { ItemDoMenuDoTopo($0) }
+    }
+}
+
+/// Um botão da barra de cima, como a página o descreve.
+struct BotaoDoTopo: Equatable {
+    let id: String
+    let simbolo: String
+    let rotulo: String
+    let desativado: Bool
+    let destaque: Bool
+    let girando: Bool
+    let selo: String?
+    let cor: String?
+    let menu: [ItemDoMenuDoTopo]
+
+    init?(_ bruto: JSValue) {
+        guard let objeto = bruto as? JSObject, let id = objeto["id"] as? String else { return nil }
+        self.id = id
+        self.simbolo = (objeto["simbolo"] as? String) ?? "circle"
+        self.rotulo = (objeto["rotulo"] as? String) ?? ""
+        self.desativado = (objeto["desativado"] as? Bool) ?? false
+        self.destaque = (objeto["destaque"] as? Bool) ?? false
+        self.girando = (objeto["girando"] as? Bool) ?? false
+        self.selo = objeto["selo"] as? String
+        self.cor = objeto["cor"] as? String
+        self.menu = ((objeto["menu"] as? JSArray) ?? []).compactMap { ItemDoMenuDoTopo($0) }
+    }
+}
+
+/// O que a barra de cima mostra.
+struct DescricaoDoTopo: Equatable {
+    var titulo = ""
+    var subtitulo = ""
+    var tituloTocavel = false
+    var tituloDoMenu = ""
+    var menuDoTitulo: [ItemDoMenuDoTopo] = []
+    var esquerda: [BotaoDoTopo] = []
+    var direita: [BotaoDoTopo] = []
+    var cor: String?
+}
+
+/// A barra de cima do sistema, por cima da página.
+final class TopoDoSistema: NSObject {
+    let barra = UINavigationBar()
+    private let item = UINavigationItem()
+    private let botaoDoTitulo = UIButton(type: .system)
+    private var atual: DescricaoDoTopo?
+    private var centro: NSLayoutConstraint?
+    /// Toque num botão sem menu (ou no título sem menu): o id que a página deu.
+    var aoTocar: ((String) -> Void)?
+    /// Escolha num menu: o id do botão (ou "titulo") e o id do item.
+    var aoEscolher: ((String, String) -> Void)?
+
+    func instalar(em vista: UIView) {
+        barra.translatesAutoresizingMaskIntoConstraints = false
+        barra.isHidden = true
+        // Sem fundo: quem dá o fundo é a página, por baixo. Os botões são os do sistema.
+        let aparencia = UINavigationBarAppearance()
+        aparencia.configureWithTransparentBackground()
+        barra.standardAppearance = aparencia
+        barra.scrollEdgeAppearance = aparencia
+        barra.compactAppearance = aparencia
+        barra.setItems([item], animated: false)
+
+        botaoDoTitulo.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        botaoDoTitulo.addAction(UIAction { [weak self] _ in self?.aoTocar?("titulo") }, for: .touchUpInside)
+
+        vista.addSubview(barra)
+        let meio = barra.centerYAnchor.constraint(equalTo: vista.topAnchor, constant: 80)
+        centro = meio
+        NSLayoutConstraint.activate([
+            barra.leadingAnchor.constraint(equalTo: vista.leadingAnchor),
+            barra.trailingAnchor.constraint(equalTo: vista.trailingAnchor),
+            meio
+        ])
+    }
+
+    /// Troca o que a barra mostra. Só refaz a parte que mudou (um menu aberto não fecha à toa).
+    func definir(_ nova: DescricaoDoTopo, centroY: CGFloat?) {
+        if let y = centroY, let meio = centro, abs(meio.constant - y) > 0.5 { meio.constant = y }
+        if let cor = TopoDoSistema.cor(nova.cor) { barra.tintColor = cor }
+
+        let antes = atual
+        if antes == nil || antes?.titulo != nova.titulo || antes?.subtitulo != nova.subtitulo
+            || antes?.tituloTocavel != nova.tituloTocavel || antes?.tituloDoMenu != nova.tituloDoMenu
+            || antes?.menuDoTitulo != nova.menuDoTitulo {
+            montarTitulo(nova)
+        }
+        if antes == nil || antes?.esquerda != nova.esquerda {
+            item.leftBarButtonItems = nova.esquerda.map { criar($0) }
+        }
+        if antes == nil || antes?.direita != nova.direita {
+            // A lista do sistema começa pela borda direita; a da página, pela esquerda.
+            item.rightBarButtonItems = nova.direita.reversed().map { criar($0) }
+        }
+        atual = nova
+    }
+
+    func mostrar(_ visivel: Bool) {
+        barra.isHidden = !visivel
+    }
+
+    func tema(_ estilo: UIUserInterfaceStyle) {
+        barra.overrideUserInterfaceStyle = estilo
+    }
+
+    private func montarTitulo(_ descricao: DescricaoDoTopo) {
+        let temMenu = !descricao.menuDoTitulo.isEmpty
+        let tocavel = descricao.tituloTocavel || temMenu
+
+        var forma = UIButton.Configuration.plain()
+        forma.title = descricao.titulo
+        forma.subtitle = descricao.subtitulo.isEmpty ? nil : descricao.subtitulo
+        forma.titleAlignment = .center
+        forma.titleLineBreakMode = .byTruncatingTail
+        forma.subtitleLineBreakMode = .byTruncatingTail
+        forma.baseForegroundColor = .label
+        forma.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 6, bottom: 2, trailing: 6)
+        forma.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { entrada in
+            var saida = entrada
+            saida.font = UIFont.systemFont(ofSize: 16, weight: .semibold)
+            return saida
+        }
+        forma.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { entrada in
+            var saida = entrada
+            saida.font = UIFont.systemFont(ofSize: 12, weight: .regular)
+            saida.foregroundColor = UIColor.secondaryLabel
+            return saida
+        }
+        if tocavel {
+            let traco = UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+            forma.image = UIImage(systemName: "chevron.down", withConfiguration: traco)
+            forma.imagePlacement = .trailing
+            forma.imagePadding = 4
+        }
+        botaoDoTitulo.configuration = forma
+        botaoDoTitulo.menu = temMenu
+            ? UIMenu(title: descricao.tituloDoMenu, children: descricao.menuDoTitulo.map { elemento($0, botao: "titulo") })
+            : nil
+        botaoDoTitulo.showsMenuAsPrimaryAction = temMenu
+        botaoDoTitulo.isUserInteractionEnabled = tocavel
+        botaoDoTitulo.accessibilityLabel = descricao.subtitulo.isEmpty
+            ? descricao.titulo
+            : "\(descricao.titulo), \(descricao.subtitulo)"
+        botaoDoTitulo.sizeToFit()
+        item.titleView = botaoDoTitulo
+    }
+
+    private func criar(_ botao: BotaoDoTopo) -> UIBarButtonItem {
+        let pronto: UIBarButtonItem
+        if botao.girando {
+            let giro = UIActivityIndicatorView(style: .medium)
+            giro.startAnimating()
+            pronto = UIBarButtonItem(customView: giro)
+        } else {
+            let imagem = UIImage(systemName: botao.simbolo) ?? UIImage(systemName: "circle")
+            if botao.menu.isEmpty {
+                let id = botao.id
+                let toque = UIAction { [weak self] _ in self?.aoTocar?(id) }
+                pronto = UIBarButtonItem(title: nil, image: imagem, primaryAction: toque, menu: nil)
+            } else {
+                let menu = UIMenu(title: "", children: botao.menu.map { elemento($0, botao: botao.id) })
+                pronto = UIBarButtonItem(title: nil, image: imagem, primaryAction: nil, menu: menu)
+            }
+        }
+        pronto.isEnabled = !botao.desativado
+        pronto.accessibilityLabel = botao.rotulo
+        if let cor = TopoDoSistema.cor(botao.cor) { pronto.tintColor = cor }
+        if botao.destaque {
+            if #available(iOS 26.0, *) {
+                pronto.style = .prominent
+            } else {
+                pronto.style = .done
+            }
+        }
+        if #available(iOS 26.0, *), let selo = botao.selo, !selo.isEmpty {
+            pronto.badge = .string(selo)
+        }
+        return pronto
+    }
+
+    private func elemento(_ item: ItemDoMenuDoTopo, botao: String) -> UIMenuElement {
+        let imagem = item.simbolo.flatMap { UIImage(systemName: $0) }
+        if !item.filhos.isEmpty {
+            return UIMenu(
+                title: item.titulo,
+                image: imagem,
+                options: item.emLinha ? .displayInline : [],
+                children: item.filhos.map { elemento($0, botao: botao) }
+            )
+        }
+        var atributos: UIMenuElement.Attributes = []
+        if item.destrutivo { atributos.insert(.destructive) }
+        if item.desativado { atributos.insert(.disabled) }
+        let id = item.id
+        let acao = UIAction(title: item.titulo, image: imagem, attributes: atributos, state: item.marcado ? .on : .off) { [weak self] _ in
+            self?.aoEscolher?(botao, id)
+        }
+        if let subtitulo = item.subtitulo, !subtitulo.isEmpty { acao.subtitle = subtitulo }
+        return acao
+    }
+
+    /// "#rrggbb" → cor. Qualquer outra coisa: sem cor (fica a do sistema).
+    static func cor(_ texto: String?) -> UIColor? {
+        guard var hex = texto?.trimmingCharacters(in: .whitespacesAndNewlines), hex.hasPrefix("#") else { return nil }
+        hex.removeFirst()
+        guard hex.count == 6, let numero = UInt32(hex, radix: 16) else { return nil }
+        let vermelho = CGFloat((numero >> 16) & 0xFF) / 255
+        let verde = CGFloat((numero >> 8) & 0xFF) / 255
+        let azul = CGFloat(numero & 0xFF) / 255
+        return UIColor(red: vermelho, green: verde, blue: azul, alpha: 1)
+    }
+}
