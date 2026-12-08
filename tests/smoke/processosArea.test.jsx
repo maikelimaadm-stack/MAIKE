@@ -1,6 +1,9 @@
 /**
  * ATIVIDADES-C — Processos na área (lista, filtros, formulário com as datas previstas, consulta, cancelar e editar).
  * O corpo que sai do formulário passa pela porta (`corpoDeCriacao`/`corpoDeEdicao`) para provar o que chega ao servidor.
+ * ATIVIDADES-D — lançar a etapa: coluna e filtro de atraso, filtro Concluído, etapas com situação/feito/atraso, ações
+ * pelo `pode` do servidor, formulário "Lançar" (padrões e corpo sem situação), pular com motivo, recusa do servidor na
+ * janela, editar e excluir lançamento.
  */
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -24,6 +27,12 @@ const servicos = vi.hoisted(() => ({
   atualizarProcessoArea: vi.fn(),
   cancelarProcesso: vi.fn(),
   excluirProcessosArea: vi.fn(),
+  lancarApontamento: vi.fn(),
+  editarApontamento: vi.fn(),
+  excluirApontamento: vi.fn(),
+  pularEtapa: vi.fn(),
+  desfazerPuloEtapa: vi.fn(),
+  reabrirEtapa: vi.fn(),
 }));
 vi.mock("@/services/tarefaCadastroService", () => servicos);
 vi.mock("@/hooks/useGestaoSessao", () => ({ useEmpresaRealSelecionadaId: () => "emp-1" }));
@@ -39,7 +48,14 @@ import {
   areasQueServem,
   filtrarProcessos,
 } from "@/components/processos-area/opcoesProcessoArea";
-import { corpoDeCriacao, corpoDeEdicao } from "@/apis/tarefas/processoAreaNativePort.js";
+import EtapasDoProcesso from "@/components/processos-area/EtapasDoProcesso";
+import { DialogoLancarEtapa, DialogoPularEtapa } from "@/components/processos-area/DialogosEtapa";
+import {
+  corpoDeCriacao,
+  corpoDeEdicao,
+  corpoDoApontamento,
+  corpoDaEdicaoDoApontamento,
+} from "@/apis/tarefas/processoAreaNativePort.js";
 import { ApiError, API_ERROR_CODES, getApiErrorMessage } from "@/apis/_core/ApiError";
 import ProcessosArea from "@/pages/ProcessosArea";
 
@@ -147,13 +163,14 @@ afterEach(() => {
 });
 
 describe("ATIVIDADES-C — lista do Processo na área", () => {
-  it("as colunas padrão são Área, Setor, Modelo, Início, Próxima etapa, Fim previsto e Situação", () => {
+  it("as colunas padrão são Área, Setor, Modelo, Início, Próxima etapa, Atraso, Fim previsto e Situação", () => {
     expect(PROCESSOS_AREA_COLUNAS.filter((c) => c.default).map((c) => c.label)).toEqual([
       "Área",
       "Setor",
       "Modelo",
       "Início",
       "Próxima etapa",
+      "Atraso",
       "Fim previsto",
       "Situação",
     ]);
@@ -168,9 +185,9 @@ describe("ATIVIDADES-C — lista do Processo na área", () => {
     expect(getProcessoAreaFieldValue(CANCELADO, "proxima_etapa")).toBe("");
   });
 
-  it("o filtro de situação abre em Aberto (opções Aberto, Cancelado, Todas); Modelo e Setor filtram", () => {
+  it("o filtro de situação abre em Aberto (opções Aberto, Concluído, Cancelado, Todas); Modelo e Setor filtram", () => {
     expect(SITUACAO_FILTRO_PADRAO).toBe("ABERTO");
-    expect(SITUACAO_FILTRO_OPCOES.map((o) => o.label)).toEqual(["Aberto", "Cancelado", "Todas"]);
+    expect(SITUACAO_FILTRO_OPCOES.map((o) => o.label)).toEqual(["Aberto", "Concluído", "Cancelado", "Todas"]);
     const todos = [ABERTO, CANCELADO];
     expect(filtrarProcessos(todos, {}).map((p) => p.id)).toEqual(["pa1"]);
     expect(filtrarProcessos(todos, { situacao: "CANCELADO" }).map((p) => p.id)).toEqual(["pa2"]);
@@ -277,7 +294,7 @@ describe("ATIVIDADES-C — consulta e edição", () => {
     expect(screen.getByTestId("processo-area-situacao").textContent).toBe("Cancelado");
     expect(screen.getByTestId("processo-area-motivo").textContent).toBe("CHUVA");
     expect(datasDasEtapas()).toEqual(DATAS);
-    expect(screen.getByRole("columnheader", { name: "Observação" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Tipo de atividade" })).toBeTruthy();
   });
 
   it("editar muda só a data, a área trabalhada e a observação; as datas mudam na hora", () => {
@@ -388,5 +405,338 @@ describe("ATIVIDADES-C — mensagens dos erros", () => {
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.PROCESSO_AREA_INVALIDO))).toBe(
       "O processo foi recusado. Confira o modelo e as áreas. Nada foi gravado.",
     );
+  });
+});
+
+// ── ATIVIDADES-D — lançar a etapa ──────────────────────────────────────────────────────────────────────────────
+
+const SEM_PODER = { lancar: false, pular: false, reabrir: false, desfazer_pulo: false };
+const DATAS_PREVISTAS = ["2027-01-05", "2027-01-20", "2027-02-04", "2027-02-19", "2027-02-24", "2027-02-24", "2027-02-24"];
+/** Uma etapa como o servidor devolve (fatia D). */
+const etapaD = (n, extra = {}) => ({
+  ...REFORMA.etapas[n],
+  medido_em: "HA",
+  situacao: "PENDENTE",
+  data_conclusao: null,
+  motivo_pulo: null,
+  data_prevista: DATAS_PREVISTAS[n],
+  atraso_dias: null,
+  feito_total: 0,
+  falta_ha: 60,
+  pode: SEM_PODER,
+  apontamentos: [],
+  ...extra,
+});
+const AP1 = { id: "ap1", data: "2027-01-06", quantidade: 40, medido_em: "HA", concluiu_etapa: false, observacao: null, usuario_id: "u1", usuario_nome: "JOÃO", created_date: "2027-01-06T12:00:00Z" };
+const AP2 = { id: "ap2", data: "2027-01-07", quantidade: 20, medido_em: "HA", concluiu_etapa: true, observacao: "FIM", usuario_id: "u2", usuario_nome: "MARIA", created_date: "2027-01-07T12:00:00Z" };
+const AP3 = { id: "ap3", data: "2027-01-22", quantidade: 20, medido_em: "HA", concluiu_etapa: false, observacao: null, usuario_id: "u1", usuario_nome: "JOÃO", created_date: "2027-01-22T12:00:00Z" };
+
+/** Um processo aberto com a 1ª etapa feita, a 2ª em andamento (atrasada) e a 4ª pulada. */
+const comLancamentos = (extra = {}) =>
+  processo({
+    area_trabalhada_ha: 60,
+    area_tamanho_ha: 60,
+    hoje: "2027-01-25",
+    atraso_dias: 5,
+    proxima_etapa: { id: "e2", ordem: 2, tipo_atividade_nome: "CALAGEM", data_prevista: "2027-01-20", atraso_dias: 5 },
+    pode_editar_apontamentos: true,
+    pode_excluir_apontamentos: true,
+    etapas: [
+      etapaD(0, { situacao: "FEITA", data_conclusao: "2027-01-07", feito_total: 60, falta_ha: 0, apontamentos: [AP1, AP2], pode: { ...SEM_PODER, reabrir: true } }),
+      etapaD(1, { situacao: "EM_ANDAMENTO", feito_total: 20, falta_ha: 40, atraso_dias: 5, apontamentos: [AP3], pode: { ...SEM_PODER, lancar: true } }),
+      etapaD(2, { medido_em: "HORA", falta_ha: null, pode: { ...SEM_PODER, lancar: true, pular: true } }),
+      etapaD(3, { situacao: "PULADA", motivo_pulo: "SEM MÁQUINA", pode: { ...SEM_PODER, desfazer_pulo: true } }),
+      etapaD(4, { medido_em: "METRO", situacao: "EM_ANDAMENTO", feito_total: 300, falta_ha: null }),
+      etapaD(5, { medido_em: "UNIDADE", situacao: "EM_ANDAMENTO", feito_total: 5, falta_ha: null }),
+      etapaD(6),
+    ],
+    ...extra,
+  });
+const PD = comLancamentos();
+const acoesMock = () => ({
+  onLancar: vi.fn(),
+  onPular: vi.fn(),
+  onReabrir: vi.fn(),
+  onDesfazerPulo: vi.fn(),
+  onEditarApontamento: vi.fn(),
+  onExcluirApontamento: vi.fn(),
+});
+const celula = (n, campo) => screen.getByTestId(`processo-area-etapa-${n}-${campo}`).textContent;
+
+describe("ATIVIDADES-D — lista: atraso e Concluído", () => {
+  it("a coluna Atraso mostra os dias (vazio sem atraso) e ordena pelo número", () => {
+    expect(getProcessoAreaFieldValue(PD, "atraso_dias")).toBe("5 dias");
+    expect(getProcessoAreaFieldValue({ ...PD, atraso_dias: 1 }, "atraso_dias")).toBe("1 dia");
+    expect(getProcessoAreaFieldValue({ ...PD, atraso_dias: 0 }, "atraso_dias")).toBe("");
+    expect(getProcessoAreaFieldValue(PD, "proxima_etapa")).toBe("CALAGEM em 20/01/2027");
+  });
+
+  it("o filtro Só atrasados deixa só atraso_dias > 0; o de situação filtra Concluído", () => {
+    const concluido = processo({ id: "pa3", situacao: "CONCLUIDO", atraso_dias: 0, proxima_etapa: null });
+    const emDia = processo({ id: "pa4", atraso_dias: 0 });
+    const todos = [PD, concluido, emDia, CANCELADO];
+    expect(filtrarProcessos(todos, { atraso: "ATRASADOS" }).map((p) => p.id)).toEqual(["pa1"]);
+    expect(filtrarProcessos(todos, { situacao: "TODAS", atraso: FILTRO_TODOS }).map((p) => p.id)).toEqual(["pa1", "pa3", "pa4", "pa2"]);
+    expect(filtrarProcessos(todos, { situacao: "CONCLUIDO" }).map((p) => p.id)).toEqual(["pa3"]);
+    expect(getProcessoAreaFieldValue(concluido, "situacao")).toBe("Concluído");
+  });
+});
+
+describe("ATIVIDADES-D — etapas na consulta", () => {
+  it("situação, data prevista, feito em, feito (com a unidade) e atraso de cada etapa; a próxima em destaque", () => {
+    render(<EtapasDoProcesso processo={PD} acoes={acoesMock()} />);
+    expect([0, 1, 2, 3, 4, 5, 6].map((n) => celula(n, "situacao"))).toEqual([
+      "Feita",
+      "Em andamento",
+      "Pendente",
+      "PuladaSEM MÁQUINA",
+      "Em andamento",
+      "Em andamento",
+      "Pendente",
+    ]);
+    expect(celula(3, "motivo-pulo")).toBe("SEM MÁQUINA");
+    expect(celula(0, "feito-em")).toBe("07/01/2027");
+    expect(celula(1, "feito-em")).toBe("—");
+    expect(celula(1, "data")).toBe("20/01/2027");
+    expect([0, 1, 2, 4, 5].map((n) => celula(n, "feito"))).toEqual(["60 / 60 ha", "20 / 60 ha", "—", "300 m", "5 un"]);
+    expect(celula(1, "atraso")).toBe("5 dias");
+    expect(celula(0, "atraso")).toBe("—");
+    expect(screen.getByTestId("processo-area-etapa-1").getAttribute("data-proxima")).toBe("true");
+    expect(screen.getByTestId("processo-area-etapa-0").getAttribute("data-proxima")).toBeNull();
+  });
+
+  it("cada ação só aparece quando o servidor libera (pode.*); sem ações, só leitura", () => {
+    const acoes = acoesMock();
+    render(<EtapasDoProcesso processo={PD} acoes={acoes} />);
+    const acoesDa = (n) =>
+      ["lancar", "pular", "reabrir", "desfazer-pulo"].filter((a) => screen.queryByTestId(`processo-etapa-${n}-${a}`));
+    expect([0, 1, 2, 3, 4].map(acoesDa)).toEqual([["reabrir"], ["lancar"], ["lancar", "pular"], ["desfazer-pulo"], []]);
+    fireEvent.click(screen.getByTestId("processo-etapa-2-pular"));
+    expect(acoes.onPular).toHaveBeenCalledWith(PD.etapas[2]);
+    fireEvent.click(screen.getByTestId("processo-lancar-proxima"));
+    expect(acoes.onLancar).toHaveBeenCalledWith(PD.etapas[1]);
+    cleanup();
+    render(<EtapasDoProcesso processo={PD} acoes={null} />);
+    expect(screen.queryByTestId("processo-lancar-proxima")).toBeNull();
+    expect(screen.queryByTestId(/^processo-etapa-\d+-(lancar|pular|reabrir|desfazer-pulo)$/)).toBeNull();
+    expect(screen.queryByTestId("processo-etapa-0-apontamento-0-editar")).toBeNull();
+  });
+
+  it("os lançamentos de cada etapa: data, quantidade com a unidade, quem e observação; editar e excluir pelo processo", () => {
+    const acoes = acoesMock();
+    render(<EtapasDoProcesso processo={PD} acoes={acoes} />);
+    const linha = screen.getByTestId("processo-etapa-0-apontamento-1");
+    expect(within(linha).getAllByRole("cell").slice(0, 4).map((c) => c.textContent)).toEqual([
+      "07/01/2027",
+      "20 ha(terminou)",
+      "MARIA",
+      "FIM",
+    ]);
+    fireEvent.click(screen.getByTestId("processo-etapa-0-apontamento-0-editar"));
+    expect(acoes.onEditarApontamento).toHaveBeenCalledWith(PD.etapas[0], AP1);
+    fireEvent.click(screen.getByTestId("processo-etapa-1-apontamento-0-excluir"));
+    expect(acoes.onExcluirApontamento).toHaveBeenCalledWith(PD.etapas[1], AP3);
+    cleanup();
+    // Concluído: o servidor ainda deixa excluir lançamento, mas não editar.
+    render(<EtapasDoProcesso processo={{ ...PD, situacao: "CONCLUIDO", pode_editar_apontamentos: false }} acoes={acoes} />);
+    expect(screen.queryByTestId("processo-etapa-0-apontamento-0-editar")).toBeNull();
+    expect(screen.getByTestId("processo-etapa-0-apontamento-0-excluir")).toBeTruthy();
+  });
+});
+
+describe("ATIVIDADES-D — formulário Lançar", () => {
+  it("em ha começa no hoje da fazenda e no que falta, com Terminou marcado; o corpo não leva situação", () => {
+    const onConfirmar = vi.fn();
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={PD.etapas[1]} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    expect(screen.getByTestId("lancar-etapa-data")).toHaveProperty("value", "25/01/2027");
+    expect(screen.getByTestId("lancar-etapa-quantidade")).toHaveProperty("value", "40");
+    expect(screen.getByLabelText("Quanto fez (ha)")).toBeTruthy();
+    expect(screen.getByTestId("lancar-etapa-terminou")).toHaveProperty("checked", true);
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    const dados = onConfirmar.mock.calls[0][0];
+    expect(dados).toEqual({ data: "2027-01-25", quantidade: 40, concluiu_etapa: true, observacao: null });
+    const corpo = corpoDoApontamento(dados);
+    expect(corpo).toEqual({ data: "2027-01-25", quantidade: 40, concluiu_etapa: true, observacao: null });
+    expect(corpo).not.toHaveProperty("situacao");
+  });
+
+  it("quantidade menor que o que falta desmarca Terminou (até a pessoa mexer); zero não grava", () => {
+    const onConfirmar = vi.fn();
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={PD.etapas[1]} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "12,5" } });
+    expect(screen.getByTestId("lancar-etapa-terminou")).toHaveProperty("checked", false);
+    fireEvent.click(screen.getByTestId("lancar-etapa-terminou"));
+    fireEvent.change(screen.getByTestId("lancar-etapa-observacao"), { target: { value: "chuva à tarde" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(onConfirmar).toHaveBeenLastCalledWith({ data: "2027-01-25", quantidade: 12.5, concluiu_etapa: true, observacao: "CHUVA À TARDE" });
+    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "0" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(onConfirmar).toHaveBeenCalledTimes(1);
+  });
+
+  it("fora de ha a quantidade começa vazia, a unidade é a da medida e Terminou desmarcado", () => {
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={PD.etapas[2]} onFechar={vi.fn()} onConfirmar={vi.fn()} />);
+    expect(screen.getByTestId("lancar-etapa-quantidade")).toHaveProperty("value", "");
+    expect(screen.getByLabelText("Quanto fez (h)")).toBeTruthy();
+    expect(screen.getByTestId("lancar-etapa-terminou")).toHaveProperty("checked", false);
+  });
+
+  it("editar começa no lançamento gravado; o PATCH leva só os campos do lançamento", () => {
+    const onConfirmar = vi.fn();
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={PD.etapas[0]} apontamento={AP2} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    expect(screen.getByTestId("lancar-etapa-data")).toHaveProperty("value", "07/01/2027");
+    expect(screen.getByTestId("lancar-etapa-quantidade")).toHaveProperty("value", "20");
+    expect(screen.getByTestId("lancar-etapa-terminou")).toHaveProperty("checked", true);
+    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "15" } });
+    expect(screen.getByTestId("lancar-etapa-terminou")).toHaveProperty("checked", true);
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(corpoDaEdicaoDoApontamento(onConfirmar.mock.calls[0][0])).toEqual({
+      data: "2027-01-07",
+      quantidade: 15,
+      concluiu_etapa: true,
+      observacao: "FIM",
+    });
+    expect(corpoDaEdicaoDoApontamento({ quantidade: "7" })).toEqual({ quantidade: 7 });
+  });
+});
+
+describe("ATIVIDADES-D — pular pede o motivo", () => {
+  it("sem motivo não pula; com motivo, envia em maiúsculas", () => {
+    const onConfirmar = vi.fn();
+    render(<DialogoPularEtapa aberto processo={PD} etapa={PD.etapas[2]} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    fireEvent.click(screen.getByTestId("pular-etapa-confirmar"));
+    expect(onConfirmar).not.toHaveBeenCalled();
+    expect(screen.getByTestId("pular-etapa-motivo-erro").textContent).toBe("Informe o motivo do pulo.");
+    fireEvent.change(screen.getByTestId("pular-etapa-motivo"), { target: { value: " sem máquina " } });
+    fireEvent.click(screen.getByTestId("pular-etapa-confirmar"));
+    expect(onConfirmar).toHaveBeenCalledWith("SEM MÁQUINA");
+  });
+});
+
+describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
+  const montar = (lista = [PD]) => {
+    servicos.listarProcessosArea.mockResolvedValue(lista);
+    servicos.listarModelosProcesso.mockResolvedValue(MODELOS);
+    servicos.listarAreasDaFazenda.mockResolvedValue(AREAS);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <ProcessosArea />
+      </QueryClientProvider>,
+    );
+  };
+  const abrirProcesso = async () => {
+    await waitFor(() => expect(screen.getAllByText("PASTO ABERTO").length).toBeGreaterThan(0));
+    fireEvent.doubleClick(screen.getAllByText("PASTO ABERTO")[0]);
+    await waitFor(() => expect(screen.getByTestId("processo-lancar-proxima")).toBeTruthy());
+  };
+
+  it("a lista tem o filtro de atraso", async () => {
+    montar();
+    await waitFor(() => expect(screen.getAllByText("PASTO ABERTO").length).toBeGreaterThan(0));
+    expect(screen.getByRole("combobox", { name: "Filtrar por atraso" })).toBeTruthy();
+    expect(screen.getAllByText("5 dias").length).toBeGreaterThan(0);
+  });
+
+  it("um toque em Lançar da próxima etapa abre o formulário; gravar chama a porta e troca o processo", async () => {
+    const depois = comLancamentos();
+    depois.etapas[1] = { ...depois.etapas[1], situacao: "FEITA", data_conclusao: "2027-01-25", feito_total: 60, falta_ha: 0, pode: { ...SEM_PODER, reabrir: true } };
+    servicos.lancarApontamento.mockResolvedValue(depois);
+    montar();
+    await abrirProcesso();
+    fireEvent.click(screen.getByTestId("processo-lancar-proxima"));
+    await waitFor(() => expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    await waitFor(() => expect(servicos.lancarApontamento).toHaveBeenCalled());
+    expect(servicos.lancarApontamento).toHaveBeenCalledWith({
+      processoId: "pa1",
+      etapaId: "e2",
+      dados: { data: "2027-01-25", quantidade: 40, concluiu_etapa: true, observacao: null },
+    });
+    await waitFor(() => expect(screen.queryByTestId("dialogo-lancar-etapa")).toBeNull());
+    expect(celula(1, "feito")).toBe("60 / 60 ha");
+    expect(celula(1, "situacao")).toBe("Feita");
+    expect(avisos.success).toHaveBeenCalledWith("Sucesso", "Lançamento gravado");
+  });
+
+  it("a recusa do servidor aparece na janela com a frase dele (diz a etapa e quanto falta)", async () => {
+    servicos.lancarApontamento.mockRejectedValue(
+      new ApiError(API_ERROR_CODES.PROCESSO_AREA_INVALIDO, {
+        cause: {
+          code: "PROCESSO_AREA_INVALIDO",
+          message: "etapa 2: a soma em ha passa da área trabalhada (60 ha): falta 20 ha; nada foi gravado",
+        },
+      }),
+    );
+    montar();
+    await abrirProcesso();
+    fireEvent.click(screen.getByTestId("processo-etapa-1-lancar"));
+    await waitFor(() => expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy());
+    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "60" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    await waitFor(() =>
+      expect(screen.getByTestId("lancar-etapa-erro").textContent).toBe(
+        "Etapa 2: a soma em ha passa da área trabalhada (60 ha): falta 20 ha. Nada foi gravado.",
+      ),
+    );
+    expect(screen.getByTestId("dialogo-lancar-etapa")).toBeTruthy();
+  });
+
+  it("editar um lançamento manda o PATCH dele; excluir pede confirmação e chama a porta", async () => {
+    servicos.editarApontamento.mockResolvedValue(PD);
+    servicos.excluirApontamento.mockResolvedValue(PD);
+    montar();
+    await abrirProcesso();
+    fireEvent.click(screen.getByTestId("processo-etapa-0-apontamento-0-editar"));
+    await waitFor(() => expect(screen.getByTestId("lancar-etapa-quantidade")).toHaveProperty("value", "40"));
+    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "30" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    await waitFor(() =>
+      expect(servicos.editarApontamento).toHaveBeenCalledWith({
+        processoId: "pa1",
+        apontamentoId: "ap1",
+        dados: { data: "2027-01-06", quantidade: 30, concluiu_etapa: false, observacao: null },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByTestId("dialogo-lancar-etapa")).toBeNull());
+
+    fireEvent.click(screen.getByTestId("processo-etapa-1-apontamento-0-excluir"));
+    await waitFor(() => expect(screen.getByTestId("dialogo-confirmar-etapa")).toBeTruthy());
+    expect(servicos.excluirApontamento).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("confirmar-etapa-confirmar"));
+    await waitFor(() => expect(servicos.excluirApontamento).toHaveBeenCalledWith({ processoId: "pa1", apontamentoId: "ap3" }));
+  });
+
+  it("pular pela tela manda o motivo; reabrir e desfazer o pulo pedem confirmação", async () => {
+    servicos.pularEtapa.mockResolvedValue(PD);
+    servicos.reabrirEtapa.mockResolvedValue(PD);
+    servicos.desfazerPuloEtapa.mockResolvedValue(PD);
+    montar();
+    await abrirProcesso();
+    fireEvent.click(screen.getByTestId("processo-etapa-2-pular"));
+    fireEvent.change(await screen.findByTestId("pular-etapa-motivo"), { target: { value: "chuva" } });
+    fireEvent.click(screen.getByTestId("pular-etapa-confirmar"));
+    await waitFor(() => expect(servicos.pularEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e3", motivo: "CHUVA" }));
+    await waitFor(() => expect(screen.queryByTestId("dialogo-pular-etapa")).toBeNull());
+
+    fireEvent.click(screen.getByTestId("processo-etapa-0-reabrir"));
+    fireEvent.click(await screen.findByTestId("confirmar-etapa-confirmar"));
+    await waitFor(() => expect(servicos.reabrirEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e1" }));
+    await waitFor(() => expect(screen.queryByTestId("dialogo-confirmar-etapa")).toBeNull());
+
+    fireEvent.click(screen.getByTestId("processo-etapa-3-desfazer-pulo"));
+    fireEvent.click(await screen.findByTestId("confirmar-etapa-confirmar"));
+    await waitFor(() => expect(servicos.desfazerPuloEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e4" }));
+  });
+});
+
+describe("ATIVIDADES-D — mensagens dos erros novos", () => {
+  const doServidor = (code, message) => new ApiError(code, { cause: { code, message } });
+  it("processo com lançamento e lançamento não encontrado: a frase do servidor ou a do catálogo", () => {
+    expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED))).toContain("tem lançamento");
+    expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.APONTAMENTO_ATIVIDADE_NOT_FOUND))).toContain("não foi encontrado");
+    expect(
+      getApiErrorMessage(doServidor(API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED, "o processo tem 3 lançamentos; exclua-os antes")),
+    ).toBe("O processo tem 3 lançamentos; exclua-os antes.");
   });
 });

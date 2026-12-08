@@ -85,6 +85,8 @@ const ORDEM_DE_LIMPEZA = [
   'cultura',
   // ATIVIDADES-C: o processo na área aponta para a empresa, a área e o modelo de processo, e as etapas dele para o tipo
   // de atividade (RESTRICT); as etapas saem com o processo (CASCADE), mas saem antes por clareza. Antes de todos eles.
+  // ATIVIDADES-D: o apontamento do dia aponta para a etapa e para a empresa (RESTRICT): sai antes das etapas.
+  'apontamentoAtividade',
   'processoAreaEtapa',
   'processoArea',
   'empresa',

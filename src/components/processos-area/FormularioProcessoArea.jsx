@@ -12,11 +12,14 @@ import { datasPrevistasDasEtapas, fimPrevisto } from "@/domain/atividades/datasP
 import {
   SITUACAO_ABERTO,
   SITUACAO_CANCELADO,
+  SITUACAO_CONCLUIDO,
   areasQueServem,
   formatarData,
   formatarHectares,
   rotuloSituacao,
+  textoDoAtraso,
 } from "@/components/processos-area/opcoesProcessoArea";
+import EtapasDoProcesso from "@/components/processos-area/EtapasDoProcesso";
 
 export const FORMULARIO_PROCESSO_AREA_ID = "formulario-processo-area-base1";
 
@@ -81,11 +84,14 @@ function EtapasComDatas({ etapas, dataInicio, comObservacao = false }) {
  *   salvar, a lista das etapas com a data prevista de cada uma.
  * - Consulta (registro gravado, só leitura): cabeçalho e as etapas com a data prevista e a observação.
  * - Editar (só aberto): só a data de início, a área trabalhada e a observação; as datas mudam na hora.
+ * - ATIVIDADES-D: na consulta, as etapas com o que foi lançado (`EtapasDoProcesso`): situação, feito, atraso e as ações
+ *   que o servidor libera em cada etapa (`acoesEtapas`); o fim e o atraso vêm do servidor.
  *
  * @param {{
  *   initialData?: any, modelos?: any[], areas?: any[], processos?: any[], isEditing?: boolean,
  *   onSubmit: (dados: object) => void, onCancel?: () => void, variant?: string, toolbarActions?: boolean,
  *   isSubmitting?: boolean, readOnly?: boolean,
+ *   acoesEtapas?: import("@/components/processos-area/EtapasDoProcesso").AcoesDasEtapas | null, ocupadoEtapas?: boolean,
  * }} props
  */
 export default function FormularioProcessoArea({
@@ -100,6 +106,8 @@ export default function FormularioProcessoArea({
   toolbarActions = false,
   isSubmitting = false,
   readOnly = false,
+  acoesEtapas = null,
+  ocupadoEtapas = false,
 }) {
   const embedded = variant === "embedded";
   const gravado = Boolean(initialData?.id);
@@ -131,7 +139,9 @@ export default function FormularioProcessoArea({
   const tamanhoDoPasto = gravado ? initialData?.area_tamanho_ha : umaArea?.tamanho_hectares;
 
   const etapas = naOrdem(gravado ? initialData?.etapas : modelo?.etapas);
-  const fim = fimPrevisto(formData.data_inicio, etapas);
+  // Na consulta, o fim vem do servidor (no processo concluído é o fim real); editando, a conta muda na hora.
+  const consulta = gravado && readOnly;
+  const fim = consulta && initialData?.fim_previsto ? initialData.fim_previsto : fimPrevisto(formData.data_inicio, etapas);
 
   const handleChange = (field, value) => {
     setInvalidFields((prev) => prev.filter((f) => f !== field));
@@ -216,6 +226,8 @@ export default function FormularioProcessoArea({
 
   const erroDe = (campo, texto = "Obrigatório") => (invalidFields.includes(campo) ? texto : undefined);
   const cancelado = initialData?.situacao === SITUACAO_CANCELADO;
+  const concluido = initialData?.situacao === SITUACAO_CONCLUIDO;
+  const atraso = consulta ? textoDoAtraso(initialData?.atraso_dias) : "";
 
   const formBody = (
     <form
@@ -327,7 +339,7 @@ export default function FormularioProcessoArea({
         </B1Field>
       ) : null}
 
-      <ValorCalculado label="Fim previsto" valor={formatarData(fim) || "—"} span={4} testId="processo-area-fim-previsto" />
+      <ValorCalculado label={concluido && consulta ? "Fim" : "Fim previsto"} valor={formatarData(fim) || "—"} span={4} testId="processo-area-fim-previsto" />
 
       {gravado ? (
         <ValorCalculado
@@ -337,6 +349,8 @@ export default function FormularioProcessoArea({
           testId="processo-area-situacao"
         />
       ) : null}
+
+      {atraso ? <ValorCalculado label="Atraso" valor={atraso} span={4} testId="processo-area-atraso" /> : null}
 
       {cancelado ? (
         <ValorCalculado
@@ -367,7 +381,16 @@ export default function FormularioProcessoArea({
       </B1Field>
 
       <B1TituloGrupo titulo="Etapas" secao />
-      <EtapasComDatas etapas={etapas} dataInicio={formData.data_inicio} comObservacao={gravado} />
+      {consulta ? (
+        <EtapasDoProcesso
+          processo={initialData}
+          acoes={acoesEtapas}
+          ocupado={ocupadoEtapas}
+          datasCalculadas={datasPrevistasDasEtapas(formData.data_inicio, etapas)}
+        />
+      ) : (
+        <EtapasComDatas etapas={etapas} dataInicio={formData.data_inicio} comObservacao={gravado} />
+      )}
 
       {!toolbarActions ? (
         <div className="col-span-12">
