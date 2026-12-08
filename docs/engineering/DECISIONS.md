@@ -13278,4 +13278,29 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Onde:** `src/styles/base1-design-ajustes.css`.
 - **Testes:** `tests/smoke/tabelaCelularAteEmbaixoD464.test.js` confere que nenhuma regra põe espaço embaixo no cartão da tabela da lista do celular, que os cards continuam com a folga de 96px e que a grade ganha a folga de 96px no fim da rolagem, só no celular. Na `main`, os três falham.
 
-<!-- Próxima decisão: D-PROD-466 -->
+## D-PROD-466 — No iPhone, o topo, a barra de baixo e o mapa no lugar certo (área segura embaixo)
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com prints do iPhone ("meus botões de baixo e resumo está fora de posição"; o avatar "U" solto embaixo do Voltar em Produtos) · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-466: a `main` indicava D-PROD-464, que é da PR #559; a PR #557 reserva a D-PROD-465. Conferido de novo (regra A5): a D-PROD-464 (#559) entrou antes, e a `main` passou a indicar D-PROD-466, que fica. O marcador passa a D-PROD-467.
+
+- **Defeito (medido na `main` `7f2b223`, iPhone de 393×852 com a área segura do aparelho, 59pt em cima e 34pt embaixo):**
+  - **Topo:** no app, o botão da sincronização (✓) sempre aparece; com ele o topo tem 4 itens, mas a grade do topo tem 3 colunas. O avatar ia para uma 2ª linha, embaixo do Voltar, e o topo passava de 64 para 114px. No site acontece o mesmo quando algo espera envio.
+  - **Barra de baixo:** 8px somados à área segura deixavam a barra com 101px e 50px vazios embaixo dos nomes. As barras do sistema têm cerca de 83px.
+  - **Resumo e botões do mapa:** o mapa já para acima da barra de baixo, mas o resumo, a pílula de botões e a atribuição somavam a área segura de novo. O resumo ficava 43px acima da barra, em vez de 9px.
+- **Decisão:**
+  - `--mk-tabbar-fundo`: a folga embaixo dos ícones da barra. No celular é a área segura menos 6px, no mínimo 8px; fora do celular, 8px mais a área segura, como antes. O conteúdo (`main`), o assistente e o + flutuante acompanham a altura da barra pela mesma variável.
+  - `--mk-area-baixo-livre`: o que falta cobrir da área segura embaixo do conteúdo. Com a barra de baixo na tela (celular, `main.mk-main--nav`), é 0. Sem ela (tablet, computador), é a área segura. O resumo, a pílula de botões e as atribuições do mapa usam essa variável no lugar da área segura.
+  - **Topo com 4 itens:** a sincronização e o avatar ficam na mesma linha. A coluna da esquerda tem a largura dos dois botões da direita (36 + 10 + 44 = 90px), para o título continuar no meio.
+- **Medido depois (o mesmo roteiro):** topo com 64px e o avatar na linha do título, com o título no meio (centro em 197 de 393); barra de baixo com 87px e os nomes a 36px do fim da tela; resumo do mapa 9px acima da barra e o + 15px acima, as mesmas distâncias de um celular sem área segura.
+- **Não muda:** sem área segura (site no computador, site no celular, app Android), `env()` vale 0 e todas as medidas continuam as de antes: 66, 78 e 82px. O tablet e o computador também ficam iguais. Folhas, telas de tela cheia e o editor do mapa continuam com a área segura própria.
+- **Paridade (R14):** nada pergunta pela plataforma. A diferença vem só da área segura do aparelho, e `config/paridade-app-site.json` não muda.
+- **Onde:** `src/styles/maike-mobile-shell.css` (as duas variáveis e a barra), `src/Layout.jsx`, `src/components/assistente/AssistenteFlutuante.jsx`, `src/styles/base1-design-ajustes.css` (o +), `src/styles/mapa-controles-v13.css` e `src/styles/mapa-geral.css` (o mapa) e `src/styles/base1-design.css` (o topo).
+- **Testes:** `tests/smoke/areaSeguraEmbaixoD466.test.js` (4 casos) confere:
+  - as duas variáveis e os valores delas no celular e fora dele;
+  - que a barra, o conteúdo, o assistente e o + usam `--mk-tabbar-fundo`, e que sem área segura dão 66, 78 e 82px;
+  - que o mapa não usa mais a área segura direto;
+  - a regra do topo com 4 itens.
+- **Relatório:** [`MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md`](./MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-467 -->

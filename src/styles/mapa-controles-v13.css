@@ -98,7 +98,7 @@
 .mk-mapa--v13 .mk-mapa-dir:not(#mk13a):not(#mk13b) {
   top: auto;
   right: 10px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(10px + var(--mk-area-baixo-livre));
 }
 .mk-mapa--v13 .mk-mapa-dir .mk13-pilha {
   display: flex;
@@ -144,7 +144,7 @@
 /* A atribuição do mapa fica à esquerda da pílula, acima da linha do resumo no celular. */
 .mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) {
   right: calc(10px + var(--mk13-botao) + var(--mk13-folga) * 2 + 8px + env(safe-area-inset-right));
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(10px + var(--mk-area-baixo-livre));
 }
 
 /* Atribuição nativa do MapLibre: também à esquerda da pílula. */
@@ -156,7 +156,7 @@
 /* ── Resumo: uma linha, canto de baixo à esquerda ──────────────────────── */
 .mk-mapa--v13 .mk-mapa-resumo:not(#mk13a):not(#mk13b) {
   left: 10px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(10px + var(--mk-area-baixo-livre));
   display: inline-flex;
   align-items: center;
   height: calc(var(--mk13-botao) + var(--mk13-folga) * 2);
@@ -202,7 +202,7 @@
   .mk-mapa--v13 .mk-mapa-faixa .mk-mapa-barra:not(#mk13a):not(#mk13b) { width: 100%; }
   .mk-mapa--v13 .mk-mapa-dir:not(#mk13a):not(#mk13b) { right: 10px; }
   .mk-mapa--v13 .maplibregl-ctrl-bottom-right:not(#mk13a) { bottom: calc(10px + var(--mk13-botao) + var(--mk13-folga) * 2 + 2px); }
-  .mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) { bottom: calc(10px + var(--mk13-botao) + var(--mk13-folga) * 2 + 6px + env(safe-area-inset-bottom)); max-width: 60vw; }
+  .mk-mapa--v13 .mk-atrib:not(#mk13a):not(#mk13b) { bottom: calc(10px + var(--mk13-botao) + var(--mk13-folga) * 2 + 6px + var(--mk-area-baixo-livre)); max-width: 60vw; }
   .mk-mapa--v13:has(.mk-mapa-barra) .mk-mapa-aviso:not(#mk13a) { top: 10px; right: 10px; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
