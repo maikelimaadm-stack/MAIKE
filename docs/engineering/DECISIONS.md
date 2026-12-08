@@ -13731,7 +13731,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 ## D-PROD-483 — Atividades, fatia F1: custo do processo e do pasto, com a permissão "ver custos"
 
-**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F ("Pode começar a fatia F") e escolheu o custo "no processo e no pasto" e que os valores apareçam "de acordo com permissões". A fatia F foi dividida: F1 = custo (esta), F2 = carência.
+**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F ("Pode começar a fatia F") e escolheu o custo "no processo e no pasto" e que os valores apareçam "de acordo com permissões". A fatia F foi dividida: F1 = custo (esta), F2 = carência. PR #577.
 
 > **Numeração:** a `main` indica `Próxima decisão: D-PROD-482`, reservada pela PR #576; esta ficou com a D-PROD-483. Conferir de novo antes do merge (regra A5).
 

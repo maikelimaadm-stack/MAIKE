@@ -1,6 +1,6 @@
 # MAIKE-ATIVIDADES-F1 — Custo do processo e do pasto
 
-**FATIA F1 — Custo do processo e do pasto · `claude/atividades-f1-custo` · PR (número no corpo da PR)**
+**FATIA F1 — Custo do processo e do pasto · `claude/atividades-f1-custo` · PR #577**
 
 O processo passa a mostrar quanto custou: cada lançamento, cada etapa, o processo inteiro (total e R$/ha) e a soma por
 pasto, separado em produto, máquina e mão de obra. Os valores (R$) só saem do servidor para quem tem a nova permissão
