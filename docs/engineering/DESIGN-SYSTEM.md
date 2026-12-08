@@ -61,7 +61,7 @@ Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS 
 | `ds-campos.css` | campos, listas de escolha, seletor compacto, busca |
 | `ds-selecao.css` | selo, avatar, interruptor, caixa de seleção |
 | `ds-navegacao.css` | menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo, cabeçalhos |
-| `ds-vidro.css` | vidro das barras flutuantes e o par Cancelar/Salvar de baixo do celular (sem fundo atrás) |
+| `ds-vidro.css` | vidro das barras flutuantes (cabeçalho e menu do computador, cabeçalho e barra de baixo do celular) |
 | `ds-mapa.css` | painéis do Mapa Geral (lado direito no computador, folha no celular) e o cromo do mapa |
 | `ds-tema-escuro.css` | classes de cor do Tailwind mais usadas, só com `data-tema="escuro"` |
 | `ds-legado.css` | ponte dos tokens antigos para os `--ds-*` |
@@ -101,7 +101,7 @@ Só quatro lugares têm vidro (fundo translúcido com desfoque):
 3. o cabeçalho do celular (`.mk-mhdr`);
 4. a barra de navegação de baixo do celular (`.mk-tabbar`).
 
-O par Cancelar/Salvar não tem fundo atrás, nem no computador nem no celular (`.ds-barra-baixo` só posiciona os dois botões).
+O par Cancelar/Salvar do computador e do tablet não tem fundo atrás. No celular não há par embaixo: o registro em edição salva e descarta pelo ✓ e pelo ✕ do cabeçalho (D-PROD-467).
 
 Tudo o mais é sólido. O vidro vira superfície sólida, sem nenhuma regra na tela, quando:
 
@@ -113,13 +113,11 @@ Tudo o mais é sólido. O vidro vira superfície sólida, sem nenhuma regra na t
 Para pôr vidro numa barra flutuante nova, use os tokens `--ds-vidro*` e `--ds-blur*`: os casos acima já trocam os tokens
 por sólidos.
 
-## Barra de baixo Cancelar/Salvar do celular
+## Cancelar/Salvar no celular
 
-No celular, o registro em edição ganha a barra flutuante de baixo com Cancelar e Salvar (`Layout.jsx`). Ela chama **os
-mesmos** handlers do ✕ e do ✓ do cabeçalho, que continuam lá. O conteúdo reserva 86px mais a área segura embaixo para a
-barra não cobrir o último campo. A barra aparece quando o registro do celular
-está em edição e tem formulário (`mobileRecord.editing` e `mobileRecord.formId`): o cadastro novo que registra o
-`mobileRecord` como os outros ganha a barra sem código a mais.
+No celular, o registro em edição salva e descarta **só pelo cabeçalho**, lá em cima: o ✕ (descartar) à esquerda e o ✓
+(salvar) à direita (`Layout.jsx`, `.mk-mhdr--edit`). Não há par Cancelar/Salvar embaixo (D-PROD-467). O cadastro novo
+que registra o `mobileRecord` como os outros ganha o ✕ e o ✓ sem código a mais.
 
 ## Painéis do Mapa Geral
 
