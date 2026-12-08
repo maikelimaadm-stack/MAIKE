@@ -132,7 +132,19 @@ Textos do estoque já gravados em movimentos antigos ("Processo: …") ficam com
 
 ## verify:all e CI
 
-RESULTADOS
+`npm run verify:all` local, com o backend ligado ao Postgres local, no commit 45cf9fe (2026-12-08): **41 etapas, 40 PASS e 1 FAIL**.
+
+| Etapa | Resultado |
+|---|---|
+| test:gates (1.203 testes) e os 30 gates (product-scope, import-integrity, no-secrets, sem-referencias-externas, paridade-app-site, base44, tenancy, indices, deploy-migrations e os demais) | PASS |
+| prisma:generate, types, typecheck:backend, lint (0 erros, 10 avisos antigos) | PASS |
+| test:smoke (500 arquivos, 5.776 testes) | PASS |
+| build, build:admin, admin-isolation:bundles | PASS |
+| test:backend (225 arquivos, 2.673 testes) | **FAIL: 2.666 passam, 1 falha, 6 todo** |
+
+A única falha é `RX1` em `backend/tests/estoqueP0ReconciliacaoR2.test.mjs:230` ("chamada 4: 1361 linhas de AuditLog lidas (orçamento 250)"). É um teste da reconciliação de estoque, que esta PR não toca, e ele falha do mesmo jeito na `main` neste ambiente local. No CI ele passa (PRs #577 e anteriores, com os 4 lotes do backend verdes). Todos os testes desta PR passam: `modeloSemProdutos` 3/3, `planejamentoProdutos` 9/9, `processoAreaCadastro` 13/13, `apontamentoAtividade` 15/15, `atividadesProdutoEstoque` 7/7, `atividadesCusto` 5/5, `atividadesMaquinaMaoDeObra` 5/5, `modeloProcessoCadastro` 14/14, `permissoesR2Rotas` 11/11.
+
+CI: a PR ainda não foi aberta. Ela sai da `main` depois do merge da F1 (#577), e o resultado do CI entra aqui nessa hora.
 
 ## Para o proprietário testar à mão
 
