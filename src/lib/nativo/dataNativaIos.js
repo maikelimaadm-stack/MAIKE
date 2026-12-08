@@ -12,6 +12,11 @@
  * seletor abre dando foco ao `<input type="date">` do sistema dentro desse mesmo toque: o iPhone só abre o seletor
  * para um campo de data focado por um gesto do usuário. O clique que viria depois do toque é engolido. Mouse,
  * trackpad e teclado externo seguem pelo click, como antes.
+ *
+ * O seletor não fecha sozinho (D-PROD-469): o campo de data do sistema fica ao lado do campo de texto, dentro do
+ * mesmo contêiner, e não solto no fim da página. Assim uma janela ou folha que prende o foco dentro dela (as janelas
+ * de lançamento) não puxa o foco de volta, o que fechava o seletor. E, se o foco abriu o seletor, `showPicker()` não é
+ * chamado de novo: um segundo pedido de abrir fechava o primeiro.
  */
 import { ehIos } from "./escolhaNativaIos.js";
 
@@ -60,51 +65,61 @@ export function ligarDataNativaIos(doc = document) {
     return { el, campo };
   };
 
-  const garantirNativo = () => {
-    if (nativo && nativo.isConnected) return nativo;
-    nativo = doc.createElement("input");
-    nativo.type = "date";
-    nativo.tabIndex = -1;
-    nativo.setAttribute("aria-hidden", "true");
-    Object.assign(nativo.style, {
-      position: "fixed",
+  /**
+   * O campo de data do sistema, posto em cima do campo de texto e dentro do mesmo contêiner (o do `MgDatePicker` é
+   * `relative`): o foco fica dentro da janela ou folha do formulário e o campo acompanha a rolagem.
+   * @param {HTMLInputElement} campo
+   */
+  const garantirNativo = (campo) => {
+    const lugar = campo.parentElement ?? doc.body;
+    if (!nativo) {
+      nativo = doc.createElement("input");
+      nativo.type = "date";
+      nativo.tabIndex = -1;
+      nativo.setAttribute("aria-hidden", "true");
+      nativo.setAttribute("data-data-nativa-sistema", "");
+      nativo.addEventListener("change", aoMudarNativo);
+    }
+    if (nativo.parentElement !== lugar) lugar.appendChild(nativo);
+    // Com !important: as regras de formulário que pegam `input` não podem mostrar nem mover o campo do sistema.
+    const estilo = {
+      position: "absolute",
+      left: `${campo.offsetLeft}px`,
+      top: `${campo.offsetTop}px`,
+      width: `${campo.offsetWidth}px`,
+      height: `${campo.offsetHeight}px`,
       opacity: "0",
-      pointerEvents: "none",
+      "pointer-events": "none",
       border: "0",
       padding: "0",
       margin: "0",
-      fontSize: "16px", // abaixo de 16px o iPhone dá zoom no foco
-    });
-    nativo.addEventListener("change", () => {
-      const campo = campoAtual;
-      if (!campo || !nativo?.value) return;
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      const texto = isoParaBr(nativo.value);
-      if (setter) setter.call(campo, texto);
-      else campo.value = texto;
-      campo.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    doc.body.appendChild(nativo);
+      "font-size": "16px", // abaixo de 16px o iPhone dá zoom no foco
+    };
+    for (const [nome, valor] of Object.entries(estilo)) nativo.style.setProperty(nome, valor, "important");
     return nativo;
   };
 
+  function aoMudarNativo() {
+    const campo = campoAtual;
+    if (!campo || !nativo?.value) return;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    const texto = isoParaBr(nativo.value);
+    if (setter) setter.call(campo, texto);
+    else campo.value = texto;
+    campo.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
   const abrir = (campo) => {
-    const input = garantirNativo();
+    const input = garantirNativo(campo);
     campoAtual = campo;
-    const r = campo.getBoundingClientRect();
-    Object.assign(input.style, {
-      left: `${r.left}px`,
-      top: `${r.top}px`,
-      width: `${r.width}px`,
-      height: `${r.height}px`,
-    });
     if (campo.dataset?.min) input.min = campo.dataset.min;
     else input.removeAttribute("min");
     if (campo.dataset?.max) input.max = campo.dataset.max;
     else input.removeAttribute("max");
     input.value = brParaIso(campo.value);
     // Tira o foco do campo de texto (fecha o teclado) e foca o campo de data do sistema: no iPhone é o foco, dentro
-    // do gesto, que abre o seletor. showPicker() fica de reforço onde existir e funcionar.
+    // do gesto, que abre o seletor. Só se o foco não pegou, pede o seletor de outro jeito: pedir de novo com ele
+    // aberto o fechava (D-PROD-469).
     const ativo = /** @type {HTMLElement | null} */ (doc.activeElement);
     if (ativo && ativo !== input && typeof ativo.blur === "function") ativo.blur();
     try {
@@ -112,11 +127,12 @@ export function ligarDataNativaIos(doc = document) {
     } catch {
       /* sem foco */
     }
+    if (doc.activeElement === input) return;
     try {
       if (typeof input.showPicker === "function") input.showPicker();
       else input.click();
     } catch {
-      /* o foco já abriu o seletor, ou não há seletor */
+      /* não há seletor */
     }
   };
 
