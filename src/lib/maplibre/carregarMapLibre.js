@@ -13,6 +13,14 @@ let modulo = null;
 /** @type {Promise<any> | null} */
 let pedido = null;
 
+/** O último pedido falhou (D-PROD-474): com internet, quase sempre é a janela numa versão antiga do site. */
+let falhou = false;
+
+/** `true` quando o último carregamento da biblioteca falhou. */
+export function mapLibreNaoVeio() {
+  return falhou;
+}
+
 /** A biblioteca, se já carregou; senão `null` (não pede nada). */
 export function mapLibreCarregada() {
   return modulo;
@@ -29,10 +37,12 @@ export function carregarMapLibre() {
     pedido = Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")])
       .then(([m]) => {
         modulo = m?.default ?? m;
+        falhou = false;
         return modulo;
       })
       .catch((erro) => {
         pedido = null;
+        falhou = true;
         throw erro;
       });
   }
