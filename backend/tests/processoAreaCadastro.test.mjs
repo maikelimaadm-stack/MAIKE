@@ -21,6 +21,7 @@ import assert from 'node:assert/strict';
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, garantirEmpresaDeTeste } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
 import { areaServeParaModelo } from '../src/modules/processosArea/processoAreaService.js';
+import { comRelogioDeTeste } from '../src/modules/rebanhoLedger/rebanhoLedgerTempo.js';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -126,7 +127,8 @@ describe('ATIVIDADES-C — Processo na área', () => {
     assert.equal((await app.inject({ method: 'GET', url: '/processos-area' })).statusCode, 401);
   });
 
-  test('o exemplo do proprietário: Reforma completa de pastagem começando em 05/01/2027', async () => {
+  // ATIVIDADES-D: o andamento usa o hoje da fazenda; aqui o hoje é o dia do início (nada atrasado).
+  test('o exemplo do proprietário: Reforma completa de pastagem começando em 05/01/2027', () => comRelogioDeTeste('2027-01-05T15:00:00.000Z', async () => {
     const t = await tenant();
     const { modelo } = await criarModelo(t);
     const pasto = await t.area('Pasto 1', { tamanho: 12.5 });
@@ -158,7 +160,7 @@ describe('ATIVIDADES-C — Processo na área', () => {
     assert.equal(lista[0].fim_previsto, '2027-02-24');
     // Datas previstas não são gravadas: a etapa só tem a cópia (ordem, tipo, dias, observação).
     assert.deepEqual(await contarNoBanco(t.clienteId), { processos: 1, etapas: 7 });
-  });
+  }));
 
   test('3 áreas → 3 processos; 1 área inválida no meio → nenhum, e a recusa diz qual área', async () => {
     const t = await tenant();
@@ -304,7 +306,8 @@ describe('ATIVIDADES-C — Processo na área', () => {
     assert.deepEqual(r.json()[0].etapas.map((e) => e.data_prevista).slice(0, 3), ['2030-12-25', '2031-01-09', '2031-01-24']);
   });
 
-  test('editar o modelo não muda o processo; mudar a data de início recalcula as datas', async () => {
+  // ATIVIDADES-D: o andamento usa o hoje da fazenda; aqui o hoje é o dia do início (nada atrasado).
+  test('editar o modelo não muda o processo; mudar a data de início recalcula as datas', () => comRelogioDeTeste('2027-01-31T15:00:00.000Z', async () => {
     const t = await tenant();
     const { modelo, tipos } = await criarModelo(t);
     const pasto = await t.area('Pasto 1');
@@ -329,7 +332,7 @@ describe('ATIVIDADES-C — Processo na área', () => {
     // Só data de início, área trabalhada e observação mudam.
     assert.equal((await t.req('PATCH', `/processos-area/${p.id}`, { situacao: 'CANCELADO' })).statusCode, 400);
     assert.equal((await t.req('PATCH', `/processos-area/${p.id}`, { modelo_processo_id: modelo.id })).statusCode, 400);
-  });
+  }));
 
   test('cancelar sem motivo → 422; cancelado não é editado nem cancelado de novo', async () => {
     const t = await tenant();

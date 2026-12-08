@@ -278,16 +278,39 @@ const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
   area_trabalhada_varias: 'a área trabalhada só é informada com uma área escolhida',
   motivo_obrigatorio: 'informe o motivo do cancelamento',
   cancelado: 'processo cancelado não pode ser editado nem reaberto',
+  // ATIVIDADES-D — apontamento, situação da etapa e conclusão do processo.
+  concluido: 'processo concluído: reabra uma etapa antes de mudar',
+  data_futura: (o) => `a data ${dataBr(o.data)} é depois de hoje (${dataBr(o.hoje)}) na fazenda`,
+  data_antes_inicio: (o) => `a data ${dataBr(o.data)} é anterior ao início do processo (${dataBr(o.data_inicio)}): corrija a data de início do processo`,
+  quantidade_invalida: 'a quantidade tem de ser maior que zero',
+  quantidade_passou_area: (o) => `a soma em ha passa da área trabalhada (${numeroBr(o.area_trabalhada_ha)} ha): falta ${numeroBr(o.falta_ha)} ha`,
+  etapa_feita: 'a etapa já está feita: reabra a etapa antes de lançar',
+  etapa_pulada: 'a etapa foi pulada: desfaça o pulo antes de lançar',
+  concluinte_duplicado: 'a etapa já tem um apontamento que a terminou',
+  concluinte_nao_ultimo: 'o apontamento que termina a etapa tem de ser o de maior data',
+  pular_nao_pendente: 'só etapa pendente, sem apontamento, pode ser pulada',
+  motivo_pulo_obrigatorio: 'informe o motivo de pular a etapa',
+  etapa_nao_feita: 'só etapa feita pode ser reaberta',
+  etapa_nao_pulada: 'a etapa não está pulada',
+  inicio_depois_apontamento: (o) => `a data de início não pode ficar depois do primeiro apontamento (${dataBr(o.primeiro_apontamento)})`,
+  area_trabalhada_abaixo_lancado: (o) => `a área trabalhada não pode ficar abaixo do que já foi lançado em ha numa etapa (${numeroBr(o.lancado_ha)} ha)`,
 });
+
+/** `AAAA-MM-DD` → `DD/MM/AAAA`. @param {unknown} d */
+const dataBr = (d) => (typeof d === 'string' ? d.slice(0, 10).split('-').reverse().join('/') : '');
+/** 20 → "20"; 12.5 → "12,5". @param {unknown} n */
+const numeroBr = (n) => String(Math.round(Number(n) * 10000) / 10000).replace('.', ',');
 
 /**
  * ATIVIDADES-C — regra do Processo na área recusada. A frase diz QUAL etapa (`details.etapa`) ou QUAL área
  * (`details.area`, o nome; `details.area_id`). Modelo, área ou tipo de outro tenant é "não encontrado" (sem oráculo).
  * @param {keyof typeof MENSAGENS_PROCESSO_AREA_INVALIDO} reason
- * @param {{etapa?: number, area?: string|null, area_id?: string}} [onde]
+ * ATIVIDADES-D: algumas frases levam números e datas de `onde` (quanto falta, hoje, o início do processo).
+ * @param {Record<string, any>} [onde]
  */
 export const processoAreaInvalido = (reason, onde = {}) => {
-  const frase = MENSAGENS_PROCESSO_AREA_INVALIDO[reason] ?? 'processo recusado';
+  const mensagem = MENSAGENS_PROCESSO_AREA_INVALIDO[reason];
+  const frase = typeof mensagem === 'function' ? mensagem(onde) : mensagem ?? 'processo recusado';
   const prefixo = onde.etapa ? `etapa ${onde.etapa}: ` : onde.area ? `área ${onde.area}: ` : '';
   const field = reason.startsWith('modelo_')
     ? 'modelo_processo_id'
@@ -297,13 +320,32 @@ export const processoAreaInvalido = (reason, onde = {}) => {
         ? 'area_trabalhada_ha'
         : reason.startsWith('area_')
           ? 'area_ids'
-          : reason === 'motivo_obrigatorio'
+          : reason === 'motivo_obrigatorio' || reason === 'motivo_pulo_obrigatorio'
             ? 'motivo'
-            : 'situacao';
+            : reason.startsWith('data_')
+              ? 'data'
+              : reason.startsWith('quantidade_')
+                ? 'quantidade'
+                : reason.startsWith('concluinte_')
+                  ? 'concluiu_etapa'
+                  : reason.startsWith('inicio_')
+                    ? 'data_inicio'
+                    : 'situacao';
   return new AppError('PROCESSO_AREA_INVALIDO', `${prefixo}${frase}; nada foi gravado`, {
     details: { field, reason, ...onde },
   });
 };
+
+/** ATIVIDADES-D — o processo tem apontamento: não sai; o caminho é cancelar (o histórico fica). */
+export const processoAreaDeleteBlocked = () =>
+  new AppError(
+    'PROCESSO_AREA_DELETE_BLOCKED',
+    'este processo já tem apontamento e não pode ser excluído; cancele o processo (o histórico fica)',
+    { details: { motivo: 'apontamento' } }
+  );
+
+export const apontamentoAtividadeNotFound = (message, options) =>
+  new AppError('APONTAMENTO_ATIVIDADE_NOT_FOUND', message || 'apontamento não encontrado', options);
 
 /**
  * ATIVIDADES-C — a área já tem processo ABERTO (só 1 por área). A frase diz qual processo está aberto.

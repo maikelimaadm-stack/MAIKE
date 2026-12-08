@@ -72,6 +72,7 @@ model Cliente {
   // ATIVIDADES-C — processos aplicados nas áreas (o planejamento) e as etapas deles.
   processosArea         ProcessoArea[]
   processosAreaEtapas   ProcessoAreaEtapa[]
+  apontamentosAtividade ApontamentoAtividade[]
   // D-PROD-188 — estações (águas/transição/seca) por fazenda; tabela CADESTACOES.
   estacoes           CadEstacao[]
   // D-PROD-189 — curvas de ganho de peso (GMD por estação) por fazenda; tabela CADCURVAGANHO.
@@ -722,16 +723,52 @@ model ProcessoAreaEtapa {
   tipo_atividade_nome String   @db.VarChar(255)
   dias_apos_anterior  Int      @default(0)
   observacao          String?  @db.VarChar(2000)
+  // ATIVIDADES-D: PENDENTE | EM_ANDAMENTO | FEITA | PULADA (validado no serviço). Mantida pelo servidor na mesma
+  // transação do apontamento; o app nunca manda a situação.
+  situacao            String    @default("PENDENTE") @db.VarChar(16)
+  data_conclusao      DateTime? @db.Date
+  motivo_pulo         String?   @db.VarChar(2000)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  cliente       Cliente       @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
-  processo      ProcessoArea  @relation(fields: [cliente_id, processo_area_id], references: [cliente_id, id], onDelete: Cascade)
-  tipoAtividade TipoAtividade @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  cliente       Cliente                @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  processo      ProcessoArea           @relation(fields: [cliente_id, processo_area_id], references: [cliente_id, id], onDelete: Cascade)
+  tipoAtividade TipoAtividade          @relation(fields: [cliente_id, tipo_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  apontamentos  ApontamentoAtividade[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, processo_area_id, ordem])
   @@index([cliente_id, tipo_atividade_id])
+}
+
+// ---------------------------------------------------------------------------
+// ATIVIDADES-D — Apontamento: o que foi feito NUM DIA numa etapa do processo. Uma etapa pode ter vários.
+// empresa_id vem do processo; usuario_id/usuario_nome vêm da sessão; medido_em é a cópia do tipo na hora de lançar.
+// A FK para a etapa é RESTRICT: é ela que impede excluir um processo com apontamento. Sem produto, máquina, mão de
+// obra, custo nem carência (fatias E e F).
+// ---------------------------------------------------------------------------
+model ApontamentoAtividade {
+  id                     String   @id @default(cuid())
+  cliente_id             String   @db.VarChar(64)
+  empresa_id             String   @db.VarChar(64)
+  processo_area_etapa_id String   @db.VarChar(64)
+  data                   DateTime @db.Date
+  quantidade             Decimal  @db.Decimal(14, 4)
+  medido_em              String   @db.VarChar(16)
+  concluiu_etapa         Boolean  @default(false)
+  observacao             String?  @db.VarChar(2000)
+  usuario_id             String   @db.VarChar(64)
+  usuario_nome           String   @db.VarChar(255)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  cliente Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa Empresa           @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  etapa   ProcessoAreaEtapa @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, processo_area_etapa_id, data])
+  @@index([cliente_id, empresa_id])
 }
 
 // ---------------------------------------------------------------------------
@@ -1691,6 +1728,7 @@ model Empresa {
   culturas               Cultura[]
   medicoesForragem       MedicaoForragem[]
   processosArea          ProcessoArea[] // ATIVIDADES-C
+  apontamentosAtividade  ApontamentoAtividade[] // ATIVIDADES-D
   // D-PROD-190 — apontamentos de atividade da fazenda.
   // D-PROD-249 — as áreas das atividades da fazenda.
   // MAIKE-ENTREGA2 — os dados do plantio de pastagem.
