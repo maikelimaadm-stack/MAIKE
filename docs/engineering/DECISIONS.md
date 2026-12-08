@@ -13551,4 +13551,30 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Paridade (R14):** igual no app, no site no computador e no site no celular; a diferença entre painel ao lado e painel embaixo é a de sempre do lote (mouse × toque).
 - **Conferência:** `tests/smoke/escolhaNoMapaEmLoteD474.test.jsx` (4 casos) e a tela de ensaio, no celular (390 × 844) e no computador (1440 × 900). Não foi aberto com a fazenda de verdade.
 
-<!-- Próxima decisão: D-PROD-475 -->
+## D-PROD-475 — Sem medição, a capacidade estimada pelo capim; e o aviso de medir na próxima entrada do gado
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, depois da D-PROD-470 no ar: "atualizou porém não vejo nada de diferente"; "mas e se eu já colocar uma medição não deveria aparecer a capacidade de UA?"; "ele fica pedindo para eu medir daqui x dias apenas e tal, qual o correto?"; "pode fazer as duas mudanças" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-475: a `main` já tinha a D-PROD-471 a D-PROD-473 e a PR #568 reservava a D-PROD-474 (entrou na `main` antes desta). O marcador da `main` passou a D-PROD-475, que é esta; o marcador passa a D-PROD-476. Conferir de novo antes do merge (regra A5).
+
+- **O que estava acontecendo:** em produção nenhum pasto tinha par de medições. Só um pasto de Marandu tinha medição: 35 cm na entrada do gado (07/12) e 20 cm na saída (08/12), 1 dia uma da outra (o par pede de 14 a 60 dias). Pela D-PROD-465 (decisão 3) e pela D-PROD-470, pasto sem par e sem capacidade digitada ficava sem capacidade ("—"), então a capacidade por época não aparecia em lugar nenhum. O aviso só falava em datas ("Falta a 2ª medição: meça de novo entre…").
+- **Por que uma medição não basta:** uma medição diz quanto capim tem hoje (altura × densidade), não quanto ele cresce. A capacidade (UA/ha) vem do crescimento. O capim cresce cerca de 3 mm por dia nas águas e a régua erra 2 a 3 cm por leitura: com menos de 14 dias o erro pesa mais que o crescimento.
+- **Decisão 1 — a capacidade estimada:** sem par de medições do pasto e sem capacidade digitada, vale a **estimada pela curva do capim** com rendimento 1 (o que a Embrapa espera do capim sem adubo de manutenção, D-PROD-470): capacidade do mês = curva do capim no mês × 50% ÷ 10 kg MS por UA × ha, nos 12 meses e nas 3 épocas, como a medida.
+  - **Ordem:** medida no pasto > digitada no cadastro do pasto > estimada pelo capim. Assim que houver um par, vale a medida.
+  - **Só com capim de pastejo:** a cultura do pasto precisa ser de pastagem (sem tipo conta como pastagem). Pasto sem capim, com lavoura, silagem ou capineira, ou sem hectares, continua sem capacidade, e a tela pede o capim: "Sem capim no cadastro do pasto: escolha o capim para ver a estimativa da Embrapa, ou digite a capacidade."
+  - **De onde vem a curva, escrito na tela:** "estimativa da Embrapa para Marandu (braquiarão)" (capim da lista), "estimativa pela espécie: Brachiaria (…)" (fora da lista, o grupo da espécie) ou "estimativa pelo crescimento do cadastro de …" (meses digitados em "Ajustar números").
+  - **Não herda o medido de outro pasto:** a estimada é a curva do capim, igual para todo pasto do mesmo capim. O erro que a D-PROD-465 tirou (107 pastos de Marandu com 7,6 UA/ha pela medição de um só, na tabela antiga) não volta: com a curva da Embrapa, o Marandu dá 2,45 a 2,70 UA/ha nas águas, 1,60 a 1,90 na transição e 0,15 a 0,70 na seca.
+  - **Vale em todo lugar, marcada:** no painel do pasto ("Capacidade estimada", com a linha "Ajustar ao seu pasto"), nos Detalhes do pasto (célula com "estimada", a dica e a nota), na % da capacidade, no alerta ("acima da capacidade estimada do pasto"), nas cores de ocupação do mapa e nos Insights.
+- **Decisão 2 — o aviso de medir:** a rotina do pastejo rotacionado já fecha o par: mede na entrada, mede na saída e, depois do descanso, mede na próxima entrada. O par saída → próxima entrada mostra o que o capim cresceu no descanso, sem gado comendo.
+  - **Com medição:** "Meça na próxima entrada do gado (de DD/MM/AAAA a DD/MM/AAAA): aí o app sabe quanto o capim cresceu no descanso." A janela continua de 14 a 60 dias depois da última medição.
+  - **Sem medição:** "Sem medição: meça na saída do gado e de novo na próxima entrada (de 14 a 60 dias depois), ou digite a capacidade no cadastro do pasto."
+  - **A última passou de 60 dias:** "… meça na próxima saída ou entrada do gado e de novo de 14 a 60 dias depois, para o app saber quanto o capim cresce."
+  - Com a estimada, o aviso aparece junto, como o que falta para ajustar ao pasto; com a medida ou a digitada, não aparece.
+- **Substitui:** a D-PROD-465 (decisão 3, "sem as duas, o pasto fica sem capacidade") e, na D-PROD-470, "sem as duas, nenhuma" e o texto "Falta a 2ª medição". O resto da D-PROD-465 e da D-PROD-470 não muda.
+- **Em produção:** os 107 pastos de Marandu (3.157,9 ha) passam a mostrar a estimada; em dezembro, 2,45 UA/ha. O pasto medido em 07/12 e 08/12 mostra "Meça na próxima entrada do gado (de 22/12/2026 a 06/02/2027)". Nenhum dado muda no banco.
+- **Limite:** a curva é a do Brasil Central sem adubo; pasto adubado ou fraco só aparece com as medições. Na seca a estimada fica baixa (só o que o capim cresce; o capim guardado no pasto, como no diferimento, entra pelos dias de pastejo, não pela capacidade), então gado na seca tende a aparecer acima da capacidade estimada.
+- **Paridade (R14):** a mesma conta e os mesmos textos no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/capacidadeEstimadaD475.test.jsx` (8 casos: o Marandu em 57,18 ha com as 3 épocas; de onde vem a curva; a ordem e quem fica sem; os avisos; o plano; o painel; os Detalhes; as cores do mapa). Ajustados à regra nova: `crescimentoCapacidadeD458` (CAP-2, CAP-3 e PLANO-4).
+- **Relatório:** [`MAIKE-CAPACIDADE-ESTIMADA-D475-REPORT.md`](./MAIKE-CAPACIDADE-ESTIMADA-D475-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-476 -->
