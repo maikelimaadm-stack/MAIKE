@@ -13801,11 +13801,29 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/listaDoSistemaD485.test.jsx` (o app responde ou não; pedido inteiro; escolha, cancelar, limpar e ação extra; recusa abre a folha da página; marcar vários sem eco; lista do servidor com pesquisa, página seguinte e só o que mudou; seletor que sai da tela fecha a folha; `B1Select` e `B1MultiSelecao` no celular; métodos, eventos, projeto e paridade).
 - **Relatório:** [`MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md`](./MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md).
 
+## D-PROD-486 — No iPhone, a chave liga/desliga é a desenhada pelo aparelho
+
+**Data:** 2026-12-08 · **Origem:** o proprietário pediu os toggles também, no levantamento tela por tela (D-PROD-484) · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **não precisa** (só a página muda; chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-486: as PRs #578 e #579 entraram com a D-PROD-484 e a D-PROD-485, as duas entregas anteriores deste levantamento. Esta é a **D-PROD-486** e o marcador passa a D-PROD-487. Conferir de novo antes do merge (regra A5).
+
+- **Por quê:** as chaves da página (`B1Switch` e `ToggleSwitch`) já têm um desenho só (`mk-toggles.css`), feito a partir do modelo que o proprietário mandou, que é a chave do próprio aparelho. No iPhone, a cópia fica ao lado da barra, do topo, da data, das listas e das confirmações, que já são do sistema.
+- **Decisão:**
+  1. **No app do iPhone, a chave é o controle de chave do motor da página** (`<input type="checkbox" switch>`), desenhado pelo aparelho: `src/components/common/ChaveDoSistema.jsx`.
+  2. **Quem decide é um ponto só:** `chaveDoSistemaDisponivel()` em `src/lib/nativo/comportamentoNativoIos.js`: app do iPhone **e** motor que traz o controle. Motor antigo, site e Android ficam com a chave da página.
+  3. **Os dois componentes continuam os mesmos para quem usa:** `B1Switch` (e `B1ChaveRow`, `B1Field`) e `ToggleSwitch` recebem o mesmo valor, o mesmo rótulo e avisam a mesma troca. Sem `onChange` a chave só mostra o valor e o toque passa para a linha; desativada não responde.
+  4. **O desenho é do aparelho:** `mk-toggles.css` só tira de cima da chave o que os estilos gerais de caixa de marcar poriam (caixa de 14 px, borda, fundo). A cor ligada é o acento do Design System (`accent-color`).
+- **R14 (paridade):** o valor, o rótulo, a trava e a troca são os mesmos nos três lugares; no iPhone quem desenha é o aparelho (D-PROD-461). Os componentes não perguntam pela plataforma: quem pergunta é `comportamentoNativoIos.js`, já em `config/paridade-app-site.json`.
+- **Não muda:** Android, site, o desenho da chave da página (`mk-toggles.css`), as caixas de marcar, o código nativo e a atualização automática.
+- **Limite:** não há aparelho nem simulador aqui. O tamanho e o alinhamento da chave do aparelho dentro de cada linha quem confirma é o proprietário, no iPhone.
+- **Testes:** `tests/smoke/chaveDoSistemaD486.test.jsx` (só no app do iPhone com o motor que traz o controle; os dois componentes desenham o controle do sistema com o mesmo valor e a mesma troca; desativada e só leitura; fora do iPhone nada muda; estilos e paridade).
+- **Relatório:** [`MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md`](./MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md).
+
 ## D-PROD-487 — A capacidade estimada pelo capim só aparece depois da 1ª medição do pasto
 
 **Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-475 no ar: "tem várias areas que nem medi que fica mostrando capacidade de ua"; escolheu "Só depois da 1ª medição" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou o marcador da `main` em D-PROD-486, reservado pela PR #581 (iPhone, a chave liga/desliga). Esta é a **D-PROD-487** e o marcador passa a D-PROD-488. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-487: a PR #581 (iPhone, a chave liga/desliga) entrou com a D-PROD-486. Esta é a **D-PROD-487** e o marcador passa a D-PROD-488. Conferir de novo antes do merge (regra A5).
 
 - **O que estava acontecendo:** pela D-PROD-475, todo pasto com capim e sem capacidade digitada mostrava a estimada pela curva do capim, mesmo sem nenhuma medição. Em produção, os 107 pastos mostravam capacidade em UA, e só 1 foi medido. Para o proprietário, um número num pasto que ninguém mediu parece dado da fazenda, e não é.
 - **Decisão:** a estimada pelo capim só vale para o pasto com **pelo menos 1 medição pela régua no último ano** (365 dias, o mesmo prazo do crescimento medido). Contam só as medições do próprio pasto, pela régua, até hoje.

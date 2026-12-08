@@ -1,8 +1,14 @@
 import React from "react";
+import ChaveDoSistema from "@/components/common/ChaveDoSistema";
+import { chaveDoSistemaDisponivel } from "@/lib/nativo/comportamentoNativoIos";
 
 /** Chave liga/desliga no estilo do iOS (trilho arredondado, bolinha com sombra) — D-PROD-95. */
 export default function ToggleSwitch({ checked, disabled = false, onChange, className = "", ariaLabel = undefined }) {
   const readOnly = !onChange;
+  // iPhone (app): a chave é a desenhada pelo aparelho (D-PROD-486). O valor e a troca são os mesmos.
+  if (chaveDoSistemaDisponivel()) {
+    return <ChaveDoSistema checked={checked} disabled={disabled} onChange={onChange} ariaLabel={ariaLabel} className={className} />;
+  }
   return (
     <button
       type="button"

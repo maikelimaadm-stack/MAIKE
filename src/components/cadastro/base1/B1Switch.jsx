@@ -1,5 +1,7 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import ChaveDoSistema from "@/components/common/ChaveDoSistema";
+import { chaveDoSistemaDisponivel } from "@/lib/nativo/comportamentoNativoIos";
 
 /**
  * Sim/Não estilo central de vendas (`ChaveSimNao` — CONTROLE-DE-ESTOQUE).
@@ -23,6 +25,17 @@ export default function B1Switch({
   showText = false,
 }) {
   const readOnly = !onChange;
+  // iPhone (app): a chave é a desenhada pelo aparelho (D-PROD-486). O valor e a troca são os mesmos.
+  if (chaveDoSistemaDisponivel()) {
+    return (
+      <span className={cn("b1-switch-wrap", className)}>
+        <ChaveDoSistema id={id} checked={checked} disabled={disabled} onChange={onChange} ariaLabel={ariaLabel} />
+        {showText ? (
+          <span className="b1-switch__text" data-parte="valor">{checked ? "Sim" : "Não"}</span>
+        ) : null}
+      </span>
+    );
+  }
   return (
     <span className={cn("b1-switch-wrap", className)}>
       <button
