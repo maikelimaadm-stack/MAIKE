@@ -337,7 +337,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   MODELO_PROCESSO_INVALIDO: {
     http: 422,
-    meaning: 'regra do modelo de processo recusada (details.field: etapas | tipo_atividade_id; details.reason: sem_etapas | nao_encontrado — também de outro tenant, sem oráculo — | inativo | incompativel; details.etapa: o número da etapa); nada foi gravado',
+    meaning: 'regra do modelo de processo recusada (details.field: etapas | tipo_atividade_id; details.reason: sem_etapas | nao_encontrado — também de outro tenant, sem oráculo — | inativo | incompativel; ATIVIDADES-E1, details.field produtos: produto_nao_pedido | produtos_demais | produto_inexistente | produto_inativo | produto_repetido | dose_invalida; details.etapa: o número da etapa); nada foi gravado',
   },
   // ATIVIDADES-C — Processo na área (o modelo aplicado num pasto, com a data de início).
   MODELO_PROCESSO_DELETE_BLOCKED: {
@@ -354,7 +354,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   PROCESSO_AREA_INVALIDO: {
     http: 422,
-    meaning: 'regra do processo na área recusada (details.reason: modelo_nao_encontrado | modelo_inativo | modelo_sem_etapas | tipo_inativo | area_nao_encontrada | area_inativa | area_outra_empresa | area_incompativel | area_sem_tamanho | area_trabalhada_invalida | area_trabalhada_varias | motivo_obrigatorio | cancelado; ATIVIDADES-D: concluido | data_futura | data_antes_inicio | quantidade_invalida | quantidade_passou_area (details.falta_ha) | etapa_feita | etapa_pulada | concluinte_duplicado | concluinte_nao_ultimo | pular_nao_pendente | motivo_pulo_obrigatorio | etapa_nao_feita | etapa_nao_pulada | inicio_depois_apontamento | area_trabalhada_abaixo_lancado; details.etapa ou details.area dizem qual); nada foi gravado',
+    meaning: 'regra do processo na área recusada (details.reason: modelo_nao_encontrado | modelo_inativo | modelo_sem_etapas | tipo_inativo | area_nao_encontrada | area_inativa | area_outra_empresa | area_incompativel | area_sem_tamanho | area_trabalhada_invalida | area_trabalhada_varias | motivo_obrigatorio | cancelado; ATIVIDADES-D: concluido | data_futura | data_antes_inicio | quantidade_invalida | quantidade_passou_area (details.falta_ha) | etapa_feita | etapa_pulada | concluinte_duplicado | concluinte_nao_ultimo | pular_nao_pendente | motivo_pulo_obrigatorio | etapa_nao_feita | etapa_nao_pulada | inicio_depois_apontamento | area_trabalhada_abaixo_lancado; ATIVIDADES-E1: produto_nao_pedido | produtos_demais | produto_inexistente | produto_inativo | produto_quantidade_invalida | par_duplicado | operation_id_obrigatorio | data_com_produto | unidade (as da saída manual, details.indice); details.etapa ou details.area dizem qual); nada foi gravado',
   },
   PROCESSO_AREA_ABERTO_CONFLITO: {
     http: 409,
@@ -368,6 +368,11 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   APONTAMENTO_ATIVIDADE_NOT_FOUND: {
     http: 404,
     meaning: 'id não identifica apontamento deste processo e deste tenant',
+  },
+  // ATIVIDADES-E1 — produto gasto no apontamento (saída do estoque, origem processo_area).
+  APONTAMENTO_PRODUTO_MOVIMENTO_POSTERIOR: {
+    http: 409,
+    meaning: 'o produto teve outro movimento no depósito depois da saída do apontamento; a edição dos produtos não é possível (details.movimento_numero); nada foi alterado',
   },
   // D-PROD-200 — Lançamento de Atividades (Fatia 2): o CABEÇALHO (Atividade) e o
   // APONTAMENTO do dia/turno (AtividadeApontamento), contrato §10.

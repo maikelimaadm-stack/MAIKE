@@ -6,6 +6,7 @@
  */
 
 import { nativeRequest } from '../_core/nativeHttpClient.js';
+import { decimalDeEnvio } from './modeloProcessoNativePort.js';
 
 const RESOURCE = 'ProcessoArea';
 const CAMINHO = '/processos-area';
@@ -72,12 +73,36 @@ const doApontamento = (id, apontamentoId) => `${doId(id)}/apontamentos/${encodeU
  * etapa: o servidor a calcula pelos lançamentos e pelo "Terminou a etapa?".
  * @param {Record<string, any>} dados
  */
-export const corpoDoApontamento = (dados) => ({
-  data: typeof dados?.data === 'string' ? dados.data : null,
-  quantidade: numeroOuUndefined(dados?.quantidade) ?? null,
-  concluiu_etapa: dados?.concluiu_etapa === true,
-  observacao: textoOuNulo(dados?.observacao),
-});
+export const corpoDoApontamento = (dados) => {
+  /** @type {Record<string, unknown>} */
+  const corpo = {
+    data: typeof dados?.data === 'string' ? dados.data : null,
+    quantidade: numeroOuUndefined(dados?.quantidade) ?? null,
+    concluiu_etapa: dados?.concluiu_etapa === true,
+    observacao: textoOuNulo(dados?.observacao),
+  };
+  const produtos = produtosDeEnvio(dados?.produtos);
+  if (produtos.length) {
+    corpo.produtos = produtos;
+    corpo.operation_id = dados?.operation_id ?? null;
+  }
+  return corpo;
+};
+
+/**
+ * ATIVIDADES-E1 — as linhas de produto gasto (cada uma é uma saída do estoque): produto, depósito, unidade e a
+ * quantidade em TEXTO decimal com ponto (o servidor recusa número). Linha sem produto não vai.
+ * @param {unknown} linhas
+ */
+export const produtosDeEnvio = (linhas) =>
+  (Array.isArray(linhas) ? linhas : [])
+    .filter((l) => l?.produto_id)
+    .map((l) => ({
+      produto_id: String(l.produto_id),
+      local_estoque_id: String(l.local_estoque_id ?? ''),
+      unidade: String(l.unidade ?? '').trim().toUpperCase(),
+      quantidade: decimalDeEnvio(l.quantidade),
+    }));
 
 /**
  * ATIVIDADES-D — corpo do PATCH do lançamento: só os campos que vieram (data, quantidade, terminou e observação).
@@ -92,6 +117,11 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   if (quantidade !== undefined) corpo.quantidade = quantidade;
   if (tem('concluiu_etapa')) corpo.concluiu_etapa = dados.concluiu_etapa === true;
   if (tem('observacao')) corpo.observacao = textoOuNulo(dados.observacao);
+  // ATIVIDADES-E1: com `produtos`, a lista inteira é trocada (estorno das linhas e saídas novas).
+  if (tem('produtos')) {
+    corpo.produtos = produtosDeEnvio(dados.produtos);
+    corpo.operation_id = dados?.operation_id ?? null;
+  }
   return corpo;
 };
 
@@ -148,6 +178,18 @@ export const processoAreaPort = Object.freeze({
       { method: 'DELETE', autenticado: true },
       ctx('excluirApontamentoProcessoArea')
     ),
+
+  // ── ATIVIDADES-E1: as opções do formulário (produtos ativos da fazenda; depósitos ativos). ──
+
+  /** @param {string} empresaId @param {string} [q] */
+  opcoesProdutos: (empresaId, q) =>
+    nativeRequest(
+      `${CAMINHO}/opcoes/produtos?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100', ...(q ? { q } : {}) }).toString()}`,
+      { autenticado: true },
+      ctx('opcoesProdutosProcessoArea')
+    ),
+
+  opcoesLocais: () => nativeRequest(`${CAMINHO}/opcoes/locais?limit=100`, { autenticado: true }, ctx('opcoesLocaisProcessoArea')),
 
   /** @param {string} id @param {string} etapaId @param {string} motivo */
   pularEtapa: (id, etapaId, motivo) =>

@@ -46,6 +46,9 @@ tenant(nome) AS (
     'LEITURACOCHO',
     -- D-PROD-219: as medições de forragem antes de AreaPastagem, CADCULTURAS e Empresa (RESTRICT), que elas referenciam.
     'MEDICAOFORRAGEM',
+    -- ATIVIDADES-E1: os produtos previstos e gastos antes do apontamento, das etapas, do Produto, do LocalEstoque e da
+    -- MovimentacaoEstoque (RESTRICT/CASCADE), que eles referenciam.
+    'ApontamentoAtividadeProduto','ProcessoAreaEtapaProduto','ModeloProcessoEtapaProduto',
     -- D-PROD-215: o Cadastro de Culturas referencia Empresa (RESTRICT). D-PROD-216: a Área passou a referenciar a
     -- cultura (RESTRICT): a CADCULTURAS sai logo DEPOIS de AreaPastagem, e a Empresa foi para o fim (antes de Cliente) —
     -- nenhuma tabela da lista a referencia depois dela, e ela só referencia Cliente.

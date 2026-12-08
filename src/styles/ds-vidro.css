@@ -1,4 +1,4 @@
-/* Design System G3 (D-PROD-462), fase 5 — vidro nas barras flutuantes; D-PROD-472 — e nas opções, folhas e janelas.
+/* Design System G3 (D-PROD-462), fase 5 — vidro nas barras flutuantes; D-PROD-473 — e nas opções, folhas e janelas.
  *
  * Barras flutuantes (valores do G3, tokens em ds-tokens.css):
  *   1. cabeçalho do computador (header.mk-topnav-header, >= 1024px): --ds-vidro + --ds-blur, colado no topo;
@@ -8,7 +8,7 @@
  * O par Cancelar/Salvar NÃO tem fundo atrás (pedido do proprietário: sem a pílula branca): no computador e no
  * tablet os botões ficam como antes do DS. No celular, o registro em edição salva e descarta só pelo ✓ e pelo ✕
  * do cabeçalho, lá em cima (D-PROD-467): não há par Cancelar/Salvar embaixo.
- * D-PROD-472 (pedido do proprietário: vidro "em todos"): também têm vidro
+ * D-PROD-473 (pedido do proprietário: vidro "em todos"): também têm vidro
  *   4. as opções: menus, popovers, listas de escolha, calendário e submenu do topo (--ds-vidro-menu + --ds-blur-menu);
  *   5. a folha de baixo do celular (.mk-sheet) e as janelas (.ds-janela) (--ds-vidro-forte + --ds-blur).
  * Painéis do Mapa Geral e cartões continuam sólidos (fase 6). O resto do desenho (borda, raio, sombra) continua em
@@ -123,7 +123,7 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   }
 }
 
-/* ── 4. Opções de vidro (D-PROD-472): menus, popovers, listas de escolha, calendário, submenu do topo ──────────
+/* ── 4. Opções de vidro (D-PROD-473): menus, popovers, listas de escolha, calendário, submenu do topo ──────────
  * Mesmas famílias do cartão de menu (ds-navegacao.css, seção 1) e da janela de lista (ds-campos.css, seção 4). */
 :where(
   .mk-menu,
@@ -149,7 +149,7 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   }
 }
 
-/* ── 5. Folha de baixo e janelas de vidro (D-PROD-472) ────────────────────────────────────────────────────── */
+/* ── 5. Folha de baixo e janelas de vidro (D-PROD-473) ────────────────────────────────────────────────────── */
 :where(.mk-sheet, .ds-janela):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--ds-vidro-forte) !important;
   background-color: var(--ds-vidro-forte) !important;

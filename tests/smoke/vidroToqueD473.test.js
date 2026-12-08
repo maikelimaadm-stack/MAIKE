@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * D-PROD-472 — vidro e toque no estilo do iPhone em todos os aparelhos (app do iPhone, app do Android e site).
+ * D-PROD-473 — vidro e toque no estilo do iPhone em todos os aparelhos (app do iPhone, app do Android e site).
  *   T1: o iPhone (4 núcleos informados, sem memória informada) e o Android de 6 GB (informa 4) têm vidro; só até 2
  *       é aparelho fraco. Antes (até 4) o iPhone ficava sem vidro nenhum.
  *   T2: tokens das opções (claro e escuro), do desfoque e da mola; os três casos sem vidro trocam também os novos.

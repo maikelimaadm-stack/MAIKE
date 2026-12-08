@@ -34,7 +34,17 @@ const etapaDeEnvio = (etapa) => {
     tipo_atividade_id: etapa?.tipo_atividade_id ?? null,
     dias_apos_anterior: Number.isInteger(dias) && dias >= 0 ? dias : 0,
     observacao: observacao || null,
+    // ATIVIDADES-E1: os produtos previstos (produto e dose por ha, texto decimal com ponto).
+    produtos: (Array.isArray(etapa?.produtos) ? etapa.produtos : [])
+      .filter((p) => p?.produto_id)
+      .map((p) => ({ produto_id: String(p.produto_id), dose_por_ha: decimalDeEnvio(p.dose_por_ha) })),
   };
+};
+
+/** "2,5" ou 2.5 → "2.5" (o servidor aceita só texto decimal com ponto, até 4 casas). @param {unknown} valor */
+export const decimalDeEnvio = (valor) => {
+  const texto = String(valor ?? '').trim();
+  return texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto;
 };
 
 /** @param {Record<string, unknown>} dados */

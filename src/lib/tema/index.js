@@ -92,7 +92,7 @@ export const CLASSE_SEM_VIDRO = "ds-sem-vidro";
  * Aparelho fraco para o vidro? Até 2 GB de memória ou até 2 núcleos; Android antigo (até o 9) sem
  * informação de memória também conta como fraco.
  *
- * D-PROD-472: era "até 4". O navegador do iPhone (e do Mac) informa 4 núcleos para qualquer aparelho com menos de
+ * D-PROD-473: era "até 4". O navegador do iPhone (e do Mac) informa 4 núcleos para qualquer aparelho com menos de
  * 8, e o Android arredonda a memória para baixo (6 GB viram 4): com "até 4", o iPhone e a maioria dos Android
  * ficavam sem vidro.
  * @param {{ deviceMemory?: number, hardwareConcurrency?: number, userAgent?: string } | undefined} [nav]
@@ -130,7 +130,7 @@ export function iniciarTema() {
   aplicarVidro();
   if (ligado || typeof window === "undefined") return;
   ligado = true;
-  // D-PROD-472: o toque dos botões (encolhe ao apertar, volta com mola), igual em todos os aparelhos.
+  // D-PROD-473: o toque dos botões (encolhe ao apertar, volta com mola), igual em todos os aparelhos.
   ligarToque(document);
   const aoMudarSistema = () => {
     if (lerPreferenciaTema() === "sistema") aplicarTema("sistema");

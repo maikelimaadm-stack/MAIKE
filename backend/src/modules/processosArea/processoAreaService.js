@@ -26,6 +26,8 @@ import {
   buscarTamanhoDaArea,
   buscarAbertosDasAreas,
   inserirProcessoArea,
+  buscarProdutosPorId,
+  buscarProdutosPorNome,
   atualizarProcessoAreaPorId,
   excluirProcessoAreaPorId,
   buscarFusosDasEmpresas,
@@ -108,6 +110,31 @@ const comoApontamentoPublico = (a) => ({
   usuario_id: a.usuario_id,
   usuario_nome: a.usuario_nome,
   created_date: a.createdAt instanceof Date ? a.createdAt.toISOString() : a.createdAt,
+  // ATIVIDADES-E1: os produtos gastos (cada um é uma saída do estoque), com o valor da saída.
+  produtos: (Array.isArray(a.produtos) ? a.produtos : []).map((l) => ({
+    id: l.id,
+    ordem: l.ordem,
+    produto_id: l.produto_id,
+    produto_nome: l.produto?.nome_produto ?? null,
+    local_estoque_id: l.local_estoque_id,
+    local_nome: l.local?.nome ?? null,
+    unidade: l.unidade,
+    quantidade: numeroOuNulo(l.quantidade),
+    quantidade_estoque: numeroOuNulo(l.quantidade_estoque),
+    unidade_estoque: l.produto?.unidade_principal_estoque ?? null,
+    valor_total: numeroOuNulo(l.movimento?.valor_total),
+    movimento_numero: l.movimento?.numero_movimentacao ?? null,
+  })),
+});
+
+/** ATIVIDADES-E1. @param {Record<string, any>} p */
+const comoProdutoPrevistoPublico = (p) => ({
+  id: p.id,
+  ordem: p.ordem,
+  produto_id: p.produto_id,
+  produto_nome: p.produto_nome,
+  unidade: p.unidade,
+  dose_por_ha: numeroOuNulo(p.dose_por_ha),
 });
 
 /**
@@ -136,6 +163,8 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
       tipo_atividade_id: etapa.tipo_atividade_id,
       tipo_atividade_nome: etapa.tipo_atividade_nome,
       medido_em: medidoEm,
+      pede_produto: Boolean(etapa.tipoAtividade?.pede_produto),
+      produtos_previstos: (Array.isArray(etapa.produtos) ? etapa.produtos : []).map(comoProdutoPrevistoPublico),
       dias_apos_anterior: etapa.dias_apos_anterior,
       observacao: etapa.observacao ?? null,
       situacao: situacaoEtapa,
@@ -183,6 +212,36 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
     created_date: registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
     updated_date: registro.updatedAt instanceof Date ? registro.updatedAt.toISOString() : registro.updatedAt,
   };
+};
+
+/**
+ * ATIVIDADES-E1 — os produtos previstos do modelo, resolvidos para a fazenda do processo. O produto do modelo é de uma
+ * fazenda: se for de outra, vale o produto ativo desta com o mesmo nome (sem diferença de maiúsculas); se não houver,
+ * a etapa fica sem ele e o aviso diz qual. Produto inativo da mesma fazenda também não é copiado (aviso).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId
+ * @param {Array<Record<string, any>>} etapasDoModelo
+ */
+const produtosDaCopia = async (tx, clienteId, empresaId, etapasDoModelo) => {
+  const previstos = etapasDoModelo.flatMap((etapa) => (etapa.produtos ?? []).map((p) => ({ etapa, p })));
+  const ids = [...new Set(previstos.map(({ p }) => p.produto_id))];
+  const porId = new Map((await buscarProdutosPorId(tx, clienteId, ids)).map((p) => [p.id, p]));
+  const deFora = [...new Set(previstos.map(({ p }) => porId.get(p.produto_id)).filter((p) => p && p.empresa_id !== empresaId).map((p) => p.nome_produto))];
+  const porNome = new Map((await buscarProdutosPorNome(tx, clienteId, empresaId, deFora)).map((p) => /** @type {[string, any]} */ ([p.nome_produto.toLocaleUpperCase('pt-BR'), p])));
+  /** @type {Map<number, Array<Record<string, any>>>} */
+  const produtosPorEtapa = new Map();
+  const avisos = [];
+  for (const { etapa, p } of previstos) {
+    const original = porId.get(p.produto_id);
+    const alvo = !original ? null : original.empresa_id === empresaId ? (original.ativo ? original : null) : porNome.get(original.nome_produto.toLocaleUpperCase('pt-BR')) ?? null;
+    const lista = produtosPorEtapa.get(etapa.ordem) ?? [];
+    if (!alvo || lista.some((l) => l.produto_id === alvo.id)) {
+      avisos.push({ tipo: 'produto_nao_copiado', etapa: etapa.ordem, tipo_atividade_nome: etapa.tipoAtividade?.nome ?? etapa.tipo_atividade_nome, produto_nome: original?.nome_produto ?? null });
+      continue;
+    }
+    lista.push({ ordem: lista.length + 1, produto_id: alvo.id, produto_nome: alvo.nome_produto, unidade: alvo.unidade_principal_estoque || 'KG', dose_por_ha: p.dose_por_ha });
+    produtosPorEtapa.set(etapa.ordem, lista);
+  }
+  return { produtosPorEtapa, avisos };
 };
 
 /**
@@ -263,13 +322,15 @@ export const criar = async (contexto, entrada) => {
         });
       }
 
-      // A cópia das etapas, igual para todas as áreas.
+      // A cópia das etapas, igual para todas as áreas (todas da mesma fazenda).
+      const { produtosPorEtapa, avisos } = await produtosDaCopia(tx, auth.clienteId, empresaId, modelo.etapas);
       const etapas = modelo.etapas.map((etapa) => ({
         ordem: etapa.ordem,
         tipo_atividade_id: etapa.tipo_atividade_id,
         tipo_atividade_nome: etapa.tipoAtividade?.nome ?? etapa.tipo_atividade_nome,
         dias_apos_anterior: etapa.ordem === 1 ? 0 : etapa.dias_apos_anterior,
         observacao: etapa.observacao ?? null,
+        produtos: produtosPorEtapa.get(etapa.ordem) ?? [],
       }));
 
       const criados = [];
@@ -292,7 +353,7 @@ export const criar = async (contexto, entrada) => {
         );
         const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), await hojeParaMostrar(tx, auth.clienteId, area.empresa_id));
         await registrarEvento(contexto, { acao: 'create', entidade: 'ProcessoArea', entidadeId: id, dadosNovos: publico }, tx);
-        criados.push(publico);
+        criados.push(avisos.length ? { ...publico, avisos } : publico);
       }
       return criados;
     });

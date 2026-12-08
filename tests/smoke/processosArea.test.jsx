@@ -740,3 +740,44 @@ describe("ATIVIDADES-D — mensagens dos erros novos", () => {
     ).toBe("O processo tem 3 lançamentos; exclua-os antes.");
   });
 });
+
+describe("ATIVIDADES-E1 — Lançar com produto (o estoque baixa)", () => {
+  const ETAPA_PRODUTO = {
+    ...PD.etapas[1],
+    pede_produto: true,
+    produtos_previstos: [{ id: "pp1", ordem: 1, produto_id: "p1", produto_nome: "UREIA", unidade: "KG", dose_por_ha: 2.5 }],
+  };
+  const PRODUTOS = [{ id: "p1", nome: "Ureia", unidade_estoque: "KG" }];
+  const DEPOSITOS = [{ id: "l1", nome: "Galpão" }];
+
+  it("as linhas vêm dos previstos: dose × ha, o depósito único escolhido; o corpo leva produtos em texto e operation_id", () => {
+    const onConfirmar = vi.fn();
+    render(
+      <DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_PRODUTO} produtosDaFazenda={PRODUTOS} depositos={DEPOSITOS} onFechar={vi.fn()} onConfirmar={onConfirmar} />,
+    );
+    expect(screen.getByTestId("lancar-etapa-produto-0-quantidade")).toHaveProperty("value", "100");
+    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "10" } });
+    expect(screen.getByTestId("lancar-etapa-produto-0-quantidade")).toHaveProperty("value", "25");
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    const corpo = corpoDoApontamento(onConfirmar.mock.calls[0][0]);
+    expect(corpo.produtos).toEqual([{ produto_id: "p1", local_estoque_id: "l1", unidade: "KG", quantidade: "25" }]);
+    expect(corpo.operation_id).toMatch(/^processo-/);
+  });
+
+  it("quantidade corrigida à mão deixa de seguir os ha; sem depósito não grava", () => {
+    const onConfirmar = vi.fn();
+    render(
+      <DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_PRODUTO} produtosDaFazenda={PRODUTOS} depositos={[...DEPOSITOS, { id: "l2", nome: "Barracão" }]} onFechar={vi.fn()} onConfirmar={onConfirmar} />,
+    );
+    fireEvent.change(screen.getByTestId("lancar-etapa-produto-0-quantidade"), { target: { value: "33,5" } });
+    fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "10" } });
+    expect(screen.getByTestId("lancar-etapa-produto-0-quantidade")).toHaveProperty("value", "33,5");
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(onConfirmar).not.toHaveBeenCalled();
+    expect(screen.getByText("Escolha o depósito")).toBeTruthy();
+  });
+
+  it("sem produto o corpo não leva produtos nem operation_id", () => {
+    expect(corpoDoApontamento({ data: "2027-01-25", quantidade: 4, produtos: [] })).not.toHaveProperty("produtos");
+  });
+});

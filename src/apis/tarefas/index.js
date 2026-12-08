@@ -40,6 +40,8 @@ export {
   pularEtapaProcessoArea,
   desfazerPuloEtapaProcessoArea,
   reabrirEtapaProcessoArea,
+  listarOpcoesProdutosProcesso,
+  listarOpcoesLocaisProcesso,
   sincronizarReferenciasTarefa,
   HISTORICO_DEFAULT_ORDER,
   HISTORICO_DEFAULT_LIMIT,

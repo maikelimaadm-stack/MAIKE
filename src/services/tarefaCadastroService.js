@@ -39,6 +39,8 @@ import {
   pularEtapaProcessoArea,
   desfazerPuloEtapaProcessoArea,
   reabrirEtapaProcessoArea,
+  listarOpcoesProdutosProcesso,
+  listarOpcoesLocaisProcesso,
   sincronizarReferenciasTarefa,
 } from '@/apis/tarefas';
 import { listAreas } from '@/apis/areas';
@@ -184,6 +186,11 @@ export const excluirApontamento = ({ processoId, apontamentoId }) => excluirApon
 export const pularEtapa = ({ processoId, etapaId, motivo }) => pularEtapaProcessoArea(processoId, etapaId, motivo);
 export const desfazerPuloEtapa = ({ processoId, etapaId }) => desfazerPuloEtapaProcessoArea(processoId, etapaId);
 export const reabrirEtapa = ({ processoId, etapaId }) => reabrirEtapaProcessoArea(processoId, etapaId);
+
+// ATIVIDADES-E1 — produtos ativos da fazenda (com a unidade de estoque) e depósitos ativos.
+/** @param {string} empresaId */
+export const listarProdutosParaProcesso = (empresaId) => listarOpcoesProdutosProcesso(empresaId);
+export const listarDepositosParaProcesso = () => listarOpcoesLocaisProcesso();
 
 /** As áreas da fazenda (ativas e inativas: a tela escolhe as que servem). @param {string} empresaId */
 export const listarAreasDaFazenda = async (empresaId) => {

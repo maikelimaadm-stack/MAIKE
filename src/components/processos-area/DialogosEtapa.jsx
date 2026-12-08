@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import { Loader2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
+import B1Select from "@/components/cadastro/base1/B1Select";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import { CampoDia } from "@/components/financeiroGestao/CamposLancamento";
@@ -24,6 +25,55 @@ const textoDoNumero = (valor) => {
   const n = Number(valor);
   return Number.isFinite(n) ? String(n).replace(".", ",") : "";
 };
+
+/** Uma chave nova por linha (a lista muda de tamanho). */
+let contadorLinhas = 0;
+const novaChaveLinha = () => {
+  contadorLinhas += 1;
+  return `linha-produto-${contadorLinhas}`;
+};
+
+/** A chave de repetição do lançamento com produto: uma por janela aberta (o mesmo pedido repetido não baixa de novo). */
+const novaOperationId = () =>
+  `processo-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+
+/** Quantidade de estoque com até 4 casas, em texto pt-BR. @param {number} n */
+const textoDaQuantidade = (n) => (Number.isFinite(n) && n > 0 ? String(Math.round(n * 10000) / 10000).replace(".", ",") : "");
+
+/**
+ * ATIVIDADES-E1 — as linhas de produto do formulário. Ao editar, as gravadas; ao lançar, as previstas na etapa, com a
+ * quantidade = dose × ha lançados (em outra unidade de medida, vazia) até a pessoa mexer nela.
+ * @param {any} etapa @param {any} apontamento @param {any[]} depositos
+ */
+const linhasIniciais = (etapa, apontamento, depositos) => {
+  if (apontamento?.id) {
+    return (Array.isArray(apontamento.produtos) ? apontamento.produtos : []).map((l) => ({
+      chave: novaChaveLinha(),
+      produto_id: l.produto_id,
+      produto_nome: l.produto_nome || "",
+      local_estoque_id: l.local_estoque_id || "",
+      unidade: l.unidade || l.unidade_estoque || "KG",
+      quantidade: textoDoNumero(l.quantidade),
+      dose: null,
+      manual: true,
+    }));
+  }
+  const unico = depositos.length === 1 ? String(depositos[0].id) : "";
+  return (Array.isArray(etapa?.produtos_previstos) ? etapa.produtos_previstos : []).map((p) => ({
+    chave: novaChaveLinha(),
+    produto_id: p.produto_id,
+    produto_nome: p.produto_nome || "",
+    local_estoque_id: unico,
+    unidade: p.unidade || "KG",
+    quantidade: "",
+    dose: Number(p.dose_por_ha),
+    manual: false,
+  }));
+};
+
+/** Texto que compara duas listas de linhas (produto, depósito, unidade e quantidade). @param {any[]} linhas */
+const assinaturaDasLinhas = (linhas) =>
+  JSON.stringify(linhas.map((l) => [l.produto_id, l.local_estoque_id, l.unidade, parseDecimalPtBR(l.quantidade)]));
 
 /** "Etapa 2 · CALAGEM". @param {any} etapa */
 const nomeDaEtapa = (etapa) => [`Etapa ${etapa?.ordem ?? ""}`.trim(), etapa?.tipo_atividade_nome].filter(Boolean).join(" · ");
@@ -50,10 +100,25 @@ function ErroDoServidor({ erro, testId }) {
  *
  * @param {{
  *   aberto: boolean, processo: any, etapa: any, apontamento?: any, enviando?: boolean, erro?: string|null,
- *   onFechar: () => void, onConfirmar: (dados: { data: string, quantidade: number, concluiu_etapa: boolean, observacao: string|null }) => void,
+ *   produtosDaFazenda?: any[], depositos?: any[],
+ *   onFechar: () => void, onConfirmar: (dados: Record<string, any>) => void,
  * }} props `apontamento` presente = editar.
+ *
+ * ATIVIDADES-E1: quando a etapa pede produto, as linhas de "Produtos gastos" (produto, depósito e quantidade na unidade
+ * de estoque). Cada linha é uma saída do estoque: o estoque baixa ao gravar. A quantidade começa em dose × ha.
  */
-export function DialogoLancarEtapa({ aberto, processo, etapa, apontamento = null, enviando = false, erro = null, onFechar, onConfirmar }) {
+export function DialogoLancarEtapa({
+  aberto,
+  processo,
+  etapa,
+  apontamento = null,
+  enviando = false,
+  erro = null,
+  produtosDaFazenda = [],
+  depositos = [],
+  onFechar,
+  onConfirmar,
+}) {
   const celular = useCelular();
   const editando = Boolean(apontamento?.id);
   const medidoEm = apontamento?.medido_em ?? etapa?.medido_em;
@@ -71,8 +136,25 @@ export function DialogoLancarEtapa({ aberto, processo, etapa, apontamento = null
   const [terminouEscolhido, setTerminouEscolhido] = useState(() => (editando ? apontamento.concluiu_etapa === true : false));
   const [observacao, setObservacao] = useState(() => (editando ? apontamento.observacao || "" : ""));
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
+  const comProdutos = etapa?.pede_produto === true || (editando && (apontamento.produtos || []).length > 0);
+  const [linhasIniciaisFixas] = useState(() => linhasIniciais(etapa, apontamento, depositos));
+  const [linhas, setLinhas] = useState(linhasIniciaisFixas);
+  const [operationId] = useState(novaOperationId);
+  const produtosPorId = new Map(produtosDaFazenda.map((p) => [String(p.id), p]));
+  // Um depósito só: ele vem escolhido nas linhas sem depósito (as opções podem chegar depois da janela abrir).
+  const depositoUnico = depositos.length === 1 ? String(depositos[0].id) : "";
+  useEffect(() => {
+    if (depositoUnico) setLinhas((lista) => lista.map((l) => (l.local_estoque_id ? l : { ...l, local_estoque_id: depositoUnico })));
+  }, [depositoUnico]);
 
   const numero = parseDecimalPtBR(quantidade);
+  /** A quantidade da linha: a digitada ou, até a pessoa mexer, dose × ha. @param {any} l */
+  const quantidadeDaLinha = (l) => (l.manual || !emHa || numero === null ? l.quantidade : textoDaQuantidade(l.dose * numero));
+  /** @param {number} k @param {Record<string, any>} patch */
+  const mudarLinha = (k, patch) => {
+    setInvalidos((p) => p.filter((c) => !c.startsWith(`produtos.${k}`)));
+    setLinhas((lista) => lista.map((l, j) => (j === k ? { ...l, ...patch } : l)));
+  };
   const terminouAutomatico = emHa && temFalta && numero !== null && numero >= falta - 1e-9;
   const terminou = terminouManual ? terminouEscolhido : terminouAutomatico;
 
@@ -81,14 +163,31 @@ export function DialogoLancarEtapa({ aberto, processo, etapa, apontamento = null
     const faltando = [];
     if (!ehDiaValido(data)) faltando.push("data");
     if (numero === null || numero <= 0) faltando.push("quantidade");
+    const finais = linhas.map((l) => ({ ...l, quantidade: quantidadeDaLinha(l) }));
+    finais.forEach((l, k) => {
+      if (!l.produto_id) faltando.push(`produtos.${k}.produto`);
+      if (!l.local_estoque_id) faltando.push(`produtos.${k}.deposito`);
+      const q = parseDecimalPtBR(l.quantidade);
+      if (q === null || q <= 0) faltando.push(`produtos.${k}.quantidade`);
+    });
     setInvalidos(faltando);
     if (faltando.length) return;
-    onConfirmar({
+    /** @type {Record<string, any>} */
+    const dados = {
       data,
       quantidade: /** @type {number} */ (numero),
       concluiu_etapa: terminou,
       observacao: observacao.trim() ? observacao.trim().toUpperCase() : null,
-    });
+    };
+    // Ao lançar, as linhas vão quando há alguma. Ao editar, a lista inteira vai quando mudou ou quando a data mudou
+    // (a saída do estoque tem a data do apontamento): o servidor estorna as linhas e lança as novas.
+    const mudouLinhas = assinaturaDasLinhas(finais) !== assinaturaDasLinhas(linhasIniciaisFixas);
+    const mudouData = editando && data !== apontamento.data;
+    if (editando ? comProdutos && (mudouLinhas || (mudouData && finais.length > 0)) : finais.length > 0) {
+      dados.produtos = finais.map((l) => ({ produto_id: l.produto_id, local_estoque_id: l.local_estoque_id, unidade: l.unidade, quantidade: l.quantidade }));
+      dados.operation_id = operationId;
+    }
+    onConfirmar(dados);
   };
 
   return (
@@ -185,6 +284,106 @@ export function DialogoLancarEtapa({ aberto, processo, etapa, apontamento = null
           />
           <span className="min-w-0">Terminou a etapa?</span>
         </label>
+        {comProdutos ? (
+          <section className="col-span-12 min-w-0" aria-label="Produtos gastos" data-testid="lancar-etapa-produtos">
+            <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Produtos gastos</p>
+            <p className="mb-2 text-[12px] text-[var(--mg-text-2,#475569)]">Cada produto sai do estoque ao gravar.</p>
+            {linhas.length === 0 ? (
+              <p className="text-[12px] text-[var(--mg-text-2,#475569)]">Nenhum produto.</p>
+            ) : (
+              <div className="space-y-2">
+                {linhas.map((l, k) => {
+                  const opcao = produtosPorId.get(String(l.produto_id));
+                  const unidadeLinha = l.unidade || opcao?.unidade_estoque || "KG";
+                  const opcoesProduto = produtosDaFazenda.map((p) => ({ value: String(p.id), label: String(p.nome || "").toUpperCase() }));
+                  if (l.produto_id && !opcao) opcoesProduto.unshift({ value: String(l.produto_id), label: String(l.produto_nome || "PRODUTO").toUpperCase() });
+                  return (
+                    <div key={l.chave} className="grid grid-cols-12 items-start gap-2 rounded-lg border border-[var(--mg-divider,#cbd5e1)] p-2" data-testid={`lancar-etapa-produto-${k}`}>
+                      <B1Field label="Produto" required span={12} hasValue={Boolean(l.produto_id)} disabled={enviando} error={invalidos.includes(`produtos.${k}.produto`) ? "Escolha o produto" : undefined}>
+                        <B1Select
+                          value={l.produto_id}
+                          onChange={(e) => {
+                            const p = produtosPorId.get(e.target.value);
+                            mudarLinha(k, { produto_id: e.target.value, produto_nome: p?.nome || "", unidade: p?.unidade_estoque || "KG", dose: null, manual: true });
+                          }}
+                          className={B1_FIELD_CTL_CLS}
+                          aria-label={`Produto ${k + 1}`}
+                          pesquisa="sempre"
+                          maiusculas
+                          disabled={enviando}
+                        >
+                          <option value="">SELECIONE</option>
+                          {opcoesProduto.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </B1Select>
+                      </B1Field>
+                      <B1Field label="Depósito" required span={6} hasValue={Boolean(l.local_estoque_id)} disabled={enviando} error={invalidos.includes(`produtos.${k}.deposito`) ? "Escolha o depósito" : undefined}>
+                        <B1Select
+                          value={l.local_estoque_id}
+                          onChange={(e) => mudarLinha(k, { local_estoque_id: e.target.value })}
+                          className={B1_FIELD_CTL_CLS}
+                          aria-label={`Depósito do produto ${k + 1}`}
+                          disabled={enviando}
+                        >
+                          <option value="">SELECIONE</option>
+                          {depositos.map((d) => (
+                            <option key={d.id} value={String(d.id)}>
+                              {String(d.nome || "").toUpperCase()}
+                            </option>
+                          ))}
+                        </B1Select>
+                      </B1Field>
+                      <B1Field label={`Quantidade (${unidadeLinha})`} required span={5} hasValue={Boolean(quantidadeDaLinha(l))} disabled={enviando} error={invalidos.includes(`produtos.${k}.quantidade`) ? "Maior que zero" : undefined}>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={quantidadeDaLinha(l)}
+                          onChange={(e) => mudarLinha(k, { quantidade: e.target.value.replace(/[^\d,]/g, ""), manual: true })}
+                          className={CTL_NUMERO}
+                          disabled={enviando}
+                          autoComplete="off"
+                          aria-label={`Quantidade do produto ${k + 1} (${unidadeLinha})`}
+                          data-testid={`lancar-etapa-produto-${k}-quantidade`}
+                        />
+                      </B1Field>
+                      <div className="col-span-1 flex items-end justify-end pt-5">
+                        <button
+                          type="button"
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50 max-lg:h-11 max-lg:w-11"
+                          aria-label={`Tirar o produto ${k + 1}`}
+                          title="Tirar produto"
+                          disabled={enviando}
+                          onClick={() => setLinhas((lista) => lista.filter((_, j) => j !== k))}
+                        >
+                          <Trash2 size={16} aria-hidden />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {etapa?.pede_produto === true ? (
+              <button
+                type="button"
+                className={`${BOTAO} mt-2`}
+                disabled={enviando || linhas.length >= 20}
+                onClick={() =>
+                  setLinhas((lista) => [
+                    ...lista,
+                    { chave: novaChaveLinha(), produto_id: "", produto_nome: "", local_estoque_id: depositos.length === 1 ? String(depositos[0].id) : "", unidade: "KG", quantidade: "", dose: null, manual: true },
+                  ])
+                }
+                data-testid="lancar-etapa-produto-incluir"
+              >
+                <Plus size={16} aria-hidden /> Pôr produto
+              </button>
+            ) : null}
+          </section>
+        ) : null}
         <B1Field label="Observação" span={12} hasValue={Boolean(observacao.trim())} disabled={enviando}>
           <textarea
             value={observacao}
