@@ -13777,4 +13777,28 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/topoDosEditoresD484.test.jsx` (dois cabeçalhos: a barra fica com o de cima e o toque vai para ele; a janela fecha e a barra volta para o de baixo sem sumir; cabeçalho andando espera; chamada recusada devolve todos; `useCabecalhoDoSistema`; os três cabeçalhos do mapa ligados; a paridade). `tests/smoke/topoNativoIosD482.test.jsx` continua passando sem mudança.
 - **Relatório:** [`MAIKE-IPHONE-TOPO-EDITORES-D484-REPORT.md`](./MAIKE-IPHONE-TOPO-EDITORES-D484-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-485 -->
+## D-PROD-485 — No iPhone, a lista de opções é a do sistema, escrita na linguagem do aparelho; os menus de ações também abrem pelo sistema
+
+**Data:** 2026-12-08 · **Origem:** o proprietário pediu para terminar, tela por tela, os botões, os filtros, as aberturas e as listas de opções, os menus e os toggles (levantamento da D-PROD-484) · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **precisa** (código nativo novo não chega pela atualização automática)
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-483`, reservada pela PR #577; a D-PROD-484 é a da PR #578 (cabeçalhos dos editores). Esta fica com a **D-PROD-485** e o marcador passa a D-PROD-486. Conferir de novo antes do merge (regra A5).
+
+- **Por quê:** no celular, toda lista com pesquisa (mais de 8 opções), com item desativado, de marcar vários ou que vem do servidor abria numa folha desenhada pela página. No iPhone ela ficava ao lado da barra, do topo, da data e das confirmações, que já são do sistema: dois desenhos na mesma tela.
+- **Decisão:**
+  1. **A lista é do sistema.** `ios/App/App/ListaNativa.swift` abre uma folha do sistema com a lista, a pesquisa, a marca da opção escolhida, as opções desativadas e o texto da lista vazia. Fica no mesmo plugin `NavegacaoNativa`: `abrirLista`, `atualizarLista`, `fecharLista`.
+  2. **A página descreve, o sistema desenha, a escolha volta.** `src/lib/nativo/listaDoSistema.js` (`useListaDoSistema`) manda o título, as opções e o que está marcado. A escolha chama o mesmo código do seletor: validação, gravação e limpeza continuam num lugar só.
+  3. **Marcar vários:** cada toque avisa a página (`listaMarcou`), como a janela de marcar da página; o OK só fecha.
+  4. **Lista que vem do servidor:** a pesquisa (`listaPesquisou`) e a página seguinte (`listaPediuMais`) voltam para o seletor, que consulta o servidor pelo mesmo caminho e manda só o que mudou.
+  5. **Ligados nesta decisão:** `B1Select` (e, por ele, o `Select` do motor de formulários), `MgSelect`, `B1MultiSelecao`, `AutocompleteGenerico` (com o "Novo") e `SeletorPaginadoGestao`. A lista curta, de escolha única e sem pesquisa continua na folha de ações do sistema (D-PROD-461).
+  6. **Menus de ações:** os de `SelecaoAreasMapa` (Ações em Lote) e `LegacyRecordToolbar` (…) abrem como menu do sistema no iPhone, com as mesmas ações.
+  7. **O app instalado pode ser de antes da lista.** Ao abrir, a página pergunta ao app o que ele sabe fazer (`recursos`). Sem resposta, vale a folha da página. Por isso esta página pode ser publicada antes do build novo.
+  8. **Reserva:** site, Android, app sem a lista, outra janela do sistema já aberta e qualquer falha abrem a folha da página, como sempre. Com erro ao carregar uma lista do servidor, vale a folha da página, que tem o "Tentar novamente".
+  9. **O plugin é registrado no primeiro uso**, não ao carregar o arquivo: os seletores importam `abasNativasIos.js` em toda tela, e no site e no Android nada é registrado.
+- **R14 (paridade):** as opções, a ordem, a pesquisa, a marca, o "Novo", o limpar e o que é gravado são os mesmos nos três lugares; no iPhone quem desenha é o aparelho (D-PROD-461). `listaDoSistema.js` não pergunta pela plataforma: quem pergunta é `src/lib/nativo/abasNativasIos.js`, já em `config/paridade-app-site.json`. Diferença só de desenho: no sistema, a pesquisa aparece na lista longa (mais de 8); a lista curta abre pela metade da tela.
+- **Não muda:** Android, site, as folhas com formulário (movimento de estoque, lançamento do lote, anexos), a folha dos filtros rápidos (menu, período, operadores), o conteúdo das telas, a barra de baixo, o topo e a atualização automática. `nativoMinimo` não sobe: o app antigo continua funcionando com a folha da página.
+- **Fica para a próxima missão:** toggles (unificar `B1Switch` e `ToggleSwitch`); botões e filtros dentro das telas, com as telas que o proprietário apontar.
+- **Limite:** não há aparelho nem simulador aqui. O Swift é compilado no workflow `app-ios-compila`; o desenho e o toque quem confirma é o proprietário, com um build novo no iPhone.
+- **Testes:** `tests/smoke/listaDoSistemaD485.test.jsx` (o app responde ou não; pedido inteiro; escolha, cancelar, limpar e ação extra; recusa abre a folha da página; marcar vários sem eco; lista do servidor com pesquisa, página seguinte e só o que mudou; seletor que sai da tela fecha a folha; `B1Select` e `B1MultiSelecao` no celular; métodos, eventos, projeto e paridade).
+- **Relatório:** [`MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md`](./MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-486 -->

@@ -9,7 +9,7 @@
  *   L6: o seletor saiu da tela com a folha aberta → a folha do sistema fecha.
  *   L7: `B1Select` no celular abre a lista do sistema e não desenha a folha da página; sem a lista, a folha da página.
  *   L8: `B1MultiSelecao` no celular marca pelo sistema, na ordem das opções.
- *   L9: o código nativo, o projeto e a regra de paridade.
+ *   L9: o código nativo, o projeto, a regra de paridade e os menus de ações.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -407,5 +407,10 @@ describe("D-PROD-485 — o código nativo e a paridade", () => {
     ]) {
       expect(ler(arquivo)).toContain("useListaDoSistema(");
     }
+    // Os menus de ações abrem pelo sistema, com a mesma lista de ações do menu da página.
+    const emLote = ler("src/components/mapa/SelecaoAreasMapa.jsx");
+    expect(emLote).toContain("abrirEscolhaNativaIos({");
+    expect(emLote.match(/ACOES_EM_LOTE\.map\(/g)).toHaveLength(2);
+    expect(ler("src/components/lotes/LegacyRecordToolbar.jsx")).toContain("abrirEscolhaNativaIos({");
   });
 });

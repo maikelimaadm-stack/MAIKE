@@ -73,6 +73,18 @@ Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuve
   elemento (`<div className="mk-mhdr …" {...cab}>`). Um controle único entrega a barra do sistema ao cabeçalho que está
   por cima e parado; o de baixo volta a ser o da página. Não precisa de código nativo nem de build novo.
 
+### Lista de opções do sistema no iPhone (D-PROD-485)
+
+- No iPhone, a lista de opções do celular abre numa folha do sistema: `ios/App/App/ListaNativa.swift`, no mesmo plugin
+  `NavegacaoNativa` (`recursos`, `abrirLista`, `atualizarLista`, `fecharLista`).
+- Seletor novo de celular: chame `useListaDoSistema({ aberta, titulo, opcoes, marcados, …, aoEscolher, aoFechar })`
+  (`src/lib/nativo/listaDoSistema.js`) e desenhe a folha da página só quando ele devolver `false`.
+- Marcar vários: `multipla` e `aoMarcar`. Lista do servidor: `remota`, `carregando`, `temMais`, `aoPesquisar` e
+  `aoPedirMais`. Botão extra (ex.: "Novo"): `acao` e `aoAcao`.
+- O app instalado pode ser de antes da lista: a página pergunta uma vez (`recursos`) e, sem resposta, usa a folha da
+  página. Código nativo novo só chega com build novo.
+- Menu de ações curto (até 12 itens): `abrirEscolhaNativaIos` no `onOpenChange` do menu da página.
+
 ## Mapa do Google (D-PROD-366)
 
 O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. No app Android e iOS é o mapa **nativo**: o Google não cobra e o SDK guarda as imagens já vistas. No site é a versão web do mesmo plugin (Maps JavaScript API), cobrada por abertura do mapa e não por imagem.
