@@ -13801,4 +13801,24 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/listaDoSistemaD485.test.jsx` (o app responde ou não; pedido inteiro; escolha, cancelar, limpar e ação extra; recusa abre a folha da página; marcar vários sem eco; lista do servidor com pesquisa, página seguinte e só o que mudou; seletor que sai da tela fecha a folha; `B1Select` e `B1MultiSelecao` no celular; métodos, eventos, projeto e paridade).
 - **Relatório:** [`MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md`](./MAIKE-IPHONE-LISTA-DO-SISTEMA-D485-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-486 -->
+## D-PROD-487 — A capacidade estimada pelo capim só aparece depois da 1ª medição do pasto
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-475 no ar: "tem várias areas que nem medi que fica mostrando capacidade de ua"; escolheu "Só depois da 1ª medição" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou o marcador da `main` em D-PROD-486, reservado pela PR #581 (iPhone, a chave liga/desliga). Esta é a **D-PROD-487** e o marcador passa a D-PROD-488. Conferir de novo antes do merge (regra A5).
+
+- **O que estava acontecendo:** pela D-PROD-475, todo pasto com capim e sem capacidade digitada mostrava a estimada pela curva do capim, mesmo sem nenhuma medição. Em produção, os 107 pastos mostravam capacidade em UA, e só 1 foi medido. Para o proprietário, um número num pasto que ninguém mediu parece dado da fazenda, e não é.
+- **Decisão:** a estimada pelo capim só vale para o pasto com **pelo menos 1 medição pela régua no último ano** (365 dias, o mesmo prazo do crescimento medido). Contam só as medições do próprio pasto, pela régua, até hoje.
+  - **Pasto nunca medido:** sem capacidade ("—"), sem % ocupada e sem cor de ocupação pela capacidade. A tela mostra só o aviso de sempre: "Sem medição: meça na saída do gado e de novo na próxima entrada (de 14 a 60 dias depois), ou digite a capacidade no cadastro do pasto."
+  - **Com 1 medição:** a estimada aparece, marcada "estimada", com o aviso "Meça na próxima entrada do gado (de … a …)" (D-PROD-475).
+  - **Com o par de medições:** vale a medida (D-PROD-465 e D-PROD-470).
+  - **Capacidade digitada no cadastro do pasto:** vale sem medição, como antes.
+  - **Ordem:** medida > digitada > estimada (só com medição) > nenhuma.
+- **Onde vale:** no painel do pasto, nos Detalhes, na % da capacidade, nos alertas, nas cores de ocupação do mapa e nos Insights. Todos leem a mesma conta (`capacidadeDoPasto`), que agora recebe as medições. `medicoesDoPasto` conta as medições do pasto e é usada também pelo aviso (`faltaParaCapacidade`): a mesma regra para os dois.
+- **Substitui:** na D-PROD-475, "sem par e sem capacidade digitada, vale a estimada". O resto da D-PROD-475 não muda.
+- **Em produção (consulta só de leitura, 2026-12-08):** dos 107 pastos, os 107 mostravam a estimada; agora só 1 (o PASTO 16, medido em 07/12 e 08/12). Nenhum pasto tem capacidade digitada. Nenhum dado muda no banco.
+- **Paridade (R14):** a mesma conta e os mesmos textos no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/capacidadeSoComMedicaoD487.test.jsx` (7 casos: nunca medido e com 1 medição; o que não conta, ou seja, outro pasto, mais de 1 ano, futuro, sem dia ou fora da régua; a digitada e a medida sem medição pela régua; a da fazenda; o plano; os Detalhes; as cores do mapa). Ajustados à regra: `capacidadeEstimadaD475` (o pasto do exemplo com as medições de 07/12 e 08/12) e `crescimentoCapacidadeD458` (CAP-2, CAP-3 e PLANO-4, com o caso do pasto nunca medido).
+- **Relatório:** [`MAIKE-ESTIMADA-SO-COM-MEDICAO-D487-REPORT.md`](./MAIKE-ESTIMADA-SO-COM-MEDICAO-D487-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-488 -->
