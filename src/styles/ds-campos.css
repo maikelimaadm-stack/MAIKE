@@ -101,7 +101,7 @@
 /* janela: um cartão só (no celular o <Select> é folha de baixo e mantém o desenho de folha) */
 @media (min-width: 640px) {
   :where(.mk-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    background: var(--ds-superficie) !important;
+    /* fundo e desfoque: vidro, em ds-vidro.css (D-PROD-470) */
     border: 1px solid var(--ds-borda) !important;
     border-radius: var(--ds-r-menu) !important;
     box-shadow: var(--ds-s2) !important;
@@ -114,13 +114,11 @@
   }
 }
 :where(.mk-sel-pop.b1-lista-pop):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
+  /* fundo e desfoque: vidro, em ds-vidro.css (D-PROD-470) */
   border: 1px solid var(--ds-borda) !important;
   border-radius: var(--ds-r-menu) !important;
   box-shadow: var(--ds-s2) !important;
   color: var(--ds-texto) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
 }
 
 /* itens: realce cinza claro, escolhido neutro em negrito, visto verde-de-texto */

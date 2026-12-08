@@ -1,0 +1,123 @@
+/* Design System G3 — movimento (D-PROD-470): abrir as opções com mola e o toque dos botões.
+ *
+ * Pedido do proprietário: os efeitos do iPhone "em todos" — app do iPhone, app do Android e site (R14: nada aqui
+ * pergunta pela plataforma).
+ *
+ * 1. Abrir as opções (menus, popovers, listas de escolha, calendário, submenu do topo): surgem do ponto de onde
+ *    foram abertas, crescendo de 90% com uma mola (passa um pouco do tamanho e volta). As que o componente fecha com
+ *    `data-state="closed"` somem rápido, encolhendo um pouco.
+ * 2. Janelas (.ds-janela): a mesma entrada do componente, mais curta no começo e com a mola.
+ *    A folha de baixo do celular já sobe com a curva do aparelho (maike-mobile-shell.css) e não muda.
+ * 3. Toque dos botões: ao apertar, o botão encolhe um pouco; ao soltar, volta com a mola. Quem marca o botão
+ *    apertado é src/lib/tema/toque.js (`data-ds-toque`), que vale com dedo, mouse e caneta. Botão grande (linha,
+ *    cartão, botão da largura da tela) encolhe menos (`data-ds-toque-leve`).
+ *
+ * Só as propriedades `scale` e `opacity` mexem: o `transform` de cada componente (centralizar, arrastar a folha)
+ * não é tocado. Com "reduzir movimento" no aparelho, nada disso anima.
+ * Sem cor literal: só var(--ds-*). Especificidade: os cinco ids, como os outros arquivos do DS.
+ */
+
+@keyframes ds-abrir-opcoes {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes ds-fechar-opcoes {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes ds-apertar {
+  to {
+    scale: var(--ds-escala-apertar, 0.96);
+  }
+}
+@keyframes ds-soltar {
+  from {
+    scale: var(--ds-escala-apertar, 0.96);
+  }
+  to {
+    scale: 1;
+  }
+}
+
+/* ── 1. Abrir as opções ─────────────────────────────────────────────────────────────────────── */
+:where(
+  .ds-menu,
+  .mk-menu,
+  .mk-topnav-sub,
+  .mg-b1-glass-pop:not(.mg-pill-select-panel),
+  .cmd-panel:not(.mg-pill-select-panel),
+  .b1ref .fpop:not(.fpop--sheet),
+  .fpc--pop,
+  .mk-map-multi-popup,
+  .cadastro-b1.b1-calendario,
+  .mk-sel-pop.b1-lista-pop
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  transform-origin: var(--radix-popper-transform-origin, 50% 0);
+  animation: ds-abrir-opcoes var(--ds-dur-abrir) var(--ds-mola) both !important;
+}
+:where(.ds-menu, .mk-menu)[data-state="closed"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  animation: ds-fechar-opcoes var(--ds-dur-fechar) ease-in both !important;
+}
+/* a lista do <Select>: no celular ela é folha de baixo e sobe como folha (maike-mobile-shell.css) */
+@media (min-width: 640px) {
+  :where(.mk-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    transform-origin: var(--radix-popper-transform-origin, 50% 0);
+    animation: ds-abrir-opcoes var(--ds-dur-abrir) var(--ds-mola) both !important;
+  }
+  :where(.mk-select)[data-state="closed"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    animation: ds-fechar-opcoes var(--ds-dur-fechar) ease-in both !important;
+  }
+}
+
+/* ── 2. Janelas ─────────────────────────────────────────────────────────────────────────────── */
+:where(.ds-janela)[data-state="open"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --tw-enter-scale: 0.92;
+  animation-duration: var(--ds-dur-abrir) !important;
+  animation-timing-function: var(--ds-mola) !important;
+}
+:where(.ds-janela)[data-state="closed"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  animation-duration: var(--ds-dur-fechar) !important;
+}
+
+/* ── 3. Toque dos botões ────────────────────────────────────────────────────────────────────── */
+:where([data-ds-toque-leve]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --ds-escala-apertar: 0.985;
+}
+:where([data-ds-toque="aperta"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  animation: ds-apertar var(--ds-dur-apertar) ease-out forwards !important;
+}
+:where([data-ds-toque="solta"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  animation: ds-soltar var(--ds-dur-soltar) var(--ds-mola) both !important;
+}
+
+/* ── Reduzir movimento: nada anima ──────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  :where(
+    .ds-menu,
+    .mk-menu,
+    .mk-select,
+    .mk-topnav-sub,
+    .mg-b1-glass-pop,
+    .cmd-panel,
+    .b1ref .fpop,
+    .fpc--pop,
+    .mk-map-multi-popup,
+    .cadastro-b1.b1-calendario,
+    .mk-sel-pop.b1-lista-pop,
+    [data-ds-toque]
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    animation: none !important;
+  }
+}

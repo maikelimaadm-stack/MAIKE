@@ -25,11 +25,11 @@
         if (p === "sistema") { try { escuro = window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) {} }
         document.documentElement.setAttribute("data-tema", escuro ? "escuro" : "claro");
         document.documentElement.setAttribute("data-tema-preferencia", p);
-        // Vidro das barras: sólido em aparelho fraco (mesma regra de aparelhoSemVidro em src/lib/tema).
+        // Vidro: sólido em aparelho fraco (mesma regra de aparelhoSemVidro em src/lib/tema; até 2, D-PROD-470).
         try {
           var n = navigator, mem = Number(n.deviceMemory), nuc = Number(n.hardwareConcurrency);
           var temMem = isFinite(mem) && mem > 0, and = /Android\s+(\d+)/i.exec(n.userAgent || "");
-          if ((temMem && mem <= 4) || (isFinite(nuc) && nuc > 0 && nuc <= 4) || (and && !temMem && Number(and[1]) <= 9)) {
+          if ((temMem && mem <= 2) || (isFinite(nuc) && nuc > 0 && nuc <= 2) || (and && !temMem && Number(and[1]) <= 9)) {
             document.documentElement.classList.add("ds-sem-vidro");
           }
         } catch (e) {}
