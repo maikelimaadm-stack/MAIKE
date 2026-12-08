@@ -74,7 +74,9 @@ describe("Data do sistema no toque do iPhone (D-PROD-468)", () => {
     icone.dispatchEvent(clique);
     expect(clique.defaultPrevented).toBe(true);
     expect(aoClickReact).not.toHaveBeenCalled();
-    expect(HTMLInputElement.prototype.showPicker).toHaveBeenCalledTimes(1);
+    // o foco abriu o seletor: ele não é pedido de novo, nem pelo toque nem pelo click (D-PROD-469)
+    expect(HTMLInputElement.prototype.showPicker).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(nativo());
   });
 
   it("T3: sem showPicker o foco ainda vai para o campo de data", () => {
