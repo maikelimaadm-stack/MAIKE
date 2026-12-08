@@ -10,6 +10,7 @@ import React from "react";
 import { ArrowRightLeft, LayoutGrid, Scale } from "lucide-react";
 import { Abas, CabecalhoProprio, RodapePilulas, idsDaAba } from "@/components/mapa/detalhes-lote/blocos";
 import { montarModeloDetalhes } from "@/components/mapa/detalhes-lote/catalogo";
+import { capacidadeDoMes } from "@/domain/pastagem/capacidadeDoPasto";
 import { PastoCtx } from "@/components/mapa/detalhes-lote/pastoContexto";
 import { AbaDetalhes } from "@/components/mapa/detalhes-lote/AbaDetalhes";
 import { AbaLotes } from "@/components/mapa/detalhes-lote/AbaLotes";
@@ -32,6 +33,12 @@ export const AREA_V12 = Object.freeze({
   // 2,20 UA/ha × 102,7 ha (UA total, como o cadastro)
   capacidade_maxima: 225.94,
 });
+
+/**
+ * D-PROD-458: a capacidade CALCULADA do Pasto 07 (o capim cresce 22 kg MS/ha/dia → 2,20 UA/ha × 102,7 ha), a que vale
+ * nos detalhes; a digitada no cadastro (225,94 UA) fica de referência.
+ */
+export const CAPACIDADE_V12 = Object.freeze(capacidadeDoMes({ area: AREA_V12, crescimentoKgHaDia: 22 }));
 
 /** Categorias de Manejo do v12 (sexo + faixa → subícone). */
 export const CATEGORIAS_V12 = Object.freeze([
@@ -156,9 +163,9 @@ export function movimentacoesV12({ qtd = LOTES.length, saidaEm = null } = {}) {
 
 /**
  * Modelo REAL (`montarModeloDetalhes`) do Pasto 07 do v12.
- * @param {{ qtd?: number, area?: any, movimentacoes?: any[] }} [opcoes]
+ * @param {{ qtd?: number, area?: any, movimentacoes?: any[], capacidade?: any }} [opcoes]
  */
-export function modeloV12({ qtd = LOTES.length, area = AREA_V12, movimentacoes } = {}) {
+export function modeloV12({ qtd = LOTES.length, area = AREA_V12, movimentacoes, capacidade = CAPACIDADE_V12 } = {}) {
   const posicoes = posicoesV12(qtd);
   return montarModeloDetalhes({
     area,
@@ -167,6 +174,7 @@ export function modeloV12({ qtd = LOTES.length, area = AREA_V12, movimentacoes }
     movimentacoes: movimentacoes ?? movimentacoesV12({ qtd }),
     categoriasManejo: [...CATEGORIAS_V12],
     hoje: HOJE_V12,
+    capacidade,
   });
 }
 

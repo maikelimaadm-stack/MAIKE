@@ -118,6 +118,15 @@ const ESCRITAS = (c) => {
     ['tipo de atividade (POST)', 'POST', '/tipos-atividade', { nome: 'HACK', grupo_atividade_id: 'g-1' }],
     ['tipo de atividade (PATCH)', 'PATCH', `/tipos-atividade/${ID}`, { nome: 'HACK' }],
     ['tipo de atividade (DELETE)', 'DELETE', `/tipos-atividade/${ID}`],
+    // ATIVIDADES-B — Modelos de processo: escrita guardada pela tela sup-modelos-de-processo.
+    ['modelo de processo (POST)', 'POST', '/modelos-processo', { nome: 'HACK', etapas: [{ tipo_atividade_id: 't-1' }] }],
+    ['modelo de processo (PATCH)', 'PATCH', `/modelos-processo/${ID}`, { nome: 'HACK' }],
+    ['modelo de processo (DELETE)', 'DELETE', `/modelos-processo/${ID}`],
+    // ATIVIDADES-C — Processo na área (cancelar usa o editar da tela).
+    ['processo na área (POST)', 'POST', '/processos-area', { modelo_processo_id: 'm-1', area_ids: ['a-1'], data_inicio: '2027-01-05' }],
+    ['processo na área (PATCH)', 'PATCH', `/processos-area/${ID}`, { observacao: 'HACK' }],
+    ['processo na área (cancelar)', 'POST', `/processos-area/${ID}/cancelar`, { motivo: 'HACK' }],
+    ['processo na área (DELETE)', 'DELETE', `/processos-area/${ID}`],
     // D-PROD-188 — Estações da fazenda: escrita guardada pela tela pec-estacoes.
     ['estação (POST)', 'POST', '/estacoes', { empresa_id: E, nome: 'HACK', tipo: 'SECA', data_inicio: '2026-06-01', data_fim: '2026-09-30' }],
     ['estação (PATCH)', 'PATCH', `/estacoes/${ID}`, { empresa_id: E, nome: 'HACK' }],

@@ -5,6 +5,8 @@ import { sincronizarReferencias } from '@/apis/referencias';
 import { grupoAtividadePort } from './grupoAtividadeNativePort.js';
 import { tipoTarefaPort } from './tipoTarefaNativePort.js';
 import { tipoAtividadePort } from './tipoAtividadeNativePort.js';
+import { modeloProcessoPort } from './modeloProcessoNativePort.js';
+import { processoAreaPort } from './processoAreaNativePort.js';
 import { lancamentoTarefaPort } from './lancamentoTarefaNativePort.js';
 import { historicoLancamentoTarefaPort } from './historicoLancamentoTarefaNativePort.js';
 import { operacoesDaTarefa } from './lancamentoTarefaNativePort.js';
@@ -161,6 +163,64 @@ export const deleteTipoAtividade = async (id) => {
   const contexto = ctx('deleteTipoAtividade');
   assertArgument(isId(id), 'id', contexto);
   return runProviderCall(() => tipoAtividadePort.delete(id), { ...contexto, details: { id } });
+};
+
+// ── ATIVIDADES-B: cadastro de modelos de processo (escrita só com internet) ──
+
+export const listModelosProcesso = async () =>
+  comoLista(await runProviderCall(() => modeloProcessoPort.list(), ctx('listModelosProcesso')));
+
+export const createModeloProcesso = async (dados) => {
+  const contexto = ctx('createModeloProcesso');
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => modeloProcessoPort.create(dados), contexto);
+};
+
+export const updateModeloProcesso = async (id, dados) => {
+  const contexto = ctx('updateModeloProcesso');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => modeloProcessoPort.update(id, dados), { ...contexto, details: { id } });
+};
+
+export const deleteModeloProcesso = async (id) => {
+  const contexto = ctx('deleteModeloProcesso');
+  assertArgument(isId(id), 'id', contexto);
+  return runProviderCall(() => modeloProcessoPort.delete(id), { ...contexto, details: { id } });
+};
+
+// ── ATIVIDADES-C: processos na área (só com internet, sem fila) ──
+
+export const listProcessosArea = async (empresaId) => {
+  const contexto = ctx('listProcessosArea');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  return comoLista(await runProviderCall(() => processoAreaPort.list(empresaId), contexto));
+};
+
+/** Aplica o modelo nas áreas: o servidor devolve a lista dos processos criados (1 por área). */
+export const createProcessosArea = async (dados) => {
+  const contexto = ctx('createProcessosArea');
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return comoLista(await runProviderCall(() => processoAreaPort.create(dados), contexto));
+};
+
+export const updateProcessoArea = async (id, dados) => {
+  const contexto = ctx('updateProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.update(id, dados), { ...contexto, details: { id } });
+};
+
+export const cancelarProcessoArea = async (id, motivo) => {
+  const contexto = ctx('cancelarProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  return runProviderCall(() => processoAreaPort.cancelar(id, motivo), { ...contexto, details: { id } });
+};
+
+export const deleteProcessoArea = async (id) => {
+  const contexto = ctx('deleteProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  return runProviderCall(() => processoAreaPort.delete(id), { ...contexto, details: { id } });
 };
 
 /**

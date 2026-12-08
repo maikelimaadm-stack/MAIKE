@@ -207,6 +207,116 @@ export const tipoAtividadeDeleteBlocked = (message, options) =>
     options
   );
 
+/** ATIVIDADES-B — o tipo de atividade é etapa de modelo de processo: não sai; inative. */
+export const tipoAtividadeUsadoEmModeloProcesso = () =>
+  tipoAtividadeDeleteBlocked(
+    'este tipo de atividade é etapa de modelo de processo e não pode ser excluído; inative-o',
+    { details: { motivo: 'modelo_processo' } }
+  );
+
+export const modeloProcessoNotFound = (message, options) =>
+  new AppError('MODELO_PROCESSO_NOT_FOUND', message || 'modelo de processo não encontrado', options);
+
+export const modeloProcessoNomeConflito = (message, options) =>
+  new AppError('MODELO_PROCESSO_NAME_CONFLICT', message || 'já existe modelo de processo com este nome', options);
+
+/** ATIVIDADES-B — frase de cada recusa de regra do Modelo de processo, por `reason`. */
+const MENSAGENS_MODELO_PROCESSO_INVALIDO = Object.freeze({
+  sem_etapas: 'o modelo precisa de pelo menos uma etapa',
+  nao_encontrado: 'o tipo de atividade não foi encontrado: escolha outro',
+  inativo: 'o tipo de atividade está inativo: troque a etapa',
+  incompativel: 'o tipo de atividade não serve para o "Vale para" do modelo: troque a etapa',
+});
+
+/**
+ * ATIVIDADES-B — regra do Modelo de processo recusada. A frase diz QUAL etapa (`details.etapa`).
+ * Tipo de atividade de outro tenant é `nao_encontrado`, como o inexistente (sem oráculo).
+ * @param {'sem_etapas'|'nao_encontrado'|'inativo'|'incompativel'} reason
+ * @param {number} [etapa] número da etapa (1..n)
+ */
+export const modeloProcessoInvalido = (reason, etapa) => {
+  const frase = MENSAGENS_MODELO_PROCESSO_INVALIDO[reason] ?? 'modelo de processo recusado';
+  const field = reason === 'sem_etapas' ? 'etapas' : 'tipo_atividade_id';
+  return new AppError(
+    'MODELO_PROCESSO_INVALIDO',
+    `${etapa ? `etapa ${etapa}: ` : ''}${frase}; nada foi gravado`,
+    { details: { field, reason, ...(etapa ? { etapa } : {}) } }
+  );
+};
+
+/** ATIVIDADES-C — o modelo de processo já foi aplicado em área: não sai; inative. */
+export const modeloProcessoDeleteBlocked = () =>
+  new AppError(
+    'MODELO_PROCESSO_DELETE_BLOCKED',
+    'este modelo de processo já foi aplicado em área e não pode ser excluído; inative-o',
+    { details: { motivo: 'processo_area' } }
+  );
+
+/** ATIVIDADES-C — a área tem processo (aberto ou cancelado): não sai. */
+export const areaPastagemDeleteBlocked = () =>
+  new AppError(
+    'AREA_PASTAGEM_DELETE_BLOCKED',
+    'esta área tem processo e não pode ser excluída; exclua o processo antes',
+    { details: { motivo: 'processo_area' } }
+  );
+
+export const processoAreaNotFound = (message, options) =>
+  new AppError('PROCESSO_AREA_NOT_FOUND', message || 'processo não encontrado', options);
+
+/** ATIVIDADES-C — frase de cada recusa de regra do Processo na área, por `reason`. */
+const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
+  modelo_nao_encontrado: 'o modelo de processo não foi encontrado: escolha outro',
+  modelo_inativo: 'o modelo de processo está inativo: escolha um modelo ativo',
+  modelo_sem_etapas: 'o modelo de processo não tem etapa: cadastre as etapas antes',
+  tipo_inativo: 'o tipo de atividade está inativo: troque a etapa no modelo',
+  area_nao_encontrada: 'a área não foi encontrada',
+  area_inativa: 'a área está inativa',
+  area_outra_empresa: 'todas as áreas têm de ser da mesma fazenda',
+  area_incompativel: 'a área não serve para o "Vale para" do modelo',
+  area_sem_tamanho: 'a área não tem tamanho: informe o tamanho do pasto antes',
+  area_trabalhada_invalida: 'a área trabalhada tem de ser maior que zero e no máximo o tamanho do pasto',
+  area_trabalhada_varias: 'a área trabalhada só é informada com uma área escolhida',
+  motivo_obrigatorio: 'informe o motivo do cancelamento',
+  cancelado: 'processo cancelado não pode ser editado nem reaberto',
+});
+
+/**
+ * ATIVIDADES-C — regra do Processo na área recusada. A frase diz QUAL etapa (`details.etapa`) ou QUAL área
+ * (`details.area`, o nome; `details.area_id`). Modelo, área ou tipo de outro tenant é "não encontrado" (sem oráculo).
+ * @param {keyof typeof MENSAGENS_PROCESSO_AREA_INVALIDO} reason
+ * @param {{etapa?: number, area?: string|null, area_id?: string}} [onde]
+ */
+export const processoAreaInvalido = (reason, onde = {}) => {
+  const frase = MENSAGENS_PROCESSO_AREA_INVALIDO[reason] ?? 'processo recusado';
+  const prefixo = onde.etapa ? `etapa ${onde.etapa}: ` : onde.area ? `área ${onde.area}: ` : '';
+  const field = reason.startsWith('modelo_')
+    ? 'modelo_processo_id'
+    : reason === 'tipo_inativo'
+      ? 'etapas'
+      : reason.startsWith('area_trabalhada')
+        ? 'area_trabalhada_ha'
+        : reason.startsWith('area_')
+          ? 'area_ids'
+          : reason === 'motivo_obrigatorio'
+            ? 'motivo'
+            : 'situacao';
+  return new AppError('PROCESSO_AREA_INVALIDO', `${prefixo}${frase}; nada foi gravado`, {
+    details: { field, reason, ...onde },
+  });
+};
+
+/**
+ * ATIVIDADES-C — a área já tem processo ABERTO (só 1 por área). A frase diz qual processo está aberto.
+ * @param {{area?: string|null, area_id?: string, processo_id?: string, modelo?: string|null, data_inicio?: string|null}} [aberto]
+ */
+export const processoAreaAbertoConflito = (aberto = {}) => {
+  const qual = aberto.modelo ? `: ${aberto.modelo}${aberto.data_inicio ? `, início ${aberto.data_inicio.split('-').reverse().join('/')}` : ''}` : '';
+  const area = aberto.area ? `a área ${aberto.area}` : 'uma das áreas';
+  return new AppError('PROCESSO_AREA_ABERTO_CONFLITO', `${area} já tem processo aberto${qual}; cancele ou exclua antes; nada foi gravado`, {
+    details: { ...aberto },
+  });
+};
+
 /**
  * ATIVIDADES-A — frase de cada recusa de regra do Tipo de atividade (e do "Gera atividade" do Tipo de tarefa),
  * por campo e `reason`.

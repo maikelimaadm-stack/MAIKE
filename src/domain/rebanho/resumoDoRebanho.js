@@ -12,11 +12,12 @@
  * um mês o GMD da curva é constante, então a reta entre dois pontos é a própria
  * curva: nada de GMD inventado aqui.
  */
+import { REGRA_UA_PESO, uaPorCabeca } from '@/domain/pastagem/unidadeAnimal';
 
 /** Peso vivo de uma arroba viva (o mesmo `KG_POR_ARROBA` do servidor). */
 export const KG_POR_ARROBA = 30;
-/** Unidade animal: 450 kg de peso vivo. */
-export const KG_POR_UA = 450;
+/** Unidade animal: 450 kg de peso vivo (o modelo por peso; MAIKE-UA-FORRAGEM: a regra vem da fazenda). */
+export { KG_POR_UA } from '@/domain/pastagem/unidadeAnimal';
 /** Horizonte do cartão "Em 90 dias". */
 export const DIAS_HORIZONTE = 90;
 /** Valor do filtro que mostra todas as fazendas. */
@@ -97,10 +98,11 @@ export const rotuloFazenda = (setor) => String(setor || "").replace(/^\s*fazenda
  *   categoriasManejo?: any[],
  *   hoje: string|null,
  *   fazenda?: string,
+ *   regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa,
  * }} p
  * @returns {ResumoRebanho}
  */
-export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, fazenda = TODAS_FAZENDAS }) {
+export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, fazenda = TODAS_FAZENDAS, regraUa = REGRA_UA_PESO }) {
   const areaPorId = new Map((Array.isArray(areas) ? areas : []).filter((a) => a && a.id != null).map((a) => [String(a.id), a]));
   const lista = (Array.isArray(posicoes) ? posicoes : []).filter((p) => p && Number(p.quantidade_cabecas) > 0);
 
@@ -135,7 +137,7 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
   let kg90 = 0;
   /** @type {Map<string, { nome: string, idade: number|null, cab: number, cabPeso: number, kg: number, kg90: number }>} */
   const porCategoria = new Map();
-  /** @type {Map<string, { id: string, nome: string, fazenda: string, ha: number|null, cab: number, cabPeso: number, kg: number }>} */
+  /** @type {Map<string, { id: string, nome: string, fazenda: string, ha: number|null, cab: number, cabPeso: number, kg: number, ua: number, cabUa: number }>} */
   const porPasto = new Map();
 
   for (const p of doFiltro) {
@@ -173,9 +175,16 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
       nome: String(area?.nome || p.area_atual_nome || "Sem área"),
       fazenda: area?.setor_nome ? rotuloFazenda(area.setor_nome) : "",
       ha: numero(area?.tamanho_hectares),
-      cab: 0, cabPeso: 0, kg: 0,
+      cab: 0, cabPeso: 0, kg: 0, ua: 0, cabUa: 0,
     };
     pasto.cab += cab;
+    // MAIKE-UA-FORRAGEM: a UA pela regra da fazenda, com o peso de hoje (projetado quando há projeção).
+    const categoria = p.categoria_manejo_id != null ? regraUa?.categoriasPorId?.get(String(p.categoria_manejo_id)) ?? null : null;
+    const uaCab = uaPorCabeca({ peso_kg: pesoHoje, categoria }, regraUa);
+    if (uaCab !== null) {
+      pasto.ua += cab * uaCab;
+      pasto.cabUa += cab;
+    }
     if (pesoHoje !== null) {
       pasto.cabPeso += cab;
       pasto.kg += cab * pesoHoje;
@@ -204,7 +213,7 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
       cabecas: x.cab,
       pesoHoje: x.cabPeso > 0 ? x.kg / x.cabPeso : null,
       hectares: x.ha,
-      uaHa: x.ha !== null && x.ha > 0 && x.cabPeso > 0 ? x.kg / KG_POR_UA / x.ha : null,
+      uaHa: x.ha !== null && x.ha > 0 && x.cabUa > 0 ? x.ua / x.ha : null,
     }))
     .sort((a, b) => (b.uaHa ?? -1) - (a.uaHa ?? -1) || a.nome.localeCompare(b.nome, "pt-BR"));
 

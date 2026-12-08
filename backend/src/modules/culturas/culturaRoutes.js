@@ -38,6 +38,9 @@ const CAMPOS = Object.freeze({
   altura_saida_cm: ALTURA,
   // D-PROD-223 — dias de descanso (1..365); número, texto "30" ou null.
   dias_descanso: { type: ['integer', 'string', 'null'], maxLength: 4 },
+  // MAIKE-UA-FORRAGEM — densidade (kg MS/ha por cm) e crescimento de janeiro a dezembro (kg MS/ha/dia); a faixa é da API.
+  kg_ms_por_cm: { type: ['number', 'string', 'null'], maxLength: 16 },
+  crescimento_kg_ms_ha_dia: { type: ['array', 'null'], minItems: 12, maxItems: 12, items: { type: ['number', 'string', 'null'], maxLength: 16 } },
   observacoes: { type: ['string', 'null'], maxLength: 2000 },
   ativo: { type: 'boolean' },
 });

@@ -31,6 +31,8 @@ export const DEFAULT_MENU = [
       // D-PROD-203 — Formulações de suplemento (produto pronto ou batelada; tabela CADFORMULACAO).
       { id: "pec-formulacoes", title: "Formulações", url: "Formulacoes" },
       { id: "pec-bebedouros", title: "Bebedouros", url: "Bebedouros" },
+      // ATIVIDADES-C — Processos: um modelo de processo aplicado nas áreas, com a data de início (o planejamento).
+      { id: "pec-processos", title: "Processos", url: "ProcessosArea" },
     ],
   },
   {
@@ -48,6 +50,8 @@ export const DEFAULT_MENU = [
       { id: "sup-tipos-tarefa", title: "Tipos de Tarefa", url: "TiposTarefa" },
       // ATIVIDADES-A — id novo de propósito: as linhas antigas `sup-tipos-atividade` (D-PROD-383) continuam inertes.
       { id: "sup-tipos-de-atividade", title: "Tipos de Atividade", url: "TiposAtividade" },
+      // ATIVIDADES-B — Modelos de processo (as etapas de um serviço), ao lado dos tipos de atividade.
+      { id: "sup-modelos-de-processo", title: "Modelos de Processo", url: "ModelosProcesso" },
       { id: "sup-grupos-atividades", title: "Grupos de Atividades", url: "GruposAtividades" },
     ],
   },

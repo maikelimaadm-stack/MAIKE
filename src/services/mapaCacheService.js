@@ -54,7 +54,7 @@ import { comEstoqueAguardandoEnvio } from '@/services/estoqueAguardandoEnvioServ
 import { comLancamentosAguardandoEnvio } from '@/services/lancamentoCochoAguardandoService';
 import { comTransferenciasCanceladasAguardando } from '@/services/cancelamentosAguardandoService';
 import { comMovimentacoesDoAparelho } from '@/services/historicoAguardandoEnvioService';
-import { listMedicoesForragem, listDescansoPastos } from '@/apis/medicoes-forragem';
+import { listMedicoesForragem, listDescansoPastos, listOcupacaoPastos } from '@/apis/medicoes-forragem';
 import { listarItensDaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
 import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura';
 import { armazenamentoJaDecidido, armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
@@ -126,6 +126,8 @@ const CAPACIDADES = {
   // D-PROD-223: por pasto, lote dentro agora e o dia da última saída (ledger), para o farol estimado.
   // Sem fazenda não há o que pedir: lista vazia.
   descansoPastos: async (empresaId) => (empresaId ? listDescansoPastos(empresaId) : []),
+  // D-PROD-458: o gado de cada pasto dia a dia (por grupo), para o crescimento entre medições e a massa de hoje.
+  ocupacaoPastos: async (empresaId) => (empresaId ? listOcupacaoPastos(empresaId) : []),
   estoqueLotes: async (empresaId) =>
     daEmpresa(await listLotesNota(), empresaId).filter((item) => item.status === 'Disponivel'),
   // Etapa 1b do SQLite (achado 3.3): a cópia guarda a lista CRUA do servidor; as ações que esperam envio entram só na

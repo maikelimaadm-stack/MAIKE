@@ -83,6 +83,10 @@ const ORDEM_DE_LIMPEZA = [
   'cadCurvaGanho',
   // D-PROD-215 — CADCULTURAS referencia Empresa (FK composta, Restrict).
   'cultura',
+  // ATIVIDADES-C: o processo na área aponta para a empresa, a área e o modelo de processo, e as etapas dele para o tipo
+  // de atividade (RESTRICT); as etapas saem com o processo (CASCADE), mas saem antes por clareza. Antes de todos eles.
+  'processoAreaEtapa',
+  'processoArea',
   'empresa',
   // D-PROD-288: as unidades de conversão do produto saem antes dele (FK composta, Restrict).
   'produtoUnidadeConversao',
@@ -95,6 +99,9 @@ const ORDEM_DE_LIMPEZA = [
   'unidadeMedida',
   // P5.0 — TipoTarefa referencia GrupoAtividade (FK composta, Restrict).
   'tipoTarefa',
+  // ATIVIDADES-B: as etapas apontam para o tipo de atividade (RESTRICT); saem antes do modelo e do tipo.
+  'modeloProcessoEtapa',
+  'modeloProcesso',
   // ATIVIDADES-A: o tipo de tarefa aponta para o tipo de atividade (RESTRICT); os dois moram no grupo.
   'tipoAtividade',
   'grupoAtividade',

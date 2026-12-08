@@ -26,6 +26,7 @@ import FormularioCategoriaManejo, {
 } from "@/components/categorias-manejo/FormularioCategoriaManejo";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useOpcoesCurvaGanhoCategoria } from "@/hooks/useOpcoesCurvaGanhoCategoria";
+import RegraUaFazenda from "@/components/categorias-manejo/RegraUaFazenda";
 
 
 export default function CategoriasManejo() {
@@ -205,6 +206,7 @@ export default function CategoriasManejo() {
       controller={screenController}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
+      listBanner={controller.showForm ? null : <RegraUaFazenda empresaId={empresaSelecionadaId} />}
       deleteDialog={{
         title: "Excluir categoria de manejo",
         descriptionOne:

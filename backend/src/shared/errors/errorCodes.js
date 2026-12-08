@@ -320,11 +320,45 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   TIPO_ATIVIDADE_DELETE_BLOCKED: {
     http: 409,
-    meaning: 'tipo de atividade ligado a tipos de tarefa ("Gera atividade"); inative em vez de excluir',
+    meaning: 'tipo de atividade ligado a tipos de tarefa ("Gera atividade") ou a etapas de modelo de processo; inative em vez de excluir',
   },
   TIPO_ATIVIDADE_INVALIDO: {
     http: 422,
     meaning: 'regra do tipo de atividade recusada (details.field: dias_carencia | grupo_atividade_id | tipo_atividade_id; details.reason: obrigatorio | fora_da_faixa | inativo); nada foi gravado',
+  },
+  // ATIVIDADES-B — Modelo de processo (a receita do serviço em etapas).
+  MODELO_PROCESSO_NOT_FOUND: {
+    http: 404,
+    meaning: 'id não identifica modelo de processo deste tenant',
+  },
+  MODELO_PROCESSO_NAME_CONFLICT: {
+    http: 409,
+    meaning: 'já existe modelo de processo com este nome',
+  },
+  MODELO_PROCESSO_INVALIDO: {
+    http: 422,
+    meaning: 'regra do modelo de processo recusada (details.field: etapas | tipo_atividade_id; details.reason: sem_etapas | nao_encontrado — também de outro tenant, sem oráculo — | inativo | incompativel; details.etapa: o número da etapa); nada foi gravado',
+  },
+  // ATIVIDADES-C — Processo na área (o modelo aplicado num pasto, com a data de início).
+  MODELO_PROCESSO_DELETE_BLOCKED: {
+    http: 409,
+    meaning: 'modelo de processo já aplicado em área; inative em vez de excluir',
+  },
+  AREA_PASTAGEM_DELETE_BLOCKED: {
+    http: 409,
+    meaning: 'área com processo (aberto ou cancelado) não pode ser excluída (desativada); exclua o processo antes',
+  },
+  PROCESSO_AREA_NOT_FOUND: {
+    http: 404,
+    meaning: 'id não identifica processo deste tenant',
+  },
+  PROCESSO_AREA_INVALIDO: {
+    http: 422,
+    meaning: 'regra do processo na área recusada (details.reason: modelo_nao_encontrado | modelo_inativo | modelo_sem_etapas | tipo_inativo | area_nao_encontrada | area_inativa | area_outra_empresa | area_incompativel | area_sem_tamanho | area_trabalhada_invalida | area_trabalhada_varias | motivo_obrigatorio | cancelado; details.etapa ou details.area dizem qual); nada foi gravado',
+  },
+  PROCESSO_AREA_ABERTO_CONFLITO: {
+    http: 409,
+    meaning: 'a área já tem processo ABERTO (só 1 por área; details diz qual); nada foi gravado',
   },
   // D-PROD-200 — Lançamento de Atividades (Fatia 2): o CABEÇALHO (Atividade) e o
   // APONTAMENTO do dia/turno (AtividadeApontamento), contrato §10.

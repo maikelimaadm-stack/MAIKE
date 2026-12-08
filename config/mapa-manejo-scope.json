@@ -21,6 +21,8 @@
     "Produtos",
     "TiposTarefa",
     "TiposAtividade",
+    "ModelosProcesso",
+    "ProcessosArea",
     "UnidadesMedida",
     "Usuarios",
     "Permissoes",

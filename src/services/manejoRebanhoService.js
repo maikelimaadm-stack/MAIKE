@@ -164,7 +164,7 @@ export const registrarEnvioDoRebanho = () =>
     rotulo: rotuloDoComando,
     // O mapa relê o rebanho quando o manejo chega ao servidor (as mesmas chaves de `aposEscritaNoRebanho`) e o cocho:
     // D-PROD-440, o servidor grava as passagens do cocho na mesma transação do manejo.
-    atualiza: ['lotes', 'areas', 'movimentacoes', 'movimentacoesHistorico', 'descansoPastos', 'eventosSuplementacao', 'suplementacaoLote'],
+    atualiza: ['lotes', 'areas', 'movimentacoes', 'movimentacoesHistorico', 'descansoPastos', 'ocupacaoPastos', 'eventosSuplementacao', 'suplementacaoLote'],
     enviar: executarComandoDoRebanho,
   });
 

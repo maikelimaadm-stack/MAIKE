@@ -143,8 +143,10 @@ export const NOME_LEITURA = '20261115100000_leitura_cocho';
 // D-PROD-400: as 3 da migração do modelo do rebanho nascem no GREEN e saem nele (D-PROD-411): não contam.
 // D-PROD-392: e as 3 das tarefas no padrão de campo (EXPAND, depois da D-PROD-383).
 const TABELAS_DAS_TAREFAS = ['TarefaResponsavel', 'ComentarioTarefa', 'AnexoTarefa'];
-export const TABELAS_CRIADAS_NO_GREEN = Object.freeze([...TABELAS_DA_FORMULACAO, 'LEITURACOCHO', 'CADCULTURAS', 'MEDICAOFORRAGEM', 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', ...TABELAS_DAS_TAREFAS, 'CADANIMAISLINHA', 'TipoAtividade']);
-// ATIVIDADES-A: a TipoAtividade sai com a D-PROD-383 (TABELAS_APAGADAS_NO_GREEN) e volta, nova, na última EXPAND.
+export const TABELAS_CRIADAS_NO_GREEN = Object.freeze([...TABELAS_DA_FORMULACAO, 'LEITURACOCHO', 'CADCULTURAS', 'MEDICAOFORRAGEM', 'EntradaEstoque', 'EntradaEstoqueEvento', 'EntradaEstoqueItem', 'MotivoEntradaEstoque', 'MotivoSaidaEstoque', 'SaidaEstoque', 'SaidaEstoqueEvento', 'SaidaEstoqueItem', 'AjusteEstoque', 'AjusteEstoqueEvento', 'AjusteEstoqueItem', 'ProdutoUnidadeConversao', ...TABELAS_DAS_TAREFAS, 'CADANIMAISLINHA', 'TipoAtividade', 'ModeloProcesso', 'ModeloProcessoEtapa', 'ProcessoArea', 'ProcessoAreaEtapa']);
+// ATIVIDADES-A: a TipoAtividade sai com a D-PROD-383 (TABELAS_APAGADAS_NO_GREEN) e volta, nova, numa EXPAND posterior.
+// ATIVIDADES-B: e as 2 do modelo de processo (EXPAND).
+// ATIVIDADES-C: e as 2 do processo na área (EXPAND, a última).
 /** D-PROD-383: as 9 tabelas das atividades que existem na partida e a última CONTRACT apaga no GREEN. */
 export const TABELAS_APAGADAS_NO_GREEN = Object.freeze(['TipoAtividade', 'Atividade', 'AtividadeApontamento', 'AtividadeApontamentoProduto', 'AtividadeApontamentoProdutoConsumoLote', 'AtividadeApontamentoMaquina', 'AtividadeApontamentoMaoObra', 'AtividadeApontamentoServico', 'Servico']);
 /**
@@ -230,7 +232,13 @@ export const NOME_POSICAO_FATOR_CONSUMO = '20261207100000_posicao_rebanho_fator_
 export const NOME_TIPO_ATIVIDADE_CADASTRO = '20261208100000_tipo_atividade_cadastro';
 /** D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho (sai a coluna da LEITURACOCHO), também posterior (fora da partida). */
 export const NOME_LEITURA_COCHO_ACESSO = '20261209100000_leitura_cocho_acesso_contract';
-export const NOMES_DEPOIS_DO_CONTRACT = Object.freeze([NOME_CURVA_NA_CATEGORIA, NOME_PESO_OBJETIVO, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_BASE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_CONTROLE_LOTE, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA, NOME_REBANHO_CADANIMAIS, NOME_REBANHO_CADANIMAIS_CABECALHO, NOME_REBANHO_CADANIMAIS_RENOMES, NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO]);
+/** MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem (16 colunas anuláveis na Empresa, na CADCATEGORIA e na CADCULTURAS), também posterior (fora da partida). */
+export const NOME_UA_FORRAGEM = '20261210100000_ua_forragem';
+// ATIVIDADES-B (Modelo de processo): EXPAND, a 97ª, depois da UA e da forragem.
+export const NOME_MODELO_PROCESSO_CADASTRO = '20261211100000_modelo_processo_cadastro';
+// ATIVIDADES-C (Processo na área): EXPAND, a 98ª, depois do modelo de processo.
+export const NOME_PROCESSO_AREA = '20261212100000_processo_area';
+export const NOMES_DEPOIS_DO_CONTRACT = Object.freeze([NOME_CURVA_NA_CATEGORIA, NOME_PESO_OBJETIVO, NOME_FORMULACOES, NOME_LEITURA, NOME_FAIXA, NOME_BASE, NOME_CULTURAS, NOME_AREA_CULTURA, NOME_MEDICAO_FORRAGEM, NOME_DIAS_DESCANSO, NOME_ATIVIDADE_AREAS, NOME_ESTOQUE_ENTRADAS, NOME_ESTOQUE_ENTRADAS_MOTIVOS, NOME_ESTOQUE_SAIDAS, NOME_APONTAMENTO_DATA_TERMINO, NOME_ESTOQUE_AJUSTES, NOME_CAMPOS_POR_TIPO, NOME_REFORMA, NOME_PRODUTO_IMPLEMENTO, NOME_CONTROLE_LOTE, NOME_INSUMO_JATO, NOME_UNIDADES_CONVERSAO, NOME_BEM_PRODUTO, NOME_UNIDADE_CONVERTIDA, NOME_SINC_INDICES, NOME_DM, NOME_EUC, NOME_REMOVER_ATIVIDADES, NOME_TAREFAS_PADRAO_CAMPO, NOME_ENTRADA_ANIMAIS_LINHAS, NOME_REBANHO_MODELO_PASTO_CATEGORIA, NOME_REBANHO_CADANIMAIS, NOME_REBANHO_CADANIMAIS_CABECALHO, NOME_REBANHO_CADANIMAIS_RENOMES, NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO, NOME_UA_FORRAGEM, NOME_MODELO_PROCESSO_CADASTRO, NOME_PROCESSO_AREA]);
 export const NOMES_POSTERIORES_NA_PARTIDA = Object.freeze(
   readdirSync(MIGRATIONS, { withFileTypes: true })
     .filter((d) => d.isDirectory() && d.name > NOME_CONTRACT && !NOMES_DEPOIS_DO_CONTRACT.includes(d.name)).map((d) => d.name).sort()
@@ -282,8 +290,11 @@ export const COLUNAS = Object.freeze([
 export const COLUNAS_QUE_FICAM = Object.freeze([
   'id', 'cliente_id', 'empresa_id', 'nome', 'sigla', 'especie', 'sexo', 'idade_minima_meses', 'idade_maxima_meses', 'ativo', 'createdAt', 'updatedAt',
 ]);
-/** Depois de TODAS as migrations: as 12 e, no fim (attnum), a curva_ganho_id da D-PROD-195 e a peso_objetivo_kg da D-PROD-198. */
-export const COLUNAS_DEPOIS = Object.freeze([...COLUNAS_QUE_FICAM, 'curva_ganho_id', 'peso_objetivo_kg']);
+/**
+ * Depois de TODAS as migrations: as 12 e, no fim (attnum), a curva_ganho_id da D-PROD-195, a peso_objetivo_kg da
+ * D-PROD-198 e a ua_cabeca da MAIKE-UA-FORRAGEM.
+ */
+export const COLUNAS_DEPOIS = Object.freeze([...COLUNAS_QUE_FICAM, 'curva_ganho_id', 'peso_objetivo_kg', 'ua_cabeca']);
 /** As 28 colunas de CategoriaManejo antes da CONTRACT, na ordem física (o vínculo do ícone veio depois, em 20261029200000). */
 export const COLUNAS_ANTES = Object.freeze([
   'id', 'cliente_id', 'empresa_id', 'nome', 'sigla', 'especie', 'sexo', 'raca', 'idade_minima_meses', 'idade_maxima_meses',

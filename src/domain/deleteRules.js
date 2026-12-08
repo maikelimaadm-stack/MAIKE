@@ -26,6 +26,8 @@ export const ENTITY_LABELS = {
   GrupoAtividade: "grupo de atividades",
   TipoTarefa: "tipo de tarefa",
   TipoAtividade: "tipo de atividade",
+  ModeloProcesso: "modelo de processo",
+  ProcessoArea: "processo",
 };
 
 const EMPRESA_DEPENDENCIES = [

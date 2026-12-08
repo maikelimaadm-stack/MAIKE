@@ -36,8 +36,8 @@ beforeEach(async () => {
 });
 
 const CAMPOS_PUBLICOS = [
-  'altura_entrada_cm', 'altura_saida_cm', 'ativo', 'codigo', 'created_date', 'cultivar', 'dias_descanso', 'empresa_id', 'especie', 'id', 'nome',
-  'observacoes', 'tipo', 'updated_date',
+  'altura_entrada_cm', 'altura_saida_cm', 'ativo', 'codigo', 'created_date', 'crescimento_kg_ms_ha_dia', 'cultivar', 'dias_descanso', 'empresa_id', 'especie',
+  'id', 'kg_ms_por_cm', 'nome', 'observacoes', 'tipo', 'updated_date',
 ];
 
 const req = (metodo, url, token, payload) =>
