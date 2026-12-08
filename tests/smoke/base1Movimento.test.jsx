@@ -65,39 +65,73 @@ describe("movimento do design no motor Base1 (6.32)", () => {
     parar();
   });
 
-  it("aperto: o botão cede e volta com mola", () => {
+  it("aperto: a opção de lista cede e volta com mola; o botão fica com o toque do Design System (D-PROD-478)", () => {
     desligar = ligarMovimentoBase1();
     expect(movimentoBase1Ligado()).toBe(true);
-    document.body.innerHTML = '<div class="cadastro-b1 cadastro-b1--full-page"><button type="button" aria-label="Novo">+</button></div>';
-    const botao = screen.getByRole("button", { name: "Novo" });
-    retangulo(botao, { left: 10, top: 10, width: 40, height: 40 });
+    document.body.innerHTML =
+      '<div class="cadastro-b1 cadastro-b1--full-page"><div role="option" aria-label="Novo">Novo</div><button type="button" aria-label="Salvar">S</button></div>';
+    const opcao = screen.getByRole("option", { name: "Novo" });
+    retangulo(opcao, { left: 10, top: 10, width: 40, height: 40 });
 
-    ponteiro(botao, "pointerdown", { x: 30, y: 30 });
+    ponteiro(opcao, "pointerdown", { x: 30, y: 30 });
     expect(chamadas()[0]).toMatchObject({
-      alvo: botao,
-      quadros: [{ scale: "1" }, { scale: "0.9" }],
+      alvo: opcao,
+      quadros: [{ scale: "1" }, { scale: "0.97" }],
       opc: { duration: 110, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "forwards" },
     });
 
-    ponteiro(botao, "pointerup", { x: 30, y: 30 });
+    ponteiro(opcao, "pointerup", { x: 30, y: 30 });
     act(() => {
       vi.advanceTimersByTime(120);
     });
     const volta = chamadas().find((c) => c.opc.duration === 340);
-    expect(volta).toMatchObject({ alvo: botao, quadros: [{ scale: "0.9" }, { scale: "1" }], opc: { easing: "cubic-bezier(.3, 1.45, .45, 1)" } });
+    expect(volta).toMatchObject({ alvo: opcao, quadros: [{ scale: "0.97" }, { scale: "1" }], opc: { easing: "cubic-bezier(.3, 1.45, .45, 1)" } });
+
+    // o botão não encolhe por aqui: quem cuida dele é o toque do DS (incha como gota ou escurece)
+    animate.mockClear();
+    const botao = screen.getByRole("button", { name: "Salvar" });
+    retangulo(botao, { left: 100, top: 10, width: 40, height: 40 });
+    ponteiro(botao, "pointerdown", { x: 120, y: 30 });
+    ponteiro(botao, "pointerup", { x: 120, y: 30 });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(chamadas().filter((c) => c.alvo === botao)).toHaveLength(0);
   });
 
-  it("a mola segue no botão novo quando o React troca o nó (ex.: próximo registro)", () => {
+  it("a pílula de filtro é líquida inteira: incha e, ao soltar, balança como gota (D-PROD-478)", () => {
     desligar = ligarMovimentoBase1();
-    document.body.innerHTML = '<div class="cadastro-b1 cadastro-b1--full-page"><span id="nav"><button type="button" aria-label="Próximo registro">›</button></span></div>';
-    const velho = screen.getByRole("button", { name: "Próximo registro" });
+    document.body.innerHTML =
+      '<div class="cadastro-b1 cadastro-b1--full-page"><span class="b1-fr-chip"><button type="button" class="b1-fr-chip__btn" aria-label="Filtrar por situação">Situação</button></span></div>';
+    const botao = screen.getByRole("button", { name: "Filtrar por situação" });
+    const pilula = botao.parentElement;
+    retangulo(pilula, { left: 10, top: 10, width: 130, height: 34 });
+
+    ponteiro(botao, "pointerdown", { x: 30, y: 20 });
+    expect(chamadas()[0]).toMatchObject({ alvo: pilula, quadros: [{ scale: "1 1" }, { scale: "1.1 1.04" }], opc: { duration: 110, fill: "forwards" } });
+    ponteiro(botao, "pointerup", { x: 30, y: 20 });
+    act(() => {
+      vi.advanceTimersByTime(120);
+    });
+    const volta = chamadas().find((c) => c.opc.duration === 520);
+    expect(volta?.alvo).toBe(pilula);
+    expect(volta?.quadros[0]).toMatchObject({ offset: 0, scale: "1.1 1.04" });
+    expect(volta?.quadros.at(-1)).toMatchObject({ offset: 1, scale: "1 1" });
+    // o botão de dentro não é animado pelo script
+    expect(chamadas().filter((c) => c.alvo === botao)).toHaveLength(0);
+  });
+
+  it("a mola segue no nó novo quando o React troca o que foi apertado (ex.: a lista remonta)", () => {
+    desligar = ligarMovimentoBase1();
+    document.body.innerHTML = '<div class="cadastro-b1 cadastro-b1--full-page"><span id="nav"><div role="option" aria-label="Próximo registro">›</div></span></div>';
+    const velho = screen.getByRole("option", { name: "Próximo registro" });
     retangulo(velho, { left: 100, top: 20, width: 32, height: 32 });
     ponteiro(velho, "pointerdown", { x: 116, y: 36 });
     ponteiro(velho, "pointerup", { x: 116, y: 36 });
 
-    // O formulário remonta: botão igual, no mesmo lugar.
-    const novo = document.createElement("button");
-    novo.type = "button";
+    // A lista remonta: opção igual, no mesmo lugar.
+    const novo = document.createElement("div");
+    novo.setAttribute("role", "option");
     novo.setAttribute("aria-label", "Próximo registro");
     document.getElementById("nav").replaceChildren(novo);
     document.elementFromPoint = vi.fn(() => novo);
@@ -109,7 +143,7 @@ describe("movimento do design no motor Base1 (6.32)", () => {
     expect(volta?.alvo).toBe(novo);
   });
 
-  it("a janela nasce do botão (contorno + desfoque) e, ao fechar, uma cópia inerte volta para ele", async () => {
+  it("a janela nasce do botão como uma gota (D-PROD-478) e, ao fechar, uma cópia inerte volta para ele", async () => {
     desligar = ligarMovimentoBase1();
     document.body.innerHTML = '<div class="cadastro-b1 cadastro-b1--full-page"><button type="button" aria-label="Ordenar">Ordenar</button></div>';
     const botao = screen.getByRole("button", { name: "Ordenar" });
@@ -137,13 +171,20 @@ describe("movimento do design no motor Base1 (6.32)", () => {
     });
 
     const nasce = chamadas().find((c) => c.alvo === painel);
-    expect(nasce?.opc).toMatchObject({ duration: 460, fill: "backwards" });
-    // contorno de partida = o botão (encostado no topo da janela), raio 5 px
-    expect(nasce?.quadros[0]).toMatchObject({ offset: 0, clipPath: "inset(0px 160px 310px 0px round 5px)", opacity: 0.55, transform: "scale(.96)" });
-    expect(nasce?.quadros[2]).toMatchObject({ offset: 0.46, transform: "scale(1.022)" });
-    const desfoque = chamadas().find((c) => c.alvo === invólucro);
-    expect(desfoque?.quadros[0]).toMatchObject({ filter: "blur(11px)" });
-    expect(painel.style.transformOrigin).toBe("40px 5px");
+    expect(nasce?.opc).toMatchObject({ duration: 560, fill: "backwards" });
+    // a gota de partida = a janela INTEIRA encolhida até a largura do botão (80 de 240) e 44 px de altura (de 320),
+    // encostada no topo, redonda: os raios do recorte são 22 px divididos pela escala
+    const GOTA = { clipPath: "inset(0px 0px 0px 0px round 66px / 160px)", transform: "translate(0px, 0px) scale(0.333, 0.138)" };
+    expect(nasce?.quadros[0]).toMatchObject({ offset: 0, opacity: 0.6, ...GOTA });
+    // estica para os lados (em volta do ponto onde encosta no botão: x = 40), depois para baixo, e assenta
+    expect(nasce?.quadros[2]).toMatchObject({ offset: 0.48, transform: "translate(-1.8px, 0px) scale(1.045, 0.93)" });
+    expect(nasce?.quadros[3]).toMatchObject({ offset: 0.68, transform: "translate(0.7px, 0px) scale(0.982, 1.035)" });
+    expect(nasce?.quadros.at(-1)).toMatchObject({ offset: 1, opacity: 1, transform: "translate(0px, 0px) scale(1, 1)" });
+    // sem `filter` na janela nem no invólucro: com ele o vidro perdia o desfoque enquanto abria
+    expect(chamadas().find((c) => c.alvo === invólucro)).toBeUndefined();
+    expect(JSON.stringify(nasce?.quadros)).not.toContain("filter");
+    // a marca que avisa a gota do CSS (ds-movimento.css) para não repetir nesta janela
+    expect(painel.hasAttribute("data-mk-nasceu")).toBe(true);
 
     animate.mockClear();
     await act(async () => {
@@ -155,7 +196,7 @@ describe("movimento do design no motor Base1 (6.32)", () => {
     expect(fantasma?.hasAttribute("inert")).toBe(true);
     expect(fantasma?.querySelector("#radix-1, [data-testid]")).toBeNull();
     const volta = chamadas().find((c) => c.opc.duration === 210 && c.alvo !== fantasma);
-    expect(volta?.quadros.at(-1)).toMatchObject({ offset: 1, clipPath: "inset(0px 160px 310px 0px round 5px)", opacity: 0 });
+    expect(volta?.quadros.at(-1)).toMatchObject({ offset: 1, opacity: 0, ...GOTA });
 
     act(() => {
       vi.advanceTimersByTime(220);

@@ -22,7 +22,7 @@ A decisão está na [D-PROD-462](./DECISIONS.md) e o relatório da missão em
    44px, campo 48px. Use `--ds-h-botao`, `--ds-h-campo`, `--ds-h-compacto` e `--ds-h-icone`, que já trocam sozinhos no celular.
 6. **Igual no app e no site (R14).** Nada do Design System pergunta pela plataforma. A única coisa que depende do
    aparelho é o vidro em aparelho fraco (`html.ds-sem-vidro`), que vale igual no app e no site. O toque dos botões e
-   a mola ao abrir (D-PROD-473) também valem igual no app do iPhone, no app do Android e no site.
+   a gota ao abrir (D-PROD-473, D-PROD-478) também valem igual no app do iPhone, no app do Android e no site.
 7. **Sem nome de outro aplicativo (R13).** Chame de "vidro", "Design System G3", "tema escuro".
 
 ## Tokens (`src/styles/ds-tokens.css`)
@@ -38,12 +38,12 @@ funciona nos dois temas sem nenhuma regra a mais.
 | Acento | `--ds-acento`, `--ds-acento-hover`, `--ds-acento-press`, `--ds-acento-texto`, `--ds-acento-sobre`, `--ds-acento-anel` | o único verde (regra 2) |
 | Semânticas | `--ds-erro`, `--ds-erro-anel`, `--ds-erro-fundo`, `--ds-erro-borda`, `--ds-aviso*`, `--ds-info*` | erro, aviso (âmbar) e informação (azul) |
 | Estados | `--ds-botao-hover`, `--ds-trilho`, `--ds-bola`, `--ds-realce` | hover do secundário; trilho e bola do interruptor (e a alça da folha); realce claro que some no escuro |
-| Raios | `--ds-r-campo` 14, `--ds-r-pill` 999, `--ds-r-card` 16, `--ds-r-card-desktop` 22, `--ds-r-menu` 14, `--ds-r-painel` 20, `--ds-r-janela` 28, `--ds-r-header` 24, `--ds-r-nav` 18, `--ds-r-header-cel` 22, `--ds-r-barra-baixo` 28, `--ds-r-check` 6 | |
-| Sombras | `--ds-s1` (botão), `--ds-s-campo`, `--ds-s2` (menu), `--ds-s3` (painel/janela), `--ds-s-barra`, `--ds-s-header`, `--ds-s-barra-baixo`, `--ds-s-flutuante` (botão sobre o mapa), `--ds-s-folha` (folha de baixo) | nenhuma com `inset` |
+| Raios | `--ds-r-campo` 14, `--ds-r-pill` 999, `--ds-r-card` 16, `--ds-r-card-desktop` 22, `--ds-r-menu` 22 (a gota aberta; D-PROD-478), `--ds-r-painel` 20, `--ds-r-janela` 28, `--ds-r-header` 24, `--ds-r-nav` 18, `--ds-r-header-cel` 22, `--ds-r-barra-baixo` 28, `--ds-r-check` 6 | |
+| Sombras | `--ds-s1` (botão), `--ds-s-campo`, `--ds-s2` (menu), `--ds-s3` (painel/janela), `--ds-s-barra`, `--ds-s-header`, `--ds-s-barra-baixo`, `--ds-s-flutuante` (botão sobre o mapa), `--ds-s-folha` (folha de baixo), `--ds-s-vidro` (vidro), `--ds-s-gota` (opções abertas; D-PROD-478) | nenhuma com `inset` |
 | Vidro | `--ds-vidro`, `--ds-vidro-barra`, `--ds-vidro-baixo`, `--ds-vidro-forte`, `--ds-vidro-menu`, `--ds-vidro-borda`, `--ds-vidro-botao`, `--ds-vidro-aceso`, `--ds-vidro-brilho`, `--ds-vidro-lente`, `--ds-s-vidro`, `--ds-blur`, `--ds-blur-barra`, `--ds-blur-cartao`, `--ds-blur-menu`, `--ds-blur-botao` | barras flutuantes; opções (`--ds-vidro-menu` + `--ds-blur-menu`); folha de baixo e janelas (`--ds-vidro-forte` + `--ds-blur`); botões de vidro (`--ds-vidro-botao` + `--ds-blur-botao`, borda de luz `--ds-vidro-brilho`, apertado `--ds-vidro-aceso`; D-PROD-476) |
 | Tipografia | `--ds-fonte` (Inter, com DM Sans e a fonte do aparelho de reserva), `--ds-tracking`, `--ds-t-*` (tamanhos), `--ds-peso-*` | |
 | Tamanhos | `--ds-h-botao`, `--ds-h-campo`, `--ds-h-compacto`, `--ds-h-icone` | 32/40 no computador, 44/48 no celular |
-| Movimento | `--ds-dur` (120ms), `--ds-mola`, `--ds-mola-suave`, `--ds-dur-abrir` (280ms), `--ds-dur-fechar` (160ms), `--ds-dur-apertar` (90ms), `--ds-dur-soltar` (320ms), `--ds-dur-apagar` (40ms), `--ds-dur-acender` (240ms) | transições; abrir com mola (D-PROD-473) e o toque dos botões (D-PROD-476) |
+| Movimento | `--ds-dur` (120ms), `--ds-mola`, `--ds-mola-suave`, `--ds-dur-abrir` (280ms), `--ds-dur-fechar` (160ms), `--ds-dur-apertar` (90ms), `--ds-dur-soltar` (320ms), `--ds-dur-apagar` (40ms), `--ds-dur-acender` (240ms), `--ds-dur-gota` (460ms), `--ds-dur-gota-fechar` (180ms), `--ds-dur-gota-soltar` (520ms), `--ds-curva-gota` | transições; o toque dos botões (D-PROD-476); a gota ao abrir e o botão líquido (D-PROD-478) |
 
 Precisa de um tom que não existe? Crie o token em `ds-tokens.css` **nos dois temas** (o claro em `:root` e o escuro em
 `[data-tema="escuro"]`) e use o token. Não escreva a cor na regra.
@@ -65,7 +65,7 @@ Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS 
 | `ds-navegacao.css` | menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo, cabeçalhos |
 | `ds-vidro.css` | vidro das barras flutuantes (cabeçalho e menu do computador, cabeçalho e barra de baixo do celular), das opções, da folha de baixo e das janelas |
 | `ds-mapa.css` | painéis do Mapa Geral (lado direito no computador, folha no celular) e o cromo do mapa |
-| `ds-movimento.css` | abrir as opções com mola, a entrada das janelas e o toque dos botões (D-PROD-473) |
+| `ds-movimento.css` | abrir as opções como gota, a entrada das janelas, o toque dos botões e o botão líquido (D-PROD-473, D-PROD-476, D-PROD-478) |
 | `ds-tema-escuro.css` | classes de cor do Tailwind mais usadas, só com `data-tema="escuro"` |
 | `ds-legado.css` | ponte dos tokens antigos para os `--ds-*` |
 
@@ -89,7 +89,7 @@ Use os componentes que já existem; eles vêm com o desenho do DS.
 | Segmentado | `.view-seg` | desenho de antes do DS (pedido do proprietário); cores nos tokens |
 | Status | `<Badge tom="ok\|aviso\|erro\|info\|neutro">` (`.ds-selo`) | ponto colorido + texto, sem fundo cheio |
 | Interruptor / caixa | `.mk-ios-switch`, `<Checkbox>` (`.ds-check`), `MgCheck` | ligado/marcada em `--ds-acento` |
-| Menu e popover | `<DropdownMenu>`, `<Popover>` (`.ds-menu`), `.fpop` | sólido, borda `--ds-borda`, raio `--ds-r-menu`, sombra `--ds-s2` |
+| Menu e popover | `<DropdownMenu>`, `<Popover>` (`.ds-menu`), `.fpop` | vidro (`--ds-vidro-menu`), borda de luz `--ds-vidro-brilho`, raio `--ds-r-menu`, sombra `--ds-s-gota`; abre como gota (D-PROD-478) |
 | Janela | `<Dialog>` (`.ds-janela`) | sólida, título 700 |
 | Folha de baixo | `.mk-sheet` | sólida, raio 20 em cima, alça `--ds-trilho` |
 | Abas | `Base1PanelTabs` | ativa = cápsula `--ds-superficie-3` |
@@ -101,7 +101,8 @@ Têm vidro (fundo translúcido com desfoque):
 
 1. o cabeçalho do computador;
 2. o menu superior;
-3. o cabeçalho do celular (`.mk-mhdr`);
+3. os botões do cabeçalho do celular (`.mk-mhdr`): desde a D-PROD-478 o cabeçalho não tem barra, o título fica solto
+   sobre a tela e cada botão (voltar, usuário, ✕, ações) é uma gota de vidro separada; o ✓ Salvar continua verde;
 4. a barra de navegação de baixo do celular (`.mk-tabbar`);
 5. as opções (D-PROD-473): menus (`.mk-menu`, `.mg-b1-glass-pop`), popovers (`<PopoverContent>`, `.fpop`, `.fpc--pop`),
    listas de escolha (`.mk-select` fora do celular, `.mk-sel-pop.b1-lista-pop`), calendário e submenu do topo:
@@ -134,19 +135,32 @@ superfície sólida, sem nenhuma regra na tela, quando:
 Para pôr vidro numa barra ou opção nova, use os tokens `--ds-vidro*` e `--ds-blur*`: os casos acima já trocam os tokens
 por sólidos.
 
-## Movimento e toque (D-PROD-473, D-PROD-476)
+## Movimento e toque (D-PROD-473, D-PROD-476, D-PROD-478)
 
 Em `ds-movimento.css`, igual no app do iPhone, no app do Android e no site:
 
-- **Abrir as opções:** menus, popovers, listas de escolha, calendário e submenu do topo surgem do ponto de onde foram
-  abertos, crescendo de 90% com a mola (`--ds-mola`, `--ds-dur-abrir`). Os que fecham com `data-state="closed"` somem
-  rápido (`--ds-dur-fechar`). A lista do `<Select>` no celular é folha de baixo e sobe como folha.
+- **Abrir as opções, como uma gota (D-PROD-478):** menus, popovers, listas de escolha, calendário e submenu do topo
+  nascem pequenos no ponto de onde foram chamados, esticam para os lados, depois para baixo, e assentam
+  (`ds-gota-abrir`, `--ds-dur-gota`, `--ds-curva-gota`); o que está escrito aparece logo depois da forma. Os que fecham
+  com `data-state="closed"` voltam depressa para o ponto de origem (`--ds-dur-gota-fechar`). A lista do `<Select>` no
+  celular é folha de baixo e sobe como folha.
+- **Uma gota só por janela:** nas telas de cadastro, a janela nasce do contorno do próprio botão pelo script
+  `src/components/cadastro/base1/movimentoBase1.js` (a janela inteira começa redonda, do tamanho do botão) e leva
+  `data-mk-nasceu`; nela a gota do CSS e as animações antigas do componente não rodam. Não ponha `filter` numa janela
+  de vidro nem no que está em volta dela: a caixa com `filter` prende o desfoque e o fundo aparece nítido.
+- **O submenu do topo** já está na página, escondido: a gota dele roda quando o mouse chega no item
+  (`.group:hover > .mk-topnav-sub`).
 - **Janelas:** a entrada do componente, com a mola.
 - **Folha de baixo:** já sobe com a curva do aparelho (`maike-mobile-shell.css`); não muda.
 - **Toque dos botões, como no iPhone (D-PROD-476):** o botão escurece na hora em que o dedo encosta (40% em
-  `--ds-dur-apagar`) e clareia devagar ao soltar (`--ds-dur-acender`). O botão de vidro (redondos do mapa e do
-  cabeçalho, abas da barra de baixo) não escurece: cresce como uma bolha (112%; aba, 108%) e clareia, e volta com a
-  mola. O botão grande (linha, cartão, botão da largura da tela) escurece menos (70%) e encolhe para 98%.
+  `--ds-dur-apagar`) e clareia devagar ao soltar (`--ds-dur-acender`). O botão grande (linha, cartão, botão da largura
+  da tela) escurece menos (70%) e encolhe para 98%.
+- **Botão líquido (D-PROD-478):** o botão que flutua (redondos do mapa, do cabeçalho do celular e das listas, o +
+  flutuante e as opções dele, fechar e novo da folha, pílulas de filtro, abas da barra de baixo) não escurece: incha
+  achatando um pouco (115% × 109%; os compridos, 110% × 104%) e, ao soltar, balança como uma gota até assentar
+  (`ds-gota-apertar`, `ds-gota-soltar`, `--ds-dur-gota-soltar`). Para um botão flutuante novo ser líquido, ponha a
+  classe dele nas listas da seção 3 de `ds-movimento.css`. A pílula de filtro (`.b1-fr-chip`, um `<span>` em volta dos
+  botões dela) incha inteira pelo script das telas de cadastro. A lente da aba ativa cai como gota quando a aba muda.
   `src/lib/tema/toque.js` marca o botão (`data-ds-toque`) com dedo, mouse e caneta; com o dedo espera 60ms, para quem
   começa a rolar a tela num botão não ver o botão reagir. Ficam fora: botão desligado, campos, itens de menu e de
   lista, abas, interruptores, caixas de seleção e quem tiver `data-sem-toque`.

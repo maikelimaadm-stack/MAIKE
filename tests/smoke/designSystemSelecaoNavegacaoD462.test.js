@@ -136,12 +136,12 @@ describe("S5: interruptor e caixa de seleção", () => {
 });
 
 describe("N2: menus e popovers", () => {
-  it("um cartão só: borda, raio de menu, s2; o fundo é o vidro das opções (D-PROD-473, em ds-vidro.css)", () => {
+  it("um cartão só: borda de luz, raio de menu, sombra da gota (D-PROD-478); o fundo é o vidro das opções (D-PROD-473, em ds-vidro.css)", () => {
     const b = bloco(navegacao, [".mk-menu", ".mk-topnav-sub", ".mg-b1-glass-pop:not(.mg-pill-select-panel)", ".b1ref .fpop"]);
     expect(b).not.toContain("background: var(--ds-superficie) !important");
-    expect(b).toContain("border: 1px solid var(--ds-borda) !important");
+    expect(b).toContain("border: 1px solid var(--ds-vidro-brilho) !important");
     expect(b).toContain("border-radius: var(--ds-r-menu) !important");
-    expect(b).toContain("box-shadow: var(--ds-s2) !important");
+    expect(b).toContain("box-shadow: var(--ds-s-gota) !important");
     expect(b).not.toContain("backdrop-filter: none !important");
     const vidro = ler("src/styles/ds-vidro.css");
     expect(vidro).toContain("background: var(--ds-vidro-menu) !important");
