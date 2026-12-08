@@ -276,6 +276,22 @@ export const reabrirEtapaProcessoArea = async (id, etapaId) => {
   return runProviderCall(() => processoAreaPort.reabrirEtapa(id, etapaId), { ...contexto, details: { id, etapaId } });
 };
 
+// ── ATIVIDADES-E1: as opções do formulário (produto da fazenda e depósito) para o modelo e o Lançar. ──
+
+/** @param {string} empresaId */
+export const listarOpcoesProdutosProcesso = async (empresaId) => {
+  const contexto = ctx('opcoesProdutosProcessoArea');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesProdutos(empresaId), { ...contexto, details: { empresaId } }));
+  return Array.isArray(r?.itens) ? r.itens : [];
+};
+
+export const listarOpcoesLocaisProcesso = async () => {
+  const contexto = ctx('opcoesLocaisProcessoArea');
+  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesLocais(), contexto));
+  return Array.isArray(r?.itens) ? r.itens : [];
+};
+
 /**
  * Sincroniza referências denormalizadas após renomear um cadastro de tarefa.
  *

@@ -218,6 +218,11 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // apontamentos; sem a migration `20261213100000_apontamento_atividade`, `/processos-area` responde 500.
   ['ProcessoAreaEtapa', 'situacao'],
   ['ApontamentoAtividade', 'processo_area_etapa_id'],
+  // ATIVIDADES-E1 (Produtos na atividade): a lista de processos lê os produtos previstos e gastos e só os apontamentos
+  // não excluídos; sem a migration `20261214100000_atividades_produtos`, `/processos-area` responde 500.
+  ['ApontamentoAtividade', 'excluido_em'],
+  ['ProcessoAreaEtapaProduto', 'produto_id'],
+  ['ApontamentoAtividadeProduto', 'movimentacao_estoque_id'],
 ]);
 
 /**

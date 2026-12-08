@@ -226,17 +226,24 @@ const MENSAGENS_MODELO_PROCESSO_INVALIDO = Object.freeze({
   nao_encontrado: 'o tipo de atividade não foi encontrado: escolha outro',
   inativo: 'o tipo de atividade está inativo: troque a etapa',
   incompativel: 'o tipo de atividade não serve para o "Vale para" do modelo: troque a etapa',
+  // ATIVIDADES-E1: os produtos previstos da etapa.
+  produto_nao_pedido: 'o tipo de atividade desta etapa não pede produto: tire os produtos',
+  produtos_demais: 'no máximo 20 produtos previstos por etapa',
+  produto_inexistente: 'o produto não foi encontrado: escolha outro',
+  produto_inativo: 'o produto está inativo: escolha outro',
+  produto_repetido: 'o mesmo produto aparece duas vezes: deixe uma só',
+  dose_invalida: 'a dose por ha precisa ser maior que zero, com até 4 casas',
 });
 
 /**
  * ATIVIDADES-B — regra do Modelo de processo recusada. A frase diz QUAL etapa (`details.etapa`).
  * Tipo de atividade de outro tenant é `nao_encontrado`, como o inexistente (sem oráculo).
- * @param {'sem_etapas'|'nao_encontrado'|'inativo'|'incompativel'} reason
+ * @param {'sem_etapas'|'nao_encontrado'|'inativo'|'incompativel'|'produto_nao_pedido'|'produtos_demais'|'produto_inexistente'|'produto_inativo'|'produto_repetido'|'dose_invalida'} reason
  * @param {number} [etapa] número da etapa (1..n)
  */
 export const modeloProcessoInvalido = (reason, etapa) => {
   const frase = MENSAGENS_MODELO_PROCESSO_INVALIDO[reason] ?? 'modelo de processo recusado';
-  const field = reason === 'sem_etapas' ? 'etapas' : 'tipo_atividade_id';
+  const field = reason === 'sem_etapas' ? 'etapas' : reason.startsWith('produto') || reason === 'dose_invalida' ? 'produtos' : 'tipo_atividade_id';
   return new AppError(
     'MODELO_PROCESSO_INVALIDO',
     `${etapa ? `etapa ${etapa}: ` : ''}${frase}; nada foi gravado`,
@@ -294,6 +301,15 @@ const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
   etapa_nao_pulada: 'a etapa não está pulada',
   inicio_depois_apontamento: (o) => `a data de início não pode ficar depois do primeiro apontamento (${dataBr(o.primeiro_apontamento)})`,
   area_trabalhada_abaixo_lancado: (o) => `a área trabalhada não pode ficar abaixo do que já foi lançado em ha numa etapa (${numeroBr(o.lancado_ha)} ha)`,
+  // ATIVIDADES-E1 — o produto gasto no apontamento (cada linha é uma saída do estoque).
+  produto_nao_pedido: 'o tipo de atividade desta etapa não pede produto: tire os produtos',
+  produtos_demais: 'no máximo 20 produtos por lançamento',
+  produto_inexistente: 'o produto não foi encontrado nesta fazenda: escolha outro',
+  produto_inativo: 'o produto está inativo: escolha outro',
+  produto_quantidade_invalida: 'a quantidade do produto tem de ser maior que zero',
+  par_duplicado: 'o mesmo produto aparece duas vezes saindo do mesmo depósito: junte numa linha só',
+  operation_id_obrigatorio: 'o lançamento com produto precisa da operation_id',
+  data_com_produto: 'o apontamento tem produto: para mudar a data, exclua e lance de novo',
 });
 
 /** `AAAA-MM-DD` → `DD/MM/AAAA`. @param {unknown} d */
@@ -330,7 +346,13 @@ export const processoAreaInvalido = (reason, onde = {}) => {
                   ? 'concluiu_etapa'
                   : reason.startsWith('inicio_')
                     ? 'data_inicio'
-                    : 'situacao';
+                    : reason.startsWith('produto') || reason === 'par_duplicado'
+                      ? 'produtos'
+                      : reason === 'operation_id_obrigatorio'
+                        ? 'operation_id'
+                        : reason === 'data_com_produto'
+                          ? 'data'
+                          : 'situacao';
   return new AppError('PROCESSO_AREA_INVALIDO', `${prefixo}${frase}; nada foi gravado`, {
     details: { field, reason, ...onde },
   });
@@ -342,6 +364,18 @@ export const processoAreaDeleteBlocked = () =>
     'PROCESSO_AREA_DELETE_BLOCKED',
     'este processo já tem apontamento e não pode ser excluído; cancele o processo (o histórico fica)',
     { details: { motivo: 'apontamento' } }
+  );
+
+/**
+ * ATIVIDADES-E1 — o produto teve outro movimento no depósito depois da saída do apontamento: a edição dos produtos
+ * não é possível (a exclusão recalcula; a edição não). A mesma regra da saída manual.
+ * @param {Record<string, any>} extra
+ */
+export const apontamentoProdutoMovimentoPosterior = (extra) =>
+  new AppError(
+    'APONTAMENTO_PRODUTO_MOVIMENTO_POSTERIOR',
+    'o produto já teve outro movimento neste depósito depois deste apontamento; a edição dos produtos não é possível: exclua o apontamento e lance de novo; nada foi alterado',
+    { details: { field: 'produtos', reason: 'movimento_posterior', ...extra } }
   );
 
 export const apontamentoAtividadeNotFound = (message, options) =>

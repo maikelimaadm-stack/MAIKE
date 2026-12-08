@@ -11,7 +11,12 @@ const SELECAO_ETAPA = Object.freeze({
   tipo_atividade_nome: true,
   dias_apos_anterior: true,
   observacao: true,
-  tipoAtividade: { select: { ativo: true, vale_para: true } },
+  tipoAtividade: { select: { ativo: true, vale_para: true, pede_produto: true } },
+  // ATIVIDADES-E1: os produtos previstos da etapa, com a dose por ha.
+  produtos: {
+    select: { id: true, ordem: true, produto_id: true, dose_por_ha: true, produto: { select: { nome_produto: true, unidade_principal_estoque: true, ativo: true, empresa_id: true } } },
+    orderBy: { ordem: /** @type {const} */ ('asc') },
+  },
 });
 
 const SELECAO = Object.freeze({
@@ -68,8 +73,12 @@ export const existeModeloProcessoComNome = async (clienteId, nomeNormalizado, ig
 export const buscarTiposAtividadeDasEtapas = async (tx, clienteId, ids) =>
   tx.tipoAtividade.findMany({
     where: { cliente_id: clienteId, id: { in: ids } },
-    select: { id: true, nome: true, ativo: true, vale_para: true },
+    select: { id: true, nome: true, ativo: true, vale_para: true, pede_produto: true },
   });
+
+/** ATIVIDADES-E1: os produtos pedidos nas etapas, deste cliente. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string[]} ids */
+export const buscarProdutosDasEtapas = async (tx, clienteId, ids) =>
+  ids.length ? tx.produto.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, ativo: true } }) : [];
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {any} dados */
 export const inserirModeloProcesso = async (tx, dados) => tx.modeloProcesso.create({ data: dados, select: { id: true } });
@@ -79,15 +88,33 @@ export const atualizarModeloProcessoPorId = async (tx, clienteId, id, dados) =>
   tx.modeloProcesso.update({ where: { cliente_id_id: { cliente_id: clienteId, id } }, data: dados, select: { id: true } });
 
 /**
- * Troca a lista INTEIRA de etapas do modelo (dentro da transação de quem chama).
+ * Troca a lista INTEIRA de etapas do modelo (dentro da transação de quem chama). Os produtos previstos saem junto
+ * (CASCADE) e voltam com as etapas novas (ATIVIDADES-E1).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} modeloId
- * @param {Array<{ordem: number, tipo_atividade_id: string, tipo_atividade_nome: string, dias_apos_anterior: number, observacao: string|null}>} etapas
+ * @param {Array<{ordem: number, tipo_atividade_id: string, tipo_atividade_nome: string, dias_apos_anterior: number, observacao: string|null, produtos?: Array<{ordem: number, produto_id: string, dose_por_ha: string}>}>} etapas
  */
+/** A etapa sem a lista de produtos (que vai para a tabela própria). @param {Record<string, any>} etapa */
+const semProdutos = (etapa) => {
+  const copia = { ...etapa };
+  delete copia.produtos;
+  return copia;
+};
+
 export const substituirEtapas = async (tx, clienteId, modeloId, etapas) => {
   await tx.modeloProcessoEtapa.deleteMany({ where: { cliente_id: clienteId, modelo_processo_id: modeloId } });
-  await tx.modeloProcessoEtapa.createMany({
-    data: etapas.map((etapa) => ({ ...etapa, cliente_id: clienteId, modelo_processo_id: modeloId })),
-  });
+  const comProdutos = etapas.some((etapa) => etapa.produtos?.length);
+  if (!comProdutos) {
+    await tx.modeloProcessoEtapa.createMany({
+      data: etapas.map((etapa) => ({ ...semProdutos(etapa), cliente_id: clienteId, modelo_processo_id: modeloId })),
+    });
+    return;
+  }
+  const linhas = [];
+  for (const { produtos = [], ...etapa } of etapas) {
+    const { id } = await tx.modeloProcessoEtapa.create({ data: { ...etapa, cliente_id: clienteId, modelo_processo_id: modeloId }, select: { id: true } });
+    for (const produto of produtos) linhas.push({ ...produto, cliente_id: clienteId, modelo_processo_etapa_id: id });
+  }
+  if (linhas.length) await tx.modeloProcessoEtapaProduto.createMany({ data: linhas });
 };
 
 /** As etapas saem junto (FK ON DELETE CASCADE). @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id */

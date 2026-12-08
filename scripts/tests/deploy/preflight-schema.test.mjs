@@ -157,6 +157,10 @@ const COLUNAS_OK = [
   // ATIVIDADES-D: a situação da etapa e o apontamento do dia.
   { table_name: 'ProcessoAreaEtapa', column_name: 'situacao' },
   { table_name: 'ApontamentoAtividade', column_name: 'processo_area_etapa_id' },
+  // ATIVIDADES-E1: os produtos na atividade e a exclusão lógica do apontamento.
+  { table_name: 'ApontamentoAtividade', column_name: 'excluido_em' },
+  { table_name: 'ProcessoAreaEtapaProduto', column_name: 'produto_id' },
+  { table_name: 'ApontamentoAtividadeProduto', column_name: 'movimentacao_estoque_id' },
 ];
 const TABELAS_OK = TABELAS_PROTEGIDAS.map((tabela) => ({ tabela, rls: true }));
 const PAPEIS_OK = { clientes_com_usuario_ativo: 1, administradores_ativos: 1, clientes_sem_administrador: 0 };

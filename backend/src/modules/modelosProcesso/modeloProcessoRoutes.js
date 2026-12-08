@@ -4,7 +4,18 @@
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
-import { listar, criar, atualizar, excluir, VALE_PARA, DIAS_APOS_ANTERIOR_MAX } from './modeloProcessoService.js';
+import { listar, criar, atualizar, excluir, VALE_PARA, DIAS_APOS_ANTERIOR_MAX, PADRAO_DOSE } from './modeloProcessoService.js';
+
+/** ATIVIDADES-E1: produto previsto da etapa (a dose em texto decimal; o limite de 20 é conferido no serviço, com a frase). */
+const PRODUTO_PREVISTO = Object.freeze({
+  type: 'object',
+  required: ['produto_id', 'dose_por_ha'],
+  additionalProperties: false,
+  properties: {
+    produto_id: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
+    dose_por_ha: { type: 'string', pattern: PADRAO_DOSE.source },
+  },
+});
 
 const ETAPA = Object.freeze({
   type: 'object',
@@ -14,6 +25,7 @@ const ETAPA = Object.freeze({
     tipo_atividade_id: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
     dias_apos_anterior: { type: 'integer', minimum: 0, maximum: DIAS_APOS_ANTERIOR_MAX },
     observacao: { type: ['string', 'null'], maxLength: 2000 },
+    produtos: { type: 'array', maxItems: 50, items: PRODUTO_PREVISTO },
   },
 });
 

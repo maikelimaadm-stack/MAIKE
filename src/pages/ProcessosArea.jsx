@@ -44,6 +44,8 @@ import {
   cancelarProcesso,
   excluirProcessosArea,
   lancarApontamento,
+  listarProdutosParaProcesso,
+  listarDepositosParaProcesso,
   editarApontamento,
   excluirApontamento,
   pularEtapa,
@@ -93,6 +95,21 @@ export default function ProcessosArea() {
     /** @type {{ tipo: keyof typeof TEXTOS_DA_ACAO, processo: any, etapa: any, apontamento?: any } | null} */ (null),
   );
   const [erroDialogoEtapa, setErroDialogoEtapa] = useState(/** @type {string|null} */ (null));
+
+  // ATIVIDADES-E1: as opções das linhas de produto do Lançar (só quando a janela de lançar/editar está aberta).
+  const precisaOpcoesProduto = dialogoEtapa?.tipo === "lancar" || dialogoEtapa?.tipo === "editar";
+  const { data: produtosDaFazenda = [] } = useQuery({
+    queryKey: ["processos-area-opcoes-produtos", empresaId],
+    queryFn: () => listarProdutosParaProcesso(String(empresaId)),
+    enabled: Boolean(empresaId) && precisaOpcoesProduto,
+    staleTime: 60_000,
+  });
+  const { data: depositos = [] } = useQuery({
+    queryKey: ["processos-area-opcoes-locais"],
+    queryFn: () => listarDepositosParaProcesso(),
+    enabled: precisaOpcoesProduto,
+    staleTime: 60_000,
+  });
 
   const chaveTodos = useMemo(() => [QUERY_RAIZ, empresaId, "todos"], [empresaId]);
   const lerTodos = useCallback(
@@ -527,6 +544,8 @@ export default function ProcessosArea() {
           processo={processo}
           etapa={etapa}
           apontamento={tipo === "editar" ? apontamento : null}
+          produtosDaFazenda={produtosDaFazenda}
+          depositos={depositos}
           onConfirmar={(dados) => enviarDialogoEtapa({ dados })}
         />
       );
@@ -551,7 +570,9 @@ export default function ProcessosArea() {
       },
       excluir: {
         titulo: "Excluir lançamento",
-        texto: `Excluir o lançamento ${resumoDoApontamento(apontamento, etapa)} da ${nome}? Não dá para desfazer.`,
+        texto: (apontamento?.produtos ?? []).length
+          ? `Excluir o lançamento ${resumoDoApontamento(apontamento, etapa)} da ${nome}? Os produtos gastos voltam para o estoque. Não dá para desfazer.`
+          : `Excluir o lançamento ${resumoDoApontamento(apontamento, etapa)} da ${nome}? Não dá para desfazer.`,
         rotulo: "Excluir lançamento",
         perigo: true,
       },
