@@ -6,6 +6,10 @@
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
+import { AppError } from '../../shared/errors/AppError.js';
+import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoqueRegras.js';
+import { opcoesProdutos, opcoesLocais } from '../estoqueEntradas/entradaEstoqueService.js';
+import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { listar, criar, atualizar, cancelar, excluir } from './processoAreaService.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
 
@@ -93,6 +97,36 @@ const ID_APONTAMENTO = Object.freeze({
   properties: { id: { type: 'string', minLength: 1, maxLength: 64 }, apontamentoId: { type: 'string', minLength: 1, maxLength: 64 } },
 });
 
+/**
+ * ATIVIDADES-E1 — produto gasto: cada linha é uma saída do estoque. A quantidade é TEXTO decimal (até 4 casas), como na
+ * saída manual; o teto de 20 linhas e "maior que zero" são conferidos no serviço, com a frase clara (422).
+ */
+const PRODUTO_GASTO = Object.freeze({
+  type: 'object',
+  required: ['produto_id', 'local_estoque_id', 'unidade', 'quantidade'],
+  additionalProperties: false,
+  properties: {
+    produto_id: ID_TEXTO,
+    local_estoque_id: ID_TEXTO,
+    unidade: { type: 'string', minLength: 1, maxLength: 8 },
+    quantidade: { type: 'string', pattern: PADRAO_DECIMAL.source },
+  },
+});
+const PRODUTOS = Object.freeze({ type: 'array', maxItems: 50, items: PRODUTO_GASTO });
+const OPERATION_ID = Object.freeze({ type: 'string', pattern: PADRAO_OPERATION_ID.source });
+
+/** Decimal só como TEXTO (nunca número do JSON, já corrompido pelo float), como na saída manual. @param {any} request */
+const recusarQuantidadeNumero = async (request) => {
+  const produtos = request.body && typeof request.body === 'object' && Array.isArray(request.body.produtos) ? request.body.produtos : [];
+  for (const item of produtos) {
+    if (item && typeof item === 'object' && item.quantidade !== undefined && item.quantidade !== null && typeof item.quantidade !== 'string') {
+      throw new AppError('REQUEST_VALIDATION_FAILED', 'quantidade do produto deve ser texto decimal (ex.: "80.5"), nunca número', {
+        details: { field: 'quantidade', reason: 'valor_deve_ser_texto', campo: 'quantidade' },
+      });
+    }
+  }
+};
+
 /** Sem situação, empresa nem usuário: o servidor decide (additionalProperties: false recusa com 400). */
 const LANCAR_SCHEMA = {
   params: ID_ETAPA,
@@ -100,7 +134,14 @@ const LANCAR_SCHEMA = {
     type: 'object',
     required: ['data', 'quantidade'],
     additionalProperties: false,
-    properties: { data: DATA_APONTAMENTO, quantidade: QUANTIDADE, concluiu_etapa: { type: 'boolean' }, observacao: OBSERVACAO },
+    properties: {
+      data: DATA_APONTAMENTO,
+      quantidade: QUANTIDADE,
+      concluiu_etapa: { type: 'boolean' },
+      observacao: OBSERVACAO,
+      produtos: PRODUTOS,
+      operation_id: OPERATION_ID,
+    },
   },
 };
 
@@ -110,9 +151,31 @@ const EDITAR_APONTAMENTO_SCHEMA = {
     type: 'object',
     minProperties: 1,
     additionalProperties: false,
-    properties: { data: DATA_APONTAMENTO, quantidade: QUANTIDADE, concluiu_etapa: { type: 'boolean' }, observacao: OBSERVACAO },
+    properties: {
+      data: DATA_APONTAMENTO,
+      quantidade: QUANTIDADE,
+      concluiu_etapa: { type: 'boolean' },
+      observacao: OBSERVACAO,
+      produtos: PRODUTOS,
+      operation_id: OPERATION_ID,
+    },
   },
 };
+
+/** @param {string[]} obrigatorios */
+const OPCOES_SCHEMA = (obrigatorios) => ({
+  querystring: {
+    type: 'object',
+    required: obrigatorios,
+    additionalProperties: false,
+    properties: {
+      empresa_id: ID_TEXTO,
+      q: { type: 'string', maxLength: 120 },
+      cursor: { type: 'string', minLength: 1, maxLength: 2200 },
+      limit: { type: 'integer', minimum: 1, maximum: LIMITE_OPCOES_MAXIMO, default: LIMITE_OPCOES_PADRAO },
+    },
+  },
+});
 
 const EXCLUIR_APONTAMENTO_SCHEMA = { params: ID_APONTAMENTO };
 
@@ -137,6 +200,17 @@ export const registrarProcessoAreaRoutes = async (app) => {
   const guarda = GUARDAS.processoArea;
 
   // Leitura para qualquer usuário logado, como /modelos-processo.
+  // ATIVIDADES-E1 — as opções do formulário (produtos ativos da fazenda, com as conversões; depósitos ativos). Leitura
+  // para qualquer usuário logado, como a lista de processos: o modelo e o Lançar escolhem o produto sem a tela do estoque.
+  app.get('/processos-area/opcoes/produtos', { onRequest: [app.autenticar], schema: OPCOES_SCHEMA(['empresa_id']) }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return opcoesProdutos(request.contexto, comoObjeto(request.query));
+  });
+  app.get('/processos-area/opcoes/locais', { onRequest: [app.autenticar], schema: OPCOES_SCHEMA([]) }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return opcoesLocais(request.contexto, comoObjeto(request.query));
+  });
+
   app.get('/processos-area', { onRequest: [app.autenticar], schema: LISTAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return listar(request.contexto, comoObjeto(request.query));
@@ -170,7 +244,7 @@ export const registrarProcessoAreaRoutes = async (app) => {
   // ATIVIDADES-D — Lançar a etapa.
   app.post(
     '/processos-area/:id/etapas/:etapaId/apontamentos',
-    { onRequest: [app.autenticar], preHandler: [guarda.criar], schema: LANCAR_SCHEMA },
+    { onRequest: [app.autenticar], preValidation: [recusarQuantidadeNumero], preHandler: [guarda.criar], schema: LANCAR_SCHEMA },
     async (request, reply) => {
       exigirAuthContext(request.contexto.auth);
       const { id, etapaId } = /** @type {{id: string, etapaId: string}} */ (request.params);
@@ -181,7 +255,7 @@ export const registrarProcessoAreaRoutes = async (app) => {
 
   app.patch(
     '/processos-area/:id/apontamentos/:apontamentoId',
-    { onRequest: [app.autenticar], preHandler: [guarda.editar], schema: EDITAR_APONTAMENTO_SCHEMA },
+    { onRequest: [app.autenticar], preValidation: [recusarQuantidadeNumero], preHandler: [guarda.editar], schema: EDITAR_APONTAMENTO_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
       const { id, apontamentoId } = /** @type {{id: string, apontamentoId: string}} */ (request.params);
