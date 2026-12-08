@@ -144,7 +144,7 @@ Textos do estoque já gravados em movimentos antigos ("Processo: …") ficam com
 
 A única falha é `RX1` em `backend/tests/estoqueP0ReconciliacaoR2.test.mjs:230` ("chamada 4: 1361 linhas de AuditLog lidas (orçamento 250)"). É um teste da reconciliação de estoque, que esta PR não toca, e ele falha do mesmo jeito na `main` neste ambiente local. No CI ele passa (PRs #577 e anteriores, com os 4 lotes do backend verdes). Todos os testes desta PR passam: `modeloSemProdutos` 3/3, `planejamentoProdutos` 9/9, `processoAreaCadastro` 13/13, `apontamentoAtividade` 15/15, `atividadesProdutoEstoque` 7/7, `atividadesCusto` 5/5, `atividadesMaquinaMaoDeObra` 5/5, `modeloProcessoCadastro` 14/14, `permissoesR2Rotas` 11/11.
 
-CI: PR #584, aberta sobre a `main` depois do merge da F1 (#577, b7b551f). O resultado do CI entra aqui quando terminar.
+CI da PR #584 no commit f5a703d (já com a `main` depois da F1, #577, e da D-PROD-487, #582): **verde**. `verify:all` success; `verify:full` estatico, smoke 1/2 e 2/2, backend 1/4 a 4/4 todos success (no CI, o `RX1` passa); `classify` e prévia success; `verify:docs-fast` skipped. Sem conflito com a `main`.
 
 ## Para o proprietário testar à mão
 
