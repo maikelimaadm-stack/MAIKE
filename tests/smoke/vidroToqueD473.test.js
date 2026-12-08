@@ -40,9 +40,10 @@ describe("T1: quem tem vidro", () => {
 describe("T2: tokens", () => {
   it("vidro das opções no claro e no escuro, desfoque e mola", () => {
     const escuro = tokens.slice(tokens.indexOf('[data-tema="escuro"]'));
-    expect(tokens).toMatch(/--ds-vidro-menu:rgba\(255,255,255,\.80\)/);
-    expect(escuro).toMatch(/--ds-vidro-menu:rgba\(30,30,29,\.80\)/);
-    expect(tokens).toMatch(/--ds-blur-menu:blur\(24px\) saturate\(180%\)/);
+    // D-PROD-478: o vidro das opções ficou mais líquido (mais translúcido, desfoque mais forte)
+    expect(tokens).toMatch(/--ds-vidro-menu:rgba\(255,255,255,\.68\)/);
+    expect(escuro).toMatch(/--ds-vidro-menu:rgba\(30,30,29,\.66\)/);
+    expect(tokens).toMatch(/--ds-blur-menu:blur\(30px\) saturate\(200%\)/);
     for (const t of ["--ds-mola:", "--ds-mola-suave:", "--ds-dur-abrir:", "--ds-dur-fechar:", "--ds-dur-apertar:", "--ds-dur-soltar:"]) {
       expect(tokens).toContain(t);
     }
@@ -84,9 +85,9 @@ describe("T4: abrir com mola", () => {
     expect(i).toBeGreaterThan(imports.indexOf("./styles/ds-vidro.css"));
     expect(i).toBeLessThan(imports.indexOf("./styles/ds-legado.css"));
   });
-  it("as opções abrem do ponto de origem com a mola e fecham rápido; só scale e opacity", () => {
-    expect(movimento).toMatch(/transform-origin: var\(--radix-popper-transform-origin, 50% 0\);\s*animation: ds-abrir-opcoes var\(--ds-dur-abrir\) var\(--ds-mola\) both !important;/);
-    expect(movimento).toMatch(/\[data-state="closed"\][^{]*\{\s*animation: ds-fechar-opcoes var\(--ds-dur-fechar\)/);
+  it("as opções abrem do ponto de origem como gota (D-PROD-478) e fecham rápido; só scale e opacity", () => {
+    expect(movimento).toMatch(/transform-origin: var\(--radix-popper-transform-origin, 50% 0\);\s*animation: ds-gota-abrir var\(--ds-dur-gota\) var\(--ds-curva-gota\) both !important;/);
+    expect(movimento).toMatch(/\[data-state="closed"\][^{]*\{\s*animation: ds-gota-fechar var\(--ds-dur-gota-fechar\)/);
     const quadros = [...movimento.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
     expect(quadros).toMatch(/scale:/);
     expect(quadros).not.toMatch(/\btransform:/);

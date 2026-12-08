@@ -1,6 +1,6 @@
 /**
  * Toque dos botões (D-PROD-473; como no iPhone desde a D-PROD-476): ao apertar, o botão escurece na hora e, ao soltar,
- * clareia devagar; o botão de vidro cresce como uma bolha e volta com uma mola.
+ * clareia devagar; o botão que flutua é líquido (D-PROD-478): incha e, ao soltar, balança como uma gota até assentar.
  *
  * Vale igual no app do iPhone, no app do Android e no site, com dedo, mouse ou caneta (R14: nada aqui pergunta pela
  * plataforma). Este módulo só marca o botão: `data-ds-toque="aperta"` enquanto está apertado e
@@ -19,8 +19,8 @@ const FORA =
   '[data-sem-toque], input, textarea, select, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="tab"], [role="switch"], [role="checkbox"]';
 /** Com o dedo, o botão só encolhe se o toque durar isto (antes disso pode ser o começo de uma rolagem). */
 export const ESPERA_DEDO_MS = 60;
-/** Tempo da volta (o mesmo --ds-dur-soltar de ds-tokens.css), com folga. */
-export const VOLTA_MS = 360;
+/** Tempo da volta: o maior entre --ds-dur-soltar e --ds-dur-gota-soltar (ds-tokens.css), com folga. */
+export const VOLTA_MS = 560;
 /** Botão maior que isto (em qualquer lado) encolhe menos. */
 const GRANDE_ALTURA_PX = 64;
 const GRANDE_LARGURA_FRACAO = 0.6;

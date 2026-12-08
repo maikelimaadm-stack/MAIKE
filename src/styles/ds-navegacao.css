@@ -2,7 +2,8 @@
  *
  * Folha do Design System, seções 5, 10 e 12:
  *   - menu suspenso / popover / submenu do topo / calendário: um cartão só — fundo de vidro (ds-vidro.css, D-PROD-473),
- *     borda 1px --ds-borda, raio --ds-r-menu, sombra --ds-s2; item com raio 10, realce --ds-superficie-2,
+ *     borda de luz --ds-vidro-brilho, raio --ds-r-menu, sombra --ds-s-gota (D-PROD-478); item acompanhando a curva
+ *     (raio do cartão menos 6px), realce --ds-superficie-2,
  *     escolhido --ds-superficie-3 em 650, destrutivo --ds-erro, ícone --ds-texto-2;
  *   - folha de baixo (.mk-sheet): fundo de vidro (ds-vidro.css, D-PROD-473), borda --ds-borda, raio 20 em cima, alça --ds-trilho;
  *   - menu superior: texto 13/500; ativo = texto 600 + sublinhado verde de 2px (12px das bordas, 3px do pé);
@@ -42,11 +43,12 @@
   .mk-map-multi-popup,
   .cadastro-b1.b1-calendario
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  /* fundo e desfoque: vidro, em ds-vidro.css (D-PROD-473) */
+  /* fundo e desfoque: vidro, em ds-vidro.css (D-PROD-473). D-PROD-478 (efeito líquido): a gota aberta é bem
+     redonda (--ds-r-menu), tem borda de luz no lugar da borda cinza e a sombra da gota. */
   background-image: none !important;
-  border: 1px solid var(--ds-borda) !important;
+  border: 1px solid var(--ds-vidro-brilho) !important;
   border-radius: var(--ds-r-menu) !important;
-  box-shadow: var(--ds-s2) !important;
+  box-shadow: var(--ds-s-gota) !important;
   color: var(--ds-texto) !important;
 }
 :where(.mk-menu, .mk-topnav-sub):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
@@ -59,7 +61,8 @@
   .mg-b1-menuitem,
   .mk-topnav-sub__item
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  border-radius: 10px !important;
+  /* acompanha a curva da gota: raio do cartão menos a folga de dentro (6px) */
+  border-radius: calc(var(--ds-r-menu) - 6px) !important;
   color: var(--ds-texto) !important;
   background: transparent;
 }
