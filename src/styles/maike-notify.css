@@ -86,6 +86,33 @@
   color: var(--ds-texto-2);
 }
 
+/* D-PROD-477: botão dentro do cartão ("Atualizar agora" do aviso de versão nova do site) */
+.mg-toast__acao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ds-acento);
+  color: var(--ds-acento-sobre);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mg-toast__acao:hover {
+  filter: brightness(0.96);
+}
+
+.mg-toast__acao:focus-visible {
+  outline: 2px solid var(--ds-acento);
+  outline-offset: 2px;
+}
+
 .mg-toast__close {
   flex-shrink: 0;
   display: inline-flex;

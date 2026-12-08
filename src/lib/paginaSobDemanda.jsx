@@ -1,4 +1,5 @@
 import React, { Suspense, lazy } from 'react';
+import { avisarArquivoNaoVeio } from '@/lib/app/arquivoNaoVeio';
 
 /** Já tentou recarregar a página por causa de um pedaço que não carregou (uma vez por sessão). */
 const CHAVE_RECARGA = 'maike_recarga_por_tela';
@@ -45,6 +46,8 @@ export const componenteSobDemanda = (carregar, { fallback = null } = {}) => {
         window.location.reload();
         return new Promise(() => {});
       }
+      // D-PROD-477: já recarregou uma vez nesta sessão: não recarrega de novo sozinho; confere a versão e avisa.
+      avisarArquivoNaoVeio();
       throw erro;
     })
   );
