@@ -7,6 +7,7 @@ import { casaNoFiltroColuna, operadoresParaTipo, tipoFiltroDaColuna } from "./ca
 import { cn } from "@/lib/utils";
 import { nomesDaContagem, textoDoTotal } from "./contagemBase1";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { abrirEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
 
 /**
  * Faixa de filtros rápidos do motor Base1 (D-PROD-164).
@@ -1023,7 +1024,26 @@ export default function FiltrosRapidos({
           }}
           rotulo={f.rotulo}
           trigger={
-            <button type="button" role="combobox" className="b1-fr-chip__btn" aria-haspopup="dialog" aria-expanded={aberta} aria-label={f.nome} title={f.nome}>
+            <button
+              type="button"
+              role="combobox"
+              className="b1-fr-chip__btn"
+              aria-haspopup="dialog"
+              aria-expanded={aberta}
+              aria-label={f.nome}
+              title={f.nome}
+              onClick={(e) => {
+                // iPhone/iPad (app): escolha única com lista curta → lista de opções do sistema (R14, D-PROD-461).
+                if (aberta || f.tipo === "periodo") return;
+                const abriu = abrirEscolhaNativaIos({
+                  titulo: f.rotulo,
+                  opcoes: f.opcoes.map((o) => ({ valor: o.value, rotulo: o.value === f.valor ? `✓ ${o.label}` : o.label })),
+                  onEscolher: (valor) => f.onChange(valor),
+                  max: 8,
+                });
+                if (abriu) e.preventDefault(); // a janela própria não abre
+              }}
+            >
               <span className="b1-fr-chip__rot">{f.rotulo}</span>
               {semValor ? null : <span className={cn("b1-fr-chip__val", !ativo && "b1-fr-chip__val--padrao")}>{rotuloAtual(f)}</span>}
               {!ativo ? <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden /> : null}
@@ -1394,7 +1414,25 @@ export default function FiltrosRapidos({
                 onOpenChange={(o) => setAberto((a) => trocaJanela(a, "#ordem", o))}
                 rotulo="Ordenar"
                 trigger={
-                  <button type="button" className="b1-fr-chip__btn" aria-haspopup="dialog" aria-expanded={ordemAberta} aria-label="Ordenar" title="Ordenar">
+                  <button
+                    type="button"
+                    className="b1-fr-chip__btn"
+                    aria-haspopup="dialog"
+                    aria-expanded={ordemAberta}
+                    aria-label="Ordenar"
+                    title="Ordenar"
+                    onClick={(e) => {
+                      // iPhone/iPad (app): lista de opções do sistema (R14, D-PROD-461).
+                      if (ordemAberta) return;
+                      const atual = (o) => o.key === sort.key && o.dir === (sort.direction === "desc" ? "desc" : "asc");
+                      const abriu = abrirEscolhaNativaIos({
+                        titulo: "Ordenar",
+                        opcoes: ordens.map((o) => ({ valor: o, rotulo: atual(o) ? `✓ ${o.label}` : o.label })),
+                        onEscolher: (o) => onSortChange(o.key, o.dir),
+                      });
+                      if (abriu) e.preventDefault();
+                    }}
+                  >
                     <ArrowUpDown className="b1-fr-chip__ic" size={14} aria-hidden />
                     <span className="b1-fr-chip__val">{ordemAtual}</span>
                     <ChevronDown className="b1-fr-chip__seta" size={14} aria-hidden />

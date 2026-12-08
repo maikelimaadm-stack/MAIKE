@@ -13217,6 +13217,27 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora desta fatia:** fatias E (produto, dose e estoque, máquina, mão de obra), F (custo e carência) e G (Mapa Geral e sem internet).
 - **Relatório:** [`MAIKE-ATIVIDADES-D-REPORT.md`](./MAIKE-ATIVIDADES-D-REPORT.md).
 
+## D-PROD-461 — App do iPhone no TestFlight: só os controles do sistema são do aparelho
+
+**Data:** 2026-12-08 · **Origem:** pedido do proprietário (app do iPhone e iPad no TestFlight, versão 1.0) e escolha dele sobre a R14: "Só controles do sistema".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-461: a D-PROD-460 está reservada pela PR #555. O marcador passa a D-PROD-462. Conferir de novo antes do merge.
+
+- **Decisão:** o app do iPhone e do iPad sai da mesma base do site e do Android (Capacitor, `com.makgestao.app`), compilado no Codemagic (workflow `ios-testflight`, só à mão, só `mac_mini_m2`) e enviado ao TestFlight para teste interno. A versão é 1.0; o número do build segue o `versionCode` de `app-version.json` (build 12 em 2026-12-07).
+- **Paridade (R14):** no iPhone só os **controles do sistema** são do aparelho, cada arquivo com o motivo em `config/paridade-app-site.json`:
+  - área do relógio: `viewport-fit=cover` só no iOS (`areaSeguraIos.js`), sem classe de plataforma no `<html>`;
+  - seletor de data do sistema nos campos do `MgDatePicker` (`dataNativaIos.js`);
+  - lista de opções do sistema nas escolhas curtas: `MgSelect`, `B1Select`, filtros rápidos de escolha única e "Ordenar" (`escolhaNativaIos.js`, `useEscolhaNativaIos.js`); a mesma escolha, só desenhada pelo aparelho;
+  - caixas de aviso do sistema no app, com "MAK Gestão" no título em vez de "localhost" (`dialogoNativo.js`);
+  - vibração leve ao salvar, excluir e marcar (`hapticaIos.js`), ligada num ponto só (`comportamentoNativoIos.js`);
+  - o mapa nativo do Google religado ao voltar ao Mapa Geral (`religarMapaIos.js` e o remendo `scripts/app/remendar-google-maps.mjs`);
+  - a IA desligada no app do iPhone por decisão do dono (`assistenteLigado.js`).
+- **Igual em todo lugar:** botões, campos, chips, chaves, listas e folhas seguem o mesmo desenho no app, no site no computador e no site no celular. Saem o estilo próprio do iPhone (`src/styles/ios-nativo.css`, classe `plataforma-ios`) e a seção recolhível ainda sem uso. As regras da folha (o detente ao soltar o dedo; campo focado abre a folha grande e o gesto não a arrasta) valem em toda tela de celular, decididas pela largura (`folhaDetentes.js`). O mapa recriado quando o WebGL se perde vale em qualquer aparelho (`contextoWebGLPerdido` em `falhaWebGL.js`).
+- **Gate:** `gate:paridade-app-site` passa a reconhecer `ehIos()` e `ehAppNativo()` como pergunta pela plataforma, para que um atalho não esconda a pergunta.
+- **Gesto de voltar do iPhone** (`SceneDelegate.swift`, `allowsBackForwardNavigationGestures`): é o voltar do sistema, como o do Android (D-PROD-427). Risco conhecido, a conferir no TestFlight: ele volta a página pelo histórico e não passa pelo `useVoltar`, então com uma folha aberta volta a página em vez de fechá-la.
+- **Fora desta decisão:** páginas legais, exclusão de conta, conta de demonstração e envio à loja; o design system (PR #554) entra depois, com uma solução só para a área do relógio.
+- **Relatório:** [`MAIKE-IOS-TESTFLIGHT-D461-REPORT.md`](./MAIKE-IOS-TESTFLIGHT-D461-REPORT.md).
+
 ## D-PROD-463 — A tabela não pisca ao rolar: as linhas vazias da grade guardam a altura certa
 
 **Data:** 2026-12-08 · **Origem:** o proprietário ("tem muitos bugs, muitos erros… tem que arrumar em tudo: iPhone, web"); a tabela piscando com faixas em branco ao rolar, no site e no app · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md`](./MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md)
@@ -13245,7 +13266,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário (no celular, por exemplo na Entrada de animais, "a tabela ir até embaixo e o botão + flutuar por cima, como na visão de cards, sem reservar espaço vazio") · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md`](./MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-464: a `main` indica D-PROD-460, e as PRs abertas reservam a D-PROD-460 (#555), a D-PROD-461 (#556), a D-PROD-462 (#554 e #557); a D-PROD-463 é da PR #558, que entrou antes. O marcador passa a D-PROD-465. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-464: a `main` indica D-PROD-460, e as PRs abertas reservam a D-PROD-460 (#555), a D-PROD-461 (#556), a D-PROD-462 (#554 e #557); a D-PROD-463 é da PR #558, que entrou antes. Conferido de novo (regra A5): a D-PROD-460 (#555), a D-PROD-461 (#556) e a D-PROD-463 (#558) já estão na `main`, e a PR #557 passou a reservar a D-PROD-465. O marcador passa a D-PROD-466.
 
 - **Defeito (medido, na `main` `34dc5a8`, iPhone 14):** nas listas do celular, o cartão da tabela (`.mg-shell__body`) tinha 96px de espaço interno embaixo, a folga para o +. Mas quem rola na tabela é a grade (`.mg-grid-wrap`), dentro do cartão: a grade parava 96px antes do fim do cartão (494px contra 590px) e sobrava um vão branco com o + dentro. Nos cards não acontecia, porque lá quem rola é o próprio cartão e a folga fica no fim da rolagem.
 - **Decisão:**
@@ -13257,4 +13278,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Onde:** `src/styles/base1-design-ajustes.css`.
 - **Testes:** `tests/smoke/tabelaCelularAteEmbaixoD464.test.js` confere que nenhuma regra põe espaço embaixo no cartão da tabela da lista do celular, que os cards continuam com a folga de 96px e que a grade ganha a folga de 96px no fim da rolagem, só no celular. Na `main`, os três falham.
 
-<!-- Próxima decisão: D-PROD-465 -->
+<!-- Próxima decisão: D-PROD-466 -->

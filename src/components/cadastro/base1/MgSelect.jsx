@@ -4,6 +4,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
+import { useEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 
 /**
@@ -271,6 +272,17 @@ export function MgSelect({
     ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
     : options;
 
+  // iPhone/iPad (app): lista curta (sem pesquisa, ≤ 8) → folha de ações nativa. O painel em pílula segue o seu desenho.
+  const folhaNativa = useEscolhaNativaIos({
+    titulo: () =>
+      ariaLabel ||
+      (id && typeof document !== "undefined" ? document.querySelector(`label[for="${id}"]`)?.textContent?.replace(/\s*\*\s*$/, "") : "") ||
+      undefined,
+    opcoes: options.map((o) => ({ valor: o.value, rotulo: o.code ? `${o.code} · ${o.label}` : o.label })),
+    onEscolher: (v) => onChange(v),
+    disabled: disabled || isPillPanel || options.length > 8,
+  });
+
   if (celular) {
     const rotulo =
       ariaLabel ||
@@ -289,7 +301,10 @@ export function MgSelect({
           onClear={allowEmpty ? () => onChange("") : undefined}
           className={className}
           wrapClassName={cn(wrapClassName, open && "is-open")}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            if (folhaNativa()) return;
+            setOpen(true);
+          }}
         >
           {cur?.label}
         </CmdDisplay>
@@ -340,7 +355,10 @@ export function MgSelect({
           onClear={allowEmpty ? () => onChange("") : undefined}
           className={className}
           wrapClassName={wrapClassName}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            if (!open && folhaNativa()) return;
+            setOpen(!open);
+          }}
         >
           {cur?.label}
         </CmdDisplay>

@@ -14,6 +14,8 @@ describe('gate:paridade-app-site (R14, D-PROD-445)', () => {
       'if (isAppNativo()) return',
       'const n = ehMapaGoogleNativo();',
       'Capacitor.isPluginAvailable("X")',
+      'if (!ehIos()) return false;',
+      'if (ehAppNativo()) return confirmarNativo(p);',
     ]) {
       assert.equal(perguntaPelaPlataforma(linha), true, linha);
     }
