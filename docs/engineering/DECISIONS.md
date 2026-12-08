@@ -13453,4 +13453,25 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/capacidadePorEpocaD470.test.jsx` (15 casos): épocas pela curva, calibração por época e o aviso de fora da época, capacidade dos 12 meses e de cada época, dias de pastejo dia a dia com a saída na seca, a lista de capins, o preenchimento pelo capim e o cadastro com Mombaça. Ajustados à curva nova e ao par de 14 dias: `crescimentoCapacidadeD458`, `uaForragem`, `culturas`, `detalhesLoteV12Catalogo` e a fixture `pastoV12`.
 - **Relatório:** [`MAIKE-CAPACIDADE-EPOCA-D470-REPORT.md`](./MAIKE-CAPACIDADE-EPOCA-D470-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-471 -->
+## D-PROD-471 — O cocho escolhe os pastos e o depósito no próprio mapa; o texto embaixo do nome do pasto sai das abas Pontos e Tarefas
+
+**Data:** 2026-12-08 · **Origem:** o proprietário ("quando vou escolher no mapa ele some… o certo era ficar na mesma tela… com o popup aberto… se for escolher os depósitos vai me aparecer apenas os depósitos"; "no modo visualização de pontos e tarefas remova essa soma de UA"; depois, vendo "Descanso 7d": "tem que remover isso, isso teria que aparecer com filtro porém lá em lote") · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** nasceu como D-PROD-469; a D-PROD-469 ficou com outra missão aberta e a D-PROD-470 entrou na `main` antes. Renumerada para D-PROD-471 pelo marcador da `main` (`node scripts/dev/proxima-decisao.mjs`, regra A5).
+
+- **Defeito 1 (escolher no mapa):** no editor do Mapa Geral (D-PROD-385), o "Selecionar no mapa" do formulário do ponto (pastos do cocho, pastos do bebedouro e depósito de origem) trocava a janela dos dados por uma tela cheia com OUTRO mapa (`SelecaoAreasMapa`, `SelecaoDepositoMapa`). O formulário sumia, e esse segundo mapa podia nem carregar ("Mapa indisponível").
+- **Decisão 1:** com o formulário aberto em cima do Mapa Geral, a escolha é feita no PRÓPRIO mapa, sem trocar de tela:
+  - a janela dos dados continua aberta. No computador o mapa já fica à vista ao lado dela; no celular a janela encolhe para uma faixa embaixo ("Toque nos pastos no mapa · N pastos marcados · Concluir") e o formulário continua montado, com o que já foi digitado;
+  - **pastos:** tocar num pasto marca, tocar de novo desmarca; os marcados ficam azuis no mapa, com "✓ Marcado" embaixo do nome, e a lista do formulário acompanha. O setor segue o primeiro pasto marcado, como na tela de seleção antiga;
+  - **depósito:** o mapa mostra SÓ os depósitos ativos da fazenda (somem lotes, tarefas, cochos e pontos de referência); tocar num depósito grava e termina a escolha;
+  - o botão do formulário vira "Concluir escolha" enquanto a escolha está aberta; o voltar do aparelho só termina a escolha.
+- **Véu do celular:** no celular a janela dos dados põe um véu transparente por cima do mapa (Design System G3, D-PROD-462), para o toque não vazar. Durante a escolha o véu sai (classe `ds-painel-escolhendo` no `<html>`, por `usePainelDoMapa`), senão o toque não chegaria ao mapa; ao terminar, volta.
+- **Contrato:** `FormularioPonto` ganha a prop `escolhaNoMapa` (`ativa`, `pedir`, `toque`, `aoMudar`); `EditorNoMapa` guarda a escolha e avisa o Mapa Geral por `onEscolhaNoMapa`; `MapaGeral` filtra os marcadores e pinta os pastos. Sem a prop (Cadastro do Mapa, lote de pontos, desenho antigo: não há Mapa Geral atrás), vale a tela de seleção de sempre.
+- **Defeito 2 (texto embaixo do nome):** na aba Pontos o nome do pasto vinha com a soma de UA embaixo ("10,0 UA (1,08/ha)") ou, na área sem gado, "Descanso 7d"; com a cor "UA por Hectare" ou "Situação do Pasto", o texto aparecia em qualquer aba.
+- **Decisão 2:** nas abas Pontos e Tarefas o pasto mostra só o nome. O texto embaixo do nome (soma de UA, dias de descanso ou de ocupação) só aparece na aba Lotes, e só com a cor escolhida no filtro ("UA por Hectare" ou "Situação do Pasto"). A cor dos pastos não muda em nenhuma aba. Em `mapaFoco.js`, `lotacaoNoRotulo` dá lugar a `textoNoRotulo` (só Lotes). Por consequência, a aba Pontos não lê mais as movimentações (só a cor "Situação do Pasto" lê).
+- **Paridade (R14):** a mesma regra no app, no site no computador e no site no celular; a diferença entre celular e computador é só de largura de tela (CSS).
+- **Limite:** conferido por testes automáticos e na tela de ensaio do repositório (o Mapa Geral de verdade com dados de mentira), no computador e na largura de celular: marcar pasto e escolher depósito pelo mapa. Com a fazenda de verdade (login e dados) não foi aberto nesta sessão: falta a confirmação do proprietário na tela. No modo depósito o mapa não se move sozinho: se o depósito estiver fora da parte que aparece, é preciso arrastar o mapa. A tela de seleção antiga continua no Cadastro do Mapa e o "Mapa indisponível" dela não foi investigado aqui.
+- **Testes:** `tests/smoke/escolherNoMapaFormularioD471.test.jsx` (3), `tests/smoke/escolherNoMapaEditorD471.test.jsx` (4) e `tests/smoke/mapaFocoBarraV12.test.jsx` (BARRA-3 e BARRA-4 refeitas, BARRA-12 nova).
+- **Relatório:** [`MAIKE-COCHO-ESCOLHER-NO-MAPA-D471-REPORT.md`](./MAIKE-COCHO-ESCOLHER-NO-MAPA-D471-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-472 -->
