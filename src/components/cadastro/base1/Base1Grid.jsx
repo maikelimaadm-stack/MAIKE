@@ -21,7 +21,15 @@ import { usePortalComprasSkin } from "./portalComprasSkinContext";
 /** Caixa de marcar da grade: 18px, como no design (D-PROD-164). */
 const CAIXA_DA_GRADE = Object.freeze({ width: 18, height: 18 });
 
-const ROW_ESTIMATE_PX = 32;
+/** Altura de partida da linha; a real é medida em cada linha (D-PROD-463: sem buraco ao rolar). */
+const ROW_ESTIMATE_PX = 35;
+/**
+ * Estilo da célula da linha vazia da grade virtualizada: a altura vai também em `--mg-virt-altura`, que a regra
+ * das linhas vazias em base1-design-ajustes.css usa para ganhar da altura fixa das células (D-PROD-463).
+ * @param {number} altura
+ */
+const estiloLinhaVazia = (altura) =>
+  /** @type {React.CSSProperties} */ ({ height: altura, padding: 0, border: 0, "--mg-virt-altura": `${altura}px` });
 /** Abaixo disso o custo do virtualizer não compensa. */
 const VIRTUALIZE_FROM = 80;
 
@@ -268,9 +276,8 @@ export default function Base1Grid({
   const rowVirtualizer = useVirtualizer({
     count: virtualizar ? rows.length : 0,
     getScrollElement: () => scrollRef.current,
-    // Celular e tablet usam linhas de 40px (toque) — ver maike-mobile-shell.css.
-    estimateSize: () =>
-      typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches ? 41 : ROW_ESTIMATE_PX,
+    // A linha tem 35px em qualquer largura (base1-design-ajustes.css); a altura real de cada linha é medida.
+    estimateSize: () => ROW_ESTIMATE_PX,
     overscan: 16,
   });
   const virtualRows = virtualizar ? rowVirtualizer.getVirtualItems() : null;
@@ -301,7 +308,11 @@ export default function Base1Grid({
         key={id}
         ref={(el) => {
           trs.current[id] = el;
+          // Com a grade virtualizada, a altura de verdade de cada linha entra na conta: sem isso a posição das
+          // linhas sai da estimativa e, ao rolar, aparecem faixas em branco (a "tabela piscando").
+          if (el && virtualizar) rowVirtualizer.measureElement(el);
         }}
+        data-index={virtualizar ? ri : undefined}
         data-testid="b1-row"
         aria-selected={on}
         className={cn(on && "selected", ri % 2 === 1 ? "odd" : "even")}
@@ -583,13 +594,13 @@ export default function Base1Grid({
               <>
                 {padTop > 0 ? (
                   <tr aria-hidden className="mg-grid-virt-spacer">
-                    <td colSpan={Math.max(1, colSpanVazio)} style={{ height: padTop, padding: 0, border: 0 }} />
+                    <td colSpan={Math.max(1, colSpanVazio)} style={estiloLinhaVazia(padTop)} />
                   </tr>
                 ) : null}
                 {virtualRows.map((vr) => renderRow(rows[vr.index], vr.index))}
                 {padBottom > 0 ? (
                   <tr aria-hidden className="mg-grid-virt-spacer">
-                    <td colSpan={Math.max(1, colSpanVazio)} style={{ height: padBottom, padding: 0, border: 0 }} />
+                    <td colSpan={Math.max(1, colSpanVazio)} style={estiloLinhaVazia(padBottom)} />
                   </tr>
                 ) : null}
               </>
