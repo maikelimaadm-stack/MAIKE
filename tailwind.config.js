@@ -14,7 +14,7 @@ const neutroEmVariavel = (familia) =>
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-    // D-PROD-458: o tema escuro é o atributo data-tema="escuro" no <html> (src/lib/tema).
+    // D-PROD-462: o tema escuro é o atributo data-tema="escuro" no <html> (src/lib/tema).
     darkMode: ["selector", '[data-tema="escuro"]'],
     content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
   theme: {

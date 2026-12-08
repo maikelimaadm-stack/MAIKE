@@ -15,7 +15,7 @@ import { ligarAlturaDaTela } from '@/lib/app/alturaDaTela'
 import { ligarBotaoVoltar } from '@/lib/app/botaoVoltar'
 import { App as AppNativo } from '@capacitor/app'
 
-// D-PROD-458: tema claro/escuro (o index.html já pôs o data-tema; aqui passa a seguir o aparelho).
+// D-PROD-462: tema claro/escuro (o index.html já pôs o data-tema; aqui passa a seguir o aparelho).
 iniciarTema()
 
 ReactDOM.createRoot(document.getElementById('root')).render(

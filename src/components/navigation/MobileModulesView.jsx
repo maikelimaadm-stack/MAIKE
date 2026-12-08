@@ -5,6 +5,7 @@ import {
   Boxes,
   Briefcase,
   Building2,
+  CalendarRange,
   ChevronRight,
   ClipboardCheck,
   CloudSun,
@@ -64,6 +65,7 @@ export const ICONE_TELA = {
   TiposTarefa: ListChecks,
   TiposAtividade: Wrench, // ATIVIDADES-A
   ModelosProcesso: ListOrdered, // ATIVIDADES-B
+  ProcessosArea: CalendarRange, // ATIVIDADES-C
   GruposAtividades: Folder,
   Empresa: Building2,
   Usuarios: Users,

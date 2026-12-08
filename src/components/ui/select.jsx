@@ -16,7 +16,7 @@ const SelectTrigger = React.forwardRef(({ className, children, ...props }, ref) 
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      // Design System G3 (D-PROD-458): a caixa vem de .ds-campo (ds-campos.css).
+      // Design System G3 (D-PROD-462): a caixa vem de .ds-campo (ds-campos.css).
       "ds-campo flex h-9 w-full items-center justify-between whitespace-nowrap px-3 py-2 text-sm focus:outline-none disabled:cursor-not-allowed [&>span]:line-clamp-1",
       className
     )}

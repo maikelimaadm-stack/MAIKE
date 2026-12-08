@@ -1,5 +1,5 @@
 /**
- * D-PROD-458 — Design System G3, fase 0: tokens e tema claro/escuro.
+ * D-PROD-462 — Design System G3, fase 0: tokens e tema claro/escuro.
  *   T1: ds-tokens.css tem o claro em :root e o escuro em [data-tema="escuro"], e vem primeiro em index.css;
  *       ds-legado.css vem por último e não tem cor literal.
  *   T2: preferência 'sistema' | 'claro' | 'escuro', padrão 'sistema', guardada no localStorage, data-tema no <html>.

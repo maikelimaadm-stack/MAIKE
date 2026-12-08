@@ -46,6 +46,9 @@ const tarefas = {
   listTiposAtividade: vi.fn(), createTipoAtividade: vi.fn(), updateTipoAtividade: vi.fn(), deleteTipoAtividade: vi.fn(),
   // ATIVIDADES-B: modelos de processo.
   listModelosProcesso: vi.fn(), createModeloProcesso: vi.fn(), updateModeloProcesso: vi.fn(), deleteModeloProcesso: vi.fn(),
+  // ATIVIDADES-C: processos na área.
+  listProcessosArea: vi.fn(), createProcessosArea: vi.fn(), updateProcessoArea: vi.fn(), cancelarProcessoArea: vi.fn(),
+  deleteProcessoArea: vi.fn(),
   sincronizarReferenciasTarefa: vi.fn(),
 };
 const session = {
@@ -634,6 +637,19 @@ describe('TA — grupos e tipos de tarefa', () => {
     expect(tarefas.listTipos).not.toHaveBeenCalled();
     await tarefaSvc.atualizarModeloProcesso({ id: 'mp1', dados: { nome: 'REFORMA' } });
     expect(tarefas.updateModeloProcesso).toHaveBeenCalledWith('mp1', { nome: 'REFORMA' });
+  });
+
+  it('TA7 — ATIVIDADES-C: processo sai sem conferir dependências; editar, cancelar e listar vão à porta com a fazenda', async () => {
+    tarefas.deleteProcessoArea.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ApiError(API_ERROR_CODES.PROCESSO_AREA_NOT_FOUND));
+    const r = await tarefaSvc.excluirProcessosArea(['pa1', 'pa2'], { processos: [{ id: 'pa1' }, { id: 'pa2' }] });
+    expect(r.excluidos).toEqual(['pa1']);
+    expect(r.bloqueados).toEqual([{ id: 'pa2', code: API_ERROR_CODES.PROCESSO_AREA_NOT_FOUND }]);
+    await tarefaSvc.listarProcessosArea(EMPRESA);
+    expect(tarefas.listProcessosArea).toHaveBeenCalledWith(EMPRESA);
+    await tarefaSvc.atualizarProcessoArea({ id: 'pa1', dados: { data_inicio: '2027-01-05' } });
+    expect(tarefas.updateProcessoArea).toHaveBeenCalledWith('pa1', { data_inicio: '2027-01-05' });
+    await tarefaSvc.cancelarProcesso({ id: 'pa1', motivo: 'CHUVA' });
+    expect(tarefas.cancelarProcessoArea).toHaveBeenCalledWith('pa1', 'CHUVA');
   });
 
 });

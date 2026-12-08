@@ -28,8 +28,14 @@ import {
   createModeloProcesso,
   updateModeloProcesso,
   deleteModeloProcesso,
+  listProcessosArea,
+  createProcessosArea,
+  updateProcessoArea,
+  cancelarProcessoArea,
+  deleteProcessoArea,
   sincronizarReferenciasTarefa,
 } from '@/apis/tarefas';
+import { listAreas } from '@/apis/areas';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { assertExclusaoPermitida } from './deleteGuardService';
 
@@ -152,4 +158,31 @@ export const excluirModelosProcesso = (ids, { modelosProcesso = [] } = {}) =>
     blockedCode: API_ERROR_CODES.OPERATION_FAILED,
     operation: 'excluirModelosProcesso',
     remover: deleteModeloProcesso,
+  });
+
+// ── ATIVIDADES-C: processos na área ───────────────────────────────────────
+// Só com internet. Ninguém depende do processo (as etapas saem junto): a exclusão não tem o que conferir antes.
+
+/** @param {string} empresaId */
+export const listarProcessosArea = (empresaId) => listProcessosArea(empresaId);
+/** Aplica 1 modelo em N áreas: devolve os processos criados (1 por área). */
+export const criarProcessosArea = (dados) => createProcessosArea(dados);
+export const atualizarProcessoArea = ({ id, dados }) => updateProcessoArea(id, dados);
+export const cancelarProcesso = ({ id, motivo }) => cancelarProcessoArea(id, motivo);
+
+/** As áreas da fazenda (ativas e inativas: a tela escolhe as que servem). @param {string} empresaId */
+export const listarAreasDaFazenda = async (empresaId) => {
+  const areas = await listAreas();
+  return (Array.isArray(areas) ? areas : []).filter((area) => area?.empresa_id === empresaId);
+};
+
+export const excluirProcessosArea = (ids, { processos = [] } = {}) =>
+  excluirEmLote({
+    ids,
+    registros: processos,
+    entityName: 'ProcessoArea',
+    carregadores: {},
+    blockedCode: API_ERROR_CODES.OPERATION_FAILED,
+    operation: 'excluirProcessosArea',
+    remover: deleteProcessoArea,
   });

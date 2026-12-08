@@ -13114,11 +13114,86 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Limite:** a Vercel recusa `ignoreCommand` com mais de 256 caracteres; o comando é escrito compacto (232 no site, 217 no admin).
 - **Testes:** `tests/smoke/vercelIgnoreCommand.test.js` (VI0 a VI8) confere o limite e roda os dois comandos num repositório git temporário; com os comandos antigos, os dois VI3 (SHA fora do clone) falham.
 
-## D-PROD-458 — Design System G3 com tema claro e escuro
+## D-PROD-458 — Quanto o capim cresce com o gado dentro, e a capacidade calculada pela forragem
+
+**Data:** 2026-12-07 · **Origem:** o proprietário: "como vou saber quanto o capim cresce mesmo com o gado estando lá?" e "as informações nos detalhes, de capacidade, UA etc., precisamos ajustar tudo" · **Migration:** nenhuma · **Servidor:** +1 rota de leitura (`GET /medicoes-forragem/ocupacao`) · **APK:** não precisa (chega pela atualização do app) · **Relatório:** [`MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md`](./MAIKE-FORRAGEM-CRESCIMENTO-D458-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-458: a D-PROD-457 é da PR #551 (o "pular build" da Vercel), que entrou antes. Esta é a **D-PROD-458** e o marcador passa a D-PROD-459. Conferir de novo antes do merge (regra A5).
+
+- **O que estava errado (conferido no código da D-PROD-454):**
+  - O crescimento do capim era só o número do mês da cultura (digitado ou a sugestão). Com o gado dentro, uma medição sozinha não diz o crescimento: a altura cai pelo que o gado come e sobe pelo que o capim cresce.
+  - A massa de hoje projetava o gado de HOJE como se estivesse no pasto desde a data de entrada do lote. Gado que entrou depois, saiu ou mudou de peso no meio ficava errado.
+  - A "Capacidade (UA/ha)", a "% da capacidade", o aviso de capacidade, as cores do modo "Ocupação" do mapa e os Insights usavam a capacidade DIGITADA no cadastro do pasto (`capacidade_maxima`). Ela não tem ligação com o capim, e os números brigavam com os dias de pastejo.
+  - Havia dois "Dias de pastejo" com sentidos diferentes: no cartão da área, os dias desde a entrada; na seção Pastejo, os dias que restam.
+- **Decisão 1, o gado de cada dia:** a rota nova `GET /medicoes-forragem/ocupacao?empresa_id=&desde=` lê o registro do rebanho (só partidas e pesos ATIVOS). Para cada grupo do pasto ela devolve as cabeças no início da janela, as mudanças por dia, o peso no início e as pesagens por dia. Sem `desde`, a janela é de 730 dias.
+  - Classe (d): leitura autenticada; o tenant vem do auth_context e a fazenda é conferida nele.
+  - A consulta mora no módulo do ledger (`gate:rebanho-ssot`).
+  - Entra no cache do mapa como `ocupacaoPastos` e é relida depois de cada escrita no rebanho.
+  - A conta do dia segue a regra do cocho: quem entra no dia d come ali no dia d; quem sai no dia d não come mais ali.
+- **Decisão 2, o crescimento aprendido:** para duas medições pela régua seguidas do mesmo pasto:
+
+  crescimento = (massa da 2ª − massa da 1ª + o que o gado comeu entre as duas) ÷ dias
+
+  - O que o gado comeu = Σ UA de cada dia × 10 kg MS ÷ ha, pela regra de UA da fazenda.
+  - O par só vale quando:
+    - as medições estão de 3 a 60 dias uma da outra;
+    - as duas são da mesma cultura;
+    - o par está dentro de 1 ano;
+    - todo o gado do período tem UA conhecida.
+  - Crescimento negativo (seca, pisoteio, erro) vale 0; acima de 500 kg/ha/dia, o par não vale.
+  - O crescimento do mês da cultura mistura o de partida com o medido, pelos dias de medições: (Σ dias × medido + 15 × partida) ÷ (Σ dias + 15). Com 15 dias medidos no mês, a fazenda já pesa metade.
+  - O medido num pasto vale para todos os pastos da mesma cultura.
+- **Decisão 3, a massa de hoje com o gado de cada dia:** a projeção desde a última medição usa o gado de cada dia, quando a leitura bate com as cabeças de hoje. Se não bate (cópia velha) ou não há leitura (sem rede e sem cópia), vale a conta antiga e o crescimento não é aprendido.
+- **Decisão 4, a capacidade calculada vale em tudo (escolha do proprietário: "Calculada vale"):** capacidade do mês = crescimento do mês × ha ÷ 10 kg MS por UA por dia. É a lotação em que o gado come o que o capim cresce.
+  - Ela vale para:
+    - no Detalhes do pasto, a "Capacidade (UA/ha)", a "% da capacidade" e o aviso "acima da capacidade do capim";
+    - as cores do modo "Ocupação" do mapa;
+    - a Capacidade Total e a Lotação dos Insights;
+    - a linha nova "Capacidade em <mês>" no plano de pastejo.
+  - A digitada no cadastro fica só como referência: na dica da célula e na linha do plano. Área de infraestrutura não tem capacidade.
+  - O modo "UA/ha" do mapa continua com as faixas fixas de UA/ha (é a lotação absoluta, não a capacidade).
+- **Decisão 5, os nomes:** "Dias no pasto" (há quantos dias o gado está lá, média por cabeça), no cartão da área e na coluna do lote; "Dias de pastejo (restam)" no plano e na seção Pastejo.
+- **Achado no caminho (corrigido):** o painel de Forragem e o Detalhes do pasto liam as mesmas chaves do cache do Mapa Geral com outra função de leitura. O React Query guarda uma função só por chave, e a do painel podia tomar o lugar da do mapa: a leitura forçada depois de um cadastro (área nova) se perdia. Agora as duas usam a mesma função, `lerChaveDoMapa`.
+- **Paridade (R14):** as mesmas contas e telas no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:**
+  - servidor: `backend/src/modules/rebanhoLedger/rebanhoLedgerOcupacaoPasto.js` (`ocupacaoDiariaDosPastos`) e `backend/src/modules/medicoesForragem/` (serviço e rota);
+  - contas: `src/domain/pastagem/gadoNoPasto.js`, `crescimentoDaFazenda.js`, `capacidadeDoPasto.js` e `planejamentoPastejo.js`;
+  - leitura: `src/hooks/useForragemDaFazenda.js` e `src/components/mapa/lerChaveDoMapa.js`;
+  - telas: `PlanoPastejoLinhas.jsx`, o catálogo e a aba Detalhes do pasto, `mapaGeralDerivados.js`, `MapaGeral.jsx` e `MapaInsights.jsx`.
+- **Testes:**
+  - `tests/smoke/crescimentoCapacidadeD458.test.jsx` (GADO, CRESC, CAP, PLANO e TELAS, com as contas conferidas à mão);
+  - `backend/tests/medicaoForragemNativo.test.mjs` MF-13 (a rota, rodada num PostgreSQL local);
+  - os testes do Detalhes do Lote, do cache e do Mapa Geral foram ajustados aos nomes e à capacidade novos.
+
+## D-PROD-459 — Atividades, fatia C: Processo na área (o modelo aplicado no pasto, com as datas previstas)
+
+**Data:** 2026-12-07 · **Origem:** pedido do proprietário ("FATIA C — Processo na área"), PR #553.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-459: a D-PROD-458 é da PR #552 (forragem), que entrou antes. O marcador passa a D-PROD-460. Conferir de novo antes do merge. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o Processo na área é um Modelo de processo aplicado num pasto, com a data de início. É o planejamento: não lança atividade, não marca etapa feita, não mexe em estoque, custo nem carência.
+  - Processo: fazenda (vem da área, nunca do corpo), área e modelo com o nome em retrato, data de início (data pura, passada ou futura), área trabalhada (padrão: o tamanho do pasto; > 0 e no máximo o tamanho), situação ABERTO ou CANCELADO (conferida no código, sem CHECK de domínio: a fatia D acrescenta CONCLUIDO), motivo do cancelamento e observação.
+  - Etapa: cópia da etapa do modelo no momento de aplicar (ordem, tipo de atividade com o nome, dias depois da anterior, observação). Sem situação nem data real nesta fatia.
+- **Regras:**
+  - 1 modelo em N áreas com 1 data de início: 1 processo por área, na mesma transação; uma área recusada e nada é gravado.
+  - Modelo ativo, do mesmo cliente, com pelo menos 1 etapa; etapa com tipo inativo é recusada dizendo a etapa.
+  - Área ativa, do mesmo cliente, todas da mesma fazenda e compatíveis: Pastagem aceita PASTAGEM ou AMBOS; Agricultura aceita LAVOURA ou AMBOS; Reserva, APP e Infraestrutura não recebem processo. A recusa diz a área.
+  - Só 1 processo ABERTO por área: no código (a recusa diz qual está aberto) e no banco (índice único parcial).
+  - Data prevista = início + dia previsto, em dias corridos, sem fuso; fim previsto = a da última etapa; próxima etapa = a primeira não feita (nesta fatia, a etapa 1). Função pura igual no servidor e no app, com teste de paridade. Nada disso é gravado.
+  - Editar processo aberto: só início, área trabalhada e observação. Cancelar pede o motivo; cancelado não volta nem é editado, e a área fica livre.
+  - Excluir processo é permitido (as etapas saem junto). Modelo já aplicado → `MODELO_PROCESSO_DELETE_BLOCKED`; área com processo não é desativada (a exclusão de área é a desativação) → `AREA_PASTAGEM_DELETE_BLOCKED`.
+  - Inativar modelo ou tipo não mexe nos processos. Só com internet, sem fila offline.
+- **Tela:** "Processos" no menu Manejo, no motor Base1, com componentes que já existiam; permissão `pec-processos` no padrão dos Modelos de Processo. Nada no Mapa Geral nem no detalhe do pasto.
+- **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261212100000_processo_area` é só EXPAND: 2 tabelas novas, `cliente_id`, índices que começam por `cliente_id`, 3 CHECKs, o índice único parcial `ProcessoArea_area_aberto_key` e RLS. FKs: etapa → processo `CASCADE`; processo → área, modelo e fazenda e etapa → tipo de atividade `RESTRICT`. Com a data de hoje ficaria antes de migrations já aplicadas, por isso `20261212100000`. Aplicada em produção em 2026-12-07, antes do merge, com o GO escrito do proprietário: 98 concluídas, 0 abertas, 108 tabelas.
+- **Fora desta fatia:** fatias D, E e F.
+- **Relatório:** [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
+
+## D-PROD-462 — Design System G3 com tema claro e escuro
 
 **Data:** 2026-12-07 · **Origem:** pedido do Maike (G3 aprovado; folha do Design System e painel do mapa V2).
 
-> **Numeração:** a branch nasceu da `main` com o marcador `Próxima decisão: D-PROD-454`, e o relatório e os testes saíram com esse número. Enquanto a branch estava aberta, a `main` deu da D-PROD-454 à D-PROD-457 a outras PRs (UA pela regra da fazenda, "Mover" com o mapa abrindo, Modelo de processo e o "pular build"). Depois de juntar a `main`, esta decisão foi renumerada para a **D-PROD-458** (regra A5): título, marcador, relatório, testes `*D458*` e comentários `D-PROD-458` do código. O marcador passa a D-PROD-459.
+> **Numeração:** a branch nasceu com a D-PROD-454 e foi renumerada para a D-PROD-458; a `main` deu a D-PROD-458 à forragem (PR #552) e a D-PROD-459 ao Processo na área (PR #553), e as PRs abertas #555 e #556 reservam a D-PROD-460 e a D-PROD-461. `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-462** (regra A5): título, marcador, relatório, testes `*D462*` e comentários do código. O marcador passa a D-PROD-463. Conferir de novo antes do merge.
 
 - **O que estava diferente:** cada parte da tela tinha o seu desenho de botão, campo, chip, menu e verde (cerca de 28 verdes), muitos com gradiente, brilho e sombra para dentro. As cores estavam escritas nos CSS, sem tema escuro.
 - **Decisão:** um Design System só, o **G3**, com tokens e dois temas.
@@ -13136,12 +13211,12 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **O que não mudou:** tamanhos (computador: botão de barra 32px, campo 40px; celular: 44px e 48px), layout, ordem dos campos, textos, regras, dados, banco, migrações e backend.
 - **Onde vale:** `src/styles/ds-*.css`, importados em `src/index.css` (`ds-tokens.css` primeiro, `ds-legado.css` por último). Para vencer as regras antigas sem mexer nelas, as regras do DS levam cinco ids num `:not()` e `!important` onde o antigo tem; a limpeza fica para quando for segura. Guia para telas novas: [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md).
 - **Paridade (R14):** igual no app, no site no computador e no site no celular. A única coisa que depende do aparelho é o vidro em aparelho fraco, que vale igual no app e no site. `config/paridade-app-site.json` não muda.
-- **Testes:** `tests/smoke/temaDesignSystemD458.test.js`, `designSystemBotoesCamposD458.test.js`, `designSystemSelecaoNavegacaoD458.test.js`, `designSystemVidroD458.test.js`, `designSystemMapaD458.test.js`, `temaEscuroVarreduraD458.test.js` e a guarda `guardaDesignSystemD458.test.js`:
+- **Testes:** `tests/smoke/temaDesignSystemD462.test.js`, `designSystemBotoesCamposD462.test.js`, `designSystemSelecaoNavegacaoD462.test.js`, `designSystemVidroD462.test.js`, `designSystemMapaD462.test.js`, `temaEscuroVarreduraD462.test.js` e a guarda `guardaDesignSystemD462.test.js`:
   - (a) cor literal (`#hex`, `rgb()`, `hsl()`) só em `ds-tokens.css`;
   - (b) nenhuma sombra com `inset` nos `ds-*.css`;
   - (c) nenhum gradiente em botão;
   - (d) tema: padrão `sistema`, escolha no `localStorage`, `data-tema` sempre `claro` ou `escuro`, troca do aparelho e de outra aba.
   Dez testes antigos de CSS passam a esperar o token com o mesmo papel (o claro resolve o mesmo valor).
-- **Relatório:** [`DESIGN-SYSTEM-G3-TEMAS-D458-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D458-REPORT.md).
+- **Relatório:** [`DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-459 -->
+<!-- Próxima decisão: D-PROD-463 -->

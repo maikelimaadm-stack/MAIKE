@@ -48,6 +48,9 @@ vi.mock("@/services/tarefaCadastroService", () => ({
   listarTiposAtividade: vi.fn(async () => []),
   // ATIVIDADES-B: modelos de processo.
   listarModelosProcesso: vi.fn(async () => []),
+  // ATIVIDADES-C: processos na área.
+  listarProcessosArea: vi.fn(async () => []),
+  listarAreasDaFazenda: vi.fn(async () => []),
 }));
 
 vi.mock("@/services/categoriaProdutoService", () => ({

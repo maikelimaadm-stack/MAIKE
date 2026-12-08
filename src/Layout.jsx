@@ -81,7 +81,7 @@ const FIXED_MOBILE_NAV_ITEMS = [
 
 /** D-PROD-294: item do menu tipado (o DropdownMenuItem do ui não declara props). */
 /** @type {React.ComponentType<any>} */ const ItemDoMenu = DropdownMenuItem;
-/** D-PROD-458: grupo e opção do seletor de tema, tipados como o ItemDoMenu. */
+/** D-PROD-462: grupo e opção do seletor de tema, tipados como o ItemDoMenu. */
 /** @type {React.ComponentType<any>} */ const GrupoTema = DropdownMenuRadioGroup;
 /** @type {React.ComponentType<any>} */ const OpcaoTema = DropdownMenuRadioItem;
 /** @type {React.ComponentType<any>} */ const RotuloTema = DropdownMenuLabel;
@@ -300,7 +300,7 @@ function LayoutShell({ children, currentPageName }) {
   // aplicativo é própria, era esse o token que continuaria válido — o botão
   // pareceria funcionar e a sessão sobreviveria.
   const { logout: sairDaConta } = useAuth();
-  // D-PROD-458: tema claro/escuro escolhido no menu do usuário.
+  // D-PROD-462: tema claro/escuro escolhido no menu do usuário.
   const tema = useTema();
   // D-PROD-295: registros feitos sem internet que ainda não chegaram ao sistema.
   const filaEnvio = useFilaDeEnvio();
@@ -529,7 +529,7 @@ function LayoutShell({ children, currentPageName }) {
 
   const mobileHeaderBorder = mobileMenuOpen || !shellMobile.listChrome || Boolean(mobileRecord?.editing);
   const mostrarNavInferior = !mobileRecord;
-  // D-PROD-458 (G3): no celular, o registro em edição ganha a barra de baixo Cancelar/Salvar — os mesmos ✕/✓ do cabeçalho.
+  // D-PROD-462 (G3): no celular, o registro em edição ganha a barra de baixo Cancelar/Salvar — os mesmos ✕/✓ do cabeçalho.
   const mostrarBarraDeBaixo = Boolean(mobileRecord?.editing && mobileRecord.formId);
   // Deslizar da borda esquerda = o mesmo voltar do cabeçalho (registro → lista, tela → módulo).
   useDeslizarParaVoltar({ ativo: Boolean(mobileBack), onVoltar: mobileBack?.run, alvoRef: mainRef });

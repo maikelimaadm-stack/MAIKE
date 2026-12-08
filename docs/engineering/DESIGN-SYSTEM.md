@@ -1,13 +1,13 @@
-# Design System G3 — guia para telas novas (D-PROD-458)
+# Design System G3 — guia para telas novas (D-PROD-462)
 
 Este é o guia para fazer uma tela nova, ou mexer numa antiga, no visual do Design System G3, com os temas claro e escuro.
-A decisão está na [D-PROD-458](./DECISIONS.md) e o relatório da missão em
-[`DESIGN-SYSTEM-G3-TEMAS-D458-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D458-REPORT.md).
+A decisão está na [D-PROD-462](./DECISIONS.md) e o relatório da missão em
+[`DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md).
 
 ## As regras em uma lista
 
 1. **Cor só por token.** Toda cor vem de `var(--ds-*)`. Cor literal (`#hex`, `rgb()`, `hsl()`) só existe em
-   `src/styles/ds-tokens.css`. O teste `tests/smoke/guardaDesignSystemD458.test.js` quebra se aparecer cor literal em
+   `src/styles/ds-tokens.css`. O teste `tests/smoke/guardaDesignSystemD462.test.js` quebra se aparecer cor literal em
    outro `ds-*.css`.
 2. **Um verde só.** O verde é o `--ds-acento`, e ele é para **ação principal** (Salvar, Novo, o botão de ação do celular),
    para o **foco** (borda `--ds-acento` e anel `--ds-acento-anel`), para o **interruptor ligado**, a **caixa marcada** e o
@@ -157,7 +157,7 @@ As camadas do mapa (tiles) não mudam com o tema.
 
 ## Testes
 
-- `tests/smoke/guardaDesignSystemD458.test.js` — guarda dos `ds-*.css` (cor literal, `inset`, gradiente em botão) e do tema.
-- `tests/smoke/temaDesignSystemD458.test.js` — tokens, preferência, `index.html` e seletor no menu.
-- `tests/smoke/designSystemBotoesCamposD458.test.js`, `designSystemSelecaoNavegacaoD458.test.js`,
-  `designSystemVidroD458.test.js`, `designSystemMapaD458.test.js`, `temaEscuroVarreduraD458.test.js` — uma por parte.
+- `tests/smoke/guardaDesignSystemD462.test.js` — guarda dos `ds-*.css` (cor literal, `inset`, gradiente em botão) e do tema.
+- `tests/smoke/temaDesignSystemD462.test.js` — tokens, preferência, `index.html` e seletor no menu.
+- `tests/smoke/designSystemBotoesCamposD462.test.js`, `designSystemSelecaoNavegacaoD462.test.js`,
+  `designSystemVidroD462.test.js`, `designSystemMapaD462.test.js`, `temaEscuroVarreduraD462.test.js` — uma por parte.

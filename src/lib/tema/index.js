@@ -1,5 +1,5 @@
 /**
- * Tema claro/escuro do Design System G3 (D-PROD-458).
+ * Tema claro/escuro do Design System G3 (D-PROD-462).
  *
  * Preferência do usuário: 'sistema' (padrão, segue o aparelho), 'claro' ou 'escuro'.
  * A escolha fica guardada no aparelho (localStorage) e vale igual no app e no site (R14).
@@ -80,7 +80,7 @@ export function salvarPreferenciaTema(preferencia) {
 }
 
 /*
- * Vidro das barras flutuantes (D-PROD-458, fase 5). O desfoque custa GPU: em aparelho fraco as barras
+ * Vidro das barras flutuantes (D-PROD-462, fase 5). O desfoque custa GPU: em aparelho fraco as barras
  * ficam com a superfície sólida. A classe vai no <html> e src/styles/ds-vidro.css troca os tokens
  * --ds-vidro-* / --ds-blur-* por sólidos. Vale igual no app e no site (é o aparelho, não a plataforma — R14).
  * O script inline de index.html repete a mesma regra antes do primeiro desenho.

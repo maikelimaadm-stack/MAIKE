@@ -24,7 +24,7 @@ const badgeVariants = cva(
 )
 
 /**
- * D-PROD-458 (Design System G3): o selo é ponto + texto, sem fundo colorido (.ds-selo em ds-selecao.css).
+ * D-PROD-462 (Design System G3): o selo é ponto + texto, sem fundo colorido (.ds-selo em ds-selecao.css).
  * A cor do ponto vem de `tom`; sem `tom`, sai da cor que a tela já pedia nas classes
  * (verde → ok, âmbar/laranja → aviso, vermelho → erro, azul/roxo → info, o resto → neutro).
  * @param {string} [variant]

@@ -25,7 +25,7 @@ const PAGINAS_COLISAO_HISTORICA = [
 ];
 
 /**
- * Todas as páginas permitidas (31: +3 de Gestão Rural, D-PROD-146; +1 Naturezas
+ * Todas as páginas permitidas (32: +3 de Gestão Rural, D-PROD-146; +1 Naturezas
  * Financeiras, D-PROD-153; +1 Lançamentos Financeiros, D-PROD-155; +5 Patrimônio
  * e Frota, D-PROD-157; +1 Abastecimentos, D-PROD-159; −4 Famílias, Tipos, Perfis
  * de Medição e Combustíveis, D-PROD-162; +1 Tipos de Atividade, D-PROD-182;
@@ -33,7 +33,7 @@ const PAGINAS_COLISAO_HISTORICA = [
  * Atividade, D-PROD-190; trocado por Lançamento de Atividades, D-PROD-200; +1 Formulações, D-PROD-203;
  * +2 Funcionários e Serviços, D-PROD-207; −1 Funcionários, papel do parceiro, D-PROD-208;
  * +1 Culturas, D-PROD-215; +1 Estoque, D-PROD-255; −3 Tipos de Atividade, Lançamento de Atividades e Serviços,
- * D-PROD-383; +1 Tipos de Atividade, ATIVIDADES-A: voltou com cadastro novo; +1 Modelos de Processo, ATIVIDADES-B).
+ * D-PROD-383; +1 Tipos de Atividade, ATIVIDADES-A: voltou com cadastro novo; +1 Modelos de Processo, ATIVIDADES-B; +1 Processos, ATIVIDADES-C).
  */
 const TODAS_PAGINAS_SPA = [
   'Bebedouros',
@@ -59,6 +59,8 @@ const TODAS_PAGINAS_SPA = [
   'TiposAtividade',
   // ATIVIDADES-B: Modelos de Processo.
   'ModelosProcesso',
+  // ATIVIDADES-C: Processos (o modelo aplicado nas áreas).
+  'ProcessosArea',
   'UnidadesMedida',
   'Usuarios',
   'Permissoes',
@@ -153,12 +155,12 @@ describe('VERCEL-SPA — documento vs JSON', () => {
 });
 
 describe('VERCEL-SPA — matriz das páginas', () => {
-  it('a matriz tem as 31 páginas do manifesto, nem mais nem menos', () => {
+  it('a matriz tem as 32 páginas do manifesto, nem mais nem menos', () => {
     const scope = JSON.parse(readFileSync('config/mapa-manejo-scope.json', 'utf8'));
-    expect(TODAS_PAGINAS_SPA).toHaveLength(31);
+    expect(TODAS_PAGINAS_SPA).toHaveLength(32);
     expect([...TODAS_PAGINAS_SPA].sort()).toEqual([...scope.allowedPages].sort());
     // 2 rewrites da API nativa + 4 por página (minúsculas e PascalCase, com e sem barra final).
-    expect(rewrites).toHaveLength(2 + 4 * 31);
+    expect(rewrites).toHaveLength(2 + 4 * 32);
   });
 
   it('as páginas removidas (as quatro da D-PROD-162, o Apontamentos de Atividade, D-PROD-200, e Lançamento de Atividades e Serviços, D-PROD-383) não têm rewrite (nem no vercel.json)', () => {

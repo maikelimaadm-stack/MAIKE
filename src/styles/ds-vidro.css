@@ -1,4 +1,4 @@
-/* Design System G3 (D-PROD-458), fase 5 — vidro nas barras flutuantes.
+/* Design System G3 (D-PROD-462), fase 5 — vidro nas barras flutuantes.
  *
  * Vidro SÓ em quatro lugares (valores do G3, tokens em ds-tokens.css):
  *   1. cabeçalho do computador (header.mk-topnav-header, >= 1024px): --ds-vidro + --ds-blur, raio --ds-r-header,
@@ -56,9 +56,9 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   }
 }
 
-/* ── 1 e 2. Computador: cabeçalho e menu superior de vidro, colados no topo e nas laterais (D-PROD-458 ajuste) ──────────────── */
+/* ── 1 e 2. Computador: cabeçalho e menu superior de vidro, colados no topo e nas laterais (D-PROD-462 ajuste) ──────────────── */
 @media (min-width: 1024px) {
-  /* D-PROD-458 (ajuste do topo): o cabeçalho encosta na borda de cima e nas laterais, como antes do DS. */
+  /* D-PROD-462 (ajuste do topo): o cabeçalho encosta na borda de cima e nas laterais, como antes do DS. */
   :where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     margin: 0 !important;
     border: 0 solid var(--ds-vidro-borda) !important;
@@ -69,7 +69,7 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     -webkit-backdrop-filter: var(--ds-blur) !important;
     backdrop-filter: var(--ds-blur) !important;
   }
-  /* D-PROD-458 (ajuste do topo): o menu fica colado embaixo do cabeçalho, cantos de cima retos e os de baixo
+  /* D-PROD-462 (ajuste do topo): o menu fica colado embaixo do cabeçalho, cantos de cima retos e os de baixo
      arredondados (--ds-r-nav = 18px): um bloco só, cabeçalho + menu, pendurado no topo. */
   :where(nav.mk-topnav):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     position: relative;

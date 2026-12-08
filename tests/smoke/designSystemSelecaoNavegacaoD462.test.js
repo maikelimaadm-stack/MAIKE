@@ -1,5 +1,5 @@
 /**
- * D-PROD-458 — Design System G3, fases 3 e 4.
+ * D-PROD-462 — Design System G3, fases 3 e 4.
  * Fase 3: chips, segmentado, filtros, status, avatares e toggles.
  *   S1: ds-selecao.css existe, vem depois de ds-campos.css e antes de ds-legado.css.
  *   S2: sem cor literal, sem `inset` e sem gradiente; toda regra com os cinco ids.

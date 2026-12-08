@@ -1,5 +1,5 @@
 /*
- * D-PROD-458 (Design System G3, fase 6) — painéis do Mapa Geral sólidos (V2).
+ * D-PROD-462 (Design System G3, fase 6) — painéis do Mapa Geral sólidos (V2).
  *
  * No computador os lançamentos e a janela dos dados do editor abrem num painel à direita, ancorado logo abaixo da
  * barra do mapa (Lotes · Pontos · Tarefas); no celular, numa folha de baixo. Enquanto um painel está aberto:

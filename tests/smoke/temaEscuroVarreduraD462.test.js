@@ -1,4 +1,4 @@
-// D-PROD-458, fase 7 — varredura de cores fixas para tokens --ds-* (tema escuro em todas as telas).
+// D-PROD-462, fase 7 — varredura de cores fixas para tokens --ds-* (tema escuro em todas as telas).
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

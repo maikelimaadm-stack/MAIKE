@@ -1,4 +1,4 @@
-/* Design System G3 (D-PROD-458), fase 2 — campos, seleção e busca.
+/* Design System G3 (D-PROD-462), fase 2 — campos, seleção e busca.
  *
  * 1. Campo dos componentes de UI (shadcn <Input>, <Textarea>, <SelectTrigger>): marcador .ds-campo.
  *    Peso baixo de propósito (uma classe, sem !important): as classes que a tela passa no className

@@ -1,5 +1,5 @@
 /**
- * D-PROD-458 — Design System G3, fase 5: vidro nas barras flutuantes e a barra de baixo do celular.
+ * D-PROD-462 — Design System G3, fase 5: vidro nas barras flutuantes e a barra de baixo do celular.
  *   V1: ds-vidro.css vem depois de ds-navegacao.css e antes de ds-legado.css; sem cor literal, sem `inset`,
  *       sem gradiente; toda regra com os cinco ids.
  *   V2: vidro (backdrop-filter) só nas quatro barras: cabeçalho, menu superior, barra de ações e as do celular
@@ -66,7 +66,7 @@ describe("V2: vidro só nas barras flutuantes", () => {
   it("valores do G3: cabeçalho/menu --ds-vidro, barra de ações e cabeçalho do celular --ds-vidro-barra, barra de baixo --ds-vidro-baixo", () => {
     const corpo = (/** @type {string} */ trecho) => regras(limpo).find((r) => r.seletor.includes(trecho))?.corpo ?? "";
     expect(corpo(":where(header.mk-topnav-header)")).toContain("background: var(--ds-vidro) !important");
-    // D-PROD-458 (ajuste do topo): cabeçalho colado no topo e nas laterais (raio 0); menu colado embaixo,
+    // D-PROD-462 (ajuste do topo): cabeçalho colado no topo e nas laterais (raio 0); menu colado embaixo,
     // cantos de cima retos e os de baixo arredondados com --ds-r-nav.
     expect(corpo(":where(header.mk-topnav-header)")).toContain("border-radius: 0 !important");
     expect(corpo(":where(header.mk-topnav-header)")).toContain("margin: 0 !important");
