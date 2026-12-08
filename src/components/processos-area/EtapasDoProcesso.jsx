@@ -1,10 +1,12 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 import { textoDaMaquina, textoDaPessoa } from "@/components/processos-area/SecoesRecursos";
+import { textoDoTotalPrevisto } from "@/components/processos-area/ProdutosPrevistos";
 import {
   BOTAO_TOQUE,
   ETAPA_FEITA,
   ETAPA_PULADA,
+  SITUACAO_ABERTO,
   formatarData,
   formatarQuantidade,
   formatarReais,
@@ -31,14 +33,30 @@ const naOrdem = (etapas) =>
  *   onDesfazerPulo: (etapa: any) => void,
  *   onEditarApontamento: (etapa: any, apontamento: any) => void,
  *   onExcluirApontamento: (etapa: any, apontamento: any) => void,
+ *   onProdutosPrevistos?: (etapa: any) => void,
  * }} AcoesDasEtapas
  */
+
+/**
+ * Os produtos previstos da etapa podem mudar: planejamento ABERTO, etapa que pede produto e nem FEITA nem PULADA (a
+ * mesma regra do servidor, que confere de novo).
+ * @param {any} processo @param {any} etapa
+ */
+export const podeMudarProdutosPrevistos = (processo, etapa) =>
+  processo?.situacao === SITUACAO_ABERTO &&
+  etapa?.pede_produto === true &&
+  etapa?.situacao !== ETAPA_FEITA &&
+  etapa?.situacao !== ETAPA_PULADA;
 
 /** Número pt-BR com até 4 casas. @param {unknown} n */
 const numeroBr = (n) => (Number.isFinite(Number(n)) ? Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "—");
 
-/** ATIVIDADES-E1: "UREIA 2 KG/ha". @param {any} p */
-const textoDoPrevisto = (p) => `${String(p?.produto_nome || "").toUpperCase()} ${numeroBr(p?.dose_por_ha)} ${p?.unidade || "KG"}/ha`;
+/**
+ * ATIVIDADES-E1: "UREIA 2 KG/ha · total 120 KG" — o total previsto é dose × área trabalhada (só leitura).
+ * @param {any} p @param {unknown} areaTrabalhada
+ */
+const textoDoPrevisto = (p, areaTrabalhada) =>
+  `${String(p?.produto_nome || "").toUpperCase()} ${numeroBr(p?.dose_por_ha)} ${p?.unidade || "KG"}/ha · total ${textoDoTotalPrevisto(p?.dose_por_ha, areaTrabalhada, p?.unidade || "KG")}`;
 
 /** ATIVIDADES-E1: "UREIA 40 KG (GALPÃO)" — o produto gasto, que saiu do estoque. @param {any} l */
 const textoDoGasto = (l) =>
@@ -95,6 +113,9 @@ export function ResumoDoCusto({ custo }) {
  * - Embaixo de cada etapa, os lançamentos: Data · Quantidade · Quem · Observação, com editar (processo aberto) e
  *   excluir (aberto ou concluído).
  * - Sem `acoes` (sem fazenda ou sem permissão), só leitura.
+ * - Planejamento: em cada etapa que pede produto, os produtos previstos (produto, dose/ha e o total previsto = dose ×
+ *   área trabalhada). Com o planejamento ABERTO e a etapa nem feita nem pulada, "Produtos previstos" abre a janela que
+ *   inclui, troca a dose e tira (`acoes.onProdutosPrevistos`); nos outros casos, só leitura.
  *
  * @param {{ processo: any, acoes?: AcoesDasEtapas | null, ocupado?: boolean, datasCalculadas?: Array<string|null> }} props
  *   `datasCalculadas`: a data prevista do app, só quando a etapa não trouxe a do servidor.
@@ -114,16 +135,16 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
 
   if (etapas.length === 0) {
     return (
-      <section className="col-span-12 min-w-0" aria-label="Etapas do processo" data-testid="processo-area-etapas">
+      <section className="col-span-12 min-w-0" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
         <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-sem-etapas">
-          Este processo não tem etapas.
+          Este planejamento não tem etapas.
         </p>
       </section>
     );
   }
 
   return (
-    <section className="col-span-12 min-w-0" aria-label="Etapas do processo" data-testid="processo-area-etapas">
+    <section className="col-span-12 min-w-0" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
       {comCusto ? <ResumoDoCusto custo={processo.custo} /> : null}
       {acoes && proxima?.pode?.lancar ? (
         <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
@@ -176,7 +197,16 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                       ) : null}
                       {Array.isArray(etapa?.produtos_previstos) && etapa.produtos_previstos.length ? (
                         <span className="block text-[11px] normal-case text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-previstos`}>
-                          Previsto: {etapa.produtos_previstos.map(textoDoPrevisto).join(" · ")}
+                          Previsto:{" "}
+                          {etapa.produtos_previstos.map((/** @type {any} */ p, /** @type {number} */ k) => (
+                            <span key={p?.id ?? k} className="block" data-testid={`processo-area-etapa-${n}-previsto-${k}`}>
+                              {textoDoPrevisto(p, areaTrabalhada)}
+                            </span>
+                          ))}
+                        </span>
+                      ) : etapa?.pede_produto === true ? (
+                        <span className="block text-[11px] normal-case text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-previstos`}>
+                          Nenhum produto previsto
                         </span>
                       ) : null}
                       {comCusto && apontamentos.length && etapa?.custo ? (
@@ -239,6 +269,17 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                               data-testid={`processo-etapa-${n}-reabrir`}
                             >
                               Reabrir
+                            </button>
+                          ) : null}
+                          {acoes.onProdutosPrevistos && podeMudarProdutosPrevistos(processo, etapa) ? (
+                            <button
+                              type="button"
+                              className={BOTAO_LINHA}
+                              disabled={ocupado}
+                              onClick={() => acoes.onProdutosPrevistos?.(etapa)}
+                              data-testid={`processo-etapa-${n}-produtos-previstos`}
+                            >
+                              Produtos previstos
                             </button>
                           ) : null}
                           {pode.desfazer_pulo ? (

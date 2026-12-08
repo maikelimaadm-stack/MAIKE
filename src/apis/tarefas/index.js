@@ -40,6 +40,7 @@ export {
   pularEtapaProcessoArea,
   desfazerPuloEtapaProcessoArea,
   reabrirEtapaProcessoArea,
+  trocarProdutosPrevistosProcessoArea,
   listarOpcoesProdutosProcesso,
   listarOpcoesLocaisProcesso,
   listarOpcoesRecursosProcesso,

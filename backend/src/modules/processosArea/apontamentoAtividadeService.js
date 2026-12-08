@@ -94,7 +94,7 @@ const eAberturaDuplicada = (erro) => erro instanceof Prisma.PrismaClientKnownReq
 /** @param {Record<string, any>} processo @param {string} etapaId */
 const etapaDoProcesso = (processo, etapaId) => {
   const etapa = (processo.etapas ?? []).find((e) => e.id === etapaId);
-  if (!etapa) throw processoAreaNotFound('etapa não encontrada neste processo');
+  if (!etapa) throw processoAreaNotFound('etapa não encontrada neste planejamento');
   return etapa;
 };
 
@@ -309,7 +309,7 @@ const prepararEstoque = async (tx, cli, processo, etapa, novas, vigentes) => {
 
 /** O texto do movimento de saída: "Processo: <modelo> · <tipo de atividade> · <área>". */
 const textoDaSaida = (processo, etapa) =>
-  ['Processo', [processo.modelo_processo_nome, etapa.tipo_atividade_nome, processo.area_nome].filter(Boolean).join(' · ')].join(': ').slice(0, 200);
+  ['Planejamento', [processo.modelo_processo_nome, etapa.tipo_atividade_nome, processo.area_nome].filter(Boolean).join(' · ')].join(': ').slice(0, 200);
 
 /**
  * Uma saída por linha nova, com a data do apontamento. Devolve os ids dos movimentos (para numerar).
@@ -558,7 +558,7 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
         vigentes,
         produtos: preparo.produtos,
         hoje,
-        motivoEstorno: `Edição do apontamento do processo: ${textoDaSaida(processo, etapa)}`.slice(0, 255),
+        motivoEstorno: `Edição do apontamento do planejamento: ${textoDaSaida(processo, etapa)}`.slice(0, 255),
       });
       const movimentos = await lancarLinhas(tx, contexto, auth.clienteId, { processo, etapa, apontamentoId: apontamento.id, dia: data, novas, preparo });
       // Estornos primeiro, novos depois: a sequência segue a ordem real dos fatos.
@@ -622,7 +622,7 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
         movimentos: vigentes.map((l) => ({ id: l.movimentacao_estoque_id, produtoId: l.produto_id, localId: l.local_estoque_id })),
         ignorarIds: await estornosDoApontamento(tx, auth.clienteId, apontamento.id),
       });
-      const motivoEstorno = `Exclusão do apontamento do processo: ${textoDaSaida(processo, etapa)}`.slice(0, 255);
+      const motivoEstorno = `Exclusão do apontamento do planejamento: ${textoDaSaida(processo, etapa)}`.slice(0, 255);
       const estornos = await estornarLinhas(tx, contexto, auth.clienteId, {
         processo,
         apontamentoId: apontamento.id,
