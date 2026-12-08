@@ -139,7 +139,7 @@ export function ConfiguracaoLayoutCardsB1Dialog({ open, onFechar, value, onAplic
     <CardsB1DialogShell
       open={open}
       onFechar={onFechar}
-      titulo="Layout dos cards"
+      titulo="Layout dos cartões"
       testId="b1-cards-layout-dialog"
       onRestaurarRascunho={restaurarRascunho}
       onAplicar={salvar}
@@ -217,7 +217,7 @@ export function ConfiguracaoCamposCardsB1Dialog({
     <CardsB1DialogShell
       open={open}
       onFechar={onFechar}
-      titulo="Campos dos cards"
+      titulo="Campos dos cartões"
       testId="b1-cards-fields-dialog"
       onRestaurarRascunho={restaurarRascunho}
       onAplicar={salvar}

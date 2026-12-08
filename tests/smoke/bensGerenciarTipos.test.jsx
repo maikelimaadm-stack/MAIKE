@@ -27,6 +27,7 @@ import { render, screen, fireEvent, waitFor, cleanup, within, act } from '@testi
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { API_FAKE, envelope, erroServidor, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { carregarCabecalhoDoCelular, escolherNoMenuDoCabecalho } from './fixtures/cabecalhoDoCelular.jsx';
 
 const sessao = vi.hoisted(() => ({ permissao: /** @type {any} */ (null), clienteId: 'cli-1' }));
 
@@ -135,11 +136,14 @@ afterEach(() => {
 
 const montar = async () => {
   const { default: Pagina } = await import('@/pages/BensPatrimoniais');
+  const ComCabecalhoDoCelular = await carregarCabecalhoDoCelular();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <Toaster />
-      <Pagina />
+      <ComCabecalhoDoCelular>
+        <Pagina />
+      </ComCabecalhoDoCelular>
     </QueryClientProvider>,
   );
 };
@@ -411,11 +415,10 @@ describe('Gerenciar tipos — celular (folha das escolhas dentro do diálogo)', 
     return '';
   };
 
-  /** No celular a lista é de cartões (sem a célula `bem-nome-*`): espera o bem e abre "⋯ › Gerenciar tipos". */
+  /** No celular a lista é de cartões (sem a célula `bem-nome-*`): espera o bem e abre "⋯ › Gerenciar tipos" do cabeçalho (D-PROD-491). */
   const abrirGerenciarNoCelular = async () => {
     await screen.findAllByText(/Trator TP-02/i);
-    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
-    fireEvent.click(await screen.findByText('Gerenciar tipos'));
+    await escolherNoMenuDoCabecalho('Gerenciar tipos');
     const dialogo = await screen.findByTestId('gerenciar-tipos');
     await within(dialogo).findByTestId('gerenciar-lista-tipos');
     return dialogo;

@@ -21,6 +21,7 @@ export const SIMBOLO_DO_ICONE = Object.freeze({
   "lucide-triangle-alert": "exclamationmark.triangle",
   "lucide-circle-check": "checkmark.circle",
   "lucide-loader-circle": "arrow.triangle.2.circlepath",
+  "lucide-ellipsis": "ellipsis",
 });
 
 /** Sem ícone conhecido: um símbolo neutro (um teste cobra os ícones que o cabeçalho usa hoje). */

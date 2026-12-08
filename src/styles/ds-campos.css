@@ -210,6 +210,20 @@
   box-shadow: 0 0 0 3px var(--ds-acento-anel), var(--ds-s1) !important;
   outline: none !important;
 }
+/* D-PROD-491 — no celular, a busca da lista é a do iPhone: cinza translúcido, sem borda e sem sombra, também no foco
+   (o cursor mostra onde se digita). Só a da lista (.mk-v2-linha) e só abaixo de 640px; vem depois da regra geral. */
+@media (max-width: 639px) {
+  :where(.mk-v2-linha .mg-search-pill):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+  :where(.mk-v2-linha .mg-search-pill):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-within {
+    background: var(--ds-busca-fundo) !important;
+    background-color: var(--ds-busca-fundo) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  :where(.mk-v2-linha .mg-search-pill) :where(input):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::placeholder {
+    color: var(--ds-texto-2) !important;
+  }
+}
 /* o texto digitado mora dentro da cápsula: sem caixa própria */
 :where(
   .mg-search-pill,
