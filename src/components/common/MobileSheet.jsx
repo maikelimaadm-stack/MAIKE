@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { movimentoBase1Ligado } from "@/components/cadastro/base1/movimentoBase1";
 import { useVoltar } from "@/lib/app/botaoVoltar";
+import { campoEmFoco, escolherDetente, folhaIos, useAbrirGrandeAoFocarIos } from "@/lib/nativo/useFolhaComDetentesIos";
 
 /** Altura média ao abrir (cartão flutuante); a grande vai até perto do topo. */
 const FRACAO_MEDIA = 0.62;
@@ -97,6 +98,9 @@ export default function MobileSheet({
     window.setTimeout(() => fecharRef.current?.(), 200);
   }, []);
 
+  // iOS: campo focado dentro da folha abre em "grande" (o teclado cobriria a média).
+  useAbrirGrandeAoFocarIos(sheetRef, open, setGrande);
+
   // D-PROD-427: o voltar do Android fecha esta folha (quando ela é a de cima), com a mesma saída do ✕.
   useVoltar(fecharAnimado, { ativo: open, camada: sheetRef });
 
@@ -137,6 +141,7 @@ export default function MobileSheet({
     const iniciar = (x, y, alvo) => {
       if (!celular()) return;
       if (alvo instanceof Element && alvo.closest(NAO_ARRASTA)) return;
+      if (folhaIos() && campoEmFoco(folha)) return; // iOS: teclado aberto, o gesto não arrasta a folha
       g = {
         y0: y,
         x0: x,
@@ -249,13 +254,7 @@ export default function MobileSheet({
 
       const media = alturaMedia();
       const visivel = estado.max - Math.max(0, estado.desloc);
-      const rapidoBaixo = estado.vel > 0.6;
-      const rapidoCima = estado.vel < -0.6;
-      let destino = "media";
-      if (rapidoCima || visivel > (media + estado.max) / 2) destino = "grande";
-      else if (rapidoBaixo ? !grandeRef.current || visivel < media * 0.9 : visivel < media * 0.72) {
-        destino = grandeRef.current && !rapidoBaixo && visivel > media * 0.7 ? "media" : "fechar";
-      }
+      const destino = escolherDetente({ visivel, media, max: estado.max, velocidade: estado.vel, grande: grandeRef.current });
       if (destino === "grande") {
         // Troca a classe já: margens e cantos animam junto com o deslizamento.
         setGrande(true);

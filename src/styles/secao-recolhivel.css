@@ -1,0 +1,43 @@
+/* Seção recolhível — visual neutro (o do iOS fica em ios-nativo.css). */
+.mk-secao { display: block; }
+
+.mk-secao__cab {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mk-secao__titulo { flex: 1 1 auto; min-width: 0; }
+
+.mk-secao__contagem { flex: 0 0 auto; color: #6b7280; font-size: 0.9em; font-weight: 500; }
+
+.mk-secao__chevron { flex: 0 0 auto; color: #9ca3af; transition: transform 0.25s ease; }
+.mk-secao.is-aberta > .mk-secao__cab > .mk-secao__chevron { transform: rotate(90deg); }
+
+/* Animação de altura: 0fr → 1fr (o miolo encolhe sem medir nada em JS). */
+.mk-secao__corpo {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.28s ease, visibility 0s linear 0.28s;
+}
+.mk-secao.is-aberta > .mk-secao__corpo {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 0.28s ease, visibility 0s;
+}
+.mk-secao__miolo { min-height: 0; overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-secao__corpo, .mk-secao__chevron { transition: none; }
+}
