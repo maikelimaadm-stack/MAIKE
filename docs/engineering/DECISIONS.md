@@ -13683,4 +13683,30 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/voltaAntesDoVidroD479.test.js` (os arquivos do toque e do movimento saíram e ninguém os chama; os tokens do vidro líquido saíram; fora do arquivo das barras o DS só tira o desfoque; o movimento das telas de cadastro sem as marcas da gota). Voltam ao texto de antes: `designSystemVidroD462.test.js`, `designSystemSelecaoNavegacaoD462.test.js` e `base1Movimento.test.jsx`. Saem com o código que testavam: `vidroToqueD473.test.js`, `vidroLiquidoD476.test.js` e `efeitoLiquidoD478.test.js`.
 - **Relatório:** [`MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md`](./MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-480 -->
+## D-PROD-480 — No iPhone, a barra de baixo é a do sistema, escrita na linguagem nativa do aparelho
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, depois de três tentativas de imitar o vidro do iPhone com efeitos de página (D-PROD-473, D-PROD-476 e D-PROD-478, desfeitas pela D-PROD-479): "não está igual os aplicativos padrões", e pediu a navegação na linguagem nativa do aparelho, com o build do app fazendo o resto ("escreva tudo em linguagem swift") · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **precisa** (o código nativo não chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-480, o marcador da `main`. O marcador passa a D-PROD-481.
+
+- **Por quê:** o vidro, a lente que desliza entre as abas e o toque dos aplicativos do iPhone são desenhados pelo próprio aparelho, e só para peças nativas. Uma página dentro do app não tem acesso a isso; por isso as imitações não ficaram iguais.
+- **Decisão (o caminho):** a **camada de navegação** do iPhone passa a ser nativa, peça por peça: barra de baixo (esta missão), depois o topo com os botões e os menus, as folhas e as confirmações. O **conteúdo** das telas (mapa, listas, formulários) continua o mesmo, igual no Android e no site. Reescrever as telas na linguagem do aparelho fica fora: seria refazer o sistema e manter dois.
+- **Decisão (esta missão, a barra de baixo):**
+  1. **Código nativo** em `ios/App/App/NavegacaoNativa.swift`: a janela do app passa a ser a página (como antes) com a barra de abas do sistema por cima. O toque na barra vai para a barra; todo o resto vai para a página.
+  2. **A página manda, o sistema desenha.** A página envia a lista de abas, a aba ativa, o tema e quando a barra aparece (`src/lib/nativo/abasNativasIos.js`, `useAbasNativasIos.js`). O toque numa aba volta para a página, que faz exatamente o que o toque na barra dela faz: mesma navegação, mesma trava de permissão, mesmo "Módulos".
+  3. **Um lugar só para a lista:** as abas são as de `FIXED_MOBILE_NAV_ITEMS` (`src/Layout.jsx`). Cada aba tem um símbolo do sistema (`SIMBOLO_DA_ABA`); um teste falha se uma aba nova ficar sem símbolo.
+  4. **A barra da página vira âncora.** Com a barra do sistema ligada, a da página fica no lugar, invisível e sem toque nos itens. É ela que diz quando a do sistema aparece: some com registro aberto, em tela larga e quando uma folha ou um diálogo a cobre.
+  5. **Reserva:** site, Android, iPad, iPhone com build antigo e qualquer falha de chamada continuam com a barra da página, como hoje. A barra do sistema nasce escondida e só aparece quando a página pede.
+  6. **Cor e tema do Design System:** a cor da aba ativa é `--ds-acento-texto`, lida da página; o tema da barra segue a escolha do app (claro, escuro, sistema).
+  7. **Fora da barra:** numa tela que não é uma das quatro abas, a marca fica em Módulos (a barra do sistema sempre marca uma aba).
+- **R14 (paridade):** as abas, a ordem, a trava e os destinos são os mesmos nos três lugares; no iPhone quem desenha é o aparelho. É o mesmo caso da D-PROD-461 (lista de opções e seletor de data do sistema). Só `src/lib/nativo/abasNativasIos.js` pergunta pela plataforma, e está em `config/paridade-app-site.json` com o motivo.
+- **Compilação conferida sem custo:** o workflow `app-ios-compila` compila o app do iPhone sem assinar, numa PR que mexe em `ios/**`. O repositório é público, então a máquina é gratuita. O build que vai para o aparelho continua sendo o do `codemagic.yaml`, iniciado à mão pelo proprietário.
+- **Não muda:** o Android, o site, o conteúdo das telas, o + flutuante, a área segura (D-PROD-466), as datas (D-PROD-468 e D-PROD-469), a atualização automática e o `nativoMinimo` (o pacote novo roda nos builds antigos, com a barra da página).
+- **Limite:**
+  - Não há aparelho nem simulador aqui: o código nativo foi conferido contra o código-fonte da ponte nativa e pela compilação do `app-ios-compila`. O desenho e o toque quem confirma é o proprietário, com o build novo no iPhone.
+  - O vidro novo da barra só aparece no iOS 26 em diante; em iPhone mais antigo aparece a barra anterior do sistema.
+  - O conteúdo das listas ainda não passa por baixo da barra (cada tela rola numa área que termina acima dela); no Mapa Geral o mapa já passa. Mudar a rolagem das telas é missão própria.
+- **Testes:** `tests/smoke/abasNativasIosD480.test.jsx` (as abas no formato do sistema e um símbolo para cada; a âncora; nada é chamado fora do iPhone com build novo; a página manda abas, ativa, tema e quando aparecer; o toque volta para a página; com a página travada o toque só fecha a janela; falha volta para a barra da página; os nomes do código nativo, do projeto e da página batem; a lista da paridade).
+- **Relatório:** [`MAIKE-IPHONE-BARRA-NATIVA-D480-REPORT.md`](./MAIKE-IPHONE-BARRA-NATIVA-D480-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-481 -->

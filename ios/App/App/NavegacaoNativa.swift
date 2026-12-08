@@ -1,0 +1,247 @@
+import UIKit
+import Capacitor
+
+// D-PROD-480 — no iPhone, a barra de baixo é a do sistema.
+//
+// A página manda a lista de abas (as mesmas do site e do Android), qual está ativa e se a barra aparece.
+// O sistema desenha a barra. Um toque numa aba volta para a página como o evento "abaTocada": quem navega
+// continua sendo a página. Sem a página pedir, a barra não aparece.
+
+/// A página do app (Capacitor) com o plugin da barra ligado.
+final class PonteViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(NavegacaoNativaPlugin())
+    }
+}
+
+/// A vista raiz: o toque na barra vai para a barra; todo o resto vai para a página.
+final class VistaDaCasa: UIView {
+    weak var pagina: UIView?
+    weak var abas: UITabBarController?
+    var barraAtiva = false
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if barraAtiva, let abas = abas, !abas.view.isHidden {
+            let barra = abas.tabBar
+            if !barra.isHidden, barra.alpha > 0.01 {
+                let p = convert(point, to: barra)
+                if barra.bounds.contains(p), let alvo = barra.hitTest(p, with: event) {
+                    if alvo !== barra { return alvo }
+                    // Barra antiga (ocupa a largura toda): o toque no vão entre as abas fica na barra.
+                    // Barra flutuante (iOS 26 em diante): fora da cápsula o toque é da página.
+                    if #unavailable(iOS 26.0) { return alvo }
+                }
+            }
+        }
+        guard let pagina = pagina else { return super.hitTest(point, with: event) }
+        return pagina.hitTest(convert(point, to: pagina), with: event)
+    }
+}
+
+/// Uma aba da barra, como a página a descreve.
+struct AbaDaBarra: Equatable {
+    let id: String
+    let titulo: String
+    let simbolo: String
+    let travada: Bool
+}
+
+/// A janela do app: a página por baixo e a barra de abas do sistema por cima.
+final class CasaViewController: UIViewController, UITabBarControllerDelegate {
+    let ponte = PonteViewController()
+    private let abas = UITabBarController()
+    private var itens: [AbaDaBarra] = []
+    private var visivel = false
+    /// Chamado quando a pessoa toca numa aba.
+    var aoTocar: ((String) -> Void)?
+
+    override func loadView() {
+        let raiz = VistaDaCasa()
+        raiz.backgroundColor = .systemBackground
+        view = raiz
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+
+        addChild(ponte)
+        ponte.view.frame = view.bounds
+        ponte.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(ponte.view)
+        ponte.didMove(toParent: self)
+
+        addChild(abas)
+        abas.view.frame = view.bounds
+        abas.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        abas.view.backgroundColor = .clear
+        abas.view.isHidden = true
+        abas.delegate = self
+        view.addSubview(abas.view)
+        abas.didMove(toParent: self)
+
+        if let raiz = view as? VistaDaCasa {
+            raiz.pagina = ponte.view
+            raiz.abas = abas
+        }
+    }
+
+    override var childForStatusBarStyle: UIViewController? { ponte }
+    override var childForStatusBarHidden: UIViewController? { ponte }
+    override var childForHomeIndicatorAutoHidden: UIViewController? { ponte }
+    override var childForScreenEdgesDeferringSystemGestures: UIViewController? { ponte }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { ponte.supportedInterfaceOrientations }
+
+    /// Troca a lista de abas (só refaz a barra quando a lista muda) e marca a ativa.
+    func definir(itens novos: [AbaDaBarra], ativa: String?, cor: UIColor?) {
+        if novos != itens {
+            itens = novos
+            let telas: [UIViewController] = novos.enumerated().map { indice, aba in
+                let vazia = UIViewController()
+                vazia.view.backgroundColor = .clear
+                vazia.view.isUserInteractionEnabled = false
+                vazia.tabBarItem = UITabBarItem(title: aba.titulo, image: UIImage(systemName: aba.simbolo), tag: indice)
+                return vazia
+            }
+            abas.setViewControllers(telas, animated: false)
+        }
+        if let cor = cor { abas.tabBar.tintColor = cor }
+        marcar(ativa)
+    }
+
+    /// Marca a aba ativa, sem avisar a página.
+    func marcar(_ id: String?) {
+        guard let id = id, let indice = itens.firstIndex(where: { $0.id == id }) else { return }
+        guard indice < (abas.viewControllers?.count ?? 0) else { return }
+        if abas.selectedIndex != indice { abas.selectedIndex = indice }
+    }
+
+    /// Mostra ou esconde a barra.
+    func mostrar(_ novo: Bool) {
+        let pode = novo && !itens.isEmpty
+        guard pode != visivel else { return }
+        visivel = pode
+        (view as? VistaDaCasa)?.barraAtiva = pode
+        abas.view.isHidden = !pode
+    }
+
+    /// O tema da barra: claro, escuro ou o do aparelho.
+    func tema(_ estilo: UIUserInterfaceStyle) {
+        abas.overrideUserInterfaceStyle = estilo
+    }
+
+    /// Quanto a barra ocupa, medido de baixo da tela até o topo dela.
+    var alturaDaBarra: CGFloat {
+        guard visivel else { return 0 }
+        view.layoutIfNeeded()
+        let barra = abas.tabBar
+        let topo = barra.convert(barra.bounds, to: view).minY
+        return max(0, view.bounds.height - topo)
+    }
+
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
+        guard let indice = tabBarController.viewControllers?.firstIndex(of: viewController), indice < itens.count else {
+            return false
+        }
+        let aba = itens[indice]
+        aoTocar?(aba.id)
+        return !aba.travada
+    }
+}
+
+/// O que a página chama: `NavegacaoNativa` no JavaScript.
+@objc(NavegacaoNativaPlugin)
+public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "NavegacaoNativaPlugin"
+    public let jsName = "NavegacaoNativa"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "definirAbas", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "marcarAba", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "mostrarAbas", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "definirTema", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var casa: CasaViewController? {
+        return bridge?.viewController?.parent as? CasaViewController
+    }
+
+    /// `{ itens: [{ id, titulo, simbolo, travada }], ativa, cor, visivel }` → `{ altura }`
+    @objc func definirAbas(_ call: CAPPluginCall) {
+        let brutos = call.getArray("itens") ?? []
+        var itens: [AbaDaBarra] = []
+        for bruto in brutos {
+            guard let objeto = bruto as? JSObject,
+                  let id = objeto["id"] as? String,
+                  let titulo = objeto["titulo"] as? String else { continue }
+            let simbolo = (objeto["simbolo"] as? String) ?? "circle"
+            let travada = (objeto["travada"] as? Bool) ?? false
+            itens.append(AbaDaBarra(id: id, titulo: titulo, simbolo: simbolo, travada: travada))
+        }
+        let ativa = call.getString("ativa")
+        let cor = NavegacaoNativaPlugin.cor(call.getString("cor"))
+        let visivel = call.getBool("visivel") ?? true
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let casa = self.casa else {
+                call.reject("A barra do sistema não está disponível.")
+                return
+            }
+            guard UIDevice.current.userInterfaceIdiom == .phone else {
+                call.reject("A barra do sistema só vale no iPhone.")
+                return
+            }
+            guard !itens.isEmpty else {
+                call.reject("Sem abas.")
+                return
+            }
+            casa.aoTocar = { [weak self] id in
+                self?.notifyListeners("abaTocada", data: ["id": id])
+            }
+            casa.definir(itens: itens, ativa: ativa, cor: cor)
+            casa.mostrar(visivel)
+            call.resolve(["altura": Double(casa.alturaDaBarra)])
+        }
+    }
+
+    /// `{ id }`
+    @objc func marcarAba(_ call: CAPPluginCall) {
+        let id = call.getString("id")
+        DispatchQueue.main.async { [weak self] in
+            self?.casa?.marcar(id)
+            call.resolve()
+        }
+    }
+
+    /// `{ visivel }` → `{ altura }`
+    @objc func mostrarAbas(_ call: CAPPluginCall) {
+        let visivel = call.getBool("visivel") ?? true
+        DispatchQueue.main.async { [weak self] in
+            guard let casa = self?.casa else {
+                call.reject("A barra do sistema não está disponível.")
+                return
+            }
+            casa.mostrar(visivel)
+            call.resolve(["altura": Double(casa.alturaDaBarra)])
+        }
+    }
+
+    /// `{ tema: "claro" | "escuro" | "sistema" }`
+    @objc func definirTema(_ call: CAPPluginCall) {
+        let nome = call.getString("tema") ?? "sistema"
+        DispatchQueue.main.async { [weak self] in
+            let estilo: UIUserInterfaceStyle = nome == "escuro" ? .dark : (nome == "claro" ? .light : .unspecified)
+            self?.casa?.tema(estilo)
+            call.resolve()
+        }
+    }
+
+    /// "#rrggbb" → cor. Qualquer outra coisa: sem cor (fica a do sistema).
+    private static func cor(_ texto: String?) -> UIColor? {
+        guard var hex = texto?.trimmingCharacters(in: .whitespacesAndNewlines), hex.hasPrefix("#") else { return nil }
+        hex.removeFirst()
+        guard hex.count == 6, let numero = UInt32(hex, radix: 16) else { return nil }
+        let r = CGFloat((numero >> 16) & 0xFF) / 255
+        let g = CGFloat((numero >> 8) & 0xFF) / 255
+        let b = CGFloat(numero & 0xFF) / 255
+        return UIColor(red: r, green: g, blue: b, alpha: 1)
+    }
+}

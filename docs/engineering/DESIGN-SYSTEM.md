@@ -101,6 +101,10 @@ Só quatro lugares têm vidro (fundo translúcido com desfoque):
 3. o cabeçalho do celular (`.mk-mhdr`);
 4. a barra de navegação de baixo do celular (`.mk-tabbar`).
 
+No app do iPhone com o build que traz a barra do sistema, a barra de baixo é desenhada pelo aparelho (D-PROD-480):
+a `.mk-tabbar` fica no lugar, invisível, só como âncora (`.mk-tabbar--nativa`). A cor da aba ativa da barra do sistema
+é `--ds-acento-texto`. No site, no Android e em qualquer falha vale a `.mk-tabbar`.
+
 O par Cancelar/Salvar do computador e do tablet não tem fundo atrás. No celular não há par embaixo: o registro em edição salva e descarta pelo ✓ e pelo ✕ do cabeçalho (D-PROD-467).
 
 Tudo o mais é sólido: botões, menus, opções, folhas e cartões. O vidro líquido das D-PROD-473, D-PROD-476 e
