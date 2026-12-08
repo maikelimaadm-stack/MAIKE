@@ -3,7 +3,7 @@
 **FATIA E1 — Produto, dose e baixa no estoque · `claude/atividades-e1-produto-estoque` · PR #564**
 
 A etapa cujo Tipo de atividade "pede produto" passa a ter produtos. O modelo guarda a dose por ha, o processo copia, e
-o lançamento grava o total real gasto: **o estoque baixa sozinho**, na mesma transação. Decisão: **D-PROD-471**.
+o lançamento grava o total real gasto: **o estoque baixa sozinho**, na mesma transação. Decisão: **D-PROD-472**.
 Contrato: [`MAIKE-ATIVIDADES-E1-CONTRATO.md`](./MAIKE-ATIVIDADES-E1-CONTRATO.md).
 
 ## 1. O que foi feito
@@ -93,7 +93,20 @@ Smoke: `tests/smoke/modelosProcesso.test.jsx` (17) e `tests/smoke/processosArea.
 
 ## 4. Resultado real dos testes e dos gates
 
-__RESULTADOS__
+Rodado em 2026-12-08, com PostgreSQL local (`maike_ci`).
+
+| Conferência | Onde | Resultado |
+|---|---|---|
+| `npm run test:backend` (suíte completa, 221 arquivos) | local, branch antes da junção com as PRs #565 e #566 | **2652 testes: 2646 passaram, 0 falharam**, 6 `todo` (cerca de 31 min) |
+| `patrimonioSimplificaMigration` SM-03 (ordem alfabética do RLS, corrigida em `83531b05e`) | dentro da suíte acima | passou |
+| `node --test scripts/tests/deploy/premerge-migrate.test.mjs scripts/tests/deploy/preflight-schema.test.mjs` | local | **286/286** |
+| Smoke `modelosProcesso` + `processosArea` | local | **55/55** |
+| `typecheck:backend`, `gate:types` (265 diagnósticos, teto 625), eslint | local | passaram |
+| `npm run verify:all`: todos os gates (`product-scope`, `import-integrity`, `no-secrets`, `base44`, `governance-paths`, `sem-referencias-externas`, `paridade-app-site`, `tenancy` 111 models / 97 tenant-scoped, `indices`, `deploy-migrations`, `supabase-public-grants`, `types` e os demais) | local | **todos PASSOU**. A rodada local foi interrompida na suíte do backend porque a `main` recebeu as PRs #565 e #566; a suíte completa já tinha passado acima |
+| CI `verify:all` + `verify:full` (estático, backend 1/4 a 4/4, smoke 1/2 e 2/2) | GitHub, `a83d47aa8` (já com a PR #565) | **todos verdes** |
+| CI no commit final (com a PR #566) | GitHub | conferido antes de marcar a PR como pronta |
+
+A junção com as PRs #565 e #566 trouxe só telas do pasto e do cocho, sem migration e sem servidor: nenhum arquivo desta fatia mudou.
 
 ## 5. Runbook da migration (EXPAND, antes do merge)
 
@@ -139,4 +152,4 @@ A hospedagem não aplica migrations (D-PROD-28).
 
 ## 7. Decisão
 
-**D-PROD-471** em [`DECISIONS.md`](./DECISIONS.md). Missão ativa em [`CURRENT-STATE.md`](./CURRENT-STATE.md).
+**D-PROD-472** em [`DECISIONS.md`](./DECISIONS.md). Missão ativa em [`CURRENT-STATE.md`](./CURRENT-STATE.md).

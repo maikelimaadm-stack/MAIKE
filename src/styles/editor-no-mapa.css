@@ -271,6 +271,23 @@
   .mk-editor-janela { inset: 16px 16px 16px auto; width: 440px; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 40px rgba(15, 23, 42, 0.3); }
 }
 
+/* D-PROD-471 — escolhendo no mapa os pastos do cocho ou o depósito de origem: a janela dos dados continua aberta. No
+   computador o mapa já fica à vista ao lado dela (a faixa só avisa); no celular a folha de baixo encolhe para a faixa
+   e o mapa aparece inteiro — o formulário continua montado, com tudo o que já foi digitado (o véu que tampa o mapa
+   sai em ds-mapa.css, pela classe .ds-painel-escolhendo). */
+.mk-editor-escolha { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #eff6ff; border-bottom: 1px solid #bfdbfe; color: #1e3a8a; }
+.mk-editor-escolha__texto { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.mk-editor-escolha__texto strong { font-size: 14px; font-weight: 700; }
+.mk-editor-escolha__texto small { font-size: 12.5px; color: #1d4ed8; }
+.mk-editor-escolha__ok { flex: none; height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+@media (max-width: 899.98px) {
+  .mk-editor-janela--escolhendo { animation: none; }
+  .mk-editor-janela--escolhendo .mk-editor-escolha { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .mk-editor-janela--escolhendo .mk-editor-janela__cab,
+  .mk-editor-janela--escolhendo .mk-editor-janela__corpo { display: none; }
+  .mk-editor-janela--escolhendo .mk-editor-escolha { border-bottom: 0; }
+}
+
 /* Com o editor aberto, os controles do Mapa Geral saem da frente (a barra de cima, o resumo e a coluna da direita). */
 .mk-mapa--editando .mk-mapa-faixa { visibility: hidden; }
 /* só a localização fica: no alto do mapa, a mesma do Mapa Geral */
