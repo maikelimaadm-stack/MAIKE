@@ -127,6 +127,12 @@ const ESCRITAS = (c) => {
     ['processo na área (PATCH)', 'PATCH', `/processos-area/${ID}`, { observacao: 'HACK' }],
     ['processo na área (cancelar)', 'POST', `/processos-area/${ID}/cancelar`, { motivo: 'HACK' }],
     ['processo na área (DELETE)', 'DELETE', `/processos-area/${ID}`],
+    ['apontamento (POST)', 'POST', `/processos-area/${ID}/etapas/${ID}/apontamentos`, { data: '2027-01-06', quantidade: 1 }],
+    ['apontamento (PATCH)', 'PATCH', `/processos-area/${ID}/apontamentos/${ID}`, { quantidade: 2 }],
+    ['apontamento (DELETE)', 'DELETE', `/processos-area/${ID}/apontamentos/${ID}`],
+    ['etapa (pular)', 'POST', `/processos-area/${ID}/etapas/${ID}/pular`, { motivo: 'HACK' }],
+    ['etapa (desfazer pulo)', 'POST', `/processos-area/${ID}/etapas/${ID}/desfazer-pulo`, {}],
+    ['etapa (reabrir)', 'POST', `/processos-area/${ID}/etapas/${ID}/reabrir`, {}],
     // D-PROD-188 — Estações da fazenda: escrita guardada pela tela pec-estacoes.
     ['estação (POST)', 'POST', '/estacoes', { empresa_id: E, nome: 'HACK', tipo: 'SECA', data_inicio: '2026-06-01', data_fim: '2026-09-30' }],
     ['estação (PATCH)', 'PATCH', `/estacoes/${ID}`, { empresa_id: E, nome: 'HACK' }],
