@@ -122,6 +122,14 @@ export default function FormularioPonto({
   onSalvandoChange = null,
   /** D-PROD-385: o tipo já escolhido no editor do mapa (ex.: "Cocho"); a pessoa pode trocar */
   tipoInicial = "",
+  /**
+   * D-PROD-469: com o formulário aberto em cima do Mapa Geral (o editor do mapa), "Selecionar no mapa" escolhe no
+   * PRÓPRIO mapa, sem trocar de tela. `ativa`: o que está sendo escolhido; `pedir`: começa ou termina a escolha;
+   * `toque`: o pasto ou o depósito tocado no mapa (`n` muda a cada toque); `aoMudar`: os pastos marcados, para o mapa
+   * pintá-los. Sem isto (o Cadastro do Mapa, sem mapa atrás), vale a tela de seleção de sempre.
+   * @type {null | { ativa: null | "areas" | "deposito", pedir: (tipo: null | "areas" | "deposito") => void, toque: null | { n: number, tipo: "area" | "deposito", item: any }, aoMudar: (ids: string[]) => void }}
+   */
+  escolhaNoMapa = null,
 }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const queryClient = useQueryClient();
@@ -269,6 +277,48 @@ export default function FormularioPonto({
       };
     });
   };
+
+  // D-PROD-469: o toque do mapa, na escolha feita em cima do Mapa Geral. O pasto marca ou desmarca (e o setor segue o
+  // primeiro pasto, como na tela de seleção); o depósito é um só: escolheu, a escolha termina.
+  const toqueVistoRef = useRef(escolhaNoMapa?.toque?.n || 0);
+  const toqueDoMapa = escolhaNoMapa?.toque || null;
+  useEffect(() => {
+    if (!toqueDoMapa || toqueDoMapa.n === toqueVistoRef.current) return;
+    toqueVistoRef.current = toqueDoMapa.n;
+    const id = toqueDoMapa.item?.id;
+    if (!id) return;
+    if (toqueDoMapa.tipo === "area") {
+      setSelecionouAreasManualmente(true);
+      setFormData((prev) => {
+        const atuais = Array.isArray(prev.area_vinculada_ids) ? prev.area_vinculada_ids : [];
+        const proximas = atuais.includes(id) ? atuais.filter((outro) => outro !== id) : [...atuais, id];
+        const primeira = areas.find((area) => area.id === proximas[0]);
+        return { ...prev, area_vinculada_ids: proximas, area_vinculada_id: proximas[0] || "", setor_id: primeira?.setor_id || prev.setor_id };
+      });
+      return;
+    }
+    const deposito = depositosDisponiveis.find((ponto) => ponto.id === id);
+    if (!deposito) {
+      toast.error("Este depósito não está na lista de depósitos ativos.");
+      return;
+    }
+    setFormData((prev) => ({ ...prev, deposito_origem_id: deposito.id }));
+    toast.success(deposito.nome_ponto ? `Depósito ${deposito.nome_ponto} escolhido` : "Depósito escolhido");
+    escolhaNoMapa?.pedir(null);
+    // só o toque novo conta (as listas relidas não repetem a escolha)
+  }, [toqueDoMapa]);
+  const idsMarcados = formData.area_vinculada_ids;
+  const avisarMarcados = escolhaNoMapa?.aoMudar;
+  useEffect(() => {
+    avisarMarcados?.(Array.isArray(idsMarcados) ? idsMarcados : []);
+  }, [idsMarcados, avisarMarcados]);
+  /** "Selecionar no mapa": no editor do mapa, escolhe no próprio mapa; fora dele, abre a tela de seleção */
+  const selecionarNoMapa = (/** @type {"areas" | "deposito"} */ tipo) => {
+    if (escolhaNoMapa) escolhaNoMapa.pedir(escolhaNoMapa.ativa === tipo ? null : tipo);
+    else if (tipo === "areas") setMostrarSelecaoAreasMapa(true);
+    else setMostrarSelecaoDepositoMapa(true);
+  };
+  const rotuloSelecionar = (/** @type {"areas" | "deposito"} */ tipo) => (escolhaNoMapa?.ativa === tipo ? "Concluir escolha" : "Selecionar no mapa");
 
   useEffect(() => {
     // Só sincroniza setor com área quando não está editando um item existente
@@ -628,7 +678,7 @@ export default function FormularioPonto({
                 <Label className="text-xs">Pastos do cocho *</Label>
                 <div className="rounded-lg border border-slate-200 p-3 space-y-2">
                   <div className="flex items-center justify-end gap-2 flex-wrap">
-                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setMostrarSelecaoAreasMapa(true)}>Selecionar no mapa</Button>
+                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
                   </div>
                   <div className="flex flex-col gap-1.5 max-h-20 overflow-y-auto pr-1">
                     {areasDoSetor.map((area) => {
@@ -652,7 +702,7 @@ export default function FormularioPonto({
               <div className="space-y-1 lg:col-span-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <Label className="text-xs">Depósito de onde sai o produto *</Label>
-                  <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setMostrarSelecaoDepositoMapa(true)}>Selecionar no mapa</Button>
+                  <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-deposito" onClick={() => selecionarNoMapa("deposito")}>{rotuloSelecionar("deposito")}</Button>
                 </div>
                 <div className="rounded-md border border-slate-300">
                   <Select value={formData.deposito_origem_id || "__none__"} onValueChange={(value) => setFormData((prev) => ({ ...prev, deposito_origem_id: value === "__none__" ? "" : value }))}>
@@ -709,7 +759,7 @@ export default function FormularioPonto({
                 <Label className="text-xs">Pastos do bebedouro *</Label>
                 <div className="rounded-lg border border-slate-200 p-3 space-y-2">
                   <div className="flex items-center justify-end gap-2 flex-wrap">
-                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setMostrarSelecaoAreasMapa(true)}>Selecionar no mapa</Button>
+                    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" data-testid="ponto-selecionar-pastos" onClick={() => selecionarNoMapa("areas")}>{rotuloSelecionar("areas")}</Button>
                   </div>
                   <div className="flex flex-col gap-1.5 max-h-20 overflow-y-auto pr-1">
                     {areasDoSetor.map((area) => {

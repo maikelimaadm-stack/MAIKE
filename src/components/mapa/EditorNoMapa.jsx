@@ -23,7 +23,7 @@ import { COR_DESENHO } from "@/lib/maplibre/estiloAreas.js";
 import { CLIQUE_MAXIMO_PX, MEDIDA_VISUAL, VISUAL, alvoNaTela, alvosDoIma, cabeNaTela, grudar, hectaresDepoisDaForma, mesmosPontos, metrosDoLado, pontosDoMeio, temMouse } from "@/lib/mapaNativo/editorNoMapa.js";
 import "@/styles/editor-no-mapa.css";
 import { useVoltar } from "@/lib/app/botaoVoltar";
-import { CLASSE_PAINEL_EDITOR, usePainelDoMapa } from "@/lib/painelDoMapa";
+import { CLASSE_PAINEL_EDITOR, CLASSE_PAINEL_ESCOLHENDO, usePainelDoMapa } from "@/lib/painelDoMapa";
 
 const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "mapa-pontos-supl"];
 /** O que o Mapa Geral relê depois de cada gravação daqui: só o que mudou (e não as doze leituras do mapa). */
@@ -90,7 +90,8 @@ function modoDoPedido(pedido, pode) {
  *   pode?: { novo?: boolean, editar?: boolean, excluir?: boolean },
  *   comMouse?: boolean,
  *   pedido?: { acao: "lote" | "novo" | "editar", tipo?: string | null, item?: any } | null,
- * }} props `comMouse` (D-PROD-402): força o jeito do computador (true) ou do toque (false); sem ele, pela mídia do aparelho; `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
+ *   onEscolhaNoMapa?: (escolha: null | { tipo: "areas" | "deposito", ids: string[] }) => void,
+ * }} props `onEscolhaNoMapa` (D-PROD-469): avisa o Mapa Geral que o formulário do ponto está escolhendo no mapa os pastos do cocho (com os já marcados) ou o depósito de origem; `comMouse` (D-PROD-402): força o jeito do computador (true) ou do toque (false); sem ele, pela mídia do aparelho; `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
  *   permissão do Cadastro do Mapa deixa fazer aqui (sem ela, a ação não aparece); `soRegua`: abre direto na régua e fecha ao concluir ou descartar (a régua das abas do Mapa Geral); `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
  *   o que já existe no mapa (os alvos do ímã)
  *
@@ -121,6 +122,7 @@ export default function EditorNoMapa({
   pode = TUDO_LIBERADO,
   comMouse,
   pedido = null,
+  onEscolhaNoMapa = () => {},
 }) {
   /** D-PROD-402: computador com mouse (o teste injeta `comMouse`) */
   const [mouseNoAparelho] = useState(() => (typeof comMouse === "boolean" ? comMouse : temMouse()));
@@ -140,6 +142,11 @@ export default function EditorNoMapa({
   const [forma, setForma] = useState(/** @type {null | { tipo: "area" | "linha", item: any, estendendo: boolean, inicio: number, original?: Array<{ lat: number, lng: number }> }} */ (null));
   /** D-PROD-402: o ponto tocado (no desenho novo ou na forma), que vai com a mira até Confirmar ponto */
   const [selecionado, setSelecionado] = useState(/** @type {number | null} */ (null));
+  // D-PROD-469: o formulário do ponto escolhe no PRÓPRIO mapa os pastos do cocho ou o depósito de origem — a janela
+  // dos dados continua aberta (no celular ela encolhe para uma faixa embaixo, para o mapa aparecer)
+  const [escolha, setEscolha] = useState(/** @type {null | "areas" | "deposito"} */ (null));
+  const [idsDaEscolha, setIdsDaEscolha] = useState(/** @type {string[]} */ ([]));
+  const [toqueDaEscolha, setToqueDaEscolha] = useState(/** @type {null | { n: number, tipo: "area" | "deposito", item: any }} */ (null));
   const [excluindo, setExcluindo] = useState(/** @type {null | { tipo: "area" | "ponto" | "linha", item: any }} */ (null));
   const [salvando, setSalvando] = useState(false);
   const [ima, setIma] = useState(true);
@@ -682,9 +689,27 @@ export default function EditorNoMapa({
 
   // Toque num pasto, ponto ou linha FORA de hora (desenhando, medindo, com a janela dos dados ou um menu aberto) não
   // fica guardado: sem isto, as ações dele apareciam sozinhas quando o desenho terminava.
+  const escolhendo = janela?.tipo === "ponto" ? escolha : null;
+  // no celular a janela dos dados põe um véu por cima do mapa (ds-mapa.css): escolhendo no mapa, o véu sai
+  usePainelDoMapa(Boolean(escolhendo), CLASSE_PAINEL_ESCOLHENDO);
   useEffect(() => {
-    if (itemTocado && !tocado) onLimparItemTocado();
-  }, [itemTocado, tocado, onLimparItemTocado]);
+    if (!itemTocado || tocado) return;
+    // D-PROD-469: escolhendo no mapa, o toque no pasto (ou no depósito) vai para o formulário do ponto
+    const tipoDoToque = escolhendo === "areas" && itemTocado.tipo === "area" ? "area" : escolhendo === "deposito" && itemTocado.tipo === "deposito" ? "deposito" : null;
+    if (tipoDoToque) setToqueDaEscolha((antes) => ({ n: (antes?.n || 0) + 1, tipo: tipoDoToque, item: itemTocado.item }));
+    onLimparItemTocado();
+  }, [itemTocado, tocado, escolhendo, onLimparItemTocado]);
+  // a janela fechou (salvou ou descartou): a escolha acaba
+  useEffect(() => {
+    if (!janela) setEscolha(null);
+  }, [janela]);
+  const onEscolhaRef = useRef(onEscolhaNoMapa);
+  onEscolhaRef.current = onEscolhaNoMapa;
+  useEffect(() => {
+    onEscolhaRef.current(escolhendo ? { tipo: escolhendo, ids: idsDaEscolha } : null);
+  }, [escolhendo, idsDaEscolha]);
+  useEffect(() => () => onEscolhaRef.current(null), []);
+  const escolhaNoMapa = useMemo(() => ({ ativa: escolhendo, pedir: setEscolha, toque: toqueDaEscolha, aoMudar: setIdsDaEscolha }), [escolhendo, toqueDaEscolha]);
 
   const passoAtras = Boolean(selecionado != null || forma?.estendendo);
   /** O ✕ do cabeçalho volta UM passo: o ponto em mãos, os pontos da extensão, o desenho (com confirmação) e o editor. */
@@ -710,7 +735,8 @@ export default function EditorNoMapa({
   // aberta por cima, ela recebe o voltar (como o ✕ Descartar dela).
   useVoltar(voltar);
   const janelaRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  useVoltar(() => descartarJanela(), { ativo: Boolean(janela), camada: janelaRef });
+  // escolhendo no mapa, o voltar do aparelho só termina a escolha (os dados continuam na janela)
+  useVoltar(() => (escolhendo ? setEscolha(null) : descartarJanela()), { ativo: Boolean(janela), camada: janelaRef });
 
   // o que os ouvintes (toque no desenho, mouse no mapa) usam: sempre o de agora, sem religar a cada mudança
   maoRef.current = {
@@ -1050,7 +1076,18 @@ export default function EditorNoMapa({
 
       {/* a janela dos dados, por cima do mapa: ✕ Descartar · título · ✓ Salvar, e o formulário de sempre */}
       {janela && createPortal(
-        <div ref={janelaRef} className="mk-editor-janela" role="dialog" aria-modal="true" aria-label="Dados" data-testid="editor-janela">
+        <div ref={janelaRef} className={`mk-editor-janela${escolhendo ? " mk-editor-janela--escolhendo" : ""}`} role="dialog" aria-modal={escolhendo ? "false" : "true"} aria-label="Dados" data-testid="editor-janela">
+          {escolhendo && (
+            <div className="mk-editor-escolha" role="status" data-testid="editor-escolha">
+              <span className="mk-editor-escolha__texto">
+                <strong>{escolhendo === "areas" ? "Toque nos pastos no mapa" : "Toque no depósito no mapa"}</strong>
+                <small>{escolhendo === "areas" ? (idsDaEscolha.length === 1 ? "1 pasto marcado" : `${idsDaEscolha.length} pastos marcados`) : "O mapa mostra só os depósitos"}</small>
+              </span>
+              <button type="button" className="mk-editor-escolha__ok" onClick={() => setEscolha(null)} data-testid="editor-escolha-concluir">
+                {escolhendo === "areas" ? <><Check size={16} aria-hidden /> Concluir</> : <><X size={16} aria-hidden /> Cancelar</>}
+              </button>
+            </div>
+          )}
           <div className="mk-mhdr mk-mhdr--edit mk-editor-janela__cab">
             <button type="button" className="mk-mhdr__round" aria-label="Descartar" title="Descartar" onClick={descartarJanela}>
               <X size={20} aria-hidden />
@@ -1075,7 +1112,7 @@ export default function EditorNoMapa({
               )}
               {janela.tipo === "ponto" && (
                 <FormularioPonto layout="registro" coordenadas={pontos[0] || undefined} item={janela.item || null} tipoInicial={modo?.tipoPonto || ""} onSalvandoChange={setSalvando}
-                  onSave={() => aoSalvarJanela("ponto")} onCancel={descartarJanela} />
+                  escolhaNoMapa={escolhaNoMapa} onSave={() => aoSalvarJanela("ponto")} onCancel={descartarJanela} />
               )}
             </MobileSheetPortalCtx.Provider>
             {!janela.item && (

@@ -5,8 +5,10 @@
  *
  * - Lotes (padrão): os lotes (sem cochos/depósitos e sem tarefas, D-PROD-326).
  * - Pastos ("Pontos" na barra): sem marcadores de lote e de tarefa; cochos e
- *   depósitos; o rótulo da área mostra a lotação ("x,x UA (y,yy/ha)") ou, na
- *   área sem gado, os dias de descanso.
+ *   depósitos; o rótulo da área mostra só o nome. O texto embaixo do nome (a
+ *   soma de UA, os dias de descanso ou de ocupação) não aparece nesta aba nem
+ *   em Tarefas (D-PROD-469): só em Lotes, com a cor "UA por Hectare" ou
+ *   "Situação do Pasto" escolhida no filtro.
  * - Tarefas: sem marcadores de lote e sem cochos/depósitos; as tarefas ficam.
  *
  * D-PROD-326: cada aba com as suas coisas, sem misturar — o mapa e o painel
@@ -17,7 +19,7 @@
  */
 
 /** @typedef {'lotes' | 'pastos' | 'tarefas'} FocoMapa */
-/** @typedef {{ lotes: boolean, suplementacao: boolean, tarefas: boolean, lotacaoNoRotulo: boolean }} CamadasDoFoco */
+/** @typedef {{ lotes: boolean, suplementacao: boolean, tarefas: boolean, textoNoRotulo: boolean }} CamadasDoFoco */
 
 /** @type {FocoMapa} */
 export const FOCO_PADRAO = 'lotes';
@@ -36,9 +38,9 @@ export const FOCOS_MAPA = Object.freeze([
  * @type {Readonly<Record<FocoMapa, Readonly<CamadasDoFoco>>>}
  */
 const CAMADAS_POR_FOCO = Object.freeze({
-  lotes: Object.freeze({ lotes: true, suplementacao: false, tarefas: false, lotacaoNoRotulo: false }),
-  pastos: Object.freeze({ lotes: false, suplementacao: true, tarefas: false, lotacaoNoRotulo: true }),
-  tarefas: Object.freeze({ lotes: false, suplementacao: false, tarefas: true, lotacaoNoRotulo: false }),
+  lotes: Object.freeze({ lotes: true, suplementacao: false, tarefas: false, textoNoRotulo: true }),
+  pastos: Object.freeze({ lotes: false, suplementacao: true, tarefas: false, textoNoRotulo: false }),
+  tarefas: Object.freeze({ lotes: false, suplementacao: false, tarefas: true, textoNoRotulo: false }),
 });
 
 /**
@@ -78,8 +80,9 @@ export function focoEmVigor(foco, permitidos) {
 /**
  * O que o foco deixa no mapa, sempre somado às camadas e permissões de hoje:
  * `lotes` (marcadores de lote), `suplementacao` (cochos e depósitos),
- * `tarefas` (marcadores de tarefa) e `lotacaoNoRotulo` (texto de UA ou de
- * descanso no rótulo da área). Foco desconhecido vale como Lotes.
+ * `tarefas` (marcadores de tarefa) e `textoNoRotulo` (o texto embaixo do nome
+ * da área — UA ou situação do pasto, conforme a cor do filtro — pode
+ * aparecer). Foco desconhecido vale como Lotes.
  *
  * @param {unknown} foco
  * @returns {Readonly<CamadasDoFoco>}
