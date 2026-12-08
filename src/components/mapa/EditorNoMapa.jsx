@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useCabecalhoDoSistema } from "@/lib/nativo/useTopoNativoIos";
 import { useQueryClient } from "@tanstack/react-query";
 import { X, Plus, Check, Hexagon, MapPin, Spline, Undo2, Package, Flag, PenLine, FileText, Trash2, Loader2, Ruler, Magnet, Layers, Move, ListPlus, List } from "lucide-react";
 import { toast } from "sonner";
@@ -740,6 +741,9 @@ export default function EditorNoMapa({
   // aberta por cima, ela recebe o voltar (como o ✕ Descartar dela).
   useVoltar(voltar);
   const janelaRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  // D-PROD-484: no iPhone, o cabeçalho do editor e o da janela de dados são a barra de cima do sistema.
+  const cabDoEditor = useCabecalhoDoSistema();
+  const cabDaJanela = useCabecalhoDoSistema();
   // escolhendo no mapa, o voltar do aparelho só termina a escolha (os dados continuam na janela)
   useVoltar(() => (escolhendo ? setEscolha(null) : descartarJanela()), { ativo: Boolean(janela), camada: janelaRef });
 
@@ -891,7 +895,7 @@ export default function EditorNoMapa({
   return (
     <div className={`mk-editor-mapa${mouseNoAparelho ? " mk-editor-mapa--computador" : ""}${emLote && loteAoLado ? " mk-editor-mapa--lote-lado" : ""}`} data-testid="editor-no-mapa">
       {/* cabeçalho dos formulários do sistema: ✕ à esquerda, título no meio */}
-      <div className="mk-mhdr mk-mhdr--edit mk-editor-mapa__cab">
+      <div className="mk-mhdr mk-mhdr--edit mk-editor-mapa__cab" {...cabDoEditor}>
         <button type="button" className="mk-mhdr__round" aria-label={rotuloDoVoltar} title={rotuloDoVoltar} onClick={voltar} data-testid="editor-voltar">
           <X size={20} aria-hidden />
           {/* D-PROD-405: no computador o botão diz o que faz (no celular fica só o ✕) */}
@@ -1083,7 +1087,7 @@ export default function EditorNoMapa({
       {janela && createPortal(
         <div ref={janelaRef} className={`mk-editor-janela${escolhendo ? " mk-editor-janela--escolhendo" : ""}`} role="dialog" aria-modal={escolhendo ? "false" : "true"} aria-label="Dados" data-testid="editor-janela">
           {escolhendo && <FaixaEscolhaNoMapa tipo={escolhendo} marcados={idsDaEscolha.length} onConcluir={() => setEscolha(null)} />}
-          <div className="mk-mhdr mk-mhdr--edit mk-editor-janela__cab">
+          <div className="mk-mhdr mk-mhdr--edit mk-editor-janela__cab" {...cabDaJanela}>
             <button type="button" className="mk-mhdr__round" aria-label="Descartar" title="Descartar" onClick={descartarJanela}>
               <X size={20} aria-hidden />
             </button>
