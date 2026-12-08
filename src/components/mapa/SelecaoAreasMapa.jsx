@@ -583,9 +583,11 @@ export default function SelecaoAreasMapa({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {ACOES_EM_LOTE.map((a) => (
-                <DropdownMenuItem key={a.id} onClick={() => acaoEmLote(a.id)} className="text-xs">
-                  <a.Icone className="w-3.5 h-3.5 mr-2" /> {a.rotulo}
-                </DropdownMenuItem>
+                <React.Fragment key={a.id}>
+                  <DropdownMenuItem onClick={() => acaoEmLote(a.id)} className="text-xs">
+                    <a.Icone className="w-3.5 h-3.5 mr-2" /> {a.rotulo}
+                  </DropdownMenuItem>
+                </React.Fragment>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
