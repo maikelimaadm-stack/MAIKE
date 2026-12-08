@@ -1,13 +1,12 @@
 /**
- * MAIKE-UA-FORRAGEM — UA pela regra da fazenda, UA por cabeça na categoria, densidade e crescimento na cultura —
- * PostgreSQL real.
+ * MAIKE-UA-FORRAGEM / D-PROD-462 — UA de uma regra só (1 UA = 450 kg de peso vivo), densidade e crescimento na
+ * cultura — PostgreSQL real.
  *
  *  - a cópia do servidor (`backend/src/shared/pecuaria/unidadeAnimal.js`) é igual à da tela, linha por linha e caso a caso;
- *  - PUT /empresas/:id/unidade-animal: PESO | CATEGORIA | PERCENTUAL_PV (0,5 a 5%), auditado, idempotente, com a tela de
- *    Categorias de Manejo (editar); outro tenant não enxerga;
- *  - categoria: `ua_cabeca` de 0,01 a 5 (pt-BR, 3 casas), vazio apaga;
+ *  - D-PROD-462: a rota da "regra de UA da fazenda" saiu; `ua_modelo` e `ua_percentual_pv` ficaram no banco sem uso e não
+ *    saem na lista de empresas; a `ua_cabeca` da categoria também (o cliente antigo que a envia não leva 400);
  *  - cultura: `kg_ms_por_cm` (> 0 até 1000) e `crescimento_kg_ms_ha_dia` (12 meses, 0 a 500), null apaga;
- *  - ocupação do pasto: a UA sai pela regra da fazenda (por peso continua igual).
+ *  - ocupação do pasto: a UA é o peso ÷ 450, qualquer que seja o valor velho gravado nas colunas sem uso.
  * Relógio de teste: MAIKE_TESTE_AGORA = 2027-06-15T15:00:00Z.
  */
 
@@ -44,9 +43,6 @@ beforeEach(async () => {
 const req = (metodo, url, token, payload) =>
   app.inject({ method: metodo, url, headers: token ? { authorization: `Bearer ${token}` } : {}, ...(payload !== undefined ? { payload } : {}) });
 
-const acoes = (v) => ({ visualizar: v, novo: v, salvar: v, editar: v, excluir: v, importar: v, exportar: v });
-const TELA_CATEGORIAS = 'pec-categorias-manejo';
-
 /** Tenant administrador com uma fazenda, um setor e a curva padrão das categorias. */
 const cenario = async () => {
   const adm = await criarTenant({ papelTenant: 'administrador' });
@@ -59,149 +55,61 @@ const cenario = async () => {
   return { token: corpo.token, clienteId: c, e1, s1, curva, adm };
 };
 
-/** Conta comum do mesmo tenant só com a tela de Categorias de Manejo (ações dadas). */
-const contaCategorias = async (cen, a) => {
-  const senha = cen.adm.credenciais.senha;
-  const hash = (await prisma().usuario.findUnique({ where: { id: cen.adm.usuario.id } })).senha_hash;
-  const login = `op-${randomUUID().slice(0, 8)}`;
-  await prisma().usuario.create({ data: { cliente_id: cen.clienteId, nome: 'Op', login, senha_hash: hash, papel_tenant: 'usuario' } });
-  await prisma().permissao.create({
-    data: {
-      cliente_id: cen.clienteId,
-      user_email: login,
-      user_nome: 'Op',
-      modulos_permitidos: ['manejo'],
-      permissoes_telas: [{ modulo_id: 'manejo', tela_id: TELA_CATEGORIAS, ...acoes(false), ...a }],
-    },
-  });
-  const { corpo } = await autenticarNoApp(app, { login, senha });
-  assert.ok(corpo.token, 'login da conta comum');
-  return corpo.token;
-};
+/** Grava valores velhos nas colunas sem uso (como ficou em produção quem testou a regra antiga). */
+const regraVelhaNoBanco = (cen) =>
+  prisma().empresa.updateMany({ where: { cliente_id: cen.clienteId, id: cen.e1.id }, data: { ua_modelo: 'PERCENTUAL_PV', ua_percentual_pv: 4 } });
 
-const regraUa = (cen, token, corpo) => req('PUT', `/empresas/${cen.e1.id}/unidade-animal`, token ?? cen.token, corpo);
-const auditsDaEmpresa = (cen) => prisma().auditLog.count({ where: { cliente_id: cen.clienteId, entidade: 'Empresa' } });
-
-describe('MAIKE-UA-FORRAGEM — a mesma regra de UA na tela e no servidor', () => {
-  test('UAF-00 as duas cópias têm o mesmo código e dão o mesmo número em cada caso', () => {
+describe('MAIKE-UA-FORRAGEM — a mesma conta de UA na tela e no servidor', () => {
+  test('UAF-00 as duas cópias têm o mesmo código e dão o mesmo número em cada caso (só peso ÷ 450)', () => {
     const corpo = (rel) => {
       const texto = readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
       return texto.slice(texto.indexOf('export const KG_POR_UA'));
     };
     assert.equal(corpo('../src/shared/pecuaria/unidadeAnimal.js'), corpo('../../src/domain/pastagem/unidadeAnimal.js'));
-    const categorias = [
-      { id: 'c1', nome: 'VACAS', ua_cabeca: 1.1 },
-      { id: 'c2', nome: 'BEZERROS' },
-      { id: 'c3', nome: 'X', sexo: 'Fêmea', idade_minima_meses: 37 },
-      { id: 'c4', nome: 'BOI', especie: 'Bovinos' },
-      { id: 'c5', nome: 'OVELHAS', especie: 'Ovinos' },
-    ];
-    const empresas = [null, { ua_modelo: 'CATEGORIA' }, { ua_modelo: 'PERCENTUAL_PV', ua_percentual_pv: 3 }, { ua_modelo: 'PESO' }];
-    for (const empresa of empresas) {
-      const [rs, rt] = [servidor.regraDeUa(empresa, categorias), tela.regraDeUa(empresa, categorias)];
-      assert.equal(servidor.descreverRegraUa(rs), tela.descreverRegraUa(rt));
-      for (const categoria of [null, ...categorias]) {
-        for (const peso_kg of [null, 180, 450, '520']) {
-          assert.equal(servidor.uaPorCabeca({ peso_kg, categoria }, rs), tela.uaPorCabeca({ peso_kg, categoria }, rt));
-        }
-      }
-      const grupos = categorias.map((c, i) => ({ quantidade_cabecas: i * 3, peso_medio_kg: 300 + i * 50, categoria_manejo_id: c.id }));
-      assert.deepEqual(servidor.somarUa(grupos, rs), tela.somarUa(grupos, rt));
+    assert.equal(servidor.KG_POR_UA, 450);
+    for (const nome of ['regraDeUa', 'descreverRegraUa', 'uaDaCategoria', 'REGRA_UA_PESO']) assert.equal(servidor[nome], undefined, nome);
+    for (const peso_kg of [null, 0, 180, 450, '520', 'x']) {
+      assert.equal(servidor.uaPorCabeca({ peso_kg }), tela.uaPorCabeca({ peso_kg }), String(peso_kg));
     }
+    assert.equal(servidor.uaPorCabeca({ peso_kg: 450 }), 1);
+    const grupos = [0, 1, 2, 3].map((i) => ({ quantidade_cabecas: i * 3, peso_medio_kg: i === 2 ? null : 300 + i * 50, categoria_manejo_id: `c${i}` }));
+    assert.deepEqual(servidor.somarUa(grupos), tela.somarUa(grupos));
   });
 });
 
-describe('MAIKE-UA-FORRAGEM — regra de UA da fazenda (PUT /empresas/:id/unidade-animal)', () => {
-  test('UAF-01 o administrador escolhe; aparece na lista de empresas; mesma escolha não gera auditoria nova', async () => {
+describe('D-PROD-462 — a regra de UA da fazenda e a UA por cabeça saíram da API', () => {
+  test('UAF-01 a rota da regra não existe mais; a lista de empresas não traz ua_modelo nem ua_percentual_pv', async () => {
     const cen = await cenario();
-    const lista0 = (await req('GET', '/empresas', cen.token)).json();
-    const daLista = (l) => (Array.isArray(l) ? l : l.items ?? l.data ?? []).find((e) => e.id === cen.e1.id);
-    assert.deepEqual({ ua_modelo: daLista(lista0).ua_modelo, ua_percentual_pv: daLista(lista0).ua_percentual_pv }, { ua_modelo: null, ua_percentual_pv: null });
-
-    const audits0 = await auditsDaEmpresa(cen);
-    const r = await regraUa(cen, null, { ua_modelo: 'CATEGORIA' });
-    assert.equal(r.statusCode, 200, r.body);
-    assert.equal(r.json().ua_modelo, 'CATEGORIA');
-    assert.equal(r.json().ua_percentual_pv, null);
-    assert.equal(await auditsDaEmpresa(cen), audits0 + 1);
-    assert.equal((await regraUa(cen, null, { ua_modelo: 'CATEGORIA' })).statusCode, 200);
-    assert.equal(await auditsDaEmpresa(cen), audits0 + 1, 'a mesma escolha não muda nada');
-
-    const pv = await regraUa(cen, null, { ua_modelo: 'PERCENTUAL_PV', ua_percentual_pv: 2.75 });
-    assert.equal(pv.statusCode, 200, pv.body);
-    assert.deepEqual({ ua_modelo: pv.json().ua_modelo, ua_percentual_pv: pv.json().ua_percentual_pv }, { ua_modelo: 'PERCENTUAL_PV', ua_percentual_pv: 2.75 });
+    await regraVelhaNoBanco(cen);
+    const r = await req('PUT', `/empresas/${cen.e1.id}/unidade-animal`, cen.token, { ua_modelo: 'CATEGORIA' });
+    assert.equal(r.statusCode, 404, r.body);
+    const lista = (await req('GET', '/empresas', cen.token)).json();
+    const daLista = (Array.isArray(lista) ? lista : lista.items ?? lista.data ?? []).find((e) => e.id === cen.e1.id);
+    assert.ok(daLista, 'a fazenda está na lista');
+    assert.ok(!('ua_modelo' in daLista) && !('ua_percentual_pv' in daLista), `sem os campos da regra: ${Object.keys(daLista)}`);
     const gravada = await prisma().empresa.findFirst({ where: { cliente_id: cen.clienteId, id: cen.e1.id } });
-    assert.equal(gravada.ua_modelo, 'PERCENTUAL_PV');
-    assert.equal(Number(gravada.ua_percentual_pv), 2.75);
-    // Sem o campo, o % fica; null apaga.
-    assert.equal((await regraUa(cen, null, { ua_modelo: 'PESO' })).json().ua_percentual_pv, 2.75);
-    assert.equal((await regraUa(cen, null, { ua_modelo: 'PESO', ua_percentual_pv: null })).json().ua_percentual_pv, null);
-    const lista1 = (await req('GET', '/empresas', cen.token)).json();
-    assert.equal(daLista(lista1).ua_modelo, 'PESO');
+    assert.equal(gravada.ua_modelo, 'PERCENTUAL_PV', 'a coluna fica no banco, sem uso');
   });
 
-  test('UAF-02 modelo fora da lista, % fora de 0,5 a 5 ou campo a mais → 400; nada gravado', async () => {
+  test('UAF-10 categoria: ua_cabeca enviada por cliente antigo é descartada (sem 400); não grava nem volta na resposta', async () => {
     const cen = await cenario();
-    const audits0 = await auditsDaEmpresa(cen);
-    for (const corpo of [
-      {},
-      { ua_modelo: 'CABECA' },
-      { ua_modelo: 'PERCENTUAL_PV', ua_percentual_pv: 0.4 },
-      { ua_modelo: 'PERCENTUAL_PV', ua_percentual_pv: 5.1 },
-      { ua_modelo: 'PESO', cliente_id: 'outro' },
-    ]) {
-      const r = await regraUa(cen, null, corpo);
-      assert.equal(r.statusCode, 400, `${JSON.stringify(corpo)} → ${r.body}`);
-    }
-    assert.equal(await auditsDaEmpresa(cen), audits0);
-    const gravada = await prisma().empresa.findFirst({ where: { cliente_id: cen.clienteId, id: cen.e1.id } });
-    assert.equal(gravada.ua_modelo, null);
-  });
-
-  test('UAF-03 conta comum precisa de editar Categorias de Manejo; outro tenant recebe 404', async () => {
-    const cen = await cenario();
-    const soVer = await contaCategorias(cen, { visualizar: true });
-    assert.equal((await regraUa(cen, soVer, { ua_modelo: 'CATEGORIA' })).statusCode, 403);
-    const editor = await contaCategorias(cen, { visualizar: true, editar: true });
-    assert.equal((await regraUa(cen, editor, { ua_modelo: 'CATEGORIA' })).statusCode, 200);
-    const outro = await cenario();
-    assert.equal((await regraUa(cen, outro.token, { ua_modelo: 'PESO' })).statusCode, 404);
-    const gravada = await prisma().empresa.findFirst({ where: { cliente_id: cen.clienteId, id: cen.e1.id } });
-    assert.equal(gravada.ua_modelo, 'CATEGORIA');
-  });
-});
-
-describe('MAIKE-UA-FORRAGEM — UA por cabeça na categoria', () => {
-  const corpoCategoria = (cen, extra = {}) => ({
-    empresa_id: cen.e1.id,
-    nome: 'VACAS PARIDAS',
-    sigla: 'VP',
-    especie: 'Bovinos',
-    sexo: 'Fêmea',
-    idade_minima_meses: 37,
-    idade_maxima_meses: null,
-    curva_ganho_id: cen.curva.id,
-    ...extra,
-  });
-
-  test('UAF-10 ua_cabeca pt-BR, arredondada a 3 casas; vazio apaga; fora de 0,01 a 5 → 400', async () => {
-    const cen = await cenario();
-    const r = await req('POST', '/categorias-manejo', cen.token, corpoCategoria(cen, { ua_cabeca: '1,26' }));
+    const corpo = {
+      empresa_id: cen.e1.id,
+      nome: 'VACAS PARIDAS',
+      sigla: 'VP',
+      especie: 'Bovinos',
+      sexo: 'Fêmea',
+      idade_minima_meses: 37,
+      idade_maxima_meses: null,
+      curva_ganho_id: cen.curva.id,
+    };
+    const r = await req('POST', '/categorias-manejo', cen.token, { ...corpo, ua_cabeca: '1,26' });
     assert.equal(r.statusCode, 201, r.body);
-    assert.equal(r.json().ua_cabeca, 1.26);
+    assert.ok(!('ua_cabeca' in r.json()), 'a resposta não traz ua_cabeca');
     const id = r.json().id;
-    for (const ruim of ['0', '5,01', 'abc', '-1']) {
-      const p = await req('PATCH', `/categorias-manejo/${id}`, cen.token, { ua_cabeca: ruim });
-      assert.equal(p.statusCode, 400, `${ruim} → ${p.body}`);
-    }
-    const arredonda = await req('PATCH', `/categorias-manejo/${id}`, cen.token, { ua_cabeca: '1,2345' });
-    assert.equal(arredonda.json().ua_cabeca, 1.235);
-    const ok = await req('PATCH', `/categorias-manejo/${id}`, cen.token, { ua_cabeca: 0.9 });
-    assert.equal(ok.statusCode, 200, ok.body);
-    assert.equal(ok.json().ua_cabeca, 0.9);
-    const limpa = await req('PATCH', `/categorias-manejo/${id}`, cen.token, { ua_cabeca: '' });
-    assert.equal(limpa.statusCode, 200, limpa.body);
-    assert.equal(limpa.json().ua_cabeca, null);
+    const p = await req('PATCH', `/categorias-manejo/${id}`, cen.token, { ua_cabeca: 'abc' });
+    assert.equal(p.statusCode, 200, p.body);
+    assert.ok(!('ua_cabeca' in p.json()));
     const gravada = await prisma().categoriaManejo.findFirst({ where: { cliente_id: cen.clienteId, id } });
     assert.equal(gravada.ua_cabeca, null);
   });
@@ -251,16 +159,17 @@ describe('MAIKE-UA-FORRAGEM — densidade da régua e crescimento na cultura', (
   });
 });
 
-describe('MAIKE-UA-FORRAGEM — ocupação do pasto pela regra de UA da fazenda', () => {
-  test('UAF-30 10 vacas de 300 kg num pasto de 10 UA: por peso Médio; por categoria (1,26) Sobrepastoreado; com 0,5 UA/cab Médio', async () => {
+describe('D-PROD-462 — ocupação do pasto: a UA é o peso ÷ 450', () => {
+  test('UAF-30 pasto de 10 UA: 10 vacas de 300 kg = 6,7 UA, "Médio" (a regra velha no banco e a UA da categoria não mudam nada); de 500 kg, "Sobrepastoreado"', async () => {
     const cen = await cenario();
+    await regraVelhaNoBanco(cen);
     const categoria = await prisma().categoriaManejo.create({
-      data: { cliente_id: cen.clienteId, empresa_id: cen.e1.id, nome: 'VACAS', sexo: 'Fêmea', idade_minima_meses: 37, curva_ganho_id: cen.curva.id },
+      data: { cliente_id: cen.clienteId, empresa_id: cen.e1.id, nome: 'VACAS', sexo: 'Fêmea', idade_minima_meses: 37, curva_ganho_id: cen.curva.id, ua_cabeca: 2 },
     });
     const area = await prisma().areaPastagem.create({
       data: { cliente_id: cen.clienteId, empresa_id: cen.e1.id, setor_id: cen.s1.id, setor_nome: cen.s1.nome, numero_area: `UA-${randomUUID().slice(0, 6)}`, nome: 'PIQUETE 2', tamanho_hectares: 10, capacidade_maxima: 10 },
     });
-    await prisma().posicaoRebanho.create({
+    const posicao = await prisma().posicaoRebanho.create({
       data: {
         cliente_id: cen.clienteId,
         empresa_id: cen.e1.id,
@@ -278,13 +187,8 @@ describe('MAIKE-UA-FORRAGEM — ocupação do pasto pela regra de UA da fazenda'
       const areas = (await req('GET', '/areas-pastagem', cen.token)).json();
       return (Array.isArray(areas) ? areas : areas.items ?? []).find((a) => a.id === area.id).status_ocupacao;
     };
-    assert.equal(await status(), 'Médio', 'por peso: 3.000 kg ÷ 450 = 6,7 UA (67%)');
-    assert.equal((await regraUa(cen, null, { ua_modelo: 'CATEGORIA' })).statusCode, 200);
-    assert.equal(await status(), 'Sobrepastoreado', 'por categoria: 10 × 1,26 = 12,6 UA (126%)');
-    await prisma().categoriaManejo.update({ where: { cliente_id_id: { cliente_id: cen.clienteId, id: categoria.id } }, data: { ua_cabeca: 0.5 } });
-    assert.equal(await status(), 'Médio', 'UA digitada: 10 × 0,5 = 5 UA (50%)');
-    assert.equal((await regraUa(cen, null, { ua_modelo: 'PERCENTUAL_PV', ua_percentual_pv: 4 })).statusCode, 200);
-    // 300 kg × 4% = 12 kg MS = 1,2 UA por cabeça → 12 UA (120%).
-    assert.equal(await status(), 'Sobrepastoreado');
+    assert.equal(await status(), 'Médio', '3.000 kg ÷ 450 = 6,7 UA (67%)');
+    await prisma().posicaoRebanho.updateMany({ where: { cliente_id: cen.clienteId, id: posicao.id }, data: { peso_medio_kg: 500 } });
+    assert.equal(await status(), 'Sobrepastoreado', '5.000 kg ÷ 450 = 11,1 UA (111%)');
   });
 });

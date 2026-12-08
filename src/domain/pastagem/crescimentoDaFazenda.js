@@ -14,18 +14,19 @@
  *    da cultura, ou a amostra de corte);
  *  - dentro dos últimos `DIAS_CRESCIMENTO` dias (a leitura do gado vem de dois anos: a janela cabe nela);
  *  - todo o gado do período com UA conhecida (senão o consumo fica por baixo e o par não vale);
- *  - crescimento negativo (seca, pisoteio, erro de medição) vale 0; acima de `CRESCIMENTO_MAXIMO`, não vale.
+ *  - crescimento negativo (seca, pisoteio, erro de medição) vale 0 na mistura da cultura (`kg_ms_ha_dia`); o valor sem
+ *    corte fica em `bruto` (a capacidade do pasto, D-PROD-462, usa o `bruto`); acima de `CRESCIMENTO_MAXIMO`, não vale.
  *
  * O crescimento do MÊS da cultura mistura o de partida (cadastro ou sugestão) com o medido, pelos dias de cada mês que
  * os pares cobrem: (Σ dias × medido + `PESO_DA_PARTIDA_DIAS` × partida) ÷ (Σ dias + `PESO_DA_PARTIDA_DIAS`). Com 15
  * dias medidos no mês, a fazenda já vale metade; com 135, 90%.
  */
 import { diasEntre, ehDiaValido, somarDias } from '@/lib/diaCivil';
-import { REGRA_UA_PESO } from './unidadeAnimal';
 import { CRESCIMENTO_MAXIMO, crescimentoDoMes, densidadeDaCultura, massaDaMedicao } from './massaDeForragem';
 import { consumoNoPeriodo, gruposDoPasto } from './gadoNoPasto';
 
-export const DIAS_PAR_MINIMO = 3;
+/** D-PROD-462: menos de 7 dias, o erro da régua pesa mais que o crescimento (de 3 para 7). */
+export const DIAS_PAR_MINIMO = 7;
 export const DIAS_PAR_MAXIMO = 60;
 export const DIAS_CRESCIMENTO = 365;
 /** Quanto o crescimento de partida pesa na mistura (em dias medidos). */
@@ -69,10 +70,10 @@ export const diasPorMes = (de, ate) => {
  * Os crescimentos medidos na fazenda: um por par de medições seguidas do mesmo pasto.
  * Sem a leitura do gado (`ocupacao` nula: sem rede e sem cópia), nada: sem saber o que o gado comeu, a conta mente.
  * @param {{ medicoes: any[], areas: any[], culturas: any[], ocupacao: any[]|null|undefined,
- *   regraUa?: import('./unidadeAnimal').RegraUa, hoje: string }} p
+ *   hoje: string }} p
  * @returns {CrescimentoMedido[]}
  */
-export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, regraUa = REGRA_UA_PESO, hoje }) => {
+export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, hoje }) => {
   if (!Array.isArray(ocupacao) || !ehDiaValido(hoje)) return [];
   const areasPorId = new Map((Array.isArray(areas) ? areas : []).filter((a) => a?.id).map((a) => [String(a.id), a]));
   const culturasPorId = new Map((Array.isArray(culturas) ? culturas : []).filter((c) => c?.id).map((c) => [String(c.id), c]));
@@ -119,7 +120,7 @@ export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, regra
       const massa1 = massaDaMedicao(m1, kgPorCm);
       const massa2 = massaDaMedicao(m2, kgPorCm);
       if (!massa1 || !massa2) continue;
-      const consumo = consumoNoPeriodo({ grupos, de, ate, hectares, regra: regraUa });
+      const consumo = consumoNoPeriodo({ grupos, de, ate, hectares });
       if (!consumo || consumo.cabecaDiasSemUa > 0) continue;
       const bruto = (massa2.kg_ms_ha - massa1.kg_ms_ha + consumo.kgMsHa) / dias;
       if (bruto > CRESCIMENTO_MAXIMO) continue;

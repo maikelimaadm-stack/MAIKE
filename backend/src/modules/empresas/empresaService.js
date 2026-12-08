@@ -20,11 +20,6 @@ import { ativarEmpresaNova } from '../rebanhoLedger/rebanhoLedgerService.js';
 import { erroNomeConflitoEmpresa, lancarSeP2002Empresa } from './empresaUniqueViolation.js';
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
-import {
-  MODELOS_UA,
-  PERCENTUAL_PV_MAXIMO,
-  PERCENTUAL_PV_MINIMO,
-} from '../../shared/pecuaria/unidadeAnimal.js';
 
 const CAMPOS_GRAVAVEIS = Object.freeze([
   'apelido',
@@ -96,11 +91,11 @@ const existeNome = async (tx, clienteId, nome, ignorarId = null) => {
 
 /** @param {Record<string, unknown>} registro */
 export const comoPublico = (registro) => {
-  // eslint-disable-next-line no-unused-vars -- tenant não exposto na API pública
-  const { createdAt, updatedAt, cliente_id, ...resto } = registro;
+  // D-PROD-462: `ua_modelo` e `ua_percentual_pv` ficaram no banco sem uso (a UA é só 1 UA = 450 kg) e não saem na API.
+  // eslint-disable-next-line no-unused-vars -- tenant e colunas sem uso não expostos na API pública
+  const { createdAt, updatedAt, cliente_id, ua_modelo, ua_percentual_pv, ...resto } = registro;
   return {
     ...resto,
-    ...camposUaPublicos(registro),
     created_date: createdAt instanceof Date ? createdAt.toISOString() : createdAt,
     updated_date: updatedAt instanceof Date ? updatedAt.toISOString() : updatedAt,
   };
@@ -118,16 +113,6 @@ const CAMPOS_RESUMO = Object.freeze([
   'id', 'numero_empresa', 'apelido', 'nome', 'tipo_pessoa', 'cidade', 'estado', 'logotipo_url', 'fuso_horario',
 ]);
 
-/**
- * MAIKE-UA-FORRAGEM — como a fazenda calcula a UA vai no resumo (o mapa, os detalhes e o resumo do rebanho de todo
- * usuário fazem a conta) e no registro completo; o percentual sai como número (DECIMAL no banco).
- * @param {Record<string, unknown>} registro
- */
-const camposUaPublicos = (registro) => ({
-  ua_modelo: typeof registro.ua_modelo === 'string' && registro.ua_modelo ? registro.ua_modelo : null,
-  ua_percentual_pv: registro.ua_percentual_pv === null || registro.ua_percentual_pv === undefined ? null : Number(registro.ua_percentual_pv),
-});
-
 /** Empresa pessoa física: o "CNPJ" não existe e o campo nunca vai no resumo. */
 const ehPessoaFisica = (registro) => String(registro?.tipo_pessoa ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === 'fisica';
 
@@ -139,7 +124,6 @@ export const comoResumo = (registro, opcoes = {}) => {
   /** @type {Record<string, unknown>} */
   const saida = {};
   for (const campo of CAMPOS_RESUMO) saida[campo] = registro[campo] ?? null;
-  Object.assign(saida, camposUaPublicos(registro));
   if (!ehPessoaFisica(registro)) saida.cnpj = registro.cnpj ?? null;
   if (opcoes.endereco) saida.endereco = registro.endereco ?? null;
   const { createdAt, updatedAt } = registro;
@@ -295,65 +279,6 @@ export const configurarFusoHorario = async (contexto, id, entrada) => {
     return atualizado;
   });
   return comoPublico(registro);
-};
-
-/**
- * MAIKE-UA-FORRAGEM — como a fazenda calcula a UA (rota própria, como o fuso; a guarda é a tela de Categorias de
- * Manejo, editar). `ua_modelo` é um de MODELOS_UA; `ua_percentual_pv` (0,5 a 5, 2 casas) só vale no PERCENTUAL_PV
- * e, ausente, mantém o gravado (null apaga). Empresa travada; mesmo valor = nada muda; troca auditada.
- * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {string} id
- * @param {Record<string, unknown>} entrada
- */
-export const configurarUnidadeAnimal = async (contexto, id, entrada) => {
-  const auth = exigirAuthContext(contexto?.auth);
-  const modelo = entrada?.ua_modelo;
-  if (typeof modelo !== 'string' || !MODELOS_UA.includes(modelo)) {
-    throw new AppError('REQUEST_VALIDATION_FAILED', `ua_modelo deve ser um de: ${MODELOS_UA.join(', ')}`, { details: { field: 'ua_modelo', reason: 'modelo_invalido' } });
-  }
-  const temPct = Object.prototype.hasOwnProperty.call(entrada ?? {}, 'ua_percentual_pv');
-  /** @type {string|null|undefined} */
-  let pct;
-  if (temPct) {
-    const bruto = entrada.ua_percentual_pv;
-    if (bruto === null) pct = null;
-    else {
-      const n = Number(bruto);
-      if (typeof bruto !== 'number' || !Number.isFinite(n) || n < PERCENTUAL_PV_MINIMO || n > PERCENTUAL_PV_MAXIMO) {
-        throw new AppError('REQUEST_VALIDATION_FAILED', `ua_percentual_pv deve ficar entre ${PERCENTUAL_PV_MINIMO} e ${PERCENTUAL_PV_MAXIMO}`, {
-          details: { field: 'ua_percentual_pv', reason: 'fora_da_faixa' },
-        });
-      }
-      pct = (Math.round(n * 100) / 100).toFixed(2);
-    }
-  }
-  const prisma = getPrismaClient();
-  const registro = await prisma.$transaction(async (tx) => {
-    const [travada] = /** @type {Array<{id: string}>} */ (await tx.$queryRaw`SELECT id FROM "Empresa" WHERE cliente_id = ${auth.clienteId} AND id = ${id} FOR UPDATE`);
-    if (!travada) throw erroNaoEncontrado();
-    const existente = await buscarRegistro(auth.clienteId, id, tx);
-    if (!existente) throw erroNaoEncontrado();
-    const antes = camposUaPublicos(existente);
-    /** @type {Record<string, unknown>} */
-    const dados = { ua_modelo: modelo };
-    if (pct !== undefined) dados.ua_percentual_pv = pct;
-    const pctNovo = pct === undefined ? antes.ua_percentual_pv : pct === null ? null : Number(pct);
-    if (antes.ua_modelo === modelo && antes.ua_percentual_pv === pctNovo) return existente;
-    const atualizado = await atualizarRegistroPorId(tx, auth.clienteId, id, dados);
-    await registrarEvento(
-      contexto,
-      {
-        acao: 'update',
-        entidade: 'Empresa',
-        entidadeId: id,
-        dadosAnteriores: antes,
-        dadosNovos: { ua_modelo: modelo, ua_percentual_pv: pctNovo, operacao: 'configurar_unidade_animal' },
-      },
-      tx,
-    );
-    return atualizado;
-  });
-  return comoResumo(registro);
 };
 
 /**

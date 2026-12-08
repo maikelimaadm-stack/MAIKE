@@ -18,8 +18,10 @@
  *    vale a conta de antes: o gado de hoje desde a entrada do lote mais antigo.
  *  - O crescimento do mês é o que vale para a cultura: o de partida misturado com o medido na fazenda
  *    (`crescimentoDaFazenda.js`).
- *  - A CAPACIDADE do mês é calculada: crescimento × hectares ÷ 10 kg MS por UA por dia (a lotação em que o gado come o
- *    que o capim cresce). A digitada no pasto (`capacidade_maxima`) fica só como referência.
+ *
+ * D-PROD-462: a CAPACIDADE do pasto é a do `capacidadeDoPasto.js`: pelo crescimento medido NELE (× 50% de
+ * aproveitamento ÷ 10 kg MS por UA); sem ele, a digitada no cadastro; sem as duas, nenhuma. O crescimento do mês da
+ * cultura continua só na projeção da massa e nos dias de pastejo.
  */
 import { diasEntre, ehDiaValido, somarDias } from '@/lib/diaCivil';
 import { KG_MS_POR_UA_DIA, somarUa } from './unidadeAnimal';
@@ -27,7 +29,7 @@ import { crescimentoDoMes, densidadeDaCultura, massaDaAltura, massaDaMedicao, me
 import { parametrosDoPasto } from './medicaoForragem';
 import { crescimentoQueVale, hectaresDoPasto } from './crescimentoDaFazenda';
 import { gadoNoDia, gruposDoPasto } from './gadoNoPasto';
-import { capacidadeDoMes } from './capacidadeDoPasto';
+import { capacidadeDoPasto, ehPasto } from './capacidadeDoPasto';
 
 export const DIAS_PASTEJO_MAXIMO = 300;
 /** Medição mais velha que isto (dias) não entra no plano. */
@@ -87,10 +89,10 @@ export const projetarMassa = ({ massa, desde, ate, cultura, consumoKgHaDia = 0, 
  * Plano de pastejo do pasto.
  * D-PROD-458: `ocupacao` (o gado de cada pasto dia a dia, do registro do rebanho; null sem a leitura) e `medidos` (os
  * crescimentos medidos na fazenda, `crescimentosMedidos`).
- * @param {{ area: any, cultura: any, medicoes: any[], lotesDaArea: any[], regraUa?: import('./unidadeAnimal').RegraUa, hoje: string,
+ * @param {{ area: any, cultura: any, medicoes: any[], lotesDaArea: any[], hoje: string,
  *   ocupacao?: any[]|null, medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[] }} p
  */
-export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, regraUa, hoje, ocupacao = null, medidos = [] }) => {
+export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupacao = null, medidos = [] }) => {
   const hectares = hectaresDoPasto(area);
   const densidade = densidadeDaCultura(cultura, medicoes, hoje);
   const parametros = parametrosDoPasto(area, cultura);
@@ -98,8 +100,8 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, regraUa, ho
   const sobra = sobraAltura === null ? null : massaDaAltura(sobraAltura, densidade.kg_ms_por_cm);
   const teto = parametros.altura_entrada_cm === null ? null : massaDaAltura(parametros.altura_entrada_cm * FATOR_TETO, densidade.kg_ms_por_cm);
   const crescimento = crescimentoQueVale(cultura, mesDoDia(hoje) ?? 1, medidos);
-  const capacidade = capacidadeDoMes({ area, crescimentoKgHaDia: crescimento?.kg_ms_ha_dia ?? null });
-  const gado = somarUa(lotesDaArea, regraUa);
+  const capacidade = capacidadeDoPasto({ area, medidos, hoje });
+  const gado = somarUa(lotesDaArea);
   const ua = gado.medidos > 0 ? gado.ua : null;
   const uaHa = ua !== null && hectares !== null ? ua / hectares : null;
   const consumo = ua !== null && hectares !== null ? (ua * KG_MS_POR_UA_DIA) / hectares : 0;
@@ -127,9 +129,9 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, regraUa, ho
   const diaMedicao = medicao ? String(medicao.data_medicao).slice(0, 10) : null;
   // D-PROD-458: o gado de cada dia pelo registro do rebanho, quando ele bate com o gado de hoje.
   const grupos = gruposDoPasto(ocupacao, area?.id);
-  const pelaLinhaDoTempo = Array.isArray(ocupacao) && hectares !== null && gadoNoDia(grupos, hoje, regraUa).cabecas === gado.cabecas;
+  const pelaLinhaDoTempo = Array.isArray(ocupacao) && hectares !== null && gadoNoDia(grupos, hoje).cabecas === gado.cabecas;
   const consumoNoDia = pelaLinhaDoTempo
-    ? (/** @type {string} */ d) => (gadoNoDia(grupos, d, regraUa).ua * KG_MS_POR_UA_DIA) / /** @type {number} */ (hectares)
+    ? (/** @type {string} */ d) => (gadoNoDia(grupos, d).ua * KG_MS_POR_UA_DIA) / /** @type {number} */ (hectares)
     : null;
   const crescimentoNoMes = (/** @type {number} */ mes) => crescimentoQueVale(cultura, mes, medidos)?.kg_ms_ha_dia ?? 0;
   const massaHoje =
@@ -168,7 +170,10 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, regraUa, ho
     gadoDesde,
     /** D-PROD-458: o gado entre a medição e hoje veio do registro do rebanho (dia a dia). */
     gadoDiaADia: Boolean(consumoNoDia),
+    /** D-PROD-462: a capacidade do pasto (medida nele ou a cadastrada); null sem as duas. */
     capacidade,
+    /** A área tem forragem (não é infraestrutura): sem capacidade, a tela diz o que falta. */
+    pasto: ehPasto(area),
     pctCapacidade: capacidade && capacidade.ua > 0 && ua !== null ? (ua / capacidade.ua) * 100 : null,
     dias,
     saidaPrevista,

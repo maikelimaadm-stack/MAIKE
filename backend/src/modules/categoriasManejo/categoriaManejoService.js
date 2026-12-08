@@ -25,7 +25,6 @@ import {
   atualizarRegistroPorId,
   excluirRegistroPorId,
 } from './categoriaManejoRepository.js';
-import { UA_CABECA_MAXIMA, UA_CABECA_MINIMA } from '../../shared/pecuaria/unidadeAnimal.js';
 
 
 
@@ -67,20 +66,27 @@ export const CHAVES_LEGADAS_IGNORADAS = Object.freeze([
 const LEGADAS = new Set(CHAVES_LEGADAS_IGNORADAS);
 
 /**
+ * D-PROD-462 — colunas que ficaram no banco SEM USO: a API não grava nem devolve. A UA é só 1 UA = 450 kg de peso
+ * vivo; a "UA por cabeça" saiu da tela. O cliente antigo que ainda a envia não leva 400: a chave é descartada.
+ */
+export const COLUNAS_SEM_USO = Object.freeze(['ua_cabeca']);
+const SEM_USO = new Set(COLUNAS_SEM_USO);
+
+/**
  * D-PROD-195 — eco do servidor: `curva_ganho_nome` vem da relação com a curva
  * e nunca é gravado; o cliente que reenvia o registro lido não leva 400.
  */
 const ECOS_DERIVADOS = new Set(['curva_ganho_nome']);
 
 /**
- * Tira as chaves legadas (e os ecos derivados) e só então aplica o allowlist de colunas.
+ * Tira as chaves legadas, as colunas sem uso (D-PROD-462) e os ecos derivados, e só então aplica o allowlist de colunas.
  * @param {unknown} entrada
  * @returns {Record<string, unknown>}
  */
 const colunasDoCorpo = (entrada) => {
   const corpo =
     entrada && typeof entrada === 'object' && !Array.isArray(entrada)
-      ? Object.fromEntries(Object.entries(entrada).filter(([chave]) => !LEGADAS.has(chave) && !ECOS_DERIVADOS.has(chave)))
+      ? Object.fromEntries(Object.entries(entrada).filter(([chave]) => !LEGADAS.has(chave) && !SEM_USO.has(chave) && !ECOS_DERIVADOS.has(chave)))
       : entrada;
   return exigirSomenteColunasGravaveis(ENTIDADE, corpo);
 };
@@ -210,22 +216,6 @@ const validarPesoObjetivo = (dados) => {
   return { ...dados, peso_objetivo_kg: Math.round(n * 100) / 100 };
 };
 
-/**
- * MAIKE-UA-FORRAGEM — UA por cabeça (opcional; vale quando a fazenda calcula a UA por categoria). Número ou texto
- * pt-BR ("1,26"), de UA_CABECA_MINIMA a UA_CABECA_MAXIMA, 3 casas. Vazio/null = usar a sugestão.
- * @param {Record<string, unknown>} dados
- */
-const validarUaCabeca = (dados) => {
-  if (!tem(dados, 'ua_cabeca')) return dados;
-  const bruto = dados.ua_cabeca;
-  if (bruto === null || bruto === undefined || (typeof bruto === 'string' && bruto.trim() === '')) return { ...dados, ua_cabeca: null };
-  const n = typeof bruto === 'number' ? bruto : typeof bruto === 'string' ? numeroPtBr(bruto) : NaN;
-  if (!Number.isFinite(n) || n < UA_CABECA_MINIMA || n > UA_CABECA_MAXIMA) {
-    throw campoInvalido('ua_cabeca', 'ua_cabeca_invalida', `a UA por cabeça deve ficar entre ${UA_CABECA_MINIMA} e ${UA_CABECA_MAXIMA}`.replace(/\./g, ','));
-  }
-  return { ...dados, ua_cabeca: Math.round(n * 1000) / 1000 };
-};
-
 const CAMPO_CURVA = 'curva_ganho_id';
 /** D-PROD-195 — FK composta da categoria para a curva (mesma fazenda). */
 const FK_DA_CURVA = 'CADCATEGORIA_cliente_id_empresa_id_curva_ganho_id_fkey';
@@ -323,8 +313,6 @@ export const comoPublico = (registro) => ({
   curva_ganho_nome: /** @type {{ nome?: string } | null | undefined} */ (registro.curvaGanho)?.nome ?? null,
   // D-PROD-198: peso objetivo (kg/cabeça), opcional.
   peso_objetivo_kg: registro.peso_objetivo_kg === null || registro.peso_objetivo_kg === undefined ? null : Number(registro.peso_objetivo_kg),
-  // MAIKE-UA-FORRAGEM: UA por cabeça, opcional (null = a sugestão pelo nome/idade).
-  ua_cabeca: registro.ua_cabeca === null || registro.ua_cabeca === undefined ? null : Number(registro.ua_cabeca),
   ativo: registro.ativo,
   created_date: registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
   updated_date: registro.updatedAt instanceof Date ? registro.updatedAt.toISOString() : registro.updatedAt,
@@ -344,7 +332,7 @@ export const criar = async (contexto, entrada) => {
   const criado = await comFkDaCurvaEstavel(() => prisma.$transaction(async (tx) => {
     /** @type {Record<string, unknown>} */
     const dados = {
-      ...(await validarCurva(tx, auth.clienteId, validarUaCabeca(validarPesoObjetivo(validarFaixaIdade(validarSexo(colunasDoCorpo(entrada), true), null))), null)),
+      ...(await validarCurva(tx, auth.clienteId, validarPesoObjetivo(validarFaixaIdade(validarSexo(colunasDoCorpo(entrada), true), null)), null)),
       cliente_id: auth.clienteId,
     };
 
@@ -365,7 +353,7 @@ export const atualizar = async (contexto, id, entrada) => {
   const atualizado = await comFkDaCurvaEstavel(() => prisma.$transaction(async (tx) => {
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
-    const dados = await validarCurva(tx, auth.clienteId, validarUaCabeca(validarPesoObjetivo(validarFaixaIdade(validarSexo(colunasDoCorpo(entrada), false), existente))), existente);
+    const dados = await validarCurva(tx, auth.clienteId, validarPesoObjetivo(validarFaixaIdade(validarSexo(colunasDoCorpo(entrada), false), existente)), existente);
     // Corpo só com chaves legadas (ou só ecos do servidor): nada a gravar.
     // Mesmo desenho da D-PROD-181 — não toca a linha (nem `updatedAt`) e a
     // auditoria registra a edição com antes = depois.

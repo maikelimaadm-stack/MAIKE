@@ -12,7 +12,7 @@
  * um mês o GMD da curva é constante, então a reta entre dois pontos é a própria
  * curva: nada de GMD inventado aqui.
  */
-import { REGRA_UA_PESO, uaPorCabeca } from '@/domain/pastagem/unidadeAnimal';
+import { uaPorCabeca } from '@/domain/pastagem/unidadeAnimal';
 
 /** Peso vivo de uma arroba viva (o mesmo `KG_POR_ARROBA` do servidor). */
 export const KG_POR_ARROBA = 30;
@@ -98,11 +98,10 @@ export const rotuloFazenda = (setor) => String(setor || "").replace(/^\s*fazenda
  *   categoriasManejo?: any[],
  *   hoje: string|null,
  *   fazenda?: string,
- *   regraUa?: import('@/domain/pastagem/unidadeAnimal').RegraUa,
  * }} p
  * @returns {ResumoRebanho}
  */
-export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, fazenda = TODAS_FAZENDAS, regraUa = REGRA_UA_PESO }) {
+export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, fazenda = TODAS_FAZENDAS }) {
   const areaPorId = new Map((Array.isArray(areas) ? areas : []).filter((a) => a && a.id != null).map((a) => [String(a.id), a]));
   const lista = (Array.isArray(posicoes) ? posicoes : []).filter((p) => p && Number(p.quantidade_cabecas) > 0);
 
@@ -178,9 +177,8 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
       cab: 0, cabPeso: 0, kg: 0, ua: 0, cabUa: 0,
     };
     pasto.cab += cab;
-    // MAIKE-UA-FORRAGEM: a UA pela regra da fazenda, com o peso de hoje (projetado quando há projeção).
-    const categoria = p.categoria_manejo_id != null ? regraUa?.categoriasPorId?.get(String(p.categoria_manejo_id)) ?? null : null;
-    const uaCab = uaPorCabeca({ peso_kg: pesoHoje, categoria }, regraUa);
+    // A UA com o peso de hoje (projetado quando há projeção): peso ÷ 450 kg (D-PROD-462).
+    const uaCab = uaPorCabeca({ peso_kg: pesoHoje });
     if (uaCab !== null) {
       pasto.ua += cab * uaCab;
       pasto.cabUa += cab;
