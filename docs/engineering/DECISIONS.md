@@ -13165,4 +13165,28 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - `backend/tests/medicaoForragemNativo.test.mjs` MF-13 (a rota, rodada num PostgreSQL local);
   - os testes do Detalhes do Lote, do cache e do Mapa Geral foram ajustados aos nomes e à capacidade novos.
 
-<!-- Próxima decisão: D-PROD-459 -->
+## D-PROD-459 — Atividades, fatia C: Processo na área (o modelo aplicado no pasto, com as datas previstas)
+
+**Data:** 2026-12-07 · **Origem:** pedido do proprietário ("FATIA C — Processo na área"), PR #553.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-459: a D-PROD-458 é da PR #552 (forragem), que entrou antes. O marcador passa a D-PROD-460. Conferir de novo antes do merge. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o Processo na área é um Modelo de processo aplicado num pasto, com a data de início. É o planejamento: não lança atividade, não marca etapa feita, não mexe em estoque, custo nem carência.
+  - Processo: fazenda (vem da área, nunca do corpo), área e modelo com o nome em retrato, data de início (data pura, passada ou futura), área trabalhada (padrão: o tamanho do pasto; > 0 e no máximo o tamanho), situação ABERTO ou CANCELADO (conferida no código, sem CHECK de domínio: a fatia D acrescenta CONCLUIDO), motivo do cancelamento e observação.
+  - Etapa: cópia da etapa do modelo no momento de aplicar (ordem, tipo de atividade com o nome, dias depois da anterior, observação). Sem situação nem data real nesta fatia.
+- **Regras:**
+  - 1 modelo em N áreas com 1 data de início: 1 processo por área, na mesma transação; uma área recusada e nada é gravado.
+  - Modelo ativo, do mesmo cliente, com pelo menos 1 etapa; etapa com tipo inativo é recusada dizendo a etapa.
+  - Área ativa, do mesmo cliente, todas da mesma fazenda e compatíveis: Pastagem aceita PASTAGEM ou AMBOS; Agricultura aceita LAVOURA ou AMBOS; Reserva, APP e Infraestrutura não recebem processo. A recusa diz a área.
+  - Só 1 processo ABERTO por área: no código (a recusa diz qual está aberto) e no banco (índice único parcial).
+  - Data prevista = início + dia previsto, em dias corridos, sem fuso; fim previsto = a da última etapa; próxima etapa = a primeira não feita (nesta fatia, a etapa 1). Função pura igual no servidor e no app, com teste de paridade. Nada disso é gravado.
+  - Editar processo aberto: só início, área trabalhada e observação. Cancelar pede o motivo; cancelado não volta nem é editado, e a área fica livre.
+  - Excluir processo é permitido (as etapas saem junto). Modelo já aplicado → `MODELO_PROCESSO_DELETE_BLOCKED`; área com processo não é desativada (a exclusão de área é a desativação) → `AREA_PASTAGEM_DELETE_BLOCKED`.
+  - Inativar modelo ou tipo não mexe nos processos. Só com internet, sem fila offline.
+- **Tela:** "Processos" no menu Manejo, no motor Base1, com componentes que já existiam; permissão `pec-processos` no padrão dos Modelos de Processo. Nada no Mapa Geral nem no detalhe do pasto.
+- **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261212100000_processo_area` é só EXPAND: 2 tabelas novas, `cliente_id`, índices que começam por `cliente_id`, 3 CHECKs, o índice único parcial `ProcessoArea_area_aberto_key` e RLS. FKs: etapa → processo `CASCADE`; processo → área, modelo e fazenda e etapa → tipo de atividade `RESTRICT`. Com a data de hoje ficaria antes de migrations já aplicadas, por isso `20261212100000`. Aplicada em produção em 2026-12-07, antes do merge, com o GO escrito do proprietário: 98 concluídas, 0 abertas, 108 tabelas.
+- **Fora desta fatia:** fatias D, E e F.
+- **Relatório:** [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-460 -->

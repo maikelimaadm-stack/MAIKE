@@ -27,6 +27,8 @@ const TiposTarefa = paginaSobDemanda(() => import('./pages/TiposTarefa'));
 const TiposAtividade = paginaSobDemanda(() => import('./pages/TiposAtividade'));
 // ATIVIDADES-B: Modelos de processo (as etapas de um serviço).
 const ModelosProcesso = paginaSobDemanda(() => import('./pages/ModelosProcesso'));
+// ATIVIDADES-C: Processos (o modelo aplicado nas áreas).
+const ProcessosArea = paginaSobDemanda(() => import('./pages/ProcessosArea'));
 const Estacoes = paginaSobDemanda(() => import('./pages/Estacoes'));
 const Culturas = paginaSobDemanda(() => import('./pages/Culturas'));
 const CurvasGanho = paginaSobDemanda(() => import('./pages/CurvasGanho'));
@@ -61,6 +63,7 @@ export const PAGES = {
     "TiposTarefa": TiposTarefa,
     "TiposAtividade": TiposAtividade,
     "ModelosProcesso": ModelosProcesso,
+    "ProcessosArea": ProcessosArea,
     "Estacoes": Estacoes,
     "Culturas": Culturas,
     "CurvasGanho": CurvasGanho,

@@ -231,6 +231,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/processosarea/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ProcessosArea/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/unidadesmedida",
       "destination": "/index.html"
     },
@@ -268,6 +276,14 @@
     },
     {
       "source": "/MapaCadastro/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/processosarea",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ProcessosArea",
       "destination": "/index.html"
     },
     {

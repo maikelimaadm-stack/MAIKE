@@ -167,7 +167,8 @@ describe('D-PROD-442 — migration CONTRACT da coluna "acesso" da leitura de coc
     assert.equal(ATE_ESTA.at(-1), NOME_CONTRACT, 'a CONTRACT é a última pasta aplicada aqui (MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem vem depois)');
     // No dia dela a CONTRACT era a última pasta do repositório. MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem, posterior: agora 1.
     // ATIVIDADES-B: a EXPAND do modelo de processo, também posterior: agora 2.
-    assert.deepEqual(POSTERIORES, [NOME_UA_FORRAGEM, '20261211100000_modelo_processo_cadastro']);
+    // ATIVIDADES-C: a EXPAND do processo na área, também posterior: agora 3.
+    assert.deepEqual(POSTERIORES, [NOME_UA_FORRAGEM, '20261211100000_modelo_processo_cadastro', '20261212100000_processo_area']);
     assert.equal(PARTIDA.length, 94);
     const h = await historico();
     assert.equal(h.concluidas, 94);
