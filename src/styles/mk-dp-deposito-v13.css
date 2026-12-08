@@ -52,14 +52,14 @@
 }
 
 .mk-dp .mk-dp-dep13__rot {
-  color: #656970;
+  color: var(--ds-texto-2);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
 }
 
 .mk-dp .mk-dp-dep13__grande {
-  color: #1f2328;
+  color: var(--ds-texto);
   font-size: 26px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -69,14 +69,14 @@
 }
 
 .mk-dp .mk-dp-dep13__sub {
-  color: #656970;
+  color: var(--ds-texto-2);
   font-size: 11.5px;
   font-weight: 400;
   line-height: 1.35;
 }
 
 .mk-dp .mk-dp-dep13__linha {
-  color: #4b5563;
+  color: var(--ds-texto-2);
   font-size: 11.5px;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -95,11 +95,11 @@
   height: 10px;
   margin: 6px 0;
   border-radius: 999px;
-  background: #eef0f2;
+  background: var(--ds-superficie-3);
 }
 
 .mk-dp .mk-dp-dep13__trilho[data-variante="neutro"] {
-  background: repeating-linear-gradient(90deg, #eef0f2 0 6px, #f7f8f9 6px 10px);
+  background: repeating-linear-gradient(90deg, var(--ds-superficie-3) 0 6px, var(--ds-superficie-suave) 6px 10px);
 }
 
 .mk-dp .mk-dp-dep13__preench {
@@ -124,12 +124,12 @@
 }
 
 .mk-dp .mk-dp-dep13__marca-min {
-  background: #b91c1c;
+  background: var(--ds-erro);
 }
 
 .mk-dp .mk-dp-dep13__marca-saldo {
   background: #1f2328;
-  box-shadow: 0 0 0 1.5px #fff;
+  box-shadow: 0 0 0 1.5px var(--ds-realce);
 }
 
 /* Linha dos rótulos (embaixo; e em cima quando o do saldo sobe). */
@@ -141,7 +141,7 @@
 .mk-dp .mk-dp-dep13__marca-rot {
   position: absolute;
   top: 0;
-  color: #656970;
+  color: var(--ds-texto-2);
   font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
@@ -158,16 +158,16 @@
 }
 
 .mk-dp .mk-dp-dep13__marca-rot--saldo {
-  color: #1f2328;
+  color: var(--ds-texto);
   font-weight: 600;
 }
 
 .mk-dp .mk-dp-dep13__marca-rot--minimo {
-  color: #b91c1c;
+  color: var(--ds-erro);
 }
 
 .mk-dp .mk-dp-dep13__excesso {
-  color: #b45309;
+  color: var(--ds-aviso-texto);
   font-size: 11.5px;
   line-height: 1.35;
 }
@@ -176,7 +176,7 @@
 .mk-dp .mk-dp-dep13__caixas {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid #e7e9ec;
+  border-top: 1px solid var(--ds-linha);
 }
 
 .mk-dp .mk-dp-dep13__caixa {
@@ -188,12 +188,12 @@
 }
 
 .mk-dp .mk-dp-dep13__caixa + .mk-dp-dep13__caixa {
-  border-left: 1px solid #e7e9ec;
+  border-left: 1px solid var(--ds-linha);
 }
 
 /* O número nunca quebra; só o rótulo e o sub descem de linha. */
 .mk-dp .mk-dp-dep13__val {
-  color: #1f2328;
+  color: var(--ds-texto);
   font-size: 18px;
   font-weight: 600;
   line-height: 1.2;
@@ -202,29 +202,29 @@
 }
 
 .mk-dp .mk-dp-dep13__caixa[data-tom="ok"] .mk-dp-dep13__val {
-  color: #15803d;
+  color: var(--ds-acento-texto);
 }
 
 .mk-dp .mk-dp-dep13__caixa[data-tom="atencao"] .mk-dp-dep13__val {
-  color: #b45309;
+  color: var(--ds-aviso-texto);
 }
 
 .mk-dp .mk-dp-dep13__caixa[data-tom="perigo"] .mk-dp-dep13__val {
-  color: #b91c1c;
+  color: var(--ds-erro);
 }
 
 .mk-dp .mk-dp-dep13__caixa[data-tom="neutro"] .mk-dp-dep13__val {
-  color: #94a3b8;
+  color: var(--ds-texto-3);
 }
 
 .mk-dp .mk-dp-dep13__sub--excesso {
-  color: #b45309;
+  color: var(--ds-aviso-texto);
 }
 
 /* ── Saldo por produto: barra da participação no saldo em kg ── */
 .mk-dp .mk-dp-dep13__produto + .mk-dp-dep13__produto,
 .mk-dp .mk-dp-dep13__produto + .mk-dp-deposito__litros {
-  border-top: 1px solid #e7e9ec;
+  border-top: 1px solid var(--ds-linha);
 }
 
 .mk-dp .mk-dp-dep13__produto > .mk-dp-linha .mk-dp-linha__val {
@@ -238,7 +238,7 @@
   margin: -2px 12px 10px;
   overflow: hidden;
   border-radius: 999px;
-  background: #eef0f2;
+  background: var(--ds-superficie-3);
 }
 
 .mk-dp .mk-dp-dep13__part > span {
@@ -249,7 +249,7 @@
 }
 
 .mk-dp .mk-dp-dep13__nota {
-  color: #656970;
+  color: var(--ds-texto-2);
   font-size: 12px;
   line-height: 1.4;
   text-align: center;
@@ -264,10 +264,10 @@
   display: none;
 }
 
-.mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="verde"] { background: #ecfdf3; color: #166534; }
-.mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="vermelho"] { background: #fef2f2; color: #b91c1c; }
+.mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="verde"] { background: var(--ds-acento-anel); color: var(--ds-acento-texto); }
+.mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="vermelho"] { background: var(--ds-erro-fundo); color: var(--ds-erro); }
 .mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="azul"] { background: #eff6ff; color: #1d4ed8; }
-.mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="cinza"] { background: #f1f5f9; color: #475569; }
+.mk-dp .mk-dp-chip.mk-dp-dep13__leitura[data-cor="cinza"] { background: var(--ds-superficie-2); color: #475569; }
 
 .mk-dp .mk-dp-dep13__nivel-cocho {
   display: flex;
@@ -281,7 +281,7 @@
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  background: #eef0f2;
+  background: var(--ds-superficie-3);
 }
 
 .mk-dp .mk-dp-dep13__nivel-barra > span {
@@ -293,7 +293,7 @@
 
 .mk-dp .mk-dp-dep13__nivel-txt {
   flex: 0 0 auto;
-  color: #656970;
+  color: var(--ds-texto-2);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -307,11 +307,11 @@
 }
 
 .mk-dp .mk-dp-tl--curto.mk-dp-dep13__tl .mk-dp-tl__qtd[data-tom="saida"] {
-  color: #b91c1c;
+  color: var(--ds-erro);
 }
 
 .mk-dp .mk-dp-tl--curto.mk-dp-dep13__tl .mk-dp-dep13__qtd-sub {
-  color: #656970;
+  color: var(--ds-texto-2);
   font-size: 11.5px;
   font-weight: 400;
 }

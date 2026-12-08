@@ -269,7 +269,7 @@ describe("aba Histórico: Excluir movimentação no pé do cartão", () => {
     // O contêiner não tem recuo nem divisória: quem recebe é o filho NÃO vazio.
     expect(regra(".mk-dp .mk-dp-tl__acoes")).toMatch(/padding: 0;/);
     expect(regra(".mk-dp .mk-dp-tl__acoes")).toMatch(/border: 0;/);
-    expect(regra(".mk-dp .mk-dp-tl__acoes > :not(:empty)")).toMatch(/border-top: 1px solid #f0f1f3;/);
+    expect(regra(".mk-dp .mk-dp-tl__acoes > :not(:empty)")).toMatch(/border-top: 1px solid var\(--ds-borda-cartao\);/);
     expect(css).toMatch(/\.mk-dp \.mk-dp-tl__acoes > :empty\s*\{\s*display: none;/);
   });
 

@@ -22,7 +22,7 @@
   border: 0 !important;
   outline: none !important;
   border-radius: 999px;
-  background: #fff;
+  background: var(--ds-superficie);
   box-shadow: var(--mk-btn-sombra);
 }
 :is(.mg-search-pill, .mk-pill):not(#mk-padrao) { padding: 0 12px; }
@@ -66,7 +66,7 @@
   min-height: var(--mk-search-height);
   padding: 0 12px;
   font-size: var(--mk-search-font);
-  background: #fff;
+  background: var(--ds-superficie);
   border: 0;
   border-radius: 999px;
   box-shadow: var(--mk-btn-sombra);
@@ -90,7 +90,7 @@
 }
 .b1ref .fpop .ftodos:not(#mk-padrao) {
   width: 100%;
-  background: #fff;
+  background: var(--ds-superficie);
   border: 0;
   border-radius: 999px;
 }
@@ -100,7 +100,7 @@
   padding: 4px;
   overflow: auto;
   overscroll-behavior: contain;
-  background: #fff;
+  background: var(--ds-superficie);
   border-radius: 14px;
 }
 .b1ref .fpop .fpop-f:not(#mk-padrao) {
@@ -122,7 +122,7 @@
   max-width: calc(100vw - 24px);
   border: 1px solid var(--mk-sup-borda);
   border-radius: 14px;
-  background: #fff;
+  background: var(--ds-superficie);
 }
 .b1ref .foperadores .fopt:not(#mk-padrao) {
   min-height: var(--mk-filter-row-height);
@@ -132,8 +132,8 @@
   font-size: var(--mk-search-font);
 }
 .b1ref .foperadores .fopt.on:not(#mk-padrao) {
-  background: rgba(64, 222, 99, 0.14);
-  color: #262624;
+  background: var(--ds-acento-anel);
+  color: var(--ds-texto-forte);
 }
 .b1ref :is(.fselb-c, .fopt-c):not(#mk-padrao) svg { width: 16px; height: 16px; }
 .cadastro-b1 .cmd-panel__search:not(#mk-padrao) {
@@ -151,12 +151,12 @@
   background: transparent !important;
 }
 :is(.mk-pill__icon, .mg-search-pill-icon):not(.mg-search-pill-clear *):not(#mk-padrao) {
-  color: var(--mk-icon-field, var(--mkq-9ca3af, #9ca3af)) !important;
+  color: var(--mk-icon-field, var(--mkq-9ca3af, var(--ds-texto-3))) !important;
 }
 :is(.mk-pill__clear, .mg-search-pill-clear):not(#mk-padrao),
 :is(.mk-pill__clear, .mg-search-pill-clear):not(#mk-padrao) svg,
 .mg-search-pill-clear .mg-search-pill-icon:not(#mk-padrao) {
-  color: var(--mk-icon-close, var(--mkq-64748b, #64748b)) !important;
+  color: var(--mk-icon-close, var(--mkq-64748b, var(--ds-texto-2))) !important;
 }
 
 /* No tablet e desktop os dois botões do rodapé têm a mesma caixa. */

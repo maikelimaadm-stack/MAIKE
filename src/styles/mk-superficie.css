@@ -12,16 +12,16 @@
  */
 
 :root {
-  --mk-sup-fundo: var(--mkq-fafcfe, #FAFCFE);
-  --mk-sup-cartao: #ffffff;
-  --mk-sup-borda: var(--mkq-eceef1, #eceef1);
+  --mk-sup-fundo: var(--mkq-fafcfe, var(--ds-superficie-suave));
+  --mk-sup-cartao: var(--ds-superficie);
+  --mk-sup-borda: var(--mkq-eceef1, var(--ds-borda-cartao));
   --mk-sup-raio: 14px;
   --mk-sup-sombra: 0 1px 2px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.05);
-  --mk-btn-bg: #ffffff;
-  --mk-btn-hover: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE));
-  --mk-btn-ativo: var(--mkq-eef1f4, #eef1f4);
+  --mk-btn-bg: var(--ds-superficie);
+  --mk-btn-hover: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave)));
+  --mk-btn-ativo: var(--mkq-eef1f4, var(--ds-superficie-2));
   --mk-btn-sombra: 0 1px 3px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.1);
-  --mk-chip-bg: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE));
+  --mk-chip-bg: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave)));
 }
 
 /* Tokens antigos apontando para os novos */
@@ -54,8 +54,8 @@
   .mk-mhdr__round--salvar,
   .mk-ll-dlg__redondo--salvar
 ):not(#mk-padrao) {
-  background: var(--mk-action-positive-bg, var(--mg-accent, #40de63)) !important;
-  color: #fff !important;
+  background: var(--mk-action-positive-bg, var(--mg-accent, var(--ds-acento))) !important;
+  color: var(--ds-acento-sobre) !important;
 }
 :is(
   .tb-btn.tb-btn-green,
@@ -106,14 +106,14 @@
 .view-seg button[aria-pressed="true"]:not(#mk-padrao),
 .view-seg button.is-active:not(#mk-padrao),
 .view-seg button[data-state="on"]:not(#mk-padrao) {
-  background: rgba(64, 222, 99, 0.14) !important;
-  color: #16a34a !important;
+  background: var(--ds-acento-anel) !important;
+  color: var(--ds-acento-texto) !important;
 }
 
 .view-seg button[aria-pressed="true"]:not(#mk-padrao) svg,
 .view-seg button.is-active:not(#mk-padrao) svg,
 .view-seg button[data-state="on"]:not(#mk-padrao) svg {
-  color: #16a34a !important;
+  color: var(--ds-acento-texto) !important;
 }
 
 /* ── Listas dos cadastros: a grade e o resumo viram cartões sobre o cinza ── */
@@ -176,9 +176,9 @@
 }
 
 .cadastro-b1 .b1-card.is-selected:not(#mk-padrao) {
-  border-color: rgba(64, 222, 99, 0.55);
-  background: #f3fdf5;
-  box-shadow: 0 0 0 1px rgba(64, 222, 99, 0.35), var(--mk-sup-sombra);
+  border-color: var(--ds-acento);
+  background: var(--ds-acento-anel);
+  box-shadow: 0 0 0 1px var(--ds-acento-anel), var(--mk-sup-sombra);
 }
 
 /* Celular: a barra fica sobre o cinza, sem a faixa branca e sem a linha entre as duas linhas */
@@ -223,9 +223,9 @@
 /* Com foco: borda e anel verdes, como antes */
 :is(.fpc--pop, .fpop, .mk-sheet) .mk-pill:focus-within:not(#mk-padrao),
 :is(.fpc--pop, .fpop, .mk-sheet) :is(select, input):focus:not(#mk-padrao) {
-  border-color: rgba(64, 222, 99, 0.45);
+  border-color: var(--ds-acento-anel);
   background: var(--mk-sup-cartao);
-  box-shadow: 0 0 0 3px rgba(64, 222, 99, 0.14);
+  box-shadow: 0 0 0 3px var(--ds-acento-anel);
 }
 
 /* ── Lançamentos: o padrão do Detalhes do Lote em todos ───────────────── */
@@ -292,8 +292,8 @@
     background: var(--mk-btn-bg) !important;
   }
   :is(.tb-btn.tb-btn-green, .mk-sheet__new, .mk-btn-ok):not(#mk-padrao):hover:not(:disabled) {
-    background: var(--mk-action-positive-bg, var(--mg-accent, #40de63)) !important;
-    color: #fff !important;
+    background: var(--mk-action-positive-bg, var(--mg-accent, var(--ds-acento))) !important;
+    color: var(--ds-acento-sobre) !important;
   }
 }
 
@@ -338,16 +338,16 @@
 .mk-ll__remover:not(#mk-padrao) {
   width: var(--mk-action-height);
   min-width: var(--mk-action-height);
-  color: var(--mk-icon-danger, #dc2626) !important;
+  color: var(--mk-icon-danger, var(--ds-erro)) !important;
 }
 
 .mk-ll__btn--verde:not(#mk-padrao) {
-  background: var(--mk-action-positive-bg, var(--mg-accent, #40de63)) !important;
-  color: #fff !important;
+  background: var(--mk-action-positive-bg, var(--mg-accent, var(--ds-acento))) !important;
+  color: var(--ds-acento-sobre) !important;
 }
 .mk-ll__btn--verde:not(#mk-padrao) svg { color: #fff !important; }
-.mk-ll__btn--ambar:not(#mk-padrao) { color: #b45309; }
-.mk-ll__btn--cinza:not(#mk-padrao) { color: var(--mk-action-fg, var(--mkq-334155, #334155)); }
+.mk-ll__btn--ambar:not(#mk-padrao) { color: var(--ds-aviso-texto); }
+.mk-ll__btn--cinza:not(#mk-padrao) { color: var(--mk-action-fg, var(--mkq-334155, var(--ds-texto-forte))); }
 
 :is(.mk-ll__add, .mk-ll__remover, .mk-ll__btn):not(#mk-padrao) > svg {
   width: var(--mk-action-icon) !important;
@@ -357,8 +357,8 @@
 }
 
 .mk-ll__seg-op.is-on:not(#mk-padrao) {
-  background: rgba(64, 222, 99, 0.14);
-  color: #16a34a;
+  background: var(--ds-acento-anel);
+  color: var(--ds-acento-texto);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -467,12 +467,12 @@
 /* Pesquisa com a mesma superfície branca dos botões e foco neutro. */
 .cadastro-b1 .mg-search-pill:not(#mk-padrao),
 .cadastro-b1 .mg-search-pill.is-active:not(#mk-padrao) {
-  background: #fff;
+  background: var(--ds-superficie);
   border: 1px solid var(--mk-sup-borda);
   box-shadow: var(--mk-btn-sombra);
 }
 .cadastro-b1 .mg-search-pill:focus-within:not(#mk-padrao) {
-  border-color: #c0bfb9;
+  border-color: var(--ds-borda-hover);
   box-shadow: 0 0 0 2px rgba(115, 114, 108, 0.12), var(--mk-btn-sombra);
 }
 .cadastro-b1 .mg-search-pill input:focus-visible:not(#mk-padrao) {
@@ -535,11 +535,11 @@
   .cadastro-b1,
   .mk-ll-dlg {
     --mk-btn-sombra: 0 1px 3px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(0, 0, 0, 0.025);
-    --mk-btn-hover: var(--mk-sup-fundo, var(--mkq-fafcfe, #FAFCFE));
+    --mk-btn-hover: var(--mk-sup-fundo, var(--mkq-fafcfe, var(--ds-superficie-suave)));
   }
 
   .cadastro-b1 .tb-btn:not(.tb-btn-green):not(.tb-btn-red):not(.is-filter-on):not(.is-filter-active):not(.is-active):not(#mk-padrao) {
-    color: #262624 !important;
+    color: var(--ds-texto-forte) !important;
   }
 
   .cadastro-b1 :is(.tb-btn, .view-seg):not(#mk-padrao) {
@@ -562,7 +562,7 @@
   }
 
   .cadastro-b1 .view-seg button:not([aria-pressed="true"]):not(#mk-padrao) {
-    color: #262624 !important;
+    color: var(--ds-texto-forte) !important;
   }
 }
 
@@ -587,7 +587,7 @@
 .view-seg button[aria-pressed="true"]:not(#mk-padrao) svg,
 .view-seg button.is-active:not(#mk-padrao) svg,
 .view-seg button[data-state="on"]:not(#mk-padrao) svg {
-  color: var(--mkq-292a2d, #292a2d) !important;
+  color: var(--mkq-292a2d, var(--ds-texto-forte)) !important;
 }
 
 @media (min-width: 1024px) {

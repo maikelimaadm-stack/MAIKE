@@ -13238,6 +13238,43 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora desta decisão:** páginas legais, exclusão de conta, conta de demonstração e envio à loja; o design system (PR #554) entra depois, com uma solução só para a área do relógio.
 - **Relatório:** [`MAIKE-IOS-TESTFLIGHT-D461-REPORT.md`](./MAIKE-IOS-TESTFLIGHT-D461-REPORT.md).
 
+## D-PROD-462 — Design System G3 com tema claro e escuro
+
+**Data:** 2026-12-07 · **Origem:** pedido do Maike (G3 aprovado; folha do Design System e painel do mapa V2).
+
+> **Numeração:** a branch nasceu com a D-PROD-454 e foi renumerada para a D-PROD-458; a `main` deu a D-PROD-458 à forragem (PR #552) e a D-PROD-459 ao Processo na área (PR #553), e as PRs abertas #555 e #556 reservam a D-PROD-460 e a D-PROD-461. `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-462** (regra A5): título, marcador, relatório, testes `*D462*` e comentários do código. Conferido de novo (regra A5) em 2026-12-08: a D-PROD-462 continua livre na `main` (lá entraram a D-PROD-460, a D-PROD-461, a D-PROD-463, a D-PROD-464 e a D-PROD-466), e a PR #557, que também a tinha, passou para a D-PROD-465. O marcador fica o da `main`.
+
+- **O que estava diferente:** cada parte da tela tinha o seu desenho de botão, campo, chip, menu e verde (cerca de 28 verdes), muitos com gradiente, brilho e sombra para dentro. As cores estavam escritas nos CSS, sem tema escuro.
+- **Decisão:** um Design System só, o **G3**, com tokens e dois temas.
+  - **Tokens** `--ds-*` em `src/styles/ds-tokens.css`: o claro em `:root`, o escuro em `[data-tema="escuro"]`. Cor literal só nesse arquivo. Os tokens antigos (`--b1-*`, `--mg-*`, `--mk-*`, `--mkq-*` e os da biblioteca de componentes de UI) apontam para os `--ds-*` em `src/styles/ds-legado.css`; no claro, o valor não muda.
+  - **Um verde só** (`--ds-acento`), para ação principal, foco, ligado/marcado e menu ativo. Texto sobre o verde em `--ds-acento-sobre`, **escuro** (`#0B2412`, contraste 9,29:1; o branco dava 1,77:1), escolha do proprietário. Aba, selo e avatar escolhidos ficam neutros (`--ds-superficie-3`).
+  - **Botões, chips de filtro e segmentados** ficam no **desenho de antes do DS** (pedido do proprietário, 2026-12-08), com as cores nos tokens (o escuro vale para eles). Só o texto sobre o verde muda (escuro).
+  - **Campos, seleção e busca** no mesmo desenho (borda fina, raio 14, foco verde com anel); busca em cápsula com a lupa à esquerda; seletor de empresa do cabeçalho em seletor compacto.
+  - **Menus, popovers, folhas, janelas e painéis sólidos**; menu superior com ativo em texto 600 e sublinhado verde de 2px; abas com a ativa em cápsula neutra.
+  - **Vidro só nas barras flutuantes** (cabeçalho e menu superior do computador, cabeçalho do celular e barra de navegação de baixo do celular), com volta ao sólido sem `backdrop-filter`, com `prefers-reduced-transparency` e em aparelho fraco (`html.ds-sem-vidro`: até 4 GB, até 4 núcleos, ou Android até o 9 sem informação de memória).
+  - **Painéis do Mapa Geral** (Pesagem, Morte, Mover…, editor no mapa) sólidos e sem escurecer o mapa: à direita com 400px no computador, folha de baixo com alça até 78% da altura no celular. Os botões do mapa saem da frente enquanto o painel está aberto (`src/lib/painelDoMapa.js`). As camadas do mapa não mudam.
+  - **Tema**: preferência `sistema` (padrão), `claro` ou `escuro`, guardada no aparelho (`localStorage`, chave `mk-tema`); o `<html>` recebe `data-tema`; o `index.html` aplica antes do primeiro desenho; segue a troca do aparelho e das outras abas. Seletor Sistema / Claro / Escuro no menu do usuário (`src/Layout.jsx`), igual no celular e no computador. O `dark:` do Tailwind passa a seguir o `data-tema`.
+  - **Fonte**: Inter (400–800) no mesmo link de fontes da DM Sans; o texto usa `--ds-fonte` (Inter, DM Sans e a fonte do aparelho de reserva — sem internet continua legível). Esta é a nova decisão que a D-PROD-175 pedia para trocar a família; a escala de tamanhos da D-PROD-175 não muda. O teste `tipografiaPreviaD175` passa a conferir a Inter carregada e aplicada.
+  - **Varredura**: cerca de 2.200 cores fixas dos CSS antigos viram o token do mesmo papel; classes de cor do Tailwind mais usadas ganham o par escuro em `src/styles/ds-tema-escuro.css` (só com `data-tema="escuro"`).
+- **Exceção de comportamento aprovada:** no celular, o registro em edição ganha o par flutuante Cancelar/Salvar embaixo, que chama os mesmos handlers do ✕ e do ✓ do cabeçalho (que continuam). O par flutua sem faixa nem pílula atrás; o conteúdo reserva o espaço embaixo.
+- **O que não mudou:** tamanhos (computador: botão de barra 32px, campo 40px; celular: 44px e 48px), layout, ordem dos campos, textos, regras, dados, banco, migrações e backend.
+- **Onde vale:** `src/styles/ds-*.css`, importados em `src/index.css` (`ds-tokens.css` primeiro, `ds-legado.css` por último). Para vencer as regras antigas sem mexer nelas, as regras do DS levam cinco ids num `:not()` e `!important` onde o antigo tem; a limpeza fica para quando for segura. Guia para telas novas: [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md).
+- **Paridade (R14):** igual no app, no site no computador e no site no celular. A única coisa que depende do aparelho é o vidro em aparelho fraco, que vale igual no app e no site. `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/temaDesignSystemD462.test.js`, `designSystemBotoesCamposD462.test.js`, `designSystemSelecaoNavegacaoD462.test.js`, `designSystemVidroD462.test.js`, `designSystemMapaD462.test.js`, `temaEscuroVarreduraD462.test.js` e a guarda `guardaDesignSystemD462.test.js`:
+  - (a) cor literal (`#hex`, `rgb()`, `hsl()`) só em `ds-tokens.css`;
+  - (b) nenhuma sombra com `inset` nos `ds-*.css`;
+  - (c) nenhum gradiente em botão;
+  - (d) tema: padrão `sistema`, escolha no `localStorage`, `data-tema` sempre `claro` ou `escuro`, troca do aparelho e de outra aba.
+  Dez testes antigos de CSS passam a esperar o token com o mesmo papel (o claro resolve o mesmo valor).
+- **Ajustes do proprietário (2026-12-08), depois da revisão:**
+  - **Sem a pílula atrás de Cancelar/Salvar.** No computador e no tablet, a cápsula de vidro `.ds-barra-acoes` saiu (o grupo volta ao de antes, com a personalização antiga dos botões e do "recolher guias"). No celular, o par do registro em edição flutua sem faixa atrás.
+  - **Botões e filtros no estilo antigo.** Saiu `src/styles/ds-botoes.css` (e o marcador `ds-btn--*` do `<Button>`); `ds-selecao.css` não redesenha mais chips de filtro nem segmentados (Registro/Tabela/Cards, barra do mapa, escolhas dos lançamentos); `ds-legado.css` não troca mais os `--b1-btn-*`, então o Salvar volta com o gradiente e o brilho de antes. O separador depois da ordenação usa `--ds-borda`.
+  - **Texto escuro no verde** (`--ds-acento-sobre: #0B2412` no claro, como já era no escuro). As duas regras antigas que ainda escreviam branco no verde (o botão + do celular e o botão verde dos detalhes do pasto) passam ao token. Com o + aberto, o botão fica quase preto com ✕ branco no claro e inverte no escuro (claro com ✕ escuro), para não sumir no fundo.
+  - **Avatar do card neutro** (cinza), como proposto. Se o proprietário quiser a cor de antes, é uma regra só em `ds-selecao.css`.
+  - A tabela piscando ao rolar e a tabela do celular que não ia até embaixo eram defeitos da `main`, não do DS: saem em PRs próprias (D-PROD-463 e seguinte).
+- **Ao juntar a `main` (D-PROD-461 e D-PROD-466):** o `viewport-fit=cover` que esta branch tinha posto no `index.html` (área segura do topo) saiu. A `main` já liga isso só no app do iPhone (`src/lib/nativo/areaSeguraIos.js`, D-PROD-461), e o site e o Android ficam sem ele, como a D-PROD-466 mediu. O teste S1 de `safeAreaTopoD462.test.js` passou a conferir isso. A barra de baixo do DS usa a folga nova `--mk-tabbar-fundo` (D-PROD-466).
+- **Relatório:** [`DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md).
+
 ## D-PROD-463 — A tabela não pisca ao rolar: as linhas vazias da grade guardam a altura certa
 
 **Data:** 2026-12-08 · **Origem:** o proprietário ("tem muitos bugs, muitos erros… tem que arrumar em tudo: iPhone, web"); a tabela piscando com faixas em branco ao rolar, no site e no app · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md`](./MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md)

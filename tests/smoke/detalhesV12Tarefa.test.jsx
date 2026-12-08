@@ -593,10 +593,11 @@ describe("Outras aberturas e CSS", () => {
   it("o chip do status tem as cores do v12 no CSS da peça, sob .mk-dp", () => {
     const css = readFileSync("src/styles/mk-dp-tarefa.css", "utf8");
     const cores = {
-      pendente: ["#fef3c7", "#92400e"],
-      andamento: ["#dbeafe", "#1d4ed8"],
-      concluida: ["#dcfce7", "#166534"],
-      cancelada: ["#f3f4f6", "#6b7280"],
+      // D-PROD-462: as cores do v12 viraram tokens --ds-* (mesmo papel; o escuro funciona).
+      pendente: ["var\\(--ds-aviso-fundo\\)", "var\\(--ds-aviso-texto\\)"],
+      andamento: ["var\\(--ds-info-fundo\\)", "var\\(--ds-info\\)"],
+      concluida: ["var\\(--ds-acento-anel\\)", "var\\(--ds-acento-texto\\)"],
+      cancelada: ["var\\(--ds-superficie-2\\)", "var\\(--ds-texto-2\\)"],
     };
     for (const [nome, [fundo, texto]] of Object.entries(cores)) {
       const regra = new RegExp(`\\.mk-dp \\.mk-dp-chip\\.mk-dp-tarefa__status--${nome} \\{\\s*background: ${fundo};\\s*color: ${texto};\\s*\\}`);

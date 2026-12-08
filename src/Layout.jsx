@@ -23,9 +23,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger } from
 "@/components/ui/dropdown-menu";
+import { useTema } from "@/lib/tema";
 import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
@@ -78,6 +81,15 @@ const FIXED_MOBILE_NAV_ITEMS = [
 
 /** D-PROD-294: item do menu tipado (o DropdownMenuItem do ui não declara props). */
 /** @type {React.ComponentType<any>} */ const ItemDoMenu = DropdownMenuItem;
+/** D-PROD-462: grupo e opção do seletor de tema, tipados como o ItemDoMenu. */
+/** @type {React.ComponentType<any>} */ const GrupoTema = DropdownMenuRadioGroup;
+/** @type {React.ComponentType<any>} */ const OpcaoTema = DropdownMenuRadioItem;
+/** @type {React.ComponentType<any>} */ const RotuloTema = DropdownMenuLabel;
+/** Opções do tema no menu do usuário (mesmo menu no celular e no computador). */
+const OPCOES_TEMA = [
+{ valor: "sistema", rotulo: "Sistema" },
+{ valor: "claro", rotulo: "Claro" },
+{ valor: "escuro", rotulo: "Escuro" }];
 export default function Layout(props) {
   return (
     <MobileShellProvider>
@@ -288,6 +300,8 @@ function LayoutShell({ children, currentPageName }) {
   // aplicativo é própria, era esse o token que continuaria válido — o botão
   // pareceria funcionar e a sessão sobreviveria.
   const { logout: sairDaConta } = useAuth();
+  // D-PROD-462: tema claro/escuro escolhido no menu do usuário.
+  const tema = useTema();
   // D-PROD-295: registros feitos sem internet que ainda não chegaram ao sistema.
   const filaEnvio = useFilaDeEnvio();
   // D-PROD-304: a versão do app (APK · pacote) no menu do usuário — dá para saber se atualizou.
@@ -515,6 +529,8 @@ function LayoutShell({ children, currentPageName }) {
 
   const mobileHeaderBorder = mobileMenuOpen || !shellMobile.listChrome || Boolean(mobileRecord?.editing);
   const mostrarNavInferior = !mobileRecord;
+  // D-PROD-462 (G3): no celular, o registro em edição ganha a barra de baixo Cancelar/Salvar — os mesmos ✕/✓ do cabeçalho.
+  const mostrarBarraDeBaixo = Boolean(mobileRecord?.editing && mobileRecord.formId);
   // Deslizar da borda esquerda = o mesmo voltar do cabeçalho (registro → lista, tela → módulo).
   useDeslizarParaVoltar({ ativo: Boolean(mobileBack), onVoltar: mobileBack?.run, alvoRef: mainRef });
   // Com uma janela aberta (lançamento, histórico, detalhes, folha), o mesmo gesto a fecha.
@@ -561,6 +577,15 @@ function LayoutShell({ children, currentPageName }) {
             </span>
           }
         </ItemDoMenu>
+        <DropdownMenuSeparator />
+        <RotuloTema className="text-xs text-slate-500 font-normal">Tema</RotuloTema>
+        <GrupoTema value={tema.preferencia} onValueChange={tema.trocar} data-testid="seletor-tema">
+          {OPCOES_TEMA.map((o) =>
+          <OpcaoTema key={o.valor} value={o.valor} className="text-xs" data-testid={`tema-${o.valor}`}>
+              {o.rotulo}
+            </OpcaoTema>
+          )}
+        </GrupoTema>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => { void handleLogout(); }} className="text-xs text-red-600">
           <LogOut className="w-3 h-3 mr-2" />
@@ -673,7 +698,7 @@ function LayoutShell({ children, currentPageName }) {
             <div className="flex items-center gap-2">
               {empresas.length > 0 &&
               <Select value={empresaSelecionada || ''} onValueChange={handleEmpresaChange}>
-                  <SelectTrigger className="h-8 w-[160px] text-xs hidden lg:flex border-slate-300">
+                  <SelectTrigger className="ds-seletor-compacto h-8 w-[160px] text-xs hidden lg:flex">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
@@ -718,7 +743,7 @@ function LayoutShell({ children, currentPageName }) {
 
       <nav
         aria-label="Módulos"
-        className={`mk-topnav flex-none bg-white transition-all duration-300 hidden lg:block ${menuOculto ? 'lg:h-0 lg:overflow-hidden lg:border-0 lg:py-0' : ''}`}>
+        className={`mk-topnav flex-none bg-white transition-all duration-300 hidden lg:block ${menuOculto ? 'mk-topnav--oculto lg:h-0 lg:overflow-hidden lg:border-0 lg:py-0' : ''}`}>
         <div className="max-w-[1600px] mx-auto px-4">
           <div className="flex items-center gap-0.5 h-10">
             <div className="hidden lg:flex items-center gap-0.5">
@@ -733,7 +758,7 @@ function LayoutShell({ children, currentPageName }) {
                         <ChevronDown className="w-3 h-3 opacity-50" />
                       </button>
 
-                      <div className="absolute left-0 mt-1 w-52 bg-white rounded-md shadow-lg border border-slate-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
+                      <div className="mk-topnav-sub absolute left-0 mt-1 w-52 bg-white rounded-md shadow-lg border border-slate-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
                         <div className="py-1">
                           {item.submenu.map((sub) => {
                             if (!sub.url) return null;
@@ -742,10 +767,10 @@ function LayoutShell({ children, currentPageName }) {
                                 key={sub.id}
                                 to={createPageUrl(sub.url)}
                                 onClick={(e) => aoClicarMenu(e, createPageUrl(sub.url))}
-                                className={`block px-4 py-2 text-xs hover:bg-[#FAFCFE] ${
+                                className={`mk-topnav-sub__item block px-4 py-2 text-xs ${
                                 location.pathname === createPageUrl(sub.url) ?
-                                'bg-emerald-50 text-emerald-800 font-medium' :
-                                'text-slate-700'}`
+                                'is-on' :
+                                ''}`
                                 }>
 
                                 {sub.title}
@@ -790,12 +815,12 @@ function LayoutShell({ children, currentPageName }) {
           </DialogHeader>
 
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="ds-busca-ico absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4" />
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Digite para buscar paginas..."
-              className="pl-10 h-10 rounded-[20px] border-[1.5px] border-[#e5e7eb] bg-[#f6f7f9] text-[13px] text-[#141413] placeholder:text-[#6b7280] shadow-[0_1px_3px_rgba(20,20,19,0.1)] focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-[#e5e7eb] focus-visible:bg-white"
+              className="ds-busca pl-10 h-10 text-[13px]"
               autoFocus />
 
             {searchTerm &&
@@ -834,7 +859,7 @@ function LayoutShell({ children, currentPageName }) {
                         setSearchTerm("");
                       });
                     }}
-                    className="block px-3 py-2 text-sm hover:bg-emerald-50 rounded-md transition-colors">
+                    className="block px-3 py-2 text-sm hover:bg-[color:var(--ds-superficie-2)] rounded-md transition-colors">
 
                           <div className="font-medium text-slate-900">{page.title}</div>
                           <div className="text-xs text-slate-500">{categoria}</div>
@@ -893,7 +918,7 @@ function LayoutShell({ children, currentPageName }) {
             </button>;
         })}
       </nav>
-      <main ref={mainRef} className={`${telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}`}>
+      <main ref={mainRef} className={`${telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}${mostrarBarraDeBaixo ? " ds-com-barra-baixo" : ""}`}>
         <div className="relative h-full min-h-0 overflow-hidden">
           {paginaLiberada ? children : permissoesCarregadas ?
           <div role="alert" data-testid="acesso-sem-tela" className="mx-auto max-w-md p-6 text-center text-sm text-slate-700">
@@ -946,6 +971,23 @@ function LayoutShell({ children, currentPageName }) {
           })}
         </div>
       </MobileSheet>
+
+      {/* Barra de baixo do registro em edição (celular, G3): Cancelar = ✕ Descartar, Salvar = ✓ do cabeçalho. */}
+      {mostrarBarraDeBaixo ?
+      <div className="ds-barra-baixo md:hidden" data-testid="barra-baixo-edicao">
+          <button type="button" className="ds-barra-baixo__cancelar" onClick={() => mobileRecord.onBack?.()}>
+            Cancelar
+          </button>
+          <button
+          type="submit"
+          form={mobileRecord.formId}
+          className="ds-barra-baixo__salvar"
+          data-permissao-explicita={mobileRecord.permissaoExplicita ? "" : undefined}
+          disabled={mobileRecord.saving}>
+            {mobileRecord.saving ? "Salvando…" : "Salvar"}
+          </button>
+        </div> :
+      null}
 
       {/* Navegação inferior do celular — vidro, some com registro aberto */}
       {mostrarNavInferior ?

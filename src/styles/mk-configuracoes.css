@@ -31,7 +31,7 @@
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  background: #fff;
+  background: var(--ds-superficie);
   box-shadow: var(--mk-btn-sombra);
 }
 .mk-config-dialog .cfgb input:not(#mk-padrao) {
@@ -39,7 +39,7 @@
   min-width: 0;
 }
 :is(.mk-config-dialog .dbox-l, .mk-config-options, .mk-colcfg__lista):not(#mk-padrao) {
-  background: #fff;
+  background: var(--ds-superficie);
   border: 0;
   border-radius: 14px;
   padding: 4px;
@@ -59,7 +59,7 @@
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  background: #fff;
+  background: var(--ds-superficie);
   color: var(--mkq-475569, #475569);
   box-shadow: var(--mk-btn-sombra);
 }
@@ -94,7 +94,7 @@
 .mk-config-sheet .mk-colcfg__ordem button:not(#mk-padrao) { width: var(--mk-action-height); height: var(--mk-action-height); padding: 0; }
 :is(.mk-colcfg__restaurar, .mk-config-restore):not(#mk-padrao) { min-height: 40px; margin: 12px; font-size: 14px; flex-shrink: 0; }
 .mk-config-body .mk-config-restore { margin: 0; }
-.mk-config-legacy > .space-y-3 > div:not(#mk-padrao) { background: #fff; border: 0; border-radius: 14px; padding: 12px; }
+.mk-config-legacy > .space-y-3 > div:not(#mk-padrao) { background: var(--ds-superficie); border: 0; border-radius: 14px; padding: 12px; }
 @media (max-width: 639px) {
   .mk-config-options .mg-b1-row:not(#mk-padrao) { min-height: 50px; font-size: 16px; }
   .mk-config-options .mg-b1-row__title:not(#mk-padrao) { font-size: 16px; }
@@ -120,7 +120,7 @@
   width: 32px;
   min-height: 44px;
   flex: 0 0 32px;
-  color: var(--mkq-94a3b8, #94a3b8);
+  color: var(--mkq-94a3b8, var(--ds-texto-3));
   cursor: grab;
   touch-action: none;
 }
@@ -128,7 +128,7 @@
 .mk-colcfg__drag-handle svg { width: 16px; height: 16px; }
 .mk-colcfg:not(#mk-padrao) { will-change: auto; }
 .mk-colcfg .mk-colcfg__row.is-reordering:not(#mk-padrao) {
-  background: #fff;
+  background: var(--ds-superficie);
   box-shadow: 0 8px 24px rgba(var(--mkq-rgb-15-23-42, 15, 23, 42), 0.18);
   cursor: grabbing;
 }

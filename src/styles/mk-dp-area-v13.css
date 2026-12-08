@@ -2,7 +2,7 @@
    bloco de custos. Só classes `mk-da13-*`; o resto vem da casca e do v13 do lote. */
 
 .mk-dp .mk-da13-ativ + .mk-da13-ativ {
-  border-top: 1px solid #e7e9ec;
+  border-top: 1px solid var(--ds-linha);
 }
 .mk-dp .mk-da13-ativ .mk-dp-linha {
   border-top: 0;
@@ -12,7 +12,7 @@
   height: 6px;
   margin: -4px 12px 10px 48px;
   border-radius: 99px;
-  background: #eef1f4;
+  background: var(--ds-superficie-2);
   overflow: hidden;
 }
 .mk-dp .mk-da13-prog > i {
@@ -22,7 +22,7 @@
   background: #f59e0b;
 }
 .mk-dp .mk-da13-prog--ok > i {
-  background: #16a34a;
+  background: var(--ds-acento);
 }
 .mk-dp .mk-da13-prog--neutro > i {
   background: #94a3b8;
@@ -31,7 +31,7 @@
 .mk-dp .mk-da13-total {
   font-size: 14px;
   font-weight: 600;
-  color: #1f2328;
+  color: var(--ds-texto);
   white-space: nowrap;
 }
 
@@ -49,12 +49,12 @@
 }
 .mk-dp .mk-da13-custos__topo small {
   font-size: 11.5px;
-  color: #656970;
+  color: var(--ds-texto-2);
 }
 .mk-dp .mk-da13-custos__topo strong {
   font-size: 22px;
   font-weight: 600;
-  color: #1f2328;
+  color: var(--ds-texto);
   white-space: nowrap;
 }
 .mk-dp .mk-da13-custos__ha {
@@ -70,7 +70,7 @@
   margin: 0 12px 10px;
   border-radius: 99px;
   overflow: hidden;
-  background: #eef1f4;
+  background: var(--ds-superficie-2);
 }
 .mk-dp .mk-da13-custos__barra > i {
   display: block;

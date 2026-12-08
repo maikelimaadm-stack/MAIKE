@@ -18,7 +18,7 @@
   box-shadow:
     0 18px 40px rgba(20, 20, 19, 0.18),
     0 2px 8px rgba(20, 20, 19, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    inset 0 1px 0 var(--ds-realce);
   animation: b1-glass-rise 230ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
@@ -27,7 +27,7 @@
   .b1ref .pop,
   .cadastro-b1 .mg-b1-glass-pop:not(.mg-pill-select-panel),
   .cadastro-b1 .cmd-panel:not(.mg-pill-select-panel) {
-    background: rgba(255, 255, 255, 0.97);
+    background: var(--ds-superficie);
   }
 }
 
@@ -53,8 +53,8 @@
 
 .b1ref .fpop.pop {
   border-radius: 12px;
-  background: #fff;
-  border: 1px solid #ecebe6;
+  background: var(--ds-superficie);
+  border: 1px solid var(--ds-linha);
   box-shadow: 0 8px 24px rgba(20, 20, 19, 0.12);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -72,7 +72,7 @@
   padding: 0;
   border-radius: 999px;
   border: 1px solid transparent;
-  background: var(--mk-btn-bg, #ffffff);
+  background: var(--mk-btn-bg, var(--ds-superficie));
   color: #52514e;
   cursor: pointer;
   box-shadow: var(--mk-btn-sombra, 0 1px 3px rgba(20, 20, 19, 0.1));
@@ -80,26 +80,26 @@
 
 .b1ref .fpop-f .tb-btn-icon:not(.tb-btn-green):hover:not(:disabled),
 .b1ref:not(.b1-portal-compras) .fpop-f .tb-btn-icon:hover:not(:disabled) {
-  background: var(--mk-btn-hover, #F9F9F7);
-  color: #141413;
+  background: var(--mk-btn-hover, var(--ds-superficie-suave));
+  color: var(--ds-texto);
 }
 
 .b1ref:not(.b1-portal-compras) .fpop-f button[type="submit"].tb-btn-icon,
 .b1ref .fpop-f button[type="submit"].tb-btn-icon.tb-btn-green,
 .b1ref.b1-portal-compras .fpop-f button[type="submit"].tb-btn-icon,
 .b1ref.b1-portal-compras .fpop-f .tb-btn-icon.tb-btn-green {
-  background: var(--mk-action-positive-bg, var(--mg-accent, #40de63)) !important;
+  background: var(--mk-action-positive-bg, var(--mg-accent, var(--ds-acento))) !important;
   border-color: transparent !important;
-  color: #fff !important;
+  color: var(--ds-acento-sobre) !important;
 }
 
 .b1ref:not(.b1-portal-compras) .fpop-f button[type="submit"].tb-btn-icon:hover:not(:disabled),
 .b1ref .fpop-f button[type="submit"].tb-btn-icon.tb-btn-green:hover:not(:disabled),
 .b1ref.b1-portal-compras .fpop-f button[type="submit"].tb-btn-icon:hover:not(:disabled),
 .b1ref.b1-portal-compras .fpop-f .tb-btn-icon.tb-btn-green:hover:not(:disabled) {
-  background: var(--mk-action-positive-hover, var(--mg-accent-hover, #36c956)) !important;
+  background: var(--mk-action-positive-hover, var(--mg-accent-hover, var(--ds-acento-hover))) !important;
   border-color: transparent !important;
-  color: #fff !important;
+  color: var(--ds-acento-sobre) !important;
 }
 
 .b1ref .fpop-f .tb-btn-icon.tb-btn-green svg,
@@ -161,13 +161,13 @@
   margin-top: -7px;
   width: 14px;
   height: 14px;
-  color: var(--mk-icon-close, #73726c);
+  color: var(--mk-icon-close, var(--ds-texto-2));
   cursor: pointer;
   z-index: 2;
 }
 
 .cadastro-b1 .cmd-clear:hover {
-  color: var(--mk-action-fg, #373733);
+  color: var(--mk-action-fg, var(--ds-texto-forte));
 }
 
 .cadastro-b1 .cmd-panel__search {
@@ -212,7 +212,7 @@
 
 .cadastro-b1 .cmd-option:hover,
 .cadastro-b1 .cmd-option.highlighted {
-  background: rgba(64, 222, 99, 0.13);
+  background: var(--ds-acento-anel);
 }
 
 .cadastro-b1 .cmd-option.selected {
@@ -222,7 +222,7 @@
 }
 
 .cadastro-b1 .cmd-option.selected.highlighted {
-  background: rgba(64, 222, 99, 0.13);
+  background: var(--ds-acento-anel);
 }
 
 .cadastro-b1 .cmd-option__code {
@@ -246,10 +246,10 @@
 .cadastro-b1 .mg-pill-select-panel.cmd-panel {
   box-sizing: border-box;
   overflow: hidden;
-  background: #fff;
-  border: 1px solid #deddd8;
-  border-left: 1px solid #deddd8;
-  border-right: 1px solid #deddd8;
+  background: var(--ds-superficie);
+  border: 1px solid var(--ds-borda);
+  border-left: 1px solid var(--ds-borda);
+  border-right: 1px solid var(--ds-borda);
   border-radius: 8px;
   box-shadow:
     0 4px 12px rgba(20, 20, 19, 0.08),
@@ -467,7 +467,7 @@
 
 .cadastro-b1 .mg-dp-day.selected {
   background: var(--mg-accent);
-  color: #fff;
+  color: var(--ds-acento-sobre);
   font-weight: 700;
   border-color: var(--mg-accent);
 }
@@ -502,7 +502,7 @@
 
 .cadastro-b1 .mg-dp-pick.selected {
   background: var(--mg-accent);
-  color: #fff;
+  color: var(--ds-acento-sobre);
   font-weight: 600;
 }
 
@@ -534,7 +534,7 @@
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  color: #262624;
+  color: var(--ds-texto-forte);
   cursor: pointer;
   text-align: left;
   font-variant-numeric: tabular-nums;
@@ -581,7 +581,7 @@
   justify-content: center;
   font-size: 10px;
   font-weight: 700;
-  color: #a3adb9;
+  color: var(--ds-texto-3);
 }
 
 .cadastro-b1 .b1-cal-dia,
@@ -590,7 +590,7 @@
   border-radius: 999px;
   background: transparent;
   font-size: 12px;
-  color: #262624;
+  color: var(--ds-texto-forte);
   cursor: pointer;
   padding: 0;
   font-variant-numeric: tabular-nums;
@@ -629,15 +629,15 @@
 .cadastro-b1 .b1-cal-dia[data-hoje],
 .cadastro-b1 .b1-cal-celula[data-hoje] {
   font-weight: 700;
-  color: #40de63;
-  border-color: #40de63;
+  color: var(--ds-acento);
+  border-color: var(--ds-acento);
 }
 
 .cadastro-b1 .b1-cal-dia[aria-pressed="true"],
 .cadastro-b1 .b1-cal-celula[aria-pressed="true"] {
-  background: #40de63;
-  border-color: #40de63;
-  color: #fff;
+  background: var(--ds-acento);
+  border-color: var(--ds-acento);
+  color: var(--ds-acento-sobre);
   font-weight: 700;
 }
 
@@ -653,7 +653,7 @@
 .cadastro-b1 .b1-cal-link {
   border: 0;
   background: transparent;
-  color: #15803d;
+  color: var(--ds-acento-texto);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -662,7 +662,7 @@
 }
 
 .cadastro-b1 .b1-cal-link:hover {
-  background: #ecfdf3;
+  background: var(--ds-acento-anel);
 }
 
 .cadastro-b1 .b1-cal-botao-data {
@@ -723,8 +723,8 @@
 }
 
 .cadastro-b1 .mg-field--switch.mg-has-value {
-  background: #fff;
-  border-color: #ecebe6;
+  background: var(--ds-superficie);
+  border-color: var(--ds-linha);
 }
 
 .cadastro-b1 .mg-field--switch .mg-field__label {
@@ -794,7 +794,7 @@
   box-sizing: border-box;
   border: 0;
   border-radius: 999px;
-  background: #e4e4e7;
+  background: var(--ds-superficie-3);
   padding: 0;
   margin: 0;
   cursor: pointer;
@@ -811,7 +811,7 @@
   box-sizing: border-box;
   border: 0;
   border-radius: 999px;
-  background: #fff;
+  background: var(--ds-superficie);
   box-shadow: 0 2px 5px rgba(20, 20, 19, 0.2), 0 1px 2px rgba(20, 20, 19, 0.14);
   transform-origin: left center;
   transition: transform 0.26s cubic-bezier(0.32, 1.4, 0.5, 1);
@@ -822,11 +822,11 @@
 }
 
 .cadastro-b1 .b1-switch[aria-checked="true"] {
-  background: #40de63;
+  background: var(--ds-acento);
 }
 
 .cadastro-b1 .b1-switch[aria-checked="true"]:hover:not(:disabled) {
-  background: #35cf56;
+  background: var(--ds-acento-hover);
 }
 
 .cadastro-b1 .b1-switch[aria-checked="true"] .b1-switch__thumb {
@@ -858,8 +858,8 @@
   height: 28px !important;
   padding: 0 12px !important;
   border-radius: 999px;
-  border: 1px solid #deddd8 !important;
-  background: #fff !important;
+  border: 1px solid var(--ds-borda) !important;
+  background: var(--ds-superficie) !important;
   font-size: 12px !important;
 }
 

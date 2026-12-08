@@ -87,12 +87,12 @@ describe("C2 — CartaoForm", () => {
 describe("C3 — CSS dos cartões", () => {
   const css = ler("src/styles/lancamento-lote.css");
   it("fundo cinza e cartão na linha toda", () => {
-    expect(css).toMatch(/\.cadastro-b1 \.mg-b1-form-grid\.mk-gf__cartoes:not\(#mk-padrao\):not\(#mk-b\) \{[^}]*background: #f6f7f9/);
+    expect(css).toMatch(/\.cadastro-b1 \.mg-b1-form-grid\.mk-gf__cartoes:not\(#mk-padrao\):not\(#mk-b\) \{[^}]*background: var\(--ds-superficie-suave\)/);
     expect(css).toMatch(/\.mk-gf__cartoes > section\.mk-gf__cartao\.mk-lt__cartao:not\(#mk-padrao\):not\(#mk-b\) \{ grid-column: 1 \/ -1 !important; \}/);
   });
   it("escolha em faixa cinza com a marcada em verde", () => {
-    expect(css).toMatch(/\.mk-gf__cartao \[role="radiogroup"\]:not\(#mk-padrao\) \{[^}]*background: #f1f3f5/);
-    expect(css).toMatch(/\[aria-checked="true"\]:not\(#mk-padrao\) \{[^}]*background: #40de63;[^}]*color: #fff/);
+    expect(css).toMatch(/\.mk-gf__cartao \[role="radiogroup"\]:not\(#mk-padrao\) \{[^}]*background: var\(--ds-superficie-2\)/);
+    expect(css).toMatch(/\[aria-checked="true"\]:not\(#mk-padrao\) \{[^}]*background: var\(--ds-acento\);[^}]*color: var\(--ds-acento-sobre\)/);
   });
   it("as opções quebram linha (nenhuma fica escondida) e, no computador, a escolha ocupa duas colunas", () => {
     expect(css).toMatch(/\.mk-gf__cartao \[role="radiogroup"\]:not\(#mk-padrao\) \{[^}]*flex-wrap: wrap/);

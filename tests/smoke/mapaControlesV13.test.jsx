@@ -88,7 +88,7 @@ describe('MC-3 — coluna de baixo e localização em cima (D-PROD-385)', () => 
   it('ligado é o verde do sistema, não o escuro; a localização fica no alto do mapa', () => {
     const css = fs.readFileSync(path.resolve('src/styles/mapa-controles-v13.css'), 'utf8');
     const ligado = css.slice(css.indexOf('.mk-mapa--v13 .mk13-btn[aria-pressed="true"]:not(#mk13a),'));
-    expect(ligado.slice(0, ligado.indexOf('}'))).toContain('background: var(--mk-action-positive-bg, #40de63);');
+    expect(ligado.slice(0, ligado.indexOf('}'))).toContain('background: var(--mk-action-positive-bg, var(--ds-acento));');
     const local = css.slice(css.indexOf('.mk-mapa--v13 .mk-mapa-local {'));
     expect(local.slice(0, local.indexOf('}'))).toMatch(/top: 10px;[\s\S]*right:/);
   });

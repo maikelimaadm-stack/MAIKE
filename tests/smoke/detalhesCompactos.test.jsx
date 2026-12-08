@@ -237,7 +237,7 @@ describe("DC-4 — linha do tempo em grade", () => {
   it("D-PROD-226: linha fina de ponta a ponta entre as fileiras (a 1ª fica sem, cortada pelo clip-path) e o espaço do estilo antigo", () => {
     expect(regra(css, ".mk-dp .mk-dp-tl__linhas")).toMatch(/padding:\s*0 12px;\s*clip-path:\s*inset\(0 12px\);/);
     expect(regra(css, ".mk-dp .mk-dp-tl__row")).toMatch(/position:\s*relative;/);
-    expect(regra(css, ".mk-dp .mk-dp-tl__row::before")).toMatch(/content: "";\s*position: absolute;\s*top: -1px;\s*left: -2000px;\s*right: -2000px;\s*height: 1px;\s*background: #f0f1f3;\s*pointer-events: none;/);
+    expect(regra(css, ".mk-dp .mk-dp-tl__row::before")).toMatch(/content: "";\s*position: absolute;\s*top: -1px;\s*left: -2000px;\s*right: -2000px;\s*height: 1px;\s*background: var\(--ds-superficie-2\);\s*pointer-events: none;/);
     expect(regra(css, ".mk-dp .mk-dp-tl")).toMatch(/gap:\s*6px;/);
     expect(regra(css, ".mk-dp .mk-dp-tl__cab")).toMatch(/min-height:\s*36px;/);
   });
