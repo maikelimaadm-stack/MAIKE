@@ -8,12 +8,14 @@
  *    `data-state="closed"` somem rápido, encolhendo um pouco.
  * 2. Janelas (.ds-janela): a mesma entrada do componente, mais curta no começo e com a mola.
  *    A folha de baixo do celular já sobe com a curva do aparelho (maike-mobile-shell.css) e não muda.
- * 3. Toque dos botões: ao apertar, o botão encolhe um pouco; ao soltar, volta com a mola. Quem marca o botão
- *    apertado é src/lib/tema/toque.js (`data-ds-toque`), que vale com dedo, mouse e caneta. Botão grande (linha,
- *    cartão, botão da largura da tela) encolhe menos (`data-ds-toque-leve`).
+ * 3. Toque dos botões, como no iPhone (D-PROD-476): o botão escurece na hora em que o dedo encosta e clareia
+ *    devagar ao soltar; o botão de vidro (redondos do mapa, do cabeçalho, abas da barra de baixo) cresce como uma
+ *    bolha e clareia, e volta com a mola; o botão grande (linha, cartão, botão da largura da tela,
+ *    `data-ds-toque-leve`) escurece menos e encolhe um pouco. Quem marca o botão apertado é src/lib/tema/toque.js
+ *    (`data-ds-toque`), que vale com dedo, mouse e caneta.
  *
  * Só as propriedades `scale` e `opacity` mexem: o `transform` de cada componente (centralizar, arrastar a folha)
- * não é tocado. Com "reduzir movimento" no aparelho, nada disso anima.
+ * não é tocado. Com "reduzir movimento" no aparelho, nada disso anima: o botão só escurece ao apertar.
  * Sem cor literal: só var(--ds-*). Especificidade: os cinco ids, como os outros arquivos do DS.
  */
 
@@ -48,6 +50,27 @@
   }
   to {
     scale: 1;
+  }
+}
+/* D-PROD-476: sem o "to"/"from", a animação vai (ou volta) para o valor do próprio botão */
+@keyframes ds-apagar {
+  to {
+    opacity: var(--ds-toque-opacidade, 0.4);
+  }
+}
+@keyframes ds-acender {
+  from {
+    opacity: var(--ds-toque-opacidade, 0.4);
+  }
+}
+@keyframes ds-inchar {
+  to {
+    scale: var(--ds-escala-inchar, 1.12);
+  }
+}
+@keyframes ds-desinchar {
+  from {
+    scale: var(--ds-escala-inchar, 1.12);
   }
 }
 
@@ -91,15 +114,70 @@
   animation-duration: var(--ds-dur-fechar) !important;
 }
 
-/* ── 3. Toque dos botões ────────────────────────────────────────────────────────────────────── */
-:where([data-ds-toque-leve]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  --ds-escala-apertar: 0.985;
-}
+/* ── 3. Toque dos botões, como no iPhone (D-PROD-476) ───────────────────────────────────────── */
+/* todo botão: escurece na hora e clareia devagar */
 :where([data-ds-toque="aperta"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  animation: ds-apertar var(--ds-dur-apertar) ease-out forwards !important;
+  animation: ds-apagar var(--ds-dur-apagar) ease-out forwards !important;
 }
 :where([data-ds-toque="solta"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  animation: ds-soltar var(--ds-dur-soltar) var(--ds-mola) both !important;
+  animation: ds-acender var(--ds-dur-acender) ease-out both !important;
+}
+/* botão grande (linha, cartão, largura da tela): escurece menos e encolhe um pouco, volta com a mola */
+:where([data-ds-toque-leve]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --ds-escala-apertar: 0.98;
+  --ds-toque-opacidade: 0.7;
+}
+:where([data-ds-toque-leve][data-ds-toque="aperta"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  animation:
+    ds-apagar var(--ds-dur-apagar) ease-out forwards,
+    ds-apertar var(--ds-dur-apertar) ease-out forwards !important;
+}
+:where([data-ds-toque-leve][data-ds-toque="solta"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  animation:
+    ds-acender var(--ds-dur-acender) ease-out both,
+    ds-soltar var(--ds-dur-soltar) var(--ds-mola) both !important;
+}
+/* botão de vidro: cresce como uma bolha e clareia (não escurece); volta com a mola */
+:where(
+  .mk13-btn,
+  .mk-mapa-regua,
+  .mk-mapa-barra__cfg,
+  .mk-mapa-resumo__abrir,
+  .mk-mhdr__back,
+  .mk-mhdr .mk-ui-button,
+  .mk-tabbar__item
+):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --ds-escala-inchar: 1.12;
+}
+:where(.mk-tabbar__item):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --ds-escala-inchar: 1.08;
+}
+:where(
+  .mk13-btn,
+  .mk-mapa-regua,
+  .mk-mapa-barra__cfg,
+  .mk-mapa-resumo__abrir,
+  .mk-mhdr__back,
+  .mk-mhdr .mk-ui-button,
+  .mk-tabbar__item
+)[data-ds-toque="aperta"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  animation: ds-inchar var(--ds-dur-apertar) ease-out forwards !important;
+}
+:where(.mk13-btn, .mk-mapa-regua, .mk-mapa-barra__cfg, .mk-mapa-resumo__abrir)[data-ds-toque="aperta"]:not(
+    #ds-g3#ds-g3#ds-g3#ds-g3#ds-g3
+  ):not([aria-pressed="true"]):not(.is-on) {
+  background: var(--ds-vidro-aceso) !important;
+}
+:where(
+  .mk13-btn,
+  .mk-mapa-regua,
+  .mk-mapa-barra__cfg,
+  .mk-mapa-resumo__abrir,
+  .mk-mhdr__back,
+  .mk-mhdr .mk-ui-button,
+  .mk-tabbar__item
+)[data-ds-toque="solta"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  animation: ds-desinchar var(--ds-dur-soltar) var(--ds-mola) both !important;
 }
 
 /* ── Reduzir movimento: nada anima ──────────────────────────────────────────────────────────── */
@@ -119,5 +197,9 @@
     [data-ds-toque]
   ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     animation: none !important;
+  }
+  /* o botão apertado ainda escurece (isso não é movimento), sem crescer nem encolher */
+  :where([data-ds-toque="aperta"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    opacity: var(--ds-toque-opacidade, 0.4);
   }
 }

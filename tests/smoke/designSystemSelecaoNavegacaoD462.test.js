@@ -177,9 +177,15 @@ describe("N3: navegação", () => {
     expect(b).not.toContain("acento");
     expect(bloco(navegacao, [".b1-panel-tab.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::after"])).toContain("content: none !important");
   });
-  it("barra de baixo: ativo em texto escuro com traço verde em cima", () => {
+  // D-PROD-476: na barra de baixo (cápsula de vidro) a aba ativa fica verde, com a lente atrás; o traço verde saiu.
+  // Na barra lateral do tablet o ativo continua em texto escuro.
+  it("barra de baixo: ativo verde com a lente atrás (D-PROD-476); tablet em texto escuro", () => {
     expect(bloco(navegacao, [".mk-tabbar__item.is-active, .mk-rail__item.is-active"])).toContain("color: var(--ds-texto) !important");
-    expect(bloco(navegacao, [".mk-tabbar__item.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before"])).toContain("background: var(--ds-acento)");
+    expect(bloco(navegacao, ["(.mk-tabbar__item.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)"])).toContain("color: var(--ds-acento-texto) !important");
+    const lente = bloco(navegacao, [".mk-tabbar__item.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before"]);
+    expect(lente).toContain("background: var(--ds-vidro-lente)");
+    expect(lente).toContain("border-radius: var(--ds-r-pill)");
+    expect(lente).not.toContain("--ds-acento");
   });
 });
 

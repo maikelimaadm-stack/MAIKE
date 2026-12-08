@@ -5,6 +5,8 @@
  *   V2: vidro (backdrop-filter) nas barras: cabeçalho, menu superior e as do celular (cabeçalho e navegação
  *       de baixo); desde a D-PROD-473 também nas opções, na folha de baixo e nas janelas
  *       (tests/smoke/vidroToqueD473.test.js). Valores = tokens do G3.
+ *       Desde a D-PROD-476 também nos botões de vidro (redondos do mapa, resumo do mapa, opções do +), e o desfoque
+ *       das barras fica numa camada ::before (tests/smoke/vidroLiquidoD476.test.js).
  *   V3: sólido sem backdrop-filter, com prefers-reduced-transparency e em html.ds-sem-vidro.
  *   V4: aparelho fraco (memória/núcleos/Android antigo) → html.ds-sem-vidro, também antes do primeiro desenho.
  *       Desde a D-PROD-473 o limite é 2 (era 4: o iPhone informa 4 núcleos e ficava sem vidro).
@@ -59,14 +61,18 @@ describe("V2: vidro nas barras flutuantes (e, desde a D-PROD-473, nas opções, 
   ];
   // D-PROD-473: as opções, a folha de baixo e as janelas
   const OPCOES = [".mk-menu", ".mk-select", ".mk-sheet", ".ds-janela"];
+  // D-PROD-476: os botões de vidro
+  const BOTOES = [".mk-dial__rotulo", ".mk13-btn", ".mk-mapa-resumo"];
   it("todo backdrop-filter que desfoca está numa das barras ou nas opções, folhas e janelas", () => {
     const comVidro = regras(limpo).filter((r) => /backdrop-filter:\s*var\(--ds-blur/.test(r.corpo));
     expect(comVidro.length).toBeGreaterThanOrEqual(BARRAS.length);
     for (const { seletor } of comVidro) {
       const s = seletor.replace(/\s+/g, " ");
-      const barra = BARRAS.some((p) => s.includes(`:where(${p})`) || s.includes(`:where(${p}.`));
+      // D-PROD-476: a camada ::before do cabeçalho e do menu do computador é uma regra só (`:where(header…, nav…)`)
+      const barra = BARRAS.some((p) => s.includes(`:where(${p})`) || s.includes(`:where(${p}.`) || s.includes(`:where(${p},`));
       const opcao = OPCOES.some((p) => s.replace(/\s/g, "").includes(p));
-      expect(barra || opcao).toBe(true);
+      const botao = BOTOES.some((p) => s.includes(p));
+      expect(barra || opcao || botao).toBe(true);
     }
   });
   it("valores do G3: cabeçalho/menu --ds-vidro, cabeçalho do celular --ds-vidro-barra; o par Cancelar/Salvar sem fundo atrás", () => {
