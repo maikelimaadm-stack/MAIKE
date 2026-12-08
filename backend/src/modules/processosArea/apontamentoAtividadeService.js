@@ -271,8 +271,8 @@ const linhasPedidas = (etapa, entrada) => {
  */
 const prepararEstoque = async (tx, cli, processo, etapa, novas, vigentes) => {
   const locais = await exigirLocaisEstoque(tx, cli, [
-    ...novas.map((l) => ({ id: l.local_estoque_id, field: 'local_estoque_id', exigirAtivo: true })),
-    ...vigentes.map((l) => ({ id: l.local_estoque_id, field: 'local_estoque_id', exigirAtivo: false })),
+    ...novas.map((l) => ({ id: l.local_estoque_id, field: /** @type {const} */ ('local_estoque_id'), exigirAtivo: true })),
+    ...vigentes.map((l) => ({ id: l.local_estoque_id, field: /** @type {const} */ ('local_estoque_id'), exigirAtivo: false })),
   ]);
   const ids = await travarProdutosEstoque(tx, cli, processo.empresa_id, [...vigentes.map((l) => l.produto_id), ...novas.map((l) => l.produto_id)]);
   const produtos = new Map(
@@ -388,7 +388,7 @@ const comoRetrato = (a) => ({
  * Lançar: o que foi feito num dia numa etapa PENDENTE ou EM_ANDAMENTO de processo ABERTO. Ordem livre entre as etapas.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId @param {string} etapaId
- * @param {{data: string, quantidade: number, concluiu_etapa?: boolean, observacao?: string|null}} entrada
+ * @param {{data: string, quantidade: number, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, operation_id?: string}} entrada
  */
 export const lancar = async (contexto, processoId, etapaId, entrada) => {
   const comProduto = Array.isArray(entrada.produtos) && entrada.produtos.length > 0;
@@ -449,7 +449,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
  * recalculada.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId @param {string} apontamentoId
- * @param {{data?: string, quantidade?: number, concluiu_etapa?: boolean, observacao?: string|null}} entrada
+ * @param {{data?: string, quantidade?: number, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, operation_id?: string}} entrada
  */
 export const editarApontamento = async (contexto, processoId, apontamentoId, entrada) => {
   const trocaProdutos = Array.isArray(entrada.produtos);

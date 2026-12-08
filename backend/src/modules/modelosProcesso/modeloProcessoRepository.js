@@ -93,12 +93,19 @@ export const atualizarModeloProcessoPorId = async (tx, clienteId, id, dados) =>
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} modeloId
  * @param {Array<{ordem: number, tipo_atividade_id: string, tipo_atividade_nome: string, dias_apos_anterior: number, observacao: string|null, produtos?: Array<{ordem: number, produto_id: string, dose_por_ha: string}>}>} etapas
  */
+/** A etapa sem a lista de produtos (que vai para a tabela própria). @param {Record<string, any>} etapa */
+const semProdutos = (etapa) => {
+  const copia = { ...etapa };
+  delete copia.produtos;
+  return copia;
+};
+
 export const substituirEtapas = async (tx, clienteId, modeloId, etapas) => {
   await tx.modeloProcessoEtapa.deleteMany({ where: { cliente_id: clienteId, modelo_processo_id: modeloId } });
   const comProdutos = etapas.some((etapa) => etapa.produtos?.length);
   if (!comProdutos) {
     await tx.modeloProcessoEtapa.createMany({
-      data: etapas.map(({ produtos: _p, ...etapa }) => ({ ...etapa, cliente_id: clienteId, modelo_processo_id: modeloId })),
+      data: etapas.map((etapa) => ({ ...semProdutos(etapa), cliente_id: clienteId, modelo_processo_id: modeloId })),
     });
     return;
   }

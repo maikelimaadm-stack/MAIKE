@@ -226,7 +226,7 @@ const produtosDaCopia = async (tx, clienteId, empresaId, etapasDoModelo) => {
   const ids = [...new Set(previstos.map(({ p }) => p.produto_id))];
   const porId = new Map((await buscarProdutosPorId(tx, clienteId, ids)).map((p) => [p.id, p]));
   const deFora = [...new Set(previstos.map(({ p }) => porId.get(p.produto_id)).filter((p) => p && p.empresa_id !== empresaId).map((p) => p.nome_produto))];
-  const porNome = new Map((await buscarProdutosPorNome(tx, clienteId, empresaId, deFora)).map((p) => [p.nome_produto.toLocaleUpperCase('pt-BR'), p]));
+  const porNome = new Map((await buscarProdutosPorNome(tx, clienteId, empresaId, deFora)).map((p) => /** @type {[string, any]} */ ([p.nome_produto.toLocaleUpperCase('pt-BR'), p])));
   /** @type {Map<number, Array<Record<string, any>>>} */
   const produtosPorEtapa = new Map();
   const avisos = [];

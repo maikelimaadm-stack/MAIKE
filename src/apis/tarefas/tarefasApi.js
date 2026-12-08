@@ -282,13 +282,13 @@ export const reabrirEtapaProcessoArea = async (id, etapaId) => {
 export const listarOpcoesProdutosProcesso = async (empresaId) => {
   const contexto = ctx('opcoesProdutosProcessoArea');
   assertArgument(isId(empresaId), 'empresaId', contexto);
-  const r = await runProviderCall(() => processoAreaPort.opcoesProdutos(empresaId), { ...contexto, details: { empresaId } });
+  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesProdutos(empresaId), { ...contexto, details: { empresaId } }));
   return Array.isArray(r?.itens) ? r.itens : [];
 };
 
 export const listarOpcoesLocaisProcesso = async () => {
   const contexto = ctx('opcoesLocaisProcessoArea');
-  const r = await runProviderCall(() => processoAreaPort.opcoesLocais(), contexto);
+  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesLocais(), contexto));
   return Array.isArray(r?.itens) ? r.itens : [];
 };
 

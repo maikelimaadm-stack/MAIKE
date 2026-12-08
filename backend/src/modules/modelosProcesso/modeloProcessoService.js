@@ -125,7 +125,7 @@ export const etapasParaGravar = async (tx, clienteId, valePara, entrada, produto
   const ids = [...new Set(lista.map((etapa) => String(etapa?.tipo_atividade_id ?? '')))];
   const tipos = new Map((await buscarTiposAtividadeDasEtapas(tx, clienteId, ids)).map((tipo) => [tipo.id, tipo]));
   const idsProdutos = [...new Set(lista.flatMap((etapa) => (Array.isArray(etapa?.produtos) ? etapa.produtos : []).map((p) => String(p?.produto_id ?? ''))))];
-  const produtos = new Map((await buscarProdutosDasEtapas(tx, clienteId, idsProdutos)).map((p) => [p.id, p]));
+  const produtos = new Map((await buscarProdutosDasEtapas(tx, clienteId, idsProdutos)).map((p) => /** @type {[string, any]} */ ([p.id, p])));
 
   return lista.map((etapa, indice) => {
     const numero = indice + 1;
