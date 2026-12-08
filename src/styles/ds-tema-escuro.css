@@ -141,6 +141,8 @@ html[data-tema="escuro"] .border-indigo-200,
 html[data-tema="escuro"] .border-blue-200\/80 {
   border-color: var(--ds-info-borda);
 }
+/* fundos escuros com texto branco (faixa do GPS, selo do registro) continuam escuros no tema escuro */
+html[data-tema="escuro"] .bg-slate-600,
 html[data-tema="escuro"] .bg-slate-900,
 html[data-tema="escuro"] .bg-zinc-200,
 html[data-tema="escuro"] .hover\:bg-slate-900:hover,

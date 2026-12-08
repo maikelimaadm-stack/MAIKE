@@ -42,6 +42,15 @@ describe("fase 7 — classes de cor do Tailwind no escuro", () => {
     expect(legado).toMatch(/--mkq-tw-gray-900: var\(--ds-tw-900\);/);
     expect(legado).toMatch(/--mkq-0f172a: var\(--ds-texto\);/);
   });
+  it("fundo escuro com texto branco (bg-slate-600/800/900) continua escuro no tema escuro", () => {
+    const regra = escuro.match(/([^{}]*\.bg-slate-600,[^{}]*)\{([^}]*)\}/);
+    expect(regra, "regra com .bg-slate-600").toBeTruthy();
+    for (const cls of [".bg-slate-600", ".bg-slate-800", ".bg-slate-900"]) {
+      expect(regra[1]).toContain(`html[data-tema="escuro"] ${cls}`);
+    }
+    expect(regra[2]).toMatch(/background-color:\s*var\(--ds-superficie-3\)/);
+  });
+
   it("index.css importa ds-tema-escuro.css antes da ponte ds-legado.css", () => {
     const index = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
     expect(index.indexOf("ds-tema-escuro.css")).toBeGreaterThan(0);
