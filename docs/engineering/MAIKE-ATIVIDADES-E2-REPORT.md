@@ -93,7 +93,28 @@ Rodado em 2026-12-08, com PostgreSQL local (`maike_ci`).
 
 ### 4.1 verify:all
 
-(preenchido com o resultado real abaixo)
+**Local** (banco Postgres local, commit `0b63b2db5`, antes do merge da `main`):
+
+| Etapa | Resultado |
+|---|---|
+| gates e verificações estáticas | passou |
+| testes de scripts | 1.203 de 1.203 |
+| testes do backend | 2.657: 2.650 passaram, 1 falhou (RX1, abaixo), 6 marcados como pendentes (`todo`) |
+| testes de tela (smoke) | 5.708 de 5.708 (495 arquivos) |
+| saída | 1, só por causa do RX1 |
+
+- **RX1** (`estoqueP0ReconciliacaoR2.test.mjs`): "chamada 4: 1361 linhas de AuditLog lidas (orçamento 250)". Falha igual rodando o arquivo sozinho **na `main` limpa**, sem esta fatia, no mesmo banco local; no CI passa. É do banco local (plano de consulta), não da E2.
+- `patrimonioP1Seguranca.test.mjs` sozinho: 12 de 12.
+
+**CI** (PR #575, commit `0b63b2db5`): `verify:all`, `verify:full` (estático, backend 1-4/4, smoke 1-2/2) — **tudo verde**.
+
+Três ajustes que o CI pediu, já no branch:
+
+1. **Tipos:** o JSDoc de `gravarMaquinas` e `gravarMaoDeObra` (`apontamentoRecursos.js`) passou a `Array<any>`; o `createMany` recusava `Record<string, any>`.
+2. **`PARCEIRO_EM_USO`:** o detalhe agora traz `processos`; o teste combinado do Patrimônio passou a esperar `processos: 0`.
+3. **S8 do Patrimônio** (catálogo das FKs para `BemPatrimonial`): a tabela nova `ApontamentoAtividadeMaquina` aponta para o bem; o teste a lista e a derruba antes das do Patrimônio.
+
+Depois, a `main` (PR #574, D-PROD-480, sem migration) entrou no branch; conflito só em `DECISIONS.md` e `CURRENT-STATE.md`, com as duas missões mantidas.
 
 ## 5. Runbook da migration (EXPAND, antes do merge)
 

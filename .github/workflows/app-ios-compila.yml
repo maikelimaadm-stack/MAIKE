@@ -1,0 +1,72 @@
+name: app-ios-compila
+
+# Compila o app do iPhone SEM assinar e sem publicar. Roda numa PR que mexe no código nativo do iPhone e prova que
+# o Swift compila antes de alguém gastar um build de verdade (o build que vai para o aparelho roda fora daqui e só
+# começa à mão, ver codemagic.yaml e docs/engineering/APP-ANDROID-IOS.md).
+#
+# Não usa segredo nenhum: o frontend é montado sem a chave do mapa, o que não importa para compilar.
+# Também roda à mão (Actions → app-ios-compila → Run workflow).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ios/**
+      - capacitor.config.json
+      - package.json
+      - package-lock.json
+      - .github/workflows/app-ios-compila.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-ios-compila-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compila:
+    name: compila o app do iPhone (sem assinar)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Xcode da máquina
+        run: xcodebuild -version
+
+      - name: Dependências
+        run: npm ci --include=dev
+
+      - name: Frontend do app (como no build de verdade)
+        env:
+          NODE_ENV: production
+          VITE_MAIKE_API_URL: https://www.makgestao.com
+        run: |
+          # Vite com o Node do .nvmrc; o Capacitor CLI usa o Node 22 do job (como no codemagic.yaml).
+          npx -y node@20.19.0 ./node_modules/vite/bin/vite.js build
+          test -f dist/index.html
+          node scripts/app/versao-do-pacote.mjs dist
+          npx cap sync ios
+
+      - name: Pacotes Swift
+        run: xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
+
+      - name: Compila (aparelho, sem assinatura)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee compila.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)|\.swift:[0-9]+:[0-9]+: (error|warning)" || true
+          grep -q "BUILD SUCCEEDED" compila.log
+
+      - name: Fim do log, se falhou
+        if: failure()
+        run: tail -n 150 compila.log || true
