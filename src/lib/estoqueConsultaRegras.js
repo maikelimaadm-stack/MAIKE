@@ -21,7 +21,7 @@ export const ROTULO_ORIGEM = Object.freeze(
     saida_estoque: 'Saída de estoque',
     ajuste_estoque: 'Ajuste de inventário',
     // ATIVIDADES-E1: o produto gasto num apontamento de processo (Processos → Lançar).
-    processo_area: 'Processo',
+    processo_area: 'Planejamento',
     manual: 'Manual',
   }),
 );
@@ -64,8 +64,8 @@ const ROTULO_DETALHADO = Object.freeze(
     estorno_ajuste_sobra: 'Estorno do ajuste (sobra)',
     estorno_ajuste_falta: 'Estorno do ajuste (falta)',
     // ATIVIDADES-E1
-    saida_processo_area: 'Processo',
-    estorno_saida_processo_area: 'Estorno do processo (apontamento)',
+    saida_processo_area: 'Planejamento',
+    estorno_saida_processo_area: 'Estorno do planejamento (apontamento)',
   }),
 );
 

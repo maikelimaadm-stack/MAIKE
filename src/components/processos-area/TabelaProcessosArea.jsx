@@ -95,7 +95,7 @@ export default function TabelaProcessosArea({
       renderCell={(item, colId) => getProcessoAreaFieldValue(item, colId) || "–"}
       compararParaOrdenar={compararProcessosParaOrdenar}
       defaultSortKey="area_nome"
-      emptyText={props.emptyText ?? "Nenhum processo encontrado"}
+      emptyText={props.emptyText ?? "Nenhum planejamento encontrado"}
       onOpen={props.onEdit}
       showConfigColunas={props.showConfigColunas}
       setShowConfigColunas={props.setShowConfigColunas}

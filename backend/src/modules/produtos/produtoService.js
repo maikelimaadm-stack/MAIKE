@@ -714,13 +714,12 @@ export const excluir = async (contexto, id) => {
       });
     }
 
-    // ATIVIDADES-E1: produto previsto em etapa de modelo ou de processo segura o produto (FK RESTRICT); 409, nunca 403.
+    // ATIVIDADES-E1: produto previsto em etapa de processo segura o produto (FK RESTRICT); 409, nunca 403.
     // A linha gasta num apontamento sempre tem movimento, e a contagem de movimentos acima já bloqueou.
-    const previstos =
-      (await tx.modeloProcessoEtapaProduto.count({ where: { cliente_id: auth.clienteId, produto_id: id } })) +
-      (await tx.processoAreaEtapaProduto.count({ where: { cliente_id: auth.clienteId, produto_id: id } }));
+    // O modelo de processo é só a atividade: não tem produto, então não entra nesta conta.
+    const previstos = await tx.processoAreaEtapaProduto.count({ where: { cliente_id: auth.clienteId, produto_id: id } });
     if (previstos > 0) {
-      throw new AppError('PRODUTO_DELETE_BLOCKED', 'não é possível excluir produto previsto em modelo de processo ou em processo; tire-o das etapas ou inative-o', {
+      throw new AppError('PRODUTO_DELETE_BLOCKED', 'não é possível excluir produto previsto em planejamento; tire-o das etapas do planejamento ou inative-o', {
         details: { id, vinculo: 'processos', quantidade: previstos },
       });
     }

@@ -33,6 +33,7 @@ const servicos = vi.hoisted(() => ({
   pularEtapa: vi.fn(),
   desfazerPuloEtapa: vi.fn(),
   reabrirEtapa: vi.fn(),
+  trocarProdutosPrevistos: vi.fn(),
   listarProdutosParaProcesso: async () => [],
   listarDepositosParaProcesso: async () => [],
   // ATIVIDADES-E2
@@ -370,7 +371,7 @@ describe("ATIVIDADES-C — tela Processos", () => {
     await waitFor(() => expect(screen.getByTestId("processo-area-consulta-area")).toBeTruthy());
     expect(screen.getByRole("button", { name: /^Editar/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
-    expect(screen.getByText("Cancelar processo")).toBeTruthy();
+    expect(screen.getByText("Cancelar planejamento")).toBeTruthy();
   });
 
   it("com o filtro em Cancelado, o processo cancelado abre sem Editar nem Cancelar processo", async () => {
@@ -385,7 +386,7 @@ describe("ATIVIDADES-C — tela Processos", () => {
     expect(screen.queryByRole("button", { name: /^Editar/ })).toBeNull();
     const mais = screen.queryByRole("button", { name: "Mais opções" });
     if (mais) fireEvent.click(mais);
-    expect(screen.queryByText("Cancelar processo")).toBeNull();
+    expect(screen.queryByText("Cancelar planejamento")).toBeNull();
   });
 });
 
@@ -404,10 +405,10 @@ describe("ATIVIDADES-C — mensagens dos erros", () => {
       getApiErrorMessage(
         doServidor(
           API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO,
-          "a área PASTO 5 já tem processo aberto: REFORMA, início 05/01/2027; cancele ou exclua antes; nada foi gravado",
+          "a área PASTO 5 já tem planejamento aberto: REFORMA, início 05/01/2027; cancele ou exclua antes; nada foi gravado",
         ),
       ),
-    ).toBe("A área PASTO 5 já tem processo aberto: REFORMA, início 05/01/2027; cancele ou exclua antes. Nada foi gravado.");
+    ).toBe("A área PASTO 5 já tem planejamento aberto: REFORMA, início 05/01/2027; cancele ou exclua antes. Nada foi gravado.");
     expect(
       getApiErrorMessage(
         doServidor(API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED, "este modelo de processo já foi aplicado em área e não pode ser excluído; inative-o"),
@@ -418,10 +419,10 @@ describe("ATIVIDADES-C — mensagens dos erros", () => {
   it("sem frase do servidor, a do catálogo", () => {
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.PROCESSO_AREA_NOT_FOUND))).toContain("não foi encontrado");
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED))).toBe(
-      "Esta área tem processo e não pode ser excluída. Exclua o processo antes.",
+      "Esta área tem planejamento e não pode ser excluída. Exclua o planejamento antes.",
     );
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.PROCESSO_AREA_INVALIDO))).toBe(
-      "O processo foi recusado. Confira o modelo e as áreas. Nada foi gravado.",
+      "O planejamento foi recusado. Confira o modelo e as áreas. Nada foi gravado.",
     );
   });
 });
@@ -745,6 +746,30 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     fireEvent.click(screen.getByTestId("processo-etapa-3-desfazer-pulo"));
     fireEvent.click(await screen.findByTestId("confirmar-etapa-confirmar"));
     await waitFor(() => expect(servicos.desfazerPuloEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e4" }));
+  });
+
+  it("planejamento: Produtos previstos da etapa que pede produto abre a janela e grava a lista pela porta", async () => {
+    const comPrevisto = comLancamentos();
+    comPrevisto.etapas[1] = {
+      ...comPrevisto.etapas[1],
+      pede_produto: true,
+      produtos_previstos: [{ id: "pp1", ordem: 1, produto_id: "p1", produto_nome: "UREIA", unidade: "KG", dose_por_ha: 2 }],
+    };
+    // A etapa feita que pede produto não oferece a edição.
+    comPrevisto.etapas[0] = { ...comPrevisto.etapas[0], pede_produto: true, produtos_previstos: [] };
+    servicos.trocarProdutosPrevistos.mockResolvedValue(comPrevisto);
+    montar([comPrevisto]);
+    await abrirProcesso();
+    expect(screen.queryByTestId("processo-etapa-0-produtos-previstos")).toBeNull();
+    expect(celula(1, "previsto-0")).toBe("UREIA 2 KG/ha · total 120 KG");
+    fireEvent.click(screen.getByTestId("processo-etapa-1-produtos-previstos"));
+    fireEvent.change(await screen.findByTestId("produtos-previstos-0-dose"), { target: { value: "2,5" } });
+    fireEvent.click(screen.getByTestId("produtos-previstos-gravar"));
+    await waitFor(() =>
+      expect(servicos.trocarProdutosPrevistos).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e2", produtos: [{ produto_id: "p1", dose_por_ha: "2,5" }] }),
+    );
+    await waitFor(() => expect(screen.queryByTestId("dialogo-produtos-previstos")).toBeNull());
+    expect(avisos.success).toHaveBeenCalledWith("Sucesso", "Produtos previstos gravados");
   });
 });
 

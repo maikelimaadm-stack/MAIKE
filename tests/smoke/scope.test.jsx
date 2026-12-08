@@ -135,7 +135,9 @@ describe('escopo do produto', () => {
     expect(scope.allowedPages).toContain('ProcessosArea');
     const doMenu = paginas.find((page) => page.url === 'ProcessosArea');
     expect(doMenu?.id).toBe('pec-processos');
-    expect(doMenu?.title).toBe('Processos');
+    expect(doMenu?.title).toBe('Planejamento');
+    // PLANEJAMENTO-PRODUTOS: o cadastro continua com o nome dele.
+    expect(paginas.find((page) => page.url === 'ModelosProcesso')?.title).toBe('Modelos de Processo');
     expect(doMenu?.moduleId).toBe('manejo');
     const servidor = readFileSync('backend/src/shared/auth/autorizacaoTela.js', 'utf8');
     expect(servidor).toMatch(/PROCESSOS_AREA: Object\.freeze\(\{ modulo: 'manejo', tela: 'pec-processos' \}\)/);

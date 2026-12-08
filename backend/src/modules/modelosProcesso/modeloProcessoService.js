@@ -2,6 +2,8 @@
  * Serviço de ModeloProcesso (ATIVIDADES-B): a "receita" de um serviço em várias etapas, cadastrada uma vez
  * (ex.: Reforma completa de pastagem). Só cadastro e regra: NÃO aplica em área, NÃO cria atividade nem
  * lançamento. Modelo e etapas salvam na MESMA transação; editar com `etapas` troca a lista inteira.
+ * O modelo é só a atividade: nome, vale para, descrição, ativo e as etapas (tipo de atividade, dias depois da
+ * anterior, observação). Sem produto e sem dose: os produtos previstos são digitados no planejamento.
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -18,7 +20,6 @@ import {
   buscarModeloProcesso,
   existeModeloProcessoComNome,
   buscarTiposAtividadeDasEtapas,
-  buscarProdutosDasEtapas,
   inserirModeloProcesso,
   atualizarModeloProcessoPorId,
   substituirEtapas,
@@ -29,9 +30,6 @@ import { contarProcessosDoModelo } from '../processosArea/processoAreaRepository
 
 export const VALE_PARA = Object.freeze(['PASTAGEM', 'LAVOURA', 'AMBOS']);
 export const DIAS_APOS_ANTERIOR_MAX = 365;
-/** ATIVIDADES-E1: produtos previstos por etapa, no máximo. */
-export const PRODUTOS_POR_ETAPA_MAX = 20;
-export const PADRAO_DOSE = /^\d{1,10}(\.\d{1,4})?$/;
 
 /**
  * Uso compatível: modelo PASTAGEM aceita tipo PASTAGEM ou AMBOS; LAVOURA aceita LAVOURA ou AMBOS;
@@ -76,16 +74,6 @@ export const comoModeloProcessoPublico = (registro) => {
       observacao: etapa.observacao ?? null,
       dia_previsto: dias[indice],
       pede_produto: Boolean(etapa.tipoAtividade?.pede_produto),
-      produtos: (Array.isArray(etapa.produtos) ? etapa.produtos : []).map((p) => ({
-        id: p.id,
-        ordem: p.ordem,
-        produto_id: p.produto_id,
-        produto_nome: p.produto?.nome_produto ?? null,
-        unidade: p.produto?.unidade_principal_estoque || 'KG',
-        produto_ativo: p.produto?.ativo ?? false,
-        empresa_id: p.produto?.empresa_id ?? null,
-        dose_por_ha: p.dose_por_ha === null || p.dose_por_ha === undefined ? null : Number(p.dose_por_ha),
-      })),
     })),
     created_date: registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
     updated_date: registro.updatedAt instanceof Date ? registro.updatedAt.toISOString() : registro.updatedAt,
@@ -115,17 +103,16 @@ const camposDe = (entrada) => {
 /**
  * Confere e monta as etapas a gravar, na ordem recebida: renumera 1..n sem buraco, força 0 dia na etapa 1,
  * exige tipo de atividade deste cliente (outro = inexistente, sem oráculo), ativo e compatível com o
- * "Vale para" do modelo. A recusa diz QUAL etapa. ATIVIDADES-E1: cada etapa leva os produtos previstos dela.
+ * "Vale para" do modelo. A recusa diz QUAL etapa. Se a etapa vier com `produtos` (app antigo), eles são ignorados:
+ * só os campos da etapa são montados.
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} valePara
  * @param {unknown} entrada
  */
-export const etapasParaGravar = async (tx, clienteId, valePara, entrada, produtosGravados = false) => {
+export const etapasParaGravar = async (tx, clienteId, valePara, entrada) => {
   const lista = Array.isArray(entrada) ? entrada : [];
   if (lista.length === 0) throw modeloProcessoInvalido('sem_etapas');
   const ids = [...new Set(lista.map((etapa) => String(etapa?.tipo_atividade_id ?? '')))];
   const tipos = new Map((await buscarTiposAtividadeDasEtapas(tx, clienteId, ids)).map((tipo) => [tipo.id, tipo]));
-  const idsProdutos = [...new Set(lista.flatMap((etapa) => (Array.isArray(etapa?.produtos) ? etapa.produtos : []).map((p) => String(p?.produto_id ?? ''))))];
-  const produtos = new Map((await buscarProdutosDasEtapas(tx, clienteId, idsProdutos)).map((p) => /** @type {[string, any]} */ ([p.id, p])));
 
   return lista.map((etapa, indice) => {
     const numero = indice + 1;
@@ -139,33 +126,7 @@ export const etapasParaGravar = async (tx, clienteId, valePara, entrada, produto
       tipo_atividade_nome: tipo.nome,
       dias_apos_anterior: numero === 1 ? 0 : Number(etapa?.dias_apos_anterior ?? 0),
       observacao: maiusculoOuNulo(etapa?.observacao) ?? null,
-      produtos: produtosDaEtapa(etapa?.produtos, tipo, produtos, numero, produtosGravados),
     };
-  });
-};
-
-/**
- * ATIVIDADES-E1 — os produtos previstos de uma etapa: só quando o tipo pede produto; produto deste cliente, ativo
- * (um já gravado e depois inativado continua quando a etapa não é regravada pelo corpo), uma vez por etapa, dose > 0
- * com até 4 casas (na unidade de estoque do produto).
- * @param {unknown} entrada @param {{pede_produto: boolean}} tipo @param {Map<string, {id: string, ativo: boolean}>} produtos
- * @param {number} numero @param {boolean} gravados
- */
-const produtosDaEtapa = (entrada, tipo, produtos, numero, gravados) => {
-  const lista = Array.isArray(entrada) ? entrada : [];
-  if (lista.length === 0) return [];
-  if (!tipo.pede_produto) throw modeloProcessoInvalido('produto_nao_pedido', numero);
-  if (lista.length > PRODUTOS_POR_ETAPA_MAX) throw modeloProcessoInvalido('produtos_demais', numero);
-  const vistos = new Set();
-  return lista.map((item, indice) => {
-    const produto = produtos.get(String(item?.produto_id ?? ''));
-    if (!produto) throw modeloProcessoInvalido('produto_inexistente', numero);
-    if (!produto.ativo && !gravados) throw modeloProcessoInvalido('produto_inativo', numero);
-    if (vistos.has(produto.id)) throw modeloProcessoInvalido('produto_repetido', numero);
-    vistos.add(produto.id);
-    const dose = String(item?.dose_por_ha ?? '').trim();
-    if (!PADRAO_DOSE.test(dose) || Number(dose) <= 0) throw modeloProcessoInvalido('dose_invalida', numero);
-    return { ordem: indice + 1, produto_id: produto.id, dose_por_ha: dose };
   });
 };
 
@@ -219,12 +180,8 @@ export const atualizar = async (contexto, id, entrada) => {
     const soAtivo = Object.keys(entrada).every((chave) => chave === 'ativo');
     if (!soAtivo) {
       const valePara = String(campos.vale_para ?? anterior.vale_para);
-      const doCorpo = Object.prototype.hasOwnProperty.call(entrada, 'etapas');
-      // Sem `etapas` no corpo, as gravadas voltam com os produtos delas (a dose em texto, como veio do banco).
-      const entradaEtapas = doCorpo
-        ? entrada.etapas
-        : anterior.etapas.map((etapa) => ({ ...etapa, produtos: (etapa.produtos ?? []).map((p) => ({ produto_id: p.produto_id, dose_por_ha: p.dose_por_ha.toString() })) }));
-      const etapas = await etapasParaGravar(tx, auth.clienteId, valePara, entradaEtapas, !doCorpo);
+      const entradaEtapas = Object.prototype.hasOwnProperty.call(entrada, 'etapas') ? entrada.etapas : anterior.etapas;
+      const etapas = await etapasParaGravar(tx, auth.clienteId, valePara, entradaEtapas);
       await substituirEtapas(tx, auth.clienteId, id, etapas);
     }
     // updatedAt muda mesmo quando só as etapas mudaram (a lista ordena por ele).

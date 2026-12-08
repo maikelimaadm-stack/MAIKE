@@ -161,12 +161,9 @@ export const buscarModeloParaAplicar = async (tx, clienteId, id) =>
       etapas: {
         select: {
           ...SELECAO_ETAPA,
-          tipoAtividade: { select: { ativo: true, nome: true } },
-          // ATIVIDADES-E1: os produtos previstos, para a cópia (o produto é de uma fazenda: o nome serve para achar o par).
-          produtos: {
-            select: { ordem: true, produto_id: true, dose_por_ha: true, produto: { select: { empresa_id: true, nome_produto: true } } },
-            orderBy: { ordem: /** @type {const} */ ('asc') },
-          },
+          // O modelo é só a atividade: nada de produto previsto vem dele. `pede_produto` diz se a etapa do
+          // planejamento aceita os produtos previstos digitados no corpo do criar.
+          tipoAtividade: { select: { ativo: true, nome: true, pede_produto: true } },
         },
         orderBy: { ordem: 'asc' },
       },
@@ -209,7 +206,7 @@ export const inserirProcessoArea = async (tx, dados, etapas) => {
       data: { ...etapa, situacao: 'PENDENTE', cliente_id: dados.cliente_id, processo_area_id: id },
       select: { id: true },
     });
-    // ATIVIDADES-E1: a cópia dos produtos previstos (já resolvidos para a fazenda do processo).
+    // Os produtos previstos digitados no planejamento (já conferidos para a fazenda do processo).
     if (Array.isArray(produtos) && produtos.length) {
       await tx.processoAreaEtapaProduto.createMany({
         data: produtos.map((p) => ({ ...p, cliente_id: dados.cliente_id, processo_area_etapa_id: criada.id })),
@@ -219,24 +216,26 @@ export const inserirProcessoArea = async (tx, dados, etapas) => {
   return id;
 };
 
-/**
- * ATIVIDADES-E1: os produtos ativos desta fazenda com estes nomes (sem diferença de maiúsculas), para a cópia do
- * produto previsto de um modelo cujo produto é de outra fazenda.
- * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId @param {string[]} nomes
- */
-export const buscarProdutosPorNome = async (tx, clienteId, empresaId, nomes) =>
-  nomes.length
-    ? tx.produto.findMany({
-        where: { cliente_id: clienteId, empresa_id: empresaId, ativo: true, OR: nomes.map((nome) => ({ nome_produto: { equals: nome, mode: 'insensitive' } })) },
-        select: { id: true, nome_produto: true, unidade_principal_estoque: true },
-      })
-    : [];
-
-/** ATIVIDADES-E1: os produtos (ativos ou não) pelos ids, com a unidade. */
+/** ATIVIDADES-E1: os produtos (ativos ou não) pelos ids, com a fazenda e a unidade. */
 export const buscarProdutosPorId = async (tx, clienteId, ids) =>
   ids.length
     ? tx.produto.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, empresa_id: true, nome_produto: true, unidade_principal_estoque: true, ativo: true } })
     : [];
+
+/**
+ * Troca a lista inteira de produtos previstos de uma etapa do planejamento (dentro da transação de quem chama, com o
+ * processo travado). Os apontamentos já lançados não mudam.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} etapaId
+ * @param {Array<{ordem: number, produto_id: string, produto_nome: string, unidade: string, dose_por_ha: string}>} linhas
+ */
+export const trocarProdutosPrevistosDaEtapa = async (tx, clienteId, etapaId, linhas) => {
+  await tx.processoAreaEtapaProduto.deleteMany({ where: { cliente_id: clienteId, processo_area_etapa_id: etapaId } });
+  if (linhas.length) {
+    await tx.processoAreaEtapaProduto.createMany({
+      data: linhas.map((l) => ({ ...l, cliente_id: clienteId, processo_area_etapa_id: etapaId })),
+    });
+  }
+};
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id @param {any} dados */
 export const atualizarProcessoAreaPorId = async (tx, clienteId, id, dados) =>

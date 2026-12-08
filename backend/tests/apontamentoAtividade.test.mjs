@@ -222,7 +222,7 @@ describe('ATIVIDADES-D — apontamento e situação da etapa', () => {
     const f = recusa(await lancar(t, p, 1, { data: '2027-06-16', quantidade: 1 }), 422, 'data_futura');
     assert.match(f.message, /16\/06\/2027 é depois de hoje \(15\/06\/2027\)/);
     const a = recusa(await lancar(t, p, 1, { data: '2027-01-04', quantidade: 1 }), 422, 'data_antes_inicio');
-    assert.match(a.message, /corrija a data de início do processo/);
+    assert.match(a.message, /corrija a data de início do planejamento/);
     ok(await lancar(t, p, 1, { data: '2027-06-15', quantidade: 1 }), 201);
   });
 
