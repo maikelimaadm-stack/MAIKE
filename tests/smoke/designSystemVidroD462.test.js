@@ -2,14 +2,10 @@
  * D-PROD-462 — Design System G3, fase 5: vidro nas barras flutuantes e a barra de baixo do celular.
  *   V1: ds-vidro.css vem depois de ds-navegacao.css e antes de ds-legado.css; sem cor literal, sem `inset`,
  *       sem gradiente; toda regra com os cinco ids.
- *   V2: vidro (backdrop-filter) nas barras: cabeçalho, menu superior e as do celular (cabeçalho e navegação
- *       de baixo); desde a D-PROD-473 também nas opções, na folha de baixo e nas janelas
- *       (tests/smoke/vidroToqueD473.test.js). Valores = tokens do G3.
- *       Desde a D-PROD-476 também nos botões de vidro (redondos do mapa, resumo do mapa, opções do +), e o desfoque
- *       das barras fica numa camada ::before (tests/smoke/vidroLiquidoD476.test.js).
+ *   V2: vidro (backdrop-filter) só nas barras: cabeçalho, menu superior e as do celular (cabeçalho e navegação
+ *       de baixo). Valores = tokens do G3.
  *   V3: sólido sem backdrop-filter, com prefers-reduced-transparency e em html.ds-sem-vidro.
  *   V4: aparelho fraco (memória/núcleos/Android antigo) → html.ds-sem-vidro, também antes do primeiro desenho.
- *       Desde a D-PROD-473 o limite é 2 (era 4: o iPhone informa 4 núcleos e ficava sem vidro).
  *   V5: Cancelar/Salvar do computador sem a cápsula do DS. No celular, o par de baixo saiu (D-PROD-467):
  *       salvar e descartar ficam só no ✓ e no ✕ do cabeçalho (tests/smoke/salvarNoTopoCelularD467.test.js).
  */
@@ -52,26 +48,21 @@ describe("V1: arquivo e higiene", () => {
   });
 });
 
-describe("V2: vidro nas barras flutuantes (e, desde a D-PROD-473, nas opções, folhas e janelas)", () => {
-  // D-PROD-478: o cabeçalho do celular não é mais barra (os botões dele são gotas de vidro soltas)
-  const BARRAS = ["header.mk-topnav-header", "nav.mk-topnav", ".mk-tabbar"];
-  // D-PROD-473: as opções, a folha de baixo e as janelas
-  const OPCOES = [".mk-menu", ".mk-select", ".mk-sheet", ".ds-janela"];
-  // D-PROD-476: os botões de vidro
-  const BOTOES = [".mk-dial__rotulo", ".mk13-btn", ".mk-mapa-resumo", ".mk-mhdr__back > span"];
-  it("todo backdrop-filter que desfoca está numa das barras ou nas opções, folhas e janelas", () => {
+describe("V2: vidro só nas barras flutuantes", () => {
+  const PERMITIDOS = [
+    "header.mk-topnav-header",
+    "nav.mk-topnav",
+    "header.mk-topnav-header > .mk-mhdr",
+    ".mk-tabbar",
+  ];
+  it("todo backdrop-filter que desfoca está numa das barras", () => {
     const comVidro = regras(limpo).filter((r) => /backdrop-filter:\s*var\(--ds-blur/.test(r.corpo));
-    expect(comVidro.length).toBeGreaterThanOrEqual(BARRAS.length);
+    expect(comVidro.length).toBeGreaterThanOrEqual(PERMITIDOS.length);
     for (const { seletor } of comVidro) {
-      const s = seletor.replace(/\s+/g, " ");
-      // D-PROD-476: a camada ::before do cabeçalho e do menu do computador é uma regra só (`:where(header…, nav…)`)
-      const barra = BARRAS.some((p) => s.includes(`:where(${p})`) || s.includes(`:where(${p}.`) || s.includes(`:where(${p},`));
-      const opcao = OPCOES.some((p) => s.replace(/\s/g, "").includes(p));
-      const botao = BOTOES.some((p) => s.includes(p));
-      expect(barra || opcao || botao).toBe(true);
+      expect(PERMITIDOS.some((p) => seletor.includes(`:where(${p})`) || seletor.includes(`:where(${p}.`))).toBe(true);
     }
   });
-  it("valores do G3: cabeçalho/menu --ds-vidro; cabeçalho do celular sem barra (D-PROD-478); o par Cancelar/Salvar sem fundo atrás", () => {
+  it("valores do G3: cabeçalho/menu --ds-vidro, cabeçalho do celular --ds-vidro-barra; o par Cancelar/Salvar sem fundo atrás", () => {
     const corpo = (/** @type {string} */ trecho) => regras(limpo).find((r) => r.seletor.includes(trecho))?.corpo ?? "";
     expect(corpo(":where(header.mk-topnav-header)")).toContain("background: var(--ds-vidro) !important");
     // D-PROD-462 (ajuste do topo): cabeçalho colado no topo e nas laterais (raio 0); menu colado embaixo,
@@ -82,9 +73,8 @@ describe("V2: vidro nas barras flutuantes (e, desde a D-PROD-473, nas opções, 
     // sem a pílula atrás do par Cancelar/Salvar no computador e no tablet (pedido do proprietário)
     expect(limpo).not.toContain(".ds-barra-acoes");
     expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).not.toContain("ds-barra-acoes");
-    expect(corpo("> .mk-mhdr")).toContain("background: transparent !important");
-    expect(corpo("> .mk-mhdr")).toContain("box-shadow: none !important");
-    expect(corpo(".mk-mhdr__back > span")).toContain("background: var(--ds-vidro-botao) !important");
+    expect(corpo("> .mk-mhdr")).toContain("background: var(--ds-vidro-barra) !important");
+    expect(corpo("> .mk-mhdr")).toContain("border-radius: var(--ds-r-header-cel)");
   });
 });
 
@@ -108,12 +98,9 @@ describe("V3: fallbacks sólidos", () => {
 
 describe("V4: aparelho fraco", () => {
   afterEach(() => document.documentElement.classList.remove(CLASSE_SEM_VIDRO));
-  it("memória ou núcleos até 2 (D-PROD-473), ou Android até o 9 sem informação de memória", () => {
-    expect(aparelhoSemVidro({ deviceMemory: 2, hardwareConcurrency: 8 })).toBe(true);
-    expect(aparelhoSemVidro({ deviceMemory: 8, hardwareConcurrency: 2 })).toBe(true);
-    // D-PROD-473: 4 já não é fraco (o iPhone informa 4 núcleos; 6 GB no Android viram 4)
-    expect(aparelhoSemVidro({ deviceMemory: 4, hardwareConcurrency: 8 })).toBe(false);
-    expect(aparelhoSemVidro({ deviceMemory: 8, hardwareConcurrency: 4 })).toBe(false);
+  it("memória ou núcleos até 4, ou Android até o 9 sem informação de memória", () => {
+    expect(aparelhoSemVidro({ deviceMemory: 4, hardwareConcurrency: 8 })).toBe(true);
+    expect(aparelhoSemVidro({ deviceMemory: 8, hardwareConcurrency: 4 })).toBe(true);
     expect(aparelhoSemVidro({ deviceMemory: 8, hardwareConcurrency: 8 })).toBe(false);
     expect(aparelhoSemVidro({ hardwareConcurrency: 8, userAgent: "Mozilla/5.0 (Linux; Android 9; X)" })).toBe(true);
     expect(aparelhoSemVidro({ hardwareConcurrency: 8, userAgent: "Mozilla/5.0 (Linux; Android 14; X)" })).toBe(false);
@@ -129,8 +116,8 @@ describe("V4: aparelho fraco", () => {
   it("index.html aplica a classe antes do primeiro desenho, com a mesma regra", () => {
     const html = ler("index.html");
     expect(html).toContain('classList.add("ds-sem-vidro")');
-    expect(html).toMatch(/mem <= 2/);
-    expect(html).toMatch(/nuc <= 2/);
+    expect(html).toMatch(/mem <= 4/);
+    expect(html).toMatch(/nuc <= 4/);
     expect(ler("src/lib/tema/index.js")).toMatch(/aplicarTema\(\);\s*aplicarVidro\(\);/);
   });
 });

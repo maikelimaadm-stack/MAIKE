@@ -227,17 +227,15 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   outline: none !important;
 }
 
-/* botões redondos: localização, Mover, régua. D-PROD-476: de vidro (o mapa aparece através deles, desfocado),
-   com a borda de luz; ligados continuam verdes e sólidos. O desfoque está em ds-vidro.css (seção 6). */
+/* botões redondos: localização, Mover, régua */
 :where(.mk-mapa--v13 .mk13-btn, .mk-mapa-regua):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  border: 1px solid var(--ds-vidro-brilho) !important;
-  background: var(--ds-vidro-botao) !important;
+  background: var(--ds-superficie) !important;
   color: var(--ds-texto) !important;
   box-shadow: var(--ds-s-flutuante) !important;
 }
 @media (hover: hover) and (pointer: fine) {
   :where(.mk-mapa--v13 .mk13-btn, .mk-mapa-regua):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not([aria-pressed="true"]):not(.is-on) {
-    background: var(--ds-vidro-aceso) !important;
+    background: var(--ds-superficie-2) !important;
   }
 }
 :where(.mk-mapa--v13 .mk13-btn:is([aria-pressed="true"], .is-on), .mk-mapa-regua[aria-pressed="true"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
@@ -249,11 +247,9 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   outline-offset: 2px;
 }
 
-/* resumo de baixo: animais · áreas. D-PROD-476: cápsula de vidro sobre o mapa, com a borda de luz (desfoque em
-   ds-vidro.css, seção 6) */
+/* resumo de baixo: animais · áreas */
 :where(.mk-mapa--v13 .mk-mapa-resumo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  border: 1px solid var(--ds-vidro-brilho) !important;
-  background: var(--ds-vidro) !important;
+  background: var(--ds-superficie-3) !important;
   box-shadow: var(--ds-s-flutuante) !important;
   color: var(--ds-texto);
 }
@@ -270,7 +266,7 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   color: var(--ds-texto-2) !important;
 }
 :where(.mk-mapa--v13 .mk-mapa-resumo__abrir):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-vidro-aceso) !important;
+  background: var(--ds-superficie) !important;
   color: var(--ds-texto) !important;
   box-shadow: var(--ds-s1) !important;
 }

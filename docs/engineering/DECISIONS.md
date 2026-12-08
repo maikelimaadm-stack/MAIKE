@@ -13516,6 +13516,8 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário, testando no iPhone: "ainda não tenho efeitos de botões nativos do iPhone e também efeito de liquid glass nas coisas". Perguntado onde, escolheu **Em todos** (app do iPhone, app do Android e site). Depois: "os liquid glass como opções, essas coisas, todos os modelos de aberturas e botões ainda não estão do mesmo jeito" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
 
+> **Superada pela D-PROD-479 (2026-12-08):** o proprietário pediu o visual de antes do vidro líquido. O código desta decisão foi desfeito por inteiro; a entrada e o relatório ficam como histórico.
+
 > **Numeração:** nasceu D-PROD-470. `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-469 na `main`, que ficou com a PR #563 (seletor de data que fecha sozinho). Antes de abrir a PR, a `main` deu a D-PROD-470 ao pasto por época (PR #565), a D-PROD-471 ao cocho escolhido no mapa (PR #566) e a D-PROD-472 às atividades, fatia E1 (PR #564), e indica `Próxima decisão: D-PROD-473`; esta é a **D-PROD-473** e o marcador passa a D-PROD-474. Conferir de novo antes do merge (regra A5).
 
 - **Por que o iPhone não tinha vidro nenhum:** a D-PROD-462 desliga o vidro em aparelho fraco (`html.ds-sem-vidro`) com "até 4 GB de memória ou até 4 núcleos". O navegador do iPhone (e do Mac) informa **4 núcleos** para qualquer aparelho com menos de 8 (proteção contra rastreamento), e o Android arredonda a memória para baixo (6 GB viram 4). Com "até 4", o iPhone e a maioria dos Android ficavam sem vidro, até nas barras. Medido no navegador com 4 núcleos e sem memória informada: na `main` o `<html>` ganha `ds-sem-vidro`; nesta branch, não.
@@ -13581,6 +13583,8 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário, depois da D-PROD-473 publicada: queria agora o vidro de verdade ("bem visível") e "isso dos botões também … quero efeito nativo do iphone". No computador, com o print do submenu do topo no tema escuro: "alguns modelos vidros ficaram muito … da para ver o fundo de algo lá trás" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
 
+> **Superada pela D-PROD-479 (2026-12-08):** o proprietário pediu o visual de antes do vidro líquido. O código desta decisão foi desfeito por inteiro; a entrada e o relatório ficam como histórico.
+
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou o marcador da `main` em D-PROD-475, reservado pela PR #569 (capacidade pelo capim); a D-PROD-474 ficou com a PR #568 (escolha no mapa em lote). Esta é a **D-PROD-476** e o marcador passa a D-PROD-477. Conferido de novo depois do merge da `main` (regra A5): a PR #569 entrou com a D-PROD-475 e a `main` indica `Próxima decisão: D-PROD-476`, que fica.
 
 - **Por que o submenu do topo deixava ver nítido o que estava atrás:** o cabeçalho e o menu do computador tinham o desfoque (`backdrop-filter`) na própria barra. Uma caixa com desfoque prende o desfoque de quem está dentro dela: o submenu, filho do menu, só enxergava a própria barra, e a página atrás dele aparecia sem desfoque, através de 80% de cor. **Decisão:** o desfoque de toda barra (cabeçalho e menu do computador, cabeçalho do celular, barra de baixo) fica numa camada `::before` atrás do conteúdo, com `isolation: isolate` na barra. O submenu passa a desfocar a página de verdade. A cor e o desenho das barras não mudam por isso.
@@ -13607,6 +13611,8 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-476 publicada e duas telas de um app de referência: "você fez muito ruim … eu não quero o estilo vidro … quero o efeito de líquido … olha os modelos de abertura, eles abrem tipo gota … meus botões, essas coisas" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
 
+> **Superada pela D-PROD-479 (2026-12-08):** o proprietário pediu o visual de antes do vidro líquido. O código desta decisão foi desfeito por inteiro; a entrada e o relatório ficam como histórico.
+
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou o marcador da `main` em D-PROD-477, reservado pela PR #571 (aviso de versão nova no site). Esta é a **D-PROD-478** e o marcador passa a D-PROD-479.
 
 - **O que as telas do proprietário mostram:** o menu cresce a partir do botão que o abriu, como uma gota; os botões do topo são círculos de vidro soltos, sem barra atrás, com o título solto sobre a tela; o menu aberto é bem redondo, claro e translúcido.
@@ -13631,4 +13637,27 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/efeitoLiquidoD478.test.js` (tokens; a gota do CSS; uma gota só com `data-mk-nasceu`; submenu do topo; cabeçalho do celular sem barra; botões líquidos e lente; o script sem `filter` e sem encolher o botão; reduzir movimento; nada pergunta pela plataforma). Atualizados: `base1Movimento.test.jsx` (a gota do script; o aperto vale para opção de lista), `vidroToqueD473.test.js`, `vidroLiquidoD476.test.js`, `designSystemVidroD462.test.js` e `designSystemSelecaoNavegacaoD462.test.js`.
 - **Relatório:** [`MAIKE-EFEITO-LIQUIDO-D478-REPORT.md`](./MAIKE-EFEITO-LIQUIDO-D478-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-479 -->
+## D-PROD-479 — O visual volta ao de antes do vidro líquido (desfaz as D-PROD-473, D-PROD-476 e D-PROD-478)
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-478 publicada: "não está igual os aplicativos padrões … os botões estilo vidro não tá legal, ele tá transparente e pegando o fundo, eu quero o modelo de antes, volte tudo o modelo de antes desses vidros e depois disso escreva tudo em linguagem swift" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-479, o marcador da `main`; a D-PROD-477 segue reservada pela PR #571 (aviso de versão nova no site). O marcador passa a D-PROD-480.
+
+- **Por quê:** três missões seguidas tentaram imitar, com efeitos de página, o vidro que o iPhone desenha nos aplicativos dele. O proprietário não aprovou nenhuma: o botão de vidro fica transparente e mostra o que está atrás, e o resultado não fica igual ao dos aplicativos do aparelho. O vidro do sistema é desenhado pelo aparelho, só para peças nativas; uma página não tem acesso a ele.
+- **Decisão:**
+  1. **Desfeitas por inteiro** as D-PROD-473, D-PROD-476 e D-PROD-478 (PRs #567, #570 e #572). Os arquivos de tela e de teste que elas mudaram voltam a ser exatamente os da `main` antes da PR #567 (commit `30508d68d`). O que as outras missões do dia mudaram (D-PROD-474 e D-PROD-475) fica.
+  2. **Volta a valer o Design System da D-PROD-462 como estava:** vidro só nas barras (cabeçalho e menu superior do computador, cabeçalho e barra de baixo do celular); botões, menus, opções, folhas e cartões sólidos. A barra de baixo do celular volta a encostar nas bordas e o cabeçalho do celular volta a ser um cartão.
+  3. **Saem** `src/styles/ds-movimento.css` e `src/lib/tema/toque.js` (as animações de abrir e o toque do DS). O movimento das telas de cadastro volta a ser o da D-PROD-165 (`movimentoBase1.js`).
+  4. **O histórico fica:** as entradas D-PROD-473, D-PROD-476 e D-PROD-478 e os três relatórios continuam no repositório, marcados como superados por esta.
+- **O que vem depois (não é desta missão):** a camada de navegação do iPhone (barra de baixo, topo, os botões delas, menus, folhas e seletor de data) escrita na linguagem nativa do aparelho e compilada no build do app, para ser desenhada pelo próprio sistema. Terá decisão própria, com a exceção à R14 que ela pede e a regra de onde fica a lista de abas e botões (um lugar só).
+- **Não muda:** tamanhos, cores, campos, tabelas, o tema claro e escuro, `.mg-dp-field`, `.mg-dp-icon` e `data-min`/`data-max` do `MgDatePicker`, as datas do iPhone (D-PROD-468 e D-PROD-469), a área segura (D-PROD-466) e o Cancelar/Salvar só no topo do celular (D-PROD-467).
+- **Paridade (R14):** vale igual no app do iPhone, no app do Android e no site. Nada novo pergunta pela plataforma.
+- **Medido (Chromium, celular 393×852 e computador 1280×760):**
+  - `git diff 30508d68d -- src index.html` só mostra arquivos das D-PROD-474 e D-PROD-475 (mapa e pastagem); nenhum arquivo de estilo, tema ou movimento difere.
+  - Menu do usuário no celular: fundo `rgb(255, 255, 255)`, sem `backdrop-filter`, raio 14px. Botão + flutuante: verde sólido, sem `backdrop-filter`. Nenhum `data-ds-toque` na página.
+  - Submenu do topo no computador: fundo `rgb(255, 255, 255)`, sem `backdrop-filter`, opacidade 1 (não deixa ver o que está atrás).
+- **Limite:** conferido no navegador, nos tamanhos de celular e de computador. No iPhone e no Android quem confirma é o proprietário, depois da atualização automática.
+- **Testes:** `tests/smoke/voltaAntesDoVidroD479.test.js` (os arquivos do toque e do movimento saíram e ninguém os chama; os tokens do vidro líquido saíram; fora do arquivo das barras o DS só tira o desfoque; o movimento das telas de cadastro sem as marcas da gota). Voltam ao texto de antes: `designSystemVidroD462.test.js`, `designSystemSelecaoNavegacaoD462.test.js` e `base1Movimento.test.jsx`. Saem com o código que testavam: `vidroToqueD473.test.js`, `vidroLiquidoD476.test.js` e `efeitoLiquidoD478.test.js`.
+- **Relatório:** [`MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md`](./MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-480 -->
