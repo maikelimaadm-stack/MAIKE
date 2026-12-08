@@ -47,6 +47,18 @@ O APK sai em `android/app/build/outputs/apk/release/app-release.apk` e instala p
 
 Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuvem (Codemagic) e envia ao TestFlight; só roda quando alguém o inicia à mão. Usa `ios/App/App.xcodeproj` (os plugins entram por SPM, em `ios/App/CapApp-SPM`; não há `.xcworkspace` nem Pods). Variáveis nos grupos `app_store_credentials` (chave da App Store Connect e chave privada do certificado) e `mak_build_env` (`VITE_GOOGLE_MAPS_API_KEY`, opcionais `VITE_MAPTILER_KEY` e `VITE_GOOGLE_MAPS_IOS_KEY`). O número do build segue `versionCode` de `app-version.json` e a versão da loja é `MARKETING_VERSION` no projeto Xcode. O assistente de IA fica desligado no iOS (`assistenteLigado.js`).
 
+### Barra de baixo do sistema no iPhone (D-PROD-480)
+
+- No iPhone, a barra de baixo é desenhada pelo sistema: `ios/App/App/NavegacaoNativa.swift` (a janela do app e o plugin
+  `NavegacaoNativa`). A página manda as abas, a ativa, o tema e quando aparecer (`src/lib/nativo/abasNativasIos.js`).
+- A lista de abas é a de `FIXED_MOBILE_NAV_ITEMS` (`src/Layout.jsx`). Aba nova precisa de um símbolo do sistema em
+  `SIMBOLO_DA_ABA`; um teste cobra.
+- Site, Android, iPad, iPhone com build antigo e qualquer falha continuam com a barra da página.
+- Mudança em `ios/**` só chega ao aparelho com build novo (`codemagic.yaml`, iniciado à mão). A atualização
+  automática leva só a página.
+- O workflow `app-ios-compila` compila o app sem assinar numa PR que mexe em `ios/**`: é a conferência do código
+  nativo antes do build de verdade.
+
 ## Mapa do Google (D-PROD-366)
 
 O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. No app Android e iOS é o mapa **nativo**: o Google não cobra e o SDK guarda as imagens já vistas. No site é a versão web do mesmo plugin (Maps JavaScript API), cobrada por abertura do mapa e não por imagem.

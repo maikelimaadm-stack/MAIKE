@@ -112,6 +112,16 @@
   backdrop-filter: blur(14px);
 }
 
+/* D-PROD-480 — no iPhone a barra é a do sistema. Esta fica no lugar, invisível, só como âncora: o lugar, o tamanho
+   e o que a cobre dizem quando a barra do sistema aparece. Os itens não recebem toque (quem recebe é a do sistema). */
+.mk-tabbar.mk-tabbar--nativa {
+  opacity: 0 !important;
+  pointer-events: auto !important;
+}
+.mk-tabbar.mk-tabbar--nativa > * {
+  pointer-events: none !important;
+}
+
 .mk-tabbar__item {
   display: flex;
   min-width: 0;

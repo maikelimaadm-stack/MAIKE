@@ -29,6 +29,8 @@ import {
   DropdownMenuTrigger } from
 "@/components/ui/dropdown-menu";
 import { useTema } from "@/lib/tema";
+import { abasParaOSistema } from "@/lib/nativo/abasNativasIos";
+import { useAbasNativasIos } from "@/lib/nativo/useAbasNativasIos";
 import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
@@ -529,6 +531,42 @@ function LayoutShell({ children, currentPageName }) {
 
   const mobileHeaderBorder = mobileMenuOpen || !shellMobile.listChrome || Boolean(mobileRecord?.editing);
   const mostrarNavInferior = !mobileRecord;
+  // D-PROD-480: no iPhone a barra de baixo é a do sistema, com as mesmas abas, a mesma trava e os mesmos destinos.
+  const navInferiorRef = useRef(null);
+  const abasDoSistema = React.useMemo(
+    () => abasParaOSistema(FIXED_MOBILE_NAV_ITEMS, (url) => allowedMobilePageUrls.has(url)),
+    [allowedMobilePageUrls]
+  );
+  // Fora das telas da barra (uma tela de um módulo), a marca fica em Módulos: a barra do sistema sempre marca uma aba.
+  const abaAtivaDoSistema = mobileMenuOpen ?
+  "__modulos" :
+  FIXED_MOBILE_NAV_ITEMS.find((page) => page.url && location.pathname === createPageUrl(page.url))?.id ?? "__modulos";
+  const tocarAbaDoSistema = (id) => {
+    const page = FIXED_MOBILE_NAV_ITEMS.find((item) => item.id === id);
+    if (!page) return;
+    if (!page.url) {
+      if (mobileMenuOpen && !mobileModuloId) fecharModulos();else abrirModulos(null);
+      return;
+    }
+    if (!allowedMobilePageUrls.has(page.url)) {
+      openPermissionDialog("Tela bloqueada", "Você não tem permissão para visualizar esta tela.");
+      return;
+    }
+    const destino = createPageUrl(page.url);
+    let barrado = false;
+    setMobileMenuOpen(false);
+    setMobileModuloId(null);
+    aoClicarMenu({ preventDefault: () => {barrado = true;} }, destino);
+    if (!barrado) navigate(destino);
+  };
+  const barraDoSistema = useAbasNativasIos({
+    ligada: mostrarNavInferior,
+    itens: abasDoSistema,
+    ativa: abaAtivaDoSistema,
+    tema: tema.preferencia,
+    ancoraRef: navInferiorRef,
+    aoTocar: tocarAbaDoSistema
+  });
   // Deslizar da borda esquerda = o mesmo voltar do cabeçalho (registro → lista, tela → módulo).
   useDeslizarParaVoltar({ ativo: Boolean(mobileBack), onVoltar: mobileBack?.run, alvoRef: mainRef });
   // Com uma janela aberta (lançamento, histórico, detalhes, folha), o mesmo gesto a fecha.
@@ -973,8 +1011,10 @@ function LayoutShell({ children, currentPageName }) {
       {/* Navegação inferior do celular — vidro, some com registro aberto */}
       {mostrarNavInferior ?
       <nav
+        ref={navInferiorRef}
         aria-label="Navegação inferior"
-        className="fixed bottom-0 inset-x-0 md:hidden z-[45] mk-tabbar">
+        aria-hidden={barraDoSistema ? true : undefined}
+        className={`fixed bottom-0 inset-x-0 md:hidden z-[45] mk-tabbar${barraDoSistema ? " mk-tabbar--nativa" : ""}`}>
           {FIXED_MOBILE_NAV_ITEMS.map((page) => {
           const Icon = page.Icon;
           if (!page.url) {

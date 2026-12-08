@@ -1,0 +1,121 @@
+/**
+ * D-PROD-480 — no iPhone, a barra de baixo é a do sistema: a mesma lista de abas, desenhada pelo aparelho.
+ *
+ * A página manda as abas, a aba ativa e se a barra aparece; o sistema desenha. O toque numa aba volta como o
+ * evento "abaTocada" e quem navega continua sendo a página (as mesmas regras do site e do Android).
+ *
+ * Só existe no app do iPhone com o build que traz a barra (ios/App/App/NavegacaoNativa.swift). Em qualquer outro
+ * lugar, e se uma chamada falhar, vale a barra da página, como sempre.
+ */
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { ehIos } from "./escolhaNativaIos.js";
+
+const NOME = "NavegacaoNativa";
+
+/** @type {any} */
+const NavegacaoNativa = registerPlugin(NOME);
+
+/** O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página). */
+export const SIMBOLO_DA_ABA = Object.freeze({
+  "pec-mapa-geral": "map",
+  __modulos: "folder",
+  "pec-lotes": "square.grid.2x2",
+  "pec-bebedouros": "drop",
+});
+
+/** O app do iPhone instalado traz a barra do sistema? */
+export function abasNativasDisponiveis() {
+  try {
+    return ehIos() && Capacitor.isPluginAvailable(NOME);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * As abas da página no formato da barra do sistema.
+ * @param {{ id: string, label: string, url?: string | null }[]} paginas
+ * @param {(url: string) => boolean} temAcesso
+ */
+export function abasParaOSistema(paginas, temAcesso) {
+  return paginas.map((p) => ({
+    id: p.id,
+    titulo: p.label,
+    simbolo: SIMBOLO_DA_ABA[/** @type {keyof typeof SIMBOLO_DA_ABA} */ (p.id)] || "circle",
+    travada: p.url ? !temAcesso(p.url) : false,
+  }));
+}
+
+/** A cor da aba ativa: o verde de texto do Design System, lido da página (um lugar só). */
+export function corDaAbaAtiva(doc = typeof document === "undefined" ? null : document) {
+  try {
+    if (!doc) return undefined;
+    const v = getComputedStyle(doc.documentElement).getPropertyValue("--ds-acento-texto").trim();
+    return /^#[0-9a-f]{6}$/i.test(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A barra da página apareceria agora? Ela fica no lugar, invisível, como âncora: se saiu da tela (registro aberto,
+ * tela larga) ou se uma janela a cobre (folha, diálogo), a barra do sistema some junto.
+ * @param {HTMLElement | null | undefined} ancora
+ */
+export function ancoraAparece(ancora) {
+  try {
+    if (!ancora || !ancora.isConnected) return false;
+    const doc = ancora.ownerDocument;
+    if (getComputedStyle(ancora).display === "none") return false;
+    const r = ancora.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    const alvo = doc.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 24));
+    return Boolean(alvo) && (alvo === ancora || ancora.contains(alvo));
+  } catch {
+    return false;
+  }
+}
+
+/** Uma janela que trava a página está aberta (menu, lista)? Aí o primeiro toque só fecha a janela, como na página. */
+export function paginaTravada(doc = typeof document === "undefined" ? null : document) {
+  try {
+    return Boolean(doc) && getComputedStyle(/** @type {Document} */ (doc).body).pointerEvents === "none";
+  } catch {
+    return false;
+  }
+}
+
+/** Fecha a janela de cima (o mesmo que a tecla Esc). */
+export function fecharJanelaDeCima(doc = typeof document === "undefined" ? null : document) {
+  try {
+    doc?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  } catch {
+    // sem teclado sintético: a janela fecha no próximo toque nela
+  }
+}
+
+/** @param {{ itens: { id: string, titulo: string, simbolo: string, travada: boolean }[], ativa?: string, cor?: string, visivel?: boolean }} p */
+export const definirAbasNativas = (p) => NavegacaoNativa.definirAbas(p);
+/** @param {string} id */
+export const marcarAbaNativa = (id) => NavegacaoNativa.marcarAba({ id });
+/** @param {boolean} visivel */
+export const mostrarAbasNativas = (visivel) => NavegacaoNativa.mostrarAbas({ visivel });
+/** @param {string} tema "claro" | "escuro" | "sistema" */
+export const definirTemaDasAbas = (tema) => NavegacaoNativa.definirTema({ tema });
+
+/**
+ * @param {(id: string) => void} aoTocar
+ * @returns {Promise<() => void>} desliga
+ */
+export async function ouvirAbaTocada(aoTocar) {
+  const ouvinte = await NavegacaoNativa.addListener("abaTocada", (/** @type {any} */ e) => {
+    if (e && typeof e.id === "string") aoTocar(e.id);
+  });
+  return () => {
+    try {
+      ouvinte?.remove?.();
+    } catch {
+      // já saiu
+    }
+  };
+}
