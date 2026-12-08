@@ -297,7 +297,7 @@
   position: absolute;
   z-index: 20;
   right: calc(40px + var(--mk-mapa-gap, 10px) * 2 + env(safe-area-inset-right));
-  bottom: calc(var(--mk-mapa-gap, 10px) + 28px + env(safe-area-inset-bottom));
+  bottom: calc(var(--mk-mapa-gap, 10px) + 28px + var(--mk-area-baixo-livre));
   display: flex;
   max-width: min(60vw, 420px);
   flex-direction: column;

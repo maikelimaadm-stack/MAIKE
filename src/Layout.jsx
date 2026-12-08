@@ -918,7 +918,7 @@ function LayoutShell({ children, currentPageName }) {
             </button>;
         })}
       </nav>
-      <main ref={mainRef} className={`${telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "pb-[calc(66px+env(safe-area-inset-bottom))]" : "pb-0"}${mostrarBarraDeBaixo ? " ds-com-barra-baixo" : ""}`}>
+      <main ref={mainRef} className={`${telaMapa ? "" : "max-w-[1600px] "}mx-auto flex-1 min-h-0 w-full min-w-0 overflow-hidden md:pb-0 ${mostrarNavInferior ? "mk-main--nav pb-[calc(58px+var(--mk-tabbar-fundo))]" : "pb-0"}${mostrarBarraDeBaixo ? " ds-com-barra-baixo" : ""}`}>
         <div className="relative h-full min-h-0 overflow-hidden">
           {paginaLiberada ? children : permissoesCarregadas ?
           <div role="alert" data-testid="acesso-sem-tela" className="mx-auto max-w-md p-6 text-center text-sm text-slate-700">

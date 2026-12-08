@@ -122,6 +122,11 @@ body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mk-padrao){background:transparent !impo
   /* as duas versões do topo: botão à esquerda · título no meio · botão(ões) à direita */
   body.b1-tela .mk-mhdr:not(#mk-padrao){display:grid;grid-template-columns:44px minmax(0, 1fr) auto;align-items:center;gap:10px;min-height:64px;padding:6px 14px}
   body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mk-padrao){grid-template-columns:auto minmax(0, 1fr) auto}
+  /* D-PROD-466: com o botão da sincronização (sempre no app; no site quando algo espera envio) o topo tem 4 itens e o
+     avatar caía sozinho numa 2ª linha. Os dois da direita ficam na mesma linha; a coluna da esquerda tem a largura
+     deles (36 + 10 + 44), para o título continuar no meio. */
+  body.b1-tela .mk-mhdr:has(> [data-testid="botao-sincronizacao"] ~ [aria-haspopup="menu"]):not(#mk-padrao){grid-template-columns:90px minmax(0, 1fr) auto auto}
+  body.b1-tela .mk-mhdr > [data-testid="botao-sincronizacao"]:not(#mk-padrao){width:36px;min-width:36px}
   body.b1-tela .mk-mhdr__back:not(#mk-padrao){width:44px;height:44px}
   body.b1-tela .mk-mhdr__main:not(#mk-padrao),
 body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:center;padding:0}
