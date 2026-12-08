@@ -3,6 +3,7 @@ import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import {
   formatarData,
   formatarHectares,
+  formatarReais,
   rotuloSituacao,
   textoDaProximaEtapa,
   textoDoAtraso,
@@ -24,6 +25,16 @@ export const PROCESSOS_AREA_COLUNAS = [
   { id: "observacao", label: "Observação", default: false, sortable: true, width: 240 },
 ];
 
+/** ATIVIDADES-F1 — só aparecem para quem tem `ver_custo` (o servidor não manda o custo aos outros). */
+export const PROCESSOS_AREA_COLUNAS_CUSTO = [
+  { id: "custo_total", label: "Custo", default: true, sortable: true, width: 130, align: "right" },
+  { id: "custo_por_ha", label: "R$/ha", default: true, sortable: true, width: 110, align: "right" },
+];
+
+/** @param {boolean} mostrarCusto */
+export const colunasDosProcessos = (mostrarCusto) =>
+  mostrarCusto ? [...PROCESSOS_AREA_COLUNAS, ...PROCESSOS_AREA_COLUNAS_CUSTO] : PROCESSOS_AREA_COLUNAS;
+
 /** ATIVIDADES-C — o texto de cada coluna (datas em dd/mm/aaaa; o atraso em dias, vazio sem atraso). @param {any} item @param {string} colunaId */
 export function getProcessoAreaFieldValue(item, colunaId) {
   if (colunaId === "area_nome") return item.area_nome || "";
@@ -37,6 +48,8 @@ export function getProcessoAreaFieldValue(item, colunaId) {
   if (colunaId === "area_trabalhada_ha") return formatarHectares(item.area_trabalhada_ha);
   if (colunaId === "motivo_cancelamento") return item.motivo_cancelamento || "";
   if (colunaId === "observacao") return item.observacao || "";
+  if (colunaId === "custo_total") return formatarReais(item.custo?.total);
+  if (colunaId === "custo_por_ha") return formatarReais(item.custo?.por_ha);
   return "";
 }
 
@@ -51,17 +64,32 @@ const VALOR_DE_ORDEM = {
 export const compararProcessosParaOrdenar = (a, b, colId) => {
   // ATIVIDADES-D — o atraso pelo número de dias (não pelo texto "7 dias").
   if (colId === "atraso_dias") return Number(a?.atraso_dias ?? 0) - Number(b?.atraso_dias ?? 0);
+  // ATIVIDADES-F1 — o custo pelo valor (não pelo texto "R$ 1.234,56").
+  if (colId === "custo_total") return Number(a?.custo?.total ?? 0) - Number(b?.custo?.total ?? 0);
+  if (colId === "custo_por_ha") return Number(a?.custo?.por_ha ?? 0) - Number(b?.custo?.por_ha ?? 0);
   const valor = VALOR_DE_ORDEM[/** @type {keyof typeof VALOR_DE_ORDEM} */ (colId)];
   if (!valor) return null;
   return String(valor(a)).localeCompare(String(valor(b)));
 };
 
-export default function TabelaProcessosArea({ processos = [], ...props }) {
+/**
+ * ATIVIDADES-F1 — com as colunas de custo a grade guarda a largura/ordem/visíveis noutra chave: assim a coluna nova
+ * aparece mesmo para quem já tinha as preferências salvas sem ela (e volta ao normal se perder a permissão).
+ * @param {boolean} mostrarCusto
+ */
+export const chaveDasColunas = (mostrarCusto) => (mostrarCusto ? `${PROCESSOS_AREA_STORAGE_KEY}_custo` : PROCESSOS_AREA_STORAGE_KEY);
+
+export default function TabelaProcessosArea({
+  processos = [],
+  colunas = PROCESSOS_AREA_COLUNAS,
+  storageKey = PROCESSOS_AREA_STORAGE_KEY,
+  ...props
+}) {
   return (
     <CadastroBase1Grade
       rows={processos}
-      columns={PROCESSOS_AREA_COLUNAS}
-      storageKey={PROCESSOS_AREA_STORAGE_KEY}
+      columns={colunas}
+      storageKey={storageKey}
       droppableId="colunas-processos-area"
       getFieldValue={getProcessoAreaFieldValue}
       renderCell={(item, colId) => getProcessoAreaFieldValue(item, colId) || "–"}

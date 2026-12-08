@@ -114,6 +114,18 @@ export const formatarHectares = (valor) => {
   return `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} ha`;
 };
 
+/** ATIVIDADES-F1 — "R$ 1.234,56"; sem valor (ou sem permissão de ver custo), "". @param {unknown} valor */
+export const formatarReais = (valor) => {
+  if (valor === null || valor === undefined || valor === "") return "";
+  const n = Number(valor);
+  if (!Number.isFinite(n)) return "";
+  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+};
+
+/** ATIVIDADES-F1 — o servidor só manda `custo` a quem tem `ver_custo` em Processos. @param {readonly any[]} processos */
+export const algumTemCusto = (processos) =>
+  (processos ?? []).some((p) => p && typeof p === "object" && p.custo && typeof p.custo === "object");
+
 /** "DESSECAÇÃO em 05/01/2027"; sem próxima etapa, "". @param {any} item */
 export const textoDaProximaEtapa = (item) => {
   const proxima = item?.proxima_etapa;
@@ -195,4 +207,44 @@ export const opcoesDoFiltro = (processos, campoId, campoNome, rotuloTodos) => {
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { numeric: true }));
   return [{ value: FILTRO_TODOS, label: rotuloTodos }, ...opcoes];
+};
+
+/** Soma em centavos (sem erro de ponto flutuante acumulado). @param {number[]} valores */
+const somarReais = (valores) => valores.reduce((t, v) => t + Math.round(Number(v ?? 0) * 100), 0) / 100;
+
+/**
+ * ATIVIDADES-F1 — o custo por pasto: soma o custo de todos os processos de cada área (abertos, concluídos e
+ * cancelados — o que foi gasto num processo cancelado foi gasto do mesmo jeito). O R$/ha usa o tamanho da área.
+ * Processo sem `custo` (sem permissão) fica de fora. Ordem: maior custo primeiro.
+ * @param {readonly any[]} processos
+ * @returns {Array<{area_id: string, area_nome: string, area_tamanho_ha: number|null, processos: number, produtos: number, maquinas: number, mao_de_obra: number, total: number, por_ha: number|null, linhas_sem_custo: number}>}
+ */
+export const custoPorPasto = (processos) => {
+  /** @type {Map<string, any[]>} */
+  const porArea = new Map();
+  for (const p of processos ?? []) {
+    if (!p?.custo || typeof p.custo !== "object" || !p.area_id) continue;
+    const chave = String(p.area_id);
+    if (!porArea.has(chave)) porArea.set(chave, []);
+    /** @type {any[]} */ (porArea.get(chave)).push(p);
+  }
+  return [...porArea.entries()]
+    .map(([areaId, lista]) => {
+      const custos = lista.map((p) => p.custo);
+      const total = somarReais(custos.map((c) => c.total));
+      const tamanho = lista.map((p) => Number(p.area_tamanho_ha)).find((n) => Number.isFinite(n) && n > 0) ?? null;
+      return {
+        area_id: areaId,
+        area_nome: String(lista[0].area_nome ?? ""),
+        area_tamanho_ha: tamanho,
+        processos: lista.length,
+        produtos: somarReais(custos.map((c) => c.produtos)),
+        maquinas: somarReais(custos.map((c) => c.maquinas)),
+        mao_de_obra: somarReais(custos.map((c) => c.mao_de_obra)),
+        total,
+        por_ha: tamanho ? Math.round((total / tamanho) * 100) / 100 : null,
+        linhas_sem_custo: custos.reduce((t, c) => t + Number(c.linhas_sem_custo ?? 0), 0),
+      };
+    })
+    .sort((a, b) => b.total - a.total || a.area_nome.localeCompare(b.area_nome));
 };

@@ -135,6 +135,14 @@ export const ACOES_ABASTECIMENTO_EXTRAS = Object.freeze(['cancelar']);
 export const ACOES_ESTOQUE_EXTRAS = Object.freeze(['entrada', 'saida', 'ajuste']);
 
 /**
+ * ATIVIDADES-F1 — ação EXTRA da tela `pec-processos` (Processos): `ver_custo` = ver os valores em R$ (custo do
+ * processo, da etapa, do lançamento e de cada linha; o valor da saída do produto). Sem ela, a tela mostra as
+ * quantidades e o servidor não manda nenhum valor. Nasce desligada; administrador real e `is_admin` têm tudo.
+ * Mesma lista no navegador (`EXTRA_ACTION_KEYS_BY_PAGE`).
+ */
+export const ACOES_PROCESSOS_EXTRAS = Object.freeze(['ver_custo']);
+
+/**
  * Ação do Mapa Geral exigida por um TIPO de movimentação/manejo. Tipo
  * desconhecido → null (o chamador decide; os guardas abaixo negam).
  * @param {unknown} tipo
