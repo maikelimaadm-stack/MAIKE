@@ -13709,4 +13709,28 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/abasNativasIosD480.test.jsx` (as abas no formato do sistema e um símbolo para cada; a âncora; nada é chamado fora do iPhone com build novo; a página manda abas, ativa, tema e quando aparecer; o toque volta para a página; com a página travada o toque só fecha a janela; falha volta para a barra da página; os nomes do código nativo, do projeto e da página batem; a lista da paridade).
 - **Relatório:** [`MAIKE-IPHONE-BARRA-NATIVA-D480-REPORT.md`](./MAIKE-IPHONE-BARRA-NATIVA-D480-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-481 -->
+## D-PROD-482 — No iPhone, o topo é o do sistema: título, botões e menus em código nativo
+
+**Data:** 2026-12-08 · **Origem:** o proprietário ("escreva tudo em linguagem swift … e os botões também"); segunda peça do caminho da D-PROD-480 · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **precisa** (o código nativo não chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou o marcador da `main` em D-PROD-481, reservado pela PR #575 (Atividades, fatia E2). Esta é a **D-PROD-482** e o marcador passa a D-PROD-483. Conferir de novo antes do merge (regra A5).
+
+- **Por quê:** os botões de vidro, o título e os menus que abrem do próprio botão são desenhados pelo aparelho, e só para peças nativas (D-PROD-480). Depois da barra de baixo, o topo é a peça que mais aparece.
+- **Decisão:**
+  1. **Código nativo** em `ios/App/App/TopoNativo.swift`: uma barra de cima do sistema, sem fundo, por cima da página. Os botões, o título e os menus são os do sistema. O toque dentro da barra é dela; o resto da tela continua da página.
+  2. **A página descreve, o sistema desenha.** `src/lib/nativo/topoNativoIos.js` lê o cabeçalho que a página mostra agora (`.mk-mhdr` do `Layout`): título, subtítulo, os botões de cada lado na ordem da página, o que está desativado, o que está salvando (gira), o selo da sincronização e a cor do ícone dela. Vale para o cabeçalho comum (voltar, título, sincronização, usuário) e para o de edição (descartar, ações, salvar).
+  3. **O toque volta para o botão da página.** O toque num botão da barra do sistema vira o toque no botão correspondente da página. A regra fica num lugar só: a permissão, o envio do formulário, o voltar e o descartar são os de sempre.
+  4. **Menus do sistema, com os itens da página.** O menu do usuário (Configurações Gerais, Sincronização, Tema, Sair, versão) e a troca de empresa (no título) abrem como menus do sistema. O botão da página diz qual menu é o dele (`data-topo-menu`) e o `Layout` registra os itens e a ação (`useMenuDoTopo`): a escolha chama a mesma ação do menu da página.
+  5. **Um símbolo para cada ícone:** `SIMBOLO_DO_ICONE` liga cada ícone que o cabeçalho usa ao símbolo do sistema. Um teste falha se um ícone do cabeçalho ficar sem símbolo.
+  6. **O cabeçalho da página vira âncora.** Enquanto a barra do sistema aparece, o da página fica no lugar, invisível e sem toque (`data-topo-nativo`). É ele que diz onde a barra fica (a altura do meio) e quando aparece. Quando uma folha ou um diálogo o cobre, a barra do sistema some e o cabeçalho da página volta a aparecer, por baixo da janela.
+  7. **Reserva:** site, Android, iPad, iPhone com build sem o topo (a chamada é recusada) e qualquer falha continuam com o cabeçalho da página.
+- **R14 (paridade):** o título, os botões, a ordem, a trava e as ações são os mesmos nos três lugares; no iPhone quem desenha é o aparelho (mesmo caso da D-PROD-461 e da D-PROD-480). Os módulos novos não perguntam pela plataforma: quem pergunta é `src/lib/nativo/abasNativasIos.js`, já em `config/paridade-app-site.json`.
+- **Não muda:** o Android, o site, o conteúdo das telas, o cabeçalho do tablet e do computador, o cabeçalho próprio do Mapa Geral e dos editores do mapa (continuam os da página), a barra de baixo (D-PROD-480), a atualização automática e o `nativoMinimo`.
+- **Limite:**
+  - Não há aparelho nem simulador aqui: o código nativo foi conferido pela compilação do `app-ios-compila`. O desenho e o toque quem confirma é o proprietário, com o build novo no iPhone.
+  - O vidro dos botões só aparece no iOS 26 em diante; em iPhone mais antigo aparecem os botões anteriores do sistema. O selo de número na sincronização também é do iOS 26 em diante.
+  - As folhas, as confirmações e os cabeçalhos dos editores do mapa ficam para missões próprias.
+- **Testes:** `tests/smoke/topoNativoIosD482.test.jsx` (o cabeçalho comum e o de edição descritos para o sistema; um símbolo para cada ícone; os menus pelo nome do botão e a escolha chamando a ação da página; o toque virando o toque no botão da página; nada é chamado fora do iPhone; build sem o topo volta ao cabeçalho da página; janela por cima esconde e devolve; os nomes do código nativo, do projeto e da página batem; a paridade).
+- **Relatório:** [`MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md`](./MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-483 -->

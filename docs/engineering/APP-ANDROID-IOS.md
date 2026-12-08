@@ -59,6 +59,17 @@ Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuve
 - O workflow `app-ios-compila` compila o app sem assinar numa PR que mexe em `ios/**`: é a conferência do código
   nativo antes do build de verdade.
 
+### Topo do sistema no iPhone (D-PROD-482)
+
+- No iPhone, a barra de cima também é desenhada pelo sistema: `ios/App/App/TopoNativo.swift`, no mesmo plugin
+  `NavegacaoNativa` (`definirTopo`, `mostrarTopo`).
+- A página lê o cabeçalho dela (`.mk-mhdr` do `Layout`) e o descreve: `src/lib/nativo/topoNativoIos.js`. O toque volta
+  para o botão correspondente da página.
+- Ícone novo no cabeçalho precisa de um símbolo do sistema em `SIMBOLO_DO_ICONE`; um teste cobra.
+- Menu novo no cabeçalho: o botão da página leva `data-topo-menu="nome"` e a tela registra os itens com
+  `useMenuDoTopo("nome", …)`. Sem isso, o toque abre o menu da página.
+- Site, Android, iPad, iPhone com build sem o topo e qualquer falha continuam com o cabeçalho da página.
+
 ## Mapa do Google (D-PROD-366)
 
 O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. No app Android e iOS é o mapa **nativo**: o Google não cobra e o SDK guarda as imagens já vistas. No site é a versão web do mesmo plugin (Maps JavaScript API), cobrada por abertura do mapa e não por imagem.

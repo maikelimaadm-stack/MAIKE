@@ -7,7 +7,7 @@ import Capacitor
 // O sistema desenha a barra. Um toque numa aba volta para a página como o evento "abaTocada": quem navega
 // continua sendo a página. Sem a página pedir, a barra não aparece.
 //
-// D-PROD-481 — o topo também é o do sistema (TopoNativo.swift), no mesmo plugin.
+// D-PROD-482 — o topo também é o do sistema (TopoNativo.swift), no mesmo plugin.
 
 /// A página do app (Capacitor) com o plugin da barra ligado.
 final class PonteViewController: CAPBridgeViewController {
@@ -60,7 +60,7 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
     private let abas = UITabBarController()
     private var itens: [AbaDaBarra] = []
     private var visivel = false
-    /// A barra de cima do sistema (D-PROD-481).
+    /// A barra de cima do sistema (D-PROD-482).
     let topo = TopoDoSistema()
     /// Chamado quando a pessoa toca numa aba.
     var aoTocar: ((String) -> Void)?
@@ -250,7 +250,7 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// D-PROD-481 — o que a barra de cima mostra agora.
+    /// D-PROD-482 — o que a barra de cima mostra agora.
     /// `{ titulo, subtitulo, tituloTocavel, tituloDoMenu, menuDoTitulo, esquerda, direita, cor, centroY, visivel }`
     @objc func definirTopo(_ call: CAPPluginCall) {
         var descricao = DescricaoDoTopo()

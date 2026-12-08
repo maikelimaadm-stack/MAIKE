@@ -1,5 +1,5 @@
 /**
- * D-PROD-481 — liga a barra de cima do sistema no iPhone e a mantém igual ao cabeçalho da página.
+ * D-PROD-482 — liga a barra de cima do sistema no iPhone e a mantém igual ao cabeçalho da página.
  *
  * Devolve `true` enquanto quem aparece é a barra do sistema: aí o cabeçalho da página fica no lugar, invisível, só
  * como âncora. Devolve `false` em todo o resto: site, Android, iPhone com build sem o topo, cabeçalho coberto por

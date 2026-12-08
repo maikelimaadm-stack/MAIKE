@@ -580,7 +580,7 @@ function LayoutShell({ children, currentPageName }) {
     return true;
   });
 
-  // D-PROD-481: no iPhone o topo é o do sistema. Os menus são os mesmos da página, descritos para ele.
+  // D-PROD-482: no iPhone o topo é o do sistema. Os menus são os mesmos da página, descritos para ele.
   const topoRef = useRef(null);
   const topoDoSistema = useTopoNativoIos({ ligada: true, ancoraRef: topoRef });
   useMenuDoTopo("usuario", {

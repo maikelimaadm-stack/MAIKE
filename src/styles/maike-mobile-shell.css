@@ -13,7 +13,7 @@
   background: var(--ds-superficie);
 }
 
-/* D-PROD-481 — no iPhone o topo é o do sistema. Este fica no lugar, invisível, só como âncora: o lugar, o tamanho e
+/* D-PROD-482 — no iPhone o topo é o do sistema. Este fica no lugar, invisível, só como âncora: o lugar, o tamanho e
    o que o cobre dizem quando a barra do sistema aparece. Os botões não recebem toque (quem recebe é o sistema, que
    devolve o toque para o botão daqui). */
 .mk-mhdr[data-topo-nativo] {

@@ -104,7 +104,7 @@ export const mostrarAbasNativas = (visivel) => NavegacaoNativa.mostrarAbas({ vis
 export const definirTemaDasAbas = (tema) => NavegacaoNativa.definirTema({ tema });
 
 /**
- * D-PROD-481 — a barra de cima do sistema (o mesmo plugin).
+ * D-PROD-482 — a barra de cima do sistema (o mesmo plugin).
  * @param {Record<string, unknown>} descricao o que `lerTopo` devolve, mais `centroY`, `cor` e `visivel`
  */
 export const definirTopoNativo = (descricao) => NavegacaoNativa.definirTopo(descricao);

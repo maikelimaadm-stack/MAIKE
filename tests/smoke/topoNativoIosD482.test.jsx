@@ -1,5 +1,5 @@
 /**
- * D-PROD-481 — no iPhone, o topo é o do sistema.
+ * D-PROD-482 — no iPhone, o topo é o do sistema.
  *   T1: o cabeçalho da página vira a descrição do sistema (título, subtítulo, botões de cada lado, na ordem).
  *   T2: o cabeçalho de edição: descartar à esquerda; ações e salvar à direita, salvar em destaque; salvando gira.
  *   T3: cada ícone que o cabeçalho usa hoje tem um símbolo do sistema.
@@ -112,7 +112,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("D-PROD-481 — o cabeçalho da página descrito para o sistema", () => {
+describe("D-PROD-482 — o cabeçalho da página descrito para o sistema", () => {
   it("T1: título, subtítulo e os botões de cada lado, na ordem da página", () => {
     const { descricao, alvos } = lerTopo(cabecalhoComum());
     expect(descricao.titulo).toBe("Bebedouros");
@@ -177,7 +177,7 @@ describe("D-PROD-481 — o cabeçalho da página descrito para o sistema", () =>
   });
 });
 
-describe("D-PROD-481 — os menus e o toque", () => {
+describe("D-PROD-482 — os menus e o toque", () => {
   it("T4: o menu do botão e o do título vão pelo nome; a escolha chama a ação da página", () => {
     const aoEscolherUsuario = vi.fn();
     const aoEscolherEmpresa = vi.fn();
@@ -245,7 +245,7 @@ describe("D-PROD-481 — os menus e o toque", () => {
   });
 });
 
-describe("D-PROD-481 — a barra do sistema ligada ao cabeçalho", () => {
+describe("D-PROD-482 — a barra do sistema ligada ao cabeçalho", () => {
   const ligar = (/** @type {HTMLElement | null} */ ancora) => {
     const ancoraRef = { current: ancora };
     return renderHook(() => useTopoNativoIos({ ligada: true, ancoraRef }));
@@ -348,7 +348,7 @@ describe("D-PROD-481 — a barra do sistema ligada ao cabeçalho", () => {
   });
 });
 
-describe("D-PROD-481 — o código nativo, o projeto e a página falam os mesmos nomes", () => {
+describe("D-PROD-482 — o código nativo, o projeto e a página falam os mesmos nomes", () => {
   const swift = ler("ios/App/App/NavegacaoNativa.swift");
   const topo = ler("ios/App/App/TopoNativo.swift");
   const pagina = ler("src/lib/nativo/abasNativasIos.js");
