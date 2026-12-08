@@ -13391,4 +13391,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - a regra do topo com 4 itens.
 - **Relatório:** [`MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md`](./MAIKE-IPHONE-AREA-SEGURA-D466-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-467 -->
+## D-PROD-468 — No iPhone, tocar numa data abre o seletor de data do sistema
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, testando no iPhone ("ainda não tenho … datas … nativo do iPhone"). Perguntado o que acontece ao tocar numa data: "abre o teclado de número e também o calendário do meu sistema web" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-468: a `main` indica D-PROD-467, reservada pela PR #561. Conferir de novo antes do merge (regra A5).
+
+- **Defeito:** a D-PROD-461 liga, no iPhone, o seletor de data do sistema nos campos do `MgDatePicker` (`src/lib/nativo/dataNativaIos.js`). Ele barrava o `pointerdown` e, no `click`, chamava `showPicker()` num `<input type="date">` invisível. No app do iPhone (WKWebView):
+  - o foco do campo de texto vem do toque (`touchend`), não do `pointerdown`, então o campo ganhava foco: abria o teclado de números e o calendário próprio do app;
+  - `showPicker()` não abre o seletor de data: o iPhone só abre o seletor para um campo de data **focado** dentro de um gesto do usuário.
+- **Decisão:** o toque curto (sem arrastar mais de 10px) num campo ou ícone de data é barrado no `touchend`. Dentro desse mesmo toque, o campo de texto perde o foco e o `<input type="date">` do sistema ganha o foco, posto em cima do campo, com o valor, o mínimo e o máximo dele. `showPicker()` fica de reforço. O click sintético que o iPhone manda depois é engolido por 800ms, para não reabrir nem chegar ao React. O campo de data do sistema tem fonte de 16px, para o iPhone não dar zoom no foco.
+- **Não muda:** arrastar (rolar a tela) começando numa data não abre nada; campo já focado deixa digitar; `data-data-nativa="digitar"` deixa o toque livre; mouse, trackpad e teclado externo seguem pelo click. As classes `.mg-dp-field`, `.mg-dp-icon` e os `data-min`/`data-max` do `MgDatePicker` não mudam. Android e site não mudam (o módulo só liga no iOS).
+- **Paridade (R14):** é a mesma data, escolhida no seletor do aparelho. `dataNativaIos.js` já está em `config/paridade-app-site.json` (D-PROD-461), que não muda.
+- **Limite:** o toque de verdade do iPhone não roda aqui; o teste simula os eventos de toque no jsdom. Precisa da confirmação do proprietário no iPhone depois da atualização automática.
+- **Testes:** `tests/smoke/dataNativaToqueD468.test.js` (6 casos): o toque foca o campo de data do sistema e tira o foco do texto; o click seguinte é engolido; o foco vai mesmo sem `showPicker()`; arrastar não abre; campo focado, fora do iOS e desligado deixam o toque passar; a data volta como dd/mm/aaaa. Na `main` falham o T1, o T3 e o T6.
+- **Relatório:** [`MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md`](./MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-469 -->
