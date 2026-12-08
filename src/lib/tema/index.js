@@ -10,7 +10,6 @@
  * Se mudar a chave ou os valores aqui, mude lá também (o teste de fumaça confere).
  */
 import { useEffect, useState } from "react";
-import { ligarToque } from "./toque.js";
 
 export const CHAVE_TEMA = "mk-tema";
 export const PREFERENCIAS_TEMA = /** @type {const} */ (["sistema", "claro", "escuro"]);
@@ -89,20 +88,16 @@ export function salvarPreferenciaTema(preferencia) {
 export const CLASSE_SEM_VIDRO = "ds-sem-vidro";
 
 /**
- * Aparelho fraco para o vidro? Até 2 GB de memória ou até 2 núcleos; Android antigo (até o 9) sem
+ * Aparelho fraco para o vidro? Até 4 GB de memória ou até 4 núcleos; Android antigo (até o 9) sem
  * informação de memória também conta como fraco.
- *
- * D-PROD-473: era "até 4". O navegador do iPhone (e do Mac) informa 4 núcleos para qualquer aparelho com menos de
- * 8, e o Android arredonda a memória para baixo (6 GB viram 4): com "até 4", o iPhone e a maioria dos Android
- * ficavam sem vidro.
  * @param {{ deviceMemory?: number, hardwareConcurrency?: number, userAgent?: string } | undefined} [nav]
  */
 export function aparelhoSemVidro(nav = typeof navigator === "undefined" ? undefined : navigator) {
   if (!nav) return false;
   const memoria = Number(nav.deviceMemory);
   const nucleos = Number(nav.hardwareConcurrency);
-  if (Number.isFinite(memoria) && memoria > 0 && memoria <= 2) return true;
-  if (Number.isFinite(nucleos) && nucleos > 0 && nucleos <= 2) return true;
+  if (Number.isFinite(memoria) && memoria > 0 && memoria <= 4) return true;
+  if (Number.isFinite(nucleos) && nucleos > 0 && nucleos <= 4) return true;
   const android = /Android\s+(\d+)/i.exec(String(nav.userAgent || ""));
   if (android && !(Number.isFinite(memoria) && memoria > 0) && Number(android[1]) <= 9) return true;
   return false;
@@ -130,8 +125,6 @@ export function iniciarTema() {
   aplicarVidro();
   if (ligado || typeof window === "undefined") return;
   ligado = true;
-  // D-PROD-473: o toque dos botões (encolhe ao apertar, volta com mola), igual em todos os aparelhos.
-  ligarToque(document);
   const aoMudarSistema = () => {
     if (lerPreferenciaTema() === "sistema") aplicarTema("sistema");
   };

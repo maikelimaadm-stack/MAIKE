@@ -1,5 +1,7 @@
 # MAIKE-VIDRO-TOQUE-TODOS — vidro e toque no estilo do iPhone em todos os aparelhos (D-PROD-473)
 
+> **Superado pela D-PROD-479 (2026-12-08):** o proprietário pediu o visual de antes do vidro líquido e o código desta missão foi desfeito por inteiro. Este relatório fica como histórico. Ver [`MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md`](./MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md).
+
 **Data:** 2026-12-08 · **Decisão:** [D-PROD-473](./DECISIONS.md) · **Migration:** nenhuma · **Servidor:** não muda
 
 ## Pedido

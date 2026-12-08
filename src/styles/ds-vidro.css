@@ -1,18 +1,14 @@
-/* Design System G3 (D-PROD-462), fase 5 — vidro nas barras flutuantes; D-PROD-473 — e nas opções, folhas e janelas.
+/* Design System G3 (D-PROD-462), fase 5 — vidro nas barras flutuantes.
  *
- * Barras flutuantes (valores do G3, tokens em ds-tokens.css):
+ * Vidro SÓ em três lugares (valores do G3, tokens em ds-tokens.css):
  *   1. cabeçalho do computador (header.mk-topnav-header, >= 1024px): --ds-vidro + --ds-blur, colado no topo;
  *   2. menu superior (nav.mk-topnav, >= 1024px): --ds-vidro + --ds-blur, raio --ds-r-nav, sombra --ds-s-barra;
- *   3. celular (< 768px): cabeçalho .mk-mhdr sem barra, com os botões soltos em gotas de vidro (D-PROD-478), e
- *      barra de baixo da navegação (.mk-tabbar, cápsula --ds-vidro-baixo).
+ *   3. celular (< 768px): cabeçalho .mk-mhdr (cartão de vidro --ds-vidro-barra + --ds-blur, raio
+ *      --ds-r-header-cel) e barra de baixo da navegação (.mk-tabbar, --ds-vidro-baixo).
  * O par Cancelar/Salvar NÃO tem fundo atrás (pedido do proprietário: sem a pílula branca): no computador e no
  * tablet os botões ficam como antes do DS. No celular, o registro em edição salva e descarta só pelo ✓ e pelo ✕
  * do cabeçalho, lá em cima (D-PROD-467): não há par Cancelar/Salvar embaixo.
- * D-PROD-473 (pedido do proprietário: vidro "em todos"): também têm vidro
- *   4. as opções: menus, popovers, listas de escolha, calendário e submenu do topo (--ds-vidro-menu + --ds-blur-menu);
- *   5. a folha de baixo do celular (.mk-sheet) e as janelas (.ds-janela) (--ds-vidro-forte + --ds-blur).
- * Painéis do Mapa Geral e cartões continuam sólidos (fase 6). O resto do desenho (borda, raio, sombra) continua em
- * ds-navegacao.css e ds-campos.css; aqui só o fundo e o desfoque.
+ * Painéis, menus, folhas e cartões ficam sólidos (fases 4 e 6).
  *
  * Vidro sólido (sem desfoque, superfície --ds-superficie) quando:
  *   - o navegador não tem backdrop-filter (@supports not);
@@ -31,15 +27,9 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   --ds-vidro-barra: var(--ds-superficie);
   --ds-vidro-baixo: var(--ds-superficie);
   --ds-vidro-forte: var(--ds-superficie);
-  --ds-vidro-menu: var(--ds-superficie);
-  --ds-vidro-botao: var(--ds-superficie);
-  --ds-vidro-aceso: var(--ds-superficie-2);
-  --ds-vidro-brilho: var(--ds-borda);
   --ds-blur: none;
   --ds-blur-barra: none;
   --ds-blur-cartao: none;
-  --ds-blur-menu: none;
-  --ds-blur-botao: none;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
@@ -47,15 +37,9 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     --ds-vidro-barra: var(--ds-superficie);
     --ds-vidro-baixo: var(--ds-superficie);
     --ds-vidro-forte: var(--ds-superficie);
-    --ds-vidro-menu: var(--ds-superficie);
-    --ds-vidro-botao: var(--ds-superficie);
-    --ds-vidro-aceso: var(--ds-superficie-2);
-    --ds-vidro-brilho: var(--ds-borda);
     --ds-blur: none;
     --ds-blur-barra: none;
     --ds-blur-cartao: none;
-    --ds-blur-menu: none;
-    --ds-blur-botao: none;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -64,15 +48,9 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     --ds-vidro-barra: var(--ds-superficie);
     --ds-vidro-baixo: var(--ds-superficie);
     --ds-vidro-forte: var(--ds-superficie);
-    --ds-vidro-menu: var(--ds-superficie);
-    --ds-vidro-botao: var(--ds-superficie);
-    --ds-vidro-aceso: var(--ds-superficie-2);
-    --ds-vidro-brilho: var(--ds-borda);
     --ds-blur: none;
     --ds-blur-barra: none;
     --ds-blur-cartao: none;
-    --ds-blur-menu: none;
-    --ds-blur-botao: none;
   }
 }
 
@@ -86,7 +64,8 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     border-radius: 0 !important;
     background: var(--ds-vidro) !important;
     box-shadow: var(--ds-s-header) !important;
-    isolation: isolate;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
   }
   /* D-PROD-462 (ajuste do topo): o menu fica colado embaixo do cabeçalho, cantos de cima retos e os de baixo
      arredondados (--ds-r-nav = 18px): um bloco só, cabeçalho + menu, pendurado no topo. */
@@ -99,20 +78,8 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     border-radius: 0 0 var(--ds-r-nav) var(--ds-r-nav) !important;
     background: var(--ds-vidro) !important;
     box-shadow: var(--ds-s-barra) !important;
-    isolation: isolate;
-  }
-  /* D-PROD-476: o desfoque fica numa camada atrás do conteúdo (::before), e não na própria barra. Barra com
-     desfoque prende o desfoque de quem está dentro dela: o submenu do topo deixava ver nítido o que estava atrás
-     dele (pedido do proprietário). Com a camada, o submenu desfoca a página de verdade. */
-  :where(header.mk-topnav-header, nav.mk-topnav):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    -webkit-backdrop-filter: var(--ds-blur);
-    backdrop-filter: var(--ds-blur);
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
   }
   /* menu escondido pelo olho: some de verdade (sem a cápsula vazia) */
   :where(nav.mk-topnav.mk-topnav--oculto):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
@@ -129,109 +96,19 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     background: transparent !important;
     box-shadow: none !important;
   }
-  /* D-PROD-478 (efeito líquido): o cabeçalho do celular NÃO tem barra atrás. O título fica solto sobre a tela e
-     cada botão (voltar, usuário, ✕, ações) é uma gota de vidro separada: fundo claro translúcido, borda de luz,
-     sombra do vidro e desfoque próprios. O ✓ Salvar continua verde (é a ação da tela). */
   :where(header.mk-topnav-header > .mk-mhdr):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     margin: 8px 10px 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
+    border: 1px solid var(--ds-vidro-borda) !important;
+    border-radius: var(--ds-r-header-cel) !important;
+    background: var(--ds-vidro-barra) !important;
+    box-shadow: var(--ds-s-barra) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
   }
-  :where(
-    .mk-mhdr__back > span,
-    .mk-mhdr .mk-ui-button,
-    .mk-mhdr__round:not(.mk-mhdr__round--salvar)
-  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    border: 1px solid var(--ds-vidro-brilho) !important;
-    background: var(--ds-vidro-botao) !important;
-    box-shadow: var(--ds-s-vidro) !important;
-    -webkit-backdrop-filter: var(--ds-blur-botao);
-    backdrop-filter: var(--ds-blur-botao);
-  }
-  :where(.mk-mhdr__round--salvar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    border: 1px solid var(--ds-vidro-brilho) !important;
-    box-shadow: var(--ds-s-vidro) !important;
-  }
-  /* D-PROD-476: a barra de baixo vira uma cápsula de vidro solta das bordas, com a borda de luz; em volta dela o
-     conteúdo aparece. A caixa da barra (altura, folga da área segura --mk-tabbar-fundo) não muda: quem se posiciona
-     acima dela (o + flutuante, 74px) continua no lugar. A cápsula é a camada ::before. */
   :where(.mk-tabbar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    isolation: isolate;
-    border-top: 0 !important;
-    background: transparent !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    border-top: 1px solid var(--ds-vidro-borda) !important;
+    background: var(--ds-vidro-baixo) !important;
+    -webkit-backdrop-filter: var(--ds-blur) !important;
+    backdrop-filter: var(--ds-blur) !important;
   }
-  :where(.mk-tabbar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
-    content: "";
-    position: absolute;
-    top: 2px;
-    right: 8px;
-    bottom: max(2px, calc(var(--mk-tabbar-fundo) - 6px));
-    left: 8px;
-    z-index: -1;
-    border: 1px solid var(--ds-vidro-brilho);
-    border-radius: var(--ds-r-pill);
-    background: var(--ds-vidro-baixo);
-    box-shadow: var(--ds-s-vidro);
-    pointer-events: none;
-    -webkit-backdrop-filter: var(--ds-blur);
-    backdrop-filter: var(--ds-blur);
-  }
-}
-
-/* ── 4. Opções de vidro (D-PROD-473): menus, popovers, listas de escolha, calendário, submenu do topo ──────────
- * Mesmas famílias do cartão de menu (ds-navegacao.css, seção 1) e da janela de lista (ds-campos.css, seção 4). */
-:where(
-  .mk-menu,
-  .mk-topnav-sub,
-  .mg-b1-glass-pop:not(.mg-pill-select-panel),
-  .cmd-panel:not(.mg-pill-select-panel),
-  .b1ref .fpop:not(.fpop--sheet),
-  .fpc--pop,
-  .mk-map-multi-popup,
-  .cadastro-b1.b1-calendario,
-  .mk-sel-pop.b1-lista-pop
-):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-vidro-menu) !important;
-  background-color: var(--ds-vidro-menu) !important;
-  -webkit-backdrop-filter: var(--ds-blur-menu) !important;
-  backdrop-filter: var(--ds-blur-menu) !important;
-}
-@media (min-width: 640px) {
-  :where(.mk-select):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    background: var(--ds-vidro-menu) !important;
-    -webkit-backdrop-filter: var(--ds-blur-menu) !important;
-    backdrop-filter: var(--ds-blur-menu) !important;
-  }
-}
-
-/* ── 5. Folha de baixo e janelas de vidro (D-PROD-473) ────────────────────────────────────────────────────── */
-:where(.mk-sheet, .ds-janela):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-vidro-forte) !important;
-  background-color: var(--ds-vidro-forte) !important;
-  -webkit-backdrop-filter: var(--ds-blur) !important;
-  backdrop-filter: var(--ds-blur) !important;
-}
-
-/* ── 6. Botões de vidro (D-PROD-476): o que flutua sobre o conteúdo ───────────────────────────────────────────
- * Opções do + flutuante dos cadastros (etiqueta e botão redondo): vidro claro, borda de luz (--ds-vidro-brilho) e
- * sombra do vidro (--ds-s-vidro). Os botões redondos do mapa e o resumo de baixo: o fundo, a borda e a sombra estão
- * em ds-mapa.css (cromo do mapa); aqui só o desfoque. */
-:where(.mk-dial__rotulo, .mk-dial__ic):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  border: 1px solid var(--ds-vidro-brilho);
-  background: var(--ds-vidro-forte) !important;
-  box-shadow: var(--ds-s-vidro) !important;
-  -webkit-backdrop-filter: var(--ds-blur-botao);
-  backdrop-filter: var(--ds-blur-botao);
-}
-:where(.mk-mapa--v13 .mk13-btn, .mk-mapa-regua):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  -webkit-backdrop-filter: var(--ds-blur-botao);
-  backdrop-filter: var(--ds-blur-botao);
-}
-:where(.mk-mapa--v13 .mk-mapa-resumo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  -webkit-backdrop-filter: var(--ds-blur);
-  backdrop-filter: var(--ds-blur);
 }

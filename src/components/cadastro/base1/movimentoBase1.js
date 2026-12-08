@@ -1,5 +1,4 @@
 import React from "react";
-import { botaoDoToque } from "@/lib/tema/toque";
 
 /**
  * Movimento do design "Cadastro de Lote" (proposta 6.32, D-PROD-165) — a parte que no design é feita
@@ -7,16 +6,8 @@ import { botaoDoToque } from "@/lib/tema/toque";
  * Nada de cor ou desenho novo: só como as coisas abrem, fecham e respondem ao toque.
  *
  * - **Toque:** o botão cede um pouco e volta com mola. No toque espera um instante (se for rolagem, nem começa).
- *   Desde a D-PROD-478 isso vale só para quem o toque do Design System não cobre (opções de lista e itens de menu):
- *   os botões seguem o toque do DS (src/lib/tema/toque.js + ds-movimento.css), para o botão líquido inchar em vez de
- *   encolher. Dois movimentos no mesmo botão se anulavam. A pílula de filtro (um <span> em volta dos botões dela) é
- *   líquida por aqui: incha inteira e balança ao soltar; os botões de dentro ficam parados (ds-movimento.css).
- * - **Janelas nascem do botão, como uma gota (D-PROD-478):** uma gota redonda, da largura do botão, cresce até
- *   virar a janela, estica primeiro para os lados, depois para baixo, e assenta; o que está escrito aparece logo
- *   depois da forma (CSS, `[data-mk-abre] > *`). Ao fechar, volta para o botão (uma cópia inerte da janela faz o
- *   caminho). A janela que nasce por aqui leva `data-mk-nasceu`, e a gota do CSS (ds-movimento.css), que cobre as
- *   telas sem este movimento, não se repete nela. Não há mais `filter` na janela nem no invólucro: com ele o vidro
- *   da janela perdia o desfoque enquanto abria (o fundo aparecia nítido e só borrava no fim).
+ * - **Janelas nascem do botão:** o contorno do botão cresce até virar a janela (o conteúdo vem do desfoque,
+ *   passa um pouco do tamanho e assenta) e, ao fechar, volta para ele (uma cópia inerte da janela faz o caminho).
  * - **Pílula nova** na faixa de filtros aparece crescendo.
  * - Com "reduzir movimento" do sistema, nada disso acontece.
  *
@@ -33,8 +24,6 @@ const JANELA = `${INVOLUCRO}, .fpc--pop, .b1-col-pop, .mk-sheet-root`;
 const SO_ABRE = ".b1-fr-regra__lista, .mg-search-suggest, .mdlc, .mg-confirm-dialog";
 const CENTRO = ".mdlc, .mg-confirm-dialog";
 const APERTA = 'button, [role="button"], [role="option"], [role="menuitem"]';
-/** A pílula de filtro apertada: incha achatando um pouco, como o botão comprido líquido do DS (110% × 104%). */
-const GOTA_APERTADA = "1.1 1.04";
 /** O mapa (MapLibre) não entra no movimento das telas Base1. */
 const FORA = ".maplibregl-map";
 
@@ -85,14 +74,12 @@ function contorno(geo, W, H) {
     r = Math.min(W, c + 12);
   }
   if (b - t < 10) {
-    // D-PROD-478: a gota começa redonda, da largura do botão (até 44px), na beirada encostada nele
-    const alto = lim(r - l, 10, 44);
     if (geo.b <= 5) {
       t = 0;
-      b = Math.min(H, alto);
+      b = Math.min(H, 10);
     } else if (geo.t >= H - 5) {
       b = H;
-      t = Math.max(0, H - alto);
+      t = Math.max(0, H - 10);
     } else {
       const c = lim((geo.t + geo.b) / 2, 5, Math.max(5, H - 5));
       t = Math.max(0, c - 5);
@@ -100,17 +87,8 @@ function contorno(geo, W, H) {
     }
   }
   const raio = Math.max(3, Math.min((r - l) / 2, (b - t) / 2, 22));
-  return { l, t, r, b, raio };
+  return { ini: `inset(${px(t)} ${px(W - r)} ${px(H - b)} ${px(l)} round ${px(raio)})`, ox: (l + r) / 2, oy: (t + b) / 2 };
 }
-
-/** @param {number} n */
-const num = (n) => String(Math.round(n * 1000) / 1000);
-/**
- * A janela inteira encolhida e levada para um ponto: `translate() scale()` com a origem no canto de cima à esquerda.
- * Todos os quadros da gota têm esta mesma forma, para o navegador ir de um ao outro sem torcer.
- * @param {number} x @param {number} y @param {number} sx @param {number} sy
- */
-const posta = (x, y, sx, sy) => `translate(${px(x)}, ${px(y)}) scale(${num(sx)}, ${num(sy)})`;
 
 /**
  * @param {Element} p
@@ -121,24 +99,7 @@ const posta = (x, y, sx, sy) => `translate(${px(x)}, ${px(y)}) scale(${num(sx)},
 function formas(p, geo, W, H) {
   const raio = parseFloat(getComputedStyle(p).borderTopLeftRadius) || 12;
   const c = contorno(geo, W, H);
-  // A gota de partida é a janela INTEIRA (fundo de vidro, borda) encolhida até caber no contorno do botão: assim ela
-  // cresce como um corpo só, e não como uma cortina que se abre. O recorte arredonda a gota encolhida (os raios são
-  // divididos pela escala, para a gota sair redonda na tela).
-  const sx = (c.r - c.l) / W;
-  const sy = (c.b - c.t) / H;
-  const ox = (c.l + c.r) / 2;
-  const oy = c.t <= 0.5 ? 0 : c.b >= H - 0.5 ? H : (c.t + c.b) / 2;
-  /** A janela esticada (a, b) em volta do ponto onde encosta no botão. @param {number} a @param {number} b */
-  const em = (a, b) => posta(ox * (1 - a), oy * (1 - b), a, b);
-  return {
-    ox,
-    oy,
-    gota: posta(c.l, c.t, sx, sy),
-    redonda: `inset(0px 0px 0px 0px round ${px(Math.min(c.raio / sx, W / 2))} / ${px(Math.min(c.raio / sy, H / 2))})`,
-    cheio: `inset(0px 0px 0px 0px round ${px(raio)} / ${px(raio)})`,
-    fora: `inset(-40px -40px -40px -40px round ${px(raio + 40)} / ${px(raio + 40)})`,
-    em,
-  };
+  return { ...c, cheio: `inset(0px 0px 0px 0px round ${px(raio)})`, fora: `inset(-40px -40px -40px -40px round ${px(raio + 40)})` };
 }
 
 /**
@@ -184,7 +145,7 @@ export function iniciarMovimentoBase1() {
   let camadaAtual = null;
   /**
    * @typedef {{ quadros: Keyframe[], opc: KeyframeAnimationOptions, inicio: number, fim: number }} Fase
-   * @typedef {{ el: HTMLElement, chave: string, r: DOMRect, x: number, y: number, on: boolean, t1?: number, f?: number, gota?: boolean,
+   * @typedef {{ el: HTMLElement, chave: string, r: DOMRect, x: number, y: number, on: boolean, t1?: number, f?: number,
    *   anim?: Animation | null, fase?: Fase | null, seguindo?: boolean, timer?: ReturnType<typeof setTimeout> }} Aperto
    */
   /** @type {Aperto | null} */
@@ -238,16 +199,8 @@ export function iniciarMovimentoBase1() {
   /** @param {Aperto} A */
   const liga = (A) => {
     if (A.on || calmo() || !A.el.isConnected) return;
-    // D-PROD-478: o botão que o toque do Design System cobre incha/escurece por lá; aqui ele não encolhe
-    if (botaoDoToque(A.el) === A.el) return;
     A.on = true;
     A.t1 = Date.now();
-    // a pílula de filtro é líquida inteira (a pílula é um <span> em volta dos botões dela): incha como gota
-    A.gota = A.el.classList.contains("b1-fr-chip");
-    if (A.gota) {
-      animaAperto(A, [{ scale: "1 1" }, { scale: GOTA_APERTADA }], { duration: 110, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "forwards" }, Infinity);
-      return;
-    }
     A.f = fator(A.el);
     animaAperto(A, [{ scale: "1" }, { scale: String(A.f) }], { duration: 110, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "forwards" }, Infinity);
   };
@@ -274,21 +227,7 @@ export function iniciarMovimentoBase1() {
         const novo = substituto(A);
         if (novo) A.el = novo;
       }
-      if (A.el.isConnected && A.gota) {
-        // ao soltar, balança como gota até assentar (os mesmos quadros do ds-gota-soltar de ds-movimento.css)
-        animaAperto(
-          A,
-          [
-            { offset: 0, scale: GOTA_APERTADA },
-            { offset: 0.32, scale: "0.94 1.05" },
-            { offset: 0.56, scale: "1.035 0.972" },
-            { offset: 0.78, scale: "0.99 1.01" },
-            { offset: 1, scale: "1 1" },
-          ],
-          { duration: 520, easing: "cubic-bezier(.3, .7, .35, 1)" },
-          performance.now() + 520,
-        );
-      } else if (A.el.isConnected) {
+      if (A.el.isConnected) {
         animaAperto(A, [{ scale: String(A.f) }, { scale: "1" }], { duration: 340, easing: "cubic-bezier(.3, 1.45, .45, 1)" }, performance.now() + 340);
       } else {
         A.fase = null;
@@ -389,8 +328,6 @@ export function iniciarMovimentoBase1() {
     if (!el.isConnected || el.classList.contains("mk-sheet-root") || calmo()) return; // a folha sobe sozinha (CSS)
     const p = painel(el);
     if (!p || typeof p.animate !== "function") return;
-    // D-PROD-478: marca ANTES de medir — com a marca, a gota do CSS não roda nesta janela e a medida não sai encolhida
-    p.setAttribute("data-mk-nasceu", "");
     // O Radix só posiciona a janela depois de medir (até lá ela fica fora da tela, em -200%).
     const aindaNaoPosicionou = el.matches(INVOLUCRO) && /-200%/.test(/** @type {HTMLElement} */ (el).style.transform || "");
     if (aindaNaoPosicionou || getComputedStyle(el).visibility === "hidden") {
@@ -416,28 +353,38 @@ export function iniciarMovimentoBase1() {
     geometrias.set(p, geo);
     if (recente && T) nascendo = { p, x: T.x, y: T.y, t: Date.now() };
     const F = formas(p, geo, W, H);
-    /** @type {HTMLElement} */ (p).style.transformOrigin = "0 0";
+    const solto = p === el; // sem invólucro: o desfoque vai no próprio painel
+    /** @type {HTMLElement} */ (p).style.transformOrigin = `${Math.round(F.ox)}px ${Math.round(F.oy)}px`;
     p.setAttribute("data-mk-abre", "");
     const a = anima(
       p,
       [
-        // a gota sai do botão: a janela inteira, do tamanho dele e redonda…
-        { offset: 0, clipPath: F.redonda, opacity: 0.6, transform: F.gota, easing: "cubic-bezier(.3, .1, .2, 1)" },
-        { offset: 0.1, opacity: 1 },
-        // …cresce esticando para os lados, depois para baixo, e assenta (largura e altura trocam de vez)
-        { offset: 0.48, clipPath: F.cheio, transform: F.em(1.045, 0.93), easing: "cubic-bezier(.4, 0, .4, 1)" },
-        { offset: 0.68, clipPath: F.fora, transform: F.em(0.982, 1.035), easing: "ease-in-out" },
-        { offset: 0.86, clipPath: F.fora, transform: F.em(1.006, 0.995), easing: "ease-out" },
-        { offset: 1, clipPath: F.fora, opacity: 1, transform: F.em(1, 1) },
+        { offset: 0, clipPath: F.ini, opacity: 0.55, transform: "scale(.96)", ...(solto ? { filter: "blur(8px)" } : {}), easing: "cubic-bezier(.25, .75, .2, 1)" },
+        { offset: 0.12, opacity: 1 },
+        { offset: 0.46, clipPath: F.cheio, transform: "scale(1.022)", ...(solto ? { filter: "blur(2px)" } : {}), easing: "cubic-bezier(.4, 0, .4, 1)" },
+        { offset: 0.72, clipPath: F.fora, transform: "scale(.996)", ...(solto ? { filter: "blur(0px)" } : {}), easing: "ease-out" },
+        { offset: 1, clipPath: F.fora, opacity: 1, transform: "scale(1)", ...(solto ? { filter: "blur(0px)" } : {}) },
       ],
-      { duration: 560, fill: "backwards" },
+      { duration: 460, fill: "backwards" },
     );
+    if (!solto) {
+      anima(
+        el,
+        [
+          { offset: 0, filter: "blur(11px)" },
+          { offset: 0.36, filter: "blur(5px)" },
+          { offset: 0.64, filter: "blur(0px)" },
+          { offset: 1, filter: "blur(0px)" },
+        ],
+        { duration: 460, easing: "ease-out" },
+      );
+    }
     const fim = () => p.removeAttribute("data-mk-abre");
     if (a) {
       a.onfinish = fim;
       a.oncancel = fim;
     }
-    setTimeout(fim, 800);
+    setTimeout(fim, 700);
   };
 
   const camada = () => {
@@ -487,16 +434,17 @@ export function iniciarMovimentoBase1() {
       const r = p.getBoundingClientRect();
       if (geo && r.width && r.height && typeof p.animate === "function") {
         const F = formas(p, geo, r.width, r.height);
-        /** @type {HTMLElement} */ (p).style.transformOrigin = "0 0";
+        /** @type {HTMLElement} */ (p).style.transformOrigin = `${Math.round(F.ox)}px ${Math.round(F.oy)}px`;
         anima(
           p,
           [
-            { offset: 0, clipPath: F.fora, opacity: 1, transform: F.em(1, 1) },
+            { offset: 0, clipPath: F.fora, opacity: 1, transform: "scale(1)" },
             { offset: 0.2, clipPath: F.cheio, opacity: 1 },
-            { offset: 1, clipPath: F.redonda, opacity: 0, transform: F.gota },
+            { offset: 1, clipPath: F.ini, opacity: 0, transform: "scale(.96)" },
           ],
           { duration: 210, easing: "cubic-bezier(.4, 0, .85, .5)", fill: "forwards" },
         );
+        if (p !== g) anima(g, [{ filter: "blur(0px)" }, { filter: "blur(9px)" }], { duration: 210, easing: "ease-in", fill: "forwards" });
       } else {
         anima(p, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: "forwards" });
       }

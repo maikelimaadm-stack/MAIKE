@@ -38,7 +38,7 @@
   /* —— tamanhos (G3 não alterou tamanhos: barra 32 / campo 40 desktop; celular barra 44 / campo 48) —— */
   --ds-h-botao:32px; --ds-h-campo:40px; --ds-h-compacto:32px; --ds-h-icone:32px;
   /* —— raios —— */
-  --ds-r-campo:14px; --ds-r-pill:999px; --ds-r-card:16px; --ds-r-card-desktop:22px; --ds-r-menu:22px;
+  --ds-r-campo:14px; --ds-r-pill:999px; --ds-r-card:16px; --ds-r-card-desktop:22px; --ds-r-menu:14px;
   --ds-r-painel:20px; --ds-r-janela:28px; --ds-r-header:24px; --ds-r-nav:18px; --ds-r-header-cel:22px; --ds-r-barra-baixo:28px; --ds-r-check:6px;
   /* —— sombras (sem inset/bisel/gradiente) —— */
   --ds-s1:0 1px 3px rgba(20,20,19,.06);        /* botões G3 */
@@ -50,23 +50,13 @@
   --ds-s3:0 12px 32px rgba(20,20,19,.16);      /* painéis/janelas sólidos */
   --ds-s-flutuante:0 1px 2px rgba(20,20,19,.12), 0 4px 12px rgba(20,20,19,.18); /* botões redondos sobre o mapa */
   --ds-s-folha:0 -8px 28px rgba(20,20,19,.16); /* folha de baixo (sombra para cima) */
-  /* —— vidro: barras flutuantes; e, desde a D-PROD-473, as opções (menus, listas), folhas e janelas —— */
-  /* D-PROD-476 (vidro líquido): bem mais transparente, puxando a cor de trás, com a borda brilhante */
-  --ds-vidro:rgba(255,255,255,.58);            /* G3 --lg-vidro (header/nav desktop) */
-  --ds-vidro-barra:rgba(255,255,255,.46);      /* toolbar e header celular */
-  --ds-vidro-baixo:rgba(255,255,255,.52);      /* barra de baixo (cápsula flutuante) */
-  --ds-vidro-forte:rgba(255,255,255,.78);      /* folha de baixo e janelas */
+  /* —— vidro: SÓ header, menu superior, toolbar flutuante, header celular, barra de baixo —— */
+  --ds-vidro:rgba(255,255,255,.70);            /* G3 --lg-vidro (header/nav desktop) */
+  --ds-vidro-barra:rgba(255,255,255,.62);      /* toolbar e header celular */
+  --ds-vidro-baixo:rgba(255,255,255,.72);      /* barra de baixo */
+  --ds-vidro-forte:rgba(255,255,255,.86);      /* cartões desktop */
   --ds-vidro-borda:rgba(20,20,19,.08);
-  --ds-vidro-menu:rgba(255,255,255,.68);       /* D-PROD-473: menus, popovers e listas de opções; D-PROD-478: mais líquido */
-  --ds-vidro-botao:rgba(255,255,255,.50);      /* D-PROD-476: botões de vidro (sobre o mapa, barras) */
-  --ds-vidro-aceso:rgba(255,255,255,.86);      /* D-PROD-476: botão de vidro apertado (clareia) */
-  --ds-vidro-brilho:rgba(255,255,255,.85);     /* D-PROD-476: a borda de luz do vidro */
-  --ds-vidro-lente:rgba(20,20,19,.07);         /* D-PROD-476: a lente da aba ativa na barra de baixo */
-  --ds-s-vidro:0 1px 2px rgba(20,20,19,.08), 0 8px 24px rgba(20,20,19,.14); /* D-PROD-476: sombra do vidro */
-  --ds-s-gota:0 2px 6px rgba(20,20,19,.08), 0 18px 48px rgba(20,20,19,.20); /* D-PROD-478: a gota aberta (menus) */
-  --ds-blur:blur(24px) saturate(190%); --ds-blur-barra:blur(24px) saturate(190%); --ds-blur-cartao:blur(20px);
-  --ds-blur-menu:blur(30px) saturate(200%);    /* D-PROD-473: o vidro das opções puxa a cor de trás; D-PROD-478 */
-  --ds-blur-botao:blur(12px) saturate(190%);   /* D-PROD-476: botões de vidro */
+  --ds-blur:blur(28px); --ds-blur-barra:blur(24px); --ds-blur-cartao:blur(20px);
   /* —— tipografia (G3: Inter; DM Sans e a do sistema de reserva, para quando a Inter não carregar) —— */
   --ds-fonte:Inter,"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ds-tracking:-0.011em;
@@ -74,13 +64,6 @@
   --ds-peso-rotulo:600; --ds-peso-valor:550; --ds-peso-salvar:700; --ds-peso-botao:600;
   /* —— movimento —— */
   --ds-dur:120ms;
-  /* D-PROD-473: abrir com mola (passa um pouco e volta), fechar rápido, apertar e soltar o botão */
-  --ds-mola:cubic-bezier(.34,1.32,.64,1); --ds-mola-suave:cubic-bezier(.32,.72,0,1);
-  --ds-dur-abrir:280ms; --ds-dur-fechar:160ms; --ds-dur-apertar:90ms; --ds-dur-soltar:320ms;
-  /* D-PROD-476: toque do iPhone — escurece na hora em que o dedo encosta e clareia devagar ao soltar */
-  --ds-dur-apagar:40ms; --ds-dur-acender:240ms;
-  /* D-PROD-478: efeito líquido. A gota abre esticando e assenta; fecha voltando para o botão. */
-  --ds-dur-gota:460ms; --ds-dur-gota-fechar:180ms; --ds-dur-gota-soltar:520ms; --ds-curva-gota:cubic-bezier(.3,.7,.35,1);
 }
 /* celular (mesmo corte do max-md do app): barra 44 / campo 48 */
 @media (max-width: 767px){
@@ -104,13 +87,8 @@
   --ds-s-barra-baixo:0 8px 24px rgba(0,0,0,.50); --ds-s2:0 8px 24px rgba(0,0,0,.55); --ds-s3:0 12px 32px rgba(0,0,0,.60);
   --ds-s-flutuante:0 1px 2px rgba(0,0,0,.40), 0 4px 12px rgba(0,0,0,.50);
   --ds-s-folha:0 -8px 28px rgba(0,0,0,.60);
-  --ds-vidro:rgba(30,30,29,.58); --ds-vidro-barra:rgba(30,30,29,.48); --ds-vidro-baixo:rgba(30,30,29,.55); --ds-vidro-forte:rgba(30,30,29,.80);
+  --ds-vidro:rgba(30,30,29,.70); --ds-vidro-barra:rgba(30,30,29,.62); --ds-vidro-baixo:rgba(30,30,29,.72); --ds-vidro-forte:rgba(30,30,29,.86);
   --ds-vidro-borda:rgba(255,255,255,.10);
-  --ds-vidro-menu:rgba(30,30,29,.66);
-  --ds-vidro-botao:rgba(44,44,42,.50); --ds-vidro-aceso:rgba(84,84,80,.72);
-  --ds-vidro-brilho:rgba(255,255,255,.16); --ds-vidro-lente:rgba(255,255,255,.10);
-  --ds-s-vidro:0 1px 2px rgba(0,0,0,.30), 0 8px 24px rgba(0,0,0,.45);
-  --ds-s-gota:0 2px 6px rgba(0,0,0,.35), 0 18px 48px rgba(0,0,0,.60);
 }
 
 /* ============ PONTE para os componentes de UI (shadcn usa hsl(var(--x)) com o trio "H S% L%") ============
