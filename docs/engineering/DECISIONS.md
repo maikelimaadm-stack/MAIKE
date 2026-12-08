@@ -13189,4 +13189,55 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora desta fatia:** fatias D, E e F.
 - **Relatório:** [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-460 -->
+## D-PROD-462 — A capacidade de cada pasto pelos dados dele (Embrapa), e a UA de uma regra só: 1 UA = 450 kg
+
+> **Data:** 2026-12-08 · **Missão:** MAIKE-CAPACIDADE-PASTO · **Relatório:** [`MAIKE-CAPACIDADE-PASTO-D462-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D462-REPORT.md)
+>
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-462. O marcador da `main` era D-PROD-460, e a D-PROD-460 e a D-PROD-461 estão reservadas pelas PRs abertas #555 e #556. O marcador passa a D-PROD-463. Conferir de novo antes do merge (regra A5).
+
+- **O que estava errado (visto pelo proprietário e conferido no banco de produção, só leitura):**
+  - Todos os pastos mostravam a mesma capacidade, 7,6 UA/ha, inclusive os nunca medidos.
+  - Na D-PROD-458, a capacidade era o crescimento do mês **da cultura** (a tabela de partida misturada com o medido na fazenda inteira) × ha ÷ 10 kg MS por UA. Pasto sem medição herdava o número da cultura: 107 pastos de Marandu, uma medição só, e 76 ÷ 10 = 7,6.
+  - A conta também não descontava o aproveitamento do capim.
+- **O que estava errado na UA (pedido do proprietário):** a D-PROD-454 pôs três regras de UA (por peso, por categoria e por % do peso vivo). Para o proprietário, a UA é uma só: 1 UA = 450 kg de peso vivo.
+- **Decisão 1, a conta da capacidade (Embrapa: taxa de acúmulo × eficiência de pastejo ÷ consumo por UA):**
+  - capacidade (UA/ha) = crescimento medido **no próprio pasto** × 50% de aproveitamento ÷ 10 kg MS por UA por dia;
+  - capacidade (UA) = UA/ha × hectares (a área pastejada ou, sem ela, a do cadastro).
+- **Decisão 2, o crescimento do pasto:**
+  - vem dos pares de medições do próprio pasto (a conta da D-PROD-458, que soma o que o gado comeu);
+  - só entram os pares que terminam nos últimos 60 dias, na média pelos dias;
+  - os pares negativos entram na média, e o resultado não fica abaixo de 0;
+  - o intervalo do par passa de 3–60 para **7–60 dias**: com menos de uma semana, o erro da régua pesa mais que o crescimento.
+- **Decisão 3, sem medição:**
+  - vale a capacidade digitada no cadastro do pasto, marcada "cadastrada";
+  - sem as duas, o pasto fica **sem capacidade**: "—" e o aviso "Sem medição: meça o pasto 2 vezes, de 7 a 60 dias uma da outra, ou digite a capacidade no cadastro do pasto.";
+  - nunca um número sugerido igual para toda a cultura.
+- **Decisão 4, capim que não cresceu:** capacidade medida em 0 com gado dentro mostra o aviso "o gado está comendo o estoque do pasto" e fica "Sobrepastoreado" no modo Ocupação do mapa.
+- **Decisão 5, a mesma capacidade em todo lugar:**
+  - Detalhes do pasto: a célula diz "medida", "cadastrada" ou "sem medição"; a "% da capacidade" e o aviso usam esta capacidade;
+  - painel de Forragem: a linha "Capacidade do pasto";
+  - cores do modo Ocupação;
+  - Insights.
+
+  O crescimento do mês da cultura fica só na projeção (massa de hoje e dias de pastejo), com o nome "Crescimento esperado em <mês>".
+- **Decisão 6, a UA de uma regra só:**
+  - `unidadeAnimal.js` (tela e a cópia do servidor) fica só com o peso ÷ 450;
+  - saem da tela a escolha da regra (`RegraUaFazenda`), o "UA por cabeça" da categoria e o `useRegraUa`;
+  - saem do servidor a rota `PUT /empresas/:id/unidade-animal`, os campos `ua_modelo` e `ua_percentual_pv` na lista de empresas e a `ua_cabeca` da categoria.
+- **Decisão 7, o banco fica como está:**
+  - as colunas `Empresa.ua_modelo`, `Empresa.ua_percentual_pv` e `CADCATEGORIA.ua_cabeca` ficam sem uso (tirá-las é CONTRACT e precisa de GO);
+  - o cliente antigo que ainda envia `ua_cabeca` não recebe 400: a chave é descartada (`COLUNAS_SEM_USO` no serviço da categoria);
+  - em produção, nenhum número muda: a fazenda estava "por peso" e nenhuma categoria tinha UA por cabeça.
+- **Paridade (R14):** as mesmas contas e telas no app, no site no computador e no site no celular. `config/paridade-app-site.json` não muda.
+- **Onde:**
+  - contas: `src/domain/pastagem/capacidadeDoPasto.js`, `crescimentoDaFazenda.js`, `planejamentoPastejo.js` e `unidadeAnimal.js`;
+  - mapa: `src/domain/mapa/mapaGeralDerivados.js`;
+  - telas: `catalogo.js`, `AbaDetalhes.jsx` e `PlanoPastejoLinhas.jsx`;
+  - servidor: `backend/src/shared/pecuaria/unidadeAnimal.js` e os módulos de empresas, categorias e áreas.
+- **Testes:**
+  - `tests/smoke/crescimentoCapacidadeD458.test.jsx`: CAP, PLANO e TELAS, com as contas conferidas à mão;
+  - `tests/smoke/uaForragem.test.jsx`;
+  - `backend/tests/uaForragem.test.mjs`, rodado num PostgreSQL local;
+  - os testes do Detalhes do Lote e das Categorias de Manejo foram ajustados.
+
+<!-- Próxima decisão: D-PROD-463 -->
