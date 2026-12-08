@@ -1,6 +1,6 @@
 # FATIA PLANEJAMENTO-PRODUTOS · branch `claude/atividades-planejamento-produtos` · PR (a abrir depois do merge da F1, #577)
 
-**Decisão:** D-PROD-488 (corrige a D-PROD-472 neste ponto) · **Data:** 2026-12-08
+**Decisão:** D-PROD-489 (corrige a D-PROD-472 neste ponto) · **Data:** 2026-12-08
 
 ## O que o proprietário decidiu
 

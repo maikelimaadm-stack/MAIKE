@@ -10,13 +10,13 @@ rollout pausado **D-PROD-41**)
 ---
 
 
-## Missão ativa (2026-12-08) — MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS: modelo só com atividades, produtos previstos no Planejamento (D-PROD-488)
+## Missão ativa (2026-12-08) — MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS: modelo só com atividades, produtos previstos no Planejamento (D-PROD-489)
 
 - Modelo de processo = cadastro só das etapas (tipo de atividade, dias, observação). Sem produto nem dose.
 - Planejamento (a antiga tela "Processos", menu Manejo) = o modelo aplicado na área com data; os produtos previstos de cada etapa são digitados aqui, no "Novo planejamento" e depois, enquanto a etapa não está feita nem pulada.
 - `ModeloProcessoEtapaProduto` fica parada (0 linhas em produção). Sem migration.
 - Próximo: a F2 (carência, PR #580) faz rebase e segue, já com "Planejamento" nos textos.
-- Decisão: D-PROD-488. Relatório: [`MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md`](./MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md).
+- Decisão: D-PROD-489. Relatório: [`MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md`](./MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md).
 
 ## Missão concluída (2026-12-08) — MAIKE-ATIVIDADES-F1: custo do processo e do pasto (D-PROD-483)
 
