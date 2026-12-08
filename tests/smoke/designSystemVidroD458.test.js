@@ -66,8 +66,11 @@ describe("V2: vidro só nas barras flutuantes", () => {
   it("valores do G3: cabeçalho/menu --ds-vidro, barra de ações e cabeçalho do celular --ds-vidro-barra, barra de baixo --ds-vidro-baixo", () => {
     const corpo = (/** @type {string} */ trecho) => regras(limpo).find((r) => r.seletor.includes(trecho))?.corpo ?? "";
     expect(corpo(":where(header.mk-topnav-header)")).toContain("background: var(--ds-vidro) !important");
-    expect(corpo(":where(header.mk-topnav-header)")).toContain("border-radius: var(--ds-r-header)");
-    expect(corpo(":where(nav.mk-topnav)")).toContain("border-radius: var(--ds-r-nav)");
+    // D-PROD-458 (ajuste do topo): cabeçalho colado no topo e nas laterais (raio 0); menu colado embaixo,
+    // cantos de cima retos e os de baixo arredondados com --ds-r-nav.
+    expect(corpo(":where(header.mk-topnav-header)")).toContain("border-radius: 0 !important");
+    expect(corpo(":where(header.mk-topnav-header)")).toContain("margin: 0 !important");
+    expect(corpo(":where(nav.mk-topnav)")).toContain("border-radius: 0 0 var(--ds-r-nav) var(--ds-r-nav) !important");
     expect(corpo(".ds-barra-acoes")).toContain("background: var(--ds-vidro-barra)");
     expect(corpo(".ds-barra-acoes")).toContain("backdrop-filter: var(--ds-blur-barra)");
     expect(corpo("> .mk-mhdr")).toContain("background: var(--ds-vidro-barra) !important");

@@ -56,23 +56,28 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   }
 }
 
-/* ── 1 e 2. Computador: cabeçalho e menu superior de vidro, soltos da borda ──────────────── */
+/* ── 1 e 2. Computador: cabeçalho e menu superior de vidro, colados no topo e nas laterais (D-PROD-458 ajuste) ──────────────── */
 @media (min-width: 1024px) {
+  /* D-PROD-458 (ajuste do topo): o cabeçalho encosta na borda de cima e nas laterais, como antes do DS. */
   :where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    margin: 10px 14px 0 !important;
-    border: 1px solid var(--ds-vidro-borda) !important;
-    border-radius: var(--ds-r-header) !important;
+    margin: 0 !important;
+    border: 0 solid var(--ds-vidro-borda) !important;
+    border-bottom-width: 1px !important;
+    border-radius: 0 !important;
     background: var(--ds-vidro) !important;
     box-shadow: var(--ds-s-header) !important;
     -webkit-backdrop-filter: var(--ds-blur) !important;
     backdrop-filter: var(--ds-blur) !important;
   }
+  /* D-PROD-458 (ajuste do topo): o menu fica colado embaixo do cabeçalho, cantos de cima retos e os de baixo
+     arredondados (--ds-r-nav = 18px): um bloco só, cabeçalho + menu, pendurado no topo. */
   :where(nav.mk-topnav):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     position: relative;
     z-index: 20;
-    margin: 8px 14px 0 !important;
-    border: 1px solid var(--ds-vidro-borda) !important;
-    border-radius: var(--ds-r-nav) !important;
+    margin: 0 !important;
+    border: 0 solid var(--ds-vidro-borda) !important;
+    border-bottom-width: 1px !important;
+    border-radius: 0 0 var(--ds-r-nav) var(--ds-r-nav) !important;
     background: var(--ds-vidro) !important;
     box-shadow: var(--ds-s-barra) !important;
     -webkit-backdrop-filter: var(--ds-blur) !important;
