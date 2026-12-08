@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import React, { useCallback, useMemo, useState } from "react";
 import { useBebedouros } from "@/hooks/useBebedouros";
@@ -192,6 +192,9 @@ export default function Bebedouros() {
       Cadastrar no mapa
     </Link>
   );
+  // D-PROD-491: no celular o mesmo atalho vai para o menu "⋯" do cabeçalho.
+  const navigate = useNavigate();
+  const mapaNoMenu = [{ key: "cadastrar-no-mapa", label: "Cadastrar no mapa", simbolo: "map", onSelect: () => navigate(createPageUrl("MapaCadastro")) }];
 
   const recordNavRows = useMemo(() => {
     const q = chrome.appliedSearch.trim().toLowerCase();
@@ -263,6 +266,7 @@ export default function Bebedouros() {
         onViewModeChange={onViewModeChange}
         recordModeAvailable
         extraToolbar={inRecord ? null : mapaLink}
+        extraToolbarNoMenu={inRecord ? [] : mapaNoMenu}
         onConfigureColumns={() => setShowConfigColunas(true)}
       >
         {!inRecord ? (

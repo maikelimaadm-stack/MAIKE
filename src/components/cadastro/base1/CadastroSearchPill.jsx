@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Check, Search, X } from "lucide-react";
+import { Check, CircleX, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
  * @param {boolean} [props.autoFocus]
  * @param {{ id: string; label: string; secondary?: string }[]} [props.suggestions]
  * @param {(item: { id: string; label: string; secondary?: string }) => void} [props.onPickSuggestion]
+ * @param {boolean} [props.doSistema] D-PROD-491: o desenho do campo de busca do iPhone (lupa à esquerda e o ⓧ de
+ *   limpar à direita), usado na lista do celular. A regra (Enter aplica, a lista de sugestões, Cancelar) é a mesma.
  */
 export default function CadastroSearchPill({
   value,
@@ -28,6 +30,7 @@ export default function CadastroSearchPill({
   autoFocus = false,
   suggestions = [],
   onPickSuggestion,
+  doSistema = false,
 }) {
   const listId = useId();
   const wrapRef = useRef(null);
@@ -97,7 +100,7 @@ export default function CadastroSearchPill({
   return (
     <div className="mg-search-pill-wrap" ref={wrapRef}>
       <div className={cn("mg-search-pill", active && "is-active")} role="search">
-        {value ? (
+        {doSistema ? <Search className="mg-search-pill-icon" aria-hidden /> : value ? (
           <button
             type="button"
             className="mg-search-pill-clear"
@@ -116,6 +119,7 @@ export default function CadastroSearchPill({
         <input
           type="text"
           inputMode="search"
+          enterKeyHint="search"
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
@@ -133,6 +137,21 @@ export default function CadastroSearchPill({
           aria-controls={showPanel ? listId : undefined}
           aria-expanded={showPanel}
         />
+        {doSistema && value ? (
+          <button
+            type="button"
+            className="mk-busca-limpar"
+            aria-label="Limpar busca"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onChange("");
+              onApply?.("");
+              setOpen(false);
+            }}
+          >
+            <CircleX aria-hidden />
+          </button>
+        ) : null}
       </div>
       {showPanel ? (
         <div className="mg-search-suggest" role="dialog" aria-label="Sugestões de busca">

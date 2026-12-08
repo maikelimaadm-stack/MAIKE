@@ -75,7 +75,7 @@ export default function CadastroLotes() {
 
   const controller = useCadastroBase1FullListController({
     storageKey: STORAGE_KEY,
-    // Campos padrão dos cards: o essencial (D-PROD-164). O usuário troca em "Campos dos cards".
+    // Campos padrão dos cards: o essencial (D-PROD-164). O usuário troca em "Campos dos cartões".
     columnIds: ["nome", "categoria_manejo", "sexo", "cabecas", "peso", "setor", "area", "data", "sistema_produtivo"],
     listEnabled: Boolean(empresaSelecionadaId),
     queryKey: ["lotes-cadastro", empresaSelecionadaId],

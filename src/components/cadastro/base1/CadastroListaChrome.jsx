@@ -22,10 +22,11 @@ import {
   ChevronsRight,
 } from "lucide-react";
 import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
-import { usePublishMobileShell } from "@/lib/mobileShellContext";
+import { usePublishMenuDaTela, usePublishMobileShell } from "@/lib/mobileShellContext";
 import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
 import CadastroMobileDial from "./CadastroMobileDial";
+import { escolherNoMenuDaLista, itensDoMenuDaLista } from "./menuDaListaCelular";
 import {
   B1Popover,
   FluidSlot,
@@ -76,8 +77,14 @@ import { cn } from "@/lib/utils";
  * @param {string} [props.filterRailHint]
  * @param {import('react').ReactNode} [props.filterChips]
  * @param {import('react').ReactNode} [props.extraToolbar]
+ * @param {Array<{ key: string, label: string, simbolo?: string, icon?: import('react').ReactNode, disabled?: boolean, title?: string, onSelect: () => void }>} [props.extraToolbarNoMenu]
+ *   D-PROD-491: as ações do `extraToolbar`, descritas como itens. No celular o botão próprio da tela sai da linha da
+ *   busca e estas ações vão para o menu "⋯" do cabeçalho (no tablet e no computador continua o `extraToolbar`).
+ * @param {Array<{ key: string, label: string, icon: import('react').ReactNode, tone?: string, onSelect: () => void }>} [props.extraToolbarNoFlutuante]
+ *   D-PROD-491: idem, para as ações do `extraToolbar` que agem no registro marcado: no celular vão para o botão
+ *   flutuante, ao lado de Editar.
  * @param {string} [props.createText] D-PROD-254: com texto, o botão de criar mostra "+ texto" (a tela que tem ações vizinhas diferentes, como Registrar).
- * @param {Array<{ key: string, label: string, icon?: import('react').ReactNode, disabled?: boolean, hidden?: boolean, whileEditing?: boolean, onSelect: () => void }>} [props.additionalMoreActions]
+ * @param {Array<{ key: string, label: string, icon?: import('react').ReactNode, simbolo?: string, disabled?: boolean, hidden?: boolean, whileEditing?: boolean, onSelect: () => void }>} [props.additionalMoreActions]
  *   `whileEditing`: o item continua no menu Mais opções durante a edição (ex.: Anexos dos Lotes).
  * @param {string} [props.exportCsvLabel]
  * @param {() => void} [props.onExportCsv]
@@ -137,6 +144,8 @@ export default function CadastroListaChrome({
   filterRailHint = null,
   filterChips = null,
   extraToolbar = null,
+  extraToolbarNoMenu = undefined,
+  extraToolbarNoFlutuante = undefined,
   createText = undefined,
   additionalMoreActions = null,
   exportCsvLabel = "Exportar (CSV)",
@@ -238,6 +247,8 @@ export default function CadastroListaChrome({
           key: item.key,
           label: item.label,
           icon: item.icon,
+          // D-PROD-491: o símbolo do sistema para o menu "⋯" do celular (sem ele, sai do ícone da página).
+          ...(item.simbolo ? { simbolo: item.simbolo } : {}),
           disabled: item.disabled,
           whileEditing: Boolean(item.whileEditing),
         })),
@@ -276,14 +287,14 @@ export default function CadastroListaChrome({
       },
       {
         key: "cards-layout",
-        label: "Layout dos cards",
+        label: "Layout dos cartões",
         icon: <LayoutGrid className="h-4 w-4" />,
         disabled: !cardsToolsInMenu || viewMode !== "cards",
         hidden: !desktop,
       },
       {
         key: "card-fields",
-        label: "Campos dos cards",
+        label: "Campos dos cartões",
         icon: <ListChecks className="h-4 w-4" />,
         disabled: !cardsToolsInMenu || viewMode !== "cards",
       },
@@ -418,6 +429,44 @@ export default function CadastroListaChrome({
   ) : null;
 
   const joinedShell = joinTableToolbar;
+  // Celular: a lista (tabela e cards) e o registro em leitura têm a mesma barra — a busca e o botão flutuante com
+  // Novo, Editar, Duplicar e Excluir (D-PROD-447). Só a edição do registro fica com a barra própria (Salvar/Cancelar).
+  const mobileV2 = Boolean(celular && joinedShell && (!recordMode || recordViewing));
+
+  // D-PROD-491 — no celular, o modelo do iPhone: a busca larga, sempre à vista, e um menu "⋯" só no cabeçalho com
+  // "Ver como" (Tabela, Cartões, Registro, ✓ na atual), as ações da tela e as da lista. No iPhone o menu é o do
+  // sistema. O botão próprio da tela vai junto, quando ela o descreve como item (`extraToolbarNoMenu`); sem a
+  // descrição ele continua na linha da busca, para nada sumir.
+  const extraDescrito = extraToolbarNoMenu !== undefined || extraToolbarNoFlutuante !== undefined;
+  const extraNaLinhaDaBusca = mobileV2 && Boolean(extraToolbar) && !extraDescrito;
+  const acoesDaTelaNoMenu = mobileV2 && menuDisponivel ? (extraToolbarNoMenu ?? []) : [];
+  /** @type {Record<string, import('react').ReactNode>} */
+  const iconesDoMenu = {};
+  for (const a of acoesDaTelaNoMenu) if (a.icon) iconesDoMenu[`tela:${a.key}`] = a.icon;
+  for (const i of itensMenu) if (i.icon) iconesDoMenu[`item:${i.key}`] = i.icon;
+  usePublishMenuDaTela(
+    mobileV2 && menuDisponivel
+      ? {
+          itens: itensDoMenuDaLista({
+            formaDeVer: viewMode,
+            formas: onViewModeChange ? { table: true, cards: cardsModeAvailable, record: recordModeAvailable } : null,
+            acoesDaTela: acoesDaTelaNoMenu,
+            itens: itensMenu,
+          }),
+          aoEscolher: (id) =>
+            escolherNoMenuDaLista(id, {
+              aoVer: (forma) => {
+                if (forma !== viewMode) onViewModeChange?.(/** @type {'record'|'table'|'cards'} */ (forma));
+              },
+              aoAcaoDaTela: (key) => acoesDaTelaNoMenu.find((a) => a.key === key && !a.disabled)?.onSelect(),
+              aoItem: (key) => {
+                if (itensMenu.some((i) => i.key === key && !i.disabled)) onMenu(key);
+              },
+            }),
+          icones: iconesDoMenu,
+        }
+      : null,
+  );
 
   const listBodyClass = recordMode
     ? "mg-form-scroll min-h-0 flex-1 overflow-auto p-3"
@@ -497,10 +546,6 @@ export default function CadastroListaChrome({
   ) : null;
 
   const barraNoCabecalho = Boolean(shellDoCelular && recordMode && recordEditing && secondaryToolsLocked);
-  // Celular: a lista (tabela e cards) e o registro em leitura têm a mesma barra — a linha da busca com
-  // Registro/Tabela/Cards e o ⚡, e o botão flutuante com Novo, Editar, Duplicar e Excluir (D-PROD-447).
-  // Só a edição do registro fica com a barra própria (Salvar/Cancelar).
-  const mobileV2 = Boolean(celular && joinedShell && (!recordMode || recordViewing));
 
   const toolbarRow = (
     <div
@@ -872,21 +917,24 @@ export default function CadastroListaChrome({
           {joinedShell && !recordMode ? (
             <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
           ) : null}
-          {mobileV2 ? (
-            <div className={cn("mk-v2-linha no-print", searchExpanded && "is-busca")}>
-              {searchRow}
-              <span className="mk-v2-linha__fim">
-                {extraToolbar}
-                {onViewModeChange ? (
-                  <ViewSwitch
-                    value={viewMode}
-                    recordDisabled={!recordModeAvailable}
-                    cardsDisabled={!cardsModeAvailable}
-                    onChange={onViewModeChange}
+          {mobileV2 && (onSearchChange || extraNaLinhaDaBusca) ? (
+            <div className="mk-v2-linha mk-v2-linha--ios no-print" data-testid="mk-busca-da-lista">
+              {onSearchChange ? (
+                <div className="mg-toolbar__row mg-toolbar__row--search">
+                  <CadastroSearchPill
+                    value={searchValue}
+                    onChange={onSearchChange}
+                    onApply={onSearchApply}
+                    committedValue={searchCommittedValue}
+                    active={searchActive}
+                    placeholder={searchPlaceholder}
+                    suggestions={searchSuggestions}
+                    onPickSuggestion={onSearchSuggestionPick}
+                    doSistema
                   />
-                ) : null}
-                {maisOpcoesPopover}
-              </span>
+                </div>
+              ) : null}
+              {extraNaLinhaDaBusca ? <span className="mk-v2-linha__fim">{extraToolbar}</span> : null}
             </div>
           ) : null}
           {shellBody}
@@ -909,6 +957,7 @@ export default function CadastroListaChrome({
             onDuplicate && oneSelected
               ? { key: "duplicar", label: "Duplicar", icon: <Copy />, onSelect: onDuplicate }
               : null,
+            ...(extraToolbarNoFlutuante ?? []),
             onEdit && oneSelected
               ? { key: "editar", label: "Editar", icon: <Pencil />, onSelect: onEdit }
               : null,

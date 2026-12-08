@@ -116,10 +116,10 @@ export function ViewSwitch({ value, onChange, recordDisabled, cardsDisabled }) {
       {item("table", "Tabela", Table2, false, "Grade em tabela")}
       {item(
         "cards",
-        "Cards",
+        "Cartões",
         LayoutGrid,
         cardsDisabled,
-        cardsDisabled ? "Modo cards indisponível" : "Visualizar em cards",
+        cardsDisabled ? "Modo cartões indisponível" : "Ver em cartões",
       )}
     </div>
   );

@@ -63,7 +63,7 @@ Pelo caminho A ou B. Se qualquer leitura sair do esperado → **`RELEASE_BLOCKED
 ## 5. Merge e depois
 
 1. Só depois do §4, com o CI verde e a ordem do proprietário: merge da PR desta missão.
-2. Depois do deploy, o proprietário toca em **"Incluir lista de referência"** em Culturas. A mensagem esperada é "15 culturas completadas com os números do capim" (BRS Integra e Estilosantes ficam sem números).
+2. Depois do deploy, o proprietário toca em **"Incluir lista de referência"** em Culturas (no celular, ele fica no "⋯" do cabeçalho, pela D-PROD-491). A mensagem esperada é "15 culturas completadas com os números do capim" (BRS Integra e Estilosantes ficam sem números).
 3. No mapa (modo Ocupação ou Forragem), o botão mostra "Capim verde": a estação "TESTE" vale como verde desde 04/11.
 
 ## 6. Reversão (não executada em produção)

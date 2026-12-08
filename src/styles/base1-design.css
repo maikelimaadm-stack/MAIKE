@@ -127,6 +127,9 @@ body.b1-tela .mk-mhdr.mk-mhdr--edit:not(#mk-padrao){background:transparent !impo
      deles (36 + 10 + 44), para o título continuar no meio. */
   body.b1-tela .mk-mhdr:has(> [data-testid="botao-sincronizacao"] ~ [aria-haspopup="menu"]):not(#mk-padrao){grid-template-columns:90px minmax(0, 1fr) auto auto}
   body.b1-tela .mk-mhdr > [data-testid="botao-sincronizacao"]:not(#mk-padrao){width:36px;min-width:36px}
+  /* D-PROD-491: com o "⋯" da tela (as listas), os botões da direita ficam lado a lado na mesma linha, quantos forem;
+     o título fica no espaço do meio, centralizado nele. */
+  body.b1-tela .mk-mhdr:has(> .mk-mhdr__acao):not(#mk-padrao):not(#mk-a){grid-template-columns:44px minmax(0, 1fr);grid-auto-flow:column;grid-auto-columns:auto}
   body.b1-tela .mk-mhdr__back:not(#mk-padrao){width:44px;height:44px}
   body.b1-tela .mk-mhdr__main:not(#mk-padrao),
 body.b1-tela .mk-mhdr__center:not(#mk-padrao){align-items:center;text-align:center;padding:0}

@@ -34,6 +34,7 @@ import { useAbasNativasIos } from "@/lib/nativo/useAbasNativasIos";
 import { useMenuDoTopo, useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
 import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
+import MenuDaTelaNoTopo, { NOME_DO_MENU_DA_TELA } from "@/components/navigation/MenuDaTelaNoTopo";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -629,6 +630,12 @@ function LayoutShell({ children, currentPageName }) {
       else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
     },
   });
+  // D-PROD-491: o menu "⋯" da tela aberta (a lista publica o dela). No iPhone, o menu do sistema.
+  const menuDaTela = !mobileMenuOpen && !mobileRecord?.editing && shellMobile.menu?.itens?.length ? shellMobile.menu : null;
+  useMenuDoTopo(NOME_DO_MENU_DA_TELA, {
+    itens: menuDaTela?.itens ?? [],
+    aoEscolher: (id) => menuDaTela?.aoEscolher(id),
+  });
   useMenuDoTopo("empresa", {
     titulo: "Trocar empresa",
     itens: empresas.map((empresa) => ({
@@ -763,6 +770,7 @@ function LayoutShell({ children, currentPageName }) {
               {!mobileRecord?.editing && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}
             </span>
           </button>
+          {menuDaTela ? <MenuDaTelaNoTopo menu={menuDaTela} /> : null}
           <BotaoSincronizacao />
           {userMenu}
         </div>}

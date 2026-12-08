@@ -106,6 +106,16 @@ Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuve
 - Código nativo mudou: build novo (1.0 (17)) para o ✓ escuro e as barras escurecidas; o resto chega pela atualização
   automática.
 
+### O "⋯" das listas no cabeçalho (D-PROD-491)
+
+- No celular, a lista publica o menu dela (`usePublishMenuDaTela`, em `src/lib/mobileShellContext.jsx`) e o `Layout`
+  põe um "⋯" no cabeçalho (`MenuDaTelaNoTopo`, `data-topo-menu="lista"`). No iPhone a barra do sistema o lê e mostra o
+  menu do aparelho, com "Ver como" em linha e ✓ na forma atual; no site e no Android o mesmo menu abre na página.
+- Item novo de lista vai em `additionalMoreActions` (com `simbolo`, um símbolo do sistema, se quiser); botão próprio de
+  tela vai descrito em `extraToolbarNoMenu` (menu) ou `extraToolbarNoFlutuante` (botão flutuante). Nada a mais no
+  código nativo.
+- Sem código nativo novo: chega pela atualização automática em qualquer build a partir do 1.0 (15).
+
 ## Mapa do Google (D-PROD-366)
 
 O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. No app Android e iOS é o mapa **nativo**: o Google não cobra e o SDK guarda as imagens já vistas. No site é a versão web do mesmo plugin (Maps JavaScript API), cobrada por abertura do mapa e não por imagem.
