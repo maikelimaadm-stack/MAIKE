@@ -251,7 +251,7 @@ export const prepararMaoDeObra = async (tx, cli, processo, etapa, novas) => {
 
 // ─── gravar ──────────────────────────────────────────────────────────────────
 
-/** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {{cli: string, empresaId: string, apontamentoId: string}} alvo @param {Array<Record<string, any>>} linhas */
+/** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {{cli: string, empresaId: string, apontamentoId: string}} alvo @param {Array<any>} linhas */
 export const gravarMaquinas = async (tx, { cli, empresaId, apontamentoId }, linhas) => {
   if (!linhas.length) return;
   await tx.apontamentoAtividadeMaquina.createMany({
@@ -259,7 +259,7 @@ export const gravarMaquinas = async (tx, { cli, empresaId, apontamentoId }, linh
   });
 };
 
-/** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {{cli: string, empresaId: string, apontamentoId: string}} alvo @param {Array<Record<string, any>>} linhas */
+/** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {{cli: string, empresaId: string, apontamentoId: string}} alvo @param {Array<any>} linhas */
 export const gravarMaoDeObra = async (tx, { cli, empresaId, apontamentoId }, linhas) => {
   if (!linhas.length) return;
   await tx.apontamentoAtividadeMaoObra.createMany({
