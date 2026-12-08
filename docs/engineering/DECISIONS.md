@@ -13532,4 +13532,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/vidroToqueD473.test.js` (iPhone e Android de 6 GB com vidro; tokens; vidro nas opções, folha e janelas; abrir com mola só com `scale`/`opacity`; reduzir movimento; toque com mouse e dedo, botão grande, os que ficam fora; ligado na abertura sem perguntar pela plataforma). `designSystemVidroD462.test.js` passa a aceitar o vidro das opções, folhas e janelas e o limite de 2; `designSystemSelecaoNavegacaoD462.test.js` (N2 e N4) passa a conferir o vidro dos menus e da folha de baixo.
 - **Relatório:** [`MAIKE-VIDRO-TOQUE-TODOS-D473-REPORT.md`](./MAIKE-VIDRO-TOQUE-TODOS-D473-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-474 -->
+## D-PROD-474 — Os pontos em lote também escolhem os pastos e o depósito no próprio mapa; o mapa avisa quando a janela ficou numa versão antiga
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, depois da D-PROD-471 publicada ("você não resolveu o problema lá do cocho e depósito e bugs do mapa"; "quando vou selecionar área no mapa ela some da tela, não pode sumir, apenas sair os campos… igual quando vou adicionar um novo ponto"), com o print da tela antiga de seleção em branco · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** a `main` indicava `Próxima decisão: D-PROD-473`, reservada pela PR #567 (vidro e toque), que entrou antes desta; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-474, e a `main` passou a indicar a mesma (regra A5).
+
+- **O que o proprietário viu:** a tela antiga de seleção (`SelecaoAreasMapa`), em branco, depois de a D-PROD-471 estar publicada. Duas causas, as duas reais:
+  1. **a janela do site ficou na versão antiga.** O site instalado no computador não se atualiza sozinho: a janela aberta antes da publicação continua com o código velho até ser fechada e aberta de novo. Com ela velha, o arquivo da biblioteca do mapa do site (carregado só quando um mapa abre, D-PROD-426) não existe mais no servidor, e a tela mostrava "Mapa indisponível — o mapa ainda não carregou. Verifique a conexão", que manda olhar a internet quando o defeito é a versão;
+  2. **os pontos em lote ficaram de fora da D-PROD-471.** O formulário do ponto aberto no lote (D-PROD-405) não recebia a escolha no mapa e abria a tela antiga, por cima do Mapa Geral.
+- **Decisão 1 (lote):** o ponto aberto do lote escolhe no PRÓPRIO mapa, igual à janela de um ponto só (D-PROD-471): a mesma faixa ("Toque nos pastos no mapa · N pastos marcados · Concluir"), os pastos marcados em azul com "✓ Marcado", e para o depósito o mapa mostra só os depósitos.
+  - **celular:** o painel do lote encolhe para a faixa embaixo e o mapa aparece inteiro; o formulário continua montado, com o que já foi digitado;
+  - **computador:** o painel fica ao lado, com a faixa em cima. Durante a escolha o clique no mapa é do mapa (marca o pasto ou o depósito) e NÃO vira um ponto novo do lote; terminada a escolha, o clique volta a marcar pontos;
+  - voltar à lista, confirmar o ponto ou abrir outro ponto termina a escolha.
+- **Decisão 2 (versão antiga):** quando o arquivo do mapa não vem e HÁ internet, a mensagem passa a ser "Saiu uma versão nova do sistema e esta janela ficou na antiga. Feche e abra de novo (ou recarregue a página) para o mapa abrir." Sem internet continua a mensagem de sempre. A tela não se recarrega sozinha: a seleção antiga abre de dentro de um formulário, e recarregar jogaria fora o que a pessoa digitou.
+- **Contrato:** `PainelPontosEmLote` ganha `escolhaNoMapa` e `marcadosNaEscolha`; `EditorNoMapa` passa a ter um dono da escolha (a janela de um ponto ou o ponto aberto do lote) e desliga o mouse do desenho enquanto escolhe; a faixa virou o componente `FaixaEscolhaNoMapa`, um só para os dois lugares. `carregarMapLibre` lembra que o último pedido falhou (`mapLibreNaoVeio`).
+- **O que NÃO muda:** o Cadastro do Mapa em lista (aba Pontos) e o desenho antigo do cadastro não têm o Mapa Geral atrás e continuam com a tela de seleção de sempre. O site ainda não avisa sozinho que saiu versão nova (fica para uma missão própria).
+- **Paridade (R14):** igual no app, no site no computador e no site no celular; a diferença entre painel ao lado e painel embaixo é a de sempre do lote (mouse × toque).
+- **Conferência:** `tests/smoke/escolhaNoMapaEmLoteD474.test.jsx` (4 casos) e a tela de ensaio, no celular (390 × 844) e no computador (1440 × 900). Não foi aberto com a fazenda de verdade.
+
+<!-- Próxima decisão: D-PROD-475 -->
