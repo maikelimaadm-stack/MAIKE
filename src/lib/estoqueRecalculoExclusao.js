@@ -39,7 +39,7 @@ const rotuloDoMovimento = (m) => {
   if (ROTULO_TIPO[m?.tipo_detalhado]) return ROTULO_TIPO[m.tipo_detalhado];
   if (m?.origem_sistema === 'abastecimento_patrimonio') return 'Abastecimento';
   if (m?.origem_sistema === 'apontamento_atividade') return 'Atividade';
-  if (m?.origem_sistema === 'processo_area') return 'Processo';
+  if (m?.origem_sistema === 'processo_area') return 'Planejamento';
   if (typeof m?.tipo_detalhado === 'string' && m.tipo_detalhado.startsWith('estorno_')) return 'Estorno';
   return m?.tipo === 'Entrada' ? 'Entrada' : 'Saída';
 };

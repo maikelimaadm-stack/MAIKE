@@ -191,7 +191,7 @@ describe('ATIVIDADES-C — Processo na área', () => {
     const r = await aplicar(t, { modelo_processo_id: modelo.id, area_ids: [pasto.id], data_inicio: '2027-03-01' });
     assert.equal(r.statusCode, 409, r.body);
     assert.equal(r.json().code, 'PROCESSO_AREA_ABERTO_CONFLITO');
-    assert.match(r.json().message, /a área Pasto 1 já tem processo aberto: REFORMA COMPLETA DE PASTAGEM, início 05\/01\/2027/);
+    assert.match(r.json().message, /a área Pasto 1 já tem planejamento aberto: REFORMA COMPLETA DE PASTAGEM, início 05\/01\/2027/);
     assert.equal(r.json().details.processo_id, primeiro.id);
 
     // O banco também segura (índice único parcial), mesmo sem passar pelo serviço.

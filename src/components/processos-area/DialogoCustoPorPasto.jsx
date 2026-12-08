@@ -16,7 +16,7 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
       aberto={aberto}
       onFechar={onFechar}
       titulo="Custo por pasto"
-      descricao="Soma de todos os processos de cada área: produtos gastos, máquinas e mão de obra."
+      descricao="Soma de todos os planejamentos de cada área: produtos gastos, máquinas e mão de obra."
       testId="dialogo-custo-por-pasto"
       rodape={
         <button type="button" className="tb-btn" onClick={onFechar}>
@@ -26,7 +26,7 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
     >
       {linhas.length === 0 ? (
         <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="custo-por-pasto-vazio">
-          Nenhum processo com custo.
+          Nenhum planejamento com custo.
         </p>
       ) : (
         <div className="min-w-0 overflow-x-auto">
@@ -34,7 +34,7 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
             <thead>
               <tr className="text-left text-[var(--mg-text-2,#475569)]">
                 <th className="py-1 pr-2">Área</th>
-                <th className="py-1 pr-2 text-right">Processos</th>
+                <th className="py-1 pr-2 text-right">Planejamentos</th>
                 <th className="py-1 pr-2 text-right">Produtos</th>
                 <th className="py-1 pr-2 text-right">Máquinas</th>
                 <th className="py-1 pr-2 text-right">Mão de obra</th>

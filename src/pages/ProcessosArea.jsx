@@ -21,6 +21,7 @@ import TabelaProcessosArea, {
 } from "@/components/processos-area/TabelaProcessosArea";
 import DialogoCancelarProcesso from "@/components/processos-area/DialogoCancelarProcesso";
 import DialogoCustoPorPasto from "@/components/processos-area/DialogoCustoPorPasto";
+import { DialogoProdutosPrevistos } from "@/components/processos-area/ProdutosPrevistos";
 import {
   DialogoConfirmarEtapa,
   DialogoLancarEtapa,
@@ -57,6 +58,7 @@ import {
   pularEtapa,
   desfazerPuloEtapa,
   reabrirEtapa,
+  trocarProdutosPrevistos,
 } from "@/services/tarefaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
@@ -73,6 +75,7 @@ const TEXTOS_DA_ACAO = Object.freeze({
   pular: { ok: "Etapa pulada", falha: "Não foi possível pular a etapa." },
   desfazer: { ok: "Pulo desfeito", falha: "Não foi possível desfazer o pulo." },
   reabrir: { ok: "Etapa reaberta", falha: "Não foi possível reabrir a etapa." },
+  produtos: { ok: "Produtos previstos gravados", falha: "Não foi possível gravar os produtos previstos." },
 });
 
 /**
@@ -105,12 +108,6 @@ export default function ProcessosArea() {
 
   // ATIVIDADES-E1: as opções das linhas de produto do Lançar (só quando a janela de lançar/editar está aberta).
   const precisaOpcoesProduto = dialogoEtapa?.tipo === "lancar" || dialogoEtapa?.tipo === "editar";
-  const { data: produtosDaFazenda = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-produtos", empresaId],
-    queryFn: () => listarProdutosParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && precisaOpcoesProduto,
-    staleTime: 60_000,
-  });
   const { data: depositos = [] } = useQuery({
     queryKey: ["processos-area-opcoes-locais"],
     queryFn: () => listarDepositosParaProcesso(),
@@ -191,17 +188,17 @@ export default function ProcessosArea() {
     queryKey: [QUERY_RAIZ, empresaId, "lista", situacao, modeloFiltro, setorFiltro, atrasoFiltro],
     fetchAll,
     duplicateLabelField: "area_nome",
-    exportFileName: "processos.csv",
+    exportFileName: "planejamentos.csv",
     exportColumns: colunas,
     getExportFieldValue: (/** @type {any} */ item, /** @type {string} */ colId) => getProcessoAreaFieldValue(item, colId),
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? [item.area_nome, item.modelo_processo_nome].filter(Boolean).join(" · ") || "Processo" : "Novo processo",
+      item?.id ? [item.area_nome, item.modelo_processo_nome].filter(Boolean).join(" · ") || "Planejamento" : "Novo planejamento",
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ p) =>
       [p.area_nome, p.setor_nome, p.modelo_processo_nome, p.observacao].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ p) => ({
       id: String(p.id),
-      label: p.area_nome || "Processo",
+      label: p.area_nome || "Planejamento",
       secondary: p.modelo_processo_nome || undefined,
     }),
     matchRowId: (/** @type {any} */ p, /** @type {string} */ id) => String(p.id) === String(id),
@@ -210,6 +207,17 @@ export default function ProcessosArea() {
       rows.find((/** @type {any} */ p) => String(p.id) === String(id)),
     onSubmitRecord: (/** @type {object} */ data) => submitRef.current(data),
     onRequestDeleteMutation: (/** @type {string[]} */ ids) => deleteRef.current(ids),
+  });
+
+  // ATIVIDADES-E1: os produtos ativos da fazenda, para as linhas de produto do Lançar. Planejamento: também para os
+  // produtos previstos (no "Novo" e na janela "Produtos previstos" da etapa).
+  const formularioNovoAberto = Boolean(controller.showForm) && !controller.editingItem?.id;
+  const precisaProdutosPrevistos = dialogoEtapa?.tipo === "produtos" || formularioNovoAberto;
+  const { data: produtosDaFazenda = [] } = useQuery({
+    queryKey: ["processos-area-opcoes-produtos", empresaId],
+    queryFn: () => listarProdutosParaProcesso(String(empresaId)),
+    enabled: Boolean(empresaId) && (precisaOpcoesProduto || precisaProdutosPrevistos),
+    staleTime: 60_000,
   });
 
   // Trocar de fazenda: o processo aberto, a seleção, a busca e os filtros de Modelo e Setor são da fazenda anterior.
@@ -261,9 +269,9 @@ export default function ProcessosArea() {
       const lista = Array.isArray(criados) ? criados : [];
       if (lista.length === 1 && lista[0]?.id) abrirGravado(lista[0]);
       else controller.recordHelpers.closeForm();
-      notifySuccess("Sucesso", lista.length > 1 ? `${lista.length} processos criados` : "Processo criado");
+      notifySuccess("Sucesso", lista.length > 1 ? `${lista.length} planejamentos criados` : "Planejamento criado");
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o processo.")),
+    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o planejamento.")),
   });
 
   const updateMutation = useMutation({
@@ -283,9 +291,9 @@ export default function ProcessosArea() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Processo atualizado");
+      notifySuccess("Sucesso", "Planejamento atualizado");
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o processo.")),
+    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o planejamento.")),
   });
 
   const cancelMutation = useMutation({
@@ -305,9 +313,9 @@ export default function ProcessosArea() {
         });
         controller.recordHelpers.bumpFormEpoch?.();
       }
-      notifySuccess("Sucesso", "Processo cancelado");
+      notifySuccess("Sucesso", "Planejamento cancelado");
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível cancelar o processo.")),
+    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível cancelar o planejamento.")),
   });
 
   const deleteMutation = useMutation({
@@ -326,7 +334,7 @@ export default function ProcessosArea() {
         }
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Processo excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Planejamento excluído" });
       }
       const comLancamento = bloqueados.filter((b) => b.code === API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED).length;
       if (comLancamento) {
@@ -334,7 +342,7 @@ export default function ProcessosArea() {
           "Atenção",
           comLancamento === 1
             ? new ApiError(API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED).message
-            : `${comLancamento} processos têm lançamento e não podem ser excluídos. Exclua os lançamentos ou cancele os processos.`,
+            : `${comLancamento} planejamentos têm lançamento e não podem ser excluídos. Exclua os lançamentos ou cancele os planejamentos.`,
         );
       }
       if (bloqueados.length > comLancamento) {
@@ -342,8 +350,8 @@ export default function ProcessosArea() {
         notifyError(
           "Atenção",
           outros === 1
-            ? "1 processo não pôde ser excluído. Atualize a lista e tente de novo."
-            : `${outros} processos não puderam ser excluídos. Atualize a lista e tente de novo.`,
+            ? "1 planejamento não pôde ser excluído. Atualize a lista e tente de novo."
+            : `${outros} planejamentos não puderam ser excluídos. Atualize a lista e tente de novo.`,
         );
       }
     },
@@ -383,6 +391,7 @@ export default function ProcessosArea() {
       if (tipo === "excluir") return excluirApontamento({ processoId, apontamentoId });
       if (tipo === "pular") return pularEtapa({ processoId, etapaId, motivo });
       if (tipo === "desfazer") return desfazerPuloEtapa({ processoId, etapaId });
+      if (tipo === "produtos") return trocarProdutosPrevistos({ processoId, etapaId, produtos: dados.produtos ?? [] });
       return reabrirEtapa({ processoId, etapaId });
     },
     onMutate: () => setErroDialogoEtapa(null),
@@ -431,7 +440,7 @@ export default function ProcessosArea() {
     }
     if (controller.editingItem?.id) {
       if (/** @type {any} */ (controller.editingItem).situacao !== SITUACAO_ABERTO) {
-        notifyWarning("Atenção", "Só o processo aberto pode ser editado.");
+        notifyWarning("Atenção", "Só o planejamento aberto pode ser editado.");
         return;
       }
       updateMutation.mutate({ id: controller.editingItem.id, data, empresaId });
@@ -456,7 +465,7 @@ export default function ProcessosArea() {
   /** Editar só o processo ABERTO (o concluído e o cancelado não são editados). */
   const editarSelecionado = () => {
     if (alvo && !alvoAberto) {
-      notifyWarning("Atenção", "Só o processo aberto pode ser editado.");
+      notifyWarning("Atenção", "Só o planejamento aberto pode ser editado.");
       return false;
     }
     return controller.handleEditSelected();
@@ -482,7 +491,7 @@ export default function ProcessosArea() {
   if (podeGravar && alvoAberto && !controller.isEditing) {
     acoesDoMenu.push({
       key: "cancelar-processo",
-      label: "Cancelar processo",
+      label: "Cancelar planejamento",
       disabled: cancelMutation.isPending,
       onSelect: () => setCancelando(alvo),
     });
@@ -499,14 +508,14 @@ export default function ProcessosArea() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os processos. Verifique sua conexão e tente novamente.",
+        "Não foi possível carregar os planejamentos. Verifique sua conexão e tente novamente.",
       ),
     [controller.listaQueryError],
   );
 
   const aviso = empresaId ? null : (
     <AvisoGestao testId="processos-area-sem-fazenda">
-      Selecione uma fazenda no topo da tela para ver e criar processos.
+      Selecione uma fazenda no topo da tela para ver e criar planejamentos.
     </AvisoGestao>
   );
 
@@ -568,6 +577,7 @@ export default function ProcessosArea() {
             abrirDialogoEtapa({ tipo: "editar", processo: processoDoRegistro, etapa, apontamento }),
           onExcluirApontamento: (/** @type {any} */ etapa, /** @type {any} */ apontamento) =>
             abrirDialogoEtapa({ tipo: "excluir", processo: processoDoRegistro, etapa, apontamento }),
+          onProdutosPrevistos: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "produtos", processo: processoDoRegistro, etapa }),
         }
       : null;
 
@@ -592,6 +602,18 @@ export default function ProcessosArea() {
           funcionarios={funcionarios}
           lerLeitura={lerLeituraDaMaquina}
           onConfirmar={(dados) => enviarDialogoEtapa({ dados })}
+        />
+      );
+    }
+    if (tipo === "produtos") {
+      return (
+        <DialogoProdutosPrevistos
+          key={chave}
+          {...comum}
+          processo={processo}
+          etapa={etapa}
+          produtosDaFazenda={produtosDaFazenda}
+          onConfirmar={(produtos) => enviarDialogoEtapa({ dados: { produtos } })}
         />
       );
     }
@@ -640,8 +662,8 @@ export default function ProcessosArea() {
   return (
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
-        workspaceTitle="Processos"
-        searchPlaceholder="Buscar processos…"
+        workspaceTitle="Planejamento"
+        searchPlaceholder="Buscar planejamentos…"
         formId={FORMULARIO_PROCESSO_AREA_ID}
         columnsForCardsToolbar={colunas}
         controller={screenController}
@@ -654,9 +676,9 @@ export default function ProcessosArea() {
         additionalMoreActions={acoesDoMenu.length ? acoesDoMenu : null}
         deleteDialog={{
           title: "Confirmar exclusão",
-          descriptionOne: "Deseja realmente excluir este processo? As etapas saem junto.",
+          descriptionOne: "Deseja realmente excluir este planejamento? As etapas saem junto.",
           descriptionMany: (/** @type {number} */ n) =>
-            `Deseja realmente excluir ${n} processos selecionados? As etapas saem junto.`,
+            `Deseja realmente excluir ${n} planejamentos selecionados? As etapas saem junto.`,
         }}
         recordForm={
           <FormularioProcessoArea
@@ -674,6 +696,7 @@ export default function ProcessosArea() {
             onCancel={controller.cancelForm}
             acoesEtapas={acoesEtapas}
             ocupadoEtapas={etapaMutation.isPending}
+            produtosDaFazenda={produtosDaFazenda}
           />
         }
         listSlot={
@@ -682,7 +705,7 @@ export default function ProcessosArea() {
             processos={controller.visibleRows}
             colunas={colunas}
             storageKey={chaveDasColunas(mostrarCusto)}
-            emptyText={empresaId ? "Nenhum processo encontrado" : "Selecione uma fazenda"}
+            emptyText={empresaId ? "Nenhum planejamento encontrado" : "Selecione uma fazenda"}
             onEdit={controller.handleEdit}
             onDelete={controller.handleRequestDelete}
             isLoading={controller.isLoading}

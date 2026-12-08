@@ -20,6 +20,11 @@ import {
   textoDoAtraso,
 } from "@/components/processos-area/opcoesProcessoArea";
 import EtapasDoProcesso from "@/components/processos-area/EtapasDoProcesso";
+import {
+  EditorProdutosPrevistos,
+  faltandoNasLinhas,
+  linhaDeEnvio,
+} from "@/components/processos-area/ProdutosPrevistos";
 
 export const FORMULARIO_PROCESSO_AREA_ID = "formulario-processo-area-base1";
 
@@ -37,13 +42,29 @@ const naOrdem = (etapas) =>
   [...(Array.isArray(etapas) ? etapas : [])].sort((a, b) => Number(a?.ordem ?? 0) - Number(b?.ordem ?? 0));
 
 /**
- * ATIVIDADES-C — lista só de leitura das etapas com a data prevista (calculada, nunca gravada).
- * @param {{ etapas: any[], dataInicio: string, comObservacao?: boolean }} props
+ * @typedef {{
+ *   porEtapa: Record<string, any[]>, onChange: (ordem: number, linhas: any[]) => void, produtosDaFazenda: any[],
+ *   hectares: number|null, rotuloTotal: string, aviso: string, enviando: boolean, invalidos: string[],
+ * }} PrevistosDoNovo
  */
-function EtapasComDatas({ etapas, dataInicio, comObservacao = false }) {
+
+/**
+ * ATIVIDADES-C — lista só de leitura das etapas com a data prevista (calculada, nunca gravada).
+ * No "Novo", com `previstos`: embaixo de cada etapa cujo tipo pede produto, os produtos previstos do planejamento
+ * (começam vazios; nada vem do modelo) e o total previsto (dose × área trabalhada, só leitura).
+ * @param {{ etapas: any[], dataInicio: string, comObservacao?: boolean, previstos?: PrevistosDoNovo | null }} props
+ */
+function EtapasComDatas({ etapas, dataInicio, comObservacao = false, previstos = null }) {
   const datas = datasPrevistasDasEtapas(dataInicio, etapas);
+  const colunas = comObservacao ? 4 : 3;
+  const algumaPede = Boolean(previstos) && etapas.some((e) => e?.pede_produto === true);
   return (
-    <section className="col-span-12 min-w-0 overflow-x-auto" aria-label="Etapas do processo" data-testid="processo-area-etapas">
+    <section className="col-span-12 min-w-0 overflow-x-auto" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
+      {algumaPede && previstos?.aviso ? (
+        <p className="mb-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-previstos-aviso">
+          {previstos.aviso}
+        </p>
+      ) : null}
       {etapas.length === 0 ? (
         <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-sem-etapas">
           Escolha o modelo para ver as etapas.
@@ -59,16 +80,41 @@ function EtapasComDatas({ etapas, dataInicio, comObservacao = false }) {
             </tr>
           </thead>
           <tbody>
-            {etapas.map((etapa, n) => (
-              <tr key={etapa?.id ?? `${etapa?.ordem}-${n}`} className="border-t border-slate-100" data-testid={`processo-area-etapa-${n}`}>
-                <td className="py-1 pr-2 tabular-nums">{n + 1}</td>
-                <td className="py-1 pr-2 uppercase">{etapa?.tipo_atividade_nome || "—"}</td>
-                <td className="py-1 pr-2 tabular-nums" data-testid={`processo-area-etapa-${n}-data`}>
-                  {formatarData(datas[n]) || "—"}
-                </td>
-                {comObservacao ? <td className="py-1 uppercase">{etapa?.observacao || ""}</td> : null}
-              </tr>
-            ))}
+            {etapas.map((etapa, n) => {
+              const ordem = Number(etapa?.ordem ?? n + 1);
+              const comPrevistos = Boolean(previstos) && etapa?.pede_produto === true;
+              return (
+                <React.Fragment key={etapa?.id ?? `${etapa?.ordem}-${n}`}>
+                  <tr className="border-t border-slate-100" data-testid={`processo-area-etapa-${n}`}>
+                    <td className="py-1 pr-2 tabular-nums">{n + 1}</td>
+                    <td className="py-1 pr-2 uppercase">{etapa?.tipo_atividade_nome || "—"}</td>
+                    <td className="py-1 pr-2 tabular-nums" data-testid={`processo-area-etapa-${n}-data`}>
+                      {formatarData(datas[n]) || "—"}
+                    </td>
+                    {comObservacao ? <td className="py-1 uppercase">{etapa?.observacao || ""}</td> : null}
+                  </tr>
+                  {comPrevistos && previstos ? (
+                    <tr data-testid={`processo-area-etapa-${n}-previstos-novo`}>
+                      <td />
+                      <td colSpan={colunas - 1} className="pb-2 pr-2">
+                        <p className="mb-1 text-[11px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Produtos previstos</p>
+                        <EditorProdutosPrevistos
+                          linhas={previstos.porEtapa[String(ordem)] ?? []}
+                          onChange={(linhas) => previstos.onChange(ordem, linhas)}
+                          produtosDaFazenda={previstos.produtosDaFazenda}
+                          hectares={previstos.hectares}
+                          rotuloTotal={previstos.rotuloTotal}
+                          enviando={previstos.enviando}
+                          invalidos={previstos.invalidos}
+                          prefixo={`previstos.${ordem}`}
+                          testId={`processo-area-etapa-${n}-previstos`}
+                        />
+                      </td>
+                    </tr>
+                  ) : null}
+                </React.Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -86,12 +132,16 @@ function EtapasComDatas({ etapas, dataInicio, comObservacao = false }) {
  * - Editar (só aberto): só a data de início, a área trabalhada e a observação; as datas mudam na hora.
  * - ATIVIDADES-D: na consulta, as etapas com o que foi lançado (`EtapasDoProcesso`): situação, feito, atraso e as ações
  *   que o servidor libera em cada etapa (`acoesEtapas`); o fim e o atraso vêm do servidor.
+ * - Planejamento: no "Novo", cada etapa cujo tipo pede produto ganha "Adicionar produto" (produto da fazenda e
+ *   dose/ha). Começa vazio (o modelo é só a atividade). O total previsto (só leitura) é dose × área trabalhada: com UMA
+ *   área, a área trabalhada; com várias, a soma dos ha das áreas escolhidas (cada área recebe a mesma dose/ha).
  *
  * @param {{
  *   initialData?: any, modelos?: any[], areas?: any[], processos?: any[], isEditing?: boolean,
  *   onSubmit: (dados: object) => void, onCancel?: () => void, variant?: string, toolbarActions?: boolean,
  *   isSubmitting?: boolean, readOnly?: boolean,
  *   acoesEtapas?: import("@/components/processos-area/EtapasDoProcesso").AcoesDasEtapas | null, ocupadoEtapas?: boolean,
+ *   produtosDaFazenda?: any[],
  * }} props
  */
 export default function FormularioProcessoArea({
@@ -108,6 +158,7 @@ export default function FormularioProcessoArea({
   readOnly = false,
   acoesEtapas = null,
   ocupadoEtapas = false,
+  produtosDaFazenda = [],
 }) {
   const embedded = variant === "embedded";
   const gravado = Boolean(initialData?.id);
@@ -120,6 +171,9 @@ export default function FormularioProcessoArea({
     area_trabalhada_ha: textoDoNumero(initialData?.area_trabalhada_ha),
     observacao: initialData?.observacao || "",
   }));
+  // Os produtos previstos do "Novo", por ordem da etapa do modelo. Começam vazios; trocar o modelo zera.
+  const [previstos, setPrevistos] = useState(/** @type {Record<string, any[]>} */ ({}));
+  const [previstosInvalidos, setPrevistosInvalidos] = useState(/** @type {string[]} */ ([]));
 
   /** Só os modelos ativos entram no "Novo". */
   const modelosAtivos = useMemo(
@@ -153,6 +207,8 @@ export default function FormularioProcessoArea({
     const novo = modelos.find((m) => String(m.id) === String(id)) ?? null;
     const servem = new Set(areasQueServem(areas, novo, processos).map((a) => String(a.id)));
     setInvalidFields((prev) => prev.filter((f) => f !== "modelo_processo_id"));
+    setPrevistos({});
+    setPrevistosInvalidos([]);
     setFormData((prev) => {
       const areaIds = prev.area_ids.filter((a) => servem.has(a));
       const unica = areaIds.length === 1 ? areasPorId.get(areaIds[0]) : null;
@@ -173,6 +229,34 @@ export default function FormularioProcessoArea({
   };
 
   const mostraAreaTrabalhada = gravado || formData.area_ids.length === 1;
+
+  // O total previsto do "Novo": dose × a área trabalhada (UMA área) ou × a soma dos ha das áreas escolhidas.
+  const quantasAreas = formData.area_ids.length;
+  const hectaresDoTotal = (() => {
+    if (quantasAreas === 1) return parseDecimalPtBR(formData.area_trabalhada_ha);
+    if (quantasAreas === 0) return null;
+    return formData.area_ids.reduce((soma, id) => soma + (Number(areasPorId.get(id)?.tamanho_hectares) || 0), 0) || null;
+  })();
+  const etapasQuePedem = !gravado ? etapas.filter((e) => e?.pede_produto === true) : [];
+  /** @type {PrevistosDoNovo | null} */
+  const previstosDoNovo = !gravado
+    ? {
+        porEtapa: previstos,
+        onChange: (ordem, linhas) => {
+          setPrevistosInvalidos([]);
+          setPrevistos((prev) => ({ ...prev, [String(ordem)]: linhas }));
+        },
+        produtosDaFazenda,
+        hectares: hectaresDoTotal,
+        rotuloTotal: quantasAreas > 1 ? `Total previsto (${quantasAreas} áreas)` : "Total previsto",
+        aviso:
+          quantasAreas > 1
+            ? `Os produtos previstos valem para cada área escolhida. O total previsto soma as ${quantasAreas} áreas (dose × ha de cada área).`
+            : "",
+        enviando: travado,
+        invalidos: previstosInvalidos,
+      }
+    : null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -206,6 +290,16 @@ export default function FormularioProcessoArea({
         return;
       }
     }
+    // Os produtos previstos de cada etapa que pede produto (os de etapa que não pede não existem: o editor não aparece).
+    const faltandoPrevistos = etapasQuePedem.flatMap((e) => faltandoNasLinhas(previstos[String(e.ordem)] ?? [], `previstos.${e.ordem}`));
+    if (faltandoPrevistos.length) {
+      setPrevistosInvalidos(faltandoPrevistos);
+      notifyWarning("Atenção", "Confira os produtos previstos: escolha o produto (uma vez só por etapa) e a dose maior que zero.");
+      return;
+    }
+    const produtos = etapasQuePedem.flatMap((e) =>
+      (previstos[String(e.ordem)] ?? []).map((l) => ({ etapa: Number(e.ordem), ...linhaDeEnvio(l) })),
+    );
     const observacao = String(formData.observacao || "").trim().toUpperCase();
     if (gravado) {
       onSubmit({
@@ -221,6 +315,7 @@ export default function FormularioProcessoArea({
       data_inicio: formData.data_inicio,
       ...(areaTrabalhada !== null ? { area_trabalhada_ha: areaTrabalhada } : {}),
       observacao,
+      ...(produtos.length ? { produtos } : {}),
     });
   };
 
@@ -279,7 +374,7 @@ export default function FormularioProcessoArea({
             dica={
               modelo && areasOferecidas.length === 0 ? (
                 <p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-sem-areas">
-                  Nenhuma área ativa desta fazenda serve para este modelo sem processo aberto.
+                  Nenhuma área ativa desta fazenda serve para este modelo sem planejamento aberto.
                 </p>
               ) : null
             }
@@ -389,7 +484,7 @@ export default function FormularioProcessoArea({
           datasCalculadas={datasPrevistasDasEtapas(formData.data_inicio, etapas)}
         />
       ) : (
-        <EtapasComDatas etapas={etapas} dataInicio={formData.data_inicio} comObservacao={gravado} />
+        <EtapasComDatas etapas={etapas} dataInicio={formData.data_inicio} comObservacao={gravado} previstos={previstosDoNovo} />
       )}
 
       {!toolbarActions ? (
@@ -403,7 +498,7 @@ export default function FormularioProcessoArea({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={gravado ? (isEditing ? "Editar Processo" : "Processo") : "Novo Processo"}
+      title={gravado ? (isEditing ? "Editar Planejamento" : "Planejamento") : "Novo Planejamento"}
     >
       {formBody}
     </CadastroFormShell>

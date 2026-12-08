@@ -39,6 +39,7 @@ import {
   pularEtapaProcessoArea,
   desfazerPuloEtapaProcessoArea,
   reabrirEtapaProcessoArea,
+  trocarProdutosPrevistosProcessoArea,
   listarOpcoesProdutosProcesso,
   listarOpcoesLocaisProcesso,
   listarOpcoesRecursosProcesso,
@@ -188,6 +189,9 @@ export const excluirApontamento = ({ processoId, apontamentoId }) => excluirApon
 export const pularEtapa = ({ processoId, etapaId, motivo }) => pularEtapaProcessoArea(processoId, etapaId, motivo);
 export const desfazerPuloEtapa = ({ processoId, etapaId }) => desfazerPuloEtapaProcessoArea(processoId, etapaId);
 export const reabrirEtapa = ({ processoId, etapaId }) => reabrirEtapaProcessoArea(processoId, etapaId);
+/** Os produtos previstos da etapa do planejamento: troca a lista inteira. */
+export const trocarProdutosPrevistos = ({ processoId, etapaId, produtos }) =>
+  trocarProdutosPrevistosProcessoArea(processoId, etapaId, produtos);
 
 // ATIVIDADES-E1 — produtos ativos da fazenda (com a unidade de estoque) e depósitos ativos.
 /** @param {string} empresaId */

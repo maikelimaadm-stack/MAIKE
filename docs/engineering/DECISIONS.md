@@ -13877,4 +13877,31 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/barrasDoSistemaD488.test.jsx` (as cores do Salvar e do Concluir vêm do Design System; o que está por cima da âncora; o pedido em cada caso, com e sem o app novo; o topo escurece e volta claro na hora; as abas escurecem; menu que trava a página; o código nativo e os nomes). `tests/smoke/topoNativoIosD482.test.jsx` T7 atualizado: a janela esconde a barra sem trazer o cabeçalho antigo.
 - **Relatório:** [`MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md`](./MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-489 -->
+## D-PROD-489 — Atividades: o modelo de processo é só a sequência de atividades; os produtos previstos, o custo e a carência ficam no Planejamento
+
+**Data:** 2026-12-08 · **Origem:** o proprietário: "Produtos previstos seria lá em planejamento. Modelo de processo seria apenas a atividade." Corrige a D-PROD-472 (fatia E1) neste ponto.
+
+> **Numeração:** a D-PROD-487 entrou na `main` pela PR #582 e a D-PROD-488 pela PR #583; a `main` indica `Próxima decisão: D-PROD-489`. Esta fica com a **D-PROD-489** e o marcador passa a D-PROD-490. Conferir de novo antes do merge (regra A5).
+
+- **Duas coisas, dois nomes:**
+  1. **Modelo de processo** (cadastro): nome, vale para, descrição, ativo e as etapas em ordem (tipo de atividade · dias depois da anterior · observação). Sem produto, dose, área, data nem custo.
+  2. **Planejamento**: o modelo aplicado numa área, com data. Aqui ficam os produtos previstos de cada etapa (produto + dose/ha), o lançamento, o custo (F1) e a carência (F2).
+- **Corrige a D-PROD-472:** os produtos previstos saem do modelo.
+  - O servidor do modelo não lê nem grava mais `ModeloProcessoEtapaProduto`. Se o corpo trouxer `produtos` numa etapa, ele **ignora**: aceita e não grava nada. O app instalado com versão antiga ainda manda `produtos: []`, e recusar quebraria o salvamento do modelo.
+  - A tabela fica parada, sem leitura e sem escrita. Em produção tem **0 linhas**. Apagar é outra PR, só com o GO do proprietário.
+- **Produtos previstos no Planejamento** (tabela `ProcessoAreaEtapaProduto`, que já existe):
+  - No "Novo planejamento", a etapa cujo tipo pede produto ganha "Adicionar produto". A lista começa vazia: nada é copiado do modelo.
+  - Com várias áreas, os produtos valem para todas: uma cópia por área, na mesma transação. Se uma área falhar, nenhuma é criada.
+  - Depois de criado, a rota nova `PUT /processos-area/:id/etapas/:etapaId/produtos` troca a lista da etapa (incluir, trocar a dose, remover). Só com o planejamento ABERTO e a etapa nem FEITA nem PULADA, com a mesma permissão de editar.
+  - Regras: o tipo da etapa pede produto; produto da fazenda e ativo; sem repetir na etapa; dose maior que zero, com até 4 casas; até 20 por etapa.
+  - O total previsto (dose × área trabalhada) aparece só para leitura.
+  - Planejamento que já existe continua com os produtos que tem; nada é recalculado.
+  - O lançamento (E1) continua igual: sugere os produtos previstos da etapa do planejamento e dá baixa no estoque pelo que foi gasto.
+- **Nome na tela:** a tela "Processos" (Manejo) passa a se chamar **"Planejamento"**: menu, título, "Novo planejamento", mensagens e erros. "Modelos de Processo" não muda.
+  - Não mudam tabela, coluna, rota, id de menu (`pec-processos`), id de permissão, arquivo nem função.
+  - O rótulo da origem no estoque também passa a "Planejamento".
+- **Sem migration.** Custo previsto: não agora.
+- **Paridade (R14):** o mesmo no app, no site no computador e no site no celular.
+- **Relatório:** [`MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md`](./MAIKE-ATIVIDADES-PLANEJAMENTO-PRODUTOS-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-490 -->
