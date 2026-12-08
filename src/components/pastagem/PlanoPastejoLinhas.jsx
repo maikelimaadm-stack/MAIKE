@@ -2,7 +2,7 @@ import React from "react";
 import { formatarDia } from "@/lib/diaCivil";
 import { MESES, ROTULO_EPOCA, ROTULO_MES } from "@/domain/pastagem/massaDeForragem";
 import { DIAS_MEDICAO_PLANO, DIAS_PASTEJO_MAXIMO } from "@/domain/pastagem/planejamentoPastejo";
-import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE } from "@/domain/pastagem/capacidadeDoPasto";
+import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE, textoDaEstimativa } from "@/domain/pastagem/capacidadeDoPasto";
 import { Linha } from "@/components/mapa/detalhes-lote/blocos";
 
 const fmtInt = (/** @type {number} */ v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
@@ -58,8 +58,8 @@ export const textoOrigemCrescimento = (crescimento) => {
 };
 
 /**
- * D-PROD-465: a capacidade do pasto, em uma frase: de onde vem (medida nele ou cadastrada), o total e quanto está
- * ocupado.
+ * D-PROD-465: a capacidade do pasto, em uma frase: de onde vem (medida nele, cadastrada ou, D-PROD-475, estimada pelo
+ * capim), o total e quanto está ocupado.
  * @param {any} plano
  */
 export const textoCapacidade = (plano) => {
@@ -71,6 +71,12 @@ export const textoCapacidade = (plano) => {
     // D-PROD-470: o rendimento do pasto (medido × esperado nos mesmos dias) e o crescimento do mês.
     partes.push(
       `medida: rende ${fmtInt((cap.rendimento ?? 0) * 100)}% do esperado para o capim (cresceu ${fmtDec(cap.medidoKgHaDia ?? 0)} kg/dia onde o esperado era ${fmtDec(cap.esperadoKgHaDia ?? 0)}, ${n} ${n === 1 ? "par" : "pares"} de medições em ${diasTexto(cap.dias)})`,
+      `neste mês: ${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`,
+    );
+  } else if (cap.origem === "ESTIMADA") {
+    // D-PROD-475: sem medição do pasto, a curva do capim (o que a Embrapa espera dele).
+    partes.push(
+      `${textoDaEstimativa(cap.estimativa)}, ainda sem medição deste pasto`,
       `neste mês: ${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`,
     );
   } else {
@@ -169,9 +175,18 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
         />
       ) : null}
       {plano.capacidade ? (
-        <Linha data-testid="plano-capacidade" rotulo="Capacidade do pasto" sub={textoCapacidade(plano)} valor={valorCapacidade(plano.capacidade)} />
+        <Linha
+          data-testid="plano-capacidade"
+          rotulo={plano.capacidade.origem === "ESTIMADA" ? "Capacidade estimada" : "Capacidade do pasto"}
+          sub={textoCapacidade(plano)}
+          valor={valorCapacidade(plano.capacidade)}
+        />
       ) : plano.pasto ? (
         <Linha data-testid="plano-capacidade" rotulo="Capacidade do pasto" sub={plano.faltaCapacidade?.texto || TEXTO_SEM_CAPACIDADE} valor="—" />
+      ) : null}
+      {/* D-PROD-475: com a estimada, o que medir para ajustar ao pasto (a próxima entrada do gado). */}
+      {plano.capacidade?.origem === "ESTIMADA" && plano.faltaCapacidade?.texto ? (
+        <Linha data-testid="plano-ajustar" rotulo="Ajustar ao seu pasto" sub={plano.faltaCapacidade.texto} />
       ) : null}
       {/* D-PROD-470: quantos UA cabem em cada época do ano (o esperado do capim × o rendimento do pasto). */}
       {(plano.capacidade?.epocas ?? []).map((e) => (

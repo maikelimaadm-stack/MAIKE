@@ -167,8 +167,8 @@ export const STATUS_OCUPACAO = Object.freeze(['Disponível', 'Médio', 'Alto', '
  * - Com cabeças, capacidade e peso: UA atual / capacidade, nas mesmas faixas
  *   dos Insights do Mapa (até 70% "Médio", até 110% "Alto", acima
  *   "Sobrepastoreado"). D-PROD-465: com `capacidades` (a de cada pasto, de
- *   `capacidadesDaFazenda`: pelo crescimento medido nele, ou a digitada no
- *   cadastro) vale ela; pasto fora de `capacidades` fica sem capacidade. Sem
+ *   `capacidadesDaFazenda`: pelo crescimento medido nele, a digitada no
+ *   cadastro ou, D-PROD-475, a estimada pelo capim) vale ela; pasto fora de `capacidades` fica sem capacidade. Sem
  *   `capacidades`, vale a digitada (`capacidade_maxima`). Capacidade medida em
  *   zero (o capim não cresceu) com gado dentro: "Sobrepastoreado".
  * - Com cabeças sem como medir: o status do servidor quando ele já diz que está

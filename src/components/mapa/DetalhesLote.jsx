@@ -260,7 +260,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const planoDoPasto = usePlanoDoPasto({ area: areaAtual?.id ? areaAtual : null, lotesDaArea: todosLotesNaArea });
   // D-PROD-458: a capacidade do pasto é a calculada pela forragem (a mesma do plano); a cadastrada fica de referência.
   const capacidadeDoPasto = planoDoPasto?.capacidade ?? null;
-  // D-PROD-470: sem capacidade, o que falta pelas medições do pasto (a janela da 2ª medição).
+  // D-PROD-470 / D-PROD-475: sem capacidade ou com a estimada, o que medir (a próxima entrada do gado).
   const faltaCapacidade = planoDoPasto?.faltaCapacidade ?? null;
   const modelo = useMemo(
     () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date(), capacidade: capacidadeDoPasto, faltaCapacidade }),
