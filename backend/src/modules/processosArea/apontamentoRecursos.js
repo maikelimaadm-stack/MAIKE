@@ -365,8 +365,8 @@ export const opcoesFuncionarios = async (contexto, query = {}) => {
 
 /**
  * A leitura inicial que o lançamento usaria para a máquina na data (null: o bem não tem leitura até lá), a primeira
- * leitura depois e o teto do salto.
- * @param {any} contexto @param {string} bemId @param {{data?: string}} query
+ * leitura depois e o teto do salto. Com `apontamento_id` (editar), as máquinas desse lançamento ficam fora da conta.
+ * @param {any} contexto @param {string} bemId @param {{data?: string, apontamento_id?: string}} query
  */
 export const leituraDaMaquina = async (contexto, bemId, query = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -377,7 +377,15 @@ export const leituraDaMaquina = async (contexto, bemId, query = {}) => {
   });
   if (!bem) throw new AppError('BEM_PATRIMONIAL_NAO_ENCONTRADO', 'a máquina não foi encontrada');
   const dia = String(query.data);
-  const { anterior, posterior } = await leiturasDoDia(prisma, auth.clienteId, bem, dia);
+  const exceto = query.apontamento_id
+    ? (
+        await prisma.apontamentoAtividadeMaquina.findMany({
+          where: { cliente_id: auth.clienteId, apontamento_atividade_id: String(query.apontamento_id), excluido_em: null },
+          select: { id: true },
+        })
+      ).map((l) => l.id)
+    : [];
+  const { anterior, posterior } = await leiturasDoDia(prisma, auth.clienteId, bem, dia, exceto);
   return {
     bem_id: bem.id,
     medidor_tipo: ehContador(bem.medidor_tipo) ? bem.medidor_tipo : null,

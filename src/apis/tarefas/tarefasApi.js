@@ -286,6 +286,25 @@ export const listarOpcoesProdutosProcesso = async (empresaId) => {
   return Array.isArray(r?.itens) ? r.itens : [];
 };
 
+// ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura da máquina na data. ──
+
+/** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId */
+export const listarOpcoesRecursosProcesso = async (lista, empresaId) => {
+  const contexto = ctx('opcoesRecursosProcessoArea');
+  assertArgument(['maquinas', 'implementos', 'funcionarios'].includes(lista), 'lista', contexto);
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesRecursos(lista, empresaId), { ...contexto, details: { lista, empresaId } }));
+  return Array.isArray(r?.itens) ? r.itens : [];
+};
+
+/** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
+export const lerLeituraMaquinaProcesso = async (bemId, data, apontamentoId = null) => {
+  const contexto = ctx('leituraMaquinaProcessoArea');
+  assertArgument(isId(bemId), 'bemId', contexto);
+  assertArgument(isId(data), 'data', contexto);
+  return runProviderCall(() => processoAreaPort.leituraDaMaquina(bemId, data, apontamentoId), { ...contexto, details: { bemId, data } });
+};
+
 export const listarOpcoesLocaisProcesso = async () => {
   const contexto = ctx('opcoesLocaisProcessoArea');
   const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesLocais(), contexto));

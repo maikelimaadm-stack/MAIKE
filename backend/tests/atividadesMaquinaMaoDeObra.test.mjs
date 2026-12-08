@@ -251,6 +251,9 @@ describe('ATIVIDADES-E2 — editar e excluir', () => {
     const data = await editar({ data: '2027-01-11' });
     assert.deepEqual([data.statusCode, razao(data)], [422, 'data_com_maquina']);
 
+    // A leitura da tela ao editar ignora as máquinas do próprio lançamento.
+    const lEd = await x.req('GET', `/processos-area/opcoes/maquinas/${x.trator.id}/leitura?data=2027-01-10&apontamento_id=${ap.id}`);
+    assert.equal(lEd.json().leitura_inicial.leitura, '1000.0000');
     // Trocar: a inicial é calculada sem a linha antiga (volta a 1000 do cadastro).
     const troca = await editar({ operation_id: op(), maquinas: [{ bem_id: x.trator.id, leitura_final: '1006' }], mao_de_obra: [{ parceiro_id: x.ana.id, unidade: 'HORA', quantidade: '4' }] });
     assert.equal(troca.statusCode, 200, troca.body);

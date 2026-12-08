@@ -13,6 +13,18 @@ import {
   formatarQuantidade,
   unidadeDaMedida,
 } from "@/components/processos-area/opcoesProcessoArea";
+import {
+  SecaoMaoDeObra,
+  SecaoMaquinas,
+  assinaturaDaMaoDeObra,
+  assinaturaDasMaquinas,
+  contaDaMaquina,
+  faltandoNaMaquina,
+  faltandoNaPessoa,
+  maoDeObraInicial,
+  maquinasIniciais,
+  useLeiturasDasMaquinas,
+} from "@/components/processos-area/SecoesRecursos";
 
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
 
@@ -100,12 +112,16 @@ function ErroDoServidor({ erro, testId }) {
  *
  * @param {{
  *   aberto: boolean, processo: any, etapa: any, apontamento?: any, enviando?: boolean, erro?: string|null,
- *   produtosDaFazenda?: any[], depositos?: any[],
+ *   produtosDaFazenda?: any[], depositos?: any[], maquinasDaFazenda?: any[], implementos?: any[], funcionarios?: any[],
+ *   lerLeitura?: (bemId: string, data: string, apontamentoId?: string|null) => Promise<any>,
  *   onFechar: () => void, onConfirmar: (dados: Record<string, any>) => void,
  * }} props `apontamento` presente = editar.
  *
  * ATIVIDADES-E1: quando a etapa pede produto, as linhas de "Produtos gastos" (produto, depósito e quantidade na unidade
  * de estoque). Cada linha é uma saída do estoque: o estoque baixa ao gravar. A quantidade começa em dose × ha.
+ *
+ * ATIVIDADES-E2: quando a etapa pede máquina, "Máquinas" (só a leitura final; a inicial vem da série do bem); quando
+ * pede mão de obra, "Mão de obra" (horas ou diárias). Ao editar, cada lista só vai ao servidor quando mudou.
  */
 export function DialogoLancarEtapa({
   aberto,
@@ -116,6 +132,10 @@ export function DialogoLancarEtapa({
   erro = null,
   produtosDaFazenda = [],
   depositos = [],
+  maquinasDaFazenda = [],
+  implementos = [],
+  funcionarios = [],
+  lerLeitura,
   onFechar,
   onConfirmar,
 }) {
@@ -140,6 +160,21 @@ export function DialogoLancarEtapa({
   const [linhasIniciaisFixas] = useState(() => linhasIniciais(etapa, apontamento, depositos));
   const [linhas, setLinhas] = useState(linhasIniciaisFixas);
   const [operationId] = useState(novaOperationId);
+  // ATIVIDADES-E2: máquinas e mão de obra.
+  const comMaquinas = etapa?.pede_maquina === true || (editando && (apontamento.maquinas || []).length > 0);
+  const comMaoDeObra = etapa?.pede_mao_de_obra === true || (editando && (apontamento.mao_de_obra || []).length > 0);
+  const [maquinasFixas] = useState(() => maquinasIniciais(apontamento));
+  const [maquinas, setMaquinas] = useState(maquinasFixas);
+  const [pessoasFixas] = useState(() => maoDeObraInicial(apontamento));
+  const [pessoas, setPessoas] = useState(pessoasFixas);
+  const leituras = useLeiturasDasMaquinas({
+    bemIds: maquinas.map((m) => String(m.bem_id || "")),
+    data,
+    apontamentoId: editando ? apontamento.id : null,
+    lerLeitura,
+  });
+  /** @param {string} prefixo */
+  const limparInvalido = (prefixo) => setInvalidos((p) => p.filter((c) => !c.startsWith(prefixo)));
   const produtosPorId = new Map(produtosDaFazenda.map((p) => [String(p.id), p]));
   // Um depósito só: ele vem escolhido nas linhas sem depósito (as opções podem chegar depois da janela abrir).
   const depositoUnico = depositos.length === 1 ? String(depositos[0].id) : "";
@@ -170,6 +205,8 @@ export function DialogoLancarEtapa({
       const q = parseDecimalPtBR(l.quantidade);
       if (q === null || q <= 0) faltando.push(`produtos.${k}.quantidade`);
     });
+    maquinas.forEach((m, k) => faltando.push(...faltandoNaMaquina(m, k, contaDaMaquina(m, leituras.get(String(m.bem_id))))));
+    pessoas.forEach((p, k) => faltando.push(...faltandoNaPessoa(p, k)));
     setInvalidos(faltando);
     if (faltando.length) return;
     /** @type {Record<string, any>} */
@@ -185,8 +222,26 @@ export function DialogoLancarEtapa({
     const mudouData = editando && data !== apontamento.data;
     if (editando ? comProdutos && (mudouLinhas || (mudouData && finais.length > 0)) : finais.length > 0) {
       dados.produtos = finais.map((l) => ({ produto_id: l.produto_id, local_estoque_id: l.local_estoque_id, unidade: l.unidade, quantidade: l.quantidade }));
-      dados.operation_id = operationId;
     }
+    // ATIVIDADES-E2: as máquinas vão quando mudaram ou quando a data mudou (a leitura é da data do lançamento).
+    const mudouMaquinas = assinaturaDasMaquinas(maquinas) !== assinaturaDasMaquinas(maquinasFixas);
+    if (editando ? comMaquinas && (mudouMaquinas || (mudouData && maquinas.length > 0)) : maquinas.length > 0) {
+      dados.maquinas = maquinas.map((m) => {
+        const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)));
+        return {
+          bem_id: m.bem_id,
+          implemento_bem_id: m.implemento_bem_id || null,
+          leitura_final: m.leitura_final,
+          ...(conta.precisaInicial ? { leitura_inicial: m.leitura_inicial } : {}),
+          ...(m.confirmar_salto ? { confirmar_salto: true } : {}),
+        };
+      });
+    }
+    const mudouPessoas = assinaturaDaMaoDeObra(pessoas) !== assinaturaDaMaoDeObra(pessoasFixas);
+    if (editando ? comMaoDeObra && mudouPessoas : pessoas.length > 0) {
+      dados.mao_de_obra = pessoas.map((p) => ({ parceiro_id: p.parceiro_id, unidade: p.unidade, quantidade: p.quantidade }));
+    }
+    if (dados.produtos || dados.maquinas || dados.mao_de_obra) dados.operation_id = operationId;
     onConfirmar(dados);
   };
 
@@ -383,6 +438,30 @@ export function DialogoLancarEtapa({
               </button>
             ) : null}
           </section>
+        ) : null}
+        {comMaquinas ? (
+          <SecaoMaquinas
+            linhas={maquinas}
+            setLinhas={setMaquinas}
+            maquinas={maquinasDaFazenda}
+            implementos={implementos}
+            leituras={leituras}
+            podeIncluir={etapa?.pede_maquina === true}
+            enviando={enviando}
+            invalidos={invalidos}
+            limparInvalido={limparInvalido}
+          />
+        ) : null}
+        {comMaoDeObra ? (
+          <SecaoMaoDeObra
+            linhas={pessoas}
+            setLinhas={setPessoas}
+            funcionarios={funcionarios}
+            podeIncluir={etapa?.pede_mao_de_obra === true}
+            enviando={enviando}
+            invalidos={invalidos}
+            limparInvalido={limparInvalido}
+          />
         ) : null}
         <B1Field label="Observação" span={12} hasValue={Boolean(observacao.trim())} disabled={enviando}>
           <textarea

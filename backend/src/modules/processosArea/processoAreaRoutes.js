@@ -229,7 +229,8 @@ const OPCOES_SCHEMA = (obrigatorios) => ({
 /** ATIVIDADES-E2 — a leitura inicial que o lançamento usaria para a máquina na data. */
 const LEITURA_MAQUINA_SCHEMA = {
   params: { type: 'object', required: ['bemId'], additionalProperties: false, properties: { bemId: { type: 'string', minLength: 1, maxLength: 64 } } },
-  querystring: { type: 'object', required: ['data'], additionalProperties: false, properties: { data: DATA_APONTAMENTO } },
+  // `apontamento_id`: ao editar, as máquinas desse lançamento ficam fora da conta (como na gravação).
+  querystring: { type: 'object', required: ['data'], additionalProperties: false, properties: { data: DATA_APONTAMENTO, apontamento_id: ID_TEXTO } },
 };
 
 const EXCLUIR_APONTAMENTO_SCHEMA = { params: ID_APONTAMENTO };
