@@ -8,15 +8,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   abasNativasDisponiveis,
-  ancoraAparece,
   corDaAbaAtiva,
   definirAbasNativas,
   definirTemaDasAbas,
+  esmaecerDisponivel,
+  estadoDaAncora,
   fecharJanelaDeCima,
   marcarAbaNativa,
   mostrarAbasNativas,
   ouvirAbaTocada,
   paginaTravada,
+  pedidoDaBarra,
 } from "./abasNativasIos.js";
 
 const calado = () => {};
@@ -95,18 +97,19 @@ export function useAbasNativasIos({ ligada, itens, ativa, tema, ancoraRef, aoToc
     };
   }, [nativa]);
 
-  // 4. Aparece quando a barra da página apareceria; some quando ela sai da tela ou uma janela a cobre.
+  // 4. Aparece quando a barra da página apareceria e some quando ela sai da tela. Com o fundo de uma janela por
+  //    cima, escurece junto com ele (D-PROD-488; app de antes: some). A da página fica invisível o tempo todo.
   useEffect(() => {
     if (!nativa) return undefined;
-    /** @type {boolean | null} */
-    let ultimo = null;
+    let ultimo = "";
     let quadro = 0;
     const medir = () => {
       quadro = 0;
-      const aparece = ancoraAparece(ancoraRef.current);
-      if (aparece === ultimo) return;
-      ultimo = aparece;
-      mostrarAbasNativas(aparece).catch(() => setNativa(false));
+      const pedido = pedidoDaBarra(estadoDaAncora(ancoraRef.current), esmaecerDisponivel());
+      const chave = JSON.stringify(pedido);
+      if (chave === ultimo) return;
+      ultimo = chave;
+      mostrarAbasNativas(pedido).catch(() => setNativa(false));
     };
     const pedir = () => {
       if (!quadro) quadro = requestAnimationFrame(medir);

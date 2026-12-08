@@ -57,6 +57,9 @@ struct PedidoDeLista {
     var rodape: String?
     var maiusculas = false
     var cor: String?
+    /// D-PROD-488 — o OK da escolha de vários é o mesmo verde do Salvar, com o ✓ escuro.
+    var corDoConcluir: String?
+    var corDoIconeDoConcluir: String?
 }
 
 /// A folha do sistema com a lista. Tudo aqui roda na linha principal, como toda tela do sistema.
@@ -117,10 +120,21 @@ final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewD
         }
 
         if pedido.multipla {
-            navigationItem.rightBarButtonItem = UIBarButtonItem(
-                systemItem: .done,
-                primaryAction: UIAction { [weak self] _ in self?.fechar(["ids": self?.emOrdem() ?? [], "fechou": true]) }
-            )
+            let pronto = UIAction { [weak self] _ in self?.fechar(["ids": self?.emOrdem() ?? [], "fechou": true]) }
+            let concluir: UIBarButtonItem
+            if #available(iOS 26.0, *), let verde = TopoDoSistema.cor(pedido.corDoConcluir) {
+                // O mesmo botão do Salvar da barra de cima: cheio, verde, com o ✓ escuro.
+                let marca = UIImage(systemName: "checkmark")
+                let imagem = TopoDoSistema.cor(pedido.corDoIconeDoConcluir)
+                    .flatMap { marca?.withTintColor($0, renderingMode: .alwaysOriginal) } ?? marca
+                concluir = UIBarButtonItem(title: nil, image: imagem, primaryAction: pronto, menu: nil)
+                concluir.style = .prominent
+                concluir.tintColor = verde
+                concluir.accessibilityLabel = "Concluir"
+            } else {
+                concluir = UIBarButtonItem(systemItem: .done, primaryAction: pronto)
+            }
+            navigationItem.rightBarButtonItem = concluir
         } else {
             navigationItem.leftBarButtonItem = UIBarButtonItem(
                 systemItem: .cancel,

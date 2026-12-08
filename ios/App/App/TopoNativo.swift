@@ -6,6 +6,9 @@ import Capacitor
 // A página manda o que o cabeçalho dela mostra agora: título, subtítulo, os botões de cada lado e os menus.
 // O sistema desenha a barra, os botões e os menus. Um toque volta para a página como "topoTocado" ou
 // "topoMenuEscolhido": quem age continua sendo a página. Sem a página pedir, a barra não aparece.
+//
+// D-PROD-488 — o Salvar é verde, com o ✓ escuro (a cor do botão da página). Com uma janela da página por cima, a
+// barra escurece junto com o fundo da janela e o toque nela vai para a página (fecha a janela), como no sistema.
 
 /// Um item de menu, como a página o descreve. Com `filhos`, é um grupo (submenu ou seção em linha).
 struct ItemDoMenuDoTopo: Equatable {
@@ -43,6 +46,8 @@ struct BotaoDoTopo: Equatable {
     let girando: Bool
     let selo: String?
     let cor: String?
+    /// D-PROD-488 — a cor do símbolo dentro do botão de destaque (o ✓ escuro sobre o verde).
+    let corDoIcone: String?
     let menu: [ItemDoMenuDoTopo]
 
     init?(_ bruto: JSValue) {
@@ -55,6 +60,7 @@ struct BotaoDoTopo: Equatable {
         self.girando = (objeto["girando"] as? Bool) ?? false
         self.selo = objeto["selo"] as? String
         self.cor = objeto["cor"] as? String
+        self.corDoIcone = objeto["corDoIcone"] as? String
         self.menu = ((objeto["menu"] as? JSArray) ?? []).compactMap { ItemDoMenuDoTopo($0) }
     }
 }
@@ -133,6 +139,19 @@ final class TopoDoSistema {
         barra.isHidden = !visivel
     }
 
+    /// D-PROD-488 — uma janela da página está por cima: a barra escurece junto com o fundo dela (`quanto` é o
+    /// escuro do fundo, de 0 a 1) e não recebe toque; o toque vai para a página, que fecha a janela.
+    func esmaecer(_ quanto: CGFloat) {
+        let ligada = quanto > 0.01
+        barra.isUserInteractionEnabled = !ligada
+        barra.tintAdjustmentMode = ligada ? .dimmed : .automatic
+        let alvo: CGFloat = ligada ? max(0.15, 1 - min(quanto, 1)) : 1
+        guard abs(barra.alpha - alvo) > 0.01 else { return }
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            self.barra.alpha = alvo
+        }
+    }
+
     func tema(_ estilo: UIUserInterfaceStyle) {
         barra.overrideUserInterfaceStyle = estilo
     }
@@ -181,12 +200,12 @@ final class TopoDoSistema {
 
     private func criar(_ botao: BotaoDoTopo) -> UIBarButtonItem {
         let pronto: UIBarButtonItem
+        let imagem = UIImage(systemName: botao.simbolo) ?? UIImage(systemName: "circle")
         if botao.girando {
             let giro = UIActivityIndicatorView(style: .medium)
             giro.startAnimating()
             pronto = UIBarButtonItem(customView: giro)
         } else {
-            let imagem = UIImage(systemName: botao.simbolo) ?? UIImage(systemName: "circle")
             if botao.menu.isEmpty {
                 let id = botao.id
                 let toque = UIAction { [weak self] _ in self?.aoTocar?(id) }
@@ -198,11 +217,17 @@ final class TopoDoSistema {
         }
         pronto.isEnabled = !botao.desativado
         pronto.accessibilityLabel = botao.rotulo
-        if let cor = TopoDoSistema.cor(botao.cor) { pronto.tintColor = cor }
+        if !botao.destaque, let cor = TopoDoSistema.cor(botao.cor) { pronto.tintColor = cor }
         if botao.destaque {
             if #available(iOS 26.0, *) {
+                // O botão cheio, na cor que a página mandou (o verde do Salvar), com o símbolo na cor de dentro.
                 pronto.style = .prominent
+                if let cor = TopoDoSistema.cor(botao.cor) { pronto.tintColor = cor }
+                if !botao.girando, let corDentro = TopoDoSistema.cor(botao.corDoIcone), let base = imagem {
+                    pronto.image = base.withTintColor(corDentro, renderingMode: .alwaysOriginal)
+                }
             } else {
+                // Sem o botão cheio, o ✓ fica no verde de texto da barra (o verde claro some no fundo claro).
                 pronto.style = .done
             }
         }
