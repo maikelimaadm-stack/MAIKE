@@ -12,7 +12,8 @@ vi.mock("@capacitor/core", () => ({
   registerPlugin: () => ({ onDisplay: h.onDisplay }),
 }));
 
-import { contextoWebGLPerdido, religarMapaGoogleNoIos } from "../../src/lib/mapaNativo/religarMapaIos.js";
+import { religarMapaGoogleNoIos } from "../../src/lib/mapaNativo/religarMapaIos.js";
+import { contextoWebGLPerdido } from "../../src/lib/maplibre/falhaWebGL.js";
 import { MARCA_RELIGAR, MARCA_RELIGAR_ALVO, REMENDOS, remendar } from "../../scripts/app/remendar-google-maps.mjs";
 
 const elemento = (largura, altura) => ({ getBoundingClientRect: () => ({ x: 1, y: 2, width: largura, height: altura }) });
@@ -63,7 +64,7 @@ describe("religarMapaGoogleNoIos", () => {
   });
 });
 
-describe("contextoWebGLPerdido", () => {
+describe("contextoWebGLPerdido (qualquer aparelho)", () => {
   it("detecta contexto perdido; sem canvas ou com erro, false", () => {
     const mapa = (perdido) => ({ getCanvas: () => ({ getContext: () => ({ isContextLost: () => perdido }) }) });
     expect(contextoWebGLPerdido(mapa(true))).toBe(true);

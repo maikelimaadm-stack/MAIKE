@@ -34,20 +34,3 @@ export function religarMapaGoogleNoIos(mapa, elemento) {
   );
   return () => timers.forEach((t) => clearTimeout(t));
 }
-
-/**
- * O canvas do MapLibre perdeu o contexto WebGL (o iOS faz isso com canvas escondido)?
- * @param {any} map
- * @returns {boolean}
- */
-export function contextoWebGLPerdido(map) {
-  try {
-    const canvas = map?.getCanvas?.();
-    if (!canvas) return false;
-    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
-    if (gl && typeof gl.isContextLost === "function") return gl.isContextLost() === true;
-  } catch {
-    /* sem como saber: não recria */
-  }
-  return false;
-}

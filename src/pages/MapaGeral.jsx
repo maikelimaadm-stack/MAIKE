@@ -62,11 +62,9 @@ import { camadasDoFoco, focoEmVigor, focosPermitidos, painelDoFoco } from "@/lib
 import { useAuth } from "@/lib/AuthContext";
 import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
 import { casarNomes } from "@/domain/assistente/filtroTela";
-import { mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "@/lib/maplibre/falhaWebGL";
+import { contextoWebGLPerdido, mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WEBGL_DESLIGADO } from "@/lib/maplibre/falhaWebGL";
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
 import { fecharMapaGoogleAberto, limparMapaGoogleOrfao, marcarFalhaDoMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
-import { Capacitor } from "@capacitor/core";
-import { contextoWebGLPerdido } from "@/lib/mapaNativo/religarMapaIos.js";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
 import { regraDeUa, uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
 
@@ -1479,8 +1477,9 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (!map) return undefined;
     const id = window.requestAnimationFrame(() => {
       try {
-        // iOS: o WebGL de um canvas escondido pode ter sido perdido; resize() sai cedo nesse caso. Recria o mapa.
-        if (Capacitor.getPlatform() === 'ios' && contextoWebGLPerdido(map)) {
+        // O WebGL de um canvas escondido pode ter sido perdido (o iPhone faz isso); resize() sai cedo nesse caso.
+        // Recria o mapa. Vale em qualquer aparelho: mapa sem contexto WebGL fica branco em todos.
+        if (contextoWebGLPerdido(map)) {
           retryMapa();
           return;
         }

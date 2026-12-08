@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { comViewportFitCover, ligarAreaSeguraIos, CLASSE_IOS } from "@/lib/nativo/areaSeguraIos.js";
+import { comViewportFitCover, ligarAreaSeguraIos } from "@/lib/nativo/areaSeguraIos.js";
 
 describe("areaSeguraIos", () => {
   beforeEach(() => {
@@ -17,15 +17,14 @@ describe("areaSeguraIos", () => {
     );
   });
 
-  it("liga cover + classe e desfaz", () => {
+  it("liga cover e desfaz, sem classe de plataforma no <html> (R14, D-PROD-461)", () => {
     const desfazer = ligarAreaSeguraIos(document);
     const meta = document.querySelector('meta[name="viewport"]');
     expect(meta.getAttribute("content")).toContain("viewport-fit=cover");
     expect(meta.getAttribute("content")).toContain("user-scalable=no");
-    expect(document.documentElement.classList.contains(CLASSE_IOS)).toBe(true);
+    expect(document.documentElement.className).toBe("");
     desfazer();
     expect(meta.getAttribute("content")).not.toContain("viewport-fit");
-    expect(document.documentElement.classList.contains(CLASSE_IOS)).toBe(false);
   });
 
   it("index.html segue sem viewport-fit (web/Android inalterados)", async () => {

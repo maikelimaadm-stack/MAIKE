@@ -1,21 +1,23 @@
 /**
- * Folha com detentes médio/grande no iOS (apoio do `MobileSheet`).
+ * Folha com detentes médio/grande (apoio do `MobileSheet`).
  *
- * A folha já tem alça, detentes, arraste e fundo escuro (D-PROD-95/96). Aqui ficam só as regras que o iOS
- * acrescenta e que precisam ser testáveis: (1) a escolha do detente ao soltar o dedo (lógica pura) e
- * (2) o teclado: campo focado dentro da folha abre em "grande" e não deixa o gesto arrastá-la.
- * Fora do iOS (sem a classe `plataforma-ios` no <html>) nada daqui age.
+ * A folha já tem alça, detentes, arraste e fundo escuro (D-PROD-95/96). Aqui ficam as regras testáveis:
+ * (1) a escolha do detente ao soltar o dedo (lógica pura) e (2) o teclado: campo focado dentro da folha
+ * abre em "grande" e não deixa o gesto arrastá-la. Vale igual no app e no site no celular (R14, D-PROD-461):
+ * o que decide é a largura da tela, não a plataforma.
  */
 import React from "react";
 
-export const CLASSE_IOS = "plataforma-ios";
+/** Mesma largura do celular do `MobileSheet`. */
+export const CONSULTA_CELULAR = "(max-width: 639px)";
 /** Alvos de digitação: não começam arraste e, focados, abrem a folha em "grande". */
 export const SELETOR_CAMPO = "input, textarea, select, [contenteditable='true']";
 /** Velocidade (px/ms) a partir da qual o gesto vale como "arremesso". */
 export const VELOCIDADE_ARREMESSO = 0.6;
 
-export function folhaIos(doc = typeof document !== "undefined" ? document : null) {
-  return Boolean(doc?.documentElement?.classList?.contains(CLASSE_IOS));
+/** Tela de celular (largura), igual no app e no site. */
+export function telaDeCelular(win = typeof window !== "undefined" ? window : null) {
+  return Boolean(win?.matchMedia?.(CONSULTA_CELULAR)?.matches);
 }
 
 /**
@@ -34,22 +36,22 @@ export function escolherDetente({ visivel, media, max, velocidade, grande }) {
   return "media";
 }
 
-/** `true` quando há um campo de digitação em foco dentro da folha (no iOS: o teclado está aberto). */
+/** `true` quando há um campo de digitação em foco dentro da folha (o teclado do celular está aberto). */
 export function campoEmFoco(folha) {
   const ativo = typeof document !== "undefined" ? document.activeElement : null;
   return Boolean(folha && ativo instanceof Element && folha.contains(ativo) && ativo.matches(SELETOR_CAMPO));
 }
 
 /**
- * iOS: ao focar um campo dentro da folha, abre em "grande" (o teclado cobriria a média).
+ * Celular: ao focar um campo dentro da folha, abre em "grande" (o teclado cobriria a média).
  * @param {React.RefObject<HTMLElement | null>} folhaRef
  * @param {boolean} aberto
  * @param {(grande: boolean) => void} definirGrande
  */
-export function useAbrirGrandeAoFocarIos(folhaRef, aberto, definirGrande) {
+export function useAbrirGrandeAoFocar(folhaRef, aberto, definirGrande) {
   React.useEffect(() => {
     const folha = folhaRef.current;
-    if (!aberto || !folha || !folhaIos()) return undefined;
+    if (!aberto || !folha || !telaDeCelular()) return undefined;
     const aoFocar = (e) => {
       if (e.target instanceof Element && e.target.matches(SELETOR_CAMPO)) definirGrande(true);
     };

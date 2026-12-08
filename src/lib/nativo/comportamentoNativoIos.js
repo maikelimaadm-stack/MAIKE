@@ -1,9 +1,11 @@
-/** Ponto único: liga os comportamentos nativos do iOS (área segura + classe plataforma-ios, data nativa e hápticos). Fora do iOS não faz nada. */
+/**
+ * Ponto único: liga os controles do sistema no iPhone (área do relógio, seletor de data do sistema e vibração).
+ * Fora do iOS não faz nada. Só coisa do aparelho (R14, D-PROD-461): nenhum visual próprio do iPhone.
+ */
 import { ehIos } from "./escolhaNativaIos.js";
 import { ligarDataNativaIos } from "./dataNativaIos.js";
 import { ligarHapticaIos } from "./hapticaIos.js";
 import { ligarAreaSeguraIos } from "./areaSeguraIos.js";
-import "@/styles/ios-nativo.css"; // todas as regras sob html.plataforma-ios
 
 /** @returns {() => void} desliga */
 export function ligarComportamentoNativoIos() {

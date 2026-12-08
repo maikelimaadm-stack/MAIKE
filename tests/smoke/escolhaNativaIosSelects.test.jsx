@@ -120,3 +120,48 @@ describe('MgSelect', () => {
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
   });
 });
+
+describe('abrirEscolhaNativaIos (filtros rápidos e Ordenar, D-PROD-461)', () => {
+  const pedir = async (extra = {}) => {
+    const { abrirEscolhaNativaIos } = await import('@/lib/nativo/useEscolhaNativaIos');
+    const onEscolher = vi.fn();
+    let abriu = false;
+    await act(async () => {
+      abriu = abrirEscolhaNativaIos({ titulo: 'Situação', opcoes: [{ valor: 'a', rotulo: 'Ativos' }, { valor: 'i', rotulo: 'Inativos' }], onEscolher, ...extra });
+    });
+    return { abriu, onEscolher };
+  };
+
+  it('iOS: abre a lista do sistema e aplica a escolha', async () => {
+    plataforma.v = 'ios';
+    showActions.mockResolvedValue({ index: 1 });
+    const { abriu, onEscolher } = await pedir();
+    expect(abriu).toBe(true);
+    expect(showActions.mock.calls[0][0].title).toBe('Situação');
+    expect(onEscolher).toHaveBeenCalledWith('i');
+  });
+
+  it('iOS: cancelar não aplica nada', async () => {
+    plataforma.v = 'ios';
+    showActions.mockResolvedValue({ index: 2 });
+    const { abriu, onEscolher } = await pedir();
+    expect(abriu).toBe(true);
+    expect(onEscolher).not.toHaveBeenCalled();
+  });
+
+  it('site e Android: não abre (a janela própria segue)', async () => {
+    for (const p of ['web', 'android']) {
+      plataforma.v = p;
+      const { abriu } = await pedir();
+      expect(abriu).toBe(false);
+    }
+    expect(showActions).not.toHaveBeenCalled();
+  });
+
+  it('lista acima do máximo ou desabilitada: não abre', async () => {
+    plataforma.v = 'ios';
+    expect((await pedir({ max: 1 })).abriu).toBe(false);
+    expect((await pedir({ disabled: true })).abriu).toBe(false);
+    expect(showActions).not.toHaveBeenCalled();
+  });
+});

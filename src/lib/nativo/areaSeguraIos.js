@@ -5,10 +5,9 @@
  * meta viewport, o WebKit devolve 0 em `env(safe-area-inset-*)`, então o `padding-top: env(safe-area-inset-top)`
  * do shell (`.safe-area-top` em Layout.jsx) e os `env(safe-area-inset-bottom)` das barras de baixo valem 0 e o
  * cabeçalho fica por baixo da hora/Wi-Fi/bateria. Aqui, só no iOS, o meta ganha `viewport-fit=cover` (o CSS que já
- * usa `env()` passa a funcionar) e o <html> ganha a classe `plataforma-ios` (estilos iOS em `src/styles/ios-nativo.css`).
- * Web e Android não mudam (o index.html fica igual).
+ * usa `env()` passa a funcionar). É só a área do relógio (coisa do aparelho, R14/D-PROD-461): nenhuma classe de
+ * plataforma, nenhum visual próprio do iPhone. Web e Android não mudam (o index.html fica igual).
  */
-export const CLASSE_IOS = "plataforma-ios";
 
 /** @param {string} conteudo */
 export function comViewportFitCover(conteudo) {
@@ -36,9 +35,7 @@ export function ligarAreaSeguraIos(doc = document) {
   }
   const antes = meta.getAttribute("content") || "";
   meta.setAttribute("content", comViewportFitCover(antes));
-  doc.documentElement.classList.add(CLASSE_IOS);
   return () => {
-    doc.documentElement.classList.remove(CLASSE_IOS);
     if (criado) meta?.remove();
     else meta?.setAttribute("content", antes);
   };
