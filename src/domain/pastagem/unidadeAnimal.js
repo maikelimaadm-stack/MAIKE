@@ -2,7 +2,7 @@
  * Unidade Animal (UA), num módulo puro (sem React, sem rede). O servidor tem uma cópia com a MESMA conta
  * (`backend/src/shared/pecuaria/unidadeAnimal.js`) e um teste do backend compara as duas.
  *
- * D-PROD-462: a UA tem UMA regra só, a do proprietário: 1 UA = 450 kg de peso vivo. Grupo sem peso → sem UA (null).
+ * D-PROD-465: a UA tem UMA regra só, a do proprietário: 1 UA = 450 kg de peso vivo. Grupo sem peso → sem UA (null).
  * Para a forragem, 1 UA come 10 kg de matéria seca (MS) por dia (≈ 2,2% do peso vivo).
  */
 

@@ -19,7 +19,7 @@
  *  - O crescimento do mês é o que vale para a cultura: o de partida misturado com o medido na fazenda
  *    (`crescimentoDaFazenda.js`).
  *
- * D-PROD-462: a CAPACIDADE do pasto é a do `capacidadeDoPasto.js`: pelo crescimento medido NELE (× 50% de
+ * D-PROD-465: a CAPACIDADE do pasto é a do `capacidadeDoPasto.js`: pelo crescimento medido NELE (× 50% de
  * aproveitamento ÷ 10 kg MS por UA); sem ele, a digitada no cadastro; sem as duas, nenhuma. O crescimento do mês da
  * cultura continua só na projeção da massa e nos dias de pastejo.
  */
@@ -170,7 +170,7 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
     gadoDesde,
     /** D-PROD-458: o gado entre a medição e hoje veio do registro do rebanho (dia a dia). */
     gadoDiaADia: Boolean(consumoNoDia),
-    /** D-PROD-462: a capacidade do pasto (medida nele ou a cadastrada); null sem as duas. */
+    /** D-PROD-465: a capacidade do pasto (medida nele ou a cadastrada); null sem as duas. */
     capacidade,
     /** A área tem forragem (não é infraestrutura): sem capacidade, a tela diz o que falta. */
     pasto: ehPasto(area),

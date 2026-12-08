@@ -177,7 +177,7 @@ export function resumoDoRebanho({ posicoes, areas, categoriasManejo = [], hoje, 
       cab: 0, cabPeso: 0, kg: 0, ua: 0, cabUa: 0,
     };
     pasto.cab += cab;
-    // A UA com o peso de hoje (projetado quando há projeção): peso ÷ 450 kg (D-PROD-462).
+    // A UA com o peso de hoje (projetado quando há projeção): peso ÷ 450 kg (D-PROD-465).
     const uaCab = uaPorCabeca({ peso_kg: pesoHoje });
     if (uaCab !== null) {
       pasto.ua += cab * uaCab;

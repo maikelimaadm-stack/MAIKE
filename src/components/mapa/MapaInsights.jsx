@@ -212,7 +212,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     // UA total do lote = UA individual × quantidade de animais
     // UA total do pasto = soma de todas as UA dos lotes no pasto
     // Taxa de lotação = UA total do pasto / área efetiva (ha)
-    // Capacidade do pasto (D-PROD-462) = a de `capacidades` (a mesma do Detalhes do pasto): pelo crescimento medido no
+    // Capacidade do pasto (D-PROD-465) = a de `capacidades` (a mesma do Detalhes do pasto): pelo crescimento medido no
     // próprio pasto × 50% de aproveitamento ÷ 10 kg MS por UA × ha; sem ele, a digitada no cadastro; sem as duas, o
     // pasto fica sem capacidade. Sem `capacidades`, a digitada (`capacidade_maxima`).
     // Percentual de utilização = (UA atual / capacidade) × 100

@@ -91,7 +91,7 @@ const existeNome = async (tx, clienteId, nome, ignorarId = null) => {
 
 /** @param {Record<string, unknown>} registro */
 export const comoPublico = (registro) => {
-  // D-PROD-462: `ua_modelo` e `ua_percentual_pv` ficaram no banco sem uso (a UA é só 1 UA = 450 kg) e não saem na API.
+  // D-PROD-465: `ua_modelo` e `ua_percentual_pv` ficaram no banco sem uso (a UA é só 1 UA = 450 kg) e não saem na API.
   // eslint-disable-next-line no-unused-vars -- tenant e colunas sem uso não expostos na API pública
   const { createdAt, updatedAt, cliente_id, ua_modelo, ua_percentual_pv, ...resto } = registro;
   return {

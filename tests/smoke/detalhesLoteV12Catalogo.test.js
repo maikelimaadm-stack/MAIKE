@@ -100,7 +100,7 @@ describe("aba Detalhes: células", () => {
     const por = Object.fromEntries(lotacao.map((c) => [c.rotulo, c]));
     expect(por["UA total"].dica).toBe("peso vivo ÷ 450");
     expect(por["UA/ha"]).toMatchObject({ texto: "2,24", dot: "#f59e0b", dica: "Alta (1,8 - 2,4 UA/ha)" });
-    // D-PROD-462: a medida no próprio pasto (crescimento × 50% ÷ 10 kg por UA); a do cadastro aparece na dica, só de referência.
+    // D-PROD-465: a medida no próprio pasto (crescimento × 50% ÷ 10 kg por UA); a do cadastro aparece na dica, só de referência.
     expect(por["Capacidade (UA/ha)"]).toMatchObject({
       texto: "2,20",
       sub: "medida",

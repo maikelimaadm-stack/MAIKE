@@ -28,7 +28,7 @@ import { KG_POR_UA, somarUa, uaDoGrupo } from '@/domain/pastagem/unidadeAnimal';
 import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE, ehPasto } from '@/domain/pastagem/capacidadeDoPasto';
 
 export const VAZIO = '—';
-/** 1 UA = 450 kg de peso vivo, a única regra (D-PROD-462; ver unidadeAnimal.js). */
+/** 1 UA = 450 kg de peso vivo, a única regra (D-PROD-465; ver unidadeAnimal.js). */
 export const UA_KG = KG_POR_UA;
 /** Alerta "Pesagem atrasada" quando diasSemPesar > 60. */
 export const DIAS_PESAGEM_ATRASADA = 60;
@@ -676,11 +676,11 @@ const alertasDe = (p) => {
 
 // ─── Montagem do modelo ─────────────────────────────────────────────────────
 
-/** Dica da UA total: 1 UA = 450 kg de peso vivo (D-PROD-462). */
+/** Dica da UA total: 1 UA = 450 kg de peso vivo (D-PROD-465). */
 const DICA_UA = 'peso vivo ÷ 450';
 
 /**
- * Totais crus de um conjunto de lotes/posições. A UA é peso vivo ÷ 450 (D-PROD-462).
+ * Totais crus de um conjunto de lotes/posições. A UA é peso vivo ÷ 450 (D-PROD-465).
  * @param {any[]} lista @param {Date} hoje
  */
 const agregados = (lista, hoje) => {
@@ -713,7 +713,7 @@ const agregados = (lista, hoje) => {
  * Modelo da aba Detalhes (cartão da área, Lotação e Categorias).
  * @param {any} area @param {any[]} lista lotes ativos na área @param {Date} hoje
  * @param {Map<string, any>} categoriasPorId Categorias de Manejo por id (subícone)
- * @param {import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null} [capacidadeDoPasto] D-PROD-462
+ * @param {import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null} [capacidadeDoPasto] D-PROD-465
  * @returns {AreaVm}
  */
 const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null) => {
@@ -724,7 +724,7 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
   const ua = ag.temUa ? ag.ua : null;
   const uaHa = ua !== null && ha !== null ? ua / ha : null;
   const faixa = faixaDe(ag.cab, uaHa);
-  // D-PROD-462: a capacidade do PRÓPRIO pasto (`capacidadeDoPasto.js`): pelo crescimento medido nele × 50% de
+  // D-PROD-465: a capacidade do PRÓPRIO pasto (`capacidadeDoPasto.js`): pelo crescimento medido nele × 50% de
   // aproveitamento ÷ 10 kg MS por UA; sem ele, a digitada no cadastro; sem as duas, em branco com o que falta.
   const cap = capacidadeDoPasto && Number.isFinite(Number(capacidadeDoPasto.ua)) && Number(capacidadeDoPasto.ua) >= 0 ? capacidadeDoPasto : null;
   const capacidade = cap ? Number(cap.ua) : null;
@@ -819,7 +819,7 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
       { chave: 'cabHa', rotulo: 'Cab/ha', texto: ha !== null && ag.cab > 0 ? fmtNum(ag.cab / ha) : VAZIO },
       { chave: 'pesoMedio', rotulo: 'Peso médio geral (kg)', texto: fmtNum(ag.pesoMedio) },
     ],
-    // D-PROD-462: pasto sem capacidade diz o que falta para ter uma.
+    // D-PROD-465: pasto sem capacidade diz o que falta para ter uma.
     avisoCapacidade: !cap && ehPasto(area) ? TEXTO_SEM_CAPACIDADE : null,
     categorias,
     alertas,
@@ -966,8 +966,8 @@ const montarLote = (raw, ctx) => {
  * - `categoriasManejo`: cache 'categoriasManejo' do mapa (lista ou Map por id) → subícone de
  *   cada lote e de cada categoria da área (D-PROD-191). Ícone por upload (ConfiguracaoIcone)
  *   não entra aqui.
- * - A UA é peso vivo ÷ 450 kg (D-PROD-462).
- * - `capacidade`: a capacidade do pasto (`capacidadeDoPasto`, D-PROD-462: medida nele ou a cadastrada); sem ela a
+ * - A UA é peso vivo ÷ 450 kg (D-PROD-465).
+ * - `capacidade`: a capacidade do pasto (`capacidadeDoPasto`, D-PROD-465: medida nele ou a cadastrada); sem ela a
  *   capacidade fica em branco, com o que falta na dica.
  * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date, capacidade?: import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null }} p
  * @returns {ModeloDetalhes}

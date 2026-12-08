@@ -166,7 +166,7 @@ export const STATUS_OCUPACAO = Object.freeze(['Disponível', 'Médio', 'Alto', '
  * - Sem cabeças: "Disponível".
  * - Com cabeças, capacidade e peso: UA atual / capacidade, nas mesmas faixas
  *   dos Insights do Mapa (até 70% "Médio", até 110% "Alto", acima
- *   "Sobrepastoreado"). D-PROD-462: com `capacidades` (a de cada pasto, de
+ *   "Sobrepastoreado"). D-PROD-465: com `capacidades` (a de cada pasto, de
  *   `capacidadesDaFazenda`: pelo crescimento medido nele, ou a digitada no
  *   cadastro) vale ela; pasto fora de `capacidades` fica sem capacidade. Sem
  *   `capacidades`, vale a digitada (`capacidade_maxima`). Capacidade medida em
@@ -176,11 +176,11 @@ export const STATUS_OCUPACAO = Object.freeze(['Disponível', 'Médio', 'Alto', '
  *
  * @param {any} area
  * @param {any[]} lotesDaArea
- * @param {{ ua: number }|null} [capacidadeCalculada] D-PROD-462: a capacidade do pasto (null = sem capacidade; ausente = a digitada)
+ * @param {{ ua: number }|null} [capacidadeCalculada] D-PROD-465: a capacidade do pasto (null = sem capacidade; ausente = a digitada)
  * @returns {'Disponível'|'Médio'|'Alto'|'Sobrepastoreado'}
  */
 export const statusOcupacaoDaArea = (area, lotesDaArea, capacidadeCalculada = undefined) => {
-  // A UA de cada lote: cabeças × peso médio ÷ 450 kg (D-PROD-462).
+  // A UA de cada lote: cabeças × peso médio ÷ 450 kg (D-PROD-465).
   const { ua, cabecas } = somarUa(lotesDaArea);
   if (cabecas <= 0) return 'Disponível';
   const capacidade = capacidadeCalculada === undefined
@@ -201,7 +201,7 @@ export const statusOcupacaoDaArea = (area, lotesDaArea, capacidadeCalculada = un
 /**
  * @param {any[]} areas
  * @param {any[]} lotes lotes/posições ativos do mapa (com `area_atual_id`)
- * @param {Record<string, { ua: number }>|null} [capacidades] D-PROD-462: a capacidade de cada pasto (`capacidadesDaFazenda`)
+ * @param {Record<string, { ua: number }>|null} [capacidades] D-PROD-465: a capacidade de cada pasto (`capacidadesDaFazenda`)
  * @returns {Record<string, string>}
  */
 export const statusOcupacaoPorArea = (areas, lotes, capacidades = null) => {

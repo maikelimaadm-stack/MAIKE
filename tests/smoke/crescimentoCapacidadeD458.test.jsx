@@ -1,8 +1,8 @@
 /**
- * D-PROD-458 / D-PROD-462 — quanto o capim cresce COM o gado dentro, e a capacidade de cada pasto.
+ * D-PROD-458 / D-PROD-465 — quanto o capim cresce COM o gado dentro, e a capacidade de cada pasto.
  *  - gadoNoPasto: o gado de cada pasto dia a dia (cabeças, peso, UA = peso ÷ 450 e o que comeu);
  *  - crescimentoDaFazenda: o crescimento aprendido entre duas medições (7 a 60 dias), somando o que o gado comeu;
- *  - capacidadeDoPasto (D-PROD-462): capacidade = crescimento medido NO PRÓPRIO pasto × 50% de aproveitamento ÷ 10 kg
+ *  - capacidadeDoPasto (D-PROD-465): capacidade = crescimento medido NO PRÓPRIO pasto × 50% de aproveitamento ÷ 10 kg
  *    MS por UA × ha; sem ele, a digitada no cadastro; sem as duas, nenhuma (pasto sem medição não herda número);
  *  - o plano do pasto com o gado de cada dia; a capacidade no Detalhes do pasto, nas cores de Ocupação do mapa e nos
  *    Insights.
@@ -58,7 +58,7 @@ describe("GADO — o gado do pasto dia a dia (gadoNoPasto)", () => {
     const doPasto = gruposDoPasto(grupos, "a5");
     expect(doPasto.map((g) => g.id)).toEqual(["g1", "g2"]);
     expect(gadoNoDia(doPasto, "2026-11-01")).toEqual({ cabecas: 34, ua: 30, semUa: 4 });
-    // A categoria não muda a UA (D-PROD-462: só 1 UA = 450 kg).
+    // A categoria não muda a UA (D-PROD-465: só 1 UA = 450 kg).
     expect(gadoNoDia([grupo({ categoria_manejo_id: "c1" })], "2026-11-01").ua).toBe(30);
     expect(gruposDoPasto(null, "a5")).toEqual([]);
   });
@@ -109,7 +109,7 @@ describe("CRESC — o crescimento aprendido entre duas medições (crescimentoDa
     expect(medir({ ocupacao: null })).toEqual([]);
     expect(medir({ ocupacao: [grupo({ peso_inicio: null, peso_atual: null })] })).toEqual([]);
     expect(medir({ medicoes: [PAR[0], { ...PAR[1], data_medicao: "2026-11-03" }] })).toEqual([]);
-    // D-PROD-462: menos de 7 dias não vale (o erro da régua pesa mais que o crescimento); 7 dias já vale.
+    // D-PROD-465: menos de 7 dias não vale (o erro da régua pesa mais que o crescimento); 7 dias já vale.
     expect(medir({ ocupacao: [], medicoes: [PAR[0], { ...PAR[1], data_medicao: "2026-11-07" }] })).toEqual([]);
     expect(medir({ ocupacao: [], medicoes: [PAR[0], { ...PAR[1], data_medicao: "2026-11-08", massa_seca_kg_ha: 2070 }] })).toMatchObject([{ dias: 7, kg_ms_ha_dia: 10 }]);
     expect(medir({ medicoes: [PAR[0], { ...PAR[1], data_medicao: "2027-01-05" }], hoje: "2027-01-10" })).toEqual([]);
@@ -141,7 +141,7 @@ describe("CRESC — o crescimento aprendido entre duas medições (crescimentoDa
   });
 });
 
-describe("CAP — a capacidade de cada pasto, pelos dados dele (capacidadeDoPasto, D-PROD-462)", () => {
+describe("CAP — a capacidade de cada pasto, pelos dados dele (capacidadeDoPasto, D-PROD-465)", () => {
   const par = (o) => ({ area_id: "a5", ate: "2026-11-11", dias: 10, bruto: 50, ...o });
 
   it("CAP-1 — o crescimento do pasto: só os pares DELE dos últimos 60 dias, na média pelos dias, negativos entram, nunca abaixo de 0", () => {

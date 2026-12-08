@@ -186,7 +186,7 @@ export const gadoPorArea = async (clienteId, { areaIds = null, tx } = {}) => {
   const cliente = tx || getPrismaClient();
   if (Array.isArray(areaIds) && areaIds.length === 0) return new Map();
   const soAreas = Array.isArray(areaIds) ? Prisma.sql`AND a.id = ANY(${areaIds}::text[])` : Prisma.empty;
-  // Uma linha por posição (grupo): a UA de cada grupo é cabeças × peso médio ÷ 450 kg (D-PROD-462: regra única).
+  // Uma linha por posição (grupo): a UA de cada grupo é cabeças × peso médio ÷ 450 kg (D-PROD-465: regra única).
   const linhas = /** @type {Array<Record<string, any>>} */ (await cliente.$queryRaw`
     SELECT p.area_id, p.quantidade_cabecas::float8 AS cabecas, p.peso_medio_kg::float8 AS peso
       FROM "PosicaoRebanho" p

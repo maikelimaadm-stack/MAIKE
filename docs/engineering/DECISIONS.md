@@ -13189,11 +13189,34 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora desta fatia:** fatias D, E e F.
 - **Relatório:** [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
 
-## D-PROD-462 — A capacidade de cada pasto pelos dados dele (Embrapa), e a UA de uma regra só: 1 UA = 450 kg
+## D-PROD-463 — A tabela não pisca ao rolar: as linhas vazias da grade guardam a altura certa
 
-> **Data:** 2026-12-08 · **Missão:** MAIKE-CAPACIDADE-PASTO · **Relatório:** [`MAIKE-CAPACIDADE-PASTO-D462-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D462-REPORT.md)
+**Data:** 2026-12-08 · **Origem:** o proprietário ("tem muitos bugs, muitos erros… tem que arrumar em tudo: iPhone, web"); a tabela piscando com faixas em branco ao rolar, no site e no app · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md`](./MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-463: a `main` indica D-PROD-460, e as PRs abertas reservam a D-PROD-460 (#555), a D-PROD-461 (#556) e a D-PROD-462 (#554). O marcador passa a D-PROD-464. Conferir de novo antes do merge (regra A5).
+
+- **Defeito (medido, na `main` `34dc5a8`):** com 80 linhas ou mais, a grade Base1 só desenha as linhas visíveis e põe uma linha vazia acima e outra abaixo, com a altura das linhas que não estão desenhadas. A regra das células da tabela (`height: 35px !important`, em `base1-design-ajustes.css`) valia também para essas linhas vazias e as esmagava em 35px.
+  - A área de rolagem ficava mais curta do que devia (1.333px em vez de 3.538px nos 101 produtos) e mudava de tamanho a cada passo da rolagem (de 1.333 a 1.928px).
+  - Ao rolar, a barra pulava e apareciam faixas em branco: 15 de 130 quadros gravados com uma faixa vazia de mais de 80px, até 168px.
+- **Decisão:**
+  - As linhas vazias recebem a altura calculada pela grade numa variável (`--mg-virt-altura`), e uma regra só delas, mais forte que a de 35px, aplica essa altura, sem fundo, borda nem espaço interno.
+  - A estimativa da altura da linha passa a ser uma só, 35px. Antes era 32px no computador e 41px no celular e no tablet, mas a linha tem 35px em qualquer largura.
+  - Cada linha desenhada é medida (`measureElement` com `data-index`): se uma linha tiver outra altura, a conta segue a altura de verdade.
+- **Medido depois (o mesmo roteiro, 101 produtos):**
+  - computador, tablet e iPhone: a área de rolagem fica fixa durante toda a rolagem (3.538px no computador e no tablet; 5.393px no iPhone, que tem mais linhas) e o maior vão sem linha é 0px em 30 passos;
+  - 0 de 102 quadros com faixa em branco;
+  - ao pular para o fim, a última linha encosta embaixo; ao voltar ao topo, a primeira linha aparece em cima.
+- **Não muda:** o visual da tabela (35px por linha, as mesmas cores e bordas), as tabelas com menos de 80 linhas (sem virtualização), a grade com linha de detalhe aberta (não virtualiza), banco, servidor e rotas.
+- **Achado (não mexido aqui):** a regra "Tabela no toque: linhas de 40px" (`maike-mobile-shell.css`) nunca vale, porque a regra de 35px com `!important` ganha dela. Hoje a linha tem 35px também no celular. Mudar isso é decisão de visual, fica para o proprietário.
+- **Paridade (R14):** a mesma correção vale no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:** `src/components/cadastro/base1/Base1Grid.jsx` e `src/styles/base1-design-ajustes.css`.
+- **Testes:** `tests/smoke/gradeVirtualSemBuracoD463.test.jsx` confere que a regra das linhas vazias vence a de 35px, que a linha vazia não tem fundo, borda nem espaço, que a estimativa é uma só e que cada linha é medida. Também desenha a grade com 200 linhas (a linha vazia de baixo leva na variável a altura das linhas não desenhadas) e com 20 linhas (sem virtualização).
+
+## D-PROD-465 — A capacidade de cada pasto pelos dados dele (Embrapa), e a UA de uma regra só: 1 UA = 450 kg
+
+> **Data:** 2026-12-08 · **Missão:** MAIKE-CAPACIDADE-PASTO · **Relatório:** [`MAIKE-CAPACIDADE-PASTO-D465-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D465-REPORT.md)
 >
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-462. O marcador da `main` era D-PROD-460, e a D-PROD-460 e a D-PROD-461 estão reservadas pelas PRs abertas #555 e #556. O marcador passa a D-PROD-463. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou primeiro D-PROD-462, mas a PR aberta #554 também usa a D-PROD-462. Antes do merge, a `main` indicava D-PROD-464 (a D-PROD-463 entrou com a PR #558), e a D-PROD-464 está reservada pela PR aberta #559; o script indicou D-PROD-465. O marcador passa a D-PROD-466. Conferir de novo antes do merge (regra A5).
 
 - **O que estava errado (visto pelo proprietário e conferido no banco de produção, só leitura):**
   - Todos os pastos mostravam a mesma capacidade, 7,6 UA/ha, inclusive os nunca medidos.
@@ -13240,4 +13263,4 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - `backend/tests/uaForragem.test.mjs`, rodado num PostgreSQL local;
   - os testes do Detalhes do Lote e das Categorias de Manejo foram ajustados.
 
-<!-- Próxima decisão: D-PROD-463 -->
+<!-- Próxima decisão: D-PROD-466 -->

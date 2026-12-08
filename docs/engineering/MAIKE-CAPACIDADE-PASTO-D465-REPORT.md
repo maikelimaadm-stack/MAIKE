@@ -1,6 +1,6 @@
-# MAIKE-CAPACIDADE-PASTO — a capacidade de cada pasto pelos dados dele, e a UA de uma regra só (D-PROD-462)
+# MAIKE-CAPACIDADE-PASTO — a capacidade de cada pasto pelos dados dele, e a UA de uma regra só (D-PROD-465)
 
-**Data:** 2026-12-08 · **Decisão:** D-PROD-462 · **Branch:** `claude/bold-hypatia-xvovry`
+**Data:** 2026-12-08 · **Decisão:** D-PROD-465 · **Branch:** `claude/bold-hypatia-xvovry`
 
 ## O que o proprietário viu
 

@@ -2,7 +2,7 @@ UA E FORRAGEM · branch claude/bold-hypatia-xvovry · D-PROD-454
 
 # UA pela regra da fazenda, régua em kg MS/ha calibrada, crescimento por mês e dias de pastejo (D-PROD-454)
 
-> **D-PROD-462:** a UA voltou a ter uma regra só (1 UA = 450 kg de peso vivo). A escolha da regra da fazenda, a UA por cabeça da categoria e a rota `PUT /empresas/:id/unidade-animal` saíram; as colunas ficaram no banco sem uso. Ver [`MAIKE-CAPACIDADE-PASTO-D462-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D462-REPORT.md).
+> **D-PROD-465:** a UA voltou a ter uma regra só (1 UA = 450 kg de peso vivo). A escolha da regra da fazenda, a UA por cabeça da categoria e a rota `PUT /empresas/:id/unidade-animal` saíram; as colunas ficaram no banco sem uso. Ver [`MAIKE-CAPACIDADE-PASTO-D465-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D465-REPORT.md).
 
 ## Pedido
 

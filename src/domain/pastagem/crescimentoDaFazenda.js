@@ -15,7 +15,7 @@
  *  - dentro dos últimos `DIAS_CRESCIMENTO` dias (a leitura do gado vem de dois anos: a janela cabe nela);
  *  - todo o gado do período com UA conhecida (senão o consumo fica por baixo e o par não vale);
  *  - crescimento negativo (seca, pisoteio, erro de medição) vale 0 na mistura da cultura (`kg_ms_ha_dia`); o valor sem
- *    corte fica em `bruto` (a capacidade do pasto, D-PROD-462, usa o `bruto`); acima de `CRESCIMENTO_MAXIMO`, não vale.
+ *    corte fica em `bruto` (a capacidade do pasto, D-PROD-465, usa o `bruto`); acima de `CRESCIMENTO_MAXIMO`, não vale.
  *
  * O crescimento do MÊS da cultura mistura o de partida (cadastro ou sugestão) com o medido, pelos dias de cada mês que
  * os pares cobrem: (Σ dias × medido + `PESO_DA_PARTIDA_DIAS` × partida) ÷ (Σ dias + `PESO_DA_PARTIDA_DIAS`). Com 15
@@ -25,7 +25,7 @@ import { diasEntre, ehDiaValido, somarDias } from '@/lib/diaCivil';
 import { CRESCIMENTO_MAXIMO, crescimentoDoMes, densidadeDaCultura, massaDaMedicao } from './massaDeForragem';
 import { consumoNoPeriodo, gruposDoPasto } from './gadoNoPasto';
 
-/** D-PROD-462: menos de 7 dias, o erro da régua pesa mais que o crescimento (de 3 para 7). */
+/** D-PROD-465: menos de 7 dias, o erro da régua pesa mais que o crescimento (de 3 para 7). */
 export const DIAS_PAR_MINIMO = 7;
 export const DIAS_PAR_MAXIMO = 60;
 export const DIAS_CRESCIMENTO = 365;

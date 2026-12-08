@@ -76,7 +76,7 @@ const CAMPOS_PUBLICOS = [
   'peso_objetivo_kg',
   'sexo',
   'sigla',
-  // D-PROD-462: a `ua_cabeca` (MAIKE-UA-FORRAGEM) ficou no banco sem uso e não sai na API.
+  // D-PROD-465: a `ua_cabeca` (MAIKE-UA-FORRAGEM) ficou no banco sem uso e não sai na API.
   'updated_date',
 ].sort();
 
@@ -162,7 +162,7 @@ describe('CategoriaManejo enxuta (D-PROD-186) e sem o ícone, em CADCATEGORIA (D
       [...gravaveis].sort(),
       ['ativo', 'curva_ganho_id', 'empresa_id', 'especie', 'idade_maxima_meses', 'idade_minima_meses', 'nome', 'peso_objetivo_kg', 'sexo', 'sigla', 'ua_cabeca']
     );
-    // D-PROD-462: a `ua_cabeca` ainda é coluna do Prisma, mas o serviço a descarta antes do allowlist (sem uso).
+    // D-PROD-465: a `ua_cabeca` ainda é coluna do Prisma, mas o serviço a descarta antes do allowlist (sem uso).
     assert.deepEqual([...COLUNAS_SEM_USO], ['ua_cabeca']);
   });
 

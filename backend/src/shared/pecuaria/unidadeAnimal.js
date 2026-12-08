@@ -2,7 +2,7 @@
  * Unidade Animal (UA) no servidor: CÓPIA da conta de `src/domain/pastagem/unidadeAnimal.js` (a tela). O servidor usa
  * esta cópia na ocupação das áreas; `backend/tests/uaForragem.test.mjs` compara as duas, caso a caso.
  *
- * D-PROD-462: a UA tem UMA regra só, a do proprietário: 1 UA = 450 kg de peso vivo. Grupo sem peso → sem UA (null).
+ * D-PROD-465: a UA tem UMA regra só, a do proprietário: 1 UA = 450 kg de peso vivo. Grupo sem peso → sem UA (null).
  * Para a forragem, 1 UA come 10 kg de matéria seca (MS) por dia (≈ 2,2% do peso vivo).
  */
 

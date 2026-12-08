@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-07 · **Decisão:** [D-PROD-458](./DECISIONS.md) · **Migration:** nenhuma · **APK:** não precisa
 
-> **D-PROD-462:** a capacidade deixou de ser o crescimento da cultura × ha ÷ 10. Agora é o crescimento medido no próprio pasto × 50% ÷ 10 kg por UA; sem ele, a digitada; sem as duas, nenhuma. O par de medições passou a ser de 7 a 60 dias. Ver [`MAIKE-CAPACIDADE-PASTO-D462-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D462-REPORT.md).
+> **D-PROD-465:** a capacidade deixou de ser o crescimento da cultura × ha ÷ 10. Agora é o crescimento medido no próprio pasto × 50% ÷ 10 kg por UA; sem ele, a digitada; sem as duas, nenhuma. O par de medições passou a ser de 7 a 60 dias. Ver [`MAIKE-CAPACIDADE-PASTO-D465-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D465-REPORT.md).
 
 ## Pedido
 

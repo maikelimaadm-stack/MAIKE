@@ -35,7 +35,7 @@ export const AREA_V12 = Object.freeze({
 });
 
 /**
- * D-PROD-462: a capacidade MEDIDA no Pasto 07: o capim cresceu 44 kg MS/ha/dia nele (um par de medições de 30 dias)
+ * D-PROD-465: a capacidade MEDIDA no Pasto 07: o capim cresceu 44 kg MS/ha/dia nele (um par de medições de 30 dias)
  * × 50% de aproveitamento ÷ 10 kg MS por UA = 2,20 UA/ha × 102,7 ha. A digitada no cadastro (225,94 UA) fica de
  * referência.
  */

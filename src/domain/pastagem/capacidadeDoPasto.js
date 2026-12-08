@@ -1,5 +1,5 @@
 /**
- * D-PROD-462 — a CAPACIDADE DE SUPORTE de cada pasto, pelos dados DELE (módulo puro).
+ * D-PROD-465 — a CAPACIDADE DE SUPORTE de cada pasto, pelos dados DELE (módulo puro).
  *
  * A conta é a da Embrapa (capacidade de suporte = taxa de acúmulo × eficiência de pastejo ÷ consumo por UA):
  *

@@ -66,7 +66,7 @@ export const CHAVES_LEGADAS_IGNORADAS = Object.freeze([
 const LEGADAS = new Set(CHAVES_LEGADAS_IGNORADAS);
 
 /**
- * D-PROD-462 — colunas que ficaram no banco SEM USO: a API não grava nem devolve. A UA é só 1 UA = 450 kg de peso
+ * D-PROD-465 — colunas que ficaram no banco SEM USO: a API não grava nem devolve. A UA é só 1 UA = 450 kg de peso
  * vivo; a "UA por cabeça" saiu da tela. O cliente antigo que ainda a envia não leva 400: a chave é descartada.
  */
 export const COLUNAS_SEM_USO = Object.freeze(['ua_cabeca']);
@@ -79,7 +79,7 @@ const SEM_USO = new Set(COLUNAS_SEM_USO);
 const ECOS_DERIVADOS = new Set(['curva_ganho_nome']);
 
 /**
- * Tira as chaves legadas, as colunas sem uso (D-PROD-462) e os ecos derivados, e só então aplica o allowlist de colunas.
+ * Tira as chaves legadas, as colunas sem uso (D-PROD-465) e os ecos derivados, e só então aplica o allowlist de colunas.
  * @param {unknown} entrada
  * @returns {Record<string, unknown>}
  */

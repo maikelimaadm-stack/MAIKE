@@ -1,5 +1,5 @@
 /**
- * MAIKE-UA-FORRAGEM — UA (D-PROD-462: só 1 UA = 450 kg de peso vivo), densidade da régua calibrada, crescimento por
+ * MAIKE-UA-FORRAGEM — UA (D-PROD-465: só 1 UA = 450 kg de peso vivo), densidade da régua calibrada, crescimento por
  * mês, sobra alvo, dias de pastejo e saída prevista.
  *  - domínio puro: unidadeAnimal, massaDeForragem e planejamentoPastejo (contas conferidas à mão);
  *  - telas: campos novos da cultura, linhas do plano de pastejo e a régua com kg MS/ha; a tela de categorias não tem
@@ -45,7 +45,7 @@ const AREA = Object.freeze({ id: "a1", empresa_id: "emp-1", nome: "PIQUETE 1", t
 const regua = (o) => ({ id: "m", area_id: "a1", cultura_id: "cu1", metodo: "REGUA", data_medicao: HOJE, created_date: `${HOJE}T10:00:00Z`, ...o });
 const lote = (o) => ({ id: "l", area_atual_id: "a1", quantidade_cabecas: 20, peso_medio_kg: 450, data_entrada: "2027-01-01", ...o });
 
-describe("UA — uma regra só: 1 UA = 450 kg de peso vivo (unidadeAnimal, D-PROD-462)", () => {
+describe("UA — uma regra só: 1 UA = 450 kg de peso vivo (unidadeAnimal, D-PROD-465)", () => {
   it("UA-1 — 450 kg = 1 UA; 225 kg = 0,5; sem peso, sem UA; 1 UA come 10 kg MS por dia", () => {
     expect([KG_POR_UA, KG_MS_POR_UA_DIA, TEXTO_UA]).toEqual([450, 10, "1 UA = 450 kg"]);
     expect(uaPorCabeca({ peso_kg: 450 })).toBe(1);
