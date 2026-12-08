@@ -15,7 +15,7 @@ rollout pausado **D-PROD-41**)
 - O lançamento da etapa grava as máquinas e a mão de obra quando o Tipo de atividade pede. Na máquina, a pessoa digita só a leitura final: a inicial vem da série do medidor do bem.
 - A mão de obra é o parceiro Funcionário, em horas ou diárias. O custo do cadastro naquele dia fica guardado para a fatia F.
 - Editar e excluir não apagam nada com custo; nas máquinas vale "só o último".
-- Migration `20261215100000_atividades_maquina_mao_de_obra` (EXPAND: 2 tabelas novas) **não aplicada**: só com o GO escrito do proprietário, antes do merge.
+- Migration `20261215100000_atividades_maquina_mao_de_obra` (EXPAND: 2 tabelas novas) **aplicada em produção em 2026-12-08**, antes do merge, com o GO escrito do proprietário (101 concluídas, 114 tabelas).
 - Fica para depois: F (custo e carência) e G (Mapa Geral e sem internet).
 - Decisão: D-PROD-481. Contrato: [`MAIKE-ATIVIDADES-E2-CONTRATO.md`](./MAIKE-ATIVIDADES-E2-CONTRATO.md). Relatório: [`MAIKE-ATIVIDADES-E2-REPORT.md`](./MAIKE-ATIVIDADES-E2-REPORT.md).
 

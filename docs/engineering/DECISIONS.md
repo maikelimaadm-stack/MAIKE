@@ -13725,7 +13725,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Cadastros:** bem usado como máquina ou implemento não é excluído (`BEM_PATRIMONIAL_EM_USO`, vínculo `processos`); parceiro usado na mão de obra também não (`PARCEIRO_EM_USO`, vínculo `processos`).
 - **Listas da tela:** `GET /processos-area/opcoes/maquinas`, `/opcoes/maquinas/:bemId/leitura`, `/opcoes/implementos` e `/opcoes/funcionarios`, só com login.
 - **Paridade (R14):** o mesmo no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
-- **Banco:** a migration `20261215100000_atividades_maquina_mao_de_obra` é só EXPAND: 2 tabelas novas (`ApontamentoAtividadeMaquina`, `ApontamentoAtividadeMaoObra`) com `cliente_id`, índices que começam por ele, 4 CHECKs e RLS; nenhuma coluna em tabela antiga. sha256 `e2445c70…bec4e`. **Não aplicada:** vai para produção antes do merge, só com o GO escrito do proprietário (runbook no relatório).
+- **Banco:** a migration `20261215100000_atividades_maquina_mao_de_obra` é só EXPAND: 2 tabelas novas (`ApontamentoAtividadeMaquina`, `ApontamentoAtividadeMaoObra`) com `cliente_id`, índices que começam por ele, 4 CHECKs e RLS; nenhuma coluna em tabela antiga. sha256 `e2445c70…bec4e`. **Aplicada em produção em 2026-12-08**, antes do merge, com o GO escrito do proprietário ("Pode aplicar"): 101 concluídas, 114 tabelas (runbook e leituras no relatório).
 - **Fora desta fatia:** F (custo e carência) e G (Mapa Geral e sem internet).
 - **Relatório:** [`MAIKE-ATIVIDADES-E2-REPORT.md`](./MAIKE-ATIVIDADES-E2-REPORT.md). Contrato: [`MAIKE-ATIVIDADES-E2-CONTRATO.md`](./MAIKE-ATIVIDADES-E2-CONTRATO.md).
 

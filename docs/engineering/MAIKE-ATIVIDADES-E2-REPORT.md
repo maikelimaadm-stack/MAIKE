@@ -124,7 +124,8 @@ Depois, a `main` (PR #574, D-PROD-480, sem migration) entrou no branch; conflito
 | Natureza | **EXPAND puro**: 2 tabelas novas com CHECK, índices tenant-first e RLS. Nenhuma coluna em tabela antiga. Nenhum DROP, RENAME, ALTER COLUMN ou DML |
 | SHA-256 pinado | `e2445c700f5d37d9f718d037df6e2ccefd6115555e3b7ea0d5de891747abec4e` |
 | Antes (esperado em produção) | **100** concluídas, 0 abertas; a última é `20261214100000_atividades_produtos` (checksum `3d47e5b4…d77f`); 112 tabelas; as 2 tabelas novas ausentes |
-| Aplicada | **não**. Só com o GO escrito do proprietário |
+| Aplicada | **sim, em 2026-12-08**, antes do merge, com o GO escrito do proprietário ("Pode aplicar"). Leituras antes conferidas (100 concluídas, 0 abertas, a anterior com o checksum certo, 112 tabelas, as 2 novas ausentes); guarda `DO $g$`, migration byte a byte e registro com o sha256 acima e 1 passo, num único `BEGIN … COMMIT` |
+| Conferido depois | 101 concluídas, 0 abertas; 114 tabelas; nas 2 novas, RLS ligado sem FORCE, política `maike_backend_all` só para `maike_vercel`, nenhum privilégio para `anon`/`authenticated`; 4 CHECKs; 9 FKs, todas RESTRICT; 0 linhas |
 | Depois (esperado) | **101** concluídas, 0 abertas; 114 tabelas; nas 2 novas, RLS ligado (sem FORCE) com a política `maike_backend_all` só para `maike_vercel`, nenhum privilégio para `anon`/`authenticated`; os 4 CHECKs; 0 linhas |
 
 **Por que ANTES do merge:** o servidor novo lê as máquinas e a mão de obra em toda leitura de processo; sem a migration,
