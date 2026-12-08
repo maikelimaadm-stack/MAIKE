@@ -61,7 +61,7 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
   const temCampo = (/** @type {string} */ k) => camposDoTipo.includes(k);
   const mudarDado = (/** @type {string} */ k, /** @type {string} */ v) => setDadosComuns((d) => ({ ...d, [k]: v }));
   const [alvoFolha, setAlvoFolha] = useState(/** @type {HTMLElement | null} */ (null));
-  // D-PROD-483: no iPhone, o cabeçalho da lista (a janela por cima do mapa) é a barra de cima do sistema.
+  // D-PROD-484: no iPhone, o cabeçalho da lista (a janela por cima do mapa) é a barra de cima do sistema.
   const cabDoLote = useCabecalhoDoSistema(!aoLado);
   const indiceAberto = aberto ? itens.findIndex((i) => i.tempId === aberto.tempId) : -1;
   // no computador o cabeçalho do editor já diz "Pontos em lote": o painel diz quantos foram marcados

@@ -69,7 +69,7 @@ Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuve
 - Menu novo no cabeçalho: o botão da página leva `data-topo-menu="nome"` e a tela registra os itens com
   `useMenuDoTopo("nome", …)`. Sem isso, o toque abre o menu da página.
 - Site, Android, iPad, iPhone com build sem o topo e qualquer falha continuam com o cabeçalho da página.
-- Cabeçalho novo de celular (D-PROD-483): use as classes `.mk-mhdr` de sempre e espalhe `useCabecalhoDoSistema()` no
+- Cabeçalho novo de celular (D-PROD-484): use as classes `.mk-mhdr` de sempre e espalhe `useCabecalhoDoSistema()` no
   elemento (`<div className="mk-mhdr …" {...cab}>`). Um controle único entrega a barra do sistema ao cabeçalho que está
   por cima e parado; o de baixo volta a ser o da página. Não precisa de código nativo nem de build novo.
 

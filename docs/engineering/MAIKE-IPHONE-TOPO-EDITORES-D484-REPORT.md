@@ -1,6 +1,6 @@
-# MAIKE-IPHONE-TOPO-EDITORES — a barra de cima do sistema segue o cabeçalho de cima (D-PROD-483)
+# MAIKE-IPHONE-TOPO-EDITORES — a barra de cima do sistema segue o cabeçalho de cima (D-PROD-484)
 
-**Data:** 2026-12-08 · **Decisão:** [D-PROD-483](./DECISIONS.md) · **Migration:** nenhuma · **Servidor:** não muda ·
+**Data:** 2026-12-08 · **Decisão:** [D-PROD-484](./DECISIONS.md) · **Migration:** nenhuma · **Servidor:** não muda ·
 **Build novo do app:** não precisa
 
 ## Pedido
@@ -20,7 +20,7 @@ barra de cima do sistema, como as demais telas.
 | `src/lib/nativo/topoNativoIos.js` | símbolo do sistema para a seta de voltar da lista |
 | `src/components/mapa/EditorNoMapa.jsx` | o cabeçalho do editor e o da janela de dados ligados |
 | `src/components/mapa/PainelPontosEmLote.jsx` | o cabeçalho da lista ligado (ao lado, no computador, não) |
-| `tests/smoke/topoDosEditoresD483.test.jsx` | 9 testes |
+| `tests/smoke/topoDosEditoresD484.test.jsx` | 9 testes |
 
 Nenhum arquivo de `ios/` mudou: a barra do sistema é a mesma da D-PROD-482. Por isso chega pela atualização automática.
 
@@ -56,7 +56,7 @@ Nenhum arquivo de `ios/` mudou: a barra do sistema é a mesma da D-PROD-482. Por
 
 | O que | Como | Resultado |
 |---|---|---|
-| Controle único | `tests/smoke/topoDosEditoresD483.test.jsx` | 9 testes |
+| Controle único | `tests/smoke/topoDosEditoresD484.test.jsx` | 9 testes |
 | Topo do `Layout` sem mudança | `tests/smoke/topoNativoIosD482.test.jsx` | 23 testes, sem alteração no arquivo |
 | Telas do editor do mapa | 12 arquivos de `tests/smoke` que citam o editor e os pontos em lote | 179 testes |
 | Paridade | `gate:paridade-app-site` | passa |

@@ -741,7 +741,7 @@ export default function EditorNoMapa({
   // aberta por cima, ela recebe o voltar (como o ✕ Descartar dela).
   useVoltar(voltar);
   const janelaRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  // D-PROD-483: no iPhone, o cabeçalho do editor e o da janela de dados são a barra de cima do sistema.
+  // D-PROD-484: no iPhone, o cabeçalho do editor e o da janela de dados são a barra de cima do sistema.
   const cabDoEditor = useCabecalhoDoSistema();
   const cabDaJanela = useCabecalhoDoSistema();
   // escolhendo no mapa, o voltar do aparelho só termina a escolha (os dados continuam na janela)

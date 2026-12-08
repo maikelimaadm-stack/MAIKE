@@ -13749,15 +13749,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Limite:**
   - Não há aparelho nem simulador aqui: o código nativo foi conferido pela compilação do `app-ios-compila`. O desenho e o toque quem confirma é o proprietário, com o build novo no iPhone.
   - O vidro dos botões só aparece no iOS 26 em diante; em iPhone mais antigo aparecem os botões anteriores do sistema. O selo de número na sincronização também é do iOS 26 em diante.
-  - As folhas, as confirmações e os cabeçalhos dos editores do mapa ficam para missões próprias (os cabeçalhos dos editores: D-PROD-483).
+  - As folhas, as confirmações e os cabeçalhos dos editores do mapa ficam para missões próprias (os cabeçalhos dos editores: D-PROD-484).
 - **Testes:** `tests/smoke/topoNativoIosD482.test.jsx` (o cabeçalho comum e o de edição descritos para o sistema; um símbolo para cada ícone; os menus pelo nome do botão e a escolha chamando a ação da página; o toque virando o toque no botão da página; nada é chamado fora do iPhone; build sem o topo volta ao cabeçalho da página; janela por cima esconde e devolve; os nomes do código nativo, do projeto e da página batem; a paridade).
 - **Relatório:** [`MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md`](./MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md).
 
-## D-PROD-483 — No iPhone, a barra de cima do sistema segue o cabeçalho que está por cima (editor do mapa, janela de dados, pontos em lote)
+## D-PROD-484 — No iPhone, a barra de cima do sistema segue o cabeçalho que está por cima (editor do mapa, janela de dados, pontos em lote)
 
 **Data:** 2026-12-08 · **Origem:** o proprietário testou a compilação 1.0 (15), viu os botões do topo certos nas telas comuns e os modelos antigos em outras, e pediu para ver tela por tela e terminar de organizar botões, filtros, aberturas e listas de opções, menus e toggles · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **não precisa** (só a página muda; chega pela atualização automática ao build que já tem o topo do sistema)
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou o marcador da `main` em D-PROD-483, livre. Esta é a **D-PROD-483** e o marcador passa a D-PROD-484. Conferir de novo antes do merge (regra A5).
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-483`, já reservada pela PR #577 (Atividades, fatia F1), aberta antes desta. Esta fica com a **D-PROD-484** e o marcador passa a D-PROD-485. Conferir de novo antes do merge (regra A5).
 
 - **Por quê:** a D-PROD-482 ligou a barra do sistema só ao cabeçalho do `Layout`. O editor do mapa, a janela de dados dele e a lista de pontos em lote têm o mesmo cabeçalho (`.mk-mhdr`), desenhado pela página: no iPhone, o ✕ e o ✓ dessas telas continuavam no modelo antigo, ao lado de telas já com os botões do sistema.
 - **Decisão:**
@@ -13774,7 +13774,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - **Toggles:** há dois desenhos (`B1Switch` e `ToggleSwitch`). Unificar e usar a chave do sistema onde o motor da página a oferece.
   - **Botões e filtros dentro das telas** (Novo, +, trilho do mapa, filtros por coluna): desenhados pela página, iguais no Android e no site. O vidro imitado foi desfeito na D-PROD-479; decidir com o proprietário, com as telas dele, o que ainda parece antigo.
 - **Limite:** não há aparelho nem simulador aqui. O desenho e o toque quem confirma é o proprietário, no iPhone com a compilação 1.0 (15) ou mais nova.
-- **Testes:** `tests/smoke/topoDosEditoresD483.test.jsx` (dois cabeçalhos: a barra fica com o de cima e o toque vai para ele; a janela fecha e a barra volta para o de baixo sem sumir; cabeçalho andando espera; chamada recusada devolve todos; `useCabecalhoDoSistema`; os três cabeçalhos do mapa ligados; a paridade). `tests/smoke/topoNativoIosD482.test.jsx` continua passando sem mudança.
-- **Relatório:** [`MAIKE-IPHONE-TOPO-EDITORES-D483-REPORT.md`](./MAIKE-IPHONE-TOPO-EDITORES-D483-REPORT.md).
+- **Testes:** `tests/smoke/topoDosEditoresD484.test.jsx` (dois cabeçalhos: a barra fica com o de cima e o toque vai para ele; a janela fecha e a barra volta para o de baixo sem sumir; cabeçalho andando espera; chamada recusada devolve todos; `useCabecalhoDoSistema`; os três cabeçalhos do mapa ligados; a paridade). `tests/smoke/topoNativoIosD482.test.jsx` continua passando sem mudança.
+- **Relatório:** [`MAIKE-IPHONE-TOPO-EDITORES-D484-REPORT.md`](./MAIKE-IPHONE-TOPO-EDITORES-D484-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-484 -->
+<!-- Próxima decisão: D-PROD-485 -->

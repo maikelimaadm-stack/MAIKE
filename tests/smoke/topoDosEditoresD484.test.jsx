@@ -1,5 +1,5 @@
 /**
- * D-PROD-483 — no iPhone, a barra de cima do sistema segue o cabeçalho que está por cima (editor do mapa, janela de
+ * D-PROD-484 — no iPhone, a barra de cima do sistema segue o cabeçalho que está por cima (editor do mapa, janela de
  * dados, pontos em lote), e não só o do Layout.
  *   T1: com dois cabeçalhos na tela, a barra do sistema fica com o de cima; o de baixo volta a ser o da página.
  *   T2: o de cima sai (a janela fecha): a barra do sistema volta para o de baixo.
@@ -75,7 +75,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("D-PROD-483 — a barra do sistema fica com o cabeçalho de cima", () => {
+describe("D-PROD-484 — a barra do sistema fica com o cabeçalho de cima", () => {
   it("T1: com dois cabeçalhos, a barra é do de cima; o de baixo volta a ser o da página", async () => {
     const tela = cabecalho("Bebedouros");
     deCima = tela;
@@ -201,7 +201,7 @@ describe("D-PROD-483 — a barra do sistema fica com o cabeçalho de cima", () =
   });
 });
 
-describe("D-PROD-483 — os cabeçalhos do mapa ligados e os módulos sem perguntar pela plataforma", () => {
+describe("D-PROD-484 — os cabeçalhos do mapa ligados e os módulos sem perguntar pela plataforma", () => {
   it("T6: o editor do mapa, a janela de dados e os pontos em lote ligam os cabeçalhos pelo mesmo hook", () => {
     const editor = ler("src/components/mapa/EditorNoMapa.jsx");
     expect(editor).toContain('className="mk-mhdr mk-mhdr--edit mk-editor-mapa__cab" {...cabDoEditor}');

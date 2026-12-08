@@ -108,7 +108,7 @@ a `.mk-tabbar` fica no lugar, invisível, só como âncora (`.mk-tabbar--nativa`
 O mesmo vale para o topo do celular (D-PROD-482): no app do iPhone com o build que traz o topo do sistema, o título,
 os botões e os menus são desenhados pelo aparelho e a `.mk-mhdr` fica no lugar, invisível, só como âncora
 (`data-topo-nativo`). No site, no Android e em qualquer falha vale a `.mk-mhdr`.
-Qualquer cabeçalho `.mk-mhdr` de celular entra nessa regra com `useCabecalhoDoSistema()` (D-PROD-483): o do editor do
+Qualquer cabeçalho `.mk-mhdr` de celular entra nessa regra com `useCabecalhoDoSistema()` (D-PROD-484): o do editor do
 mapa, o da janela de dados e o dos pontos em lote já entram; a barra do sistema fica com o que está por cima.
 
 O par Cancelar/Salvar do computador e do tablet não tem fundo atrás. No celular não há par embaixo: o registro em edição salva e descarta pelo ✓ e pelo ✕ do cabeçalho (D-PROD-467).
