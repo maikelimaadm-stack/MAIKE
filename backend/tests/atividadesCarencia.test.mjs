@@ -128,6 +128,21 @@ describe('ATIVIDADES-F2 — carência', () => {
     assert.deepEqual(ex.json().carencia, { ate: '2027-06-19', ativa: true });
   });
 
+  test('isolamento: outro cliente não vê os pastos em carência desta fazenda', async () => {
+    const x = await cenario();
+    const herbicida = await x.tipo('Herbicida', { tem_carencia: true, dias_carencia: 30 });
+    const p1 = await x.pasto('Pasto A');
+    const pr1 = await x.processo(herbicida.id, p1.id);
+    assert.equal((await x.lancar(pr1, '2027-06-10')).statusCode, 201);
+    assert.equal((await x.req('GET', `/processos-area/carencias?empresa_id=${x.e.id}`)).json().length, 1);
+
+    const outro = await criarTenant({ papelTenant: 'administrador' });
+    const { corpo } = await autenticarNoApp(app, outro.credenciais);
+    const r = await app.inject({ method: 'GET', url: `/processos-area/carencias?empresa_id=${x.e.id}`, headers: { authorization: `Bearer ${corpo.token}` } });
+    assert.ok(r.statusCode === 200 ? r.json().length === 0 : r.statusCode === 404, `${r.statusCode} ${r.body}`);
+    if (r.statusCode === 200) assert.deepEqual(r.json(), []);
+  });
+
   test('a carência é a maior entre a do tipo e a dos produtos gastos (pura)', () => {
     const tipo = { tem_carencia: true, dias_carencia: 10 };
     assert.deepEqual(carenciaDoApontamento({ data: '2027-01-01', produtos: [{ carencia_dias: 45 }, { carencia_dias: null }] }, tipo), { dias: 45, ate: '2027-02-15' });

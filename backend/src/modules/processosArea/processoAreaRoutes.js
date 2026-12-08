@@ -376,7 +376,7 @@ export const registrarProcessoAreaRoutes = async (app) => {
   });
 
   // ATIVIDADES-F2 — os pastos em carência hoje, para o aviso ao mover gado. Qualquer usuário logado (quem move gado
-  // nem sempre vê a tela Processos); só área, nome e data — nenhum valor.
+  // nem sempre vê a tela Planejamento); só área, nome e data — nenhum valor.
   app.get('/processos-area/carencias', { onRequest: [app.autenticar], schema: CARENCIAS_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return carenciasDasAreas(request.contexto, comoObjeto(request.query));
