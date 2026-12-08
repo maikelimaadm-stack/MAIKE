@@ -354,11 +354,20 @@ export const BACKEND_ONLY_CODES = Object.freeze({
   },
   PROCESSO_AREA_INVALIDO: {
     http: 422,
-    meaning: 'regra do processo na área recusada (details.reason: modelo_nao_encontrado | modelo_inativo | modelo_sem_etapas | tipo_inativo | area_nao_encontrada | area_inativa | area_outra_empresa | area_incompativel | area_sem_tamanho | area_trabalhada_invalida | area_trabalhada_varias | motivo_obrigatorio | cancelado; details.etapa ou details.area dizem qual); nada foi gravado',
+    meaning: 'regra do processo na área recusada (details.reason: modelo_nao_encontrado | modelo_inativo | modelo_sem_etapas | tipo_inativo | area_nao_encontrada | area_inativa | area_outra_empresa | area_incompativel | area_sem_tamanho | area_trabalhada_invalida | area_trabalhada_varias | motivo_obrigatorio | cancelado; ATIVIDADES-D: concluido | data_futura | data_antes_inicio | quantidade_invalida | quantidade_passou_area (details.falta_ha) | etapa_feita | etapa_pulada | concluinte_duplicado | concluinte_nao_ultimo | pular_nao_pendente | motivo_pulo_obrigatorio | etapa_nao_feita | etapa_nao_pulada | inicio_depois_apontamento | area_trabalhada_abaixo_lancado; details.etapa ou details.area dizem qual); nada foi gravado',
   },
   PROCESSO_AREA_ABERTO_CONFLITO: {
     http: 409,
     meaning: 'a área já tem processo ABERTO (só 1 por área; details diz qual); nada foi gravado',
+  },
+  // ATIVIDADES-D — Lançar a etapa (apontamento do dia).
+  PROCESSO_AREA_DELETE_BLOCKED: {
+    http: 409,
+    meaning: 'processo com apontamento não pode ser excluído; cancele (o histórico fica)',
+  },
+  APONTAMENTO_ATIVIDADE_NOT_FOUND: {
+    http: 404,
+    meaning: 'id não identifica apontamento deste processo e deste tenant',
   },
   // D-PROD-200 — Lançamento de Atividades (Fatia 2): o CABEÇALHO (Atividade) e o
   // APONTAMENTO do dia/turno (AtividadeApontamento), contrato §10.

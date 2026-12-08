@@ -7,6 +7,8 @@
  * @typedef {{ titulo?: string, descricao: string, textoConfirmar?: string, textoCancelar?: string, perigo?: boolean, soInformar?: boolean }} PedidoConfirmacao
  */
 
+import { confirmarNativo } from "@/lib/nativo/dialogoNativo";
+
 /** @type {null | ((pedido: PedidoConfirmacao) => Promise<boolean>)} */
 let mostrar = null;
 
@@ -25,10 +27,14 @@ export function registrarHostDeAvisos(fn) {
  */
 export function confirmar(pedido) {
   if (mostrar) return mostrar(pedido);
-  if (typeof window !== "undefined" && typeof window.confirm === "function") {
-    return Promise.resolve(window.confirm(pedido.descricao));
-  }
-  return Promise.resolve(false);
+  // Sem host: caixa do sistema. No app, título "MAK Gestão" (o window.confirm do WKWebView mostra "localhost");
+  // no navegador, o window.confirm. Quem decide é `dialogoNativo.js` (aviso do sistema, R14).
+  return confirmarNativo({
+    titulo: pedido.titulo,
+    mensagem: pedido.descricao,
+    textoConfirmar: pedido.textoConfirmar,
+    textoCancelar: pedido.textoCancelar,
+  });
 }
 
 /** Pedido de exclusão (botão vermelho "Excluir"). @param {string} descricao @param {Partial<PedidoConfirmacao>} [extra] */

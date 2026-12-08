@@ -61,3 +61,20 @@ export function mensagemFalhaMapa(erro, padrao = "Não foi possível iniciar o m
   if (!msg || msg.startsWith("{")) return padrao;
   return msg;
 }
+
+/**
+ * O canvas do MapLibre perdeu o contexto WebGL (o iPhone faz isso com canvas escondido; vale em qualquer aparelho)?
+ * @param {any} map
+ * @returns {boolean}
+ */
+export function contextoWebGLPerdido(map) {
+  try {
+    const canvas = map?.getCanvas?.();
+    if (!canvas) return false;
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+    if (gl && typeof gl.isContextLost === "function") return gl.isContextLost() === true;
+  } catch {
+    /* sem como saber: não recria */
+  }
+  return false;
+}

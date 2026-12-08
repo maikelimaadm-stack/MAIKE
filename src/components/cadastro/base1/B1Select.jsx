@@ -2,6 +2,7 @@ import React from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
+import { useEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
 
 /** Texto de um nó React (filhos de `<option>`). */
 function textoDe(no) {
@@ -87,6 +88,17 @@ export default function B1Select(props) {
     setAberto(false);
     onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } }));
   };
+  // iPhone/iPad (app): lista curta, sem pesquisa nem itens desabilitados → folha de ações nativa.
+  const folhaNativa = useEscolhaNativaIos({
+    titulo: () =>
+      botao.current?.closest(".mg-field")?.querySelector("label")?.textContent?.replace(/\s*\*\s*$/, "").trim() || props["aria-label"],
+    opcoes: [
+      ...reais.map((o) => ({ valor: o.value, rotulo: o.label })),
+      ...(aceitaVazio && !vazio && !reais.some((o) => o.value === "") ? [{ valor: "", rotulo: "Limpar", destrutivo: true }] : []),
+    ],
+    onEscolher: (v) => onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } })),
+    disabled: disabled || pesquisavel || reais.some((o) => o.disabled),
+  });
   const limpar =
     aceitaVazio && !vazio && !disabled ? (
       <button
@@ -161,6 +173,7 @@ export default function B1Select(props) {
             {...dataAttrs}
             {...(vazio && !aberto ? { "data-placeholder": "" } : {})}
             onClick={() => {
+              if (!aberto && folhaNativa()) return;
               if (aberto) {
                 setAberto(false);
                 setBusca("");
@@ -245,6 +258,7 @@ export default function B1Select(props) {
           className={`${className ?? ""} b1-select-btn`}
           {...(vazio ? { "data-placeholder": "" } : {})}
           onClick={() => {
+            if (folhaNativa()) return;
             setBusca("");
             setAberto(true);
           }}

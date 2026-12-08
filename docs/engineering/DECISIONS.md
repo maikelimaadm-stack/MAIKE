@@ -13189,11 +13189,60 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora desta fatia:** fatias D, E e F.
 - **Relatório:** [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
 
+## D-PROD-460 — Atividades, fatia D: Lançar a etapa (o apontamento do dia)
+
+**Data:** 2026-12-08 · **Origem:** pedido do proprietário ("FATIA D — Lançar a etapa"), PR #555.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-460. Com esta PR aberta, a `main` deixou a D-PROD-460 reservada para ela, deu a D-PROD-463 à tabela que não pisca (PR #558) e passou a indicar `Próxima decisão: D-PROD-464`, que fica. Conferir de novo antes do merge. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o processo deixa de ser só planejamento: cada etapa recebe os apontamentos do que foi FEITO, dia a dia; o servidor mantém a situação da etapa e a do processo e reprograma as etapas seguintes. Sem produto, dose, máquina, mão de obra, estoque, custo nem carência (fatias E e F).
+  - Apontamento (`ApontamentoAtividade`, filho da etapa): data pura, quantidade > 0, a unidade copiada do tipo de atividade na hora de lançar, "terminou a etapa?", observação. Fazenda vem do processo; usuário e nome vêm da sessão; nunca do corpo.
+  - Etapa: situação PENDENTE | EM_ANDAMENTO | FEITA | PULADA (no código), data de conclusão (só FEITA) e motivo do pulo (obrigatório para PULADA). O app nunca manda a situação.
+- **Regras do apontamento:**
+  - Só em processo ABERTO e etapa PENDENTE ou EM_ANDAMENTO, em qualquer ordem. Data não futura (hoje no fuso da fazenda; sem fuso, recusa) e não antes do início ("corrija a data de início do processo").
+  - Etapa em ha: a soma não passa da área trabalhada; a recusa diz quanto falta. Outras unidades sem teto.
+  - Primeiro sem "terminou" → EM_ANDAMENTO; com "terminou" → FEITA e a data de conclusão é a dele. Só 1 concluinte por etapa, e o de maior data. FEITA não recebe apontamento novo.
+  - Editar e excluir apontamento com processo ABERTO (excluir também com CONCLUIDO); a situação é recalculada (sem apontamento → PENDENTE).
+  - Reabrir FEITA tira o "terminou" do concluinte → EM_ANDAMENTO. Pular só PENDENTE sem apontamento, com motivo; desfazer → PENDENTE.
+- **Regras do processo:**
+  - CONCLUIDO automático, na mesma transação, quando toda etapa é FEITA ou PULADA e pelo menos 1 é FEITA; a área fica livre. Todas puladas: continua ABERTO (o caminho é cancelar).
+  - Reabrir etapa, desfazer pulo ou excluir apontamento de processo CONCLUIDO o volta para ABERTO; se a área já tem outro aberto, recusa dizendo qual.
+  - CANCELADO não recebe lançamento, edição, pulo nem reabertura; cancelar com apontamento é permitido (o histórico fica). CONCLUIDO não é editado nem cancelado.
+  - Excluir processo com apontamento → `PROCESSO_AREA_DELETE_BLOCKED` (cancele). Editar: o início não fica depois do primeiro apontamento; a área trabalhada não fica abaixo do maior total em ha já lançado numa etapa.
+  - Cada comando trava o processo (`FOR UPDATE`): um por vez.
+- **Datas (função pura, servidor e app com teste de paridade):** referência começa no início; prevista = referência + dias; FEITA → referência = conclusão; PULADA → não muda; PENDENTE/EM_ANDAMENTO → a maior entre a prevista e hoje (a atrasada empurra as seguintes). Atraso = hoje − prevista quando já passou. Próxima = primeira PENDENTE/EM_ANDAMENTO. Fim previsto = prevista da última não pulada; CONCLUIDO mostra a data real. Nada disso é gravado.
+- **Tela:** dentro de Processos, no motor Base1, com componentes que já existiam: lista com "Próxima etapa" real, coluna "Atraso", filtro "Concluído" e "Só atrasados"; consulta com as etapas, as ações (Lançar, Pular, Reabrir, Desfazer pulo, só quando a regra permite) e os apontamentos; formulário Lançar curto (data hoje, quanto falta em ha, "terminou" já marcado quando fecha). Botões de 44 no celular. Só com internet. Nada no Mapa Geral nem no detalhe do pasto.
+- **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261213100000_apontamento_atividade` é só EXPAND: 3 colunas novas em `ProcessoAreaEtapa`, uma por comando, anuláveis e sem padrão (a regra EXPAND do deploy recusa NOT NULL com padrão em tabela que já existe); situação vazia = PENDENTE no servidor, e as etapas novas já nascem com PENDENTE. Tabela nova `ApontamentoAtividade` com `cliente_id`, índices que começam por `cliente_id` (`cliente_id, processo_area_etapa_id, data`), CHECK `quantidade > 0` e RLS; FK para a etapa `RESTRICT`. **Aplicada em produção em 2026-12-08**, antes do merge, com o GO escrito do proprietário ("Pode aplicar"; caminho B; pós-checagem 99/0, checksum `6f510c33…29b7` com 1 passo, 109 tabelas, RLS ligado com 1 política, 3 colunas anuláveis, FKs RESTRICT, 0 linhas).
+- **Fora desta fatia:** fatias E (produto, dose e estoque, máquina, mão de obra), F (custo e carência) e G (Mapa Geral e sem internet).
+- **Relatório:** [`MAIKE-ATIVIDADES-D-REPORT.md`](./MAIKE-ATIVIDADES-D-REPORT.md).
+
+## D-PROD-461 — App do iPhone no TestFlight: só os controles do sistema são do aparelho
+
+**Data:** 2026-12-08 · **Origem:** pedido do proprietário (app do iPhone e iPad no TestFlight, versão 1.0) e escolha dele sobre a R14: "Só controles do sistema".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-461: a D-PROD-460 está reservada pela PR #555. O marcador passa a D-PROD-462. Conferir de novo antes do merge.
+
+- **Decisão:** o app do iPhone e do iPad sai da mesma base do site e do Android (Capacitor, `com.makgestao.app`), compilado no Codemagic (workflow `ios-testflight`, só à mão, só `mac_mini_m2`) e enviado ao TestFlight para teste interno. A versão é 1.0; o número do build segue o `versionCode` de `app-version.json` (build 12 em 2026-12-07).
+- **Paridade (R14):** no iPhone só os **controles do sistema** são do aparelho, cada arquivo com o motivo em `config/paridade-app-site.json`:
+  - área do relógio: `viewport-fit=cover` só no iOS (`areaSeguraIos.js`), sem classe de plataforma no `<html>`;
+  - seletor de data do sistema nos campos do `MgDatePicker` (`dataNativaIos.js`);
+  - lista de opções do sistema nas escolhas curtas: `MgSelect`, `B1Select`, filtros rápidos de escolha única e "Ordenar" (`escolhaNativaIos.js`, `useEscolhaNativaIos.js`); a mesma escolha, só desenhada pelo aparelho;
+  - caixas de aviso do sistema no app, com "MAK Gestão" no título em vez de "localhost" (`dialogoNativo.js`);
+  - vibração leve ao salvar, excluir e marcar (`hapticaIos.js`), ligada num ponto só (`comportamentoNativoIos.js`);
+  - o mapa nativo do Google religado ao voltar ao Mapa Geral (`religarMapaIos.js` e o remendo `scripts/app/remendar-google-maps.mjs`);
+  - a IA desligada no app do iPhone por decisão do dono (`assistenteLigado.js`).
+- **Igual em todo lugar:** botões, campos, chips, chaves, listas e folhas seguem o mesmo desenho no app, no site no computador e no site no celular. Saem o estilo próprio do iPhone (`src/styles/ios-nativo.css`, classe `plataforma-ios`) e a seção recolhível ainda sem uso. As regras da folha (o detente ao soltar o dedo; campo focado abre a folha grande e o gesto não a arrasta) valem em toda tela de celular, decididas pela largura (`folhaDetentes.js`). O mapa recriado quando o WebGL se perde vale em qualquer aparelho (`contextoWebGLPerdido` em `falhaWebGL.js`).
+- **Gate:** `gate:paridade-app-site` passa a reconhecer `ehIos()` e `ehAppNativo()` como pergunta pela plataforma, para que um atalho não esconda a pergunta.
+- **Gesto de voltar do iPhone** (`SceneDelegate.swift`, `allowsBackForwardNavigationGestures`): é o voltar do sistema, como o do Android (D-PROD-427). Risco conhecido, a conferir no TestFlight: ele volta a página pelo histórico e não passa pelo `useVoltar`, então com uma folha aberta volta a página em vez de fechá-la.
+- **Fora desta decisão:** páginas legais, exclusão de conta, conta de demonstração e envio à loja; o design system (PR #554) entra depois, com uma solução só para a área do relógio.
+- **Relatório:** [`MAIKE-IOS-TESTFLIGHT-D461-REPORT.md`](./MAIKE-IOS-TESTFLIGHT-D461-REPORT.md).
+
 ## D-PROD-462 — Design System G3 com tema claro e escuro
 
 **Data:** 2026-12-07 · **Origem:** pedido do Maike (G3 aprovado; folha do Design System e painel do mapa V2).
 
-> **Numeração:** a branch nasceu com a D-PROD-454 e foi renumerada para a D-PROD-458; a `main` deu a D-PROD-458 à forragem (PR #552) e a D-PROD-459 ao Processo na área (PR #553), e as PRs abertas #555 e #556 reservam a D-PROD-460 e a D-PROD-461. `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-462** (regra A5): título, marcador, relatório, testes `*D462*` e comentários do código. O marcador passa a D-PROD-463. Conferir de novo antes do merge.
+> **Numeração:** a branch nasceu com a D-PROD-454 e foi renumerada para a D-PROD-458; a `main` deu a D-PROD-458 à forragem (PR #552) e a D-PROD-459 ao Processo na área (PR #553), e as PRs abertas #555 e #556 reservam a D-PROD-460 e a D-PROD-461. `node scripts/dev/proxima-decisao.mjs` indicou **D-PROD-462** (regra A5): título, marcador, relatório, testes `*D462*` e comentários do código. Conferido de novo (regra A5) em 2026-12-08: a D-PROD-462 continua livre na `main` (lá entraram a D-PROD-460, a D-PROD-461, a D-PROD-463 e a D-PROD-464), e a PR #557, que também a tinha, passou para a D-PROD-465. O marcador fica o da `main`.
 
 - **O que estava diferente:** cada parte da tela tinha o seu desenho de botão, campo, chip, menu e verde (cerca de 28 verdes), muitos com gradiente, brilho e sombra para dentro. As cores estavam escritas nos CSS, sem tema escuro.
 - **Decisão:** um Design System só, o **G3**, com tokens e dois temas.
@@ -13225,4 +13274,44 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - A tabela piscando ao rolar e a tabela do celular que não ia até embaixo eram defeitos da `main`, não do DS: saem em PRs próprias (D-PROD-463 e seguinte).
 - **Relatório:** [`DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-463 -->
+## D-PROD-463 — A tabela não pisca ao rolar: as linhas vazias da grade guardam a altura certa
+
+**Data:** 2026-12-08 · **Origem:** o proprietário ("tem muitos bugs, muitos erros… tem que arrumar em tudo: iPhone, web"); a tabela piscando com faixas em branco ao rolar, no site e no app · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md`](./MAIKE-TABELA-SEM-PISCAR-D463-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-463: a `main` indica D-PROD-460, e as PRs abertas reservam a D-PROD-460 (#555), a D-PROD-461 (#556) e a D-PROD-462 (#554). O marcador passa a D-PROD-464. Conferir de novo antes do merge (regra A5).
+
+- **Defeito (medido, na `main` `34dc5a8`):** com 80 linhas ou mais, a grade Base1 só desenha as linhas visíveis e põe uma linha vazia acima e outra abaixo, com a altura das linhas que não estão desenhadas. A regra das células da tabela (`height: 35px !important`, em `base1-design-ajustes.css`) valia também para essas linhas vazias e as esmagava em 35px.
+  - A área de rolagem ficava mais curta do que devia (1.333px em vez de 3.538px nos 101 produtos) e mudava de tamanho a cada passo da rolagem (de 1.333 a 1.928px).
+  - Ao rolar, a barra pulava e apareciam faixas em branco: 15 de 130 quadros gravados com uma faixa vazia de mais de 80px, até 168px.
+- **Decisão:**
+  - As linhas vazias recebem a altura calculada pela grade numa variável (`--mg-virt-altura`), e uma regra só delas, mais forte que a de 35px, aplica essa altura, sem fundo, borda nem espaço interno.
+  - A estimativa da altura da linha passa a ser uma só, 35px. Antes era 32px no computador e 41px no celular e no tablet, mas a linha tem 35px em qualquer largura.
+  - Cada linha desenhada é medida (`measureElement` com `data-index`): se uma linha tiver outra altura, a conta segue a altura de verdade.
+- **Medido depois (o mesmo roteiro, 101 produtos):**
+  - computador, tablet e iPhone: a área de rolagem fica fixa durante toda a rolagem (3.538px no computador e no tablet; 5.393px no iPhone, que tem mais linhas) e o maior vão sem linha é 0px em 30 passos;
+  - 0 de 102 quadros com faixa em branco;
+  - ao pular para o fim, a última linha encosta embaixo; ao voltar ao topo, a primeira linha aparece em cima.
+- **Não muda:** o visual da tabela (35px por linha, as mesmas cores e bordas), as tabelas com menos de 80 linhas (sem virtualização), a grade com linha de detalhe aberta (não virtualiza), banco, servidor e rotas.
+- **Achado (não mexido aqui):** a regra "Tabela no toque: linhas de 40px" (`maike-mobile-shell.css`) nunca vale, porque a regra de 35px com `!important` ganha dela. Hoje a linha tem 35px também no celular. Mudar isso é decisão de visual, fica para o proprietário.
+- **Paridade (R14):** a mesma correção vale no app, no site no computador e no site no celular. Nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:** `src/components/cadastro/base1/Base1Grid.jsx` e `src/styles/base1-design-ajustes.css`.
+- **Testes:** `tests/smoke/gradeVirtualSemBuracoD463.test.jsx` confere que a regra das linhas vazias vence a de 35px, que a linha vazia não tem fundo, borda nem espaço, que a estimativa é uma só e que cada linha é medida. Também desenha a grade com 200 linhas (a linha vazia de baixo leva na variável a altura das linhas não desenhadas) e com 20 linhas (sem virtualização).
+
+
+## D-PROD-464 — No celular, a tabela das listas vai até embaixo e o + flutua por cima, como nos cards
+
+**Data:** 2026-12-08 · **Origem:** o proprietário (no celular, por exemplo na Entrada de animais, "a tabela ir até embaixo e o botão + flutuar por cima, como na visão de cards, sem reservar espaço vazio") · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md`](./MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-464: a `main` indica D-PROD-460, e as PRs abertas reservam a D-PROD-460 (#555), a D-PROD-461 (#556), a D-PROD-462 (#554 e #557); a D-PROD-463 é da PR #558, que entrou antes. Conferido de novo (regra A5): a D-PROD-460 (#555), a D-PROD-461 (#556) e a D-PROD-463 (#558) já estão na `main`, e a PR #557 passou a reservar a D-PROD-465. O marcador passa a D-PROD-466.
+
+- **Defeito (medido, na `main` `34dc5a8`, iPhone 14):** nas listas do celular, o cartão da tabela (`.mg-shell__body`) tinha 96px de espaço interno embaixo, a folga para o +. Mas quem rola na tabela é a grade (`.mg-grid-wrap`), dentro do cartão: a grade parava 96px antes do fim do cartão (494px contra 590px) e sobrava um vão branco com o + dentro. Nos cards não acontecia, porque lá quem rola é o próprio cartão e a folga fica no fim da rolagem.
+- **Decisão:**
+  - O espaço interno de 96px embaixo fica só no cartão dos cards (`.mg-shell__scroll`), como antes.
+  - Na tabela, a folga vai para o fim da rolagem da grade (um `::after` de 96px dentro de `.mg-grid-wrap`). A grade ocupa o cartão até embaixo, o + flutua por cima das linhas e, no fim da rolagem, a última linha para acima do +.
+  - Só no celular (até 639px de largura), na mesma regra que já existia. Computador e tablet não mudam.
+- **Medido depois (o mesmo roteiro, Produtos e Entrada de animais, iPhone 14):** a grade vai até 590px, o fim do cartão, nas duas telas; nos cards nada muda; rolando até o fim, a última linha termina em 459px, 67px acima de onde o + aparece (526px).
+- **Paridade (R14):** vale igual no app e no site no celular (é a mesma regra de largura); nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:** `src/styles/base1-design-ajustes.css`.
+- **Testes:** `tests/smoke/tabelaCelularAteEmbaixoD464.test.js` confere que nenhuma regra põe espaço embaixo no cartão da tabela da lista do celular, que os cards continuam com a folga de 96px e que a grade ganha a folga de 96px no fim da rolagem, só no celular. Na `main`, os três falham.
+
+<!-- Próxima decisão: D-PROD-466 -->

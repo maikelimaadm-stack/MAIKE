@@ -1,6 +1,8 @@
 /**
  * Serviço do Processo na área (ATIVIDADES-C): um Modelo de processo aplicado num pasto, com a data de início.
- * É o planejamento: NÃO lança atividade, NÃO marca etapa feita, NÃO mexe em estoque, custo nem carência.
+ * É o planejamento. ATIVIDADES-D: o que foi feito em cada etapa vem dos apontamentos (apontamentoAtividadeService.js);
+ * aqui ficam a forma pública com o andamento (datas reprogramadas, atraso, próxima etapa) e as regras do processo que
+ * dependem dos apontamentos (editar, excluir). NÃO mexe em estoque, custo nem carência.
  *
  * - Aplicar 1 modelo em N áreas com 1 data de início cria 1 processo por área na MESMA transação: se uma área
  *   falhar, nenhum processo é criado.
@@ -14,7 +16,8 @@ import { Prisma } from '@prisma/client';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { registrarEvento } from '../auditoria/auditService.js';
-import { processoAreaNotFound, processoAreaInvalido, processoAreaAbertoConflito } from '../../shared/errors/AppError.js';
+import { processoAreaNotFound, processoAreaInvalido, processoAreaAbertoConflito, processoAreaDeleteBlocked } from '../../shared/errors/AppError.js';
+import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import {
   listarProcessosArea,
   buscarProcessoArea,
@@ -25,10 +28,15 @@ import {
   inserirProcessoArea,
   atualizarProcessoAreaPorId,
   excluirProcessoAreaPorId,
+  buscarFusosDasEmpresas,
+  contarApontamentosDoProcesso,
+  travarProcessoArea,
 } from './processoAreaRepository.js';
-import { datasPrevistasDasEtapas, fimPrevisto, proximaEtapa } from './datasPrevistas.js';
+import { andamentoDoProcesso } from './datasPrevistas.js';
 
-export const SITUACOES = Object.freeze(['ABERTO', 'CANCELADO']);
+export const SITUACOES = Object.freeze(['ABERTO', 'CONCLUIDO', 'CANCELADO']);
+/** ATIVIDADES-D — situação da etapa (conferida aqui; o banco não tem CHECK de domínio). */
+export const SITUACOES_ETAPA = Object.freeze(['PENDENTE', 'EM_ANDAMENTO', 'FEITA', 'PULADA']);
 
 /** @param {unknown} valor */
 const semAcento = (valor) =>
@@ -65,18 +73,88 @@ const numeroOuNulo = (valor) => {
 };
 
 /** Data pura do banco (`@db.Date`, meia-noite UTC) → `AAAA-MM-DD`. @param {unknown} valor */
-const comoDataPura = (valor) => (valor instanceof Date ? valor.toISOString().slice(0, 10) : valor ? String(valor).slice(0, 10) : null);
+export const comoDataPura = (valor) => (valor instanceof Date ? valor.toISOString().slice(0, 10) : valor ? String(valor).slice(0, 10) : null);
 
 /** `AAAA-MM-DD` → Date para o `@db.Date` (meia-noite UTC: sem fuso). @param {string} data */
-const paraBanco = (data) => new Date(`${data}T00:00:00.000Z`);
+export const paraBanco = (data) => new Date(`${data}T00:00:00.000Z`);
 
-/** @param {Record<string, any>} registro */
-export const comoProcessoAreaPublico = (registro) => {
+/** Arredonda as somas de Decimal (evita 59.99999). @param {number} n */
+export const arredondar = (n) => Math.round(n * 10000) / 10000;
+
+/**
+ * "Hoje" da fazenda para MOSTRAR o andamento (lista e respostas). Sem fuso configurado não há hoje: o andamento não
+ * empurra nem marca atraso (o lançamento, esse sim, recusa sem fuso).
+ * @param {unknown} fuso
+ */
+export const hojeNoFuso = (fuso) => {
+  const valido = normalizarFusoIana(fuso);
+  return valido ? diaNoFuso(agoraDoServidor(), valido) : null;
+};
+
+/** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId */
+export const hojeParaMostrar = async (tx, clienteId, empresaId) => {
+  const empresa = await tx.empresa.findFirst({ where: { cliente_id: clienteId, id: empresaId }, select: { fuso_horario: true } });
+  return hojeNoFuso(empresa?.fuso_horario);
+};
+
+/** @param {Record<string, any>} a */
+const comoApontamentoPublico = (a) => ({
+  id: a.id,
+  data: comoDataPura(a.data),
+  quantidade: numeroOuNulo(a.quantidade),
+  medido_em: a.medido_em,
+  concluiu_etapa: Boolean(a.concluiu_etapa),
+  observacao: a.observacao ?? null,
+  usuario_id: a.usuario_id,
+  usuario_nome: a.usuario_nome,
+  created_date: a.createdAt instanceof Date ? a.createdAt.toISOString() : a.createdAt,
+});
+
+/**
+ * ATIVIDADES-D — a forma pública do processo, com o andamento calculado (datas reprogramadas, atraso, próxima etapa,
+ * fim previsto) e o que cada etapa pode receber agora (`pode`). Nada disso é gravado.
+ * @param {Record<string, any>} registro @param {string|null} [hoje] AAAA-MM-DD no fuso da fazenda
+ */
+export const comoProcessoAreaPublico = (registro, hoje = null) => {
   const etapas = Array.isArray(registro.etapas) ? registro.etapas : [];
   const dataInicio = comoDataPura(registro.data_inicio);
-  const datas = datasPrevistasDasEtapas(dataInicio, etapas);
-  const aberto = registro.situacao === 'ABERTO';
-  const proxima = aberto ? proximaEtapa(dataInicio, etapas) : null;
+  const situacao = registro.situacao;
+  const etapasDatas = etapas.map((etapa) => ({ ...etapa, data_conclusao: comoDataPura(etapa.data_conclusao) }));
+  const andamento = andamentoDoProcesso(dataInicio, etapasDatas, hoje, situacao);
+  const areaTrabalhada = numeroOuNulo(registro.area_trabalhada_ha);
+  const aberto = situacao === 'ABERTO';
+  const mexivel = aberto || situacao === 'CONCLUIDO';
+  const publicas = etapasDatas.map((etapa, indice) => {
+    const apontamentos = (Array.isArray(etapa.apontamentos) ? etapa.apontamentos : []).map(comoApontamentoPublico);
+    const feito = arredondar(apontamentos.reduce((soma, a) => soma + (a.quantidade ?? 0), 0));
+    const medidoEm = etapa.tipoAtividade?.medido_em ?? apontamentos[apontamentos.length - 1]?.medido_em ?? 'HA';
+    const situacaoEtapa = etapa.situacao ?? 'PENDENTE';
+    const emAberto = situacaoEtapa === 'PENDENTE' || situacaoEtapa === 'EM_ANDAMENTO';
+    return {
+      id: etapa.id,
+      ordem: etapa.ordem,
+      tipo_atividade_id: etapa.tipo_atividade_id,
+      tipo_atividade_nome: etapa.tipo_atividade_nome,
+      medido_em: medidoEm,
+      dias_apos_anterior: etapa.dias_apos_anterior,
+      observacao: etapa.observacao ?? null,
+      situacao: situacaoEtapa,
+      data_conclusao: etapa.data_conclusao ?? null,
+      motivo_pulo: etapa.motivo_pulo ?? null,
+      data_prevista: andamento.etapas[indice]?.data_prevista ?? null,
+      atraso_dias: andamento.etapas[indice]?.atraso_dias ?? null,
+      feito_total: feito,
+      falta_ha: medidoEm === 'HA' && areaTrabalhada !== null ? Math.max(0, arredondar(areaTrabalhada - feito)) : null,
+      pode: {
+        lancar: aberto && emAberto,
+        pular: aberto && situacaoEtapa === 'PENDENTE' && apontamentos.length === 0,
+        reabrir: mexivel && situacaoEtapa === 'FEITA',
+        desfazer_pulo: mexivel && situacaoEtapa === 'PULADA',
+      },
+      apontamentos,
+    };
+  });
+  const proxima = andamento.proxima_indice === null || situacao === 'CANCELADO' ? null : publicas[andamento.proxima_indice];
   return {
     id: registro.id,
     empresa_id: registro.empresa_id,
@@ -88,24 +166,20 @@ export const comoProcessoAreaPublico = (registro) => {
     modelo_processo_id: registro.modelo_processo_id,
     modelo_processo_nome: registro.modelo_processo_nome,
     data_inicio: dataInicio,
-    area_trabalhada_ha: numeroOuNulo(registro.area_trabalhada_ha),
-    situacao: registro.situacao,
+    area_trabalhada_ha: areaTrabalhada,
+    situacao,
     motivo_cancelamento: registro.motivo_cancelamento ?? null,
     observacao: registro.observacao ?? null,
+    hoje: hoje ?? null,
     quantidade_etapas: etapas.length,
-    fim_previsto: fimPrevisto(dataInicio, etapas),
+    fim_previsto: andamento.fim_previsto,
+    atraso_dias: situacao === 'ABERTO' ? andamento.atraso_dias : 0,
     proxima_etapa: proxima
-      ? { ordem: proxima.ordem, tipo_atividade_nome: proxima.tipo_atividade_nome, data_prevista: proxima.data_prevista }
+      ? { id: proxima.id, ordem: proxima.ordem, tipo_atividade_nome: proxima.tipo_atividade_nome, data_prevista: proxima.data_prevista, atraso_dias: proxima.atraso_dias }
       : null,
-    etapas: etapas.map((etapa, indice) => ({
-      id: etapa.id,
-      ordem: etapa.ordem,
-      tipo_atividade_id: etapa.tipo_atividade_id,
-      tipo_atividade_nome: etapa.tipo_atividade_nome,
-      dias_apos_anterior: etapa.dias_apos_anterior,
-      observacao: etapa.observacao ?? null,
-      data_prevista: datas[indice],
-    })),
+    pode_editar_apontamentos: aberto,
+    pode_excluir_apontamentos: mexivel,
+    etapas: publicas.map((etapa) => (situacao === 'ABERTO' ? etapa : { ...etapa, atraso_dias: null })),
     created_date: registro.createdAt instanceof Date ? registro.createdAt.toISOString() : registro.createdAt,
     updated_date: registro.updatedAt instanceof Date ? registro.updatedAt.toISOString() : registro.updatedAt,
   };
@@ -134,7 +208,9 @@ const eAberturaDuplicada = (erro) => erro instanceof Prisma.PrismaClientKnownReq
 export const listar = async (contexto, filtros = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const registros = await listarProcessosArea(auth.clienteId, { empresa_id: filtros.empresa_id });
-  return registros.map(comoProcessoAreaPublico);
+  const empresaIds = [...new Set(registros.map((r) => r.empresa_id))];
+  const fusos = new Map((empresaIds.length ? await buscarFusosDasEmpresas(auth.clienteId, empresaIds) : []).map((e) => [e.id, hojeNoFuso(e.fuso_horario)]));
+  return registros.map((registro) => comoProcessoAreaPublico(registro, fusos.get(registro.empresa_id) ?? null));
 };
 
 /**
@@ -214,7 +290,7 @@ export const criar = async (contexto, entrada) => {
           },
           etapas
         );
-        const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx));
+        const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), await hojeParaMostrar(tx, auth.clienteId, area.empresa_id));
         await registrarEvento(contexto, { acao: 'create', entidade: 'ProcessoArea', entidadeId: id, dadosNovos: publico }, tx);
         criados.push(publico);
       }
@@ -227,8 +303,35 @@ export const criar = async (contexto, entrada) => {
 };
 
 /**
+ * O que já foi lançado no processo: a data do primeiro apontamento e o maior total em ha lançado numa etapa.
+ * @param {Record<string, any>} registro
+ */
+const jaLancado = (registro) => {
+  let primeiro = null;
+  let maiorHa = 0;
+  for (const etapa of registro.etapas ?? []) {
+    let somaHa = 0;
+    for (const a of etapa.apontamentos ?? []) {
+      const data = comoDataPura(a.data);
+      if (data && (primeiro === null || data < primeiro)) primeiro = data;
+      if (a.medido_em === 'HA') somaHa += Number(a.quantidade);
+    }
+    maiorHa = Math.max(maiorHa, arredondar(somaHa));
+  }
+  return { primeiro, maiorHa };
+};
+
+/** Recusa mexer em processo que não está ABERTO, com a frase de cada caso. @param {Record<string, any>} processo */
+export const exigirProcessoAberto = (processo) => {
+  if (processo.situacao === 'CANCELADO') throw processoAreaInvalido('cancelado');
+  if (processo.situacao === 'CONCLUIDO') throw processoAreaInvalido('concluido');
+};
+
+/**
  * Editar um processo ABERTO: só a data de início, a área trabalhada e a observação.
  * Mudar a data de início recalcula as datas previstas (elas não são gravadas).
+ * ATIVIDADES-D: a data de início não fica depois do primeiro apontamento; a área trabalhada não fica abaixo do maior
+ * total em ha já lançado numa etapa.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id
  * @param {{data_inicio?: string, area_trabalhada_ha?: number, observacao?: string|null}} entrada
  */
@@ -237,24 +340,35 @@ export const atualizar = async (contexto, id, entrada) => {
   const prisma = getPrismaClient();
 
   return prisma.$transaction(async (tx) => {
+    await travarProcessoArea(tx, auth.clienteId, id);
     const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
     if (!anterior) throw processoAreaNotFound();
-    if (anterior.situacao !== 'ABERTO') throw processoAreaInvalido('cancelado');
+    exigirProcessoAberto(anterior);
+    const lancado = jaLancado(anterior);
 
     /** @type {Record<string, any>} */
     const campos = {};
-    if (entrada.data_inicio !== undefined) campos.data_inicio = paraBanco(entrada.data_inicio);
+    if (entrada.data_inicio !== undefined) {
+      if (lancado.primeiro && entrada.data_inicio > lancado.primeiro) {
+        throw processoAreaInvalido('inicio_depois_apontamento', { primeiro_apontamento: lancado.primeiro });
+      }
+      campos.data_inicio = paraBanco(entrada.data_inicio);
+    }
     if (entrada.area_trabalhada_ha !== undefined) {
       const tamanho = (await buscarTamanhoDaArea(tx, auth.clienteId, anterior.area_id))?.tamanho_hectares;
       campos.area_trabalhada_ha = exigirAreaTrabalhada(entrada.area_trabalhada_ha, tamanho, { area: anterior.area_nome, area_id: anterior.area_id });
+      if (campos.area_trabalhada_ha < lancado.maiorHa - 1e-9) {
+        throw processoAreaInvalido('area_trabalhada_abaixo_lancado', { lancado_ha: lancado.maiorHa });
+      }
     }
     if (entrada.observacao !== undefined) campos.observacao = textoOuNulo(entrada.observacao) ?? null;
     await atualizarProcessoAreaPorId(tx, auth.clienteId, id, { ...campos, updatedAt: new Date() });
 
-    const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx));
+    const hoje = await hojeParaMostrar(tx, auth.clienteId, anterior.empresa_id);
+    const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), hoje);
     await registrarEvento(
       contexto,
-      { acao: 'update', entidade: 'ProcessoArea', entidadeId: id, dadosAnteriores: comoProcessoAreaPublico(anterior), dadosNovos: publico },
+      { acao: 'update', entidade: 'ProcessoArea', entidadeId: id, dadosAnteriores: comoProcessoAreaPublico(anterior, hoje), dadosNovos: publico },
       tx
     );
     return publico;
@@ -263,6 +377,7 @@ export const atualizar = async (contexto, id, entrada) => {
 
 /**
  * Cancelar: CANCELADO + motivo (obrigatório). Cancelado não volta nem é editado; a área fica livre para outro.
+ * ATIVIDADES-D: cancelar com apontamento é permitido (o histórico fica). Concluído não é cancelado.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id
  * @param {{motivo?: string|null}} entrada
  */
@@ -272,31 +387,38 @@ export const cancelar = async (contexto, id, entrada) => {
   const motivo = textoOuNulo(entrada?.motivo);
 
   return prisma.$transaction(async (tx) => {
+    await travarProcessoArea(tx, auth.clienteId, id);
     const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
     if (!anterior) throw processoAreaNotFound();
-    if (anterior.situacao !== 'ABERTO') throw processoAreaInvalido('cancelado');
+    exigirProcessoAberto(anterior);
     if (!motivo) throw processoAreaInvalido('motivo_obrigatorio');
     await atualizarProcessoAreaPorId(tx, auth.clienteId, id, { situacao: 'CANCELADO', motivo_cancelamento: motivo });
 
-    const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx));
+    const hoje = await hojeParaMostrar(tx, auth.clienteId, anterior.empresa_id);
+    const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), hoje);
     await registrarEvento(
       contexto,
-      { acao: 'update', entidade: 'ProcessoArea', entidadeId: id, dadosAnteriores: comoProcessoAreaPublico(anterior), dadosNovos: publico },
+      { acao: 'update', entidade: 'ProcessoArea', entidadeId: id, dadosAnteriores: comoProcessoAreaPublico(anterior, hoje), dadosNovos: publico },
       tx
     );
     return publico;
   });
 };
 
-/** Excluir é permitido (aberto ou cancelado); as etapas saem junto (CASCADE). */
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id */
+/**
+ * Excluir é permitido (aberto, concluído ou cancelado) enquanto o processo não tem apontamento; as etapas saem junto
+ * (CASCADE). ATIVIDADES-D: com apontamento → DELETE_BLOCKED (o caminho é cancelar; a FK RESTRICT é a última barreira).
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id
+ */
 export const excluir = async (contexto, id) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
 
   await prisma.$transaction(async (tx) => {
+    await travarProcessoArea(tx, auth.clienteId, id);
     const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
     if (!anterior) throw processoAreaNotFound();
+    if ((await contarApontamentosDoProcesso(tx, auth.clienteId, id)) > 0) throw processoAreaDeleteBlocked();
     await excluirProcessoAreaPorId(tx, auth.clienteId, id);
     await registrarEvento(
       contexto,

@@ -5,6 +5,7 @@ import {
   formatarHectares,
   rotuloSituacao,
   textoDaProximaEtapa,
+  textoDoAtraso,
 } from "@/components/processos-area/opcoesProcessoArea";
 
 export const PROCESSOS_AREA_STORAGE_KEY = "colunas_largura_processos_area";
@@ -15,6 +16,7 @@ export const PROCESSOS_AREA_COLUNAS = [
   { id: "modelo_processo_nome", label: "Modelo", default: true, sortable: true, width: 240 },
   { id: "data_inicio", label: "Início", default: true, sortable: true, width: 110 },
   { id: "proxima_etapa", label: "Próxima etapa", default: true, sortable: true, width: 240 },
+  { id: "atraso_dias", label: "Atraso", default: true, sortable: true, width: 100, align: "right" },
   { id: "fim_previsto", label: "Fim previsto", default: true, sortable: true, width: 120 },
   { id: "situacao", label: "Situação", default: true, sortable: true, width: 110 },
   { id: "area_trabalhada_ha", label: "Área trabalhada", default: false, sortable: true, width: 130, align: "right" },
@@ -22,13 +24,14 @@ export const PROCESSOS_AREA_COLUNAS = [
   { id: "observacao", label: "Observação", default: false, sortable: true, width: 240 },
 ];
 
-/** ATIVIDADES-C — o texto de cada coluna (datas em dd/mm/aaaa). @param {any} item @param {string} colunaId */
+/** ATIVIDADES-C — o texto de cada coluna (datas em dd/mm/aaaa; o atraso em dias, vazio sem atraso). @param {any} item @param {string} colunaId */
 export function getProcessoAreaFieldValue(item, colunaId) {
   if (colunaId === "area_nome") return item.area_nome || "";
   if (colunaId === "setor_nome") return item.setor_nome || "";
   if (colunaId === "modelo_processo_nome") return item.modelo_processo_nome || "";
   if (colunaId === "data_inicio") return formatarData(item.data_inicio);
   if (colunaId === "proxima_etapa") return textoDaProximaEtapa(item);
+  if (colunaId === "atraso_dias") return textoDoAtraso(item.atraso_dias);
   if (colunaId === "fim_previsto") return formatarData(item.fim_previsto);
   if (colunaId === "situacao") return rotuloSituacao(item.situacao);
   if (colunaId === "area_trabalhada_ha") return formatarHectares(item.area_trabalhada_ha);
@@ -46,6 +49,8 @@ const VALOR_DE_ORDEM = {
 
 /** @param {any} a @param {any} b @param {string} colId */
 export const compararProcessosParaOrdenar = (a, b, colId) => {
+  // ATIVIDADES-D — o atraso pelo número de dias (não pelo texto "7 dias").
+  if (colId === "atraso_dias") return Number(a?.atraso_dias ?? 0) - Number(b?.atraso_dias ?? 0);
   const valor = VALOR_DE_ORDEM[/** @type {keyof typeof VALOR_DE_ORDEM} */ (colId)];
   if (!valor) return null;
   return String(valor(a)).localeCompare(String(valor(b)));
