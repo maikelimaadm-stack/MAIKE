@@ -80,7 +80,7 @@ const DetalhesBebedouro = componenteSobDemanda(() => import("../components/bebed
 const TarefasMapaPanel = componenteSobDemanda(() => import("../components/mapa/TarefasMapaPanel"));
 const DetalhesTarefaMapa = componenteSobDemanda(() => import("../components/mapa/DetalhesTarefaMapa"));
 const MapaInsights = componenteSobDemanda(() => import("../components/mapa/MapaInsights"));
-/** D-PROD-469: a cor do pasto já marcado ao escolher os pastos do cocho no mapa */
+/** D-PROD-471: a cor do pasto já marcado ao escolher os pastos do cocho no mapa */
 const COR_PASTO_ESCOLHIDO = '#2563eb';
 const EditorNoMapa = componenteSobDemanda(() => import("@/components/mapa/EditorNoMapa.jsx"));
 /** Linhas escondidas no mapa do Google (D-PROD-375): a mesma lista vazia a cada render, sem refazer as linhas. */
@@ -327,7 +327,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-385: a régua de qualquer aba abre o editor no mapa só para medir (sem trocar de tela)
   const [editorSoRegua, setEditorSoRegua] = useState(false);
   const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha' | 'deposito', item: any }} */ (null));
-  // D-PROD-469: o formulário do ponto (aberto no editor) pede para escolher no próprio mapa os pastos do cocho ou o
+  // D-PROD-471: o formulário do ponto (aberto no editor) pede para escolher no próprio mapa os pastos do cocho ou o
   // depósito de origem — `ids`: os pastos já marcados (pintados de azul)
   const [escolhaNoEditor, setEscolhaNoEditor] = useState(/** @type {null | { tipo: 'areas' | 'deposito', ids: string[] }} */ (null));
   const escolhaNoEditorRef = useRef(escolhaNoEditor);
@@ -668,7 +668,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     return lotes.some((l) => l?.area_atual_id === selectedArea.id);
   }, [selectedArea, lotes]);
 
-  // Movimentações para calcular situação do pasto: só com a cor "Situação do Pasto" (D-PROD-469: a aba Pontos não
+  // Movimentações para calcular situação do pasto: só com a cor "Situação do Pasto" (D-PROD-471: a aba Pontos não
   // mostra mais os dias de descanso). Antes: cor "Situação do Pasto" e os
   // dias de descanso no rótulo do foco Pastos (D-PROD-218). Chave estável
   // on/off: trocar a cor ou o foco não abre outra entrada de cache.
@@ -829,7 +829,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   const depositosFiltrados = useMemo(() => {
     return pontosSuplementacaoFiltrados.filter((ponto) => normalizeText(ponto.categoria_ponto || '') === 'DEPOSITO');
   }, [pontosSuplementacaoFiltrados]);
-  // D-PROD-469: os depósitos ativos da fazenda, sem os filtros do mapa — os que o formulário do cocho deixa escolher
+  // D-PROD-471: os depósitos ativos da fazenda, sem os filtros do mapa — os que o formulário do cocho deixa escolher
   const depositosDaFazenda = useMemo(() => {
     return pontosSuplementacaoDecorados.filter((ponto) => normalizeText(ponto.categoria_ponto || '') === 'DEPOSITO' && (ponto.status ?? 'Ativo') === 'Ativo');
   }, [pontosSuplementacaoDecorados]);
@@ -1300,7 +1300,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (marcarPeloIcone(lugarDe(p?.coordenadas))) return;
     // D-PROD-385: no editor do mapa, o toque no cocho ou depósito abre as ações do ponto dele
     if (editorAbertoRef.current) {
-      // D-PROD-469: escolhendo o depósito de origem do cocho, o toque no depósito é a escolha (o registro dele)
+      // D-PROD-471: escolhendo o depósito de origem do cocho, o toque no depósito é a escolha (o registro dele)
       if (escolhaNoEditorRef.current?.tipo === 'deposito') {
         setItemNoEditor({ tipo: 'deposito', item: p });
         return;
@@ -1685,7 +1685,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     };
   }, [mapReady, selecionandoLocalTarefa, abrirLancamentoTarefa, handleSelectTaskLocation, detectarAreaPorCoordenada, podeUsarTarefasMapa]);
 
-  // D-PROD-469: escolhendo os pastos do cocho no mapa (no editor), os já marcados ficam azuis
+  // D-PROD-471: escolhendo os pastos do cocho no mapa (no editor), os já marcados ficam azuis
   const idsEscolhidos = editorAberto && escolhaNoEditor?.tipo === 'areas' ? escolhaNoEditor.ids : null;
   const corDaAreaNoMapa = useMemo(() => {
     if (!idsEscolhidos) return getAreaColor;
@@ -1695,7 +1695,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // ─── Renderização incremental ───
   useEffect(() => {if (mapReady) renderer.syncAreas(areasFiltradas, mapaGeralPermissions.visualizar_areas && showAreas, handleClickArea, handleRightClickArea, corDaAreaNoMapa);}, [areasFiltradas, showAreas, mapReady, corDaAreaNoMapa, handleClickArea, handleRightClickArea, mapaGeralPermissions.visualizar_areas]);
-  // Função de texto extra para labels (UA/ha ou situação do pasto). D-PROD-469: o texto embaixo do nome do pasto
+  // Função de texto extra para labels (UA/ha ou situação do pasto). D-PROD-471: o texto embaixo do nome do pasto
   // (soma de UA, dias de descanso ou de ocupação) só aparece no foco Lotes, com a cor escolhida no filtro; em Pontos
   // e em Tarefas o pasto mostra só o nome.
   const getLabelExtraText = useCallback((area) => {
@@ -1721,7 +1721,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     return null;
   }, [modoColoracao, camadasFoco, uaPorAreaMap, situacaoPastoMap, getAreaEfetiva]);
 
-  // D-PROD-469: escolhendo os pastos do cocho, o marcado leva "✓ Marcado" embaixo do nome (o azul sozinho se
+  // D-PROD-471: escolhendo os pastos do cocho, o marcado leva "✓ Marcado" embaixo do nome (o azul sozinho se
   // confundiria com um pasto que já é azul)
   const textoDoMarcado = useMemo(() => {
     if (!idsEscolhidos) return null;
@@ -1747,7 +1747,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     });
   }, [pontos]);
 
-  // D-PROD-469: escolhendo o depósito de origem do cocho (no editor), o mapa mostra SÓ os depósitos
+  // D-PROD-471: escolhendo o depósito de origem do cocho (no editor), o mapa mostra SÓ os depósitos
   const soDepositos = editorAberto && escolhaNoEditor?.tipo === 'deposito';
   useEffect(() => {const alvo = mapaGoogle ? marcadoresGoogle : mapReady ? renderer : null;if (alvo) alvo.syncPontos(pontosFiltrados, mapaGeralPermissions.visualizar_pontos_referencia && showPontos && !soDepositos, iconesConfig, handleClickPontoReferencia);}, [pontosFiltrados, showPontos, soDepositos, iconesConfig, mapReady, mapaGoogle, marcadoresGoogle, mapaGeralPermissions.visualizar_pontos_referencia, handleClickPontoReferencia]);
   useEffect(() => {if (mapReady) renderer.syncLinhas(linhas, mapaGeralPermissions.visualizar_linhas && showLinhas, tocarLinhaNoEditor);}, [linhas, showLinhas, mapReady, mapaGeralPermissions.visualizar_linhas, tocarLinhaNoEditor]);

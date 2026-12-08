@@ -7,7 +7,7 @@
  * - Pastos ("Pontos" na barra): sem marcadores de lote e de tarefa; cochos e
  *   depósitos; o rótulo da área mostra só o nome. O texto embaixo do nome (a
  *   soma de UA, os dias de descanso ou de ocupação) não aparece nesta aba nem
- *   em Tarefas (D-PROD-469): só em Lotes, com a cor "UA por Hectare" ou
+ *   em Tarefas (D-PROD-471): só em Lotes, com a cor "UA por Hectare" ou
  *   "Situação do Pasto" escolhida no filtro.
  * - Tarefas: sem marcadores de lote e sem cochos/depósitos; as tarefas ficam.
  *

@@ -1,5 +1,5 @@
 /**
- * D-PROD-469 — `FormularioPonto` aberto em cima do Mapa Geral (o editor do mapa): "Selecionar no mapa" escolhe no
+ * D-PROD-471 — `FormularioPonto` aberto em cima do Mapa Geral (o editor do mapa): "Selecionar no mapa" escolhe no
  * PRÓPRIO mapa, sem trocar de tela.
  *  EF-1. com `escolhaNoMapa`, o botão dos pastos pede a escolha ao mapa (não abre a tela de seleção) e vira
  *        "Concluir escolha"; o toque num pasto marca, outro toque desmarca, e o mapa fica sabendo dos marcados;
@@ -91,7 +91,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('FormularioPonto — escolher no próprio mapa (D-PROD-469)', () => {
+describe('FormularioPonto — escolher no próprio mapa (D-PROD-471)', () => {
   it('EF-1 — pastos: o botão pede a escolha ao mapa, sem trocar de tela; o toque marca e desmarca', async () => {
     await montar();
     await waitFor(() => expect(mapa.ids).toEqual(['a1']));

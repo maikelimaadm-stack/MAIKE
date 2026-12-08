@@ -1,6 +1,6 @@
-# MAIKE-COCHO-ESCOLHER-NO-MAPA — o cocho escolhe os pastos e o depósito no próprio mapa; o texto embaixo do nome do pasto sai das abas Pontos e Tarefas (D-PROD-469)
+# MAIKE-COCHO-ESCOLHER-NO-MAPA — o cocho escolhe os pastos e o depósito no próprio mapa; o texto embaixo do nome do pasto sai das abas Pontos e Tarefas (D-PROD-471)
 
-**Data:** 2026-12-08 · **Decisão:** [D-PROD-469](./DECISIONS.md) · **Migration:** nenhuma · **Servidor:** não muda
+**Data:** 2026-12-08 · **Decisão:** [D-PROD-471](./DECISIONS.md) · **Migration:** nenhuma · **Servidor:** não muda
 
 ## Pedido
 
@@ -78,9 +78,9 @@ Limites:
 
 ## Verificação
 
-- `tests/smoke/escolherNoMapaFormularioD469.test.jsx` (3 casos): o botão pede a escolha sem trocar de tela; o toque
+- `tests/smoke/escolherNoMapaFormularioD471.test.jsx` (3 casos): o botão pede a escolha sem trocar de tela; o toque
   marca e desmarca pastos; o depósito grava e termina; sem o mapa atrás abre a tela de sempre.
-- `tests/smoke/escolherNoMapaEditorD469.test.jsx` (4 casos): a janela continua aberta, o Mapa Geral é avisado, o toque
+- `tests/smoke/escolherNoMapaEditorD471.test.jsx` (4 casos): a janela continua aberta, o Mapa Geral é avisado, o toque
   certo vai para o formulário, o toque fora de hora continua sendo jogado fora e o véu do celular sai durante a
   escolha.
 - `tests/smoke/mapaFocoBarraV12.test.jsx`: BARRA-3 e BARRA-4 refeitas (só o nome do pasto em Pontos e Tarefas) e BARRA-12 nova

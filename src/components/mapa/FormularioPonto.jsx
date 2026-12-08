@@ -123,7 +123,7 @@ export default function FormularioPonto({
   /** D-PROD-385: o tipo já escolhido no editor do mapa (ex.: "Cocho"); a pessoa pode trocar */
   tipoInicial = "",
   /**
-   * D-PROD-469: com o formulário aberto em cima do Mapa Geral (o editor do mapa), "Selecionar no mapa" escolhe no
+   * D-PROD-471: com o formulário aberto em cima do Mapa Geral (o editor do mapa), "Selecionar no mapa" escolhe no
    * PRÓPRIO mapa, sem trocar de tela. `ativa`: o que está sendo escolhido; `pedir`: começa ou termina a escolha;
    * `toque`: o pasto ou o depósito tocado no mapa (`n` muda a cada toque); `aoMudar`: os pastos marcados, para o mapa
    * pintá-los. Sem isto (o Cadastro do Mapa, sem mapa atrás), vale a tela de seleção de sempre.
@@ -278,7 +278,7 @@ export default function FormularioPonto({
     });
   };
 
-  // D-PROD-469: o toque do mapa, na escolha feita em cima do Mapa Geral. O pasto marca ou desmarca (e o setor segue o
+  // D-PROD-471: o toque do mapa, na escolha feita em cima do Mapa Geral. O pasto marca ou desmarca (e o setor segue o
   // primeiro pasto, como na tela de seleção); o depósito é um só: escolheu, a escolha termina.
   const toqueVistoRef = useRef(escolhaNoMapa?.toque?.n || 0);
   const toqueDoMapa = escolhaNoMapa?.toque || null;
