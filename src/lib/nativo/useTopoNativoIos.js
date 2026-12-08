@@ -1,9 +1,14 @@
 /**
- * D-PROD-482 — liga a barra de cima do sistema no iPhone e a mantém igual ao cabeçalho da página.
+ * D-PROD-482 / D-PROD-483 — a barra de cima do sistema no iPhone segue o cabeçalho da página que está por cima.
  *
- * Devolve `true` enquanto quem aparece é a barra do sistema: aí o cabeçalho da página fica no lugar, invisível, só
- * como âncora. Devolve `false` em todo o resto: site, Android, iPhone com build sem o topo, cabeçalho coberto por
- * uma janela (o da página volta a aparecer por baixo dela) e qualquer falha de chamada.
+ * Há uma barra do sistema só e vários cabeçalhos na página (o do `Layout`, o do editor do mapa, o da janela de dados,
+ * o dos pontos em lote). Um controle único escolhe, a cada medida, o cabeçalho que aparece por cima e está parado, e
+ * manda a descrição dele para o sistema. Os outros continuam desenhados pela página.
+ *
+ * `useTopoNativoIos` devolve `true` enquanto quem aparece no lugar daquele cabeçalho é a barra do sistema: aí ele
+ * fica no lugar, invisível, só como âncora. Devolve `false` em todo o resto: site, Android, iPhone com build sem o
+ * topo, cabeçalho coberto por uma janela (o da página volta a aparecer por baixo dela), cabeçalho ainda chegando (a
+ * janela sobe animada) e qualquer falha de chamada.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -20,115 +25,235 @@ import { acionar, centroDoTopo, escolher, lerTopo, ouvirMenusDoTopo, registrarMe
 
 const calado = () => {};
 
+/** @typedef {{ ancoraRef: { current: HTMLElement | null }, avisar: (mostrando: boolean) => void }} Cabecalho */
+
+/** Os cabeçalhos ligados, na ordem em que entraram na tela: o último é o que abriu por último. @type {Cabecalho[]} */
+const cabecalhos = [];
+/** Uma chamada foi recusada (build sem o topo): vale o cabeçalho da página até todos saírem da tela. */
+let quebrado = false;
+/** @type {null | { pedir: () => void, saiu: (c: Cabecalho) => void, parar: () => void }} */
+let controle = null;
+
+/** Liga o controle único: ouve o toque, mede e manda a descrição do cabeçalho de cima. */
+function ligarControle() {
+  let vivo = true;
+  let quadro = 0;
+  /** A última descrição pedida ao sistema e a última que ele confirmou. */
+  let pedida = "";
+  let confirmada = "";
+  /** @type {Cabecalho | null} */
+  let dono = null;
+  /** @type {Map<string, HTMLElement>} */
+  let alvos = new Map();
+  /** Onde cada cabeçalho estava na medida anterior: só vira barra do sistema o que está parado. */
+  /** @type {WeakMap<HTMLElement, number>} */
+  let centros = new WeakMap();
+  /** @type {null | (() => void)} */
+  let semToque = null;
+
+  const quebrar = () => {
+    if (!vivo) return;
+    quebrado = true;
+    cabecalhos.forEach((c) => c.avisar(false));
+    parar();
+  };
+
+  // O toque e a escolha no menu voltam para a página.
+  ouvirTopoNativo({
+    aoTocar: (id) => {
+      if (paginaTravada()) fecharJanelaDeCima();
+      else acionar(alvos.get(id));
+    },
+    aoEscolher: (botao, item) => {
+      escolher(alvos, botao, item);
+    },
+  })
+    .then((d) => {
+      if (vivo) semToque = d;
+      else d();
+    })
+    .catch(quebrar);
+
+  const esconder = () => {
+    const tinha = Boolean(pedida);
+    pedida = "";
+    confirmada = "";
+    if (dono) {
+      dono.avisar(false);
+      dono = null;
+    }
+    if (tinha) mostrarTopoNativo(false).catch(calado);
+  };
+
+  const medir = () => {
+    quadro = 0;
+    if (!vivo) return;
+    /** @type {Cabecalho | null} */
+    let novo = null;
+    let centroY = 0;
+    let chegando = false;
+    for (let i = cabecalhos.length - 1; i >= 0; i -= 1) {
+      const ancora = cabecalhos[i].ancoraRef.current;
+      if (!ancora) continue;
+      if (!ancoraAparece(ancora)) {
+        centros.delete(ancora);
+        continue;
+      }
+      const centro = centroDoTopo(ancora);
+      const antes = centros.get(ancora);
+      centros.set(ancora, centro);
+      if (antes !== centro) {
+        // Acabou de aparecer ou ainda está andando: espera o quadro seguinte.
+        chegando = true;
+        continue;
+      }
+      novo = cabecalhos[i];
+      centroY = centro;
+      break;
+    }
+    if (chegando) pedir();
+    if (!novo) {
+      // Alguém está chegando (a janela sobe, ou a de cima fechou e o de baixo reapareceu): a barra fica como está
+      // até ele parar, sem piscar. Sem ninguém na tela, a barra some.
+      if (!chegando) esconder();
+      return;
+    }
+    const ancora = /** @type {HTMLElement} */ (novo.ancoraRef.current);
+    const lido = lerTopo(ancora);
+    alvos = lido.alvos;
+    const pedido = { ...lido.descricao, centroY, cor: corDaAbaAtiva(), visivel: true };
+    const chave = JSON.stringify(pedido);
+    if (dono && dono !== novo) {
+      // O cabeçalho de antes volta a ser desenhado pela página (está coberto ou saiu).
+      dono.avisar(false);
+      dono = null;
+    }
+    if (chave === pedida) {
+      if (confirmada === chave && dono !== novo) {
+        dono = novo;
+        novo.avisar(true);
+      }
+      return;
+    }
+    pedida = chave;
+    const escolhido = novo;
+    definirTopoNativo(pedido)
+      .then(() => {
+        if (!vivo) return;
+        if (pedida !== chave) {
+          if (!pedida) mostrarTopoNativo(false).catch(calado);
+          return;
+        }
+        confirmada = chave;
+        if (!cabecalhos.includes(escolhido)) return;
+        dono = escolhido;
+        escolhido.avisar(true);
+      })
+      .catch(quebrar);
+  };
+
+  const pedir = () => {
+    if (vivo && !quadro) quadro = requestAnimationFrame(medir);
+  };
+  const olho = new MutationObserver(pedir);
+  olho.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["class", "style", "data-state", "hidden", "open", "disabled", "aria-label", "data-topo-menu"],
+  });
+  const semMenus = ouvirMenusDoTopo(pedir);
+  window.addEventListener("resize", pedir);
+  window.addEventListener("orientationchange", pedir);
+  const relogio = setInterval(pedir, 500);
+
+  function parar() {
+    if (!vivo) return;
+    vivo = false;
+    controle = null;
+    olho.disconnect();
+    semMenus();
+    semToque?.();
+    window.removeEventListener("resize", pedir);
+    window.removeEventListener("orientationchange", pedir);
+    clearInterval(relogio);
+    if (quadro) cancelAnimationFrame(quadro);
+    centros = new WeakMap();
+    mostrarTopoNativo(false).catch(calado);
+  }
+
+  return {
+    pedir,
+    saiu: (c) => {
+      if (dono === c) dono = null;
+      pedir();
+    },
+    parar,
+  };
+}
+
+/**
+ * Um cabeçalho entra na disputa pela barra do sistema. Devolve a função que o tira.
+ * @param {Cabecalho} cabecalho
+ * @returns {() => void}
+ */
+function ligarCabecalho(cabecalho) {
+  if (quebrado) return calado;
+  cabecalhos.push(cabecalho);
+  if (!controle) controle = ligarControle();
+  controle?.pedir();
+  return () => {
+    const i = cabecalhos.indexOf(cabecalho);
+    if (i >= 0) cabecalhos.splice(i, 1);
+    if (cabecalhos.length) controle?.saiu(cabecalho);
+    else {
+      controle?.parar();
+      quebrado = false;
+    }
+  };
+}
+
 /**
  * @param {{ ligada: boolean, ancoraRef: { current: HTMLElement | null } }} p
  * @returns {boolean}
  */
 export function useTopoNativoIos({ ligada, ancoraRef }) {
   const disponivel = useMemo(() => abasNativasDisponiveis(), []);
-  const [quebrou, setQuebrou] = useState(false);
   const [mostrando, setMostrando] = useState(false);
-  /** @type {{ current: Map<string, HTMLElement> }} */
-  const alvosRef = useRef(new Map());
-  const ativo = disponivel && ligada && !quebrou;
+  const ativo = disponivel && ligada;
 
-  // 1. O toque e a escolha no menu voltam para a página.
-  useEffect(() => {
-    if (!ativo) return undefined;
-    let vivo = true;
-    /** @type {(() => void) | null} */
-    let desligar = null;
-    ouvirTopoNativo({
-      aoTocar: (id) => {
-        if (paginaTravada()) fecharJanelaDeCima();
-        else acionar(alvosRef.current.get(id));
-      },
-      aoEscolher: (botao, item) => {
-        escolher(alvosRef.current, botao, item);
-      },
-    })
-      .then((d) => {
-        if (vivo) desligar = d;
-        else d();
-      })
-      .catch(() => {
-        if (vivo) setQuebrou(true);
-      });
-    return () => {
-      vivo = false;
-      desligar?.();
-    };
-  }, [ativo]);
-
-  // 2. A barra do sistema segue o cabeçalho da página: o que ele mostra, onde está e se algo o cobre.
   useEffect(() => {
     if (!ativo) {
       setMostrando(false);
       return undefined;
     }
     let vivo = true;
-    let quadro = 0;
-    let ultima = "";
-    let visivel = false;
-    const esconder = () => {
-      if (!visivel) return;
-      visivel = false;
-      ultima = "";
-      setMostrando(false);
-      mostrarTopoNativo(false).catch(calado);
-    };
-    const medir = () => {
-      quadro = 0;
-      const ancora = ancoraRef.current;
-      if (!ancora || !ancoraAparece(ancora)) {
-        esconder();
-        return;
-      }
-      const lido = lerTopo(ancora);
-      alvosRef.current = lido.alvos;
-      const pedido = { ...lido.descricao, centroY: centroDoTopo(ancora), cor: corDaAbaAtiva(), visivel: true };
-      const chave = JSON.stringify(pedido);
-      if (chave === ultima) return;
-      ultima = chave;
-      definirTopoNativo(pedido)
-        .then(() => {
-          if (!vivo || ultima !== chave) return;
-          visivel = true;
-          setMostrando(true);
-        })
-        .catch(() => {
-          if (vivo) setQuebrou(true);
-        });
-    };
-    const pedir = () => {
-      if (!quadro) quadro = requestAnimationFrame(medir);
-    };
-    const olho = new MutationObserver(pedir);
-    olho.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ["class", "style", "data-state", "hidden", "open", "disabled", "aria-label", "data-topo-menu"],
+    const sair = ligarCabecalho({
+      ancoraRef,
+      avisar: (v) => {
+        if (vivo) setMostrando(v);
+      },
     });
-    const semMenus = ouvirMenusDoTopo(pedir);
-    window.addEventListener("resize", pedir);
-    window.addEventListener("orientationchange", pedir);
-    const relogio = setInterval(pedir, 500);
-    medir();
     return () => {
       vivo = false;
-      olho.disconnect();
-      semMenus();
-      window.removeEventListener("resize", pedir);
-      window.removeEventListener("orientationchange", pedir);
-      clearInterval(relogio);
-      if (quadro) cancelAnimationFrame(quadro);
-      mostrarTopoNativo(false).catch(calado);
+      sair();
     };
   }, [ativo, ancoraRef]);
 
   return ativo && mostrando;
+}
+
+/**
+ * O que um cabeçalho `.mk-mhdr` precisa para a barra do sistema ficar no lugar dele no iPhone: a referência e, enquanto
+ * a barra do sistema aparece, a marca que o deixa invisível como âncora. Uso: `<div className="mk-mhdr …" {...cab}>`.
+ * @param {boolean} [ligada]
+ * @returns {{ ref: { current: any }, "aria-hidden": true | undefined, "data-topo-nativo": "" | undefined }}
+ */
+export function useCabecalhoDoSistema(ligada = true) {
+  const ref = useRef(null);
+  const noSistema = useTopoNativoIos({ ligada, ancoraRef: ref });
+  return { ref, "aria-hidden": noSistema ? true : undefined, "data-topo-nativo": noSistema ? "" : undefined };
 }
 
 /**

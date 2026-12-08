@@ -8,6 +8,7 @@ import { conferirPonto, dadosComunsDoTipo } from "@/domain/mapa/cadastroPontosEm
 import FormularioPonto, { FORMULARIO_PONTO_ID, ProdutoSuplementacaoSelect } from "./FormularioPonto";
 import { useTiposDePonto } from "./useTiposDePonto";
 import FaixaEscolhaNoMapa from "./FaixaEscolhaNoMapa";
+import { useCabecalhoDoSistema } from "@/lib/nativo/useTopoNativoIos";
 
 const CLS_INPUT = "h-7 text-xs border-0 shadow-none focus-visible:ring-0 bg-transparent";
 const CLS_SELECT = "h-7 text-xs border-0 shadow-none focus:ring-0 bg-transparent";
@@ -60,6 +61,8 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
   const temCampo = (/** @type {string} */ k) => camposDoTipo.includes(k);
   const mudarDado = (/** @type {string} */ k, /** @type {string} */ v) => setDadosComuns((d) => ({ ...d, [k]: v }));
   const [alvoFolha, setAlvoFolha] = useState(/** @type {HTMLElement | null} */ (null));
+  // D-PROD-483: no iPhone, o cabeçalho da lista (a janela por cima do mapa) é a barra de cima do sistema.
+  const cabDoLote = useCabecalhoDoSistema(!aoLado);
   const indiceAberto = aberto ? itens.findIndex((i) => i.tempId === aberto.tempId) : -1;
   // no computador o cabeçalho do editor já diz "Pontos em lote": o painel diz quantos foram marcados
   const titulo = aberto ? `Ponto ${indiceAberto + 1} de ${itens.length}` : aoLado ? `Pontos marcados (${itens.length})` : `Pontos em lote (${itens.length})`;
@@ -75,7 +78,7 @@ export default function PainelPontosEmLote({ lote, aoLado, onVoltarAoMapa = () =
   return (
     <div className={`mk-editor-lote${aoLado ? " mk-editor-lote--lado" : " mk-editor-janela"}${!aoLado && escolhendo ? " mk-editor-janela--escolhendo" : ""}`} role={aoLado ? "region" : "dialog"} aria-label="Pontos em lote" data-testid="editor-lote">
       {escolhendo && <FaixaEscolhaNoMapa tipo={escolhendo} marcados={marcadosNaEscolha} onConcluir={() => escolhaNoMapa?.pedir(null)} />}
-      <div className="mk-mhdr mk-mhdr--edit mk-editor-janela__cab">
+      <div className="mk-mhdr mk-mhdr--edit mk-editor-janela__cab" {...cabDoLote}>
         {aberto ? (
           <button type="button" className="mk-mhdr__round" aria-label="Voltar à lista" title="Voltar à lista" onClick={() => abrir(null)} data-testid="lote-voltar-lista">
             <ArrowLeft size={20} aria-hidden />

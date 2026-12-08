@@ -13,6 +13,7 @@ export const SIMBOLO_DO_ICONE = Object.freeze({
   "lucide-x": "xmark",
   "lucide-check": "checkmark",
   "lucide-chevron-left": "chevron.left",
+  "lucide-arrow-left": "chevron.left",
   "lucide-paperclip": "paperclip",
   "lucide-map-pinned": "mappin.and.ellipse",
   "lucide-cloud-upload": "icloud.and.arrow.up",
