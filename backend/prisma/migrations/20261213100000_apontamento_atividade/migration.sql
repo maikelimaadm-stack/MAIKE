@@ -2,9 +2,9 @@
 -- O número da decisão fica FORA deste arquivo de propósito: renumerar a decisão nunca muda o checksum.
 --
 -- EXPAND-only:
---   - 3 colunas novas em "ProcessoAreaEtapa": situacao (VARCHAR(16), padrão 'PENDENTE'; as etapas que já existem
---     ficam PENDENTE pelo padrão, sem backfill à parte), data_conclusao (DATE, anulável) e motivo_pulo (anulável).
---     A situação é conferida no serviço (sem CHECK de domínio), como a do processo.
+--   - 3 colunas novas em "ProcessoAreaEtapa", anuláveis e sem padrão: situacao (VARCHAR(16)), data_conclusao (DATE)
+--     e motivo_pulo. Situação vazia = PENDENTE para o servidor (as etapas que já existem, sem backfill); as etapas
+--     novas já nascem com 'PENDENTE'. A situação é conferida no serviço (sem CHECK de domínio), como a do processo.
 --   - tabela nova "ApontamentoAtividade" (o que foi feito num dia numa etapa: data pura, quantidade > 0, a unidade
 --     copiada do tipo de atividade, se concluiu a etapa, observação, quem lançou). empresa_id vem do processo.
 --   - FK do apontamento para a etapa ON DELETE RESTRICT: é ela que impede excluir um processo com apontamento.
@@ -13,10 +13,12 @@
 --
 -- Reversão operacional (não executada em produção): DROP TABLE "ApontamentoAtividade" e DROP COLUMN das 3 colunas.
 
--- AlterTable
-ALTER TABLE "ProcessoAreaEtapa" ADD COLUMN     "data_conclusao" DATE,
-ADD COLUMN     "motivo_pulo" VARCHAR(2000),
-ADD COLUMN     "situacao" VARCHAR(16) NOT NULL DEFAULT 'PENDENTE';
+-- AlterTable (uma coluna por comando, anuláveis e sem padrão: a regra EXPAND do deploy)
+ALTER TABLE "ProcessoAreaEtapa" ADD COLUMN "situacao" VARCHAR(16);
+
+ALTER TABLE "ProcessoAreaEtapa" ADD COLUMN "data_conclusao" DATE;
+
+ALTER TABLE "ProcessoAreaEtapa" ADD COLUMN "motivo_pulo" VARCHAR(2000);
 
 -- CreateTable
 CREATE TABLE "ApontamentoAtividade" (

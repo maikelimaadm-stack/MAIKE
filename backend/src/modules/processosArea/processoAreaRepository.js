@@ -60,14 +60,24 @@ const SELECAO = Object.freeze({
   etapas: { select: SELECAO_ETAPA_DO_PROCESSO, orderBy: { ordem: /** @type {const} */ ('asc') } },
 });
 
+/**
+ * ATIVIDADES-D: situação vazia (etapa criada antes da coluna existir) é PENDENTE.
+ * @template {Record<string, any>|null} P @param {P} processo @returns {P}
+ */
+const comSituacaoDaEtapa = (processo) =>
+  processo && Array.isArray(processo.etapas)
+    ? { ...processo, etapas: processo.etapas.map((etapa) => ({ ...etapa, situacao: etapa.situacao ?? 'PENDENTE' })) }
+    : processo;
+
 /** @param {string} clienteId @param {{empresa_id?: string}} [filtros] */
 export const listarProcessosArea = async (clienteId, filtros = {}) => {
   const prisma = getPrismaClient();
-  return prisma.processoArea.findMany({
+  const registros = await prisma.processoArea.findMany({
     where: { cliente_id: clienteId, ...(filtros.empresa_id ? { empresa_id: filtros.empresa_id } : {}) },
     orderBy: [{ data_inicio: 'desc' }, { area_nome: 'asc' }, { id: 'asc' }],
     select: SELECAO,
   });
+  return registros.map(comSituacaoDaEtapa);
 };
 
 /**
@@ -75,7 +85,7 @@ export const listarProcessosArea = async (clienteId, filtros = {}) => {
  */
 export const buscarProcessoArea = async (clienteId, id, tx) => {
   const cliente = tx || getPrismaClient();
-  return cliente.processoArea.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id } }, select: SELECAO });
+  return comSituacaoDaEtapa(await cliente.processoArea.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id } }, select: SELECAO }));
 };
 
 /**
@@ -129,7 +139,7 @@ export const buscarAbertosDasAreas = async (tx, clienteId, areaIds) =>
 export const inserirProcessoArea = async (tx, dados, etapas) => {
   const { id } = await tx.processoArea.create({ data: dados, select: { id: true } });
   await tx.processoAreaEtapa.createMany({
-    data: etapas.map((etapa) => ({ ...etapa, cliente_id: dados.cliente_id, processo_area_id: id })),
+    data: etapas.map((etapa) => ({ ...etapa, situacao: 'PENDENTE', cliente_id: dados.cliente_id, processo_area_id: id })),
   });
   return id;
 };

@@ -295,6 +295,11 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // o modelo e a empresa e a etapa para o TipoAtividade (FKs compostas ON DELETE RESTRICT); a etapa aponta para o
   // processo (FK composta ON DELETE CASCADE). Nenhuma tabela antiga muda.
   '20261212100000_processo_area': '558ef3f0561da82072cd53191e10a9d82c19e9ca15f7715ba31a90b938e7b1ce',
+  // ATIVIDADES-D (Lançar a etapa): EXPAND — 3 colunas novas na ProcessoAreaEtapa (situacao, data_conclusao e motivo_pulo)
+  // e a tabela nova ApontamentoAtividade, com RLS, índices tenant-first e 1 CHECK nela; o apontamento aponta para a
+  // empresa e para a etapa (FKs compostas ON DELETE RESTRICT). Nenhuma coluna antiga muda. O bloco DO do RLS tem o
+  // mesmo corpo e a mesma lista de uma tabela já pinados (o RLS da ApontamentoAtividade antiga, D-PROD-190).
+  '20261213100000_apontamento_atividade': '6f510c33a771a20a0b24a99f1ff937fe7c1e70a4c5da538b16014fb7e07b29b7',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([

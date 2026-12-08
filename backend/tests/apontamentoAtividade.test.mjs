@@ -12,7 +12,7 @@
  * - CANCELADO recusa tudo; excluir processo com apontamento → DELETE_BLOCKED;
  * - editar processo: início depois do primeiro apontamento e área menor que o já lançado recusam;
  * - usuário e empresa vêm da sessão e do processo; isolamento por cliente e por empresa;
- * - etapas criadas antes (fatia C) aparecem como PENDENTE.
+ * - etapas criadas antes (fatia C, situação vazia no banco) aparecem como PENDENTE.
  */
 
 import { test, describe, before, after, beforeEach } from 'node:test';
@@ -374,6 +374,22 @@ describe('ATIVIDADES-D — conclusão e reabertura do processo', () => {
     assert.match(a.message, /\(45 ha\)/);
     const r = ok(await t.req('PATCH', `/processos-area/${p.id}`, { area_trabalhada_ha: 45 }));
     assert.deepEqual([r.area_trabalhada_ha, r.etapas[0].falta_ha, r.etapas[1].falta_ha], [45, 0, 5]);
+  });
+});
+
+describe('ATIVIDADES-D — etapas de antes da coluna', () => {
+  test('etapa com situação vazia no banco (criada na fatia C) aparece PENDENTE, recebe apontamento e pode ser pulada', async () => {
+    const t = await tenant();
+    const p = await t.processo((await t.area('Pasto 1')).id);
+    const prisma = getPrismaClient();
+    assert.deepEqual([...new Set((await prisma.processoAreaEtapa.findMany({ where: { cliente_id: t.clienteId } })).map((e) => e.situacao))], ['PENDENTE']);
+    await prisma.processoAreaEtapa.updateMany({ where: { cliente_id: t.clienteId }, data: { situacao: null } });
+    const [lido] = ok(await t.req('GET', '/processos-area'));
+    assert.ok(situacoes(lido).every((s) => s === 'PENDENTE'));
+    assert.deepEqual(lido.etapas[1].pode, { lancar: true, pular: true, reabrir: false, desfazer_pulo: false });
+    ok(await t.req('POST', `/processos-area/${p.id}/etapas/${p.etapas[1].id}/pular`, { motivo: 'não precisa' }));
+    const r = ok(await lancar(t, p, 1, { data: '2027-01-06', quantidade: 10 }), 201);
+    assert.deepEqual(situacoes(r).slice(0, 3), ['EM_ANDAMENTO', 'PULADA', 'PENDENTE']);
   });
 });
 

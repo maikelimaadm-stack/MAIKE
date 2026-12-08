@@ -724,8 +724,9 @@ model ProcessoAreaEtapa {
   dias_apos_anterior  Int      @default(0)
   observacao          String?  @db.VarChar(2000)
   // ATIVIDADES-D: PENDENTE | EM_ANDAMENTO | FEITA | PULADA (validado no serviço). Mantida pelo servidor na mesma
-  // transação do apontamento; o app nunca manda a situação.
-  situacao            String    @default("PENDENTE") @db.VarChar(16)
+  // transação do apontamento; o app nunca manda a situação. Anulável e sem padrão (regra EXPAND do deploy): vazia
+  // = PENDENTE (as etapas que já existiam); as etapas novas já nascem com 'PENDENTE'.
+  situacao            String?   @db.VarChar(16)
   data_conclusao      DateTime? @db.Date
   motivo_pulo         String?   @db.VarChar(2000)
   createdAt           DateTime @default(now())
