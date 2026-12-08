@@ -164,6 +164,9 @@ export const limparBanco = async () => {
   await prisma.perfilFinanceiroEmpresa.deleteMany({});
   // D-PROD-211: o abastecimento e as fatias saem antes de bem, tanque, produto e centro de custo.
   // D-PROD-383: as tabelas de atividades, tipos, serviços e reforma saíram.
+  // ATIVIDADES-E2: as máquinas e a mão de obra do apontamento apontam para o bem e o parceiro (RESTRICT): antes deles.
+  await prisma.apontamentoAtividadeMaquina.deleteMany({});
+  await prisma.apontamentoAtividadeMaoObra.deleteMany({});
   await prisma.abastecimentoBemConsumoLote.deleteMany({});
   await prisma.abastecimentoBem.deleteMany({});
   // D-PROD-157/161: Patrimônio e Frota simplificado (filhas antes das mães; sem

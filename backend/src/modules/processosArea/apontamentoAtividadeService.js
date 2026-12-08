@@ -6,13 +6,17 @@
  * - O servidor mantém a situação da etapa (PENDENTE | EM_ANDAMENTO | FEITA | PULADA), a data de conclusão e a situação
  *   do processo (ABERTO | CONCLUIDO) na MESMA transação do apontamento. O app nunca manda a situação.
  * - empresa_id vem do processo; usuario_id/usuario_nome vêm da sessão; medido_em é a cópia do tipo de atividade.
- * - NÃO lança máquina nem mão de obra (E2), NÃO calcula custo, NÃO trata carência.
+ * - NÃO calcula custo (fatia F), NÃO trata carência.
  *
  * ATIVIDADES-E1 — produto gasto: cada linha de `produtos` é uma SAÍDA do estoque pelo motor (origem `processo_area`,
  * a data do apontamento, custo médio; lote pelo vencimento mais próximo). A linha nunca é apagada: editar os produtos
  * estorna as linhas em vigor e lança as novas; excluir o apontamento com linha é LÓGICO (`excluido_em`) e estorna com
  * o recálculo do estoque, pelo mesmo caminho da exclusão da saída manual. Com produto, o pedido leva `operation_id`
  * (repetível). Travas: processo (FOR UPDATE) → LocalEstoque (FOR KEY SHARE) → Produto → camadas → movimentos.
+ *
+ * ATIVIDADES-E2 — máquina (só a leitura final; a inicial vem da série do medidor do bem) e mão de obra (horas ou
+ * diárias): as regras em `apontamentoRecursos.js`. As linhas nunca são apagadas: trocar ou excluir marca `excluido_em`.
+ * Travas: processo → Empresa (FOR SHARE) → Bem (FOR UPDATE) → o estoque da E1.
  */
 
 import { Prisma } from '@prisma/client';
@@ -56,6 +60,20 @@ import {
   marcarLinhaEstornada,
   atualizarEtapaPorId,
 } from './processoAreaRepository.js';
+import {
+  contarRecursosDoApontamento,
+  exigirMaquinasSemLeituraDepois,
+  gravarMaoDeObra,
+  gravarMaquinas,
+  maoDeObraPedida,
+  maquinasPedidas,
+  marcarMaoDeObraExcluida,
+  marcarMaquinasExcluidas,
+  prepararMaoDeObra,
+  prepararMaquinas,
+  retratoDaMaoDeObra,
+  retratoDasMaquinas,
+} from './apontamentoRecursos.js';
 
 /** ATIVIDADES-E1: no máximo 20 linhas de produto por lançamento. */
 export const PRODUTOS_POR_APONTAMENTO_MAX = 20;
@@ -388,11 +406,12 @@ const comoRetrato = (a) => ({
  * Lançar: o que foi feito num dia numa etapa PENDENTE ou EM_ANDAMENTO de processo ABERTO. Ordem livre entre as etapas.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId @param {string} etapaId
- * @param {{data: string, quantidade: number, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, operation_id?: string}} entrada
+ * @param {{data: string, quantidade: number, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string}} entrada
  */
 export const lancar = async (contexto, processoId, etapaId, entrada) => {
-  const comProduto = Array.isArray(entrada.produtos) && entrada.produtos.length > 0;
-  if (comProduto && !entrada.operation_id) throw processoAreaInvalido('operation_id_obrigatorio');
+  const temLinhas = (lista) => Array.isArray(lista) && lista.length > 0;
+  const comLinhas = temLinhas(entrada.produtos) || temLinhas(entrada.maquinas) || temLinhas(entrada.mao_de_obra);
+  if (comLinhas && !entrada.operation_id) throw processoAreaInvalido('operation_id_obrigatorio');
   const idempotencia = entrada.operation_id
     ? { operationId: String(entrada.operation_id), tipo: TIPO_LANCAR, payload: { etapaId, ...entrada, operation_id: undefined } }
     : null;
@@ -400,6 +419,8 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
     exigirProcessoAberto(processo);
     const etapa = etapaDoProcesso(processo, etapaId);
     const novas = linhasPedidas(etapa, entrada.produtos);
+    const maquinas = maquinasPedidas(etapa, entrada.maquinas);
+    const maoObra = maoDeObraPedida(etapa, entrada.mao_de_obra);
     if (etapa.situacao === 'FEITA') throw processoAreaInvalido('etapa_feita', { etapa: etapa.ordem, etapa_id: etapa.id });
     if (etapa.situacao === 'PULADA') throw processoAreaInvalido('etapa_pulada', { etapa: etapa.ordem, etapa_id: etapa.id });
     const { hoje } = await hojeDaEmpresa(tx, auth.clienteId, processo.empresa_id);
@@ -407,6 +428,9 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
     const concluiu = entrada.concluiu_etapa === true;
     const quantidade = Number(entrada.quantidade);
     validarApontamento({ processo, etapa, outros: etapa.apontamentos, hoje, data: entrada.data, quantidade, concluiu, medidoEm });
+    // ATIVIDADES-E2: as máquinas (trava os bens) e a mão de obra são conferidas antes de gravar qualquer coisa.
+    const linhasMaquina = await prepararMaquinas(tx, auth.clienteId, processo, etapa, entrada.data, maquinas);
+    const linhasMaoObra = await prepararMaoDeObra(tx, auth.clienteId, processo, etapa, maoObra);
 
     const usuario = await buscarNomeDoUsuario(tx, auth.clienteId, auth.usuarioId);
     const nome = String(usuario?.nome || usuario?.login || auth.login || auth.usuarioId).trim().slice(0, 255);
@@ -422,6 +446,9 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
       usuario_id: auth.usuarioId,
       usuario_nome: nome,
     });
+    const alvo = { cli: auth.clienteId, empresaId: processo.empresa_id, apontamentoId: id };
+    await gravarMaquinas(tx, alvo, linhasMaquina);
+    await gravarMaoDeObra(tx, alvo, linhasMaoObra);
     if (novas.length) {
       const preparo = await prepararEstoque(tx, auth.clienteId, processo, etapa, novas, []);
       const movimentos = await lancarLinhas(tx, contexto, auth.clienteId, { processo, etapa, apontamentoId: id, dia: entrada.data, novas, preparo });
@@ -439,6 +466,8 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
         medido_em: medidoEm,
         concluiu_etapa: concluiu,
         ...(novas.length ? { produtos: retratoDasLinhas(novas) } : {}),
+        ...(linhasMaquina.length ? { maquinas: retratoDasMaquinas(linhasMaquina) } : {}),
+        ...(linhasMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(linhasMaoObra) } : {}),
       },
     };
   }, idempotencia);
@@ -449,11 +478,13 @@ export const lancar = async (contexto, processoId, etapaId, entrada) => {
  * recalculada.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId @param {string} apontamentoId
- * @param {{data?: string, quantidade?: number, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, operation_id?: string}} entrada
+ * @param {{data?: string, quantidade?: number, concluiu_etapa?: boolean, observacao?: string|null, produtos?: Array<Record<string, any>>, maquinas?: Array<Record<string, any>>, mao_de_obra?: Array<Record<string, any>>, operation_id?: string}} entrada
  */
 export const editarApontamento = async (contexto, processoId, apontamentoId, entrada) => {
   const trocaProdutos = Array.isArray(entrada.produtos);
-  if (trocaProdutos && !entrada.operation_id) throw processoAreaInvalido('operation_id_obrigatorio');
+  const trocaMaquinas = Array.isArray(entrada.maquinas);
+  const trocaMaoObra = Array.isArray(entrada.mao_de_obra);
+  if ((trocaProdutos || trocaMaquinas || trocaMaoObra) && !entrada.operation_id) throw processoAreaInvalido('operation_id_obrigatorio');
   const idempotencia = entrada.operation_id
     ? { operationId: String(entrada.operation_id), tipo: TIPO_EDITAR, payload: { apontamentoId, ...entrada, operation_id: undefined } }
     : null;
@@ -462,6 +493,10 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
     const { etapa, apontamento } = apontamentoDoProcesso(processo, apontamentoId);
     const vigentes = apontamento.produtos ?? [];
     const novas = trocaProdutos ? linhasPedidas(etapa, entrada.produtos) : [];
+    const vigentesMaquina = apontamento.maquinas ?? [];
+    const vigentesMaoObra = apontamento.maoObra ?? [];
+    const maquinas = trocaMaquinas ? maquinasPedidas(etapa, entrada.maquinas) : [];
+    const maoObra = trocaMaoObra ? maoDeObraPedida(etapa, entrada.mao_de_obra) : [];
     const { hoje } = await hojeDaEmpresa(tx, auth.clienteId, processo.empresa_id);
     const data = entrada.data ?? comoDataPura(apontamento.data);
     const quantidade = entrada.quantidade !== undefined ? Number(entrada.quantidade) : Number(apontamento.quantidade);
@@ -472,11 +507,31 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
     if (!trocaProdutos && vigentes.length && data !== comoDataPura(apontamento.data)) {
       throw processoAreaInvalido('data_com_produto', { etapa: etapa.ordem, etapa_id: etapa.id });
     }
+    // ATIVIDADES-E2: a leitura da máquina é da data do apontamento; sem `maquinas`, a data não muda.
+    if (!trocaMaquinas && vigentesMaquina.length && data !== comoDataPura(apontamento.data)) {
+      throw processoAreaInvalido('data_com_maquina', { etapa: etapa.ordem, etapa_id: etapa.id });
+    }
+    let linhasMaquina = [];
+    if (trocaMaquinas) {
+      // "Só o último": as máquinas em vigor só saem se nada leu o bem depois delas; a inicial nova ignora as antigas.
+      await exigirMaquinasSemLeituraDepois(tx, auth.clienteId, processo, vigentesMaquina);
+      linhasMaquina = await prepararMaquinas(tx, auth.clienteId, processo, etapa, data, maquinas, vigentesMaquina.map((l) => l.id));
+    }
+    const linhasMaoObra = trocaMaoObra ? await prepararMaoDeObra(tx, auth.clienteId, processo, etapa, maoObra) : [];
 
     /** @type {Record<string, any>} */
     const campos = { data: paraBanco(data), quantidade, concluiu_etapa: concluiu };
     if (entrada.observacao !== undefined) campos.observacao = textoOuNulo(entrada.observacao);
     await atualizarApontamentoPorId(tx, auth.clienteId, apontamento.id, campos);
+    const alvo = { cli: auth.clienteId, empresaId: processo.empresa_id, apontamentoId: apontamento.id };
+    if (trocaMaquinas) {
+      await marcarMaquinasExcluidas(tx, auth.clienteId, apontamento.id);
+      await gravarMaquinas(tx, alvo, linhasMaquina);
+    }
+    if (trocaMaoObra) {
+      await marcarMaoDeObraExcluida(tx, auth.clienteId, apontamento.id);
+      await gravarMaoDeObra(tx, alvo, linhasMaoObra);
+    }
 
     if (trocaProdutos && (vigentes.length || novas.length)) {
       const preparo = await prepararEstoque(tx, auth.clienteId, processo, etapa, novas, vigentes);
@@ -513,7 +568,12 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
       acao: 'update',
       entidade: 'ApontamentoAtividade',
       entidadeId: apontamento.id,
-      dadosAnteriores: { ...comoRetrato(apontamento), ...(vigentes.length ? { produtos: retratoDasLinhas(vigentes) } : {}) },
+      dadosAnteriores: {
+        ...comoRetrato(apontamento),
+        ...(vigentes.length ? { produtos: retratoDasLinhas(vigentes) } : {}),
+        ...(trocaMaquinas && vigentesMaquina.length ? { maquinas: retratoDasMaquinas(vigentesMaquina) } : {}),
+        ...(trocaMaoObra && vigentesMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(vigentesMaoObra) } : {}),
+      },
       dadosNovos: {
         ...comoRetrato(apontamento),
         data,
@@ -521,6 +581,8 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
         concluiu_etapa: concluiu,
         ...(entrada.observacao !== undefined ? { observacao: campos.observacao } : {}),
         ...(trocaProdutos ? { produtos: retratoDasLinhas(novas) } : {}),
+        ...(trocaMaquinas ? { maquinas: retratoDasMaquinas(linhasMaquina) } : {}),
+        ...(trocaMaoObra ? { mao_de_obra: retratoDaMaoDeObra(linhasMaoObra) } : {}),
       },
     };
   }, idempotencia);
@@ -536,12 +598,20 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
   comandoNoProcesso(contexto, processoId, async ({ tx, auth, processo }) => {
     if (processo.situacao === 'CANCELADO') throw processoAreaInvalido('cancelado');
     const { etapa, apontamento } = apontamentoDoProcesso(processo, apontamentoId);
-    // ATIVIDADES-E1: sem linha de produto (nunca teve), sai de verdade. Com linha, é LÓGICO: o histórico do estoque fica.
-    if ((await contarLinhasDoApontamento(tx, auth.clienteId, apontamento.id)) === 0) {
+    // ATIVIDADES-E1/E2: sem linha de produto, máquina ou mão de obra (nunca teve), sai de verdade. Com linha, é LÓGICO:
+    // o histórico do estoque e do custo fica.
+    const linhas = (await contarLinhasDoApontamento(tx, auth.clienteId, apontamento.id)) + (await contarRecursosDoApontamento(tx, auth.clienteId, apontamento.id));
+    if (linhas === 0) {
       await excluirApontamentoPorId(tx, auth.clienteId, apontamento.id);
       return { acao: 'delete', entidade: 'ApontamentoAtividade', entidadeId: apontamento.id, dadosAnteriores: comoRetrato(apontamento) };
     }
     const vigentes = apontamento.produtos ?? [];
+    const vigentesMaquina = apontamento.maquinas ?? [];
+    const vigentesMaoObra = apontamento.maoObra ?? [];
+    if (vigentesMaquina.length) {
+      await hojeDaEmpresa(tx, auth.clienteId, processo.empresa_id); // Empresa FOR SHARE antes do Bem (a ordem do abastecimento)
+      await exigirMaquinasSemLeituraDepois(tx, auth.clienteId, processo, vigentesMaquina);
+    }
     let recalculo = null;
     if (vigentes.length) {
       const { hoje } = await hojeDaEmpresa(tx, auth.clienteId, processo.empresa_id);
@@ -571,12 +641,19 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
         : null;
       await numerarMovimentos(tx, auth.clienteId, estornos);
     }
+    await marcarMaquinasExcluidas(tx, auth.clienteId, apontamento.id);
+    await marcarMaoDeObraExcluida(tx, auth.clienteId, apontamento.id);
     await marcarApontamentoExcluido(tx, auth.clienteId, apontamento.id);
     return {
       acao: 'delete',
       entidade: 'ApontamentoAtividade',
       entidadeId: apontamento.id,
-      dadosAnteriores: { ...comoRetrato(apontamento), ...(vigentes.length ? { produtos: retratoDasLinhas(vigentes) } : {}) },
+      dadosAnteriores: {
+        ...comoRetrato(apontamento),
+        ...(vigentes.length ? { produtos: retratoDasLinhas(vigentes) } : {}),
+        ...(vigentesMaquina.length ? { maquinas: retratoDasMaquinas(vigentesMaquina) } : {}),
+        ...(vigentesMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(vigentesMaoObra) } : {}),
+      },
       dadosNovos: { excluido_logico: true, ...(recalculo ? { recalculo } : {}) },
     };
   });

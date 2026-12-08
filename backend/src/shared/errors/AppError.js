@@ -308,8 +308,30 @@ const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
   produto_inativo: 'o produto está inativo: escolha outro',
   produto_quantidade_invalida: 'a quantidade do produto tem de ser maior que zero',
   par_duplicado: 'o mesmo produto aparece duas vezes saindo do mesmo depósito: junte numa linha só',
-  operation_id_obrigatorio: 'o lançamento com produto precisa da operation_id',
+  operation_id_obrigatorio: 'o lançamento com produto, máquina ou mão de obra precisa da operation_id',
   data_com_produto: 'o apontamento tem produto: para mudar a data, exclua e lance de novo',
+  // ATIVIDADES-E2 — máquina e mão de obra do apontamento.
+  maquina_nao_pedida: 'o tipo de atividade desta etapa não pede máquina: tire as máquinas',
+  maquinas_demais: 'no máximo 10 máquinas por lançamento',
+  maquina_repetida: 'a mesma máquina aparece duas vezes: deixe uma linha só',
+  maquina_inexistente: 'a máquina não foi encontrada nesta fazenda: escolha outra',
+  maquina_inativa: 'a máquina está inativa: escolha outra',
+  maquina_natureza: 'escolha uma máquina ou um veículo',
+  maquina_sem_medidor: 'a máquina não tem horímetro, hodômetro nem contador de ciclos no cadastro',
+  implemento_invalido: 'o implemento não foi encontrado nesta fazenda ou está inativo: escolha outro',
+  leitura_inicial_obrigatoria: 'a máquina ainda não tem leitura até esta data: informe a leitura inicial',
+  leitura_inicial_automatica: 'a leitura inicial vem da última leitura da máquina: não informe a inicial',
+  leitura_final_invalida: (o) => `a leitura final tem de ser maior que a inicial (${numeroBr(o.leitura_inicial)})`,
+  leitura_passa_posterior: (o) => `a leitura final passa da leitura de ${dataBr(o.data_posterior)} (${numeroBr(o.leitura_posterior)}): confira o número`,
+  salto_grande: (o) => `o uso (${numeroBr(o.uso)}) passa do salto máximo do medidor (${numeroBr(o.salto_maximo)}): confira e confirme`,
+  mao_de_obra_nao_pedida: 'o tipo de atividade desta etapa não pede mão de obra: tire as pessoas',
+  mao_de_obra_demais: 'no máximo 20 pessoas por lançamento',
+  pessoa_repetida: 'a mesma pessoa aparece duas vezes: deixe uma linha só',
+  pessoa_inexistente: 'a pessoa não foi encontrada nesta fazenda: escolha outra',
+  pessoa_inativa: 'a pessoa está inativa: escolha outra',
+  pessoa_nao_funcionario: 'a pessoa não tem o papel Funcionário no cadastro',
+  mao_de_obra_quantidade_invalida: 'a quantidade de horas ou diárias tem de ser maior que zero (diárias: até 31)',
+  data_com_maquina: 'o apontamento tem máquina: para mudar a data, exclua e lance de novo',
 });
 
 /** `AAAA-MM-DD` → `DD/MM/AAAA`. @param {unknown} d */
@@ -348,9 +370,13 @@ export const processoAreaInvalido = (reason, onde = {}) => {
                     ? 'data_inicio'
                     : reason.startsWith('produto') || reason === 'par_duplicado'
                       ? 'produtos'
+                      : reason.startsWith('maquina') || reason.startsWith('leitura_') || reason === 'implemento_invalido' || reason === 'salto_grande'
+                        ? 'maquinas'
+                        : reason.startsWith('mao_de_obra') || reason.startsWith('pessoa_')
+                          ? 'mao_de_obra'
                       : reason === 'operation_id_obrigatorio'
                         ? 'operation_id'
-                        : reason === 'data_com_produto'
+                        : reason === 'data_com_produto' || reason === 'data_com_maquina'
                           ? 'data'
                           : 'situacao';
   return new AppError('PROCESSO_AREA_INVALIDO', `${prefixo}${frase}; nada foi gravado`, {
@@ -364,6 +390,14 @@ export const processoAreaDeleteBlocked = () =>
     'PROCESSO_AREA_DELETE_BLOCKED',
     'este processo já tem apontamento e não pode ser excluído; cancele o processo (o histórico fica)',
     { details: { motivo: 'apontamento' } }
+  );
+
+/** ATIVIDADES-E2 — a máquina do apontamento já tem leitura maior depois (abastecimento ou outro lançamento). */
+export const apontamentoMaquinaLeituraPosterior = (extra) =>
+  new AppError(
+    'APONTAMENTO_MAQUINA_LEITURA_POSTERIOR',
+    'a máquina já tem uma leitura maior depois deste apontamento (abastecimento ou outro lançamento); exclua primeiro o que veio depois; nada foi alterado',
+    { details: { field: 'maquinas', reason: 'leitura_posterior', ...extra } }
   );
 
 /**

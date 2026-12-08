@@ -90,7 +90,7 @@ O corpo ganha `mao_de_obra: [{ parceiro_id, unidade: 'HORA' | 'DIARIA', quantida
 
 **Cadastros:**
 
-- Um bem usado como máquina ou implemento num apontamento não pode ser excluído (`BEM_EM_USO`, vínculo `processos`).
+- Um bem usado como máquina ou implemento num apontamento não pode ser excluído (`BEM_PATRIMONIAL_EM_USO`, vínculo `processos`).
 - Um parceiro usado na mão de obra não pode ser excluído (`PARCEIRO_EM_USO`, vínculo `processos`).
 
 ## 5. Listas da tela (só com login)
