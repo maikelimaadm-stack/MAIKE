@@ -714,7 +714,7 @@ const agregados = (lista, hoje) => {
  * @param {any} area @param {any[]} lista lotes ativos na área @param {Date} hoje
  * @param {Map<string, any>} categoriasPorId Categorias de Manejo por id (subícone)
  * @param {import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null} [capacidadeDoPasto] D-PROD-465
- * @param {{ texto: string, medicoes: number }|null} [faltaCapacidade] D-PROD-469
+ * @param {{ texto: string, medicoes: number }|null} [faltaCapacidade] D-PROD-470
  * @returns {AreaVm}
  */
 const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null, faltaCapacidade = null) => {
@@ -727,7 +727,7 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
   const faixa = faixaDe(ag.cab, uaHa);
   // D-PROD-465: a capacidade do PRÓPRIO pasto (`capacidadeDoPasto.js`): pelo crescimento medido nele × 50% de
   // aproveitamento ÷ 10 kg MS por UA; sem ele, a digitada no cadastro; sem as duas, em branco com o que falta.
-  // D-PROD-469: o crescimento é o do mês (o esperado do capim × o rendimento do pasto).
+  // D-PROD-470: o crescimento é o do mês (o esperado do capim × o rendimento do pasto).
   const cap = capacidadeDoPasto && Number.isFinite(Number(capacidadeDoPasto.ua)) && Number(capacidadeDoPasto.ua) >= 0 ? capacidadeDoPasto : null;
   const capacidade = cap ? Number(cap.ua) : null;
   const capUAha = cap ? (Number.isFinite(Number(cap.uaHa)) && cap.uaHa !== null ? Number(cap.uaHa) : ha !== null ? Number(cap.ua) / ha : null) : null;
@@ -972,7 +972,7 @@ const montarLote = (raw, ctx) => {
  * - A UA é peso vivo ÷ 450 kg (D-PROD-465).
  * - `capacidade`: a capacidade do pasto (`capacidadeDoPasto`, D-PROD-465: medida nele ou a cadastrada); sem ela a
  *   capacidade fica em branco, com o que falta na dica.
- * - `faltaCapacidade` (D-PROD-469): sem capacidade, o que falta pelas medições do pasto (`faltaParaCapacidade`).
+ * - `faltaCapacidade` (D-PROD-470): sem capacidade, o que falta pelas medições do pasto (`faltaParaCapacidade`).
  * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date, capacidade?: import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null, faltaCapacidade?: { texto: string, medicoes: number }|null }} p
  * @returns {ModeloDetalhes}
  */

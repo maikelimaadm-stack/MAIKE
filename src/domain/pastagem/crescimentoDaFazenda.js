@@ -11,7 +11,7 @@
  *
  * Regras do par (duas medições pela régua do MESMO pasto, uma depois da outra):
  *  - de `DIAS_PAR_MINIMO` a `DIAS_PAR_MAXIMO` dias entre elas; as duas na mesma cultura; com massa (régua × densidade
- *    da cultura NA ÉPOCA de cada medição, D-PROD-469, ou a amostra de corte);
+ *    da cultura NA ÉPOCA de cada medição, D-PROD-470, ou a amostra de corte);
  *  - dentro dos últimos `DIAS_CRESCIMENTO` dias (a leitura do gado vem de dois anos: a janela cabe nela);
  *  - todo o gado do período com UA conhecida (senão o consumo fica por baixo e o par não vale);
  *  - crescimento negativo (seca, pisoteio, erro de medição) vale 0 na mistura da cultura (`kg_ms_ha_dia`); o valor sem
@@ -26,7 +26,7 @@ import { CRESCIMENTO_MAXIMO, crescimentoDoMes, densidadeDaCultura, epocaDaCalibr
 import { consumoNoPeriodo, gruposDoPasto } from './gadoNoPasto';
 
 /**
- * D-PROD-469: menos de 14 dias, o erro da régua (10% a 18% da massa) pesa mais que o crescimento; a pesquisa mede
+ * D-PROD-470: menos de 14 dias, o erro da régua (10% a 18% da massa) pesa mais que o crescimento; a pesquisa mede
  * de 14 em 14 a 28 em 28 dias (D-PROD-465 tinha subido de 3 para 7).
  */
 export const DIAS_PAR_MINIMO = 14;
@@ -83,7 +83,7 @@ export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, hoje 
   const lista = Array.isArray(medicoes) ? medicoes : [];
   /** @type {Map<string, number>} */
   const densidades = new Map();
-  // D-PROD-469: a densidade da época de calibração do dia da medição (águas ou seca).
+  // D-PROD-470: a densidade da época de calibração do dia da medição (águas ou seca).
   const densidade = (/** @type {string} */ culturaId, /** @type {string} */ dia) => {
     const cultura = culturasPorId.get(culturaId) ?? { id: culturaId };
     const chave = `${culturaId}|${epocaDaCalibracao(mesDoDia(dia) ?? 1)}`;

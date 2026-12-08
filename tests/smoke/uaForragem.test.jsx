@@ -103,7 +103,7 @@ describe("Forragem — densidade da régua, calibração e crescimento (massaDeF
       partida: 120,
       origem_partida: "SUGESTAO",
       da_fazenda: 150,
-      // D-PROD-469: janeiro e dezembro são águas; as duas amostras são das águas.
+      // D-PROD-470: janeiro e dezembro são águas; as duas amostras são das águas.
       epoca: "AGUAS",
       fora_da_epoca: false,
     });
@@ -120,7 +120,7 @@ describe("Forragem — densidade da régua, calibração e crescimento (massaDeF
   it("FOR-4 — crescimento do mês: o da cultura; vazio, pico da espécie × fator do mês", () => {
     const cultura = { especie: "Urochloa brizantha", crescimento_kg_ms_ha_dia: [30, null, null, null, null, null, null, null, null, null, null, null] };
     expect(crescimentoDoMes(cultura, 1)).toEqual({ kg_ms_ha_dia: 30, origem: "CULTURA" });
-    // D-PROD-469: curva da Embrapa Cerrados (fev 0,95; jun 0,17) × pico 80 do grupo Brachiaria.
+    // D-PROD-470: curva da Embrapa Cerrados (fev 0,95; jun 0,17) × pico 80 do grupo Brachiaria.
     expect(crescimentoDoMes(cultura, 2)).toEqual({ kg_ms_ha_dia: 76, origem: "SUGESTAO" });
     expect(crescimentoDoMes(cultura, 6)).toEqual({ kg_ms_ha_dia: 14, origem: "SUGESTAO" });
     expect(crescimentoDoMes(cultura, 13)).toBeNull();
@@ -211,7 +211,7 @@ describe("telas — cultura e plano", () => {
   it("TELA-1 — cultura: densidade e crescimento por mês vão como número; vazio = null; sugestão no placeholder", () => {
     const onSubmit = vi.fn();
     render(<FormularioCultura onSubmit={onSubmit} toolbarActions initialData={{ nome: "X", tipo: "PASTAGEM", especie: "Urochloa brizantha" }} />);
-    // D-PROD-469: os números ficam fechados em "Ajustar números (opcional)".
+    // D-PROD-470: os números ficam fechados em "Ajustar números (opcional)".
     expect(screen.queryByTestId("cultura-kg-ms-por-cm")).toBeNull();
     fireEvent.click(screen.getByTestId("cultura-ajustar-botao"));
     const densidade = screen.getByTestId("cultura-kg-ms-por-cm");

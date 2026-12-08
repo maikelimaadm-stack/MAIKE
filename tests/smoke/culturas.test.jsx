@@ -44,7 +44,7 @@ const { getCulturaFieldValue, compararCulturasParaOrdenar } = await import("@/co
 const { lerAlturaCm, formatarAlturaCm, lerDiasDescanso } = await import("@/services/culturaCadastroService");
 
 const ROTULOS = [
-  // D-PROD-469: o capim da lista da Embrapa preenche o resto; a densidade e o crescimento por mês ficam fechados em
+  // D-PROD-470: o capim da lista da Embrapa preenche o resto; a densidade e o crescimento por mês ficam fechados em
   // "Ajustar números (opcional)".
   "Capim",
   "Código",

@@ -23,7 +23,7 @@
  * aproveitamento ÷ 10 kg MS por UA); sem ele, a digitada no cadastro; sem as duas, nenhuma. O crescimento do mês da
  * cultura continua só na projeção da massa e nos dias de pastejo.
  *
- * D-PROD-469 — por época:
+ * D-PROD-470 — por época:
  *  - Pasto com rendimento medido (`rendimentoDoPasto`): o crescimento de cada mês é o esperado do capim × o rendimento
  *    dele, na projeção da massa, no "crescimento esperado" e nos dias de pastejo. Sem rendimento, o da cultura.
  *  - Os dias de pastejo andam DIA A DIA (`diasDePastejoNoAno`): cada dia soma o crescimento do mês daquele dia e tira o
@@ -68,7 +68,7 @@ export const diasDePastejo = ({ massaKgHa, sobraKgHa, crescimentoKgHaDia = 0, ua
 };
 
 /**
- * D-PROD-469 — dias de pastejo andando dia a dia, a partir de `desde` (exclusive): cada dia soma o crescimento do mês
+ * D-PROD-470 — dias de pastejo andando dia a dia, a partir de `desde` (exclusive): cada dia soma o crescimento do mês
  * daquele dia (`crescimentoNoMes`) e tira o consumo do gado; para no último dia em que a massa ainda não ficou abaixo da
  * sobra. Nunca acima do teto. Sem chegar na sobra em `DIAS_PASTEJO_MAXIMO` dias: limitado.
  * @param {{ massaKgHa: number|null, sobraKgHa: number|null, desde: string, consumoKgHaDia: number|null,
@@ -131,7 +131,7 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
   const sobra = sobraAltura === null ? null : massaDaAltura(sobraAltura, densidade.kg_ms_por_cm);
   const teto = parametros.altura_entrada_cm === null ? null : massaDaAltura(parametros.altura_entrada_cm * FATOR_TETO, densidade.kg_ms_por_cm);
   const capacidade = capacidadeDoPasto({ area, cultura, medidos, hoje });
-  // D-PROD-469: com rendimento medido no pasto, o crescimento de cada mês é o esperado do capim × o rendimento dele.
+  // D-PROD-470: com rendimento medido no pasto, o crescimento de cada mês é o esperado do capim × o rendimento dele.
   const rendimento = capacidade?.origem === 'MEDIDO' ? capacidade.rendimento : null;
   const crescimentoNoMes = (/** @type {number} */ mes) =>
     rendimento !== null
@@ -175,7 +175,7 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
     }
   }
   const diaMedicao = medicao ? String(medicao.data_medicao).slice(0, 10) : null;
-  // D-PROD-469: a massa da medição pela calibração da época do dia dela.
+  // D-PROD-470: a massa da medição pela calibração da época do dia dela.
   const massaMedida = medicao ? massaDaMedicao(medicao, densidadeDaCultura(cultura, medicoes, hoje, diaMedicao).kg_ms_por_cm) : null;
   // D-PROD-458: o gado de cada dia pelo registro do rebanho, quando ele bate com o gado de hoje.
   const grupos = gruposDoPasto(ocupacao, area?.id);
@@ -188,7 +188,7 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
       ? projetarMassa({ massa: massaMedida.kg_ms_ha, desde: diaMedicao, ate: hoje, cultura, consumoKgHaDia: consumo, gadoDesde, teto, consumoNoDia, crescimentoNoMes })
       : null;
 
-  // D-PROD-469: dia a dia, com o crescimento de cada mês (a seca entra na conta).
+  // D-PROD-470: dia a dia, com o crescimento de cada mês (a seca entra na conta).
   const dias = ua !== null && hectares !== null
     ? diasDePastejoNoAno({ massaKgHa: massaHoje, sobraKgHa: sobra, desde: hoje, consumoKgHaDia: consumo, crescimentoNoMes, teto })
     : null;
@@ -224,7 +224,7 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
     gadoDiaADia: Boolean(consumoNoDia),
     /** D-PROD-465: a capacidade do pasto (medida nele ou a cadastrada); null sem as duas. */
     capacidade,
-    /** D-PROD-469: sem capacidade, o que falta (a janela da próxima medição). */
+    /** D-PROD-470: sem capacidade, o que falta (a janela da próxima medição). */
     faltaCapacidade: capacidade ? null : faltaParaCapacidade({ areaId: area?.id, medicoes, hoje }),
     /** A área tem forragem (não é infraestrutura): sem capacidade, a tela diz o que falta. */
     pasto: ehPasto(area),

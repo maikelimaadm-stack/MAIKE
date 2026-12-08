@@ -1,6 +1,6 @@
-# MAIKE-CAPACIDADE-EPOCA — o pasto por época (águas, transição, seca) e o cadastro do capim simples (D-PROD-469)
+# MAIKE-CAPACIDADE-EPOCA — o pasto por época (águas, transição, seca) e o cadastro do capim simples (D-PROD-470)
 
-**Data:** 2026-12-08 · **Decisão:** D-PROD-469 · **Branch:** `claude/bold-hypatia-xvovry`
+**Data:** 2026-12-08 · **Decisão:** D-PROD-470 · **Branch:** `claude/bold-hypatia-xvovry`
 
 ## O que o proprietário pediu
 
@@ -166,7 +166,7 @@ As contas e o cadastro são os mesmos no app, no site no computador e no site no
 
 ## Testes
 
-- **Novo:** `tests/smoke/capacidadePorEpocaD469.test.jsx`, 15 casos, com as contas conferidas à mão:
+- **Novo:** `tests/smoke/capacidadePorEpocaD470.test.jsx`, 15 casos, com as contas conferidas à mão:
   - EPOCA-1 e 2: curva, épocas e os meses em texto curto;
   - CALIB-1 a 3: régua por época, o aviso de fora da época e o crescimento entre medições de épocas diferentes;
   - CAPEP-1 e 2: capacidade dos 12 meses e de cada época, na conta e no painel;

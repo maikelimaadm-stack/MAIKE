@@ -1,5 +1,5 @@
 /**
- * D-PROD-469 — o pasto por ÉPOCA (águas, transição, seca), com o lançamento igual e as contas por trás:
+ * D-PROD-470 — o pasto por ÉPOCA (águas, transição, seca), com o lançamento igual e as contas por trás:
  *  - a época do mês sai da curva do ano da Embrapa Cerrados (Brasil Central): águas nov a abr, transição mai e out,
  *    seca jun a set — igual para todo capim;
  *  - calibração em duas épocas: medição da seca usa as amostras de corte da seca; sem nenhuma, as das águas, com o aviso;

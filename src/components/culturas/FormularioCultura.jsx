@@ -89,7 +89,7 @@ export const lerDecimalForragem = (texto, { maximo, zero }) => {
   return n;
 };
 
-/** Tipos de cultura em que se escolhe o capim da lista (D-PROD-469). */
+/** Tipos de cultura em que se escolhe o capim da lista (D-PROD-470). */
 const TIPOS_COM_CAPIM = ["", "PASTAGEM", "CAPINEIRA"];
 
 /** Algum número de conta digitado (densidade ou crescimento)? @param {CulturaInicial | null | undefined} c */
@@ -108,7 +108,7 @@ const numeroPt = (n) => String(n).replace(".", ",");
  * referência de entrada e de saída em cm (pt-BR, 1 casa; a de saída é menor),
  * Ativo e Observações. A fazenda não é campo: é a selecionada no topo.
  *
- * D-PROD-469 — simples: o campo Capim escolhe da lista da Embrapa e preenche nome, espécie, cultivar, alturas da
+ * D-PROD-470 — simples: o campo Capim escolhe da lista da Embrapa e preenche nome, espécie, cultivar, alturas da
  * régua e descanso (só o que está vazio ou ainda tem o valor do capim anterior). Os números das contas (densidade e
  * crescimento de cada mês) ficam fechados em "Ajustar números (opcional)": vazios, valem os da Embrapa.
  *
@@ -169,7 +169,7 @@ export default function FormularioCultura({
     setFormData((prev) => ({ ...prev, crescimento: prev.crescimento.map((v, i) => (i === indice ? valor : v)) }));
   };
 
-  /** D-PROD-469: escolheu o capim → preenche o que está vazio ou ainda é do capim anterior. @param {string} id */
+  /** D-PROD-470: escolheu o capim → preenche o que está vazio ou ainda é do capim anterior. @param {string} id */
   const escolherCapim = (id) => {
     const novo = capimPorId(id);
     const anterior = capimPorId(capimId);
@@ -260,7 +260,7 @@ export default function FormularioCultura({
   };
 
   const travado = readOnly || isSubmitting;
-  // MAIKE-UA-FORRAGEM / D-PROD-469: sugestões pelo capim (o que vale quando o campo fica vazio).
+  // MAIKE-UA-FORRAGEM / D-PROD-470: sugestões pelo capim (o que vale quando o campo fica vazio).
   const sugestao = sugestaoDaCultura(formData);
   const crescimentoPadrao = crescimentoSugerido(formData);
   const mostraCapim = TIPOS_COM_CAPIM.includes(formData.tipo);

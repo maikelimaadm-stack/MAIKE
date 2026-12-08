@@ -13422,11 +13422,11 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/dataNativaToqueD468.test.js` (6 casos): o toque foca o campo de data do sistema e tira o foco do texto; o click seguinte é engolido; o foco vai mesmo sem `showPicker()`; arrastar não abre; campo focado, fora do iOS e desligado deixam o toque passar; a data volta como dd/mm/aaaa. Na `main` falham o T1, o T3 e o T6.
 - **Relatório:** [`MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md`](./MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md).
 
-## D-PROD-469 — O pasto por época (águas, transição, seca) e o cadastro do capim simples
+## D-PROD-470 — O pasto por época (águas, transição, seca) e o cadastro do capim simples
 
 **Data:** 2026-12-08 · **Origem:** o proprietário: "quero saber quanto é minha capacidade UA que posso colocar bois, quantos dias vai dar de pastejo"; "eu não quero coisa complexa no lançamento, os cálculos têm que ficar por trás igual cochos"; "quero simplicidade em tudo, no cadastro, lançamentos etc., mas como vamos fazer essa conta corretamente?" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
 
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-468, que a `main` deu depois à PR #562 (seletor de data do iPhone). Conferido de novo (regra A5): a `main` indica D-PROD-469, que fica. O marcador passa a D-PROD-470.
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-468, que a `main` deu depois à PR #562 (seletor de data do iPhone). Depois indicou D-PROD-469, mas a PR aberta #563 (aberta antes desta) também usa a D-PROD-469. Conferido de novo antes do merge (regra A5): D-PROD-470. O marcador passa a D-PROD-471.
 
 - **O que estava errado (D-PROD-465):** a capacidade era um número só, o crescimento medido nos últimos 60 dias. Medido nas águas, o pasto mostrava a capacidade das águas o ano todo; medido na seca, a da seca. Os dias de pastejo usavam o crescimento do mês de hoje para sempre (em abril, "300+ dias" mesmo com a seca chegando). A régua usava a mesma densidade na seca e nas águas. O cadastro da cultura pedia densidade e 12 números de crescimento que ninguém sabe.
 - **Decisão — as contas, por trás:**
@@ -13450,7 +13450,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora desta decisão:** a lista de referência do servidor (`LISTA_REFERENCIA` em `backend/src/modules/culturas/culturaService.js`) continua com as alturas dela; a tela usa a lista nova só como sugestão. Curvas de outras regiões, adubação e diferimento (vedação) ficam para depois.
 - **Em produção:** as 11 culturas de pastagem da fazenda não têm densidade nem crescimento digitados, então passam a usar os números da lista. As alturas e o descanso gravados não mudam. Nenhum dado muda no banco.
 - **Paridade (R14):** as contas e o cadastro são os mesmos no app, no site no computador e no site no celular. `config/paridade-app-site.json` não muda.
-- **Testes:** `tests/smoke/capacidadePorEpocaD469.test.jsx` (15 casos): épocas pela curva, calibração por época e o aviso de fora da época, capacidade dos 12 meses e de cada época, dias de pastejo dia a dia com a saída na seca, a lista de capins, o preenchimento pelo capim e o cadastro com Mombaça. Ajustados à curva nova e ao par de 14 dias: `crescimentoCapacidadeD458`, `uaForragem`, `culturas`, `detalhesLoteV12Catalogo` e a fixture `pastoV12`.
-- **Relatório:** [`MAIKE-CAPACIDADE-EPOCA-D469-REPORT.md`](./MAIKE-CAPACIDADE-EPOCA-D469-REPORT.md).
+- **Testes:** `tests/smoke/capacidadePorEpocaD470.test.jsx` (15 casos): épocas pela curva, calibração por época e o aviso de fora da época, capacidade dos 12 meses e de cada época, dias de pastejo dia a dia com a saída na seca, a lista de capins, o preenchimento pelo capim e o cadastro com Mombaça. Ajustados à curva nova e ao par de 14 dias: `crescimentoCapacidadeD458`, `uaForragem`, `culturas`, `detalhesLoteV12Catalogo` e a fixture `pastoV12`.
+- **Relatório:** [`MAIKE-CAPACIDADE-EPOCA-D470-REPORT.md`](./MAIKE-CAPACIDADE-EPOCA-D470-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-470 -->
+<!-- Próxima decisão: D-PROD-471 -->

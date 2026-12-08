@@ -26,7 +26,7 @@ export const textoOrigemDensidade = (densidade) => {
   if (densidade.origem === "CALIBRADA") {
     const n = densidade.amostras;
     const amostras = `${n} ${n === 1 ? "amostra" : "amostras"} de corte da fazenda`;
-    // D-PROD-469: a calibração é da época (águas ou seca); sem amostra da época, a da outra, com o aviso.
+    // D-PROD-470: a calibração é da época (águas ou seca); sem amostra da época, a da outra, com o aviso.
     if (densidade.fora_da_epoca) {
       const outra = densidade.epoca === "SECA" ? "das águas" : "da seca";
       const desta = densidade.epoca === "SECA" ? "na seca" : "nas águas";
@@ -44,7 +44,7 @@ export const textoOrigemDensidade = (densidade) => {
  */
 export const textoOrigemCrescimento = (crescimento) => {
   if (!crescimento) return "";
-  // D-PROD-469: o do pasto: o esperado do capim no mês × o rendimento medido nele.
+  // D-PROD-470: o do pasto: o esperado do capim no mês × o rendimento medido nele.
   if (crescimento.origem === "PASTO") {
     const partida = crescimento.origem_partida === "CULTURA" ? "da cultura" : "da sugestão";
     return `deste pasto: rende ${fmtInt(crescimento.rendimento * 100)}% dos ${fmtInt(crescimento.partida)} esperados ${partida}`;
@@ -68,7 +68,7 @@ export const textoCapacidade = (plano) => {
   const partes = [];
   if (cap.origem === "MEDIDO") {
     const n = cap.pares;
-    // D-PROD-469: o rendimento do pasto (medido × esperado nos mesmos dias) e o crescimento do mês.
+    // D-PROD-470: o rendimento do pasto (medido × esperado nos mesmos dias) e o crescimento do mês.
     partes.push(
       `medida: rende ${fmtInt((cap.rendimento ?? 0) * 100)}% do esperado para o capim (cresceu ${fmtDec(cap.medidoKgHaDia ?? 0)} kg/dia onde o esperado era ${fmtDec(cap.esperadoKgHaDia ?? 0)}, ${n} ${n === 1 ? "par" : "pares"} de medições em ${diasTexto(cap.dias)})`,
       `neste mês: ${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`,
@@ -86,7 +86,7 @@ export const textoCapacidade = (plano) => {
 const valorCapacidade = (cap) => (cap.uaHa !== null && cap.uaHa !== undefined ? `${fmtDec(cap.uaHa, 2)} UA/ha` : `${fmtDec(cap.ua)} UA`);
 
 /**
- * D-PROD-469: os meses de uma época em texto curto: "nov a mar", "abr, mai e out" vira "abr a mai, out".
+ * D-PROD-470: os meses de uma época em texto curto: "nov a mar", "abr, mai e out" vira "abr a mai, out".
  * @param {number[]} meses 1..12
  */
 export const textoMeses = (meses) => {
@@ -173,7 +173,7 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
       ) : plano.pasto ? (
         <Linha data-testid="plano-capacidade" rotulo="Capacidade do pasto" sub={plano.faltaCapacidade?.texto || TEXTO_SEM_CAPACIDADE} valor="—" />
       ) : null}
-      {/* D-PROD-469: quantos UA cabem em cada época do ano (o esperado do capim × o rendimento do pasto). */}
+      {/* D-PROD-470: quantos UA cabem em cada época do ano (o esperado do capim × o rendimento do pasto). */}
       {(plano.capacidade?.epocas ?? []).map((e) => (
         <Linha
           key={e.epoca}

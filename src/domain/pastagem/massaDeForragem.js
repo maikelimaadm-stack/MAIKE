@@ -15,7 +15,7 @@
  *  - crescimento (kg MS/ha/dia) do mês: o da cultura (12 meses no cadastro) ou, vazio, a sugestão pelo capim
  *    (pico do capim × fator do mês, Brasil Central). Sugestões são ponto de partida: a fazenda ajusta.
  *
- * D-PROD-469 — a sugestão vem primeiro do capim da lista da Embrapa (`catalogoCapins.js`: Marandu, Mombaça, Tifton…);
+ * D-PROD-470 — a sugestão vem primeiro do capim da lista da Embrapa (`catalogoCapins.js`: Marandu, Mombaça, Tifton…);
  * capim fora da lista usa o grupo da espécie. A curva do ano (`FATOR_MES`) é a da Embrapa Cerrados para o Brasil
  * Central, sem adubo de manutenção (planejamento alimentar em pastagem, Tabelas 4 e 5): as águas dão 83% do ano.
  * As ÉPOCAS saem dessa curva, iguais para todo capim (a seca é do clima; o capim muda quanto cresce, não quando):
@@ -51,12 +51,12 @@ export const GRUPOS_FORRAGEM = Object.freeze([
 ]);
 export const GRUPO_GENERICO = Object.freeze({ grupo: 'GENERICO', rotulo: 'Pastagem tropical', padrao: null, densidade: 100, pico: 70 });
 /**
- * Fração do melhor mês em cada mês (Brasil Central, Embrapa Cerrados, sem adubo de manutenção; D-PROD-469).
+ * Fração do melhor mês em cada mês (Brasil Central, Embrapa Cerrados, sem adubo de manutenção; D-PROD-470).
  * Outubro é a média de setembro e novembro (a fonte não traz outubro).
  */
 export const FATOR_MES = Object.freeze([0.93, 0.95, 1, 0.91, 0.7, 0.17, 0.09, 0.06, 0.26, 0.6, 0.95, 0.91]);
 
-/** D-PROD-469 — épocas do ano, pela curva do ano (Brasil Central). */
+/** D-PROD-470 — épocas do ano, pela curva do ano (Brasil Central). */
 export const EPOCAS = Object.freeze(['AGUAS', 'TRANSICAO', 'SECA']);
 export const ROTULO_EPOCA = Object.freeze({ AGUAS: 'Águas', TRANSICAO: 'Transição', SECA: 'Seca' });
 /** Mês que cresce pelo menos 75% do melhor mês é das águas. */
@@ -92,7 +92,7 @@ export const grupoDaCultura = (cultura) => {
 };
 
 /**
- * D-PROD-469 — a sugestão da cultura: a do capim da lista da Embrapa ou, fora da lista, a do grupo da espécie.
+ * D-PROD-470 — a sugestão da cultura: a do capim da lista da Embrapa ou, fora da lista, a do grupo da espécie.
  * @param {any} cultura
  * @returns {{ rotulo: string, densidade: number, pico: number, piso: number, capim: boolean }}
  */
@@ -148,7 +148,7 @@ export const amostrasDaCultura = (medicoes, culturaId, hoje = null, dias = DIAS_
 
 /**
  * Densidade que vale para a cultura (kg MS/ha por cm), calibrada pelas amostras da fazenda.
- * D-PROD-469: só as amostras da ÉPOCA de calibração de `diaDaEpoca` (padrão: `hoje`); sem nenhuma dela, as da outra
+ * D-PROD-470: só as amostras da ÉPOCA de calibração de `diaDaEpoca` (padrão: `hoje`); sem nenhuma dela, as da outra
  * época, com `fora_da_epoca`.
  * @param {any} cultura @param {any[]} medicoes @param {string|null} [hoje] @param {string|null} [diaDaEpoca]
  * @returns {{ kg_ms_por_cm: number, origem: 'CULTURA'|'SUGESTAO'|'CALIBRADA', amostras: number, partida: number,
@@ -219,7 +219,7 @@ export const crescimentoDoMes = (cultura, mes) => {
 /** Mês (1–12) de um dia AAAA-MM-DD. @param {string} dia */
 export const mesDoDia = (dia) => (ehDiaValido(dia) ? Number(String(dia).slice(5, 7)) : null);
 
-/** D-PROD-469 — a curva do ano do capim (12 meses, kg MS/ha/dia): a da cultura ou a sugestão. @param {any} cultura */
+/** D-PROD-470 — a curva do ano do capim (12 meses, kg MS/ha/dia): a da cultura ou a sugestão. @param {any} cultura */
 export const curvaDaCultura = (cultura) => MESES.map((_, i) => crescimentoDoMes(cultura, i + 1)?.kg_ms_ha_dia ?? 0);
 
 /** O crescimento do melhor mês da curva (kg MS/ha/dia). @param {any} cultura */
@@ -229,7 +229,7 @@ export const picoDaCultura = (cultura) => Math.max(0, ...curvaDaCultura(cultura)
 const fatorDoMes = (mes) => (Number.isInteger(mes) && mes >= 1 && mes <= 12 ? FATOR_MES[mes - 1] : 1);
 
 /**
- * D-PROD-469 — a época do mês pela curva do ano: águas, transição ou seca (igual para todo capim).
+ * D-PROD-470 — a época do mês pela curva do ano: águas, transição ou seca (igual para todo capim).
  * @param {number} mes 1..12
  * @returns {'AGUAS'|'TRANSICAO'|'SECA'}
  */
@@ -240,7 +240,7 @@ export const epocaDoMes = (mes) => {
 };
 
 /**
- * D-PROD-469 — a época da calibração (duas): águas ou seca.
+ * D-PROD-470 — a época da calibração (duas): águas ou seca.
  * @param {number} mes 1..12
  * @returns {'AGUAS'|'SECA'}
  */

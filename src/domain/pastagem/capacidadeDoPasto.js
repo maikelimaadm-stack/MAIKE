@@ -1,12 +1,12 @@
 /**
- * D-PROD-465 / D-PROD-469 — a CAPACIDADE DE SUPORTE de cada pasto, pelos dados DELE, mês a mês (módulo puro).
+ * D-PROD-465 / D-PROD-470 — a CAPACIDADE DE SUPORTE de cada pasto, pelos dados DELE, mês a mês (módulo puro).
  *
  * A conta é a da Embrapa (capacidade de suporte = taxa de acúmulo × eficiência de pastejo ÷ consumo por UA):
  *
  *   capacidade (UA/ha) = crescimento do pasto no mês (kg MS/ha/dia) × 50% de aproveitamento ÷ 10 kg MS por UA por dia
  *   capacidade (UA)    = capacidade (UA/ha) × hectares
  *
- * D-PROD-469 — o capim não cresce igual o ano todo (águas, transição, seca), então a capacidade é DO MÊS:
+ * D-PROD-470 — o capim não cresce igual o ano todo (águas, transição, seca), então a capacidade é DO MÊS:
  *
  *   crescimento do pasto no mês = crescimento esperado do capim no mês (a curva: cadastro da cultura ou sugestão)
  *                                 × RENDIMENTO do pasto
@@ -33,7 +33,7 @@ import { EPOCAS, crescimentoDoMes, epocaDoMes, mesDoDia, picoDaCultura } from '.
 
 /** Aproveitamento do que o capim cresce (eficiência de pastejo da Embrapa: 45% a 55%). */
 export const EFICIENCIA_PASTEJO = 0.5;
-/** D-PROD-469: o rendimento do pasto fica entre 0 e 3 vezes a curva do capim. */
+/** D-PROD-470: o rendimento do pasto fica entre 0 e 3 vezes a curva do capim. */
 export const RENDIMENTO_MAXIMO = 3;
 
 /** @param {unknown} v @returns {number|null} */
@@ -56,7 +56,7 @@ export const ehPasto = (area) => Boolean(area) && String(area?.tipo_cultura ?? '
  */
 
 /**
- * D-PROD-469 — quanto o pasto rende perto do esperado para o capim (1 = igual à curva), pelos pares DELE.
+ * D-PROD-470 — quanto o pasto rende perto do esperado para o capim (1 = igual à curva), pelos pares DELE.
  * Sem par → null.
  * @param {{ areaId: unknown, cultura?: any, medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[],
  *   hoje: string }} p
@@ -102,7 +102,7 @@ export const uaHaDoCrescimento = (kgMsHaDia) => (Math.max(0, kgMsHaDia) * EFICIE
  */
 
 /**
- * D-PROD-469 — a capacidade dos 12 meses, a partir do mês `desde`: curva do capim × rendimento.
+ * D-PROD-470 — a capacidade dos 12 meses, a partir do mês `desde`: curva do capim × rendimento.
  * @param {{ cultura?: any, fator: number, hectares: number, desde: number }} p
  * @returns {CapacidadeDoMes[]}
  */
@@ -120,7 +120,7 @@ export const capacidadeNosMeses = ({ cultura = null, fator, hectares, desde }) =
 };
 
 /**
- * D-PROD-469 — a capacidade de cada época (águas, transição, seca): os meses dela e o menor e o maior número.
+ * D-PROD-470 — a capacidade de cada época (águas, transição, seca): os meses dela e o menor e o maior número.
  * @param {CapacidadeDoMes[]} meses
  * @returns {CapacidadeDaEpoca[]}
  */
@@ -194,7 +194,7 @@ export const capacidadeDoPasto = ({ area, cultura = null, medidos = [], hoje }) 
 
 /**
  * A capacidade de cada pasto da fazenda (para o mapa e os Insights): só os pastos com capacidade entram.
- * D-PROD-469: a cultura de cada pasto (a curva do capim) vem de `culturas` pelo `cultura_id`, ou da própria área.
+ * D-PROD-470: a cultura de cada pasto (a curva do capim) vem de `culturas` pelo `cultura_id`, ou da própria área.
  * @param {{ areas: any[], culturas?: any[], medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], hoje: string }} p
  * @returns {Record<string, CapacidadeDoPasto>}
  */
@@ -216,7 +216,7 @@ export const capacidadesDaFazenda = ({ areas, culturas = [], medidos = [], hoje 
 export const TEXTO_SEM_CAPACIDADE = `Sem medição: meça o pasto 2 vezes, de ${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias uma da outra, ou digite a capacidade no cadastro do pasto.`;
 
 /**
- * D-PROD-469 — o que falta para o pasto ter capacidade, pelas medições dele (régua, no último ano):
+ * D-PROD-470 — o que falta para o pasto ter capacidade, pelas medições dele (régua, no último ano):
  *  - nenhuma: `TEXTO_SEM_CAPACIDADE`;
  *  - com medição: a janela da próxima (de 14 a 60 dias depois da última), com as datas;
  *  - a última passou de 60 dias: medir hoje e de novo de 14 a 60 dias depois.
