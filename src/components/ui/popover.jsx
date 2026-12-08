@@ -17,7 +17,7 @@ const PopoverContent = React.forwardRef(({ className, align = "center", sideOffs
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        "ds-menu z-50 w-72 rounded-[var(--ds-r-menu)] border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] p-4 text-[color:var(--ds-texto)] outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        "ds-menu z-50 w-72 rounded-[var(--ds-r-menu)] border border-[color:var(--ds-borda)] bg-[color:var(--ds-vidro-menu)] p-4 [-webkit-backdrop-filter:var(--ds-blur-menu)] [backdrop-filter:var(--ds-blur-menu)] text-[color:var(--ds-texto)] outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         className
       )}
       {...props}

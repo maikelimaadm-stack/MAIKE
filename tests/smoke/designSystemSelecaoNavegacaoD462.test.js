@@ -8,11 +8,11 @@
  *   S5: interruptor e caixa de seleção nos tokens (--ds-trilho, --ds-acento, --ds-acento-sobre).
  * Fase 4: menus, popovers, folhas, navegação e cabeçalhos.
  *   N1: ds-navegacao.css depois de ds-selecao.css; limpo como os outros (só .ds-menu/.ds-janela sem ids).
- *   N2: um cartão de menu só (superfície sólida, borda, raio --ds-r-menu, --ds-s2, sem vidro); item escolhido
+ *   N2: um cartão de menu só (borda, raio --ds-r-menu, --ds-s2; fundo de vidro desde a D-PROD-473); item escolhido
  *       neutro; destrutivo --ds-erro. Submenu do topo sem verde de fundo.
  *   N3: menu superior ativo = texto 600 + sublinhado verde de 2px; abas = cápsula --ds-superficie-3;
  *       barra de baixo ativa = traço verde em cima.
- *   N4: folha de baixo sólida; <PopoverContent> e <DialogContent> com a caixa do DS (.ds-menu/.ds-janela).
+ *   N4: folha de baixo (vidro desde a D-PROD-473); <PopoverContent> e <DialogContent> com a caixa do DS (.ds-menu/.ds-janela).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -136,13 +136,16 @@ describe("S5: interruptor e caixa de seleção", () => {
 });
 
 describe("N2: menus e popovers", () => {
-  it("um cartão só: superfície sólida, borda, raio de menu, s2, sem vidro", () => {
+  it("um cartão só: borda, raio de menu, s2; o fundo é o vidro das opções (D-PROD-473, em ds-vidro.css)", () => {
     const b = bloco(navegacao, [".mk-menu", ".mk-topnav-sub", ".mg-b1-glass-pop:not(.mg-pill-select-panel)", ".b1ref .fpop"]);
-    expect(b).toContain("background: var(--ds-superficie) !important");
+    expect(b).not.toContain("background: var(--ds-superficie) !important");
     expect(b).toContain("border: 1px solid var(--ds-borda) !important");
     expect(b).toContain("border-radius: var(--ds-r-menu) !important");
     expect(b).toContain("box-shadow: var(--ds-s2) !important");
-    expect(b).toContain("backdrop-filter: none !important");
+    expect(b).not.toContain("backdrop-filter: none !important");
+    const vidro = ler("src/styles/ds-vidro.css");
+    expect(vidro).toContain("background: var(--ds-vidro-menu) !important");
+    expect(vidro).toContain("backdrop-filter: var(--ds-blur-menu) !important");
   });
   it("escolhido neutro em 650; destrutivo em --ds-erro", () => {
     const esc = bloco(navegacao, ['[data-state="checked"]', ".mk-topnav-sub__item.is-on"]);
@@ -181,11 +184,12 @@ describe("N3: navegação", () => {
 });
 
 describe("N4: folhas e caixas padrão", () => {
-  it("folha de baixo sólida, raio 20 em cima, alça --ds-trilho", () => {
+  it("folha de baixo de vidro (D-PROD-473, em ds-vidro.css), raio 20 em cima, alça --ds-trilho", () => {
     const b = bloco(navegacao, [":where(.mk-sheet):not"]);
-    expect(b).toContain("background: var(--ds-superficie) !important");
+    expect(b).not.toContain("background: var(--ds-superficie) !important");
     expect(b).toContain("border-radius: var(--ds-r-painel) var(--ds-r-painel) 0 0 !important");
-    expect(b).toContain("backdrop-filter: none !important");
+    expect(b).not.toContain("backdrop-filter: none !important");
+    expect(ler("src/styles/ds-vidro.css")).toMatch(/:where\(\.mk-sheet, \.ds-janela\)[^{]*\{\s*background: var\(--ds-vidro-forte\) !important;/);
     expect(bloco(navegacao, [".mk-sheet__handle > span"])).toContain("var(--ds-trilho)");
   });
   it("PopoverContent e DialogContent com a caixa do DS", () => {
