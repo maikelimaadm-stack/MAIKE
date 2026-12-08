@@ -25,6 +25,8 @@
  *  - D-PROD-475 — sem as duas, vale a ESTIMATIVA pelo capim: a curva dele com rendimento 1 (o que a Embrapa espera do
  *    capim, sem adubo de manutenção), marcada "estimada" e com o que falta medir para ajustar ao pasto. Só com o capim
  *    no cadastro do pasto (cultura de pastagem); sem capim, o pasto fica sem capacidade.
+ *  - D-PROD-487 — a estimativa só aparece depois da 1ª medição do pasto pela régua (no último ano): pasto que nunca foi
+ *    medido fica sem capacidade, só com o aviso do que medir.
  *
  * Área de infraestrutura não tem capacidade.
  */
@@ -197,12 +199,35 @@ export const textoDaEstimativa = (e) => {
 };
 
 /**
+ * D-PROD-487 — as medições do pasto pela régua no último ano (`DIAS_CRESCIMENTO` dias): quantas e o dia da última.
+ * @param {{ areaId: unknown, medicoes?: any[], hoje: string }} p
+ * @returns {{ medicoes: number, ultima: string|null }}
+ */
+export const medicoesDoPasto = ({ areaId, medicoes = [], hoje }) => {
+  let n = 0;
+  let ultima = '';
+  if (areaId === null || areaId === undefined || !ehDiaValido(hoje)) return { medicoes: 0, ultima: null };
+  for (const m of Array.isArray(medicoes) ? medicoes : []) {
+    if (!m || String(m.area_id) !== String(areaId) || m.metodo !== 'REGUA') continue;
+    const dia = String(m.data_medicao ?? '').slice(0, 10);
+    if (!ehDiaValido(dia)) continue;
+    const idade = diasEntre(dia, hoje);
+    if (idade === null || idade < 0 || idade > DIAS_CRESCIMENTO) continue;
+    n += 1;
+    if (dia > ultima) ultima = dia;
+  }
+  return { medicoes: n, ultima: n ? ultima : null };
+};
+
+/**
  * A capacidade do pasto no mês de `hoje` (e nos 12 meses seguintes): pelo rendimento medido nele; sem ele, a digitada
- * no cadastro; sem as duas, a estimada pelo capim (D-PROD-475); sem capim, null.
- * @param {{ area: any, cultura?: any, medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], hoje: string }} p
+ * no cadastro; sem as duas, a estimada pelo capim (D-PROD-475), só depois da 1ª medição do pasto pela régua
+ * (D-PROD-487); sem capim ou sem medição, null.
+ * @param {{ area: any, cultura?: any, medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], medicoes?: any[],
+ *   hoje: string }} p
  * @returns {CapacidadeDoPasto | null}
  */
-export const capacidadeDoPasto = ({ area, cultura = null, medidos = [], hoje }) => {
+export const capacidadeDoPasto = ({ area, cultura = null, medidos = [], medicoes = [], hoje }) => {
   if (!ehPasto(area)) return null;
   const hectares = hectaresDoPasto(area);
   const digitada = positivo(area?.capacidade_maxima);
@@ -234,8 +259,10 @@ export const capacidadeDoPasto = ({ area, cultura = null, medidos = [], hoje }) 
       rendimento: null, medidoKgHaDia: null, esperadoKgHaDia: null, pares: 0, dias: 0, ate: null, digitada, meses: null, epocas: null,
     };
   }
-  // D-PROD-475: sem medição nem número digitado, a estimativa pelo capim (a curva dele, rendimento 1).
-  if (hectares !== null && ehDiaValido(hoje) && capimDePastejo(capim) && picoDaCultura(capim) > 0) {
+  // D-PROD-475: sem par nem número digitado, a estimativa pelo capim (a curva dele, rendimento 1). D-PROD-487: só depois
+  // da 1ª medição do pasto pela régua; pasto que nunca foi medido fica sem capacidade.
+  const medido = medicoesDoPasto({ areaId: area?.id, medicoes, hoje }).medicoes > 0;
+  if (medido && hectares !== null && ehDiaValido(hoje) && capimDePastejo(capim) && picoDaCultura(capim) > 0) {
     const meses = capacidadeNosMeses({ cultura: capim, fator: 1, hectares, desde: mesDoDia(hoje) ?? 1 });
     const agora = meses[0];
     return {
@@ -262,10 +289,12 @@ export const capacidadeDoPasto = ({ area, cultura = null, medidos = [], hoje }) 
 /**
  * A capacidade de cada pasto da fazenda (para o mapa e os Insights): só os pastos com capacidade entram.
  * D-PROD-470: a cultura de cada pasto (a curva do capim) vem de `culturas` pelo `cultura_id`, ou da própria área.
- * @param {{ areas: any[], culturas?: any[], medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], hoje: string }} p
+ * D-PROD-487: as medições (`medicoes`) dizem quais pastos já foram medidos (a estimativa só vale para eles).
+ * @param {{ areas: any[], culturas?: any[], medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[],
+ *   medicoes?: any[], hoje: string }} p
  * @returns {Record<string, CapacidadeDoPasto>}
  */
-export const capacidadesDaFazenda = ({ areas, culturas = [], medidos = [], hoje }) => {
+export const capacidadesDaFazenda = ({ areas, culturas = [], medidos = [], medicoes = [], hoje }) => {
   /** @type {Record<string, CapacidadeDoPasto>} */
   const porArea = {};
   if (!ehDiaValido(hoje)) return porArea;
@@ -273,7 +302,7 @@ export const capacidadesDaFazenda = ({ areas, culturas = [], medidos = [], hoje 
   for (const area of Array.isArray(areas) ? areas : []) {
     if (!area?.id) continue;
     const cultura = (area.cultura_id ? culturasPorId.get(String(area.cultura_id)) : null) ?? area.cultura ?? null;
-    const cap = capacidadeDoPasto({ area, cultura, medidos, hoje });
+    const cap = capacidadeDoPasto({ area, cultura, medidos, medicoes, hoje });
     if (cap) porArea[String(area.id)] = cap;
   }
   return porArea;
@@ -298,17 +327,8 @@ export const TEXTO_SEM_CAPIM = 'Sem capim no cadastro do pasto: escolha o capim 
  * @returns {{ texto: string, medicoes: number, ultima: string|null }}
  */
 export const faltaParaCapacidade = ({ areaId, medicoes = [], hoje, semCapim = false }) => {
-  let n = 0;
-  let ultima = '';
-  for (const m of Array.isArray(medicoes) ? medicoes : []) {
-    if (!m || String(m.area_id) !== String(areaId) || m.metodo !== 'REGUA') continue;
-    const dia = String(m.data_medicao ?? '').slice(0, 10);
-    if (!ehDiaValido(dia) || !ehDiaValido(hoje)) continue;
-    const idade = diasEntre(dia, hoje);
-    if (idade === null || idade < 0 || idade > DIAS_CRESCIMENTO) continue;
-    n += 1;
-    if (dia > ultima) ultima = dia;
-  }
+  const { medicoes: n, ultima: ultimaOuNada } = medicoesDoPasto({ areaId, medicoes, hoje });
+  const ultima = ultimaOuNada ?? '';
   if (semCapim) return { texto: TEXTO_SEM_CAPIM, medicoes: n, ultima: n ? ultima : null };
   if (!n) return { texto: TEXTO_SEM_CAPACIDADE, medicoes: 0, ultima: null };
   const de = somarDias(ultima, DIAS_PAR_MINIMO);

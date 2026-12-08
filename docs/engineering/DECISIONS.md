@@ -13835,6 +13835,26 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/chaveDoSistemaD486.test.jsx` (só no app do iPhone com o motor que traz o controle; os dois componentes desenham o controle do sistema com o mesmo valor e a mesma troca; desativada e só leitura; fora do iPhone nada muda; estilos e paridade).
 - **Relatório:** [`MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md`](./MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md).
 
+## D-PROD-487 — A capacidade estimada pelo capim só aparece depois da 1ª medição do pasto
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-475 no ar: "tem várias areas que nem medi que fica mostrando capacidade de ua"; escolheu "Só depois da 1ª medição" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-487: a PR #581 (iPhone, a chave liga/desliga) entrou com a D-PROD-486. Esta é a **D-PROD-487**. A PR #583 (iPhone, o Salvar verde) entrou depois com a D-PROD-488, contando com esta reserva, e o marcador da `main` está em D-PROD-489. Conferir de novo antes do merge (regra A5).
+
+- **O que estava acontecendo:** pela D-PROD-475, todo pasto com capim e sem capacidade digitada mostrava a estimada pela curva do capim, mesmo sem nenhuma medição. Em produção, os 107 pastos mostravam capacidade em UA, e só 1 foi medido. Para o proprietário, um número num pasto que ninguém mediu parece dado da fazenda, e não é.
+- **Decisão:** a estimada pelo capim só vale para o pasto com **pelo menos 1 medição pela régua no último ano** (365 dias, o mesmo prazo do crescimento medido). Contam só as medições do próprio pasto, pela régua, até hoje.
+  - **Pasto nunca medido:** sem capacidade ("—"), sem % ocupada e sem cor de ocupação pela capacidade. A tela mostra só o aviso de sempre: "Sem medição: meça na saída do gado e de novo na próxima entrada (de 14 a 60 dias depois), ou digite a capacidade no cadastro do pasto."
+  - **Com 1 medição:** a estimada aparece, marcada "estimada", com o aviso "Meça na próxima entrada do gado (de … a …)" (D-PROD-475).
+  - **Com o par de medições:** vale a medida (D-PROD-465 e D-PROD-470).
+  - **Capacidade digitada no cadastro do pasto:** vale sem medição, como antes.
+  - **Ordem:** medida > digitada > estimada (só com medição) > nenhuma.
+- **Onde vale:** no painel do pasto, nos Detalhes, na % da capacidade, nos alertas, nas cores de ocupação do mapa e nos Insights. Todos leem a mesma conta (`capacidadeDoPasto`), que agora recebe as medições. `medicoesDoPasto` conta as medições do pasto e é usada também pelo aviso (`faltaParaCapacidade`): a mesma regra para os dois.
+- **Substitui:** na D-PROD-475, "sem par e sem capacidade digitada, vale a estimada". O resto da D-PROD-475 não muda.
+- **Em produção (consulta só de leitura, 2026-12-08):** dos 107 pastos, os 107 mostravam a estimada; agora só 1 (o PASTO 16, medido em 07/12 e 08/12). Nenhum pasto tem capacidade digitada. Nenhum dado muda no banco.
+- **Paridade (R14):** a mesma conta e os mesmos textos no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/capacidadeSoComMedicaoD487.test.jsx` (7 casos: nunca medido e com 1 medição; o que não conta, ou seja, outro pasto, mais de 1 ano, futuro, sem dia ou fora da régua; a digitada e a medida sem medição pela régua; a da fazenda; o plano; os Detalhes; as cores do mapa). Ajustados à regra: `capacidadeEstimadaD475` (o pasto do exemplo com as medições de 07/12 e 08/12) e `crescimentoCapacidadeD458` (CAP-2, CAP-3 e PLANO-4, com o caso do pasto nunca medido).
+- **Relatório:** [`MAIKE-ESTIMADA-SO-COM-MEDICAO-D487-REPORT.md`](./MAIKE-ESTIMADA-SO-COM-MEDICAO-D487-REPORT.md).
+
 ## D-PROD-488 — No iPhone, o Salvar do topo é verde e uma janela da página não traz de volta o cabeçalho antigo
 
 **Data:** 2026-12-08 · **Origem:** o proprietário, com o build 1.0 (16): "o botão de salvar tem que ser verde, da cor que estava, você deixou azul" e "quando eu clico em sincronização, lá no fundo fica mostrando meu modelo anterior" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **sim, para a parte nativa** (o ✓ escuro dentro do verde, o Concluir verde da lista e as barras que escurecem); o verde do Salvar e o cabeçalho antigo que não volta chegam pela atualização automática
@@ -13861,7 +13881,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário: "Produtos previstos seria lá em planejamento. Modelo de processo seria apenas a atividade." Corrige a D-PROD-472 (fatia E1) neste ponto.
 
-> **Numeração:** a D-PROD-487 está reservada pela PR #582 e a D-PROD-488 entrou na `main` pela PR #583; a `main` indica `Próxima decisão: D-PROD-489`. Esta fica com a **D-PROD-489** e o marcador passa a D-PROD-490. Conferir de novo antes do merge (regra A5).
+> **Numeração:** a D-PROD-487 entrou na `main` pela PR #582 e a D-PROD-488 pela PR #583; a `main` indica `Próxima decisão: D-PROD-489`. Esta fica com a **D-PROD-489** e o marcador passa a D-PROD-490. Conferir de novo antes do merge (regra A5).
 
 - **Duas coisas, dois nomes:**
   1. **Modelo de processo** (cadastro): nome, vale para, descrição, ativo e as etapas em ordem (tipo de atividade · dias depois da anterior · observação). Sem produto, dose, área, data nem custo.

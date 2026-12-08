@@ -5,6 +5,8 @@
  *  - a ordem: medida > cadastrada > estimada; sem capim (ou capim que não é de pastejo), nenhuma;
  *  - o que falta medir: a próxima entrada do gado, na janela de 14 a 60 dias depois da última medição;
  *  - a estimada vale no painel do pasto, nos Detalhes (marcada "estimada") e nas cores de ocupação do mapa.
+ * D-PROD-487: a estimada só depois da 1ª medição do pasto pela régua; aqui o pasto 16 tem as de 07/12 e 08/12
+ * (`MEDICOES`). O pasto nunca medido: `capacidadeSoComMedicaoD487.test.jsx`.
  * Contas conferidas à mão. Dados sintéticos (o pasto imita o caso de 07/12 e 08/12: 35 cm na entrada, 20 cm na saída).
  */
 import React from "react";
@@ -31,7 +33,7 @@ const LOTE = Object.freeze({ id: "l1", area_atual_id: "p16", quantidade_cabecas:
 
 describe("EST — a capacidade estimada pelo capim", () => {
   it("EST-1 — Marandu em 57,18 ha, dezembro: 49 × 50% ÷ 10 = 2,45 UA/ha = 140,1 UA; as 3 épocas pela curva da Embrapa", () => {
-    const cap = capacidadeDoPasto({ area: pasto(), cultura: MARANDU, medidos: [], hoje: HOJE });
+    const cap = capacidadeDoPasto({ area: pasto(), cultura: MARANDU, medidos: [], medicoes: MEDICOES, hoje: HOJE });
     expect(cap).toMatchObject({
       origem: "ESTIMADA", uaHa: 2.45, hectares: 57.18, crescimentoKgHaDia: 49, esperadoKgHaDia: 49, rendimento: null,
       medidoKgHaDia: null, pares: 0, dias: 0, ate: null, digitada: null,
@@ -65,28 +67,28 @@ describe("EST — a capacidade estimada pelo capim", () => {
     expect(textoDaEstimativa(estimativaDoCapim(digitada))).toBe("estimativa pelo crescimento do cadastro de BRACHIARIA BRIZANTHA CV. MARANDU");
     expect(textoDaEstimativa(null)).toBe("estimativa pelo capim");
     // O crescimento digitado vale na conta: março 70 × 50% ÷ 10 = 3,5 UA/ha.
-    const marco = capacidadeDoPasto({ area: pasto(), cultura: digitada, medidos: [], hoje: "2027-03-10" });
+    const marco = capacidadeDoPasto({ area: pasto(), cultura: digitada, medidos: [], medicoes: MEDICOES, hoje: "2027-03-10" });
     expect(marco).toMatchObject({ origem: "ESTIMADA", uaHa: 3.5, crescimentoKgHaDia: 70 });
   });
 
   it("EST-3 — a ordem: medida > cadastrada > estimada; sem capim, sem hectares, lavoura, silagem, capineira ou infraestrutura, nenhuma", () => {
     const par = { area_id: "p16", cultura_id: "c1", ate: "2026-12-01", dias: 20, bruto: 49 };
     expect(capacidadeDoPasto({ area: pasto(), cultura: MARANDU, medidos: [par], hoje: HOJE })).toMatchObject({ origem: "MEDIDO" });
-    expect(capacidadeDoPasto({ area: pasto({ capacidade_maxima: 80 }), cultura: MARANDU, medidos: [], hoje: HOJE })).toMatchObject({ origem: "CADASTRO", ua: 80 });
+    expect(capacidadeDoPasto({ area: pasto({ capacidade_maxima: 80 }), cultura: MARANDU, medidos: [], medicoes: MEDICOES, hoje: HOJE })).toMatchObject({ origem: "CADASTRO", ua: 80 });
     // O capim também vem da própria área.
-    expect(capacidadeDoPasto({ area: pasto({ cultura: MARANDU }), medidos: [], hoje: HOJE })).toMatchObject({ origem: "ESTIMADA" });
-    expect(capacidadeDoPasto({ area: pasto({ cultura_id: null }), cultura: null, medidos: [], hoje: HOJE })).toBeNull();
-    expect(capacidadeDoPasto({ area: pasto({ tamanho_hectares: null }), cultura: MARANDU, medidos: [], hoje: HOJE })).toBeNull();
-    expect(capacidadeDoPasto({ area: pasto({ tipo_cultura: "infraestrutura" }), cultura: MARANDU, medidos: [], hoje: HOJE })).toBeNull();
-    expect(capacidadeDoPasto({ area: pasto(), cultura: MARANDU, medidos: [], hoje: "x" })).toBeNull();
+    expect(capacidadeDoPasto({ area: pasto({ cultura: MARANDU }), medidos: [], medicoes: MEDICOES, hoje: HOJE })).toMatchObject({ origem: "ESTIMADA" });
+    expect(capacidadeDoPasto({ area: pasto({ cultura_id: null }), cultura: null, medidos: [], medicoes: MEDICOES, hoje: HOJE })).toBeNull();
+    expect(capacidadeDoPasto({ area: pasto({ tamanho_hectares: null }), cultura: MARANDU, medidos: [], medicoes: MEDICOES, hoje: HOJE })).toBeNull();
+    expect(capacidadeDoPasto({ area: pasto({ tipo_cultura: "infraestrutura" }), cultura: MARANDU, medidos: [], medicoes: MEDICOES, hoje: HOJE })).toBeNull();
+    expect(capacidadeDoPasto({ area: pasto(), cultura: MARANDU, medidos: [], medicoes: MEDICOES, hoje: "x" })).toBeNull();
     for (const tipo of ["LAVOURA", "SILAGEM", "CAPINEIRA"]) {
-      expect(capacidadeDoPasto({ area: pasto(), cultura: { ...MARANDU, tipo }, medidos: [], hoje: HOJE })).toBeNull();
+      expect(capacidadeDoPasto({ area: pasto(), cultura: { ...MARANDU, tipo }, medidos: [], medicoes: MEDICOES, hoje: HOJE })).toBeNull();
     }
     expect([capimDePastejo(MARANDU), capimDePastejo({ ...MARANDU, tipo: "" }), capimDePastejo({ ...MARANDU, tipo: "pastagem" }), capimDePastejo(null)]).toEqual([
       true, true, true, false,
     ]);
     // A fazenda: os pastos com capim têm a estimada; o sem capim fica de fora.
-    const caps = capacidadesDaFazenda({ areas: [pasto(), pasto({ id: "p17", cultura_id: null })], culturas: [MARANDU], medidos: [], hoje: HOJE });
+    const caps = capacidadesDaFazenda({ areas: [pasto(), pasto({ id: "p17", cultura_id: null })], culturas: [MARANDU], medidos: [], medicoes: MEDICOES, hoje: HOJE });
     expect(Object.keys(caps)).toEqual(["p16"]);
     expect(caps.p16).toMatchObject({ origem: "ESTIMADA", uaHa: 2.45 });
   });
@@ -146,7 +148,7 @@ describe("TELAS — a estimada no painel, nos Detalhes e no mapa", () => {
   });
 
   it("TELA-2 — Detalhes do pasto: célula 'estimada', dica com o que medir, a nota e o alerta da lotação acima da estimada", () => {
-    const capacidade = capacidadeDoPasto({ area: pasto(), cultura: MARANDU, medidos: [], hoje: HOJE });
+    const capacidade = capacidadeDoPasto({ area: pasto(), cultura: MARANDU, medidos: [], medicoes: MEDICOES, hoje: HOJE });
     const falta = faltaParaCapacidade({ areaId: "p16", medicoes: MEDICOES, hoje: HOJE });
     const modelo = (lotes) => montarModeloDetalhes({ area: pasto(), lotes, hoje: new Date(2026, 11, 8), capacidade, faltaCapacidade: falta }).area;
     const area = modelo([LOTE]);
@@ -174,7 +176,7 @@ describe("TELAS — a estimada no painel, nos Detalhes e no mapa", () => {
 
   it("TELA-3 — cores de ocupação do mapa: o pasto com capim usa a estimada; o sem capim fica sem capacidade", () => {
     const areas = [pasto(), pasto({ id: "p17", cultura_id: null })];
-    const caps = capacidadesDaFazenda({ areas, culturas: [MARANDU], medidos: [], hoje: HOJE });
+    const caps = capacidadesDaFazenda({ areas, culturas: [MARANDU], medidos: [], medicoes: MEDICOES, hoje: HOJE });
     const lotes = [LOTE, { ...LOTE, id: "l2", area_atual_id: "p17" }, { ...LOTE, id: "l3", area_atual_id: "p16", quantidade_cabecas: 60 }];
     // p16: 160 UA ÷ 140,1 = 114% → Sobrepastoreado; p17: sem capacidade → Médio.
     expect(statusOcupacaoPorArea(areas, lotes, caps)).toEqual({ p16: "Sobrepastoreado", p17: "Médio" });

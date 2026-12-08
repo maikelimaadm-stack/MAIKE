@@ -130,7 +130,7 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
   const sobraAltura = parametros.altura_saida_cm;
   const sobra = sobraAltura === null ? null : massaDaAltura(sobraAltura, densidade.kg_ms_por_cm);
   const teto = parametros.altura_entrada_cm === null ? null : massaDaAltura(parametros.altura_entrada_cm * FATOR_TETO, densidade.kg_ms_por_cm);
-  const capacidade = capacidadeDoPasto({ area, cultura, medidos, hoje });
+  const capacidade = capacidadeDoPasto({ area, cultura, medidos, medicoes, hoje });
   // D-PROD-470: com rendimento medido no pasto, o crescimento de cada mês é o esperado do capim × o rendimento dele.
   const rendimento = capacidade?.origem === 'MEDIDO' ? capacidade.rendimento : null;
   const crescimentoNoMes = (/** @type {number} */ mes) =>
