@@ -13422,4 +13422,25 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/dataNativaToqueD468.test.js` (6 casos): o toque foca o campo de data do sistema e tira o foco do texto; o click seguinte é engolido; o foco vai mesmo sem `showPicker()`; arrastar não abre; campo focado, fora do iOS e desligado deixam o toque passar; a data volta como dd/mm/aaaa. Na `main` falham o T1, o T3 e o T6.
 - **Relatório:** [`MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md`](./MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-469 -->
+## D-PROD-470 — Atividades, fatia E1: produto, dose e baixa no estoque
+
+**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia E ("Pode começar a fatia E") e escolheu "Baixa sozinho" (estoque) e "Dose no modelo + total real" (dose); a mão de obra (Parceiros com o papel Funcionário) fica para a E2. PR #564.
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-469`, mas as PRs abertas #563, #565 e #566 já reservam a D-PROD-469; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-470, que é esta (regra A5). Conferir de novo antes do merge. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** a etapa cujo Tipo de atividade "pede produto" passa a ter produtos. O modelo guarda a dose por ha; o processo copia; o lançamento grava o total real gasto e **o estoque baixa sozinho**, na mesma transação.
+- **Modelo de processo:** "Produtos previstos" por etapa (produto ativo da fazenda, dose > 0 na unidade de estoque, até 4 casas, sem repetir, até 20). Etapa cujo tipo não pede produto não aceita produto.
+- **Aplicar o modelo:** a cópia leva os produtos. Produto de outra fazenda é trocado pelo produto ativo desta com o mesmo nome (sem diferença de maiúsculas); sem correspondente, a etapa fica sem ele e a resposta traz `avisos`.
+- **Lançar:** linhas de produto (produto ativo da fazenda, depósito ativo, quantidade e unidade de estoque ou conversão de saída). Os previstos são só sugestão (quantidade = dose × ha). Cada linha é uma saída do estoque pelo motor, com a origem nova `processo_area`, na data do apontamento, pelo custo médio (e pelo lote de vencimento mais próximo). Saldo insuficiente recusa tudo. `operation_id` obrigatório com produto: o mesmo pedido devolve o mesmo resultado.
+- **Editar:** sem `produtos` no corpo, as linhas não mudam (mudar a data com produto é recusado: exclua e lance de novo). Com `produtos`, as linhas ativas são estornadas e as novas saem; com movimento posterior do mesmo produto no mesmo depósito, recusa (`APONTAMENTO_PRODUTO_MOVIMENTO_POSTERIOR`, 409).
+- **Excluir:** sem produto gasto, apaga como antes. Com produto gasto, a exclusão é lógica (`excluido_em`): nada com custo é apagado. As saídas são estornadas com o recálculo do estoque; com registro posterior, recusa como a saída manual ("só o último", D-PROD-314, `ESTOQUE_EXCLUSAO_REGISTRO_POSTERIOR`).
+- **Estoque:** origem nova `processo_area` (`saida_processo_area` / `estorno_saida_processo_area`), que aparece como "Processo". A origem antiga `apontamento_atividade` não é reaproveitada (D-PROD-383). A prévia de exclusão do estoque não abre movimento de processo: ele só sai pela tela Processos.
+- **Produto no cadastro:** produto previsto em modelo ou processo não pode ser excluído (`PRODUTO_DELETE_BLOCKED`, vínculo `processos`).
+- **Listas da tela:** `GET /processos-area/opcoes/produtos` e `/opcoes/locais`, só com login: quem usa Processos não precisa da permissão do estoque.
+- **Tela:** "Produtos previstos" no modelo; "Previsto: …/ha" na etapa; "Produtos gastos" no Lançar (produto, depósito, quantidade); os gastos debaixo de cada apontamento; o aviso de exclusão diz que os produtos voltam para o estoque.
+- **Paridade (R14):** o mesmo no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261214100000_atividades_produtos` é só EXPAND: 3 tabelas novas (`ModeloProcessoEtapaProduto`, `ProcessoAreaEtapaProduto`, `ApontamentoAtividadeProduto`) com `cliente_id`, índices que começam por ele, CHECKs e RLS, e a coluna anulável `ApontamentoAtividade.excluido_em`. O custo não é copiado na linha: é lido do movimento. **Aplicada em produção em 2026-12-08**, antes do merge, com o GO escrito do proprietário ("Pode aplicar"; caminho B; pós-checagem 100/0, checksum `3d47e5b4…1d77f` com 1 passo, 112 tabelas, RLS ligado com 1 política em cada tabela nova, `excluido_em` anulável, FKs RESTRICT, 0 linhas).
+- **Fora desta fatia:** E2 (máquina e horas; mão de obra pelo parceiro Funcionário), F (custo e carência) e G (Mapa Geral e sem internet).
+- **Relatório:** [`MAIKE-ATIVIDADES-E1-REPORT.md`](./MAIKE-ATIVIDADES-E1-REPORT.md). Contrato: [`MAIKE-ATIVIDADES-E1-CONTRATO.md`](./MAIKE-ATIVIDADES-E1-CONTRATO.md).
+
+<!-- Próxima decisão: D-PROD-471 -->
