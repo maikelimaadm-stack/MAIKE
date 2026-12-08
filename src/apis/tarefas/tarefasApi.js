@@ -223,6 +223,59 @@ export const deleteProcessoArea = async (id) => {
   return runProviderCall(() => processoAreaPort.delete(id), { ...contexto, details: { id } });
 };
 
+// ── ATIVIDADES-D: lançar a etapa (só com internet, sem fila). Toda escrita devolve o processo inteiro. ──
+
+export const lancarApontamentoProcessoArea = async (id, etapaId, dados) => {
+  const contexto = ctx('lancarApontamentoProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.lancarApontamento(id, etapaId, dados), { ...contexto, details: { id, etapaId } });
+};
+
+export const editarApontamentoProcessoArea = async (id, apontamentoId, dados) => {
+  const contexto = ctx('editarApontamentoProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(apontamentoId), 'apontamentoId', contexto);
+  assertArgument(isObjeto(dados), 'dados', contexto);
+  return runProviderCall(() => processoAreaPort.editarApontamento(id, apontamentoId, dados), {
+    ...contexto,
+    details: { id, apontamentoId },
+  });
+};
+
+export const excluirApontamentoProcessoArea = async (id, apontamentoId) => {
+  const contexto = ctx('excluirApontamentoProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(apontamentoId), 'apontamentoId', contexto);
+  return runProviderCall(() => processoAreaPort.excluirApontamento(id, apontamentoId), {
+    ...contexto,
+    details: { id, apontamentoId },
+  });
+};
+
+export const pularEtapaProcessoArea = async (id, etapaId, motivo) => {
+  const contexto = ctx('pularEtapaProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  assertArgument(isId(motivo), 'motivo', contexto);
+  return runProviderCall(() => processoAreaPort.pularEtapa(id, etapaId, motivo), { ...contexto, details: { id, etapaId } });
+};
+
+export const desfazerPuloEtapaProcessoArea = async (id, etapaId) => {
+  const contexto = ctx('desfazerPuloEtapaProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  return runProviderCall(() => processoAreaPort.desfazerPulo(id, etapaId), { ...contexto, details: { id, etapaId } });
+};
+
+export const reabrirEtapaProcessoArea = async (id, etapaId) => {
+  const contexto = ctx('reabrirEtapaProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  return runProviderCall(() => processoAreaPort.reabrirEtapa(id, etapaId), { ...contexto, details: { id, etapaId } });
+};
+
 /**
  * Sincroniza referências denormalizadas após renomear um cadastro de tarefa.
  *

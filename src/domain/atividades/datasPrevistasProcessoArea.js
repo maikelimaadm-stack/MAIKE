@@ -1,8 +1,9 @@
 /**
- * ATIVIDADES-C — datas previstas do Processo na área (app).
+ * ATIVIDADES-C/D — datas previstas e andamento do Processo na área (app).
  *
  * Cópia exata de `backend/src/modules/processosArea/datasPrevistas.js` (servidor); um smoke confere a paridade.
- * Data prevista = data de início + dia previsto da etapa, em dias corridos, sem fuso. Calculada, nunca gravada.
+ * Planejamento (fatia C): data de início + dia previsto da etapa, em dias corridos, sem fuso.
+ * Andamento (fatia D): o que foi feito e o hoje da fazenda reprogramam as etapas seguintes. Calculado, nunca gravado.
  */
 
 const DATA_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -71,20 +72,76 @@ export const fimPrevisto = (dataInicio, etapas) => {
 };
 
 /**
- * Próxima etapa = a primeira, na ordem, que não está entre as feitas. Nesta fatia nenhuma etapa é marcada feita,
- * então é sempre a etapa 1; `ordensFeitas` já fica pronto para quando houver. Null quando não sobra etapa.
- * @template {{ordem?: unknown, dias_apos_anterior?: unknown}} E
- * @param {unknown} dataInicio
- * @param {ReadonlyArray<E>} etapas na ordem
- * @param {Iterable<unknown>} [ordensFeitas]
- * @returns {(E & {data_prevista: string|null})|null}
+ * Dias corridos de `de` até `ate` (positivo quando `ate` vem depois). Null se alguma data não for válida.
+ * @param {unknown} de @param {unknown} ate
+ * @returns {number|null}
  */
-export const proximaEtapa = (dataInicio, etapas, ordensFeitas = []) => {
+export const diasEntre = (de, ate) => {
+  const a = diaUtc(de);
+  const b = diaUtc(ate);
+  if (a === null || b === null) return null;
+  return Math.round((b - a) / 86400000);
+};
+
+/** @param {string|null} a @param {string|null} b */
+const maiorData = (a, b) => (a === null ? b : b === null ? a : a > b ? a : b);
+
+const ETAPA_EM_ABERTO = Object.freeze(["PENDENTE", "EM_ANDAMENTO"]);
+
+/**
+ * ATIVIDADES-D — o andamento do processo: data prevista e atraso de cada etapa, a próxima etapa e o fim previsto.
+ * Calculado, nunca gravado.
+ *
+ * Percorre as etapas na ordem com uma data de referência que começa na data de início:
+ * - prevista = referência + dias_apos_anterior (a etapa 1 é sempre a data de início);
+ * - FEITA → a referência passa a ser a data de conclusão dela;
+ * - PULADA → a referência não muda (os dias dela não contam);
+ * - PENDENTE ou EM_ANDAMENTO → a referência passa a ser a maior entre a prevista e hoje (a atrasada empurra as seguintes);
+ * - atraso = hoje − prevista, só para a etapa não feita nem pulada cuja prevista já passou.
+ * Próxima etapa = a primeira PENDENTE ou EM_ANDAMENTO. Fim previsto = a prevista da última etapa não pulada;
+ * processo CONCLUIDO mostra a data real (a maior data de conclusão). Sem `hoje` (fazenda sem fuso), não empurra
+ * nem marca atraso.
+ *
+ * @template {{ordem?: unknown, dias_apos_anterior?: unknown, situacao?: unknown, data_conclusao?: unknown}} E
+ * @param {unknown} dataInicio `AAAA-MM-DD`
+ * @param {ReadonlyArray<E>} etapas na ordem
+ * @param {unknown} hoje `AAAA-MM-DD` no fuso da fazenda (ou null)
+ * @param {unknown} [situacaoProcesso] ABERTO | CONCLUIDO | CANCELADO
+ */
+export const andamentoDoProcesso = (dataInicio, etapas, hoje, situacaoProcesso = "ABERTO") => {
   const lista = Array.isArray(etapas) ? etapas : [];
-  const feitas = new Set(Array.from(ordensFeitas ?? [], (o) => Number(o)));
-  const datas = datasPrevistasDasEtapas(dataInicio, lista);
-  for (let i = 0; i < lista.length; i += 1) {
-    if (!feitas.has(Number(lista[i]?.ordem))) return { ...lista[i], data_prevista: datas[i] };
-  }
-  return null;
+  const hojeValido = diaUtc(hoje) === null ? null : String(hoje).slice(0, 10);
+  const inicio = diaUtc(dataInicio) === null ? null : String(dataInicio).slice(0, 10);
+  /** @type {Array<{data_prevista: string|null, atraso_dias: number|null}>} */
+  const porEtapa = [];
+  let referencia = inicio;
+  let proxima = -1;
+  let fim = null;
+  let fimReal = null;
+  lista.forEach((etapa, indice) => {
+    const situacao = String(etapa?.situacao ?? "PENDENTE");
+    const prevista = indice === 0 ? inicio : referencia === null ? null : somarDiasCorridos(referencia, diasValidos(etapa?.dias_apos_anterior));
+    const emAberto = ETAPA_EM_ABERTO.includes(situacao);
+    let atraso = null;
+    if (emAberto && hojeValido && prevista && prevista < hojeValido) atraso = diasEntre(prevista, hojeValido);
+    porEtapa.push({ data_prevista: prevista, atraso_dias: atraso });
+    if (situacao === "PULADA") return;
+    fim = prevista;
+    if (situacao === "FEITA") {
+      const conclusao = diaUtc(etapa?.data_conclusao) === null ? null : String(etapa?.data_conclusao).slice(0, 10);
+      referencia = conclusao ?? prevista;
+      fimReal = maiorData(fimReal, conclusao);
+    } else {
+      if (proxima < 0) proxima = indice;
+      referencia = hojeValido ? maiorData(prevista, hojeValido) : prevista;
+    }
+  });
+  const atrasos = porEtapa.map((e) => e.atraso_dias ?? 0);
+  const atrasoMaior = atrasos.length ? Math.max(...atrasos) : 0;
+  return {
+    etapas: porEtapa,
+    proxima_indice: proxima < 0 ? null : proxima,
+    fim_previsto: situacaoProcesso === "CONCLUIDO" ? fimReal : fim,
+    atraso_dias: atrasoMaior > 0 ? atrasoMaior : 0,
+  };
 };
