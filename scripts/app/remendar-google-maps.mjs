@@ -30,6 +30,9 @@ export const MARCA_CAMADA = "MAIKE D-PROD-376: camada do Mapa Geral";
 export const MARCA_JUNTOS = "MAIKE D-PROD-384: marcadores juntos";
 export const MARCA_MOSTRAR = "MAIKE D-PROD-384: mostrar e esconder";
 export const MARCA_NITIDO = "MAIKE D-PROD-384: icone nitido";
+export const MARCA_RELIGAR = "MAIKE: religar mapa iOS ao voltar";
+export const MARCA_RELIGAR_ALVO = "MAIKE: religar mapa iOS, alvo atual";
+export const MARCA_RELIGAR_LISTA = "MAIKE: religar mapa iOS, lista de candidatos";
 
 /**
  * D-PROD-376: o gancho da câmera para a camada nativa do Mapa Geral (`CamadaDoMapaView.java`, no app). O plugin chama
@@ -317,6 +320,83 @@ export const REMENDOS = [
                 bitmap = Bitmap.createScaledBitmap(bitmap, maikeLargura, maikeAltura, true)
             }
 `,
+  },
+  // iOS: o mapa nativo fica dentro de um WKChildScrollView do <capacitor-google-map>. Com o Mapa Geral escondido
+  // (display: none) o WebKit pode recriar esse scroll e o mapa fica solto (área branca). O `rebindTargetContainer`
+  // nunca reencontrava o contêiner onde o mapa já estava (a varredura pulava a view marcada e o alvo exigia tag menor).
+  {
+    marca: MARCA_RELIGAR,
+    arquivo: "ios/Sources/CapacitorGoogleMapsPlugin/Map.swift",
+    ancora: `            if view.tag == Map.MAP_TAG {
+                // view already in use as in map
+                continue
+            }
+`,
+    inserir: `            if view.tag == Map.MAP_TAG {
+                // ${MARCA_RELIGAR} (o contêiner atual entra na lista, com a tag dele, e a varredura desce nos filhos)
+                UIView.allSubviews.append(view)
+                _ = viewArray(root: view)
+                index += 1
+                continue
+            }
+`,
+  },
+  {
+    marca: MARCA_RELIGAR_ALVO,
+    arquivo: "ios/Sources/CapacitorGoogleMapsPlugin/Map.swift",
+    ancora: `                    let isWidthEqual = width == refWidth
+                    let isHeightEqual = actualHeightFloor == refHeight || actualHeightCeil == refHeight
+
+                    if isWidthEqual && isHeightEqual && item.tag < self.targetViewController?.tag ?? Map.MAP_TAG {
+                        return item
+                    }
+`,
+    inserir: `                    // ${MARCA_RELIGAR_ALVO} (tamanhos arredondados; o contêiner que já é o alvo vale se ainda está na tela)
+                    let isWidthEqual = round(width) == refWidth
+                    let isHeightEqual = round(actualHeightFloor) == refHeight || round(actualHeightCeil) == refHeight
+                    let isCurrentTarget = item === self.targetViewController && item.window != nil
+
+                    if isCurrentTarget && isWidthEqual && isHeightEqual {
+                        return item
+                    }
+                    if isWidthEqual && isHeightEqual && item.tag < self.targetViewController?.tag ?? Map.MAP_TAG {
+                        candidatos.append(item)
+                    }
+`,
+  },
+  {
+    marca: MARCA_RELIGAR_LISTA,
+    arquivo: "ios/Sources/CapacitorGoogleMapsPlugin/Map.swift",
+    ancora: `        if let bridge = self.delegate.bridge {
+            for item in bridge.webView!.getAllSubViews() {
+`,
+    inserir: `        if let bridge = self.delegate.bridge {
+            // ${MARCA_RELIGAR_LISTA} (o contêiner onde o mapa já está vem primeiro; senão, o primeiro candidato)
+            var candidatos: [UIView] = []
+            for item in bridge.webView!.getAllSubViews() {
+`,
+  },
+  {
+    marca: "MAIKE: religar mapa iOS, devolve candidato",
+    arquivo: "ios/Sources/CapacitorGoogleMapsPlugin/Map.swift",
+    ancora: `                }
+            }
+        }
+
+        return nil
+    }
+
+    func destroy() {`,
+    inserir: `                }
+            }
+            // MAIKE: religar mapa iOS, devolve candidato
+            return candidatos.first
+        }
+
+        return nil
+    }
+
+    func destroy() {`,
   },
 ];
 

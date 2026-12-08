@@ -13,6 +13,7 @@ import { prenderTela } from '@/lib/app/telaPresa'
 import { ligarAlturaDaTela } from '@/lib/app/alturaDaTela'
 import { ligarBotaoVoltar } from '@/lib/app/botaoVoltar'
 import { App as AppNativo } from '@capacitor/app'
+import { ligarComportamentoNativoIos } from '@/lib/nativo/comportamentoNativoIos'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   // <React.StrictMode>
@@ -31,6 +32,9 @@ iniciarAtualizacaoAutomatica()
 
 // D-PROD-427: no app, o voltar do Android fecha o que está aberto e volta um passo; no Mapa Geral, manda o app para o fundo.
 if (isAppNativo()) ligarBotaoVoltar({ App: AppNativo })
+
+// iOS: seletor de data nativo e hápticos leves (fora do iOS não faz nada).
+ligarComportamentoNativoIos()
 
 // SQLite no app: o banco do aparelho começa a abrir já, junto com a tela (no site responde na hora, sem fazer nada).
 // Assim o mapa não espera a abertura do banco quando pergunta o que está na fila.
