@@ -91,7 +91,7 @@ function modoDoPedido(pedido, pode) {
  *   comMouse?: boolean,
  *   pedido?: { acao: "lote" | "novo" | "editar", tipo?: string | null, item?: any } | null,
  *   onEscolhaNoMapa?: (escolha: null | { tipo: "areas" | "deposito", ids: string[] }) => void,
- * }} props `onEscolhaNoMapa` (D-PROD-475): avisa o Mapa Geral que o formulário do ponto está escolhendo no mapa os pastos do cocho (com os já marcados) ou o depósito de origem; `comMouse` (D-PROD-402): força o jeito do computador (true) ou do toque (false); sem ele, pela mídia do aparelho; `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
+ * }} props `onEscolhaNoMapa` (D-PROD-471): avisa o Mapa Geral que o formulário do ponto está escolhendo no mapa os pastos do cocho (com os já marcados) ou o depósito de origem; `comMouse` (D-PROD-402): força o jeito do computador (true) ou do toque (false); sem ele, pela mídia do aparelho; `pontosDoMapa`: os pontos de referência do mapa (para abrir sempre o registro mais novo); `pode`: o que a
  *   permissão do Cadastro do Mapa deixa fazer aqui (sem ela, a ação não aparece); `soRegua`: abre direto na régua e fecha ao concluir ou descartar (a régua das abas do Mapa Geral); `mapa`: o objeto do `MapaGoogleNativo` (`centro()`, `centrar()`, `aoMudarCamera()`); `areas` e `linhas`:
  *   o que já existe no mapa (os alvos do ímã)
  *
@@ -142,7 +142,7 @@ export default function EditorNoMapa({
   const [forma, setForma] = useState(/** @type {null | { tipo: "area" | "linha", item: any, estendendo: boolean, inicio: number, original?: Array<{ lat: number, lng: number }> }} */ (null));
   /** D-PROD-402: o ponto tocado (no desenho novo ou na forma), que vai com a mira até Confirmar ponto */
   const [selecionado, setSelecionado] = useState(/** @type {number | null} */ (null));
-  // D-PROD-475: o formulário do ponto escolhe no PRÓPRIO mapa os pastos do cocho ou o depósito de origem — a janela
+  // D-PROD-471: o formulário do ponto escolhe no PRÓPRIO mapa os pastos do cocho ou o depósito de origem — a janela
   // dos dados continua aberta (no celular ela encolhe para uma faixa embaixo, para o mapa aparecer)
   const [escolha, setEscolha] = useState(/** @type {null | "areas" | "deposito"} */ (null));
   const [idsDaEscolha, setIdsDaEscolha] = useState(/** @type {string[]} */ ([]));
@@ -684,7 +684,7 @@ export default function EditorNoMapa({
   const comMira = Boolean(modo || (forma && (forma.estendendo || selecionado != null)));
   const idFormulario = janela?.tipo === "area" ? FORMULARIO_AREA_ID : janela?.tipo === "linha" ? FORMULARIO_LINHA_ID : FORMULARIO_PONTO_ID;
   const podeMexer = Boolean(pode?.editar || pode?.excluir);
-  // o depósito só é tocado durante a escolha do depósito (D-PROD-475): nunca abre as ações do item
+  // o depósito só é tocado durante a escolha do depósito (D-PROD-471): nunca abre as ações do item
   const tocado = parado && !menu && !janela && podeMexer && itemTocado && itemTocado.tipo !== "deposito" ? itemTocado : null;
   const minimoDaForma = forma?.tipo === "area" ? 3 : 2;
 
@@ -695,7 +695,7 @@ export default function EditorNoMapa({
   usePainelDoMapa(Boolean(escolhendo), CLASSE_PAINEL_ESCOLHENDO);
   useEffect(() => {
     if (!itemTocado || tocado) return;
-    // D-PROD-475: escolhendo no mapa, o toque no pasto (ou no depósito) vai para o formulário do ponto
+    // D-PROD-471: escolhendo no mapa, o toque no pasto (ou no depósito) vai para o formulário do ponto
     const tipoDoToque = escolhendo === "areas" && itemTocado.tipo === "area" ? "area" : escolhendo === "deposito" && itemTocado.tipo === "deposito" ? "deposito" : null;
     if (tipoDoToque) setToqueDaEscolha((antes) => ({ n: (antes?.n || 0) + 1, tipo: tipoDoToque, item: itemTocado.item }));
     onLimparItemTocado();

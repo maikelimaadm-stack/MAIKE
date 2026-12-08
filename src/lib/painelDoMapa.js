@@ -20,7 +20,7 @@ export const CLASSE_PAINEL_LADO = "ds-painel-lado";
 export const CLASSE_PAINEL_FOLHA = "ds-painel-folha";
 /** Janela dos dados do editor no mapa (à direita no computador, folha no celular — ds-mapa.css decide pela largura). */
 export const CLASSE_PAINEL_EDITOR = "ds-painel-editor";
-/** D-PROD-475: a janela dos dados do editor escolhendo no mapa (pastos do cocho, depósito): o véu do celular sai, para o mapa pegar o toque. */
+/** D-PROD-471: a janela dos dados do editor escolhendo no mapa (pastos do cocho, depósito): o véu do celular sai, para o mapa pegar o toque. */
 export const CLASSE_PAINEL_ESCOLHENDO = "ds-painel-escolhendo";
 
 const FOLGA = 10;

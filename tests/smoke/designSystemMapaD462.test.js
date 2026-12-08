@@ -102,7 +102,7 @@ describe("M4: botões do mapa e editor", () => {
   });
   it("editor: a janela dos dados usa o topo do painel; no celular é folha com véu", () => {
     expect(limpo).toContain("inset: var(--ds-painel-topo, var(--ds-painel-margem)) var(--ds-painel-margem) var(--ds-painel-margem) auto !important");
-    // D-PROD-475: o véu sai enquanto se escolhe no mapa (pastos do cocho, depósito), senão o toque não chega ao mapa
+    // D-PROD-471: o véu sai enquanto se escolhe no mapa (pastos do cocho, depósito), senão o toque não chega ao mapa
     expect(regras(limpo).some((r) => r.seletor.includes(`html.${CLASSE_PAINEL_EDITOR}:not(.${CLASSE_PAINEL_ESCOLHENDO}) body`) && r.corpo.includes("z-index: 54"))).toBe(true);
     expect(regras(limpo).some((r) => r.seletor.includes(`html.${CLASSE_PAINEL_EDITOR} :is(`) && r.corpo.includes("var(--ds-painel-largura-editor)"))).toBe(true);
     expect(ler("src/components/mapa/EditorNoMapa.jsx")).toContain("usePainelDoMapa(Boolean(janela), CLASSE_PAINEL_EDITOR);");

@@ -1,5 +1,5 @@
 /**
- * D-PROD-475 — o editor do Mapa Geral (`EditorNoMapa`) com o formulário do ponto escolhendo no próprio mapa.
+ * D-PROD-471 — o editor do Mapa Geral (`EditorNoMapa`) com o formulário do ponto escolhendo no próprio mapa.
  *  EE-1. o formulário pede "areas": a janela dos dados continua aberta (com a faixa da escolha), o Mapa Geral é
  *        avisado, o toque num pasto vai para o formulário (e não fica guardado) e os marcados sobem para o mapa;
  *  EE-2. "deposito": só o toque num depósito conta; Cancelar termina a escolha e a janela continua;
@@ -48,7 +48,7 @@ function montar() {
 }
 const pedir = (tipo) => act(() => { recebidos.ponto.escolhaNoMapa.pedir(tipo); });
 
-describe("EditorNoMapa — escolher pastos e depósito no próprio mapa (D-PROD-475)", () => {
+describe("EditorNoMapa — escolher pastos e depósito no próprio mapa (D-PROD-471)", () => {
   it("EE-1 — pastos: a janela continua aberta, o mapa é avisado e o toque no pasto vai para o formulário", () => {
     const { onEscolhaNoMapa, onLimparItemTocado, tocar } = montar();
     expect(recebidos.ponto.escolhaNoMapa).toMatchObject({ ativa: null, toque: null });
