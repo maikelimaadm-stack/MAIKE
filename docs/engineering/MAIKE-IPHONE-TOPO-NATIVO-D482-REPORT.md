@@ -47,7 +47,7 @@ Os módulos novos não perguntam pela plataforma.
 |---|---|---|
 | Lado da página | `tests/smoke/topoNativoIosD482.test.jsx` | 23 testes |
 | Testes que já liam o cabeçalho | 32 arquivos de `tests/smoke` que citam o cabeçalho, a sincronização ou o `Layout` | passam |
-| Compilação do Swift | workflow `app-ios-compila` | COMPILA_RESULTADO |
+| Compilação do Swift | workflow `app-ios-compila` | compilou (build para aparelho, sem assinatura, Xcode 26.6). A primeira tentativa falhou: o selo do botão só pode ser chamado na linha principal do aparelho; a classe da barra passou a rodar nela e a segunda tentativa passou |
 
 ## Limite
 
