@@ -85,6 +85,14 @@ Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuve
   página. Código nativo novo só chega com build novo.
 - Menu de ações curto (até 12 itens): `abrirEscolhaNativaIos` no `onOpenChange` do menu da página.
 
+### Chave liga/desliga do sistema no iPhone (D-PROD-486)
+
+- No app do iPhone, `B1Switch` e `ToggleSwitch` desenham `ChaveDoSistema` (`<input type="checkbox" switch>`): quem
+  desenha é o aparelho. Quem decide é `chaveDoSistemaDisponivel()` (`src/lib/nativo/comportamentoNativoIos.js`).
+- Chave nova numa tela: use `B1Switch`, `B1ChaveRow` ou `ToggleSwitch`, nunca um botão desenhado à mão. Assim ela já
+  sai do sistema no iPhone e da página nos outros lugares.
+- Só a página muda: não precisa de build novo.
+
 ## Mapa do Google (D-PROD-366)
 
 O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. No app Android e iOS é o mapa **nativo**: o Google não cobra e o SDK guarda as imagens já vistas. No site é a versão web do mesmo plugin (Maps JavaScript API), cobrada por abertura do mapa e não por imagem.

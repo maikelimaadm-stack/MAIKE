@@ -78,3 +78,27 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.b1-switch, .mk-ios-switch):not(#mk-padrao) :is(.b1-switch__thumb, .mk-ios-switch__thumb) { transition: none !important; }
 }
+
+/* ── A chave do sistema no iPhone (D-PROD-486) ─────────────────────────────────────────────
+   Quem desenha é o aparelho (o controle de chave do motor da página). Aqui só sai o que os estilos
+   gerais de caixa de marcar poriam por cima. A cor ligada é o acento (ds-selecao.css, accent-color). */
+input[type="checkbox"].mk-chave-sistema:not(#mk-padrao),
+input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):checked {
+  -webkit-appearance: auto;
+  appearance: auto;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  vertical-align: middle;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Sem troca própria (só mostra o valor): o toque passa para a linha, que é quem troca. */
+input[type="checkbox"].mk-chave-sistema[aria-readonly="true"]:not(#mk-padrao) { pointer-events: none; }
+input[type="checkbox"].mk-chave-sistema:disabled:not(#mk-padrao) { cursor: not-allowed; }
