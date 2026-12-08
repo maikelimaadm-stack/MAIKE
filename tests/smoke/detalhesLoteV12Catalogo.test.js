@@ -104,7 +104,7 @@ describe("aba Detalhes: células", () => {
     expect(por["Capacidade (UA/ha)"]).toMatchObject({
       texto: "2,20",
       sub: "medida",
-      dica: "medida: o capim cresceu 44,0 kg MS/ha/dia neste pasto × 50% de aproveitamento ÷ 10 kg MS por UA · cadastrada: 2,20 UA/ha",
+      dica: "medida: neste mês o capim cresce 44,0 kg MS/ha/dia neste pasto (rende 100% do esperado para o capim) × 50% de aproveitamento ÷ 10 kg MS por UA · cadastrada: 2,20 UA/ha",
     });
     expect(por["% da capacidade"]).toMatchObject({ texto: "102%", cor: "#b45309", barra: 100, corBarra: "#f59e0b" });
     expect(lotacao.filter((c) => c.dica).map((c) => c.rotulo)).toEqual(["UA total", "UA/ha", "Capacidade (UA/ha)"]);
