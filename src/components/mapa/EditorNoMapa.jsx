@@ -78,7 +78,7 @@ function modoDoPedido(pedido, pode) {
  *   mapa: any,
  *   onFechar: () => void,
  *   onDesenho: (d: any) => void,
- *   itemTocado?: { tipo: "area" | "ponto" | "linha", item: any } | null,
+ *   itemTocado?: { tipo: "area" | "ponto" | "linha", item: any } | { tipo: "deposito", item: any } | null,
  *   onLimparItemTocado?: () => void,
  *   toqueNoDesenhoRef?: { current: null | ((alvo: { tipo: "ponto" | "meio", i: number, arrasto?: "comeca" | "move" | "solta", x?: number, y?: number }) => void) },
  *   areas?: any[],
@@ -684,7 +684,8 @@ export default function EditorNoMapa({
   const comMira = Boolean(modo || (forma && (forma.estendendo || selecionado != null)));
   const idFormulario = janela?.tipo === "area" ? FORMULARIO_AREA_ID : janela?.tipo === "linha" ? FORMULARIO_LINHA_ID : FORMULARIO_PONTO_ID;
   const podeMexer = Boolean(pode?.editar || pode?.excluir);
-  const tocado = parado && !menu && !janela && podeMexer ? itemTocado : null;
+  // o depósito só é tocado durante a escolha do depósito (D-PROD-469): nunca abre as ações do item
+  const tocado = parado && !menu && !janela && podeMexer && itemTocado && itemTocado.tipo !== "deposito" ? itemTocado : null;
   const minimoDaForma = forma?.tipo === "area" ? 3 : 2;
 
   // Toque num pasto, ponto ou linha FORA de hora (desenhando, medindo, com a janela dos dados ou um menu aberto) não
