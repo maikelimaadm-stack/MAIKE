@@ -133,6 +133,7 @@ const ESCRITAS = (c) => {
     ['etapa (pular)', 'POST', `/processos-area/${ID}/etapas/${ID}/pular`, { motivo: 'HACK' }],
     ['etapa (desfazer pulo)', 'POST', `/processos-area/${ID}/etapas/${ID}/desfazer-pulo`, {}],
     ['etapa (reabrir)', 'POST', `/processos-area/${ID}/etapas/${ID}/reabrir`, {}],
+    ['etapa (produtos previstos)', 'PUT', `/processos-area/${ID}/etapas/${ID}/produtos`, { produtos: [{ produto_id: 'p-1', dose_por_ha: '2' }] }],
     // D-PROD-188 — Estações da fazenda: escrita guardada pela tela pec-estacoes.
     ['estação (POST)', 'POST', '/estacoes', { empresa_id: E, nome: 'HACK', tipo: 'SECA', data_inicio: '2026-06-01', data_fim: '2026-09-30' }],
     ['estação (PATCH)', 'PATCH', `/estacoes/${ID}`, { empresa_id: E, nome: 'HACK' }],

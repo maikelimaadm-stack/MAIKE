@@ -6,7 +6,6 @@
  */
 
 import { nativeRequest } from '../_core/nativeHttpClient.js';
-import { decimalDeEnvio } from './modeloProcessoNativePort.js';
 
 const RESOURCE = 'ProcessoArea';
 const CAMINHO = '/processos-area';
@@ -23,6 +22,12 @@ const textoOuNulo = (valor) => {
   return limpo ? limpo : null;
 };
 
+/** "2,5" ou 2.5 → "2.5" (o servidor aceita só texto decimal com ponto, até 4 casas). @param {unknown} valor */
+const decimalDeEnvio = (valor) => {
+  const texto = String(valor ?? '').trim();
+  return texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto;
+};
+
 /** @param {unknown} valor */
 const numeroOuUndefined = (valor) => {
   if (valor === null || valor === undefined || valor === '') return undefined;
@@ -31,7 +36,19 @@ const numeroOuUndefined = (valor) => {
 };
 
 /**
+ * Os produtos previstos de uma etapa do planejamento: produto e dose/ha em TEXTO decimal com ponto (o servidor recusa
+ * número). Linha sem produto não vai.
+ * @param {unknown} linhas
+ */
+export const produtosPrevistosDeEnvio = (linhas) =>
+  (Array.isArray(linhas) ? linhas : [])
+    .filter((l) => l?.produto_id)
+    .map((l) => ({ produto_id: String(l.produto_id), dose_por_ha: decimalDeEnvio(l.dose_por_ha) }));
+
+/**
  * Corpo do POST: só o que o servidor aceita (`additionalProperties: false`). A área trabalhada só vai com UMA área.
+ * `produtos`: os produtos previstos digitados no planejamento, cada um com a ordem da etapa no modelo (`etapa`); valem
+ * para todas as áreas escolhidas. Nada de produto vem do modelo.
  * @param {Record<string, any>} dados
  */
 export const corpoDeCriacao = (dados) => {
@@ -46,6 +63,10 @@ export const corpoDeCriacao = (dados) => {
   if (areaIds.length === 1 && areaTrabalhada !== undefined) corpo.area_trabalhada_ha = areaTrabalhada;
   const observacao = textoOuNulo(dados?.observacao);
   if (observacao) corpo.observacao = observacao;
+  const produtos = (Array.isArray(dados?.produtos) ? dados.produtos : [])
+    .filter((l) => l?.produto_id && Number.isInteger(Number(l?.etapa)) && Number(l.etapa) >= 1)
+    .map((l) => ({ etapa: Number(l.etapa), ...produtosPrevistosDeEnvio([l])[0] }));
+  if (produtos.length) corpo.produtos = produtos;
   return corpo;
 };
 
@@ -259,6 +280,17 @@ export const processoAreaPort = Object.freeze({
       `${daEtapa(id, etapaId)}/desfazer-pulo`,
       { method: 'POST', body: {}, autenticado: true },
       ctx('desfazerPuloEtapaProcessoArea')
+    ),
+
+  /**
+   * Troca a lista inteira de produtos previstos da etapa do planejamento (incluir, trocar a dose, tirar).
+   * @param {string} id @param {string} etapaId @param {unknown} produtos
+   */
+  trocarProdutosPrevistos: (id, etapaId, produtos) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/produtos`,
+      { method: 'PUT', body: { produtos: produtosPrevistosDeEnvio(produtos) }, autenticado: true },
+      ctx('trocarProdutosPrevistosProcessoArea')
     ),
 
   /** @param {string} id @param {string} etapaId */

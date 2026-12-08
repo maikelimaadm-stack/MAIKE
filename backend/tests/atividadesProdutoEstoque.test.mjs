@@ -1,8 +1,8 @@
 /**
  * ATIVIDADES-E1 — produto, dose e baixa no estoque, contra PostgreSQL real e HTTP autenticado (`app.inject`).
  *
- * - modelo: produto previsto só em etapa cujo tipo pede produto; dose > 0; produto repetido e inexistente recusam;
- * - aplicar: o produto previsto é copiado; de outra fazenda, pelo nome; sem correspondente, aviso;
+ * - o modelo é só a atividade (sem produto): ver modeloSemProdutos.test.mjs;
+ * - planejamento: o produto previsto vem do corpo do criar (nada é copiado do modelo); ver planejamentoProdutos.test.mjs;
  * - lançar com produto: a saída sai pelo motor (origem processo_area, data do apontamento, custo médio); a conferência
  *   do estoque fica limpa; `operation_id` obrigatório, repetível e com conflito de corpo; saldo insuficiente não grava;
  * - editar: mudar a data com produto recusa; trocar os produtos estorna e lança de novo; com movimento depois, 409;
@@ -84,15 +84,21 @@ const cenario = async () => {
   return { c, e, e2, ureia, calcario, glifosato, glifosato2, semOutro, galpao, req, entrar, tipoAdubacao, tipoGradagem, area, saldo, conferenciaLimpa };
 };
 
-/** Modelo Adubação (com Ureia 2 kg/ha) → Gradagem, aplicado numa área de 60 ha a partir de 05/01/2027. */
+/**
+ * Modelo Adubação → Gradagem (só a atividade), aplicado numa área de 60 ha a partir de 05/01/2027; o planejamento
+ * prevê Ureia 2 kg/ha na etapa 1 (digitado no corpo do criar).
+ */
 const processoComProduto = async (x, produtos = [{ produto_id: x.ureia.id, dose_por_ha: '2' }]) => {
   const m = await x.req('POST', '/modelos-processo', {
     nome: `Reforma ${++seq}`, vale_para: 'PASTAGEM',
-    etapas: [{ tipo_atividade_id: x.tipoAdubacao.id, produtos }, { tipo_atividade_id: x.tipoGradagem.id, dias_apos_anterior: 5 }],
+    etapas: [{ tipo_atividade_id: x.tipoAdubacao.id }, { tipo_atividade_id: x.tipoGradagem.id, dias_apos_anterior: 5 }],
   });
   assert.equal(m.statusCode, 201, m.body);
   const a = await x.area(`Pasto ${seq}`);
-  const p = await x.req('POST', '/processos-area', { modelo_processo_id: m.json().id, area_ids: [a.id], data_inicio: '2027-01-05' });
+  const p = await x.req('POST', '/processos-area', {
+    modelo_processo_id: m.json().id, area_ids: [a.id], data_inicio: '2027-01-05',
+    produtos: produtos.map((pr) => ({ etapa: 1, ...pr })),
+  });
   assert.equal(p.statusCode, 201, p.body);
   return { modelo: m.json(), processo: p.json()[0] };
 };
@@ -100,39 +106,7 @@ const processoComProduto = async (x, produtos = [{ produto_id: x.ureia.id, dose_
 const lancar = (x, p, corpo, ordem = 1) => x.req('POST', `/processos-area/${p.id}/etapas/${p.etapas[ordem - 1].id}/apontamentos`, corpo);
 const linhaUreia = (x, quantidade = '40') => ({ produto_id: x.ureia.id, local_estoque_id: x.galpao.id, unidade: 'KG', quantidade });
 
-describe('ATIVIDADES-E1 — produtos previstos no modelo', () => {
-  test('só em etapa que pede produto; dose > 0; repetido e inexistente recusam; a lista devolve nome, unidade e dose', async () => {
-    const x = await cenario();
-    const base = { nome: 'Modelo X', vale_para: 'PASTAGEM' };
-    const naoPede = await x.req('POST', '/modelos-processo', { ...base, etapas: [{ tipo_atividade_id: x.tipoGradagem.id, produtos: [{ produto_id: x.ureia.id, dose_por_ha: '2' }] }] });
-    assert.deepEqual([naoPede.statusCode, razao(naoPede), naoPede.json().field ?? naoPede.json().details?.field], [422, 'produto_nao_pedido', 'produtos']);
-    const dose0 = await x.req('POST', '/modelos-processo', { ...base, etapas: [{ tipo_atividade_id: x.tipoAdubacao.id, produtos: [{ produto_id: x.ureia.id, dose_por_ha: '0' }] }] });
-    assert.deepEqual([dose0.statusCode, razao(dose0)], [422, 'dose_invalida']);
-    const rep = await x.req('POST', '/modelos-processo', {
-      ...base, etapas: [{ tipo_atividade_id: x.tipoAdubacao.id, produtos: [{ produto_id: x.ureia.id, dose_por_ha: '2' }, { produto_id: x.ureia.id, dose_por_ha: '3' }] }],
-    });
-    assert.deepEqual([rep.statusCode, razao(rep)], [422, 'produto_repetido']);
-    const inex = await x.req('POST', '/modelos-processo', { ...base, etapas: [{ tipo_atividade_id: x.tipoAdubacao.id, produtos: [{ produto_id: 'nao-existe', dose_por_ha: '2' }] }] });
-    assert.deepEqual([inex.statusCode, razao(inex)], [422, 'produto_inexistente']);
-
-    const { modelo } = await processoComProduto(x, [{ produto_id: x.ureia.id, dose_por_ha: '2.5' }, { produto_id: x.calcario.id, dose_por_ha: '1000' }]);
-    assert.deepEqual(
-      modelo.etapas[0].produtos.map((p) => [p.ordem, p.produto_nome, p.unidade, p.dose_por_ha]),
-      [[1, 'Ureia', 'KG', 2.5], [2, 'Calcario', 'KG', 1000]]
-    );
-    assert.equal(modelo.etapas[0].pede_produto, true);
-    assert.equal(modelo.etapas[1].pede_produto, false);
-
-    // Editar só o nome mantém os produtos (as etapas são regravadas com eles).
-    const ed = await x.req('PATCH', `/modelos-processo/${modelo.id}`, { nome: 'Renomeado' });
-    assert.equal(ed.statusCode, 200, ed.body);
-    assert.equal(ed.json().etapas[0].produtos.length, 2);
-
-    // Produto previsto segura a exclusão do produto no cadastro (409, nunca a FK).
-    const del = await x.req('DELETE', `/produtos/${x.calcario.id}`);
-    assert.deepEqual([del.statusCode, del.json().code], [409, 'PRODUTO_DELETE_BLOCKED']);
-  });
-
+describe('ATIVIDADES-E1 — produtos previstos (opções e produtos do planejamento)', () => {
   test('opções do formulário: produtos ativos da fazenda (com a unidade de estoque) e depósitos ativos', async () => {
     const x = await cenario();
     const p = await x.req('GET', `/processos-area/opcoes/produtos?empresa_id=${x.e.id}`);
@@ -143,20 +117,21 @@ describe('ATIVIDADES-E1 — produtos previstos no modelo', () => {
     assert.equal((await x.req('GET', '/processos-area/opcoes/produtos')).statusCode, 400);
   });
 
-  test('aplicar copia o previsto; de outra fazenda vale o mesmo nome nesta; sem correspondente, aviso', async () => {
+  test('o planejamento grava os produtos previstos do corpo (nome e unidade do cadastro); produto de outra fazenda recusa', async () => {
     const x = await cenario();
     const { processo } = await processoComProduto(x, [
       { produto_id: x.ureia.id, dose_por_ha: '2' },
-      { produto_id: x.glifosato2.id, dose_por_ha: '3' },
-      { produto_id: x.semOutro.id, dose_por_ha: '1' },
+      { produto_id: x.glifosato.id, dose_por_ha: '3' },
     ]);
     const etapa = processo.etapas[0];
     assert.equal(etapa.pede_produto, true);
-    assert.deepEqual(etapa.produtos_previstos.map((p) => [p.produto_id, p.produto_nome, p.unidade, p.dose_por_ha]), [
-      [x.ureia.id, 'Ureia', 'KG', 2],
-      [x.glifosato.id, 'GLIFOSATO', 'KG', 3],
+    assert.deepEqual(etapa.produtos_previstos.map((p) => [p.ordem, p.produto_id, p.produto_nome, p.unidade, p.dose_por_ha]), [
+      [1, x.ureia.id, 'Ureia', 'KG', 2],
+      [2, x.glifosato.id, 'GLIFOSATO', 'KG', 3],
     ]);
-    assert.deepEqual(processo.avisos.map((a) => [a.tipo, a.etapa, a.produto_nome]), [['produto_nao_copiado', 1, 'So na fazenda 2']]);
+    assert.equal(processo.avisos, undefined);
+    assert.deepEqual(processo.etapas[1].produtos_previstos, []);
+    await assert.rejects(processoComProduto(x, [{ produto_id: x.glifosato2.id, dose_por_ha: '3' }]), /produto_inexistente/);
   });
 });
 

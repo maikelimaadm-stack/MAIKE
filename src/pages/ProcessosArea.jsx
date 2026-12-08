@@ -21,6 +21,7 @@ import TabelaProcessosArea, {
 } from "@/components/processos-area/TabelaProcessosArea";
 import DialogoCancelarProcesso from "@/components/processos-area/DialogoCancelarProcesso";
 import DialogoCustoPorPasto from "@/components/processos-area/DialogoCustoPorPasto";
+import { DialogoProdutosPrevistos } from "@/components/processos-area/ProdutosPrevistos";
 import {
   DialogoConfirmarEtapa,
   DialogoLancarEtapa,
@@ -57,6 +58,7 @@ import {
   pularEtapa,
   desfazerPuloEtapa,
   reabrirEtapa,
+  trocarProdutosPrevistos,
 } from "@/services/tarefaCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
@@ -73,6 +75,7 @@ const TEXTOS_DA_ACAO = Object.freeze({
   pular: { ok: "Etapa pulada", falha: "Não foi possível pular a etapa." },
   desfazer: { ok: "Pulo desfeito", falha: "Não foi possível desfazer o pulo." },
   reabrir: { ok: "Etapa reaberta", falha: "Não foi possível reabrir a etapa." },
+  produtos: { ok: "Produtos previstos gravados", falha: "Não foi possível gravar os produtos previstos." },
 });
 
 /**
@@ -105,12 +108,6 @@ export default function ProcessosArea() {
 
   // ATIVIDADES-E1: as opções das linhas de produto do Lançar (só quando a janela de lançar/editar está aberta).
   const precisaOpcoesProduto = dialogoEtapa?.tipo === "lancar" || dialogoEtapa?.tipo === "editar";
-  const { data: produtosDaFazenda = [] } = useQuery({
-    queryKey: ["processos-area-opcoes-produtos", empresaId],
-    queryFn: () => listarProdutosParaProcesso(String(empresaId)),
-    enabled: Boolean(empresaId) && precisaOpcoesProduto,
-    staleTime: 60_000,
-  });
   const { data: depositos = [] } = useQuery({
     queryKey: ["processos-area-opcoes-locais"],
     queryFn: () => listarDepositosParaProcesso(),
@@ -210,6 +207,17 @@ export default function ProcessosArea() {
       rows.find((/** @type {any} */ p) => String(p.id) === String(id)),
     onSubmitRecord: (/** @type {object} */ data) => submitRef.current(data),
     onRequestDeleteMutation: (/** @type {string[]} */ ids) => deleteRef.current(ids),
+  });
+
+  // ATIVIDADES-E1: os produtos ativos da fazenda, para as linhas de produto do Lançar. Planejamento: também para os
+  // produtos previstos (no "Novo" e na janela "Produtos previstos" da etapa).
+  const formularioNovoAberto = Boolean(controller.showForm) && !controller.editingItem?.id;
+  const precisaProdutosPrevistos = dialogoEtapa?.tipo === "produtos" || formularioNovoAberto;
+  const { data: produtosDaFazenda = [] } = useQuery({
+    queryKey: ["processos-area-opcoes-produtos", empresaId],
+    queryFn: () => listarProdutosParaProcesso(String(empresaId)),
+    enabled: Boolean(empresaId) && (precisaOpcoesProduto || precisaProdutosPrevistos),
+    staleTime: 60_000,
   });
 
   // Trocar de fazenda: o processo aberto, a seleção, a busca e os filtros de Modelo e Setor são da fazenda anterior.
@@ -383,6 +391,7 @@ export default function ProcessosArea() {
       if (tipo === "excluir") return excluirApontamento({ processoId, apontamentoId });
       if (tipo === "pular") return pularEtapa({ processoId, etapaId, motivo });
       if (tipo === "desfazer") return desfazerPuloEtapa({ processoId, etapaId });
+      if (tipo === "produtos") return trocarProdutosPrevistos({ processoId, etapaId, produtos: dados.produtos ?? [] });
       return reabrirEtapa({ processoId, etapaId });
     },
     onMutate: () => setErroDialogoEtapa(null),
@@ -568,6 +577,7 @@ export default function ProcessosArea() {
             abrirDialogoEtapa({ tipo: "editar", processo: processoDoRegistro, etapa, apontamento }),
           onExcluirApontamento: (/** @type {any} */ etapa, /** @type {any} */ apontamento) =>
             abrirDialogoEtapa({ tipo: "excluir", processo: processoDoRegistro, etapa, apontamento }),
+          onProdutosPrevistos: (/** @type {any} */ etapa) => abrirDialogoEtapa({ tipo: "produtos", processo: processoDoRegistro, etapa }),
         }
       : null;
 
@@ -592,6 +602,18 @@ export default function ProcessosArea() {
           funcionarios={funcionarios}
           lerLeitura={lerLeituraDaMaquina}
           onConfirmar={(dados) => enviarDialogoEtapa({ dados })}
+        />
+      );
+    }
+    if (tipo === "produtos") {
+      return (
+        <DialogoProdutosPrevistos
+          key={chave}
+          {...comum}
+          processo={processo}
+          etapa={etapa}
+          produtosDaFazenda={produtosDaFazenda}
+          onConfirmar={(produtos) => enviarDialogoEtapa({ dados: { produtos } })}
         />
       );
     }
@@ -674,6 +696,7 @@ export default function ProcessosArea() {
             onCancel={controller.cancelForm}
             acoesEtapas={acoesEtapas}
             ocupadoEtapas={etapaMutation.isPending}
+            produtosDaFazenda={produtosDaFazenda}
           />
         }
         listSlot={

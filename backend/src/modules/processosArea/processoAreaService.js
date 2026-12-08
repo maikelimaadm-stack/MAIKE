@@ -6,7 +6,10 @@
  *
  * - Aplicar 1 modelo em N áreas com 1 data de início cria 1 processo por área na MESMA transação: se uma área
  *   falhar, nenhum processo é criado.
- * - As etapas são COPIADAS do modelo (editar o modelo depois não muda o processo).
+ * - As etapas são COPIADAS do modelo (editar o modelo depois não muda o processo). O modelo é só a atividade: nada de
+ *   produto vem dele. Os produtos previstos de cada etapa (produto + dose/ha) são digitados no planejamento: no corpo
+ *   do criar (valem para todas as áreas escolhidas) e depois pela troca da lista da etapa (`trocarProdutosPrevistos`).
+ *   Planejamento antigo, criado com produtos copiados, continua com os produtos que tem (nada é recalculado).
  * - Só 1 processo ABERTO por área (conferido aqui com a frase clara; o índice único parcial é a última barreira).
  * - As datas previstas são calculadas (datasPrevistas.js), nunca gravadas.
  * - `empresa_id` vem da área, nunca do corpo.
@@ -27,7 +30,7 @@ import {
   buscarAbertosDasAreas,
   inserirProcessoArea,
   buscarProdutosPorId,
-  buscarProdutosPorNome,
+  trocarProdutosPrevistosDaEtapa,
   atualizarProcessoAreaPorId,
   excluirProcessoAreaPorId,
   buscarFusosDasEmpresas,
@@ -37,6 +40,10 @@ import {
 import { andamentoDoProcesso } from './datasPrevistas.js';
 
 export const SITUACOES = Object.freeze(['ABERTO', 'CONCLUIDO', 'CANCELADO']);
+/** No máximo 20 produtos previstos por etapa do planejamento. */
+export const PRODUTOS_PREVISTOS_POR_ETAPA_MAX = 20;
+/** A dose por ha em texto decimal: maior que zero, até 10 dígitos inteiros e 4 casas (a coluna é Decimal(14,4)). */
+export const PADRAO_DOSE_PREVISTA = /^\d{1,10}(\.\d{1,4})?$/;
 /** ATIVIDADES-D — situação da etapa (conferida aqui; o banco não tem CHECK de domínio). */
 export const SITUACOES_ETAPA = Object.freeze(['PENDENTE', 'EM_ANDAMENTO', 'FEITA', 'PULADA']);
 
@@ -301,33 +308,74 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
 };
 
 /**
- * ATIVIDADES-E1 — os produtos previstos do modelo, resolvidos para a fazenda do processo. O produto do modelo é de uma
- * fazenda: se for de outra, vale o produto ativo desta com o mesmo nome (sem diferença de maiúsculas); se não houver,
- * a etapa fica sem ele e o aviso diz qual. Produto inativo da mesma fazenda também não é copiado (aviso).
+ * Os produtos previstos de UMA etapa do planejamento, conferidos: o tipo de atividade pede produto; no máximo 20;
+ * dose maior que zero com até 4 casas (texto decimal); o mesmo produto uma vez só; produto deste cliente e da fazenda
+ * do processo (outro cliente ou outra fazenda = "não encontrado", sem oráculo) e ativo. Um produto que JÁ estava
+ * previsto na etapa e foi inativado depois continua (a troca da lista não obriga a tirá-lo) e guarda o nome e a
+ * unidade que tinha. A recusa diz QUAL etapa e a linha (`indice`).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId
- * @param {Array<Record<string, any>>} etapasDoModelo
+ * @param {{ordem: number, id?: string, pede_produto: boolean}} etapa
+ * @param {unknown} entrada lista de `{produto_id, dose_por_ha}`
+ * @param {Array<Record<string, any>>} [jaPrevistos] os produtos previstos gravados na etapa (na troca)
+ * @returns {Promise<Array<{ordem: number, produto_id: string, produto_nome: string, unidade: string, dose_por_ha: string}>>}
  */
-const produtosDaCopia = async (tx, clienteId, empresaId, etapasDoModelo) => {
-  const previstos = etapasDoModelo.flatMap((etapa) => (etapa.produtos ?? []).map((p) => ({ etapa, p })));
-  const ids = [...new Set(previstos.map(({ p }) => p.produto_id))];
-  const porId = new Map((await buscarProdutosPorId(tx, clienteId, ids)).map((p) => [p.id, p]));
-  const deFora = [...new Set(previstos.map(({ p }) => porId.get(p.produto_id)).filter((p) => p && p.empresa_id !== empresaId).map((p) => p.nome_produto))];
-  const porNome = new Map((await buscarProdutosPorNome(tx, clienteId, empresaId, deFora)).map((p) => /** @type {[string, any]} */ ([p.nome_produto.toLocaleUpperCase('pt-BR'), p])));
+export const conferirProdutosPrevistos = async (tx, clienteId, empresaId, etapa, entrada, jaPrevistos = []) => {
+  const lista = Array.isArray(entrada) ? entrada : [];
+  if (lista.length === 0) return [];
+  const onde = { etapa: etapa.ordem, ...(etapa.id ? { etapa_id: etapa.id } : {}) };
+  if (!etapa.pede_produto) throw processoAreaInvalido('produto_nao_pedido', onde);
+  if (lista.length > PRODUTOS_PREVISTOS_POR_ETAPA_MAX) throw processoAreaInvalido('produtos_previstos_demais', onde);
+  const vistos = new Set();
+  const pedidas = lista.map((item, indice) => {
+    const produtoId = String(item?.produto_id ?? '').trim();
+    const dose = String(item?.dose_por_ha ?? '').trim();
+    if (!PADRAO_DOSE_PREVISTA.test(dose) || !(Number(dose) > 0)) throw processoAreaInvalido('produto_dose_invalida', { ...onde, indice });
+    if (vistos.has(produtoId)) throw processoAreaInvalido('produto_repetido', { ...onde, indice });
+    vistos.add(produtoId);
+    return { produtoId, dose, indice };
+  });
+  const porId = new Map((await buscarProdutosPorId(tx, clienteId, [...vistos])).map((p) => [p.id, p]));
+  const gravados = new Map(jaPrevistos.map((p) => [p.produto_id, p]));
+  return pedidas.map(({ produtoId, dose, indice }, posicao) => {
+    const produto = porId.get(produtoId);
+    if (!produto || produto.empresa_id !== empresaId) throw processoAreaInvalido('produto_inexistente', { ...onde, indice });
+    const gravado = gravados.get(produtoId);
+    if (!produto.ativo && !gravado) throw processoAreaInvalido('produto_inativo', { ...onde, indice });
+    return {
+      ordem: posicao + 1,
+      produto_id: produto.id,
+      // O que já estava previsto guarda o nome e a unidade de quando foi previsto (nada é recalculado).
+      produto_nome: gravado?.produto_nome ?? produto.nome_produto,
+      unidade: gravado?.unidade ?? (produto.unidade_principal_estoque || 'KG'),
+      dose_por_ha: dose,
+    };
+  });
+};
+
+/**
+ * Os produtos do corpo do criar, separados por etapa do modelo (`etapa` = a ordem da etapa no modelo) e conferidos.
+ * Etapa que o modelo não tem é recusada dizendo o número.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId
+ * @param {Array<Record<string, any>>} etapasDoModelo @param {unknown} entrada
+ * @returns {Promise<Map<number, Awaited<ReturnType<typeof conferirProdutosPrevistos>>>>}
+ */
+const produtosPrevistosDoCorpo = async (tx, clienteId, empresaId, etapasDoModelo, entrada) => {
+  const lista = Array.isArray(entrada) ? entrada : [];
   /** @type {Map<number, Array<Record<string, any>>>} */
-  const produtosPorEtapa = new Map();
-  const avisos = [];
-  for (const { etapa, p } of previstos) {
-    const original = porId.get(p.produto_id);
-    const alvo = !original ? null : original.empresa_id === empresaId ? (original.ativo ? original : null) : porNome.get(original.nome_produto.toLocaleUpperCase('pt-BR')) ?? null;
-    const lista = produtosPorEtapa.get(etapa.ordem) ?? [];
-    if (!alvo || lista.some((l) => l.produto_id === alvo.id)) {
-      avisos.push({ tipo: 'produto_nao_copiado', etapa: etapa.ordem, tipo_atividade_nome: etapa.tipoAtividade?.nome ?? etapa.tipo_atividade_nome, produto_nome: original?.nome_produto ?? null });
-      continue;
-    }
-    lista.push({ ordem: lista.length + 1, produto_id: alvo.id, produto_nome: alvo.nome_produto, unidade: alvo.unidade_principal_estoque || 'KG', dose_por_ha: p.dose_por_ha });
-    produtosPorEtapa.set(etapa.ordem, lista);
+  const pedidosPorEtapa = new Map();
+  for (const item of lista) {
+    const ordem = Number(item?.etapa);
+    if (!etapasDoModelo.some((e) => e.ordem === ordem)) throw processoAreaInvalido('produto_etapa_inexistente', { etapa: ordem });
+    pedidosPorEtapa.set(ordem, [...(pedidosPorEtapa.get(ordem) ?? []), item]);
   }
-  return { produtosPorEtapa, avisos };
+  const resultado = new Map();
+  for (const etapa of etapasDoModelo) {
+    const pedidos = pedidosPorEtapa.get(etapa.ordem);
+    if (!pedidos) continue;
+    const linhas = await conferirProdutosPrevistos(tx, clienteId, empresaId, { ordem: etapa.ordem, pede_produto: Boolean(etapa.tipoAtividade?.pede_produto) }, pedidos);
+    resultado.set(etapa.ordem, linhas);
+  }
+  return resultado;
 };
 
 /**
@@ -361,7 +409,9 @@ export const listar = async (contexto, filtros = {}) => {
 /**
  * Aplica o modelo nas áreas. Confere tudo antes de gravar e recusa dizendo QUAL etapa ou QUAL área.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
- * @param {{modelo_processo_id: string, area_ids: string[], data_inicio: string, area_trabalhada_ha?: number, observacao?: string|null}} entrada
+ * @param {{modelo_processo_id: string, area_ids: string[], data_inicio: string, area_trabalhada_ha?: number, observacao?: string|null,
+ *   produtos?: Array<{etapa: number, produto_id: string, dose_por_ha: string}>}} entrada
+ *   `produtos`: os produtos previstos digitados, pela ordem da etapa no modelo; valem para todas as áreas escolhidas.
  */
 export const criar = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -408,8 +458,9 @@ export const criar = async (contexto, entrada) => {
         });
       }
 
-      // A cópia das etapas, igual para todas as áreas (todas da mesma fazenda).
-      const { produtosPorEtapa, avisos } = await produtosDaCopia(tx, auth.clienteId, empresaId, modelo.etapas);
+      // A cópia das etapas, igual para todas as áreas (todas da mesma fazenda). Nada de produto vem do modelo: os
+      // produtos previstos são os digitados no corpo (uma cópia por área, na mesma transação).
+      const produtosPorEtapa = await produtosPrevistosDoCorpo(tx, auth.clienteId, empresaId, modelo.etapas, entrada.produtos);
       const etapas = modelo.etapas.map((etapa) => ({
         ordem: etapa.ordem,
         tipo_atividade_id: etapa.tipo_atividade_id,
@@ -439,7 +490,7 @@ export const criar = async (contexto, entrada) => {
         );
         const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), await hojeParaMostrar(tx, auth.clienteId, area.empresa_id));
         await registrarEvento(contexto, { acao: 'create', entidade: 'ProcessoArea', entidadeId: id, dadosNovos: publico }, tx);
-        criados.push(avisos.length ? { ...publico, avisos } : publico);
+        criados.push(publico);
       }
       return criados;
     });
@@ -516,6 +567,56 @@ export const atualizar = async (contexto, id, entrada) => {
     await registrarEvento(
       contexto,
       { acao: 'update', entidade: 'ProcessoArea', entidadeId: id, dadosAnteriores: comoProcessoAreaPublico(anterior, hoje), dadosNovos: publico },
+      tx
+    );
+    return publico;
+  });
+};
+
+/**
+ * Troca a lista inteira de produtos previstos de uma etapa do planejamento (incluir, trocar a dose e tirar). Só com o
+ * planejamento ABERTO e a etapa nem FEITA nem PULADA; as regras são as do criar (`conferirProdutosPrevistos`). Os
+ * apontamentos já lançados não mudam.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {string} id @param {string} etapaId @param {{produtos?: Array<{produto_id: string, dose_por_ha: string}>}} entrada
+ */
+export const trocarProdutosPrevistos = async (contexto, id, etapaId, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const prisma = getPrismaClient();
+
+  return prisma.$transaction(async (tx) => {
+    await travarProcessoArea(tx, auth.clienteId, id);
+    const anterior = await buscarProcessoArea(auth.clienteId, id, tx);
+    if (!anterior) throw processoAreaNotFound();
+    exigirProcessoAberto(anterior);
+    const etapa = (anterior.etapas ?? []).find((e) => e.id === etapaId);
+    if (!etapa) throw processoAreaNotFound('etapa não encontrada neste processo');
+    const onde = { etapa: etapa.ordem, etapa_id: etapa.id };
+    if (etapa.situacao === 'FEITA') throw processoAreaInvalido('produtos_etapa_feita', onde);
+    if (etapa.situacao === 'PULADA') throw processoAreaInvalido('produtos_etapa_pulada', onde);
+    const jaPrevistos = Array.isArray(etapa.produtos) ? etapa.produtos : [];
+    const linhas = await conferirProdutosPrevistos(
+      tx,
+      auth.clienteId,
+      anterior.empresa_id,
+      { ordem: etapa.ordem, id: etapa.id, pede_produto: Boolean(etapa.tipoAtividade?.pede_produto) },
+      entrada?.produtos,
+      jaPrevistos
+    );
+    await trocarProdutosPrevistosDaEtapa(tx, auth.clienteId, etapa.id, linhas);
+    await atualizarProcessoAreaPorId(tx, auth.clienteId, id, { updatedAt: new Date() });
+
+    const hoje = await hojeParaMostrar(tx, auth.clienteId, anterior.empresa_id);
+    const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, id, tx), hoje);
+    await registrarEvento(
+      contexto,
+      {
+        acao: 'update',
+        entidade: 'ProcessoAreaEtapa',
+        entidadeId: etapa.id,
+        dadosAnteriores: { produtos_previstos: jaPrevistos.map(comoProdutoPrevistoPublico) },
+        dadosNovos: { produtos_previstos: publico.etapas.find((e) => e.id === etapa.id)?.produtos_previstos ?? [] },
+      },
       tx
     );
     return publico;

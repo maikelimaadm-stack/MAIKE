@@ -242,9 +242,9 @@ describe("ATIVIDADES-B — formulário do Modelo de processo", () => {
       descricao: null,
       ativo: true,
       etapas: [
-        { tipo_atividade_id: "t1", dias_apos_anterior: 0, observacao: null, produtos: [] },
-        { tipo_atividade_id: "t7", dias_apos_anterior: 1, observacao: "SEM GADO", produtos: [] },
-        { tipo_atividade_id: "t2", dias_apos_anterior: 15, observacao: null, produtos: [] },
+        { tipo_atividade_id: "t1", dias_apos_anterior: 0, observacao: null },
+        { tipo_atividade_id: "t7", dias_apos_anterior: 1, observacao: "SEM GADO" },
+        { tipo_atividade_id: "t2", dias_apos_anterior: 15, observacao: null },
       ],
     });
   });
@@ -253,8 +253,8 @@ describe("ATIVIDADES-B — formulário do Modelo de processo", () => {
     expect(corpoDeEnvio({ id: "mp1", nome: "X", quantidade_etapas: 7, etapas: REFORMA.etapas.slice(0, 2) })).toEqual({
       nome: "X",
       etapas: [
-        { tipo_atividade_id: "t1", dias_apos_anterior: 0, observacao: null, produtos: [] },
-        { tipo_atividade_id: "t2", dias_apos_anterior: 15, observacao: null, produtos: [] },
+        { tipo_atividade_id: "t1", dias_apos_anterior: 0, observacao: null },
+        { tipo_atividade_id: "t2", dias_apos_anterior: 15, observacao: null },
       ],
     });
   });
@@ -307,11 +307,39 @@ describe("ATIVIDADES-B — mensagens dos erros", () => {
   });
 });
 
-describe("ATIVIDADES-E1 — produtos previstos no envio do modelo", () => {
-  it("a porta manda produto e dose em texto com ponto; linha sem produto não vai", () => {
-    const corpo = corpoDeEnvio({
-      etapas: [{ tipo_atividade_id: "t5", dias_apos_anterior: 0, produtos: [{ produto_id: "p1", dose_por_ha: "2,5", produto_nome: "UREIA" }, { produto_id: "", dose_por_ha: "1" }] }],
-    });
-    expect(corpo.etapas[0].produtos).toEqual([{ produto_id: "p1", dose_por_ha: "2.5" }]);
+describe("Modelo de processo sem produtos — o modelo é só a atividade", () => {
+  const TIPOS_COM_PRODUTO = TIPOS.map((t) => (t.id === "t5" ? { ...t, pede_produto: true } : t));
+  /** Um modelo gravado antes, com produto previsto na etapa de Adubação (o servidor não devolve mais; a tela ignora). */
+  const ANTIGO = {
+    ...REFORMA,
+    etapas: REFORMA.etapas.map((e) =>
+      e.tipo_atividade_id === "t5"
+        ? { ...e, pede_produto: true, produtos: [{ id: "pp1", ordem: 1, produto_id: "p1", produto_nome: "UREIA", unidade: "KG", dose_por_ha: 2.5 }] }
+        : e,
+    ),
+  };
+
+  it("o formulário não mostra produto nem dose, nem na etapa cujo tipo pede produto", () => {
+    render(<FormularioModeloProcesso initialData={ANTIGO} tiposAtividade={TIPOS_COM_PRODUTO} onSubmit={vi.fn()} isEditing />);
+    expect(etapas()).toHaveLength(7);
+    expect(screen.queryByText(/produtos previstos/i)).toBeNull();
+    expect(screen.queryByText(/dose/i)).toBeNull();
+    expect(screen.queryByText(/incluir produto/i)).toBeNull();
+    expect(screen.queryByText("UREIA")).toBeNull();
+    expect(screen.queryAllByTestId(/produto/)).toHaveLength(0);
+    expect(screen.queryAllByRole("combobox", { name: /produto/i })).toHaveLength(0);
+  });
+
+  it("salvar não manda `produtos` (só tipo, dias e observação em cada etapa)", () => {
+    const onSubmit = vi.fn();
+    render(<FormularioModeloProcesso initialData={ANTIGO} tiposAtividade={TIPOS_COM_PRODUTO} onSubmit={onSubmit} isEditing />);
+    enviar();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const dados = onSubmit.mock.calls[0][0];
+    expect(dados.etapas).toHaveLength(7);
+    for (const etapa of dados.etapas) {
+      expect(Object.keys(etapa).sort()).toEqual(["dias_apos_anterior", "observacao", "tipo_atividade_id"]);
+    }
+    expect(dados.etapas[4]).toEqual({ tipo_atividade_id: "t5", dias_apos_anterior: 5, observacao: "" });
   });
 });

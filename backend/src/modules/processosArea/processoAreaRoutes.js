@@ -2,6 +2,8 @@
  * Rotas do Processo na área (ATIVIDADES-C). Espelho das de ModeloProcesso. Só com internet: sem fila offline.
  * ATIVIDADES-D: lançar, editar e excluir apontamento; pular, desfazer pulo e reabrir etapa. Toda escrita devolve o
  * processo inteiro, já com a situação recalculada. O corpo nunca leva situação, empresa nem usuário.
+ * Produtos previstos do planejamento: digitados no criar (`produtos`, pela ordem da etapa no modelo) e trocados depois,
+ * etapa a etapa (`PUT /processos-area/:id/etapas/:etapaId/produtos`). O modelo não traz produto.
  */
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
@@ -12,7 +14,7 @@ import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoq
 import { opcoesProdutos, opcoesLocais } from '../estoqueEntradas/entradaEstoqueService.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { leituraDaMaquina, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
-import { listar, criar, atualizar, cancelar, excluir } from './processoAreaService.js';
+import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, PRODUTOS_PREVISTOS_POR_ETAPA_MAX } from './processoAreaService.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
@@ -37,6 +39,28 @@ const LISTAR_SCHEMA = {
   },
 };
 
+/**
+ * A dose por ha do produto previsto: TEXTO decimal (nunca número do JSON). "Maior que zero, até 4 casas" é conferido no
+ * serviço, com a frase que diz a etapa (422).
+ */
+const DOSE_POR_HA = Object.freeze({ type: 'string', maxLength: 32 });
+
+/** Produto previsto no criar: a etapa é a ordem dela no modelo (1, 2, 3…). Vale para todas as áreas escolhidas. */
+const PRODUTO_PREVISTO_DO_CRIAR = Object.freeze({
+  type: 'object',
+  required: ['etapa', 'produto_id', 'dose_por_ha'],
+  additionalProperties: false,
+  properties: { etapa: { type: 'integer', minimum: 1, maximum: 1000 }, produto_id: ID_TEXTO, dose_por_ha: DOSE_POR_HA },
+});
+
+/** Produto previsto na troca da lista de uma etapa. O teto de 20 por etapa é conferido no serviço (422). */
+const PRODUTO_PREVISTO = Object.freeze({
+  type: 'object',
+  required: ['produto_id', 'dose_por_ha'],
+  additionalProperties: false,
+  properties: { produto_id: ID_TEXTO, dose_por_ha: DOSE_POR_HA },
+});
+
 const CRIAR_SCHEMA = {
   body: {
     type: 'object',
@@ -48,6 +72,7 @@ const CRIAR_SCHEMA = {
       data_inicio: DATA,
       area_trabalhada_ha: AREA_TRABALHADA,
       observacao: OBSERVACAO,
+      produtos: { type: 'array', maxItems: 1000, items: PRODUTO_PREVISTO_DO_CRIAR },
     },
   },
 };
@@ -249,6 +274,30 @@ const PULAR_SCHEMA = {
 
 const ETAPA_SEM_CORPO_SCHEMA = { params: ID_ETAPA };
 
+/** Troca a lista inteira de produtos previstos da etapa (lista vazia tira todos). */
+const PRODUTOS_PREVISTOS_SCHEMA = {
+  params: ID_ETAPA,
+  body: {
+    type: 'object',
+    required: ['produtos'],
+    additionalProperties: false,
+    // Um a mais que o teto: o serviço recusa com a frase que diz a etapa (422), não o schema (400).
+    properties: { produtos: { type: 'array', maxItems: PRODUTOS_PREVISTOS_POR_ETAPA_MAX + 1, items: PRODUTO_PREVISTO } },
+  },
+};
+
+/** A dose do produto previsto só como TEXTO decimal (o número do JSON já chega corrompido pelo float). @param {any} request */
+const recusarDoseNumero = async (request) => {
+  const corpo = request.body && typeof request.body === 'object' ? request.body : {};
+  for (const item of Array.isArray(corpo.produtos) ? corpo.produtos : []) {
+    if (item && typeof item === 'object' && item.dose_por_ha !== undefined && item.dose_por_ha !== null && typeof item.dose_por_ha !== 'string') {
+      throw new AppError('REQUEST_VALIDATION_FAILED', 'a dose por ha do produto previsto deve ser texto decimal (ex.: "2.5"), nunca número', {
+        details: { field: 'dose_por_ha', reason: 'valor_deve_ser_texto', campo: 'dose_por_ha', lista: 'produtos' },
+      });
+    }
+  }
+};
+
 /** @param {unknown} valor @returns {any} */
 const comoObjeto = (valor) => valor ?? {};
 
@@ -320,7 +369,7 @@ export const registrarProcessoAreaRoutes = async (app) => {
     return listar(request.contexto, comoObjeto(request.query));
   });
 
-  app.post('/processos-area', { onRequest: [app.autenticar], preHandler: [guarda.criar], schema: CRIAR_SCHEMA }, async (request, reply) => {
+  app.post('/processos-area', { onRequest: [app.autenticar], preValidation: [recusarDoseNumero], preHandler: [guarda.criar], schema: CRIAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const processos = await criar(request.contexto, comoObjeto(request.body));
     return reply.status(201).send(processos);
@@ -394,6 +443,18 @@ export const registrarProcessoAreaRoutes = async (app) => {
       exigirAuthContext(request.contexto.auth);
       const { id, etapaId } = /** @type {{id: string, etapaId: string}} */ (request.params);
       return desfazerPulo(request.contexto, id, etapaId);
+    }
+  );
+
+  // Os produtos previstos da etapa do planejamento: troca a lista inteira (incluir, trocar a dose, tirar). Mesma guarda
+  // de editar o processo.
+  app.put(
+    '/processos-area/:id/etapas/:etapaId/produtos',
+    { onRequest: [app.autenticar], preValidation: [recusarDoseNumero], preHandler: [guarda.editar], schema: PRODUTOS_PREVISTOS_SCHEMA },
+    async (request) => {
+      exigirAuthContext(request.contexto.auth);
+      const { id, etapaId } = /** @type {{id: string, etapaId: string}} */ (request.params);
+      return trocarProdutosPrevistos(request.contexto, id, etapaId, comoObjeto(request.body));
     }
   );
 

@@ -276,7 +276,16 @@ export const reabrirEtapaProcessoArea = async (id, etapaId) => {
   return runProviderCall(() => processoAreaPort.reabrirEtapa(id, etapaId), { ...contexto, details: { id, etapaId } });
 };
 
-// ── ATIVIDADES-E1: as opções do formulário (produto da fazenda e depósito) para o modelo e o Lançar. ──
+/** Troca a lista inteira de produtos previstos da etapa do planejamento; devolve o processo inteiro. */
+export const trocarProdutosPrevistosProcessoArea = async (id, etapaId, produtos) => {
+  const contexto = ctx('trocarProdutosPrevistosProcessoArea');
+  assertArgument(isId(id), 'id', contexto);
+  assertArgument(isId(etapaId), 'etapaId', contexto);
+  assertArgument(Array.isArray(produtos), 'produtos', contexto);
+  return runProviderCall(() => processoAreaPort.trocarProdutosPrevistos(id, etapaId, produtos), { ...contexto, details: { id, etapaId } });
+};
+
+// ── ATIVIDADES-E1: as opções do formulário (produto da fazenda e depósito) para o planejamento e o Lançar. ──
 
 /** @param {string} empresaId */
 export const listarOpcoesProdutosProcesso = async (empresaId) => {

@@ -226,24 +226,17 @@ const MENSAGENS_MODELO_PROCESSO_INVALIDO = Object.freeze({
   nao_encontrado: 'o tipo de atividade não foi encontrado: escolha outro',
   inativo: 'o tipo de atividade está inativo: troque a etapa',
   incompativel: 'o tipo de atividade não serve para o "Vale para" do modelo: troque a etapa',
-  // ATIVIDADES-E1: os produtos previstos da etapa.
-  produto_nao_pedido: 'o tipo de atividade desta etapa não pede produto: tire os produtos',
-  produtos_demais: 'no máximo 20 produtos previstos por etapa',
-  produto_inexistente: 'o produto não foi encontrado: escolha outro',
-  produto_inativo: 'o produto está inativo: escolha outro',
-  produto_repetido: 'o mesmo produto aparece duas vezes: deixe uma só',
-  dose_invalida: 'a dose por ha precisa ser maior que zero, com até 4 casas',
 });
 
 /**
  * ATIVIDADES-B — regra do Modelo de processo recusada. A frase diz QUAL etapa (`details.etapa`).
  * Tipo de atividade de outro tenant é `nao_encontrado`, como o inexistente (sem oráculo).
- * @param {'sem_etapas'|'nao_encontrado'|'inativo'|'incompativel'|'produto_nao_pedido'|'produtos_demais'|'produto_inexistente'|'produto_inativo'|'produto_repetido'|'dose_invalida'} reason
+ * @param {'sem_etapas'|'nao_encontrado'|'inativo'|'incompativel'} reason
  * @param {number} [etapa] número da etapa (1..n)
  */
 export const modeloProcessoInvalido = (reason, etapa) => {
   const frase = MENSAGENS_MODELO_PROCESSO_INVALIDO[reason] ?? 'modelo de processo recusado';
-  const field = reason === 'sem_etapas' ? 'etapas' : reason.startsWith('produto') || reason === 'dose_invalida' ? 'produtos' : 'tipo_atividade_id';
+  const field = reason === 'sem_etapas' ? 'etapas' : 'tipo_atividade_id';
   return new AppError(
     'MODELO_PROCESSO_INVALIDO',
     `${etapa ? `etapa ${etapa}: ` : ''}${frase}; nada foi gravado`,
@@ -310,6 +303,13 @@ const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
   par_duplicado: 'o mesmo produto aparece duas vezes saindo do mesmo depósito: junte numa linha só',
   operation_id_obrigatorio: 'o lançamento com produto, máquina ou mão de obra precisa da operation_id',
   data_com_produto: 'o apontamento tem produto: para mudar a data, exclua e lance de novo',
+  // Os produtos previstos da etapa do planejamento (digitados no criar ou trocados depois).
+  produto_etapa_inexistente: 'o modelo não tem esta etapa: confira o número da etapa dos produtos previstos',
+  produtos_previstos_demais: 'no máximo 20 produtos previstos por etapa',
+  produto_repetido: 'o mesmo produto aparece duas vezes nos produtos previstos: deixe uma só',
+  produto_dose_invalida: 'a dose por ha precisa ser maior que zero, com até 4 casas',
+  produtos_etapa_feita: 'a etapa já está feita: os produtos previstos não mudam',
+  produtos_etapa_pulada: 'a etapa foi pulada: desfaça o pulo antes de mudar os produtos previstos',
   // ATIVIDADES-E2 — máquina e mão de obra do apontamento.
   maquina_nao_pedida: 'o tipo de atividade desta etapa não pede máquina: tire as máquinas',
   maquinas_demais: 'no máximo 10 máquinas por lançamento',

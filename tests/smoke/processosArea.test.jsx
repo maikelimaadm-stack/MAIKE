@@ -33,6 +33,7 @@ const servicos = vi.hoisted(() => ({
   pularEtapa: vi.fn(),
   desfazerPuloEtapa: vi.fn(),
   reabrirEtapa: vi.fn(),
+  trocarProdutosPrevistos: vi.fn(),
   listarProdutosParaProcesso: async () => [],
   listarDepositosParaProcesso: async () => [],
   // ATIVIDADES-E2
@@ -745,6 +746,30 @@ describe("ATIVIDADES-D — tela Processos: lançar, editar e excluir", () => {
     fireEvent.click(screen.getByTestId("processo-etapa-3-desfazer-pulo"));
     fireEvent.click(await screen.findByTestId("confirmar-etapa-confirmar"));
     await waitFor(() => expect(servicos.desfazerPuloEtapa).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e4" }));
+  });
+
+  it("planejamento: Produtos previstos da etapa que pede produto abre a janela e grava a lista pela porta", async () => {
+    const comPrevisto = comLancamentos();
+    comPrevisto.etapas[1] = {
+      ...comPrevisto.etapas[1],
+      pede_produto: true,
+      produtos_previstos: [{ id: "pp1", ordem: 1, produto_id: "p1", produto_nome: "UREIA", unidade: "KG", dose_por_ha: 2 }],
+    };
+    // A etapa feita que pede produto não oferece a edição.
+    comPrevisto.etapas[0] = { ...comPrevisto.etapas[0], pede_produto: true, produtos_previstos: [] };
+    servicos.trocarProdutosPrevistos.mockResolvedValue(comPrevisto);
+    montar([comPrevisto]);
+    await abrirProcesso();
+    expect(screen.queryByTestId("processo-etapa-0-produtos-previstos")).toBeNull();
+    expect(celula(1, "previsto-0")).toBe("UREIA 2 KG/ha · total 120 KG");
+    fireEvent.click(screen.getByTestId("processo-etapa-1-produtos-previstos"));
+    fireEvent.change(await screen.findByTestId("produtos-previstos-0-dose"), { target: { value: "2,5" } });
+    fireEvent.click(screen.getByTestId("produtos-previstos-gravar"));
+    await waitFor(() =>
+      expect(servicos.trocarProdutosPrevistos).toHaveBeenCalledWith({ processoId: "pa1", etapaId: "e2", produtos: [{ produto_id: "p1", dose_por_ha: "2,5" }] }),
+    );
+    await waitFor(() => expect(screen.queryByTestId("dialogo-produtos-previstos")).toBeNull());
+    expect(avisos.success).toHaveBeenCalledWith("Sucesso", "Produtos previstos gravados");
   });
 });
 
