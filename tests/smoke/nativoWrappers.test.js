@@ -142,7 +142,9 @@ describe("dataNativaIos", () => {
     expect(nativo.min).toBe("2026-01-01");
     expect(nativo.max).toBe("2026-12-31");
     expect(nativo.value).toBe("2026-03-05");
-    expect(HTMLInputElement.prototype.showPicker).toHaveBeenCalled();
+    // abre pelo foco no campo de data do sistema; com o foco, o seletor não é pedido de novo (D-PROD-469)
+    expect(document.activeElement).toBe(nativo);
+    expect(HTMLInputElement.prototype.showPicker).not.toHaveBeenCalled();
     expect(aoClickReact).not.toHaveBeenCalled();
     nativo.value = "2026-07-09";
     nativo.dispatchEvent(new Event("change"));
