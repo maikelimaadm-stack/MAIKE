@@ -3,7 +3,7 @@
 **FATIA E1 — Produto, dose e baixa no estoque · `claude/atividades-e1-produto-estoque` · PR #564**
 
 A etapa cujo Tipo de atividade "pede produto" passa a ter produtos. O modelo guarda a dose por ha, o processo copia, e
-o lançamento grava o total real gasto: **o estoque baixa sozinho**, na mesma transação. Decisão: **D-PROD-470**.
+o lançamento grava o total real gasto: **o estoque baixa sozinho**, na mesma transação. Decisão: **D-PROD-471**.
 Contrato: [`MAIKE-ATIVIDADES-E1-CONTRATO.md`](./MAIKE-ATIVIDADES-E1-CONTRATO.md).
 
 ## 1. O que foi feito
@@ -139,4 +139,4 @@ A hospedagem não aplica migrations (D-PROD-28).
 
 ## 7. Decisão
 
-**D-PROD-470** em [`DECISIONS.md`](./DECISIONS.md). Missão ativa em [`CURRENT-STATE.md`](./CURRENT-STATE.md).
+**D-PROD-471** em [`DECISIONS.md`](./DECISIONS.md). Missão ativa em [`CURRENT-STATE.md`](./CURRENT-STATE.md).
