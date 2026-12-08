@@ -4,7 +4,8 @@
  *       (src/lib/nativo/areaSeguraIos.js, D-PROD-461); o index.html fica sem ele, então site e Android não mudam.
  *   S2: a casca do app (Layout) continua com a classe safe-area-top e a regra
  *       `.safe-area-top { padding-top: env(safe-area-inset-top) }`, que empurra o cabeçalho para baixo do entalhe.
- *   S3: a barra de baixo Cancelar/Salvar do celular continua respeitando a área segura de baixo.
+ *   S3: no celular não há par Cancelar/Salvar embaixo (D-PROD-467): o ✓ e o ✕ ficam no cabeçalho, que já
+ *       desce abaixo da área segura do topo (S2).
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
@@ -28,10 +29,10 @@ describe("Área segura do topo (D-PROD-462)", () => {
     expect(layout).toMatch(/\.safe-area-top\s*\{\s*padding-top:\s*env\(safe-area-inset-top\)/);
   });
 
-  it("S3: barra de baixo Cancelar/Salvar respeita a área segura de baixo", () => {
-    const css = ler("src/styles/ds-vidro.css");
-    const i = css.indexOf(":where(.ds-barra-baixo):");
-    expect(i).toBeGreaterThan(-1);
-    expect(css.slice(i, i + 400)).toMatch(/bottom:\s*calc\([^)]*env\(safe-area-inset-bottom/);
+  it("S3: sem par Cancelar/Salvar embaixo; o ✓ e o ✕ ficam no cabeçalho (D-PROD-467)", () => {
+    expect(ler("src/styles/ds-vidro.css")).not.toContain("ds-barra-baixo");
+    const layout = ler("src/Layout.jsx");
+    expect(layout).not.toContain("ds-barra-baixo");
+    expect(layout).toMatch(/className="mk-mhdr mk-mhdr--edit md:hidden"/);
   });
 });
