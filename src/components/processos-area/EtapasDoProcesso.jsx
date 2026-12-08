@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import { textoDaMaquina, textoDaPessoa } from "@/components/processos-area/SecoesRecursos";
 import {
   BOTAO_TOQUE,
   ETAPA_FEITA,
@@ -237,6 +238,16 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                   {Array.isArray(a?.produtos) && a.produtos.length ? (
                                     <span className="block normal-case text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={`processo-etapa-${n}-apontamento-${k}-produtos`}>
                                       {a.produtos.map(textoDoGasto).join(" · ")}
+                                    </span>
+                                  ) : null}
+                                  {Array.isArray(a?.maquinas) && a.maquinas.length ? (
+                                    <span className="block normal-case text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={`processo-etapa-${n}-apontamento-${k}-maquinas`}>
+                                      {a.maquinas.map(textoDaMaquina).join(" · ")}
+                                    </span>
+                                  ) : null}
+                                  {Array.isArray(a?.mao_de_obra) && a.mao_de_obra.length ? (
+                                    <span className="block normal-case text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={`processo-etapa-${n}-apontamento-${k}-mao-de-obra`}>
+                                      {a.mao_de_obra.map(textoDaPessoa).join(" · ")}
                                     </span>
                                   ) : null}
                                 </td>

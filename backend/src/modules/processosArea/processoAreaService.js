@@ -125,6 +125,29 @@ const comoApontamentoPublico = (a) => ({
     valor_total: numeroOuNulo(l.movimento?.valor_total),
     movimento_numero: l.movimento?.numero_movimentacao ?? null,
   })),
+  // ATIVIDADES-E2: as máquinas (leitura inicial → final, o uso na unidade do medidor) e a mão de obra.
+  maquinas: (Array.isArray(a.maquinas) ? a.maquinas : []).map((l) => ({
+    id: l.id,
+    ordem: l.ordem,
+    bem_id: l.bem_id,
+    bem_nome: l.bem?.nome ?? null,
+    codigo_frota: l.bem?.codigo_frota ?? null,
+    implemento_bem_id: l.implemento_bem_id ?? null,
+    implemento_nome: l.implemento?.nome ?? null,
+    medidor_tipo: l.medidor_tipo,
+    medidor_unidade: l.medidor_unidade ?? null,
+    leitura_inicial: numeroOuNulo(l.leitura_inicial),
+    leitura_final: numeroOuNulo(l.leitura_final),
+    uso: numeroOuNulo(l.uso),
+  })),
+  mao_de_obra: (Array.isArray(a.maoObra) ? a.maoObra : []).map((l) => ({
+    id: l.id,
+    ordem: l.ordem,
+    parceiro_id: l.parceiro_id,
+    parceiro_nome: l.parceiro?.nome ?? null,
+    unidade: l.unidade,
+    quantidade: numeroOuNulo(l.quantidade),
+  })),
 });
 
 /** ATIVIDADES-E1. @param {Record<string, any>} p */
@@ -164,6 +187,8 @@ export const comoProcessoAreaPublico = (registro, hoje = null) => {
       tipo_atividade_nome: etapa.tipo_atividade_nome,
       medido_em: medidoEm,
       pede_produto: Boolean(etapa.tipoAtividade?.pede_produto),
+      pede_maquina: Boolean(etapa.tipoAtividade?.pede_maquina),
+      pede_mao_de_obra: Boolean(etapa.tipoAtividade?.pede_mao_de_obra),
       produtos_previstos: (Array.isArray(etapa.produtos) ? etapa.produtos : []).map(comoProdutoPrevistoPublico),
       dias_apos_anterior: etapa.dias_apos_anterior,
       observacao: etapa.observacao ?? null,

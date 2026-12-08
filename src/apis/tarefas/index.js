@@ -42,6 +42,8 @@ export {
   reabrirEtapaProcessoArea,
   listarOpcoesProdutosProcesso,
   listarOpcoesLocaisProcesso,
+  listarOpcoesRecursosProcesso,
+  lerLeituraMaquinaProcesso,
   sincronizarReferenciasTarefa,
   HISTORICO_DEFAULT_ORDER,
   HISTORICO_DEFAULT_LIMIT,

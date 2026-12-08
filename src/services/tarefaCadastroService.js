@@ -41,6 +41,8 @@ import {
   reabrirEtapaProcessoArea,
   listarOpcoesProdutosProcesso,
   listarOpcoesLocaisProcesso,
+  listarOpcoesRecursosProcesso,
+  lerLeituraMaquinaProcesso,
   sincronizarReferenciasTarefa,
 } from '@/apis/tarefas';
 import { listAreas } from '@/apis/areas';
@@ -191,6 +193,16 @@ export const reabrirEtapa = ({ processoId, etapaId }) => reabrirEtapaProcessoAre
 /** @param {string} empresaId */
 export const listarProdutosParaProcesso = (empresaId) => listarOpcoesProdutosProcesso(empresaId);
 export const listarDepositosParaProcesso = () => listarOpcoesLocaisProcesso();
+
+// ATIVIDADES-E2 — máquinas e veículos, implementos e funcionários da fazenda; a leitura inicial da máquina na data.
+/** @param {string} empresaId */
+export const listarMaquinasParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('maquinas', empresaId);
+/** @param {string} empresaId */
+export const listarImplementosParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('implementos', empresaId);
+/** @param {string} empresaId */
+export const listarFuncionariosParaProcesso = (empresaId) => listarOpcoesRecursosProcesso('funcionarios', empresaId);
+/** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
+export const lerLeituraDaMaquina = (bemId, data, apontamentoId = null) => lerLeituraMaquinaProcesso(bemId, data, apontamentoId);
 
 /** As áreas da fazenda (ativas e inativas: a tela escolhe as que servem). @param {string} empresaId */
 export const listarAreasDaFazenda = async (empresaId) => {

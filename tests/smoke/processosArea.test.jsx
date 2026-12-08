@@ -33,6 +33,13 @@ const servicos = vi.hoisted(() => ({
   pularEtapa: vi.fn(),
   desfazerPuloEtapa: vi.fn(),
   reabrirEtapa: vi.fn(),
+  listarProdutosParaProcesso: async () => [],
+  listarDepositosParaProcesso: async () => [],
+  // ATIVIDADES-E2
+  listarMaquinasParaProcesso: async () => [],
+  listarImplementosParaProcesso: async () => [],
+  listarFuncionariosParaProcesso: async () => [],
+  lerLeituraDaMaquina: async () => null,
 }));
 vi.mock("@/services/tarefaCadastroService", () => servicos);
 vi.mock("@/hooks/useGestaoSessao", () => ({ useEmpresaRealSelecionadaId: () => "emp-1" }));
@@ -779,5 +786,133 @@ describe("ATIVIDADES-E1 — Lançar com produto (o estoque baixa)", () => {
 
   it("sem produto o corpo não leva produtos nem operation_id", () => {
     expect(corpoDoApontamento({ data: "2027-01-25", quantidade: 4, produtos: [] })).not.toHaveProperty("produtos");
+  });
+});
+
+describe("ATIVIDADES-E2 — Lançar com máquina e mão de obra", () => {
+  const ETAPA_RECURSOS = { ...PD.etapas[1], pede_maquina: true, pede_mao_de_obra: true };
+  const MAQUINAS = [{ id: "b1", nome: "Trator", codigo_frota: null, medidor_tipo: "HORIMETRO", medidor_unidade: "h" }];
+  const FUNCIONARIOS = [
+    { id: "f1", nome: "João", funcionario_tipo: "DIARISTA" },
+    { id: "f2", nome: "Ana", funcionario_tipo: "MENSALISTA" },
+  ];
+  const leitura = (inicial, salto = "50.0000") =>
+    vi.fn().mockResolvedValue({ bem_id: "b1", medidor_tipo: "HORIMETRO", medidor_unidade: "h", leitura_inicial: inicial ? { leitura: inicial, data: "2027-01-01", origem: "CADASTRO" } : null, leitura_posterior: null, salto_maximo: salto });
+
+  it("a inicial vem sozinha; só a final é digitada; o salto grande pede confirmação; o corpo leva texto e operation_id", async () => {
+    const onConfirmar = vi.fn();
+    const lerLeitura = leitura("1000.0000");
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_RECURSOS} maquinasDaFazenda={MAQUINAS} lerLeitura={lerLeitura} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    fireEvent.click(screen.getByTestId("lancar-etapa-maquina-incluir"));
+    await waitFor(() => expect(screen.getByTestId("lancar-etapa-maquina-0-inicial-auto").textContent).toContain("1000 h"));
+    expect(lerLeitura).toHaveBeenCalledWith("b1", "2027-01-25", null);
+    expect(screen.queryByTestId("lancar-etapa-maquina-0-inicial")).toBeNull();
+    fireEvent.change(screen.getByTestId("lancar-etapa-maquina-0-final"), { target: { value: "1060" } });
+    expect(screen.getByTestId("lancar-etapa-maquina-0-uso").textContent).toContain("60 h");
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(onConfirmar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("lancar-etapa-maquina-0-salto"));
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    const corpo = corpoDoApontamento(onConfirmar.mock.calls[0][0]);
+    expect(corpo.maquinas).toEqual([{ bem_id: "b1", leitura_final: "1060", confirmar_salto: true }]);
+    expect(corpo.operation_id).toMatch(/^processo-/);
+    expect(corpo).not.toHaveProperty("mao_de_obra");
+  });
+
+  it("sem leitura até a data, a inicial é digitada e vai no corpo", async () => {
+    const onConfirmar = vi.fn();
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_RECURSOS} maquinasDaFazenda={MAQUINAS} lerLeitura={leitura(null, null)} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    fireEvent.click(screen.getByTestId("lancar-etapa-maquina-incluir"));
+    const inicial = await screen.findByTestId("lancar-etapa-maquina-0-inicial");
+    fireEvent.change(screen.getByTestId("lancar-etapa-maquina-0-final"), { target: { value: "420" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(onConfirmar).not.toHaveBeenCalled();
+    expect(screen.getByText("Informe a leitura inicial")).toBeTruthy();
+    fireEvent.change(inicial, { target: { value: "400" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(corpoDoApontamento(onConfirmar.mock.calls[0][0]).maquinas).toEqual([{ bem_id: "b1", leitura_final: "420", leitura_inicial: "400" }]);
+  });
+
+  it("mão de obra: diarista abre em diárias; o corpo leva unidade e quantidade em texto", async () => {
+    const onConfirmar = vi.fn();
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_RECURSOS} funcionarios={FUNCIONARIOS} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    fireEvent.click(screen.getByTestId("lancar-etapa-pessoa-incluir"));
+    fireEvent.click(screen.getByRole("combobox", { name: "Pessoa 1" }));
+    fireEvent.click(await screen.findByRole("option", { name: "JOÃO" }));
+    expect(screen.getByLabelText("Quantidade da pessoa 1").closest("[data-testid='lancar-etapa-pessoa-0']").textContent).toContain("Diárias");
+    fireEvent.change(screen.getByTestId("lancar-etapa-pessoa-0-quantidade"), { target: { value: "32" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(onConfirmar).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId("lancar-etapa-pessoa-0-quantidade"), { target: { value: "1" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    const corpo = corpoDoApontamento(onConfirmar.mock.calls[0][0]);
+    expect(corpo.mao_de_obra).toEqual([{ parceiro_id: "f1", unidade: "DIARIA", quantidade: "1" }]);
+    expect(corpo.operation_id).toMatch(/^processo-/);
+  });
+
+  it("editar: sem mexer nas listas, elas não vão; mudar a data leva as máquinas de novo", async () => {
+    const AP_REC = {
+      ...AP2,
+      maquinas: [{ id: "m1", ordem: 1, bem_id: "b1", bem_nome: "Trator", implemento_bem_id: null, implemento_nome: null, medidor_tipo: "HORIMETRO", medidor_unidade: "h", leitura_inicial: 1000, leitura_final: 1008.5, uso: 8.5 }],
+      mao_de_obra: [{ id: "o1", ordem: 1, parceiro_id: "f2", parceiro_nome: "Ana", unidade: "HORA", quantidade: 6.5 }],
+    };
+    const onConfirmar = vi.fn();
+    const lerLeitura = leitura("1000.0000");
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_RECURSOS} apontamento={AP_REC} maquinasDaFazenda={MAQUINAS} funcionarios={FUNCIONARIOS} lerLeitura={lerLeitura} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    await waitFor(() => expect(lerLeitura).toHaveBeenCalledWith("b1", "2027-01-07", "ap2"));
+    expect(screen.getByTestId("lancar-etapa-maquina-0-final")).toHaveProperty("value", "1008,5");
+    fireEvent.change(screen.getByTestId("lancar-etapa-observacao"), { target: { value: "ok" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    const sem = corpoDaEdicaoDoApontamento(onConfirmar.mock.calls[0][0]);
+    expect(sem).not.toHaveProperty("maquinas");
+    expect(sem).not.toHaveProperty("mao_de_obra");
+    expect(sem).not.toHaveProperty("operation_id");
+    fireEvent.change(screen.getByTestId("lancar-etapa-pessoa-0-quantidade"), { target: { value: "7" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    const pessoa = corpoDaEdicaoDoApontamento(onConfirmar.mock.calls[1][0]);
+    expect(pessoa.mao_de_obra).toEqual([{ parceiro_id: "f2", unidade: "HORA", quantidade: "7" }]);
+    expect(pessoa).not.toHaveProperty("maquinas");
+  });
+
+  it("editar só a observação não confere de novo a máquina gravada, mesmo com leitura de hoje maior que a final", async () => {
+    // Outro lançamento do mesmo bem, depois deste no mesmo dia, já leu 1010: a inicial automática passaria da final
+    // gravada (1008,5). Sem mexer nas máquinas, elas não vão ao servidor, então não há o que conferir.
+    const AP_REC = {
+      ...AP2,
+      maquinas: [{ id: "m1", ordem: 1, bem_id: "b1", bem_nome: "Trator", implemento_bem_id: null, implemento_nome: null, medidor_tipo: "HORIMETRO", medidor_unidade: "h", leitura_inicial: 1000, leitura_final: 1008.5, uso: 8.5 }],
+    };
+    const onConfirmar = vi.fn();
+    const lerLeitura = leitura("1010.0000");
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_RECURSOS} apontamento={AP_REC} maquinasDaFazenda={MAQUINAS} lerLeitura={lerLeitura} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    await waitFor(() => expect(lerLeitura).toHaveBeenCalled());
+    fireEvent.change(screen.getByTestId("lancar-etapa-observacao"), { target: { value: "so a nota" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(onConfirmar).toHaveBeenCalledTimes(1);
+    const corpo = corpoDaEdicaoDoApontamento(onConfirmar.mock.calls[0][0]);
+    expect(corpo).not.toHaveProperty("maquinas");
+    expect(corpo.observacao).toBe("SO A NOTA");
+  });
+
+  it("a lista de lançamentos mostra as máquinas (inicial → final) e a mão de obra", () => {
+    const comRecursos = {
+      ...PD,
+      etapas: PD.etapas.map((e, n) =>
+        n === 0
+          ? {
+              ...e,
+              apontamentos: [
+                {
+                  ...AP2,
+                  maquinas: [{ bem_nome: "Trator", implemento_nome: "Grade", leitura_inicial: 1000, leitura_final: 1008.5, medidor_unidade: "h" }],
+                  mao_de_obra: [{ parceiro_nome: "João", unidade: "DIARIA", quantidade: 1 }, { parceiro_nome: "Ana", unidade: "HORA", quantidade: 6.5 }],
+                },
+              ],
+            }
+          : e,
+      ),
+    };
+    render(<EtapasDoProcesso processo={comRecursos} acoes={acoesMock()} />);
+    expect(screen.getByTestId("processo-etapa-0-apontamento-0-maquinas").textContent).toBe("TRATOR + GRADE: 1000 → 1008,5 h");
+    expect(screen.getByTestId("processo-etapa-0-apontamento-0-mao-de-obra").textContent).toBe("JOÃO: 1 diária · ANA: 6,5 h");
   });
 });

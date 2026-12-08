@@ -46,6 +46,10 @@ import {
   lancarApontamento,
   listarProdutosParaProcesso,
   listarDepositosParaProcesso,
+  listarMaquinasParaProcesso,
+  listarImplementosParaProcesso,
+  listarFuncionariosParaProcesso,
+  lerLeituraDaMaquina,
   editarApontamento,
   excluirApontamento,
   pularEtapa,
@@ -108,6 +112,31 @@ export default function ProcessosArea() {
     queryKey: ["processos-area-opcoes-locais"],
     queryFn: () => listarDepositosParaProcesso(),
     enabled: precisaOpcoesProduto,
+    staleTime: 60_000,
+  });
+  // ATIVIDADES-E2: máquinas, implementos e funcionários (só quando a etapa da janela pede ou o lançamento já tem).
+  const etapaDoDialogo = dialogoEtapa?.etapa;
+  const apontamentoDoDialogo = dialogoEtapa?.apontamento;
+  const precisaMaquinas =
+    precisaOpcoesProduto && (etapaDoDialogo?.pede_maquina === true || (apontamentoDoDialogo?.maquinas ?? []).length > 0);
+  const precisaPessoas =
+    precisaOpcoesProduto && (etapaDoDialogo?.pede_mao_de_obra === true || (apontamentoDoDialogo?.mao_de_obra ?? []).length > 0);
+  const { data: maquinasDaFazenda = [] } = useQuery({
+    queryKey: ["processos-area-opcoes-maquinas", empresaId],
+    queryFn: () => listarMaquinasParaProcesso(String(empresaId)),
+    enabled: Boolean(empresaId) && precisaMaquinas,
+    staleTime: 60_000,
+  });
+  const { data: implementos = [] } = useQuery({
+    queryKey: ["processos-area-opcoes-implementos", empresaId],
+    queryFn: () => listarImplementosParaProcesso(String(empresaId)),
+    enabled: Boolean(empresaId) && precisaMaquinas,
+    staleTime: 60_000,
+  });
+  const { data: funcionarios = [] } = useQuery({
+    queryKey: ["processos-area-opcoes-funcionarios", empresaId],
+    queryFn: () => listarFuncionariosParaProcesso(String(empresaId)),
+    enabled: Boolean(empresaId) && precisaPessoas,
     staleTime: 60_000,
   });
 
@@ -546,6 +575,10 @@ export default function ProcessosArea() {
           apontamento={tipo === "editar" ? apontamento : null}
           produtosDaFazenda={produtosDaFazenda}
           depositos={depositos}
+          maquinasDaFazenda={maquinasDaFazenda}
+          implementos={implementos}
+          funcionarios={funcionarios}
+          lerLeitura={lerLeituraDaMaquina}
           onConfirmar={(dados) => enviarDialogoEtapa({ dados })}
         />
       );

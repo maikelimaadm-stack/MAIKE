@@ -223,6 +223,10 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['ApontamentoAtividade', 'excluido_em'],
   ['ProcessoAreaEtapaProduto', 'produto_id'],
   ['ApontamentoAtividadeProduto', 'movimentacao_estoque_id'],
+  // ATIVIDADES-E2 (Máquina e mão de obra no lançamento): a lista de processos lê as máquinas e a mão de obra de cada
+  // apontamento; sem a migration `20261215100000_atividades_maquina_mao_de_obra`, `/processos-area` responde 500.
+  ['ApontamentoAtividadeMaquina', 'leitura_final'],
+  ['ApontamentoAtividadeMaoObra', 'parceiro_id'],
 ]);
 
 /**

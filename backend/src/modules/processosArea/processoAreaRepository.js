@@ -2,6 +2,7 @@
  * Repositório do Processo na área e das etapas dele (ATIVIDADES-C). Espelho do de ModeloProcesso.
  * ATIVIDADES-D: a situação da etapa e os apontamentos dela (o que foi feito em cada dia).
  * ATIVIDADES-E1: os produtos previstos da etapa e os produtos gastos em cada apontamento (saída do estoque).
+ * ATIVIDADES-E2: as máquinas e a mão de obra de cada apontamento (as linhas em vigor).
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -45,6 +46,29 @@ const SELECAO_APONTAMENTO = Object.freeze({
     },
     orderBy: { ordem: /** @type {const} */ ('asc') },
   },
+  // ATIVIDADES-E2: as máquinas e a mão de obra em vigor (sem `excluido_em`), com os nomes.
+  maquinas: {
+    where: { excluido_em: null },
+    select: {
+      id: true,
+      ordem: true,
+      bem_id: true,
+      implemento_bem_id: true,
+      medidor_tipo: true,
+      medidor_unidade: true,
+      leitura_inicial: true,
+      leitura_final: true,
+      uso: true,
+      bem: { select: { nome: true, codigo_frota: true } },
+      implemento: { select: { nome: true } },
+    },
+    orderBy: { ordem: /** @type {const} */ ('asc') },
+  },
+  maoObra: {
+    where: { excluido_em: null },
+    select: { id: true, ordem: true, parceiro_id: true, unidade: true, quantidade: true, parceiro: { select: { nome: true } } },
+    orderBy: { ordem: /** @type {const} */ ('asc') },
+  },
 });
 
 /** ATIVIDADES-E1: o produto previsto na etapa do processo. */
@@ -63,7 +87,7 @@ const SELECAO_ETAPA_DO_PROCESSO = Object.freeze({
   situacao: true,
   data_conclusao: true,
   motivo_pulo: true,
-  tipoAtividade: { select: { medido_em: true, pede_produto: true } },
+  tipoAtividade: { select: { medido_em: true, pede_produto: true, pede_maquina: true, pede_mao_de_obra: true } },
   produtos: { select: SELECAO_PRODUTO_PREVISTO, orderBy: { ordem: /** @type {const} */ ('asc') } },
   apontamentos: {
     // ATIVIDADES-E1: o apontamento excluído (com produto, exclusão lógica) some de tudo.

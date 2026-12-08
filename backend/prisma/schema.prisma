@@ -142,6 +142,8 @@ model Cliente {
   modeloProcessoEtapaProdutos   ModeloProcessoEtapaProduto[]  // ATIVIDADES-E1
   processoAreaEtapaProdutos     ProcessoAreaEtapaProduto[]
   apontamentoAtividadeProdutos  ApontamentoAtividadeProduto[]
+  apontamentoAtividadeMaquinas  ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
+  apontamentoAtividadeMaoObras  ApontamentoAtividadeMaoObra[]
   saidasEstoqueEventos         SaidaEstoqueEvento[]
   ajustesEstoque               AjusteEstoque[] // D-PROD-272
   ajustesEstoqueItens          AjusteEstoqueItem[]
@@ -774,6 +776,8 @@ model ApontamentoAtividade {
   empresa  Empresa                       @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   etapa    ProcessoAreaEtapa             @relation(fields: [cliente_id, processo_area_etapa_id], references: [cliente_id, id], onDelete: Restrict)
   produtos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
+  maquinas ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
+  maoObra  ApontamentoAtividadeMaoObra[]
 
   @@unique([cliente_id, id])
   @@index([cliente_id, processo_area_etapa_id, data])
@@ -856,6 +860,72 @@ model ApontamentoAtividadeProduto {
   @@index([cliente_id, empresa_id])
   @@index([cliente_id, produto_id])
   @@index([cliente_id, local_estoque_id])
+}
+
+/// ATIVIDADES-E2 — máquina de um apontamento: o bem (máquina ou veículo), o implemento opcional e as leituras do medidor.
+/// A inicial vem da série do bem (a maior leitura até a data); a final é digitada. A linha nunca é apagada: trocar as
+/// máquinas ou excluir o apontamento marca `excluido_em`. A leitura final entra na série do medidor do bem.
+model ApontamentoAtividadeMaquina {
+  id                       String    @id @default(cuid())
+  cliente_id               String    @db.VarChar(64)
+  empresa_id               String    @db.VarChar(64)
+  apontamento_atividade_id String    @db.VarChar(64)
+  ordem                    Int
+  bem_id                   String    @db.VarChar(64)
+  implemento_bem_id        String?   @db.VarChar(64)
+  /// HORIMETRO | ODOMETRO | CICLOS, copiado do bem.
+  medidor_tipo             String    @db.VarChar(16)
+  medidor_unidade          String?   @db.VarChar(8)
+  leitura_inicial          Decimal   @db.Decimal(14, 4)
+  leitura_final            Decimal   @db.Decimal(14, 4)
+  /// leitura_final − leitura_inicial (CHECK), na unidade do medidor.
+  uso                      Decimal   @db.Decimal(14, 4)
+  /// Custo de uso do cadastro do bem no dia do lançamento (a conta é da fatia F). Nulo sem custo cadastrado.
+  custo_unitario           Decimal?  @db.Decimal(14, 4)
+  excluido_em              DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  cliente     Cliente              @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa     Empresa              @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  apontamento ApontamentoAtividade @relation(fields: [cliente_id, apontamento_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  bem         BemPatrimonial       @relation("ApontamentoMaquinaBem", fields: [cliente_id, empresa_id, bem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  implemento  BemPatrimonial?      @relation("ApontamentoMaquinaImplemento", fields: [cliente_id, empresa_id, implemento_bem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, apontamento_atividade_id])
+  @@index([cliente_id, empresa_id])
+  @@index([cliente_id, bem_id, leitura_final])
+  @@index([cliente_id, empresa_id, implemento_bem_id])
+}
+
+/// ATIVIDADES-E2 — mão de obra de um apontamento: o parceiro com o papel Funcionário, em horas ou diárias. A linha
+/// nunca é apagada: trocar a mão de obra ou excluir o apontamento marca `excluido_em`.
+model ApontamentoAtividadeMaoObra {
+  id                       String    @id @default(cuid())
+  cliente_id               String    @db.VarChar(64)
+  empresa_id               String    @db.VarChar(64)
+  apontamento_atividade_id String    @db.VarChar(64)
+  ordem                    Int
+  parceiro_id              String    @db.VarChar(64)
+  /// HORA | DIARIA (CHECK).
+  unidade                  String    @db.VarChar(8)
+  quantidade               Decimal   @db.Decimal(14, 4)
+  /// Custo da hora ou da diária do cadastro no dia do lançamento (a conta é da fatia F). Nulo sem custo cadastrado.
+  custo_unitario           Decimal?  @db.Decimal(14, 4)
+  excluido_em              DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  cliente     Cliente              @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa     Empresa              @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
+  apontamento ApontamentoAtividade @relation(fields: [cliente_id, apontamento_atividade_id], references: [cliente_id, id], onDelete: Restrict)
+  parceiro    Fornecedor           @relation(fields: [cliente_id, parceiro_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, apontamento_atividade_id])
+  @@index([cliente_id, empresa_id])
+  @@index([cliente_id, parceiro_id])
 }
 
 // ---------------------------------------------------------------------------
@@ -1821,6 +1891,8 @@ model Empresa {
   processosArea          ProcessoArea[] // ATIVIDADES-C
   apontamentosAtividade  ApontamentoAtividade[] // ATIVIDADES-D
   apontamentosAtividadeProdutos ApontamentoAtividadeProduto[] // ATIVIDADES-E1
+  apontamentosAtividadeMaquinas ApontamentoAtividadeMaquina[] // ATIVIDADES-E2
+  apontamentosAtividadeMaoObras ApontamentoAtividadeMaoObra[]
   // D-PROD-190 — apontamentos de atividade da fazenda.
   // D-PROD-249 — as áreas das atividades da fazenda.
   // MAIKE-ENTREGA2 — os dados do plantio de pastagem.
@@ -1896,6 +1968,7 @@ model Fornecedor {
   bensComoFornecedor   BemPatrimonial[]   @relation("BemPatrimonialFornecedor")
   // D-PROD-207 — parceiro (prestador) da linha de serviço do apontamento.
   // D-PROD-208 — funcionário ou terceiro da linha de mão de obra.
+  apontamentosMaoObra  ApontamentoAtividadeMaoObra[] // ATIVIDADES-E2
 
   entradasEstoque      EntradaEstoque[] // D-PROD-259
   @@unique([cliente_id, id])
@@ -3510,6 +3583,8 @@ model BemPatrimonial {
   abastecimentos AbastecimentoBem[]
   // D-PROD-200 — atividades (cabeçalho) que têm este bem como máquina.
   // D-PROD-202 — linhas de máquina (como máquina e como implemento).
+  apontamentosMaquina    ApontamentoAtividadeMaquina[] @relation("ApontamentoMaquinaBem") // ATIVIDADES-E2
+  apontamentosImplemento ApontamentoAtividadeMaquina[] @relation("ApontamentoMaquinaImplemento")
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, empresa_id, id])

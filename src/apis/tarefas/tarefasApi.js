@@ -286,6 +286,38 @@ export const listarOpcoesProdutosProcesso = async (empresaId) => {
   return Array.isArray(r?.itens) ? r.itens : [];
 };
 
+// ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura da máquina na data. ──
+
+const PAGINAS_MAXIMAS_RECURSOS = 20;
+
+/** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId */
+export const listarOpcoesRecursosProcesso = async (lista, empresaId) => {
+  const contexto = ctx('opcoesRecursosProcessoArea');
+  assertArgument(['maquinas', 'implementos', 'funcionarios'].includes(lista), 'lista', contexto);
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  // As listas da janela filtram só o que chegou: segue o cursor até o fim (até 20 páginas de 100).
+  /** @type {any[]} */
+  const itens = [];
+  /** @type {string|null} */
+  let cursor = null;
+  for (let pagina = 0; pagina < PAGINAS_MAXIMAS_RECURSOS; pagina += 1) {
+    const atual = cursor;
+    const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesRecursos(lista, empresaId, atual), { ...contexto, details: { lista, empresaId } }));
+    if (Array.isArray(r?.itens)) itens.push(...r.itens);
+    cursor = r?.has_more && typeof r?.next_cursor === 'string' && r.next_cursor ? r.next_cursor : null;
+    if (!cursor) break;
+  }
+  return itens;
+};
+
+/** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
+export const lerLeituraMaquinaProcesso = async (bemId, data, apontamentoId = null) => {
+  const contexto = ctx('leituraMaquinaProcessoArea');
+  assertArgument(isId(bemId), 'bemId', contexto);
+  assertArgument(isId(data), 'data', contexto);
+  return runProviderCall(() => processoAreaPort.leituraDaMaquina(bemId, data, apontamentoId), { ...contexto, details: { bemId, data } });
+};
+
 export const listarOpcoesLocaisProcesso = async () => {
   const contexto = ctx('opcoesLocaisProcessoArea');
   const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesLocais(), contexto));

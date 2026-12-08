@@ -82,12 +82,47 @@ export const corpoDoApontamento = (dados) => {
     observacao: textoOuNulo(dados?.observacao),
   };
   const produtos = produtosDeEnvio(dados?.produtos);
-  if (produtos.length) {
-    corpo.produtos = produtos;
-    corpo.operation_id = dados?.operation_id ?? null;
-  }
+  if (produtos.length) corpo.produtos = produtos;
+  // ATIVIDADES-E2: máquinas (só a leitura final; a inicial só sem leitura anterior) e mão de obra.
+  const maquinas = maquinasDeEnvio(dados?.maquinas);
+  if (maquinas.length) corpo.maquinas = maquinas;
+  const maoDeObra = maoDeObraDeEnvio(dados?.mao_de_obra);
+  if (maoDeObra.length) corpo.mao_de_obra = maoDeObra;
+  if (produtos.length || maquinas.length || maoDeObra.length) corpo.operation_id = dados?.operation_id ?? null;
   return corpo;
 };
+
+/**
+ * ATIVIDADES-E2 — as máquinas: bem, implemento (opcional), leitura final em TEXTO decimal e, quando o bem não tem
+ * leitura até a data, a inicial. `confirmar_salto` só quando a pessoa confirmou o salto grande. Linha sem bem não vai.
+ * @param {unknown} linhas
+ */
+export const maquinasDeEnvio = (linhas) =>
+  (Array.isArray(linhas) ? linhas : [])
+    .filter((l) => l?.bem_id)
+    .map((l) => {
+      /** @type {Record<string, unknown>} */
+      const linha = { bem_id: String(l.bem_id), leitura_final: decimalDeEnvio(l.leitura_final) };
+      if (l.implemento_bem_id) linha.implemento_bem_id = String(l.implemento_bem_id);
+      if (l.leitura_inicial !== null && l.leitura_inicial !== undefined && String(l.leitura_inicial).trim() !== "") {
+        linha.leitura_inicial = decimalDeEnvio(l.leitura_inicial);
+      }
+      if (l.confirmar_salto === true) linha.confirmar_salto = true;
+      return linha;
+    });
+
+/**
+ * ATIVIDADES-E2 — a mão de obra: pessoa, HORA ou DIARIA e a quantidade em TEXTO decimal. Linha sem pessoa não vai.
+ * @param {unknown} linhas
+ */
+export const maoDeObraDeEnvio = (linhas) =>
+  (Array.isArray(linhas) ? linhas : [])
+    .filter((l) => l?.parceiro_id)
+    .map((l) => ({
+      parceiro_id: String(l.parceiro_id),
+      unidade: String(l.unidade ?? "").trim().toUpperCase() === "DIARIA" ? "DIARIA" : "HORA",
+      quantidade: decimalDeEnvio(l.quantidade),
+    }));
 
 /**
  * ATIVIDADES-E1 — as linhas de produto gasto (cada uma é uma saída do estoque): produto, depósito, unidade e a
@@ -118,10 +153,11 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   if (tem('concluiu_etapa')) corpo.concluiu_etapa = dados.concluiu_etapa === true;
   if (tem('observacao')) corpo.observacao = textoOuNulo(dados.observacao);
   // ATIVIDADES-E1: com `produtos`, a lista inteira é trocada (estorno das linhas e saídas novas).
-  if (tem('produtos')) {
-    corpo.produtos = produtosDeEnvio(dados.produtos);
-    corpo.operation_id = dados?.operation_id ?? null;
-  }
+  if (tem('produtos')) corpo.produtos = produtosDeEnvio(dados.produtos);
+  // ATIVIDADES-E2: com `maquinas` ou `mao_de_obra`, a lista inteira é trocada (as antigas ficam marcadas como excluídas).
+  if (tem('maquinas')) corpo.maquinas = maquinasDeEnvio(dados.maquinas);
+  if (tem('mao_de_obra')) corpo.mao_de_obra = maoDeObraDeEnvio(dados.mao_de_obra);
+  if (tem('produtos') || tem('maquinas') || tem('mao_de_obra')) corpo.operation_id = dados?.operation_id ?? null;
   return corpo;
 };
 
@@ -190,6 +226,24 @@ export const processoAreaPort = Object.freeze({
     ),
 
   opcoesLocais: () => nativeRequest(`${CAMINHO}/opcoes/locais?limit=100`, { autenticado: true }, ctx('opcoesLocaisProcessoArea')),
+
+  // ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura inicial da máquina na data. ──
+
+  /** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId @param {string|null} [cursor] */
+  opcoesRecursos: (lista, empresaId, cursor = null) =>
+    nativeRequest(
+      `${CAMINHO}/opcoes/${lista}?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100', ...(cursor ? { cursor: String(cursor) } : {}) }).toString()}`,
+      { autenticado: true },
+      ctx('opcoesRecursosProcessoArea')
+    ),
+
+  /** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
+  leituraDaMaquina: (bemId, data, apontamentoId = null) =>
+    nativeRequest(
+      `${CAMINHO}/opcoes/maquinas/${encodeURIComponent(bemId)}/leitura?${new URLSearchParams({ data: String(data), ...(apontamentoId ? { apontamento_id: String(apontamentoId) } : {}) }).toString()}`,
+      { autenticado: true },
+      ctx('leituraMaquinaProcessoArea')
+    ),
 
   /** @param {string} id @param {string} etapaId @param {string} motivo */
   pularEtapa: (id, etapaId, motivo) =>
