@@ -1,9 +1,9 @@
 /**
  * D-PROD-462 — Design System G3, fases 3 e 4.
- * Fase 3: chips, segmentado, filtros, status, avatares e toggles.
+ * Fase 3: status, avatares e toggles (chips de filtro e segmentados voltaram ao desenho de antes do DS).
  *   S1: ds-selecao.css existe, vem depois de ds-campos.css e antes de ds-legado.css.
  *   S2: sem cor literal, sem `inset` e sem gradiente; toda regra com os cinco ids.
- *   S3: nada de fundo verde em chip ligado nem em opção escolhida do segmentado (inclui "Tabela").
+ *   S3: ds-selecao.css não redesenha chips de filtro nem segmentados (pedido do proprietário).
  *   S4: <Badge> vira ponto + texto (.ds-selo + tom); avatar do card neutro; <Checkbox> marcado com .ds-check.
  *   S5: interruptor e caixa de seleção nos tokens (--ds-trilho, --ds-acento, --ds-acento-sobre).
  * Fase 4: menus, popovers, folhas, navegação e cabeçalhos.
@@ -72,21 +72,12 @@ describe("S2: arquivos limpos", () => {
   }
 });
 
-describe("S3: sem fundo verde em escolhido", () => {
-  it("chip ligado: borda e texto --ds-texto, fundo superfície", () => {
-    const b = bloco(selecao, [".b1-fr-chip.is-on", ".b1-fr-movel__chip.is-on"]);
-    expect(b).toContain("border-color: var(--ds-texto) !important");
-    expect(b).toContain("background: var(--ds-superficie) !important");
-    expect(b).not.toContain("acento");
-  });
-  it("segmentado escolhido: superfície + borda + s1, sem acento", () => {
-    const b = bloco(selecao, ['.view-seg > button:is([aria-pressed="true"], .is-active)', ".mk-mapa-barra__seg[aria-pressed=\"true\"]", ".mk-ll__seg-op.is-on"]);
-    expect(b).toContain("background: var(--ds-superficie) !important");
-    expect(b).toContain("box-shadow: var(--ds-s1) !important");
-    expect(b).not.toContain("acento");
-  });
-  it("+ Filtro tracejado", () => {
-    expect(bloco(selecao, [":where(.b1-fr-add):not"])).toContain("border: 1px dashed var(--ds-borda-forte) !important");
+describe("S3: chips de filtro e segmentados no desenho de antes do DS", () => {
+  it("ds-selecao.css não toca em chips, + Filtro nem segmentados", () => {
+    const limpo = semComentario(selecao);
+    for (const classe of [".b1-fr-chip", ".b1-fr-add", ".b1-fr-movel__chip", ".b1-fr-periodo__atalho", ".view-seg", ".mk-mapa-barra", ".mk-ll__seg"]) {
+      expect(limpo).not.toContain(classe);
+    }
   });
 });
 

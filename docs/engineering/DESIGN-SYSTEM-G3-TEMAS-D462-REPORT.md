@@ -14,15 +14,43 @@ handlers do ✕/✓) e o seletor de tema.
 | Fase | Commit | O que mudou |
 |---|---|---|
 | 0 | `d73e34b` | Tokens `--ds-*` (`src/styles/ds-tokens.css`, claro em `:root`, escuro em `[data-tema="escuro"]`), ponte dos tokens antigos (`ds-legado.css`), `src/lib/tema` (preferência sistema/claro/escuro, `localStorage`, `data-tema`), script inline no `index.html` (sem piscar), seletor no menu do usuário (`Layout.jsx`), `dark:` do Tailwind pelo `data-tema` |
-| 1 | `9d5ee65` | Botões unificados (`ds-botoes.css`, marcador `ds-btn--*` em `ui/button.jsx`): planos, cápsula, borda 1px, `--ds-s1`, sem gradiente/inset/brilho |
+| 1 | `9d5ee65` | Botões unificados (`ds-botoes.css`, marcador `ds-btn--*` em `ui/button.jsx`): planos, cápsula, borda 1px, `--ds-s1`, sem gradiente/inset/brilho. **Desfeito no ajuste do proprietário** (ver abaixo) |
 | 2 | `1883fe6` | Campos, listas de escolha, seletor compacto e busca única (`ds-campos.css`; `ui/input`, `ui/textarea`, `ui/select` com `.ds-campo`) |
-| 3 | `36a37be` | Chips, segmentado, selo ponto + texto, avatar neutro, interruptor e caixa de seleção (`ds-selecao.css`; `ui/badge`, `ui/checkbox`) |
+| 3 | `36a37be` | Chips, segmentado, selo ponto + texto, avatar neutro, interruptor e caixa de seleção (`ds-selecao.css`; `ui/badge`, `ui/checkbox`). Chips e segmentado **desfeitos no ajuste do proprietário** |
 | 4 | `475898e` | Menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo e cabeçalhos (`ds-navegacao.css`; `ui/popover`, `ui/dialog`) |
 | 5 | `ef6c0bf` | Vidro nas barras flutuantes com volta ao sólido (`ds-vidro.css`, `html.ds-sem-vidro`), barra de baixo Cancelar/Salvar do celular, fonte Inter |
 | 6 | `a59ab7d` | Painéis do Mapa Geral sólidos (V2), botões do mapa fora da frente do painel, cromo do mapa em tokens (`ds-mapa.css`, `src/lib/painelDoMapa.js`) |
 | 7 | `df13bce` | Varredura: cerca de 2.200 cores fixas dos CSS antigos viram tokens; classes de cor do Tailwind com par escuro (`ds-tema-escuro.css`) |
 | 8 | `07482d7` | Guarda: `tests/smoke/guardaDesignSystemD462.test.js` |
-| 9 | (este) | Guia `DESIGN-SYSTEM.md`, D-PROD-462, `CURRENT-STATE.md` e este relatório |
+| 9 | `f5dd42e` | Guia `DESIGN-SYSTEM.md`, D-PROD-462, `CURRENT-STATE.md` e este relatório |
+| 10 | (este) | Ajustes do proprietário depois da revisão (seção abaixo) |
+
+## Ajustes do proprietário (2026-12-08)
+
+Depois de ver a branch, o proprietário pediu quatro coisas. As duas primeiras são desta PR; as outras duas eram defeitos da
+`main` e saem em PRs próprias.
+
+1. **Tirar a pílula branca atrás de Cancelar/Salvar**, mantendo a personalização antiga dos botões e do "recolher guias".
+   - Saiu a cápsula de vidro `.ds-barra-acoes` do cadastro no computador; `CadastroListaChrome.jsx` volta a ser igual ao
+     da `main`.
+   - No celular, `.ds-barra-baixo` só posiciona o par: sem fundo, sem borda, sem sombra, e só os botões recebem toque.
+     A reserva embaixo do conteúdo cai de 86px para 76px (a altura do par mais a margem).
+2. **Botões e filtros no estilo antigo** (o da `main` antes do DS).
+   - Saiu `src/styles/ds-botoes.css` (e o import em `src/index.css`); `ui/button.jsx` volta ao da `main`, sem o marcador
+     `ds-btn--*`.
+   - `ds-selecao.css` não mexe mais em chips de filtro (`.b1-fr-chip`, `.b1-fr-add`, chip do filtro do celular, atalhos de
+     período) nem em segmentados (`.view-seg`, barra do mapa, escolhas dos lançamentos). Ficam o selo, o avatar, o
+     interruptor e a caixa de seleção.
+   - `ds-legado.css` não troca mais os `--b1-btn-*`: o Salvar volta com o gradiente e o brilho de antes.
+   - Como os CSS antigos já tinham as cores em tokens (fase 7), os botões e filtros antigos funcionam no tema escuro.
+   - **Texto escuro no verde** (escolha do proprietário): `--ds-acento-sobre: #0B2412` no claro, como no escuro
+     (contraste 9,29:1; o branco dava 1,77:1). O botão + do celular e o botão verde dos detalhes do pasto, que ainda
+     escreviam branco, passam ao token. O + aberto fica quase preto com ✕ branco no claro e inverte no escuro.
+3. **Tabela piscando ao rolar** (buracos em branco na grade virtualizada): defeito da `main`, PR própria (D-PROD-463).
+4. **Tabela do celular que não ia até embaixo** (o + deve flutuar por cima, como nos cards): defeito da `main`, PR própria.
+
+Conferido com capturas lado a lado `main` × branch (computador e celular, claro e escuro): chips de filtro, Registro/
+Tabela/Cards, Cancelar/Salvar e o + iguais aos da `main`; no escuro, os mesmos com as cores do tema.
 
 ## O que foi conferido
 

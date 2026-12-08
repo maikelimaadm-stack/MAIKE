@@ -51,18 +51,17 @@ Os tokens antigos (`--b1-*`, `--mg-*`, `--mk-*`, `--mkq-*` e os da biblioteca de
 
 ## Onde ficam os CSS
 
-Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS antigos, depois `ds-botoes.css`,
+Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS antigos, depois
 `ds-campos.css`, `ds-selecao.css`, `ds-navegacao.css`, `ds-vidro.css`, `ds-mapa.css`, `ds-tema-escuro.css` e
 `ds-legado.css` **por último**.
 
 | Arquivo | O que tem |
 |---|---|
 | `ds-tokens.css` | os tokens (a única fonte de cor) |
-| `ds-botoes.css` | todos os botões |
 | `ds-campos.css` | campos, listas de escolha, seletor compacto, busca |
-| `ds-selecao.css` | chips, segmentado, selo, avatar, interruptor, caixa de seleção |
+| `ds-selecao.css` | selo, avatar, interruptor, caixa de seleção |
 | `ds-navegacao.css` | menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo, cabeçalhos |
-| `ds-vidro.css` | vidro das barras flutuantes e a barra de baixo Cancelar/Salvar do celular |
+| `ds-vidro.css` | vidro das barras flutuantes e o par Cancelar/Salvar de baixo do celular (sem fundo atrás) |
 | `ds-mapa.css` | painéis do Mapa Geral (lado direito no computador, folha no celular) e o cromo do mapa |
 | `ds-tema-escuro.css` | classes de cor do Tailwind mais usadas, só com `data-tema="escuro"` |
 | `ds-legado.css` | ponte dos tokens antigos para os `--ds-*` |
@@ -77,14 +76,14 @@ Use os componentes que já existem; eles vêm com o desenho do DS.
 
 | O que | Use | Observação |
 |---|---|---|
-| Botão | `<Button>` de `src/components/ui/button.jsx` | variantes: `default`/`outline`/`secondary` = secundário (superfície, borda `--ds-borda-forte`); `destructive` = texto `--ds-erro`; `ghost` = fantasma. Para o primário verde, `className="ds-btn--primario"` (texto `--ds-acento-sobre`, peso 700) |
+| Botão | `<Button>` de `src/components/ui/button.jsx` | desenho de antes do DS (pedido do proprietário); cores nos tokens. Texto sobre o verde sempre `--ds-acento-sobre` (escuro) |
 | Botões da barra do cadastro | `.tb-btn` / `PillBtn`, `.mg-act-cancelar` / `.mg-act-salvar` | 32px no computador, 44px no celular |
 | Campo | `<Input>`, `<Textarea>`, `<SelectTrigger>` (classe `.ds-campo`), `B1Field` / `.mg-field`, `LancField` | borda `--ds-borda`, raio `--ds-r-campo`, foco verde com anel, erro em `--ds-erro`, bloqueado em `--ds-superficie-2` |
 | Lista de escolha | `<Select>`, `B1Select` (`.mk-sel-*`) | item escolhido neutro (`--ds-superficie-3`) com visto `--ds-acento-texto` |
 | Seletor compacto | `.ds-seletor-compacto` (ex.: seletor de empresa do cabeçalho) | cápsula |
 | Busca | `.ds-busca` / `.mg-search-pill` | cápsula, lupa à esquerda, foco verde |
-| Chip de filtro | `.b1-fr-chip`, `.b1-fr-add` | ligado = borda e texto `--ds-texto`, peso 650, sem fundo verde |
-| Segmentado | `.view-seg` | trilho `--ds-superficie-3`; escolhido = superfície + borda + `--ds-s1` |
+| Chip de filtro | `.b1-fr-chip`, `.b1-fr-add` | desenho de antes do DS (pedido do proprietário); cores nos tokens |
+| Segmentado | `.view-seg` | desenho de antes do DS (pedido do proprietário); cores nos tokens |
 | Status | `<Badge tom="ok\|aviso\|erro\|info\|neutro">` (`.ds-selo`) | ponto colorido + texto, sem fundo cheio |
 | Interruptor / caixa | `.mk-ios-switch`, `<Checkbox>` (`.ds-check`), `MgCheck` | ligado/marcada em `--ds-acento` |
 | Menu e popover | `<DropdownMenu>`, `<Popover>` (`.ds-menu`), `.fpop` | sólido, borda `--ds-borda`, raio `--ds-r-menu`, sombra `--ds-s2` |
@@ -95,13 +94,14 @@ Use os componentes que já existem; eles vêm com o desenho do DS.
 
 ## Vidro
 
-Só cinco lugares têm vidro (fundo translúcido com desfoque):
+Só quatro lugares têm vidro (fundo translúcido com desfoque):
 
 1. o cabeçalho do computador;
 2. o menu superior;
-3. a barra de ações Cancelar/Salvar do cadastro no computador (`.ds-barra-acoes`);
-4. o cabeçalho do celular (`.mk-mhdr`);
-5. as barras de baixo do celular: a navegação e a barra Cancelar/Salvar (`.ds-barra-baixo`).
+3. o cabeçalho do celular (`.mk-mhdr`);
+4. a barra de navegação de baixo do celular (`.mk-tabbar`).
+
+O par Cancelar/Salvar não tem fundo atrás, nem no computador nem no celular (`.ds-barra-baixo` só posiciona os dois botões).
 
 Tudo o mais é sólido. O vidro vira superfície sólida, sem nenhuma regra na tela, quando:
 

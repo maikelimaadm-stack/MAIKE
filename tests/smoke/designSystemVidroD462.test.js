@@ -51,19 +51,17 @@ describe("V2: vidro só nas barras flutuantes", () => {
   const PERMITIDOS = [
     "header.mk-topnav-header",
     "nav.mk-topnav",
-    ".ds-barra-acoes",
     "header.mk-topnav-header > .mk-mhdr",
     ".mk-tabbar",
-    ".ds-barra-baixo",
   ];
   it("todo backdrop-filter que desfoca está numa das barras", () => {
     const comVidro = regras(limpo).filter((r) => /backdrop-filter:\s*var\(--ds-blur/.test(r.corpo));
     expect(comVidro.length).toBeGreaterThanOrEqual(PERMITIDOS.length);
     for (const { seletor } of comVidro) {
-      expect(PERMITIDOS.some((p) => seletor.includes(`:where(${p})`) || seletor.includes(`:where(${p}.`) || seletor.includes(`:where(.mg-fluid-slot__cluster${p})`))).toBe(true);
+      expect(PERMITIDOS.some((p) => seletor.includes(`:where(${p})`) || seletor.includes(`:where(${p}.`))).toBe(true);
     }
   });
-  it("valores do G3: cabeçalho/menu --ds-vidro, barra de ações e cabeçalho do celular --ds-vidro-barra, barra de baixo --ds-vidro-baixo", () => {
+  it("valores do G3: cabeçalho/menu --ds-vidro, cabeçalho do celular --ds-vidro-barra; o par Cancelar/Salvar sem fundo atrás", () => {
     const corpo = (/** @type {string} */ trecho) => regras(limpo).find((r) => r.seletor.includes(trecho))?.corpo ?? "";
     expect(corpo(":where(header.mk-topnav-header)")).toContain("background: var(--ds-vidro) !important");
     // D-PROD-462 (ajuste do topo): cabeçalho colado no topo e nas laterais (raio 0); menu colado embaixo,
@@ -71,13 +69,17 @@ describe("V2: vidro só nas barras flutuantes", () => {
     expect(corpo(":where(header.mk-topnav-header)")).toContain("border-radius: 0 !important");
     expect(corpo(":where(header.mk-topnav-header)")).toContain("margin: 0 !important");
     expect(corpo(":where(nav.mk-topnav)")).toContain("border-radius: 0 0 var(--ds-r-nav) var(--ds-r-nav) !important");
-    expect(corpo(".ds-barra-acoes")).toContain("background: var(--ds-vidro-barra)");
-    expect(corpo(".ds-barra-acoes")).toContain("backdrop-filter: var(--ds-blur-barra)");
+    // sem a pílula atrás do par Cancelar/Salvar no computador e no tablet (pedido do proprietário)
+    expect(limpo).not.toContain(".ds-barra-acoes");
+    expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).not.toContain("ds-barra-acoes");
     expect(corpo("> .mk-mhdr")).toContain("background: var(--ds-vidro-barra) !important");
     expect(corpo("> .mk-mhdr")).toContain("border-radius: var(--ds-r-header-cel)");
-    expect(corpo(":where(.ds-barra-baixo)")).toContain("background: var(--ds-vidro-baixo)");
-    expect(corpo(":where(.ds-barra-baixo)")).toContain("border-radius: var(--ds-r-barra-baixo)");
-    expect(corpo(":where(.ds-barra-baixo)")).toContain("box-shadow: var(--ds-s-barra-baixo)");
+    // no celular o par flutua sem faixa atrás: cada botão tem o seu fundo
+    const barra = corpo(":where(.ds-barra-baixo)");
+    expect(barra).toContain("background: transparent");
+    expect(barra).toContain("border: 0");
+    expect(barra).toContain("box-shadow: none");
+    expect(barra).not.toMatch(/backdrop-filter/);
   });
   it("Salvar da barra de baixo: acento com texto --ds-acento-sobre e peso 700", () => {
     const salvar = regras(limpo).find((r) => r.seletor === `:where(.ds-barra-baixo__salvar)${CINCO_IDS}`)?.corpo ?? "";
@@ -152,11 +154,11 @@ describe("V5: barra de baixo Cancelar/Salvar do celular", () => {
   it("reserva espaço embaixo para não cobrir o último campo", () => {
     expect(layout).toContain('mostrarBarraDeBaixo ? " ds-com-barra-baixo" : ""');
     const corpo = regras(limpo).find((r) => r.seletor.includes("main.ds-com-barra-baixo"))?.corpo ?? "";
-    expect(corpo).toMatch(/padding-bottom: calc\(86px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+    expect(corpo).toMatch(/padding-bottom: calc\(76px \+ env\(safe-area-inset-bottom, 0px\)\)/);
   });
-  it("barra de ações do computador marcada só quando há Cancelar/Salvar", () => {
+  it("Cancelar/Salvar do computador sem a cápsula do DS: o grupo é o de antes", () => {
     expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).toContain(
-      'cn("mg-fluid-slot__cluster", recordToolbar && "ds-barra-acoes")',
+      '<div className="mg-fluid-slot__cluster">{recordToolbar}</div>',
     );
   });
 });

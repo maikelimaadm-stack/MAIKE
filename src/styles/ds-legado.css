@@ -3,8 +3,9 @@
  * Carregado por último (index.css). Duas partes:
  *  1. Os dois temas: os tokens antigos do campo e dos botões F1 (D-PROD-453) apontam para os --ds-*.
  *     Fase 0: só os que já tinham o mesmo valor. Fases 1-2 (G3): também os que o G3 mudou — rótulo
- *     cinza no foco, ícone do campo --ds-texto-2, anel de foco --ds-acento-anel, travado --ds-superficie-2,
- *     botões sem gradiente nem brilho (sombra --ds-s1).
+ *     cinza no foco, ícone do campo --ds-texto-2, anel de foco --ds-acento-anel, travado --ds-superficie-2.
+ *     Os botões F1 (--b1-btn-*) NÃO são trocados aqui: voltaram ao desenho de antes do DS, a pedido do
+ *     proprietário (gradiente e brilho do Salvar, sombras de antes), com as cores já nos tokens --ds-*.
  *  2. Tema escuro: os tokens antigos de cor (campos, botões, superfícies, busca, texto, shadcn) apontam
  *     para os --ds-* do escuro. Mesma técnica dos CSS antigos (:not(#mk-…)) para vencer as regras deles.
  *
@@ -28,20 +29,9 @@
   --b1-campo-travado-bg: var(--ds-superficie-2);
   --b1-icone-campo: var(--ds-texto-2);
   --b1-icone-campo-foco: var(--ds-acento-texto);
-  --b1-btn-cancelar-cor: var(--ds-texto-botao);
-  --b1-btn-cancelar-sombra: var(--ds-s1);
-  --b1-btn-salvar-grad: none;                     /* G3: sem gradiente */
-  --b1-btn-salvar-sombra: var(--ds-s1);           /* G3: sem brilho verde */
-  --b1-btn-redondo-borda: var(--ds-borda-forte);
-  --b1-btn-redondo-sombra: var(--ds-s1);
-  --b1-btn-redondo-salvar-sombra: var(--ds-s1);
   --b1-rotulo-peso: var(--ds-peso-rotulo);
   --b1-valor-cor: var(--ds-texto);
   --b1-valor-peso: var(--ds-peso-valor);
-  --b1-btn-cancelar-bg: var(--ds-superficie);
-  --b1-btn-cancelar-borda: var(--ds-borda-forte);
-  --b1-btn-salvar-bg: var(--ds-acento);
-  --b1-btn-salvar-cor: var(--ds-acento-sobre);
   --mk-busca-texto: var(--ds-texto);
 }
 .cadastro-b1 {

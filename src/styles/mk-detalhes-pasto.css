@@ -1313,7 +1313,7 @@
 
 .mk-dp .mk-dp-botao--verde {
   background: var(--ds-acento);
-  color: #fff;
+  color: var(--ds-acento-sobre);
 }
 
 /* ── Celular (G): grade de 2 colunas; rodapé mais justo; aba sem badge ── */

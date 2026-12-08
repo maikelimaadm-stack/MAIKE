@@ -1866,7 +1866,7 @@ body.b1-tela .b1-fr-sheet__limpar {
   display: grid;
   place-items: center;
   background: var(--ds-acento);
-  color: #fff;
+  color: var(--ds-acento-sobre);
   box-shadow: 0 6px 16px var(--ds-acento-anel);
   pointer-events: auto;
   transition: transform 0.16s ease, background 0.22s ease, box-shadow 0.22s ease;
@@ -1883,8 +1883,10 @@ body.b1-tela .b1-fr-sheet__limpar {
   transition: transform 0.32s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
+/* aberto: quase preto com ✕ branco, como antes; no tema escuro inverte (claro com ✕ escuro) para não sumir no fundo */
 .mk-dial.is-open .mk-dial__fab {
-  background: #111;
+  background: var(--ds-texto);
+  color: var(--ds-superficie);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 

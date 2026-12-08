@@ -24,7 +24,7 @@
   --ds-acento:#40DE63;           /* G3 --lg-accent */
   --ds-acento-hover:#36CF59;
   --ds-acento-texto:#15803D;     /* G3 --lg-accent-2 */
-  --ds-acento-sobre:#FFFFFF;     /* texto/ícone sobre o acento (branco, como o G3) */
+  --ds-acento-sobre:#0B2412;     /* texto/ícone sobre o acento: escuro, escolha do proprietário (branco no verde dá 1,77:1) */
   --ds-acento-anel:rgba(64,222,99,.20);  /* F1 anel de foco */
   /* —— semânticas —— */
   --ds-erro:#DC2626; --ds-erro-anel:rgba(220,38,38,.12); --ds-aviso:#D97706; --ds-info:#2563EB;

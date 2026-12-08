@@ -339,7 +339,7 @@ body.b1-tela .b1-lista-pop .b1-cor-dot{display:inline-block;width:10px;height:10
 /* 6.5 pílula de ordenação e separador */
 .cadastro-b1 .b1-fr-chip--ordem .b1-fr-chip__ic{flex:0 0 14px;color:var(--ds-texto-2)}
 .cadastro-b1 .b1-fr-chip--ordem .b1-fr-chip__val{font-weight:500;color:var(--ds-texto-forte)}
-.cadastro-b1 .b1-fr__sep{width:1px;height:18px;flex:0 0 1px;margin:0 2px;background:var(--ds-superficie-3)}
+.cadastro-b1 .b1-fr__sep{width:1px;height:18px;flex:0 0 1px;margin:0 2px;background:var(--ds-borda)}
 body.b1-tela .b1-fr-box--unica{border-color:transparent !important;background:transparent !important;color:transparent}
 body.b1-tela .b1-fr-op[aria-selected="true"] .b1-fr-box--unica{color:var(--ds-acento-texto)}
 body.b1-tela .b1-fr-box--unica svg{width:14px;height:14px}

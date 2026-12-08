@@ -75,11 +75,11 @@ rollout pausado **D-PROD-41**)
 
 ## Missão ativa (2026-12-07) — DESIGN-SYSTEM-G3-TEMAS: Design System G3 com tema claro e escuro (D-PROD-462)
 
-- Um desenho só para botões, campos, busca, chips, segmentado, selos, interruptores, menus, folhas, abas, cabeçalhos e os painéis do Mapa Geral, com as cores em tokens `--ds-*` (`src/styles/ds-tokens.css`).
+- Um desenho só para campos, busca, selos, interruptores, menus, folhas, abas, cabeçalhos e os painéis do Mapa Geral, com as cores em tokens `--ds-*` (`src/styles/ds-tokens.css`). Botões, chips de filtro e segmentados ficam no desenho de antes, com as cores nos tokens (ajuste do proprietário, 2026-12-08).
 - Tema claro e escuro: Sistema (padrão), Claro ou Escuro no menu do usuário, igual no celular e no computador; a escolha fica no aparelho.
-- Um verde só, para a ação principal e o foco; escolhido é neutro. Botões planos, sem gradiente nem brilho. Vidro só nas barras flutuantes, sólido em aparelho fraco.
+- Um verde só, para a ação principal e o foco, com texto escuro sobre ele. Vidro só nas barras flutuantes, sólido em aparelho fraco; sem pílula atrás de Cancelar/Salvar.
 - Painéis do Mapa Geral sólidos, à direita no computador e em folha de baixo no celular, sem escurecer o mapa.
-- No celular, o registro em edição ganha a barra de baixo Cancelar/Salvar (os mesmos handlers do ✕/✓). Fonte Inter, com a DM Sans de reserva.
+- No celular, o registro em edição ganha o par Cancelar/Salvar flutuando embaixo, sem faixa atrás (os mesmos handlers do ✕/✓). Fonte Inter, com a DM Sans de reserva.
 - Tamanhos, ordem dos campos, textos, dados e banco não mudam.
 - Guia para telas novas: [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md).
 - Decisão: D-PROD-462 (renumerada da D-PROD-454 depois de juntar a `main`). Relatório: [`DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md).

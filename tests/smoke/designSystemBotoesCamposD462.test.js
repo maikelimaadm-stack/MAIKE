@@ -1,13 +1,13 @@
 /**
- * D-PROD-462 — Design System G3, fases 1 e 2: botões unificados, campos, seleção e busca.
- *   B1: ds-botoes.css e ds-campos.css existem, vêm depois dos CSS antigos e antes de ds-legado.css.
- *   B2: sem cor literal, sem `inset` e sem gradiente nesses arquivos; tudo em var(--ds-*).
+ * D-PROD-462 — Design System G3, fases 1 e 2: campos, seleção e busca; botões no desenho de antes do DS.
+ *   B1: ds-campos.css vem depois dos CSS antigos e antes de ds-legado.css; ds-botoes.css não existe mais.
+ *   B2: sem cor literal, sem `inset` e sem gradiente em ds-campos.css; tudo em var(--ds-*).
  *   B3: as regras levam os cinco ids (`:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)`) que vencem os CSS antigos.
- *   B4: primário = --ds-acento + --ds-acento-sobre + peso 700; secundário = superfície + --ds-borda-forte;
- *       destrutivo = texto --ds-erro; tudo cápsula com sombra --ds-s1.
- *   B5: <Button> marca a variante (ds-btn--*); <Input>/<Textarea>/<SelectTrigger> levam .ds-campo.
+ *   B4: botões voltaram ao desenho de antes do DS (pedido do proprietário); o texto no verde é escuro
+ *       (--ds-acento-sobre, escolha do proprietário: o branco no verde dá 1,77:1).
+ *   B5: <Button> sem marcador do DS; <Input>/<Textarea>/<SelectTrigger> levam .ds-campo.
  *   B6: seletor de empresa = seletor compacto; Buscar telas = busca única (.ds-busca).
- *   B7: os tokens F1 antigos apontam para --ds-* (sem gradiente nem brilho no Salvar).
+ *   B7: os tokens F1 do campo apontam para --ds-*; os dos botões (--b1-btn-*) ficam os de antes do DS.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +23,6 @@ const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "ut
 const semComentario = (/** @type {string} */ css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const CINCO_IDS = ":not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)";
 
-const botoes = ler("src/styles/ds-botoes.css");
 const campos = ler("src/styles/ds-campos.css");
 
 /** Bloco de declarações da primeira regra cujo seletor contém todos os trechos pedidos. */
@@ -38,17 +37,18 @@ function bloco(/** @type {string} */ css, /** @type {string[]} */ trechos) {
 }
 
 describe("B1: ordem dos imports", () => {
-  it("ds-botoes e ds-campos depois dos CSS antigos e antes de ds-legado", () => {
+  it("ds-campos depois dos CSS antigos e antes de ds-legado; ds-botoes saiu", () => {
     const imports = [...ler("src/index.css").matchAll(/@import\s+"([^"]+)"/g)].map((m) => m[1]);
     const i = (/** @type {string} */ f) => imports.indexOf(`./styles/${f}`);
-    expect(i("ds-botoes.css")).toBeGreaterThan(i("base1-tipografia.css"));
-    expect(i("ds-campos.css")).toBeGreaterThan(i("ds-botoes.css"));
+    expect(i("ds-campos.css")).toBeGreaterThan(i("base1-tipografia.css"));
+    expect(i("ds-botoes.css")).toBe(-1);
+    expect(fs.existsSync(path.join(RAIZ, "src/styles/ds-botoes.css"))).toBe(false);
     expect(imports.at(-1)).toBe("./styles/ds-legado.css");
   });
 });
 
 describe("B2/B3: arquivos do Design System limpos", () => {
-  for (const [nome, css] of [["ds-botoes.css", botoes], ["ds-campos.css", campos]]) {
+  for (const [nome, css] of [["ds-campos.css", campos]]) {
     const limpo = semComentario(css);
     it(`${nome}: sem cor literal`, () => {
       expect(limpo).not.toMatch(/#[0-9a-fA-F]{3,8}\b(?![-\w])|rgba?\(|hsla?\(/);
@@ -65,48 +65,38 @@ describe("B2/B3: arquivos do Design System limpos", () => {
   }
 });
 
-describe("B4: desenho dos botões", () => {
-  it("primário: acento, texto sobre o acento, peso 700, cápsula, s1", () => {
-    const b = bloco(botoes, [".tb-btn.tb-btn-green", ".mk-mhdr__round--salvar", CINCO_IDS]);
-    expect(b).toContain("background: var(--ds-acento) !important");
-    expect(b).toContain("color: var(--ds-acento-sobre) !important");
-    expect(b).toContain("font-weight: var(--ds-peso-salvar) !important");
-    expect(b).toContain("border-radius: var(--ds-r-pill) !important");
-    expect(b).toContain("box-shadow: var(--ds-s1) !important");
-    expect(b).toContain("background-image: none !important");
+describe("B4: botões no desenho de antes do DS, com texto escuro no verde", () => {
+  const tokens = ler("src/styles/ds-tokens.css");
+  it("o texto sobre o verde é escuro no claro e no escuro", () => {
+    const claro = tokens.slice(0, tokens.indexOf('[data-tema="escuro"]{'));
+    expect(claro).toMatch(/--ds-acento-sobre:#0B2412;/);
+    expect(tokens).toMatch(/\[data-tema="escuro"\][^}]*--ds-acento-sobre:#0B2412;/);
   });
-  it("secundário: superfície e borda forte", () => {
-    const b = bloco(botoes, [".mk-ui-button.ds-btn--secundario", ".mk-sheet__close"]);
-    expect(b).toContain("background: var(--ds-superficie) !important");
-    expect(b).toContain("border: 1px solid var(--ds-borda-forte) !important");
-    expect(b).toContain("box-shadow: var(--ds-s1) !important");
+  it("os botões verdes antigos usam o texto sobre o verde", () => {
+    expect(ler("src/styles/base1-design-tokens.css")).toMatch(/--mk-action-positive-fg: var\(--ds-acento-sobre\);/);
+    expect(ler("src/styles/ds-legado.css")).toMatch(/--mk-action-positive-fg: var\(--ds-acento-sobre\);/);
+    expect(bloco(ler("src/styles/base1-design-ajustes.css"), [".mk-dial__fab"])).toContain("color: var(--ds-acento-sobre)");
+    expect(bloco(ler("src/styles/mk-detalhes-pasto.css"), [".mk-dp .mk-dp-botao--verde"])).toContain("color: var(--ds-acento-sobre)");
   });
-  it("destrutivo: texto --ds-erro sobre a superfície", () => {
-    const b = bloco(botoes, [".tb-btn.tb-btn-red", ".mk-ui-button.ds-btn--destrutivo"]);
-    expect(b).toContain("color: var(--ds-erro) !important");
-    expect(b).toContain("background: var(--ds-superficie) !important");
-  });
-  it("selecionado é neutro (superfície 3), nunca verde", () => {
-    const b = bloco(botoes, [".is-filter-on", "[aria-pressed=\"true\"]"]);
-    expect(b).toContain("var(--ds-superficie-3)");
-    expect(b).not.toContain("acento");
+  it("nenhum CSS antigo põe texto branco literal sobre o verde", () => {
+    const pastas = fs.readdirSync(path.join(RAIZ, "src/styles")).filter((f) => f.endsWith(".css") && !f.startsWith("ds-"));
+    const ruins = [];
+    for (const f of pastas) {
+      const css = semComentario(ler(`src/styles/${f}`));
+      for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const verde = /background(-color)?:\s*var\(--(ds-acento|mk-action-positive-bg|mg-accent)\b/.test(m[2]);
+        const branco = /(^|[;\s])color:\s*(#fff\b|#ffffff\b|white\b)/i.test(m[2]);
+        if (verde && branco) ruins.push(`${f}: ${m[1].trim().slice(0, 80)}`);
+      }
+    }
+    expect(ruins).toEqual([]);
   });
 });
 
-describe("B5: componentes de UI marcados", () => {
-  it("Button marca a variante", () => {
-    const { getByText } = render(
-      React.createElement("div", null,
-        React.createElement(Button, null, "Padrão"),
-        React.createElement(Button, { variant: "destructive" }, "Excluir"),
-        React.createElement(Button, { variant: "outline" }, "Contorno"),
-        React.createElement(Button, { variant: "ghost" }, "Fantasma"),
-      ),
-    );
-    expect(getByText("Padrão").className).toContain("ds-btn--secundario");
-    expect(getByText("Excluir").className).toContain("ds-btn--destrutivo");
-    expect(getByText("Contorno").className).toContain("ds-btn--secundario");
-    expect(getByText("Fantasma").className).toContain("ds-btn--fantasma");
+describe("B5: componentes de UI", () => {
+  it("Button sem marcador do DS (o desenho é o de antes)", () => {
+    const { getByText } = render(React.createElement(Button, { variant: "destructive" }, "Excluir"));
+    expect(getByText("Excluir").className).not.toMatch(/\bds-btn--/);
   });
   it("Input e Textarea levam .ds-campo, sem a caixa antiga", () => {
     const { getByLabelText } = render(
@@ -135,13 +125,18 @@ describe("B6: cabeçalho", () => {
   });
 });
 
-describe("B7: tokens F1 apontam para --ds-*", () => {
+describe("B7: tokens F1", () => {
   const legado = semComentario(ler("src/styles/ds-legado.css"));
   const raiz = legado.match(/:root\s*\{([^}]*)\}/)?.[1] ?? "";
-  it("Salvar sem gradiente nem brilho; rótulo cinza no foco", () => {
-    expect(raiz).toContain("--b1-btn-salvar-grad: none;");
-    expect(raiz).toContain("--b1-btn-salvar-sombra: var(--ds-s1);");
+  it("campo: rótulo cinza no foco e anel do DS", () => {
     expect(raiz).toContain("--b1-rotulo-cor-foco: var(--ds-texto-2);");
     expect(raiz).toContain("--b1-campo-foco-anel: 0 0 0 3px var(--ds-acento-anel), var(--ds-s-campo);");
+  });
+  it("botões: o DS não troca os --b1-btn-*; o Salvar volta com gradiente e brilho", () => {
+    expect(legado).not.toMatch(/--b1-btn-/);
+    const tokens = ler("src/styles/base1-design-tokens.css");
+    expect(tokens).toMatch(/--b1-btn-salvar-grad: linear-gradient\(/);
+    expect(tokens).toMatch(/--b1-btn-salvar-sombra: [^;]*var\(--ds-acento-anel\)/);
+    expect(tokens).toMatch(/--b1-btn-salvar-cor: var\(--ds-acento-sobre\);/);
   });
 });

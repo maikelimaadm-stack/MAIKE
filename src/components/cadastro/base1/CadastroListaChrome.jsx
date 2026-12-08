@@ -595,8 +595,7 @@ export default function CadastroListaChrome({
           </IconBtn>
         ) : null}
         <FluidSlot open={Boolean(recordMode && recordEditing && recordToolbar)}>
-          {/* D-PROD-462 (G3): Cancelar/Salvar do registro numa barra flutuante de vidro. */}
-          <div className={cn("mg-fluid-slot__cluster", recordToolbar && "ds-barra-acoes")}>{recordToolbar}</div>
+          <div className="mg-fluid-slot__cluster">{recordToolbar}</div>
         </FluidSlot>
         {recordMode && recordEditing
           ? acoesDaEdicao.map((acao) => (

@@ -1,15 +1,13 @@
 /* Design System G3 (D-PROD-462), fase 5 — vidro nas barras flutuantes.
  *
- * Vidro SÓ em quatro lugares (valores do G3, tokens em ds-tokens.css):
- *   1. cabeçalho do computador (header.mk-topnav-header, >= 1024px): --ds-vidro + --ds-blur, raio --ds-r-header,
- *      sombra --ds-s-header, solto 10px do topo e 14px das laterais;
+ * Vidro SÓ em três lugares (valores do G3, tokens em ds-tokens.css):
+ *   1. cabeçalho do computador (header.mk-topnav-header, >= 1024px): --ds-vidro + --ds-blur, colado no topo;
  *   2. menu superior (nav.mk-topnav, >= 1024px): --ds-vidro + --ds-blur, raio --ds-r-nav, sombra --ds-s-barra;
- *   3. barra de ações Cancelar/Salvar do cadastro (.ds-barra-acoes, >= 768px): cápsula --ds-vidro-barra +
- *      --ds-blur-barra, sombra --ds-s-barra;
- *   4. celular (< 768px): cabeçalho .mk-mhdr (cartão de vidro --ds-vidro-barra + --ds-blur, raio
- *      --ds-r-header-cel), barra de baixo da navegação (.mk-tabbar, --ds-vidro-baixo) e a barra de baixo
- *      Cancelar/Salvar do registro em edição (.ds-barra-baixo, flutuante, raio --ds-r-barra-baixo,
- *      sombra --ds-s-barra-baixo). A barra chama os mesmos ✕/✓ do cabeçalho (Layout.jsx).
+ *   3. celular (< 768px): cabeçalho .mk-mhdr (cartão de vidro --ds-vidro-barra + --ds-blur, raio
+ *      --ds-r-header-cel) e barra de baixo da navegação (.mk-tabbar, --ds-vidro-baixo).
+ * O par Cancelar/Salvar NÃO tem fundo atrás (pedido do proprietário: sem a pílula branca): no computador e no
+ * tablet os botões ficam como antes do DS; no celular, o par do registro em edição (.ds-barra-baixo, que
+ * chama os mesmos ✕/✓ do cabeçalho, Layout.jsx) flutua sem faixa atrás, cada botão com o seu fundo e sombra.
  * Painéis, menus, folhas e cartões ficam sólidos (fases 4 e 6).
  *
  * Vidro sólido (sem desfoque, superfície --ds-superficie) quando:
@@ -91,27 +89,7 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   }
 }
 
-/* ── 3. Barra de ações Cancelar/Salvar do cadastro (tablet e computador) ─────────────────── */
-@media (min-width: 768px) {
-  :where(.mg-fluid-slot__cluster.ds-barra-acoes):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px;
-    border: 1px solid var(--ds-vidro-borda);
-    border-radius: var(--ds-r-pill);
-    background: var(--ds-vidro-barra);
-    box-shadow: var(--ds-s-barra);
-    -webkit-backdrop-filter: var(--ds-blur-barra);
-    backdrop-filter: var(--ds-blur-barra);
-  }
-  /* o slot aberto termina em filter: blur(0), que corta o desfoque da barra: aberto fica sem filtro */
-  :where(.mg-fluid-slot.is-open > .mg-fluid-slot__inner:has(> .ds-barra-acoes)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    filter: none;
-  }
-}
-
-/* ── 4. Celular: cabeçalho, navegação de baixo e barra de baixo do registro ──────────────── */
+/* ── 3. Celular: cabeçalho, navegação de baixo e o par Cancelar/Salvar do registro ──────────────── */
 @media (max-width: 767px) {
   :where(header.mk-topnav-header):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     border-bottom: 0 !important;
@@ -134,7 +112,7 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     backdrop-filter: var(--ds-blur) !important;
   }
 
-  /* barra flutuante Cancelar/Salvar (registro em edição) */
+  /* par flutuante Cancelar/Salvar (registro em edição): sem faixa nem pílula atrás, só os dois botões */
   :where(.ds-barra-baixo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     position: fixed;
     left: 14px;
@@ -144,13 +122,14 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px;
-    border: 1px solid var(--ds-vidro-borda);
-    border-radius: var(--ds-r-barra-baixo);
-    background: var(--ds-vidro-baixo);
-    box-shadow: var(--ds-s-barra-baixo);
-    -webkit-backdrop-filter: var(--ds-blur);
-    backdrop-filter: var(--ds-blur);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  :where(.ds-barra-baixo > *):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    pointer-events: auto;
   }
   :where(.ds-barra-baixo__cancelar, .ds-barra-baixo__salvar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     flex: 1 1 0;
@@ -194,9 +173,9 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     opacity: 0.6;
     cursor: default;
   }
-  /* reserva embaixo para a barra não cobrir o último campo (8 + 44 + 8 + bordas + 16 de folga ao fundo) */
+  /* reserva embaixo para o par não cobrir o último campo (44 do botão + 16 do fundo + 16 de folga) */
   :where(main.ds-com-barra-baixo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 @media (min-width: 768px) {

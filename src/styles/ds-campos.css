@@ -15,7 +15,7 @@
  *    Lista (.mg-search-pill), Buscar telas (.ds-busca no Layout), Buscar guia (.b1-panel-sidebar__busca),
  *    Pesquisar das janelas (.b1-pq, .fpc__busca, .mk-pill/.mgs__busca, .cfgb).
  *
- * Especificidade: igual a ds-botoes.css — `:where()` com as famílias e `:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)`
+ * Especificidade: `:where()` com as famílias e `:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)`
  * (cinco ids) para vencer os CSS antigos (até quatro ids). Alturas não mudam (desktop campo 40 / barra 32;
  * celular campo 48 / barra 44 — G3). Sem cor literal: só var(--ds-*).
  */

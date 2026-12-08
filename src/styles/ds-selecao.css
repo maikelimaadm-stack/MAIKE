@@ -1,194 +1,21 @@
-/* Design System G3 (D-PROD-462), fase 3 — chips, segmentado, filtros, status, avatares e toggles.
+/* Design System G3 (D-PROD-462), fase 3 — status, avatares e toggles.
  *
- * Folha do Design System, seções 7, 9 e 11:
- *   - chip (filtro rápido, + Filtro, ordem, atalhos de período): cápsula na superfície, borda 1px
- *     --ds-borda-forte, sombra --ds-s1; ligado = borda e texto --ds-texto, peso 650 (NUNCA fundo verde);
- *     "+ Filtro" = borda tracejada, sem sombra;
- *   - segmentado (.view-seg, barra Lotes/Pontos/Tarefas do mapa, escolhas dos lançamentos): trilho
- *     --ds-superficie-3; escolhido = superfície + borda --ds-borda + sombra --ds-s1 + texto --ds-texto;
+ * Folha do Design System, seções 9 e 11:
  *   - status (<Badge>, .ds-selo): ponto + texto, fundo superfície, borda --ds-borda (sem fundo colorido);
  *   - avatar do card: neutro (--ds-superficie-3);
  *   - interruptor: desligado --ds-trilho, ligado --ds-acento, bolinha --ds-bola; caixa de seleção: borda --ds-borda-hover,
  *     marcada --ds-acento com visto --ds-acento-sobre; foco = borda verde + anel --ds-acento-anel.
+ *
+ * Chips de filtro e segmentados (Registro/Tabela/Cards, barra do mapa, escolhas dos lançamentos) NÃO são
+ * redesenhados aqui: voltaram ao desenho de antes do DS, a pedido do proprietário (como os botões, ds-botoes.css
+ * saiu). As cores dos CSS antigos continuam nos tokens --ds-*, então o tema escuro vale para eles.
  *
  * Tamanhos não mudam (alturas e larguras continuam as dos CSS atuais). Mesma técnica das fases 1-2:
  * cinco ids num :not() vencem as regras antigas (até quatro ids) e as famílias vão em :where() (peso zero).
  * Sem cor literal: só var(--ds-*).
  */
 
-/* ── 1. Chips da barra de filtros ─────────────────────────────────────────────────────────── */
-:where(
-  .b1-fr-chip,
-  .b1-fr-movel__chip,
-  .b1-fr-periodo__atalho
-):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
-  background-color: var(--ds-superficie) !important;
-  background-image: none !important;
-  border: 1px solid var(--ds-borda-forte) !important;
-  border-radius: var(--ds-r-pill) !important;
-  box-shadow: var(--ds-s1) !important;
-  color: var(--ds-texto-botao) !important;
-  font-weight: 550 !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  transition: background-color var(--ds-dur) ease, border-color var(--ds-dur) ease, box-shadow var(--ds-dur) ease;
-}
-/* o botão de dentro do chip não desenha outra cápsula */
-:where(.b1-fr-chip .b1-fr-chip__btn):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  color: inherit !important;
-  outline: none !important;
-}
-:where(.b1-fr-chip, .b1-fr-movel__chip) :where(.b1-fr-chip__rot, .b1-fr-chip__val):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  color: inherit !important;
-  opacity: 1 !important;
-}
-:where(.b1-fr-chip__val--padrao):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  color: var(--ds-texto-2) !important;
-}
-:where(.b1-fr-chip :is(.b1-fr-chip__seta, .b1-fr-chip__ic), .b1-fr-movel__ic):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  color: var(--ds-texto-2) !important;
-}
-:where(.b1-fr-chip__x):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  color: var(--ds-texto-2) !important;
-}
-@media (hover: hover) and (pointer: fine) {
-  :where(.b1-fr-chip, .b1-fr-movel__chip, .b1-fr-periodo__atalho):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover {
-    background: var(--ds-botao-hover) !important;
-    background-color: var(--ds-botao-hover) !important;
-    border-color: var(--ds-borda-hover) !important;
-  }
-  :where(.b1-fr-chip__x):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover {
-    background: var(--ds-superficie-3) !important;
-    color: var(--ds-texto) !important;
-  }
-}
-/* ligado (filtro aplicado): borda e texto escuros, sem fundo verde — também na faixa do celular */
-:where(.b1-fr-chip.is-on, .b1-fr-movel__chip.is-on):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
-  background-color: var(--ds-superficie) !important;
-  border-color: var(--ds-texto) !important;
-  box-shadow: var(--ds-s1) !important;
-  color: var(--ds-texto) !important;
-}
-:where(.b1-fr-chip.is-on, .b1-fr-movel__chip.is-on) :where(.b1-fr-chip__rot, .b1-fr-chip__val, .b1-fr-chip__x, .b1-fr-chip__btn):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  color: var(--ds-texto) !important;
-}
-:where(.b1-fr-chip.is-on, .b1-fr-movel__chip.is-on) :where(.b1-fr-chip__val):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  font-weight: 650 !important;
-}
-/* foco do teclado: borda verde + anel */
-:where(.b1-fr-chip):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):has(> :is(.b1-fr-chip__btn, .b1-fr-chip__x):focus-visible),
-:where(.b1-fr-movel__chip, .b1-fr-periodo__atalho, .b1-fr-add):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
-  border-color: var(--ds-acento) !important;
-  box-shadow: 0 0 0 3px var(--ds-acento-anel) !important;
-  outline: none !important;
-}
-
-/* "+ Filtro": tracejado, sem sombra; aberto = selecionado neutro */
-:where(.b1-fr-add):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
-  background-color: var(--ds-superficie) !important;
-  background-image: none !important;
-  border: 1px dashed var(--ds-borda-forte) !important;
-  border-radius: var(--ds-r-pill) !important;
-  box-shadow: none !important;
-  color: var(--ds-texto-2) !important;
-  font-weight: 550 !important;
-}
-:where(.b1-fr-add) svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  color: currentColor !important;
-}
-@media (hover: hover) and (pointer: fine) {
-  :where(.b1-fr-add):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover {
-    background: var(--ds-botao-hover) !important;
-    background-color: var(--ds-botao-hover) !important;
-    border-color: var(--ds-borda-hover) !important;
-    color: var(--ds-texto) !important;
-  }
-}
-:where(.b1-fr-add.is-open):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie-3) !important;
-  background-color: var(--ds-superficie-3) !important;
-  border-style: solid !important;
-  border-color: var(--ds-borda-forte) !important;
-  color: var(--ds-texto) !important;
-}
-
-/* texto do chip: 13 no computador, 15 no celular (G3) */
-@media (min-width: 768px) {
-  :where(.b1-fr-chip, .b1-fr-add, .b1-fr-movel__chip):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) { font-size: var(--ds-t-botao) !important; }
-}
-@media (max-width: 767px) {
-  :where(.b1-fr-chip, .b1-fr-add, .b1-fr-movel__chip):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) { font-size: 15px !important; }
-}
-
-/* ── 2. Segmentado ────────────────────────────────────────────────────────────────────────── */
-/* trilho */
-:where(.view-seg, .mk-mapa-barra, .mk-ll__seg):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie-3) !important;
-  background-color: var(--ds-superficie-3) !important;
-  background-image: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-:where(.view-seg):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  border: 0 !important;
-  border-radius: var(--ds-r-pill) !important;
-  box-shadow: none !important;
-}
-:where(.mk-mapa-barra):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  border: 1px solid var(--ds-borda) !important;
-  box-shadow: var(--ds-s1) !important;
-}
-/* opção */
-:where(.view-seg > button, .mk-mapa-barra__seg, .mk-ll__seg-op:not(.mk-lt__contador-bt)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  border: 1px solid transparent !important;
-  border-radius: var(--ds-r-pill) !important;
-  box-shadow: none !important;
-  color: var(--ds-texto-2) !important;
-  font-weight: 550 !important;
-}
-:where(.view-seg > button) svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  color: inherit !important;
-}
-@media (hover: hover) and (pointer: fine) {
-  :where(.view-seg > button, .mk-mapa-barra__seg, .mk-ll__seg-op:not(.mk-lt__contador-bt)):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):hover:not(:disabled) {
-    color: var(--ds-texto) !important;
-  }
-}
-/* escolhida: superfície, borda fina, sombra --ds-s1 — nunca verde (inclui "Tabela" ativa) */
-:where(
-  .view-seg > button:is([aria-pressed="true"], .is-active),
-  .mk-mapa-barra__seg[aria-pressed="true"],
-  .mk-ll__seg-op.is-on
-):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  background: var(--ds-superficie) !important;
-  background-color: var(--ds-superficie) !important;
-  border-color: var(--ds-borda) !important;
-  box-shadow: var(--ds-s1) !important;
-  color: var(--ds-texto) !important;
-  font-weight: 650 !important;
-}
-:where(.view-seg > button, .mk-mapa-barra__seg, .mk-ll__seg-op):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):focus-visible {
-  border-color: var(--ds-acento) !important;
-  box-shadow: 0 0 0 3px var(--ds-acento-anel) !important;
-  outline: none !important;
-}
-:where(.view-seg > button, .mk-ll__seg-op):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3):disabled {
-  color: var(--ds-texto-3) !important;
-}
-
-/* ── 3. Status: ponto + texto (<Badge> e .ds-selo) ────────────────────────────────────────── */
+/* ── 1. Status: ponto + texto (<Badge> e .ds-selo) ────────────────────────────────────────── */
 :where(.ds-selo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   display: inline-flex !important;
   align-items: center !important;
@@ -226,14 +53,14 @@
 :where(.ds-selo--erro):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before { background: var(--ds-erro); }
 :where(.ds-selo--info):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before { background: var(--ds-info); }
 
-/* ── 4. Avatar do card: neutro (sem cor própria vinda do dado) ────────────────────────────── */
+/* ── 2. Avatar do card: neutro (sem cor própria vinda do dado) ────────────────────────────── */
 :where(.b1-card__avatar):not([style]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--ds-superficie-3) !important;
   background-color: var(--ds-superficie-3) !important;
   color: var(--ds-texto-botao) !important;
 }
 
-/* ── 5. Interruptor (.mk-ios-switch e .b1-switch, mk-toggles.css) ─────────────────────────── */
+/* ── 3. Interruptor (.mk-ios-switch e .b1-switch, mk-toggles.css) ─────────────────────────── */
 :where(.mk-ios-switch, .b1-switch):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   --mk-toggle-track: var(--ds-trilho);
 }
@@ -248,7 +75,7 @@
   outline: none !important;
 }
 
-/* ── 6. Caixa de seleção e opção (MgCheck, <Checkbox>, nativos) ───────────────────────────── */
+/* ── 4. Caixa de seleção e opção (MgCheck, <Checkbox>, nativos) ───────────────────────────── */
 :where(
   .mg-check,
   .ds-check,
