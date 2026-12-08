@@ -149,6 +149,9 @@ const COLUNAS_OK = [
   { table_name: 'CADCULTURAS', column_name: 'crescimento_out' },
   { table_name: 'CADCULTURAS', column_name: 'crescimento_nov' },
   { table_name: 'CADCULTURAS', column_name: 'crescimento_dez' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_aguas' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_transicao' },
+  { table_name: 'CADCULTURAS', column_name: 'crescimento_seca' },
   // ATIVIDADES-B: as etapas do modelo de processo.
   { table_name: 'ModeloProcessoEtapa', column_name: 'tipo_atividade_id' },
   // ATIVIDADES-C: o processo aplicado na área e as etapas dele.
