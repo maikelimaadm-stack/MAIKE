@@ -68,6 +68,32 @@ export function ouvirMenusDoTopo(avisar) {
 /** @param {Element | null | undefined} no */
 const texto = (no) => (no?.textContent || "").replace(/\s+/g, " ").trim();
 
+/**
+ * D-PROD-488 — uma cor do Design System, lida da página (um lugar só): "#rrggbb" ou nada.
+ * @param {string} nome a variável, como "--ds-acento"
+ * @param {Document | null} [doc]
+ */
+export function corDoToken(nome, doc = typeof document === "undefined" ? null : document) {
+  try {
+    if (!doc) return undefined;
+    const v = getComputedStyle(doc.documentElement).getPropertyValue(nome).trim();
+    return /^#[0-9a-f]{6}$/i.test(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * D-PROD-488 — as cores do Salvar: o verde do botão da página e o ✓ escuro por cima dele (escolha do proprietário).
+ * @param {Document | null} [doc]
+ * @returns {{ cor?: string, corDoIcone?: string }}
+ */
+export function coresDoSalvar(doc = typeof document === "undefined" ? null : document) {
+  const cor = corDoToken("--ds-acento", doc);
+  const corDoIcone = corDoToken("--ds-acento-sobre", doc);
+  return { ...(cor ? { cor } : {}), ...(cor && corDoIcone ? { corDoIcone } : {}) };
+}
+
 /** "rgb(r, g, b)" → "#rrggbb". Qualquer outra coisa: sem cor. */
 export function corEmHex(/** @type {string} */ rgb) {
   const m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(String(rgb || ""));
@@ -107,6 +133,7 @@ function desenhado(/** @type {HTMLElement} */ no) {
 export function lerTopo(ancora) {
   /** @type {Map<string, HTMLElement>} */
   const alvos = new Map();
+  const salvar = coresDoSalvar(ancora.ownerDocument);
   const noTitulo = ancora.querySelector(".mk-mhdr__title");
   const principal = /** @type {HTMLElement | null} */ (ancora.querySelector(".mk-mhdr__main"));
   const centro = principal || ancora.querySelector(".mk-mhdr__center") || noTitulo;
@@ -129,15 +156,18 @@ export function lerTopo(ancora) {
     const menu = menuDoTopo(botao.getAttribute("data-topo-menu"));
     const selo = texto(botao.querySelector("[data-topo-selo]"));
     const corPropria = botao.hasAttribute("data-topo-cor") && icone ? corEmHex(getComputedStyle(icone).color) : undefined;
+    const destaque = botao.classList.contains("mk-mhdr__round--salvar");
     const item = {
       id,
       simbolo: simboloDoBotao(botao),
       rotulo: botao.getAttribute("aria-label") || botao.getAttribute("title") || texto(botao),
       desativado: Boolean(botao.disabled),
-      destaque: botao.classList.contains("mk-mhdr__round--salvar"),
+      destaque,
       girando,
       ...(selo ? { selo } : {}),
       ...(corPropria ? { cor: corPropria } : {}),
+      // D-PROD-488: o Salvar é o verde do botão da página, com o ✓ escuro (sem isso o sistema o pinta de azul).
+      ...(destaque ? salvar : {}),
       ...(menu ? { menu: menu.itens } : {}),
     };
     const depoisDoCentro = centro ? Boolean(centro.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING) : true;

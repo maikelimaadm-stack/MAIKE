@@ -1,25 +1,29 @@
 /**
- * D-PROD-482 / D-PROD-484 — a barra de cima do sistema no iPhone segue o cabeçalho da página que está por cima.
+ * D-PROD-482 / D-PROD-484 / D-PROD-488 — a barra de cima do sistema no iPhone segue o cabeçalho da página que está
+ * por cima.
  *
  * Há uma barra do sistema só e vários cabeçalhos na página (o do `Layout`, o do editor do mapa, o da janela de dados,
  * o dos pontos em lote). Um controle único escolhe, a cada medida, o cabeçalho que aparece por cima e está parado, e
  * manda a descrição dele para o sistema. Os outros continuam desenhados pela página.
  *
- * `useTopoNativoIos` devolve `true` enquanto quem aparece no lugar daquele cabeçalho é a barra do sistema: aí ele
- * fica no lugar, invisível, só como âncora. Devolve `false` em todo o resto: site, Android, iPhone com build sem o
- * topo, cabeçalho coberto por uma janela (o da página volta a aparecer por baixo dela), cabeçalho ainda chegando (a
- * janela sobe animada) e qualquer falha de chamada.
+ * `useTopoNativoIos` devolve `true` enquanto quem fica no lugar daquele cabeçalho é a barra do sistema: aí ele fica
+ * no lugar, invisível, só como âncora. Com uma janela da página por cima (sincronização, folha, diálogo), ele
+ * continua invisível (D-PROD-488: por baixo da janela não volta o modelo antigo) e a barra do sistema escurece junto
+ * com o fundo da janela, ou some num app de antes. Devolve `false` no resto: site, Android, iPhone com build sem o
+ * topo, cabeçalho ainda chegando (a janela sobe animada), cabeçalho que outro de cima substituiu e qualquer falha.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   abasNativasDisponiveis,
-  ancoraAparece,
   corDaAbaAtiva,
   definirTopoNativo,
+  esmaecerDisponivel,
+  estadoDaAncora,
   fecharJanelaDeCima,
   mostrarTopoNativo,
   ouvirTopoNativo,
   paginaTravada,
+  pedidoDaBarra,
 } from "./abasNativasIos.js";
 import { acionar, centroDoTopo, escolher, lerTopo, ouvirMenusDoTopo, registrarMenuDoTopo } from "./topoNativoIos.js";
 
@@ -50,6 +54,8 @@ function ligarControle() {
   let centros = new WeakMap();
   /** @type {null | (() => void)} */
   let semToque = null;
+  /** O sistema já mostrou um topo: só então um cabeçalho coberto pode ficar invisível (D-PROD-488). */
+  let funciona = false;
 
   const quebrar = () => {
     if (!vivo) return;
@@ -74,15 +80,78 @@ function ligarControle() {
     })
     .catch(quebrar);
 
-  const esconder = () => {
+  /** Some com a barra do sistema; o cabeçalho dono continua como está. */
+  const recolher = () => {
     const tinha = Boolean(pedida);
     pedida = "";
     confirmada = "";
+    if (tinha) mostrarTopoNativo(false).catch(calado);
+  };
+
+  const esconder = () => {
     if (dono) {
       dono.avisar(false);
       dono = null;
     }
-    if (tinha) mostrarTopoNativo(false).catch(calado);
+    recolher();
+  };
+
+  /**
+   * Manda a descrição para o sistema; quando ele confirma, o cabeçalho escolhido fica invisível no lugar.
+   * @param {Cabecalho} escolhido
+   * @param {Record<string, unknown>} pedido
+   */
+  const pedirAoSistema = (escolhido, pedido) => {
+    const chave = JSON.stringify(pedido);
+    if (chave === pedida) {
+      if (confirmada === chave && dono !== escolhido) {
+        dono = escolhido;
+        escolhido.avisar(true);
+      }
+      return;
+    }
+    pedida = chave;
+    definirTopoNativo(pedido)
+      .then(() => {
+        if (!vivo) return;
+        funciona = true;
+        if (pedida !== chave) {
+          if (!pedida) mostrarTopoNativo(false).catch(calado);
+          return;
+        }
+        confirmada = chave;
+        if (!cabecalhos.includes(escolhido)) return;
+        dono = escolhido;
+        escolhido.avisar(true);
+      })
+      .catch(quebrar);
+  };
+
+  /**
+   * D-PROD-488 — os cabeçalhos estão no lugar, mas uma janela da página os cobre. O que está na barra do sistema
+   * (ou, sem ele, o de cima) continua invisível: por baixo da janela não volta o modelo antigo. A barra do sistema
+   * escurece junto com o fundo da janela; num app de antes, ou com a própria janela por cima, ela some.
+   * @param {{ cabecalho: Cabecalho, estado: ReturnType<typeof estadoDaAncora>, centro: number }[]} cobertos de cima para baixo
+   */
+  const cobrir = (cobertos) => {
+    const { cabecalho, estado, centro } = cobertos.find((c) => c.cabecalho === dono) || cobertos[0];
+    if (!funciona) {
+      esconder();
+      return;
+    }
+    if (dono !== cabecalho) {
+      dono?.avisar(false);
+      dono = cabecalho;
+      cabecalho.avisar(true);
+    }
+    const barra = pedidoDaBarra(estado, esmaecerDisponivel());
+    if (!barra.visivel) {
+      recolher();
+      return;
+    }
+    const lido = lerTopo(/** @type {HTMLElement} */ (cabecalho.ancoraRef.current));
+    alvos = lido.alvos;
+    pedirAoSistema(cabecalho, { ...lido.descricao, centroY: centro, cor: corDaAbaAtiva(), ...barra });
   };
 
   const medir = () => {
@@ -92,14 +161,24 @@ function ligarControle() {
     let novo = null;
     let centroY = 0;
     let chegando = false;
+    /** Os que estão no lugar, mas com uma janela por cima, de cima para baixo. */
+    /** @type {{ cabecalho: Cabecalho, estado: ReturnType<typeof estadoDaAncora>, centro: number }[]} */
+    const cobertos = [];
     for (let i = cabecalhos.length - 1; i >= 0; i -= 1) {
       const ancora = cabecalhos[i].ancoraRef.current;
       if (!ancora) continue;
-      if (!ancoraAparece(ancora)) {
+      const estado = estadoDaAncora(ancora);
+      if (estado.como === "fora") {
         centros.delete(ancora);
         continue;
       }
       const centro = centroDoTopo(ancora);
+      if (estado.como !== "aparece") {
+        // Guarda o lugar: quando a janela fechar, a barra volta na hora, sem esperar ele parar.
+        centros.set(ancora, centro);
+        cobertos.push({ cabecalho: cabecalhos[i], estado, centro });
+        continue;
+      }
       const antes = centros.get(ancora);
       centros.set(ancora, centro);
       if (antes !== centro) {
@@ -114,42 +193,21 @@ function ligarControle() {
     if (chegando) pedir();
     if (!novo) {
       // Alguém está chegando (a janela sobe, ou a de cima fechou e o de baixo reapareceu): a barra fica como está
-      // até ele parar, sem piscar. Sem ninguém na tela, a barra some.
-      if (!chegando) esconder();
+      // até ele parar, sem piscar. Com uma janela por cima, escurece; sem ninguém na tela, some.
+      if (chegando) return;
+      if (cobertos.length) cobrir(cobertos);
+      else esconder();
       return;
     }
     const ancora = /** @type {HTMLElement} */ (novo.ancoraRef.current);
     const lido = lerTopo(ancora);
     alvos = lido.alvos;
-    const pedido = { ...lido.descricao, centroY, cor: corDaAbaAtiva(), visivel: true };
-    const chave = JSON.stringify(pedido);
     if (dono && dono !== novo) {
-      // O cabeçalho de antes volta a ser desenhado pela página (está coberto ou saiu).
+      // O cabeçalho de antes volta a ser desenhado pela página (o de cima o substituiu, ou saiu).
       dono.avisar(false);
       dono = null;
     }
-    if (chave === pedida) {
-      if (confirmada === chave && dono !== novo) {
-        dono = novo;
-        novo.avisar(true);
-      }
-      return;
-    }
-    pedida = chave;
-    const escolhido = novo;
-    definirTopoNativo(pedido)
-      .then(() => {
-        if (!vivo) return;
-        if (pedida !== chave) {
-          if (!pedida) mostrarTopoNativo(false).catch(calado);
-          return;
-        }
-        confirmada = chave;
-        if (!cabecalhos.includes(escolhido)) return;
-        dono = escolhido;
-        escolhido.avisar(true);
-      })
-      .catch(quebrar);
+    pedirAoSistema(novo, { ...lido.descricao, centroY, cor: corDaAbaAtiva(), visivel: true });
   };
 
   const pedir = () => {

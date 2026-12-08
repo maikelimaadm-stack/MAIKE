@@ -93,6 +93,19 @@ Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuve
   sai do sistema no iPhone e da página nos outros lugares.
 - Só a página muda: não precisa de build novo.
 
+### Salvar verde e janelas por cima das barras (D-PROD-488)
+
+- O Salvar do topo do sistema leva `cor` e `corDoIcone` (o verde e o ✓ escuro do botão da página, lidos de
+  `--ds-acento` e `--ds-acento-sobre`). O Concluir da lista que marca vários leva as mesmas cores.
+- Com uma janela da página por cima (diálogo, folha), o cabeçalho da página continua invisível e as barras do sistema
+  recebem `esmaecido`: escurecem junto com o fundo da janela e deixam o toque para a página. Quem mede é
+  `estadoDaAncora()` (`src/lib/nativo/abasNativasIos.js`): qualquer fundo da tela toda, meio transparente, conta.
+  Janela nova não precisa de nada a mais.
+- O app diz que sabe escurecer em `recursos()` (`esmaecer: 1`). Num app de antes, as barras somem enquanto a janela
+  está aberta.
+- Código nativo mudou: build novo (1.0 (17)) para o ✓ escuro e as barras escurecidas; o resto chega pela atualização
+  automática.
+
 ## Mapa do Google (D-PROD-366)
 
 O Mapa Geral tem o mapa do Google pelo plugin oficial `@capacitor/google-maps`. No app Android e iOS é o mapa **nativo**: o Google não cobra e o SDK guarda as imagens já vistas. No site é a versão web do mesmo plugin (Maps JavaScript API), cobrada por abertura do mapa e não por imagem.

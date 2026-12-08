@@ -13819,4 +13819,26 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/chaveDoSistemaD486.test.jsx` (só no app do iPhone com o motor que traz o controle; os dois componentes desenham o controle do sistema com o mesmo valor e a mesma troca; desativada e só leitura; fora do iPhone nada muda; estilos e paridade).
 - **Relatório:** [`MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md`](./MAIKE-IPHONE-CHAVE-DO-SISTEMA-D486-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-487 -->
+## D-PROD-488 — No iPhone, o Salvar do topo é verde e uma janela da página não traz de volta o cabeçalho antigo
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com o build 1.0 (16): "o botão de salvar tem que ser verde, da cor que estava, você deixou azul" e "quando eu clico em sincronização, lá no fundo fica mostrando meu modelo anterior" · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **sim, para a parte nativa** (o ✓ escuro dentro do verde, o Concluir verde da lista e as barras que escurecem); o verde do Salvar e o cabeçalho antigo que não volta chegam pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-487, reservado pela PR aberta #582 (outra sessão). Esta é a **D-PROD-488** e o marcador passa a D-PROD-489. Conferir de novo antes do merge (regra A5).
+
+- **Por quê:**
+  1. **Salvar azul:** no iPhone com o sistema novo, o botão cheio da barra (`.prominent`) usa a cor do próprio botão; sem ela, o sistema o pinta de azul. A página mandava só `destaque: true`, sem cor.
+  2. **Modelo antigo no fundo:** com a janela de sincronização (ou qualquer diálogo ou folha) aberta, o fundo escuro da janela cobre o cabeçalho da página. O controle do topo (D-PROD-482 e D-PROD-484) entendia "coberto" como "não aparece": escondia a barra do sistema e devolvia o cabeçalho para a página, que voltava a aparecer, escurecido, atrás da janela.
+- **Decisão:**
+  1. **O Salvar do topo leva o verde do botão da página e o ✓ escuro** (`--ds-acento` e `--ds-acento-sobre`, lidos da página: um lugar só). `coresDoSalvar()` em `src/lib/nativo/topoNativoIos.js`; `lerTopo` põe `cor` e `corDoIcone` no botão em destaque. No código nativo, o botão cheio recebe a cor e o ✓ é desenhado na cor de dentro. Nos sistemas sem o botão cheio continua o botão "Concluído" do sistema, no verde de texto da barra.
+  2. **O Concluir da lista que marca vários** (D-PROD-485) leva as mesmas cores (`corDoConcluir`, `corDoIconeDoConcluir`).
+  3. **Uma janela por cima não traz de volta o cabeçalho antigo.** `estadoDaAncora()` (`src/lib/nativo/abasNativasIos.js`) diz o que está por cima da barra da página: nada (`aparece`), o fundo de uma janela (`esmaecida`, com o escuro dele), a própria janela ou um aviso (`coberta`), ou nada na tela (`fora`). Com uma janela por cima, o cabeçalho da página continua invisível; só volta a ser desenhado pela página quando sai da tela, quando outro cabeçalho de cima toma o lugar ou se o topo do sistema falhar.
+  4. **As barras do sistema escurecem junto com o fundo da janela** (app novo): o topo e as abas recebem `esmaecido` (de 0 a 1), ficam esmaecidas como o resto da página, e o toque nelas vai para a página, que fecha a janela, como no sistema. Num app de antes, que não sabe escurecer, as barras somem enquanto a janela está aberta, e o cabeçalho antigo também não volta.
+  5. **O app diz se sabe escurecer:** `recursos()` passa a devolver `{ lista: 1, esmaecer: 1 }`; a página só manda escurecer quando o app diz que sabe (`esmaecerDisponivel()`).
+  6. **Um menu que trava a página sem cobrir a barra não a apaga** (nada recebe o toque no ponto medido): a barra fica, e o toque nela fecha o menu (D-PROD-480).
+- **R14 (paridade):** só muda o que o iPhone desenha com o sistema (as barras e a lista). Nada da página muda no site, no Android ou no celular pelo navegador. Os arquivos que perguntam pela plataforma continuam os mesmos (`abasNativasIos.js`, já em `config/paridade-app-site.json`).
+- **Não muda:** Android, site, o desenho do Salvar da página, as janelas, a atualização automática e o servidor.
+- **Limite:** não há Mac nem simulador aqui. O código nativo é compilado no CI (sem assinar); o verde, o ✓ escuro e as barras escurecidas no aparelho quem confirma é o proprietário, com o build 1.0 (17).
+- **Testes:** `tests/smoke/barrasDoSistemaD488.test.jsx` (as cores do Salvar e do Concluir vêm do Design System; o que está por cima da âncora; o pedido em cada caso, com e sem o app novo; o topo escurece e volta claro na hora; as abas escurecem; menu que trava a página; o código nativo e os nomes). `tests/smoke/topoNativoIosD482.test.jsx` T7 atualizado: a janela esconde a barra sem trazer o cabeçalho antigo.
+- **Relatório:** [`MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md`](./MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-489 -->
