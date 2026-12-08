@@ -1,6 +1,6 @@
-# MAIKE-VIDRO-TOQUE-TODOS — vidro e toque no estilo do iPhone em todos os aparelhos (D-PROD-470)
+# MAIKE-VIDRO-TOQUE-TODOS — vidro e toque no estilo do iPhone em todos os aparelhos (D-PROD-472)
 
-**Data:** 2026-12-08 · **Decisão:** [D-PROD-470](./DECISIONS.md) · **Migration:** nenhuma · **Servidor:** não muda
+**Data:** 2026-12-08 · **Decisão:** [D-PROD-472](./DECISIONS.md) · **Migration:** nenhuma · **Servidor:** não muda
 
 ## Pedido
 
@@ -72,7 +72,7 @@ da atualização automática: menus e listas de opções em vidro, abrindo com a
 
 ## Verificação
 
-- `tests/smoke/vidroToqueD470.test.js`: iPhone e Android de 6 GB com vidro; tokens; vidro nas opções, folha e
+- `tests/smoke/vidroToqueD472.test.js`: iPhone e Android de 6 GB com vidro; tokens; vidro nas opções, folha e
   janelas; abrir com mola só com `scale`/`opacity`; reduzir movimento; toque com mouse e dedo, botão grande, os que
   ficam fora; ligado na abertura sem perguntar pela plataforma.
 - `tests/smoke/designSystemVidroD462.test.js` passa a aceitar o vidro das opções, folhas e janelas e o limite de 2;

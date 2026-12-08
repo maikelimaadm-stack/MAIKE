@@ -1,10 +1,10 @@
 /* Design System G3 (D-PROD-462), fase 4 — menus, popovers, folhas, navegação e cabeçalhos.
  *
  * Folha do Design System, seções 5, 10 e 12:
- *   - menu suspenso / popover / submenu do topo / calendário: um cartão só — fundo de vidro (ds-vidro.css, D-PROD-470),
+ *   - menu suspenso / popover / submenu do topo / calendário: um cartão só — fundo de vidro (ds-vidro.css, D-PROD-472),
  *     borda 1px --ds-borda, raio --ds-r-menu, sombra --ds-s2; item com raio 10, realce --ds-superficie-2,
  *     escolhido --ds-superficie-3 em 650, destrutivo --ds-erro, ícone --ds-texto-2;
- *   - folha de baixo (.mk-sheet): fundo de vidro (ds-vidro.css, D-PROD-470), borda --ds-borda, raio 20 em cima, alça --ds-trilho;
+ *   - folha de baixo (.mk-sheet): fundo de vidro (ds-vidro.css, D-PROD-472), borda --ds-borda, raio 20 em cima, alça --ds-trilho;
  *   - menu superior: texto 13/500; ativo = texto 600 + sublinhado verde de 2px (12px das bordas, 3px do pé);
  *   - abas do formulário (Base1PanelTabs): cápsula; ativa = --ds-superficie-3, texto 650;
  *   - barra de baixo do celular: ativo = texto 700 + traço verde de 3px em cima;
@@ -42,7 +42,7 @@
   .mk-map-multi-popup,
   .cadastro-b1.b1-calendario
 ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  /* fundo e desfoque: vidro, em ds-vidro.css (D-PROD-470) */
+  /* fundo e desfoque: vidro, em ds-vidro.css (D-PROD-472) */
   background-image: none !important;
   border: 1px solid var(--ds-borda) !important;
   border-radius: var(--ds-r-menu) !important;
@@ -166,7 +166,7 @@
 
 /* ── 3. Folha de baixo (.mk-sheet) ────────────────────────────────────────────────────────── */
 :where(.mk-sheet):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-  /* fundo e desfoque: vidro, em ds-vidro.css (D-PROD-470) */
+  /* fundo e desfoque: vidro, em ds-vidro.css (D-PROD-472) */
   background-image: none !important;
   border: 1px solid var(--ds-borda) !important;
   border-bottom: 0 !important;

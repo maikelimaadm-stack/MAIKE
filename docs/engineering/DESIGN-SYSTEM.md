@@ -16,13 +16,13 @@ A decisão está na [D-PROD-462](./DECISIONS.md) e o relatório da missão em
    o escolhido é neutro (`--ds-superficie-3`).
 3. **Botões planos.** Cápsula, borda de 1px, sombra `--ds-s1`. Sem gradiente, sem sombra `inset`, sem brilho.
    O teste de guarda quebra se aparecer `inset` em sombra ou gradiente em botão.
-4. **Vidro nas barras flutuantes, nas opções, na folha de baixo e nas janelas** (veja abaixo; D-PROD-470). Painéis do
+4. **Vidro nas barras flutuantes, nas opções, na folha de baixo e nas janelas** (veja abaixo; D-PROD-472). Painéis do
    Mapa Geral, painéis laterais e cartões são **sólidos**.
 5. **Tamanhos não mudam com o tema.** Computador: botão de barra 32px, campo 40px. Celular (até 767px): botão de barra
    44px, campo 48px. Use `--ds-h-botao`, `--ds-h-campo`, `--ds-h-compacto` e `--ds-h-icone`, que já trocam sozinhos no celular.
 6. **Igual no app e no site (R14).** Nada do Design System pergunta pela plataforma. A única coisa que depende do
    aparelho é o vidro em aparelho fraco (`html.ds-sem-vidro`), que vale igual no app e no site. O toque dos botões e
-   a mola ao abrir (D-PROD-470) também valem igual no app do iPhone, no app do Android e no site.
+   a mola ao abrir (D-PROD-472) também valem igual no app do iPhone, no app do Android e no site.
 7. **Sem nome de outro aplicativo (R13).** Chame de "vidro", "Design System G3", "tema escuro".
 
 ## Tokens (`src/styles/ds-tokens.css`)
@@ -43,7 +43,7 @@ funciona nos dois temas sem nenhuma regra a mais.
 | Vidro | `--ds-vidro`, `--ds-vidro-barra`, `--ds-vidro-baixo`, `--ds-vidro-forte`, `--ds-vidro-menu`, `--ds-vidro-borda`, `--ds-blur`, `--ds-blur-barra`, `--ds-blur-cartao`, `--ds-blur-menu` | barras flutuantes; opções (`--ds-vidro-menu` + `--ds-blur-menu`); folha de baixo e janelas (`--ds-vidro-forte` + `--ds-blur`) |
 | Tipografia | `--ds-fonte` (Inter, com DM Sans e a fonte do aparelho de reserva), `--ds-tracking`, `--ds-t-*` (tamanhos), `--ds-peso-*` | |
 | Tamanhos | `--ds-h-botao`, `--ds-h-campo`, `--ds-h-compacto`, `--ds-h-icone` | 32/40 no computador, 44/48 no celular |
-| Movimento | `--ds-dur` (120ms), `--ds-mola`, `--ds-mola-suave`, `--ds-dur-abrir` (280ms), `--ds-dur-fechar` (160ms), `--ds-dur-apertar` (90ms), `--ds-dur-soltar` (320ms) | transições; abrir com mola e o toque dos botões (D-PROD-470) |
+| Movimento | `--ds-dur` (120ms), `--ds-mola`, `--ds-mola-suave`, `--ds-dur-abrir` (280ms), `--ds-dur-fechar` (160ms), `--ds-dur-apertar` (90ms), `--ds-dur-soltar` (320ms) | transições; abrir com mola e o toque dos botões (D-PROD-472) |
 
 Precisa de um tom que não existe? Crie o token em `ds-tokens.css` **nos dois temas** (o claro em `:root` e o escuro em
 `[data-tema="escuro"]`) e use o token. Não escreva a cor na regra.
@@ -65,7 +65,7 @@ Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS 
 | `ds-navegacao.css` | menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo, cabeçalhos |
 | `ds-vidro.css` | vidro das barras flutuantes (cabeçalho e menu do computador, cabeçalho e barra de baixo do celular), das opções, da folha de baixo e das janelas |
 | `ds-mapa.css` | painéis do Mapa Geral (lado direito no computador, folha no celular) e o cromo do mapa |
-| `ds-movimento.css` | abrir as opções com mola, a entrada das janelas e o toque dos botões (D-PROD-470) |
+| `ds-movimento.css` | abrir as opções com mola, a entrada das janelas e o toque dos botões (D-PROD-472) |
 | `ds-tema-escuro.css` | classes de cor do Tailwind mais usadas, só com `data-tema="escuro"` |
 | `ds-legado.css` | ponte dos tokens antigos para os `--ds-*` |
 
@@ -103,10 +103,10 @@ Têm vidro (fundo translúcido com desfoque):
 2. o menu superior;
 3. o cabeçalho do celular (`.mk-mhdr`);
 4. a barra de navegação de baixo do celular (`.mk-tabbar`);
-5. as opções (D-PROD-470): menus (`.mk-menu`, `.mg-b1-glass-pop`), popovers (`<PopoverContent>`, `.fpop`, `.fpc--pop`),
+5. as opções (D-PROD-472): menus (`.mk-menu`, `.mg-b1-glass-pop`), popovers (`<PopoverContent>`, `.fpop`, `.fpc--pop`),
    listas de escolha (`.mk-select` fora do celular, `.mk-sel-pop.b1-lista-pop`), calendário e submenu do topo:
    `--ds-vidro-menu` com `--ds-blur-menu` (desfoque que puxa a cor de trás);
-6. a folha de baixo do celular (`.mk-sheet`) e as janelas (`.ds-janela`) (D-PROD-470): `--ds-vidro-forte` com `--ds-blur`.
+6. a folha de baixo do celular (`.mk-sheet`) e as janelas (`.ds-janela`) (D-PROD-472): `--ds-vidro-forte` com `--ds-blur`.
 
 O par Cancelar/Salvar do computador e do tablet não tem fundo atrás. No celular não há par embaixo: o registro em edição salva e descarta pelo ✓ e pelo ✕ do cabeçalho (D-PROD-467).
 
@@ -116,14 +116,14 @@ superfície sólida, sem nenhuma regra na tela, quando:
 - o navegador não tem `backdrop-filter` (`@supports not (backdrop-filter: blur(1px))`);
 - o aparelho pede menos transparência (`prefers-reduced-transparency: reduce`);
 - o aparelho é fraco: `html.ds-sem-vidro`, posta por `aplicarVidro()` em `src/lib/tema` e pelo script de `index.html`
-  (até 2 GB de memória, até 2 núcleos, ou Android até o 9 sem informação de memória). Era "até 4" até a D-PROD-470:
+  (até 2 GB de memória, até 2 núcleos, ou Android até o 9 sem informação de memória). Era "até 4" até a D-PROD-472:
   o navegador do iPhone informa 4 núcleos para qualquer aparelho com menos de 8, e o Android arredonda a memória para
   baixo (6 GB viram 4), então o iPhone e a maioria dos Android ficavam sem vidro.
 
 Para pôr vidro numa barra ou opção nova, use os tokens `--ds-vidro*` e `--ds-blur*`: os casos acima já trocam os tokens
 por sólidos.
 
-## Movimento e toque (D-PROD-470)
+## Movimento e toque (D-PROD-472)
 
 Em `ds-movimento.css`, igual no app do iPhone, no app do Android e no site:
 

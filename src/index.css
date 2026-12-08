@@ -25,11 +25,11 @@
 @import "./styles/ds-campos.css";
 @import "./styles/ds-selecao.css";
 @import "./styles/ds-navegacao.css";
-/* D-PROD-462 (fase 5): vidro nas barras flutuantes; D-PROD-470: e nas opções, folhas e janelas; com os fallbacks sólidos. */
+/* D-PROD-462 (fase 5): vidro nas barras flutuantes; D-PROD-472: e nas opções, folhas e janelas; com os fallbacks sólidos. */
 @import "./styles/ds-vidro.css";
 /* D-PROD-462 (fase 6): painéis do Mapa Geral sólidos (V2) e o cromo do mapa em tokens. */
 @import "./styles/ds-mapa.css";
-/* D-PROD-470: movimento — abrir as opções com mola e o toque dos botões. */
+/* D-PROD-472: movimento — abrir as opções com mola e o toque dos botões. */
 @import "./styles/ds-movimento.css";
 /* D-PROD-462 (fase 7): tema escuro nas classes de cor do Tailwind (só com data-tema="escuro"). */
 @import "./styles/ds-tema-escuro.css";

@@ -50,15 +50,15 @@
   --ds-s3:0 12px 32px rgba(20,20,19,.16);      /* painéis/janelas sólidos */
   --ds-s-flutuante:0 1px 2px rgba(20,20,19,.12), 0 4px 12px rgba(20,20,19,.18); /* botões redondos sobre o mapa */
   --ds-s-folha:0 -8px 28px rgba(20,20,19,.16); /* folha de baixo (sombra para cima) */
-  /* —— vidro: barras flutuantes; e, desde a D-PROD-470, as opções (menus, listas), folhas e janelas —— */
+  /* —— vidro: barras flutuantes; e, desde a D-PROD-472, as opções (menus, listas), folhas e janelas —— */
   --ds-vidro:rgba(255,255,255,.70);            /* G3 --lg-vidro (header/nav desktop) */
   --ds-vidro-barra:rgba(255,255,255,.62);      /* toolbar e header celular */
   --ds-vidro-baixo:rgba(255,255,255,.72);      /* barra de baixo */
   --ds-vidro-forte:rgba(255,255,255,.86);      /* cartões desktop */
   --ds-vidro-borda:rgba(20,20,19,.08);
-  --ds-vidro-menu:rgba(255,255,255,.80);       /* D-PROD-470: menus, popovers e listas de opções */
+  --ds-vidro-menu:rgba(255,255,255,.80);       /* D-PROD-472: menus, popovers e listas de opções */
   --ds-blur:blur(28px); --ds-blur-barra:blur(24px); --ds-blur-cartao:blur(20px);
-  --ds-blur-menu:blur(24px) saturate(180%);    /* D-PROD-470: o vidro das opções puxa a cor de trás */
+  --ds-blur-menu:blur(24px) saturate(180%);    /* D-PROD-472: o vidro das opções puxa a cor de trás */
   /* —— tipografia (G3: Inter; DM Sans e a do sistema de reserva, para quando a Inter não carregar) —— */
   --ds-fonte:Inter,"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ds-tracking:-0.011em;
@@ -66,7 +66,7 @@
   --ds-peso-rotulo:600; --ds-peso-valor:550; --ds-peso-salvar:700; --ds-peso-botao:600;
   /* —— movimento —— */
   --ds-dur:120ms;
-  /* D-PROD-470: abrir com mola (passa um pouco e volta), fechar rápido, apertar e soltar o botão */
+  /* D-PROD-472: abrir com mola (passa um pouco e volta), fechar rápido, apertar e soltar o botão */
   --ds-mola:cubic-bezier(.34,1.32,.64,1); --ds-mola-suave:cubic-bezier(.32,.72,0,1);
   --ds-dur-abrir:280ms; --ds-dur-fechar:160ms; --ds-dur-apertar:90ms; --ds-dur-soltar:320ms;
 }

@@ -3,11 +3,11 @@
  *   V1: ds-vidro.css vem depois de ds-navegacao.css e antes de ds-legado.css; sem cor literal, sem `inset`,
  *       sem gradiente; toda regra com os cinco ids.
  *   V2: vidro (backdrop-filter) nas barras: cabeçalho, menu superior e as do celular (cabeçalho e navegação
- *       de baixo); desde a D-PROD-470 também nas opções, na folha de baixo e nas janelas
- *       (tests/smoke/vidroToqueD470.test.js). Valores = tokens do G3.
+ *       de baixo); desde a D-PROD-472 também nas opções, na folha de baixo e nas janelas
+ *       (tests/smoke/vidroToqueD472.test.js). Valores = tokens do G3.
  *   V3: sólido sem backdrop-filter, com prefers-reduced-transparency e em html.ds-sem-vidro.
  *   V4: aparelho fraco (memória/núcleos/Android antigo) → html.ds-sem-vidro, também antes do primeiro desenho.
- *       Desde a D-PROD-470 o limite é 2 (era 4: o iPhone informa 4 núcleos e ficava sem vidro).
+ *       Desde a D-PROD-472 o limite é 2 (era 4: o iPhone informa 4 núcleos e ficava sem vidro).
  *   V5: Cancelar/Salvar do computador sem a cápsula do DS. No celular, o par de baixo saiu (D-PROD-467):
  *       salvar e descartar ficam só no ✓ e no ✕ do cabeçalho (tests/smoke/salvarNoTopoCelularD467.test.js).
  */
@@ -50,14 +50,14 @@ describe("V1: arquivo e higiene", () => {
   });
 });
 
-describe("V2: vidro nas barras flutuantes (e, desde a D-PROD-470, nas opções, folhas e janelas)", () => {
+describe("V2: vidro nas barras flutuantes (e, desde a D-PROD-472, nas opções, folhas e janelas)", () => {
   const BARRAS = [
     "header.mk-topnav-header",
     "nav.mk-topnav",
     "header.mk-topnav-header > .mk-mhdr",
     ".mk-tabbar",
   ];
-  // D-PROD-470: as opções, a folha de baixo e as janelas
+  // D-PROD-472: as opções, a folha de baixo e as janelas
   const OPCOES = [".mk-menu", ".mk-select", ".mk-sheet", ".ds-janela"];
   it("todo backdrop-filter que desfoca está numa das barras ou nas opções, folhas e janelas", () => {
     const comVidro = regras(limpo).filter((r) => /backdrop-filter:\s*var\(--ds-blur/.test(r.corpo));
@@ -105,10 +105,10 @@ describe("V3: fallbacks sólidos", () => {
 
 describe("V4: aparelho fraco", () => {
   afterEach(() => document.documentElement.classList.remove(CLASSE_SEM_VIDRO));
-  it("memória ou núcleos até 2 (D-PROD-470), ou Android até o 9 sem informação de memória", () => {
+  it("memória ou núcleos até 2 (D-PROD-472), ou Android até o 9 sem informação de memória", () => {
     expect(aparelhoSemVidro({ deviceMemory: 2, hardwareConcurrency: 8 })).toBe(true);
     expect(aparelhoSemVidro({ deviceMemory: 8, hardwareConcurrency: 2 })).toBe(true);
-    // D-PROD-470: 4 já não é fraco (o iPhone informa 4 núcleos; 6 GB no Android viram 4)
+    // D-PROD-472: 4 já não é fraco (o iPhone informa 4 núcleos; 6 GB no Android viram 4)
     expect(aparelhoSemVidro({ deviceMemory: 4, hardwareConcurrency: 8 })).toBe(false);
     expect(aparelhoSemVidro({ deviceMemory: 8, hardwareConcurrency: 4 })).toBe(false);
     expect(aparelhoSemVidro({ deviceMemory: 8, hardwareConcurrency: 8 })).toBe(false);

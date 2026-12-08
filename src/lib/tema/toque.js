@@ -1,5 +1,5 @@
 /**
- * Toque dos botões (D-PROD-470): ao apertar, o botão encolhe um pouco; ao soltar, volta com uma mola.
+ * Toque dos botões (D-PROD-472): ao apertar, o botão encolhe um pouco; ao soltar, volta com uma mola.
  *
  * Vale igual no app do iPhone, no app do Android e no site, com dedo, mouse ou caneta (R14: nada aqui pergunta pela
  * plataforma). Este módulo só marca o botão: `data-ds-toque="aperta"` enquanto está apertado e
