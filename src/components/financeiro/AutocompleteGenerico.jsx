@@ -1,6 +1,7 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
+import { textoDoNo, useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import PainelSelecao from "@/components/common/PainelSelecao";
 
 /** Teto de itens desenhados na folha do celular — cadastros podem ter milhares. */
@@ -104,6 +105,34 @@ export default function AutocompleteGenerico({
     return () => campo.classList.remove("is-open");
   }, [open, celular]);
 
+  // iPhone (app): a lista abre na lista do sistema, com a mesma ordem, a mesma pesquisa (os mesmos campos) e o
+  // mesmo "novo" (D-PROD-485). Em qualquer outro lugar vale a folha da página.
+  const noSistema = useListaDoSistema({
+    aberta: celular && open && !disabled && !readOnly,
+    titulo: rotuloCelular || "Selecione",
+    opcoes:
+      celular && open
+        ? [...items]
+            .sort((a, b) => String(a?.[displayField] || "").localeCompare(String(b?.[displayField] || ""), "pt-BR", { numeric: true, sensitivity: "base" }))
+            .map((item) => ({
+              id: String(item.id),
+              rotulo: (renderItem ? textoDoNo(renderItem(item)).trim() : "") || String(item?.[displayField] ?? ""),
+              detalhe: renderSubtext ? textoDoNo(renderSubtext(item)).trim() : undefined,
+              busca: searchFields.map((f) => (item?.[f] != null ? String(item[f]) : "")).join(" "),
+            }))
+        : [],
+    marcados: itemSelecionado ? [String(itemSelecionado.id)] : [],
+    pesquisa: items.length > 8 || Boolean(onCreateNew),
+    acao: onCreateNew ? "Novo" : undefined,
+    vazio: "Nenhum registro encontrado",
+    aoEscolher: (id) => {
+      const item = items.find((i) => String(i.id) === id);
+      if (item) handleSelect(item);
+    },
+    aoAcao: (termo) => criarNovo(termo),
+    aoFechar: () => setOpen(false),
+  });
+
   if (celular) {
     const termo = buscaCelular.trim().toLowerCase();
     const encontrados = termo
@@ -159,7 +188,7 @@ export default function AutocompleteGenerico({
         )}
         <MobileSheet
           className="mk-base1-sheet"
-          open={open}
+          open={open && !noSistema}
           onClose={() => setOpen(false)}
           label={titulo}
           title={titulo}

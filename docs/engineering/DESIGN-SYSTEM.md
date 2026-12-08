@@ -111,6 +111,10 @@ os botões e os menus são desenhados pelo aparelho e a `.mk-mhdr` fica no lugar
 Qualquer cabeçalho `.mk-mhdr` de celular entra nessa regra com `useCabecalhoDoSistema()` (D-PROD-484): o do editor do
 mapa, o da janela de dados e o dos pontos em lote já entram; a barra do sistema fica com o que está por cima.
 
+A lista de opções do celular segue a mesma regra (D-PROD-485): no app do iPhone com o build que traz a lista do
+sistema, a folha, a pesquisa e a marca são desenhadas pelo aparelho; a cor da marca é `--ds-acento-texto`. No site, no
+Android e em qualquer falha vale a folha da página (`MobileSheet` com `.mgs__lista`).
+
 O par Cancelar/Salvar do computador e do tablet não tem fundo atrás. No celular não há par embaixo: o registro em edição salva e descarta pelo ✓ e pelo ✕ do cabeçalho (D-PROD-467).
 
 Tudo o mais é sólido: botões, menus, opções, folhas e cartões. O vidro líquido das D-PROD-473, D-PROD-476 e
