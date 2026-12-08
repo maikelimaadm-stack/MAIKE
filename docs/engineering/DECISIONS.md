@@ -13272,6 +13272,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
   - **Texto escuro no verde** (`--ds-acento-sobre: #0B2412` no claro, como já era no escuro). As duas regras antigas que ainda escreviam branco no verde (o botão + do celular e o botão verde dos detalhes do pasto) passam ao token. Com o + aberto, o botão fica quase preto com ✕ branco no claro e inverte no escuro (claro com ✕ escuro), para não sumir no fundo.
   - **Avatar do card neutro** (cinza), como proposto. Se o proprietário quiser a cor de antes, é uma regra só em `ds-selecao.css`.
   - A tabela piscando ao rolar e a tabela do celular que não ia até embaixo eram defeitos da `main`, não do DS: saem em PRs próprias (D-PROD-463 e seguinte).
+- **Ao juntar a `main` (D-PROD-461 e D-PROD-466):** o `viewport-fit=cover` que esta branch tinha posto no `index.html` (área segura do topo) saiu. A `main` já liga isso só no app do iPhone (`src/lib/nativo/areaSeguraIos.js`, D-PROD-461), e o site e o Android ficam sem ele, como a D-PROD-466 mediu. O teste S1 de `safeAreaTopoD462.test.js` passou a conferir isso. A barra de baixo do DS usa a folga nova `--mk-tabbar-fundo` (D-PROD-466).
 - **Relatório:** [`DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md`](./DESIGN-SYSTEM-G3-TEMAS-D462-REPORT.md).
 
 ## D-PROD-463 — A tabela não pisca ao rolar: as linhas vazias da grade guardam a altura certa

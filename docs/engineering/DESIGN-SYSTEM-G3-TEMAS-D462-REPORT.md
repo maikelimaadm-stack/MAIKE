@@ -52,6 +52,11 @@ Depois de ver a branch, o proprietário pediu quatro coisas. As duas primeiras s
 Conferido com capturas lado a lado `main` × branch (computador e celular, claro e escuro): chips de filtro, Registro/
 Tabela/Cards, Cancelar/Salvar e o + iguais aos da `main`; no escuro, os mesmos com as cores do tema.
 
+## Ao juntar a `main` (D-PROD-461 e D-PROD-466)
+
+- O `viewport-fit=cover` no `index.html` (posto aqui para a área segura do topo) saiu: a `main` liga isso só no app do iPhone (`src/lib/nativo/areaSeguraIos.js`, D-PROD-461), e o site e o Android ficam sem ele, como a D-PROD-466 mediu. O teste S1 de `tests/smoke/safeAreaTopoD462.test.js` agora confere isso.
+- A barra de baixo do celular usa a folga nova `--mk-tabbar-fundo` (D-PROD-466), com a borda no token do DS. O `<main>` guarda as duas classes: `mk-main--nav` (D-PROD-466) e `ds-com-barra-baixo` (par Cancelar/Salvar).
+
 ## O que foi conferido
 
 - Capturas no computador e no celular durante as fases visuais (1 a 7), nas telas de lista, filtros, busca, cadastro,
