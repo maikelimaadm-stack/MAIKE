@@ -25,11 +25,11 @@ export default function DialogoCancelarProcesso({ aberto, processo, enviando = f
       aberto={aberto}
       onFechar={onFechar}
       podeFechar={!enviando}
-      titulo="Cancelar processo"
+      titulo="Cancelar planejamento"
       descricao={
         <>
-          {processo?.modelo_processo_nome || "Processo"} na área {processo?.area_nome || "—"}. O processo cancelado não volta
-          nem é editado; a área fica livre para outro processo. Nada é apagado.
+          {processo?.modelo_processo_nome || "Planejamento"} na área {processo?.area_nome || "—"}. O planejamento cancelado não volta
+          nem é editado; a área fica livre para outro planejamento. Nada é apagado.
         </>
       }
       testId="dialogo-cancelar-processo"
@@ -46,7 +46,7 @@ export default function DialogoCancelarProcesso({ aberto, processo, enviando = f
             onClick={confirmar}
           >
             {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            {enviando ? "Cancelando…" : "Cancelar processo"}
+            {enviando ? "Cancelando…" : "Cancelar planejamento"}
           </button>
         </>
       }

@@ -307,14 +307,14 @@ const MENSAGENS = Object.freeze({
   [API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED]:
     'Este modelo de processo já foi aplicado em área e não pode ser excluído. Inative-o em vez de excluir.',
   [API_ERROR_CODES.PROCESSO_AREA_NOT_FOUND]:
-    'Este processo não foi encontrado. Atualize a lista e tente novamente.',
-  [API_ERROR_CODES.PROCESSO_AREA_INVALIDO]: 'O processo foi recusado. Confira o modelo e as áreas. Nada foi gravado.',
+    'Este planejamento não foi encontrado. Atualize a lista e tente novamente.',
+  [API_ERROR_CODES.PROCESSO_AREA_INVALIDO]: 'O planejamento foi recusado. Confira o modelo e as áreas. Nada foi gravado.',
   [API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO]:
-    'Uma das áreas já tem processo aberto. Cancele ou exclua o processo antes. Nada foi gravado.',
+    'Uma das áreas já tem planejamento aberto. Cancele ou exclua o planejamento antes. Nada foi gravado.',
   [API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED]:
-    'Esta área tem processo e não pode ser excluída. Exclua o processo antes.',
+    'Esta área tem planejamento e não pode ser excluída. Exclua o planejamento antes.',
   [API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED]:
-    'Este processo tem lançamento e não pode ser excluído. Exclua os lançamentos ou cancele o processo.',
+    'Este planejamento tem lançamento e não pode ser excluído. Exclua os lançamentos ou cancele o planejamento.',
   [API_ERROR_CODES.APONTAMENTO_ATIVIDADE_NOT_FOUND]:
     'Este lançamento não foi encontrado. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.ATIVIDADE_NOT_FOUND]:

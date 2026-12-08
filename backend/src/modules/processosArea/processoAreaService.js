@@ -590,7 +590,7 @@ export const trocarProdutosPrevistos = async (contexto, id, etapaId, entrada) =>
     if (!anterior) throw processoAreaNotFound();
     exigirProcessoAberto(anterior);
     const etapa = (anterior.etapas ?? []).find((e) => e.id === etapaId);
-    if (!etapa) throw processoAreaNotFound('etapa não encontrada neste processo');
+    if (!etapa) throw processoAreaNotFound('etapa não encontrada neste planejamento');
     const onde = { etapa: etapa.ordem, etapa_id: etapa.id };
     if (etapa.situacao === 'FEITA') throw processoAreaInvalido('produtos_etapa_feita', onde);
     if (etapa.situacao === 'PULADA') throw processoAreaInvalido('produtos_etapa_pulada', onde);

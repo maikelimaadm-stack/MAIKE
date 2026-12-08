@@ -59,7 +59,7 @@ function EtapasComDatas({ etapas, dataInicio, comObservacao = false, previstos =
   const colunas = comObservacao ? 4 : 3;
   const algumaPede = Boolean(previstos) && etapas.some((e) => e?.pede_produto === true);
   return (
-    <section className="col-span-12 min-w-0 overflow-x-auto" aria-label="Etapas do processo" data-testid="processo-area-etapas">
+    <section className="col-span-12 min-w-0 overflow-x-auto" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
       {algumaPede && previstos?.aviso ? (
         <p className="mb-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-previstos-aviso">
           {previstos.aviso}
@@ -374,7 +374,7 @@ export default function FormularioProcessoArea({
             dica={
               modelo && areasOferecidas.length === 0 ? (
                 <p className="mt-1 px-1 text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-sem-areas">
-                  Nenhuma área ativa desta fazenda serve para este modelo sem processo aberto.
+                  Nenhuma área ativa desta fazenda serve para este modelo sem planejamento aberto.
                 </p>
               ) : null
             }
@@ -498,7 +498,7 @@ export default function FormularioProcessoArea({
   return (
     <CadastroFormShell
       embedded={embedded}
-      title={gravado ? (isEditing ? "Editar Processo" : "Processo") : "Novo Processo"}
+      title={gravado ? (isEditing ? "Editar Planejamento" : "Planejamento") : "Novo Planejamento"}
     >
       {formBody}
     </CadastroFormShell>

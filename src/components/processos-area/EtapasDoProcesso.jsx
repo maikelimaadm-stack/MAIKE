@@ -135,16 +135,16 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
 
   if (etapas.length === 0) {
     return (
-      <section className="col-span-12 min-w-0" aria-label="Etapas do processo" data-testid="processo-area-etapas">
+      <section className="col-span-12 min-w-0" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
         <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="processo-area-sem-etapas">
-          Este processo não tem etapas.
+          Este planejamento não tem etapas.
         </p>
       </section>
     );
   }
 
   return (
-    <section className="col-span-12 min-w-0" aria-label="Etapas do processo" data-testid="processo-area-etapas">
+    <section className="col-span-12 min-w-0" aria-label="Etapas do planejamento" data-testid="processo-area-etapas">
       {comCusto ? <ResumoDoCusto custo={processo.custo} /> : null}
       {acoes && proxima?.pode?.lancar ? (
         <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">

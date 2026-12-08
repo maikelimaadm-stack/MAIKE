@@ -256,12 +256,12 @@ export const modeloProcessoDeleteBlocked = () =>
 export const areaPastagemDeleteBlocked = () =>
   new AppError(
     'AREA_PASTAGEM_DELETE_BLOCKED',
-    'esta área tem processo e não pode ser excluída; exclua o processo antes',
+    'esta área tem planejamento e não pode ser excluída; exclua o planejamento antes',
     { details: { motivo: 'processo_area' } }
   );
 
 export const processoAreaNotFound = (message, options) =>
-  new AppError('PROCESSO_AREA_NOT_FOUND', message || 'processo não encontrado', options);
+  new AppError('PROCESSO_AREA_NOT_FOUND', message || 'planejamento não encontrado', options);
 
 /** ATIVIDADES-C — frase de cada recusa de regra do Processo na área, por `reason`. */
 const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
@@ -277,11 +277,11 @@ const MENSAGENS_PROCESSO_AREA_INVALIDO = Object.freeze({
   area_trabalhada_invalida: 'a área trabalhada tem de ser maior que zero e no máximo o tamanho do pasto',
   area_trabalhada_varias: 'a área trabalhada só é informada com uma área escolhida',
   motivo_obrigatorio: 'informe o motivo do cancelamento',
-  cancelado: 'processo cancelado não pode ser editado nem reaberto',
+  cancelado: 'planejamento cancelado não pode ser editado nem reaberto',
   // ATIVIDADES-D — apontamento, situação da etapa e conclusão do processo.
-  concluido: 'processo concluído: reabra uma etapa antes de mudar',
+  concluido: 'planejamento concluído: reabra uma etapa antes de mudar',
   data_futura: (o) => `a data ${dataBr(o.data)} é depois de hoje (${dataBr(o.hoje)}) na fazenda`,
-  data_antes_inicio: (o) => `a data ${dataBr(o.data)} é anterior ao início do processo (${dataBr(o.data_inicio)}): corrija a data de início do processo`,
+  data_antes_inicio: (o) => `a data ${dataBr(o.data)} é anterior ao início do planejamento (${dataBr(o.data_inicio)}): corrija a data de início do planejamento`,
   quantidade_invalida: 'a quantidade tem de ser maior que zero',
   quantidade_passou_area: (o) => `a soma em ha passa da área trabalhada (${numeroBr(o.area_trabalhada_ha)} ha): falta ${numeroBr(o.falta_ha)} ha`,
   etapa_feita: 'a etapa já está feita: reabra a etapa antes de lançar',
@@ -348,7 +348,7 @@ const numeroBr = (n) => String(Math.round(Number(n) * 10000) / 10000).replace('.
  */
 export const processoAreaInvalido = (reason, onde = {}) => {
   const mensagem = MENSAGENS_PROCESSO_AREA_INVALIDO[reason];
-  const frase = typeof mensagem === 'function' ? mensagem(onde) : mensagem ?? 'processo recusado';
+  const frase = typeof mensagem === 'function' ? mensagem(onde) : mensagem ?? 'planejamento recusado';
   const prefixo = onde.etapa ? `etapa ${onde.etapa}: ` : onde.area ? `área ${onde.area}: ` : '';
   const field = reason.startsWith('modelo_')
     ? 'modelo_processo_id'
@@ -388,7 +388,7 @@ export const processoAreaInvalido = (reason, onde = {}) => {
 export const processoAreaDeleteBlocked = () =>
   new AppError(
     'PROCESSO_AREA_DELETE_BLOCKED',
-    'este processo já tem apontamento e não pode ser excluído; cancele o processo (o histórico fica)',
+    'este planejamento já tem apontamento e não pode ser excluído; cancele o planejamento (o histórico fica)',
     { details: { motivo: 'apontamento' } }
   );
 
@@ -422,7 +422,7 @@ export const apontamentoAtividadeNotFound = (message, options) =>
 export const processoAreaAbertoConflito = (aberto = {}) => {
   const qual = aberto.modelo ? `: ${aberto.modelo}${aberto.data_inicio ? `, início ${aberto.data_inicio.split('-').reverse().join('/')}` : ''}` : '';
   const area = aberto.area ? `a área ${aberto.area}` : 'uma das áreas';
-  return new AppError('PROCESSO_AREA_ABERTO_CONFLITO', `${area} já tem processo aberto${qual}; cancele ou exclua antes; nada foi gravado`, {
+  return new AppError('PROCESSO_AREA_ABERTO_CONFLITO', `${area} já tem planejamento aberto${qual}; cancele ou exclua antes; nada foi gravado`, {
     details: { ...aberto },
   });
 };

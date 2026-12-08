@@ -371,7 +371,7 @@ describe("ATIVIDADES-C — tela Processos", () => {
     await waitFor(() => expect(screen.getByTestId("processo-area-consulta-area")).toBeTruthy());
     expect(screen.getByRole("button", { name: /^Editar/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
-    expect(screen.getByText("Cancelar processo")).toBeTruthy();
+    expect(screen.getByText("Cancelar planejamento")).toBeTruthy();
   });
 
   it("com o filtro em Cancelado, o processo cancelado abre sem Editar nem Cancelar processo", async () => {
@@ -386,7 +386,7 @@ describe("ATIVIDADES-C — tela Processos", () => {
     expect(screen.queryByRole("button", { name: /^Editar/ })).toBeNull();
     const mais = screen.queryByRole("button", { name: "Mais opções" });
     if (mais) fireEvent.click(mais);
-    expect(screen.queryByText("Cancelar processo")).toBeNull();
+    expect(screen.queryByText("Cancelar planejamento")).toBeNull();
   });
 });
 
@@ -405,10 +405,10 @@ describe("ATIVIDADES-C — mensagens dos erros", () => {
       getApiErrorMessage(
         doServidor(
           API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO,
-          "a área PASTO 5 já tem processo aberto: REFORMA, início 05/01/2027; cancele ou exclua antes; nada foi gravado",
+          "a área PASTO 5 já tem planejamento aberto: REFORMA, início 05/01/2027; cancele ou exclua antes; nada foi gravado",
         ),
       ),
-    ).toBe("A área PASTO 5 já tem processo aberto: REFORMA, início 05/01/2027; cancele ou exclua antes. Nada foi gravado.");
+    ).toBe("A área PASTO 5 já tem planejamento aberto: REFORMA, início 05/01/2027; cancele ou exclua antes. Nada foi gravado.");
     expect(
       getApiErrorMessage(
         doServidor(API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED, "este modelo de processo já foi aplicado em área e não pode ser excluído; inative-o"),
@@ -419,10 +419,10 @@ describe("ATIVIDADES-C — mensagens dos erros", () => {
   it("sem frase do servidor, a do catálogo", () => {
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.PROCESSO_AREA_NOT_FOUND))).toContain("não foi encontrado");
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED))).toBe(
-      "Esta área tem processo e não pode ser excluída. Exclua o processo antes.",
+      "Esta área tem planejamento e não pode ser excluída. Exclua o planejamento antes.",
     );
     expect(getApiErrorMessage(new ApiError(API_ERROR_CODES.PROCESSO_AREA_INVALIDO))).toBe(
-      "O processo foi recusado. Confira o modelo e as áreas. Nada foi gravado.",
+      "O planejamento foi recusado. Confira o modelo e as áreas. Nada foi gravado.",
     );
   });
 });

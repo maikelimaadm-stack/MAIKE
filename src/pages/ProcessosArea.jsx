@@ -188,17 +188,17 @@ export default function ProcessosArea() {
     queryKey: [QUERY_RAIZ, empresaId, "lista", situacao, modeloFiltro, setorFiltro, atrasoFiltro],
     fetchAll,
     duplicateLabelField: "area_nome",
-    exportFileName: "processos.csv",
+    exportFileName: "planejamentos.csv",
     exportColumns: colunas,
     getExportFieldValue: (/** @type {any} */ item, /** @type {string} */ colId) => getProcessoAreaFieldValue(item, colId),
     getRecordTitle: (/** @type {any} */ item) =>
-      item?.id ? [item.area_nome, item.modelo_processo_nome].filter(Boolean).join(" · ") || "Processo" : "Novo processo",
+      item?.id ? [item.area_nome, item.modelo_processo_nome].filter(Boolean).join(" · ") || "Planejamento" : "Novo planejamento",
     getRecordCode: () => undefined,
     getSearchHaystack: (/** @type {any} */ p) =>
       [p.area_nome, p.setor_nome, p.modelo_processo_nome, p.observacao].filter(Boolean).join(" "),
     mapSearchSuggestion: (/** @type {any} */ p) => ({
       id: String(p.id),
-      label: p.area_nome || "Processo",
+      label: p.area_nome || "Planejamento",
       secondary: p.modelo_processo_nome || undefined,
     }),
     matchRowId: (/** @type {any} */ p, /** @type {string} */ id) => String(p.id) === String(id),
@@ -269,9 +269,9 @@ export default function ProcessosArea() {
       const lista = Array.isArray(criados) ? criados : [];
       if (lista.length === 1 && lista[0]?.id) abrirGravado(lista[0]);
       else controller.recordHelpers.closeForm();
-      notifySuccess("Sucesso", lista.length > 1 ? `${lista.length} processos criados` : "Processo criado");
+      notifySuccess("Sucesso", lista.length > 1 ? `${lista.length} planejamentos criados` : "Planejamento criado");
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o processo.")),
+    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o planejamento.")),
   });
 
   const updateMutation = useMutation({
@@ -291,9 +291,9 @@ export default function ProcessosArea() {
       };
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess("Sucesso", "Processo atualizado");
+      notifySuccess("Sucesso", "Planejamento atualizado");
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o processo.")),
+    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível salvar o planejamento.")),
   });
 
   const cancelMutation = useMutation({
@@ -313,9 +313,9 @@ export default function ProcessosArea() {
         });
         controller.recordHelpers.bumpFormEpoch?.();
       }
-      notifySuccess("Sucesso", "Processo cancelado");
+      notifySuccess("Sucesso", "Planejamento cancelado");
     },
-    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível cancelar o processo.")),
+    onError: (err) => notifyWarning("Atenção", getApiErrorMessage(err, "Não foi possível cancelar o planejamento.")),
   });
 
   const deleteMutation = useMutation({
@@ -334,7 +334,7 @@ export default function ProcessosArea() {
         }
       }
       if (excluidos.length) {
-        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Processo excluído" });
+        notifyExclusoesEmpilhadas(excluidos.length, { singular: "Planejamento excluído" });
       }
       const comLancamento = bloqueados.filter((b) => b.code === API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED).length;
       if (comLancamento) {
@@ -342,7 +342,7 @@ export default function ProcessosArea() {
           "Atenção",
           comLancamento === 1
             ? new ApiError(API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED).message
-            : `${comLancamento} processos têm lançamento e não podem ser excluídos. Exclua os lançamentos ou cancele os processos.`,
+            : `${comLancamento} planejamentos têm lançamento e não podem ser excluídos. Exclua os lançamentos ou cancele os planejamentos.`,
         );
       }
       if (bloqueados.length > comLancamento) {
@@ -350,8 +350,8 @@ export default function ProcessosArea() {
         notifyError(
           "Atenção",
           outros === 1
-            ? "1 processo não pôde ser excluído. Atualize a lista e tente de novo."
-            : `${outros} processos não puderam ser excluídos. Atualize a lista e tente de novo.`,
+            ? "1 planejamento não pôde ser excluído. Atualize a lista e tente de novo."
+            : `${outros} planejamentos não puderam ser excluídos. Atualize a lista e tente de novo.`,
         );
       }
     },
@@ -440,7 +440,7 @@ export default function ProcessosArea() {
     }
     if (controller.editingItem?.id) {
       if (/** @type {any} */ (controller.editingItem).situacao !== SITUACAO_ABERTO) {
-        notifyWarning("Atenção", "Só o processo aberto pode ser editado.");
+        notifyWarning("Atenção", "Só o planejamento aberto pode ser editado.");
         return;
       }
       updateMutation.mutate({ id: controller.editingItem.id, data, empresaId });
@@ -465,7 +465,7 @@ export default function ProcessosArea() {
   /** Editar só o processo ABERTO (o concluído e o cancelado não são editados). */
   const editarSelecionado = () => {
     if (alvo && !alvoAberto) {
-      notifyWarning("Atenção", "Só o processo aberto pode ser editado.");
+      notifyWarning("Atenção", "Só o planejamento aberto pode ser editado.");
       return false;
     }
     return controller.handleEditSelected();
@@ -491,7 +491,7 @@ export default function ProcessosArea() {
   if (podeGravar && alvoAberto && !controller.isEditing) {
     acoesDoMenu.push({
       key: "cancelar-processo",
-      label: "Cancelar processo",
+      label: "Cancelar planejamento",
       disabled: cancelMutation.isPending,
       onSelect: () => setCancelando(alvo),
     });
@@ -508,14 +508,14 @@ export default function ProcessosArea() {
     () =>
       getApiErrorMessage(
         controller.listaQueryError,
-        "Não foi possível carregar os processos. Verifique sua conexão e tente novamente.",
+        "Não foi possível carregar os planejamentos. Verifique sua conexão e tente novamente.",
       ),
     [controller.listaQueryError],
   );
 
   const aviso = empresaId ? null : (
     <AvisoGestao testId="processos-area-sem-fazenda">
-      Selecione uma fazenda no topo da tela para ver e criar processos.
+      Selecione uma fazenda no topo da tela para ver e criar planejamentos.
     </AvisoGestao>
   );
 
@@ -662,8 +662,8 @@ export default function ProcessosArea() {
   return (
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
-        workspaceTitle="Processos"
-        searchPlaceholder="Buscar processos…"
+        workspaceTitle="Planejamento"
+        searchPlaceholder="Buscar planejamentos…"
         formId={FORMULARIO_PROCESSO_AREA_ID}
         columnsForCardsToolbar={colunas}
         controller={screenController}
@@ -676,9 +676,9 @@ export default function ProcessosArea() {
         additionalMoreActions={acoesDoMenu.length ? acoesDoMenu : null}
         deleteDialog={{
           title: "Confirmar exclusão",
-          descriptionOne: "Deseja realmente excluir este processo? As etapas saem junto.",
+          descriptionOne: "Deseja realmente excluir este planejamento? As etapas saem junto.",
           descriptionMany: (/** @type {number} */ n) =>
-            `Deseja realmente excluir ${n} processos selecionados? As etapas saem junto.`,
+            `Deseja realmente excluir ${n} planejamentos selecionados? As etapas saem junto.`,
         }}
         recordForm={
           <FormularioProcessoArea
@@ -705,7 +705,7 @@ export default function ProcessosArea() {
             processos={controller.visibleRows}
             colunas={colunas}
             storageKey={chaveDasColunas(mostrarCusto)}
-            emptyText={empresaId ? "Nenhum processo encontrado" : "Selecione uma fazenda"}
+            emptyText={empresaId ? "Nenhum planejamento encontrado" : "Selecione uma fazenda"}
             onEdit={controller.handleEdit}
             onDelete={controller.handleRequestDelete}
             isLoading={controller.isLoading}
