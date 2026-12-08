@@ -13781,7 +13781,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário pediu para terminar, tela por tela, os botões, os filtros, as aberturas e as listas de opções, os menus e os toggles (levantamento da D-PROD-484) · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **precisa** (código nativo novo não chega pela atualização automática)
 
-> **Numeração:** a `main` indica `Próxima decisão: D-PROD-483`, reservada pela PR #577; a D-PROD-484 é a da PR #578 (cabeçalhos dos editores). Esta fica com a **D-PROD-485** e o marcador passa a D-PROD-486. Conferir de novo antes do merge (regra A5).
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-483`, reservada pela PR #577; a D-PROD-484 é a da PR #578 (cabeçalhos dos editores). Esta fica com a **D-PROD-485** e o marcador passa a D-PROD-486. Conferido de novo depois do merge da `main` (regra A5): a PR #578 entrou com a D-PROD-484 e a `main` indica `Próxima decisão: D-PROD-485`, que fica.
 
 - **Por quê:** no celular, toda lista com pesquisa (mais de 8 opções), com item desativado, de marcar vários ou que vem do servidor abria numa folha desenhada pela página. No iPhone ela ficava ao lado da barra, do topo, da data e das confirmações, que já são do sistema: dois desenhos na mesma tela.
 - **Decisão:**

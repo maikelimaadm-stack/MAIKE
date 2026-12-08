@@ -58,6 +58,7 @@ os toggles no iPhone. O levantamento está na D-PROD-484. Esta é a segunda entr
 | Menus de ações | 23 arquivos de `tests/smoke` que citam as duas telas | 230 testes |
 | Paridade | `gate:paridade-app-site` | passa |
 | Compilação do Swift | workflow `app-ios-compila` | compilou (build para aparelho, sem assinatura) |
+| Verificação completa | `npm run verify:all` local | 500 arquivos e 5775 testes de tela passam; `gate:types` acusou a chave do item no menu "Ações em Lote", corrigida (a chave fica num fragmento); `test:backend` não roda aqui por falta de banco local e roda no CI |
 
 ## Limite
 
