@@ -205,8 +205,15 @@ export function DialogoLancarEtapa({
       const q = parseDecimalPtBR(l.quantidade);
       if (q === null || q <= 0) faltando.push(`produtos.${k}.quantidade`);
     });
-    maquinas.forEach((m, k) => faltando.push(...faltandoNaMaquina(m, k, contaDaMaquina(m, leituras.get(String(m.bem_id))))));
-    pessoas.forEach((p, k) => faltando.push(...faltandoNaPessoa(p, k)));
+    // Ao editar, uma lista que não vai ao servidor fica como está: não confere de novo as linhas gravadas
+    // (a leitura de hoje pode já ser outra, e a inicial digitada não volta para a tela).
+    const mudouData = editando && data !== apontamento.data;
+    const vaiMaquinas = editando
+      ? comMaquinas && (assinaturaDasMaquinas(maquinas) !== assinaturaDasMaquinas(maquinasFixas) || (mudouData && maquinas.length > 0))
+      : maquinas.length > 0;
+    const vaiPessoas = editando ? comMaoDeObra && assinaturaDaMaoDeObra(pessoas) !== assinaturaDaMaoDeObra(pessoasFixas) : pessoas.length > 0;
+    if (vaiMaquinas) maquinas.forEach((m, k) => faltando.push(...faltandoNaMaquina(m, k, contaDaMaquina(m, leituras.get(String(m.bem_id))))));
+    if (vaiPessoas) pessoas.forEach((p, k) => faltando.push(...faltandoNaPessoa(p, k)));
     setInvalidos(faltando);
     if (faltando.length) return;
     /** @type {Record<string, any>} */
@@ -219,13 +226,11 @@ export function DialogoLancarEtapa({
     // Ao lançar, as linhas vão quando há alguma. Ao editar, a lista inteira vai quando mudou ou quando a data mudou
     // (a saída do estoque tem a data do apontamento): o servidor estorna as linhas e lança as novas.
     const mudouLinhas = assinaturaDasLinhas(finais) !== assinaturaDasLinhas(linhasIniciaisFixas);
-    const mudouData = editando && data !== apontamento.data;
     if (editando ? comProdutos && (mudouLinhas || (mudouData && finais.length > 0)) : finais.length > 0) {
       dados.produtos = finais.map((l) => ({ produto_id: l.produto_id, local_estoque_id: l.local_estoque_id, unidade: l.unidade, quantidade: l.quantidade }));
     }
     // ATIVIDADES-E2: as máquinas vão quando mudaram ou quando a data mudou (a leitura é da data do lançamento).
-    const mudouMaquinas = assinaturaDasMaquinas(maquinas) !== assinaturaDasMaquinas(maquinasFixas);
-    if (editando ? comMaquinas && (mudouMaquinas || (mudouData && maquinas.length > 0)) : maquinas.length > 0) {
+    if (vaiMaquinas) {
       dados.maquinas = maquinas.map((m) => {
         const conta = contaDaMaquina(m, leituras.get(String(m.bem_id)));
         return {
@@ -237,8 +242,7 @@ export function DialogoLancarEtapa({
         };
       });
     }
-    const mudouPessoas = assinaturaDaMaoDeObra(pessoas) !== assinaturaDaMaoDeObra(pessoasFixas);
-    if (editando ? comMaoDeObra && mudouPessoas : pessoas.length > 0) {
+    if (vaiPessoas) {
       dados.mao_de_obra = pessoas.map((p) => ({ parceiro_id: p.parceiro_id, unidade: p.unidade, quantidade: p.quantidade }));
     }
     if (dados.produtos || dados.maquinas || dados.mao_de_obra) dados.operation_id = operationId;

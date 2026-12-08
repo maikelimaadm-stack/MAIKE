@@ -114,6 +114,16 @@ Três ajustes que o CI pediu, já no branch:
 2. **`PARCEIRO_EM_USO`:** o detalhe agora traz `processos`; o teste combinado do Patrimônio passou a esperar `processos: 0`.
 3. **S8 do Patrimônio** (catálogo das FKs para `BemPatrimonial`): a tabela nova `ApontamentoAtividadeMaquina` aponta para o bem; o teste a lista e a derruba antes das do Patrimônio.
 
+Revisão automática da PR (dois apontamentos, os dois conferidos no código e corrigidos, só na tela):
+
+1. **Listas com mais de 100:** máquinas, implementos e funcionários vinham só na primeira página (100) e a janela
+   filtra só o que chegou. Agora a tela segue o cursor até o fim (até 20 páginas de 100). Teste:
+   `tests/smoke/opcoesRecursosProcessoPaginacao.test.js`.
+2. **Editar sem mexer nas máquinas:** a tela conferia de novo as máquinas gravadas mesmo quando elas não iam ao
+   servidor; com outro lançamento do mesmo bem depois (leitura de hoje maior que a final gravada) ou com a inicial
+   digitada, só mudar a observação travava. Agora máquinas e mão de obra só são conferidas quando vão ao servidor.
+   Teste novo em `processosArea.test.jsx` (falha sem a correção).
+
 Depois, a `main` (PR #574, D-PROD-480, sem migration) entrou no branch; conflito só em `DECISIONS.md` e `CURRENT-STATE.md`, com as duas missões mantidas.
 
 ## 5. Runbook da migration (EXPAND, antes do merge)

@@ -874,6 +874,25 @@ describe("ATIVIDADES-E2 — Lançar com máquina e mão de obra", () => {
     expect(pessoa).not.toHaveProperty("maquinas");
   });
 
+  it("editar só a observação não confere de novo a máquina gravada, mesmo com leitura de hoje maior que a final", async () => {
+    // Outro lançamento do mesmo bem, depois deste no mesmo dia, já leu 1010: a inicial automática passaria da final
+    // gravada (1008,5). Sem mexer nas máquinas, elas não vão ao servidor, então não há o que conferir.
+    const AP_REC = {
+      ...AP2,
+      maquinas: [{ id: "m1", ordem: 1, bem_id: "b1", bem_nome: "Trator", implemento_bem_id: null, implemento_nome: null, medidor_tipo: "HORIMETRO", medidor_unidade: "h", leitura_inicial: 1000, leitura_final: 1008.5, uso: 8.5 }],
+    };
+    const onConfirmar = vi.fn();
+    const lerLeitura = leitura("1010.0000");
+    render(<DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_RECURSOS} apontamento={AP_REC} maquinasDaFazenda={MAQUINAS} lerLeitura={lerLeitura} onFechar={vi.fn()} onConfirmar={onConfirmar} />);
+    await waitFor(() => expect(lerLeitura).toHaveBeenCalled());
+    fireEvent.change(screen.getByTestId("lancar-etapa-observacao"), { target: { value: "so a nota" } });
+    fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    expect(onConfirmar).toHaveBeenCalledTimes(1);
+    const corpo = corpoDaEdicaoDoApontamento(onConfirmar.mock.calls[0][0]);
+    expect(corpo).not.toHaveProperty("maquinas");
+    expect(corpo.observacao).toBe("SO A NOTA");
+  });
+
   it("a lista de lançamentos mostra as máquinas (inicial → final) e a mão de obra", () => {
     const comRecursos = {
       ...PD,

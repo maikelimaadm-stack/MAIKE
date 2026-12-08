@@ -229,10 +229,10 @@ export const processoAreaPort = Object.freeze({
 
   // ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura inicial da máquina na data. ──
 
-  /** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId */
-  opcoesRecursos: (lista, empresaId) =>
+  /** @param {'maquinas'|'implementos'|'funcionarios'} lista @param {string} empresaId @param {string|null} [cursor] */
+  opcoesRecursos: (lista, empresaId, cursor = null) =>
     nativeRequest(
-      `${CAMINHO}/opcoes/${lista}?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100' }).toString()}`,
+      `${CAMINHO}/opcoes/${lista}?${new URLSearchParams({ empresa_id: String(empresaId), limit: '100', ...(cursor ? { cursor: String(cursor) } : {}) }).toString()}`,
       { autenticado: true },
       ctx('opcoesRecursosProcessoArea')
     ),
