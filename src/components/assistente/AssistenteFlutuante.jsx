@@ -163,7 +163,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     irPara(acao);
   };
 
-  const baseBotao = comNavInferior ? 'bottom-[calc(78px+env(safe-area-inset-bottom))]' : 'bottom-5';
+  const baseBotao = comNavInferior ? 'bottom-[calc(70px+var(--mk-tabbar-fundo))]' : 'bottom-5';
 
   return (
     <>
