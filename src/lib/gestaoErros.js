@@ -452,6 +452,8 @@ const NOME_DA_ORIGEM_POSTERIOR = /** @type {Record<string, string>} */ ({
   suplementacao: 'o lançamento no cocho',
   abastecimento_patrimonio: 'o abastecimento',
   apontamento_atividade: 'a atividade',
+  // ATIVIDADES-E1: o produto gasto num apontamento de processo.
+  processo_area: 'o apontamento do processo',
 });
 
 /**

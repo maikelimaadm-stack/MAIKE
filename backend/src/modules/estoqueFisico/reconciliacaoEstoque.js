@@ -125,7 +125,7 @@ import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { CASAS_QUANTIDADE, Dec, ZERO, dec, somar } from '../financeiro/decimalFinanceiro.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { agoraDoServidor } from '../rebanhoLedger/rebanhoLedgerTempo.js';
-import { ORIGEM_ABASTECIMENTO, ORIGEM_AJUSTE_ESTOQUE, ORIGEM_APONTAMENTO, ORIGEM_DEPOSITO, ORIGEM_SAIDA_ESTOQUE, ORIGEM_SISTEMA, ORIGEM_SUPLEMENTACAO, ORIGENS_DOCUMENTADAS } from './estoqueFisicoMotor.js';
+import { ORIGEM_ABASTECIMENTO, ORIGEM_AJUSTE_ESTOQUE, ORIGEM_APONTAMENTO, ORIGEM_DEPOSITO, ORIGEM_PROCESSO_AREA, ORIGEM_SAIDA_ESTOQUE, ORIGEM_SISTEMA, ORIGEM_SUPLEMENTACAO, ORIGENS_DOCUMENTADAS } from './estoqueFisicoMotor.js';
 
 /**
  * Origens de movimento do protocolo (motor físico único, D-PROD-161). Vêm dos
@@ -138,7 +138,7 @@ export const ORIGENS_PROTOCOLO = Object.freeze([ORIGEM_SISTEMA, ORIGEM_ABASTECIM
  * Origens cuja fatia vive em JSON (`lotes_consumidos`) ou, no legado, só no recibo. D-PROD-264: a saída
  * manual documentada grava sempre as fatias no movimento (nunca cai no ramo do recibo legado).
  */
-const ORIGENS_SEM_FK = Object.freeze([ORIGEM_SUPLEMENTACAO, ORIGEM_DEPOSITO, ORIGEM_SAIDA_ESTOQUE, ORIGEM_AJUSTE_ESTOQUE]);
+const ORIGENS_SEM_FK = Object.freeze([ORIGEM_SUPLEMENTACAO, ORIGEM_DEPOSITO, ORIGEM_SAIDA_ESTOQUE, ORIGEM_AJUSTE_ESTOQUE, ORIGEM_PROCESSO_AREA]);
 /**
  * D-PROD-272: só as origens ANTIGAS têm saída sem fatia em JSON (explicada pelo recibo). As documentadas (saída
  * manual, ajuste) gravam sempre as fatias; a única saída delas sem JSON é o estorno da sobra do ajuste (camada

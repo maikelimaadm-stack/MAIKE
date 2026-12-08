@@ -21,7 +21,9 @@ import {
   criarModeloProcesso,
   atualizarModeloProcesso,
   excluirModelosProcesso,
+  listarProdutosParaProcesso,
 } from "@/services/tarefaCadastroService";
+import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 
 /** ATIVIDADES-B — cadastro de Modelos de processo (a receita de um serviço em etapas de tipos de atividade). */
@@ -34,6 +36,15 @@ export default function ModelosProcesso() {
   const { data: tiposAtividade = [] } = useQuery({
     queryKey: ["tipos-atividade"],
     queryFn: () => listarTiposAtividade(),
+    initialData: [],
+  });
+
+  // ATIVIDADES-E1: os produtos previstos são escolhidos entre os produtos ativos da fazenda selecionada.
+  const empresaId = useEmpresaRealSelecionadaId();
+  const { data: produtosDaFazenda = [] } = useQuery({
+    queryKey: ["processos-area-opcoes-produtos", empresaId],
+    queryFn: () => listarProdutosParaProcesso(String(empresaId)),
+    enabled: Boolean(empresaId),
     initialData: [],
   });
 
@@ -189,6 +200,7 @@ export default function ModelosProcesso() {
           isSubmitting={saving}
           initialData={controller.editingItem}
           tiposAtividade={tiposAtividade}
+          produtosDaFazenda={produtosDaFazenda}
           isEditing={!!controller.editingItem?.id}
           onSubmit={controller.handleSubmit}
           onCancel={controller.cancelForm}

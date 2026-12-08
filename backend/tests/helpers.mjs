@@ -61,6 +61,8 @@ const ORDEM_DE_LIMPEZA = [
   // `areaPastagem` antes de `setor`: a FK composta é Restrict, e apagar setor
   // com área ainda pendurada falha — que é exatamente o que ela existe para
   // fazer (P4.2).
+  // ATIVIDADES-E1: a linha de produto do apontamento aponta para o movimento de saída e o de estorno (RESTRICT).
+  'apontamentoAtividadeProduto',
   'movimentacaoEstoque',
   'estoqueLoteNota',
   // D-PROD-205 — LEITURACOCHO referencia PontoSuplementacao (CASCADE) e Empresa (Restrict): antes dos dois.
@@ -86,6 +88,9 @@ const ORDEM_DE_LIMPEZA = [
   // ATIVIDADES-C: o processo na área aponta para a empresa, a área e o modelo de processo, e as etapas dele para o tipo
   // de atividade (RESTRICT); as etapas saem com o processo (CASCADE), mas saem antes por clareza. Antes de todos eles.
   // ATIVIDADES-D: o apontamento do dia aponta para a etapa e para a empresa (RESTRICT): sai antes das etapas.
+  // ATIVIDADES-E1: o produto previsto (do processo e do modelo) aponta para o produto (RESTRICT): sai antes dele.
+  'processoAreaEtapaProduto',
+  'modeloProcessoEtapaProduto',
   'apontamentoAtividade',
   'processoAreaEtapa',
   'processoArea',

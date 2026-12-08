@@ -1,6 +1,7 @@
 /**
  * Repositório do Processo na área e das etapas dele (ATIVIDADES-C). Espelho do de ModeloProcesso.
  * ATIVIDADES-D: a situação da etapa e os apontamentos dela (o que foi feito em cada dia).
+ * ATIVIDADES-E1: os produtos previstos da etapa e os produtos gastos em cada apontamento (saída do estoque).
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
@@ -25,6 +26,35 @@ const SELECAO_APONTAMENTO = Object.freeze({
   usuario_id: true,
   usuario_nome: true,
   createdAt: true,
+  // ATIVIDADES-E1: as linhas de produto ainda em vigor (sem estorno), com o valor lido do movimento de saída.
+  produtos: {
+    where: { movimentacao_estorno_id: null },
+    select: {
+      id: true,
+      ordem: true,
+      produto_id: true,
+      local_estoque_id: true,
+      unidade: true,
+      quantidade: true,
+      fator: true,
+      quantidade_estoque: true,
+      movimentacao_estoque_id: true,
+      produto: { select: { nome_produto: true, unidade_principal_estoque: true } },
+      local: { select: { nome: true } },
+      movimento: { select: { valor_total: true, numero_movimentacao: true } },
+    },
+    orderBy: { ordem: /** @type {const} */ ('asc') },
+  },
+});
+
+/** ATIVIDADES-E1: o produto previsto na etapa do processo. */
+const SELECAO_PRODUTO_PREVISTO = Object.freeze({
+  id: true,
+  ordem: true,
+  produto_id: true,
+  produto_nome: true,
+  unidade: true,
+  dose_por_ha: true,
 });
 
 /** A etapa do processo com a situação, a unidade do tipo de atividade e os apontamentos (ATIVIDADES-D). */
@@ -33,8 +63,11 @@ const SELECAO_ETAPA_DO_PROCESSO = Object.freeze({
   situacao: true,
   data_conclusao: true,
   motivo_pulo: true,
-  tipoAtividade: { select: { medido_em: true } },
+  tipoAtividade: { select: { medido_em: true, pede_produto: true } },
+  produtos: { select: SELECAO_PRODUTO_PREVISTO, orderBy: { ordem: /** @type {const} */ ('asc') } },
   apontamentos: {
+    // ATIVIDADES-E1: o apontamento excluído (com produto, exclusão lógica) some de tudo.
+    where: { excluido_em: null },
     select: SELECAO_APONTAMENTO,
     orderBy: [{ data: /** @type {const} */ ('asc') }, { createdAt: /** @type {const} */ ('asc') }, { id: /** @type {const} */ ('asc') }],
   },
@@ -101,7 +134,15 @@ export const buscarModeloParaAplicar = async (tx, clienteId, id) =>
       vale_para: true,
       ativo: true,
       etapas: {
-        select: { ...SELECAO_ETAPA, tipoAtividade: { select: { ativo: true, nome: true } } },
+        select: {
+          ...SELECAO_ETAPA,
+          tipoAtividade: { select: { ativo: true, nome: true } },
+          // ATIVIDADES-E1: os produtos previstos, para a cópia (o produto é de uma fazenda: o nome serve para achar o par).
+          produtos: {
+            select: { ordem: true, produto_id: true, dose_por_ha: true, produto: { select: { empresa_id: true, nome_produto: true } } },
+            orderBy: { ordem: /** @type {const} */ ('asc') },
+          },
+        },
         orderBy: { ordem: 'asc' },
       },
     },
@@ -138,11 +179,39 @@ export const buscarAbertosDasAreas = async (tx, clienteId, areaIds) =>
  */
 export const inserirProcessoArea = async (tx, dados, etapas) => {
   const { id } = await tx.processoArea.create({ data: dados, select: { id: true } });
-  await tx.processoAreaEtapa.createMany({
-    data: etapas.map((etapa) => ({ ...etapa, situacao: 'PENDENTE', cliente_id: dados.cliente_id, processo_area_id: id })),
-  });
+  for (const { produtos, ...etapa } of /** @type {Array<any>} */ (etapas)) {
+    const criada = await tx.processoAreaEtapa.create({
+      data: { ...etapa, situacao: 'PENDENTE', cliente_id: dados.cliente_id, processo_area_id: id },
+      select: { id: true },
+    });
+    // ATIVIDADES-E1: a cópia dos produtos previstos (já resolvidos para a fazenda do processo).
+    if (Array.isArray(produtos) && produtos.length) {
+      await tx.processoAreaEtapaProduto.createMany({
+        data: produtos.map((p) => ({ ...p, cliente_id: dados.cliente_id, processo_area_etapa_id: criada.id })),
+      });
+    }
+  }
   return id;
 };
+
+/**
+ * ATIVIDADES-E1: os produtos ativos desta fazenda com estes nomes (sem diferença de maiúsculas), para a cópia do
+ * produto previsto de um modelo cujo produto é de outra fazenda.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} empresaId @param {string[]} nomes
+ */
+export const buscarProdutosPorNome = async (tx, clienteId, empresaId, nomes) =>
+  nomes.length
+    ? tx.produto.findMany({
+        where: { cliente_id: clienteId, empresa_id: empresaId, ativo: true, OR: nomes.map((nome) => ({ nome_produto: { equals: nome, mode: 'insensitive' } })) },
+        select: { id: true, nome_produto: true, unidade_principal_estoque: true },
+      })
+    : [];
+
+/** ATIVIDADES-E1: os produtos (ativos ou não) pelos ids, com a unidade. */
+export const buscarProdutosPorId = async (tx, clienteId, ids) =>
+  ids.length
+    ? tx.produto.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, empresa_id: true, nome_produto: true, unidade_principal_estoque: true, ativo: true } })
+    : [];
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id @param {any} dados */
 export const atualizarProcessoAreaPorId = async (tx, clienteId, id, dados) =>
@@ -188,14 +257,37 @@ export const inserirApontamento = async (tx, dados) => tx.apontamentoAtividade.c
 export const atualizarApontamentoPorId = async (tx, clienteId, id, dados) =>
   tx.apontamentoAtividade.update({ where: { cliente_id_id: { cliente_id: clienteId, id } }, data: dados, select: { id: true } });
 
-/** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id */
+/**
+ * Apaga o apontamento SEM produto (nada de custo nele). O que tem produto é excluído de forma lógica
+ * (`marcarApontamentoExcluido`): as linhas e os estornos ficam.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id
+ */
 export const excluirApontamentoPorId = async (tx, clienteId, id) =>
   tx.apontamentoAtividade.delete({ where: { cliente_id_id: { cliente_id: clienteId, id } }, select: { id: true } });
+
+/** ATIVIDADES-E1. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id */
+export const marcarApontamentoExcluido = async (tx, clienteId, id) =>
+  tx.apontamentoAtividade.update({ where: { cliente_id_id: { cliente_id: clienteId, id } }, data: { excluido_em: new Date() }, select: { id: true } });
+
+/** ATIVIDADES-E1: todas as linhas de produto do apontamento (as em vigor e as estornadas). */
+export const contarLinhasDoApontamento = async (tx, clienteId, apontamentoId) =>
+  tx.apontamentoAtividadeProduto.count({ where: { cliente_id: clienteId, apontamento_atividade_id: apontamentoId } });
+
+/** ATIVIDADES-E1. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {any} dados */
+export const inserirLinhaProduto = async (tx, dados) => tx.apontamentoAtividadeProduto.create({ data: dados, select: { id: true } });
+
+/** ATIVIDADES-E1: a linha ganha o movimento de estorno (nunca é apagada). */
+export const marcarLinhaEstornada = async (tx, clienteId, id, estornoId) =>
+  tx.apontamentoAtividadeProduto.update({ where: { cliente_id_id: { cliente_id: clienteId, id } }, data: { movimentacao_estorno_id: estornoId }, select: { id: true } });
 
 /** @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} id @param {any} dados */
 export const atualizarEtapaPorId = async (tx, clienteId, id, dados) =>
   tx.processoAreaEtapa.update({ where: { cliente_id_id: { cliente_id: clienteId, id } }, data: dados, select: { id: true } });
 
-/** Quantos apontamentos o processo tem. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} processoId */
+/**
+ * Quantos apontamentos o processo tem, contando os excluídos com produto (ATIVIDADES-E1: o histórico do estoque fica;
+ * o processo só se cancela).
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} clienteId @param {string} processoId
+ */
 export const contarApontamentosDoProcesso = async (tx, clienteId, processoId) =>
   tx.apontamentoAtividade.count({ where: { cliente_id: clienteId, etapa: { processo_area_id: processoId } } });

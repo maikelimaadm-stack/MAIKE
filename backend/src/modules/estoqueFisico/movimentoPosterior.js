@@ -192,6 +192,7 @@ const nomeDoRegistro = (m) => {
   if (t === 'suplementacao' || m.origem_sistema === 'suplementacao') return 'o lançamento no cocho';
   if (m.origem_sistema === 'abastecimento_patrimonio') return 'o abastecimento';
   if (m.origem_sistema === 'apontamento_atividade') return 'a atividade';
+  if (m.origem_sistema === 'processo_area') return 'o apontamento do processo';
   if (t.startsWith('transferencia')) return 'a transferência';
   if (t === 'venda_financeiro') return 'a venda';
   if (t === 'compra_financeiro') return 'a compra';
