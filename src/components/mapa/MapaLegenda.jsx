@@ -11,7 +11,11 @@ import {
 } from "./MapaFiltrosAvancados";
 import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
 
-export default function MapaLegenda({ modoColoracao, categoriasGadoCores, tiposPastagemCores }) {
+/**
+ * Legenda das cores do mapa. D-PROD-490: `extra` aparece embaixo, mesmo com a legenda fechada (o botão da situação do
+ * capim nas cores de Ocupação e Forragem).
+ */
+export default function MapaLegenda({ modoColoracao, categoriasGadoCores, tiposPastagemCores, extra = null }) {
   const [collapsed, setCollapsed] = useState(false);
 
   if (modoColoracao === 'padrao') return null;
@@ -64,6 +68,7 @@ export default function MapaLegenda({ modoColoracao, categoriasGadoCores, tiposP
           ) : null}
         </div>
       )}
+      {extra}
     </div>
   );
 }

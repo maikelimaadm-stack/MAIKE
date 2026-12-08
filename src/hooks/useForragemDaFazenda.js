@@ -8,6 +8,7 @@ import { listarCulturas } from "@/services/culturaCadastroService";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
 import { crescimentosMedidos } from "@/domain/pastagem/crescimentoDaFazenda";
 import { capacidadesDaFazenda } from "@/domain/pastagem/capacidadeDoPasto";
+import { marcacoesDasEstacoes, resumoDaSituacao } from "@/domain/pastagem/situacaoDoCapim";
 
 /**
  * Uma capacidade do cache do mapa na mesma chave do Mapa Geral (`["mapa-cache", chave, empresa, "default"]`), para as
@@ -54,6 +55,7 @@ function useOcupacaoDosPastos(empresaId, ligado) {
 /**
  * D-PROD-458 — o que a conta da forragem precisa da fazenda inteira: a fazenda e o dia dela, as culturas, os pastos, as medições, o gado de cada pasto dia a dia, os crescimentos medidos e a capacidade de cada
  * pasto (D-PROD-465: pelo crescimento medido nele, ou a digitada no cadastro). O mesmo no painel de Forragem, no Detalhes do Lote, no mapa (Ocupação) e nos Insights.
+ * D-PROD-490: a situação do capim marcada pela fazenda (as estações, na cópia do mapa: `marcacoes` e o `situacao` de hoje).
  * @param {{ empresaId: string|null, ligado?: boolean, hoje?: string|null, areas?: any[]|null }} p
  */
 export function useForragemDaFazenda({ empresaId, ligado = true, hoje = null, areas = null }) {
@@ -90,6 +92,7 @@ export function useForragemDaFazenda({ empresaId, ligado = true, hoje = null, ar
   const { data: areasDoCache = [] } = useCacheDoMapa("areas", empresaId, ativo && !Array.isArray(areas));
   const { data: lotes = [] } = useCacheDoMapa("lotes", empresaId, ativo);
   const { data: ocupacaoLida = null } = useOcupacaoDosPastos(empresaId, ativo);
+  const { data: estacoes = [] } = useCacheDoMapa("estacoes", empresaId, ativo);
 
   const todasAsAreas = Array.isArray(areas) ? areas : Array.isArray(areasDoCache) ? areasDoCache : [];
 
@@ -100,24 +103,40 @@ export function useForragemDaFazenda({ empresaId, ligado = true, hoje = null, ar
     return ocupacaoLida.length === 0 && temGado ? null : ocupacaoLida;
   }, [ocupacaoLida, lotes]);
 
+  // D-PROD-490: a situação do capim (verde, mais ou menos, seco) que a fazenda marcou, do começo ao fim.
+  const marcacoes = useMemo(() => marcacoesDasEstacoes(Array.isArray(estacoes) ? estacoes : []), [estacoes]);
+  const situacao = useMemo(() => (dia ? resumoDaSituacao(marcacoes, dia) : null), [marcacoes, dia]);
+
   const medidos = useMemo(
     () =>
       ativo && dia
-        ? crescimentosMedidos({ medicoes: Array.isArray(medicoes) ? medicoes : [], areas: todasAsAreas, culturas, ocupacao, hoje: dia })
+        ? crescimentosMedidos({ medicoes: Array.isArray(medicoes) ? medicoes : [], areas: todasAsAreas, culturas, ocupacao, marcacoes, hoje: dia })
         : [],
-    [ativo, dia, medicoes, todasAsAreas, culturas, ocupacao],
+    [ativo, dia, medicoes, todasAsAreas, culturas, ocupacao, marcacoes],
   );
   const capacidades = useMemo(
-    // D-PROD-470: a curva do capim de cada pasto (a cultura) dá a capacidade do mês. D-PROD-487: as medições dizem quais
-    // pastos já foram medidos (a estimativa só vale para eles).
+    // D-PROD-490: os números do capim de cada pasto (a cultura) na situação marcada dão a capacidade de hoje.
+    // D-PROD-487: as medições dizem quais pastos já foram medidos (a estimativa só vale para eles).
     () =>
       ativo && dia
-        ? capacidadesDaFazenda({ areas: todasAsAreas, culturas, medidos, medicoes: Array.isArray(medicoes) ? medicoes : [], hoje: dia })
+        ? capacidadesDaFazenda({ areas: todasAsAreas, culturas, medidos, medicoes: Array.isArray(medicoes) ? medicoes : [], marcacoes, hoje: dia })
         : {},
-    [ativo, dia, todasAsAreas, culturas, medidos, medicoes],
+    [ativo, dia, todasAsAreas, culturas, medidos, medicoes, marcacoes],
   );
 
-  return { empresa, hoje: dia, culturas, medicoes: Array.isArray(medicoes) ? medicoes : [], lotes, ocupacao, medidos, capacidades };
+  return {
+    empresa,
+    hoje: dia,
+    culturas,
+    medicoes: Array.isArray(medicoes) ? medicoes : [],
+    lotes,
+    ocupacao,
+    medidos,
+    capacidades,
+    estacoes: Array.isArray(estacoes) ? estacoes : [],
+    marcacoes,
+    situacao,
+  };
 }
 
 export default useForragemDaFazenda;

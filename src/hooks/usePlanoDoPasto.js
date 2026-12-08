@@ -8,7 +8,7 @@ import { useForragemDaFazenda } from "@/hooks/useForragemDaFazenda";
  * resto sai do cache do mapa.
  *
  * D-PROD-458: o gado de cada dia pelo registro do rebanho, o crescimento aprendido nas medições da fazenda e a
- * capacidade calculada (`useForragemDaFazenda`).
+ * capacidade calculada (`useForragemDaFazenda`). D-PROD-490: a situação do capim marcada pela fazenda.
  * @param {{
  *   area: any,
  *   cultura?: any,
@@ -42,9 +42,10 @@ export function usePlanoDoPasto({ area, cultura = null, lotesDaArea = null, hoje
             hoje: fazenda.hoje,
             ocupacao: fazenda.ocupacao,
             medidos: fazenda.medidos,
+            marcacoes: fazenda.marcacoes,
           })
         : null,
-    [temArea, area, culturaQueVale, fazenda.medicoes, lotes, fazenda.hoje, fazenda.ocupacao, fazenda.medidos],
+    [temArea, area, culturaQueVale, fazenda.medicoes, lotes, fazenda.hoje, fazenda.ocupacao, fazenda.medidos, fazenda.marcacoes],
   );
 }
 

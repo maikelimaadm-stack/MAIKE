@@ -1,6 +1,6 @@
 /**
- * MAIKE-UA-FORRAGEM — UA (D-PROD-465: só 1 UA = 450 kg de peso vivo), densidade da régua calibrada, crescimento por
- * mês, sobra alvo, dias de pastejo e saída prevista.
+ * MAIKE-UA-FORRAGEM — UA (D-PROD-465: só 1 UA = 450 kg de peso vivo), densidade da régua calibrada, crescimento pela
+ * situação do capim marcada (D-PROD-490: verde, mais ou menos, seco), sobra alvo, dias de pastejo e saída prevista.
  *  - domínio puro: unidadeAnimal, massaDeForragem e planejamentoPastejo (contas conferidas à mão);
  *  - telas: campos novos da cultura, linhas do plano de pastejo e a régua com kg MS/ha; a tela de categorias não tem
  *    mais "UA por cabeça" nem a escolha da regra de UA.
@@ -15,9 +15,8 @@ vi.mock("@/lib/maikeNotify", async (importOriginal) => ({ ...(await importOrigin
 
 const unidadeAnimal = await import("@/domain/pastagem/unidadeAnimal");
 const { KG_MS_POR_UA_DIA, KG_POR_UA, TEXTO_UA, somarUa, uaDoGrupo, uaPorCabeca } = unidadeAnimal;
-const {
-  crescimentoDoMes, crescimentoSugerido, densidadeDaCultura, densidadeDePartida, grupoDaCultura, massaDaAltura, massaDaMedicao,
-} = await import("@/domain/pastagem/massaDeForragem");
+const { densidadeDaCultura, densidadeDePartida, grupoDaCultura, massaDaAltura, massaDaMedicao } = await import("@/domain/pastagem/massaDeForragem");
+const { crescimentoDaSituacao, marcacoesDasEstacoes } = await import("@/domain/pastagem/situacaoDoCapim");
 const { DIAS_PASTEJO_MAXIMO, diasDePastejo, planoDoPasto, projetarMassa } = await import("@/domain/pastagem/planejamentoPastejo");
 const { statusOcupacaoDaArea } = await import("@/domain/mapa/mapaGeralDerivados");
 const { default: FormularioCultura, FORMULARIO_CULTURA_ID } = await import("@/components/culturas/FormularioCultura");
@@ -39,8 +38,13 @@ const MARANDU = Object.freeze({
   kg_ms_por_cm: 100,
   altura_entrada_cm: 30,
   altura_saida_cm: 15,
-  crescimento_kg_ms_ha_dia: Array(12).fill(20),
+  // D-PROD-490: 20 kg MS/ha/dia nas 3 situações do capim.
+  crescimento_aguas: 20,
+  crescimento_transicao: 20,
+  crescimento_seca: 20,
 });
+// A fazenda marcou o capim verde em 01/01/2026.
+const MARCACOES = marcacoesDasEstacoes([{ id: "e1", nome: "VERDE", tipo: "AGUAS", data_inicio: "2026-01-01", data_fim: "2026-01-01", ativo: true }]);
 const AREA = Object.freeze({ id: "a1", empresa_id: "emp-1", nome: "PIQUETE 1", tamanho_hectares: 5, area_pastejada: 4, cultura_id: "cu1" });
 const regua = (o) => ({ id: "m", area_id: "a1", cultura_id: "cu1", metodo: "REGUA", data_medicao: HOJE, created_date: `${HOJE}T10:00:00Z`, ...o });
 const lote = (o) => ({ id: "l", area_atual_id: "a1", quantidade_cabecas: 20, peso_medio_kg: 450, data_entrada: "2027-01-01", ...o });
@@ -103,10 +107,12 @@ describe("Forragem — densidade da régua, calibração e crescimento (massaDeF
       partida: 120,
       origem_partida: "SUGESTAO",
       da_fazenda: 150,
-      // D-PROD-470: janeiro e dezembro são águas; as duas amostras são das águas.
-      epoca: "AGUAS",
+      // D-PROD-490: sem a situação do capim marcada, valem todas as amostras.
+      epoca: null,
       fora_da_epoca: false,
     });
+    // Com o capim marcado verde: as amostras do verde (as duas).
+    expect(densidadeDaCultura(cultura, medicoes, HOJE, HOJE, MARCACOES)).toMatchObject({ kg_ms_por_cm: 135, amostras: 2, epoca: "AGUAS" });
     expect(densidadeDaCultura(cultura, [], HOJE)).toMatchObject({ kg_ms_por_cm: 120, origem: "SUGESTAO", amostras: 0 });
   });
 
@@ -117,14 +123,12 @@ describe("Forragem — densidade da régua, calibração e crescimento (massaDeF
     expect(massaDaAltura(10, null)).toBeNull();
   });
 
-  it("FOR-4 — crescimento do mês: o da cultura; vazio, pico da espécie × fator do mês", () => {
-    const cultura = { especie: "Urochloa brizantha", crescimento_kg_ms_ha_dia: [30, null, null, null, null, null, null, null, null, null, null, null] };
-    expect(crescimentoDoMes(cultura, 1)).toEqual({ kg_ms_ha_dia: 30, origem: "CULTURA" });
-    // D-PROD-470: curva da Embrapa Cerrados (fev 0,95; jun 0,17) × pico 80 do grupo Brachiaria.
-    expect(crescimentoDoMes(cultura, 2)).toEqual({ kg_ms_ha_dia: 76, origem: "SUGESTAO" });
-    expect(crescimentoDoMes(cultura, 6)).toEqual({ kg_ms_ha_dia: 14, origem: "SUGESTAO" });
-    expect(crescimentoDoMes(cultura, 13)).toBeNull();
-    expect(crescimentoSugerido({ especie: "Urochloa brizantha" })).toHaveLength(12);
+  it("FOR-4 — crescimento da situação do capim: o do cadastro da cultura; vazio, nenhum (sem chute pela espécie)", () => {
+    const cultura = { especie: "Urochloa brizantha", crescimento_aguas: 30, crescimento_transicao: null, crescimento_seca: 0 };
+    expect(crescimentoDaSituacao(cultura, "AGUAS")).toBe(30);
+    expect(crescimentoDaSituacao(cultura, "TRANSICAO")).toBeNull();
+    expect(crescimentoDaSituacao(cultura, "SECA")).toBe(0);
+    expect(crescimentoDaSituacao(cultura, null)).toBeNull();
   });
 });
 
@@ -147,12 +151,15 @@ describe("Plano de pastejo — dias e saída prevista (planejamentoPastejo)", ()
   });
 
   it("PLAN-2 — massa projetada: cresce todo dia; com gado, tira o consumo; nunca acima do teto", () => {
-    const base = { massa: 3000, desde: "2027-01-01", ate: "2027-01-11", cultura: MARANDU, consumoKgHaDia: 50 };
+    // D-PROD-490: o crescimento de cada dia vem de fora (o da situação do capim daquele dia).
+    const base = { massa: 3000, desde: "2027-01-01", ate: "2027-01-11", consumoKgHaDia: 50, crescimentoNoDia: () => 20 };
     expect(projetarMassa({ ...base, gadoDesde: "2026-12-01" })).toBe(2700);
     // Gado desde 06/01: 10 dias crescendo 20 e 6 dias comendo 50.
     expect(projetarMassa({ ...base, gadoDesde: "2027-01-06" })).toBe(2900);
     expect(projetarMassa({ ...base, consumoKgHaDia: 0, teto: 3100 })).toBe(3100);
     expect(projetarMassa({ ...base, desde: "2027-01-12" })).toBeNull();
+    // Sem o crescimento de cada dia, o capim não cresce na conta.
+    expect(projetarMassa({ ...base, crescimentoNoDia: null, consumoKgHaDia: 0 })).toBe(3000);
   });
 
   it("PLAN-3 — pasto completo: massa de hoje, sobra pela altura de saída, UA/ha, 50 dias e saída em 02/03/2027", () => {
@@ -162,6 +169,7 @@ describe("Plano de pastejo — dias e saída prevista (planejamentoPastejo)", ()
       medicoes: [regua({ id: "m1", altura_media_cm: 30 })],
       lotesDaArea: [lote({})],
       hoje: HOJE,
+      marcacoes: MARCACOES,
     });
     expect(plano).toMatchObject({
       hectares: 4,
@@ -180,6 +188,9 @@ describe("Plano de pastejo — dias e saída prevista (planejamentoPastejo)", ()
       pendencia: null,
     });
     expect(plano.densidade).toMatchObject({ kg_ms_por_cm: 100, origem: "CULTURA" });
+    // D-PROD-490: sem a situação do capim marcada, a conta não sabe quanto o capim cresce (0): 1.500 ÷ 50 = 30 dias.
+    const semSituacao = planoDoPasto({ area: AREA, cultura: MARANDU, medicoes: [regua({ id: "m1", altura_media_cm: 30 })], lotesDaArea: [lote({})], hoje: HOJE });
+    expect(semSituacao).toMatchObject({ situacao: null, crescimento: null, dias: { dias: 30, limitado: false }, saidaPrevista: "2027-02-10" });
   });
 
   it("PLAN-4 — o que falta: área, medição recente (60 dias), altura de saída, gado, UA", () => {
@@ -200,7 +211,9 @@ describe("Plano de pastejo — dias e saída prevista (planejamentoPastejo)", ()
   });
 
   it("PLAN-5 — a categoria não muda os dias: a UA é sempre o peso ÷ 450", () => {
-    const plano = planoDoPasto({ area: AREA, cultura: MARANDU, medicoes: [regua({ altura_media_cm: 30 })], lotesDaArea: [lote({ categoria_manejo_id: "c1" })], hoje: HOJE });
+    const plano = planoDoPasto({
+      area: AREA, cultura: MARANDU, medicoes: [regua({ altura_media_cm: 30 })], lotesDaArea: [lote({ categoria_manejo_id: "c1" })], hoje: HOJE, marcacoes: MARCACOES,
+    });
     expect(plano).toMatchObject({ ua: 20, consumoKgHaDia: 50, dias: { dias: 50 }, saidaPrevista: "2027-03-02" });
   });
 });
@@ -208,30 +221,27 @@ describe("Plano de pastejo — dias e saída prevista (planejamentoPastejo)", ()
 describe("telas — cultura e plano", () => {
   const enviarCultura = () => fireEvent.submit(document.getElementById(FORMULARIO_CULTURA_ID));
 
-  it("TELA-1 — cultura: densidade e crescimento por mês vão como número; vazio = null; sugestão no placeholder", () => {
+  it("TELA-1 — cultura: densidade e crescimento das 3 situações vão como número; vazio = null; sugestão no placeholder", () => {
     const onSubmit = vi.fn();
     render(<FormularioCultura onSubmit={onSubmit} toolbarActions initialData={{ nome: "X", tipo: "PASTAGEM", especie: "Urochloa brizantha" }} />);
-    // D-PROD-470: os números ficam fechados em "Ajustar números (opcional)".
-    expect(screen.queryByTestId("cultura-kg-ms-por-cm")).toBeNull();
-    fireEvent.click(screen.getByTestId("cultura-ajustar-botao"));
+    // D-PROD-490: os números ficam sempre à vista.
     const densidade = screen.getByTestId("cultura-kg-ms-por-cm");
     expect(densidade.getAttribute("placeholder")).toBe("SUGESTÃO: 120");
-    expect(screen.getByTestId("cultura-crescimento-jan").getAttribute("placeholder")).toBe("74");
-    expect(screen.getByTestId("cultura-crescimento-jun").getAttribute("placeholder")).toBe("14");
+    // Fora da lista de capins: sem exemplo nos campos do crescimento.
+    expect(screen.getByTestId("cultura-crescimento-AGUAS").getAttribute("placeholder")).toBe("");
     fireEvent.change(densidade, { target: { value: "95,5" } });
-    fireEvent.change(screen.getByTestId("cultura-crescimento-jan"), { target: { value: "30" } });
-    fireEvent.change(screen.getByTestId("cultura-crescimento-dez"), { target: { value: "0" } });
+    fireEvent.change(screen.getByTestId("cultura-crescimento-AGUAS"), { target: { value: "30" } });
+    fireEvent.change(screen.getByTestId("cultura-crescimento-SECA"), { target: { value: "0" } });
     enviarCultura();
     expect(onSubmit).toHaveBeenCalledTimes(1);
     const corpo = onSubmit.mock.calls[0][0];
     expect(corpo.kg_ms_por_cm).toBe(95.5);
-    expect(corpo.crescimento_kg_ms_ha_dia).toEqual([30, null, null, null, null, null, null, null, null, null, null, 0]);
+    expect([corpo.crescimento_aguas, corpo.crescimento_transicao, corpo.crescimento_seca]).toEqual([30, null, 0]);
   });
 
   it("TELA-2 — cultura: densidade 0 ou acima de 1.000 e crescimento inválido não enviam", () => {
     const onSubmit = vi.fn();
     render(<FormularioCultura onSubmit={onSubmit} toolbarActions initialData={{ nome: "X", tipo: "PASTAGEM" }} />);
-    fireEvent.click(screen.getByTestId("cultura-ajustar-botao"));
     const densidade = screen.getByTestId("cultura-kg-ms-por-cm");
     for (const ruim of ["0", "1001", "12,34", "abc"]) {
       fireEvent.change(densidade, { target: { value: ruim } });
@@ -239,7 +249,7 @@ describe("telas — cultura e plano", () => {
     }
     fireEvent.change(densidade, { target: { value: "" } });
     for (const ruim of ["501", "-1", "x"]) {
-      fireEvent.change(screen.getByTestId("cultura-crescimento-mar"), { target: { value: ruim } });
+      fireEvent.change(screen.getByTestId("cultura-crescimento-TRANSICAO"), { target: { value: ruim } });
       enviarCultura();
     }
     expect(onSubmit).not.toHaveBeenCalled();
@@ -247,25 +257,25 @@ describe("telas — cultura e plano", () => {
   });
 
   it("TELA-3 — cultura gravada abre com os valores; a grade mostra a densidade", () => {
-    const cultura = { ...MARANDU, tipo: "PASTAGEM", kg_ms_por_cm: 120.5, crescimento_kg_ms_ha_dia: [40.5, ...Array(11).fill(null)] };
+    const cultura = { ...MARANDU, tipo: "PASTAGEM", kg_ms_por_cm: 120.5, crescimento_aguas: 40.5, crescimento_transicao: null, crescimento_seca: null };
     render(<FormularioCultura onSubmit={vi.fn()} readOnly initialData={cultura} />);
     expect(screen.getByTestId("cultura-kg-ms-por-cm").value).toBe("120,5");
-    expect(screen.getByTestId("cultura-crescimento-jan").value).toBe("40,5");
-    expect(screen.getByTestId("cultura-crescimento-fev").value).toBe("");
+    expect(screen.getByTestId("cultura-crescimento-AGUAS").value).toBe("40,5");
+    expect(screen.getByTestId("cultura-crescimento-TRANSICAO").value).toBe("");
     expect(getCulturaFieldValue(cultura, "kg_ms_por_cm")).toBe("120,5");
     expect(getCulturaFieldValue({ kg_ms_por_cm: null }, "kg_ms_por_cm")).toBe("");
   });
 
   it("TELA-6 — linhas do plano: massa, sobra, lotação, dias e saída prevista; pasto vazio mostra o disponível", () => {
-    const base = { area: AREA, cultura: MARANDU, medicoes: [regua({ altura_media_cm: 30 })], hoje: HOJE };
+    const base = { area: AREA, cultura: MARANDU, medicoes: [regua({ altura_media_cm: 30 })], hoje: HOJE, marcacoes: MARCACOES };
     const { unmount } = render(<PlanoPastejoLinhas plano={planoDoPasto({ ...base, lotesDaArea: [lote({})] })} hoje={HOJE} />);
     expect(screen.getByTestId("plano-massa-hoje").textContent).toContain("3.000 kg MS/ha");
     expect(screen.getByTestId("plano-sobra").textContent).toContain("1.500 kg MS/ha");
-    expect(screen.getByTestId("plano-crescimento").textContent).toContain("Crescimento esperado em Jan");
+    expect(screen.getByTestId("plano-crescimento").textContent).toContain("Crescimento esperado (capim verde)");
     expect(screen.getByTestId("plano-lotacao").textContent).toContain("5,00 UA/ha");
     const dias = screen.getByTestId("plano-dias");
     expect(dias.textContent).toContain("50 dias");
-    expect(dias.textContent).toContain("saída prevista 02/03/2027");
+    expect(dias.textContent).toContain("saída prevista 02/03/2027 · conta o crescimento do capim verde");
     expect(screen.queryByTestId("plano-pendencia")).toBeNull();
     unmount();
     render(<PlanoPastejoLinhas plano={planoDoPasto({ ...base, lotesDaArea: [] })} hoje={HOJE} />);

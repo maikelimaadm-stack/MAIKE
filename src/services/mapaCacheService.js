@@ -55,6 +55,7 @@ import { comLancamentosAguardandoEnvio } from '@/services/lancamentoCochoAguarda
 import { comTransferenciasCanceladasAguardando } from '@/services/cancelamentosAguardandoService';
 import { comMovimentacoesDoAparelho } from '@/services/historicoAguardandoEnvioService';
 import { listMedicoesForragem, listDescansoPastos, listOcupacaoPastos } from '@/apis/medicoes-forragem';
+import { listEstacoes } from '@/apis/estacoes';
 import { listarItensDaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
 import { marcarTempoDeAbertura } from '@/lib/app/temposDeAbertura';
 import { armazenamentoJaDecidido, armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
@@ -128,6 +129,8 @@ const CAPACIDADES = {
   descansoPastos: async (empresaId) => (empresaId ? listDescansoPastos(empresaId) : []),
   // D-PROD-458: o gado de cada pasto dia a dia (por grupo), para o crescimento entre medições e a massa de hoje.
   ocupacaoPastos: async (empresaId) => (empresaId ? listOcupacaoPastos(empresaId) : []),
+  // D-PROD-490: as estações da fazenda são a situação do capim marcada (verde, mais ou menos, seco), também sem rede.
+  estacoes: async (empresaId) => (empresaId ? listEstacoes(empresaId) : []),
   estoqueLotes: async (empresaId) =>
     daEmpresa(await listLotesNota(), empresaId).filter((item) => item.status === 'Disponivel'),
   // Etapa 1b do SQLite (achado 3.3): a cópia guarda a lista CRUA do servidor; as ações que esperam envio entram só na

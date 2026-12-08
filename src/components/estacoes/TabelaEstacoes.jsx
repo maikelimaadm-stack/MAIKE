@@ -9,7 +9,9 @@ export const ESTACOES_STORAGE_KEY = "colunas_largura_estacoes";
 
 export const ESTACOES_COLUNAS = [
   { id: "nome", label: "Nome", default: true, sortable: true, width: 220 },
-  { id: "tipo", label: "Tipo", default: true, sortable: true, width: 140 },
+  { id: "tipo", label: "Situação do capim", default: true, sortable: true, width: 160 },
+  // D-PROD-490: a marcação que vale hoje (a situação do capim que a conta usa).
+  { id: "agora", label: "Agora", default: true, sortable: false, width: 90, align: "center" },
   { id: "data_inicio", label: "Início", default: true, sortable: true, width: 120 },
   { id: "data_fim", label: "Fim", default: true, sortable: true, width: 120 },
   { id: "duracao_dias", label: "Dias", default: true, sortable: true, width: 90, align: "right" },
@@ -51,6 +53,7 @@ export const duracaoEstacaoEmDias = (item) => {
 export function getEstacaoFieldValue(item, colunaId) {
   if (colunaId === "nome") return item.nome || "";
   if (colunaId === "tipo") return rotuloTipoEstacao(item.tipo);
+  if (colunaId === "agora") return item?.__atual ? "ATUAL" : "";
   if (colunaId === "data_inicio") return ehDiaValido(item.data_inicio) ? formatarDia(item.data_inicio) : "";
   if (colunaId === "data_fim") return ehDiaValido(item.data_fim) ? formatarDia(item.data_fim) : "";
   if (colunaId === "duracao_dias") {

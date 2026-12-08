@@ -710,11 +710,22 @@ const agregados = (lista, hoje) => {
 };
 
 /**
+ * D-PROD-490: por que o pasto está sem capacidade, em duas ou três palavras.
+ * @param {{ texto: string, medicoes: number, motivo?: string }|null} falta
+ */
+const subSemCapacidade = (falta) => {
+  if (falta?.motivo === 'SEM_SITUACAO') return 'sem situação do capim';
+  if (falta?.motivo === 'SEM_NUMERO') return 'sem crescimento no cadastro';
+  if (falta?.texto === TEXTO_SEM_CAPIM) return 'sem capim';
+  return (falta?.medicoes ?? 0) > 0 ? 'falta a 2ª medição' : 'sem medição';
+};
+
+/**
  * Modelo da aba Detalhes (cartão da área, Lotação e Categorias).
  * @param {any} area @param {any[]} lista lotes ativos na área @param {Date} hoje
  * @param {Map<string, any>} categoriasPorId Categorias de Manejo por id (subícone)
  * @param {import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null} [capacidadeDoPasto] D-PROD-465
- * @param {{ texto: string, medicoes: number }|null} [faltaCapacidade] D-PROD-470
+ * @param {{ texto: string, medicoes: number, motivo?: string }|null} [faltaCapacidade] D-PROD-470 / D-PROD-490
  * @returns {AreaVm}
  */
 const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null, faltaCapacidade = null) => {
@@ -728,7 +739,8 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
   // D-PROD-465: a capacidade do PRÓPRIO pasto (`capacidadeDoPasto.js`): pelo crescimento medido nele × 50% de
   // aproveitamento ÷ 10 kg MS por UA; sem ele, a digitada no cadastro; sem as duas, a estimada pelo capim (D-PROD-475);
   // sem capim, em branco com o que falta.
-  // D-PROD-470: o crescimento é o do mês (o esperado do capim × o rendimento do pasto).
+  // D-PROD-490: o crescimento é o da situação do capim de hoje (o número do cadastro × o rendimento do pasto; sem
+  // situação marcada ou sem o número, o que o pasto cresceu nas medições).
   const cap = capacidadeDoPasto && Number.isFinite(Number(capacidadeDoPasto.ua)) && Number(capacidadeDoPasto.ua) >= 0 ? capacidadeDoPasto : null;
   const capacidade = cap ? Number(cap.ua) : null;
   const capUAha = cap ? (Number.isFinite(Number(cap.uaHa)) && cap.uaHa !== null ? Number(cap.uaHa) : ha !== null ? Number(cap.ua) / ha : null) : null;
@@ -747,11 +759,13 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
     ? textoFalta
     : medida
       ? [
-        `medida: neste mês o capim cresce ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia neste pasto (rende ${fmtInt((Number(cap.rendimento) || 0) * 100)}% do esperado para o capim) × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA`,
+        cap.rendimento !== null && cap.rendimento !== undefined
+          ? `medida: o capim cresce ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia neste pasto (rende ${fmtInt((Number(cap.rendimento) || 0) * 100)}% do esperado para o capim) × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA`
+          : `medida: o capim cresceu ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia neste pasto × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA`,
         digitadaUAha !== null ? `cadastrada: ${fmtNum(digitadaUAha)} UA/ha` : null,
       ].filter(Boolean).join(' · ')
       : estimada
-        ? `${textoEstimada}: neste mês o capim cresce ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA · ${textoFalta}`
+        ? `${textoEstimada}: o capim cresce ${fmtNum(cap.crescimentoKgHaDia, 1)} kg MS/ha/dia × ${pctAproveitado}% de aproveitamento ÷ 10 kg MS por UA · ${textoFalta}`
         : 'cadastrada no pasto (ainda sem crescimento medido nele)';
 
   // Composição por categoria (ordem alfabética)
@@ -818,7 +832,7 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
       { chave: 'qtdCab', rotulo: 'Qtd. Cabeças', texto: fmtInt(ag.cab) },
       { chave: 'uaTotal', rotulo: 'UA total', texto: fmtNum(ua ?? (ag.cab > 0 ? null : 0)), dica: DICA_UA },
       { chave: 'uaHa', rotulo: 'UA/ha', texto: fmtNum(uaHa), dot: faixa.cor, ...(faixa.rotuloLongo !== VAZIO ? { dica: faixa.rotuloLongo } : {}) },
-      { chave: 'capacidade', rotulo: 'Capacidade (UA/ha)', texto: fmtNum(capUAha), dica: dicaCapacidade, sub: !cap ? (faltaCapacidade?.texto === TEXTO_SEM_CAPIM ? 'sem capim' : (faltaCapacidade?.medicoes ?? 0) > 0 ? 'falta a 2ª medição' : 'sem medição') : medida ? 'medida' : estimada ? 'estimada' : 'cadastrada' },
+      { chave: 'capacidade', rotulo: 'Capacidade (UA/ha)', texto: fmtNum(capUAha), dica: dicaCapacidade, sub: !cap ? subSemCapacidade(faltaCapacidade) : medida ? 'medida' : estimada ? 'estimada' : 'cadastrada' },
       {
         chave: 'pctCap', rotulo: '% da capacidade', texto: fmtPct(pctCap), cor: acimaDaCapacidade ? COR_ATENCAO : COR_TEXTO,
         ...(pctCap !== null ? { barra: Math.min(100, pctCap) } : {}),

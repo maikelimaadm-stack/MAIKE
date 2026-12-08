@@ -13877,4 +13877,62 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/barrasDoSistemaD488.test.jsx` (as cores do Salvar e do Concluir vêm do Design System; o que está por cima da âncora; o pedido em cada caso, com e sem o app novo; o topo escurece e volta claro na hora; as abas escurecem; menu que trava a página; o código nativo e os nomes). `tests/smoke/topoNativoIosD482.test.jsx` T7 atualizado: a janela esconde a barra sem trazer o cabeçalho antigo.
 - **Relatório:** [`MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md`](./MAIKE-IPHONE-SALVAR-VERDE-E-JANELAS-D488-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-489 -->
+## D-PROD-490 — A situação do capim (verde, mais ou menos, seco) marcada pela fazenda no lugar do calendário; os números de cada capim no cadastro da cultura
+
+**Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-475 no ar: "essas estimativas como vamos controlar… eu tenho um menu chamado estações e como ficaria essa conta?"; "não seria melhor uma opção de verde ou seco ou mais ou menos"; "essa tabela da Embrapa não dá certo, porque tem regiões que são chuvosas o ano diferente"; "incluir uma lista pré-cadastrada no sistema de cada situação lá no cadastro de cultura e não buscar da fonte da Embrapa… se o usuário quiser calibrar é só ele editar"; "pode começar" · **Migration:** `20261216100000_cultura_situacao` (só EXPAND: 3 colunas anuláveis no `CADCULTURAS`) · **Servidor:** muda (a cultura lê e grava os 3 números; a lista de referência traz os números e completa as culturas que já existem) · **Build novo do app:** não precisa (chega pela atualização automática)
+
+> **Numeração:** esta missão começou como D-PROD-488, que a PR #583 (iPhone, o Salvar verde) levou para a `main`; depois a D-PROD-489 ficou reservada pela PR aberta #584 (Atividades, produtos previstos no Planejamento). A D-PROD-487 é da PR #582 (a estimada só depois da 1ª medição), já na `main`. `node scripts/dev/proxima-decisao.mjs` indica D-PROD-490: esta é a **D-PROD-490** e o marcador passa a D-PROD-491. Conferir de novo antes do merge (regra A5).
+
+- **O que estava errado:** pela D-PROD-470 e pela D-PROD-475, o crescimento de cada mês vinha de uma curva fixa no código (Brasil Central, sem adubo) e a época vinha da data: junho era seca em qualquer fazenda. Onde a chuva chega ou vai embora em outro mês, a conta errava o ano todo, e a fazenda não tinha como dizer como o capim está. O cadastro da cultura escondia 12 números de crescimento que ninguém sabe.
+- **Decisão 1 — a fazenda marca a situação do capim:**
+  1. **Três situações:** **Verde**, **Mais ou menos** e **Seco**. São as estações da fazenda: no banco o tipo continua `AGUAS`, `TRANSICAO` e `SECA` (nenhum dado muda); a tela mostra os nomes novos (Estações: "Situação do capim" com VERDE, MAIS OU MENOS e SECO).
+  2. **Uma marcação vale do dia em que começa até a próxima começar.** A data de fim não corta a situação: ela diz até quando a fazenda confirmou. Antes da 1ª marcação não há situação; os dias depois de hoje usam a situação de hoje (ninguém sabe quando vai mudar).
+  3. **No mapa:** no modo de cores Ocupação ou Forragem, a legenda tem o botão da situação ("Marcar situação do capim" ou "Capim verde"). Ele abre a janela com os 3 botões, a situação marcada desde quando, o "Continua verde" e o link para as Estações.
+  4. **Marcar outra situação** cria a estação "VERDE 08/12/2026" (ou "MAIS OU MENOS …", "SECO …") começando hoje, e a anterior termina ontem. Marcar de novo no mesmo dia troca a de hoje. **"Continua …"** só põe hoje como a data até quando vale.
+  5. **Lembrete:** passados 30 dias da última confirmação, o botão diz "· confirme" e a janela pergunta "Faz N dias sem confirmar (o app pergunta a cada 30). O capim continua verde?".
+  6. **Precisa de internet** para marcar (grava no cadastro de estações). Sem internet, o aviso diz para conectar; nada é gravado.
+  7. **Estações** é o histórico das marcações, com a coluna "Agora" mostrando "ATUAL" na que vale hoje.
+- **Decisão 2 — os números de cada capim ficam no cadastro da cultura, à vista e editáveis:**
+  1. **Campos:** "Capim verde", "Capim mais ou menos" e "Capim seco" (kg MS/ha por dia) e "Densidade (kg MS/ha por cm)". Saem os 12 meses e o "Ajustar números (opcional)". A coluna antiga dos 12 meses fica no banco, sem uso.
+  2. **Pré-cadastro, não busca:** escolher o capim na lista preenche os 4 números nos campos vazios. **"Incluir lista de referência"** cria as culturas que faltam já com os números e completa as que já existem pelo nome, **só nos números vazios**: o que a fazenda digitou não muda. A mensagem diz quantas foram completadas.
+  3. **Valores de partida** (pesquisa pública de pastagens do Brasil Central, Embrapa, com adubação leve): verde = a média das águas do capim; mais ou menos = a média dos meses de transição; seco = a média da seca (os capins que aguentam a seca ficam mais altos). Em kg MS/ha por dia, e a densidade em kg MS/ha por cm. Os mesmos números estão na lista da tela (`catalogoCapins.js`) e na lista de referência do servidor (`culturaService.js`):
+
+     | Capim | Verde | Mais ou menos | Seco | Densidade |
+     |---|---|---|---|---|
+     | Marandu | 51 | 35 | 8 | 145 |
+     | Xaraés | 72 | 50 | 11 | 150 |
+     | Piatã | 55 | 38 | 8 | 120 |
+     | Paiaguás | 57 | 39 | 17 | 110 |
+     | Ipyporã | 48 | 33 | 12 | 125 |
+     | Carinás | 53 | 37 | 8 | 130 |
+     | Basilisk (decumbens) | 48 | 33 | 8 | 130 |
+     | Tupi | 53 | 37 | 16 | 150 |
+     | Humidícola | 38 | 26 | 22 | 150 |
+     | Mombaça | 57 | 39 | 9 | 60 |
+     | Zuri | 58 | 40 | 9 | 60 |
+     | Tanzânia | 48 | 33 | 8 | 60 |
+     | Quênia | 58 | 40 | 9 | 55 |
+     | Massai | 48 | 33 | 8 | 80 |
+     | Tamani | 41 | 28 | 6 | 80 |
+     | Tifton 85 | 66 | 46 | 10 | 150 |
+     | Jiggs | 66 | 46 | 10 | 112 |
+     | Coastcross | 66 | 46 | 10 | 150 |
+     | Andropógon | 33 | 23 | 9 | 60 |
+
+     O BRS Integra e o Estilosantes Campo Grande ficam sem números (a fonte não traz): a fazenda digita, se quiser.
+  4. **Faixa:** de 0 a 500 kg MS/ha por dia, com vírgula ("45,5"). Fora da faixa, o campo avisa e não grava.
+- **Decisão 3 — as contas usam a situação marcada:**
+  1. **Estimada** (pasto com pelo menos 1 medição, D-PROD-487): o número do capim para a situação de hoje × 50% ÷ 10 kg MS por UA × ha. Sem situação marcada: sem estimada, com "Marque no mapa se o capim está verde, mais ou menos ou seco para ver a estimativa." Sem o número no cadastro: "Falta o crescimento do capim no cadastro da cultura: preencha ou use \"Incluir lista de referência\" em Culturas para ver a estimativa."
+  2. **Medida:** o rendimento do pasto é o que ele cresceu nas medições ÷ o que o capim esperava nos mesmos dias, cada dia pela situação marcada naquele dia (começa em 100%: o número mais alto do capim pesa como 15 dias; entre 0 e 300%). A capacidade é o número da situação de hoje × rendimento. Se algum dia do par não tem o esperado (sem marcação ou sem número), vale a média medida, como na D-PROD-465.
+  3. **No painel do pasto:** uma linha por situação ("Com o capim verde 2,55 UA/ha · a de hoje 145,8 UA", "Com o capim mais ou menos …", "Com o capim seco …"), no lugar da faixa de cada época.
+  4. **Dias de pastejo:** dia a dia, com o crescimento da situação de cada dia (os dias à frente com a de hoje). Sem situação marcada, o capim não cresce na conta, a não ser que o pasto tenha o crescimento medido.
+  5. **Régua:** a densidade se calibra separada para o capim seco e para o capim verde ou mais ou menos, cada amostra pela situação do dia em que foi cortada. Sem marcação, todas as amostras contam juntas.
+  6. **Não muda:** 1 UA = 450 kg; 10 kg MS por UA por dia; 50% de aproveitamento; o par de 14 a 60 dias; a ordem medida > digitada > estimada (só com medição) > nenhuma; as cores do mapa (até 70% Médio, até 110% Alto, acima Sobrepastoreado).
+- **Substitui:** na D-PROD-470, a curva do ano no código, as épocas pela data, os 12 meses e o "Ajustar números"; na D-PROD-475, a estimada pela curva do mês e os textos "estimativa da Embrapa para …". O resto das duas e a D-PROD-487 não mudam.
+- **Em produção (consulta só de leitura, 2026-12-08):** 101 migrations concluídas, 0 abertas; as 3 colunas não existem. As 17 culturas não têm densidade nem crescimento; o "Incluir lista de referência" completa 15 (Integra e Estilosantes ficam sem números). Há 1 estação, "TESTE" (`AGUAS`, 04/11 a 13/11/2026): ela vale como capim verde desde 04/11. Com os números, o PASTO 16 (Marandu, medido em 07/12 e 08/12) mostra 2,55 UA/ha estimada.
+- **Ordem do release:** a migration vai antes do merge, só com o GO do proprietário (runbook [`MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md`](./MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md)); o servidor novo lê as colunas e, sem elas, culturas e mapa respondem 500. Depois do merge, o proprietário toca em "Incluir lista de referência" em Culturas.
+- **Paridade (R14):** a marcação, os números, as contas e os textos são os mesmos no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Testes:** novo `tests/smoke/situacaoDoCapimD490.test.jsx` (27 casos: marcações e situação de cada dia; números e calibração por situação; resumo e lembrete de 30 dias; nome e passos de marcar e confirmar; rendimento e capacidade por situação; estimada sem situação; dias de pastejo; lista de capins e cadastro; botão e janela no mapa, sem internet e com erro). Removido `capacidadePorEpocaD470.test.jsx` (a regra por mês saiu). Ajustados: `capacidadeEstimadaD475`, `capacidadeSoComMedicaoD487`, `crescimentoCapacidadeD458`, `uaForragem`, `culturas`, `estacoes`, `mapaCache`, `detalhesLoteV12Catalogo` e a fixture `pastoV12`. No servidor: `culturaNativo` (os 3 números, a faixa e o completar da lista), `areaCulturaNativa` e as listas de migrations aprovadas.
+- **Relatório:** [`MAIKE-SITUACAO-CAPIM-D490-REPORT.md`](./MAIKE-SITUACAO-CAPIM-D490-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-491 -->
