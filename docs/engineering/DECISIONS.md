@@ -13683,4 +13683,24 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/voltaAntesDoVidroD479.test.js` (os arquivos do toque e do movimento saíram e ninguém os chama; os tokens do vidro líquido saíram; fora do arquivo das barras o DS só tira o desfoque; o movimento das telas de cadastro sem as marcas da gota). Voltam ao texto de antes: `designSystemVidroD462.test.js`, `designSystemSelecaoNavegacaoD462.test.js` e `base1Movimento.test.jsx`. Saem com o código que testavam: `vidroToqueD473.test.js`, `vidroLiquidoD476.test.js` e `efeitoLiquidoD478.test.js`.
 - **Relatório:** [`MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md`](./MAIKE-VOLTA-ANTES-DO-VIDRO-D479-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-480 -->
+## D-PROD-481 — Atividades, fatia E2: máquina e mão de obra no lançamento
+
+**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia E2 ("Pode começar a fatia E2") e escolheu: na máquina, digitar só a leitura final ("a inicial já viria automática"); bens: máquina ou veículo e o implemento; mão de obra em horas ou diárias; máquina e mão de obra só no lançamento (o modelo continua só com os produtos).
+
+> **Numeração:** a `main` indica `Próxima decisão: D-PROD-480`, reservada pela PR aberta #574; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-481. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o lançamento da etapa cujo Tipo de atividade pede máquina ou mão de obra grava as máquinas (com o medidor) e a mão de obra (o parceiro Funcionário).
+- **Máquina:** máquina ou veículo ativo da fazenda, com medidor contador; implemento opcional. A **leitura inicial vem sozinha**: a maior leitura do bem até a data do lançamento (cadastro, abastecimentos confirmados e as finais das máquinas em vigor). Sem leitura até a data, a pessoa digita a inicial. A final é maior que a inicial e não passa da primeira leitura depois da data; acima do salto máximo do tipo do bem, a tela pede confirmação (`confirmar_salto`). Até 10 por lançamento, sem repetir.
+- **Série do medidor:** a leitura final das máquinas em vigor entra na série do bem (origem `APONTAMENTO`), para a leitura atual, o piso do ajuste no cadastro e os vizinhos de um abastecimento.
+- **Mão de obra:** parceiro ativo da fazenda com o papel Funcionário, em `HORA` ou `DIARIA` (até 31 diárias por linha), quantidade > 0. Diarista abre em diárias, os outros em horas. Até 20, sem repetir.
+- **Custo:** o custo unitário do cadastro naquele dia (custo de uso do bem; hora ou diária do funcionário) fica guardado na linha para a fatia F. A E2 não mostra custo.
+- **Editar:** sem a chave, as linhas não mudam; mudar a data com máquina é recusado (`data_com_maquina`). Trocar marca as antigas com `excluido_em` e grava as novas. Com leitura maior depois no mesmo bem, recusa (`APONTAMENTO_MAQUINA_LEITURA_POSTERIOR`, 409): só o último. `operation_id` obrigatório com qualquer lista.
+- **Excluir:** com qualquer linha (produto, máquina ou mão de obra), a exclusão é lógica; nada com custo é apagado. "Só o último" vale para as máquinas.
+- **Cadastros:** bem usado como máquina ou implemento não é excluído (`BEM_PATRIMONIAL_EM_USO`, vínculo `processos`); parceiro usado na mão de obra também não (`PARCEIRO_EM_USO`, vínculo `processos`).
+- **Listas da tela:** `GET /processos-area/opcoes/maquinas`, `/opcoes/maquinas/:bemId/leitura`, `/opcoes/implementos` e `/opcoes/funcionarios`, só com login.
+- **Paridade (R14):** o mesmo no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261215100000_atividades_maquina_mao_de_obra` é só EXPAND: 2 tabelas novas (`ApontamentoAtividadeMaquina`, `ApontamentoAtividadeMaoObra`) com `cliente_id`, índices que começam por ele, 4 CHECKs e RLS; nenhuma coluna em tabela antiga. sha256 `e2445c70…bec4e`. **Não aplicada:** vai para produção antes do merge, só com o GO escrito do proprietário (runbook no relatório).
+- **Fora desta fatia:** F (custo e carência) e G (Mapa Geral e sem internet).
+- **Relatório:** [`MAIKE-ATIVIDADES-E2-REPORT.md`](./MAIKE-ATIVIDADES-E2-REPORT.md). Contrato: [`MAIKE-ATIVIDADES-E2-CONTRATO.md`](./MAIKE-ATIVIDADES-E2-CONTRATO.md).
+
+<!-- Próxima decisão: D-PROD-482 -->
