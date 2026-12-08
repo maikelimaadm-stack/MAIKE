@@ -6,7 +6,8 @@
  *   T4: os menus (usuário, empresa) vão pelo nome do botão; a escolha chama a ação da página.
  *   T5: o toque na barra do sistema vira o toque no botão da página; botão desativado não age.
  *   T6: fora do iPhone com o build novo, nada é chamado e vale o cabeçalho da página.
- *   T7: no iPhone, a página manda a descrição com o lugar; uma janela por cima esconde; falha volta ao da página.
+ *   T7: no iPhone, a página manda a descrição com o lugar; uma janela por cima esconde a barra do sistema (app de
+ *       antes) sem trazer de volta o cabeçalho da página (D-PROD-488); falha volta ao da página.
  *   T8: o código nativo, o projeto e a página falam os mesmos nomes.
  */
 import fs from "node:fs";
@@ -315,17 +316,19 @@ describe("D-PROD-482 — a barra do sistema ligada ao cabeçalho", () => {
     expect(teclas).toHaveBeenCalledWith("Escape");
   });
 
-  it("T7: uma janela por cima esconde a barra do sistema e o cabeçalho da página volta", async () => {
+  it("T7: uma janela por cima esconde a barra do sistema; o cabeçalho da página continua invisível (D-PROD-488)", async () => {
     const ancora = cabecalhoComum();
     medir(ancora);
     const { result } = ligar(ancora);
     await waitFor(() => expect(result.current).toBe(true));
     medir(ancora, { coberta: true });
-    await waitFor(() => expect(result.current).toBe(false), { timeout: 2000 });
-    expect(estado.plugin.mostrarTopo).toHaveBeenCalledWith({ visivel: false });
+    await waitFor(() => expect(estado.plugin.mostrarTopo).toHaveBeenCalledWith({ visivel: false }), { timeout: 2000 });
+    // por baixo da janela não volta o modelo antigo
+    expect(result.current).toBe(true);
     medir(ancora);
-    await waitFor(() => expect(result.current).toBe(true), { timeout: 2000 });
-    expect(estado.plugin.definirTopo).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(estado.plugin.definirTopo).toHaveBeenCalledTimes(2), { timeout: 2000 });
+    expect(estado.plugin.definirTopo.mock.calls[1][0]).toMatchObject({ visivel: true });
+    expect(result.current).toBe(true);
   });
 
   it("T7: o cabeçalho mudou (salvando): a barra do sistema recebe a descrição nova", async () => {

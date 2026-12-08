@@ -119,6 +119,10 @@ A chave liga/desliga também (D-PROD-486): no app do iPhone ela é o controle de
 (`.mk-chave-sistema`), com o acento como cor ligada. No site, no Android e num motor de página antigo vale a chave da
 página (`.b1-switch` e `.mk-ios-switch`, `mk-toggles.css`).
 
+O Salvar do topo do sistema no iPhone tem as cores do Salvar da página (D-PROD-488): fundo `--ds-acento`, ✓ em
+`--ds-acento-sobre`. Com uma janela da página aberta, as barras do sistema escurecem junto com o fundo dela; o
+cabeçalho da página não volta a aparecer por trás.
+
 O par Cancelar/Salvar do computador e do tablet não tem fundo atrás. No celular não há par embaixo: o registro em edição salva e descarta pelo ✓ e pelo ✕ do cabeçalho (D-PROD-467).
 
 Tudo o mais é sólido: botões, menus, opções, folhas e cartões. O vidro líquido das D-PROD-473, D-PROD-476 e

@@ -13,6 +13,7 @@ import {
   abrirListaNativa,
   atualizarListaNativa,
   corDaAbaAtiva,
+  coresDoSalvar,
   fecharListaNativa,
   listaDoSistemaDisponivel,
   ouvirListaNativa,
@@ -82,6 +83,8 @@ const idsParaOSistema = (ids) => (ids || []).map((v) => String(v ?? ""));
  * @param {PedidoDeLista} p
  */
 export function descreverLista(p) {
+  // D-PROD-488: o Concluir da lista que marca vários é o verde do Salvar, com o ✓ escuro.
+  const salvar = p.multipla ? coresDoSalvar() : {};
   return {
     titulo: String(p.titulo || ""),
     opcoes: opcoesParaOSistema(p.opcoes),
@@ -98,6 +101,8 @@ export function descreverLista(p) {
     ...(p.rodape ? { rodape: p.rodape } : {}),
     maiusculas: Boolean(p.maiusculas),
     ...(corDaAbaAtiva() ? { cor: corDaAbaAtiva() } : {}),
+    ...(salvar.cor ? { corDoConcluir: salvar.cor } : {}),
+    ...(salvar.corDoIcone ? { corDoIconeDoConcluir: salvar.corDoIcone } : {}),
   };
 }
 
