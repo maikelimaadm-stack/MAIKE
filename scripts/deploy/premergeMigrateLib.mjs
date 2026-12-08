@@ -300,9 +300,16 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // empresa e para a etapa (FKs compostas ON DELETE RESTRICT). Nenhuma coluna antiga muda. O bloco DO do RLS tem o
   // mesmo corpo e a mesma lista de uma tabela já pinados (o RLS da ApontamentoAtividade antiga, D-PROD-190).
   '20261213100000_apontamento_atividade': '6f510c33a771a20a0b24a99f1ff937fe7c1e70a4c5da538b16014fb7e07b29b7',
+  // ATIVIDADES-E1 (Produtos na atividade): EXPAND — 3 tabelas novas (ModeloProcessoEtapaProduto, ProcessoAreaEtapaProduto
+  // e ApontamentoAtividadeProduto), com RLS, índices tenant-first e 3 CHECKs nelas; FKs compostas para tabelas antigas
+  // (produto, depósito, etapa, apontamento e movimento do estoque). Em tabela antiga, só a coluna nova anulável
+  // "excluido_em" na ApontamentoAtividade (a exclusão lógica do apontamento que já baixou estoque).
+  '20261214100000_atividades_produtos': '3d47e5b42f69728f65efd1b8e6bb9b3e9abcc10f508872c13c0952e8d7d1d77f',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // ATIVIDADES-E1 (Produtos na atividade): RLS/REVOKE das 3 tabelas novas de produtos (mesmo corpo, lista nova).
+  '80cc8cafa4aaeeed1e8256c1f176c9e3f80a71550f970292d3f845510d141ff7',
   // ATIVIDADES-C (Processo na área): RLS/REVOKE das 2 tabelas novas ProcessoArea e ProcessoAreaEtapa (mesmo corpo, lista nova).
   'c71b7cd92cdbae410f0a55987236305362903f04db5e27a0fec1837d849944d4',
   // ATIVIDADES-B (Modelo de processo): RLS/REVOKE das 2 tabelas novas ModeloProcesso e ModeloProcessoEtapa (mesmo corpo, lista nova).
