@@ -201,11 +201,13 @@ describe("CAP — a capacidade de cada pasto, pelos dados dele (capacidadeDoPast
     // D-PROD-470: o par de agosto (dentro do último ano) ainda vale; o de mais de 1 ano não: volta à digitada.
     expect(capacidadeDoPasto({ area: pasto, cultura: CULTURA, medidos: [par({ ate: "2026-08-01" })], hoje: HOJE })).toMatchObject({ origem: "MEDIDO" });
     expect(capacidadeDoPasto({ area: pasto, cultura: CULTURA, medidos: [par({ ate: "2025-11-01" })], hoje: HOJE })).toMatchObject({ origem: "CADASTRO" });
-    // D-PROD-475: sem medição nem número digitado, a estimada pela curva do capim: 60 × 50% ÷ 10 = 3 UA/ha × 5 ha.
-    expect(capacidadeDoPasto({ area: area({}), cultura: CULTURA, medidos: [], hoje: HOJE })).toMatchObject({
+    // D-PROD-475/487: sem par nem número digitado, com 1 medição pela régua, a estimada pela curva do capim: 60 × 50% ÷ 10 = 3 UA/ha × 5 ha.
+    expect(capacidadeDoPasto({ area: area({}), cultura: CULTURA, medidos: [], medicoes: [PAR[1]], hoje: HOJE })).toMatchObject({
       origem: "ESTIMADA", ua: 15, uaHa: 3, crescimentoKgHaDia: 60, rendimento: null, pares: 0, digitada: null,
       estimativa: { fonte: "CADASTRO", rotulo: "MARANDU" },
     });
+    // D-PROD-487: pasto nunca medido não tem capacidade estimada.
+    expect(capacidadeDoPasto({ area: area({}), cultura: CULTURA, medidos: [], hoje: HOJE })).toBeNull();
     // Sem capim (nem no pasto), nenhuma.
     expect(capacidadeDoPasto({ area: area({}), cultura: null, medidos: [], hoje: HOJE })).toBeNull();
     // O capim não cresceu: capacidade medida em zero.
@@ -229,6 +231,8 @@ describe("CAP — a capacidade de cada pasto, pelos dados dele (capacidadeDoPast
       ],
       culturas: [CULTURA],
       medidos,
+      // D-PROD-487: o a7 tem 1 medição pela régua; o sem-ha não conta (sem hectares).
+      medicoes: [...PAR, regua({ id: "m7", area_id: "a7", data_medicao: "2026-11-18" })],
       hoje: "2026-11-20",
     });
     expect(Object.keys(caps)).toEqual(["a5", "a7", "a8"]);
@@ -239,6 +243,8 @@ describe("CAP — a capacidade de cada pasto, pelos dados dele (capacidadeDoPast
     expect(caps.a8).toMatchObject({ origem: "CADASTRO", ua: 18, uaHa: 1.8 });
     // D-PROD-475: o a7 não herda os 2,76 do PASTO 5: a estimada pela curva (60 × 50% ÷ 10 = 3 UA/ha × 10 ha).
     expect(caps.a7).toMatchObject({ origem: "ESTIMADA", ua: 30, uaHa: 3, rendimento: null });
+    // D-PROD-487: sem medição do a7, ele fica de fora (só o medido e o digitado aparecem).
+    expect(Object.keys(capacidadesDaFazenda({ areas: [area({}), area({ id: "a7", tamanho_hectares: 10 }), area({ id: "a8", tamanho_hectares: 10, capacidade_maxima: 18 })], culturas: [CULTURA], medidos, hoje: "2026-11-20" }))).toEqual(["a5", "a8"]);
     expect(capacidadesDaFazenda({ areas: [area({ capacidade_maxima: 20 })], medidos: [], hoje: "x" })).toEqual({});
     expect(TEXTO_SEM_CAPACIDADE).toBe("Sem medição: meça na saída do gado e de novo na próxima entrada (de 14 a 60 dias depois), ou digite a capacidade no cadastro do pasto.");
   });
@@ -301,7 +307,7 @@ describe("PLANO — o plano do pasto com o gado de cada dia", () => {
     expect(screen.getByTestId("plano-dias").textContent).toContain("Dias de pastejo (restam)");
   });
 
-  it("PLANO-4 — sem crescimento medido no pasto: a digitada; sem as duas, a estimada e o que medir; sem capim, a linha diz o que falta", () => {
+  it("PLANO-4 — sem crescimento medido no pasto: a digitada; sem as duas, a estimada (com 1 medição) e o que medir; nunca medido, nenhuma; sem capim, a linha diz o que falta", () => {
     const cadastrada = planoDoPasto({ ...base, area: { ...AREA, capacidade_maxima: 12 }, ocupacao });
     expect(cadastrada.capacidade).toMatchObject({ origem: "CADASTRO", ua: 12, uaHa: 3 });
     const { unmount } = render(<PlanoPastejoLinhas plano={cadastrada} hoje={HOJE_P} />);
@@ -333,10 +339,13 @@ describe("PLANO — o plano do pasto com o gado de cada dia", () => {
       "A última medição (01/01/2027) passou de 60 dias: meça na próxima saída ou entrada do gado e de novo de 14 a 60 dias depois, para o app saber quanto o capim cresce.",
     );
     // Sem nenhuma medição: o texto de sempre.
+    // D-PROD-487: pasto nunca medido não tem capacidade (nem estimada): só o aviso para medir.
     const nenhuma = planoDoPasto({ ...base, ocupacao, medicoes: [] });
+    expect(nenhuma).toMatchObject({ capacidade: null, pctCapacidade: null, pasto: true });
     expect(nenhuma.faltaCapacidade).toEqual({ texto: TEXTO_SEM_CAPACIDADE, medicoes: 0, ultima: null });
     const { unmount: fecha2 } = render(<PlanoPastejoLinhas plano={nenhuma} hoje={HOJE_P} />);
-    expect(screen.getByTestId("plano-ajustar").textContent).toContain(TEXTO_SEM_CAPACIDADE);
+    expect(screen.getByTestId("plano-capacidade").textContent).toContain(TEXTO_SEM_CAPACIDADE);
+    expect(screen.queryByTestId("plano-ajustar")).toBeNull();
     fecha2();
     // Sem capim no pasto: sem capacidade, e a linha pede o capim.
     const semCapim = planoDoPasto({ ...base, area: { ...AREA, cultura_id: null }, cultura: null, ocupacao });
