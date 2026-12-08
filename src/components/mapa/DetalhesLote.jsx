@@ -29,7 +29,6 @@ import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpo
 import { registrarComandoDoRebanho, mensagemDeGuardadoNoAparelho, mensagemDaTransferenciaLedger, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
-import { useRegraUa } from "@/hooks/useRegraUa";
 import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
 
 /**
@@ -257,15 +256,13 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     return escopoValido(escopo) ? escopo : null;
   }, [user?.cliente_id, user?.login, user?.email, empresaSelecionadaId]);
 
-  // MAIKE-UA-FORRAGEM: a UA dos lotes pela regra da fazenda (por peso, por categoria ou por % do peso vivo).
-  const regraUa = useRegraUa(empresaSelecionadaId, categoriasManejo);
   // MAIKE-UA-FORRAGEM: dias de pastejo e saída prevista do pasto (o mesmo cálculo do painel de Forragem).
-  const planoDoPasto = usePlanoDoPasto({ area: areaAtual?.id ? areaAtual : null, lotesDaArea: todosLotesNaArea, categoriasManejo });
+  const planoDoPasto = usePlanoDoPasto({ area: areaAtual?.id ? areaAtual : null, lotesDaArea: todosLotesNaArea });
   // D-PROD-458: a capacidade do pasto é a calculada pela forragem (a mesma do plano); a cadastrada fica de referência.
   const capacidadeDoPasto = planoDoPasto?.capacidade ?? null;
   const modelo = useMemo(
-    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date(), regraUa, capacidade: capacidadeDoPasto }),
-    [areaAtual, lotesDoPasto, todosLotesNaArea, movimentacoes, categoriasManejo, regraUa, capacidadeDoPasto]
+    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date(), capacidade: capacidadeDoPasto }),
+    [areaAtual, lotesDoPasto, todosLotesNaArea, movimentacoes, categoriasManejo, capacidadeDoPasto]
   );
 
   // Casca v12 (PainelPasto): o que as abas leem e o que cada permissão libera.

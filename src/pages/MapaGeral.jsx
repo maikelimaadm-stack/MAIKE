@@ -66,7 +66,7 @@ import { contextoWebGLPerdido, mensagemFalhaMapa, navegadorTemWebGL, MENSAGEM_WE
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
 import { fecharMapaGoogleAberto, limparMapaGoogleOrfao, marcarFalhaDoMapaGoogle, usarMapaGoogle } from "@/lib/mapaNativo/mapaGoogleNativo.js";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
-import { regraDeUa, uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
+import { uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
 
 /** D-PROD-366: o mapa do Google (nativo no app, Maps JavaScript API no site) só é carregado quando ligado. */
 const MapaGoogleNativo = componenteSobDemanda(() => import("@/components/mapa/MapaGoogleNativo.jsx"));
@@ -541,8 +541,6 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-191: o ícone do lote vem do código, pela faixa de idade da Categoria de
   // Manejo de cada posição; a lista fica no cache do mapa e o ícone sai offline.
   const { data: categoriasManejo = [], refetch: refetchCategoriasManejo } = useQuery(createMapaQuery('categoriasManejo'));
-  // MAIKE-UA-FORRAGEM: a UA de cada lote pela regra da fazenda (por peso, por categoria ou por % do peso vivo).
-  const regraUa = useMemo(() => regraDeUa(empresaDoMapa, categoriasManejo), [empresaDoMapa, categoriasManejo]);
 
   useEffect(() => {
     iconesConfig.forEach((icone) => {
@@ -863,11 +861,11 @@ export default function MapaGeral({ ativo = true } = {}) {
       if (!l.area_atual_id) return;
       if (!m[l.area_atual_id]) m[l.area_atual_id] = { ua: 0, cabecas: 0 };
       const cab = l.quantidade_cabecas || 0;
-      m[l.area_atual_id].ua += uaDoGrupo(l, regraUa) ?? 0;
+      m[l.area_atual_id].ua += uaDoGrupo(l) ?? 0;
       m[l.area_atual_id].cabecas += cab;
     });
     return m;
-  }, [lotes, regraUa]);
+  }, [lotes]);
 
   // Helper: retorna área efetiva (pastejada) se disponível, senão área total
   const getAreaEfetiva = useCallback((area) => {
@@ -892,12 +890,11 @@ export default function MapaGeral({ ativo = true } = {}) {
     empresaId: empresaSelecionadaId || null,
     ligado: modoColoracao === 'ocupacao' || showInsights,
     hoje,
-    categoriasManejo,
     areas,
   });
   const ocupacaoPorArea = useMemo(
-    () => statusOcupacaoPorArea(areas, lotes, regraUa, capacidadesDosPastos),
-    [areas, lotes, regraUa, capacidadesDosPastos]
+    () => statusOcupacaoPorArea(areas, lotes, capacidadesDosPastos),
+    [areas, lotes, capacidadesDosPastos]
   );
 
   // D-PROD-221: farol de forragem de todos os pastos de uma vez (última medição, 15 dias).
@@ -2049,7 +2046,7 @@ export default function MapaGeral({ ativo = true } = {}) {
       }
 
       <LancLoteDialogo open={showResumoRebanho && mapaGeralPermissions.visualizar_lotes} onOpenChange={setShowResumoRebanho} titulo="Resumo do Rebanho" lotes={hoje ? [{ nome: `Posição em ${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}` }] : undefined} largo somenteLeitura>
-          <PainelResumoRebanho posicoes={lotes} areas={areas} categoriasManejo={categoriasManejo} hoje={hoje} regraUa={regraUa} />
+          <PainelResumoRebanho posicoes={lotes} areas={areas} categoriasManejo={categoriasManejo} hoje={hoje} />
       </LancLoteDialogo>
 
       <LancLoteDialogo open={showDetalhesArea} onOpenChange={setShowDetalhesArea} titulo={selectedArea?.nome || "Detalhes da Área"} lotes={setorDaAreaSelecionada ? [{ nome: setorDaAreaSelecionada }] : undefined} largo somenteLeitura popupDesde="tablet">
@@ -2093,7 +2090,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
       <LancLoteDialogo open={showInsights} onOpenChange={setShowInsights} titulo="Insights do Mapa" largo somenteLeitura>
 
-          <MapaInsights lotes={lotesFiltrados} areas={areasFiltradas} eventosSupl={eventosSupl} pontosSuplementacao={pontosSuplementacaoDecorados} pontosReferencia={pontos} regraUa={regraUa} capacidades={capacidadesDosPastos} />
+          <MapaInsights lotes={lotesFiltrados} areas={areasFiltradas} eventosSupl={eventosSupl} pontosSuplementacao={pontosSuplementacaoDecorados} pontosReferencia={pontos} capacidades={capacidadesDosPastos} />
         </LancLoteDialogo>
     </div>);
 

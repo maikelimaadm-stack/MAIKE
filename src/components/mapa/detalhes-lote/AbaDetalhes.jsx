@@ -127,9 +127,13 @@ export function AbaDetalhes() {
                 cor={c.cor}
                 barra={c.barra}
                 corBarra={c.corBarra}
+                sub={c.sub}
               />
             ))}
           </Grade>
+          {area.avisoCapacidade ? (
+            <p className="mk-dp-d13-pastejo__nota" data-testid="detalhes-capacidade-aviso">{area.avisoCapacidade}</p>
+          ) : null}
         </Cartao>
       </SecaoDetalhe>
       {plano?.massaMedida && plano.massaHoje !== null ? (

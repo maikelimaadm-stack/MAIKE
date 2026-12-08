@@ -4,9 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, TrendingUp, Beef, MapPin, Droplets, BarChart3, Scale, Target } from "lucide-react";
 import { fmtNum, fmtHa, fmtKg } from "../common/formatNumber";
 import { categoriaDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
-import { REGRA_UA_PESO, descreverRegraUa, uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
+import { TEXTO_UA, uaDoGrupo } from "@/domain/pastagem/unidadeAnimal";
 
-export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplementacao, pontosReferencia = [], regraUa = REGRA_UA_PESO, capacidades = null }) {
+export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplementacao, pontosReferencia = [], capacidades = null }) {
   const insights = useMemo(() => {
     const result = [];
 
@@ -212,8 +212,9 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     // UA total do lote = UA individual × quantidade de animais
     // UA total do pasto = soma de todas as UA dos lotes no pasto
     // Taxa de lotação = UA total do pasto / área efetiva (ha)
-    // Capacidade do pasto (D-PROD-458) = a CALCULADA pela forragem: crescimento do mês (kg MS/ha/dia) × ha ÷ 10 kg MS
-    // por UA por dia (`capacidades`, a mesma do Detalhes do pasto). Sem as calculadas, a digitada (`capacidade_maxima`).
+    // Capacidade do pasto (D-PROD-465) = a de `capacidades` (a mesma do Detalhes do pasto): pelo crescimento medido no
+    // próprio pasto × 50% de aproveitamento ÷ 10 kg MS por UA × ha; sem ele, a digitada no cadastro; sem as duas, o
+    // pasto fica sem capacidade. Sem `capacidades`, a digitada (`capacidade_maxima`).
     // Percentual de utilização = (UA atual / capacidade) × 100
 
     const analiseAreas = [];
@@ -231,7 +232,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
       // Calcular UA total do pasto
       let uaArea = 0;
       lotesArea.forEach(l => {
-        uaArea += uaDoGrupo(l, regraUa) ?? 0;
+        uaArea += uaDoGrupo(l) ?? 0;
       });
       totalUA += uaArea;
 
@@ -281,7 +282,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
         tipo: 'ua_total',
         icone: Scale,
         cor: 'text-violet-700 bg-violet-50 border-violet-200',
-        titulo: `Unidade Animal (${descreverRegraUa(regraUa)})`,
+        titulo: `Unidade Animal (${TEXTO_UA})`,
         texto: `Taxa média: ${fmtNum(uaHaMedia, 2)} UA/ha${percentGeral !== null ? `  •  Utilização geral: ${fmtNum(percentGeral, 0)}%` : ''}`,
         valores: [
           { label: 'UA Total', valor: fmtNum(totalUA, 1) },
@@ -349,7 +350,7 @@ export default function MapaInsights({ lotes, areas, eventosSupl, pontosSuplemen
     }
 
     return result;
-  }, [lotes, areas, eventosSupl, pontosSuplementacao, regraUa, capacidades]);
+  }, [lotes, areas, eventosSupl, pontosSuplementacao, capacidades]);
 
   return (
     <div className="space-y-2 max-h-[70vh] overflow-y-auto">

@@ -102,7 +102,7 @@ describe("aba Detalhes", () => {
     });
     expect(cartaoArea.querySelector(".mk-dp-cel__barra")).toBeNull();
 
-    expect(painel.querySelector(".mk-dp-aviso--atencao").textContent).toBe("Lotação de 2,24 UA/ha acima da capacidade do capim (2,20 UA/ha).");
+    expect(painel.querySelector(".mk-dp-aviso--atencao").textContent).toBe("Lotação de 2,24 UA/ha acima da capacidade do pasto (2,20 UA/ha).");
 
     expect(cartaoLotacao.querySelector(".mk-dp-d13-uaha__val").textContent).toBe("2,24");
     const faixa = cartaoLotacao.querySelector(".mk-dp-d13-faixa");

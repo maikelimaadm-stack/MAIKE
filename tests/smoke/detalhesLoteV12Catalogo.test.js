@@ -100,8 +100,12 @@ describe("aba Detalhes: células", () => {
     const por = Object.fromEntries(lotacao.map((c) => [c.rotulo, c]));
     expect(por["UA total"].dica).toBe("peso vivo ÷ 450");
     expect(por["UA/ha"]).toMatchObject({ texto: "2,24", dot: "#f59e0b", dica: "Alta (1,8 - 2,4 UA/ha)" });
-    // D-PROD-458: a calculada pela forragem; a do cadastro aparece na dica, só de referência.
-    expect(por["Capacidade (UA/ha)"]).toMatchObject({ texto: "2,20", dica: "o capim cresce 22 kg MS/ha/dia ÷ 10 kg por UA · cadastrada: 2,20 UA/ha" });
+    // D-PROD-465: a medida no próprio pasto (crescimento × 50% ÷ 10 kg por UA); a do cadastro aparece na dica, só de referência.
+    expect(por["Capacidade (UA/ha)"]).toMatchObject({
+      texto: "2,20",
+      sub: "medida",
+      dica: "medida: o capim cresceu 44,0 kg MS/ha/dia neste pasto × 50% de aproveitamento ÷ 10 kg MS por UA · cadastrada: 2,20 UA/ha",
+    });
     expect(por["% da capacidade"]).toMatchObject({ texto: "102%", cor: "#b45309", barra: 100, corBarra: "#f59e0b" });
     expect(lotacao.filter((c) => c.dica).map((c) => c.rotulo)).toEqual(["UA total", "UA/ha", "Capacidade (UA/ha)"]);
   });

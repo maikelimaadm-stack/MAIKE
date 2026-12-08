@@ -15,7 +15,7 @@
 
 import { Prisma } from '@prisma/client';
 import { getPrismaClient } from '../../database/prismaClient.js';
-import { regraDeUa, uaPorCabeca } from '../../shared/pecuaria/unidadeAnimal.js';
+import { uaPorCabeca } from '../../shared/pecuaria/unidadeAnimal.js';
 
 /**
  * Campos devolvidos ao cliente HTTP.
@@ -186,17 +186,11 @@ export const gadoPorArea = async (clienteId, { areaIds = null, tx } = {}) => {
   const cliente = tx || getPrismaClient();
   if (Array.isArray(areaIds) && areaIds.length === 0) return new Map();
   const soAreas = Array.isArray(areaIds) ? Prisma.sql`AND a.id = ANY(${areaIds}::text[])` : Prisma.empty;
-  // MAIKE-UA-FORRAGEM: uma linha por posição (grupo), com a categoria e a regra de UA da fazenda, para a UA de cada
-  // grupo sair pela regra da fazenda (por peso, por categoria ou por % do peso vivo).
+  // Uma linha por posição (grupo): a UA de cada grupo é cabeças × peso médio ÷ 450 kg (D-PROD-465: regra única).
   const linhas = /** @type {Array<Record<string, any>>} */ (await cliente.$queryRaw`
-    SELECT p.area_id, p.quantidade_cabecas::float8 AS cabecas, p.peso_medio_kg::float8 AS peso, p.categoria_manejo_id,
-           c.nome AS cat_nome, c.sigla AS cat_sigla, c.especie AS cat_especie, c.sexo AS cat_sexo,
-           c.idade_minima_meses AS cat_idade_min, c.idade_maxima_meses AS cat_idade_max, c.ua_cabeca::float8 AS cat_ua,
-           e.ua_modelo, e.ua_percentual_pv::float8 AS ua_percentual_pv
+    SELECT p.area_id, p.quantidade_cabecas::float8 AS cabecas, p.peso_medio_kg::float8 AS peso
       FROM "PosicaoRebanho" p
       JOIN "AreaPastagem" a ON a.cliente_id = p.cliente_id AND a.id = p.area_id AND a.empresa_id = p.empresa_id
-      LEFT JOIN "CADCATEGORIA" c ON c.cliente_id = p.cliente_id AND c.id = p.categoria_manejo_id
-      LEFT JOIN "Empresa" e ON e.cliente_id = p.cliente_id AND e.id = p.empresa_id
      WHERE p.cliente_id = ${clienteId} ${soAreas}
        AND p.quantidade_cabecas > 0`);
   /** @type {Map<string, {cabecas: number, kg: number, ua: number}>} */
@@ -204,11 +198,7 @@ export const gadoPorArea = async (clienteId, { areaIds = null, tx } = {}) => {
   for (const l of linhas) {
     const cab = Number(l.cabecas) || 0;
     const peso = Number(l.peso) || 0;
-    const categoria = l.categoria_manejo_id
-      ? { nome: l.cat_nome, sigla: l.cat_sigla, especie: l.cat_especie, sexo: l.cat_sexo, idade_minima_meses: l.cat_idade_min, idade_maxima_meses: l.cat_idade_max, ua_cabeca: l.cat_ua }
-      : null;
-    const regra = regraDeUa({ ua_modelo: l.ua_modelo, ua_percentual_pv: l.ua_percentual_pv });
-    const porCabeca = uaPorCabeca({ peso_kg: peso, categoria }, regra);
+    const porCabeca = uaPorCabeca({ peso_kg: peso });
     const atual = porArea.get(l.area_id) || { cabecas: 0, kg: 0, ua: 0 };
     atual.cabecas += cab;
     atual.kg += cab * peso;

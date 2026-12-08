@@ -68,8 +68,6 @@ export const normalizarCategoriaManejo = (formData, { empresaId, edicao = false 
     sexo: formData.sexo || null,
     curva_ganho_id: idOuNulo(formData.curva_ganho_id),
     peso_objetivo_kg: pesoObjetivoOuNulo(formData.peso_objetivo_kg),
-    // MAIKE-UA-FORRAGEM: UA por cabeça (opcional); só vai quando o formulário tem o campo.
-    ...(Object.prototype.hasOwnProperty.call(formData, 'ua_cabeca') ? { ua_cabeca: pesoObjetivoOuNulo(formData.ua_cabeca) } : {}),
     ativo: true,
   };
   if (edicao && formData.faixa_idade_alterada !== true) return payload;

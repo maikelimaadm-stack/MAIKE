@@ -5,7 +5,6 @@ import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions
 import { notifyWarning } from "@/lib/maikeNotify";
 import { numeroPtBr } from "@/services/categoriaManejoService";
 import B1Select from "@/components/cadastro/base1/B1Select";
-import { UA_CABECA_MAXIMA, UA_CABECA_MINIMA, sugestaoUaDaCategoria } from "@/domain/pastagem/unidadeAnimal";
 import {
   FAIXAS_IDADE_CATEGORIA_MANEJO,
   categoriasManejoDuplicadas,
@@ -33,14 +32,6 @@ export const pesoObjetivoValido = (v) => {
   const n = numeroPtBr(t);
   return Number.isFinite(n) && n > 0 && n <= 3000;
 };
-/** MAIKE-UA-FORRAGEM: UA por cabeça vazia ou de 0,01 a 5. */
-export const uaCabecaValida = (v) => {
-  const t = String(v ?? "").trim();
-  if (!t) return true;
-  const n = numeroPtBr(t);
-  return Number.isFinite(n) && n >= UA_CABECA_MINIMA && n <= UA_CABECA_MAXIMA;
-};
-const fmtUa = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 const UPPERCASE_FIELDS = ["nome", "sigla"];
 const SELECT_EMPTY = "__VAZIO__";
 const SEXOS = ["Macho", "Fêmea"];
@@ -119,7 +110,6 @@ export const getInitialFormData = () => ({
   idade_maxima_meses: "",
   curva_ganho_id: "",
   peso_objetivo_kg: "",
-  ua_cabeca: "",
 });
 
 /**
@@ -138,7 +128,6 @@ export function buildFormInitialFromRecord(editando) {
     idade_maxima_meses: editando.idade_maxima_meses ?? "",
     curva_ganho_id: editando.curva_ganho_id ?? "",
     peso_objetivo_kg: editando.peso_objetivo_kg === null || editando.peso_objetivo_kg === undefined ? "" : String(editando.peso_objetivo_kg).replace(".", ","),
-    ua_cabeca: editando.ua_cabeca === null || editando.ua_cabeca === undefined ? "" : String(editando.ua_cabeca).replace(".", ","),
     faixa_idade_alterada: false,
   };
 }
@@ -201,23 +190,11 @@ export default function FormularioCategoriaManejo({
       faixa_idade: valorFaixaIdade(formData) === "",
       curva_ganho_id: isEmptyValue(formData?.curva_ganho_id),
       peso_objetivo_kg: !pesoObjetivoValido(formData?.peso_objetivo_kg),
-      ua_cabeca: !uaCabecaValida(formData?.ua_cabeca),
     };
     const missingFields = REQUIRED_FIELDS.filter((field) => faltando[field]);
-    if (missingFields.length > 0 || faltando.peso_objetivo_kg || faltando.ua_cabeca) {
-      setInvalidFields([
-        ...missingFields,
-        ...(faltando.peso_objetivo_kg ? ["peso_objetivo_kg"] : []),
-        ...(faltando.ua_cabeca ? ["ua_cabeca"] : []),
-      ]);
-      notifyWarning(
-        "Atenção",
-        missingFields.length > 0
-          ? "Preencha os campos obrigatórios."
-          : faltando.peso_objetivo_kg
-            ? "Peso objetivo inválido: informe um peso maior que 0 e até 3.000 kg."
-            : "UA por cabeça inválida: informe de 0,01 a 5.",
-      );
+    if (missingFields.length > 0 || faltando.peso_objetivo_kg) {
+      setInvalidFields([...missingFields, ...(faltando.peso_objetivo_kg ? ["peso_objetivo_kg"] : [])]);
+      notifyWarning("Atenção", missingFields.length > 0 ? "Preencha os campos obrigatórios." : "Peso objetivo inválido: informe um peso maior que 0 e até 3.000 kg.");
       return;
     }
     onSubmit(formData);
@@ -232,8 +209,6 @@ export default function FormularioCategoriaManejo({
       ? `Já existe ${duplicadas.map((c) => c.nome).join(", ")} com o mesmo sexo e faixa. Na mudança de categoria e no nascimento vai ser preciso escolher entre elas; se for repetida, inative uma.`
       : undefined;
   const curvaValor = formData.curva_ganho_id ? String(formData.curva_ganho_id) : "";
-  // MAIKE-UA-FORRAGEM: a sugestão de UA pela categoria que está sendo digitada (nome, sexo e faixa).
-  const sugestaoUa = sugestaoUaDaCategoria(formData);
   const opcoesCurva = opcoesCurvaGanho(curvasGanho, curvaGravada);
   // Nome exibido: o da lista (atual) ou o que veio no registro (`curva_ganho_nome`).
   const nomeCurva =
@@ -426,33 +401,6 @@ export default function FormularioCategoriaManejo({
           className={`${B1_FIELD_CTL_CLS} tabular-nums`}
           readOnly={readOnly}
           data-testid="categoria-peso-objetivo"
-        />
-      </B1Field>
-
-      {/* MAIKE-UA-FORRAGEM: UA por cabeça; vazia, vale a sugestão pelo nome e pela idade. */}
-      <B1Field
-        label="UA por cabeça"
-        span={4}
-        hasValue={String(formData.ua_cabeca ?? "").trim() !== ""}
-        locked={readOnly}
-        disabled={locked}
-        error={invalidFields.includes("ua_cabeca") ? "Informe de 0,01 a 5" : undefined}
-        dica={
-          sugestaoUa
-            ? `Vale quando a fazenda calcula a UA por categoria. Vazio: ${fmtUa(sugestaoUa.ua)} (${sugestaoUa.rotulo.toLowerCase()}).`
-            : "Vale quando a fazenda calcula a UA por categoria. Vazio: peso ÷ 450."
-        }
-      >
-        <input
-          type="text"
-          inputMode="decimal"
-          aria-label="UA por cabeça"
-          value={formData.ua_cabeca ?? ""}
-          onChange={(e) => handleChange("ua_cabeca", e.target.value)}
-          placeholder={sugestaoUa ? `SUGESTÃO: ${fmtUa(sugestaoUa.ua)}` : "EX.: 1,26"}
-          className={`${B1_FIELD_CTL_CLS} tabular-nums`}
-          readOnly={readOnly}
-          data-testid="categoria-ua-cabeca"
         />
       </B1Field>
 

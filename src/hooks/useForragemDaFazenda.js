@@ -6,7 +6,6 @@ import { mapaPrecisaBuscarNoServidor } from "@/components/mapa/invalidarCachesMa
 import { listEmpresas } from "@/services/empresaService";
 import { listarCulturas } from "@/services/culturaCadastroService";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
-import { regraDeUa } from "@/domain/pastagem/unidadeAnimal";
 import { crescimentosMedidos } from "@/domain/pastagem/crescimentoDaFazenda";
 import { capacidadesDaFazenda } from "@/domain/pastagem/capacidadeDoPasto";
 
@@ -53,12 +52,11 @@ function useOcupacaoDosPastos(empresaId, ligado) {
 }
 
 /**
- * D-PROD-458 — o que a conta da forragem precisa da fazenda inteira: a fazenda e o dia dela, a regra de UA, as
- * culturas, os pastos, as medições, o gado de cada pasto dia a dia, os crescimentos medidos e a capacidade de cada
- * pasto no mês. O mesmo no painel de Forragem, no Detalhes do Lote, no mapa (Ocupação) e nos Insights.
- * @param {{ empresaId: string|null, ligado?: boolean, hoje?: string|null, categoriasManejo?: any[]|null, areas?: any[]|null }} p
+ * D-PROD-458 — o que a conta da forragem precisa da fazenda inteira: a fazenda e o dia dela, as culturas, os pastos, as medições, o gado de cada pasto dia a dia, os crescimentos medidos e a capacidade de cada
+ * pasto (D-PROD-465: pelo crescimento medido nele, ou a digitada no cadastro). O mesmo no painel de Forragem, no Detalhes do Lote, no mapa (Ocupação) e nos Insights.
+ * @param {{ empresaId: string|null, ligado?: boolean, hoje?: string|null, areas?: any[]|null }} p
  */
-export function useForragemDaFazenda({ empresaId, ligado = true, hoje = null, categoriasManejo = null, areas = null }) {
+export function useForragemDaFazenda({ empresaId, ligado = true, hoje = null, areas = null }) {
   const ativo = Boolean(empresaId) && ligado;
   const { data: empresas = [] } = useQuery({
     queryKey: ["empresas"],
@@ -91,11 +89,8 @@ export function useForragemDaFazenda({ empresaId, ligado = true, hoje = null, ca
   const { data: medicoes = [] } = useCacheDoMapa("medicoesForragem", empresaId, ativo);
   const { data: areasDoCache = [] } = useCacheDoMapa("areas", empresaId, ativo && !Array.isArray(areas));
   const { data: lotes = [] } = useCacheDoMapa("lotes", empresaId, ativo);
-  const { data: categoriasDoCache = [] } = useCacheDoMapa("categoriasManejo", empresaId, ativo && !Array.isArray(categoriasManejo));
   const { data: ocupacaoLida = null } = useOcupacaoDosPastos(empresaId, ativo);
 
-  const categorias = Array.isArray(categoriasManejo) ? categoriasManejo : categoriasDoCache;
-  const regraUa = useMemo(() => regraDeUa(empresa, Array.isArray(categorias) ? categorias : []), [empresa, categorias]);
   const todasAsAreas = Array.isArray(areas) ? areas : Array.isArray(areasDoCache) ? areasDoCache : [];
 
   // Leitura vazia com gado no mapa é cópia velha: não serve para dizer o que o gado comeu.
@@ -108,16 +103,16 @@ export function useForragemDaFazenda({ empresaId, ligado = true, hoje = null, ca
   const medidos = useMemo(
     () =>
       ativo && dia
-        ? crescimentosMedidos({ medicoes: Array.isArray(medicoes) ? medicoes : [], areas: todasAsAreas, culturas, ocupacao, regraUa, hoje: dia })
+        ? crescimentosMedidos({ medicoes: Array.isArray(medicoes) ? medicoes : [], areas: todasAsAreas, culturas, ocupacao, hoje: dia })
         : [],
-    [ativo, dia, medicoes, todasAsAreas, culturas, ocupacao, regraUa],
+    [ativo, dia, medicoes, todasAsAreas, culturas, ocupacao],
   );
   const capacidades = useMemo(
-    () => (ativo && dia ? capacidadesDaFazenda({ areas: todasAsAreas, culturas, medidos, hoje: dia }) : {}),
-    [ativo, dia, todasAsAreas, culturas, medidos],
+    () => (ativo && dia ? capacidadesDaFazenda({ areas: todasAsAreas, medidos, hoje: dia }) : {}),
+    [ativo, dia, todasAsAreas, medidos],
   );
 
-  return { empresa, hoje: dia, regraUa, culturas, medicoes: Array.isArray(medicoes) ? medicoes : [], lotes, ocupacao, medidos, capacidades };
+  return { empresa, hoje: dia, culturas, medicoes: Array.isArray(medicoes) ? medicoes : [], lotes, ocupacao, medidos, capacidades };
 }
 
 export default useForragemDaFazenda;

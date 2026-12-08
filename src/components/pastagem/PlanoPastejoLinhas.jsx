@@ -2,6 +2,7 @@ import React from "react";
 import { formatarDia } from "@/lib/diaCivil";
 import { ROTULO_MES } from "@/domain/pastagem/massaDeForragem";
 import { DIAS_MEDICAO_PLANO, DIAS_PASTEJO_MAXIMO } from "@/domain/pastagem/planejamentoPastejo";
+import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE } from "@/domain/pastagem/capacidadeDoPasto";
 import { Linha } from "@/components/mapa/detalhes-lote/blocos";
 
 const fmtInt = (/** @type {number} */ v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
@@ -16,7 +17,7 @@ export const ROTULO_PENDENCIA_PLANO = Object.freeze({
   SEM_MEDICAO: `Meça o pasto pela régua (medição de até ${DIAS_MEDICAO_PLANO} dias) para calcular os dias de pastejo.`,
   SEM_SAIDA: "Informe a altura de saída do pasto ou da cultura para calcular a sobra alvo.",
   SEM_GADO: "Pasto sem gado agora.",
-  SEM_UA: "Os lotes do pasto não têm peso nem categoria com UA: sem como calcular a UA.",
+  SEM_UA: "Os lotes do pasto não têm peso: sem como calcular a UA (1 UA = 450 kg).",
 });
 
 /** De onde vem a densidade da régua. @param {any} densidade */
@@ -44,17 +45,30 @@ export const textoOrigemCrescimento = (crescimento) => {
 };
 
 /**
- * D-PROD-458: a capacidade do mês, em uma frase: o total no pasto, quanto está ocupado e a digitada (só referência).
+ * D-PROD-465: a capacidade do pasto, em uma frase: de onde vem (medida nele ou cadastrada), o total e quanto está
+ * ocupado.
  * @param {any} plano
  */
 export const textoCapacidade = (plano) => {
   const cap = plano?.capacidade;
   if (!cap) return "";
-  const partes = [`${fmtDec(cap.ua)} UA no pasto (crescimento × ha ÷ 10 kg)`];
+  const partes = [];
+  if (cap.origem === "MEDIDO") {
+    const n = cap.pares;
+    partes.push(
+      `medida: o capim cresceu ${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia neste pasto (${n} ${n === 1 ? "par" : "pares"} de medições) × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`,
+    );
+  } else {
+    partes.push("cadastrada no pasto (ainda sem crescimento medido nele)");
+  }
+  partes.push(`${fmtDec(cap.ua)} UA no pasto`);
   if (plano.pctCapacidade !== null && plano.pctCapacidade !== undefined) partes.push(`${fmtInt(plano.pctCapacidade)}% ocupada`);
-  if (cap.digitada !== null) partes.push(`cadastrada: ${fmtDec(cap.digitada)} UA`);
+  if (cap.origem === "MEDIDO" && cap.digitada !== null) partes.push(`cadastrada: ${fmtDec(cap.digitada)} UA`);
   return partes.join(" · ");
 };
+
+/** "1,25 UA/ha" (ou "40,0 UA" sem hectares). @param {any} cap */
+const valorCapacidade = (cap) => (cap.uaHa !== null && cap.uaHa !== undefined ? `${fmtDec(cap.uaHa, 2)} UA/ha` : `${fmtDec(cap.ua)} UA`);
 
 /** "12 dias" / "300+ dias"; null sem cálculo. @param {any} plano */
 export const textoDiasPastejo = (plano) => {
@@ -110,18 +124,15 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
       {plano.crescimento ? (
         <Linha
           data-testid="plano-crescimento"
-          rotulo={`Crescimento em ${rotuloMes}`}
+          rotulo={`Crescimento esperado em ${rotuloMes}`}
           sub={textoOrigemCrescimento(plano.crescimento)}
           valor={`${fmtInt(plano.crescimento.kg_ms_ha_dia)} kg MS/ha/dia`}
         />
       ) : null}
       {plano.capacidade ? (
-        <Linha
-          data-testid="plano-capacidade"
-          rotulo={`Capacidade em ${rotuloMes}`}
-          sub={textoCapacidade(plano)}
-          valor={`${fmtDec(plano.capacidade.uaHa, 2)} UA/ha`}
-        />
+        <Linha data-testid="plano-capacidade" rotulo="Capacidade do pasto" sub={textoCapacidade(plano)} valor={valorCapacidade(plano.capacidade)} />
+      ) : plano.pasto ? (
+        <Linha data-testid="plano-capacidade" rotulo="Capacidade do pasto" sub={TEXTO_SEM_CAPACIDADE} valor="—" />
       ) : null}
       {plano.ua !== null && plano.uaHa !== null ? (
         <Linha
