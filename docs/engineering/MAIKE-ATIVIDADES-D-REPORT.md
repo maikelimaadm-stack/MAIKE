@@ -201,7 +201,8 @@ paridade) e pela API com o banco real (`backend/tests/apontamentoAtividade.test.
 | Natureza | **EXPAND puro**: 3 colunas anuláveis, sem padrão, em `ProcessoAreaEtapa` (uma por comando) e a tabela nova `ApontamentoAtividade` com CHECK, índices tenant-first e RLS. Nenhum DROP, RENAME, ALTER COLUMN ou DML |
 | SHA-256 pinado | `6f510c33a771a20a0b24a99f1ff937fe7c1e70a4c5da538b16014fb7e07b29b7` |
 | Antes (produção, leitura de 2026-12-08) | banco `7692130048193495360`; **98** concluídas, 0 abertas; a última é `20261212100000_processo_area` (checksum `558ef3f0…`); 108 tabelas; `ApontamentoAtividade` ausente; as 3 colunas ausentes; 0 processos e 0 etapas (nada a migrar) |
-| Aplicada | **ainda não**: espera o GO escrito do proprietário |
+| Aplicada | **sim, em 2026-12-08**, antes do merge, com o GO escrito do proprietário ("Pode aplicar"). Guarda conferida; migration byte a byte; registro com o sha256 acima e 1 passo |
+| Depois (produção, leitura de 2026-12-08) | **99** concluídas, 0 abertas; 109 tabelas; RLS ligado (sem FORCE) com a política `maike_backend_all` só para `maike_vercel`; `anon` sem leitura; as 3 colunas anuláveis e sem padrão; as 3 FKs RESTRICT e o CHECK da quantidade; 0 apontamentos |
 
 **Por que ANTES do merge:**
 

@@ -16,7 +16,7 @@ rollout pausado **D-PROD-41**)
 - As datas das etapas seguintes são reprogramadas pelo que foi feito e pelo hoje da fazenda: a etapa atrasada empurra as outras. A lista mostra o atraso e filtra "Concluído" e "Só atrasados".
 - O processo fica CONCLUIDO sozinho quando toda etapa está feita ou pulada (com pelo menos 1 feita), e a área fica livre. Processo com apontamento não é excluído: cancela.
 - Sem produto, máquina, mão de obra, estoque, custo nem carência (próximas fatias).
-- Migration `20261213100000_apontamento_atividade` (EXPAND): aplicar em produção só com o GO do proprietário, antes do merge.
+- Migration `20261213100000_apontamento_atividade` (EXPAND): aplicada em produção em 2026-12-08, antes do merge, com o GO do proprietário.
 - Decisão: D-PROD-460. Relatório: [`MAIKE-ATIVIDADES-D-REPORT.md`](./MAIKE-ATIVIDADES-D-REPORT.md).
 
 ## Missão concluída (2026-12-08) — MAIKE-TABELA-SEM-PISCAR: a tabela não pisca ao rolar (D-PROD-463)
