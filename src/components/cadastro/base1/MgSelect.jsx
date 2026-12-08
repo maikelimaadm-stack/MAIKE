@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
 import { useEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 
 /**
@@ -283,11 +284,25 @@ export function MgSelect({
     disabled: disabled || isPillPanel || options.length > 8,
   });
 
+  const rotulo =
+    celular && open
+      ? ariaLabel ||
+        (id && typeof document !== "undefined" ? document.querySelector(`label[for="${id}"]`)?.textContent?.replace(/\s*\*\s*$/, "") : "") ||
+        placeholder
+      : "";
+  // iPhone (app): a lista que abriria a folha da página abre na lista do sistema (D-PROD-485).
+  const noSistema = useListaDoSistema({
+    aberta: celular && open,
+    titulo: rotulo || "Selecione",
+    opcoes: options.map((o) => ({ id: o.value, rotulo: o.label, detalhe: o.code || undefined })),
+    marcados: cur ? [cur.value] : [],
+    pesquisa: options.length > 8,
+    vazio: "Nenhum registro encontrado",
+    aoEscolher: (v) => onChange(v),
+    aoFechar: () => setOpen(false),
+  });
+
   if (celular) {
-    const rotulo =
-      ariaLabel ||
-      (id && typeof document !== "undefined" ? document.querySelector(`label[for="${id}"]`)?.textContent?.replace(/\s*\*\s*$/, "") : "") ||
-      placeholder;
     return (
       <>
         <CmdDisplay
@@ -308,7 +323,7 @@ export function MgSelect({
         >
           {cur?.label}
         </CmdDisplay>
-        {open ? (
+        {open && !noSistema ? (
           <MgSelectSheet
             label={rotulo || "Selecione"}
             options={options}

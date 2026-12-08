@@ -32,6 +32,7 @@ import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { planejarLoteUsoCultura, textoDasIgnoradas } from "@/domain/areas/loteUsoCulturaAreas";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
 import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
+import { abrirEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
 
 const CORES_DISPONIVEIS = [
   { nome: "Branco", cor: "#f8f9fa" },
@@ -46,6 +47,14 @@ const CORES_DISPONIVEIS = [
 ];
 
 const TIPOS_USO = ["Pastagem", "Agricultura", "Reserva", "APP", "Infraestrutura"];
+/** As ações em lote, na ordem do menu (o da página e o do sistema no iPhone usam esta lista). */
+const ACOES_EM_LOTE = [
+  { id: "aproveitamento", rotulo: "Definir Aproveitamento", Icone: CheckSquare },
+  { id: "uso", rotulo: "Definir Tipo de Uso", Icone: Flag },
+  { id: "cultura", rotulo: "Definir Tipo de Cultura", Icone: Flag },
+  { id: "cor", rotulo: "Definir Cor", Icone: Palette },
+  { id: "renumerar", rotulo: "Reatribuir Códigos", Icone: Layers },
+];
 const APROVEITAMENTO = ["Alta", "Média", "Baixa"];
 const TIPOS_CULTURAS = [
   "Brachiaria", "Mombaça", "Tanzânia", "Tifton", "Piatã", "Marandu", "Panicum", "Elefante",
@@ -89,8 +98,19 @@ export default function SelecaoAreasMapa({
   const [mapEpoch, setMapEpoch] = useState(0);
   const [selectionTick, setSelectionTick] = useState(0);
   const [batchType, setBatchType] = useState(/** @type {string | null} */ (null));
+  const [menuDeAcoes, setMenuDeAcoes] = useState(false);
   const [batchValue, setBatchValue] = useState("");
   const [startNumber, setStartNumber] = useState("");
+  /** Abre a janela da ação escolhida no menu, com o valor de partida de sempre. */
+  const acaoEmLote = (/** @type {string} */ id) => {
+    setMenuDeAcoes(false);
+    setBatchType(id);
+    if (id === "aproveitamento") setBatchValue("Alta");
+    else if (id === "uso") setBatchValue("Pastagem");
+    else if (id === "cultura") setBatchValue("Brachiaria");
+    else if (id === "cor") setBatchValue(CORES_DISPONIVEIS[4].cor);
+    else if (id === "renumerar") setStartNumber("1");
+  };
   const [batchBusy, setBatchBusy] = useState(false);
   const [satNote] = useState(() => {
     const sat = getSatelliteProvider();
@@ -538,7 +558,23 @@ export default function SelecaoAreasMapa({
         </div>
       ) : (
         <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2">
-          <DropdownMenu>
+          <DropdownMenu
+            open={menuDeAcoes}
+            onOpenChange={(abrir) => {
+              // iPhone (app): o menu de ações abre como menu do sistema, com as mesmas ações (D-PROD-485).
+              if (
+                abrir &&
+                abrirEscolhaNativaIos({
+                  titulo: "Ações em Lote",
+                  opcoes: ACOES_EM_LOTE.map((a) => ({ valor: a.id, rotulo: a.rotulo })),
+                  onEscolher: (id) => acaoEmLote(id),
+                })
+              ) {
+                return;
+              }
+              setMenuDeAcoes(abrir);
+            }}
+          >
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 text-xs bg-white/90">
                 <Layers className="w-3.5 h-3.5 mr-2" /> Ações em Lote
@@ -546,51 +582,13 @@ export default function SelecaoAreasMapa({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("aproveitamento");
-                  setBatchValue("Alta");
-                }}
-                className="text-xs"
-              >
-                <CheckSquare className="w-3.5 h-3.5 mr-2" /> Definir Aproveitamento
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("uso");
-                  setBatchValue("Pastagem");
-                }}
-                className="text-xs"
-              >
-                <Flag className="w-3.5 h-3.5 mr-2" /> Definir Tipo de Uso
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("cultura");
-                  setBatchValue("Brachiaria");
-                }}
-                className="text-xs"
-              >
-                <Flag className="w-3.5 h-3.5 mr-2" /> Definir Tipo de Cultura
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("cor");
-                  setBatchValue(CORES_DISPONIVEIS[4].cor);
-                }}
-                className="text-xs"
-              >
-                <Palette className="w-3.5 h-3.5 mr-2" /> Definir Cor
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  setBatchType("renumerar");
-                  setStartNumber("1");
-                }}
-                className="text-xs"
-              >
-                <Layers className="w-3.5 h-3.5 mr-2" /> Reatribuir Códigos
-              </DropdownMenuItem>
+              {ACOES_EM_LOTE.map((a) => (
+                <React.Fragment key={a.id}>
+                  <DropdownMenuItem onClick={() => acaoEmLote(a.id)} className="text-xs">
+                    <a.Icone className="w-3.5 h-3.5 mr-2" /> {a.rotulo}
+                  </DropdownMenuItem>
+                </React.Fragment>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
           {satNote ? (

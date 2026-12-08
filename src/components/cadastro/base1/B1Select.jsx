@@ -3,6 +3,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
 import { useEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 
 /** Texto de um nó React (filhos de `<option>`). */
 function textoDe(no) {
@@ -98,6 +99,19 @@ export default function B1Select(props) {
     ],
     onEscolher: (v) => onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } })),
     disabled: disabled || pesquisavel || reais.some((o) => o.disabled),
+  });
+  // iPhone (app): a lista que abriria a folha da página (com pesquisa ou com opção desativada) abre na lista do
+  // sistema, com a mesma pesquisa e a mesma marca (D-PROD-485). Em qualquer outro lugar vale a folha da página.
+  const noSistema = useListaDoSistema({
+    aberta: celular && aberto,
+    titulo: rotulo,
+    opcoes: reais.map((o) => ({ id: o.value, rotulo: o.label, desativada: o.disabled })),
+    marcados: atual && reais.some((o) => o.value === atual.value) ? [atual.value] : [],
+    // No sistema a pesquisa aparece quando a lista é longa; a lista curta abre pela metade, já com a marca.
+    pesquisa: reais.length > 8,
+    maiusculas,
+    aoEscolher: (v) => onChange?.(/** @type {any} */ ({ target: { value: v }, currentTarget: { value: v } })),
+    aoFechar: () => setAberto(false),
   });
   const limpar =
     aceitaVazio && !vazio && !disabled ? (
@@ -267,7 +281,7 @@ export default function B1Select(props) {
           <ChevronDown aria-hidden className="b1-select-btn__c" />
         </button>,
       )}
-      {aberto ? (
+      {aberto && !noSistema ? (
         <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo} className={maiusculas ? "b1-maiusculas" : undefined}>
           {pesquisavel ? (
             <div className="mk-pill mgs__busca">
