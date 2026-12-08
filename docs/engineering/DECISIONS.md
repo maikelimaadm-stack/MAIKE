@@ -13189,4 +13189,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora desta fatia:** fatias D, E e F.
 - **Relatório:** [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-460 -->
+## D-PROD-464 — No celular, a tabela das listas vai até embaixo e o + flutua por cima, como nos cards
+
+**Data:** 2026-12-08 · **Origem:** o proprietário (no celular, por exemplo na Entrada de animais, "a tabela ir até embaixo e o botão + flutuar por cima, como na visão de cards, sem reservar espaço vazio") · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md`](./MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-464: a `main` indica D-PROD-460, e as PRs abertas reservam a D-PROD-460 (#555), a D-PROD-461 (#556), a D-PROD-462 (#554 e #557) e a D-PROD-463 (#558). O marcador passa a D-PROD-465. Conferir de novo antes do merge (regra A5).
+
+- **Defeito (medido, na `main` `34dc5a8`, iPhone 14):** nas listas do celular, o cartão da tabela (`.mg-shell__body`) tinha 96px de espaço interno embaixo, a folga para o +. Mas quem rola na tabela é a grade (`.mg-grid-wrap`), dentro do cartão: a grade parava 96px antes do fim do cartão (494px contra 590px) e sobrava um vão branco com o + dentro. Nos cards não acontecia, porque lá quem rola é o próprio cartão e a folga fica no fim da rolagem.
+- **Decisão:**
+  - O espaço interno de 96px embaixo fica só no cartão dos cards (`.mg-shell__scroll`), como antes.
+  - Na tabela, a folga vai para o fim da rolagem da grade (um `::after` de 96px dentro de `.mg-grid-wrap`). A grade ocupa o cartão até embaixo, o + flutua por cima das linhas e, no fim da rolagem, a última linha para acima do +.
+  - Só no celular (até 639px de largura), na mesma regra que já existia. Computador e tablet não mudam.
+- **Medido depois (o mesmo roteiro, Produtos e Entrada de animais, iPhone 14):** a grade vai até 590px, o fim do cartão, nas duas telas; nos cards nada muda; rolando até o fim, a última linha termina em 459px, 67px acima de onde o + aparece (526px).
+- **Paridade (R14):** vale igual no app e no site no celular (é a mesma regra de largura); nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:** `src/styles/base1-design-ajustes.css`.
+- **Testes:** `tests/smoke/tabelaCelularAteEmbaixoD464.test.js` confere que nenhuma regra põe espaço embaixo no cartão da tabela da lista do celular, que os cards continuam com a folga de 96px e que a grade ganha a folga de 96px no fim da rolagem, só no celular. Na `main`, os três falham.
+
+<!-- Próxima decisão: D-PROD-465 -->
