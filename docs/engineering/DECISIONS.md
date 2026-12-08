@@ -13551,4 +13551,27 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Paridade (R14):** igual no app, no site no computador e no site no celular; a diferença entre painel ao lado e painel embaixo é a de sempre do lote (mouse × toque).
 - **Conferência:** `tests/smoke/escolhaNoMapaEmLoteD474.test.jsx` (4 casos) e a tela de ensaio, no celular (390 × 844) e no computador (1440 × 900). Não foi aberto com a fazenda de verdade.
 
-<!-- Próxima decisão: D-PROD-475 -->
+## D-PROD-477 — O site avisa quando saiu uma versão nova, com "Atualizar agora"
+
+**Data:** 2026-12-08 · **Origem:** o que ficou para depois na D-PROD-474 ("o site avisar sozinho que saiu versão nova"): o proprietário deixou de ver uma correção publicada porque a janela do site estava na versão antiga · **Migration:** nenhuma · **Servidor:** não muda · **Build:** o build do site passa a publicar `/app-versao.json` · **APK/TestFlight:** não precisa
+
+> **Numeração:** nasceu D-PROD-476. A `main` indica `Próxima decisão: D-PROD-475`, reservada pela PR #569 (capacidade estimada pelo capim); antes de esta PR abrir, a PR #570 (vidro bem visível) reservou a D-PROD-476, e `node scripts/dev/proxima-decisao.mjs` passou a indicar D-PROD-477. Esta é a **D-PROD-477** e o marcador passa a D-PROD-478. Conferir de novo antes do merge (regra A5).
+
+- **O problema:** só o app Android/iOS se atualiza sozinho (D-PROD-294). A janela do site (no navegador ou instalada no computador) fica com o código que carregou ao abrir até ser fechada e aberta de novo, e ninguém avisa.
+- **Achado:** o site publicado não tinha `/app-versao.json` (respondia 404). O arquivo só era gravado dentro do pacote do app (`scripts/app/pacote-atualizacao.mjs`) e do APK. Sem ele o site não tem como saber a versão publicada.
+- **Decisão 1 (o site publica a versão):** o build da Vercel grava `dist/app-versao.json` com o commit (`node scripts/app/versao-do-pacote.mjs dist`, o mesmo script do APK), entregue sem cache (`Cache-Control: no-store` em `vercel.json`).
+- **Decisão 2 (a janela confere):** `src/lib/app/versaoDoSite.js` guarda a versão lida ao abrir e lê de novo ao voltar para a janela (foco ou aba visível, no máximo uma leitura por minuto), quando a internet volta e a cada 5 minutos com a janela à vista. Também confere na hora quando um arquivo da tela não vem do servidor (a biblioteca do mapa da D-PROD-474 e as telas carregadas sob demanda da D-PROD-304), que é o sinal mais forte de versão nova.
+- **Decisão 3 (o aviso):** versão diferente mostra "Saiu uma versão nova — Salve o que estiver fazendo e toque em Atualizar agora.", com o botão **Atualizar agora**. É o mesmo `AvisoDeVersao` do app, no mesmo cartão. O aviso fica na tela até a pessoa decidir; fechado no X, volta depois de 30 minutos.
+- **Decisão 4 (nunca recarrega sozinho):** só o botão recarrega, e ele espera a pessoa:
+  - **sem internet:** não recarrega (o site não abre sem internet, e o que foi feito sem internet ficaria fora de alcance) e diz "Sem internet agora";
+  - **algo digitado e não salvo:** pergunta antes ("Há dados não salvos" · Voltar / Atualizar assim mesmo);
+  - **itens na fila de envio, com internet:** envia a fila antes de recarregar (espera até 8 segundos; o que não foi continua guardado e sai depois).
+- **"Digitado e não salvo":** não existe um registro único dos formulários abertos. `src/lib/app/camposMexidos.js` responde pela própria tela: um campo de texto em que a pessoa digitou, que continua na tela e não está vazio. Salvar ou cancelar fecha o formulário e o campo sai da tela. Campos de busca e de filtro não contam. Na dúvida a resposta é "sim" e a pessoa confirma. Marcações que não são texto (um desenho no mapa, uma caixa marcada) não são percebidas: por isso o aviso pede para salvar antes.
+- **Sem internet ou sem resposta do servidor:** não avisa e não acusa erro. Se a leitura ao abrir não responde, a primeira que responder vira a versão da janela.
+- **Paridade (R14):** a diferença é do aparelho. O app recebe o pacote novo pelo mecanismo dele e mostra os avisos dele; o site não tem pacote, então confere a versão publicada. Só o `src/main.jsx` (que já estava na lista de `config/paridade-app-site.json`) liga a conferência, e só fora do app; nenhum arquivo novo pergunta pela plataforma. No app os avisos do site nunca aparecem, e no site os do app nunca aparecem.
+- **Correção no aviso do app, achada ao reaproveitar o cartão:** em "Versão nova do app pronta", o X de fechar ficava dentro do cartão clicável e também trocava a versão na hora. Agora fechar é só fechar.
+- **Contrato:** `versaoPublicada.js` (a leitura de `/app-versao.json`, uma só para o app e o site), `versaoDoSite.js` (`iniciarConferenciaDeVersaoDoSite`, `conferirVersaoDoSite`, `versaoNovaDoSite`, `EVENTO_VERSAO_NOVA_NO_SITE`), `atualizarSiteAgora.js`, `camposMexidos.js`, `arquivoNaoVeio.js` (`avisarArquivoNaoVeio`). `MaikeToastCard` ganha `action` (um botão dentro do cartão). `gatilhosDeSincronizacao.js` exporta `temAlgoEsperando`.
+- **O que NÃO muda:** a atualização do app; a recarga única da D-PROD-304 quando uma tela não carrega; a mensagem do mapa da D-PROD-474. As janelas abertas antes desta publicação só passam a avisar depois de fechadas e abertas uma vez (o código antigo não confere nada).
+- **Conferência:** `tests/smoke/versaoNovaNoSiteD477.test.jsx` (20 casos: versão igual, versão diferente, sem internet, servidor sem resposta, clique em atualizar, dados não salvos, fila, app sem duplicidade) e o site rodando num navegador de verdade, no computador (1440 × 900) e no celular (390 × 844). Não foi conferido em produção: só vale depois do primeiro build publicado com o arquivo de versão.
+
+<!-- Próxima decisão: D-PROD-478 -->
