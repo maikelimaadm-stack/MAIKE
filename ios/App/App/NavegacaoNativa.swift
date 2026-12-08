@@ -9,6 +9,7 @@ import Capacitor
 //
 // D-PROD-482 — o topo também é o do sistema (TopoNativo.swift), no mesmo plugin.
 // D-PROD-485 — a lista de opções também (ListaNativa.swift), no mesmo plugin.
+// D-PROD-488 — com uma janela da página por cima, as barras escurecem com o fundo dela em vez de sumir.
 
 /// A página do app (Capacitor) com o plugin da barra ligado.
 final class PonteViewController: CAPBridgeViewController {
@@ -26,13 +27,13 @@ final class VistaDaCasa: UIView {
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         // A barra de cima: o toque dentro dela é dela (botões, título e menus).
-        if let topo = topo, !topo.isHidden, topo.alpha > 0.01 {
+        if let topo = topo, !topo.isHidden, topo.alpha > 0.01, topo.isUserInteractionEnabled {
             let p = convert(point, to: topo)
             if topo.bounds.contains(p), let alvo = topo.hitTest(p, with: event) { return alvo }
         }
         if barraAtiva, let abas = abas, !abas.view.isHidden {
             let barra = abas.tabBar
-            if !barra.isHidden, barra.alpha > 0.01 {
+            if !barra.isHidden, barra.alpha > 0.01, barra.isUserInteractionEnabled {
                 let p = convert(point, to: barra)
                 if barra.bounds.contains(p), let alvo = barra.hitTest(p, with: event) {
                     if alvo !== barra { return alvo }
@@ -140,6 +141,20 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
         abas.view.isHidden = !pode
     }
 
+    /// D-PROD-488 — uma janela da página está por cima da barra: ela escurece junto com o fundo da janela (`quanto`,
+    /// de 0 a 1) e o toque vai para a página.
+    func esmaecer(_ quanto: CGFloat) {
+        let barra = abas.tabBar
+        let ligada = quanto > 0.01
+        barra.isUserInteractionEnabled = !ligada
+        barra.tintAdjustmentMode = ligada ? .dimmed : .automatic
+        let alvo: CGFloat = ligada ? max(0.15, 1 - min(quanto, 1)) : 1
+        guard abs(barra.alpha - alvo) > 0.01 else { return }
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            barra.alpha = alvo
+        }
+    }
+
     /// O tema das barras: claro, escuro ou o do aparelho.
     func tema(_ estilo: UIUserInterfaceStyle) {
         self.estilo = estilo
@@ -238,14 +253,16 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// `{ visivel }` → `{ altura }`
+    /// `{ visivel, esmaecido }` → `{ altura }`
     @objc func mostrarAbas(_ call: CAPPluginCall) {
         let visivel = call.getBool("visivel") ?? true
+        let esmaecido = call.getDouble("esmaecido") ?? 0
         DispatchQueue.main.async { [weak self] in
             guard let casa = self?.casa else {
                 call.reject("A barra do sistema não está disponível.")
                 return
             }
+            casa.esmaecer(CGFloat(esmaecido))
             casa.mostrar(visivel)
             call.resolve(["altura": Double(casa.alturaDaBarra)])
         }
@@ -262,7 +279,8 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// D-PROD-482 — o que a barra de cima mostra agora.
-    /// `{ titulo, subtitulo, tituloTocavel, tituloDoMenu, menuDoTitulo, esquerda, direita, cor, centroY, visivel }`
+    /// `{ titulo, subtitulo, tituloTocavel, tituloDoMenu, menuDoTitulo, esquerda, direita, cor, centroY, visivel,
+    ///    esmaecido }`
     @objc func definirTopo(_ call: CAPPluginCall) {
         var descricao = DescricaoDoTopo()
         descricao.titulo = call.getString("titulo") ?? ""
@@ -275,6 +293,7 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         descricao.cor = call.getString("cor")
         let centroY = call.getDouble("centroY")
         let visivel = call.getBool("visivel")
+        let esmaecido = call.getDouble("esmaecido") ?? 0
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let casa = self.casa else {
@@ -292,27 +311,31 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
                 self?.notifyListeners("topoMenuEscolhido", data: ["botao": botao, "item": item])
             }
             casa.topo.definir(descricao, centroY: centroY.map { CGFloat($0) })
+            casa.topo.esmaecer(CGFloat(esmaecido))
             if let visivel = visivel { casa.topo.mostrar(visivel) }
             call.resolve()
         }
     }
 
-    /// `{ visivel }`
+    /// `{ visivel, esmaecido }`
     @objc func mostrarTopo(_ call: CAPPluginCall) {
         let visivel = call.getBool("visivel") ?? true
+        let esmaecido = call.getDouble("esmaecido") ?? 0
         DispatchQueue.main.async { [weak self] in
             guard let casa = self?.casa else {
                 call.reject("A barra do sistema não está disponível.")
                 return
             }
+            casa.topo.esmaecer(CGFloat(esmaecido))
             casa.topo.mostrar(visivel)
             call.resolve()
         }
     }
 
     /// D-PROD-485 — o que este build do app sabe fazer além das barras. A página pergunta uma vez, ao abrir.
+    /// D-PROD-488 — `esmaecer`: as barras escurecem com o fundo de uma janela da página.
     @objc func recursos(_ call: CAPPluginCall) {
-        call.resolve(["lista": 1])
+        call.resolve(["lista": 1, "esmaecer": 1])
     }
 
     /// D-PROD-485 — abre a lista de opções do sistema e devolve a escolha.
@@ -336,6 +359,8 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         pedido.rodape = call.getString("rodape")
         pedido.maiusculas = call.getBool("maiusculas") ?? false
         pedido.cor = call.getString("cor")
+        pedido.corDoConcluir = call.getString("corDoConcluir")
+        pedido.corDoIconeDoConcluir = call.getString("corDoIconeDoConcluir")
 
         DispatchQueue.main.async { [weak self] in
             self?.apresentarLista(pedido, call: call, tentativa: 0)
