@@ -13,14 +13,13 @@ import { useForragemDaFazenda } from "@/hooks/useForragemDaFazenda";
  *   area: any,
  *   cultura?: any,
  *   lotesDaArea?: any[] | null,
- *   categoriasManejo?: any[] | null,
  *   hoje?: string | null,
  * }} p
  */
-export function usePlanoDoPasto({ area, cultura = null, lotesDaArea = null, categoriasManejo = null, hoje = null }) {
+export function usePlanoDoPasto({ area, cultura = null, lotesDaArea = null, hoje = null }) {
   const empresaId = area?.empresa_id ?? null;
   const temArea = Boolean(area?.id);
-  const fazenda = useForragemDaFazenda({ empresaId, ligado: temArea, hoje, categoriasManejo });
+  const fazenda = useForragemDaFazenda({ empresaId, ligado: temArea, hoje });
 
   const lotes = useMemo(() => {
     if (Array.isArray(lotesDaArea)) return lotesDaArea;
@@ -40,13 +39,12 @@ export function usePlanoDoPasto({ area, cultura = null, lotesDaArea = null, cate
             cultura: culturaQueVale,
             medicoes: fazenda.medicoes,
             lotesDaArea: lotes,
-            regraUa: fazenda.regraUa,
             hoje: fazenda.hoje,
             ocupacao: fazenda.ocupacao,
             medidos: fazenda.medidos,
           })
         : null,
-    [temArea, area, culturaQueVale, fazenda.medicoes, lotes, fazenda.regraUa, fazenda.hoje, fazenda.ocupacao, fazenda.medidos],
+    [temArea, area, culturaQueVale, fazenda.medicoes, lotes, fazenda.hoje, fazenda.ocupacao, fazenda.medidos],
   );
 }
 

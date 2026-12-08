@@ -10,7 +10,6 @@ import {
   deleteEmpresa as deleteEmpresaApi,
   listEmpresas as listEmpresasApi,
   configurarFusoHorarioEmpresa as configurarFusoHorarioEmpresaApi,
-  configurarUnidadeAnimalEmpresa as configurarUnidadeAnimalEmpresaApi,
 } from '@/apis/empresa';
 
 /**
@@ -117,11 +116,3 @@ export const excluirEmpresas = async (ids) => {
   }
   return { excluidos, bloqueados };
 };
-
-/**
- * MAIKE-UA-FORRAGEM: como a fazenda calcula a UA (tela de Categorias de Manejo; auditado).
- * @param {string} id
- * @param {{ua_modelo: 'PESO'|'CATEGORIA'|'PERCENTUAL_PV', ua_percentual_pv?: number|null}} dados
- * @returns {Promise<object>}
- */
-export const configurarUnidadeAnimalEmpresa = (id, dados) => configurarUnidadeAnimalEmpresaApi(id, dados);

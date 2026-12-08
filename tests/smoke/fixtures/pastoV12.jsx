@@ -10,7 +10,7 @@ import React from "react";
 import { ArrowRightLeft, LayoutGrid, Scale } from "lucide-react";
 import { Abas, CabecalhoProprio, RodapePilulas, idsDaAba } from "@/components/mapa/detalhes-lote/blocos";
 import { montarModeloDetalhes } from "@/components/mapa/detalhes-lote/catalogo";
-import { capacidadeDoMes } from "@/domain/pastagem/capacidadeDoPasto";
+import { capacidadeDoPasto } from "@/domain/pastagem/capacidadeDoPasto";
 import { PastoCtx } from "@/components/mapa/detalhes-lote/pastoContexto";
 import { AbaDetalhes } from "@/components/mapa/detalhes-lote/AbaDetalhes";
 import { AbaLotes } from "@/components/mapa/detalhes-lote/AbaLotes";
@@ -35,10 +35,13 @@ export const AREA_V12 = Object.freeze({
 });
 
 /**
- * D-PROD-458: a capacidade CALCULADA do Pasto 07 (o capim cresce 22 kg MS/ha/dia → 2,20 UA/ha × 102,7 ha), a que vale
- * nos detalhes; a digitada no cadastro (225,94 UA) fica de referência.
+ * D-PROD-465: a capacidade MEDIDA no Pasto 07: o capim cresceu 44 kg MS/ha/dia nele (um par de medições de 30 dias)
+ * × 50% de aproveitamento ÷ 10 kg MS por UA = 2,20 UA/ha × 102,7 ha. A digitada no cadastro (225,94 UA) fica de
+ * referência.
  */
-export const CAPACIDADE_V12 = Object.freeze(capacidadeDoMes({ area: AREA_V12, crescimentoKgHaDia: 22 }));
+export const CAPACIDADE_V12 = Object.freeze(
+  capacidadeDoPasto({ area: AREA_V12, medidos: [{ area_id: "a-p07", ate: "2026-11-10", dias: 30, bruto: 44 }], hoje: "2026-11-15" }),
+);
 
 /** Categorias de Manejo do v12 (sexo + faixa → subícone). */
 export const CATEGORIAS_V12 = Object.freeze([

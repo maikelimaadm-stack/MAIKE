@@ -7,14 +7,14 @@
  *  - Cabeças no dia d = cabeças no início + as mudanças até d (inclusive). Como no cocho: quem ENTRA no dia d já come
  *    aqui no dia d; quem SAI no dia d não come mais aqui no dia d.
  *  - Peso no dia d = a última pesagem até d; antes da primeira, o peso do início; sem nenhuma, o peso atual do grupo.
- *  - UA no dia d = Σ UA dos grupos (cabeças × UA por cabeça pela regra da fazenda).
+ *  - UA no dia d = Σ UA dos grupos (cabeças × peso do dia ÷ 450 kg).
  *  - Consumo do pasto num período (d1, d2] = Σ UA de cada dia × 10 kg MS ÷ hectares (kg MS/ha).
  *
  * Grupo sem como medir a UA (sem peso e sem categoria que diga) conta em `semUa`: o consumo fica por baixo, e quem usa
  * a conta decide se ela vale.
  */
 import { diasEntre, ehDiaValido, somarDias } from '@/lib/diaCivil';
-import { KG_MS_POR_UA_DIA, REGRA_UA_PESO, uaDoGrupo } from './unidadeAnimal';
+import { KG_MS_POR_UA_DIA, uaDoGrupo } from './unidadeAnimal';
 
 /**
  * @typedef {{ id: string, area_id: string, categoria_manejo_id?: string|null, peso_atual?: number|null,
@@ -65,12 +65,11 @@ export const pesoNoDia = (grupo, dia) => {
 };
 
 /**
- * O gado do pasto no dia: cabeças, UA e as cabeças sem como medir a UA.
+ * O gado do pasto no dia: cabeças, UA e as cabeças sem peso (sem UA).
  * @param {GrupoNoTempo[]} grupos do pasto @param {string} dia
- * @param {import('./unidadeAnimal').RegraUa} [regra]
  * @returns {{ cabecas: number, ua: number, semUa: number }}
  */
-export const gadoNoDia = (grupos, dia, regra = REGRA_UA_PESO) => {
+export const gadoNoDia = (grupos, dia) => {
   let cabecas = 0;
   let ua = 0;
   let semUa = 0;
@@ -78,7 +77,7 @@ export const gadoNoDia = (grupos, dia, regra = REGRA_UA_PESO) => {
     const cab = cabecasNoDia(g, dia);
     if (cab <= 0) continue;
     cabecas += cab;
-    const u = uaDoGrupo({ quantidade_cabecas: cab, peso_medio_kg: pesoNoDia(g, dia), categoria_manejo_id: g.categoria_manejo_id }, regra);
+    const u = uaDoGrupo({ quantidade_cabecas: cab, peso_medio_kg: pesoNoDia(g, dia) });
     if (u === null) semUa += cab;
     else ua += u;
   }
@@ -87,10 +86,10 @@ export const gadoNoDia = (grupos, dia, regra = REGRA_UA_PESO) => {
 
 /**
  * O que o gado comeu no pasto nos dias (de, ate] (o dia `de` não entra; o dia `ate` entra).
- * @param {{ grupos: GrupoNoTempo[], de: string, ate: string, hectares: number|null, regra?: import('./unidadeAnimal').RegraUa }} p
+ * @param {{ grupos: GrupoNoTempo[], de: string, ate: string, hectares: number|null }} p
  * @returns {{ kgMsHa: number, uaDias: number, diasComGado: number, cabecaDiasSemUa: number } | null}
  */
-export const consumoNoPeriodo = ({ grupos, de, ate, hectares, regra = REGRA_UA_PESO }) => {
+export const consumoNoPeriodo = ({ grupos, de, ate, hectares }) => {
   const ha = positivo(hectares);
   if (ha === null || !ehDiaValido(de) || !ehDiaValido(ate)) return null;
   const total = diasEntre(de, ate);
@@ -99,7 +98,7 @@ export const consumoNoPeriodo = ({ grupos, de, ate, hectares, regra = REGRA_UA_P
   let diasComGado = 0;
   let cabecaDiasSemUa = 0;
   for (let i = 1; i <= total; i += 1) {
-    const g = gadoNoDia(grupos, somarDias(de, i), regra);
+    const g = gadoNoDia(grupos, somarDias(de, i));
     if (g.cabecas > 0) diasComGado += 1;
     uaDias += g.ua;
     cabecaDiasSemUa += g.semUa;

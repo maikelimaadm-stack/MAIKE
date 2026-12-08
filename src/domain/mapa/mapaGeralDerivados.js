@@ -7,7 +7,7 @@
  */
 import { filtroInclui, filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
 import { normalizarPrioridadeTarefa } from '@/lib/tarefas/prioridade';
-import { REGRA_UA_PESO, somarUa } from '@/domain/pastagem/unidadeAnimal';
+import { somarUa } from '@/domain/pastagem/unidadeAnimal';
 
 const TRANSFERENCIA = 'Transferência de Área';
 const DIA_MS = 86400000;
@@ -166,25 +166,27 @@ export const STATUS_OCUPACAO = Object.freeze(['Disponível', 'Médio', 'Alto', '
  * - Sem cabeças: "Disponível".
  * - Com cabeças, capacidade e peso: UA atual / capacidade, nas mesmas faixas
  *   dos Insights do Mapa (até 70% "Médio", até 110% "Alto", acima
- *   "Sobrepastoreado"). D-PROD-458: com `capacidades` (a calculada pela
- *   forragem, por área) vale ela; a digitada no cadastro (`capacidade_maxima`)
- *   só vale para quem não passa as calculadas.
+ *   "Sobrepastoreado"). D-PROD-465: com `capacidades` (a de cada pasto, de
+ *   `capacidadesDaFazenda`: pelo crescimento medido nele, ou a digitada no
+ *   cadastro) vale ela; pasto fora de `capacidades` fica sem capacidade. Sem
+ *   `capacidades`, vale a digitada (`capacidade_maxima`). Capacidade medida em
+ *   zero (o capim não cresceu) com gado dentro: "Sobrepastoreado".
  * - Com cabeças sem como medir: o status do servidor quando ele já diz que está
  *   ocupada; senão "Médio".
  *
  * @param {any} area
  * @param {any[]} lotesDaArea
- * @param {import('@/domain/pastagem/unidadeAnimal').RegraUa} [regraUa]
- * @param {{ ua: number }|null} [capacidadeCalculada] D-PROD-458: a capacidade calculada (null = sem capacidade; ausente = a digitada)
+ * @param {{ ua: number }|null} [capacidadeCalculada] D-PROD-465: a capacidade do pasto (null = sem capacidade; ausente = a digitada)
  * @returns {'Disponível'|'Médio'|'Alto'|'Sobrepastoreado'}
  */
-export const statusOcupacaoDaArea = (area, lotesDaArea, regraUa = REGRA_UA_PESO, capacidadeCalculada = undefined) => {
-  // MAIKE-UA-FORRAGEM: a UA de cada lote pela regra da fazenda (sem regra: 1 UA = 450 kg, como antes).
-  const { ua, cabecas } = somarUa(lotesDaArea, regraUa);
+export const statusOcupacaoDaArea = (area, lotesDaArea, capacidadeCalculada = undefined) => {
+  // A UA de cada lote: cabeças × peso médio ÷ 450 kg (D-PROD-465).
+  const { ua, cabecas } = somarUa(lotesDaArea);
   if (cabecas <= 0) return 'Disponível';
   const capacidade = capacidadeCalculada === undefined
     ? Number(area?.capacidade_maxima) || 0
     : Number(capacidadeCalculada?.ua) || 0;
+  if (capacidadeCalculada && Number(capacidadeCalculada.ua) === 0 && ua > 0) return 'Sobrepastoreado';
   if (capacidade > 0 && ua > 0) {
     const pct = (ua / capacidade) * 100;
     if (pct <= 70) return 'Médio';
@@ -199,11 +201,10 @@ export const statusOcupacaoDaArea = (area, lotesDaArea, regraUa = REGRA_UA_PESO,
 /**
  * @param {any[]} areas
  * @param {any[]} lotes lotes/posições ativos do mapa (com `area_atual_id`)
- * @param {import('@/domain/pastagem/unidadeAnimal').RegraUa} [regraUa]
- * @param {Record<string, { ua: number }>|null} [capacidades] D-PROD-458: a capacidade calculada de cada área
+ * @param {Record<string, { ua: number }>|null} [capacidades] D-PROD-465: a capacidade de cada pasto (`capacidadesDaFazenda`)
  * @returns {Record<string, string>}
  */
-export const statusOcupacaoPorArea = (areas, lotes, regraUa = REGRA_UA_PESO, capacidades = null) => {
+export const statusOcupacaoPorArea = (areas, lotes, capacidades = null) => {
   /** @type {Map<string, any[]>} */
   const porArea = new Map();
   for (const lote of lotes || []) {
@@ -215,7 +216,7 @@ export const statusOcupacaoPorArea = (areas, lotes, regraUa = REGRA_UA_PESO, cap
   const m = {};
   for (const area of areas || []) {
     const capacidade = capacidades && typeof capacidades === 'object' ? capacidades[String(area?.id)] ?? null : undefined;
-    m[area.id] = statusOcupacaoDaArea(area, porArea.get(area.id) || [], regraUa, capacidade);
+    m[area.id] = statusOcupacaoDaArea(area, porArea.get(area.id) || [], capacidade);
   }
   return m;
 };
