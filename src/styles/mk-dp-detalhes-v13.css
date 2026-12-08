@@ -31,7 +31,7 @@
   column-gap: 12px;
   row-gap: 0;
   padding: 0 12px 4px;
-  border-top: 1px solid #e7e9ec;
+  border-top: 1px solid var(--ds-linha);
 }
 .mk-dp .mk-dp-area-organizada .mk-dp-grade.mk-dp-d13-grade--3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -72,7 +72,7 @@
 }
 .mk-dp .mk-dp-d13-uaha__rot {
   font-size: 13px;
-  color: #656970;
+  color: var(--ds-texto-2);
 }
 .mk-dp .mk-dp-d13-uaha__val {
   font-size: 18px;
@@ -104,14 +104,14 @@
   margin-left: -1.5px;
   border-radius: 2px;
   background: #0f172a;
-  box-shadow: 0 0 0 1.5px #fff;
+  box-shadow: 0 0 0 1.5px var(--ds-realce);
 }
 .mk-dp .mk-dp-d13-regua__marcas {
   position: relative;
   height: 15px;
   margin-top: 5px;
   font-size: 11px;
-  color: #656970;
+  color: var(--ds-texto-2);
 }
 .mk-dp .mk-dp-d13-regua__marcas > span {
   position: absolute;
@@ -121,7 +121,7 @@
 .mk-dp .mk-dp-d13-regua__nomes {
   display: flex;
   font-size: 11px;
-  color: #656970;
+  color: var(--ds-texto-2);
 }
 .mk-dp .mk-dp-d13-regua__nomes > span {
   text-align: center;
@@ -130,7 +130,7 @@
   white-space: nowrap;
 }
 .mk-dp .mk-dp-d13-regua__nomes > span[data-ativa] {
-  color: #0f172a;
+  color: var(--ds-texto);
   font-weight: 600;
 }
 

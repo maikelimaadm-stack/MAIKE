@@ -13,7 +13,7 @@
   --mk-font-float-up: 9px;
   --mk-action-font: 12px;
   font-size: var(--mk-font-list);
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ds-fonte);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

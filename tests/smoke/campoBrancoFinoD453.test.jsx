@@ -20,8 +20,12 @@ const blocoTokens = TOKENS.slice(TOKENS.indexOf('D-PROD-453 — Campo "branco fi
 const blocoRegras = AJUSTES.slice(AJUSTES.indexOf('D-PROD-453 — Campo "branco fino"'));
 
 describe("(a) tokens D-PROD-453 existem com os valores pedidos", () => {
+  // D-PROD-462: o token antigo aponta para o --ds-* do Design System; vale o valor dele no tema claro.
+  const DS = ler("src/styles/ds-tokens.css");
+  const claro = (/** @type {string | undefined} */ v) =>
+    v?.replace(/^var\(--(ds-[\w-]+)\)$/, (_, t) => (new RegExp(`--${t}:\\s*([^;]+);`).exec(DS)?.[1].trim() ?? v).toLowerCase());
   const valor = (/** @type {string} */ nome) =>
-    new RegExp(`--${nome}:\\s*([^;]+);`).exec(blocoTokens)?.[1].trim();
+    claro(new RegExp(`--${nome}:\\s*([^;]+);`).exec(blocoTokens)?.[1].trim());
 
   it("o bloco existe nos tokens", () => {
     expect(blocoTokens.length).toBeGreaterThan(0);

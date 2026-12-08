@@ -90,20 +90,20 @@
 
 /* Sem estimativa: o estado (ex.: "Período fechado") no lugar do número, menor e cinza. */
 .mk-dp .mk-dp-cocho__nivel--neutro .mk-dp-nivel__val {
-  color: #4b5563;
+  color: var(--ds-texto-2);
   font-size: 16px;
 }
 
 /* Observação do desconto diário: depois das linhas, mais clara. */
 .mk-dp .mk-dp-cocho__obs {
-  color: #6b7280;
+  color: var(--ds-texto-2);
 }
 
 /* ── Linhas ───────────────────────────────────────────────────────────── */
 /* "Fraca" do v12 (`v11-row--fraco`): rótulo cinza, rótulo e valor em 11,5 px (D-PROD-224) —
    leituras anteriores e os "Nenhum … ainda.". */
 .mk-dp .mk-dp-cocho__linha--fraca .mk-dp-linha__rot {
-  color: #6b7280;
+  color: var(--ds-texto-2);
   font-size: 11.5px;
 }
 
@@ -113,18 +113,18 @@
 
 /* Aviso dentro do cartão (ex.: "Aproximado — sobra não informada"). */
 .mk-dp .mk-dp-cocho__linha--atencao .mk-dp-linha__rot {
-  color: #b45309;
+  color: var(--ds-aviso-texto);
   font-size: 11.5px;
   font-weight: 600;
 }
 
 .mk-dp .mk-dp-cocho__atencao {
-  color: #b45309;
+  color: var(--ds-aviso-texto);
 }
 
 /* ── Últimas leituras: uma linha por leitura, com o "Excluir" no fim ───── */
 .mk-dp .mk-dp-cocho__leituras > li {
-  border-top: 1px solid #e7e9ec;
+  border-top: 1px solid var(--ds-linha);
 }
 
 /* A data é curta: o fim da linha (bolinha, escore e "Excluir") pode passar dos 62% da Linha. */
@@ -160,7 +160,7 @@
 
 .mk-dp .mk-dp-cocho__obs-leitura {
   padding: 0 12px 8px;
-  color: #6b7280;
+  color: var(--ds-texto-2);
   font-size: 11.5px;
   line-height: 1.4;
   overflow-wrap: anywhere;

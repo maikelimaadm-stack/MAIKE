@@ -40,7 +40,7 @@
   gap: 6px;
   min-width: 0;
   padding: 8px 10px;
-  border-top: 1px solid #f0f1f3;
+  border-top: 1px solid var(--ds-borda-cartao);
 }
 
 /* Vários filhos com conteúdo: uma divisória só, no topo do pé. */
@@ -58,35 +58,35 @@
 .mk-dp .mk-dp-tl__acoes button {
   height: 30px;
   padding: 0 10px;
-  border: 1px solid #d6dadf;
+  border: 1px solid var(--ds-borda-forte);
   border-radius: 4px;
-  background: #fff;
-  color: #2b2f33;
+  background: var(--ds-superficie);
+  color: var(--ds-texto-forte);
   font-size: 12px;
   font-weight: 500;
   box-shadow: none;
 }
 
 .mk-dp .mk-dp-tl__acoes button:disabled {
-  color: #6b7280;
+  color: var(--ds-texto-2);
   opacity: 0.6;
 }
 
 /* Elegível: o botão principal no vermelho de ação destrutiva do sistema. */
 .mk-dp .mk-dp-tl__acoes [data-estado-exclusao="elegivel"] button:first-of-type:not(:disabled) {
-  color: #b91c1c;
+  color: var(--ds-erro);
 }
 
 @media (hover: hover) {
   .mk-dp .mk-dp-tl__acoes button:not(:disabled):hover {
-    background: #f6f7f8;
+    background: var(--ds-superficie-suave);
   }
 }
 
 .mk-dp .mk-dp-hist__excluir > div p,
 .mk-dp .mk-dp-hist__alcance {
   margin: 0;
-  color: #6b7280;
+  color: var(--ds-texto-2);
   font-size: 11.5px;
   line-height: 1.45;
 }

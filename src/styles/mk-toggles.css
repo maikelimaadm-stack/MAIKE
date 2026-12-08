@@ -47,7 +47,7 @@
   height: calc(var(--mk-toggle-h) * 28 / 32) !important;
   aspect-ratio: auto !important;
   border-radius: 999px;
-  background: #fdfdfd !important;
+  background: var(--ds-superficie) !important;
   box-shadow: 0 1px 2px rgba(0,0,0,.06) !important;
   transform: translateX(var(--mk-toggle-offset)) !important;
   transform-origin: center !important;
@@ -61,7 +61,7 @@
 :is(.b1-switch__thumb, .mk-ios-switch__thumb)::after {
   content: ""; position: absolute; inset: -1px;
   border-radius: inherit;
-  background: linear-gradient(160deg,#fff 0%,#fdfdfd 75%,#fafafa 100%);
+  background: linear-gradient(160deg,var(--ds-superficie) 0%,var(--ds-superficie) 75%,var(--ds-superficie-suave) 100%);
   box-shadow: 0 2px 5px rgba(0,0,0,.14),0 3px 8px rgba(0,0,0,.06);
   opacity: 0; transform: scale(.94);
   transition: transform 115ms cubic-bezier(.2,.87,.28,1), opacity 70ms ease;

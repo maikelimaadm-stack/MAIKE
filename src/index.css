@@ -1,3 +1,5 @@
+/* D-PROD-462: tokens do Design System G3 primeiro (os outros CSS podem usar var(--ds-*)). */
+@import "./styles/ds-tokens.css";
 @import "./styles/cadastro-base1.css";
 @import "./styles/cadastro-b1-portal.css";
 @import "./styles/cadastro-b1-controls.css";
@@ -19,13 +21,29 @@
 @import "./styles/base1-paleta-tailwind.css";
 @import "./styles/base1-design-ajustes.css";
 @import "./styles/base1-tipografia.css";
+/* D-PROD-462: Design System G3 — botões (fase 1), campos/seleção/busca (fase 2) chips/segmentado/status/toggles (fase 3) e menus/folhas/navegação/cabeçalhos (fase 4), depois dos CSS antigos. */
+@import "./styles/ds-campos.css";
+@import "./styles/ds-selecao.css";
+@import "./styles/ds-navegacao.css";
+/* D-PROD-462 (fase 5): vidro só nas barras flutuantes, com os fallbacks sólidos. */
+@import "./styles/ds-vidro.css";
+/* D-PROD-462 (fase 6): painéis do Mapa Geral sólidos (V2) e o cromo do mapa em tokens. */
+@import "./styles/ds-mapa.css";
+/* D-PROD-462 (fase 7): tema escuro nas classes de cor do Tailwind (só com data-tema="escuro"). */
+@import "./styles/ds-tema-escuro.css";
+/* D-PROD-462: ponte dos tokens antigos para os --ds-* (por último). */
+@import "./styles/ds-legado.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* D-PROD-462 (G3): Inter em todo o sistema (DM Sans fica de reserva em --ds-fonte). */
 body {
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ds-fonte);
+  letter-spacing: var(--ds-tracking);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 

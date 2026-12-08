@@ -23,6 +23,7 @@ import { COR_DESENHO } from "@/lib/maplibre/estiloAreas.js";
 import { CLIQUE_MAXIMO_PX, MEDIDA_VISUAL, VISUAL, alvoNaTela, alvosDoIma, cabeNaTela, grudar, hectaresDepoisDaForma, mesmosPontos, metrosDoLado, pontosDoMeio, temMouse } from "@/lib/mapaNativo/editorNoMapa.js";
 import "@/styles/editor-no-mapa.css";
 import { useVoltar } from "@/lib/app/botaoVoltar";
+import { CLASSE_PAINEL_EDITOR, usePainelDoMapa } from "@/lib/painelDoMapa";
 
 const CHAVES_DOS_PONTOS = ["pontos", "pontos-suplementacao", "mapa-pontos", "mapa-pontos-supl"];
 /** O que o Mapa Geral relê depois de cada gravação daqui: só o que mudou (e não as doze leituras do mapa). */
@@ -133,6 +134,8 @@ export default function EditorNoMapa({
   const [pontos, setPontos] = useState(/** @type {Array<{ lat: number, lng: number }>} */ ([]));
   /** a janela dos dados: de um desenho novo ou de um item que já existe (`item`) */
   const [janela, setJanela] = useState(/** @type {null | { tipo: "area" | "linha" | "ponto", item?: any }} */ (null));
+  // D-PROD-462 (fase 6): no computador, a janela dos dados é o painel do mapa à direita, abaixo da barra do mapa.
+  usePainelDoMapa(Boolean(janela), CLASSE_PAINEL_EDITOR);
   /** a forma de um pasto ou de uma linha em edição no mapa */
   const [forma, setForma] = useState(/** @type {null | { tipo: "area" | "linha", item: any, estendendo: boolean, inicio: number, original?: Array<{ lat: number, lng: number }> }} */ (null));
   /** D-PROD-402: o ponto tocado (no desenho novo ou na forma), que vai com a mira até Confirmar ponto */

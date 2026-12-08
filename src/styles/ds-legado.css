@@ -1,0 +1,202 @@
+/* Design System G3 (D-PROD-462) — ponte dos tokens antigos para os --ds-*.
+ *
+ * Carregado por último (index.css). Duas partes:
+ *  1. Os dois temas: os tokens antigos do campo e dos botões F1 (D-PROD-453) apontam para os --ds-*.
+ *     Fase 0: só os que já tinham o mesmo valor. Fases 1-2 (G3): também os que o G3 mudou — rótulo
+ *     cinza no foco, ícone do campo --ds-texto-2, anel de foco --ds-acento-anel, travado --ds-superficie-2.
+ *     Os botões F1 (--b1-btn-*) NÃO são trocados aqui: voltaram ao desenho de antes do DS, a pedido do
+ *     proprietário (gradiente e brilho do Salvar, sombras de antes), com as cores já nos tokens --ds-*.
+ *  2. Tema escuro: os tokens antigos de cor (campos, botões, superfícies, busca, texto, shadcn) apontam
+ *     para os --ds-* do escuro. Mesma técnica dos CSS antigos (:not(#mk-…)) para vencer as regras deles.
+ *
+ * Sem cor literal aqui: cor só em ds-tokens.css.
+ */
+
+/* ── 1. Claro: tokens antigos com o mesmo valor do --ds-* ─────────────────────────────── */
+:root {
+  --b1-campo-bg: var(--ds-superficie);
+  --b1-campo-borda: var(--ds-borda);
+  --b1-campo-borda-hover: var(--ds-borda-hover);
+  --b1-campo-raio: var(--ds-r-campo);
+  --b1-campo-sombra: var(--ds-s-campo);
+  --b1-campo-foco-borda: var(--ds-acento);
+  --b1-campo-travado-borda: var(--ds-borda-forte);
+  --b1-campo-erro: var(--ds-erro);
+  --b1-campo-erro-anel: 0 0 0 3px var(--ds-erro-anel);
+  --b1-rotulo-cor: var(--ds-texto-2);
+  --b1-rotulo-cor-foco: var(--ds-texto-2);       /* G3: o rótulo não fica verde no foco */
+  --b1-campo-foco-anel: 0 0 0 3px var(--ds-acento-anel), var(--ds-s-campo);
+  --b1-campo-travado-bg: var(--ds-superficie-2);
+  --b1-icone-campo: var(--ds-texto-2);
+  --b1-icone-campo-foco: var(--ds-acento-texto);
+  --b1-rotulo-peso: var(--ds-peso-rotulo);
+  --b1-valor-cor: var(--ds-texto);
+  --b1-valor-peso: var(--ds-peso-valor);
+  --mk-busca-texto: var(--ds-texto);
+}
+.cadastro-b1 {
+  --mg-accent: var(--ds-acento);
+  --mg-red: var(--ds-erro);
+  --mg-bg-card: var(--ds-superficie);
+}
+
+/* ── 2. Escuro ───────────────────────────────────────────────────────────────────────── */
+
+/* Componentes de UI (shadcn: hsl(var(--x))). html[…] vence o :root de index.css (@layer base, vem depois). */
+html[data-tema="escuro"] {
+  --background: var(--ds-hsl-bg);
+  --foreground: var(--ds-hsl-texto);
+  --card: var(--ds-hsl-superficie);
+  --card-foreground: var(--ds-hsl-texto);
+  --popover: var(--ds-hsl-superficie);
+  --popover-foreground: var(--ds-hsl-texto);
+  --primary: var(--ds-hsl-texto);
+  --primary-foreground: var(--ds-hsl-bg);
+  --secondary: var(--ds-hsl-superficie-2);
+  --secondary-foreground: var(--ds-hsl-texto);
+  --muted: var(--ds-hsl-superficie-2);
+  --muted-foreground: var(--ds-hsl-texto-2);
+  --accent: var(--ds-hsl-superficie-3);
+  --accent-foreground: var(--ds-hsl-texto);
+  --destructive: var(--ds-hsl-erro);
+  --destructive-foreground: var(--ds-hsl-bg);
+  --border: var(--ds-hsl-borda);
+  --input: var(--ds-hsl-borda);
+  --ring: var(--ds-hsl-acento);
+  --sidebar-background: var(--ds-hsl-superficie);
+  --sidebar-foreground: var(--ds-hsl-texto);
+  --sidebar-primary: var(--ds-hsl-acento);
+  --sidebar-primary-foreground: var(--ds-hsl-acento-sobre);
+  --sidebar-accent: var(--ds-hsl-superficie-3);
+  --sidebar-accent-foreground: var(--ds-hsl-texto);
+  --sidebar-border: var(--ds-hsl-borda);
+  --sidebar-ring: var(--ds-hsl-acento);
+}
+
+/* Superfície única (D-PROD-138), botões de ação e busca. */
+html[data-tema="escuro"]:not(#mk-padrao):not(#mk-a):not(#mk-b) {
+  --mk-sup-fundo: var(--ds-bg);
+  --mk-sup-cartao: var(--ds-superficie);
+  --mk-sup-borda: var(--ds-borda-cartao);
+  --mk-sup-sombra: var(--ds-s1);
+  --mk-btn-bg: var(--ds-superficie);
+  --mk-btn-hover: var(--ds-superficie-2);
+  --mk-btn-ativo: var(--ds-superficie-3);
+  --mk-btn-sombra: var(--ds-s1);
+  --mk-chip-bg: var(--ds-superficie-2);
+
+  --mk-busca-bg: var(--ds-superficie);
+  --mk-busca-bg-hover: var(--ds-superficie-2);
+  --mk-busca-bg-focus: var(--ds-superficie);
+  --mk-busca-borda: var(--ds-borda);
+  --mk-busca-borda-hover: var(--ds-borda-hover);
+  --mk-busca-placeholder: var(--ds-texto-3);
+}
+
+/* Tela Base1 aberta: os mesmos tokens são redefinidos em body.b1-tela (base1-design-tokens.css e
+   base1-design.css, com :not(#mk-padrao)); aqui eles voltam para os --ds-* do escuro. */
+html[data-tema="escuro"] body.b1-tela:not(#mk-padrao):not(#mk-a):not(#mk-b) {
+  --mk-sup-fundo: var(--ds-bg);
+  --mk-sup-cartao: var(--ds-superficie);
+  --mk-sup-borda: var(--ds-borda-cartao);
+  --mk-sup-sombra: var(--ds-s1);
+  --mk-btn-bg: var(--ds-superficie);
+  --mk-btn-hover: var(--ds-superficie-2);
+  --mk-btn-ativo: var(--ds-superficie-3);
+  --mk-btn-sombra: var(--ds-s1);
+  --mk-chip-bg: var(--ds-superficie-2);
+  --mk-cartao-sombra: var(--ds-s1);
+  --mk-list-divider: var(--ds-linha);
+  --mk-sw-off: var(--ds-superficie-3);
+  --mk-sw-off-press: var(--ds-borda-hover);
+  --mk-action-fg: var(--ds-texto-botao);
+  --mk-action-fg-green: var(--ds-acento-texto);
+  --mk-action-fg-red: var(--ds-erro);
+  --mk-action-fg-muted: var(--ds-texto-2);
+  --mk-action-positive-bg: var(--ds-acento);
+  --mk-action-positive-hover: var(--ds-acento-hover);
+  --mk-action-positive-fg: var(--ds-acento-sobre);
+  --mk-icon-close: var(--ds-texto-2);
+  --mk-icon-field: var(--ds-texto-3);
+  --mk-text: var(--ds-texto);
+  --mk-text-strong: var(--ds-texto);
+  --mk-text-muted: var(--ds-texto-2);
+  --mk-check-on: var(--ds-acento);
+  --mk-check-row-on: var(--ds-superficie);
+  --mk-glass-bg: var(--ds-superficie);
+  --mk-glass-border: var(--ds-vidro-borda);
+}
+
+/* Paleta do cadastro (.cadastro-b1). */
+html[data-tema="escuro"] .cadastro-b1:not(#mk-padrao):not(#mk-a):not(#mk-b) {
+  --mg-accent-hover: var(--ds-acento-hover);
+  --mg-accent-light: var(--ds-acento-anel);
+  --mg-ink: var(--ds-texto);
+  --mg-icon: var(--ds-texto-2);
+  --mg-text-1: var(--ds-texto);
+  --mg-text-2: var(--ds-texto-2);
+  --mg-text-3: var(--ds-texto-3);
+  --mg-bg-page: var(--ds-bg);
+  --mg-page-bg: var(--ds-bg);
+  --mg-gray-fill: var(--ds-superficie-2);
+  --mg-gray-fill2: var(--ds-superficie-3);
+  --mg-divider: var(--ds-linha);
+  --mg-container-border: 1px solid var(--ds-linha);
+  --mg-table-line: var(--ds-linha);
+  --mg-card-shadow: var(--ds-s1);
+  --mg-focus-border: var(--ds-acento);
+  --mg-selection-bg: var(--ds-acento-anel);
+  --mg-row-alt: var(--ds-superficie-2);
+  --mg-row-hover: var(--ds-superficie-3);
+}
+
+/* Fase 7 — neutros frios dos CSS antigos (var(--mkq-<hex>, …), base1-design-tokens.css) e escala slate/gray do
+   Tailwind (tailwind.config.js → --mkq-tw-*): no escuro, os --ds-* do escuro. Vale fora e dentro de uma tela Base1. */
+html[data-tema="escuro"],
+html[data-tema="escuro"] body.b1-tela:not(#mk-padrao):not(#mk-a):not(#mk-b) {
+  --mkq-0f172a: var(--ds-texto);
+  --mkq-1e293b: var(--ds-texto-forte);
+  --mkq-1f2937: var(--ds-texto-forte);
+  --mkq-292a2d: var(--ds-texto-forte);
+  --mkq-334155: var(--ds-texto-forte);
+  --mkq-374151: var(--ds-texto-forte);
+  --mkq-475569: var(--ds-texto-2);
+  --mkq-5b6b80: var(--ds-texto-2);
+  --mkq-64748b: var(--ds-texto-2);
+  --mkq-6b7280: var(--ds-texto-2);
+  --mkq-94a3b8: var(--ds-texto-3);
+  --mkq-9ca3af: var(--ds-texto-3);
+  --mkq-cbd5e1: var(--ds-borda-forte);
+  --mkq-d1d5db: var(--ds-borda-forte);
+  --mkq-e2e8f0: var(--ds-borda);
+  --mkq-e5e7eb: var(--ds-borda);
+  --mkq-e7eaee: var(--ds-linha);
+  --mkq-eceef1: var(--ds-borda-cartao);
+  --mkq-eef0f2: var(--ds-borda-cartao);
+  --mkq-eef1f4: var(--ds-borda-cartao);
+  --mkq-f1f4f6: var(--ds-superficie-2);
+  --mkq-fafcfe: var(--ds-superficie-suave);
+  --mkq-rgb-15-23-42: 0, 0, 0;
+  --mkq-tw-slate-50: var(--ds-tw-50);
+  --mkq-tw-slate-100: var(--ds-tw-100);
+  --mkq-tw-slate-200: var(--ds-tw-200);
+  --mkq-tw-slate-300: var(--ds-tw-300);
+  --mkq-tw-slate-400: var(--ds-tw-400);
+  --mkq-tw-slate-500: var(--ds-tw-500);
+  --mkq-tw-slate-600: var(--ds-tw-600);
+  --mkq-tw-slate-700: var(--ds-tw-700);
+  --mkq-tw-slate-800: var(--ds-tw-800);
+  --mkq-tw-slate-900: var(--ds-tw-900);
+  --mkq-tw-slate-950: var(--ds-tw-950);
+  --mkq-tw-gray-50: var(--ds-tw-50);
+  --mkq-tw-gray-100: var(--ds-tw-100);
+  --mkq-tw-gray-200: var(--ds-tw-200);
+  --mkq-tw-gray-300: var(--ds-tw-300);
+  --mkq-tw-gray-400: var(--ds-tw-400);
+  --mkq-tw-gray-500: var(--ds-tw-500);
+  --mkq-tw-gray-600: var(--ds-tw-600);
+  --mkq-tw-gray-700: var(--ds-tw-700);
+  --mkq-tw-gray-800: var(--ds-tw-800);
+  --mkq-tw-gray-900: var(--ds-tw-900);
+  --mkq-tw-gray-950: var(--ds-tw-950);
+}
