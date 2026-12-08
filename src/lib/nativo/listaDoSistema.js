@@ -1,0 +1,211 @@
+/**
+ * D-PROD-485 — no iPhone, a lista de opções é a do sistema.
+ *
+ * O seletor da página descreve a lista (título, opções, o que está marcado, se pesquisa, se marca vários) e o
+ * aparelho desenha a folha, a pesquisa e a marca. A escolha volta para o mesmo código do seletor: quem grava
+ * continua sendo a página. No site, no Android, num app instalado sem a lista e em qualquer falha, o seletor abre
+ * a folha da página, como sempre.
+ *
+ * Este arquivo não pergunta pela plataforma: quem sabe se o app instalado traz a lista é `abasNativasIos.js`.
+ */
+import { isValidElement, useEffect, useRef, useState } from "react";
+import {
+  abrirListaNativa,
+  atualizarListaNativa,
+  corDaAbaAtiva,
+  fecharListaNativa,
+  listaDoSistemaDisponivel,
+  ouvirListaNativa,
+} from "./abasNativasIos.js";
+
+const calado = () => {};
+
+/**
+ * @typedef {{ id: string, rotulo: string, detalhe?: string | null, desativada?: boolean, grupo?: string | null,
+ *   busca?: string | null }} OpcaoDoSistema
+ *
+ * @typedef {object} PedidoDeLista
+ * @property {boolean} aberta o seletor está aberto no celular
+ * @property {string} [titulo]
+ * @property {OpcaoDoSistema[]} opcoes
+ * @property {string[]} [marcados]
+ * @property {boolean} [multipla] marca vários: cada toque chama `aoMarcar`; a folha só fecha no OK
+ * @property {boolean} [pesquisa]
+ * @property {boolean} [remota] a pesquisa é da página (lista que vem do servidor aos poucos)
+ * @property {boolean} [carregando]
+ * @property {boolean} [temMais]
+ * @property {string} [dica] texto do campo de pesquisa
+ * @property {string} [vazio] texto da lista sem opções
+ * @property {string} [limpar] com texto, aparece a linha de limpar a escolha
+ * @property {string} [acao] com texto, aparece o botão da ação extra (ex.: "Novo")
+ * @property {string} [rodape]
+ * @property {boolean} [maiusculas]
+ * @property {(id: string) => void} [aoEscolher]
+ * @property {(ids: string[]) => void} [aoMarcar]
+ * @property {() => void} [aoLimpar]
+ * @property {(termo: string) => void} [aoAcao]
+ * @property {(texto: string) => void} [aoPesquisar]
+ * @property {() => void} [aoPedirMais]
+ * @property {() => void} aoFechar a folha fechou (com ou sem escolha): o seletor volta ao estado fechado
+ */
+
+/**
+ * O texto de um nó da página (o rótulo de uma opção desenhada com ícone ou negrito): o sistema escreve só o texto.
+ * @param {unknown} no
+ * @returns {string}
+ */
+export function textoDoNo(no) {
+  if (no == null || typeof no === "boolean") return "";
+  if (typeof no === "string" || typeof no === "number") return String(no);
+  if (Array.isArray(no)) return no.map(textoDoNo).join("");
+  if (isValidElement(no)) return textoDoNo(/** @type {any} */ (no.props).children);
+  return "";
+}
+
+/** @param {OpcaoDoSistema[] | undefined} opcoes */
+function opcoesParaOSistema(opcoes) {
+  return (opcoes || []).map((o) => ({
+    id: String(o.id ?? ""),
+    rotulo: String(o.rotulo ?? ""),
+    ...(o.detalhe ? { detalhe: String(o.detalhe) } : {}),
+    ...(o.desativada ? { desativada: true } : {}),
+    ...(o.grupo ? { grupo: String(o.grupo) } : {}),
+    ...(o.busca ? { busca: String(o.busca) } : {}),
+  }));
+}
+
+/** @param {string[] | undefined} ids */
+const idsParaOSistema = (ids) => (ids || []).map((v) => String(v ?? ""));
+
+/**
+ * O pedido inteiro, no formato do sistema.
+ * @param {PedidoDeLista} p
+ */
+export function descreverLista(p) {
+  return {
+    titulo: String(p.titulo || ""),
+    opcoes: opcoesParaOSistema(p.opcoes),
+    marcados: idsParaOSistema(p.marcados),
+    multipla: Boolean(p.multipla),
+    pesquisa: Boolean(p.pesquisa),
+    remota: Boolean(p.remota),
+    carregando: Boolean(p.carregando),
+    temMais: Boolean(p.temMais),
+    ...(p.dica ? { dica: p.dica } : {}),
+    ...(p.vazio ? { vazio: p.vazio } : {}),
+    ...(p.limpar ? { limpar: p.limpar } : {}),
+    ...(p.acao ? { acao: p.acao } : {}),
+    ...(p.rodape ? { rodape: p.rodape } : {}),
+    maiusculas: Boolean(p.maiusculas),
+    ...(corDaAbaAtiva() ? { cor: corDaAbaAtiva() } : {}),
+  };
+}
+
+/**
+ * Liga um seletor do celular à lista do sistema. Devolve `true` enquanto a folha do sistema cuida da lista: aí o
+ * seletor NÃO desenha a folha dele. Devolve `false` no site, no Android, num app sem a lista e depois de uma falha.
+ * @param {PedidoDeLista} p
+ * @returns {boolean}
+ */
+export function useListaDoSistema(p) {
+  const ref = useRef(p);
+  ref.current = p;
+  const [falhou, setFalhou] = useState(false);
+  const aberta = Boolean(p.aberta);
+  const noSistema = aberta && !falhou && listaDoSistemaDisponivel();
+  /** O que o sistema já tem (para só mandar o que mudou). */
+  const enviado = useRef({ opcoes: "", marcados: "", estado: "" });
+
+  // Fechou: a próxima abertura tenta o sistema de novo.
+  useEffect(() => {
+    if (!aberta && falhou) setFalhou(false);
+  }, [aberta, falhou]);
+
+  useEffect(() => {
+    if (!noSistema) return undefined;
+    let vivo = true;
+    /** @type {null | (() => void)} */
+    let semOuvir = null;
+    const agora = () => ref.current;
+    const descricao = descreverLista(agora());
+    enviado.current = {
+      opcoes: JSON.stringify(descricao.opcoes),
+      marcados: JSON.stringify(descricao.marcados),
+      estado: JSON.stringify([descricao.carregando, descricao.temMais, descricao.rodape || "", descricao.vazio || ""]),
+    };
+    try {
+      // O teclado da página não fica por baixo da folha.
+      /** @type {any} */ (document.activeElement)?.blur?.();
+    } catch {
+      // sem foco para tirar
+    }
+    ouvirListaNativa({
+      aoMarcar: (ids) => {
+        if (!vivo) return;
+        enviado.current.marcados = JSON.stringify(ids);
+        agora().aoMarcar?.(ids);
+      },
+      aoPesquisar: (texto) => {
+        if (vivo) agora().aoPesquisar?.(texto);
+      },
+      aoPedirMais: () => {
+        if (vivo) agora().aoPedirMais?.();
+      },
+    })
+      .then((desliga) => {
+        if (vivo) semOuvir = desliga;
+        else desliga();
+      })
+      .catch(calado);
+
+    abrirListaNativa(descricao)
+      .then((/** @type {any} */ r) => {
+        if (!vivo) return;
+        const a = agora();
+        if (r?.limpou) a.aoLimpar?.();
+        else if (r?.acao) a.aoAcao?.(String(r.termo || ""));
+        else if (!a.multipla && Array.isArray(r?.ids) && r.ids.length) a.aoEscolher?.(String(r.ids[0]));
+        a.aoFechar?.();
+      })
+      .catch(() => {
+        // O sistema recusou (outra janela aberta, app antigo): a folha da página abre no lugar.
+        if (vivo) setFalhou(true);
+      });
+
+    return () => {
+      vivo = false;
+      semOuvir?.();
+      fecharListaNativa().catch(calado);
+    };
+  }, [noSistema]);
+
+  // Com a folha aberta, a página manda só o que mudou: opções novas (lista do servidor), marcados, estado.
+  const descricaoViva = noSistema
+    ? {
+        opcoes: JSON.stringify(opcoesParaOSistema(p.opcoes)),
+        marcados: JSON.stringify(idsParaOSistema(p.marcados)),
+        estado: JSON.stringify([Boolean(p.carregando), Boolean(p.temMais), p.rodape || "", p.vazio || ""]),
+      }
+    : null;
+  const chaveViva = descricaoViva ? `${descricaoViva.opcoes}\n${descricaoViva.marcados}\n${descricaoViva.estado}` : "";
+  useEffect(() => {
+    if (!noSistema || !descricaoViva) return;
+    const antes = enviado.current;
+    /** @type {Record<string, unknown>} */
+    const troca = {};
+    if (descricaoViva.opcoes !== antes.opcoes) troca.opcoes = JSON.parse(descricaoViva.opcoes);
+    if (descricaoViva.marcados !== antes.marcados) troca.marcados = JSON.parse(descricaoViva.marcados);
+    if (descricaoViva.estado !== antes.estado) {
+      const [carregando, temMais, rodape, vazio] = JSON.parse(descricaoViva.estado);
+      troca.carregando = carregando;
+      troca.temMais = temMais;
+      troca.rodape = rodape;
+      if (vazio) troca.vazio = vazio;
+    }
+    if (!Object.keys(troca).length) return;
+    enviado.current = descricaoViva;
+    atualizarListaNativa(troca).catch(calado);
+  }, [noSistema, chaveViva]);
+
+  return noSistema;
+}

@@ -2,6 +2,8 @@ import React from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { ChevronDown } from "lucide-react";
 import { focoFicaOndeEsta } from "./janelaUnica";
+import { useCelular } from "@/components/common/MobileSheet";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 
 /**
  * Campo de marcar vários do motor Base1 (D-PROD-164): no lugar das pílulas, o
@@ -44,6 +46,18 @@ export default function B1MultiSelecao({
   );
   const itens = opcoes.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
   const marcados = itens.filter((o) => valor.includes(o.value));
+  // iPhone (app), no celular: a janela de marcar abre na lista do sistema, com a mesma marca a cada toque
+  // (D-PROD-485). Em qualquer outro lugar vale a janela da página.
+  const celular = useCelular();
+  const noSistema = useListaDoSistema({
+    aberta: celular && open && !disabled,
+    titulo: rotulo,
+    opcoes: itens.map((o) => ({ id: o.value, rotulo: o.label })),
+    marcados: marcados.map((o) => o.value),
+    multipla: true,
+    aoMarcar: (ids) => onChange(itens.filter((o) => ids.includes(o.value)).map((o) => o.value)),
+    aoFechar: () => setOpen(false),
+  });
 
   // Campo aberto (como no design): `is-open` no .mg-field enquanto a janela está aberta.
   React.useEffect(() => {
@@ -62,7 +76,7 @@ export default function B1MultiSelecao({
   };
 
   return (
-    <Popover.Root open={open} onOpenChange={(o) => setOpen(disabled ? false : o)}>
+    <Popover.Root open={open && !noSistema} onOpenChange={(o) => setOpen(disabled ? false : o)}>
       <Popover.Anchor virtualRef={/** @type {any} */ (ancoraRef)} />
       <div
         ref={wrapperRef}

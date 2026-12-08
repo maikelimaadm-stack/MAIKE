@@ -13,7 +13,21 @@ import { ehIos } from "./escolhaNativaIos.js";
 const NOME = "NavegacaoNativa";
 
 /** @type {any} */
-const NavegacaoNativa = registerPlugin(NOME);
+let plugin = null;
+/**
+ * O plugin é registrado no primeiro uso, não ao carregar o arquivo: os seletores da página importam este arquivo
+ * em todo lugar (D-PROD-485) e, no site e no Android, nada é registrado.
+ * @type {any}
+ */
+const NavegacaoNativa = new Proxy(
+  {},
+  {
+    get(_alvo, nome) {
+      if (!plugin) plugin = registerPlugin(NOME);
+      return plugin[nome];
+    },
+  },
+);
 
 /** O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página). */
 export const SIMBOLO_DA_ABA = Object.freeze({
@@ -124,6 +138,61 @@ export async function ouvirTopoNativo({ aoTocar, aoEscolher }) {
   });
   return () => {
     for (const ouvinte of [toque, escolha]) {
+      try {
+        ouvinte?.remove?.();
+      } catch {
+        // já saiu
+      }
+    }
+  };
+}
+
+/**
+ * D-PROD-485 — a lista de opções do sistema (o mesmo plugin). O app instalado pode ser de antes dela: a página
+ * pergunta uma vez, ao abrir, o que este app sabe fazer. Sem resposta, vale a folha da página.
+ */
+let temLista = false;
+
+/** O app do iPhone instalado traz a lista de opções do sistema? */
+export function listaDoSistemaDisponivel() {
+  return temLista;
+}
+
+/** Pergunta ao app instalado o que ele sabe fazer além das barras. Fora do iPhone não pergunta nada. */
+export function conferirRecursosNativos() {
+  if (!abasNativasDisponiveis()) return Promise.resolve(false);
+  return Promise.resolve()
+    .then(() => NavegacaoNativa.recursos())
+    .then((/** @type {any} */ r) => {
+      temLista = Number(r?.lista) >= 1;
+      return temLista;
+    })
+    .catch(() => {
+      temLista = false;
+      return false;
+    });
+}
+
+/** @param {Record<string, unknown>} pedido o que `descreverLista` devolve */
+export const abrirListaNativa = (pedido) => NavegacaoNativa.abrirLista(pedido);
+/** @param {Record<string, unknown>} troca só o que mudou: `opcoes`, `marcados`, `carregando`, `temMais`, `rodape` */
+export const atualizarListaNativa = (troca) => NavegacaoNativa.atualizarLista(troca);
+export const fecharListaNativa = () => NavegacaoNativa.fecharLista();
+
+/**
+ * @param {{ aoMarcar: (ids: string[]) => void, aoPesquisar: (texto: string) => void, aoPedirMais: () => void }} p
+ * @returns {Promise<() => void>} desliga
+ */
+export async function ouvirListaNativa({ aoMarcar, aoPesquisar, aoPedirMais }) {
+  const marcou = await NavegacaoNativa.addListener("listaMarcou", (/** @type {any} */ e) => {
+    if (e && Array.isArray(e.ids)) aoMarcar(e.ids.map(String));
+  });
+  const pesquisou = await NavegacaoNativa.addListener("listaPesquisou", (/** @type {any} */ e) => {
+    aoPesquisar(typeof e?.texto === "string" ? e.texto : "");
+  });
+  const pediuMais = await NavegacaoNativa.addListener("listaPediuMais", () => aoPedirMais());
+  return () => {
+    for (const ouvinte of [marcou, pesquisou, pediuMais]) {
       try {
         ouvinte?.remove?.();
       } catch {

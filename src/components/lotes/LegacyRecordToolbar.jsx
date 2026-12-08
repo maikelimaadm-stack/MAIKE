@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { abrirEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
 
 const iconButtonClass =
   "h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-slate-200 bg-white hover:bg-[#FAFCFE] text-slate-500 hover:text-slate-800 shadow-none transition-colors";
@@ -60,6 +61,12 @@ export default function LegacyRecordToolbar({
   onClearFilter
 }) {
   const canNavigate = total > 0;
+  const [menuAberto, setMenuAberto] = React.useState(false);
+  /** As ações do menu "…" que este registro tem (o menu da página e o do sistema no iPhone usam esta lista). */
+  const acoesDoMenu = [
+    { id: "layout", rotulo: "Layout do formulário", acao: onLayoutConfigClick },
+    { id: "campos", rotulo: "Campos personalizados", acao: onSettingsClick },
+  ];
   const isFirst = currentIndex <= 0;
   const isLast = currentIndex >= total - 1;
 
@@ -200,7 +207,23 @@ export default function LegacyRecordToolbar({
           )}
 
           {showUtilityActions && (
-            <DropdownMenu>
+            <DropdownMenu
+              open={menuAberto}
+              onOpenChange={(abrir) => {
+                // iPhone (app): o menu abre como menu do sistema, só com as ações que este registro tem (D-PROD-485).
+                const ativas = acoesDoMenu.filter((a) => a.acao);
+                if (
+                  abrir &&
+                  abrirEscolhaNativaIos({
+                    opcoes: ativas.map((a) => ({ valor: a.id, rotulo: a.rotulo })),
+                    onEscolher: (id) => ativas.find((a) => a.id === id)?.acao?.(),
+                  })
+                ) {
+                  return;
+                }
+                setMenuAberto(abrir);
+              }}
+            >
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" className={iconButtonClass}>
                   <MoreHorizontal className="w-4 h-4" />

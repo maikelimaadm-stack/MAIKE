@@ -8,6 +8,7 @@ import Capacitor
 // continua sendo a página. Sem a página pedir, a barra não aparece.
 //
 // D-PROD-482 — o topo também é o do sistema (TopoNativo.swift), no mesmo plugin.
+// D-PROD-485 — a lista de opções também (ListaNativa.swift), no mesmo plugin.
 
 /// A página do app (Capacitor) com o plugin da barra ligado.
 final class PonteViewController: CAPBridgeViewController {
@@ -60,6 +61,8 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
     private let abas = UITabBarController()
     private var itens: [AbaDaBarra] = []
     private var visivel = false
+    /// O tema que a página pediu: vale também para as folhas do sistema (D-PROD-485).
+    private(set) var estilo: UIUserInterfaceStyle = .unspecified
     /// A barra de cima do sistema (D-PROD-482).
     private(set) lazy var topo = TopoDoSistema()
     /// Chamado quando a pessoa toca numa aba.
@@ -139,6 +142,7 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
 
     /// O tema das barras: claro, escuro ou o do aparelho.
     func tema(_ estilo: UIUserInterfaceStyle) {
+        self.estilo = estilo
         abas.overrideUserInterfaceStyle = estilo
         topo.tema(estilo)
     }
@@ -173,8 +177,15 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "mostrarAbas", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "definirTema", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "definirTopo", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "mostrarTopo", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "mostrarTopo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "recursos", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "abrirLista", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "atualizarLista", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fecharLista", returnType: CAPPluginReturnPromise)
     ]
+
+    /// D-PROD-485 — a lista aberta agora (uma por vez).
+    private weak var lista: ListaDeOpcoes?
 
     private var casa: CasaViewController? {
         return bridge?.viewController?.parent as? CasaViewController
@@ -295,6 +306,92 @@ public class NavegacaoNativaPlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             casa.topo.mostrar(visivel)
+            call.resolve()
+        }
+    }
+
+    /// D-PROD-485 — o que este build do app sabe fazer além das barras. A página pergunta uma vez, ao abrir.
+    @objc func recursos(_ call: CAPPluginCall) {
+        call.resolve(["lista": 1])
+    }
+
+    /// D-PROD-485 — abre a lista de opções do sistema e devolve a escolha.
+    /// `{ titulo, opcoes: [{ id, rotulo, detalhe, desativada, grupo, busca }], marcados, multipla, pesquisa, remota,
+    ///    carregando, temMais, dica, vazio, limpar, acao, rodape, maiusculas, cor }`
+    /// → `{ ids }` | `{ limpou }` | `{ acao, termo }` | `{ cancelou }`
+    @objc func abrirLista(_ call: CAPPluginCall) {
+        var pedido = PedidoDeLista()
+        pedido.titulo = call.getString("titulo") ?? ""
+        pedido.opcoes = (call.getArray("opcoes") ?? []).compactMap { OpcaoDaLista($0) }
+        pedido.marcados = (call.getArray("marcados") ?? []).compactMap { $0 as? String }
+        pedido.multipla = call.getBool("multipla") ?? false
+        pedido.pesquisa = call.getBool("pesquisa") ?? false
+        pedido.remota = call.getBool("remota") ?? false
+        pedido.carregando = call.getBool("carregando") ?? false
+        pedido.temMais = call.getBool("temMais") ?? false
+        if let dica = call.getString("dica"), !dica.isEmpty { pedido.dica = dica }
+        if let vazio = call.getString("vazio"), !vazio.isEmpty { pedido.vazio = vazio }
+        pedido.limpar = call.getString("limpar")
+        pedido.acao = call.getString("acao")
+        pedido.rodape = call.getString("rodape")
+        pedido.maiusculas = call.getBool("maiusculas") ?? false
+        pedido.cor = call.getString("cor")
+
+        DispatchQueue.main.async { [weak self] in
+            self?.apresentarLista(pedido, call: call, tentativa: 0)
+        }
+    }
+
+    @MainActor
+    private func apresentarLista(_ pedido: PedidoDeLista, call: CAPPluginCall, tentativa: Int) {
+        guard let dono = bridge?.viewController else {
+            call.reject("A lista do sistema não está disponível.")
+            return
+        }
+        if let aberta = dono.presentedViewController {
+            // A folha anterior ainda está fechando: espera um instante. Outra janela aberta: a página abre a dela.
+            if aberta.isBeingDismissed, tentativa < 4 {
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 150_000_000)
+                    self?.apresentarLista(pedido, call: call, tentativa: tentativa + 1)
+                }
+                return
+            }
+            call.reject("Já há uma janela do sistema aberta.")
+            return
+        }
+        let lista = ListaDeOpcoes(pedido)
+        lista.aoTerminar = { [weak self, weak lista] resultado in
+            if let self = self, self.lista === lista { self.lista = nil }
+            call.resolve(resultado)
+        }
+        lista.aoAvisar = { [weak self] nome, dados in
+            self?.notifyListeners(nome, data: dados)
+        }
+        self.lista = lista
+        FolhaDaLista.abrir(lista, pedido: pedido, de: dono, estilo: casa?.estilo ?? .unspecified)
+    }
+
+    /// `{ opcoes, marcados, carregando, temMais, rodape, vazio }` — só o que veio é trocado.
+    @objc func atualizarLista(_ call: CAPPluginCall) {
+        let opcoes = call.getArray("opcoes").map { $0.compactMap { OpcaoDaLista($0) } }
+        let marcados = call.getArray("marcados").map { $0.compactMap { $0 as? String } }
+        let carregando = call.getBool("carregando")
+        let temMais = call.getBool("temMais")
+        let rodape = call.getString("rodape")
+        let vazio = call.getString("vazio")
+        DispatchQueue.main.async { [weak self] in
+            self?.lista?.atualizar(
+                opcoes: opcoes, marcados: marcados, carregando: carregando, temMais: temMais, rodape: rodape, vazio: vazio
+            )
+            call.resolve()
+        }
+    }
+
+    /// Fecha a lista aberta, sem escolha (a página saiu da tela).
+    @objc func fecharLista(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            self?.lista?.fecharPelaPagina()
             call.resolve()
         }
     }
