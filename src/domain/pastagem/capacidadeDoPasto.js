@@ -22,14 +22,16 @@
  *  - Pasto adubado rende mais que a curva; pasto fraco, menos: o cadastro não pergunta adubação.
  *  - Os 50% são o aproveitamento do que cresce (o resto o gado pisa, perde ou seca): a Embrapa usa de 45% a 55%.
  *  - Sem rendimento (nenhum par do pasto), vale a capacidade DIGITADA no cadastro do pasto (`capacidade_maxima`).
- *  - Sem as duas, o pasto fica SEM capacidade: nada de número sugerido, que é igual para todo pasto da cultura.
+ *  - D-PROD-475 — sem as duas, vale a ESTIMATIVA pelo capim: a curva dele com rendimento 1 (o que a Embrapa espera do
+ *    capim, sem adubo de manutenção), marcada "estimada" e com o que falta medir para ajustar ao pasto. Só com o capim
+ *    no cadastro do pasto (cultura de pastagem); sem capim, o pasto fica sem capacidade.
  *
  * Área de infraestrutura não tem capacidade.
  */
 import { diasEntre, ehDiaValido, formatarDia, somarDias } from '@/lib/diaCivil';
 import { KG_MS_POR_UA_DIA } from './unidadeAnimal';
 import { DIAS_CRESCIMENTO, DIAS_PAR_MAXIMO, DIAS_PAR_MINIMO, PESO_DA_PARTIDA_DIAS, diasPorMes, hectaresDoPasto } from './crescimentoDaFazenda';
-import { EPOCAS, crescimentoDoMes, epocaDoMes, mesDoDia, picoDaCultura } from './massaDeForragem';
+import { EPOCAS, crescimentoDoMes, epocaDoMes, mesDoDia, picoDaCultura, sugestaoDaCultura } from './massaDeForragem';
 
 /** Aproveitamento do que o capim cresce (eficiência de pastejo da Embrapa: 45% a 55%). */
 export const EFICIENCIA_PASTEJO = 0.5;
@@ -145,15 +147,58 @@ export const capacidadePorEpoca = (meses) => {
 };
 
 /**
- * @typedef {{ origem: 'MEDIDO'|'CADASTRO', ua: number, uaHa: number|null, hectares: number|null,
- *   crescimentoKgHaDia: number|null, rendimento: number|null, medidoKgHaDia: number|null,
- *   esperadoKgHaDia: number|null, pares: number, dias: number, ate: string|null, digitada: number|null,
- *   meses: CapacidadeDoMes[]|null, epocas: CapacidadeDaEpoca[]|null }} CapacidadeDoPasto
+ * D-PROD-475 — de onde vem a curva da estimativa: a lista da Embrapa (o capim), o grupo da espécie (fora da lista) ou o
+ * crescimento digitado no cadastro do capim.
+ * @typedef {{ fonte: 'EMBRAPA'|'ESPECIE'|'CADASTRO', rotulo: string }} EstimativaDoCapim
  */
 
 /**
+ * @typedef {{ origem: 'MEDIDO'|'CADASTRO'|'ESTIMADA', ua: number, uaHa: number|null, hectares: number|null,
+ *   crescimentoKgHaDia: number|null, rendimento: number|null, medidoKgHaDia: number|null,
+ *   esperadoKgHaDia: number|null, pares: number, dias: number, ate: string|null, digitada: number|null,
+ *   meses: CapacidadeDoMes[]|null, epocas: CapacidadeDaEpoca[]|null,
+ *   estimativa?: EstimativaDoCapim|null }} CapacidadeDoPasto
+ */
+
+/**
+ * D-PROD-475 — o capim do pasto serve para estimar a capacidade? Precisa ser uma cultura de pastagem (sem tipo conta como
+ * pastagem): lavoura, silagem e capineira não são pastejadas.
+ * @param {any} capim
+ */
+export const capimDePastejo = (capim) => {
+  if (!capim || typeof capim !== 'object') return false;
+  const tipo = String(capim.tipo ?? '').trim().toUpperCase();
+  return tipo === '' || tipo === 'PASTAGEM';
+};
+
+/**
+ * D-PROD-475 — de onde vem a curva do capim: digitada no cadastro (algum mês), a do capim da lista da Embrapa ou a do
+ * grupo da espécie.
+ * @param {any} capim
+ * @returns {EstimativaDoCapim}
+ */
+export const estimativaDoCapim = (capim) => {
+  const digitada = [...Array(12).keys()].some((i) => crescimentoDoMes(capim, i + 1)?.origem === 'CULTURA');
+  const nome = String(capim?.nome ?? '').trim();
+  if (digitada) return { fonte: 'CADASTRO', rotulo: nome || 'o capim' };
+  const s = sugestaoDaCultura(capim);
+  return { fonte: s.capim ? 'EMBRAPA' : 'ESPECIE', rotulo: s.rotulo };
+};
+
+/**
+ * D-PROD-475 — a estimativa em texto curto, para a tela: "estimativa da Embrapa para Marandu".
+ * @param {EstimativaDoCapim|null|undefined} e
+ */
+export const textoDaEstimativa = (e) => {
+  if (!e) return 'estimativa pelo capim';
+  if (e.fonte === 'CADASTRO') return `estimativa pelo crescimento do cadastro de ${e.rotulo}`;
+  if (e.fonte === 'ESPECIE') return `estimativa pela espécie: ${e.rotulo}`;
+  return `estimativa da Embrapa para ${e.rotulo}`;
+};
+
+/**
  * A capacidade do pasto no mês de `hoje` (e nos 12 meses seguintes): pelo rendimento medido nele; sem ele, a digitada
- * no cadastro; sem as duas, null.
+ * no cadastro; sem as duas, a estimada pelo capim (D-PROD-475); sem capim, null.
  * @param {{ area: any, cultura?: any, medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], hoje: string }} p
  * @returns {CapacidadeDoPasto | null}
  */
@@ -189,6 +234,28 @@ export const capacidadeDoPasto = ({ area, cultura = null, medidos = [], hoje }) 
       rendimento: null, medidoKgHaDia: null, esperadoKgHaDia: null, pares: 0, dias: 0, ate: null, digitada, meses: null, epocas: null,
     };
   }
+  // D-PROD-475: sem medição nem número digitado, a estimativa pelo capim (a curva dele, rendimento 1).
+  if (hectares !== null && ehDiaValido(hoje) && capimDePastejo(capim) && picoDaCultura(capim) > 0) {
+    const meses = capacidadeNosMeses({ cultura: capim, fator: 1, hectares, desde: mesDoDia(hoje) ?? 1 });
+    const agora = meses[0];
+    return {
+      origem: 'ESTIMADA',
+      ua: agora.ua,
+      uaHa: agora.uaHa,
+      hectares,
+      crescimentoKgHaDia: agora.kgMsHaDia,
+      rendimento: null,
+      medidoKgHaDia: null,
+      esperadoKgHaDia: agora.kgMsHaDia,
+      pares: 0,
+      dias: 0,
+      ate: null,
+      digitada: null,
+      meses,
+      epocas: capacidadePorEpoca(meses),
+      estimativa: estimativaDoCapim(capim),
+    };
+  }
   return null;
 };
 
@@ -212,18 +279,25 @@ export const capacidadesDaFazenda = ({ areas, culturas = [], medidos = [], hoje 
   return porArea;
 };
 
-/** O que falta para calcular a capacidade do pasto sem nenhuma medição, em uma frase (para a dica e o painel). */
-export const TEXTO_SEM_CAPACIDADE = `Sem medição: meça o pasto 2 vezes, de ${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias uma da outra, ou digite a capacidade no cadastro do pasto.`;
+/**
+ * O que falta para o pasto ter a capacidade medida, sem nenhuma medição, em uma frase (para a dica e o painel).
+ * D-PROD-475: a rotina do pastejo rotacionado — a medição da saída do gado e a da próxima entrada fecham o par (o que o
+ * capim cresceu no descanso).
+ */
+export const TEXTO_SEM_CAPACIDADE = `Sem medição: meça na saída do gado e de novo na próxima entrada (de ${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias depois), ou digite a capacidade no cadastro do pasto.`;
+/** D-PROD-475: pasto sem capim no cadastro não tem estimativa nem par de medições. */
+export const TEXTO_SEM_CAPIM = 'Sem capim no cadastro do pasto: escolha o capim para ver a estimativa da Embrapa, ou digite a capacidade.';
 
 /**
- * D-PROD-470 — o que falta para o pasto ter capacidade, pelas medições dele (régua, no último ano):
+ * D-PROD-470 / D-PROD-475 — o que falta para o pasto ter a capacidade medida, pelas medições dele (régua, no último ano):
+ *  - sem capim no cadastro (`semCapim`): `TEXTO_SEM_CAPIM`;
  *  - nenhuma: `TEXTO_SEM_CAPACIDADE`;
- *  - com medição: a janela da próxima (de 14 a 60 dias depois da última), com as datas;
- *  - a última passou de 60 dias: medir hoje e de novo de 14 a 60 dias depois.
- * @param {{ areaId: unknown, medicoes?: any[], hoje: string }} p
+ *  - com medição: medir na próxima entrada do gado, na janela de 14 a 60 dias depois da última, com as datas;
+ *  - a última passou de 60 dias: medir na próxima saída ou entrada do gado e de novo de 14 a 60 dias depois.
+ * @param {{ areaId: unknown, medicoes?: any[], hoje: string, semCapim?: boolean }} p
  * @returns {{ texto: string, medicoes: number, ultima: string|null }}
  */
-export const faltaParaCapacidade = ({ areaId, medicoes = [], hoje }) => {
+export const faltaParaCapacidade = ({ areaId, medicoes = [], hoje, semCapim = false }) => {
   let n = 0;
   let ultima = '';
   for (const m of Array.isArray(medicoes) ? medicoes : []) {
@@ -235,18 +309,19 @@ export const faltaParaCapacidade = ({ areaId, medicoes = [], hoje }) => {
     n += 1;
     if (dia > ultima) ultima = dia;
   }
+  if (semCapim) return { texto: TEXTO_SEM_CAPIM, medicoes: n, ultima: n ? ultima : null };
   if (!n) return { texto: TEXTO_SEM_CAPACIDADE, medicoes: 0, ultima: null };
   const de = somarDias(ultima, DIAS_PAR_MINIMO);
   const ate = somarDias(ultima, DIAS_PAR_MAXIMO);
   if (hoje > ate) {
     return {
-      texto: `A última medição (${formatarDia(ultima)}) passou de ${DIAS_PAR_MAXIMO} dias: meça hoje e de novo de ${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias depois para saber quanto o capim cresce.`,
+      texto: `A última medição (${formatarDia(ultima)}) passou de ${DIAS_PAR_MAXIMO} dias: meça na próxima saída ou entrada do gado e de novo de ${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias depois, para o app saber quanto o capim cresce.`,
       medicoes: n,
       ultima,
     };
   }
   return {
-    texto: `Falta a 2ª medição: meça de novo entre ${formatarDia(de)} e ${formatarDia(ate)} (${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias depois da de ${formatarDia(ultima)}) para saber quanto o capim cresce.`,
+    texto: `Meça na próxima entrada do gado (de ${formatarDia(de)} a ${formatarDia(ate)}): aí o app sabe quanto o capim cresceu no descanso.`,
     medicoes: n,
     ultima,
   };

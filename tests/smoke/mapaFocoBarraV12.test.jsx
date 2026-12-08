@@ -12,7 +12,7 @@
  *          movimentações lidas só quando o foco/cor pedem e relidas no servidor
  *          pela atualização do mapa no foco Pastos.
  * BARRA-4  rótulo da área: o texto embaixo do nome (UA, descanso, ocupação) não aparece em Pontos nem em Tarefas
- *          (D-PROD-471), só em Lotes com a cor "UA por Hectare" ou "Situação do Pasto".
+ *          (D-PROD-475), só em Lotes com a cor "UA por Hectare" ou "Situação do Pasto".
  * BARRA-5  perdeu a permissão do foco atual → volta para Lotes.
  */
 import React from 'react';
@@ -403,7 +403,7 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
 
     await tocar('Pontos');
     expect(pressionado('Pontos')).toBe('true');
-    expect(noMapa(), 'D-PROD-471: em Pontos o pasto mostra só o nome').toEqual({ lotes: false, lotesNaLista: 2, cochos: true, tarefas: 0, textoNoRotulo: false });
+    expect(noMapa(), 'D-PROD-475: em Pontos o pasto mostra só o nome').toEqual({ lotes: false, lotesNaLista: 2, cochos: true, tarefas: 0, textoNoRotulo: false });
 
     await tocar('Tarefas');
     expect(pressionado('Tarefas')).toBe('true');
@@ -428,7 +428,7 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
     expect(within(screen.getByRole('dialog', { name: 'Filtro' })).getByRole('checkbox', { name: 'Lotes' })).toBeInTheDocument();
   });
 
-  it('D-PROD-471: as movimentações (dias de descanso) só são lidas com a cor "Situação do Pasto"; a aba Pontos não lê mais', async () => {
+  it('D-PROD-475: as movimentações (dias de descanso) só são lidas com a cor "Situação do Pasto"; a aba Pontos não lê mais', async () => {
     await abrir();
     expect(dados.pedidas).not.toContain('movimentacoes');
     await atualizarMapa();
@@ -488,14 +488,14 @@ describe('BARRA-6 — D-PROD-321: "Nova tarefa" já sabe onde a pessoa está', (
 });
 
 describe('BARRA-4 — rótulo da área no foco Pastos', () => {
-  it('D-PROD-471: na aba Pontos o pasto mostra só o nome (sem UA e sem dias de descanso)', async () => {
+  it('D-PROD-475: na aba Pontos o pasto mostra só o nome (sem UA e sem dias de descanso)', async () => {
     await abrir();
     expect(rotulo(A1), 'foco Lotes com a cor padrão: sem texto extra').toBeNull();
     await tocar('Pontos');
     for (const area of [A1, A2, A3, A4]) expect(rotulo(area)).toBeNull();
   });
 
-  it('D-PROD-471: com a cor "Situação do Pasto", o texto aparece em Lotes e some em Pontos e em Tarefas', async () => {
+  it('D-PROD-475: com a cor "Situação do Pasto", o texto aparece em Lotes e some em Pontos e em Tarefas', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'situacao_pasto' });
     await abrir();
     await waitFor(() => expect(rotulo(A1)).toBe('Ocupado 21d'));
@@ -509,7 +509,7 @@ describe('BARRA-4 — rótulo da área no foco Pastos', () => {
     await waitFor(() => expect(rotulo(A2), 'de volta em Lotes, o texto volta').toBe('Descanso 21d'));
   });
 
-  it('D-PROD-471: com a cor "UA por Hectare", a soma de UA aparece em Lotes e some em Pontos e em Tarefas', async () => {
+  it('D-PROD-475: com a cor "UA por Hectare", a soma de UA aparece em Lotes e some em Pontos e em Tarefas', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'ua_ha' });
     await abrir();
     expect(rotulo(A1)).toBe('10,0 UA (2,50/ha)');
@@ -726,7 +726,7 @@ describe('BARRA-9 — D-PROD-333/359/385: botão redondo "+" na aba Pontos abre 
   });
 });
 
-describe('BARRA-12 — D-PROD-471: o formulário do cocho escolhe os pastos e o depósito no próprio mapa', () => {
+describe('BARRA-12 — D-PROD-475: o formulário do cocho escolhe os pastos e o depósito no próprio mapa', () => {
   const editor = () => globalThis.__editorDoMapa;
   const abrirEditor = async () => {
     await abrir();

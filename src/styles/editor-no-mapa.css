@@ -271,7 +271,7 @@
   .mk-editor-janela { inset: 16px 16px 16px auto; width: 440px; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 40px rgba(15, 23, 42, 0.3); }
 }
 
-/* D-PROD-471 — escolhendo no mapa os pastos do cocho ou o depósito de origem: a janela dos dados continua aberta. No
+/* D-PROD-475 — escolhendo no mapa os pastos do cocho ou o depósito de origem: a janela dos dados continua aberta. No
    computador o mapa já fica à vista ao lado dela (a faixa só avisa); no celular a folha de baixo encolhe para a faixa
    e o mapa aparece inteiro — o formulário continua montado, com tudo o que já foi digitado (o véu que tampa o mapa
    sai em ds-mapa.css, pela classe .ds-painel-escolhendo). */

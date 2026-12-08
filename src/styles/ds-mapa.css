@@ -160,7 +160,7 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     padding-top: 6px !important;
   }
   /* véu transparente: com a folha aberta o mapa e o editor não pegam o toque (a tela cheia de antes também não).
-     D-PROD-471: escolhendo no mapa os pastos do cocho ou o depósito (.ds-painel-escolhendo), o véu sai. */
+     D-PROD-475: escolhendo no mapa os pastos do cocho ou o depósito (.ds-painel-escolhendo), o véu sai. */
   :where(html.ds-painel-editor:not(.ds-painel-escolhendo) body):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::after {
     content: "";
     position: fixed;
