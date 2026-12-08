@@ -108,8 +108,9 @@ export function useForragemDaFazenda({ empresaId, ligado = true, hoje = null, ar
     [ativo, dia, medicoes, todasAsAreas, culturas, ocupacao],
   );
   const capacidades = useMemo(
-    () => (ativo && dia ? capacidadesDaFazenda({ areas: todasAsAreas, medidos, hoje: dia }) : {}),
-    [ativo, dia, todasAsAreas, medidos],
+    // D-PROD-470: a curva do capim de cada pasto (a cultura) dá a capacidade do mês.
+    () => (ativo && dia ? capacidadesDaFazenda({ areas: todasAsAreas, culturas, medidos, hoje: dia }) : {}),
+    [ativo, dia, todasAsAreas, culturas, medidos],
   );
 
   return { empresa, hoje: dia, culturas, medicoes: Array.isArray(medicoes) ? medicoes : [], lotes, ocupacao, medidos, capacidades };
