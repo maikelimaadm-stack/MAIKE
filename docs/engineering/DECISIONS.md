@@ -13685,7 +13685,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 ## D-PROD-481 — Atividades, fatia E2: máquina e mão de obra no lançamento
 
-**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia E2 ("Pode começar a fatia E2") e escolheu: na máquina, digitar só a leitura final ("a inicial já viria automática"); bens: máquina ou veículo e o implemento; mão de obra em horas ou diárias; máquina e mão de obra só no lançamento (o modelo continua só com os produtos).
+**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia E2 ("Pode começar a fatia E2") e escolheu: na máquina, digitar só a leitura final ("a inicial já viria automática"); bens: máquina ou veículo e o implemento; mão de obra em horas ou diárias; máquina e mão de obra só no lançamento (o modelo continua só com os produtos). PR #575.
 
 > **Numeração:** a `main` indica `Próxima decisão: D-PROD-480`, reservada pela PR aberta #574; `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-481. Conferir de novo antes do merge (regra A5). O número não está no `migration.sql`: renumerar não muda o checksum.
 

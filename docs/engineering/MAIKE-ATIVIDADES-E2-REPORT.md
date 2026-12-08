@@ -1,6 +1,6 @@
 # MAIKE-ATIVIDADES-E2 — Máquina e mão de obra no lançamento
 
-**FATIA E2 — Máquina e mão de obra no lançamento · `claude/atividades-e2-maquina-mao-de-obra` · PR (número na abertura)**
+**FATIA E2 — Máquina e mão de obra no lançamento · `claude/atividades-e2-maquina-mao-de-obra` · PR #575**
 
 O lançamento de uma etapa passa a gravar as máquinas (com o horímetro) e a mão de obra (o parceiro Funcionário, em
 horas ou diárias). A pessoa digita **só a leitura final**: a inicial vem sozinha da série do medidor do bem. Decisão:
