@@ -1,5 +1,6 @@
 /**
  * ATIVIDADES-C — regras de tela do Processo na área (lista, filtros e formulário).
+ * ATIVIDADES-D — e do lançamento das etapas (situação da etapa, "Feito", atraso, unidade da medida).
  *
  * As datas previstas vêm da função pura `datasPrevistasProcessoArea` (a mesma conta do servidor). As datas são texto
  * `AAAA-MM-DD` (dia puro, sem fuso) e aparecem como dd/mm/aaaa.
@@ -8,21 +9,99 @@
 import { formatarDia } from "@/lib/diaCivil";
 
 export const SITUACAO_ABERTO = "ABERTO";
+export const SITUACAO_CONCLUIDO = "CONCLUIDO";
 export const SITUACAO_CANCELADO = "CANCELADO";
 export const SITUACAO_TODAS = "TODAS";
 /** Filtro de situação da lista: abre em "Aberto". */
 export const SITUACAO_FILTRO_PADRAO = SITUACAO_ABERTO;
 export const SITUACAO_FILTRO_OPCOES = Object.freeze([
   { value: SITUACAO_ABERTO, label: "Aberto" },
+  { value: SITUACAO_CONCLUIDO, label: "Concluído" },
   { value: SITUACAO_CANCELADO, label: "Cancelado" },
   { value: SITUACAO_TODAS, label: "Todas" },
 ]);
 /** Filtros de Modelo e Setor: "Todos" não filtra. */
 export const FILTRO_TODOS = "TODOS";
+/** ATIVIDADES-D — filtro de atraso: "Todos" ou só os processos com etapa atrasada (`atraso_dias` > 0). */
+export const FILTRO_SO_ATRASADOS = "ATRASADOS";
+export const ATRASO_FILTRO_OPCOES = Object.freeze([
+  { value: FILTRO_TODOS, label: "Todos" },
+  { value: FILTRO_SO_ATRASADOS, label: "Só atrasados" },
+]);
+
+const ROTULOS_SITUACAO = /** @type {Record<string, string>} */ ({
+  [SITUACAO_ABERTO]: "Aberto",
+  [SITUACAO_CONCLUIDO]: "Concluído",
+  [SITUACAO_CANCELADO]: "Cancelado",
+});
 
 /** @param {unknown} situacao */
-export const rotuloSituacao = (situacao) =>
-  situacao === SITUACAO_CANCELADO ? "Cancelado" : situacao === SITUACAO_ABERTO ? "Aberto" : String(situacao ?? "");
+export const rotuloSituacao = (situacao) => ROTULOS_SITUACAO[String(situacao ?? "")] ?? String(situacao ?? "");
+
+// ── ATIVIDADES-D: etapas, lançamentos e atraso (os números vêm prontos do servidor) ──
+
+export const ETAPA_PENDENTE = "PENDENTE";
+export const ETAPA_EM_ANDAMENTO = "EM_ANDAMENTO";
+export const ETAPA_FEITA = "FEITA";
+export const ETAPA_PULADA = "PULADA";
+
+const ROTULOS_ETAPA = /** @type {Record<string, string>} */ ({
+  [ETAPA_PENDENTE]: "Pendente",
+  [ETAPA_EM_ANDAMENTO]: "Em andamento",
+  [ETAPA_FEITA]: "Feita",
+  [ETAPA_PULADA]: "Pulada",
+});
+
+/** @param {unknown} situacao */
+export const rotuloSituacaoEtapa = (situacao) => ROTULOS_ETAPA[String(situacao ?? "")] ?? String(situacao ?? "");
+
+const UNIDADES = /** @type {Record<string, string>} */ ({ HA: "ha", HORA: "h", METRO: "m", UNIDADE: "un" });
+
+/** A unidade curta de "medido em" (ha, h, m, un). @param {unknown} medidoEm */
+export const unidadeDaMedida = (medidoEm) => UNIDADES[String(medidoEm ?? "")] ?? "";
+
+/** Número em pt-BR (até 2 casas); sem número, "". @param {unknown} valor */
+export const formatarNumero = (valor) => {
+  if (valor === null || valor === undefined || valor === "") return "";
+  const n = Number(valor);
+  return Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : "";
+};
+
+/** "12 h", "20 ha"; sem número, "". @param {unknown} valor @param {unknown} medidoEm */
+export const formatarQuantidade = (valor, medidoEm) => {
+  const n = formatarNumero(valor);
+  if (!n) return "";
+  const unidade = unidadeDaMedida(medidoEm);
+  return unidade ? `${n} ${unidade}` : n;
+};
+
+/**
+ * O "Feito" da etapa: em ha, a soma sobre a área trabalhada ("20 / 60 ha"); nas outras medidas, só a soma ("12 h").
+ * Sem nada lançado fora de ha, "".
+ * @param {any} etapa @param {unknown} areaTrabalhadaHa
+ */
+export const textoDoFeito = (etapa, areaTrabalhadaHa) => {
+  const feito = Number(etapa?.feito_total ?? 0);
+  if (etapa?.medido_em === "HA") {
+    const total = formatarNumero(areaTrabalhadaHa);
+    return total ? `${formatarNumero(feito) || "0"} / ${total} ha` : formatarQuantidade(feito, "HA");
+  }
+  if (!Number.isFinite(feito) || feito <= 0) return "";
+  return formatarQuantidade(feito, etapa?.medido_em);
+};
+
+/** "1 dia", "7 dias"; sem atraso, "". @param {unknown} dias */
+export const textoDoAtraso = (dias) => {
+  const n = Number(dias);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return n === 1 ? "1 dia" : `${n} dias`;
+};
+
+/**
+ * Botões e campos de toque (celular e tablet, abaixo de 1024px): botão de 44px. O desenho é o do motor (`tb-btn`); só a
+ * altura cresce no toque, igual no app, no site do computador e no do celular (R14).
+ */
+export const BOTAO_TOQUE = "max-lg:!h-11 max-lg:!min-h-[44px]";
 
 /** Dia `AAAA-MM-DD` → dd/mm/aaaa; sem dia, "". @param {unknown} dia */
 export const formatarData = (dia) => (typeof dia === "string" && dia ? formatarDia(dia.slice(0, 10)) : "");
@@ -86,15 +165,19 @@ export const areasQueServem = (areas, modelo, processos) => {
 };
 
 /**
- * Filtra a lista pela situação, pelo modelo e pelo setor escolhidos.
- * @param {any[]} processos @param {{ situacao?: string, modelo?: string, setor?: string }} filtros
+ * Filtra a lista pela situação, pelo modelo, pelo setor e pelo atraso escolhidos.
+ * @param {any[]} processos @param {{ situacao?: string, modelo?: string, setor?: string, atraso?: string }} filtros
  */
-export const filtrarProcessos = (processos, { situacao = SITUACAO_FILTRO_PADRAO, modelo = FILTRO_TODOS, setor = FILTRO_TODOS } = {}) =>
+export const filtrarProcessos = (
+  processos,
+  { situacao = SITUACAO_FILTRO_PADRAO, modelo = FILTRO_TODOS, setor = FILTRO_TODOS, atraso = FILTRO_TODOS } = {},
+) =>
   (Array.isArray(processos) ? processos : []).filter(
     (p) =>
       (situacao === SITUACAO_TODAS || p?.situacao === situacao) &&
       (modelo === FILTRO_TODOS || String(p?.modelo_processo_id) === modelo) &&
-      (setor === FILTRO_TODOS || String(p?.setor_id ?? "") === setor),
+      (setor === FILTRO_TODOS || String(p?.setor_id ?? "") === setor) &&
+      (atraso !== FILTRO_SO_ATRASADOS || Number(p?.atraso_dias ?? 0) > 0),
   );
 
 /**

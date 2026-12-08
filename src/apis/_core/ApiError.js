@@ -141,6 +141,10 @@ export const API_ERROR_CODES = Object.freeze({
   PROCESSO_AREA_ABERTO_CONFLITO: 'PROCESSO_AREA_ABERTO_CONFLITO',
   // A área com processo (aberto ou cancelado) não é desativada.
   AREA_PASTAGEM_DELETE_BLOCKED: 'AREA_PASTAGEM_DELETE_BLOCKED',
+  // ATIVIDADES-D — o processo com lançamento não é excluído (409); a frase do servidor diz por quê.
+  PROCESSO_AREA_DELETE_BLOCKED: 'PROCESSO_AREA_DELETE_BLOCKED',
+  // ATIVIDADES-D — o lançamento (apontamento do dia) de uma etapa do processo não foi encontrado (404).
+  APONTAMENTO_ATIVIDADE_NOT_FOUND: 'APONTAMENTO_ATIVIDADE_NOT_FOUND',
 
   // Lançamento de Atividades (D-PROD-200): a ATIVIDADE (cabeçalho aberto) e o
   // APONTAMENTO do dia/turno. A tela age sobre cada um: relê (não encontrado,
@@ -309,6 +313,10 @@ const MENSAGENS = Object.freeze({
     'Uma das áreas já tem processo aberto. Cancele ou exclua o processo antes. Nada foi gravado.',
   [API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED]:
     'Esta área tem processo e não pode ser excluída. Exclua o processo antes.',
+  [API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED]:
+    'Este processo tem lançamento e não pode ser excluído. Exclua os lançamentos ou cancele o processo.',
+  [API_ERROR_CODES.APONTAMENTO_ATIVIDADE_NOT_FOUND]:
+    'Este lançamento não foi encontrado. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.ATIVIDADE_NOT_FOUND]:
     'Esta atividade não foi encontrada nesta fazenda. Atualize a lista e tente novamente.',
   [API_ERROR_CODES.PLANEJAMENTO_NOT_FOUND]:
@@ -510,6 +518,9 @@ const CODIGOS_COM_FRASE_DO_SERVIDOR = Object.freeze([
   API_ERROR_CODES.PROCESSO_AREA_ABERTO_CONFLITO,
   API_ERROR_CODES.MODELO_PROCESSO_DELETE_BLOCKED,
   API_ERROR_CODES.AREA_PASTAGEM_DELETE_BLOCKED,
+  // ATIVIDADES-D — a frase diz QUAL etapa e quanto falta ("etapa 3: a soma em ha passa da área trabalhada …").
+  API_ERROR_CODES.PROCESSO_AREA_DELETE_BLOCKED,
+  API_ERROR_CODES.APONTAMENTO_ATIVIDADE_NOT_FOUND,
 ]);
 
 /**

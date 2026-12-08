@@ -214,6 +214,10 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   // `20261212100000_processo_area`, excluir área ou modelo de processo e `/processos-area` respondem 500.
   ['ProcessoArea', 'modelo_processo_id'],
   ['ProcessoAreaEtapa', 'tipo_atividade_id'],
+  // ATIVIDADES-D (Lançar a etapa): a lista de processos lê a situação de cada etapa e a exclusão do processo conta os
+  // apontamentos; sem a migration `20261213100000_apontamento_atividade`, `/processos-area` responde 500.
+  ['ProcessoAreaEtapa', 'situacao'],
+  ['ApontamentoAtividade', 'processo_area_etapa_id'],
 ]);
 
 /**
