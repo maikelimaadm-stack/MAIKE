@@ -13261,11 +13261,28 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Onde:** `src/components/cadastro/base1/Base1Grid.jsx` e `src/styles/base1-design-ajustes.css`.
 - **Testes:** `tests/smoke/gradeVirtualSemBuracoD463.test.jsx` confere que a regra das linhas vazias vence a de 35px, que a linha vazia não tem fundo, borda nem espaço, que a estimativa é uma só e que cada linha é medida. Também desenha a grade com 200 linhas (a linha vazia de baixo leva na variável a altura das linhas não desenhadas) e com 20 linhas (sem virtualização).
 
+
+## D-PROD-464 — No celular, a tabela das listas vai até embaixo e o + flutua por cima, como nos cards
+
+**Data:** 2026-12-08 · **Origem:** o proprietário (no celular, por exemplo na Entrada de animais, "a tabela ir até embaixo e o botão + flutuar por cima, como na visão de cards, sem reservar espaço vazio") · **Migration:** nenhuma · **Servidor:** não muda · **APK:** não precisa · **Relatório:** [`MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md`](./MAIKE-TABELA-CELULAR-ATE-EMBAIXO-D464-REPORT.md)
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-464: a `main` indica D-PROD-460, e as PRs abertas reservam a D-PROD-460 (#555), a D-PROD-461 (#556), a D-PROD-462 (#554 e #557); a D-PROD-463 é da PR #558, que entrou antes. Conferido de novo (regra A5): a D-PROD-460 (#555), a D-PROD-461 (#556) e a D-PROD-463 (#558) já estão na `main`, e a PR #557 passou a reservar a D-PROD-465. O marcador passa a D-PROD-466.
+
+- **Defeito (medido, na `main` `34dc5a8`, iPhone 14):** nas listas do celular, o cartão da tabela (`.mg-shell__body`) tinha 96px de espaço interno embaixo, a folga para o +. Mas quem rola na tabela é a grade (`.mg-grid-wrap`), dentro do cartão: a grade parava 96px antes do fim do cartão (494px contra 590px) e sobrava um vão branco com o + dentro. Nos cards não acontecia, porque lá quem rola é o próprio cartão e a folga fica no fim da rolagem.
+- **Decisão:**
+  - O espaço interno de 96px embaixo fica só no cartão dos cards (`.mg-shell__scroll`), como antes.
+  - Na tabela, a folga vai para o fim da rolagem da grade (um `::after` de 96px dentro de `.mg-grid-wrap`). A grade ocupa o cartão até embaixo, o + flutua por cima das linhas e, no fim da rolagem, a última linha para acima do +.
+  - Só no celular (até 639px de largura), na mesma regra que já existia. Computador e tablet não mudam.
+- **Medido depois (o mesmo roteiro, Produtos e Entrada de animais, iPhone 14):** a grade vai até 590px, o fim do cartão, nas duas telas; nos cards nada muda; rolando até o fim, a última linha termina em 459px, 67px acima de onde o + aparece (526px).
+- **Paridade (R14):** vale igual no app e no site no celular (é a mesma regra de largura); nada pergunta pela plataforma, e `config/paridade-app-site.json` não muda.
+- **Onde:** `src/styles/base1-design-ajustes.css`.
+- **Testes:** `tests/smoke/tabelaCelularAteEmbaixoD464.test.js` confere que nenhuma regra põe espaço embaixo no cartão da tabela da lista do celular, que os cards continuam com a folga de 96px e que a grade ganha a folga de 96px no fim da rolagem, só no celular. Na `main`, os três falham.
+
 ## D-PROD-465 — A capacidade de cada pasto pelos dados dele (Embrapa), e a UA de uma regra só: 1 UA = 450 kg
 
 > **Data:** 2026-12-08 · **Missão:** MAIKE-CAPACIDADE-PASTO · **Relatório:** [`MAIKE-CAPACIDADE-PASTO-D465-REPORT.md`](./MAIKE-CAPACIDADE-PASTO-D465-REPORT.md)
 >
-> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou primeiro D-PROD-462, mas a PR aberta #554 também usa a D-PROD-462. Antes do merge, a `main` indicava D-PROD-464 (a D-PROD-463 entrou com a PR #558), e a D-PROD-464 está reservada pela PR aberta #559; o script indicou D-PROD-465. O marcador passa a D-PROD-466. Conferir de novo antes do merge (regra A5).
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou primeiro D-PROD-462, mas a PR aberta #554 também usa a D-PROD-462. Conferido de novo (regra A5): a D-PROD-460 (#555), a D-PROD-461 (#556), a D-PROD-463 (#558) e a D-PROD-464 (#559) já estão na `main`, que reservou a D-PROD-465 para esta PR e indica `Próxima decisão: D-PROD-466`, que fica (reservada pela PR aberta #560).
 
 - **O que estava errado (visto pelo proprietário e conferido no banco de produção, só leitura):**
   - Todos os pastos mostravam a mesma capacidade, 7,6 UA/ha, inclusive os nunca medidos.
