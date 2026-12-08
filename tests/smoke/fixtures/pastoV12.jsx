@@ -38,9 +38,11 @@ export const AREA_V12 = Object.freeze({
  * D-PROD-465: a capacidade MEDIDA no Pasto 07: o capim cresceu 44 kg MS/ha/dia nele (um par de medições de 30 dias)
  * × 50% de aproveitamento ÷ 10 kg MS por UA = 2,20 UA/ha × 102,7 ha. A digitada no cadastro (225,94 UA) fica de
  * referência.
+ * D-PROD-470: o capim do pasto espera 44 kg/dia em todo mês: rende 100% e a capacidade do mês fica em 2,20 UA/ha.
  */
+export const CULTURA_V12 = Object.freeze({ id: "cu-v12", nome: "BRAQUIÁRIA BRIZANTHA", crescimento_kg_ms_ha_dia: Array(12).fill(44) });
 export const CAPACIDADE_V12 = Object.freeze(
-  capacidadeDoPasto({ area: AREA_V12, medidos: [{ area_id: "a-p07", ate: "2026-11-10", dias: 30, bruto: 44 }], hoje: "2026-11-15" }),
+  capacidadeDoPasto({ area: AREA_V12, cultura: CULTURA_V12, medidos: [{ area_id: "a-p07", ate: "2026-11-10", dias: 30, bruto: 44 }], hoje: "2026-11-15" }),
 );
 
 /** Categorias de Manejo do v12 (sexo + faixa → subícone). */

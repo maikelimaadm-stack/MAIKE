@@ -1,29 +1,40 @@
 /**
- * D-PROD-465 — a CAPACIDADE DE SUPORTE de cada pasto, pelos dados DELE (módulo puro).
+ * D-PROD-465 / D-PROD-470 — a CAPACIDADE DE SUPORTE de cada pasto, pelos dados DELE, mês a mês (módulo puro).
  *
  * A conta é a da Embrapa (capacidade de suporte = taxa de acúmulo × eficiência de pastejo ÷ consumo por UA):
  *
- *   capacidade (UA/ha) = crescimento medido no pasto (kg MS/ha/dia) × 50% de aproveitamento ÷ 10 kg MS por UA por dia
+ *   capacidade (UA/ha) = crescimento do pasto no mês (kg MS/ha/dia) × 50% de aproveitamento ÷ 10 kg MS por UA por dia
  *   capacidade (UA)    = capacidade (UA/ha) × hectares
  *
- *  - O crescimento é o MEDIDO NO PRÓPRIO PASTO (`crescimentosMedidos`: duas medições dele, de 7 a 60 dias uma da outra,
- *    com o que o gado comeu entre elas), dos pares que terminam nos últimos `DIAS_CAPACIDADE` dias, na média pelos
- *    dias. Os pares negativos entram na média (cortar só eles puxaria a média para cima); o resultado não fica abaixo
- *    de zero.
+ * D-PROD-470 — o capim não cresce igual o ano todo (águas, transição, seca), então a capacidade é DO MÊS:
+ *
+ *   crescimento do pasto no mês = crescimento esperado do capim no mês (a curva: cadastro da cultura ou sugestão)
+ *                                 × RENDIMENTO do pasto
+ *   rendimento = (Σ crescido nas medições + peso) ÷ (Σ esperado nos mesmos dias + peso)
+ *
+ *  - O crescido vem dos pares de medições DO PRÓPRIO pasto (`crescimentosMedidos`: duas medições dele, de 14 a 60 dias
+ *    uma da outra, com o que o gado comeu entre elas) dos últimos `DIAS_CRESCIMENTO` dias, na mesma cultura. Os pares
+ *    negativos entram (cortar só eles puxaria para cima); o rendimento não fica abaixo de zero nem acima de
+ *    `RENDIMENTO_MAXIMO`.
+ *  - O esperado é a curva do capim nos dias de cada par. O `peso` é o esperado de `PESO_DA_PARTIDA_DIAS` dias do
+ *    melhor mês: com poucas medições o rendimento fica perto de 100%; com muitas, vale o medido. Medição da seca
+ *    (crescimento pequeno, erro da régua grande) quase não mexe no rendimento.
+ *  - Pasto adubado rende mais que a curva; pasto fraco, menos: o cadastro não pergunta adubação.
  *  - Os 50% são o aproveitamento do que cresce (o resto o gado pisa, perde ou seca): a Embrapa usa de 45% a 55%.
- *  - Sem crescimento medido no pasto, vale a capacidade DIGITADA no cadastro do pasto (`capacidade_maxima`, UA total).
+ *  - Sem rendimento (nenhum par do pasto), vale a capacidade DIGITADA no cadastro do pasto (`capacidade_maxima`).
  *  - Sem as duas, o pasto fica SEM capacidade: nada de número sugerido, que é igual para todo pasto da cultura.
  *
  * Área de infraestrutura não tem capacidade.
  */
-import { diasEntre, ehDiaValido } from '@/lib/diaCivil';
+import { diasEntre, ehDiaValido, formatarDia, somarDias } from '@/lib/diaCivil';
 import { KG_MS_POR_UA_DIA } from './unidadeAnimal';
-import { DIAS_PAR_MAXIMO, DIAS_PAR_MINIMO, hectaresDoPasto } from './crescimentoDaFazenda';
+import { DIAS_CRESCIMENTO, DIAS_PAR_MAXIMO, DIAS_PAR_MINIMO, PESO_DA_PARTIDA_DIAS, diasPorMes, hectaresDoPasto } from './crescimentoDaFazenda';
+import { EPOCAS, crescimentoDoMes, epocaDoMes, mesDoDia, picoDaCultura } from './massaDeForragem';
 
 /** Aproveitamento do que o capim cresce (eficiência de pastejo da Embrapa: 45% a 55%). */
 export const EFICIENCIA_PASTEJO = 0.5;
-/** Só os pares de medições que terminam nestes últimos dias contam (o crescimento muda com a época). */
-export const DIAS_CAPACIDADE = 60;
+/** D-PROD-470: o rendimento do pasto fica entre 0 e 3 vezes a curva do capim. */
+export const RENDIMENTO_MAXIMO = 3;
 
 /** @param {unknown} v @returns {number|null} */
 const positivo = (v) => {
@@ -31,92 +42,215 @@ const positivo = (v) => {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
+/** @param {number} v */
+const umaCasa = (v) => Math.round((v + Number.EPSILON) * 10) / 10;
+/** @param {number} v */
+const duasCasas = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 /** A área tem forragem (não é infraestrutura)? @param {any} area */
 export const ehPasto = (area) => Boolean(area) && String(area?.tipo_cultura ?? '').trim().toLowerCase() !== 'infraestrutura';
 
 /**
- * O crescimento recente medido NO PRÓPRIO pasto: a média, pelos dias, dos pares do pasto que terminam nos últimos
- * `DIAS_CAPACIDADE` dias. Sem par → null.
- * @param {{ areaId: unknown, medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], hoje: string }} p
- * @returns {{ kgMsHaDia: number, pares: number, dias: number, ate: string } | null}
+ * @typedef {{ fator: number, medidoKgHaDia: number, esperadoKgHaDia: number, pares: number, dias: number,
+ *   ate: string }} RendimentoDoPasto
  */
-export const crescimentoDoPasto = ({ areaId, medidos = [], hoje }) => {
+
+/**
+ * D-PROD-470 — quanto o pasto rende perto do esperado para o capim (1 = igual à curva), pelos pares DELE.
+ * Sem par → null.
+ * @param {{ areaId: unknown, cultura?: any, medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[],
+ *   hoje: string }} p
+ * @returns {RendimentoDoPasto | null}
+ */
+export const rendimentoDoPasto = ({ areaId, cultura = null, medidos = [], hoje }) => {
   if (areaId === null || areaId === undefined || !ehDiaValido(hoje)) return null;
+  const pico = picoDaCultura(cultura);
+  if (!(pico > 0)) return null;
+  let medido = 0;
+  let esperado = 0;
   let dias = 0;
-  let soma = 0;
   let pares = 0;
   let ate = '';
   for (const c of Array.isArray(medidos) ? medidos : []) {
     if (String(c?.area_id) !== String(areaId)) continue;
+    if (cultura?.id && c.cultura_id !== undefined && c.cultura_id !== null && String(c.cultura_id) !== String(cultura.id)) continue;
     const idade = diasEntre(c.ate, hoje);
-    if (idade === null || idade < 0 || idade > DIAS_CAPACIDADE) continue;
+    if (idade === null || idade < 0 || idade > DIAS_CRESCIMENTO) continue;
     const d = Number(c.dias) || 0;
     const bruto = Number(c.bruto);
-    if (d <= 0 || !Number.isFinite(bruto)) continue;
+    if (d <= 0 || !Number.isInteger(d) || !Number.isFinite(bruto)) continue;
+    const meses = c.meses && Object.keys(c.meses).length ? c.meses : diasPorMes(somarDias(c.ate, -d), c.ate);
+    for (const [mes, n] of Object.entries(meses)) esperado += (Number(n) || 0) * (crescimentoDoMes(cultura, Number(mes))?.kg_ms_ha_dia ?? 0);
+    medido += bruto * d;
     dias += d;
-    soma += d * bruto;
     pares += 1;
     if (c.ate > ate) ate = c.ate;
   }
-  if (!dias) return null;
-  return { kgMsHaDia: Math.max(0, Math.round((soma / dias) * 10) / 10), pares, dias, ate };
+  if (!pares) return null;
+  const peso = PESO_DA_PARTIDA_DIAS * pico;
+  const fator = Math.min(RENDIMENTO_MAXIMO, Math.max(0, (medido + peso) / (esperado + peso)));
+  return { fator: duasCasas(fator), medidoKgHaDia: umaCasa(medido / dias), esperadoKgHaDia: umaCasa(esperado / dias), pares, dias, ate };
+};
+
+/** UA/ha que o crescimento (kg MS/ha/dia) sustenta. @param {number} kgMsHaDia */
+export const uaHaDoCrescimento = (kgMsHaDia) => (Math.max(0, kgMsHaDia) * EFICIENCIA_PASTEJO) / KG_MS_POR_UA_DIA;
+
+/**
+ * @typedef {{ mes: number, epoca: 'AGUAS'|'TRANSICAO'|'SECA', kgMsHaDia: number, uaHa: number, ua: number }} CapacidadeDoMes
+ * @typedef {{ epoca: 'AGUAS'|'TRANSICAO'|'SECA', meses: number[], uaMin: number, uaMax: number, uaHaMin: number,
+ *   uaHaMax: number }} CapacidadeDaEpoca
+ */
+
+/**
+ * D-PROD-470 — a capacidade dos 12 meses, a partir do mês `desde`: curva do capim × rendimento.
+ * @param {{ cultura?: any, fator: number, hectares: number, desde: number }} p
+ * @returns {CapacidadeDoMes[]}
+ */
+export const capacidadeNosMeses = ({ cultura = null, fator, hectares, desde }) => {
+  /** @type {CapacidadeDoMes[]} */
+  const lista = [];
+  const inicio = Number.isInteger(desde) && desde >= 1 && desde <= 12 ? desde : 1;
+  for (let i = 0; i < 12; i += 1) {
+    const mes = ((inicio - 1 + i) % 12) + 1;
+    const kgMsHaDia = umaCasa((crescimentoDoMes(cultura, mes)?.kg_ms_ha_dia ?? 0) * fator);
+    const uaHa = uaHaDoCrescimento(kgMsHaDia);
+    lista.push({ mes, epoca: epocaDoMes(mes), kgMsHaDia, uaHa, ua: uaHa * hectares });
+  }
+  return lista;
+};
+
+/**
+ * D-PROD-470 — a capacidade de cada época (águas, transição, seca): os meses dela e o menor e o maior número.
+ * @param {CapacidadeDoMes[]} meses
+ * @returns {CapacidadeDaEpoca[]}
+ */
+export const capacidadePorEpoca = (meses) => {
+  /** @type {CapacidadeDaEpoca[]} */
+  const lista = [];
+  for (const epoca of EPOCAS) {
+    const daEpoca = (Array.isArray(meses) ? meses : []).filter((m) => m.epoca === epoca);
+    if (!daEpoca.length) continue;
+    const ua = daEpoca.map((m) => m.ua);
+    const uaHa = daEpoca.map((m) => m.uaHa);
+    lista.push({
+      epoca: /** @type {'AGUAS'|'TRANSICAO'|'SECA'} */ (epoca),
+      meses: daEpoca.map((m) => m.mes).sort((a, b) => a - b),
+      uaMin: Math.min(...ua),
+      uaMax: Math.max(...ua),
+      uaHaMin: Math.min(...uaHa),
+      uaHaMax: Math.max(...uaHa),
+    });
+  }
+  return lista;
 };
 
 /**
  * @typedef {{ origem: 'MEDIDO'|'CADASTRO', ua: number, uaHa: number|null, hectares: number|null,
- *   crescimentoKgHaDia: number|null, pares: number, dias: number, ate: string|null, digitada: number|null }} CapacidadeDoPasto
+ *   crescimentoKgHaDia: number|null, rendimento: number|null, medidoKgHaDia: number|null,
+ *   esperadoKgHaDia: number|null, pares: number, dias: number, ate: string|null, digitada: number|null,
+ *   meses: CapacidadeDoMes[]|null, epocas: CapacidadeDaEpoca[]|null }} CapacidadeDoPasto
  */
 
 /**
- * A capacidade do pasto: a calculada pelo crescimento medido nele; sem ela, a digitada no cadastro; sem as duas, null.
- * @param {{ area: any, medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], hoje: string }} p
+ * A capacidade do pasto no mês de `hoje` (e nos 12 meses seguintes): pelo rendimento medido nele; sem ele, a digitada
+ * no cadastro; sem as duas, null.
+ * @param {{ area: any, cultura?: any, medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], hoje: string }} p
  * @returns {CapacidadeDoPasto | null}
  */
-export const capacidadeDoPasto = ({ area, medidos = [], hoje }) => {
+export const capacidadeDoPasto = ({ area, cultura = null, medidos = [], hoje }) => {
   if (!ehPasto(area)) return null;
   const hectares = hectaresDoPasto(area);
   const digitada = positivo(area?.capacidade_maxima);
-  const crescimento = hectares === null ? null : crescimentoDoPasto({ areaId: area?.id, medidos, hoje });
-  if (crescimento && hectares !== null) {
-    const uaHa = (crescimento.kgMsHaDia * EFICIENCIA_PASTEJO) / KG_MS_POR_UA_DIA;
+  const capim = cultura ?? area?.cultura ?? null;
+  const rendimento = hectares === null ? null : rendimentoDoPasto({ areaId: area?.id, cultura: capim, medidos, hoje });
+  if (rendimento && hectares !== null) {
+    const meses = capacidadeNosMeses({ cultura: capim, fator: rendimento.fator, hectares, desde: mesDoDia(hoje) ?? 1 });
+    const agora = meses[0];
     return {
       origem: 'MEDIDO',
-      ua: uaHa * hectares,
-      uaHa,
+      ua: agora.ua,
+      uaHa: agora.uaHa,
       hectares,
-      crescimentoKgHaDia: crescimento.kgMsHaDia,
-      pares: crescimento.pares,
-      dias: crescimento.dias,
-      ate: crescimento.ate,
+      crescimentoKgHaDia: agora.kgMsHaDia,
+      rendimento: rendimento.fator,
+      medidoKgHaDia: rendimento.medidoKgHaDia,
+      esperadoKgHaDia: rendimento.esperadoKgHaDia,
+      pares: rendimento.pares,
+      dias: rendimento.dias,
+      ate: rendimento.ate,
       digitada,
+      meses,
+      epocas: capacidadePorEpoca(meses),
     };
   }
   if (digitada !== null) {
-    return { origem: 'CADASTRO', ua: digitada, uaHa: hectares === null ? null : digitada / hectares, hectares, crescimentoKgHaDia: null, pares: 0, dias: 0, ate: null, digitada };
+    return {
+      origem: 'CADASTRO', ua: digitada, uaHa: hectares === null ? null : digitada / hectares, hectares, crescimentoKgHaDia: null,
+      rendimento: null, medidoKgHaDia: null, esperadoKgHaDia: null, pares: 0, dias: 0, ate: null, digitada, meses: null, epocas: null,
+    };
   }
   return null;
 };
 
 /**
  * A capacidade de cada pasto da fazenda (para o mapa e os Insights): só os pastos com capacidade entram.
- * @param {{ areas: any[], medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], hoje: string }} p
+ * D-PROD-470: a cultura de cada pasto (a curva do capim) vem de `culturas` pelo `cultura_id`, ou da própria área.
+ * @param {{ areas: any[], culturas?: any[], medidos?: import('./crescimentoDaFazenda').CrescimentoMedido[], hoje: string }} p
  * @returns {Record<string, CapacidadeDoPasto>}
  */
-export const capacidadesDaFazenda = ({ areas, medidos = [], hoje }) => {
+export const capacidadesDaFazenda = ({ areas, culturas = [], medidos = [], hoje }) => {
   /** @type {Record<string, CapacidadeDoPasto>} */
   const porArea = {};
   if (!ehDiaValido(hoje)) return porArea;
+  const culturasPorId = new Map((Array.isArray(culturas) ? culturas : []).filter((c) => c?.id).map((c) => [String(c.id), c]));
   for (const area of Array.isArray(areas) ? areas : []) {
     if (!area?.id) continue;
-    const cap = capacidadeDoPasto({ area, medidos, hoje });
+    const cultura = (area.cultura_id ? culturasPorId.get(String(area.cultura_id)) : null) ?? area.cultura ?? null;
+    const cap = capacidadeDoPasto({ area, cultura, medidos, hoje });
     if (cap) porArea[String(area.id)] = cap;
   }
   return porArea;
 };
 
-/** O que falta para calcular a capacidade do pasto, em uma frase (para a dica e o painel). */
+/** O que falta para calcular a capacidade do pasto sem nenhuma medição, em uma frase (para a dica e o painel). */
 export const TEXTO_SEM_CAPACIDADE = `Sem medição: meça o pasto 2 vezes, de ${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias uma da outra, ou digite a capacidade no cadastro do pasto.`;
+
+/**
+ * D-PROD-470 — o que falta para o pasto ter capacidade, pelas medições dele (régua, no último ano):
+ *  - nenhuma: `TEXTO_SEM_CAPACIDADE`;
+ *  - com medição: a janela da próxima (de 14 a 60 dias depois da última), com as datas;
+ *  - a última passou de 60 dias: medir hoje e de novo de 14 a 60 dias depois.
+ * @param {{ areaId: unknown, medicoes?: any[], hoje: string }} p
+ * @returns {{ texto: string, medicoes: number, ultima: string|null }}
+ */
+export const faltaParaCapacidade = ({ areaId, medicoes = [], hoje }) => {
+  let n = 0;
+  let ultima = '';
+  for (const m of Array.isArray(medicoes) ? medicoes : []) {
+    if (!m || String(m.area_id) !== String(areaId) || m.metodo !== 'REGUA') continue;
+    const dia = String(m.data_medicao ?? '').slice(0, 10);
+    if (!ehDiaValido(dia) || !ehDiaValido(hoje)) continue;
+    const idade = diasEntre(dia, hoje);
+    if (idade === null || idade < 0 || idade > DIAS_CRESCIMENTO) continue;
+    n += 1;
+    if (dia > ultima) ultima = dia;
+  }
+  if (!n) return { texto: TEXTO_SEM_CAPACIDADE, medicoes: 0, ultima: null };
+  const de = somarDias(ultima, DIAS_PAR_MINIMO);
+  const ate = somarDias(ultima, DIAS_PAR_MAXIMO);
+  if (hoje > ate) {
+    return {
+      texto: `A última medição (${formatarDia(ultima)}) passou de ${DIAS_PAR_MAXIMO} dias: meça hoje e de novo de ${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias depois para saber quanto o capim cresce.`,
+      medicoes: n,
+      ultima,
+    };
+  }
+  return {
+    texto: `Falta a 2ª medição: meça de novo entre ${formatarDia(de)} e ${formatarDia(ate)} (${DIAS_PAR_MINIMO} a ${DIAS_PAR_MAXIMO} dias depois da de ${formatarDia(ultima)}) para saber quanto o capim cresce.`,
+    medicoes: n,
+    ultima,
+  };
+};
 
 /**
  * Situação da lotação pela % da capacidade (as mesmas faixas de antes): até 70% "baixa", até 110% "ideal", acima
