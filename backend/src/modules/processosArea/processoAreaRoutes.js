@@ -6,6 +6,7 @@
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
+import { carregarAutorizacao, telaPermite, TELAS } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoqueRegras.js';
 import { opcoesProdutos, opcoesLocais } from '../estoqueEntradas/entradaEstoqueService.js';
@@ -251,9 +252,36 @@ const ETAPA_SEM_CORPO_SCHEMA = { params: ID_ETAPA };
 /** @param {unknown} valor @returns {any} */
 const comoObjeto = (valor) => valor ?? {};
 
+/** ATIVIDADES-F1 — os campos com valor em R$ nas respostas de processo. */
+export const CAMPOS_DE_VALOR = Object.freeze(['custo', 'custo_unitario', 'valor_total']);
+
+/**
+ * ATIVIDADES-F1 — a mesma resposta sem nenhum campo de valor, em qualquer profundidade.
+ * @param {unknown} valor @returns {any}
+ */
+export const semValores = (valor) => {
+  if (Array.isArray(valor)) return valor.map(semValores);
+  if (valor === null || typeof valor !== 'object' || valor instanceof Date) return valor;
+  /** @type {Record<string, unknown>} */
+  const saida = {};
+  for (const [chave, v] of Object.entries(valor)) if (!CAMPOS_DE_VALOR.includes(chave)) saida[chave] = semValores(v);
+  return saida;
+};
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarProcessoAreaRoutes = async (app) => {
   const guarda = GUARDAS.processoArea;
+
+  // ATIVIDADES-F1 — os valores em R$ só saem para quem tem "ver custos" na tela Processos (ou é administrador).
+  // Vale para toda resposta de processo (lista, criar, editar, lançar…); as opções do formulário não têm valor.
+  app.addHook('preSerialization', async (request, reply, payload) => {
+    if (reply.statusCode >= 400) return payload;
+    const rota = request.routeOptions?.url ?? '';
+    if (!rota.startsWith('/processos-area') || rota.startsWith('/processos-area/opcoes')) return payload;
+    if (payload === null || typeof payload !== 'object') return payload;
+    const aut = await carregarAutorizacao(request.contexto);
+    return telaPermite(aut, TELAS.PROCESSOS_AREA, 'ver_custo') ? payload : semValores(payload);
+  });
 
   // Leitura para qualquer usuário logado, como /modelos-processo.
   // ATIVIDADES-E1 — as opções do formulário (produtos ativos da fazenda, com as conversões; depósitos ativos). Leitura

@@ -46,13 +46,24 @@ vi.mock("@/hooks/useGestaoSessao", () => ({ useEmpresaRealSelecionadaId: () => "
 
 import FormularioProcessoArea from "@/components/processos-area/FormularioProcessoArea";
 import DialogoCancelarProcesso from "@/components/processos-area/DialogoCancelarProcesso";
-import { PROCESSOS_AREA_COLUNAS, getProcessoAreaFieldValue } from "@/components/processos-area/TabelaProcessosArea";
+import {
+  PROCESSOS_AREA_COLUNAS,
+  colunasDosProcessos,
+  compararProcessosParaOrdenar,
+  getProcessoAreaFieldValue,
+} from "@/components/processos-area/TabelaProcessosArea";
+import DialogoCustoPorPasto from "@/components/processos-area/DialogoCustoPorPasto";
+import { ACTION_LABELS, EXTRA_ACTION_KEYS_BY_PAGE } from "@/lib/permissions";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   FILTRO_TODOS,
   SITUACAO_FILTRO_OPCOES,
   SITUACAO_FILTRO_PADRAO,
+  algumTemCusto,
   areaServeParaModelo,
   areasQueServem,
+  custoPorPasto,
   filtrarProcessos,
 } from "@/components/processos-area/opcoesProcessoArea";
 import EtapasDoProcesso from "@/components/processos-area/EtapasDoProcesso";
@@ -914,5 +925,128 @@ describe("ATIVIDADES-E2 — Lançar com máquina e mão de obra", () => {
     render(<EtapasDoProcesso processo={comRecursos} acoes={acoesMock()} />);
     expect(screen.getByTestId("processo-etapa-0-apontamento-0-maquinas").textContent).toBe("TRATOR + GRADE: 1000 → 1008,5 h");
     expect(screen.getByTestId("processo-etapa-0-apontamento-0-mao-de-obra").textContent).toBe("JOÃO: 1 diária · ANA: 6,5 h");
+  });
+});
+
+describe("ATIVIDADES-F1 — custo (só com a permissão ver_custo, que o servidor aplica)", () => {
+  const limpo = (t) => String(t ?? "").replace(/\s/g, " ");
+  const CUSTO = { produtos: 225, maquinas: 1275, mao_de_obra: 360, total: 1860, por_ha: 46.5, linhas_sem_custo: 1 };
+  const comCusto = () => ({
+    ...PD,
+    area_id: "a1",
+    area_tamanho_ha: 40,
+    custo: CUSTO,
+    etapas: PD.etapas.map((e, n) =>
+      n === 0
+        ? {
+            ...e,
+            custo: { ...CUSTO, por_ha: undefined },
+            apontamentos: (e.apontamentos ?? []).map((a, k) => (k === 0 ? { ...a, custo: { produtos: 0, maquinas: 1275, mao_de_obra: 360, total: 1635, linhas_sem_custo: 1 } } : { ...a, custo: { produtos: 225, maquinas: 0, mao_de_obra: 0, total: 225, linhas_sem_custo: 0 } })),
+          }
+        : e,
+    ),
+  });
+
+  it("colunas Custo e R$/ha só quando o servidor manda o custo; ordenam pelo valor", () => {
+    expect(colunasDosProcessos(false).map((c) => c.id)).not.toContain("custo_total");
+    expect(colunasDosProcessos(true).map((c) => c.id)).toEqual([...PROCESSOS_AREA_COLUNAS.map((c) => c.id), "custo_total", "custo_por_ha"]);
+    expect(limpo(getProcessoAreaFieldValue(comCusto(), "custo_total"))).toBe("R$ 1.860,00");
+    expect(limpo(getProcessoAreaFieldValue(comCusto(), "custo_por_ha"))).toBe("R$ 46,50");
+    expect(getProcessoAreaFieldValue(PD, "custo_total")).toBe("");
+    expect(compararProcessosParaOrdenar({ custo: { total: 10 } }, { custo: { total: 9 } }, "custo_total")).toBeGreaterThan(0);
+    expect(algumTemCusto([PD])).toBe(false);
+    expect(algumTemCusto([PD, comCusto()])).toBe(true);
+  });
+
+  it("o processo mostra o resumo (total, R$/ha, rateio, linhas sem custo), o custo da etapa e de cada lançamento", () => {
+    render(<EtapasDoProcesso processo={comCusto()} acoes={acoesMock()} />);
+    expect(limpo(screen.getByTestId("processo-custo-total").textContent)).toBe("R$ 1.860,00");
+    expect(limpo(screen.getByTestId("processo-custo-por-ha").textContent)).toBe("R$ 46,50/ha");
+    expect(limpo(screen.getByTestId("processo-custo-partes").textContent)).toBe(
+      "Produtos R$ 225,00 · Máquinas R$ 1.275,00 · Mão de obra R$ 360,00",
+    );
+    expect(screen.getByTestId("processo-custo-sem-custo").textContent).toBe("1 linha sem custo cadastrado");
+    expect(limpo(screen.getByTestId("processo-area-etapa-0-custo").textContent)).toBe("Custo da etapa: R$ 1.860,00");
+    expect(limpo(screen.getByTestId("processo-etapa-0-apontamento-0-custo").textContent)).toBe("R$ 1.635,001 linha sem custo cadastrado");
+  });
+
+  it("sem custo na resposta (sem permissão), nada de R$ aparece", () => {
+    render(<EtapasDoProcesso processo={PD} acoes={acoesMock()} />);
+    expect(screen.queryByTestId("processo-custo")).toBeNull();
+    expect(screen.queryByTestId("processo-area-etapa-0-custo")).toBeNull();
+    expect(screen.queryByTestId("processo-etapa-0-apontamento-0-custo")).toBeNull();
+    expect(screen.queryByText("Custo")).toBeNull();
+  });
+
+  it("custo por pasto soma todos os processos da área (cancelado também) e divide pelo tamanho", () => {
+    const linhas = custoPorPasto([
+      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, situacao: "CONCLUIDO", custo: { produtos: 0.1, maquinas: 0, mao_de_obra: 0, total: 0.1, linhas_sem_custo: 0 } },
+      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, situacao: "CANCELADO", custo: { produtos: 0.2, maquinas: 100, mao_de_obra: 0, total: 100.2, linhas_sem_custo: 2 } },
+      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, situacao: "ABERTO", custo: { produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, linhas_sem_custo: 0 } },
+      { area_id: "a3", area_nome: "SEM PERMISSÃO", area_tamanho_ha: 10, situacao: "ABERTO" },
+    ]);
+    expect(linhas).toEqual([
+      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, processos: 2, produtos: 0.3, maquinas: 100, mao_de_obra: 0, total: 100.3, por_ha: 2.51, linhas_sem_custo: 2 },
+      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, processos: 1, produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, por_ha: null, linhas_sem_custo: 0 },
+    ]);
+  });
+
+  it("a janela Custo por pasto lista as áreas e avisa das linhas sem custo", () => {
+    render(<DialogoCustoPorPasto aberto processos={[comCusto()]} onFechar={vi.fn()} />);
+    expect(limpo(screen.getByTestId("custo-por-pasto-0-total").textContent)).toBe("R$ 1.860,00");
+    expect(limpo(screen.getByTestId("custo-por-pasto-0-por-ha").textContent)).toBe("R$ 46,50");
+    expect(screen.getByTestId("custo-por-pasto-aviso")).toBeTruthy();
+  });
+
+  it("a tela mostra as colunas de custo só quando a lista traz custo", async () => {
+    servicos.listarModelosProcesso.mockResolvedValue(MODELOS);
+    servicos.listarAreasDaFazenda.mockResolvedValue(AREAS);
+    servicos.listarProcessosArea.mockResolvedValue([comCusto()]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ProcessosArea />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getAllByText("R$/ha").length).toBeGreaterThan(0));
+    expect(screen.getAllByText((t) => limpo(t) === "R$ 1.860,00").length).toBeGreaterThan(0);
+    cleanup();
+    servicos.listarProcessosArea.mockResolvedValue([PD]);
+    const client2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client2}>
+        <ProcessosArea />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getAllByText("PASTO ABERTO").length).toBeGreaterThan(0));
+    expect(screen.queryByText("R$/ha")).toBeNull();
+  });
+
+  it("a permissão ver_custo de Processos é a mesma no servidor e no navegador", () => {
+    const fonte = readFileSync(resolve(process.cwd(), "backend/src/shared/auth/autorizacaoTela.js"), "utf8");
+    const lista = fonte.match(/ACOES_PROCESSOS_EXTRAS\s*=\s*Object\.freeze\(\[([^\]]*)\]/);
+    expect(lista).toBeTruthy();
+    const servidor = [...lista[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(servidor).toEqual(["ver_custo"]);
+    expect([...EXTRA_ACTION_KEYS_BY_PAGE["pec-processos"]]).toEqual(servidor);
+    expect(ACTION_LABELS.ver_custo).toBe("ver custos (R$)");
+  });
+});
+
+describe("ATIVIDADES-F1 — preferências dos cartões seguem a chave da tela", () => {
+  it("trocar a chave (lista chega com custo) relê os campos salvos na chave nova", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const { useCadastroCardsPrefs } = await import("@/hooks/useCadastroCardsPrefs");
+    localStorage.setItem("chave_teste_custo_cardFields", JSON.stringify(["area_nome", "custo_total"]));
+    localStorage.setItem("chave_teste_custo_cardsPerRow", "2");
+    const { result, rerender } = renderHook(({ chave }) => useCadastroCardsPrefs(chave, ["area_nome", "setor_nome"]), {
+      initialProps: { chave: "chave_teste" },
+    });
+    expect(result.current.cardFields).toEqual(["area_nome", "setor_nome"]);
+    rerender({ chave: "chave_teste_custo" });
+    expect(result.current.cardFields).toEqual(["area_nome", "custo_total"]);
+    expect(result.current.cardsPerRow).toBe(2);
+    localStorage.removeItem("chave_teste_custo_cardFields");
+    localStorage.removeItem("chave_teste_custo_cardsPerRow");
   });
 });

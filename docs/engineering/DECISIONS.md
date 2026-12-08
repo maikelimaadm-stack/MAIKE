@@ -13753,6 +13753,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/topoNativoIosD482.test.jsx` (o cabeçalho comum e o de edição descritos para o sistema; um símbolo para cada ícone; os menus pelo nome do botão e a escolha chamando a ação da página; o toque virando o toque no botão da página; nada é chamado fora do iPhone; build sem o topo volta ao cabeçalho da página; janela por cima esconde e devolve; os nomes do código nativo, do projeto e da página batem; a paridade).
 - **Relatório:** [`MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md`](./MAIKE-IPHONE-TOPO-NATIVO-D482-REPORT.md).
 
+
+## D-PROD-483 — Atividades, fatia F1: custo do processo e do pasto, com a permissão "ver custos"
+
+**Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F ("Pode começar a fatia F") e escolheu o custo "no processo e no pasto" e que os valores apareçam "de acordo com permissões". A fatia F foi dividida: F1 = custo (esta), F2 = carência. PR #577.
+
+> **Numeração:** a `main` indicava `Próxima decisão: D-PROD-482`, reservada pela PR #576; esta ficou com a D-PROD-483. Com a #576 mergeada, o marcador da `main` passou a D-PROD-483, a desta PR. Conferir de novo antes do merge (regra A5).
+
+- **Decisão:** o custo de cada lançamento, etapa e processo é somado na leitura, do que as fatias E1 e E2 já guardam: produto = valor da saída do estoque; máquina = uso × custo de uso guardado na linha; mão de obra = quantidade × custo da hora ou diária guardado na linha. Sem migration.
+- **Resposta:** `custo: { produtos, maquinas, mao_de_obra, total, linhas_sem_custo }` no lançamento, na etapa e no processo; no processo também `por_ha` (total ÷ área trabalhada, nulo sem área). A lista traz o mesmo custo. Linha sem custo entra como zero e é contada; somas em centavos; linha excluída não entra.
+- **Permissão:** nova ação extra `ver_custo` ("ver custos (R$)") em Manejo → Processos (`pec-processos`), sem coluna nova (D-PROD-155). Espelho `ACOES_PROCESSOS_EXTRAS` × `EXTRA_ACTION_KEYS_BY_PAGE`. **O servidor aplica:** sem ela, as respostas de `/processos-area` (fora as opções) saem sem `custo`, `custo_unitario` e `valor_total`. Administrador vê tudo.
+- **Tela:** colunas "Custo" e "R$/ha" na lista; no processo, o resumo (total, R$/ha, produtos · máquinas · mão de obra, linhas sem custo), o custo da etapa e de cada lançamento; janela "Custo por pasto" no menu "Mais", com a soma de todos os processos de cada área (cancelados também) e o R$/ha pelo tamanho da área. Sem custo na resposta, nada de R$ aparece.
+- **Paridade (R14):** o mesmo no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Fora desta fatia:** F2 (carência) e G (Mapa Geral e sem internet).
+- **Relatório:** [`MAIKE-ATIVIDADES-F1-REPORT.md`](./MAIKE-ATIVIDADES-F1-REPORT.md). Contrato: [`MAIKE-ATIVIDADES-F1-CONTRATO.md`](./MAIKE-ATIVIDADES-F1-CONTRATO.md).
+
+
 ## D-PROD-484 — No iPhone, a barra de cima do sistema segue o cabeçalho que está por cima (editor do mapa, janela de dados, pontos em lote)
 
 **Data:** 2026-12-08 · **Origem:** o proprietário testou a compilação 1.0 (15), viu os botões do topo certos nas telas comuns e os modelos antigos em outras, e pediu para ver tela por tela e terminar de organizar botões, filtros, aberturas e listas de opções, menus e toggles · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** **não precisa** (só a página muda; chega pela atualização automática ao build que já tem o topo do sistema)

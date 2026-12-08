@@ -7,6 +7,7 @@ import {
   ETAPA_PULADA,
   formatarData,
   formatarQuantidade,
+  formatarReais,
   rotuloSituacaoEtapa,
   textoDoAtraso,
   textoDoFeito,
@@ -44,6 +45,45 @@ const textoDoGasto = (l) =>
   `${String(l?.produto_nome || "").toUpperCase()} ${numeroBr(l?.quantidade)} ${l?.unidade || ""}`.trim() +
   (l?.local_nome ? ` (${String(l.local_nome).toUpperCase()})` : "");
 
+/** ATIVIDADES-F1 — "2 linhas sem custo cadastrado" (máquina sem custo de uso, pessoa sem custo, produto sem valor). @param {unknown} n */
+const textoSemCusto = (n) => {
+  const q = Number(n ?? 0);
+  if (!(q > 0)) return "";
+  return q === 1 ? "1 linha sem custo cadastrado" : `${q} linhas sem custo cadastrado`;
+};
+
+/**
+ * ATIVIDADES-F1 — o resumo do custo do processo: total, R$/ha e o rateio produto · máquina · mão de obra. Só aparece
+ * quando o servidor mandou o custo (permissão `ver_custo` em Processos).
+ * @param {{ custo: any }} props
+ */
+export function ResumoDoCusto({ custo }) {
+  if (!custo || typeof custo !== "object") return null;
+  const semCusto = textoSemCusto(custo.linhas_sem_custo);
+  return (
+    <div
+      className="mb-2 flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 rounded border border-slate-200 px-2 py-1.5 text-[12px]"
+      data-testid="processo-custo"
+    >
+      <span>
+        Custo <strong className="tabular-nums" data-testid="processo-custo-total">{formatarReais(custo.total) || "R$ 0,00"}</strong>
+      </span>
+      <span className="tabular-nums" data-testid="processo-custo-por-ha">
+        {custo.por_ha === null || custo.por_ha === undefined ? "— /ha" : `${formatarReais(custo.por_ha)}/ha`}
+      </span>
+      <span className="tabular-nums text-[var(--mg-text-2,#475569)]" data-testid="processo-custo-partes">
+        Produtos {formatarReais(custo.produtos) || "R$ 0,00"} · Máquinas {formatarReais(custo.maquinas) || "R$ 0,00"} · Mão de obra{" "}
+        {formatarReais(custo.mao_de_obra) || "R$ 0,00"}
+      </span>
+      {semCusto ? (
+        <span className="text-[11px] text-amber-700" data-testid="processo-custo-sem-custo">
+          {semCusto}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * ATIVIDADES-D — as etapas do processo gravado, com o que foi lançado. Tudo vem pronto do servidor: a situação de cada
  * etapa, a data prevista, o "Feito", o atraso e o que cada uma pode (`pode.lancar`, `pode.pular`, `pode.reabrir`,
@@ -69,6 +109,8 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
   const podeEditar = Boolean(acoes) && processo?.pode_editar_apontamentos === true;
   const podeExcluir = Boolean(acoes) && processo?.pode_excluir_apontamentos === true;
   const areaTrabalhada = processo?.area_trabalhada_ha;
+  // ATIVIDADES-F1 — o servidor só manda os valores a quem pode ver custo.
+  const comCusto = Boolean(processo?.custo && typeof processo.custo === "object");
 
   if (etapas.length === 0) {
     return (
@@ -82,6 +124,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
 
   return (
     <section className="col-span-12 min-w-0" aria-label="Etapas do processo" data-testid="processo-area-etapas">
+      {comCusto ? <ResumoDoCusto custo={processo.custo} /> : null}
       {acoes && proxima?.pode?.lancar ? (
         <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
           <button
@@ -134,6 +177,11 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                       {Array.isArray(etapa?.produtos_previstos) && etapa.produtos_previstos.length ? (
                         <span className="block text-[11px] normal-case text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-previstos`}>
                           Previsto: {etapa.produtos_previstos.map(textoDoPrevisto).join(" · ")}
+                        </span>
+                      ) : null}
+                      {comCusto && apontamentos.length && etapa?.custo ? (
+                        <span className="block text-[11px] normal-case tabular-nums text-[var(--mg-text-2,#475569)]" data-testid={`processo-area-etapa-${n}-custo`}>
+                          Custo da etapa: {formatarReais(etapa.custo.total) || "R$ 0,00"}
                         </span>
                       ) : null}
                     </td>
@@ -219,6 +267,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                               <th className="py-0.5 pr-2 font-medium">Quantidade</th>
                               <th className="py-0.5 pr-2 font-medium">Quem</th>
                               <th className="py-0.5 pr-2 font-medium">Observação</th>
+                              {comCusto ? <th className="py-0.5 pr-2 text-right font-medium">Custo</th> : null}
                               {podeEditar || podeExcluir ? (
                                 <th className="py-0.5"><span className="sr-only">Ações do lançamento</span></th>
                               ) : null}
@@ -251,6 +300,14 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                     </span>
                                   ) : null}
                                 </td>
+                                {comCusto ? (
+                                  <td className="py-0.5 pr-2 text-right tabular-nums whitespace-nowrap" data-testid={`processo-etapa-${n}-apontamento-${k}-custo`}>
+                                    {formatarReais(a?.custo?.total) || "—"}
+                                    {Number(a?.custo?.linhas_sem_custo ?? 0) > 0 ? (
+                                      <span className="block text-[11px] text-amber-700">{textoSemCusto(a.custo.linhas_sem_custo)}</span>
+                                    ) : null}
+                                  </td>
+                                ) : null}
                                 {podeEditar || podeExcluir ? (
                                   <td className="py-0.5">
                                     <div className="flex flex-wrap justify-end gap-1">

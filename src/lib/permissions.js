@@ -15,6 +15,8 @@ export const ACTION_LABELS = {
   inativar: "inativar ou reativar registros",
   // D-PROD-257 — Estoque → Entradas.
   entrada: "lançar e excluir entradas de estoque",
+  // ATIVIDADES-F1 — Manejo → Processos.
+  ver_custo: "ver custos (R$)",
 };
 
 /**
@@ -45,6 +47,9 @@ export const EXTRA_ACTION_KEYS_BY_PAGE = Object.freeze({
   // D-PROD-264: `saida` — saída manual (custo médio) e motivos de saída.
   // D-PROD-272: `ajuste` — ajuste de inventário.
   "sup-estoque": Object.freeze(["entrada", "saida", "ajuste"]),
+  // ATIVIDADES-F1 — Processos: `ver_custo` (custo do processo, da etapa, do lançamento e por pasto; sem ela o servidor
+  // tira os valores da resposta). Espelho de `ACOES_PROCESSOS_EXTRAS`.
+  "pec-processos": Object.freeze(["ver_custo"]),
 });
 
 /** @param {string} pageId @returns {readonly string[]} */
