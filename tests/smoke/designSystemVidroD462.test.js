@@ -53,16 +53,12 @@ describe("V1: arquivo e higiene", () => {
 });
 
 describe("V2: vidro nas barras flutuantes (e, desde a D-PROD-473, nas opções, folhas e janelas)", () => {
-  const BARRAS = [
-    "header.mk-topnav-header",
-    "nav.mk-topnav",
-    "header.mk-topnav-header > .mk-mhdr",
-    ".mk-tabbar",
-  ];
+  // D-PROD-478: o cabeçalho do celular não é mais barra (os botões dele são gotas de vidro soltas)
+  const BARRAS = ["header.mk-topnav-header", "nav.mk-topnav", ".mk-tabbar"];
   // D-PROD-473: as opções, a folha de baixo e as janelas
   const OPCOES = [".mk-menu", ".mk-select", ".mk-sheet", ".ds-janela"];
   // D-PROD-476: os botões de vidro
-  const BOTOES = [".mk-dial__rotulo", ".mk13-btn", ".mk-mapa-resumo"];
+  const BOTOES = [".mk-dial__rotulo", ".mk13-btn", ".mk-mapa-resumo", ".mk-mhdr__back > span"];
   it("todo backdrop-filter que desfoca está numa das barras ou nas opções, folhas e janelas", () => {
     const comVidro = regras(limpo).filter((r) => /backdrop-filter:\s*var\(--ds-blur/.test(r.corpo));
     expect(comVidro.length).toBeGreaterThanOrEqual(BARRAS.length);
@@ -75,7 +71,7 @@ describe("V2: vidro nas barras flutuantes (e, desde a D-PROD-473, nas opções, 
       expect(barra || opcao || botao).toBe(true);
     }
   });
-  it("valores do G3: cabeçalho/menu --ds-vidro, cabeçalho do celular --ds-vidro-barra; o par Cancelar/Salvar sem fundo atrás", () => {
+  it("valores do G3: cabeçalho/menu --ds-vidro; cabeçalho do celular sem barra (D-PROD-478); o par Cancelar/Salvar sem fundo atrás", () => {
     const corpo = (/** @type {string} */ trecho) => regras(limpo).find((r) => r.seletor.includes(trecho))?.corpo ?? "";
     expect(corpo(":where(header.mk-topnav-header)")).toContain("background: var(--ds-vidro) !important");
     // D-PROD-462 (ajuste do topo): cabeçalho colado no topo e nas laterais (raio 0); menu colado embaixo,
@@ -86,8 +82,9 @@ describe("V2: vidro nas barras flutuantes (e, desde a D-PROD-473, nas opções, 
     // sem a pílula atrás do par Cancelar/Salvar no computador e no tablet (pedido do proprietário)
     expect(limpo).not.toContain(".ds-barra-acoes");
     expect(ler("src/components/cadastro/base1/CadastroListaChrome.jsx")).not.toContain("ds-barra-acoes");
-    expect(corpo("> .mk-mhdr")).toContain("background: var(--ds-vidro-barra) !important");
-    expect(corpo("> .mk-mhdr")).toContain("border-radius: var(--ds-r-header-cel)");
+    expect(corpo("> .mk-mhdr")).toContain("background: transparent !important");
+    expect(corpo("> .mk-mhdr")).toContain("box-shadow: none !important");
+    expect(corpo(".mk-mhdr__back > span")).toContain("background: var(--ds-vidro-botao) !important");
   });
 });
 

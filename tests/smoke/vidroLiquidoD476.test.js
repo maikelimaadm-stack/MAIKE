@@ -41,12 +41,12 @@ const alfa = (/** @type {string} */ css, /** @type {string} */ token) => {
 };
 
 describe("L1: tokens", () => {
-  it("barras bem mais transparentes no claro e no escuro (menus continuam firmes)", () => {
+  it("barras bem mais transparentes no claro e no escuro (menus legíveis; mais líquidos desde a D-PROD-478)", () => {
     for (const css of [claro, escuro]) {
       expect(alfa(css, "--ds-vidro")).toBeLessThanOrEqual(0.6);
       expect(alfa(css, "--ds-vidro-barra")).toBeLessThanOrEqual(0.5);
       expect(alfa(css, "--ds-vidro-baixo")).toBeLessThanOrEqual(0.56);
-      expect(alfa(css, "--ds-vidro-menu")).toBeGreaterThanOrEqual(0.8);
+      expect(alfa(css, "--ds-vidro-menu")).toBeGreaterThanOrEqual(0.6);
     }
   });
   it("botões de vidro, borda de luz, lente e sombra do vidro nos dois temas", () => {
@@ -67,22 +67,20 @@ describe("L1: tokens", () => {
 });
 
 describe("L2: barras", () => {
-  it("cabeçalho e menu do computador e cabeçalho do celular: desfoque numa camada atrás (::before)", () => {
-    for (const s of [":where(header.mk-topnav-header)", ":where(nav.mk-topnav)", ":where(header.mk-topnav-header > .mk-mhdr)"]) {
+  it("cabeçalho e menu do computador: desfoque numa camada atrás (::before)", () => {
+    for (const s of [":where(header.mk-topnav-header)", ":where(nav.mk-topnav)"]) {
       const corpo = bloco(vidro, [s, CINCO_IDS]);
       expect(corpo).toContain("isolation: isolate");
       expect(corpo).not.toMatch(/backdrop-filter:\s*var/);
     }
     const camadaTopo = bloco(vidro, [":where(header.mk-topnav-header, nav.mk-topnav)", "::before"]);
-    const camadaCel = bloco(vidro, [":where(header.mk-topnav-header > .mk-mhdr)", "::before"]);
-    for (const c of [camadaTopo, camadaCel]) {
-      expect(c).toContain("z-index: -1");
-      expect(c).toContain("inset: 0");
-      expect(c).toContain("border-radius: inherit");
-      expect(c).toContain("pointer-events: none");
-      expect(c).toContain("backdrop-filter: var(--ds-blur)");
-    }
-    expect(bloco(vidro, [":where(header.mk-topnav-header > .mk-mhdr)", CINCO_IDS])).toContain("border: 1px solid var(--ds-vidro-brilho) !important");
+    expect(camadaTopo).toContain("z-index: -1");
+    expect(camadaTopo).toContain("inset: 0");
+    expect(camadaTopo).toContain("border-radius: inherit");
+    expect(camadaTopo).toContain("pointer-events: none");
+    expect(camadaTopo).toContain("backdrop-filter: var(--ds-blur)");
+    // D-PROD-478: o cabeçalho do celular deixou de ser um cartão de vidro (tests/smoke/efeitoLiquidoD478.test.js)
+    expect(vidro).not.toContain(":where(header.mk-topnav-header > .mk-mhdr):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before");
   });
   it("barra de baixo: cápsula de vidro solta das bordas, a caixa da barra não muda", () => {
     const barra = bloco(vidro, [":where(.mk-tabbar)", CINCO_IDS + " {"].map((t) => t.replace(" {", "")));
@@ -127,9 +125,10 @@ describe("L4: toque como no iPhone", () => {
     expect(quadro("ds-apagar")).toMatch(/to \{\s*opacity: var\(--ds-toque-opacidade, 0\.4\);/);
     expect(quadro("ds-acender")).toMatch(/from \{\s*opacity: var\(--ds-toque-opacidade, 0\.4\);/);
     expect(quadro("ds-acender")).not.toMatch(/\bto \{/);
-    expect(quadro("ds-inchar")).toMatch(/to \{\s*scale: var\(--ds-escala-inchar, 1\.12\);/);
-    expect(quadro("ds-desinchar")).not.toMatch(/\bto \{/);
-    for (const n of ["ds-apagar", "ds-acender", "ds-inchar", "ds-desinchar"]) expect(quadro(n)).not.toMatch(/transform:/);
+    // D-PROD-478: o botão de vidro passou a inchar e balançar como gota (ds-gota-apertar / ds-gota-soltar)
+    expect(quadro("ds-gota-apertar")).toMatch(/to \{\s*scale: calc\(var\(--ds-escala-inchar, 1\.12\) \+ 0\.03\) calc\(var\(--ds-escala-inchar, 1\.12\) - 0\.03\);/);
+    expect(quadro("ds-gota-soltar")).toMatch(/100% \{\s*scale: 1 1;/);
+    for (const n of ["ds-apagar", "ds-acender", "ds-gota-apertar", "ds-gota-soltar"]) expect(quadro(n)).not.toMatch(/transform:/);
   });
   it("todo botão escurece na hora e clareia devagar", () => {
     expect(bloco(movimento, [':where([data-ds-toque="aperta"])'])).toContain("animation: ds-apagar var(--ds-dur-apagar) ease-out forwards !important");
@@ -137,7 +136,8 @@ describe("L4: toque como no iPhone", () => {
     expect(claro).toMatch(/--ds-dur-apagar:\d+ms; --ds-dur-acender:(\d+)ms;/);
     const acender = Number(claro.match(/--ds-dur-acender:(\d+)ms/)?.[1]);
     const soltar = Number(claro.match(/--ds-dur-soltar:(\d+)ms/)?.[1]);
-    expect(VOLTA_MS).toBeGreaterThanOrEqual(Math.max(acender, soltar));
+    const gota = Number(claro.match(/--ds-dur-gota-soltar:(\d+)ms/)?.[1]);
+    expect(VOLTA_MS).toBeGreaterThanOrEqual(Math.max(acender, soltar, gota));
   });
   it("grande escurece menos e encolhe um pouco", () => {
     const leve = bloco(movimento, [":where([data-ds-toque-leve])", CINCO_IDS]);
@@ -145,10 +145,10 @@ describe("L4: toque como no iPhone", () => {
     expect(leve).toContain("--ds-escala-apertar: 0.98");
     expect(bloco(movimento, [':where([data-ds-toque-leve][data-ds-toque="aperta"])'])).toMatch(/ds-apagar[\s\S]*ds-apertar/);
   });
-  it("vidro: cresce como bolha e clareia; volta com a mola", () => {
+  it("vidro: incha como gota e clareia; ao soltar balança até assentar (D-PROD-478)", () => {
     const aperta = bloco(movimento, [".mk13-btn", '[data-ds-toque="aperta"]' + CINCO_IDS]);
-    expect(aperta).toContain("animation: ds-inchar var(--ds-dur-apertar) ease-out forwards !important");
-    expect(bloco(movimento, [".mk13-btn", '[data-ds-toque="solta"]'])).toContain("animation: ds-desinchar var(--ds-dur-soltar) var(--ds-mola) both !important");
+    expect(aperta).toContain("animation: ds-gota-apertar var(--ds-dur-apertar) ease-out forwards !important");
+    expect(bloco(movimento, [".mk13-btn", '[data-ds-toque="solta"]'])).toContain("animation: ds-gota-soltar var(--ds-dur-gota-soltar) var(--ds-curva-gota) both !important");
     expect(bloco(movimento, [".mk13-btn", ':not([aria-pressed="true"]):not(.is-on)'])).toContain("background: var(--ds-vidro-aceso) !important");
     for (const c of [".mk-mhdr__back", ".mk-tabbar__item", ".mk-mapa-regua"]) expect(movimento).toContain(c);
   });

@@ -3,8 +3,8 @@
  * Barras flutuantes (valores do G3, tokens em ds-tokens.css):
  *   1. cabeçalho do computador (header.mk-topnav-header, >= 1024px): --ds-vidro + --ds-blur, colado no topo;
  *   2. menu superior (nav.mk-topnav, >= 1024px): --ds-vidro + --ds-blur, raio --ds-r-nav, sombra --ds-s-barra;
- *   3. celular (< 768px): cabeçalho .mk-mhdr (cartão de vidro --ds-vidro-barra + --ds-blur, raio
- *      --ds-r-header-cel) e barra de baixo da navegação (.mk-tabbar, --ds-vidro-baixo).
+ *   3. celular (< 768px): cabeçalho .mk-mhdr sem barra, com os botões soltos em gotas de vidro (D-PROD-478), e
+ *      barra de baixo da navegação (.mk-tabbar, cápsula --ds-vidro-baixo).
  * O par Cancelar/Salvar NÃO tem fundo atrás (pedido do proprietário: sem a pílula branca): no computador e no
  * tablet os botões ficam como antes do DS. No celular, o registro em edição salva e descarta só pelo ✓ e pelo ✕
  * do cabeçalho, lá em cima (D-PROD-467): não há par Cancelar/Salvar embaixo.
@@ -129,24 +129,30 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     background: transparent !important;
     box-shadow: none !important;
   }
+  /* D-PROD-478 (efeito líquido): o cabeçalho do celular NÃO tem barra atrás. O título fica solto sobre a tela e
+     cada botão (voltar, usuário, ✕, ações) é uma gota de vidro separada: fundo claro translúcido, borda de luz,
+     sombra do vidro e desfoque próprios. O ✓ Salvar continua verde (é a ação da tela). */
   :where(header.mk-topnav-header > .mk-mhdr):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
-    position: relative;
-    isolation: isolate;
     margin: 8px 10px 0 !important;
-    border: 1px solid var(--ds-vidro-brilho) !important;
-    border-radius: var(--ds-r-header-cel) !important;
-    background: var(--ds-vidro-barra) !important;
-    box-shadow: var(--ds-s-vidro) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
   }
-  :where(header.mk-topnav-header > .mk-mhdr):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    -webkit-backdrop-filter: var(--ds-blur);
-    backdrop-filter: var(--ds-blur);
+  :where(
+    .mk-mhdr__back > span,
+    .mk-mhdr .mk-ui-button,
+    .mk-mhdr__round:not(.mk-mhdr__round--salvar)
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border: 1px solid var(--ds-vidro-brilho) !important;
+    background: var(--ds-vidro-botao) !important;
+    box-shadow: var(--ds-s-vidro) !important;
+    -webkit-backdrop-filter: var(--ds-blur-botao);
+    backdrop-filter: var(--ds-blur-botao);
+  }
+  :where(.mk-mhdr__round--salvar):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border: 1px solid var(--ds-vidro-brilho) !important;
+    box-shadow: var(--ds-s-vidro) !important;
   }
   /* D-PROD-476: a barra de baixo vira uma cápsula de vidro solta das bordas, com a borda de luz; em volta dela o
      conteúdo aparece. A caixa da barra (altura, folga da área segura --mk-tabbar-fundo) não muda: quem se posiciona
