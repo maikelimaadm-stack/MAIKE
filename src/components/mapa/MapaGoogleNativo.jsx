@@ -29,6 +29,7 @@ import {
   zoomDoGoogle,
   zoomDoMapLibre,
 } from "@/lib/mapaNativo/mapaGoogleNativo.js";
+import { religarMapaGoogleNoIos } from "@/lib/mapaNativo/religarMapaIos.js";
 import { criarMapaGoogleWeb } from "@/lib/mapaNativo/mapaGoogleWeb.js";
 import { marcarTempoDeAbertura } from "@/lib/app/temposDeAbertura";
 import { criarCamadaDeImagens, projetarNaCamera } from "@/lib/mapaNativo/camadaDeImagens.js";
@@ -600,7 +601,12 @@ export default function MapaGoogleNativo({ areas, areasDaFazenda, areasCarregada
     }
     const fechar = abrirJanelaParaOMapa(elRef.current);
     mapa?.enableTouch().catch(() => {});
-    return fechar;
+    // iOS: o WebKit pode recriar o scroll do mapa escondido; religa o mapa nativo ao contêiner (só no iOS)
+    const cancelarReligar = religarMapaGoogleNoIos(mapa, elRef.current);
+    return () => {
+      cancelarReligar();
+      fechar?.();
+    };
   }, [pronto, ativo]);
 
   // D-PROD-385: com o editor aberto, o app pede a câmera a cada quadro (só então: fora do editor ela não é pedida,

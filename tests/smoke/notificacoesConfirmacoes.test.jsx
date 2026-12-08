@@ -25,9 +25,10 @@ const arquivos = (dir) =>
   });
 
 describe("sem confirm/alert do navegador (D-PROD-121)", () => {
-  it("nenhum window.confirm, confirm() ou alert() em src/ (fora do fallback do maikeConfirmar)", () => {
+  it("nenhum window.confirm, confirm() ou alert() em src/ (fora do fallback do maikeConfirmar e do helper centralizado dialogoNativo)", () => {
+    // dialogoNativo.js é o único lugar que chama window.confirm/alert/prompt na web (no app usa o plugin Dialog).
     const ruins = arquivos("src")
-      .filter((p) => !p.endsWith("maikeConfirmar.js") && !p.includes(join("components", "ui")))
+      .filter((p) => !p.endsWith("maikeConfirmar.js") && !p.endsWith("dialogoNativo.js") && !p.includes(join("components", "ui")))
       .filter((p) => /(^|[^.\w])(confirm|alert)\(|window\.(confirm|alert)\(/m.test(readFileSync(p, "utf8")));
     expect(ruins).toEqual([]);
   });

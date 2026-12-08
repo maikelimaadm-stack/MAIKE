@@ -1,5 +1,5 @@
 {
-  "$comentario": "D-PROD-445 (R14): o que vale no app vale no site, no computador e no celular. Só os arquivos abaixo podem perguntar se a tela roda no app (Capacitor), e só por um motivo do aparelho: armazenamento, botão voltar, atualização do app, sessão guardada, avisos do sistema, o desenho do mapa nativo e o satélite guardado para usar sem internet. Regra de negócio, tela, formulário, configuração e gesto NUNCA mudam por plataforma. Arquivo novo aqui só com decisão própria. Gate: gate:paridade-app-site.",
+  "$comentario": "D-PROD-445 (R14): o que vale no app vale no site, no computador e no celular. Só os arquivos abaixo podem perguntar se a tela roda no app (Capacitor), e só por um motivo do aparelho: armazenamento, botão voltar, atualização do app, sessão guardada, avisos do sistema, o desenho do mapa nativo, o satélite guardado para usar sem internet e os controles do sistema no iPhone (D-PROD-461: área do relógio, seletor de data, lista de opções, caixas de aviso, vibração; a IA desligada no iPhone por decisão do dono). Regra de negócio, tela, formulário, configuração e gesto NUNCA mudam por plataforma. Arquivo novo aqui só com decisão própria. Gate: gate:paridade-app-site.",
   "permitidos": [
     { "arquivo": "src/config/runtimeConfig.js", "motivo": "define isAppNativo() e o canal do app (teste/oficial)" },
     { "arquivo": "src/main.jsx", "motivo": "liga o botão voltar do Android e a atualização automática do app" },
@@ -18,6 +18,14 @@
     { "arquivo": "src/lib/mapaNativo/mapaGoogleNativo.js", "motivo": "o mesmo mapa do Google: SDK nativo no app, Maps JavaScript API no site; o número do APK" },
     { "arquivo": "src/lib/mapaNativo/camadaNativa.js", "motivo": "desenho dos ícones pela camada nativa do Android" },
     { "arquivo": "src/components/mapa/MapaGoogleNativo.jsx", "motivo": "liga o mapa nativo do app ou o do site, com os mesmos ícones, toques e arrasto" },
-    { "arquivo": "src/components/mapa/useMarcadoresGoogle.js", "motivo": "adianta as imagens dos nomes para o mapa nativo (só velocidade)" }
+    { "arquivo": "src/components/mapa/useMarcadoresGoogle.js", "motivo": "adianta as imagens dos nomes para o mapa nativo (só velocidade)" },
+    { "arquivo": "src/lib/nativo/escolhaNativaIos.js", "motivo": "D-PROD-461: define ehIos() e abre a lista de opções do sistema do iPhone (a mesma escolha, desenhada pelo aparelho)" },
+    { "arquivo": "src/lib/nativo/useEscolhaNativaIos.js", "motivo": "D-PROD-461: decide se a escolha curta abre na lista de opções do sistema do iPhone" },
+    { "arquivo": "src/lib/nativo/dataNativaIos.js", "motivo": "D-PROD-461: no iPhone a data é escolhida no seletor do sistema (a mesma data, desenhada pelo aparelho)" },
+    { "arquivo": "src/lib/nativo/hapticaIos.js", "motivo": "D-PROD-461: vibração leve do aparelho ao salvar, excluir e marcar" },
+    { "arquivo": "src/lib/nativo/comportamentoNativoIos.js", "motivo": "D-PROD-461: ponto único que liga os controles do sistema no iPhone (área do relógio, data, vibração)" },
+    { "arquivo": "src/lib/nativo/dialogoNativo.js", "motivo": "D-PROD-461: caixas de aviso do sistema no app com o nome do app no título (o navegador do app mostraria 'localhost')" },
+    { "arquivo": "src/lib/mapaNativo/religarMapaIos.js", "motivo": "D-PROD-461: o mapa nativo do iPhone é religado à tela ao voltar ao Mapa Geral" },
+    { "arquivo": "src/components/assistente/assistenteLigado.js", "motivo": "D-PROD-461: a IA fica desligada no app do iPhone por decisão do dono (loja do aparelho); no site e no Android segue a variável" }
   ]
 }
