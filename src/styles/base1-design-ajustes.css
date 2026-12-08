@@ -2097,8 +2097,19 @@ body.b1-tela .b1-fr-sheet__limpar {
     margin-right: 2px;
   }
 
-  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > :is(.mg-shell__scroll, .mg-shell__body) {
+  /* Cards: a folga do + fica no fim da própria rolagem, para ele não cobrir o último card. */
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > .mg-shell__scroll {
     padding-bottom: 96px !important;
+  }
+
+  /*
+   * Tabela: a grade vai até embaixo e o + flutua por cima, como nos cards (D-PROD-464). A folga vai no fim da
+   * rolagem da grade, não no cartão: com padding no cartão, a grade parava 96px antes e sobrava um vão branco.
+   */
+  .cadastro-b1 .mg-shell--join-table:has(> .mk-v2-linha) > .mg-shell__body .mg-grid-wrap::after {
+    content: "";
+    display: block;
+    height: 96px;
   }
 }
 
