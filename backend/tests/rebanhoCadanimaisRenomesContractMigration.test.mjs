@@ -54,6 +54,8 @@ const NOME_PROCESSO_AREA = '20261212100000_processo_area';
 const NOME_APONTAMENTO_ETAPA = '20261213100000_apontamento_atividade';
 // ATIVIDADES-E1 (Produtos na atividade): EXPAND, a 100ª, depois do lançamento da etapa.
 const NOME_ATIVIDADES_PRODUTOS = '20261214100000_atividades_produtos';
+// ATIVIDADES-E2 (Máquina e mão de obra no lançamento): EXPAND, a 101ª, depois dos produtos na atividade.
+const NOME_ATIVIDADES_MAQUINA_MAO_DE_OBRA = '20261215100000_atividades_maquina_mao_de_obra';
 /** D-PROD-437: as pastas posteriores a esta; sobem só antes do `migrate diff` (o schema do repositório já as tem). */
 const POSTERIORES = Object.freeze(PASTAS.filter((n) => n > NOME_CONTRACT));
 const BANCO = 'maike_ren_teste';
@@ -217,7 +219,7 @@ describe('D-PROD-415 — migration CONTRACT dos renomes da entrada de animais, e
     // ATIVIDADES-A: a EXPAND do tipo de atividade (20261208100000), também posterior: agora 3.
     // D-PROD-442: a CONTRACT da coluna "acesso" da leitura de cocho, também posterior: agora 4.
     // MAIKE-UA-FORRAGEM: a EXPAND da UA e da forragem, também posterior: agora 5.
-    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO, NOME_UA_FORRAGEM, NOME_MODELO_PROCESSO_CADASTRO, NOME_PROCESSO_AREA, NOME_APONTAMENTO_ETAPA, NOME_ATIVIDADES_PRODUTOS]);
+    assert.deepEqual(POSTERIORES, [NOME_LEITURA_COCHO_SOBRA, NOME_POSICAO_FATOR_CONSUMO, NOME_TIPO_ATIVIDADE_CADASTRO, NOME_LEITURA_COCHO_ACESSO, NOME_UA_FORRAGEM, NOME_MODELO_PROCESSO_CADASTRO, NOME_PROCESSO_AREA, NOME_APONTAMENTO_ETAPA, NOME_ATIVIDADES_PRODUTOS, NOME_ATIVIDADES_MAQUINA_MAO_DE_OBRA]);
     assert.equal(PARTIDA.length, 90);
     const h = await historico();
     assert.equal(h.concluidas, 90);

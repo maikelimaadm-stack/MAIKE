@@ -677,8 +677,9 @@ describe('S8 — release: runtime novo + schema antigo, e o preflight', () => {
     const delegados = ['abastecimentoBem', 'abastecimentoBemConsumoLote', 'bemPatrimonial', 'familiaPatrimonial', 'tanqueBem', 'tanqueBemProduto', 'tipoPatrimonial'];
     assert.deepEqual(delegados.map((d) => d[0].toUpperCase() + d.slice(1)), [...TABELAS_PATRIMONIO], 'um delegado por tabela');
     const r = await emTransacaoDesfeita(async (tx) => {
-      // D-PROD-383: as atividades (que referenciavam o bem: Atividade, a linha de máquina e a mistura) saíram; nenhuma
-      // tabela de fora referencia as 7. Confere-se pelo catálogo antes de tirá-las, para nada sumir escondido.
+      // D-PROD-383: as atividades (que referenciavam o bem: Atividade, a linha de máquina e a mistura) saíram.
+      // ATIVIDADES-E2: a máquina do lançamento da etapa (ApontamentoAtividadeMaquina, vazia aqui) voltou a referenciar o
+      // bem; é a única de fora. Confere-se pelo catálogo antes de tirá-las, para nada sumir escondido.
       const deFora = /** @type {any[]} */ (
         await tx.$queryRaw`SELECT DISTINCT o.relname FROM pg_constraint k
           JOIN pg_class o ON o.oid = k.conrelid JOIN pg_class d ON d.oid = k.confrelid
@@ -686,9 +687,9 @@ describe('S8 — release: runtime novo + schema antigo, e o preflight', () => {
             AND NOT (o.relname = ANY(${[...TABELAS_PATRIMONIO]}::text[]))
           ORDER BY o.relname`
       ).map((x) => x.relname);
-      assert.deepEqual(deFora, [], 'nenhuma tabela de fora referencia as 7 (D-PROD-383)');
-      // As 7 saem juntas, sem CASCADE (nada mais de fora as referencia; nada some escondido).
-      await tx.$executeRawUnsafe(`DROP TABLE ${TABELAS_PATRIMONIO.map((t) => `"${t}"`).join(', ')}`);
+      assert.deepEqual(deFora, ['ApontamentoAtividadeMaquina'], 'só a máquina do lançamento referencia as 7 (D-PROD-383, ATIVIDADES-E2)');
+      // A máquina do lançamento (vazia) e as 7 saem juntas, sem CASCADE (nada mais de fora as referencia; nada some escondido).
+      await tx.$executeRawUnsafe(`DROP TABLE "ApontamentoAtividadeMaquina", ${TABELAS_PATRIMONIO.map((t) => `"${t}"`).join(', ')}`);
       /** @type {Record<string, unknown>} */
       const codigos = {};
       /** @type {unknown} */

@@ -10,6 +10,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoqueRegras.js';
 import { opcoesProdutos, opcoesLocais } from '../estoqueEntradas/entradaEstoqueService.js';
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
+import { leituraDaMaquina, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
 import { listar, criar, atualizar, cancelar, excluir } from './processoAreaService.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
 
@@ -115,14 +116,58 @@ const PRODUTO_GASTO = Object.freeze({
 const PRODUTOS = Object.freeze({ type: 'array', maxItems: 50, items: PRODUTO_GASTO });
 const OPERATION_ID = Object.freeze({ type: 'string', pattern: PADRAO_OPERATION_ID.source });
 
+/**
+ * ATIVIDADES-E2 — a máquina do lançamento: só a leitura FINAL (texto decimal); a inicial vem da série do medidor e só
+ * é aceita quando o bem não tem leitura até a data. O teto de 10 linhas e as regras ficam no serviço (422).
+ */
+const MAQUINA_USADA = Object.freeze({
+  type: 'object',
+  required: ['bem_id', 'leitura_final'],
+  additionalProperties: false,
+  properties: {
+    bem_id: ID_TEXTO,
+    implemento_bem_id: { type: ['string', 'null'], minLength: 1, maxLength: 64 },
+    leitura_final: { type: 'string', pattern: PADRAO_DECIMAL.source },
+    leitura_inicial: { type: ['string', 'null'], pattern: PADRAO_DECIMAL.source },
+    confirmar_salto: { type: 'boolean' },
+  },
+});
+const MAQUINAS = Object.freeze({ type: 'array', maxItems: 50, items: MAQUINA_USADA });
+
+/** ATIVIDADES-E2 — a mão de obra: horas ou diárias, quantidade em texto decimal. */
+const MAO_DE_OBRA_LINHA = Object.freeze({
+  type: 'object',
+  required: ['parceiro_id', 'unidade', 'quantidade'],
+  additionalProperties: false,
+  properties: {
+    parceiro_id: ID_TEXTO,
+    unidade: { type: 'string', enum: ['HORA', 'DIARIA'] },
+    quantidade: { type: 'string', pattern: PADRAO_DECIMAL.source },
+  },
+});
+const MAO_DE_OBRA = Object.freeze({ type: 'array', maxItems: 50, items: MAO_DE_OBRA_LINHA });
+
+/** Os decimais em texto de cada lista do corpo. */
+const DECIMAIS_DAS_LISTAS = Object.freeze({
+  produtos: ['quantidade'],
+  maquinas: ['leitura_final', 'leitura_inicial'],
+  mao_de_obra: ['quantidade'],
+});
+
 /** Decimal só como TEXTO (nunca número do JSON, já corrompido pelo float), como na saída manual. @param {any} request */
 const recusarQuantidadeNumero = async (request) => {
-  const produtos = request.body && typeof request.body === 'object' && Array.isArray(request.body.produtos) ? request.body.produtos : [];
-  for (const item of produtos) {
-    if (item && typeof item === 'object' && item.quantidade !== undefined && item.quantidade !== null && typeof item.quantidade !== 'string') {
-      throw new AppError('REQUEST_VALIDATION_FAILED', 'quantidade do produto deve ser texto decimal (ex.: "80.5"), nunca número', {
-        details: { field: 'quantidade', reason: 'valor_deve_ser_texto', campo: 'quantidade' },
-      });
+  const corpo = request.body && typeof request.body === 'object' ? request.body : {};
+  for (const [lista, campos] of Object.entries(DECIMAIS_DAS_LISTAS)) {
+    for (const item of Array.isArray(corpo[lista]) ? corpo[lista] : []) {
+      if (!item || typeof item !== 'object') continue;
+      for (const campo of campos) {
+        if (item[campo] !== undefined && item[campo] !== null && typeof item[campo] !== 'string') {
+          const frase = lista === 'produtos' ? 'quantidade do produto' : lista === 'maquinas' ? 'a leitura da máquina' : 'a quantidade da mão de obra';
+          throw new AppError('REQUEST_VALIDATION_FAILED', `${frase} deve ser texto decimal (ex.: "80.5"), nunca número`, {
+            details: { field: campo, reason: 'valor_deve_ser_texto', campo, lista },
+          });
+        }
+      }
     }
   }
 };
@@ -140,6 +185,8 @@ const LANCAR_SCHEMA = {
       concluiu_etapa: { type: 'boolean' },
       observacao: OBSERVACAO,
       produtos: PRODUTOS,
+      maquinas: MAQUINAS,
+      mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
     },
   },
@@ -157,6 +204,8 @@ const EDITAR_APONTAMENTO_SCHEMA = {
       concluiu_etapa: { type: 'boolean' },
       observacao: OBSERVACAO,
       produtos: PRODUTOS,
+      maquinas: MAQUINAS,
+      mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
     },
   },
@@ -176,6 +225,13 @@ const OPCOES_SCHEMA = (obrigatorios) => ({
     },
   },
 });
+
+/** ATIVIDADES-E2 — a leitura inicial que o lançamento usaria para a máquina na data. */
+const LEITURA_MAQUINA_SCHEMA = {
+  params: { type: 'object', required: ['bemId'], additionalProperties: false, properties: { bemId: { type: 'string', minLength: 1, maxLength: 64 } } },
+  // `apontamento_id`: ao editar, as máquinas desse lançamento ficam fora da conta (como na gravação).
+  querystring: { type: 'object', required: ['data'], additionalProperties: false, properties: { data: DATA_APONTAMENTO, apontamento_id: ID_TEXTO } },
+};
 
 const EXCLUIR_APONTAMENTO_SCHEMA = { params: ID_APONTAMENTO };
 
@@ -209,6 +265,26 @@ export const registrarProcessoAreaRoutes = async (app) => {
   app.get('/processos-area/opcoes/locais', { onRequest: [app.autenticar], schema: OPCOES_SCHEMA([]) }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return opcoesLocais(request.contexto, comoObjeto(request.query));
+  });
+
+  // ATIVIDADES-E2 — máquinas, implementos e funcionários da fazenda, e a leitura inicial da máquina na data. Leitura
+  // para qualquer usuário logado: o Lançar escolhe sem a tela do Patrimônio nem a de Parceiros.
+  app.get('/processos-area/opcoes/maquinas', { onRequest: [app.autenticar], schema: OPCOES_SCHEMA(['empresa_id']) }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return opcoesMaquinas(request.contexto, comoObjeto(request.query));
+  });
+  app.get('/processos-area/opcoes/maquinas/:bemId/leitura', { onRequest: [app.autenticar], schema: LEITURA_MAQUINA_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    const { bemId } = /** @type {{bemId: string}} */ (request.params);
+    return leituraDaMaquina(request.contexto, bemId, comoObjeto(request.query));
+  });
+  app.get('/processos-area/opcoes/implementos', { onRequest: [app.autenticar], schema: OPCOES_SCHEMA(['empresa_id']) }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return opcoesImplementos(request.contexto, comoObjeto(request.query));
+  });
+  app.get('/processos-area/opcoes/funcionarios', { onRequest: [app.autenticar], schema: OPCOES_SCHEMA(['empresa_id']) }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return opcoesFuncionarios(request.contexto, comoObjeto(request.query));
   });
 
   app.get('/processos-area', { onRequest: [app.autenticar], schema: LISTAR_SCHEMA }, async (request) => {

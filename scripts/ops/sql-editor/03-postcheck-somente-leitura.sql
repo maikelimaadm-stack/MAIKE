@@ -13,6 +13,9 @@ tenant(nome) AS (
     -- D-PROD-211 (Fatia 5): o abastecimento (e as fatias FIFO dele) sai antes do tanque, do bem e dos centros
     -- (abaixo); só as fatias FIFO o referenciam.
     -- D-PROD-383: as 16 tabelas das atividades (Atividade*, TipoAtividade, Servico, Planejamento*) saíram.
+    -- ATIVIDADES-E2: as máquinas e a mão de obra do apontamento antes do apontamento, da Empresa, do BemPatrimonial e
+    -- do Fornecedor (RESTRICT/CASCADE), que elas referenciam.
+    'ApontamentoAtividadeMaquina','ApontamentoAtividadeMaoObra',
     'AbastecimentoBemConsumoLote','AbastecimentoBem',
     -- D-PROD-392: os responsáveis, os anexos e os comentários da tarefa saem antes dela (anexo antes do comentário).
     'TarefaResponsavel','AnexoTarefa','ComentarioTarefa',

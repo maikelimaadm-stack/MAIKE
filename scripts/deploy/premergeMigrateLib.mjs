@@ -305,9 +305,15 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // (produto, depósito, etapa, apontamento e movimento do estoque). Em tabela antiga, só a coluna nova anulável
   // "excluido_em" na ApontamentoAtividade (a exclusão lógica do apontamento que já baixou estoque).
   '20261214100000_atividades_produtos': '3d47e5b42f69728f65efd1b8e6bb9b3e9abcc10f508872c13c0952e8d7d1d77f',
+  // ATIVIDADES-E2 (Máquina e mão de obra no lançamento): EXPAND — 2 tabelas novas (ApontamentoAtividadeMaquina e
+  // ApontamentoAtividadeMaoObra), com RLS, índices tenant-first e 4 CHECKs nelas; FKs compostas para tabelas antigas
+  // (apontamento, bem patrimonial pela fazenda, parceiro). Nenhuma coluna em tabela antiga.
+  '20261215100000_atividades_maquina_mao_de_obra': 'e2445c700f5d37d9f718d037df6e2ccefd6115555e3b7ea0d5de891747abec4e',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // ATIVIDADES-E2 (Máquina e mão de obra no lançamento): RLS/REVOKE das 2 tabelas novas (mesmo corpo, lista nova).
+  '2b0c5a1b086f7434286ab5763c3362ca84d413581f03fd1da20bcbca41e292cf',
   // ATIVIDADES-E1 (Produtos na atividade): RLS/REVOKE das 3 tabelas novas de produtos (mesmo corpo, lista nova).
   '80cc8cafa4aaeeed1e8256c1f176c9e3f80a71550f970292d3f845510d141ff7',
   // ATIVIDADES-C (Processo na área): RLS/REVOKE das 2 tabelas novas ProcessoArea e ProcessoAreaEtapa (mesmo corpo, lista nova).
