@@ -280,16 +280,18 @@
 :where(.mk-tabbar__item.is-active > span):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   font-weight: 700 !important;
 }
+/* D-PROD-476: a aba ativa ganha a lente (uma pílula clara atrás do ícone e do nome), como na barra de vidro do
+   iPhone, e fica verde; a cápsula da barra está em ds-vidro.css. */
+:where(.mk-tabbar__item.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-acento-texto) !important;
+}
 :where(.mk-tabbar__item.is-active):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
   content: "";
   position: absolute;
-  top: -1px;
-  left: 50%;
-  width: 22px;
-  height: 3px;
-  border-radius: 3px;
-  background: var(--ds-acento);
-  transform: translateX(-50%);
+  inset: 3px 4px;
+  z-index: -1;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-vidro-lente);
 }
 :where(.mk-rail__item.is-active .mk-rail__ind):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   background: var(--ds-acento) !important;

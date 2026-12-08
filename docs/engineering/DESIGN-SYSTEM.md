@@ -40,10 +40,10 @@ funciona nos dois temas sem nenhuma regra a mais.
 | Estados | `--ds-botao-hover`, `--ds-trilho`, `--ds-bola`, `--ds-realce` | hover do secundário; trilho e bola do interruptor (e a alça da folha); realce claro que some no escuro |
 | Raios | `--ds-r-campo` 14, `--ds-r-pill` 999, `--ds-r-card` 16, `--ds-r-card-desktop` 22, `--ds-r-menu` 14, `--ds-r-painel` 20, `--ds-r-janela` 28, `--ds-r-header` 24, `--ds-r-nav` 18, `--ds-r-header-cel` 22, `--ds-r-barra-baixo` 28, `--ds-r-check` 6 | |
 | Sombras | `--ds-s1` (botão), `--ds-s-campo`, `--ds-s2` (menu), `--ds-s3` (painel/janela), `--ds-s-barra`, `--ds-s-header`, `--ds-s-barra-baixo`, `--ds-s-flutuante` (botão sobre o mapa), `--ds-s-folha` (folha de baixo) | nenhuma com `inset` |
-| Vidro | `--ds-vidro`, `--ds-vidro-barra`, `--ds-vidro-baixo`, `--ds-vidro-forte`, `--ds-vidro-menu`, `--ds-vidro-borda`, `--ds-blur`, `--ds-blur-barra`, `--ds-blur-cartao`, `--ds-blur-menu` | barras flutuantes; opções (`--ds-vidro-menu` + `--ds-blur-menu`); folha de baixo e janelas (`--ds-vidro-forte` + `--ds-blur`) |
+| Vidro | `--ds-vidro`, `--ds-vidro-barra`, `--ds-vidro-baixo`, `--ds-vidro-forte`, `--ds-vidro-menu`, `--ds-vidro-borda`, `--ds-vidro-botao`, `--ds-vidro-aceso`, `--ds-vidro-brilho`, `--ds-vidro-lente`, `--ds-s-vidro`, `--ds-blur`, `--ds-blur-barra`, `--ds-blur-cartao`, `--ds-blur-menu`, `--ds-blur-botao` | barras flutuantes; opções (`--ds-vidro-menu` + `--ds-blur-menu`); folha de baixo e janelas (`--ds-vidro-forte` + `--ds-blur`); botões de vidro (`--ds-vidro-botao` + `--ds-blur-botao`, borda de luz `--ds-vidro-brilho`, apertado `--ds-vidro-aceso`; D-PROD-476) |
 | Tipografia | `--ds-fonte` (Inter, com DM Sans e a fonte do aparelho de reserva), `--ds-tracking`, `--ds-t-*` (tamanhos), `--ds-peso-*` | |
 | Tamanhos | `--ds-h-botao`, `--ds-h-campo`, `--ds-h-compacto`, `--ds-h-icone` | 32/40 no computador, 44/48 no celular |
-| Movimento | `--ds-dur` (120ms), `--ds-mola`, `--ds-mola-suave`, `--ds-dur-abrir` (280ms), `--ds-dur-fechar` (160ms), `--ds-dur-apertar` (90ms), `--ds-dur-soltar` (320ms) | transições; abrir com mola e o toque dos botões (D-PROD-473) |
+| Movimento | `--ds-dur` (120ms), `--ds-mola`, `--ds-mola-suave`, `--ds-dur-abrir` (280ms), `--ds-dur-fechar` (160ms), `--ds-dur-apertar` (90ms), `--ds-dur-soltar` (320ms), `--ds-dur-apagar` (40ms), `--ds-dur-acender` (240ms) | transições; abrir com mola (D-PROD-473) e o toque dos botões (D-PROD-476) |
 
 Precisa de um tom que não existe? Crie o token em `ds-tokens.css` **nos dois temas** (o claro em `:root` e o escuro em
 `[data-tema="escuro"]`) e use o token. Não escreva a cor na regra.
@@ -106,7 +106,18 @@ Têm vidro (fundo translúcido com desfoque):
 5. as opções (D-PROD-473): menus (`.mk-menu`, `.mg-b1-glass-pop`), popovers (`<PopoverContent>`, `.fpop`, `.fpc--pop`),
    listas de escolha (`.mk-select` fora do celular, `.mk-sel-pop.b1-lista-pop`), calendário e submenu do topo:
    `--ds-vidro-menu` com `--ds-blur-menu` (desfoque que puxa a cor de trás);
-6. a folha de baixo do celular (`.mk-sheet`) e as janelas (`.ds-janela`) (D-PROD-473): `--ds-vidro-forte` com `--ds-blur`.
+6. a folha de baixo do celular (`.mk-sheet`) e as janelas (`.ds-janela`) (D-PROD-473): `--ds-vidro-forte` com `--ds-blur`;
+7. os botões de vidro (D-PROD-476): os redondos do mapa (localização, Mover, régua) e o resumo de baixo do mapa, e as
+   opções do + flutuante dos cadastros. Ligados (verdes) continuam sólidos.
+
+Vidro líquido (D-PROD-476): as barras são bem mais transparentes (o conteúdo aparece através delas, desfocado e
+puxando a cor), com uma borda de luz (`--ds-vidro-brilho`) e a sombra do vidro (`--ds-s-vidro`). A barra de baixo do
+celular é uma cápsula solta das bordas (a caixa da barra e a folga da área segura não mudam), e a aba ativa tem a
+lente (`--ds-vidro-lente`) e fica verde.
+
+**Regra do desfoque nas barras (D-PROD-476):** o desfoque de uma barra fica numa camada `::before` atrás do conteúdo,
+com `isolation: isolate` na barra, nunca na própria barra. Uma barra com `backdrop-filter` prende o desfoque de quem está
+dentro dela: o submenu do topo deixava ver nítido o que estava atrás dele.
 
 O par Cancelar/Salvar do computador e do tablet não tem fundo atrás. No celular não há par embaixo: o registro em edição salva e descarta pelo ✓ e pelo ✕ do cabeçalho (D-PROD-467).
 
@@ -123,7 +134,7 @@ superfície sólida, sem nenhuma regra na tela, quando:
 Para pôr vidro numa barra ou opção nova, use os tokens `--ds-vidro*` e `--ds-blur*`: os casos acima já trocam os tokens
 por sólidos.
 
-## Movimento e toque (D-PROD-473)
+## Movimento e toque (D-PROD-473, D-PROD-476)
 
 Em `ds-movimento.css`, igual no app do iPhone, no app do Android e no site:
 
@@ -132,12 +143,15 @@ Em `ds-movimento.css`, igual no app do iPhone, no app do Android e no site:
   rápido (`--ds-dur-fechar`). A lista do `<Select>` no celular é folha de baixo e sobe como folha.
 - **Janelas:** a entrada do componente, com a mola.
 - **Folha de baixo:** já sobe com a curva do aparelho (`maike-mobile-shell.css`); não muda.
-- **Toque dos botões:** ao apertar, o botão encolhe para 96% (botão grande, 98,5%); ao soltar, volta com a mola.
+- **Toque dos botões, como no iPhone (D-PROD-476):** o botão escurece na hora em que o dedo encosta (40% em
+  `--ds-dur-apagar`) e clareia devagar ao soltar (`--ds-dur-acender`). O botão de vidro (redondos do mapa e do
+  cabeçalho, abas da barra de baixo) não escurece: cresce como uma bolha (112%; aba, 108%) e clareia, e volta com a
+  mola. O botão grande (linha, cartão, botão da largura da tela) escurece menos (70%) e encolhe para 98%.
   `src/lib/tema/toque.js` marca o botão (`data-ds-toque`) com dedo, mouse e caneta; com o dedo espera 60ms, para quem
-  começa a rolar a tela num botão não ver o botão encolher. Ficam fora: botão desligado, campos, itens de menu e de
+  começa a rolar a tela num botão não ver o botão reagir. Ficam fora: botão desligado, campos, itens de menu e de
   lista, abas, interruptores, caixas de seleção e quem tiver `data-sem-toque`.
 - Só `scale` e `opacity` mexem: o `transform` de cada componente não é tocado.
-- Com "reduzir movimento" no aparelho, nada disso anima.
+- Com "reduzir movimento" no aparelho, nada disso anima: o botão apertado só escurece.
 
 ## Cancelar/Salvar no celular
 

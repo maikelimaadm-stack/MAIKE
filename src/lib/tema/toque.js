@@ -1,14 +1,15 @@
 /**
- * Toque dos botões (D-PROD-473): ao apertar, o botão encolhe um pouco; ao soltar, volta com uma mola.
+ * Toque dos botões (D-PROD-473; como no iPhone desde a D-PROD-476): ao apertar, o botão escurece na hora e, ao soltar,
+ * clareia devagar; o botão de vidro cresce como uma bolha e volta com uma mola.
  *
  * Vale igual no app do iPhone, no app do Android e no site, com dedo, mouse ou caneta (R14: nada aqui pergunta pela
  * plataforma). Este módulo só marca o botão: `data-ds-toque="aperta"` enquanto está apertado e
  * `data-ds-toque="solta"` ao soltar, até a volta terminar. O desenho do movimento está em src/styles/ds-movimento.css
- * e mexe só na propriedade `scale` (o `transform` de cada botão não é tocado).
+ * e mexe só nas propriedades `opacity` e `scale` (o `transform` de cada botão não é tocado).
  *
  * - Com o dedo, o aperto espera um instante (`ESPERA_DEDO_MS`): quem começa a rolar a tela num botão não vê o botão
- *   encolher, porque a rolagem cancela o toque antes. Um toque rápido ainda mostra a volta.
- * - Botão grande (linha, cartão, botão da largura da tela) encolhe menos: `data-ds-toque-leve`.
+ *   reagir, porque a rolagem cancela o toque antes. Um toque rápido ainda mostra a volta.
+ * - Botão grande (linha, cartão, botão da largura da tela) escurece menos e encolhe um pouco: `data-ds-toque-leve`.
  * - Fora: botão desligado, campos, itens de menu e de lista, abas, interruptores e caixas de seleção (eles já têm o
  *   realce deles), e quem tiver `data-sem-toque`.
  */
