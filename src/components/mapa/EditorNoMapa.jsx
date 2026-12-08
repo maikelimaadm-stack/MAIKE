@@ -10,6 +10,7 @@ import FormularioArea, { FORMULARIO_AREA_ID } from "./FormularioArea";
 import FormularioPonto, { FORMULARIO_PONTO_ID } from "./FormularioPonto";
 import FormularioLinha, { FORMULARIO_LINHA_ID } from "./FormularioLinha";
 import PainelPontosEmLote from "./PainelPontosEmLote";
+import FaixaEscolhaNoMapa from "./FaixaEscolhaNoMapa";
 import { useLoteDePontos } from "./useLoteDePontos";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
 import { areaHectares, comprimentoMetros, perimetroMetros, validateLineForSave, validatePolygonForSave } from "@/lib/geografia/medidas.js";
@@ -164,6 +165,9 @@ export default function EditorNoMapa({
   /** D-PROD-405: o lote de pontos */
   const lote = useLoteDePontos({ empresaId, areasDoMapa: areas, pontosDoMapa });
   const emLote = modo?.tipo === "lote";
+  /** quem está escolhendo no mapa (D-PROD-471): a janela dos dados de um ponto ou, no lote, o ponto aberto (D-PROD-474) */
+  const donoDaEscolha = janela?.tipo === "ponto" ? "janela" : emLote && lote.aberto ? String(lote.aberto.tempId) : null;
+  const escolhendo = donoDaEscolha ? escolha : null;
   /** no computador (mouse e o mapa do site) a lista do lote fica ao lado; no toque, numa janela aberta pela "Lista" */
   const loteAoLado = Boolean(mouseNoAparelho && typeof mapa?.elemento === "function");
   const [listaDoLote, setListaDoLote] = useState(false);
@@ -183,7 +187,8 @@ export default function EditorNoMapa({
   const medidas = !janela;
   const parado = !modo && !forma;
   /** D-PROD-402: o computador cuida do clique e do arrasto com o mouse (só no mapa do site, que tem o elemento) */
-  const mouseAtivo = Boolean(mouseNoAparelho && typeof mapa?.elemento === "function" && !janela && !parado);
+  // D-PROD-474: escolhendo no mapa (ponto aberto do lote), o clique é do mapa — marca o pasto ou o depósito, e não um ponto novo
+  const mouseAtivo = Boolean(mouseNoAparelho && typeof mapa?.elemento === "function" && !janela && !parado && !escolhendo);
   /** D-PROD-402: os pontos do desenho podem ser tocados ou arrastados (desenho novo ou forma, sem ponto em mãos) */
   const mexePontos = Boolean(!janela && selecionado == null && ((forma && !forma.estendendo) || (modo && modo.tipo !== "ponto" && modo.tipo !== "lote")));
   const pontosDoLote = useMemo(() => lote.itens.map((i) => i.coordenadas), [lote.itens]);
@@ -690,7 +695,6 @@ export default function EditorNoMapa({
 
   // Toque num pasto, ponto ou linha FORA de hora (desenhando, medindo, com a janela dos dados ou um menu aberto) não
   // fica guardado: sem isto, as ações dele apareciam sozinhas quando o desenho terminava.
-  const escolhendo = janela?.tipo === "ponto" ? escolha : null;
   // no celular a janela dos dados põe um véu por cima do mapa (ds-mapa.css): escolhendo no mapa, o véu sai
   usePainelDoMapa(Boolean(escolhendo), CLASSE_PAINEL_ESCOLHENDO);
   useEffect(() => {
@@ -700,10 +704,10 @@ export default function EditorNoMapa({
     if (tipoDoToque) setToqueDaEscolha((antes) => ({ n: (antes?.n || 0) + 1, tipo: tipoDoToque, item: itemTocado.item }));
     onLimparItemTocado();
   }, [itemTocado, tocado, escolhendo, onLimparItemTocado]);
-  // a janela fechou (salvou ou descartou): a escolha acaba
+  // a janela fechou (salvou ou descartou) ou o ponto aberto do lote mudou: a escolha acaba
   useEffect(() => {
-    if (!janela) setEscolha(null);
-  }, [janela]);
+    setEscolha(null);
+  }, [donoDaEscolha]);
   const onEscolhaRef = useRef(onEscolhaNoMapa);
   onEscolhaRef.current = onEscolhaNoMapa;
   useEffect(() => {
@@ -1069,26 +1073,16 @@ export default function EditorNoMapa({
 
       {/* D-PROD-405: a lista do lote — no computador, o painel à esquerda (o mapa continua à vista e recebe o clique);
           no celular, a janela por cima do mapa, aberta pela "Lista" */}
-      {emLote && loteAoLado && <PainelPontosEmLote lote={lote} aoLado onSalvar={salvarLote} />}
+      {emLote && loteAoLado && <PainelPontosEmLote lote={lote} aoLado onSalvar={salvarLote} escolhaNoMapa={escolhaNoMapa} marcadosNaEscolha={idsDaEscolha.length} />}
       {emLote && !loteAoLado && listaDoLote && createPortal(
-        <PainelPontosEmLote lote={lote} aoLado={false} onVoltarAoMapa={() => { lote.abrir(null); setListaDoLote(false); }} onSalvar={salvarLote} />,
+        <PainelPontosEmLote lote={lote} aoLado={false} onVoltarAoMapa={() => { lote.abrir(null); setListaDoLote(false); }} onSalvar={salvarLote} escolhaNoMapa={escolhaNoMapa} marcadosNaEscolha={idsDaEscolha.length} />,
         document.body
       )}
 
       {/* a janela dos dados, por cima do mapa: ✕ Descartar · título · ✓ Salvar, e o formulário de sempre */}
       {janela && createPortal(
         <div ref={janelaRef} className={`mk-editor-janela${escolhendo ? " mk-editor-janela--escolhendo" : ""}`} role="dialog" aria-modal={escolhendo ? "false" : "true"} aria-label="Dados" data-testid="editor-janela">
-          {escolhendo && (
-            <div className="mk-editor-escolha" role="status" data-testid="editor-escolha">
-              <span className="mk-editor-escolha__texto">
-                <strong>{escolhendo === "areas" ? "Toque nos pastos no mapa" : "Toque no depósito no mapa"}</strong>
-                <small>{escolhendo === "areas" ? (idsDaEscolha.length === 1 ? "1 pasto marcado" : `${idsDaEscolha.length} pastos marcados`) : "O mapa mostra só os depósitos"}</small>
-              </span>
-              <button type="button" className="mk-editor-escolha__ok" onClick={() => setEscolha(null)} data-testid="editor-escolha-concluir">
-                {escolhendo === "areas" ? <><Check size={16} aria-hidden /> Concluir</> : <><X size={16} aria-hidden /> Cancelar</>}
-              </button>
-            </div>
-          )}
+          {escolhendo && <FaixaEscolhaNoMapa tipo={escolhendo} marcados={idsDaEscolha.length} onConcluir={() => setEscolha(null)} />}
           <div className="mk-mhdr mk-mhdr--edit mk-editor-janela__cab">
             <button type="button" className="mk-mhdr__round" aria-label="Descartar" title="Descartar" onClick={descartarJanela}>
               <X size={20} aria-hidden />

@@ -5,7 +5,7 @@
  * carregar (`useMapLibrePronta`); `maplibregl` abaixo entrega a biblioteca carregada a quem já usava
  * `new maplibregl.Marker(...)`, sem mudar essas linhas.
  */
-import { carregarMapLibre, mapLibreCarregada } from "./carregarMapLibre.js";
+import { carregarMapLibre, mapLibreCarregada, mapLibreNaoVeio } from "./carregarMapLibre.js";
 import {
   BASEMAP_IDS,
   CENTRO_PADRAO,
@@ -44,14 +44,19 @@ export const ESTILO_SEM_INTERNET = Object.freeze({
   layers: [{ id: "fundo-sem-internet", type: "background", paint: { "background-color": "#dfe7dc" } }],
 });
 
+/** O arquivo do mapa não veio e há internet: saiu uma versão nova do site e esta janela é da antiga (D-PROD-474). */
+export const MENSAGEM_VERSAO_ANTIGA = "Saiu uma versão nova do sistema e esta janela ficou na antiga. Feche e abra de novo (ou recarregue a página) para o mapa abrir.";
+
 const semInternetAgora = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /** A biblioteca carregada; ainda não carregou: pede (a próxima tentativa já a encontra) e avisa quem chamou. */
 const bibliotecaDoMapa = () => {
   const m = mapLibreCarregada();
   if (m) return m;
+  // D-PROD-474: com internet e o arquivo do mapa sem vir, a janela ficou numa versão antiga do site (saiu uma nova)
+  const versaoAntiga = mapLibreNaoVeio() && !semInternetAgora();
   carregarMapLibre().catch(() => {});
-  throw new Error("O mapa ainda não carregou. Verifique a conexão e tente novamente.");
+  throw new Error(versaoAntiga ? MENSAGEM_VERSAO_ANTIGA : "O mapa ainda não carregou. Verifique a conexão e tente novamente.");
 };
 
 /**
