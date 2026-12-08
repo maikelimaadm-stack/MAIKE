@@ -1,4 +1,4 @@
-# FATIA PLANEJAMENTO-PRODUTOS · branch `claude/atividades-planejamento-produtos` · PR (a abrir depois do merge da F1, #577)
+# FATIA PLANEJAMENTO-PRODUTOS · branch `claude/atividades-planejamento-produtos` · PR #584
 
 **Decisão:** D-PROD-489 (corrige a D-PROD-472 neste ponto) · **Data:** 2026-12-08
 
@@ -144,7 +144,7 @@ Textos do estoque já gravados em movimentos antigos ("Processo: …") ficam com
 
 A única falha é `RX1` em `backend/tests/estoqueP0ReconciliacaoR2.test.mjs:230` ("chamada 4: 1361 linhas de AuditLog lidas (orçamento 250)"). É um teste da reconciliação de estoque, que esta PR não toca, e ele falha do mesmo jeito na `main` neste ambiente local. No CI ele passa (PRs #577 e anteriores, com os 4 lotes do backend verdes). Todos os testes desta PR passam: `modeloSemProdutos` 3/3, `planejamentoProdutos` 9/9, `processoAreaCadastro` 13/13, `apontamentoAtividade` 15/15, `atividadesProdutoEstoque` 7/7, `atividadesCusto` 5/5, `atividadesMaquinaMaoDeObra` 5/5, `modeloProcessoCadastro` 14/14, `permissoesR2Rotas` 11/11.
 
-CI: a PR ainda não foi aberta. Ela sai da `main` depois do merge da F1 (#577), e o resultado do CI entra aqui nessa hora.
+CI: PR #584, aberta sobre a `main` depois do merge da F1 (#577, b7b551f). O resultado do CI entra aqui quando terminar.
 
 ## Para o proprietário testar à mão
 
