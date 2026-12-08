@@ -105,6 +105,10 @@ No app do iPhone com o build que traz a barra do sistema, a barra de baixo é de
 a `.mk-tabbar` fica no lugar, invisível, só como âncora (`.mk-tabbar--nativa`). A cor da aba ativa da barra do sistema
 é `--ds-acento-texto`. No site, no Android e em qualquer falha vale a `.mk-tabbar`.
 
+O mesmo vale para o topo do celular (D-PROD-482): no app do iPhone com o build que traz o topo do sistema, o título,
+os botões e os menus são desenhados pelo aparelho e a `.mk-mhdr` fica no lugar, invisível, só como âncora
+(`data-topo-nativo`). No site, no Android e em qualquer falha vale a `.mk-mhdr`.
+
 O par Cancelar/Salvar do computador e do tablet não tem fundo atrás. No celular não há par embaixo: o registro em edição salva e descarta pelo ✓ e pelo ✕ do cabeçalho (D-PROD-467).
 
 Tudo o mais é sólido: botões, menus, opções, folhas e cartões. O vidro líquido das D-PROD-473, D-PROD-476 e

@@ -68,12 +68,14 @@ export default function BotaoSincronizacao({ className = '' }) {
       aria-label={rotulo}
       title={rotulo}
       data-testid="botao-sincronizacao"
+      data-topo-cor=""
     >
       <Icone className={`h-[18px] w-[18px] ${cor}`} aria-hidden="true" />
       {pendentes > 0 ? (
         <span
           className={`absolute right-0.5 top-0.5 min-w-[16px] rounded-full px-1 text-center text-[10px] font-semibold leading-4 text-white ${fila.atencao > 0 ? 'bg-amber-500' : 'bg-sky-600'}`}
           aria-hidden="true"
+          data-topo-selo=""
         >
           {pendentes}
         </span>

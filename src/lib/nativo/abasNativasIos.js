@@ -104,6 +104,36 @@ export const mostrarAbasNativas = (visivel) => NavegacaoNativa.mostrarAbas({ vis
 export const definirTemaDasAbas = (tema) => NavegacaoNativa.definirTema({ tema });
 
 /**
+ * D-PROD-482 — a barra de cima do sistema (o mesmo plugin).
+ * @param {Record<string, unknown>} descricao o que `lerTopo` devolve, mais `centroY`, `cor` e `visivel`
+ */
+export const definirTopoNativo = (descricao) => NavegacaoNativa.definirTopo(descricao);
+/** @param {boolean} visivel */
+export const mostrarTopoNativo = (visivel) => NavegacaoNativa.mostrarTopo({ visivel });
+
+/**
+ * @param {{ aoTocar: (id: string) => void, aoEscolher: (botao: string, item: string) => void }} p
+ * @returns {Promise<() => void>} desliga
+ */
+export async function ouvirTopoNativo({ aoTocar, aoEscolher }) {
+  const toque = await NavegacaoNativa.addListener("topoTocado", (/** @type {any} */ e) => {
+    if (e && typeof e.id === "string") aoTocar(e.id);
+  });
+  const escolha = await NavegacaoNativa.addListener("topoMenuEscolhido", (/** @type {any} */ e) => {
+    if (e && typeof e.botao === "string" && typeof e.item === "string") aoEscolher(e.botao, e.item);
+  });
+  return () => {
+    for (const ouvinte of [toque, escolha]) {
+      try {
+        ouvinte?.remove?.();
+      } catch {
+        // já saiu
+      }
+    }
+  };
+}
+
+/**
  * @param {(id: string) => void} aoTocar
  * @returns {Promise<() => void>} desliga
  */
