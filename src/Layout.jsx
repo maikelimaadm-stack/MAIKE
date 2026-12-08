@@ -31,6 +31,7 @@ import {
 import { useTema } from "@/lib/tema";
 import { abasParaOSistema } from "@/lib/nativo/abasNativasIos";
 import { useAbasNativasIos } from "@/lib/nativo/useAbasNativasIos";
+import { useMenuDoTopo, useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
 import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
@@ -579,10 +580,73 @@ function LayoutShell({ children, currentPageName }) {
     return true;
   });
 
+  // D-PROD-482: no iPhone o topo é o do sistema. Os menus são os mesmos da página, descritos para ele.
+  const topoRef = useRef(null);
+  const topoDoSistema = useTopoNativoIos({ ligada: true, ancoraRef: topoRef });
+  useMenuDoTopo("usuario", {
+    itens: [
+      { id: "quem", titulo: user?.full_name || "Usuário", subtitulo: user?.email || undefined, desativado: true },
+      {
+        id: "grupo-conta",
+        titulo: "",
+        emLinha: true,
+        filhos: [
+          ...(isAdminUser ? [{ id: "configuracoes", titulo: "Configurações Gerais", simbolo: "gearshape" }] : []),
+          {
+            id: "sincronizacao",
+            titulo: "Sincronização",
+            simbolo: "icloud.and.arrow.down",
+            subtitulo: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
+          },
+        ],
+      },
+      {
+        id: "tema",
+        titulo: "Tema",
+        simbolo: "circle.lefthalf.filled",
+        filhos: OPCOES_TEMA.map((o) => ({ id: `tema:${o.valor}`, titulo: o.rotulo, marcado: tema.preferencia === o.valor })),
+      },
+      {
+        id: "grupo-sair",
+        titulo: "",
+        emLinha: true,
+        filhos: [
+          { id: "sair", titulo: "Sair", simbolo: "rectangle.portrait.and.arrow.right", destrutivo: true },
+          ...(versaoApp
+            ? [{
+                id: "versao",
+                titulo: `Versão do app ${versaoApp.apk || "-"}${versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}`,
+                desativado: true,
+              }]
+            : []),
+        ],
+      },
+    ],
+    aoEscolher: (id) => {
+      if (id === "configuracoes") navigate(createPageUrl("ConfiguracoesGerais"));
+      else if (id === "sincronizacao") abrirDadosOffline();
+      else if (id === "sair") void handleLogout();
+      else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
+    },
+  });
+  useMenuDoTopo("empresa", {
+    titulo: "Trocar empresa",
+    itens: empresas.map((empresa) => ({
+      id: String(empresa.id),
+      titulo: empresa.apelido || empresa.nome || "",
+      subtitulo: [empresa.cidade, empresa.uf || empresa.estado, empresa.cnpj || empresa.cpf_cnpj].filter(Boolean).join(" · ") || undefined,
+      marcado: empresa.id === empresaSelecionada,
+    })),
+    aoEscolher: (id) => {
+      const escolhida = empresas.find((empresa) => String(empresa.id) === id);
+      if (escolhida) handleEmpresaChange(escolhida.id);
+    },
+  });
+
   const userMenu =
   <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 gap-2 px-2 max-md:h-11 max-md:px-1.5">
+        <Button variant="ghost" size="sm" className="h-8 gap-2 px-2 max-md:h-11 max-md:px-1.5" data-topo-menu="usuario" data-topo-simbolo="person.crop.circle">
           <div className="w-6 h-6 max-md:w-8 max-md:h-8 bg-slate-200 rounded-full flex items-center justify-center">
             <span className="text-slate-700 font-semibold text-xs">
               {user?.full_name?.charAt(0).toUpperCase() || 'U'}
@@ -646,7 +710,7 @@ function LayoutShell({ children, currentPageName }) {
       <header className={`mk-topnav-header bg-white flex-none relative z-30 ${mobileHeaderBorder ? "border-b border-slate-200" : "border-b border-slate-200 max-md:border-b-0"}`}>
         {mobileRecord?.editing ?
         // Registro em edição/novo: cabeçalho como as folhas — ✕ descartar, título, ✓ salvar (D-PROD-95).
-        <div className="mk-mhdr mk-mhdr--edit md:hidden">
+        <div className="mk-mhdr mk-mhdr--edit md:hidden" ref={topoRef} aria-hidden={topoDoSistema ? true : undefined} data-topo-nativo={topoDoSistema ? "" : undefined}>
             <button type="button" className="mk-mhdr__round" onClick={() => mobileRecord.onBack?.()} aria-label="Descartar" title="Descartar">
               <X size={20} aria-hidden />
             </button>
@@ -681,7 +745,7 @@ function LayoutShell({ children, currentPageName }) {
           <span className="mk-mhdr__round-gap" aria-hidden />}
             </div>
           </div> :
-        <div className="mk-mhdr md:hidden">
+        <div className="mk-mhdr md:hidden" ref={topoRef} aria-hidden={topoDoSistema ? true : undefined} data-topo-nativo={topoDoSistema ? "" : undefined}>
           {mobileBack ?
           <button type="button" className="mk-mhdr__back" onClick={mobileBack.run} aria-label={mobileBack.label} title={mobileBack.label}>
               <span><ChevronLeft size={18} /></span>
@@ -690,6 +754,7 @@ function LayoutShell({ children, currentPageName }) {
           <button
             type="button"
             className="mk-mhdr__main"
+            data-topo-menu={empresas.length > 0 ? "empresa" : undefined}
             onClick={() => !mobileRecord?.editing && empresas.length > 0 && setEmpresaSheetOpen(true)}
             aria-label={mobileRecord?.editing ? mobileTitle : "Trocar empresa"}>
             <span className="mk-mhdr__title">{mobileTitle}</span>
