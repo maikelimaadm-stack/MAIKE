@@ -62,6 +62,39 @@ export const corpoDeEdicao = (dados) => {
   return corpo;
 };
 
+/** @param {string} id @param {string} etapaId */
+const daEtapa = (id, etapaId) => `${doId(id)}/etapas/${encodeURIComponent(etapaId)}`;
+/** @param {string} id @param {string} apontamentoId */
+const doApontamento = (id, apontamentoId) => `${doId(id)}/apontamentos/${encodeURIComponent(apontamentoId)}`;
+
+/**
+ * ATIVIDADES-D — corpo do POST do lançamento (o apontamento do dia de uma etapa). O app nunca manda a situação da
+ * etapa: o servidor a calcula pelos lançamentos e pelo "Terminou a etapa?".
+ * @param {Record<string, any>} dados
+ */
+export const corpoDoApontamento = (dados) => ({
+  data: typeof dados?.data === 'string' ? dados.data : null,
+  quantidade: numeroOuUndefined(dados?.quantidade) ?? null,
+  concluiu_etapa: dados?.concluiu_etapa === true,
+  observacao: textoOuNulo(dados?.observacao),
+});
+
+/**
+ * ATIVIDADES-D — corpo do PATCH do lançamento: só os campos que vieram (data, quantidade, terminou e observação).
+ * @param {Record<string, any>} dados
+ */
+export const corpoDaEdicaoDoApontamento = (dados) => {
+  const tem = (/** @type {string} */ campo) => Object.prototype.hasOwnProperty.call(dados ?? {}, campo);
+  /** @type {Record<string, unknown>} */
+  const corpo = {};
+  if (typeof dados?.data === 'string' && dados.data) corpo.data = dados.data;
+  const quantidade = numeroOuUndefined(dados?.quantidade);
+  if (quantidade !== undefined) corpo.quantidade = quantidade;
+  if (tem('concluiu_etapa')) corpo.concluiu_etapa = dados.concluiu_etapa === true;
+  if (tem('observacao')) corpo.observacao = textoOuNulo(dados.observacao);
+  return corpo;
+};
+
 export const processoAreaPort = Object.freeze({
   /** @param {string} empresaId */
   list: (empresaId) =>
@@ -89,4 +122,54 @@ export const processoAreaPort = Object.freeze({
 
   /** @param {string} id */
   delete: (id) => nativeRequest(doId(id), { method: 'DELETE', autenticado: true }, ctx('deleteProcessoArea')),
+
+  // ── ATIVIDADES-D: lançar a etapa. Toda escrita devolve o processo inteiro, atualizado (o mesmo item da lista). ──
+
+  /** @param {string} id @param {string} etapaId @param {Record<string, any>} dados */
+  lancarApontamento: (id, etapaId, dados) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/apontamentos`,
+      { method: 'POST', body: corpoDoApontamento(dados), autenticado: true },
+      ctx('lancarApontamentoProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} apontamentoId @param {Record<string, any>} dados */
+  editarApontamento: (id, apontamentoId, dados) =>
+    nativeRequest(
+      doApontamento(id, apontamentoId),
+      { method: 'PATCH', body: corpoDaEdicaoDoApontamento(dados), autenticado: true },
+      ctx('editarApontamentoProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} apontamentoId */
+  excluirApontamento: (id, apontamentoId) =>
+    nativeRequest(
+      doApontamento(id, apontamentoId),
+      { method: 'DELETE', autenticado: true },
+      ctx('excluirApontamentoProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} etapaId @param {string} motivo */
+  pularEtapa: (id, etapaId, motivo) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/pular`,
+      { method: 'POST', body: { motivo: textoOuNulo(motivo) }, autenticado: true },
+      ctx('pularEtapaProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} etapaId */
+  desfazerPulo: (id, etapaId) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/desfazer-pulo`,
+      { method: 'POST', body: {}, autenticado: true },
+      ctx('desfazerPuloEtapaProcessoArea')
+    ),
+
+  /** @param {string} id @param {string} etapaId */
+  reabrirEtapa: (id, etapaId) =>
+    nativeRequest(
+      `${daEtapa(id, etapaId)}/reabrir`,
+      { method: 'POST', body: {}, autenticado: true },
+      ctx('reabrirEtapaProcessoArea')
+    ),
 });

@@ -33,6 +33,13 @@ export {
   updateProcessoArea,
   cancelarProcessoArea,
   deleteProcessoArea,
+  // ATIVIDADES-D: lançar a etapa
+  lancarApontamentoProcessoArea,
+  editarApontamentoProcessoArea,
+  excluirApontamentoProcessoArea,
+  pularEtapaProcessoArea,
+  desfazerPuloEtapaProcessoArea,
+  reabrirEtapaProcessoArea,
   sincronizarReferenciasTarefa,
   HISTORICO_DEFAULT_ORDER,
   HISTORICO_DEFAULT_LIMIT,

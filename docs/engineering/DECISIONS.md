@@ -13189,4 +13189,32 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora desta fatia:** fatias D, E e F.
 - **Relatório:** [`MAIKE-ATIVIDADES-C-REPORT.md`](./MAIKE-ATIVIDADES-C-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-460 -->
+## D-PROD-460 — Atividades, fatia D: Lançar a etapa (o apontamento do dia)
+
+**Data:** 2026-12-08 · **Origem:** pedido do proprietário ("FATIA D — Lançar a etapa"), PR #PR_NUM.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-460. O marcador passa a D-PROD-461. Conferir de novo antes do merge. O número não está no `migration.sql`: renumerar não muda o checksum.
+
+- **Decisão:** o processo deixa de ser só planejamento: cada etapa recebe os apontamentos do que foi FEITO, dia a dia; o servidor mantém a situação da etapa e a do processo e reprograma as etapas seguintes. Sem produto, dose, máquina, mão de obra, estoque, custo nem carência (fatias E e F).
+  - Apontamento (`ApontamentoAtividade`, filho da etapa): data pura, quantidade > 0, a unidade copiada do tipo de atividade na hora de lançar, "terminou a etapa?", observação. Fazenda vem do processo; usuário e nome vêm da sessão; nunca do corpo.
+  - Etapa: situação PENDENTE | EM_ANDAMENTO | FEITA | PULADA (no código), data de conclusão (só FEITA) e motivo do pulo (obrigatório para PULADA). O app nunca manda a situação.
+- **Regras do apontamento:**
+  - Só em processo ABERTO e etapa PENDENTE ou EM_ANDAMENTO, em qualquer ordem. Data não futura (hoje no fuso da fazenda; sem fuso, recusa) e não antes do início ("corrija a data de início do processo").
+  - Etapa em ha: a soma não passa da área trabalhada; a recusa diz quanto falta. Outras unidades sem teto.
+  - Primeiro sem "terminou" → EM_ANDAMENTO; com "terminou" → FEITA e a data de conclusão é a dele. Só 1 concluinte por etapa, e o de maior data. FEITA não recebe apontamento novo.
+  - Editar e excluir apontamento com processo ABERTO (excluir também com CONCLUIDO); a situação é recalculada (sem apontamento → PENDENTE).
+  - Reabrir FEITA tira o "terminou" do concluinte → EM_ANDAMENTO. Pular só PENDENTE sem apontamento, com motivo; desfazer → PENDENTE.
+- **Regras do processo:**
+  - CONCLUIDO automático, na mesma transação, quando toda etapa é FEITA ou PULADA e pelo menos 1 é FEITA; a área fica livre. Todas puladas: continua ABERTO (o caminho é cancelar).
+  - Reabrir etapa, desfazer pulo ou excluir apontamento de processo CONCLUIDO o volta para ABERTO; se a área já tem outro aberto, recusa dizendo qual.
+  - CANCELADO não recebe lançamento, edição, pulo nem reabertura; cancelar com apontamento é permitido (o histórico fica). CONCLUIDO não é editado nem cancelado.
+  - Excluir processo com apontamento → `PROCESSO_AREA_DELETE_BLOCKED` (cancele). Editar: o início não fica depois do primeiro apontamento; a área trabalhada não fica abaixo do maior total em ha já lançado numa etapa.
+  - Cada comando trava o processo (`FOR UPDATE`): um por vez.
+- **Datas (função pura, servidor e app com teste de paridade):** referência começa no início; prevista = referência + dias; FEITA → referência = conclusão; PULADA → não muda; PENDENTE/EM_ANDAMENTO → a maior entre a prevista e hoje (a atrasada empurra as seguintes). Atraso = hoje − prevista quando já passou. Próxima = primeira PENDENTE/EM_ANDAMENTO. Fim previsto = prevista da última não pulada; CONCLUIDO mostra a data real. Nada disso é gravado.
+- **Tela:** dentro de Processos, no motor Base1, com componentes que já existiam: lista com "Próxima etapa" real, coluna "Atraso", filtro "Concluído" e "Só atrasados"; consulta com as etapas, as ações (Lançar, Pular, Reabrir, Desfazer pulo, só quando a regra permite) e os apontamentos; formulário Lançar curto (data hoje, quanto falta em ha, "terminou" já marcado quando fecha). Botões de 44 no celular. Só com internet. Nada no Mapa Geral nem no detalhe do pasto.
+- **Paridade (R14):** a mesma tela e as mesmas regras no app, no site no computador e no site no celular; `config/paridade-app-site.json` não muda.
+- **Banco:** a migration `20261213100000_apontamento_atividade` é só EXPAND: 3 colunas novas em `ProcessoAreaEtapa`, uma por comando, anuláveis e sem padrão (a regra EXPAND do deploy recusa NOT NULL com padrão em tabela que já existe); situação vazia = PENDENTE no servidor, e as etapas novas já nascem com PENDENTE. Tabela nova `ApontamentoAtividade` com `cliente_id`, índices que começam por `cliente_id` (`cliente_id, processo_area_etapa_id, data`), CHECK `quantidade > 0` e RLS; FK para a etapa `RESTRICT`. Aplicação em produção só com o GO escrito do proprietário, antes do merge.
+- **Fora desta fatia:** fatias E (produto, dose e estoque, máquina, mão de obra), F (custo e carência) e G (Mapa Geral e sem internet).
+- **Relatório:** [`MAIKE-ATIVIDADES-D-REPORT.md`](./MAIKE-ATIVIDADES-D-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-461 -->

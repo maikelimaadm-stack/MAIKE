@@ -33,6 +33,12 @@ import {
   updateProcessoArea,
   cancelarProcessoArea,
   deleteProcessoArea,
+  lancarApontamentoProcessoArea,
+  editarApontamentoProcessoArea,
+  excluirApontamentoProcessoArea,
+  pularEtapaProcessoArea,
+  desfazerPuloEtapaProcessoArea,
+  reabrirEtapaProcessoArea,
   sincronizarReferenciasTarefa,
 } from '@/apis/tarefas';
 import { listAreas } from '@/apis/areas';
@@ -169,6 +175,15 @@ export const listarProcessosArea = (empresaId) => listProcessosArea(empresaId);
 export const criarProcessosArea = (dados) => createProcessosArea(dados);
 export const atualizarProcessoArea = ({ id, dados }) => updateProcessoArea(id, dados);
 export const cancelarProcesso = ({ id, motivo }) => cancelarProcessoArea(id, motivo);
+
+// ATIVIDADES-D — lançar a etapa (o apontamento do dia). Toda escrita devolve o processo inteiro, atualizado.
+export const lancarApontamento = ({ processoId, etapaId, dados }) => lancarApontamentoProcessoArea(processoId, etapaId, dados);
+export const editarApontamento = ({ processoId, apontamentoId, dados }) =>
+  editarApontamentoProcessoArea(processoId, apontamentoId, dados);
+export const excluirApontamento = ({ processoId, apontamentoId }) => excluirApontamentoProcessoArea(processoId, apontamentoId);
+export const pularEtapa = ({ processoId, etapaId, motivo }) => pularEtapaProcessoArea(processoId, etapaId, motivo);
+export const desfazerPuloEtapa = ({ processoId, etapaId }) => desfazerPuloEtapaProcessoArea(processoId, etapaId);
+export const reabrirEtapa = ({ processoId, etapaId }) => reabrirEtapaProcessoArea(processoId, etapaId);
 
 /** As áreas da fazenda (ativas e inativas: a tela escolhe as que servem). @param {string} empresaId */
 export const listarAreasDaFazenda = async (empresaId) => {
