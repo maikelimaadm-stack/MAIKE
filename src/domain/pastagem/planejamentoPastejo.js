@@ -22,14 +22,21 @@
  * D-PROD-465: a CAPACIDADE do pasto é a do `capacidadeDoPasto.js`: pelo crescimento medido NELE (× 50% de
  * aproveitamento ÷ 10 kg MS por UA); sem ele, a digitada no cadastro; sem as duas, nenhuma. O crescimento do mês da
  * cultura continua só na projeção da massa e nos dias de pastejo.
+ *
+ * D-PROD-469 — por época:
+ *  - Pasto com rendimento medido (`rendimentoDoPasto`): o crescimento de cada mês é o esperado do capim × o rendimento
+ *    dele, na projeção da massa, no "crescimento esperado" e nos dias de pastejo. Sem rendimento, o da cultura.
+ *  - Os dias de pastejo andam DIA A DIA (`diasDePastejoNoAno`): cada dia soma o crescimento do mês daquele dia e tira o
+ *    que o gado come, até chegar na sobra. Quando o pastejo entra na seca, o crescimento cai junto; o teto vale.
+ *  - A massa da medição usa a calibração da época do dia dela; a sobra, a de hoje.
  */
 import { diasEntre, ehDiaValido, somarDias } from '@/lib/diaCivil';
 import { KG_MS_POR_UA_DIA, somarUa } from './unidadeAnimal';
-import { crescimentoDoMes, densidadeDaCultura, massaDaAltura, massaDaMedicao, mesDoDia } from './massaDeForragem';
+import { crescimentoDoMes, densidadeDaCultura, epocaDoMes, massaDaAltura, massaDaMedicao, mesDoDia } from './massaDeForragem';
 import { parametrosDoPasto } from './medicaoForragem';
 import { crescimentoQueVale, hectaresDoPasto } from './crescimentoDaFazenda';
 import { gadoNoDia, gruposDoPasto } from './gadoNoPasto';
-import { capacidadeDoPasto, ehPasto } from './capacidadeDoPasto';
+import { capacidadeDoPasto, ehPasto, faltaParaCapacidade } from './capacidadeDoPasto';
 
 export const DIAS_PASTEJO_MAXIMO = 300;
 /** Medição mais velha que isto (dias) não entra no plano. */
@@ -58,6 +65,30 @@ export const diasDePastejo = ({ massaKgHa, sobraKgHa, crescimentoKgHaDia = 0, ua
   if (c <= 0) return { dias: DIAS_PASTEJO_MAXIMO, limitado: true, consumoKgHaDia: consumo };
   const dias = Math.floor(Math.max(Number(massaKgHa) - Number(sobraKgHa), 0) / c);
   return { dias: Math.min(dias, DIAS_PASTEJO_MAXIMO), limitado: dias >= DIAS_PASTEJO_MAXIMO, consumoKgHaDia: consumo };
+};
+
+/**
+ * D-PROD-469 — dias de pastejo andando dia a dia, a partir de `desde` (exclusive): cada dia soma o crescimento do mês
+ * daquele dia (`crescimentoNoMes`) e tira o consumo do gado; para no último dia em que a massa ainda não ficou abaixo da
+ * sobra. Nunca acima do teto. Sem chegar na sobra em `DIAS_PASTEJO_MAXIMO` dias: limitado.
+ * @param {{ massaKgHa: number|null, sobraKgHa: number|null, desde: string, consumoKgHaDia: number|null,
+ *   crescimentoNoMes: (mes: number) => number, teto?: number|null }} p
+ * @returns {{ dias: number, limitado: boolean, consumoKgHaDia: number, epocaDaSaida: 'AGUAS'|'TRANSICAO'|'SECA'|null } | null}
+ */
+export const diasDePastejoNoAno = ({ massaKgHa, sobraKgHa, desde, consumoKgHaDia, crescimentoNoMes, teto = null }) => {
+  const consumo = positivo(consumoKgHaDia);
+  if (consumo === null || massaKgHa === null || massaKgHa === undefined || sobraKgHa === null || sobraKgHa === undefined || !ehDiaValido(desde)) return null;
+  const sobra = Number(sobraKgHa);
+  let m = Number(massaKgHa);
+  if (!Number.isFinite(m) || !Number.isFinite(sobra)) return null;
+  if (m < sobra) return { dias: 0, limitado: false, consumoKgHaDia: consumo, epocaDaSaida: epocaDoMes(mesDoDia(desde) ?? 1) };
+  for (let d = 1; d <= DIAS_PASTEJO_MAXIMO; d += 1) {
+    const mes = mesDoDia(somarDias(desde, d)) ?? 1;
+    m += (Number(crescimentoNoMes(mes)) || 0) - consumo;
+    if (teto !== null && teto > 0 && m > teto) m = teto;
+    if (m < sobra) return { dias: d - 1, limitado: false, consumoKgHaDia: consumo, epocaDaSaida: epocaDoMes(mes) };
+  }
+  return { dias: DIAS_PASTEJO_MAXIMO, limitado: true, consumoKgHaDia: consumo, epocaDaSaida: null };
 };
 
 /**
@@ -99,8 +130,26 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
   const sobraAltura = parametros.altura_saida_cm;
   const sobra = sobraAltura === null ? null : massaDaAltura(sobraAltura, densidade.kg_ms_por_cm);
   const teto = parametros.altura_entrada_cm === null ? null : massaDaAltura(parametros.altura_entrada_cm * FATOR_TETO, densidade.kg_ms_por_cm);
-  const crescimento = crescimentoQueVale(cultura, mesDoDia(hoje) ?? 1, medidos);
-  const capacidade = capacidadeDoPasto({ area, medidos, hoje });
+  const capacidade = capacidadeDoPasto({ area, cultura, medidos, hoje });
+  // D-PROD-469: com rendimento medido no pasto, o crescimento de cada mês é o esperado do capim × o rendimento dele.
+  const rendimento = capacidade?.origem === 'MEDIDO' ? capacidade.rendimento : null;
+  const crescimentoNoMes = (/** @type {number} */ mes) =>
+    rendimento !== null
+      ? Math.round((crescimentoDoMes(cultura, mes)?.kg_ms_ha_dia ?? 0) * rendimento * 10) / 10
+      : crescimentoQueVale(cultura, mes, medidos)?.kg_ms_ha_dia ?? 0;
+  const mesHoje = mesDoDia(hoje) ?? 1;
+  const partidaHoje = crescimentoDoMes(cultura, mesHoje);
+  const crescimento =
+    rendimento !== null && partidaHoje
+      ? {
+        kg_ms_ha_dia: Math.round(crescimentoNoMes(mesHoje)),
+        origem: /** @type {const} */ ('PASTO'),
+        partida: partidaHoje.kg_ms_ha_dia,
+        origem_partida: partidaHoje.origem,
+        rendimento,
+        epoca: epocaDoMes(mesHoje),
+      }
+      : crescimentoQueVale(cultura, mesHoje, medidos);
   const gado = somarUa(lotesDaArea);
   const ua = gado.medidos > 0 ? gado.ua : null;
   const uaHa = ua !== null && hectares !== null ? ua / hectares : null;
@@ -125,21 +174,24 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
       break;
     }
   }
-  const massaMedida = medicao ? massaDaMedicao(medicao, densidade.kg_ms_por_cm) : null;
   const diaMedicao = medicao ? String(medicao.data_medicao).slice(0, 10) : null;
+  // D-PROD-469: a massa da medição pela calibração da época do dia dela.
+  const massaMedida = medicao ? massaDaMedicao(medicao, densidadeDaCultura(cultura, medicoes, hoje, diaMedicao).kg_ms_por_cm) : null;
   // D-PROD-458: o gado de cada dia pelo registro do rebanho, quando ele bate com o gado de hoje.
   const grupos = gruposDoPasto(ocupacao, area?.id);
   const pelaLinhaDoTempo = Array.isArray(ocupacao) && hectares !== null && gadoNoDia(grupos, hoje).cabecas === gado.cabecas;
   const consumoNoDia = pelaLinhaDoTempo
     ? (/** @type {string} */ d) => (gadoNoDia(grupos, d).ua * KG_MS_POR_UA_DIA) / /** @type {number} */ (hectares)
     : null;
-  const crescimentoNoMes = (/** @type {number} */ mes) => crescimentoQueVale(cultura, mes, medidos)?.kg_ms_ha_dia ?? 0;
   const massaHoje =
     massaMedida && diaMedicao
       ? projetarMassa({ massa: massaMedida.kg_ms_ha, desde: diaMedicao, ate: hoje, cultura, consumoKgHaDia: consumo, gadoDesde, teto, consumoNoDia, crescimentoNoMes })
       : null;
 
-  const dias = diasDePastejo({ massaKgHa: massaHoje, sobraKgHa: sobra, crescimentoKgHaDia: crescimento?.kg_ms_ha_dia ?? 0, ua, hectares });
+  // D-PROD-469: dia a dia, com o crescimento de cada mês (a seca entra na conta).
+  const dias = ua !== null && hectares !== null
+    ? diasDePastejoNoAno({ massaKgHa: massaHoje, sobraKgHa: sobra, desde: hoje, consumoKgHaDia: consumo, crescimentoNoMes, teto })
+    : null;
   const saidaPrevista = dias ? somarDias(hoje, dias.dias) : null;
   const disponivelKgHa = massaHoje !== null && sobra !== null ? Math.max(massaHoje - sobra, 0) : null;
   const disponivelKg = disponivelKgHa !== null && hectares !== null ? Math.round(disponivelKgHa * hectares) : null;
@@ -172,6 +224,8 @@ export const planoDoPasto = ({ area, cultura, medicoes, lotesDaArea, hoje, ocupa
     gadoDiaADia: Boolean(consumoNoDia),
     /** D-PROD-465: a capacidade do pasto (medida nele ou a cadastrada); null sem as duas. */
     capacidade,
+    /** D-PROD-469: sem capacidade, o que falta (a janela da próxima medição). */
+    faltaCapacidade: capacidade ? null : faltaParaCapacidade({ areaId: area?.id, medicoes, hoje }),
     /** A área tem forragem (não é infraestrutura): sem capacidade, a tela diz o que falta. */
     pasto: ehPasto(area),
     pctCapacidade: capacidade && capacidade.ua > 0 && ua !== null ? (ua / capacidade.ua) * 100 : null,

@@ -1,6 +1,6 @@
 import React from "react";
 import { formatarDia } from "@/lib/diaCivil";
-import { ROTULO_MES } from "@/domain/pastagem/massaDeForragem";
+import { MESES, ROTULO_EPOCA, ROTULO_MES } from "@/domain/pastagem/massaDeForragem";
 import { DIAS_MEDICAO_PLANO, DIAS_PASTEJO_MAXIMO } from "@/domain/pastagem/planejamentoPastejo";
 import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE } from "@/domain/pastagem/capacidadeDoPasto";
 import { Linha } from "@/components/mapa/detalhes-lote/blocos";
@@ -25,7 +25,15 @@ export const textoOrigemDensidade = (densidade) => {
   if (!densidade) return "";
   if (densidade.origem === "CALIBRADA") {
     const n = densidade.amostras;
-    return `ajustada com ${n} ${n === 1 ? "amostra" : "amostras"} de corte da fazenda`;
+    const amostras = `${n} ${n === 1 ? "amostra" : "amostras"} de corte da fazenda`;
+    // D-PROD-469: a calibração é da época (águas ou seca); sem amostra da época, a da outra, com o aviso.
+    if (densidade.fora_da_epoca) {
+      const outra = densidade.epoca === "SECA" ? "das águas" : "da seca";
+      const desta = densidade.epoca === "SECA" ? "na seca" : "nas águas";
+      return `ajustada com ${amostras} ${outra}: corte 1 amostra ${desta}`;
+    }
+    if (densidade.epoca) return `ajustada com ${amostras} ${densidade.epoca === "SECA" ? "da seca" : "das águas"}`;
+    return `ajustada com ${amostras}`;
   }
   return densidade.origem === "CULTURA" ? "da cultura" : "sugestão pela espécie";
 };
@@ -36,6 +44,11 @@ export const textoOrigemDensidade = (densidade) => {
  */
 export const textoOrigemCrescimento = (crescimento) => {
   if (!crescimento) return "";
+  // D-PROD-469: o do pasto: o esperado do capim no mês × o rendimento medido nele.
+  if (crescimento.origem === "PASTO") {
+    const partida = crescimento.origem_partida === "CULTURA" ? "da cultura" : "da sugestão";
+    return `deste pasto: rende ${fmtInt(crescimento.rendimento * 100)}% dos ${fmtInt(crescimento.partida)} esperados ${partida}`;
+  }
   if (crescimento.origem === "MEDIDO") {
     const d = crescimento.dias_medidos;
     const partida = crescimento.origem_partida === "CULTURA" ? "da cultura" : "da sugestão";
@@ -55,8 +68,10 @@ export const textoCapacidade = (plano) => {
   const partes = [];
   if (cap.origem === "MEDIDO") {
     const n = cap.pares;
+    // D-PROD-469: o rendimento do pasto (medido × esperado nos mesmos dias) e o crescimento do mês.
     partes.push(
-      `medida: o capim cresceu ${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia neste pasto (${n} ${n === 1 ? "par" : "pares"} de medições) × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`,
+      `medida: rende ${fmtInt((cap.rendimento ?? 0) * 100)}% do esperado para o capim (cresceu ${fmtDec(cap.medidoKgHaDia ?? 0)} kg/dia onde o esperado era ${fmtDec(cap.esperadoKgHaDia ?? 0)}, ${n} ${n === 1 ? "par" : "pares"} de medições em ${diasTexto(cap.dias)})`,
+      `neste mês: ${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`,
     );
   } else {
     partes.push("cadastrada no pasto (ainda sem crescimento medido nele)");
@@ -69,6 +84,30 @@ export const textoCapacidade = (plano) => {
 
 /** "1,25 UA/ha" (ou "40,0 UA" sem hectares). @param {any} cap */
 const valorCapacidade = (cap) => (cap.uaHa !== null && cap.uaHa !== undefined ? `${fmtDec(cap.uaHa, 2)} UA/ha` : `${fmtDec(cap.ua)} UA`);
+
+/**
+ * D-PROD-469: os meses de uma época em texto curto: "nov a mar", "abr, mai e out" vira "abr a mai, out".
+ * @param {number[]} meses 1..12
+ */
+export const textoMeses = (meses) => {
+  const tem = new Set((Array.isArray(meses) ? meses : []).filter((m) => Number.isInteger(m) && m >= 1 && m <= 12));
+  if (tem.size === 12) return "o ano todo";
+  if (!tem.size) return "";
+  const proximo = (/** @type {number} */ m) => (m % 12) + 1;
+  const anterior = (/** @type {number} */ m) => ((m + 10) % 12) + 1;
+  const partes = [];
+  for (let m = 1; m <= 12; m += 1) {
+    if (!tem.has(m) || tem.has(anterior(m))) continue;
+    let fim = m;
+    while (tem.has(proximo(fim))) fim = proximo(fim);
+    partes.push(fim === m ? MESES[m - 1] : `${MESES[m - 1]} a ${MESES[fim - 1]}`);
+  }
+  return partes.join(", ");
+};
+
+/** "24,0 UA" ou "10,0 a 18,0 UA". @param {number} min @param {number} max */
+const faixaUa = (min, max) => (fmtDec(min) === fmtDec(max) ? `${fmtDec(min)} UA` : `${fmtDec(min)} a ${fmtDec(max)} UA`);
+const ROTULO_CAPACIDADE_EPOCA = Object.freeze({ AGUAS: "Capacidade nas águas", TRANSICAO: "Capacidade na transição", SECA: "Capacidade na seca" });
 
 /** "12 dias" / "300+ dias"; null sem cálculo. @param {any} plano */
 export const textoDiasPastejo = (plano) => {
@@ -132,8 +171,18 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
       {plano.capacidade ? (
         <Linha data-testid="plano-capacidade" rotulo="Capacidade do pasto" sub={textoCapacidade(plano)} valor={valorCapacidade(plano.capacidade)} />
       ) : plano.pasto ? (
-        <Linha data-testid="plano-capacidade" rotulo="Capacidade do pasto" sub={TEXTO_SEM_CAPACIDADE} valor="—" />
+        <Linha data-testid="plano-capacidade" rotulo="Capacidade do pasto" sub={plano.faltaCapacidade?.texto || TEXTO_SEM_CAPACIDADE} valor="—" />
       ) : null}
+      {/* D-PROD-469: quantos UA cabem em cada época do ano (o esperado do capim × o rendimento do pasto). */}
+      {(plano.capacidade?.epocas ?? []).map((e) => (
+        <Linha
+          key={e.epoca}
+          data-testid={`plano-epoca-${e.epoca}`}
+          rotulo={ROTULO_CAPACIDADE_EPOCA[e.epoca]}
+          sub={`${textoMeses(e.meses)} · ${fmtDec(e.uaHaMin, 2) === fmtDec(e.uaHaMax, 2) ? fmtDec(e.uaHaMin, 2) : `${fmtDec(e.uaHaMin, 2)} a ${fmtDec(e.uaHaMax, 2)}`} UA/ha`}
+          valor={faixaUa(e.uaMin, e.uaMax)}
+        />
+      ))}
       {plano.ua !== null && plano.uaHa !== null ? (
         <Linha
           data-testid="plano-lotacao"
@@ -149,7 +198,7 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
           sub={
             plano.dias.limitado
               ? "o pasto cresce mais do que o gado come"
-              : `saída prevista ${textoSaidaPrevista(plano)}`
+              : `saída prevista ${textoSaidaPrevista(plano)}${plano.dias.epocaDaSaida ? ` (${ROTULO_EPOCA[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (plano.dias.epocaDaSaida)].toLowerCase()})` : ""} · conta o crescimento de cada mês`
           }
           valor={textoDiasPastejo(plano)}
         />

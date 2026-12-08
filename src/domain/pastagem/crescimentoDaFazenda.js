@@ -11,7 +11,7 @@
  *
  * Regras do par (duas medições pela régua do MESMO pasto, uma depois da outra):
  *  - de `DIAS_PAR_MINIMO` a `DIAS_PAR_MAXIMO` dias entre elas; as duas na mesma cultura; com massa (régua × densidade
- *    da cultura, ou a amostra de corte);
+ *    da cultura NA ÉPOCA de cada medição, D-PROD-469, ou a amostra de corte);
  *  - dentro dos últimos `DIAS_CRESCIMENTO` dias (a leitura do gado vem de dois anos: a janela cabe nela);
  *  - todo o gado do período com UA conhecida (senão o consumo fica por baixo e o par não vale);
  *  - crescimento negativo (seca, pisoteio, erro de medição) vale 0 na mistura da cultura (`kg_ms_ha_dia`); o valor sem
@@ -22,11 +22,14 @@
  * dias medidos no mês, a fazenda já vale metade; com 135, 90%.
  */
 import { diasEntre, ehDiaValido, somarDias } from '@/lib/diaCivil';
-import { CRESCIMENTO_MAXIMO, crescimentoDoMes, densidadeDaCultura, massaDaMedicao } from './massaDeForragem';
+import { CRESCIMENTO_MAXIMO, crescimentoDoMes, densidadeDaCultura, epocaDaCalibracao, massaDaMedicao, mesDoDia } from './massaDeForragem';
 import { consumoNoPeriodo, gruposDoPasto } from './gadoNoPasto';
 
-/** D-PROD-465: menos de 7 dias, o erro da régua pesa mais que o crescimento (de 3 para 7). */
-export const DIAS_PAR_MINIMO = 7;
+/**
+ * D-PROD-469: menos de 14 dias, o erro da régua (10% a 18% da massa) pesa mais que o crescimento; a pesquisa mede
+ * de 14 em 14 a 28 em 28 dias (D-PROD-465 tinha subido de 3 para 7).
+ */
+export const DIAS_PAR_MINIMO = 14;
 export const DIAS_PAR_MAXIMO = 60;
 export const DIAS_CRESCIMENTO = 365;
 /** Quanto o crescimento de partida pesa na mistura (em dias medidos). */
@@ -80,9 +83,12 @@ export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, hoje 
   const lista = Array.isArray(medicoes) ? medicoes : [];
   /** @type {Map<string, number>} */
   const densidades = new Map();
-  const densidade = (/** @type {string} */ culturaId) => {
-    if (!densidades.has(culturaId)) densidades.set(culturaId, densidadeDaCultura(culturasPorId.get(culturaId) ?? { id: culturaId }, lista, hoje).kg_ms_por_cm);
-    return /** @type {number} */ (densidades.get(culturaId));
+  // D-PROD-469: a densidade da época de calibração do dia da medição (águas ou seca).
+  const densidade = (/** @type {string} */ culturaId, /** @type {string} */ dia) => {
+    const cultura = culturasPorId.get(culturaId) ?? { id: culturaId };
+    const chave = `${culturaId}|${epocaDaCalibracao(mesDoDia(dia) ?? 1)}`;
+    if (!densidades.has(chave)) densidades.set(chave, densidadeDaCultura(cultura, lista, hoje, dia).kg_ms_por_cm);
+    return /** @type {number} */ (densidades.get(chave));
   };
 
   // Por pasto, a última medição pela régua de cada dia (com cultura), dentro da janela, na ordem dos dias.
@@ -116,9 +122,8 @@ export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, hoje 
       const ate = diaDa(m2);
       const dias = diasEntre(de, ate);
       if (dias === null || dias < DIAS_PAR_MINIMO || dias > DIAS_PAR_MAXIMO) continue;
-      const kgPorCm = densidade(String(m1.cultura_id));
-      const massa1 = massaDaMedicao(m1, kgPorCm);
-      const massa2 = massaDaMedicao(m2, kgPorCm);
+      const massa1 = massaDaMedicao(m1, densidade(String(m1.cultura_id), de));
+      const massa2 = massaDaMedicao(m2, densidade(String(m1.cultura_id), ate));
       if (!massa1 || !massa2) continue;
       const consumo = consumoNoPeriodo({ grupos, de, ate, hectares });
       if (!consumo || consumo.cabecaDiasSemUa > 0) continue;

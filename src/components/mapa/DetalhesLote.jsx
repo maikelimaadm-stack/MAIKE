@@ -260,9 +260,11 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const planoDoPasto = usePlanoDoPasto({ area: areaAtual?.id ? areaAtual : null, lotesDaArea: todosLotesNaArea });
   // D-PROD-458: a capacidade do pasto é a calculada pela forragem (a mesma do plano); a cadastrada fica de referência.
   const capacidadeDoPasto = planoDoPasto?.capacidade ?? null;
+  // D-PROD-469: sem capacidade, o que falta pelas medições do pasto (a janela da 2ª medição).
+  const faltaCapacidade = planoDoPasto?.faltaCapacidade ?? null;
   const modelo = useMemo(
-    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date(), capacidade: capacidadeDoPasto }),
-    [areaAtual, lotesDoPasto, todosLotesNaArea, movimentacoes, categoriasManejo, capacidadeDoPasto]
+    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPasto, lotesDaArea: todosLotesNaArea, movimentacoes, categoriasManejo, hoje: new Date(), capacidade: capacidadeDoPasto, faltaCapacidade }),
+    [areaAtual, lotesDoPasto, todosLotesNaArea, movimentacoes, categoriasManejo, capacidadeDoPasto, faltaCapacidade]
   );
 
   // Casca v12 (PainelPasto): o que as abas leem e o que cada permissão libera.

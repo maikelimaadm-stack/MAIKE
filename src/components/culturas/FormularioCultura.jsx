@@ -20,8 +20,9 @@ import {
   MESES,
   ROTULO_MES,
   crescimentoSugerido,
-  grupoDaCultura,
+  sugestaoDaCultura,
 } from "@/domain/pastagem/massaDeForragem";
+import { CAMPOS_DO_CAPIM, CAPINS, capimDaCultura, capimPorId, preencherComCapim } from "@/domain/pastagem/catalogoCapins";
 
 export const FORMULARIO_CULTURA_ID = "formulario-cultura-base1";
 
@@ -88,6 +89,17 @@ export const lerDecimalForragem = (texto, { maximo, zero }) => {
   return n;
 };
 
+/** Tipos de cultura em que se escolhe o capim da lista (D-PROD-469). */
+const TIPOS_COM_CAPIM = ["", "PASTAGEM", "CAPINEIRA"];
+
+/** Algum número de conta digitado (densidade ou crescimento)? @param {CulturaInicial | null | undefined} c */
+const temNumeroDigitado = (c) =>
+  textoDecimal(c?.kg_ms_por_cm) !== "" ||
+  (Array.isArray(c?.crescimento_kg_ms_ha_dia) && c.crescimento_kg_ms_ha_dia.some((v) => textoDecimal(v) !== ""));
+
+/** 145 → "145"; 54.5 → "54,5". @param {number} n */
+const numeroPt = (n) => String(n).replace(".", ",");
+
 /**
  * Formulário do Cadastro de Culturas (D-PROD-215).
  *
@@ -95,6 +107,10 @@ export const lerDecimalForragem = (texto, { maximo, zero }) => {
  * (PASTAGEM / CAPINEIRA / LAVOURA / SILAGEM), Espécie, Cultivar, alturas de
  * referência de entrada e de saída em cm (pt-BR, 1 casa; a de saída é menor),
  * Ativo e Observações. A fazenda não é campo: é a selecionada no topo.
+ *
+ * D-PROD-469 — simples: o campo Capim escolhe da lista da Embrapa e preenche nome, espécie, cultivar, alturas da
+ * régua e descanso (só o que está vazio ou ainda tem o valor do capim anterior). Os números das contas (densidade e
+ * crescimento de cada mês) ficam fechados em "Ajustar números (opcional)": vazios, valem os da Embrapa.
  *
  * @param {{
  *   initialData?: CulturaInicial | null,
@@ -120,6 +136,8 @@ export default function FormularioCultura({
   const embedded = variant === "embedded";
   const isExistingRecord = Boolean(initialData?.id);
   const [invalidFields, setInvalidFields] = useState(/** @type {string[]} */ ([]));
+  const [capimId, setCapimId] = useState(() => capimDaCultura(initialData)?.id ?? "");
+  const [ajustar, setAjustar] = useState(() => temNumeroDigitado(initialData));
   const [formData, setFormData] = useState(() => ({
     codigo: initialData?.codigo || "",
     nome: initialData?.nome || "",
@@ -149,6 +167,16 @@ export default function FormularioCultura({
   const handleCrescimento = (indice, valor) => {
     setInvalidFields((prev) => prev.filter((f) => f !== `crescimento_${indice}`));
     setFormData((prev) => ({ ...prev, crescimento: prev.crescimento.map((v, i) => (i === indice ? valor : v)) }));
+  };
+
+  /** D-PROD-469: escolheu o capim → preenche o que está vazio ou ainda é do capim anterior. @param {string} id */
+  const escolherCapim = (id) => {
+    const novo = capimPorId(id);
+    const anterior = capimPorId(capimId);
+    setCapimId(novo ? novo.id : "");
+    if (!novo) return;
+    setInvalidFields((prev) => prev.filter((f) => !CAMPOS_DO_CAPIM.includes(f) && f !== "tipo"));
+    setFormData((prev) => preencherComCapim(prev, novo, anterior));
   };
 
   /** @param {string} campo @param {string} [texto] */
@@ -202,6 +230,7 @@ export default function FormularioCultura({
     }
     const kgMsPorCm = lerDecimalForragem(formData.kg_ms_por_cm, { maximo: KG_MS_POR_CM_MAXIMO, zero: false });
     if (kgMsPorCm === undefined) {
+      setAjustar(true);
       setInvalidFields(["kg_ms_por_cm"]);
       notifyWarning("Atenção", `A densidade é em kg MS/ha por cm, maior que 0 e até ${KG_MS_POR_CM_MAXIMO}, com no máximo 1 casa decimal.`);
       return;
@@ -209,6 +238,7 @@ export default function FormularioCultura({
     const crescimento = formData.crescimento.map((v) => lerDecimalForragem(v, { maximo: CRESCIMENTO_MAXIMO, zero: true }));
     const mesesInvalidos = crescimento.flatMap((v, i) => (v === undefined ? [`crescimento_${i}`] : []));
     if (mesesInvalidos.length) {
+      setAjustar(true);
       setInvalidFields(mesesInvalidos);
       notifyWarning("Atenção", `O crescimento é em kg MS/ha por dia, de 0 a ${CRESCIMENTO_MAXIMO}, com no máximo 1 casa decimal.`);
       return;
@@ -230,9 +260,15 @@ export default function FormularioCultura({
   };
 
   const travado = readOnly || isSubmitting;
-  // MAIKE-UA-FORRAGEM: sugestões pela espécie (o que vale quando o campo fica vazio).
-  const grupoSugestao = grupoDaCultura(formData);
+  // MAIKE-UA-FORRAGEM / D-PROD-469: sugestões pelo capim (o que vale quando o campo fica vazio).
+  const sugestao = sugestaoDaCultura(formData);
   const crescimentoPadrao = crescimentoSugerido(formData);
+  const mostraCapim = TIPOS_COM_CAPIM.includes(formData.tipo);
+  const capimEscolhido = capimPorId(capimId);
+  const digitouNumeros = formData.kg_ms_por_cm.trim() !== "" || formData.crescimento.some((v) => String(v ?? "").trim() !== "");
+  const textoNumeros = digitouNumeros
+    ? "Vale o que foi digitado; o campo vazio usa a sugestão. As medições do pasto ajustam."
+    : `${sugestao.capim ? "Números da Embrapa" : "Sugestão"} para ${sugestao.rotulo}: ${numeroPt(sugestao.densidade)} kg MS/ha por cm de régua e até ${numeroPt(sugestao.pico)} kg MS/ha por dia nas águas. As medições do pasto ajustam sozinhas.`;
 
   const formBody = (
     <form
@@ -243,6 +279,38 @@ export default function FormularioCultura({
       data-testid="b1-form-cultura"
       data-densidade={DENSIDADE_BASE1}
     >
+      {mostraCapim ? (
+        <B1Field
+          label="Capim"
+          span={12}
+          hasValue={Boolean(capimEscolhido)}
+          locked={readOnly}
+          disabled={travado}
+          dica="Escolha o capim: nome, alturas da régua e descanso vêm da Embrapa. Não está na lista? Deixe em branco e digite."
+        >
+          {readOnly ? (
+            <input type="text" readOnly value={capimEscolhido?.rotulo ?? ""} className={B1_FIELD_CTL_CLS} aria-label="Capim" />
+          ) : (
+            <B1Select
+              value={capimId || SELECT_EMPTY}
+              onChange={(/** @type {React.ChangeEvent<HTMLSelectElement>} */ e) =>
+                escolherCapim(e.target.value === SELECT_EMPTY ? "" : e.target.value)
+              }
+              className={B1_FIELD_CTL_CLS}
+              aria-label="Capim"
+              data-testid="cultura-capim"
+            >
+              <option value={SELECT_EMPTY}>NÃO ESTÁ NA LISTA</option>
+              {CAPINS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {`${c.rotulo} — ${c.familia}`}
+                </option>
+              ))}
+            </B1Select>
+          )}
+        </B1Field>
+      ) : null}
+
       <B1Field
         label="Código"
         required={isExistingRecord}
@@ -344,7 +412,7 @@ export default function FormularioCultura({
 
       <B1Field
         label="Altura de entrada (cm)"
-        span={4}
+        span={3}
         hasValue={String(formData.altura_entrada_cm ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
@@ -366,7 +434,7 @@ export default function FormularioCultura({
 
       <B1Field
         label="Altura de saída (cm)"
-        span={4}
+        span={3}
         hasValue={String(formData.altura_saida_cm ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
@@ -388,7 +456,7 @@ export default function FormularioCultura({
 
       <B1Field
         label="Dias de descanso"
-        span={4}
+        span={3}
         hasValue={String(formData.dias_descanso ?? "").trim() !== ""}
         locked={readOnly}
         disabled={travado}
@@ -408,65 +476,84 @@ export default function FormularioCultura({
         />
       </B1Field>
 
-      <B1Field
-        label="Densidade (kg MS/ha por cm)"
-        span={4}
-        hasValue={String(formData.kg_ms_por_cm ?? "").trim() !== ""}
-        locked={readOnly}
-        disabled={travado}
-        error={erroDe("kg_ms_por_cm", "Densidade inválida")}
-        dica={`Quanto cada cm da régua vale em matéria seca. Vazio: ${grupoSugestao.densidade} (${grupoSugestao.rotulo.toLowerCase()}). As amostras de corte ajustam esse número.`}
-      >
-        <input
-          type="text"
-          inputMode="decimal"
-          aria-label="Densidade (kg MS/ha por cm)"
-          data-testid="cultura-kg-ms-por-cm"
-          value={formData.kg_ms_por_cm}
-          onChange={(e) => handleChange("kg_ms_por_cm", e.target.value)}
-          placeholder={`SUGESTÃO: ${grupoSugestao.densidade}`}
-          maxLength={8}
-          className={`${B1_FIELD_CTL_CLS} tabular-nums`}
-          readOnly={readOnly}
-        />
-      </B1Field>
-
       <B1ChaveRow
         label="Ativo"
-        span={4}
+        span={3}
         checked={formData.ativo}
         onChange={readOnly ? undefined : (/** @type {boolean} */ v) => handleChange("ativo", v)}
         disabled={travado}
         ariaLabel="Cultura ativa"
       />
 
-      <fieldset className="col-span-12 min-w-0" data-testid="cultura-crescimento" disabled={travado}>
-        <legend className="text-[11px] font-semibold text-slate-600 mb-1">
-          Crescimento do pasto (kg MS/ha por dia) — vazio usa a sugestão pela espécie
-        </legend>
-        <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
-          {MESES.map((mes, i) => (
-            <label key={mes} className="flex flex-col items-stretch gap-0.5 text-[10px] text-slate-500">
-              <span className="text-center">{ROTULO_MES[i]}</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                aria-label={`Crescimento em ${ROTULO_MES[i]} (kg MS/ha por dia)`}
-                aria-invalid={invalidFields.includes(`crescimento_${i}`) || undefined}
-                data-testid={`cultura-crescimento-${mes}`}
-                value={formData.crescimento[i]}
-                onChange={(e) => handleCrescimento(i, e.target.value)}
-                placeholder={String(crescimentoPadrao[i])}
-                maxLength={6}
-                className={`${B1_FIELD_CTL_CLS} tabular-nums text-center px-1 ${
-                  invalidFields.includes(`crescimento_${i}`) ? "border-red-400" : ""
-                }`}
-                readOnly={readOnly}
-              />
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <div className="col-span-12 min-w-0" data-testid="cultura-ajustar">
+        <button
+          type="button"
+          className="text-[11px] font-semibold text-slate-600 underline-offset-2 hover:underline"
+          aria-expanded={ajustar}
+          data-testid="cultura-ajustar-botao"
+          onClick={() => setAjustar((v) => !v)}
+        >
+          {ajustar ? "▾" : "▸"} Ajustar números (opcional)
+        </button>
+        <p className="text-[10px] text-slate-500 mt-0.5" data-testid="cultura-ajustar-texto">
+          {textoNumeros}
+        </p>
+      </div>
+
+      {ajustar ? (
+        <>
+          <B1Field
+            label="Densidade (kg MS/ha por cm)"
+            span={4}
+            hasValue={String(formData.kg_ms_por_cm ?? "").trim() !== ""}
+            locked={readOnly}
+            disabled={travado}
+            error={erroDe("kg_ms_por_cm", "Densidade inválida")}
+            dica={`Quanto cada cm da régua vale em matéria seca. Vazio: ${numeroPt(sugestao.densidade)} (${sugestao.rotulo}). As amostras de corte ajustam esse número.`}
+          >
+            <input
+              type="text"
+              inputMode="decimal"
+              aria-label="Densidade (kg MS/ha por cm)"
+              data-testid="cultura-kg-ms-por-cm"
+              value={formData.kg_ms_por_cm}
+              onChange={(e) => handleChange("kg_ms_por_cm", e.target.value)}
+              placeholder={`SUGESTÃO: ${numeroPt(sugestao.densidade)}`}
+              maxLength={8}
+              className={`${B1_FIELD_CTL_CLS} tabular-nums`}
+              readOnly={readOnly}
+            />
+          </B1Field>
+
+          <fieldset className="col-span-12 min-w-0" data-testid="cultura-crescimento" disabled={travado}>
+            <legend className="text-[11px] font-semibold text-slate-600 mb-1">
+              Crescimento do pasto (kg MS/ha por dia) — vazio usa a sugestão do capim
+            </legend>
+            <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
+              {MESES.map((mes, i) => (
+                <label key={mes} className="flex flex-col items-stretch gap-0.5 text-[10px] text-slate-500">
+                  <span className="text-center">{ROTULO_MES[i]}</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`Crescimento em ${ROTULO_MES[i]} (kg MS/ha por dia)`}
+                    aria-invalid={invalidFields.includes(`crescimento_${i}`) || undefined}
+                    data-testid={`cultura-crescimento-${mes}`}
+                    value={formData.crescimento[i]}
+                    onChange={(e) => handleCrescimento(i, e.target.value)}
+                    placeholder={String(crescimentoPadrao[i])}
+                    maxLength={6}
+                    className={`${B1_FIELD_CTL_CLS} tabular-nums text-center px-1 ${
+                      invalidFields.includes(`crescimento_${i}`) ? "border-red-400" : ""
+                    }`}
+                    readOnly={readOnly}
+                  />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      ) : null}
 
       <B1Field
         label="Observações"

@@ -13422,4 +13422,35 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/dataNativaToqueD468.test.js` (6 casos): o toque foca o campo de data do sistema e tira o foco do texto; o click seguinte é engolido; o foco vai mesmo sem `showPicker()`; arrastar não abre; campo focado, fora do iOS e desligado deixam o toque passar; a data volta como dd/mm/aaaa. Na `main` falham o T1, o T3 e o T6.
 - **Relatório:** [`MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md`](./MAIKE-IPHONE-DATA-NATIVA-D468-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-469 -->
+## D-PROD-469 — O pasto por época (águas, transição, seca) e o cadastro do capim simples
+
+**Data:** 2026-12-08 · **Origem:** o proprietário: "quero saber quanto é minha capacidade UA que posso colocar bois, quantos dias vai dar de pastejo"; "eu não quero coisa complexa no lançamento, os cálculos têm que ficar por trás igual cochos"; "quero simplicidade em tudo, no cadastro, lançamentos etc., mas como vamos fazer essa conta corretamente?" · **Migration:** nenhuma · **Servidor:** não muda · **APK/TestFlight:** não precisa, chega pela atualização automática
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-468, que a `main` deu depois à PR #562 (seletor de data do iPhone). Conferido de novo (regra A5): a `main` indica D-PROD-469, que fica. O marcador passa a D-PROD-470.
+
+- **O que estava errado (D-PROD-465):** a capacidade era um número só, o crescimento medido nos últimos 60 dias. Medido nas águas, o pasto mostrava a capacidade das águas o ano todo; medido na seca, a da seca. Os dias de pastejo usavam o crescimento do mês de hoje para sempre (em abril, "300+ dias" mesmo com a seca chegando). A régua usava a mesma densidade na seca e nas águas. O cadastro da cultura pedia densidade e 12 números de crescimento que ninguém sabe.
+- **Decisão — as contas, por trás:**
+  - **Curva do ano:** a da Embrapa Cerrados para o Brasil Central sem adubo de manutenção (planejamento alimentar em pastagem, Tabelas 4 e 5): jan 0,93 · fev 0,95 · mar 1 · abr 0,91 · mai 0,70 · jun 0,17 · jul 0,09 · ago 0,06 · set 0,26 · out 0,60 · nov 0,95 · dez 0,91 do melhor mês. As águas dão 83% do ano. Outubro é a média de setembro e novembro. A fazenda está em MT; curvas de outras regiões ficam para quando houver fazenda lá.
+  - **Épocas:** saem dessa curva e são iguais para todo capim (a seca é do clima): águas nov a abr (a partir de 75% do melhor mês), transição mai e out, seca jun a set (abaixo de 30%). Ninguém escolhe a época: a data decide.
+  - **Rendimento do pasto:** o que o pasto cresceu nas medições ÷ o que a curva do capim esperava nos mesmos dias, com os pares do último ano (365 dias). Começa em 100%: a curva pesa como 15 dias no pico. Fica entre 0 e 300%. Assim uma medição na seca, que cresce pouco, não vira a capacidade do ano.
+  - **Capacidade de cada mês:** esperado do capim no mês × rendimento × 50% de aproveitamento ÷ 10 kg MS por UA × ha. A tela mostra o mês de hoje e a faixa de cada época ("Capacidade na seca: jun a set · 0,22 a 0,93 UA/ha").
+  - **Dias de pastejo:** andam dia a dia, somando o crescimento do mês de cada dia e tirando o que o gado come. A linha diz a época da saída ("saída prevista 08/08/2027 (seca)").
+  - **Régua por época:** a densidade (kg MS/ha por cm) se calibra separada nas águas (out a mai) e na seca (jun a set), porque a mesma altura tem menos folha na seca. Sem amostra de corte da seca, a seca usa as das águas e a tela pede "corte 1 amostra na seca".
+  - **Par de medições:** de 14 a 60 dias (era de 7 a 60). Com menos de 14 dias, o erro da régua pesa mais que o crescimento.
+  - **Uma medição só:** a tela diz o que falta: "Falta a 2ª medição: meça de novo entre DD/MM e DD/MM (14 a 60 dias depois da de DD/MM)".
+  - **Não muda:** 1 UA = 450 kg; 10 kg MS por UA por dia (2,2% do peso, o número da Embrapa Divulga 39); 50% de aproveitamento; sem medição, vale a capacidade digitada no cadastro do pasto; sem as duas, nenhuma.
+- **Decisão — o cadastro, simples:**
+  - **Lista de capins da Embrapa** (`src/domain/pastagem/catalogoCapins.js`): Marandu, Xaraés, Piatã, Paiaguás, Ipyporã, Carinás, Basilisk, Tupi, Humidícola, Mombaça, Zuri, Tanzânia, Quênia, Massai, Tamani, Tifton 85, Jiggs, Coastcross e Andropógon. Cada um tem as alturas da Régua de manejo da Embrapa (CT 135), o descanso nas águas, a densidade e o crescimento do melhor mês.
+  - O crescimento do melhor mês é a lotação que a Embrapa mediu nas águas com adubação leve × 20 (50% ÷ 10 kg). Ensaios com mais adubo entram × 0,8 (90 a 100 kg N) ou × 0,6 (150 kg N). Assim, sem medição, a capacidade nas águas fica igual à medida pela Embrapa.
+  - Capins que aguentam a seca têm um piso: Humidícola 55% do pico, Tupi 29%, Paiaguás 28%, Andropógon 25%, Ipyporã 22%.
+  - **No cadastro da Cultura:** o primeiro campo é **Capim**. Escolher o capim preenche nome, espécie, cultivar, alturas de entrada e saída e dias de descanso, só nos campos vazios ou que ainda têm o valor do capim anterior; o que a pessoa digitou fica. Também marca o tipo PASTAGEM quando vazio.
+  - A densidade e os 12 meses de crescimento ficam fechados em **"Ajustar números (opcional)"**. Vazios, valem os da Embrapa, e a linha diz quais ("Números da Embrapa para Mombaça: 60 kg MS/ha por cm de régua e até 60 kg MS/ha por dia nas águas"). Uma cultura já gravada com número digitado abre com eles à mostra.
+  - Culturas que já existem acham o capim pelo nome, espécie ou cultivar, sem acento ("PANICUM CV. MOMBAÇA" → Mombaça). Capim fora da lista usa o grupo da espécie, como antes.
+  - O lançamento de medição não muda: data, régua e, se quiser, a amostra de corte. A época e as contas ficam por trás.
+- **Fora desta decisão:** a lista de referência do servidor (`LISTA_REFERENCIA` em `backend/src/modules/culturas/culturaService.js`) continua com as alturas dela; a tela usa a lista nova só como sugestão. Curvas de outras regiões, adubação e diferimento (vedação) ficam para depois.
+- **Em produção:** as 11 culturas de pastagem da fazenda não têm densidade nem crescimento digitados, então passam a usar os números da lista. As alturas e o descanso gravados não mudam. Nenhum dado muda no banco.
+- **Paridade (R14):** as contas e o cadastro são os mesmos no app, no site no computador e no site no celular. `config/paridade-app-site.json` não muda.
+- **Testes:** `tests/smoke/capacidadePorEpocaD469.test.jsx` (15 casos): épocas pela curva, calibração por época e o aviso de fora da época, capacidade dos 12 meses e de cada época, dias de pastejo dia a dia com a saída na seca, a lista de capins, o preenchimento pelo capim e o cadastro com Mombaça. Ajustados à curva nova e ao par de 14 dias: `crescimentoCapacidadeD458`, `uaForragem`, `culturas`, `detalhesLoteV12Catalogo` e a fixture `pastoV12`.
+- **Relatório:** [`MAIKE-CAPACIDADE-EPOCA-D469-REPORT.md`](./MAIKE-CAPACIDADE-EPOCA-D469-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-470 -->

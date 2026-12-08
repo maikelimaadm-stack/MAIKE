@@ -44,6 +44,9 @@ const { getCulturaFieldValue, compararCulturasParaOrdenar } = await import("@/co
 const { lerAlturaCm, formatarAlturaCm, lerDiasDescanso } = await import("@/services/culturaCadastroService");
 
 const ROTULOS = [
+  // D-PROD-469: o capim da lista da Embrapa preenche o resto; a densidade e o crescimento por mês ficam fechados em
+  // "Ajustar números (opcional)".
+  "Capim",
   "Código",
   "Nome",
   "Tipo",
@@ -52,8 +55,6 @@ const ROTULOS = [
   "Altura de entrada (cm)",
   "Altura de saída (cm)",
   "Dias de descanso",
-  // MAIKE-UA-FORRAGEM: densidade da régua (o crescimento por mês é uma grade à parte, sem rótulo de campo).
-  "Densidade (kg MS/ha por cm)",
   "Ativo",
   "Observações",
 ];
