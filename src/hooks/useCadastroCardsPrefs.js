@@ -15,28 +15,41 @@ const camposPadrao = (keys) => {
   return [...keys.filter((k) => noTopo.has(k)), ...keys.filter((k) => !noTopo.has(k)).slice(0, 8)];
 };
 
-export function useCadastroCardsPrefs(storageKey, defaultFieldKeys) {
-  const [cardsPerRow, setCardsPerRowState] = useState(() => {
-    try {
-      const n = Number(localStorage.getItem(`${storageKey}_cardsPerRow`));
-      return n >= 1 && n <= 4 ? /** @type {1|2|3|4} */ (n) : 4;
-    } catch {
-      return 4;
-    }
-  });
+/** @param {string} storageKey @returns {1|2|3|4} */
+const lerCardsPorLinha = (storageKey) => {
+  try {
+    const n = Number(localStorage.getItem(`${storageKey}_cardsPerRow`));
+    return n >= 1 && n <= 4 ? /** @type {1|2|3|4} */ (n) : 4;
+  } catch {
+    return 4;
+  }
+};
 
-  const [cardFields, setCardFieldsState] = useState(() => {
-    try {
-      const raw = localStorage.getItem(`${storageKey}_cardFields`);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length) return parsed;
-      }
-    } catch {
-      /* ignore */
+/** @param {string} storageKey @param {string[]} defaultFieldKeys */
+const lerCamposDosCards = (storageKey, defaultFieldKeys) => {
+  try {
+    const raw = localStorage.getItem(`${storageKey}_cardFields`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
     }
-    return camposPadrao(defaultFieldKeys);
-  });
+  } catch {
+    /* ignore */
+  }
+  return camposPadrao(defaultFieldKeys);
+};
+
+export function useCadastroCardsPrefs(storageKey, defaultFieldKeys) {
+  const [cardsPerRow, setCardsPerRowState] = useState(() => lerCardsPorLinha(storageKey));
+  const [cardFields, setCardFieldsState] = useState(() => lerCamposDosCards(storageKey, defaultFieldKeys));
+
+  // ATIVIDADES-F1: a tela pode trocar a chave (Processos com e sem custo): relê as preferências da chave nova.
+  const [chaveLida, setChaveLida] = useState(storageKey);
+  if (chaveLida !== storageKey) {
+    setChaveLida(storageKey);
+    setCardsPerRowState(lerCardsPorLinha(storageKey));
+    setCardFieldsState(lerCamposDosCards(storageKey, defaultFieldKeys));
+  }
 
   const setCardsPerRow = useCallback(
     (n) => {

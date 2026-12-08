@@ -1032,3 +1032,21 @@ describe("ATIVIDADES-F1 — custo (só com a permissão ver_custo, que o servido
     expect(ACTION_LABELS.ver_custo).toBe("ver custos (R$)");
   });
 });
+
+describe("ATIVIDADES-F1 — preferências dos cartões seguem a chave da tela", () => {
+  it("trocar a chave (lista chega com custo) relê os campos salvos na chave nova", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const { useCadastroCardsPrefs } = await import("@/hooks/useCadastroCardsPrefs");
+    localStorage.setItem("chave_teste_custo_cardFields", JSON.stringify(["area_nome", "custo_total"]));
+    localStorage.setItem("chave_teste_custo_cardsPerRow", "2");
+    const { result, rerender } = renderHook(({ chave }) => useCadastroCardsPrefs(chave, ["area_nome", "setor_nome"]), {
+      initialProps: { chave: "chave_teste" },
+    });
+    expect(result.current.cardFields).toEqual(["area_nome", "setor_nome"]);
+    rerender({ chave: "chave_teste_custo" });
+    expect(result.current.cardFields).toEqual(["area_nome", "custo_total"]);
+    expect(result.current.cardsPerRow).toBe(2);
+    localStorage.removeItem("chave_teste_custo_cardFields");
+    localStorage.removeItem("chave_teste_custo_cardsPerRow");
+  });
+});
