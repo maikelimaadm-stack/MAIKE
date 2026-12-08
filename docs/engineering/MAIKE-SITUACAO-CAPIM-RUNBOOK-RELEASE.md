@@ -1,6 +1,6 @@
 # MAIKE — a situação do capim: runbook de release EXPAND (D-PROD-490)
 
-> **Estado: NÃO APLICADA.** `SCHEMA_APPLIED_PROD: NÃO`.
+> **Estado: APLICADA EM PRODUÇÃO em 2026-12-08 às 23:14:43 UTC, pelo caminho B.** `SCHEMA_APPLIED_PROD: SIM`. Registro no §7.
 >
 > Cada passo exige o GO do proprietário. Se algo sair do esperado, o passo para com **`RELEASE_BLOCKED`**.
 
@@ -72,6 +72,24 @@ Um `ALTER TABLE "CADCULTURAS" DROP COLUMN` para cada uma das 3 colunas e a remo�
 
 Fazer isso só com o servidor antigo no ar: o servidor novo lê essas colunas.
 
-## 7. Registro da aplicação
+## 7. Registro da aplicação (2026-12-08)
 
-Ainda não aplicada.
+- **GO:** o proprietário respondeu "Pode aplicar" no chat, por escrito, à pergunta "Aplico a migration das 3 colunas novas da cultura no banco de produção?". O runner do caminho A precisa de uma máquina protegida com as variáveis de migração, e ela não estava disponível nesta sessão. O `release-migrate` também só aceita SHA da `main`. Por isso a aplicação foi pelo caminho B, registrada como desvio da D-PROD-74 só para esta migration, como nos precedentes.
+- **Antes da aplicação:**
+  - o `migration.sql` local tinha o SHA-256 pinado (`5a26f37b…2808596`) e era igual ao commit;
+  - leitura no banco: 101 concluídas e 0 abertas;
+  - a última era `20261215100000_atividades_maquina_mao_de_obra`;
+  - a migration ainda não estava registrada;
+  - 0 das 3 colunas existiam;
+  - `CADCULTURAS` tinha 17 linhas e `CADESTACOES` 1.
+- **Aplicação:** uma única execução, numa transação `BEGIN … COMMIT`, em três partes:
+  1. a guarda `DO $$`, que exigia 101 concluídas, 0 abertas, a última certa, a migration ausente e 0 colunas (senão, `RELEASE_BLOCKED`);
+  2. os 3 `ALTER TABLE … ADD COLUMN` do `migration.sql`;
+  3. o `INSERT` em `_prisma_migrations` com o checksum `5a26f37b341f6ded351624e4dec182ba69f16ab9a5a1be011ffcf867d2808596` e 1 passo.
+
+  `finished_at` 2026-12-08 23:14:43 UTC.
+- **Depois:**
+  - 102 concluídas e 0 abertas, com o checksum igual ao pinado;
+  - as 3 colunas existem no `CADCULTURAS`, todas `numeric(6,1)`, anuláveis e sem DEFAULT: `crescimento_aguas`, `crescimento_transicao` e `crescimento_seca`;
+  - as contagens continuam 17 culturas e 1 estação, e as colunas novas estão todas nulas.
+- **Merge:** ainda não. Ele espera o CI verde e a ordem do proprietário (§5).

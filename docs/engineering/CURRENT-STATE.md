@@ -15,7 +15,7 @@ rollout pausado **D-PROD-41**)
 - A curva do ano no código (Brasil Central) e as épocas pela data saem: a fazenda marca no mapa se o capim está **verde, mais ou menos ou seco**, e a marcação vale até a próxima. Estações vira o histórico, com lembrete a cada 30 dias.
 - O cadastro da cultura mostra os 3 números (kg MS/ha por dia) e a densidade, editáveis. "Incluir lista de referência" preenche os vazios com os números de cada capim.
 - A estimada, a medida, as linhas do pasto, os dias de pastejo e a régua usam a situação de cada dia.
-- **Banco:** migration EXPAND `20261216100000_cultura_situacao` (3 colunas anuláveis no `CADCULTURAS`), **não aplicada**: só com o GO, antes do merge. Runbook: [`MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md`](./MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md).
+- **Banco:** migration EXPAND `20261216100000_cultura_situacao` (3 colunas anuláveis no `CADCULTURAS`), **aplicada em produção em 2026-12-08 às 23:14:43 UTC**, antes do merge, pelo caminho B, com o GO escrito do proprietário (`SCHEMA_APPLIED_PROD: SIM`, 102 concluídas, 0 abertas). Runbook: [`MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md`](./MAIKE-SITUACAO-CAPIM-RUNBOOK-RELEASE.md) §7.
 - Igual no app e no site (R14). Sem build novo: chega pela atualização automática.
 - Decisão: D-PROD-490. Relatório: [`MAIKE-SITUACAO-CAPIM-D490-REPORT.md`](./MAIKE-SITUACAO-CAPIM-D490-REPORT.md).
 
