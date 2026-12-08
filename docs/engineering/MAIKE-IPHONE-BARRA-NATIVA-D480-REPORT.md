@@ -56,7 +56,7 @@ D-PROD-461. Só `src/lib/nativo/abasNativasIos.js` pergunta pela plataforma.
 | Chamadas à ponte nativa | lidas no código-fonte da ponte instalada (`registerPluginInstance`, `capacitorDidLoad`, `CAPPluginMethod`, `notifyListeners`, `getArray`) | batem |
 | Plugins que usam a página | o mapa e a atualização automática chegam à página pela ponte, não pela raiz da janela | não mudam |
 | Lado da página | `tests/smoke/abasNativasIosD480.test.jsx` | 17 testes |
-| Compilação do Swift | workflow `app-ios-compila` na PR | COMPILA_RESULTADO |
+| Compilação do Swift | workflow `app-ios-compila` na PR | compilou (build para aparelho, sem assinatura, Xcode 26.6) |
 
 ## Limite
 
