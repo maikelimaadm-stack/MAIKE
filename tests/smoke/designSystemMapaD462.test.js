@@ -14,7 +14,7 @@ import path from "node:path";
 import React from "react";
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { CLASSE_PAINEL_EDITOR, CLASSE_PAINEL_FOLHA, CLASSE_PAINEL_LADO, VAR_TOPO_PAINEL, aplicarTopoDoPainel, topoDoPainel, usePainelDoMapa } from "@/lib/painelDoMapa";
+import { CLASSE_PAINEL_EDITOR, CLASSE_PAINEL_ESCOLHENDO, CLASSE_PAINEL_FOLHA, CLASSE_PAINEL_LADO, VAR_TOPO_PAINEL, aplicarTopoDoPainel, topoDoPainel, usePainelDoMapa } from "@/lib/painelDoMapa";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
@@ -102,7 +102,8 @@ describe("M4: botões do mapa e editor", () => {
   });
   it("editor: a janela dos dados usa o topo do painel; no celular é folha com véu", () => {
     expect(limpo).toContain("inset: var(--ds-painel-topo, var(--ds-painel-margem)) var(--ds-painel-margem) var(--ds-painel-margem) auto !important");
-    expect(regras(limpo).some((r) => r.seletor.includes(`html.${CLASSE_PAINEL_EDITOR} body`) && r.corpo.includes("z-index: 54"))).toBe(true);
+    // D-PROD-469: o véu sai enquanto se escolhe no mapa (pastos do cocho, depósito), senão o toque não chega ao mapa
+    expect(regras(limpo).some((r) => r.seletor.includes(`html.${CLASSE_PAINEL_EDITOR}:not(.${CLASSE_PAINEL_ESCOLHENDO}) body`) && r.corpo.includes("z-index: 54"))).toBe(true);
     expect(regras(limpo).some((r) => r.seletor.includes(`html.${CLASSE_PAINEL_EDITOR} :is(`) && r.corpo.includes("var(--ds-painel-largura-editor)"))).toBe(true);
     expect(ler("src/components/mapa/EditorNoMapa.jsx")).toContain("usePainelDoMapa(Boolean(janela), CLASSE_PAINEL_EDITOR);");
   });
