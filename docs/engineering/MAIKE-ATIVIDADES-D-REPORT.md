@@ -167,9 +167,31 @@ paridade) e pela API com o banco real (`backend/tests/apontamentoAtividade.test.
 
 ## 4. Resultado real dos testes e dos gates
 
-VERIFY_RESULTADO
+**`verify:all` local** (commit `b687d16e9`, com o servidor e um PostgreSQL local; uma vez no fim):
 
-**CI da PR:** CI_RESULTADO
+| Etapa | Resultado |
+|---|---|
+| test:gates | PASS: 1197/1197 |
+| api-boundary, no-secrets, sem-referencias-externas | PASS |
+| prisma:generate, types, typecheck:backend, lint | PASS |
+| test:backend | 2646 testes: 2639 pass, **1 fail**, 6 todo (explicado abaixo) |
+| test:smoke | PASS: 468 arquivos, 5461/5461 |
+| build, build:admin | PASS |
+
+**A falha do backend local não é desta PR.**
+- O teste é `estoqueP0ReconciliacaoR2.test.mjs` RX1 (estoque, que esta PR não toca). Ele mede quantas linhas de AuditLog uma chamada lê: "1361 linhas lidas (orçamento 250)".
+- O banco local `maike_fd` já tinha sido usado por outras rodadas e guardava auditoria velha.
+- O mesmo arquivo, num banco local novo (`maike_fg`, só com as migrations), passou 16/16, duas vezes seguidas.
+- No CI, que sobe um banco limpo, todos os blocos de backend passaram.
+
+**Testes tocados, rodados à parte:**
+- backend, num banco limpo: `apontamentoAtividade` (15), `processoAreaCadastro` (13), `modeloProcessoCadastro`, `permissoesR2Rotas` (6 rotas novas) e os testes de migration e sql-editor tocados: 116/116;
+- `scripts/tests/deploy/*`: 435/435;
+- smoke `processosArea` 35/35 e `datasPrevistasProcessoAreaParidade` 14/14.
+
+**Gates:** `gate:tenancy`, `gate:indices`, `gate:deploy-migrations`, `gate:supabase-public-grants`, `gate:modelobase1-pecuario`, `gate:sem-referencias-externas`, `gate:no-secrets`, `gate:product-scope`, `gate:import-integrity`, `gate:paridade-app-site`, `gate:types`: todos PASS.
+
+**CI da PR #555** (commit `b687d16e9`): tudo verde. `verify:all` success; `verify:full` estático, backend 1–4/4 e smoke 1–2/2 success; `docs-fast` skipped (pulado por regra do próprio workflow). O vermelho que apareceu antes, no commit `b01972e4d`, foi a rodada cancelada pelo push seguinte (`full=cancelled`), não uma falha.
 
 ## 5. Runbook da migration (EXPAND, antes do merge)
 
