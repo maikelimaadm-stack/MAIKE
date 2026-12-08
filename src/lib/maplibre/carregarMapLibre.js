@@ -7,6 +7,7 @@
  * `createEditorMap`, `new maplibregl.Marker(...)` etc. como antes — a biblioteca já está carregada quando eles rodam.
  */
 import { useEffect, useState } from "react";
+import { avisarArquivoNaoVeio } from "@/lib/app/arquivoNaoVeio";
 
 /** @type {any} */
 let modulo = null;
@@ -43,6 +44,8 @@ export function carregarMapLibre() {
       .catch((erro) => {
         pedido = null;
         falhou = true;
+        // D-PROD-477: no site, o arquivo que não veio quase sempre é versão nova publicada: confere já e avisa.
+        avisarArquivoNaoVeio();
         throw erro;
       });
   }

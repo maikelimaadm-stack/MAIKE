@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
  *   tone?: 'success'|'warning'|'error'|'info';
  *   title: string;
  *   description?: string;
- *   onClose?: () => void;
+ *   onClose?: (evento?: React.SyntheticEvent) => void;
+ *   action?: { label: string, onClick: () => void, testId?: string };
  *   className?: string;
  * }} props
  */
@@ -17,6 +18,7 @@ export default function MaikeToastCard({
   title,
   description,
   onClose,
+  action,
   className,
 }) {
   const Icon =
@@ -34,6 +36,11 @@ export default function MaikeToastCard({
       <div className="mg-toast__body">
         <div className="mg-toast__title">{title}</div>
         {description ? <div className="mg-toast__desc">{description}</div> : null}
+        {action ? (
+          <button type="button" className="mg-toast__acao" data-testid={action.testId} onClick={action.onClick}>
+            {action.label}
+          </button>
+        ) : null}
       </div>
       {onClose ? (
         <button

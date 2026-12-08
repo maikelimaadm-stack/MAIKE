@@ -19,6 +19,7 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { App } from '@capacitor/app';
 import { getOrigemDasAtualizacoesDoApp, isAppNativo } from '@/config/runtimeConfig';
 import { canalDoApp, urlDasAtualizacoesDeTeste } from '@/lib/app/canalDoApp';
+import { lerVersaoPublicada } from '@/lib/app/versaoPublicada';
 
 let conferindo = false;
 let iniciado = false;
@@ -127,15 +128,8 @@ const conferirSeAtualizou = async () => {
 
 const semInternet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
-/** Versão do pacote carregado agora (gravada no build em `app-versao.json`). */
-const versaoCarregada = async () => {
-  try {
-    const r = await fetch('/app-versao.json', { cache: 'no-store' });
-    return r.ok ? (await r.json())?.versao ?? null : null;
-  } catch {
-    return null;
-  }
-};
+/** Versão do pacote carregado agora (gravada no build em `app-versao.json`); a mesma leitura do site (D-PROD-477). */
+const versaoCarregada = lerVersaoPublicada;
 
 /**
  * Confere e, se houver versão nova, baixa e deixa para a próxima abertura.
