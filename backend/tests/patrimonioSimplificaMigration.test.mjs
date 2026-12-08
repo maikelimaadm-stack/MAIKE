@@ -233,9 +233,7 @@ describe('D-PROD-162 — migration CONTRACT do Patrimônio simplificado (Postgre
       ['AnexoTarefa', true, false],
       // ATIVIDADES-D: a ApontamentoAtividade nova (o lançamento da etapa), vazia, com RLS e sem FORCE.
       ['ApontamentoAtividade', true, false],
-      // ATIVIDADES-E1: as 3 dos produtos na atividade, vazias, com RLS e sem FORCE.
-      ['ModeloProcessoEtapaProduto', true, false],
-      ['ProcessoAreaEtapaProduto', true, false],
+      // ATIVIDADES-E1: os produtos gastos no apontamento, vazia, com RLS e sem FORCE.
       ['ApontamentoAtividadeProduto', true, false],
       // D-PROD-396: as linhas da entrada de animais, vazias, com RLS e sem FORCE.
       ['CADANIMAISLINHA', true, false],
@@ -246,12 +244,16 @@ describe('D-PROD-162 — migration CONTRACT do Patrimônio simplificado (Postgre
       ['LEITURACOCHO', true, false], ['MEDICAOFORRAGEM', true, false],
       // ATIVIDADES-B: as 2 tabelas do modelo de processo, vazias, com RLS e sem FORCE.
       ['ModeloProcesso', true, false], ['ModeloProcessoEtapa', true, false],
+      // ATIVIDADES-E1: os produtos previstos na etapa do modelo, vazia, com RLS e sem FORCE.
+      ['ModeloProcessoEtapaProduto', true, false],
       // D-PROD-259: a MotivoEntradaEstoque, vazia, com RLS e sem FORCE.
       ['MotivoEntradaEstoque', true, false],
       // D-PROD-264: as 4 tabelas da saída manual do Estoque, vazias, com RLS e sem FORCE.
       ['MotivoSaidaEstoque', true, false],
       // ATIVIDADES-C: as 2 tabelas do processo na área, vazias, com RLS e sem FORCE.
       ['ProcessoArea', true, false], ['ProcessoAreaEtapa', true, false],
+      // ATIVIDADES-E1: os produtos previstos na etapa do processo, vazia, com RLS e sem FORCE.
+      ['ProcessoAreaEtapaProduto', true, false],
       // D-PROD-288: as unidades de conversão do produto, vazias (a cópia do peso por saco não tem produto aqui), com RLS.
       ['ProdutoUnidadeConversao', true, false],
       // D-PROD-400: as 3 tabelas da migração do modelo do rebanho nascem no GREEN; D-PROD-411: e saem com a CONTRACT da
