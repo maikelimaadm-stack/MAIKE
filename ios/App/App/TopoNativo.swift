@@ -71,8 +71,9 @@ struct DescricaoDoTopo: Equatable {
     var cor: String?
 }
 
-/// A barra de cima do sistema, por cima da página.
-final class TopoDoSistema: NSObject {
+/// A barra de cima do sistema, por cima da página. Tudo aqui roda na linha principal, como toda tela do sistema.
+@MainActor
+final class TopoDoSistema {
     let barra = UINavigationBar()
     private let item = UINavigationItem()
     private let botaoDoTitulo = UIButton(type: .system)
@@ -233,7 +234,7 @@ final class TopoDoSistema: NSObject {
     }
 
     /// "#rrggbb" → cor. Qualquer outra coisa: sem cor (fica a do sistema).
-    static func cor(_ texto: String?) -> UIColor? {
+    nonisolated static func cor(_ texto: String?) -> UIColor? {
         guard var hex = texto?.trimmingCharacters(in: .whitespacesAndNewlines), hex.hasPrefix("#") else { return nil }
         hex.removeFirst()
         guard hex.count == 6, let numero = UInt32(hex, radix: 16) else { return nil }

@@ -61,7 +61,7 @@ final class CasaViewController: UIViewController, UITabBarControllerDelegate {
     private var itens: [AbaDaBarra] = []
     private var visivel = false
     /// A barra de cima do sistema (D-PROD-482).
-    let topo = TopoDoSistema()
+    private(set) lazy var topo = TopoDoSistema()
     /// Chamado quando a pessoa toca numa aba.
     var aoTocar: ((String) -> Void)?
 
