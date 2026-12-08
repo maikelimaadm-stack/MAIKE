@@ -1,6 +1,6 @@
 # MAIKE-ATIVIDADES-D — Lançar a etapa (apontamento do dia)
 
-**FATIA D — Lançar a etapa · `claude/atividades-d-lancar-etapa` · PR #PR_NUM**
+**FATIA D — Lançar a etapa · `claude/atividades-d-lancar-etapa` · PR #555**
 
 O processo da fatia C era só planejamento. Agora cada etapa recebe o que foi FEITO, dia a dia. As etapas seguintes
 são reprogramadas pelo que foi feito e pelo hoje da fazenda, e o processo se conclui sozinho. Decisão: **D-PROD-460**.
@@ -178,7 +178,7 @@ VERIFY_RESULTADO
 | Migration | `20261213100000_apontamento_atividade` |
 | Natureza | **EXPAND puro**: 3 colunas anuláveis, sem padrão, em `ProcessoAreaEtapa` (uma por comando) e a tabela nova `ApontamentoAtividade` com CHECK, índices tenant-first e RLS. Nenhum DROP, RENAME, ALTER COLUMN ou DML |
 | SHA-256 pinado | `6f510c33a771a20a0b24a99f1ff937fe7c1e70a4c5da538b16014fb7e07b29b7` |
-| Antes (produção, esperado) | banco `7692130048193495360`; **98** concluídas, 0 abertas; a última é `20261212100000_processo_area` (checksum `558ef3f0…`); 108 tabelas; `ApontamentoAtividade` ausente; as 3 colunas ausentes |
+| Antes (produção, leitura de 2026-12-08) | banco `7692130048193495360`; **98** concluídas, 0 abertas; a última é `20261212100000_processo_area` (checksum `558ef3f0…`); 108 tabelas; `ApontamentoAtividade` ausente; as 3 colunas ausentes; 0 processos e 0 etapas (nada a migrar) |
 | Aplicada | **ainda não**: espera o GO escrito do proprietário |
 
 **Por que ANTES do merge:**

@@ -13191,7 +13191,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 ## D-PROD-460 — Atividades, fatia D: Lançar a etapa (o apontamento do dia)
 
-**Data:** 2026-12-08 · **Origem:** pedido do proprietário ("FATIA D — Lançar a etapa"), PR #PR_NUM.
+**Data:** 2026-12-08 · **Origem:** pedido do proprietário ("FATIA D — Lançar a etapa"), PR #555.
 
 > **Numeração:** `node scripts/dev/proxima-decisao.mjs` indicou D-PROD-460. O marcador passa a D-PROD-461. Conferir de novo antes do merge. O número não está no `migration.sql`: renumerar não muda o checksum.
 
