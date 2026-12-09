@@ -263,7 +263,8 @@ describe('D-PROD-306 — lote na correção do lançamento confirmado', () => {
     const doc = semearDocumento(estado, compraSimples(), { confirmar: true });
     leituraLotes = comLote([{ id: `lote-${doc.id}-1`, lote_fabricante: 'NF-77', data_validade: '2027-12-31', quantidade_disponivel: '100.0000', vencido: false, vence_em_dias: 418 }]);
     await montar();
-    await clicar(await screen.findByLabelText('Selecionar AGROPECUÁRIA BOA VISTA'));
+    // No celular a lista é em linhas (D-PROD-497): tocar na linha marca o lançamento.
+    await clicar((await screen.findAllByTestId('b1-card')).find((l) => l.textContent.includes('AGROPECUÁRIA BOA VISTA')));
     // No celular, "Registro" mora no "⋯" do cabeçalho (D-PROD-491).
     await escolherNoMenuDoCabecalho('Registro');
     await waitFor(() => expect(screen.queryByTestId('carregando-lancamento')).toBeNull());

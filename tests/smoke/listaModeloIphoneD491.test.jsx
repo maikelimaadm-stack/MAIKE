@@ -5,8 +5,9 @@
  *
  *  L1. Celular: a busca fica larga e sempre à vista (sem a lupa que abre), acima dos filtros; sem Registro/Tabela/Cards
  *      e sem o ⚡ na linha da busca.
- *  L2. Celular: a lista publica um menu "⋯" para o cabeçalho: "Ver como" (Tabela, Cartões, Registro, ✓ na atual),
- *      as ações da tela e as da lista; a escolha chama o mesmo código de antes.
+ *  L2. Celular: a lista publica um menu "⋯" para o cabeçalho: "Ver como" (Tabela, Lista, Registro, ✓ na atual; os
+ *      cartões do celular são a lista em linhas, D-PROD-497), as ações da tela e as da lista; a escolha chama o mesmo
+ *      código de antes.
  *  L3. O botão próprio da tela vai para o menu (ou para o botão flutuante) quando a tela o descreve; sem a descrição,
  *      continua na linha da busca.
  *  L4. Computador e edição: nada muda (sem menu no cabeçalho; Registro/Tabela/Cards e ⚡ na barra).
@@ -97,7 +98,7 @@ describe("L1 — celular: a busca larga, sempre à vista, acima dos filtros", ()
     const linha = screen.getByTestId("mk-busca-da-lista");
     expect(within(linha).getByPlaceholderText("Buscar…")).toBeTruthy();
     expect(screen.queryByLabelText("Abrir pesquisa")).toBeNull();
-    for (const nome of ["Registro", "Tabela", "Cartões", "Cards", "Mais opções"]) {
+    for (const nome of ["Registro", "Tabela", "Lista", "Cartões", "Cards", "Mais opções"]) {
       expect(screen.queryByRole("button", { name: nome })).toBeNull();
     }
     // o + flutuante continua (D-PROD-464)
@@ -129,7 +130,7 @@ describe("L2 — celular: o menu '⋯' da lista, descrito para o cabeçalho", ()
     expect(secoes[0]).toMatchObject({ titulo: "Ver como", emLinha: true });
     expect(secoes[0].filhos).toEqual([
       { id: "ver:table", titulo: "Tabela", simbolo: "tablecells", marcado: true },
-      { id: "ver:cards", titulo: "Cartões", simbolo: "square.grid.2x2", marcado: false },
+      { id: "ver:cards", titulo: "Lista", simbolo: "list.bullet", marcado: false },
       { id: "ver:record", titulo: "Registro", simbolo: "doc.text", marcado: false },
     ]);
     expect(secoes[1].filhos.map((/** @type {any} */ i) => i.titulo)).toEqual([
@@ -161,7 +162,7 @@ describe("L2 — celular: o menu '⋯' da lista, descrito para o cabeçalho", ()
     act(() => publicado.menu.aoEscolher("item:attach-info"));
   });
 
-  it("cartões: ✓ em Cartões; 'Campos dos cartões' no lugar de 'Configurar colunas'", () => {
+  it("lista em linhas (D-PROD-497): ✓ em Lista; 'Campos da lista' no lugar de 'Configurar colunas'", () => {
     tela(true);
     /** A barra dos cartões da tela (recebe do chrome o aberto/fechado das janelas). */
     function BarraDosCartoes() {
@@ -170,7 +171,7 @@ describe("L2 — celular: o menu '⋯' da lista, descrito para o cabeçalho", ()
     montar({ viewMode: "cards", cardsToolbar: <BarraDosCartoes /> });
     expect(item("ver:cards").marcado).toBe(true);
     expect(item("item:cfg")).toBeUndefined();
-    expect(item("item:card-fields")).toMatchObject({ titulo: "Campos dos cartões", simbolo: "checklist" });
+    expect(item("item:card-fields")).toMatchObject({ titulo: "Campos da lista", simbolo: "checklist" });
   });
 
   it("filtros ligados: 'Limpar filtros'; ações extras da tela com o símbolo do ícone delas", () => {
@@ -331,7 +332,7 @@ describe("L5 — o '⋯' do cabeçalho", () => {
       expect(acionar(alvos.get(descricao.direita[0].id))).toBe(true);
     });
     const menu = screen.getByTestId("menu-da-tela-itens");
-    fireEvent.click(within(menu).getByRole("menuitemradio", { name: /Cartões/ }));
+    fireEvent.click(within(menu).getByRole("menuitemradio", { name: /Lista/ }));
     expect(aoEscolher).toHaveBeenCalledWith("ver:cards");
     expect(SIMBOLO_DO_ICONE["lucide-ellipsis"]).toBe("ellipsis");
   });
@@ -345,7 +346,7 @@ describe("L5 — o '⋯' do cabeçalho", () => {
     expect(within(menu).getByText("Ver como")).toBeTruthy();
     const tabela = within(menu).getByRole("menuitemradio", { name: /Tabela/ });
     expect(tabela.getAttribute("aria-checked")).toBe("true");
-    expect(within(menu).getByRole("menuitemradio", { name: /Cartões/ }).getAttribute("aria-checked")).toBe("false");
+    expect(within(menu).getByRole("menuitemradio", { name: /Lista/ }).getAttribute("aria-checked")).toBe("false");
     fireEvent.click(within(menu).getByRole("menuitem", { name: /Exportar/ }));
     expect(aoEscolher).toHaveBeenCalledWith("item:export");
   });

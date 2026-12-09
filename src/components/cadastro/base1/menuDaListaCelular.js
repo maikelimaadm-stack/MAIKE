@@ -11,12 +11,20 @@
 
 /** @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu */
 
-/** As formas de ver a lista, na ordem do menu (o nome em português — o proprietário: "Tá tudo em inglês"). */
+/**
+ * As formas de ver a lista, na ordem do menu (o nome em português — o proprietário: "Tá tudo em inglês").
+ * D-PROD-497: no celular os cartões são desenhados em linhas, e o menu chama a forma pelo que ela é: "Lista".
+ */
 export const FORMAS_DE_VER = Object.freeze([
   { valor: "table", titulo: "Tabela", simbolo: "tablecells" },
-  { valor: "cards", titulo: "Cartões", simbolo: "square.grid.2x2" },
+  { valor: "cards", titulo: "Lista", simbolo: "list.bullet" },
   { valor: "record", titulo: "Registro", simbolo: "doc.text" },
 ]);
+
+/** O nome do item no menu do celular, quando é outro (D-PROD-497: os cartões do celular são a lista em linhas). */
+export const ROTULO_NO_CELULAR = Object.freeze({
+  "card-fields": "Campos da lista",
+});
 
 /** O símbolo do sistema de cada item que a lista põe no menu (pela chave do item). */
 export const SIMBOLO_DO_ITEM = Object.freeze({
@@ -75,7 +83,7 @@ function folha(item, id) {
   const simbolo =
     item?.simbolo || SIMBOLO_DO_ITEM[/** @type {keyof typeof SIMBOLO_DO_ITEM} */ (item?.key)] || simboloDoIcone(item?.icon);
   /** @type {ItemDeMenu} */
-  const pronto = { id, titulo: String(item?.label ?? "") };
+  const pronto = { id, titulo: String(ROTULO_NO_CELULAR[/** @type {keyof typeof ROTULO_NO_CELULAR} */ (item?.key)] ?? item?.label ?? "") };
   if (simbolo) pronto.simbolo = simbolo;
   if (item?.disabled) {
     pronto.desativado = true;
@@ -89,9 +97,9 @@ function folha(item, id) {
  * Monta o menu "⋯" da lista do celular.
  *
  * Seções, na ordem: "Ver como" (✓ na forma atual; só com duas formas ou mais), as ações da tela (o botão próprio
- * dela e os itens extras do menu) e as da lista (limpar filtros, exportar, imprimir, colunas ou campos dos cartões,
- * anexos). "Configurar colunas" só aparece na tabela e "Campos dos cards" só nos cartões: no celular o menu mostra
- * o que vale para o que está na tela.
+ * dela e os itens extras do menu) e as da lista (limpar filtros, exportar, imprimir, colunas ou campos da lista,
+ * anexos). "Configurar colunas" só aparece na tabela e "Campos da lista" só na lista em linhas: no celular o menu
+ * mostra o que vale para o que está na tela.
  *
  * @param {object} p
  * @param {string} [p.formaDeVer] a forma atual ("table", "cards" ou "record")

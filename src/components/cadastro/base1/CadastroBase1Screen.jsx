@@ -165,7 +165,7 @@ export default function CadastroBase1Screen({
           recordFormId={formId}
           recordSaving={c.saving}
           recordPermissaoExplicita={permissaoExplicita}
-          onRecordBack={c.isEditing ? c.cancelForm : () => c.onViewModeChange("table")}
+          onRecordBack={c.isEditing ? c.cancelForm : () => c.onViewModeChange("list")}
           attachDisabledReason={attachDisabledReason}
           selectedCount={c.chrome.selectedIds.length}
           {...c.chromeFooter}

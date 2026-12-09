@@ -14021,4 +14021,28 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/botoesDoCelularD496.test.jsx` (43 casos: o papel do `<Button>` por variante e pelo `className`; a folha importada depois da navegação, toda dentro do corte do celular, com os cinco ids e só tokens, sem opacidade e sem desfoque; quem entra na família e os redondos; o toque, o + das listas sem o movimento mexido e o desativado; os tokens nos dois temas; as travas de tela — botão vermelho com papel, `<button>` solto de cor fixa com `ds-botao`, as constantes de botão das telas). Cabeçalho de `designSystemBotoesCamposD462` ajustado (B1 e B5 citam a família do celular; as travas dele continuam valendo).
 - **Relatório:** [`MAIKE-CELULAR-BOTOES-FAMILIA-UNICA-D496-REPORT.md`](./MAIKE-CELULAR-BOTOES-FAMILIA-UNICA-D496-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-497 -->
+## D-PROD-497 — No celular, a lista de registros vira linhas: nome, detalhe embaixo, valor à direita e a setinha
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular: "ajustar minha tabela no modelo do iPhone". É a entrega 4 do plano que ele aprovou (D-PROD-494), com o desenho que ele viu: "A lista de registros vira linhas: nome, detalhe embaixo, valor à direita e a setinha. Igual em todas as telas de lista." Os merges são feitos um a um e o build do app sai uma vez só, no fim.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-497**, que é esta; o marcador passa a D-PROD-498. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **O que estava fora do modelo (medido no celular, 393×852):** cada registro era um cartão solto de 157 a 194px, com o selo de letras, a caixa de marcar e os campos em pares rótulo/valor; cabiam 2 ou 3 registros na tela. Sair de um registro voltava sempre para a **tabela** (por isso o proprietário via "a tabela" no celular). Bebedouros e Permissões abriam em tabela no celular.
+- **Decisão (entrega 4 da padronização):**
+  1. **Até 639px** (o corte em que a lista abre em "cartões") os registros são **linhas** num bloco branco de cantos redondos, com um fio fino entre elas: o **nome**; o **detalhe** embaixo (os campos escolhidos, separados por "·", até duas linhas; vazio fica de fora; número, data e Sim/Não levam o rótulo na frente; o código vai por último); o **valor à direita** (a primeira coluna de número entre os campos escolhidos, com o rótulo dela embaixo); e a **setinha**, um botão de 44px que abre o registro com um toque. Sem selo e sem caixa de marcar. Igual no app do iPhone, no Android e no site no celular.
+  2. **Os gestos continuam os aprovados (D-PROD-86):** um toque na linha marca ou desmarca (multisseleção, as ações dos marcados ficam no + flutuante); dois toques abrem. A setinha abre com um toque e não marca. A linha marcada fica com o fundo verde claro e uma barra verde à esquerda, cor cheia.
+  3. **Só a situação entra desenhada no detalhe** (o ponto de Ativo, a etiqueta de Cancelado ou Excluído); as outras etiquetas da tabela viram texto, para a linha não ficar carregada.
+  4. **Um bloco por grupo:** a tela que agrupa (faixa de grupo) abre um bloco novo a cada grupo. A tela que desenha a própria linha (Saldo de estoque, com o desenho aprovado na D-PROD-388/397) continua desenhando o conteúdo dela dentro da linha. Produtos ganhou linha própria: o nome com Zerado/Estoque baixo/Inativo, o detalhe e o estoque à direita, em vermelho quando falta.
+  5. **Toda tela de lista abre em linhas no celular** (`formaInicialDaLista`); **sair do registro volta para a forma em que a pessoa estava** (lista ou tabela).
+  6. **O menu chama a forma pelo que ela é:** "Ver como" fica Tabela, **Lista** e Registro; "Campos dos cartões" vira **Campos da lista** no celular. A tabela continua disponível pelo menu, como estava.
+- **Não muda:** o tablet e o computador (os cartões continuam como estão; conferido por foto: pixel a pixel igual a 1366 e a 700px), a tabela (virtualizada, D-PROD-463), o servidor e o banco.
+- **R14 (paridade):** o mesmo desenho no app e no site no celular; a regra é pela largura da tela; `config/paridade-app-site.json` não muda.
+- **Design System (D-PROD-462):** folha nova `src/styles/ds-lista-celular.css`, importada depois de `ds-botoes-celular.css`, toda dentro de `@media (max-width: 639px)`, com os cinco ids e só tokens, sem `inset` (a barra da linha marcada é um `::after`), sem opacidade e sem desfoque. Guia: seção "Lista no celular" de [`DESIGN-SYSTEM.md`](./DESIGN-SYSTEM.md). Saiu o desenho antigo do cartão de produto do celular (`mk-pcard__*`, menos as etiquetas).
+- **Build:** não precisa de build novo; chega pela atualização automática.
+- **Medido:** Entrada de animais 194px → 81px por registro (2 → 7 inteiros na tela); Produtos 165px → 64px (3 → 8); Naturezas 157px → 64px.
+- **Limite:** conferido no navegador a 393×852, claro e escuro, com as fazendas de teste locais; não num iPhone de verdade.
+- **Próximas entregas:** 5) cor cheia com os efeitos, na parte nativa; uma limpeza (tirar "Nova área por GPS", decisão do proprietário, e a data da "Excluir movimentação"); no fim, um build.
+- **Testes:** `tests/smoke/listaEmLinhasCelularD497.test.jsx` (linhas, detalhe, valor, gestos, blocos, corpo da tela, computador sem mudança, menu, forma inicial e volta do registro, folha de estilo). Ajustados ao modelo novo: `botoesIguaisRegistroD447`, `listaModeloIphoneD491`, `financeiroRetificacaoLote`, `gestaoLancamentosEditarExcluirDuplicar`, `patrimonioUx02Abastecimento`.
+- **Relatório:** [`MAIKE-CELULAR-LISTA-EM-LINHAS-D497-REPORT.md`](./MAIKE-CELULAR-LISTA-EM-LINHAS-D497-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-498 -->

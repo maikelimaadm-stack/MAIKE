@@ -55,7 +55,7 @@ Os tokens antigos (`--b1-*`, `--mg-*`, `--mk-*`, `--mkq-*` e os da biblioteca de
 ## Onde ficam os CSS
 
 Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS antigos, depois
-`ds-campos.css`, `ds-selecao.css`, `ds-navegacao.css`, `ds-botoes-celular.css`, `ds-vidro.css`, `ds-mapa.css`,
+`ds-campos.css`, `ds-selecao.css`, `ds-navegacao.css`, `ds-botoes-celular.css`, `ds-lista-celular.css`, `ds-vidro.css`, `ds-mapa.css`,
 `ds-tema-escuro.css` e `ds-legado.css` **por último**.
 
 | Arquivo | O que tem |
@@ -65,6 +65,7 @@ Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS 
 | `ds-selecao.css` | selo, avatar, interruptor, caixa de seleção |
 | `ds-navegacao.css` | menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo, cabeçalhos |
 | `ds-botoes-celular.css` | a família única dos botões no celular (só até 767px; no computador a folha não tem regra nenhuma) |
+| `ds-lista-celular.css` | a lista de registros em linhas no celular (só até 639px; no computador a folha não tem regra nenhuma) |
 | `ds-vidro.css` | vidro das barras flutuantes (cabeçalho e menu do computador, cabeçalho e barra de baixo do celular) |
 | `ds-mapa.css` | painéis do Mapa Geral (lado direito no computador, folha no celular) e o cromo do mapa |
 | `ds-tema-escuro.css` | classes de cor do Tailwind mais usadas, só com `data-tema="escuro"` |
@@ -196,6 +197,20 @@ da barra do mapa e, nos detalhes do mapa, os botões do rodapé ("Mover lotes", 
 ação, que têm o desenho próprio aprovado na D-PROD-224. A lista dos `<button>` de cor fixa que ficaram fora está no
 teste e só diminui.
 
+## Lista no celular
+
+Até 639px a lista de registros é desenhada **em linhas** (D-PROD-497, `Base1Cards.jsx` + `src/styles/ds-lista-celular.css`),
+no modelo das listas do aparelho. No tablet e no computador continuam os cartões.
+
+- Um bloco (`.ds-lista__bloco`, `--ds-superficie`, raio `--ds-r-card`) por grupo; fio `--ds-linha` entre as linhas, recuado 16px.
+- Linha (`.ds-linha`, 64px no mínimo): nome (`__nome`, uma linha), detalhe (`__detalhe`, até duas linhas, `--ds-texto-2`),
+  valor à direita (`__valor`: a primeira coluna de número escolhida, com o rótulo) e a setinha (`__abrir`, 44px).
+- No detalhe: campos escolhidos com "·"; número, data e Sim/Não com o rótulo; o código por último; só a situação desenhada.
+- Marcada: fundo `--ds-acento-anel` e barra `--ds-acento` de 3px (`::after`, sem `inset`). Apertada: `--ds-superficie-2`.
+- Gestos: um toque marca, dois abrem, a setinha abre com um toque.
+- Tela com linha própria: desenhe o conteúdo com `ds-linha__conteudo` e as mesmas peças (`__texto`, `__nome`, `__detalhe`,
+  `__valor`, `__numero`, `__rotulo`; `is-falta` deixa o número em `--ds-erro`).
+
 ## Cancelar/Salvar no celular
 
 No celular, o registro em edição salva e descarta **só pelo cabeçalho**, lá em cima: o ✕ (descartar) à esquerda e o ✓
@@ -251,5 +266,6 @@ As camadas do mapa (tiles) não mudam com o tema.
   `designSystemVidroD462.test.js`, `designSystemMapaD462.test.js`, `temaEscuroVarreduraD462.test.js` — uma por parte.
 - `tests/smoke/janelasDoCelularD495.test.jsx` e `contaDoCelularD495.test.jsx` — a folha de menu, a conta, os filtros
   inteiros e o "Limpar" no topo, no celular.
+- `tests/smoke/listaEmLinhasCelularD497.test.jsx` — a lista em linhas do celular: estrutura, gestos, menu e a folha.
 - `tests/smoke/botoesDoCelularD496.test.jsx` — a família única dos botões no celular: o papel do `<Button>`, a folha
   só no corte do celular e só com tokens, o toque sem transparência e as travas de tela.
