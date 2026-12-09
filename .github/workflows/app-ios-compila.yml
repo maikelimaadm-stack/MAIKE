@@ -1,8 +1,9 @@
 name: app-ios-compila
 
 # Compila o app do iPhone SEM assinar e sem publicar. Roda numa PR que mexe no código nativo do iPhone e prova que
-# o Swift compila antes de alguém gastar um build de verdade (o build que vai para o aparelho roda fora daqui e só
-# começa à mão, ver codemagic.yaml e docs/engineering/APP-ANDROID-IOS.md).
+# o Swift compila antes de alguém gastar um build de verdade (o build que vai para o aparelho roda fora daqui: começa
+# sozinho quando a parte nativa muda na main, pelo app-ios-testflight, ou à mão; ver codemagic.yaml e
+# docs/engineering/APP-ANDROID-IOS.md).
 #
 # Não usa segredo nenhum: o frontend é montado sem a chave do mapa, o que não importa para compilar.
 # Também roda à mão (Actions → app-ios-compila → Run workflow).

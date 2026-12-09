@@ -45,7 +45,25 @@ O APK sai em `android/app/build/outputs/apk/release/app-release.apk` e instala p
 
 `npm run app:build` atualiza `ios/`. O build do iOS (IPA) só roda num Mac com Xcode: abrir `ios/App/App.xcworkspace`, escolher a equipe de assinatura e rodar no aparelho ou exportar.
 
-Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuvem (Codemagic) e envia ao TestFlight; só roda quando alguém o inicia à mão. Usa `ios/App/App.xcodeproj` (os plugins entram por SPM, em `ios/App/CapApp-SPM`; não há `.xcworkspace` nem Pods). Variáveis nos grupos `app_store_credentials` (chave da App Store Connect e chave privada do certificado) e `mak_build_env` (`VITE_GOOGLE_MAPS_API_KEY`, opcionais `VITE_MAPTILER_KEY` e `VITE_GOOGLE_MAPS_IOS_KEY`). O número do build segue `versionCode` de `app-version.json` e a versão da loja é `MARKETING_VERSION` no projeto Xcode. O assistente de IA fica desligado no iOS (`assistenteLigado.js`).
+Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuvem (Codemagic) e envia ao TestFlight; começa sozinho quando a parte nativa muda na `main` ou à mão (ver "Build automático do iPhone", abaixo). Usa `ios/App/App.xcodeproj` (os plugins entram por SPM, em `ios/App/CapApp-SPM`; não há `.xcworkspace` nem Pods). Variáveis nos grupos `app_store_credentials` (chave da App Store Connect e chave privada do certificado) e `mak_build_env` (`VITE_GOOGLE_MAPS_API_KEY`, opcionais `VITE_MAPTILER_KEY` e `VITE_GOOGLE_MAPS_IOS_KEY`). O número do build segue `versionCode` de `app-version.json` e a versão da loja é `MARKETING_VERSION` no projeto Xcode. O assistente de IA fica desligado no iOS (`assistenteLigado.js`).
+
+### Build automático do iPhone (D-PROD-493)
+
+- O build do iPhone começa sozinho quando a parte nativa do app muda na `main`. O workflow
+  `app-ios-testflight` (`.github/workflows/app-ios-testflight.yml`) pede ao Codemagic o workflow `ios-testflight`
+  na `main`; o Codemagic compila e envia ao TestFlight, como no build iniciado à mão.
+- Caminhos que pedem build (o que só chega ao aparelho com build novo): `ios/**`, `capacitor.config.json`,
+  `package.json`, `package-lock.json`, `app-version.json`, `codemagic.yaml` e `scripts/app/**`. A lista contém o
+  que a PR confere no `app-ios-compila`; um teste cobra.
+- Mudança de tela não pede build: chega ao app instalado pela atualização automática.
+- Segredo do repositório: `CODEMAGIC_API_TOKEN` (o token da API do Codemagic), em Settings → Secrets and variables
+  → Actions. Sem ele o workflow só avisa e não pede nada. O token não entra no repositório nem no log.
+- À mão continua valendo: no Codemagic ("Start new build") ou no GitHub (Actions → `app-ios-testflight` → Run
+  workflow, na `main`).
+- `codemagic.yaml` fica sem `triggering` e sem `when`, de propósito: o gatilho de lá ligaria um Mac a cada push na
+  `main` só para olhar os arquivos alterados, e a `main` recebe uns 340 pushes por mês. Só `mac_mini_m2`.
+- Tempo grátis: 500 minutos de Mac por mês, zerados no dia 1º; um build leva de 5 a 7 minutos. Quando o tempo
+  acaba, o pedido é recusado e o workflow fica vermelho com o aviso. Nada é cobrado.
 
 ### Barra de baixo do sistema no iPhone (D-PROD-480)
 
@@ -54,8 +72,8 @@ Sem Mac: o workflow `ios-testflight` de `codemagic.yaml` compila num Mac na nuve
 - A lista de abas é a de `FIXED_MOBILE_NAV_ITEMS` (`src/Layout.jsx`). Aba nova precisa de um símbolo do sistema em
   `SIMBOLO_DA_ABA`; um teste cobra.
 - Site, Android, iPad, iPhone com build antigo e qualquer falha continuam com a barra da página.
-- Mudança em `ios/**` só chega ao aparelho com build novo (`codemagic.yaml`, iniciado à mão). A atualização
-  automática leva só a página.
+- Mudança em `ios/**` só chega ao aparelho com build novo (`codemagic.yaml`; o build começa sozinho depois do
+  merge, D-PROD-493). A atualização automática leva só a página.
 - O workflow `app-ios-compila` compila o app sem assinar numa PR que mexe em `ios/**`: é a conferência do código
   nativo antes do build de verdade.
 

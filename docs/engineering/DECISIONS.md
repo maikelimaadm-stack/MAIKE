@@ -13924,4 +13924,28 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/listaModeloIphoneD491.test.jsx` (22 casos: a busca e o que sai da página; o menu na tabela, nos cartões e no registro, com as escolhas; os botões próprios no menu e no flutuante; o computador sem mudança; o "⋯" lido pela barra do iPhone e aberto na página; CSS e `Layout`). Ajustados à regra nova: `botoesIguaisRegistroD447` (Registro uma vez só, no menu), `gestaoLancamentosEditarExcluirDuplicar` (MOB-1), `financeiroRetificacaoLote` (RL-6) e `bensGerenciarTipos` (celular): no celular, "Registro" e "Gerenciar tipos" passam pelo "⋯" do cabeçalho, com o cabeçalho mínimo de teste `tests/smoke/fixtures/cabecalhoDoCelular.jsx`.
 - **Relatório:** [`MAIKE-CELULAR-MODELO-IPHONE-LISTA-D491-REPORT.md`](./MAIKE-CELULAR-MODELO-IPHONE-LISTA-D491-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-492 -->
+## D-PROD-493 — O build do iPhone começa sozinho quando a parte nativa do app muda na `main`
+
+**Data:** 2026-12-09 · **Origem:** pedido do proprietário: "você tem que fazer isso automático" e "o Codemagic tem que mandar para ele". Na pergunta sobre quando o build deve começar, ele escolheu "Todo merge na main".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs`: o marcador da `main` está em D-PROD-492, reservado pela PR aberta #580 (Atividades, fatia F2). Esta é a **D-PROD-493** e o marcador passa a D-PROD-494. Conferir de novo antes do merge (regra A5).
+
+- **O que já era automático:** o Codemagic já envia cada build ao TestFlight com a chave da App Store Connect guardada lá (grupo `app_store_credentials`), e os testadores internos recebem sem mais nada. Nenhuma chave da Apple precisa ser digitada de novo. Faltava só o build começar sem alguém pedir.
+- **Medido antes de decidir** (`main`, 30 dias até 2026-12-09): 342 pushes; um build leva de 5 a 7 minutos; o tempo grátis é de 500 minutos de Mac por mês, zerados no dia 1º.
+  - "Todo merge" pediria uns 2.300 minutos por mês. O tempo grátis acabaria em cerca de 1 semana e, até o dia 1º, não sairia build nenhum, nem à mão.
+  - Só 22 desses pushes mexem na parte nativa (uns 150 minutos por mês). Os outros são telas e servidor: chegam ao app instalado pela atualização automática, sem build.
+- **Decisão:** o build começa sozinho **quando a parte nativa muda na `main`**: `ios/**`, `capacitor.config.json`, `package.json`, `package-lock.json`, `app-version.json`, `codemagic.yaml` e `scripts/app/**`. Com a atualização automática das telas, toda mudança chega ao iPhone sem ninguém pedir, dentro do tempo grátis. A escolha do proprietário foi "Todo merge na main"; a diferença e os números foram mostrados a ele no pedido de aprovação desta PR.
+- **Como:** o workflow `app-ios-testflight` (GitHub) roda no push da `main` que mexe nesses caminhos e pede ao Codemagic o workflow `ios-testflight` na `main`, o mesmo do build iniciado à mão. A receita do build não muda. O pedido leva segundos, numa máquina Linux gratuita.
+- **Por que não o gatilho do próprio `codemagic.yaml`:** com `triggering` e `when: changeset`, o Codemagic liga um Mac a cada push só para baixar o código e olhar os arquivos alterados, e conta as mudanças desde o último build que deu certo (documentação do Codemagic). Os 342 pushes por mês gastariam boa parte do tempo grátis sem compilar nada, e um build com defeito se repetiria a cada push. `codemagic.yaml` fica sem `triggering` e sem `when`; um teste cobra.
+- **Segredo:** `CODEMAGIC_API_TOKEN` nos segredos do repositório; quem coloca é o proprietário, uma vez. Sem ele o workflow só avisa e não pede nada, e o build à mão continua igual. O token não entra no repositório nem no log. O workflow não tem permissão no repositório (`permissions: {}`) e não roda em PR.
+- **Custo:** só `mac_mini_m2`; o pedido não escolhe máquina. Sem assinatura paga, quando o tempo grátis acaba o Codemagic recusa o pedido (resposta 402) e o workflow fica vermelho com o aviso; nada é cobrado.
+- **À mão continua valendo:** "Start new build" no Codemagic, ou Actions → `app-ios-testflight` → Run workflow (na `main`).
+- **Não muda:** a receita do build, a assinatura, o envio ao TestFlight (teste interno), o número do build, o Android, o site, as telas, o banco e o servidor.
+- **Limite:**
+  - O pedido não pode ser testado antes do merge: o segredo só existe no repositório. A prova é o primeiro push na `main` que mexe na parte nativa. Esta PR mexe em `codemagic.yaml`; com o segredo já colocado, o próprio merge pede o primeiro build.
+  - O GitHub olha no máximo 300 arquivos alterados por push; num push maior, o build pode não ser pedido (o build à mão resolve).
+  - Dois merges nativos seguidos pedem dois builds; o segundo espera o primeiro.
+- **Testes:** `tests/smoke/iphoneBuildAutomaticoD493.test.js` (6 casos: começa no push da `main` e à mão, nunca em PR; os caminhos, que contêm os do `app-ios-compila`; o pedido do `ios-testflight` na `main`, sem escolher máquina; sem o segredo só avisa, e o token não vai para o log; recusa é erro visível; `codemagic.yaml` sem gatilho próprio e só `mac_mini_m2`).
+- **Relatório:** [`MAIKE-IPHONE-BUILD-AUTOMATICO-D493-REPORT.md`](./MAIKE-IPHONE-BUILD-AUTOMATICO-D493-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-494 -->

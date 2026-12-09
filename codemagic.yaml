@@ -1,7 +1,12 @@
 # MAK Gestão — build iOS no Codemagic (Mac na nuvem) e envio ao TestFlight.
 #
-# Só roda quando alguém clica em "Start new build" (escolher a branch e o workflow
-# ios-testflight). Não há `triggering`: nenhum push dispara build.
+# Começa de dois jeitos (D-PROD-493):
+#   1. sozinho, quando a parte nativa do app muda na main: o pedido sai de
+#      .github/workflows/app-ios-testflight.yml (o filtro de arquivos é do GitHub, sem gastar tempo de Mac);
+#   2. à mão, em "Start new build" (escolher a branch e o workflow ios-testflight).
+# Não há `triggering` nem `when` aqui, de propósito: o gatilho daqui ligaria um Mac a cada push na main só para
+# olhar os arquivos alterados, e o tempo grátis do mês acabaria em poucos dias. Um teste cobra.
+# Só `mac_mini_m2` (a máquina do tempo grátis).
 #
 # Variáveis (grupos do Codemagic; os valores NUNCA ficam neste arquivo):
 #   app_store_credentials  APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER,

@@ -1,0 +1,94 @@
+name: app-ios-testflight
+
+# Pede o build do iPhone sozinho quando a parte nativa do app muda na main (D-PROD-493).
+#
+# Aqui só sai o PEDIDO (alguns segundos, numa máquina Linux gratuita). Quem compila e envia ao TestFlight é o
+# workflow `ios-testflight` de codemagic.yaml, num Mac na nuvem, igual ao build iniciado à mão.
+#
+# Por que só a parte nativa: mudança de tela chega ao app instalado pela atualização automática, sem build novo.
+# Os caminhos abaixo são os que só chegam ao aparelho com build novo. A lista tem que conter os caminhos que a PR
+# confere no `app-ios-compila`; um teste cobra.
+#
+# Por que o pedido sai daqui e não de um `triggering` no codemagic.yaml: o gatilho de lá ligaria um Mac a cada
+# push na main só para olhar os arquivos alterados, e a main recebe uns 340 pushes por mês. O tempo grátis do
+# mês acabaria em poucos dias. Aqui o filtro é do GitHub e não gasta tempo de Mac.
+#
+# Também roda à mão (Actions → app-ios-testflight → Run workflow, na main).
+#
+# Segredo do repositório (Settings → Secrets and variables → Actions):
+#   CODEMAGIC_API_TOKEN  o token da API do Codemagic. Sem ele o workflow só avisa e não pede build nenhum.
+# O token nunca entra no repositório nem no log.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ios/**
+      - capacitor.config.json
+      - package.json
+      - package-lock.json
+      - app-version.json
+      - codemagic.yaml
+      - scripts/app/**
+
+permissions: {}
+
+concurrency:
+  group: app-ios-testflight
+  cancel-in-progress: false
+
+env:
+  # Identificador do app no Codemagic. Não é segredo: sem o token não dá acesso a nada.
+  CODEMAGIC_APP_ID: 6b170531a01051a25cd16324
+
+jobs:
+  pede:
+    name: pede o build do iPhone
+    # O build é sempre o da main; rodar à mão a partir de outra branch não pede nada.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pedido do build
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CODEMAGIC_API_TOKEN:-}" ]; then
+            echo "::warning title=Build automático do iPhone desligado::Falta o segredo CODEMAGIC_API_TOKEN (Settings → Secrets and variables → Actions). Nenhum build foi pedido."
+            exit 0
+          fi
+
+          # Sem `instance_type` no pedido: a máquina é a de codemagic.yaml (mac_mini_m2).
+          codigo=$(curl --silent --show-error --max-time 60 \
+            --output resposta.json --write-out '%{http_code}' \
+            --request POST "https://codemagic.io/api/v3/apps/${CODEMAGIC_APP_ID}/builds" \
+            --header "x-auth-token: ${CODEMAGIC_API_TOKEN}" \
+            --header 'content-type: application/json' \
+            --data '{"workflow_id":"ios-testflight","branch":"main"}')
+
+          case "$codigo" in
+            202)
+              build=$(jq -r '.data.id // empty' resposta.json)
+              echo "Build do iPhone pedido (${build:-sem identificador})."
+              {
+                echo "### Build do iPhone pedido"
+                echo "O workflow \`ios-testflight\` compila a \`main\` e envia ao TestFlight (uns 7 minutos)."
+                echo "Identificador do build: \`${build:-sem identificador}\`"
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            402)
+              echo "::error title=Tempo grátis do mês acabou::O build não foi pedido: acabou o tempo grátis de build do mês (volta no dia 1º). Nada foi cobrado."
+              exit 1
+              ;;
+            401|403)
+              echo "::error title=Token recusado::O token de CODEMAGIC_API_TOKEN foi recusado. Gere outro e troque o segredo."
+              exit 1
+              ;;
+            *)
+              detalhe=$(jq -r '.detail // empty' resposta.json 2>/dev/null || true)
+              echo "::error title=Build não pedido::Resposta ${codigo}${detalhe:+: $detalhe}"
+              exit 1
+              ;;
+          esac
