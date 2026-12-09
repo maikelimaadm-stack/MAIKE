@@ -53,14 +53,8 @@ export function useCadastroBase1HierarchicalController(config) {
   const [revealRowId, setRevealRowId] = useState(/** @type {string | null} */ (null));
   const recordBeforeNewRef = useRef(/** @type {T|null} */ (null));
 
-  const chrome = useCadastroListaChromeState({
-    initialViewMode:
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(max-width: 639px)").matches
-        ? "cards"
-        : "table",
-  });
+  // No celular a lista abre em linhas; no resto, em tabela (`formaInicialDaLista`, a regra de toda tela de lista).
+  const chrome = useCadastroListaChromeState();
 
   const bumpFormEpoch = () => setFormEpoch((n) => n + 1);
 

@@ -151,9 +151,11 @@ const selecionarLinha = async (id) => {
   await clicar(within(celula.closest('tr')).getByLabelText('Selecionar linha'));
 };
 const barra = (nome) => screen.getByRole('button', { name: nome });
-/** Celular (cards): marca o card do parceiro e abre pelo "⋯ › Registro" do cabeçalho (D-PROD-491). */
+/** Celular (lista em linhas, D-PROD-497): a linha do parceiro. Tocar nela marca o lançamento. */
+const linhaDoParceiro = async (parceiro) => (await screen.findAllByTestId('b1-card')).find((l) => l.textContent.includes(parceiro));
+/** Celular: marca a linha do parceiro e abre pelo "⋯ › Registro" do cabeçalho (D-PROD-491). */
 const abrirPeloCard = async (parceiro) => {
-  await clicar(await screen.findByLabelText(`Selecionar ${parceiro}`));
+  await clicar(await linhaDoParceiro(parceiro));
   await escolherNoMenuDoCabecalho('Registro');
   await waitFor(() => expect(screen.queryByTestId('carregando-lancamento')).toBeNull());
 };
@@ -437,7 +439,7 @@ describe('DUP — Duplicar abre um formulário NOVO a partir do detalhe completo
     emCelular(390);
     const doc = semearDocumento(estado, compraPorItem(), { confirmar: true });
     await montar();
-    await clicar(await screen.findByLabelText('Selecionar AGROPECUÁRIA BOA VISTA'));
+    await clicar(await linhaDoParceiro('AGROPECUÁRIA BOA VISTA'));
     await clicar(barra('Duplicar'));
     const faixa = await screen.findByTestId('faixa-copia');
     expect(faixa).toHaveTextContent(`Cópia do lançamento nº ${doc.numero} — novo rascunho`);

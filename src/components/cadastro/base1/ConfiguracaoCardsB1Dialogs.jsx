@@ -179,6 +179,8 @@ export function ConfiguracaoCamposCardsB1Dialog({
   onAplicar,
   onRestaurar,
 }) {
+  // D-PROD-497: no celular os cartões são a lista em linhas, e a janela leva o nome dela.
+  const celular = useCelular();
   const [draft, setDraft] = React.useState(value);
   const [aplicarPadrao, setAplicarPadrao] = React.useState(false);
   const semeado = React.useRef(false);
@@ -217,7 +219,7 @@ export function ConfiguracaoCamposCardsB1Dialog({
     <CardsB1DialogShell
       open={open}
       onFechar={onFechar}
-      titulo="Campos dos cartões"
+      titulo={celular ? "Campos da lista" : "Campos dos cartões"}
       testId="b1-cards-fields-dialog"
       onRestaurarRascunho={restaurarRascunho}
       onAplicar={salvar}

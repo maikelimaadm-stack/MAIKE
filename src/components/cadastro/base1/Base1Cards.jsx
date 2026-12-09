@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
-import { LayoutGrid, ListChecks } from "lucide-react";
+import { ChevronRight, LayoutGrid, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCelular } from "@/components/common/MobileSheet";
 import { IconBtn, MgCheck } from "./Base1Ui";
 import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./selectClick";
 import {
@@ -22,10 +23,39 @@ const gridCls = {
   4: "md:grid-cols-2 xl:grid-cols-4",
 };
 
+/** Valor que não diz nada: não entra no detalhe da linha. */
+const SEM_VALOR = new Set(["", "–", "-", "—"]);
+
+/** Coluna de número (a que a tabela alinha à direita): é dela o valor à direita da linha. */
+const ehNumero = (/** @type {{ align?: string; filterKind?: string }} */ c) => c.align === "right" || c.filterKind === "num";
+
+/** Número, data e Sim/Não sozinhos não dizem de quê: no detalhe vão com o rótulo da coluna na frente. */
+const pedeRotulo = (/** @type {{ align?: string; filterKind?: string }} */ c, /** @type {string} */ v) =>
+  ehNumero(c) || !/\p{L}/u.test(v) || /^(sim|não)$/i.test(v);
+
+/** Coluna de situação: a única que entra desenhada no detalhe da linha. */
+const ehSituacao = (/** @type {{ id: string; cellKind?: string }} */ c) =>
+  Boolean(c.cellKind) || /^(situacao|status|ativo)$/.test(c.id);
+
 /**
+ * "Rótulo valor" curto não quebra no meio (espaços que não quebram); texto comprido quebra normalmente.
+ * @param {string} rotulo
+ * @param {string} valor
+ */
+const comRotulo = (rotulo, valor) => {
+  const junto = `${rotulo} ${valor}`.trim();
+  return junto.length <= 28 ? junto.replace(/ /g, "\u00A0") : junto;
+};
+
+/**
+ * A lista em cartões. No celular (D-PROD-497) os mesmos registros viram **linhas**, no modelo do aparelho: o nome, o
+ * detalhe embaixo (os campos escolhidos e, por último, o código, separados por "·"), o valor à direita (o primeiro
+ * campo de número entre os escolhidos, com o rótulo dele) e a setinha, que abre o registro com um toque. Tocar na
+ * linha continua marcando e dois toques continuam abrindo (D-PROD-86). O selo não aparece nas linhas.
+ *
  * @param {object} props
  * @param {object[]} props.rows
- * @param {Array<{ id: string; label: string }>} props.columns
+ * @param {Array<{ id: string; label: string; align?: string; filterKind?: string; cellKind?: string }>} props.columns
  * @param {string[]} props.fields
  * @param {1|2|3|4} props.perRow
  * @param {boolean} [props.loading]
@@ -76,6 +106,7 @@ export function Base1Cards({
   corpo = undefined,
   separador = undefined,
 }) {
+  const celular = useCelular();
   const comAcoes = typeof renderAcoesDaLinha === "function";
   const byKey = new Map(columns.map((c) => [c.id, c]));
   const idOf = rowKey ?? ((r) => String(r.id));
@@ -140,6 +171,156 @@ export function Base1Cards({
     return getFieldValue(r, col.id) || "–";
   };
 
+  /** Toque/clique no registro: dois toques abrem; um marca (no toque, marca ou desmarca). */
+  const aoClicar = (/** @type {React.MouseEvent} */ e, /** @type {object} */ r, /** @type {string} */ id) => {
+    if (ehToqueDuplo(e, id)) {
+      onOpen?.(r);
+      return;
+    }
+    marcarSelecaoPeloCard();
+    onSelectClick(id, selectClickOf(e));
+  };
+  const aoTeclar = (/** @type {React.KeyboardEvent} */ e, /** @type {object} */ r, /** @type {string} */ id) => {
+    if (e.target instanceof HTMLInputElement) return;
+    // Enter/Espaço no ⚡, na setinha ou num item de menu (que borbulha pelo portal) não abre nem marca o registro.
+    if (e.target instanceof HTMLButtonElement) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      onOpen?.(r);
+    } else if (e.key === " ") {
+      e.preventDefault();
+      marcarSelecaoPeloCard();
+      onSelectClick(id, selectClickOf(e));
+    }
+  };
+  const semBorbulhar = (/** @type {React.SyntheticEvent} */ e) => e.stopPropagation();
+
+  if (celular) {
+    const comCorpo = typeof corpo === "function";
+    const valorCol = comCorpo ? undefined : shown.find(ehNumero);
+    const doDetalhe = shown.filter((c) => c !== valorCol);
+    // Um bloco de cantos redondos por grupo: a faixa de grupo (quando a tela tem) abre um bloco novo.
+    /** @type {Array<{ faixa: import('react').ReactNode, linhas: object[] }>} */
+    const blocos = [];
+    rows.forEach((r, indice) => {
+      const faixa = separador ? separador(r, indice > 0 ? rows[indice - 1] : null) : null;
+      const temFaixa = faixa != null && faixa !== false;
+      if (temFaixa || !blocos.length) blocos.push({ faixa: temFaixa ? faixa : null, linhas: [] });
+      blocos[blocos.length - 1].linhas.push(r);
+    });
+    return (
+      <div ref={listRef} className="mg-b1-cards-grid ds-lista" role="listbox" aria-multiselectable data-testid="b1-linhas">
+        {blocos.map((bloco) => (
+          <React.Fragment key={idOf(bloco.linhas[0])}>
+            {bloco.faixa != null ? (
+              <div className="ds-lista__faixa min-w-0" role="presentation" data-testid="b1-card-separador">
+                {bloco.faixa}
+              </div>
+            ) : null}
+            <div className="ds-lista__bloco" role="presentation">
+              {bloco.linhas.map((r) => {
+                const id = idOf(r);
+                const on = selected.has(id);
+                const t = titleCol ? text(titleCol, r) : "";
+                const nome = typeof t === "string" && t ? t : id;
+                const code = codeCol ? text(codeCol, r) : "";
+                const sub = subtitle ? subtitle(r) : null;
+                /** @type {import('react').ReactNode[]} */
+                const partes = [];
+                if (sub != null && sub !== "") partes.push(sub);
+                for (const c of doDetalhe) {
+                  const v = String(text(c, r) ?? "").trim();
+                  if (SEM_VALOR.has(v)) continue;
+                  // A situação entra desenhada, como na tabela (o ponto de Ativo, a etiqueta de Cancelado ou Excluído);
+                  // as outras etiquetas viram texto, para a linha não ficar carregada.
+                  const desenho = renderCell && ehSituacao(c) ? renderCell(r, c.id) : null;
+                  if (React.isValidElement(desenho)) {
+                    partes.push(
+                      <span className="ds-linha__desenho" key={c.id}>
+                        {pedeRotulo(c, v) ? `${c.label}\u00A0` : null}
+                        {desenho}
+                      </span>,
+                    );
+                  } else partes.push(pedeRotulo(c, v) ? comRotulo(c.label, v) : v);
+                }
+                // O código vai por último: quando o espaço acaba, quem fica são os campos que a pessoa escolheu.
+                if ((sub == null || sub === "") && code && !SEM_VALOR.has(code)) partes.push(comRotulo(codeCol?.label ?? "", code));
+                const valorTexto = valorCol ? String(text(valorCol, r) ?? "").trim() : "";
+                const temValor = Boolean(valorCol) && !SEM_VALOR.has(valorTexto);
+                const valorDesenhado = temValor && renderCell ? renderCell(r, /** @type {{ id: string }} */ (valorCol).id) : null;
+                return (
+                  <div
+                    key={id}
+                    ref={(el) => {
+                      refs.current[id] = el;
+                    }}
+                    data-testid="b1-card"
+                    role="option"
+                    tabIndex={0}
+                    aria-selected={on}
+                    className={cn("ds-linha", on && "is-selected")}
+                    onClick={(e) => aoClicar(e, r, id)}
+                    onDoubleClick={() => onOpen?.(r)}
+                    onKeyDown={(e) => aoTeclar(e, r, id)}
+                  >
+                    {comCorpo ? (
+                      <div className="ds-linha__texto ds-linha__corpo" data-testid="b1-card-corpo">
+                        {corpo(r)}
+                      </div>
+                    ) : (
+                      <span className="ds-linha__texto">
+                        <span className="ds-linha__titulo">
+                          <span className="ds-linha__nome">{t}</span>
+                          {isInactive?.(r) ? <span className="b1-tag-inativo">Inativo</span> : null}
+                        </span>
+                        {partes.length ? (
+                          <span className="ds-linha__detalhe" data-testid="b1-linha-detalhe">
+                            {partes.map((parte, i) => (
+                              <React.Fragment key={i}>
+                                {i > 0 ? " · " : null}
+                                {parte}
+                              </React.Fragment>
+                            ))}
+                          </span>
+                        ) : null}
+                      </span>
+                    )}
+                    {temValor ? (
+                      <span className="ds-linha__valor" data-testid="b1-linha-valor">
+                        <span className="ds-linha__numero">{valorDesenhado ?? valorTexto}</span>
+                        <span className="ds-linha__rotulo">{valorCol?.label}</span>
+                      </span>
+                    ) : null}
+                    {comAcoes ? (
+                      <span className="ds-linha__acoes" onClick={semBorbulhar} onDoubleClick={semBorbulhar}>
+                        {renderAcoesDaLinha(r)}
+                      </span>
+                    ) : null}
+                    {onOpen ? (
+                      <button
+                        type="button"
+                        className="ds-linha__abrir"
+                        aria-label={`Abrir ${nome}`}
+                        data-testid="b1-linha-abrir"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpen(r);
+                        }}
+                        onDoubleClick={semBorbulhar}
+                      >
+                        <ChevronRight className="h-5 w-5" aria-hidden />
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </React.Fragment>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div
       ref={listRef}
@@ -174,33 +355,14 @@ export function Base1Cards({
               "mg-card b1-card group relative cursor-pointer select-none p-4",
               on && "is-selected",
             )}
-            onClick={(e) => {
-          if (ehToqueDuplo(e, id)) {
-            onOpen?.(r);
-            return;
-          }
-          marcarSelecaoPeloCard();
-          onSelectClick(id, selectClickOf(e));
-        }}
+            onClick={(e) => aoClicar(e, r, id)}
             onDoubleClick={() => onOpen?.(r)}
-            onKeyDown={(e) => {
-              if (e.target instanceof HTMLInputElement) return;
-              // Enter/Espaço no ⚡ ou num item do menu dele (que borbulha pelo portal) não abre nem marca o card.
-              if (e.target instanceof HTMLButtonElement) return;
-              if (e.key === "Enter") {
-                e.preventDefault();
-                onOpen?.(r);
-              } else if (e.key === " ") {
-                e.preventDefault();
-                marcarSelecaoPeloCard();
-                onSelectClick(id, selectClickOf(e));
-              }
-            }}
+            onKeyDown={(e) => aoTeclar(e, r, id)}
           >
             <div
               className={cn("b1-card__select absolute right-3 top-3 z-[1]", comAcoes && "b1-selacoes")}
-              onClick={(e) => e.stopPropagation()}
-              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={semBorbulhar}
+              onDoubleClick={semBorbulhar}
             >
               {comAcoes ? renderAcoesDaLinha(r) : null}
               <MgCheck

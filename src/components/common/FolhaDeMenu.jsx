@@ -9,6 +9,7 @@ import {
   FileText,
   FilterX,
   LayoutGrid,
+  List,
   ListChecks,
   ListPlus,
   LogOut,
@@ -38,6 +39,7 @@ import MobileSheet from "@/components/common/MobileSheet";
 export const ICONE_DO_SIMBOLO = Object.freeze({
   tablecells: Table2,
   "square.grid.2x2": LayoutGrid,
+  "list.bullet": List,
   "doc.text": FileText,
   "xmark.circle": FilterX,
   "square.and.arrow.down": Download,

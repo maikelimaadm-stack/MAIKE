@@ -1,11 +1,25 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { notifyWarning } from "@/lib/maikeNotify";
 
 /**
- * Estado compartilhado do chrome Base1 em telas lista/detalhe.
- * @param {{ initialViewMode?: 'table'|'record'|'cards' }} [opts]
+ * A forma em que a lista abre: no celular (até 639px), em linhas (`cards`); no resto, em tabela. É a mesma regra em
+ * toda tela de lista (D-PROD-497: antes, as telas que não passavam a forma abriam em tabela também no celular).
+ * @returns {'table'|'cards'}
  */
-export function useCadastroListaChromeState({ initialViewMode = "table" } = {}) {
+export function formaInicialDaLista() {
+  return typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(max-width: 639px)").matches
+    ? "cards"
+    : "table";
+}
+
+/**
+ * Estado compartilhado do chrome Base1 em telas lista/detalhe.
+ * @param {{ initialViewMode?: 'table'|'record'|'cards' }} [opts] sem `initialViewMode`, vale `formaInicialDaLista()`
+ */
+export function useCadastroListaChromeState({ initialViewMode: formaPedida } = {}) {
+  const [initialViewMode] = useState(() => formaPedida ?? formaInicialDaLista());
   const [selectedIds, setSelectedIds] = useState([]);
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -14,6 +28,10 @@ export function useCadastroListaChromeState({ initialViewMode = "table" } = {}) 
   const [viewMode, setViewMode] = useState(
     /** @type {'table'|'record'|'cards'} */ (initialViewMode),
   );
+  // D-PROD-497: a forma da lista (tabela ou cartões) em que a pessoa estava antes de abrir um registro. Sair do
+  // registro volta para ela; antes voltava sempre para a tabela, e no celular a lista em linhas virava tabela.
+  const formaDaListaRef = useRef(/** @type {'table'|'cards'} */ (initialViewMode === "cards" ? "cards" : "table"));
+  if (viewMode !== "record") formaDaListaRef.current = viewMode;
 
   const onSelectionChange = useCallback((ids) => {
     setSelectedIds((prev) => {
@@ -35,10 +53,12 @@ export function useCadastroListaChromeState({ initialViewMode = "table" } = {}) 
   }, []);
 
   /**
-   * @param {'table'|'record'|'cards'} mode
+   * @param {'table'|'record'|'cards'|'list'} pedido `list` é o voltar do registro: a forma de lista (tabela ou
+   *   cartões) em que a pessoa estava antes de abrir o registro (D-PROD-497)
    * @param {{ onOpenRecord?: (id?: string) => boolean|void; onExitRecord?: () => void }} [options]
    */
-  const handleViewModeChange = useCallback((mode, options) => {
+  const handleViewModeChange = useCallback((pedido, options) => {
+    const mode = pedido === "list" ? formaDaListaRef.current : pedido;
     const { onOpenRecord, onExitRecord } = options ?? {};
     if (mode === "record") {
       if (selectedIds.length > 1) {
@@ -65,7 +85,7 @@ export function useCadastroListaChromeState({ initialViewMode = "table" } = {}) 
   }, [selectedIds, viewMode]);
 
   const exitRecordView = useCallback(() => {
-    setViewMode("table");
+    setViewMode(formaDaListaRef.current);
   }, []);
 
   return {
