@@ -407,10 +407,15 @@ describe("D-PROD-485 — o código nativo e a paridade", () => {
     ]) {
       expect(ler(arquivo)).toContain("useListaDoSistema(");
     }
-    // Os menus de ações abrem pelo sistema, com a mesma lista de ações do menu da página.
+    // D-PROD-495: os menus de ações abrem na folha de menu da página (igual no app e no site), com a mesma lista de
+    // ações do menu do computador — a folha de ações do sistema saiu.
     const emLote = ler("src/components/mapa/SelecaoAreasMapa.jsx");
-    expect(emLote).toContain("abrirEscolhaNativaIos({");
+    expect(emLote).toContain("<FolhaDeMenu");
+    expect(emLote).not.toContain("abrirEscolhaNativaIos");
+    // a mesma lista desenha o menu do computador e a folha do celular
     expect(emLote.match(/ACOES_EM_LOTE\.map\(/g)).toHaveLength(2);
-    expect(ler("src/components/lotes/LegacyRecordToolbar.jsx")).toContain("abrirEscolhaNativaIos({");
+    const registro = ler("src/components/lotes/LegacyRecordToolbar.jsx");
+    expect(registro).toContain("<FolhaDeMenu");
+    expect(registro).not.toContain("abrirEscolhaNativaIos");
   });
 });

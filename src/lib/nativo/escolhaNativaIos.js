@@ -1,9 +1,11 @@
 /**
- * Folha de ações nativa do iOS para escolher uma opção de uma lista. Fora do iOS não abre nada e devolve
- * `{ escolheu: false }`: quem chamou segue com o componente atual.
+ * Diz se a tela roda no app do iPhone/iPad. É a pergunta que as peças do aparelho (`src/lib/nativo/`) fazem antes
+ * de chamar o sistema; fora dele, cada uma segue com o componente da página.
+ *
+ * D-PROD-495: a folha de ações do sistema (a folhinha clara no meio da tela) saiu do produto. Menu e escolha
+ * abrem na folha da página, igual no app e no site: `FolhaDeMenu` e a lista inteira (`listaDoSistema.js`).
  */
 import { Capacitor } from "@capacitor/core";
-import { ActionSheet, ActionSheetButtonStyle } from "@capacitor/action-sheet";
 
 /** @returns {boolean} */
 export function ehIos() {
@@ -11,29 +13,5 @@ export function ehIos() {
     return Capacitor.getPlatform() === "ios";
   } catch {
     return false;
-  }
-}
-
-/**
- * @param {{ titulo?: string, opcoes: { valor: any, rotulo: string, destrutivo?: boolean }[], textoCancelar?: string }} p
- * @returns {Promise<{ escolheu: boolean, valor?: any }>}
- */
-export async function escolherOpcaoNativaIos({ titulo, opcoes, textoCancelar } = /** @type {any} */ ({})) {
-  if (!ehIos() || !Array.isArray(opcoes) || opcoes.length === 0) return { escolheu: false };
-  try {
-    const { index } = await ActionSheet.showActions({
-      title: titulo,
-      options: [
-        ...opcoes.map((o) => ({
-          title: o.rotulo,
-          style: o.destrutivo ? ActionSheetButtonStyle.Destructive : ActionSheetButtonStyle.Default,
-        })),
-        { title: textoCancelar || "Cancelar", style: ActionSheetButtonStyle.Cancel },
-      ],
-    });
-    if (typeof index !== "number" || index < 0 || index >= opcoes.length) return { escolheu: false };
-    return { escolheu: true, valor: opcoes[index].valor };
-  } catch {
-    return { escolheu: false };
   }
 }

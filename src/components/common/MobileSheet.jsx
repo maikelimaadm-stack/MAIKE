@@ -56,6 +56,7 @@ export const MobileSheetPortalCtx = React.createContext(/** @type {HTMLElement |
  *   title?: React.ReactNode,
  *   aside?: React.ReactNode,
  *   headerAction?: React.ReactNode,
+ *   headerStart?: React.ReactNode,
  *   children: React.ReactNode,
  *   footer?: React.ReactNode,
  *   className?: string,
@@ -70,6 +71,7 @@ export default function MobileSheet({
   title = null,
   aside = null,
   headerAction = null,
+  headerStart = null,
   children,
   footer = null,
   className,
@@ -325,11 +327,17 @@ export default function MobileSheet({
         >
           <span aria-hidden />
         </div>
-        {/* Cabeçalho no estilo do app do Claude: ✕ redondo à esquerda, título ao centro, ação à direita. */}
-        <div className="mk-sheet__head">
-          <button type="button" className="mk-sheet__close" onClick={() => fecharAnimado()} aria-label="Fechar" title="Fechar">
-            <X size={20} aria-hidden />
-          </button>
+        {/* Cabeçalho das folhas: ✕ redondo à esquerda, título ao centro, ação à direita. Com `headerStart`
+            (D-PROD-495: o "Limpar" dos filtros) o que vem à esquerda é ele; a folha fecha pelo ✓, arrastando ou
+            tocando fora. */}
+        <div className={cn("mk-sheet__head", headerStart && "mk-sheet__head--inicio")}>
+          {headerStart ? (
+            <span className="mk-sheet__start">{headerStart}</span>
+          ) : (
+            <button type="button" className="mk-sheet__close" onClick={() => fecharAnimado()} aria-label="Fechar" title="Fechar">
+              <X size={20} aria-hidden />
+            </button>
+          )}
           <span className="mk-sheet__title">{title || label}</span>
           {headerAction ? <span className="mk-sheet__action">{headerAction}</span> : <span className="mk-sheet__close-gap" aria-hidden />}
         </div>
