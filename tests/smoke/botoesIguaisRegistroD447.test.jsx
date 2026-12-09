@@ -90,10 +90,11 @@ describe("B1 — celular: tabela, cards e registro em leitura com a mesma barra"
       expect(a.dial).toBe(true);
       expect(a.naBarra).toEqual([]);
       expect(a.noDial).toEqual(["Excluir", "Duplicar", "Editar", "Novo", "Ações"]);
-      // Registro/Tabela/Cartões uma vez só: no menu "⋯" do cabeçalho, não na página (D-PROD-491)
+      // Registro/Tabela/Lista uma vez só: no menu "⋯" do cabeçalho, não na página (D-PROD-491). No celular os
+      // cartões são a lista em linhas, e o menu a chama de "Lista" (D-PROD-497).
       expect(screen.queryAllByRole("button", { name: "Registro" })).toHaveLength(0);
       const ver = menu.atual?.itens?.find((/** @type {any} */ i) => i.id === "secao:ver");
-      expect(ver?.filhos.map((/** @type {any} */ f) => f.titulo)).toEqual(["Tabela", "Cartões", "Registro"]);
+      expect(ver?.filhos.map((/** @type {any} */ f) => f.titulo)).toEqual(["Tabela", "Lista", "Registro"]);
     });
   }
 });

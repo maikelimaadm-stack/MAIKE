@@ -71,7 +71,8 @@ import { cn } from "@/lib/utils";
  * @param {() => void} [props.onClearFilters]
  * @param {boolean} [props.filtersActive]
  * @param {'record'|'table'|'cards'} [props.viewMode]
- * @param {(m: 'record'|'table'|'cards') => void} [props.onViewModeChange]
+ * @param {(m: 'record'|'table'|'cards'|'list') => void} [props.onViewModeChange] `list` é o voltar do registro: a forma
+ *   de lista em que a pessoa estava (D-PROD-497)
  * @param {boolean} [props.recordModeAvailable]
  * @param {boolean} [props.cardsModeAvailable]
  * @param {string} [props.filterRailHint]
@@ -384,7 +385,7 @@ export default function CadastroListaChrome({
           subtitle: [recordInfo?.code, recordEditing ? (recordInfo?.onGo ? "Edição" : "Novo") : "Visualização"]
             .filter(Boolean)
             .join(" • "),
-          onBack: onRecordBack ?? (() => onViewModeChange?.("table")),
+          onBack: onRecordBack ?? (() => onViewModeChange?.("list")),
           formId: recordEditing ? recordFormId : undefined,
           saving: Boolean(recordSaving),
           permissaoExplicita: Boolean(recordPermissaoExplicita),
