@@ -351,7 +351,7 @@ describe("J4 — filtros das listas no celular", () => {
     render(<Faixa aoMudar={aoMudar} />);
     await clicar(pilulaSexo());
     const aberta = /** @type {HTMLElement} */ (folha("Sexo"));
-    expect(aberta.getAttribute("data-detent")).toBe("large");
+    expect(aberta.getAttribute("data-detent")).toBe("medium");
     expect(aberta.querySelector(".mk-sheet__limpar")).toBeNull();
     expect(aberta.querySelector(".mk-sheet__close")).not.toBeNull();
     await clicar(within(aberta).getByRole("option", { name: /Macho/ }));
@@ -385,7 +385,7 @@ describe("J4 — filtros das listas no celular", () => {
     render(<Faixa />);
     await clicar(screen.getByRole("button", { name: "Adicionar ou tirar filtros" }));
     const aberta = /** @type {HTMLElement} */ (folha("Filtros rápidos"));
-    expect(aberta.getAttribute("data-detent")).toBe("large");
+    expect(aberta.getAttribute("data-detent")).toBe("medium");
     await clicar(within(aberta).getByRole("button", { name: "Aplicar" }));
     expect(folhas()).toHaveLength(0);
   });
@@ -424,7 +424,7 @@ describe("J4 — filtros das listas no celular", () => {
     }
     render(<ComMenu />);
     const menu = /** @type {HTMLElement} */ (folha("Filtros"));
-    expect(menu.getAttribute("data-detent")).toBe("large");
+    expect(menu.getAttribute("data-detent")).toBe("medium");
     expect(menu.querySelector(".mk-sheet__limpar")).toBeNull();
     // o "Limpar filtros" de baixo saiu: o lugar dele é o cabeçalho
     expect(within(menu).queryByRole("button", { name: "Limpar filtros" })).toBeNull();
@@ -458,7 +458,7 @@ describe("J5 — o filtro da coluna", () => {
   it("J5a: sem filtro na coluna, o ✕; com filtro, 'Limpar' tira o filtro", async () => {
     const semFiltro = montar(null, () => {});
     const aberta = /** @type {HTMLElement} */ (document.querySelector(".mk-sheet"));
-    expect(aberta.getAttribute("data-detent")).toBe("large");
+    expect(aberta.getAttribute("data-detent")).toBe("medium");
     expect(aberta.querySelector(".mk-sheet__limpar")).toBeNull();
     expect(aberta.querySelector(".mk-sheet__close")).not.toBeNull();
     semFiltro.unmount();
@@ -703,9 +703,9 @@ describe("J8 — travas de código", () => {
     expect(layout).toMatch(/\{menuDaTela \? <MenuDaTelaNoTopo menu=\{menuDaTela\} \/> : null\}\s*<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
     expect(layout).toMatch(/data-topo-toque=\{!mobileRecord\?\.editing && empresas\.length > 0 \? "" : undefined\}/);
     expect(layout).toMatch(/<FolhaDeMenu\s+aberta=\{contaAberta\}/);
-    // a troca de empresa é uma lista de opções: a do sistema no iPhone, a folha inteira no resto
+    // a troca de empresa é uma lista de opções: a do sistema no iPhone, a folha da página no resto (pela metade, D-PROD-501)
     expect(layout).toMatch(/useListaDoSistema\(\{\s*aberta: celular && empresaSheetOpen,/);
-    expect(layout).toMatch(/<MobileSheet open=\{empresaSheetOpen && !empresaNoSistema\} initialLarge /);
+    expect(layout).toMatch(/<MobileSheet open=\{empresaSheetOpen && !empresaNoSistema\} onClose=/);
     // os itens da conta
     for (const id of ['id: "empresa"', 'id: "configuracoes"', 'id: "sincronizacao"', 'id: "tema"', 'id: "sair"']) expect(layout, id).toContain(id);
   });
@@ -719,9 +719,9 @@ describe("J8 — travas de código", () => {
     expect(ler("src/components/cadastro/base1/B1AcoesDaLinha.jsx")).toMatch(/className="mk-base1-sheet b1-acoes-linha-folha mk-fm-folha"/);
   });
 
-  it("J8e: filtros — as folhas abrem inteiras e o 'Limpar' do cabeçalho só aparece com filtro ligado", () => {
+  it("J8e: filtros — as folhas abrem pela metade (D-PROD-501) e o 'Limpar' do cabeçalho só aparece com filtro ligado", () => {
     const faixa = ler("src/components/cadastro/base1/FiltrosRapidos.jsx");
-    expect(faixa).toMatch(/<MobileSheet open initialLarge onClose=\{aoFechar\}[^>]*headerAction=\{acao\} headerStart=\{inicio\}/);
+    expect(faixa).toMatch(/<MobileSheet open onClose=\{aoFechar\}[^>]*headerAction=\{acao\} headerStart=\{inicio\}/);
     expect(faixa).toMatch(/if \(temFiltro\) inicio = botaoLimpar\(limparTudo\);/);
     expect(faixa).toMatch(/if \(f && filtroDaTelaAtivo\(f\)\)\s*inicio = botaoLimpar\(/);
     expect(faixa).toMatch(/if \(infoFolha\.ativo\)\s*inicio = botaoLimpar\(/);

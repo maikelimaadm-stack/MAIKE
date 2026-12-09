@@ -189,7 +189,6 @@ export default function AutocompleteGenerico({
           className="mk-base1-sheet"
           open={open && !noSistema}
           // D-PROD-494: a lista de opções abre sempre inteira, nunca a meia altura.
-          initialLarge
           onClose={() => setOpen(false)}
           label={titulo}
           title={titulo}

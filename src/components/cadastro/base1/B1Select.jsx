@@ -266,7 +266,7 @@ export default function B1Select(props) {
         </button>,
       )}
       {aberto && !noSistema ? (
-        <MobileSheet open initialLarge onClose={() => setAberto(false)} label={rotulo} title={rotulo} className={maiusculas ? "b1-maiusculas" : undefined}>
+        <MobileSheet open onClose={() => setAberto(false)} label={rotulo} title={rotulo} className={maiusculas ? "b1-maiusculas" : undefined}>
           {pesquisavel ? (
             <div className="mk-pill mgs__busca">
               {busca ? (

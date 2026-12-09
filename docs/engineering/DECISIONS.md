@@ -13986,7 +13986,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F e escolheu a carência "o maior dos dois" (tipo de atividade e produto) e o efeito "mostrar e avisar"; depois da F1, liberou a F2 ("pode começar a F2"). Saiu da `main` depois da F1 (PR #577) e do Planejamento (PR #584, D-PROD-489).
 
-> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593 e a D-PROD-490 pela PR #585; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-500`; esta continua D-PROD-492.
+> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593, a D-PROD-490 pela PR #585 e a D-PROD-501 pela PR #595; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-502`; esta continua D-PROD-492.
 
 - **Decisão:** a carência de um lançamento é o maior entre a do tipo de atividade (quando `tem_carencia`) e a de cada produto gasto (`carencia_dias`); o pasto fica sem gado do dia do lançamento até `data + dias`, inclusive. Calculada na leitura, sem migration; os dias vêm do cadastro atual.
 - **Resposta:** `carencia: { dias, ate }` no lançamento; `carencia: { ate, ativa }` no planejamento (a última data, em qualquer situação do planejamento; `ativa` pelo hoje da fazenda, nulo sem fuso); `dias_carencia` na etapa.
@@ -14155,4 +14155,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** os que só testavam o desenho antigo saíram (7 arquivos e os roteiros de navegador que dirigiam as cenas dele); os que misturavam ficaram só com a parte viva. `cadastroNoEditorD408`, `cadastroMapaMotor` e `importarAreasDialog` agora conferem que não há opção por GPS. `gate:source-closure` sem arquivo solto.
 - **Relatório:** [`MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md`](./MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-500 -->
+## D-PROD-501 — No celular, as listas abrem pela metade e sobem inteiras quando a pessoa puxa (troca a D-PROD-494)
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, com o build 1.0 (19), sobre o motor Base1: "as listagens elas não vem até no meio ela vem inteiras […] todas as listagens algumas abre inteiras o certo é abrir só metade aí se eu quiser subir eu subo". Ele pediu para começar pelo motor Base1 e não mexer no mapa agora.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs`: o marcador da `main` está em D-PROD-500, reservado pela PR aberta #594 (loja do iPhone, parada à espera do proprietário). Esta é a **D-PROD-501** e o marcador passa a D-PROD-502.
+
+- **O que mudou de ideia:** a D-PROD-494 (item 1) e a D-PROD-495 (itens 5, 7, 9 e 11) mandaram as listas de opções, os filtros, os anexos e a troca de empresa abrirem **inteiros**. O proprietário agora pede o contrário: **abrir pela metade**, como as folhas do sistema do iPhone, e subir só se ele puxar. Vale o pedido mais novo.
+- **Decisão:**
+  1. **Folha da página (site, Android e app sem a lista do sistema):** saem as aberturas na altura grande de `B1Select`, `MgSelect`, `B1MultiSelecao`, `AutocompleteGenerico`, `SeletorPaginadoGestao`, `FiltrosRapidos`, `FiltroPorCampo`, `CadastroColunaFiltro`, as configurações de colunas e de cartões, os anexos, a escolha do pasto e a troca de empresa. Todas abrem no detente médio; o arraste para cima leva à grande e o campo de pesquisa focado também (o teclado cobriria a média, regra que já existia).
+  2. **Lista do sistema no iPhone (`ListaNativa.swift`):** a folha passa a ter sempre os dois detentes e abre no médio. Tocar na pesquisa leva a folha para a altura inteira. Esta parte é nativa: chega com o próximo build.
+  3. **Pesquisa da lista do sistema:** deixa de ir sempre ligada (era o truque da D-PROD-494 para a folha subir inteira). Vai ligada só em lista com mais de 7 opções ou que vem do servidor. No app já instalado (até o 1.0 (19)) isso já faz a lista curta abrir pela metade, pela atualização automática; a lista longa ainda abre inteira até o próximo build.
+  4. **Ficam grandes, de propósito:** o cadastro rápido (é um formulário, o teclado sobe) e as folhas do mapa, fora desta missão. As folhas de menu continuam medindo a lista: curta pela metade, longa inteira (D-PROD-495). A lista das folhas que abrem grandes é fechada no teste e só diminui.
+- **Não muda:** o mapa, o conteúdo das folhas, o "Limpar" e o ✓ dos filtros, o "Novo" aberto por uma lista (tela inteira), o servidor e o banco.
+- **R14 (paridade):** a regra é a mesma no app, no site no computador e no site no celular; quem decide a altura é a largura da tela. Só a lista do sistema do iPhone, que já era do aparelho (D-PROD-485), tem o lado nativo.
+- **Build:** a parte da página chega pela atualização automática. A parte nativa (a lista do sistema abrir pela metade com pesquisa) entra no próximo build.
+- **Testes:** `listasInteirasD494` (I1, I1b, I3, I4, I7c), `janelasDoCelularD495` (J4, J5, J8c, J8e), `contaDoCelularD495` (C2, C3), `escolhaNativaIosSelects` e `listaDoSistemaD485` (L2) passam a conferir a regra nova.
+- **Relatório:** [`MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md`](./MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-502 -->

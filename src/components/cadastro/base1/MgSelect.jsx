@@ -153,7 +153,6 @@ function MgSelectSheet({ label, options, value, onPick, onClose }) {
     <MobileSheet
       className="mk-base1-sheet"
       open
-      initialLarge
       onClose={onClose}
       label={label}
       title={label}

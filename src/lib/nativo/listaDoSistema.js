@@ -6,9 +6,10 @@
  * continua sendo a página. No site, no Android, num app instalado sem a lista e em qualquer falha, o seletor abre
  * a folha da página, como sempre.
  *
- * D-PROD-494 — toda lista abre INTEIRA. O app instalado escolhe a altura da folha pela pesquisa: lista curta sem
- * pesquisa abria pela metade. Por isso o pedido leva a pesquisa sempre ligada (`descreverLista`): a folha sobe
- * inteira, com o campo de pesquisa em cima, qualquer que seja o tamanho da lista. Nenhum seletor escolhe isso.
+ * D-PROD-501 (troca a D-PROD-494) — toda lista abre PELA METADE e sobe inteira quando a pessoa puxa para cima.
+ * A pesquisa só aparece em lista longa (mais de `LIMITE_SEM_PESQUISA` opções) ou que vem do servidor. A partir
+ * do build seguinte ao 1.0 (19) o sistema abre sempre pela metade e sobe inteiro ao tocar na pesquisa; no app
+ * já instalado, lista curta abre pela metade e lista com pesquisa ainda abre inteira.
  *
  * Este arquivo não pergunta pela plataforma: quem sabe se o app instalado traz a lista é `abasNativasIos.js`.
  */
@@ -24,6 +25,9 @@ import {
 } from "./abasNativasIos.js";
 
 const calado = () => {};
+
+/** Até este número de opções a lista do sistema não mostra pesquisa (D-PROD-501). */
+export const LIMITE_SEM_PESQUISA = 7;
 
 /**
  * @typedef {{ id: string, rotulo: string, detalhe?: string | null, desativada?: boolean, grupo?: string | null,
@@ -93,8 +97,9 @@ export function descreverLista(p) {
     opcoes: opcoesParaOSistema(p.opcoes),
     marcados: idsParaOSistema(p.marcados),
     multipla: Boolean(p.multipla),
-    // D-PROD-494: sempre ligada, para a folha do sistema abrir inteira (ver o cabeçalho do arquivo).
-    pesquisa: true,
+    // D-PROD-501: pesquisa só em lista longa ou que vem do servidor. O app instalado até o build 1.0 (19)
+    // abria inteira toda lista com pesquisa; dali em diante a folha abre sempre pela metade.
+    pesquisa: Boolean(p.remota) || (p.opcoes || []).length > LIMITE_SEM_PESQUISA,
     remota: Boolean(p.remota),
     carregando: Boolean(p.carregando),
     temMais: Boolean(p.temMais),

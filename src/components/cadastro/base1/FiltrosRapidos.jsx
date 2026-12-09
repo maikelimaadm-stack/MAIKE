@@ -1276,7 +1276,7 @@ export default function FiltrosRapidos({
       });
     }
     folhaCelular = (
-      <MobileSheet open initialLarge onClose={aoFechar} label={titulo} title={titulo} aside={aside} headerAction={acao} headerStart={inicio} className="mk-base1-sheet" role="dialog">
+      <MobileSheet open onClose={aoFechar} label={titulo} title={titulo} aside={aside} headerAction={acao} headerStart={inicio} className="mk-base1-sheet" role="dialog">
         <div className="b1-lista-pop b1-fr-sheet">{corpo}</div>
       </MobileSheet>
     );

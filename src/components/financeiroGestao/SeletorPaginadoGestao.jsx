@@ -329,7 +329,7 @@ export default function SeletorPaginadoGestao({
       <>
         {campoDoFormulario}
         {aberto && !bloqueado && !noSistema ? (
-          <MobileSheet open initialLarge onClose={fechar} label={rotulo} title={rotulo} className={cn("mk-base1-sheet", maiusculas && "b1-maiusculas")}>
+          <MobileSheet open onClose={fechar} label={rotulo} title={rotulo} className={cn("mk-base1-sheet", maiusculas && "b1-maiusculas")}>
             <div data-testid={`${testId}-painel`} className="contents">
               <div className="mk-pill mgs__busca">
                 {busca ? (

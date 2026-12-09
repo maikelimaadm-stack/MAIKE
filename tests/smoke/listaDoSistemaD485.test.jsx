@@ -149,7 +149,7 @@ describe("D-PROD-485 — o seletor e a folha do sistema", () => {
       ],
       marcados: ["b"],
       multipla: false,
-      pesquisa: true,
+      pesquisa: false,
       remota: false,
       maiusculas: true,
     });
