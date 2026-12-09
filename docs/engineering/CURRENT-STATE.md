@@ -10,7 +10,15 @@ rollout pausado **D-PROD-41**)
 ---
 
 
-## Missão ativa (2026-12-09) — MAIKE-CELULAR-COR-CHEIA: barras e menus do celular com a cor cheia (D-PROD-498)
+## Missão ativa (2026-12-09) — MAIKE-LIMPEZA-GPS-CADASTRO: sai o cadastro por GPS (D-PROD-499)
+
+- Limpeza final da padronização do celular, por decisão do proprietário: área, ponto e linha já nascem no mapa.
+- Saem as três opções "por GPS" do Cadastro do Mapa e o desenho antigo do cadastro, que só servia a elas.
+- A janela "Excluir movimentação" escreve a data em dia/mês/ano.
+- Igual no app e no site (R14). Sem banco, sem servidor. Próximo passo: o build único no fim.
+- Decisão: D-PROD-499. Relatório: [`MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md`](./MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-CELULAR-COR-CHEIA: barras e menus do celular com a cor cheia (D-PROD-498)
 
 - Entrega 5 da padronização do celular. O proprietário: "Eu quero que mantenha a cor, mas eu quero os efeitos".
 - Até 767px os tokens de vidro viram a superfície cheia e o desfoque some. As barras do mapa com vidro próprio e o menu antigo de "mais opções" ficam cheios.

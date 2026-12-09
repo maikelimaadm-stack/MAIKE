@@ -360,7 +360,7 @@
   animation: mk-mapa-pop 0.16s ease-out;
 }
 /* Com a barra do topo (D-PROD-218) o aviso desce para baixo dela. Só no Mapa
-   Geral: o editor (MapaDesenho) usa o mesmo BasemapAtribuicao e não muda. */
+   Geral. */
 .mk-mapa:has(.mk-mapa-barra) .mk-mapa-aviso {
   top: calc(var(--mk-mapa-barra-topo) + var(--mk-mapa-barra-alto) + 8px);
 }
