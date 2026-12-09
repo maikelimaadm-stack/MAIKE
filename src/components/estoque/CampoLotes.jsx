@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
 import { avisoDoLote, diaMes, erroDaEscolha, lotesUsadosNaEscolha, sugestaoFefo, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
+import SimNao from "@/components/common/SimNao";
 
 const fmt = (/** @type {unknown} */ v) => {
   const n = Number(v);
@@ -156,7 +157,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
           <span className="flex-1">
             {primeiroVencido ? `Lote vencido em ${diaMes(primeiroVencido.data_validade)}` : "Lote vencido"}. Confirme para usar mesmo assim.
           </span>
-          <input type="checkbox" checked={confirmaVencido === true} disabled={desabilitado} onChange={(e) => onMudar({ confirmaVencido: e.target.checked })} aria-label="Confirmo usar o lote vencido" data-testid={`${testId}-confirma-vencido`} />
+          <SimNao checked={confirmaVencido === true} disabled={desabilitado} onChange={(v) => onMudar({ confirmaVencido: v })} ariaLabel="Confirmo usar o lote vencido" testId={`${testId}-confirma-vencido`} />
         </label>
       ) : null}
     </div>

@@ -255,7 +255,6 @@ export default function SeletorPaginadoGestao({
       detalhe: detalheDaOpcao(o) || undefined,
     })),
     marcados: value?.id ? [String(value.id)] : [],
-    pesquisa: true,
     remota: true,
     carregando: consulta.isLoading || consulta.isFetchingNextPage,
     temMais: Boolean(consulta.hasNextPage),
@@ -330,7 +329,7 @@ export default function SeletorPaginadoGestao({
       <>
         {campoDoFormulario}
         {aberto && !bloqueado && !noSistema ? (
-          <MobileSheet open onClose={fechar} label={rotulo} title={rotulo} className={cn("mk-base1-sheet", maiusculas && "b1-maiusculas")}>
+          <MobileSheet open initialLarge onClose={fechar} label={rotulo} title={rotulo} className={cn("mk-base1-sheet", maiusculas && "b1-maiusculas")}>
             <div data-testid={`${testId}-painel`} className="contents">
               <div className="mk-pill mgs__busca">
                 {busca ? (

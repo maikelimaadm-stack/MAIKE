@@ -1,6 +1,9 @@
 /**
- * Folha de ações nativa do iPhone nos selects (B1Select, MgSelect): no iOS o toque abre a folha e aplica o
- * valor; na web o comportamento de sempre (o painel próprio abre).
+ * Selects (B1Select, MgSelect) no celular e a folha de ações nativa do iPhone.
+ *
+ * D-PROD-494: campo de escolha NUNCA abre a folha de ações (a folhinha no meio da tela), nem com poucas opções.
+ * A lista abre inteira: no app do iPhone, a lista do sistema (`listaDoSistemaD485.test.jsx`); sem ela, a folha da
+ * página na altura grande. A folha de ações segue só nos menus de ação que ainda a usam (`abrirEscolhaNativaIos`).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
@@ -46,37 +49,41 @@ describe('B1Select', () => {
     return onChange;
   };
 
-  it('iOS: toque abre a folha nativa e aplica o valor', async () => {
+  it('iOS: lista curta abre INTEIRA, nunca na folha de ações, e a escolha grava (D-PROD-494)', async () => {
     plataforma.v = 'ios';
     showActions.mockResolvedValue({ index: 1 });
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(showActions).toHaveBeenCalledTimes(1);
-    expect(showActions.mock.calls[0][0].title).toBe('Campo');
-    expect(showActions.mock.calls[0][0].options.map((o) => o.title)).toEqual(['Alfa', 'Beta', 'Cancelar']);
+    expect(showActions).not.toHaveBeenCalled();
+    expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('large');
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Alfa', 'Beta']);
+    fireEvent.click(screen.getByRole('option', { name: 'Beta' }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: { value: 'b' } }));
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
-  it('iOS: cancelar não muda nada', async () => {
+  it('iOS: fechar sem escolher não muda nada', async () => {
     plataforma.v = 'ios';
-    showActions.mockResolvedValue({ index: 2 });
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    });
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('iOS: desabilitado não abre a folha', async () => {
+  it('iOS: desabilitado não abre lista nenhuma', async () => {
     plataforma.v = 'ios';
     await montar({ disabled: true });
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
     expect(showActions).not.toHaveBeenCalled();
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
   it('web: o painel próprio abre, sem folha nativa', async () => {
@@ -98,14 +105,16 @@ describe('MgSelect', () => {
     return onChange;
   };
 
-  it('iOS: toque abre a folha nativa e aplica o valor', async () => {
+  it('iOS: lista curta abre INTEIRA, nunca na folha de ações, e a escolha grava (D-PROD-494)', async () => {
     plataforma.v = 'ios';
     showActions.mockResolvedValue({ index: 0 });
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(showActions.mock.calls[0][0].title).toBe('Tipo');
+    expect(showActions).not.toHaveBeenCalled();
+    expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('large');
+    fireEvent.click(screen.getByRole('option', { name: 'Alfa' }));
     expect(onChange).toHaveBeenCalledWith('a');
     expect(screen.queryByRole('listbox')).toBeNull();
   });

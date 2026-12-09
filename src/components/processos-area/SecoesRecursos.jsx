@@ -4,6 +4,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { BOTAO_TOQUE } from "@/components/processos-area/opcoesProcessoArea";
+import SimNao from "@/components/common/SimNao";
 
 /**
  * ATIVIDADES-E2 — as seções "Máquinas" e "Mão de obra" do Lançar.
@@ -293,15 +294,14 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                 </p>
               ) : null}
               {conta.saltoGrande ? (
-                <label className="col-span-12 flex min-h-[40px] min-w-0 items-center gap-2 text-[13px] text-amber-900 max-lg:min-h-[44px]">
-                  <input
-                    type="checkbox"
+                <label className="mk-simnao col-span-12 flex min-h-[40px] min-w-0 items-center gap-2 text-[13px] text-amber-900 max-lg:min-h-[44px]">
+                  <SimNao
                     className="shrink-0"
                     style={{ width: 20, height: 20 }}
                     checked={l.confirmar_salto === true}
                     disabled={enviando}
-                    onChange={(e) => mudar(k, { confirmar_salto: e.target.checked })}
-                    data-testid={`lancar-etapa-maquina-${k}-salto`}
+                    onChange={(v) => mudar(k, { confirmar_salto: v })}
+                    testId={`lancar-etapa-maquina-${k}-salto`}
                   />
                   <span className="min-w-0">
                     O uso passa do salto máximo ({textoDoNumero(conta.teto)} {unidade}). Confirmo a leitura.
