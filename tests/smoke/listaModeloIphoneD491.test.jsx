@@ -10,8 +10,8 @@
  *  L3. O botão próprio da tela vai para o menu (ou para o botão flutuante) quando a tela o descreve; sem a descrição,
  *      continua na linha da busca.
  *  L4. Computador e edição: nada muda (sem menu no cabeçalho; Registro/Tabela/Cards e ⚡ na barra).
- *  L5. Cabeçalho: o "⋯" carrega o nome do menu para a barra do sistema (no iPhone, o menu do aparelho); no site e no
- *      Android abre o mesmo menu, com o mesmo ✓.
+ *  L5. Cabeçalho: o "⋯" abre a folha de menu da página, igual no app do iPhone, no Android e no site (D-PROD-495: a
+ *      barra do sistema do iPhone só mostra o botão e devolve o toque; o menu do aparelho saiu), com o mesmo ✓.
  *  L6. O desenho: busca cinza em cápsula, ⓧ à direita, antes dos filtros; o Layout põe o "⋯" no cabeçalho.
  */
 import fs from "node:fs";
@@ -24,8 +24,8 @@ import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { escolherNoMenuDaLista, itensDoMenuDaLista } from "@/components/cadastro/base1/menuDaListaCelular";
-import MenuDaTelaNoTopo, { NOME_DO_MENU_DA_TELA, secoesDoMenu } from "@/components/navigation/MenuDaTelaNoTopo";
-import { SIMBOLO_DO_ICONE, escolher, lerTopo, registrarMenuDoTopo } from "@/lib/nativo/topoNativoIos";
+import MenuDaTelaNoTopo, { secoesDoMenu } from "@/components/navigation/MenuDaTelaNoTopo";
+import { SIMBOLO_DO_ICONE, acionar, lerTopo } from "@/lib/nativo/topoNativoIos";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
@@ -307,9 +307,8 @@ describe("L5 — o '⋯' do cabeçalho", () => {
     itens: [{ key: "export", label: "Exportar (CSV)" }],
   });
 
-  it("no iPhone: o botão leva o nome e o símbolo; a barra do sistema recebe o menu e devolve a escolha", () => {
+  it("no iPhone: o botão leva o símbolo e nenhum menu do sistema; o toque na barra abre a folha da página (D-PROD-495)", async () => {
     const aoEscolher = vi.fn();
-    const desfaz = registrarMenuDoTopo(NOME_DO_MENU_DA_TELA, { itens, aoEscolher });
     const { container } = render(
       <div className="mk-mhdr">
         <button type="button" className="mk-mhdr__main">
@@ -321,22 +320,27 @@ describe("L5 — o '⋯' do cabeçalho", () => {
     );
     const ancora = /** @type {HTMLElement} */ (container.querySelector(".mk-mhdr"));
     const botao = screen.getByRole("button", { name: "Mais opções" });
-    expect(botao.getAttribute("data-topo-menu")).toBe("lista");
+    expect(botao.hasAttribute("data-topo-menu")).toBe(false);
     expect(botao.getAttribute("data-topo-simbolo")).toBe("ellipsis");
     const { descricao, alvos } = lerTopo(ancora);
     expect(descricao.direita).toHaveLength(1);
-    expect(descricao.direita[0]).toMatchObject({ simbolo: "ellipsis", rotulo: "Mais opções", menu: itens });
-    expect(escolher(alvos, descricao.direita[0].id, "ver:cards")).toBe(true);
+    expect(descricao.direita[0]).toMatchObject({ simbolo: "ellipsis", rotulo: "Mais opções" });
+    expect("menu" in descricao.direita[0]).toBe(false);
+    // o toque no botão da barra do sistema volta para a página e abre a mesma folha
+    await act(async () => {
+      expect(acionar(alvos.get(descricao.direita[0].id))).toBe(true);
+    });
+    const menu = screen.getByTestId("menu-da-tela-itens");
+    fireEvent.click(within(menu).getByRole("menuitemradio", { name: /Cartões/ }));
     expect(aoEscolher).toHaveBeenCalledWith("ver:cards");
     expect(SIMBOLO_DO_ICONE["lucide-ellipsis"]).toBe("ellipsis");
-    desfaz();
   });
 
-  it("no site e no Android: o mesmo menu abre na página, com o título da seção e o ✓", () => {
+  it("no site e no Android: a mesma folha abre na página, com o título da seção e o ✓", () => {
     const aoEscolher = vi.fn();
     render(<MenuDaTelaNoTopo menu={{ itens, aoEscolher }} />);
     const botao = screen.getByRole("button", { name: "Mais opções" });
-    fireEvent.keyDown(botao, { key: "Enter" });
+    fireEvent.click(botao);
     const menu = screen.getByTestId("menu-da-tela-itens");
     expect(within(menu).getByText("Ver como")).toBeTruthy();
     const tabela = within(menu).getByRole("menuitemradio", { name: /Tabela/ });
@@ -378,10 +382,10 @@ describe("L6 — o desenho e o lugar", () => {
     expect(ler("src/styles/base1-design.css")).toMatch(/body\.b1-tela \.mk-mhdr:has\(> \.mk-mhdr__acao\):not\(#mk-padrao\):not\(#mk-a\)\{grid-template-columns:44px minmax\(0, 1fr\);grid-auto-flow:column;grid-auto-columns:auto\}/);
   });
 
-  it("o Layout põe o '⋯' no cabeçalho do celular, antes da sincronização e do usuário, e o registra para o iPhone", () => {
+  it("o Layout põe o '⋯' no cabeçalho do celular, antes da sincronização e do usuário, sem menu do sistema (D-PROD-495)", () => {
     const layout = ler("src/Layout.jsx");
-    expect(layout).toMatch(/useMenuDoTopo\(NOME_DO_MENU_DA_TELA, \{/);
-    expect(layout).toMatch(/\{menuDaTela \? <MenuDaTelaNoTopo menu=\{menuDaTela\} \/> : null\}\s*<BotaoSincronizacao \/>\s*\{userMenu\}/);
+    expect(layout).not.toMatch(/useMenuDoTopo\(/);
+    expect(layout).toMatch(/\{menuDaTela \? <MenuDaTelaNoTopo menu=\{menuDaTela\} \/> : null\}\s*<BotaoSincronizacao \/>\s*\{botaoDaConta\}/);
     // não aparece com Módulos aberto nem na edição do registro
     expect(layout).toMatch(/const menuDaTela = !mobileMenuOpen && !mobileRecord\?\.editing && shellMobile\.menu\?\.itens\?\.length/);
   });

@@ -7,11 +7,6 @@ vi.mock("@capacitor/core", () => ({
 }));
 const Dialog = { confirm: vi.fn(), alert: vi.fn(), prompt: vi.fn() };
 vi.mock("@capacitor/dialog", () => ({ Dialog }));
-const ActionSheet = { showActions: vi.fn() };
-vi.mock("@capacitor/action-sheet", () => ({
-  ActionSheet,
-  ActionSheetButtonStyle: { Default: "DEFAULT", Destructive: "DESTRUCTIVE", Cancel: "CANCEL" },
-}));
 const Haptics = { impact: vi.fn(async () => {}), selectionChanged: vi.fn(async () => {}), notification: vi.fn(async () => {}) };
 vi.mock("@capacitor/haptics", () => ({
   Haptics,
@@ -20,7 +15,8 @@ vi.mock("@capacitor/haptics", () => ({
 }));
 
 const { confirmarNativo, avisarNativo, perguntarNativo } = await import("@/lib/nativo/dialogoNativo");
-const { escolherOpcaoNativaIos, ehIos } = await import("@/lib/nativo/escolhaNativaIos");
+const escolhaNativaIos = await import("@/lib/nativo/escolhaNativaIos");
+const { ehIos } = escolhaNativaIos;
 const { hapticaLeve, hapticaSucesso, ligarHapticaIos } = await import("@/lib/nativo/hapticaIos");
 const { ligarDataNativaIos } = await import("@/lib/nativo/dataNativaIos");
 const { ligarComportamentoNativoIos } = await import("@/lib/nativo/comportamentoNativoIos");
@@ -76,21 +72,16 @@ describe("dialogoNativo", () => {
 });
 
 describe("escolhaNativaIos", () => {
-  const opcoes = [{ valor: "a", rotulo: "A" }, { valor: "b", rotulo: "B", destrutivo: true }];
-  it("iOS devolve o valor escolhido; cancelar = escolheu false", async () => {
+  it("ehIos: só no app do iPhone/iPad", () => {
     cap.platform = "ios";
     expect(ehIos()).toBe(true);
-    ActionSheet.showActions.mockResolvedValueOnce({ index: 1 });
-    await expect(escolherOpcaoNativaIos({ titulo: "T", opcoes })).resolves.toEqual({ escolheu: true, valor: "b" });
-    ActionSheet.showActions.mockResolvedValueOnce({ index: 2 });
-    await expect(escolherOpcaoNativaIos({ opcoes })).resolves.toEqual({ escolheu: false });
-  });
-  it("android/web não abre nada", async () => {
     for (const p of ["android", "web"]) {
       cap.platform = p;
-      await expect(escolherOpcaoNativaIos({ opcoes })).resolves.toEqual({ escolheu: false });
+      expect(ehIos()).toBe(false);
     }
-    expect(ActionSheet.showActions).not.toHaveBeenCalled();
+  });
+  it("D-PROD-495: a folha de ações do sistema saiu do produto (o arquivo só diz se é o app do iPhone)", () => {
+    expect(Object.keys(escolhaNativaIos)).toEqual(["ehIos"]);
   });
 });
 

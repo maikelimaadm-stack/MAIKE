@@ -19,6 +19,10 @@
  *    página inteira.
  * 4. Cromo do mapa (faixa Lotes/Pontos/Tarefas, resumo, botões redondos) em tokens, para o tema escuro.
  *    As camadas do mapa (tiles) não mudam.
+ * 5. Filtros e Visualização no celular (D-PROD-495): a folha inteira do Design System (`.mk-map-filter-folha`),
+ *    com "Limpar" · título · ✓ no cabeçalho. Grupos em cartão, linhas de 52px com o texto em 16px, a caixa de
+ *    marcar à direita (D-PROD-168), a escolha única marcada com o ✓ e o valor do campo à direita, com a seta.
+ *    No computador e no tablet o painel ao lado do mapa continua como está.
  *
  * Especificidade: como nas fases 1-5, cinco ids num só :not() e as famílias dentro de :where()
  * (mapa-controles-v13.css e editor-no-mapa.css vêm depois, importados pelos componentes).
@@ -275,4 +279,155 @@ html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   :where(.mk-mapa--v13 :is(.mk-mapa-dir, .mk-mapa-local, .mk-atrib), .mk-editor-mapa__coluna):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     transition: none;
   }
+}
+
+/* ── 5. Filtros e Visualização do Mapa Geral no celular (D-PROD-495) ───────────────────────────────── */
+.mk-map-filter-folha :is(.mk-map-filters--clean, .mk-vis):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  --mk-map-row: 52px;
+  --mk-map-control: 36px;
+  --mk-map-font: var(--ds-t-campo-mobile);
+  --mk-map-title: var(--ds-t-rotulo);
+  --mk-map-pad-x: 16px;
+  --mk-map-check: 20px;
+  --mk-map-check-gap: 12px;
+  --mk-check-size: 20px;
+  gap: 18px;
+  padding: 4px 0 20px;
+}
+.mk-map-filter-folha .mk-vis .mk-vis__secao + .mk-vis__secao:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  margin-top: 18px;
+}
+/* título do grupo, como nas folhas de menu */
+.mk-map-filter-folha :is(.mk-map-filter-heading, .mk-vis .mk-vis__titulo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  min-height: 0;
+  margin: 0 0 6px;
+  padding: 0 16px;
+}
+.mk-map-filter-folha .mk-map-filter-section:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  gap: 0;
+}
+.mk-map-filter-folha :is(.mk-map-filter-heading > span, .mk-vis .mk-vis__titulo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto-2) !important;
+  font-size: var(--ds-t-rotulo) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  line-height: 1.3 !important;
+  text-transform: uppercase !important;
+}
+/* o grupo é um cartão */
+.mk-map-filter-folha :is(.mk-map-layer-list, .mk-map-filter-fields, .mk-vis__seg, .mk-vis__chips, .mk-vis__lista):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  overflow: hidden;
+  border: 1px solid var(--ds-borda-cartao) !important;
+  border-radius: var(--ds-r-card) !important;
+  background: var(--ds-superficie) !important;
+  box-shadow: none !important;
+}
+/* a linha: 52px, texto em 16px */
+.mk-map-filter-folha :is(.mk-map-layer-row, .mk-vis__seg-op, .mk-vis__chip, .mk-vis__linha):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: auto !important;
+  min-height: 52px !important;
+  max-height: none !important;
+  padding: 8px 16px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ds-texto) !important;
+  font-size: var(--ds-t-campo-mobile) !important;
+  font-weight: 400 !important;
+  line-height: 1.25 !important;
+  text-align: left;
+}
+.mk-map-filter-folha :is(.mk-map-layer-row__txt, .mk-vis__linha-txt):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-size: var(--ds-t-campo-mobile) !important;
+  font-weight: 400;
+}
+.mk-map-filter-folha :is(.mk-map-layer-row, .mk-vis__seg-op, .mk-vis__chip, .mk-vis__linha):active:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  background: var(--ds-superficie-2) !important;
+}
+.mk-map-filter-folha :is(.mk-map-layer-row + .mk-map-layer-row, .mk-map-filter-fields > div + div, .mk-vis__seg-op + .mk-vis__seg-op, .mk-vis__chip + .mk-vis__chip, .mk-vis__lista li + li):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  border-top: 1px solid var(--ds-linha) !important;
+}
+.mk-map-filter-folha :is(.mk-vis__linha-ic, .mk-vis__ico):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--ds-texto-2);
+}
+.mk-map-filter-folha .mk-vis__ico:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  height: 14px;
+}
+/* marcar vários: a caixa vai para a direita (D-PROD-168) */
+.mk-map-filter-folha :is(.mk-map-layer-row, .mk-vis__linha).mk-check-row:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  order: 9;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  border-color: var(--ds-borda-forte);
+  border-radius: 6px;
+}
+.mk-map-filter-folha :is(.mk-map-layer-row, .mk-vis__linha).mk-check-row[aria-checked="true"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  border-color: var(--ds-acento);
+}
+/* escolha única: sem caixa; o escolhido leva o ✓ à direita */
+.mk-map-filter-folha .mk-vis :is(.mk-vis__seg-op, .mk-vis__chip):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  order: 9;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.mk-map-filter-folha .mk-vis :is(.mk-vis__seg-op, .mk-vis__chip)[aria-pressed="true"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  font-weight: 650 !important;
+}
+.mk-map-filter-folha .mk-vis :is(.mk-vis__seg-op, .mk-vis__chip)[aria-pressed="true"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::before {
+  background: var(--ds-acento-texto);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 22px 22px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 22px 22px no-repeat;
+}
+/* campo: nome à esquerda, valor à direita com a seta */
+.mk-map-filter-folha .mk-map-filter-fields > div:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) !important;
+  column-gap: 12px;
+  height: auto !important;
+  min-height: 52px !important;
+  max-height: none !important;
+  padding: 8px 16px !important;
+  background: transparent !important;
+}
+.mk-map-filter-folha .mk-map-filter-fields label:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  color: var(--ds-texto) !important;
+  font-size: var(--ds-t-campo-mobile) !important;
+  font-weight: 400 !important;
+}
+.mk-map-filter-folha .mk-map-filter-fields :is(input, select, button[role="combobox"]):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ds-texto-2) !important;
+  font-size: var(--ds-t-campo-mobile) !important;
+  text-align: right !important;
+}
+.mk-map-filter-folha .mk-map-filter-fields input:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  width: 132px !important;
+  color: var(--ds-texto) !important;
+}
+.mk-map-filter-folha .mk-map-filter-fields input:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)::placeholder {
+  color: var(--ds-texto-3);
+}
+.mk-map-filter-folha .mk-map-filter-fields button[role="combobox"] > svg:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  width: 18px;
+  height: 18px;
+  color: var(--ds-texto-3);
 }
