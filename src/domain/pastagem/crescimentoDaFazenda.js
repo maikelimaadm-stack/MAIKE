@@ -17,12 +17,15 @@
  *  - crescimento negativo (seca, pisoteio, erro de medição) vale 0 na mistura da cultura (`kg_ms_ha_dia`); o valor sem
  *    corte fica em `bruto` (a capacidade do pasto, D-PROD-465, usa o `bruto`); acima de `CRESCIMENTO_MAXIMO`, não vale.
  *
- * O crescimento do MÊS da cultura mistura o de partida (cadastro ou sugestão) com o medido, pelos dias de cada mês que
- * os pares cobrem: (Σ dias × medido + `PESO_DA_PARTIDA_DIAS` × partida) ÷ (Σ dias + `PESO_DA_PARTIDA_DIAS`). Com 15
- * dias medidos no mês, a fazenda já vale metade; com 135, 90%.
+ * D-PROD-490 — sem calendário: o crescimento da cultura em cada SITUAÇÃO do capim (verde, mais ou menos, seco) mistura o
+ * de partida (o número do cadastro da cultura para a situação) com o medido nos dias em que o capim estava naquela
+ * situação (a marcada pela fazenda): (Σ dias × medido + `PESO_DA_PARTIDA_DIAS` × partida) ÷ (Σ dias +
+ * `PESO_DA_PARTIDA_DIAS`). Com 15 dias medidos na situação, a fazenda já vale metade; com 135, 90%. Sem o número do
+ * cadastro, vale só o medido; sem situação marcada, o medido de todos os dias.
  */
 import { diasEntre, ehDiaValido, somarDias } from '@/lib/diaCivil';
-import { CRESCIMENTO_MAXIMO, crescimentoDoMes, densidadeDaCultura, epocaDaCalibracao, massaDaMedicao, mesDoDia } from './massaDeForragem';
+import { CRESCIMENTO_MAXIMO, densidadeDaCultura, massaDaMedicao } from './massaDeForragem';
+import { crescimentoDaSituacao, epocaDaCalibracao, situacaoNoDia } from './situacaoDoCapim';
 import { consumoNoPeriodo, gruposDoPasto } from './gadoNoPasto';
 
 /**
@@ -48,46 +51,31 @@ const diaDa = (m) => String(m?.data_medicao ?? '').slice(0, 10);
 export const hectaresDoPasto = (area) => positivo(area?.area_pastejada) ?? positivo(area?.tamanho_hectares);
 
 /**
- * Quantos dias de cada mês (1–12) o intervalo (de, ate] cobre.
- * @param {string} de @param {string} ate
- * @returns {Record<number, number>}
- */
-export const diasPorMes = (de, ate) => {
-  /** @type {Record<number, number>} */
-  const porMes = {};
-  const total = diasEntre(de, ate) ?? 0;
-  for (let i = 1; i <= total; i += 1) {
-    const mes = Number(somarDias(de, i).slice(5, 7));
-    porMes[mes] = (porMes[mes] ?? 0) + 1;
-  }
-  return porMes;
-};
-
-/**
  * @typedef {{ area_id: string, cultura_id: string, de: string, ate: string, dias: number, massa_de: number,
  *   massa_ate: number, consumo_kg_ha: number, ua_dias: number, com_gado: boolean, bruto: number,
- *   kg_ms_ha_dia: number, meses: Record<number, number> }} CrescimentoMedido
+ *   kg_ms_ha_dia: number }} CrescimentoMedido
  */
 
 /**
  * Os crescimentos medidos na fazenda: um por par de medições seguidas do mesmo pasto.
  * Sem a leitura do gado (`ocupacao` nula: sem rede e sem cópia), nada: sem saber o que o gado comeu, a conta mente.
+ * D-PROD-490: a densidade de cada medição é a da época de calibração da situação marcada no dia dela (`marcacoes`).
  * @param {{ medicoes: any[], areas: any[], culturas: any[], ocupacao: any[]|null|undefined,
- *   hoje: string }} p
+ *   marcacoes?: import('./situacaoDoCapim').Marcacao[], hoje: string }} p
  * @returns {CrescimentoMedido[]}
  */
-export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, hoje }) => {
+export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, marcacoes = [], hoje }) => {
   if (!Array.isArray(ocupacao) || !ehDiaValido(hoje)) return [];
   const areasPorId = new Map((Array.isArray(areas) ? areas : []).filter((a) => a?.id).map((a) => [String(a.id), a]));
   const culturasPorId = new Map((Array.isArray(culturas) ? culturas : []).filter((c) => c?.id).map((c) => [String(c.id), c]));
   const lista = Array.isArray(medicoes) ? medicoes : [];
   /** @type {Map<string, number>} */
   const densidades = new Map();
-  // D-PROD-470: a densidade da época de calibração do dia da medição (águas ou seca).
+  // D-PROD-470 / D-PROD-490: a densidade da época de calibração do dia da medição (águas ou seca), pela situação marcada.
   const densidade = (/** @type {string} */ culturaId, /** @type {string} */ dia) => {
     const cultura = culturasPorId.get(culturaId) ?? { id: culturaId };
-    const chave = `${culturaId}|${epocaDaCalibracao(mesDoDia(dia) ?? 1)}`;
-    if (!densidades.has(chave)) densidades.set(chave, densidadeDaCultura(cultura, lista, hoje, dia).kg_ms_por_cm);
+    const chave = `${culturaId}|${epocaDaCalibracao(marcacoes, dia, hoje) ?? 'TODAS'}`;
+    if (!densidades.has(chave)) densidades.set(chave, densidadeDaCultura(cultura, lista, hoje, dia, marcacoes).kg_ms_por_cm);
     return /** @type {number} */ (densidades.get(chave));
   };
 
@@ -142,7 +130,6 @@ export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, hoje 
         com_gado: consumo.diasComGado > 0,
         bruto: Math.round(bruto * 10) / 10,
         kg_ms_ha_dia: Math.max(0, Math.round(bruto * 10) / 10),
-        meses: diasPorMes(de, ate),
       });
     }
   }
@@ -150,30 +137,63 @@ export const crescimentosMedidos = ({ medicoes, areas, culturas, ocupacao, hoje 
 };
 
 /**
- * O crescimento que vale para a cultura no mês (1–12): o de partida (cadastro ou sugestão) misturado com o medido na
- * fazenda.
- * @param {any} cultura @param {number} mes @param {CrescimentoMedido[]} [medidos]
- * @returns {{ kg_ms_ha_dia: number, origem: 'CULTURA'|'SUGESTAO'|'MEDIDO', partida: number,
- *   origem_partida: 'CULTURA'|'SUGESTAO', da_fazenda: number|null, dias_medidos: number, pares: number } | null}
+ * Quantos dias de cada par (de, ate] ficaram em cada situação do capim (a marcada pela fazenda); sem situação, `null`.
+ * @param {CrescimentoMedido} c @param {import('./situacaoDoCapim').Marcacao[]} marcacoes @param {string} hoje
+ * @returns {Map<string|null, number>}
  */
-export const crescimentoQueVale = (cultura, mes, medidos = []) => {
-  const partida = crescimentoDoMes(cultura, mes);
-  if (!partida) return null;
-  const base = { kg_ms_ha_dia: partida.kg_ms_ha_dia, origem: partida.origem, partida: partida.kg_ms_ha_dia, origem_partida: partida.origem, da_fazenda: null, dias_medidos: 0, pares: 0 };
-  if (!cultura?.id) return base;
+export const diasPorSituacao = (c, marcacoes, hoje) => {
+  /** @type {Map<string|null, number>} */
+  const porSituacao = new Map();
+  const total = Number(c?.dias) || 0;
+  const de = String(c?.de ?? '');
+  if (!ehDiaValido(de)) return porSituacao;
+  for (let i = 1; i <= total; i += 1) {
+    const s = situacaoNoDia(marcacoes, somarDias(de, i), hoje);
+    porSituacao.set(s, (porSituacao.get(s) ?? 0) + 1);
+  }
+  return porSituacao;
+};
+
+/**
+ * D-PROD-490 — o crescimento que vale para a cultura numa situação do capim: o do cadastro da cultura para a situação
+ * misturado com o medido na fazenda nos dias daquela situação. Sem o número do cadastro, só o medido; sem situação
+ * (`situacao` null: nenhuma marcação), o medido de todos os dias. Sem nada, null.
+ * @param {{ cultura: any, situacao: import('./situacaoDoCapim').Situacao|null, medidos?: CrescimentoMedido[],
+ *   marcacoes?: import('./situacaoDoCapim').Marcacao[], hoje: string }} p
+ * @returns {{ kg_ms_ha_dia: number, origem: 'CULTURA'|'MEDIDO', partida: number|null, origem_partida: 'CULTURA'|null,
+ *   da_fazenda: number|null, dias_medidos: number, pares: number, situacao: import('./situacaoDoCapim').Situacao|null } | null}
+ */
+export const crescimentoQueVale = ({ cultura, situacao, medidos = [], marcacoes = [], hoje }) => {
+  const partida = situacao ? crescimentoDaSituacao(cultura, situacao) : null;
   let dias = 0;
   let soma = 0;
   let pares = 0;
-  for (const c of Array.isArray(medidos) ? medidos : []) {
-    if (String(c?.cultura_id) !== String(cultura.id)) continue;
-    const d = Number(c.meses?.[mes]) || 0;
-    if (d <= 0) continue;
-    dias += d;
-    soma += d * c.kg_ms_ha_dia;
-    pares += 1;
+  if (cultura?.id) {
+    for (const c of Array.isArray(medidos) ? medidos : []) {
+      if (String(c?.cultura_id) !== String(cultura.id)) continue;
+      const d = situacao ? diasPorSituacao(c, marcacoes, hoje).get(situacao) ?? 0 : Number(c.dias) || 0;
+      if (d <= 0) continue;
+      dias += d;
+      soma += d * c.kg_ms_ha_dia;
+      pares += 1;
+    }
   }
-  if (!dias) return base;
-  const daFazenda = soma / dias;
-  const vale = (soma + PESO_DA_PARTIDA_DIAS * partida.kg_ms_ha_dia) / (dias + PESO_DA_PARTIDA_DIAS);
-  return { ...base, kg_ms_ha_dia: Math.round(vale), origem: 'MEDIDO', da_fazenda: Math.round(daFazenda * 10) / 10, dias_medidos: dias, pares };
+  if (partida === null && !dias) return null;
+  const daFazenda = dias ? Math.round((soma / dias) * 10) / 10 : null;
+  if (!dias) {
+    return { kg_ms_ha_dia: /** @type {number} */ (partida), origem: 'CULTURA', partida, origem_partida: 'CULTURA', da_fazenda: null, dias_medidos: 0, pares: 0, situacao };
+  }
+  const p = partida ?? 0;
+  const peso = partida === null ? 0 : PESO_DA_PARTIDA_DIAS;
+  const vale = (soma + peso * p) / (dias + peso);
+  return {
+    kg_ms_ha_dia: Math.round(vale),
+    origem: 'MEDIDO',
+    partida,
+    origem_partida: partida === null ? null : 'CULTURA',
+    da_fazenda: daFazenda,
+    dias_medidos: dias,
+    pares,
+    situacao,
+  };
 };

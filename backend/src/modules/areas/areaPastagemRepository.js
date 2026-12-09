@@ -71,6 +71,8 @@ const SELECAO_COM_CULTURA = Object.freeze({
     select: {
       id: true, codigo: true, nome: true, tipo: true, especie: true, altura_entrada_cm: true, altura_saida_cm: true, dias_descanso: true, kg_ms_por_cm: true,
       crescimento_jan: true, crescimento_fev: true, crescimento_mar: true, crescimento_abr: true, crescimento_mai: true, crescimento_jun: true, crescimento_jul: true, crescimento_ago: true, crescimento_set: true, crescimento_out: true, crescimento_nov: true, crescimento_dez: true,
+      // MAIKE-SITUACAO-CAPIM: o crescimento com o capim verde, mais ou menos e seco.
+      crescimento_aguas: true, crescimento_transicao: true, crescimento_seca: true,
     },
   },
 });

@@ -12,23 +12,21 @@
  *    Com 2 amostras a fazenda já vale metade; com 18, 90%.
  *  - massa da régua = altura média × densidade; com amostra de corte, vale a massa seca da amostra.
  *  - sobra alvo = altura de saída × densidade (a altura de saída do pasto ou da cultura, D-PROD-223).
- *  - crescimento (kg MS/ha/dia) do mês: o da cultura (12 meses no cadastro) ou, vazio, a sugestão pelo capim
- *    (pico do capim × fator do mês, Brasil Central). Sugestões são ponto de partida: a fazenda ajusta.
+ *  - crescimento (kg MS/ha/dia): o da situação do capim que a fazenda marca (verde, mais ou menos ou seco), pelos 3
+ *    números do cadastro da cultura (`situacaoDoCapim.js`).
  *
- * D-PROD-470 — a sugestão vem primeiro do capim da lista da Embrapa (`catalogoCapins.js`: Marandu, Mombaça, Tifton…);
- * capim fora da lista usa o grupo da espécie. A curva do ano (`FATOR_MES`) é a da Embrapa Cerrados para o Brasil
- * Central, sem adubo de manutenção (planejamento alimentar em pastagem, Tabelas 4 e 5): as águas dão 83% do ano.
- * As ÉPOCAS saem dessa curva, iguais para todo capim (a seca é do clima; o capim muda quanto cresce, não quando):
- * águas a partir de `FRACAO_AGUAS` (nov a abr), seca abaixo de `FRACAO_SECA` (jun a set), transição no meio (mai, out).
- * Ninguém escolhe a época: a data decide. A calibração usa duas épocas (águas e seca, corte em `FRACAO_CALIBRACAO`):
- * a mesma altura tem menos comida na seca (mais capim morto, menos folha). Medição da seca usa as amostras de corte da
- * seca; sem nenhuma, as das águas, com o aviso `fora_da_epoca`.
+ * D-PROD-470 — a sugestão da densidade vem primeiro do capim da lista (`catalogoCapins.js`: Marandu, Mombaça, Tifton…);
+ * capim fora da lista usa o grupo da espécie. A calibração usa duas épocas (águas e seca): a mesma altura tem menos
+ * comida na seca (mais capim morto, menos folha). Medição da seca usa as amostras de corte da seca; sem nenhuma, as das
+ * águas, com o aviso `fora_da_epoca`.
+ *
+ * D-PROD-490 — sem calendário: a época de cada dia sai da situação marcada pela fazenda (seco → seca; verde e mais ou
+ * menos → águas). Sem nenhuma marcação, a calibração usa todas as amostras.
  */
 import { diasEntre, ehDiaValido } from '@/lib/diaCivil';
 import { capimDaCultura } from './catalogoCapins';
+import { epocaDaCalibracao } from './situacaoDoCapim';
 
-export const MESES = Object.freeze(['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']);
-export const ROTULO_MES = Object.freeze(['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']);
 /** Quanto a densidade de partida pesa na calibração (em "amostras"). */
 export const PESO_DA_PARTIDA = 2;
 /** Janela das amostras que calibram a densidade (dias). */
@@ -37,35 +35,19 @@ export const KG_MS_POR_CM_MAXIMO = 1000;
 export const CRESCIMENTO_MAXIMO = 500;
 
 /**
- * Grupos de espécie da sugestão: densidade (kg MS/ha por cm) e pico de crescimento nas águas (kg MS/ha/dia).
+ * Grupos de espécie da sugestão da densidade (kg MS/ha por cm).
  * Ordem importa: o primeiro que casar com a espécie/nome vale.
  */
 export const GRUPOS_FORRAGEM = Object.freeze([
-  Object.freeze({ grupo: 'CYNODON', rotulo: 'Cynodon (Tifton, Coastcross, Estrela)', padrao: /cynodon|tifton|coastcross|estrela/, densidade: 180, pico: 80 }),
-  Object.freeze({ grupo: 'HUMIDICOLA', rotulo: 'Brachiaria humidicola', padrao: /humidicola|\btupi\b|quicuio/, densidade: 150, pico: 55 }),
-  Object.freeze({ grupo: 'DECUMBENS', rotulo: 'Brachiaria decumbens', padrao: /decumbens|basilisk/, densidade: 130, pico: 65 }),
-  Object.freeze({ grupo: 'ELEFANTE', rotulo: 'Capim-elefante', padrao: /pennisetum|cenchrus|elefante|napier|capiacu|kurumi/, densidade: 60, pico: 120 }),
-  Object.freeze({ grupo: 'PANICUM', rotulo: 'Panicum (Mombaça, Tanzânia, Zuri, Massai…)', padrao: /megathyrsus|panicum|maximus|mombaca|tanzania|zuri|massai|tamani|quenia|colonia/, densidade: 80, pico: 100 }),
-  Object.freeze({ grupo: 'BRACHIARIA', rotulo: 'Brachiaria (Marandu, Xaraés, Piatã…)', padrao: /urochloa|brachiaria|braquiaria|brizantha|marandu|xaraes|piata|paiaguas|ruziziensis|ipypora|integra|mulato|sabia/, densidade: 120, pico: 80 }),
-  Object.freeze({ grupo: 'LEGUMINOSA', rotulo: 'Leguminosa', padrao: /stylosanthes|estilosantes|leguminosa|amendoim|arachis|leucena|guandu/, densidade: 100, pico: 40 }),
+  Object.freeze({ grupo: 'CYNODON', rotulo: 'Cynodon (Tifton, Coastcross, Estrela)', padrao: /cynodon|tifton|coastcross|estrela/, densidade: 180 }),
+  Object.freeze({ grupo: 'HUMIDICOLA', rotulo: 'Brachiaria humidicola', padrao: /humidicola|\btupi\b|quicuio/, densidade: 150 }),
+  Object.freeze({ grupo: 'DECUMBENS', rotulo: 'Brachiaria decumbens', padrao: /decumbens|basilisk/, densidade: 130 }),
+  Object.freeze({ grupo: 'ELEFANTE', rotulo: 'Capim-elefante', padrao: /pennisetum|cenchrus|elefante|napier|capiacu|kurumi/, densidade: 60 }),
+  Object.freeze({ grupo: 'PANICUM', rotulo: 'Panicum (Mombaça, Tanzânia, Zuri, Massai…)', padrao: /megathyrsus|panicum|maximus|mombaca|tanzania|zuri|massai|tamani|quenia|colonia/, densidade: 80 }),
+  Object.freeze({ grupo: 'BRACHIARIA', rotulo: 'Brachiaria (Marandu, Xaraés, Piatã…)', padrao: /urochloa|brachiaria|braquiaria|brizantha|marandu|xaraes|piata|paiaguas|ruziziensis|ipypora|integra|mulato|sabia/, densidade: 120 }),
+  Object.freeze({ grupo: 'LEGUMINOSA', rotulo: 'Leguminosa', padrao: /stylosanthes|estilosantes|leguminosa|amendoim|arachis|leucena|guandu/, densidade: 100 }),
 ]);
-export const GRUPO_GENERICO = Object.freeze({ grupo: 'GENERICO', rotulo: 'Pastagem tropical', padrao: null, densidade: 100, pico: 70 });
-/**
- * Fração do melhor mês em cada mês (Brasil Central, Embrapa Cerrados, sem adubo de manutenção; D-PROD-470).
- * Outubro é a média de setembro e novembro (a fonte não traz outubro).
- */
-export const FATOR_MES = Object.freeze([0.93, 0.95, 1, 0.91, 0.7, 0.17, 0.09, 0.06, 0.26, 0.6, 0.95, 0.91]);
-
-/** D-PROD-470 — épocas do ano, pela curva do ano (Brasil Central). */
-export const EPOCAS = Object.freeze(['AGUAS', 'TRANSICAO', 'SECA']);
-export const ROTULO_EPOCA = Object.freeze({ AGUAS: 'Águas', TRANSICAO: 'Transição', SECA: 'Seca' });
-/** Mês que cresce pelo menos 75% do melhor mês é das águas. */
-export const FRACAO_AGUAS = 0.75;
-/** Mês que cresce menos de 30% do melhor mês é da seca. */
-export const FRACAO_SECA = 0.3;
-/** Calibração em duas épocas: a partir de 50% do melhor mês vale a das águas; abaixo, a da seca. */
-export const FRACAO_CALIBRACAO = 0.5;
-
+export const GRUPO_GENERICO = Object.freeze({ grupo: 'GENERICO', rotulo: 'Pastagem tropical', padrao: null, densidade: 100 });
 /** @param {unknown} v @returns {number|null} */
 const numero = (v) => {
   if (v === null || v === undefined || v === '') return null;
@@ -92,15 +74,15 @@ export const grupoDaCultura = (cultura) => {
 };
 
 /**
- * D-PROD-470 — a sugestão da cultura: a do capim da lista da Embrapa ou, fora da lista, a do grupo da espécie.
+ * D-PROD-470 — a sugestão da densidade: a do capim da lista ou, fora da lista, a do grupo da espécie.
  * @param {any} cultura
- * @returns {{ rotulo: string, densidade: number, pico: number, piso: number, capim: boolean }}
+ * @returns {{ rotulo: string, densidade: number, capim: boolean }}
  */
 export const sugestaoDaCultura = (cultura) => {
   const capim = capimDaCultura(cultura);
-  if (capim) return { rotulo: capim.rotulo, densidade: capim.densidade, pico: capim.pico, piso: capim.piso, capim: true };
+  if (capim) return { rotulo: capim.rotulo, densidade: capim.densidade, capim: true };
   const g = grupoDaCultura(cultura);
-  return { rotulo: g.rotulo, densidade: g.densidade, pico: g.pico, piso: 0, capim: false };
+  return { rotulo: g.rotulo, densidade: g.densidade, capim: false };
 };
 
 /**
@@ -112,15 +94,6 @@ export const densidadeDePartida = (cultura) => {
   const digitada = positivo(cultura?.kg_ms_por_cm);
   if (digitada !== null) return { kg_ms_por_cm: digitada, origem: 'CULTURA' };
   return { kg_ms_por_cm: sugestaoDaCultura(cultura).densidade, origem: 'SUGESTAO' };
-};
-
-/**
- * Crescimento sugerido (12 meses, kg MS/ha/dia): pico do capim × fator do mês; capim que aguenta a seca não fica
- * abaixo do seu `piso` × pico. @param {any} cultura @returns {number[]}
- */
-export const crescimentoSugerido = (cultura) => {
-  const { pico, piso } = sugestaoDaCultura(cultura);
-  return FATOR_MES.map((f) => Math.round(pico * Math.max(f, piso)));
 };
 
 /**
@@ -149,17 +122,19 @@ export const amostrasDaCultura = (medicoes, culturaId, hoje = null, dias = DIAS_
 /**
  * Densidade que vale para a cultura (kg MS/ha por cm), calibrada pelas amostras da fazenda.
  * D-PROD-470: só as amostras da ÉPOCA de calibração de `diaDaEpoca` (padrão: `hoje`); sem nenhuma dela, as da outra
- * época, com `fora_da_epoca`.
+ * época, com `fora_da_epoca`. D-PROD-490: a época de cada dia vem da situação marcada (`marcacoes`); sem marcação,
+ * valem todas as amostras.
  * @param {any} cultura @param {any[]} medicoes @param {string|null} [hoje] @param {string|null} [diaDaEpoca]
+ * @param {import('./situacaoDoCapim').Marcacao[]} [marcacoes]
  * @returns {{ kg_ms_por_cm: number, origem: 'CULTURA'|'SUGESTAO'|'CALIBRADA', amostras: number, partida: number,
  *   origem_partida: 'CULTURA'|'SUGESTAO', da_fazenda: number|null, epoca: 'AGUAS'|'SECA'|null, fora_da_epoca: boolean }}
  */
-export const densidadeDaCultura = (cultura, medicoes = [], hoje = null, diaDaEpoca = hoje) => {
+export const densidadeDaCultura = (cultura, medicoes = [], hoje = null, diaDaEpoca = hoje, marcacoes = []) => {
   const partida = densidadeDePartida(cultura);
   const todas = amostrasDaCultura(medicoes, cultura?.id, hoje);
-  const mes = diaDaEpoca ? mesDoDia(diaDaEpoca) : null;
-  const epoca = mes ? epocaDaCalibracao(mes) : null;
-  const daEpoca = epoca ? todas.filter((p) => epocaDaCalibracao(/** @type {number} */ (mesDoDia(p.data))) === epoca) : todas;
+  const referencia = hoje && ehDiaValido(hoje) ? hoje : null;
+  const epoca = diaDaEpoca && referencia ? epocaDaCalibracao(marcacoes, diaDaEpoca, referencia) : null;
+  const daEpoca = epoca ? todas.filter((p) => epocaDaCalibracao(marcacoes, p.data, /** @type {string} */ (referencia)) === epoca) : todas;
   const pares = daEpoca.length ? daEpoca : todas;
   const foraDaEpoca = Boolean(epoca) && !daEpoca.length && todas.length > 0;
   if (!pares.length) {
@@ -202,46 +177,3 @@ export const massaDaMedicao = (medicao, kgMsPorCm) => {
   const daRegua = massaDaAltura(medicao.altura_media_cm, kgMsPorCm);
   return daRegua === null ? null : { kg_ms_ha: daRegua, origem: 'REGUA' };
 };
-
-/**
- * Crescimento (kg MS/ha/dia) de um mês (1–12): o da cultura ou a sugestão.
- * @param {any} cultura @param {number} mes 1..12
- * @returns {{ kg_ms_ha_dia: number, origem: 'CULTURA'|'SUGESTAO' } | null}
- */
-export const crescimentoDoMes = (cultura, mes) => {
-  if (!Number.isInteger(mes) || mes < 1 || mes > 12) return null;
-  const lista = Array.isArray(cultura?.crescimento_kg_ms_ha_dia) ? cultura.crescimento_kg_ms_ha_dia : [];
-  const digitado = numero(lista[mes - 1]);
-  if (digitado !== null && digitado >= 0) return { kg_ms_ha_dia: digitado, origem: 'CULTURA' };
-  return { kg_ms_ha_dia: crescimentoSugerido(cultura)[mes - 1], origem: 'SUGESTAO' };
-};
-
-/** Mês (1–12) de um dia AAAA-MM-DD. @param {string} dia */
-export const mesDoDia = (dia) => (ehDiaValido(dia) ? Number(String(dia).slice(5, 7)) : null);
-
-/** D-PROD-470 — a curva do ano do capim (12 meses, kg MS/ha/dia): a da cultura ou a sugestão. @param {any} cultura */
-export const curvaDaCultura = (cultura) => MESES.map((_, i) => crescimentoDoMes(cultura, i + 1)?.kg_ms_ha_dia ?? 0);
-
-/** O crescimento do melhor mês da curva (kg MS/ha/dia). @param {any} cultura */
-export const picoDaCultura = (cultura) => Math.max(0, ...curvaDaCultura(cultura));
-
-/** Fração do melhor mês (0–1) no mês, pela curva do ano; mês inválido vale 1. @param {number} mes */
-const fatorDoMes = (mes) => (Number.isInteger(mes) && mes >= 1 && mes <= 12 ? FATOR_MES[mes - 1] : 1);
-
-/**
- * D-PROD-470 — a época do mês pela curva do ano: águas, transição ou seca (igual para todo capim).
- * @param {number} mes 1..12
- * @returns {'AGUAS'|'TRANSICAO'|'SECA'}
- */
-export const epocaDoMes = (mes) => {
-  const f = fatorDoMes(mes);
-  if (f >= FRACAO_AGUAS) return 'AGUAS';
-  return f < FRACAO_SECA ? 'SECA' : 'TRANSICAO';
-};
-
-/**
- * D-PROD-470 — a época da calibração (duas): águas ou seca.
- * @param {number} mes 1..12
- * @returns {'AGUAS'|'SECA'}
- */
-export const epocaDaCalibracao = (mes) => (fatorDoMes(mes) >= FRACAO_CALIBRACAO ? 'AGUAS' : 'SECA');

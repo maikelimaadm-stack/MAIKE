@@ -1000,6 +1000,12 @@ model Cultura {
   crescimento_out   Decimal? @db.Decimal(6, 1)
   crescimento_nov   Decimal? @db.Decimal(6, 1)
   crescimento_dez   Decimal? @db.Decimal(6, 1)
+  // MAIKE-SITUACAO-CAPIM — o crescimento (kg MS/ha/dia) em cada situação do capim que a fazenda marca nas estações:
+  // verde (AGUAS), mais ou menos (TRANSICAO) e seco (SECA). Vem preenchido pela lista de referência e a fazenda edita.
+  // Nulo = sem estimativa. Os 12 meses acima ficaram sem uso (saem numa CONTRACT própria).
+  crescimento_aguas     Decimal? @db.Decimal(6, 1)
+  crescimento_transicao Decimal? @db.Decimal(6, 1)
+  crescimento_seca      Decimal? @db.Decimal(6, 1)
   observacoes       String?  @db.VarChar(2000)
   ativo             Boolean  @default(true)
   createdAt         DateTime @default(now())
