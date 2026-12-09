@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { FilterX } from "lucide-react";
 import MapaFiltroSelecao from "./MapaFiltroSelecao";
 import { filtroSemRestricao } from "@/lib/mapaFiltroSelecao";
-import { MapaFiltrosHeaderRightCtx } from "./MapaFiltrosPainel";
+import { MapaFiltrosHeaderRightCtx, MapaFiltrosLimparCtx } from "./MapaFiltrosPainel";
 import { LEGENDA_FORRAGEM, MARCA_OLHO } from "@/domain/pastagem/farolForragem";
 import { painelDoFoco } from "@/lib/mapaFoco";
 import { PRIORIDADES_TAREFA } from "@/lib/tarefas/prioridade";
@@ -221,6 +221,12 @@ export default function MapaFiltrosAvancados({
     );
     return () => setAcaoDireita(null);
   }, [setAcaoDireita, temFiltroAtivo, limparFiltros]);
+  // Celular (D-PROD-495): a folha escreve "Limpar" no cabeçalho, com a mesma ação.
+  const setLimpar = React.useContext(MapaFiltrosLimparCtx);
+  React.useLayoutEffect(() => {
+    setLimpar({ ativo: temFiltroAtivo, limpar: limparFiltros });
+    return () => setLimpar(null);
+  }, [setLimpar, temFiltroAtivo, limparFiltros]);
 
   return (
     <div className="mk-map-filters mk-map-filters--clean">

@@ -12,7 +12,8 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { abrirEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
+import FolhaDeMenu from "@/components/common/FolhaDeMenu";
+import { useCelular } from "@/components/common/MobileSheet";
 
 const iconButtonClass =
   "h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-slate-200 bg-white hover:bg-[#FAFCFE] text-slate-500 hover:text-slate-800 shadow-none transition-colors";
@@ -62,7 +63,8 @@ export default function LegacyRecordToolbar({
 }) {
   const canNavigate = total > 0;
   const [menuAberto, setMenuAberto] = React.useState(false);
-  /** As ações do menu "…" que este registro tem (o menu da página e o do sistema no iPhone usam esta lista). */
+  const celular = useCelular();
+  /** As ações do menu "…" que este registro tem (o menu da página e a folha do celular usam esta lista). */
   const acoesDoMenu = [
     { id: "layout", rotulo: "Layout do formulário", acao: onLayoutConfigClick },
     { id: "campos", rotulo: "Campos personalizados", acao: onSettingsClick },
@@ -207,23 +209,8 @@ export default function LegacyRecordToolbar({
           )}
 
           {showUtilityActions && (
-            <DropdownMenu
-              open={menuAberto}
-              onOpenChange={(abrir) => {
-                // iPhone (app): o menu abre como menu do sistema, só com as ações que este registro tem (D-PROD-485).
-                const ativas = acoesDoMenu.filter((a) => a.acao);
-                if (
-                  abrir &&
-                  abrirEscolhaNativaIos({
-                    opcoes: ativas.map((a) => ({ valor: a.id, rotulo: a.rotulo })),
-                    onEscolher: (id) => ativas.find((a) => a.id === id)?.acao?.(),
-                  })
-                ) {
-                  return;
-                }
-                setMenuAberto(abrir);
-              }}
-            >
+            // D-PROD-495: no celular o "…" abre a folha de menu (igual no app e no site), só com as ações que o registro tem.
+            <DropdownMenu open={menuAberto && !celular} onOpenChange={setMenuAberto}>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" className={iconButtonClass}>
                   <MoreHorizontal className="w-4 h-4" />
@@ -241,6 +228,16 @@ export default function LegacyRecordToolbar({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+          {showUtilityActions ? (
+            <FolhaDeMenu
+              aberta={celular && menuAberto}
+              aoFechar={() => setMenuAberto(false)}
+              titulo="Mais opções"
+              itens={acoesDoMenu.filter((a) => a.acao).map((a) => ({ id: a.id, titulo: a.rotulo, simbolo: "gearshape" }))}
+              aoEscolher={(id) => acoesDoMenu.find((a) => a.id === id)?.acao?.()}
+              testId="menu-do-registro"
+            />
+          ) : null}
 
           {/* Counter */}
           <div className="h-full px-3 border-r border-slate-200 bg-[#FAFCFE] flex items-center justify-center min-w-[3rem]">
