@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   notifyError,
   notifyExclusoesEmpilhadas,
@@ -25,14 +25,20 @@ import {
 } from "@/services/estacaoCadastroService";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
+import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
+import { useCacheDoMapa } from "@/hooks/useForragemDaFazenda";
+import { useDiaCivil } from "@/hooks/useDiaCivil";
+import { listEmpresas } from "@/services/empresaService";
+import { marcacaoAtual, marcacoesDasEstacoes } from "@/domain/pastagem/situacaoDoCapim";
 
 const QUERY_RAIZ = "estacoes";
 
 /**
  * Cadastro de Estações da fazenda (D-PROD-188), tabela CADESTACOES.
  *
- * Períodos de ÁGUAS, TRANSIÇÃO e SECA da fazenda selecionada no topo. Nesta
- * primeira fatia nada mais lê as estações: é só o registro dos períodos.
+ * D-PROD-490: as estações são o HISTÓRICO da situação do capim da fazenda selecionada no topo (verde, mais ou menos
+ * ou seco), marcada no mapa ou aqui. Cada uma vale do início até a próxima começar; a coluna "Agora" mostra a que vale
+ * hoje (a que a conta da capacidade usa). O fim é até quando a fazenda confirmou a situação.
  */
 export default function Estacoes() {
   const queryClient = useQueryClient();
@@ -40,6 +46,21 @@ export default function Estacoes() {
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
   const podeGravar = Boolean(empresaId);
+
+  // D-PROD-490: a marcação que vale hoje, pela mesma lista e o mesmo dia da fazenda que o mapa usa.
+  const { data: empresas = [] } = useQuery({
+    queryKey: ["empresas"],
+    queryFn: () => listEmpresas(),
+    enabled: Boolean(empresaId),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const fusoDaFazenda = useMemo(() => {
+    const empresa = (Array.isArray(empresas) ? empresas : []).find((e) => String(e?.id) === String(empresaId));
+    return typeof empresa?.fuso_horario === "string" && empresa.fuso_horario ? empresa.fuso_horario : null;
+  }, [empresas, empresaId]);
+  const hoje = useDiaCivil(fusoDaFazenda);
+  const { data: estacoesDoMapa = [] } = useCacheDoMapa("estacoes", empresaId ?? null, Boolean(empresaId));
 
   const fetchAll = useCallback(() => listarEstacoes(/** @type {string} */ (empresaId)), [empresaId]);
 
@@ -93,7 +114,8 @@ export default function Estacoes() {
   const daEmpresaAtual = (id) => Boolean(id) && id === empresaAtual.current;
   const avisarEmpresaAnterior = () =>
     notifyInfo("Gravação concluída", "A gravação feita na fazenda anterior foi concluída.");
-  const invalidar = () => queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
+  // D-PROD-490: as estações são a situação do capim do mapa: a cópia do mapa também volta ao servidor.
+  const invalidar = () => invalidarCachesDoMapa(queryClient, [QUERY_RAIZ]);
 
   const createMutation = useMutation({
     /** @param {{ data: Record<string, unknown>, empresaId: string }} vars */
@@ -205,6 +227,14 @@ export default function Estacoes() {
   );
 
   const screenController = { ...controller, saving };
+  const idAtual = useMemo(() => {
+    const atual = hoje ? marcacaoAtual(marcacoesDasEstacoes(Array.isArray(estacoesDoMapa) ? estacoesDoMapa : []), hoje) : null;
+    return atual?.id ? String(atual.id) : null;
+  }, [estacoesDoMapa, hoje]);
+  const linhas = useMemo(
+    () => (controller.visibleRows ?? []).map((/** @type {any} */ e) => (idAtual && String(e?.id) === idAtual ? { ...e, __atual: true } : e)),
+    [controller.visibleRows, idAtual],
+  );
 
   return (
     <CadastroBase1Screen
@@ -239,7 +269,7 @@ export default function Estacoes() {
       }
       listSlot={
         <TabelaEstacoes
-          rows={controller.visibleRows}
+          rows={linhas}
           emptyText={empresaId ? "Nenhuma estação encontrada" : "Selecione uma fazenda"}
           onEdit={controller.handleEdit}
           onDelete={controller.handleRequestDelete}

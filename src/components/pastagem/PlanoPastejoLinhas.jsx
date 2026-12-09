@@ -1,6 +1,6 @@
 import React from "react";
 import { formatarDia } from "@/lib/diaCivil";
-import { MESES, ROTULO_EPOCA, ROTULO_MES } from "@/domain/pastagem/massaDeForragem";
+import { ROTULO_SITUACAO_CAPIM } from "@/domain/pastagem/situacaoDoCapim";
 import { DIAS_MEDICAO_PLANO, DIAS_PASTEJO_MAXIMO } from "@/domain/pastagem/planejamentoPastejo";
 import { EFICIENCIA_PASTEJO, TEXTO_SEM_CAPACIDADE, textoDaEstimativa } from "@/domain/pastagem/capacidadeDoPasto";
 import { Linha } from "@/components/mapa/detalhes-lote/blocos";
@@ -26,35 +26,41 @@ export const textoOrigemDensidade = (densidade) => {
   if (densidade.origem === "CALIBRADA") {
     const n = densidade.amostras;
     const amostras = `${n} ${n === 1 ? "amostra" : "amostras"} de corte da fazenda`;
-    // D-PROD-470: a calibração é da época (águas ou seca); sem amostra da época, a da outra, com o aviso.
+    // D-PROD-470 / D-PROD-490: a calibração é da época (capim seco ou capim verde, pela situação marcada); sem amostra
+    // da época, a da outra, com o aviso.
     if (densidade.fora_da_epoca) {
-      const outra = densidade.epoca === "SECA" ? "das águas" : "da seca";
-      const desta = densidade.epoca === "SECA" ? "na seca" : "nas águas";
+      const outra = densidade.epoca === "SECA" ? "com o capim verde" : "com o capim seco";
+      const desta = densidade.epoca === "SECA" ? "com o capim seco" : "com o capim verde";
       return `ajustada com ${amostras} ${outra}: corte 1 amostra ${desta}`;
     }
-    if (densidade.epoca) return `ajustada com ${amostras} ${densidade.epoca === "SECA" ? "da seca" : "das águas"}`;
+    if (densidade.epoca) return `ajustada com ${amostras} ${densidade.epoca === "SECA" ? "com o capim seco" : "com o capim verde"}`;
     return `ajustada com ${amostras}`;
   }
   return densidade.origem === "CULTURA" ? "da cultura" : "sugestão pela espécie";
 };
 
 /**
- * D-PROD-458: de onde vem o crescimento do mês: medido na fazenda (com o de partida), da cultura ou a sugestão.
+ * D-PROD-458 / D-PROD-490: de onde vem o crescimento: medido na fazenda (com o do cadastro da cultura) ou o do cadastro.
  * @param {any} crescimento
  */
 export const textoOrigemCrescimento = (crescimento) => {
   if (!crescimento) return "";
-  // D-PROD-470: o do pasto: o esperado do capim no mês × o rendimento medido nele.
+  // D-PROD-470: o do pasto: o número do cadastro para a situação × o rendimento medido nele.
   if (crescimento.origem === "PASTO") {
-    const partida = crescimento.origem_partida === "CULTURA" ? "da cultura" : "da sugestão";
-    return `deste pasto: rende ${fmtInt(crescimento.rendimento * 100)}% dos ${fmtInt(crescimento.partida)} esperados ${partida}`;
+    return `deste pasto: rende ${fmtInt(crescimento.rendimento * 100)}% dos ${fmtInt(crescimento.partida)} do cadastro da cultura`;
   }
   if (crescimento.origem === "MEDIDO") {
     const d = crescimento.dias_medidos;
-    const partida = crescimento.origem_partida === "CULTURA" ? "da cultura" : "da sugestão";
-    return `medido na fazenda: ${fmtInt(crescimento.da_fazenda)} kg em ${d} ${d === 1 ? "dia" : "dias"} de medições, junto com o ${fmtInt(crescimento.partida)} ${partida}`;
+    const medido = `medido na fazenda: ${fmtInt(crescimento.da_fazenda)} kg em ${d} ${d === 1 ? "dia" : "dias"} de medições`;
+    return crescimento.partida === null || crescimento.partida === undefined ? medido : `${medido}, junto com o ${fmtInt(crescimento.partida)} do cadastro da cultura`;
   }
-  return crescimento.origem === "CULTURA" ? "da cultura (ainda sem medições seguidas para ajustar)" : "sugestão pela espécie (ainda sem medições seguidas para ajustar)";
+  return "do cadastro da cultura (ainda sem medições seguidas para ajustar)";
+};
+
+/** D-PROD-490: "capim verde" / "capim mais ou menos" / "capim seco"; "" sem situação. @param {unknown} situacao */
+const textoDoCapim = (situacao) => {
+  const rotulo = ROTULO_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)];
+  return rotulo ? `capim ${rotulo.toLowerCase()}` : "";
 };
 
 /**
@@ -66,19 +72,22 @@ export const textoCapacidade = (plano) => {
   const cap = plano?.capacidade;
   if (!cap) return "";
   const partes = [];
+  const conta = `${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`;
+  const capim = textoDoCapim(cap.situacao);
   if (cap.origem === "MEDIDO") {
     const n = cap.pares;
-    // D-PROD-470: o rendimento do pasto (medido × esperado nos mesmos dias) e o crescimento do mês.
+    const pares = `${n} ${n === 1 ? "par" : "pares"} de medições em ${diasTexto(cap.dias)}`;
+    // D-PROD-470 / D-PROD-490: o rendimento do pasto (medido × esperado nos mesmos dias) e o crescimento de hoje. Sem
+    // situação marcada ou sem o número no cadastro, o que o pasto cresceu.
     partes.push(
-      `medida: rende ${fmtInt((cap.rendimento ?? 0) * 100)}% do esperado para o capim (cresceu ${fmtDec(cap.medidoKgHaDia ?? 0)} kg/dia onde o esperado era ${fmtDec(cap.esperadoKgHaDia ?? 0)}, ${n} ${n === 1 ? "par" : "pares"} de medições em ${diasTexto(cap.dias)})`,
-      `neste mês: ${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`,
+      cap.rendimento !== null && cap.rendimento !== undefined
+        ? `medida: rende ${fmtInt(cap.rendimento * 100)}% do esperado para o capim (cresceu ${fmtDec(cap.medidoKgHaDia ?? 0)} kg/dia onde o esperado era ${fmtDec(cap.esperadoKgHaDia ?? 0)}, ${pares})`
+        : `medida: o capim cresceu ${fmtDec(cap.medidoKgHaDia ?? 0)} kg/dia neste pasto (${pares})`,
+      capim ? `com o ${capim}: ${conta}` : conta,
     );
   } else if (cap.origem === "ESTIMADA") {
-    // D-PROD-475: sem medição do pasto, a curva do capim (o que a Embrapa espera dele).
-    partes.push(
-      `${textoDaEstimativa(cap.estimativa)}, ainda sem medição deste pasto`,
-      `neste mês: ${fmtDec(cap.crescimentoKgHaDia)} kg MS/ha/dia × ${Math.round(EFICIENCIA_PASTEJO * 100)}% de aproveitamento ÷ 10 kg por UA`,
-    );
+    // D-PROD-475 / D-PROD-490: sem o crescimento medido no pasto, o número do cadastro da cultura para a situação.
+    partes.push(`${textoDaEstimativa(cap.estimativa)}, ainda sem o crescimento medido neste pasto`, conta);
   } else {
     partes.push("cadastrada no pasto (ainda sem crescimento medido nele)");
   }
@@ -91,29 +100,8 @@ export const textoCapacidade = (plano) => {
 /** "1,25 UA/ha" (ou "40,0 UA" sem hectares). @param {any} cap */
 const valorCapacidade = (cap) => (cap.uaHa !== null && cap.uaHa !== undefined ? `${fmtDec(cap.uaHa, 2)} UA/ha` : `${fmtDec(cap.ua)} UA`);
 
-/**
- * D-PROD-470: os meses de uma época em texto curto: "nov a mar", "abr, mai e out" vira "abr a mai, out".
- * @param {number[]} meses 1..12
- */
-export const textoMeses = (meses) => {
-  const tem = new Set((Array.isArray(meses) ? meses : []).filter((m) => Number.isInteger(m) && m >= 1 && m <= 12));
-  if (tem.size === 12) return "o ano todo";
-  if (!tem.size) return "";
-  const proximo = (/** @type {number} */ m) => (m % 12) + 1;
-  const anterior = (/** @type {number} */ m) => ((m + 10) % 12) + 1;
-  const partes = [];
-  for (let m = 1; m <= 12; m += 1) {
-    if (!tem.has(m) || tem.has(anterior(m))) continue;
-    let fim = m;
-    while (tem.has(proximo(fim))) fim = proximo(fim);
-    partes.push(fim === m ? MESES[m - 1] : `${MESES[m - 1]} a ${MESES[fim - 1]}`);
-  }
-  return partes.join(", ");
-};
-
-/** "24,0 UA" ou "10,0 a 18,0 UA". @param {number} min @param {number} max */
-const faixaUa = (min, max) => (fmtDec(min) === fmtDec(max) ? `${fmtDec(min)} UA` : `${fmtDec(min)} a ${fmtDec(max)} UA`);
-const ROTULO_CAPACIDADE_EPOCA = Object.freeze({ AGUAS: "Capacidade nas águas", TRANSICAO: "Capacidade na transição", SECA: "Capacidade na seca" });
+/** D-PROD-490: a capacidade em cada situação do capim. */
+const ROTULO_CAPACIDADE_SITUACAO = Object.freeze({ AGUAS: "Com o capim verde", TRANSICAO: "Com o capim mais ou menos", SECA: "Com o capim seco" });
 
 /** "12 dias" / "300+ dias"; null sem cálculo. @param {any} plano */
 export const textoDiasPastejo = (plano) => {
@@ -129,13 +117,13 @@ export const textoSaidaPrevista = (plano) => {
 
 /**
  * MAIKE-UA-FORRAGEM — linhas do plano de pastejo no painel de Forragem do pasto: massa de hoje, régua → massa,
- * sobra alvo, crescimento do mês, lotação, dias de pastejo e saída prevista (ou a forragem disponível do pasto vazio).
+ * sobra alvo, crescimento do capim, lotação, dias de pastejo e saída prevista (ou a forragem disponível do pasto vazio).
+ * D-PROD-490: o crescimento é o da situação do capim marcada (verde, mais ou menos, seco), não o do mês.
  * @param {{ plano: ReturnType<typeof import('@/domain/pastagem/planejamentoPastejo').planoDoPasto> | null, hoje: string }} props
  */
 export default function PlanoPastejoLinhas({ plano, hoje }) {
   if (!plano) return null;
-  const mesAtual = Number(String(hoje ?? "").slice(5, 7));
-  const rotuloMes = mesAtual >= 1 && mesAtual <= 12 ? ROTULO_MES[mesAtual - 1] : "";
+  const capimHoje = textoDoCapim(plano.situacao);
   const pendenciaTexto = plano.pendencia && plano.pendencia !== "SEM_GADO" ? ROTULO_PENDENCIA_PLANO[plano.pendencia] : null;
 
   return (
@@ -169,7 +157,7 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
       {plano.crescimento ? (
         <Linha
           data-testid="plano-crescimento"
-          rotulo={`Crescimento esperado em ${rotuloMes}`}
+          rotulo={capimHoje ? `Crescimento esperado (${capimHoje})` : "Crescimento esperado"}
           sub={textoOrigemCrescimento(plano.crescimento)}
           valor={`${fmtInt(plano.crescimento.kg_ms_ha_dia)} kg MS/ha/dia`}
         />
@@ -188,14 +176,14 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
       {plano.capacidade?.origem === "ESTIMADA" && plano.faltaCapacidade?.texto ? (
         <Linha data-testid="plano-ajustar" rotulo="Ajustar ao seu pasto" sub={plano.faltaCapacidade.texto} />
       ) : null}
-      {/* D-PROD-470: quantos UA cabem em cada época do ano (o esperado do capim × o rendimento do pasto). */}
-      {(plano.capacidade?.epocas ?? []).map((e) => (
+      {/* D-PROD-490: quantos UA cabem em cada situação do capim (o número do cadastro × o rendimento do pasto). */}
+      {(plano.capacidade?.situacoes ?? []).map((/** @type {any} */ e) => (
         <Linha
-          key={e.epoca}
-          data-testid={`plano-epoca-${e.epoca}`}
-          rotulo={ROTULO_CAPACIDADE_EPOCA[e.epoca]}
-          sub={`${textoMeses(e.meses)} · ${fmtDec(e.uaHaMin, 2) === fmtDec(e.uaHaMax, 2) ? fmtDec(e.uaHaMin, 2) : `${fmtDec(e.uaHaMin, 2)} a ${fmtDec(e.uaHaMax, 2)}`} UA/ha`}
-          valor={faixaUa(e.uaMin, e.uaMax)}
+          key={e.situacao}
+          data-testid={`plano-situacao-${e.situacao}`}
+          rotulo={ROTULO_CAPACIDADE_SITUACAO[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (e.situacao)]}
+          sub={`${fmtDec(e.uaHa, 2)} UA/ha${e.situacao === plano.capacidade?.situacao ? " · a de hoje" : ""}`}
+          valor={`${fmtDec(e.ua)} UA`}
         />
       ))}
       {plano.ua !== null && plano.uaHa !== null ? (
@@ -213,7 +201,7 @@ export default function PlanoPastejoLinhas({ plano, hoje }) {
           sub={
             plano.dias.limitado
               ? "o pasto cresce mais do que o gado come"
-              : `saída prevista ${textoSaidaPrevista(plano)}${plano.dias.epocaDaSaida ? ` (${ROTULO_EPOCA[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (plano.dias.epocaDaSaida)].toLowerCase()})` : ""} · conta o crescimento de cada mês`
+              : `saída prevista ${textoSaidaPrevista(plano)}${capimHoje ? ` · conta o crescimento do ${capimHoje}` : ""}`
           }
           valor={textoDiasPastejo(plano)}
         />

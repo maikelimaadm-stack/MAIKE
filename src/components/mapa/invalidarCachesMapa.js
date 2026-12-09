@@ -21,6 +21,8 @@ const CHAVES_DO_MAPA_POR_PREFIXO = {
   "estoque-lotes-transferencia": ["estoqueLotes"],
   "lotes-nota-suplementacao": ["estoqueLotes"],
   produtos: ["produtos"],
+  // D-PROD-490: as estações são a situação do capim marcada no mapa.
+  estacoes: ["estacoes"],
 };
 
 /** Nomes do próprio cache do mapa também valem como prefixo. */

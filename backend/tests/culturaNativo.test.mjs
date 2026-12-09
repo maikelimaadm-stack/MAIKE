@@ -36,7 +36,7 @@ beforeEach(async () => {
 });
 
 const CAMPOS_PUBLICOS = [
-  'altura_entrada_cm', 'altura_saida_cm', 'ativo', 'codigo', 'created_date', 'crescimento_kg_ms_ha_dia', 'cultivar', 'dias_descanso', 'empresa_id', 'especie',
+  'altura_entrada_cm', 'altura_saida_cm', 'ativo', 'codigo', 'created_date', 'crescimento_aguas', 'crescimento_kg_ms_ha_dia', 'crescimento_seca', 'crescimento_transicao', 'cultivar', 'dias_descanso', 'empresa_id', 'especie',
   'id', 'kg_ms_por_cm', 'nome', 'observacoes', 'tipo', 'updated_date',
 ];
 
@@ -292,9 +292,16 @@ describe('D-PROD-215 — Culturas: lista de referência', () => {
     assert.equal(mombaca.altura_entrada_cm, 90);
     assert.equal(mombaca.dias_descanso, 35);
     assert.equal(r.json().culturas.find((c) => c.codigo === '011').dias_descanso, 25);
+    // MAIKE-SITUACAO-CAPIM: o crescimento verde, mais ou menos e seco e a densidade já vêm preenchidos.
+    assert.deepEqual([marandu.crescimento_aguas, marandu.crescimento_transicao, marandu.crescimento_seca, marandu.kg_ms_por_cm], [51, 35, 8, 145]);
+    assert.deepEqual([mombaca.crescimento_aguas, mombaca.crescimento_transicao, mombaca.crescimento_seca, mombaca.kg_ms_por_cm], [57, 39, 9, 60]);
+    const integra = r.json().culturas.find((c) => c.codigo === '013');
+    assert.deepEqual([integra.crescimento_aguas, integra.crescimento_transicao, integra.crescimento_seca, integra.kg_ms_por_cm], [null, null, null, null], 'sem números na fonte');
+    assert.equal(r.json().completadas, 0);
     const de_novo = await listaReferencia(token, e1.id);
     assert.equal(de_novo.json().criadas, 0);
     assert.equal(de_novo.json().ja_existiam, 17);
+    assert.equal(de_novo.json().completadas, 0, 'nada vazio para completar');
     assert.equal(await prisma().cultura.count({ where: { empresa_id: e1.id } }), 17);
     assert.equal(await prisma().cultura.count({ where: { empresa_id: e2.id } }), 0, 'outra fazenda intocada');
   });
@@ -310,6 +317,34 @@ describe('D-PROD-215 — Culturas: lista de referência', () => {
     const xaraes = r.json().culturas.find((c) => c.nome === 'BRACHIARIA BRIZANTHA CV. XARAÉS');
     assert.equal(xaraes.codigo, '051', 'o 002 era de outra; o próximo depois do maior (050)');
     assert.equal(new Set(r.json().culturas.map((c) => c.codigo)).size, r.json().culturas.length);
+  });
+
+  test('MAIKE-SITUACAO-CAPIM: na cultura que já existe, só os números vazios recebem os da referência; o digitado fica', async () => {
+    const { token, e1 } = await cenario();
+    const r0 = await criar(token, base(e1.id, { nome: 'BRACHIARIA BRIZANTHA CV. MARANDU', crescimento_aguas: '60,5', kg_ms_por_cm: 100 }));
+    assert.equal(r0.statusCode, 201, r0.body);
+    const r = await listaReferencia(token, e1.id);
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(r.json().ja_existiam, 1);
+    assert.equal(r.json().completadas, 1);
+    const marandu = r.json().culturas.find((c) => c.nome === 'BRACHIARIA BRIZANTHA CV. MARANDU');
+    assert.deepEqual([marandu.crescimento_aguas, marandu.crescimento_transicao, marandu.crescimento_seca, marandu.kg_ms_por_cm], [60.5, 35, 8, 100]);
+    const de_novo = await listaReferencia(token, e1.id);
+    assert.equal(de_novo.json().completadas, 0);
+  });
+
+  test('MAIKE-SITUACAO-CAPIM: os 3 números entram, mudam e apagam pela cultura (de 0 a 500, número ou texto); fora disso, 422', async () => {
+    const { token, e1 } = await cenario();
+    const r = await criar(token, base(e1.id, { crescimento_aguas: 51, crescimento_transicao: '35,5', crescimento_seca: 0 }));
+    assert.equal(r.statusCode, 201, r.body);
+    assert.deepEqual([r.json().crescimento_aguas, r.json().crescimento_transicao, r.json().crescimento_seca], [51, 35.5, 0]);
+    const p = await req('PATCH', `/culturas/${r.json().id}`, token, { empresa_id: e1.id, crescimento_aguas: null, crescimento_seca: '9' });
+    assert.equal(p.statusCode, 200, p.body);
+    assert.deepEqual([p.json().crescimento_aguas, p.json().crescimento_transicao, p.json().crescimento_seca], [null, 35.5, 9]);
+    for (const errado of [{ crescimento_aguas: 501 }, { crescimento_transicao: -1 }, { crescimento_seca: 'muito' }, { crescimento_aguas: true }]) {
+      const x = await req('PATCH', `/culturas/${r.json().id}`, token, { empresa_id: e1.id, ...errado });
+      assert.ok([400, 422].includes(x.statusCode), `${JSON.stringify(errado)}: ${x.statusCode} ${x.body}`);
+    }
   });
 
   test('permissão: incluir a lista exige criar na tela; só visualizar → 403 e nada gravado', async () => {

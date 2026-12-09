@@ -2,16 +2,15 @@
  * D-PROD-470 — lista de capins com os números da Embrapa, num módulo puro (sem React, sem rede).
  *
  * Serve para o cadastro da cultura ficar simples: a pessoa escolhe o capim e o resto se preenche (nome, espécie,
- * cultivar, alturas de entrada e saída, dias de descanso). Os números das contas (densidade e crescimento do ano)
- * não aparecem no cadastro: valem como ponto de partida e as medições da fazenda ajustam.
+ * cultivar, alturas de entrada e saída, dias de descanso, densidade e o crescimento das 3 situações). Tudo fica à vista
+ * no cadastro: é o pré-cadastro da fazenda, que ela edita para calibrar (D-PROD-490).
  *
  * Cada capim tem:
  *  - `densidade`: kg MS/ha por cm de altura (Embrapa; nos Panicum de touceira alta, massa antes do pastejo ÷ altura);
- *  - `pico`: crescimento do melhor mês (kg MS/ha/dia) com adubação leve (cerca de 50 kg N/ha/ano). Regra: a lotação
- *    que a Embrapa mediu nas águas × 20 (50% de aproveitamento ÷ 10 kg MS por UA), para que, sem medição, a
- *    capacidade nas águas fique igual à medida pela Embrapa. Ensaios com mais adubo: × 0,8 (90–100 kg N) ou
- *    × 0,6 (150 kg N);
- *  - `piso`: o mínimo do pico que o capim ainda cresce na seca (capins que aguentam a seca); 0 segue a curva do ano;
+ *  - `verde`, `medio`, `seco`: crescimento (kg MS/ha/dia) com o capim verde (águas), mais ou menos (transição) e seco,
+ *    com adubação leve (cerca de 50 kg N/ha/ano). O verde é a média das águas da curva da Embrapa para o capim; o mais
+ *    ou menos, a média dos meses de transição; o seco, a média da seca (capins que aguentam a seca ficam mais altos).
+ *    Os mesmos números da lista de referência do servidor (`culturaService.js`);
  *  - `entrada`/`saida`: alturas da régua de manejo da Embrapa (cm); `descanso`: dias de descanso nas águas.
  *
  * Fontes (Embrapa): Régua de manejo de pastagens (CT 135, 2017); lançamentos das cultivares (BRS Piatã, Paiaguás,
@@ -21,35 +20,35 @@
  */
 
 /** @typedef {{ id: string, familia: string, rotulo: string, nome: string, especie: string, cultivar: string,
- *   padrao: RegExp, densidade: number, pico: number, piso: number, entrada: number|null, saida: number|null,
- *   descanso: number|null }} Capim */
+ *   padrao: RegExp, densidade: number, verde: number, medio: number, seco: number, entrada: number|null,
+ *   saida: number|null, descanso: number|null }} Capim */
 
 export const FAMILIAS_CAPIM = Object.freeze(['Braquiárias', 'Panicum (colonião)', 'Cynodon (grama)', 'Outros']);
 
-/** @param {Omit<Capim, 'piso'> & { piso?: number }} c @returns {Readonly<Capim>} */
-const capim = (c) => Object.freeze({ piso: 0, ...c });
+/** @param {Capim} c @returns {Readonly<Capim>} */
+const capim = (c) => Object.freeze({ ...c });
 
 /** Ordem importa: o primeiro que casar com o texto da cultura vale (Carinás antes de decumbens, Tupi antes de humidícola). */
 export const CAPINS = Object.freeze([
-  capim({ id: 'marandu', familia: 'Braquiárias', rotulo: 'Marandu (braquiarão)', nome: 'BRAQUIÁRIA MARANDU', especie: 'Urochloa brizantha', cultivar: 'Marandu', padrao: /marandu|braquiarao/, densidade: 145, pico: 54, entrada: 35, saida: 20, descanso: 28 }),
-  capim({ id: 'xaraes', familia: 'Braquiárias', rotulo: 'Xaraés (MG-5)', nome: 'BRAQUIÁRIA XARAÉS', especie: 'Urochloa brizantha', cultivar: 'Xaraés', padrao: /xaraes|\bmg-?5\b/, densidade: 150, pico: 76, entrada: 40, saida: 20, descanso: 28 }),
-  capim({ id: 'piata', familia: 'Braquiárias', rotulo: 'BRS Piatã', nome: 'BRAQUIÁRIA PIATÃ', especie: 'Urochloa brizantha', cultivar: 'BRS Piatã', padrao: /piata/, densidade: 120, pico: 58, entrada: 40, saida: 20, descanso: 28 }),
-  capim({ id: 'paiaguas', familia: 'Braquiárias', rotulo: 'BRS Paiaguás', nome: 'BRAQUIÁRIA PAIAGUÁS', especie: 'Urochloa brizantha', cultivar: 'BRS Paiaguás', padrao: /paiaguas/, densidade: 110, pico: 60, piso: 0.28, entrada: 35, saida: 20, descanso: 28 }),
-  capim({ id: 'ipypora', familia: 'Braquiárias', rotulo: 'BRS Ipyporã', nome: 'BRAQUIÁRIA IPYPORÃ', especie: 'Urochloa híbrida', cultivar: 'BRS Ipyporã', padrao: /ipypora/, densidade: 125, pico: 50, piso: 0.22, entrada: 35, saida: 20, descanso: 28 }),
-  capim({ id: 'carinas', familia: 'Braquiárias', rotulo: 'BRS Carinás (decumbens)', nome: 'DECUMBENS CARINÁS', especie: 'Urochloa decumbens', cultivar: 'BRS Carinás', padrao: /carinas/, densidade: 130, pico: 56, entrada: 30, saida: 15, descanso: 28 }),
-  capim({ id: 'basilisk', familia: 'Braquiárias', rotulo: 'Decumbens (Basilisk)', nome: 'DECUMBENS BASILISK', especie: 'Urochloa decumbens', cultivar: 'Basilisk', padrao: /basilisk|decumbens/, densidade: 130, pico: 50, entrada: 30, saida: 15, descanso: 28 }),
-  capim({ id: 'tupi', familia: 'Braquiárias', rotulo: 'BRS Tupi (humidícola)', nome: 'HUMIDÍCOLA TUPI', especie: 'Urochloa humidicola', cultivar: 'BRS Tupi', padrao: /\btupi\b/, densidade: 150, pico: 56, piso: 0.29, entrada: 20, saida: 10, descanso: 28 }),
-  capim({ id: 'humidicola', familia: 'Braquiárias', rotulo: 'Humidícola (comum)', nome: 'HUMIDÍCOLA', especie: 'Urochloa humidicola', cultivar: 'Comum', padrao: /humidicola|quicuio/, densidade: 150, pico: 40, piso: 0.55, entrada: 20, saida: 10, descanso: 28 }),
-  capim({ id: 'mombaca', familia: 'Panicum (colonião)', rotulo: 'Mombaça', nome: 'MOMBAÇA', especie: 'Megathyrsus maximus', cultivar: 'Mombaça', padrao: /mombaca/, densidade: 60, pico: 60, entrada: 85, saida: 45, descanso: 25 }),
-  capim({ id: 'zuri', familia: 'Panicum (colonião)', rotulo: 'BRS Zuri', nome: 'ZURI', especie: 'Megathyrsus maximus', cultivar: 'BRS Zuri', padrao: /\bzuri\b/, densidade: 60, pico: 62, entrada: 80, saida: 40, descanso: 25 }),
-  capim({ id: 'tanzania', familia: 'Panicum (colonião)', rotulo: 'Tanzânia', nome: 'TANZÂNIA', especie: 'Megathyrsus maximus', cultivar: 'Tanzânia', padrao: /tanzania/, densidade: 60, pico: 50, entrada: 70, saida: 35, descanso: 25 }),
-  capim({ id: 'quenia', familia: 'Panicum (colonião)', rotulo: 'BRS Quênia', nome: 'QUÊNIA', especie: 'Megathyrsus maximus', cultivar: 'BRS Quênia', padrao: /quenia/, densidade: 55, pico: 61, entrada: 65, saida: 35, descanso: 25 }),
-  capim({ id: 'massai', familia: 'Panicum (colonião)', rotulo: 'Massai', nome: 'MASSAI', especie: 'Megathyrsus maximus', cultivar: 'Massai', padrao: /massai/, densidade: 80, pico: 50, entrada: 55, saida: 30, descanso: 21 }),
-  capim({ id: 'tamani', familia: 'Panicum (colonião)', rotulo: 'BRS Tamani', nome: 'TAMANI', especie: 'Megathyrsus maximus', cultivar: 'BRS Tamani', padrao: /tamani/, densidade: 80, pico: 43, entrada: 50, saida: 25, descanso: 21 }),
-  capim({ id: 'tifton85', familia: 'Cynodon (grama)', rotulo: 'Tifton 85', nome: 'TIFTON 85', especie: 'Cynodon spp.', cultivar: 'Tifton 85', padrao: /tifton/, densidade: 150, pico: 70, entrada: 25, saida: 10, descanso: 28 }),
-  capim({ id: 'jiggs', familia: 'Cynodon (grama)', rotulo: 'Jiggs', nome: 'JIGGS', especie: 'Cynodon dactylon', cultivar: 'Jiggs', padrao: /jiggs/, densidade: 112, pico: 70, entrada: 25, saida: 10, descanso: 28 }),
-  capim({ id: 'coastcross', familia: 'Cynodon (grama)', rotulo: 'Coastcross', nome: 'COASTCROSS', especie: 'Cynodon dactylon', cultivar: 'Coastcross', padrao: /coast/, densidade: 150, pico: 70, entrada: null, saida: null, descanso: 24 }),
-  capim({ id: 'andropogon', familia: 'Outros', rotulo: 'Andropógon (Planaltina)', nome: 'ANDROPÓGON', especie: 'Andropogon gayanus', cultivar: 'Planaltina', padrao: /andropogon|planaltina/, densidade: 60, pico: 35, piso: 0.25, entrada: 55, saida: 25, descanso: null }),
+  capim({ id: 'marandu', familia: 'Braquiárias', rotulo: 'Marandu (braquiarão)', nome: 'BRAQUIÁRIA MARANDU', especie: 'Urochloa brizantha', cultivar: 'Marandu', padrao: /marandu|braquiarao/, densidade: 145, verde: 51, medio: 35, seco: 8, entrada: 35, saida: 20, descanso: 28 }),
+  capim({ id: 'xaraes', familia: 'Braquiárias', rotulo: 'Xaraés (MG-5)', nome: 'BRAQUIÁRIA XARAÉS', especie: 'Urochloa brizantha', cultivar: 'Xaraés', padrao: /xaraes|\bmg-?5\b/, densidade: 150, verde: 72, medio: 50, seco: 11, entrada: 40, saida: 20, descanso: 28 }),
+  capim({ id: 'piata', familia: 'Braquiárias', rotulo: 'BRS Piatã', nome: 'BRAQUIÁRIA PIATÃ', especie: 'Urochloa brizantha', cultivar: 'BRS Piatã', padrao: /piata/, densidade: 120, verde: 55, medio: 38, seco: 8, entrada: 40, saida: 20, descanso: 28 }),
+  capim({ id: 'paiaguas', familia: 'Braquiárias', rotulo: 'BRS Paiaguás', nome: 'BRAQUIÁRIA PAIAGUÁS', especie: 'Urochloa brizantha', cultivar: 'BRS Paiaguás', padrao: /paiaguas/, densidade: 110, verde: 57, medio: 39, seco: 17, entrada: 35, saida: 20, descanso: 28 }),
+  capim({ id: 'ipypora', familia: 'Braquiárias', rotulo: 'BRS Ipyporã', nome: 'BRAQUIÁRIA IPYPORÃ', especie: 'Urochloa híbrida', cultivar: 'BRS Ipyporã', padrao: /ipypora/, densidade: 125, verde: 48, medio: 33, seco: 12, entrada: 35, saida: 20, descanso: 28 }),
+  capim({ id: 'carinas', familia: 'Braquiárias', rotulo: 'BRS Carinás (decumbens)', nome: 'DECUMBENS CARINÁS', especie: 'Urochloa decumbens', cultivar: 'BRS Carinás', padrao: /carinas/, densidade: 130, verde: 53, medio: 37, seco: 8, entrada: 30, saida: 15, descanso: 28 }),
+  capim({ id: 'basilisk', familia: 'Braquiárias', rotulo: 'Decumbens (Basilisk)', nome: 'DECUMBENS BASILISK', especie: 'Urochloa decumbens', cultivar: 'Basilisk', padrao: /basilisk|decumbens/, densidade: 130, verde: 48, medio: 33, seco: 8, entrada: 30, saida: 15, descanso: 28 }),
+  capim({ id: 'tupi', familia: 'Braquiárias', rotulo: 'BRS Tupi (humidícola)', nome: 'HUMIDÍCOLA TUPI', especie: 'Urochloa humidicola', cultivar: 'BRS Tupi', padrao: /\btupi\b/, densidade: 150, verde: 53, medio: 37, seco: 16, entrada: 20, saida: 10, descanso: 28 }),
+  capim({ id: 'humidicola', familia: 'Braquiárias', rotulo: 'Humidícola (comum)', nome: 'HUMIDÍCOLA', especie: 'Urochloa humidicola', cultivar: 'Comum', padrao: /humidicola|quicuio/, densidade: 150, verde: 38, medio: 26, seco: 22, entrada: 20, saida: 10, descanso: 28 }),
+  capim({ id: 'mombaca', familia: 'Panicum (colonião)', rotulo: 'Mombaça', nome: 'MOMBAÇA', especie: 'Megathyrsus maximus', cultivar: 'Mombaça', padrao: /mombaca/, densidade: 60, verde: 57, medio: 39, seco: 9, entrada: 85, saida: 45, descanso: 25 }),
+  capim({ id: 'zuri', familia: 'Panicum (colonião)', rotulo: 'BRS Zuri', nome: 'ZURI', especie: 'Megathyrsus maximus', cultivar: 'BRS Zuri', padrao: /\bzuri\b/, densidade: 60, verde: 58, medio: 40, seco: 9, entrada: 80, saida: 40, descanso: 25 }),
+  capim({ id: 'tanzania', familia: 'Panicum (colonião)', rotulo: 'Tanzânia', nome: 'TANZÂNIA', especie: 'Megathyrsus maximus', cultivar: 'Tanzânia', padrao: /tanzania/, densidade: 60, verde: 48, medio: 33, seco: 8, entrada: 70, saida: 35, descanso: 25 }),
+  capim({ id: 'quenia', familia: 'Panicum (colonião)', rotulo: 'BRS Quênia', nome: 'QUÊNIA', especie: 'Megathyrsus maximus', cultivar: 'BRS Quênia', padrao: /quenia/, densidade: 55, verde: 58, medio: 40, seco: 9, entrada: 65, saida: 35, descanso: 25 }),
+  capim({ id: 'massai', familia: 'Panicum (colonião)', rotulo: 'Massai', nome: 'MASSAI', especie: 'Megathyrsus maximus', cultivar: 'Massai', padrao: /massai/, densidade: 80, verde: 48, medio: 33, seco: 8, entrada: 55, saida: 30, descanso: 21 }),
+  capim({ id: 'tamani', familia: 'Panicum (colonião)', rotulo: 'BRS Tamani', nome: 'TAMANI', especie: 'Megathyrsus maximus', cultivar: 'BRS Tamani', padrao: /tamani/, densidade: 80, verde: 41, medio: 28, seco: 6, entrada: 50, saida: 25, descanso: 21 }),
+  capim({ id: 'tifton85', familia: 'Cynodon (grama)', rotulo: 'Tifton 85', nome: 'TIFTON 85', especie: 'Cynodon spp.', cultivar: 'Tifton 85', padrao: /tifton/, densidade: 150, verde: 66, medio: 46, seco: 10, entrada: 25, saida: 10, descanso: 28 }),
+  capim({ id: 'jiggs', familia: 'Cynodon (grama)', rotulo: 'Jiggs', nome: 'JIGGS', especie: 'Cynodon dactylon', cultivar: 'Jiggs', padrao: /jiggs/, densidade: 112, verde: 66, medio: 46, seco: 10, entrada: 25, saida: 10, descanso: 28 }),
+  capim({ id: 'coastcross', familia: 'Cynodon (grama)', rotulo: 'Coastcross', nome: 'COASTCROSS', especie: 'Cynodon dactylon', cultivar: 'Coastcross', padrao: /coast/, densidade: 150, verde: 66, medio: 46, seco: 10, entrada: null, saida: null, descanso: 24 }),
+  capim({ id: 'andropogon', familia: 'Outros', rotulo: 'Andropógon (Planaltina)', nome: 'ANDROPÓGON', especie: 'Andropogon gayanus', cultivar: 'Planaltina', padrao: /andropogon|planaltina/, densidade: 60, verde: 33, medio: 23, seco: 9, entrada: 55, saida: 25, descanso: null }),
 ]);
 
 /** @param {unknown} v */
@@ -69,13 +68,19 @@ export const capimDaCultura = (cultura) => {
 };
 
 /** Campos do cadastro que o capim preenche, com o valor do capim (texto, como no formulário). */
-export const CAMPOS_DO_CAPIM = Object.freeze(['nome', 'especie', 'cultivar', 'altura_entrada_cm', 'altura_saida_cm', 'dias_descanso']);
+export const CAMPOS_DO_CAPIM = Object.freeze([
+  'nome', 'especie', 'cultivar', 'altura_entrada_cm', 'altura_saida_cm', 'dias_descanso',
+  'kg_ms_por_cm', 'crescimento_aguas', 'crescimento_transicao', 'crescimento_seca',
+]);
 
 /** @param {Readonly<Capim>|null} c @param {string} campo @returns {string} */
 const valorDoCapim = (c, campo) => {
   if (!c) return '';
   /** @type {Record<string, unknown>} */
-  const v = { nome: c.nome, especie: c.especie, cultivar: c.cultivar, altura_entrada_cm: c.entrada, altura_saida_cm: c.saida, dias_descanso: c.descanso };
+  const v = {
+    nome: c.nome, especie: c.especie, cultivar: c.cultivar, altura_entrada_cm: c.entrada, altura_saida_cm: c.saida, dias_descanso: c.descanso,
+    kg_ms_por_cm: c.densidade, crescimento_aguas: c.verde, crescimento_transicao: c.medio, crescimento_seca: c.seco,
+  };
   return v[campo] === null || v[campo] === undefined ? '' : String(v[campo]);
 };
 

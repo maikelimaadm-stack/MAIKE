@@ -34,6 +34,10 @@ const SELECAO = Object.freeze({
   crescimento_out: true,
   crescimento_nov: true,
   crescimento_dez: true,
+  // MAIKE-SITUACAO-CAPIM — o crescimento em cada situação do capim (verde, mais ou menos, seco).
+  crescimento_aguas: true,
+  crescimento_transicao: true,
+  crescimento_seca: true,
   observacoes: true,
   ativo: true,
   createdAt: true,

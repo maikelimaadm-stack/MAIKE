@@ -207,6 +207,11 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['CADCULTURAS', 'crescimento_out'],
   ['CADCULTURAS', 'crescimento_nov'],
   ['CADCULTURAS', 'crescimento_dez'],
+  // MAIKE-SITUACAO-CAPIM: toda leitura da cultura pelo Prisma (cadastro, áreas do mapa) traz o crescimento de cada
+  // situação do capim; sem a migration `20261216100000_cultura_situacao`, as culturas e o mapa respondem 500.
+  ['CADCULTURAS', 'crescimento_aguas'],
+  ['CADCULTURAS', 'crescimento_transicao'],
+  ['CADCULTURAS', 'crescimento_seca'],
   // ATIVIDADES-B (Modelo de processo): a exclusão do tipo de atividade conta as etapas; sem a migration
   // `20261211100000_modelo_processo_cadastro`, excluir tipo de atividade e `/modelos-processo` respondem 500.
   ['ModeloProcessoEtapa', 'tipo_atividade_id'],

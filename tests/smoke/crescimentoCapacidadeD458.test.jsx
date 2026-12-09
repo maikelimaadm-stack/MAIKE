@@ -3,9 +3,10 @@
  *  - gadoNoPasto: o gado de cada pasto dia a dia (cabeças, peso, UA = peso ÷ 450 e o que comeu);
  *  - crescimentoDaFazenda: o crescimento aprendido entre duas medições (14 a 60 dias, D-PROD-470), somando o que o
  *    gado comeu;
- *  - capacidadeDoPasto (D-PROD-465/468): capacidade do mês = esperado do capim no mês × rendimento medido NO PRÓPRIO
- *    pasto × 50% de aproveitamento ÷ 10 kg MS por UA × ha; sem ele, a digitada no cadastro; sem as duas, a estimada
- *    pela curva do capim (D-PROD-475; pasto sem medição não herda o medido de outro pasto); sem capim, nenhuma;
+ *  - capacidadeDoPasto (D-PROD-465/468/488): capacidade = número do cadastro da cultura para a situação do capim de
+ *    hoje × rendimento medido NO PRÓPRIO pasto × 50% de aproveitamento ÷ 10 kg MS por UA × ha; sem ele, a digitada no
+ *    cadastro; sem as duas, a estimada pelo número do cadastro (D-PROD-475; pasto sem medição não herda o medido de
+ *    outro pasto); sem capim, nenhuma;
  *  - o plano do pasto com o gado de cada dia; a capacidade no Detalhes do pasto, nas cores de Ocupação do mapa e nos
  *    Insights.
  * Contas conferidas à mão. Dados sintéticos.
@@ -15,7 +16,8 @@ import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 
 const { cabecasNoDia, consumoNoPeriodo, gadoNoDia, gruposDoPasto, pesoNoDia } = await import("@/domain/pastagem/gadoNoPasto");
-const { crescimentoQueVale, crescimentosMedidos, diasPorMes, hectaresDoPasto } = await import("@/domain/pastagem/crescimentoDaFazenda");
+const { crescimentoQueVale, crescimentosMedidos, diasPorSituacao, hectaresDoPasto } = await import("@/domain/pastagem/crescimentoDaFazenda");
+const { marcacoesDasEstacoes } = await import("@/domain/pastagem/situacaoDoCapim");
 const { EFICIENCIA_PASTEJO, RENDIMENTO_MAXIMO, TEXTO_SEM_CAPACIDADE, TEXTO_SEM_CAPIM, capacidadeDoPasto, capacidadesDaFazenda, ehPasto, faixaDaCapacidade, rendimentoDoPasto } = await import("@/domain/pastagem/capacidadeDoPasto");
 const { planoDoPasto } = await import("@/domain/pastagem/planejamentoPastejo");
 const { statusOcupacaoDaArea, statusOcupacaoPorArea } = await import("@/domain/mapa/mapaGeralDerivados");
@@ -25,7 +27,13 @@ const { default: MapaInsights } = await import("@/components/mapa/MapaInsights")
 
 afterEach(() => cleanup());
 
-const CULTURA = Object.freeze({ id: "cu1", nome: "MARANDU", especie: "Urochloa brizantha", kg_ms_por_cm: 100, altura_entrada_cm: 30, altura_saida_cm: 15, crescimento_kg_ms_ha_dia: Array(12).fill(60) });
+// D-PROD-490: o mesmo número nas 3 situações do capim (60 kg MS/ha/dia): as contas daqui não dependem da situação.
+const CULTURA = Object.freeze({
+  id: "cu1", nome: "MARANDU", especie: "Urochloa brizantha", kg_ms_por_cm: 100, altura_entrada_cm: 30, altura_saida_cm: 15,
+  crescimento_aguas: 60, crescimento_transicao: 60, crescimento_seca: 60,
+});
+// A fazenda marcou o capim verde em 01/01/2026.
+const MARCACOES = marcacoesDasEstacoes([{ id: "e1", nome: "VERDE", tipo: "AGUAS", data_inicio: "2026-01-01", data_fim: "2026-01-01", ativo: true }]);
 const grupo = (o) => ({ id: "g1", area_id: "a5", categoria_manejo_id: null, peso_atual: 450, cabecas_inicio: 30, peso_inicio: 450, mudancas: [], pesos: [], ...o });
 const regua = (o) => ({ id: "m", area_id: "a5", cultura_id: "cu1", metodo: "REGUA", created_date: "2026-11-01T10:00:00Z", ...o });
 const area = (o) => ({ id: "a5", empresa_id: "emp-1", nome: "PASTO 5", tipo_cultura: "Pastagem", tamanho_hectares: 5, cultura_id: "cu1", ...o });
@@ -95,7 +103,6 @@ describe("CRESC — o crescimento aprendido entre duas medições (crescimentoDa
         com_gado: true,
         bruto: 50,
         kg_ms_ha_dia: 50,
-        meses: { 11: 14 },
       },
     ]);
   });
@@ -131,17 +138,30 @@ describe("CRESC — o crescimento aprendido entre duas medições (crescimentoDa
     expect(medir({ medicoes: [...PAR, corrigida] })).toMatchObject([{ massa_ate: 2280, kg_ms_ha_dia: 80 }]);
   });
 
-  it("CRESC-5 — o crescimento que vale no mês: o de partida (cadastro) misturado com o medido pelos dias medidos", () => {
+  it("CRESC-5 — o crescimento que vale na situação: o do cadastro misturado com o medido nos dias daquela situação", () => {
     const medidos = medir({});
+    const vale = (/** @type {any} */ o) => crescimentoQueVale({ cultura: CULTURA, situacao: "AGUAS", medidos, marcacoes: MARCACOES, hoje: HOJE, ...o });
     // (14 dias × 50 + 15 × 60) ÷ 29 = 55,2 → 55.
-    expect(crescimentoQueVale(CULTURA, 11, medidos)).toEqual({ kg_ms_ha_dia: 55, origem: "MEDIDO", partida: 60, origem_partida: "CULTURA", da_fazenda: 50, dias_medidos: 14, pares: 1 });
-    expect(crescimentoQueVale(CULTURA, 12, medidos)).toMatchObject({ kg_ms_ha_dia: 60, origem: "CULTURA", dias_medidos: 0 });
-    expect(crescimentoQueVale({ ...CULTURA, id: "cu2" }, 11, medidos)).toMatchObject({ kg_ms_ha_dia: 60, origem: "CULTURA" });
-    expect(crescimentoQueVale({ especie: "Urochloa brizantha" }, 11, medidos)).toMatchObject({ origem: "SUGESTAO" });
-    expect(crescimentoQueVale(CULTURA, 13, medidos)).toBeNull();
-    expect(diasPorMes("2026-11-25", "2026-12-05")).toEqual({ 11: 5, 12: 5 });
+    expect(vale({})).toEqual({
+      kg_ms_ha_dia: 55, origem: "MEDIDO", partida: 60, origem_partida: "CULTURA", da_fazenda: 50, dias_medidos: 14, pares: 1, situacao: "AGUAS",
+    });
+    // Nenhum dia medido com o capim seco: só o cadastro.
+    expect(vale({ situacao: "SECA" })).toMatchObject({ kg_ms_ha_dia: 60, origem: "CULTURA", dias_medidos: 0, situacao: "SECA" });
+    expect(vale({ cultura: { ...CULTURA, id: "cu2" } })).toMatchObject({ kg_ms_ha_dia: 60, origem: "CULTURA" });
+    // Sem os números no cadastro e sem medição da cultura: nada (a lista de referência não entra sozinha).
+    expect(vale({ cultura: { especie: "Urochloa brizantha" } })).toBeNull();
+    // Sem marcação (situação nula): o medido de todos os dias, sem cadastro.
+    expect(vale({ situacao: null, marcacoes: [] })).toMatchObject({ kg_ms_ha_dia: 50, origem: "MEDIDO", partida: null, origem_partida: null, dias_medidos: 14 });
+    expect(vale({ situacao: "X" })).toBeNull();
+    // Os dias de um par em cada situação: verde até 30/11, seco desde 01/12.
+    const comSeco = marcacoesDasEstacoes([
+      { id: "e1", tipo: "AGUAS", data_inicio: "2026-01-01", data_fim: "2026-01-01" },
+      { id: "e2", tipo: "SECA", data_inicio: "2026-12-01", data_fim: "2026-12-01" },
+    ]);
+    expect(Object.fromEntries(diasPorSituacao({ de: "2026-11-25", dias: 10 }, comSeco, HOJE))).toEqual({ AGUAS: 5, SECA: 5 });
+    expect(Object.fromEntries(diasPorSituacao({ de: "2026-11-25", dias: 10 }, [], HOJE))).toEqual({ null: 10 });
     expect(hectaresDoPasto({ tamanho_hectares: 10, area_pastejada: 8 })).toBe(8);
-    expect(textoOrigemCrescimento(crescimentoQueVale(CULTURA, 11, medidos))).toBe("medido na fazenda: 50 kg em 14 dias de medições, junto com o 60 da cultura");
+    expect(textoOrigemCrescimento(vale({}))).toBe("medido na fazenda: 50 kg em 14 dias de medições, junto com o 60 do cadastro da cultura");
   });
 });
 
@@ -162,60 +182,57 @@ describe("CAP — a capacidade de cada pasto, pelos dados dele (capacidadeDoPast
     ];
     // Crescido: 14 × 50 − 14 × 10 + 20 × 90 = 2.360; esperado: 48 dias × 60 = 2.880; (2.360 + 900) ÷ (2.880 + 900) = 0,86.
     // O de outro pasto, o de outra cultura, o de mais de 1 ano e o do futuro ficam de fora.
-    expect(rendimentoDoPasto({ areaId: "a5", cultura: CULTURA, medidos, hoje: HOJE })).toEqual({
+    expect(rendimentoDoPasto({ areaId: "a5", cultura: CULTURA, marcacoes: MARCACOES, medidos, hoje: HOJE })).toEqual({
       fator: 0.86, medidoKgHaDia: 49.2, esperadoKgHaDia: 60, pares: 3, dias: 48, ate: "2026-11-29",
     });
     // Nunca abaixo de 0 nem acima de 3.
-    expect(rendimentoDoPasto({ areaId: "a5", cultura: CULTURA, medidos: [par({ bruto: -100 })], hoje: HOJE })).toMatchObject({ fator: 0 });
-    expect(rendimentoDoPasto({ areaId: "a5", cultura: CULTURA, medidos: [par({ dias: 60, bruto: 500 })], hoje: HOJE })).toMatchObject({ fator: 3 });
-    expect(rendimentoDoPasto({ areaId: "a7", cultura: CULTURA, medidos, hoje: HOJE })).toBeNull();
-    expect(rendimentoDoPasto({ areaId: "a5", cultura: CULTURA, medidos, hoje: "x" })).toBeNull();
+    expect(rendimentoDoPasto({ areaId: "a5", cultura: CULTURA, marcacoes: MARCACOES, medidos: [par({ bruto: -100 })], hoje: HOJE })).toMatchObject({ fator: 0 });
+    expect(rendimentoDoPasto({ areaId: "a5", cultura: CULTURA, marcacoes: MARCACOES, medidos: [par({ dias: 60, bruto: 500 })], hoje: HOJE })).toMatchObject({ fator: 3 });
+    expect(rendimentoDoPasto({ areaId: "a7", cultura: CULTURA, marcacoes: MARCACOES, medidos, hoje: HOJE })).toBeNull();
+    expect(rendimentoDoPasto({ areaId: "a5", cultura: CULTURA, marcacoes: MARCACOES, medidos, hoje: "x" })).toBeNull();
+    // D-PROD-490: sem a situação marcada, não há esperado: vale o medido (sem rendimento).
+    expect(rendimentoDoPasto({ areaId: "a5", cultura: CULTURA, medidos, hoje: HOJE })).toEqual({
+      fator: null, medidoKgHaDia: 49.2, esperadoKgHaDia: null, pares: 3, dias: 48, ate: "2026-11-29",
+    });
   });
 
   it("CAP-2 — medida: 60 × 0,92 = 55,2 kg/ha/dia × 50% ÷ 10 = 2,76 UA/ha em 8 ha; sem medição, a digitada; sem as duas, a estimada; sem capim, nenhuma", () => {
     const pasto = area({ tamanho_hectares: 10, area_pastejada: 8, capacidade_maxima: 20 });
     // (700 + 900) ÷ (840 + 900) = 0,92.
-    const medida = capacidadeDoPasto({ area: pasto, cultura: CULTURA, medidos: [par({})], hoje: HOJE });
+    const medida = capacidadeDoPasto({ area: pasto, cultura: CULTURA, marcacoes: MARCACOES, medidos: [par({})], hoje: HOJE });
     expect(medida).toMatchObject({
       origem: "MEDIDO", hectares: 8, crescimentoKgHaDia: 55.2, rendimento: 0.92, medidoKgHaDia: 50, esperadoKgHaDia: 60,
       pares: 1, dias: 14, ate: "2026-11-15", digitada: 20,
     });
     expect(medida.uaHa).toBeCloseTo(2.76, 6);
     expect(medida.ua).toBeCloseTo(22.08, 6);
-    // Curva plana: os 12 meses com o mesmo número, a partir de dezembro. As épocas são as do calendário (D-PROD-470):
-    // águas nov a abr, transição mai e out, seca jun a set — cada uma com os mesmos 2,76 UA/ha.
-    expect(medida.meses.map((m) => m.mes)).toEqual([12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    expect(medida.epocas.map((e) => [e.epoca, e.meses])).toEqual([
-      ["AGUAS", [1, 2, 3, 4, 11, 12]],
-      ["TRANSICAO", [5, 10]],
-      ["SECA", [6, 7, 8, 9]],
-    ]);
-    for (const e of medida.epocas) {
-      expect(e.uaHaMin).toBeCloseTo(2.76, 6);
-      expect(e.uaHaMax).toBeCloseTo(2.76, 6);
-    }
-    expect(capacidadeDoPasto({ area: pasto, cultura: CULTURA, medidos: [], hoje: HOJE })).toEqual({
+    // D-PROD-490: as 3 situações do capim com o mesmo número no cadastro: cada uma com os mesmos 2,76 UA/ha.
+    expect(medida.situacao).toBe("AGUAS");
+    expect(medida.situacoes.map((e) => e.situacao)).toEqual(["AGUAS", "TRANSICAO", "SECA"]);
+    for (const e of medida.situacoes) expect(e.uaHa).toBeCloseTo(2.76, 6);
+    expect(capacidadeDoPasto({ area: pasto, cultura: CULTURA, marcacoes: MARCACOES, medidos: [], hoje: HOJE })).toEqual({
       origem: "CADASTRO", ua: 20, uaHa: 2.5, hectares: 8, crescimentoKgHaDia: null, rendimento: null, medidoKgHaDia: null, esperadoKgHaDia: null,
-      pares: 0, dias: 0, ate: null, digitada: 20, meses: null, epocas: null,
+      pares: 0, dias: 0, ate: null, digitada: 20, situacao: "AGUAS", situacoes: null,
     });
     // D-PROD-470: o par de agosto (dentro do último ano) ainda vale; o de mais de 1 ano não: volta à digitada.
-    expect(capacidadeDoPasto({ area: pasto, cultura: CULTURA, medidos: [par({ ate: "2026-08-01" })], hoje: HOJE })).toMatchObject({ origem: "MEDIDO" });
-    expect(capacidadeDoPasto({ area: pasto, cultura: CULTURA, medidos: [par({ ate: "2025-11-01" })], hoje: HOJE })).toMatchObject({ origem: "CADASTRO" });
-    // D-PROD-475/487: sem par nem número digitado, com 1 medição pela régua, a estimada pela curva do capim: 60 × 50% ÷ 10 = 3 UA/ha × 5 ha.
-    expect(capacidadeDoPasto({ area: area({}), cultura: CULTURA, medidos: [], medicoes: [PAR[1]], hoje: HOJE })).toMatchObject({
+    expect(capacidadeDoPasto({ area: pasto, cultura: CULTURA, marcacoes: MARCACOES, medidos: [par({ ate: "2026-08-01" })], hoje: HOJE })).toMatchObject({ origem: "MEDIDO" });
+    expect(capacidadeDoPasto({ area: pasto, cultura: CULTURA, marcacoes: MARCACOES, medidos: [par({ ate: "2025-11-01" })], hoje: HOJE })).toMatchObject({ origem: "CADASTRO" });
+    // D-PROD-475/487/488: sem par nem número digitado, com 1 medição pela régua, a estimada pelo número do cadastro para
+    // o capim verde: 60 × 50% ÷ 10 = 3 UA/ha × 5 ha.
+    expect(capacidadeDoPasto({ area: area({}), cultura: CULTURA, marcacoes: MARCACOES, medidos: [], medicoes: [PAR[1]], hoje: HOJE })).toMatchObject({
       origem: "ESTIMADA", ua: 15, uaHa: 3, crescimentoKgHaDia: 60, rendimento: null, pares: 0, digitada: null,
-      estimativa: { fonte: "CADASTRO", rotulo: "MARANDU" },
+      estimativa: { rotulo: "MARANDU", situacao: "AGUAS" },
     });
     // D-PROD-487: pasto nunca medido não tem capacidade estimada.
-    expect(capacidadeDoPasto({ area: area({}), cultura: CULTURA, medidos: [], hoje: HOJE })).toBeNull();
+    expect(capacidadeDoPasto({ area: area({}), cultura: CULTURA, marcacoes: MARCACOES, medidos: [], hoje: HOJE })).toBeNull();
     // Sem capim (nem no pasto), nenhuma.
     expect(capacidadeDoPasto({ area: area({}), cultura: null, medidos: [], hoje: HOJE })).toBeNull();
     // O capim não cresceu: capacidade medida em zero.
-    expect(capacidadeDoPasto({ area: area({}), cultura: CULTURA, medidos: [par({ bruto: -100 })], hoje: HOJE })).toMatchObject({ origem: "MEDIDO", ua: 0, uaHa: 0 });
+    expect(capacidadeDoPasto({ area: area({}), cultura: CULTURA, marcacoes: MARCACOES, medidos: [par({ bruto: -100 })], hoje: HOJE })).toMatchObject({ origem: "MEDIDO", ua: 0, uaHa: 0 });
     // Sem hectares: só a digitada, sem UA/ha.
-    expect(capacidadeDoPasto({ area: area({ tamanho_hectares: null, capacidade_maxima: 15 }), cultura: CULTURA, medidos: [par({})], hoje: HOJE })).toMatchObject({ origem: "CADASTRO", ua: 15, uaHa: null });
-    expect(capacidadeDoPasto({ area: area({ tamanho_hectares: null }), cultura: CULTURA, medidos: [par({})], hoje: HOJE })).toBeNull();
-    expect(capacidadeDoPasto({ area: area({ tipo_cultura: "infraestrutura", capacidade_maxima: 20 }), cultura: CULTURA, medidos: [par({})], hoje: HOJE })).toBeNull();
+    expect(capacidadeDoPasto({ area: area({ tamanho_hectares: null, capacidade_maxima: 15 }), cultura: CULTURA, marcacoes: MARCACOES, medidos: [par({})], hoje: HOJE })).toMatchObject({ origem: "CADASTRO", ua: 15, uaHa: null });
+    expect(capacidadeDoPasto({ area: area({ tamanho_hectares: null }), cultura: CULTURA, marcacoes: MARCACOES, medidos: [par({})], hoje: HOJE })).toBeNull();
+    expect(capacidadeDoPasto({ area: area({ tipo_cultura: "infraestrutura", capacidade_maxima: 20 }), cultura: CULTURA, marcacoes: MARCACOES, medidos: [par({})], hoje: HOJE })).toBeNull();
     expect(ehPasto(area({ tipo_cultura: "Infraestrutura " }))).toBe(false);
   });
 
@@ -231,6 +248,7 @@ describe("CAP — a capacidade de cada pasto, pelos dados dele (capacidadeDoPast
       ],
       culturas: [CULTURA],
       medidos,
+      marcacoes: MARCACOES,
       // D-PROD-487: o a7 tem 1 medição pela régua; o sem-ha não conta (sem hectares).
       medicoes: [...PAR, regua({ id: "m7", area_id: "a7", data_medicao: "2026-11-18" })],
       hoje: "2026-11-20",
@@ -241,10 +259,10 @@ describe("CAP — a capacidade de cada pasto, pelos dados dele (capacidadeDoPast
     expect(caps.a5.uaHa).toBeCloseTo(2.76, 6);
     expect(caps.a5.ua).toBeCloseTo(13.8, 6);
     expect(caps.a8).toMatchObject({ origem: "CADASTRO", ua: 18, uaHa: 1.8 });
-    // D-PROD-475: o a7 não herda os 2,76 do PASTO 5: a estimada pela curva (60 × 50% ÷ 10 = 3 UA/ha × 10 ha).
+    // D-PROD-475: o a7 não herda os 2,76 do PASTO 5: a estimada pelo cadastro (60 × 50% ÷ 10 = 3 UA/ha × 10 ha).
     expect(caps.a7).toMatchObject({ origem: "ESTIMADA", ua: 30, uaHa: 3, rendimento: null });
     // D-PROD-487: sem medição do a7, ele fica de fora (só o medido e o digitado aparecem).
-    expect(Object.keys(capacidadesDaFazenda({ areas: [area({}), area({ id: "a7", tamanho_hectares: 10 }), area({ id: "a8", tamanho_hectares: 10, capacidade_maxima: 18 })], culturas: [CULTURA], medidos, hoje: "2026-11-20" }))).toEqual(["a5", "a8"]);
+    expect(Object.keys(capacidadesDaFazenda({ areas: [area({}), area({ id: "a7", tamanho_hectares: 10 }), area({ id: "a8", tamanho_hectares: 10, capacidade_maxima: 18 })], culturas: [CULTURA], medidos, marcacoes: MARCACOES, hoje: "2026-11-20" }))).toEqual(["a5", "a8"]);
     expect(capacidadesDaFazenda({ areas: [area({ capacidade_maxima: 20 })], medidos: [], hoje: "x" })).toEqual({});
     expect(TEXTO_SEM_CAPACIDADE).toBe("Sem medição: meça na saída do gado e de novo na próxima entrada (de 14 a 60 dias depois), ou digite a capacidade no cadastro do pasto.");
   });
@@ -258,7 +276,7 @@ describe("CAP — a capacidade de cada pasto, pelos dados dele (capacidadeDoPast
 
 describe("PLANO — o plano do pasto com o gado de cada dia", () => {
   const HOJE_P = "2027-01-11";
-  const MARANDU = { ...CULTURA, crescimento_kg_ms_ha_dia: Array(12).fill(20) };
+  const MARANDU = { ...CULTURA, crescimento_aguas: 20, crescimento_transicao: 20, crescimento_seca: 20 };
   const AREA = area({ id: "a1", tamanho_hectares: 5, area_pastejada: 4 });
   const base = {
     area: AREA,
@@ -266,6 +284,7 @@ describe("PLANO — o plano do pasto com o gado de cada dia", () => {
     medicoes: [regua({ area_id: "a1", data_medicao: "2027-01-01", altura_media_cm: 30, created_date: "2027-01-01T10:00:00Z" })],
     lotesDaArea: [{ id: "l", area_atual_id: "a1", quantidade_cabecas: 20, peso_medio_kg: 450, data_entrada: "2027-01-01" }],
     hoje: HOJE_P,
+    marcacoes: MARCACOES,
   };
   // O registro do rebanho diz que as 20 cabeças entraram em 06/01 (a data de entrada do lote dizia 01/01).
   const ocupacao = [grupo({ area_id: "a1", cabecas_inicio: 0, mudancas: [{ dia: "2027-01-06", delta: 20 }] })];
@@ -296,13 +315,13 @@ describe("PLANO — o plano do pasto com o gado de cada dia", () => {
     expect(linha.textContent).toContain("Capacidade do pasto");
     expect(linha.textContent).toContain("1,57 UA/ha");
     expect(linha.textContent).toContain(
-      "medida: rende 157% do esperado para o capim (cresceu 40,0 kg/dia onde o esperado era 20,0, 1 par de medições em 20 dias) · neste mês: 31,4 kg MS/ha/dia × 50% de aproveitamento ÷ 10 kg por UA · 6,3 UA no pasto · 318% ocupada · cadastrada: 12,0 UA",
+      "medida: rende 157% do esperado para o capim (cresceu 40,0 kg/dia onde o esperado era 20,0, 1 par de medições em 20 dias) · com o capim verde: 31,4 kg MS/ha/dia × 50% de aproveitamento ÷ 10 kg por UA · 6,3 UA no pasto · 318% ocupada · cadastrada: 12,0 UA",
     );
-    expect(screen.getByTestId("plano-crescimento").textContent).toContain("Crescimento esperado em Jan");
-    expect(screen.getByTestId("plano-crescimento").textContent).toContain("deste pasto: rende 157% dos 20 esperados da cultura");
-    // Curva plana: cada época do calendário com o mesmo número.
-    expect(screen.getByTestId("plano-epoca-AGUAS").textContent).toContain("nov a abr · 1,57 UA/ha");
-    expect(screen.getByTestId("plano-epoca-SECA").textContent).toContain("jun a set · 1,57 UA/ha");
+    expect(screen.getByTestId("plano-crescimento").textContent).toContain("Crescimento esperado (capim verde)");
+    expect(screen.getByTestId("plano-crescimento").textContent).toContain("deste pasto: rende 157% dos 20 do cadastro da cultura");
+    // O mesmo número nas 3 situações: cada uma com 1,57 UA/ha; a de hoje marcada.
+    expect(screen.getByTestId("plano-situacao-AGUAS").textContent).toContain("1,57 UA/ha · a de hoje");
+    expect(screen.getByTestId("plano-situacao-SECA").textContent).toContain("1,57 UA/ha");
     expect(screen.getByTestId("plano-massa-hoje").textContent).toContain("projetada até hoje com o gado de cada dia");
     expect(screen.getByTestId("plano-dias").textContent).toContain("Dias de pastejo (restam)");
   });
@@ -314,7 +333,7 @@ describe("PLANO — o plano do pasto com o gado de cada dia", () => {
     expect(screen.getByTestId("plano-capacidade").textContent).toContain("cadastrada no pasto (ainda sem crescimento medido nele) · 12,0 UA no pasto · 167% ocupada");
     expect(screen.getByTestId("plano-capacidade").textContent).toContain("3,00 UA/ha");
     unmount();
-    // D-PROD-475: sem as duas, a estimada pela curva do capim: 20 × 50% ÷ 10 = 1 UA/ha × 4 ha = 4 UA; 20 UA dentro = 500%.
+    // D-PROD-475/488: sem as duas, a estimada pelo cadastro (capim verde): 20 × 50% ÷ 10 = 1 UA/ha × 4 ha = 4 UA; 20 UA dentro = 500%.
     const sem = planoDoPasto({ ...base, ocupacao });
     expect(sem.capacidade).toMatchObject({ origem: "ESTIMADA", ua: 4, uaHa: 1, crescimentoKgHaDia: 20 });
     expect(sem).toMatchObject({ pctCapacidade: 500, pasto: true });
@@ -323,16 +342,17 @@ describe("PLANO — o plano do pasto com o gado de cada dia", () => {
       texto: "Meça na próxima entrada do gado (de 15/01/2027 a 02/03/2027): aí o app sabe quanto o capim cresceu no descanso.",
       medicoes: 1,
       ultima: "2027-01-01",
+      motivo: "PROXIMA_ENTRADA",
     });
     const { unmount: fecha } = render(<PlanoPastejoLinhas plano={sem} hoje={HOJE_P} />);
     expect(screen.getByTestId("plano-capacidade").textContent).toContain("Capacidade estimada");
     expect(screen.getByTestId("plano-capacidade").textContent).toContain("1,00 UA/ha");
     expect(screen.getByTestId("plano-capacidade").textContent).toContain(
-      "estimativa pelo crescimento do cadastro de MARANDU, ainda sem medição deste pasto · neste mês: 20,0 kg MS/ha/dia × 50% de aproveitamento ÷ 10 kg por UA · 4,0 UA no pasto · 500% ocupada",
+      "estimativa pelo cadastro de MARANDU, capim verde, ainda sem o crescimento medido neste pasto · 20,0 kg MS/ha/dia × 50% de aproveitamento ÷ 10 kg por UA · 4,0 UA no pasto · 500% ocupada",
     );
     expect(screen.getByTestId("plano-ajustar").textContent).toContain("Ajustar ao seu pasto");
     expect(screen.getByTestId("plano-ajustar").textContent).toContain("Meça na próxima entrada do gado (de 15/01/2027 a 02/03/2027)");
-    expect(screen.getByTestId("plano-epoca-AGUAS").textContent).toContain("nov a abr · 1,00 UA/ha");
+    expect(screen.getByTestId("plano-situacao-AGUAS").textContent).toContain("1,00 UA/ha · a de hoje");
     fecha();
     // A última passou de 60 dias: medir na próxima saída ou entrada do gado e de novo.
     expect(planoDoPasto({ ...base, ocupacao, hoje: "2027-03-10" }).faltaCapacidade.texto).toBe(
@@ -342,7 +362,7 @@ describe("PLANO — o plano do pasto com o gado de cada dia", () => {
     // D-PROD-487: pasto nunca medido não tem capacidade (nem estimada): só o aviso para medir.
     const nenhuma = planoDoPasto({ ...base, ocupacao, medicoes: [] });
     expect(nenhuma).toMatchObject({ capacidade: null, pctCapacidade: null, pasto: true });
-    expect(nenhuma.faltaCapacidade).toEqual({ texto: TEXTO_SEM_CAPACIDADE, medicoes: 0, ultima: null });
+    expect(nenhuma.faltaCapacidade).toEqual({ texto: TEXTO_SEM_CAPACIDADE, medicoes: 0, ultima: null, motivo: "SEM_MEDICAO" });
     const { unmount: fecha2 } = render(<PlanoPastejoLinhas plano={nenhuma} hoje={HOJE_P} />);
     expect(screen.getByTestId("plano-capacidade").textContent).toContain(TEXTO_SEM_CAPACIDADE);
     expect(screen.queryByTestId("plano-ajustar")).toBeNull();
@@ -369,7 +389,7 @@ describe("TELAS — a capacidade do pasto vale nos detalhes, no mapa e nos Insig
     expect(porRotulo(medida)["Capacidade (UA/ha)"]).toMatchObject({
       texto: "1,00",
       sub: "medida",
-      dica: "medida: neste mês o capim cresce 20,0 kg MS/ha/dia neste pasto (rende 50% do esperado para o capim) × 50% de aproveitamento ÷ 10 kg MS por UA · cadastrada: 10,00 UA/ha",
+      dica: "medida: o capim cresce 20,0 kg MS/ha/dia neste pasto (rende 50% do esperado para o capim) × 50% de aproveitamento ÷ 10 kg MS por UA · cadastrada: 10,00 UA/ha",
     });
     expect(porRotulo(medida)["% da capacidade"].texto).toBe("200%");
     expect(medida.alertas.map((a) => a.frase)).toEqual(["Lotação de 2,00 UA/ha acima da capacidade do pasto (1,00 UA/ha)."]);

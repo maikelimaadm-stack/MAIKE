@@ -44,8 +44,8 @@ const { getCulturaFieldValue, compararCulturasParaOrdenar } = await import("@/co
 const { lerAlturaCm, formatarAlturaCm, lerDiasDescanso } = await import("@/services/culturaCadastroService");
 
 const ROTULOS = [
-  // D-PROD-470: o capim da lista da Embrapa preenche o resto; a densidade e o crescimento por mês ficam fechados em
-  // "Ajustar números (opcional)".
+  // D-PROD-470: o capim da lista de referência preenche o resto. D-PROD-490: os 3 números do crescimento (verde, mais
+  // ou menos, seco) e a densidade ficam sempre à vista, para a fazenda editar.
   "Capim",
   "Código",
   "Nome",
@@ -56,6 +56,10 @@ const ROTULOS = [
   "Altura de saída (cm)",
   "Dias de descanso",
   "Ativo",
+  "Capim verde",
+  "Capim mais ou menos",
+  "Capim seco",
+  "Densidade (kg MS/ha por cm)",
   "Observações",
 ];
 
@@ -99,10 +103,12 @@ afterEach(() => {
 });
 
 describe("CULT-FORM — formulário de cultura", () => {
-  it("CULT-FORM-1 — onze campos, nesta ordem; sem campo de fazenda, área ou lote", () => {
+  it("CULT-FORM-1 — quinze campos, nesta ordem; sem campo de fazenda, área ou lote", () => {
     const { form } = montar();
     expect(rotulos(form)).toEqual(ROTULOS);
-    expect(form.textContent).not.toMatch(/Fazenda|Empresa|Lote|Área/i);
+    // Nenhum campo de fazenda, área ou lote (o texto de ajuda dos números fala da fazenda: não é campo).
+    const nomes = [...form.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label")).join(" ");
+    expect(`${rotulos(form).join(" ")} ${nomes}`).not.toMatch(/Fazenda|Empresa|Lote|Área/i);
     expect(screen.getByText("Nova Cultura")).toBeTruthy();
     expect(within(form).getByPlaceholderText("AUTOMÁTICO")).toBeTruthy();
   });
@@ -139,7 +145,9 @@ describe("CULT-FORM — formulário de cultura", () => {
       altura_saida_cm: "15",
       dias_descanso: null,
       kg_ms_por_cm: null,
-      crescimento_kg_ms_ha_dia: null,
+      crescimento_aguas: null,
+      crescimento_transicao: null,
+      crescimento_seca: null,
       observacoes: null,
       ativo: true,
     });
@@ -264,7 +272,16 @@ describe("CULT-PAGE — tela de culturas", () => {
     await waitFor(() =>
       expect(notify.notifySuccess).toHaveBeenCalledWith("Lista de referência incluída", "11 culturas incluídas."),
     );
-    servico.incluirListaReferencia.mockResolvedValue({ criadas: 0, ja_existiam: 11, culturas: [] });
+    // D-PROD-490: as que já existiam ganham os números do capim que estavam vazios.
+    servico.incluirListaReferencia.mockResolvedValue({ criadas: 1, ja_existiam: 10, completadas: 10, culturas: [] });
+    fireEvent.click(screen.getByTestId("culturas-lista-referencia"));
+    await waitFor(() =>
+      expect(notify.notifySuccess).toHaveBeenCalledWith(
+        "Lista de referência incluída",
+        "1 cultura incluída; 10 culturas completadas com os números do capim.",
+      ),
+    );
+    servico.incluirListaReferencia.mockResolvedValue({ criadas: 0, ja_existiam: 11, completadas: 0, culturas: [] });
     fireEvent.click(screen.getByTestId("culturas-lista-referencia"));
     await waitFor(() =>
       expect(notify.notifyInfo).toHaveBeenCalledWith("Nada a incluir", "As 11 culturas de referência já estavam cadastradas."),

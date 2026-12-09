@@ -1,0 +1,185 @@
+import React, { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import {
+  Dialog as DialogUi,
+  DialogContent as DialogContentUi,
+  DialogDescription as DialogDescriptionUi,
+  DialogHeader as DialogHeaderUi,
+  DialogTitle as DialogTitleUi,
+} from "@/components/ui/dialog";
+import { createPageUrl } from "@/utils";
+import { formatarDia } from "@/lib/diaCivil";
+import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
+import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { useCacheDoMapa } from "@/hooks/useForragemDaFazenda";
+import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
+import {
+  DIAS_LEMBRETE_SITUACAO,
+  ROTULO_SITUACAO_CAPIM,
+  SITUACOES_CAPIM,
+  marcacoesDasEstacoes,
+  passosParaConfirmar,
+  passosParaMarcar,
+  resumoDaSituacao,
+} from "@/domain/pastagem/situacaoDoCapim";
+import { executarPassosDaSituacao } from "@/services/situacaoCapimService";
+
+/** @type {React.ComponentType<any>} */ const Dialog = DialogUi;
+/** @type {React.ComponentType<any>} */ const DialogContent = DialogContentUi;
+/** @type {React.ComponentType<any>} */ const DialogDescription = DialogDescriptionUi;
+/** @type {React.ComponentType<any>} */ const DialogHeader = DialogHeaderUi;
+/** @type {React.ComponentType<any>} */ const DialogTitle = DialogTitleUi;
+
+/** A cor de cada situação (o ponto do botão e o botão escolhido). */
+export const COR_SITUACAO_CAPIM = Object.freeze({ AGUAS: "#16a34a", TRANSICAO: "#ca8a04", SECA: "#b45309" });
+
+/** @param {unknown} s @returns {string} */
+const rotuloDe = (s) => ROTULO_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (s)] ?? "";
+
+/**
+ * D-PROD-490 — a situação do capim da fazenda (verde, mais ou menos ou seco), marcada no mapa. Substitui o calendário
+ * do ano: a capacidade usa o crescimento do cadastro da cultura para a situação marcada, até a fazenda marcar outra.
+ * Cada marcação é uma estação do cadastro de Estações (o histórico). Passou de 30 dias sem mudar nem confirmar, o botão
+ * pede para confirmar. Gravar precisa de internet; a leitura vem da cópia do mapa (também sem internet).
+ * @param {{ empresaId: string|null, hoje: string|null, ligado?: boolean }} props
+ */
+export default function SituacaoDoCapim({ empresaId, hoje, ligado = true }) {
+  const queryClient = useQueryClient();
+  const { data: estacoesLidas = [] } = useCacheDoMapa("estacoes", empresaId, Boolean(empresaId) && ligado);
+  const estacoes = useMemo(() => (Array.isArray(estacoesLidas) ? estacoesLidas : []), [estacoesLidas]);
+  const resumo = useMemo(() => (hoje ? resumoDaSituacao(marcacoesDasEstacoes(estacoes), hoje) : null), [estacoes, hoje]);
+  const [aberto, setAberto] = useState(false);
+  const [gravando, setGravando] = useState(false);
+
+  if (!empresaId || !hoje || !resumo) return null;
+  const rotuloAtual = rotuloDe(resumo.situacao);
+  const pedeConfirmacao = Boolean(resumo.situacao) && resumo.lembrar;
+
+  /**
+   * @param {import('@/domain/pastagem/situacaoDoCapim').PassoDaMarcacao[]} passos
+   * @param {string} mensagem
+   */
+  const aplicar = async (passos, mensagem) => {
+    if (!passos.length) {
+      notifySuccess("Situação do capim", mensagem);
+      setAberto(false);
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      notifyWarning("Sem internet", "Para marcar a situação do capim, conecte o aparelho à internet.");
+      return;
+    }
+    setGravando(true);
+    try {
+      await executarPassosDaSituacao(passos, { empresaId });
+      notifySuccess("Situação do capim", mensagem);
+      setAberto(false);
+    } catch (erro) {
+      notifyWarning("Atenção", getApiErrorMessage(erro, "Não foi possível marcar a situação do capim."));
+    } finally {
+      setGravando(false);
+      // A lista do mapa e a tela de Estações voltam ao servidor (também depois de um erro: a cópia podia estar velha).
+      invalidarCachesDoMapa(queryClient, ["estacoes"]);
+    }
+  };
+
+  /** @param {string} situacao */
+  const marcar = (situacao) =>
+    aplicar(passosParaMarcar({ estacoes, situacao, hoje }), `Capim marcado como ${rotuloDe(situacao).toLowerCase()}.`);
+  const confirmar = () =>
+    aplicar(passosParaConfirmar({ estacoes, hoje }), `O capim continua ${rotuloAtual.toLowerCase()}.`);
+
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="situacao-capim"
+        data-situacao={resumo.situacao ?? ""}
+        data-lembrar={resumo.lembrar ? "sim" : "nao"}
+        className={`w-full flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold border-t border-slate-200 text-left ${
+          resumo.lembrar ? "bg-amber-50 text-amber-800" : "text-slate-700"
+        }`}
+        title="Marcar a situação do capim (verde, mais ou menos ou seco)"
+        onClick={() => setAberto(true)}
+      >
+        <span
+          aria-hidden
+          className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
+          style={{ backgroundColor: COR_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (resumo.situacao)] ?? "#94a3b8" }}
+        />
+        <span className="leading-tight">
+          {resumo.situacao ? `Capim ${rotuloAtual.toLowerCase()}` : "Marcar situação do capim"}
+          {pedeConfirmacao ? " · confirme" : ""}
+        </span>
+      </button>
+
+      <Dialog open={aberto} onOpenChange={(/** @type {boolean} */ v) => (gravando ? null : setAberto(v))}>
+        <DialogContent data-testid="situacao-capim-janela" className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Situação do capim</DialogTitle>
+            <DialogDescription>
+              Como está o capim da fazenda hoje? A capacidade dos pastos usa o crescimento do cadastro da cultura para a
+              situação marcada, até você marcar outra.
+            </DialogDescription>
+          </DialogHeader>
+
+          <p className="text-sm text-slate-700" data-testid="situacao-capim-atual">
+            {resumo.situacao
+              ? `Marcado: ${rotuloAtual.toLowerCase()} desde ${formatarDia(resumo.desde)}${
+                resumo.confirmadaAte && resumo.confirmadaAte !== resumo.desde ? `, confirmado em ${formatarDia(resumo.confirmadaAte)}` : ""
+              }.`
+              : "Nenhuma situação marcada ainda: sem ela, a capacidade estimada não aparece."}
+          </p>
+          {pedeConfirmacao ? (
+            <p className="text-sm text-amber-800 bg-amber-50 rounded px-2 py-1" data-testid="situacao-capim-lembrete">
+              {`Faz ${resumo.dias} dias sem confirmar (o app pergunta a cada ${DIAS_LEMBRETE_SITUACAO}). O capim continua ${rotuloAtual.toLowerCase()}?`}
+            </p>
+          ) : null}
+
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Situação do capim">
+            {SITUACOES_CAPIM.map((s) => {
+              const escolhida = resumo.situacao === s;
+              const cor = COR_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (s)];
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  data-testid={`situacao-capim-${s}`}
+                  aria-pressed={escolhida}
+                  disabled={gravando}
+                  onClick={() => marcar(s)}
+                  className="rounded-md border-2 px-2 py-3 text-sm font-semibold disabled:opacity-60"
+                  style={escolhida ? { borderColor: cor, backgroundColor: cor, color: "#fff" } : { borderColor: cor, color: cor }}
+                >
+                  {rotuloDe(s)}
+                </button>
+              );
+            })}
+          </div>
+
+          {resumo.situacao ? (
+            <button
+              type="button"
+              data-testid="situacao-capim-continua"
+              disabled={gravando}
+              onClick={confirmar}
+              className="tb-btn tb-btn-gray w-full justify-center disabled:opacity-60"
+            >
+              {`Continua ${rotuloAtual.toLowerCase()}`}
+            </button>
+          ) : null}
+
+          <Link
+            to={createPageUrl("Estacoes")}
+            className="text-xs text-slate-500 underline-offset-2 hover:underline"
+            data-testid="situacao-capim-historico"
+            onClick={() => setAberto(false)}
+          >
+            Ver o histórico em Estações
+          </Link>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
