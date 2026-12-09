@@ -60,11 +60,18 @@ describe('D-PROD-504 — tela Início', () => {
       { id: '4', empresa_id: 'OUTRA', nome: 'X', status_ocupacao: 'Alto', capacidade_maxima: 10, quantidade_atual: 9 },
       { id: '5', empresa_id: 'E', nome: 'P5', status_ocupacao: 'Alto', ativo: false },
     ];
-    const o = ocupacaoDosPastos(areas, 'E');
+    // A carga é em UA (cabeças × peso ÷ 450), não em cabeças: 20 cabeças de 225 kg = 10 UA.
+    const grupos = [
+      { area_atual_id: '2', quantidade_cabecas: 20, peso_medio_kg: 225 },
+      { area_atual_id: '3', quantidade_cabecas: 9, peso_medio_kg: 450 },
+      { area_atual_id: '1', quantidade_cabecas: 5 },
+    ];
+    const o = ocupacaoDosPastos(areas, 'E', grupos);
     expect(o.total).toBe(3);
     expect(o.contagem).toEqual({ Disponível: 1, Médio: 1, Alto: 0, Sobrepastoreado: 1 });
-    expect(o.maisCarregados.map((a) => a.nome)).toEqual(['P2', 'P3']);
-    expect(o.maisCarregados[0].cabecasPorHa).toBeCloseTo(2.6);
+    expect(o.maisCarregados.map((a) => [a.nome, a.carga])).toEqual([['P2', 1], ['P3', 0.9]]);
+    expect(o.maisCarregados[0].uaPorHa).toBeCloseTo(2);
+    expect(ocupacaoDosPastos(areas, 'E').maisCarregados).toEqual([]);
   });
 
   it('I4: estoque lê o total do relatório, junta "Outros" e acha zerados e abaixo do mínimo', () => {

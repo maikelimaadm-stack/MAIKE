@@ -135,7 +135,7 @@ export default function Inicio() {
   const categorias = rebanhoPorCategoria(itens);
 
   // —— Pastos ——
-  const ocupacao = Array.isArray(areas.data) ? ocupacaoDosPastos(areas.data, empresaId) : null;
+  const ocupacao = Array.isArray(areas.data) ? ocupacaoDosPastos(areas.data, empresaId, itens) : null;
 
   // —— Estoque ——
   // Sem a leitura do estoque (sem permissão ou sem internet) o bloco some.
@@ -217,7 +217,7 @@ export default function Inicio() {
                     <li key={a.id}>
                       <span>{a.nome}</span>
                       <span className={Number(a.carga) > 1 ? 'is-perigo' : undefined}>
-                        {a.cabecasPorHa != null ? `${a.cabecasPorHa.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} cab/ha · ` : ''}
+                        {a.uaPorHa != null ? `${a.uaPorHa.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} UA/ha · ` : ''}
                         {Math.round(Number(a.carga) * 100)}%
                       </span>
                     </li>

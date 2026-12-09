@@ -6,6 +6,8 @@
  * que não há dado.
  */
 
+import { somarUa } from '@/domain/pastagem/unidadeAnimal';
+
 const num = (/** @type {unknown} */ v) => {
   const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? ''));
   return Number.isFinite(n) ? n : 0;
@@ -99,10 +101,14 @@ export const FAIXAS_DE_OCUPACAO = Object.freeze([
 
 /**
  * Ocupação dos pastos da fazenda: quantos em cada faixa e os três mais carregados.
+ *
+ * A carga é UA ÷ capacidade (a capacidade do pasto é em UA): a UA vem dos grupos do rebanho no pasto
+ * (cabeças × peso médio ÷ 450, a mesma conta do mapa, `somarUa`). Pasto sem peso conhecido fica fora do ranking.
  * @param {any[]} areas `GET /areas-pastagem` (todas do cliente — o recorte da fazenda é aqui)
  * @param {string|null} empresaId
+ * @param {any[]} [grupos] grupos de `GET /rebanho/posicoes` (com `area_atual_id`)
  */
-export const ocupacaoDosPastos = (areas, empresaId) => {
+export const ocupacaoDosPastos = (areas, empresaId, grupos = []) => {
   const daFazenda = (Array.isArray(areas) ? areas : []).filter(
     (a) => a && !a.excluido && a.ativo !== false && (!empresaId || !a.empresa_id || a.empresa_id === empresaId),
   );
@@ -112,20 +118,26 @@ export const ocupacaoDosPastos = (areas, empresaId) => {
     const status = FAIXAS_DE_OCUPACAO.some((f) => f.status === a.status_ocupacao) ? a.status_ocupacao : 'Disponível';
     contagem[status] += 1;
   }
+  /** @type {Map<string, any[]>} */
+  const porArea = new Map();
+  for (const g of Array.isArray(grupos) ? grupos : []) {
+    if (!g?.area_atual_id) continue;
+    if (!porArea.has(g.area_atual_id)) porArea.set(g.area_atual_id, []);
+    /** @type {any[]} */ (porArea.get(g.area_atual_id)).push(g);
+  }
   const maisCarregados = daFazenda
     .map((a) => {
       const capacidade = num(a.capacidade_maxima);
-      const atual = num(a.quantidade_atual);
       const hectares = num(a.tamanho_hectares);
+      const { ua, medidos } = somarUa(porArea.get(a.id) || []);
       return {
         id: a.id,
         nome: String(a.nome || a.nome_area || 'Pasto'),
-        carga: capacidade > 0 ? atual / capacidade : null,
-        cabecasPorHa: hectares > 0 ? atual / hectares : null,
-        atual,
+        carga: capacidade > 0 && medidos > 0 ? ua / capacidade : null,
+        uaPorHa: hectares > 0 && medidos > 0 ? ua / hectares : null,
       };
     })
-    .filter((a) => a.carga !== null && a.atual > 0)
+    .filter((a) => a.carga !== null && /** @type {number} */ (a.carga) > 0)
     .sort((a, b) => /** @type {number} */ (b.carga) - /** @type {number} */ (a.carga))
     .slice(0, 3);
   return { total: daFazenda.length, contagem, maisCarregados };
