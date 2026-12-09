@@ -30,6 +30,8 @@
   --ds-erro:#DC2626; --ds-erro-anel:rgba(220,38,38,.12); --ds-aviso:#D97706; --ds-info:#2563EB;
   /* —— estados dos botões (folha do Design System: hover do secundário, do destrutivo e toque do primário) —— */
   --ds-botao-hover:#FAFAF9; --ds-erro-fundo:#FEF6F6; --ds-erro-borda:#F0C4C4; --ds-acento-press:#2FC453;
+  /* —— família dos botões no celular (D-PROD-496): anel do toque no botão neutro e fundos sólidos do botão desativado —— */
+  --ds-anel-neutro:rgba(20,20,19,.08); --ds-botao-off:#E9E9E6; --ds-botao-off-texto:#9A9990;
   /* —— interruptor e alça da folha (folha do Design System, seções 9 e 10) —— */
   --ds-trilho:#D6D5D0; --ds-bola:#FFFFFF;
   /* —— aviso (âmbar) e realce claro das sombras antigas (some no escuro) —— */
@@ -39,6 +41,7 @@
   --ds-busca-fundo:rgba(118,118,128,.12);
   /* —— tamanhos (G3 não alterou tamanhos: barra 32 / campo 40 desktop; celular barra 44 / campo 48) —— */
   --ds-h-botao:32px; --ds-h-campo:40px; --ds-h-compacto:32px; --ds-h-icone:32px;
+  --ds-h-botao-grande:56px;      /* ação flutuante da tela no celular (D-PROD-496), igual ao + das listas */
   /* —— raios —— */
   --ds-r-campo:14px; --ds-r-pill:999px; --ds-r-card:16px; --ds-r-card-desktop:22px; --ds-r-menu:14px;
   --ds-r-painel:20px; --ds-r-janela:28px; --ds-r-header:24px; --ds-r-nav:18px; --ds-r-header-cel:22px; --ds-r-barra-baixo:28px; --ds-r-check:6px;
@@ -63,6 +66,7 @@
   --ds-fonte:Inter,"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --ds-tracking:-0.011em;
   --ds-t-tela:20px; --ds-t-secao:16px; --ds-t-corpo:14px; --ds-t-botao:13px; --ds-t-rotulo:12px; --ds-t-mini:11px; --ds-t-campo-mobile:16px; --ds-t-botao-barra:16px;
+  --ds-t-botao-toque:15px;       /* letra do botão com rótulo no celular (D-PROD-496) */
   --ds-peso-rotulo:600; --ds-peso-valor:550; --ds-peso-salvar:700; --ds-peso-botao:600;
   /* —— movimento —— */
   --ds-dur:120ms;
@@ -85,6 +89,7 @@
   --ds-acento:#40DE63; --ds-acento-hover:#5AE67A; --ds-acento-texto:#5AE67A; --ds-acento-sobre:#0B2412; --ds-acento-anel:rgba(64,222,99,.30);
   --ds-erro:#F87171; --ds-erro-anel:rgba(248,113,113,.22); --ds-aviso:#FBBF24; --ds-info:#60A5FA;
   --ds-botao-hover:#222221; --ds-erro-fundo:#2A1716; --ds-erro-borda:#5C2B2B; --ds-acento-press:#36CF59;
+  --ds-anel-neutro:rgba(255,255,255,.12); --ds-botao-off:#2C2C2A; --ds-botao-off-texto:#74736C;
   --ds-trilho:#4A4A45; --ds-bola:#F2F2F0;
   --ds-s1:0 1px 3px rgba(0,0,0,.40); --ds-s-campo:0 1px 2px rgba(0,0,0,.35); --ds-s-barra:0 4px 16px rgba(0,0,0,.35); --ds-s-header:0 6px 20px rgba(0,0,0,.40);
   --ds-s-barra-baixo:0 8px 24px rgba(0,0,0,.50); --ds-s2:0 8px 24px rgba(0,0,0,.55); --ds-s3:0 12px 32px rgba(0,0,0,.60);

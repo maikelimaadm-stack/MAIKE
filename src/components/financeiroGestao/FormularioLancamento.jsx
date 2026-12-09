@@ -635,7 +635,7 @@ export default function FormularioLancamento({
                   type="submit"
                   disabled={ocupado || readOnly}
                   data-testid="botao-salvar-correcao"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="ds-botao ds-botao--principal inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
                   <Save size={16} aria-hidden /> Salvar alterações
                 </button>
@@ -655,7 +655,7 @@ export default function FormularioLancamento({
                   onClick={pedirConfirmacao}
                   disabled={ocupado || confirmarBloqueado}
                   data-testid="botao-confirmar-lancamento"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="ds-botao ds-botao--principal inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
                   <CheckCircle2 size={16} aria-hidden /> Confirmar lançamento
                 </button>
@@ -666,7 +666,7 @@ export default function FormularioLancamento({
                   onClick={onDescartar}
                   disabled={ocupado}
                   data-testid="botao-descartar-rascunho"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-red-300 bg-white px-4 text-[13px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+                  className="ds-botao ds-botao--perigo inline-flex min-h-10 items-center gap-1.5 rounded-full border border-red-300 bg-white px-4 text-[13px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
                 >
                   <Trash2 size={16} aria-hidden /> Descartar rascunho
                 </button>

@@ -1419,7 +1419,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
   const desenhaAreaOuLinha = tipoDesenho === "area" || tipoDesenho === "linha";
   const fechadoParaMedir = tipoDesenho === "area" && (drawingClosed || !!itemEditando);
   const botaoModo = (ativo) =>
-    `h-11 min-w-[44px] px-2 text-xs font-semibold rounded-md border shadow-sm ${ativo ? "bg-slate-900 text-white border-slate-900 hover:bg-slate-800" : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"}`;
+    `ds-botao ds-botao--secundario ds-botao--mapa h-11 min-w-[44px] px-2 text-xs font-semibold rounded-md border shadow-sm ${ativo ? "bg-slate-900 text-white border-slate-900 hover:bg-slate-800" : "bg-white text-slate-800 border-slate-300 hover:bg-slate-100"}`;
 
   return (
     <div className="fixed inset-0 z-50 bg-white mk-desenho-cadastro">
@@ -1449,7 +1449,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
               <Button type="button" variant="outline" size="sm" className="h-10" onClick={() => setConfirmarSaida(false)}>
                 Voltar ao desenho
               </Button>
-              <Button type="button" size="sm" className="h-10 bg-red-600 text-white hover:bg-red-700" onClick={() => { setConfirmarSaida(false); onCancelar?.(); }}>
+              <Button type="button" size="sm" className="ds-botao--perigo h-10 bg-red-600 text-white hover:bg-red-700" onClick={() => { setConfirmarSaida(false); onCancelar?.(); }}>
                 Descartar
               </Button>
             </div>
@@ -1461,7 +1461,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
           aria-label="Fechar editor"
           variant="secondary"
           size="icon"
-          className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-secondary-foreground mk-editor-fechar absolute top-1 left-1 z-20 h-7 w-7 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
+          className="ds-botao--mapa inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-secondary-foreground mk-editor-fechar absolute top-1 left-1 z-20 h-7 w-7 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
         >
           <X className="w-6 h-6 text-slate-700" />
         </Button>
@@ -1472,7 +1472,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
             size="sm"
             aria-pressed={basemap.basemapId === BASEMAP_IDS.RUAS}
             onClick={() => trocarBasemap(BASEMAP_IDS.RUAS)}
-            className="w-9 bg-background text-[hsl(var(--foreground))] px-7 text-xs font-medium rounded-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input shadow-sm hover:bg-accent hover:text-accent-foreground active:bg-black active:text-white h-7"
+            className="ds-botao--secundario ds-botao--mapa w-9 max-md:w-auto bg-background text-[hsl(var(--foreground))] px-7 max-md:px-3.5 text-xs font-medium rounded-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input shadow-sm hover:bg-accent hover:text-accent-foreground active:bg-black active:text-white h-7"
           >
             Mapa
           </Button>
@@ -1483,7 +1483,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
             disabled={basemap.status === "carregando"}
             onClick={() => trocarBasemap(BASEMAP_IDS.SATELITE)}
             title="Satélite"
-            className="w-9 bg-background text-[hsl(var(--foreground))] px-7 text-xs font-medium rounded-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input shadow-sm hover:bg-accent hover:text-accent-foreground active:bg-black active:text-white h-7"
+            className="ds-botao--secundario ds-botao--mapa w-9 max-md:w-auto bg-background text-[hsl(var(--foreground))] px-7 max-md:px-3.5 text-xs font-medium rounded-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input shadow-sm hover:bg-accent hover:text-accent-foreground active:bg-black active:text-white h-7"
           >
             Satélite
           </Button>
@@ -1491,7 +1491,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
             variant="secondary"
             size="icon"
             onClick={() => minhaLocalizacao.localizar()}
-            className="w-9 bg-background text-[hsl(var(--foreground))] px-3 text-xs font-medium rounded-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input shadow-sm hover:bg-accent hover:text-accent-foreground active:bg-black active:text-white h-7"
+            className="ds-botao--mapa w-9 bg-background text-[hsl(var(--foreground))] px-3 text-xs font-medium rounded-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input shadow-sm hover:bg-accent hover:text-accent-foreground active:bg-black active:text-white h-7"
             aria-label="Centralizar na minha localização"
             title="Minha localização"
           >
@@ -1501,7 +1501,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
             variant="outline"
             size="sm"
             onClick={() => setSnappingEnabled(!snappingEnabled)}
-            className="w-9 bg-background text-[hsl(var(--foreground))] px-3 text-xs font-medium rounded-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input shadow-sm hover:bg-accent hover:text-accent-foreground active:bg-black active:text-white h-7"
+            className="ds-botao--icone ds-botao--mapa w-9 bg-background text-[hsl(var(--foreground))] px-3 text-xs font-medium rounded-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input shadow-sm hover:bg-accent hover:text-accent-foreground active:bg-black active:text-white h-7"
             title={snappingEnabled ? "Ímã ativado (Alt suspende)" : "Ímã desativado"}
             aria-label="Alternar ímã"
             aria-pressed={snappingEnabled}
@@ -1513,7 +1513,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
               variant="outline"
               size="sm"
               onClick={() => setReguaAtiva((v) => !v)}
-              className="w-9 bg-background px-3 text-xs h-7 border border-input shadow-sm"
+              className="ds-botao--icone ds-botao--mapa w-9 bg-background px-3 text-xs h-7 border border-input shadow-sm"
               title={reguaAtiva ? "Régua ativada" : "Régua desativada"}
               aria-label="Alternar régua"
               aria-pressed={reguaAtiva}
@@ -1587,7 +1587,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
                 aria-pressed={miraAtiva}
                 aria-label="Mira no centro"
                 title="Mira no centro: mova o mapa e toque em Marcar aqui"
-                className={`flex h-11 w-11 items-center justify-center rounded-full border shadow-sm ${miraAtiva ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-800"}`}
+                className={`ds-botao ds-botao--icone ds-botao--secundario ds-botao--mapa flex h-11 w-11 items-center justify-center rounded-full border shadow-sm ${miraAtiva ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-800"}`}
               >
                 <Crosshair className="h-6 w-6" aria-hidden="true" />
               </button>
@@ -1597,7 +1597,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
                 aria-pressed={seguindo}
                 aria-label="Seguir minha posição"
                 title={seguindo ? "Seguindo a sua posição (arraste o mapa para parar)" : "Seguir minha posição"}
-                className={`flex h-11 w-11 items-center justify-center rounded-full border shadow-sm ${seguindo ? "border-blue-700 bg-blue-600 text-white" : "border-slate-300 bg-white text-blue-700"}`}
+                className={`ds-botao ds-botao--icone ds-botao--secundario ds-botao--mapa flex h-11 w-11 items-center justify-center rounded-full border shadow-sm ${seguindo ? "border-blue-700 bg-blue-600 text-white" : "border-slate-300 bg-white text-blue-700"}`}
               >
                 <Navigation className="h-5 w-5" aria-hidden="true" style={minhaLocalizacao.rumo != null ? { transform: `rotate(${minhaLocalizacao.rumo - 45}deg)` } : undefined} />
               </button>
@@ -1626,7 +1626,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
                 aria-label="Usar minha localização"
                 title="Usar minha localização"
                 data-mk-usar-localizacao=""
-                className="absolute right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl active:bg-blue-700"
+                className="ds-botao ds-botao--icone ds-botao--principal ds-botao--grande absolute right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl active:bg-blue-700"
                 style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 6.5rem)" }}
               >
                 <LocateFixed className="h-8 w-8" aria-hidden="true" />
@@ -1643,7 +1643,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
                       role="radio"
                       aria-checked={tipoDesenho === t}
                       onClick={() => { if (tipoDesenho !== t) onTrocarMedida?.(/** @type {'area'|'linha'} */ (t)); }}
-                      className={`h-10 min-w-[96px] rounded-full px-4 text-sm font-bold ${tipoDesenho === t ? "bg-slate-900 text-white" : "text-slate-700"}`}
+                      className={`ds-botao ds-botao--secundario h-10 min-w-[96px] rounded-full px-4 text-sm font-bold ${tipoDesenho === t ? "bg-slate-900 text-white" : "text-slate-700"}`}
                     >
                       {rotulo}
                     </button>
@@ -1657,7 +1657,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
                     onClick={marcarNaMira}
                     disabled={!acaoMira.acao}
                     data-mk-marcar-aqui=""
-                    className="mb-1 h-14 min-w-[200px] rounded-full bg-emerald-600 px-6 text-base font-bold text-white shadow-xl active:bg-emerald-700 disabled:bg-slate-400"
+                    className="ds-botao ds-botao--principal ds-botao--grande mb-1 h-14 min-w-[200px] rounded-full bg-emerald-600 px-6 text-base font-bold text-white shadow-xl active:bg-emerald-700 disabled:bg-slate-400"
                   >
                     {acaoMira.rotulo}
                   </button>
@@ -1706,7 +1706,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-7 px-3 text-xs border-red-300 text-red-700"
+                    className="ds-botao--perigo h-7 px-3 text-xs border-red-300 text-red-700"
                     onClick={removerVerticeSelecionado}
                   >
                     Remover ponto

@@ -322,7 +322,7 @@ export default function AcoesTarefa({ tarefa, acesso, onFeito, pedidoDeCancelar 
                 disabled={ocupado}
                 className={
                   aberta === "cancelar"
-                    ? "h-14 rounded-xl bg-red-600 text-lg font-bold text-white hover:bg-red-700 [&_svg]:size-6"
+                    ? "ds-botao--perigo h-14 rounded-xl bg-red-600 text-lg font-bold text-white hover:bg-red-700 [&_svg]:size-6"
                     : "h-14 rounded-xl bg-emerald-600 text-lg font-bold text-white hover:bg-emerald-700 [&_svg]:size-6"
                 }
               >

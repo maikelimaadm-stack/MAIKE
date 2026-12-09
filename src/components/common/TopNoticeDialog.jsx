@@ -53,13 +53,13 @@ export default function TopNoticeDialog({
                 type="button"
                 onClick={handleConfirm}
                 title={confirmText}
-                className={iconButtonClass}
+                className={`ds-botao--icone ${iconButtonClass}`}
                 aria-label={confirmText}
               >
                 <Check className="w-4 h-4" />
               </Button>
             ) : null}
-            <Button type="button" onClick={() => onOpenChange?.(false)} title="Fechar" className={iconButtonClass}>
+            <Button type="button" onClick={() => onOpenChange?.(false)} title="Fechar" className={`ds-botao--secundario ds-botao--icone ${iconButtonClass}`}>
               <X className="w-4 h-4" />
             </Button>
           </div>

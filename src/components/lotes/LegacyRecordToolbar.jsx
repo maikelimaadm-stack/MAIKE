@@ -100,7 +100,7 @@ export default function LegacyRecordToolbar({
             variant="ghost"
             size="icon"
             onClick={onNew}
-            className="h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-emerald-200 bg-emerald-500 hover:bg-emerald-600 text-white shadow-none transition-colors"
+            className="ds-botao--principal h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-emerald-200 bg-emerald-500 hover:bg-emerald-600 text-white shadow-none transition-colors"
           >
             <Plus className="w-4 h-4" />
           </Button>
@@ -114,6 +114,7 @@ export default function LegacyRecordToolbar({
               variant="ghost"
               size="icon"
               onClick={onToggleFilter}
+              aria-pressed={Boolean(filterOpen || filterActive)}
               className={
                 filterOpen || filterActive
                   ? "relative h-8 w-9 rounded-none border-y-0 border-l-0 border-r border-red-300 bg-red-500 hover:bg-red-600 text-white shadow-none transition-colors"

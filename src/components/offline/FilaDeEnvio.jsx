@@ -23,7 +23,7 @@ const SITUACAO = {
 const ICONE = { aguardando: Clock, confirmando: Loader2, esperando: Hourglass, atencao: AlertTriangle };
 
 /** Botão de ação do item: pequeno, para os três caberem numa linha no celular. */
-const ACAO = 'inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 disabled:opacity-50';
+const ACAO = 'ds-botao inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 max-md:px-3.5 py-1 text-xs font-medium text-slate-700 disabled:opacity-50';
 
 /**
  * D-PROD-295 / D-PROD-328 — "Envio": a FILA ÚNICA do que foi feito sem internet e ainda não chegou ao sistema,
@@ -130,18 +130,18 @@ export default function FilaDeEnvio() {
                   </dl>
                 )}
 
-                {/* Ações compactas numa linha só (cabem no celular): Ver detalhes · Excluir · Tentar de novo. */}
-                <div className="mt-1.5 flex items-center justify-end gap-1">
-                  <button type="button" className={ACAO} aria-expanded={mostrando} onClick={() => setAberto(mostrando ? null : item.id)}>
+                {/* Ações da linha: Ver detalhes · Excluir · Tentar de novo. No celular têm a altura de toque e passam para a linha de baixo quando não cabem. */}
+                <div className="mt-1.5 flex max-md:flex-wrap items-center justify-end gap-1 max-md:gap-2">
+                  <button type="button" className={`${ACAO} ds-botao--secundario`} aria-expanded={mostrando} onClick={() => setAberto(mostrando ? null : item.id)}>
                     {mostrando ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
                     {mostrando ? 'Fechar detalhes' : 'Ver detalhes'}
                   </button>
-                  <button type="button" className={`${ACAO} text-red-700`} disabled={ocupado} onClick={() => excluir(item)}>
+                  <button type="button" className={`${ACAO} ds-botao--perigo text-red-700`} disabled={ocupado} onClick={() => excluir(item)}>
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Excluir
                   </button>
                   {item.podeTentar && (
-                    <button type="button" className={`${ACAO} border-emerald-600 text-emerald-700`} disabled={ocupado || fila.enviando} onClick={() => executar(() => tentarEnviarDeNovo(item.id))}>
+                    <button type="button" className={`${ACAO} ds-botao--secundario border-emerald-600 text-emerald-700`} disabled={ocupado || fila.enviando} onClick={() => executar(() => tentarEnviarDeNovo(item.id))}>
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                       Tentar de novo
                     </button>

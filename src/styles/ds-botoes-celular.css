@@ -1,0 +1,306 @@
+/* Design System G3 — família única dos botões no celular (D-PROD-496).
+ *
+ * Até 767px de largura (o mesmo corte dos tokens do celular) todo botão com rótulo tem a mesma altura, a mesma forma e
+ * um de quatro papéis. O desenho é o que o proprietário já aprovou no par Cancelar/Salvar do cadastro:
+ *   - principal: verde do sistema com o brilho do Salvar, letra escura (--ds-acento-sobre);
+ *   - secundário: branco, borda fina, a sombra do Cancelar;
+ *   - perigo: vermelho claro com letra e borda vermelhas;
+ *   - texto: só a letra verde, sem caixa.
+ * Quem entra: <Button> (a variante diz o papel: `ds-botao--*`), os botões do motor (`tb-btn` verde, cinza e vermelho)
+ * fora da barra de ferramentas da lista, os do lançamento (`mk-ll__btn`), os da página de detalhes (`mk-dp-botao`,
+ * `mk-dp-hist__botao`), os "Restaurar padrão" das configurações e os `<button>` soltos que levam `ds-botao`.
+ * Redondo (`ds-botao--icone`): 44px, a mesma borda e a mesma sombra dos redondos do topo; os redondos que o sistema já
+ * tinha (topo, folhas e janelas) ficam todos com esses mesmos 44px.
+ *
+ * Ao tocar a cor continua cheia: o botão afunda, ganha um anel de luz e volta com mola. Nada de opacidade nem de
+ * desfoque. Desativado também é sólido (cinza), sem transparência.
+ *
+ * No computador nada disto vale: as regras ficam todas dentro do @media. Mesma técnica das outras folhas do DS:
+ * cinco ids num :not() vencem os CSS antigos. Sem cor literal: só var(--ds-*) e os tokens --b1-btn-* do par
+ * Cancelar/Salvar (o brilho do Salvar mora lá).
+ */
+
+@media (max-width: 767px) {
+  /* ── 1. Forma: uma altura, uma forma, uma letra ───────────────────────────────────────── */
+  :where(
+    .mk-ui-button,
+    .ds-botao,
+    .tb-btn:not(.tb-btn-icon):not(.mg-act-ic):not(.mg-toolbar *),
+    .mk-ll__btn,
+    .mk-editor-escolha__ok,
+    .mk-config-restore,
+    .mk-colcfg__restaurar,
+    .mk-dp-botao,
+    .mk-dp-hist__botao
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    box-sizing: border-box !important;
+    height: var(--ds-h-botao) !important;
+    min-height: var(--ds-h-botao) !important;
+    min-width: var(--ds-h-botao) !important;
+    border-radius: var(--ds-r-pill) !important;
+    font-size: var(--ds-t-botao-toque) !important;
+    line-height: 1.2 !important;
+    font-weight: var(--ds-peso-botao) !important;
+    letter-spacing: var(--ds-tracking) !important;
+    text-decoration: none !important;
+    opacity: 1 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  /* ── 2. Os quatro papéis ──────────────────────────────────────────────────────────────── */
+  /* principal: a ação da tela */
+  :where(
+    .ds-botao--principal,
+    .tb-btn:is(.tb-btn-green, .mg-act-salvar, .mg-act-novo):not(.tb-btn-icon):not(.mg-act-ic):not(.mg-toolbar *),
+    .mk-ll__btn--verde,
+    .mk-editor-escolha__ok,
+    .mk-dp-botao--verde
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background-color: var(--b1-btn-salvar-bg) !important;
+    background-image: var(--b1-btn-salvar-grad) !important;
+    border: 1px solid transparent !important;
+    color: var(--b1-btn-salvar-cor) !important;
+    box-shadow: var(--b1-btn-salvar-sombra) !important;
+    font-weight: var(--ds-peso-salvar) !important;
+  }
+  /* secundário: cancelar, voltar, fechar, escolher */
+  :where(
+    .ds-botao--secundario,
+    .tb-btn:not(.tb-btn-green):not(.tb-btn-red):not(.tb-btn-icon):not(.mg-act-ic):not(.mg-act-novo):not(.mg-act-salvar):not(.mg-toolbar *),
+    .mk-ll__btn--cinza,
+    .mk-config-restore,
+    .mk-colcfg__restaurar,
+    .mk-dp-botao--branco,
+    .mk-dp-hist__botao
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background-color: var(--b1-btn-cancelar-bg) !important;
+    background-image: none !important;
+    border: 1px solid var(--b1-btn-cancelar-borda) !important;
+    color: var(--b1-btn-cancelar-cor) !important;
+    box-shadow: var(--b1-btn-cancelar-sombra) !important;
+  }
+  /* perigo: excluir, descartar, remover, cancelar um lançamento */
+  :where(
+    .ds-botao--perigo,
+    .tb-btn.tb-btn-red:not(.tb-btn-icon):not(.mg-act-ic):not(.mg-toolbar *),
+    .mk-ll__btn--ambar
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background-color: var(--ds-erro-fundo) !important;
+    background-image: none !important;
+    border: 1px solid var(--ds-erro-borda) !important;
+    color: var(--ds-erro) !important;
+    box-shadow: var(--b1-btn-cancelar-sombra) !important;
+  }
+  /* texto: ação de apoio, só a letra */
+  :where(.ds-botao--texto):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background-color: transparent !important;
+    background-image: none !important;
+    border: 1px solid transparent !important;
+    color: var(--ds-acento-texto) !important;
+    box-shadow: none !important;
+  }
+  /* o desenho dentro do botão segue a cor da letra (os CSS antigos pintavam de branco sobre o verde) */
+  :where(
+    .ds-botao--principal,
+    .ds-botao--secundario,
+    .ds-botao--perigo,
+    .ds-botao--texto,
+    .tb-btn:not(.tb-btn-icon):not(.mg-act-ic):not(.mg-toolbar *),
+    .mk-ll__btn,
+    .mk-editor-escolha__ok,
+    .mk-config-restore,
+    .mk-colcfg__restaurar
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) > svg {
+    color: currentColor !important;
+    stroke: currentColor !important;
+  }
+
+  /* ── 3. Redondos ──────────────────────────────────────────────────────────────────────── */
+  :where(.ds-botao--icone):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    width: var(--ds-h-icone) !important;
+    min-width: var(--ds-h-icone) !important;
+    height: var(--ds-h-icone) !important;
+    min-height: var(--ds-h-icone) !important;
+    padding: 0 !important;
+    flex-shrink: 0 !important;
+  }
+  :where(.ds-botao--icone.ds-botao--secundario):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-color: var(--b1-btn-redondo-borda) !important;
+    box-shadow: var(--b1-btn-redondo-sombra) !important;
+  }
+  :where(.ds-botao--icone.ds-botao--principal):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    box-shadow: var(--b1-btn-redondo-salvar-sombra) !important;
+  }
+  /* os redondos que o sistema já tinha (topo, folhas, janelas): o mesmo tamanho em qualquer tela */
+  :where(.mk-mhdr__round, .mk-sheet__close, .mk-sheet__new, .mk-ll-dlg__redondo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    width: var(--ds-h-icone) !important;
+    min-width: var(--ds-h-icone) !important;
+    height: var(--ds-h-icone) !important;
+    min-height: var(--ds-h-icone) !important;
+  }
+  :where(.mk-sheet__close):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border: 1px solid var(--b1-btn-redondo-borda) !important;
+    box-shadow: var(--b1-btn-redondo-sombra) !important;
+  }
+  /* a ação flutuante da tela (como o + das listas): 56px */
+  :where(.ds-botao--grande):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    height: var(--ds-h-botao-grande) !important;
+    min-height: var(--ds-h-botao-grande) !important;
+    min-width: var(--ds-h-botao-grande) !important;
+    font-size: var(--ds-t-botao-barra) !important;
+    box-shadow: var(--ds-s-flutuante) !important;
+  }
+  :where(.ds-botao--grande.ds-botao--icone):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    width: var(--ds-h-botao-grande) !important;
+  }
+  /* sobre o mapa: flutua com a sombra do cromo do mapa; ligado, fica verde como os redondos do Mapa Geral */
+  :where(.ds-botao--mapa):not(.ds-botao--principal):not(.ds-botao--perigo):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    border-color: transparent !important;
+    box-shadow: var(--ds-s-flutuante) !important;
+  }
+  :where(.ds-botao--mapa)[aria-pressed="true"]:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background-color: var(--ds-acento) !important;
+    border-color: transparent !important;
+    color: var(--ds-acento-sobre) !important;
+  }
+  /* o + e o ✓ verdes das folhas e dos filtros: desenho escuro sobre o verde, como o ✓ do topo */
+  :where(.mk-sheet__new, .mk-btn-ok, .tb-btn.tb-btn-icon.tb-btn-green):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3),
+  :where(.mk-sheet__new, .mk-btn-ok, .tb-btn.tb-btn-icon.tb-btn-green):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) :where(svg, svg *) {
+    color: var(--ds-acento-sobre) !important;
+    stroke: var(--ds-acento-sobre) !important;
+  }
+
+  /* ── 4. Escolhido (botão de liga/desliga): cinza do sistema, sem virar a ação principal ─── */
+  :where(.ds-botao--secundario):is([aria-pressed="true"], [aria-checked="true"]):not(.ds-botao--mapa):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background-color: var(--ds-superficie-3) !important;
+    border-color: var(--ds-borda-hover) !important;
+    color: var(--ds-texto) !important;
+    font-weight: 650 !important;
+  }
+
+  /* ── 5. Desativado: sólido, sem transparência ─────────────────────────────────────────── */
+  :where(
+    .mk-ui-button,
+    .ds-botao,
+    .tb-btn:not(.tb-btn-icon):not(.mg-act-ic):not(.mg-toolbar *),
+    .mk-ll__btn,
+    .mk-editor-escolha__ok,
+    .mk-config-restore,
+    .mk-colcfg__restaurar,
+    .mk-dp-botao,
+    .mk-dp-hist__botao
+  ):disabled:not(.ds-botao--texto):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background-color: var(--ds-botao-off) !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    color: var(--ds-botao-off-texto) !important;
+    box-shadow: none !important;
+  }
+  :where(.ds-botao--texto):disabled:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    color: var(--ds-botao-off-texto) !important;
+  }
+
+  /* ── 6. Ao tocar: afunda, ganha o anel de luz e volta com mola (a cor continua cheia) ─── */
+  /* O + das listas (.mk-dial__fab) fica fora da troca de transição: o mesmo transform que afunda o botão também o
+     esconde ao rolar (D-PROD-464), e a volta dele não pode mudar. Ele mantém o afundar que já tinha e ganha o anel de
+     luz e o brilho, mais abaixo. */
+  :where(
+    .mk-ui-button,
+    .ds-botao,
+    .tb-btn:not(.mg-toolbar *),
+    .mk-ll__btn,
+    .mk-editor-escolha__ok,
+    .mk-config-restore,
+    .mk-colcfg__restaurar,
+    .mk-dp-botao,
+    .mk-dp-hist__botao,
+    .mk-sheet__new,
+    .mk-sheet__close,
+    .mk-mhdr__round,
+    .mk-ll-dlg__redondo
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    transition:
+      scale 340ms cubic-bezier(0.3, 1.45, 0.45, 1),
+      transform 340ms cubic-bezier(0.3, 1.45, 0.45, 1),
+      box-shadow 260ms ease,
+      filter 260ms ease,
+      background-color var(--ds-dur) ease !important;
+  }
+  :where(
+    .mk-ui-button,
+    .ds-botao,
+    .tb-btn:not(.mg-toolbar *),
+    .mk-ll__btn,
+    .mk-editor-escolha__ok,
+    .mk-config-restore,
+    .mk-colcfg__restaurar,
+    .mk-dp-botao,
+    .mk-dp-hist__botao,
+    .mk-sheet__new,
+    .mk-sheet__close,
+    .mk-mhdr__round,
+    .mk-ll-dlg__redondo
+  ):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    transition-duration: 110ms !important;
+    transition-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1) !important;
+    filter: brightness(1.06) !important;
+    box-shadow: 0 0 0 6px var(--ds-anel-neutro), var(--b1-btn-cancelar-sombra) !important;
+  }
+  /* só os que não tinham o "afunda" dos CSS antigos (que já encolhem pelo transform) */
+  :where(.mk-ui-button, .ds-botao, .mk-ll__btn, .mk-editor-escolha__ok, .mk-config-restore, .mk-colcfg__restaurar, .mk-dp-hist__botao):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    scale: 0.96;
+  }
+  :where(
+    .ds-botao--principal,
+    .tb-btn:is(.tb-btn-green, .mg-act-salvar, .mg-act-novo):not(.mg-toolbar *),
+    .mk-ll__btn--verde,
+    .mk-editor-escolha__ok,
+    .mk-dp-botao--verde,
+    .mk-sheet__new,
+    .mk-btn-ok,
+    .mk-mhdr__round--salvar,
+    .mk-ll-dlg__redondo--salvar,
+    .mk-dial__fab
+  ):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    box-shadow: 0 0 0 6px var(--ds-acento-anel), var(--b1-btn-salvar-sombra) !important;
+  }
+  :where(.ds-botao--perigo, .tb-btn.tb-btn-red:not(.mg-toolbar *), .mk-ll__btn--ambar):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    box-shadow: 0 0 0 6px var(--ds-erro-anel), var(--b1-btn-cancelar-sombra) !important;
+  }
+  :where(.ds-botao--texto):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    background-color: var(--ds-acento-anel) !important;
+    box-shadow: none !important;
+  }
+  /* o + das listas: o anel verde vem da regra dos verdes; aqui, só o brilho. Aberto (✕ escuro), o anel é o neutro */
+  :where(.mk-dial__fab):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    filter: brightness(1.06) !important;
+  }
+  :where(.mk-dial.is-open .mk-dial__fab):active:not(:disabled):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    box-shadow: 0 0 0 6px var(--ds-anel-neutro), var(--ds-s-flutuante) !important;
+  }
+}
+
+/* ── 7. Quem pediu menos movimento: sem mola e sem encolher (o anel de luz continua) ───── */
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  :where(
+    .mk-ui-button,
+    .ds-botao,
+    .tb-btn:not(.mg-toolbar *),
+    .mk-ll__btn,
+    .mk-editor-escolha__ok,
+    .mk-config-restore,
+    .mk-colcfg__restaurar,
+    .mk-dp-botao,
+    .mk-dp-hist__botao,
+    .mk-sheet__new,
+    .mk-sheet__close,
+    .mk-mhdr__round,
+    .mk-ll-dlg__redondo
+  ):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    transition: none !important;
+    scale: none !important;
+  }
+}

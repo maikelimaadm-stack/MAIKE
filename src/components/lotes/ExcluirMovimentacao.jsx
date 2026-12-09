@@ -578,7 +578,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
           type="button"
           variant="outline"
           size="sm"
-          className={`h-8 text-xs ${estado.destrutivo && estado.habilitado ? "text-red-700" : "text-slate-500"}`}
+          className={`h-8 text-xs ${estado.destrutivo ? "ds-botao--perigo " : ""}${estado.destrutivo && estado.habilitado ? "text-red-700" : "text-slate-500"}`}
           disabled={!estado.habilitado}
           aria-describedby={estado.motivo ? idMotivo : undefined}
           onClick={(ev) => {
@@ -594,7 +594,7 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 text-xs text-slate-600"
+            className="ds-botao--texto h-8 text-xs text-slate-600"
             onClick={(ev) => {
               ev.preventDefault();
               ev.stopPropagation();

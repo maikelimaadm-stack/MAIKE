@@ -429,7 +429,7 @@ export default function SelecaoDepositoMapa({ cochoCoords, depositoSelecionadoId
           variant="secondary"
           size="icon"
           aria-label="Fechar seleção de depósito"
-          className="absolute left-4 z-20 h-12 w-12 rounded-full bg-white/90 shadow-lg backdrop-blur-sm hover:bg-white"
+          className="ds-botao--mapa absolute left-4 z-20 h-12 w-12 rounded-full bg-white/90 shadow-lg backdrop-blur-sm hover:bg-white"
           style={{ top: "max(1rem, env(safe-area-inset-top))" }}
         >
           <X className="h-6 w-6 text-slate-700" />
