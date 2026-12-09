@@ -13908,7 +13908,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário, com a D-PROD-475 no ar: "essas estimativas como vamos controlar… eu tenho um menu chamado estações e como ficaria essa conta?"; "não seria melhor uma opção de verde ou seco ou mais ou menos"; "essa tabela da Embrapa não dá certo, porque tem regiões que são chuvosas o ano diferente"; "incluir uma lista pré-cadastrada no sistema de cada situação lá no cadastro de cultura e não buscar da fonte da Embrapa… se o usuário quiser calibrar é só ele editar"; "pode começar" · **Migration:** `20261216100000_cultura_situacao` (só EXPAND: 3 colunas anuláveis no `CADCULTURAS`) · **Servidor:** muda (a cultura lê e grava os 3 números; a lista de referência traz os números e completa as culturas que já existem) · **Build novo do app:** não precisa (chega pela atualização automática)
 
-> **Numeração:** esta missão começou como D-PROD-488, que a PR #583 (iPhone, o Salvar verde) levou para a `main`; depois a D-PROD-489 ficou com a PR #584 (Atividades, produtos previstos no Planejamento), já na `main`. A D-PROD-487 é da PR #582 (a estimada só depois da 1ª medição), já na `main`. `node scripts/dev/proxima-decisao.mjs` indica D-PROD-490: esta é a **D-PROD-490**. A D-PROD-491 (PR #586, a barra das listas no modelo do iPhone), a D-PROD-494 (PR #588), a D-PROD-495 (PR #589), a D-PROD-496 (PR #590), a D-PROD-497 (PR #591) e a D-PROD-498 (PR #592) entraram na `main` antes desta e deixaram o marcador em D-PROD-499, que não muda. Conferido de novo em 2026-12-09: a D-PROD-490 segue livre na `main` (regra A5).
+> **Numeração:** esta missão começou como D-PROD-488, que a PR #583 (iPhone, o Salvar verde) levou para a `main`; depois a D-PROD-489 ficou com a PR #584 (Atividades, produtos previstos no Planejamento), já na `main`. A D-PROD-487 é da PR #582 (a estimada só depois da 1ª medição), já na `main`. `node scripts/dev/proxima-decisao.mjs` indica D-PROD-490: esta é a **D-PROD-490**. A D-PROD-491 (PR #586, a barra das listas no modelo do iPhone), a D-PROD-494 (PR #588), a D-PROD-495 (PR #589), a D-PROD-496 (PR #590), a D-PROD-497 (PR #591), a D-PROD-498 (PR #592) e a D-PROD-499 (PR #593) entraram na `main` antes desta e deixaram o marcador em D-PROD-500, que não muda. Conferido de novo em 2026-12-09: a D-PROD-490 segue livre na `main` (regra A5).
 
 - **O que estava errado:** pela D-PROD-470 e pela D-PROD-475, o crescimento de cada mês vinha de uma curva fixa no código (Brasil Central, sem adubo) e a época vinha da data: junho era seca em qualquer fazenda. Onde a chuva chega ou vai embora em outro mês, a conta errava o ano todo, e a fazenda não tinha como dizer como o capim está. O cadastro da cultura escondia 12 números de crescimento que ninguém sabe.
 - **Decisão 1 — a fazenda marca a situação do capim:**
@@ -14125,4 +14125,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/corCheiaCelularD498.test.js` (tokens cheios até 767px, barras do mapa, menu antigo, vidro na chave, pacote e menu do topo retirados). Ajustados: os testes que simulavam o pacote retirado e o T4 de `topoNativoIosD482` (o `useMenuDoTopo` saiu).
 - **Relatório:** [`MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md`](./MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-499 -->
+## D-PROD-499 — Sai o cadastro por GPS e o desenho antigo do cadastro; a data da "Excluir movimentação" fica formatada
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular, sobre "Nova área por GPS" (que abria com o painel do formulário por cima da captura): "Essa do gps você pode remover excluir isso porque hoje a gente tem o cadastro de ponto ou área direto no mapa". Limpeza final da padronização (D-PROD-494).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-499**, que é esta; o marcador passa a D-PROD-500. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **Decisão:**
+  1. **Saem do Cadastro do Mapa** as opções "Nova área por GPS", "Novo ponto por GPS" e "Nova linha por GPS" (em "Mais opções"). Área, ponto e linha nascem no editor do Mapa Geral (D-PROD-408), com a mira no celular e o clique no computador.
+  2. **Sai o desenho antigo do cadastro**, que só servia ao GPS desde a D-PROD-408: `MapaDesenho`, as capturas (`CapturaGPSPoligono`, `CapturaGPSPonto`), a gravação andando (`gravacaoCaminhando`) e as peças que só ele usava (`CursorEditorOverlay`, `useMinhaLocalizacaoNoEditor`, `useRumoDoAparelho`, `editorInteraction`, `editorModos`, `editorVisual`, `geojsonBuilders`, `miraDoEditor`, `snap`, `mk-cadastro-mapa.css`). Os formulários de área, ponto e linha deixam de abrir a captura.
+  3. **A janela "Excluir movimentação"** escreve a data no formato dia/mês/ano também quando o servidor manda a data com hora (antes saía o texto cru).
+- **Não muda:** o editor do Mapa Geral, a régua e o "Usar minha localização" do Mapa Geral, os formulários de área, ponto e linha, o servidor e o banco.
+- **R14 (paridade):** igual no app e no site; nada pergunta pelo aparelho.
+- **Build:** não precisa; chega pela atualização automática. Entra no build único do fim junto com o resto.
+- **Testes:** os que só testavam o desenho antigo saíram (7 arquivos e os roteiros de navegador que dirigiam as cenas dele); os que misturavam ficaram só com a parte viva. `cadastroNoEditorD408`, `cadastroMapaMotor` e `importarAreasDialog` agora conferem que não há opção por GPS. `gate:source-closure` sem arquivo solto.
+- **Relatório:** [`MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md`](./MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-500 -->

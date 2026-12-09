@@ -44,7 +44,6 @@ describe("D-PROD-498 — cor cheia no celular", () => {
 
   it("C2: barras do mapa com vidro próprio ficam cheias no celular", () => {
     const casos = [
-      "src/components/mapa/MapaDesenho.jsx",
       "src/components/mapa/SelecaoDepositoMapa.jsx",
       "src/components/mapa/SelecaoAreasMapa.jsx",
       "src/components/mapa/MapaLegenda.jsx",

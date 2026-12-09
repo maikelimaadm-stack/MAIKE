@@ -1,6 +1,5 @@
 /**
  * D-PROD-340 — fechar o cadastro do mapa não derruba o app; o "+" abre e volta sem a lista no meio.
- *  FC-01 fechar o editor (área nova, ponto marcado) com o mapa já removido não lança (antes: tela branca)
  *  FC-02 aberto pelo "+", a lista do cadastro nunca aparece (nem na ida nem na volta ao Mapa Geral)
  *  FC-03 o "+" fica dentro da coluna da direita, antes de Mover
  *
@@ -13,7 +12,7 @@
 import React, { useContext } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, act, fireEvent, screen } from '@testing-library/react';
+import { render, cleanup, act, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MobileSheetPortalCtx } from '@/components/common/MobileSheet';
 
@@ -92,38 +91,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   Object.defineProperty(navigator, 'geolocation', { configurable: true, value: geolocalizacaoOriginal });
-});
-
-/** O mapa falso "termina de carregar". */
-const carregarMapa = () => act(async () => { for (const f of capturado.aoCarregar.splice(0)) f(); await Promise.resolve(); });
-
-const abrirDesenhoDePonto = async () => {
-  const { default: MapaDesenho } = await import('@/components/mapa/MapaDesenho.jsx');
-  await act(async () => {
-    render(<QueryClientProvider client={qc}><MapaDesenho tipoDesenho="ponto" onSalvar={() => {}} onCancelar={() => {}} /></QueryClientProvider>);
-  });
-  await carregarMapa();
-};
-
-
-describe('D-PROD-340 — fechar o editor do cadastro', () => {
-  for (const tipo of ['area', 'linha']) {
-    it(`FC-01 fechar o editor de ${tipo} nova não lança (o mapa já foi removido)`, async () => {
-      const { default: MapaDesenho } = await import('@/components/mapa/MapaDesenho.jsx');
-      let r;
-      await act(async () => {
-        r = render(<QueryClientProvider client={qc}><MapaDesenho tipoDesenho={tipo} onSalvar={() => {}} onCancelar={() => {}} /></QueryClientProvider>);
-      });
-      await carregarMapa();
-      expect(() => act(() => { r.unmount(); })).not.toThrow();
-    });
-  }
-
-  it('FC-01 fechar o editor de ponto com o ponto marcado não lança', async () => {
-    await abrirDesenhoDePonto();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Usar minha localização' })); });
-    expect(() => act(() => { cleanup(); })).not.toThrow();
-  });
 });
 
 describe('D-PROD-340 — o "+" da aba Pontos', () => {

@@ -4,7 +4,7 @@
  *  N1. Regra pura: endereço de cada pedido, leitura (tipo/id desconhecidos = inválido, sem quebrar), a ação de
  *      permissão de cada um e a volta à aba de origem.
  *  N2. Cadastro do Mapa: "+ Novo" de cada aba e "Editar no mapa" de um registro levam ao editor do Mapa Geral no tipo
- *      certo; as capturas pelo GPS continuam no desenho do cadastro (`MapaDesenho`).
+ *      certo; nenhuma aba tem mais cadastro pelo GPS.
  *  N3. Editor com o pedido: já desenhando o tipo pedido; já editando a forma (enquadrada) do pasto e da linha; o ponto
  *      na mira; salvar ou fechar fecha o editor (o Mapa Geral volta ao cadastro); um desenho que não dá para editar
  *      avisa e fecha.
@@ -21,7 +21,6 @@ const svc = vi.hoisted(() => ({
   toastErro: vi.fn(),
   toastOk: vi.fn(),
   telas: /** @type {Record<string, any>} */ ({}),
-  desenho: /** @type {any} */ (null),
 }));
 
 vi.mock("@/hooks/useEmpresaSelecionadaId", () => ({ useEmpresaSelecionadaId: () => "emp-1" }));
@@ -64,12 +63,6 @@ vi.mock("@/components/mapa/cadastro/TelaCadastroMapa", () => ({
 vi.mock("@/components/mapa/cadastro/AcoesEmLoteAreas", () => ({ default: () => null }));
 vi.mock("@/components/mapa/importacaoAreas/ImportarAreasDialog", () => ({ default: () => null }));
 vi.mock("@/components/mapa/SelecaoAreasMapa", () => ({ default: () => null }));
-vi.mock("@/components/mapa/MapaDesenho", () => ({
-  default: (p) => {
-    svc.desenho = p;
-    return <div data-testid="desenho-gps">{p.tipoDesenho}</div>;
-  },
-}));
 
 import {
   ABA_DO_TIPO,
@@ -86,7 +79,6 @@ beforeEach(() => {
   svc.toastErro.mockReset();
   svc.toastOk.mockReset();
   svc.telas = {};
-  svc.desenho = null;
 });
 afterEach(() => {
   cleanup();
@@ -153,7 +145,6 @@ describe("N2 — D408 Cadastro do Mapa: + Novo e Editar no mapa vão ao editor d
     expect(tela, "a aba certa aberta").toBeTruthy();
     await act(async () => { tela.onNovo(); });
     expect(rota.atual).toBe(`/mapageral?editor=novo&tipo=${tipo}`);
-    expect(screen.queryByTestId("desenho-gps"), "o desenho antigo não abre").toBeNull();
   });
 
   it.each([
@@ -168,15 +159,11 @@ describe("N2 — D408 Cadastro do Mapa: + Novo e Editar no mapa vão ao editor d
     expect(rota.atual).toBe(`/mapageral?editor=editar&tipo=${tipo}&id=${id}`);
   });
 
-  it.each(["area", "ponto", "linha"])("a captura pelo GPS (%s) continua no desenho do cadastro", async (tipo) => {
+  it.each(["area", "ponto", "linha"])("a aba de %s não tem mais cadastro pelo GPS", async (tipo) => {
     await montar(`/mapacadastro?aba=${ABA_DO_TIPO[tipo]}`);
-    const gps = svc.telas[CHAVE[tipo]].acoes({ selecionados: [], registro: null }).find((a) => a.key === "gps");
-    await act(async () => { gps.onSelect(); });
-    expect(screen.getByTestId("desenho-gps").textContent).toBe(tipo);
-    expect(svc.desenho).toMatchObject({ tipoDesenho: tipo, usarGPS: true });
-    expect(rota.atual).toBe("/mapacadastro");
-    await act(async () => { svc.desenho.onCancelar(); });
-    expect(screen.getByText("lista do cadastro")).toBeTruthy();
+    const acoes = svc.telas[CHAVE[tipo]].acoes({ selecionados: [], registro: null });
+    expect(acoes.length, "a aba tem ações").toBeGreaterThan(0);
+    expect(acoes.find((a) => a.key === "gps")).toBeUndefined();
   });
 
   it("a volta do editor (`?aba=…`) cai na aba de origem e limpa o endereço", async () => {

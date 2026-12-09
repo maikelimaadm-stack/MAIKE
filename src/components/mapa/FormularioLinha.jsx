@@ -10,7 +10,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { Check, X } from "lucide-react";
-import CapturaGPSPoligono from "./CapturaGPSPoligono";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { comprimentoMetros, toPersistedCoords, parseVertices } from "@/lib/geografia";
 import LancField from "@/components/cadastro/base1/LancField";
@@ -32,7 +31,6 @@ export default function FormularioLinha({
   coordenadas,
   onSave = (gravada) => void gravada,
   onCancel = () => {},
-  usarGPS = false,
   item = null,
   layout = "painel",
   formId = FORMULARIO_LINHA_ID,
@@ -41,8 +39,7 @@ export default function FormularioLinha({
 }) {
   const registro = layout === "registro";
   const empresaSelecionadaId = useEmpresaSelecionadaId();
-  const [mostrarCapturaGPS, setMostrarCapturaGPS] = useState(usarGPS);
-  const [coordenadasGPS, setCoordenadasGPS] = useState(coordenadas);
+  const [coordenadasGPS] = useState(coordenadas);
   const [invalidFields, setInvalidFields] = useState([]);
   const [formData, setFormData] = useState({
     nome: item?.nome || "",
@@ -103,7 +100,6 @@ export default function FormularioLinha({
     onSalvandoChange?.(createLinhaMutation.isPending);
   }, [createLinhaMutation.isPending, onSalvandoChange]);
 
-  const handleCapturaGPS = (pontos) => { setCoordenadasGPS(pontos); setMostrarCapturaGPS(false); toast.success(`${pontos.length} pontos capturados via GPS!`); };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -111,10 +107,6 @@ export default function FormularioLinha({
     if (!formData.nome?.trim()) { setInvalidFields(['nome']); toast.error('Preencha o nome da linha.'); return; }
     createLinhaMutation.mutate({ nome: formData.nome.toUpperCase(), sigla: formData.sigla.toUpperCase(), tipo: formData.tipo, cor: formData.cor, observacoes: formData.observacoes?.toUpperCase() });
   };
-
-  if (mostrarCapturaGPS) {
-    return <CapturaGPSPoligono tipo="linha" onSalvar={handleCapturaGPS} onCancelar={() => { setMostrarCapturaGPS(false); if (usarGPS) onCancel(); }} />;
-  }
 
   return (
     <div className={registro ? "" : "mt-4"}>

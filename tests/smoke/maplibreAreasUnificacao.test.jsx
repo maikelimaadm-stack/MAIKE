@@ -2,94 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 
-// ───────────────────────────────────────────────────────── editorModos (D)
-import {
-  MODOS,
-  desenhoAlterado,
-  modoInicial,
-  podeAdicionarVertice,
-  podeEditarVertices,
-  podeMoverArea,
-  removerVertice,
-  segmentosDaRegua,
-  transladarPontos,
-  travarAngulo45,
-} from "@/lib/maplibre/editorModos.js";
-import { areaHectares, comprimentoMetros } from "@/lib/geografia";
-
-const quadrado = [
-  { lat: 0, lng: 0 },
-  { lat: 0, lng: 0.001 },
-  { lat: -0.001, lng: 0.001 },
-  { lat: -0.001, lng: 0 },
-];
-
-describe("D — máquina de estados do editor", () => {
-  it("D01/D03 — NAVEGAR nunca cria vértice; DESENHAR só com desenho aberto", () => {
-    expect(podeAdicionarVertice(MODOS.NAVEGAR, false)).toBe(false);
-    expect(podeAdicionarVertice(MODOS.EDITAR, false)).toBe(false);
-    expect(podeAdicionarVertice(MODOS.MOVER, false)).toBe(false);
-    expect(podeAdicionarVertice(MODOS.DESENHAR, false)).toBe(true);
-    expect(podeAdicionarVertice(MODOS.DESENHAR, true)).toBe(false);
-  });
-
-  it("modo inicial: novo desenho → DESENHAR; edição de área/linha → EDITAR", () => {
-    expect(modoInicial({ tipo: "area", editando: false })).toBe(MODOS.DESENHAR);
-    expect(modoInicial({ tipo: "area", editando: true })).toBe(MODOS.EDITAR);
-    expect(modoInicial({ tipo: "linha", editando: true })).toBe(MODOS.EDITAR);
-    expect(modoInicial({ tipo: "ponto", editando: true })).toBe(MODOS.DESENHAR);
-    expect(modoInicial({ tipo: null })).toBe(MODOS.NAVEGAR);
-  });
-
-  it("D04 — editar vértices só em EDITAR (área/linha)", () => {
-    expect(podeEditarVertices(MODOS.EDITAR, "area")).toBe(true);
-    expect(podeEditarVertices(MODOS.NAVEGAR, "area")).toBe(false);
-    expect(podeEditarVertices(MODOS.MOVER, "area")).toBe(false);
-    expect(podeEditarVertices(MODOS.DESENHAR, "area")).toBe(false);
-  });
-
-  it("D05 — remover vértice preserva mínimo (3 área, 2 linha)", () => {
-    const r = removerVertice(quadrado, 1, "area");
-    expect(r).toHaveLength(3);
-    expect(r[1]).toEqual(quadrado[2]);
-    expect(removerVertice(r, 0, "area")).toBeNull();
-    expect(removerVertice(quadrado.slice(0, 2), 0, "linha")).toBeNull();
-    expect(removerVertice(quadrado, 9, "area")).toBeNull();
-  });
-
-  it("D06 — Shift trava em 45° (pixels)", () => {
-    expect(travarAngulo45({ x: 0, y: 0 }, { x: 10, y: 1 })).toEqual({ x: 10.04987562112089, y: 0 });
-    const d = travarAngulo45({ x: 0, y: 0 }, { x: 10, y: 9 });
-    expect(Math.abs(d.x - d.y)).toBeLessThan(1e-9);
-    expect(travarAngulo45({ x: 3, y: 3 }, { x: 3, y: 3 })).toEqual({ x: 3, y: 3 });
-  });
-
-  it("D07 — mover só com a mão; translação preserva forma e área", () => {
-    expect(podeMoverArea(MODOS.EDITAR, quadrado)).toBe(false);
-    expect(podeMoverArea(MODOS.MOVER, [])).toBe(false);
-    expect(podeMoverArea(MODOS.MOVER, quadrado)).toBe(true);
-    const movido = transladarPontos(quadrado, 0.01, -0.02);
-    expect(movido[0]).toEqual({ lat: 0.01, lng: -0.02 });
-    expect(Math.abs(areaHectares(movido) - areaHectares(quadrado))).toBeLessThan(1e-3);
-    expect(transladarPontos(quadrado, NaN, 0)).toEqual(quadrado);
-  });
-
-  it("régua: segmentos geodésicos; polígono fechado mede o último→primeiro", () => {
-    const aberto = segmentosDaRegua(quadrado, false, (a, b) => comprimentoMetros([a, b]));
-    const fechado = segmentosDaRegua(quadrado, true, (a, b) => comprimentoMetros([a, b]));
-    expect(aberto).toHaveLength(3);
-    expect(fechado).toHaveLength(4);
-    expect(fechado[0].metros).toBeGreaterThan(110);
-    expect(fechado[0].metros).toBeLessThan(112);
-  });
-
-  it("D09/D10 — alteração detectada para avisar antes de descartar", () => {
-    expect(desenhoAlterado(quadrado, quadrado.map((p) => ({ ...p })))).toBe(false);
-    expect(desenhoAlterado(quadrado, transladarPontos(quadrado, 0.0001, 0))).toBe(true);
-    expect(desenhoAlterado([], [])).toBe(false);
-  });
-});
-
 // ─────────────────────────────────────────────────── mapaGeralRender (V)
 import {
   MG_LAYER_IDS,
@@ -630,33 +542,11 @@ describe("V03 — renderer MapLibre preserva o contrato do Mapa Geral", () => {
 });
 
 // ───────────────────────────────────── R1 polígonos (GEO-01/03/11, P0)
-import { buildDesenhoCollection } from "@/lib/maplibre/geojsonBuilders.js";
 import { pontoRotuloSeguro } from "@/lib/maplibre/mapaGeralRender.js";
 import { pointInPolygonRing } from "@/lib/maplibre/taskLocationPicker.js";
 
-describe("R1 — polígono do editor sempre representado", () => {
-  it("P0: sync do DESENHO não depende de isStyleLoaded (causa raiz do polígono invisível)", () => {
-    const src = readFileSync("src/components/mapa/MapaDesenho.jsx", "utf8");
-    expect(src).not.toMatch(/if \(!map\.isStyleLoaded\(\)\) return;/);
-    expect(src).not.toMatch(/!map\.isStyleLoaded\?\.\(\)\) return;/);
-    expect(src).toMatch(/if \(!map\.getSource\(SOURCE_IDS\.DESENHO\)\) return;/);
-  });
-
-  it("zoom programático não bloqueia toque (só gesto com originalEvent)", () => {
-    const src = readFileSync("src/components/mapa/MapaDesenho.jsx", "utf8");
-    expect(src).toMatch(/if \(!e\?\.originalEvent\) return;\s*zoomingRef\.current = true;/);
-  });
-
-  it("GEO-01/03: área ≥3 vira Polygon; 2 pontos = linha de prévia; edição usa a cor salva", () => {
-    const pts = [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.001 }, { lat: -0.001, lng: 0.001 }];
-    expect(buildDesenhoCollection(pts.slice(0, 2), "area").features[0].geometry.type).toBe("LineString");
-    const novo = buildDesenhoCollection(pts, "area").features[0];
-    expect(novo.geometry.type).toBe("Polygon");
-    expect(novo.properties.fill).toBeUndefined();
-    const edit = buildDesenhoCollection(pts, "area", null, { cor: "#92ca25" }).features[0];
-    expect(edit.properties.fill).toBe(corExibidaNoMapa("#92ca25"));
-    expect(edit.geometry.coordinates[0][0]).toEqual([0, 0]);
-    // D-PROD-66: a expressão vive no SSOT de estilo; o lifecycle só a consome.
+describe("R1 — o preenchimento do desenho vem do SSOT de estilo", () => {
+  it("lifecycle consome a expressão de estiloAreas", () => {
     const life = readFileSync("src/lib/maplibre/lifecycle.js", "utf8");
     expect(life).toContain("paint: paintEditorPreenchimento()");
     const estilo = readFileSync("src/lib/maplibre/estiloAreas.js", "utf8");
@@ -686,7 +576,6 @@ describe("GEO-11 — coordenadas e casos de borda", () => {
     expect(() => buildMgAreasCollection(lixo)).not.toThrow();
     expect(buildMgAreasCollection(lixo).features).toHaveLength(0);
     expect(centroideArea(area("y", { coordenadas: null }))).toBeNull();
-    expect(() => buildDesenhoCollection([{ lat: NaN, lng: 0 }], "area")).not.toThrow();
   });
 });
 

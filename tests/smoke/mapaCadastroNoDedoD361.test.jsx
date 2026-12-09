@@ -2,13 +2,11 @@
  * D-PROD-361 — cadastrar no mapa, etapa 1:
  *  - o "+" da aba Pontos oferece Novo pasto · Novo ponto · Nova linha;
  *  - `/mapacadastro?novo=area|linha` abre direto o editor certo (antes só `ponto`); desde a D-PROD-408, o do Mapa Geral;
- *  - no dedo, o vértice e a linha têm folga de toque maior e os botões do editor têm alvo de 44px.
  */
 import React, { useContext } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, act, fireEvent, screen } from '@testing-library/react';
+import { render, cleanup, act, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MobileSheetPortalCtx } from '@/components/common/MobileSheet';
 
@@ -88,21 +86,10 @@ afterEach(() => {
   Object.defineProperty(navigator, 'geolocation', { configurable: true, value: geolocalizacaoOriginal });
 });
 
-/** O mapa falso "termina de carregar". */
-const carregarMapa = () => act(async () => { for (const f of capturado.aoCarregar.splice(0)) f(); await Promise.resolve(); });
-
-const abrirDesenhoDePonto = async () => {
-  const { default: MapaDesenho } = await import('@/components/mapa/MapaDesenho.jsx');
-  await act(async () => {
-    render(<QueryClientProvider client={qc}><MapaDesenho tipoDesenho="ponto" onSalvar={() => {}} onCancelar={() => {}} /></QueryClientProvider>);
-  });
-  await carregarMapa();
-};
-
 describe('D-PROD-361 — "+" com pasto, ponto e linha', () => {
   // MC-01 saiu (D-PROD-385): o "+" do Mapa Geral abre o editor no próprio mapa (editorNoMapaD385, mapaFocoBarraV12 BARRA-9).
   // MC-02/MC-03 (D-PROD-408): o pedido antigo `?novo=area|linha` segue para o editor do Mapa Geral, o mesmo do "+ Novo"
-  // do cadastro; o desenho antigo (`MapaDesenho`) ficou só para as capturas pelo GPS.
+  // do cadastro.
   it.each(['area', 'linha'])('MC-02/03 D408: /mapacadastro?novo=%s segue para o editor do Mapa Geral, sem a lista', async (tipo) => {
     const { default: MapaCadastro } = await import('@/pages/MapaCadastro.jsx');
     await act(async () => {
@@ -122,53 +109,3 @@ describe('D-PROD-361 — "+" com pasto, ponto e linha', () => {
   });
 });
 
-describe('D-PROD-361 — editor no dedo', () => {
-  it('MC-05: o toque é reconhecido pelo touchstart e pelo pointer do WebView', async () => {
-    const { eToque } = await import('@/lib/maplibre/editorVisual.js');
-    expect(eToque({ type: 'touchstart' })).toBe(true);
-    expect(eToque({ type: 'pointerdown', pointerType: 'touch' })).toBe(true);
-    expect(eToque({ type: 'pointerdown', pointerType: 'pen' })).toBe(true);
-    expect(eToque({ type: 'mousedown' })).toBe(false);
-    expect(eToque({ type: 'pointerdown', pointerType: 'mouse' })).toBe(false);
-    expect(eToque(null)).toBe(false);
-  });
-
-  it('MC-06: no dedo o vértice e o meio pegam a 22px (antes 14px), no mouse continua 8px', async () => {
-    const { EDITOR_VISUAL } = await import('@/lib/maplibre/estiloAreas.js');
-    const { acertoEditor } = await import('@/lib/maplibre/editorVisual.js');
-    expect(EDITOR_VISUAL.acerto).toEqual({ mouse: 8, toque: 22 });
-    const camadas = { vertices: 'v', meios: null };
-    const visto = [];
-    const m = {
-      getLayer: () => true,
-      queryRenderedFeatures: (caixa) => {
-        visto.push(caixa);
-        const [[x0, y0], [x1, y1]] = caixa;
-        return x0 <= 0 && x1 >= 0 && y0 <= 20 && y1 >= 20 ? [{ properties: { role: 'vertex', index: 0 }, layer: { id: 'v' }, geometry: { type: 'Point', coordinates: [0, 0] } }] : [];
-      },
-      project: () => ({ x: 0, y: 20 }),
-    };
-    expect(acertoEditor(m, { x: 0, y: 0 }, { camadas }), 'mouse: 20px está longe').toBeNull();
-    expect(acertoEditor(m, { x: 0, y: 0 }, { camadas, toque: true })).toMatchObject({ role: 'vertex', index: 0 });
-  });
-
-  // D-PROD-405: a raiz do desenho do cadastro passou de `mk-editor-mapa` para `mk-desenho-cadastro` — o mesmo nome
-  // era o do editor no Mapa Geral (D-PROD-385), cujo CSS (`pointer-events: none`, `position: absolute`) desligava o
-  // toque e o clique do desenho do cadastro depois que o editor do mapa abria uma vez.
-  it('MC-07: botões do editor com alvo de 44px na tela de toque', () => {
-    const css = readFileSync('src/styles/mk-cadastro-mapa.css', 'utf8');
-    const bloco = css.slice(css.indexOf('@media (pointer: coarse)'));
-    expect(bloco).toMatch(/\.mk-desenho-cadastro \.mk-editor-fechar \{ width: 44px; height: 44px; \}/);
-    expect(bloco).toMatch(/\.mk-desenho-cadastro \.mk-editor-barra button \{ min-height: 44px; min-width: 44px; \}/);
-    const editor = readFileSync('src/components/mapa/MapaDesenho.jsx', 'utf8');
-    expect(editor).toContain('mk-desenho-cadastro');
-    expect(editor).not.toMatch(/\bmk-editor-mapa\b/);
-    expect(editor.match(/mk-editor-barra[ "]/g)?.length).toBe(2);
-    expect(editor).toContain('mk-editor-barra-baixo');
-    expect(editor).toContain('mk-editor-rodape');
-    // a barra de baixo ocupa até a tela inteira e quebra em linhas (presa em left:50% ela passava da tela)
-    expect(css).toMatch(/\.mk-desenho-cadastro \.mk-editor-rodape \{ width: max-content; max-width: calc\(100vw - 16px\); \}/);
-    expect(css).toMatch(/\.mk-desenho-cadastro \.mk-editor-barra-baixo \{ flex-wrap: wrap;/);
-    expect(editor).toContain('mk-editor-fechar');
-  });
-});
