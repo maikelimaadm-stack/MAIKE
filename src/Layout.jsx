@@ -643,7 +643,7 @@ function LayoutShell({ children, currentPageName }) {
   <Button
     variant="ghost"
     size="sm"
-    className="h-11 gap-2 px-1.5"
+    className="ds-botao--icone h-11 gap-2 px-1.5"
     data-topo-simbolo="person.crop.circle"
     aria-label="Conta"
     title="Conta"

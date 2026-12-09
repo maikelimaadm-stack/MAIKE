@@ -720,7 +720,7 @@ export default function CapturaGPSPoligono({ tipo = "area", onSalvar, onCancelar
             type="button"
             size="icon"
             variant="secondary"
-            className="h-10 w-10 shadow-lg bg-white"
+            className="ds-botao--mapa h-10 w-10 shadow-lg bg-white"
             onClick={centralizarEmMim}
             aria-label="Centralizar em mim"
             title="Centralizar em mim"
@@ -731,7 +731,8 @@ export default function CapturaGPSPoligono({ tipo = "area", onSalvar, onCancelar
             type="button"
             size="icon"
             variant="secondary"
-            className={`h-10 w-10 shadow-lg ${basemapId === BASEMAP_IDS.SATELITE ? "bg-emerald-100" : "bg-white"}`}
+            className={`ds-botao--mapa h-10 w-10 shadow-lg ${basemapId === BASEMAP_IDS.SATELITE ? "bg-emerald-100" : "bg-white"}`}
+            aria-pressed={basemapId === BASEMAP_IDS.SATELITE}
             onClick={() =>
               trocarBasemap(basemapId === BASEMAP_IDS.SATELITE ? BASEMAP_IDS.RUAS : BASEMAP_IDS.SATELITE)
             }
@@ -761,17 +762,17 @@ export default function CapturaGPSPoligono({ tipo = "area", onSalvar, onCancelar
             <Button
               onClick={iniciarGravacao}
               disabled={gpsStatus === "erro"}
-              className="h-12 sm:h-14 text-sm sm:text-base font-bold bg-red-600 hover:bg-red-700 disabled:opacity-50"
+              className="ds-botao--secundario h-12 sm:h-14 max-md:px-2 text-sm sm:text-base font-bold bg-red-600 hover:bg-red-700 disabled:opacity-50"
             >
-              <Footprints className="w-5 h-5 mr-2" />
+              <Footprints className="w-5 h-5 mr-2 max-md:mr-0" />
               {pontos.length ? "Continuar gravando" : "Gravar caminhando"}
             </Button>
             <Button
               onClick={adicionarPonto}
               disabled={!localizacaoAtual}
-              className="h-12 sm:h-14 text-sm sm:text-base font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
+              className="h-12 sm:h-14 max-md:px-2 text-sm sm:text-base font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
             >
-              <MapPin className="w-5 h-5 mr-2" />
+              <MapPin className="w-5 h-5 mr-2 max-md:mr-0" />
               Marcar ponto {pontos.length + 1}
             </Button>
           </div>
@@ -780,7 +781,7 @@ export default function CapturaGPSPoligono({ tipo = "area", onSalvar, onCancelar
             <Button
               onClick={() => setGravacao(gravacao === "gravando" ? "pausada" : "gravando")}
               variant="outline"
-              className="h-12 sm:h-14 text-sm font-bold"
+              className="h-12 sm:h-14 max-md:px-2 text-sm font-bold"
             >
               {gravacao === "gravando" ? <Pause className="w-5 h-5 mr-1" /> : <Play className="w-5 h-5 mr-1" />}
               {gravacao === "gravando" ? "Pausar" : "Continuar"}
@@ -789,14 +790,14 @@ export default function CapturaGPSPoligono({ tipo = "area", onSalvar, onCancelar
               onClick={adicionarPonto}
               disabled={!localizacaoAtual}
               title="Marca um canto exato agora (nunca sai quando a trilha é enxugada)"
-              className="h-12 sm:h-14 text-sm font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
+              className="h-12 sm:h-14 max-md:px-2 text-sm font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
             >
               <MapPin className="w-5 h-5 mr-1" />
               Canto
             </Button>
             <Button
               onClick={terminarGravacao}
-              className="h-12 sm:h-14 text-sm font-bold bg-slate-800 hover:bg-slate-900"
+              className="ds-botao--secundario h-12 sm:h-14 max-md:px-2 text-sm font-bold bg-slate-800 hover:bg-slate-900"
             >
               <Square className="w-4 h-4 mr-1" />
               Terminar

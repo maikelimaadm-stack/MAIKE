@@ -405,7 +405,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
           type="button"
           variant="outline"
           size="sm"
-          className={`h-8 text-xs ${estado.habilitado ? "text-red-700" : "text-slate-500"}`}
+          className={`ds-botao--perigo h-8 text-xs ${estado.habilitado ? "text-red-700" : "text-slate-500"}`}
           disabled={!estado.habilitado}
           aria-describedby={estado.motivo ? idMotivo : undefined}
           onClick={(ev) => {
@@ -417,7 +417,7 @@ export default function CancelarLancamentoCocho({ evento, onCancelado, rotulo = 
           {rotulo}
         </Button>
         {estado.tentarDeNovo ? (
-          <Button type="button" variant="ghost" size="sm" className="h-8 text-xs text-slate-600" onClick={() => elegibilidade.refetch()}>
+          <Button type="button" variant="ghost" size="sm" className="ds-botao--texto h-8 text-xs text-slate-600" onClick={() => elegibilidade.refetch()}>
             Verificar de novo
           </Button>
         ) : null}

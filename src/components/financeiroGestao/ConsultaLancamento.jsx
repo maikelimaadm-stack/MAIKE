@@ -90,7 +90,7 @@ function Dado({ rotulo, children, span = "col-span-6 md:col-span-3" }) {
   );
 }
 
-const BOTAO = "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-medium disabled:opacity-60";
+const BOTAO = "ds-botao inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-medium disabled:opacity-60";
 
 /** @param {unknown} u @returns {string} */
 const quem = (u) => {
@@ -183,7 +183,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                 {acoes.excluir && onExcluir ? (
                   <button
                     type="button"
-                    className={`${BOTAO} border-zinc-400 bg-white text-zinc-800 hover:bg-zinc-100`}
+                    className={`${BOTAO} ds-botao--perigo border-zinc-400 bg-white text-zinc-800 hover:bg-zinc-100`}
                     onClick={onExcluir}
                     disabled={ocupado}
                     data-testid="botao-excluir-lancamento"
@@ -195,7 +195,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                 {acoes.cancelar ? (
                   <button
                     type="button"
-                    className={`${BOTAO} border-red-300 bg-white text-red-700 hover:bg-red-50`}
+                    className={`${BOTAO} ds-botao--perigo border-red-300 bg-white text-red-700 hover:bg-red-50`}
                     onClick={onCancelar}
                     disabled={ocupado}
                     data-testid="botao-cancelar-lancamento"
@@ -391,7 +391,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                     <div className="col-span-12">
                       <button
                         type="button"
-                        className={`${BOTAO} border-emerald-600 bg-emerald-50 text-emerald-800 hover:bg-emerald-100`}
+                        className={`${BOTAO} ds-botao--principal border-emerald-600 bg-emerald-50 text-emerald-800 hover:bg-emerald-100`}
                         onClick={() => onLiquidar(t)}
                         disabled={ocupado}
                         data-testid={`botao-liquidar-${t.numero_parcela}`}
@@ -431,7 +431,7 @@ export default function ConsultaLancamento({ detalhe: d, perfil, fuso, acoes, on
                             {!l.estornada && confirmado && acoes.estornar ? (
                               <button
                                 type="button"
-                                className={`${BOTAO} ml-auto border-amber-300 bg-white text-amber-900 hover:bg-amber-50`}
+                                className={`${BOTAO} ds-botao--secundario ml-auto border-amber-300 bg-white text-amber-900 hover:bg-amber-50`}
                                 onClick={() => onEstornar(l, t)}
                                 disabled={ocupado}
                                 data-testid={`botao-estornar-${l.id}`}

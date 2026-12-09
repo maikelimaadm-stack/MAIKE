@@ -107,7 +107,7 @@ export default function MovimentacoesNoAparelho({ areaId = null, lotesIds = [] }
             <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" disabled={ocupado} onClick={() => executar(() => tentarEnviarDeNovo(item.id))}>
               Enviar agora
             </Button>
-            <Button type="button" size="sm" variant="outline" className="h-7 text-[11px] text-red-700 border-red-300" disabled={ocupado} onClick={() => excluir(item)}>
+            <Button type="button" size="sm" variant="outline" className="ds-botao--perigo h-7 text-[11px] text-red-700 border-red-300" disabled={ocupado} onClick={() => excluir(item)}>
               Excluir
             </Button>
           </div>

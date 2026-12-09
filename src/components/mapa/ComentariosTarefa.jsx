@@ -309,7 +309,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
         disabled={!online || excluindo != null}
         title={!online ? SEM_INTERNET_EXCLUIR : undefined}
         aria-label={anexo.tipo === "audio" ? "Excluir áudio" : "Excluir foto"}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-red-600 disabled:opacity-40"
+        className="ds-botao ds-botao--icone ds-botao--perigo flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-red-600 disabled:opacity-40"
       >
         {excluindo === String(anexo.id) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
       </button>
@@ -446,7 +446,7 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               onClick={() => entradaFoto.current?.click()}
               disabled={enviando || gravador.gravando || cheio}
               aria-label="Foto"
-              className="h-14 w-14 shrink-0 rounded-xl border border-slate-300 [&_svg]:size-6"
+              className="ds-botao--icone h-14 w-14 shrink-0 rounded-xl border border-slate-300 [&_svg]:size-6"
             >
               <Camera aria-hidden />
             </Button>
@@ -459,8 +459,8 @@ export default function ComentariosTarefa({ tarefa, acesso, onComentou }) {
               aria-pressed={gravador.gravando}
               className={
                 gravador.gravando
-                  ? "h-14 shrink-0 rounded-xl border border-red-600 bg-red-600 px-4 text-base font-bold text-white hover:bg-red-700 hover:text-white [&_svg]:size-5"
-                  : "h-14 w-14 shrink-0 rounded-xl border border-slate-300 [&_svg]:size-6"
+                  ? "ds-botao--perigo h-14 shrink-0 rounded-xl border border-red-600 bg-red-600 px-4 text-base font-bold text-white hover:bg-red-700 hover:text-white [&_svg]:size-5"
+                  : "ds-botao--icone h-14 w-14 shrink-0 rounded-xl border border-slate-300 [&_svg]:size-6"
               }
             >
               {gravador.gravando ? (

@@ -543,7 +543,7 @@ export default function SelecaoAreasMapa({
         variant="secondary"
         size="icon"
         aria-label="Fechar"
-        className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-secondary-foreground absolute top-1 left-1 z-20 h-7 w-7 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
+        className="ds-botao--mapa inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-secondary-foreground absolute top-1 left-1 z-20 h-7 w-7 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
       >
         <X className="w-5 h-5 text-slate-700" />
       </Button>
@@ -563,7 +563,7 @@ export default function SelecaoAreasMapa({
           {/* D-PROD-495: no celular as ações abrem na folha de menu (igual no app e no site), com as mesmas ações. */}
           <DropdownMenu open={menuDeAcoes && !celular} onOpenChange={setMenuDeAcoes}>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 text-xs bg-white/90">
+              <Button variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/90">
                 <Layers className="w-3.5 h-3.5 mr-2" /> Ações em Lote
                 {selectedCount > 0 ? ` (${selectedCount})` : ""}
               </Button>
@@ -600,7 +600,7 @@ export default function SelecaoAreasMapa({
 
       {selectionMode && (
         <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-          <Button type="button" variant="outline" size="sm" className="h-8 text-xs bg-white/95" onClick={onClose}>
+          <Button type="button" variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/95" onClick={onClose}>
             Cancelar
           </Button>
           <Button

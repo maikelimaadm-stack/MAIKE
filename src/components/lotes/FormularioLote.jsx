@@ -852,7 +852,7 @@ export default function FormularioLote({
             type="button"
             onClick={aplicarQuarentena}
             title="Marca os animais que chegam como QUARENTENA (sigla Q)"
-            className="h-[24px] rounded-[1.5px] border border-slate-300 bg-white px-2 text-xs text-slate-700"
+            className="ds-botao ds-botao--secundario h-[24px] rounded-[1.5px] border border-slate-300 bg-white px-2 max-md:px-4 text-xs text-slate-700"
           >
             Quarentena na chegada
           </button>

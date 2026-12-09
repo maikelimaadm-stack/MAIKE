@@ -25,9 +25,9 @@ const UPPERCASE_FIELDS = ["nome", "descricao"];
 
 /** Botões redondos de ícone das linhas de item (os mesmos dos itens do lançamento financeiro). */
 const BOTAO_REMOVER =
-  "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50";
+  "ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50";
 const BOTAO_ICONE =
-  "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white text-[var(--mg-text-2,#475569)] hover:bg-slate-50 disabled:opacity-40";
+  "ds-botao ds-botao--icone ds-botao--secundario inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--mg-divider,#cbd5e1)] bg-white text-[var(--mg-text-2,#475569)] hover:bg-slate-50 disabled:opacity-40";
 
 const CTL_NUMERO = `${B1_FIELD_CTL_CLS} text-center tabular-nums`;
 
