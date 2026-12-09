@@ -97,16 +97,7 @@ body.b1-tela {
     --mk-filter-row-height: 40px;
   }
 }
-body.b1-tela {
-  --mk-toggle-w: 49.5px;
-  --mk-toggle-h: 22px;
-}
-@media (min-width: 1024px) {
-  body.b1-tela {
-    --mk-toggle-w: 45px;
-    --mk-toggle-h: 20px;
-  }
-}
+/* D-PROD-502: a chave das telas Base1 é a mesma das outras telas (medidas da chave do iPhone, mk-toggles.css). */
 body.b1-tela {
   --mk-list-divider: var(--ds-borda-cartao);
 }

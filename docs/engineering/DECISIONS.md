@@ -14159,4 +14159,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `listasInteirasD494` (I1, I1b, I3, I4, I7c), `janelasDoCelularD495` (J4, J5, J8c, J8e), `contaDoCelularD495` (C2, C3), `escolhaNativaIosSelects` e `listaDoSistemaD485` (L2) passam a conferir a regra nova.
 - **Relatório:** [`MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md`](./MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-502 -->
+## D-PROD-502 — Base1 no padrão do iPhone, peça 2: a barra de cima não fica mais presa embaixo e a chave sim/não tem as medidas da do iPhone
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, sobre o motor Base1 com o build 1.0 (19): "tem horas eu entro em uma tela a barra de faixa de usuário etc tá lá em baixo depois vou de novo tá lá em cima"; "os toggles de sim ou não não está nativo deles"; e, depois de a peça 1 (D-PROD-501) entrar: "Siga então até terminar", com o build no fim.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-502**, que é esta; o marcador passa a D-PROD-503. A D-PROD-500 continua reservada pela PR aberta #594 (loja do iPhone, parada).
+
+- **Causa da barra que muda de lugar:** no iPhone a barra de cima é a do sistema (D-PROD-482), posta na altura medida do cabeçalho da página. O controle esperava o cabeçalho ficar parado por dois quadros. No começo da subida de uma tela ou janela (curva de mola) ele quase não anda: duas medidas iguais e a barra era posta lá embaixo, com o título, o "⋯" e o usuário. Na vez seguinte, sem a corrida, ela aparecia no alto.
+- **Decisão:**
+  1. **A barra de cima só aceita um cabeçalho no alto da tela** (`CENTRO_MAXIMO_DO_TOPO`, 160px do meio; o normal é ~94px). Abaixo disso ele ainda está chegando: a barra espera, como espera quem anda. Parado lá embaixo por mais de ~1s, a página desenha o cabeçalho dele e a medida de meio em meio segundo confere de novo, sem medir a cada quadro.
+  2. **A chave sim/não da página** (site, Android e o iPhone quando a chave do aparelho não está disponível) passa às **medidas da chave do iPhone**: trilho 51×31, bolinha redonda de 27px a 2px da borda, com a sombra do sistema. No computador, a mesma forma em 40×24. Antes era um trilho baixo (49,5×22) com a bolinha oval, e as telas Base1 tinham medida própria; agora é uma medida só para todas as telas.
+- **Não muda:** a chave do aparelho no app do iPhone (D-PROD-486), as cores, o mapa, o servidor e o banco.
+- **R14 (paridade):** a regra é a mesma no app e no site; a medida da chave muda só pela largura da tela.
+- **Build:** nada nativo; chega pela atualização automática. Entra no build pedido pelo proprietário no fim.
+- **Testes:** `topoDosEditoresD484` (T3b: parado lá embaixo não vira a barra; no alto, vira) e `base1IphoneD502` (medidas da chave e o limite do topo).
+- **Relatório:** [`MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md`](./MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-503 -->
