@@ -20,6 +20,7 @@
 @import "./styles/base1-design.css";
 @import "./styles/base1-paleta-tailwind.css";
 @import "./styles/base1-design-ajustes.css";
+@import "./styles/base1-iphone-d503.css";
 @import "./styles/base1-tipografia.css";
 /* D-PROD-462: Design System G3 — botões (fase 1), campos/seleção/busca (fase 2) chips/segmentado/status/toggles (fase 3) e menus/folhas/navegação/cabeçalhos (fase 4), depois dos CSS antigos. */
 @import "./styles/ds-campos.css";
