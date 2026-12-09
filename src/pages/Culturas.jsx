@@ -203,11 +203,18 @@ export default function Culturas() {
       }
       const criadas = Number(resultado?.criadas ?? 0);
       const jaExistiam = Number(resultado?.ja_existiam ?? 0);
-      if (criadas > 0) {
-        notifySuccess(
-          "Lista de referência incluída",
-          criadas === 1 ? "1 cultura incluída." : `${criadas} culturas incluídas.`,
-        );
+      // D-PROD-490: a cultura que já existia ganha os números que estavam vazios (o que a fazenda digitou fica).
+      const completadas = Number(resultado?.completadas ?? 0);
+      if (criadas > 0 || completadas > 0) {
+        const partes = [
+          criadas > 0 ? (criadas === 1 ? "1 cultura incluída" : `${criadas} culturas incluídas`) : null,
+          completadas > 0
+            ? completadas === 1
+              ? "1 cultura completada com os números do capim"
+              : `${completadas} culturas completadas com os números do capim`
+            : null,
+        ].filter(Boolean);
+        notifySuccess("Lista de referência incluída", `${partes.join("; ")}.`);
       } else {
         notifyInfo(
           "Nada a incluir",

@@ -309,6 +309,9 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // ApontamentoAtividadeMaoObra), com RLS, índices tenant-first e 4 CHECKs nelas; FKs compostas para tabelas antigas
   // (apontamento, bem patrimonial pela fazenda, parceiro). Nenhuma coluna em tabela antiga.
   '20261215100000_atividades_maquina_mao_de_obra': 'e2445c700f5d37d9f718d037df6e2ccefd6115555e3b7ea0d5de891747abec4e',
+  // MAIKE-SITUACAO-CAPIM: EXPAND — 3 colunas anuláveis, sem DEFAULT, no CADCULTURAS (o crescimento do capim verde, mais
+  // ou menos e seco: crescimento_aguas, crescimento_transicao e crescimento_seca). Nenhum ALTER COLUMN, CHECK, DROP ou DML.
+  '20261216100000_cultura_situacao': '5a26f37b341f6ded351624e4dec182ba69f16ab9a5a1be011ffcf867d2808596',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([

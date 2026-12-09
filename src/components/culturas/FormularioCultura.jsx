@@ -14,15 +14,9 @@ import {
   lerDiasDescanso,
   rotuloTipoCultura,
 } from "@/services/culturaCadastroService";
-import {
-  CRESCIMENTO_MAXIMO,
-  KG_MS_POR_CM_MAXIMO,
-  MESES,
-  ROTULO_MES,
-  crescimentoSugerido,
-  sugestaoDaCultura,
-} from "@/domain/pastagem/massaDeForragem";
+import { CRESCIMENTO_MAXIMO, KG_MS_POR_CM_MAXIMO, sugestaoDaCultura } from "@/domain/pastagem/massaDeForragem";
 import { CAMPOS_DO_CAPIM, CAPINS, capimDaCultura, capimPorId, preencherComCapim } from "@/domain/pastagem/catalogoCapins";
+import { COLUNA_DA_SITUACAO, ROTULO_SITUACAO_CAPIM, SITUACOES_CAPIM } from "@/domain/pastagem/situacaoDoCapim";
 
 export const FORMULARIO_CULTURA_ID = "formulario-cultura-base1";
 
@@ -43,7 +37,9 @@ const UPPERCASE_FIELDS = ["codigo", "nome"];
  *   altura_saida_cm?: number | null,
  *   dias_descanso?: number | null,
  *   kg_ms_por_cm?: number | null,
- *   crescimento_kg_ms_ha_dia?: Array<number | null> | null,
+ *   crescimento_aguas?: number | null,
+ *   crescimento_transicao?: number | null,
+ *   crescimento_seca?: number | null,
  *   observacoes?: string | null,
  *   ativo?: boolean,
  * }} CulturaInicial
@@ -57,7 +53,9 @@ const UPPERCASE_FIELDS = ["codigo", "nome"];
  *   altura_saida_cm: string | null,
  *   dias_descanso: number | null,
  *   kg_ms_por_cm: number | null,
- *   crescimento_kg_ms_ha_dia: Array<number | null> | null,
+ *   crescimento_aguas: number | null,
+ *   crescimento_transicao: number | null,
+ *   crescimento_seca: number | null,
  *   observacoes: string | null,
  *   ativo: boolean,
  * }} CulturaEnvio
@@ -92,10 +90,12 @@ export const lerDecimalForragem = (texto, { maximo, zero }) => {
 /** Tipos de cultura em que se escolhe o capim da lista (D-PROD-470). */
 const TIPOS_COM_CAPIM = ["", "PASTAGEM", "CAPINEIRA"];
 
-/** Algum número de conta digitado (densidade ou crescimento)? @param {CulturaInicial | null | undefined} c */
-const temNumeroDigitado = (c) =>
-  textoDecimal(c?.kg_ms_por_cm) !== "" ||
-  (Array.isArray(c?.crescimento_kg_ms_ha_dia) && c.crescimento_kg_ms_ha_dia.some((v) => textoDecimal(v) !== ""));
+/** D-PROD-490: o capim em cada situação, com a mesma palavra da marcação no mapa. */
+const ROTULO_CAMPO_SITUACAO = Object.freeze({
+  AGUAS: `Capim ${ROTULO_SITUACAO_CAPIM.AGUAS.toLowerCase()}`,
+  TRANSICAO: `Capim ${ROTULO_SITUACAO_CAPIM.TRANSICAO.toLowerCase()}`,
+  SECA: `Capim ${ROTULO_SITUACAO_CAPIM.SECA.toLowerCase()}`,
+});
 
 /** 145 → "145"; 54.5 → "54,5". @param {number} n */
 const numeroPt = (n) => String(n).replace(".", ",");
@@ -109,8 +109,11 @@ const numeroPt = (n) => String(n).replace(".", ",");
  * Ativo e Observações. A fazenda não é campo: é a selecionada no topo.
  *
  * D-PROD-470 — simples: o campo Capim escolhe da lista da Embrapa e preenche nome, espécie, cultivar, alturas da
- * régua e descanso (só o que está vazio ou ainda tem o valor do capim anterior). Os números das contas (densidade e
- * crescimento de cada mês) ficam fechados em "Ajustar números (opcional)": vazios, valem os da Embrapa.
+ * régua e descanso (só o que está vazio ou ainda tem o valor do capim anterior).
+ *
+ * D-PROD-490 — sem calendário: o crescimento do capim (kg MS/ha por dia) é um número por situação (capim verde, mais ou
+ * menos e seco, a que a fazenda marca no mapa), à vista com a densidade da régua. O capim da lista (e o "Incluir lista
+ * de referência") pré-preenche; a fazenda edita para calibrar. Sem o número da situação, a capacidade estimada não sai.
  *
  * @param {{
  *   initialData?: CulturaInicial | null,
@@ -137,7 +140,6 @@ export default function FormularioCultura({
   const isExistingRecord = Boolean(initialData?.id);
   const [invalidFields, setInvalidFields] = useState(/** @type {string[]} */ ([]));
   const [capimId, setCapimId] = useState(() => capimDaCultura(initialData)?.id ?? "");
-  const [ajustar, setAjustar] = useState(() => temNumeroDigitado(initialData));
   const [formData, setFormData] = useState(() => ({
     codigo: initialData?.codigo || "",
     nome: initialData?.nome || "",
@@ -148,9 +150,9 @@ export default function FormularioCultura({
     altura_saida_cm: formatarAlturaCm(initialData?.altura_saida_cm),
     dias_descanso: initialData?.dias_descanso == null ? "" : String(initialData.dias_descanso),
     kg_ms_por_cm: textoDecimal(initialData?.kg_ms_por_cm),
-    crescimento: MESES.map((_, i) =>
-      textoDecimal(Array.isArray(initialData?.crescimento_kg_ms_ha_dia) ? initialData.crescimento_kg_ms_ha_dia[i] : null),
-    ),
+    crescimento_aguas: textoDecimal(initialData?.crescimento_aguas),
+    crescimento_transicao: textoDecimal(initialData?.crescimento_transicao),
+    crescimento_seca: textoDecimal(initialData?.crescimento_seca),
     observacoes: initialData?.observacoes || "",
     ativo: initialData?.ativo ?? true,
   }));
@@ -161,12 +163,6 @@ export default function FormularioCultura({
       UPPERCASE_FIELDS.includes(field) && typeof value === "string" ? value.toUpperCase() : value;
     setInvalidFields((prev) => prev.filter((f) => f !== field));
     setFormData((prev) => ({ ...prev, [field]: normalizedValue }));
-  };
-
-  /** @param {number} indice @param {string} valor */
-  const handleCrescimento = (indice, valor) => {
-    setInvalidFields((prev) => prev.filter((f) => f !== `crescimento_${indice}`));
-    setFormData((prev) => ({ ...prev, crescimento: prev.crescimento.map((v, i) => (i === indice ? valor : v)) }));
   };
 
   /** D-PROD-470: escolheu o capim → preenche o que está vazio ou ainda é do capim anterior. @param {string} id */
@@ -230,16 +226,18 @@ export default function FormularioCultura({
     }
     const kgMsPorCm = lerDecimalForragem(formData.kg_ms_por_cm, { maximo: KG_MS_POR_CM_MAXIMO, zero: false });
     if (kgMsPorCm === undefined) {
-      setAjustar(true);
       setInvalidFields(["kg_ms_por_cm"]);
       notifyWarning("Atenção", `A densidade é em kg MS/ha por cm, maior que 0 e até ${KG_MS_POR_CM_MAXIMO}, com no máximo 1 casa decimal.`);
       return;
     }
-    const crescimento = formData.crescimento.map((v) => lerDecimalForragem(v, { maximo: CRESCIMENTO_MAXIMO, zero: true }));
-    const mesesInvalidos = crescimento.flatMap((v, i) => (v === undefined ? [`crescimento_${i}`] : []));
-    if (mesesInvalidos.length) {
-      setAjustar(true);
-      setInvalidFields(mesesInvalidos);
+    const crescimento = {
+      crescimento_aguas: lerDecimalForragem(formData.crescimento_aguas, { maximo: CRESCIMENTO_MAXIMO, zero: true }),
+      crescimento_transicao: lerDecimalForragem(formData.crescimento_transicao, { maximo: CRESCIMENTO_MAXIMO, zero: true }),
+      crescimento_seca: lerDecimalForragem(formData.crescimento_seca, { maximo: CRESCIMENTO_MAXIMO, zero: true }),
+    };
+    const crescimentoInvalido = Object.entries(crescimento).flatMap(([campo, v]) => (v === undefined ? [campo] : []));
+    if (crescimentoInvalido.length) {
+      setInvalidFields(crescimentoInvalido);
       notifyWarning("Atenção", `O crescimento é em kg MS/ha por dia, de 0 a ${CRESCIMENTO_MAXIMO}, com no máximo 1 casa decimal.`);
       return;
     }
@@ -253,22 +251,28 @@ export default function FormularioCultura({
       altura_saida_cm: saida == null ? null : String(saida),
       dias_descanso: diasDescanso,
       kg_ms_por_cm: kgMsPorCm,
-      crescimento_kg_ms_ha_dia: crescimento.every((v) => v === null) ? null : /** @type {Array<number|null>} */ (crescimento),
+      crescimento_aguas: /** @type {number|null} */ (crescimento.crescimento_aguas),
+      crescimento_transicao: /** @type {number|null} */ (crescimento.crescimento_transicao),
+      crescimento_seca: /** @type {number|null} */ (crescimento.crescimento_seca),
       observacoes: textoOuNulo(formData.observacoes),
       ativo: formData.ativo !== false,
     });
   };
 
   const travado = readOnly || isSubmitting;
-  // MAIKE-UA-FORRAGEM / D-PROD-470: sugestões pelo capim (o que vale quando o campo fica vazio).
+  // MAIKE-UA-FORRAGEM / D-PROD-470: a sugestão da densidade pelo capim (o que vale quando o campo fica vazio).
   const sugestao = sugestaoDaCultura(formData);
-  const crescimentoPadrao = crescimentoSugerido(formData);
   const mostraCapim = TIPOS_COM_CAPIM.includes(formData.tipo);
   const capimEscolhido = capimPorId(capimId);
-  const digitouNumeros = formData.kg_ms_por_cm.trim() !== "" || formData.crescimento.some((v) => String(v ?? "").trim() !== "");
-  const textoNumeros = digitouNumeros
-    ? "Vale o que foi digitado; o campo vazio usa a sugestão. As medições do pasto ajustam."
-    : `${sugestao.capim ? "Números da Embrapa" : "Sugestão"} para ${sugestao.rotulo}: ${numeroPt(sugestao.densidade)} kg MS/ha por cm de régua e até ${numeroPt(sugestao.pico)} kg MS/ha por dia nas águas. As medições do pasto ajustam sozinhas.`;
+  // D-PROD-490: o capim da lista mostra os números do pré-cadastro como exemplo nos campos vazios.
+  const capimDosNumeros = capimEscolhido ?? capimDaCultura(formData);
+  /** @type {Record<string, number>} */
+  const exemploDaSituacao = capimDosNumeros
+    ? { AGUAS: capimDosNumeros.verde, TRANSICAO: capimDosNumeros.medio, SECA: capimDosNumeros.seco }
+    : {};
+  const textoNumeros = capimDosNumeros
+    ? `Pré-cadastro de ${capimDosNumeros.rotulo}: ${numeroPt(capimDosNumeros.verde)} com o capim verde, ${numeroPt(capimDosNumeros.medio)} mais ou menos e ${numeroPt(capimDosNumeros.seco)} seco. Edite para calibrar com a sua fazenda; as medições do pasto também ajustam.`
+    : "Quanto o capim cresce em cada situação que a fazenda marca no mapa (verde, mais ou menos ou seco). Sem o número, a capacidade estimada não sai nessa situação.";
 
   const formBody = (
     <form
@@ -485,75 +489,69 @@ export default function FormularioCultura({
         ariaLabel="Cultura ativa"
       />
 
-      <div className="col-span-12 min-w-0" data-testid="cultura-ajustar">
-        <button
-          type="button"
-          className="text-[11px] font-semibold text-slate-600 underline-offset-2 hover:underline"
-          aria-expanded={ajustar}
-          data-testid="cultura-ajustar-botao"
-          onClick={() => setAjustar((v) => !v)}
-        >
-          {ajustar ? "▾" : "▸"} Ajustar números (opcional)
-        </button>
-        <p className="text-[10px] text-slate-500 mt-0.5" data-testid="cultura-ajustar-texto">
+      {/* D-PROD-490: o crescimento em cada situação do capim e a densidade da régua, sempre à vista. */}
+      <div className="col-span-12 min-w-0" data-testid="cultura-numeros">
+        <p className="text-[11px] font-semibold text-slate-600">Crescimento do capim (kg MS/ha por dia)</p>
+        <p className="text-[10px] text-slate-500 mt-0.5" data-testid="cultura-numeros-texto">
           {textoNumeros}
         </p>
       </div>
 
-      {ajustar ? (
-        <>
+      {SITUACOES_CAPIM.map((situacao) => {
+        const campo = /** @type {"crescimento_aguas"|"crescimento_transicao"|"crescimento_seca"} */ (
+          COLUNA_DA_SITUACAO[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)]
+        );
+        const rotulo = ROTULO_CAMPO_SITUACAO[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)];
+        const exemplo = exemploDaSituacao[situacao];
+        return (
           <B1Field
-            label="Densidade (kg MS/ha por cm)"
-            span={4}
-            hasValue={String(formData.kg_ms_por_cm ?? "").trim() !== ""}
+            key={situacao}
+            label={rotulo}
+            span={3}
+            hasValue={String(formData[campo] ?? "").trim() !== ""}
             locked={readOnly}
             disabled={travado}
-            error={erroDe("kg_ms_por_cm", "Densidade inválida")}
-            dica={`Quanto cada cm da régua vale em matéria seca. Vazio: ${numeroPt(sugestao.densidade)} (${sugestao.rotulo}). As amostras de corte ajustam esse número.`}
+            error={erroDe(campo, "De 0 a 500")}
+            dica={`Quanto o capim cresce por dia (kg MS/ha) quando a fazenda marca o capim como ${ROTULO_SITUACAO_CAPIM[/** @type {"AGUAS"|"TRANSICAO"|"SECA"} */ (situacao)].toLowerCase()}.`}
           >
             <input
               type="text"
               inputMode="decimal"
-              aria-label="Densidade (kg MS/ha por cm)"
-              data-testid="cultura-kg-ms-por-cm"
-              value={formData.kg_ms_por_cm}
-              onChange={(e) => handleChange("kg_ms_por_cm", e.target.value)}
-              placeholder={`SUGESTÃO: ${numeroPt(sugestao.densidade)}`}
-              maxLength={8}
+              aria-label={`${rotulo} (kg MS/ha por dia)`}
+              data-testid={`cultura-crescimento-${situacao}`}
+              value={formData[campo]}
+              onChange={(e) => handleChange(campo, e.target.value)}
+              placeholder={exemplo === undefined ? "" : `EX.: ${numeroPt(exemplo)}`}
+              maxLength={6}
               className={`${B1_FIELD_CTL_CLS} tabular-nums`}
               readOnly={readOnly}
             />
           </B1Field>
+        );
+      })}
 
-          <fieldset className="col-span-12 min-w-0" data-testid="cultura-crescimento" disabled={travado}>
-            <legend className="text-[11px] font-semibold text-slate-600 mb-1">
-              Crescimento do pasto (kg MS/ha por dia) — vazio usa a sugestão do capim
-            </legend>
-            <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
-              {MESES.map((mes, i) => (
-                <label key={mes} className="flex flex-col items-stretch gap-0.5 text-[10px] text-slate-500">
-                  <span className="text-center">{ROTULO_MES[i]}</span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    aria-label={`Crescimento em ${ROTULO_MES[i]} (kg MS/ha por dia)`}
-                    aria-invalid={invalidFields.includes(`crescimento_${i}`) || undefined}
-                    data-testid={`cultura-crescimento-${mes}`}
-                    value={formData.crescimento[i]}
-                    onChange={(e) => handleCrescimento(i, e.target.value)}
-                    placeholder={String(crescimentoPadrao[i])}
-                    maxLength={6}
-                    className={`${B1_FIELD_CTL_CLS} tabular-nums text-center px-1 ${
-                      invalidFields.includes(`crescimento_${i}`) ? "border-red-400" : ""
-                    }`}
-                    readOnly={readOnly}
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </>
-      ) : null}
+      <B1Field
+        label="Densidade (kg MS/ha por cm)"
+        span={3}
+        hasValue={String(formData.kg_ms_por_cm ?? "").trim() !== ""}
+        locked={readOnly}
+        disabled={travado}
+        error={erroDe("kg_ms_por_cm", "Densidade inválida")}
+        dica={`Quanto cada cm da régua vale em matéria seca. Vazio: ${numeroPt(sugestao.densidade)} (${sugestao.rotulo}). As amostras de corte ajustam esse número.`}
+      >
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label="Densidade (kg MS/ha por cm)"
+          data-testid="cultura-kg-ms-por-cm"
+          value={formData.kg_ms_por_cm}
+          onChange={(e) => handleChange("kg_ms_por_cm", e.target.value)}
+          placeholder={`SUGESTÃO: ${numeroPt(sugestao.densidade)}`}
+          maxLength={8}
+          className={`${B1_FIELD_CTL_CLS} tabular-nums`}
+          readOnly={readOnly}
+        />
+      </B1Field>
 
       <B1Field
         label="Observações"

@@ -1,11 +1,13 @@
 /**
  * Cadastro de Estações da fazenda (D-PROD-188), tabela CADESTACOES.
  *
- * Formulário: Nome, Tipo (ÁGUAS / TRANSIÇÃO / SECA), Data de início, Data de
- * fim, Ativo e Observações, nesta ordem. O envio leva só esses seis campos,
+ * Formulário: Nome, Situação do capim (VERDE / MAIS OU MENOS / SECO, D-PROD-490),
+ * Data de início, Data de fim, Ativo e Observações, nesta ordem. O envio leva só esses seis campos,
  * com as datas como texto AAAA-MM-DD e nome/observações em maiúsculas; a
  * fazenda não é campo do formulário (vem do topo da tela). A tela lista as
  * estações da fazenda selecionada e avisa quando nenhuma está selecionada.
+ * D-PROD-490: as estações são o histórico da situação do capim marcada no mapa;
+ * a coluna "Agora" mostra a que vale hoje (a mesma que a conta do mapa usa).
  */
 import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -35,12 +37,24 @@ vi.mock("@/hooks/useGestaoSessao", async (importOriginal) => ({
   useEmpresaRealSelecionadaId: () => sessao.empresaId,
 }));
 
+// D-PROD-490: a coluna "Agora" usa a mesma lista e o mesmo dia da fazenda que o mapa.
+const mapa = vi.hoisted(() => ({ estacoes: /** @type {any[]} */ ([]), hoje: "2027-01-10" }));
+vi.mock("@/hooks/useForragemDaFazenda", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useCacheDoMapa: (/** @type {string} */ chave) => ({ data: chave === "estacoes" ? mapa.estacoes : [] }),
+}));
+vi.mock("@/hooks/useDiaCivil", async (importOriginal) => ({ ...(await importOriginal()), useDiaCivil: () => mapa.hoje }));
+vi.mock("@/services/empresaService", async (importOriginal) => ({
+  ...(await importOriginal()),
+  listEmpresas: async () => [{ id: "emp-1", fuso_horario: "America/Sao_Paulo" }],
+}));
+
 const { default: FormularioEstacao, FORMULARIO_ESTACAO_ID } = await import("@/components/estacoes/FormularioEstacao");
 const { getEstacaoFieldValue, compararEstacoesParaOrdenar, duracaoEstacaoEmDias } = await import(
   "@/components/estacoes/TabelaEstacoes"
 );
 
-const ROTULOS = ["Nome", "Tipo", "Data de início", "Data de fim", "Ativo", "Observações"];
+const ROTULOS = ["Nome", "Situação do capim", "Data de início", "Data de fim", "Ativo", "Observações"];
 
 const montar = (props = {}) => {
   const onSubmit = vi.fn();
@@ -56,7 +70,7 @@ const rotulos = (form) =>
   [...form.querySelectorAll(".mg-field__label")].map((el) => el.textContent.replace(/\s*\*\s*$/, "").trim());
 
 const escolherTipo = async (form, rotulo) => {
-  fireEvent.click(within(form).getByRole("combobox", { name: /Tipo/ }));
+  fireEvent.click(within(form).getByRole("combobox", { name: /Situação do capim/ }));
   await screen.findAllByRole("option");
   fireEvent.click(screen.getByRole("option", { name: rotulo }));
   await waitFor(() => expect(screen.queryAllByRole("option")).toHaveLength(0));
@@ -66,6 +80,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   sessao.empresaId = "emp-1";
+  mapa.estacoes = [];
 });
 
 describe("EST-FORM — formulário de estação", () => {
@@ -76,14 +91,14 @@ describe("EST-FORM — formulário de estação", () => {
     expect(screen.getByText("Nova Estação")).toBeTruthy();
   });
 
-  it("EST-FORM-2 — o tipo oferece exatamente ÁGUAS, TRANSIÇÃO e SECA", async () => {
+  it("EST-FORM-2 — a situação do capim oferece exatamente VERDE, MAIS OU MENOS e SECO", async () => {
     const { form } = montar();
-    fireEvent.click(within(form).getByRole("combobox", { name: /Tipo/ }));
+    fireEvent.click(within(form).getByRole("combobox", { name: /Situação do capim/ }));
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent.trim());
-    expect(opcoes).toEqual(["SELECIONE", "ÁGUAS", "TRANSIÇÃO", "SECA"]);
+    expect(opcoes).toEqual(["SELECIONE", "VERDE", "MAIS OU MENOS", "SECO"]);
   });
 
-  it("EST-FORM-3 — nome, tipo e as duas datas são obrigatórios", async () => {
+  it("EST-FORM-3 — nome, situação do capim e as duas datas são obrigatórios", async () => {
     const { form, onSubmit } = montar();
     enviar();
     await waitFor(() => expect(within(form).getAllByText("Obrigatório")).toHaveLength(4));
@@ -93,15 +108,15 @@ describe("EST-FORM — formulário de estação", () => {
 
   it("EST-FORM-4 — o envio leva os seis campos: datas AAAA-MM-DD, nome e observações em maiúsculas", async () => {
     const { form, onSubmit } = montar();
-    fireEvent.change(within(form).getByPlaceholderText(/ÁGUAS 2026/), { target: { value: "águas 2026/2027" } });
-    await escolherTipo(form, "ÁGUAS");
+    fireEvent.change(within(form).getByPlaceholderText(/VERDE 08\/12\/2026/), { target: { value: "verde 2026/2027" } });
+    await escolherTipo(form, "VERDE");
     fireEvent.change(screen.getByTestId("estacao-data-inicio"), { target: { value: "2026-11-01" } });
     fireEvent.change(screen.getByTestId("estacao-data-fim"), { target: { value: "2027-04-30" } });
     fireEvent.change(within(form).getByPlaceholderText(/OBSERVAÇÕES/), { target: { value: "chuva cedo" } });
     enviar();
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0][0]).toEqual({
-      nome: "ÁGUAS 2026/2027",
+      nome: "VERDE 2026/2027",
       tipo: "AGUAS",
       data_inicio: "2026-11-01",
       data_fim: "2027-04-30",
@@ -141,23 +156,26 @@ describe("EST-FORM — formulário de estação", () => {
     expect(notify.notifyWarning).toHaveBeenCalledWith("Atenção", "As datas precisam estar entre os anos 1900 e 2100.");
   });
 
-  it("EST-FORM-6 — em leitura, o tipo aparece pelo rótulo", () => {
+  it("EST-FORM-6 — em leitura, a situação aparece pelo rótulo", () => {
     const { form } = montar({
       readOnly: true,
       initialData: { id: "e1", nome: "X", tipo: "TRANSICAO", data_inicio: "2027-04-01", data_fim: "2027-05-15" },
     });
-    expect(within(form).getByDisplayValue("TRANSIÇÃO")).toBeTruthy();
+    expect(within(form).getByDisplayValue("MAIS OU MENOS")).toBeTruthy();
   });
 });
 
 describe("EST-GRADE — valores e ordenação da lista", () => {
   const item = { nome: "SECA 2026", tipo: "SECA", data_inicio: "2026-05-16", data_fim: "2026-09-30", ativo: true };
 
-  it("EST-GRADE-1 — datas dd/mm/aaaa sem deslocar o dia, tipo pelo rótulo e duração contando os dois extremos", () => {
+  it("EST-GRADE-1 — datas dd/mm/aaaa sem deslocar o dia, situação pelo rótulo, duração contando os dois extremos e a de agora", () => {
     expect(getEstacaoFieldValue(item, "data_inicio")).toBe("16/05/2026");
     expect(getEstacaoFieldValue(item, "data_fim")).toBe("30/09/2026");
-    expect(getEstacaoFieldValue(item, "tipo")).toBe("SECA");
+    expect(getEstacaoFieldValue(item, "tipo")).toBe("SECO");
+    expect(getEstacaoFieldValue({ ...item, tipo: "AGUAS" }, "tipo")).toBe("VERDE");
     expect(getEstacaoFieldValue(item, "duracao_dias")).toBe("138");
+    expect(getEstacaoFieldValue(item, "agora")).toBe("");
+    expect(getEstacaoFieldValue({ ...item, __atual: true }, "agora")).toBe("ATUAL");
     expect(duracaoEstacaoEmDias({ data_inicio: "2026-11-01", data_fim: "2026-11-01" })).toBe(1);
     expect(duracaoEstacaoEmDias({ data_inicio: "2026-11-02", data_fim: "2026-11-01" })).toBeNull();
   });
@@ -226,6 +244,24 @@ describe("EST-PAGE — tela de estações", () => {
     expect(servico.listarEstacoes).toHaveBeenCalledWith("emp-2");
     expect(screen.queryByText("ÁGUAS FAZENDA 1")).toBeNull();
     expect(screen.queryByTestId("b1-form-estacao")).toBeNull();
+  });
+
+  it("EST-PAGE-1c — a coluna Agora marca a situação que vale hoje: a última que já começou", async () => {
+    const lista = [
+      { id: "e1", nome: "VERDE NOVEMBRO", tipo: "AGUAS", data_inicio: "2026-11-01", data_fim: "2026-11-30", ativo: true },
+      { id: "e2", nome: "SECO DEZEMBRO", tipo: "SECA", data_inicio: "2026-12-01", data_fim: "2026-12-31", ativo: true },
+      { id: "e3", nome: "VERDE FEVEREIRO", tipo: "AGUAS", data_inicio: "2027-02-01", data_fim: "2027-02-01", ativo: true },
+    ];
+    servico.listarEstacoes.mockResolvedValue(lista);
+    mapa.estacoes = lista;
+    await renderizar();
+    await waitFor(() => expect(screen.getByText("SECO DEZEMBRO")).toBeTruthy());
+    const linha = (/** @type {string} */ nome) => screen.getByText(nome).closest("tr");
+    // Hoje 10/01/2027: o seco de dezembro continua valendo (a próxima, de fevereiro, ainda não começou).
+    expect(within(linha("SECO DEZEMBRO")).getByText("ATUAL")).toBeTruthy();
+    expect(within(linha("VERDE NOVEMBRO")).queryByText("ATUAL")).toBeNull();
+    expect(within(linha("VERDE FEVEREIRO")).queryByText("ATUAL")).toBeNull();
+    expect(screen.getAllByText("ATUAL")).toHaveLength(1);
   });
 
   it("EST-PAGE-2 — sem fazenda selecionada: aviso, nenhuma consulta e sem botão Novo", async () => {

@@ -35,14 +35,15 @@ export const createCultura = async (corpo) => {
 
 /**
  * Comando idempotente: inclui na fazenda as culturas de referência que ainda
- * não existem (pelo nome). Devolve `{ criadas, ja_existiam, culturas }`.
+ * não existem (pelo nome) e, nas que já existem, preenche só os números do capim
+ * que estão vazios (D-PROD-490). Devolve `{ criadas, ja_existiam, completadas, culturas }`.
  * @param {string} empresaId
- * @returns {Promise<{ criadas: number, ja_existiam: number, culturas: object[] }>}
+ * @returns {Promise<{ criadas: number, ja_existiam: number, completadas: number, culturas: object[] }>}
  */
 export const incluirListaReferenciaCulturas = async (empresaId) => {
   const contexto = ctx('incluirListaReferenciaCulturas');
   assertArgument(isId(empresaId), 'empresa_id', contexto);
-  const resultado = /** @type {{ criadas: number, ja_existiam: number, culturas: object[] }} */ (
+  const resultado = /** @type {{ criadas: number, ja_existiam: number, completadas: number, culturas: object[] }} */ (
     await runProviderCall(() => operacoesNativas.listaReferencia(empresaId), contexto)
   );
   return resultado;

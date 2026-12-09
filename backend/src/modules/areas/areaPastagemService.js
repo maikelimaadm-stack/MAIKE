@@ -157,6 +157,10 @@ export const comoAreaPublica = (registro) => ({
         especie: registro.cultura.especie ?? null,
         kg_ms_por_cm: comoNumero(registro.cultura.kg_ms_por_cm),
         crescimento_kg_ms_ha_dia: COLUNAS_CRESCIMENTO.map((c) => comoNumero(registro.cultura[c])),
+        // MAIKE-SITUACAO-CAPIM — o crescimento com o capim verde, mais ou menos e seco.
+        crescimento_aguas: comoNumero(registro.cultura.crescimento_aguas),
+        crescimento_transicao: comoNumero(registro.cultura.crescimento_transicao),
+        crescimento_seca: comoNumero(registro.cultura.crescimento_seca),
       }
     : null,
   // D-PROD-223 — parâmetros próprios do pasto; `null` = vale o da cultura.

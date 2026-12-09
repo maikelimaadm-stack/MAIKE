@@ -45,7 +45,7 @@ const UPPERCASE_FIELDS = ["nome", "observacoes"];
 /**
  * Formulário do cadastro de Estações da fazenda (D-PROD-188).
  *
- * Campos, nesta ordem: Nome, Tipo (ÁGUAS / TRANSIÇÃO / SECA), Data de início,
+ * Campos, nesta ordem: Nome, Situação do capim (VERDE / MAIS OU MENOS / SECO; D-PROD-490), Data de início,
  * Data de fim, Ativo e Observações. As datas são o TEXTO do dia (AAAA-MM-DD),
  * sem `Date` local, para nunca deslocar com o fuso. A fazenda não é campo: é a
  * selecionada no topo da tela.
@@ -105,7 +105,7 @@ export default function FormularioEstacao({
     if (!ehDiaValido(formData.data_fim)) missing.push("data_fim");
     if (missing.length) {
       setInvalidFields(missing);
-      notifyWarning("Atenção", "Preencha os campos obrigatórios: Nome, Tipo, Data de início e Data de fim.");
+      notifyWarning("Atenção", "Preencha os campos obrigatórios: Nome, Situação do capim, Data de início e Data de fim.");
       return;
     }
     const anosForaDaFaixa = ["data_inicio", "data_fim"].filter((campo) => anoForaDaFaixa(formData[campo]));
@@ -153,7 +153,7 @@ export default function FormularioEstacao({
           type="text"
           value={formData.nome}
           onChange={(e) => handleChange("nome", e.target.value)}
-          placeholder="EX.: ÁGUAS 2026/2027"
+          placeholder="EX.: VERDE 08/12/2026"
           maxLength={120}
           className={`${B1_FIELD_CTL_CLS} uppercase`}
           readOnly={readOnly}
@@ -161,7 +161,7 @@ export default function FormularioEstacao({
       </B1Field>
 
       <B1Field
-        label="Tipo"
+        label="Situação do capim"
         required
         span={6}
         hasValue={Boolean(formData.tipo)}
@@ -178,7 +178,7 @@ export default function FormularioEstacao({
               handleChange("tipo", e.target.value === SELECT_EMPTY ? "" : e.target.value)
             }
             className={B1_FIELD_CTL_CLS}
-            aria-label="Tipo da estação"
+            aria-label="Situação do capim"
           >
             <option value={SELECT_EMPTY}>SELECIONE</option>
             {TIPOS_ESTACAO.map((t) => (

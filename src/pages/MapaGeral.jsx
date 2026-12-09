@@ -32,6 +32,7 @@ import MapaFiltrosAvancados, {
 "../components/mapa/MapaFiltrosAvancados";
 import MapaVisualizacao from "../components/mapa/MapaVisualizacao";
 import MapaLegenda from "../components/mapa/MapaLegenda";
+import SituacaoDoCapim from "../components/mapa/SituacaoDoCapim";
 import useMarcadoresGoogle from "@/components/mapa/useMarcadoresGoogle.js";
 import useMapRenderer from "../components/mapa/useMapRenderer";
 import useSetorAreas from "@/hooks/useSetorAreas";
@@ -1951,7 +1952,11 @@ export default function MapaGeral({ ativo = true } = {}) {
         <MapaLegenda
           modoColoracao={modoColoracao}
           categoriasGadoCores={categoriasGadoCores}
-          tiposPastagemCores={tiposPastagemCores} />
+          tiposPastagemCores={tiposPastagemCores}
+          extra={modoColoracao === 'ocupacao' || modoColoracao === 'forragem' ?
+          // D-PROD-490: a situação do capim (verde, mais ou menos, seco) que a capacidade dos pastos usa.
+          <SituacaoDoCapim empresaId={empresaSelecionadaId || null} hoje={hoje} /> :
+          null} />
 
 
         {/* D-PROD-321: no foco Tarefas, o cartão de baixo resume as tarefas do mapa e abre a lista; "Nova tarefa"
