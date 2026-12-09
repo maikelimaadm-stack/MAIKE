@@ -19,7 +19,7 @@ import SimNao from "@/components/common/SimNao";
 const BOTAO = `tb-btn ${BOTAO_TOQUE}`;
 const CTL_NUMERO = `${B1_FIELD_CTL_CLS} text-center tabular-nums`;
 const BOTAO_TIRAR =
-  "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50 max-lg:h-11 max-lg:w-11";
+  "ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50 max-lg:h-11 max-lg:w-11";
 const TEXTO_FRACO = "text-[12px] text-[var(--mg-text-2,#475569)]";
 const CARTAO = "grid grid-cols-12 items-start gap-2 rounded-lg border border-[var(--mg-divider,#cbd5e1)] p-2";
 

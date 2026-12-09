@@ -1,11 +1,13 @@
 /**
  * D-PROD-462 — Design System G3, fases 1 e 2: campos, seleção e busca; botões no desenho de antes do DS.
- *   B1: ds-campos.css vem depois dos CSS antigos e antes de ds-legado.css; ds-botoes.css não existe mais.
+ *   B1: ds-campos.css vem depois dos CSS antigos e antes de ds-legado.css; ds-botoes.css não existe mais (a família
+ *       de botões do celular, D-PROD-496, mora em ds-botoes-celular.css e só vale até 767px).
  *   B2: sem cor literal, sem `inset` e sem gradiente em ds-campos.css; tudo em var(--ds-*).
  *   B3: as regras levam os cinco ids (`:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3)`) que vencem os CSS antigos.
  *   B4: botões voltaram ao desenho de antes do DS (pedido do proprietário); o texto no verde é escuro
  *       (--ds-acento-sobre, escolha do proprietário: o branco no verde dá 1,77:1).
- *   B5: <Button> sem marcador do DS; <Input>/<Textarea>/<SelectTrigger> levam .ds-campo.
+ *   B5: <Button> sem o marcador antigo `ds-btn--` (o papel do celular é `ds-botao--*`, D-PROD-496);
+ *       <Input>/<Textarea>/<SelectTrigger> levam .ds-campo.
  *   B6: seletor de empresa = seletor compacto; Buscar telas = busca única (.ds-busca).
  *   B7: os tokens F1 do campo apontam para --ds-*; os dos botões (--b1-btn-*) ficam os de antes do DS.
  */
@@ -94,7 +96,7 @@ describe("B4: botões no desenho de antes do DS, com texto escuro no verde", () 
 });
 
 describe("B5: componentes de UI", () => {
-  it("Button sem marcador do DS (o desenho é o de antes)", () => {
+  it("Button sem o marcador antigo do DS (no computador o desenho é o de antes)", () => {
     const { getByText } = render(React.createElement(Button, { variant: "destructive" }, "Excluir"));
     expect(getByText("Excluir").className).not.toMatch(/\bds-btn--/);
   });

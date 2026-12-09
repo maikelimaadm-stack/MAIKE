@@ -35,6 +35,31 @@ const buttonVariants = cva(
 )
 
 /**
+ * Papel do botão na família única do celular (D-PROD-496, `src/styles/ds-botoes-celular.css`).
+ *
+ * A variante diz o papel: principal (a ação da tela, verde), secundário (branco com borda), perigo (vermelho claro) e
+ * texto (só a letra verde). A tela troca o papel passando outra classe `ds-botao--*` no `className` — é assim que um
+ * "Excluir" desenhado com a variante `outline` entra como perigo. `size="icon"` marca o botão redondo.
+ *
+ * Estas classes só têm regra até 767px de largura: no computador o desenho não muda.
+ */
+const PAPEL_DA_VARIANTE = {
+  default: "ds-botao--principal",
+  destructive: "ds-botao--perigo",
+  outline: "ds-botao--secundario",
+  secondary: "ds-botao--secundario",
+  ghost: "ds-botao--secundario",
+  link: "ds-botao--texto",
+}
+const TEM_PAPEL = /(?:^|\s)ds-botao--(?:principal|secundario|perigo|texto)(?:\s|$)/
+
+/** @param {unknown} className @param {string | null | undefined} variant */
+function papelDoBotao(className, variant) {
+  if (typeof className === "string" && TEM_PAPEL.test(className)) return null
+  return PAPEL_DA_VARIANTE[variant ?? "default"] ?? null
+}
+
+/**
  * Props do botão do design system (P1.4-R1).
  *
  * A P1.4 tinha resolvido o ruído de tipo deste componente anotando o export
@@ -54,8 +79,8 @@ const buttonVariants = cva(
 
 const Button = React.forwardRef(
   /**
-   * Zero mudança de runtime: HTML, classes, variantes, tamanhos e `Slot` são os
-   * mesmos.
+   * HTML, variantes, tamanhos e `Slot` são os mesmos; o botão só ganha a classe do seu papel na família do celular
+   * (`ds-botao--*`), que não tem regra no computador.
    *
    * @param {ButtonProps} propriedades
    * @param {React.Ref<HTMLButtonElement>} ref
@@ -64,7 +89,12 @@ const Button = React.forwardRef(
     const Comp = asChild ? Slot : "button"
     return (
       (<Comp
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(
+          buttonVariants({ variant, size }),
+          papelDoBotao(className, variant),
+          size === "icon" && "ds-botao--icone",
+          className,
+        )}
         ref={ref}
         {...props} />)
     );

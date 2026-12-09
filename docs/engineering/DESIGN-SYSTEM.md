@@ -15,10 +15,11 @@ A decisão está na [D-PROD-462](./DECISIONS.md) e o relatório da missão em
    **Não há fundo verde cheio** em chip, aba, segmentado ("Tabela" ativa), selo, avatar ou item escolhido de lista:
    o escolhido é neutro (`--ds-superficie-3`).
 3. **Botões planos.** Cápsula, borda de 1px, sombra `--ds-s1`. Sem gradiente, sem sombra `inset`, sem brilho.
-   O teste de guarda quebra se aparecer `inset` em sombra ou gradiente em botão.
+   O teste de guarda quebra se aparecer `inset` em sombra ou gradiente em botão. **No celular, todo botão é da
+   família única** (veja "Botões no celular"): uma altura, uma forma e um de quatro papéis.
 4. **Vidro só nas barras flutuantes** (veja abaixo). Menus, folhas, janelas, painéis e cartões são **sólidos**.
-5. **Tamanhos não mudam com o tema.** Computador: botão de barra 32px, campo 40px. Celular (até 767px): botão de barra
-   44px, campo 48px. Use `--ds-h-botao`, `--ds-h-campo`, `--ds-h-compacto` e `--ds-h-icone`, que já trocam sozinhos no celular.
+5. **Tamanhos não mudam com o tema.** Computador: botão de barra 32px, campo 40px. Celular (até 767px): todo botão
+   44px (letra de 15px), redondo 44px, campo 48px. Use `--ds-h-botao`, `--ds-h-campo`, `--ds-h-compacto` e `--ds-h-icone`, que já trocam sozinhos no celular.
 6. **Igual no app e no site (R14).** Nada do Design System pergunta pela plataforma. A única coisa que depende do
    aparelho é o vidro em aparelho fraco (`html.ds-sem-vidro`), que vale igual no app e no site.
 7. **Sem nome de outro aplicativo (R13).** Chame de "vidro", "Design System G3", "tema escuro".
@@ -36,12 +37,13 @@ funciona nos dois temas sem nenhuma regra a mais.
 | Acento | `--ds-acento`, `--ds-acento-hover`, `--ds-acento-press`, `--ds-acento-texto`, `--ds-acento-sobre`, `--ds-acento-anel` | o único verde (regra 2) |
 | Semânticas | `--ds-erro`, `--ds-erro-anel`, `--ds-erro-fundo`, `--ds-erro-borda`, `--ds-aviso*`, `--ds-info*` | erro, aviso (âmbar) e informação (azul) |
 | Estados | `--ds-botao-hover`, `--ds-trilho`, `--ds-bola`, `--ds-realce` | hover do secundário; trilho e bola do interruptor (e a alça da folha); realce claro que some no escuro |
+| Botões no celular | `--ds-botao-off`, `--ds-botao-off-texto`, `--ds-anel-neutro` | o botão desativado (cinza cheio, sem transparência) e a sua letra; o anel de luz do botão branco ao tocar (D-PROD-496) |
 | Busca no celular | `--ds-busca-fundo` | o cinza translúcido da busca das listas no celular, como no iPhone (D-PROD-491) |
 | Raios | `--ds-r-campo` 14, `--ds-r-pill` 999, `--ds-r-card` 16, `--ds-r-card-desktop` 22, `--ds-r-menu` 14, `--ds-r-painel` 20, `--ds-r-janela` 28, `--ds-r-header` 24, `--ds-r-nav` 18, `--ds-r-header-cel` 22, `--ds-r-barra-baixo` 28, `--ds-r-check` 6 | |
 | Sombras | `--ds-s1` (botão), `--ds-s-campo`, `--ds-s2` (menu), `--ds-s3` (painel/janela), `--ds-s-barra`, `--ds-s-header`, `--ds-s-barra-baixo`, `--ds-s-flutuante` (botão sobre o mapa), `--ds-s-folha` (folha de baixo) | nenhuma com `inset` |
 | Vidro | `--ds-vidro`, `--ds-vidro-barra`, `--ds-vidro-baixo`, `--ds-vidro-forte`, `--ds-vidro-borda`, `--ds-blur`, `--ds-blur-barra`, `--ds-blur-cartao` | só nas barras flutuantes |
 | Tipografia | `--ds-fonte` (Inter, com DM Sans e a fonte do aparelho de reserva), `--ds-tracking`, `--ds-t-*` (tamanhos), `--ds-peso-*` | |
-| Tamanhos | `--ds-h-botao`, `--ds-h-campo`, `--ds-h-compacto`, `--ds-h-icone` | 32/40 no computador, 44/48 no celular |
+| Tamanhos | `--ds-h-botao`, `--ds-h-campo`, `--ds-h-compacto`, `--ds-h-icone`, `--ds-h-botao-grande`, `--ds-t-botao-toque` | 32/40 no computador, 44/48 no celular; a ação flutuante da tela tem 56px; a letra do botão no celular tem 15px |
 | Movimento | `--ds-dur` (120ms) | transições |
 
 Precisa de um tom que não existe? Crie o token em `ds-tokens.css` **nos dois temas** (o claro em `:root` e o escuro em
@@ -53,8 +55,8 @@ Os tokens antigos (`--b1-*`, `--mg-*`, `--mk-*`, `--mkq-*` e os da biblioteca de
 ## Onde ficam os CSS
 
 Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS antigos, depois
-`ds-campos.css`, `ds-selecao.css`, `ds-navegacao.css`, `ds-vidro.css`, `ds-mapa.css`, `ds-tema-escuro.css` e
-`ds-legado.css` **por último**.
+`ds-campos.css`, `ds-selecao.css`, `ds-navegacao.css`, `ds-botoes-celular.css`, `ds-vidro.css`, `ds-mapa.css`,
+`ds-tema-escuro.css` e `ds-legado.css` **por último**.
 
 | Arquivo | O que tem |
 |---|---|
@@ -62,6 +64,7 @@ Importados em `src/index.css` nesta ordem: `ds-tokens.css` **primeiro**, os CSS 
 | `ds-campos.css` | campos, listas de escolha, seletor compacto, busca |
 | `ds-selecao.css` | selo, avatar, interruptor, caixa de seleção |
 | `ds-navegacao.css` | menus, popovers, calendário, folha de baixo, menu superior, abas, barra de baixo, cabeçalhos |
+| `ds-botoes-celular.css` | a família única dos botões no celular (só até 767px; no computador a folha não tem regra nenhuma) |
 | `ds-vidro.css` | vidro das barras flutuantes (cabeçalho e menu do computador, cabeçalho e barra de baixo do celular) |
 | `ds-mapa.css` | painéis do Mapa Geral (lado direito no computador, folha no celular) e o cromo do mapa |
 | `ds-tema-escuro.css` | classes de cor do Tailwind mais usadas, só com `data-tema="escuro"` |
@@ -77,8 +80,9 @@ Use os componentes que já existem; eles vêm com o desenho do DS.
 
 | O que | Use | Observação |
 |---|---|---|
-| Botão | `<Button>` de `src/components/ui/button.jsx` | desenho de antes do DS (pedido do proprietário); cores nos tokens. Texto sobre o verde sempre `--ds-acento-sobre` (escuro) |
-| Botões da barra do cadastro | `.tb-btn` / `PillBtn`, `.mg-act-cancelar` / `.mg-act-salvar` | 32px no computador, 44px no celular |
+| Botão | `<Button>` de `src/components/ui/button.jsx` | no computador, o desenho de antes do DS (pedido do proprietário); no celular, a família única: a variante diz o papel (veja "Botões no celular"). Texto sobre o verde sempre `--ds-acento-sobre` (escuro) |
+| Botões da barra do cadastro | `.tb-btn` / `PillBtn`, `.mg-act-cancelar` / `.mg-act-salvar` | 32px no computador; no celular entram na família única (44px) |
+| Botão solto (`<button>`) | classes `ds-botao ds-botao--principal\|secundario\|perigo\|texto` (+ `ds-botao--icone` no redondo) | só quando o `<Button>` não serve; sem essas classes o botão fica fora da família no celular |
 | Campo | `<Input>`, `<Textarea>`, `<SelectTrigger>` (classe `.ds-campo`), `B1Field` / `.mg-field`, `LancField` | borda `--ds-borda`, raio `--ds-r-campo`, foco verde com anel, erro em `--ds-erro`, bloqueado em `--ds-superficie-2` |
 | Lista de escolha | `<Select>`, `B1Select` (`.mk-sel-*`) | item escolhido neutro (`--ds-superficie-3`) com visto `--ds-acento-texto` |
 | Seletor compacto | `.ds-seletor-compacto` (ex.: seletor de empresa do cabeçalho) | cápsula |
@@ -143,6 +147,55 @@ O vidro das barras vira superfície sólida, sem nenhuma regra na tela, quando:
 Para pôr vidro numa barra flutuante nova, use os tokens `--ds-vidro*` e `--ds-blur*`: os casos acima já trocam os tokens
 por sólidos.
 
+## Botões no celular
+
+Até 767px de largura todo botão é de **uma família só** (D-PROD-496, `src/styles/ds-botoes-celular.css`). No tablet e no
+computador nada disto vale: a folha inteira fica dentro do corte do celular.
+
+**Forma.** Cápsula de 44px de altura, letra de 15px. Redondo: 44px. A ação flutuante da tela (como o + das listas): 56px.
+
+**Quatro papéis**, com o desenho que o proprietário aprovou no par Cancelar/Salvar do cadastro:
+
+| Papel | Desenho | Para quê | Classe |
+|---|---|---|---|
+| Principal | verde do sistema com o brilho do Salvar, letra escura | a ação da tela: Salvar, Confirmar, Aplicar, Entrar, Novo | `ds-botao--principal` |
+| Secundário | branco, borda fina, a sombra do Cancelar | Cancelar, Voltar, Fechar, escolher | `ds-botao--secundario` |
+| Perigo | vermelho claro, letra e borda vermelhas | Excluir, Descartar, Remover, cancelar um lançamento | `ds-botao--perigo` |
+| Texto | só a letra verde, sem caixa | ação de apoio ("Ver histórico", "Verificar de novo") | `ds-botao--texto` |
+
+**Como o botão ganha o papel:**
+
+- `<Button>`: pela variante. `default` é o principal; `outline`, `secondary` e `ghost`, o secundário; `destructive`, o
+  perigo; `link`, o texto. `size="icon"` é o redondo (`ds-botao--icone`). A tela troca o papel passando outro
+  `ds-botao--*` no `className` (ex.: um `<Button>` de cor vermelha fixa leva `ds-botao--perigo`).
+- Botões do motor: `tb-btn tb-btn-green`, `mg-act-salvar` e `mg-act-novo` são o principal; `tb-btn`, `tb-btn-gray` e
+  `mg-act-cancelar`, o secundário; `tb-btn tb-btn-red`, o perigo. A barra de ferramentas da lista (`.mg-toolbar`) e os
+  botões só de ícone do motor ficam como estão.
+- `<button>` solto: leva `ds-botao` e o papel (`ds-botao ds-botao--secundario`). Sem isso fica fora da família.
+- Sobre o mapa: `ds-botao--mapa` (flutua com a sombra do cromo do mapa, sem borda). A ferramenta ligada
+  (`aria-pressed="true"`: ímã, régua, modo de desenho, mapa de fundo) fica verde, como os redondos do Mapa Geral.
+  Fora do mapa, o botão escolhido (`aria-pressed` / `aria-checked`) é neutro (`--ds-superficie-3`), pela regra 2.
+
+**Cor fixa não manda no celular.** Uma classe de cor no botão (`bg-emerald-600`, `bg-red-600`, `bg-blue-600`…) só vale
+no computador; no celular quem pinta é o papel. Por isso botão vermelho **tem** de dizer o papel: sem ele viraria a
+ação verde. O teste trava isso.
+
+**Ao tocar, a cor continua cheia:** o botão afunda (`scale`), ganha um anel de luz da sua cor e volta com mola. Nada de
+opacidade nem de desfoque. **Desativado também é sólido** (`--ds-botao-off`), sem transparência. Quem pediu menos
+movimento no aparelho fica sem a mola e sem o encolher da família; o anel continua.
+
+**O + das listas não tem o movimento mexido.** O mesmo `transform` que o afunda também o esconde ao rolar (D-PROD-464);
+por isso a folha dos botões não troca a transição dele nem escreve `transform` em regra nenhuma. Ele ganha só o anel de
+luz e o brilho (o teste trava).
+
+**Redondos que o sistema já tinha** (✕, ✓ e "⋯" do topo, das folhas e das janelas): todos com 44px e o mesmo toque.
+
+**Fica fora, de propósito** (não é botão da família): link dentro de frase, o ✕ e o olho de dentro do campo, linha de
+lista, aba, segmentado, chip de filtro, amostra de cor, o ✕ pequeno sobre a miniatura da foto, os controles de dentro
+da barra do mapa e, nos detalhes do mapa, os botões do rodapé ("Mover lotes", "Pesar", "Manejos"…) e os quadros de
+ação, que têm o desenho próprio aprovado na D-PROD-224. A lista dos `<button>` de cor fixa que ficaram fora está no
+teste e só diminui.
+
 ## Cancelar/Salvar no celular
 
 No celular, o registro em edição salva e descarta **só pelo cabeçalho**, lá em cima: o ✕ (descartar) à esquerda e o ✓
@@ -184,6 +237,8 @@ As camadas do mapa (tiles) não mudam com o tema.
 - [ ] Nenhuma cor literal; só `var(--ds-*)`.
 - [ ] Verde só em ação principal, foco, ligado/marcado e menu ativo; escolhido é neutro.
 - [ ] Botões e campos vindos dos componentes do DS, nos tamanhos 32/40 (computador) e 44/48 (celular).
+- [ ] No celular, todo botão com papel: `<Button>` pela variante; `<button>` solto com `ds-botao` e o papel; vermelho
+      sempre `ds-botao--perigo`.
 - [ ] Sem gradiente, sem `inset`, sem brilho. Vidro só se for barra flutuante.
 - [ ] Conferida nos dois temas (menu do usuário → Escuro) e no celular.
 - [ ] Nada pergunta se é app ou site (R14).
@@ -196,3 +251,5 @@ As camadas do mapa (tiles) não mudam com o tema.
   `designSystemVidroD462.test.js`, `designSystemMapaD462.test.js`, `temaEscuroVarreduraD462.test.js` — uma por parte.
 - `tests/smoke/janelasDoCelularD495.test.jsx` e `contaDoCelularD495.test.jsx` — a folha de menu, a conta, os filtros
   inteiros e o "Limpar" no topo, no celular.
+- `tests/smoke/botoesDoCelularD496.test.jsx` — a família única dos botões no celular: o papel do `<Button>`, a folha
+  só no corte do celular e só com tokens, o toque sem transparência e as travas de tela.

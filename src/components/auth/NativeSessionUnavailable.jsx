@@ -43,7 +43,7 @@ const NativeSessionUnavailable = ({ mensagem, aoTentarNovamente, aoIrParaLogin, 
         type="button"
         onClick={aoTentarNovamente}
         disabled={tentando}
-        className="w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+        className="ds-botao ds-botao--principal w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
       >
         {tentando ? 'Validando…' : 'Tentar novamente'}
       </button>
@@ -52,7 +52,7 @@ const NativeSessionUnavailable = ({ mensagem, aoTentarNovamente, aoIrParaLogin, 
           type="button"
           onClick={aoIrParaLogin}
           disabled={tentando}
-          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 disabled:opacity-60"
+          className="ds-botao ds-botao--secundario w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 disabled:opacity-60"
         >
           Entrar com usuário e senha
         </button>

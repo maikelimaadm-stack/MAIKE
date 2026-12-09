@@ -305,7 +305,7 @@ export default function GerenciadorIcones() {
                                   deleteIconeMutation.mutate(icone.id);
                                 }
                               }}
-                              className="h-6 w-6 text-red-600"
+                              className="ds-botao--perigo h-6 w-6 text-red-600"
                             >
                               <Trash2 className="w-3 h-3" />
                             </Button>
