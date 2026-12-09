@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  MoreVertical,
+  MoreHorizontal,
   ArrowUp,
   ArrowDown,
   Filter,
@@ -531,7 +531,7 @@ export default function Base1Grid({
                         className={cn("th-menu", filterOn && "is-on")}
                         onClick={() => onFilter(c.key)}
                       >
-                        <MoreVertical className="h-3 w-3" strokeWidth={2.25} />
+                        <MoreHorizontal className="h-3 w-3" strokeWidth={2.25} />
                       </button>
                     ) : itens.length ? (
                       <B1Popover
@@ -546,7 +546,7 @@ export default function Base1Grid({
                             aria-label={`Abrir menu da coluna ${c.label}`}
                             className="th-menu"
                           >
-                            <MoreVertical className="h-3 w-3" strokeWidth={2.25} />
+                            <MoreHorizontal className="h-3 w-3" strokeWidth={2.25} />
                           </button>
                         }
                       >

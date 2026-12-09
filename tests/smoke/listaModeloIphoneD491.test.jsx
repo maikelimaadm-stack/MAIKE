@@ -235,7 +235,7 @@ describe("L3 — o botão próprio da tela no celular", () => {
     expect(incluir).toHaveBeenCalledTimes(1);
   });
 
-  it("ação do registro marcado: vai para o botão flutuante, ao lado de Editar", () => {
+  it("ação do registro marcado: vai para a barra do modo de seleção, ao lado de Excluir (D-PROD-503)", () => {
     tela(true);
     const editarArea = vi.fn();
     montar({
@@ -246,10 +246,11 @@ describe("L3 — o botão próprio da tela no celular", () => {
       extraToolbarNoFlutuante: [{ key: "editar-mapa", label: "Editar área", icon: <span />, onSelect: editarArea }],
     });
     expect(screen.queryByRole("button", { name: "Editar ▾" })).toBeNull();
-    const dial = screen.getByTestId("mk-dial");
-    const nomes = within(dial).queryAllByRole("button").map((b) => b.textContent?.trim() || b.getAttribute("aria-label"));
-    expect(nomes).toEqual(["Excluir", "Editar área", "Novo", "Ações"]);
-    fireEvent.click(within(dial).getByRole("button", { name: "Editar área" }));
+    expect(screen.queryByTestId("mk-dial")).toBeNull();
+    const barra = screen.getByTestId("mk-selbar");
+    const nomes = within(barra).queryAllByRole("button").map((b) => b.textContent?.trim());
+    expect(nomes).toEqual(["Editar área", "Excluir"]);
+    fireEvent.click(within(barra).getByRole("button", { name: "Editar área" }));
     expect(editarArea).toHaveBeenCalledTimes(1);
   });
 

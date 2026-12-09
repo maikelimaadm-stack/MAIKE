@@ -1497,7 +1497,8 @@ export default function FiltrosRapidos({
       </div>
       )}
       <div className="b1-fr__resumo" aria-live="polite" data-conta={conta}>
-        {temFiltro ? (
+        {/* No celular o "Limpar" já é o primeiro chip da faixa; o link repetido embaixo sai (D-PROD-503). */}
+        {temFiltro && !celular ? (
           <button type="button" className="b1-fr__limpar" onClick={limparTudo}>
             Limpar filtros
           </button>

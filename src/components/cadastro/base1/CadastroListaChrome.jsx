@@ -26,6 +26,7 @@ import { usePublishMenuDaTela, usePublishMobileShell } from "@/lib/mobileShellCo
 import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
 import CadastroMobileDial from "./CadastroMobileDial";
+import CadastroBarraSelecao from "./CadastroBarraSelecao";
 import { escolherNoMenuDaLista, itensDoMenuDaLista } from "./menuDaListaCelular";
 import {
   B1Popover,
@@ -847,6 +848,15 @@ export default function CadastroListaChrome({
   const mostrados = filtrados ?? listados ?? 0;
   const textoTotal = textoDoTotal({ mostrados, totais: totais ?? mostrados, nomes: nomesContagem });
   const textoSelecao = textoDaSelecao(selectedCount ?? 0);
+  // Ações de quem está marcado (D-PROD-503). Na lista do celular elas vão para a barra de baixo do modo de seleção;
+  // no registro em leitura continuam no botão flutuante, ao lado de "Novo".
+  const acoesDaSelecao = [
+    onEdit && oneSelected ? { key: "editar", label: "Editar", icon: <Pencil />, onSelect: onEdit } : null,
+    onDuplicate && oneSelected ? { key: "duplicar", label: "Duplicar", icon: <Copy />, onSelect: onDuplicate } : null,
+    ...(extraToolbarNoFlutuante ?? []),
+    onDelete && anySelected ? { key: "excluir", label: "Excluir", icon: <Trash2 />, tone: "red", onSelect: onDelete } : null,
+  ].filter(Boolean);
+  const barraDeSelecao = !recordMode && acoesDaSelecao.length > 0;
   const listSummary = (recordMode && recordEditing) || celular || (recordMode && !desktop) ? null : (
     <div
       className="mg-summary no-print"
@@ -943,25 +953,17 @@ export default function CadastroListaChrome({
         </div>
       </div>
       {recordPager}
-      {mobileV2 ? (
+      {mobileV2 && barraDeSelecao ? (
+        <CadastroBarraSelecao texto={textoSelecao} acoes={acoesDaSelecao} />
+      ) : mobileV2 ? (
         <CadastroMobileDial
           acoes={[
-            onDelete && anySelected
-              ? {
-                  key: "excluir",
-                  label: selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir",
-                  icon: <Trash2 />,
-                  tone: "red",
-                  onSelect: onDelete,
-                }
-              : null,
-            onDuplicate && oneSelected
-              ? { key: "duplicar", label: "Duplicar", icon: <Copy />, onSelect: onDuplicate }
-              : null,
-            ...(extraToolbarNoFlutuante ?? []),
-            onEdit && oneSelected
-              ? { key: "editar", label: "Editar", icon: <Pencil />, onSelect: onEdit }
-              : null,
+            ...acoesDaSelecao.filter((a) => a.key === "excluir").map((a) => ({
+              ...a,
+              label: selectedCount > 1 ? `Excluir (${selectedCount})` : "Excluir",
+            })),
+            ...acoesDaSelecao.filter((a) => a.key !== "excluir" && a.key !== "editar"),
+            ...acoesDaSelecao.filter((a) => a.key === "editar"),
             onNew ? { key: "novo", label: createLabel, icon: <Plus />, onSelect: onNew } : null,
           ].filter(Boolean)}
         />

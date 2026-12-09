@@ -13986,7 +13986,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F e escolheu a carência "o maior dos dois" (tipo de atividade e produto) e o efeito "mostrar e avisar"; depois da F1, liberou a F2 ("pode começar a F2"). Saiu da `main` depois da F1 (PR #577) e do Planejamento (PR #584, D-PROD-489).
 
-> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593, a D-PROD-490 pela PR #585, a D-PROD-501 pela PR #595 e a D-PROD-502 pela PR #596; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-503`; esta continua D-PROD-492.
+> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593, a D-PROD-490 pela PR #585, a D-PROD-501 pela PR #595, a D-PROD-502 pela PR #596 e a D-PROD-503 pela PR #597; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-504`; esta continua D-PROD-492.
 
 - **Decisão:** a carência de um lançamento é o maior entre a do tipo de atividade (quando `tem_carencia`) e a de cada produto gasto (`carencia_dias`); o pasto fica sem gado do dia do lançamento até `data + dias`, inclusive. Calculada na leitura, sem migration; os dias vêm do cadastro atual.
 - **Resposta:** `carencia: { dias, ate }` no lançamento; `carencia: { ate, ativa }` no planejamento (a última data, em qualquer situação do planejamento; `ativa` pelo hoje da fazenda, nulo sem fuso); `dias_carencia` na etapa.
@@ -14189,4 +14189,25 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `topoDosEditoresD484` (T3b: parado lá embaixo não vira a barra; no alto, vira) e `base1IphoneD502` (medidas da chave e o limite do topo).
 - **Relatório:** [`MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md`](./MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-503 -->
+## D-PROD-503 — Base1 no padrão do iPhone, peça 3: barra do modo de seleção, filtros e botões no jeito do iPhone
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, sobre o motor Base1: "Alguns botões de filtros e ações de tabela de filtros e abertura de filtros etc não está igual para iPhone e alguns botões, continue procurando e ajustando paridades visuais na linguagem da apple"; depois, "Meus botões de filtros também", "Abertura também de condições de filtros etc" e "Meus campos de pesquisa também enquadre no modelo".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-503**, que é esta; o marcador passa a D-PROD-504. A D-PROD-500 continua reservada pela PR aberta #594 (loja do iPhone, parada).
+
+- **O que estava diferente:** marcar linhas na tabela não mostrava nenhuma ação (Editar, Duplicar e Excluir ficavam escondidos dentro do "+"); as folhas de filtro tinham texto pequeno, linhas soltas e a pesquisa com borda, enquanto a "Mais opções" já seguia o modelo do aparelho; havia dois "Limpar" com filtro ligado; as pílulas eram brancas com borda e sombra, e a ligada tinha texto branco no verde; a lista de condições era um quadro de linhas pequenas; e o cabeçalho da tabela usava o "⋮" em pé.
+- **Decisão:**
+  1. **Barra do modo de seleção:** no celular, marcar linhas na lista (tabela ou linhas) mostra uma barra embaixo, acima da barra de abas, com quantos estão marcados e as ações — Editar e Duplicar com um só, as ações da tela, Excluir em vermelho. Enquanto ela aparece, o "+" sai. No registro em leitura o "+" continua como antes.
+  2. **Folhas de filtro no modelo da folha de menu:** fundo da cor do app, as opções num cartão agrupado, linhas de 48px com texto de 16px, a linha entre os itens começando no texto, a marca à direita (círculo cheio na escolha múltipla, só o ✓ na única) e a pesquisa num campo cinza sem borda.
+  3. **Lista de condições** do filtro (o botão ao lado de "Pesquisar…"): o menu do aparelho, cartão de 14px de raio, linhas de 44px com 16px de texto e o ✓ sem fundo cinza.
+  4. **Pílulas da faixa** ("+ Filtro", "Limpar" e cada filtro): cápsula cinza sem borda nem sombra, 34px de altura, texto de 15px; ligada, verde cheia com o texto escuro (a escolha do proprietário de texto escuro no verde).
+  5. **Um "Limpar" só no celular:** sai o link "Limpar filtros" embaixo da faixa; fica a pílula "Limpar".
+  6. **Campos de pesquisa:** toda pesquisa do celular — das folhas, dos seletores, dos filtros, de Módulos e das guias — passa à busca do iPhone que a lista já tinha (D-PROD-491): cápsula cinza translúcida, sem borda e sem sombra, também no foco.
+  7. **Tabela:** a caixa de marcar das linhas é redonda no celular (no computador continua quadrada) e o menu da coluna usa o "⋯" deitado, o mesmo do cabeçalho da tela, em toda largura.
+- **Não muda:** o que cada botão e cada filtro faz, o mapa, o servidor e o banco. O CSS novo fica em `src/styles/base1-iphone-d503.css`, logo depois de `base1-design-ajustes.css`.
+- **R14 (paridade):** igual no app, no site do celular e no Android; só a largura da tela decide.
+- **Build:** nada nativo; chega pela atualização automática.
+- **Testes:** `base1IphoneD503` (novo); `botoesIguaisRegistroD447` (B1) e `listaModeloIphoneD491` (L3) passam a esperar a barra do modo de seleção.
+- **Relatório:** [`MAIKE-BASE1-IPHONE-PECA3-D503-REPORT.md`](./MAIKE-BASE1-IPHONE-PECA3-D503-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-504 -->
