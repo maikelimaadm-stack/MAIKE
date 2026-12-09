@@ -195,7 +195,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => adicionarLeitura({ manterFoco: true })}
-              className="shrink-0 w-14 rounded-xl bg-[#40de63] text-white text-2xl font-semibold leading-none active:opacity-80"
+              className="ds-botao ds-botao--icone ds-botao--principal shrink-0 self-center w-14 rounded-xl bg-[#40de63] text-white text-2xl font-semibold leading-none active:opacity-80"
               aria-label="Adicionar leitura" data-testid="medicao-adicionar-leitura"
             >+</button>
           </div>

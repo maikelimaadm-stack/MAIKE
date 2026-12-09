@@ -188,7 +188,7 @@ export function EditorProdutosPrevistos({
                 <div className="col-span-1 flex items-start justify-end pt-1">
                   <button
                     type="button"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50 max-lg:h-11 max-lg:w-11"
+                    className="ds-botao ds-botao--icone ds-botao--perigo inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 text-red-700 hover:bg-red-50 max-lg:h-11 max-lg:w-11"
                     aria-label={`Tirar o produto previsto ${k + 1}`}
                     title="Tirar produto"
                     disabled={enviando}

@@ -71,7 +71,7 @@ export function AcaoHistorico({ destrutiva = false, disabled = false, className,
       type="button"
       variant="outline"
       size="sm"
-      className={cn("h-8 text-xs", destrutiva && !disabled ? "text-red-700" : "text-slate-500", className)}
+      className={cn("h-8 text-xs", destrutiva && "ds-botao--perigo", destrutiva && !disabled ? "text-red-700" : "text-slate-500", className)}
       disabled={disabled}
       {...props}
     >
