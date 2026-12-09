@@ -2,15 +2,14 @@
  * D-PROD-333 — cadastro do mapa no celular:
  *  - "+" da aba Pontos abre o cadastro direto no ponto (`/mapacadastro?novo=ponto`); desde a D-PROD-408 esse pedido
  *    antigo segue para o editor do Mapa Geral (`/mapageral?editor=novo&tipo=ponto`), como o "+ Novo" do cadastro;
- *  - "Usar minha localização" põe o ponto onde a pessoa está; "Continuar" abre o formulário com ele;
- *  - as listas do formulário lateral abrem DENTRO dele (tocar na lista não fecha o formulário).
+ *  - o cadastro por GPS (e o desenho antigo do cadastro com "Usar minha localização") saiu: o cadastro no mapa é
+ *    feito no editor do Mapa Geral.
  * O botão "Novo ponto" no Mapa Geral está em mapaFocoBarraV12.test.jsx (BARRA-9).
  */
 import React, { useContext } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, act, fireEvent, screen } from '@testing-library/react';
+import { render, cleanup, act, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MobileSheetPortalCtx } from '@/components/common/MobileSheet';
 
@@ -90,17 +89,6 @@ afterEach(() => {
   Object.defineProperty(navigator, 'geolocation', { configurable: true, value: geolocalizacaoOriginal });
 });
 
-/** O mapa falso "termina de carregar". */
-const carregarMapa = () => act(async () => { for (const f of capturado.aoCarregar.splice(0)) f(); await Promise.resolve(); });
-
-const abrirDesenhoDePonto = async () => {
-  const { default: MapaDesenho } = await import('@/components/mapa/MapaDesenho.jsx');
-  await act(async () => {
-    render(<QueryClientProvider client={qc}><MapaDesenho tipoDesenho="ponto" onSalvar={() => {}} onCancelar={() => {}} /></QueryClientProvider>);
-  });
-  await carregarMapa();
-};
-
 describe('D-PROD-333 — "+" da aba Pontos abre o cadastro direto no ponto', () => {
   it('D408: /mapacadastro?novo=ponto segue para o editor do Mapa Geral, sem mostrar a lista nem o desenho antigo', async () => {
     const { default: MapaCadastro } = await import('@/pages/MapaCadastro.jsx');
@@ -122,57 +110,3 @@ describe('D-PROD-333 — "+" da aba Pontos abre o cadastro direto no ponto', () 
   });
 });
 
-describe('D-PROD-333 — "Usar minha localização" no cadastro de ponto', () => {
-  it('põe o ponto na posição do GPS; "Continuar" abre o formulário com ela', async () => {
-    await abrirDesenhoDePonto();
-    const continuar = screen.getByRole('button', { name: 'Continuar' });
-    expect(continuar).toBeDisabled();
-    expect(screen.getByText('Toque no mapa para marcar — ou use a sua localização')).toBeInTheDocument();
-
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Usar minha localização' })); });
-    expect(navigator.geolocation.getCurrentPosition).toHaveBeenCalled();
-    expect(screen.getByText('Arraste o ponto para ajustar e toque em Continuar')).toBeInTheDocument();
-    expect(continuar).not.toBeDisabled();
-    expect(screen.queryByText('formulário do ponto'), 'marcar não abre o formulário sozinho').toBeNull();
-
-    await act(async () => { fireEvent.click(continuar); });
-    expect(screen.getByText('formulário do ponto')).toBeInTheDocument();
-    expect(capturado.ponto.coordenadas).toEqual({ lat: AQUI.latitude, lng: AQUI.longitude });
-  });
-
-  it('sem GPS, avisa e não marca o ponto', async () => {
-    navigator.geolocation.getCurrentPosition = vi.fn((_ok, erro) => erro({ code: 1 }));
-    await abrirDesenhoDePonto();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Usar minha localização' })); });
-    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
-  });
-});
-
-describe('D-PROD-333 — a lista do formulário abre dentro do formulário lateral', () => {
-  it('as listas do formulário de ponto têm como destino um lugar DENTRO do painel', async () => {
-    await abrirDesenhoDePonto();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Usar minha localização' })); });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Continuar' })); });
-    const painel = screen.getByRole('dialog');
-    expect(painel.className).toContain('mk-form-mapa-host');
-    expect(capturado.alvo).toBeInstanceOf(HTMLElement);
-    expect(painel.contains(capturado.alvo)).toBe(true);
-  });
-
-  it('os três formulários (área, ponto, linha) usam o destino de dentro e o Esc fecha só a lista', () => {
-    const src = readFileSync('src/components/mapa/MapaDesenho.jsx', 'utf8');
-    for (const alvo of ['alvoFolhaArea', 'alvoFolhaPonto', 'alvoFolhaLinha']) {
-      expect(src).toContain(`<MobileSheetPortalCtx.Provider value={${alvo}}>`);
-      expect(src).toContain(`onEscapeKeyDown={(e) => escSoDaLista(e, ${alvo})}`);
-    }
-    expect(src.match(/mk-form-mapa-host/g)?.length).toBe(3);
-    const css = readFileSync('src/styles/mk-cadastro-mapa.css', 'utf8');
-    expect(css).toMatch(/\.mk-form-mapa-host \.mk-sheet-root\s*\{\s*pointer-events:\s*auto;/);
-  });
-
-  it('o mapa do cadastro abre no satélite e mostra a minha localização, como o Mapa Geral', () => {
-    const src = readFileSync('src/components/mapa/MapaDesenho.jsx', 'utf8');
-    expect(src).toContain('inicial: BASEMAP_IDS.SATELITE');
-    expect(src).toContain('useMinhaLocalizacaoNoEditor(');
-  });
-});

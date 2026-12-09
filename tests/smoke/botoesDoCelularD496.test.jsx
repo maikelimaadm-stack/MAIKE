@@ -391,7 +391,6 @@ describe("F6: travas de tela", () => {
   });
 
   it("os botões de liga/desliga dizem o estado (`aria-pressed`), que é o que pinta o escolhido", () => {
-    expect(ler("src/components/mapa/CapturaGPSPoligono.jsx")).toMatch(/aria-pressed=\{basemapId === BASEMAP_IDS\.SATELITE\}/);
     expect(ler("src/components/lotes/LegacyRecordToolbar.jsx")).toMatch(/aria-pressed=\{Boolean\(filterOpen \|\| filterActive\)\}/);
     const escolhido = todas.find((r) => r.seletor.includes('[aria-pressed="true"], [aria-checked="true"]'));
     expect(escolhido?.corpo).toMatch(/background-color: var\(--ds-superficie-3\) !important/);

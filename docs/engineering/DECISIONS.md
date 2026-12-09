@@ -13928,7 +13928,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F e escolheu a carência "o maior dos dois" (tipo de atividade e produto) e o efeito "mostrar e avisar"; depois da F1, liberou a F2 ("pode começar a F2"). Saiu da `main` depois da F1 (PR #577) e do Planejamento (PR #584, D-PROD-489).
 
-> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591 e a D-PROD-498 pela PR #592; a D-PROD-493 segue reservada pela PR aberta #587 e a `main` indica `Próxima decisão: D-PROD-499`; esta continua D-PROD-492.
+> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592 e a D-PROD-499 pela PR #593; a D-PROD-493 segue reservada pela PR aberta #587 e a `main` indica `Próxima decisão: D-PROD-500`; esta continua D-PROD-492.
 
 - **Decisão:** a carência de um lançamento é o maior entre a do tipo de atividade (quando `tem_carencia`) e a de cada produto gasto (`carencia_dias`); o pasto fica sem gado do dia do lançamento até `data + dias`, inclusive. Calculada na leitura, sem migration; os dias vêm do cadastro atual.
 - **Resposta:** `carencia: { dias, ate }` no lançamento; `carencia: { ate, ativa }` no planejamento (a última data, em qualquer situação do planejamento; `ativa` pelo hoje da fazenda, nulo sem fuso); `dias_carencia` na etapa.
@@ -14081,4 +14081,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/corCheiaCelularD498.test.js` (tokens cheios até 767px, barras do mapa, menu antigo, vidro na chave, pacote e menu do topo retirados). Ajustados: os testes que simulavam o pacote retirado e o T4 de `topoNativoIosD482` (o `useMenuDoTopo` saiu).
 - **Relatório:** [`MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md`](./MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-499 -->
+## D-PROD-499 — Sai o cadastro por GPS e o desenho antigo do cadastro; a data da "Excluir movimentação" fica formatada
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular, sobre "Nova área por GPS" (que abria com o painel do formulário por cima da captura): "Essa do gps você pode remover excluir isso porque hoje a gente tem o cadastro de ponto ou área direto no mapa". Limpeza final da padronização (D-PROD-494).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-499**, que é esta; o marcador passa a D-PROD-500. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **Decisão:**
+  1. **Saem do Cadastro do Mapa** as opções "Nova área por GPS", "Novo ponto por GPS" e "Nova linha por GPS" (em "Mais opções"). Área, ponto e linha nascem no editor do Mapa Geral (D-PROD-408), com a mira no celular e o clique no computador.
+  2. **Sai o desenho antigo do cadastro**, que só servia ao GPS desde a D-PROD-408: `MapaDesenho`, as capturas (`CapturaGPSPoligono`, `CapturaGPSPonto`), a gravação andando (`gravacaoCaminhando`) e as peças que só ele usava (`CursorEditorOverlay`, `useMinhaLocalizacaoNoEditor`, `useRumoDoAparelho`, `editorInteraction`, `editorModos`, `editorVisual`, `geojsonBuilders`, `miraDoEditor`, `snap`, `mk-cadastro-mapa.css`). Os formulários de área, ponto e linha deixam de abrir a captura.
+  3. **A janela "Excluir movimentação"** escreve a data no formato dia/mês/ano também quando o servidor manda a data com hora (antes saía o texto cru).
+- **Não muda:** o editor do Mapa Geral, a régua e o "Usar minha localização" do Mapa Geral, os formulários de área, ponto e linha, o servidor e o banco.
+- **R14 (paridade):** igual no app e no site; nada pergunta pelo aparelho.
+- **Build:** não precisa; chega pela atualização automática. Entra no build único do fim junto com o resto.
+- **Testes:** os que só testavam o desenho antigo saíram (7 arquivos e os roteiros de navegador que dirigiam as cenas dele); os que misturavam ficaram só com a parte viva. `cadastroNoEditorD408`, `cadastroMapaMotor` e `importarAreasDialog` agora conferem que não há opção por GPS. `gate:source-closure` sem arquivo solto.
+- **Relatório:** [`MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md`](./MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-500 -->

@@ -93,7 +93,6 @@ vi.mock("@/components/mapa/cadastro/TelaCadastroMapa", () => ({
 vi.mock("@/components/mapa/cadastro/AcoesEmLoteAreas", () => ({ default: () => null }));
 vi.mock("@/components/mapa/importacaoAreas/ImportarAreasDialog", () => ({ default: () => null }));
 vi.mock("@/components/mapa/SelecaoAreasMapa", () => ({ default: () => null }));
-vi.mock("@/components/mapa/MapaDesenho", () => ({ default: () => null }));
 
 import {
   aplicarTipoATodos,
@@ -423,11 +422,9 @@ describe("L5 — D405 Cadastro do Mapa usa o mesmo lote", () => {
 });
 
 describe("L6 — D405 computador × celular", () => {
-  it("o desenho do cadastro não usa a classe do editor do Mapa Geral (o CSS dele desligava o clique)", () => {
+  it("a classe do editor do Mapa Geral deixa o clique passar ao mapa", () => {
     const css = readFileSync("src/styles/editor-no-mapa.css", "utf8");
     expect(css).toMatch(/\.mk-editor-mapa \{[^}]*pointer-events: none;/);
-    expect(readFileSync("src/components/mapa/MapaDesenho.jsx", "utf8")).not.toMatch(/["\s]mk-editor-mapa["\s]/);
-    expect(readFileSync("src/components/mapa/MapaDesenho.jsx", "utf8")).toContain("mk-desenho-cadastro");
   });
 
   it("no computador o editor fala em clique, o ✕ diz o que faz e as folhas viram menu; no celular segue o toque", async () => {

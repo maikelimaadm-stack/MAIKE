@@ -30,7 +30,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { Check, X } from "lucide-react";
-import CapturaGPSPonto from "./CapturaGPSPonto";
 import SelecaoAreasMapa from "./SelecaoAreasMapa";
 import SelecaoDepositoMapa from "./SelecaoDepositoMapa";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -112,7 +111,6 @@ export default function FormularioPonto({
   coordenadas,
   onSave = (gravada) => void gravada,
   onCancel = () => {},
-  usarGPS = false,
   item = null,
   onBatchUpdate = null,
   suggestedDepositoId = null,
@@ -134,10 +132,9 @@ export default function FormularioPonto({
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const queryClient = useQueryClient();
   const registro = layout === "registro";
-  const [mostrarCapturaGPS, setMostrarCapturaGPS] = useState(usarGPS);
   const [mostrarSelecaoAreasMapa, setMostrarSelecaoAreasMapa] = useState(false);
   const [mostrarSelecaoDepositoMapa, setMostrarSelecaoDepositoMapa] = useState(false);
-  const [coordenadasGPS, setCoordenadasGPS] = useState(coordenadas || item?.coordenadas || null);
+  const [coordenadasGPS] = useState(coordenadas || item?.coordenadas || null);
   const tipoAtual = item?.tipo || "";
   const [progresso, setProgresso] = useState({ show: false, atual: 0, total: 0, mensagem: "" });
   const [formData, setFormData] = useState(() => ({ ...createEmptyForm(), tipo: item ? "" : tipoInicial || "" }));
@@ -258,12 +255,6 @@ export default function FormularioPonto({
       dias_inspecao_personalizado: (isBatchItem ? item.dias_inspecao_personalizado : bebedouroExistente?.dias_inspecao_personalizado) || "7"
     });
   }, [item, pontoSuplementacaoExistente, bebedouroExistente, areas, pontosSuplementacaoLoaded, pontosReferenciaLoaded]);
-
-  const handleCapturaGPS = (localizacao) => {
-    setCoordenadasGPS(localizacao);
-    setMostrarCapturaGPS(false);
-    toast.success("Localização GPS capturada!");
-  };
 
   const toggleAreaVinculada = (areaId, checked) => {
     setSelecionouAreasManualmente(true);
@@ -593,17 +584,6 @@ export default function FormularioPonto({
     createPontoMutation.mutate(dados);
   };
 
-  if (mostrarCapturaGPS) {
-    return (
-      <CapturaGPSPonto
-        onCapturar={handleCapturaGPS}
-        onCancelar={() => {
-          setMostrarCapturaGPS(false);
-          if (usarGPS) onCancel();
-        }} />);
-
-
-  }
 
   if (mostrarSelecaoAreasMapa) {
     return (
