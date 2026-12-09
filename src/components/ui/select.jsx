@@ -2,31 +2,147 @@
 
 import * as React from "react"
 import * as SelectPrimitive from "@radix-ui/react-select"
-import { Check, ChevronDown, ChevronUp } from "lucide-react"
+import { Check, ChevronDown, ChevronUp, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useCelular } from "@/components/common/MobileSheet"
+import { textoDoNo, useListaDoSistema } from "@/lib/nativo/listaDoSistema"
 
-const Select = SelectPrimitive.Root
+/**
+ * O que a raiz conta ao gatilho e à lista no celular (D-PROD-494).
+ * @type {React.Context<null | { celular: boolean, titulo: string, gatilho: React.MutableRefObject<HTMLElement | null>, fechar: () => void }>}
+ */
+const SelectNoCelularCtx = React.createContext(/** @type {any} */ (null))
+
+/**
+ * Lê os `SelectItem` de dentro do `SelectContent`, na ordem da tela: listas vindas de `.map`, grupos e fragmentos.
+ * @param {React.ReactNode} filhos
+ * @param {boolean} [dentro] já está dentro do `SelectContent`
+ * @param {Array<{ value: string, label: string, disabled: boolean }>} [lista]
+ */
+function itensDoSelect(filhos, dentro = false, lista = []) {
+  React.Children.forEach(filhos, (no) => {
+    if (!React.isValidElement(no)) return
+    const p = /** @type {any} */ (no.props)
+    if (no.type === SelectItem) {
+      if (dentro) lista.push({ value: String(p.value), label: textoDoNo(p.children).trim(), disabled: Boolean(p.disabled) })
+    } else if (no.type === SelectContent) itensDoSelect(p.children, true, lista)
+    else if (no.type === React.Fragment || no.type === SelectGroup) itensDoSelect(p.children, dentro, lista)
+  })
+  return lista
+}
+
+/**
+ * O nome do campo, para o título da lista no celular: o rótulo do próprio gatilho, o `<label>` ligado a ele ou o
+ * do bloco em que ele está.
+ * @param {HTMLElement | null} el
+ */
+function tituloDoCampo(el) {
+  const limpo = (/** @type {string | null | undefined} */ t) => String(t || "").replace(/\s*\*\s*$/, "").trim()
+  if (!el) return "Selecione"
+  const ligado = el.id ? Array.from(el.ownerDocument.querySelectorAll("label")).find((l) => l.htmlFor === el.id) : null
+  return (
+    limpo(el.getAttribute("aria-label")) ||
+    limpo(ligado?.textContent) ||
+    limpo(el.closest(".mg-field")?.querySelector("label")?.textContent) ||
+    limpo(el.parentElement?.querySelector("label")?.textContent) ||
+    "Selecione"
+  )
+}
+
+/**
+ * Raiz do seletor. No computador e no tablet é o Select do Radix, do mesmo jeito de sempre.
+ *
+ * No celular a lista abre INTEIRA, como toda lista de opções (D-PROD-494): no app do iPhone quem desenha é a lista
+ * do sistema, a mesma do `B1Select`; no resto, a folha do próprio Select sobe até o topo, com o nome do campo e o ✕
+ * (desenho em `maike-mobile-shell.css`). Para isso a raiz guarda o "aberto" e, quando ninguém passa `value`, o valor.
+ *
+ * @param {React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root>} propriedades
+ */
+function Select({ children, open, defaultOpen, onOpenChange, value, defaultValue, onValueChange, disabled, ...props }) {
+  const celular = useCelular()
+  const gatilho = React.useRef(/** @type {HTMLElement | null} */ (null))
+  const [abertoProprio, setAbertoProprio] = React.useState(Boolean(defaultOpen))
+  const [valorProprio, setValorProprio] = React.useState(defaultValue)
+  const [titulo, setTitulo] = React.useState("")
+  const aberto = open !== undefined ? Boolean(open) : abertoProprio
+  const valor = value !== undefined ? value : valorProprio ?? ""
+
+  /** @param {boolean} proximo */
+  const mudarAberto = (proximo) => {
+    if (proximo) setTitulo(tituloDoCampo(gatilho.current))
+    if (open === undefined) setAbertoProprio(proximo)
+    onOpenChange?.(proximo)
+  }
+  /** @param {string} proximo */
+  const mudarValor = (proximo) => {
+    if (value === undefined) setValorProprio(proximo)
+    onValueChange?.(proximo)
+  }
+
+  const itens = celular && aberto ? itensDoSelect(children) : []
+  const noSistema = useListaDoSistema({
+    aberta: celular && aberto && !disabled && itens.length > 0,
+    // Aberto de fora (`open` já vem ligado): o título é lido na hora, do gatilho que já está na tela.
+    titulo: titulo || tituloDoCampo(gatilho.current),
+    opcoes: itens.map((o) => ({ id: o.value, rotulo: o.label, desativada: o.disabled })),
+    marcados: itens.some((o) => o.value === valor) ? [String(valor)] : [],
+    aoEscolher: mudarValor,
+    aoFechar: () => mudarAberto(false),
+  })
+
+  const contexto = React.useMemo(
+    () => ({ celular, titulo, gatilho, fechar: () => mudarAberto(false) }),
+    // `fechar` só depende do que `mudarAberto(false)` usa: `open` e `onOpenChange`.
+    [celular, titulo, open, onOpenChange],
+  )
+
+  return (
+    <SelectNoCelularCtx.Provider value={contexto}>
+      <SelectPrimitive.Root
+        {...props}
+        disabled={disabled}
+        value={valor}
+        onValueChange={mudarValor}
+        open={aberto && !noSistema}
+        onOpenChange={mudarAberto}>
+        {children}
+      </SelectPrimitive.Root>
+    </SelectNoCelularCtx.Provider>
+  )
+}
 
 const SelectGroup = SelectPrimitive.Group
 
 const SelectValue = SelectPrimitive.Value
 
-const SelectTrigger = React.forwardRef(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Trigger
-    ref={ref}
-    className={cn(
-      // Design System G3 (D-PROD-462): a caixa vem de .ds-campo (ds-campos.css).
-      "ds-campo flex h-9 w-full items-center justify-between whitespace-nowrap px-3 py-2 text-sm focus:outline-none disabled:cursor-not-allowed [&>span]:line-clamp-1",
-      className
-    )}
-    {...props}>
-    {children}
-    <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4" />
-    </SelectPrimitive.Icon>
-  </SelectPrimitive.Trigger>
-))
+const SelectTrigger = React.forwardRef(({ className, children, ...props }, ref) => {
+  const gatilho = React.useContext(SelectNoCelularCtx)?.gatilho
+  // A raiz precisa do gatilho para achar o nome do campo (título da lista no celular).
+  const juntar = React.useCallback(
+    (/** @type {HTMLButtonElement | null} */ el) => {
+      if (gatilho) gatilho.current = el
+      if (typeof ref === "function") ref(el)
+      else if (ref) ref.current = el
+    },
+    [gatilho, ref],
+  )
+  return (
+    <SelectPrimitive.Trigger
+      ref={juntar}
+      className={cn(
+        // Design System G3 (D-PROD-462): a caixa vem de .ds-campo (ds-campos.css).
+        "ds-campo flex h-9 w-full items-center justify-between whitespace-nowrap px-3 py-2 text-sm focus:outline-none disabled:cursor-not-allowed [&>span]:line-clamp-1",
+        className
+      )}
+      {...props}>
+      {children}
+      <SelectPrimitive.Icon asChild>
+        <ChevronDown className="h-4 w-4" />
+      </SelectPrimitive.Icon>
+    </SelectPrimitive.Trigger>
+  )
+})
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName
 
 const SelectScrollUpButton = React.forwardRef(({ className, ...props }, ref) => (
@@ -58,7 +174,9 @@ const SelectContent = React.forwardRef(
    * @param {React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>} propriedades
    * @param {React.Ref<HTMLDivElement>} ref
    */
-  ({ className, children, position = "popper", ...props }, ref) => (
+  ({ className, children, position = "popper", ...props }, ref) => {
+  const noCelular = React.useContext(SelectNoCelularCtx)
+  return (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       ref={ref}
@@ -70,6 +188,16 @@ const SelectContent = React.forwardRef(
       )}
       position={position}
       {...props}>
+      {/* Celular (D-PROD-494): a folha sobe inteira, então leva o cabeçalho das outras folhas — ✕ e o nome do campo. */}
+      {noCelular?.celular ? (
+        <div className="mk-select__cab mk-sheet__head">
+          <button type="button" className="mk-sheet__close" aria-label="Fechar" title="Fechar" onClick={noCelular.fechar}>
+            <X size={20} aria-hidden />
+          </button>
+          <span className="mk-sheet__title">{noCelular.titulo}</span>
+          <span className="mk-sheet__close-gap" aria-hidden />
+        </div>
+      ) : null}
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn("p-1", position === "popper" &&
@@ -79,7 +207,8 @@ const SelectContent = React.forwardRef(
       <SelectScrollDownButton />
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
-  ))
+  )
+  })
 SelectContent.displayName = SelectPrimitive.Content.displayName
 
 const SelectLabel = React.forwardRef(({ className, ...props }, ref) => (

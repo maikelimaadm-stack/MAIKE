@@ -211,7 +211,7 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: var(--ds-acento); }
 }
 .mk-check-row[aria-checked="true"]::before,
 .mk-vis :is(.mk-vis__seg-op, .mk-vis__chip)[aria-pressed="true"]::before {
-  background: var(--mk-check-on) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 6 3 3 5-6' fill='none' stroke='var(--ds-superficie)' stroke-width='2'/%3E%3C/svg%3E") center/10px no-repeat;
+  background: var(--mk-check-on) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 6 3 3 5-6' fill='none' stroke='%230B2412' stroke-width='2'/%3E%3C/svg%3E") center/10px no-repeat;
   border-color: var(--mk-check-on);
 }
 /* Selecionado: só o checkbox verde muda — fundo permanece branco (sem cinza). */
@@ -470,7 +470,9 @@ input[type="checkbox"]:not(.mg-check__input) { accent-color: var(--ds-acento); }
   }
 }
 
-/* Visto branco garantido, sem depender da cor nativa do navegador. */
+/* Visto garantido, sem depender da cor nativa do navegador. A cor do ✓ é a de `--ds-acento-sobre` (escuro sobre o
+   verde, nos dois temas), escrita na própria imagem: uma imagem não lê as variáveis da página, e com `var(...)` no
+   lugar da cor o ✓ simplesmente não era desenhado (D-PROD-494). */
 input[type="checkbox"]:not(.mg-check__input):not(.sr-only) {
   -webkit-appearance: none;
   appearance: none;
@@ -488,11 +490,11 @@ input[type="checkbox"]:not(.mg-check__input):not(.sr-only) {
 }
 input[type="checkbox"]:not(.mg-check__input):not(.sr-only):checked {
   border-color: var(--ds-acento);
-  background: var(--ds-acento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 6 3 3 5-6' fill='none' stroke='var(--ds-superficie)' stroke-width='2'/%3E%3C/svg%3E") center/10px 10px no-repeat;
+  background: var(--ds-acento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 6 3 3 5-6' fill='none' stroke='%230B2412' stroke-width='2'/%3E%3C/svg%3E") center/10px 10px no-repeat;
 }
 input[type="checkbox"]:not(.mg-check__input):not(.sr-only):indeterminate {
   border-color: var(--ds-acento);
-  background: var(--ds-acento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6h8' stroke='var(--ds-superficie)' stroke-width='2'/%3E%3C/svg%3E") center/10px 10px no-repeat;
+  background: var(--ds-acento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6h8' stroke='%230B2412' stroke-width='2'/%3E%3C/svg%3E") center/10px 10px no-repeat;
 }
 input[type="checkbox"]:focus-visible { outline: 2px solid #5acbe9; outline-offset: 2px; }
 :is(.b1ref .chk.on, .b1ref .chk.parte, .mg-check.is-checked, button[role="checkbox"][data-state="checked"]) svg {

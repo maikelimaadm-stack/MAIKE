@@ -2428,6 +2428,106 @@ form[data-mk-lanc] button[class*="border-dashed"] {
   }
 }
 
+/*
+ * D-PROD-494 — Select genérico (Radix) no celular: a folha sobe INTEIRA, como toda lista de opções, com o
+ * cabeçalho das outras folhas (✕ e o nome do campo) e as mesmas linhas (`.mgs__op`): 40px, sem risco entre elas,
+ * a escolhida em cinza com o ✓. Antes era um cartão a meia altura, sem título e sem ✕.
+ * As medidas são as da folha da página (`.mk-sheet` grande); as cores vêm do Design System (`ds-campos.css`).
+ * Fora do celular o cabeçalho nem é desenhado (`select.jsx`).
+ */
+@media (max-width: 639px) {
+  .mk-select:not(#mk-padrao) {
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    display: flex;
+    flex-direction: column;
+    width: 100% !important;
+    height: calc(calc(100 * var(--mk-dvh, 1dvh)) - 10px - var(--mk-safe-top, env(safe-area-inset-top, 0px))) !important;
+    max-height: none !important;
+    padding: 22px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--ds-borda) !important;
+    border-bottom: 0 !important;
+    border-radius: 38px 38px 0 0 !important;
+    background: var(--ds-superficie) !important;
+    color: var(--ds-texto);
+    font-size: 14px;
+  }
+
+  /* a alça, do tamanho e da cor da alça das folhas */
+  .mk-select:not(#mk-padrao)::before {
+    top: 9px;
+    width: 42px;
+    margin-left: -21px;
+    background: var(--ds-trilho);
+  }
+
+  .mk-select > .mk-select__cab:not(#mk-padrao) {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+  }
+
+  .mk-select [data-radix-select-viewport]:not(#mk-padrao) {
+    flex: 1 1 auto;
+    align-self: stretch;
+    gap: 0;
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0;
+    max-height: none;
+    margin: 4px 10px 12px;
+    padding: 0 !important;
+    overflow-y: auto;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  /* dois pesos: a regra de densidade das listas (`mk-listas.css`) vem depois e tem o mesmo peso de um só */
+  .mk-select .mk-select-item:not(#mk-padrao):not(#mk-b) {
+    min-height: 40px;
+    padding: 6px 40px 6px 12px;
+    border: 0 !important;
+    font-size: 14px !important;
+  }
+
+  .mk-select .mk-select-item + .mk-select-item:not(#mk-padrao):not(#mk-b)::before {
+    content: none;
+  }
+
+  .mk-select .mk-select-item:not(#mk-padrao):not(#mk-b) > span:first-child {
+    right: 12px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .mk-select .mk-select-item:not(#mk-padrao):not(#mk-b) > span:first-child svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/*
+ * D-PROD-494 — marcar vários na folha inteira (Sistema Produtivo, Papéis…): as linhas são as da janela do
+ * computador, com a caixa de marcar à direita (D-PROD-168), na medida das outras listas da folha (`.mgs__op`):
+ * 40px, 14px, sem risco entre elas. Quem rola é a folha: a lista não tem teto próprio.
+ */
+.mk-sheet .mk-map-multi-options:not(#mk-padrao):not(#mk-b) {
+  max-height: none;
+  overflow: visible;
+}
+
+/* três pesos: as regras do cadastro (`base1-design.css`) e das listas de marcar (`mk-unificado.css`) têm dois */
+.mk-sheet .mk-map-multi-options label:not(#mk-a):not(#mk-b):not(#mk-c) {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0 !important;
+  border-radius: 10px;
+  color: var(--ds-texto);
+  font-size: 14px !important;
+}
+
 /* Menus (Mais opções, usuário…): vidro claro com desfoque, como no iOS */
 @media (max-width: 767px) {
   .mg-b1-glass-pop.mg-mais-opcoes,
@@ -2642,6 +2742,54 @@ form[data-mk-lanc] button[class*="border-dashed"] {
     width: min(760px, calc(100% - 32px));
     height: calc(86 * var(--mk-dvh, 1dvh)) !important;
   }
+}
+
+/*
+ * D-PROD-494 — "Novo" aberto por uma lista de opções, no celular: TELA INTEIRA, como a de um registro novo
+ * (✕ · título · ✓ no topo). Cor cheia do Design System: sem vidro e sem cartão flutuante. Entra subindo, como a
+ * janela de dados do mapa. Fica abaixo das folhas (90): as listas dos campos dela abrem por cima.
+ */
+.mk-cr-pagina {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  /* a área do relógio fica na tela, como no `Layout` (`.safe-area-top`): o cabeçalho começa logo abaixo dela */
+  padding-top: env(safe-area-inset-top, 0px);
+  outline: 0;
+  background: var(--ds-superficie);
+  color: var(--ds-texto);
+  animation: mk-cr-pagina-sobe 0.22s ease-out;
+}
+
+@keyframes mk-cr-pagina-sobe {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-cr-pagina {
+    animation: none;
+  }
+}
+
+.mk-cr-pagina__cab {
+  flex: none;
+}
+
+.mk-cr-pagina__corpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 4px calc(16px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Linha "+ Cadastrar novo" no fim da lista do autocomplete (desktop) */

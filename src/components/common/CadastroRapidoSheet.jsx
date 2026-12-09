@@ -1,16 +1,80 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, Loader2, X } from "lucide-react";
-import MobileSheet, { useMediaQuery } from "@/components/common/MobileSheet";
+import MobileSheet, { MobileSheetPortalCtx, useMediaQuery } from "@/components/common/MobileSheet";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
 import { useMovimentoBase1 } from "@/components/cadastro/base1/movimentoBase1";
 import { useCascoBase1 } from "@/components/cadastro/base1/telaBase1";
+import { camadaDoTopo, useVoltar } from "@/lib/app/botaoVoltar";
+import { useCabecalhoDoSistema } from "@/lib/nativo/useTopoNativoIos";
+
+/**
+ * Celular (D-PROD-494): o cadastro aberto pelo "Novo" de uma lista é uma TELA INTEIRA, igual à de um registro novo —
+ * ✕ Cancelar, o título e ✓ Salvar no topo. No app do iPhone a barra do sistema fica no lugar deste cabeçalho, como
+ * nas outras telas (`useCabecalhoDoSistema`). Antes era uma folha: abria mais curta que a tela.
+ *
+ * @param {{ onClose: () => void, title: string, formId: string, saving: boolean,
+ *   casco: (el: Element | null) => void, children: React.ReactNode }} props
+ */
+function PaginaDoCadastroRapido({ onClose, title, formId, saving, casco, children }) {
+  const alvo = React.useContext(MobileSheetPortalCtx);
+  const cab = useCabecalhoDoSistema();
+  const camada = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  const fechar = React.useRef(onClose);
+  fechar.current = onClose;
+
+  // O voltar do Android fecha esta tela quando ela é a de cima, como o ✕ (D-PROD-427).
+  useVoltar(() => fechar.current(), { camada });
+
+  React.useEffect(() => {
+    // O leitor de tela e o teclado entram na tela nova; um campo que já pediu o foco (autoFocus) fica com ele.
+    const el = camada.current;
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    // Esc fecha só quando esta tela é a de cima: com uma lista aberta por cima, o Esc é dela.
+    const onKey = (/** @type {KeyboardEvent} */ e) => {
+      if (e.key === "Escape" && camadaDoTopo() === camada.current) fechar.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return createPortal(
+    <div ref={camada} className="mk-cr-pagina" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} data-testid="cadastro-rapido-pagina">
+      <div className="mk-mhdr mk-mhdr--edit mk-cr-pagina__cab" {...cab}>
+        <button type="button" className="mk-mhdr__round" onClick={onClose} disabled={saving} aria-label="Cancelar" title="Cancelar">
+          <X size={20} aria-hidden />
+        </button>
+        <div className="mk-mhdr__center">
+          <span className="mk-mhdr__title">{title}</span>
+        </div>
+        <button
+          type="submit"
+          form={formId}
+          className="mk-mhdr__round mk-mhdr__round--salvar"
+          disabled={saving}
+          aria-label={saving ? "Salvando…" : "Salvar"}
+          title="Salvar"
+        >
+          {saving ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <Check size={22} aria-hidden />}
+        </button>
+      </div>
+      <div className="mk-cr-pagina__corpo">
+        <div ref={casco} className="mk-cr__corpo cadastro-b1 cadastro-b1--full-page">
+          {children}
+        </div>
+      </div>
+    </div>,
+    alvo ?? document.body,
+  );
+}
 
 /**
  * Cadastro rápido aberto pelo + de uma lista de seleção (D-PROD-95): o
  * formulário da entidade abre por cima do formulário atual, que fica intacto.
  *
- * - Celular/tablet: folha grande com ✕ / ✓ redondos no cabeçalho (padrão iOS).
+ * - Celular (abaixo de 640px, D-PROD-494): tela inteira, com ✕ / ✓ no topo, como a tela de um registro novo.
+ * - Tablet: folha grande com ✕ / ✓ redondos no cabeçalho.
  * - Desktop (≥1024px, D-PROD-106): diálogo de desktop — título à esquerda,
  *   ✕ Cancelar e ✓ Salvar com os mesmos botões da barra do registro. Nada de
  *   folha, alça ou botões redondos do celular.
@@ -28,9 +92,19 @@ import { useCascoBase1 } from "@/components/cadastro/base1/telaBase1";
  */
 export default function CadastroRapidoSheet({ open, onClose, title, formId, saving = false, children }) {
   const desktop = useMediaQuery("(min-width: 1024px)");
+  const celular = useMediaQuery("(max-width: 639px)");
   // O formulário aberto aqui é uma tela Base1 (`cadastro-b1--full-page`): vale o movimento do design (D-PROD-165).
   useMovimentoBase1(open);
   const casco = useCascoBase1();
+
+  if (celular) {
+    if (!open || typeof document === "undefined") return null;
+    return (
+      <PaginaDoCadastroRapido onClose={onClose} title={title} formId={formId} saving={saving} casco={casco}>
+        {children}
+      </PaginaDoCadastroRapido>
+    );
+  }
 
   if (desktop) {
     return (

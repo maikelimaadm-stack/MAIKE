@@ -220,9 +220,10 @@
   }
 }
 
-/* Com foco: borda e anel verdes, como antes */
+/* Com foco: borda e anel verdes, como antes. Só campo de digitar e de escolher: na caixa de marcar e na chave o
+   fundo branco apagava o verde de "marcada" enquanto ela tinha o foco (D-PROD-494: marcar vários na folha). */
 :is(.fpc--pop, .fpop, .mk-sheet) .mk-pill:focus-within:not(#mk-padrao),
-:is(.fpc--pop, .fpop, .mk-sheet) :is(select, input):focus:not(#mk-padrao) {
+:is(.fpc--pop, .fpop, .mk-sheet) :is(select, input:not([type="checkbox"]):not([type="radio"])):focus:not(#mk-padrao) {
   border-color: var(--ds-acento-anel);
   background: var(--mk-sup-cartao);
   box-shadow: 0 0 0 3px var(--ds-acento-anel);
