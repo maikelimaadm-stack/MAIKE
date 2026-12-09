@@ -31,10 +31,12 @@ import {
 import { useTema } from "@/lib/tema";
 import { abasParaOSistema } from "@/lib/nativo/abasNativasIos";
 import { useAbasNativasIos } from "@/lib/nativo/useAbasNativasIos";
-import { useMenuDoTopo, useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
+import { useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { abrirDadosOffline } from "@/components/offline/DadosOffline";
 import BotaoSincronizacao from "@/components/offline/BotaoSincronizacao";
-import MenuDaTelaNoTopo, { NOME_DO_MENU_DA_TELA } from "@/components/navigation/MenuDaTelaNoTopo";
+import MenuDaTelaNoTopo from "@/components/navigation/MenuDaTelaNoTopo";
+import FolhaDeMenu from "@/components/common/FolhaDeMenu";
 import { EVENTO_APP_ATUALIZADO, versaoDoApp } from "@/lib/app/atualizacaoAutomatica";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,7 +54,7 @@ import {
   DialogTitle } from
 "@/components/ui/dialog";
 
-import MobileSheet from "@/components/common/MobileSheet";
+import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import MobileModulesView from "@/components/navigation/MobileModulesView";
 import { useVoltar } from "@/lib/app/botaoVoltar";
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
@@ -584,76 +586,82 @@ function LayoutShell({ children, currentPageName }) {
   // D-PROD-482: no iPhone o topo é o do sistema. Os menus são os mesmos da página, descritos para ele.
   const topoRef = useRef(null);
   const topoDoSistema = useTopoNativoIos({ ligada: true, ancoraRef: topoRef });
-  useMenuDoTopo("usuario", {
-    itens: [
-      { id: "quem", titulo: user?.full_name || "Usuário", subtitulo: user?.email || undefined, desativado: true },
-      {
-        id: "grupo-conta",
-        titulo: "",
-        emLinha: true,
-        filhos: [
-          ...(isAdminUser ? [{ id: "configuracoes", titulo: "Configurações Gerais", simbolo: "gearshape" }] : []),
-          {
-            id: "sincronizacao",
-            titulo: "Sincronização",
-            simbolo: "icloud.and.arrow.down",
-            subtitulo: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
-          },
-        ],
-      },
-      {
-        id: "tema",
-        titulo: "Tema",
-        simbolo: "circle.lefthalf.filled",
-        filhos: OPCOES_TEMA.map((o) => ({ id: `tema:${o.valor}`, titulo: o.rotulo, marcado: tema.preferencia === o.valor })),
-      },
-      {
-        id: "grupo-sair",
-        titulo: "",
-        emLinha: true,
-        filhos: [
-          { id: "sair", titulo: "Sair", simbolo: "rectangle.portrait.and.arrow.right", destrutivo: true },
-          ...(versaoApp
-            ? [{
-                id: "versao",
-                titulo: `Versão do app ${versaoApp.apk || "-"}${versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}`,
-                desativado: true,
-              }]
-            : []),
-        ],
-      },
-    ],
-    aoEscolher: (id) => {
-      if (id === "configuracoes") navigate(createPageUrl("ConfiguracoesGerais"));
-      else if (id === "sincronizacao") abrirDadosOffline();
-      else if (id === "sair") void handleLogout();
-      else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
+  // D-PROD-495: o que abre ao tocar no usuário, no "⋯" e no nome da empresa é da página, no modelo do Design System
+  // (folha de cor cheia, as mesmas linhas), igual no app do iPhone, no Android e no site no celular. No iPhone a barra
+  // do sistema só mostra os botões: o toque neles volta para os botões da página.
+  const celular = useCelular();
+  const [contaAberta, setContaAberta] = useState(false);
+  const itensDaConta = [
+    ...(empresas.length > 0
+      ? [{ id: "empresa", titulo: "Trocar empresa", simbolo: "building.2", valor: empresaNome, abre: true }]
+      : []),
+    ...(isAdminUser ? [{ id: "configuracoes", titulo: "Configurações Gerais", simbolo: "gearshape", abre: true }] : []),
+    {
+      id: "sincronizacao",
+      titulo: "Sincronização",
+      simbolo: "icloud.and.arrow.down",
+      valor: naoEnviados > 0 ? `${naoEnviados} aguardando envio` : undefined,
+      abre: true,
     },
-  });
-  // D-PROD-491: o menu "⋯" da tela aberta (a lista publica o dela). No iPhone, o menu do sistema.
+    {
+      id: "tema",
+      titulo: "Tema",
+      filhos: OPCOES_TEMA.map((o) => ({ id: `tema:${o.valor}`, titulo: o.rotulo, marcado: tema.preferencia === o.valor })),
+    },
+    { id: "grupo-sair", titulo: "", emLinha: true, filhos: [{ id: "sair", titulo: "Sair", simbolo: "rectangle.portrait.and.arrow.right", destrutivo: true }] },
+  ];
+  /** @param {string} id */
+  const escolherNaConta = (id) => {
+    if (id === "empresa") setEmpresaSheetOpen(true);
+    else if (id === "configuracoes") navigate(createPageUrl("ConfiguracoesGerais"));
+    else if (id === "sincronizacao") abrirDadosOffline();
+    else if (id === "sair") void handleLogout();
+    else if (id.startsWith("tema:")) tema.trocar(id.slice(5));
+  };
+  // D-PROD-491: o menu "⋯" da tela aberta (a lista publica o dela).
   const menuDaTela = !mobileMenuOpen && !mobileRecord?.editing && shellMobile.menu?.itens?.length ? shellMobile.menu : null;
-  useMenuDoTopo(NOME_DO_MENU_DA_TELA, {
-    itens: menuDaTela?.itens ?? [],
-    aoEscolher: (id) => menuDaTela?.aoEscolher(id),
-  });
-  useMenuDoTopo("empresa", {
+  // Trocar empresa é uma lista de opções como as outras (D-PROD-494): no app do iPhone, a lista do sistema; no resto
+  // dos celulares, a folha da página, inteira.
+  const empresaNoSistema = useListaDoSistema({
+    aberta: celular && empresaSheetOpen,
     titulo: "Trocar empresa",
-    itens: empresas.map((empresa) => ({
+    opcoes: empresas.map((empresa) => ({
       id: String(empresa.id),
-      titulo: empresa.apelido || empresa.nome || "",
-      subtitulo: [empresa.cidade, empresa.uf || empresa.estado, empresa.cnpj || empresa.cpf_cnpj].filter(Boolean).join(" · ") || undefined,
-      marcado: empresa.id === empresaSelecionada,
+      rotulo: empresa.apelido || empresa.nome || "",
+      detalhe: [empresa.cidade, empresa.uf || empresa.estado, empresa.cnpj || empresa.cpf_cnpj].filter(Boolean).join(" · ") || null,
     })),
+    marcados: empresaSelecionada ? [String(empresaSelecionada)] : [],
     aoEscolher: (id) => {
       const escolhida = empresas.find((empresa) => String(empresa.id) === id);
-      if (escolhida) handleEmpresaChange(escolhida.id);
+      if (escolhida && escolhida.id !== empresaSelecionada) handleEmpresaChange(escolhida.id);
     },
+    aoFechar: () => setEmpresaSheetOpen(false),
   });
+
+  // Celular: o botão do usuário abre a folha da conta (D-PROD-495). No tablet e no computador, o menu de sempre.
+  const botaoDaConta =
+  <Button
+    variant="ghost"
+    size="sm"
+    className="h-11 gap-2 px-1.5"
+    data-topo-simbolo="person.crop.circle"
+    aria-label="Conta"
+    title="Conta"
+    aria-haspopup="dialog"
+    aria-expanded={contaAberta}
+    data-testid="botao-da-conta"
+    onClick={() => setContaAberta(true)}>
+      <div className="w-8 h-8 bg-slate-200 rounded-full flex items-center justify-center">
+        <span className="text-slate-700 font-semibold text-xs">
+          {user?.full_name?.charAt(0).toUpperCase() || 'U'}
+        </span>
+      </div>
+    </Button>;
 
   const userMenu =
   <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-8 gap-2 px-2 max-md:h-11 max-md:px-1.5" data-topo-menu="usuario" data-topo-simbolo="person.crop.circle">
+        <Button variant="ghost" size="sm" className="h-8 gap-2 px-2 max-md:h-11 max-md:px-1.5">
           <div className="w-6 h-6 max-md:w-8 max-md:h-8 bg-slate-200 rounded-full flex items-center justify-center">
             <span className="text-slate-700 font-semibold text-xs">
               {user?.full_name?.charAt(0).toUpperCase() || 'U'}
@@ -761,7 +769,7 @@ function LayoutShell({ children, currentPageName }) {
           <button
             type="button"
             className="mk-mhdr__main"
-            data-topo-menu={empresas.length > 0 ? "empresa" : undefined}
+            data-topo-toque={!mobileRecord?.editing && empresas.length > 0 ? "" : undefined}
             onClick={() => !mobileRecord?.editing && empresas.length > 0 && setEmpresaSheetOpen(true)}
             aria-label={mobileRecord?.editing ? mobileTitle : "Trocar empresa"}>
             <span className="mk-mhdr__title">{mobileTitle}</span>
@@ -772,7 +780,7 @@ function LayoutShell({ children, currentPageName }) {
           </button>
           {menuDaTela ? <MenuDaTelaNoTopo menu={menuDaTela} /> : null}
           <BotaoSincronizacao />
-          {userMenu}
+          {botaoDaConta}
         </div>}
         <div className="mk-thdr hidden md:flex lg:hidden">
           <div className="mk-thdr__titulo">
@@ -1053,7 +1061,30 @@ function LayoutShell({ children, currentPageName }) {
       </main>
       </div>
 
-      <MobileSheet open={empresaSheetOpen} onClose={() => setEmpresaSheetOpen(false)} label="Trocar empresa" title="Trocar empresa">
+      <FolhaDeMenu
+        aberta={contaAberta}
+        aoFechar={() => setContaAberta(false)}
+        titulo="Conta"
+        itens={itensDaConta}
+        aoEscolher={escolherNaConta}
+        testId="folha-da-conta"
+        cabecalho={
+          <div className="mk-fm__quem">
+            <span className="mk-fm__avatar" aria-hidden="true">{user?.full_name?.charAt(0).toUpperCase() || 'U'}</span>
+            <span className="mk-fm__textos">
+              <span className="mk-fm__quem-nome">{user?.full_name || "Usuário"}</span>
+              <span className="mk-fm__sub">{[isAdminUser ? "Administrador" : "", empresas.length > 0 ? empresaNome : ""].filter(Boolean).join(" · ") || user?.email || ""}</span>
+            </span>
+          </div>
+        }
+        rodape={versaoApp ?
+        <div className="mk-fm__nota" data-testid="versao-do-app-celular">
+            Versão do app {versaoApp.apk || "-"}{versaoApp.pacote ? ` · ${String(versaoApp.pacote).slice(0, 7)}` : ""}
+          </div> :
+        null}
+      />
+
+      <MobileSheet open={empresaSheetOpen && !empresaNoSistema} initialLarge onClose={() => setEmpresaSheetOpen(false)} label="Trocar empresa" title="Trocar empresa">
         <p className="mk-co__desc">A troca recarrega os registros da empresa escolhida e limpa a seleção atual.</p>
         <div className="mk-co__list">
           {empresas.map((empresa) => {

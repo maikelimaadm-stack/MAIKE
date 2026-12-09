@@ -32,7 +32,8 @@ import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { planejarLoteUsoCultura, textoDasIgnoradas } from "@/domain/areas/loteUsoCulturaAreas";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
 import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
-import { abrirEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
+import FolhaDeMenu from "@/components/common/FolhaDeMenu";
+import { useCelular } from "@/components/common/MobileSheet";
 
 const CORES_DISPONIVEIS = [
   { nome: "Branco", cor: "#f8f9fa" },
@@ -99,6 +100,7 @@ export default function SelecaoAreasMapa({
   const [selectionTick, setSelectionTick] = useState(0);
   const [batchType, setBatchType] = useState(/** @type {string | null} */ (null));
   const [menuDeAcoes, setMenuDeAcoes] = useState(false);
+  const celular = useCelular();
   const [batchValue, setBatchValue] = useState("");
   const [startNumber, setStartNumber] = useState("");
   /** Abre a janela da ação escolhida no menu, com o valor de partida de sempre. */
@@ -558,23 +560,8 @@ export default function SelecaoAreasMapa({
         </div>
       ) : (
         <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2">
-          <DropdownMenu
-            open={menuDeAcoes}
-            onOpenChange={(abrir) => {
-              // iPhone (app): o menu de ações abre como menu do sistema, com as mesmas ações (D-PROD-485).
-              if (
-                abrir &&
-                abrirEscolhaNativaIos({
-                  titulo: "Ações em Lote",
-                  opcoes: ACOES_EM_LOTE.map((a) => ({ valor: a.id, rotulo: a.rotulo })),
-                  onEscolher: (id) => acaoEmLote(id),
-                })
-              ) {
-                return;
-              }
-              setMenuDeAcoes(abrir);
-            }}
-          >
+          {/* D-PROD-495: no celular as ações abrem na folha de menu (igual no app e no site), com as mesmas ações. */}
+          <DropdownMenu open={menuDeAcoes && !celular} onOpenChange={setMenuDeAcoes}>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 text-xs bg-white/90">
                 <Layers className="w-3.5 h-3.5 mr-2" /> Ações em Lote
@@ -591,6 +578,18 @@ export default function SelecaoAreasMapa({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+          <FolhaDeMenu
+            aberta={celular && menuDeAcoes}
+            aoFechar={() => setMenuDeAcoes(false)}
+            titulo="Ações em Lote"
+            itens={ACOES_EM_LOTE.map((a) => ({ id: a.id, titulo: a.rotulo }))}
+            iconeDe={(id) => {
+              const Icone = ACOES_EM_LOTE.find((a) => a.id === id)?.Icone;
+              return Icone ? <Icone aria-hidden="true" /> : null;
+            }}
+            aoEscolher={acaoEmLote}
+            testId="acoes-em-lote"
+          />
           {satNote ? (
             <div className="rounded bg-white/90 px-2 py-1 text-[10px] text-slate-500 shadow max-w-[14rem] text-right">
               Ruas (OpenFreeMap). {satNote}

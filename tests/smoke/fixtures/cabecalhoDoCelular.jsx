@@ -35,11 +35,11 @@ export async function carregarCabecalhoDoCelular() {
   };
 }
 
-/** Abre o "⋯" do cabeçalho (o Radix abre pelo teclado no jsdom) e devolve a lista. */
+/** Abre o "⋯" do cabeçalho (a folha de menu, D-PROD-495) e devolve a lista. */
 export async function abrirMenuDoCabecalho() {
   const botao = await screen.findByTestId('menu-da-tela');
   await act(async () => {
-    fireEvent.keyDown(botao, { key: 'Enter' });
+    fireEvent.click(botao);
   });
   return screen.findByTestId('menu-da-tela-itens');
 }
@@ -49,7 +49,7 @@ export async function escolherNoMenuDoCabecalho(nome) {
   const lista = await abrirMenuDoCabecalho();
   const titulo = within(lista)
     .queryAllByText(nome)
-    .find((el) => el.classList.contains('mk-menu-tela__titulo'));
+    .find((el) => el.classList.contains('mk-fm__nome'));
   const opcao = titulo?.closest('[role="menuitem"], [role="menuitemradio"]');
   if (!opcao) throw new Error(`O "⋯" do cabeçalho não tem a opção "${nome}".`);
   await act(async () => {

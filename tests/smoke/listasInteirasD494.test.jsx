@@ -8,7 +8,8 @@
  *       "Concluir". O filtro "Mostrar" do histórico do lote: folha inteira; no iPhone, a lista do sistema.
  *   I5: o Select avulso no celular: lista do sistema no iPhone; no resto, a folha dele com o nome do campo e o ✕.
  *   I6: o "Novo" aberto por uma lista: tela inteira no celular, folha no tablet, diálogo no computador.
- *   I7: travas de código — quem ainda usa a folha de ações e quais folhas ainda abrem a meia altura só diminuem.
+ *   I7: travas de código — ninguém usa a folha de ações (saiu do produto na D-PROD-495) e só a consulta do mapa
+ *       abre a meia altura.
  *   I8: travas de estilo — a chave do aparelho, a caixa de marcar (o ✓ e o verde com o foco), a folha do Select e
  *       a tela do "Novo".
  *   I9: o sim/não dos formulários (`SimNao`): chave no celular, caixa de marcar no computador; caixa de marcar solta
@@ -487,14 +488,9 @@ describe('D-PROD-494 — o "Novo" aberto por uma lista', () => {
 describe("D-PROD-494 — travas de código", () => {
   const fontes = arquivosDeSrc();
 
-  it("I7: a folha de ações (a folhinha no meio da tela) só fica nos menus que ainda a usam — a lista só diminui", () => {
-    const quemUsa = fontes
-      .filter((f) => !f.startsWith("src/lib/nativo/"))
-      .filter((f) => /useEscolhaNativaIos|abrirEscolhaNativaIos/.test(ler(f)))
-      .sort();
-    // Menus de ação e filtros (próxima entrega da padronização). Nenhum campo de escolha entra aqui.
-    const AINDA_USAM = ["src/components/cadastro/base1/FiltrosRapidos.jsx", "src/components/lotes/LegacyRecordToolbar.jsx", "src/components/mapa/SelecaoAreasMapa.jsx"];
-    expect(quemUsa.filter((f) => !AINDA_USAM.includes(f))).toEqual([]);
+  it("I7: a folha de ações (a folhinha no meio da tela) saiu do produto — nenhum arquivo a usa (D-PROD-495)", () => {
+    const quemUsa = fontes.filter((f) => /useEscolhaNativaIos|abrirEscolhaNativaIos|escolherOpcaoNativaIos|@capacitor\/action-sheet/.test(ler(f))).sort();
+    expect(quemUsa).toEqual([]);
   });
 
   it("I7b: nenhum seletor escolhe a altura da lista do sistema (ninguém manda `pesquisa`)", () => {
@@ -510,15 +506,11 @@ describe("D-PROD-494 — travas de código", () => {
     }
   });
 
-  it("I7c: toda folha da página abre na altura grande, fora as de filtro e de janela que ainda faltam — a lista só diminui", () => {
-    // Painel de filtros, filtro por campo, anexos, lançamentos do mapa e a troca de empresa: próxima entrega.
-    const AINDA_MEDIAS = [
-      "src/Layout.jsx",
-      "src/components/cadastro/base1/FiltroPorCampo.jsx",
-      "src/components/cadastro/base1/FiltrosRapidos.jsx",
-      "src/components/common/RegistroAnexosDialog.jsx",
-      "src/components/lotes/LancamentoLoteUi.jsx",
-    ];
+  it("I7c: toda folha da página abre na altura grande; a meia altura só fica na consulta do mapa — a lista só diminui", () => {
+    // D-PROD-495: filtros, anexos e a troca de empresa passaram a abrir inteiros. Fica a consulta dos lançamentos
+    // sobre o mapa, que abre a meia altura de propósito (o mapa continua à vista atrás dela). As folhas de menu
+    // escolhem a altura pelo tamanho da lista (`initialLarge={...}`), então não entram aqui.
+    const AINDA_MEDIAS = ["src/components/lotes/LancamentoLoteUi.jsx"];
     /**
      * As propriedades de cada `<MobileSheet ...>` do arquivo: do nome até o `>` que fecha a etiqueta de abertura,
      * pulando o que está entre chaves (funções e JSX passados como propriedade).

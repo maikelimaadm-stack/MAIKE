@@ -395,9 +395,11 @@ describe("D-PROD-482 — o código nativo, o projeto e a página falam os mesmos
     expect(layout).toContain("useTopoNativoIos({ ligada: true, ancoraRef: topoRef })");
     expect(layout.match(/ref=\{topoRef\}/g)?.length).toBe(2);
     expect(layout.match(/data-topo-nativo=\{topoDoSistema \? "" : undefined\}/g)?.length).toBe(2);
-    expect(layout).toContain('data-topo-menu="usuario"');
-    expect(layout).toContain('useMenuDoTopo("usuario"');
-    expect(layout).toContain('useMenuDoTopo("empresa"');
+    // D-PROD-495: a conta e a troca de empresa abrem na página (folha de menu e lista de opções); a barra do
+    // sistema só mostra o botão da conta e o título que se toca, e devolve o toque.
+    expect(layout).not.toMatch(/data-topo-menu=|useMenuDoTopo\(/);
+    expect(layout).toContain('data-topo-simbolo="person.crop.circle"');
+    expect(layout).toMatch(/data-topo-toque=\{!mobileRecord\?\.editing && empresas\.length > 0 \? "" : undefined\}/);
     const botao = ler("src/components/offline/BotaoSincronizacao.jsx");
     expect(botao).toContain("data-topo-cor");
     expect(botao).toContain("data-topo-selo");

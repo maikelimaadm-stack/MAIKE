@@ -3,7 +3,8 @@
  *
  * D-PROD-494: campo de escolha NUNCA abre a folha de ações (a folhinha no meio da tela), nem com poucas opções.
  * A lista abre inteira: no app do iPhone, a lista do sistema (`listaDoSistemaD485.test.jsx`); sem ela, a folha da
- * página na altura grande. A folha de ações segue só nos menus de ação que ainda a usam (`abrirEscolhaNativaIos`).
+ * página na altura grande. D-PROD-495: a folha de ações saiu do produto inteiro (menus e filtros também abrem na
+ * folha da página); o arquivo que a abria não existe mais.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
@@ -127,50 +128,5 @@ describe('MgSelect', () => {
     });
     expect(showActions).not.toHaveBeenCalled();
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
-  });
-});
-
-describe('abrirEscolhaNativaIos (filtros rápidos e Ordenar, D-PROD-461)', () => {
-  const pedir = async (extra = {}) => {
-    const { abrirEscolhaNativaIos } = await import('@/lib/nativo/useEscolhaNativaIos');
-    const onEscolher = vi.fn();
-    let abriu = false;
-    await act(async () => {
-      abriu = abrirEscolhaNativaIos({ titulo: 'Situação', opcoes: [{ valor: 'a', rotulo: 'Ativos' }, { valor: 'i', rotulo: 'Inativos' }], onEscolher, ...extra });
-    });
-    return { abriu, onEscolher };
-  };
-
-  it('iOS: abre a lista do sistema e aplica a escolha', async () => {
-    plataforma.v = 'ios';
-    showActions.mockResolvedValue({ index: 1 });
-    const { abriu, onEscolher } = await pedir();
-    expect(abriu).toBe(true);
-    expect(showActions.mock.calls[0][0].title).toBe('Situação');
-    expect(onEscolher).toHaveBeenCalledWith('i');
-  });
-
-  it('iOS: cancelar não aplica nada', async () => {
-    plataforma.v = 'ios';
-    showActions.mockResolvedValue({ index: 2 });
-    const { abriu, onEscolher } = await pedir();
-    expect(abriu).toBe(true);
-    expect(onEscolher).not.toHaveBeenCalled();
-  });
-
-  it('site e Android: não abre (a janela própria segue)', async () => {
-    for (const p of ['web', 'android']) {
-      plataforma.v = p;
-      const { abriu } = await pedir();
-      expect(abriu).toBe(false);
-    }
-    expect(showActions).not.toHaveBeenCalled();
-  });
-
-  it('lista acima do máximo ou desabilitada: não abre', async () => {
-    plataforma.v = 'ios';
-    expect((await pedir({ max: 1 })).abriu).toBe(false);
-    expect((await pedir({ disabled: true })).abriu).toBe(false);
-    expect(showActions).not.toHaveBeenCalled();
   });
 });

@@ -87,9 +87,10 @@ Use os componentes que já existem; eles vêm com o desenho do DS.
 | Segmentado | `.view-seg` | desenho de antes do DS (pedido do proprietário); cores nos tokens |
 | Status | `<Badge tom="ok\|aviso\|erro\|info\|neutro">` (`.ds-selo`) | ponto colorido + texto, sem fundo cheio |
 | Interruptor / caixa | `.mk-ios-switch`, `<Checkbox>` (`.ds-check`), `MgCheck` | ligado/marcada em `--ds-acento` |
-| Menu e popover | `<DropdownMenu>`, `<Popover>` (`.ds-menu`), `.fpop` | sólido, borda `--ds-borda`, raio `--ds-r-menu`, sombra `--ds-s2` |
+| Menu e popover | `<DropdownMenu>`, `<Popover>` (`.ds-menu`), `.fpop` | sólido, borda `--ds-borda`, raio `--ds-r-menu`, sombra `--ds-s2`. No celular, menu é a folha de menu (linha abaixo) |
+| Folha de menu (celular) | `FolhaDeMenu` de `src/components/common/FolhaDeMenu.jsx` (`.mk-fm`) | o que abre ao tocar no usuário, no "⋯", no "…" e nas ações (D-PROD-495): cor cheia (`--ds-bg`), linhas de 52px em cartões, ícone à esquerda, ✓ / valor / setinha à direita, destrutivo em `--ds-erro` |
 | Janela | `<Dialog>` (`.ds-janela`) | sólida, título 700 |
-| Folha de baixo | `.mk-sheet` | sólida, raio 20 em cima, alça `--ds-trilho` |
+| Folha de baixo | `MobileSheet` (`.mk-sheet`) | sólida, raio 20 em cima, alça `--ds-trilho`. Lista de opções, filtro e anexo abrem inteiros (`initialLarge`). No cabeçalho: ✕ à esquerda e ✓ à direita; com algo para limpar, "Limpar" no lugar do ✕ (`headerStart`, D-PROD-495) |
 | Abas | `Base1PanelTabs` | ativa = cápsula `--ds-superficie-3` |
 | Menu superior | `.mk-topnav` | ativo = texto 600 + sublinhado verde de 2px |
 
@@ -106,9 +107,12 @@ No app do iPhone com o build que traz a barra do sistema, a barra de baixo é de
 a `.mk-tabbar` fica no lugar, invisível, só como âncora (`.mk-tabbar--nativa`). A cor da aba ativa da barra do sistema
 é `--ds-acento-texto`. No site, no Android e em qualquer falha vale a `.mk-tabbar`.
 
-O mesmo vale para o topo do celular (D-PROD-482): no app do iPhone com o build que traz o topo do sistema, o título,
-os botões e os menus são desenhados pelo aparelho e a `.mk-mhdr` fica no lugar, invisível, só como âncora
+O mesmo vale para o topo do celular (D-PROD-482): no app do iPhone com o build que traz o topo do sistema, o título
+e os botões são desenhados pelo aparelho e a `.mk-mhdr` fica no lugar, invisível, só como âncora
 (`data-topo-nativo`). No site, no Android e em qualquer falha vale a `.mk-mhdr`.
+**Menu não é do aparelho** (D-PROD-495): o toque num botão da barra do sistema volta para o botão da página, que abre
+a folha de menu (`FolhaDeMenu`), igual no Android e no site. Não registre menu para a barra do sistema
+(`data-topo-menu`) nem use a folha de ações do aparelho: o teste `janelasDoCelularD495` quebra.
 Qualquer cabeçalho `.mk-mhdr` de celular entra nessa regra com `useCabecalhoDoSistema()` (D-PROD-484): o do editor do
 mapa, o da janela de dados e o dos pontos em lote já entram; a barra do sistema fica com o que está por cima.
 
@@ -154,6 +158,11 @@ Os lançamentos abertos no mapa (Pesagem, Morte, Mover…) e o editor no mapa s�
 
 Enquanto o painel está aberto, `usePainelDoMapa` (`src/lib/painelDoMapa.js`) marca o `<html>` (`ds-painel-lado`,
 `ds-painel-folha`, `ds-painel-editor`) e os botões flutuantes do mapa saem da frente. Painel novo no mapa: use o hook.
+
+**Filtro e Visualização do mapa** (`MapaFiltrosPainel`): no computador e no tablet, o painel ao lado; no celular, a
+folha inteira (`.mk-map-filter-folha`, D-PROD-495), com os grupos em cartões, linhas de 52px, a caixa de marcar à
+direita onde se marca vários, o ✓ na escolha única, o "Limpar" no topo quando há filtro e o ✓ para concluir. Cada
+campo abre a lista inteira (`MapaFiltroSelecao`).
 As camadas do mapa (tiles) não mudam com o tema.
 
 ## Tema claro e escuro
@@ -185,3 +194,5 @@ As camadas do mapa (tiles) não mudam com o tema.
 - `tests/smoke/temaDesignSystemD462.test.js` — tokens, preferência, `index.html` e seletor no menu.
 - `tests/smoke/designSystemBotoesCamposD462.test.js`, `designSystemSelecaoNavegacaoD462.test.js`,
   `designSystemVidroD462.test.js`, `designSystemMapaD462.test.js`, `temaEscuroVarreduraD462.test.js` — uma por parte.
+- `tests/smoke/janelasDoCelularD495.test.jsx` e `contaDoCelularD495.test.jsx` — a folha de menu, a conta, os filtros
+  inteiros e o "Limpar" no topo, no celular.

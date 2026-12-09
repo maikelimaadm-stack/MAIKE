@@ -7,7 +7,6 @@ import { casaNoFiltroColuna, operadoresParaTipo, tipoFiltroDaColuna } from "./ca
 import { cn } from "@/lib/utils";
 import { nomesDaContagem, textoDoTotal } from "./contagemBase1";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
-import { abrirEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
 
 /**
  * Faixa de filtros rápidos do motor Base1 (D-PROD-164).
@@ -820,6 +819,8 @@ export default function FiltrosRapidos({
   // Celular (D-PROD-164, 6.10): o funil abre a folha "Filtros"; dela se vai a Ordenar, a cada filtro e ao "+".
   const [folha, setFolha] = useState(/** @type {null | 'menu' | 'ordem' | 'mais' | { fr: string } | { tela: string }} */ (null));
   const [contaDaFolha, setContaDaFolha] = useState("");
+  // D-PROD-495: de onde a folha de um filtro foi aberta (pelo menu "Filtros" ou direto pela faixa).
+  const doMenu = useRef(false);
   const controleDaFolha = useRef(/** @type {null | { aplicar: () => void }} */ (null));
   useEffect(() => {
     if (celular && menuCelularAberto && !folha) setFolha("menu");
@@ -1032,17 +1033,6 @@ export default function FiltrosRapidos({
               aria-expanded={aberta}
               aria-label={f.nome}
               title={f.nome}
-              onClick={(e) => {
-                // iPhone/iPad (app): escolha única com lista curta → lista de opções do sistema (R14, D-PROD-461).
-                if (aberta || f.tipo === "periodo") return;
-                const abriu = abrirEscolhaNativaIos({
-                  titulo: f.rotulo,
-                  opcoes: f.opcoes.map((o) => ({ valor: o.value, rotulo: o.value === f.valor ? `✓ ${o.label}` : o.label })),
-                  onEscolher: (valor) => f.onChange(valor),
-                  max: 8,
-                });
-                if (abriu) e.preventDefault(); // a janela própria não abre
-              }}
             >
               <span className="b1-fr-chip__rot">{f.rotulo}</span>
               {semValor ? null : <span className={cn("b1-fr-chip__val", !ativo && "b1-fr-chip__val--padrao")}>{rotuloAtual(f)}</span>}
@@ -1103,7 +1093,22 @@ export default function FiltrosRapidos({
     setFolha(null);
     onMenuCelularChange?.(false);
   };
-  const voltarAoMenu = () => setFolha("menu");
+  // D-PROD-495: a folha de um filtro aberta pela faixa fecha de volta na lista; aberta pelo menu "Filtros", volta a ele.
+  /** @param {'ordem' | 'mais' | { fr: string } | { tela: string }} alvo @param {boolean} peloMenu */
+  const abrirFolha = (alvo, peloMenu) => {
+    doMenu.current = peloMenu;
+    setFolha(alvo);
+  };
+  const voltarAoMenu = () => {
+    if (doMenu.current) setFolha("menu");
+    else fecharFolhas();
+  };
+  /** O "Limpar" do cabeçalho da folha (no lugar do ✕, só com filtro ligado): tira o filtro e fecha. @param {() => void} aoTocar */
+  const botaoLimpar = (aoTocar) => (
+    <button type="button" className="mk-sheet__limpar" onClick={aoTocar}>
+      Limpar
+    </button>
+  );
   /** @param {() => void} aoTocar @param {string} rotulo */
   const botaoOk = (aoTocar, rotulo = "Aplicar") => (
     <button type="button" className="mk-sheet__new mk-btn-ok" aria-label={rotulo} title={rotulo} onClick={aoTocar}>
@@ -1118,6 +1123,8 @@ export default function FiltrosRapidos({
     let acao = null;
     /** @type {React.ReactNode} */
     let corpo = null;
+    /** @type {React.ReactNode} */
+    let inicio = null;
     let aoFechar = voltarAoMenu;
     if (folha === "menu") {
       titulo = "Filtros";
@@ -1131,12 +1138,13 @@ export default function FiltrosRapidos({
           title="Adicionar filtro"
           onClick={() => {
             setBuscaCampo("");
-            setFolha("mais");
+            abrirFolha("mais", true);
           }}
         >
           <Plus aria-hidden />
         </button>
       );
+      if (temFiltro) inicio = botaoLimpar(limparTudo);
       const itens = [
         { id: "#ordem", rotulo: "Ordenar", valor: ordemAtual, ativo: false },
         ...daTela.map((f) => ({ id: `#tela:${f.id}`, rotulo: f.rotulo, valor: rotuloAtual(f), ativo: filtroDaTelaAtivo(f) })),
@@ -1155,7 +1163,7 @@ export default function FiltrosRapidos({
                   className={cn("mk-sel-op b1-fr-op b1-fr-nav", it.ativo && "is-on")}
                   onClick={() => {
                     setBuscaTela("");
-                    setFolha(it.id === "#ordem" ? "ordem" : it.id.startsWith("#tela:") ? { tela: it.id.slice(6) } : { fr: it.id });
+                    abrirFolha(it.id === "#ordem" ? "ordem" : it.id.startsWith("#tela:") ? { tela: it.id.slice(6) } : { fr: it.id }, true);
                   }}
                 >
                   <span className="b1-fr-op__txt">{it.rotulo}</span>
@@ -1176,11 +1184,6 @@ export default function FiltrosRapidos({
               </div>
             ))}
           </div>
-          {temFiltro ? (
-            <button type="button" className="b1-fr-menu__limpar" onClick={limparTudo}>
-              Limpar filtros
-            </button>
-          ) : null}
         </>
       );
     } else if (folha === "ordem") {
@@ -1206,6 +1209,12 @@ export default function FiltrosRapidos({
     } else if (typeof folha === "object" && "tela" in folha) {
       const f = daTela.find((x) => x.id === folha.tela);
       titulo = f?.rotulo ?? "";
+      // "Limpar" só com o filtro ligado; sem nada para limpar fica o ✕, como em toda folha.
+      if (f && filtroDaTelaAtivo(f))
+        inicio = botaoLimpar(() => {
+          limparFiltroDaTela(f);
+          voltarAoMenu();
+        });
       if (f?.tipo === "periodo") {
         // Período (D-PROD-237): o ✓ do topo aplica (período invertido não aplica: o aviso fica na folha).
         acao = botaoOk(() => controleDaFolha.current?.aplicar());
@@ -1252,33 +1261,22 @@ export default function FiltrosRapidos({
       titulo = infoFolha.rotulo || id;
       aside = contaDaFolha;
       acao = botaoOk(() => controleDaFolha.current?.aplicar());
-      corpo = (
-        <>
-          {janelaDoFiltro(id, {
-            semRodape: true,
-            onCancelar: voltarAoMenu,
-            onAplicar: (novo) => {
-              onFilterChange(id, novo);
-              fecharFolhas();
-            },
-          })}
-          {infoFolha.ativo ? (
-            <button
-              type="button"
-              className="b1-fr-menu__limpar b1-fr-sheet__limpar"
-              onClick={() => {
-                onFilterChange(id, null);
-                voltarAoMenu();
-              }}
-            >
-              Limpar este filtro
-            </button>
-          ) : null}
-        </>
-      );
+      if (infoFolha.ativo)
+        inicio = botaoLimpar(() => {
+          onFilterChange(id, null);
+          voltarAoMenu();
+        });
+      corpo = janelaDoFiltro(id, {
+        semRodape: true,
+        onCancelar: voltarAoMenu,
+        onAplicar: (novo) => {
+          onFilterChange(id, novo);
+          fecharFolhas();
+        },
+      });
     }
     folhaCelular = (
-      <MobileSheet open onClose={aoFechar} label={titulo} title={titulo} aside={aside} headerAction={acao} className="mk-base1-sheet" role="dialog">
+      <MobileSheet open initialLarge onClose={aoFechar} label={titulo} title={titulo} aside={aside} headerAction={acao} headerStart={inicio} className="mk-base1-sheet" role="dialog">
         <div className="b1-lista-pop b1-fr-sheet">{corpo}</div>
       </MobileSheet>
     );
@@ -1296,7 +1294,7 @@ export default function FiltrosRapidos({
             className="b1-fr-add"
             aria-haspopup="dialog"
             aria-label="Adicionar ou tirar filtros"
-            onClick={() => setFolha("mais")}
+            onClick={() => abrirFolha("mais", false)}
           >
             <Plus size={14} aria-hidden />
             <span>Filtro</span>
@@ -1324,7 +1322,7 @@ export default function FiltrosRapidos({
                       className="b1-fr-chip__btn"
                       aria-haspopup="dialog"
                       aria-label={f.nome}
-                      onClick={() => setFolha({ tela: f.id })}
+                      onClick={() => abrirFolha({ tela: f.id }, false)}
                     >
                       <span className="b1-fr-chip__rot">{f.rotulo}</span>
                       {semValor ? null : <span className="b1-fr-chip__val">{rotuloAtual(f)}</span>}
@@ -1353,7 +1351,7 @@ export default function FiltrosRapidos({
                       type="button"
                       className="b1-fr-chip__btn"
                       aria-haspopup="dialog"
-                      onClick={() => setFolha({ fr: id })}
+                      onClick={() => abrirFolha({ fr: id }, false)}
                     >
                       <span className="b1-fr-chip__rot">{rotulo}</span>
                       {ativo && valor ? <span className="b1-fr-chip__val">{valor}</span> : null}
@@ -1421,17 +1419,6 @@ export default function FiltrosRapidos({
                     aria-expanded={ordemAberta}
                     aria-label="Ordenar"
                     title="Ordenar"
-                    onClick={(e) => {
-                      // iPhone/iPad (app): lista de opções do sistema (R14, D-PROD-461).
-                      if (ordemAberta) return;
-                      const atual = (o) => o.key === sort.key && o.dir === (sort.direction === "desc" ? "desc" : "asc");
-                      const abriu = abrirEscolhaNativaIos({
-                        titulo: "Ordenar",
-                        opcoes: ordens.map((o) => ({ valor: o, rotulo: atual(o) ? `✓ ${o.label}` : o.label })),
-                        onEscolher: (o) => onSortChange(o.key, o.dir),
-                      });
-                      if (abriu) e.preventDefault();
-                    }}
                   >
                     <ArrowUpDown className="b1-fr-chip__ic" size={14} aria-hidden />
                     <span className="b1-fr-chip__val">{ordemAtual}</span>
