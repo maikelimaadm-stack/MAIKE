@@ -99,6 +99,48 @@ input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):checked {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+/* D-PROD-494 — dentro do campo do cadastro (`.mg-field__control`) as medidas de campo de digitar têm `!important`
+   (altura cheia, recuo de 10px e o recuo do rótulo flutuante de 17px/5px) e alcançavam a chave: o aparelho a
+   desenhava espremida, fora do modelo. A chave não é campo de digitar: nenhuma medida de campo vale para ela, em
+   tela nenhuma. Por isso as medidas daqui também são `!important`, com peso acima do das regras de campo. */
+input[type="checkbox"].mk-chave-sistema:not(#mk-padrao):not(#mk-b):not(#mk-c) {
+  box-sizing: content-box !important;
+  display: inline-block !important;
+  flex: 0 0 auto !important;
+  align-self: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  transform: none !important;
+  transition: none !important;
+}
+/* D-PROD-494 — sim/não de formulário no celular (`SimNao`): o texto à esquerda e a chave à direita, na altura de
+   toque. No computador e no tablet o rótulo fica como a tela o desenhou (a caixa de marcar à esquerda). */
+@media (max-width: 639px) {
+  label.mk-simnao:not(#mk-padrao) {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+  }
+  label.mk-simnao:not(#mk-padrao) > :not(.b1-switch-wrap) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  /* A chave fica no meio da linha: como caixa de texto ela sentava na linha de base e subia uns 2px. */
+  label.mk-simnao:not(#mk-padrao) > .b1-switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+}
 /* Sem troca própria (só mostra o valor): o toque passa para a linha, que é quem troca. */
 input[type="checkbox"].mk-chave-sistema[aria-readonly="true"]:not(#mk-padrao) { pointer-events: none; }
 input[type="checkbox"].mk-chave-sistema:disabled:not(#mk-padrao) { cursor: not-allowed; }

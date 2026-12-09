@@ -78,6 +78,7 @@ import {
   validarFormularioSaida,
 } from "@/lib/estoqueSaidasRegras";
 import { criarMotivoSaida, criarSaidaEstoque, editarMotivoSaida, listarMotivosSaida, substituirSaidaEstoque } from "@/services/estoqueSaidasService";
+import SimNao from "@/components/common/SimNao";
 import { formularioVazioAjuste, mensagemErroAjuste, montarCorpoAjuste, validarFormularioAjuste } from "@/lib/estoqueAjustesRegras";
 import { criarAjusteEstoque, saldoParaAjuste } from "@/services/estoqueAjustesService";
 
@@ -268,14 +269,13 @@ function celulaDeEntrada({ linha, indice, empresaId, erros, onMudar }, coluna) {
       );
     case "sem_custo":
       return (
-        <label className="col-span-12 flex min-h-9 items-center gap-2 text-[13px]" data-testid={`entrada-linha-${indice}-sem-custo-rotulo`}>
-          <input
-            type="checkbox"
+        <label className="mk-simnao col-span-12 flex min-h-9 items-center gap-2 text-[13px]" data-testid={`entrada-linha-${indice}-sem-custo-rotulo`}>
+          <SimNao
             checked={linha.custo_zero}
-            onChange={(ev) => onMudar({ ...linha, custo_zero: ev.target.checked, custo: "", total: "" })}
-            data-testid={`entrada-linha-${indice}-sem-custo`}
+            onChange={(v) => onMudar({ ...linha, custo_zero: v, custo: "", total: "" })}
+            testId={`entrada-linha-${indice}-sem-custo`}
           />
-          Sem custo
+          <span>Sem custo</span>
         </label>
       );
     case "lote":

@@ -2,11 +2,14 @@ import React from "react";
 import { Check } from "lucide-react";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { BotaoFiltro } from "./blocos";
 
 /**
  * Seletor de filtro do histórico (padrão da aba Histórico do pasto):
- * botão com PainelSelecao no desktop/tablet e folha MobileSheet no celular.
+ * botão com PainelSelecao no desktop/tablet. No celular a lista abre inteira,
+ * como toda lista de opções (D-PROD-494): no app do iPhone, a lista do sistema;
+ * no resto, a folha da página na altura grande.
  *
  * @param {{
  *   opcoes: Array<{ valor: string, rotulo: string }>,
@@ -46,6 +49,15 @@ export default function FiltroHistorico({ opcoes, valor, onMudar, rotulo = "Most
     onMudar(v);
     setAberta(false);
   };
+
+  const noSistema = useListaDoSistema({
+    aberta: celular && aberta,
+    titulo: rotulo,
+    opcoes: opcoes.map((o) => ({ id: o.valor, rotulo: o.rotulo })),
+    marcados: atual ? [atual.valor] : [],
+    aoEscolher: onMudar,
+    aoFechar: () => setAberta(false),
+  });
 
   const gatilho = (
     <BotaoFiltro
@@ -89,8 +101,8 @@ export default function FiltroHistorico({ opcoes, valor, onMudar, rotulo = "Most
           </PainelSelecao>
         )}
       </div>
-      {celular && aberta ? (
-        <MobileSheet open onClose={() => setAberta(false)} label={rotulo} title={rotulo}>
+      {celular && aberta && !noSistema ? (
+        <MobileSheet open initialLarge onClose={() => setAberta(false)} label={rotulo} title={rotulo}>
           <div className="mgs__lista" role="listbox" aria-label={rotulo}>
             {opcoes.map((o) => {
               const on = o.valor === valor;

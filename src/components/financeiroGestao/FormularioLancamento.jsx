@@ -34,6 +34,7 @@ import { LIMITES, formatarMoeda } from "@/lib/dinheiroDecimal";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyInfo, notifyWarning } from "@/lib/maikeNotify";
 import { ROTULO_METODO, buscarOpcoesLancamento } from "@/services/operacaoFinanceiraService";
+import SimNao from "@/components/common/SimNao";
 
 export const FORMULARIO_LANCAMENTO_ID = "formulario-lancamento-financeiro-base1";
 
@@ -493,15 +494,14 @@ export default function FormularioLancamento({
                 testId="data-operacional"
               />
               <div className="col-span-12 min-w-0 md:col-span-6">
-                <label className="flex min-h-10 items-start gap-2 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white p-2 text-[13px]">
-                  <input
-                    type="checkbox"
+                <label className="mk-simnao flex min-h-10 items-start gap-2 rounded-md border border-[var(--mg-divider,#cbd5e1)] bg-white p-2 text-[13px]">
+                  <SimNao
                     className="mt-0.5 shrink-0 accent-emerald-600"
                     style={{ width: 20, height: 20 }}
                     checked={form.efeito_fisico_confirmado === true}
                     disabled={readOnly}
-                    onChange={(e) => set("efeito_fisico_confirmado", e.target.checked)}
-                    data-testid="declaracao-efeito-fisico"
+                    onChange={(v) => set("efeito_fisico_confirmado", v)}
+                    testId="declaracao-efeito-fisico"
                   />
                   <span>
                     {pagar ? "A mercadoria já foi recebida" : "A mercadoria já foi entregue"} (a confirmação mexe no estoque nesta data).

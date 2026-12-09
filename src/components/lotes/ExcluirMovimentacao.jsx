@@ -24,6 +24,7 @@ import { tipoTemExclusao } from "@/domain/lotes/situacaoMovimento";
 import { confirmar as pedirConfirmacao } from "@/lib/maikeConfirmar";
 import { aposEscritaNoRebanho } from "@/components/mapa/invalidarCachesMapa";
 import { nutricaoAguardandoEnvio } from "@/services/sincronizacaoService";
+import SimNao from "@/components/common/SimNao";
 
 // Componentes de `ui/*` são forwardRef sem tipos de props: o checkJs não enxerga `children`.
 /** @type {React.ComponentType<any>} */ const Button = ButtonUi;
@@ -655,15 +656,9 @@ export default function ExcluirMovimentacao({ movimento, onExcluido }) {
                   <div key={efeito.posicao_id}>{descreverEfeito(efeito)}</div>
                 ))}
               </div>
-              <label className="flex items-start gap-2 text-xs text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={confirmado}
-                  disabled={enviando || desconhecido}
-                  onChange={(ev) => setConfirmado(ev.target.checked)}
-                  className="mt-0.5"
-                />
-                Entendo que a exclusão é definitiva e não pode ser desfeita.
+              <label className="mk-simnao flex items-start gap-2 text-xs text-slate-700">
+                <SimNao checked={confirmado} disabled={enviando || desconhecido} onChange={setConfirmado} className="mt-0.5" />
+                <span>Entendo que a exclusão é definitiva e não pode ser desfeita.</span>
               </label>
               {desconhecido && (
                 <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">

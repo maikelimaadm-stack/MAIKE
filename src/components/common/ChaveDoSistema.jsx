@@ -6,9 +6,9 @@ import React from "react";
  * Mesma regra das chaves da página: sem `onChange` ela só mostra o valor; desativada não responde.
  *
  * @param {{ id?: string, checked: boolean, disabled?: boolean, onChange?: (v: boolean) => void, ariaLabel?: string,
- *   className?: string }} props
+ *   className?: string, testId?: string }} props
  */
-export default function ChaveDoSistema({ id = undefined, checked, disabled = false, onChange = undefined, ariaLabel = undefined, className = "" }) {
+export default function ChaveDoSistema({ id = undefined, checked, disabled = false, onChange = undefined, ariaLabel = undefined, className = "", testId = undefined }) {
   const soLeitura = !onChange;
   return (
     <input
@@ -23,6 +23,7 @@ export default function ChaveDoSistema({ id = undefined, checked, disabled = fal
       aria-readonly={soLeitura || undefined}
       tabIndex={soLeitura ? -1 : undefined}
       disabled={disabled}
+      data-testid={testId}
       onChange={(e) => {
         if (!soLeitura && !disabled) onChange(e.target.checked);
       }}

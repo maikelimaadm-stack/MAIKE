@@ -20,6 +20,7 @@ import { DEFAULT_MAPA_GERAL_PERMISSIONS, normalizeMapaGeralPermissions } from "@
 import { createRestrictedPagePermission } from "@/lib/permissions";
 import { getUserDisplayName, isExcludedSystemUser } from "@/lib/userDisplayName";
 import LancField from "@/components/cadastro/base1/LancField";
+import SimNao from "@/components/common/SimNao";
 
 const MENU_MODULES = getMenuModules(DEFAULT_MENU);
 const RESTRICTED_MAPA_GERAL_PERMISSIONS = Object.fromEntries(
@@ -122,8 +123,13 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
                 NÍVEL DE ACESSO
               </p>
 
-              <label className="flex items-center gap-2 p-2 rounded bg-white border cursor-pointer hover:bg-violet-50 transition-colors">
-                <Checkbox checked={formData.is_admin} onCheckedChange={(checked) => handleChange("is_admin", checked)} />
+              <label className="mk-simnao flex items-center gap-2 p-2 rounded bg-white border cursor-pointer hover:bg-violet-50 transition-colors">
+                <SimNao
+                  checked={Boolean(formData.is_admin)}
+                  onChange={(v) => handleChange("is_admin", v)}
+                  ariaLabel="Administrador"
+                  caixa={<Checkbox checked={formData.is_admin} onCheckedChange={(checked) => handleChange("is_admin", checked)} />}
+                />
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <Badge className="bg-violet-100 text-violet-800 border-violet-300 text-xs uppercase">

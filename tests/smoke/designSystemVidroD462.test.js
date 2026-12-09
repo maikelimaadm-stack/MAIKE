@@ -2,8 +2,8 @@
  * D-PROD-462 — Design System G3, fase 5: vidro nas barras flutuantes e a barra de baixo do celular.
  *   V1: ds-vidro.css vem depois de ds-navegacao.css e antes de ds-legado.css; sem cor literal, sem `inset`,
  *       sem gradiente; toda regra com os cinco ids.
- *   V2: vidro (backdrop-filter) só nas barras: cabeçalho, menu superior e as do celular (cabeçalho e navegação
- *       de baixo). Valores = tokens do G3.
+ *   V2: vidro (backdrop-filter) só nas barras: cabeçalho, menu superior e as do celular (cabeçalho, o da casca e
+ *       o da tela inteira do "Novo" — D-PROD-494 —, e navegação de baixo). Valores = tokens do G3.
  *   V3: sólido sem backdrop-filter, com prefers-reduced-transparency e em html.ds-sem-vidro.
  *   V4: aparelho fraco (memória/núcleos/Android antigo) → html.ds-sem-vidro, também antes do primeiro desenho.
  *   V5: Cancelar/Salvar do computador sem a cápsula do DS. No celular, o par de baixo saiu (D-PROD-467):
@@ -52,7 +52,8 @@ describe("V2: vidro só nas barras flutuantes", () => {
   const PERMITIDOS = [
     "header.mk-topnav-header",
     "nav.mk-topnav",
-    "header.mk-topnav-header > .mk-mhdr",
+    // o cabeçalho do celular: o da casca e o da tela inteira do "Novo" aberto por uma lista (D-PROD-494)
+    "header.mk-topnav-header > .mk-mhdr, .mk-cr-pagina > .mk-mhdr",
     ".mk-tabbar",
   ];
   it("todo backdrop-filter que desfoca está numa das barras", () => {

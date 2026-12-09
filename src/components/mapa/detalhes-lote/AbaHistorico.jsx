@@ -8,6 +8,7 @@ import { LIMITE_CACHE_MOVIMENTACOES } from "@/components/lotes/usePaginasDoHisto
 import ExcluirMovimentacao from "@/components/lotes/ExcluirMovimentacao";
 import CancelarLancamentoCocho, { usePermissaoCancelarCocho } from "@/components/suplementacao/CancelarLancamentoCocho";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
+import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { tipoTemExclusao } from "@/domain/lotes/situacaoMovimento";
 import { usePasto } from "./pastoContexto";
 import { Aviso, BotaoFiltro, Nota, Vazio } from "./blocos";
@@ -253,6 +254,17 @@ export default function AbaHistorico() {
     setAberta(false);
   };
 
+  // Celular: a lista abre inteira, como toda lista de opções (D-PROD-494) — no app do iPhone, a lista do sistema;
+  // no resto, a folha da página na altura grande.
+  const noSistema = useListaDoSistema({
+    aberta: celular && aberta,
+    titulo: "Mostrar",
+    opcoes: FILTROS_DO_HISTORICO.map((f) => ({ id: f.valor, rotulo: f.rotulo })),
+    marcados: [filtro],
+    aoEscolher: escolher,
+    aoFechar: () => setAberta(false),
+  });
+
   // Celular: Esc com a folha aberta fecha só a folha (a folha se fecha sozinha);
   // marcado aqui, antes do diálogo do Detalhes ver a tecla, ele não fecha junto.
   React.useEffect(() => {
@@ -369,8 +381,8 @@ export default function AbaHistorico() {
         </div>
       ) : null}
       <Nota>{daArea ? NOTA_DA_AREA : NOTA}</Nota>
-      {celular && aberta ? (
-        <MobileSheet open onClose={() => setAberta(false)} label="Mostrar" title="Mostrar">
+      {celular && aberta && !noSistema ? (
+        <MobileSheet open initialLarge onClose={() => setAberta(false)} label="Mostrar" title="Mostrar">
           <div className="mgs__lista" role="listbox" aria-label="Mostrar">
             {FILTROS_DO_HISTORICO.map((f) => {
               const on = f.valor === filtro;

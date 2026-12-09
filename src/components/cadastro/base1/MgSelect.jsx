@@ -4,7 +4,6 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MobileSheet, { useCelular } from "@/components/common/MobileSheet";
 import PainelSelecao from "@/components/common/PainelSelecao";
-import { useEscolhaNativaIos } from "@/lib/nativo/useEscolhaNativaIos";
 import { useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { usePortalComprasSkin } from "./portalComprasSkinContext";
 
@@ -154,6 +153,7 @@ function MgSelectSheet({ label, options, value, onPick, onClose }) {
     <MobileSheet
       className="mk-base1-sheet"
       open
+      initialLarge
       onClose={onClose}
       label={label}
       title={label}
@@ -273,30 +273,18 @@ export function MgSelect({
     ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
     : options;
 
-  // iPhone/iPad (app): lista curta (sem pesquisa, ≤ 8) → folha de ações nativa. O painel em pílula segue o seu desenho.
-  const folhaNativa = useEscolhaNativaIos({
-    titulo: () =>
-      ariaLabel ||
-      (id && typeof document !== "undefined" ? document.querySelector(`label[for="${id}"]`)?.textContent?.replace(/\s*\*\s*$/, "") : "") ||
-      undefined,
-    opcoes: options.map((o) => ({ valor: o.value, rotulo: o.code ? `${o.code} · ${o.label}` : o.label })),
-    onEscolher: (v) => onChange(v),
-    disabled: disabled || isPillPanel || options.length > 8,
-  });
-
   const rotulo =
     celular && open
       ? ariaLabel ||
         (id && typeof document !== "undefined" ? document.querySelector(`label[for="${id}"]`)?.textContent?.replace(/\s*\*\s*$/, "") : "") ||
         placeholder
       : "";
-  // iPhone (app): a lista que abriria a folha da página abre na lista do sistema (D-PROD-485).
+  // iPhone (app): a lista abre na lista do sistema (D-PROD-485), sempre inteira, curta ou longa (D-PROD-494).
   const noSistema = useListaDoSistema({
     aberta: celular && open,
     titulo: rotulo || "Selecione",
     opcoes: options.map((o) => ({ id: o.value, rotulo: o.label, detalhe: o.code || undefined })),
     marcados: cur ? [cur.value] : [],
-    pesquisa: options.length > 8,
     vazio: "Nenhum registro encontrado",
     aoEscolher: (v) => onChange(v),
     aoFechar: () => setOpen(false),
@@ -316,10 +304,7 @@ export function MgSelect({
           onClear={allowEmpty ? () => onChange("") : undefined}
           className={className}
           wrapClassName={cn(wrapClassName, open && "is-open")}
-          onClick={() => {
-            if (folhaNativa()) return;
-            setOpen(true);
-          }}
+          onClick={() => setOpen(true)}
         >
           {cur?.label}
         </CmdDisplay>
@@ -370,10 +355,7 @@ export function MgSelect({
           onClear={allowEmpty ? () => onChange("") : undefined}
           className={className}
           wrapClassName={wrapClassName}
-          onClick={() => {
-            if (!open && folhaNativa()) return;
-            setOpen(!open);
-          }}
+          onClick={() => setOpen(!open)}
         >
           {cur?.label}
         </CmdDisplay>
