@@ -163,6 +163,8 @@ describe('App — montagem completa', () => {
     await waitFor(() => {
       expect(container.querySelectorAll('*').length).toBeGreaterThan(5);
     });
+    // D-PROD-504: a raiz abre o Início, que carrega sob demanda — espera ele chegar aqui, não no teste seguinte.
+    expect(await screen.findByTestId('tela-inicio', {}, { timeout: 5000 })).toBeInTheDocument();
 
     expect(container.innerHTML).not.toMatch(/AIza[0-9A-Za-z_-]{10,}/);
     vi.doUnmock('@/lib/AuthContext');

@@ -13,6 +13,7 @@ export {
   executarBaixaRebanho,
   listarPosicoesRebanho,
   consultarCabecasNoPeriodo,
+  consultarSaldosRebanho,
   executarTransferenciaLedger,
   editarInformacaoPosicao,
   executarIdentificadorRebanho,

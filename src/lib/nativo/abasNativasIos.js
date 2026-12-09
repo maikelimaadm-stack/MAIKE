@@ -32,6 +32,7 @@ const NavegacaoNativa = new Proxy(
 
 /** O símbolo do sistema de cada aba (o mesmo desenho do ícone da barra da página). */
 export const SIMBOLO_DA_ABA = Object.freeze({
+  inicio: "house",
   "pec-mapa-geral": "map",
   __modulos: "folder",
   "pec-lotes": "square.grid.2x2",
