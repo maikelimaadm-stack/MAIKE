@@ -43,6 +43,11 @@ describe("S3 — folhas de filtro no modelo da folha de menu", () => {
     expect(r).toMatch(/border-radius: var\(--ds-r-card\)/);
     expect(r).toMatch(/background: var\(--ds-superficie\)/);
   });
+  it("a lista longa continua rolando dentro do cartão", () => {
+    const r = regra(".mk-sheet .b1-fr-lista:not(");
+    expect(r).toMatch(/overflow-y: auto/);
+    expect(r).not.toMatch(/overflow: hidden/);
+  });
   it("linhas de 48px com texto de 16px", () => {
     expect(regra(".mk-sheet .b1-fr-lista .mk-sel-op.b1-fr-op:not(")).toMatch(/min-height: 48px/);
     expect(regra(".mk-sheet .b1-fr-lista .b1-fr-op__txt:not(")).toMatch(/font-size: var\(--ds-t-campo-mobile\)/);
