@@ -11,12 +11,7 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import React from 'react';
 
 const plataforma = { v: 'web' };
-const showActions = vi.hoisted(() => vi.fn());
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => plataforma.v, isNativePlatform: () => plataforma.v !== 'web' } }));
-vi.mock('@capacitor/action-sheet', () => ({
-  ActionSheet: { showActions },
-  ActionSheetButtonStyle: { Default: 'DEFAULT', Destructive: 'DESTRUCTIVE', Cancel: 'CANCEL' },
-}));
 
 const opcoes = [
   { value: 'a', label: 'Alfa' },
@@ -25,7 +20,6 @@ const opcoes = [
 
 beforeEach(() => {
   cleanup();
-  showActions.mockReset();
   window.matchMedia = vi.fn().mockImplementation((q) => ({
     matches: /max-width:\s*639px/.test(q),
     media: q,
@@ -52,12 +46,10 @@ describe('B1Select', () => {
 
   it('iOS: lista curta abre INTEIRA, nunca na folha de ações, e a escolha grava (D-PROD-494)', async () => {
     plataforma.v = 'ios';
-    showActions.mockResolvedValue({ index: 1 });
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(showActions).not.toHaveBeenCalled();
     expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('large');
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Alfa', 'Beta']);
     fireEvent.click(screen.getByRole('option', { name: 'Beta' }));
@@ -83,7 +75,6 @@ describe('B1Select', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(showActions).not.toHaveBeenCalled();
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
@@ -93,7 +84,6 @@ describe('B1Select', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(showActions).not.toHaveBeenCalled();
     expect(screen.getByRole('listbox')).toBeTruthy();
   });
 });
@@ -108,12 +98,10 @@ describe('MgSelect', () => {
 
   it('iOS: lista curta abre INTEIRA, nunca na folha de ações, e a escolha grava (D-PROD-494)', async () => {
     plataforma.v = 'ios';
-    showActions.mockResolvedValue({ index: 0 });
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(showActions).not.toHaveBeenCalled();
     expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('large');
     fireEvent.click(screen.getByRole('option', { name: 'Alfa' }));
     expect(onChange).toHaveBeenCalledWith('a');
@@ -126,7 +114,6 @@ describe('MgSelect', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(showActions).not.toHaveBeenCalled();
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
   });
 });

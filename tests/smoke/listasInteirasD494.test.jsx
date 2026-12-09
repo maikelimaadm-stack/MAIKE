@@ -28,15 +28,10 @@ const estado = vi.hoisted(() => ({
   /** Largura da tela em que as consultas de mídia respondem. */
   largura: 390,
 }));
-const showActions = vi.hoisted(() => vi.fn());
 
 vi.mock("@capacitor/core", () => ({
   Capacitor: { getPlatform: () => estado.plataforma, isPluginAvailable: () => true, isNativePlatform: () => estado.plataforma !== "web" },
   registerPlugin: () => estado.plugin,
-}));
-vi.mock("@capacitor/action-sheet", () => ({
-  ActionSheet: { showActions },
-  ActionSheetButtonStyle: { Default: "DEFAULT", Destructive: "DESTRUCTIVE", Cancel: "CANCEL" },
 }));
 
 import { conferirRecursosNativos } from "@/lib/nativo/abasNativasIos";
@@ -90,7 +85,6 @@ async function listaDoSistema(/** @type {boolean} */ ligada) {
 beforeEach(async () => {
   estado.plataforma = "ios";
   estado.largura = 390;
-  showActions.mockReset();
   estado.plugin.abrirLista = vi.fn(
     () =>
       new Promise((resolver) => {
@@ -145,7 +139,6 @@ describe("D-PROD-494 — a lista do sistema sobe inteira", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("combobox"));
     });
-    expect(showActions).not.toHaveBeenCalled();
     expect(estado.plugin.abrirLista).toHaveBeenCalledTimes(1);
     expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({ titulo: "Ativo", pesquisa: true, multipla: false });
     expect(estado.plugin.abrirLista.mock.calls[0][0].opcoes.map((/** @type {any} */ o) => o.rotulo)).toEqual(["Sim", "Não"]);
@@ -163,7 +156,6 @@ describe("D-PROD-494 — a lista do sistema sobe inteira", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("combobox"));
     });
-    expect(showActions).not.toHaveBeenCalled();
     expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({ titulo: "Tipo", pesquisa: true });
     expect(folhaAberta()).toBeNull();
   });

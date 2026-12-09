@@ -54,6 +54,22 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
   }
 }
 
+/* ── 0b. Celular: a cor cheia (D-PROD-498) ───────────────────────────────────────────────────
+ * O proprietário: "Eu não quero aquele modelinho claro […] meio que transparente que dá pra ver do outro lado […]
+ * Eu quero que mantenha a cor". Até 767px as barras (cabeçalho e barra de baixo) ficam sólidas, com a superfície do
+ * tema: nada da lista aparece por trás. O efeito fica no movimento e na sombra, não na transparência. */
+@media (max-width: 767px) {
+  html:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+    --ds-vidro: var(--ds-superficie);
+    --ds-vidro-barra: var(--ds-superficie);
+    --ds-vidro-baixo: var(--ds-superficie);
+    --ds-vidro-forte: var(--ds-superficie);
+    --ds-blur: none;
+    --ds-blur-barra: none;
+    --ds-blur-cartao: none;
+  }
+}
+
 /* ── 1 e 2. Computador: cabeçalho e menu superior de vidro, colados no topo e nas laterais (D-PROD-462 ajuste) ──────────────── */
 @media (min-width: 1024px) {
   /* D-PROD-462 (ajuste do topo): o cabeçalho encosta na borda de cima e nas laterais, como antes do DS. */

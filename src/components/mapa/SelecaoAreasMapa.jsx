@@ -549,7 +549,7 @@ export default function SelecaoAreasMapa({
       </Button>
 
       {selectionMode ? (
-        <div className="absolute top-4 right-4 z-20 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-xs text-slate-700 shadow-sm max-w-[min(90vw,18rem)]">
+        <div className="absolute top-4 right-4 z-20 rounded-lg border border-slate-200 bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-3 py-2 text-xs text-slate-700 shadow-sm max-w-[min(90vw,18rem)]">
           Clique nas áreas do mapa para vincular ao cocho
           {selectedCount > 0 ? ` · ${selectedCount} selecionada(s)` : ""}
           {satNote ? (
@@ -563,7 +563,7 @@ export default function SelecaoAreasMapa({
           {/* D-PROD-495: no celular as ações abrem na folha de menu (igual no app e no site), com as mesmas ações. */}
           <DropdownMenu open={menuDeAcoes && !celular} onOpenChange={setMenuDeAcoes}>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/90">
+              <Button variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none">
                 <Layers className="w-3.5 h-3.5 mr-2" /> Ações em Lote
                 {selectedCount > 0 ? ` (${selectedCount})` : ""}
               </Button>
@@ -591,7 +591,7 @@ export default function SelecaoAreasMapa({
             testId="acoes-em-lote"
           />
           {satNote ? (
-            <div className="rounded bg-white/90 px-2 py-1 text-[10px] text-slate-500 shadow max-w-[14rem] text-right">
+            <div className="rounded bg-white/90 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-2 py-1 text-[10px] text-slate-500 shadow max-w-[14rem] text-right">
               Ruas (OpenFreeMap). {satNote}
             </div>
           ) : null}
@@ -600,7 +600,7 @@ export default function SelecaoAreasMapa({
 
       {selectionMode && (
         <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-          <Button type="button" variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/95" onClick={onClose}>
+          <Button type="button" variant="outline" size="sm" className="ds-botao--mapa h-8 text-xs bg-white/95 ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none" onClick={onClose}>
             Cancelar
           </Button>
           <Button
