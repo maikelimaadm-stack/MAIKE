@@ -11,6 +11,8 @@ import { paginaSobDemanda } from './lib/paginaSobDemanda.jsx';
 
 // D-PROD-304: só o Mapa Geral (a superfície primária) vem no pacote inicial; as outras
 // telas carregam quando abertas — o app abre mais rápido e usa menos memória.
+// D-PROD-504: Início, a primeira aba e a tela em que o app abre (o Mapa Geral segue a superfície primária).
+const Inicio = paginaSobDemanda(() => import('./pages/Inicio'));
 const MapaCadastro = paginaSobDemanda(() => import('./pages/MapaCadastro'));
 const CadastroLotes = paginaSobDemanda(() => import('./pages/CadastroLotes'));
 const CadastroSetores = paginaSobDemanda(() => import('./pages/CadastroSetores'));
@@ -48,6 +50,7 @@ const Abastecimentos = paginaSobDemanda(() => import('./pages/Abastecimentos'));
 
 
 export const PAGES = {
+    "Inicio": Inicio,
     "MapaGeral": MapaGeral,
     "MapaCadastro": MapaCadastro,
     "CadastroLotes": CadastroLotes,
@@ -84,6 +87,7 @@ export const PAGES = {
 
 export const pagesConfig = {
     mainPage: "MapaGeral",
+    openingPage: "Inicio",
     Pages: PAGES,
     Layout: __Layout,
 };

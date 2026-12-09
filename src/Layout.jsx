@@ -14,7 +14,7 @@ import {
 } from "@/hooks/useEmpresaSelecionadaId";
 import {
   LogOut, CloudDownload, Map, ChevronDown, ChevronLeft, Search, X, EyeOff, Eye,
-  Building2, Check, Droplet, Folder, LayoutGrid, Loader2 } from
+  Building2, Check, Droplet, Folder, House, LayoutGrid, Loader2 } from
 "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -77,7 +77,10 @@ const PRIMARY_PAGE = "MapaGeral";
  * Barra inferior do celular: Mapa · Módulos · Lotes · Bebedouros. "Módulos"
  * (sem url) abre a tela de módulos; o Cadastro do Mapa fica em Módulos › Mapa.
  */
+// D-PROD-504: Início é a primeira aba (e a tela em que o app abre); fica sempre liberada (resumo da fazenda).
+const PAGINA_INICIO = "Inicio";
 const FIXED_MOBILE_NAV_ITEMS = [
+{ id: "inicio", url: PAGINA_INICIO, label: "Início", full: "Início", Icon: House },
 { id: "pec-mapa-geral", url: "MapaGeral", label: "Mapa", full: "Mapa Geral", Icon: Map },
 { id: "__modulos", url: null, label: "Módulos", full: "Módulos", Icon: Folder },
 { id: "pec-lotes", url: "CadastroLotes", label: "Entradas", full: "Entrada de animais", Icon: LayoutGrid },
@@ -400,7 +403,7 @@ function LayoutShell({ children, currentPageName }) {
   const firstAllowedPage = React.useMemo(() => flattenMenuPages(menuItemsFiltered)[0] || null, [menuItemsFiltered]);
 
   const allowedMobilePageUrls = React.useMemo(
-    () => new Set(flattenMenuPages(menuItemsFiltered).map((page) => page.url)),
+    () => new Set([PAGINA_INICIO, ...flattenMenuPages(menuItemsFiltered).map((page) => page.url)]),
     [menuItemsFiltered]
   );
 
@@ -482,7 +485,8 @@ function LayoutShell({ children, currentPageName }) {
     return acc;
   }, {});
 
-  const isRoot = location.pathname === createPageUrl(PRIMARY_PAGE);
+  const naInicio = location.pathname === createPageUrl(PAGINA_INICIO);
+  const isRoot = naInicio || location.pathname === createPageUrl(PRIMARY_PAGE);
   // D-PROD-132: no celular e no tablet o Mapa Geral é a tela de entrada, sem o
   // cabeçalho do sistema por cima (a barra inferior/lateral continua navegando).
   const telaMapa = currentPageName === PRIMARY_PAGE;
@@ -505,7 +509,7 @@ function LayoutShell({ children, currentPageName }) {
     setMobileModuloId(null);
   };
 
-  let mobileTitle = currentMenuPage?.title || 'Mapa Geral';
+  let mobileTitle = currentMenuPage?.title || (naInicio ? 'Início' : 'Mapa Geral');
   let mobileSubtitle = empresaNome;
   if (mobileMenuOpen) {
     mobileTitle = moduloAberto?.title || 'Módulos';
@@ -784,8 +788,8 @@ function LayoutShell({ children, currentPageName }) {
         </div>}
         <div className="mk-thdr hidden md:flex lg:hidden">
           <div className="mk-thdr__titulo">
-            <span className="mk-thdr__grupo">{mobileMenuOpen ? 'Menu' : currentMenuPage?.moduleTitle || 'Mapa'}</span>
-            <span className="mk-thdr__tela">{mobileMenuOpen ? moduloAberto?.title || 'Módulos' : currentMenuPage?.title || 'Mapa Geral'}</span>
+            <span className="mk-thdr__grupo">{mobileMenuOpen ? 'Menu' : currentMenuPage?.moduleTitle || (naInicio ? 'Resumo da fazenda' : 'Mapa')}</span>
+            <span className="mk-thdr__tela">{mobileMenuOpen ? moduloAberto?.title || 'Módulos' : currentMenuPage?.title || (naInicio ? 'Início' : 'Mapa Geral')}</span>
           </div>
           <button type="button" className="mk-thdr__icone" onClick={() => setSearchOpen(true)} aria-label="Buscar telas" title="Buscar telas">
             <Search size={18} />
@@ -864,6 +868,12 @@ function LayoutShell({ children, currentPageName }) {
         <div className="max-w-[1600px] mx-auto px-4">
           <div className="flex items-center gap-0.5 h-10">
             <div className="hidden lg:flex items-center gap-0.5">
+              <Link to={createPageUrl(PAGINA_INICIO)}
+                onClick={(e) => aoClicarMenu(e, createPageUrl(PAGINA_INICIO))}
+                className="mk-topnav-item" data-active={naInicio}
+                aria-current={naInicio ? 'page' : undefined}>
+                Início
+              </Link>
               {menuItemsFiltered.map((item) => {
                 const active = isActive(item);
 

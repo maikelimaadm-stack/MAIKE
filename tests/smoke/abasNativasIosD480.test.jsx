@@ -95,7 +95,7 @@ describe("D-PROD-480 — as abas da página no formato do sistema", () => {
     const layout = ler("src/Layout.jsx");
     const bloco = layout.slice(layout.indexOf("const FIXED_MOBILE_NAV_ITEMS = ["), layout.indexOf("}];", layout.indexOf("const FIXED_MOBILE_NAV_ITEMS = [")));
     const ids = [...bloco.matchAll(/\{ id: "([^"]+)"/g)].map((m) => m[1]);
-    expect(ids.length).toBe(4);
+    expect(ids.length).toBe(5); // D-PROD-504: Início entrou como a primeira aba
     for (const id of ids) expect(SIMBOLO_DA_ABA, id).toHaveProperty([id]);
   });
 

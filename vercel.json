@@ -519,6 +519,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/inicio/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Inicio/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/empresa",
       "destination": "/index.html"
     },
@@ -540,6 +548,14 @@
     },
     {
       "source": "/Estoque",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/inicio",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Inicio",
       "destination": "/index.html"
     },
     {

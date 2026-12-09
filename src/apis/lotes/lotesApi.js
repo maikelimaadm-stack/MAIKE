@@ -23,6 +23,7 @@ import {
   executarBaixaRebanho,
   listarPosicoesRebanho,
   consultarCabecasNoPeriodo,
+  consultarSaldosRebanho,
   executarTransferenciaLedger,
   editarInformacaoPosicao,
   executarIdentificadorRebanho,
@@ -147,6 +148,14 @@ export const listarPosicoesRebanhoServidor = async (empresaId) => {
   const contexto = ctx('listarPosicoesRebanho');
   assertArgument(isId(empresaId), 'empresaId', contexto);
   return runProviderCall(() => listarPosicoesRebanho(empresaId), { ...contexto, details: { empresa_id: empresaId } });
+};
+
+/** D-PROD-504: total de cabeças da fazenda na data AAAA-MM-DD (`GET /rebanho/saldos`). */
+export const consultarSaldosRebanhoServidor = async (empresaId, data) => {
+  const contexto = ctx('consultarSaldosRebanho');
+  assertArgument(isId(empresaId), 'empresaId', contexto);
+  assertArgument(/^\d{4}-\d{2}-\d{2}$/.test(String(data)), 'data', contexto);
+  return runProviderCall(() => consultarSaldosRebanho(empresaId, data), { ...contexto, details: { empresa_id: empresaId } });
 };
 
 /**
