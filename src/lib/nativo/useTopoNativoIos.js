@@ -25,7 +25,7 @@ import {
   paginaTravada,
   pedidoDaBarra,
 } from "./abasNativasIos.js";
-import { acionar, centroDoTopo, escolher, lerTopo, ouvirMenusDoTopo, registrarMenuDoTopo } from "./topoNativoIos.js";
+import { acionar, centroDoTopo, escolher, lerTopo, ouvirMenusDoTopo } from "./topoNativoIos.js";
 
 const calado = () => {};
 
@@ -312,20 +312,4 @@ export function useCabecalhoDoSistema(ligada = true) {
   const ref = useRef(null);
   const noSistema = useTopoNativoIos({ ligada, ancoraRef: ref });
   return { ref, "aria-hidden": noSistema ? true : undefined, "data-topo-nativo": noSistema ? "" : undefined };
-}
-
-/**
- * Um menu do cabeçalho para a barra do sistema, pelo nome que o botão da página carrega em `data-topo-menu`.
- * Os itens são os mesmos do menu da página; a escolha chama a mesma ação.
- * @param {string} nome
- * @param {{ titulo?: string, itens: import("./topoNativoIos.js").ItemDeMenu[], aoEscolher: (id: string) => void }} menu
- */
-export function useMenuDoTopo(nome, menu) {
-  const aoEscolherRef = useRef(menu.aoEscolher);
-  aoEscolherRef.current = menu.aoEscolher;
-  const chave = JSON.stringify([menu.titulo || "", menu.itens]);
-  useEffect(() => {
-    const [titulo, itens] = JSON.parse(chave);
-    return registrarMenuDoTopo(nome, { titulo, itens, aoEscolher: (id) => aoEscolherRef.current(id) });
-  }, [nome, chave]);
 }

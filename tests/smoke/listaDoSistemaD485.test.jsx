@@ -29,7 +29,6 @@ vi.mock("@capacitor/core", () => ({
   Capacitor: { getPlatform: () => estado.plataforma, isPluginAvailable: () => true },
   registerPlugin: () => estado.plugin,
 }));
-vi.mock("@capacitor/action-sheet", () => ({ ActionSheet: {}, ActionSheetButtonStyle: {} }));
 
 import { conferirRecursosNativos, listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
 import { descreverLista, textoDoNo, useListaDoSistema } from "@/lib/nativo/listaDoSistema";
