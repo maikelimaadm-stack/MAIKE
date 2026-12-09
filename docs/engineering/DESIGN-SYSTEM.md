@@ -145,6 +145,11 @@ O vidro das barras vira superfície sólida, sem nenhuma regra na tela, quando:
 - o aparelho é fraco: `html.ds-sem-vidro`, posta por `aplicarVidro()` em `src/lib/tema` e pelo script de `index.html`
   (até 4 GB de memória, até 4 núcleos, ou Android até o 9 sem informação de memória).
 
+No celular (até 767px) não há vidro em barra nenhuma: os tokens `--ds-vidro*` já são a superfície cheia e os `--ds-blur*`
+são `none` (D-PROD-498). Uma barra com vidro próprio (classe do Tailwind) leva `ds-cor-cheia` com
+`max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none`. O efeito do celular fica no movimento: o toque nos botões e o
+vidro que passa na chave enquanto ela corre.
+
 Para pôr vidro numa barra flutuante nova, use os tokens `--ds-vidro*` e `--ds-blur*`: os casos acima já trocam os tokens
 por sólidos.
 

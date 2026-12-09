@@ -2557,7 +2557,8 @@ form[data-mk-lanc] button[class*="border-dashed"] {
   font-size: 14px !important;
 }
 
-/* Menus (Mais opções, usuário…): vidro claro com desfoque, como no iOS */
+/* Menus (Mais opções, usuário…): cor cheia, sem ver o que está atrás (D-PROD-498: o proprietário não quer o
+   "modelinho claro […] transparente"); o efeito fica na sombra e na animação de abrir. */
 @media (max-width: 767px) {
   .mg-b1-glass-pop.mg-mais-opcoes,
   .mk-menu {
@@ -2565,12 +2566,12 @@ form[data-mk-lanc] button[class*="border-dashed"] {
     padding: 6px !important;
     border: 0 !important;
     border-radius: 26px !important;
-    background: rgba(250, 250, 248, 0.84) !important;
+    background: var(--ds-superficie) !important;
     box-shadow:
       0 14px 48px rgba(0, 0, 0, 0.2),
       0 0 0 0.5px rgba(0, 0, 0, 0.06) !important;
-    -webkit-backdrop-filter: blur(24px) saturate(1.8) !important;
-    backdrop-filter: blur(24px) saturate(1.8) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, top right));
     animation: mk-menu-in 0.22s var(--mk-ease-ios) !important;
   }

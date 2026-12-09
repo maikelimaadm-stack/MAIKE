@@ -18,7 +18,6 @@ vi.mock("@capacitor/core", () => ({
   Capacitor: { getPlatform: () => estado.plataforma, isPluginAvailable: () => false },
   registerPlugin: () => ({}),
 }));
-vi.mock("@capacitor/action-sheet", () => ({ ActionSheet: {}, ActionSheetButtonStyle: {} }));
 vi.mock("@capacitor/haptics", () => ({ Haptics: {}, ImpactStyle: {}, NotificationType: {} }));
 
 import { chaveDoSistemaDisponivel } from "@/lib/nativo/comportamentoNativoIos";

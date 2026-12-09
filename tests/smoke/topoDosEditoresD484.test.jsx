@@ -26,7 +26,6 @@ vi.mock("@capacitor/core", () => ({
   Capacitor: { getPlatform: () => estado.plataforma, isPluginAvailable: () => true },
   registerPlugin: () => estado.plugin,
 }));
-vi.mock("@capacitor/action-sheet", () => ({ ActionSheet: {}, ActionSheetButtonStyle: {} }));
 
 import { SIMBOLO_DO_ICONE } from "@/lib/nativo/topoNativoIos";
 import { useCabecalhoDoSistema, useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
