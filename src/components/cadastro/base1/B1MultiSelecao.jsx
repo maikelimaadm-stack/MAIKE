@@ -162,7 +162,6 @@ export default function B1MultiSelecao({
         <MobileSheet
           className="mk-base1-sheet"
           open
-          initialLarge
           onClose={() => setOpen(false)}
           label={rotulo}
           title={rotulo}

@@ -136,7 +136,7 @@ describe("D-PROD-495 — a conta no celular", () => {
 
     expect(screen.queryByTestId("folha-da-conta")).toBeNull();
     const lista = /** @type {HTMLElement} */ (folha("Trocar empresa"));
-    expect(lista.getAttribute("data-detent")).toBe("large");
+    expect(lista.getAttribute("data-detent")).toBe("medium");
     const linhas = [...lista.querySelectorAll("button")].filter((b) => /Retiro|Fazenda Boa Vista/.test(b.textContent || ""));
     expect(linhas).toHaveLength(2);
     await clicar(/** @type {Element} */ (linhas.find((b) => /Fazenda Boa Vista/.test(b.textContent || ""))));
@@ -151,7 +151,7 @@ describe("D-PROD-495 — a conta no celular", () => {
     await waitFor(() => expect(titulo.hasAttribute("data-topo-toque")).toBe(true));
     expect(titulo.hasAttribute("data-topo-menu")).toBe(false);
     await clicar(titulo);
-    expect(folha("Trocar empresa")?.getAttribute("data-detent")).toBe("large");
+    expect(folha("Trocar empresa")?.getAttribute("data-detent")).toBe("medium");
   });
 
   it("C4: escolher um tema na folha troca o tema e fecha a folha", async () => {

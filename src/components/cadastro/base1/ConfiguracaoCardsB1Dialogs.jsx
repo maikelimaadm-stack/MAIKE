@@ -31,7 +31,7 @@ function CardsB1DialogShell({ open, onFechar, titulo, children, onAplicar, testI
 
   if (celular) {
     return (
-      <MobileSheet open initialLarge onClose={onFechar} label={titulo} title={titulo} className="mk-config-sheet" headerAction={
+      <MobileSheet open onClose={onFechar} label={titulo} title={titulo} className="mk-config-sheet" headerAction={
         <button type="button" className="mk-sheet__new" aria-label="Aplicar" title="Aplicar" onClick={onAplicar}><Check aria-hidden /></button>
       }>
         <div className="cadastro-b1 mk-config-body" data-testid={testId}>

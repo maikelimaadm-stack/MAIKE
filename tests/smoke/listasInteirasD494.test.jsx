@@ -120,10 +120,20 @@ describe("D-PROD-494 — a lista do sistema sobe inteira", () => {
       { id: "b", rotulo: "Não" },
     ];
     const longa = Array.from({ length: 200 }, (_, i) => ({ id: `o${i}`, rotulo: `Opção ${i}` }));
-    expect(descreverLista({ aberta: true, opcoes: curta, aoFechar() {} }).pesquisa).toBe(true);
+    // D-PROD-501: a pesquisa só vem em lista longa ou que vem do servidor; a folha abre pela metade de todo jeito.
+    expect(descreverLista({ aberta: true, opcoes: curta, aoFechar() {} }).pesquisa).toBe(false);
     expect(descreverLista({ aberta: true, opcoes: longa, aoFechar() {} }).pesquisa).toBe(true);
-    expect(descreverLista(/** @type {any} */ ({ aberta: true, opcoes: curta, pesquisa: false, aoFechar() {} })).pesquisa).toBe(true);
-    expect(descreverLista({ aberta: true, opcoes: curta, multipla: true, aoFechar() {} }).pesquisa).toBe(true);
+    expect(descreverLista({ aberta: true, opcoes: curta, remota: true, aoFechar() {} }).pesquisa).toBe(true);
+    expect(descreverLista({ aberta: true, opcoes: curta, multipla: true, aoFechar() {} }).pesquisa).toBe(false);
+  });
+
+  it("I1b: D-PROD-501 — a folha do sistema abre pela metade e sobe inteira ao tocar na pesquisa", () => {
+    const swift = ler("ios/App/App/ListaNativa.swift");
+    expect(swift).toMatch(/folha\.detents = \[\.medium\(\), \.large\(\)\]/);
+    expect(swift).toMatch(/folha\.selectedDetentIdentifier = \.medium/);
+    expect(swift).not.toMatch(/\[\.large\(\)\]/);
+    expect(swift).toMatch(/pesquisaDoSistema\.delegate = self/);
+    expect(swift).toMatch(/func willPresentSearchController[\s\S]{0,200}selectedDetentIdentifier = \.large/);
   });
 
   it("I2: no app do iPhone o campo de 2 opções abre a lista do sistema, não a folha de ações", async () => {
@@ -140,7 +150,7 @@ describe("D-PROD-494 — a lista do sistema sobe inteira", () => {
       fireEvent.click(screen.getByRole("combobox"));
     });
     expect(estado.plugin.abrirLista).toHaveBeenCalledTimes(1);
-    expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({ titulo: "Ativo", pesquisa: true, multipla: false });
+    expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({ titulo: "Ativo", pesquisa: false, multipla: false });
     expect(estado.plugin.abrirLista.mock.calls[0][0].opcoes.map((/** @type {any} */ o) => o.rotulo)).toEqual(["Sim", "Não"]);
     expect(folhaAberta()).toBeNull();
     await act(async () => {
@@ -156,7 +166,7 @@ describe("D-PROD-494 — a lista do sistema sobe inteira", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("combobox"));
     });
-    expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({ titulo: "Tipo", pesquisa: true });
+    expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({ titulo: "Tipo", pesquisa: false });
     expect(folhaAberta()).toBeNull();
   });
 });
@@ -170,12 +180,12 @@ describe("D-PROD-494 — sem a lista do sistema, a folha da página abre na altu
       </B1Select>,
     );
     fireEvent.click(screen.getByRole("combobox"));
-    expect(folhaAberta()?.getAttribute("data-detent")).toBe("large");
+    expect(folhaAberta()?.getAttribute("data-detent")).toBe("medium");
     tirarB1();
 
     const { unmount: tirarMg } = render(<MgSelect value="a" onChange={() => {}} ariaLabel="Tipo" options={[{ value: "a", label: "Alfa" }, { value: "b", label: "Beta" }]} />);
     fireEvent.click(screen.getByRole("combobox"));
-    expect(folhaAberta()?.getAttribute("data-detent")).toBe("large");
+    expect(folhaAberta()?.getAttribute("data-detent")).toBe("medium");
     tirarMg();
 
     const aoCriar = vi.fn();
@@ -192,7 +202,7 @@ describe("D-PROD-494 — sem a lista do sistema, a folha da página abre na altu
       />,
     );
     fireEvent.click(screen.getByPlaceholderText("Setor"));
-    expect(folhaAberta()?.getAttribute("data-detent")).toBe("large");
+    expect(folhaAberta()?.getAttribute("data-detent")).toBe("medium");
     // uma lupa só na linha de pesquisa: a do Design System (`.b1-pq::before`); não há ícone no JSX
     expect(folhaAberta()?.querySelector(".b1-pq svg.lucide-search")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Novo setor" }));
@@ -218,7 +228,7 @@ describe("D-PROD-494 — sem a lista do sistema, a folha da página abre na altu
     render(<Campo />);
     fireEvent.click(screen.getByRole("combobox", { name: "Dias" }));
     const folha = /** @type {HTMLElement} */ (folhaAberta());
-    expect(folha.getAttribute("data-detent")).toBe("large");
+    expect(folha.getAttribute("data-detent")).toBe("medium");
     expect(folha.getAttribute("aria-label")).toBe("Dias");
     // a janela ancorada do computador não abre no celular; as linhas são as mesmas dela
     expect(document.querySelector(".mk-map-multi-popup")).toBeNull();
@@ -276,7 +286,7 @@ describe("D-PROD-494 — o filtro \"Mostrar\" do histórico do lote", () => {
       fireEvent.click(screen.getByRole("button", { name: "Mostrar: Movimentações" }));
     });
     expect(estado.plugin.abrirLista).toHaveBeenCalledTimes(1);
-    expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({ titulo: "Mostrar", pesquisa: true, marcados: ["mov"], multipla: false });
+    expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({ titulo: "Mostrar", pesquisa: false, marcados: ["mov"], multipla: false });
     expect(folhaAberta()).toBeNull();
     await act(async () => {
       fim.resolver({ ids: ["todos"] });
@@ -329,7 +339,7 @@ describe("D-PROD-494 — o Select avulso no celular", () => {
     });
     expect(estado.plugin.abrirLista).toHaveBeenCalledTimes(1);
     const pedido = estado.plugin.abrirLista.mock.calls[0][0];
-    expect(pedido).toMatchObject({ titulo: "Tipo de Entidade", pesquisa: true, marcados: ["ponto"] });
+    expect(pedido).toMatchObject({ titulo: "Tipo de Entidade", pesquisa: false, marcados: ["ponto"] });
     expect(pedido.opcoes).toEqual([
       { id: "area", rotulo: "Área" },
       { id: "ponto", rotulo: "Ponto" },
@@ -498,11 +508,17 @@ describe("D-PROD-494 — travas de código", () => {
     }
   });
 
-  it("I7c: toda folha da página abre na altura grande; a meia altura só fica na consulta do mapa — a lista só diminui", () => {
-    // D-PROD-495: filtros, anexos e a troca de empresa passaram a abrir inteiros. Fica a consulta dos lançamentos
-    // sobre o mapa, que abre a meia altura de propósito (o mapa continua à vista atrás dela). As folhas de menu
-    // escolhem a altura pelo tamanho da lista (`initialLarge={...}`), então não entram aqui.
-    const AINDA_MEDIAS = ["src/components/lotes/LancamentoLoteUi.jsx"];
+  it("I7c: D-PROD-501 — fora do mapa toda folha de lista abre pela metade; a altura grande fica numa lista fechada que só diminui", () => {
+    // D-PROD-501 troca a D-PROD-494/495: listas, filtros, anexos e a troca de empresa abrem pela metade e sobem
+    // inteiras quando a pessoa puxa para cima. Ficam grandes só as folhas do mapa (fora desta missão) e o cadastro
+    // rápido (é um formulário: o teclado sobe). As folhas de menu escolhem a altura pelo tamanho (`initialLarge={...}`).
+    const AINDA_GRANDES = [
+      "src/components/common/CadastroRapidoSheet.jsx",
+      "src/components/mapa/MapaFiltroSelecao.jsx",
+      "src/components/mapa/MapaFiltrosPainel.jsx",
+      "src/components/mapa/detalhes-lote/AbaHistorico.jsx",
+      "src/components/mapa/detalhes-lote/FiltroHistorico.jsx",
+    ];
     /**
      * As propriedades de cada `<MobileSheet ...>` do arquivo: do nome até o `>` que fecha a etiqueta de abertura,
      * pulando o que está entre chaves (funções e JSX passados como propriedade).
@@ -536,21 +552,24 @@ describe("D-PROD-494 — travas de código", () => {
     ]);
 
     /** @type {string[]} */
-    const medias = [];
+    const grandes = [];
     let total = 0;
     for (const f of fontes) {
       if (f === "src/components/common/MobileSheet.jsx") continue;
       for (const abertura of aberturas(ler(f))) {
         total += 1;
-        if (!/\binitialLarge\b/.test(abertura)) medias.push(f);
+        // `initialLarge` sozinho (sempre grande); `initialLarge={...}` é a folha de menu que mede a lista
+        if (/\binitialLarge(?!=)\b/.test(abertura)) grandes.push(f);
       }
     }
     expect(total).toBeGreaterThanOrEqual(18);
-    expect([...new Set(medias)].sort()).toEqual(AINDA_MEDIAS);
-    // Toda folha que guarda uma lista de opções de escolher (`mgs__lista` com `role="listbox"`) já abre inteira.
-    const comListaDeOpcoes = fontes.filter((f) => /<MobileSheet[\s\n]/.test(ler(f)) && /className="mgs__lista[^"]*"\s+role="listbox"/.test(ler(f)));
-    expect(comListaDeOpcoes.length).toBeGreaterThanOrEqual(5);
-    for (const f of comListaDeOpcoes) expect(medias, f).not.toContain(f);
+    expect([...new Set(grandes)].sort()).toEqual(AINDA_GRANDES);
+    // Toda folha que guarda uma lista de opções de escolher (`mgs__lista` com `role="listbox"`) fora do mapa abre pela metade.
+    const comListaDeOpcoes = fontes.filter(
+      (f) => !f.includes("/mapa/") && /<MobileSheet[\s\n]/.test(ler(f)) && /className="mgs__lista[^"]*"\s+role="listbox"/.test(ler(f)),
+    );
+    expect(comListaDeOpcoes.length).toBeGreaterThanOrEqual(3);
+    for (const f of comListaDeOpcoes) expect(grandes, f).not.toContain(f);
   });
 });
 
