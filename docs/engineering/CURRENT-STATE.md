@@ -10,7 +10,15 @@ rollout pausado **D-PROD-41**)
 ---
 
 
-## Missão ativa (2026-12-09) — MAIKE-LIMPEZA-GPS-CADASTRO: sai o cadastro por GPS (D-PROD-499)
+## Missão ativa (2026-12-09) — MAIKE-LOJA-IPHONE: pronto para a loja do iPhone (D-PROD-500)
+
+- Política de privacidade e suporte como páginas públicas (`/privacidade.html`, `/suporte.html`), com link na tela de entrada.
+- O app fica só para iPhone (sem iPad). Sem cadastro aberto, então sem botão de excluir conta: a exclusão é pelo suporte.
+- Guia completo da publicação: [`LOJA-IPHONE-GUIA.md`](./LOJA-IPHONE-GUIA.md) (textos, questionário de privacidade, classificação, notas ao revisor, passo a passo).
+- Fica com o proprietário: e-mail do suporte, conta de demonstração em produção (com autorização), fotos da tela e o envio.
+- Decisão: D-PROD-500. Relatório: [`MAIKE-LOJA-IPHONE-D500-REPORT.md`](./MAIKE-LOJA-IPHONE-D500-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-LIMPEZA-GPS-CADASTRO: sai o cadastro por GPS (D-PROD-499)
 
 - Limpeza final da padronização do celular, por decisão do proprietário: área, ponto e linha já nascem no mapa.
 - Saem as três opções "por GPS" do Cadastro do Mapa e o desenho antigo do cadastro, que só servia a elas.

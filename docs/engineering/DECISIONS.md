@@ -14083,4 +14083,23 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** os que só testavam o desenho antigo saíram (7 arquivos e os roteiros de navegador que dirigiam as cenas dele); os que misturavam ficaram só com a parte viva. `cadastroNoEditorD408`, `cadastroMapaMotor` e `importarAreasDialog` agora conferem que não há opção por GPS. `gate:source-closure` sem arquivo solto.
 - **Relatório:** [`MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md`](./MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-500 -->
+## D-PROD-500 — Pronto para a loja do iPhone: privacidade, suporte, só iPhone e o guia da publicação
+
+**Data:** 2026-12-09 · **Origem:** o proprietário: "oque preciso para colocar esse aplicativo na loja s Apple?" e, em seguida, "Organize tudo para mim ok para deixar prontinho".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-500**, que é esta; o marcador passa a D-PROD-501. A D-PROD-492 continua reservada pela PR aberta #580.
+
+- **Decisão:**
+  1. **Política de privacidade e suporte** viram páginas públicas estáticas (`public/privacidade.html` e `public/suporte.html`), servidas em `https://www.makgestao.com/…`, em português, claras e escuras. A política diz o que o app guarda (conta, dados da fazenda, localização com o app aberto, fotos e áudios escolhidos, registros técnicos), o que não faz (venda, publicidade, rastreamento), onde os dados ficam, por quanto tempo e como pedir acesso, correção ou exclusão (LGPD).
+  2. **A tela de entrada leva às duas páginas** (abertas no navegador, fora do app), como a loja pede.
+  3. **O app fica só para iPhone** (`TARGETED_DEVICE_FAMILY = 1`, sem orientações de iPad): a loja deixa de exigir fotos e testes de iPad. Precisa de um build novo.
+  4. **Sem botão de excluir conta no app:** o app não tem cadastro aberto (as contas são criadas pelo administrador da fazenda); a exclusão é pedida pelo suporte. Assim a regra da loja sobre exclusão de conta não se aplica.
+  5. **O guia da publicação** (`docs/engineering/LOJA-IPHONE-GUIA.md`) traz os textos da loja, as respostas do questionário de privacidade e da classificação etária, as notas para o revisor, o passo a passo do envio e as recusas comuns.
+- **Fica com o proprietário:** o e-mail de contato do suporte; a conta de demonstração para o revisor em produção (criar em produção pede a autorização dele); as fotos da tela com a fazenda de demonstração; o envio no App Store Connect.
+- **Não muda:** telas, regras, servidor e banco. Android e site seguem iguais (a página pública vale para todos).
+- **R14 (paridade):** os links valem igual no app e no site; `config/paridade-app-site.json` não muda.
+- **R13:** as páginas e o guia não citam outros produtos; o serviço de inteligência artificial do site é "um serviço contratado".
+- **Testes:** `tests/smoke/lojaIphoneD500.test.js` (páginas completas e sem contato a preencher, links na entrada, só iPhone, permissões e criptografia).
+- **Relatório:** [`MAIKE-LOJA-IPHONE-D500-REPORT.md`](./MAIKE-LOJA-IPHONE-D500-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-501 -->

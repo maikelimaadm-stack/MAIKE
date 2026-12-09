@@ -32,6 +32,9 @@ import ToggleSwitch from '@/components/common/ToggleSwitch';
 import TrocaSenhaObrigatoriaForm from '@/components/auth/TrocaSenhaObrigatoriaForm';
 import { isAppNativo } from '@/config/runtimeConfig';
 
+/** Endereço público do site, onde ficam a política de privacidade e o suporte (D-PROD-500). */
+const SITE_PUBLICO = "https://www.makgestao.com";
+
 /** Preferências da tela (não é sessão nem segredo): usuário e "Manter conectado". */
 const CHAVE_PREFERENCIAS = 'maike_login_preferencias';
 
@@ -332,6 +335,12 @@ const NativeLoginForm = ({ onAutenticado, entrar }) => {
             </button>
 
             <p className="mt-6 text-center text-xs text-slate-400 lg:hidden">© {anoAtual} MAK Gestão</p>
+            {/* D-PROD-500: a política de privacidade e o suporte, abertos no navegador (exigidos pela loja do iPhone). */}
+            <p className="mt-3 text-center text-xs text-slate-500">
+              <a href={`${SITE_PUBLICO}/privacidade.html`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-slate-700">Política de privacidade</a>
+              {" · "}
+              <a href={`${SITE_PUBLICO}/suporte.html`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-slate-700">Suporte</a>
+            </p>
           </form>
         </main>
       </div>
