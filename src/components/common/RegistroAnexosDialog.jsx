@@ -106,7 +106,6 @@ export default function RegistroAnexosDialog({ open, onOpenChange, entityName, r
       open={open}
       onClose={() => onOpenChange(false)}
       // D-PROD-495: abre inteira no celular, como as outras janelas (tem campo de texto e lista).
-      initialLarge
       label="Anexos"
       title="Anexos"
       aside={title || entityName || null}

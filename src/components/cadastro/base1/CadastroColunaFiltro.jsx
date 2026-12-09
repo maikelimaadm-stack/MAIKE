@@ -150,7 +150,6 @@ export default function CadastroColunaFiltro({
     return (
       <MobileSheet
         open
-        initialLarge
         onClose={() => fechar.current()}
         label={`Filtrar coluna ${rotulo}`}
         title={rotulo}

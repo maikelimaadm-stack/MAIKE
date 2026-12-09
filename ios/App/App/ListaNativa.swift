@@ -65,7 +65,7 @@ struct PedidoDeLista {
 /// A folha do sistema com a lista. Tudo aqui roda na linha principal, como toda tela do sistema.
 @MainActor
 final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewDelegate, UISearchResultsUpdating,
-    UIAdaptivePresentationControllerDelegate {
+    UISearchControllerDelegate, UIAdaptivePresentationControllerDelegate {
     private enum Linha {
         case limpar(String)
         case opcao(OpcaoDaLista)
@@ -152,6 +152,7 @@ final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewD
 
         if pedido.pesquisa {
             pesquisaDoSistema.searchResultsUpdater = self
+            pesquisaDoSistema.delegate = self
             pesquisaDoSistema.obscuresBackgroundDuringPresentation = false
             pesquisaDoSistema.hidesNavigationBarDuringPresentation = false
             pesquisaDoSistema.searchBar.placeholder = pedido.dica
@@ -253,6 +254,12 @@ final class ListaDeOpcoes: UIViewController, UITableViewDataSource, UITableViewD
     }
 
     // MARK: pesquisa
+
+    /// D-PROD-501: a folha abre pela metade; tocar na pesquisa sobe o teclado e leva a folha para a altura inteira.
+    func willPresentSearchController(_ searchController: UISearchController) {
+        guard let folha = navigationController?.sheetPresentationController else { return }
+        folha.animateChanges { folha.selectedDetentIdentifier = .large }
+    }
 
     func updateSearchResults(for searchController: UISearchController) {
         let novo = searchController.searchBar.text ?? ""
@@ -404,9 +411,9 @@ enum FolhaDaLista {
         navegacao.overrideUserInterfaceStyle = estilo
         if let cor = TopoDoSistema.cor(pedido.cor) { navegacao.view.tintColor = cor }
         if let folha = navegacao.sheetPresentationController {
-            // Com pesquisa o teclado sobe: a folha abre inteira. Lista curta abre pela metade.
-            let curta = !pedido.pesquisa && pedido.opcoes.count <= 7
-            folha.detents = curta ? [.medium(), .large()] : [.large()]
+            // D-PROD-501: toda lista abre pela metade; puxar para cima (ou tocar na pesquisa) leva à altura inteira.
+            folha.detents = [.medium(), .large()]
+            folha.selectedDetentIdentifier = .medium
             folha.prefersGrabberVisible = true
             folha.prefersScrollingExpandsWhenScrolledToEdge = true
         }

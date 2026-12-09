@@ -44,13 +44,13 @@ describe('B1Select', () => {
     return onChange;
   };
 
-  it('iOS: lista curta abre INTEIRA, nunca na folha de ações, e a escolha grava (D-PROD-494)', async () => {
+  it('iOS: lista curta abre PELA METADE (D-PROD-501), nunca na folha de ações, e a escolha grava', async () => {
     plataforma.v = 'ios';
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('large');
+    expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('medium');
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Alfa', 'Beta']);
     fireEvent.click(screen.getByRole('option', { name: 'Beta' }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: { value: 'b' } }));
@@ -96,13 +96,13 @@ describe('MgSelect', () => {
     return onChange;
   };
 
-  it('iOS: lista curta abre INTEIRA, nunca na folha de ações, e a escolha grava (D-PROD-494)', async () => {
+  it('iOS: lista curta abre PELA METADE (D-PROD-501), nunca na folha de ações, e a escolha grava', async () => {
     plataforma.v = 'ios';
     const onChange = await montar();
     await act(async () => {
       fireEvent.click(screen.getByRole('combobox'));
     });
-    expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('large');
+    expect(document.querySelector('.mk-sheet')?.getAttribute('data-detent')).toBe('medium');
     fireEvent.click(screen.getByRole('option', { name: 'Alfa' }));
     expect(onChange).toHaveBeenCalledWith('a');
     expect(screen.queryByRole('listbox')).toBeNull();

@@ -183,7 +183,6 @@ export default function ConfiguracaoColunasB1Dialog({
         onClose={onFechar}
         label={titulo}
         title={titulo}
-        initialLarge
         aside={<>{usadas.length} de {todas.length} visíveis<span className="block">{termo ? "Limpe a pesquisa para reordenar" : "Segure a linha e arraste para reordenar"}</span></>}
         className="mk-colcfg mk-config-sheet"
         headerAction={

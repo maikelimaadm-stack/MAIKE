@@ -1084,7 +1084,7 @@ function LayoutShell({ children, currentPageName }) {
         null}
       />
 
-      <MobileSheet open={empresaSheetOpen && !empresaNoSistema} initialLarge onClose={() => setEmpresaSheetOpen(false)} label="Trocar empresa" title="Trocar empresa">
+      <MobileSheet open={empresaSheetOpen && !empresaNoSistema} onClose={() => setEmpresaSheetOpen(false)} label="Trocar empresa" title="Trocar empresa">
         <p className="mk-co__desc">A troca recarrega os registros da empresa escolhida e limpa a seleção atual.</p>
         <div className="mk-co__list">
           {empresas.map((empresa) => {
