@@ -6,6 +6,10 @@
  * continua sendo a página. No site, no Android, num app instalado sem a lista e em qualquer falha, o seletor abre
  * a folha da página, como sempre.
  *
+ * D-PROD-494 — toda lista abre INTEIRA. O app instalado escolhe a altura da folha pela pesquisa: lista curta sem
+ * pesquisa abria pela metade. Por isso o pedido leva a pesquisa sempre ligada (`descreverLista`): a folha sobe
+ * inteira, com o campo de pesquisa em cima, qualquer que seja o tamanho da lista. Nenhum seletor escolhe isso.
+ *
  * Este arquivo não pergunta pela plataforma: quem sabe se o app instalado traz a lista é `abasNativasIos.js`.
  */
 import { isValidElement, useEffect, useRef, useState } from "react";
@@ -31,7 +35,6 @@ const calado = () => {};
  * @property {OpcaoDoSistema[]} opcoes
  * @property {string[]} [marcados]
  * @property {boolean} [multipla] marca vários: cada toque chama `aoMarcar`; a folha só fecha no OK
- * @property {boolean} [pesquisa]
  * @property {boolean} [remota] a pesquisa é da página (lista que vem do servidor aos poucos)
  * @property {boolean} [carregando]
  * @property {boolean} [temMais]
@@ -90,7 +93,8 @@ export function descreverLista(p) {
     opcoes: opcoesParaOSistema(p.opcoes),
     marcados: idsParaOSistema(p.marcados),
     multipla: Boolean(p.multipla),
-    pesquisa: Boolean(p.pesquisa),
+    // D-PROD-494: sempre ligada, para a folha do sistema abrir inteira (ver o cabeçalho do arquivo).
+    pesquisa: true,
     remota: Boolean(p.remota),
     carregando: Boolean(p.carregando),
     temMais: Boolean(p.temMais),

@@ -25,6 +25,7 @@ import {
   maquinasIniciais,
   useLeiturasDasMaquinas,
 } from "@/components/processos-area/SecoesRecursos";
+import SimNao from "@/components/common/SimNao";
 
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
 
@@ -328,18 +329,17 @@ export function DialogoLancarEtapa({
             data-testid="lancar-etapa-quantidade"
           />
         </B1Field>
-        <label className="col-span-12 flex min-h-[40px] min-w-0 items-center gap-2 text-[13px] max-lg:min-h-[44px]">
-          <input
-            type="checkbox"
+        <label className="mk-simnao col-span-12 flex min-h-[40px] min-w-0 items-center gap-2 text-[13px] max-lg:min-h-[44px]">
+          <SimNao
             className="shrink-0"
             style={{ width: 20, height: 20 }}
             checked={terminou}
             disabled={enviando}
-            onChange={(e) => {
+            onChange={(v) => {
               setTerminouManual(true);
-              setTerminouEscolhido(e.target.checked);
+              setTerminouEscolhido(v);
             }}
-            data-testid="lancar-etapa-terminou"
+            testId="lancar-etapa-terminou"
           />
           <span className="min-w-0">Terminou a etapa?</span>
         </label>

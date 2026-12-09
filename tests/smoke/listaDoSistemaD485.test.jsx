@@ -138,7 +138,7 @@ describe("D-PROD-485 — o app instalado traz a lista do sistema?", () => {
 
 describe("D-PROD-485 — o seletor e a folha do sistema", () => {
   it("L2: aberto, manda o pedido inteiro; a escolha volta para o seletor e fecha", async () => {
-    const { result, chamadas } = ligar({ marcados: ["b"], pesquisa: true, maiusculas: true });
+    const { result, chamadas } = ligar({ marcados: ["b"], maiusculas: true });
     expect(result.current).toBe(true);
     expect(estado.plugin.abrirLista).toHaveBeenCalledTimes(1);
     expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({
@@ -188,7 +188,7 @@ describe("D-PROD-485 — o seletor e a folha do sistema", () => {
     expect(dois.chamadas.aoFechar).toHaveBeenCalledTimes(1);
     dois.unmount();
 
-    const tres = ligar({ acao: "Novo", pesquisa: true });
+    const tres = ligar({ acao: "Novo" });
     await act(async () => {
       fim.resolver({ acao: true, termo: "nelore" });
     });
@@ -237,7 +237,7 @@ describe("D-PROD-485 — o seletor e a folha do sistema", () => {
   });
 
   it("L5b: lista do servidor — a pesquisa e a página seguinte vão para o seletor; só o que mudou volta", async () => {
-    const base = { aberta: true, titulo: "Fornecedor", pesquisa: true, remota: true };
+    const base = { aberta: true, titulo: "Fornecedor", remota: true };
     const { rerender, chamadas } = ligar({ ...base, opcoes: [], carregando: true });
     await waitFor(() => expect(estado.ouvintes.listaPesquisou).toBeTypeOf("function"));
     expect(estado.plugin.abrirLista.mock.calls[0][0]).toMatchObject({ remota: true, carregando: true, temMais: false, opcoes: [] });

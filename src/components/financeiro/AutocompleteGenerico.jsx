@@ -122,7 +122,6 @@ export default function AutocompleteGenerico({
             }))
         : [],
     marcados: itemSelecionado ? [String(itemSelecionado.id)] : [],
-    pesquisa: items.length > 8 || Boolean(onCreateNew),
     acao: onCreateNew ? "Novo" : undefined,
     vazio: "Nenhum registro encontrado",
     aoEscolher: (id) => {
@@ -189,6 +188,8 @@ export default function AutocompleteGenerico({
         <MobileSheet
           className="mk-base1-sheet"
           open={open && !noSistema}
+          // D-PROD-494: a lista de opções abre sempre inteira, nunca a meia altura.
+          initialLarge
           onClose={() => setOpen(false)}
           label={titulo}
           title={titulo}
@@ -199,7 +200,7 @@ export default function AutocompleteGenerico({
         >
           {items.length > 8 || onCreateNew ? (
             <div className="b1-pq b1-pq--folha">
-              <Search size={15} className="shrink-0 text-[#6b7280]" aria-hidden />
+              {/* A lupa é a do Design System (`.b1-pq::before`); uma segunda aqui aparecia dobrada (D-PROD-494). */}
               <input
                 className="b1-pq__in"
                 value={buscaCelular}

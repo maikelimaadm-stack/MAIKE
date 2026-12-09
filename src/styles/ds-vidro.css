@@ -96,7 +96,8 @@ html.ds-sem-vidro:not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     background: transparent !important;
     box-shadow: none !important;
   }
-  :where(header.mk-topnav-header > .mk-mhdr):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
+  /* `.mk-cr-pagina > .mk-mhdr`: o "Novo" aberto por uma lista é tela inteira com o mesmo cabeçalho (D-PROD-494). */
+  :where(header.mk-topnav-header > .mk-mhdr, .mk-cr-pagina > .mk-mhdr):not(#ds-g3#ds-g3#ds-g3#ds-g3#ds-g3) {
     margin: 8px 10px 0 !important;
     border: 1px solid var(--ds-vidro-borda) !important;
     border-radius: var(--ds-r-header-cel) !important;
