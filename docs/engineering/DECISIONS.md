@@ -13986,7 +13986,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F e escolheu a carência "o maior dos dois" (tipo de atividade e produto) e o efeito "mostrar e avisar"; depois da F1, liberou a F2 ("pode começar a F2"). Saiu da `main` depois da F1 (PR #577) e do Planejamento (PR #584, D-PROD-489).
 
-> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593, a D-PROD-490 pela PR #585 e a D-PROD-501 pela PR #595; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-502`; esta continua D-PROD-492.
+> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593, a D-PROD-490 pela PR #585, a D-PROD-501 pela PR #595 e a D-PROD-502 pela PR #596; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-503`; esta continua D-PROD-492.
 
 - **Decisão:** a carência de um lançamento é o maior entre a do tipo de atividade (quando `tem_carencia`) e a de cada produto gasto (`carencia_dias`); o pasto fica sem gado do dia do lançamento até `data + dias`, inclusive. Calculada na leitura, sem migration; os dias vêm do cadastro atual.
 - **Resposta:** `carencia: { dias, ate }` no lançamento; `carencia: { ate, ativa }` no planejamento (a última data, em qualquer situação do planejamento; `ativa` pelo hoje da fazenda, nulo sem fuso); `dias_carencia` na etapa.
@@ -14173,4 +14173,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `listasInteirasD494` (I1, I1b, I3, I4, I7c), `janelasDoCelularD495` (J4, J5, J8c, J8e), `contaDoCelularD495` (C2, C3), `escolhaNativaIosSelects` e `listaDoSistemaD485` (L2) passam a conferir a regra nova.
 - **Relatório:** [`MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md`](./MAIKE-BASE1-LISTAS-PELA-METADE-D501-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-502 -->
+## D-PROD-502 — Base1 no padrão do iPhone, peça 2: a barra de cima não fica mais presa embaixo e a chave sim/não tem as medidas da do iPhone
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, sobre o motor Base1 com o build 1.0 (19): "tem horas eu entro em uma tela a barra de faixa de usuário etc tá lá em baixo depois vou de novo tá lá em cima"; "os toggles de sim ou não não está nativo deles"; e, depois de a peça 1 (D-PROD-501) entrar: "Siga então até terminar", com o build no fim.
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-502**, que é esta; o marcador passa a D-PROD-503. A D-PROD-500 continua reservada pela PR aberta #594 (loja do iPhone, parada).
+
+- **Causa da barra que muda de lugar:** no iPhone a barra de cima é a do sistema (D-PROD-482), posta na altura medida do cabeçalho da página. O controle esperava o cabeçalho ficar parado por dois quadros. No começo da subida de uma tela ou janela (curva de mola) ele quase não anda: duas medidas iguais e a barra era posta lá embaixo, com o título, o "⋯" e o usuário. Na vez seguinte, sem a corrida, ela aparecia no alto.
+- **Decisão:**
+  1. **A barra de cima só aceita um cabeçalho no alto da tela** (`CENTRO_MAXIMO_DO_TOPO`, 160px do meio; o normal é ~94px). Abaixo disso ele ainda está chegando: a barra espera, como espera quem anda. Parado lá embaixo por mais de ~1s, a página desenha o cabeçalho dele e a medida de meio em meio segundo confere de novo, sem medir a cada quadro.
+  2. **A chave sim/não da página** (site, Android e o iPhone quando a chave do aparelho não está disponível) passa às **medidas da chave do iPhone**: trilho 51×31, bolinha redonda de 27px a 2px da borda, com a sombra do sistema. No computador, a mesma forma em 40×24. Antes era um trilho baixo (49,5×22) com a bolinha oval, e as telas Base1 tinham medida própria; agora é uma medida só para todas as telas.
+- **Não muda:** a chave do aparelho no app do iPhone (D-PROD-486), as cores, o mapa, o servidor e o banco.
+- **R14 (paridade):** a regra é a mesma no app e no site; a medida da chave muda só pela largura da tela.
+- **Build:** nada nativo; chega pela atualização automática. Entra no build pedido pelo proprietário no fim.
+- **Testes:** `topoDosEditoresD484` (T3b: parado lá embaixo não vira a barra; no alto, vira) e `base1IphoneD502` (medidas da chave e o limite do topo).
+- **Relatório:** [`MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md`](./MAIKE-BASE1-IPHONE-PECA2-D502-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-503 -->

@@ -29,6 +29,12 @@ import { acionar, centroDoTopo, escolher, lerTopo, ouvirMenusDoTopo } from "./to
 
 const calado = () => {};
 
+/**
+ * D-PROD-502 — o meio mais baixo (px da página) em que um cabeçalho ainda vira a barra de cima do sistema. O meio
+ * normal é ~94px (área do relógio + metade do cabeçalho); com folga para a ilha e textos maiores.
+ */
+export const CENTRO_MAXIMO_DO_TOPO = 160;
+
 /** @typedef {{ ancoraRef: { current: HTMLElement | null }, avisar: (mostrando: boolean) => void }} Cabecalho */
 
 /** Os cabeçalhos ligados, na ordem em que entraram na tela: o último é o que abriu por último. @type {Cabecalho[]} */
@@ -56,6 +62,8 @@ function ligarControle() {
   let semToque = null;
   /** O sistema já mostrou um topo: só então um cabeçalho coberto pode ficar invisível (D-PROD-488). */
   let funciona = false;
+  /** Quadros seguidos com um cabeçalho parado abaixo do topo (D-PROD-502). */
+  let baixos = 0;
 
   const quebrar = () => {
     if (!vivo) return;
@@ -181,7 +189,15 @@ function ligarControle() {
       }
       const antes = centros.get(ancora);
       centros.set(ancora, centro);
-      if (antes !== centro) {
+      // D-PROD-502: a barra do sistema é a de cima. Um cabeçalho com o meio abaixo de `CENTRO_MAXIMO_DO_TOPO` ainda
+      // está subindo (no começo da subida ele mal anda e parecia parado): a barra ficava presa lá embaixo.
+      if (antes !== centro || centro > CENTRO_MAXIMO_DO_TOPO) {
+        if (antes === centro) {
+          // Parado lá embaixo: espera ~1s quadro a quadro; depois a página desenha o cabeçalho dele e só a medida
+          // de meio em meio segundo confere de novo.
+          baixos += 1;
+          if (baixos > 60) continue;
+        }
         // Acabou de aparecer ou ainda está andando: espera o quadro seguinte.
         chegando = true;
         continue;
@@ -190,6 +206,7 @@ function ligarControle() {
       centroY = centro;
       break;
     }
+    if (novo) baixos = 0;
     if (chegando) pedir();
     if (!novo) {
       // Alguém está chegando (a janela sobe, ou a de cima fechou e o de baixo reapareceu): a barra fica como está

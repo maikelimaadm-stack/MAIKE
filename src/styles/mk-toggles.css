@@ -1,11 +1,11 @@
-/* Proporções do modelo Wi-Fi fornecido: trilho 72:32, peça oval 43:28.
-   Escala compacta; o alvo de toque mantém 44px de altura. */
-:root { --mk-toggle-w: 49.5px; --mk-toggle-h: 22px; }
-@media (min-width: 1024px) { :root { --mk-toggle-w: 45px; --mk-toggle-h: 20px; } }
+/* D-PROD-502 — medidas da chave do iPhone: trilho 51×31, bolinha redonda de 27px a 2px da borda.
+   No computador, a mesma forma em escala menor. O alvo de toque mantém 44px de altura. */
+:root { --mk-toggle-w: 51px; --mk-toggle-h: 31px; }
+@media (min-width: 1024px) { :root { --mk-toggle-w: 40px; --mk-toggle-h: 24px; } }
 .b1-switch:not(#mk-padrao), .mk-ios-switch:not(#mk-padrao) {
   --mk-toggle-track: #e5e5e9;
-  --mk-toggle-inset: calc(var(--mk-toggle-h) / 16);
-  --mk-toggle-thumb-w: calc(var(--mk-toggle-w) * 43 / 72);
+  --mk-toggle-inset: 2px;
+  --mk-toggle-thumb-w: calc(var(--mk-toggle-h) - var(--mk-toggle-inset) * 2);
   --mk-toggle-offset: 0px;
   position: relative;
   isolation: isolate;
@@ -44,11 +44,11 @@
   left: var(--mk-toggle-inset) !important;
   bottom: auto !important;
   width: var(--mk-toggle-thumb-w) !important;
-  height: calc(var(--mk-toggle-h) * 28 / 32) !important;
+  height: var(--mk-toggle-thumb-w) !important;
   aspect-ratio: auto !important;
   border-radius: 999px;
   background: var(--ds-superficie) !important;
-  box-shadow: 0 1px 2px rgba(0,0,0,.06) !important;
+  box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06) !important;
   transform: translateX(var(--mk-toggle-offset)) !important;
   transform-origin: center !important;
   scale: 1 !important;
