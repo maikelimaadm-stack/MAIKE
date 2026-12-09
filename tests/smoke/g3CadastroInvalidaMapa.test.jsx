@@ -1,6 +1,6 @@
 /**
- * G3 — gravar/excluir área, ponto e linha no Cadastro do Mapa (MapaCadastro e
- * o editor MapaDesenho) invalida também o cache do Mapa Geral ('mapa-cache').
+ * G3 — gravar/excluir área, ponto e linha no Cadastro do Mapa (MapaCadastro)
+ * invalida também o cache do Mapa Geral ('mapa-cache').
  * Antes só ['areas'] / ['pontos', ...] / ['linhas'] eram invalidados e o Mapa
  * Geral voltava com o dado antigo por até 5 minutos.
  */
@@ -75,21 +75,6 @@ beforeEach(() => {
   semear();
 });
 afterEach(() => cleanup());
-
-describe('MapaDesenho — salvar no editor invalida o Mapa Geral', () => {
-  for (const tipo of ['area', 'ponto', 'linha']) {
-    it(`salvar ${tipo} invalida 'mapa-cache'`, async () => {
-      const { default: MapaDesenho } = await import('@/components/mapa/MapaDesenho.jsx');
-      const onSalvar = vi.fn();
-      render(<QueryClientProvider client={qc}><MapaDesenho tipoDesenho={tipo} onSalvar={onSalvar} onCancelar={() => {}} /></QueryClientProvider>);
-      expect(typeof capturado.forms[tipo]?.onSave).toBe('function');
-      await act(async () => { capturado.forms[tipo].onSave({ id: 'novo' }); });
-      expect(onSalvar).toHaveBeenCalled();
-      expect(invalidada('areas')).toBe(true);
-      expect(invalidada('linhas')).toBe(true);
-    });
-  }
-});
 
 describe('MapaCadastro — excluir e salvar no registro invalida o Mapa Geral', () => {
   const abrir = async () => {

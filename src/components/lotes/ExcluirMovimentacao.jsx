@@ -72,7 +72,7 @@ export const MENSAGENS_RECUSA = Object.freeze({
   IDEMPOTENCY_EFEITO_EXCLUIDO: "Esta operação já foi excluída. Feche e abra de novo.",
 });
 
-const diaBR = (d) => String(d ?? "").split("-").reverse().join("/");
+const diaBR = (d) => String(d ?? "").slice(0, 10).split("-").reverse().join("/");
 /** D-PROD-311: o que bloqueia, no nome que a pessoa conhece. */
 const NOMES_DE_BLOQUEADOR = Object.freeze({
   SuplementacaoLote: "Nutrição",

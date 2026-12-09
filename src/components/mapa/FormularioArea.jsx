@@ -15,7 +15,6 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
-import CapturaGPSPoligono from "./CapturaGPSPoligono";
 import {
   APROVEITAMENTO,
   CORES_DISPONIVEIS as CORES_CADASTRO,
@@ -72,7 +71,6 @@ export default function FormularioArea({
   coordenadas,
   onSave = (gravada) => void gravada,
   onCancel = () => {},
-  usarGPS = false,
   item,
   onCorChange = null,
   layout = "painel",
@@ -83,8 +81,7 @@ export default function FormularioArea({
   pastejadaIgualTotal = false,
 }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
-  const [mostrarCapturaGPS, setMostrarCapturaGPS] = useState(usarGPS);
-  const [coordenadasGPS, setCoordenadasGPS] = useState(coordenadas);
+  const [coordenadasGPS] = useState(coordenadas);
   const [invalidFields, setInvalidFields] = useState([]);
   const [formData, setFormData] = useState({
     nome: item?.nome || "",
@@ -180,7 +177,6 @@ export default function FormularioArea({
     onSalvandoChange?.(createAreaMutation.isPending);
   }, [createAreaMutation.isPending, onSalvandoChange]);
 
-  const handleCapturaGPS = (pontos) => { setCoordenadasGPS(pontos); setMostrarCapturaGPS(false); toast.success(`${pontos.length} pontos capturados via GPS!`); };
 
   React.useEffect(() => {
     const coords = parseVertices(coordenadasGPS || coordenadas);
@@ -284,10 +280,6 @@ export default function FormularioArea({
       dias_descanso: diasPasto ?? null,
     });
   };
-
-  if (mostrarCapturaGPS) {
-    return <CapturaGPSPoligono tipo="area" onSalvar={handleCapturaGPS} onCancelar={() => { setMostrarCapturaGPS(false); if (usarGPS) onCancel(); }} />;
-  }
 
   const registro = layout === "registro";
   /** Largura do campo: no registro, a grade do motor; no painel do desenho, uma coluna. */

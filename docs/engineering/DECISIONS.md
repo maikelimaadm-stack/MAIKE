@@ -14067,4 +14067,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/corCheiaCelularD498.test.js` (tokens cheios até 767px, barras do mapa, menu antigo, vidro na chave, pacote e menu do topo retirados). Ajustados: os testes que simulavam o pacote retirado e o T4 de `topoNativoIosD482` (o `useMenuDoTopo` saiu).
 - **Relatório:** [`MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md`](./MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-499 -->
+## D-PROD-499 — Sai o cadastro por GPS e o desenho antigo do cadastro; a data da "Excluir movimentação" fica formatada
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular, sobre "Nova área por GPS" (que abria com o painel do formulário por cima da captura): "Essa do gps você pode remover excluir isso porque hoje a gente tem o cadastro de ponto ou área direto no mapa". Limpeza final da padronização (D-PROD-494).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-499**, que é esta; o marcador passa a D-PROD-500. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **Decisão:**
+  1. **Saem do Cadastro do Mapa** as opções "Nova área por GPS", "Novo ponto por GPS" e "Nova linha por GPS" (em "Mais opções"). Área, ponto e linha nascem no editor do Mapa Geral (D-PROD-408), com a mira no celular e o clique no computador.
+  2. **Sai o desenho antigo do cadastro**, que só servia ao GPS desde a D-PROD-408: `MapaDesenho`, as capturas (`CapturaGPSPoligono`, `CapturaGPSPonto`), a gravação andando (`gravacaoCaminhando`) e as peças que só ele usava (`CursorEditorOverlay`, `useMinhaLocalizacaoNoEditor`, `useRumoDoAparelho`, `editorInteraction`, `editorModos`, `editorVisual`, `geojsonBuilders`, `miraDoEditor`, `snap`, `mk-cadastro-mapa.css`). Os formulários de área, ponto e linha deixam de abrir a captura.
+  3. **A janela "Excluir movimentação"** escreve a data no formato dia/mês/ano também quando o servidor manda a data com hora (antes saía o texto cru).
+- **Não muda:** o editor do Mapa Geral, a régua e o "Usar minha localização" do Mapa Geral, os formulários de área, ponto e linha, o servidor e o banco.
+- **R14 (paridade):** igual no app e no site; nada pergunta pelo aparelho.
+- **Build:** não precisa; chega pela atualização automática. Entra no build único do fim junto com o resto.
+- **Testes:** os que só testavam o desenho antigo saíram (7 arquivos e os roteiros de navegador que dirigiam as cenas dele); os que misturavam ficaram só com a parte viva. `cadastroNoEditorD408`, `cadastroMapaMotor` e `importarAreasDialog` agora conferem que não há opção por GPS. `gate:source-closure` sem arquivo solto.
+- **Relatório:** [`MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md`](./MAIKE-LIMPEZA-GPS-CADASTRO-D499-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-500 -->

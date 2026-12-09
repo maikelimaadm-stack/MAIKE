@@ -19,8 +19,7 @@
  *    atual: mesmo com chave válida, `google.maps.drawing` nunca aparecia, o
  *    readiness ficava eternamente falso e a carga terminava em
  *    `MAPS_SDK_INCOMPLETE`. O produto nunca usou `DrawingManager` — o desenho de
- *    ponto, linha e polígono é feito à mão em `MapaDesenho` com `Marker`,
- *    `Polyline`, `Polygon` e listeners de clique —, então a exigência era
+ *    ponto, linha e polígono sempre foi feito à mão no editor do mapa —, então a exigência era
  *    dependência morta desde o início e nada precisou ser migrado;
  *  - depois do `load`, aguarda as capacidades de forma limitada até o timeout
  *    total; se seguir incompleto, rejeita com `MAPS_SDK_INCOMPLETE`;

@@ -1,7 +1,7 @@
 /**
  * D-PROD-174 — Cadastro de Áreas, Pontos e Linhas no motor Base1:
  *  - a tela é a do motor (abas Áreas/Pontos/Linhas, "+ Novo", grade, registro com os campos travados);
- *  - GPS, seleção no mapa, importação e as ações em lote ficam em "Mais opções"; as de lote pedem seleção;
+ *  - seleção no mapa, importação e as ações em lote ficam em "Mais opções" (sem cadastro por GPS); as de lote pedem seleção;
  *  - o registro tem "Editar no mapa" (desde a D-PROD-408, no editor do Mapa Geral: `?editor=editar&tipo=…&id=…`);
  *  - `SelectDoMotor` dá aos formulários do mapa a lista do motor com a mesma interface do Select antigo;
  *  - a junção dos pontos com suplementação e bebedouro segue a regra da tabela antiga.
@@ -14,7 +14,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("@/hooks/useEmpresaSelecionadaId", () => ({ useEmpresaSelecionadaId: () => "emp-1" }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/components/mapa/MapaDesenho", () => ({ default: () => <div data-testid="desenho-gps" /> }));
 /** D-PROD-408: o endereço de agora (o "Editar no mapa" abre o editor do Mapa Geral pelo endereço). */
 const rota = { atual: "" };
 function SondaDeRota() {
@@ -72,7 +71,6 @@ describe("Cadastro de Áreas, Pontos e Linhas no motor", () => {
     fireEvent.keyDown(await screen.findByRole("button", { name: "Editar" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("menuitem", { name: acao }));
     await waitFor(() => expect(rota.atual).toBe(`/mapageral?editor=editar&${resultado}`));
-    expect(screen.queryByTestId("desenho-gps")).toBeNull();
     expect(document.body.style.pointerEvents).not.toBe("none");
   });
   it.each([
@@ -110,12 +108,13 @@ describe("Cadastro de Áreas, Pontos e Linhas no motor", () => {
     expect(screen.queryByRole("button", { name: "Usar GPS" })).toBeNull();
   });
 
-  it("'Mais opções': GPS, seleção no mapa e importação; as ações em lote pedem área selecionada", async () => {
+  it("'Mais opções': seleção no mapa e importação, sem cadastro por GPS; as ações em lote pedem área selecionada", async () => {
     await montar();
     fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
-    for (const nome of ["Nova área por GPS", "Selecionar no mapa", "Importar áreas"]) {
+    for (const nome of ["Selecionar no mapa", "Importar áreas"]) {
       expect(screen.getByText(nome)).toBeInTheDocument();
     }
+    expect(screen.queryByText("Nova área por GPS")).toBeNull();
     for (const nome of ["Definir setor", "Definir cor", "Reatribuir códigos"]) {
       const item = screen.getByText(nome).closest("button, [role='menuitem']");
       expect(item).toHaveAttribute("disabled");

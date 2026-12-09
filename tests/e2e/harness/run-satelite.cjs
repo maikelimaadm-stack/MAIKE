@@ -105,21 +105,6 @@ async function rotear(page, modo) {
     await p.close();
   }
 
-  // Editor: satélite ok preserva desenho
-  {
-    const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
-    await rotear(p, 'ok');
-    await p.goto(URL + '?cena=editar');
-    await p.waitForSelector('[data-testid=medidas-area]', { timeout: 30000 });
-    await p.waitForTimeout(1200);
-    const antes = await p.textContent('[data-testid=medidas-area]');
-    await p.click('button:has-text("Satélite")');
-    await p.waitForSelector('[data-testid=basemap-atribuicao]', { timeout: 15000 });
-    await p.waitForTimeout(800);
-    res.S02_editor_area_mantida = antes === (await p.textContent('[data-testid=medidas-area]'));
-    await p.screenshot({ path: path.join(OUT, 'satelite-sintetico-editor.png') });
-    await p.close();
-  }
   console.log(JSON.stringify(res, null, 1));
   await b.close();
 })().catch((e) => { console.error('FALHA', e); process.exit(1); });

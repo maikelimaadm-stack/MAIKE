@@ -4,13 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { MemoryRouter } from "react-router-dom";
 import "../../../src/index.css";
-import MapaDesenho from "@/components/mapa/MapaDesenho";
-import CapturaGPSPoligono from "@/components/mapa/CapturaGPSPoligono";
 import MapaGeral from "@/pages/MapaGeral";
 import EditorNoMapa from "@/components/mapa/EditorNoMapa";
 import HistoricoMovimentacoes from "@/components/lotes/HistoricoMovimentacoes";
 import { AREAS, LINHAS } from "./dados.js";
-import { lerAreasSalvas } from "./stubs/mapaService.js";
 import maplibregl from "maplibre-gl";
 
 // Só no harness: registra instâncias MapLibre para provas visuais
@@ -22,32 +19,18 @@ maplibregl.Map.prototype.addLayer = function (...a) {
   return addLayerOrig.apply(this, a);
 };
 
-const cena = new URLSearchParams(location.search).get("cena") || "desenho";
+const cena = new URLSearchParams(location.search).get("cena") || "geral";
 // as mesmas regras do app (src/lib/query-client.js): leituras e gravações rodam sem internet (D-PROD-387)
 const qc = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: "always" }, mutations: { networkMode: "always" } } });
-window.__E2E__ = { salvos: 0, cancelados: 0 };
+window.__E2E__ = {};
 
 function App() {
-  // Como `MapaCadastro`: salvar ou cancelar fecha o editor (volta à listagem).
-  const [fechado, setFechado] = React.useState(null);
   // D-PROD-123 (H2): histórico por ocorrência, larguras 390/412/768/1440.
   if (cena === "historico") return <div style={{ padding: 8 }}><HistoricoMovimentacoes lotes={[{ id: "l1", nome: "Lote A", area_atual_id: "a1" }]} areaId="a1" /></div>;
-  if (cena === "geral") return <div style={{ height: "100vh" }}><MapaGeral /></div>;
   // D-PROD-385: o editor no mapa por cima do Mapa Geral (a mira lê o centro do mapa do harness).
   if (cena === "editor") return <EditorHarness />;
-  // D-PROD-363: captura por GPS (gravar caminhando), com a posição dada pelo Playwright.
-  if (cena === "captura") return <CapturaGPSPoligono tipo="area" onSalvar={(p) => { window.__E2E__.capturados = p; setFechado("salvo"); }} onCancelar={() => setFechado("cancelado")} />;
-  if (fechado) return <div data-testid="harness-listagem">listagem ({fechado})</div>;
-  // GEO-08: "editar-salva" reabre a última área gravada no store local.
-  const editar = cena === "editar" ? AREAS[1] : cena === "editar-salva" ? lerAreasSalvas().at(-1) || null : null;
-  return (
-    <MapaDesenho
-      tipoDesenho="area"
-      itemEditando={editar}
-      onSalvar={() => { window.__E2E__.salvos += 1; setFechado("salvo"); }}
-      onCancelar={() => { window.__E2E__.cancelados += 1; setFechado("cancelado"); }}
-    />
-  );
+  // O desenho antigo do cadastro e a captura por GPS saíram: o cadastro no mapa é o do editor do Mapa Geral.
+  return <div style={{ height: "100vh" }}><MapaGeral /></div>;
 }
 function EditorHarness() {
   const [item, setItem] = React.useState(null);

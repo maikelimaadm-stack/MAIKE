@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import FormularioArea, { FORMULARIO_AREA_ID } from "../components/mapa/FormularioArea";
 import FormularioPonto, { FORMULARIO_PONTO_ID } from "../components/mapa/FormularioPonto";
 import FormularioLinha, { FORMULARIO_LINHA_ID } from "../components/mapa/FormularioLinha";
-import MapaDesenho from "../components/mapa/MapaDesenho";
 import ImportarAreasDialog from "../components/mapa/importacaoAreas/ImportarAreasDialog";
 import SelecaoAreasMapa from "../components/mapa/SelecaoAreasMapa";
 import TelaCadastroMapa from "../components/mapa/cadastro/TelaCadastroMapa";
@@ -83,18 +82,15 @@ const verticesDoItem = (item) => item?.coordenadas?.coords?.map((c) => ({ lat: c
  * Cadastro de Áreas, Pontos e Linhas no motor Base1 (D-PROD-174). Cada aba é uma tela do motor (barra, faixa de
  * filtros, grade/cards, registro). A geometria nasce e muda no mapa: "+ Novo" desenha (ou marca o ponto), e
  * "Editar no mapa" fica no registro — os dois no editor do Mapa Geral (D-PROD-408), que volta para cá, na mesma aba.
- * "Mais opções" traz GPS (o desenho do cadastro, `MapaDesenho`), seleção no mapa, importação, cadastro em lote (no
- * editor do Mapa Geral) e, para áreas, as ações em lote (setor, cor, códigos).
+ * "Mais opções" traz seleção no mapa, importação, cadastro em lote (no editor do Mapa Geral) e, para áreas, as ações
+ * em lote (setor, cor, códigos). O cadastro por GPS saiu (D-PROD-499): ponto, área e linha nascem no mapa.
  */
 export default function MapaCadastro() {
   const [parametros, setParametros] = useSearchParams();
   // D-PROD-340/408: aberto pelo pedido antigo (`?novo=…`), segue direto para o editor do Mapa Geral: a lista do cadastro
   // não aparece no caminho.
   const [abertoPeloMais] = useState(() => tipoNovoDoEndereco(parametros.get("novo")));
-  // "gps": o desenho do cadastro (`MapaDesenho`), só para as capturas pelo GPS (o editor do Mapa Geral não tem)
-  const [modo, setModo] = useState("listagem");
   const [abaAtiva, setAbaAtiva] = useState(() => (abertoPeloMais ? ABA_DO_TIPO[abertoPeloMais] : abaDoEndereco(parametros.get("aba")) || "areas"));
-  const [tipoDesenho, setTipoDesenho] = useState(null);
   const [showImportarAreas, setShowImportarAreas] = useState(false);
   const [showSelecaoMapa, setShowSelecaoMapa] = useState(false);
   const [acaoEmLote, setAcaoEmLote] = useState(/** @type {{ acao: 'setor'|'cor'|'renumerar', areas: any[] } | null} */ (null));
@@ -108,7 +104,6 @@ export default function MapaCadastro() {
     const anterior = empresaAnteriorRef.current;
     empresaAnteriorRef.current = empresaSelecionadaId;
     if (!anterior || !empresaSelecionadaId || anterior === empresaSelecionadaId) return;
-    setModo("listagem");
     setAcaoEmLote(null);
   }, [empresaSelecionadaId]);
 
@@ -192,17 +187,6 @@ export default function MapaCadastro() {
   // computador, mira no celular, editar a forma, mover o ponto); ele volta para cá, na aba do tipo.
   const handleNovoItem = (tipo) => navigate(enderecoDoEditor({ acao: "novo", tipo }));
   const handleEditarNoMapa = (item, tipo) => navigate(enderecoDoEditor({ acao: "editar", tipo, id: item?.id }));
-  // As capturas pelo GPS continuam no desenho do cadastro (o editor do Mapa Geral não tem a captura andando).
-  const handleNovoPorGps = (tipo) => {
-    setTipoDesenho(tipo);
-    setModo("gps");
-  };
-
-  const voltarParaLista = () => {
-    setModo("listagem");
-    setTipoDesenho(null);
-  };
-
   // D-PROD-333/361/408: o pedido antigo `?novo=area|ponto|linha` segue para o editor do Mapa Geral (no lugar deste
   // endereço: o voltar não cai de novo aqui).
   useEffect(() => {
@@ -244,10 +228,6 @@ export default function MapaCadastro() {
   // D-PROD-340: indo para o editor pelo pedido antigo, a lista não aparece no caminho
   if (abertoPeloMais) return null;
 
-  if (modo === "gps") {
-    return <MapaDesenho tipoDesenho={tipoDesenho} usarGPS onSalvar={voltarParaLista} onCancelar={voltarParaLista} />;
-  }
-
   return (
     <>
       {abaAtiva === "areas" ? (
@@ -288,7 +268,6 @@ export default function MapaCadastro() {
           onNovo={() => handleNovoItem("area")}
           acoes={({ selecionados, registro }) => [
             { key: "editar-no-mapa", label: "Editar no mapa", hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "area") },
-            { key: "gps", label: "Nova área por GPS", hidden: Boolean(registro), onSelect: () => handleNovoPorGps("area") },
             { key: "selecionar-no-mapa", label: "Selecionar no mapa", hidden: Boolean(registro), onSelect: () => setShowSelecaoMapa(true) },
             { key: "importar", label: "Importar áreas", hidden: Boolean(registro), onSelect: () => setShowImportarAreas(true) },
             { key: "definir-setor", label: "Definir setor", hidden: Boolean(registro), disabled: !selecionados.length, onSelect: () => setAcaoEmLote({ acao: "setor", areas: selecionados }) },
@@ -343,7 +322,6 @@ export default function MapaCadastro() {
           rotuloNovo="Novo"
           acoes={({ registro }) => [
             { key: "editar-no-mapa", label: "Editar posição no mapa", hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "ponto") },
-            { key: "gps", label: "Novo ponto por GPS", hidden: Boolean(registro), onSelect: () => handleNovoPorGps("ponto") },
             // D-PROD-405: o lote de pontos é o do editor do Mapa Geral (a mesma regra, o mesmo mapa do app e do site)
             { key: "cadastrar-em-lote", label: "Cadastrar em lote", hidden: Boolean(registro), onSelect: () => navigate(`${createPageUrl("MapaGeral")}?${ENDERECO_DO_LOTE_DE_PONTOS}`) },
           ]}
@@ -394,7 +372,6 @@ export default function MapaCadastro() {
           onNovo={() => handleNovoItem("linha")}
           acoes={({ registro }) => [
             { key: "editar-no-mapa", label: "Editar traçado no mapa", hidden: !registro, onSelect: () => handleEditarNoMapa(registro, "linha") },
-            { key: "gps", label: "Nova linha por GPS", hidden: Boolean(registro), onSelect: () => handleNovoPorGps("linha") },
           ]}
           excluir={excluirLinhas}
           dialogoExcluir={{
