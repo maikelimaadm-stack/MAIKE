@@ -13928,7 +13928,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F e escolheu a carência "o maior dos dois" (tipo de atividade e produto) e o efeito "mostrar e avisar"; depois da F1, liberou a F2 ("pode começar a F2"). Saiu da `main` depois da F1 (PR #577) e do Planejamento (PR #584, D-PROD-489).
 
-> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590 e a D-PROD-497 pela PR #591; a D-PROD-493 segue reservada pela PR aberta #587 e a `main` indica `Próxima decisão: D-PROD-498`; esta continua D-PROD-492.
+> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591 e a D-PROD-498 pela PR #592; a D-PROD-493 segue reservada pela PR aberta #587 e a `main` indica `Próxima decisão: D-PROD-499`; esta continua D-PROD-492.
 
 - **Decisão:** a carência de um lançamento é o maior entre a do tipo de atividade (quando `tem_carencia`) e a de cada produto gasto (`carencia_dias`); o pasto fica sem gado do dia do lançamento até `data + dias`, inclusive. Calculada na leitura, sem migration; os dias vêm do cadastro atual.
 - **Resposta:** `carencia: { dias, ate }` no lançamento; `carencia: { ate, ativa }` no planejamento (a última data, em qualquer situação do planejamento; `ativa` pelo hoje da fazenda, nulo sem fuso); `dias_carencia` na etapa.
@@ -14059,4 +14059,26 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `tests/smoke/listaEmLinhasCelularD497.test.jsx` (linhas, detalhe, valor, gestos, blocos, corpo da tela, computador sem mudança, menu, forma inicial e volta do registro, folha de estilo). Ajustados ao modelo novo: `botoesIguaisRegistroD447`, `listaModeloIphoneD491`, `financeiroRetificacaoLote`, `gestaoLancamentosEditarExcluirDuplicar`, `patrimonioUx02Abastecimento`.
 - **Relatório:** [`MAIKE-CELULAR-LISTA-EM-LINHAS-D497-REPORT.md`](./MAIKE-CELULAR-LISTA-EM-LINHAS-D497-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-498 -->
+## D-PROD-498 — No celular, as barras e menus ficam com a cor cheia; o efeito fica no movimento
+
+**Data:** 2026-12-09 · **Origem:** o proprietário, na padronização do celular: "Eu não quero aquele modelinho claro… meio que transparente… Eu quero que mantenha a cor, mas eu quero os efeitos". É a entrega 5 do plano que ele aprovou (D-PROD-494).
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-498**, que é esta; o marcador passa a D-PROD-499. A D-PROD-492 continua reservada pela PR aberta #580 e a D-PROD-493 pela PR aberta #587 (parada a pedido do proprietário).
+
+- **O que estava fora do modelo:** algumas barras flutuantes ainda usavam o vidro claro e transparente no celular: as barras dos editores do mapa (desenho, escolha de depósito, seleção de áreas), a legenda, a barra de mover lotes e o menu antigo de "mais opções". Num fundo de mapa, o conteúdo passava por trás e a cor da barra mudava conforme o lugar.
+- **Decisão (entrega 5 da padronização):**
+  1. **Até 767px** os tokens de vidro (`--ds-vidro`, `--ds-vidro-barra`, `--ds-vidro-baixo`, `--ds-vidro-forte`) passam a ser a superfície cheia (`--ds-superficie`) e os de desfoque (`--ds-blur*`) ficam `none`, em `src/styles/ds-vidro.css`. Toda barra que usa os tokens fica cheia sem regra própria.
+  2. **As barras do mapa com vidro próprio** levam a classe `ds-cor-cheia` com `max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none`; a barra escura de mover lotes fica escura cheia (`max-md:bg-slate-900`).
+  3. **O menu antigo de "mais opções"** (`.mk-menu`) fica cheio no celular.
+  4. **O efeito continua no movimento:** o toque nos botões (D-PROD-496) e o vidro que passa na chave enquanto ela corre (`mk-sw-vidro`) ficam como estão.
+  5. **Parte nativa:** sai do app o pacote da folha de ações antiga (`@capacitor/action-sheet`), que não é mais usado desde a D-PROD-494 (as listas abrem inteiras): sai de `package.json`, do lock e de `ios/App/CapApp-SPM/Package.swift`. Sai também o `useMenuDoTopo`, sem uso desde a D-PROD-495.
+- **Não muda:** o tablet e o computador (conferido por foto: pixel a pixel igual a 1280×800 no Mapa Geral e em Produtos), o cabeçalho e as abas de baixo (já eram cheios), a barra de abas do sistema no iPhone (padrão do sistema), o servidor e o banco.
+- **R14 (paridade):** a mesma cor no app e no site no celular; a regra é pela largura da tela; `config/paridade-app-site.json` não muda.
+- **Design System (D-PROD-462):** a regra nova fica em `ds-vidro.css`, com os cinco ids e só tokens, sem `inset`. Os casos de aparelho fraco, sem `backdrop-filter` e com menos transparência continuam como estavam.
+- **Build:** o pacote retirado é nativo; a mudança chega ao iPhone no build único do fim. A parte de cor chega pela atualização automática.
+- **Limite:** conferido no navegador a 393×852, claro e escuro, com as fazendas de teste locais; não num iPhone de verdade.
+- **Próximas entregas:** uma limpeza (tirar "Nova área por GPS", decisão do proprietário, e a data da "Excluir movimentação"); no fim, um build.
+- **Testes:** `tests/smoke/corCheiaCelularD498.test.js` (tokens cheios até 767px, barras do mapa, menu antigo, vidro na chave, pacote e menu do topo retirados). Ajustados: os testes que simulavam o pacote retirado e o T4 de `topoNativoIosD482` (o `useMenuDoTopo` saiu).
+- **Relatório:** [`MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md`](./MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-499 -->

@@ -34,7 +34,6 @@ vi.mock("@capacitor/core", () => ({
   },
   registerPlugin: () => estado.plugin,
 }));
-vi.mock("@capacitor/action-sheet", () => ({ ActionSheet: {}, ActionSheetButtonStyle: {} }));
 
 import {
   SIMBOLO_DO_ICONE,
@@ -46,7 +45,7 @@ import {
   lerTopo,
   registrarMenuDoTopo,
 } from "@/lib/nativo/topoNativoIos";
-import { useMenuDoTopo, useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
+import { useTopoNativoIos } from "@/lib/nativo/useTopoNativoIos";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
@@ -201,22 +200,6 @@ describe("D-PROD-482 — os menus e o toque", () => {
 
     semUsuario();
     semEmpresa();
-    expect(lerTopo(cabecalhoComum()).descricao.direita[1].menu).toBeUndefined();
-  });
-
-  it("T4: useMenuDoTopo registra os itens e usa sempre a ação mais nova", () => {
-    const primeira = vi.fn();
-    const segunda = vi.fn();
-    const itens = [{ id: "a", titulo: "A" }];
-    const { rerender, unmount } = renderHook(({ acao }) => useMenuDoTopo("usuario", { itens, aoEscolher: acao }), {
-      initialProps: { acao: primeira },
-    });
-    rerender({ acao: segunda });
-    const { alvos } = lerTopo(cabecalhoComum());
-    escolher(alvos, "b2", "a");
-    expect(primeira).not.toHaveBeenCalled();
-    expect(segunda).toHaveBeenCalledWith("a");
-    unmount();
     expect(lerTopo(cabecalhoComum()).descricao.direita[1].menu).toBeUndefined();
   });
 

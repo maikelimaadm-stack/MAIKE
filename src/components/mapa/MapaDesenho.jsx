@@ -1686,7 +1686,7 @@ export default function MapaDesenho({ tipoDesenho, usarGPS = false, itemEditando
                 </div>
               )}
 
-              <div className="mk-editor-barra mk-editor-barra-baixo flex items-center gap-1 bg-white/90 backdrop-blur-sm px-2 py-1.5 rounded-full shadow-lg border border-slate-200">
+              <div className="mk-editor-barra mk-editor-barra-baixo flex items-center gap-1 bg-white/90 backdrop-blur-sm ds-cor-cheia max-md:bg-[var(--ds-superficie)] max-md:backdrop-blur-none px-2 py-1.5 rounded-full shadow-lg border border-slate-200">
                 {(drawingClosed || currentPoints.length > 0) && !itemEditando && (
                   <Button
                     variant="outline"

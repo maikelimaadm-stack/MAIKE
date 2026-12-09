@@ -18,7 +18,17 @@ rollout pausado **D-PROD-41**)
 - Fica para depois: aviso na entrada de animais e o Mapa Geral (G).
 - Decisão: D-PROD-492. Contrato: [`MAIKE-ATIVIDADES-F2-CONTRATO.md`](./MAIKE-ATIVIDADES-F2-CONTRATO.md). Relatório: [`MAIKE-ATIVIDADES-F2-REPORT.md`](./MAIKE-ATIVIDADES-F2-REPORT.md).
 
-## Missão ativa (2026-12-09) — MAIKE-CELULAR-LISTA-EM-LINHAS: a lista de registros do celular em linhas (D-PROD-497)
+## Missão ativa (2026-12-09) — MAIKE-CELULAR-COR-CHEIA: barras e menus do celular com a cor cheia (D-PROD-498)
+
+- Entrega 5 da padronização do celular. O proprietário: "Eu quero que mantenha a cor, mas eu quero os efeitos".
+- Até 767px os tokens de vidro viram a superfície cheia e o desfoque some. As barras do mapa com vidro próprio e o menu antigo de "mais opções" ficam cheios.
+- O efeito fica no movimento: o toque nos botões e o vidro que passa na chave.
+- Parte nativa: sai o pacote da folha de ações antiga (sem uso desde a D-PROD-494) e o `useMenuDoTopo` (sem uso desde a D-PROD-495). Chega ao iPhone no build único do fim.
+- Tablet e computador não mudam. Igual no app e no site (R14). Sem banco, sem servidor.
+- Próximas: limpeza (tirar "Nova área por GPS"); no fim, um build.
+- Decisão: D-PROD-498. Relatório: [`MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md`](./MAIKE-CELULAR-COR-CHEIA-D498-REPORT.md).
+
+## Missão concluída (2026-12-09) — MAIKE-CELULAR-LISTA-EM-LINHAS: a lista de registros do celular em linhas (D-PROD-497)
 
 - Entrega 4 da padronização do celular. O proprietário: "ajustar minha tabela no modelo do iPhone".
 - Até 639px cada registro é uma linha: o nome, o detalhe embaixo, o valor à direita e a setinha (abre com um toque). Um bloco branco por grupo, fio fino entre as linhas. Sem selo e sem caixa de marcar.

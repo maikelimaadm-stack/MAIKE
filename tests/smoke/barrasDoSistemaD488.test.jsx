@@ -31,7 +31,6 @@ vi.mock("@capacitor/core", () => ({
   },
   registerPlugin: () => estado.plugin,
 }));
-vi.mock("@capacitor/action-sheet", () => ({ ActionSheet: {}, ActionSheetButtonStyle: {} }));
 
 import {
   conferirRecursosNativos,

@@ -1902,13 +1902,13 @@ export default function MapaGeral({ ativo = true } = {}) {
         {/* D-PROD-430 (2): no app, que arrasta, a faixa não aparece; só com um lote pego por toque (diz o pasto) */}
         {moverPorToque && !editorAberto &&
         <div role="status" data-testid="faixa-mover-lote" className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
-            <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
+            <div className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-slate-900/90 ds-cor-cheia max-md:bg-slate-900 py-2 pl-4 pr-2 text-sm font-medium text-white shadow-lg">
               <span className="truncate">
                 {lotePego ? fraseDoLotePego(lotePego, areas.find((a) => String(a.id) === lotePego.areaId)?.nome || '') : fraseDoMoverLotes(Boolean(mapaGoogleWeb?.arrastaLotes))}
               </span>
               {lotePego ?
-              <button type="button" className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold" onClick={() => setLotePego(null)} data-testid="mover-lote-cancelar">Cancelar</button> :
-              <button type="button" className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold" onClick={() => setDragLotesEnabled(false)} data-testid="mover-lote-sair">Sair</button>
+              <button type="button" className="shrink-0 rounded-full bg-white/15 max-md:bg-slate-700 px-3 py-1 text-xs font-semibold" onClick={() => setLotePego(null)} data-testid="mover-lote-cancelar">Cancelar</button> :
+              <button type="button" className="shrink-0 rounded-full bg-white/15 max-md:bg-slate-700 px-3 py-1 text-xs font-semibold" onClick={() => setDragLotesEnabled(false)} data-testid="mover-lote-sair">Sair</button>
               }
             </div>
           </div>
