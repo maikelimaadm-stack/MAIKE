@@ -146,6 +146,20 @@ describe("D-PROD-484 — a barra do sistema fica com o cabeçalho de cima", () =
     expect(ultimoPedido()).toMatchObject({ titulo: "Adicionar ponto", centroY: 94 });
   });
 
+  it("T3b: D-PROD-502 — parado lá embaixo (começo da subida) não vira a barra; no alto, vira", async () => {
+    const janela = cabecalho("Adicionar ponto", 700);
+    deCima = janela;
+    const daJanela = ligar(janela);
+    // parado em 700 por vários quadros: a barra do sistema não vai para lá
+    await new Promise((r) => setTimeout(r, 300));
+    expect(daJanela.result.current).toBe(false);
+    expect(estado.plugin.definirTopo).not.toHaveBeenCalled();
+    /** @type {any} */ (janela).topo = 62;
+    await waitFor(() => expect(daJanela.result.current).toBe(true), { timeout: 2000 });
+    expect(ultimoPedido()).toMatchObject({ titulo: "Adicionar ponto", centroY: 94 });
+    expect(estado.plugin.definirTopo.mock.calls.every((/** @type {any[]} */ c) => c[0].centroY <= 160)).toBe(true);
+  });
+
   it("T4: uma chamada recusada devolve todos os cabeçalhos para a página", async () => {
     const tela = cabecalho("Bebedouros");
     deCima = tela;
