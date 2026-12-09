@@ -114,7 +114,7 @@
 /* ── Barra inferior de vidro ───────────────────────────────────────────── */
 .mk-tabbar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: end;
   padding: 6px 8px var(--mk-tabbar-fundo);
   border-top: 1px solid var(--mkq-e7eaee, var(--ds-linha));

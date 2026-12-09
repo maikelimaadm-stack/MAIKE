@@ -11,6 +11,7 @@ import {
   executarManejoRebanhoNativo,
   executarBaixaRebanhoNativo,
   listarPosicoesRebanhoNativo,
+  consultarSaldosRebanhoNativo,
   consultarCabecasNoPeriodoNativo,
   executarTransferenciaLedgerNativo,
   editarInformacaoPosicaoNativo,
@@ -31,6 +32,7 @@ export const executarManejoRebanho = (corpo) => executarManejoRebanhoNativo(corp
 export const executarBaixaRebanho = (corpo) => executarBaixaRebanhoNativo(corpo);
 export const listarPosicoesRebanho = (empresaId) => listarPosicoesRebanhoNativo(empresaId);
 export const consultarCabecasNoPeriodo = (p) => consultarCabecasNoPeriodoNativo(p);
+export const consultarSaldosRebanho = (empresaId, data) => consultarSaldosRebanhoNativo(empresaId, data);
 export const executarTransferenciaLedger = (corpo) => executarTransferenciaLedgerNativo(corpo);
 export const editarInformacaoPosicao = (posicaoId, corpo) => editarInformacaoPosicaoNativo(posicaoId, corpo);
 export const executarIdentificadorRebanho = (corpo) => executarIdentificadorRebanhoNativo(corpo);

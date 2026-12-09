@@ -13986,7 +13986,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F e escolheu a carência "o maior dos dois" (tipo de atividade e produto) e o efeito "mostrar e avisar"; depois da F1, liberou a F2 ("pode começar a F2"). Saiu da `main` depois da F1 (PR #577) e do Planejamento (PR #584, D-PROD-489).
 
-> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593, a D-PROD-490 pela PR #585, a D-PROD-501 pela PR #595, a D-PROD-502 pela PR #596 e a D-PROD-503 pela PR #597; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-504`; esta continua D-PROD-492.
+> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593, a D-PROD-490 pela PR #585, a D-PROD-501 pela PR #595, a D-PROD-502 pela PR #596, a D-PROD-503 pela PR #597 e a D-PROD-504 pela PR #598; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-505`; esta continua D-PROD-492.
 
 - **Decisão:** a carência de um lançamento é o maior entre a do tipo de atividade (quando `tem_carencia`) e a de cada produto gasto (`carencia_dias`); o pasto fica sem gado do dia do lançamento até `data + dias`, inclusive. Calculada na leitura, sem migration; os dias vêm do cadastro atual.
 - **Resposta:** `carencia: { dias, ate }` no lançamento; `carencia: { ate, ativa }` no planejamento (a última data, em qualquer situação do planejamento; `ativa` pelo hoje da fazenda, nulo sem fuso); `dias_carencia` na etapa.
@@ -14210,4 +14210,21 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Testes:** `base1IphoneD503` (novo); `botoesIguaisRegistroD447` (B1) e `listaModeloIphoneD491` (L3) passam a esperar a barra do modo de seleção.
 - **Relatório:** [`MAIKE-BASE1-IPHONE-PECA3-D503-REPORT.md`](./MAIKE-BASE1-IPHONE-PECA3-D503-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-504 -->
+## D-PROD-504 — Tela Início com gráficos, 5 abas e o app abrindo no Início
+
+**Data:** 2026-12-09 · **Origem:** o proprietário: "quero 5 menus o primeiro tenho que criar tela de home que é Inicial onde mostra tudo"; sobre os desenhos: "tem muitos ícones … eu quero gráficos de categorias e estoques etc não quero nada genérico estilo ia"; aprovou o desenho com gráficos ("Ok eu gostei") e pediu "Pode começar".
+
+> **Numeração:** `node scripts/dev/proxima-decisao.mjs` indica a **D-PROD-504**, que é esta; o marcador passa a D-PROD-505. A D-PROD-500 continua reservada pela PR aberta #594 (loja do iPhone, parada).
+
+- **Decisão:**
+  1. **Tela Início** (`src/pages/Inicio.jsx`): o resumo da fazenda em gráficos, sem ícones. Rebanho (total, variação do mês e a linha dos últimos 30 dias); rebanho por categoria em barras; ocupação dos pastos (barra em faixas — em descanso, médio, alto, acima da capacidade — e os 3 pastos mais carregados, pela carga em UA: cabeças × peso médio ÷ 450 sobre a capacidade, a conta do mapa); estoque (valor por categoria em barras, zerados e abaixo do mínimo); peso projetado × objetivo por categoria, com a data; e as tarefas de hoje com as atrasadas. As contas ficam em `src/domain/inicio/resumoInicio.js`.
+  2. **Só leitura, das rotas que já existem:** `/rebanho/posicoes`, `/rebanho/saldos` (7 datas para a linha), `/areas-pastagem`, `/estoque/relatorio/estoque-atual`, o cadastro de produtos (estoque mínimo) e `/lancamentos-tarefa`. Nada novo no servidor nem no banco. Um bloco cuja leitura volta 403 (sem permissão) some; os outros continuam.
+  3. **5 abas:** Início, Mapa, Módulos, Entradas, Bebedouros — na barra de baixo do celular, na barra lateral do tablet, no menu de cima do computador (primeiro item) e na barra do sistema do iPhone (símbolo `house`; a barra nativa monta as abas pela lista, sem build). Início fica sempre liberada.
+  4. **O app abre no Início:** `openingPage: "Inicio"` no `pages.config.js` e no manifesto `config/mapa-manejo-scope.json`; a raiz `/` vai para ela. O **Mapa Geral continua a superfície primária** (R2, `primarySurface` e `mainPage`): continua o lugar do manejo e continua vivo ao trocar de aba. O `gate:product-scope` passa a conferir a tela de abertura contra o manifesto.
+- **Não muda:** o mapa, o servidor, o banco e as permissões das outras telas.
+- **R14 (paridade):** a mesma tela e as mesmas abas no app, no site do computador e no do celular; no computador os cartões ficam em colunas. Tema escuro com as próprias cores.
+- **Build:** nada nativo; chega pela atualização automática.
+- **Testes:** `inicioD504` (novo); `abasNativasIosD480` (A1) e `mobileShellV2` (MSH5) passam a esperar 5 abas.
+- **Relatório:** [`MAIKE-INICIO-D504-REPORT.md`](./MAIKE-INICIO-D504-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-505 -->

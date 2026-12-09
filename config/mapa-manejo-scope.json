@@ -1,7 +1,9 @@
 {
   "version": "1.0.0",
   "primarySurface": "MapaGeral",
+  "openingPage": "Inicio",
   "allowedPages": [
+    "Inicio",
     "Bebedouros",
     "CadastroLotes",
     "CadastroSetores",
