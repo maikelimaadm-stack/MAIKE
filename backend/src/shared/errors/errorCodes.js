@@ -880,7 +880,7 @@ export const BACKEND_ONLY_CODES = Object.freeze({
     meaning: 'ação restrita ao administrador da fazenda (Usuario.papel_tenant server-owned, ativo)',
   },
   USUARIO_INATIVO: { http: 403, meaning: 'conta desativada não altera dados (JWT antigo não basta)' },
-  // D-PROD-512 — exclusão de conta e de organização dentro do app.
+  // D-PROD-510 — exclusão de conta e de organização dentro do app.
   CONTA_CONFIRMACAO_INVALIDA: { http: 422, meaning: 'confirmação da exclusão de conta ausente ou diferente da pedida; nada foi alterado' },
   CONTA_ORGANIZACAO_NOME_INVALIDO: { http: 422, meaning: 'o nome da organização digitado não confere com o cadastrado; nada foi alterado' },
   CONTA_ULTIMO_ADMINISTRADOR: { http: 409, meaning: 'único administrador ativo da organização não exclui a própria conta: transferir a administração ou excluir a organização' },

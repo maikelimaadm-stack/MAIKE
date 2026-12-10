@@ -1,5 +1,5 @@
 /**
- * Repositório da exclusão de conta e de organização (D-PROD-512).
+ * Repositório da exclusão de conta e de organização (D-PROD-510).
  *
  * Acesso a dado, sem regra de negócio. REGRA DE OURO: nada daqui apaga linha de
  * `Usuario`, de `Cliente` nem de registro da fazenda. O `Usuario` é ANONIMIZADO
