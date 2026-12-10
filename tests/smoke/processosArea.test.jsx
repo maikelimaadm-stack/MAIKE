@@ -793,7 +793,7 @@ describe("ATIVIDADES-E1 — Lançar com produto (o estoque baixa)", () => {
   const PRODUTOS = [{ id: "p1", nome: "Ureia", unidade_estoque: "KG" }];
   const DEPOSITOS = [{ id: "l1", nome: "Galpão" }];
 
-  it("as linhas vêm dos previstos: dose × ha, o depósito único escolhido; o corpo leva produtos em texto e operation_id", () => {
+  it("as linhas vêm dos previstos: dose × ha, o depósito único escolhido; o corpo leva produtos em texto e operation_id", async () => {
     const onConfirmar = vi.fn();
     render(
       <DialogoLancarEtapa aberto processo={PD} etapa={ETAPA_PRODUTO} produtosDaFazenda={PRODUTOS} depositos={DEPOSITOS} onFechar={vi.fn()} onConfirmar={onConfirmar} />,
@@ -802,6 +802,8 @@ describe("ATIVIDADES-E1 — Lançar com produto (o estoque baixa)", () => {
     fireEvent.change(screen.getByTestId("lancar-etapa-quantidade"), { target: { value: "10" } });
     expect(screen.getByTestId("lancar-etapa-produto-0-quantidade")).toHaveProperty("value", "25");
     fireEvent.click(screen.getByTestId("lancar-etapa-gravar"));
+    // ATIVIDADES-G1: a gravação agora espera a conferência de estoque (assíncrona); sem empresa, não há saldo a conferir.
+    await waitFor(() => expect(onConfirmar).toHaveBeenCalled());
     const corpo = corpoDoApontamento(onConfirmar.mock.calls[0][0]);
     expect(corpo.produtos).toEqual([{ produto_id: "p1", local_estoque_id: "l1", unidade: "KG", quantidade: "25" }]);
     expect(corpo.operation_id).toMatch(/^processo-/);
@@ -1011,9 +1013,20 @@ describe("ATIVIDADES-F1 — custo (só com a permissão ver_custo, que o servido
       { area_id: "a3", area_nome: "SEM PERMISSÃO", area_tamanho_ha: 10, situacao: "ABERTO" },
     ]);
     expect(linhas).toEqual([
-      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, processos: 2, produtos: 0.3, maquinas: 100, mao_de_obra: 0, total: 100.3, por_ha: 2.51, linhas_sem_custo: 2 },
-      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, processos: 1, produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, por_ha: null, linhas_sem_custo: 0 },
+      { area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, processos: 2, avulsos: 0, produtos: 0.3, maquinas: 100, mao_de_obra: 0, total: 100.3, por_ha: 2.51, linhas_sem_custo: 2 },
+      { area_id: "a2", area_nome: "PASTO 2", area_tamanho_ha: null, processos: 1, avulsos: 0, produtos: 5, maquinas: 0, mao_de_obra: 0, total: 5, por_ha: null, linhas_sem_custo: 0 },
     ]);
+  });
+
+  it("ATIVIDADES-G1: o lançamento avulso entra no total do pasto, sem contar como processo", () => {
+    const linhas = custoPorPasto(
+      [{ area_id: "a1", area_nome: "PASTO 1", area_tamanho_ha: 40, situacao: "ABERTO", custo: { produtos: 1, maquinas: 0, mao_de_obra: 0, total: 1, linhas_sem_custo: 0 } }],
+      [
+        { area_id: "a1", area_nome: "PASTO 1", custo: { produtos: 0, maquinas: 4, mao_de_obra: 0, total: 4, linhas_sem_custo: 0 } },
+        { area_id: "a1", area_nome: "PASTO 1" },
+      ],
+    );
+    expect(linhas[0]).toMatchObject({ processos: 1, avulsos: 1, maquinas: 4, total: 5 });
   });
 
   it("a janela Custo por pasto lista as áreas e avisa das linhas sem custo", () => {

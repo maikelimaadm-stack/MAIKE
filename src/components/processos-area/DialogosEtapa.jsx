@@ -26,6 +26,8 @@ import {
   useLeiturasDasMaquinas,
 } from "@/components/processos-area/SecoesRecursos";
 import SimNao from "@/components/common/SimNao";
+import { avisoDoHorimetro, avisosDeEstoque, montarRepeticao, quantidadeDoInsumo } from "@/domain/atividades/lancarAtividadeLogica";
+import { operacoesNativas as estoqueConsultaPort } from "@/apis/estoque-consulta/estoqueConsultaNativePort";
 
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
 
@@ -89,7 +91,14 @@ const assinaturaDasLinhas = (linhas) =>
   JSON.stringify(linhas.map((l) => [l.produto_id, l.local_estoque_id, l.unidade, parseDecimalPtBR(l.quantidade)]));
 
 /** "Etapa 2 · CALAGEM". @param {any} etapa */
-const nomeDaEtapa = (etapa) => [`Etapa ${etapa?.ordem ?? ""}`.trim(), etapa?.tipo_atividade_nome].filter(Boolean).join(" · ");
+// ATIVIDADES-G1: o lançamento avulso não tem etapa (sem ordem): mostra só o tipo.
+const nomeDaEtapa = (etapa) =>
+  etapa?.ordem === null || etapa?.ordem === undefined
+    ? etapa?.tipo_atividade_nome || "Atividade avulsa"
+    : [`Etapa ${etapa.ordem}`.trim(), etapa?.tipo_atividade_nome].filter(Boolean).join(" · ");
+
+/** Chave de React para uma linha copiada (a lista muda de tamanho). @param {string} prefixo @param {number} k */
+const chaveCopiada = (prefixo, k) => `${prefixo}-${Date.now()}-${k}`;
 
 /** A janela do motor: tela cheia no celular. @param {boolean} celular */
 const janelaDoAparelho = (celular) =>
@@ -113,6 +122,7 @@ function ErroDoServidor({ erro, testId }) {
  *
  * @param {{
  *   aberto: boolean, processo: any, etapa: any, apontamento?: any, enviando?: boolean, erro?: string|null,
+ *   avulsa?: boolean, empresaId?: string|null, ultimoLancamento?: any, buscarSaldo?: (filtros: Record<string, any>) => Promise<any>,
  *   produtosDaFazenda?: any[], depositos?: any[], maquinasDaFazenda?: any[], implementos?: any[], funcionarios?: any[],
  *   lerLeitura?: (bemId: string, data: string, apontamentoId?: string|null) => Promise<any>,
  *   onFechar: () => void, onConfirmar: (dados: Record<string, any>) => void,
@@ -128,6 +138,10 @@ export function DialogoLancarEtapa({
   aberto,
   processo,
   etapa,
+  avulsa = false,
+  empresaId = null,
+  ultimoLancamento = null,
+  buscarSaldo = (filtros) => estoqueConsultaPort.saldo(filtros),
   apontamento = null,
   enviando = false,
   erro = null,
@@ -157,6 +171,8 @@ export function DialogoLancarEtapa({
   const [terminouEscolhido, setTerminouEscolhido] = useState(() => (editando ? apontamento.concluiu_etapa === true : false));
   const [observacao, setObservacao] = useState(() => (editando ? apontamento.observacao || "" : ""));
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
+  // ATIVIDADES-G1: avisos de estoque (travam o envio até a pessoa conferir).
+  const [avisosEstoque, setAvisosEstoque] = useState(/** @type {string[]} */ ([]));
   const comProdutos = etapa?.pede_produto === true || (editando && (apontamento.produtos || []).length > 0);
   const [linhasIniciaisFixas] = useState(() => linhasIniciais(etapa, apontamento, depositos));
   const [linhas, setLinhas] = useState(linhasIniciaisFixas);
@@ -185,7 +201,13 @@ export function DialogoLancarEtapa({
 
   const numero = parseDecimalPtBR(quantidade);
   /** A quantidade da linha: a digitada ou, até a pessoa mexer, dose × ha. @param {any} l */
-  const quantidadeDaLinha = (l) => (l.manual || !emHa || numero === null ? l.quantidade : textoDaQuantidade(l.dose * numero));
+  // ATIVIDADES-G1: a quantidade prevista = dose/ha × a base: os ha lançados (em hectare) ou a área trabalhada (outra unidade).
+  const baseDoInsumo = emHa ? numero : Number(processo?.area_trabalhada_ha ?? NaN);
+  const quantidadeDaLinha = (l) => {
+    if (l.manual) return l.quantidade;
+    const previsto = quantidadeDoInsumo(l.dose, baseDoInsumo);
+    return previsto === null ? l.quantidade : textoDaQuantidade(previsto);
+  };
   /** @param {number} k @param {Record<string, any>} patch */
   const mudarLinha = (k, patch) => {
     setInvalidos((p) => p.filter((c) => !c.startsWith(`produtos.${k}`)));
@@ -194,8 +216,27 @@ export function DialogoLancarEtapa({
   const terminouAutomatico = emHa && temFalta && numero !== null && numero >= falta - 1e-9;
   const terminou = terminouManual ? terminouEscolhido : terminouAutomatico;
 
-  const confirmar = () => {
+  /** ATIVIDADES-G1 — o saldo de cada par insumo × depósito (sem permissão ou sem rede, não entra: o servidor confere). */
+  const saldosDosInsumos = async (linhasEstoque) => {
+    const mapa = new Map();
+    if (!empresaId) return mapa;
+    const pares = [...new Map(linhasEstoque.map((l) => [`${l.produto_id}|${l.local_estoque_id}`, l])).values()];
+    await Promise.all(
+      pares.map(async (l) => {
+        try {
+          const resposta = await buscarSaldo({ empresa_id: String(empresaId), produto_id: l.produto_id, local_estoque_id: l.local_estoque_id, somente_com_saldo: false });
+          mapa.set(`${l.produto_id}|${l.local_estoque_id}`, (resposta?.items ?? []).reduce((soma, i) => soma + Number(i.quantidade ?? 0), 0));
+        } catch {
+          // Sem o saldo: não avisa. O servidor confere e recusa ao gravar.
+        }
+      })
+    );
+    return mapa;
+  };
+
+  const confirmar = async () => {
     if (enviando) return;
+    setAvisosEstoque([]);
     const faltando = [];
     if (!ehDiaValido(data)) faltando.push("data");
     if (numero === null || numero <= 0) faltando.push("quantidade");
@@ -217,11 +258,27 @@ export function DialogoLancarEtapa({
     if (vaiPessoas) pessoas.forEach((p, k) => faltando.push(...faltandoNaPessoa(p, k)));
     setInvalidos(faltando);
     if (faltando.length) return;
+    // ATIVIDADES-G1: estoque insuficiente aparece ANTES de salvar (o motor recusaria do mesmo jeito).
+    const linhasEstoque = finais.flatMap((l) => {
+      const p = produtosPorId.get(String(l.produto_id));
+      const q = parseDecimalPtBR(l.quantidade);
+      if (!p || q === null || String(l.unidade || "").toUpperCase() !== String(p.unidade_estoque || "").toUpperCase()) return [];
+      const deposito = depositos.find((d) => String(d.id) === String(l.local_estoque_id));
+      return [{ produto_id: String(l.produto_id), produto_nome: p.nome, local_estoque_id: String(l.local_estoque_id), local_nome: deposito?.nome ?? "", quantidade_estoque: q }];
+    });
+    if (linhasEstoque.length) {
+      const avisos = avisosDeEstoque(linhasEstoque, await saldosDosInsumos(linhasEstoque));
+      if (avisos.length) {
+        setAvisosEstoque(avisos);
+        return;
+      }
+    }
     /** @type {Record<string, any>} */
     const dados = {
       data,
       quantidade: /** @type {number} */ (numero),
-      concluiu_etapa: terminou,
+      // ATIVIDADES-G1: o avulso não tem etapa, então nunca "termina" uma.
+      concluiu_etapa: avulsa ? false : terminou,
       observacao: observacao.trim() ? observacao.trim().toUpperCase() : null,
     };
     // Ao lançar, as linhas vão quando há alguma. Ao editar, a lista inteira vai quando mudou ou quando a data mudou
@@ -248,6 +305,26 @@ export function DialogoLancarEtapa({
     }
     if (dados.produtos || dados.maquinas || dados.mao_de_obra) dados.operation_id = operationId;
     onConfirmar(dados);
+  };
+
+  // ATIVIDADES-G1 — aviso do horímetro (não trava): leitura final que não passa da inicial, ou uso acima de 24 h por dia.
+  const avisosHorimetro = maquinas.flatMap((m) => {
+    const info = leituras.get(String(m.bem_id));
+    const conta = contaDaMaquina(m, info);
+    const aviso = avisoDoHorimetro({ inicial: conta.inicial, final: conta.final, dataAnterior: info?.info?.leitura_inicial?.data ?? null, data });
+    return aviso ? [`${m.bem_nome || "Máquina"}: ${aviso}`] : [];
+  });
+
+  // ATIVIDADES-G1 — "Repetir último lançamento": máquina, implemento, funcionários e insumos (a dose por ha vem do último).
+  const repetirUltimo = () => {
+    if (!ultimoLancamento || enviando) return;
+    const copia = montarRepeticao(ultimoLancamento);
+    setData(processo?.hoje || hojeNoFuso(null) || "");
+    setLinhas(copia.produtos.map((p, k) => ({ ...p, chave: chaveCopiada("rep-produto", k) })));
+    setMaquinas(copia.maquinas.map((m, k) => ({ ...m, chave: chaveCopiada("rep-maquina", k) })));
+    setPessoas(copia.mao_de_obra.map((p, k) => ({ ...p, chave: chaveCopiada("rep-pessoa", k) })));
+    setInvalidos([]);
+    setAvisosEstoque([]);
   };
 
   return (
@@ -293,6 +370,14 @@ export function DialogoLancarEtapa({
         }}
         data-testid="lancar-etapa-form"
       >
+        {!editando && ultimoLancamento ? (
+          <div className="col-span-12 min-w-0">
+            <button type="button" className={BOTAO} onClick={repetirUltimo} disabled={enviando} data-testid="lancar-etapa-repetir">
+              Repetir último lançamento
+            </button>
+            <p className="mt-1 text-[12px] text-[var(--mg-text-2,#475569)]">Copia máquina, funcionários e insumos do último. A data é hoje; a leitura você digita.</p>
+          </div>
+        ) : null}
         <CampoDia
           label="Data"
           required
@@ -329,6 +414,7 @@ export function DialogoLancarEtapa({
             data-testid="lancar-etapa-quantidade"
           />
         </B1Field>
+        {avulsa ? null : (
         <label className="mk-simnao col-span-12 flex min-h-[40px] min-w-0 items-center gap-2 text-[13px] max-lg:min-h-[44px]">
           <SimNao
             className="shrink-0"
@@ -343,6 +429,7 @@ export function DialogoLancarEtapa({
           />
           <span className="min-w-0">Terminou a etapa?</span>
         </label>
+        )}
         {comProdutos ? (
           <section className="col-span-12 min-w-0" aria-label="Produtos gastos" data-testid="lancar-etapa-produtos">
             <p className="mb-1 text-[12px] font-semibold uppercase text-[var(--mg-text-2,#475569)]">Produtos gastos</p>
@@ -456,6 +543,13 @@ export function DialogoLancarEtapa({
             limparInvalido={limparInvalido}
           />
         ) : null}
+        {avisosHorimetro.length ? (
+          <ul className="col-span-12 space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-900" role="status" data-testid="lancar-etapa-avisos-horimetro">
+            {avisosHorimetro.map((texto) => (
+              <li key={texto}>{texto}</li>
+            ))}
+          </ul>
+        ) : null}
         {comMaoDeObra ? (
           <SecaoMaoDeObra
             linhas={pessoas}
@@ -480,6 +574,13 @@ export function DialogoLancarEtapa({
           />
         </B1Field>
       </form>
+      {avisosEstoque.length ? (
+        <ul className="mt-2 space-y-1 rounded-lg border border-red-300 bg-red-50 p-2 text-[13px] text-red-800" role="alert" data-testid="lancar-etapa-avisos-estoque">
+          {avisosEstoque.map((texto) => (
+            <li key={texto}>{texto} Não foi gravado: ajuste a quantidade ou o depósito.</li>
+          ))}
+        </ul>
+      ) : null}
       <ErroDoServidor erro={erro} testId="lancar-etapa-erro" />
     </B1Janela>
   );

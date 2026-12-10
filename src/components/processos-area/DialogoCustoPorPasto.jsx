@@ -7,10 +7,12 @@ import { custoPorPasto, formatarHectares, formatarReais } from "@/components/pro
  * o R$/ha pelo tamanho da área e o rateio produto · máquina · mão de obra. Só abre para quem pode ver custo (o servidor
  * não manda os valores aos outros).
  *
- * @param {{ aberto: boolean, processos: readonly any[], onFechar: () => void }} props
+ * ATIVIDADES-G1: os lançamentos avulsos (pasto + tipo) somam no mesmo pasto.
+ *
+ * @param {{ aberto: boolean, processos: readonly any[], avulsos?: readonly any[], onFechar: () => void }} props
  */
-export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
-  const linhas = custoPorPasto(processos);
+export default function DialogoCustoPorPasto({ aberto, processos, avulsos = [], onFechar }) {
+  const linhas = custoPorPasto(processos, avulsos);
   return (
     <B1Janela
       aberto={aberto}

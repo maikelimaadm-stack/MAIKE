@@ -22,6 +22,8 @@ import TabelaProcessosArea, {
 import DialogoCancelarProcesso from "@/components/processos-area/DialogoCancelarProcesso";
 import DialogoCustoPorPasto from "@/components/processos-area/DialogoCustoPorPasto";
 import { DialogoProdutosPrevistos } from "@/components/processos-area/ProdutosPrevistos";
+import { ultimoLancamentoDaEtapa } from "@/domain/atividades/lancarAtividadeLogica";
+import { listarAvulsos } from "@/services/tarefaCadastroService";
 import {
   DialogoConfirmarEtapa,
   DialogoLancarEtapa,
@@ -169,6 +171,13 @@ export default function ProcessosArea() {
     queryKey: [QUERY_RAIZ, "areas", empresaId],
     queryFn: () => listarAreasDaFazenda(/** @type {string} */ (empresaId)),
     enabled: Boolean(empresaId),
+  });
+
+  // ATIVIDADES-G1 — os lançamentos avulsos (pasto + tipo) entram no custo por pasto. Sem a migration, a lista vem vazia.
+  const { data: avulsosDaFazenda = [] } = useQuery({
+    queryKey: ["lancar-atividade", "avulsos", empresaId],
+    queryFn: () => listarAvulsos({ empresaId: String(empresaId) }).catch(() => []),
+    enabled: Boolean(empresaId) && vendoCustoPorPasto,
   });
 
   // ATIVIDADES-F1 — as colunas de custo só para quem o servidor mandou o custo (permissão `ver_custo`).
@@ -595,6 +604,9 @@ export default function ProcessosArea() {
           processo={processo}
           etapa={etapa}
           apontamento={tipo === "editar" ? apontamento : null}
+          // ATIVIDADES-G1: "Repetir último lançamento" (a etapa tem lançamento não excluído) e a fazenda.
+          empresaId={empresaId}
+          ultimoLancamento={ultimoLancamentoDaEtapa(etapa)}
           produtosDaFazenda={produtosDaFazenda}
           depositos={depositos}
           maquinasDaFazenda={maquinasDaFazenda}
@@ -724,7 +736,7 @@ export default function ProcessosArea() {
         }
       />
       {vendoCustoPorPasto ? (
-        <DialogoCustoPorPasto aberto processos={todos} onFechar={() => setVendoCustoPorPasto(false)} />
+        <DialogoCustoPorPasto aberto processos={todos} avulsos={avulsosDaFazenda} onFechar={() => setVendoCustoPorPasto(false)} />
       ) : null}
       {cancelando ? (
         <DialogoCancelarProcesso
