@@ -1,0 +1,184 @@
+name: app-android-aab
+
+# >>> ATIVAR: este arquivo está em docs/android-aab/ só porque o token do agente que o escreveu não tem o escopo
+# >>> `workflow` e o GitHub recusa o push de qualquer arquivo em .github/workflows/. Para ativar, mova-o (git mv ou
+# >>> "Rename" no editor web do GitHub) para .github/workflows/app-android-aab.yml e apague este aviso.
+#
+# Gera o AAB (Android App Bundle) ASSINADO com a chave de UPLOAD, o formato que a Google Play exige. É um workflow
+# à parte do `app-android.yml` (que continua gerando e publicando o APK de uso, sem nenhuma mudança de comportamento).
+# O AAB NÃO vai para nenhuma Release: sai só como artefato do workflow (aba da execução → Artifacts), para você
+# baixar e enviar à Play Console à mão. Nada é enviado à Play automaticamente. Ver docs/android-aab.md.
+#
+# Roda quando `app-version.json` muda na main (versão nova), à mão (Actions → app-android-aab → Run workflow) ou numa
+# PR que mexe no Android (prova que o bundle compila; sem os segredos, o AAB sai SEM assinatura e é marcado assim).
+#
+# Segredos do repositório (Settings → Secrets and variables → Actions):
+#   PLAY_UPLOAD_KEYSTORE_BASE64    o .jks da chave de upload em base64
+#   PLAY_UPLOAD_KEYSTORE_PASSWORD  a senha do .jks
+#   PLAY_UPLOAD_KEY_ALIAS          o alias da chave dentro do .jks
+#   PLAY_UPLOAD_KEY_PASSWORD       a senha da chave (a mesma do .jks, se você usou só uma)
+# E os mesmos do `app-android.yml`: VITE_GOOGLE_MAPS_API_KEY, VITE_MAPTILER_KEY (opcional), GOOGLE_MAPS_ANDROID_KEY (opcional).
+# A chave e as senhas nunca entram no repositório nem no log: o .jks é decodificado num arquivo temporário e apagado.
+#
+# Versão: vem de `app-version.json` (versionName e versionCode), como no APK. A Play recusa um versionCode que já foi
+# enviado: a cada envio novo, suba os dois em app-version.json.
+#
+# Build de LOJA: a IA fica DESLIGADA (sem VITE_ASSISTENTE_LIGADO) e o canal é o oficial (sem VITE_CANAL_APP=teste).
+# O passo "Frontend do app" fixa as duas vazias e o passo "Variáveis de loja" falha se alguma vier ligada.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [app-version.json]
+  pull_request:
+    paths:
+      - app-version.json
+      - capacitor.config.json
+      - android/**
+      - .github/workflows/app-android-aab.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-android-aab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  aab:
+    name: aab para a Google Play
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão
+        id: versao
+        run: |
+          nome=$(node -p "require('./app-version.json').versionName")
+          codigo=$(node -p "require('./app-version.json').versionCode")
+          echo "nome=$nome" >> "$GITHUB_OUTPUT"
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          echo "Versão $nome (código $codigo)"
+
+      - name: Segredos da chave de upload
+        id: segredos
+        env:
+          KS: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          KKP: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          MAPS: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
+        run: |
+          assinar=true
+          [ -n "$KS" ] || { echo "::warning::Falta o segredo PLAY_UPLOAD_KEYSTORE_BASE64"; assinar=false; }
+          [ -n "$KP" ] || { echo "::warning::Falta o segredo PLAY_UPLOAD_KEYSTORE_PASSWORD"; assinar=false; }
+          [ -n "$KA" ] || { echo "::warning::Falta o segredo PLAY_UPLOAD_KEY_ALIAS"; assinar=false; }
+          [ -n "$KKP" ] || { echo "::warning::Falta o segredo PLAY_UPLOAD_KEY_PASSWORD"; assinar=false; }
+          echo "assinar=$assinar" >> "$GITHUB_OUTPUT"
+          if [ "$assinar" = "false" ]; then
+            echo "::warning::Sem a chave de upload completa: o AAB sai SEM assinatura e NÃO serve para a Google Play."
+            echo "AAB **sem assinatura** (faltam segredos PLAY_UPLOAD_*): só prova que o bundle compila; não envie à Play." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -z "$MAPS" ]; then
+            # Um AAB assinado é um AAB para publicar: sem a chave do mapa o mapa fica cinza.
+            echo "::error::Falta o segredo VITE_GOOGLE_MAPS_API_KEY (o mapa do app não carregaria no AAB de loja)."
+            exit 1
+          fi
+
+      - name: Variáveis de loja (IA desligada, canal oficial)
+        run: |
+          # Nenhum build de loja pode sair com o assistente de IA ligado nem com o canal de TESTE.
+          erro=0
+          for v in VITE_ASSISTENTE_LIGADO VITE_CANAL_APP VITE_CANAL_TESTE_URL; do
+            if [ -n "${!v:-}" ]; then echo "::error::$v está definida no ambiente do job; build de loja não pode usá-la."; erro=1; fi
+          done
+          exit $erro
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Dependências
+        run: npm ci
+
+      - name: Frontend do app
+        env:
+          NODE_ENV: production
+          VITE_MAIKE_API_URL: https://www.makgestao.com
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
+          # Opcional (D-PROD-294): satélite do app em cache para usar sem internet.
+          VITE_MAPTILER_KEY: ${{ secrets.VITE_MAPTILER_KEY }}
+          # Loja, v1: IA desligada e canal oficial, fixados vazios (o valor vazio vence qualquer .env).
+          VITE_ASSISTENTE_LIGADO: ''
+          VITE_CANAL_APP: ''
+          VITE_CANAL_TESTE_URL: ''
+        run: |
+          npx vite build
+          node scripts/app/versao-do-pacote.mjs dist
+          npx cap sync android
+
+      - name: Chave de upload (arquivo temporário)
+        if: steps.segredos.outputs.assinar == 'true'
+        env:
+          KS: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          # sem `set -x` e sem eco: o conteúdo do segredo nunca vai para o log
+          umask 077
+          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/play-upload.jks"
+
+      - name: Gerar o AAB
+        working-directory: android
+        env:
+          GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY || secrets.VITE_GOOGLE_MAPS_API_KEY }}
+          MAKGESTAO_KEYSTORE: ${{ steps.segredos.outputs.assinar == 'true' && format('{0}/play-upload.jks', runner.temp) || '' }}
+          MAKGESTAO_KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          MAKGESTAO_KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          MAKGESTAO_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Conferir a assinatura e nomear o AAB
+        id: aab
+        env:
+          ASSINAR: ${{ steps.segredos.outputs.assinar }}
+        run: |
+          rm -f "$RUNNER_TEMP/play-upload.jks"
+          origem=android/app/build/outputs/bundle/release/app-release.aab
+          test -f "$origem"
+          nome="${{ steps.versao.outputs.nome }}"
+          if [ "$ASSINAR" = "true" ]; then
+            # O AAB é um zip assinado (JAR): sem assinatura, não há META-INF/*.RSA|*.DSA|*.EC.
+            if ! unzip -l "$origem" | grep -Eq 'META-INF/[^/]+\.(RSA|DSA|EC)$'; then
+              echo "::error::O AAB não saiu assinado."
+              exit 1
+            fi
+            keytool -printcert -jarfile "$origem" > certs.txt
+            sha1=$(grep -m1 'SHA1:' certs.txt | awk '{print $NF}')
+            sha256=$(grep -m1 'SHA256:' certs.txt | awk '{print $NF}')
+            echo "Impressão SHA-1 da chave de upload (pública): $sha1"
+            {
+              echo "AAB assinado com a chave de upload (versão $nome, código ${{ steps.versao.outputs.codigo }})."
+              echo "SHA-1 do certificado de upload: \`$sha1\`"
+              echo "SHA-256 do certificado de upload: \`$sha256\`"
+              echo "Confira na Play Console (Integridade do app → Assinatura de apps) que é a chave de upload cadastrada."
+            } >> "$GITHUB_STEP_SUMMARY"
+            destino="MAK-Gestao-$nome-play.aab"
+          else
+            destino="MAK-Gestao-$nome-NAO-ASSINADO.aab"
+          fi
+          cp "$origem" "$destino"
+          echo "arquivo=$destino" >> "$GITHUB_OUTPUT"
+
+      - name: AAB como artefato do workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.aab.outputs.arquivo }}
+          path: ${{ steps.aab.outputs.arquivo }}
+          retention-days: 14
+          if-no-files-found: error
