@@ -399,6 +399,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/minhaconta/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/MinhaConta/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/tipostarefa",
       "destination": "/index.html"
     },
@@ -436,6 +444,14 @@
     },
     {
       "source": "/Categorias",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/minhaconta",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/MinhaConta",
       "destination": "/index.html"
     },
     {
