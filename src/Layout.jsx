@@ -652,6 +652,8 @@ function LayoutShell({ children, currentPageName }) {
   );
   // D-PROD-491: o menu "⋯" da tela aberta (a lista publica o dela).
   const menuDaTela = !mobileMenuOpen && !mobileRecord?.editing && shellMobile.menu?.itens?.length ? shellMobile.menu : null;
+  // D-PROD-507 — a lupa da lista, no cabeçalho antes do ⚡ (no iPhone, na barra do sistema). O toque abre o campo.
+  const buscaDaTela = !mobileMenuOpen && !mobileRecord?.editing && shellMobile.busca ? shellMobile.busca : null;
   // Trocar empresa é uma lista de opções como as outras (D-PROD-494): no app do iPhone, a lista do sistema; no resto
   // dos celulares, a folha da página, inteira.
   const empresaNoSistema = useListaDoSistema({
@@ -811,6 +813,19 @@ function LayoutShell({ children, currentPageName }) {
               {!mobileRecord?.editing && empresas.length > 0 ? <ChevronDown size={12} aria-hidden /> : null}
             </span>
           </button>
+          {buscaDaTela ?
+          <button
+            type="button"
+            className={`mk-mhdr__round mk-mhdr__acao${buscaDaTela.ativa ? ' is-filter-on' : ''}`}
+            data-topo-simbolo="magnifyingglass"
+            aria-label="Pesquisar"
+            title="Pesquisar"
+            aria-pressed={buscaDaTela.aberta}
+            data-testid="busca-da-tela"
+            onClick={buscaDaTela.alternar}>
+              <Search aria-hidden="true" />
+            </button> :
+          null}
           {menuDaTela ? <MenuDaTelaNoTopo menu={menuDaTela} /> : null}
           <BotaoSincronizacao />
           {botaoDaConta}

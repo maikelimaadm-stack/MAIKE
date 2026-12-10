@@ -14243,4 +14243,20 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** a lupa no topo abrindo a pesquisa; os botões de filtro; os ícones dos Módulos.
 - **Relatório:** [`MAIKE-ACOES-CONTA-D506-REPORT.md`](./MAIKE-ACOES-CONTA-D506-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-507 -->
+## D-PROD-507 — No celular, a busca da lista vira a lupa do topo, antes do ⚡
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu um botão de pesquisa antes do ⚡ que, ao toque, abre a pesquisa como no iPhone · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (a barra do sistema já mostra os botões do topo desde a D-PROD-482)
+
+- **Troca parte da D-PROD-491:** lá, a busca ficava larga e sempre à vista no alto da lista. Agora ela fica atrás da lupa do topo.
+- **Decisão:**
+  1. **A lista publica a lupa** para o cabeçalho do celular (`usePublishBuscaDaTela`): aberta, ativa e o toque.
+  2. **O `Layout` põe a lupa antes do ⚡** (`data-topo-simbolo="magnifyingglass"`); no iPhone a barra do sistema mostra o mesmo botão.
+  3. **O toque abre o campo** no alto da lista, com o foco, e um "Cancelar" em texto à direita. Cancelar limpa a busca (se houver) e fecha.
+  4. **Com uma busca aplicada** o campo continua à vista e a lupa fica marcada, para não esconder o filtro.
+  5. A regra da busca (Enter aplica, sugestões, ⓧ limpa) não muda.
+- **R14 (paridade):** igual no app do iPhone, no Android e no site no celular. O computador e o tablet continuam como estão.
+- **Não muda:** o mapa, o servidor, o banco, o computador, o tablet e a edição do registro.
+- **Próximas:** os botões de filtro no modelo do iPhone; os ícones dos Módulos; o build único no fim.
+- **Relatório:** [`MAIKE-LUPA-TOPO-D507-REPORT.md`](./MAIKE-LUPA-TOPO-D507-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-508 -->

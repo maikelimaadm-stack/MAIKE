@@ -22,7 +22,7 @@ import {
   ChevronsRight,
 } from "lucide-react";
 import { useCelular, useMediaQuery } from "@/components/common/MobileSheet";
-import { usePublishMenuDaTela, usePublishMobileShell } from "@/lib/mobileShellContext";
+import { usePublishBuscaDaTela, usePublishMenuDaTela, usePublishMobileShell } from "@/lib/mobileShellContext";
 import { pedirFiltroPorCampo } from "./filtroPorCampoBus";
 import CadastroSearchPill from "./CadastroSearchPill";
 import CadastroMobileDial from "./CadastroMobileDial";
@@ -62,7 +62,7 @@ import { cn } from "@/lib/utils";
  * @param {string} [props.createLabel]
  * @param {string} [props.searchValue]
  * @param {(v: string) => void} [props.onSearchChange]
- * @param {() => void} [props.onSearchApply]
+ * @param {(v?: string) => void} [props.onSearchApply]
  * @param {string} [props.searchCommittedValue] valor já aplicado (Cancelar restaura)
  * @param {boolean} [props.searchActive]
  * @param {string} [props.searchPlaceholder]
@@ -446,6 +446,27 @@ export default function CadastroListaChrome({
   const iconesDoMenu = {};
   for (const a of acoesDaTelaNoMenu) if (a.icon) iconesDoMenu[`tela:${a.key}`] = a.icon;
   for (const i of itensMenu) if (i.icon) iconesDoMenu[`item:${i.key}`] = i.icon;
+  // D-PROD-507 — no celular a busca fica atrás da lupa do cabeçalho (ao lado do ⚡), como no iPhone: o toque abre o
+  // campo no alto da lista, com o teclado; "Cancelar" limpa e fecha. Com uma busca aplicada o campo continua à vista.
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  const buscaNoCelular = mobileV2 && Boolean(onSearchChange);
+  const campoDaBuscaAVista = buscaNoCelular && (buscaAberta || searchActive || Boolean(searchCommittedValue));
+  const fecharBusca = () => {
+    if (searchValue || searchCommittedValue) {
+      onSearchChange?.("");
+      onSearchApply?.("");
+    }
+    setBuscaAberta(false);
+  };
+  usePublishBuscaDaTela(
+    buscaNoCelular
+      ? {
+          aberta: campoDaBuscaAVista,
+          ativa: Boolean(searchActive),
+          alternar: () => (campoDaBuscaAVista ? fecharBusca() : setBuscaAberta(true)),
+        }
+      : null,
+  );
   usePublishMenuDaTela(
     mobileV2 && menuDisponivel
       ? {
@@ -928,9 +949,9 @@ export default function CadastroListaChrome({
           {joinedShell && !recordMode ? (
             <div ref={setFiltrosRapidosSlot} className="b1-fr-slot" data-b1-fr-slot="" />
           ) : null}
-          {mobileV2 && (onSearchChange || extraNaLinhaDaBusca) ? (
+          {campoDaBuscaAVista || extraNaLinhaDaBusca ? (
             <div className="mk-v2-linha mk-v2-linha--ios no-print" data-testid="mk-busca-da-lista">
-              {onSearchChange ? (
+              {campoDaBuscaAVista ? (
                 <div className="mg-toolbar__row mg-toolbar__row--search">
                   <CadastroSearchPill
                     value={searchValue}
@@ -941,8 +962,12 @@ export default function CadastroListaChrome({
                     placeholder={searchPlaceholder}
                     suggestions={searchSuggestions}
                     onPickSuggestion={onSearchSuggestionPick}
+                    autoFocus={buscaAberta && !searchCommittedValue}
                     doSistema
                   />
+                  <button type="button" className="mk-busca-cancelar" onClick={fecharBusca} data-testid="mk-busca-cancelar">
+                    Cancelar
+                  </button>
                 </div>
               ) : null}
               {extraNaLinhaDaBusca ? <span className="mk-v2-linha__fim">{extraToolbar}</span> : null}
