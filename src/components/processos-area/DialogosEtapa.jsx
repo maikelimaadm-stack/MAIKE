@@ -27,7 +27,7 @@ import {
 } from "@/components/processos-area/SecoesRecursos";
 import SimNao from "@/components/common/SimNao";
 import { avisoDoHorimetro, avisosDeEstoque, montarRepeticao, quantidadeDoInsumo } from "@/domain/atividades/lancarAtividadeLogica";
-import { operacoesNativas as estoqueConsultaPort } from "@/apis/estoque-consulta/estoqueConsultaNativePort";
+import { listarSaldoEstoque } from "@/services/estoqueConsultaService";
 
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
 
@@ -141,7 +141,9 @@ export function DialogoLancarEtapa({
   avulsa = false,
   empresaId = null,
   ultimoLancamento = null,
-  buscarSaldo = (filtros) => estoqueConsultaPort.saldo(filtros),
+  // ATIVIDADES-G1: o saldo do par insumo × depósito, pelo serviço de consulta do estoque (só leitura).
+  buscarSaldo = (filtros) =>
+    listarSaldoEstoque(filtros.empresa_id, { produtoId: filtros.produto_id, localId: filtros.local_estoque_id, somenteComSaldo: false }),
   apontamento = null,
   enviando = false,
   erro = null,

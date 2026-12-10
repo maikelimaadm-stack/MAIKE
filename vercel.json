@@ -151,6 +151,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/lancaratividade/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/LancarAtividade/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/centrosresultado",
       "destination": "/index.html"
     },
@@ -188,6 +196,14 @@
     },
     {
       "source": "/ModelosProcesso",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/lancaratividade",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/LancarAtividade",
       "destination": "/index.html"
     },
     {
