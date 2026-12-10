@@ -26,7 +26,7 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import { MobileShellProvider, useMobileShellState } from "@/lib/mobileShellContext";
 import { escolherNoMenuDaLista, itensDoMenuDaLista } from "@/components/cadastro/base1/menuDaListaCelular";
 import MenuDaTelaNoTopo, { secoesDoMenu } from "@/components/navigation/MenuDaTelaNoTopo";
-import { SIMBOLO_DO_ICONE, acionar, lerTopo } from "@/lib/nativo/topoNativoIos";
+import { SIMBOLO_DO_ICONE, acionar, lerTopo, escolher } from "@/lib/nativo/topoNativoIos";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (/** @type {string} */ f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
@@ -309,7 +309,7 @@ describe("L5 — o '⋯' do cabeçalho", () => {
     itens: [{ key: "export", label: "Exportar (CSV)" }],
   });
 
-  it("no iPhone: o botão leva o símbolo e nenhum menu do sistema; o toque na barra abre a folha da página (D-PROD-495)", async () => {
+  it("no iPhone: o ⚡ leva o símbolo e o menu do sistema; a escolha volta para a página (D-PROD-506)", async () => {
     const aoEscolher = vi.fn();
     const { container } = render(
       <div className="mk-mhdr">
@@ -322,20 +322,13 @@ describe("L5 — o '⋯' do cabeçalho", () => {
     );
     const ancora = /** @type {HTMLElement} */ (container.querySelector(".mk-mhdr"));
     const botao = screen.getByRole("button", { name: "Mais opções" });
-    expect(botao.hasAttribute("data-topo-menu")).toBe(false);
-    expect(botao.getAttribute("data-topo-simbolo")).toBe("ellipsis");
+    expect(botao.getAttribute("data-topo-menu")).toBe("acoes-da-tela");
+    expect(botao.getAttribute("data-topo-simbolo")).toBe("bolt.fill");
     const { descricao, alvos } = lerTopo(ancora);
     expect(descricao.direita).toHaveLength(1);
-    expect(descricao.direita[0]).toMatchObject({ simbolo: "ellipsis", rotulo: "Mais opções" });
-    expect("menu" in descricao.direita[0]).toBe(false);
-    // o toque no botão da barra do sistema volta para a página e abre a mesma folha
-    await act(async () => {
-      expect(acionar(alvos.get(descricao.direita[0].id))).toBe(true);
-    });
-    const menu = screen.getByTestId("menu-da-tela-itens");
-    fireEvent.click(within(menu).getByRole("menuitemradio", { name: /Lista/ }));
+    expect(descricao.direita[0]).toMatchObject({ simbolo: "bolt.fill", rotulo: "Mais opções", menu: itens });
+    expect(escolher(alvos, descricao.direita[0].id, "ver:cards")).toBe(true);
     expect(aoEscolher).toHaveBeenCalledWith("ver:cards");
-    expect(SIMBOLO_DO_ICONE["lucide-ellipsis"]).toBe("ellipsis");
   });
 
   it("no site e no Android: a mesma folha abre na página, com o título da seção e o ✓", () => {

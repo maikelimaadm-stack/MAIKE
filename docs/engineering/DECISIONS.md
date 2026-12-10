@@ -13986,7 +13986,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 **Data:** 2026-12-08 · **Origem:** o proprietário liberou a fatia F e escolheu a carência "o maior dos dois" (tipo de atividade e produto) e o efeito "mostrar e avisar"; depois da F1, liberou a F2 ("pode começar a F2"). Saiu da `main` depois da F1 (PR #577) e do Planejamento (PR #584, D-PROD-489).
 
-> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593, a D-PROD-490 pela PR #585, a D-PROD-501 pela PR #595, a D-PROD-502 pela PR #596, a D-PROD-503 pela PR #597, a D-PROD-504 pela PR #598 e a D-PROD-505 pela PR #599; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-506`; esta continua D-PROD-492.
+> **Numeração:** nasceu D-PROD-484, que a `main` deu ao topo do iPhone (PR #578) enquanto esta PR estava parada. `node scripts/dev/proxima-decisao.mjs` indica o marcador da `main` em D-PROD-490, reservado pela PR #585; a D-PROD-491 entrou na `main` pela PR #586. Esta fica com a **D-PROD-492** e o marcador passa a D-PROD-493. Conferido de novo depois do merge da `main` (regra A5): a D-PROD-494 entrou pela PR #588, a D-PROD-495 pela PR #589, a D-PROD-496 pela PR #590, a D-PROD-497 pela PR #591, a D-PROD-498 pela PR #592, a D-PROD-499 pela PR #593, a D-PROD-490 pela PR #585, a D-PROD-501 pela PR #595, a D-PROD-502 pela PR #596, a D-PROD-503 pela PR #597, a D-PROD-504 pela PR #598, a D-PROD-505 pela PR #599 e a D-PROD-506 pela PR #600; a D-PROD-493 segue reservada pela PR aberta #587, a D-PROD-500 pela PR aberta #594, e a `main` indica `Próxima decisão: D-PROD-507`; esta continua D-PROD-492.
 
 - **Decisão:** a carência de um lançamento é o maior entre a do tipo de atividade (quando `tem_carencia`) e a de cada produto gasto (`carencia_dias`); o pasto fica sem gado do dia do lançamento até `data + dias`, inclusive. Calculada na leitura, sem migration; os dias vêm do cadastro atual.
 - **Resposta:** `carencia: { dias, ate }` no lançamento; `carencia: { ate, ativa }` no planejamento (a última data, em qualquer situação do planejamento; `ativa` pelo hoje da fazenda, nulo sem fuso); `dias_carencia` na etapa.
@@ -14242,4 +14242,19 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Próximas:** a barra do topo com a lupa que abre a pesquisa e o ⚡ de mais ações com pop-up; o pop-up do usuário; os Módulos em cards com ícones novos.
 - **Relatório:** [`MAIKE-MENU-CONDICAO-D505-REPORT.md`](./MAIKE-MENU-CONDICAO-D505-REPORT.md).
 
-<!-- Próxima decisão: D-PROD-506 -->
+## D-PROD-506 — No iPhone, o ⚡ (mais ações) e o usuário abrem o pop-up do sistema, preso ao botão
+
+**Data:** 2026-12-10 · **Origem:** o proprietário pediu que o botão de mais ações volte a ser o raiozinho ⚡ e que ele e o botão do usuário abram como pop-up, e não como lista · **Migration:** nenhuma · **Servidor:** não muda · **Build novo do app:** não precisa (a barra do sistema já desenha menus desde a D-PROD-482)
+
+- **Troca parte da D-PROD-495:** lá, o "⋯" e a conta abriam a folha da página também no iPhone. Agora, no iPhone, abrem o menu do sistema preso ao botão. No site, no Android e no app sem a barra do sistema, continua a folha da página.
+- **Decisão:**
+  1. **O botão de mais ações é o ⚡** (raio) no celular, no lugar do "⋯"; o nome acessível continua "Mais opções".
+  2. **O ⚡ registra o menu** (`registrarMenuDoTopo("acoes-da-tela")` e `data-topo-menu`), com as mesmas linhas e o mesmo ✓ da folha.
+  3. **A conta registra o menu** (`"conta"`): o título é o nome e o papel; as linhas são as da folha (trocar empresa, configurações, sincronização, tema, sair) e a versão do app, desativada.
+  4. **A escolha** volta para a mesma função da página (`escolher` → `aoEscolher`).
+- **R14 (paridade):** mesmas linhas, ordem e ações em todos os lugares; no iPhone quem desenha é o aparelho.
+- **Não muda:** o mapa, o servidor, o banco, o computador e o tablet.
+- **Próximas:** a lupa no topo abrindo a pesquisa; os botões de filtro; os ícones dos Módulos.
+- **Relatório:** [`MAIKE-ACOES-CONTA-D506-REPORT.md`](./MAIKE-ACOES-CONTA-D506-REPORT.md).
+
+<!-- Próxima decisão: D-PROD-507 -->
